@@ -271,10 +271,7 @@ progress, xpText, stats, viewButton, trainButton      );
 
     saveCollection();
   }
-
-  function showDiscovery(monster) {
-
-    function showMonsterDetails(monster) {
+function showMonsterDetails(monster) {
   updateMonsterForm(monster);
 
   monsterPanel.replaceChildren();
@@ -308,6 +305,9 @@ progress, xpText, stats, viewButton, trainButton      );
   art.style.fontSize = "70px";
 
   monsterPanel.append(title, art, details, stats, barcode, xp, ability);
+}
+ 
+  function showDiscovery(monster) {
 }
     discoveredMonster = monster;
     barcodeNumber.textContent = monster.barcode;
