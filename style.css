@@ -226,3 +226,28 @@ button.secondary {
     gap: 8px;
   }
 }
+/* MONSTER RARITY COLOURS */
+
+.rarity-common {
+  border: 2px solid #94a3b8;
+}
+
+.rarity-uncommon {
+  border: 2px solid #22c55e;
+  box-shadow: 0 0 12px #22c55333;
+}
+
+.rarity-rare {
+  border: 2px solid #3b82f6;
+  box-shadow: 0 0 14px #3b82f644;
+}
+
+.rarity-epic {
+  border: 2px solid #a855f7;
+  box-shadow: 0 0 16px #a855f755;
+}
+
+.rarity-legendary {
+  border: 2px solid #eab308;
+  box-shadow: 0 0 20px #eab30866;
+}
