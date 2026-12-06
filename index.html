@@ -9,6 +9,7 @@
 </head>
 <body>
   <main class="game">
+
     <header class="game-header">
       <p class="eyebrow">BARCODE CREATURE SYSTEM</p>
       <h1>MONSTER HUNTER</h1>
@@ -30,14 +31,39 @@
     </section>
 
     <section class="collection-panel">
-      <h2>YOUR COLLECTION</h2>
-      <p>Monsters collected: <strong id="collectionCount">0</strong></p>
-      <div id="collectionList"></div>
+      <div class="collection-heading">
+        <div>
+          <p class="eyebrow">YOUR BESTIARY</p>
+          <h2>MONSTER COLLECTION</h2>
+        </div>
+        <div class="collection-total">
+          <strong id="collectionCount">0</strong>
+          <span>COLLECTED</span>
+        </div>
+      </div>
+
+      <div class="collection-stats">
+        <div>
+          <strong id="commonCount">0</strong>
+          <span>COMMON</span>
+        </div>
+        <div>
+          <strong id="rareCount">0</strong>
+          <span>RARE+</span>
+        </div>
+        <div>
+          <strong id="legendaryCount">0</strong>
+          <span>LEGENDARY</span>
+        </div>
+      </div>
+
+      <div id="collectionList" class="monster-grid"></div>
     </section>
 
     <p class="barcode-result">
       Last barcode: <span id="barcodeNumber">None</span>
     </p>
+
   </main>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
