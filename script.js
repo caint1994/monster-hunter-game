@@ -216,7 +216,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       const card = document.createElement("div");
       card.className = "monster-card";
-
+card.classList.add("rarity-" + monster.rarity.toLowerCase());
       const art = document.createElement("div");
       art.textContent = monster.emoji;
       art.style.fontSize = "38px";
