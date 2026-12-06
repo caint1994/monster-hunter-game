@@ -272,6 +272,42 @@ stage.textContent = monster.level >= 25 ? "ADULT" : monster.level >= 10 ? "TEEN"
   }
 
   function showDiscovery(monster) {
+
+    function showMonsterDetails(monster) {
+  updateMonsterForm(monster);
+
+  monsterPanel.replaceChildren();
+
+  const title = document.createElement("h2");
+  title.textContent = monster.name;
+
+  const details = document.createElement("p");
+  details.textContent =
+    `${monster.element} | ${monster.rarity} | ${getStage(monster.level) === 0 ? "BABY" : getStage(monster.level) === 1 ? "TEEN" : "ADULT"}`;
+
+  const stats = document.createElement("p");
+  stats.textContent =
+    `Level ${monster.level} | ATK ${monster.attack} | DEF ${monster.defence}`;
+
+  const barcode = document.createElement("p");
+  barcode.textContent = `Barcode: ${monster.barcode}`;
+
+  const xp = document.createElement("p");
+  xp.textContent = monster.level >= 100
+    ? "MAX LEVEL"
+    : `${monster.xp} / ${getXPRequired(monster)} XP`;
+
+  const ability = document.createElement("p");
+  ability.textContent = monster.abilityUnlocked
+    ? "⭐ SPECIAL ABILITY UNLOCKED"
+    : "Special ability unlocks at Level 50";
+
+  const art = document.createElement("div");
+  art.textContent = monster.emoji;
+  art.style.fontSize = "70px";
+
+  monsterPanel.append(title, art, details, stats, barcode, xp, ability);
+}
     discoveredMonster = monster;
     barcodeNumber.textContent = monster.barcode;
     monsterPanel.replaceChildren();
