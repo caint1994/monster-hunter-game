@@ -241,7 +241,9 @@ stage.textContent = monster.level >= 25 ? "ADULT" : monster.level >= 10 ? "TEEN"
       const stats = document.createElement("p");
       stats.textContent =
         `ATK ${monster.attack} | DEF ${monster.defence}`;
-
+const viewButton = document.createElement("button");
+viewButton.textContent = "VIEW DETAILS";
+viewButton.addEventListener("click", () => showMonsterDetails(monster));
       const trainButton = document.createElement("button");
       trainButton.textContent = monster.level >= 100
         ? "MAX LEVEL"
