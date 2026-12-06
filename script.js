@@ -201,7 +201,16 @@ document.addEventListener("DOMContentLoaded", () => {
   function renderCollection() {
     collectionCount.textContent = collection.length;
     collectionList.replaceChildren();
+    document.getElementById("commonCount").textContent =
+      collection.filter(m => m.rarity === "Common").length;
 
+    document.getElementById("rareCount").textContent =
+      collection.filter(m =>
+        ["Rare", "Epic", "Legendary"].includes(m.rarity)
+      ).length;
+
+    document.getElementById("legendaryCount").textContent =
+      collection.filter(m => m.rarity === "Legendary").length;
     collection.forEach(monster => {
       updateMonsterForm(monster);
 
