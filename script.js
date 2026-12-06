@@ -258,8 +258,7 @@ viewButton.addEventListener("click", () => showMonsterDetails(monster));
 
       card.append(
        art, name, rarity, level, stage,
-        progress, xpText, stats, trainButton
-      );
+progress, xpText, stats, viewButton, trainButton      );
 
       if (monster.abilityUnlocked) {
         const ability = document.createElement("p");
