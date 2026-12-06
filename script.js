@@ -229,7 +229,8 @@ card.classList.add("rarity-" + monster.rarity.toLowerCase());
 
       const level = document.createElement("p");
       level.textContent = `Level ${monster.level} / 100`;
-
+const stage = document.createElement("p");
+stage.textContent = monster.level >= 25 ? "ADULT" : monster.level >= 10 ? "TEEN" : "BABY";
       const progress = createProgressBar(monster);
 
       const xpText = document.createElement("small");
