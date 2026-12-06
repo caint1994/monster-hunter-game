@@ -1,20 +1,46 @@
- <div class="game">
-    <h1>MONSTER HUNTER</h1>
-    <p>Scan a barcode to discover a monster!</p>
 
-    <div id="reader"></div>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Monster Hunter</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="game">
+    <header class="game-header">
+      <p class="eyebrow">BARCODE CREATURE SYSTEM</p>
+      <h1>MONSTER HUNTER</h1>
+      <p>Scan the world. Discover the unknown.</p>
+    </header>
 
-    <button id="startButton">Start Scanner</button>
-    <button id="stopButton">Stop Scanner</button>
+    <section class="scanner-panel">
+      <h2>SCAN A BARCODE</h2>
+      <div id="reader"></div>
+      <button id="startButton">START SCANNER</button>
+      <button id="stopButton" class="secondary">STOP SCANNER</button>
+      <p id="status">Scanner standing by...</p>
+    </section>
 
-    <h2>Barcode discovered:</h2>
-    <p id="barcodeNumber">Nothing scanned yet</p>
+    <section id="monsterPanel" class="monster-panel">
+      <p class="eyebrow">DISCOVERY SYSTEM</p>
+      <h2>Awaiting discovery</h2>
+      <p>Scan a barcode to reveal your next creature.</p>
+    </section>
 
-    <p id="status">Scanner is waiting...</p>
-  </div>
+    <section class="collection-panel">
+      <h2>YOUR COLLECTION</h2>
+      <p>Monsters collected: <strong id="collectionCount">0</strong></p>
+      <div id="collectionList"></div>
+    </section>
+
+    <p class="barcode-result">
+      Last barcode: <span id="barcodeNumber">None</span>
+    </p>
+  </main>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <script src="script.js"></script>
-
 </body>
 </html>
