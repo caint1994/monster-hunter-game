@@ -1,138 +1,176 @@
 
-* {
-  box-sizing: border-box;
-}
+document.addEventListener("DOMContentLoaded", () => {
+  const startButton = document.getElementById("startButton");
+  const stopButton = document.getElementById("stopButton");
+  const barcodeNumber = document.getElementById("barcodeNumber");
+  const statusText = document.getElementById("status");
+  const monsterPanel = document.getElementById("monsterPanel");
+  const collectionCount = document.getElementById("collectionCount");
+  const collectionList = document.getElementById("collectionList");
 
-body {
-  background: #080f1e;
-  color: #e2e8f0;
-  font-family: Arial, sans-serif;
-  text-align: center;
-  margin: 0;
-  padding: 20px 12px;
-}
+  const monsters = [
+    { name: "Emberfang", element: "Fire", emoji: "🔥" },
+    { name: "Tideclaw", element: "Water", emoji: "🌊" },
+    { name: "Voltbit", element: "Electric", emoji: "⚡" },
+    { name: "Mossback", element: "Nature", emoji: "🌿" },
+    { name: "Shadowmote", element: "Shadow", emoji: "🌑" },
+    { name: "Frosthorn", element: "Ice", emoji: "❄️" }
+  ];
 
-.game {
-  max-width: 600px;
-  margin: auto;
-}
+  let scanner = null;
+  let discoveredMonster = null;
+  let collection = [];
 
-.game-header {
-  padding: 25px 10px;
-  border: 1px solid #164e63;
-  background: linear-gradient(135deg, #10243c, #172554);
-  border-radius: 16px;
-  margin-bottom: 20px;
-}
-
-h1 {
-  color: #38bdf8;
-  font-size: 30px;
-  letter-spacing: 3px;
-  text-shadow: 0 0 15px #0284c7;
-}
-
-h2 {
-  color: #7dd3fc;
-  letter-spacing: 2px;
-}
-
-.eyebrow {
-  color: #22d3ee;
-  font-size: 11px;
-  letter-spacing: 3px;
-  font-weight: bold;
-}
-
-.scanner-panel,
-.monster-panel,
-.collection-panel {
-  background: #111e32;
-  border: 1px solid #263c58;
-  border-radius: 15px;
-  padding: 22px;
-  margin-bottom: 18px;
-  box-shadow: 0 8px 25px #0006;
-}
-
-#reader {
-  width: 100%;
-  margin: 20px auto;
-  overflow: hidden;
-  border-radius: 10px;
-}
-
-button {
-  background: linear-gradient(135deg, #0284c7, #2563eb);
-  color: white;
-  border: none;
-  padding: 13px 20px;
-  margin: 5px;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: bold;
-  letter-spacing: 1px;
-  cursor: pointer;
-}
-
-button:hover {
-  filter: brightness(1.2);
-}
-
-button.secondary {
-  background: #334155;
-}
-
-#status {
-  color: #67e8f9;
-  font-size: 13px;
-}
-
-.monster-panel {
-  min-height: 190px;
-  background: linear-gradient(145deg, #172554, #111e32);
-}
-
-.collection-panel {
-  text-align: left;
-}
-
-.collection-panel h2 {
-  text-align: center;
-}
-
-#collectionList {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 10px;
-}
-
-.monster-card {
-  background: #1e293b;
-  border: 1px solid #334155;
-  border-radius: 10px;
-  padding: 12px;
-  text-align: center;
-}
-
-.barcode-result {
-  color: #94a3b8;
-  font-size: 12px;
-}
-
-#barcodeNumber {
-  color: #4ade80;
-  font-weight: bold;
-}
-
-@media (max-width: 400px) {
-  h1 {
-    font-size: 23px;
+  try {
+    collection = JSON.parse(localStorage.getItem("monsterCollection")) || [];
+  } catch {
+    collection = [];
   }
 
-  .scanner-panel,
-  .monster-panel,
-  .collection-panel {
-    padding: 15px;
+  function saveCollection() {
+    localStorage.setItem("monsterCollection", JSON.stringify(collection));
   }
-}
+
+  function renderCollection() {
+    collectionCount.textContent = collection.length;
+    collectionList.replaceChildren();
+
+    collection.forEach((monster) => {
+      const card = document.createElement("div");
+      card.className = "monster-card";
+
+      const art = document.createElement("div");
+      art.className = "monster-art";
+      art.textContent = monster.emoji;
+      art.style.fontSize = "36px";
+
+      const name = document.createElement("strong");
+      name.textContent = monster.name;
+
+      const details = document.createElement("p");
+      details.textContent = `${monster.element} | ${monster.rarity} | Power ${monster.power}`;
+
+      card.append(art, name, details);
+      collectionList.appendChild(card);
+    });
+  }
+
+  function discoverMonster(barcode) {
+    const digits = barcode.split("").map(Number);
+    const total = digits.reduce((sum, digit) => sum + digit, 0);
+
+    const monster = monsters[total % monsters.length];
+    const rarity = ["Common", "Uncommon", "Rare", "Epic", "Legendary"][
+      digits[0] % 5
+    ];
+    const power = 10 + (total % 91);
+
+    discoveredMonster = {
+      barcode,
+      name: monster.name,
+      element: monster.element,
+      emoji: monster.emoji,
+      rarity,
+      power
+    };
+
+    barcodeNumber.textContent = barcode;
+    monsterPanel.replaceChildren();
+
+    const eyebrow = document.createElement("p");
+    eyebrow.className = "eyebrow";
+    eyebrow.textContent = "MONSTER DISCOVERED";
+
+    const art = document.createElement("div");
+    art.className = "monster-art";
+    art.textContent = monster.emoji;
+    art.style.fontSize = "70px";
+
+    const heading = document.createElement("h2");
+    heading.textContent = monster.name;
+
+    const details = document.createElement("p");
+    details.textContent =
+      `${monster.element} | ${rarity} | Power ${power}`;
+
+    const collectButton = document.createElement("button");
+    collectButton.className = "collect-button";
+    collectButton.textContent = "COLLECT MONSTER";
+
+    if (collection.some(item => item.barcode === barcode)) {
+      collectButton.textContent = "ALREADY COLLECTED";
+      collectButton.disabled = true;
+    }
+
+    collectButton.addEventListener("click", () => {
+      if (collection.some(item => item.barcode === barcode)) return;
+
+      collection.push(discoveredMonster);
+      saveCollection();
+      renderCollection();
+
+      collectButton.textContent = "MONSTER COLLECTED!";
+      collectButton.disabled = true;
+    });
+
+    monsterPanel.append(eyebrow, art, heading, details, collectButton);
+    statusText.textContent = "Monster successfully discovered!";
+  }
+
+  async function startScanner() {
+    try {
+      if (scanner) return;
+
+      if (typeof Html5Qrcode === "undefined") {
+        statusText.textContent = "Scanner library failed to load.";
+        return;
+      }
+
+      scanner = new Html5Qrcode("reader", {
+        formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13]
+      });
+
+      statusText.textContent = "Starting camera...";
+
+      await scanner.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 280, height: 140 } },
+        async (decodedText) => {
+          if (/^\d{13}$/.test(decodedText)) {
+            await stopScanner(true);
+            discoverMonster(decodedText);
+          }
+        },
+        () => {}
+      );
+
+      statusText.textContent = "Camera ready! Scan a barcode.";
+    } catch (error) {
+      statusText.textContent = "Camera error: " + error.message;
+      scanner = null;
+    }
+  }
+
+  async function stopScanner(silent = false) {
+    if (!scanner) return;
+
+    const activeScanner = scanner;
+    scanner = null;
+
+    try {
+      await activeScanner.stop();
+      await activeScanner.clear();
+    } catch (error) {
+      console.log(error);
+    }
+
+    if (!silent) {
+      statusText.textContent = "Scanner stopped.";
+    }
+  }
+
+  startButton.addEventListener("click", startScanner);
+  stopButton.addEventListener("click", () => stopScanner());
+
+  renderCollection();
+});
