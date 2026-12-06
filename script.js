@@ -255,7 +255,7 @@ stage.textContent = monster.level >= 25 ? "ADULT" : monster.level >= 10 ? "TEEN"
       });
 
       card.append(
-        art, name, rarity, level,
+       art, name, rarity, level, stage,
         progress, xpText, stats, trainButton
       );
 
