@@ -800,6 +800,26 @@ attackButton.addEventListener("click", () => {
 
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
+   document.getElementById("backupCollectionButton")
+  .addEventListener("click", () => {
+    const backupData = JSON.stringify(collection, null, 2);
+
+    const blob = new Blob([backupData], {
+      type: "application/json"
+    });
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = "monster-hunter-backup.json";
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }); 
     startButton.addEventListener("click", startScanner);
   stopButton.addEventListener("click", () => stopScanner());
 
