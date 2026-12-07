@@ -14,7 +14,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
     document.getElementById("monsterPanel").style.display =
       sectionId === "scannerSection" ? "block" : "none";
-
+    if (sectionId === "battleSection") {
+      renderBattleSelection();
+      battleSetup.style.display = "block";
+      battleArena.style.display = "none";
+    }
     document.querySelector(".barcode-result").style.display =
       sectionId === "scannerSection" ? "block" : "none";
   };
@@ -105,7 +109,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
   let scanner = null;
   let collection = [];
-
+  let selectedBattleMonster = null;
+  let currentBattle = null;
+  let playerIsDefending = false;
   // Load existing monsters without deleting saved data.
   try {
     const saved = localStorage.getItem("monsterCollection");
@@ -295,6 +301,53 @@ document.addEventListener("DOMContentLoaded", () => {
       eyebrow, art, title, details, stats,
       barcode, progress, xp, ability, closeButton
     );
+  }
+
+  function renderBattleSelection() {
+    battleMonsterSelect.replaceChildren();
+
+    selectedBattleMonster = null;
+    startBattleButton.disabled = true;
+
+    if (collection.length === 0) {
+      const message = document.createElement("p");
+      message.textContent = "You need to collect a monster before battling!";
+      battleMonsterSelect.appendChild(message);
+      return;
+    }
+
+    collection.forEach(monster => {
+      const card = document.createElement("div");
+      card.className = "battle-select-card";
+
+      const art = createArtwork(monster);
+
+      const name = document.createElement("h3");
+      name.textContent = monster.name;
+
+      const level = document.createElement("p");
+      level.textContent = `Level ${monster.level}`;
+
+      const rarity = document.createElement("p");
+      rarity.textContent = monster.rarity;
+
+      const selectButton = document.createElement("button");
+      selectButton.textContent = "SELECT MONSTER";
+
+      selectButton.addEventListener("click", () => {
+        selectedBattleMonster = monster;
+
+        document.querySelectorAll(".battle-select-card")
+          .forEach(item => item.classList.remove("selected"));
+
+        card.classList.add("selected");
+        startBattleButton.disabled = false;
+        startBattleButton.textContent = `BATTLE WITH ${monster.name.toUpperCase()}`;
+      });
+
+      card.append(art, name, level, rarity, selectButton);
+      battleMonsterSelect.appendChild(card);
+    });
   }
 
   function renderCollection() {
