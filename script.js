@@ -642,7 +642,7 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   updateMonsterForm(opponent);
-
+console.log("Generated opponent:", opponent);
   return opponent;
 }
 startBattleButton.addEventListener("click", () => {
