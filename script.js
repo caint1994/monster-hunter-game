@@ -753,10 +753,13 @@ attackButton.addEventListener("click", () => {
   updateBattleHealth();
 
   if (currentBattle.enemyHP <= 0) {
-    battleLog.textContent =
-      `${currentBattle.enemy.name} has been defeated! You win!`;
-    return;
-  }
+  addXP(currentBattle.player, 50);
+
+  battleLog.textContent =
+    `${currentBattle.enemy.name} has been defeated! You win! ${currentBattle.player.name} received 50 XP!`;
+
+  return;
+}
 
   battleLog.textContent =
     `${currentBattle.player.name} attacks for ${damage} damage!`;
