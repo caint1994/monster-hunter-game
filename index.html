@@ -64,13 +64,49 @@
 
       <div id="collectionList" class="monster-grid"></div>
     </section>
-    <section id="battleSection" class="battle-panel" style="display: none;">
+   
+<section id="battleSection" class="battle-panel" style="display: none;">
   <h2>MONSTER BATTLES</h2>
-  <p>Choose a monster from your collection and prepare for battle!</p>
-  <div id="battleArea">
-    <p>Your battle arena is waiting...</p>
+  <p class="battle-intro">Choose your monster and prepare for battle!</p>
+
+  <div id="battleSetup">
+    <h3>CHOOSE YOUR MONSTER</h3>
+    <div id="battleMonsterSelect"></div>
+    <button id="startBattleButton" disabled>START BATTLE</button>
+  </div>
+
+  <div id="battleArena" style="display: none;">
+    <div class="battle-monster">
+      <h3>YOUR MONSTER</h3>
+      <div id="playerBattleMonster"></div>
+      <div class="health-bar">
+        <div id="playerHealthBar"></div>
+      </div>
+      <p id="playerHealthText">100 / 100 HP</p>
+    </div>
+
+    <div class="battle-versus">VS</div>
+
+    <div class="battle-monster">
+      <h3>OPPONENT</h3>
+      <div id="enemyBattleMonster"></div>
+      <div class="health-bar">
+        <div id="enemyHealthBar"></div>
+      </div>
+      <p id="enemyHealthText">100 / 100 HP</p>
+    </div>
+
+    <div id="battleLog">
+      <p>Your battle is about to begin!</p>
+    </div>
+
+    <div id="battleControls">
+      <button id="attackButton">ATTACK</button>
+      <button id="defendButton">DEFEND</button>
+    </div>
   </div>
 </section>
+
 
     <p class="barcode-result">
       Last barcode: <span id="barcodeNumber">None</span>
