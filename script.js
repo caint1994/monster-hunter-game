@@ -608,7 +608,18 @@ document.addEventListener("DOMContentLoaded", () => {
       statusText.textContent = "Scanner stopped.";
     }
   }
+startBattleButton.addEventListener("click", () => {
+  if (!selectedBattleMonster) {
+    battleLog.textContent = "Please select a monster first!";
+    return;
+  }
 
+  battleSetup.style.display = "none";
+  battleArena.style.display = "block";
+
+  battleLog.textContent =
+    `${selectedBattleMonster.name} is entering the arena!`;
+});
   startButton.addEventListener("click", startScanner);
   stopButton.addEventListener("click", () => stopScanner());
 
