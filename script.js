@@ -770,7 +770,7 @@ attackButton.addEventListener("click", () => {
 
   enemyAttack();
 });  
-    defendButton.addEventListener("click", () => {
+   defendButton.addEventListener("click", () => {
   if (!currentBattle || currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
 
   playerIsDefending = true;
@@ -780,15 +780,30 @@ attackButton.addEventListener("click", () => {
 
   enemyAttack();
 });
-    document.getElementById("backupCollectionButton")
-  .addEventListener("click", () => {
+
+document.getElementById("backupCollectionButton")
+  .addEventListener("click", async () => {
     const backupData = JSON.stringify(collection, null, 2);
 
-    const blob = new Blob([backupData], {
-      type: "application/json"
-    });
+    const file = new File(
+      [backupData],
+      "monster-hunter-backup.json",
+      { type: "application/json" }
+    );
 
-    const url = URL.createObjectURL(blob);
+    if (navigator.share && navigator.canShare &&
+        navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({
+          files: [file]
+        });
+        return;
+      } catch (error) {
+        if (error.name === "AbortError") return;
+      }
+    }
+
+    const url = URL.createObjectURL(file);
     const link = document.createElement("a");
 
     link.href = url;
@@ -798,30 +813,11 @@ attackButton.addEventListener("click", () => {
     link.click();
     link.remove();
 
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
   });
-   document.getElementById("backupCollectionButton")
-  .addEventListener("click", () => {
-    const backupData = JSON.stringify(collection, null, 2);
 
-    const blob = new Blob([backupData], {
-      type: "application/json"
-    });
+startButton.addEventListener("click", startScanner);
+stopButton.addEventListener("click", () => stopScanner());
 
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-
-    link.href = url;
-    link.download = "monster-hunter-backup.json";
-
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }); 
-    startButton.addEventListener("click", startScanner);
-  stopButton.addEventListener("click", () => stopScanner());
-
-  renderCollection();
+renderCollection();
 });
