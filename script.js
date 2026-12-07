@@ -74,14 +74,19 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   let scanner = null;
-  let discoveredMonster = null;
   let collection = [];
 
+  // Load existing monsters without deleting saved data.
   try {
-    collection = JSON.parse(
-      localStorage.getItem("monsterCollection")
-    ) || [];
-  } catch {
+    const saved = localStorage.getItem("monsterCollection");
+    collection = saved ? JSON.parse(saved) : [];
+
+    if (!Array.isArray(collection)) {
+      collection = [];
+    }
+  } catch (error) {
+    console.error("Could not load collection:", error);
+    statusText.textContent = "Could not load saved collection.";
     collection = [];
   }
 
@@ -93,6 +98,10 @@ document.addEventListener("DOMContentLoaded", () => {
     if (level >= 25) return 2;
     if (level >= 10) return 1;
     return 0;
+  }
+
+  function getStageName(level) {
+    return ["BABY", "TEEN", "ADULT"][getStage(level)];
   }
 
   function getXPRequired(monster) {
@@ -120,16 +129,16 @@ document.addEventListener("DOMContentLoaded", () => {
       f.id === monster.familyId
     ) || oldFamily || families.find(f =>
       f.element.toLowerCase() ===
-      String(monster.element).toLowerCase()
+      String(monster.element || "").toLowerCase()
     ) || families[0];
 
     const upgraded = {
       ...monster,
       familyId: family.id,
-      level: Math.min(100, Math.max(1, monster.level || 1)),
-      xp: Math.max(0, monster.xp || 0),
-      attack: monster.attack || 10 + (monster.power || 10),
-      defence: monster.defence || 10 + Math.floor((monster.power || 10) / 2),
+      level: Math.min(100, Math.max(1, Number(monster.level) || 1)),
+      xp: Math.max(0, Number(monster.xp) || 0),
+      attack: Number(monster.attack) || 10 + (Number(monster.power) || 10),
+      defence: Number(monster.defence) || 10 + Math.floor((Number(monster.power) || 10) / 2),
       rarity: rarityXP[monster.rarity] ? monster.rarity : "Common",
       barcode: monster.barcode || "Unknown"
     };
@@ -141,10 +150,202 @@ document.addEventListener("DOMContentLoaded", () => {
   collection = collection.map(upgradeOldMonster);
 
   function saveCollection() {
-    localStorage.setItem(
-      "monsterCollection",
-      JSON.stringify(collection)
+    try {
+      localStorage.setItem(
+        "monsterCollection",
+        JSON.stringify(collection)
+      );
+    } catch (error) {
+      console.error("Could not save collection:", error);
+      statusText.textContent = "Warning: collection could not be saved.";
+    }
+  }
+
+  function createArtwork(monster, large = false) {
+    const wrapper = document.createElement("div");
+    wrapper.style.display = "flex";
+    wrapper.style.alignItems = "center";
+    wrapper.style.justifyContent = "center";
+    wrapper.style.width = "100%";
+
+    const art = document.createElement("div");
+    art.style.fontSize = large ? "70px" : "38px";
+    art.textContent = monster.emoji;
+
+    if (monster.familyId === "fire") {
+      const image = document.createElement("img");
+      image.src = "emberfang.png";
+      image.alt = monster.name;
+      image.style.width = "100%";
+      image.style.maxWidth = large ? "260px" : "140px";
+      image.style.height = large ? "200px" : "120px";
+      image.style.objectFit = "contain";
+
+      image.onerror = () => {
+        image.replaceWith(art);
+      };
+
+      wrapper.appendChild(image);
+    } else {
+      wrapper.appendChild(art);
+    }
+
+    return wrapper;
+  }
+
+  function createProgressBar(monster) {
+    const required = getXPRequired(monster);
+    const percentage = monster.level >= 100
+      ? 100
+      : Math.min(100, (monster.xp / required) * 100);
+
+    const wrapper = document.createElement("div");
+    wrapper.style.background = "#334155";
+    wrapper.style.height = "9px";
+    wrapper.style.borderRadius = "10px";
+    wrapper.style.overflow = "hidden";
+    wrapper.style.margin = "10px 0";
+
+    const bar = document.createElement("div");
+    bar.style.width = percentage + "%";
+    bar.style.height = "100%";
+    bar.style.background = "#22d3ee";
+    bar.style.transition = "width 0.3s";
+
+    wrapper.appendChild(bar);
+    return wrapper;
+  }
+
+  function showMonsterDetails(monster) {
+    updateMonsterForm(monster);
+    monsterPanel.replaceChildren();
+
+    const eyebrow = document.createElement("p");
+    eyebrow.className = "eyebrow";
+    eyebrow.textContent = "MONSTER PROFILE";
+
+    const title = document.createElement("h2");
+    title.textContent = monster.name;
+
+    const art = createArtwork(monster, true);
+
+    const details = document.createElement("p");
+    details.textContent =
+      `${monster.element} | ${monster.rarity} | ${getStageName(monster.level)}`;
+
+    const stats = document.createElement("p");
+    stats.textContent =
+      `Level ${monster.level} / 100 | ATK ${monster.attack} | DEF ${monster.defence}`;
+
+    const barcode = document.createElement("p");
+    barcode.textContent = `Barcode: ${monster.barcode}`;
+
+    const progress = createProgressBar(monster);
+
+    const xp = document.createElement("p");
+    xp.textContent = monster.level >= 100
+      ? "MAX LEVEL"
+      : `${monster.xp} / ${getXPRequired(monster)} XP`;
+
+    const ability = document.createElement("p");
+    ability.textContent = monster.abilityUnlocked
+      ? "⭐ SPECIAL ABILITY UNLOCKED"
+      : "Special ability unlocks at Level 50";
+
+    const closeButton = document.createElement("button");
+    closeButton.textContent = "CLOSE DETAILS";
+    closeButton.addEventListener("click", () => {
+      monsterPanel.replaceChildren();
+      const message = document.createElement("p");
+      message.textContent = "Select another monster to view its details.";
+      monsterPanel.appendChild(message);
+    });
+
+    monsterPanel.append(
+      eyebrow, art, title, details, stats,
+      barcode, progress, xp, ability, closeButton
     );
+  }
+
+  function renderCollection() {
+    collectionCount.textContent = collection.length;
+    collectionList.replaceChildren();
+
+    document.getElementById("commonCount").textContent =
+      collection.filter(m => m.rarity === "Common").length;
+
+    document.getElementById("rareCount").textContent =
+      collection.filter(m =>
+        ["Rare", "Epic", "Legendary"].includes(m.rarity)
+      ).length;
+
+    document.getElementById("legendaryCount").textContent =
+      collection.filter(m => m.rarity === "Legendary").length;
+
+    collection.forEach(monster => {
+      updateMonsterForm(monster);
+
+      const card = document.createElement("div");
+      card.className = "monster-card";
+      card.classList.add("rarity-" + monster.rarity.toLowerCase());
+
+      const art = createArtwork(monster);
+
+      const name = document.createElement("strong");
+      name.textContent = monster.name;
+
+      const rarity = document.createElement("p");
+      rarity.textContent = monster.rarity;
+
+      const level = document.createElement("p");
+      level.textContent = `Level ${monster.level} / 100`;
+
+      const stage = document.createElement("p");
+      stage.textContent = getStageName(monster.level);
+
+      const progress = createProgressBar(monster);
+
+      const xpText = document.createElement("small");
+      xpText.textContent = monster.level >= 100
+        ? "MAX LEVEL"
+        : `${monster.xp} / ${getXPRequired(monster)} XP`;
+
+      const stats = document.createElement("p");
+      stats.textContent =
+        `ATK ${monster.attack} | DEF ${monster.defence}`;
+
+      const viewButton = document.createElement("button");
+      viewButton.textContent = "VIEW DETAILS";
+      viewButton.addEventListener("click", () => {
+        showMonsterDetails(monster);
+      });
+
+      const trainButton = document.createElement("button");
+      trainButton.textContent = monster.level >= 100
+        ? "MAX LEVEL"
+        : "TRAIN (+20 XP)";
+      trainButton.disabled = monster.level >= 100;
+
+      trainButton.addEventListener("click", () => {
+        addXP(monster, 20);
+        statusText.textContent = `${monster.name} received 20 XP!`;
+      });
+
+      card.append(
+        art, name, rarity, level, stage,
+        progress, xpText, stats, viewButton, trainButton
+      );
+
+      if (monster.abilityUnlocked) {
+        const ability = document.createElement("p");
+        ability.textContent = "⭐ SPECIAL ABILITY UNLOCKED";
+        card.appendChild(ability);
+      }
+
+      collectionList.appendChild(card);
+    });
+
+    saveCollection();
   }
 
   function addXP(monster, amount) {
@@ -175,153 +376,14 @@ document.addEventListener("DOMContentLoaded", () => {
     renderCollection();
   }
 
-  function createProgressBar(monster) {
-    const required = getXPRequired(monster);
-    const percentage = monster.level >= 100
-      ? 100
-      : Math.min(100, (monster.xp / required) * 100);
-
-    const wrapper = document.createElement("div");
-    wrapper.style.background = "#334155";
-    wrapper.style.height = "9px";
-    wrapper.style.borderRadius = "10px";
-    wrapper.style.overflow = "hidden";
-    wrapper.style.margin = "10px 0";
-
-    const bar = document.createElement("div");
-    bar.style.width = percentage + "%";
-    bar.style.height = "100%";
-    bar.style.background = "#22d3ee";
-    bar.style.transition = "width 0.3s";
-
-    wrapper.appendChild(bar);
-    return wrapper;
-  }
-
-  function renderCollection() {
-    collectionCount.textContent = collection.length;
-    collectionList.replaceChildren();
-    document.getElementById("commonCount").textContent =
-      collection.filter(m => m.rarity === "Common").length;
-
-    document.getElementById("rareCount").textContent =
-      collection.filter(m =>
-        ["Rare", "Epic", "Legendary"].includes(m.rarity)
-      ).length;
-
-    document.getElementById("legendaryCount").textContent =
-      collection.filter(m => m.rarity === "Legendary").length;
-    collection.forEach(monster => {
-      updateMonsterForm(monster);
-
-      const card = document.createElement("div");
-      card.className = "monster-card";
-card.classList.add("rarity-" + monster.rarity.toLowerCase());
-     const art = document.createElement("img");
-art.src = monster.familyId === "fire"
-  ? "assets/emberfang.png"
-  : "";
-art.alt = monster.name;
-    art.style.width = "100%";
-art.style.maxWidth = "140px";
-art.style.height = "120px";
-art.style.objectFit = "contain";
-
-      const name = document.createElement("strong");
-      name.textContent = monster.name;
-
-      const rarity = document.createElement("p");
-      rarity.textContent = monster.rarity;
-
-      const level = document.createElement("p");
-      level.textContent = `Level ${monster.level} / 100`;
-const stage = document.createElement("p");
-stage.textContent = monster.level >= 25 ? "ADULT" : monster.level >= 10 ? "TEEN" : "BABY";
-      const progress = createProgressBar(monster);
-
-      const xpText = document.createElement("small");
-      xpText.textContent = monster.level >= 100
-        ? "MAX LEVEL"
-        : `${monster.xp} / ${getXPRequired(monster)} XP`;
-
-      const stats = document.createElement("p");
-      stats.textContent =
-        `ATK ${monster.attack} | DEF ${monster.defence}`;
-const viewButton = document.createElement("button");
-viewButton.textContent = "VIEW DETAILS";
-viewButton.addEventListener("click", () => showMonsterDetails(monster));
-      const trainButton = document.createElement("button");
-      trainButton.textContent = monster.level >= 100
-        ? "MAX LEVEL"
-        : "TRAIN (+20 XP)";
-      trainButton.disabled = monster.level >= 100;
-
-      trainButton.addEventListener("click", () => {
-        addXP(monster, 20);
-        statusText.textContent =
-          `${monster.name} received 20 XP!`;
-      });
-
-      card.append(
-       art, name, rarity, level, stage,
-progress, xpText, stats, viewButton, trainButton      );
-
-      if (monster.abilityUnlocked) {
-        const ability = document.createElement("p");
-        ability.textContent = "⭐ SPECIAL ABILITY UNLOCKED";
-        card.appendChild(ability);
-      }
-
-      collectionList.appendChild(card);
-    });
-
-    saveCollection();
-  }
-function showMonsterDetails(monster) {
-  
-    updateMonsterForm(monster);
-
-  monsterPanel.replaceChildren();
-
-  const title = document.createElement("h2");
-  title.textContent = monster.name;
-
-  const details = document.createElement("p");
-  barcode.textContent = `Barcode: ${monster.barcode}`;
-
-  const xp = document.createElement("p");
-  xp.textContent = monster.level >= 100
-    ? "MAX LEVEL"
-    : `${monster.xp} / ${getXPRequired(monster)} XP`;
-
-  const ability = document.createElement("p");
-  ability.textContent = monster.abilityUnlocked
-    ? "⭐ SPECIAL ABILITY UNLOCKED"
-    : "Special ability unlocks at Level 50";
-
-  const art = document.createElement("div");
-  art.textContent = monster.emoji;
-  art.style.fontSize = "70px";
-
-  monsterPanel.append(title, art, details, stats, barcode, xp, ability);
-}
- 
- function showDiscovery(monster) {
-    const reward = document.createElement("p");
-    reward.textContent = "Collect this monster to receive 50 XP!";
-
-const collectButton = document.createElement("button");
-    discoveredMonster = monster;
-    barcodeNumber.textContent = monster.barcode;
+  function showDiscovery(monster) {
     monsterPanel.replaceChildren();
 
     const eyebrow = document.createElement("p");
     eyebrow.className = "eyebrow";
     eyebrow.textContent = "MONSTER DISCOVERED";
 
-    const art = document.createElement("div");
-    art.textContent = monster.emoji;
-    art.style.fontSize = "70px";
+    const art = createArtwork(monster, true);
 
     const heading = document.createElement("h2");
     heading.textContent = monster.name;
@@ -329,11 +391,18 @@ const collectButton = document.createElement("button");
     const details = document.createElement("p");
     details.textContent =
       `${monster.element} | ${monster.rarity} | Level 1`;
-eElement("button");
+
+    const reward = document.createElement("p");
+    reward.textContent = "Collect this monster to receive 50 XP!";
+
+    const collectButton = document.createElement("button");
     collectButton.textContent = "COLLECT MONSTER";
 
     collectButton.addEventListener("click", () => {
-      if (collection.some(item => item.barcode === monster.barcode)) return;
+      if (collection.some(item => item.barcode === monster.barcode)) {
+        statusText.textContent = "This monster is already collected.";
+        return;
+      }
 
       collection.push(monster);
       addXP(monster, 50);
@@ -350,6 +419,8 @@ eElement("button");
   }
 
   function discoverMonster(barcode) {
+    barcodeNumber.textContent = barcode;
+
     const existing = collection.find(
       monster => monster.barcode === barcode
     );
@@ -360,15 +431,13 @@ eElement("button");
       const heading = document.createElement("h2");
       heading.textContent = existing.name;
 
-      const message = document.createElement("p");
-      message.textContent = "Already collected! Your monster received 10 XP.";
+      const art = createArtwork(existing, true);
 
-      const art = document.createElement("div");
-      art.textContent = existing.emoji;
-      art.style.fontSize = "70px";
+      const message = document.createElement("p");
+      message.textContent =
+        "Already collected! Your monster received 10 XP.";
 
       monsterPanel.replaceChildren(heading, art, message);
-      barcodeNumber.textContent = barcode;
       statusText.textContent = `${existing.name} received 10 XP!`;
       return;
     }
@@ -426,6 +495,15 @@ eElement("button");
       statusText.textContent = "Camera ready! Scan a barcode.";
     } catch (error) {
       statusText.textContent = "Camera error: " + error.message;
+
+      if (scanner) {
+        try {
+          await scanner.clear();
+        } catch (clearError) {
+          console.error(clearError);
+        }
+      }
+
       scanner = null;
     }
   }
@@ -440,7 +518,7 @@ eElement("button");
       await activeScanner.stop();
       await activeScanner.clear();
     } catch (error) {
-      console.log(error);
+      console.error("Scanner stop error:", error);
     }
 
     if (!silent) {
