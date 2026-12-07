@@ -272,7 +272,8 @@ progress, xpText, stats, viewButton, trainButton      );
     saveCollection();
   }
 function showMonsterDetails(monster) {
-  updateMonsterForm(monster);
+  
+    updateMonsterForm(monster);
 
   monsterPanel.replaceChildren();
 
@@ -280,14 +281,6 @@ function showMonsterDetails(monster) {
   title.textContent = monster.name;
 
   const details = document.createElement("p");
-  details.textContent =
-    `${monster.element} | ${monster.rarity} | ${getStage(monster.level) === 0 ? "BABY" : getStage(monster.level) === 1 ? "TEEN" : "ADULT"}`;
-
-  const stats = document.createElement("p");
-  stats.textContent =
-    `Level ${monster.level} | ATK ${monster.attack} | DEF ${monster.defence}`;
-
-  const barcode = document.createElement("p");
   barcode.textContent = `Barcode: ${monster.barcode}`;
 
   const xp = document.createElement("p");
@@ -307,8 +300,11 @@ function showMonsterDetails(monster) {
   monsterPanel.append(title, art, details, stats, barcode, xp, ability);
 }
  
-  function showDiscovery(monster) {
+ function showDiscovery(monster) {
+    const reward = document.createElement("p");
+    reward.textContent = "Collect this monster to receive 50 XP!";
 
+const collectButton = document.createElement("button");
     discoveredMonster = monster;
     barcodeNumber.textContent = monster.barcode;
     monsterPanel.replaceChildren();
@@ -327,11 +323,7 @@ function showMonsterDetails(monster) {
     const details = document.createElement("p");
     details.textContent =
       `${monster.element} | ${monster.rarity} | Level 1`;
-
-    const reward = document.createElement("p");
-    reward.textContent = "Collect this monster to receive 50 XP!";
-
-    const collectButton = document.createElement("button");
+eElement("button");
     collectButton.textContent = "COLLECT MONSTER";
 
     collectButton.addEventListener("click", () => {
