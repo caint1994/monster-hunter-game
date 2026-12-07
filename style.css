@@ -377,3 +377,16 @@ button.secondary {
     padding: 12px 6px;
   }
 }
+#playerBattleMonster,
+#enemyBattleMonster {
+  display: block;
+  min-height: 140px;
+  width: 100%;
+  text-align: center;
+  overflow: visible;
+}
+
+#playerBattleMonster > div,
+#enemyBattleMonster > div {
+  min-height: 120px;
+}
