@@ -308,7 +308,7 @@ function showMonsterDetails(monster) {
 }
  
   function showDiscovery(monster) {
-}
+
     discoveredMonster = monster;
     barcodeNumber.textContent = monster.barcode;
     monsterPanel.replaceChildren();
