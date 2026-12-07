@@ -208,12 +208,15 @@ document.addEventListener("DOMContentLoaded", () => {
     art.style.fontSize = large ? "70px" : "38px";
     art.textContent = monster.emoji;
 
-    if (monster.familyId === "fire") {
-      const image = document.createElement("img");
-image.src = monster.level >= 10
+   if (monster.familyId === "fire") {
+  const image = document.createElement("img");
+
+  image.src = monster.level >= 10
     ? "blazetail.png"
-  : "emberfang.png";      image.alt = monster.name;
-      image.style.width = "100%";
+    : "emberfang.png";
+
+  image.alt = monster.name;
+  image.style.width = "100%";
       image.style.maxWidth = large ? "260px" : "140px";
       image.style.height = large ? "200px" : "120px";
       image.style.objectFit = "contain";
