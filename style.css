@@ -251,3 +251,129 @@ button.secondary {
   border: 2px solid #eab308;
   box-shadow: 0 0 20px #eab30866;
 }
+
+/* BATTLE SCREEN */
+
+.battle-panel {
+  background: #172554;
+  border: 1px solid #2563eb;
+  border-radius: 14px;
+  padding: 20px;
+  margin-top: 20px;
+  color: #ffffff;
+}
+
+.battle-panel h2 {
+  color: #60a5fa;
+  text-align: center;
+}
+
+.battle-intro {
+  text-align: center;
+  color: #cbd5e1;
+}
+
+#battleMonsterSelect {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+  margin: 15px 0;
+}
+
+.battle-select-card {
+  background: #1e3a8a;
+  border: 2px solid #334155;
+  border-radius: 10px;
+  padding: 12px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.battle-select-card.selected {
+  border-color: #22d3ee;
+  background: #1e40af;
+}
+
+.battle-select-card button {
+  width: 100%;
+}
+
+.battle-monster {
+  background: #1e3a8a;
+  border-radius: 12px;
+  padding: 15px;
+  margin: 12px 0;
+  text-align: center;
+}
+
+.battle-versus {
+  text-align: center;
+  font-size: 28px;
+  font-weight: bold;
+  color: #f87171;
+  margin: 15px;
+}
+
+.health-bar {
+  width: 100%;
+  height: 14px;
+  background: #334155;
+  border-radius: 20px;
+  overflow: hidden;
+  margin-top: 12px;
+}
+
+#playerHealthBar,
+#enemyHealthBar {
+  width: 100%;
+  height: 100%;
+  background: #22c55e;
+  transition: width 0.4s;
+}
+
+#battleLog {
+  background: #0f172a;
+  border-radius: 10px;
+  padding: 15px;
+  margin: 18px 0;
+  min-height: 55px;
+  text-align: center;
+}
+
+#battleControls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+#battleControls button {
+  padding: 14px;
+  font-weight: bold;
+}
+
+#attackButton {
+  background: #dc2626;
+}
+
+#defendButton {
+  background: #2563eb;
+}
+
+#startBattleButton {
+  width: 100%;
+  margin-top: 12px;
+}
+
+.battle-select-card p {
+  margin: 6px 0;
+}
+
+@media (max-width: 500px) {
+  .battle-panel {
+    padding: 12px;
+  }
+
+  #battleControls button {
+    padding: 12px 6px;
+  }
+}
