@@ -645,7 +645,54 @@ document.addEventListener("DOMContentLoaded", () => {
 console.log("Generated opponent:", opponent);
   return opponent;
 }
+
+    function updateBattleHealth() {
+  const playerHP = Math.max(0, currentBattle.playerHP);
+  const enemyHP = Math.max(0, currentBattle.enemyHP);
+
+  playerHealthBar.style.width = playerHP + "%";
+  enemyHealthBar.style.width = enemyHP + "%";
+
+  playerHealthText.textContent = playerHP + " / 100 HP";
+  enemyHealthText.textContent = enemyHP + " / 100 HP";
+
+  playerHealthBar.style.background =
+    playerHP <= 25 ? "#ef4444" : "#22c55e";
+
+  enemyHealthBar.style.background =
+    enemyHP <= 25 ? "#ef4444" : "#22c55e";
+}
+function enemyAttack() {
+  if (!currentBattle || currentBattle.enemyHP <= 0) return;
+
+  let damage = Math.max(
+    1,
+    currentBattle.enemy.attack -
+    Math.floor(currentBattle.player.defence / 2)
+  );
+
+  if (playerIsDefending) {
+    damage = Math.ceil(damage / 2);
+    playerIsDefending = false;
+  }
+
+  currentBattle.playerHP = Math.max(
+    0,
+    currentBattle.playerHP - damage
+  );
+
+  updateBattleHealth();
+
+  battleLog.textContent =
+    `${currentBattle.enemy.name} attacks for ${damage} damage!`;
+
+  if (currentBattle.playerHP <= 0) {
+    battleLog.textContent =
+      `${currentBattle.player.name} has been defeated!`;
+  }
+}
 startBattleButton.addEventListener("click", () => {
+  
   if (!selectedBattleMonster) {
     battleLog.textContent = "Please select a monster first!";
     return;
@@ -687,7 +734,44 @@ enemyHealthText.textContent = "100 / 100 HP";
   battleLog.textContent =
     `${selectedBattleMonster.name} is entering the arena!`;
 });
-  startButton.addEventListener("click", startScanner);
+attackButton.addEventListener("click", () => {
+  if (!currentBattle || currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
+
+  const damage = Math.max(
+    1,
+    currentBattle.player.attack -
+    Math.floor(currentBattle.enemy.defence / 2)
+  );
+
+  currentBattle.enemyHP = Math.max(
+    0,
+    currentBattle.enemyHP - damage
+  );
+
+  updateBattleHealth();
+
+  if (currentBattle.enemyHP <= 0) {
+    battleLog.textContent =
+      `${currentBattle.enemy.name} has been defeated! You win!`;
+    return;
+  }
+
+  battleLog.textContent =
+    `${currentBattle.player.name} attacks for ${damage} damage!`;
+
+  enemyAttack();
+});  
+    defendButton.addEventListener("click", () => {
+  if (!currentBattle || currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
+
+  playerIsDefending = true;
+
+  battleLog.textContent =
+    `${currentBattle.player.name} is defending!`;
+
+  enemyAttack();
+});
+    startButton.addEventListener("click", startScanner);
   stopButton.addEventListener("click", () => stopScanner());
 
   renderCollection();
