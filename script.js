@@ -25,7 +25,19 @@ document.addEventListener("DOMContentLoaded", () => {
   const monsterPanel = document.getElementById("monsterPanel");
   const collectionCount = document.getElementById("collectionCount");
   const collectionList = document.getElementById("collectionList");
-
+  const battleMonsterSelect = document.getElementById("battleMonsterSelect");
+  const startBattleButton = document.getElementById("startBattleButton");
+  const battleSetup = document.getElementById("battleSetup");
+  const battleArena = document.getElementById("battleArena");
+  const playerBattleMonster = document.getElementById("playerBattleMonster");
+  const enemyBattleMonster = document.getElementById("enemyBattleMonster");
+  const playerHealthBar = document.getElementById("playerHealthBar");
+  const enemyHealthBar = document.getElementById("enemyHealthBar");
+  const playerHealthText = document.getElementById("playerHealthText");
+  const enemyHealthText = document.getElementById("enemyHealthText");
+  const battleLog = document.getElementById("battleLog");
+  const attackButton = document.getElementById("attackButton");
+  const defendButton = document.getElementById("defendButton");
   const families = [
     {
       id: "fire",
