@@ -1,5 +1,23 @@
 
 document.addEventListener("DOMContentLoaded", () => {
+    window.showSection = function(sectionId) {
+    const sections = [
+      "scannerSection",
+      "collectionSection",
+      "battleSection"
+    ];
+
+    sections.forEach(id => {
+      document.getElementById(id).style.display =
+        id === sectionId ? "block" : "none";
+    });
+
+    document.getElementById("monsterPanel").style.display =
+      sectionId === "scannerSection" ? "block" : "none";
+
+    document.querySelector(".barcode-result").style.display =
+      sectionId === "scannerSection" ? "block" : "none";
+  };
   const startButton = document.getElementById("startButton");
   const stopButton = document.getElementById("stopButton");
   const barcodeNumber = document.getElementById("barcodeNumber");
