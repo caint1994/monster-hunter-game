@@ -815,7 +815,15 @@ document.getElementById("backupCollectionButton")
 
     setTimeout(() => URL.revokeObjectURL(url), 30000);
   });
+const restoreInput = document.getElementById(
+  "restoreCollectionInput"
+);
 
+document.getElementById("restoreCollectionButton")
+  .addEventListener("click", () => {
+    restoreInput.value = "";
+    restoreInput.click();
+  });
 startButton.addEventListener("click", startScanner);
 stopButton.addEventListener("click", () => stopScanner());
 
