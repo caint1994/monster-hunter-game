@@ -608,6 +608,43 @@ document.addEventListener("DOMContentLoaded", () => {
       statusText.textContent = "Scanner stopped.";
     }
   }
+    
+    function generateBattleOpponent(playerMonster) {
+  const family = families[
+    Math.floor(Math.random() * families.length)
+  ];
+
+  const rarityNames = [
+    "Common",
+    "Uncommon",
+    "Rare",
+    "Epic",
+    "Legendary"
+  ];
+
+  const rarity = rarityNames[
+    Math.floor(Math.random() * rarityNames.length)
+  ];
+
+  const level = Math.max(
+    1,
+    Math.min(100, playerMonster.level + Math.floor(Math.random() * 5) - 2)
+  );
+
+  const opponent = {
+    familyId: family.id,
+    level: level,
+    xp: 0,
+    attack: playerMonster.attack + Math.floor(Math.random() * 7) - 3,
+    defence: playerMonster.defence + Math.floor(Math.random() * 7) - 3,
+    rarity: rarity,
+    barcode: "BATTLE OPPONENT"
+  };
+
+  updateMonsterForm(opponent);
+
+  return opponent;
+}
 startBattleButton.addEventListener("click", () => {
   if (!selectedBattleMonster) {
     battleLog.textContent = "Please select a monster first!";
@@ -616,7 +653,37 @@ startBattleButton.addEventListener("click", () => {
 
   battleSetup.style.display = "none";
   battleArena.style.display = "block";
+currentBattle = {
+  player: selectedBattleMonster,
+  enemy: generateBattleOpponent(selectedBattleMonster),
+  playerHP: 100,
+  enemyHP: 100
+};
 
+playerIsDefending = false;
+
+playerBattleMonster.replaceChildren(
+  createArtwork(currentBattle.player, true)
+);
+
+enemyBattleMonster.replaceChildren(
+  createArtwork(currentBattle.enemy, true)
+);
+const playerInfo = document.createElement("p");
+playerInfo.textContent =
+  `${currentBattle.player.name} - Level ${currentBattle.player.level}`;
+
+const enemyInfo = document.createElement("p");
+enemyInfo.textContent =
+  `${currentBattle.enemy.name} - Level ${currentBattle.enemy.level}`;
+
+playerBattleMonster.appendChild(playerInfo);
+enemyBattleMonster.appendChild(enemyInfo); 
+    playerHealthBar.style.width = "100%";
+enemyHealthBar.style.width = "100%";
+
+playerHealthText.textContent = "100 / 100 HP";
+enemyHealthText.textContent = "100 / 100 HP";
   battleLog.textContent =
     `${selectedBattleMonster.name} is entering the arena!`;
 });
