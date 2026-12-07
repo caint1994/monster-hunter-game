@@ -210,8 +210,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (monster.familyId === "fire") {
       const image = document.createElement("img");
-      image.src = "emberfang.png";
-      image.alt = monster.name;
+image.src = monster.level >= 10
+    ? "blazetail.png"
+  : "emberfang.png";      image.alt = monster.name;
       image.style.width = "100%";
       image.style.maxWidth = large ? "260px" : "140px";
       image.style.height = large ? "200px" : "120px";
