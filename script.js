@@ -217,9 +217,15 @@ document.addEventListener("DOMContentLoaded", () => {
       const card = document.createElement("div");
       card.className = "monster-card";
 card.classList.add("rarity-" + monster.rarity.toLowerCase());
-      const art = document.createElement("div");
-      art.textContent = monster.emoji;
-      art.style.fontSize = "38px";
+     const art = document.createElement("img");
+art.src = monster.familyId === "fire"
+  ? "assets/emberfang.png"
+  : "";
+art.alt = monster.name;
+    art.style.width = "100%";
+art.style.maxWidth = "140px";
+art.style.height = "120px";
+art.style.objectFit = "contain";
 
       const name = document.createElement("strong");
       name.textContent = monster.name;
