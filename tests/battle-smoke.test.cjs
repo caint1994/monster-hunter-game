@@ -1,0 +1,289 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const vm = require("node:vm");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const script = fs.readFileSync(path.join(__dirname, "..", "script.js"), "utf8");
+const barcode = "5901234123457";
+const monster = {
+  barcode, familyId: "fire", level: 9, xp: 4,
+  attack: 26, defence: 18, rarity: "Common"
+};
+
+function createGame(saved = JSON.stringify([monster]), search = "", random = null) {
+  const storage = new Map();
+  if (saved !== null) storage.set("monsterCollection", saved);
+  const writes = [];
+  const messages = [];
+  const scanners = [];
+  const shares = [];
+  const elements = new Map();
+
+  class Element {
+    constructor(id = "") {
+      this.id = id;
+      this.style = {};
+      this.children = [];
+      this.listeners = {};
+      this.textContent = "";
+      this.hidden = true;
+      this.disabled = false;
+      this.value = "";
+      this.files = [];
+      this.classList = { add() {}, remove() {} };
+    }
+    addEventListener(type, callback) {
+      (this.listeners[type] ||= []).push(callback);
+    }
+    async click() {
+      for (const callback of this.listeners.click || []) {
+        await callback();
+      }
+    }
+    append(...children) { this.children.push(...children); }
+    prepend(...children) { this.children.unshift(...children); }
+    appendChild(child) { this.children.push(child); return child; }
+    replaceChildren(...children) { this.children = children; }
+    remove() {}
+    replaceWith() {}
+    scrollIntoView() {}
+  }
+
+  const el = id => {
+    if (!elements.has(id)) elements.set(id, new Element(id));
+    return elements.get(id);
+  };
+  const doc = {
+    hidden: false,
+    listeners: {},
+    body: new Element("body"),
+    getElementById: el,
+    createElement: tag => new Element(tag),
+    querySelector: selector => el(selector),
+    querySelectorAll: () => [],
+    addEventListener(type, callback) {
+      (this.listeners[type] ||= []).push(callback);
+    }
+  };
+  const browserWindow = {
+    location: { search },
+    listeners: {},
+    addEventListener(type, callback) {
+      (this.listeners[type] ||= []).push(callback);
+    }
+  };
+  const localStorage = {
+    failWrites: false,
+    getItem(key) { return storage.has(key) ? storage.get(key) : null; },
+    setItem(key, value) {
+      if (this.failWrites) throw new Error("Storage unavailable");
+      storage.set(key, String(value));
+      writes.push(key);
+    }
+  };
+  class BackupFile {
+    constructor(parts, name, options) {
+      this.data = parts.join("");
+      this.name = name;
+      this.size = this.data.length;
+      this.type = options.type;
+    }
+  }
+  class Scanner {
+    constructor() { scanners.push(this); }
+    async start(_camera, _options, callback) {
+      this.callback = callback;
+      this.started = true;
+    }
+    async stop() { this.stopped = true; }
+    async clear() { this.cleared = true; }
+  }
+  const mock = {
+    document: doc,
+    window: browserWindow,
+    localStorage,
+    Math: Object.assign(Object.create(Math), {
+      random: typeof random === "function" ? random : Math.random
+    }),
+    navigator: {
+      canShare: () => true,
+      async share(value) { shares.push(value); }
+    },
+    File: BackupFile,
+    URL: { createObjectURL: () => "/blob", revokeObjectURL() {} },
+    Html5Qrcode: Scanner,
+    Html5QrcodeSupportedFormats: { EAN_13: 1 },
+    alert: message => messages.push(String(message)),
+    confirm: () => true,
+    console: { error() {}, warn() {}, log() {} },
+    setTimeout() {}
+  };
+
+  vm.runInNewContext(script, mock, { filename: "script.js" });
+  for (const callback of doc.listeners.DOMContentLoaded || []) callback();
+  const restore = async data => {
+    el("restoreCollectionInput").files = [{
+      size: JSON.stringify(data).length,
+      text: async () => JSON.stringify(data)
+    }];
+    for (const callback of el("restoreCollectionInput").listeners.change || []) {
+      await callback();
+    }
+  };
+  return {
+    el, doc, browserWindow, localStorage, storage, writes,
+    messages, scanners, shares, restore
+  };
+}
+
+
+async function startGame(app) {
+  app.browserWindow.showSection("battleSection");
+  const card = app.el("battleMonsterSelect").children[0];
+  const select = card.children.find(x => x.textContent === "SELECT MONSTER");
+  await select.click();
+  await app.el("startBattleButton").click();
+}
+
+test("existing monster data loads with familiar levels, rarity, and barcode", () => {
+  const app = createGame();
+  const saved = JSON.parse(app.storage.get("monsterCollection"))[0];
+  assert.equal(saved.barcode, barcode);
+  assert.equal(saved.level, 9);
+  assert.equal(saved.xp, 4);
+  assert.equal(saved.rarity, "Common");
+  assert.equal(app.el("collectionCount").textContent, 1);
+});
+
+test("battle starts with Signal gauges, HP scaled by level, and move costs", async () => {
+  const app = createGame();
+  await startGame(app);
+  assert.equal(app.el("playerSignalText").textContent, "20 / 100");
+  assert.equal(app.el("enemySignalText").textContent, "0 / 100");
+  assert.equal(app.el("playerHealthText").textContent, "116 / 116 HP");
+  assert.equal(app.el("battleTurnText").textContent, "TURN 1");
+  assert.equal(app.el("elementalButton").disabled, true);
+  assert.equal(app.el("breakerButton").disabled, true);
+  assert.equal(app.el("specialButton").hidden, true);
+});
+
+test("quick strike charges 20 Signal and elemental attack costs 35", async () => {
+  const app = createGame(undefined, "", () => 0.6);
+  await startGame(app);
+  await app.el("attackButton").click();
+  assert.equal(app.el("playerSignalText").textContent, "40 / 100");
+  assert.equal(app.el("elementalButton").disabled, false);
+  await app.el("elementalButton").click();
+  assert.equal(app.el("playerSignalText").textContent, "5 / 100");
+  assert.equal(app.el("elementalButton").disabled, true);
+  assert.match(app.el("battleLog").textContent, /CINDER LASH/);
+  assert.equal(app.el("battleTurnText").textContent, "TURN 3");
+});
+
+test("guard adds energy and halves the next enemy attack", async () => {
+  const app = createGame(undefined, "", () => 0.6);
+  await startGame(app);
+  await app.el("defendButton").click();
+  assert.equal(app.el("playerSignalText").textContent, "50 / 100");
+  assert.match(app.el("battleLog").textContent, /Guard reduced the impact/);
+});
+
+test("Rift Breaker costs 55 Signal; cannot fire without enough energy", async () => {
+  const app = createGame(undefined, "", () => 0.6);
+  await startGame(app);
+  const hpBefore = app.el("enemyHealthText").textContent;
+  await app.el("breakerButton").click();
+  assert.equal(app.el("enemyHealthText").textContent, hpBefore);
+  await app.el("attackButton").click();
+  await app.el("attackButton").click();
+  assert.equal(app.el("playerSignalText").textContent, "60 / 100");
+  await app.el("breakerButton").click();
+  assert.equal(app.el("playerSignalText").textContent, "5 / 100");
+  assert.match(app.el("battleLog").textContent, /RIFT BREAKER/);
+});
+
+test("type advantage reveals stronger or weaker elemental matchup", async () => {
+  const vsIce = createGame(undefined, "", () => 0.91);
+  await startGame(vsIce);
+  assert.match(vsIce.el("battleMatchup").textContent, /Fire has the elemental advantage over Ice/);
+
+  const vsWater = createGame(undefined, "", () => 0.18);
+  await startGame(vsWater);
+  assert.match(vsWater.el("battleMatchup").textContent, /Water has the elemental advantage over Fire/);
+});
+
+test("level-50 special attack works once per battle", async () => {
+  const fighter = { ...monster, level: 50, attack: 240, defence: 70 };
+  const app = createGame(JSON.stringify([fighter]), "", () => 0.6);
+  await startGame(app);
+  assert.equal(app.el("specialButton").hidden, false);
+  assert.equal(app.el("specialButton").disabled, false);
+  await app.el("specialButton").click();
+  assert.match(app.el("battleResultTitle").textContent, /VICTORY/);
+  assert.match(app.el("battleResultMessage").textContent, /\+50 XP/);
+  assert.equal(app.el("specialButton").disabled, true);
+  await app.el("specialButton").click();
+  assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, 54);
+});
+
+test("victory only awards XP once and supports replay", async () => {
+  const fighter = { ...monster, attack: 200, defence: 70 };
+  const app = createGame(JSON.stringify([fighter]), "", () => 0.6);
+  await startGame(app);
+  await app.el("attackButton").click();
+  await app.el("attackButton").click();
+  assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, 54);
+  assert.equal(app.el("battleControls").style.display, "none");
+  await app.el("battleAgainButton").click();
+  assert.equal(app.el("battleSetup").style.display, "block");
+  await startGame(app);
+  assert.equal(app.el("playerSignalText").textContent, "20 / 100");
+  assert.equal(app.el("enemySignalText").textContent, "0 / 100");
+  assert.equal(app.el("battleTurnText").textContent, "TURN 1");
+});
+
+test("defeat awards no XP and disables battle controls", async () => {
+  const app = createGame(undefined, "", () => 0.6);
+  await startGame(app);
+  for (let i=0; i<160 && app.el("battleResult").style.display !== "block"; i++) {
+    await app.el("defendButton").click();
+  }
+  assert.equal(app.el("battleResultTitle").textContent, "BATTLE LOST");
+  assert.equal(app.el("attackButton").disabled, true);
+  assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, 4);
+});
+
+test("max-level monsters can win but do not earn more XP", async () => {
+  const fighter = { ...monster, level: 100, xp: 0, attack: 210, defence: 80 };
+  const app = createGame(JSON.stringify([fighter]), "", () => 0.6);
+  await startGame(app);
+  for (let i=0; i<8 && app.el("battleResult").style.display !== "block"; i++) {
+    await app.el("attackButton").click();
+  }
+  assert.match(app.el("battleResultMessage").textContent, /MAX LEVEL/);
+  assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, 0);
+});
+
+test("battle turns do not write collection data until a legitimate XP reward", async () => {
+  const app = createGame(undefined, "", () => 0.6);
+  const before = app.storage.get("monsterCollection");
+  await startGame(app);
+  await app.el("attackButton").click();
+  await app.el("defendButton").click();
+  assert.equal(app.storage.get("monsterCollection"), before);
+});
+
+test("all battle IDs exist and Blazetail artwork fix is preserved", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const js = fs.readFileSync(path.join(__dirname, "..", "script.js"), "utf8");
+  for (const id of [
+    "battleTurnText","battleMatchup","playerSignalText","enemySignalText",
+    "playerSignalBar","enemySignalBar","elementalButton","breakerButton",
+    "specialButton","battleResult","battleResultMessage","battleAgainButton"
+  ]) assert.ok(html.includes('id="' + id + '"'), id);
+  assert.match(js, /Blazetail: "artwork\/blazetail.webp"/);
+  assert.match(html, /script\.js\?v=9/);
+  assert.match(html, /style\.css\?v=3/);
+});
