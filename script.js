@@ -290,7 +290,17 @@ document.addEventListener("DOMContentLoaded", () => {
   const artworkFiles = {
     Emberfang: "emberfang.png",
     Blazetail: "Blazetail.png.png",
-    Infernodrake: "Blazetail.png.png" // Temporary until Infernodrake art is ready.
+    Infernodrake: "artwork/infernodrake.webp",
+    Tideclaw: "artwork/tideclaw.webp",
+    Riptalon: "artwork/riptalon.webp",
+    Abyssalord: "artwork/abyssalord.webp",
+    Voltbit: "artwork/voltbit.webp",
+    Sparkstrike: "artwork/sparkstrike.webp",
+    Thundermaw: "artwork/thundermaw.webp",
+    Mossback: "artwork/mossback.webp",
+    Thornhorn: "artwork/thornhorn.webp",
+    Elderbloom: "artwork/elderbloom.webp"
+    // Shadow and Ice lines will use their emoji until their artwork is ready.
   };
 
   function createArtwork(monster, large = false) {
