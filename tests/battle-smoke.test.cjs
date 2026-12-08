@@ -161,7 +161,7 @@ test("battle starts with Signal gauges, HP scaled by level, and move costs", asy
   const app = createGame();
   await startGame(app);
   assert.equal(app.el("playerSignalText").textContent, "20 / 100");
-  assert.equal(app.el("enemySignalText").textContent, "0 / 100");
+  assert.equal(app.el("enemySignalText").textContent, "20 / 100");
   assert.equal(app.el("playerHealthText").textContent, "116 / 116 HP");
   assert.equal(app.el("battleTurnText").textContent, "TURN 1");
   assert.equal(app.el("elementalButton").disabled, true);
@@ -214,36 +214,33 @@ test("type advantage reveals stronger or weaker elemental matchup", async () => 
   assert.match(vsWater.el("battleMatchup").textContent, /Water has the elemental advantage over Fire/);
 });
 
-test("level-50 special stays powerful but cannot instantly end a matched battle", async () => {
+test("level-50 special remains once-per-battle and cannot instantly end a match", async () => {
   const fighter = { ...monster, level: 70, attack: 240, defence: 100, rarity: "Legendary" };
   const app = createGame(JSON.stringify([fighter]), "", () => 0.99);
   await startGame(app);
   assert.equal(app.el("specialButton").hidden, false);
-  assert.equal(app.el("specialButton").disabled, false);
   await app.el("specialButton").click();
   assert.equal(app.el("battleResult").style.display, "none");
   assert.equal(app.el("specialButton").disabled, true);
-  assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, 4);
+  const hpAfter = app.el("enemyHealthText").textContent;
   await app.el("specialButton").click();
-  assert.equal(app.el("battleTurnText").textContent, "TURN 2");
-  for (let i=0; i<14 && app.el("battleResult").style.display !== "block"; i++) {
-    await app.el("attackButton").click();
-  }
-  assert.match(app.el("battleResultTitle").textContent, /VICTORY/);
-  assert.match(app.el("battleResultMessage").textContent, /\+50 XP/);
-  assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, 54);
+  assert.equal(app.el("enemyHealthText").textContent, hpAfter);
+  assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, 4);
 });
 
-test("victory takes several turns, awards XP once and supports replay", async () => {
-  const fighter = { ...monster, level: 50, attack: 200, defence: 70 };
+test("a tactical elemental strategy wins while preserving XP and replay", async () => {
+  // Fire's elemental attacks counter an Ice opponent.
+  const fighter = { ...monster, level: 50, attack: 200,
+    defence: 70, rarity: "Legendary" };
   const app = createGame(JSON.stringify([fighter]), "", () => 0.99);
   await startGame(app);
-  await app.el("attackButton").click();
-  await app.el("attackButton").click();
   assert.equal(app.el("battleResult").style.display, "none");
-  assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, 4);
-  for (let i=0; i<14 && app.el("battleResult").style.display !== "block"; i++) {
-    await app.el("attackButton").click();
+  for (let i=0; i<12 && app.el("battleResult").style.display !== "block"; i++) {
+    if (!app.el("elementalButton").disabled) {
+      await app.el("elementalButton").click();
+    } else {
+      await app.el("attackButton").click();
+    }
   }
   assert.match(app.el("battleResultTitle").textContent, /VICTORY/);
   assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, 54);
@@ -252,7 +249,7 @@ test("victory takes several turns, awards XP once and supports replay", async ()
   assert.equal(app.el("battleSetup").style.display, "block");
   await startGame(app);
   assert.equal(app.el("playerSignalText").textContent, "20 / 100");
-  assert.equal(app.el("enemySignalText").textContent, "0 / 100");
+  assert.equal(app.el("enemySignalText").textContent, "20 / 100");
   assert.equal(app.el("battleTurnText").textContent, "TURN 1");
 });
 
@@ -324,19 +321,19 @@ test("extremely strong high-level monsters cannot finish a balanced fight in two
   assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, 0);
 });
 
-test("equal high-level opponents take at least five quick-strike turns to finish", async () => {
+test("spamming Quick Strike against a strong rival now risks defeat", async () => {
   const fighter = { ...monster, level: 100, xp: 0,
     attack: 500, defence: 110, rarity: "Legendary" };
   const app = createGame(JSON.stringify([fighter]), "", () => 0.99);
   await startGame(app);
-  let attacks = 0;
-  while (attacks < 15 && app.el("battleResult").style.display !== "block") {
+  let clicks = 0;
+  while (clicks < 12 && app.el("battleResult").style.display !== "block") {
     await app.el("attackButton").click();
-    attacks++;
+    clicks++;
   }
-  assert.ok(attacks >= 5 && attacks <= 10,
-    "Expected a tactical fight, got " + attacks + " turns");
-  assert.equal(app.el("battleResultTitle").textContent.includes("VICTORY"), true);
+  assert.ok(clicks >= 4, "Battle must not finish immediately");
+  assert.equal(app.el("battleResultTitle").textContent, "BATTLE LOST");
+  assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, 0);
 });
 
 test("Lightning Surge is capped so a huge attack stat cannot one-shot", async () => {
@@ -387,5 +384,42 @@ test("Rift Breaker remains powerful while respecting its high-level damage ceili
   assert.ok(before - after <= Math.ceil(maximum * 0.27));
   assert.ok(before - after > Math.ceil(maximum * 0.18),
     "Breaker should hit harder than a normal Quick Strike");
+  assert.equal(app.el("battleResult").style.display, "none");
+});
+
+test("enemy uses early elemental attacks after charging Signal", async () => {
+  const app = createGame(undefined, "", () => 0.6);
+  await startGame(app);
+  assert.equal(app.el("enemySignalText").textContent, "20 / 100");
+  await app.el("attackButton").click();
+  assert.equal(app.el("enemySignalText").textContent, "45 / 100");
+  await app.el("attackButton").click();
+  assert.match(app.el("battleLog").textContent, /uses ROOT STRIKE/);
+  assert.equal(app.el("enemySignalText").textContent, "10 / 100");
+});
+
+test("repeated guarding can provoke an enemy Rift Breaker", async () => {
+  const app = createGame(undefined, "", () => 0.6);
+  await startGame(app);
+  await app.el("defendButton").click();
+  await app.el("defendButton").click();
+  assert.equal(app.el("enemySignalText").textContent, "70 / 100");
+  await app.el("defendButton").click();
+  assert.match(app.el("battleLog").textContent, /RIFT BREAKER/);
+  assert.match(app.el("battleLog").textContent, /pierced your guard/);
+  assert.equal(app.el("enemySignalText").textContent, "15 / 100");
+});
+
+test("enemy damage remains bounded and strong rivals still allow counterplay", async () => {
+  const fighter = { ...monster, level: 100, xp: 0,
+    attack: 500, defence: 110, rarity: "Legendary" };
+  const app = createGame(JSON.stringify([fighter]), "", () => 0.99);
+  await startGame(app);
+  const hp = Number(app.el("playerHealthText").textContent.split(" / ")[0]);
+  await app.el("attackButton").click();
+  const after = Number(app.el("playerHealthText").textContent.split(" / ")[0]);
+  assert.ok(hp - after <= Math.ceil(hp * 0.34),
+    "Enemy should not erase most of the HP bar with one hit");
+  assert.ok(after > hp * 0.65, "An opening hit should not be lethal");
   assert.equal(app.el("battleResult").style.display, "none");
 });
