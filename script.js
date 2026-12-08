@@ -287,20 +287,25 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // Add future monster artwork here; missing files use the stage's emoji.
+  // Existing original image files are kept unchanged.
   const artworkFiles = {
     Emberfang: "emberfang.png",
-    Blazetail: "Blazetail.png.png",
-    Infernodrake: "artwork/infernodrake.webp",
-    Tideclaw: "artwork/tideclaw.webp",
-    Riptalon: "artwork/riptalon.webp",
-    Abyssalord: "artwork/abyssalord.webp",
-    Voltbit: "artwork/voltbit.webp",
-    Sparkstrike: "artwork/sparkstrike.webp",
-    Thundermaw: "artwork/thundermaw.webp",
-    Mossback: "artwork/mossback.webp",
-    Thornhorn: "artwork/thornhorn.webp",
-    Elderbloom: "artwork/elderbloom.webp"
-    // Shadow and Ice lines will use their emoji until their artwork is ready.
+    Blazetail: "Blazetail.png.png"
+  };
+
+  // Each new creature occupies one square of the 5-column, 2-row artwork sheet.
+  // The sheet is one lightweight image request for all ten creatures.
+  const artworkSpritePositions = {
+    Infernodrake: 0,
+    Tideclaw: 1,
+    Riptalon: 2,
+    Abyssalord: 3,
+    Voltbit: 4,
+    Sparkstrike: 5,
+    Thundermaw: 6,
+    Mossback: 7,
+    Thornhorn: 8,
+    Elderbloom: 9
   };
 
   function createArtwork(monster, large = false) {
@@ -312,19 +317,38 @@ document.addEventListener("DOMContentLoaded", () => {
     fallback.textContent = monster.emoji || "❔";
 
     const file = artworkFiles[monster.name];
-    if (!file) {
-      wrapper.appendChild(fallback);
+    if (file) {
+      const image = document.createElement("img");
+      image.src = file;
+      image.alt = monster.name;
+      image.className = "monster-image";
+      image.loading = large ? "eager" : "lazy";
+      image.decoding = "async";
+      image.onerror = () => image.replaceWith(fallback);
+      wrapper.appendChild(image);
       return wrapper;
     }
 
-    const image = document.createElement("img");
-    image.src = file;
-    image.alt = monster.name;
-    image.className = "monster-image";
-    image.loading = large ? "eager" : "lazy";
-    image.decoding = "async";
-    image.onerror = () => image.replaceWith(fallback);
-    wrapper.appendChild(image);
+    const spriteIndex = artworkSpritePositions[monster.name];
+    if (spriteIndex !== undefined) {
+      const crop = document.createElement("div");
+      crop.className = "monster-sprite-crop";
+      const image = document.createElement("img");
+      image.src = "artwork/monster-sprite.avif";
+      image.alt = monster.name;
+      image.className = "monster-sprite-sheet";
+      image.loading = large ? "eager" : "lazy";
+      image.decoding = "async";
+      image.style.left = -100 * (spriteIndex % 5) + "%";
+      image.style.top = -100 * Math.floor(spriteIndex / 5) + "%";
+      image.onerror = () => crop.replaceWith(fallback);
+      crop.appendChild(image);
+      wrapper.appendChild(crop);
+      return wrapper;
+    }
+
+    // Shadow and Ice families still use emojis until their artwork is ready.
+    wrapper.appendChild(fallback);
     return wrapper;
   }
 
