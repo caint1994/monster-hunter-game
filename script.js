@@ -523,7 +523,7 @@ document.addEventListener("DOMContentLoaded", () => {
     heading.textContent = enemy.name + " challenges you!";
     const intro = document.createElement("p");
     intro.textContent = "A wild " + getFamily(enemy).element +
-      " monster appeared from this barcode. Build a squad and battle it for the usual victory XP!";
+      " monster appeared from this barcode. Its battle level and evolved form scale to your squad leader. Win for the usual victory XP!";
     const fight = document.createElement("button");
     fight.textContent = "⚔️ BATTLE WILD MONSTER";
     fight.disabled = collection.length === 0 || !inventoryWritable;
