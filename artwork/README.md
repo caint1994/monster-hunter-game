@@ -2,19 +2,13 @@
 
 This folder holds the optimized artwork sheet used by ten monster forms.
 
-## One image upload is still needed
+## Upload complete — ready for iPhone testing
 
-The game code has been connected to `artwork/monster-sprite.avif`, but **the image itself must still be uploaded here**. The GitHub connector in this chat can edit source code but cannot transmit binary image files.
+The artwork file `artwork/monster-sprite.avif` was uploaded to the **development/monster-artwork** branch on 8 December 2026, and GitHub confirmed that the image file is present.
 
-Use the `monster-sprite.avif` file supplied in the chat with this change (not the ZIP). On GitHub:
+The game now requests this single lightweight image for ten original monsters. Existing Emberfang and Blazetail PNGs remain unchanged. The automated preview bundle also includes the artwork folder.
 
-1. Choose the `development/monster-artwork` branch.
-2. Open this `artwork` folder.
-3. Choose **Add file → Upload files**, select `monster-sprite.avif`.
-4. Commit to the **development/monster-artwork** branch, not `main`.
-5. Wait for GitHub Actions to report a green check before merging changes.
-
-The game uses one square crop per character from a 5-by-2 sheet. That means all ten artworks load with a single small image request.
+**Do not merge this branch into the live website until we have tested the artwork on an iPhone.** Follow [PREVIEW.md](../PREVIEW.md) to create a separate HTTPS test website; this preserves the live game's local save.
 
 ## Artwork positions (left to right, then top to bottom)
 
