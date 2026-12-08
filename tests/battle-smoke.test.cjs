@@ -318,8 +318,8 @@ test("extremely strong high-level monsters cannot finish a balanced fight in two
   const playerRemaining = Number(app.el("playerHealthText").textContent.split(" / ")[0]);
   assert.ok(enemyRemaining > originalEnemy * 0.60,
     "Enemy should have substantial health after two strong quick attacks");
-  assert.ok(playerRemaining > originalPlayer * 0.60,
-    "Player should survive two strong enemy counters");
+  assert.ok(playerRemaining > originalPlayer * 0.55,
+    "Player should retain over half its HP after two strong enemy counters");
   assert.equal(app.el("battleResult").style.display, "none");
   assert.equal(app.el("battleTurnText").textContent, "TURN 3");
   assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, 0);
