@@ -4,6 +4,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const sections = [
       "scannerSection",
       "collectionSection",
+      "bestiarySection",
       "battleSection"
     ];
 
@@ -14,6 +15,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     document.getElementById("monsterPanel").style.display =
       sectionId === "scannerSection" ? "block" : "none";
+    if (sectionId === "bestiarySection") renderBestiary();
     if (sectionId === "battleSection") {
       renderBattleSelection();
       battleSetup.style.display = "block";
@@ -29,6 +31,11 @@ document.addEventListener("DOMContentLoaded", () => {
   const monsterPanel = document.getElementById("monsterPanel");
   const collectionCount = document.getElementById("collectionCount");
   const collectionList = document.getElementById("collectionList");
+  const bestiaryList = document.getElementById("bestiaryList");
+  const bestiaryCount = document.getElementById("bestiaryCount");
+  const bestiaryPercent = document.getElementById("bestiaryPercent");
+  const bestiaryProgress = document.getElementById("bestiaryProgress");
+  const bestiaryFilter = document.getElementById("bestiaryFilter");
   const battleMonsterSelect = document.getElementById("battleMonsterSelect");
   const startBattleButton = document.getElementById("startBattleButton");
   const battleSetup = document.getElementById("battleSetup");
@@ -448,6 +455,128 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+
+  // Track *forms encountered* rather than counting duplicate barcode monsters.
+  // Existing evolved monsters reveal their earlier stages automatically.
+  // A separate storage key retains sightings even after later evolutions.
+  const bestiaryKey = "monsterBestiary";
+  const knownForms = new Set(families.flatMap(f => f.forms.map(form => form.name)));
+  let bestiarySeen = new Set();
+  let bestiaryWritable = true;
+
+  try {
+    const rawBestiary = localStorage.getItem(bestiaryKey);
+    if (rawBestiary !== null) {
+      const names = JSON.parse(rawBestiary);
+      if (!Array.isArray(names) ||
+          names.some(name => typeof name !== "string" || !knownForms.has(name))) {
+        throw new Error("Invalid bestiary data");
+      }
+      bestiarySeen = new Set(names);
+    }
+  } catch (error) {
+    // Never overwrite an unreadable Bestiary key. The collection is independent.
+    console.warn("Bestiary data could not be read:", error);
+    bestiaryWritable = false;
+  }
+
+  function visibleBestiaryForms() {
+    const seen = new Set(bestiarySeen);
+    collection.forEach(monster => {
+      const family = getFamily(monster);
+      const stage = getStage(Number(monster.level) || 1);
+      for (let i = 0; i <= stage; i++) {
+        seen.add(family.forms[i].name);
+      }
+    });
+    return seen;
+  }
+
+  function rememberBestiaryProgress() {
+    if (!bestiaryWritable) return;
+    const seen = visibleBestiaryForms();
+    if (seen.size === bestiarySeen.size &&
+        [...seen].every(name => bestiarySeen.has(name))) return;
+    try {
+      localStorage.setItem(bestiaryKey, JSON.stringify([...seen]));
+      bestiarySeen = seen;
+    } catch (error) {
+      console.warn("Bestiary progress could not be saved:", error);
+    }
+  }
+
+  function renderBestiary() {
+    const seen = visibleBestiaryForms();
+    const total = families.reduce((count, family) => count + family.forms.length, 0);
+    const percentage = Math.round(seen.size / total * 100);
+    bestiaryCount.textContent = seen.size + " / " + total + " FORMS";
+    bestiaryPercent.textContent = percentage + "% COMPLETE";
+    bestiaryProgress.style.width = percentage + "%";
+    bestiaryList.replaceChildren();
+
+    const missingOnly = bestiaryFilter.value === "missing";
+    families.forEach(family => {
+      const matchingForms = family.forms.map((form, stage) => ({form, stage}))
+        .filter(({form}) => !missingOnly || !seen.has(form.name));
+      if (!matchingForms.length) return;
+
+      const panel = document.createElement("section");
+      panel.className = "bestiary-family";
+      const heading = document.createElement("div");
+      heading.className = "bestiary-family-heading";
+      const name = document.createElement("h3");
+      name.textContent = family.element.toUpperCase() + " FAMILY";
+      const found = document.createElement("span");
+      found.textContent = family.forms.filter(form => seen.has(form.name)).length +
+        " / " + family.forms.length + " FORMS";
+      heading.append(name, found);
+
+      const grid = document.createElement("div");
+      grid.className = "bestiary-forms";
+      matchingForms.forEach(({form, stage}) => {
+        const revealed = seen.has(form.name);
+        const card = document.createElement("div");
+        card.className = revealed ? "bestiary-form discovered" : "bestiary-form locked";
+        const stageText = document.createElement("small");
+        stageText.textContent = ["BABY • LV 1", "TEEN • LV 10", "ADULT • LV 25"][stage];
+
+        if (revealed) {
+          // Use the exact artwork function as collection and battle screens.
+          card.appendChild(createArtwork(form));
+        } else {
+          const silhouette = document.createElement("div");
+          silhouette.className = "bestiary-silhouette";
+          silhouette.textContent = "?";
+          silhouette.setAttribute("aria-hidden", "true");
+          card.appendChild(silhouette);
+        }
+
+        const formName = document.createElement("strong");
+        formName.textContent = revealed ? form.name : "UNDISCOVERED";
+        const description = document.createElement("span");
+        description.className = "bestiary-form-status";
+        description.textContent = revealed
+          ? "DISCOVERED ✓"
+          : stage === 0 ? "Find this element by scanning" :
+            "Evolve a " + family.element + " monster to unlock";
+        card.append(stageText, formName, description);
+        grid.appendChild(card);
+      });
+
+      panel.append(heading, grid);
+      bestiaryList.appendChild(panel);
+    });
+
+    if (!bestiaryList.children.length) {
+      const message = document.createElement("p");
+      message.className = "bestiary-complete-message";
+      message.textContent = "All forms discovered! Switch to All Forms to view your complete Bestiary.";
+      bestiaryList.appendChild(message);
+    }
+  }
+
+  bestiaryFilter.addEventListener("change", renderBestiary);
+
   function renderCollection() {
     collectionCount.textContent = collection.length;
     collectionList.replaceChildren();
@@ -553,6 +682,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     updateMonsterForm(monster);
+    rememberBestiaryProgress();
     saveCollection();
     renderCollection();
   }
@@ -1333,6 +1463,7 @@ localStorage.setItem(
 
 collection = restoredCollection;
 
+rememberBestiaryProgress();
 renderCollection();
 
 alert("Collection restored successfully!");
