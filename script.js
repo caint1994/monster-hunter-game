@@ -291,6 +291,11 @@ document.addEventListener("DOMContentLoaded", () => {
   const squadSwitchButton = document.getElementById("squadSwitchButton");
   const squadSwitchPanel = document.getElementById("squadSwitchPanel");
   const squadRoster = document.getElementById("squadRoster");
+  const rivalModeButton = document.getElementById("rivalModeButton");
+  const rivalModeStatus = document.getElementById("rivalModeStatus");
+  const rivalRoster = document.getElementById("rivalRoster");
+  const rivalTrainerName = document.getElementById("rivalTrainerName");
+  let rivalModeSelected = false;
   let currentBattle = null;
   let playerIsDefending = false;
   let shieldCapsuleActive = false;
@@ -850,7 +855,16 @@ document.addEventListener("DOMContentLoaded", () => {
       squadBonus.textContent = "⚔️ WILD ENCOUNTER: " +
         pendingWildEncounter.enemy.name + " is waiting! " +
         describeSquadBonus(selectedSquad);
+      rivalModeButton.disabled = true;
+      rivalModeStatus.textContent = "Wild encounter — one enemy. Trainer challenge unavailable.";
+    } else {
+      rivalModeButton.disabled = false;
+      rivalModeStatus.textContent = rivalModeSelected
+        ? "TRAINER CHALLENGE: Defeat all three rival monsters to win +100 XP."
+        : "STANDARD ARENA: Fight one enemy for +50 XP.";
     }
+    rivalModeButton.textContent = rivalModeSelected
+      ? "⚔️ TRAINER CHALLENGE SELECTED" : "⚔️ CHALLENGE A RIVAL TRAINER";
 
     if (collection.length === 0) {
       const message = document.createElement("p");
@@ -1303,7 +1317,13 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
     
-    function generateBattleOpponent(playerMonster) {
+    rivalModeButton.addEventListener("click", () => {
+    if (pendingWildEncounter) return;
+    rivalModeSelected = !rivalModeSelected;
+    renderBattleSelection();
+  });
+
+  function generateBattleOpponent(playerMonster) {
   const family = families[
     Math.floor(Math.random() * families.length)
   ];
@@ -1341,6 +1361,104 @@ document.addEventListener("DOMContentLoaded", () => {
   updateMonsterForm(opponent);
 
   return opponent;
+}
+
+// Rival trainer rosters are temporary, generated for each battle.
+const rivalTrainerNames = [
+  "Scout Rowan", "Captain Mira", "Challenger Flint", "Tactician Nova"
+];
+
+function makeRivalSquad(leadMonster, leadEnemy) {
+  const rivalTypes = [getBattleType(leadEnemy)];
+  const roster = [leadEnemy];
+  const available = families.filter(f => getBattleType(f.id) !== rivalTypes[0]);
+  while (roster.length < 3) {
+    // Distinct family identity and preferably a different battle type.
+    const choices = available.filter(f => !rivalTypes.includes(getBattleType(f.id)));
+    const pool = choices.length ? choices : available;
+    const family = pool[Math.floor(Math.random() * pool.length)];
+    const monster = generateBattleOpponent(leadMonster);
+    monster.familyId = family.id;
+    updateMonsterForm(monster);
+    roster.push(monster);
+    rivalTypes.push(getBattleType(monster));
+  }
+  return roster.map(monster => {
+    const maxHP = Math.ceil(getMaxHP(monster) * 1.08);
+    return {monster, hp:maxHP, maxHP, signal:20, guard:false};
+  });
+}
+
+function saveActiveRivalState() {
+  if (!currentBattle || !currentBattle.rivalSquad) return;
+  const active = currentBattle.rivalSquad[currentBattle.activeRivalIndex];
+  if (!active) return;
+  active.hp = currentBattle.enemyHP;
+  active.signal = currentBattle.enemySignal;
+  active.guard = currentBattle.enemyGuard;
+}
+
+function livingRivals() {
+  if (!currentBattle || !currentBattle.rivalSquad) return [];
+  return currentBattle.rivalSquad.filter(entry => entry.hp > 0);
+}
+
+function renderRivalRoster() {
+  rivalRoster.replaceChildren();
+  if (!currentBattle || !currentBattle.rivalSquad) {
+    rivalRoster.hidden = true;
+    rivalTrainerName.hidden = true;
+    return;
+  }
+  rivalRoster.hidden = false;
+  rivalTrainerName.hidden = false;
+  rivalTrainerName.textContent = "RIVAL TRAINER: " + currentBattle.rivalName +
+    " • " + livingRivals().length + "/3 REMAINING";
+  currentBattle.rivalSquad.forEach((entry, index) => {
+    const line = document.createElement("div");
+    line.className = index === currentBattle.activeRivalIndex
+      ? "squad-member squad-member-active" : "squad-member";
+    if (entry.hp <= 0) line.className += " squad-member-fainted";
+    const name = document.createElement("span");
+    name.textContent = entry.monster.name + " • " + entry.hp +
+      "/" + entry.maxHP + " HP";
+    line.append(createBattleTypeBadge(entry.monster), name);
+    rivalRoster.appendChild(line);
+  });
+}
+
+function activateRivalMember(index) {
+  if (!currentBattle || !currentBattle.rivalSquad ||
+      index === currentBattle.activeRivalIndex ||
+      !currentBattle.rivalSquad[index] ||
+      currentBattle.rivalSquad[index].hp <= 0) return false;
+  saveActiveRivalState();
+  const member = currentBattle.rivalSquad[index];
+  currentBattle.activeRivalIndex = index;
+  currentBattle.enemy = member.monster;
+  currentBattle.enemyHP = member.hp;
+  currentBattle.enemyMaxHP = member.maxHP;
+  currentBattle.enemySignal = member.signal;
+  currentBattle.enemyGuard = member.guard;
+  renderArenaMonster(enemyBattleMonster, currentBattle.enemy);
+  updateBattleHealth();
+  updateBattleSignals();
+  return true;
+}
+
+function rivalSwitchCandidate() {
+  if (!currentBattle || !currentBattle.rivalSquad) return -1;
+  const now = currentBattle.activeRivalIndex;
+  const active = currentBattle.rivalSquad[now];
+  if (!active || active.hp <= 0) return -1;
+  // Don't waste a free swap: only consider switching when outmatched,
+  // at least one teammate counters the current player, and the rival
+  // has a substantial amount of remaining health.
+  if (elementMultiplier(currentBattle.player.familyId, active.monster.familyId) <= 1 ||
+      active.hp < active.maxHP * 0.35) return -1;
+  return currentBattle.rivalSquad.findIndex((candidate, index) =>
+    index !== now && candidate.hp > 0 &&
+    elementMultiplier(candidate.monster.familyId, currentBattle.player.familyId) > 1);
 }
 
 function elementMultiplier(attackerFamily, defenderFamily) {
