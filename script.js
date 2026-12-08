@@ -729,16 +729,19 @@ document.addEventListener("DOMContentLoaded", () => {
     const tierRoll=Math.floor(hash/100)%100;
     return {kind:"equipment",gear:Object.keys(gearNames)[Math.floor(hash/10000)%8],tier:tierRoll<50?0:tierRoll<80?1:tierRoll<94?2:tierRoll<99?3:4};
   }
+  function uniqueDiscoveryCount(){
+    return new Set([...rewardLedger,...Object.keys(expansion.claims),...collection.map(m=>m.barcode)].filter(code=>/^\d{13}$/.test(code))).size;
+  }
   function showExpansionReward(code,reward){
     monsterPanel.replaceChildren();
     const title=document.createElement("h2");
-    title.textContent=reward.kind==="essence"?"✨ MYTHICAL "+mythicalFamilies.find(f=>f.id===reward.family).element.toUpperCase()+" ESSENCE":"⚔️ "+gearRarities[reward.tier].toUpperCase()+" "+gearNames[reward.gear].toUpperCase();
+    title.textContent=reward.kind==="egg"?"🥚 MYSTERY EGG":reward.kind==="essence"?"✨ MYTHICAL "+mythicalFamilies.find(f=>f.id===reward.family).element.toUpperCase()+" ESSENCE":"⚔️ "+gearRarities[reward.tier].toUpperCase()+" "+gearNames[reward.gear].toUpperCase();
     const description=document.createElement("p");
-    description.textContent=reward.kind==="essence"?"Collect 50 matching fragments to awaken a mythical creature in Inventory.":"Equipment bonus: "+gearBonuses[reward.tier]+"%. Equip from Inventory.";
+    description.textContent=reward.kind==="egg"?"Claim this egg and discover 25 additional unique barcodes to hatch it.":reward.kind==="essence"?"Collect 50 matching fragments to awaken a mythical creature in Inventory.":"Equipment bonus: "+gearBonuses[reward.tier]+"%. Equip from Inventory.";
     const claim=document.createElement("button");claim.textContent="CLAIM DISCOVERY";
     claim.onclick=()=>{
       if(expansion.claims[code]||rewardLedger.has(code)||collection.some(m=>m.barcode===code))return;
-      if(!saveExpansion({...expansion,claims:{...expansion.claims,[code]:reward}})){statusText.textContent="Unable to save equipment.";return;}
+      if(!saveExpansion({...expansion,claims:{...expansion.claims,[code]:reward.kind==="egg"?{...reward,baseline:uniqueDiscoveryCount()+1}:reward}})){statusText.textContent="Unable to save equipment.";return;}
       claim.disabled=true;claim.textContent="DISCOVERY COLLECTED";missionEvent("scans");
     };
     monsterPanel.append(title,description,claim);
@@ -763,6 +766,24 @@ document.addEventListener("DOMContentLoaded", () => {
         collection.push(m);rememberBestiaryProgress();renderCollection();renderExpansionInventory();
       };
       card.append(label,progress,unlock);root.append(card);
+    });
+    const eggHeading=document.createElement("h2");eggHeading.textContent="HATCHERY";root.append(eggHeading);
+    Object.entries(expansion.claims).filter(([code,r])=>r.kind==="egg").forEach(([code,r])=>{
+      const card=document.createElement("div");card.className="inventory-card";
+      const id="EGG-"+code,hatched=collection.some(m=>m.barcode===id);
+      const progress=Math.max(0,Math.min(25,uniqueDiscoveryCount()-r.baseline));
+      const label=document.createElement("strong");label.textContent="🥚 Mystery Egg • "+progress+"/25 scans";
+      const bar=document.createElement("progress");bar.max=25;bar.value=progress;
+      const hatch=document.createElement("button");hatch.textContent=hatched?"HATCHED":"HATCH EGG";hatch.disabled=hatched||progress<25;
+      hatch.onclick=()=>{
+        if(collection.some(m=>m.barcode===id)||uniqueDiscoveryCount()-r.baseline<25)return;
+        const hash=rewardHash(code+"hatch"),family=ordinaryFamilies[hash%ordinaryFamilies.length];
+        const roll=Math.floor(hash/100)%100,rarity=roll<60?"Rare":roll<90?"Epic":"Legendary";
+        const m={barcode:id,familyId:family.id,rarity,level:1,xp:0,attack:20,defence:20};updateMonsterForm(m);
+        try{localStorage.setItem("monsterCollection",JSON.stringify([...collection,m]));}catch(e){alert("Unable to save hatch.");return;}
+        collection.push(m);rememberBestiaryProgress();renderCollection();renderExpansionInventory();
+      };
+      card.append(label,bar,hatch);root.append(card);
     });
     const heading=document.createElement("h2");heading.textContent="SCAN EQUIPMENT";root.append(heading);
     const entries=Object.entries(expansion.claims).filter(([code,r])=>r.kind==="equipment");
@@ -798,6 +819,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     if (roll < 93) return {kind: "material", items: {crystal: 1}};
     if (roll < 95) return {kind:"essence",family:mythicalFamilies[Math.floor(hash/100)%4].id};
+    if (roll < 98) return {kind:"egg",baseline:uniqueDiscoveryCount()};
     const options = ["potion", "battery", "shield", "training"];
     const first = options[Math.floor(hash / 100) % 4];
     const second = options[Math.floor(hash / 400) % 4];
@@ -1652,6 +1674,7 @@ document.addEventListener("DOMContentLoaded", () => {
       statusText.textContent = "A wild enemy appeared!";
       return;
     }
+    if (reward.kind === "egg") {showExpansionReward(barcode,reward);return;}
     if (reward.kind === "essence") {showExpansionReward(barcode,reward);return;}
     if (reward.kind === "equipment") {showExpansionReward(barcode,reward);return;}
     if (reward.kind !== "monster") {
