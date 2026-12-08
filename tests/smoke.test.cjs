@@ -367,15 +367,19 @@ test("artwork mapping follows existing evolution names", () => {
   assert.equal(teenArt.src, "Blazetail.png.png");
 
   const adult = createGame(JSON.stringify([{ ...monster, level: 25 }]));
-  const adultArt = adult.el("collectionList").children[0].children[0].children[0];
-  assert.equal(adultArt.src, "Blazetail.png.png");
+  const adultCrop = adult.el("collectionList").children[0].children[0].children[0];
+  assert.equal(adultCrop.className, "monster-sprite-crop");
+  const adultArt = adultCrop.children[0];
+  assert.equal(adultArt.src, "artwork/monster-sprite.avif");
+  assert.equal(adultArt.style.left, "0%");
+  assert.equal(adultArt.style.top, "0%");
 });
 
-test("unillustrated families use an emoji placeholder", () => {
-  const water = createGame(JSON.stringify([{ ...monster, familyId: "water" }]));
-  const art = water.el("collectionList").children[0].children[0].children[0];
+test("unillustrated Shadow and Ice families use emoji placeholders", () => {
+  const shadow = createGame(JSON.stringify([{ ...monster, familyId: "shadow" }]));
+  const art = shadow.el("collectionList").children[0].children[0].children[0];
   assert.equal(art.className, "monster-emoji");
-  assert.equal(art.textContent, "💧");
+  assert.equal(art.textContent, "🌑");
 });
 
 test("navigation markup includes all three labelled tabs", () => {
@@ -561,11 +565,15 @@ test("all configured monster artwork filenames exist with exact case", () => {
   assert.ok(config, "Artwork file map was not found");
   const filenames = [...config[1].matchAll(/^\s*\w+:\s*"([^"]+)"/gm)]
     .map(match => match[1]);
-  assert.ok(filenames.length >= 3, "Expected all three fire-stage mappings");
+  assert.equal(filenames.length, 2, "Original Emberfang and Blazetail art should be retained");
   for (const filename of filenames) {
     assert.ok(fs.existsSync(path.join(__dirname, "..", filename)),
       "Configured artwork file is missing: " + filename);
   }
+  assert.ok(
+    fs.existsSync(path.join(__dirname, "..", "artwork", "monster-sprite.avif")),
+    "Upload artwork/monster-sprite.avif to the development branch before release"
+  );
 });
 
 
@@ -753,4 +761,30 @@ test("training warns visibly when local storage is unavailable", async () => {
 test("collection progress announcement is accessible", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
   assert.match(html, /id="collectionNotice" class="collection-notice" role="status" aria-live="polite" hidden/);
+});
+
+test("ten new monster forms use the correct sheet cell and descriptive alt text", () => {
+  const forms = [
+    ["fire", 25, "Infernodrake", 0],
+    ["water", 1, "Tideclaw", 1],
+    ["water", 10, "Riptalon", 2],
+    ["water", 25, "Abyssalord", 3],
+    ["electric", 1, "Voltbit", 4],
+    ["electric", 10, "Sparkstrike", 5],
+    ["electric", 25, "Thundermaw", 6],
+    ["nature", 1, "Mossback", 7],
+    ["nature", 10, "Thornhorn", 8],
+    ["nature", 25, "Elderbloom", 9]
+  ];
+
+  for (const [familyId, level, expectedName, position] of forms) {
+    const app = createGame(JSON.stringify([{ ...monster, familyId, level }]));
+    const crop = app.el("collectionList").children[0].children[0].children[0];
+    assert.equal(crop.className, "monster-sprite-crop", expectedName);
+    const img = crop.children[0];
+    assert.equal(img.src, "artwork/monster-sprite.avif", expectedName);
+    assert.equal(img.alt, expectedName);
+    assert.equal(img.style.left, -(position % 5) * 100 + "%", expectedName);
+    assert.equal(img.style.top, -Math.floor(position / 5) * 100 + "%", expectedName);
+  }
 });
