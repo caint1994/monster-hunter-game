@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Monster Hunter</title>
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
   <main class="game">
@@ -14,9 +14,9 @@
       <p class="eyebrow">BARCODE CREATURE SYSTEM</p>
       <h1>MONSTER HUNTER</h1>
      <nav class="main-navigation">
-  <button onclick="showSection('scannerSection')">SCANNER</button>
-  <button onclick="showSection('collectionSection')">COLLECTION</button>
-  <button onclick="showSection('battleSection')">BATTLE</button>
+  <button data-section="scannerSection" onclick="showSection('scannerSection')">SCANNER</button>
+  <button data-section="collectionSection" onclick="showSection('collectionSection')">COLLECTION</button>
+  <button data-section="battleSection" onclick="showSection('battleSection')">BATTLE</button>
 </nav>
       <p>Scan the world. Discover the unknown.</p>
     </header>
@@ -136,6 +136,6 @@
   </main>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="script.js?v=9"></script>
+<script src="script.js?v=10"></script>
 </body>
 </html>
