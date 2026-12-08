@@ -47,6 +47,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const playerHealthText = document.getElementById("playerHealthText");
   const enemyHealthText = document.getElementById("enemyHealthText");
   const battleLog = document.getElementById("battleLog");
+  const specialButton = document.getElementById("specialButton");
+  const specialHelp = document.getElementById("specialHelp");
   const battleControls = document.getElementById("battleControls");
   const battleResult = document.getElementById("battleResult");
   const battleResultTitle = document.getElementById("battleResultTitle");
@@ -111,6 +113,16 @@ document.addEventListener("DOMContentLoaded", () => {
       ]
     }
   ];
+
+  // Original, once-per-battle elemental moves unlocked at level 50.
+  const specialAbilities = {
+    fire: { name: "Inferno Burst", description: "A powerful fire attack that deals extra damage." },
+    water: { name: "Healing Wave", description: "Restore 35% of maximum HP, then face a counterattack." },
+    electric: { name: "Lightning Surge", description: "Strike with an attack that ignores enemy defence." },
+    nature: { name: "Nature's Guard", description: "Restore HP and halve the next incoming attack." },
+    shadow: { name: "Soul Drain", description: "Attack and recover health from the damage dealt." },
+    ice: { name: "Frozen Fang", description: "Attack and freeze the opponent for one turn." }
+  };
 
   const rarityXP = {
     Common: 100,
@@ -357,7 +369,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const ability = document.createElement("p");
     ability.textContent = monster.abilityUnlocked
-      ? "⭐ SPECIAL ABILITY UNLOCKED"
+      ? "⭐ " + specialAbilities[monster.familyId].name + ": " +
+        specialAbilities[monster.familyId].description
       : "Special ability unlocks at Level 50";
 
     const closeButton = document.createElement("button");
@@ -499,7 +512,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (monster.abilityUnlocked) {
         const ability = document.createElement("p");
-        ability.textContent = "⭐ SPECIAL ABILITY UNLOCKED";
+        ability.textContent = "⭐ " + specialAbilities[monster.familyId].name +
+          " — " + specialAbilities[monster.familyId].description;
         card.appendChild(ability);
       }
 
@@ -772,6 +786,7 @@ function finishBattle(won, message) {
   battleFinished = true;
   attackButton.disabled = true;
   defendButton.disabled = true;
+  specialButton.disabled = true;
   battleControls.style.display = "none";
 
   battleResult.className = won ? "battle-result victory" : "battle-result defeat";
@@ -822,6 +837,15 @@ startBattleButton.addEventListener("click", () => {
   battleControls.style.display = "grid";
   attackButton.disabled = false;
   defendButton.disabled = false;
+  const specialUnlocked = selectedBattleMonster.level >= 50;
+  specialButton.hidden = !specialUnlocked;
+  specialHelp.hidden = !specialUnlocked;
+  specialButton.disabled = !specialUnlocked;
+  if (specialUnlocked) {
+    const ability = specialAbilities[selectedBattleMonster.familyId];
+    specialButton.textContent = "SPECIAL: " + ability.name.toUpperCase();
+    specialHelp.textContent = "⭐ " + ability.description + " (once per battle)";
+  }
   battleFinished = false;
   playerIsDefending = false;
 
@@ -833,6 +857,7 @@ startBattleButton.addEventListener("click", () => {
     enemy,
     playerMaxHP,
     enemyMaxHP,
+    specialUsed: false,
     playerHP: playerMaxHP,
     enemyHP: enemyMaxHP
   };
@@ -844,6 +869,42 @@ startBattleButton.addEventListener("click", () => {
   battleLog.textContent = selectedBattleMonster.name + " is entering the arena!";
 });
 
+function applyPlayerAttack(damage, action, skipCounterattack = false, bonus = "") {
+  if (!currentBattle || battleFinished ||
+      currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
+
+  const actualDamage = Math.min(
+    currentBattle.enemyHP,
+    Math.max(1, Math.floor(damage))
+  );
+  currentBattle.enemyHP = Math.max(0, currentBattle.enemyHP - actualDamage);
+  updateBattleHealth();
+
+  const actionMessage = currentBattle.player.name + " " + action +
+    " for " + actualDamage + " damage!" + (bonus ? " " + bonus : "");
+
+  if (currentBattle.enemyHP <= 0) {
+    const canEarnXP = currentBattle.player.level < 100;
+    const saved = canEarnXP ? addXP(currentBattle.player, 50) : true;
+    renderArenaMonster(playerBattleMonster, currentBattle.player);
+
+    battleLog.textContent = actionMessage + " " +
+      currentBattle.enemy.name + " has been defeated!";
+    const reward = !canEarnXP
+      ? "MAX LEVEL — no additional XP."
+      : saved ? "+50 XP earned!" : "50 XP earned, but could not be saved. Export a backup!";
+    finishBattle(true, currentBattle.player.name + " wins! " + reward);
+    return;
+  }
+
+  if (skipCounterattack) {
+    battleLog.textContent = actionMessage + " " +
+      currentBattle.enemy.name + " is frozen and misses a turn!";
+  } else {
+    enemyAttack(actionMessage);
+  }
+}
+
 attackButton.addEventListener("click", () => {
   if (!currentBattle || battleFinished ||
       currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
@@ -854,27 +915,7 @@ attackButton.addEventListener("click", () => {
       Math.floor(currentBattle.enemy.defence / 2)
   );
 
-  currentBattle.enemyHP = Math.max(0, currentBattle.enemyHP - damage);
-  updateBattleHealth();
-
-  const attackMessage = currentBattle.player.name +
-    " attacks for " + damage + " damage!";
-
-  if (currentBattle.enemyHP <= 0) {
-    const canEarnXP = currentBattle.player.level < 100;
-    const saved = canEarnXP ? addXP(currentBattle.player, 50) : true;
-    renderArenaMonster(playerBattleMonster, currentBattle.player);
-
-    battleLog.textContent = attackMessage + " " +
-      currentBattle.enemy.name + " has been defeated!";
-    const reward = !canEarnXP
-      ? "MAX LEVEL — no additional XP."
-      : saved ? "+50 XP earned!" : "50 XP earned, but could not be saved. Export a backup!";
-    finishBattle(true, currentBattle.player.name + " wins! " + reward);
-    return;
-  }
-
-  enemyAttack(attackMessage);
+  applyPlayerAttack(damage, "attacks");
 });
 
 defendButton.addEventListener("click", () => {
@@ -885,10 +926,93 @@ defendButton.addEventListener("click", () => {
   enemyAttack(currentBattle.player.name + " defends, reducing the next attack.");
 });
 
+specialButton.addEventListener("click", () => {
+  if (!currentBattle || battleFinished || currentBattle.specialUsed ||
+      currentBattle.player.level < 50 ||
+      currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
+
+  const player = currentBattle.player;
+  const normalDamage = Math.max(
+    1,
+    player.attack - Math.floor(currentBattle.enemy.defence / 2)
+  );
+
+  if (player.familyId === "water" &&
+      currentBattle.playerHP >= currentBattle.playerMaxHP) {
+    battleLog.textContent = "Your monster is already at full health!";
+    return;
+  }
+
+  currentBattle.specialUsed = true;
+  specialButton.disabled = true;
+
+  switch (player.familyId) {
+    case "fire":
+      applyPlayerAttack(Math.ceil(normalDamage * 1.7), "uses Inferno Burst");
+      break;
+
+    case "water": {
+      const before = currentBattle.playerHP;
+      currentBattle.playerHP = Math.min(
+        currentBattle.playerMaxHP,
+        before + Math.ceil(currentBattle.playerMaxHP * 0.35)
+      );
+      updateBattleHealth();
+      enemyAttack(player.name + " uses Healing Wave and restores " +
+        (currentBattle.playerHP - before) + " HP!");
+      break;
+    }
+
+    case "electric":
+      applyPlayerAttack(
+        Math.ceil(player.attack * 1.2),
+        "uses Lightning Surge"
+      );
+      break;
+
+    case "nature": {
+      const before = currentBattle.playerHP;
+      currentBattle.playerHP = Math.min(
+        currentBattle.playerMaxHP,
+        before + Math.ceil(currentBattle.playerMaxHP * 0.2)
+      );
+      updateBattleHealth();
+      playerIsDefending = true;
+      enemyAttack(player.name + " uses Nature's Guard, restores " +
+        (currentBattle.playerHP - before) + " HP and braces for impact!");
+      break;
+    }
+
+    case "shadow": {
+      const dealt = Math.min(normalDamage, currentBattle.enemyHP);
+      const before = currentBattle.playerHP;
+      currentBattle.playerHP = Math.min(
+        currentBattle.playerMaxHP,
+        before + Math.ceil(dealt * 0.5)
+      );
+      updateBattleHealth();
+      const healed = currentBattle.playerHP - before;
+      applyPlayerAttack(normalDamage, "uses Soul Drain", false,
+        "Restored " + healed + " HP.");
+      break;
+    }
+
+    case "ice":
+      applyPlayerAttack(
+        Math.max(1, Math.ceil(normalDamage * 0.9)),
+        "uses Frozen Fang",
+        true
+      );
+      break;
+  }
+});
+
 battleAgainButton.addEventListener("click", () => {
   currentBattle = null;
   battleFinished = false;
   playerIsDefending = false;
+  specialButton.hidden = true;
+  specialHelp.hidden = true;
   battleResult.style.display = "none";
   battleArena.style.display = "none";
   battleSetup.style.display = "block";

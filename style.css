@@ -507,3 +507,23 @@ button.secondary {
   max-width: 260px;
   height: 200px;
 }
+
+/* Once-per-battle elemental abilities at level 50 */
+#specialButton {
+  grid-column: 1 / -1;
+  background: linear-gradient(135deg, #7c3aed, #a21caf);
+  border: 1px solid #c084fc;
+}
+
+#specialButton[hidden],
+#specialHelp[hidden] {
+  display: none;
+}
+
+.special-help {
+  color: #e9d5ff;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.5;
+  margin-top: 10px;
+}

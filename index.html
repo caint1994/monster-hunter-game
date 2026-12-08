@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Monster Hunter</title>
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
   <main class="game">
@@ -110,14 +110,16 @@
       <p id="enemyHealthText">100 / 100 HP</p>
     </div>
 
-    <div id="battleLog">
+    <div id="battleLog" aria-live="polite">
       <p>Your battle is about to begin!</p>
     </div>
 
     <div id="battleControls">
       <button id="attackButton">ATTACK</button>
       <button id="defendButton">DEFEND</button>
+      <button id="specialButton" aria-describedby="specialHelp" hidden>SPECIAL ABILITY</button>
     </div>
+    <p id="specialHelp" class="special-help" hidden></p>
 
     <div id="battleResult" class="battle-result" style="display: none;" aria-live="polite">
       <h2 id="battleResultTitle"></h2>
@@ -136,6 +138,6 @@
   </main>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="script.js?v=10"></script>
+<script src="script.js?v=11"></script>
 </body>
 </html>
