@@ -921,11 +921,11 @@ function enemyAttack(previousAction = "") {
     action = enemy.name + " attacks for ";
   }
 
-  // Rival pressure makes battles threatening, but a single action
+  // Modest rival pressure makes battles threatening, but a single action
   // still cannot take more than about a third of max player HP.
   damage = Math.min(
     Math.ceil(currentBattle.playerMaxHP * 0.34),
-    Math.max(1, Math.round(damage * 1.16))
+    Math.max(1, Math.round(damage * 1.10))
   );
 
   if (playerIsDefending) {
