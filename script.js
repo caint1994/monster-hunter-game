@@ -754,8 +754,19 @@ function getMoveDamage(attacker, defender, power = 1, typed = false, breaker = f
   const defenceFactor = breaker ? 0.16 : 0.45;
   const base = Math.max(1, Math.round(attacker.attack * power -
     defender.defence * defenceFactor));
-  const multiplier = typed ? elementMultiplier(attacker.familyId, defender.familyId) : 1;
-  return Math.max(1, Math.round(base * multiplier));
+  const multiplier = typed
+    ? elementMultiplier(attacker.familyId, defender.familyId) : 1;
+  const scaled = Math.max(1, Math.round(base * 0.85 * multiplier));
+
+  // Keep equally matched battles tactical even at high levels.
+  // Raw attack stats can grow faster than HP, which previously led to
+  // one- or two-hit battles. Moves retain distinct damage ceilings:
+  // Quick Strike <= 18%, elemental <= 24%, Rift Breaker <= 27% of max HP.
+  const maxHP = getMaxHP(defender);
+  const limit = breaker ? 0.27 : typed ? 0.24 : 0.18;
+  const minimum = Math.max(1, Math.ceil(maxHP * 0.08));
+  const maximum = Math.max(minimum, Math.ceil(maxHP * limit));
+  return Math.min(maximum, Math.max(minimum, scaled));
 }
 
 function gainSignal(side, amount) {
@@ -1085,8 +1096,13 @@ specialButton.addEventListener("click", () => {
     }
 
     case "electric":
+      // Defence-piercing special with a battle-HP cap, so high-level
+      // opponents cannot be knocked out by a single oversized strike.
       applyPlayerAttack(
-        Math.ceil(player.attack * 1.2),
+        Math.min(
+          Math.ceil(currentBattle.enemyMaxHP * 0.30),
+          Math.max(1, Math.round(player.attack * 1.02))
+        ),
         "uses Lightning Surge"
       );
       break;
