@@ -418,3 +418,46 @@ button.secondary {
 .storage-warning[hidden] {
   display: none;
 }
+
+/* Battle result screen */
+.battle-result {
+  margin-top: 16px;
+  padding: 20px 12px;
+  text-align: center;
+  border: 2px solid #64748b;
+  border-radius: 14px;
+  background: linear-gradient(150deg, #10243c, #0f172a);
+}
+
+.battle-result.victory {
+  border-color: #eab308;
+  box-shadow: 0 0 22px #eab30833;
+}
+
+.battle-result.defeat {
+  border-color: #fb7185;
+}
+
+.battle-result.victory h2 {
+  color: #fde047;
+  font-size: 28px;
+}
+
+.battle-result.defeat h2 {
+  color: #fda4af;
+}
+
+#battleResultArtwork {
+  display: flex;
+  justify-content: center;
+  min-height: 150px;
+}
+
+#battleResultMessage {
+  line-height: 1.6;
+  font-weight: bold;
+}
+
+#battleAgainButton {
+  width: min(100%, 320px);
+}

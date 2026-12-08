@@ -246,3 +246,65 @@ test("victory awards XP once and new battles reset health colours", async () => 
   assert.equal(app.el("playerHealthBar").style.background, "#22c55e");
   assert.equal(app.el("enemyHealthBar").style.background, "#22c55e");
 });
+
+test("victory shows result panel, disables controls and allows another battle", async () => {
+  const fighter = { ...monster, attack: 200, defence: 60 };
+  const app = createGame(JSON.stringify([fighter]));
+  app.browserWindow.showSection("battleSection");
+  const select = app.el("battleMonsterSelect").children[0].children
+    .find(item => item.textContent === "SELECT MONSTER");
+  await select.click();
+  await app.el("startBattleButton").click();
+  await app.el("attackButton").click();
+
+  assert.equal(app.el("battleResult").style.display, "block");
+  assert.match(app.el("battleResultTitle").textContent, /VICTORY/);
+  assert.match(app.el("battleResultMessage").textContent, /\+50 XP/);
+  assert.equal(app.el("battleControls").style.display, "none");
+  assert.equal(app.el("attackButton").disabled, true);
+  assert.equal(app.el("defendButton").disabled, true);
+
+  await app.el("battleAgainButton").click();
+  assert.equal(app.el("battleSetup").style.display, "block");
+  assert.equal(app.el("battleArena").style.display, "none");
+  assert.equal(app.el("startBattleButton").disabled, true);
+});
+
+test("defeat shows result and does not award XP", async () => {
+  const app = createGame();
+  app.browserWindow.showSection("battleSection");
+  const select = app.el("battleMonsterSelect").children[0].children
+    .find(item => item.textContent === "SELECT MONSTER");
+  await select.click();
+  await app.el("startBattleButton").click();
+  for (let i = 0; i < 200; i++) await app.el("defendButton").click();
+
+  assert.equal(app.el("battleResult").style.display, "block");
+  assert.equal(app.el("battleResultTitle").textContent, "BATTLE LOST");
+  assert.equal(app.el("battleControls").style.display, "none");
+  assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, 4);
+});
+
+test("battle log displays player attack and opponent counterattack", async () => {
+  const app = createGame();
+  app.browserWindow.showSection("battleSection");
+  const select = app.el("battleMonsterSelect").children[0].children
+    .find(item => item.textContent === "SELECT MONSTER");
+  await select.click();
+  await app.el("startBattleButton").click();
+  await app.el("attackButton").click();
+  assert.equal((app.el("battleLog").textContent.match(/attacks for/g) || []).length, 2);
+});
+
+test("maximum-level monster can win without receiving extra XP", async () => {
+  const fighter = { ...monster, level: 100, xp: 0, attack: 200, defence: 60 };
+  const app = createGame(JSON.stringify([fighter]));
+  app.browserWindow.showSection("battleSection");
+  const select = app.el("battleMonsterSelect").children[0].children
+    .find(item => item.textContent === "SELECT MONSTER");
+  await select.click();
+  await app.el("startBattleButton").click();
+  await app.el("attackButton").click();
+  assert.match(app.el("battleResultMessage").textContent, /MAX LEVEL/);
+  assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, 0);
+});

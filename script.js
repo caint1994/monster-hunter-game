@@ -42,6 +42,12 @@ document.addEventListener("DOMContentLoaded", () => {
   const playerHealthText = document.getElementById("playerHealthText");
   const enemyHealthText = document.getElementById("enemyHealthText");
   const battleLog = document.getElementById("battleLog");
+  const battleControls = document.getElementById("battleControls");
+  const battleResult = document.getElementById("battleResult");
+  const battleResultTitle = document.getElementById("battleResultTitle");
+  const battleResultArtwork = document.getElementById("battleResultArtwork");
+  const battleResultMessage = document.getElementById("battleResultMessage");
+  const battleAgainButton = document.getElementById("battleAgainButton");
   const attackButton = document.getElementById("attackButton");
   const defendButton = document.getElementById("defendButton");
   const families = [
@@ -114,6 +120,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let selectedBattleMonster = null;
   let currentBattle = null;
   let playerIsDefending = false;
+  let battleFinished = false;
   let scanHandled = false;
   let scannerStarting = false;
   let scannerStopping = false;
@@ -719,13 +726,35 @@ function updateBattleHealth() {
     enemyHP <= 25 ? "#ef4444" : "#22c55e";
 }
 
-function enemyAttack() {
-  if (!currentBattle || currentBattle.enemyHP <= 0) return;
+function renderArenaMonster(container, monster) {
+  const info = document.createElement("p");
+  info.textContent = monster.name + " - Level " + monster.level;
+  container.replaceChildren(createArtwork(monster, true), info);
+}
+
+function finishBattle(won, message) {
+  if (battleFinished) return;
+  battleFinished = true;
+  attackButton.disabled = true;
+  defendButton.disabled = true;
+  battleControls.style.display = "none";
+
+  battleResult.className = won ? "battle-result victory" : "battle-result defeat";
+  battleResultTitle.textContent = won ? "🏆 VICTORY!" : "BATTLE LOST";
+  battleResultMessage.textContent = message;
+  battleResultArtwork.replaceChildren(
+    createArtwork(won ? currentBattle.player : currentBattle.enemy, true)
+  );
+  battleResult.style.display = "block";
+}
+
+function enemyAttack(previousAction = "") {
+  if (!currentBattle || battleFinished || currentBattle.enemyHP <= 0) return;
 
   let damage = Math.max(
     1,
     currentBattle.enemy.attack -
-    Math.floor(currentBattle.player.defence / 2)
+      Math.floor(currentBattle.player.defence / 2)
   );
 
   if (playerIsDefending) {
@@ -733,24 +762,19 @@ function enemyAttack() {
     playerIsDefending = false;
   }
 
-  currentBattle.playerHP = Math.max(
-    0,
-    currentBattle.playerHP - damage
-  );
-
+  currentBattle.playerHP = Math.max(0, currentBattle.playerHP - damage);
   updateBattleHealth();
 
-  battleLog.textContent =
-    `${currentBattle.enemy.name} attacks for ${damage} damage!`;
+  const response = currentBattle.enemy.name + " attacks for " + damage + " damage!";
+  battleLog.textContent = previousAction + " " + response;
 
   if (currentBattle.playerHP <= 0) {
-    battleLog.textContent =
-      `${currentBattle.player.name} has been defeated!`;
+    battleLog.textContent += " " + currentBattle.player.name + " was defeated!";
+    finishBattle(false, "Your monster was defeated. Choose another monster to try again!");
   }
 }
 
-    startBattleButton.addEventListener("click", () => {
-  
+startBattleButton.addEventListener("click", () => {
   if (!selectedBattleMonster) {
     battleLog.textContent = "Please select a monster first!";
     return;
@@ -758,81 +782,77 @@ function enemyAttack() {
 
   battleSetup.style.display = "none";
   battleArena.style.display = "block";
-currentBattle = {
-  player: selectedBattleMonster,
-  enemy: generateBattleOpponent(selectedBattleMonster),
-  playerHP: 100,
-  enemyHP: 100
-};
+  battleResult.style.display = "none";
+  battleResultArtwork.replaceChildren();
+  battleControls.style.display = "grid";
+  attackButton.disabled = false;
+  defendButton.disabled = false;
+  battleFinished = false;
+  playerIsDefending = false;
 
-playerIsDefending = false;
+  currentBattle = {
+    player: selectedBattleMonster,
+    enemy: generateBattleOpponent(selectedBattleMonster),
+    playerHP: 100,
+    enemyHP: 100
+  };
 
-playerBattleMonster.replaceChildren(
-  createArtwork(currentBattle.player, true)
-);
+  renderArenaMonster(playerBattleMonster, currentBattle.player);
+  renderArenaMonster(enemyBattleMonster, currentBattle.enemy);
+  updateBattleHealth();
 
-enemyBattleMonster.replaceChildren(
-  createArtwork(currentBattle.enemy, true)
-);
-const playerInfo = document.createElement("p");
-playerInfo.textContent =
-  `${currentBattle.player.name} - Level ${currentBattle.player.level}`;
-
-const enemyInfo = document.createElement("p");
-enemyInfo.textContent =
-  `${currentBattle.enemy.name} - Level ${currentBattle.enemy.level}`;
-
-playerBattleMonster.appendChild(playerInfo);
-enemyBattleMonster.appendChild(enemyInfo); 
-    playerHealthBar.style.width = "100%";
-enemyHealthBar.style.width = "100%";
-playerHealthBar.style.background = "#22c55e";
-enemyHealthBar.style.background = "#22c55e";
-
-playerHealthText.textContent = "100 / 100 HP";
-enemyHealthText.textContent = "100 / 100 HP";
-  battleLog.textContent =
-    `${selectedBattleMonster.name} is entering the arena!`;
+  battleLog.textContent = selectedBattleMonster.name + " is entering the arena!";
 });
+
 attackButton.addEventListener("click", () => {
-  if (!currentBattle || currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
+  if (!currentBattle || battleFinished ||
+      currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
 
   const damage = Math.max(
     1,
     currentBattle.player.attack -
-    Math.floor(currentBattle.enemy.defence / 2)
+      Math.floor(currentBattle.enemy.defence / 2)
   );
 
-  currentBattle.enemyHP = Math.max(
-    0,
-    currentBattle.enemyHP - damage
-  );
-
+  currentBattle.enemyHP = Math.max(0, currentBattle.enemyHP - damage);
   updateBattleHealth();
 
+  const attackMessage = currentBattle.player.name +
+    " attacks for " + damage + " damage!";
+
   if (currentBattle.enemyHP <= 0) {
-  addXP(currentBattle.player, 50);
+    const canEarnXP = currentBattle.player.level < 100;
+    const saved = canEarnXP ? addXP(currentBattle.player, 50) : true;
+    renderArenaMonster(playerBattleMonster, currentBattle.player);
 
-  battleLog.textContent =
-    `${currentBattle.enemy.name} has been defeated! You win! ${currentBattle.player.name} received 50 XP!`;
+    battleLog.textContent = attackMessage + " " +
+      currentBattle.enemy.name + " has been defeated!";
+    const reward = !canEarnXP
+      ? "MAX LEVEL — no additional XP."
+      : saved ? "+50 XP earned!" : "50 XP earned, but could not be saved. Export a backup!";
+    finishBattle(true, currentBattle.player.name + " wins! " + reward);
+    return;
+  }
 
-  return;
-}
+  enemyAttack(attackMessage);
+});
 
-  battleLog.textContent =
-    `${currentBattle.player.name} attacks for ${damage} damage!`;
-
-  enemyAttack();
-});  
-   defendButton.addEventListener("click", () => {
-  if (!currentBattle || currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
+defendButton.addEventListener("click", () => {
+  if (!currentBattle || battleFinished ||
+      currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
 
   playerIsDefending = true;
+  enemyAttack(currentBattle.player.name + " defends, reducing the next attack.");
+});
 
-  battleLog.textContent =
-    `${currentBattle.player.name} is defending!`;
-
-  enemyAttack();
+battleAgainButton.addEventListener("click", () => {
+  currentBattle = null;
+  battleFinished = false;
+  playerIsDefending = false;
+  battleResult.style.display = "none";
+  battleArena.style.display = "none";
+  battleSetup.style.display = "block";
+  renderBattleSelection();
 });
 
 document.getElementById("backupCollectionButton")
