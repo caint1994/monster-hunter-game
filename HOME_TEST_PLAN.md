@@ -16,7 +16,7 @@ If an item fails, write down **what you tapped, what you expected, and what appe
 
 ## Part B — New development features (test only once we have a separate HTTPS preview)
 
-**We have not published these changes to your live website.** Test them on a safe preview link or after you specifically approve a staged release. Use a test collection and a fresh backup; do not clear browser data.
+**We have not published these changes to your live website.** Follow [PREVIEW.md](PREVIEW.md) to publish a test-only ZIP from the green GitHub Actions run to a separate Netlify Drop HTTPS link. Use a test collection and a fresh backup; do not clear browser data.
 
 8. [ ] COLLECTION: search by monster name and element. Filter by rarity and sort by level. Monster counts and XP must not change.
 9. [ ] SCANNER: stop/restart the camera and switch tabs while scanning. The camera should shut down.
@@ -25,7 +25,8 @@ If an item fails, write down **what you tapped, what you expected, and what appe
 12. [ ] SPECIAL: monsters below level 50 must not have a Special button; level 50+ monsters should be able to use an elemental special **once per battle**.
 13. [ ] ARTWORK: Emberfang should show its art before level 10 and Blazetail should show its art at level 10–24. Infernodrake is using Blazetail artwork temporarily.
 14. [ ] ANIMATION: battle monsters should gently move; with **Reduce Motion** enabled on iPhone, the motion should stop.
-15. [ ] RELOAD: refresh the preview, check navigation, monster totals, levels and XP remain accurate.
+15. [ ] LEVEL-UP FEEDBACK: train a monster that is close to evolving and check the collection notice. Win a battle that causes an evolution and check the victory message.
+16. [ ] RELOAD: refresh the preview, check navigation, monster totals, levels and XP remain accurate.
 
 ## Before any live release
 
