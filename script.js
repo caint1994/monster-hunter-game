@@ -304,7 +304,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const rarityHP = { Common: 0, Uncommon: 5, Rare: 10, Epic: 20, Legendary: 30 };
   function getMaxHP(monster) {
     return Math.ceil((100 + (Math.max(1, Math.min(100, monster.level)) - 1) * 2 +
-      (rarityHP[monster.rarity] || 0)) * (getRole(monster)==="tank"?1.15:getRole(monster)==="attacker"?0.95:1));
+      (rarityHP[monster.rarity] || 0)) * (getRole(monster)==="tank"?1.15:getRole(monster)==="attacker"?0.95:1)*(1+gearFor(monster,"core")));
   }
 
   let scanner = null;
@@ -698,13 +698,77 @@ document.addEventListener("DOMContentLoaded", () => {
     return hash >>> 0;
   }
 
+  // Discovery expansion: a single independent save holds rewards and assignments.
+  const expansionKey="monsterDiscoveryExpansion";
+  const gearNames={fang:"Power Fang",armour:"Guardian Armour",core:"Vitality Core",amulet:"Healing Amulet",amplifier:"Signal Amplifier",orb:"Disruption Orb",relic:"Evolution Relic",charm:"Elemental Charm"};
+  const gearRarities=["Common","Uncommon","Rare","Epic","Legendary"];
+  const gearBonuses=[5,8,12,16,20];
+  let expansion={claims:{},equipped:{},eggs:{},skins:{}};
+  let expansionWritable=true;
+  try{
+    const raw=localStorage.getItem(expansionKey);
+    if(raw!==null){const parsed=JSON.parse(raw);if(!parsed||!parsed.claims||!parsed.equipped||!parsed.eggs||!parsed.skins)throw Error("Invalid expansion save");expansion=parsed;}
+  }catch(e){expansionWritable=false;console.error(e);}
+  function saveExpansion(next){
+    if(!expansionWritable)return false;
+    try{localStorage.setItem(expansionKey,JSON.stringify(next));expansion=next;return true;}catch(e){console.error(e);return false;}
+  }
+  function gearFor(monster,kind){
+    const code=expansion.equipped[monster.barcode];
+    const gear=expansion.claims[code];
+    return gear&&gear.kind==="equipment"&&gear.gear===kind?gearBonuses[gear.tier]/100:0;
+  }
+  function expansionReward(code){
+    const hash=rewardHash(code+"expansion"),roll=hash%100;
+    const tierRoll=Math.floor(hash/100)%100;
+    return {kind:"equipment",gear:Object.keys(gearNames)[Math.floor(hash/10000)%8],tier:tierRoll<50?0:tierRoll<80?1:tierRoll<94?2:tierRoll<99?3:4};
+  }
+  function showExpansionReward(code,reward){
+    monsterPanel.replaceChildren();
+    const title=document.createElement("h2");
+    title.textContent="⚔️ "+gearRarities[reward.tier].toUpperCase()+" "+gearNames[reward.gear].toUpperCase();
+    const description=document.createElement("p");
+    description.textContent="Equipment bonus: "+gearBonuses[reward.tier]+"%. Equip from Inventory.";
+    const claim=document.createElement("button");claim.textContent="CLAIM EQUIPMENT";
+    claim.onclick=()=>{
+      if(expansion.claims[code]||rewardLedger.has(code)||collection.some(m=>m.barcode===code))return;
+      if(!saveExpansion({...expansion,claims:{...expansion.claims,[code]:reward}})){statusText.textContent="Unable to save equipment.";return;}
+      claim.disabled=true;claim.textContent="EQUIPMENT COLLECTED";missionEvent("scans");
+    };
+    monsterPanel.append(title,description,claim);
+  }
+  function renderExpansionInventory(){
+    const root=document.getElementById("expansionInventory");if(!root)return;
+    root.replaceChildren();
+    const heading=document.createElement("h2");heading.textContent="SCAN EQUIPMENT";root.append(heading);
+    const entries=Object.entries(expansion.claims).filter(([code,r])=>r.kind==="equipment");
+    if(!entries.length){const p=document.createElement("p");p.textContent="Scan new barcodes to discover equipment.";root.append(p);}
+    entries.forEach(([code,r])=>{
+      const card=document.createElement("div");card.className="inventory-card";
+      const title=document.createElement("strong");title.textContent=gearRarities[r.tier]+" "+gearNames[r.gear]+" • "+gearBonuses[r.tier]+"%";
+      const select=document.createElement("select");
+      const empty=document.createElement("option");empty.value="";empty.textContent="Unequipped";select.append(empty);
+      collection.forEach(m=>{const o=document.createElement("option");o.value=m.barcode;o.textContent=m.name+" • Lv "+m.level;select.append(o);});
+      select.value=Object.keys(expansion.equipped).find(k=>expansion.equipped[k]===code)||"";
+      select.disabled=!expansionWritable;
+      select.onchange=()=>{
+        const equipped={...expansion.equipped};
+        Object.keys(equipped).forEach(k=>{if(equipped[k]===code)delete equipped[k];});
+        if(select.value)equipped[select.value]=code;
+        if(!saveExpansion({...expansion,equipped}))alert("Could not save equipment.");
+        renderExpansionInventory();
+      };
+      card.append(title,select);root.append(card);
+    });
+  }
   function rewardForBarcode(barcode) {
     const hash = rewardHash(barcode);
     const roll = hash % 100;
     // 10% of new scans awaken a wild challenger instead of loot.
     // The remaining established item/material/mystery thresholds stay intact.
     if (roll < 10) return {kind: "encounter"};
-    if (roll < 55) return {kind: "monster"};
+    if (roll < 50) return {kind: "monster"};
+    if (roll < 65) return expansionReward(barcode);
     if (roll < 80) {
       return {kind: "item", items: {[["potion", "battery", "shield", "training"][Math.floor(hash / 100) % 4]]: 1}};
     }
@@ -792,6 +856,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function renderInventory() {
+    renderExpansionInventory();
     inventoryList.replaceChildren();
     const total = itemIDs.reduce((sum, id) => sum + inventory[id], 0);
     inventoryStatus.textContent = total + " ITEMS OWNED";
@@ -1455,7 +1520,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (monster.level >= 100) return;
 
     const oldStage = getStage(monster.level);
-    monster.xp += amount;
+    monster.xp += Math.ceil(amount*(1+gearFor(monster,"relic")));
 
     while (monster.level < 100) {
       const required = getXPRequired(monster);
@@ -1551,7 +1616,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    if (rewardLedger.has(barcode)) {
+    if (rewardLedger.has(barcode) || expansion.claims[barcode]) {
       showClaimedBarcode(barcode);
       return;
     }
@@ -1562,6 +1627,7 @@ document.addEventListener("DOMContentLoaded", () => {
       statusText.textContent = "A wild enemy appeared!";
       return;
     }
+    if (reward.kind === "equipment") {showExpansionReward(barcode,reward);return;}
     if (reward.kind !== "monster") {
       showLootDiscovery(barcode, reward);
       statusText.textContent = "New " + (reward.kind === "mystery" ? "mystery cache" : "loot") + " discovered!";
@@ -1842,8 +1908,8 @@ function elementMultiplier(attackerFamily, defenderFamily) {
 
 function getMoveDamage(attacker, defender, power = 1, typed = false, breaker = false) {
   const defenceFactor = breaker ? 0.16 : 0.45;
-  const base = Math.max(1, Math.round(attacker.attack * power * (getRole(attacker)==="attacker"?1.12:1) -
-    defender.defence * defenceFactor * (getRole(defender)==="tank"?1.12:1)));
+  const base = Math.max(1, Math.round(attacker.attack * power * (getRole(attacker)==="attacker"?1.12:1)*(1+gearFor(attacker,"fang")) -
+    defender.defence * defenceFactor * (getRole(defender)==="tank"?1.12:1)*(1+gearFor(defender,"armour"))));
   const multiplier = typed
     ? elementMultiplier(attacker.familyId, defender.familyId) : 1;
   const scaled = Math.max(1, Math.round(base * 0.85));
@@ -1859,7 +1925,7 @@ function getMoveDamage(attacker, defender, power = 1, typed = false, breaker = f
   const maximum = Math.max(minimum, Math.ceil(maxHP * limit));
   // Apply affinities after pacing, so advantages still matter at high levels.
   const paced = Math.min(maximum, Math.max(minimum, scaled));
-  return Math.max(1, Math.round(paced * multiplier));
+  return Math.max(1, Math.round(paced * multiplier*(1+(typed?gearFor(attacker,"charm"):0))));
 }
 
 function gainSignal(side, amount) {
@@ -1982,6 +2048,8 @@ function updateBattleSignals() {
 
   const active = !battleFinished &&
     currentBattle.playerHP > 0 && currentBattle.enemyHP > 0;
+  const roleControl=document.getElementById("roleMoveButton");
+  if(roleControl){roleControl.disabled=!active||currentBattle.playerSignal<40;roleControl.textContent=({tank:"FORTIFY",attacker:"POWER STRIKE",support:"TEAM HEAL",disruptor:"SIGNAL JAM"})[getRole(currentBattle.player)]+" • 40 SIGNAL";}
   attackButton.disabled = !active;
   defendButton.disabled = !active;
   elementalButton.disabled = !active || currentBattle.playerSignal < ELEMENTAL_COST;
@@ -2430,7 +2498,7 @@ startBattleButton.addEventListener("click", () => {
   const unified = selectedSquad.length === 3 && bonusTypes.size === 1;
   const squad = selectedSquad.map(monster => {
     const maxHP = Math.ceil(getMaxHP(monster) * (balanced ? 1.05 : 1) * (formation==="versatile"?1.05:1));
-    return {monster, maxHP, hp:maxHP, signal: (unified ? 30 : 20)+(formation==="mastery"?10:0),
+    return {monster, maxHP, hp:maxHP, signal: (unified ? 30 : 20)+(formation==="mastery"?10:0)+Math.round(100*gearFor(monster,"amplifier")),
       specialUsed:false};
   });
   const lead = squad[0];
@@ -2599,11 +2667,11 @@ if(roleMoveButton) roleMoveButton.addEventListener("click",()=>{
   if(role==="tank"){playerIsDefending=true;shieldCapsuleActive=true;endPlayerTurn("Fortify: braced for the next attack.");return;}
   if(role==="support"){
     storeActiveSquadState();
-    currentBattle.squad.forEach(m=>{if(m.hp>0)m.hp=Math.min(m.maxHP,m.hp+Math.ceil(m.maxHP*0.15));});
+    currentBattle.squad.forEach(m=>{if(m.hp>0)m.hp=Math.min(m.maxHP,m.hp+Math.ceil(m.maxHP*(0.15+gearFor(currentBattle.player,"amulet"))));});
     currentBattle.playerHP=currentBattle.squad[currentBattle.activeSquadIndex].hp;
     updateBattleHealth();renderSquadRoster();endPlayerTurn("Team Heal restores 15% HP to living allies.");return;
   }
-  currentBattle.enemySignal=Math.max(0,currentBattle.enemySignal-35);
+  currentBattle.enemySignal=Math.max(0,currentBattle.enemySignal-35-Math.round(100*gearFor(currentBattle.player,"orb")));
   applyPlayerAttack(getMoveDamage(currentBattle.player,currentBattle.enemy,0.85),"uses Signal Jam",false,"Enemy loses up to 35 Signal.");
 });
 const collectionRoleFilter=document.getElementById("collectionRoleFilter");
