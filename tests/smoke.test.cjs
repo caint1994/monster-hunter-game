@@ -535,3 +535,11 @@ test("recovery control is present in collection markup", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
   assert.match(html, /id="recoverPreviousButton"/);
 });
+
+test("artwork animations respect reduced-motion preferences", () => {
+  const css = fs.readFileSync(path.join(__dirname, "..", "style.css"), "utf8");
+  assert.match(css, /@keyframes creature-idle/);
+  assert.match(css, /@keyframes victory-appear/);
+  assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
+  assert.match(css, /\.battle-monster \.monster-art-frame/);
+});
