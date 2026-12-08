@@ -21,7 +21,7 @@ If an item fails, write down **what you tapped, what you expected, and what appe
 8. [ ] COLLECTION: search by monster name and element. Filter by rarity and sort by level. Monster counts and XP must not change.
 9. [ ] SCANNER: stop/restart the camera and switch tabs while scanning. The camera should shut down.
 10. [ ] COLLECTION: export, restore and then RECOVER PREVIOUS COLLECTION; check original levels and XP are back.
-11. [ ] BATTLE: verify player and opponent health bars, messages, victory/defeat screens and CHOOSE ANOTHER MONSTER.
+11. [ ] BATTLE: follow [BATTLE_SYSTEM.md](BATTLE_SYSTEM.md) to check Quick Strike, Signal Charge, elemental attacks, Rift Breaker, Guard, opponent decisions, victory/defeat screens and CHOOSE ANOTHER MONSTER.
 12. [ ] SPECIAL: monsters below level 50 must not have a Special button; level 50+ monsters should be able to use an elemental special **once per battle**.
 13. [ ] ARTWORK: check the full Fire, Water, Electric, Nature, Shadow and Ice evolution families. All 18 forms have their own illustration, including Infernodrake, Nightreaper and Frosttitan. Test the level 10 and level 25 artwork changes.
 14. [ ] ANIMATION: battle monsters should gently move; with **Reduce Motion** enabled on iPhone, the motion should stop.
