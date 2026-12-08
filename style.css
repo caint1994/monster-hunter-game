@@ -701,3 +701,24 @@ button.secondary {
   .battle-floating-number { opacity: 1; }
   .battle-victory-sparks { display: none; }
 }
+
+/* Guard shield remains visible when a counterattack lands in the same turn. */
+.battle-guard-pulse::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border: 2px solid #67e8f9;
+  border-radius: 16px;
+  box-shadow: inset 0 0 15px #38bdf844, 0 0 17px #38bdf866;
+  pointer-events: none;
+  z-index: 4;
+  animation: battle-guard-shield 450ms ease-out forwards;
+}
+@keyframes battle-guard-shield {
+  from { opacity: 0; transform: scale(0.92); }
+  28% { opacity: 1; }
+  to { opacity: 0; transform: scale(1.03); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .battle-guard-pulse::before { animation: none; opacity: 0; }
+}
