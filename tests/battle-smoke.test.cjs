@@ -32,7 +32,11 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
       this.disabled = false;
       this.value = "";
       this.files = [];
-      this.classList = { add() {}, remove() {} };
+      this.classes = new Set();
+      this.classList = {
+        add: (...names) => names.forEach(n => this.classes.add(n)),
+        remove: (...names) => names.forEach(n => this.classes.delete(n))
+      };
     }
     addEventListener(type, callback) {
       (this.listeners[type] ||= []).push(callback);
@@ -42,6 +46,7 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
         await callback();
       }
     }
+    setAttribute(name, value) { this[name] = String(value); }
     append(...children) { this.children.push(...children); }
     prepend(...children) { this.children.unshift(...children); }
     appendChild(child) { this.children.push(child); return child; }
@@ -298,8 +303,8 @@ test("all battle IDs exist and Blazetail artwork fix is preserved", () => {
     "specialButton","battleResult","battleResultMessage","battleAgainButton"
   ]) assert.ok(html.includes('id="' + id + '"'), id);
   assert.match(js, /Blazetail: "artwork\/blazetail.webp"/);
-  assert.match(html, /script\.js\?v=11/);
-  assert.match(html, /style\.css\?v=3/);
+  assert.match(html, /script\.js\?v=12/);
+  assert.match(html, /style\.css\?v=4/);
 });
 
 
@@ -426,4 +431,67 @@ test("enemy damage remains bounded and strong rivals still allow counterplay", a
     "Enemy should not erase most of the HP bar with one hit");
   assert.ok(after > hp * 0.65, "An opening hit should not be lethal");
   assert.equal(app.el("battleResult").style.display, "none");
+});
+
+
+test("Quick Strike shows enemy hit number without changing the turn or combat rewards", async () => {
+  const app = createGame(undefined, "", () => 0.6);
+  await startGame(app);
+  await app.el("attackButton").click();
+  const enemy = app.el("enemyBattleMonster");
+  const number = enemy.children.find(child => child.className ===
+    "battle-floating-number damage");
+  assert.ok(number, "Enemy should show a visible damage number");
+  assert.match(number.textContent, /^-\d+$/);
+  assert.equal(number["aria-hidden"], "true");
+  assert.equal(app.el("battleTurnText").textContent, "TURN 2");
+  assert.equal(app.storage.get("monsterCollection"), JSON.stringify([monster]));
+});
+
+test("Enemy attacks show damage on the player without blocking subsequent turns", async () => {
+  const app = createGame(undefined, "", () => 0.6);
+  await startGame(app);
+  await app.el("attackButton").click();
+  const player = app.el("playerBattleMonster");
+  assert.ok(player.children.some(child =>
+    child.className === "battle-floating-number damage"));
+  await app.el("attackButton").click();
+  assert.equal(app.el("battleTurnText").textContent, "TURN 3");
+});
+
+test("Guard has a distinct visible feedback state", async () => {
+  const app = createGame(undefined, "", () => 0.6);
+  await startGame(app);
+  await app.el("defendButton").click();
+  assert.ok(app.el("playerBattleMonster").classes.has("battle-guard-pulse"));
+  assert.equal(app.el("playerSignalText").textContent, "50 / 100");
+});
+
+test("Victory displays a purely decorative burst alongside preserved XP rewards", async () => {
+  const fighter = { ...monster, level: 50, attack: 200,
+    defence: 70, rarity: "Legendary" };
+  const app = createGame(JSON.stringify([fighter]), "", () => 0.99);
+  await startGame(app);
+  for (let i=0; i<12 && app.el("battleResult").style.display !== "block"; i++) {
+    if (!app.el("elementalButton").disabled) {
+      await app.el("elementalButton").click();
+    } else {
+      await app.el("attackButton").click();
+    }
+  }
+  assert.equal(app.el("battleResultTitle").textContent, "🏆 VICTORY!");
+  const sparks = app.el("battleResultArtwork").children.find(child =>
+    child.className === "battle-victory-sparks");
+  assert.ok(sparks, "Victory should include celebratory particles");
+  assert.equal(sparks.children.length, 8);
+  assert.equal(sparks["aria-hidden"], "true");
+  assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, 54);
+});
+
+test("battle effects support reduced motion and do not require external artwork", () => {
+  const css = fs.readFileSync(path.join(__dirname, "..", "style.css"), "utf8");
+  assert.match(css, /prefers-reduced-motion:\s*reduce/);
+  assert.match(css, /battle-hit-shake/);
+  assert.match(css, /battle-number-float/);
+  assert.match(css, /battle-victory-burst/);
 });
