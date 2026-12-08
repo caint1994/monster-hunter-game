@@ -647,3 +647,51 @@ test("new collection search controls exist in HTML", () => {
     assert.ok(html.includes('id="' + id + '"'), "Missing collection control: " + id);
   }
 });
+
+
+test("scanner buttons show correct idle, running and stopped states", async () => {
+  const app = createGame();
+  assert.equal(app.el("startButton").disabled, false);
+  assert.equal(app.el("stopButton").disabled, true);
+
+  app.browserWindow.showSection("scannerSection");
+  await app.el("startButton").click();
+  assert.equal(app.el("startButton").disabled, true);
+  assert.equal(app.el("stopButton").disabled, false);
+
+  await app.el("stopButton").click();
+  assert.equal(app.el("startButton").disabled, false);
+  assert.equal(app.el("stopButton").disabled, true);
+  assert.equal(app.scanners[0].cleared, true);
+});
+
+test("scanner ignores barcodes with invalid EAN-13 checksums", async () => {
+  const app = createGame();
+  app.browserWindow.showSection("scannerSection");
+  await app.el("startButton").click();
+  const scanner = app.scanners[0];
+
+  await scanner.callback("5901234123458");
+  assert.equal(app.writes.length, 0);
+  assert.equal(scanner.stopped, undefined);
+  assert.equal(app.el("startButton").disabled, true);
+
+  await scanner.callback(barcode);
+  assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, 14);
+  assert.equal(scanner.stopped, true);
+});
+
+test("restoring an unreadable save enables scanning again", async () => {
+  const app = createGame("{corrupted");
+  assert.equal(app.el("startButton").disabled, true);
+  await app.restore([monster]);
+  assert.equal(app.el("startButton").disabled, false);
+  assert.equal(app.el("stopButton").disabled, true);
+});
+
+test("scanner markup explains camera access and announces status", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  assert.match(html, /id="status" role="status" aria-live="polite"/);
+  assert.match(html, /id="stopButton" class="secondary" disabled/);
+  assert.match(html, /Hold it steady and allow camera access/);
+});
