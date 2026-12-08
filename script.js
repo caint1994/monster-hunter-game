@@ -287,10 +287,36 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // Add future monster artwork here; missing files use the stage's emoji.
+  // Existing original image files are kept unchanged.
   const artworkFiles = {
     Emberfang: "emberfang.png",
-    Blazetail: "Blazetail.png.png",
-    Infernodrake: "Blazetail.png.png" // Temporary until Infernodrake art is ready.
+    Blazetail: "Blazetail.png.png"
+  };
+
+  // Each new creature occupies one square of the 5-column, 2-row artwork sheet.
+  // The sheet is one lightweight image request for all ten creatures.
+  const artworkSpritePositions = {
+    Infernodrake: 0,
+    Tideclaw: 1,
+    Riptalon: 2,
+    Abyssalord: 3,
+    Voltbit: 4,
+    Sparkstrike: 5,
+    Thundermaw: 6,
+    Mossback: 7,
+    Thornhorn: 8,
+    Elderbloom: 9
+  };
+
+  // Six distinct shapes: a floating spirit, stalking feline, spectral reaper,
+  // horned snow creature, ice wolf and colossal upright frost guardian.
+  const shadowIceSpritePositions = {
+    Shadowmote: 0,
+    Duskstalker: 1,
+    Nightreaper: 2,
+    Frosthorn: 3,
+    Glacierfang: 4,
+    Frosttitan: 5
   };
 
   function createArtwork(monster, large = false) {
@@ -302,19 +328,47 @@ document.addEventListener("DOMContentLoaded", () => {
     fallback.textContent = monster.emoji || "❔";
 
     const file = artworkFiles[monster.name];
-    if (!file) {
-      wrapper.appendChild(fallback);
+    if (file) {
+      const image = document.createElement("img");
+      image.src = file;
+      image.alt = monster.name;
+      image.className = "monster-image";
+      image.loading = large ? "eager" : "lazy";
+      image.decoding = "async";
+      image.onerror = () => image.replaceWith(fallback);
+      wrapper.appendChild(image);
       return wrapper;
     }
 
-    const image = document.createElement("img");
-    image.src = file;
-    image.alt = monster.name;
-    image.className = "monster-image";
-    image.loading = large ? "eager" : "lazy";
-    image.decoding = "async";
-    image.onerror = () => image.replaceWith(fallback);
-    wrapper.appendChild(image);
+    const isShadowIce = Object.prototype.hasOwnProperty.call(
+      shadowIceSpritePositions, monster.name
+    );
+    const spriteIndex = isShadowIce
+      ? shadowIceSpritePositions[monster.name]
+      : artworkSpritePositions[monster.name];
+    if (spriteIndex !== undefined) {
+      const crop = document.createElement("div");
+      crop.className = "monster-sprite-crop";
+      const image = document.createElement("img");
+      image.src = isShadowIce
+        ? "artwork/shadow-ice-sprite.avif"
+        : "artwork/monster-sprite.avif";
+      image.alt = monster.name;
+      image.className = "monster-sprite-sheet";
+      image.loading = large ? "eager" : "lazy";
+      image.decoding = "async";
+      const columns = isShadowIce ? 3 : 5;
+      image.style.width = (columns * 100) + "%";
+      image.style.left = -100 * (spriteIndex % columns) + "%";
+      image.style.top = -100 * Math.floor(spriteIndex / columns) + "%";
+      image.onerror = () => crop.replaceWith(fallback);
+      crop.appendChild(image);
+      wrapper.appendChild(crop);
+      return wrapper;
+    }
+
+    // Retain an emoji fallback for unsupported future monster families.
+    wrapper.appendChild(fallback);
     return wrapper;
   }
 
@@ -1296,7 +1350,51 @@ document.addEventListener("visibilitychange", () => {
 });
 window.addEventListener("pagehide", () => stopScanner(true));
 
+function showArtworkPreviewIfRequested() {
+  // Developer-only gallery: use ?artworkPreview=1 on the HTTPS development preview.
+  // Generates no monsters, XP, or changes to localStorage.
+  const query = (window.location && window.location.search) || "";
+  if (!/(?:^\?|&)artworkPreview=1(?:&|$)/.test(query)) return;
+
+  const gallery = document.createElement("section");
+  gallery.id = "artworkPreviewGallery";
+  gallery.className = "artwork-preview-gallery";
+
+  const title = document.createElement("h2");
+  title.textContent = "ARTWORK TEST — ALL 18 MONSTER FORMS";
+  const help = document.createElement("p");
+  help.textContent = "Artwork only. These are previews, not collected monsters. No progress is saved or changed.";
+
+  const grid = document.createElement("div");
+  grid.className = "artwork-preview-grid";
+  const levels = [1, 10, 25];
+  const stages = ["BABY", "TEEN", "ADULT"];
+  families.forEach(family => {
+    family.forms.forEach((form, index) => {
+      const card = document.createElement("div");
+      card.className = "artwork-preview-card";
+
+      // Use the actual game renderer, not a separate image implementation.
+      card.appendChild(createArtwork(form, true));
+
+      const label = document.createElement("strong");
+      label.textContent = form.name;
+      const caption = document.createElement("p");
+      caption.textContent = family.element + " • " + stages[index] +
+        " • Level " + levels[index];
+
+      card.append(label, caption);
+      grid.appendChild(card);
+    });
+  });
+
+  gallery.append(title, help, grid);
+  document.getElementById("collectionSection").prepend(gallery);
+  window.showSection("collectionSection");
+}
+
 updateScannerButtons();
 renderCollection();
 window.showSection("scannerSection");
+showArtworkPreviewIfRequested();
 });

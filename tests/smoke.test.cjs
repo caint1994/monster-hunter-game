@@ -12,7 +12,7 @@ const monster = {
   attack: 26, defence: 18, rarity: "Common"
 };
 
-function createGame(saved = JSON.stringify([monster])) {
+function createGame(saved = JSON.stringify([monster]), search = "") {
   const storage = new Map();
   if (saved !== null) storage.set("monsterCollection", saved);
   const writes = [];
@@ -43,6 +43,7 @@ function createGame(saved = JSON.stringify([monster])) {
       }
     }
     append(...children) { this.children.push(...children); }
+    prepend(...children) { this.children.unshift(...children); }
     appendChild(child) { this.children.push(child); return child; }
     replaceChildren(...children) { this.children = children; }
     remove() {}
@@ -67,6 +68,7 @@ function createGame(saved = JSON.stringify([monster])) {
     }
   };
   const browserWindow = {
+    location: { search },
     listeners: {},
     addEventListener(type, callback) {
       (this.listeners[type] ||= []).push(callback);
@@ -367,15 +369,26 @@ test("artwork mapping follows existing evolution names", () => {
   assert.equal(teenArt.src, "Blazetail.png.png");
 
   const adult = createGame(JSON.stringify([{ ...monster, level: 25 }]));
-  const adultArt = adult.el("collectionList").children[0].children[0].children[0];
-  assert.equal(adultArt.src, "Blazetail.png.png");
+  const adultCrop = adult.el("collectionList").children[0].children[0].children[0];
+  assert.equal(adultCrop.className, "monster-sprite-crop");
+  const adultArt = adultCrop.children[0];
+  assert.equal(adultArt.src, "artwork/monster-sprite.avif");
+  assert.equal(adultArt.style.left, "0%");
+  assert.equal(adultArt.style.top, "0%");
 });
 
-test("unillustrated families use an emoji placeholder", () => {
-  const water = createGame(JSON.stringify([{ ...monster, familyId: "water" }]));
-  const art = water.el("collectionList").children[0].children[0].children[0];
-  assert.equal(art.className, "monster-emoji");
-  assert.equal(art.textContent, "💧");
+test("Shadow and Ice baby forms use their new artwork sheet", () => {
+  for (const [familyId, name, offset] of [
+    ["shadow", "Shadowmote", 0], ["ice", "Frosthorn", 3]
+  ]) {
+    const app = createGame(JSON.stringify([{ ...monster, familyId }]));
+    const crop = app.el("collectionList").children[0].children[0].children[0];
+    assert.equal(crop.className, "monster-sprite-crop");
+    assert.equal(crop.children[0].src, "artwork/shadow-ice-sprite.avif");
+    assert.equal(crop.children[0].alt, name);
+    assert.equal(crop.children[0].style.width, "300%");
+    assert.equal(crop.children[0].style.top, (-100 * Math.floor(offset / 3)) + "%");
+  }
 });
 
 test("navigation markup includes all three labelled tabs", () => {
@@ -561,11 +574,15 @@ test("all configured monster artwork filenames exist with exact case", () => {
   assert.ok(config, "Artwork file map was not found");
   const filenames = [...config[1].matchAll(/^\s*\w+:\s*"([^"]+)"/gm)]
     .map(match => match[1]);
-  assert.ok(filenames.length >= 3, "Expected all three fire-stage mappings");
+  assert.equal(filenames.length, 2, "Original Emberfang and Blazetail art should be retained");
   for (const filename of filenames) {
     assert.ok(fs.existsSync(path.join(__dirname, "..", filename)),
       "Configured artwork file is missing: " + filename);
   }
+  assert.ok(
+    fs.existsSync(path.join(__dirname, "..", "artwork", "monster-sprite.avif")),
+    "Upload artwork/monster-sprite.avif to the development branch before release"
+  );
 });
 
 
@@ -753,4 +770,85 @@ test("training warns visibly when local storage is unavailable", async () => {
 test("collection progress announcement is accessible", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
   assert.match(html, /id="collectionNotice" class="collection-notice" role="status" aria-live="polite" hidden/);
+});
+
+test("ten new monster forms use the correct sheet cell and descriptive alt text", () => {
+  const forms = [
+    ["fire", 25, "Infernodrake", 0],
+    ["water", 1, "Tideclaw", 1],
+    ["water", 10, "Riptalon", 2],
+    ["water", 25, "Abyssalord", 3],
+    ["electric", 1, "Voltbit", 4],
+    ["electric", 10, "Sparkstrike", 5],
+    ["electric", 25, "Thundermaw", 6],
+    ["nature", 1, "Mossback", 7],
+    ["nature", 10, "Thornhorn", 8],
+    ["nature", 25, "Elderbloom", 9]
+  ];
+
+  for (const [familyId, level, expectedName, position] of forms) {
+    const app = createGame(JSON.stringify([{ ...monster, familyId, level }]));
+    const crop = app.el("collectionList").children[0].children[0].children[0];
+    assert.equal(crop.className, "monster-sprite-crop", expectedName);
+    const img = crop.children[0];
+    assert.equal(img.src, "artwork/monster-sprite.avif", expectedName);
+    assert.equal(img.alt, expectedName);
+    assert.equal(img.style.left, -(position % 5) * 100 + "%", expectedName);
+    assert.equal(img.style.top, -Math.floor(position / 5) * 100 + "%", expectedName);
+  }
+});
+
+test("all six Shadow and Ice evolutions use the right artwork crop", () => {
+  const forms = [
+    ["shadow", 1, "Shadowmote", 0],
+    ["shadow", 10, "Duskstalker", 1],
+    ["shadow", 25, "Nightreaper", 2],
+    ["ice", 1, "Frosthorn", 3],
+    ["ice", 10, "Glacierfang", 4],
+    ["ice", 25, "Frosttitan", 5]
+  ];
+
+  for (const [familyId, level, name, spriteIndex] of forms) {
+    const app = createGame(JSON.stringify([{ ...monster, familyId, level }]));
+    const crop = app.el("collectionList").children[0].children[0].children[0];
+    assert.equal(crop.className, "monster-sprite-crop", name);
+    const img = crop.children[0];
+    assert.equal(img.src, "artwork/shadow-ice-sprite.avif", name);
+    assert.equal(img.alt, name);
+    assert.equal(img.style.width, "300%");
+    assert.equal(img.style.left, (-100 * (spriteIndex % 3)) + "%", name);
+    assert.equal(img.style.top, (-100 * Math.floor(spriteIndex / 3)) + "%", name);
+  }
+});
+test("all 18 artwork sources are configured and exist", () => {
+  const js = fs.readFileSync(path.join(__dirname, "..", "script.js"), "utf8");
+  const sprite = path.join(__dirname, "..", "artwork", "shadow-ice-sprite.avif");
+  assert.ok(fs.existsSync(sprite), "New Shadow/Ice artwork sheet must be present");
+  assert.match(js, /Frosttitan: 5/);
+  assert.match(js, /Nightreaper: 2/);
+});
+
+
+test("optional in-game artwork gallery shows 18 real forms without touching saved progress", () => {
+  const original = JSON.stringify([monster]);
+  const app = createGame(original, "?artworkPreview=1");
+  const section = app.el("collectionSection");
+  const gallery = section.children.find(item => item.id === "artworkPreviewGallery");
+  assert.ok(gallery, "Gallery should appear in the collection tab");
+  assert.equal(section.style.display, "block");
+  const grid = gallery.children.find(item => item.className === "artwork-preview-grid");
+  assert.equal(grid.children.length, 18, "Exactly 18 forms must be shown");
+  const names = grid.children.map(card => card.children[1].textContent);
+  assert.ok(names.includes("Emberfang"));
+  assert.ok(names.includes("Infernodrake"));
+  assert.ok(names.includes("Shadowmote"));
+  assert.ok(names.includes("Nightreaper"));
+  assert.ok(names.includes("Frosttitan"));
+  const findArt = name => grid.children
+    .find(card => card.children[1].textContent === name).children[0].children[0];
+  assert.equal(findArt("Emberfang").src, "emberfang.png");
+  assert.equal(findArt("Duskstalker").children[0].src, "artwork/shadow-ice-sprite.avif");
+  assert.equal(findArt("Frosttitan").children[0].src, "artwork/shadow-ice-sprite.avif");
+  assert.equal(app.storage.get("monsterCollection"), original);
+  assert.equal(app.writes.length, 0);
 });

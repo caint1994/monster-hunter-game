@@ -23,7 +23,7 @@ If an item fails, write down **what you tapped, what you expected, and what appe
 10. [ ] COLLECTION: export, restore and then RECOVER PREVIOUS COLLECTION; check original levels and XP are back.
 11. [ ] BATTLE: verify player and opponent health bars, messages, victory/defeat screens and CHOOSE ANOTHER MONSTER.
 12. [ ] SPECIAL: monsters below level 50 must not have a Special button; level 50+ monsters should be able to use an elemental special **once per battle**.
-13. [ ] ARTWORK: Emberfang should show its art before level 10 and Blazetail should show its art at level 10–24. Infernodrake is using Blazetail artwork temporarily.
+13. [ ] ARTWORK: check the full Fire, Water, Electric, Nature, Shadow and Ice evolution families. All 18 forms have their own illustration, including Infernodrake, Nightreaper and Frosttitan. Test the level 10 and level 25 artwork changes.
 14. [ ] ANIMATION: battle monsters should gently move; with **Reduce Motion** enabled on iPhone, the motion should stop.
 15. [ ] LEVEL-UP FEEDBACK: train a monster that is close to evolving and check the collection notice. Win a battle that causes an evolution and check the victory message.
 16. [ ] RELOAD: refresh the preview, check navigation, monster totals, levels and XP remain accurate.

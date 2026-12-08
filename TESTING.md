@@ -27,7 +27,7 @@ This repository's `main` branch powers the public game. **Do not merge a develop
 - [ ] Try a clearly invalid .json file. It must be rejected without changing the saved monsters.
 - [ ] Start a battle and verify Attack, Defend, health bars, win and loss.
 - [ ] Win one battle; confirm **+50 XP only once**, even if Attack is tapped again.
-- [ ] Verify Blazetail artwork appears at level 10; Emberfang at levels 1–9. Infernodrake artwork is still pending.
+- [ ] Verify all 18 monster illustrations: baby at level 1, teen at level 10, adult at level 25. Check Emberfang/Blazetail, both AVIF sheets, and that Shadow and Ice forms have distinct non-dragon silhouettes.
 
 ## Automated checks
 

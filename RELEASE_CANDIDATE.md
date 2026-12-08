@@ -24,7 +24,7 @@
 
 - Existing `monsterCollection` localStorage data is preserved; previously collected monsters keep their levels, XP and attack/defence values.
 - Backup files remain JSON arrays compatible with existing exports.
-- Emberfang artwork remains `emberfang.png`; Blazetail uses the exact existing filename `Blazetail.png.png`. Infernodrake temporarily reuses the Blazetail illustration.
+- Emberfang remains `emberfang.png` and Blazetail remains `Blazetail.png.png`. All remaining forms use optimized AVIF artwork sheets under `artwork/`; no legacy illustration is overwritten.
 - No paid APIs, subscription services, databases or accounts are required.
 
 ## What still needs real-device verification
@@ -45,7 +45,7 @@ If no safe preview environment is available, arrange an owner-supervised release
 
 - Scanner and battle tests are simulated automated checks, **not** a real iPhone camera or full browser test.
 - Collection saves are local browser storage, not cloud sync.
-- New monster art for most elemental families is still pending.
+- All 18 current forms have their own artwork in the development version; real-device preview verification is still pending.
 - Actual frame-by-frame creature animation is not yet implemented; motion is CSS-only.
 - Game balance and special-ability strengths are preliminary and should be playtested.
 

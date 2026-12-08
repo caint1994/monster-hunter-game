@@ -9,11 +9,23 @@ The preview uses a different website address, so it has **different browser stor
 1. Open **[GitHub Actions — Monster Hunter smoke checks](https://github.com/caint1994/monster-hunter-game/actions/workflows/smoke.yml)**.
 2. Find a recent **successful (green)** run on the latest development branch. Open it.
 3. Scroll to **Artifacts** and download **`monster-hunter-iphone-preview`**.
-4. Unzip the downloaded file into a folder. Make sure that `index.html`, `script.js`, `style.css`, `emberfang.png`, and `Blazetail.png.png` are all **directly inside that folder**.
+4. Unzip the downloaded file into a folder. Make sure that `index.html`, `script.js`, `style.css`, `emberfang.png`, and `Blazetail.png.png` are all **directly inside that folder**, with an `artwork` subfolder containing both `monster-sprite.avif` and `shadow-ice-sprite.avif`.
 5. Open **[Netlify Drop](https://app.netlify.com/drop/)** on your laptop and drop **the extracted folder** on the upload area. Follow any on-screen prompts. Netlify provides a unique **`.netlify.app`** HTTPS address for the temporary test website. It currently offers a free option.
 6. Open that preview link in Safari on your iPhone. You can send yourself the link via Messages, email, or AirDrop.
 
 **Important safety details:** Netlify Drop preview links are **public by default**. Do not upload your collection backup JSON to the website or share private data in the preview URL. The site files themselves do not include your saved monsters. Do not clear Safari data or overwrite the original live site's collection.
+
+## Check all 18 pictures without scanning anything
+
+Once Netlify Drop provides your preview URL, add `?artworkPreview=1` to the end.
+
+For example, if your preview address is `https://example.netlify.app/`, open:
+
+`https://example.netlify.app/?artworkPreview=1`
+
+The game will open the Collection screen with an **ARTWORK TEST — ALL 18 MONSTER FORMS** gallery at the top. It uses the same `createArtwork()` function as normal monster cards and battles. You can check all evolution pictures at once without collecting or leveling monsters. **This gallery does not change your collection or XP.**
+
+Make sure Fire, Water, Electric, Nature, Shadow and Ice each show their baby, teen and adult pictures, with no missing-image emoji fallbacks. You can tap the normal navigation to return to Scanner or Battle.
 
 ## On your iPhone
 
