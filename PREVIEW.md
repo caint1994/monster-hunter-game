@@ -9,7 +9,7 @@ The preview uses a different website address, so it has **different browser stor
 1. Open **[GitHub Actions — Monster Hunter smoke checks](https://github.com/caint1994/monster-hunter-game/actions/workflows/smoke.yml)**.
 2. Find a recent **successful (green)** run on the latest development branch. Open it.
 3. Scroll to **Artifacts** and download **`monster-hunter-iphone-preview`**.
-4. Unzip the downloaded file into a folder. Make sure that `index.html`, `script.js`, `style.css`, `emberfang.png`, and `Blazetail.png.png` are all **directly inside that folder**.
+4. Unzip the downloaded file into a folder. Make sure that `index.html`, `script.js`, `style.css`, `emberfang.png`, and `Blazetail.png.png` are all **directly inside that folder**, with an `artwork` subfolder containing both `monster-sprite.avif` and `shadow-ice-sprite.avif`.
 5. Open **[Netlify Drop](https://app.netlify.com/drop/)** on your laptop and drop **the extracted folder** on the upload area. Follow any on-screen prompts. Netlify provides a unique **`.netlify.app`** HTTPS address for the temporary test website. It currently offers a free option.
 6. Open that preview link in Safari on your iPhone. You can send yourself the link via Messages, email, or AirDrop.
 
