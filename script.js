@@ -282,6 +282,7 @@ document.addEventListener("DOMContentLoaded", () => {
     row.className = "type-identity-row";
     row.append(createBattleTypeBadge(monsterOrFamily),
       createFamilyLabel(monsterOrFamily), createRoleBadge(monsterOrFamily));
+    const trait=geneticTrait(monsterOrFamily);if(trait){const badge=document.createElement("small");badge.textContent="🧬 "+trait.name+" +"+Math.round(trait.bonus*100)+"%";row.append(badge);}
     return row;
   }
 
@@ -310,7 +311,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const rarityHP = { Common: 0, Uncommon: 5, Rare: 10, Epic: 20, Legendary: 30, Mythical: 35 };
   function getMaxHP(monster) {
     return Math.ceil((100 + (Math.max(1, Math.min(100, monster.level)) - 1) * 2 +
-      (rarityHP[monster.rarity] || 0)) * (getRole(monster)==="tank"?1.15:getRole(monster)==="attacker"?0.95:1)*(1+gearFor(monster,"core")));
+      (rarityHP[monster.rarity] || 0)) * (getRole(monster)==="tank"?1.15:getRole(monster)==="attacker"?0.95:1)*(1+gearFor(monster,"core")+geneBonus(monster,"Vital")));
   }
 
   let scanner = null;
@@ -719,6 +720,13 @@ document.addEventListener("DOMContentLoaded", () => {
     if(!expansionWritable)return false;
     try{localStorage.setItem(expansionKey,JSON.stringify(next));expansion=next;return true;}catch(e){console.error(e);return false;}
   }
+  function geneticTrait(monster){
+    if(!monster||!/^\d{13}$|^EGG-\d{13}$/.test(monster.barcode||""))return null;
+    const hash=rewardHash(monster.barcode+"genes");
+    const traits=["Ferocious","Resilient","Vital","Focused","Adaptive"];
+    return {name:traits[hash%5],bonus:Math.floor(hash/100)%100<5?0.10:0.05};
+  }
+  function geneBonus(monster,name){const t=geneticTrait(monster);return t&&t.name===name?t.bonus:0;}
   function gearFor(monster,kind){
     const code=expansion.equipped[monster.barcode];
     const gear=expansion.claims[code];
@@ -1580,7 +1588,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (monster.level >= 100) return;
 
     const oldStage = getStage(monster.level);
-    monster.xp += Math.ceil(amount*(1+gearFor(monster,"relic")));
+    monster.xp += Math.ceil(amount*(1+gearFor(monster,"relic")+geneBonus(monster,"Adaptive")));
 
     while (monster.level < 100) {
       const required = getXPRequired(monster);
@@ -1971,8 +1979,8 @@ function elementMultiplier(attackerFamily, defenderFamily) {
 
 function getMoveDamage(attacker, defender, power = 1, typed = false, breaker = false) {
   const defenceFactor = breaker ? 0.16 : 0.45;
-  const base = Math.max(1, Math.round(attacker.attack * power * (getRole(attacker)==="attacker"?1.12:1)*(1+gearFor(attacker,"fang")) -
-    defender.defence * defenceFactor * (getRole(defender)==="tank"?1.12:1)*(1+gearFor(defender,"armour"))));
+  const base = Math.max(1, Math.round(attacker.attack * power * (getRole(attacker)==="attacker"?1.12:1)*(1+gearFor(attacker,"fang")+geneBonus(attacker,"Ferocious")) -
+    defender.defence * defenceFactor * (getRole(defender)==="tank"?1.12:1)*(1+gearFor(defender,"armour")+geneBonus(defender,"Resilient"))));
   const multiplier = typed
     ? elementMultiplier(attacker.familyId, defender.familyId) : 1;
   const scaled = Math.max(1, Math.round(base * 0.85));
@@ -2564,7 +2572,7 @@ startBattleButton.addEventListener("click", () => {
   const unified = selectedSquad.length === 3 && bonusTypes.size === 1;
   const squad = selectedSquad.map(monster => {
     const maxHP = Math.ceil(getMaxHP(monster) * (balanced ? 1.05 : 1) * (formation==="versatile"?1.05:1));
-    return {monster, maxHP, hp:maxHP, signal: (unified ? 30 : 20)+(formation==="mastery"?10:0)+Math.round(100*gearFor(monster,"amplifier")),
+    return {monster, maxHP, hp:maxHP, signal: (unified ? 30 : 20)+(formation==="mastery"?10:0)+Math.round(100*(gearFor(monster,"amplifier")+geneBonus(monster,"Focused"))),
       specialUsed:false};
   });
   const lead = squad[0];
