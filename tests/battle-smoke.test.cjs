@@ -12,9 +12,10 @@ const monster = {
   attack: 26, defence: 18, rarity: "Common"
 };
 
-function createGame(saved = JSON.stringify([monster]), search = "", random = null) {
+function createGame(saved = JSON.stringify([monster]), search = "", random = null, dex = null) {
   const storage = new Map();
   if (saved !== null) storage.set("monsterCollection", saved);
+  if (dex !== null) storage.set("monsterBestiary", dex);
   const writes = [];
   const messages = [];
   const scanners = [];
@@ -497,4 +498,111 @@ test("battle effects support reduced motion and do not require external artwork"
   assert.match(css, /battle-hit-shake/);
   assert.match(css, /battle-number-float/);
   assert.match(css, /battle-victory-burst/);
+});
+
+
+function bestiaryCards(app, familyIndex = 0) {
+  return app.el("bestiaryList").children[familyIndex].children[1].children;
+}
+
+test("Bestiary displays all 18 forms across six families with one existing baby discovered", () => {
+  const app = createGame();
+  app.browserWindow.showSection("bestiarySection");
+  assert.equal(app.el("bestiaryCount").textContent, "1 / 18 FORMS");
+  assert.equal(app.el("bestiaryPercent").textContent, "6% COMPLETE");
+  assert.equal(app.el("bestiaryList").children.length, 6);
+  for (const family of app.el("bestiaryList").children) {
+    assert.equal(family.children[1].children.length, 3);
+  }
+  const fire = bestiaryCards(app);
+  assert.equal(fire[0].className, "bestiary-form discovered");
+  assert.equal(fire[1].className, "bestiary-form locked");
+  assert.equal(fire[2].className, "bestiary-form locked");
+  assert.equal(fire[0].children[2].textContent, "Emberfang");
+  assert.equal(fire[1].children[2].textContent, "UNDISCOVERED");
+  assert.equal(fire[1].children[0].className, "bestiary-silhouette");
+  assert.equal(app.storage.get("monsterBestiary"), undefined);
+});
+
+test("existing evolved monster unlocks prior stages without editing collection XP", () => {
+  const evolved = { ...monster, level: 30, xp: 41, rarity: "Rare" };
+  const app = createGame(JSON.stringify([evolved]));
+  const before = JSON.parse(app.storage.get("monsterCollection"))[0].xp;
+  app.browserWindow.showSection("bestiarySection");
+  const fire = bestiaryCards(app);
+  assert.equal(app.el("bestiaryCount").textContent, "3 / 18 FORMS");
+  assert.ok(fire.every(card => card.className === "bestiary-form discovered"));
+  assert.equal(fire[1].children[2].textContent, "Blazetail");
+  assert.equal(fire[2].children[2].textContent, "Infernodrake");
+  assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, before);
+});
+
+test("training across level 10 permanently records the baby and teen forms", async () => {
+  const atThreshold = { ...monster, level: 9, xp: 99 };
+  const app = createGame(JSON.stringify([atThreshold]));
+  app.browserWindow.showSection("collectionSection");
+  const train = app.el("collectionList").children[0].children.find(c =>
+    c.textContent === "TRAIN (+20 XP)");
+  await train.click();
+  assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].level, 10);
+  assert.deepEqual(JSON.parse(app.storage.get("monsterBestiary")),
+    ["Emberfang", "Blazetail"]);
+  app.browserWindow.showSection("bestiarySection");
+  assert.equal(app.el("bestiaryCount").textContent, "2 / 18 FORMS");
+  assert.equal(bestiaryCards(app)[1].children[2].textContent, "Blazetail");
+});
+
+test("previously discovered forms remain recorded after a collection restore", async () => {
+  const app = createGame(JSON.stringify([monster]), "", null,
+    JSON.stringify(["Shadowmote", "Duskstalker"]));
+  app.browserWindow.showSection("bestiarySection");
+  assert.equal(app.el("bestiaryCount").textContent, "3 / 18 FORMS");
+  await app.restore([{ ...monster, familyId: "water", level: 26 }]);
+  app.browserWindow.showSection("bestiarySection");
+  assert.equal(app.el("bestiaryCount").textContent, "6 / 18 FORMS");
+  const seen = JSON.parse(app.storage.get("monsterBestiary"));
+  assert.ok(seen.includes("Shadowmote"));
+  assert.ok(seen.includes("Duskstalker"));
+  assert.ok(seen.includes("Tideclaw"));
+  assert.ok(seen.includes("Riptalon"));
+  assert.ok(seen.includes("Abyssalord"));
+});
+
+test("undiscovered filter shows only locked forms and an empty state at 100%", () => {
+  const allForms = [
+    "Emberfang","Blazetail","Infernodrake","Tideclaw","Riptalon","Abyssalord",
+    "Voltbit","Sparkstrike","Thundermaw","Mossback","Thornhorn","Elderbloom",
+    "Shadowmote","Duskstalker","Nightreaper","Frosthorn","Glacierfang","Frosttitan"
+  ];
+  const app = createGame(undefined, "", null, JSON.stringify(allForms));
+  app.browserWindow.showSection("bestiarySection");
+  assert.equal(app.el("bestiaryCount").textContent, "18 / 18 FORMS");
+  assert.equal(app.el("bestiaryProgress").style.width, "100%");
+  app.el("bestiaryFilter").value = "missing";
+  for (const event of app.el("bestiaryFilter").listeners.change || []) event();
+  assert.equal(app.el("bestiaryList").children.length, 1);
+  assert.match(app.el("bestiaryList").children[0].textContent,
+    /All forms discovered/);
+  app.el("bestiaryFilter").value = "all";
+  for (const event of app.el("bestiaryFilter").listeners.change || []) event();
+  assert.equal(app.el("bestiaryList").children.length, 6);
+});
+
+test("a corrupt Bestiary history does not overwrite the saved collection or history", () => {
+  const app = createGame(JSON.stringify([monster]), "", null, "{broken");
+  app.browserWindow.showSection("bestiarySection");
+  assert.equal(app.el("bestiaryCount").textContent, "1 / 18 FORMS");
+  assert.equal(app.storage.get("monsterBestiary"), "{broken");
+  assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].barcode, barcode);
+});
+
+test("Bestiary tab and accessible form filter are present in HTML", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  for (const id of [
+    "bestiarySection","bestiaryList","bestiaryCount","bestiaryPercent",
+    "bestiaryProgress","bestiaryFilter"
+  ]) assert.ok(html.includes('id="' + id + '"'), id);
+  assert.match(html, /showSection\('bestiarySection'\)/);
+  assert.match(html, /script\.js\?v=13/);
+  assert.match(html, /style\.css\?v=5/);
 });
