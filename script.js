@@ -225,6 +225,35 @@ document.addEventListener("DOMContentLoaded", () => {
     return familyBattleTypes[familyId] || "fire";
   }
 
+  // Visual labels are derived from family IDs, never persisted on monsters.
+  const battleTypeSymbols = Object.freeze({
+    fire: "🔥", water: "💧", electric: "⚡", earth: "⛰️"
+  });
+  function createBattleTypeBadge(monsterOrFamily) {
+    const type = getBattleType(monsterOrFamily);
+    const badge = document.createElement("span");
+    badge.className = "battle-type-badge type-" + type;
+    badge.textContent = battleTypeSymbols[type] + " " +
+      battleTypeNames[type].toUpperCase();
+    return badge;
+  }
+  function createFamilyLabel(monsterOrFamily) {
+    const family = typeof monsterOrFamily === "string"
+      ? families.find(f => f.id === monsterOrFamily)
+      : getFamily(monsterOrFamily);
+    const label = document.createElement("span");
+    label.className = "monster-family-label";
+    label.textContent = family.element.toUpperCase() + " FAMILY";
+    return label;
+  }
+  function createTypeIdentity(monsterOrFamily) {
+    const row = document.createElement("div");
+    row.className = "type-identity-row";
+    row.append(createBattleTypeBadge(monsterOrFamily),
+      createFamilyLabel(monsterOrFamily));
+    return row;
+  }
+
   const elementalMoves = {
     fire: "CINDER LASH",
     water: "TIDAL CRASH",
@@ -666,7 +695,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const details = document.createElement("p");
     details.textContent =
-      `${monster.element} | ${monster.rarity} | ${getStageName(monster.level)}`;
+      `${monster.rarity} | ${getStageName(monster.level)}`;
+    const identity = createTypeIdentity(monster);
 
     const stats = document.createElement("p");
     stats.textContent =
@@ -697,7 +727,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     monsterPanel.append(
-      eyebrow, art, title, details, stats,
+      eyebrow, art, title, identity, details, stats,
       barcode, progress, xp, ability, closeButton
     );
   }
@@ -731,8 +761,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const rarity = document.createElement("p");
       rarity.textContent = monster.rarity;
 
-      const element = document.createElement("p");
-      element.textContent = monster.element + " ELEMENT";
+      const identity = createTypeIdentity(monster);
 
       const selectButton = document.createElement("button");
       selectButton.textContent = "SELECT MONSTER";
@@ -748,7 +777,7 @@ document.addEventListener("DOMContentLoaded", () => {
         startBattleButton.textContent = `BATTLE WITH ${monster.name.toUpperCase()}`;
       });
 
-      card.append(art, name, element, level, rarity, selectButton);
+      card.append(art, name, identity, level, rarity, selectButton);
       battleMonsterSelect.appendChild(card);
     });
   }
@@ -827,6 +856,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const found = document.createElement("span");
       found.textContent = family.forms.filter(form => seen.has(form.name)).length +
         " / " + family.forms.length + " FORMS";
+      const identity = createTypeIdentity(family.id);
       heading.append(name, found);
 
       const grid = document.createElement("div");
@@ -861,7 +891,7 @@ document.addEventListener("DOMContentLoaded", () => {
         grid.appendChild(card);
       });
 
-      panel.append(heading, grid);
+      panel.append(heading, identity, grid);
       bestiaryList.appendChild(panel);
     });
 
@@ -904,6 +934,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       const rarity = document.createElement("p");
       rarity.textContent = monster.rarity;
+      const identity = createTypeIdentity(monster);
 
       const level = document.createElement("p");
       level.textContent = `Level ${monster.level} / 100`;
@@ -940,7 +971,7 @@ document.addEventListener("DOMContentLoaded", () => {
       });
 
       card.append(
-        art, name, rarity, level, stage,
+        art, name, identity, rarity, level, stage,
         progress, xpText, stats, viewButton, trainButton
       );
 
@@ -999,7 +1030,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const details = document.createElement("p");
     details.textContent =
-      `${monster.element} | ${monster.rarity} | Level 1`;
+      `${monster.rarity} | Level 1`;
+    const identity = createTypeIdentity(monster);
 
     const reward = document.createElement("p");
     reward.textContent = "Collect this monster to receive 50 XP!";
@@ -1023,7 +1055,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     monsterPanel.append(
-      eyebrow, art, heading, details, reward, collectButton
+      eyebrow, art, heading, identity, details, reward, collectButton
     );
   }
 
@@ -1313,8 +1345,8 @@ function updateBattleHealth() {
 
 function renderArenaMonster(container, monster) {
   const info = document.createElement("p");
-  info.textContent = monster.name + " • " + monster.element + " • Level " + monster.level;
-  container.replaceChildren(createArtwork(monster, true), info);
+  info.textContent = monster.name + " • Level " + monster.level;
+  container.replaceChildren(createArtwork(monster, true), info, createTypeIdentity(monster));
 }
 
 function finishBattle(won, message) {

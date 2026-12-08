@@ -998,3 +998,104 @@ button.secondary {
   color: #b5c8de;
   margin: 0 4px 12px;
 }
+
+/* Step 3: four combat identities. Colour reinforces the text, never replaces it. */
+.type-identity-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  margin: 7px auto 10px;
+}
+.battle-type-badge {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  border-radius: 999px;
+  padding: 6px 9px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .5px;
+  line-height: 1.1;
+  white-space: nowrap;
+  border: 1px solid var(--type-border);
+  background: var(--type-bg);
+  color: var(--type-text);
+}
+.type-fire {
+  --type-border: #f97316;
+  --type-bg: #512313;
+  --type-text: #ffdbb3;
+}
+.type-water {
+  --type-border: #38bdf8;
+  --type-bg: #11355c;
+  --type-text: #e0f2fe;
+}
+.type-electric {
+  --type-border: #facc15;
+  --type-bg: #4e3b11;
+  --type-text: #fef9c3;
+}
+.type-earth {
+  --type-border: #4ade80;
+  --type-bg: #173e2f;
+  --type-text: #dcfce7;
+}
+.monster-family-label {
+  border-radius: 999px;
+  padding: 6px 8px;
+  border: 1px solid #64748b;
+  background: #1d293d;
+  color: #e2e8f0;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .35px;
+  white-space: nowrap;
+}
+.bestiary-family > .type-identity-row {
+  justify-content: flex-start;
+  margin: 0 3px 12px;
+}
+.battle-select-card .type-identity-row,
+.monster-card .type-identity-row {
+  margin: 8px auto;
+}
+#playerBattleMonster .type-identity-row,
+#enemyBattleMonster .type-identity-row {
+  margin: 9px auto;
+}
+.battle-type-legend {
+  border: 1px solid #35516d;
+  border-radius: 12px;
+  background: #0e1e36;
+  padding: 11px;
+  margin: 12px 0;
+}
+.battle-type-legend > strong {
+  display: block;
+  margin-bottom: 9px;
+  color: #cfeaff;
+  font-size: 12px;
+}
+.battle-type-legend .legend-badges {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+}
+.battle-type-legend .legend-caption {
+  margin: 9px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  text-align: center;
+  color: #bfdbfe;
+}
+@media (max-width: 390px) {
+  .battle-type-badge,
+  .monster-family-label { font-size: 9px; padding: 5px 7px; }
+  .type-identity-row { gap: 4px; }
+}
