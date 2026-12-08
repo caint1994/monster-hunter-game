@@ -30,7 +30,8 @@ Monster data is saved locally in each browser using the `monsterCollection` loca
 - `index.html` — page markup and navigation
 - `style.css` — responsive game styling
 - `script.js` — scanning, collection, evolution and battle logic
-- `emberfang.png` and `Blazetail.png.png` — existing creature artwork
+- `emberfang.png` and `Blazetail.png.png` — original Fire artwork
+- `artwork/monster-sprite.avif` and `artwork/shadow-ice-sprite.avif` — art for the other 16 forms
 - `ARTWORK.md` — guidance for adding future artwork
 - `tests/smoke.test.cjs` — dependency-free Node.js regression tests
 - `TESTING.md` — release checklist, including iPhone testing
