@@ -252,11 +252,26 @@ document.addEventListener("DOMContentLoaded", () => {
     label.textContent = family.element.toUpperCase() + " FAMILY";
     return label;
   }
+  const familyRoles = Object.freeze({fire:"attacker",water:"tank",electric:"attacker",nature:"support",shadow:"disruptor",ice:"tank",stone:"tank",wind:"attacker",light:"support",metal:"disruptor",venom:"disruptor",cosmic:"support"});
+  const roleInfo = {tank:["🛡️","Tank","#60a5fa"],attacker:["⚔️","Attacker","#f87171"],support:["💚","Support","#4ade80"],disruptor:["⚡","Disruptor","#c084fc"]};
+  function getRole(monster) { return familyRoles[typeof monster==="string"?monster:monster.familyId] || "attacker"; }
+  function createRoleBadge(monster) {
+    const info=roleInfo[getRole(monster)], badge=document.createElement("span");
+    badge.className="battle-type-badge";
+    badge.style.color=info[2];
+    badge.textContent=info[0]+" "+info[1].toUpperCase();
+    return badge;
+  }
+  function roleFormation(monsters) {
+    if(monsters.length!==3)return "";
+    const roles=new Set(monsters.map(getRole));
+    return roles.size===3?"versatile":roles.size===1?"mastery":"";
+  }
   function createTypeIdentity(monsterOrFamily) {
     const row = document.createElement("div");
     row.className = "type-identity-row";
     row.append(createBattleTypeBadge(monsterOrFamily),
-      createFamilyLabel(monsterOrFamily));
+      createFamilyLabel(monsterOrFamily), createRoleBadge(monsterOrFamily));
     return row;
   }
 
@@ -282,8 +297,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const rarityHP = { Common: 0, Uncommon: 5, Rare: 10, Epic: 20, Legendary: 30 };
   function getMaxHP(monster) {
-    return 100 + (Math.max(1, Math.min(100, monster.level)) - 1) * 2 +
-      (rarityHP[monster.rarity] || 0);
+    return Math.ceil((100 + (Math.max(1, Math.min(100, monster.level)) - 1) * 2 +
+      (rarityHP[monster.rarity] || 0)) * (getRole(monster)==="tank"?1.15:getRole(monster)==="attacker"?0.95:1));
   }
 
   let scanner = null;
@@ -1031,9 +1046,9 @@ document.addEventListener("DOMContentLoaded", () => {
     if (monsters.length < 3) return "Choose up to 3 monsters. Build a full squad for a bonus.";
     const types = monsters.map(getBattleType);
     const unique = new Set(types).size;
-    if (unique === 3) return "ELEMENTAL BALANCE: +5% HP to each squad member.";
-    if (unique === 1) return "TYPE UNITY: +10 starting Signal to each squad member.";
-    return "MIXED SQUAD: Use switching to counter enemy types.";
+    const elemental=unique===3?"ELEMENTAL BALANCE: +5% HP.":unique===1?"TYPE UNITY: +10 starting Signal.":"MIXED ELEMENTS.";
+    const formation=roleFormation(monsters);
+    return elemental+(formation==="versatile"?" • ROLE BALANCE: +5% HP.":formation==="mastery"?" • ROLE MASTERY: +10 starting Signal.":"");
   }
 
 
@@ -1362,7 +1377,8 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("legendaryCount").textContent =
       collection.filter(m => m.rarity === "Legendary").length;
 
-    collection.forEach(monster => {
+    const roleFilter=document.getElementById("collectionRoleFilter");
+    collection.filter(m=>!roleFilter||roleFilter.value==="all"||getRole(m)===roleFilter.value).forEach(monster => {
       updateMonsterForm(monster);
 
       const card = document.createElement("div");
@@ -1806,8 +1822,8 @@ function elementMultiplier(attackerFamily, defenderFamily) {
 
 function getMoveDamage(attacker, defender, power = 1, typed = false, breaker = false) {
   const defenceFactor = breaker ? 0.16 : 0.45;
-  const base = Math.max(1, Math.round(attacker.attack * power -
-    defender.defence * defenceFactor));
+  const base = Math.max(1, Math.round(attacker.attack * power * (getRole(attacker)==="attacker"?1.12:1) -
+    defender.defence * defenceFactor * (getRole(defender)==="tank"?1.12:1)));
   const multiplier = typed
     ? elementMultiplier(attacker.familyId, defender.familyId) : 1;
   const scaled = Math.max(1, Math.round(base * 0.85));
@@ -1867,6 +1883,8 @@ function renderSquadRoster() {
 }
 
 function syncActiveSquadUi() {
+  const roleButton=document.getElementById("roleMoveButton");
+  if(roleButton) roleButton.textContent=({tank:"FORTIFY",attacker:"POWER STRIKE",support:"TEAM HEAL",disruptor:"SIGNAL JAM"})[getRole(currentBattle.player)]+" • 40 SIGNAL";
   const monster = currentBattle.player;
   renderArenaMonster(playerBattleMonster, monster);
   const activeAbility = specialAbilities[monster.familyId];
@@ -2343,12 +2361,13 @@ startBattleButton.addEventListener("click", () => {
     updateMonsterForm(enemy);
     pendingWildEncounter = null;
   }
+  const formation=roleFormation(selectedSquad);
   const bonusTypes = new Set(selectedSquad.map(getBattleType));
   const balanced = selectedSquad.length === 3 && bonusTypes.size === 3;
   const unified = selectedSquad.length === 3 && bonusTypes.size === 1;
   const squad = selectedSquad.map(monster => {
-    const maxHP = Math.ceil(getMaxHP(monster) * (balanced ? 1.05 : 1));
-    return {monster, maxHP, hp:maxHP, signal: unified ? 30 : 20,
+    const maxHP = Math.ceil(getMaxHP(monster) * (balanced ? 1.05 : 1) * (formation==="versatile"?1.05:1));
+    return {monster, maxHP, hp:maxHP, signal: (unified ? 30 : 20)+(formation==="mastery"?10:0),
       specialUsed:false};
   });
   const lead = squad[0];
@@ -2508,6 +2527,24 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
   endPlayerTurn(actionMessage, skipCounterattack);
 }
 
+const roleMoveButton=document.getElementById("roleMoveButton");
+if(roleMoveButton) roleMoveButton.addEventListener("click",()=>{
+  if(!currentBattle||battleFinished||currentBattle.playerHP<=0||currentBattle.enemyHP<=0||currentBattle.playerSignal<40)return;
+  currentBattle.playerSignal-=40;
+  const role=getRole(currentBattle.player);
+  if(role==="attacker"){applyPlayerAttack(getMoveDamage(currentBattle.player,currentBattle.enemy,1.65),"uses Power Strike");return;}
+  if(role==="tank"){playerIsDefending=true;shieldCapsuleActive=true;endPlayerTurn("Fortify: braced for the next attack.");return;}
+  if(role==="support"){
+    storeActiveSquadState();
+    currentBattle.squad.forEach(m=>{if(m.hp>0)m.hp=Math.min(m.maxHP,m.hp+Math.ceil(m.maxHP*0.15));});
+    currentBattle.playerHP=currentBattle.squad[currentBattle.activeSquadIndex].hp;
+    updateBattleHealth();renderSquadRoster();endPlayerTurn("Team Heal restores 15% HP to living allies.");return;
+  }
+  currentBattle.enemySignal=Math.max(0,currentBattle.enemySignal-35);
+  applyPlayerAttack(getMoveDamage(currentBattle.player,currentBattle.enemy,0.85),"uses Signal Jam",false,"Enemy loses up to 35 Signal.");
+});
+const collectionRoleFilter=document.getElementById("collectionRoleFilter");
+if(collectionRoleFilter)collectionRoleFilter.addEventListener("change",renderCollection);
 attackButton.addEventListener("click", () => {
   if (!currentBattle || battleFinished ||
       currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
