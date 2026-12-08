@@ -694,3 +694,28 @@ button.secondary {
 .collection-notice[hidden] {
   display: none;
 }
+
+/* Square crop for the ten-piece monster illustration spritesheet */
+.monster-sprite-crop {
+  position: relative;
+  flex: 0 1 140px;
+  width: 100%;
+  max-width: 140px;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  border-radius: 7px;
+}
+
+.monster-art-frame.large .monster-sprite-crop {
+  flex-basis: 200px;
+  max-width: 200px;
+}
+
+.monster-sprite-sheet {
+  position: absolute;
+  display: block;
+  width: 500%;
+  height: 200%;
+  max-width: none;
+  object-fit: fill;
+}
