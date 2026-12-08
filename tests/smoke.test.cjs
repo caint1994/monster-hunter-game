@@ -543,3 +543,27 @@ test("artwork animations respect reduced-motion preferences", () => {
   assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
   assert.match(css, /\.battle-monster \.monster-art-frame/);
 });
+
+test("every JavaScript DOM ID has a matching HTML element", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const js = fs.readFileSync(path.join(__dirname, "..", "script.js"), "utf8");
+  const ids = [...js.matchAll(/document\.getElementById\(\s*"([^"]+)"\s*\)/g)]
+    .map(match => match[1]);
+  assert.ok(ids.length >= 25, "Expected to inspect all DOM control IDs");
+  for (const id of ids) {
+    assert.ok(html.includes('id="' + id + '"'), "Missing HTML id: " + id);
+  }
+});
+
+test("all configured monster artwork filenames exist with exact case", () => {
+  const js = fs.readFileSync(path.join(__dirname, "..", "script.js"), "utf8");
+  const config = js.match(/const artworkFiles = \{([\s\S]*?)\};/);
+  assert.ok(config, "Artwork file map was not found");
+  const filenames = [...config[1].matchAll(/^\s*\w+:\s*"([^"]+)"/gm)]
+    .map(match => match[1]);
+  assert.ok(filenames.length >= 3, "Expected all three fire-stage mappings");
+  for (const filename of filenames) {
+    assert.ok(fs.existsSync(path.join(__dirname, "..", filename)),
+      "Configured artwork file is missing: " + filename);
+  }
+});
