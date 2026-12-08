@@ -1057,15 +1057,49 @@ document.getElementById("backupCollectionButton")
 
     setTimeout(() => URL.revokeObjectURL(url), 30000);
   });
-const restoreInput = document.getElementById(
-  "restoreCollectionInput"
-);
+const restoreInput = document.getElementById("restoreCollectionInput");
+const recoverButton = document.getElementById("recoverPreviousButton");
+
+function updateRecoveryAvailability() {
+  try {
+    recoverButton.disabled =
+      localStorage.getItem("monsterCollectionPrevious") === null;
+  } catch (error) {
+    recoverButton.disabled = true;
+  }
+}
+
+function parseAndValidateBackup(text) {
+  const restored = JSON.parse(text);
+  if (!Array.isArray(restored) || restored.length > 10000) {
+    throw new Error("Invalid backup format.");
+  }
+  const valid = restored.every(monster =>
+    monster && typeof monster === "object" &&
+    families.some(f => f.id === monster.familyId) &&
+    typeof monster.barcode === "string" &&
+    /^\d{13}$/.test(monster.barcode) &&
+    Number.isInteger(monster.level) &&
+    monster.level >= 1 && monster.level <= 100 &&
+    Number.isInteger(monster.xp) && monster.xp >= 0 &&
+    Number.isInteger(monster.attack) && monster.attack > 0 &&
+    Number.isInteger(monster.defence) && monster.defence > 0 &&
+    Object.prototype.hasOwnProperty.call(rarityXP, monster.rarity)
+  );
+
+  if (!valid ||
+      new Set(restored.map(monster => monster.barcode)).size !== restored.length) {
+    throw new Error("Invalid or duplicate monster data.");
+  }
+  return restored.map(upgradeOldMonster);
+}
 
 document.getElementById("restoreCollectionButton")
   .addEventListener("click", () => {
     restoreInput.value = "";
     restoreInput.click();
   });
+
 restoreInput.addEventListener("change", async () => {
   const file = restoreInput.files[0];
   if (!file) return;
@@ -1075,31 +1109,7 @@ restoreInput.addEventListener("change", async () => {
     if (file.size > 10 * 1024 * 1024) {
       throw new Error("Backup file is too large.");
     }
-    const text = await file.text();
-    restoredCollection = JSON.parse(text);
-    if (!Array.isArray(restoredCollection) || restoredCollection.length > 10000) {
-      throw new Error("Invalid backup format.");
-    }
-
-    const valid = restoredCollection.every(monster =>
-      monster && typeof monster === "object" &&
-      families.some(f => f.id === monster.familyId) &&
-      typeof monster.barcode === "string" &&
-      /^\d{13}$/.test(monster.barcode) &&
-      Number.isInteger(monster.level) &&
-      monster.level >= 1 && monster.level <= 100 &&
-      Number.isInteger(monster.xp) && monster.xp >= 0 &&
-      Number.isInteger(monster.attack) && monster.attack > 0 &&
-      Number.isInteger(monster.defence) && monster.defence > 0 &&
-      Object.prototype.hasOwnProperty.call(rarityXP, monster.rarity)
-    );
-
-    if (!valid ||
-        new Set(restoredCollection.map(monster => monster.barcode)).size !==
-          restoredCollection.length) {
-      throw new Error("Invalid or duplicate monster data.");
-    }
-    restoredCollection = restoredCollection.map(upgradeOldMonster);
+    restoredCollection = parseAndValidateBackup(await file.text());
   } catch (error) {
     console.error("Backup validation failed:", error);
     alert("Invalid backup file. Your collection has not changed.");
@@ -1112,7 +1122,7 @@ restoreInput.addEventListener("change", async () => {
   )) return;
 
   try {
-    // Keep the exact previous saved data as an emergency recovery copy.
+    // Preserve the current saved collection before replacing it.
     const previous = localStorage.getItem("monsterCollection");
     localStorage.setItem("monsterCollectionPrevious", previous === null ? "[]" : previous);
     localStorage.setItem("monsterCollection", JSON.stringify(restoredCollection));
@@ -1126,8 +1136,51 @@ restoreInput.addEventListener("change", async () => {
   saveBlocked = false;
   showStorageWarning("");
   renderCollection();
+  updateRecoveryAvailability();
   alert("Collection restored successfully!");
 });
+
+recoverButton.addEventListener("click", () => {
+  let recovered;
+  try {
+    const previous = localStorage.getItem("monsterCollectionPrevious");
+    if (previous === null) {
+      alert("No previous collection is available to recover.");
+      updateRecoveryAvailability();
+      return;
+    }
+    recovered = parseAndValidateBackup(previous);
+  } catch (error) {
+    console.error("Previous collection recovery failed:", error);
+    alert("The previous collection could not be read safely. Your current collection has not changed.");
+    return;
+  }
+
+  if (!confirm(
+    "Recover " + recovered.length +
+    " monsters from before your last restore? This replaces your current collection. Back it up first if you want to keep it."
+  )) return;
+
+  try {
+    // Retain the current save as an additional fallback before recovery.
+    const current = localStorage.getItem("monsterCollection");
+    localStorage.setItem("monsterCollectionBeforeRecovery", current === null ? "[]" : current);
+    localStorage.setItem("monsterCollection", JSON.stringify(recovered));
+  } catch (error) {
+    console.error("Could not recover previous collection:", error);
+    alert("Recovery could not be saved on this device. Your current collection has not changed.");
+    return;
+  }
+
+  collection = recovered;
+  saveBlocked = false;
+  showStorageWarning("");
+  renderCollection();
+  updateRecoveryAvailability();
+  alert("Previous collection recovered successfully!");
+});
+
+updateRecoveryAvailability();
 startButton.addEventListener("click", startScanner);
 stopButton.addEventListener("click", () => stopScanner());
 document.addEventListener("visibilitychange", () => {
