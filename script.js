@@ -283,6 +283,13 @@ document.addEventListener("DOMContentLoaded", () => {
   let scanner = null;
   let collection = [];
   let selectedBattleMonster = null;
+  let selectedSquad = [];
+  const MAX_SQUAD_SIZE = 3;
+  const squadSummary = document.getElementById("squadSummary");
+  const squadBonus = document.getElementById("squadBonus");
+  const squadSwitchButton = document.getElementById("squadSwitchButton");
+  const squadSwitchPanel = document.getElementById("squadSwitchPanel");
+  const squadRoster = document.getElementById("squadRoster");
   let currentBattle = null;
   let playerIsDefending = false;
   let shieldCapsuleActive = false;
@@ -732,12 +739,34 @@ document.addEventListener("DOMContentLoaded", () => {
     );
   }
 
+  function describeSquadBonus(monsters) {
+    if (monsters.length < 3) return "Choose up to 3 monsters. Build a full squad for a bonus.";
+    const types = monsters.map(getBattleType);
+    const unique = new Set(types).size;
+    if (unique === 3) return "ELEMENTAL BALANCE: +5% HP to each squad member.";
+    if (unique === 1) return "TYPE UNITY: +10 starting Signal to each squad member.";
+    return "MIXED SQUAD: Use switching to counter enemy types.";
+  }
+
+  function updateSquadSummary() {
+    selectedBattleMonster = selectedSquad[0] || null;
+    startBattleButton.disabled = selectedSquad.length === 0;
+    squadSummary.textContent = "SQUAD " + selectedSquad.length + " / " +
+      MAX_SQUAD_SIZE + ": " + (selectedSquad.length
+        ? selectedSquad.map(m => m.name).join(" • ") : "Choose your first monster");
+    squadBonus.textContent = describeSquadBonus(selectedSquad);
+    startBattleButton.textContent = selectedBattleMonster
+      ? "START BATTLE WITH " + selectedBattleMonster.name.toUpperCase()
+      : "START BATTLE";
+  }
+
   function renderBattleSelection() {
     battleMonsterSelect.replaceChildren();
-
-    selectedBattleMonster = null;
-    startBattleButton.disabled = true;
-    startBattleButton.textContent = "START BATTLE";
+    // Reselecting the battle tab retains squad composition until changed;
+    // never store extra squad data inside a monster or its barcode.
+    selectedSquad = selectedSquad.filter(m =>
+      collection.some(owned => owned.barcode === m.barcode)).slice(0, MAX_SQUAD_SIZE);
+    updateSquadSummary();
 
     if (collection.length === 0) {
       const message = document.createElement("p");
@@ -749,39 +778,43 @@ document.addEventListener("DOMContentLoaded", () => {
     collection.forEach(monster => {
       const card = document.createElement("div");
       card.className = "battle-select-card";
-
       const art = createArtwork(monster);
-
       const name = document.createElement("h3");
       name.textContent = monster.name;
-
       const level = document.createElement("p");
-      level.textContent = `Level ${monster.level}`;
-
+      level.textContent = "Level " + monster.level;
       const rarity = document.createElement("p");
       rarity.textContent = monster.rarity;
-
       const identity = createTypeIdentity(monster);
-
       const selectButton = document.createElement("button");
-      selectButton.textContent = "SELECT MONSTER";
 
+      function refresh() {
+        const slot = selectedSquad.findIndex(m => m.barcode === monster.barcode);
+        card.classList.remove("selected");
+        if (slot >= 0) card.classList.add("selected");
+        selectButton.textContent = slot >= 0
+          ? "REMOVE FROM SQUAD • " + (slot + 1)
+          : "SELECT MONSTER";
+        selectButton.disabled = slot < 0 && selectedSquad.length >= MAX_SQUAD_SIZE;
+      }
       selectButton.addEventListener("click", () => {
-        selectedBattleMonster = monster;
-
-        document.querySelectorAll(".battle-select-card")
-          .forEach(item => item.classList.remove("selected"));
-
-        card.classList.add("selected");
-        startBattleButton.disabled = false;
-        startBattleButton.textContent = `BATTLE WITH ${monster.name.toUpperCase()}`;
+        const slot = selectedSquad.findIndex(m => m.barcode === monster.barcode);
+        if (slot >= 0) selectedSquad.splice(slot, 1);
+        else if (selectedSquad.length < MAX_SQUAD_SIZE) selectedSquad.push(monster);
+        updateSquadSummary();
+        battleMonsterSelect.children.forEach(child => {
+          const cardButton = child.children.find(node =>
+            node.textContent && (node.textContent.startsWith("SELECT MONSTER") ||
+              node.textContent.startsWith("REMOVE FROM SQUAD")));
+          if (cardButton && child.__squadRefresh) child.__squadRefresh();
+        });
       });
-
+      card.__squadRefresh = refresh;
       card.append(art, name, identity, level, rarity, selectButton);
       battleMonsterSelect.appendChild(card);
+      refresh();
     });
   }
-
 
   // Track *forms encountered* rather than counting duplicate barcode monsters.
   // Existing evolved monsters reveal their earlier stages automatically.
