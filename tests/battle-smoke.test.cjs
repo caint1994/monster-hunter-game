@@ -305,7 +305,7 @@ test("all battle IDs exist and Blazetail artwork fix is preserved", () => {
   ]) assert.ok(html.includes('id="' + id + '"'), id);
   assert.match(js, /Blazetail: "artwork\/blazetail.webp"/);
   assert.match(html, /script\.js\?v=13/);
-  assert.match(html, /style\.css\?v=5/);
+  assert.match(html, /style\.css\?v=6/);
 });
 
 
@@ -604,7 +604,7 @@ test("Bestiary tab and accessible form filter are present in HTML", () => {
   ]) assert.ok(html.includes('id="' + id + '"'), id);
   assert.match(html, /showSection\('bestiarySection'\)/);
   assert.match(html, /script\.js\?v=13/);
-  assert.match(html, /style\.css\?v=5/);
+  assert.match(html, /style\.css\?v=6/);
 });
 
 
@@ -637,4 +637,13 @@ test("new barcode collection records the discovered form without exposing evolut
   assert.equal(shadow[0].children[2].textContent, "Shadowmote");
   assert.equal(shadow[1].children[2].textContent, "UNDISCOVERED");
   assert.equal(JSON.parse(app.storage.get("monsterCollection")).length, 1);
+});
+
+
+test("Bestiary cards retain full sprite sheet height so one monster appears per card", () => {
+  const css = fs.readFileSync(path.join(__dirname, "..", "style.css"), "utf8");
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  assert.match(css, /\.monster-sprite-crop img\s*\{[^}]*height:\s*200%;/);
+  assert.match(css, /\.bestiary-form \.monster-sprite-crop img\s*\{[^}]*max-height:\s*none;/);
+  assert.match(html, /style\.css\?v=6/);
 });
