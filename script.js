@@ -197,6 +197,24 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  // Original artwork for all 18 monster forms.
+  // Names are read from the existing evolution families; saved data is unchanged.
+  const originalArtwork = {
+    Emberfang: "emberfang.png",
+    Blazetail: "Blazetail.png.png"
+  };
+
+  // Each indexed image occupies a square cell in a lightweight artwork sheet.
+  const elementalArtwork = {
+    Infernodrake: 0, Tideclaw: 1, Riptalon: 2, Abyssalord: 3,
+    Voltbit: 4, Sparkstrike: 5, Thundermaw: 6,
+    Mossback: 7, Thornhorn: 8, Elderbloom: 9
+  };
+  const shadowIceArtwork = {
+    Shadowmote: 0, Duskstalker: 1, Nightreaper: 2,
+    Frosthorn: 3, Glacierfang: 4, Frosttitan: 5
+  };
+
   function createArtwork(monster, large = false) {
     const wrapper = document.createElement("div");
     wrapper.style.display = "flex";
@@ -204,32 +222,53 @@ document.addEventListener("DOMContentLoaded", () => {
     wrapper.style.justifyContent = "center";
     wrapper.style.width = "100%";
 
-    const art = document.createElement("div");
-    art.style.fontSize = large ? "70px" : "38px";
-    art.textContent = monster.emoji;
+    const fallback = document.createElement("div");
+    fallback.style.fontSize = large ? "70px" : "38px";
+    fallback.textContent = monster.emoji || "❔";
 
-   if (monster.familyId === "fire") {
-  const image = document.createElement("img");
-
-  image.src = monster.level >= 10
-    ? "blazetail.png"
-    : "emberfang.png";
-
-  image.alt = monster.name;
-  image.style.width = "100%";
+    const originalFile = originalArtwork[monster.name];
+    if (originalFile) {
+      const image = document.createElement("img");
+      image.src = originalFile;
+      image.alt = monster.name;
+      image.style.width = "100%";
       image.style.maxWidth = large ? "260px" : "140px";
       image.style.height = large ? "200px" : "120px";
       image.style.objectFit = "contain";
-
-      image.onerror = () => {
-        image.replaceWith(art);
-      };
-
+      image.loading = large ? "eager" : "lazy";
+      image.onerror = () => image.replaceWith(fallback);
       wrapper.appendChild(image);
-    } else {
-      wrapper.appendChild(art);
+      return wrapper;
     }
 
+    const isShadowIce = Object.prototype.hasOwnProperty.call(
+      shadowIceArtwork, monster.name
+    );
+    const position = isShadowIce
+      ? shadowIceArtwork[monster.name]
+      : elementalArtwork[monster.name];
+
+    if (position !== undefined) {
+      const columns = isShadowIce ? 3 : 5;
+      const crop = document.createElement("div");
+      crop.className = large ? "monster-sprite-crop large" : "monster-sprite-crop";
+      const image = document.createElement("img");
+      image.src = isShadowIce
+        ? "artwork/shadow-ice-sprite.avif"
+        : "artwork/monster-sprite.avif";
+      image.alt = monster.name;
+      image.loading = large ? "eager" : "lazy";
+      image.decoding = "async";
+      image.style.width = (columns * 100) + "%";
+      image.style.left = (-100 * (position % columns)) + "%";
+      image.style.top = (-100 * Math.floor(position / columns)) + "%";
+      image.onerror = () => crop.replaceWith(fallback);
+      crop.appendChild(image);
+      wrapper.appendChild(crop);
+      return wrapper;
+    }
+
+    wrapper.appendChild(fallback);
     return wrapper;
   }
 
