@@ -304,7 +304,55 @@ test("maximum-level monster can win without receiving extra XP", async () => {
     .find(item => item.textContent === "SELECT MONSTER");
   await select.click();
   await app.el("startBattleButton").click();
-  await app.el("attackButton").click();
+  for (let i = 0; i < 5 && app.el("battleResult").style.display !== "block"; i++) {
+    await app.el("attackButton").click();
+  }
   assert.match(app.el("battleResultMessage").textContent, /MAX LEVEL/);
   assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, 0);
+});
+
+test("max battle HP scales with level and rarity", async () => {
+  const app = createGame();
+  app.browserWindow.showSection("battleSection");
+  const select = app.el("battleMonsterSelect").children[0].children
+    .find(item => item.textContent === "SELECT MONSTER");
+  await select.click();
+  await app.el("startBattleButton").click();
+  assert.equal(app.el("playerHealthText").textContent, "116 / 116 HP");
+  assert.equal(app.el("playerHealthBar").style.width, "100%");
+
+  const high = { ...monster, level: 100, rarity: "Legendary" };
+  const second = createGame(JSON.stringify([high]));
+  second.browserWindow.showSection("battleSection");
+  const selectSecond = second.el("battleMonsterSelect").children[0].children
+    .find(item => item.textContent === "SELECT MONSTER");
+  await selectSecond.click();
+  await second.el("startBattleButton").click();
+  assert.equal(second.el("playerHealthText").textContent, "328 / 328 HP");
+});
+
+test("duplicate scan at max level does not claim an XP reward", async () => {
+  const high = { ...monster, level: 100, xp: 0 };
+  const app = createGame(JSON.stringify([high]));
+  app.browserWindow.showSection("scannerSection");
+  await app.el("startButton").click();
+  await app.scanners[0].callback(barcode);
+  assert.match(app.el("status").textContent, /MAX LEVEL/);
+  assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, 0);
+});
+
+test("an uncollected barcode produces the same monster rarity on repeat scans", async () => {
+  const app = createGame("[]");
+  app.browserWindow.showSection("scannerSection");
+  await app.el("startButton").click();
+  await app.scanners[0].callback(barcode);
+  const firstDetails = app.el("monsterPanel").children
+    .find(item => typeof item.textContent === "string" && item.textContent.includes("Level 1"))
+    .textContent;
+  await app.el("startButton").click();
+  await app.scanners[1].callback(barcode);
+  const secondDetails = app.el("monsterPanel").children
+    .find(item => typeof item.textContent === "string" && item.textContent.includes("Level 1"))
+    .textContent;
+  assert.equal(firstDetails, secondDetails);
 });

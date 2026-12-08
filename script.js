@@ -115,6 +115,44 @@ document.addEventListener("DOMContentLoaded", () => {
     Legendary: 200
   };
 
+  // Higher rarity increases new monster strength and maximum battle HP.
+  // Previously collected monsters keep their existing attack and defence.
+  const rarityStrength = {
+    Common: 0, Uncommon: 4, Rare: 8, Epic: 14, Legendary: 20
+  };
+  const rarityHP = {
+    Common: 0, Uncommon: 5, Rare: 10, Epic: 20, Legendary: 30
+  };
+
+  function rarityForRoll(roll) {
+    if (roll < 50) return "Common";
+    if (roll < 78) return "Uncommon";
+    if (roll < 93) return "Rare";
+    if (roll < 99) return "Epic";
+    return "Legendary";
+  }
+
+  function rarityForBarcode(barcode) {
+    // Stable hash: rescanning the same barcode always gives the same rarity.
+    let hash = 2166136261;
+    for (const character of barcode) {
+      hash ^= character.charCodeAt(0);
+      hash = Math.imul(hash, 16777619);
+    }
+    // Final mixing keeps similar EAN prefixes from clustering in one rarity.
+    hash ^= hash >>> 16;
+    hash = Math.imul(hash, 0x7feb352d);
+    hash ^= hash >>> 15;
+    hash = Math.imul(hash, 0x846ca68b);
+    hash ^= hash >>> 16;
+    return rarityForRoll((hash >>> 0) % 100);
+  }
+
+  function getMaxHP(monster) {
+    return 100 + (Math.max(1, Math.min(100, monster.level)) - 1) * 2 +
+      (rarityHP[monster.rarity] || 0);
+  }
+
   let scanner = null;
   let collection = [];
   let selectedBattleMonster = null;
@@ -556,7 +594,8 @@ document.addEventListener("DOMContentLoaded", () => {
     );
 
     if (existing) {
-      addXP(existing, 10);
+      const canGainXP = existing.level < 100;
+      if (canGainXP) addXP(existing, 10);
 
       const heading = document.createElement("h2");
       heading.textContent = existing.name;
@@ -564,11 +603,14 @@ document.addEventListener("DOMContentLoaded", () => {
       const art = createArtwork(existing, true);
 
       const message = document.createElement("p");
-      message.textContent =
-        "Already collected! Your monster received 10 XP.";
+      message.textContent = canGainXP
+        ? "Already collected! Your monster received 10 XP."
+        : "Already collected! MAX LEVEL — no additional XP.";
 
       monsterPanel.replaceChildren(heading, art, message);
-      statusText.textContent = `${existing.name} received 10 XP!`;
+      statusText.textContent = canGainXP
+        ? `${existing.name} received 10 XP!`
+        : `${existing.name} is already MAX LEVEL!`;
       return;
     }
 
@@ -576,17 +618,16 @@ document.addEventListener("DOMContentLoaded", () => {
     const total = digits.reduce((sum, digit) => sum + digit, 0);
     const family = families[total % families.length];
 
-    const rarity = [
-      "Common", "Uncommon", "Rare", "Epic", "Legendary"
-    ][digits[0] % 5];
+    const rarity = rarityForBarcode(barcode);
+    const strength = rarityStrength[rarity];
 
     const monster = {
       barcode,
       familyId: family.id,
       level: 1,
       xp: 0,
-      attack: 10 + (total % 15),
-      defence: 10 + (digits[1] % 15),
+      attack: 10 + (total % 15) + strength,
+      defence: 10 + (digits[1] % 15) + strength,
       rarity
     };
 
@@ -672,58 +713,51 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!silent) statusText.textContent = "Scanner stopped.";
   }
 
-    function generateBattleOpponent(playerMonster) {
-  const family = families[
-    Math.floor(Math.random() * families.length)
-  ];
-
-  const rarityNames = [
-    "Common",
-    "Uncommon",
-    "Rare",
-    "Epic",
-    "Legendary"
-  ];
-
-  const rarity = rarityNames[
-    Math.floor(Math.random() * rarityNames.length)
-  ];
-
+function generateBattleOpponent(playerMonster) {
+  const family = families[Math.floor(Math.random() * families.length)];
+  const rarity = rarityForRoll(Math.floor(Math.random() * 100));
   const level = Math.max(
     1,
     Math.min(100, playerMonster.level + Math.floor(Math.random() * 5) - 2)
   );
 
+  const levelDifference = level - playerMonster.level;
+  const rarityDifference = (rarityStrength[rarity] || 0) -
+    (rarityStrength[playerMonster.rarity] || 0);
+  const strengthAdjustment = Math.round(rarityDifference / 2);
+
   const opponent = {
     familyId: family.id,
-    level: level,
+    level,
     xp: 0,
-    attack: playerMonster.attack + Math.floor(Math.random() * 7) - 3,
-    defence: playerMonster.defence + Math.floor(Math.random() * 7) - 3,
-    rarity: rarity,
+    attack: Math.max(1, playerMonster.attack + levelDifference * 2 +
+      strengthAdjustment + Math.floor(Math.random() * 7) - 3),
+    defence: Math.max(1, playerMonster.defence + levelDifference +
+      strengthAdjustment + Math.floor(Math.random() * 7) - 3),
+    rarity,
     barcode: "BATTLE OPPONENT"
   };
 
   updateMonsterForm(opponent);
-console.log("Generated opponent:", opponent);
   return opponent;
 }
 
 function updateBattleHealth() {
   const playerHP = Math.max(0, currentBattle.playerHP);
   const enemyHP = Math.max(0, currentBattle.enemyHP);
+  const playerMax = currentBattle.playerMaxHP;
+  const enemyMax = currentBattle.enemyMaxHP;
 
-  playerHealthBar.style.width = playerHP + "%";
-  enemyHealthBar.style.width = enemyHP + "%";
+  playerHealthBar.style.width = Math.min(100, playerHP / playerMax * 100) + "%";
+  enemyHealthBar.style.width = Math.min(100, enemyHP / enemyMax * 100) + "%";
 
-  playerHealthText.textContent = playerHP + " / 100 HP";
-  enemyHealthText.textContent = enemyHP + " / 100 HP";
+  playerHealthText.textContent = playerHP + " / " + playerMax + " HP";
+  enemyHealthText.textContent = enemyHP + " / " + enemyMax + " HP";
 
   playerHealthBar.style.background =
-    playerHP <= 25 ? "#ef4444" : "#22c55e";
-
+    playerHP <= playerMax * 0.25 ? "#ef4444" : "#22c55e";
   enemyHealthBar.style.background =
-    enemyHP <= 25 ? "#ef4444" : "#22c55e";
+    enemyHP <= enemyMax * 0.25 ? "#ef4444" : "#22c55e";
 }
 
 function renderArenaMonster(container, monster) {
@@ -790,11 +824,16 @@ startBattleButton.addEventListener("click", () => {
   battleFinished = false;
   playerIsDefending = false;
 
+  const enemy = generateBattleOpponent(selectedBattleMonster);
+  const playerMaxHP = getMaxHP(selectedBattleMonster);
+  const enemyMaxHP = getMaxHP(enemy);
   currentBattle = {
     player: selectedBattleMonster,
-    enemy: generateBattleOpponent(selectedBattleMonster),
-    playerHP: 100,
-    enemyHP: 100
+    enemy,
+    playerMaxHP,
+    enemyMaxHP,
+    playerHP: playerMaxHP,
+    enemyHP: enemyMaxHP
   };
 
   renderArenaMonster(playerBattleMonster, currentBattle.player);
