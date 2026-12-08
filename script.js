@@ -511,6 +511,9 @@ document.addEventListener("DOMContentLoaded", () => {
       const rarity = document.createElement("p");
       rarity.textContent = monster.rarity;
 
+      const element = document.createElement("p");
+      element.textContent = monster.element + " ELEMENT";
+
       const selectButton = document.createElement("button");
       selectButton.textContent = "SELECT MONSTER";
 
@@ -525,7 +528,7 @@ document.addEventListener("DOMContentLoaded", () => {
         startBattleButton.textContent = `BATTLE WITH ${monster.name.toUpperCase()}`;
       });
 
-      card.append(art, name, level, rarity, selectButton);
+      card.append(art, name, element, level, rarity, selectButton);
       battleMonsterSelect.appendChild(card);
     });
   }
