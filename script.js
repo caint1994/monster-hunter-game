@@ -35,6 +35,11 @@ document.addEventListener("DOMContentLoaded", () => {
   const monsterPanel = document.getElementById("monsterPanel");
   const collectionCount = document.getElementById("collectionCount");
   const collectionList = document.getElementById("collectionList");
+  const collectionSearch = document.getElementById("collectionSearch");
+  const collectionRarityFilter = document.getElementById("collectionRarityFilter");
+  const collectionSort = document.getElementById("collectionSort");
+  const collectionMatchCount = document.getElementById("collectionMatchCount");
+  const collectionNotice = document.getElementById("collectionNotice");
   const storageWarning = document.getElementById("storageWarning");
   const battleMonsterSelect = document.getElementById("battleMonsterSelect");
   const startBattleButton = document.getElementById("startBattleButton");
@@ -441,6 +446,22 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  function showCollectionNotice(message) {
+    collectionNotice.textContent = message;
+    collectionNotice.hidden = !message;
+  }
+
+  function progressMessage(monster, previousLevel, previousName, reward) {
+    const details = [];
+    if (monster.level > previousLevel) {
+      details.push("LEVEL UP! Now Level " + monster.level + "!");
+    }
+    if (monster.name !== previousName) {
+      details.push(previousName + " evolved into " + monster.name + "!");
+    }
+    return monster.name + " earned +" + reward + " XP. " + details.join(" ");
+  }
+
   function renderCollection() {
     collectionCount.textContent = collection.length;
     collectionList.replaceChildren();
@@ -456,7 +477,49 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("legendaryCount").textContent =
       collection.filter(m => m.rarity === "Legendary").length;
 
-    collection.forEach(monster => {
+    // Filters only affect what is displayed, never the saved monster order.
+    const search = (collectionSearch.value || "").trim().toLocaleLowerCase();
+    const selectedRarity = collectionRarityFilter.value || "all";
+    const sortMode = collectionSort.value || "original";
+    const rarityRank = {
+      Common: 0, Uncommon: 1, Rare: 2, Epic: 3, Legendary: 4
+    };
+
+    const visibleMonsters = collection.map((monster, index) => ({ monster, index }))
+      .filter(({ monster }) => {
+        const matchingRarity =
+          selectedRarity === "all" || monster.rarity === selectedRarity;
+        const matchingSearch = !search || [
+          monster.name, monster.element, monster.barcode, monster.rarity
+        ].some(field => String(field || "").toLocaleLowerCase().includes(search));
+        return matchingRarity && matchingSearch;
+      });
+
+    visibleMonsters.sort((a, b) => {
+      switch (sortMode) {
+        case "recent": return b.index - a.index;
+        case "level": return b.monster.level - a.monster.level || a.index - b.index;
+        case "rarity": return (rarityRank[b.monster.rarity] || 0) -
+          (rarityRank[a.monster.rarity] || 0) || a.index - b.index;
+        case "name": return a.monster.name.localeCompare(b.monster.name) ||
+          a.index - b.index;
+        default: return a.index - b.index;
+      }
+    });
+
+    collectionMatchCount.textContent =
+      "Showing " + visibleMonsters.length + " of " + collection.length + " monsters";
+
+    if (visibleMonsters.length === 0) {
+      const empty = document.createElement("p");
+      empty.className = "collection-empty-state";
+      empty.textContent = collection.length === 0
+        ? "No monsters collected yet. Visit the scanner to discover your first monster!"
+        : "No monsters match your search. Try a different name or rarity.";
+      collectionList.appendChild(empty);
+    }
+
+    visibleMonsters.forEach(({ monster }) => {
       updateMonsterForm(monster);
 
       const card = document.createElement("div");
@@ -501,8 +564,12 @@ document.addEventListener("DOMContentLoaded", () => {
       trainButton.disabled = monster.level >= 100;
 
       trainButton.addEventListener("click", () => {
-        addXP(monster, 20);
-        statusText.textContent = `${monster.name} received 20 XP!`;
+        const previousLevel = monster.level;
+        const previousName = monster.name;
+        const saved = addXP(monster, 20);
+        showCollectionNotice(saved
+          ? progressMessage(monster, previousLevel, previousName, 20)
+          : "Progress could not be saved. Export a collection backup before leaving.");
       });
 
       card.append(
@@ -651,27 +718,47 @@ document.addEventListener("DOMContentLoaded", () => {
     statusText.textContent = "New monster discovered!";
   }
 
+  function validEAN13(barcode) {
+    if (!/^\d{13}$/.test(barcode)) return false;
+    let sum = 0;
+    for (let i = 0; i < 12; i++) {
+      sum += Number(barcode[i]) * (i % 2 === 0 ? 1 : 3);
+    }
+    return (10 - (sum % 10)) % 10 === Number(barcode[12]);
+  }
+
+  function updateScannerButtons() {
+    const active = Boolean(scanner);
+    startButton.disabled = saveBlocked || active || scannerStarting || scannerStopping;
+    stopButton.disabled = scannerStopping || stopRequested ||
+      (!active && !scannerStarting);
+  }
+
   async function startScanner() {
     if (scanner || scannerStarting || scannerStopping) return;
     if (saveBlocked) {
       statusText.textContent = "Restore your collection backup before scanning.";
+      updateScannerButtons();
       return;
     }
     if (typeof Html5Qrcode === "undefined" ||
         typeof Html5QrcodeSupportedFormats === "undefined") {
       statusText.textContent = "Scanner library failed to load.";
+      updateScannerButtons();
       return;
     }
 
     scannerStarting = true;
     stopRequested = false;
     scanHandled = false;
+    updateScannerButtons();
     let nextScanner = null;
     try {
       nextScanner = new Html5Qrcode("reader", {
         formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13]
       });
       scanner = nextScanner;
+      updateScannerButtons();
       statusText.textContent = "Starting camera...";
       await nextScanner.start(
         { facingMode: "environment" },
@@ -679,7 +766,7 @@ document.addEventListener("DOMContentLoaded", () => {
         async decodedText => {
           if (scanHandled || stopRequested ||
               document.getElementById("scannerSection").style.display === "none" ||
-              !/^\d{13}$/.test(decodedText)) return;
+              !validEAN13(decodedText)) return;
           scanHandled = true;
           await stopScanner(true);
           discoverMonster(decodedText);
@@ -701,30 +788,36 @@ document.addEventListener("DOMContentLoaded", () => {
     } finally {
       scannerStarting = false;
       if (stopRequested && scanner) await stopScanner(true);
+      updateScannerButtons();
     }
   }
 
   async function stopScanner(silent = false) {
     stopRequested = true;
-    // Wait for an in-progress camera start to finish before stopping.
-    // The startScanner continuation handles the deferred stop.
+    updateScannerButtons();
+    // Let camera startup finish before attempting to stop.
     if (scannerStarting || scannerStopping) return;
     if (!scanner) return;
 
     scannerStopping = true;
     const activeScanner = scanner;
     scanner = null;
+    updateScannerButtons();
     try {
-      await activeScanner.stop();
-    } catch (error) {
-      console.warn("Scanner stop:", error);
+      try {
+        await activeScanner.stop();
+      } catch (error) {
+        console.warn("Scanner stop:", error);
+      }
+      try {
+        await activeScanner.clear();
+      } catch (error) {
+        console.warn("Scanner clear:", error);
+      }
+    } finally {
+      scannerStopping = false;
+      updateScannerButtons();
     }
-    try {
-      await activeScanner.clear();
-    } catch (error) {
-      console.warn("Scanner clear:", error);
-    }
-    scannerStopping = false;
     if (!silent) statusText.textContent = "Scanner stopped.";
   }
 
@@ -885,6 +978,8 @@ function applyPlayerAttack(damage, action, skipCounterattack = false, bonus = ""
 
   if (currentBattle.enemyHP <= 0) {
     const canEarnXP = currentBattle.player.level < 100;
+    const previousLevel = currentBattle.player.level;
+    const previousName = currentBattle.player.name;
     const saved = canEarnXP ? addXP(currentBattle.player, 50) : true;
     renderArenaMonster(playerBattleMonster, currentBattle.player);
 
@@ -893,7 +988,14 @@ function applyPlayerAttack(damage, action, skipCounterattack = false, bonus = ""
     const reward = !canEarnXP
       ? "MAX LEVEL — no additional XP."
       : saved ? "+50 XP earned!" : "50 XP earned, but could not be saved. Export a backup!";
-    finishBattle(true, currentBattle.player.name + " wins! " + reward);
+    let progress = "";
+    if (canEarnXP && saved && currentBattle.player.level > previousLevel) {
+      progress = " LEVEL UP! Now Level " + currentBattle.player.level + "!";
+    }
+    if (canEarnXP && saved && currentBattle.player.name !== previousName) {
+      progress += " " + previousName + " evolved into " + currentBattle.player.name + "!";
+    }
+    finishBattle(true, currentBattle.player.name + " wins! " + reward + progress);
     return;
   }
 
@@ -1134,6 +1236,7 @@ restoreInput.addEventListener("change", async () => {
 
   collection = restoredCollection;
   saveBlocked = false;
+  updateScannerButtons();
   showStorageWarning("");
   renderCollection();
   updateRecoveryAvailability();
@@ -1174,6 +1277,7 @@ recoverButton.addEventListener("click", () => {
 
   collection = recovered;
   saveBlocked = false;
+  updateScannerButtons();
   showStorageWarning("");
   renderCollection();
   updateRecoveryAvailability();
@@ -1181,6 +1285,10 @@ recoverButton.addEventListener("click", () => {
 });
 
 updateRecoveryAvailability();
+collectionSearch.addEventListener("input", renderCollection);
+collectionRarityFilter.addEventListener("change", renderCollection);
+collectionSort.addEventListener("change", renderCollection);
+
 startButton.addEventListener("click", startScanner);
 stopButton.addEventListener("click", () => stopScanner());
 document.addEventListener("visibilitychange", () => {
@@ -1188,6 +1296,7 @@ document.addEventListener("visibilitychange", () => {
 });
 window.addEventListener("pagehide", () => stopScanner(true));
 
+updateScannerButtons();
 renderCollection();
 window.showSection("scannerSection");
 });

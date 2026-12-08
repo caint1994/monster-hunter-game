@@ -9,7 +9,7 @@ A free, browser-based monster-collecting prototype. Scan an EAN-13 barcode using
 1. Open the game in Safari on iPhone or a compatible desktop browser.
 2. Choose **SCANNER → START SCANNER**, then scan an EAN-13 product barcode.
 3. Collect newly discovered monsters or get +10 XP for duplicate scans.
-4. In **COLLECTION**, inspect monsters, train for +20 XP or download a collection backup.
+4. In **COLLECTION**, search by monster name/element/barcode, filter by rarity, sort the collection, inspect monster details, train for +20 XP or download a backup. Training announces level-ups and evolutions.
 5. In **BATTLE**, choose a collected monster, then Attack or Defend. Victories give +50 XP (unless already level 100).
 
 Monster evolution happens at level 10 and again at level 25. At level 50, monsters unlock an elemental special move usable once per battle. The maximum level is 100.
@@ -46,6 +46,8 @@ node --check script.js
 node --test tests/smoke.test.cjs
 ```
 
-GitHub Actions runs these checks automatically on development branch pushes and pull requests.
+GitHub Actions runs these checks automatically on development branch pushes and pull requests. Successful runs also provide a downloadable `monster-hunter-iphone-preview` website ZIP.
+
+To test on iPhone **without modifying the live game**, follow [PREVIEW.md](PREVIEW.md) and use the checklist in [HOME_TEST_PLAN.md](HOME_TEST_PLAN.md).
 
 This is a prototype, not yet a production-ready app. Real-device scanning, data recovery and gameplay balance should be checked before shipping.

@@ -535,3 +535,222 @@ test("recovery control is present in collection markup", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
   assert.match(html, /id="recoverPreviousButton"/);
 });
+
+test("artwork animations respect reduced-motion preferences", () => {
+  const css = fs.readFileSync(path.join(__dirname, "..", "style.css"), "utf8");
+  assert.match(css, /@keyframes creature-idle/);
+  assert.match(css, /@keyframes victory-appear/);
+  assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
+  assert.match(css, /\.battle-monster \.monster-art-frame/);
+});
+
+test("every JavaScript DOM ID has a matching HTML element", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const js = fs.readFileSync(path.join(__dirname, "..", "script.js"), "utf8");
+  const ids = [...js.matchAll(/document\.getElementById\(\s*"([^"]+)"\s*\)/g)]
+    .map(match => match[1]);
+  assert.ok(ids.length >= 25, "Expected to inspect all DOM control IDs");
+  for (const id of ids) {
+    assert.ok(html.includes('id="' + id + '"'), "Missing HTML id: " + id);
+  }
+});
+
+test("all configured monster artwork filenames exist with exact case", () => {
+  const js = fs.readFileSync(path.join(__dirname, "..", "script.js"), "utf8");
+  const config = js.match(/const artworkFiles = \{([\s\S]*?)\};/);
+  assert.ok(config, "Artwork file map was not found");
+  const filenames = [...config[1].matchAll(/^\s*\w+:\s*"([^"]+)"/gm)]
+    .map(match => match[1]);
+  assert.ok(filenames.length >= 3, "Expected all three fire-stage mappings");
+  for (const filename of filenames) {
+    assert.ok(fs.existsSync(path.join(__dirname, "..", filename)),
+      "Configured artwork file is missing: " + filename);
+  }
+});
+
+
+test("collection search matches name, element and barcode without changing saved data", () => {
+  const other = {
+    ...monster, barcode: "4006381333931", familyId: "water",
+    rarity: "Rare", level: 28
+  };
+  const app = createGame(JSON.stringify([monster, other]));
+  const before = app.storage.get("monsterCollection");
+
+  assert.equal(app.el("collectionList").children.length, 2);
+  const search = app.el("collectionSearch");
+  search.value = "abyss";
+  for (const fn of search.listeners.input) fn();
+  assert.equal(app.el("collectionList").children.length, 1);
+  assert.equal(app.el("collectionList").children[0].children[1].textContent, "Abyssalord");
+  assert.equal(app.el("collectionMatchCount").textContent, "Showing 1 of 2 monsters");
+
+  search.value = "water";
+  for (const fn of search.listeners.input) fn();
+  assert.equal(app.el("collectionList").children.length, 1);
+
+  search.value = "4006381333931";
+  for (const fn of search.listeners.input) fn();
+  assert.equal(app.el("collectionList").children.length, 1);
+
+  search.value = "";
+  for (const fn of search.listeners.input) fn();
+  assert.equal(app.el("collectionList").children.length, 2);
+  assert.equal(app.storage.get("monsterCollection"), before);
+  assert.equal(app.writes.length, 0);
+});
+
+test("collection rarity filter and sorting do not change the saved monster order", () => {
+  const rare = { ...monster, barcode: "4006381333931", familyId: "water", rarity: "Rare", level: 25 };
+  const legendary = { ...monster, barcode: "5012345678900", familyId: "electric", rarity: "Legendary", level: 3 };
+  const app = createGame(JSON.stringify([monster, rare, legendary]));
+  const before = app.storage.get("monsterCollection");
+
+  const filter = app.el("collectionRarityFilter");
+  filter.value = "Legendary";
+  for (const fn of filter.listeners.change) fn();
+  assert.equal(app.el("collectionList").children.length, 1);
+  assert.equal(app.el("collectionList").children[0].children[1].textContent, "Voltbit");
+  assert.equal(app.el("collectionCount").textContent, 3);
+
+  filter.value = "all";
+  for (const fn of filter.listeners.change) fn();
+  const sort = app.el("collectionSort");
+  sort.value = "level";
+  for (const fn of sort.listeners.change) fn();
+  assert.equal(app.el("collectionList").children[0].children[1].textContent, "Abyssalord");
+  sort.value = "rarity";
+  for (const fn of sort.listeners.change) fn();
+  assert.equal(app.el("collectionList").children[0].children[1].textContent, "Voltbit");
+  sort.value = "recent";
+  for (const fn of sort.listeners.change) fn();
+  assert.equal(app.el("collectionList").children[0].children[1].textContent, "Voltbit");
+  assert.equal(app.storage.get("monsterCollection"), before);
+  assert.equal(app.writes.length, 0);
+});
+
+test("search empty state keeps the saved collection intact", () => {
+  const app = createGame();
+  const search = app.el("collectionSearch");
+  search.value = "nothing-will-match";
+  for (const fn of search.listeners.input) fn();
+  assert.equal(app.el("collectionList").children.length, 1);
+  assert.equal(app.el("collectionList").children[0].className, "collection-empty-state");
+  assert.match(app.el("collectionList").children[0].textContent, /No monsters match/);
+  assert.equal(app.el("collectionCount").textContent, 1);
+  assert.equal(app.writes.length, 0);
+});
+
+test("new collection search controls exist in HTML", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  for (const id of ["collectionSearch", "collectionRarityFilter", "collectionSort", "collectionMatchCount"]) {
+    assert.ok(html.includes('id="' + id + '"'), "Missing collection control: " + id);
+  }
+});
+
+
+test("scanner buttons show correct idle, running and stopped states", async () => {
+  const app = createGame();
+  assert.equal(app.el("startButton").disabled, false);
+  assert.equal(app.el("stopButton").disabled, true);
+
+  app.browserWindow.showSection("scannerSection");
+  await app.el("startButton").click();
+  assert.equal(app.el("startButton").disabled, true);
+  assert.equal(app.el("stopButton").disabled, false);
+
+  await app.el("stopButton").click();
+  assert.equal(app.el("startButton").disabled, false);
+  assert.equal(app.el("stopButton").disabled, true);
+  assert.equal(app.scanners[0].cleared, true);
+});
+
+test("scanner ignores barcodes with invalid EAN-13 checksums", async () => {
+  const app = createGame();
+  app.browserWindow.showSection("scannerSection");
+  await app.el("startButton").click();
+  const scanner = app.scanners[0];
+
+  await scanner.callback("5901234123458");
+  assert.equal(app.writes.length, 0);
+  assert.equal(scanner.stopped, undefined);
+  assert.equal(app.el("startButton").disabled, true);
+
+  await scanner.callback(barcode);
+  assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, 14);
+  assert.equal(scanner.stopped, true);
+});
+
+test("restoring an unreadable save enables scanning again", async () => {
+  const app = createGame("{corrupted");
+  assert.equal(app.el("startButton").disabled, true);
+  await app.restore([monster]);
+  assert.equal(app.el("startButton").disabled, false);
+  assert.equal(app.el("stopButton").disabled, true);
+});
+
+test("scanner markup explains camera access and announces status", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  assert.match(html, /id="status" role="status" aria-live="polite"/);
+  assert.match(html, /id="stopButton" class="secondary" disabled/);
+  assert.match(html, /Hold it steady and allow camera access/);
+});
+
+
+test("training announces level-up and evolution on the collection screen", async () => {
+  const nearEvolution = { ...monster, level: 9, xp: 170 };
+  const app = createGame(JSON.stringify([nearEvolution]));
+  app.browserWindow.showSection("collectionSection");
+  const train = app.el("collectionList").children[0].children
+    .find(el => el.textContent === "TRAIN (+20 XP)");
+  await train.click();
+
+  assert.match(app.el("collectionNotice").textContent, /\+20 XP/);
+  assert.match(app.el("collectionNotice").textContent, /LEVEL UP! Now Level 10/);
+  assert.match(app.el("collectionNotice").textContent, /Emberfang evolved into Blazetail/);
+  assert.equal(app.el("collectionNotice").hidden, false);
+  const updated = JSON.parse(app.storage.get("monsterCollection"))[0];
+  assert.equal(updated.level, 10);
+  assert.equal(updated.xp, 10);
+});
+
+test("regular training announces XP without incorrectly claiming evolution", async () => {
+  const app = createGame();
+  app.browserWindow.showSection("collectionSection");
+  const train = app.el("collectionList").children[0].children
+    .find(el => el.textContent === "TRAIN (+20 XP)");
+  await train.click();
+  assert.match(app.el("collectionNotice").textContent, /\+20 XP/);
+  assert.doesNotMatch(app.el("collectionNotice").textContent, /evolved/);
+  assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, 24);
+});
+
+test("battle victory reports level-up and evolution after gaining XP", async () => {
+  const fighter = { ...monster, level: 9, xp: 170, attack: 200, defence: 60 };
+  const app = createGame(JSON.stringify([fighter]));
+  app.browserWindow.showSection("battleSection");
+  await app.el("battleMonsterSelect").children[0].children
+    .find(el => el.textContent === "SELECT MONSTER").click();
+  await app.el("startBattleButton").click();
+  await app.el("attackButton").click();
+
+  assert.match(app.el("battleResultMessage").textContent, /LEVEL UP! Now Level 10/);
+  assert.match(app.el("battleResultMessage").textContent, /Emberfang evolved into Blazetail/);
+  assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].level, 10);
+});
+
+test("training warns visibly when local storage is unavailable", async () => {
+  const app = createGame();
+  app.browserWindow.showSection("collectionSection");
+  app.localStorage.failWrites = true;
+  await app.el("collectionList").children[0].children
+    .find(el => el.textContent === "TRAIN (+20 XP)").click();
+  assert.match(app.el("collectionNotice").textContent, /could not be saved/);
+  assert.equal(app.el("collectionNotice").hidden, false);
+  assert.equal(app.el("storageWarning").hidden, false);
+});
+
+test("collection progress announcement is accessible", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  assert.match(html, /id="collectionNotice" class="collection-notice" role="status" aria-live="polite" hidden/);
+});

@@ -1,4 +1,6 @@
-# Monster Hunter — Phase 1 release checklist
+# Monster Hunter — Release testing checklist
+
+For the simplest steps on your iPhone, start with [HOME_TEST_PLAN.md](HOME_TEST_PLAN.md). The separate HTTPS preview setup is explained in [PREVIEW.md](PREVIEW.md).
 
 This repository's `main` branch powers the public game. **Do not merge a development pull request until its smoke checks and iPhone testing pass.**
 
