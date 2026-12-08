@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Monster Hunter</title>
-  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
   <main class="game">
@@ -114,7 +114,7 @@
 
 <section id="battleSection" class="battle-panel" style="display: none;">
   <h2>MONSTER BATTLES</h2>
-  <p class="battle-intro">Choose your monster and prepare for battle!</p>
+  <p class="battle-intro">Build a squad of up to three monsters. Your first selection leads the battle; switching costs a turn.</p>
   <details class="affinity-guide">
     <summary>HOW SIGNAL BATTLES WORK</summary>
     <p><strong>QUICK STRIKE</strong> gains 20 Signal; <strong>GUARD</strong> gains 30 and halves the next incoming attack.</p>
@@ -135,12 +135,15 @@
   </div>
 
   <div id="battleSetup">
-    <h3>CHOOSE YOUR MONSTER</h3>
+    <h3>BUILD YOUR SQUAD</h3>
+    <p id="squadSummary" aria-live="polite">SQUAD 0 / 3: Choose your first monster</p>
+    <p id="squadBonus">Choose up to 3 monsters. Build a full squad for a bonus.</p>
     <div id="battleMonsterSelect"></div>
     <button id="startBattleButton" disabled>START BATTLE</button>
   </div>
 
   <div id="battleArena" style="display: none;">
+    <div id="squadRoster" class="squad-roster" aria-label="Your monster squad"></div>
     <div class="battle-round-header">
       <strong id="battleTurnText">TURN 1</strong>
       <span id="battleMatchup">Choose your next move</span>
@@ -179,9 +182,11 @@
       <button id="breakerButton" disabled>RIFT BREAKER • 55 SIGNAL</button>
       <button id="defendButton">GUARD • +30 SIGNAL</button>
       <button id="battleItemsButton" disabled>🎒 USE ITEM</button>
+      <button id="squadSwitchButton" disabled>🔄 SWITCH MONSTER</button>
       <button id="specialButton" aria-describedby="specialHelp" hidden>SPECIAL ABILITY</button>
     </div>
     <div id="battleItemsPanel" class="battle-items-panel" hidden></div>
+    <div id="squadSwitchPanel" class="battle-items-panel" hidden></div>
     <p id="moveHint" class="move-hint">Build Signal with Quick Strike or Guard to unlock stronger moves.</p>
     <p id="specialHelp" class="special-help" hidden></p>
 
@@ -202,6 +207,6 @@
   </main>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="script.js?v=17"></script>
+<script src="script.js?v=18"></script>
 </body>
 </html>
