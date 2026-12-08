@@ -390,3 +390,25 @@ button.secondary {
 #enemyBattleMonster > div {
   min-height: 120px;
 }
+
+/* Artwork sheets: all 18 monsters without changing collections or battles. */
+.monster-sprite-crop {
+  position: relative;
+  width: 100%;
+  max-width: 140px;
+  flex: 0 1 140px;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  border-radius: 8px;
+}
+.monster-sprite-crop.large {
+  max-width: 200px;
+  flex-basis: 200px;
+}
+.monster-sprite-crop img {
+  position: absolute;
+  display: block;
+  max-width: none;
+  height: 200%;
+  object-fit: fill;
+}
