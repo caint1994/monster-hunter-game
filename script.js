@@ -175,6 +175,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let selectedBattleMonster = null;
   let currentBattle = null;
   let playerIsDefending = false;
+  let shieldCapsuleActive = false;
   let battleFinished = false;
   // Load existing monsters without deleting saved data.
   try {
@@ -1310,11 +1311,16 @@ function enemyAttack(previousAction = "") {
   );
 
   if (playerIsDefending) {
-    damage = Math.max(1, Math.ceil(damage * (breakingGuard ? 0.8 : 0.5)));
+    const factor = shieldCapsuleActive
+      ? (breakingGuard ? 0.55 : 0.25)
+      : (breakingGuard ? 0.8 : 0.5);
+    damage = Math.max(1, Math.ceil(damage * factor));
+    const shieldText = shieldCapsuleActive
+      ? "Shield Capsule absorbed the impact"
+      : breakingGuard ? "Rift Breaker pierced your guard" : "Guard reduced the impact";
     playerIsDefending = false;
-    action += damage + (breakingGuard
-      ? " damage (Rift Breaker pierced your guard)!"
-      : " damage (Guard reduced the impact)!");
+    shieldCapsuleActive = false;
+    action += damage + " damage (" + shieldText + ")!";
   } else {
     action += damage + " damage!";
   }
@@ -1365,8 +1371,9 @@ function enemyAttack(previousAction = "") {
             (currentBattle.playerSignal - before) + " Signal!";
         } else if (id === "shield") {
           playerIsDefending = true;
+          shieldCapsuleActive = true;
           battleEffect("player", null, "guard");
-          result = "used Shield Capsule to halve the next incoming hit!";
+          result = "used Shield Capsule for 75% damage protection against the next hit!";
         }
         battleItemsPanel.hidden = true;
         endPlayerTurn(currentBattle.player.name + " " + result);
@@ -1401,6 +1408,7 @@ startBattleButton.addEventListener("click", () => {
   battleControls.style.display = "grid";
   battleFinished = false;
   playerIsDefending = false;
+  shieldCapsuleActive = false;
   battleItemsPanel.hidden = true;
   battleItemsButton.disabled = !inventoryWritable ||
     !["potion", "battery", "shield"].some(id => inventory[id] > 0);
@@ -1629,6 +1637,7 @@ battleAgainButton.addEventListener("click", () => {
   currentBattle = null;
   battleFinished = false;
   playerIsDefending = false;
+  shieldCapsuleActive = false;
   specialButton.hidden = true;
   specialHelp.hidden = true;
   battleItemsPanel.hidden = true;
