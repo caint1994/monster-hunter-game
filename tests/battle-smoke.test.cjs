@@ -294,7 +294,7 @@ test("all battle IDs exist and Blazetail artwork fix is preserved", () => {
     "specialButton","battleResult","battleResultMessage","battleAgainButton"
   ]) assert.ok(html.includes('id="' + id + '"'), id);
   assert.match(js, /Blazetail: "artwork\/blazetail.webp"/);
-  assert.match(html, /script\.js\?v=10/);
+  assert.match(html, /script\.js\?v=11/);
   assert.match(html, /style\.css\?v=3/);
 });
 
