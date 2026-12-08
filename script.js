@@ -1350,7 +1350,51 @@ document.addEventListener("visibilitychange", () => {
 });
 window.addEventListener("pagehide", () => stopScanner(true));
 
+function showArtworkPreviewIfRequested() {
+  // Developer-only gallery: use ?artworkPreview=1 on the HTTPS development preview.
+  // Generates no monsters, XP, or changes to localStorage.
+  const query = (window.location && window.location.search) || "";
+  if (!/(?:^\?|&)artworkPreview=1(?:&|$)/.test(query)) return;
+
+  const gallery = document.createElement("section");
+  gallery.id = "artworkPreviewGallery";
+  gallery.className = "artwork-preview-gallery";
+
+  const title = document.createElement("h2");
+  title.textContent = "ARTWORK TEST — ALL 18 MONSTER FORMS";
+  const help = document.createElement("p");
+  help.textContent = "Artwork only. These are previews, not collected monsters. No progress is saved or changed.";
+
+  const grid = document.createElement("div");
+  grid.className = "artwork-preview-grid";
+  const levels = [1, 10, 25];
+  const stages = ["BABY", "TEEN", "ADULT"];
+  families.forEach(family => {
+    family.forms.forEach((form, index) => {
+      const card = document.createElement("div");
+      card.className = "artwork-preview-card";
+
+      // Use the actual game renderer, not a separate image implementation.
+      card.appendChild(createArtwork(form, true));
+
+      const label = document.createElement("strong");
+      label.textContent = form.name;
+      const caption = document.createElement("p");
+      caption.textContent = family.element + " • " + stages[index] +
+        " • Level " + levels[index];
+
+      card.append(label, caption);
+      grid.appendChild(card);
+    });
+  });
+
+  gallery.append(title, help, grid);
+  document.getElementById("collectionSection").appendChild(gallery);
+  window.showSection("collectionSection");
+}
+
 updateScannerButtons();
 renderCollection();
 window.showSection("scannerSection");
+showArtworkPreviewIfRequested();
 });
