@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Monster Hunter</title>
-  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
   <main class="game">
@@ -120,6 +120,13 @@
 <section id="battleSection" class="battle-panel" style="display: none;">
   <h2>MONSTER BATTLES</h2>
   <p class="battle-intro">Choose your monster and prepare for battle!</p>
+  <details class="affinity-guide">
+    <summary>HOW SIGNAL BATTLES WORK</summary>
+    <p><strong>QUICK STRIKE</strong> gains 20 Signal; <strong>GUARD</strong> gains 30 and halves the next incoming attack.</p>
+    <p>Spend 35 Signal on an <strong>ELEMENTAL ATTACK</strong> or 55 on a guard-piercing <strong>RIFT BREAKER</strong>.</p>
+    <p><strong>ELEMENTAL ADVANTAGES:</strong> Fire beats Ice, Ice beats Water, Water beats Fire. Electric beats Shadow, Shadow beats Nature, Nature beats Electric.</p>
+    <p>At level 50, a monster also unlocks a unique special ability usable once per battle.</p>
+  </details>
 
   <div id="battleSetup">
     <h3>CHOOSE YOUR MONSTER</h3>
@@ -128,6 +135,10 @@
   </div>
 
   <div id="battleArena" style="display: none;">
+    <div class="battle-round-header">
+      <strong id="battleTurnText">TURN 1</strong>
+      <span id="battleMatchup">Choose your next move</span>
+    </div>
     <div class="battle-monster">
       <h3>YOUR MONSTER</h3>
       <div id="playerBattleMonster"></div>
@@ -135,6 +146,8 @@
         <div id="playerHealthBar"></div>
       </div>
       <p id="playerHealthText">100 / 100 HP</p>
+      <div class="signal-label">SIGNAL CHARGE <span id="playerSignalText">20 / 100</span></div>
+      <div class="signal-track"><div id="playerSignalBar"></div></div>
     </div>
 
     <div class="battle-versus">VS</div>
@@ -146,6 +159,8 @@
         <div id="enemyHealthBar"></div>
       </div>
       <p id="enemyHealthText">100 / 100 HP</p>
+      <div class="signal-label">ENEMY SIGNAL <span id="enemySignalText">0 / 100</span></div>
+      <div class="signal-track"><div id="enemySignalBar"></div></div>
     </div>
 
     <div id="battleLog" aria-live="polite">
@@ -153,10 +168,13 @@
     </div>
 
     <div id="battleControls">
-      <button id="attackButton">ATTACK</button>
-      <button id="defendButton">DEFEND</button>
+      <button id="attackButton">QUICK STRIKE • +20 SIGNAL</button>
+      <button id="elementalButton" disabled>ELEMENTAL MOVE • 35 SIGNAL</button>
+      <button id="breakerButton" disabled>RIFT BREAKER • 55 SIGNAL</button>
+      <button id="defendButton">GUARD • +30 SIGNAL</button>
       <button id="specialButton" aria-describedby="specialHelp" hidden>SPECIAL ABILITY</button>
     </div>
+    <p id="moveHint" class="move-hint">Build Signal with Quick Strike or Guard to unlock stronger moves.</p>
     <p id="specialHelp" class="special-help" hidden></p>
 
     <div id="battleResult" class="battle-result" style="display: none;" aria-live="polite">
@@ -176,6 +194,6 @@
   </main>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="script.js?v=18"></script>
+<script src="script.js?v=19"></script>
 </body>
 </html>

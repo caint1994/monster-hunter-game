@@ -12,7 +12,7 @@ const monster = {
   attack: 26, defence: 18, rarity: "Common"
 };
 
-function createGame(saved = JSON.stringify([monster]), search = "") {
+function createGame(saved = JSON.stringify([monster]), search = "", random = null) {
   const storage = new Map();
   if (saved !== null) storage.set("monsterCollection", saved);
   const writes = [];
@@ -104,6 +104,9 @@ function createGame(saved = JSON.stringify([monster]), search = "") {
     document: doc,
     window: browserWindow,
     localStorage,
+    Math: Object.assign(Object.create(Math), {
+      random: typeof random === "function" ? random : Math.random
+    }),
     navigator: {
       canShare: () => true,
       async share(value) { shares.push(value); }
@@ -851,4 +854,163 @@ test("optional in-game artwork gallery shows 18 real forms without touching save
   assert.equal(findArt("Frosttitan").children[0].src, "artwork/shadow-ice-sprite.avif");
   assert.equal(app.storage.get("monsterCollection"), original);
   assert.equal(app.writes.length, 0);
+});
+
+
+test("Signal Arena starts with readable resource gauges and locked expensive attacks", async () => {
+  const app = createGame();
+  app.browserWindow.showSection("battleSection");
+  await app.el("battleMonsterSelect").children[0].children
+    .find(item => item.textContent === "SELECT MONSTER").click();
+  await app.el("startBattleButton").click();
+
+  assert.equal(app.el("playerSignalText").textContent, "20 / 100");
+  assert.equal(app.el("enemySignalText").textContent, "0 / 100");
+  assert.equal(app.el("playerSignalBar").style.width, "20%");
+  assert.equal(app.el("battleTurnText").textContent, "TURN 1");
+  assert.equal(app.el("attackButton").disabled, false);
+  assert.equal(app.el("elementalButton").disabled, true);
+  assert.equal(app.el("breakerButton").disabled, true);
+});
+
+test("Quick Strike grants 20 Signal and unlocks the elemental move", async () => {
+  const app = createGame();
+  app.browserWindow.showSection("battleSection");
+  await app.el("battleMonsterSelect").children[0].children
+    .find(item => item.textContent === "SELECT MONSTER").click();
+  await app.el("startBattleButton").click();
+
+  await app.el("attackButton").click();
+  assert.equal(app.el("playerSignalText").textContent, "40 / 100");
+  assert.equal(app.el("elementalButton").disabled, false);
+  assert.equal(app.el("breakerButton").disabled, true);
+  assert.equal(app.el("battleTurnText").textContent, "TURN 2");
+  assert.match(app.el("battleLog").textContent, /attacks for/);
+  assert.match(app.el("elementalButton").textContent, /CINDER LASH/);
+});
+
+test("elemental move spends 35 Signal and advances turn", async () => {
+  const app = createGame();
+  app.browserWindow.showSection("battleSection");
+  await app.el("battleMonsterSelect").children[0].children
+    .find(item => item.textContent === "SELECT MONSTER").click();
+  await app.el("startBattleButton").click();
+
+  await app.el("attackButton").click();
+  await app.el("elementalButton").click();
+  assert.equal(app.el("playerSignalText").textContent, "5 / 100");
+  assert.equal(app.el("elementalButton").disabled, true);
+  assert.equal(app.el("breakerButton").disabled, true);
+  assert.equal(app.el("battleTurnText").textContent, "TURN 3");
+  assert.match(app.el("battleLog").textContent, /CINDER LASH/);
+});
+
+test("guard builds 30 Signal and halves the enemy counterattack", async () => {
+  const app = createGame();
+  app.browserWindow.showSection("battleSection");
+  await app.el("battleMonsterSelect").children[0].children
+    .find(item => item.textContent === "SELECT MONSTER").click();
+  await app.el("startBattleButton").click();
+
+  await app.el("defendButton").click();
+  assert.equal(app.el("playerSignalText").textContent, "50 / 100");
+  assert.match(app.el("battleLog").textContent, /Guard reduced the impact/);
+  assert.equal(app.el("elementalButton").disabled, false);
+  assert.equal(app.el("breakerButton").disabled, true);
+});
+
+test("Rift Breaker costs Signal and does not affect stored monsters", async () => {
+  const original = JSON.stringify([monster]);
+  const app = createGame(original, "", () => 0.6);
+  app.browserWindow.showSection("battleSection");
+  await app.el("battleMonsterSelect").children[0].children
+    .find(item => item.textContent === "SELECT MONSTER").click();
+  await app.el("startBattleButton").click();
+
+  await app.el("attackButton").click();
+  await app.el("attackButton").click();
+  assert.equal(app.el("playerSignalText").textContent, "60 / 100");
+  assert.equal(app.el("breakerButton").disabled, false);
+  await app.el("breakerButton").click();
+
+  assert.equal(app.el("playerSignalText").textContent, "5 / 100");
+  assert.match(app.el("battleLog").textContent, /RIFT BREAKER/);
+  assert.equal(app.storage.get("monsterCollection"), original);
+  assert.equal(app.writes.length, 0);
+});
+
+test("elemental ring gives Fire an advantage over Ice but not Water", async () => {
+  // Enemy family is generated by indexing into the six families.
+  const ice = createGame(undefined, "", () => 0.91);
+  ice.browserWindow.showSection("battleSection");
+  await ice.el("battleMonsterSelect").children[0].children
+    .find(item => item.textContent === "SELECT MONSTER").click();
+  await ice.el("startBattleButton").click();
+  assert.match(ice.el("battleMatchup").textContent, /Fire has the elemental advantage over Ice/);
+
+  const water = createGame(undefined, "", () => 0.18);
+  water.browserWindow.showSection("battleSection");
+  await water.el("battleMonsterSelect").children[0].children
+    .find(item => item.textContent === "SELECT MONSTER").click();
+  await water.el("startBattleButton").click();
+  assert.match(water.el("battleMatchup").textContent, /Water has the elemental advantage over Fire/);
+});
+
+test("battle move controls are present on the page", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  for (const name of [
+    "elementalButton", "breakerButton", "battleTurnText",
+    "battleMatchup", "playerSignalText", "enemySignalText",
+    "playerSignalBar", "enemySignalBar", "moveHint"
+  ]) {
+    assert.ok(html.includes('id="' + name + '"'), "Missing battle control " + name);
+  }
+  assert.match(html, /SIGNAL CHARGE/);
+});
+
+
+test("expensive moves cannot be used before the Signal cost is met", async () => {
+  const app = createGame();
+  app.browserWindow.showSection("battleSection");
+  await app.el("battleMonsterSelect").children[0].children
+    .find(item => item.textContent === "SELECT MONSTER").click();
+  await app.el("startBattleButton").click();
+
+  await app.el("elementalButton").click();
+  await app.el("breakerButton").click();
+  assert.equal(app.el("battleTurnText").textContent, "TURN 1");
+  assert.equal(app.el("playerSignalText").textContent, "20 / 100");
+  assert.equal(app.el("enemyHealthText").textContent.split(" / ")[0],
+    app.el("enemyHealthText").textContent.split(" / ")[1].split(" ")[0]);
+});
+
+test("enemy builds Signal and spends it on elemental attacks", async () => {
+  const app = createGame(undefined, "", () => 0.6);
+  app.browserWindow.showSection("battleSection");
+  await app.el("battleMonsterSelect").children[0].children
+    .find(item => item.textContent === "SELECT MONSTER").click();
+  await app.el("startBattleButton").click();
+
+  await app.el("attackButton").click();
+  await app.el("attackButton").click();
+  assert.equal(app.el("enemySignalText").textContent, "40 / 100");
+  await app.el("attackButton").click();
+  assert.equal(app.el("enemySignalText").textContent, "5 / 100");
+  assert.match(app.el("battleLog").textContent, /uses ROOT STRIKE/);
+});
+
+test("Rift Breaker can pierce an enemy defensive stance", async () => {
+  const fighter = { ...monster, attack: 100, defence: 60 };
+  const app = createGame(JSON.stringify([fighter]), "", () => 0);
+  app.browserWindow.showSection("battleSection");
+  await app.el("battleMonsterSelect").children[0].children
+    .find(item => item.textContent === "SELECT MONSTER").click();
+  await app.el("startBattleButton").click();
+
+  await app.el("attackButton").click();
+  await app.el("defendButton").click();
+  assert.match(app.el("battleLog").textContent, /defensive stance/);
+  assert.equal(app.el("playerSignalText").textContent, "70 / 100");
+  await app.el("breakerButton").click();
+  assert.match(app.el("battleLog").textContent, /shattered most of the enemy's guard/);
 });
