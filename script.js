@@ -139,6 +139,12 @@ document.addEventListener("DOMContentLoaded", () => {
       hash ^= character.charCodeAt(0);
       hash = Math.imul(hash, 16777619);
     }
+    // Final mixing keeps similar EAN prefixes from clustering in one rarity.
+    hash ^= hash >>> 16;
+    hash = Math.imul(hash, 0x7feb352d);
+    hash ^= hash >>> 15;
+    hash = Math.imul(hash, 0x846ca68b);
+    hash ^= hash >>> 16;
     return rarityForRoll((hash >>> 0) % 100);
   }
 
