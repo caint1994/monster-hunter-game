@@ -859,8 +859,28 @@ restoreInput.addEventListener("change", async () => {
       throw new Error("Invalid monster data");
     }
 
-    alert("Valid backup found! " +
-      restoredCollection.length + " monsters.");
+  const confirmed = confirm(
+  "Restore " + restoredCollection.length +
+  " monsters? This will replace your current collection."
+);
+
+if (!confirmed) return;
+
+localStorage.setItem(
+  "monsterCollectionPrevious",
+  JSON.stringify(collection)
+);
+
+localStorage.setItem(
+  "monsterCollection",
+  JSON.stringify(restoredCollection)
+);
+
+collection = restoredCollection;
+
+renderCollection();
+
+alert("Collection restored successfully!");
 
   } catch (error) {
     alert("Invalid backup file. Your collection has not changed.");
