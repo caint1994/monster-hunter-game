@@ -6,6 +6,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Monster Hunter</title>
   <link rel="stylesheet" href="style.css?v=13">
+<style>
+.adventure-regions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.adventure-card{border:1px solid currentColor;border-radius:14px;padding:14px;min-width:0;overflow-wrap:anywhere}
+.adventure-card h3{margin-top:0}.adventure-card p{font-size:.85rem}.adventure-card button{width:100%;white-space:normal}
+@media(max-width:480px){.adventure-regions{grid-template-columns:1fr}}
+</style>
 </head>
 <body>
   <main class="game">
@@ -19,6 +25,7 @@
   <button onclick="showSection('bestiarySection')">BESTIARY</button>
   <button onclick="showSection('inventorySection')">INVENTORY</button>
   <button onclick="showSection('battleSection')">BATTLE</button>
+  <button onclick="showSection('adventureSection')">ADVENTURE</button>
 </nav>
       <p>Scan the world. Discover the unknown.</p>
     </header>
@@ -112,6 +119,15 @@
   <p class="inventory-hint">Items and barcode claims save on this device. The existing Collection backup saves monsters only.</p>
 </section>
 
+<section id="adventureSection" class="battle-panel" style="display:none">
+  <p class="eyebrow">ELEMENTAL WORLD</p>
+  <h2>ADVENTURE MAP</h2>
+  <p>Conquer the four territories and collect their boss medals.</p>
+  <strong class="adventure-progress" aria-live="polite"></strong>
+  <progress max="4" value="0" aria-label="Regions cleared" style="width:100%;display:block;margin:12px 0"></progress>
+  <p class="adventure-medals"></p>
+  <div class="adventure-regions"></div>
+</section>
 <section id="battleSection" class="battle-panel" style="display: none;">
   <h2>MONSTER BATTLES</h2>
   <p class="battle-intro">Build your squad, then choose a standard battle or challenge a rival trainer's three-monster team. Wild encounters stay one-on-one against a single enemy.</p>
@@ -220,6 +236,6 @@
   </main>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="script.js?v=22"></script>
+<script src="script.js?v=23"></script>
 </body>
 </html>
