@@ -40,6 +40,23 @@ document.addEventListener("DOMContentLoaded", () => {
   const playerHealthText = document.getElementById("playerHealthText");
   const enemyHealthText = document.getElementById("enemyHealthText");
   const battleLog = document.getElementById("battleLog");
+  const battleTurnText = document.getElementById("battleTurnText");
+  const battleMatchup = document.getElementById("battleMatchup");
+  const playerSignalText = document.getElementById("playerSignalText");
+  const enemySignalText = document.getElementById("enemySignalText");
+  const playerSignalBar = document.getElementById("playerSignalBar");
+  const enemySignalBar = document.getElementById("enemySignalBar");
+  const elementalButton = document.getElementById("elementalButton");
+  const breakerButton = document.getElementById("breakerButton");
+  const moveHint = document.getElementById("moveHint");
+  const specialButton = document.getElementById("specialButton");
+  const specialHelp = document.getElementById("specialHelp");
+  const battleControls = document.getElementById("battleControls");
+  const battleResult = document.getElementById("battleResult");
+  const battleResultTitle = document.getElementById("battleResultTitle");
+  const battleResultArtwork = document.getElementById("battleResultArtwork");
+  const battleResultMessage = document.getElementById("battleResultMessage");
+  const battleAgainButton = document.getElementById("battleAgainButton");
   const attackButton = document.getElementById("attackButton");
   const defendButton = document.getElementById("defendButton");
   const families = [
@@ -100,18 +117,52 @@ document.addEventListener("DOMContentLoaded", () => {
   ];
 
   const rarityXP = {
-    Common: 100,
-    Uncommon: 125,
-    Rare: 150,
-    Epic: 175,
-    Legendary: 200
+    Common: 100, Uncommon: 125, Rare: 150, Epic: 175, Legendary: 200
   };
+  // Original, once-per-battle elemental moves unlocked at level 50.
+  const specialAbilities = {
+    fire: { name: "Inferno Burst", description: "A powerful fire attack that deals extra damage." },
+    water: { name: "Healing Wave", description: "Restore 35% of maximum HP, then face a counterattack." },
+    electric: { name: "Lightning Surge", description: "Strike with an attack that ignores enemy defence." },
+    nature: { name: "Nature's Guard", description: "Restore HP and halve the next incoming attack." },
+    shadow: { name: "Soul Drain", description: "Attack and recover health from the damage dealt." },
+    ice: { name: "Frozen Fang", description: "Attack and freeze the opponent for one turn." }
+  };
+
+  // Two original elemental chains, so every type has a clear strength and weakness.
+  // Fire melts Ice; Ice freezes Water; Water quenches Fire.
+  // Electric disrupts Shadow; Shadow smothers Nature; Nature grounds Electric.
+  const elementBeats = {
+    fire: "ice", ice: "water", water: "fire",
+    electric: "shadow", shadow: "nature", nature: "electric"
+  };
+
+  const elementalMoves = {
+    fire: "CINDER LASH",
+    water: "TIDAL CRASH",
+    electric: "VOLT PULSE",
+    nature: "ROOT STRIKE",
+    shadow: "TWILIGHT CUT",
+    ice: "CRYSTAL SHARD"
+  };
+
+  const MAX_SIGNAL = 100;
+  const ELEMENTAL_COST = 35;
+  const BREAKER_COST = 55;
+
+
+  const rarityHP = { Common: 0, Uncommon: 5, Rare: 10, Epic: 20, Legendary: 30 };
+  function getMaxHP(monster) {
+    return 100 + (Math.max(1, Math.min(100, monster.level)) - 1) * 2 +
+      (rarityHP[monster.rarity] || 0);
+  }
 
   let scanner = null;
   let collection = [];
   let selectedBattleMonster = null;
   let currentBattle = null;
   let playerIsDefending = false;
+  let battleFinished = false;
   // Load existing monsters without deleting saved data.
   try {
     const saved = localStorage.getItem("monsterCollection");
@@ -351,6 +402,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     selectedBattleMonster = null;
     startBattleButton.disabled = true;
+    startBattleButton.textContent = "START BATTLE";
 
     if (collection.length === 0) {
       const message = document.createElement("p");
@@ -374,6 +426,9 @@ document.addEventListener("DOMContentLoaded", () => {
       const rarity = document.createElement("p");
       rarity.textContent = monster.rarity;
 
+      const element = document.createElement("p");
+      element.textContent = monster.element + " ELEMENT";
+
       const selectButton = document.createElement("button");
       selectButton.textContent = "SELECT MONSTER";
 
@@ -388,7 +443,7 @@ document.addEventListener("DOMContentLoaded", () => {
         startBattleButton.textContent = `BATTLE WITH ${monster.name.toUpperCase()}`;
       });
 
-      card.append(art, name, level, rarity, selectButton);
+      card.append(art, name, element, level, rarity, selectButton);
       battleMonsterSelect.appendChild(card);
     });
   }
@@ -678,66 +733,180 @@ document.addEventListener("DOMContentLoaded", () => {
     familyId: family.id,
     level: level,
     xp: 0,
-    attack: playerMonster.attack + Math.floor(Math.random() * 7) - 3,
-    defence: playerMonster.defence + Math.floor(Math.random() * 7) - 3,
+    attack: Math.max(1, playerMonster.attack + Math.floor(Math.random() * 7) - 3),
+    defence: Math.max(1, playerMonster.defence + Math.floor(Math.random() * 7) - 3),
     rarity: rarity,
     barcode: "BATTLE OPPONENT"
   };
 
   updateMonsterForm(opponent);
-console.log("Generated opponent:", opponent);
+
   return opponent;
+}
+
+function elementMultiplier(attackerType, defenderType) {
+  if (elementBeats[attackerType] === defenderType) return 1.3;
+  if (elementBeats[defenderType] === attackerType) return 0.75;
+  return 1;
+}
+
+function getMoveDamage(attacker, defender, power = 1, typed = false, breaker = false) {
+  const defenceFactor = breaker ? 0.16 : 0.45;
+  const base = Math.max(1, Math.round(attacker.attack * power -
+    defender.defence * defenceFactor));
+  const multiplier = typed ? elementMultiplier(attacker.familyId, defender.familyId) : 1;
+  return Math.max(1, Math.round(base * multiplier));
+}
+
+function gainSignal(side, amount) {
+  if (!currentBattle) return;
+  const key = side === "player" ? "playerSignal" : "enemySignal";
+  currentBattle[key] = Math.min(MAX_SIGNAL,
+    Math.max(0, currentBattle[key] + amount));
+}
+
+function updateBattleSignals() {
+  if (!currentBattle) return;
+  playerSignalText.textContent = currentBattle.playerSignal + " / " + MAX_SIGNAL;
+  enemySignalText.textContent = currentBattle.enemySignal + " / " + MAX_SIGNAL;
+  playerSignalBar.style.width = currentBattle.playerSignal + "%";
+  enemySignalBar.style.width = currentBattle.enemySignal + "%";
+  battleTurnText.textContent = "TURN " + currentBattle.turn;
+  const multiplier = elementMultiplier(currentBattle.player.familyId,
+    currentBattle.enemy.familyId);
+  const typeA = currentBattle.player.element;
+  const typeB = currentBattle.enemy.element;
+  battleMatchup.textContent = multiplier > 1
+    ? typeA + " has the elemental advantage over " + typeB
+    : multiplier < 1
+      ? typeB + " has the elemental advantage over " + typeA
+      : typeA + " versus " + typeB + " — neutral matchup";
+
+  const active = !battleFinished &&
+    currentBattle.playerHP > 0 && currentBattle.enemyHP > 0;
+  attackButton.disabled = !active;
+  defendButton.disabled = !active;
+  elementalButton.disabled = !active || currentBattle.playerSignal < ELEMENTAL_COST;
+  breakerButton.disabled = !active || currentBattle.playerSignal < BREAKER_COST;
+  specialButton.disabled = !active || currentBattle.specialUsed ||
+    currentBattle.player.level < 50;
+  elementalButton.textContent =
+    elementalMoves[currentBattle.player.familyId] + " • " + ELEMENTAL_COST + " SIGNAL";
+  breakerButton.textContent = "RIFT BREAKER • " + BREAKER_COST + " SIGNAL";
 }
 
 function updateBattleHealth() {
   const playerHP = Math.max(0, currentBattle.playerHP);
   const enemyHP = Math.max(0, currentBattle.enemyHP);
+  const playerMax = currentBattle.playerMaxHP;
+  const enemyMax = currentBattle.enemyMaxHP;
 
-  playerHealthBar.style.width = playerHP + "%";
-  enemyHealthBar.style.width = enemyHP + "%";
+  playerHealthBar.style.width = Math.min(100, playerHP / playerMax * 100) + "%";
+  enemyHealthBar.style.width = Math.min(100, enemyHP / enemyMax * 100) + "%";
 
-  playerHealthText.textContent = playerHP + " / 100 HP";
-  enemyHealthText.textContent = enemyHP + " / 100 HP";
+  playerHealthText.textContent = playerHP + " / " + playerMax + " HP";
+  enemyHealthText.textContent = enemyHP + " / " + enemyMax + " HP";
 
   playerHealthBar.style.background =
-    playerHP <= 25 ? "#ef4444" : "#22c55e";
-
+    playerHP <= playerMax * 0.25 ? "#ef4444" : "#22c55e";
   enemyHealthBar.style.background =
-    enemyHP <= 25 ? "#ef4444" : "#22c55e";
+    enemyHP <= enemyMax * 0.25 ? "#ef4444" : "#22c55e";
 }
 
-function enemyAttack() {
-  if (!currentBattle || currentBattle.enemyHP <= 0) return;
+function renderArenaMonster(container, monster) {
+  const info = document.createElement("p");
+  info.textContent = monster.name + " • " + monster.element + " • Level " + monster.level;
+  container.replaceChildren(createArtwork(monster, true), info);
+}
 
-  let damage = Math.max(
-    1,
-    currentBattle.enemy.attack -
-    Math.floor(currentBattle.player.defence / 2)
+function finishBattle(won, message) {
+  if (battleFinished) return;
+  battleFinished = true;
+  attackButton.disabled = true;
+  defendButton.disabled = true;
+  elementalButton.disabled = true;
+  breakerButton.disabled = true;
+  specialButton.disabled = true;
+  battleControls.style.display = "none";
+
+  battleResult.className = won ? "battle-result victory" : "battle-result defeat";
+  battleResultTitle.textContent = won ? "🏆 VICTORY!" : "BATTLE LOST";
+  battleResultMessage.textContent = message;
+  battleResultArtwork.replaceChildren(
+    createArtwork(won ? currentBattle.player : currentBattle.enemy, true)
   );
+  battleResult.style.display = "block";
+}
+
+function endPlayerTurn(actionMessage, skipCounterattack = false) {
+  if (!currentBattle || battleFinished) return;
+  if (skipCounterattack) {
+    battleLog.textContent = "TURN " + currentBattle.turn + ": " +
+      actionMessage + " " + currentBattle.enemy.name +
+      " is frozen and misses a turn!";
+  } else {
+    enemyAttack(actionMessage);
+  }
+  if (!battleFinished) currentBattle.turn++;
+  updateBattleSignals();
+}
+
+function enemyAttack(previousAction = "") {
+  if (!currentBattle || battleFinished || currentBattle.enemyHP <= 0) return;
+
+  const enemy = currentBattle.enemy;
+  const canGuard = currentBattle.turn > 1 &&
+    currentBattle.enemyHP < currentBattle.enemyMaxHP * 0.4 &&
+    !currentBattle.enemyGuard;
+  const shouldGuard = canGuard && Math.random() < 0.20;
+  const shouldUseElemental = currentBattle.turn > 1 &&
+    currentBattle.enemySignal >= ELEMENTAL_COST &&
+    (elementMultiplier(enemy.familyId, currentBattle.player.familyId) > 1 ||
+      Math.random() < 0.65);
+
+  if (shouldGuard) {
+    currentBattle.enemyGuard = true;
+    gainSignal("enemy", 30);
+    battleLog.textContent = "TURN " + currentBattle.turn + ": " +
+      previousAction + " " + enemy.name +
+      " takes a defensive stance and builds 30 Signal!";
+    updateBattleSignals();
+    return;
+  }
+
+  let action;
+  let damage;
+  if (shouldUseElemental) {
+    currentBattle.enemySignal -= ELEMENTAL_COST;
+    damage = getMoveDamage(enemy, currentBattle.player, 1.3, true);
+    action = enemy.name + " uses " + elementalMoves[enemy.familyId] + " for ";
+  } else {
+    damage = getMoveDamage(enemy, currentBattle.player);
+    gainSignal("enemy", 20);
+    action = enemy.name + " attacks for ";
+  }
 
   if (playerIsDefending) {
-    damage = Math.ceil(damage / 2);
+    damage = Math.max(1, Math.ceil(damage / 2));
     playerIsDefending = false;
+    action += damage + " damage (Guard reduced the impact)!";
+  } else {
+    action += damage + " damage!";
   }
 
-  currentBattle.playerHP = Math.max(
-    0,
-    currentBattle.playerHP - damage
-  );
-
+  const actual = Math.min(currentBattle.playerHP, damage);
+  currentBattle.playerHP = Math.max(0, currentBattle.playerHP - actual);
   updateBattleHealth();
-
-  battleLog.textContent =
-    `${currentBattle.enemy.name} attacks for ${damage} damage!`;
-
+  battleLog.textContent = "TURN " + currentBattle.turn + ": " +
+    previousAction + " " + action;
   if (currentBattle.playerHP <= 0) {
-    battleLog.textContent =
-      `${currentBattle.player.name} has been defeated!`;
+    battleLog.textContent += " " + currentBattle.player.name + " was defeated!";
+    finishBattle(false, "Your monster was defeated. Choose another monster to try again!");
   }
+  updateBattleSignals();
 }
 
-    startBattleButton.addEventListener("click", () => {
-  
+startBattleButton.addEventListener("click", () => {
   if (!selectedBattleMonster) {
     battleLog.textContent = "Please select a monster first!";
     return;
@@ -745,79 +914,232 @@ function enemyAttack() {
 
   battleSetup.style.display = "none";
   battleArena.style.display = "block";
-currentBattle = {
-  player: selectedBattleMonster,
-  enemy: generateBattleOpponent(selectedBattleMonster),
-  playerHP: 100,
-  enemyHP: 100
-};
+  battleResult.style.display = "none";
+  battleResultArtwork.replaceChildren();
+  battleControls.style.display = "grid";
+  battleFinished = false;
+  playerIsDefending = false;
 
-playerIsDefending = false;
+  const specialUnlocked = selectedBattleMonster.level >= 50;
+  specialButton.hidden = !specialUnlocked;
+  specialHelp.hidden = !specialUnlocked;
+  if (specialUnlocked) {
+    const ability = specialAbilities[selectedBattleMonster.familyId];
+    specialButton.textContent = "SPECIAL: " + ability.name.toUpperCase();
+    specialHelp.textContent = "⭐ " + ability.description + " (once per battle)";
+  }
 
-playerBattleMonster.replaceChildren(
-  createArtwork(currentBattle.player, true)
-);
+  const enemy = generateBattleOpponent(selectedBattleMonster);
+  const playerMaxHP = getMaxHP(selectedBattleMonster);
+  const enemyMaxHP = getMaxHP(enemy);
+  currentBattle = {
+    player: selectedBattleMonster,
+    enemy,
+    playerMaxHP,
+    enemyMaxHP,
+    playerHP: playerMaxHP,
+    enemyHP: enemyMaxHP,
+    playerSignal: 20,
+    enemySignal: 0,
+    enemyGuard: false,
+    specialUsed: false,
+    turn: 1
+  };
 
-enemyBattleMonster.replaceChildren(
-  createArtwork(currentBattle.enemy, true)
-);
-const playerInfo = document.createElement("p");
-playerInfo.textContent =
-  `${currentBattle.player.name} - Level ${currentBattle.player.level}`;
-
-const enemyInfo = document.createElement("p");
-enemyInfo.textContent =
-  `${currentBattle.enemy.name} - Level ${currentBattle.enemy.level}`;
-
-playerBattleMonster.appendChild(playerInfo);
-enemyBattleMonster.appendChild(enemyInfo); 
-    playerHealthBar.style.width = "100%";
-enemyHealthBar.style.width = "100%";
-
-playerHealthText.textContent = "100 / 100 HP";
-enemyHealthText.textContent = "100 / 100 HP";
-  battleLog.textContent =
-    `${selectedBattleMonster.name} is entering the arena!`;
-});
-attackButton.addEventListener("click", () => {
-  if (!currentBattle || currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
-
-  const damage = Math.max(
-    1,
-    currentBattle.player.attack -
-    Math.floor(currentBattle.enemy.defence / 2)
-  );
-
-  currentBattle.enemyHP = Math.max(
-    0,
-    currentBattle.enemyHP - damage
-  );
-
+  renderArenaMonster(playerBattleMonster, currentBattle.player);
+  renderArenaMonster(enemyBattleMonster, currentBattle.enemy);
   updateBattleHealth();
+  updateBattleSignals();
+  moveHint.textContent = "Quick Strike builds 20 Signal. Guard builds 30 and halves the next hit.";
+  battleLog.textContent = selectedBattleMonster.name + " enters the Signal Arena!";
+});
+
+function applyPlayerAttack(damage, action, skipCounterattack = false,
+                           bonus = "", charge = 0, breaker = false) {
+  if (!currentBattle || battleFinished ||
+      currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
+
+  let blockedMessage = "";
+  let effective = Math.max(1, Math.floor(damage));
+  if (currentBattle.enemyGuard) {
+    effective = Math.max(1, Math.ceil(effective * (breaker ? 0.8 : 0.5)));
+    currentBattle.enemyGuard = false;
+    blockedMessage = breaker
+      ? " The Breaker shattered most of the enemy's guard!"
+      : " Enemy Guard absorbed part of the hit!";
+  }
+
+  const actualDamage = Math.min(currentBattle.enemyHP, effective);
+  currentBattle.enemyHP = Math.max(0, currentBattle.enemyHP - actualDamage);
+  gainSignal("player", charge);
+  updateBattleHealth();
+  updateBattleSignals();
+
+  const actionMessage = currentBattle.player.name + " " + action +
+    " for " + actualDamage + " damage!" +
+    (bonus ? " " + bonus : "") + blockedMessage;
 
   if (currentBattle.enemyHP <= 0) {
-  addXP(currentBattle.player, 50);
+    const canEarnXP = currentBattle.player.level < 100;
+    const previousLevel = currentBattle.player.level;
+    const previousName = currentBattle.player.name;
+    if (canEarnXP) addXP(currentBattle.player, 50);
+    renderArenaMonster(playerBattleMonster, currentBattle.player);
 
-  battleLog.textContent =
-    `${currentBattle.enemy.name} has been defeated! You win! ${currentBattle.player.name} received 50 XP!`;
+    battleLog.textContent = actionMessage + " " +
+      currentBattle.enemy.name + " has been defeated!";
+    const reward = !canEarnXP
+      ? "MAX LEVEL — no additional XP."
+      : "+50 XP earned!";
+    let progress = "";
+    if (canEarnXP && currentBattle.player.level > previousLevel) {
+      progress = " LEVEL UP! Now Level " + currentBattle.player.level + "!";
+    }
+    if (canEarnXP && currentBattle.player.name !== previousName) {
+      progress += " " + previousName + " evolved into " + currentBattle.player.name + "!";
+    }
+    finishBattle(true, currentBattle.player.name + " wins! " + reward + progress);
+    return;
+  }
 
-  return;
+  endPlayerTurn(actionMessage, skipCounterattack);
 }
 
-  battleLog.textContent =
-    `${currentBattle.player.name} attacks for ${damage} damage!`;
+attackButton.addEventListener("click", () => {
+  if (!currentBattle || battleFinished ||
+      currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
+  applyPlayerAttack(
+    getMoveDamage(currentBattle.player, currentBattle.enemy),
+    "attacks", false, "", 20
+  );
+});
 
-  enemyAttack();
-});  
-   defendButton.addEventListener("click", () => {
-  if (!currentBattle || currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
+elementalButton.addEventListener("click", () => {
+  if (!currentBattle || battleFinished || currentBattle.playerSignal < ELEMENTAL_COST ||
+      currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
+  currentBattle.playerSignal -= ELEMENTAL_COST;
+  const move = elementalMoves[currentBattle.player.familyId];
+  const multiplier = elementMultiplier(currentBattle.player.familyId,
+    currentBattle.enemy.familyId);
+  const note = multiplier > 1 ? "Elemental advantage!" :
+    multiplier < 1 ? "Element resisted!" : "";
+  applyPlayerAttack(
+    getMoveDamage(currentBattle.player, currentBattle.enemy, 1.3, true),
+    "uses " + move, false, note
+  );
+});
 
+breakerButton.addEventListener("click", () => {
+  if (!currentBattle || battleFinished || currentBattle.playerSignal < BREAKER_COST ||
+      currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
+  currentBattle.playerSignal -= BREAKER_COST;
+  applyPlayerAttack(
+    getMoveDamage(currentBattle.player, currentBattle.enemy, 1.55, false, true),
+    "uses RIFT BREAKER", false, "Piercing attack!", 0, true
+  );
+});
+
+defendButton.addEventListener("click", () => {
+  if (!currentBattle || battleFinished ||
+      currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
   playerIsDefending = true;
+  gainSignal("player", 30);
+  endPlayerTurn(currentBattle.player.name + " guards and gains 30 Signal.");
+});
 
-  battleLog.textContent =
-    `${currentBattle.player.name} is defending!`;
+specialButton.addEventListener("click", () => {
+  if (!currentBattle || battleFinished || currentBattle.specialUsed ||
+      currentBattle.player.level < 50 ||
+      currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
 
-  enemyAttack();
+  const player = currentBattle.player;
+  const normalDamage = getMoveDamage(player, currentBattle.enemy);
+
+  if (player.familyId === "water" &&
+      currentBattle.playerHP >= currentBattle.playerMaxHP) {
+    battleLog.textContent = "Your monster is already at full health!";
+    return;
+  }
+
+  currentBattle.specialUsed = true;
+  specialButton.disabled = true;
+
+  switch (player.familyId) {
+    case "fire":
+      applyPlayerAttack(Math.ceil(normalDamage * 1.7), "uses Inferno Burst");
+      break;
+
+    case "water": {
+      const before = currentBattle.playerHP;
+      currentBattle.playerHP = Math.min(
+        currentBattle.playerMaxHP,
+        before + Math.ceil(currentBattle.playerMaxHP * 0.35)
+      );
+      updateBattleHealth();
+      const message = player.name + " uses Healing Wave and restores " +
+        (currentBattle.playerHP - before) + " HP!";
+      enemyAttack(message);
+      if (!battleFinished) currentBattle.turn++;
+      updateBattleSignals();
+      break;
+    }
+
+    case "electric":
+      applyPlayerAttack(
+        Math.ceil(player.attack * 1.2),
+        "uses Lightning Surge"
+      );
+      break;
+
+    case "nature": {
+      const before = currentBattle.playerHP;
+      currentBattle.playerHP = Math.min(
+        currentBattle.playerMaxHP,
+        before + Math.ceil(currentBattle.playerMaxHP * 0.2)
+      );
+      updateBattleHealth();
+      playerIsDefending = true;
+      const message = player.name + " uses Nature's Guard, restores " +
+        (currentBattle.playerHP - before) + " HP and braces for impact!";
+      enemyAttack(message);
+      if (!battleFinished) currentBattle.turn++;
+      updateBattleSignals();
+      break;
+    }
+
+    case "shadow": {
+      const dealt = Math.min(normalDamage, currentBattle.enemyHP);
+      const before = currentBattle.playerHP;
+      currentBattle.playerHP = Math.min(
+        currentBattle.playerMaxHP,
+        before + Math.ceil(dealt * 0.5)
+      );
+      updateBattleHealth();
+      const healed = currentBattle.playerHP - before;
+      applyPlayerAttack(normalDamage, "uses Soul Drain", false,
+        "Restored " + healed + " HP.");
+      break;
+    }
+
+    case "ice":
+      applyPlayerAttack(
+        Math.max(1, Math.ceil(normalDamage * 0.9)),
+        "uses Frozen Fang", true
+      );
+      break;
+  }
+});
+
+battleAgainButton.addEventListener("click", () => {
+  currentBattle = null;
+  battleFinished = false;
+  playerIsDefending = false;
+  specialButton.hidden = true;
+  specialHelp.hidden = true;
+  battleResult.style.display = "none";
+  battleArena.style.display = "none";
+  battleSetup.style.display = "block";
+  renderBattleSelection();
 });
 
 document.getElementById("backupCollectionButton")
