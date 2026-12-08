@@ -824,7 +824,49 @@ document.getElementById("restoreCollectionButton")
     restoreInput.value = "";
     restoreInput.click();
   });
-startButton.addEventListener("click", startScanner);
+restoreInput.addEventListener("change", async () => {
+  const file = restoreInput.files[0];
+
+  if (!file) return;
+
+  try {
+    const text = await file.text();
+    const restoredCollection = JSON.parse(text);
+
+    if (!Array.isArray(restoredCollection)) {
+      throw new Error("Invalid backup format");
+    }
+
+    const valid = restoredCollection.every(monster =>
+      monster &&
+      families.some(f => f.id === monster.familyId) &&
+      typeof monster.barcode === "string" &&
+      Number.isInteger(monster.level) &&
+      monster.level >= 1 &&
+      monster.level <= 100 &&
+      Number.isFinite(monster.xp) &&
+      monster.xp >= 0 &&
+      Number.isFinite(monster.attack) &&
+      monster.attack > 0 &&
+      Number.isFinite(monster.defence) &&
+      monster.defence > 0 &&
+      Object.prototype.hasOwnProperty.call(
+        rarityXP, monster.rarity
+      )
+    );
+
+    if (!valid) {
+      throw new Error("Invalid monster data");
+    }
+
+    alert("Valid backup found! " +
+      restoredCollection.length + " monsters.");
+
+  } catch (error) {
+    alert("Invalid backup file. Your collection has not changed.");
+  }
+});
+    startButton.addEventListener("click", startScanner);
 stopButton.addEventListener("click", () => stopScanner());
 
 renderCollection();
