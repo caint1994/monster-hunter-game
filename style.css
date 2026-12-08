@@ -719,3 +719,54 @@ button.secondary {
   max-width: none;
   object-fit: fill;
 }
+
+/* Optional artwork QA gallery, activated by ?artworkPreview=1 */
+.artwork-preview-gallery {
+  padding: 16px 0 24px;
+  margin-bottom: 24px;
+  border-bottom: 2px solid #334155;
+}
+.artwork-preview-gallery h2 {
+  color: #67e8f9;
+  margin: 6px 0 10px;
+  font-size: clamp(17px, 4vw, 24px);
+}
+.artwork-preview-gallery > p {
+  color: #cbd5e1;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.artwork-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+.artwork-preview-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 12px;
+  gap: 5px;
+  background: linear-gradient(155deg, #14243c, #0c1526);
+  border: 1px solid #334155;
+  border-radius: 12px;
+  text-align: center;
+  min-width: 0;
+}
+.artwork-preview-card .monster-art-frame.large .monster-sprite-crop,
+.artwork-preview-card .monster-art-frame.large .monster-image {
+  width: 100%;
+  max-width: 200px;
+  height: auto;
+  aspect-ratio: 1 / 1;
+}
+.artwork-preview-card strong {
+  color: #f8fafc;
+  font-size: 14px;
+}
+.artwork-preview-card p {
+  color: #94a3b8;
+  margin: 0;
+  font-size: 11px;
+}
