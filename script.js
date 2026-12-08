@@ -733,7 +733,10 @@ document.addEventListener("DOMContentLoaded", () => {
     familyId: family.id,
     level: level,
     xp: 0,
-    attack: Math.max(1, playerMonster.attack + Math.floor(Math.random() * 7) - 3),
+    // Slightly stronger rivals create a real risk without making
+    // monster levels or saved player stats artificially weaker.
+    attack: Math.max(1, Math.round(playerMonster.attack * 1.10) +
+      Math.floor(Math.random() * 7) - 3),
     defence: Math.max(1, playerMonster.defence + Math.floor(Math.random() * 7) - 3),
     rarity: rarity,
     barcode: "BATTLE OPPONENT"
@@ -869,41 +872,68 @@ function enemyAttack(previousAction = "") {
   if (!currentBattle || battleFinished || currentBattle.enemyHP <= 0) return;
 
   const enemy = currentBattle.enemy;
-  const canGuard = currentBattle.turn > 1 &&
-    currentBattle.enemyHP < currentBattle.enemyMaxHP * 0.4 &&
-    !currentBattle.enemyGuard;
-  const shouldGuard = canGuard && Math.random() < 0.20;
-  const shouldUseElemental = currentBattle.turn > 1 &&
-    currentBattle.enemySignal >= ELEMENTAL_COST &&
-    (elementMultiplier(enemy.familyId, currentBattle.player.familyId) > 1 ||
-      Math.random() < 0.65);
+  const player = currentBattle.player;
+  const normalDamage = getMoveDamage(enemy, player);
+  const elementalDamage = getMoveDamage(enemy, player, 1.3, true);
+  const canUseElemental = currentBattle.enemySignal >= ELEMENTAL_COST;
+  const canBreakGuard = currentBattle.enemySignal >= BREAKER_COST &&
+    playerIsDefending;
+
+  // A threatened rival sometimes braces for a charged hit, rather than
+  // randomly skipping turns. The visible Signal meter helps players plan.
+  const aboutToBeHit = currentBattle.playerSignal >= ELEMENTAL_COST ||
+    (player.level >= 50 && !currentBattle.specialUsed);
+  const shouldGuard = currentBattle.turn > 1 &&
+    currentBattle.enemyHP < currentBattle.enemyMaxHP * 0.47 &&
+    aboutToBeHit && !currentBattle.enemyGuard &&
+    currentBattle.playerHP > normalDamage &&
+    Math.random() < 0.25;
 
   if (shouldGuard) {
     currentBattle.enemyGuard = true;
     gainSignal("enemy", 30);
     battleLog.textContent = "TURN " + currentBattle.turn + ": " +
       previousAction + " " + enemy.name +
-      " takes a defensive stance and builds 30 Signal!";
+      " anticipates your next attack, guards and builds 30 Signal!";
     updateBattleSignals();
     return;
   }
 
   let action;
   let damage;
-  if (shouldUseElemental) {
+  let breakingGuard = false;
+
+  if (canBreakGuard) {
+    // Repeated guarding is not a guaranteed win: charged rivals
+    // can spend Signal on a move that pierces much of that protection.
+    currentBattle.enemySignal -= BREAKER_COST;
+    damage = getMoveDamage(enemy, player, 1.55, false, true);
+    breakingGuard = true;
+    action = enemy.name + " uses RIFT BREAKER against your guard for ";
+  } else if (canUseElemental && !playerIsDefending &&
+      (elementalDamage > normalDamage * 1.1 || Math.random() < 0.65)) {
     currentBattle.enemySignal -= ELEMENTAL_COST;
-    damage = getMoveDamage(enemy, currentBattle.player, 1.3, true);
+    damage = elementalDamage;
     action = enemy.name + " uses " + elementalMoves[enemy.familyId] + " for ";
   } else {
-    damage = getMoveDamage(enemy, currentBattle.player);
-    gainSignal("enemy", 20);
+    damage = normalDamage;
+    gainSignal("enemy", 25);
     action = enemy.name + " attacks for ";
   }
 
+  // Rival pressure makes battles threatening, but a single action
+  // still cannot take more than about a third of max player HP.
+  damage = Math.min(
+    Math.ceil(currentBattle.playerMaxHP * 0.34),
+    Math.max(1, Math.round(damage * 1.16))
+  );
+
   if (playerIsDefending) {
-    damage = Math.max(1, Math.ceil(damage / 2));
+    damage = Math.max(1, Math.ceil(damage * (breakingGuard ? 0.8 : 0.5)));
     playerIsDefending = false;
-    action += damage + " damage (Guard reduced the impact)!";
+    action += damage + (breakingGuard
+      ? " damage (Rift Breaker pierced your guard)!"
+      : " damage (Guard reduced the impact)!");
   } else {
     action += damage + " damage!";
   }
@@ -914,8 +944,8 @@ function enemyAttack(previousAction = "") {
   battleLog.textContent = "TURN " + currentBattle.turn + ": " +
     previousAction + " " + action;
   if (currentBattle.playerHP <= 0) {
-    battleLog.textContent += " " + currentBattle.player.name + " was defeated!";
-    finishBattle(false, "Your monster was defeated. Choose another monster to try again!");
+    battleLog.textContent += " " + player.name + " was defeated!";
+    finishBattle(false, "Your monster was defeated. Try guarding or using elemental attacks to turn the fight!");
   }
   updateBattleSignals();
 }
@@ -945,7 +975,7 @@ startBattleButton.addEventListener("click", () => {
 
   const enemy = generateBattleOpponent(selectedBattleMonster);
   const playerMaxHP = getMaxHP(selectedBattleMonster);
-  const enemyMaxHP = getMaxHP(enemy);
+  const enemyMaxHP = Math.ceil(getMaxHP(enemy) * 1.08);
   currentBattle = {
     player: selectedBattleMonster,
     enemy,
@@ -954,7 +984,7 @@ startBattleButton.addEventListener("click", () => {
     playerHP: playerMaxHP,
     enemyHP: enemyMaxHP,
     playerSignal: 20,
-    enemySignal: 0,
+    enemySignal: 20,
     enemyGuard: false,
     specialUsed: false,
     turn: 1
@@ -964,7 +994,7 @@ startBattleButton.addEventListener("click", () => {
   renderArenaMonster(enemyBattleMonster, currentBattle.enemy);
   updateBattleHealth();
   updateBattleSignals();
-  moveHint.textContent = "Quick Strike builds 20 Signal. Guard builds 30 and halves the next hit.";
+  moveHint.textContent = "Rivals charge Signal and can break repeated Guards. Plan your moves carefully!";
   battleLog.textContent = selectedBattleMonster.name + " enters the Signal Arena!";
 });
 
