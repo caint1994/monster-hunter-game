@@ -697,27 +697,47 @@ document.addEventListener("DOMContentLoaded", () => {
     statusText.textContent = "New monster discovered!";
   }
 
+  function validEAN13(barcode) {
+    if (!/^\d{13}$/.test(barcode)) return false;
+    let sum = 0;
+    for (let i = 0; i < 12; i++) {
+      sum += Number(barcode[i]) * (i % 2 === 0 ? 1 : 3);
+    }
+    return (10 - (sum % 10)) % 10 === Number(barcode[12]);
+  }
+
+  function updateScannerButtons() {
+    const active = Boolean(scanner);
+    startButton.disabled = saveBlocked || active || scannerStarting || scannerStopping;
+    stopButton.disabled = scannerStopping || stopRequested ||
+      (!active && !scannerStarting);
+  }
+
   async function startScanner() {
     if (scanner || scannerStarting || scannerStopping) return;
     if (saveBlocked) {
       statusText.textContent = "Restore your collection backup before scanning.";
+      updateScannerButtons();
       return;
     }
     if (typeof Html5Qrcode === "undefined" ||
         typeof Html5QrcodeSupportedFormats === "undefined") {
       statusText.textContent = "Scanner library failed to load.";
+      updateScannerButtons();
       return;
     }
 
     scannerStarting = true;
     stopRequested = false;
     scanHandled = false;
+    updateScannerButtons();
     let nextScanner = null;
     try {
       nextScanner = new Html5Qrcode("reader", {
         formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13]
       });
       scanner = nextScanner;
+      updateScannerButtons();
       statusText.textContent = "Starting camera...";
       await nextScanner.start(
         { facingMode: "environment" },
@@ -725,7 +745,7 @@ document.addEventListener("DOMContentLoaded", () => {
         async decodedText => {
           if (scanHandled || stopRequested ||
               document.getElementById("scannerSection").style.display === "none" ||
-              !/^\d{13}$/.test(decodedText)) return;
+              !validEAN13(decodedText)) return;
           scanHandled = true;
           await stopScanner(true);
           discoverMonster(decodedText);
@@ -747,30 +767,36 @@ document.addEventListener("DOMContentLoaded", () => {
     } finally {
       scannerStarting = false;
       if (stopRequested && scanner) await stopScanner(true);
+      updateScannerButtons();
     }
   }
 
   async function stopScanner(silent = false) {
     stopRequested = true;
-    // Wait for an in-progress camera start to finish before stopping.
-    // The startScanner continuation handles the deferred stop.
+    updateScannerButtons();
+    // Let camera startup finish before attempting to stop.
     if (scannerStarting || scannerStopping) return;
     if (!scanner) return;
 
     scannerStopping = true;
     const activeScanner = scanner;
     scanner = null;
+    updateScannerButtons();
     try {
-      await activeScanner.stop();
-    } catch (error) {
-      console.warn("Scanner stop:", error);
+      try {
+        await activeScanner.stop();
+      } catch (error) {
+        console.warn("Scanner stop:", error);
+      }
+      try {
+        await activeScanner.clear();
+      } catch (error) {
+        console.warn("Scanner clear:", error);
+      }
+    } finally {
+      scannerStopping = false;
+      updateScannerButtons();
     }
-    try {
-      await activeScanner.clear();
-    } catch (error) {
-      console.warn("Scanner clear:", error);
-    }
-    scannerStopping = false;
     if (!silent) statusText.textContent = "Scanner stopped.";
   }
 
@@ -1180,6 +1206,7 @@ restoreInput.addEventListener("change", async () => {
 
   collection = restoredCollection;
   saveBlocked = false;
+  updateScannerButtons();
   showStorageWarning("");
   renderCollection();
   updateRecoveryAvailability();
@@ -1220,6 +1247,7 @@ recoverButton.addEventListener("click", () => {
 
   collection = recovered;
   saveBlocked = false;
+  updateScannerButtons();
   showStorageWarning("");
   renderCollection();
   updateRecoveryAvailability();
@@ -1238,6 +1266,7 @@ document.addEventListener("visibilitychange", () => {
 });
 window.addEventListener("pagehide", () => stopScanner(true));
 
+updateScannerButtons();
 renderCollection();
 window.showSection("scannerSection");
 });
