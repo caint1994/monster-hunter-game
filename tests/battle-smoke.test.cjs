@@ -264,12 +264,16 @@ test("defeat awards no XP and disables battle controls", async () => {
   assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, 4);
 });
 
-test("max-level monsters can win after a tactical fight without earning extra XP", async () => {
+test("max-level monsters can win using elemental strategy without extra XP", async () => {
   const fighter = { ...monster, level: 100, xp: 0, attack: 210, defence: 80 };
   const app = createGame(JSON.stringify([fighter]), "", () => 0.99);
   await startGame(app);
   for (let i=0; i<14 && app.el("battleResult").style.display !== "block"; i++) {
-    await app.el("attackButton").click();
+    if (!app.el("elementalButton").disabled) {
+      await app.el("elementalButton").click();
+    } else {
+      await app.el("attackButton").click();
+    }
   }
   assert.match(app.el("battleResultTitle").textContent, /VICTORY/);
   assert.match(app.el("battleResultMessage").textContent, /MAX LEVEL/);
