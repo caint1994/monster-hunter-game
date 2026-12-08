@@ -1384,7 +1384,11 @@ function makeRivalSquad(leadMonster, leadEnemy) {
     rivalTypes.push(getBattleType(monster));
   }
   return roster.map(monster => {
-    const maxHP = Math.ceil(getMaxHP(monster) * 1.08);
+    // A rival has a whole team, unlike the strong single-monster arena foe.
+    // Keep three-on-three matches challenging but realistically winnable.
+    monster.attack = Math.max(1, Math.round(monster.attack * 0.76));
+    monster.defence = Math.max(1, Math.round(monster.defence * 0.88));
+    const maxHP = Math.ceil(getMaxHP(monster) * 0.82);
     return {monster, hp:maxHP, maxHP, signal:20, guard:false};
   });
 }
