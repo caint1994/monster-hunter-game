@@ -304,8 +304,8 @@ test("all battle IDs exist and Blazetail artwork fix is preserved", () => {
     "specialButton","battleResult","battleResultMessage","battleAgainButton"
   ]) assert.ok(html.includes('id="' + id + '"'), id);
   assert.match(js, /Blazetail: "artwork\/blazetail.webp"/);
-  assert.match(html, /script\.js\?v=12/);
-  assert.match(html, /style\.css\?v=4/);
+  assert.match(html, /script\.js\?v=13/);
+  assert.match(html, /style\.css\?v=5/);
 });
 
 
@@ -538,7 +538,7 @@ test("existing evolved monster unlocks prior stages without editing collection X
 });
 
 test("training across level 10 permanently records the baby and teen forms", async () => {
-  const atThreshold = { ...monster, level: 9, xp: 99 };
+  const atThreshold = { ...monster, level: 9, xp: 179 };
   const app = createGame(JSON.stringify([atThreshold]));
   app.browserWindow.showSection("collectionSection");
   const train = app.el("collectionList").children[0].children.find(c =>
