@@ -12,7 +12,7 @@ const monster = {
   attack: 26, defence: 18, rarity: "Common"
 };
 
-function createGame(saved = JSON.stringify([monster])) {
+function createGame(saved = JSON.stringify([monster]), search = "") {
   const storage = new Map();
   if (saved !== null) storage.set("monsterCollection", saved);
   const writes = [];
@@ -43,6 +43,7 @@ function createGame(saved = JSON.stringify([monster])) {
       }
     }
     append(...children) { this.children.push(...children); }
+    prepend(...children) { this.children.unshift(...children); }
     appendChild(child) { this.children.push(child); return child; }
     replaceChildren(...children) { this.children = children; }
     remove() {}
@@ -67,6 +68,7 @@ function createGame(saved = JSON.stringify([monster])) {
     }
   };
   const browserWindow = {
+    location: { search },
     listeners: {},
     addEventListener(type, callback) {
       (this.listeners[type] ||= []).push(callback);
@@ -824,4 +826,29 @@ test("all 18 artwork sources are configured and exist", () => {
   assert.ok(fs.existsSync(sprite), "New Shadow/Ice artwork sheet must be present");
   assert.match(js, /Frosttitan: 5/);
   assert.match(js, /Nightreaper: 2/);
+});
+
+
+test("optional in-game artwork gallery shows 18 real forms without touching saved progress", () => {
+  const original = JSON.stringify([monster]);
+  const app = createGame(original, "?artworkPreview=1");
+  const section = app.el("collectionSection");
+  const gallery = section.children.find(item => item.id === "artworkPreviewGallery");
+  assert.ok(gallery, "Gallery should appear in the collection tab");
+  assert.equal(section.style.display, "block");
+  const grid = gallery.children.find(item => item.className === "artwork-preview-grid");
+  assert.equal(grid.children.length, 18, "Exactly 18 forms must be shown");
+  const names = grid.children.map(card => card.children[1].textContent);
+  assert.ok(names.includes("Emberfang"));
+  assert.ok(names.includes("Infernodrake"));
+  assert.ok(names.includes("Shadowmote"));
+  assert.ok(names.includes("Nightreaper"));
+  assert.ok(names.includes("Frosttitan"));
+  const findArt = name => grid.children
+    .find(card => card.children[1].textContent === name).children[0].children[0];
+  assert.equal(findArt("Emberfang").src, "emberfang.png");
+  assert.equal(findArt("Duskstalker").children[0].src, "artwork/shadow-ice-sprite.avif");
+  assert.equal(findArt("Frosttitan").children[0].src, "artwork/shadow-ice-sprite.avif");
+  assert.equal(app.storage.get("monsterCollection"), original);
+  assert.equal(app.writes.length, 0);
 });
