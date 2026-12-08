@@ -291,6 +291,11 @@ document.addEventListener("DOMContentLoaded", () => {
   const squadSwitchButton = document.getElementById("squadSwitchButton");
   const squadSwitchPanel = document.getElementById("squadSwitchPanel");
   const squadRoster = document.getElementById("squadRoster");
+  const rivalModeButton = document.getElementById("rivalModeButton");
+  const rivalModeStatus = document.getElementById("rivalModeStatus");
+  const rivalRoster = document.getElementById("rivalRoster");
+  const rivalTrainerName = document.getElementById("rivalTrainerName");
+  let rivalModeSelected = false;
   let currentBattle = null;
   let playerIsDefending = false;
   let shieldCapsuleActive = false;
@@ -850,7 +855,16 @@ document.addEventListener("DOMContentLoaded", () => {
       squadBonus.textContent = "⚔️ WILD ENCOUNTER: " +
         pendingWildEncounter.enemy.name + " is waiting! " +
         describeSquadBonus(selectedSquad);
+      rivalModeButton.disabled = true;
+      rivalModeStatus.textContent = "Wild encounter — one enemy. Trainer challenge unavailable.";
+    } else {
+      rivalModeButton.disabled = false;
+      rivalModeStatus.textContent = rivalModeSelected
+        ? "TRAINER CHALLENGE: Defeat all three rival monsters to win +100 XP."
+        : "STANDARD ARENA: Fight one enemy for +50 XP.";
     }
+    rivalModeButton.textContent = rivalModeSelected
+      ? "⚔️ TRAINER CHALLENGE SELECTED" : "⚔️ CHALLENGE A RIVAL TRAINER";
 
     if (collection.length === 0) {
       const message = document.createElement("p");
@@ -1303,7 +1317,13 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
     
-    function generateBattleOpponent(playerMonster) {
+    rivalModeButton.addEventListener("click", () => {
+    if (pendingWildEncounter) return;
+    rivalModeSelected = !rivalModeSelected;
+    renderBattleSelection();
+  });
+
+  function generateBattleOpponent(playerMonster) {
   const family = families[
     Math.floor(Math.random() * families.length)
   ];
@@ -1341,6 +1361,108 @@ document.addEventListener("DOMContentLoaded", () => {
   updateMonsterForm(opponent);
 
   return opponent;
+}
+
+// Rival trainer rosters are temporary, generated for each battle.
+const rivalTrainerNames = [
+  "Scout Rowan", "Captain Mira", "Challenger Flint", "Tactician Nova"
+];
+
+function makeRivalSquad(leadMonster, leadEnemy) {
+  const rivalTypes = [getBattleType(leadEnemy)];
+  const roster = [leadEnemy];
+  const available = families.filter(f => getBattleType(f.id) !== rivalTypes[0]);
+  while (roster.length < 3) {
+    // Distinct family identity and preferably a different battle type.
+    const choices = available.filter(f => !rivalTypes.includes(getBattleType(f.id)));
+    const pool = choices.length ? choices : available;
+    const family = pool[Math.floor(Math.random() * pool.length)];
+    const monster = generateBattleOpponent(leadMonster);
+    monster.familyId = family.id;
+    updateMonsterForm(monster);
+    roster.push(monster);
+    rivalTypes.push(getBattleType(monster));
+  }
+  return roster.map(monster => {
+    // A rival has a whole team, unlike the strong single-monster arena foe.
+    // Keep three-on-three matches challenging but realistically winnable.
+    monster.attack = Math.max(1, Math.round(monster.attack * 0.76));
+    monster.defence = Math.max(1, Math.round(monster.defence * 0.88));
+    const maxHP = Math.ceil(getMaxHP(monster) * 0.82);
+    return {monster, hp:maxHP, maxHP, signal:20, guard:false};
+  });
+}
+
+function saveActiveRivalState() {
+  if (!currentBattle || !currentBattle.rivalSquad) return;
+  const active = currentBattle.rivalSquad[currentBattle.activeRivalIndex];
+  if (!active) return;
+  active.hp = currentBattle.enemyHP;
+  active.signal = currentBattle.enemySignal;
+  active.guard = currentBattle.enemyGuard;
+}
+
+function livingRivals() {
+  if (!currentBattle || !currentBattle.rivalSquad) return [];
+  return currentBattle.rivalSquad.filter(entry => entry.hp > 0);
+}
+
+function renderRivalRoster() {
+  rivalRoster.replaceChildren();
+  if (!currentBattle || !currentBattle.rivalSquad) {
+    rivalRoster.hidden = true;
+    rivalTrainerName.hidden = true;
+    return;
+  }
+  rivalRoster.hidden = false;
+  rivalTrainerName.hidden = false;
+  rivalTrainerName.textContent = "RIVAL TRAINER: " + currentBattle.rivalName +
+    " • " + livingRivals().length + "/3 REMAINING";
+  currentBattle.rivalSquad.forEach((entry, index) => {
+    const line = document.createElement("div");
+    line.className = index === currentBattle.activeRivalIndex
+      ? "squad-member squad-member-active" : "squad-member";
+    if (entry.hp <= 0) line.className += " squad-member-fainted";
+    const name = document.createElement("span");
+    name.textContent = entry.monster.name + " • " + entry.hp +
+      "/" + entry.maxHP + " HP";
+    line.append(createBattleTypeBadge(entry.monster), name);
+    rivalRoster.appendChild(line);
+  });
+}
+
+function activateRivalMember(index) {
+  if (!currentBattle || !currentBattle.rivalSquad ||
+      index === currentBattle.activeRivalIndex ||
+      !currentBattle.rivalSquad[index] ||
+      currentBattle.rivalSquad[index].hp <= 0) return false;
+  saveActiveRivalState();
+  const member = currentBattle.rivalSquad[index];
+  currentBattle.activeRivalIndex = index;
+  currentBattle.enemy = member.monster;
+  currentBattle.enemyHP = member.hp;
+  currentBattle.enemyMaxHP = member.maxHP;
+  currentBattle.enemySignal = member.signal;
+  currentBattle.enemyGuard = member.guard;
+  renderArenaMonster(enemyBattleMonster, currentBattle.enemy);
+  updateBattleHealth();
+  updateBattleSignals();
+  return true;
+}
+
+function rivalSwitchCandidate() {
+  if (!currentBattle || !currentBattle.rivalSquad) return -1;
+  const now = currentBattle.activeRivalIndex;
+  const active = currentBattle.rivalSquad[now];
+  if (!active || active.hp <= 0) return -1;
+  // Don't waste a free swap: only consider switching when outmatched,
+  // at least one teammate counters the current player, and the rival
+  // has a substantial amount of remaining health.
+  if (elementMultiplier(currentBattle.player.familyId, active.monster.familyId) <= 1 ||
+      active.hp < active.maxHP * 0.35) return -1;
+  return currentBattle.rivalSquad.findIndex((candidate, index) =>
+    index !== now && candidate.hp > 0 &&
+    elementMultiplier(candidate.monster.familyId, currentBattle.player.familyId) > 1);
 }
 
 function elementMultiplier(attackerFamily, defenderFamily) {
@@ -1501,7 +1623,9 @@ function updateBattleSignals() {
     elementalMoves[currentBattle.player.familyId] + " • " + ELEMENTAL_COST + " SIGNAL";
   breakerButton.textContent = "RIFT BREAKER • " + BREAKER_COST + " SIGNAL";
   storeActiveSquadState();
+  saveActiveRivalState();
   renderSquadRoster();
+  renderRivalRoster();
 }
 
 // Visual-only effects. HP, damage, XP, turns and enemy decisions remain synchronous.
@@ -1607,6 +1731,19 @@ function enemyAttack(previousAction = "") {
 
   const enemy = currentBattle.enemy;
   const player = currentBattle.player;
+  // Rival trainers sometimes sacrifice their counterattack to swap
+  // into a fresh teammate that counters the player's current type.
+  if (currentBattle.rivalSquad && currentBattle.turn > 1) {
+    const candidate = rivalSwitchCandidate();
+    if (candidate >= 0 && Math.random() < 0.65) {
+      activateRivalMember(candidate);
+      battleLog.textContent = "TURN " + currentBattle.turn + ": " +
+        previousAction + " " + currentBattle.rivalName +
+        " switches to " + currentBattle.enemy.name + " to counter your type!";
+      return;
+    }
+  }
+
   const normalDamage = getMoveDamage(enemy, player);
   const elementalDamage = getMoveDamage(enemy, player, 1.3, true);
   const canUseElemental = currentBattle.enemySignal >= ELEMENTAL_COST;
@@ -1787,6 +1924,10 @@ startBattleButton.addEventListener("click", () => {
   }
 
   const enemy = generateBattleOpponent(selectedBattleMonster);
+  // Wild barcode encounters always stay a single-monster battle.
+  const trainerBattle = !pendingWildEncounter && rivalModeSelected;
+  const rivalSquad = trainerBattle
+    ? makeRivalSquad(selectedBattleMonster, enemy) : null;
   if (pendingWildEncounter) {
     // Keep normal battle difficulty, while preserving the identity of the
     // wild creature revealed by the scanned barcode.
@@ -1804,11 +1945,16 @@ startBattleButton.addEventListener("click", () => {
       specialUsed:false};
   });
   const lead = squad[0];
-  const enemyMaxHP = Math.ceil(getMaxHP(enemy) * 1.08);
+  const enemyMaxHP = rivalSquad
+    ? rivalSquad[0].maxHP : Math.ceil(getMaxHP(enemy) * 1.08);
   currentBattle = {
     player: lead.monster,
     enemy,
     squad,
+    rivalSquad,
+    rivalName: trainerBattle
+      ? rivalTrainerNames[Math.floor(Math.random() * rivalTrainerNames.length)] : null,
+    activeRivalIndex: 0,
     activeSquadIndex: 0,
     playerMaxHP:lead.maxHP,
     enemyMaxHP,
@@ -1825,7 +1971,8 @@ startBattleButton.addEventListener("click", () => {
   syncActiveSquadUi();
   moveHint.textContent = "Rivals charge Signal and can break repeated Guards. Plan your moves carefully!";
   battleLog.textContent = selectedBattleMonster.name + " enters the Signal Arena with a " +
-    squad.length + "-monster squad against " + enemy.name + "!" +
+    squad.length + "-monster squad against " + (trainerBattle
+      ? currentBattle.rivalName + "'s squad led by " + enemy.name : enemy.name) + "!" +
     (balanced ? " Elemental Balance active!" :
       unified ? " Type Unity active!" : "");
 });
@@ -1857,17 +2004,32 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
     (bonus ? " " + bonus : "") + blockedMessage;
 
   if (currentBattle.enemyHP <= 0) {
+    if (currentBattle.rivalSquad) {
+      saveActiveRivalState();
+      const nextIndex = currentBattle.rivalSquad.findIndex((member, index) =>
+        index !== currentBattle.activeRivalIndex && member.hp > 0);
+      if (nextIndex >= 0) {
+        const faintedName = currentBattle.enemy.name;
+        activateRivalMember(nextIndex);
+        battleLog.textContent = actionMessage + " " + faintedName +
+          " was defeated! " + currentBattle.rivalName +
+          " sends out " + currentBattle.enemy.name + "!";
+        updateBattleSignals();
+        return;
+      }
+    }
     const canEarnXP = currentBattle.player.level < 100;
     const previousLevel = currentBattle.player.level;
     const previousName = currentBattle.player.name;
-    if (canEarnXP) addXP(currentBattle.player, 50);
+    const victoryXP = currentBattle.rivalSquad ? 100 : 50;
+    if (canEarnXP) addXP(currentBattle.player, victoryXP);
     renderArenaMonster(playerBattleMonster, currentBattle.player);
 
     battleLog.textContent = actionMessage + " " +
       currentBattle.enemy.name + " has been defeated!";
     const reward = !canEarnXP
       ? "MAX LEVEL — no additional XP."
-      : "+50 XP earned!";
+      : "+" + victoryXP + " XP earned!";
     let progress = "";
     if (canEarnXP && currentBattle.player.level > previousLevel) {
       progress = " LEVEL UP! Now Level " + currentBattle.player.level + "!";
@@ -1875,7 +2037,9 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
     if (canEarnXP && currentBattle.player.name !== previousName) {
       progress += " " + previousName + " evolved into " + currentBattle.player.name + "!";
     }
-    finishBattle(true, currentBattle.player.name + " wins! " + reward + progress);
+    finishBattle(true, (currentBattle.rivalSquad
+      ? "All three rival monsters defeated! " : "") +
+      currentBattle.player.name + " wins! " + reward + progress);
     return;
   }
 
@@ -2081,6 +2245,8 @@ specialButton.addEventListener("click", () => {
 
 battleAgainButton.addEventListener("click", () => {
   currentBattle = null;
+  rivalModeSelected = false;
+  pendingWildEncounter = null;
   battleFinished = false;
   playerIsDefending = false;
   shieldCapsuleActive = false;

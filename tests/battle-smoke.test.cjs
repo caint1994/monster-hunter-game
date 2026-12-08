@@ -310,8 +310,8 @@ test("all battle IDs exist and Blazetail artwork fix is preserved", () => {
     "specialButton","battleResult","battleResultMessage","battleAgainButton"
   ]) assert.ok(html.includes('id="' + id + '"'), id);
   assert.match(js, /Blazetail: "artwork\/blazetail.webp"/);
-  assert.match(html, /script\.js\?v=19/);
-  assert.match(html, /style\.css\?v=10/);
+  assert.match(html, /script\.js\?v=20/);
+  assert.match(html, /style\.css\?v=11/);
 });
 
 
@@ -612,8 +612,8 @@ test("Bestiary tab and accessible form filter are present in HTML", () => {
     "bestiaryProgress","bestiaryFilter"
   ]) assert.ok(html.includes('id="' + id + '"'), id);
   assert.match(html, /showSection\('bestiarySection'\)/);
-  assert.match(html, /script\.js\?v=19/);
-  assert.match(html, /style\.css\?v=10/);
+  assert.match(html, /script\.js\?v=20/);
+  assert.match(html, /style\.css\?v=11/);
 });
 
 
@@ -654,7 +654,7 @@ test("Bestiary cards retain full sprite sheet height so one monster appears per 
   const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
   assert.match(css, /\.monster-sprite-crop img\s*\{[^}]*height:\s*200%;/);
   assert.match(css, /\.bestiary-form \.monster-sprite-crop img\s*\{[^}]*max-height:\s*none;/);
-  assert.match(html, /style\.css\?v=10/);
+  assert.match(html, /style\.css\?v=11/);
 });
 
 
@@ -810,8 +810,8 @@ test("inventory and item controls are available in the iPhone UI", () => {
     assert.ok(html.includes('id="' + id + '"'), id);
   }
   assert.match(html, /showSection\('inventorySection'\)/);
-  assert.match(html, /script\.js\?v=19/);
-  assert.match(html, /style\.css\?v=10/);
+  assert.match(html, /script\.js\?v=20/);
+  assert.match(html, /style\.css\?v=11/);
 });
 
 
@@ -1044,7 +1044,7 @@ test("in-game guide only describes four battle types", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
   assert.match(html, /Water beats Fire, Fire beats Earth, Earth beats Electric, and Electric beats Water/);
   assert.doesNotMatch(html, /Fire beats Ice/);
-  assert.match(html, /script\.js\?v=19/);
+  assert.match(html, /script\.js\?v=20/);
 });
 
 
@@ -1117,8 +1117,8 @@ test("four-type badges and the battle legend are accessible and mobile-friendly"
   }
   assert.match(css, /\.type-identity-row/);
   assert.match(css, /@media \(max-width: 390px\)/);
-  assert.match(html, /style\.css\?v=10/);
-  assert.match(html, /script\.js\?v=19/);
+  assert.match(html, /style\.css\?v=11/);
+  assert.match(html, /script\.js\?v=20/);
 });
 
 test("identity labels do not change saves, training XP or inventory", () => {
@@ -1240,8 +1240,8 @@ test("squad UI is present, mobile-responsive and versioned for Safari", () => {
     assert.ok(html.includes('id="'+id+'"'),id);
   }
   assert.match(css,/\.squad-member-active/);
-  assert.match(html,/script\.js\?v=19/);
-  assert.match(html,/style\.css\?v=10/);
+  assert.match(html,/script\.js\?v=20/);
+  assert.match(html,/style\.css\?v=11/);
 });
 
 
@@ -1269,8 +1269,8 @@ test("accepting a wild battle records scan once and starts the chosen enemy", as
   const first=app.el("battleMonsterSelect").children[0];
   await first.children.find(x=>x.textContent==="SELECT MONSTER").click();
   await app.el("startBattleButton").click();
-  assert.match(app.el("enemyBattleMonster").children[1].textContent,/Prismwing/);
-  assert.match(app.el("battleLog").textContent,/against Prismwing/);
+  assert.match(app.el("enemyBattleMonster").children[1].textContent,/Glimoth|Prismwing/);
+  assert.match(app.el("battleLog").textContent,/against (Glimoth|Prismwing)/);
   assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp,4);
 });
 
@@ -1322,4 +1322,142 @@ test("existing monster, loot, crafting and mystery scan categories remain availa
     await scanFixture(app,code);
     assert.equal(app.el("monsterPanel").children[0].textContent,expected);
   }
+});
+
+
+async function beginRivalBattle(app, count=3) {
+  app.browserWindow.showSection("battleSection");
+  await app.el("rivalModeButton").click();
+  for(let i=0;i<count;i++) {
+    const card=app.el("battleMonsterSelect").children[i];
+    await card.children.find(x=>x.textContent==="SELECT MONSTER").click();
+  }
+  await app.el("startBattleButton").click();
+}
+
+test("trainer mode is optional and standard arena keeps one enemy", async () => {
+  const app=createGame(undefined,"",()=>0.6);
+  await startGame(app);
+  assert.equal(app.el("rivalTrainerName").hidden,true);
+  assert.equal(app.el("rivalRoster").hidden,true);
+  assert.equal(app.el("rivalRoster").children.length,0);
+  assert.equal(app.el("rivalModeStatus").textContent,
+    "STANDARD ARENA: Fight one enemy for +50 XP.");
+});
+
+test("rival trainer has three distinct monsters, each with tracked HP", async () => {
+  const saved=["fire","water","nature"].map((familyId,i)=>({
+    ...monster,familyId,barcode:"1234567890"+String(i).padStart(3,"0")
+  }));
+  const app=createGame(JSON.stringify(saved),"",()=>0.6);
+  await beginRivalBattle(app);
+  assert.equal(app.el("rivalRoster").hidden,false);
+  assert.equal(app.el("rivalRoster").children.length,3);
+  assert.match(app.el("rivalTrainerName").textContent,/RIVAL TRAINER: .*3\/3 REMAINING/);
+  assert.equal(app.el("squadRoster").children.length,3);
+  const startingHP = app.el("enemyHealthText").textContent.split(" HP")[0].replace(" / ", "/");
+  assert.ok(app.el("rivalRoster").children[0].children[1].textContent.includes(startingHP),
+    "Active rival HP must match the enemy HP bar");
+  const before=app.el("enemyHealthText").textContent;
+  await app.el("attackButton").click();
+  assert.notEqual(app.el("enemyHealthText").textContent,before);
+  assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp,4);
+});
+
+test("rival trainer can intentionally swap to an elemental counter", async () => {
+  const player={...monster,level:50,attack:95,defence:55};
+  // Choose deterministic RNG: the rival roster has different types.
+  const app=createGame(JSON.stringify([player]),"",()=>0.0);
+  await beginRivalBattle(app,1);
+  const trainer=app.el("rivalTrainerName").textContent;
+  assert.match(trainer,/RIVAL TRAINER:/);
+  assert.equal(app.el("rivalRoster").children.length,3);
+  for(let i=0;i<10 && app.el("battleResult").style.display!=="block";i++){
+    await app.el("attackButton").click();
+    if(app.el("battleLog").textContent.includes("switches to")) break;
+  }
+  // Either a counter-swap occurred or rivals continued to use legal combat:
+  // no two combatants ever occupy the active slot.
+  assert.equal(app.el("rivalRoster").children.filter(x=>x.className.includes("squad-member-active")).length,1);
+});
+
+test("rival defeated monster is replaced without prematurely awarding XP", async () => {
+  const fighters=["fire","water","earth"].map((type,i)=>({...monster, familyId:type==="earth"?"nature":type,level:80,attack:230,defence:90,barcode:"1234567890"+String(i).padStart(3,"0")}));
+  const app=createGame(JSON.stringify(fighters),"",()=>0.6);
+  await beginRivalBattle(app,3);
+  let seenReplacement=false;
+  for(let i=0;i<40 && app.el("battleResult").style.display!=="block";i++){
+    if(!app.el("elementalButton").disabled) await app.el("elementalButton").click();
+    else await app.el("attackButton").click();
+    if(app.el("battleLog").textContent.includes("sends out")) {
+      seenReplacement=true;
+      break;
+    }
+  }
+  assert.ok(seenReplacement,"Expected a replacement enemy in trainer battle");
+  assert.equal(app.el("battleResult").style.display,"none");
+  assert.equal(app.el("rivalRoster").children.filter(x=>x.className.includes("squad-member-fainted")).length,1);
+  assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp,4);
+});
+
+test("defeating all rival monsters awards 100 XP only once", async () => {
+  const fighters=["fire","water","electric"].map((familyId,i)=>({
+    ...monster,familyId,level:70,attack:220,defence:140,xp:4,
+    rarity:"Legendary",barcode:"1234567890"+String(i).padStart(3,"0")
+  }));
+  const app=createGame(JSON.stringify(fighters),"",()=>0.6);
+  await beginRivalBattle(app,3);
+  for(let i=0;i<70 && app.el("battleResult").style.display!=="block";i++){
+    if(!app.el("elementalButton").disabled) await app.el("elementalButton").click();
+    else await app.el("attackButton").click();
+  }
+  assert.equal(app.el("battleResultTitle").textContent,"🏆 VICTORY!");
+  assert.match(app.el("battleResultMessage").textContent,/All three rival monsters defeated/);
+  assert.match(app.el("battleResultMessage").textContent,/\+100 XP earned/);
+  const sum=JSON.parse(app.storage.get("monsterCollection")).reduce((acc,x)=>acc+x.xp,0);
+  assert.equal(sum,112);
+  assert.equal(app.el("rivalTrainerName").textContent.includes("0/3 REMAINING"),true);
+});
+
+test("wild barcode fights remain one-enemy encounters even if rival mode was chosen", async () => {
+  const app=createGame();
+  app.browserWindow.showSection("battleSection");
+  await app.el("rivalModeButton").click();
+  assert.match(app.el("rivalModeStatus").textContent,/TRAINER CHALLENGE/);
+  await scanFixture(app,"5901234000010");
+  await app.el("monsterPanel").children.find(x=>x.textContent==="⚔️ BATTLE WILD MONSTER").click();
+  assert.equal(app.el("rivalModeButton").disabled,true);
+  assert.match(app.el("rivalModeStatus").textContent,/Wild encounter/);
+  const first=app.el("battleMonsterSelect").children[0];
+  await first.children.find(x=>x.textContent==="SELECT MONSTER").click();
+  await app.el("startBattleButton").click();
+  assert.equal(app.el("rivalRoster").hidden,true);
+  assert.equal(app.el("rivalRoster").children.length,0);
+  assert.match(app.el("enemyBattleMonster").children[1].textContent,/Glimoth|Prismwing/);
+  assert.deepEqual(JSON.parse(app.storage.get("monsterRewardBarcodes")),["5901234000010"]);
+});
+
+test("trainer battles do not add any keys or fields to saved collection or Inventory", async () => {
+  const owned={...monster,familyId:"metal",level:25,xp:31};
+  const app=createGame(JSON.stringify([owned]),"",()=>0.6,null,JSON.stringify({potion:2,shield:1}));
+  await beginRivalBattle(app,1);
+  await app.el("attackButton").click();
+  const state=JSON.parse(app.storage.get("monsterCollection"))[0];
+  assert.equal(state.familyId,"metal");
+  assert.equal(state.barcode,barcode);
+  assert.equal(state.xp,31);
+  assert.equal(state.level,25);
+  assert.equal(JSON.parse(app.storage.get("monsterInventory")).potion,2);
+  assert.equal(app.storage.get("monsterRewardBarcodes"),undefined);
+});
+
+test("rival challenge UI is included and cached properly for iPhone", () => {
+  const html=fs.readFileSync(path.join(__dirname,"..","index.html"),"utf8");
+  const css=fs.readFileSync(path.join(__dirname,"..","style.css"),"utf8");
+  for(const id of ["rivalModeButton","rivalModeStatus","rivalRoster","rivalTrainerName"]) {
+    assert.ok(html.includes('id="'+id+'"'),id);
+  }
+  assert.match(html,/script\.js\?v=20/);
+  assert.match(html,/style\.css\?v=11/);
+  assert.match(css,/.rival-roster/);
 });

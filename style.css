@@ -1167,3 +1167,47 @@ button.secondary {
   font-size: 12px;
   min-height: 46px;
 }
+
+/* Rival trainers: explicit game mode and enemy roster */
+.trainer-mode-chooser {
+  padding: 12px;
+  border: 1px solid #506080;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #18253e, #10192d);
+  margin: 12px 0 16px;
+  text-align: center;
+}
+#rivalModeButton {
+  width: min(100%, 390px);
+  background: linear-gradient(135deg, #9a3412, #be185d);
+  font-size: 12px;
+  line-height: 1.45;
+}
+#rivalModeButton:disabled { opacity: .45; }
+#rivalModeStatus {
+  color: #d5e1f0;
+  font-size: 12px;
+  line-height: 1.55;
+  margin: 7px auto 0;
+}
+.rival-trainer-header {
+  color: #fda4af;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .4px;
+  text-align: center;
+  margin: 12px auto 8px;
+}
+.rival-trainer-header[hidden],
+.rival-roster[hidden] { display: none; }
+.rival-roster .squad-member-active {
+  border-color: #fb7185;
+  box-shadow: 0 0 9px #fb718520;
+}
+.rival-roster .squad-member-active::after {
+  content: "ACTIVE";
+  color: #fecdd3;
+}
+.rival-roster {
+  margin: 0 0 12px;
+}
