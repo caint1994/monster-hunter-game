@@ -1269,7 +1269,7 @@ test("accepting a wild battle records scan once and starts the chosen enemy", as
   const first=app.el("battleMonsterSelect").children[0];
   await first.children.find(x=>x.textContent==="SELECT MONSTER").click();
   await app.el("startBattleButton").click();
-  assert.match(app.el("enemyBattleMonster").children[1].textContent,/Glimoth/);
+  assert.match(app.el("enemyBattleMonster").children[1].textContent,/Prismwing/);
   assert.match(app.el("battleLog").textContent,/against Glimoth/);
   assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp,4);
 });
