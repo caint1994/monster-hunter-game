@@ -567,3 +567,83 @@ test("all configured monster artwork filenames exist with exact case", () => {
       "Configured artwork file is missing: " + filename);
   }
 });
+
+
+test("collection search matches name, element and barcode without changing saved data", () => {
+  const other = {
+    ...monster, barcode: "4006381333931", familyId: "water",
+    rarity: "Rare", level: 28
+  };
+  const app = createGame(JSON.stringify([monster, other]));
+  const before = app.storage.get("monsterCollection");
+
+  assert.equal(app.el("collectionList").children.length, 2);
+  const search = app.el("collectionSearch");
+  search.value = "tide";
+  for (const fn of search.listeners.input) fn();
+  assert.equal(app.el("collectionList").children.length, 1);
+  assert.equal(app.el("collectionList").children[0].children[1].textContent, "Abyssalord");
+  assert.equal(app.el("collectionMatchCount").textContent, "Showing 1 of 2 monsters");
+
+  search.value = "water";
+  for (const fn of search.listeners.input) fn();
+  assert.equal(app.el("collectionList").children.length, 1);
+
+  search.value = "4006381333931";
+  for (const fn of search.listeners.input) fn();
+  assert.equal(app.el("collectionList").children.length, 1);
+
+  search.value = "";
+  for (const fn of search.listeners.input) fn();
+  assert.equal(app.el("collectionList").children.length, 2);
+  assert.equal(app.storage.get("monsterCollection"), before);
+  assert.equal(app.writes.length, 0);
+});
+
+test("collection rarity filter and sorting do not change the saved monster order", () => {
+  const rare = { ...monster, barcode: "4006381333931", familyId: "water", rarity: "Rare", level: 25 };
+  const legendary = { ...monster, barcode: "5012345678900", familyId: "electric", rarity: "Legendary", level: 3 };
+  const app = createGame(JSON.stringify([monster, rare, legendary]));
+  const before = app.storage.get("monsterCollection");
+
+  const filter = app.el("collectionRarityFilter");
+  filter.value = "Legendary";
+  for (const fn of filter.listeners.change) fn();
+  assert.equal(app.el("collectionList").children.length, 1);
+  assert.equal(app.el("collectionList").children[0].children[1].textContent, "Voltbit");
+  assert.equal(app.el("collectionCount").textContent, 3);
+
+  filter.value = "all";
+  for (const fn of filter.listeners.change) fn();
+  const sort = app.el("collectionSort");
+  sort.value = "level";
+  for (const fn of sort.listeners.change) fn();
+  assert.equal(app.el("collectionList").children[0].children[1].textContent, "Abyssalord");
+  sort.value = "rarity";
+  for (const fn of sort.listeners.change) fn();
+  assert.equal(app.el("collectionList").children[0].children[1].textContent, "Voltbit");
+  sort.value = "recent";
+  for (const fn of sort.listeners.change) fn();
+  assert.equal(app.el("collectionList").children[0].children[1].textContent, "Voltbit");
+  assert.equal(app.storage.get("monsterCollection"), before);
+  assert.equal(app.writes.length, 0);
+});
+
+test("search empty state keeps the saved collection intact", () => {
+  const app = createGame();
+  const search = app.el("collectionSearch");
+  search.value = "nothing-will-match";
+  for (const fn of search.listeners.input) fn();
+  assert.equal(app.el("collectionList").children.length, 1);
+  assert.equal(app.el("collectionList").children[0].className, "collection-empty-state");
+  assert.match(app.el("collectionList").children[0].textContent, /No monsters match/);
+  assert.equal(app.el("collectionCount").textContent, 1);
+  assert.equal(app.writes.length, 0);
+});
+
+test("new collection search controls exist in HTML", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  for (const id of ["collectionSearch", "collectionRarityFilter", "collectionSort", "collectionMatchCount"]) {
+    assert.ok(html.includes('id="' + id + '"'), "Missing collection control: " + id);
+  }
+});
