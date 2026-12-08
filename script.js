@@ -39,6 +39,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const collectionRarityFilter = document.getElementById("collectionRarityFilter");
   const collectionSort = document.getElementById("collectionSort");
   const collectionMatchCount = document.getElementById("collectionMatchCount");
+  const collectionNotice = document.getElementById("collectionNotice");
   const storageWarning = document.getElementById("storageWarning");
   const battleMonsterSelect = document.getElementById("battleMonsterSelect");
   const startBattleButton = document.getElementById("startBattleButton");
@@ -445,6 +446,22 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  function showCollectionNotice(message) {
+    collectionNotice.textContent = message;
+    collectionNotice.hidden = !message;
+  }
+
+  function progressMessage(monster, previousLevel, previousName, reward) {
+    const details = [];
+    if (monster.level > previousLevel) {
+      details.push("LEVEL UP! Now Level " + monster.level + "!");
+    }
+    if (monster.name !== previousName) {
+      details.push(previousName + " evolved into " + monster.name + "!");
+    }
+    return monster.name + " earned +" + reward + " XP. " + details.join(" ");
+  }
+
   function renderCollection() {
     collectionCount.textContent = collection.length;
     collectionList.replaceChildren();
@@ -547,8 +564,12 @@ document.addEventListener("DOMContentLoaded", () => {
       trainButton.disabled = monster.level >= 100;
 
       trainButton.addEventListener("click", () => {
-        addXP(monster, 20);
-        statusText.textContent = `${monster.name} received 20 XP!`;
+        const previousLevel = monster.level;
+        const previousName = monster.name;
+        const saved = addXP(monster, 20);
+        showCollectionNotice(saved
+          ? progressMessage(monster, previousLevel, previousName, 20)
+          : "Progress could not be saved. Export a collection backup before leaving.");
       });
 
       card.append(
@@ -957,6 +978,8 @@ function applyPlayerAttack(damage, action, skipCounterattack = false, bonus = ""
 
   if (currentBattle.enemyHP <= 0) {
     const canEarnXP = currentBattle.player.level < 100;
+    const previousLevel = currentBattle.player.level;
+    const previousName = currentBattle.player.name;
     const saved = canEarnXP ? addXP(currentBattle.player, 50) : true;
     renderArenaMonster(playerBattleMonster, currentBattle.player);
 
@@ -965,7 +988,14 @@ function applyPlayerAttack(damage, action, skipCounterattack = false, bonus = ""
     const reward = !canEarnXP
       ? "MAX LEVEL — no additional XP."
       : saved ? "+50 XP earned!" : "50 XP earned, but could not be saved. Export a backup!";
-    finishBattle(true, currentBattle.player.name + " wins! " + reward);
+    let progress = "";
+    if (canEarnXP && saved && currentBattle.player.level > previousLevel) {
+      progress = " LEVEL UP! Now Level " + currentBattle.player.level + "!";
+    }
+    if (canEarnXP && saved && currentBattle.player.name !== previousName) {
+      progress += " " + previousName + " evolved into " + currentBattle.player.name + "!";
+    }
+    finishBattle(true, currentBattle.player.name + " wins! " + reward + progress);
     return;
   }
 
