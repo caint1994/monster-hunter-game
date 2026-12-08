@@ -1,0 +1,248 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const vm = require("node:vm");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const script = fs.readFileSync(path.join(__dirname, "..", "script.js"), "utf8");
+const barcode = "5901234123457";
+const monster = {
+  barcode, familyId: "fire", level: 9, xp: 4,
+  attack: 26, defence: 18, rarity: "Common"
+};
+
+function createGame(saved = JSON.stringify([monster])) {
+  const storage = new Map();
+  if (saved !== null) storage.set("monsterCollection", saved);
+  const writes = [];
+  const messages = [];
+  const scanners = [];
+  const shares = [];
+  const elements = new Map();
+
+  class Element {
+    constructor(id = "") {
+      this.id = id;
+      this.style = {};
+      this.children = [];
+      this.listeners = {};
+      this.textContent = "";
+      this.hidden = true;
+      this.disabled = false;
+      this.value = "";
+      this.files = [];
+      this.classList = { add() {}, remove() {} };
+    }
+    addEventListener(type, callback) {
+      (this.listeners[type] ||= []).push(callback);
+    }
+    async click() {
+      for (const callback of this.listeners.click || []) {
+        await callback();
+      }
+    }
+    append(...children) { this.children.push(...children); }
+    appendChild(child) { this.children.push(child); return child; }
+    replaceChildren(...children) { this.children = children; }
+    remove() {}
+    replaceWith() {}
+    scrollIntoView() {}
+  }
+
+  const el = id => {
+    if (!elements.has(id)) elements.set(id, new Element(id));
+    return elements.get(id);
+  };
+  const doc = {
+    hidden: false,
+    listeners: {},
+    body: new Element("body"),
+    getElementById: el,
+    createElement: tag => new Element(tag),
+    querySelector: selector => el(selector),
+    querySelectorAll: () => [],
+    addEventListener(type, callback) {
+      (this.listeners[type] ||= []).push(callback);
+    }
+  };
+  const browserWindow = {
+    listeners: {},
+    addEventListener(type, callback) {
+      (this.listeners[type] ||= []).push(callback);
+    }
+  };
+  const localStorage = {
+    failWrites: false,
+    getItem(key) { return storage.has(key) ? storage.get(key) : null; },
+    setItem(key, value) {
+      if (this.failWrites) throw new Error("Storage unavailable");
+      storage.set(key, String(value));
+      writes.push(key);
+    }
+  };
+  class BackupFile {
+    constructor(parts, name, options) {
+      this.data = parts.join("");
+      this.name = name;
+      this.size = this.data.length;
+      this.type = options.type;
+    }
+  }
+  class Scanner {
+    constructor() { scanners.push(this); }
+    async start(_camera, _options, callback) {
+      this.callback = callback;
+      this.started = true;
+    }
+    async stop() { this.stopped = true; }
+    async clear() { this.cleared = true; }
+  }
+  const mock = {
+    document: doc,
+    window: browserWindow,
+    localStorage,
+    navigator: {
+      canShare: () => true,
+      async share(value) { shares.push(value); }
+    },
+    File: BackupFile,
+    URL: { createObjectURL: () => "/blob", revokeObjectURL() {} },
+    Html5Qrcode: Scanner,
+    Html5QrcodeSupportedFormats: { EAN_13: 1 },
+    alert: message => messages.push(String(message)),
+    confirm: () => true,
+    console: { error() {}, warn() {}, log() {} },
+    setTimeout() {}
+  };
+
+  vm.runInNewContext(script, mock, { filename: "script.js" });
+  for (const callback of doc.listeners.DOMContentLoaded || []) callback();
+  const restore = async data => {
+    el("restoreCollectionInput").files = [{
+      size: JSON.stringify(data).length,
+      text: async () => JSON.stringify(data)
+    }];
+    for (const callback of el("restoreCollectionInput").listeners.change || []) {
+      await callback();
+    }
+  };
+  return {
+    el, doc, browserWindow, localStorage, storage, writes,
+    messages, scanners, shares, restore
+  };
+}
+
+test("loads existing monsters without rewriting storage", () => {
+  const app = createGame();
+  assert.equal(app.el("collectionCount").textContent, 1);
+  assert.equal(app.writes.length, 0);
+  assert.equal(app.storage.get("monsterCollection"), JSON.stringify([monster]));
+});
+
+test("backup uses the share feature and includes saved monsters", async () => {
+  const app = createGame();
+  await app.el("backupCollectionButton").click();
+  assert.equal(app.shares.length, 1);
+  const file = app.shares[0].files[0];
+  assert.equal(file.name, "monster-hunter-backup.json");
+  assert.equal(JSON.parse(file.data)[0].barcode, barcode);
+});
+
+test("unreadable saved data is preserved rather than erased", async () => {
+  const app = createGame("{broken");
+  assert.equal(app.el("collectionCount").textContent, 0);
+  assert.equal(app.el("storageWarning").hidden, false);
+  assert.equal(app.storage.get("monsterCollection"), "{broken");
+  assert.equal(app.writes.length, 0);
+  await app.el("backupCollectionButton").click();
+  assert.match(app.messages.at(-1), /cannot be read/i);
+  await app.el("startButton").click();
+  assert.equal(app.scanners.length, 0);
+});
+
+test("valid restore preserves previous raw data even if it is damaged", async () => {
+  const app = createGame("{broken");
+  const restored = { ...monster, level: 12, xp: 19 };
+  await app.restore([restored]);
+  assert.equal(app.storage.get("monsterCollectionPrevious"), "{broken");
+  assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, 19);
+  assert.equal(app.el("storageWarning").hidden, true);
+  assert.equal(app.el("collectionCount").textContent, 1);
+  assert.match(app.messages.at(-1), /restored successfully/i);
+});
+
+test("duplicate and invalid barcodes are rejected before restoration", async () => {
+  const app = createGame();
+  const before = app.storage.get("monsterCollection");
+  await app.restore([{ ...monster }, { ...monster }]);
+  assert.equal(app.storage.get("monsterCollection"), before);
+  assert.match(app.messages.at(-1), /Invalid backup/i);
+  await app.restore([{ ...monster, barcode: "INVALID" }]);
+  assert.equal(app.storage.get("monsterCollection"), before);
+});
+
+test("restoration storage failure does not discard existing collection", async () => {
+  const app = createGame();
+  const before = app.storage.get("monsterCollection");
+  app.localStorage.failWrites = true;
+  await app.restore([{ ...monster, level: 15 }]);
+  assert.equal(app.storage.get("monsterCollection"), before);
+  assert.match(app.messages.at(-1), /Could not save/i);
+});
+
+test("view details works from the collection tab", async () => {
+  const app = createGame();
+  app.browserWindow.showSection("collectionSection");
+  assert.equal(app.el("monsterPanel").style.display, "none");
+  const card = app.el("collectionList").children[0];
+  const button = card.children.find(item => item.textContent === "VIEW DETAILS");
+  await button.click();
+  assert.equal(app.el("monsterPanel").style.display, "block");
+  const close = app.el("monsterPanel").children.find(item => item.textContent === "CLOSE DETAILS");
+  await close.click();
+  assert.equal(app.el("monsterPanel").style.display, "none");
+});
+
+test("a barcode scan awards duplicate XP only once", async () => {
+  const app = createGame();
+  app.browserWindow.showSection("scannerSection");
+  await app.el("startButton").click();
+  const scanner = app.scanners[0];
+  await scanner.callback(barcode);
+  await scanner.callback(barcode);
+  assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, 14);
+  assert.equal(scanner.stopped, true);
+  assert.equal(scanner.cleared, true);
+});
+
+test("navigating away stops camera and ignores a late barcode", async () => {
+  const app = createGame();
+  app.browserWindow.showSection("scannerSection");
+  await app.el("startButton").click();
+  const scanner = app.scanners[0];
+  app.browserWindow.showSection("collectionSection");
+  await scanner.callback(barcode);
+  assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, 4);
+  assert.equal(scanner.stopped, true);
+});
+
+test("victory awards XP once and new battles reset health colours", async () => {
+  const fighter = { ...monster, attack: 200, defence: 60 };
+  const app = createGame(JSON.stringify([fighter]));
+  app.browserWindow.showSection("battleSection");
+  let select = app.el("battleMonsterSelect").children[0].children
+    .find(item => item.textContent === "SELECT MONSTER");
+  await select.click();
+  await app.el("startBattleButton").click();
+  await app.el("attackButton").click();
+  await app.el("attackButton").click();
+  assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, 54);
+  app.browserWindow.showSection("battleSection");
+  select = app.el("battleMonsterSelect").children[0].children
+    .find(item => item.textContent === "SELECT MONSTER");
+  await select.click();
+  await app.el("startBattleButton").click();
+  assert.equal(app.el("playerHealthBar").style.background, "#22c55e");
+  assert.equal(app.el("enemyHealthBar").style.background, "#22c55e");
+});

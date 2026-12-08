@@ -390,3 +390,31 @@ button.secondary {
 #enemyBattleMonster > div {
   min-height: 120px;
 }
+
+/* Backup controls and visible offline-save warnings */
+.collection-backup {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+
+.collection-backup button {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.storage-warning {
+  padding: 12px;
+  margin: 12px 0;
+  border: 1px solid #f59e0b;
+  border-radius: 10px;
+  background: #422006;
+  color: #ffedd5;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.storage-warning[hidden] {
+  display: none;
+}
