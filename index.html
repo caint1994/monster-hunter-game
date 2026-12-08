@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Monster Hunter</title>
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
   <main class="game">
@@ -81,6 +81,37 @@
 </div>
       <p class="backup-hint">Recovery becomes available after restoring a collection backup.</p>
       <p id="storageWarning" class="storage-warning" role="alert" hidden></p>
+      <div class="collection-tools" role="search" aria-label="Search your monster collection">
+        <div class="collection-tool">
+          <label for="collectionSearch">FIND A MONSTER</label>
+          <input type="search" id="collectionSearch" autocomplete="off"
+            placeholder="Name, element or barcode">
+        </div>
+        <div class="collection-tool-row">
+          <div class="collection-tool">
+            <label for="collectionRarityFilter">RARITY</label>
+            <select id="collectionRarityFilter">
+              <option value="all">All rarities</option>
+              <option value="Common">Common</option>
+              <option value="Uncommon">Uncommon</option>
+              <option value="Rare">Rare</option>
+              <option value="Epic">Epic</option>
+              <option value="Legendary">Legendary</option>
+            </select>
+          </div>
+          <div class="collection-tool">
+            <label for="collectionSort">SORT BY</label>
+            <select id="collectionSort">
+              <option value="original">Collection order</option>
+              <option value="recent">Recently collected</option>
+              <option value="level">Highest level</option>
+              <option value="rarity">Rarest first</option>
+              <option value="name">Name A–Z</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <p id="collectionMatchCount" class="collection-match-count" role="status" aria-live="polite"></p>
       <div id="collectionList" class="monster-grid"></div>
     </section>
    
@@ -143,6 +174,6 @@
   </main>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="script.js?v=12"></script>
+<script src="script.js?v=13"></script>
 </body>
 </html>
