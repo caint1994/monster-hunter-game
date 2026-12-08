@@ -12,7 +12,7 @@ A free, browser-based monster-collecting prototype. Scan an EAN-13 barcode using
 4. In **COLLECTION**, inspect monsters, train for +20 XP or download a collection backup.
 5. In **BATTLE**, choose a collected monster, then Attack or Defend. Victories give +50 XP (unless already level 100).
 
-Monster evolution happens at level 10 and again at level 25. Special abilities unlock at level 50 but their effects have not yet been implemented. The maximum level is 100.
+Monster evolution happens at level 10 and again at level 25. At level 50, monsters unlock an elemental special move usable once per battle. The maximum level is 100.
 
 ## IMPORTANT: Saving your collection
 
@@ -20,6 +20,7 @@ Monster data is saved locally in each browser using the `monsterCollection` loca
 
 - Use **BACKUP COLLECTION** to export a JSON file; on iPhone choose **Save to Files** from the share sheet.
 - Use **RESTORE COLLECTION** to import a backup after checking the confirmation.
+- If you restore the wrong file, use **RECOVER PREVIOUS COLLECTION** to recover the collection saved before your most recent restore. This becomes available only after a restore. Export a fresh backup first if you also want to keep the new collection.
 - Your progress does **not** automatically sync between devices.
 - Do **not** clear Safari website data without saving a collection backup first.
 - A GitHub source-code ZIP does **not** contain your collection or XP.
