@@ -1808,14 +1808,28 @@ function rivalSwitchCandidate() {
   const now = currentBattle.activeRivalIndex;
   const active = currentBattle.rivalSquad[now];
   if (!active || active.hp <= 0) return -1;
-  // Don't waste a free swap: only consider switching when outmatched,
+  // Don't waste a turn swapping: only consider switching when outmatched,
   // at least one teammate counters the current player, and the rival
   // has a substantial amount of remaining health.
-  if (elementMultiplier(currentBattle.player.familyId, active.monster.familyId) <= 1 ||
-      active.hp < active.maxHP * 0.35) return -1;
-  return currentBattle.rivalSquad.findIndex((candidate, index) =>
-    index !== now && candidate.hp > 0 &&
-    elementMultiplier(candidate.monster.familyId, currentBattle.player.familyId) > 1);
+  if (currentBattle.turn - (currentBattle.lastRivalSwitch || 0) < 3) return -1;
+  const player=currentBattle.player;
+  const score=(member,hp,signal)=>{
+    const role=getRole(member.monster);
+    return 2*elementMultiplier(member.monster.familyId,player.familyId)
+      -elementMultiplier(player.familyId,member.monster.familyId)
+      +0.6*hp/member.maxHP
+      +(role==="tank"&&currentBattle.playerSignal>=35?0.35:0)
+      +(role==="disruptor"&&currentBattle.playerSignal>=55&&signal>=40?0.45:0)
+      +(role==="attacker"&&currentBattle.playerHP<currentBattle.playerMaxHP*0.25?0.3:0);
+  };
+  const baseline=score(active,currentBattle.enemyHP,currentBattle.enemySignal);
+  let best=-1, bestScore=baseline+0.45;
+  currentBattle.rivalSquad.forEach((member,index)=>{
+    if(index===now||member.hp<=0||member.boss)return;
+    const value=score(member,member.hp,member.signal);
+    if(value>bestScore){best=index;bestScore=value;}
+  });
+  return best;
 }
 
 function elementMultiplier(attackerFamily, defenderFamily) {
@@ -2096,9 +2110,10 @@ function enemyAttack(previousAction = "") {
     const candidate = rivalSwitchCandidate();
     if (candidate >= 0 && Math.random() < 0.65) {
       activateRivalMember(candidate);
+      currentBattle.lastRivalSwitch=currentBattle.turn;
       battleLog.textContent = "TURN " + currentBattle.turn + ": " +
         previousAction + " " + currentBattle.rivalName +
-        " switches to " + currentBattle.enemy.name + " to counter your type!";
+        " switches to " + currentBattle.enemy.name + " for a better tactical matchup!";
       return;
     }
   }
@@ -2116,6 +2131,37 @@ function enemyAttack(previousAction = "") {
   // randomly skipping turns. The visible Signal meter helps players plan.
   const aboutToBeHit = currentBattle.playerSignal >= ELEMENTAL_COST ||
     (player.level >= 50 && !currentBattle.specialUsed);
+  const role=getRole(enemy);
+  const roleReady=currentBattle.enemySignal>=40 &&
+    currentBattle.turn-(currentBattle.lastEnemyRoleTurn||-3)>=3;
+  const lethal=normalDamage>=currentBattle.playerHP && !playerIsDefending;
+  if(roleReady&&!lethal&&!bossAwakened&&!canBreakGuard){
+    let roleMessage="";
+    if(role==="tank"&&aboutToBeHit&&!currentBattle.enemyGuard&&currentBattle.enemyHP<currentBattle.enemyMaxHP*0.7){
+      currentBattle.enemyGuard=true;
+      battleEffect("enemy",null,"guard");
+      roleMessage="uses Fortify and braces for your next attack!";
+    } else if(role==="support"){
+      const roster=currentBattle.rivalSquad;
+      const missing=roster?roster.reduce((sum,m,i)=>sum+(i===currentBattle.activeRivalIndex?currentBattle.enemyMaxHP-currentBattle.enemyHP:m.hp>0?m.maxHP-m.hp:0),0):currentBattle.enemyMaxHP-currentBattle.enemyHP;
+      if(missing>=currentBattle.enemyMaxHP*0.35){
+        if(roster){
+          saveActiveRivalState();
+          roster.forEach(m=>{if(m.hp>0)m.hp=Math.min(m.maxHP,m.hp+Math.ceil(m.maxHP*0.15));});
+          currentBattle.enemyHP=roster[currentBattle.activeRivalIndex].hp;
+        }else currentBattle.enemyHP=Math.min(currentBattle.enemyMaxHP,currentBattle.enemyHP+Math.ceil(currentBattle.enemyMaxHP*0.15));
+        updateBattleHealth();
+        roleMessage="uses Team Heal to restore health to surviving allies!";
+      }
+    }
+    if(roleMessage){
+      currentBattle.enemySignal-=40;
+      currentBattle.lastEnemyRoleTurn=currentBattle.turn;
+      battleLog.textContent="TURN "+currentBattle.turn+": "+previousAction+" "+enemy.name+" "+roleMessage;
+      updateBattleSignals();
+      return;
+    }
+  }
   const shouldGuard = currentBattle.turn > 1 &&
     currentBattle.enemyHP < currentBattle.enemyMaxHP * 0.47 &&
     aboutToBeHit && !currentBattle.enemyGuard &&
@@ -2150,6 +2196,17 @@ function enemyAttack(previousAction = "") {
     damage = getMoveDamage(enemy, player, 1.55, false, true);
     breakingGuard = true;
     action = enemy.name + " uses RIFT BREAKER against your guard for ";
+  } else if (roleReady && role==="disruptor" && currentBattle.playerSignal>=55 && !playerIsDefending) {
+    currentBattle.enemySignal-=40;
+    currentBattle.playerSignal=Math.max(0,currentBattle.playerSignal-35);
+    currentBattle.lastEnemyRoleTurn=currentBattle.turn;
+    damage=getMoveDamage(enemy,player,0.85);
+    action=enemy.name+" uses SIGNAL JAM (drains 35 Signal) for ";
+  } else if (roleReady && role==="attacker" && !playerIsDefending && (elementalDamage<=normalDamage*1.15 || currentBattle.playerHP<=normalDamage*1.5)) {
+    currentBattle.enemySignal-=40;
+    currentBattle.lastEnemyRoleTurn=currentBattle.turn;
+    damage=Math.ceil(normalDamage*1.45);
+    action=enemy.name+" uses POWER STRIKE for ";
   } else if (canUseElemental && !playerIsDefending &&
       (elementalDamage > normalDamage * 1.1 || Math.random() < 0.65)) {
     currentBattle.enemySignal -= ELEMENTAL_COST;
