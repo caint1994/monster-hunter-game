@@ -849,8 +849,13 @@ button.secondary {
   max-width: 115px;
   flex-basis: 115px;
 }
+/* Individual artwork can have a height cap, but the two-row sprite
+   sheets need their natural scaled height to crop one monster per card. */
 .bestiary-form img {
   max-height: 100px;
+}
+.bestiary-form .monster-sprite-crop img {
+  max-height: none;
 }
 .bestiary-silhouette {
   display: flex;
