@@ -35,6 +35,10 @@ document.addEventListener("DOMContentLoaded", () => {
   const monsterPanel = document.getElementById("monsterPanel");
   const collectionCount = document.getElementById("collectionCount");
   const collectionList = document.getElementById("collectionList");
+  const collectionSearch = document.getElementById("collectionSearch");
+  const collectionRarityFilter = document.getElementById("collectionRarityFilter");
+  const collectionSort = document.getElementById("collectionSort");
+  const collectionMatchCount = document.getElementById("collectionMatchCount");
   const storageWarning = document.getElementById("storageWarning");
   const battleMonsterSelect = document.getElementById("battleMonsterSelect");
   const startBattleButton = document.getElementById("startBattleButton");
@@ -456,7 +460,49 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("legendaryCount").textContent =
       collection.filter(m => m.rarity === "Legendary").length;
 
-    collection.forEach(monster => {
+    // Filters only affect what is displayed, never the saved monster order.
+    const search = (collectionSearch.value || "").trim().toLocaleLowerCase();
+    const selectedRarity = collectionRarityFilter.value || "all";
+    const sortMode = collectionSort.value || "original";
+    const rarityRank = {
+      Common: 0, Uncommon: 1, Rare: 2, Epic: 3, Legendary: 4
+    };
+
+    const visibleMonsters = collection.map((monster, index) => ({ monster, index }))
+      .filter(({ monster }) => {
+        const matchingRarity =
+          selectedRarity === "all" || monster.rarity === selectedRarity;
+        const matchingSearch = !search || [
+          monster.name, monster.element, monster.barcode, monster.rarity
+        ].some(field => String(field || "").toLocaleLowerCase().includes(search));
+        return matchingRarity && matchingSearch;
+      });
+
+    visibleMonsters.sort((a, b) => {
+      switch (sortMode) {
+        case "recent": return b.index - a.index;
+        case "level": return b.monster.level - a.monster.level || a.index - b.index;
+        case "rarity": return (rarityRank[b.monster.rarity] || 0) -
+          (rarityRank[a.monster.rarity] || 0) || a.index - b.index;
+        case "name": return a.monster.name.localeCompare(b.monster.name) ||
+          a.index - b.index;
+        default: return a.index - b.index;
+      }
+    });
+
+    collectionMatchCount.textContent =
+      "Showing " + visibleMonsters.length + " of " + collection.length + " monsters";
+
+    if (visibleMonsters.length === 0) {
+      const empty = document.createElement("p");
+      empty.className = "collection-empty-state";
+      empty.textContent = collection.length === 0
+        ? "No monsters collected yet. Visit the scanner to discover your first monster!"
+        : "No monsters match your search. Try a different name or rarity.";
+      collectionList.appendChild(empty);
+    }
+
+    visibleMonsters.forEach(({ monster }) => {
       updateMonsterForm(monster);
 
       const card = document.createElement("div");
@@ -1181,6 +1227,10 @@ recoverButton.addEventListener("click", () => {
 });
 
 updateRecoveryAvailability();
+collectionSearch.addEventListener("input", renderCollection);
+collectionRarityFilter.addEventListener("change", renderCollection);
+collectionSort.addEventListener("change", renderCollection);
+
 startButton.addEventListener("click", startScanner);
 stopButton.addEventListener("click", () => stopScanner());
 document.addEventListener("visibilitychange", () => {
