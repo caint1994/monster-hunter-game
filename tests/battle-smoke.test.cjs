@@ -12,12 +12,13 @@ const monster = {
   attack: 26, defence: 18, rarity: "Common"
 };
 
-function createGame(saved = JSON.stringify([monster]), search = "", random = null, dex = null, loot = null, claimed = null) {
+function createGame(saved = JSON.stringify([monster]), search = "", random = null, dex = null, loot = null, claimed = null, regionProgress = null) {
   const storage = new Map();
   if (saved !== null) storage.set("monsterCollection", saved);
   if (dex !== null) storage.set("monsterBestiary", dex);
   if (loot !== null) storage.set("monsterInventory", loot);
   if (claimed !== null) storage.set("monsterRewardBarcodes", claimed);
+  if (regionProgress !== null) storage.set("monsterRegionProgress", regionProgress);
   const writes = [];
   const messages = [];
   const scanners = [];
@@ -1523,17 +1524,16 @@ test("region victories unlock later areas and grant normal trainer reward", asyn
   assert.equal(app.el("regionButtons").children[2].disabled,true);
 });
 
-test("saved region unlocks survive restarts and never change monster saves", async () => {
+test("saved region unlocks survive restarts and never change monster saves", () => {
   const original={...monster,familyId:"metal",level:21,xp:12};
   const app=createGame(JSON.stringify([original]),"",()=>0.6,null,
-    JSON.stringify({potion:2,crystal:1}));
-  app.storage.set("monsterRegionProgress","2");
-  // New session sees pre-existing region data loaded at startup.
-  const restarted=createGame(JSON.stringify([original]),"",()=>0.6,null,
-    JSON.stringify({potion:2,crystal:1}));
-  restarted.storage.set("monsterRegionProgress","2");
-  // New session constructor must be seeded separately, covered below by
-  // source-level region save key checks.
+    JSON.stringify({potion:2,crystal:1}),null,"2");
+  app.browserWindow.showSection("battleSection");
+  assert.equal(app.el("regionButtons").children[0].disabled,false);
+  assert.equal(app.el("regionButtons").children[1].disabled,false);
+  assert.equal(app.el("regionButtons").children[2].disabled,false);
+  assert.equal(app.el("regionButtons").children[3].disabled,true);
+  assert.match(app.el("regionStatus").textContent,/2\/4 CLEARED/);
   const before=JSON.parse(app.storage.get("monsterCollection"))[0];
   assert.equal(before.familyId,"metal");
   assert.equal(before.level,21);
@@ -1560,4 +1560,13 @@ test("region selector and versions are present on iPhone HTML", () => {
   assert.match(css,/\.region-choice/);
   assert.match(html,/script\.js\?v=21/);
   assert.match(html,/style\.css\?v=12/);
+});
+
+
+test("invalid saved region progress is not overwritten and disables region challenges", () => {
+  const app=createGame(undefined,"",()=>0.6,null,null,null,'{"broken":true}');
+  app.browserWindow.showSection("battleSection");
+  assert.ok(app.el("regionButtons").children.every(b=>b.disabled));
+  assert.match(app.el("regionStatus").textContent,/Region progress is unavailable/);
+  assert.equal(app.storage.get("monsterRegionProgress"),'{"broken":true}');
 });
