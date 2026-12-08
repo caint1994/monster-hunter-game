@@ -384,3 +384,106 @@ test("navigation markup includes all three labelled tabs", () => {
     assert.match(html, new RegExp('data-section="' + section + '"'));
   }
 });
+
+test("special ability unlocks at level 50, never before", async () => {
+  const low = createGame(JSON.stringify([{ ...monster, level: 49 }]));
+  low.browserWindow.showSection("battleSection");
+  await low.el("battleMonsterSelect").children[0].children
+    .find(item => item.textContent === "SELECT MONSTER").click();
+  await low.el("startBattleButton").click();
+  assert.equal(low.el("specialButton").hidden, true);
+
+  const high = createGame(JSON.stringify([{ ...monster, level: 50 }]));
+  high.browserWindow.showSection("battleSection");
+  await high.el("battleMonsterSelect").children[0].children
+    .find(item => item.textContent === "SELECT MONSTER").click();
+  await high.el("startBattleButton").click();
+  assert.equal(high.el("specialButton").hidden, false);
+  assert.equal(high.el("specialButton").disabled, false);
+  assert.match(high.el("specialButton").textContent, /INFERNO BURST/);
+});
+
+test("fire special attack can win and awards XP exactly once", async () => {
+  const high = { ...monster, level: 50, attack: 200, defence: 60 };
+  const app = createGame(JSON.stringify([high]));
+  app.browserWindow.showSection("battleSection");
+  await app.el("battleMonsterSelect").children[0].children
+    .find(item => item.textContent === "SELECT MONSTER").click();
+  await app.el("startBattleButton").click();
+  await app.el("specialButton").click();
+
+  assert.match(app.el("battleLog").textContent, /Inferno Burst/);
+  assert.equal(app.el("battleResult").style.display, "block");
+  assert.equal(app.el("specialButton").disabled, true);
+  await app.el("specialButton").click();
+  assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, 54);
+});
+
+test("water special cannot be wasted at full health", async () => {
+  const water = { ...monster, familyId: "water", level: 50, attack: 35, defence: 20 };
+  const app = createGame(JSON.stringify([water]));
+  app.browserWindow.showSection("battleSection");
+  await app.el("battleMonsterSelect").children[0].children
+    .find(item => item.textContent === "SELECT MONSTER").click();
+  await app.el("startBattleButton").click();
+  await app.el("specialButton").click();
+  assert.match(app.el("battleLog").textContent, /already at full health/);
+  assert.equal(app.el("specialButton").disabled, false);
+
+  await app.el("defendButton").click();
+  await app.el("specialButton").click();
+  assert.equal(app.el("specialButton").disabled, true);
+  assert.match(app.el("battleLog").textContent, /Healing Wave/);
+});
+
+test("ice ability skips the enemy counterattack once", async () => {
+  const ice = { ...monster, familyId: "ice", level: 50, attack: 42, defence: 30 };
+  const app = createGame(JSON.stringify([ice]));
+  app.browserWindow.showSection("battleSection");
+  await app.el("battleMonsterSelect").children[0].children
+    .find(item => item.textContent === "SELECT MONSTER").click();
+  await app.el("startBattleButton").click();
+  const beforeHP = app.el("playerHealthText").textContent;
+  await app.el("specialButton").click();
+  assert.equal(app.el("playerHealthText").textContent, beforeHP);
+  assert.match(app.el("battleLog").textContent, /frozen and misses a turn/);
+  assert.equal(app.el("specialButton").disabled, true);
+});
+
+test("remaining elemental abilities all activate only once", async () => {
+  const abilities = [
+    ["electric", /Lightning Surge/],
+    ["nature", /Nature's Guard/],
+    ["shadow", /Soul Drain/]
+  ];
+  for (const [familyId, phrase] of abilities) {
+    const fighter = { ...monster, familyId, level: 50, attack: 45, defence: 28 };
+    const app = createGame(JSON.stringify([fighter]));
+    app.browserWindow.showSection("battleSection");
+    await app.el("battleMonsterSelect").children[0].children
+      .find(item => item.textContent === "SELECT MONSTER").click();
+    await app.el("startBattleButton").click();
+    await app.el("specialButton").click();
+    assert.match(app.el("battleLog").textContent, phrase);
+    assert.equal(app.el("specialButton").disabled, true);
+    const sameLog = app.el("battleLog").textContent;
+    await app.el("specialButton").click();
+    assert.equal(app.el("battleLog").textContent, sameLog);
+  }
+});
+
+test("special moves reset after selecting another monster for battle", async () => {
+  const fighter = { ...monster, level: 50, attack: 80, defence: 30 };
+  const app = createGame(JSON.stringify([fighter]));
+  app.browserWindow.showSection("battleSection");
+  await app.el("battleMonsterSelect").children[0].children
+    .find(item => item.textContent === "SELECT MONSTER").click();
+  await app.el("startBattleButton").click();
+  await app.el("specialButton").click();
+  assert.equal(app.el("specialButton").disabled, true);
+  app.browserWindow.showSection("battleSection");
+  await app.el("battleMonsterSelect").children[0].children
+    .find(item => item.textContent === "SELECT MONSTER").click();
+  await app.el("startBattleButton").click();
+  assert.equal(app.el("specialButton").disabled, false);
+});
