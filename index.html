@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Monster Hunter</title>
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
   <main class="game">
@@ -70,11 +70,16 @@
     RESTORE COLLECTION
   </button>
 
+  <button id="recoverPreviousButton" disabled title="Recover the collection saved before your most recent restore">
+    RECOVER PREVIOUS COLLECTION
+  </button>
+
   <input type="file"
     id="restoreCollectionInput"
     accept=".json"
     hidden>
 </div>
+      <p class="backup-hint">Recovery becomes available after restoring a collection backup.</p>
       <p id="storageWarning" class="storage-warning" role="alert" hidden></p>
       <div id="collectionList" class="monster-grid"></div>
     </section>
@@ -138,6 +143,6 @@
   </main>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="script.js?v=11"></script>
+<script src="script.js?v=12"></script>
 </body>
 </html>
