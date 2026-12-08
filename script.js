@@ -5,6 +5,7 @@ document.addEventListener("DOMContentLoaded", () => {
       "scannerSection",
       "collectionSection",
       "bestiarySection",
+      "inventorySection",
       "battleSection"
     ];
 
@@ -16,6 +17,7 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("monsterPanel").style.display =
       sectionId === "scannerSection" ? "block" : "none";
     if (sectionId === "bestiarySection") renderBestiary();
+    if (sectionId === "inventorySection") renderInventory();
     if (sectionId === "battleSection") {
       renderBattleSelection();
       battleSetup.style.display = "block";
@@ -36,6 +38,10 @@ document.addEventListener("DOMContentLoaded", () => {
   const bestiaryPercent = document.getElementById("bestiaryPercent");
   const bestiaryProgress = document.getElementById("bestiaryProgress");
   const bestiaryFilter = document.getElementById("bestiaryFilter");
+  const inventoryList = document.getElementById("inventoryList");
+  const inventoryStatus = document.getElementById("inventoryStatus");
+  const battleItemsButton = document.getElementById("battleItemsButton");
+  const battleItemsPanel = document.getElementById("battleItemsPanel");
   const battleMonsterSelect = document.getElementById("battleMonsterSelect");
   const startBattleButton = document.getElementById("startBattleButton");
   const battleSetup = document.getElementById("battleSetup");
@@ -253,6 +259,198 @@ document.addEventListener("DOMContentLoaded", () => {
       console.error("Could not save collection:", error);
       statusText.textContent = "Warning: collection could not be saved.";
     }
+  }
+
+  // Scan rewards are deterministic for each EAN-13: no random re-rolls.
+  // The original monsterCollection and Bestiary formats are unchanged.
+  const inventoryKey = "monsterInventory";
+  const rewardLedgerKey = "monsterRewardBarcodes";
+  const itemCatalog = {
+    potion: { name: "HEALING POTION", emoji: "🧪", description: "Restore 30% HP in battle", battle: true },
+    battery: { name: "SIGNAL BATTERY", emoji: "🔋", description: "Gain 35 Signal Charge in battle", battle: true },
+    shield: { name: "SHIELD CAPSULE", emoji: "🛡️", description: "Halve the next hit in battle", battle: true },
+    training: { name: "TRAINING CRYSTAL", emoji: "💎", description: "Give a monster +60 XP", battle: false },
+    crystal: { name: "RARE CRYSTAL", emoji: "🔮", description: "A crafting material for future upgrades", battle: false, material: true }
+  };
+  const itemIDs = Object.keys(itemCatalog);
+  const inventory = Object.fromEntries(itemIDs.map(id => [id, 0]));
+  let rewardLedger = new Set();
+  let inventoryWritable = true;
+
+  try {
+    const rawInventory = localStorage.getItem(inventoryKey);
+    if (rawInventory !== null) {
+      const parsed = JSON.parse(rawInventory);
+      if (!parsed || Array.isArray(parsed) || typeof parsed !== "object" ||
+          Object.keys(parsed).some(key => !itemCatalog[key]) ||
+          Object.values(parsed).some(value => !Number.isSafeInteger(value) || value < 0 || value > 9999)) {
+        throw new Error("Invalid inventory contents");
+      }
+      itemIDs.forEach(id => { inventory[id] = parsed[id] || 0; });
+    }
+    const rawLedger = localStorage.getItem(rewardLedgerKey);
+    if (rawLedger !== null) {
+      const parsed = JSON.parse(rawLedger);
+      if (!Array.isArray(parsed) ||
+          parsed.some(code => typeof code !== "string" || !/^\\d{13}$/.test(code)) ||
+          parsed.length > 50000) {
+        throw new Error("Invalid reward ledger");
+      }
+      rewardLedger = new Set(parsed);
+    }
+  } catch (error) {
+    console.warn("Could not read item inventory or scan history:", error);
+    inventoryWritable = false;
+  }
+
+  function saveInventoryReward(code, added) {
+    if (!inventoryWritable || rewardLedger.has(code)) return false;
+    const future = {...inventory};
+    for (const [id, count] of Object.entries(added)) {
+      if (!itemCatalog[id] || !Number.isInteger(count) ||
+          count <= 0 || future[id] + count > 9999) return false;
+      future[id] += count;
+    }
+    try {
+      // Save reward contents first, then mark the barcode claimed. If the
+      // ledger write fails, revert inventory so the claim can be retried.
+      localStorage.setItem(inventoryKey, JSON.stringify(future));
+      localStorage.setItem(rewardLedgerKey, JSON.stringify([...rewardLedger, code]));
+      Object.assign(inventory, future);
+      rewardLedger.add(code);
+      return true;
+    } catch (error) {
+      console.error("Could not save discovery reward:", error);
+      try { localStorage.setItem(inventoryKey, JSON.stringify(inventory)); }
+      catch (rollbackError) { console.error(rollbackError); }
+      return false;
+    }
+  }
+
+  function useInventoryItem(id) {
+    if (!inventoryWritable || !itemCatalog[id] || inventory[id] <= 0) return false;
+    const future = {...inventory, [id]: inventory[id] - 1};
+    try {
+      localStorage.setItem(inventoryKey, JSON.stringify(future));
+      inventory[id]--;
+      return true;
+    } catch (error) {
+      console.error("Could not save used item:", error);
+      return false;
+    }
+  }
+
+  function rewardHash(barcode) {
+    // FNV-1a: stable across sessions and devices, unlike Math.random().
+    let hash = 2166136261;
+    for (const digit of barcode) {
+      hash ^= digit.charCodeAt(0);
+      hash = Math.imul(hash, 16777619) >>> 0;
+    }
+    return hash >>> 0;
+  }
+
+  function rewardForBarcode(barcode) {
+    const hash = rewardHash(barcode);
+    const roll = hash % 100;
+    if (roll < 55) return {kind: "monster"};
+    if (roll < 80) {
+      return {kind: "item", items: {[["potion", "battery", "shield", "training"][Math.floor(hash / 100) % 4]]: 1}};
+    }
+    if (roll < 95) return {kind: "material", items: {crystal: 1}};
+    const options = ["potion", "battery", "shield", "training"];
+    const first = options[Math.floor(hash / 100) % 4];
+    const second = options[Math.floor(hash / 400) % 4];
+    return {kind: "mystery", items: {[first]: first === second ? 2 : 1, ...(first === second ? {} : {[second]: 1})}};
+  }
+
+  function renderInventory() {
+    inventoryList.replaceChildren();
+    const total = itemIDs.reduce((sum, id) => sum + inventory[id], 0);
+    inventoryStatus.textContent = total + " ITEMS OWNED";
+    itemIDs.forEach(id => {
+      const item = itemCatalog[id];
+      const card = document.createElement("div");
+      card.className = "inventory-card";
+      const symbol = document.createElement("span");
+      symbol.className = "inventory-symbol";
+      symbol.textContent = item.emoji;
+      const name = document.createElement("strong");
+      name.textContent = item.name;
+      const description = document.createElement("small");
+      description.textContent = item.description;
+      const count = document.createElement("b");
+      count.textContent = "OWNED: " + inventory[id];
+      card.append(symbol, name, description, count);
+      if (id === "training") {
+        const use = document.createElement("button");
+        use.textContent = "USE ON MONSTER";
+        use.disabled = inventory.training === 0 || collection.every(m => m.level >= 100) ||
+          !inventoryWritable;
+        use.addEventListener("click", () => {
+          const chooser = document.getElementById("trainingTarget");
+          chooser.hidden = false;
+          renderTrainingTargets();
+        });
+        card.appendChild(use);
+      }
+      inventoryList.appendChild(card);
+    });
+  }
+
+  function renderTrainingTargets() {
+    const chooser = document.getElementById("trainingTarget");
+    chooser.replaceChildren();
+    const heading = document.createElement("p");
+    heading.textContent = "Choose a monster to receive +60 XP";
+    chooser.appendChild(heading);
+    collection.filter(m => m.level < 100).forEach(monster => {
+      const button = document.createElement("button");
+      button.textContent = monster.name + " • LEVEL " + monster.level;
+      button.addEventListener("click", () => {
+        if (!useInventoryItem("training")) {
+          inventoryStatus.textContent = "Unable to save item use. Try again.";
+          return;
+        }
+        addXP(monster, 60);
+        chooser.hidden = true;
+        renderInventory();
+        inventoryStatus.textContent = monster.name + " received +60 XP!";
+      });
+      chooser.appendChild(button);
+    });
+  }
+
+  function showLootDiscovery(barcode, reward) {
+    monsterPanel.replaceChildren();
+    const heading = document.createElement("h2");
+    heading.textContent = reward.kind === "mystery" ? "🎁 MYSTERY CACHE FOUND" :
+      reward.kind === "material" ? "🔮 RARE MATERIAL FOUND" : "🎒 ITEM DISCOVERED";
+    const description = document.createElement("p");
+    description.textContent = Object.entries(reward.items)
+      .map(([id, count]) => count + " × " + itemCatalog[id].name).join(" + ");
+    const claim = document.createElement("button");
+    claim.textContent = "CLAIM REWARD";
+    claim.addEventListener("click", () => {
+      if (!saveInventoryReward(barcode, reward.items)) {
+        statusText.textContent = "Could not save this reward. Check device storage and try again.";
+        return;
+      }
+      claim.disabled = true;
+      claim.textContent = "REWARD COLLECTED!";
+      statusText.textContent = "Loot stored in your Inventory!";
+    });
+    monsterPanel.append(heading, description, claim);
+  }
+
+  function showClaimedBarcode(barcode) {
+    monsterPanel.replaceChildren();
+    const heading = document.createElement("h2");
+    heading.textContent = "BARCODE ALREADY CLAIMED";
+    const message = document.createElement("p");
+    message.textContent = "You already collected this barcode's reward. Scan a different product to discover something new.";
+    monsterPanel.append(heading, message);
+    statusText.textContent = "This barcode has already been claimed.";
   }
 
   // Original artwork for all 18 monster forms.
