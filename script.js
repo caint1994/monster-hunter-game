@@ -11,6 +11,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (document.getElementById("adventureSection")) sections.push("adventureSection");
     if (document.getElementById("marketplaceSection")) sections.push("marketplaceSection");
+    if (document.getElementById("missionsSection")) sections.push("missionsSection");
     sections.forEach(id => {
       document.getElementById(id).style.display =
         id === sectionId ? "block" : "none";
@@ -18,6 +19,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     document.getElementById("monsterPanel").style.display =
       sectionId === "scannerSection" ? "block" : "none";
+    if (sectionId === "missionsSection") renderMissions();
     if (sectionId === "marketplaceSection") renderMarketplace();
     if (sectionId === "adventureSection") renderAdventure();
     if (sectionId === "bestiarySection") renderBestiary();
@@ -524,6 +526,73 @@ document.addEventListener("DOMContentLoaded", () => {
     } catch (error) { economyWritable = false; return false; }
   }
   function earnCoins(amount) { return saveCoins(hunterCoins + amount); }
+  const missionKey = "monsterHunterMissions";
+  function missionDate() {
+    const d = new Date();
+    return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  }
+  let missionState = {day:missionDate(), scans:0, wins:0, evolutions:0, claimed:[], lifetimeWins:0, achievements:[]};
+  let missionsWritable = true;
+  try {
+    const raw = localStorage.getItem(missionKey);
+    if (raw !== null) {
+      const v = JSON.parse(raw);
+      if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v.day) ||
+          !["scans","wins","evolutions","lifetimeWins"].every(k => Number.isSafeInteger(v[k]) && v[k]>=0) ||
+          !["claimed","achievements"].every(k => Array.isArray(v[k]) && v[k].every(x=>typeof x==="string"))) throw Error("Invalid mission data");
+      missionState = v;
+    }
+  } catch(error) { missionsWritable = false; }
+  function saveMissions(next) {
+    if (!missionsWritable) return false;
+    try { localStorage.setItem(missionKey,JSON.stringify(next)); missionState=next; return true; }
+    catch(error) { missionsWritable=false; return false; }
+  }
+  function refreshMissionDay() {
+    if (missionDate()>missionState.day) saveMissions({...missionState,day:missionDate(),scans:0,wins:0,evolutions:0,claimed:[]});
+  }
+  function missionEvent(key) {
+    refreshMissionDay();
+    const next={...missionState,[key]:missionState[key]+1};
+    if(key==="wins") next.lifetimeWins++;
+    saveMissions(next);
+  }
+  function renderMissions(message="") {
+    refreshMissionDay();
+    const root=document.getElementById("missionsList");
+    if(!root) return;
+    root.replaceChildren();
+    document.getElementById("missionsStatus").textContent=message || (!missionsWritable ? "Mission storage unavailable." : "Daily missions reset at local midnight. Claim rewards before reset.");
+    const tasks=[
+      ["dailyScan","Discover 5 new barcodes",missionState.scans,5,40,true],
+      ["dailyWin","Win 3 battles",missionState.wins,3,50,true],
+      ["dailyEvolve","Evolve a monster",missionState.evolutions,1,60,true],
+      ["legend","Own a legendary monster",collection.filter(m=>m.rarity==="Legendary").length,1,100,false],
+      ["collector","Collect 100 monsters",collection.length,100,300,false],
+      ["veteran","Win 25 battles",missionState.lifetimeWins,25,200,false],
+      ["medals","Earn all four regional medals",bossMedals.size,4,250,false],
+      ["champion","Become Grand Champion",championshipWins,1,300,false]
+    ];
+    for(const [id,label,count,target,reward,daily] of tasks) {
+      const card=document.createElement("article");card.className="inventory-card";
+      const heading=document.createElement("strong");heading.textContent=(daily?"DAILY • ":"ACHIEVEMENT • ")+label;
+      const progress=document.createElement("progress");progress.max=target;progress.value=Math.min(count,target);progress.style.width="100%";
+      const detail=document.createElement("p");detail.textContent=Math.min(count,target)+"/"+target+" • "+reward+" HC";
+      const field=daily?"claimed":"achievements";
+      const claimed=missionState[field].includes(id);
+      const button=document.createElement("button");button.textContent=claimed?"CLAIMED":count>=target?"CLAIM REWARD":"IN PROGRESS";
+      button.disabled=claimed||count<target||!missionsWritable||!economyWritable;
+      button.addEventListener("click",()=>{
+        const day=missionState.day;refreshMissionDay();
+        if((daily&&day!==missionState.day)||missionState[field].includes(id)||!missionsWritable||!economyWritable){renderMissions();return;}
+        const previous=missionState;
+        if(!saveMissions({...missionState,[field]:[...missionState[field],id]})){renderMissions("Unable to save claim.");return;}
+        if(!earnCoins(reward)){saveMissions(previous);renderMissions("Unable to save reward.");return;}
+        renderMissions("Reward claimed: +"+reward+" HC!");
+      });
+      card.append(heading,progress,detail,button);root.appendChild(card);
+    }
+  }
   function renderMarketplace(message = "") {
     document.querySelectorAll(".hunter-balance").forEach(el => el.textContent = economyWritable ? hunterCoins + " HC" : "Unavailable");
     const root = document.getElementById("marketplaceList");
@@ -575,6 +644,7 @@ document.addEventListener("DOMContentLoaded", () => {
       Object.assign(inventory, future);
       rewardLedger.add(code);
       earnCoins(10);
+      missionEvent("scans");
       return true;
     } catch (error) {
       console.error("Could not save discovery reward:", error);
@@ -630,6 +700,7 @@ document.addEventListener("DOMContentLoaded", () => {
       localStorage.setItem(rewardLedgerKey,
         JSON.stringify([...rewardLedger, barcode]));
       rewardLedger.add(barcode);
+      missionEvent("scans");
       return true;
     } catch (error) {
       console.error("Unable to save wild encounter barcode:", error);
@@ -1361,6 +1432,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function addXP(monster, amount) {
     if (monster.level >= 100) return;
 
+    const oldStage = getStage(monster.level);
     monster.xp += amount;
 
     while (monster.level < 100) {
@@ -1384,6 +1456,7 @@ document.addEventListener("DOMContentLoaded", () => {
     updateMonsterForm(monster);
     rememberBestiaryProgress();
     saveCollection();
+    if (getStage(monster.level)>oldStage) missionEvent("evolutions");
     renderCollection();
   }
 
@@ -1422,6 +1495,7 @@ document.addEventListener("DOMContentLoaded", () => {
       collectButton.textContent = "MONSTER COLLECTED!";
       collectButton.disabled = true;
 
+      missionEvent("scans");
       const coinReward = earnCoins(15);
       statusText.textContent = `${monster.name} joined your collection!` + (coinReward ? " +15 HC" : "");
     });
@@ -1963,6 +2037,7 @@ function finishBattle(won, message) {
   battleResult.className = won ? "battle-result victory" : "battle-result defeat";
   battleResultTitle.textContent = won ? "🏆 VICTORY!" : "BATTLE LOST";
   const coins = currentBattle.championship ? 150 : currentBattle.regionIndex !== null ? 80 : currentBattle.rivalSquad ? 40 : 20;
+  if (won) missionEvent("wins");
   const paid = won && earnCoins(coins);
   battleResultMessage.textContent = message + (paid ? " +" + coins + " HC earned!" : won ? " Coin reward could not be saved." : "");
   battleResultArtwork.replaceChildren(
