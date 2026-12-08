@@ -1461,8 +1461,9 @@ localStorage.setItem(
   JSON.stringify(restoredCollection)
 );
 
+// Record the previously owned forms before replacing the collection.
+rememberBestiaryProgress();
 collection = restoredCollection;
-
 rememberBestiaryProgress();
 renderCollection();
 
