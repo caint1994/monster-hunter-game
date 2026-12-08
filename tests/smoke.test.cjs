@@ -487,3 +487,51 @@ test("special moves reset after selecting another monster for battle", async () 
   await app.el("startBattleButton").click();
   assert.equal(app.el("specialButton").disabled, false);
 });
+
+test("previous collection recovery is unavailable until a restore", async () => {
+  const app = createGame();
+  assert.equal(app.el("recoverPreviousButton").disabled, true);
+  await app.restore([{ ...monster, level: 12, xp: 19 }]);
+  assert.equal(app.el("recoverPreviousButton").disabled, false);
+});
+
+test("recover previous collection after importing a new collection", async () => {
+  const app = createGame();
+  const original = app.storage.get("monsterCollection");
+  const later = { ...monster, level: 15, xp: 28 };
+
+  await app.restore([later]);
+  assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].level, 15);
+
+  await app.el("recoverPreviousButton").click();
+  const recovered = JSON.parse(app.storage.get("monsterCollection"));
+  assert.equal(recovered[0].level, 9);
+  assert.equal(recovered[0].xp, 4);
+  assert.equal(app.storage.get("monsterCollectionPrevious"), original);
+  assert.equal(JSON.parse(app.storage.get("monsterCollectionBeforeRecovery"))[0].xp, 28);
+  assert.match(app.messages.at(-1), /Previous collection recovered successfully/);
+});
+
+test("recover previous rejects corrupted data without replacing the active collection", async () => {
+  const app = createGame();
+  const before = app.storage.get("monsterCollection");
+  app.storage.set("monsterCollectionPrevious", "{invalid");
+  await app.el("recoverPreviousButton").click();
+  assert.equal(app.storage.get("monsterCollection"), before);
+  assert.match(app.messages.at(-1), /could not be read safely/);
+});
+
+test("recover previous cannot overwrite progress if storage is unavailable", async () => {
+  const app = createGame();
+  await app.restore([{ ...monster, level: 17, xp: 21 }]);
+  const before = app.storage.get("monsterCollection");
+  app.localStorage.failWrites = true;
+  await app.el("recoverPreviousButton").click();
+  assert.equal(app.storage.get("monsterCollection"), before);
+  assert.match(app.messages.at(-1), /Recovery could not be saved/);
+});
+
+test("recovery control is present in collection markup", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  assert.match(html, /id="recoverPreviousButton"/);
+});
