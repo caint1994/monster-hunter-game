@@ -666,9 +666,9 @@ async function claimFixture(app) {
 test("new barcodes generate the correct item, material, mystery and monster categories", async () => {
   const cases = [
     ["5901234000000", "MONSTER DISCOVERED"],
-    ["5901234000002", "ITEM DISCOVERED"],
-    ["5901234000004", "RARE MATERIAL FOUND"],
-    ["5901234000001", "MYSTERY CACHE FOUND"]
+    ["5901234000002", "🎒 ITEM DISCOVERED"],
+    ["5901234000004", "🔮 RARE MATERIAL FOUND"],
+    ["5901234000001", "🎁 MYSTERY CACHE FOUND"]
   ];
   for (const [code, title] of cases) {
     const app = createGame("[]");
