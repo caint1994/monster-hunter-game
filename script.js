@@ -201,7 +201,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // Names are read from the existing evolution families; saved data is unchanged.
   const originalArtwork = {
     Emberfang: "emberfang.png",
-    Blazetail: "Blazetail.png.png"
+    Blazetail: "artwork/blazetail.webp"
   };
 
   // Each indexed image occupies a square cell in a lightweight artwork sheet.
