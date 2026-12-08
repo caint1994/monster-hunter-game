@@ -312,6 +312,33 @@ document.addEventListener("DOMContentLoaded", () => {
     {id:"electric", name:"Storm Spire", symbol:"⚡", trainer:"Master Volt",
       bossFamily:"electric", bossTitle:"STORM OVERLORD", medal:"Storm Emblem", bossMove:"THUNDER NOVA"}
   ]);
+  let championshipSelected = false;
+  let championshipWins = 0;
+  let championshipWritable = true;
+  const championshipKey = "monsterChampionshipWins";
+  try {
+    const raw = localStorage.getItem(championshipKey);
+    if (raw !== null) {
+      const n = JSON.parse(raw);
+      if (!Number.isSafeInteger(n) || n < 0) throw Error("Invalid championship wins");
+      championshipWins = n;
+    }
+  } catch (error) { championshipWritable = false; }
+  function championshipUnlocked() {
+    return regionWritable && bossMedalsWritable && regionClears === 4 && bossMedals.size === 4;
+  }
+  function renderChampionship() {
+    document.querySelectorAll(".championship-status").forEach(el => {
+      el.textContent = !championshipWritable ? "Trophy storage unavailable" :
+        !championshipUnlocked() ? "LOCKED • Collect all four regional medals" :
+        championshipWins ? "🏆 GRAND CHAMPION • " + championshipWins + " victories" :
+        "UNLOCKED • Defeat four elite opponents";
+    });
+    document.querySelectorAll(".championship-button").forEach(button => {
+      button.disabled = !championshipUnlocked() || !!pendingWildEncounter || !championshipWritable;
+      button.textContent = championshipSelected ? "CHAMPIONSHIP SELECTED" : "ENTER CHAMPIONSHIP";
+    });
+  }
   let selectedRegion = null;
   let regionClears = 0;
   let regionWritable = true;
@@ -882,6 +909,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function renderAdventure() {
     const root = document.getElementById("adventureSection");
     if (!root) return;
+    renderChampionship();
     const list = root.querySelector(".adventure-regions");
     list.replaceChildren();
     root.querySelector(".adventure-progress").textContent = regionWritable
@@ -922,6 +950,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function selectRegion(index) {
     if (pendingWildEncounter || !regionWritable || index > regionClears ||
         index < 0 || index >= regions.length) return;
+    championshipSelected = false;
     selectedRegion = index;
     rivalModeSelected = false;
     renderBattleSelection();
@@ -980,7 +1009,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function updateSquadSummary() {
     selectedBattleMonster = selectedSquad[0] || null;
-    startBattleButton.disabled = selectedSquad.length === 0;
+    startBattleButton.disabled = selectedSquad.length === 0 || (championshipSelected && !pendingWildEncounter && selectedSquad.length !== 3);
     squadSummary.textContent = "SQUAD " + selectedSquad.length + " / " +
       MAX_SQUAD_SIZE + ": " + (selectedSquad.length
         ? selectedSquad.map(m => m.name).join(" • ") : "Choose your first monster");
@@ -998,6 +1027,7 @@ document.addEventListener("DOMContentLoaded", () => {
       collection.some(owned => owned.barcode === m.barcode)).slice(0, MAX_SQUAD_SIZE);
     updateSquadSummary();
     renderRegions();
+    renderChampionship();
     if (pendingWildEncounter) {
       squadBonus.textContent = "⚔️ WILD ENCOUNTER: " +
         pendingWildEncounter.enemy.name + " is waiting! " +
@@ -1006,7 +1036,7 @@ document.addEventListener("DOMContentLoaded", () => {
       rivalModeStatus.textContent = "Wild encounter — one enemy. Trainer challenge unavailable.";
     } else {
       rivalModeButton.disabled = false;
-      rivalModeStatus.textContent = selectedRegion !== null
+      rivalModeStatus.textContent = championshipSelected ? "GRAND CHAMPIONSHIP: Select three monsters • +250 XP" : selectedRegion !== null
         ? "REGION CHALLENGE: " + regions[selectedRegion].name +
           " — defeat three rivals and the region boss for +150 XP and a unique medal."
         : rivalModeSelected
@@ -1467,7 +1497,15 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
     
-    rivalModeButton.addEventListener("click", () => {
+    document.querySelectorAll(".championship-button").forEach(button => button.addEventListener("click", () => {
+    if (!championshipUnlocked() || pendingWildEncounter || !championshipWritable) return;
+    championshipSelected = true;
+    selectedRegion = null;
+    rivalModeSelected = false;
+    window.showSection("battleSection");
+  }));
+  rivalModeButton.addEventListener("click", () => {
+    championshipSelected = false;
     if (pendingWildEncounter) return;
     selectedRegion = null;
     rivalModeSelected = !rivalModeSelected;
@@ -2064,6 +2102,7 @@ function enemyAttack(previousAction = "") {
   });
 
 startBattleButton.addEventListener("click", () => {
+  if (championshipSelected && !pendingWildEncounter && (!championshipUnlocked() || selectedSquad.length !== 3)) return;
   if (!selectedBattleMonster) {
     battleLog.textContent = "Please select a monster first!";
     return;
@@ -2094,8 +2133,9 @@ startBattleButton.addEventListener("click", () => {
   const enemy = generateBattleOpponent(selectedBattleMonster);
   // Wild barcode encounters always stay a single-monster battle.
   const regionIndex = !pendingWildEncounter ? selectedRegion : null;
+  const championship = !pendingWildEncounter && championshipSelected;
   const trainerBattle = !pendingWildEncounter &&
-    (rivalModeSelected || regionIndex !== null);
+    (championship || rivalModeSelected || regionIndex !== null);
   if (regionIndex !== null) {
     const region = regions[regionIndex];
     const match = families.filter(f => getBattleType(f.id) === region.id);
@@ -2138,7 +2178,26 @@ startBattleButton.addEventListener("click", () => {
       boss:true, bossTitle:region.bossTitle, bossMove:region.bossMove,
       awakened:false});
   }
+  if (championship) {
+    const types = ["water", "fire", "earth", "electric"];
+    rivalSquad.forEach((member, index) => {
+      member.monster.familyId = families.find(f => getBattleType(f.id) === types[index]).id;
+      member.monster.attack = Math.ceil(member.monster.attack * 1.16);
+      updateMonsterForm(member.monster);
+      member.maxHP = Math.ceil(getMaxHP(member.monster) * 1.18);
+      member.hp = member.maxHP;
+    });
+    const boss = generateBattleOpponent(selectedBattleMonster);
+    boss.familyId = "electric";
+    boss.level = Math.max(25, boss.level);
+    boss.attack = Math.ceil(boss.attack * 1.05);
+    updateMonsterForm(boss);
+    const maxHP = Math.ceil(getMaxHP(boss) * 1.35);
+    rivalSquad.push({monster:boss, hp:maxHP, maxHP, signal:25, guard:false,
+      boss:true, bossTitle:"GRAND CHAMPION", bossMove:"CHAMPION NOVA", awakened:false});
+  }
   if (pendingWildEncounter) {
+    championshipSelected = false;
     // Keep normal battle difficulty, while preserving the identity of the
     // wild creature revealed by the scanned barcode.
     enemy.familyId = pendingWildEncounter.enemy.familyId;
@@ -2163,10 +2222,11 @@ startBattleButton.addEventListener("click", () => {
     squad,
     rivalSquad,
     rivalName: trainerBattle
-      ? regionIndex !== null ? regions[regionIndex].trainer :
+      ? championship ? "Champion Astra" : regionIndex !== null ? regions[regionIndex].trainer :
         rivalTrainerNames[Math.floor(Math.random() * rivalTrainerNames.length)]
       : null,
     regionIndex,
+    championship,
     activeRivalIndex: 0,
     activeSquadIndex: 0,
     playerMaxHP:lead.maxHP,
@@ -2263,7 +2323,7 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
     const canEarnXP = currentBattle.player.level < 100;
     const previousLevel = currentBattle.player.level;
     const previousName = currentBattle.player.name;
-    const victoryXP = currentBattle.regionIndex !== null ? 150 :
+    const victoryXP = currentBattle.championship ? 250 : currentBattle.regionIndex !== null ? 150 :
       currentBattle.rivalSquad ? 100 : 50;
     if (canEarnXP) addXP(currentBattle.player, victoryXP);
     renderArenaMonster(playerBattleMonster, currentBattle.player);
@@ -2281,6 +2341,13 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
       progress += " " + previousName + " evolved into " + currentBattle.player.name + "!";
     }
     let regionMessage = "";
+    if (currentBattle.championship) {
+      try {
+        localStorage.setItem(championshipKey, JSON.stringify(championshipWins + 1));
+        championshipWins++;
+        regionMessage = "🏆 GRAND CHAMPION! Trophy earned. ";
+      } catch (error) { championshipWritable = false; regionMessage = "Championship won, but trophy could not be saved. "; }
+    }
     if (currentBattle.regionIndex !== null) {
       const region = regions[currentBattle.regionIndex];
       saveRegionVictory(currentBattle.regionIndex);
@@ -2294,7 +2361,7 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
     }
     finishBattle(true, (currentBattle.rivalSquad
       ? currentBattle.regionIndex !== null
-        ? "Regional boss defeated! " : "All three rival monsters defeated! "
+        ? "Regional boss defeated! " : currentBattle.championship ? "All four elite opponents defeated! " : "All three rival monsters defeated! "
       : "") +
       regionMessage + currentBattle.player.name + " wins! " + reward + progress);
     return;
@@ -2502,6 +2569,7 @@ specialButton.addEventListener("click", () => {
 
 battleAgainButton.addEventListener("click", () => {
   currentBattle = null;
+  championshipSelected = false;
   rivalModeSelected = false;
   selectedRegion = null;
   pendingWildEncounter = null;
