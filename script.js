@@ -1389,7 +1389,7 @@ function showArtworkPreviewIfRequested() {
   });
 
   gallery.append(title, help, grid);
-  document.getElementById("collectionSection").appendChild(gallery);
+  document.getElementById("collectionSection").prepend(gallery);
   window.showSection("collectionSection");
 }
 
