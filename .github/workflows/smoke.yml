@@ -24,6 +24,8 @@ jobs:
         run: |
           mkdir -p preview-site
           cp index.html style.css script.js emberfang.png Blazetail.png.png preview-site/
+          cp -R artwork preview-site/
+          test -s preview-site/artwork/monster-sprite.avif
       - name: Upload preview website bundle
         uses: actions/upload-artifact@v4
         with:
