@@ -1945,7 +1945,8 @@ startBattleButton.addEventListener("click", () => {
       specialUsed:false};
   });
   const lead = squad[0];
-  const enemyMaxHP = Math.ceil(getMaxHP(enemy) * 1.08);
+  const enemyMaxHP = rivalSquad
+    ? rivalSquad[0].maxHP : Math.ceil(getMaxHP(enemy) * 1.08);
   currentBattle = {
     player: lead.monster,
     enemy,
