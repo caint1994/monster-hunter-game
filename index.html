@@ -27,6 +27,7 @@
   <button onclick="showSection('battleSection')">BATTLE</button>
   <button onclick="showSection('adventureSection')">ADVENTURE</button>
 <button onclick="showSection('marketplaceSection')">MARKET</button>
+<button onclick="showSection('missionsSection')">MISSIONS</button>
 </nav>
 <p>🪙 <strong class="hunter-balance">0 HC</strong></p>
       <p>Scan the world. Discover the unknown.</p>
@@ -135,6 +136,7 @@
 <p id="marketplaceStatus" aria-live="polite"></p><div id="marketplaceList" class="inventory-grid"></div>
 <p>Earn coins from new monster collections, claimed loot and battle victories. No real-money purchases.</p>
 </section>
+<section id="missionsSection" class="inventory-panel" style="display:none"><p class="eyebrow">HUNTER OBJECTIVES</p><h2>MISSIONS &amp; ACHIEVEMENTS</h2><p>🪙 <strong class="hunter-balance">0 HC</strong></p><p id="missionsStatus" aria-live="polite"></p><div id="missionsList" class="inventory-grid"></div></section>
 <section id="battleSection" class="battle-panel" style="display: none;">
   <h2>MONSTER BATTLES</h2>
   <p class="battle-intro">Build your squad, then choose a standard battle or challenge a rival trainer's three-monster team. Wild encounters stay one-on-one against a single enemy.</p>
@@ -243,6 +245,6 @@
   </main>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="script.js?v=25"></script>
+<script src="script.js?v=26"></script>
 </body>
 </html>
