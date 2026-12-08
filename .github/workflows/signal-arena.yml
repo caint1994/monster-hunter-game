@@ -1,0 +1,22 @@
+name: Signal Arena regression checks
+
+on:
+  push:
+    branches:
+      - "release/signal-arena-iphone"
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  signal-arena:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check game JavaScript syntax
+        run: node --check script.js
+      - name: Run combat and save-compatibility tests
+        run: node --test tests/battle-smoke.test.cjs
