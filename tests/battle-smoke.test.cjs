@@ -1355,6 +1355,9 @@ test("rival trainer has three distinct monsters, each with tracked HP", async ()
   assert.equal(app.el("rivalRoster").children.length,3);
   assert.match(app.el("rivalTrainerName").textContent,/RIVAL TRAINER: .*3\/3 REMAINING/);
   assert.equal(app.el("squadRoster").children.length,3);
+  const startingHP = app.el("enemyHealthText").textContent.split(" HP")[0].replace(" / ", "/");
+  assert.ok(app.el("rivalRoster").children[0].children[1].textContent.includes(startingHP),
+    "Active rival HP must match the enemy HP bar");
   const before=app.el("enemyHealthText").textContent;
   await app.el("attackButton").click();
   assert.notEqual(app.el("enemyHealthText").textContent,before);
