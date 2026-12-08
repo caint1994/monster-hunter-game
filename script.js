@@ -269,7 +269,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const itemCatalog = {
     potion: { name: "HEALING POTION", emoji: "🧪", description: "Restore 30% HP in battle", battle: true },
     battery: { name: "SIGNAL BATTERY", emoji: "🔋", description: "Gain 35 Signal Charge in battle", battle: true },
-    shield: { name: "SHIELD CAPSULE", emoji: "🛡️", description: "Halve the next hit in battle", battle: true },
+    shield: { name: "SHIELD CAPSULE", emoji: "🛡️", description: "Reduce the next hit by 75% in battle", battle: true },
     training: { name: "TRAINING CRYSTAL", emoji: "💎", description: "Give a monster +60 XP", battle: false },
     crystal: { name: "RARE CRYSTAL", emoji: "🔮", description: "A crafting material for future upgrades", battle: false, material: true }
   };
