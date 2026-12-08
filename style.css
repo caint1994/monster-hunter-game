@@ -974,3 +974,27 @@ button.secondary {
   .inventory-grid { gap: 7px; }
   .inventory-card { padding: 10px; }
 }
+
+/* Expansion 2: original individual SVG creature illustrations */
+.bestiary-form img[src^="artwork/families/"] {
+  width: 100%;
+  max-width: 112px;
+  height: 105px;
+  max-height: 105px;
+  display: block;
+  object-fit: contain;
+  border-radius: 9px;
+}
+.monster-card img[src^="artwork/families/"],
+.battle-select-card img[src^="artwork/families/"],
+#playerBattleMonster img[src^="artwork/families/"],
+#enemyBattleMonster img[src^="artwork/families/"] {
+  border-radius: 12px;
+  object-fit: contain;
+}
+.bestiary-family-lore {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #b5c8de;
+  margin: 0 4px 12px;
+}
