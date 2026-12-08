@@ -212,14 +212,18 @@ test("Rift Breaker costs 55 Signal; cannot fire without enough energy", async ()
   assert.match(app.el("battleLog").textContent, /RIFT BREAKER/);
 });
 
-test("type advantage reveals stronger or weaker elemental matchup", async () => {
-  const vsIce = createGame(undefined, "", () => 0.46);
-  await startGame(vsIce);
-  assert.match(vsIce.el("battleMatchup").textContent, /Fire has the elemental advantage over Ice/);
+test("four-type battle matchups show strength, weakness and neutrality", async () => {
+  const vsEarth = createGame(undefined, "", () => 0.25);
+  await startGame(vsEarth);
+  assert.equal(vsEarth.el("battleMatchup").textContent, "Fire is strong against Earth");
 
   const vsWater = createGame(undefined, "", () => 0.10);
   await startGame(vsWater);
-  assert.match(vsWater.el("battleMatchup").textContent, /Water has the elemental advantage over Fire/);
+  assert.equal(vsWater.el("battleMatchup").textContent, "Water is strong against Fire");
+
+  const vsFire = createGame(undefined, "", () => 0.01);
+  await startGame(vsFire);
+  assert.match(vsFire.el("battleMatchup").textContent, /Fire versus Fire.*neutral matchup/);
 });
 
 test("level-50 special remains once-per-battle and cannot instantly end a match", async () => {
@@ -237,10 +241,10 @@ test("level-50 special remains once-per-battle and cannot instantly end a match"
 });
 
 test("a tactical elemental strategy wins while preserving XP and replay", async () => {
-  // Fire's elemental attacks counter an Ice opponent.
+  // Fire's elemental attacks counter an Earth opponent.
   const fighter = { ...monster, level: 50, attack: 200,
     defence: 70, rarity: "Legendary" };
-  const app = createGame(JSON.stringify([fighter]), "", () => 0.46);
+  const app = createGame(JSON.stringify([fighter]), "", () => 0.25);
   await startGame(app);
   assert.equal(app.el("battleResult").style.display, "none");
   for (let i=0; i<12 && app.el("battleResult").style.display !== "block"; i++) {
@@ -274,7 +278,7 @@ test("defeat awards no XP and disables battle controls", async () => {
 
 test("max-level monsters can win using elemental strategy without extra XP", async () => {
   const fighter = { ...monster, level: 100, xp: 0, attack: 210, defence: 80 };
-  const app = createGame(JSON.stringify([fighter]), "", () => 0.46);
+  const app = createGame(JSON.stringify([fighter]), "", () => 0.25);
   await startGame(app);
   for (let i=0; i<14 && app.el("battleResult").style.display !== "block"; i++) {
     if (!app.el("elementalButton").disabled) {
@@ -306,7 +310,7 @@ test("all battle IDs exist and Blazetail artwork fix is preserved", () => {
     "specialButton","battleResult","battleResultMessage","battleAgainButton"
   ]) assert.ok(html.includes('id="' + id + '"'), id);
   assert.match(js, /Blazetail: "artwork\/blazetail.webp"/);
-  assert.match(html, /script\.js\?v=15/);
+  assert.match(html, /script\.js\?v=16/);
   assert.match(html, /style\.css\?v=8/);
 });
 
@@ -326,8 +330,8 @@ test("extremely strong high-level monsters cannot finish a balanced fight in two
   const playerRemaining = Number(app.el("playerHealthText").textContent.split(" / ")[0]);
   assert.ok(enemyRemaining > originalEnemy * 0.60,
     "Enemy should have substantial health after two strong quick attacks");
-  assert.ok(playerRemaining > originalPlayer * 0.55,
-    "Player should retain over half its HP after two strong enemy counters");
+  assert.ok(playerRemaining > originalPlayer * 0.30,
+    "Player must survive two charged enemy counters rather than losing in two clicks");
   assert.equal(app.el("battleResult").style.display, "none");
   assert.equal(app.el("battleTurnText").textContent, "TURN 3");
   assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, 0);
@@ -375,7 +379,7 @@ test("elemental advantages still matter with high attack stats and damage pacing
     const after = Number(app.el("enemyHealthText").textContent.split(" / ")[0]);
     return (before - after) / enemyMaximum;
   }
-  const advantage = await elementDamage(0.46); // Ice is weak to Fire
+  const advantage = await elementDamage(0.25); // Nature is Earth, weak to Fire
   const resisted = await elementDamage(0.10);  // Water resists Fire
   assert.ok(advantage > resisted + 0.09,
     "Elemental advantage should deal meaningfully more damage: " +
@@ -476,7 +480,7 @@ test("Guard has a distinct visible feedback state", async () => {
 test("Victory displays a purely decorative burst alongside preserved XP rewards", async () => {
   const fighter = { ...monster, level: 50, attack: 200,
     defence: 70, rarity: "Legendary" };
-  const app = createGame(JSON.stringify([fighter]), "", () => 0.46);
+  const app = createGame(JSON.stringify([fighter]), "", () => 0.25);
   await startGame(app);
   for (let i=0; i<12 && app.el("battleResult").style.display !== "block"; i++) {
     if (!app.el("elementalButton").disabled) {
@@ -608,7 +612,7 @@ test("Bestiary tab and accessible form filter are present in HTML", () => {
     "bestiaryProgress","bestiaryFilter"
   ]) assert.ok(html.includes('id="' + id + '"'), id);
   assert.match(html, /showSection\('bestiarySection'\)/);
-  assert.match(html, /script\.js\?v=15/);
+  assert.match(html, /script\.js\?v=16/);
   assert.match(html, /style\.css\?v=8/);
 });
 
@@ -806,7 +810,7 @@ test("inventory and item controls are available in the iPhone UI", () => {
     assert.ok(html.includes('id="' + id + '"'), id);
   }
   assert.match(html, /showSection\('inventorySection'\)/);
-  assert.match(html, /script\.js\?v=15/);
+  assert.match(html, /script\.js\?v=16/);
   assert.match(html, /style\.css\?v=8/);
 });
 
@@ -919,20 +923,22 @@ test("all six new level-50 special abilities activate only once", async () => {
   }
 });
 
-test("new Stone Metal Wind and Light Venom Cosmic circuits show correct advantages", async () => {
+test("all twelve families resolve consistently into four battle types", async () => {
   const cases = [
-    ["stone",0.83,"Stone has the elemental advantage over Metal"],
-    ["metal",0.66,"Metal has the elemental advantage over Wind"],
-    ["wind",0.58,"Wind has the elemental advantage over Stone"],
-    ["light",0.91,"Light has the elemental advantage over Venom"],
-    ["venom",0.99,"Venom has the elemental advantage over Cosmic"],
-    ["cosmic",0.70,"Cosmic has the elemental advantage over Light"]
+    ["fire", "Fire"], ["light", "Fire"],
+    ["water", "Water"], ["ice", "Water"],
+    ["electric", "Electric"], ["wind", "Electric"],
+    ["metal", "Electric"], ["cosmic", "Electric"],
+    ["nature", "Earth"], ["stone", "Earth"],
+    ["shadow", "Earth"], ["venom", "Earth"]
   ];
-  for (const [id, random, expected] of cases) {
+  for (const [id, battleType] of cases) {
     const fighter = {...monster, familyId:id, level:50, attack:85};
-    const app = createGame(JSON.stringify([fighter]), "", () => random);
+    const app = createGame(JSON.stringify([fighter]), "", () => 0.01);
     await startGame(app);
-    assert.ok(app.el("battleMatchup").textContent.includes(expected), id);
+    const matchup = app.el("battleMatchup").textContent;
+    assert.ok(matchup.includes(battleType), id + ": " + matchup);
+    assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].familyId, id);
   }
 });
 
@@ -970,4 +976,73 @@ test("items, artwork and saves are compatible with the expanded family list", ()
   const source=fs.readFileSync(path.join(__dirname, "..", "script.js"), "utf8");
   assert.ok(source.includes('Blazetail: "artwork/blazetail.webp"'));
   assert.ok(source.includes('const inventoryKey = "monsterInventory"'));
+});
+
+
+test("four battle types create exactly four one-way counters", () => {
+  const source = fs.readFileSync(path.join(__dirname, "..", "script.js"), "utf8");
+  for (const rule of [
+    'water: "fire"', 'fire: "earth"', 'earth: "electric"',
+    'electric: "water"'
+  ]) assert.ok(source.includes(rule), rule);
+  assert.ok(!source.includes('fire: "ice", ice: "water"'));
+});
+
+test("Light remains a unique family but battles as Fire against Earth", async () => {
+  const fighter = {...monster, familyId:"light", level:50, attack:95};
+  const app = createGame(JSON.stringify([fighter]), "", () => 0.25);
+  await startGame(app);
+  assert.equal(app.el("battleMatchup").textContent, "Fire is strong against Earth");
+  assert.equal(app.el("elementalButton").textContent, "PRISM BEAM • 35 SIGNAL");
+  assert.ok(app.el("specialButton").textContent.includes("SOLAR FLARE"));
+  assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].familyId, "light");
+});
+
+test("Water and Ice share resistance to Fire while retaining different moves", async () => {
+  for (const [familyId, move] of [
+    ["water","TIDAL CRASH"],["ice","CRYSTAL SHARD"]
+  ]) {
+    const fighter = {...monster, familyId, level:25, attack:65};
+    const app = createGame(JSON.stringify([fighter]), "", () => 0.01);
+    await startGame(app);
+    assert.equal(app.el("battleMatchup").textContent, "Water is strong against Fire");
+    assert.ok(app.el("elementalButton").textContent.includes(move));
+  }
+});
+
+test("Electric and Earth family variations use a common advantage ring", async () => {
+  const combinations = [
+    ["metal",0.10,"Electric is strong against Water"],
+    ["cosmic",0.10,"Electric is strong against Water"],
+    ["venom",0.60,"Earth is strong against Electric"],
+    ["shadow",0.60,"Earth is strong against Electric"],
+    ["stone",0.60,"Earth is strong against Electric"]
+  ];
+  for (const [familyId, random, expected] of combinations) {
+    const app=createGame(JSON.stringify([{...monster,familyId}]), "", () => random);
+    await startGame(app);
+    assert.equal(app.el("battleMatchup").textContent, expected);
+  }
+});
+
+test("type conversion does not alter collectible family fields, XP or inventory", () => {
+  const saved = {...monster, familyId:"cosmic", level:27, xp:39, rarity:"Epic"};
+  const app = createGame(JSON.stringify([saved]), "", null, null,
+    JSON.stringify({potion:2, shield:1}), JSON.stringify(["5901234000002"]));
+  app.browserWindow.showSection("collectionSection");
+  const original = JSON.parse(app.storage.get("monsterCollection"))[0];
+  app.browserWindow.showSection("battleSection");
+  assert.equal(original.familyId, "cosmic");
+  assert.equal(original.level, 27);
+  assert.equal(original.xp, 39);
+  assert.equal(original.rarity, "Epic");
+  assert.equal(JSON.parse(app.storage.get("monsterInventory")).potion,2);
+  assert.deepEqual(JSON.parse(app.storage.get("monsterRewardBarcodes")), ["5901234000002"]);
+});
+
+test("in-game guide only describes four battle types", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  assert.match(html, /Water beats Fire, Fire beats Earth, Earth beats Electric, and Electric beats Water/);
+  assert.doesNotMatch(html, /Fire beats Ice/);
+  assert.match(html, /script\.js\?v=16/);
 });

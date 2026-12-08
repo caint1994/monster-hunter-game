@@ -202,15 +202,28 @@ document.addEventListener("DOMContentLoaded", () => {
     cosmic: { name: "Starfall Shift", description: "Restore 15% HP and gain 40 Signal." }
   };
 
-  // Two original elemental chains, so every type has a clear strength and weakness.
-  // Fire melts Ice; Ice freezes Water; Water quenches Fire.
-  // Electric disrupts Shadow; Shadow smothers Nature; Nature grounds Electric.
-  const elementBeats = {
-    fire: "ice", ice: "water", water: "fire",
-    electric: "shadow", shadow: "nature", nature: "electric",
-    stone: "metal", metal: "wind", wind: "stone",
-    light: "venom", venom: "cosmic", cosmic: "light"
-  };
+  // Four battle types, with twelve original monster families.
+  // Family IDs, original elements, artwork, evolutions and special abilities
+  // are retained. Only damage affinity uses this derived battle type.
+  const familyBattleTypes = Object.freeze({
+    fire: "fire", light: "fire",
+    water: "water", ice: "water",
+    electric: "electric", wind: "electric",
+    metal: "electric", cosmic: "electric",
+    nature: "earth", stone: "earth",
+    shadow: "earth", venom: "earth"
+  });
+  const battleTypeNames = Object.freeze({
+    fire: "Fire", water: "Water", electric: "Electric", earth: "Earth"
+  });
+  const battleTypeBeats = Object.freeze({
+    water: "fire", fire: "earth", earth: "electric", electric: "water"
+  });
+  function getBattleType(monsterOrFamily) {
+    const familyId = typeof monsterOrFamily === "string"
+      ? monsterOrFamily : monsterOrFamily.familyId;
+    return familyBattleTypes[familyId] || "fire";
+  }
 
   const elementalMoves = {
     fire: "CINDER LASH",
@@ -1176,9 +1189,11 @@ document.addEventListener("DOMContentLoaded", () => {
   return opponent;
 }
 
-function elementMultiplier(attackerType, defenderType) {
-  if (elementBeats[attackerType] === defenderType) return 1.3;
-  if (elementBeats[defenderType] === attackerType) return 0.75;
+function elementMultiplier(attackerFamily, defenderFamily) {
+  const attackerType = getBattleType(attackerFamily);
+  const defenderType = getBattleType(defenderFamily);
+  if (battleTypeBeats[attackerType] === defenderType) return 1.3;
+  if (battleTypeBeats[defenderType] === attackerType) return 0.75;
   return 1;
 }
 
@@ -1220,12 +1235,12 @@ function updateBattleSignals() {
   battleTurnText.textContent = "TURN " + currentBattle.turn;
   const multiplier = elementMultiplier(currentBattle.player.familyId,
     currentBattle.enemy.familyId);
-  const typeA = currentBattle.player.element;
-  const typeB = currentBattle.enemy.element;
+  const typeA = battleTypeNames[getBattleType(currentBattle.player)];
+  const typeB = battleTypeNames[getBattleType(currentBattle.enemy)];
   battleMatchup.textContent = multiplier > 1
-    ? typeA + " has the elemental advantage over " + typeB
+    ? typeA + " is strong against " + typeB
     : multiplier < 1
-      ? typeB + " has the elemental advantage over " + typeA
+      ? typeB + " is strong against " + typeA
       : typeA + " versus " + typeB + " — neutral matchup";
 
   const active = !battleFinished &&
