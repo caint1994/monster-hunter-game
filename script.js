@@ -22,6 +22,11 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     document.querySelector(".barcode-result").style.display =
       sectionId === "scannerSection" ? "block" : "none";
+    document.querySelectorAll(".main-navigation button").forEach(button => {
+      const active = button.getAttribute("data-section") === sectionId;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", active ? "true" : "false");
+    });
   };
   const startButton = document.getElementById("startButton");
   const stopButton = document.getElementById("stopButton");
@@ -264,39 +269,35 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  // Add future monster artwork here; missing files use the stage's emoji.
+  const artworkFiles = {
+    Emberfang: "emberfang.png",
+    Blazetail: "Blazetail.png.png",
+    Infernodrake: "Blazetail.png.png" // Temporary until Infernodrake art is ready.
+  };
+
   function createArtwork(monster, large = false) {
     const wrapper = document.createElement("div");
-    wrapper.style.display = "flex";
-    wrapper.style.alignItems = "center";
-    wrapper.style.justifyContent = "center";
-    wrapper.style.width = "100%";
+    wrapper.className = large ? "monster-art-frame large" : "monster-art-frame";
 
-    const art = document.createElement("div");
-    art.style.fontSize = large ? "70px" : "38px";
-    art.textContent = monster.emoji;
+    const fallback = document.createElement("div");
+    fallback.className = "monster-emoji";
+    fallback.textContent = monster.emoji || "❔";
 
-   if (monster.familyId === "fire") {
-  const image = document.createElement("img");
-
-  image.src = monster.level >= 10
-    ? "Blazetail.png.png"
-    : "emberfang.png";
-
-  image.alt = monster.name;
-  image.style.width = "100%";
-      image.style.maxWidth = large ? "260px" : "140px";
-      image.style.height = large ? "200px" : "120px";
-      image.style.objectFit = "contain";
-
-      image.onerror = () => {
-        image.replaceWith(art);
-      };
-
-      wrapper.appendChild(image);
-    } else {
-      wrapper.appendChild(art);
+    const file = artworkFiles[monster.name];
+    if (!file) {
+      wrapper.appendChild(fallback);
+      return wrapper;
     }
 
+    const image = document.createElement("img");
+    image.src = file;
+    image.alt = monster.name;
+    image.className = "monster-image";
+    image.loading = large ? "eager" : "lazy";
+    image.decoding = "async";
+    image.onerror = () => image.replaceWith(fallback);
+    wrapper.appendChild(image);
     return wrapper;
   }
 
@@ -1011,4 +1012,5 @@ document.addEventListener("visibilitychange", () => {
 window.addEventListener("pagehide", () => stopScanner(true));
 
 renderCollection();
+window.showSection("scannerSection");
 });

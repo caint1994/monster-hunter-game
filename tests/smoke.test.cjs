@@ -356,3 +356,31 @@ test("an uncollected barcode produces the same monster rarity on repeat scans", 
     .textContent;
   assert.equal(firstDetails, secondDetails);
 });
+
+test("artwork mapping follows existing evolution names", () => {
+  const baby = createGame(JSON.stringify([{ ...monster, level: 1 }]));
+  const babyArt = baby.el("collectionList").children[0].children[0].children[0];
+  assert.equal(babyArt.src, "emberfang.png");
+
+  const teen = createGame(JSON.stringify([{ ...monster, level: 12 }]));
+  const teenArt = teen.el("collectionList").children[0].children[0].children[0];
+  assert.equal(teenArt.src, "Blazetail.png.png");
+
+  const adult = createGame(JSON.stringify([{ ...monster, level: 25 }]));
+  const adultArt = adult.el("collectionList").children[0].children[0].children[0];
+  assert.equal(adultArt.src, "Blazetail.png.png");
+});
+
+test("unillustrated families use an emoji placeholder", () => {
+  const water = createGame(JSON.stringify([{ ...monster, familyId: "water" }]));
+  const art = water.el("collectionList").children[0].children[0].children[0];
+  assert.equal(art.className, "monster-emoji");
+  assert.equal(art.textContent, "💧");
+});
+
+test("navigation markup includes all three labelled tabs", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  for (const section of ["scannerSection", "collectionSection", "battleSection"]) {
+    assert.match(html, new RegExp('data-section="' + section + '"'));
+  }
+});

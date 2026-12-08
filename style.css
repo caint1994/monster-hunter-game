@@ -461,3 +461,49 @@ button.secondary {
 #battleAgainButton {
   width: min(100%, 320px);
 }
+
+/* Navigation and reusable monster artwork */
+.main-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.main-navigation button {
+  flex: 1 1 110px;
+  min-width: 0;
+  margin: 3px;
+}
+
+.main-navigation button.active {
+  background: linear-gradient(135deg, #0891b2, #0e7490);
+  box-shadow: 0 0 0 2px #67e8f9;
+}
+
+.monster-art-frame {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+}
+
+.monster-art-frame .monster-emoji {
+  font-size: 38px;
+}
+
+.monster-art-frame.large .monster-emoji {
+  font-size: 70px;
+}
+
+.monster-art-frame .monster-image {
+  width: 100%;
+  max-width: 140px;
+  height: 120px;
+  object-fit: contain;
+}
+
+.monster-art-frame.large .monster-image {
+  max-width: 260px;
+  height: 200px;
+}
