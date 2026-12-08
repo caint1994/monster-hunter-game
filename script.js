@@ -308,6 +308,17 @@ document.addEventListener("DOMContentLoaded", () => {
     Elderbloom: 9
   };
 
+  // Six distinct shapes: a floating spirit, stalking feline, spectral reaper,
+  // horned snow creature, ice wolf and colossal upright frost guardian.
+  const shadowIceSpritePositions = {
+    Shadowmote: 0,
+    Duskstalker: 1,
+    Nightreaper: 2,
+    Frosthorn: 3,
+    Glacierfang: 4,
+    Frosttitan: 5
+  };
+
   function createArtwork(monster, large = false) {
     const wrapper = document.createElement("div");
     wrapper.className = large ? "monster-art-frame large" : "monster-art-frame";
@@ -329,25 +340,34 @@ document.addEventListener("DOMContentLoaded", () => {
       return wrapper;
     }
 
-    const spriteIndex = artworkSpritePositions[monster.name];
+    const isShadowIce = Object.prototype.hasOwnProperty.call(
+      shadowIceSpritePositions, monster.name
+    );
+    const spriteIndex = isShadowIce
+      ? shadowIceSpritePositions[monster.name]
+      : artworkSpritePositions[monster.name];
     if (spriteIndex !== undefined) {
       const crop = document.createElement("div");
       crop.className = "monster-sprite-crop";
       const image = document.createElement("img");
-      image.src = "artwork/monster-sprite.avif";
+      image.src = isShadowIce
+        ? "artwork/shadow-ice-sprite.avif"
+        : "artwork/monster-sprite.avif";
       image.alt = monster.name;
       image.className = "monster-sprite-sheet";
       image.loading = large ? "eager" : "lazy";
       image.decoding = "async";
-      image.style.left = -100 * (spriteIndex % 5) + "%";
-      image.style.top = -100 * Math.floor(spriteIndex / 5) + "%";
+      const columns = isShadowIce ? 3 : 5;
+      image.style.width = (columns * 100) + "%";
+      image.style.left = -100 * (spriteIndex % columns) + "%";
+      image.style.top = -100 * Math.floor(spriteIndex / columns) + "%";
       image.onerror = () => crop.replaceWith(fallback);
       crop.appendChild(image);
       wrapper.appendChild(crop);
       return wrapper;
     }
 
-    // Shadow and Ice families still use emojis until their artwork is ready.
+    // Retain an emoji fallback for unsupported future monster families.
     wrapper.appendChild(fallback);
     return wrapper;
   }
