@@ -1260,3 +1260,16 @@ button.secondary {
 @media (max-width: 340px) {
   .region-buttons { grid-template-columns: 1fr; }
 }
+
+/* End-of-region boss identity */
+.region-selector .boss-help {
+  color: #fde68a;
+  font-size: 12px;
+  line-height: 1.5;
+  border-left: 3px solid #fbbf24;
+  padding: 5px 9px;
+  margin: 10px 0;
+}
+.rival-roster .squad-member:has(span:nth-child(2)) {
+  line-height: 1.4;
+}
