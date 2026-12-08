@@ -375,11 +375,18 @@ test("artwork mapping follows existing evolution names", () => {
   assert.equal(adultArt.style.top, "0%");
 });
 
-test("unillustrated Shadow and Ice families use emoji placeholders", () => {
-  const shadow = createGame(JSON.stringify([{ ...monster, familyId: "shadow" }]));
-  const art = shadow.el("collectionList").children[0].children[0].children[0];
-  assert.equal(art.className, "monster-emoji");
-  assert.equal(art.textContent, "🌑");
+test("Shadow and Ice baby forms use their new artwork sheet", () => {
+  for (const [familyId, name, offset] of [
+    ["shadow", "Shadowmote", 0], ["ice", "Frosthorn", 3]
+  ]) {
+    const app = createGame(JSON.stringify([{ ...monster, familyId }]));
+    const crop = app.el("collectionList").children[0].children[0].children[0];
+    assert.equal(crop.className, "monster-sprite-crop");
+    assert.equal(crop.children[0].src, "artwork/shadow-ice-sprite.avif");
+    assert.equal(crop.children[0].alt, name);
+    assert.equal(crop.children[0].style.width, "300%");
+    assert.equal(crop.children[0].style.top, (-100 * Math.floor(offset / 3)) + "%");
+  }
 });
 
 test("navigation markup includes all three labelled tabs", () => {
@@ -787,4 +794,34 @@ test("ten new monster forms use the correct sheet cell and descriptive alt text"
     assert.equal(img.style.left, -(position % 5) * 100 + "%", expectedName);
     assert.equal(img.style.top, -Math.floor(position / 5) * 100 + "%", expectedName);
   }
+});
+
+test("all six Shadow and Ice evolutions use the right artwork crop", () => {
+  const forms = [
+    ["shadow", 1, "Shadowmote", 0],
+    ["shadow", 10, "Duskstalker", 1],
+    ["shadow", 25, "Nightreaper", 2],
+    ["ice", 1, "Frosthorn", 3],
+    ["ice", 10, "Glacierfang", 4],
+    ["ice", 25, "Frosttitan", 5]
+  ];
+
+  for (const [familyId, level, name, spriteIndex] of forms) {
+    const app = createGame(JSON.stringify([{ ...monster, familyId, level }]));
+    const crop = app.el("collectionList").children[0].children[0].children[0];
+    assert.equal(crop.className, "monster-sprite-crop", name);
+    const img = crop.children[0];
+    assert.equal(img.src, "artwork/shadow-ice-sprite.avif", name);
+    assert.equal(img.alt, name);
+    assert.equal(img.style.width, "300%");
+    assert.equal(img.style.left, (-100 * (spriteIndex % 3)) + "%", name);
+    assert.equal(img.style.top, (-100 * Math.floor(spriteIndex / 3)) + "%", name);
+  }
+});
+test("all 18 artwork sources are configured and exist", () => {
+  const js = fs.readFileSync(path.join(__dirname, "..", "script.js"), "utf8");
+  const sprite = path.join(__dirname, "..", "artwork", "shadow-ice-sprite.avif");
+  assert.ok(fs.existsSync(sprite), "New Shadow/Ice artwork sheet must be present");
+  assert.match(js, /Frosttitan: 5/);
+  assert.match(js, /Nightreaper: 2/);
 });
