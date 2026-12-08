@@ -1,0 +1,22 @@
+name: Monster Hunter smoke checks
+
+on:
+  push:
+    branches:
+      - "development/**"
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify JavaScript syntax
+        run: node --check script.js
+      - name: Run game smoke tests
+        run: node --test tests/smoke.test.cjs
