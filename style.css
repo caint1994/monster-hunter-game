@@ -1211,3 +1211,52 @@ button.secondary {
 .rival-roster {
   margin: 0 0 12px;
 }
+
+/* Region adventure: four accessible mobile-first elemental challenges. */
+.region-selector {
+  background: #0f1f35;
+  border: 1px solid #36637d;
+  border-radius: 13px;
+  padding: 12px;
+  margin: 12px 0 16px;
+}
+.region-selector h3 {
+  color: #e0f2fe;
+  font-size: 15px;
+  margin: 4px 0 8px;
+}
+.region-selector > p {
+  color: #c7d9e9;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.region-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: 9px;
+  margin: 12px 0;
+}
+.region-choice {
+  margin: 0;
+  min-height: 58px;
+  min-width: 0;
+  border: 1px solid var(--type-border);
+  color: var(--type-text);
+  background: var(--type-bg);
+  font-size: 11px;
+  line-height: 1.45;
+  white-space: normal;
+}
+.region-choice.region-selected {
+  outline: 2px solid #f8fafc;
+  outline-offset: 2px;
+}
+.region-choice:disabled { opacity: .42; }
+#regionStatus {
+  font-weight: 700;
+  font-size: 12px;
+  color: #bfdbfe;
+}
+@media (max-width: 340px) {
+  .region-buttons { grid-template-columns: 1fr; }
+}

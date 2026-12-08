@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Monster Hunter</title>
-  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
   <main class="game">
@@ -136,6 +136,12 @@
 
   <div id="battleSetup">
     <h3>BUILD YOUR SQUAD</h3>
+    <section class="region-selector" aria-label="Four elemental regions">
+      <h3>ELEMENTAL REGIONS</h3>
+      <p>Clear the four regions in order to unlock the next territory. Each features themed rival teams.</p>
+      <div id="regionButtons" class="region-buttons"></div>
+      <p id="regionStatus" aria-live="polite">REGION PROGRESS: 0/4 CLEARED</p>
+    </section>
     <div class="trainer-mode-chooser">
       <button id="rivalModeButton" type="button">⚔️ CHALLENGE A RIVAL TRAINER</button>
       <p id="rivalModeStatus" aria-live="polite">STANDARD ARENA: Fight one enemy for +50 XP.</p>
@@ -213,6 +219,6 @@
   </main>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="script.js?v=20"></script>
+<script src="script.js?v=21"></script>
 </body>
 </html>
