@@ -756,17 +756,20 @@ function getMoveDamage(attacker, defender, power = 1, typed = false, breaker = f
     defender.defence * defenceFactor));
   const multiplier = typed
     ? elementMultiplier(attacker.familyId, defender.familyId) : 1;
-  const scaled = Math.max(1, Math.round(base * 0.85 * multiplier));
+  const scaled = Math.max(1, Math.round(base * 0.85));
 
   // Keep equally matched battles tactical even at high levels.
   // Raw attack stats can grow faster than HP, which previously led to
   // one- or two-hit battles. Moves retain distinct damage ceilings:
-  // Quick Strike <= 18%, elemental <= 24%, Rift Breaker <= 27% of max HP.
+  // Quick Strike <= 18%, elemental <= 24% before type modifiers,
+  // Rift Breaker <= 27% of max HP.
   const maxHP = getMaxHP(defender);
   const limit = breaker ? 0.27 : typed ? 0.24 : 0.18;
   const minimum = Math.max(1, Math.ceil(maxHP * 0.08));
   const maximum = Math.max(minimum, Math.ceil(maxHP * limit));
-  return Math.min(maximum, Math.max(minimum, scaled));
+  // Apply affinities after pacing, so advantages still matter at high levels.
+  const paced = Math.min(maximum, Math.max(minimum, scaled));
+  return Math.max(1, Math.round(paced * multiplier));
 }
 
 function gainSignal(side, amount) {
