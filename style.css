@@ -390,3 +390,307 @@ button.secondary {
 #enemyBattleMonster > div {
   min-height: 120px;
 }
+
+/* Backup controls and visible offline-save warnings */
+.collection-backup {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+
+.collection-backup button {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.storage-warning {
+  padding: 12px;
+  margin: 12px 0;
+  border: 1px solid #f59e0b;
+  border-radius: 10px;
+  background: #422006;
+  color: #ffedd5;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.storage-warning[hidden] {
+  display: none;
+}
+
+/* Battle result screen */
+.battle-result {
+  margin-top: 16px;
+  padding: 20px 12px;
+  text-align: center;
+  border: 2px solid #64748b;
+  border-radius: 14px;
+  background: linear-gradient(150deg, #10243c, #0f172a);
+}
+
+.battle-result.victory {
+  border-color: #eab308;
+  box-shadow: 0 0 22px #eab30833;
+}
+
+.battle-result.defeat {
+  border-color: #fb7185;
+}
+
+.battle-result.victory h2 {
+  color: #fde047;
+  font-size: 28px;
+}
+
+.battle-result.defeat h2 {
+  color: #fda4af;
+}
+
+#battleResultArtwork {
+  display: flex;
+  justify-content: center;
+  min-height: 150px;
+}
+
+#battleResultMessage {
+  line-height: 1.6;
+  font-weight: bold;
+}
+
+#battleAgainButton {
+  width: min(100%, 320px);
+}
+
+/* Navigation and reusable monster artwork */
+.main-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.main-navigation button {
+  flex: 1 1 110px;
+  min-width: 0;
+  margin: 3px;
+}
+
+.main-navigation button.active {
+  background: linear-gradient(135deg, #0891b2, #0e7490);
+  box-shadow: 0 0 0 2px #67e8f9;
+}
+
+.monster-art-frame {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+}
+
+.monster-art-frame .monster-emoji {
+  font-size: 38px;
+}
+
+.monster-art-frame.large .monster-emoji {
+  font-size: 70px;
+}
+
+.monster-art-frame .monster-image {
+  width: 100%;
+  max-width: 140px;
+  height: 120px;
+  object-fit: contain;
+}
+
+.monster-art-frame.large .monster-image {
+  max-width: 260px;
+  height: 200px;
+}
+
+/* Once-per-battle elemental abilities at level 50 */
+#specialButton {
+  grid-column: 1 / -1;
+  background: linear-gradient(135deg, #7c3aed, #a21caf);
+  border: 1px solid #c084fc;
+}
+
+#specialButton[hidden],
+#specialHelp[hidden] {
+  display: none;
+}
+
+.special-help {
+  color: #e9d5ff;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.5;
+  margin-top: 10px;
+}
+
+/* Previous-collection recovery */
+.collection-backup #recoverPreviousButton {
+  background: #155e75;
+}
+
+.backup-hint {
+  color: #94a3b8;
+  font-size: 12px;
+  margin: -6px 0 15px;
+  line-height: 1.5;
+}
+
+/* Lightweight idle motion; designed for static creature art and emojis */
+@keyframes creature-idle {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+
+@keyframes victory-appear {
+  from { opacity: 0; transform: translateY(12px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.battle-monster .monster-art-frame {
+  animation: creature-idle 3.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+#enemyBattleMonster .monster-art-frame {
+  animation-delay: -1.6s;
+}
+
+.monster-card .monster-art-frame {
+  transition: transform 180ms ease;
+}
+
+.monster-card:hover .monster-art-frame,
+.monster-card:focus-within .monster-art-frame {
+  transform: translateY(-3px) scale(1.03);
+}
+
+.battle-result.victory {
+  animation: victory-appear 450ms ease-out;
+}
+
+.main-navigation button:focus-visible,
+#battleControls button:focus-visible,
+.collection-backup button:focus-visible {
+  outline: 3px solid #f8fafc;
+  outline-offset: 3px;
+}
+
+/* Respect motion sensitivity and save battery where motion is undesirable. */
+@media (prefers-reduced-motion: reduce) {
+  .battle-monster .monster-art-frame,
+  .battle-result.victory {
+    animation: none;
+    will-change: auto;
+  }
+
+  .monster-card .monster-art-frame {
+    transition: none;
+  }
+
+  .monster-card:hover .monster-art-frame,
+  .monster-card:focus-within .monster-art-frame {
+    transform: none;
+  }
+}
+
+/* Collection search, rarity filter and sorting */
+.collection-tools {
+  margin: 14px 0 4px;
+  padding: 14px;
+  border: 1px solid #263c58;
+  border-radius: 12px;
+  background: #0b1729;
+}
+
+.collection-tool {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-width: 0;
+  gap: 6px;
+}
+
+.collection-tool label {
+  font-size: 10px;
+  letter-spacing: 1px;
+  color: #94a3b8;
+  font-weight: bold;
+}
+
+.collection-tool input,
+.collection-tool select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 11px;
+  border: 1px solid #475569;
+  border-radius: 8px;
+  background: #0f172a;
+  color: #f8fafc;
+  font-size: 14px;
+}
+
+.collection-tool input:focus-visible,
+.collection-tool select:focus-visible {
+  outline: 2px solid #22d3ee;
+  outline-offset: 2px;
+}
+
+.collection-tool input::placeholder {
+  color: #94a3b8;
+}
+
+.collection-tool-row {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.collection-match-count {
+  margin: 12px 0;
+  font-size: 12px;
+  color: #a5b4fc;
+}
+
+.collection-empty-state {
+  grid-column: 1 / -1;
+  padding: 24px 12px;
+  text-align: center;
+  color: #cbd5e1;
+  border: 1px dashed #475569;
+  border-radius: 12px;
+  line-height: 1.6;
+}
+
+@media (max-width: 410px) {
+  .collection-tool-row { flex-direction: column; }
+}
+
+.scanner-tip {
+  margin: 12px auto 0;
+  color: #94a3b8;
+  font-size: 12px;
+  line-height: 1.6;
+  max-width: 430px;
+}
+
+/* Collection progress and evolution announcements */
+.collection-notice {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid #0e7490;
+  background: #082f49;
+  border-radius: 10px;
+  color: #a5f3fc;
+  line-height: 1.5;
+  font-size: 13px;
+}
+
+.collection-notice[hidden] {
+  display: none;
+}

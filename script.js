@@ -14,6 +14,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     document.getElementById("monsterPanel").style.display =
       sectionId === "scannerSection" ? "block" : "none";
+    if (sectionId !== "scannerSection") stopScanner(true);
     if (sectionId === "battleSection") {
       renderBattleSelection();
       battleSetup.style.display = "block";
@@ -21,6 +22,11 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     document.querySelector(".barcode-result").style.display =
       sectionId === "scannerSection" ? "block" : "none";
+    document.querySelectorAll(".main-navigation button").forEach(button => {
+      const active = button.getAttribute("data-section") === sectionId;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", active ? "true" : "false");
+    });
   };
   const startButton = document.getElementById("startButton");
   const stopButton = document.getElementById("stopButton");
@@ -29,6 +35,12 @@ document.addEventListener("DOMContentLoaded", () => {
   const monsterPanel = document.getElementById("monsterPanel");
   const collectionCount = document.getElementById("collectionCount");
   const collectionList = document.getElementById("collectionList");
+  const collectionSearch = document.getElementById("collectionSearch");
+  const collectionRarityFilter = document.getElementById("collectionRarityFilter");
+  const collectionSort = document.getElementById("collectionSort");
+  const collectionMatchCount = document.getElementById("collectionMatchCount");
+  const collectionNotice = document.getElementById("collectionNotice");
+  const storageWarning = document.getElementById("storageWarning");
   const battleMonsterSelect = document.getElementById("battleMonsterSelect");
   const startBattleButton = document.getElementById("startBattleButton");
   const battleSetup = document.getElementById("battleSetup");
@@ -40,6 +52,14 @@ document.addEventListener("DOMContentLoaded", () => {
   const playerHealthText = document.getElementById("playerHealthText");
   const enemyHealthText = document.getElementById("enemyHealthText");
   const battleLog = document.getElementById("battleLog");
+  const specialButton = document.getElementById("specialButton");
+  const specialHelp = document.getElementById("specialHelp");
+  const battleControls = document.getElementById("battleControls");
+  const battleResult = document.getElementById("battleResult");
+  const battleResultTitle = document.getElementById("battleResultTitle");
+  const battleResultArtwork = document.getElementById("battleResultArtwork");
+  const battleResultMessage = document.getElementById("battleResultMessage");
+  const battleAgainButton = document.getElementById("battleAgainButton");
   const attackButton = document.getElementById("attackButton");
   const defendButton = document.getElementById("defendButton");
   const families = [
@@ -99,6 +119,16 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   ];
 
+  // Original, once-per-battle elemental moves unlocked at level 50.
+  const specialAbilities = {
+    fire: { name: "Inferno Burst", description: "A powerful fire attack that deals extra damage." },
+    water: { name: "Healing Wave", description: "Restore 35% of maximum HP, then face a counterattack." },
+    electric: { name: "Lightning Surge", description: "Strike with an attack that ignores enemy defence." },
+    nature: { name: "Nature's Guard", description: "Restore HP and halve the next incoming attack." },
+    shadow: { name: "Soul Drain", description: "Attack and recover health from the damage dealt." },
+    ice: { name: "Frozen Fang", description: "Attack and freeze the opponent for one turn." }
+  };
+
   const rarityXP = {
     Common: 100,
     Uncommon: 125,
@@ -107,23 +137,79 @@ document.addEventListener("DOMContentLoaded", () => {
     Legendary: 200
   };
 
+  // Higher rarity increases new monster strength and maximum battle HP.
+  // Previously collected monsters keep their existing attack and defence.
+  const rarityStrength = {
+    Common: 0, Uncommon: 4, Rare: 8, Epic: 14, Legendary: 20
+  };
+  const rarityHP = {
+    Common: 0, Uncommon: 5, Rare: 10, Epic: 20, Legendary: 30
+  };
+
+  function rarityForRoll(roll) {
+    if (roll < 50) return "Common";
+    if (roll < 78) return "Uncommon";
+    if (roll < 93) return "Rare";
+    if (roll < 99) return "Epic";
+    return "Legendary";
+  }
+
+  function rarityForBarcode(barcode) {
+    // Stable hash: rescanning the same barcode always gives the same rarity.
+    let hash = 2166136261;
+    for (const character of barcode) {
+      hash ^= character.charCodeAt(0);
+      hash = Math.imul(hash, 16777619);
+    }
+    // Final mixing keeps similar EAN prefixes from clustering in one rarity.
+    hash ^= hash >>> 16;
+    hash = Math.imul(hash, 0x7feb352d);
+    hash ^= hash >>> 15;
+    hash = Math.imul(hash, 0x846ca68b);
+    hash ^= hash >>> 16;
+    return rarityForRoll((hash >>> 0) % 100);
+  }
+
+  function getMaxHP(monster) {
+    return 100 + (Math.max(1, Math.min(100, monster.level)) - 1) * 2 +
+      (rarityHP[monster.rarity] || 0);
+  }
+
   let scanner = null;
   let collection = [];
   let selectedBattleMonster = null;
   let currentBattle = null;
   let playerIsDefending = false;
-  // Load existing monsters without deleting saved data.
-  try {
-    const saved = localStorage.getItem("monsterCollection");
-    collection = saved ? JSON.parse(saved) : [];
+  let battleFinished = false;
+  let scanHandled = false;
+  let scannerStarting = false;
+  let scannerStopping = false;
+  let stopRequested = false;
+  let saveBlocked = false;
 
-    if (!Array.isArray(collection)) {
-      collection = [];
+  function showStorageWarning(message) {
+    if (storageWarning) {
+      storageWarning.textContent = message;
+      storageWarning.hidden = !message;
     }
+  }
+
+  // Do not overwrite unreadable saved data with an empty collection.
+  try {
+    const raw = localStorage.getItem("monsterCollection");
+    const saved = raw === null ? [] : JSON.parse(raw);
+    if (!Array.isArray(saved) ||
+        saved.some(monster => !monster || typeof monster !== "object" ||
+          Array.isArray(monster))) {
+      throw new Error("Saved collection has an invalid format.");
+    }
+    collection = saved.map(upgradeOldMonster);
   } catch (error) {
-    console.error("Could not load collection:", error);
-    statusText.textContent = "Could not load saved collection.";
+    console.error("Could not load saved collection:", error);
     collection = [];
+    saveBlocked = true;
+    statusText.textContent = "Saved collection could not be read.";
+    showStorageWarning("Saved collection could not be read. It has NOT been overwritten. Use Restore Collection with a valid backup before scanning or training.");
   }
 
   function getFamily(monster) {
@@ -183,53 +269,52 @@ document.addEventListener("DOMContentLoaded", () => {
     return upgraded;
   }
 
-  collection = collection.map(upgradeOldMonster);
-
   function saveCollection() {
+    if (saveBlocked) {
+      showStorageWarning("Saved collection is unreadable. Restore a valid backup before saving.");
+      return false;
+    }
     try {
-      localStorage.setItem(
-        "monsterCollection",
-        JSON.stringify(collection)
-      );
+      localStorage.setItem("monsterCollection", JSON.stringify(collection));
+      showStorageWarning("");
+      return true;
     } catch (error) {
       console.error("Could not save collection:", error);
+      showStorageWarning("WARNING: Progress could not be saved on this device. Export a backup before closing the game.");
       statusText.textContent = "Warning: collection could not be saved.";
+      return false;
     }
   }
 
+  // Add future monster artwork here; missing files use the stage's emoji.
+  const artworkFiles = {
+    Emberfang: "emberfang.png",
+    Blazetail: "Blazetail.png.png",
+    Infernodrake: "Blazetail.png.png" // Temporary until Infernodrake art is ready.
+  };
+
   function createArtwork(monster, large = false) {
     const wrapper = document.createElement("div");
-    wrapper.style.display = "flex";
-    wrapper.style.alignItems = "center";
-    wrapper.style.justifyContent = "center";
-    wrapper.style.width = "100%";
+    wrapper.className = large ? "monster-art-frame large" : "monster-art-frame";
 
-    const art = document.createElement("div");
-    art.style.fontSize = large ? "70px" : "38px";
-    art.textContent = monster.emoji;
+    const fallback = document.createElement("div");
+    fallback.className = "monster-emoji";
+    fallback.textContent = monster.emoji || "❔";
 
-   if (monster.familyId === "fire") {
-  const image = document.createElement("img");
-
-  image.src = monster.level >= 10
-    ? "blazetail.png"
-    : "emberfang.png";
-
-  image.alt = monster.name;
-  image.style.width = "100%";
-      image.style.maxWidth = large ? "260px" : "140px";
-      image.style.height = large ? "200px" : "120px";
-      image.style.objectFit = "contain";
-
-      image.onerror = () => {
-        image.replaceWith(art);
-      };
-
-      wrapper.appendChild(image);
-    } else {
-      wrapper.appendChild(art);
+    const file = artworkFiles[monster.name];
+    if (!file) {
+      wrapper.appendChild(fallback);
+      return wrapper;
     }
 
+    const image = document.createElement("img");
+    image.src = file;
+    image.alt = monster.name;
+    image.className = "monster-image";
+    image.loading = large ? "eager" : "lazy";
+    image.decoding = "async";
+    image.onerror = () => image.replaceWith(fallback);
+    wrapper.appendChild(image);
     return wrapper;
   }
 
@@ -289,7 +374,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const ability = document.createElement("p");
     ability.textContent = monster.abilityUnlocked
-      ? "⭐ SPECIAL ABILITY UNLOCKED"
+      ? "⭐ " + specialAbilities[monster.familyId].name + ": " +
+        specialAbilities[monster.familyId].description
       : "Special ability unlocks at Level 50";
 
     const closeButton = document.createElement("button");
@@ -299,12 +385,17 @@ document.addEventListener("DOMContentLoaded", () => {
       const message = document.createElement("p");
       message.textContent = "Select another monster to view its details.";
       monsterPanel.appendChild(message);
+      if (document.getElementById("scannerSection").style.display === "none") {
+        monsterPanel.style.display = "none";
+      }
     });
 
     monsterPanel.append(
       eyebrow, art, title, details, stats,
       barcode, progress, xp, ability, closeButton
     );
+    monsterPanel.style.display = "block";
+    monsterPanel.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   function renderBattleSelection() {
@@ -312,6 +403,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     selectedBattleMonster = null;
     startBattleButton.disabled = true;
+    startBattleButton.textContent = "START BATTLE";
 
     if (collection.length === 0) {
       const message = document.createElement("p");
@@ -354,6 +446,22 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  function showCollectionNotice(message) {
+    collectionNotice.textContent = message;
+    collectionNotice.hidden = !message;
+  }
+
+  function progressMessage(monster, previousLevel, previousName, reward) {
+    const details = [];
+    if (monster.level > previousLevel) {
+      details.push("LEVEL UP! Now Level " + monster.level + "!");
+    }
+    if (monster.name !== previousName) {
+      details.push(previousName + " evolved into " + monster.name + "!");
+    }
+    return monster.name + " earned +" + reward + " XP. " + details.join(" ");
+  }
+
   function renderCollection() {
     collectionCount.textContent = collection.length;
     collectionList.replaceChildren();
@@ -369,7 +477,49 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("legendaryCount").textContent =
       collection.filter(m => m.rarity === "Legendary").length;
 
-    collection.forEach(monster => {
+    // Filters only affect what is displayed, never the saved monster order.
+    const search = (collectionSearch.value || "").trim().toLocaleLowerCase();
+    const selectedRarity = collectionRarityFilter.value || "all";
+    const sortMode = collectionSort.value || "original";
+    const rarityRank = {
+      Common: 0, Uncommon: 1, Rare: 2, Epic: 3, Legendary: 4
+    };
+
+    const visibleMonsters = collection.map((monster, index) => ({ monster, index }))
+      .filter(({ monster }) => {
+        const matchingRarity =
+          selectedRarity === "all" || monster.rarity === selectedRarity;
+        const matchingSearch = !search || [
+          monster.name, monster.element, monster.barcode, monster.rarity
+        ].some(field => String(field || "").toLocaleLowerCase().includes(search));
+        return matchingRarity && matchingSearch;
+      });
+
+    visibleMonsters.sort((a, b) => {
+      switch (sortMode) {
+        case "recent": return b.index - a.index;
+        case "level": return b.monster.level - a.monster.level || a.index - b.index;
+        case "rarity": return (rarityRank[b.monster.rarity] || 0) -
+          (rarityRank[a.monster.rarity] || 0) || a.index - b.index;
+        case "name": return a.monster.name.localeCompare(b.monster.name) ||
+          a.index - b.index;
+        default: return a.index - b.index;
+      }
+    });
+
+    collectionMatchCount.textContent =
+      "Showing " + visibleMonsters.length + " of " + collection.length + " monsters";
+
+    if (visibleMonsters.length === 0) {
+      const empty = document.createElement("p");
+      empty.className = "collection-empty-state";
+      empty.textContent = collection.length === 0
+        ? "No monsters collected yet. Visit the scanner to discover your first monster!"
+        : "No monsters match your search. Try a different name or rarity.";
+      collectionList.appendChild(empty);
+    }
+
+    visibleMonsters.forEach(({ monster }) => {
       updateMonsterForm(monster);
 
       const card = document.createElement("div");
@@ -414,8 +564,12 @@ document.addEventListener("DOMContentLoaded", () => {
       trainButton.disabled = monster.level >= 100;
 
       trainButton.addEventListener("click", () => {
-        addXP(monster, 20);
-        statusText.textContent = `${monster.name} received 20 XP!`;
+        const previousLevel = monster.level;
+        const previousName = monster.name;
+        const saved = addXP(monster, 20);
+        showCollectionNotice(saved
+          ? progressMessage(monster, previousLevel, previousName, 20)
+          : "Progress could not be saved. Export a collection backup before leaving.");
       });
 
       card.append(
@@ -425,18 +579,22 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (monster.abilityUnlocked) {
         const ability = document.createElement("p");
-        ability.textContent = "⭐ SPECIAL ABILITY UNLOCKED";
+        ability.textContent = "⭐ " + specialAbilities[monster.familyId].name +
+          " — " + specialAbilities[monster.familyId].description;
         card.appendChild(ability);
       }
 
       collectionList.appendChild(card);
     });
 
-    saveCollection();
   }
 
   function addXP(monster, amount) {
-    if (monster.level >= 100) return;
+    if (saveBlocked) {
+      showStorageWarning("Restore your saved collection before making changes.");
+      return false;
+    }
+    if (monster.level >= 100) return false;
 
     monster.xp += amount;
 
@@ -459,8 +617,9 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     updateMonsterForm(monster);
-    saveCollection();
+    const saved = saveCollection();
     renderCollection();
+    return saved;
   }
 
   function showDiscovery(monster) {
@@ -486,6 +645,10 @@ document.addEventListener("DOMContentLoaded", () => {
     collectButton.textContent = "COLLECT MONSTER";
 
     collectButton.addEventListener("click", () => {
+      if (saveBlocked) {
+        alert("Cannot collect while saved data is unreadable. Restore your backup first.");
+        return;
+      }
       if (collection.some(item => item.barcode === monster.barcode)) {
         statusText.textContent = "This monster is already collected.";
         return;
@@ -513,7 +676,8 @@ document.addEventListener("DOMContentLoaded", () => {
     );
 
     if (existing) {
-      addXP(existing, 10);
+      const canGainXP = existing.level < 100;
+      if (canGainXP) addXP(existing, 10);
 
       const heading = document.createElement("h2");
       heading.textContent = existing.name;
@@ -521,11 +685,14 @@ document.addEventListener("DOMContentLoaded", () => {
       const art = createArtwork(existing, true);
 
       const message = document.createElement("p");
-      message.textContent =
-        "Already collected! Your monster received 10 XP.";
+      message.textContent = canGainXP
+        ? "Already collected! Your monster received 10 XP."
+        : "Already collected! MAX LEVEL — no additional XP.";
 
       monsterPanel.replaceChildren(heading, art, message);
-      statusText.textContent = `${existing.name} received 10 XP!`;
+      statusText.textContent = canGainXP
+        ? `${existing.name} received 10 XP!`
+        : `${existing.name} is already MAX LEVEL!`;
       return;
     }
 
@@ -533,17 +700,16 @@ document.addEventListener("DOMContentLoaded", () => {
     const total = digits.reduce((sum, digit) => sum + digit, 0);
     const family = families[total % families.length];
 
-    const rarity = [
-      "Common", "Uncommon", "Rare", "Epic", "Legendary"
-    ][digits[0] % 5];
+    const rarity = rarityForBarcode(barcode);
+    const strength = rarityStrength[rarity];
 
     const monster = {
       barcode,
       familyId: family.id,
       level: 1,
       xp: 0,
-      attack: 10 + (total % 15),
-      defence: 10 + (digits[1] % 15),
+      attack: 10 + (total % 15) + strength,
+      defence: 10 + (digits[1] % 15) + strength,
       rarity
     };
 
@@ -552,128 +718,186 @@ document.addEventListener("DOMContentLoaded", () => {
     statusText.textContent = "New monster discovered!";
   }
 
+  function validEAN13(barcode) {
+    if (!/^\d{13}$/.test(barcode)) return false;
+    let sum = 0;
+    for (let i = 0; i < 12; i++) {
+      sum += Number(barcode[i]) * (i % 2 === 0 ? 1 : 3);
+    }
+    return (10 - (sum % 10)) % 10 === Number(barcode[12]);
+  }
+
+  function updateScannerButtons() {
+    const active = Boolean(scanner);
+    startButton.disabled = saveBlocked || active || scannerStarting || scannerStopping;
+    stopButton.disabled = scannerStopping || stopRequested ||
+      (!active && !scannerStarting);
+  }
+
   async function startScanner() {
+    if (scanner || scannerStarting || scannerStopping) return;
+    if (saveBlocked) {
+      statusText.textContent = "Restore your collection backup before scanning.";
+      updateScannerButtons();
+      return;
+    }
+    if (typeof Html5Qrcode === "undefined" ||
+        typeof Html5QrcodeSupportedFormats === "undefined") {
+      statusText.textContent = "Scanner library failed to load.";
+      updateScannerButtons();
+      return;
+    }
+
+    scannerStarting = true;
+    stopRequested = false;
+    scanHandled = false;
+    updateScannerButtons();
+    let nextScanner = null;
     try {
-      if (scanner) return;
-
-      if (typeof Html5Qrcode === "undefined") {
-        statusText.textContent = "Scanner library failed to load.";
-        return;
-      }
-
-      scanner = new Html5Qrcode("reader", {
+      nextScanner = new Html5Qrcode("reader", {
         formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13]
       });
-
+      scanner = nextScanner;
+      updateScannerButtons();
       statusText.textContent = "Starting camera...";
-
-      await scanner.start(
+      await nextScanner.start(
         { facingMode: "environment" },
         { fps: 10, qrbox: { width: 280, height: 140 } },
         async decodedText => {
-          if (/^\d{13}$/.test(decodedText)) {
-            await stopScanner(true);
-            discoverMonster(decodedText);
-          }
+          if (scanHandled || stopRequested ||
+              document.getElementById("scannerSection").style.display === "none" ||
+              !validEAN13(decodedText)) return;
+          scanHandled = true;
+          await stopScanner(true);
+          discoverMonster(decodedText);
         },
         () => {}
       );
-
-      statusText.textContent = "Camera ready! Scan a barcode.";
+      if (stopRequested) {
+        await stopScanner(true);
+      } else {
+        statusText.textContent = "Camera ready! Scan a barcode.";
+      }
     } catch (error) {
       statusText.textContent = "Camera error: " + error.message;
-
-      if (scanner) {
-        try {
-          await scanner.clear();
-        } catch (clearError) {
-          console.error(clearError);
-        }
+      if (nextScanner) {
+        try { await nextScanner.clear(); }
+        catch (clearError) { console.error(clearError); }
       }
-
-      scanner = null;
+      if (scanner === nextScanner) scanner = null;
+    } finally {
+      scannerStarting = false;
+      if (stopRequested && scanner) await stopScanner(true);
+      updateScannerButtons();
     }
   }
 
   async function stopScanner(silent = false) {
+    stopRequested = true;
+    updateScannerButtons();
+    // Let camera startup finish before attempting to stop.
+    if (scannerStarting || scannerStopping) return;
     if (!scanner) return;
 
+    scannerStopping = true;
     const activeScanner = scanner;
     scanner = null;
-
+    updateScannerButtons();
     try {
-      await activeScanner.stop();
-      await activeScanner.clear();
-    } catch (error) {
-      console.error("Scanner stop error:", error);
+      try {
+        await activeScanner.stop();
+      } catch (error) {
+        console.warn("Scanner stop:", error);
+      }
+      try {
+        await activeScanner.clear();
+      } catch (error) {
+        console.warn("Scanner clear:", error);
+      }
+    } finally {
+      scannerStopping = false;
+      updateScannerButtons();
     }
-
-    if (!silent) {
-      statusText.textContent = "Scanner stopped.";
-    }
+    if (!silent) statusText.textContent = "Scanner stopped.";
   }
-    
-    function generateBattleOpponent(playerMonster) {
-  const family = families[
-    Math.floor(Math.random() * families.length)
-  ];
 
-  const rarityNames = [
-    "Common",
-    "Uncommon",
-    "Rare",
-    "Epic",
-    "Legendary"
-  ];
-
-  const rarity = rarityNames[
-    Math.floor(Math.random() * rarityNames.length)
-  ];
-
+function generateBattleOpponent(playerMonster) {
+  const family = families[Math.floor(Math.random() * families.length)];
+  const rarity = rarityForRoll(Math.floor(Math.random() * 100));
   const level = Math.max(
     1,
     Math.min(100, playerMonster.level + Math.floor(Math.random() * 5) - 2)
   );
 
+  const levelDifference = level - playerMonster.level;
+  const rarityDifference = (rarityStrength[rarity] || 0) -
+    (rarityStrength[playerMonster.rarity] || 0);
+  const strengthAdjustment = Math.round(rarityDifference / 2);
+
   const opponent = {
     familyId: family.id,
-    level: level,
+    level,
     xp: 0,
-    attack: playerMonster.attack + Math.floor(Math.random() * 7) - 3,
-    defence: playerMonster.defence + Math.floor(Math.random() * 7) - 3,
-    rarity: rarity,
+    attack: Math.max(1, playerMonster.attack + levelDifference * 2 +
+      strengthAdjustment + Math.floor(Math.random() * 7) - 3),
+    defence: Math.max(1, playerMonster.defence + levelDifference +
+      strengthAdjustment + Math.floor(Math.random() * 7) - 3),
+    rarity,
     barcode: "BATTLE OPPONENT"
   };
 
   updateMonsterForm(opponent);
-console.log("Generated opponent:", opponent);
   return opponent;
 }
 
 function updateBattleHealth() {
   const playerHP = Math.max(0, currentBattle.playerHP);
   const enemyHP = Math.max(0, currentBattle.enemyHP);
+  const playerMax = currentBattle.playerMaxHP;
+  const enemyMax = currentBattle.enemyMaxHP;
 
-  playerHealthBar.style.width = playerHP + "%";
-  enemyHealthBar.style.width = enemyHP + "%";
+  playerHealthBar.style.width = Math.min(100, playerHP / playerMax * 100) + "%";
+  enemyHealthBar.style.width = Math.min(100, enemyHP / enemyMax * 100) + "%";
 
-  playerHealthText.textContent = playerHP + " / 100 HP";
-  enemyHealthText.textContent = enemyHP + " / 100 HP";
+  playerHealthText.textContent = playerHP + " / " + playerMax + " HP";
+  enemyHealthText.textContent = enemyHP + " / " + enemyMax + " HP";
 
   playerHealthBar.style.background =
-    playerHP <= 25 ? "#ef4444" : "#22c55e";
-
+    playerHP <= playerMax * 0.25 ? "#ef4444" : "#22c55e";
   enemyHealthBar.style.background =
-    enemyHP <= 25 ? "#ef4444" : "#22c55e";
+    enemyHP <= enemyMax * 0.25 ? "#ef4444" : "#22c55e";
 }
 
-function enemyAttack() {
-  if (!currentBattle || currentBattle.enemyHP <= 0) return;
+function renderArenaMonster(container, monster) {
+  const info = document.createElement("p");
+  info.textContent = monster.name + " - Level " + monster.level;
+  container.replaceChildren(createArtwork(monster, true), info);
+}
+
+function finishBattle(won, message) {
+  if (battleFinished) return;
+  battleFinished = true;
+  attackButton.disabled = true;
+  defendButton.disabled = true;
+  specialButton.disabled = true;
+  battleControls.style.display = "none";
+
+  battleResult.className = won ? "battle-result victory" : "battle-result defeat";
+  battleResultTitle.textContent = won ? "🏆 VICTORY!" : "BATTLE LOST";
+  battleResultMessage.textContent = message;
+  battleResultArtwork.replaceChildren(
+    createArtwork(won ? currentBattle.player : currentBattle.enemy, true)
+  );
+  battleResult.style.display = "block";
+}
+
+function enemyAttack(previousAction = "") {
+  if (!currentBattle || battleFinished || currentBattle.enemyHP <= 0) return;
 
   let damage = Math.max(
     1,
     currentBattle.enemy.attack -
-    Math.floor(currentBattle.player.defence / 2)
+      Math.floor(currentBattle.player.defence / 2)
   );
 
   if (playerIsDefending) {
@@ -681,24 +905,19 @@ function enemyAttack() {
     playerIsDefending = false;
   }
 
-  currentBattle.playerHP = Math.max(
-    0,
-    currentBattle.playerHP - damage
-  );
-
+  currentBattle.playerHP = Math.max(0, currentBattle.playerHP - damage);
   updateBattleHealth();
 
-  battleLog.textContent =
-    `${currentBattle.enemy.name} attacks for ${damage} damage!`;
+  const response = currentBattle.enemy.name + " attacks for " + damage + " damage!";
+  battleLog.textContent = previousAction + " " + response;
 
   if (currentBattle.playerHP <= 0) {
-    battleLog.textContent =
-      `${currentBattle.player.name} has been defeated!`;
+    battleLog.textContent += " " + currentBattle.player.name + " was defeated!";
+    finishBattle(false, "Your monster was defeated. Choose another monster to try again!");
   }
 }
 
-    startBattleButton.addEventListener("click", () => {
-  
+startBattleButton.addEventListener("click", () => {
   if (!selectedBattleMonster) {
     battleLog.textContent = "Please select a monster first!";
     return;
@@ -706,83 +925,208 @@ function enemyAttack() {
 
   battleSetup.style.display = "none";
   battleArena.style.display = "block";
-currentBattle = {
-  player: selectedBattleMonster,
-  enemy: generateBattleOpponent(selectedBattleMonster),
-  playerHP: 100,
-  enemyHP: 100
-};
+  battleResult.style.display = "none";
+  battleResultArtwork.replaceChildren();
+  battleControls.style.display = "grid";
+  attackButton.disabled = false;
+  defendButton.disabled = false;
+  const specialUnlocked = selectedBattleMonster.level >= 50;
+  specialButton.hidden = !specialUnlocked;
+  specialHelp.hidden = !specialUnlocked;
+  specialButton.disabled = !specialUnlocked;
+  if (specialUnlocked) {
+    const ability = specialAbilities[selectedBattleMonster.familyId];
+    specialButton.textContent = "SPECIAL: " + ability.name.toUpperCase();
+    specialHelp.textContent = "⭐ " + ability.description + " (once per battle)";
+  }
+  battleFinished = false;
+  playerIsDefending = false;
 
-playerIsDefending = false;
+  const enemy = generateBattleOpponent(selectedBattleMonster);
+  const playerMaxHP = getMaxHP(selectedBattleMonster);
+  const enemyMaxHP = getMaxHP(enemy);
+  currentBattle = {
+    player: selectedBattleMonster,
+    enemy,
+    playerMaxHP,
+    enemyMaxHP,
+    specialUsed: false,
+    playerHP: playerMaxHP,
+    enemyHP: enemyMaxHP
+  };
 
-playerBattleMonster.replaceChildren(
-  createArtwork(currentBattle.player, true)
-);
+  renderArenaMonster(playerBattleMonster, currentBattle.player);
+  renderArenaMonster(enemyBattleMonster, currentBattle.enemy);
+  updateBattleHealth();
 
-enemyBattleMonster.replaceChildren(
-  createArtwork(currentBattle.enemy, true)
-);
-const playerInfo = document.createElement("p");
-playerInfo.textContent =
-  `${currentBattle.player.name} - Level ${currentBattle.player.level}`;
-
-const enemyInfo = document.createElement("p");
-enemyInfo.textContent =
-  `${currentBattle.enemy.name} - Level ${currentBattle.enemy.level}`;
-
-playerBattleMonster.appendChild(playerInfo);
-enemyBattleMonster.appendChild(enemyInfo); 
-    playerHealthBar.style.width = "100%";
-enemyHealthBar.style.width = "100%";
-
-playerHealthText.textContent = "100 / 100 HP";
-enemyHealthText.textContent = "100 / 100 HP";
-  battleLog.textContent =
-    `${selectedBattleMonster.name} is entering the arena!`;
+  battleLog.textContent = selectedBattleMonster.name + " is entering the arena!";
 });
+
+function applyPlayerAttack(damage, action, skipCounterattack = false, bonus = "") {
+  if (!currentBattle || battleFinished ||
+      currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
+
+  const actualDamage = Math.min(
+    currentBattle.enemyHP,
+    Math.max(1, Math.floor(damage))
+  );
+  currentBattle.enemyHP = Math.max(0, currentBattle.enemyHP - actualDamage);
+  updateBattleHealth();
+
+  const actionMessage = currentBattle.player.name + " " + action +
+    " for " + actualDamage + " damage!" + (bonus ? " " + bonus : "");
+
+  if (currentBattle.enemyHP <= 0) {
+    const canEarnXP = currentBattle.player.level < 100;
+    const previousLevel = currentBattle.player.level;
+    const previousName = currentBattle.player.name;
+    const saved = canEarnXP ? addXP(currentBattle.player, 50) : true;
+    renderArenaMonster(playerBattleMonster, currentBattle.player);
+
+    battleLog.textContent = actionMessage + " " +
+      currentBattle.enemy.name + " has been defeated!";
+    const reward = !canEarnXP
+      ? "MAX LEVEL — no additional XP."
+      : saved ? "+50 XP earned!" : "50 XP earned, but could not be saved. Export a backup!";
+    let progress = "";
+    if (canEarnXP && saved && currentBattle.player.level > previousLevel) {
+      progress = " LEVEL UP! Now Level " + currentBattle.player.level + "!";
+    }
+    if (canEarnXP && saved && currentBattle.player.name !== previousName) {
+      progress += " " + previousName + " evolved into " + currentBattle.player.name + "!";
+    }
+    finishBattle(true, currentBattle.player.name + " wins! " + reward + progress);
+    return;
+  }
+
+  if (skipCounterattack) {
+    battleLog.textContent = actionMessage + " " +
+      currentBattle.enemy.name + " is frozen and misses a turn!";
+  } else {
+    enemyAttack(actionMessage);
+  }
+}
+
 attackButton.addEventListener("click", () => {
-  if (!currentBattle || currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
+  if (!currentBattle || battleFinished ||
+      currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
 
   const damage = Math.max(
     1,
     currentBattle.player.attack -
-    Math.floor(currentBattle.enemy.defence / 2)
+      Math.floor(currentBattle.enemy.defence / 2)
   );
 
-  currentBattle.enemyHP = Math.max(
-    0,
-    currentBattle.enemyHP - damage
-  );
+  applyPlayerAttack(damage, "attacks");
+});
 
-  updateBattleHealth();
-
-  if (currentBattle.enemyHP <= 0) {
-  addXP(currentBattle.player, 50);
-
-  battleLog.textContent =
-    `${currentBattle.enemy.name} has been defeated! You win! ${currentBattle.player.name} received 50 XP!`;
-
-  return;
-}
-
-  battleLog.textContent =
-    `${currentBattle.player.name} attacks for ${damage} damage!`;
-
-  enemyAttack();
-});  
-   defendButton.addEventListener("click", () => {
-  if (!currentBattle || currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
+defendButton.addEventListener("click", () => {
+  if (!currentBattle || battleFinished ||
+      currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
 
   playerIsDefending = true;
+  enemyAttack(currentBattle.player.name + " defends, reducing the next attack.");
+});
 
-  battleLog.textContent =
-    `${currentBattle.player.name} is defending!`;
+specialButton.addEventListener("click", () => {
+  if (!currentBattle || battleFinished || currentBattle.specialUsed ||
+      currentBattle.player.level < 50 ||
+      currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
 
-  enemyAttack();
+  const player = currentBattle.player;
+  const normalDamage = Math.max(
+    1,
+    player.attack - Math.floor(currentBattle.enemy.defence / 2)
+  );
+
+  if (player.familyId === "water" &&
+      currentBattle.playerHP >= currentBattle.playerMaxHP) {
+    battleLog.textContent = "Your monster is already at full health!";
+    return;
+  }
+
+  currentBattle.specialUsed = true;
+  specialButton.disabled = true;
+
+  switch (player.familyId) {
+    case "fire":
+      applyPlayerAttack(Math.ceil(normalDamage * 1.7), "uses Inferno Burst");
+      break;
+
+    case "water": {
+      const before = currentBattle.playerHP;
+      currentBattle.playerHP = Math.min(
+        currentBattle.playerMaxHP,
+        before + Math.ceil(currentBattle.playerMaxHP * 0.35)
+      );
+      updateBattleHealth();
+      enemyAttack(player.name + " uses Healing Wave and restores " +
+        (currentBattle.playerHP - before) + " HP!");
+      break;
+    }
+
+    case "electric":
+      applyPlayerAttack(
+        Math.ceil(player.attack * 1.2),
+        "uses Lightning Surge"
+      );
+      break;
+
+    case "nature": {
+      const before = currentBattle.playerHP;
+      currentBattle.playerHP = Math.min(
+        currentBattle.playerMaxHP,
+        before + Math.ceil(currentBattle.playerMaxHP * 0.2)
+      );
+      updateBattleHealth();
+      playerIsDefending = true;
+      enemyAttack(player.name + " uses Nature's Guard, restores " +
+        (currentBattle.playerHP - before) + " HP and braces for impact!");
+      break;
+    }
+
+    case "shadow": {
+      const dealt = Math.min(normalDamage, currentBattle.enemyHP);
+      const before = currentBattle.playerHP;
+      currentBattle.playerHP = Math.min(
+        currentBattle.playerMaxHP,
+        before + Math.ceil(dealt * 0.5)
+      );
+      updateBattleHealth();
+      const healed = currentBattle.playerHP - before;
+      applyPlayerAttack(normalDamage, "uses Soul Drain", false,
+        "Restored " + healed + " HP.");
+      break;
+    }
+
+    case "ice":
+      applyPlayerAttack(
+        Math.max(1, Math.ceil(normalDamage * 0.9)),
+        "uses Frozen Fang",
+        true
+      );
+      break;
+  }
+});
+
+battleAgainButton.addEventListener("click", () => {
+  currentBattle = null;
+  battleFinished = false;
+  playerIsDefending = false;
+  specialButton.hidden = true;
+  specialHelp.hidden = true;
+  battleResult.style.display = "none";
+  battleArena.style.display = "none";
+  battleSetup.style.display = "block";
+  renderBattleSelection();
 });
 
 document.getElementById("backupCollectionButton")
   .addEventListener("click", async () => {
+    if (saveBlocked) {
+      alert("Your saved collection cannot be read. An empty backup would be unsafe. Please restore a valid backup.");
+      return;
+    }
     const backupData = JSON.stringify(collection, null, 2);
 
     const file = new File(
@@ -815,79 +1159,144 @@ document.getElementById("backupCollectionButton")
 
     setTimeout(() => URL.revokeObjectURL(url), 30000);
   });
-const restoreInput = document.getElementById(
-  "restoreCollectionInput"
-);
+const restoreInput = document.getElementById("restoreCollectionInput");
+const recoverButton = document.getElementById("recoverPreviousButton");
+
+function updateRecoveryAvailability() {
+  try {
+    recoverButton.disabled =
+      localStorage.getItem("monsterCollectionPrevious") === null;
+  } catch (error) {
+    recoverButton.disabled = true;
+  }
+}
+
+function parseAndValidateBackup(text) {
+  const restored = JSON.parse(text);
+  if (!Array.isArray(restored) || restored.length > 10000) {
+    throw new Error("Invalid backup format.");
+  }
+  const valid = restored.every(monster =>
+    monster && typeof monster === "object" &&
+    families.some(f => f.id === monster.familyId) &&
+    typeof monster.barcode === "string" &&
+    /^\d{13}$/.test(monster.barcode) &&
+    Number.isInteger(monster.level) &&
+    monster.level >= 1 && monster.level <= 100 &&
+    Number.isInteger(monster.xp) && monster.xp >= 0 &&
+    Number.isInteger(monster.attack) && monster.attack > 0 &&
+    Number.isInteger(monster.defence) && monster.defence > 0 &&
+    Object.prototype.hasOwnProperty.call(rarityXP, monster.rarity)
+  );
+
+  if (!valid ||
+      new Set(restored.map(monster => monster.barcode)).size !== restored.length) {
+    throw new Error("Invalid or duplicate monster data.");
+  }
+  return restored.map(upgradeOldMonster);
+}
 
 document.getElementById("restoreCollectionButton")
   .addEventListener("click", () => {
     restoreInput.value = "";
     restoreInput.click();
   });
+
 restoreInput.addEventListener("change", async () => {
   const file = restoreInput.files[0];
-
   if (!file) return;
 
+  let restoredCollection;
   try {
-    const text = await file.text();
-    const restoredCollection = JSON.parse(text);
-
-    if (!Array.isArray(restoredCollection)) {
-      throw new Error("Invalid backup format");
+    if (file.size > 10 * 1024 * 1024) {
+      throw new Error("Backup file is too large.");
     }
-
-    const valid = restoredCollection.every(monster =>
-      monster &&
-      families.some(f => f.id === monster.familyId) &&
-      typeof monster.barcode === "string" &&
-      Number.isInteger(monster.level) &&
-      monster.level >= 1 &&
-      monster.level <= 100 &&
-      Number.isFinite(monster.xp) &&
-      monster.xp >= 0 &&
-      Number.isFinite(monster.attack) &&
-      monster.attack > 0 &&
-      Number.isFinite(monster.defence) &&
-      monster.defence > 0 &&
-      Object.prototype.hasOwnProperty.call(
-        rarityXP, monster.rarity
-      )
-    );
-
-    if (!valid) {
-      throw new Error("Invalid monster data");
-    }
-
-  const confirmed = confirm(
-  "Restore " + restoredCollection.length +
-  " monsters? This will replace your current collection."
-);
-
-if (!confirmed) return;
-
-localStorage.setItem(
-  "monsterCollectionPrevious",
-  JSON.stringify(collection)
-);
-
-localStorage.setItem(
-  "monsterCollection",
-  JSON.stringify(restoredCollection)
-);
-
-collection = restoredCollection;
-
-renderCollection();
-
-alert("Collection restored successfully!");
-
+    restoredCollection = parseAndValidateBackup(await file.text());
   } catch (error) {
+    console.error("Backup validation failed:", error);
     alert("Invalid backup file. Your collection has not changed.");
+    return;
   }
-});
-    startButton.addEventListener("click", startScanner);
-stopButton.addEventListener("click", () => stopScanner());
 
+  if (!confirm(
+    "Restore " + restoredCollection.length +
+    " monsters? This will replace your current collection."
+  )) return;
+
+  try {
+    // Preserve the current saved collection before replacing it.
+    const previous = localStorage.getItem("monsterCollection");
+    localStorage.setItem("monsterCollectionPrevious", previous === null ? "[]" : previous);
+    localStorage.setItem("monsterCollection", JSON.stringify(restoredCollection));
+  } catch (error) {
+    console.error("Could not save restored collection:", error);
+    alert("Could not save the restored collection on this device. Your existing collection has not changed.");
+    return;
+  }
+
+  collection = restoredCollection;
+  saveBlocked = false;
+  updateScannerButtons();
+  showStorageWarning("");
+  renderCollection();
+  updateRecoveryAvailability();
+  alert("Collection restored successfully!");
+});
+
+recoverButton.addEventListener("click", () => {
+  let recovered;
+  try {
+    const previous = localStorage.getItem("monsterCollectionPrevious");
+    if (previous === null) {
+      alert("No previous collection is available to recover.");
+      updateRecoveryAvailability();
+      return;
+    }
+    recovered = parseAndValidateBackup(previous);
+  } catch (error) {
+    console.error("Previous collection recovery failed:", error);
+    alert("The previous collection could not be read safely. Your current collection has not changed.");
+    return;
+  }
+
+  if (!confirm(
+    "Recover " + recovered.length +
+    " monsters from before your last restore? This replaces your current collection. Back it up first if you want to keep it."
+  )) return;
+
+  try {
+    // Retain the current save as an additional fallback before recovery.
+    const current = localStorage.getItem("monsterCollection");
+    localStorage.setItem("monsterCollectionBeforeRecovery", current === null ? "[]" : current);
+    localStorage.setItem("monsterCollection", JSON.stringify(recovered));
+  } catch (error) {
+    console.error("Could not recover previous collection:", error);
+    alert("Recovery could not be saved on this device. Your current collection has not changed.");
+    return;
+  }
+
+  collection = recovered;
+  saveBlocked = false;
+  updateScannerButtons();
+  showStorageWarning("");
+  renderCollection();
+  updateRecoveryAvailability();
+  alert("Previous collection recovered successfully!");
+});
+
+updateRecoveryAvailability();
+collectionSearch.addEventListener("input", renderCollection);
+collectionRarityFilter.addEventListener("change", renderCollection);
+collectionSort.addEventListener("change", renderCollection);
+
+startButton.addEventListener("click", startScanner);
+stopButton.addEventListener("click", () => stopScanner());
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) stopScanner(true);
+});
+window.addEventListener("pagehide", () => stopScanner(true));
+
+updateScannerButtons();
 renderCollection();
+window.showSection("scannerSection");
 });

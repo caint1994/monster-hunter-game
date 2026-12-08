@@ -1,0 +1,33 @@
+name: Monster Hunter smoke checks
+
+on:
+  push:
+    branches:
+      - "development/**"
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify JavaScript syntax
+        run: node --check script.js
+      - name: Run game smoke tests
+        run: node --test tests/smoke.test.cjs
+      - name: Assemble isolated preview files
+        run: |
+          mkdir -p preview-site
+          cp index.html style.css script.js emberfang.png Blazetail.png.png preview-site/
+      - name: Upload preview website bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: monster-hunter-iphone-preview
+          path: preview-site/
+          retention-days: 7
+          if-no-files-found: error
