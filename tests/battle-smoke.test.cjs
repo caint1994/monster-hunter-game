@@ -310,8 +310,8 @@ test("all battle IDs exist and Blazetail artwork fix is preserved", () => {
     "specialButton","battleResult","battleResultMessage","battleAgainButton"
   ]) assert.ok(html.includes('id="' + id + '"'), id);
   assert.match(js, /Blazetail: "artwork\/blazetail.webp"/);
-  assert.match(html, /script\.js\?v=17/);
-  assert.match(html, /style\.css\?v=9/);
+  assert.match(html, /script\.js\?v=18/);
+  assert.match(html, /style\.css\?v=10/);
 });
 
 
@@ -612,8 +612,8 @@ test("Bestiary tab and accessible form filter are present in HTML", () => {
     "bestiaryProgress","bestiaryFilter"
   ]) assert.ok(html.includes('id="' + id + '"'), id);
   assert.match(html, /showSection\('bestiarySection'\)/);
-  assert.match(html, /script\.js\?v=17/);
-  assert.match(html, /style\.css\?v=9/);
+  assert.match(html, /script\.js\?v=18/);
+  assert.match(html, /style\.css\?v=10/);
 });
 
 
@@ -654,7 +654,7 @@ test("Bestiary cards retain full sprite sheet height so one monster appears per 
   const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
   assert.match(css, /\.monster-sprite-crop img\s*\{[^}]*height:\s*200%;/);
   assert.match(css, /\.bestiary-form \.monster-sprite-crop img\s*\{[^}]*max-height:\s*none;/);
-  assert.match(html, /style\.css\?v=9/);
+  assert.match(html, /style\.css\?v=10/);
 });
 
 
@@ -810,8 +810,8 @@ test("inventory and item controls are available in the iPhone UI", () => {
     assert.ok(html.includes('id="' + id + '"'), id);
   }
   assert.match(html, /showSection\('inventorySection'\)/);
-  assert.match(html, /script\.js\?v=17/);
-  assert.match(html, /style\.css\?v=9/);
+  assert.match(html, /script\.js\?v=18/);
+  assert.match(html, /style\.css\?v=10/);
 });
 
 
@@ -1044,7 +1044,7 @@ test("in-game guide only describes four battle types", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
   assert.match(html, /Water beats Fire, Fire beats Earth, Earth beats Electric, and Electric beats Water/);
   assert.doesNotMatch(html, /Fire beats Ice/);
-  assert.match(html, /script\.js\?v=17/);
+  assert.match(html, /script\.js\?v=18/);
 });
 
 
@@ -1117,8 +1117,8 @@ test("four-type badges and the battle legend are accessible and mobile-friendly"
   }
   assert.match(css, /\.type-identity-row/);
   assert.match(css, /@media \(max-width: 390px\)/);
-  assert.match(html, /style\.css\?v=9/);
-  assert.match(html, /script\.js\?v=17/);
+  assert.match(html, /style\.css\?v=10/);
+  assert.match(html, /script\.js\?v=18/);
 });
 
 test("identity labels do not change saves, training XP or inventory", () => {
@@ -1133,4 +1133,113 @@ test("identity labels do not change saves, training XP or inventory", () => {
   assert.equal(after.level, original.level);
   assert.equal(after.xp, original.xp);
   assert.equal(JSON.parse(app.storage.get("monsterInventory")).potion, 2);
+});
+
+
+test("squad builder accepts up to three monsters and previews Elemental Balance", async () => {
+  const saved = ["fire","water","nature","metal"].map((familyId,i) =>
+    ({...monster, barcode:"1234567890"+String(i).padStart(3,"0"),familyId}));
+  const app = createGame(JSON.stringify(saved));
+  app.browserWindow.showSection("battleSection");
+  const cards=app.el("battleMonsterSelect").children;
+  for (let i=0;i<3;i++) {
+    const btn=cards[i].children.find(x=>x.textContent==="SELECT MONSTER");
+    await btn.click();
+  }
+  assert.match(app.el("squadSummary").textContent, /SQUAD 3 \/ 3/);
+  assert.match(app.el("squadBonus").textContent, /ELEMENTAL BALANCE/);
+  assert.equal(cards[3].children.find(x=>x.textContent==="SELECT MONSTER").disabled,true);
+  await app.el("startBattleButton").click();
+  assert.equal(app.el("squadRoster").children.length,3);
+  assert.equal(app.el("playerHealthText").textContent, "122 / 122 HP");
+});
+
+test("single-monster battles still work with original HP and start Signal", async () => {
+  const app=createGame();
+  await startGame(app);
+  assert.equal(app.el("squadRoster").children.length,1);
+  assert.equal(app.el("playerHealthText").textContent,"116 / 116 HP");
+  assert.equal(app.el("playerSignalText").textContent,"20 / 100");
+  assert.equal(app.el("squadSwitchButton").disabled,true);
+});
+
+test("a Type Unity squad gains Signal without changing saved monster stats", async () => {
+  const saved=["electric","wind","metal"].map((familyId,i)=>
+    ({...monster, familyId,barcode:"1234567890"+String(i).padStart(3,"0")}));
+  const app=createGame(JSON.stringify(saved));
+  app.browserWindow.showSection("battleSection");
+  for (const card of app.el("battleMonsterSelect").children) {
+    await card.children.find(x=>x.textContent==="SELECT MONSTER").click();
+  }
+  assert.match(app.el("squadBonus").textContent,/TYPE UNITY/);
+  await app.el("startBattleButton").click();
+  assert.equal(app.el("playerSignalText").textContent,"30 / 100");
+  assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp,4);
+});
+
+test("switching to a second squad monster costs one turn and preserves first member HP", async () => {
+  const saved=["fire","water"].map((familyId,i)=>
+    ({...monster, familyId,barcode:"1234567890"+String(i).padStart(3,"0")}));
+  const app=createGame(JSON.stringify(saved),"",()=>0.6);
+  app.browserWindow.showSection("battleSection");
+  for (const card of app.el("battleMonsterSelect").children) {
+    await card.children.find(x=>x.textContent==="SELECT MONSTER").click();
+  }
+  await app.el("startBattleButton").click();
+  await app.el("attackButton").click();
+  const firstHP=Number(app.el("playerHealthText").textContent.split(" / ")[0]);
+  await app.el("squadSwitchButton").click();
+  await app.el("squadSwitchPanel").children[0].click();
+  assert.equal(app.el("battleTurnText").textContent,"TURN 3");
+  assert.ok(app.el("playerBattleMonster").children[1].textContent.includes("Tideclaw"));
+  assert.equal(app.el("squadRoster").children[0].children[1].textContent.includes(firstHP+"/"),true);
+  assert.equal(app.el("squadSwitchPanel").hidden,true);
+  assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp,4);
+});
+
+test("first teammate fainting sends next living member into battle without immediate loss", async () => {
+  const saved=["fire","water"].map((familyId,i)=>
+    ({...monster, familyId,barcode:"1234567890"+String(i).padStart(3,"0")}));
+  const app=createGame(JSON.stringify(saved),"",()=>0.6);
+  app.browserWindow.showSection("battleSection");
+  for (const card of app.el("battleMonsterSelect").children) {
+    await card.children.find(x=>x.textContent==="SELECT MONSTER").click();
+  }
+  await app.el("startBattleButton").click();
+  for(let i=0;i<30 && !app.el("squadRoster").children[0].className.includes("fainted");i++){
+    await app.el("defendButton").click();
+  }
+  assert.equal(app.el("battleResult").style.display,"none");
+  assert.match(app.el("squadRoster").children[0].className,/fainted/);
+  assert.match(app.el("playerBattleMonster").children[1].textContent,/Tideclaw/);
+  assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp,4);
+});
+
+test("the squad loses only when all available members have fainted", async () => {
+  const saved=["fire","water"].map((familyId,i)=>
+    ({...monster, familyId,barcode:"1234567890"+String(i).padStart(3,"0")}));
+  const app=createGame(JSON.stringify(saved),"",()=>0.6);
+  app.browserWindow.showSection("battleSection");
+  for (const card of app.el("battleMonsterSelect").children) {
+    await card.children.find(x=>x.textContent==="SELECT MONSTER").click();
+  }
+  await app.el("startBattleButton").click();
+  for(let i=0;i<120 && app.el("battleResult").style.display!=="block";i++){
+    await app.el("defendButton").click();
+  }
+  assert.equal(app.el("battleResultTitle").textContent,"BATTLE LOST");
+  assert.ok(app.el("squadRoster").children.every(x=>x.className.includes("fainted")));
+  assert.equal(app.el("squadSwitchButton").disabled,true);
+  assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp,4);
+});
+
+test("squad UI is present, mobile-responsive and versioned for Safari", () => {
+  const html=fs.readFileSync(path.join(__dirname,"..","index.html"),"utf8");
+  const css=fs.readFileSync(path.join(__dirname,"..","style.css"),"utf8");
+  for(const id of ["squadSummary","squadBonus","squadRoster","squadSwitchButton","squadSwitchPanel"]){
+    assert.ok(html.includes('id="'+id+'"'),id);
+  }
+  assert.match(css,/\.squad-member-active/);
+  assert.match(html,/script\.js\?v=18/);
+  assert.match(html,/style\.css\?v=10/);
 });

@@ -283,6 +283,13 @@ document.addEventListener("DOMContentLoaded", () => {
   let scanner = null;
   let collection = [];
   let selectedBattleMonster = null;
+  let selectedSquad = [];
+  const MAX_SQUAD_SIZE = 3;
+  const squadSummary = document.getElementById("squadSummary");
+  const squadBonus = document.getElementById("squadBonus");
+  const squadSwitchButton = document.getElementById("squadSwitchButton");
+  const squadSwitchPanel = document.getElementById("squadSwitchPanel");
+  const squadRoster = document.getElementById("squadRoster");
   let currentBattle = null;
   let playerIsDefending = false;
   let shieldCapsuleActive = false;
@@ -732,12 +739,34 @@ document.addEventListener("DOMContentLoaded", () => {
     );
   }
 
+  function describeSquadBonus(monsters) {
+    if (monsters.length < 3) return "Choose up to 3 monsters. Build a full squad for a bonus.";
+    const types = monsters.map(getBattleType);
+    const unique = new Set(types).size;
+    if (unique === 3) return "ELEMENTAL BALANCE: +5% HP to each squad member.";
+    if (unique === 1) return "TYPE UNITY: +10 starting Signal to each squad member.";
+    return "MIXED SQUAD: Use switching to counter enemy types.";
+  }
+
+  function updateSquadSummary() {
+    selectedBattleMonster = selectedSquad[0] || null;
+    startBattleButton.disabled = selectedSquad.length === 0;
+    squadSummary.textContent = "SQUAD " + selectedSquad.length + " / " +
+      MAX_SQUAD_SIZE + ": " + (selectedSquad.length
+        ? selectedSquad.map(m => m.name).join(" • ") : "Choose your first monster");
+    squadBonus.textContent = describeSquadBonus(selectedSquad);
+    startBattleButton.textContent = selectedBattleMonster
+      ? "START BATTLE WITH " + selectedBattleMonster.name.toUpperCase()
+      : "START BATTLE";
+  }
+
   function renderBattleSelection() {
     battleMonsterSelect.replaceChildren();
-
-    selectedBattleMonster = null;
-    startBattleButton.disabled = true;
-    startBattleButton.textContent = "START BATTLE";
+    // Reselecting the battle tab retains squad composition until changed;
+    // never store extra squad data inside a monster or its barcode.
+    selectedSquad = selectedSquad.filter(m =>
+      collection.some(owned => owned.barcode === m.barcode)).slice(0, MAX_SQUAD_SIZE);
+    updateSquadSummary();
 
     if (collection.length === 0) {
       const message = document.createElement("p");
@@ -749,39 +778,43 @@ document.addEventListener("DOMContentLoaded", () => {
     collection.forEach(monster => {
       const card = document.createElement("div");
       card.className = "battle-select-card";
-
       const art = createArtwork(monster);
-
       const name = document.createElement("h3");
       name.textContent = monster.name;
-
       const level = document.createElement("p");
-      level.textContent = `Level ${monster.level}`;
-
+      level.textContent = "Level " + monster.level;
       const rarity = document.createElement("p");
       rarity.textContent = monster.rarity;
-
       const identity = createTypeIdentity(monster);
-
       const selectButton = document.createElement("button");
-      selectButton.textContent = "SELECT MONSTER";
 
+      function refresh() {
+        const slot = selectedSquad.findIndex(m => m.barcode === monster.barcode);
+        card.classList.remove("selected");
+        if (slot >= 0) card.classList.add("selected");
+        selectButton.textContent = slot >= 0
+          ? "REMOVE FROM SQUAD • " + (slot + 1)
+          : "SELECT MONSTER";
+        selectButton.disabled = slot < 0 && selectedSquad.length >= MAX_SQUAD_SIZE;
+      }
       selectButton.addEventListener("click", () => {
-        selectedBattleMonster = monster;
-
-        document.querySelectorAll(".battle-select-card")
-          .forEach(item => item.classList.remove("selected"));
-
-        card.classList.add("selected");
-        startBattleButton.disabled = false;
-        startBattleButton.textContent = `BATTLE WITH ${monster.name.toUpperCase()}`;
+        const slot = selectedSquad.findIndex(m => m.barcode === monster.barcode);
+        if (slot >= 0) selectedSquad.splice(slot, 1);
+        else if (selectedSquad.length < MAX_SQUAD_SIZE) selectedSquad.push(monster);
+        updateSquadSummary();
+        battleMonsterSelect.children.forEach(child => {
+          const cardButton = child.children.find(node =>
+            node.textContent && (node.textContent.startsWith("SELECT MONSTER") ||
+              node.textContent.startsWith("REMOVE FROM SQUAD")));
+          if (cardButton && child.__squadRefresh) child.__squadRefresh();
+        });
       });
-
+      card.__squadRefresh = refresh;
       card.append(art, name, identity, level, rarity, selectButton);
       battleMonsterSelect.appendChild(card);
+      refresh();
     });
   }
-
 
   // Track *forms encountered* rather than counting duplicate barcode monsters.
   // Existing evolved monsters reveal their earlier stages automatically.
@@ -1258,6 +1291,98 @@ function gainSignal(side, amount) {
     Math.max(0, currentBattle[key] + amount));
 }
 
+function storeActiveSquadState() {
+  if (!currentBattle || !currentBattle.squad) return;
+  const member = currentBattle.squad[currentBattle.activeSquadIndex];
+  if (!member) return;
+  member.hp = currentBattle.playerHP;
+  member.signal = currentBattle.playerSignal;
+  member.specialUsed = currentBattle.specialUsed;
+}
+
+function livingSquadMembers() {
+  if (!currentBattle || !currentBattle.squad) return [];
+  return currentBattle.squad.filter(member => member.hp > 0);
+}
+
+function renderSquadRoster() {
+  squadRoster.replaceChildren();
+  if (!currentBattle || !currentBattle.squad) return;
+  currentBattle.squad.forEach((member, index) => {
+    const line = document.createElement("div");
+    line.className = index === currentBattle.activeSquadIndex
+      ? "squad-member squad-member-active" : "squad-member";
+    if (member.hp <= 0) line.className += " squad-member-fainted";
+    const identity = createBattleTypeBadge(member.monster);
+    const label = document.createElement("span");
+    label.textContent = member.monster.name + " • " +
+      member.hp + "/" + member.maxHP + " HP";
+    line.append(identity, label);
+    squadRoster.appendChild(line);
+  });
+  squadSwitchButton.disabled = battleFinished ||
+    livingSquadMembers().length < 2;
+}
+
+function syncActiveSquadUi() {
+  const monster = currentBattle.player;
+  renderArenaMonster(playerBattleMonster, monster);
+  const activeAbility = specialAbilities[monster.familyId];
+  specialButton.hidden = monster.level < 50;
+  specialHelp.hidden = monster.level < 50;
+  if (monster.level >= 50) {
+    specialButton.textContent = "SPECIAL: " + activeAbility.name.toUpperCase();
+    specialHelp.textContent = "⭐ " + activeAbility.description + " (once per monster)";
+  }
+  updateBattleHealth();
+  updateBattleSignals();
+  renderSquadRoster();
+}
+
+function activateSquadMember(index) {
+  if (!currentBattle || !currentBattle.squad ||
+      index === currentBattle.activeSquadIndex ||
+      !currentBattle.squad[index] || currentBattle.squad[index].hp <= 0) return false;
+  storeActiveSquadState();
+  const incoming = currentBattle.squad[index];
+  currentBattle.activeSquadIndex = index;
+  currentBattle.player = incoming.monster;
+  currentBattle.playerMaxHP = incoming.maxHP;
+  currentBattle.playerHP = incoming.hp;
+  currentBattle.playerSignal = incoming.signal;
+  currentBattle.specialUsed = incoming.specialUsed;
+  // A guard belongs to the outgoing monster, not the whole squad.
+  playerIsDefending = false;
+  shieldCapsuleActive = false;
+  squadSwitchPanel.hidden = true;
+  battleItemsPanel.hidden = true;
+  syncActiveSquadUi();
+  return true;
+}
+
+function renderSwitchChoices() {
+  squadSwitchPanel.replaceChildren();
+  if (!currentBattle || battleFinished) return;
+  currentBattle.squad.forEach((member, index) => {
+    if (index === currentBattle.activeSquadIndex || member.hp <= 0) return;
+    const button = document.createElement("button");
+    button.textContent = "SWITCH TO " + member.monster.name.toUpperCase() +
+      " • " + member.hp + "/" + member.maxHP + " HP";
+    button.addEventListener("click", () => {
+      if (battleFinished || !activateSquadMember(index)) return;
+      // Manual swaps cost a turn: the enemy gets a counterattack.
+      endPlayerTurn(currentBattle.player.name + " enters the battle!");
+    });
+    squadSwitchPanel.appendChild(button);
+  });
+}
+
+squadSwitchButton.addEventListener("click", () => {
+  if (!currentBattle || battleFinished || livingSquadMembers().length < 2) return;
+  squadSwitchPanel.hidden = !squadSwitchPanel.hidden;
+  if (!squadSwitchPanel.hidden) renderSwitchChoices();
+});
+
 function updateBattleSignals() {
   if (!currentBattle) return;
   playerSignalText.textContent = currentBattle.playerSignal + " / " + MAX_SIGNAL;
@@ -1286,6 +1411,8 @@ function updateBattleSignals() {
   elementalButton.textContent =
     elementalMoves[currentBattle.player.familyId] + " • " + ELEMENTAL_COST + " SIGNAL";
   breakerButton.textContent = "RIFT BREAKER • " + BREAKER_COST + " SIGNAL";
+  storeActiveSquadState();
+  renderSquadRoster();
 }
 
 // Visual-only effects. HP, damage, XP, turns and enemy decisions remain synchronous.
@@ -1359,6 +1486,8 @@ function finishBattle(won, message) {
   specialButton.disabled = true;
   battleItemsButton.disabled = true;
   battleItemsPanel.hidden = true;
+  squadSwitchPanel.hidden = true;
+  squadSwitchButton.disabled = true;
   battleControls.style.display = "none";
 
   battleResult.className = won ? "battle-result victory" : "battle-result defeat";
@@ -1468,7 +1597,17 @@ function enemyAttack(previousAction = "") {
     previousAction + " " + action;
   if (currentBattle.playerHP <= 0) {
     battleLog.textContent += " " + player.name + " was defeated!";
-    finishBattle(false, "Your monster was defeated. Try guarding or using elemental attacks to turn the fight!");
+    storeActiveSquadState();
+    const replacement = currentBattle.squad
+      ? currentBattle.squad.findIndex((member, index) =>
+          index !== currentBattle.activeSquadIndex && member.hp > 0) : -1;
+    if (replacement >= 0) {
+      activateSquadMember(replacement);
+      battleLog.textContent += " " + currentBattle.player.name +
+        " steps in to continue the battle!";
+    } else {
+      finishBattle(false, "Your entire squad was defeated. Try changing your team or tactics!");
+    }
   }
   updateBattleSignals();
 }
@@ -1545,6 +1684,7 @@ startBattleButton.addEventListener("click", () => {
   playerIsDefending = false;
   shieldCapsuleActive = false;
   battleItemsPanel.hidden = true;
+  squadSwitchPanel.hidden = true;
   battleItemsButton.disabled = !inventoryWritable ||
     !["potion", "battery", "shield"].some(id => inventory[id] > 0);
 
@@ -1558,28 +1698,38 @@ startBattleButton.addEventListener("click", () => {
   }
 
   const enemy = generateBattleOpponent(selectedBattleMonster);
-  const playerMaxHP = getMaxHP(selectedBattleMonster);
+  const bonusTypes = new Set(selectedSquad.map(getBattleType));
+  const balanced = selectedSquad.length === 3 && bonusTypes.size === 3;
+  const unified = selectedSquad.length === 3 && bonusTypes.size === 1;
+  const squad = selectedSquad.map(monster => {
+    const maxHP = Math.ceil(getMaxHP(monster) * (balanced ? 1.05 : 1));
+    return {monster, maxHP, hp:maxHP, signal: unified ? 30 : 20,
+      specialUsed:false};
+  });
+  const lead = squad[0];
   const enemyMaxHP = Math.ceil(getMaxHP(enemy) * 1.08);
   currentBattle = {
-    player: selectedBattleMonster,
+    player: lead.monster,
     enemy,
-    playerMaxHP,
+    squad,
+    activeSquadIndex: 0,
+    playerMaxHP:lead.maxHP,
     enemyMaxHP,
-    playerHP: playerMaxHP,
+    playerHP: lead.hp,
     enemyHP: enemyMaxHP,
-    playerSignal: 20,
+    playerSignal: lead.signal,
     enemySignal: 20,
     enemyGuard: false,
     specialUsed: false,
     turn: 1
   };
 
-  renderArenaMonster(playerBattleMonster, currentBattle.player);
   renderArenaMonster(enemyBattleMonster, currentBattle.enemy);
-  updateBattleHealth();
-  updateBattleSignals();
+  syncActiveSquadUi();
   moveHint.textContent = "Rivals charge Signal and can break repeated Guards. Plan your moves carefully!";
-  battleLog.textContent = selectedBattleMonster.name + " enters the Signal Arena!";
+  battleLog.textContent = selectedBattleMonster.name + " enters the Signal Arena with a " +
+    squad.length + "-monster squad!" + (balanced ? " Elemental Balance active!" :
+      unified ? " Type Unity active!" : "");
 });
 
 function applyPlayerAttack(damage, action, skipCounterattack = false,
@@ -1839,6 +1989,9 @@ battleAgainButton.addEventListener("click", () => {
   specialButton.hidden = true;
   specialHelp.hidden = true;
   battleItemsPanel.hidden = true;
+  squadSwitchPanel.hidden = true;
+  squadRoster.replaceChildren();
+  selectedSquad = [];
   battleResult.style.display = "none";
   battleArena.style.display = "none";
   battleSetup.style.display = "block";
