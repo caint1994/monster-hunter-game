@@ -743,9 +743,9 @@ document.addEventListener("DOMContentLoaded", () => {
   function showExpansionReward(code,reward){
     monsterPanel.replaceChildren();
     const title=document.createElement("h2");
-    title.textContent=reward.kind==="fragment"?"🏺 "+["FIRE","WATER","EARTH","ELECTRIC"][reward.element]+" RELIC FRAGMENT":reward.kind==="key"?"🗝️ ANCIENT "+["FIRE","WATER","EARTH","ELECTRIC"][reward.element]+" KEY":reward.kind==="secret"?"🗝️ HIDDEN BOSS SIGNAL":reward.kind==="egg"?"🥚 MYSTERY EGG":reward.kind==="essence"?"✨ MYTHICAL "+mythicalFamilies.find(f=>f.id===reward.family).element.toUpperCase()+" ESSENCE":"⚔️ "+gearRarities[reward.tier].toUpperCase()+" "+gearNames[reward.gear].toUpperCase();
+    title.textContent=reward.kind==="skin"?"🎨 "+["Aurora","Solar","Phantom"][reward.variant]+" "+ordinaryFamilies.find(f=>f.id===reward.family).element+" skin":reward.kind==="fragment"?"🏺 "+["FIRE","WATER","EARTH","ELECTRIC"][reward.element]+" RELIC FRAGMENT":reward.kind==="key"?"🗝️ ANCIENT "+["FIRE","WATER","EARTH","ELECTRIC"][reward.element]+" KEY":reward.kind==="secret"?"🗝️ HIDDEN BOSS SIGNAL":reward.kind==="egg"?"🥚 MYSTERY EGG":reward.kind==="essence"?"✨ MYTHICAL "+mythicalFamilies.find(f=>f.id===reward.family).element.toUpperCase()+" ESSENCE":"⚔️ "+gearRarities[reward.tier].toUpperCase()+" "+gearNames[reward.gear].toUpperCase();
     const description=document.createElement("p");
-    description.textContent=reward.kind==="fragment"?"Collect 20 matching fragments and an ancient key to unlock Legendary equipment.":reward.kind==="key"?"Use with 20 matching relic fragments in Inventory.":reward.kind==="secret"?"Claim this signal to unlock a repeatable hidden boss challenge in Inventory.":reward.kind==="egg"?"Claim this egg and discover 25 additional unique barcodes to hatch it.":reward.kind==="essence"?"Collect 50 matching fragments to awaken a mythical creature in Inventory.":"Equipment bonus: "+gearBonuses[reward.tier]+"%. Equip from Inventory.";
+    description.textContent=reward.kind==="skin"?"Unlock an alternate appearance for a matching monster family. Equip in Inventory.":reward.kind==="fragment"?"Collect 20 matching fragments and an ancient key to unlock Legendary equipment.":reward.kind==="key"?"Use with 20 matching relic fragments in Inventory.":reward.kind==="secret"?"Claim this signal to unlock a repeatable hidden boss challenge in Inventory.":reward.kind==="egg"?"Claim this egg and discover 25 additional unique barcodes to hatch it.":reward.kind==="essence"?"Collect 50 matching fragments to awaken a mythical creature in Inventory.":"Equipment bonus: "+gearBonuses[reward.tier]+"%. Equip from Inventory.";
     const claim=document.createElement("button");claim.textContent="CLAIM DISCOVERY";
     claim.onclick=()=>{
       if(expansion.claims[code]||rewardLedger.has(code)||collection.some(m=>m.barcode===code))return;
@@ -775,6 +775,21 @@ document.addEventListener("DOMContentLoaded", () => {
       };
       card.append(label,progress,unlock);root.append(card);
     });
+    const skinHeading=document.createElement("h2");skinHeading.textContent="RARE COSMETICS";root.append(skinHeading);
+    const variants=["Aurora","Solar","Phantom"];
+    const skins=Object.entries(expansion.claims).filter(([c,r])=>r.kind==="skin");
+    collection.forEach(m=>{
+      const available=skins.filter(([c,r])=>r.family===m.familyId);if(!available.length)return;
+      const card=document.createElement("div");card.className="inventory-card";
+      const label=document.createElement("strong");label.textContent=m.name;
+      const select=document.createElement("select");
+      const normal=document.createElement("option");normal.value="";normal.textContent="Original appearance";select.append(normal);
+      available.forEach(([c,r])=>{const o=document.createElement("option");o.value=c;o.textContent=variants[r.variant];select.append(o);});
+      select.value=expansion.skins[m.barcode]||"";
+      select.onchange=()=>{const equipped={...expansion.skins};if(select.value)equipped[m.barcode]=select.value;else delete equipped[m.barcode];if(!saveExpansion({...expansion,skins:equipped}))alert("Unable to save appearance.");renderExpansionInventory();};
+      card.append(createArtwork(m),label,select);root.append(card);
+    });
+    const summary=document.createElement("p");summary.textContent=skins.length+" cosmetic discoveries owned. Skins apply to matching evolution families.";root.append(summary);
     const relicHeading=document.createElement("h2");relicHeading.textContent="ANCIENT RELICS";root.append(relicHeading);
     ["Fire","Water","Earth","Electric"].forEach((element,index)=>{
       const entries=Object.entries(expansion.claims);
@@ -856,7 +871,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if (roll < 80) {
       return {kind: "item", items: {[["potion", "battery", "shield", "training"][Math.floor(hash / 100) % 4]]: 1}};
     }
-    if (roll < 87) return {kind: "material", items: {crystal: 1}};
+    if (roll < 85) return {kind: "material", items: {crystal: 1}};
+    if (roll < 87) return {kind:"skin",family:ordinaryFamilies[Math.floor(hash/100)%ordinaryFamilies.length].id,variant:Math.floor(hash/1600)%3};
     if (roll < 92) return {kind:"fragment",element:Math.floor(hash/100)%4};
     if (roll < 93) return {kind:"key",element:Math.floor(hash/100)%4};
     if (roll < 95) return {kind:"essence",family:mythicalFamilies[Math.floor(hash/100)%4].id};
@@ -1076,6 +1092,8 @@ document.addEventListener("DOMContentLoaded", () => {
     wrapper.style.alignItems = "center";
     wrapper.style.justifyContent = "center";
     wrapper.style.width = "100%";
+    const skin=expansion.claims[expansion.skins[monster.barcode]];
+    if(skin&&skin.kind==="skin"&&skin.family===monster.familyId)wrapper.style.filter=["hue-rotate(100deg) saturate(1.4)","sepia(.65) saturate(1.8)","hue-rotate(220deg) saturate(.8) brightness(.85)"][skin.variant];
 
     const fallback = document.createElement("div");
     fallback.style.fontSize = large ? "70px" : "38px";
@@ -1716,6 +1734,7 @@ document.addEventListener("DOMContentLoaded", () => {
       statusText.textContent = "A wild enemy appeared!";
       return;
     }
+    if (reward.kind === "skin") {showExpansionReward(barcode,reward);return;}
     if (reward.kind === "fragment" || reward.kind === "key") {showExpansionReward(barcode,reward);return;}
     if (reward.kind === "secret") {showExpansionReward(barcode,reward);return;}
     if (reward.kind === "egg") {showExpansionReward(barcode,reward);return;}
