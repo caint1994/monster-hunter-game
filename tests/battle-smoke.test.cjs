@@ -12,13 +12,14 @@ const monster = {
   attack: 26, defence: 18, rarity: "Common"
 };
 
-function createGame(saved = JSON.stringify([monster]), search = "", random = null, dex = null, loot = null, claimed = null, regionProgress = null) {
+function createGame(saved = JSON.stringify([monster]), search = "", random = null, dex = null, loot = null, claimed = null, regionProgress = null, medals = null) {
   const storage = new Map();
   if (saved !== null) storage.set("monsterCollection", saved);
   if (dex !== null) storage.set("monsterBestiary", dex);
   if (loot !== null) storage.set("monsterInventory", loot);
   if (claimed !== null) storage.set("monsterRewardBarcodes", claimed);
   if (regionProgress !== null) storage.set("monsterRegionProgress", regionProgress);
+  if (medals !== null) storage.set("monsterRegionBossMedals", medals);
   const writes = [];
   const messages = [];
   const scanners = [];
@@ -311,8 +312,8 @@ test("all battle IDs exist and Blazetail artwork fix is preserved", () => {
     "specialButton","battleResult","battleResultMessage","battleAgainButton"
   ]) assert.ok(html.includes('id="' + id + '"'), id);
   assert.match(js, /Blazetail: "artwork\/blazetail.webp"/);
-  assert.match(html, /script\.js\?v=21/);
-  assert.match(html, /style\.css\?v=12/);
+  assert.match(html, /script\.js\?v=22/);
+  assert.match(html, /style\.css\?v=13/);
 });
 
 
@@ -613,8 +614,8 @@ test("Bestiary tab and accessible form filter are present in HTML", () => {
     "bestiaryProgress","bestiaryFilter"
   ]) assert.ok(html.includes('id="' + id + '"'), id);
   assert.match(html, /showSection\('bestiarySection'\)/);
-  assert.match(html, /script\.js\?v=21/);
-  assert.match(html, /style\.css\?v=12/);
+  assert.match(html, /script\.js\?v=22/);
+  assert.match(html, /style\.css\?v=13/);
 });
 
 
@@ -655,7 +656,7 @@ test("Bestiary cards retain full sprite sheet height so one monster appears per 
   const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
   assert.match(css, /\.monster-sprite-crop img\s*\{[^}]*height:\s*200%;/);
   assert.match(css, /\.bestiary-form \.monster-sprite-crop img\s*\{[^}]*max-height:\s*none;/);
-  assert.match(html, /style\.css\?v=12/);
+  assert.match(html, /style\.css\?v=13/);
 });
 
 
@@ -811,8 +812,8 @@ test("inventory and item controls are available in the iPhone UI", () => {
     assert.ok(html.includes('id="' + id + '"'), id);
   }
   assert.match(html, /showSection\('inventorySection'\)/);
-  assert.match(html, /script\.js\?v=21/);
-  assert.match(html, /style\.css\?v=12/);
+  assert.match(html, /script\.js\?v=22/);
+  assert.match(html, /style\.css\?v=13/);
 });
 
 
@@ -1045,7 +1046,7 @@ test("in-game guide only describes four battle types", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
   assert.match(html, /Water beats Fire, Fire beats Earth, Earth beats Electric, and Electric beats Water/);
   assert.doesNotMatch(html, /Fire beats Ice/);
-  assert.match(html, /script\.js\?v=21/);
+  assert.match(html, /script\.js\?v=22/);
 });
 
 
@@ -1118,8 +1119,8 @@ test("four-type badges and the battle legend are accessible and mobile-friendly"
   }
   assert.match(css, /\.type-identity-row/);
   assert.match(css, /@media \(max-width: 390px\)/);
-  assert.match(html, /style\.css\?v=12/);
-  assert.match(html, /script\.js\?v=21/);
+  assert.match(html, /style\.css\?v=13/);
+  assert.match(html, /script\.js\?v=22/);
 });
 
 test("identity labels do not change saves, training XP or inventory", () => {
@@ -1241,8 +1242,8 @@ test("squad UI is present, mobile-responsive and versioned for Safari", () => {
     assert.ok(html.includes('id="'+id+'"'),id);
   }
   assert.match(css,/\.squad-member-active/);
-  assert.match(html,/script\.js\?v=21/);
-  assert.match(html,/style\.css\?v=12/);
+  assert.match(html,/script\.js\?v=22/);
+  assert.match(html,/style\.css\?v=13/);
 });
 
 
@@ -1458,8 +1459,8 @@ test("rival challenge UI is included and cached properly for iPhone", () => {
   for(const id of ["rivalModeButton","rivalModeStatus","rivalRoster","rivalTrainerName"]) {
     assert.ok(html.includes('id="'+id+'"'),id);
   }
-  assert.match(html,/script\.js\?v=21/);
-  assert.match(html,/style\.css\?v=12/);
+  assert.match(html,/script\.js\?v=22/);
+  assert.match(html,/style\.css\?v=13/);
   assert.match(css,/.rival-roster/);
 });
 
@@ -1488,40 +1489,45 @@ test("four regions are shown and only the first unlocks initially", () => {
   assert.match(app.el("regionStatus").textContent,/0\/4 CLEARED/);
 });
 
-test("choosing a region launches its named trainer and themed three-monster squad", async () => {
+test("choosing a region launches its themed rivals and regional boss", async () => {
   const fighters=["fire","nature","electric"].map((familyId,i)=>({
     ...monster,familyId,barcode:"1234567890"+String(i).padStart(3,"0")
   }));
   const app=createGame(JSON.stringify(fighters),"",()=>0.6);
   await beginRegionBattle(app);
   assert.match(app.el("rivalTrainerName").textContent,/Keeper Marina/);
-  assert.equal(app.el("rivalRoster").children.length,3);
+  assert.equal(app.el("rivalRoster").children.length,4);
   assert.equal(app.el("rivalRoster").hidden,false);
   assert.equal(app.el("rivalRoster").children[0].children[0].textContent,"💧 WATER");
   assert.equal(app.el("rivalRoster").children[1].children[0].textContent,"💧 WATER");
   assert.equal(app.el("rivalRoster").children[2].children[0].textContent,"🔥 FIRE");
+  assert.match(app.el("rivalRoster").children[3].children[1].textContent,/ABYSSAL SOVEREIGN/);
+  assert.equal(app.el("rivalRoster").children[3].children[0].textContent,"💧 WATER");
   assert.equal(app.el("rivalModeStatus").textContent.includes("Tidal Coast"),true);
   assert.equal(app.storage.get("monsterRegionProgress"),undefined);
 });
 
-test("region victories unlock later areas and grant normal trainer reward", async () => {
+test("region boss victories unlock later areas and grant 150 XP and a medal", async () => {
   const fighters=["fire","water","electric"].map((familyId,i)=>({
     ...monster,familyId,level:70,attack:220,defence:140,xp:4,
     rarity:"Legendary",barcode:"1234567890"+String(i).padStart(3,"0")
   }));
   const app=createGame(JSON.stringify(fighters),"",()=>0.6);
   await beginRegionBattle(app);
-  for(let i=0;i<70 && app.el("battleResult").style.display!=="block";i++){
+  for(let i=0;i<100 && app.el("battleResult").style.display!=="block";i++){
     if(!app.el("elementalButton").disabled) await app.el("elementalButton").click();
     else await app.el("attackButton").click();
   }
   assert.equal(app.el("battleResultTitle").textContent,"🏆 VICTORY!");
   assert.match(app.el("battleResultMessage").textContent,/Tidal Coast cleared!/);
-  assert.match(app.el("battleResultMessage").textContent,/\+100 XP earned/);
+  assert.match(app.el("battleResultMessage").textContent,/\+150 XP earned/);
+  assert.match(app.el("battleResultMessage").textContent,/Tidal Crest earned/);
+  assert.equal(app.storage.get("monsterRegionBossMedals"),"[0]");
   assert.equal(app.storage.get("monsterRegionProgress"),"1");
   await app.el("battleAgainButton").click();
   assert.equal(app.el("regionButtons").children[1].disabled,false);
   assert.equal(app.el("regionButtons").children[2].disabled,true);
+  assert.match(app.el("regionButtons").children[0].textContent,/🏅/);
 });
 
 test("saved region unlocks survive restarts and never change monster saves", () => {
@@ -1558,8 +1564,8 @@ test("region selector and versions are present on iPhone HTML", () => {
   const css=fs.readFileSync(path.join(__dirname,"..","style.css"),"utf8");
   for(const id of ["regionButtons","regionStatus"]) assert.ok(html.includes('id="'+id+'"'));
   assert.match(css,/\.region-choice/);
-  assert.match(html,/script\.js\?v=21/);
-  assert.match(html,/style\.css\?v=12/);
+  assert.match(html,/script\.js\?v=22/);
+  assert.match(html,/style\.css\?v=13/);
 });
 
 
@@ -1569,4 +1575,87 @@ test("invalid saved region progress is not overwritten and disables region chall
   assert.ok(app.el("regionButtons").children.every(b=>b.disabled));
   assert.match(app.el("regionStatus").textContent,/Region progress is unavailable/);
   assert.equal(app.storage.get("monsterRegionProgress"),'{"broken":true}');
+});
+
+
+test("boss medals persist separately without changing collection or inventory", () => {
+  const app=createGame(undefined,"",()=>0.6,null,
+    JSON.stringify({potion:2,crystal:3}),null,"2","[0,1]");
+  app.browserWindow.showSection("battleSection");
+  assert.match(app.el("regionButtons").children[0].textContent,/🏅/);
+  assert.match(app.el("regionButtons").children[1].textContent,/🏅/);
+  assert.equal(app.el("regionButtons").children[3].disabled,true);
+  assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp,4);
+  assert.equal(JSON.parse(app.storage.get("monsterInventory")).crystal,3);
+  assert.equal(app.storage.get("monsterRegionProgress"),"2");
+  assert.equal(app.storage.get("monsterRegionBossMedals"),"[0,1]");
+});
+
+test("all four regions reveal distinctive bosses matching their battle type", async () => {
+  const names=["ABYSSAL SOVEREIGN","CRATER TYRANT","ANCIENT SENTINEL","STORM OVERLORD"];
+  const elements=["💧 WATER","🔥 FIRE","⛰️ EARTH","⚡ ELECTRIC"];
+  for (let i=0;i<4;i++) {
+    const app=createGame(undefined,"",()=>0.6,null,null,null,"4");
+    await beginRegionBattle(app,i);
+    const roster=app.el("rivalRoster");
+    assert.equal(roster.children.length,4);
+    assert.match(roster.children[3].children[1].textContent,new RegExp(names[i]));
+    assert.equal(roster.children[3].children[0].textContent,elements[i]);
+    assert.match(app.el("rivalTrainerName").textContent,/4\/4 REMAINING/);
+  }
+});
+
+test("ordinary rival trainers still bring three monsters with standard rewards", async () => {
+  const app=createGame(undefined,"",()=>0.6);
+  await beginRivalBattle(app,1);
+  assert.equal(app.el("rivalRoster").children.length,3);
+  assert.match(app.el("rivalTrainerName").textContent,/3\/3 REMAINING/);
+  assert.equal(app.storage.get("monsterRegionBossMedals"),undefined);
+});
+
+test("region boss enters, awakens at half HP, then can be defeated", async () => {
+  const strong=["fire","water","electric"].map((familyId,i)=>({
+    ...monster,familyId,level:70,attack:220,defence:140,xp:4,
+    rarity:"Legendary",barcode:"1234567890"+String(i).padStart(3,"0")
+  }));
+  const app=createGame(JSON.stringify(strong),"",()=>0.6);
+  await beginRegionBattle(app);
+  let bossAppeared=false, awakened=false;
+  for (let i=0;i<100 && app.el("battleResult").style.display!=="block";i++) {
+    if (!app.el("elementalButton").disabled) await app.el("elementalButton").click();
+    else await app.el("attackButton").click();
+    if(app.el("battleLog").textContent.includes("BOSS ABYSSAL SOVEREIGN")) bossAppeared=true;
+    if(app.el("battleLog").textContent.includes("awakens at half HP")) awakened=true;
+  }
+  assert.equal(bossAppeared,true);
+  assert.equal(awakened,true);
+  assert.equal(app.el("battleResultTitle").textContent,"🏆 VICTORY!");
+});
+
+test("wild and single arena modes create no bosses or medals", async () => {
+  const app=createGame();
+  await startGame(app);
+  assert.equal(app.el("rivalRoster").children.length,0);
+  assert.equal(app.storage.get("monsterRegionBossMedals"),undefined);
+  const wild=createGame();
+  await scanFixture(wild,"5901234000010");
+  await wild.el("monsterPanel").children.find(x=>x.textContent==="⚔️ BATTLE WILD MONSTER").click();
+  assert.match(wild.el("regionStatus").textContent,/Finish the wild encounter first/);
+  assert.equal(wild.storage.get("monsterRegionBossMedals"),undefined);
+});
+
+test("invalid boss medal save is preserved and never silently replaced", () => {
+  const app=createGame(undefined,"",()=>0.6,null,null,null,"2",'{"bad":true}');
+  app.browserWindow.showSection("battleSection");
+  assert.equal(app.storage.get("monsterRegionBossMedals"),'{"bad":true}');
+  assert.equal(app.el("regionButtons").children.length,4);
+});
+
+test("mobile page introduces bosses and cache-busts assets", () => {
+  const html=fs.readFileSync(path.join(__dirname,"..","index.html"),"utf8");
+  const css=fs.readFileSync(path.join(__dirname,"..","style.css"),"utf8");
+  assert.match(html,/three rival monsters and a powerful regional boss/);
+  assert.match(html,/script\.js\?v=22/);
+  assert.match(html,/style\.css\?v=13/);
+  assert.match(css,/\.boss-help/);
 });
