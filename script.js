@@ -189,11 +189,16 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   ];
 
+  families.push(...[{"id":"magma","element":"Magma","forms":[{"name":"Cindercub","emoji":"🌋"},{"name":"Lavabastion","emoji":"🌋"},{"name":"Volcanox","emoji":"🌋"}]},{"id":"smoke","element":"Smoke","forms":[{"name":"Sootling","emoji":"🌫️"},{"name":"Ashveil","emoji":"🌫️"},{"name":"Smokewraith","emoji":"🌫️"}]},{"id":"reef","element":"Reef","forms":[{"name":"Finbit","emoji":"🐠"},{"name":"Coralblade","emoji":"🐠"},{"name":"Reefrazor","emoji":"🐠"}]},{"id":"tide","element":"Tide","forms":[{"name":"Bubblefin","emoji":"🐬"},{"name":"Pearlfin","emoji":"🐬"},{"name":"Tidalume","emoji":"🐬"}]}]);
   const rarityXP = {
     Common: 100, Uncommon: 125, Rare: 150, Epic: 175, Legendary: 200
   };
   // Original, once-per-battle elemental moves unlocked at level 50.
   const specialAbilities = {
+    magma:{name:"Volcanic Guard",description:"Strike and guard against the next attack."},
+    smoke:{name:"Ash Lock",description:"Strike and drain 40 enemy Signal."},
+    reef:{name:"Coral Rush",description:"A powerful reef attack."},
+    tide:{name:"Pearl Renewal",description:"Restore 30% HP to surviving squad members."},
     fire: { name: "Inferno Burst", description: "A powerful fire attack that deals extra damage." },
     water: { name: "Healing Wave", description: "Restore 35% of maximum HP, then face a counterattack." },
     electric: { name: "Lightning Surge", description: "Strike with an attack that ignores enemy defence." },
@@ -208,12 +213,12 @@ document.addEventListener("DOMContentLoaded", () => {
     cosmic: { name: "Starfall Shift", description: "Restore 15% HP and gain 40 Signal." }
   };
 
-  // Four battle types, with twelve original monster families.
+  // Four battle types, with sixteen monster families.
   // Family IDs, original elements, artwork, evolutions and special abilities
   // are retained. Only damage affinity uses this derived battle type.
   const familyBattleTypes = Object.freeze({
-    fire: "fire", light: "fire",
-    water: "water", ice: "water",
+    fire: "fire", light: "fire", magma:"fire", smoke:"fire",
+    water: "water", ice: "water", reef:"water", tide:"water",
     electric: "electric", wind: "electric",
     metal: "electric", cosmic: "electric",
     nature: "earth", stone: "earth",
@@ -252,7 +257,7 @@ document.addEventListener("DOMContentLoaded", () => {
     label.textContent = family.element.toUpperCase() + " FAMILY";
     return label;
   }
-  const familyRoles = Object.freeze({fire:"attacker",water:"tank",electric:"attacker",nature:"support",shadow:"disruptor",ice:"tank",stone:"tank",wind:"attacker",light:"support",metal:"disruptor",venom:"disruptor",cosmic:"support"});
+  const familyRoles = Object.freeze({fire:"attacker",water:"tank",electric:"attacker",nature:"support",shadow:"attacker",ice:"disruptor",stone:"tank",wind:"tank",light:"support",metal:"disruptor",venom:"disruptor",cosmic:"support",magma:"tank",smoke:"disruptor",reef:"attacker",tide:"support"});
   const roleInfo = {tank:["🛡️","Tank","#60a5fa"],attacker:["⚔️","Attacker","#f87171"],support:["💚","Support","#4ade80"],disruptor:["⚡","Disruptor","#c084fc"]};
   function getRole(monster) { return familyRoles[typeof monster==="string"?monster:monster.familyId] || "attacker"; }
   function createRoleBadge(monster) {
@@ -276,6 +281,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   const elementalMoves = {
+    magma:"LAVA SLAM", smoke:"ASH CLOUD", reef:"CORAL CUT", tide:"PEARL WAVE",
     fire: "CINDER LASH",
     water: "TIDAL CRASH",
     electric: "VOLT PULSE",
@@ -1565,7 +1571,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const digits = barcode.split("").map(Number);
     const total = digits.reduce((sum, digit) => sum + digit, 0);
     // Existing captured monsters retain their saved familyId. A new
-    // barcode draws deterministically from all 12 evolution families.
+    // barcode draws deterministically from all 16 evolution families.
     const family = families[(rewardHash(barcode) >>> 9) % families.length];
 
     const rarity = [
@@ -2606,6 +2612,24 @@ specialButton.addEventListener("click", () => {
   specialButton.disabled = true;
 
   switch (player.familyId) {
+    case "magma":
+      playerIsDefending=true;
+      applyPlayerAttack(normalDamage,"uses Volcanic Guard");
+      break;
+    case "smoke":
+      currentBattle.enemySignal=Math.max(0,currentBattle.enemySignal-40);
+      applyPlayerAttack(normalDamage,"uses Ash Lock");
+      break;
+    case "reef":
+      applyPlayerAttack(Math.ceil(normalDamage*1.65),"uses Coral Rush");
+      break;
+    case "tide":
+      storeActiveSquadState();
+      currentBattle.squad.forEach(m=>{if(m.hp>0)m.hp=Math.min(m.maxHP,m.hp+Math.ceil(m.maxHP*0.30));});
+      currentBattle.playerHP=currentBattle.squad[currentBattle.activeSquadIndex].hp;
+      updateBattleHealth();renderSquadRoster();
+      endPlayerTurn("Pearl Renewal restores squad health.");
+      break;
     case "fire":
       applyPlayerAttack(Math.ceil(normalDamage * 1.7), "uses Inferno Burst");
       break;
