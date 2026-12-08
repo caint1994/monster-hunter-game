@@ -597,3 +597,76 @@ button.secondary {
     transform: none;
   }
 }
+
+/* Collection search, rarity filter and sorting */
+.collection-tools {
+  margin: 14px 0 4px;
+  padding: 14px;
+  border: 1px solid #263c58;
+  border-radius: 12px;
+  background: #0b1729;
+}
+
+.collection-tool {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-width: 0;
+  gap: 6px;
+}
+
+.collection-tool label {
+  font-size: 10px;
+  letter-spacing: 1px;
+  color: #94a3b8;
+  font-weight: bold;
+}
+
+.collection-tool input,
+.collection-tool select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 11px;
+  border: 1px solid #475569;
+  border-radius: 8px;
+  background: #0f172a;
+  color: #f8fafc;
+  font-size: 14px;
+}
+
+.collection-tool input:focus-visible,
+.collection-tool select:focus-visible {
+  outline: 2px solid #22d3ee;
+  outline-offset: 2px;
+}
+
+.collection-tool input::placeholder {
+  color: #94a3b8;
+}
+
+.collection-tool-row {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.collection-match-count {
+  margin: 12px 0;
+  font-size: 12px;
+  color: #a5b4fc;
+}
+
+.collection-empty-state {
+  grid-column: 1 / -1;
+  padding: 24px 12px;
+  text-align: center;
+  color: #cbd5e1;
+  border: 1px dashed #475569;
+  border-radius: 12px;
+  line-height: 1.6;
+}
+
+@media (max-width: 410px) {
+  .collection-tool-row { flex-direction: column; }
+}
