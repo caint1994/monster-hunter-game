@@ -10,6 +10,7 @@ document.addEventListener("DOMContentLoaded", () => {
     ];
 
     if (document.getElementById("adventureSection")) sections.push("adventureSection");
+    if (document.getElementById("marketplaceSection")) sections.push("marketplaceSection");
     sections.forEach(id => {
       document.getElementById(id).style.display =
         id === sectionId ? "block" : "none";
@@ -17,6 +18,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     document.getElementById("monsterPanel").style.display =
       sectionId === "scannerSection" ? "block" : "none";
+    if (sectionId === "marketplaceSection") renderMarketplace();
     if (sectionId === "adventureSection") renderAdventure();
     if (sectionId === "bestiarySection") renderBestiary();
     if (sectionId === "inventorySection") renderInventory();
@@ -500,6 +502,63 @@ document.addEventListener("DOMContentLoaded", () => {
     inventoryWritable = false;
   }
 
+  const economyKey = "monsterHunterEconomy";
+  const shopPrices = {potion:30, battery:40, shield:50, training:60};
+  let hunterCoins = 0;
+  let economyWritable = true;
+  try {
+    const raw = localStorage.getItem(economyKey);
+    if (raw !== null) {
+      const value = JSON.parse(raw);
+      if (!Number.isSafeInteger(value) || value < 0) throw Error("Invalid coin balance");
+      hunterCoins = value;
+    }
+  } catch (error) { economyWritable = false; }
+  function saveCoins(value) {
+    if (!economyWritable || !Number.isSafeInteger(value) || value < 0) return false;
+    try {
+      localStorage.setItem(economyKey, JSON.stringify(value));
+      hunterCoins = value;
+      document.querySelectorAll(".hunter-balance").forEach(el => el.textContent = hunterCoins + " HC");
+      return true;
+    } catch (error) { economyWritable = false; return false; }
+  }
+  function earnCoins(amount) { return saveCoins(hunterCoins + amount); }
+  function renderMarketplace(message = "") {
+    document.querySelectorAll(".hunter-balance").forEach(el => el.textContent = economyWritable ? hunterCoins + " HC" : "Unavailable");
+    const root = document.getElementById("marketplaceList");
+    if (!root) return;
+    root.replaceChildren();
+    document.getElementById("marketplaceStatus").textContent = message || (!economyWritable || !inventoryWritable ? "Storage unavailable. Purchases disabled." : "Spend earned Hunter Coins on supplies.");
+    Object.entries(shopPrices).forEach(([id, price]) => {
+      const item = itemCatalog[id];
+      const card = document.createElement("article");
+      card.className = "inventory-card";
+      const title = document.createElement("strong");
+      title.textContent = item.emoji + " " + item.name;
+      const desc = document.createElement("p");
+      desc.textContent = item.description + " • Owned: " + inventory[id];
+      const buy = document.createElement("button");
+      buy.textContent = "BUY • " + price + " HC";
+      buy.disabled = !economyWritable || !inventoryWritable || hunterCoins < price || inventory[id] >= 9999;
+      buy.addEventListener("click", () => {
+        if (!economyWritable || !inventoryWritable || hunterCoins < price || inventory[id] >= 9999) return;
+        const before = hunterCoins;
+        if (!saveCoins(before - price)) { renderMarketplace("Purchase failed: balance unavailable."); return; }
+        try {
+          localStorage.setItem(inventoryKey, JSON.stringify({...inventory, [id]: inventory[id] + 1}));
+          inventory[id]++;
+          renderMarketplace(item.name + " purchased!");
+        } catch (error) {
+          const refunded = saveCoins(before);
+          renderMarketplace(refunded ? "Purchase failed. Coins refunded." : "Purchase failed and refund could not be saved.");
+        }
+      });
+      card.append(title, desc, buy);
+      root.appendChild(card);
+    });
+  }
+  document.querySelectorAll(".hunter-balance").forEach(el => el.textContent = economyWritable ? hunterCoins + " HC" : "Unavailable");
   function saveInventoryReward(code, added) {
     if (!inventoryWritable || rewardLedger.has(code)) return false;
     const future = {...inventory};
@@ -515,6 +574,7 @@ document.addEventListener("DOMContentLoaded", () => {
       localStorage.setItem(rewardLedgerKey, JSON.stringify([...rewardLedger, code]));
       Object.assign(inventory, future);
       rewardLedger.add(code);
+      earnCoins(10);
       return true;
     } catch (error) {
       console.error("Could not save discovery reward:", error);
@@ -1362,7 +1422,8 @@ document.addEventListener("DOMContentLoaded", () => {
       collectButton.textContent = "MONSTER COLLECTED!";
       collectButton.disabled = true;
 
-      statusText.textContent = `${monster.name} joined your collection!`;
+      const coinReward = earnCoins(15);
+      statusText.textContent = `${monster.name} joined your collection!` + (coinReward ? " +15 HC" : "");
     });
 
     monsterPanel.append(
@@ -1901,7 +1962,9 @@ function finishBattle(won, message) {
 
   battleResult.className = won ? "battle-result victory" : "battle-result defeat";
   battleResultTitle.textContent = won ? "🏆 VICTORY!" : "BATTLE LOST";
-  battleResultMessage.textContent = message;
+  const coins = currentBattle.championship ? 150 : currentBattle.regionIndex !== null ? 80 : currentBattle.rivalSquad ? 40 : 20;
+  const paid = won && earnCoins(coins);
+  battleResultMessage.textContent = message + (paid ? " +" + coins + " HC earned!" : won ? " Coin reward could not be saved." : "");
   battleResultArtwork.replaceChildren(
     createArtwork(won ? currentBattle.player : currentBattle.enemy, true)
   );
