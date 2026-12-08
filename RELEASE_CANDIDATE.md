@@ -2,6 +2,15 @@
 
 **Status:** Development only. The current public GitHub Pages game remains on `main`. Do not merge until real-device testing is completed and the owner approves publication.
 
+## Latest development improvements
+
+- Search and sort the collected monsters by name, element, barcode, rarity and level without altering save data.
+- Scanner start/stop button states, clear camera hints and EAN-13 checksum validation.
+- Training now shows XP rewards, level-ups and evolution messages in the Collection tab. Battle victories announce evolutions.
+- **47 dependency-free regression tests** have passed in GitHub Actions.
+- A downloadable `monster-hunter-iphone-preview` artifact can be deployed to a separate free HTTPS test site using the instructions in [PREVIEW.md](PREVIEW.md).
+- Your evening test checklist is in [HOME_TEST_PLAN.md](HOME_TEST_PLAN.md). Always back up your live collection first.
+
 ## Included work
 
 - Phase 1: safer scanner start/stop, duplicate scan protection, backups, restore validation, saved-data warnings and navigation.
