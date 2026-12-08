@@ -775,7 +775,7 @@ test("shield capsule reduces the next rival hit and is consumed", async () => {
   await app.el("battleItemsButton").click();
   const shield = app.el("battleItemsPanel").children.find(x => x.textContent.includes("SHIELD CAPSULE"));
   await shield.click();
-  assert.match(app.el("battleLog").textContent, /Guard reduced the impact/);
+  assert.match(app.el("battleLog").textContent, /Shield Capsule absorbed the impact/);
   assert.equal(JSON.parse(app.storage.get("monsterInventory")).shield, 0);
   assert.equal(app.el("battleTurnText").textContent, "TURN 2");
 });
@@ -805,4 +805,27 @@ test("inventory and item controls are available in the iPhone UI", () => {
   assert.match(html, /showSection\('inventorySection'\)/);
   assert.match(html, /script\.js\?v=14/);
   assert.match(html, /style\.css\?v=7/);
+});
+
+
+test("Shield Capsule prevents more damage than ordinary Guard", async () => {
+  const fighter = {...monster, level: 40, attack: 55, defence: 35};
+  const saved = JSON.stringify([fighter]);
+  const ordinary = createGame(saved, "", () => 0.6);
+  const shielded = createGame(saved, "", () => 0.6, null,
+    JSON.stringify({shield: 1}));
+  await startGame(ordinary);
+  await startGame(shielded);
+  const maxHP = Number(ordinary.el("playerHealthText").textContent.split(" / ")[0]);
+  await ordinary.el("defendButton").click();
+  await shielded.el("battleItemsButton").click();
+  const capsule = shielded.el("battleItemsPanel").children.find(x =>
+    x.textContent.includes("SHIELD CAPSULE"));
+  await capsule.click();
+  const afterGuard = Number(ordinary.el("playerHealthText").textContent.split(" / ")[0]);
+  const afterCapsule = Number(shielded.el("playerHealthText").textContent.split(" / ")[0]);
+  assert.ok(afterCapsule > afterGuard,
+    "Shield capsule must prevent more damage than Guard");
+  assert.ok(afterCapsule <= maxHP);
+  assert.equal(JSON.parse(shielded.storage.get("monsterInventory")).shield, 0);
 });
