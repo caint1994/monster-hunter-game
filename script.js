@@ -600,11 +600,15 @@ document.addEventListener("DOMContentLoaded", () => {
       if (scanner === nextScanner) scanner = null;
     } finally {
       scannerStarting = false;
+      if (stopRequested && scanner) await stopScanner(true);
     }
   }
 
   async function stopScanner(silent = false) {
     stopRequested = true;
+    // Wait for an in-progress camera start to finish before stopping.
+    // The startScanner continuation handles the deferred stop.
+    if (scannerStarting) return;
     if (!scanner) return;
 
     const activeScanner = scanner;
