@@ -299,15 +299,35 @@ document.addEventListener("DOMContentLoaded", () => {
   const regionButtons = document.getElementById("regionButtons");
   const regionStatus = document.getElementById("regionStatus");
   const regionProgressKey = "monsterRegionProgress";
+  const bossMedalsKey = "monsterRegionBossMedals";
   const regions = Object.freeze([
-    {id:"water", name:"Tidal Coast", symbol:"💧", trainer:"Keeper Marina"},
-    {id:"fire", name:"Ember Crater", symbol:"🔥", trainer:"Warden Cinder"},
-    {id:"earth", name:"Verdant Hollow", symbol:"⛰️", trainer:"Guardian Terra"},
-    {id:"electric", name:"Storm Spire", symbol:"⚡", trainer:"Master Volt"}
+    {id:"water", name:"Tidal Coast", symbol:"💧", trainer:"Keeper Marina",
+      bossFamily:"water", bossTitle:"ABYSSAL SOVEREIGN", medal:"Tidal Crest", bossMove:"ABYSSAL TIDE"},
+    {id:"fire", name:"Ember Crater", symbol:"🔥", trainer:"Warden Cinder",
+      bossFamily:"fire", bossTitle:"CRATER TYRANT", medal:"Ember Crown", bossMove:"MAGMA SURGE"},
+    {id:"earth", name:"Verdant Hollow", symbol:"⛰️", trainer:"Guardian Terra",
+      bossFamily:"stone", bossTitle:"ANCIENT SENTINEL", medal:"Verdant Relic", bossMove:"PRIMAL QUake"},
+    {id:"electric", name:"Storm Spire", symbol:"⚡", trainer:"Master Volt",
+      bossFamily:"electric", bossTitle:"STORM OVERLORD", medal:"Storm Emblem", bossMove:"THUNDER NOVA"}
   ]);
   let selectedRegion = null;
   let regionClears = 0;
   let regionWritable = true;
+  const bossMedals = new Set();
+  let bossMedalsWritable = true;
+  try {
+    const stored = localStorage.getItem(bossMedalsKey);
+    if (stored !== null) {
+      const parsed = JSON.parse(stored);
+      if (!Array.isArray(parsed) || parsed.length > regions.length ||
+        parsed.some(id => !Number.isInteger(id) || id < 0 || id >= regions.length) ||
+        new Set(parsed).size !== parsed.length) throw Error("Invalid boss medal collection");
+      parsed.forEach(id => bossMedals.add(id));
+    }
+  } catch (error) {
+    console.warn("Could not load boss medals:", error);
+    bossMedalsWritable = false;
+  }
   try {
     const stored = localStorage.getItem(regionProgressKey);
     if (stored !== null) {
@@ -864,6 +884,19 @@ document.addEventListener("DOMContentLoaded", () => {
     renderBattleSelection();
   }
 
+  function saveBossMedal(index) {
+    if (!bossMedalsWritable || bossMedals.has(index)) return false;
+    try {
+      const next = [...bossMedals, index].sort((a,b) => a-b);
+      localStorage.setItem(bossMedalsKey, JSON.stringify(next));
+      bossMedals.add(index);
+      return true;
+    } catch (error) {
+      console.error("Unable to save boss medal:", error);
+      return false;
+    }
+  }
+
   function renderRegions() {
     regionButtons.replaceChildren();
     regions.forEach((region, index) => {
@@ -873,7 +906,8 @@ document.addEventListener("DOMContentLoaded", () => {
       const locked = index > regionClears;
       button.textContent = region.symbol + " " + region.name.toUpperCase() +
         " • " + (index < regionClears ? "CLEARED ✓" :
-          locked ? "LOCKED" : index === selectedRegion ? "SELECTED" : "CHALLENGE");
+          locked ? "LOCKED" : index === selectedRegion ? "SELECTED" : "CHALLENGE") +
+        (bossMedals.has(index) ? " 🏅" : "");
       button.disabled = !!pendingWildEncounter || !regionWritable || locked;
       button.addEventListener("click", () => selectRegion(index));
       regionButtons.appendChild(button);
@@ -882,10 +916,10 @@ document.addEventListener("DOMContentLoaded", () => {
       ? "Region progress is unavailable: check browser storage."
       : selectedRegion !== null && !pendingWildEncounter
         ? "REGION " + (selectedRegion + 1) + "/4: " +
-          regions[selectedRegion].name + " — defeat its trainer squad to advance!"
+          regions[selectedRegion].name + " — defeat three rivals and the region boss to advance!"
         : "REGION PROGRESS: " + regionClears + "/4 CLEARED. " +
           (pendingWildEncounter ? "Finish the wild encounter first." :
-          "Choose an unlocked region for a themed trainer challenge.");
+          "Challenge four-enemy regional gauntlets and earn unique boss medals.");
   }
 
   function saveRegionVictory(regionIndex) {
@@ -931,7 +965,7 @@ document.addEventListener("DOMContentLoaded", () => {
       rivalModeButton.disabled = false;
       rivalModeStatus.textContent = selectedRegion !== null
         ? "REGION CHALLENGE: " + regions[selectedRegion].name +
-          " — defeat a themed squad for +100 XP and region progress."
+          " — defeat three rivals and the region boss for +150 XP and a unique medal."
         : rivalModeSelected
           ? "TRAINER CHALLENGE: Defeat all three rival monsters to win +100 XP."
           : "STANDARD ARENA: Fight one enemy for +50 XP.";
@@ -1490,15 +1524,18 @@ function renderRivalRoster() {
   }
   rivalRoster.hidden = false;
   rivalTrainerName.hidden = false;
-  rivalTrainerName.textContent = "RIVAL TRAINER: " + currentBattle.rivalName +
-    " • " + livingRivals().length + "/3 REMAINING";
+  rivalTrainerName.textContent = (currentBattle.regionIndex !== null
+    ? "REGIONAL GAUNTLET: " : "RIVAL TRAINER: ") + currentBattle.rivalName +
+    " • " + livingRivals().length + "/" +
+      currentBattle.rivalSquad.length + " REMAINING";
   currentBattle.rivalSquad.forEach((entry, index) => {
     const line = document.createElement("div");
     line.className = index === currentBattle.activeRivalIndex
       ? "squad-member squad-member-active" : "squad-member";
     if (entry.hp <= 0) line.className += " squad-member-fainted";
     const name = document.createElement("span");
-    name.textContent = entry.monster.name + " • " + entry.hp +
+    name.textContent = (entry.boss ? "👑 " + entry.bossTitle + " • " : "") +
+      entry.monster.name + " • " + entry.hp +
       "/" + entry.maxHP + " HP";
     line.append(createBattleTypeBadge(entry.monster), name);
     rivalRoster.appendChild(line);
@@ -1519,6 +1556,10 @@ function activateRivalMember(index) {
   currentBattle.enemySignal = member.signal;
   currentBattle.enemyGuard = member.guard;
   renderArenaMonster(enemyBattleMonster, currentBattle.enemy);
+  const activeRival = currentBattle.rivalSquad[index];
+  if (activeRival.boss) {
+    battleMatchup.textContent = "👑 " + activeRival.bossTitle + " has entered!";
+  }
   updateBattleHealth();
   updateBattleSignals();
   return true;
@@ -1807,7 +1848,8 @@ function enemyAttack(previousAction = "") {
   const player = currentBattle.player;
   // Rival trainers sometimes sacrifice their counterattack to swap
   // into a fresh teammate that counters the player's current type.
-  if (currentBattle.rivalSquad && currentBattle.turn > 1) {
+  if (currentBattle.rivalSquad && currentBattle.turn > 1 &&
+      !currentBattle.rivalSquad[currentBattle.activeRivalIndex].boss) {
     const candidate = rivalSwitchCandidate();
     if (candidate >= 0 && Math.random() < 0.65) {
       activateRivalMember(candidate);
@@ -1820,6 +1862,9 @@ function enemyAttack(previousAction = "") {
 
   const normalDamage = getMoveDamage(enemy, player);
   const elementalDamage = getMoveDamage(enemy, player, 1.3, true);
+  const bossMember = currentBattle.rivalSquad &&
+    currentBattle.rivalSquad[currentBattle.activeRivalIndex];
+  const bossAwakened = bossMember && bossMember.boss && bossMember.awakened;
   const canUseElemental = currentBattle.enemySignal >= ELEMENTAL_COST;
   const canBreakGuard = currentBattle.enemySignal >= BREAKER_COST &&
     playerIsDefending;
@@ -1849,7 +1894,13 @@ function enemyAttack(previousAction = "") {
   let damage;
   let breakingGuard = false;
 
-  if (canBreakGuard) {
+  if (bossAwakened && currentBattle.enemySignal >= ELEMENTAL_COST &&
+      !playerIsDefending) {
+    currentBattle.enemySignal -= ELEMENTAL_COST;
+    damage = getMoveDamage(enemy, player, 1.5, true);
+    action = "👑 " + bossMember.bossTitle + " uses " + bossMember.bossMove + " for ";
+    bossMember.awakened = false;
+  } else if (canBreakGuard) {
     // Repeated guarding is not a guaranteed win: charged rivals
     // can spend Signal on a move that pierces much of that protection.
     currentBattle.enemySignal -= BREAKER_COST;
@@ -2029,6 +2080,21 @@ startBattleButton.addEventListener("click", () => {
       member.hp = member.maxHP;
     });
   }
+  if (regionIndex !== null) {
+    const region = regions[regionIndex];
+    const boss = generateBattleOpponent(selectedBattleMonster);
+    boss.familyId = region.bossFamily;
+    boss.level = Math.max(25, boss.level);
+    updateMonsterForm(boss);
+    // Bigger than a regular rival, but never stronger than the
+    // three-on-three battles players already know.
+    boss.attack = Math.max(1, Math.round(boss.attack * 0.78));
+    boss.defence = Math.max(1, Math.round(boss.defence * 0.90));
+    const maxHP = Math.ceil(getMaxHP(boss) * (1.07 + regionIndex * 0.035));
+    rivalSquad.push({monster:boss, hp:maxHP, maxHP, signal:25, guard:false,
+      boss:true, bossTitle:region.bossTitle, bossMove:region.bossMove,
+      awakened:false});
+  }
   if (pendingWildEncounter) {
     // Keep normal battle difficulty, while preserving the identity of the
     // wild creature revealed by the scanned barcode.
@@ -2098,6 +2164,20 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
 
   const actualDamage = Math.min(currentBattle.enemyHP, effective);
   currentBattle.enemyHP = Math.max(0, currentBattle.enemyHP - actualDamage);
+  const activeRival = currentBattle.rivalSquad &&
+    currentBattle.rivalSquad[currentBattle.activeRivalIndex];
+  let bossAnnouncement = "";
+  if (activeRival && activeRival.boss && !activeRival.awakened &&
+      !activeRival.hasAwakened &&
+      currentBattle.enemyHP > 0 &&
+      currentBattle.enemyHP <= currentBattle.enemyMaxHP * 0.5) {
+    activeRival.awakened = true;
+    activeRival.hasAwakened = true;
+    currentBattle.enemySignal = Math.min(MAX_SIGNAL,
+      currentBattle.enemySignal + 35);
+    bossAnnouncement = " 👑 " + activeRival.bossTitle +
+      " awakens at half HP! Charged signature attack incoming!";
+  }
   battleEffect("enemy", actualDamage, "hit");
   gainSignal("player", charge);
   updateBattleHealth();
@@ -2105,7 +2185,7 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
 
   const actionMessage = currentBattle.player.name + " " + action +
     " for " + actualDamage + " damage!" +
-    (bonus ? " " + bonus : "") + blockedMessage;
+    (bonus ? " " + bonus : "") + blockedMessage + bossAnnouncement;
 
   if (currentBattle.enemyHP <= 0) {
     if (currentBattle.rivalSquad) {
@@ -2114,10 +2194,25 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
         index !== currentBattle.activeRivalIndex && member.hp > 0);
       if (nextIndex >= 0) {
         const faintedName = currentBattle.enemy.name;
+        const nextBoss = currentBattle.rivalSquad[nextIndex].boss;
+        if (nextBoss && currentBattle.squad) {
+          // A single recovery checkpoint keeps a four-enemy gauntlet viable.
+          // It never changes saved monster stats or consumables.
+          storeActiveSquadState();
+          currentBattle.squad.forEach(member => {
+            member.hp = Math.min(member.maxHP,
+              member.hp + Math.ceil(member.maxHP * 0.65));
+          });
+          const active = currentBattle.squad[currentBattle.activeSquadIndex];
+          currentBattle.playerHP = active.hp;
+        }
         activateRivalMember(nextIndex);
+        const next = currentBattle.rivalSquad[nextIndex];
         battleLog.textContent = actionMessage + " " + faintedName +
           " was defeated! " + currentBattle.rivalName +
-          " sends out " + currentBattle.enemy.name + "!";
+          " sends out " + (next.boss ? "👑 BOSS " + next.bossTitle +
+          " — " : "") + currentBattle.enemy.name + "!" +
+          (next.boss ? " Your team recovers 65% HP for the final showdown!" : "");
         updateBattleSignals();
         return;
       }
@@ -2125,7 +2220,8 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
     const canEarnXP = currentBattle.player.level < 100;
     const previousLevel = currentBattle.player.level;
     const previousName = currentBattle.player.name;
-    const victoryXP = currentBattle.rivalSquad ? 100 : 50;
+    const victoryXP = currentBattle.regionIndex !== null ? 150 :
+      currentBattle.rivalSquad ? 100 : 50;
     if (canEarnXP) addXP(currentBattle.player, victoryXP);
     renderArenaMonster(playerBattleMonster, currentBattle.player);
 
@@ -2145,12 +2241,18 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
     if (currentBattle.regionIndex !== null) {
       const region = regions[currentBattle.regionIndex];
       saveRegionVictory(currentBattle.regionIndex);
+      const earnedMedal = saveBossMedal(currentBattle.regionIndex);
       regionMessage = region.name + " cleared! " +
+        (earnedMedal ? "🏅 " + region.medal + " earned! " :
+          bossMedals.has(currentBattle.regionIndex) ?
+            region.medal + " already earned. " : "Could not save boss medal. ") +
         (regionWritable ? "Region progress: " + regionClears + "/4. " :
         "Unable to save region progress. ");
     }
     finishBattle(true, (currentBattle.rivalSquad
-      ? "All three rival monsters defeated! " : "") +
+      ? currentBattle.regionIndex !== null
+        ? "Regional boss defeated! " : "All three rival monsters defeated! "
+      : "") +
       regionMessage + currentBattle.player.name + " wins! " + reward + progress);
     return;
   }
