@@ -190,11 +190,15 @@ document.addEventListener("DOMContentLoaded", () => {
   ];
 
   families.push(...[{"id":"magma","element":"Magma","forms":[{"name":"Cindercub","emoji":"🌋"},{"name":"Lavabastion","emoji":"🌋"},{"name":"Volcanox","emoji":"🌋"}]},{"id":"smoke","element":"Smoke","forms":[{"name":"Sootling","emoji":"🌫️"},{"name":"Ashveil","emoji":"🌫️"},{"name":"Smokewraith","emoji":"🌫️"}]},{"id":"reef","element":"Reef","forms":[{"name":"Finbit","emoji":"🐠"},{"name":"Coralblade","emoji":"🐠"},{"name":"Reefrazor","emoji":"🐠"}]},{"id":"tide","element":"Tide","forms":[{"name":"Bubblefin","emoji":"🐬"},{"name":"Pearlfin","emoji":"🐬"},{"name":"Tidalume","emoji":"🐬"}]}]);
+  const ordinaryFamilies=families.slice();
+  const mythicalFamilies=[{"id":"mythfire","element":"Fire","role":"attacker","forms":[{"name":"Ignarling","emoji":"🐉"},{"name":"Ignarion","emoji":"🐉"},{"name":"Ignaroth","emoji":"🐉"}]},{"id":"mythwater","element":"Water","role":"tank","forms":[{"name":"Leviapup","emoji":"🐋"},{"name":"Leviadon","emoji":"🐋"},{"name":"Leviathor","emoji":"🐋"}]},{"id":"mythearth","element":"Earth","role":"support","forms":[{"name":"Terraseed","emoji":"🦌"},{"name":"Terravine","emoji":"🦌"},{"name":"Terravion","emoji":"🦌"}]},{"id":"mythelectric","element":"Electric","role":"disruptor","forms":[{"name":"Raizlet","emoji":"⚡"},{"name":"Raizwing","emoji":"⚡"},{"name":"Raizenth","emoji":"⚡"}]}];
+  families.push(...mythicalFamilies);
   const rarityXP = {
-    Common: 100, Uncommon: 125, Rare: 150, Epic: 175, Legendary: 200
+    Common: 100, Uncommon: 125, Rare: 150, Epic: 175, Legendary: 200, Mythical: 250
   };
   // Original, once-per-battle elemental moves unlocked at level 50.
   const specialAbilities = {
+    mythfire:{name:"Solar Cataclysm",description:"Powerful elemental strike."},mythwater:{name:"Ocean Aegis",description:"Heal and guard."},mythearth:{name:"Ancient Renewal",description:"Heal surviving allies."},mythelectric:{name:"Storm Silence",description:"Strike and drain enemy Signal."},
     magma:{name:"Volcanic Guard",description:"Strike and guard against the next attack."},
     smoke:{name:"Ash Lock",description:"Strike and drain 40 enemy Signal."},
     reef:{name:"Coral Rush",description:"A powerful reef attack."},
@@ -217,6 +221,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // Family IDs, original elements, artwork, evolutions and special abilities
   // are retained. Only damage affinity uses this derived battle type.
   const familyBattleTypes = Object.freeze({
+    mythfire:"fire",mythwater:"water",mythearth:"earth",mythelectric:"electric",
     fire: "fire", light: "fire", magma:"fire", smoke:"fire",
     water: "water", ice: "water", reef:"water", tide:"water",
     electric: "electric", wind: "electric",
@@ -257,7 +262,7 @@ document.addEventListener("DOMContentLoaded", () => {
     label.textContent = family.element.toUpperCase() + " FAMILY";
     return label;
   }
-  const familyRoles = Object.freeze({fire:"attacker",water:"tank",electric:"attacker",nature:"support",shadow:"attacker",ice:"disruptor",stone:"tank",wind:"tank",light:"support",metal:"disruptor",venom:"disruptor",cosmic:"support",magma:"tank",smoke:"disruptor",reef:"attacker",tide:"support"});
+  const familyRoles = Object.freeze({mythfire:"attacker",mythwater:"tank",mythearth:"support",mythelectric:"disruptor",fire:"attacker",water:"tank",electric:"attacker",nature:"support",shadow:"attacker",ice:"disruptor",stone:"tank",wind:"tank",light:"support",metal:"disruptor",venom:"disruptor",cosmic:"support",magma:"tank",smoke:"disruptor",reef:"attacker",tide:"support"});
   const roleInfo = {tank:["🛡️","Tank","#60a5fa"],attacker:["⚔️","Attacker","#f87171"],support:["💚","Support","#4ade80"],disruptor:["⚡","Disruptor","#c084fc"]};
   function getRole(monster) { return familyRoles[typeof monster==="string"?monster:monster.familyId] || "attacker"; }
   function createRoleBadge(monster) {
@@ -281,6 +286,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   const elementalMoves = {
+    mythfire:"SOLAR BLAZE",mythwater:"OCEAN CRUSH",mythearth:"ANCIENT ROOTS",mythelectric:"STORM ARC",
     magma:"LAVA SLAM", smoke:"ASH CLOUD", reef:"CORAL CUT", tide:"PEARL WAVE",
     fire: "CINDER LASH",
     water: "TIDAL CRASH",
@@ -301,7 +307,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const BREAKER_COST = 55;
 
 
-  const rarityHP = { Common: 0, Uncommon: 5, Rare: 10, Epic: 20, Legendary: 30 };
+  const rarityHP = { Common: 0, Uncommon: 5, Rare: 10, Epic: 20, Legendary: 30, Mythical: 35 };
   function getMaxHP(monster) {
     return Math.ceil((100 + (Math.max(1, Math.min(100, monster.level)) - 1) * 2 +
       (rarityHP[monster.rarity] || 0)) * (getRole(monster)==="tank"?1.15:getRole(monster)==="attacker"?0.95:1)*(1+gearFor(monster,"core")));
@@ -726,20 +732,38 @@ document.addEventListener("DOMContentLoaded", () => {
   function showExpansionReward(code,reward){
     monsterPanel.replaceChildren();
     const title=document.createElement("h2");
-    title.textContent="⚔️ "+gearRarities[reward.tier].toUpperCase()+" "+gearNames[reward.gear].toUpperCase();
+    title.textContent=reward.kind==="essence"?"✨ MYTHICAL "+mythicalFamilies.find(f=>f.id===reward.family).element.toUpperCase()+" ESSENCE":"⚔️ "+gearRarities[reward.tier].toUpperCase()+" "+gearNames[reward.gear].toUpperCase();
     const description=document.createElement("p");
-    description.textContent="Equipment bonus: "+gearBonuses[reward.tier]+"%. Equip from Inventory.";
-    const claim=document.createElement("button");claim.textContent="CLAIM EQUIPMENT";
+    description.textContent=reward.kind==="essence"?"Collect 50 matching fragments to awaken a mythical creature in Inventory.":"Equipment bonus: "+gearBonuses[reward.tier]+"%. Equip from Inventory.";
+    const claim=document.createElement("button");claim.textContent="CLAIM DISCOVERY";
     claim.onclick=()=>{
       if(expansion.claims[code]||rewardLedger.has(code)||collection.some(m=>m.barcode===code))return;
       if(!saveExpansion({...expansion,claims:{...expansion.claims,[code]:reward}})){statusText.textContent="Unable to save equipment.";return;}
-      claim.disabled=true;claim.textContent="EQUIPMENT COLLECTED";missionEvent("scans");
+      claim.disabled=true;claim.textContent="DISCOVERY COLLECTED";missionEvent("scans");
     };
     monsterPanel.append(title,description,claim);
   }
   function renderExpansionInventory(){
     const root=document.getElementById("expansionInventory");if(!root)return;
     root.replaceChildren();
+    const sanctuary=document.createElement("h2");sanctuary.textContent="MYTHICAL SANCTUARY";root.append(sanctuary);
+    mythicalFamilies.forEach(f=>{
+      const card=document.createElement("div");card.className="inventory-card";
+      const count=Object.values(expansion.claims).filter(r=>r.kind==="essence"&&r.family===f.id).length;
+      const code="MYTHICAL-"+f.id;
+      const owned=collection.some(m=>m.barcode===code);
+      const label=document.createElement("strong");label.textContent=f.forms[2].name+" • "+Math.min(50,count)+"/50 essence";
+      const progress=document.createElement("progress");progress.max=50;progress.value=Math.min(50,count);
+      const unlock=document.createElement("button");unlock.textContent=owned?"AWAKENED":"AWAKEN";unlock.disabled=owned||count<50||!expansionWritable;
+      unlock.onclick=()=>{
+        if(count<50||collection.some(m=>m.barcode===code))return;
+        const m={barcode:code,familyId:f.id,rarity:"Mythical",level:1,xp:0,attack:25,defence:25};
+        updateMonsterForm(m);
+        try{localStorage.setItem("monsterCollection",JSON.stringify([...collection,m]));}catch(e){alert("Unable to save mythical creature.");return;}
+        collection.push(m);rememberBestiaryProgress();renderCollection();renderExpansionInventory();
+      };
+      card.append(label,progress,unlock);root.append(card);
+    });
     const heading=document.createElement("h2");heading.textContent="SCAN EQUIPMENT";root.append(heading);
     const entries=Object.entries(expansion.claims).filter(([code,r])=>r.kind==="equipment");
     if(!entries.length){const p=document.createElement("p");p.textContent="Scan new barcodes to discover equipment.";root.append(p);}
@@ -772,7 +796,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if (roll < 80) {
       return {kind: "item", items: {[["potion", "battery", "shield", "training"][Math.floor(hash / 100) % 4]]: 1}};
     }
-    if (roll < 95) return {kind: "material", items: {crystal: 1}};
+    if (roll < 93) return {kind: "material", items: {crystal: 1}};
+    if (roll < 95) return {kind:"essence",family:mythicalFamilies[Math.floor(hash/100)%4].id};
     const options = ["potion", "battery", "shield", "training"];
     const first = options[Math.floor(hash / 100) % 4];
     const second = options[Math.floor(hash / 400) % 4];
@@ -795,7 +820,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function generateWildEncounter(barcode) {
     const hash = rewardHash(barcode);
-    const family = families[(hash >>> 9) % families.length];
+    const family = ordinaryFamilies[(hash >>> 9) % ordinaryFamilies.length];
     const rarity = ["Common", "Uncommon", "Rare", "Epic", "Legendary"][
       Math.floor(hash / 100) % 5
     ];
@@ -1295,7 +1320,7 @@ document.addEventListener("DOMContentLoaded", () => {
       selectButton.addEventListener("click", () => {
         const slot = selectedSquad.findIndex(m => m.barcode === monster.barcode);
         if (slot >= 0) selectedSquad.splice(slot, 1);
-        else if (selectedSquad.length < MAX_SQUAD_SIZE) selectedSquad.push(monster);
+        else if (selectedSquad.length < MAX_SQUAD_SIZE && (monster.rarity!=="Mythical"||!selectedSquad.some(m=>m.rarity==="Mythical"))) selectedSquad.push(monster);
         updateSquadSummary();
         battleMonsterSelect.children.forEach(child => {
           const cardButton = child.children.find(node =>
@@ -1627,6 +1652,7 @@ document.addEventListener("DOMContentLoaded", () => {
       statusText.textContent = "A wild enemy appeared!";
       return;
     }
+    if (reward.kind === "essence") {showExpansionReward(barcode,reward);return;}
     if (reward.kind === "equipment") {showExpansionReward(barcode,reward);return;}
     if (reward.kind !== "monster") {
       showLootDiscovery(barcode, reward);
@@ -1638,7 +1664,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const total = digits.reduce((sum, digit) => sum + digit, 0);
     // Existing captured monsters retain their saved familyId. A new
     // barcode draws deterministically from all 16 evolution families.
-    const family = families[(rewardHash(barcode) >>> 9) % families.length];
+    const family = ordinaryFamilies[(rewardHash(barcode) >>> 9) % ordinaryFamilies.length];
 
     const rarity = [
       "Common", "Uncommon", "Rare", "Epic", "Legendary"
@@ -1736,8 +1762,8 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   function generateBattleOpponent(playerMonster) {
-  const family = families[
-    Math.floor(Math.random() * families.length)
+  const family = ordinaryFamilies[
+    Math.floor(Math.random() * ordinaryFamilies.length)
   ];
 
   const rarityNames = [
@@ -1783,7 +1809,7 @@ const rivalTrainerNames = [
 function makeRivalSquad(leadMonster, leadEnemy) {
   const rivalTypes = [getBattleType(leadEnemy)];
   const roster = [leadEnemy];
-  const available = families.filter(f => getBattleType(f.id) !== rivalTypes[0]);
+  const available = ordinaryFamilies.filter(f => getBattleType(f.id) !== rivalTypes[0]);
   while (roster.length < 3) {
     // Distinct family identity and preferably a different battle type.
     const choices = available.filter(f => !rivalTypes.includes(getBattleType(f.id)));
@@ -2425,7 +2451,7 @@ startBattleButton.addEventListener("click", () => {
     (championship || rivalModeSelected || regionIndex !== null);
   if (regionIndex !== null) {
     const region = regions[regionIndex];
-    const match = families.filter(f => getBattleType(f.id) === region.id);
+    const match = ordinaryFamilies.filter(f => getBattleType(f.id) === region.id);
     // The region leader is always the matching combat type.
     enemy.familyId = match[Math.floor(Math.random() * match.length)].id;
     updateMonsterForm(enemy);
@@ -2434,7 +2460,7 @@ startBattleButton.addEventListener("click", () => {
     ? makeRivalSquad(selectedBattleMonster, enemy) : null;
   if (regionIndex !== null) {
     const region = regions[regionIndex];
-    const matches = families.filter(f => getBattleType(f.id) === region.id);
+    const matches = ordinaryFamilies.filter(f => getBattleType(f.id) === region.id);
     // Two region-themed creatures, one off-type rival for tactical variety.
     const second = matches.find(f => f.id !== enemy.familyId) || matches[0];
     rivalSquad[1].monster.familyId = second.id;
@@ -2737,6 +2763,10 @@ specialButton.addEventListener("click", () => {
   specialButton.disabled = true;
 
   switch (player.familyId) {
+    case "mythfire": applyPlayerAttack(Math.ceil(normalDamage*1.75),"uses Solar Cataclysm");break;
+    case "mythwater": currentBattle.playerHP=Math.min(currentBattle.playerMaxHP,currentBattle.playerHP+Math.ceil(currentBattle.playerMaxHP*0.25));playerIsDefending=true;updateBattleHealth();endPlayerTurn("Ocean Aegis restores HP and guards.");break;
+    case "mythearth": storeActiveSquadState();currentBattle.squad.forEach(m=>{if(m.hp>0)m.hp=Math.min(m.maxHP,m.hp+Math.ceil(m.maxHP*0.35));});currentBattle.playerHP=currentBattle.squad[currentBattle.activeSquadIndex].hp;updateBattleHealth();endPlayerTurn("Ancient Renewal heals allies.");break;
+    case "mythelectric": currentBattle.enemySignal=Math.max(0,currentBattle.enemySignal-50);applyPlayerAttack(normalDamage,"uses Storm Silence");break;
     case "magma":
       playerIsDefending=true;
       applyPlayerAttack(normalDamage,"uses Volcanic Guard");
