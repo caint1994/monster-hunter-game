@@ -818,9 +818,8 @@ function battleEffect(side, amount, kind = "hit") {
   if (!container) return;
   const effectClass = kind === "guard" ? "battle-guard-pulse" :
     kind === "heal" ? "battle-heal-pulse" : "battle-hit-pulse";
-  container.classList.remove(
-    "battle-hit-pulse", "battle-guard-pulse", "battle-heal-pulse"
-  );
+  // Keep simultaneous guard + impact cues visible when an enemy counterattacks.
+  container.classList.remove(effectClass);
   // Restart the CSS effect on consecutive fast taps; never delay a turn.
   void container.offsetWidth;
   container.classList.add(effectClass);
