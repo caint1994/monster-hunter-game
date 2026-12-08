@@ -19,7 +19,7 @@ Ten new illustrations have been generated with type-matched backgrounds:
 volcanoes for Infernodrake, reefs/waves for the Water family,
 lightning storms for the Electric family and enchanted forests for the Nature family.
 
-The mobile version uses **one small 5-by-2 AVIF artwork sheet** instead of ten separate downloads.
+The mobile version uses **two optimized AVIF artwork sheets**: a 5-by-2 sheet for ten Fire/Water/Electric/Nature forms, and a 3-by-2 sheet for the six Shadow/Ice forms. Emberfang and Blazetail retain their own files.
 The binary sheet has now been uploaded to this development branch at `artwork/monster-sprite.avif` and is included in the downloadable iPhone preview bundle. See [artwork/README.md](artwork/README.md).
 
 | Original artwork | File or sprite position |
@@ -37,14 +37,14 @@ The binary sheet has now been uploaded to this development branch at `artwork/mo
 | Thornhorn | Sheet position 9 |
 | Elderbloom | Sheet position 10 |
 
-Shadowmote, Duskstalker, Nightreaper, Frosthorn, Glacierfang and Frosttitan still use their emoji placeholders because their individual artwork has not yet been created.
+The Shadow and Ice families now also have their own artwork: Shadowmote, Duskstalker, Nightreaper, Frosthorn, Glacierfang and Frosttitan. The 3-by-2 optimized sheet is stored at `artwork/shadow-ice-sprite.avif`.
 
-The ten original 1254px PNG images and optimized individual WebP files are retained in the artwork package from ChatGPT. The 256px square cells in the optimized AVIF sheet are intended for the current mobile layout; use the higher-resolution source files for future animation production.
+Higher-resolution original images are retained in the ChatGPT artwork packages for future animation production. The optimized AVIF sheets are intended for the current mobile layout.
 
 ## Adding future artwork
 
 1. Create an original full-body illustration with a background matching the monster's element.
-2. For the current renderer, add the filename to `artworkFiles` for a standalone file, or extend `artworkSpritePositions` if adding it to a new sprite sheet.
+2. For the current renderer, add the filename to `artworkFiles` for a standalone file, or add its position to the appropriate sprite-position map (`artworkSpritePositions` or `shadowIceSpritePositions`) if using a sheet.
 3. Upload the image to the development branch and update `script.js?v=...` in `index.html` to invalidate old iPhone browser caches.
 4. Test all evolution stages, the scanner and battle cards before merging into `main`.
 
