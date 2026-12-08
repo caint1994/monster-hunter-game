@@ -770,3 +770,95 @@ button.secondary {
   margin: 0;
   font-size: 11px;
 }
+
+/* SIGNAL ARENA — original energy-driven tactical combat */
+.battle-round-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  margin: 12px 0;
+  border: 1px solid #155e75;
+  border-radius: 10px;
+  background: linear-gradient(120deg, #0c2336, #12234c);
+}
+#battleTurnText {
+  color: #67e8f9;
+  font-size: 15px;
+  letter-spacing: 1px;
+}
+#battleMatchup {
+  color: #cbd5e1;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.signal-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 14px 0 7px;
+  color: #a5f3fc;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+}
+.signal-label span { color: #f8fafc; font-variant-numeric: tabular-nums; }
+.signal-track {
+  height: 9px;
+  overflow: hidden;
+  background: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 999px;
+}
+#playerSignalBar, #enemySignalBar {
+  height: 100%;
+  background: linear-gradient(90deg, #0891b2, #22d3ee);
+  border-radius: 999px;
+  transition: width 240ms ease;
+}
+#enemySignalBar {
+  background: linear-gradient(90deg, #7c3aed, #c084fc);
+}
+#battleControls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+#battleControls button {
+  min-height: 64px;
+  white-space: normal;
+  font-size: 12px;
+  line-height: 1.4;
+  padding: 11px 9px;
+  border-radius: 11px;
+  font-weight: bold;
+  word-break: normal;
+}
+#elementalButton {
+  background: linear-gradient(130deg, #0e7490, #155e75);
+}
+#breakerButton {
+  background: linear-gradient(130deg, #7c3aed, #5b21b6);
+}
+#battleControls button:disabled {
+  opacity: 0.42;
+  filter: grayscale(0.45);
+  cursor: not-allowed;
+}
+.move-hint {
+  font-size: 12px;
+  color: #bfdbfe;
+  text-align: center;
+  line-height: 1.5;
+  margin: 9px auto 8px;
+}
+@media (max-width: 370px) {
+  #battleControls { gap: 7px; }
+  #battleControls button { font-size: 11px; padding: 9px 5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #playerSignalBar, #enemySignalBar { transition: none; }
+}
