@@ -2090,7 +2090,7 @@ startBattleButton.addEventListener("click", () => {
     // three-on-three battles players already know.
     boss.attack = Math.max(1, Math.round(boss.attack * 0.78));
     boss.defence = Math.max(1, Math.round(boss.defence * 0.90));
-    const maxHP = Math.ceil(getMaxHP(boss) * (1.12 + regionIndex * 0.035));
+    const maxHP = Math.ceil(getMaxHP(boss) * (1.07 + regionIndex * 0.035));
     rivalSquad.push({monster:boss, hp:maxHP, maxHP, signal:25, guard:false,
       boss:true, bossTitle:region.bossTitle, bossMove:region.bossMove,
       awakened:false});
@@ -2194,12 +2194,25 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
         index !== currentBattle.activeRivalIndex && member.hp > 0);
       if (nextIndex >= 0) {
         const faintedName = currentBattle.enemy.name;
+        const nextBoss = currentBattle.rivalSquad[nextIndex].boss;
+        if (nextBoss && currentBattle.squad) {
+          // A single recovery checkpoint keeps a four-enemy gauntlet viable.
+          // It never changes saved monster stats or consumables.
+          storeActiveSquadState();
+          currentBattle.squad.forEach(member => {
+            member.hp = Math.min(member.maxHP,
+              member.hp + Math.ceil(member.maxHP * 0.65));
+          });
+          const active = currentBattle.squad[currentBattle.activeSquadIndex];
+          currentBattle.playerHP = active.hp;
+        }
         activateRivalMember(nextIndex);
         const next = currentBattle.rivalSquad[nextIndex];
         battleLog.textContent = actionMessage + " " + faintedName +
           " was defeated! " + currentBattle.rivalName +
           " sends out " + (next.boss ? "👑 BOSS " + next.bossTitle +
-          " — " : "") + currentBattle.enemy.name + "!";
+          " — " : "") + currentBattle.enemy.name + "!" +
+          (next.boss ? " Your team recovers 65% HP for the final showdown!" : "");
         updateBattleSignals();
         return;
       }
