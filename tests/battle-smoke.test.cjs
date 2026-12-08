@@ -213,18 +213,18 @@ test("Rift Breaker costs 55 Signal; cannot fire without enough energy", async ()
 });
 
 test("type advantage reveals stronger or weaker elemental matchup", async () => {
-  const vsIce = createGame(undefined, "", () => 0.91);
+  const vsIce = createGame(undefined, "", () => 0.46);
   await startGame(vsIce);
   assert.match(vsIce.el("battleMatchup").textContent, /Fire has the elemental advantage over Ice/);
 
-  const vsWater = createGame(undefined, "", () => 0.18);
+  const vsWater = createGame(undefined, "", () => 0.10);
   await startGame(vsWater);
   assert.match(vsWater.el("battleMatchup").textContent, /Water has the elemental advantage over Fire/);
 });
 
 test("level-50 special remains once-per-battle and cannot instantly end a match", async () => {
   const fighter = { ...monster, level: 70, attack: 240, defence: 100, rarity: "Legendary" };
-  const app = createGame(JSON.stringify([fighter]), "", () => 0.99);
+  const app = createGame(JSON.stringify([fighter]), "", () => 0.46);
   await startGame(app);
   assert.equal(app.el("specialButton").hidden, false);
   await app.el("specialButton").click();
@@ -240,7 +240,7 @@ test("a tactical elemental strategy wins while preserving XP and replay", async 
   // Fire's elemental attacks counter an Ice opponent.
   const fighter = { ...monster, level: 50, attack: 200,
     defence: 70, rarity: "Legendary" };
-  const app = createGame(JSON.stringify([fighter]), "", () => 0.99);
+  const app = createGame(JSON.stringify([fighter]), "", () => 0.46);
   await startGame(app);
   assert.equal(app.el("battleResult").style.display, "none");
   for (let i=0; i<12 && app.el("battleResult").style.display !== "block"; i++) {
@@ -274,7 +274,7 @@ test("defeat awards no XP and disables battle controls", async () => {
 
 test("max-level monsters can win using elemental strategy without extra XP", async () => {
   const fighter = { ...monster, level: 100, xp: 0, attack: 210, defence: 80 };
-  const app = createGame(JSON.stringify([fighter]), "", () => 0.99);
+  const app = createGame(JSON.stringify([fighter]), "", () => 0.46);
   await startGame(app);
   for (let i=0; i<14 && app.el("battleResult").style.display !== "block"; i++) {
     if (!app.el("elementalButton").disabled) {
@@ -306,15 +306,15 @@ test("all battle IDs exist and Blazetail artwork fix is preserved", () => {
     "specialButton","battleResult","battleResultMessage","battleAgainButton"
   ]) assert.ok(html.includes('id="' + id + '"'), id);
   assert.match(js, /Blazetail: "artwork\/blazetail.webp"/);
-  assert.match(html, /script\.js\?v=14/);
-  assert.match(html, /style\.css\?v=7/);
+  assert.match(html, /script\.js\?v=15/);
+  assert.match(html, /style\.css\?v=8/);
 });
 
 
 test("extremely strong high-level monsters cannot finish a balanced fight in two clicks", async () => {
   const fighter = { ...monster, level: 100, xp: 0,
     attack: 500, defence: 110, rarity: "Legendary" };
-  const app = createGame(JSON.stringify([fighter]), "", () => 0.99);
+  const app = createGame(JSON.stringify([fighter]), "", () => 0.46);
   await startGame(app);
   const originalEnemy = Number(app.el("enemyHealthText").textContent.split(" / ")[0]);
   const originalPlayer = Number(app.el("playerHealthText").textContent.split(" / ")[0]);
@@ -336,7 +336,7 @@ test("extremely strong high-level monsters cannot finish a balanced fight in two
 test("spamming Quick Strike against a strong rival now risks defeat", async () => {
   const fighter = { ...monster, level: 100, xp: 0,
     attack: 500, defence: 110, rarity: "Legendary" };
-  const app = createGame(JSON.stringify([fighter]), "", () => 0.99);
+  const app = createGame(JSON.stringify([fighter]), "", () => 0.46);
   await startGame(app);
   let clicks = 0;
   while (clicks < 12 && app.el("battleResult").style.display !== "block") {
@@ -351,7 +351,7 @@ test("spamming Quick Strike against a strong rival now risks defeat", async () =
 test("Lightning Surge is capped so a huge attack stat cannot one-shot", async () => {
   const fighter = { ...monster, familyId: "electric", level: 100, xp: 0,
     attack: 999, defence: 100, rarity: "Legendary" };
-  const app = createGame(JSON.stringify([fighter]), "", () => 0.99);
+  const app = createGame(JSON.stringify([fighter]), "", () => 0.46);
   await startGame(app);
   const enemyMaximum = Number(app.el("enemyHealthText").textContent.split(" / ")[1].split(" ")[0]);
   await app.el("specialButton").click();
@@ -375,8 +375,8 @@ test("elemental advantages still matter with high attack stats and damage pacing
     const after = Number(app.el("enemyHealthText").textContent.split(" / ")[0]);
     return (before - after) / enemyMaximum;
   }
-  const advantage = await elementDamage(0.99); // Ice is weak to Fire
-  const resisted = await elementDamage(0.18);  // Water resists Fire
+  const advantage = await elementDamage(0.46); // Ice is weak to Fire
+  const resisted = await elementDamage(0.10);  // Water resists Fire
   assert.ok(advantage > resisted + 0.09,
     "Elemental advantage should deal meaningfully more damage: " +
       advantage + " vs " + resisted);
@@ -385,7 +385,7 @@ test("elemental advantages still matter with high attack stats and damage pacing
 test("Rift Breaker remains powerful while respecting its high-level damage ceiling", async () => {
   const fighter = { ...monster, level: 90, attack: 500,
     defence: 95, rarity: "Legendary" };
-  const app = createGame(JSON.stringify([fighter]), "", () => 0.99);
+  const app = createGame(JSON.stringify([fighter]), "", () => 0.46);
   await startGame(app);
   await app.el("attackButton").click();
   await app.el("attackButton").click();
@@ -406,7 +406,7 @@ test("enemy uses early elemental attacks after charging Signal", async () => {
   await app.el("attackButton").click();
   assert.equal(app.el("enemySignalText").textContent, "45 / 100");
   await app.el("attackButton").click();
-  assert.match(app.el("battleLog").textContent, /uses ROOT STRIKE/);
+  assert.match(app.el("battleLog").textContent, /uses GALE SLICER/);
   assert.equal(app.el("enemySignalText").textContent, "10 / 100");
 });
 
@@ -425,7 +425,7 @@ test("repeated guarding can provoke an enemy Rift Breaker", async () => {
 test("enemy damage remains bounded and strong rivals still allow counterplay", async () => {
   const fighter = { ...monster, level: 100, xp: 0,
     attack: 500, defence: 110, rarity: "Legendary" };
-  const app = createGame(JSON.stringify([fighter]), "", () => 0.99);
+  const app = createGame(JSON.stringify([fighter]), "", () => 0.46);
   await startGame(app);
   const hp = Number(app.el("playerHealthText").textContent.split(" / ")[0]);
   await app.el("attackButton").click();
@@ -476,7 +476,7 @@ test("Guard has a distinct visible feedback state", async () => {
 test("Victory displays a purely decorative burst alongside preserved XP rewards", async () => {
   const fighter = { ...monster, level: 50, attack: 200,
     defence: 70, rarity: "Legendary" };
-  const app = createGame(JSON.stringify([fighter]), "", () => 0.99);
+  const app = createGame(JSON.stringify([fighter]), "", () => 0.46);
   await startGame(app);
   for (let i=0; i<12 && app.el("battleResult").style.display !== "block"; i++) {
     if (!app.el("elementalButton").disabled) {
@@ -507,12 +507,12 @@ function bestiaryCards(app, familyIndex = 0) {
   return app.el("bestiaryList").children[familyIndex].children[1].children;
 }
 
-test("Bestiary displays all 18 forms across six families with one existing baby discovered", () => {
+test("Bestiary displays 36 forms across 12 families with the existing baby discovered", () => {
   const app = createGame();
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryCount").textContent, "1 / 18 FORMS");
-  assert.equal(app.el("bestiaryPercent").textContent, "6% COMPLETE");
-  assert.equal(app.el("bestiaryList").children.length, 6);
+  assert.equal(app.el("bestiaryCount").textContent, "1 / 36 FORMS");
+  assert.equal(app.el("bestiaryPercent").textContent, "3% COMPLETE");
+  assert.equal(app.el("bestiaryList").children.length, 12);
   for (const family of app.el("bestiaryList").children) {
     assert.equal(family.children[1].children.length, 3);
   }
@@ -532,7 +532,7 @@ test("existing evolved monster unlocks prior stages without editing collection X
   const before = JSON.parse(app.storage.get("monsterCollection"))[0].xp;
   app.browserWindow.showSection("bestiarySection");
   const fire = bestiaryCards(app);
-  assert.equal(app.el("bestiaryCount").textContent, "3 / 18 FORMS");
+  assert.equal(app.el("bestiaryCount").textContent, "3 / 36 FORMS");
   assert.ok(fire.every(card => card.className === "bestiary-form discovered"));
   assert.equal(fire[1].children[2].textContent, "Blazetail");
   assert.equal(fire[2].children[2].textContent, "Infernodrake");
@@ -550,7 +550,7 @@ test("training across level 10 permanently records the baby and teen forms", asy
   assert.deepEqual(JSON.parse(app.storage.get("monsterBestiary")),
     ["Emberfang", "Blazetail"]);
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryCount").textContent, "2 / 18 FORMS");
+  assert.equal(app.el("bestiaryCount").textContent, "2 / 36 FORMS");
   assert.equal(bestiaryCards(app)[1].children[2].textContent, "Blazetail");
 });
 
@@ -558,10 +558,10 @@ test("previously discovered forms remain recorded after a collection restore", a
   const app = createGame(JSON.stringify([monster]), "", null,
     JSON.stringify(["Shadowmote", "Duskstalker"]));
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryCount").textContent, "3 / 18 FORMS");
+  assert.equal(app.el("bestiaryCount").textContent, "3 / 36 FORMS");
   await app.restore([{ ...monster, familyId: "water", level: 26 }]);
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryCount").textContent, "6 / 18 FORMS");
+  assert.equal(app.el("bestiaryCount").textContent, "6 / 36 FORMS");
   const seen = JSON.parse(app.storage.get("monsterBestiary"));
   assert.ok(seen.includes("Shadowmote"));
   assert.ok(seen.includes("Duskstalker"));
@@ -574,11 +574,14 @@ test("undiscovered filter shows only locked forms and an empty state at 100%", (
   const allForms = [
     "Emberfang","Blazetail","Infernodrake","Tideclaw","Riptalon","Abyssalord",
     "Voltbit","Sparkstrike","Thundermaw","Mossback","Thornhorn","Elderbloom",
-    "Shadowmote","Duskstalker","Nightreaper","Frosthorn","Glacierfang","Frosttitan"
+    "Shadowmote","Duskstalker","Nightreaper","Frosthorn","Glacierfang","Frosttitan",
+    "Pebblit","Cragroller","Monolithorn","Zephylet","Gustrel","Tempestalon",
+    "Glimoth","Prismwing","Sunweaver","Rivetick","Gearmantis","Steelarchon",
+    "Nibblisk","Venomcoil","Scorpionyx","Orblet","Nebuloom","Astralume"
   ];
   const app = createGame(undefined, "", null, JSON.stringify(allForms));
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryCount").textContent, "18 / 18 FORMS");
+  assert.equal(app.el("bestiaryCount").textContent, "36 / 36 FORMS");
   assert.equal(app.el("bestiaryProgress").style.width, "100%");
   app.el("bestiaryFilter").value = "missing";
   for (const event of app.el("bestiaryFilter").listeners.change || []) event();
@@ -587,13 +590,13 @@ test("undiscovered filter shows only locked forms and an empty state at 100%", (
     /All forms discovered/);
   app.el("bestiaryFilter").value = "all";
   for (const event of app.el("bestiaryFilter").listeners.change || []) event();
-  assert.equal(app.el("bestiaryList").children.length, 6);
+  assert.equal(app.el("bestiaryList").children.length, 12);
 });
 
 test("a corrupt Bestiary history does not overwrite the saved collection or history", () => {
   const app = createGame(JSON.stringify([monster]), "", null, "{broken");
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryCount").textContent, "1 / 18 FORMS");
+  assert.equal(app.el("bestiaryCount").textContent, "1 / 36 FORMS");
   assert.equal(app.storage.get("monsterBestiary"), "{broken");
   assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].barcode, barcode);
 });
@@ -605,17 +608,17 @@ test("Bestiary tab and accessible form filter are present in HTML", () => {
     "bestiaryProgress","bestiaryFilter"
   ]) assert.ok(html.includes('id="' + id + '"'), id);
   assert.match(html, /showSection\('bestiarySection'\)/);
-  assert.match(html, /script\.js\?v=14/);
-  assert.match(html, /style\.css\?v=7/);
+  assert.match(html, /script\.js\?v=15/);
+  assert.match(html, /style\.css\?v=8/);
 });
 
 
-test("a completely new player sees 18 hidden forms and no collection is created by Bestiary", () => {
+test("a completely new player sees 36 hidden forms and no collection is created by Bestiary", () => {
   const app = createGame("[]");
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryCount").textContent, "0 / 18 FORMS");
+  assert.equal(app.el("bestiaryCount").textContent, "0 / 36 FORMS");
   assert.equal(app.el("bestiaryProgress").style.width, "0%");
-  assert.equal(app.el("bestiaryList").children.length, 6);
+  assert.equal(app.el("bestiaryList").children.length, 12);
   assert.ok(bestiaryCards(app).every(card =>
     card.className === "bestiary-form locked"));
   assert.equal(app.storage.get("monsterBestiary"), undefined);
@@ -634,7 +637,7 @@ test("new barcode collection records the discovered form without exposing evolut
   assert.equal(learned.length, 1);
   assert.equal(learned[0], "Emberfang");
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryCount").textContent, "1 / 18 FORMS");
+  assert.equal(app.el("bestiaryCount").textContent, "1 / 36 FORMS");
   const shadow = bestiaryCards(app, 0);
   assert.equal(shadow[0].children[2].textContent, "Emberfang");
   assert.equal(shadow[1].children[2].textContent, "UNDISCOVERED");
@@ -647,7 +650,7 @@ test("Bestiary cards retain full sprite sheet height so one monster appears per 
   const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
   assert.match(css, /\.monster-sprite-crop img\s*\{[^}]*height:\s*200%;/);
   assert.match(css, /\.bestiary-form \.monster-sprite-crop img\s*\{[^}]*max-height:\s*none;/);
-  assert.match(html, /style\.css\?v=7/);
+  assert.match(html, /style\.css\?v=8/);
 });
 
 
@@ -803,8 +806,8 @@ test("inventory and item controls are available in the iPhone UI", () => {
     assert.ok(html.includes('id="' + id + '"'), id);
   }
   assert.match(html, /showSection\('inventorySection'\)/);
-  assert.match(html, /script\.js\?v=14/);
-  assert.match(html, /style\.css\?v=7/);
+  assert.match(html, /script\.js\?v=15/);
+  assert.match(html, /style\.css\?v=8/);
 });
 
 
