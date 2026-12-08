@@ -20,7 +20,7 @@ volcanoes for Infernodrake, reefs/waves for the Water family,
 lightning storms for the Electric family and enchanted forests for the Nature family.
 
 The mobile version uses **one small 5-by-2 AVIF artwork sheet** instead of ten separate downloads.
-The sheet's source has been prepared, but the binary file still needs to be uploaded to this development branch at `artwork/monster-sprite.avif`. See [artwork/README.md](artwork/README.md).
+The binary sheet has now been uploaded to this development branch at `artwork/monster-sprite.avif` and is included in the downloadable iPhone preview bundle. See [artwork/README.md](artwork/README.md).
 
 | Original artwork | File or sprite position |
 |---|---|
