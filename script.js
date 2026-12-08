@@ -1344,7 +1344,11 @@ function enemyAttack(previousAction = "") {
         (id === "potion" && currentBattle.playerHP >= currentBattle.playerMaxHP) ||
         (id === "battery" && currentBattle.playerSignal >= MAX_SIGNAL);
       button.addEventListener("click", () => {
-        if (!currentBattle || battleFinished || !useInventoryItem(id)) return;
+        if (!currentBattle || battleFinished ||
+            currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0 ||
+            (id === "potion" && currentBattle.playerHP >= currentBattle.playerMaxHP) ||
+            (id === "battery" && currentBattle.playerSignal >= MAX_SIGNAL) ||
+            !useInventoryItem(id)) return;
         let result = "";
         if (id === "potion") {
           const before = currentBattle.playerHP;
