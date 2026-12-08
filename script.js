@@ -283,6 +283,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let scanner = null;
   let collection = [];
   let selectedBattleMonster = null;
+  let pendingWildEncounter = null;
   let selectedSquad = [];
   const MAX_SQUAD_SIZE = 3;
   const squadSummary = document.getElementById("squadSummary");
@@ -471,6 +472,9 @@ document.addEventListener("DOMContentLoaded", () => {
   function rewardForBarcode(barcode) {
     const hash = rewardHash(barcode);
     const roll = hash % 100;
+    // 10% of new scans awaken a wild challenger instead of loot.
+    // The remaining established item/material/mystery thresholds stay intact.
+    if (roll < 10) return {kind: "encounter"};
     if (roll < 55) return {kind: "monster"};
     if (roll < 80) {
       return {kind: "item", items: {[["potion", "battery", "shield", "training"][Math.floor(hash / 100) % 4]]: 1}};
@@ -480,6 +484,81 @@ document.addEventListener("DOMContentLoaded", () => {
     const first = options[Math.floor(hash / 100) % 4];
     const second = options[Math.floor(hash / 400) % 4];
     return {kind: "mystery", items: {[first]: first === second ? 2 : 1, ...(first === second ? {} : {[second]: 1})}};
+  }
+
+  function claimEncounterBarcode(barcode) {
+    if (!inventoryWritable || rewardLedger.has(barcode)) return false;
+    try {
+      localStorage.setItem(rewardLedgerKey,
+        JSON.stringify([...rewardLedger, barcode]));
+      rewardLedger.add(barcode);
+      return true;
+    } catch (error) {
+      console.error("Unable to save wild encounter barcode:", error);
+      return false;
+    }
+  }
+
+  function generateWildEncounter(barcode) {
+    const hash = rewardHash(barcode);
+    const family = families[(hash >>> 9) % families.length];
+    const rarity = ["Common", "Uncommon", "Rare", "Epic", "Legendary"][
+      Math.floor(hash / 100) % 5
+    ];
+    const monster = {
+      familyId: family.id, barcode: "WILD ENCOUNTER", level: 1, xp: 0,
+      rarity, attack: 15, defence: 15
+    };
+    updateMonsterForm(monster);
+    return monster;
+  }
+
+  function showWildEncounter(barcode) {
+    const enemy = generateWildEncounter(barcode);
+    monsterPanel.replaceChildren();
+    const label = document.createElement("p");
+    label.className = "eyebrow";
+    label.textContent = "⚔️ WILD ENEMY ENCOUNTER";
+    const heading = document.createElement("h2");
+    heading.textContent = enemy.name + " challenges you!";
+    const intro = document.createElement("p");
+    intro.textContent = "A wild " + getFamily(enemy).element +
+      " monster appeared from this barcode. Build a squad and battle it for the usual victory XP!";
+    const fight = document.createElement("button");
+    fight.textContent = "⚔️ BATTLE WILD MONSTER";
+    fight.disabled = collection.length === 0 || !inventoryWritable;
+    const leave = document.createElement("button");
+    leave.textContent = "LEAVE ENCOUNTER";
+    leave.className = "secondary";
+    fight.addEventListener("click", () => {
+      if (!collection.length) {
+        statusText.textContent = "Collect a monster before starting a wild battle.";
+        return;
+      }
+      if (!claimEncounterBarcode(barcode)) {
+        statusText.textContent = "Could not save encounter. Check device storage and retry.";
+        return;
+      }
+      pendingWildEncounter = {barcode, enemy};
+      fight.disabled = true;
+      leave.disabled = true;
+      window.showSection("battleSection");
+      statusText.textContent = "Wild enemy detected! Select your squad to battle.";
+    });
+    leave.addEventListener("click", () => {
+      if (!claimEncounterBarcode(barcode)) {
+        statusText.textContent = "Could not save the skipped encounter.";
+        return;
+      }
+      showClaimedBarcode(barcode);
+    });
+    monsterPanel.append(label, createArtwork(enemy, true), heading,
+      createTypeIdentity(enemy), intro, fight, leave);
+    if (!collection.length) {
+      const notice = document.createElement("p");
+      notice.textContent = "Collect at least one monster before challenging a wild enemy.";
+      monsterPanel.appendChild(notice);
+    }
   }
 
   function renderInventory() {
@@ -767,6 +846,11 @@ document.addEventListener("DOMContentLoaded", () => {
     selectedSquad = selectedSquad.filter(m =>
       collection.some(owned => owned.barcode === m.barcode)).slice(0, MAX_SQUAD_SIZE);
     updateSquadSummary();
+    if (pendingWildEncounter) {
+      squadBonus.textContent = "⚔️ WILD ENCOUNTER: " +
+        pendingWildEncounter.enemy.name + " is waiting! " +
+        describeSquadBonus(selectedSquad);
+    }
 
     if (collection.length === 0) {
       const message = document.createElement("p");
@@ -1122,6 +1206,11 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     const reward = rewardForBarcode(barcode);
+    if (reward.kind === "encounter") {
+      showWildEncounter(barcode);
+      statusText.textContent = "A wild enemy appeared!";
+      return;
+    }
     if (reward.kind !== "monster") {
       showLootDiscovery(barcode, reward);
       statusText.textContent = "New " + (reward.kind === "mystery" ? "mystery cache" : "loot") + " discovered!";
@@ -1697,7 +1786,17 @@ startBattleButton.addEventListener("click", () => {
     specialHelp.textContent = "⭐ " + ability.description + " (once per battle)";
   }
 
-  const enemy = generateBattleOpponent(selectedBattleMonster);
+  const enemy = pendingWildEncounter
+    ? generateBattleOpponent(selectedBattleMonster)
+    : generateBattleOpponent(selectedBattleMonster);
+  if (pendingWildEncounter) {
+    // Keep normal battle difficulty, while preserving the identity of the
+    // wild creature revealed by the scanned barcode.
+    enemy.familyId = pendingWildEncounter.enemy.familyId;
+    enemy.rarity = pendingWildEncounter.enemy.rarity;
+    updateMonsterForm(enemy);
+    pendingWildEncounter = null;
+  }
   const bonusTypes = new Set(selectedSquad.map(getBattleType));
   const balanced = selectedSquad.length === 3 && bonusTypes.size === 3;
   const unified = selectedSquad.length === 3 && bonusTypes.size === 1;
@@ -1728,7 +1827,8 @@ startBattleButton.addEventListener("click", () => {
   syncActiveSquadUi();
   moveHint.textContent = "Rivals charge Signal and can break repeated Guards. Plan your moves carefully!";
   battleLog.textContent = selectedBattleMonster.name + " enters the Signal Arena with a " +
-    squad.length + "-monster squad!" + (balanced ? " Elemental Balance active!" :
+    squad.length + "-monster squad against " + enemy.name + "!" +
+    (balanced ? " Elemental Balance active!" :
       unified ? " Type Unity active!" : "");
 });
 
