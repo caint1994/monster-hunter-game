@@ -296,6 +296,30 @@ document.addEventListener("DOMContentLoaded", () => {
   const rivalRoster = document.getElementById("rivalRoster");
   const rivalTrainerName = document.getElementById("rivalTrainerName");
   let rivalModeSelected = false;
+  const regionButtons = document.getElementById("regionButtons");
+  const regionStatus = document.getElementById("regionStatus");
+  const regionProgressKey = "monsterRegionProgress";
+  const regions = Object.freeze([
+    {id:"water", name:"Tidal Coast", symbol:"💧", trainer:"Keeper Marina"},
+    {id:"fire", name:"Ember Crater", symbol:"🔥", trainer:"Warden Cinder"},
+    {id:"earth", name:"Verdant Hollow", symbol:"⛰️", trainer:"Guardian Terra"},
+    {id:"electric", name:"Storm Spire", symbol:"⚡", trainer:"Master Volt"}
+  ]);
+  let selectedRegion = null;
+  let regionClears = 0;
+  let regionWritable = true;
+  try {
+    const stored = localStorage.getItem(regionProgressKey);
+    if (stored !== null) {
+      const value = JSON.parse(stored);
+      if (!Number.isSafeInteger(value) || value < 0 || value > regions.length)
+        throw Error("Invalid region progress");
+      regionClears = value;
+    }
+  } catch (error) {
+    console.warn("Region progress could not be loaded:", error);
+    regionWritable = false;
+  }
   let currentBattle = null;
   let playerIsDefending = false;
   let shieldCapsuleActive = false;
@@ -832,6 +856,51 @@ document.addEventListener("DOMContentLoaded", () => {
     return "MIXED SQUAD: Use switching to counter enemy types.";
   }
 
+  function selectRegion(index) {
+    if (pendingWildEncounter || !regionWritable || index > regionClears ||
+        index < 0 || index >= regions.length) return;
+    selectedRegion = index;
+    rivalModeSelected = false;
+    renderBattleSelection();
+  }
+
+  function renderRegions() {
+    regionButtons.replaceChildren();
+    regions.forEach((region, index) => {
+      const button = document.createElement("button");
+      button.className = "region-choice type-" + region.id +
+        (selectedRegion === index ? " region-selected" : "");
+      const locked = index > regionClears;
+      button.textContent = region.symbol + " " + region.name.toUpperCase() +
+        " • " + (index < regionClears ? "CLEARED ✓" :
+          locked ? "LOCKED" : index === selectedRegion ? "SELECTED" : "CHALLENGE");
+      button.disabled = !!pendingWildEncounter || !regionWritable || locked;
+      button.addEventListener("click", () => selectRegion(index));
+      regionButtons.appendChild(button);
+    });
+    regionStatus.textContent = !regionWritable
+      ? "Region progress is unavailable: check browser storage."
+      : selectedRegion !== null && !pendingWildEncounter
+        ? "REGION " + (selectedRegion + 1) + "/4: " +
+          regions[selectedRegion].name + " — defeat its trainer squad to advance!"
+        : "REGION PROGRESS: " + regionClears + "/4 CLEARED. " +
+          (pendingWildEncounter ? "Finish the wild encounter first." :
+          "Choose an unlocked region for a themed trainer challenge.");
+  }
+
+  function saveRegionVictory(regionIndex) {
+    // Only clearing the next unbeaten region unlocks progress. Repeat
+    // challenges are welcome, but cannot farm new region unlocks.
+    if (!regionWritable || regionIndex !== regionClears) return;
+    try {
+      localStorage.setItem(regionProgressKey, JSON.stringify(regionClears + 1));
+      regionClears++;
+    } catch (error) {
+      regionWritable = false;
+      console.error("Could not save completed region:", error);
+    }
+  }
+
   function updateSquadSummary() {
     selectedBattleMonster = selectedSquad[0] || null;
     startBattleButton.disabled = selectedSquad.length === 0;
@@ -851,6 +920,7 @@ document.addEventListener("DOMContentLoaded", () => {
     selectedSquad = selectedSquad.filter(m =>
       collection.some(owned => owned.barcode === m.barcode)).slice(0, MAX_SQUAD_SIZE);
     updateSquadSummary();
+    renderRegions();
     if (pendingWildEncounter) {
       squadBonus.textContent = "⚔️ WILD ENCOUNTER: " +
         pendingWildEncounter.enemy.name + " is waiting! " +
@@ -859,9 +929,12 @@ document.addEventListener("DOMContentLoaded", () => {
       rivalModeStatus.textContent = "Wild encounter — one enemy. Trainer challenge unavailable.";
     } else {
       rivalModeButton.disabled = false;
-      rivalModeStatus.textContent = rivalModeSelected
-        ? "TRAINER CHALLENGE: Defeat all three rival monsters to win +100 XP."
-        : "STANDARD ARENA: Fight one enemy for +50 XP.";
+      rivalModeStatus.textContent = selectedRegion !== null
+        ? "REGION CHALLENGE: " + regions[selectedRegion].name +
+          " — defeat a themed squad for +100 XP and region progress."
+        : rivalModeSelected
+          ? "TRAINER CHALLENGE: Defeat all three rival monsters to win +100 XP."
+          : "STANDARD ARENA: Fight one enemy for +50 XP.";
     }
     rivalModeButton.textContent = rivalModeSelected
       ? "⚔️ TRAINER CHALLENGE SELECTED" : "⚔️ CHALLENGE A RIVAL TRAINER";
@@ -1319,6 +1392,7 @@ document.addEventListener("DOMContentLoaded", () => {
     
     rivalModeButton.addEventListener("click", () => {
     if (pendingWildEncounter) return;
+    selectedRegion = null;
     rivalModeSelected = !rivalModeSelected;
     renderBattleSelection();
   });
@@ -1925,9 +1999,36 @@ startBattleButton.addEventListener("click", () => {
 
   const enemy = generateBattleOpponent(selectedBattleMonster);
   // Wild barcode encounters always stay a single-monster battle.
-  const trainerBattle = !pendingWildEncounter && rivalModeSelected;
+  const regionIndex = !pendingWildEncounter ? selectedRegion : null;
+  const trainerBattle = !pendingWildEncounter &&
+    (rivalModeSelected || regionIndex !== null);
+  if (regionIndex !== null) {
+    const region = regions[regionIndex];
+    const match = families.filter(f => getBattleType(f.id) === region.id);
+    // The region leader is always the matching combat type.
+    enemy.familyId = match[Math.floor(Math.random() * match.length)].id;
+    updateMonsterForm(enemy);
+  }
   const rivalSquad = trainerBattle
     ? makeRivalSquad(selectedBattleMonster, enemy) : null;
+  if (regionIndex !== null) {
+    const region = regions[regionIndex];
+    const matches = families.filter(f => getBattleType(f.id) === region.id);
+    // Two region-themed creatures, one off-type rival for tactical variety.
+    const second = matches.find(f => f.id !== enemy.familyId) || matches[0];
+    rivalSquad[1].monster.familyId = second.id;
+    updateMonsterForm(rivalSquad[1].monster);
+    rivalSquad[2].monster.familyId =
+      families.find(f => getBattleType(f.id) !== region.id).id;
+    updateMonsterForm(rivalSquad[2].monster);
+    // Four small increments of difficulty; no impact on normal battles.
+    const scale = 1 + regionIndex * 0.045;
+    rivalSquad.forEach(member => {
+      member.monster.attack = Math.ceil(member.monster.attack * scale);
+      member.maxHP = Math.ceil(member.maxHP * scale);
+      member.hp = member.maxHP;
+    });
+  }
   if (pendingWildEncounter) {
     // Keep normal battle difficulty, while preserving the identity of the
     // wild creature revealed by the scanned barcode.
@@ -1953,7 +2054,10 @@ startBattleButton.addEventListener("click", () => {
     squad,
     rivalSquad,
     rivalName: trainerBattle
-      ? rivalTrainerNames[Math.floor(Math.random() * rivalTrainerNames.length)] : null,
+      ? regionIndex !== null ? regions[regionIndex].trainer :
+        rivalTrainerNames[Math.floor(Math.random() * rivalTrainerNames.length)]
+      : null,
+    regionIndex,
     activeRivalIndex: 0,
     activeSquadIndex: 0,
     playerMaxHP:lead.maxHP,
@@ -2037,9 +2141,17 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
     if (canEarnXP && currentBattle.player.name !== previousName) {
       progress += " " + previousName + " evolved into " + currentBattle.player.name + "!";
     }
+    let regionMessage = "";
+    if (currentBattle.regionIndex !== null) {
+      const region = regions[currentBattle.regionIndex];
+      saveRegionVictory(currentBattle.regionIndex);
+      regionMessage = region.name + " cleared! " +
+        (regionWritable ? "Region progress: " + regionClears + "/4. " :
+        "Unable to save region progress. ");
+    }
     finishBattle(true, (currentBattle.rivalSquad
       ? "All three rival monsters defeated! " : "") +
-      currentBattle.player.name + " wins! " + reward + progress);
+      regionMessage + currentBattle.player.name + " wins! " + reward + progress);
     return;
   }
 
@@ -2246,6 +2358,7 @@ specialButton.addEventListener("click", () => {
 battleAgainButton.addEventListener("click", () => {
   currentBattle = null;
   rivalModeSelected = false;
+  selectedRegion = null;
   pendingWildEncounter = null;
   battleFinished = false;
   playerIsDefending = false;
