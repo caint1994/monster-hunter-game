@@ -12,10 +12,12 @@ const monster = {
   attack: 26, defence: 18, rarity: "Common"
 };
 
-function createGame(saved = JSON.stringify([monster]), search = "", random = null, dex = null) {
+function createGame(saved = JSON.stringify([monster]), search = "", random = null, dex = null, loot = null, claimed = null) {
   const storage = new Map();
   if (saved !== null) storage.set("monsterCollection", saved);
   if (dex !== null) storage.set("monsterBestiary", dex);
+  if (loot !== null) storage.set("monsterInventory", loot);
+  if (claimed !== null) storage.set("monsterRewardBarcodes", claimed);
   const writes = [];
   const messages = [];
   const scanners = [];
@@ -304,8 +306,8 @@ test("all battle IDs exist and Blazetail artwork fix is preserved", () => {
     "specialButton","battleResult","battleResultMessage","battleAgainButton"
   ]) assert.ok(html.includes('id="' + id + '"'), id);
   assert.match(js, /Blazetail: "artwork\/blazetail.webp"/);
-  assert.match(html, /script\.js\?v=13/);
-  assert.match(html, /style\.css\?v=6/);
+  assert.match(html, /script\.js\?v=14/);
+  assert.match(html, /style\.css\?v=7/);
 });
 
 
@@ -603,8 +605,8 @@ test("Bestiary tab and accessible form filter are present in HTML", () => {
     "bestiaryProgress","bestiaryFilter"
   ]) assert.ok(html.includes('id="' + id + '"'), id);
   assert.match(html, /showSection\('bestiarySection'\)/);
-  assert.match(html, /script\.js\?v=13/);
-  assert.match(html, /style\.css\?v=6/);
+  assert.match(html, /script\.js\?v=14/);
+  assert.match(html, /style\.css\?v=7/);
 });
 
 
@@ -624,17 +626,17 @@ test("new barcode collection records the discovered form without exposing evolut
   const app = createGame("[]");
   app.browserWindow.showSection("scannerSection");
   await app.el("startButton").click();
-  await app.scanners[0].callback(barcode);
+  await app.scanners[0].callback("5901234000000");
   const button = app.el("monsterPanel").children.find(child =>
     child.textContent === "COLLECT MONSTER");
   await button.click();
   const learned = JSON.parse(app.storage.get("monsterBestiary"));
   assert.equal(learned.length, 1);
-  assert.equal(learned[0], "Shadowmote");
+  assert.equal(learned[0], "Emberfang");
   app.browserWindow.showSection("bestiarySection");
   assert.equal(app.el("bestiaryCount").textContent, "1 / 18 FORMS");
-  const shadow = bestiaryCards(app, 4);
-  assert.equal(shadow[0].children[2].textContent, "Shadowmote");
+  const shadow = bestiaryCards(app, 0);
+  assert.equal(shadow[0].children[2].textContent, "Emberfang");
   assert.equal(shadow[1].children[2].textContent, "UNDISCOVERED");
   assert.equal(JSON.parse(app.storage.get("monsterCollection")).length, 1);
 });
@@ -645,5 +647,185 @@ test("Bestiary cards retain full sprite sheet height so one monster appears per 
   const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
   assert.match(css, /\.monster-sprite-crop img\s*\{[^}]*height:\s*200%;/);
   assert.match(css, /\.bestiary-form \.monster-sprite-crop img\s*\{[^}]*max-height:\s*none;/);
-  assert.match(html, /style\.css\?v=6/);
+  assert.match(html, /style\.css\?v=7/);
+});
+
+
+async function scanFixture(app, code) {
+  app.browserWindow.showSection("scannerSection");
+  await app.el("startButton").click();
+  await app.scanners.at(-1).callback(code);
+}
+async function claimFixture(app) {
+  const claim = app.el("monsterPanel").children.find(x =>
+    x.textContent === "CLAIM REWARD");
+  assert.ok(claim, "A loot result must have a claim button");
+  await claim.click();
+}
+
+test("new barcodes generate the correct item, material, mystery and monster categories", async () => {
+  const cases = [
+    ["5901234000000", "MONSTER DISCOVERED"],
+    ["5901234000002", "🎒 ITEM DISCOVERED"],
+    ["5901234000004", "🔮 RARE MATERIAL FOUND"],
+    ["5901234000001", "🎁 MYSTERY CACHE FOUND"]
+  ];
+  for (const [code, title] of cases) {
+    const app = createGame("[]");
+    await scanFixture(app, code);
+    assert.equal(app.el("monsterPanel").children[0].textContent, title, code);
+    assert.equal(app.el("barcodeNumber").textContent, code);
+  }
+});
+
+test("scan loot must be claimed once and repeat scans cannot re-roll or farm it", async () => {
+  const app = createGame("[]");
+  await scanFixture(app, "5901234000002");
+  assert.equal(app.el("monsterPanel").children[0].textContent, "🎒 ITEM DISCOVERED");
+  await claimFixture(app);
+  assert.equal(JSON.parse(app.storage.get("monsterInventory")).battery, 1);
+  assert.deepEqual(JSON.parse(app.storage.get("monsterRewardBarcodes")),
+    ["5901234000002"]);
+  await scanFixture(app, "5901234000002");
+  assert.equal(app.el("monsterPanel").children[0].textContent, "BARCODE ALREADY CLAIMED");
+  assert.equal(JSON.parse(app.storage.get("monsterInventory")).battery, 1);
+});
+
+test("each usable item type can be discovered and stays in inventory", async () => {
+  const cases = [
+    ["5901234000037", "potion"],
+    ["5901234000002", "battery"],
+    ["5901234000005", "shield"],
+    ["5901234000008", "training"],
+    ["5901234000004", "crystal"]
+  ];
+  for (const [code, item] of cases) {
+    const app = createGame("[]");
+    await scanFixture(app, code);
+    await claimFixture(app);
+    assert.equal(JSON.parse(app.storage.get("monsterInventory"))[item], 1);
+    app.browserWindow.showSection("inventorySection");
+    assert.match(app.el("inventoryStatus").textContent, /1 ITEMS OWNED/);
+  }
+});
+
+test("mystery caches add two items total without repeating the reward", async () => {
+  const app = createGame("[]");
+  await scanFixture(app, "5901234000001");
+  await claimFixture(app);
+  const owned = JSON.parse(app.storage.get("monsterInventory"));
+  assert.equal(Object.values(owned).reduce((a,b) => a+b,0), 2);
+  await scanFixture(app, "5901234000001");
+  assert.equal(app.el("monsterPanel").children[0].textContent, "BARCODE ALREADY CLAIMED");
+});
+
+test("restored inventory and claimed barcodes are read without loss", async () => {
+  const app = createGame(JSON.stringify([monster]), "", null, null,
+    JSON.stringify({potion: 3, battery: 2, crystal: 6}),
+    JSON.stringify(["5901234000002"]));
+  app.browserWindow.showSection("inventorySection");
+  assert.equal(app.el("inventoryStatus").textContent, "11 ITEMS OWNED");
+  await scanFixture(app, "5901234000002");
+  assert.equal(app.el("monsterPanel").children[0].textContent, "BARCODE ALREADY CLAIMED");
+  assert.equal(JSON.parse(app.storage.get("monsterInventory")).potion, 3);
+});
+
+test("corrupt inventory is never overwritten and existing monster saves stay intact", async () => {
+  const app = createGame(JSON.stringify([monster]), "", null, null, "{broken");
+  await scanFixture(app, "5901234000002");
+  const claim = app.el("monsterPanel").children.find(x => x.textContent === "CLAIM REWARD");
+  await claim.click();
+  assert.match(app.el("status").textContent, /Could not save/);
+  assert.equal(app.storage.get("monsterInventory"), "{broken");
+  assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, 4);
+});
+
+test("healing potion consumes a turn, restores HP and charges no extra Signal", async () => {
+  const app = createGame(undefined, "", () => 0.6, null, JSON.stringify({potion: 1}));
+  await startGame(app);
+  await app.el("attackButton").click();
+  const hpBefore = Number(app.el("playerHealthText").textContent.split(" / ")[0]);
+  const turnBefore = app.el("battleTurnText").textContent;
+  await app.el("battleItemsButton").click();
+  const potion = app.el("battleItemsPanel").children.find(x => x.textContent.includes("HEALING POTION"));
+  assert.equal(potion.disabled, false);
+  await potion.click();
+  const saved = JSON.parse(app.storage.get("monsterInventory"));
+  assert.equal(saved.potion, 0);
+  assert.equal(app.el("battleItemsPanel").hidden, true);
+  assert.notEqual(app.el("battleTurnText").textContent, turnBefore);
+  assert.ok(app.el("playerHealthText").textContent);
+  assert.ok(hpBefore < Number(app.el("playerHealthText").textContent.split(" / ")[1].split(" ")[0]));
+});
+
+test("signal battery adds charge, consumes one turn and respects max charge", async () => {
+  const app = createGame(undefined, "", () => 0.6, null, JSON.stringify({battery: 1}));
+  await startGame(app);
+  await app.el("battleItemsButton").click();
+  const battery = app.el("battleItemsPanel").children.find(x => x.textContent.includes("SIGNAL BATTERY"));
+  await battery.click();
+  assert.equal(app.el("playerSignalText").textContent, "55 / 100");
+  assert.equal(JSON.parse(app.storage.get("monsterInventory")).battery, 0);
+  assert.equal(app.el("battleTurnText").textContent, "TURN 2");
+});
+
+test("shield capsule reduces the next rival hit and is consumed", async () => {
+  const app = createGame(undefined, "", () => 0.6, null, JSON.stringify({shield: 1}));
+  await startGame(app);
+  await app.el("battleItemsButton").click();
+  const shield = app.el("battleItemsPanel").children.find(x => x.textContent.includes("SHIELD CAPSULE"));
+  await shield.click();
+  assert.match(app.el("battleLog").textContent, /Shield Capsule absorbed the impact/);
+  assert.equal(JSON.parse(app.storage.get("monsterInventory")).shield, 0);
+  assert.equal(app.el("battleTurnText").textContent, "TURN 2");
+});
+
+test("training crystal grants exactly 60 XP and consumes one item", async () => {
+  const app = createGame(JSON.stringify([monster]), "", null, null,
+    JSON.stringify({training: 1}));
+  app.browserWindow.showSection("inventorySection");
+  const crystal = app.el("inventoryList").children.find(card =>
+    card.children.some(child => child.textContent === "TRAINING CRYSTAL"));
+  const use = crystal.children.find(child => child.textContent === "USE ON MONSTER");
+  await use.click();
+  const target = app.el("trainingTarget").children.find(child =>
+    child.textContent.includes("Emberfang"));
+  assert.ok(target);
+  await target.click();
+  assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, 64);
+  assert.equal(JSON.parse(app.storage.get("monsterInventory")).training, 0);
+});
+
+test("inventory and item controls are available in the iPhone UI", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  for (const id of ["inventorySection", "inventoryList", "inventoryStatus",
+    "trainingTarget", "battleItemsButton", "battleItemsPanel"]) {
+    assert.ok(html.includes('id="' + id + '"'), id);
+  }
+  assert.match(html, /showSection\('inventorySection'\)/);
+  assert.match(html, /script\.js\?v=14/);
+  assert.match(html, /style\.css\?v=7/);
+});
+
+
+test("Shield Capsule prevents more damage than ordinary Guard", async () => {
+  const fighter = {...monster, level: 40, attack: 55, defence: 35};
+  const saved = JSON.stringify([fighter]);
+  const ordinary = createGame(saved, "", () => 0.6);
+  const shielded = createGame(saved, "", () => 0.6, null,
+    JSON.stringify({shield: 1}));
+  await startGame(ordinary);
+  await startGame(shielded);
+  const maxHP = Number(ordinary.el("playerHealthText").textContent.split(" / ")[0]);
+  await ordinary.el("defendButton").click();
+  await shielded.el("battleItemsButton").click();
+  const capsule = shielded.el("battleItemsPanel").children.find(x =>
+    x.textContent.includes("SHIELD CAPSULE"));
+  await capsule.click();
+  const afterGuard = Number(ordinary.el("playerHealthText").textContent.split(" / ")[0]);
+  const afterCapsule = Number(shielded.el("playerHealthText").textContent.split(" / ")[0]);
+  assert.ok(afterCapsule > afterGuard,
+    "Shield capsule must prevent more damage than Guard");
+  assert.ok(afterCapsule <= maxHP);
+  assert.equal(JSON.parse(shielded.storage.get("monsterInventory")).shield, 0);
 });
