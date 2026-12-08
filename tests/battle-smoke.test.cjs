@@ -1379,11 +1379,11 @@ test("rival trainer can intentionally swap to an elemental counter", async () =>
 });
 
 test("rival defeated monster is replaced without prematurely awarding XP", async () => {
-  const fighter={...monster,level:80,attack:230,defence:90};
-  const app=createGame(JSON.stringify([fighter]),"",()=>0.6);
-  await beginRivalBattle(app,1);
+  const fighters=["fire","water","earth"].map((type,i)=>({...monster, familyId:type==="earth"?"nature":type,level:80,attack:230,defence:90,barcode:"1234567890"+String(i).padStart(3,"0")}));
+  const app=createGame(JSON.stringify(fighters),"",()=>0.6);
+  await beginRivalBattle(app,3);
   let seenReplacement=false;
-  for(let i=0;i<20 && app.el("battleResult").style.display!=="block";i++){
+  for(let i=0;i<40 && app.el("battleResult").style.display!=="block";i++){
     if(!app.el("elementalButton").disabled) await app.el("elementalButton").click();
     else await app.el("attackButton").click();
     if(app.el("battleLog").textContent.includes("sends out")) {
@@ -1399,7 +1399,7 @@ test("rival defeated monster is replaced without prematurely awarding XP", async
 
 test("defeating all rival monsters awards 100 XP only once", async () => {
   const fighters=["fire","water","electric"].map((familyId,i)=>({
-    ...monster,familyId,level:70,attack:300,defence:110,xp:4,
+    ...monster,familyId,level:70,attack:220,defence:140,xp:4,
     rarity:"Legendary",barcode:"1234567890"+String(i).padStart(3,"0")
   }));
   const app=createGame(JSON.stringify(fighters),"",()=>0.6);
