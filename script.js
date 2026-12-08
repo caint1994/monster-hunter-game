@@ -1772,66 +1772,95 @@ document.addEventListener("DOMContentLoaded", () => {
     statusText.textContent = "New monster discovered!";
   }
 
-  async function startScanner() {
-    try {
-      if (scanner) return;
-
-      if (typeof Html5Qrcode === "undefined") {
-        statusText.textContent = "Scanner library failed to load.";
-        return;
-      }
-
-      scanner = new Html5Qrcode("reader", {
-        formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13]
-      });
-
-      statusText.textContent = "Starting camera...";
-
-      await scanner.start(
-        { facingMode: "environment" },
-        { fps: 10, qrbox: { width: 280, height: 140 } },
-        async decodedText => {
-          if (/^\d{13}$/.test(decodedText)) {
-            await stopScanner(true);
-            discoverMonster(decodedText);
-          }
-        },
-        () => {}
-      );
-
-      statusText.textContent = "Camera ready! Scan a barcode.";
-    } catch (error) {
-      statusText.textContent = "Camera error: " + error.message;
-
-      if (scanner) {
-        try {
-          await scanner.clear();
-        } catch (clearError) {
-          console.error(clearError);
-        }
-      }
-
-      scanner = null;
+  let scannerBusy=false;
+  let torchOn=false;
+  const torchButton=document.getElementById("torchButton");
+  const photoInput=document.getElementById("barcodePhoto");
+  function normalizeBarcode(text,format){
+    let code=String(text).trim();
+    if(!/^\d+$/.test(code))return null;
+    if(format==="UPC_E"){
+      if(!/^[01]\d{7}$/.test(code))return null;
+      const [n,a,b,c,d,e,f,k]=code;
+      code=f<="2"?n+a+b+f+"0000"+c+d+e+k:f==="3"?n+a+b+c+"00000"+d+e+k:f==="4"?n+a+b+c+d+"00000"+e+k:n+a+b+c+d+e+"0000"+f+k;
+    }
+    if(![8,12,13].includes(code.length))return null;
+    let sum=0;
+    for(let i=code.length-2,weight=3;i>=0;i--,weight=4-weight)sum+=Number(code[i])*weight;
+    if((10-sum%10)%10!==Number(code.at(-1)))return null;
+    return code.padStart(13,"0");
+  }
+  function makeScanner(){
+    return new Html5Qrcode("reader",{formatsToSupport:[Html5QrcodeSupportedFormats.EAN_13,Html5QrcodeSupportedFormats.EAN_8,Html5QrcodeSupportedFormats.UPC_A,Html5QrcodeSupportedFormats.UPC_E],useBarCodeDetectorIfSupported:true});
+  }
+  function decodedBarcode(text,result){
+    return normalizeBarcode(text,result?.result?.format?.formatName);
+  }
+  function scannerControls(){
+    startButton.disabled=scannerBusy||!!scanner;
+    photoInput.disabled=scannerBusy;
+    torchButton.hidden=true;
+    torchOn=false;
+  }
+  async function startScanner(){
+    if(scanner||scannerBusy)return;
+    scannerBusy=true;scannerControls();
+    try{
+      if(typeof Html5Qrcode==="undefined")throw Error("Scanner library failed to load.");
+      scanner=makeScanner();
+      statusText.textContent="Starting rear camera...";
+      let accepted=false;
+      const active=scanner;
+      const config={fps:15,qrbox:(w,h)=>({width:Math.floor(w*.94),height:Math.floor(Math.min(h*.85,w*.55))}),aspectRatio:1.333333};
+      const onScan=async(text,result)=>{
+        if(accepted||scanner!==active||scannerBusy)return;
+        const code=decodedBarcode(text,result);
+        if(!code){statusText.textContent="Barcode detected but checksum or format is invalid. Try again.";return;}
+        accepted=true;await stopScanner(true);discoverMonster(code);
+      };
+      await active.start({facingMode:"environment"},config,onScan,()=>{});
+      scannerBusy=false;
+      statusText.textContent="Camera ready. Hold the entire barcode in the frame.";
+      try{
+        const caps=active.getRunningTrackCapabilities();
+        if(caps.focusMode?.includes("continuous"))await active.applyVideoConstraints({advanced:[{focusMode:"continuous"}]});
+        if(caps.width?.max>=1280)await active.applyVideoConstraints({width:{ideal:1280},height:{ideal:720}});
+      }catch(e){console.debug("Optional camera controls unavailable",e);}
+      if(scanner===active){try{torchButton.hidden=!active.getRunningTrackCapabilities().torch;}catch(e){}}
+      startButton.disabled=!!scanner;photoInput.disabled=false;
+    }catch(error){
+      statusText.textContent="Camera error: "+(error.message||error)+". Try scanning a photo.";
+      if(scanner){try{await scanner.clear();}catch(e){}}
+      scanner=null;scannerBusy=false;scannerControls();
     }
   }
-
-  async function stopScanner(silent = false) {
-    if (!scanner) return;
-
-    const activeScanner = scanner;
-    scanner = null;
-
-    try {
-      await activeScanner.stop();
-      await activeScanner.clear();
-    } catch (error) {
-      console.error("Scanner stop error:", error);
-    }
-
-    if (!silent) {
-      statusText.textContent = "Scanner stopped.";
-    }
+  async function stopScanner(silent=false){
+    if(scannerBusy||!scanner)return;
+    scannerBusy=true;const active=scanner;scanner=null;scannerControls();
+    try{await active.stop();await active.clear();}catch(e){console.error("Scanner stop error",e);}
+    scannerBusy=false;scannerControls();
+    if(!silent)statusText.textContent="Scanner stopped.";
   }
+  torchButton.addEventListener("click",async()=>{
+    if(!scanner||scannerBusy)return;
+    try{await scanner.applyVideoConstraints({advanced:[{torch:!torchOn}]});torchOn=!torchOn;torchButton.textContent=torchOn?"TORCH OFF":"TORCH ON";}catch(e){statusText.textContent="Torch unavailable on this browser.";}
+  });
+  photoInput.addEventListener("change",async()=>{
+    const file=photoInput.files?.[0];photoInput.value="";
+    if(!file||scannerBusy)return;
+    await stopScanner(true);
+    scannerBusy=true;scannerControls();
+    let decoder;
+    try{
+      decoder=makeScanner();
+      statusText.textContent="Reading barcode photo...";
+      const result=await decoder.scanFileV2(file,true);
+      const code=decodedBarcode(result.decodedText,result);
+      if(!code)throw Error("Invalid or unsupported barcode");
+      discoverMonster(code);
+    }catch(e){statusText.textContent="No valid barcode found. Try a sharp, well-lit close-up.";}
+    finally{if(decoder){try{await decoder.clear();}catch(e){}}scannerBusy=false;scannerControls();}
+  });
     
     document.querySelectorAll(".championship-button").forEach(button => button.addEventListener("click", () => {
     if (!championshipUnlocked() || pendingWildEncounter || !championshipWritable) return;
