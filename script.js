@@ -292,7 +292,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (rawLedger !== null) {
       const parsed = JSON.parse(rawLedger);
       if (!Array.isArray(parsed) ||
-          parsed.some(code => typeof code !== "string" || !/^\\d{13}$/.test(code)) ||
+          parsed.some(code => typeof code !== "string" || !/^\d{13}$/.test(code)) ||
           parsed.length > 50000) {
         throw new Error("Invalid reward ledger");
       }
@@ -951,6 +951,18 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
+    if (rewardLedger.has(barcode)) {
+      showClaimedBarcode(barcode);
+      return;
+    }
+
+    const reward = rewardForBarcode(barcode);
+    if (reward.kind !== "monster") {
+      showLootDiscovery(barcode, reward);
+      statusText.textContent = "New " + (reward.kind === "mystery" ? "mystery cache" : "loot") + " discovered!";
+      return;
+    }
+
     const digits = barcode.split("").map(Number);
     const total = digits.reduce((sum, digit) => sum + digit, 0);
     const family = families[total % families.length];
@@ -1209,6 +1221,8 @@ function finishBattle(won, message) {
   elementalButton.disabled = true;
   breakerButton.disabled = true;
   specialButton.disabled = true;
+  battleItemsButton.disabled = true;
+  battleItemsPanel.hidden = true;
   battleControls.style.display = "none";
 
   battleResult.className = won ? "battle-result victory" : "battle-result defeat";
@@ -1318,6 +1332,58 @@ function enemyAttack(previousAction = "") {
   updateBattleSignals();
 }
 
+  function renderBattleItems() {
+    battleItemsPanel.replaceChildren();
+    if (!currentBattle || battleFinished) return;
+    for (const id of ["potion", "battery", "shield"]) {
+      if (inventory[id] === 0) continue;
+      const item = itemCatalog[id];
+      const button = document.createElement("button");
+      button.textContent = item.emoji + " " + item.name + " × " + inventory[id];
+      button.disabled = !inventoryWritable ||
+        (id === "potion" && currentBattle.playerHP >= currentBattle.playerMaxHP) ||
+        (id === "battery" && currentBattle.playerSignal >= MAX_SIGNAL);
+      button.addEventListener("click", () => {
+        if (!currentBattle || battleFinished || !useInventoryItem(id)) return;
+        let result = "";
+        if (id === "potion") {
+          const before = currentBattle.playerHP;
+          currentBattle.playerHP = Math.min(currentBattle.playerMaxHP,
+            before + Math.ceil(currentBattle.playerMaxHP * 0.30));
+          const healed = currentBattle.playerHP - before;
+          battleEffect("player", healed, "heal");
+          updateBattleHealth();
+          result = "used Healing Potion and recovered " + healed + " HP!";
+        } else if (id === "battery") {
+          const before = currentBattle.playerSignal;
+          gainSignal("player", 35);
+          result = "used Signal Battery and gained " +
+            (currentBattle.playerSignal - before) + " Signal!";
+        } else if (id === "shield") {
+          playerIsDefending = true;
+          battleEffect("player", null, "guard");
+          result = "used Shield Capsule to halve the next incoming hit!";
+        }
+        battleItemsPanel.hidden = true;
+        endPlayerTurn(currentBattle.player.name + " " + result);
+      });
+      battleItemsPanel.appendChild(button);
+    }
+    battleItemsButton.disabled = !inventoryWritable ||
+      !["potion", "battery", "shield"].some(id => inventory[id] > 0);
+    if (!battleItemsPanel.children.length) {
+      const msg = document.createElement("p");
+      msg.textContent = "No battle items available. Find more by scanning.";
+      battleItemsPanel.appendChild(msg);
+    }
+  }
+
+  battleItemsButton.addEventListener("click", () => {
+    if (!currentBattle || battleFinished) return;
+    battleItemsPanel.hidden = !battleItemsPanel.hidden;
+    if (!battleItemsPanel.hidden) renderBattleItems();
+  });
+
 startBattleButton.addEventListener("click", () => {
   if (!selectedBattleMonster) {
     battleLog.textContent = "Please select a monster first!";
@@ -1331,6 +1397,9 @@ startBattleButton.addEventListener("click", () => {
   battleControls.style.display = "grid";
   battleFinished = false;
   playerIsDefending = false;
+  battleItemsPanel.hidden = true;
+  battleItemsButton.disabled = !inventoryWritable ||
+    !["potion", "battery", "shield"].some(id => inventory[id] > 0);
 
   const specialUnlocked = selectedBattleMonster.level >= 50;
   specialButton.hidden = !specialUnlocked;
@@ -1558,6 +1627,7 @@ battleAgainButton.addEventListener("click", () => {
   playerIsDefending = false;
   specialButton.hidden = true;
   specialHelp.hidden = true;
+  battleItemsPanel.hidden = true;
   battleResult.style.display = "none";
   battleArena.style.display = "none";
   battleSetup.style.display = "block";
