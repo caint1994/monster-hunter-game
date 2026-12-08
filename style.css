@@ -527,3 +527,15 @@ button.secondary {
   line-height: 1.5;
   margin-top: 10px;
 }
+
+/* Previous-collection recovery */
+.collection-backup #recoverPreviousButton {
+  background: #155e75;
+}
+
+.backup-hint {
+  color: #94a3b8;
+  font-size: 12px;
+  margin: -6px 0 15px;
+  line-height: 1.5;
+}
