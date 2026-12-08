@@ -39,3 +39,9 @@ const artworkFiles = {
 5. Update the `script.js?v=...` cache version in `index.html`, commit to a development branch and test on a phone before releasing.
 
 The artwork renderer is shared by discovery, collection, monster details, battle selection and battle results. Do not name new characters after existing copyrighted franchises.
+
+## Motion and eventual animation
+
+The current prototype has lightweight CSS-only idle movement for creatures in battle and a short victory entrance animation. They work with existing PNG artwork and emoji placeholders and respect the device's reduced-motion setting.
+
+These are **not** frame-by-frame creature animations. For future walking, attacking and evolving sequences, keep each creature's proportions consistent across poses and preserve clean layers or sprite frames while creating new original art.
