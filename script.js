@@ -1786,9 +1786,7 @@ startBattleButton.addEventListener("click", () => {
     specialHelp.textContent = "⭐ " + ability.description + " (once per battle)";
   }
 
-  const enemy = pendingWildEncounter
-    ? generateBattleOpponent(selectedBattleMonster)
-    : generateBattleOpponent(selectedBattleMonster);
+  const enemy = generateBattleOpponent(selectedBattleMonster);
   if (pendingWildEncounter) {
     // Keep normal battle difficulty, while preserving the identity of the
     // wild creature revealed by the scanned barcode.
