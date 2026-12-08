@@ -579,7 +579,7 @@ test("collection search matches name, element and barcode without changing saved
 
   assert.equal(app.el("collectionList").children.length, 2);
   const search = app.el("collectionSearch");
-  search.value = "tide";
+  search.value = "abyss";
   for (const fn of search.listeners.input) fn();
   assert.equal(app.el("collectionList").children.length, 1);
   assert.equal(app.el("collectionList").children[0].children[1].textContent, "Abyssalord");
