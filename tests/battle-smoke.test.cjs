@@ -310,8 +310,8 @@ test("all battle IDs exist and Blazetail artwork fix is preserved", () => {
     "specialButton","battleResult","battleResultMessage","battleAgainButton"
   ]) assert.ok(html.includes('id="' + id + '"'), id);
   assert.match(js, /Blazetail: "artwork\/blazetail.webp"/);
-  assert.match(html, /script\.js\?v=16/);
-  assert.match(html, /style\.css\?v=8/);
+  assert.match(html, /script\.js\?v=17/);
+  assert.match(html, /style\.css\?v=9/);
 });
 
 
@@ -508,7 +508,7 @@ test("battle effects support reduced motion and do not require external artwork"
 
 
 function bestiaryCards(app, familyIndex = 0) {
-  return app.el("bestiaryList").children[familyIndex].children[1].children;
+  return app.el("bestiaryList").children[familyIndex].children[2].children;
 }
 
 test("Bestiary displays 36 forms across 12 families with the existing baby discovered", () => {
@@ -518,7 +518,7 @@ test("Bestiary displays 36 forms across 12 families with the existing baby disco
   assert.equal(app.el("bestiaryPercent").textContent, "3% COMPLETE");
   assert.equal(app.el("bestiaryList").children.length, 12);
   for (const family of app.el("bestiaryList").children) {
-    assert.equal(family.children[1].children.length, 3);
+    assert.equal(family.children[2].children.length, 3);
   }
   const fire = bestiaryCards(app);
   assert.equal(fire[0].className, "bestiary-form discovered");
@@ -612,8 +612,8 @@ test("Bestiary tab and accessible form filter are present in HTML", () => {
     "bestiaryProgress","bestiaryFilter"
   ]) assert.ok(html.includes('id="' + id + '"'), id);
   assert.match(html, /showSection\('bestiarySection'\)/);
-  assert.match(html, /script\.js\?v=16/);
-  assert.match(html, /style\.css\?v=8/);
+  assert.match(html, /script\.js\?v=17/);
+  assert.match(html, /style\.css\?v=9/);
 });
 
 
@@ -654,7 +654,7 @@ test("Bestiary cards retain full sprite sheet height so one monster appears per 
   const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
   assert.match(css, /\.monster-sprite-crop img\s*\{[^}]*height:\s*200%;/);
   assert.match(css, /\.bestiary-form \.monster-sprite-crop img\s*\{[^}]*max-height:\s*none;/);
-  assert.match(html, /style\.css\?v=8/);
+  assert.match(html, /style\.css\?v=9/);
 });
 
 
@@ -810,8 +810,8 @@ test("inventory and item controls are available in the iPhone UI", () => {
     assert.ok(html.includes('id="' + id + '"'), id);
   }
   assert.match(html, /showSection\('inventorySection'\)/);
-  assert.match(html, /script\.js\?v=16/);
-  assert.match(html, /style\.css\?v=8/);
+  assert.match(html, /script\.js\?v=17/);
+  assert.match(html, /style\.css\?v=9/);
 });
 
 
@@ -946,7 +946,7 @@ test("Cosmic Bestiary shows three individual illustrations and no shared sprite"
   const fighter = {...monster, familyId:"cosmic", level:30};
   const app = createGame(JSON.stringify([fighter]));
   app.browserWindow.showSection("bestiarySection");
-  const cards = app.el("bestiaryList").children[11].children[1].children;
+  const cards = app.el("bestiaryList").children[11].children[2].children;
   assert.equal(cards.length, 3);
   for (const [i, name] of ["orblet","nebuloom","astralume"].entries()) {
     assert.equal(cards[i].children[0].children[0].src, "artwork/families/" + name + ".svg");
@@ -1044,5 +1044,93 @@ test("in-game guide only describes four battle types", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
   assert.match(html, /Water beats Fire, Fire beats Earth, Earth beats Electric, and Electric beats Water/);
   assert.doesNotMatch(html, /Fire beats Ice/);
-  assert.match(html, /script\.js\?v=16/);
+  assert.match(html, /script\.js\?v=17/);
+});
+
+
+test("battle and collection screens show distinct battle type and family labels", async () => {
+  const app = createGame(JSON.stringify([{
+    ...monster, familyId: "light", level: 25
+  }]));
+  app.browserWindow.showSection("collectionSection");
+  const card = app.el("collectionList").children[0];
+  const identity = card.children.find(child => child.className === "type-identity-row");
+  assert.ok(identity);
+  assert.equal(identity.children[0].textContent, "🔥 FIRE");
+  assert.equal(identity.children[1].textContent, "LIGHT FAMILY");
+
+  app.browserWindow.showSection("battleSection");
+  const battleCard = app.el("battleMonsterSelect").children[0];
+  const battleIdentity = battleCard.children.find(x => x.className === "type-identity-row");
+  assert.equal(battleIdentity.children[0].textContent, "🔥 FIRE");
+  assert.equal(battleIdentity.children[1].textContent, "LIGHT FAMILY");
+});
+
+test("all four types and their original family labels render accurately", () => {
+  const mapping = [
+    ["fire", "🔥 FIRE"], ["light", "🔥 FIRE"],
+    ["water", "💧 WATER"], ["ice", "💧 WATER"],
+    ["electric", "⚡ ELECTRIC"], ["wind", "⚡ ELECTRIC"],
+    ["metal", "⚡ ELECTRIC"], ["cosmic", "⚡ ELECTRIC"],
+    ["nature", "⛰️ EARTH"], ["stone", "⛰️ EARTH"],
+    ["shadow", "⛰️ EARTH"], ["venom", "⛰️ EARTH"]
+  ];
+  for (const [id, badge] of mapping) {
+    const app = createGame(JSON.stringify([{...monster, familyId: id}]));
+    app.browserWindow.showSection("collectionSection");
+    const card = app.el("collectionList").children[0];
+    const identity = card.children.find(x => x.className === "type-identity-row");
+    assert.equal(identity.children[0].textContent, badge, id);
+    assert.equal(identity.children[1].textContent, id.toUpperCase() + " FAMILY", id);
+  }
+});
+
+test("bestiary labels keep their families without revealing undiscovered monsters", () => {
+  const app = createGame("[]");
+  app.browserWindow.showSection("bestiarySection");
+  assert.equal(app.el("bestiaryList").children.length, 12);
+  const light = app.el("bestiaryList").children[8];
+  assert.equal(light.children[1].children[0].textContent, "🔥 FIRE");
+  assert.equal(light.children[1].children[1].textContent, "LIGHT FAMILY");
+  assert.equal(light.children[2].children.length, 3);
+  assert.equal(light.children[2].children[0].children[2].textContent, "UNDISCOVERED");
+  assert.equal(app.el("bestiaryCount").textContent, "0 / 36 FORMS");
+});
+
+test("battle arena shows both combat type and original family", async () => {
+  const app = createGame(JSON.stringify([{...monster, familyId:"metal"}]), "", () => 0.10);
+  await startGame(app);
+  const player = app.el("playerBattleMonster");
+  const identity = player.children.find(x => x.className === "type-identity-row");
+  assert.ok(identity);
+  assert.equal(identity.children[0].textContent, "⚡ ELECTRIC");
+  assert.equal(identity.children[1].textContent, "METAL FAMILY");
+  assert.equal(app.el("battleMatchup").textContent, "Electric is strong against Water");
+});
+
+test("four-type badges and the battle legend are accessible and mobile-friendly", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const css = fs.readFileSync(path.join(__dirname, "..", "style.css"), "utf8");
+  for (const type of ["water", "fire", "earth", "electric"]) {
+    assert.ok(html.includes("type-" + type));
+    assert.ok(css.includes(".type-" + type));
+  }
+  assert.match(css, /\.type-identity-row/);
+  assert.match(css, /@media \(max-width: 390px\)/);
+  assert.match(html, /style\.css\?v=9/);
+  assert.match(html, /script\.js\?v=17/);
+});
+
+test("identity labels do not change saves, training XP or inventory", () => {
+  const original = {...monster, familyId:"cosmic", level:13, xp:22};
+  const app = createGame(JSON.stringify([original]), "", null, null,
+    JSON.stringify({potion:2, crystal:1}));
+  app.browserWindow.showSection("bestiarySection");
+  app.browserWindow.showSection("collectionSection");
+  app.browserWindow.showSection("battleSection");
+  const after = JSON.parse(app.storage.get("monsterCollection"))[0];
+  assert.equal(after.familyId, original.familyId);
+  assert.equal(after.level, original.level);
+  assert.equal(after.xp, original.xp);
+  assert.equal(JSON.parse(app.storage.get("monsterInventory")).potion, 2);
 });
