@@ -1,32 +1,46 @@
-# Monster Hunter artwork — new creature backgrounds
+# Monster Hunter — all 18 original monster illustrations
 
-This folder holds the optimized artwork sheet used by ten monster forms.
+All **18 monster forms now have their own original artwork** on the `development/monster-artwork` branch. The art uses backgrounds related to each element and more distinctive silhouettes across the Shadow and Ice families.
 
-## Upload complete — ready for iPhone testing
+## Files
 
-The artwork file `artwork/monster-sprite.avif` was uploaded to the **development/monster-artwork** branch on 8 December 2026, and GitHub confirmed that the image file is present.
+- `emberfang.png`: original Fire baby artwork
+- `Blazetail.png.png`: original Fire teen artwork (existing filename and uppercase B retained)
+- `artwork/monster-sprite.avif`: ten Fire, Water, Electric and Nature artworks (5 columns × 2 rows)
+- `artwork/shadow-ice-sprite.avif`: all six Shadow and Ice artworks (3 columns × 2 rows)
 
-The game now requests this single lightweight image for ten original monsters. Existing Emberfang and Blazetail PNGs remain unchanged. The automated preview bundle also includes the artwork folder.
+Both optimized sheets are tracked in GitHub and packaged with the downloadable development preview.
 
-**Do not merge this branch into the live website until we have tested the artwork on an iPhone.** Follow [PREVIEW.md](../PREVIEW.md) to create a separate HTTPS test website; this preserves the live game's local save.
+## First sheet — monster-sprite.avif
 
-## Artwork positions (left to right, then top to bottom)
+| Grid cell | Monster |
+|---|---|
+| Row 1, column 1 | Infernodrake |
+| Row 1, column 2 | Tideclaw |
+| Row 1, column 3 | Riptalon |
+| Row 1, column 4 | Abyssalord |
+| Row 1, column 5 | Voltbit |
+| Row 2, column 1 | Sparkstrike |
+| Row 2, column 2 | Thundermaw |
+| Row 2, column 3 | Mossback |
+| Row 2, column 4 | Thornhorn |
+| Row 2, column 5 | Elderbloom |
 
-| Position | Character | Element | Stage |
-|---|---|---|---|
-| Row 1, column 1 | Infernodrake | Fire | Adult |
-| Row 1, column 2 | Tideclaw | Water | Baby |
-| Row 1, column 3 | Riptalon | Water | Teen |
-| Row 1, column 4 | Abyssalord | Water | Adult |
-| Row 1, column 5 | Voltbit | Electric | Baby |
-| Row 2, column 1 | Sparkstrike | Electric | Teen |
-| Row 2, column 2 | Thundermaw | Electric | Adult |
-| Row 2, column 3 | Mossback | Nature | Baby |
-| Row 2, column 4 | Thornhorn | Nature | Teen |
-| Row 2, column 5 | Elderbloom | Nature | Adult |
+## Second sheet — shadow-ice-sprite.avif
 
-Emberfang and Blazetail retain their original artwork. The Shadow and Ice monsters still use emoji placeholders until their original illustrations are ready.
+| Grid cell | Monster | Creature concept |
+|---|---|---|
+| Row 1, column 1 | Shadowmote | Cute floating shadow spirit |
+| Row 1, column 2 | Duskstalker | Agile shadow feline |
+| Row 1, column 3 | Nightreaper | Hooded spectral reaper |
+| Row 2, column 1 | Frosthorn | Small horned snow creature |
+| Row 2, column 2 | Glacierfang | Crystal-fanged ice wolf |
+| Row 2, column 3 | Frosttitan | Enormous upright ice guardian |
 
-The individual high-resolution images are also preserved in the ChatGPT artwork ZIP, for future animation work and better-quality full-screen illustrations. The optimized AVIF sheet is designed specifically for the current mobile-friendly game UI.
+## Testing and release
 
-This work is on a development branch. Do not publish it to the live game until the image is uploaded, the tests pass, and the iPhone preview is checked.
+Run GitHub Actions and follow [PREVIEW.md](../PREVIEW.md) to test the game at a separate HTTPS address before merging. Verify each monster's art at levels 1, 10 and 25 in Collection and Battle, on a narrow mobile screen.
+
+The original higher-resolution artwork is retained in the ChatGPT artwork archives for future animation and detailed views. The game currently uses lightweight AVIF sheets for faster loading.
+
+**Do not merge this draft artwork work into the live `main` branch without the owner's iPhone testing and approval.**
