@@ -967,3 +967,50 @@ test("battle move controls are present on the page", () => {
   }
   assert.match(html, /SIGNAL CHARGE/);
 });
+
+
+test("expensive moves cannot be used before the Signal cost is met", async () => {
+  const app = createGame();
+  app.browserWindow.showSection("battleSection");
+  await app.el("battleMonsterSelect").children[0].children
+    .find(item => item.textContent === "SELECT MONSTER").click();
+  await app.el("startBattleButton").click();
+
+  await app.el("elementalButton").click();
+  await app.el("breakerButton").click();
+  assert.equal(app.el("battleTurnText").textContent, "TURN 1");
+  assert.equal(app.el("playerSignalText").textContent, "20 / 100");
+  assert.equal(app.el("enemyHealthText").textContent.split(" / ")[0],
+    app.el("enemyHealthText").textContent.split(" / ")[1].split(" ")[0]);
+});
+
+test("enemy builds Signal and spends it on elemental attacks", async () => {
+  const app = createGame(undefined, "", () => 0.6);
+  app.browserWindow.showSection("battleSection");
+  await app.el("battleMonsterSelect").children[0].children
+    .find(item => item.textContent === "SELECT MONSTER").click();
+  await app.el("startBattleButton").click();
+
+  await app.el("attackButton").click();
+  await app.el("attackButton").click();
+  assert.equal(app.el("enemySignalText").textContent, "40 / 100");
+  await app.el("attackButton").click();
+  assert.equal(app.el("enemySignalText").textContent, "5 / 100");
+  assert.match(app.el("battleLog").textContent, /uses ROOT STRIKE/);
+});
+
+test("Rift Breaker can pierce an enemy defensive stance", async () => {
+  const fighter = { ...monster, attack: 100, defence: 60 };
+  const app = createGame(JSON.stringify([fighter]), "", () => 0);
+  app.browserWindow.showSection("battleSection");
+  await app.el("battleMonsterSelect").children[0].children
+    .find(item => item.textContent === "SELECT MONSTER").click();
+  await app.el("startBattleButton").click();
+
+  await app.el("attackButton").click();
+  await app.el("defendButton").click();
+  assert.match(app.el("battleLog").textContent, /defensive stance/);
+  assert.equal(app.el("playerSignalText").textContent, "70 / 100");
+  await app.el("breakerButton").click();
+  assert.match(app.el("battleLog").textContent, /shattered most of the enemy's guard/);
+});
