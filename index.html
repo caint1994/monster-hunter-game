@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Monster Hunter</title>
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
   <main class="game">
@@ -25,8 +25,9 @@
   <h2>SCAN A BARCODE</h2>
       <div id="reader"></div>
       <button id="startButton">START SCANNER</button>
-      <button id="stopButton" class="secondary">STOP SCANNER</button>
-      <p id="status">Scanner standing by...</p>
+      <button id="stopButton" class="secondary" disabled>STOP SCANNER</button>
+      <p id="status" role="status" aria-live="polite">Scanner standing by...</p>
+      <p class="scanner-tip">Point your camera at the 13-digit barcode on a product. Hold it steady and allow camera access when asked.</p>
     </section>
 
     <section id="monsterPanel" class="monster-panel">
@@ -174,6 +175,6 @@
   </main>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="script.js?v=13"></script>
+<script src="script.js?v=14"></script>
 </body>
 </html>
