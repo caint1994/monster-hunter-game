@@ -3033,9 +3033,10 @@ battleAgainButton.addEventListener("click", () => {
   renderBattleSelection();
 });
 
+const fullSaveKeys=["monsterCollection",bestiaryKey,inventoryKey,rewardLedgerKey,regionProgressKey,bossMedalsKey,championshipKey,economyKey,missionKey,expansionKey];
 document.getElementById("backupCollectionButton")
   .addEventListener("click", async () => {
-    const backupData = JSON.stringify(collection, null, 2);
+    const backupData = JSON.stringify({format:"monster-hunter",version:38,data:Object.fromEntries(fullSaveKeys.map(key=>[key,localStorage.getItem(key)]))},null,2);
 
     const file = new File(
       [backupData],
@@ -3083,7 +3084,13 @@ restoreInput.addEventListener("change", async () => {
 
   try {
     const text = await file.text();
-    const restoredCollection = JSON.parse(text);
+    const parsed=JSON.parse(text);
+    const full=!Array.isArray(parsed)&&parsed?.format==="monster-hunter"&&parsed.version===38;
+    if(full){
+      if(!parsed.data||!fullSaveKeys.every(k=>Object.prototype.hasOwnProperty.call(parsed.data,k)&&(parsed.data[k]===null||typeof parsed.data[k]==="string")))throw Error("Invalid full backup");
+      for(const k of fullSaveKeys)if(parsed.data[k]!==null)JSON.parse(parsed.data[k]);
+    }
+    const restoredCollection=full?JSON.parse(parsed.data.monsterCollection||"[]"):parsed;
 
     if (!Array.isArray(restoredCollection)) {
       throw new Error("Invalid backup format");
@@ -3111,6 +3118,26 @@ restoreInput.addEventListener("change", async () => {
       throw new Error("Invalid monster data");
     }
 
+  if(full){
+    const d=parsed.data;
+    const read=(k,f)=>d[k]===null?f:JSON.parse(d[k]);
+    const obj=v=>v&&typeof v==="object"&&!Array.isArray(v);
+    const nat=v=>Number.isSafeInteger(v)&&v>=0;
+    const strings=v=>Array.isArray(v)&&v.every(x=>typeof x==="string");
+    const inv=read(inventoryKey,{}),ledger=read(rewardLedgerKey,[]),ex=read(expansionKey,{claims:{},equipped:{},eggs:{},skins:{}});
+    const ms=read(missionKey,null);
+    if(!obj(inv)||Object.entries(inv).some(([k,v])=>!itemIDs.includes(k)||!nat(v)||v>9999)||!strings(ledger)||ledger.length>50000||ledger.some(c=>!/^\d{13}$/.test(c))||!strings(read(bestiaryKey,[]))||!strings(read(bossMedalsKey,[]))||!nat(read(regionProgressKey,0))||read(regionProgressKey,0)>4||!nat(read(championshipKey,0))||!nat(read(economyKey,0))||!obj(ex)||!["claims","equipped","eggs","skins"].every(k=>obj(ex[k]))||Object.values(ex.claims).some(r=>!obj(r)||!["equipment","essence","egg","secret","fragment","key","skin"].includes(r.kind)||(r.kind==="equipment"&&(!Object.hasOwn(gearNames,r.gear)||!nat(r.tier)||r.tier>4))||(["essence","secret","skin"].includes(r.kind)&&!families.some(f=>f.id===r.family))||(r.kind==="egg"&&!nat(r.baseline))||(["fragment","key"].includes(r.kind)&&(!nat(r.element)||r.element>3))||(r.kind==="skin"&&(!nat(r.variant)||r.variant>2)))||(ms!==null&&(!obj(ms)||!/^\d{4}-\d{2}-\d{2}$/.test(ms.day)||!["scans","wins","evolutions","lifetimeWins"].every(k=>nat(ms[k]))||!strings(ms.claimed)||!strings(ms.achievements))))throw Error("Invalid progress data");
+    if(!confirm("Restore full game progress? This replaces your current collection, inventory and progression."))return;
+    const previous=Object.fromEntries(fullSaveKeys.map(k=>[k,localStorage.getItem(k)]));
+    try{
+      localStorage.setItem("monsterFullSavePrevious",JSON.stringify(previous));
+      for(const k of fullSaveKeys){if(d[k]===null)localStorage.removeItem(k);else localStorage.setItem(k,d[k]);}
+    }catch(e){
+      for(const k of fullSaveKeys){if(previous[k]===null)localStorage.removeItem(k);else localStorage.setItem(k,previous[k]);}
+      throw e;
+    }
+    alert("Full game restored. Reloading.");location.reload();return;
+  }
   const confirmed = confirm(
   "Restore " + restoredCollection.length +
   " monsters? This will replace your current collection."
