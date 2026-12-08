@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Monster Hunter</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
   <main class="game">
@@ -35,7 +35,7 @@
       <p>Scan a barcode to reveal your next creature.</p>
     </section>
 
-<section id="collectionSection" class="collection-panel">
+<section id="collectionSection" class="collection-panel" style="display: none;">
   <div class="collection-heading">
         <div>
           <p class="eyebrow">YOUR BESTIARY</p>
@@ -75,6 +75,7 @@
     accept=".json"
     hidden>
 </div>
+      <p id="storageWarning" class="storage-warning" role="alert" hidden></p>
       <div id="collectionList" class="monster-grid"></div>
     </section>
    
@@ -128,6 +129,6 @@
   </main>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="script.js?v=6"></script>
+<script src="script.js?v=7"></script>
 </body>
 </html>
