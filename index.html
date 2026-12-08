@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Monster Hunter</title>
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
   <main class="game">
@@ -17,6 +17,7 @@
   <button onclick="showSection('scannerSection')">SCANNER</button>
   <button onclick="showSection('collectionSection')">COLLECTION</button>
   <button onclick="showSection('bestiarySection')">BESTIARY</button>
+  <button onclick="showSection('inventorySection')">INVENTORY</button>
   <button onclick="showSection('battleSection')">BATTLE</button>
 </nav>
       <p>Scan the world. Discover the unknown.</p>
@@ -101,6 +102,16 @@
   <div id="bestiaryList" aria-live="polite"></div>
 </section>
 
+<section id="inventorySection" class="inventory-panel" style="display: none;">
+  <p class="eyebrow">SCAN REWARDS</p>
+  <h2>YOUR INVENTORY</h2>
+  <p>Scan different product barcodes to find battle supplies, training crystals and materials. A barcode's loot reward can only be claimed once.</p>
+  <strong id="inventoryStatus" aria-live="polite">0 ITEMS OWNED</strong>
+  <div id="inventoryList" class="inventory-grid"></div>
+  <div id="trainingTarget" class="inventory-training-target" hidden></div>
+  <p class="inventory-hint">Items and barcode claims save on this device. The existing Collection backup saves monsters only.</p>
+</section>
+
 <section id="battleSection" class="battle-panel" style="display: none;">
   <h2>MONSTER BATTLES</h2>
   <p class="battle-intro">Choose your monster and prepare for battle!</p>
@@ -156,8 +167,10 @@
       <button id="elementalButton" disabled>ELEMENTAL MOVE • 35 SIGNAL</button>
       <button id="breakerButton" disabled>RIFT BREAKER • 55 SIGNAL</button>
       <button id="defendButton">GUARD • +30 SIGNAL</button>
+      <button id="battleItemsButton" disabled>🎒 USE ITEM</button>
       <button id="specialButton" aria-describedby="specialHelp" hidden>SPECIAL ABILITY</button>
     </div>
+    <div id="battleItemsPanel" class="battle-items-panel" hidden></div>
     <p id="moveHint" class="move-hint">Build Signal with Quick Strike or Guard to unlock stronger moves.</p>
     <p id="specialHelp" class="special-help" hidden></p>
 
@@ -178,6 +191,6 @@
   </main>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="script.js?v=13"></script>
+<script src="script.js?v=14"></script>
 </body>
 </html>
