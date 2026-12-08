@@ -735,9 +735,9 @@ document.addEventListener("DOMContentLoaded", () => {
   function showExpansionReward(code,reward){
     monsterPanel.replaceChildren();
     const title=document.createElement("h2");
-    title.textContent=reward.kind==="egg"?"🥚 MYSTERY EGG":reward.kind==="essence"?"✨ MYTHICAL "+mythicalFamilies.find(f=>f.id===reward.family).element.toUpperCase()+" ESSENCE":"⚔️ "+gearRarities[reward.tier].toUpperCase()+" "+gearNames[reward.gear].toUpperCase();
+    title.textContent=reward.kind==="secret"?"🗝️ HIDDEN BOSS SIGNAL":reward.kind==="egg"?"🥚 MYSTERY EGG":reward.kind==="essence"?"✨ MYTHICAL "+mythicalFamilies.find(f=>f.id===reward.family).element.toUpperCase()+" ESSENCE":"⚔️ "+gearRarities[reward.tier].toUpperCase()+" "+gearNames[reward.gear].toUpperCase();
     const description=document.createElement("p");
-    description.textContent=reward.kind==="egg"?"Claim this egg and discover 25 additional unique barcodes to hatch it.":reward.kind==="essence"?"Collect 50 matching fragments to awaken a mythical creature in Inventory.":"Equipment bonus: "+gearBonuses[reward.tier]+"%. Equip from Inventory.";
+    description.textContent=reward.kind==="secret"?"Claim this signal to unlock a repeatable hidden boss challenge in Inventory.":reward.kind==="egg"?"Claim this egg and discover 25 additional unique barcodes to hatch it.":reward.kind==="essence"?"Collect 50 matching fragments to awaken a mythical creature in Inventory.":"Equipment bonus: "+gearBonuses[reward.tier]+"%. Equip from Inventory.";
     const claim=document.createElement("button");claim.textContent="CLAIM DISCOVERY";
     claim.onclick=()=>{
       if(expansion.claims[code]||rewardLedger.has(code)||collection.some(m=>m.barcode===code))return;
@@ -766,6 +766,18 @@ document.addEventListener("DOMContentLoaded", () => {
         collection.push(m);rememberBestiaryProgress();renderCollection();renderExpansionInventory();
       };
       card.append(label,progress,unlock);root.append(card);
+    });
+    const secretHeading=document.createElement("h2");secretHeading.textContent="HIDDEN BOSS SIGNALS";root.append(secretHeading);
+    Object.entries(expansion.claims).filter(([code,r])=>r.kind==="secret").forEach(([code,r])=>{
+      const f=ordinaryFamilies.find(f=>f.id===r.family);if(!f)return;
+      const card=document.createElement("div");card.className="inventory-card";
+      const label=document.createElement("strong");label.textContent="Ancient "+f.forms[2].name+(r.defeated?" • DEFEATED":" • UNCHALLENGED");
+      const fight=document.createElement("button");fight.textContent=r.defeated?"CHALLENGE AGAIN":"CHALLENGE BOSS";fight.disabled=!collection.length;
+      fight.onclick=()=>{
+        const enemy={familyId:f.id,rarity:"Legendary",level:25,attack:25,defence:25,barcode:"HIDDEN BOSS"};
+        updateMonsterForm(enemy);pendingWildEncounter={barcode:code,enemy,secret:true};window.showSection("battleSection");
+      };
+      card.append(label,fight);root.append(card);
     });
     const eggHeading=document.createElement("h2");eggHeading.textContent="HATCHERY";root.append(eggHeading);
     Object.entries(expansion.claims).filter(([code,r])=>r.kind==="egg").forEach(([code,r])=>{
@@ -820,6 +832,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (roll < 93) return {kind: "material", items: {crystal: 1}};
     if (roll < 95) return {kind:"essence",family:mythicalFamilies[Math.floor(hash/100)%4].id};
     if (roll < 98) return {kind:"egg",baseline:uniqueDiscoveryCount()};
+    return {kind:"secret",family:ordinaryFamilies[Math.floor(hash/100)%ordinaryFamilies.length].id};
     const options = ["potion", "battery", "shield", "training"];
     const first = options[Math.floor(hash / 100) % 4];
     const second = options[Math.floor(hash / 400) % 4];
@@ -1337,7 +1350,7 @@ document.addEventListener("DOMContentLoaded", () => {
         selectButton.textContent = slot >= 0
           ? "REMOVE FROM SQUAD • " + (slot + 1)
           : "SELECT MONSTER";
-        selectButton.disabled = slot < 0 && selectedSquad.length >= MAX_SQUAD_SIZE;
+        selectButton.disabled = slot < 0 && (selectedSquad.length >= MAX_SQUAD_SIZE || (monster.rarity==="Mythical"&&selectedSquad.some(m=>m.rarity==="Mythical")));
       }
       selectButton.addEventListener("click", () => {
         const slot = selectedSquad.findIndex(m => m.barcode === monster.barcode);
@@ -1674,6 +1687,7 @@ document.addEventListener("DOMContentLoaded", () => {
       statusText.textContent = "A wild enemy appeared!";
       return;
     }
+    if (reward.kind === "secret") {showExpansionReward(barcode,reward);return;}
     if (reward.kind === "egg") {showExpansionReward(barcode,reward);return;}
     if (reward.kind === "essence") {showExpansionReward(barcode,reward);return;}
     if (reward.kind === "equipment") {showExpansionReward(barcode,reward);return;}
@@ -2192,6 +2206,7 @@ function finishBattle(won, message) {
   battleResult.className = won ? "battle-result victory" : "battle-result defeat";
   battleResultTitle.textContent = won ? "🏆 VICTORY!" : "BATTLE LOST";
   const coins = currentBattle.championship ? 150 : currentBattle.regionIndex !== null ? 80 : currentBattle.rivalSquad ? 40 : 20;
+  if(won&&currentBattle.secretCode){const code=currentBattle.secretCode,r=expansion.claims[code];if(r&&!r.defeated&&saveExpansion({...expansion,claims:{...expansion.claims,[code]:{...r,defeated:true},["BOSS-"+code]:{kind:"equipment",gear:Object.keys(gearNames)[rewardHash(code)%8],tier:3}}}))message+=" First hidden boss victory: Epic equipment unlocked!";}
   if (won) missionEvent("wins");
   const paid = won && earnCoins(coins);
   battleResultMessage.textContent = message + (paid ? " +" + coins + " HC earned!" : won ? " Coin reward could not be saved." : "");
@@ -2532,12 +2547,14 @@ startBattleButton.addEventListener("click", () => {
     rivalSquad.push({monster:boss, hp:maxHP, maxHP, signal:25, guard:false,
       boss:true, bossTitle:"GRAND CHAMPION", bossMove:"CHAMPION NOVA", awakened:false});
   }
+  const secretCode=pendingWildEncounter&&pendingWildEncounter.secret?pendingWildEncounter.barcode:null;
   if (pendingWildEncounter) {
     championshipSelected = false;
     // Keep normal battle difficulty, while preserving the identity of the
     // wild creature revealed by the scanned barcode.
     enemy.familyId = pendingWildEncounter.enemy.familyId;
     enemy.rarity = pendingWildEncounter.enemy.rarity;
+    if(secretCode){enemy.level=Math.max(25,enemy.level);enemy.attack=Math.ceil(enemy.attack*1.15);enemy.defence=Math.ceil(enemy.defence*1.1);}
     updateMonsterForm(enemy);
     pendingWildEncounter = null;
   }
@@ -2552,7 +2569,7 @@ startBattleButton.addEventListener("click", () => {
   });
   const lead = squad[0];
   const enemyMaxHP = rivalSquad
-    ? rivalSquad[0].maxHP : Math.ceil(getMaxHP(enemy) * 1.08);
+    ? rivalSquad[0].maxHP : Math.ceil(getMaxHP(enemy) * (secretCode?1.5:1.08));
   currentBattle = {
     player: lead.monster,
     enemy,
@@ -2564,6 +2581,7 @@ startBattleButton.addEventListener("click", () => {
       : null,
     regionIndex,
     championship,
+    secretCode,
     activeRivalIndex: 0,
     activeSquadIndex: 0,
     playerMaxHP:lead.maxHP,
