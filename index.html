@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Monster Hunter</title>
-  <link rel="stylesheet" href="style.css?v=10">
+  <link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
   <main class="game">
@@ -114,7 +114,7 @@
 
 <section id="battleSection" class="battle-panel" style="display: none;">
   <h2>MONSTER BATTLES</h2>
-  <p class="battle-intro">Build a squad of up to three monsters. Your first selection leads the battle; switching costs a turn.</p>
+  <p class="battle-intro">Build your squad, then choose a standard battle or challenge a rival trainer's three-monster team. Wild encounters stay one-on-one against a single enemy.</p>
   <details class="affinity-guide">
     <summary>HOW SIGNAL BATTLES WORK</summary>
     <p><strong>QUICK STRIKE</strong> gains 20 Signal; <strong>GUARD</strong> gains 30 and halves the next incoming attack.</p>
@@ -136,6 +136,10 @@
 
   <div id="battleSetup">
     <h3>BUILD YOUR SQUAD</h3>
+    <div class="trainer-mode-chooser">
+      <button id="rivalModeButton" type="button">⚔️ CHALLENGE A RIVAL TRAINER</button>
+      <p id="rivalModeStatus" aria-live="polite">STANDARD ARENA: Fight one enemy for +50 XP.</p>
+    </div>
     <p id="squadSummary" aria-live="polite">SQUAD 0 / 3: Choose your first monster</p>
     <p id="squadBonus">Choose up to 3 monsters. Build a full squad for a bonus.</p>
     <div id="battleMonsterSelect"></div>
@@ -160,6 +164,8 @@
     </div>
 
     <div class="battle-versus">VS</div>
+    <div class="rival-trainer-header" id="rivalTrainerName" hidden></div>
+    <div class="squad-roster rival-roster" id="rivalRoster" aria-label="Rival trainer's monster squad" hidden></div>
 
     <div class="battle-monster">
       <h3>OPPONENT</h3>
@@ -207,6 +213,6 @@
   </main>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="script.js?v=19"></script>
+<script src="script.js?v=20"></script>
 </body>
 </html>
