@@ -606,3 +606,35 @@ test("Bestiary tab and accessible form filter are present in HTML", () => {
   assert.match(html, /script\.js\?v=13/);
   assert.match(html, /style\.css\?v=5/);
 });
+
+
+test("a completely new player sees 18 hidden forms and no collection is created by Bestiary", () => {
+  const app = createGame("[]");
+  app.browserWindow.showSection("bestiarySection");
+  assert.equal(app.el("bestiaryCount").textContent, "0 / 18 FORMS");
+  assert.equal(app.el("bestiaryProgress").style.width, "0%");
+  assert.equal(app.el("bestiaryList").children.length, 6);
+  assert.ok(bestiaryCards(app).every(card =>
+    card.className === "bestiary-form locked"));
+  assert.equal(app.storage.get("monsterBestiary"), undefined);
+  assert.equal(JSON.parse(app.storage.get("monsterCollection")).length, 0);
+});
+
+test("new barcode collection records the discovered form without exposing evolutions", async () => {
+  const app = createGame("[]");
+  app.browserWindow.showSection("scannerSection");
+  await app.el("startButton").click();
+  await app.scanners[0].callback(barcode);
+  const button = app.el("monsterPanel").children.find(child =>
+    child.textContent === "COLLECT MONSTER");
+  await button.click();
+  const learned = JSON.parse(app.storage.get("monsterBestiary"));
+  assert.equal(learned.length, 1);
+  assert.equal(learned[0], "Shadowmote");
+  app.browserWindow.showSection("bestiarySection");
+  assert.equal(app.el("bestiaryCount").textContent, "1 / 18 FORMS");
+  const shadow = bestiaryCards(app, 4);
+  assert.equal(shadow[0].children[2].textContent, "Shadowmote");
+  assert.equal(shadow[1].children[2].textContent, "UNDISCOVERED");
+  assert.equal(JSON.parse(app.storage.get("monsterCollection")).length, 1);
+});
