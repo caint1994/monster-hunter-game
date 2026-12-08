@@ -13,7 +13,8 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     document.getElementById("monsterPanel").style.display =
-      sectionId === "scannerSection" ? "block" : "none";
+      ["scannerSection", "collectionSection"].includes(sectionId) ? "block" : "none";
+    if (sectionId !== "scannerSection") stopScanner(true);
     if (sectionId === "battleSection") {
       renderBattleSelection();
       battleSetup.style.display = "block";
@@ -112,6 +113,9 @@ document.addEventListener("DOMContentLoaded", () => {
   let selectedBattleMonster = null;
   let currentBattle = null;
   let playerIsDefending = false;
+  let scanHandled = false;
+  let scannerStarting = false;
+  let stopRequested = false;
   // Load existing monsters without deleting saved data.
   try {
     const saved = localStorage.getItem("monsterCollection");
@@ -212,7 +216,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const image = document.createElement("img");
 
   image.src = monster.level >= 10
-    ? "blazetail.png"
+    ? "Blazetail.png.png"
     : "emberfang.png";
 
   image.alt = monster.name;
@@ -312,6 +316,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     selectedBattleMonster = null;
     startBattleButton.disabled = true;
+    startBattleButton.textContent = "START BATTLE";
 
     if (collection.length === 0) {
       const message = document.createElement("p");
@@ -553,66 +558,70 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   async function startScanner() {
+    if (scanner || scannerStarting) return;
+    if (typeof Html5Qrcode === "undefined" ||
+        typeof Html5QrcodeSupportedFormats === "undefined") {
+      statusText.textContent = "Scanner library failed to load.";
+      return;
+    }
+
+    scannerStarting = true;
+    stopRequested = false;
+    scanHandled = false;
+    let nextScanner = null;
     try {
-      if (scanner) return;
-
-      if (typeof Html5Qrcode === "undefined") {
-        statusText.textContent = "Scanner library failed to load.";
-        return;
-      }
-
-      scanner = new Html5Qrcode("reader", {
+      nextScanner = new Html5Qrcode("reader", {
         formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13]
       });
-
+      scanner = nextScanner;
       statusText.textContent = "Starting camera...";
-
-      await scanner.start(
+      await nextScanner.start(
         { facingMode: "environment" },
         { fps: 10, qrbox: { width: 280, height: 140 } },
         async decodedText => {
-          if (/^\d{13}$/.test(decodedText)) {
-            await stopScanner(true);
-            discoverMonster(decodedText);
-          }
+          if (scanHandled || !/^\d{13}$/.test(decodedText)) return;
+          scanHandled = true;
+          await stopScanner(true);
+          discoverMonster(decodedText);
         },
         () => {}
       );
-
-      statusText.textContent = "Camera ready! Scan a barcode.";
+      if (stopRequested) {
+        await stopScanner(true);
+      } else {
+        statusText.textContent = "Camera ready! Scan a barcode.";
+      }
     } catch (error) {
       statusText.textContent = "Camera error: " + error.message;
-
-      if (scanner) {
-        try {
-          await scanner.clear();
-        } catch (clearError) {
-          console.error(clearError);
-        }
+      if (nextScanner) {
+        try { await nextScanner.clear(); }
+        catch (clearError) { console.error(clearError); }
       }
-
-      scanner = null;
+      if (scanner === nextScanner) scanner = null;
+    } finally {
+      scannerStarting = false;
     }
   }
 
   async function stopScanner(silent = false) {
+    stopRequested = true;
     if (!scanner) return;
 
     const activeScanner = scanner;
     scanner = null;
-
     try {
       await activeScanner.stop();
+    } catch (error) {
+      console.warn("Scanner stop:", error);
+    }
+    try {
       await activeScanner.clear();
     } catch (error) {
-      console.error("Scanner stop error:", error);
+      console.warn("Scanner clear:", error);
     }
-
-    if (!silent) {
-      statusText.textContent = "Scanner stopped.";
-    }
+    if (!silent) statusText.textContent = "Scanner stopped.";
   }
-    
+
     function generateBattleOpponent(playerMonster) {
   const family = families[
     Math.floor(Math.random() * families.length)
@@ -734,6 +743,8 @@ playerBattleMonster.appendChild(playerInfo);
 enemyBattleMonster.appendChild(enemyInfo); 
     playerHealthBar.style.width = "100%";
 enemyHealthBar.style.width = "100%";
+playerHealthBar.style.background = "#22c55e";
+enemyHealthBar.style.background = "#22c55e";
 
 playerHealthText.textContent = "100 / 100 HP";
 enemyHealthText.textContent = "100 / 100 HP";
@@ -833,7 +844,7 @@ restoreInput.addEventListener("change", async () => {
     const text = await file.text();
     const restoredCollection = JSON.parse(text);
 
-    if (!Array.isArray(restoredCollection)) {
+    if (!Array.isArray(restoredCollection) || restoredCollection.length > 10000) {
       throw new Error("Invalid backup format");
     }
 
@@ -841,6 +852,7 @@ restoreInput.addEventListener("change", async () => {
       monster &&
       families.some(f => f.id === monster.familyId) &&
       typeof monster.barcode === "string" &&
+      /^\d{13}$/.test(monster.barcode) &&
       Number.isInteger(monster.level) &&
       monster.level >= 1 &&
       monster.level <= 100 &&
@@ -855,8 +867,8 @@ restoreInput.addEventListener("change", async () => {
       )
     );
 
-    if (!valid) {
-      throw new Error("Invalid monster data");
+    if (!valid || new Set(restoredCollection.map(m => m.barcode)).size !== restoredCollection.length) {
+      throw new Error("Invalid or duplicate monster data");
     }
 
   const confirmed = confirm(
