@@ -310,7 +310,7 @@ test("all battle IDs exist and Blazetail artwork fix is preserved", () => {
     "specialButton","battleResult","battleResultMessage","battleAgainButton"
   ]) assert.ok(html.includes('id="' + id + '"'), id);
   assert.match(js, /Blazetail: "artwork\/blazetail.webp"/);
-  assert.match(html, /script\.js\?v=18/);
+  assert.match(html, /script\.js\?v=19/);
   assert.match(html, /style\.css\?v=10/);
 });
 
@@ -612,7 +612,7 @@ test("Bestiary tab and accessible form filter are present in HTML", () => {
     "bestiaryProgress","bestiaryFilter"
   ]) assert.ok(html.includes('id="' + id + '"'), id);
   assert.match(html, /showSection\('bestiarySection'\)/);
-  assert.match(html, /script\.js\?v=18/);
+  assert.match(html, /script\.js\?v=19/);
   assert.match(html, /style\.css\?v=10/);
 });
 
@@ -810,7 +810,7 @@ test("inventory and item controls are available in the iPhone UI", () => {
     assert.ok(html.includes('id="' + id + '"'), id);
   }
   assert.match(html, /showSection\('inventorySection'\)/);
-  assert.match(html, /script\.js\?v=18/);
+  assert.match(html, /script\.js\?v=19/);
   assert.match(html, /style\.css\?v=10/);
 });
 
@@ -1044,7 +1044,7 @@ test("in-game guide only describes four battle types", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
   assert.match(html, /Water beats Fire, Fire beats Earth, Earth beats Electric, and Electric beats Water/);
   assert.doesNotMatch(html, /Fire beats Ice/);
-  assert.match(html, /script\.js\?v=18/);
+  assert.match(html, /script\.js\?v=19/);
 });
 
 
@@ -1118,7 +1118,7 @@ test("four-type badges and the battle legend are accessible and mobile-friendly"
   assert.match(css, /\.type-identity-row/);
   assert.match(css, /@media \(max-width: 390px\)/);
   assert.match(html, /style\.css\?v=10/);
-  assert.match(html, /script\.js\?v=18/);
+  assert.match(html, /script\.js\?v=19/);
 });
 
 test("identity labels do not change saves, training XP or inventory", () => {
@@ -1240,7 +1240,7 @@ test("squad UI is present, mobile-responsive and versioned for Safari", () => {
     assert.ok(html.includes('id="'+id+'"'),id);
   }
   assert.match(css,/\.squad-member-active/);
-  assert.match(html,/script\.js\?v=18/);
+  assert.match(html,/script\.js\?v=19/);
   assert.match(html,/style\.css\?v=10/);
 });
 
