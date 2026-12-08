@@ -812,6 +812,44 @@ function updateBattleSignals() {
   breakerButton.textContent = "RIFT BREAKER • " + BREAKER_COST + " SIGNAL";
 }
 
+// Visual-only effects. HP, damage, XP, turns and enemy decisions remain synchronous.
+function battleEffect(side, amount, kind = "hit") {
+  const container = side === "player" ? playerBattleMonster : enemyBattleMonster;
+  if (!container) return;
+  const effectClass = kind === "guard" ? "battle-guard-pulse" :
+    kind === "heal" ? "battle-heal-pulse" : "battle-hit-pulse";
+  container.classList.remove(
+    "battle-hit-pulse", "battle-guard-pulse", "battle-heal-pulse"
+  );
+  // Restart the CSS effect on consecutive fast taps; never delay a turn.
+  void container.offsetWidth;
+  container.classList.add(effectClass);
+
+  if (amount !== null && amount !== undefined) {
+    const number = document.createElement("span");
+    number.className = "battle-floating-number " +
+      (kind === "heal" ? "heal" : kind === "guard" ? "guard" : "damage");
+    number.textContent = kind === "heal" ? "+" + amount :
+      kind === "guard" ? "BLOCK" : "-" + amount;
+    number.setAttribute("aria-hidden", "true");
+    container.appendChild(number);
+    setTimeout(() => number.remove(), 780);
+  }
+  setTimeout(() => container.classList.remove(effectClass), 460);
+}
+
+function celebrationArt() {
+  const glitter = document.createElement("div");
+  glitter.className = "battle-victory-sparks";
+  glitter.setAttribute("aria-hidden", "true");
+  for (let i = 0; i < 8; i++) {
+    const spark = document.createElement("span");
+    spark.textContent = i % 2 ? "✦" : "★";
+    glitter.appendChild(spark);
+  }
+  return glitter;
+}
+
 function updateBattleHealth() {
   const playerHP = Math.max(0, currentBattle.playerHP);
   const enemyHP = Math.max(0, currentBattle.enemyHP);
@@ -852,6 +890,7 @@ function finishBattle(won, message) {
   battleResultArtwork.replaceChildren(
     createArtwork(won ? currentBattle.player : currentBattle.enemy, true)
   );
+  if (won) battleResultArtwork.appendChild(celebrationArt());
   battleResult.style.display = "block";
 }
 
@@ -892,6 +931,7 @@ function enemyAttack(previousAction = "") {
   if (shouldGuard) {
     currentBattle.enemyGuard = true;
     gainSignal("enemy", 30);
+    battleEffect("enemy", null, "guard");
     battleLog.textContent = "TURN " + currentBattle.turn + ": " +
       previousAction + " " + enemy.name +
       " anticipates your next attack, guards and builds 30 Signal!";
@@ -940,6 +980,7 @@ function enemyAttack(previousAction = "") {
 
   const actual = Math.min(currentBattle.playerHP, damage);
   currentBattle.playerHP = Math.max(0, currentBattle.playerHP - actual);
+  battleEffect("player", actual, "hit");
   updateBattleHealth();
   battleLog.textContent = "TURN " + currentBattle.turn + ": " +
     previousAction + " " + action;
@@ -1015,6 +1056,7 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
 
   const actualDamage = Math.min(currentBattle.enemyHP, effective);
   currentBattle.enemyHP = Math.max(0, currentBattle.enemyHP - actualDamage);
+  battleEffect("enemy", actualDamage, "hit");
   gainSignal("player", charge);
   updateBattleHealth();
   updateBattleSignals();
@@ -1087,6 +1129,7 @@ defendButton.addEventListener("click", () => {
   if (!currentBattle || battleFinished ||
       currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
   playerIsDefending = true;
+  battleEffect("player", null, "guard");
   gainSignal("player", 30);
   endPlayerTurn(currentBattle.player.name + " guards and gains 30 Signal.");
 });
@@ -1119,6 +1162,7 @@ specialButton.addEventListener("click", () => {
         currentBattle.playerMaxHP,
         before + Math.ceil(currentBattle.playerMaxHP * 0.35)
       );
+      battleEffect("player", currentBattle.playerHP - before, "heal");
       updateBattleHealth();
       const message = player.name + " uses Healing Wave and restores " +
         (currentBattle.playerHP - before) + " HP!";
@@ -1146,6 +1190,7 @@ specialButton.addEventListener("click", () => {
         currentBattle.playerMaxHP,
         before + Math.ceil(currentBattle.playerMaxHP * 0.2)
       );
+      battleEffect("player", currentBattle.playerHP - before, "heal");
       updateBattleHealth();
       playerIsDefending = true;
       const message = player.name + " uses Nature's Guard, restores " +
@@ -1165,6 +1210,7 @@ specialButton.addEventListener("click", () => {
       );
       updateBattleHealth();
       const healed = currentBattle.playerHP - before;
+      battleEffect("player", healed, "heal");
       applyPlayerAttack(normalDamage, "uses Soul Drain", false,
         "Restored " + healed + " HP.");
       break;
