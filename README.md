@@ -1,1 +1,50 @@
-# monster-hunter-game
+# Monster Hunter — Barcode Creature Game
+
+A free, browser-based monster-collecting prototype. Scan an EAN-13 barcode using a phone camera to discover a creature, collect it, train it and battle with it.
+
+**Live prototype:** https://caint1994.github.io/monster-hunter-game/
+
+## How to play
+
+1. Open the game in Safari on iPhone or a compatible desktop browser.
+2. Choose **SCANNER → START SCANNER**, then scan an EAN-13 product barcode.
+3. Collect newly discovered monsters or get +10 XP for duplicate scans.
+4. In **COLLECTION**, inspect monsters, train for +20 XP or download a collection backup.
+5. In **BATTLE**, choose a collected monster, then Attack or Defend. Victories give +50 XP (unless already level 100).
+
+Monster evolution happens at level 10 and again at level 25. Special abilities unlock at level 50 but their effects have not yet been implemented. The maximum level is 100.
+
+## IMPORTANT: Saving your collection
+
+Monster data is saved locally in each browser using the `monsterCollection` localStorage key.
+
+- Use **BACKUP COLLECTION** to export a JSON file; on iPhone choose **Save to Files** from the share sheet.
+- Use **RESTORE COLLECTION** to import a backup after checking the confirmation.
+- Your progress does **not** automatically sync between devices.
+- Do **not** clear Safari website data without saving a collection backup first.
+- A GitHub source-code ZIP does **not** contain your collection or XP.
+
+## Files
+
+- `index.html` — page markup and navigation
+- `style.css` — responsive game styling
+- `script.js` — scanning, collection, evolution and battle logic
+- `emberfang.png` and `Blazetail.png.png` — existing creature artwork
+- `ARTWORK.md` — guidance for adding future artwork
+- `tests/smoke.test.cjs` — dependency-free Node.js regression tests
+- `TESTING.md` — release checklist, including iPhone testing
+
+## Development
+
+The live GitHub Pages site uses the `main` branch. Features are developed in separate branches and reviewed as draft pull requests before merging.
+
+Run tests with Node.js 22 or newer:
+
+```sh
+node --check script.js
+node --test tests/smoke.test.cjs
+```
+
+GitHub Actions runs these checks automatically on development branch pushes and pull requests.
+
+This is a prototype, not yet a production-ready app. Real-device scanning, data recovery and gameplay balance should be checked before shipping.
