@@ -589,7 +589,11 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   async function startScanner() {
-    if (scanner || scannerStarting) return;
+    if (scanner || scannerStarting || scannerStopping) return;
+    if (saveBlocked) {
+      statusText.textContent = "Restore your collection backup before scanning.";
+      return;
+    }
     if (typeof Html5Qrcode === "undefined" ||
         typeof Html5QrcodeSupportedFormats === "undefined") {
       statusText.textContent = "Scanner library failed to load.";
@@ -610,7 +614,9 @@ document.addEventListener("DOMContentLoaded", () => {
         { facingMode: "environment" },
         { fps: 10, qrbox: { width: 280, height: 140 } },
         async decodedText => {
-          if (scanHandled || !/^\d{13}$/.test(decodedText)) return;
+          if (scanHandled || stopRequested ||
+              document.getElementById("scannerSection").style.display === "none" ||
+              !/^\d{13}$/.test(decodedText)) return;
           scanHandled = true;
           await stopScanner(true);
           discoverMonster(decodedText);
@@ -639,9 +645,10 @@ document.addEventListener("DOMContentLoaded", () => {
     stopRequested = true;
     // Wait for an in-progress camera start to finish before stopping.
     // The startScanner continuation handles the deferred stop.
-    if (scannerStarting) return;
+    if (scannerStarting || scannerStopping) return;
     if (!scanner) return;
 
+    scannerStopping = true;
     const activeScanner = scanner;
     scanner = null;
     try {
@@ -654,6 +661,7 @@ document.addEventListener("DOMContentLoaded", () => {
     } catch (error) {
       console.warn("Scanner clear:", error);
     }
+    scannerStopping = false;
     if (!silent) statusText.textContent = "Scanner stopped.";
   }
 
@@ -829,6 +837,10 @@ attackButton.addEventListener("click", () => {
 
 document.getElementById("backupCollectionButton")
   .addEventListener("click", async () => {
+    if (saveBlocked) {
+      alert("Your saved collection cannot be read. An empty backup would be unsafe. Please restore a valid backup.");
+      return;
+    }
     const backupData = JSON.stringify(collection, null, 2);
 
     const file = new File(
@@ -872,69 +884,72 @@ document.getElementById("restoreCollectionButton")
   });
 restoreInput.addEventListener("change", async () => {
   const file = restoreInput.files[0];
-
   if (!file) return;
 
+  let restoredCollection;
   try {
+    if (file.size > 10 * 1024 * 1024) {
+      throw new Error("Backup file is too large.");
+    }
     const text = await file.text();
-    const restoredCollection = JSON.parse(text);
-
+    restoredCollection = JSON.parse(text);
     if (!Array.isArray(restoredCollection) || restoredCollection.length > 10000) {
-      throw new Error("Invalid backup format");
+      throw new Error("Invalid backup format.");
     }
 
     const valid = restoredCollection.every(monster =>
-      monster &&
+      monster && typeof monster === "object" &&
       families.some(f => f.id === monster.familyId) &&
       typeof monster.barcode === "string" &&
       /^\d{13}$/.test(monster.barcode) &&
       Number.isInteger(monster.level) &&
-      monster.level >= 1 &&
-      monster.level <= 100 &&
-      Number.isFinite(monster.xp) &&
-      monster.xp >= 0 &&
-      Number.isFinite(monster.attack) &&
-      monster.attack > 0 &&
-      Number.isFinite(monster.defence) &&
-      monster.defence > 0 &&
-      Object.prototype.hasOwnProperty.call(
-        rarityXP, monster.rarity
-      )
+      monster.level >= 1 && monster.level <= 100 &&
+      Number.isInteger(monster.xp) && monster.xp >= 0 &&
+      Number.isInteger(monster.attack) && monster.attack > 0 &&
+      Number.isInteger(monster.defence) && monster.defence > 0 &&
+      Object.prototype.hasOwnProperty.call(rarityXP, monster.rarity)
     );
 
-    if (!valid || new Set(restoredCollection.map(m => m.barcode)).size !== restoredCollection.length) {
-      throw new Error("Invalid or duplicate monster data");
+    if (!valid ||
+        new Set(restoredCollection.map(monster => monster.barcode)).size !==
+          restoredCollection.length) {
+      throw new Error("Invalid or duplicate monster data.");
     }
-
-  const confirmed = confirm(
-  "Restore " + restoredCollection.length +
-  " monsters? This will replace your current collection."
-);
-
-if (!confirmed) return;
-
-localStorage.setItem(
-  "monsterCollectionPrevious",
-  JSON.stringify(collection)
-);
-
-localStorage.setItem(
-  "monsterCollection",
-  JSON.stringify(restoredCollection)
-);
-
-collection = restoredCollection;
-
-renderCollection();
-
-alert("Collection restored successfully!");
-
+    restoredCollection = restoredCollection.map(upgradeOldMonster);
   } catch (error) {
+    console.error("Backup validation failed:", error);
     alert("Invalid backup file. Your collection has not changed.");
+    return;
   }
+
+  if (!confirm(
+    "Restore " + restoredCollection.length +
+    " monsters? This will replace your current collection."
+  )) return;
+
+  try {
+    // Keep the exact previous saved data as an emergency recovery copy.
+    const previous = localStorage.getItem("monsterCollection");
+    localStorage.setItem("monsterCollectionPrevious", previous === null ? "[]" : previous);
+    localStorage.setItem("monsterCollection", JSON.stringify(restoredCollection));
+  } catch (error) {
+    console.error("Could not save restored collection:", error);
+    alert("Could not save the restored collection on this device. Your existing collection has not changed.");
+    return;
+  }
+
+  collection = restoredCollection;
+  saveBlocked = false;
+  showStorageWarning("");
+  renderCollection();
+  alert("Collection restored successfully!");
 });
-    startButton.addEventListener("click", startScanner);
+startButton.addEventListener("click", startScanner);
 stopButton.addEventListener("click", () => stopScanner());
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) stopScanner(true);
+});
+window.addEventListener("pagehide", () => stopScanner(true));
 
 renderCollection();
 });
