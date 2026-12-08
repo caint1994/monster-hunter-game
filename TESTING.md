@@ -18,6 +18,9 @@ This repository's `main` branch powers the public game. **Do not merge a develop
 - [ ] Train a collected monster. Record XP, reload, and confirm it was saved.
 - [ ] Back up collection to Files on iPhone and download it on desktop.
 - [ ] Restore the backup; accept the replacement prompt and confirm levels/rarities/XP.
+- [ ] Choose **RECOVER PREVIOUS COLLECTION** and verify that the collection from before restoration returns.
+- [ ] Level 49: confirm the Special button is hidden. Level 50+: confirm the elemental special is available only once per battle.
+- [ ] Try all six special moves: Fire, Water, Electric, Nature, Shadow and Ice. Confirm their effects, ability lockout and reset in a fresh battle.
 - [ ] Cancel a restore and verify no monsters changed.
 - [ ] Try a clearly invalid .json file. It must be rejected without changing the saved monsters.
 - [ ] Start a battle and verify Attack, Defend, health bars, win and loss.
