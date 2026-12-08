@@ -126,6 +126,60 @@ document.addEventListener("DOMContentLoaded", () => {
         { name: "Glacierfang", emoji: "🐺" },
         { name: "Frosttitan", emoji: "🐻‍❄️" }
       ]
+    },
+    {
+      id: "stone",
+      element: "Stone",
+      forms: [
+        { name: "Pebblit", emoji: "🪨" },
+        { name: "Cragroller", emoji: "🦔" },
+        { name: "Monolithorn", emoji: "🦬" }
+      ]
+    },
+    {
+      id: "wind",
+      element: "Wind",
+      forms: [
+        { name: "Zephylet", emoji: "🪶" },
+        { name: "Gustrel", emoji: "🦅" },
+        { name: "Tempestalon", emoji: "🌪️" }
+      ]
+    },
+    {
+      id: "light",
+      element: "Light",
+      forms: [
+        { name: "Glimoth", emoji: "✨" },
+        { name: "Prismwing", emoji: "🦋" },
+        { name: "Sunweaver", emoji: "☀️" }
+      ]
+    },
+    {
+      id: "metal",
+      element: "Metal",
+      forms: [
+        { name: "Rivetick", emoji: "⚙️" },
+        { name: "Gearmantis", emoji: "🦗" },
+        { name: "Steelarchon", emoji: "🤖" }
+      ]
+    },
+    {
+      id: "venom",
+      element: "Venom",
+      forms: [
+        { name: "Nibblisk", emoji: "🐛" },
+        { name: "Venomcoil", emoji: "🐍" },
+        { name: "Scorpionyx", emoji: "🦂" }
+      ]
+    },
+    {
+      id: "cosmic",
+      element: "Cosmic",
+      forms: [
+        { name: "Orblet", emoji: "🫧" },
+        { name: "Nebuloom", emoji: "🪼" },
+        { name: "Astralume", emoji: "🌌" }
+      ]
     }
   ];
 
@@ -139,7 +193,13 @@ document.addEventListener("DOMContentLoaded", () => {
     electric: { name: "Lightning Surge", description: "Strike with an attack that ignores enemy defence." },
     nature: { name: "Nature's Guard", description: "Restore HP and halve the next incoming attack." },
     shadow: { name: "Soul Drain", description: "Attack and recover health from the damage dealt." },
-    ice: { name: "Frozen Fang", description: "Attack and freeze the opponent for one turn." }
+    ice: { name: "Frozen Fang", description: "Attack and freeze the opponent for one turn." },
+    stone: { name: "Fortress Slam", description: "Strike and brace for the next incoming attack." },
+    wind: { name: "Cyclone Feint", description: "Strike and generate an extra 20 Signal." },
+    light: { name: "Solar Flare", description: "Burn the opponent and recover 15% HP." },
+    metal: { name: "Magnetic Break", description: "A shield-piercing metal strike." },
+    venom: { name: "Toxic Sting", description: "Attack and drain 30 enemy Signal." },
+    cosmic: { name: "Starfall Shift", description: "Restore 15% HP and gain 40 Signal." }
   };
 
   // Two original elemental chains, so every type has a clear strength and weakness.
@@ -147,7 +207,9 @@ document.addEventListener("DOMContentLoaded", () => {
   // Electric disrupts Shadow; Shadow smothers Nature; Nature grounds Electric.
   const elementBeats = {
     fire: "ice", ice: "water", water: "fire",
-    electric: "shadow", shadow: "nature", nature: "electric"
+    electric: "shadow", shadow: "nature", nature: "electric",
+    stone: "metal", metal: "wind", wind: "stone",
+    light: "venom", venom: "cosmic", cosmic: "light"
   };
 
   const elementalMoves = {
@@ -156,7 +218,13 @@ document.addEventListener("DOMContentLoaded", () => {
     electric: "VOLT PULSE",
     nature: "ROOT STRIKE",
     shadow: "TWILIGHT CUT",
-    ice: "CRYSTAL SHARD"
+    ice: "CRYSTAL SHARD",
+    stone: "CRAG PUNCH",
+    wind: "GALE SLICER",
+    light: "PRISM BEAM",
+    metal: "GEAR STRIKE",
+    venom: "VENOM BARB",
+    cosmic: "NEBULA PULSE"
   };
 
   const MAX_SIGNAL = 100;
@@ -458,7 +526,25 @@ document.addEventListener("DOMContentLoaded", () => {
   // Names are read from the existing evolution families; saved data is unchanged.
   const originalArtwork = {
     Emberfang: "emberfang.png",
-    Blazetail: "artwork/blazetail.webp"
+    Blazetail: "artwork/blazetail.webp",
+    Pebblit: "artwork/families/pebblit.svg",
+    Cragroller: "artwork/families/cragroller.svg",
+    Monolithorn: "artwork/families/monolithorn.svg",
+    Zephylet: "artwork/families/zephylet.svg",
+    Gustrel: "artwork/families/gustrel.svg",
+    Tempestalon: "artwork/families/tempestalon.svg",
+    Glimoth: "artwork/families/glimoth.svg",
+    Prismwing: "artwork/families/prismwing.svg",
+    Sunweaver: "artwork/families/sunweaver.svg",
+    Rivetick: "artwork/families/rivetick.svg",
+    Gearmantis: "artwork/families/gearmantis.svg",
+    Steelarchon: "artwork/families/steelarchon.svg",
+    Nibblisk: "artwork/families/nibblisk.svg",
+    Venomcoil: "artwork/families/venomcoil.svg",
+    Scorpionyx: "artwork/families/scorpionyx.svg",
+    Orblet: "artwork/families/orblet.svg",
+    Nebuloom: "artwork/families/nebuloom.svg",
+    Astralume: "artwork/families/astralume.svg"
   };
 
   // Each indexed image occupies a square cell in a lightweight artwork sheet.
@@ -966,7 +1052,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const digits = barcode.split("").map(Number);
     const total = digits.reduce((sum, digit) => sum + digit, 0);
-    const family = families[total % families.length];
+    // Existing captured monsters retain their saved familyId. A new
+    // barcode draws deterministically from all 12 evolution families.
+    const family = families[(rewardHash(barcode) >>> 9) % families.length];
 
     const rarity = [
       "Common", "Uncommon", "Rare", "Epic", "Legendary"
@@ -1630,6 +1718,69 @@ specialButton.addEventListener("click", () => {
         "uses Frozen Fang", true
       );
       break;
+
+    case "stone":
+      playerIsDefending = true;
+      battleEffect("player", null, "guard");
+      applyPlayerAttack(
+        Math.ceil(normalDamage * 1.15), "uses Fortress Slam"
+      );
+      break;
+
+    case "wind":
+      gainSignal("player", 20);
+      applyPlayerAttack(
+        Math.ceil(normalDamage * 1.1), "uses Cyclone Feint",
+        false, "Gained 20 Signal!"
+      );
+      break;
+
+    case "light": {
+      const before = currentBattle.playerHP;
+      currentBattle.playerHP = Math.min(
+        currentBattle.playerMaxHP,
+        before + Math.ceil(currentBattle.playerMaxHP * 0.15)
+      );
+      battleEffect("player", currentBattle.playerHP - before, "heal");
+      updateBattleHealth();
+      applyPlayerAttack(
+        Math.ceil(normalDamage * 1.12), "uses Solar Flare",
+        false, "Recovered " + (currentBattle.playerHP - before) + " HP!"
+      );
+      break;
+    }
+
+    case "metal":
+      applyPlayerAttack(
+        getMoveDamage(player, currentBattle.enemy, 1.4, false, true),
+        "uses Magnetic Break", false, "Pierces enemy Guard!", 0, true
+      );
+      break;
+
+    case "venom":
+      currentBattle.enemySignal = Math.max(0, currentBattle.enemySignal - 30);
+      applyPlayerAttack(
+        Math.ceil(normalDamage * 1.05), "uses Toxic Sting",
+        false, "Drained 30 enemy Signal!"
+      );
+      break;
+
+    case "cosmic": {
+      const before = currentBattle.playerHP;
+      currentBattle.playerHP = Math.min(
+        currentBattle.playerMaxHP,
+        before + Math.ceil(currentBattle.playerMaxHP * 0.15)
+      );
+      gainSignal("player", 40);
+      battleEffect("player", currentBattle.playerHP - before, "heal");
+      updateBattleHealth();
+      const message = player.name + " uses Starfall Shift, restoring " +
+        (currentBattle.playerHP - before) + " HP and 40 Signal!";
+      enemyAttack(message);
+      if (!battleFinished) currentBattle.turn++;
+      updateBattleSignals();
+      break;
+    }
   }
 });
 
