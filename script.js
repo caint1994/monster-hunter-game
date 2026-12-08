@@ -1170,7 +1170,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function showMonsterDetails(monster) {
     updateMonsterForm(monster);
-    monsterPanel.replaceChildren();
+    const profile = document.getElementById("collectionProfile");
+    profile.hidden = false;
+    profile.replaceChildren();
 
     const eyebrow = document.createElement("p");
     eyebrow.className = "eyebrow";
@@ -1208,16 +1210,15 @@ document.addEventListener("DOMContentLoaded", () => {
     const closeButton = document.createElement("button");
     closeButton.textContent = "CLOSE DETAILS";
     closeButton.addEventListener("click", () => {
-      monsterPanel.replaceChildren();
-      const message = document.createElement("p");
-      message.textContent = "Select another monster to view its details.";
-      monsterPanel.appendChild(message);
+      profile.hidden = true;
+      profile.replaceChildren();
     });
 
-    monsterPanel.append(
+    profile.append(
       eyebrow, art, title, identity, details, stats,
       barcode, progress, xp, ability, closeButton
     );
+    profile.scrollIntoView({block:"start",behavior:"smooth"});
   }
 
   function describeSquadBonus(monsters) {
