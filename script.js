@@ -9,6 +9,7 @@ document.addEventListener("DOMContentLoaded", () => {
       "battleSection"
     ];
 
+    if (document.getElementById("adventureSection")) sections.push("adventureSection");
     sections.forEach(id => {
       document.getElementById(id).style.display =
         id === sectionId ? "block" : "none";
@@ -16,6 +17,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     document.getElementById("monsterPanel").style.display =
       sectionId === "scannerSection" ? "block" : "none";
+    if (sectionId === "adventureSection") renderAdventure();
     if (sectionId === "bestiarySection") renderBestiary();
     if (sectionId === "inventorySection") renderInventory();
     if (sectionId === "battleSection") {
@@ -874,6 +876,47 @@ document.addEventListener("DOMContentLoaded", () => {
     if (unique === 3) return "ELEMENTAL BALANCE: +5% HP to each squad member.";
     if (unique === 1) return "TYPE UNITY: +10 starting Signal to each squad member.";
     return "MIXED SQUAD: Use switching to counter enemy types.";
+  }
+
+
+  function renderAdventure() {
+    const root = document.getElementById("adventureSection");
+    if (!root) return;
+    const list = root.querySelector(".adventure-regions");
+    list.replaceChildren();
+    root.querySelector(".adventure-progress").textContent = regionWritable
+      ? regionClears + "/4 REGIONS CLEARED • " + (regionClears * 25) + "% COMPLETE"
+      : "Region progress unavailable";
+    root.querySelector("progress").value = regionWritable ? regionClears : 0;
+    root.querySelector(".adventure-medals").textContent = bossMedalsWritable
+      ? bossMedals.size + "/4 MEDALS EARNED" : "Medal storage unavailable";
+    regions.forEach((region, index) => {
+      const card = document.createElement("article");
+      card.className = "adventure-card type-" + region.id;
+      const add = (tag, value) => {
+        const el = document.createElement(tag);
+        el.textContent = value;
+        card.appendChild(el);
+      };
+      const locked = index > regionClears;
+      add("h3", region.symbol + " " + region.name);
+      add("strong", !regionWritable ? "UNAVAILABLE" : index < regionClears ? "CLEARED ✓" : locked ? "LOCKED" : "AVAILABLE");
+      add("p", region.trainer + " • " + region.bossTitle);
+      add("p", "Boss move: " + region.bossMove.toUpperCase());
+      add("p", "🏅 " + region.medal + " — " + (!bossMedalsWritable ? "UNKNOWN" : bossMedals.has(index) ? "EARNED" : "NOT EARNED"));
+      add("p", locked ? "Clear " + regions[index - 1].name + " to unlock." : "Defeat three rivals and the boss • +150 XP");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = locked ? "LOCKED" : index < regionClears ? "REPLAY REGION" : "CHALLENGE REGION";
+      button.disabled = locked || !regionWritable || !!pendingWildEncounter;
+      button.addEventListener("click", () => {
+        if (pendingWildEncounter || !regionWritable || index > regionClears) return;
+        window.showSection("battleSection");
+        selectRegion(index);
+      });
+      card.appendChild(button);
+      list.appendChild(card);
+    });
   }
 
   function selectRegion(index) {
