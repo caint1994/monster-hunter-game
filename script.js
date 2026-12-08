@@ -657,7 +657,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   document.querySelectorAll(".hunter-balance").forEach(el => el.textContent = economyWritable ? hunterCoins + " HC" : "Unavailable");
   function saveInventoryReward(code, added) {
-    if (!inventoryWritable || rewardLedger.has(code)) return false;
+    if (!inventoryWritable || !expansionWritable || barcodeClaimed(code)) return false;
     const future = {...inventory};
     for (const [id, count] of Object.entries(added)) {
       if (!itemCatalog[id] || !Number.isInteger(count) ||
@@ -705,6 +705,15 @@ document.addEventListener("DOMContentLoaded", () => {
     return hash >>> 0;
   }
 
+  function discoveryHash(code){
+    let h=rewardHash(code);
+    h^=h>>>16;h=Math.imul(h,0x85ebca6b);
+    h^=h>>>13;h=Math.imul(h,0xc2b2ae35);
+    return (h^(h>>>16))>>>0;
+  }
+  function barcodeClaimed(code){
+    return rewardLedger.has(code)||Object.prototype.hasOwnProperty.call(expansion.claims,code)||collection.some(m=>m.barcode===code);
+  }
   // Discovery expansion: a single independent save holds rewards and assignments.
   const expansionKey="monsterDiscoveryExpansion";
   const gearNames={fang:"Power Fang",armour:"Guardian Armour",core:"Vitality Core",amulet:"Healing Amulet",amplifier:"Signal Amplifier",orb:"Disruption Orb",relic:"Evolution Relic",charm:"Elemental Charm"};
@@ -733,7 +742,7 @@ document.addEventListener("DOMContentLoaded", () => {
     return gear&&gear.kind==="equipment"&&gear.gear===kind?gearBonuses[gear.tier]/100:0;
   }
   function expansionReward(code){
-    const hash=rewardHash(code+"expansion"),roll=hash%100;
+    const hash=discoveryHash(code+"expansion");
     const tierRoll=Math.floor(hash/100)%100;
     return {kind:"equipment",gear:Object.keys(gearNames)[Math.floor(hash/10000)%8],tier:tierRoll<50?0:tierRoll<80?1:tierRoll<94?2:tierRoll<99?3:4};
   }
@@ -748,7 +757,7 @@ document.addEventListener("DOMContentLoaded", () => {
     description.textContent=reward.kind==="skin"?"Unlock an alternate appearance for a matching monster family. Equip in Inventory.":reward.kind==="fragment"?"Collect 20 matching fragments and an ancient key to unlock Legendary equipment.":reward.kind==="key"?"Use with 20 matching relic fragments in Inventory.":reward.kind==="secret"?"Claim this signal to unlock a repeatable hidden boss challenge in Inventory.":reward.kind==="egg"?"Claim this egg and discover 25 additional unique barcodes to hatch it.":reward.kind==="essence"?"Collect 50 matching fragments to awaken a mythical creature in Inventory.":"Equipment bonus: "+gearBonuses[reward.tier]+"%. Equip from Inventory.";
     const claim=document.createElement("button");claim.textContent="CLAIM DISCOVERY";
     claim.onclick=()=>{
-      if(expansion.claims[code]||rewardLedger.has(code)||collection.some(m=>m.barcode===code))return;
+      if(!inventoryWritable||barcodeClaimed(code))return;
       if(!saveExpansion({...expansion,claims:{...expansion.claims,[code]:reward.kind==="egg"?{...reward,baseline:uniqueDiscoveryCount()+1}:reward}})){statusText.textContent="Unable to save equipment.";return;}
       claim.disabled=true;claim.textContent="DISCOVERY COLLECTED";missionEvent("scans");
     };
@@ -861,7 +870,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
   function rewardForBarcode(barcode) {
-    const hash = rewardHash(barcode);
+    const hash = discoveryHash(barcode);
     const roll = hash % 100;
     // 10% of new scans awaken a wild challenger instead of loot.
     // The remaining established item/material/mystery thresholds stay intact.
@@ -878,14 +887,10 @@ document.addEventListener("DOMContentLoaded", () => {
     if (roll < 95) return {kind:"essence",family:mythicalFamilies[Math.floor(hash/100)%4].id};
     if (roll < 98) return {kind:"egg",baseline:uniqueDiscoveryCount()};
     return {kind:"secret",family:ordinaryFamilies[Math.floor(hash/100)%ordinaryFamilies.length].id};
-    const options = ["potion", "battery", "shield", "training"];
-    const first = options[Math.floor(hash / 100) % 4];
-    const second = options[Math.floor(hash / 400) % 4];
-    return {kind: "mystery", items: {[first]: first === second ? 2 : 1, ...(first === second ? {} : {[second]: 1})}};
   }
 
   function claimEncounterBarcode(barcode) {
-    if (!inventoryWritable || rewardLedger.has(barcode)) return false;
+    if (!inventoryWritable || !expansionWritable || barcodeClaimed(barcode)) return false;
     try {
       localStorage.setItem(rewardLedgerKey,
         JSON.stringify([...rewardLedger, barcode]));
@@ -1679,7 +1684,7 @@ document.addEventListener("DOMContentLoaded", () => {
     collectButton.textContent = "COLLECT MONSTER";
 
     collectButton.addEventListener("click", () => {
-      if (collection.some(item => item.barcode === monster.barcode)) {
+      if (!inventoryWritable || !expansionWritable || barcodeClaimed(monster.barcode)) {
         statusText.textContent = "This monster is already collected.";
         return;
       }
@@ -1751,11 +1756,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const total = digits.reduce((sum, digit) => sum + digit, 0);
     // Existing captured monsters retain their saved familyId. A new
     // barcode draws deterministically from all 16 evolution families.
-    const family = ordinaryFamilies[(rewardHash(barcode) >>> 9) % ordinaryFamilies.length];
+    const family = ordinaryFamilies[discoveryHash(barcode+"family") % ordinaryFamilies.length];
 
-    const rarity = [
-      "Common", "Uncommon", "Rare", "Epic", "Legendary"
-    ][digits[0] % 5];
+    const rarityRoll=discoveryHash(barcode+"rarity")%100;
+    const rarity=rarityRoll<50?"Common":rarityRoll<80?"Uncommon":rarityRoll<94?"Rare":rarityRoll<99?"Epic":"Legendary";
 
     const monster = {
       barcode,
