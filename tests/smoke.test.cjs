@@ -695,3 +695,62 @@ test("scanner markup explains camera access and announces status", () => {
   assert.match(html, /id="stopButton" class="secondary" disabled/);
   assert.match(html, /Hold it steady and allow camera access/);
 });
+
+
+test("training announces level-up and evolution on the collection screen", async () => {
+  const nearEvolution = { ...monster, level: 9, xp: 170 };
+  const app = createGame(JSON.stringify([nearEvolution]));
+  app.browserWindow.showSection("collectionSection");
+  const train = app.el("collectionList").children[0].children
+    .find(el => el.textContent === "TRAIN (+20 XP)");
+  await train.click();
+
+  assert.match(app.el("collectionNotice").textContent, /\+20 XP/);
+  assert.match(app.el("collectionNotice").textContent, /LEVEL UP! Now Level 10/);
+  assert.match(app.el("collectionNotice").textContent, /Emberfang evolved into Blazetail/);
+  assert.equal(app.el("collectionNotice").hidden, false);
+  const updated = JSON.parse(app.storage.get("monsterCollection"))[0];
+  assert.equal(updated.level, 10);
+  assert.equal(updated.xp, 10);
+});
+
+test("regular training announces XP without incorrectly claiming evolution", async () => {
+  const app = createGame();
+  app.browserWindow.showSection("collectionSection");
+  const train = app.el("collectionList").children[0].children
+    .find(el => el.textContent === "TRAIN (+20 XP)");
+  await train.click();
+  assert.match(app.el("collectionNotice").textContent, /\+20 XP/);
+  assert.doesNotMatch(app.el("collectionNotice").textContent, /evolved/);
+  assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, 24);
+});
+
+test("battle victory reports level-up and evolution after gaining XP", async () => {
+  const fighter = { ...monster, level: 9, xp: 170, attack: 200, defence: 60 };
+  const app = createGame(JSON.stringify([fighter]));
+  app.browserWindow.showSection("battleSection");
+  await app.el("battleMonsterSelect").children[0].children
+    .find(el => el.textContent === "SELECT MONSTER").click();
+  await app.el("startBattleButton").click();
+  await app.el("attackButton").click();
+
+  assert.match(app.el("battleResultMessage").textContent, /LEVEL UP! Now Level 10/);
+  assert.match(app.el("battleResultMessage").textContent, /Emberfang evolved into Blazetail/);
+  assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].level, 10);
+});
+
+test("training warns visibly when local storage is unavailable", async () => {
+  const app = createGame();
+  app.browserWindow.showSection("collectionSection");
+  app.localStorage.failWrites = true;
+  await app.el("collectionList").children[0].children
+    .find(el => el.textContent === "TRAIN (+20 XP)").click();
+  assert.match(app.el("collectionNotice").textContent, /could not be saved/);
+  assert.equal(app.el("collectionNotice").hidden, false);
+  assert.equal(app.el("storageWarning").hidden, false);
+});
+
+test("collection progress announcement is accessible", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  assert.match(html, /id="collectionNotice" class="collection-notice" role="status" aria-live="polite" hidden/);
+});
