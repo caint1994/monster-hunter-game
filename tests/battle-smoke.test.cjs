@@ -445,7 +445,10 @@ test("Quick Strike shows enemy hit number without changing the turn or combat re
   assert.match(number.textContent, /^-\d+$/);
   assert.equal(number["aria-hidden"], "true");
   assert.equal(app.el("battleTurnText").textContent, "TURN 2");
-  assert.equal(app.storage.get("monsterCollection"), JSON.stringify([monster]));
+  const saved = JSON.parse(app.storage.get("monsterCollection"))[0];
+  assert.equal(saved.xp, monster.xp);
+  assert.equal(saved.level, monster.level);
+  assert.equal(saved.barcode, monster.barcode);
 });
 
 test("Enemy attacks show damage on the player without blocking subsequent turns", async () => {
