@@ -832,3 +832,142 @@ test("Shield Capsule prevents more damage than ordinary Guard", async () => {
   assert.ok(afterCapsule <= maxHP);
   assert.equal(JSON.parse(shielded.storage.get("monsterInventory")).shield, 0);
 });
+
+
+const newFamilies = [
+  { id: "stone", forms: ["Pebblit","Cragroller","Monolithorn"], code: "5901234000044", move: "CRAG PUNCH", special: "Fortress Slam" },
+  { id: "wind", forms: ["Zephylet","Gustrel","Tempestalon"], code: "5901234000048", move: "GALE SLICER", special: "Cyclone Feint" },
+  { id: "light", forms: ["Glimoth","Prismwing","Sunweaver"], code: "5901234000010", move: "PRISM BEAM", special: "Solar Flare" },
+  { id: "metal", forms: ["Rivetick","Gearmantis","Steelarchon"], code: "5901234000007", move: "GEAR STRIKE", special: "Magnetic Break" },
+  { id: "venom", forms: ["Nibblisk","Venomcoil","Scorpionyx"], code: "5901234000028", move: "VENOM BARB", special: "Toxic Sting" },
+  { id: "cosmic", forms: ["Orblet","Nebuloom","Astralume"], code: "5901234000025", move: "NEBULA PULSE", special: "Starfall Shift" }
+];
+
+test("all six new evolution families have unique baby, teen and adult artwork", () => {
+  const source = fs.readFileSync(path.join(__dirname, "..", "script.js"), "utf8");
+  for (const family of newFamilies) {
+    assert.ok(source.includes('id: "' + family.id + '"'));
+    assert.ok(source.includes(family.move));
+    assert.ok(source.includes(family.special));
+    for (const form of family.forms) {
+      const file = "artwork/families/" + form.toLowerCase() + ".svg";
+      const art = fs.readFileSync(path.join(__dirname, "..", file), "utf8");
+      assert.match(art, /<svg xmlns="http:\/\/www.w3.org\/2000\/svg"/);
+      assert.match(art, /viewBox="0 0 480 480"/);
+      assert.ok(art.includes(form.toLowerCase()));
+      assert.ok(source.includes(file));
+    }
+  }
+});
+
+test("existing saved fire monster retains its original level, stats and barcode", () => {
+  const app = createGame(JSON.stringify([monster]));
+  const saved = JSON.parse(app.storage.get("monsterCollection"))[0];
+  assert.equal(saved.familyId, "fire");
+  assert.equal(saved.level, 9);
+  assert.equal(saved.attack, 26);
+  assert.equal(saved.defence, 18);
+  assert.equal(saved.barcode, barcode);
+  app.browserWindow.showSection("bestiarySection");
+  assert.equal(app.el("bestiaryCount").textContent, "1 / 36 FORMS");
+});
+
+test("all six new baby monsters can be scanned and added to collection", async () => {
+  for (const family of newFamilies) {
+    const app = createGame("[]");
+    await scanFixture(app, family.code);
+    assert.equal(app.el("monsterPanel").children[0].textContent, "MONSTER DISCOVERED");
+    const claim = app.el("monsterPanel").children.find(x => x.textContent === "COLLECT MONSTER");
+    assert.ok(claim);
+    await claim.click();
+    const saved = JSON.parse(app.storage.get("monsterCollection"))[0];
+    assert.equal(saved.familyId, family.id);
+    assert.equal(saved.name, family.forms[0]);
+    assert.equal(saved.level, 1);
+    assert.equal(saved.barcode, family.code);
+    app.browserWindow.showSection("bestiarySection");
+    assert.equal(app.el("bestiaryCount").textContent, "1 / 36 FORMS");
+  }
+});
+
+test("all six new families evolve at level 10 and level 25", () => {
+  for (const family of newFamilies) {
+    for (const [level, expected] of [[1,family.forms[0]], [10,family.forms[1]], [25,family.forms[2]]]) {
+      const fighter = {...monster, familyId:family.id, level, xp:0};
+      const app = createGame(JSON.stringify([fighter]));
+      const saved = JSON.parse(app.storage.get("monsterCollection"))[0];
+      assert.equal(saved.name, expected);
+      assert.equal(saved.familyId, family.id);
+      app.browserWindow.showSection("bestiarySection");
+      assert.equal(app.el("bestiaryCount").textContent,
+        (level === 1 ? 1 : level === 10 ? 2 : 3) + " / 36 FORMS");
+    }
+  }
+});
+
+test("all six new level-50 special abilities activate only once", async () => {
+  for (const family of newFamilies) {
+    const fighter = {...monster, familyId:family.id, level:50, xp:4, attack:100, defence:65};
+    const app = createGame(JSON.stringify([fighter]), "", () => 0.46);
+    await startGame(app);
+    assert.equal(app.el("specialButton").disabled, false, family.id);
+    assert.ok(app.el("specialButton").textContent.includes(family.special.toUpperCase()), family.id);
+    await app.el("specialButton").click();
+    assert.equal(app.el("specialButton").disabled, true, family.id);
+    assert.equal(app.el("battleTurnText").textContent, "TURN 2", family.id);
+    assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, 4);
+  }
+});
+
+test("new Stone Metal Wind and Light Venom Cosmic circuits show correct advantages", async () => {
+  const cases = [
+    ["stone",0.83,"Stone has the elemental advantage over Metal"],
+    ["metal",0.66,"Metal has the elemental advantage over Wind"],
+    ["wind",0.58,"Wind has the elemental advantage over Stone"],
+    ["light",0.91,"Light has the elemental advantage over Venom"],
+    ["venom",0.99,"Venom has the elemental advantage over Cosmic"],
+    ["cosmic",0.70,"Cosmic has the elemental advantage over Light"]
+  ];
+  for (const [id, random, expected] of cases) {
+    const fighter = {...monster, familyId:id, level:50, attack:85};
+    const app = createGame(JSON.stringify([fighter]), "", () => random);
+    await startGame(app);
+    assert.ok(app.el("battleMatchup").textContent.includes(expected), id);
+  }
+});
+
+test("Cosmic Bestiary shows three individual illustrations and no shared sprite", () => {
+  const fighter = {...monster, familyId:"cosmic", level:30};
+  const app = createGame(JSON.stringify([fighter]));
+  app.browserWindow.showSection("bestiarySection");
+  const cards = app.el("bestiaryList").children[11].children[1].children;
+  assert.equal(cards.length, 3);
+  for (const [i, name] of ["orblet","nebuloom","astralume"].entries()) {
+    assert.equal(cards[i].children[0].children[0].src, "artwork/families/" + name + ".svg");
+  }
+});
+
+test("all 36 unique forms can fill the complete Bestiary", () => {
+  const known = [
+    "Emberfang","Blazetail","Infernodrake","Tideclaw","Riptalon","Abyssalord",
+    "Voltbit","Sparkstrike","Thundermaw","Mossback","Thornhorn","Elderbloom",
+    "Shadowmote","Duskstalker","Nightreaper","Frosthorn","Glacierfang","Frosttitan",
+    ...newFamilies.flatMap(f => f.forms)
+  ];
+  assert.equal(new Set(known).size, 36);
+  const app = createGame("[]", "", null, JSON.stringify(known));
+  app.browserWindow.showSection("bestiarySection");
+  assert.equal(app.el("bestiaryCount").textContent, "36 / 36 FORMS");
+  assert.equal(app.el("bestiaryPercent").textContent, "100% COMPLETE");
+  assert.equal(app.el("bestiaryList").children.length, 12);
+});
+
+test("items, artwork and saves are compatible with the expanded family list", () => {
+  const app = createGame(JSON.stringify([monster]), "", null, null,
+    JSON.stringify({potion:2, battery:1, shield:1}));
+  app.browserWindow.showSection("inventorySection");
+  assert.equal(app.el("inventoryStatus").textContent, "4 ITEMS OWNED");
+  const source=fs.readFileSync(path.join(__dirname, "..", "script.js"), "utf8");
+  assert.ok(source.includes('Blazetail: "artwork/blazetail.webp"'));
+  assert.ok(source.includes('const inventoryKey = "monsterInventory"'));
+});
