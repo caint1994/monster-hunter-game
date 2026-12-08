@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Monster Hunter</title>
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
   <main class="game">
@@ -16,6 +16,7 @@
      <nav class="main-navigation">
   <button onclick="showSection('scannerSection')">SCANNER</button>
   <button onclick="showSection('collectionSection')">COLLECTION</button>
+  <button onclick="showSection('bestiarySection')">BESTIARY</button>
   <button onclick="showSection('battleSection')">BATTLE</button>
 </nav>
       <p>Scan the world. Discover the unknown.</p>
@@ -78,6 +79,28 @@
       <div id="collectionList" class="monster-grid"></div>
     </section>
    
+<section id="bestiarySection" class="bestiary-panel" style="display: none;">
+  <p class="eyebrow">MONSTER DISCOVERY DATABASE</p>
+  <h2>MONSTER BESTIARY</h2>
+  <p class="bestiary-intro">Discover monsters by scanning real barcodes, then train them to unlock their evolved forms. Every form you have discovered remains recorded here.</p>
+
+  <div class="bestiary-overview">
+    <strong id="bestiaryCount">0 / 18 FORMS</strong>
+    <span id="bestiaryPercent">0% COMPLETE</span>
+  </div>
+  <div class="bestiary-progress-track" role="presentation">
+    <div id="bestiaryProgress"></div>
+  </div>
+  <div class="bestiary-toolbar">
+    <label for="bestiaryFilter">SHOW</label>
+    <select id="bestiaryFilter">
+      <option value="all">All 18 forms</option>
+      <option value="missing">Undiscovered only</option>
+    </select>
+  </div>
+  <div id="bestiaryList" aria-live="polite"></div>
+</section>
+
 <section id="battleSection" class="battle-panel" style="display: none;">
   <h2>MONSTER BATTLES</h2>
   <p class="battle-intro">Choose your monster and prepare for battle!</p>
@@ -155,6 +178,6 @@
   </main>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="script.js?v=12"></script>
+<script src="script.js?v=13"></script>
 </body>
 </html>
