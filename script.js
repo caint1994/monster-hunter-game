@@ -1619,7 +1619,9 @@ function updateBattleSignals() {
     elementalMoves[currentBattle.player.familyId] + " • " + ELEMENTAL_COST + " SIGNAL";
   breakerButton.textContent = "RIFT BREAKER • " + BREAKER_COST + " SIGNAL";
   storeActiveSquadState();
+  saveActiveRivalState();
   renderSquadRoster();
+  renderRivalRoster();
 }
 
 // Visual-only effects. HP, damage, XP, turns and enemy decisions remain synchronous.
@@ -1725,6 +1727,19 @@ function enemyAttack(previousAction = "") {
 
   const enemy = currentBattle.enemy;
   const player = currentBattle.player;
+  // Rival trainers sometimes sacrifice their counterattack to swap
+  // into a fresh teammate that counters the player's current type.
+  if (currentBattle.rivalSquad && currentBattle.turn > 1) {
+    const candidate = rivalSwitchCandidate();
+    if (candidate >= 0 && Math.random() < 0.65) {
+      activateRivalMember(candidate);
+      battleLog.textContent = "TURN " + currentBattle.turn + ": " +
+        previousAction + " " + currentBattle.rivalName +
+        " switches to " + currentBattle.enemy.name + " to counter your type!";
+      return;
+    }
+  }
+
   const normalDamage = getMoveDamage(enemy, player);
   const elementalDamage = getMoveDamage(enemy, player, 1.3, true);
   const canUseElemental = currentBattle.enemySignal >= ELEMENTAL_COST;
@@ -1905,6 +1920,10 @@ startBattleButton.addEventListener("click", () => {
   }
 
   const enemy = generateBattleOpponent(selectedBattleMonster);
+  // Wild barcode encounters always stay a single-monster battle.
+  const trainerBattle = !pendingWildEncounter && rivalModeSelected;
+  const rivalSquad = trainerBattle
+    ? makeRivalSquad(selectedBattleMonster, enemy) : null;
   if (pendingWildEncounter) {
     // Keep normal battle difficulty, while preserving the identity of the
     // wild creature revealed by the scanned barcode.
@@ -1927,6 +1946,10 @@ startBattleButton.addEventListener("click", () => {
     player: lead.monster,
     enemy,
     squad,
+    rivalSquad,
+    rivalName: trainerBattle
+      ? rivalTrainerNames[Math.floor(Math.random() * rivalTrainerNames.length)] : null,
+    activeRivalIndex: 0,
     activeSquadIndex: 0,
     playerMaxHP:lead.maxHP,
     enemyMaxHP,
@@ -1943,7 +1966,8 @@ startBattleButton.addEventListener("click", () => {
   syncActiveSquadUi();
   moveHint.textContent = "Rivals charge Signal and can break repeated Guards. Plan your moves carefully!";
   battleLog.textContent = selectedBattleMonster.name + " enters the Signal Arena with a " +
-    squad.length + "-monster squad against " + enemy.name + "!" +
+    squad.length + "-monster squad against " + (trainerBattle
+      ? currentBattle.rivalName + "'s squad led by " + enemy.name : enemy.name) + "!" +
     (balanced ? " Elemental Balance active!" :
       unified ? " Type Unity active!" : "");
 });
@@ -1975,17 +1999,32 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
     (bonus ? " " + bonus : "") + blockedMessage;
 
   if (currentBattle.enemyHP <= 0) {
+    if (currentBattle.rivalSquad) {
+      saveActiveRivalState();
+      const nextIndex = currentBattle.rivalSquad.findIndex((member, index) =>
+        index !== currentBattle.activeRivalIndex && member.hp > 0);
+      if (nextIndex >= 0) {
+        const faintedName = currentBattle.enemy.name;
+        activateRivalMember(nextIndex);
+        battleLog.textContent = actionMessage + " " + faintedName +
+          " was defeated! " + currentBattle.rivalName +
+          " sends out " + currentBattle.enemy.name + "!";
+        updateBattleSignals();
+        return;
+      }
+    }
     const canEarnXP = currentBattle.player.level < 100;
     const previousLevel = currentBattle.player.level;
     const previousName = currentBattle.player.name;
-    if (canEarnXP) addXP(currentBattle.player, 50);
+    const victoryXP = currentBattle.rivalSquad ? 100 : 50;
+    if (canEarnXP) addXP(currentBattle.player, victoryXP);
     renderArenaMonster(playerBattleMonster, currentBattle.player);
 
     battleLog.textContent = actionMessage + " " +
       currentBattle.enemy.name + " has been defeated!";
     const reward = !canEarnXP
       ? "MAX LEVEL — no additional XP."
-      : "+50 XP earned!";
+      : "+" + victoryXP + " XP earned!";
     let progress = "";
     if (canEarnXP && currentBattle.player.level > previousLevel) {
       progress = " LEVEL UP! Now Level " + currentBattle.player.level + "!";
@@ -1993,7 +2032,9 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
     if (canEarnXP && currentBattle.player.name !== previousName) {
       progress += " " + previousName + " evolved into " + currentBattle.player.name + "!";
     }
-    finishBattle(true, currentBattle.player.name + " wins! " + reward + progress);
+    finishBattle(true, (currentBattle.rivalSquad
+      ? "All three rival monsters defeated! " : "") +
+      currentBattle.player.name + " wins! " + reward + progress);
     return;
   }
 
@@ -2199,6 +2240,8 @@ specialButton.addEventListener("click", () => {
 
 battleAgainButton.addEventListener("click", () => {
   currentBattle = null;
+  rivalModeSelected = false;
+  pendingWildEncounter = null;
   battleFinished = false;
   playerIsDefending = false;
   shieldCapsuleActive = false;
