@@ -678,3 +678,19 @@ button.secondary {
   line-height: 1.6;
   max-width: 430px;
 }
+
+/* Collection progress and evolution announcements */
+.collection-notice {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid #0e7490;
+  background: #082f49;
+  border-radius: 10px;
+  color: #a5f3fc;
+  line-height: 1.5;
+  font-size: 13px;
+}
+
+.collection-notice[hidden] {
+  display: none;
+}
