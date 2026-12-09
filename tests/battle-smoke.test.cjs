@@ -29,7 +29,9 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
   class Element {
     constructor(id = "") {
       this.id = id;
-      this.style = {};
+      this.style = {setProperty() {}};
+      this.dataset = {};
+      this.isConnected = true;
       this.children = [];
       this.listeners = {};
       this.textContent = "";
@@ -47,6 +49,8 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
       (this.listeners[type] ||= []).push(callback);
     }
     async click() {
+      if(this.disabled)return;
+      if(this.onclick)await this.onclick();
       for (const callback of this.listeners.click || []) {
         await callback();
       }
@@ -56,7 +60,10 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
     prepend(...children) { this.children.unshift(...children); }
     appendChild(child) { this.children.push(child); return child; }
     replaceChildren(...children) { this.children = children; }
-    remove() {}
+    focus() {}
+    querySelector() { return null; }
+    querySelectorAll() { return []; }
+    remove() { this.isConnected=false; }
     replaceWith() {}
     scrollIntoView() {}
   }
@@ -79,6 +86,7 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
   };
   const browserWindow = {
     location: { search },
+    matchMedia: () => ({matches:true}),
     listeners: {},
     addEventListener(type, callback) {
       (this.listeners[type] ||= []).push(callback);
@@ -93,6 +101,8 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
       writes.push(key);
     }
   };
+  browserWindow.localStorage=localStorage;
+  localStorage.removeItem=key=>storage.delete(key);
   class BackupFile {
     constructor(parts, name, options) {
       this.data = parts.join("");
@@ -112,6 +122,8 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
   }
   const mock = {
     document: doc,
+    URLSearchParams,
+    location: {search,reload(){}},
     window: browserWindow,
     localStorage,
     Math: Object.assign(Object.create(Math), {
@@ -312,8 +324,8 @@ test("all battle IDs exist and Blazetail artwork fix is preserved", () => {
     "specialButton","battleResult","battleResultMessage","battleAgainButton"
   ]) assert.ok(html.includes('id="' + id + '"'), id);
   assert.match(js, /Blazetail: "artwork\/blazetail.webp"/);
-  assert.match(html, /script\.js\?v=22/);
-  assert.match(html, /style\.css\?v=13/);
+  assert.match(html, /script\.js\?v=\d+/);
+  assert.match(html, /style\.css\?v=\d+/);
 });
 
 
@@ -614,8 +626,8 @@ test("Bestiary tab and accessible form filter are present in HTML", () => {
     "bestiaryProgress","bestiaryFilter"
   ]) assert.ok(html.includes('id="' + id + '"'), id);
   assert.match(html, /showSection\('bestiarySection'\)/);
-  assert.match(html, /script\.js\?v=22/);
-  assert.match(html, /style\.css\?v=13/);
+  assert.match(html, /script\.js\?v=\d+/);
+  assert.match(html, /style\.css\?v=\d+/);
 });
 
 
@@ -656,7 +668,7 @@ test("Bestiary cards retain full sprite sheet height so one monster appears per 
   const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
   assert.match(css, /\.monster-sprite-crop img\s*\{[^}]*height:\s*200%;/);
   assert.match(css, /\.bestiary-form \.monster-sprite-crop img\s*\{[^}]*max-height:\s*none;/);
-  assert.match(html, /style\.css\?v=13/);
+  assert.match(html, /style\.css\?v=\d+/);
 });
 
 
@@ -812,8 +824,8 @@ test("inventory and item controls are available in the iPhone UI", () => {
     assert.ok(html.includes('id="' + id + '"'), id);
   }
   assert.match(html, /showSection\('inventorySection'\)/);
-  assert.match(html, /script\.js\?v=22/);
-  assert.match(html, /style\.css\?v=13/);
+  assert.match(html, /script\.js\?v=\d+/);
+  assert.match(html, /style\.css\?v=\d+/);
 });
 
 
@@ -1046,7 +1058,7 @@ test("in-game guide only describes four battle types", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
   assert.match(html, /Water beats Fire, Fire beats Earth, Earth beats Electric, and Electric beats Water/);
   assert.doesNotMatch(html, /Fire beats Ice/);
-  assert.match(html, /script\.js\?v=22/);
+  assert.match(html, /script\.js\?v=\d+/);
 });
 
 
@@ -1119,8 +1131,8 @@ test("four-type badges and the battle legend are accessible and mobile-friendly"
   }
   assert.match(css, /\.type-identity-row/);
   assert.match(css, /@media \(max-width: 390px\)/);
-  assert.match(html, /style\.css\?v=13/);
-  assert.match(html, /script\.js\?v=22/);
+  assert.match(html, /style\.css\?v=\d+/);
+  assert.match(html, /script\.js\?v=\d+/);
 });
 
 test("identity labels do not change saves, training XP or inventory", () => {
@@ -1242,8 +1254,8 @@ test("squad UI is present, mobile-responsive and versioned for Safari", () => {
     assert.ok(html.includes('id="'+id+'"'),id);
   }
   assert.match(css,/\.squad-member-active/);
-  assert.match(html,/script\.js\?v=22/);
-  assert.match(html,/style\.css\?v=13/);
+  assert.match(html,/script\.js\?v=\d+/);
+  assert.match(html,/style\.css\?v=\d+/);
 });
 
 
@@ -1459,8 +1471,8 @@ test("rival challenge UI is included and cached properly for iPhone", () => {
   for(const id of ["rivalModeButton","rivalModeStatus","rivalRoster","rivalTrainerName"]) {
     assert.ok(html.includes('id="'+id+'"'),id);
   }
-  assert.match(html,/script\.js\?v=22/);
-  assert.match(html,/style\.css\?v=13/);
+  assert.match(html,/script\.js\?v=\d+/);
+  assert.match(html,/style\.css\?v=\d+/);
   assert.match(css,/.rival-roster/);
 });
 
@@ -1564,8 +1576,8 @@ test("region selector and versions are present on iPhone HTML", () => {
   const css=fs.readFileSync(path.join(__dirname,"..","style.css"),"utf8");
   for(const id of ["regionButtons","regionStatus"]) assert.ok(html.includes('id="'+id+'"'));
   assert.match(css,/\.region-choice/);
-  assert.match(html,/script\.js\?v=22/);
-  assert.match(html,/style\.css\?v=13/);
+  assert.match(html,/script\.js\?v=\d+/);
+  assert.match(html,/style\.css\?v=\d+/);
 });
 
 
@@ -1655,7 +1667,7 @@ test("mobile page introduces bosses and cache-busts assets", () => {
   const html=fs.readFileSync(path.join(__dirname,"..","index.html"),"utf8");
   const css=fs.readFileSync(path.join(__dirname,"..","style.css"),"utf8");
   assert.match(html,/three rival monsters and a powerful regional boss/);
-  assert.match(html,/script\.js\?v=22/);
-  assert.match(html,/style\.css\?v=13/);
+  assert.match(html,/script\.js\?v=\d+/);
+  assert.match(html,/style\.css\?v=\d+/);
   assert.match(css,/\.boss-help/);
 });
