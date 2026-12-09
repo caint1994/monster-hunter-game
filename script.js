@@ -405,6 +405,45 @@ document.addEventListener("DOMContentLoaded", () => {
   function standardMoveDamage(attacker,defender,special=false){
     return getMoveDamage(attacker,defender,(special?1.3:1)*(1+(speciesMovePower(attacker,special)-75)/300),special,false,true);
   }
+  // V122: battle-only conditions, keyed by combatant identity.
+  const moveConditions=Object.freeze({fire:"burn",magma:"burn",mythfire:"burn",venom:"poison",electric:"paralysis",mythelectric:"paralysis",ice:"freeze",stone:"armour break",metal:"armour break",reef:"armour break",shadow:"armour break",wind:"disruption",light:"disruption",cosmic:"disruption",smoke:"disruption",water:"life drain",tide:"life drain",nature:"life drain",mythwater:"life drain",mythearth:"life drain"});
+  const conditionRules=Object.freeze({burn:[.25,3,.04],poison:[.25,3,.06],paralysis:[.20,2,.20],freeze:[.10,1,1],"armour break":[.25,3,.20],disruption:[.25,3,.20],"life drain":[.30,0,.25]});
+  function combatCondition(monster){
+    return currentBattle?.conditions?.get(monster);
+  }
+  function inflictMoveCondition(side,damage){
+    const b=currentBattle, other=side==="player"?"enemy":"player";
+    const kind=moveConditions[b[side].familyId],rule=conditionRules[kind];
+    if(!rule||damage<=0||b[other+"HP"]<=0||Math.random()>=rule[0])return "";
+    if(kind==="life drain"){
+      const before=b[side+"HP"];
+      b[side+"HP"]=Math.min(b[side+"MaxHP"],before+Math.floor(damage*rule[2]));
+      return " Life drain restores "+(b[side+"HP"]-before)+" HP.";
+    }
+    b.conditions??=new Map();
+    if(b.conditions.has(b[other]))return "";
+    b.conditions.set(b[other],{kind,remaining:rule[1],lastTurn:-1});
+    return " "+b[other].name+" suffers "+kind+"!";
+  }
+  function conditionTurn(side){
+    const b=currentBattle,c=combatCondition(b[side]);
+    if(!c||c.lastTurn===b.turn)return {skip:false,note:""};
+    c.lastTurn=b.turn;
+    const rule=conditionRules[c.kind];
+    let note="",skip=false;
+    if(c.kind==="burn"||c.kind==="poison"){
+      // Nonlethal residual damage preserves the existing knockout/reward path.
+      const damage=Math.min(Math.max(0,b[side+"HP"]-1),Math.ceil(b[side+"MaxHP"]*rule[2]));
+      b[side+"HP"]-=damage;
+      note=b[side].name+" suffers "+damage+" "+c.kind+" damage. ";
+    }else if(c.kind==="freeze"||c.kind==="paralysis"){
+      skip=c.kind==="freeze"||Math.random()<rule[2];
+      if(skip)note=b[side].name+" misses an action ("+c.kind+"). ";
+    }
+    if(--c.remaining<=0)b.conditions.delete(b[side]);
+    updateBattleHealth();
+    return {skip,note};
+  }
   const MAX_SIGNAL = 100;
   const ELEMENTAL_COST = 35;
   const BREAKER_COST = 55;
@@ -2913,7 +2952,9 @@ function getMoveDamage(attacker, defender, power = 1, typed = false, breaker = f
   const offense=(typed?a.specialAttack:a.attack)*(getRole(attacker)==="attacker"?1.12:1)*(1+gearFor(attacker,"fang")+geneBonus(attacker,"Ferocious"));
   const resistance=(typed?d.specialDefence:d.defence)*(getRole(defender)==="tank"?1.12:1)*(1+gearFor(defender,"armour")+geneBonus(defender,"Resilient"));
   const affinity=elemental?elementMultiplier(attacker.familyId,defender.familyId):1;
-  const damage=(2+level*.35)*power*offense/Math.max(1,resistance*(breaker?.65:1));
+  const disruption=typed&&combatCondition(attacker)?.kind==="disruption"?.8:1;
+  const armour=!typed&&combatCondition(defender)?.kind==="armour break"?.8:1;
+  const damage=(2+level*.35)*power*offense*disruption/Math.max(1,resistance*armour*(breaker?.65:1));
   return Math.max(1,Math.round(damage*affinity*(1+(typed?gearFor(attacker,"charm"):0))));
 }
 
@@ -3258,6 +3299,9 @@ function endPlayerTurn(actionMessage, skipCounterattack = false) {
 function enemyAttack(previousAction = "") {
   if (!currentBattle || battleFinished || currentBattle.enemyHP <= 0) return;
 
+  const condition=conditionTurn("enemy");
+  previousAction+=" "+condition.note;
+  if(condition.skip){battleLog.textContent=previousAction;updateBattleSignals();return;}
   const enemy = currentBattle.enemy;
   const player = currentBattle.player;
   // Rival trainers sometimes sacrifice their counterattack to swap
@@ -3340,6 +3384,7 @@ function enemyAttack(previousAction = "") {
   let action;
   let damage;
   let breakingGuard = false;
+  let secondaryMove=false;
 
   if (bossAwakened && currentBattle.enemySignal >= ELEMENTAL_COST &&
       !playerIsDefending) {
@@ -3369,6 +3414,7 @@ function enemyAttack(previousAction = "") {
       (elementalDamage > normalDamage * 1.1 || Math.random() < 0.65)) {
     currentBattle.enemySignal -= ELEMENTAL_COST;
     damage = elementalDamage;
+    secondaryMove=true;
     action = enemy.name + " uses " + speciesMove(enemy,true) + " for ";
   } else {
     damage = normalDamage;
@@ -3400,6 +3446,7 @@ function enemyAttack(previousAction = "") {
 
   const actual = Math.min(currentBattle.playerHP, damage);
   currentBattle.playerHP = Math.max(0, currentBattle.playerHP - actual);
+  if(secondaryMove)action+=inflictMoveCondition("enemy",actual);
   battleEffect("player", actual, "hit", true);
   updateBattleHealth();
   battleLog.textContent = "TURN " + currentBattle.turn + ": " +
@@ -3641,7 +3688,7 @@ startBattleButton.addEventListener("click", () => {
 });
 
 function applyPlayerAttack(damage, action, skipCounterattack = false,
-                           bonus = "", charge = 0, breaker = false) {
+                           bonus = "", charge = 0, breaker = false, secondaryMove = false) {
   if (!currentBattle || battleFinished ||
       currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
 
@@ -3678,9 +3725,11 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
   updateBattleHealth();
   updateBattleSignals();
 
+  const secondaryNote=secondaryMove?inflictMoveCondition("player",actualDamage):"";
+  if(secondaryNote)updateBattleHealth();
   const actionMessage = currentBattle.player.name + " " + action +
     " for " + actualDamage + " damage!" +
-    (bonus ? " " + bonus : "") + blockedMessage + bossAnnouncement;
+    (bonus ? " " + bonus : "") + blockedMessage + bossAnnouncement + secondaryNote;
 
   if (currentBattle.enemyHP <= 0) {
     if (currentBattle.rivalSquad) {
@@ -3788,7 +3837,8 @@ function enemyHasInitiative(player,enemy){
 }
 function resolveOffensiveTurn(action){
   const player=currentBattle.player;
-  if(!enemyHasInitiative(player,currentBattle.enemy)){action();return;}
+  const act=()=>{const c=conditionTurn("player");if(c.skip){endPlayerTurn(c.note);return;}action();if(c.note)battleLog.textContent=c.note+battleLog.textContent;};
+  if(!enemyHasInitiative(player,currentBattle.enemy)){act();return;}
   enemyAttack("Enemy acts first (Speed).");
   const firstAction=battleLog.textContent;
   if(battleFinished)return;
@@ -3796,7 +3846,7 @@ function resolveOffensiveTurn(action){
     currentBattle.turn++;updateBattleSignals();return;
   }
   currentBattle.initiativeLog=firstAction;
-  try{action();}finally{delete currentBattle.initiativeLog;}
+  try{act();}finally{delete currentBattle.initiativeLog;}
 }
 
 attackButton.addEventListener("click", () => {
@@ -3825,7 +3875,7 @@ elementalButton.addEventListener("click", () => {
     multiplier < 1 ? "Element resisted!" : "";
   applyPlayerAttack(
     standardMoveDamage(currentBattle.player,currentBattle.enemy,true),
-    "uses " + move, false, note
+    "uses " + move, false, note, 0, false, true
   );
   });
 });
