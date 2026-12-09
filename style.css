@@ -1364,3 +1364,17 @@ select,input[type=file]{max-width:100%;font-size:16px}
 @keyframes egg-crack{0%,25%{opacity:0}35%,48%{opacity:1}55%,100%{opacity:0}}
 @keyframes awakening-burst{0%{opacity:0;transform:translate(-50%,-50%) scale(.3)}25%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1.1)}}
 @media(prefers-reduced-motion:reduce){.awakening-sparks,.egg-crack{display:none!important}.celebration-egg .evolution-before,.celebration-mythical .evolution-before{display:none!important}}
+
+/* V54 reward celebrations */
+.reward-dialog{--reward:#cbd5e1;color:#f8fafc;background:#101b30;border:1px solid var(--reward);border-radius:20px;padding:20px;width:min(88vw,390px);max-height:85vh;text-align:center;box-shadow:0 0 30px #020617}
+.reward-dialog::backdrop{background:#020617b8}
+.reward-tier-1{--reward:#4ade80}.reward-tier-2{--reward:#60a5fa}.reward-tier-3{--reward:#c084fc}.reward-tier-4{--reward:#fbbf24}
+.reward-dialog h2,.reward-change{color:var(--reward)}
+.reward-stage{position:relative;display:grid;place-items:center;height:155px;overflow:hidden;background:radial-gradient(circle,var(--reward),transparent 65%);border-radius:14px}
+.reward-core{font-size:68px;animation:reward-forge .95s ease-out both}
+.reward-stage i{position:absolute;left:50%;top:50%;color:var(--reward);font-size:22px;font-style:normal;text-shadow:0 0 10px currentColor;animation:awakening-burst .9s .15s ease-out both}
+.reward-tier-4 .reward-core{animation-duration:1.4s}
+.reward-tier-4 .reward-stage i{animation-duration:1.3s}
+@keyframes reward-forge{0%{transform:scale(.6) rotate(-12deg);opacity:.5}45%{transform:scale(1.18);filter:brightness(1.6)}100%{transform:scale(1);opacity:1;filter:none}}
+.reward-dialog button{width:100%;min-height:44px}
+@media(prefers-reduced-motion:reduce){.reward-core{animation:none!important}.reward-stage i{display:none}}
