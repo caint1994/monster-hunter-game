@@ -1330,10 +1330,56 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
 
+  const expeditionRoutes=[
+    {name:"Coastal Search",unlock:10,scans:5,level:1,item:"potion",amount:2},
+    {name:"Crater Survey",unlock:30,scans:10,level:10,item:"battery",amount:3},
+    {name:"Forest Expedition",unlock:60,scans:15,level:25,item:"training",amount:2},
+    {name:"Storm Expedition",unlock:100,scans:25,level:50,item:"crystal",amount:2}
+  ];
+  function expeditionActive(){return expansion.expedition||null;}
+  function onExpedition(m){return expeditionActive()?.barcode===m.barcode;}
+  function renderExpeditions(root){
+    let panel=root.querySelector("#expeditionPanel");
+    if(!panel){panel=document.createElement("div");panel.id="expeditionPanel";root.append(panel);}
+    panel.replaceChildren();
+    const heading=document.createElement("h2");heading.textContent="MONSTER EXPEDITIONS";panel.append(heading);
+    const count=uniqueDiscoveryCount(),active=expeditionActive();
+    const intro=document.createElement("p");intro.textContent=count+" unique discoveries • One expedition at a time. New barcode discoveries advance your expedition.";panel.append(intro);
+    expeditionRoutes.forEach((route,index)=>{
+      const card=document.createElement("article");card.className="inventory-card";
+      const title=document.createElement("strong");title.textContent=route.name;card.append(title);
+      const info=document.createElement("p");info.textContent="Unlock: "+route.unlock+" discoveries • Level "+route.level+" • "+route.scans+" new scans • Reward: "+route.amount+" "+itemCatalog[route.item].name;card.append(info);
+      if(active&&active.route===index){
+        const done=Math.max(0,count-active.baseline);
+        const bar=document.createElement("progress");bar.max=route.scans;bar.value=Math.min(done,route.scans);card.append(bar);
+        const status=document.createElement("p");status.textContent=(collection.find(m=>m.barcode===active.barcode)?.name||"Monster")+" • "+Math.min(done,route.scans)+"/"+route.scans+" discoveries";card.append(status);
+        const claim=document.createElement("button");claim.textContent="CLAIM EXPEDITION REWARD";claim.disabled=done<route.scans||!inventoryWritable||!expansionWritable||inventory[route.item]+route.amount>9999;
+        claim.onclick=()=>{
+          if(expeditionActive()!==active||uniqueDiscoveryCount()-active.baseline<route.scans||!inventoryWritable||!expansionWritable||inventory[route.item]+route.amount>9999)return;
+          const before=inventory[route.item];
+          try{gameStorage.setItem(inventoryKey,JSON.stringify({...inventory,[route.item]:before+route.amount}));}catch(e){alert("Reward could not be saved.");return;}
+          inventory[route.item]=before+route.amount;
+          if(!saveExpansion({...expansion,expedition:null})){
+            try{gameStorage.setItem(inventoryKey,JSON.stringify({...inventory,[route.item]:before}));inventory[route.item]=before;}catch(e){inventoryWritable=false;alert("Reward recovery failed. Keep your backup.");}
+          }
+          renderExpeditions(root);
+        };card.append(claim);
+        const cancel=document.createElement("button");cancel.textContent="RECALL WITHOUT REWARD";cancel.onclick=()=>{if(expeditionActive()===active&&confirm("Recall monster and lose expedition progress?")){saveExpansion({...expansion,expedition:null});renderExpeditions(root);}};card.append(cancel);
+      }else if(!active&&count>=route.unlock){
+        const select=document.createElement("select");
+        const eligible=collection.filter(m=>m.level>=route.level&&!selectedSquad.some(x=>x.barcode===m.barcode));
+        eligible.forEach(m=>{const o=document.createElement("option");o.value=m.barcode;o.textContent=m.name+" • Lv "+m.level;select.append(o);});
+        const start=document.createElement("button");start.textContent=eligible.length?"START EXPEDITION":"NO ELIGIBLE MONSTER";start.disabled=!eligible.length||!expansionWritable;
+        start.onclick=()=>{if(expeditionActive()||uniqueDiscoveryCount()<route.unlock||!collection.some(m=>m.barcode===select.value&&m.level>=route.level)||selectedSquad.some(m=>m.barcode===select.value))return;if(saveExpansion({...expansion,expedition:{route:index,barcode:select.value,baseline:uniqueDiscoveryCount()}}))renderExpeditions(root);};card.append(select,start);
+      }else{const p=document.createElement("p");p.textContent=active?"Another expedition is active.":"LOCKED";card.append(p);}
+      panel.append(card);
+    });
+  }
   function renderAdventure() {
     const root = document.getElementById("adventureSection");
     if (!root) return;
     renderChampionship();
+    renderExpeditions(root);
     const list = root.querySelector(".adventure-regions");
     list.replaceChildren();
     root.querySelector(".adventure-progress").textContent = regionWritable
@@ -1448,7 +1494,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // Reselecting the battle tab retains squad composition until changed;
     // never store extra squad data inside a monster or its barcode.
     selectedSquad = selectedSquad.filter(m =>
-      collection.some(owned => owned.barcode === m.barcode)).slice(0, MAX_SQUAD_SIZE);
+      collection.some(owned => owned.barcode === m.barcode)&&!onExpedition(m)).slice(0, MAX_SQUAD_SIZE);
     updateSquadSummary();
     renderRegions();
     renderChampionship();
@@ -1498,9 +1544,11 @@ document.addEventListener("DOMContentLoaded", () => {
         selectButton.textContent = slot >= 0
           ? "REMOVE FROM SQUAD • " + (slot + 1)
           : "SELECT MONSTER";
+        if(onExpedition(monster)){selectButton.textContent="ON EXPEDITION";selectButton.disabled=true;return;}
         selectButton.disabled = slot < 0 && (selectedSquad.length >= MAX_SQUAD_SIZE || (monster.rarity==="Mythical"&&selectedSquad.some(m=>m.rarity==="Mythical")));
       }
       selectButton.addEventListener("click", () => {
+        if(onExpedition(monster))return;
         const slot = selectedSquad.findIndex(m => m.barcode === monster.barcode);
         if (slot >= 0) selectedSquad.splice(slot, 1);
         else if (selectedSquad.length < MAX_SQUAD_SIZE && (monster.rarity!=="Mythical"||!selectedSquad.some(m=>m.rarity==="Mythical"))) selectedSquad.push(monster);
@@ -2642,6 +2690,7 @@ function enemyAttack(previousAction = "") {
   });
 
 startBattleButton.addEventListener("click", () => {
+  if(selectedSquad.some(onExpedition)){renderBattleSelection();return;}
   if (championshipSelected && !pendingWildEncounter && (!championshipUnlocked() || selectedSquad.length !== 3)) return;
   if (!selectedBattleMonster) {
     battleLog.textContent = "Please select a monster first!";
@@ -3274,6 +3323,7 @@ restoreInput.addEventListener("change", async () => {
     const ms=read(missionKey,null);
     if(!obj(inv)||Object.entries(inv).some(([k,v])=>!itemIDs.includes(k)||!nat(v)||v>9999)||!strings(ledger)||ledger.length>50000||ledger.some(c=>!/^\d{13}$/.test(c))||!strings(read(bestiaryKey,[]))||read(bestiaryKey,[]).some(n=>!knownForms.has(n))||!Array.isArray(read(bossMedalsKey,[]))||read(bossMedalsKey,[]).some(n=>!Number.isInteger(n)||n<0||n>=regions.length)||new Set(read(bossMedalsKey,[])).size!==read(bossMedalsKey,[]).length||!nat(read(regionProgressKey,0))||read(regionProgressKey,0)>4||!nat(read(championshipKey,0))||!nat(read(economyKey,0))||!obj(ex)||!["claims","equipped","eggs","skins"].every(k=>obj(ex[k]))||Object.values(ex.claims).some(r=>!obj(r)||!["equipment","essence","egg","secret","fragment","key","skin"].includes(r.kind)||(r.kind==="equipment"&&(!Object.hasOwn(gearNames,r.gear)||!nat(r.tier)||r.tier>4))||(["essence","secret","skin"].includes(r.kind)&&!families.some(f=>f.id===r.family))||(r.kind==="egg"&&!nat(r.baseline))||(["fragment","key"].includes(r.kind)&&(!nat(r.element)||r.element>3))||(r.kind==="skin"&&(!nat(r.variant)||r.variant>2)))||(ms!==null&&(!obj(ms)||!/^\d{4}-\d{2}-\d{2}$/.test(ms.day)||!["scans","wins","evolutions","lifetimeWins"].every(k=>nat(ms[k]))||!strings(ms.claimed)||!strings(ms.achievements))))throw Error("Invalid progress data");
     const owned=new Map(restoredCollection.map(m=>[m.barcode,m]));
+    if(ex.expedition!=null&&(!obj(ex.expedition)||!nat(ex.expedition.route)||ex.expedition.route>=expeditionRoutes.length||!nat(ex.expedition.baseline)||!owned.has(ex.expedition.barcode)))throw Error("Invalid expedition data");
     const equipped=Object.values(ex.equipped);
     if(new Set(equipped).size!==equipped.length||Object.entries(ex.equipped).some(([m,c])=>!owned.has(m)||!Object.hasOwn(ex.claims,c)||ex.claims[c].kind!=="equipment")||Object.entries(ex.skins).some(([m,c])=>!owned.has(m)||!Object.hasOwn(ex.claims,c)||ex.claims[c].kind!=="skin"||ex.claims[c].family!==owned.get(m).familyId))throw Error("Invalid equipment or cosmetic links");
     if(!confirm("Restore full game progress? This replaces your current collection, inventory and progression."))return;
