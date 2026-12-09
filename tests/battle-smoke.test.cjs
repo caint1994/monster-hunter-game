@@ -1739,3 +1739,5 @@ test("V98 developer mode never creates real recovery snapshots",()=>{
  for(const fn of app.browserWindow.listeners.pagehide||[])fn();
  assert.equal(app.storage.has("monsterHunterRecovery"),false);
 });
+
+test("V100 sprite frame offsets and strip positions are deterministic",()=>{const start=script.indexOf("function spriteFrames("),end=script.indexOf("function mountCreatureAnimation(",start);const ctx=vm.createContext({});vm.runInContext(script.slice(start,end),ctx);const frames=JSON.parse(JSON.stringify(ctx.spriteFrames(4)));assert.equal(frames.length,5);assert.equal(frames[0].backgroundPosition,"0% 0");assert.equal(frames[3].backgroundPosition,"100% 0");assert.equal(frames[3].offset,.75);assert.equal(frames[4].offset,1);});

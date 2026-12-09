@@ -2804,6 +2804,8 @@ function battleEffect(side, amount, kind = "hit", typed=false) {
   const type=typed?attacker?.dataset.element:"neutral";
   playGameSound(kind==="hit"?(typed&&type?type:"hit"):kind);
   if(kind==="hit"){
+    playCreatureState(attacker,typed?"special":"attack");
+    playCreatureState(container,"hit");
     const direction=side==="enemy"?1:-1;
     animateBattleNode(attacker?.querySelector(".creature-artwork"),[{transform:"translate(0,0) scale(1)"},{transform:"translate("+(-direction*5)+"px,3px) scale(.96,1.02)",offset:.18},{transform:"translate("+(direction*22)+"px,-7px) scale(1.09,1.04) rotate("+direction*3+"deg)",offset:.43},{transform:"translate(0,0) scale(1)"}],{duration:420,easing:"ease-in-out"},"lunge");
     animateBattleNode(art?.firstElementChild,[{translate:"0 0"},{translate:(direction*7)+"px -2px",offset:.25},{translate:(-direction*3)+"px 1px",offset:.55},{translate:"0 0"}],{duration:350,easing:"ease-out"},"impact");
@@ -2863,11 +2865,53 @@ function bossVisual(title,phase=false){
   arena.append(banner);
   setTimeout(()=>banner.remove(),1800);
 }
+// V100: optional frame-strip animations; static art remains visible until decoded.
+const creatureAnimationAssets=Object.freeze({});
+const creaturePlayers=new WeakMap();
+function spriteFrames(count){
+  return Array.from({length:count},(_,i)=>({backgroundPosition:(count===1?0:i*100/(count-1))+"% 0",offset:i/count})).concat([{backgroundPosition:"100% 0",offset:1}]);
+}
+function mountCreatureAnimation(container,monster,art){
+  const old=creaturePlayers.get(container);if(old){old.animation?.cancel();creaturePlayers.delete(container);}
+  const asset=creatureAnimationAssets[monster.name];
+  if(!asset||!asset.idle||typeof Image!=="function"||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  const sprite=document.createElement("div");sprite.className="creature-frame-strip";sprite.setAttribute("aria-hidden","true");
+  const player={sprite,art,asset,animation:null,token:0};creaturePlayers.set(container,player);
+  playCreatureState(container,"idle");
+}
+function playCreatureState(container,state){
+  const p=creaturePlayers.get(container);if(!p)return;
+  const clip=p.asset[state]||p.asset.idle;
+  if(!clip||!Number.isInteger(clip.frames)||clip.frames<2||clip.frames>32||!Number.isFinite(clip.fps)||clip.fps<=0||clip.fps>30)return;
+  const token=++p.token,probe=new Image();
+  probe.onload=()=>{
+    if(creaturePlayers.get(container)!==p||p.token!==token||!p.art.isConnected||typeof p.sprite.animate!=="function")return;
+    p.animation?.cancel();
+    p.sprite.style.backgroundImage='url("'+clip.src+'")';
+    p.sprite.style.backgroundSize=(clip.frames*100)+"% 100%";
+    if(!p.sprite.isConnected)p.art.append(p.sprite);
+    p.art.classList.add("has-frame-strip");
+    p.animation=p.sprite.animate(spriteFrames(clip.frames),{duration:1000*clip.frames/clip.fps,iterations:state==="idle"?Infinity:1,easing:"steps(1,end)"});
+    p.animation.onfinish=()=>{if(creaturePlayers.get(container)===p&&p.token===token&&state!=="idle"&&state!=="defeat")playCreatureState(container,"idle");};
+  };
+  probe.onerror=()=>{if(p.token===token&&state!=="idle")playCreatureState(container,"idle");};
+  probe.src=clip.src;
+}
+function pauseCreatureAnimations(){
+  for(const container of [playerBattleMonster,enemyBattleMonster]){
+    const p=creaturePlayers.get(container);if(!p)continue;
+    if(document.hidden||document.getElementById("battleSection").style.display==="none")p.animation?.pause();else p.animation?.play();
+  }
+}
+document.addEventListener("visibilitychange",pauseCreatureAnimations);
+
 function renderArenaMonster(container, monster) {
   container.dataset.element=getBattleType(monster);
   const info = document.createElement("p");
   info.textContent = monster.name + " • Level " + monster.level;
-  container.replaceChildren(createArtwork(monster, true), info, createTypeIdentity(monster));
+  const art=createArtwork(monster,true);
+  container.replaceChildren(art, info, createTypeIdentity(monster));
+  mountCreatureAnimation(container,monster,art);
   container.classList.remove("arena-boss","arena-boss-awakened");
   if(container===enemyBattleMonster&&currentBattle){
     const member=currentBattle.rivalSquad?.[currentBattle.activeRivalIndex];
@@ -2882,6 +2926,8 @@ function renderArenaMonster(container, monster) {
 function finishBattle(won, message) {
   if (battleFinished) return;
   battleFinished = true;
+  playCreatureState(won?playerBattleMonster:enemyBattleMonster,"victory");
+  playCreatureState(won?enemyBattleMonster:playerBattleMonster,"defeat");
   playGameSound(won?"victory":"defeat");
   if(won)gameVibrate([30,60,30]);
   attackButton.disabled = true;
