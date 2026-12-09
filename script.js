@@ -840,7 +840,16 @@ document.addEventListener("DOMContentLoaded", () => {
   function hunterPoints(){
     return uniqueDiscoveryCount()*2+collection.length*5+(missionState.lifetimeWins||0)*3+bossMedals.size*100+championshipWins*150+towerBest()*25;
   }
-  const hunterAppearanceOptions={skin:["#f5c9a5","#d99a70","#a96848","#75452f","#513125"],hair:["#38251e","#171923","#d6a64c","#a84b36","#e2e5ef"],eyes:["#513125","#3279a8","#43834c","#777080"],outfit:["#287eab","#b74c48","#43865c","#7356a8","#303746"],style:["short","spiky","long"],body:["standard","slim","athletic"],trousers:["#34435a","#24252d","#82715a","#52644c"],boots:["#252d3b","#694a36","#e0e4e9"],accessory:["none","scarf","headband","scanner"]};
+  const hunterAppearanceOptions={skin:["#f5c9a5","#d99a70","#a96848","#75452f","#513125"],hair:["#38251e","#171923","#d6a64c","#a84b36","#e2e5ef"],eyes:["#513125","#3279a8","#43834c","#777080"],outfit:["#287eab","#b74c48","#43865c","#7356a8","#303746","#d6a64c","#52644c"],style:["short","spiky","long"],body:["standard","slim","athletic"],trousers:["#34435a","#24252d","#82715a","#52644c"],boots:["#252d3b","#694a36","#e0e4e9"],accessory:["none","scarf","headband","scanner"]};
+  function hunterCosmetics(){return [
+    ["Rookie Hunter","#287eab",true,"Available immediately"],
+    ["Explorer","#43865c",uniqueDiscoveryCount()>=100,"100 discoveries"],
+    ["Veteran Hunter","#b74c48",missionState.lifetimeWins>=100,"100 battle wins"],
+    ["Elemental Hunter","#7356a8",bossMedals.size>=4,"All four regional medals"],
+    ["Champion","#d6a64c",championshipWins>=1,"Win the championship"],
+    ["Expedition Master","#52644c",(expansion.expeditionHistory?.total||0)>=50,"50 expeditions"],
+    ["Mythical Hunter","#303746",hunterRank(hunterPoints()).index>=7,"Mythical Hunter rank"]
+  ];}
   function hunterAppearance(raw){return Object.fromEntries(Object.entries(hunterAppearanceOptions).map(([k,values])=>[k,values.includes(raw?.[k])?raw[k]:values[0]]));}
   function hunterAvatar(raw){
     const a=hunterAppearance(raw),svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
@@ -885,11 +894,14 @@ document.addEventListener("DOMContentLoaded", () => {
     select.value=collection.some(m=>m.barcode===profile.favourite)?profile.favourite:"";
     const appearance=hunterAppearance(profile.appearance),creator=document.createElement("div"),preview=document.createElement("div");
     const creatorTitle=document.createElement("h3");creatorTitle.textContent="CHARACTER CREATOR";creator.append(creatorTitle,preview);
-    const refreshAvatar=()=>preview.replaceChildren(hunterAvatar(appearance));refreshAvatar();
+    let cosmetic=profile.cosmetic||"Rookie Hunter";const refreshAvatar=()=>{const selected=hunterCosmetics().find(x=>x[0]===cosmetic&&x[2]);preview.replaceChildren(hunterAvatar({...appearance,...(selected&&cosmetic!=="Rookie Hunter"?{outfit:selected[1]}:{})}));};refreshAvatar();
     for(const [key,values] of Object.entries(hunterAppearanceOptions)){const label=document.createElement("label");label.textContent=key[0].toUpperCase()+key.slice(1)+" ";const choice=document.createElement("select");choice.setAttribute("aria-label",key);values.forEach((value,i)=>{const o=document.createElement("option");o.value=value;o.textContent=["style","body","accessory"].includes(key)?value:key+" "+(i+1);choice.append(o);});choice.value=appearance[key];choice.onchange=()=>{appearance[key]=choice.value;refreshAvatar();};label.append(choice);creator.append(label);}
-    const save=document.createElement("button");save.textContent="SAVE PROFILE";save.disabled=!expansionWritable;
+    const wardrobe=document.createElement("div"),wardrobeTitle=document.createElement("h3");wardrobeTitle.textContent="UNLOCKABLE HUNTER OUTFITS";wardrobe.append(wardrobeTitle);
+    hunterCosmetics().forEach(([title,color,unlocked,requirement])=>{const button=document.createElement("button");button.textContent=(unlocked?"":"🔒 ")+title+" • "+requirement;button.disabled=!unlocked;button.onclick=()=>{cosmetic=title;refreshAvatar();};wardrobe.append(button);});
+    creator.append(wardrobe);
+        const save=document.createElement("button");save.textContent="SAVE PROFILE";save.disabled=!expansionWritable;
     const status=document.createElement("p");status.setAttribute("role","status");
-    save.onclick=()=>{const value=name.value.trim().slice(0,24);if(!value){status.textContent="Enter a hunter name.";return;}const favourite=collection.some(m=>m.barcode===select.value)?select.value:"";if(saveExpansion({...expansion,profile:{...profile,name:value,favourite,appearance:hunterAppearance(appearance)}})){document.getElementById("hunterWelcome")?.remove();renderHunterProfile();}else status.textContent="Profile could not be saved.";};
+    save.onclick=()=>{const value=name.value.trim().slice(0,24);if(!value){status.textContent="Enter a hunter name.";return;}const favourite=collection.some(m=>m.barcode===select.value)?select.value:"";if(saveExpansion({...expansion,profile:{...profile,name:value,favourite,appearance:hunterAppearance(appearance),cosmetic}})){document.getElementById("hunterWelcome")?.remove();renderHunterProfile();}else status.textContent="Profile could not be saved.";};
     card.append(title,rankText,name,select,creator,save,status);const scienceTitle=researchTitle();if(scienceTitle){const p=document.createElement("p");p.textContent="🔬 "+scienceTitle;card.append(p);}root.append(card);
     const favourite=collection.find(m=>m.barcode===profile.favourite);
     if(favourite){const f=document.createElement("article");f.className="inventory-card";const label=document.createElement("h3");label.textContent="FAVOURITE • "+favourite.name;f.append(label,createArtwork(favourite,true));root.append(f);}
