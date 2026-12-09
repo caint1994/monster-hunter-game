@@ -108,3 +108,35 @@ test("egg requires 25 additional discoveries and hatches once after successful s
  assert.equal(c.collection.length,1);assert.equal(c.collection[0].barcode,c.id);
  assert.ok(["Rare","Epic","Legendary"].includes(c.collection[0].rarity));assert.equal(c.evolutionQueue.length,1);
 });
+
+test("mastery credits only participants, promotes at threshold and rolls back failed saves",()=>{
+ const c=vm.createContext({collection:[{barcode:"a",name:"A",masteryWins:4},{barcode:"b",name:"B"},{barcode:"c",name:"C",masteryWins:8}],currentBattle:{masteryParticipants:new Set(["a","b"])},gameStorage:{setItem(){}}});
+ const start=source.indexOf("const masteryRanks="),end=source.indexOf("function upgradeOldMonster",start);
+ vm.runInContext(source.slice(start,end),c);
+ assert.match(c.awardMastery(),/Bronze/);
+ assert.equal(c.collection[0].masteryWins,5);assert.equal(c.collection[1].masteryWins,1);assert.equal(c.collection[2].masteryWins,8);
+ c.gameStorage.setItem=()=>{throw Error("quota");};assert.match(c.awardMastery(),/could not be saved/);
+ assert.equal(c.collection[0].masteryWins,5);assert.equal(c.collection[1].masteryWins,1);
+});
+test("scan streak requires three discoveries per day, increments once and resets after gap",()=>{
+ let day="2026-12-01";
+ const c=vm.createContext({missionState:{scans:0},missionDate:()=>day,refreshMissionDay:()=>{},saveMissions:next=>{c.missionState=next;}});
+ vm.runInContext(fn("missionEvent","function renderMissions"),c);
+ c.missionEvent("scans");c.missionEvent("scans");assert.equal(c.missionState.scanStreak,undefined);
+ c.missionEvent("scans");c.missionEvent("scans");assert.equal(c.missionState.scanStreak,1);
+ day="2026-12-02";c.missionState.scans=0;for(let i=0;i<3;i++)c.missionEvent("scans");assert.equal(c.missionState.scanStreak,2);
+ day="2026-12-04";c.missionState.scans=0;for(let i=0;i<3;i++)c.missionEvent("scans");assert.equal(c.missionState.scanStreak,1);assert.equal(c.missionState.bestScanStreak,2);
+});
+test("expedition reward requires sufficient discoveries, refunds failed saves and cannot be claimed twice",()=>{
+ let count=14,celebrations=0;
+ const active={barcode:"a",baseline:10,route:0};
+ const c=vm.createContext({active,expansion:{expedition:active},route:{scans:5,item:"potion",amount:2,name:"Coastal Search"},inventory:{potion:0},inventoryWritable:true,expansionWritable:true,inventoryKey:"inventory",gameStorage:{setItem(){}},uniqueDiscoveryCount:()=>count,alert:()=>{},root:{},renderExpeditions:()=>{},rewardCelebration:()=>{celebrations++;},itemCatalog:{potion:{name:"Potion",emoji:"P"}}});
+ vm.runInContext(fn("expeditionActive","function renderExpeditions"),c);
+ const start=source.indexOf("claim.onclick=()=>{",source.indexOf("function renderExpeditions")),end=source.indexOf("};card.append(claim);",start);
+ assert.ok(start>=0&&end>start);
+ const claim=vm.runInContext("("+source.slice(start+"claim.onclick=".length,end+1)+")",c);
+ c.saveExpansion=()=>false;claim();assert.equal(c.inventory.potion,0);
+ count=15;claim();assert.equal(c.inventory.potion,0);assert.equal(celebrations,0);
+ c.saveExpansion=next=>{c.expansion=next;return true;};claim();claim();
+ assert.equal(c.inventory.potion,2);assert.equal(c.expeditionActive(),null);assert.equal(celebrations,1);
+});
