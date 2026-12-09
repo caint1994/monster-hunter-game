@@ -692,12 +692,27 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     saveMissions(next);
   }
+  function hunterRank(points){
+    const ranks=[[0,"Rookie Hunter"],[100,"Scout"],[300,"Tracker"],[750,"Veteran Hunter"],[1500,"Elite Hunter"],[3000,"Master Hunter"],[6000,"Grandmaster"],[12000,"Mythical Hunter"]];
+    const index=ranks.reduce((best,r,i)=>points>=r[0]?i:best,0);
+    return {index,title:ranks[index][1],minimum:ranks[index][0],next:ranks[index+1]?.[0]??null};
+  }
+  function hunterPoints(){
+    return uniqueDiscoveryCount()*2+collection.length*5+(missionState.lifetimeWins||0)*3+bossMedals.size*100+championshipWins*150+towerBest()*25;
+  }
   function renderMissions(message="") {
     refreshMissionDay();
     const root=document.getElementById("missionsList");
     if(!root) return;
     root.replaceChildren();
     document.getElementById("missionsStatus").textContent=message || (!missionsWritable ? "Mission storage unavailable." : "Daily missions reset at local midnight. Claim rewards before reset.");
+    const points=hunterPoints(),rank=hunterRank(points);
+    const rankCard=document.createElement("article");rankCard.className="inventory-card";
+    const rankTitle=document.createElement("h2");rankTitle.textContent="HUNTER RANK "+["I","II","III","IV","V","VI","VII","VIII"][rank.index]+" • "+rank.title;
+    const rankInfo=document.createElement("p");rankInfo.textContent=points+" Hunter Points • "+(rank.next===null?"Maximum rank":(rank.next-points)+" to next rank");
+    rankCard.append(rankTitle,rankInfo);
+    if(rank.next!==null){const bar=document.createElement("progress");bar.max=rank.next-rank.minimum;bar.value=points-rank.minimum;bar.style.width="100%";rankCard.append(bar);}
+    root.append(rankCard);
     const today=missionDate();
     const prev=new Date(today+"T12:00:00");prev.setDate(prev.getDate()-1);
     const yesterday=prev.getFullYear()+"-"+String(prev.getMonth()+1).padStart(2,"0")+"-"+String(prev.getDate()).padStart(2,"0");
