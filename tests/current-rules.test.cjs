@@ -77,3 +77,34 @@ test("crafting charges crystals once, refuses insufficient funds and refunds fai
  assert.equal(c.inventory.crystal,6);assert.equal(c.expansion.claims.g.tier,1);
  c.expansion.claims.g.tier=4;c.upgradeGear("g");assert.equal(c.inventory.crystal,6);
 });
+
+function handler(name,ctx){
+ const start=source.indexOf(name+".onclick=()=>{");
+ assert.ok(start>=0);
+ const end=source.indexOf("\n      };",start);
+ assert.ok(end>start);
+ return vm.runInContext("("+source.slice(start+name.length+9,end+8).trim()+")",ctx);
+}
+function hatchContext(){
+ const c=vm.createContext({collection:[],evolutionQueue:[],code:"9900000000000",id:"EGG-9900000000000",r:{baseline:1},count:49,f:{id:"mythfire"},ordinaryFamilies:[{id:"fire"}],uniqueDiscoveryCount:()=>25,updateMonsterForm:()=>{},gameStorage:{setItem(){}},alert:()=>{},rememberBestiaryProgress:()=>{},renderCollection:()=>{},renderExpansionInventory:()=>{},showNextEvolution:()=>{}});
+ vm.runInContext(fn("rewardHash","function discoveryHash"),c);
+ return c;
+}
+test("mythical awakening requires 50 essence and cannot duplicate or celebrate failed saves",()=>{
+ const c=hatchContext();c.code="MYTHICAL-mythfire";
+ const unlock=handler("unlock",c);
+ unlock();assert.equal(c.collection.length,0);
+ c.count=50;c.gameStorage.setItem=()=>{throw Error("quota");};
+ unlock();assert.equal(c.collection.length,0);assert.equal(c.evolutionQueue.length,0);
+ c.gameStorage.setItem=()=>{};unlock();unlock();
+ assert.equal(c.collection.length,1);assert.equal(c.collection[0].rarity,"Mythical");assert.equal(c.evolutionQueue.length,1);
+});
+test("egg requires 25 additional discoveries and hatches once after successful save",()=>{
+ const c=hatchContext(),hatch=handler("hatch",c);
+ hatch();assert.equal(c.collection.length,0);
+ c.uniqueDiscoveryCount=()=>26;c.gameStorage.setItem=()=>{throw Error("quota");};
+ hatch();assert.equal(c.collection.length,0);assert.equal(c.evolutionQueue.length,0);
+ c.gameStorage.setItem=()=>{};hatch();hatch();
+ assert.equal(c.collection.length,1);assert.equal(c.collection[0].barcode,c.id);
+ assert.ok(["Rare","Epic","Legendary"].includes(c.collection[0].rarity));assert.equal(c.evolutionQueue.length,1);
+});
