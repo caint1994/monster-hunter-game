@@ -1554,6 +1554,23 @@ document.addEventListener("DOMContentLoaded", () => {
       crop.appendChild(image);wrapper.appendChild(crop);return wrapper;
     }
 
+    const electricIndex=["Voltbit","Sparkstrike","Thundermaw","Zephylet","Gustrel","Tempestalon","Rivetick","Gearmantis","Steelarchon","Orblet","Nebuloom","Astralume"].indexOf(monster.name);
+    if(electricIndex!==-1){
+      const xs=[0,370,800,1408],ys=[0,270,530,765,1056];
+      const col=electricIndex%3,row=Math.floor(electricIndex/3);
+      const w=xs[col+1]-xs[col],h=ys[row+1]-ys[row];
+      const crop=document.createElement("div");
+      crop.style.position="relative";crop.style.overflow="hidden";
+      crop.style.width="100%";crop.style.maxWidth=large?"260px":"140px";
+      crop.style.aspectRatio=w+"/"+h;
+      const image=document.createElement("img");image.src="artwork/electric-monsters.png";image.alt=monster.name;
+      image.style.position="absolute";image.style.maxWidth="none";image.style.maxHeight="none";
+      image.style.width=(1408/w*100)+"%";image.style.height=(1056/h*100)+"%";
+      image.style.left=(-xs[col]/w*100)+"%";image.style.top=(-ys[row]/h*100)+"%";
+      image.loading=large?"eager":"lazy";image.onerror=()=>crop.replaceWith(fallback);
+      crop.appendChild(image);wrapper.appendChild(crop);return wrapper;
+    }
+
     const originalFile = originalArtwork[monster.name];
     if (originalFile) {
       const image = document.createElement("img");
