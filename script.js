@@ -1451,13 +1451,7 @@ document.addEventListener("DOMContentLoaded", () => {
             try{gameStorage.setItem(inventoryKey,JSON.stringify({...inventory,[route.item]:before}));inventory[route.item]=before;}catch(e){inventoryWritable=false;alert("Reward recovery failed. Keep your backup.");}
           }
           renderExpeditions(root);
-    let tower=root.querySelector("#towerPanel");
-    if(!tower){tower=document.createElement("article");tower.id="towerPanel";tower.className="adventure-card";root.appendChild(tower);}
-    tower.replaceChildren();
-    const heading=document.createElement("h3");heading.textContent="ENDLESS BATTLE TOWER";tower.appendChild(heading);
-    const info=document.createElement("p");info.textContent=championshipWins>0?"Highest floor: "+towerBest()+" • Next floor: "+(towerBest()+1)+" • Boss every five floors":"Win the Championship to unlock.";tower.appendChild(info);
-    const enter=document.createElement("button");enter.textContent="CHALLENGE NEXT FLOOR";enter.disabled=!championshipWins||!expansionWritable||!!pendingWildEncounter;
-    enter.onclick=()=>{if(!championshipWins||!expansionWritable||pendingWildEncounter)return;towerSelected=true;championshipSelected=false;selectedRegion=null;rivalModeSelected=false;window.showSection("battleSection");};tower.appendChild(enter);
+
           if(!expeditionActive())rewardCelebration("EXPEDITION COMPLETE!", "+"+route.amount+" "+itemCatalog[route.item].name,2,itemCatalog[route.item].emoji,route.name);
         };card.append(claim);
         const cancel=document.createElement("button");cancel.textContent="RECALL WITHOUT REWARD";cancel.onclick=()=>{if(expeditionActive()===active&&confirm("Recall monster and lose expedition progress?")){saveExpansion({...expansion,expedition:null});renderExpeditions(root);}};card.append(cancel);
@@ -1476,6 +1470,13 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!root) return;
     renderChampionship();
     renderExpeditions(root);
+    let tower=root.querySelector("#towerPanel");
+    if(!tower){tower=document.createElement("article");tower.id="towerPanel";tower.className="adventure-card";root.appendChild(tower);}
+    tower.replaceChildren();
+    const heading=document.createElement("h3");heading.textContent="ENDLESS BATTLE TOWER";tower.appendChild(heading);
+    const info=document.createElement("p");info.textContent=championshipWins>0?"Highest floor: "+towerBest()+" • Next floor: "+(towerBest()+1)+" • Boss every five floors":"Win the Championship to unlock.";tower.appendChild(info);
+    const enter=document.createElement("button");enter.textContent="CHALLENGE NEXT FLOOR";enter.disabled=!championshipWins||!expansionWritable||!!pendingWildEncounter;
+    enter.onclick=()=>{if(!championshipWins||!expansionWritable||pendingWildEncounter)return;towerSelected=true;championshipSelected=false;selectedRegion=null;rivalModeSelected=false;window.showSection("battleSection");};tower.appendChild(enter);
     const list = root.querySelector(".adventure-regions");
     list.replaceChildren();
     root.querySelector(".adventure-progress").textContent = regionWritable
