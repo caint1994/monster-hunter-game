@@ -1322,7 +1322,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (roll < 50) return {kind: "monster"};
     if (roll < 65) return expansionReward(barcode);
     if (roll < 80) {
-      if(Math.floor(hash/100)%50===49)return {kind:"item",items:{["stat_"+statCrystalKeys[Math.floor(hash/500)%6]]:1}};
+      if(Math.floor(hash/100)%50===49)return {kind:"item",items:{["stat_"+statCrystalKeys[Math.floor(hash/5000)%6]]:1}};
       return {kind: "item", items: {[["potion", "battery", "shield", "training"][Math.floor(hash / 100) % 4]]: 1}};
     }
     if (roll < 85) return {kind: "material", items: {crystal: 1}};
@@ -1733,6 +1733,39 @@ document.addEventListener("DOMContentLoaded", () => {
     if(item){try{gameStorage.setItem(inventoryKey,JSON.stringify({...inventory,[item]:inventory[item]+1}));inventory[item]++;}catch(e){inventoryWritable=false;alert("Crystal refund failed. Keep your backup.");}}
     return false;
   }
+  function startStatChallenge(monster,key){
+    const panel=document.getElementById("trainingCentreContent");
+    if(!panel||!collection.includes(monster)||!collectionWritable)return;
+    const allocation=trainingAllocation(monster),points=allocation[key];
+    if(points>=10||Object.values(allocation).reduce((a,b)=>a+b,0)>=Math.min(30,Math.floor(monster.level/3)))return;
+    panel.replaceChildren();
+    const heading=document.createElement("h3");heading.textContent="TRAINING CHALLENGE";
+    const prompt=document.createElement("p"),controls=document.createElement("div"),cancel=document.createElement("button");
+    cancel.textContent="CANCEL";cancel.onclick=()=>{finished=true;renderTrainingCentre();};
+    panel.append(heading,prompt,controls,cancel);
+    let finished=false,round=0;
+    const rounds=points<3?3:points<6?4:points<9?5:7;
+    const symbols=["▲","●","■","◆","★","✚"];
+    function finish(success){
+      if(finished)return;finished=true;
+      const saved=success&&completeStatPractice(monster,key);
+      renderCollection();renderTrainingCentre();
+      const notice=document.createElement("p");notice.textContent=saved?"Challenge completed! Training progress saved.":success?"Progress could not be saved.":"Challenge failed. Try again.";
+      panel.prepend(notice);
+    }
+    function next(){
+      if(finished)return;
+      controls.replaceChildren();
+      const target=Math.floor(Math.random()*symbols.length);
+      prompt.textContent="Round "+(round+1)+"/"+rounds+" • Match "+symbols[target];
+      const start=Date.now(),limit=points<3?2500:points<6?2000:points<9?1500:1000;
+      const order=symbols.map((_,i)=>i);
+      for(let i=order.length-1;i>0;i--){const n=Math.floor(Math.random()*(i+1));[order[i],order[n]]=[order[n],order[i]];}
+      let answered=false;
+      for(const i of order){const b=document.createElement("button");b.textContent=symbols[i];b.setAttribute("aria-label","Choose "+symbols[i]);b.onclick=()=>{if(finished||answered)return;answered=true;if(i!==target||Date.now()-start>limit){finish(false);return;}round++;if(round>=rounds)finish(true);else next();};controls.append(b);}
+    }
+    next();
+  }
   function renderTrainingCentre(){
     const panel=document.getElementById("trainingCentreContent");if(!panel)return;
     panel.replaceChildren();
@@ -1758,7 +1791,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const progress=Number.isInteger(monster.statPractice?.[key])?Math.max(0,Math.min(required-1,monster.statPractice[key])):0;
       button.textContent=label+" +"+allocation[key]+"% / 10% • SESSION "+progress+"/"+required;
       button.disabled=spent>=budget||allocation[key]>=10||!collectionWritable;
-      button.addEventListener("click",()=>{if(completeStatPractice(monster,key)){renderCollection();renderTrainingCentre();}});
+      button.addEventListener("click",()=>startStatChallenge(monster,key));
       const id="stat_"+key;
       const crystal=document.createElement("button");
       crystal.textContent="USE "+itemCatalog[id].name+" • OWNED "+inventory[id];
