@@ -133,7 +133,9 @@ test("expedition reward requires sufficient discoveries, refunds failed saves an
  let count=14,celebrations=0;
  const active={barcode:"a",baseline:10,route:0};
  const c=vm.createContext({active,expansion:{expedition:active},route:{scans:5,item:"potion",amount:2,name:"Coastal Search"},inventory:{potion:0},inventoryWritable:true,expansionWritable:true,inventoryKey:"inventory",gameStorage:{setItem(){}},uniqueDiscoveryCount:()=>count,alert:()=>{},root:{},renderExpeditions:()=>{},rewardCelebration:()=>{celebrations++;},itemCatalog:{potion:{name:"Potion",emoji:"P"}}});
- vm.runInContext(fn("expeditionActive","function renderExpeditions"),c);
+ vm.runInContext(fn("expeditionRequired","function renderExpeditions"),c);
+ c.required=c.expeditionRequired(c.route,active);
+ assert.equal(c.required,5);assert.equal(c.expeditionRequired(c.route,{specialised:true}),4);
  const start=source.indexOf("claim.onclick=()=>{",source.indexOf("function renderExpeditions")),end=source.indexOf("};card.append(claim);",start);
  assert.ok(start>=0&&end>start);
  const claim=vm.runInContext("("+source.slice(start+"claim.onclick=".length,end+1)+")",c);
