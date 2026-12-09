@@ -74,6 +74,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (document.getElementById("missionsSection")) sections.push("missionsSection");
     if (document.getElementById("profileSection")) sections.push("profileSection");
     if (document.getElementById("researchSection")) sections.push("researchSection");
+    if (document.getElementById("breedingSection")) sections.push("breedingSection");
     document.querySelectorAll(".main-navigation button").forEach(button=>{const active=button.dataset.section===sectionId;button.setAttribute("aria-current",active?"page":"false");});
     sections.forEach(id => {
       document.getElementById(id).style.display =
@@ -85,6 +86,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (sectionId === "missionsSection") renderMissions();
     if (sectionId === "profileSection") renderHunterProfile();
     if (sectionId === "researchSection") renderResearch();
+    if (sectionId === "breedingSection") renderBreeding();
     if (sectionId === "marketplaceSection") renderMarketplace();
     if (sectionId === "adventureSection") renderAdventure();
     if (sectionId === "bestiarySection") renderBestiary();
@@ -933,10 +935,48 @@ document.addEventListener("DOMContentLoaded", () => {
     ["Ancient History","🏺",[["Discover 3 relic fragments or keys",3,"relics"],["Discover 8 relic fragments or keys",8,"relics"],["Win the Grand Championship",1,"champion"]]]
   ];
   const researchIDs=researchBranches.flatMap((b,i)=>b[2].map((_,j)=>i+":"+j));
+  function breedingEligible(m){return m.level>=25&&ordinaryFamilies.some(f=>f.id===m.familyId);}
+  function renderBreeding(){
+    const root=document.getElementById("breedingList");if(!root)return;root.replaceChildren();
+    const card=document.createElement("article");card.className="inventory-card";root.append(card);
+    const egg=expansion.breeding;
+    const status=document.createElement("p");status.setAttribute("role","status");
+    if(egg&&!collection.some(m=>m.barcode===egg.id)){
+      const progress=Math.max(0,Math.min(25,uniqueDiscoveryCount()-egg.baseline));
+      const label=document.createElement("h3");label.textContent="🥚 Breeding egg • "+progress+"/25 discoveries";
+      const bar=document.createElement("progress");bar.max=25;bar.value=progress;bar.setAttribute("aria-label","Incubation progress");
+      const hatch=document.createElement("button");hatch.textContent="HATCH EGG";hatch.disabled=progress<25;
+      hatch.onclick=()=>{
+        if(expansion.breeding?.id!==egg.id||collection.some(m=>m.barcode===egg.id)||uniqueDiscoveryCount()-egg.baseline<25)return;
+        const m={barcode:egg.id,familyId:egg.family,rarity:egg.rarity,level:1,xp:0,attack:egg.attack,defence:egg.defence,masteryWins:0};
+        updateMonsterForm(m);collection.push(m);if(!saveCollection()){collection.pop();status.textContent="Could not save hatch. Try again.";return;}
+        rememberBestiaryProgress();renderCollection();renderBreeding();rewardCelebration("BREEDING EGG HATCHED!",m.name,2,"🥚");
+      };card.append(label,bar,hatch,status);return;
+    }
+    const eligible=collection.filter(breedingEligible);
+    const first=document.createElement("select"),second=document.createElement("select");
+    first.setAttribute("aria-label","First parent");second.setAttribute("aria-label","Second parent");
+    function fill(select,list){select.replaceChildren();const blank=document.createElement("option");blank.value="";blank.textContent="Select parent";select.append(blank);list.forEach(m=>{const o=document.createElement("option");o.value=m.barcode;o.textContent=m.name+" • Lv "+m.level+" • "+m.rarity;select.append(o);});}
+    fill(first,eligible);fill(second,[]);
+    const start=document.createElement("button");start.textContent="CREATE BREEDING EGG";start.disabled=true;
+    first.onchange=()=>{const a=eligible.find(m=>m.barcode===first.value);fill(second,a?eligible.filter(m=>m!==a&&getBattleType(m)===getBattleType(a)):[]);start.disabled=true;};
+    second.onchange=()=>{start.disabled=!second.value;};
+    start.onclick=()=>{
+      if(expansion.breeding&&!collection.some(m=>m.barcode===expansion.breeding.id))return;
+      const a=collection.find(m=>m.barcode===first.value),b=collection.find(m=>m.barcode===second.value);
+      if(!a||!b||a===b||!breedingEligible(a)||!breedingEligible(b)||getBattleType(a)!==getBattleType(b))return;
+      const baseline=uniqueDiscoveryCount(),id="BREED-"+Date.now()+"-"+Math.floor(Math.random()*1000000);
+      const hash=discoveryHash(id),rarities=["Common","Uncommon","Rare","Epic","Legendary"],ceiling=Math.max(rarities.indexOf(a.rarity),rarities.indexOf(b.rarity));
+      const roll=hash%100,rank=roll<55?0:roll<85?1:roll<97?2:roll<100?3:4;
+      const next={id,baseline,family:(hash%2?a:b).familyId,rarity:rarities[Math.min(ceiling,rank)],attack:10+hash%15,defence:10+Math.floor(hash/15)%15};
+      if(!saveExpansion({...expansion,breeding:next})){status.textContent="Could not save egg.";return;}renderBreeding();
+    };
+    card.append(first,second,start,status);if(eligible.length<2)status.textContent="Raise at least two non-mythical monsters to level 25.";
+  }
   function researchMetrics(){
     const claims=Object.values(expansion.claims);
     const gear=claims.filter(r=>r.kind==="equipment");
-    return {scans:new Set([...rewardLedger,...Object.keys(expansion.claims),...collection.map(m=>m.barcode)]).size,
+    return {scans:uniqueDiscoveryCount(),
       regions:regionClears,habitats:["fire","water","earth","electric"].reduce((n,t)=>n+habitatLevel(t)-1,0),
       forms:visibleBestiaryForms().size,level:collection.reduce((n,m)=>Math.max(n,m.level),0),
       families:new Set(collection.map(m=>m.familyId)).size,types:new Set(collection.map(getBattleType)).size,
@@ -3700,6 +3740,7 @@ restoreInput.addEventListener("change", async () => {
     if(ex.habitats!==undefined&&(!obj(ex.habitats)||Object.entries(ex.habitats).some(([k,v])=>!["fire","water","earth","electric"].includes(k)||!nat(v)||v<1||v>5)))throw Error("Invalid sanctuary levels");
     if(ex.towerBest!==undefined&&!nat(ex.towerBest))throw Error("Invalid tower record");
     if(ex.research!==undefined&&(!strings(ex.research)||new Set(ex.research).size!==ex.research.length||ex.research.some(id=>!researchIDs.includes(id))))throw Error("Invalid research progress");
+    if(ex.breeding!=null&&(!obj(ex.breeding)||typeof ex.breeding.id!=="string"||!/^BREED-\d+-\d+$/.test(ex.breeding.id)||!nat(ex.breeding.baseline)||!ordinaryFamilies.some(f=>f.id===ex.breeding.family)||!["Common","Uncommon","Rare","Epic"].includes(ex.breeding.rarity)||!nat(ex.breeding.attack)||ex.breeding.attack<10||ex.breeding.attack>24||!nat(ex.breeding.defence)||ex.breeding.defence<10||ex.breeding.defence>24))throw Error("Invalid breeding egg");
     const owned=new Map(restoredCollection.map(m=>[m.barcode,m]));
     if(ex.profile!==undefined&&(!obj(ex.profile)||typeof ex.profile.name!=="string"||!ex.profile.name.trim()||ex.profile.name.length>24||typeof ex.profile.favourite!=="string"||(ex.profile.favourite!==""&&!owned.has(ex.profile.favourite))))throw Error("Invalid hunter profile");
     if(ex.expedition!=null&&(!obj(ex.expedition)||!nat(ex.expedition.route)||ex.expedition.route>=expeditionRoutes.length||!nat(ex.expedition.baseline)||!owned.has(ex.expedition.barcode)))throw Error("Invalid expedition data");
