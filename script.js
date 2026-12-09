@@ -543,7 +543,7 @@ document.addEventListener("DOMContentLoaded", () => {
     battery: { name: "SIGNAL BATTERY", emoji: "🔋", description: "Gain 35 Signal Charge in battle", battle: true },
     shield: { name: "SHIELD CAPSULE", emoji: "🛡️", description: "Reduce the next hit by 75% in battle", battle: true },
     training: { name: "TRAINING CRYSTAL", emoji: "💎", description: "Give a monster +60 XP", battle: false },
-    crystal: { name: "RARE CRYSTAL", emoji: "🔮", description: "A crafting material for future upgrades", battle: false, material: true }
+    crystal: { name: "RARE CRYSTAL", emoji: "🔮", description: "Upgrade scanned equipment at the crafting workshop", battle: false, material: true }
   };
   const itemIDs = Object.keys(itemCatalog);
   const inventory = Object.fromEntries(itemIDs.map(id => [id, 0]));
@@ -773,6 +773,23 @@ document.addEventListener("DOMContentLoaded", () => {
     if(!expansionWritable)return false;
     try{gameStorage.setItem(expansionKey,JSON.stringify(next));expansion=next;return true;}catch(e){console.error(e);return false;}
   }
+  const gearUpgradeCosts=[3,6,12,24];
+  function upgradeGear(code){
+    const gear=expansion.claims[code];
+    if(!inventoryWritable||!expansionWritable||!gear||gear.kind!=="equipment"||!Number.isInteger(gear.tier)||gear.tier<0||gear.tier>=4)return;
+    const cost=gearUpgradeCosts[gear.tier];
+    if(inventory.crystal<cost)return;
+    if(!confirm("Upgrade "+gearNames[gear.gear]+" to "+gearRarities[gear.tier+1]+" for "+cost+" Rare Crystals?"))return;
+    const before=inventory.crystal;
+    try{gameStorage.setItem(inventoryKey,JSON.stringify({...inventory,crystal:before-cost}));}
+    catch(e){alert("Upgrade failed: crystals could not be saved.");return;}
+    inventory.crystal=before-cost;
+    if(!saveExpansion({...expansion,claims:{...expansion.claims,[code]:{...gear,tier:gear.tier+1}}})){
+      try{gameStorage.setItem(inventoryKey,JSON.stringify({...inventory,crystal:before}));inventory.crystal=before;alert("Upgrade failed. Crystals refunded.");}
+      catch(e){inventoryWritable=false;alert("Upgrade interrupted. Crystal refund could not be saved. Keep your backup.");}
+    }
+    renderInventory();
+  }
   function geneticTrait(monster){
     if(!monster||!/^\d{13}$|^EGG-\d{13}$/.test(monster.barcode||""))return null;
     const hash=rewardHash(monster.barcode+"genes");
@@ -917,6 +934,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     if(inventoryCategory==="equipment"){
     const heading=document.createElement("h2");heading.textContent="SCAN EQUIPMENT";root.append(heading);
+    const craftingInfo=document.createElement("p");craftingInfo.textContent="🔮 Rare Crystals: "+inventory.crystal+" • Upgrade scanned gear to improve its bonus.";root.append(craftingInfo);
     const entries=Object.entries(expansion.claims).filter(([code,r])=>r.kind==="equipment").sort((a,b)=>b[1].tier-a[1].tier||a[1].gear.localeCompare(b[1].gear));
     if(!entries.length){const p=document.createElement("p");p.textContent="Scan new barcodes to discover equipment.";root.append(p);}
     entries.forEach(([code,r])=>{
@@ -935,7 +953,12 @@ document.addEventListener("DOMContentLoaded", () => {
         if(!saveExpansion({...expansion,equipped}))alert("Could not save equipment.");
         renderExpansionInventory();
       };
-      card.append(title,detail,select);root.append(card);
+      const upgrade=document.createElement("button");
+      const cost=gearUpgradeCosts[r.tier];
+      upgrade.textContent=r.tier===4?"MAXIMUM RARITY":"UPGRADE → "+gearRarities[r.tier+1]+" • "+cost+" 💎";
+      upgrade.disabled=r.tier>=4||!inventoryWritable||!expansionWritable||inventory.crystal<cost;
+      upgrade.onclick=()=>upgradeGear(code);
+      card.append(title,detail,select,upgrade);root.append(card);
     });
     }
   }
