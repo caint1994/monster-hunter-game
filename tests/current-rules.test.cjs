@@ -297,3 +297,7 @@ test("premium appearance persistence revalidates ownership and handles corrupt s
  fail=true;const previous=raw;assert.equal(c.persistPremiumSelections({},new Map()),false);assert.equal(raw,previous);
  raw="{broken";c.loadPremiumSelections();assert.equal(Object.keys(c.hunterSelection).length,0);assert.equal(c.monsterSelections.size,0);
 });
+
+test("normal barcode rewards never grant premium or legacy skins",()=>{
+ for(let i=0;i<50000;i++){const r=ctx.rewardForBarcode(barcode(i));assert.notEqual(r.kind,"skin");assert.notEqual(r.kind,"premium");}
+});
