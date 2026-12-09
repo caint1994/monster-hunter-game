@@ -532,16 +532,16 @@ document.addEventListener("DOMContentLoaded", () => {
     const values=speciesBaseStats[getFamily(monster).id][getStage(monster.level)];
     return Object.fromEntries(["hp","attack","defence","specialAttack","specialDefence","speed"].map((key,i)=>[key,values[i]]));
   }
-  // V111: derived preview stats; legacy combat and saves remain authoritative.
+  // V113: scaled species stats preview; legacy combat and saves remain authoritative.
   function monsterStats(monster) {
-    const level=Math.max(1,Math.min(100,Number(monster.level)||1));
-    const attack=Math.max(1,Math.round(Number(monster.attack)||1));
-    const defence=Math.max(1,Math.round(Number(monster.defence)||1));
-    const role=getRole(monster);
-    return {hp:getMaxHP(monster),attack,defence,
-      specialAttack:Math.max(1,Math.round(attack*(role==="support"?1.15:role==="tank"?.85:1))),
-      specialDefence:Math.max(1,Math.round(defence*(role==="tank"?1.15:1))),
-      speed:Math.round((15+level*2)*(role==="attacker"?1.15:role==="tank"?.85:1))};
+    const level=Math.max(1,Math.min(100,Math.floor(Number(monster.level)||1)));
+    const base=getSpeciesBaseStats(monster);
+    const rarity=({Common:1,Uncommon:1.04,Rare:1.08,Epic:1.12,Legendary:1.16,Mythical:1.20})[monster.rarity]||1;
+    const result={};
+    for(const [key,value] of Object.entries(base)){
+      result[key]=Math.max(1,Math.floor((value*(0.25+level/50)+(key==="hp"?20+level:5))*rarity));
+    }
+    return result;
   }
 
   function updateMonsterForm(monster) {
@@ -1708,7 +1708,7 @@ document.addEventListener("DOMContentLoaded", () => {
     for(const [label,key] of [["HP","hp"],["ATK","attack"],["DEF","defence"],["SP.ATK","specialAttack"],["SP.DEF","specialDefence"],["SPD","speed"]]){
       const line=document.createElement("p");line.textContent=label+" "+statValues[key];statPanel.append(line);
     }
-    const statNote=document.createElement("small");statNote.textContent="Special stats and speed are previews; current combat rules remain active.";statPanel.append(statNote);
+    const statNote=document.createElement("small");statNote.textContent="All six scaled stats are previews; current combat rules remain active.";statPanel.append(statNote);
     const base=getSpeciesBaseStats(monster);const baseNote=document.createElement("p");baseNote.textContent="Species base stats (HP / ATK / DEF / SP.ATK / SP.DEF / SPD): "+Object.values(base).join(" / ");statPanel.append(baseNote);
 
     const barcode = document.createElement("p");
