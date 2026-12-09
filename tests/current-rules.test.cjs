@@ -140,3 +140,33 @@ test("expedition reward requires sufficient discoveries, refunds failed saves an
  c.saveExpansion=next=>{c.expansion=next;return true;};claim();claim();
  assert.equal(c.inventory.potion,2);assert.equal(c.expeditionActive(),null);assert.equal(celebrations,1);
 });
+
+test("sound is silent when disabled or suspended and releases audio nodes after playback",()=>{
+ let started=0,stopped=0,disconnected=0;const nodes=[];
+ const param={setValueAtTime(){},exponentialRampToValueAtTime(){}};
+ const audioContext={state:"running",currentTime:0,destination:{},createOscillator(){const n={frequency:param,connect(){},start(){started++;},stop(){stopped++;},disconnect(){disconnected++;}};nodes.push(n);return n;},createGain(){return {gain:param,connect(){},disconnect(){disconnected++;}};}};
+ const c=vm.createContext({soundEnabled:false,audioContext,soundPatterns:{scan:[[880,.07,0],[1175,.08,.08]]}});
+ const start=source.indexOf("function playGameSound("),end=source.indexOf("\n  renderSoundSetting();",start);
+ vm.runInContext(source.slice(start,end),c);
+ c.playGameSound("scan");assert.equal(started,0);
+ c.soundEnabled=true;audioContext.state="suspended";c.playGameSound("scan");assert.equal(started,0);
+ audioContext.state="running";c.playGameSound("scan");assert.equal(started,2);assert.equal(stopped,2);
+ nodes.forEach(n=>n.onended());assert.equal(disconnected,4);
+});
+test("sound toggle accurately exposes enabled state",()=>{
+ const attrs={};const c=vm.createContext({soundEnabled:false,soundButton:{setAttribute(k,v){attrs[k]=v;}}});
+ vm.runInContext(fn("renderSoundSetting","function unlockAudio"),c);
+ c.renderSoundSetting();assert.match(c.soundButton.textContent,/OFF/);assert.equal(attrs["aria-pressed"],"false");
+ c.soundEnabled=true;c.renderSoundSetting();assert.match(c.soundButton.textContent,/ON/);assert.equal(attrs["aria-pressed"],"true");
+});
+test("evolution celebrations queue and dismiss exactly once",()=>{
+ function node(){return {children:[],isConnected:true,style:{setProperty(){}},classList:{add(){}},append(...x){this.children.push(...x);},setAttribute(){},addEventListener(k,v){this[k]=v;},remove(){this.isConnected=false;},showModal(){},focus(){}};}
+ const body=node(),sounds=[];
+ const c=vm.createContext({document:{body,createElement:node},evolutionShowing:false,evolutionQueue:[{before:{name:"Baby"},after:{name:"Teen"}},{after:{name:"Myth",rarity:"Mythical"},kind:"mythical"}],playGameSound:k=>sounds.push(k),getBattleType:()=>"fire",createArtwork:node});
+ vm.runInContext(fn("showNextEvolution","function addXP"),c);
+ c.showNextEvolution();c.showNextEvolution();assert.equal(body.children.length,1);
+ const first=body.children[0];first.children.at(-1).onclick();assert.equal(body.children.length,2);
+ first.children.at(-1).onclick();assert.equal(body.children.length,2);
+ body.children[1].children.at(-1).onclick();assert.equal(c.evolutionShowing,false);assert.equal(c.evolutionQueue.length,0);
+ assert.deepEqual(sounds,["evolution","mythical"]);
+});
