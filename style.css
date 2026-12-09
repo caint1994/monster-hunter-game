@@ -1392,3 +1392,5 @@ select,input[type=file]{max-width:100%;font-size:16px}
 @keyframes boss-banner{0%{opacity:0;transform:scale(.85)}15%,75%{opacity:1;transform:scale(1)}100%{opacity:0}}
 @keyframes boss-aura{0%,100%{translate:0 0;filter:drop-shadow(0 0 8px var(--boss-glow))}50%{translate:0 -3px;filter:drop-shadow(0 0 18px var(--boss-glow))}}
 @media(prefers-reduced-motion:reduce){#enemyBattleMonster.arena-boss-awakened .creature-artwork,.boss-announcement{animation:none!important}}
+
+#soundToggle{font-size:12px;min-height:44px;padding:8px 14px;border-radius:12px;margin:4px auto;background:#15263d;color:#e2e8f0;border:1px solid #64748b}#soundToggle[aria-pressed="true"]{border-color:#4ade80;color:#86efac}
