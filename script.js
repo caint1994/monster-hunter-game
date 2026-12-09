@@ -538,13 +538,22 @@ document.addEventListener("DOMContentLoaded", () => {
     if(!/^(\d{13}|BREED-)/.test(code)||monster.rarity==="Mythical")return 0;
     return discoveryHash(code+"|potential|"+key)%9;
   }
+  function trainingAllocation(monster){
+    const keys=["hp","attack","defence","specialAttack","specialDefence","speed"];
+    let remaining=30;
+    return Object.fromEntries(keys.map(key=>{
+      const raw=monster.statTraining?.[key];
+      const points=Math.min(10,remaining,Number.isSafeInteger(raw)&&raw>=0?raw:0);
+      remaining-=points;return [key,points];
+    }));
+  }
   function monsterStats(monster) {
     const level=Math.max(1,Math.min(100,Math.floor(Number(monster.level)||1)));
     const base=getSpeciesBaseStats(monster);
     const rarity=({Common:1,Uncommon:1.04,Rare:1.08,Epic:1.12,Legendary:1.16,Mythical:1.20})[monster.rarity]||1;
-    const result={};
+    const result={},training=trainingAllocation(monster);
     for(const [key,value] of Object.entries(base)){
-      result[key]=Math.max(1,Math.floor((value*(0.25+level/50)+(key==="hp"?20+level:5))*rarity*(1+individualPotential(monster,key)/100)));
+      result[key]=Math.max(1,Math.floor((value*(0.25+level/50)+(key==="hp"?20+level:5))*rarity*(1+(individualPotential(monster,key)+training[key])/100)));
     }
     return result;
   }
@@ -1715,6 +1724,29 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     const statNote=document.createElement("small");statNote.textContent="Potential is permanent and included in these stats. Speed determines standard attack initiative. Equipment and roles may modify battle values.";statPanel.append(statNote);
     const base=getSpeciesBaseStats(monster);const baseNote=document.createElement("p");baseNote.textContent="Species base stats (HP / ATK / DEF / SP.ATK / SP.DEF / SPD): "+Object.values(base).join(" / ");statPanel.append(baseNote);
+
+    const trainingPanel=document.createElement("div");
+    const allocation=trainingAllocation(monster);
+    const spent=Object.values(allocation).reduce((a,b)=>a+b,0);
+    const budget=Math.min(30,Math.floor(monster.level/3));
+    const trainingTitle=document.createElement("p");
+    trainingTitle.textContent="SPECIALISED TRAINING • "+spent+" / "+budget+" points used";
+    trainingPanel.append(trainingTitle);
+    for(const [key,label] of Object.entries({hp:"Endurance",attack:"Strength",defence:"Resistance",specialAttack:"Elemental mastery",specialDefence:"Mental resilience",speed:"Agility"})){
+      const button=document.createElement("button");
+      button.textContent=label+" +"+allocation[key]+"% / 10%";
+      button.disabled=spent>=budget||allocation[key]>=10||!collectionWritable;
+      button.addEventListener("click",()=>{
+        const current=trainingAllocation(monster);
+        if(!collection.includes(monster)||!collectionWritable||current[key]>=10||Object.values(current).reduce((a,b)=>a+b,0)>=Math.min(30,Math.floor(monster.level/3)))return;
+        const previous=monster.statTraining;
+        monster.statTraining={...current,[key]:current[key]+1};
+        if(!saveCollection()){if(previous===undefined)delete monster.statTraining;else monster.statTraining=previous;return;}
+        renderCollection();showMonsterDetails(monster);
+      });
+      trainingPanel.append(button);
+    }
+    statPanel.append(trainingPanel);
 
     const barcode = document.createElement("p");
     barcode.textContent = `Barcode: ${monster.barcode}`;
