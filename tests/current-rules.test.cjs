@@ -218,3 +218,14 @@ test("season progress resets on month change without changing prior records",()=
  assert.equal(c.seasonProgress(state,"2027-01").scans,0);
  assert.equal(state.season.scans,50);
 });
+
+test("personalities are deterministic across evolution and cover all eight types",()=>{
+ const c=vm.createContext({});
+ vm.runInContext(fn("rewardHash","function discoveryHash")+fn("discoveryHash","function barcodeClaimed")+fn("monsterPersonality","function createTypeIdentity"),c);
+ const names=new Set();
+ for(let i=0;i<1000;i++){const code=barcode(i),p=c.monsterPersonality({barcode:code,level:1});names.add(p.name);assert.equal(c.monsterPersonality({barcode:code,level:100}).name,p.name);}
+ assert.equal(names.size,8);
+ assert.equal(c.monsterPersonality({barcode:"BATTLE OPPONENT"}),null);
+ assert.ok(c.monsterPersonality({barcode:"MYTHICAL-mythfire"}));
+ assert.ok(c.monsterPersonality({barcode:"EGG-"+barcode(1)}));
+});
