@@ -2065,13 +2065,17 @@ function getMoveDamage(attacker, defender, power = 1, typed = false, breaker = f
   // one- or two-hit battles. Moves retain distinct damage ceilings:
   // Quick Strike <= 18%, elemental <= 24% before type modifiers,
   // Rift Breaker <= 27% of max HP.
-  const maxHP = getMaxHP(defender);
+  const maxHP = currentBattle?.player===defender ? currentBattle.playerMaxHP : currentBattle?.enemy===defender ? currentBattle.enemyMaxHP : getMaxHP(defender);
   const limit = breaker ? 0.27 : typed ? 0.24 : 0.18;
   const minimum = Math.max(1, Math.ceil(maxHP * 0.08));
   const maximum = Math.max(minimum, Math.ceil(maxHP * limit));
   // Apply affinities after pacing, so advantages still matter at high levels.
   const paced = Math.min(maximum, Math.max(minimum, scaled));
   return Math.max(1, Math.round(paced * multiplier*(1+(typed?gearFor(attacker,"charm"):0))));
+}
+
+function powerStrikeDamage(attacker,defender){
+  return Math.ceil(getMoveDamage(attacker,defender)*1.45);
 }
 
 function gainSignal(side, amount) {
@@ -2280,6 +2284,7 @@ function finishBattle(won, message) {
   elementalButton.disabled = true;
   breakerButton.disabled = true;
   specialButton.disabled = true;
+  if(document.getElementById("roleMoveButton"))document.getElementById("roleMoveButton").disabled=true;
   battleItemsButton.disabled = true;
   battleItemsPanel.hidden = true;
   squadSwitchPanel.hidden = true;
@@ -2355,7 +2360,8 @@ function enemyAttack(previousAction = "") {
     if(role==="tank"&&aboutToBeHit&&!currentBattle.enemyGuard&&currentBattle.enemyHP<currentBattle.enemyMaxHP*0.7){
       currentBattle.enemyGuard=true;
       battleEffect("enemy",null,"guard");
-      roleMessage="uses Fortify and braces for your next attack!";
+      gainSignal("enemy",15);
+      roleMessage="uses Fortify and braces for your next attack, recovering 15 Signal!";
     } else if(role==="support"){
       const roster=currentBattle.rivalSquad;
       const missing=roster?roster.reduce((sum,m,i)=>sum+(i===currentBattle.activeRivalIndex?currentBattle.enemyMaxHP-currentBattle.enemyHP:m.hp>0?m.maxHP-m.hp:0),0):currentBattle.enemyMaxHP-currentBattle.enemyHP;
@@ -2420,7 +2426,7 @@ function enemyAttack(previousAction = "") {
   } else if (roleReady && role==="attacker" && !playerIsDefending && (elementalDamage<=normalDamage*1.15 || currentBattle.playerHP<=normalDamage*1.5)) {
     currentBattle.enemySignal-=40;
     currentBattle.lastEnemyRoleTurn=currentBattle.turn;
-    damage=Math.ceil(normalDamage*1.45);
+    damage=powerStrikeDamage(enemy,player);
     action=enemy.name+" uses POWER STRIKE for ";
   } else if (canUseElemental && !playerIsDefending &&
       (elementalDamage > normalDamage * 1.1 || Math.random() < 0.65)) {
@@ -2811,18 +2817,20 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
 const roleMoveButton=document.getElementById("roleMoveButton");
 if(roleMoveButton) roleMoveButton.addEventListener("click",()=>{
   if(!currentBattle||battleFinished||currentBattle.playerHP<=0||currentBattle.enemyHP<=0||currentBattle.playerSignal<40)return;
-  currentBattle.playerSignal-=40;
   const role=getRole(currentBattle.player);
-  if(role==="attacker"){applyPlayerAttack(getMoveDamage(currentBattle.player,currentBattle.enemy,1.65),"uses Power Strike");return;}
-  if(role==="tank"){playerIsDefending=true;shieldCapsuleActive=true;endPlayerTurn("Fortify: braced for the next attack.");return;}
+  storeActiveSquadState();
+  if(role==="support"&&!currentBattle.squad.some(m=>m.hp>0&&m.hp<m.maxHP)){battleLog.textContent="All surviving allies are already at full HP.";return;}
+  currentBattle.playerSignal-=40;
+  if(role==="attacker"){applyPlayerAttack(powerStrikeDamage(currentBattle.player,currentBattle.enemy),"uses Power Strike");return;}
+  if(role==="tank"){playerIsDefending=true;gainSignal("player",15);battleEffect("player",null,"guard");endPlayerTurn("Fortify: guard and recover 15 Signal.");return;}
   if(role==="support"){
     storeActiveSquadState();
     currentBattle.squad.forEach(m=>{if(m.hp>0)m.hp=Math.min(m.maxHP,m.hp+Math.ceil(m.maxHP*(0.15+gearFor(currentBattle.player,"amulet"))));});
     currentBattle.playerHP=currentBattle.squad[currentBattle.activeSquadIndex].hp;
-    updateBattleHealth();renderSquadRoster();endPlayerTurn("Team Heal restores 15% HP to living allies.");return;
+    updateBattleHealth();renderSquadRoster();endPlayerTurn("Team Heal restores up to "+Math.round(100*(0.15+gearFor(currentBattle.player,"amulet")))+"% HP to living allies.");return;
   }
   currentBattle.enemySignal=Math.max(0,currentBattle.enemySignal-35-Math.round(100*gearFor(currentBattle.player,"orb")));
-  applyPlayerAttack(getMoveDamage(currentBattle.player,currentBattle.enemy,0.85),"uses Signal Jam",false,"Enemy loses up to 35 Signal.");
+  applyPlayerAttack(getMoveDamage(currentBattle.player,currentBattle.enemy,0.85),"uses Signal Jam",false,"Enemy loses up to "+(35+Math.round(100*gearFor(currentBattle.player,"orb")))+" Signal.");
 });
 const collectionRoleFilter=document.getElementById("collectionRoleFilter");
 if(collectionRoleFilter)collectionRoleFilter.addEventListener("change",renderCollection);
@@ -2887,7 +2895,7 @@ specialButton.addEventListener("click", () => {
   specialButton.disabled = true;
 
   switch (player.familyId) {
-    case "mythfire": applyPlayerAttack(Math.ceil(normalDamage*1.75),"uses Solar Cataclysm");break;
+    case "mythfire": applyPlayerAttack(Math.ceil(normalDamage*1.75*elementMultiplier(player.familyId,currentBattle.enemy.familyId)),"uses Solar Cataclysm");break;
     case "mythwater": currentBattle.playerHP=Math.min(currentBattle.playerMaxHP,currentBattle.playerHP+Math.ceil(currentBattle.playerMaxHP*0.25));playerIsDefending=true;updateBattleHealth();endPlayerTurn("Ocean Aegis restores HP and guards.");break;
     case "mythearth": storeActiveSquadState();currentBattle.squad.forEach(m=>{if(m.hp>0)m.hp=Math.min(m.maxHP,m.hp+Math.ceil(m.maxHP*0.35));});currentBattle.playerHP=currentBattle.squad[currentBattle.activeSquadIndex].hp;updateBattleHealth();endPlayerTurn("Ancient Renewal heals allies.");break;
     case "mythelectric": currentBattle.enemySignal=Math.max(0,currentBattle.enemySignal-50);applyPlayerAttack(normalDamage,"uses Storm Silence");break;
