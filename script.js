@@ -914,6 +914,13 @@ document.addEventListener("DOMContentLoaded", () => {
     const rank=document.createElement("p");rank.textContent=hunterRank(hunterPoints()).title;
     card.replaceChildren(avatar,name,rank);animateHunter(avatar,mood);
   }
+  // Premium ownership is fail-closed until a verified purchase service exists.
+  function premiumEntitlements(){
+    return Object.freeze([]);
+  }
+  function ownsPremiumCosmetic(id){
+    return typeof id==="string"&&premiumEntitlements().includes(id);
+  }
   function renderCosmeticShopPreview(root){
     const shop=document.createElement("article");shop.className="inventory-card";
     const heading=document.createElement("h2");heading.textContent="COSMETIC SHOP • COMING SOON";shop.append(heading);
@@ -929,7 +936,7 @@ document.addEventListener("DOMContentLoaded", () => {
     for(const category of ["Hunter cosmetics","Monster cosmetics"]){const button=document.createElement("button");button.textContent=category;button.onclick=()=>display(category);tabs.append(button);}
     const ownership=document.createElement("article");ownership.className="inventory-card";
     const ownershipTitle=document.createElement("h3");ownershipTitle.textContent="PREMIUM WARDROBE";
-    const ownershipStatus=document.createElement("p");ownershipStatus.textContent="0 owned • "+catalogue.length+" locked";
+    const ownershipStatus=document.createElement("p");const ownedCount=catalogue.filter(([,id])=>ownsPremiumCosmetic(id)).length;ownershipStatus.textContent=ownedCount+" owned • "+(catalogue.length-ownedCount)+" locked";
     const ownershipNote=document.createElement("p");ownershipNote.textContent="Your purchased cosmetics will appear here when verified purchases become available. Previews never unlock items.";
     ownership.append(ownershipTitle,ownershipStatus,ownershipNote);
     shop.append(ownership,tabs,preview,products);display("Hunter cosmetics");
