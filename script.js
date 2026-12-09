@@ -889,7 +889,7 @@ document.addEventListener("DOMContentLoaded", () => {
     for(const [key,values] of Object.entries(hunterAppearanceOptions)){const label=document.createElement("label");label.textContent=key[0].toUpperCase()+key.slice(1)+" ";const choice=document.createElement("select");choice.setAttribute("aria-label",key);values.forEach((value,i)=>{const o=document.createElement("option");o.value=value;o.textContent=["style","body","accessory"].includes(key)?value:key+" "+(i+1);choice.append(o);});choice.value=appearance[key];choice.onchange=()=>{appearance[key]=choice.value;refreshAvatar();};label.append(choice);creator.append(label);}
     const save=document.createElement("button");save.textContent="SAVE PROFILE";save.disabled=!expansionWritable;
     const status=document.createElement("p");status.setAttribute("role","status");
-    save.onclick=()=>{const value=name.value.trim().slice(0,24);if(!value){status.textContent="Enter a hunter name.";return;}const favourite=collection.some(m=>m.barcode===select.value)?select.value:"";if(saveExpansion({...expansion,profile:{...profile,name:value,favourite,appearance:hunterAppearance(appearance)}}))renderHunterProfile();else status.textContent="Profile could not be saved.";};
+    save.onclick=()=>{const value=name.value.trim().slice(0,24);if(!value){status.textContent="Enter a hunter name.";return;}const favourite=collection.some(m=>m.barcode===select.value)?select.value:"";if(saveExpansion({...expansion,profile:{...profile,name:value,favourite,appearance:hunterAppearance(appearance)}})){document.getElementById("hunterWelcome")?.remove();renderHunterProfile();}else status.textContent="Profile could not be saved.";};
     card.append(title,rankText,name,select,creator,save,status);const scienceTitle=researchTitle();if(scienceTitle){const p=document.createElement("p");p.textContent="🔬 "+scienceTitle;card.append(p);}root.append(card);
     const favourite=collection.find(m=>m.barcode===profile.favourite);
     if(favourite){const f=document.createElement("article");f.className="inventory-card";const label=document.createElement("h3");label.textContent="FAVOURITE • "+favourite.name;f.append(label,createArtwork(favourite,true));root.append(f);}
@@ -4550,5 +4550,13 @@ if(testMode){
 }
 renderCollection();
 window.showSection(testMode?"scannerSection":"homeSection");
+if(!testMode&&expansionWritable&&!expansion.profile?.appearance&&!expansion.profile?.welcomeDismissed&&document.getElementById("homeSection")){
+  const home=document.getElementById("homeSection"),welcome=document.createElement("article");welcome.className="inventory-card";welcome.id="hunterWelcome";
+  const title=document.createElement("h2");title.textContent=collection.length?"MAKE YOUR HUNTER YOUR OWN":"WELCOME, HUNTER!";
+  const intro=document.createElement("p");intro.textContent="Choose your name and customise your character. Your adventure awaits!";
+  const create=document.createElement("button");create.textContent="CREATE YOUR HUNTER";create.onclick=()=>{window.showSection("profileSection");};
+  const later=document.createElement("button");later.textContent="MAYBE LATER";later.onclick=()=>{if(saveExpansion({...expansion,profile:{...expansion.profile,welcomeDismissed:true}}))welcome.remove();};
+  welcome.append(title,intro,create,later);home.prepend(welcome);
+}
 checkpointSave();
 });
