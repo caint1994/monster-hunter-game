@@ -284,3 +284,16 @@ test("premium selection requires ownership, correct slot and matching monster el
  assert.equal(c.selectPremiumCosmetic({outfit:"celestial-outfit"},"hair",null).outfit,undefined);
  assert.equal(c.selectPremiumCosmetic({},"attack",null),null);
 });
+
+test("premium appearance persistence revalidates ownership and handles corrupt storage",()=>{
+ let raw=null,fail=false;
+ const collection=[{barcode:"123",element:"Fire",attack:25},{barcode:"456",element:"Water",attack:30}];
+ const c=vm.createContext({collection,hunterSelection:{},monsterSelections:new Map(),ownsPremiumCosmetic:id=>["hunter-cap","fire-aurora"].includes(id),gameStorage:{getItem:()=>raw,setItem(k,v){if(fail)throw Error("quota");raw=v;}}});
+ vm.runInContext('const premiumSelectionKey="monsterHunterPremiumSelections";'+fn("loadPremiumSelections","function premiumEntitlements")+fn("premiumCosmeticSlot","function renderCosmeticShopPreview"),c);
+ const selections=new Map([["123",{monsterSkin:"fire-aurora"}],["456",{monsterSkin:"fire-aurora"}],["missing",{monsterSkin:"fire-aurora"}]]);
+ assert.equal(c.persistPremiumSelections({"hunter-cap":"hunter-cap",outfit:"celestial-outfit",attack:999},selections),true);
+ c.loadPremiumSelections();assert.equal(c.hunterSelection["hunter-cap"],"hunter-cap");assert.equal(c.hunterSelection.outfit,undefined);assert.equal(c.hunterSelection.attack,undefined);
+ assert.equal(c.monsterSelections.size,1);assert.equal(c.monsterSelections.get("123").monsterSkin,"fire-aurora");assert.equal(collection[0].attack,25);
+ fail=true;const previous=raw;assert.equal(c.persistPremiumSelections({},new Map()),false);assert.equal(raw,previous);
+ raw="{broken";c.loadPremiumSelections();assert.equal(Object.keys(c.hunterSelection).length,0);assert.equal(c.monsterSelections.size,0);
+});
