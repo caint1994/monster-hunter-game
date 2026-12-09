@@ -2101,6 +2101,9 @@ document.addEventListener("DOMContentLoaded", () => {
       panel.append(card);
     });
     panel.append(record);
+    const achievements=[["First Explorer",history.total||0,1],["Experienced Traveller",history.total||0,10],["Elemental Explorer",history.specialised||0,25],["Master Adventurer",history.total||0,50],["Frontier Legend",history.total||0,100],["World Explorer",expeditionRoutes.filter((_,i)=>(history.routes?.[i]||0)>0).length,expeditionRoutes.length]];
+    const achievementHeading=document.createElement("h3");achievementHeading.textContent="EXPEDITION ACHIEVEMENTS";panel.append(achievementHeading);
+    achievements.forEach(([name,value,target])=>{const line=document.createElement("p");line.textContent=(value>=target?"🏆 ":"🔒 ")+name+" • "+Math.min(value,target)+"/"+target;panel.append(line);});
   }
   function habitatLevel(type){const n=expansion.habitats?.[type];return Number.isInteger(n)&&n>=1&&n<=5?n:1;}
   function habitatCost(level){return [5,10,20,40][level-1]||0;}
