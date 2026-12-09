@@ -1698,3 +1698,14 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 #monsterShowcase{margin:12px 0 20px;padding:10px;border:1px solid #a88b50;border-radius:12px}.showcase-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.showcase-empty{display:grid;place-items:center;min-height:110px;border:1px dashed #8290a0;border-radius:10px;font-size:.8rem}.showcase-grid .monster-card{min-width:0}@media(min-width:700px){.showcase-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
 .collectible-inspection{box-sizing:border-box;width:min(96vw,440px);max-height:94vh;max-height:94dvh;overflow:auto;padding:12px;border:1px solid #a88b50;border-radius:16px;background:#101923;color:#fff}.collectible-inspection::backdrop{background:#030812e8}.collectible-inspection .prestige-card{margin:0 auto 10px;width:100%;box-sizing:border-box}.collectible-inspection .creature-artwork{height:clamp(140px,36vh,320px);max-height:320px}.collectible-inspection .creature-artwork img{object-fit:contain;max-height:100%}.collectible-inspection>button{width:100%}.collectible-inspection .prestige-stat-grid{font-size:.9rem}
+
+/* V125.6 collectible foil finishes; artwork and stars remain unobscured */
+.prestige-card.rarity-legendary{background:linear-gradient(135deg,#594521 0%,#202b38 28%,#111923 65%,#493719 100%);border-color:#e5b951}
+.prestige-card.rarity-mythical{background:linear-gradient(135deg,#553455,#202b38 28%,#111923 65%,#284d58);border-color:#ef799c;box-shadow:0 0 9px #c084fc55,inset 0 0 0 2px #ffffff20}
+.prestige-card:is(.rarity-legendary,.rarity-mythical,.prestige-perfect) .creature-artwork{position:relative;isolation:isolate;overflow:hidden}
+.prestige-card:is(.rarity-legendary,.rarity-mythical,.prestige-perfect) .creature-artwork::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:2;background:linear-gradient(115deg,transparent 32%,#ffe6a82b 46%,#fff4d74a 50%,transparent 65%);background-size:260% 100%;background-position:100% 0;opacity:.7}
+.prestige-card.rarity-mythical .creature-artwork::after{background-image:linear-gradient(115deg,transparent 28%,#c084fc33 40%,#67e8f944 48%,#f9a8d433 56%,transparent 68%)}
+.prestige-card.prestige-perfect .creature-artwork::after{background-image:linear-gradient(115deg,transparent 25%,#fbbf2433 38%,#ffffff55 48%,#a5f3fc33 57%,transparent 72%)}
+.collectible-inspection .prestige-card:is(.rarity-legendary,.rarity-mythical,.prestige-perfect) .creature-artwork::after{animation:collectible-foil 5s ease-in-out infinite}
+@keyframes collectible-foil{0%,20%{background-position:100% 0}70%,100%{background-position:0% 0}}
+@media(prefers-reduced-motion:reduce){.collectible-inspection .prestige-card .creature-artwork::after{animation:none}}
