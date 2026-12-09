@@ -648,7 +648,7 @@ test("new barcode collection records the discovered form without exposing evolut
   const app = createGame("[]");
   app.browserWindow.showSection("scannerSection");
   await app.el("startButton").click();
-  await app.scanners[0].callback("5901234000000");
+  await app.scanners[0].callback("9900000000011");
   const button = app.el("monsterPanel").children.find(child =>
     child.textContent === "COLLECT MONSTER");
   await button.click();
@@ -687,10 +687,10 @@ async function claimFixture(app) {
 
 test("new barcodes generate the correct item, material, mystery and monster categories", async () => {
   const cases = [
-    ["5901234000000", "MONSTER DISCOVERED"],
-    ["5901234000002", "🎒 ITEM DISCOVERED"],
-    ["5901234000004", "🔮 RARE MATERIAL FOUND"],
-    ["5901234000001", "🎁 MYSTERY CACHE FOUND"]
+    ["9900000000011", "MONSTER DISCOVERED"],
+    ["9900000000097", "🎒 ITEM DISCOVERED"],
+    ["9900000000141", "🔮 RARE MATERIAL FOUND"],
+    ["9900000000219", "🥚 MYSTERY EGG"]
   ];
   for (const [code, title] of cases) {
     const app = createGame("[]");
@@ -702,24 +702,24 @@ test("new barcodes generate the correct item, material, mystery and monster cate
 
 test("scan loot must be claimed once and repeat scans cannot re-roll or farm it", async () => {
   const app = createGame("[]");
-  await scanFixture(app, "5901234000002");
+  await scanFixture(app, "9900000000097");
   assert.equal(app.el("monsterPanel").children[0].textContent, "🎒 ITEM DISCOVERED");
   await claimFixture(app);
   assert.equal(JSON.parse(app.storage.get("monsterInventory")).battery, 1);
   assert.deepEqual(JSON.parse(app.storage.get("monsterRewardBarcodes")),
-    ["5901234000002"]);
-  await scanFixture(app, "5901234000002");
+    ["9900000000097"]);
+  await scanFixture(app, "9900000000097");
   assert.equal(app.el("monsterPanel").children[0].textContent, "BARCODE ALREADY CLAIMED");
   assert.equal(JSON.parse(app.storage.get("monsterInventory")).battery, 1);
 });
 
 test("each usable item type can be discovered and stays in inventory", async () => {
   const cases = [
-    ["5901234000037", "potion"],
-    ["5901234000002", "battery"],
-    ["5901234000005", "shield"],
-    ["5901234000008", "training"],
-    ["5901234000004", "crystal"]
+    ["9900000000851", "potion"],
+    ["9900000000097", "battery"],
+    ["9900000000028", "shield"],
+    ["9900000000059", "training"],
+    ["9900000000141", "crystal"]
   ];
   for (const [code, item] of cases) {
     const app = createGame("[]");
@@ -731,30 +731,32 @@ test("each usable item type can be discovered and stays in inventory", async () 
   }
 });
 
-test("mystery caches add two items total without repeating the reward", async () => {
-  const app = createGame("[]");
-  await scanFixture(app, "5901234000001");
-  await claimFixture(app);
-  const owned = JSON.parse(app.storage.get("monsterInventory"));
-  assert.equal(Object.values(owned).reduce((a,b) => a+b,0), 2);
-  await scanFixture(app, "5901234000001");
-  assert.equal(app.el("monsterPanel").children[0].textContent, "BARCODE ALREADY CLAIMED");
+test("mystery eggs are claimed once without rerolling", async () => {
+  const app=createGame("[]");
+  const code="9900000000219";
+  await scanFixture(app,code);
+  const claim=app.el("monsterPanel").children.find(x=>x.textContent==="CLAIM DISCOVERY");
+  assert.ok(claim);await claim.click();
+  const saved=JSON.parse(app.storage.get("monsterDiscoveryExpansion"));
+  assert.equal(saved.claims[code].kind,"egg");
+  await scanFixture(app,code);
+  assert.equal(app.el("monsterPanel").children[0].textContent,"BARCODE ALREADY CLAIMED");
 });
 
 test("restored inventory and claimed barcodes are read without loss", async () => {
   const app = createGame(JSON.stringify([monster]), "", null, null,
     JSON.stringify({potion: 3, battery: 2, crystal: 6}),
-    JSON.stringify(["5901234000002"]));
+    JSON.stringify(["9900000000097"]));
   app.browserWindow.showSection("inventorySection");
   assert.equal(app.el("inventoryStatus").textContent, "11 SUPPLIES • 0 EQUIPMENT");
-  await scanFixture(app, "5901234000002");
+  await scanFixture(app, "9900000000097");
   assert.equal(app.el("monsterPanel").children[0].textContent, "BARCODE ALREADY CLAIMED");
   assert.equal(JSON.parse(app.storage.get("monsterInventory")).potion, 3);
 });
 
 test("corrupt inventory is never overwritten and existing monster saves stay intact", async () => {
   const app = createGame(JSON.stringify([monster]), "", null, null, "{broken");
-  await scanFixture(app, "5901234000002");
+  await scanFixture(app, "9900000000097");
   const claim = app.el("monsterPanel").children.find(x => x.textContent === "CLAIM REWARD");
   await claim.click();
   assert.match(app.el("status").textContent, /Could not save/);
@@ -1043,7 +1045,7 @@ test("Electric and Earth family variations use a common advantage ring", async (
 test("type conversion does not alter collectible family fields, XP or inventory", () => {
   const saved = {...monster, familyId:"cosmic", level:27, xp:39, rarity:"Epic"};
   const app = createGame(JSON.stringify([saved]), "", null, null,
-    JSON.stringify({potion:2, shield:1}), JSON.stringify(["5901234000002"]));
+    JSON.stringify({potion:2, shield:1}), JSON.stringify(["9900000000097"]));
   app.browserWindow.showSection("collectionSection");
   const original = JSON.parse(app.storage.get("monsterCollection"))[0];
   app.browserWindow.showSection("battleSection");
@@ -1052,7 +1054,7 @@ test("type conversion does not alter collectible family fields, XP or inventory"
   assert.equal(original.xp, 39);
   assert.equal(original.rarity, "Epic");
   assert.equal(JSON.parse(app.storage.get("monsterInventory")).potion,2);
-  assert.deepEqual(JSON.parse(app.storage.get("monsterRewardBarcodes")), ["5901234000002"]);
+  assert.deepEqual(JSON.parse(app.storage.get("monsterRewardBarcodes")), ["9900000000097"]);
 });
 
 test("in-game guide only describes four battle types", () => {
@@ -1262,7 +1264,7 @@ test("squad UI is present, mobile-responsive and versioned for Safari", () => {
 
 test("wild enemy scans reveal an optional squad battle rather than a monster claim", async () => {
   const app=createGame();
-  await scanFixture(app,"5901234000010");
+  await scanFixture(app,"9900000000004");
   const panel=app.el("monsterPanel");
   assert.equal(panel.children[0].textContent,"⚔️ WILD ENEMY ENCOUNTER");
   assert.match(panel.children[2].textContent,/Glimoth challenges you!/);
@@ -1275,10 +1277,10 @@ test("wild enemy scans reveal an optional squad battle rather than a monster cla
 
 test("accepting a wild battle records scan once and starts the chosen enemy", async () => {
   const app=createGame();
-  await scanFixture(app,"5901234000010");
+  await scanFixture(app,"9900000000004");
   const fight=app.el("monsterPanel").children.find(x=>x.textContent==="⚔️ BATTLE WILD MONSTER");
   await fight.click();
-  assert.deepEqual(JSON.parse(app.storage.get("monsterRewardBarcodes")),["5901234000010"]);
+  assert.deepEqual(JSON.parse(app.storage.get("monsterRewardBarcodes")),["9900000000004"]);
   assert.equal(app.el("battleSection").style.display,"block");
   assert.match(app.el("squadBonus").textContent,/WILD ENCOUNTER/);
   const first=app.el("battleMonsterSelect").children[0];
@@ -1291,33 +1293,33 @@ test("accepting a wild battle records scan once and starts the chosen enemy", as
 
 test("repeated wild barcode cannot be fought twice for additional XP", async () => {
   const app=createGame();
-  await scanFixture(app,"5901234000010");
+  await scanFixture(app,"9900000000004");
   await app.el("monsterPanel").children.find(x=>x.textContent==="⚔️ BATTLE WILD MONSTER").click();
-  await scanFixture(app,"5901234000010");
+  await scanFixture(app,"9900000000004");
   assert.equal(app.el("monsterPanel").children[0].textContent,"BARCODE ALREADY CLAIMED");
-  assert.deepEqual(JSON.parse(app.storage.get("monsterRewardBarcodes")),["5901234000010"]);
+  assert.deepEqual(JSON.parse(app.storage.get("monsterRewardBarcodes")),["9900000000004"]);
 });
 
 test("skipping wild encounters marks barcode claimed and awards nothing", async () => {
   const app=createGame();
-  await scanFixture(app,"5901234000015");
+  await scanFixture(app,"9900000000066");
   assert.match(app.el("monsterPanel").children[2].textContent,/Shadowmote challenges you/);
   await app.el("monsterPanel").children.find(x=>x.textContent==="LEAVE ENCOUNTER").click();
   assert.equal(app.el("monsterPanel").children[0].textContent,"BARCODE ALREADY CLAIMED");
-  assert.deepEqual(JSON.parse(app.storage.get("monsterRewardBarcodes")),["5901234000015"]);
+  assert.deepEqual(JSON.parse(app.storage.get("monsterRewardBarcodes")),["9900000000066"]);
   assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp,4);
 });
 
 test("wild battle is unavailable without an existing collected monster", async () => {
   const app=createGame("[]");
-  await scanFixture(app,"5901234000010");
+  await scanFixture(app,"9900000000004");
   assert.equal(app.el("monsterPanel").children.find(x=>x.textContent==="⚔️ BATTLE WILD MONSTER").disabled,true);
   assert.equal(app.storage.get("monsterCollection"),"[]");
 });
 
 test("wild encounters reject ledger write failure rather than start untracked farming", async () => {
   const app=createGame();
-  await scanFixture(app,"5901234000010");
+  await scanFixture(app,"9900000000004");
   app.localStorage.failWrites=true;
   await app.el("monsterPanel").children.find(x=>x.textContent==="⚔️ BATTLE WILD MONSTER").click();
   assert.match(app.el("status").textContent,/Could not save encounter/);
@@ -1327,10 +1329,10 @@ test("wild encounters reject ledger write failure rather than start untracked fa
 
 test("existing monster, loot, crafting and mystery scan categories remain available", async () => {
   const cases=[
-    ["5901234000000","MONSTER DISCOVERED"],
-    ["5901234000002","🎒 ITEM DISCOVERED"],
-    ["5901234000004","🔮 RARE MATERIAL FOUND"],
-    ["5901234000001","🎁 MYSTERY CACHE FOUND"]
+    ["9900000000011","MONSTER DISCOVERED"],
+    ["9900000000097","🎒 ITEM DISCOVERED"],
+    ["9900000000141","🔮 RARE MATERIAL FOUND"],
+    ["9900000000219","🥚 MYSTERY EGG"]
   ];
   for(const [code,expected] of cases) {
     const app=createGame("[]");
@@ -1439,7 +1441,7 @@ test("wild barcode fights remain one-enemy encounters even if rival mode was cho
   app.browserWindow.showSection("battleSection");
   await app.el("rivalModeButton").click();
   assert.match(app.el("rivalModeStatus").textContent,/TRAINER CHALLENGE/);
-  await scanFixture(app,"5901234000010");
+  await scanFixture(app,"9900000000004");
   await app.el("monsterPanel").children.find(x=>x.textContent==="⚔️ BATTLE WILD MONSTER").click();
   assert.equal(app.el("rivalModeButton").disabled,true);
   assert.match(app.el("rivalModeStatus").textContent,/Wild encounter/);
@@ -1449,7 +1451,7 @@ test("wild barcode fights remain one-enemy encounters even if rival mode was cho
   assert.equal(app.el("rivalRoster").hidden,true);
   assert.equal(app.el("rivalRoster").children.length,0);
   assert.match(app.el("enemyBattleMonster").children[1].textContent,/Glimoth|Prismwing/);
-  assert.deepEqual(JSON.parse(app.storage.get("monsterRewardBarcodes")),["5901234000010"]);
+  assert.deepEqual(JSON.parse(app.storage.get("monsterRewardBarcodes")),["9900000000004"]);
 });
 
 test("trainer battles do not add any keys or fields to saved collection or Inventory", async () => {
@@ -1566,7 +1568,7 @@ test("regular trainers and wild encounters remain separate from region progressi
   await startGame(app);
   assert.equal(app.el("rivalRoster").hidden,true);
   assert.equal(app.storage.get("monsterRegionProgress"),undefined);
-  await scanFixture(app,"5901234000010");
+  await scanFixture(app,"9900000000004");
   await app.el("monsterPanel").children.find(x=>x.textContent==="⚔️ BATTLE WILD MONSTER").click();
   assert.equal(app.el("regionButtons").children[0].disabled,true);
   assert.match(app.el("regionStatus").textContent,/Finish the wild encounter first/);
@@ -1651,7 +1653,7 @@ test("wild and single arena modes create no bosses or medals", async () => {
   assert.equal(app.el("rivalRoster").children.length,0);
   assert.equal(app.storage.get("monsterRegionBossMedals"),undefined);
   const wild=createGame();
-  await scanFixture(wild,"5901234000010");
+  await scanFixture(wild,"9900000000004");
   await wild.el("monsterPanel").children.find(x=>x.textContent==="⚔️ BATTLE WILD MONSTER").click();
   assert.match(wild.el("regionStatus").textContent,/Finish the wild encounter first/);
   assert.equal(wild.storage.get("monsterRegionBossMedals"),undefined);
