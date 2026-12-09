@@ -2397,6 +2397,13 @@ document.addEventListener("DOMContentLoaded", () => {
     achievements.forEach(([label,earned])=>{const star=document.createElement("span");star.className=earned?"prestige-earned":"prestige-locked";star.textContent=earned?"★":"☆";star.title=label+(earned?" — earned":" — locked");box.append(star);});
     const note=document.createElement("small");note.textContent=(count===6?"PERFECTED":count+"/6 PRESTIGE")+" • +"+count+"% ALL STATS";box.append(note);return box;
   }
+  function sortPrestigeCollection(monsters,mode){
+    const stars=m=>prestigeAchievements(m).filter(a=>a[1]).length;
+    const rarity=m=>["Common","Uncommon","Rare","Epic","Legendary","Mythical"].indexOf(m.rarity);
+    const power=m=>Object.values(monsterStats(m)).reduce((a,b)=>a+b,0);
+    const score={prestige:stars,level:m=>m.level,rarity,power};
+    return score[mode]?[...monsters].map(m=>({m,score:score[mode](m)})).sort((a,b)=>b.score-a.score).map(x=>x.m):[...monsters];
+  }
   function renderCollection() {
     collectionCount.textContent = collection.length;
     collectionList.replaceChildren();
@@ -2413,7 +2420,8 @@ document.addEventListener("DOMContentLoaded", () => {
       collection.filter(m => m.rarity === "Legendary").length;
 
     const roleFilter=document.getElementById("collectionRoleFilter");
-    collection.filter(m=>!roleFilter||roleFilter.value==="all"||getRole(m)===roleFilter.value).forEach(monster => {
+    const sortMode=document.getElementById("collectionSort")?.value||"prestige";
+    sortPrestigeCollection(collection.filter(m=>!roleFilter||roleFilter.value==="all"||getRole(m)===roleFilter.value),sortMode).forEach(monster => {
       updateMonsterForm(monster);
 
       const card = document.createElement("div");
@@ -3885,6 +3893,8 @@ if(roleMoveButton) roleMoveButton.addEventListener("click",()=>{
 });
 const collectionRoleFilter=document.getElementById("collectionRoleFilter");
 if(collectionRoleFilter)collectionRoleFilter.addEventListener("change",renderCollection);
+const collectionSort=document.getElementById("collectionSort");
+if(collectionSort)collectionSort.addEventListener("change",renderCollection);
 // V115: resolve enemy initiative before standard offensive moves.
 function enemyHasInitiative(player,enemy){
   return monsterStats(enemy).speed>monsterStats(player).speed;
