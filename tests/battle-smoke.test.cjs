@@ -1701,3 +1701,41 @@ test("V96 collection retains training and expandable progression",()=>{
  assert.ok(card.children.some(x=>x.textContent.startsWith("TRAIN")));
  assert.ok(card.children.some(x=>x.className==="collection-card-extras"));
 });
+
+test("V98 startup creates a full recovery checkpoint without changing collection",()=>{
+ const app=createGame();const snapshot=JSON.parse(app.storage.get("monsterHunterRecovery"));
+ assert.equal(snapshot.format,"monster-hunter");assert.equal(Object.keys(snapshot.data).length,10);
+ assert.equal(snapshot.data.monsterCollection,app.storage.get("monsterCollection"));
+});
+test("V98 corrupt collection is not overwritten or checkpointed",()=>{
+ const raw="{broken";const app=createGame(raw);
+ assert.equal(app.storage.get("monsterCollection"),raw);
+ assert.equal(app.storage.has("monsterHunterRecovery"),false);
+ for(const fn of app.browserWindow.listeners.pagehide||[])fn();
+ assert.equal(app.storage.get("monsterCollection"),raw);
+});
+test("V98 unchanged checkpoints do not write again",()=>{
+ const app=createGame();const before=app.writes.length;
+ for(const fn of app.browserWindow.listeners.pagehide||[])fn();
+ assert.equal(app.writes.length,before);
+});
+test("V98 changed checkpoint retains previous snapshot",()=>{
+ const app=createGame();const old=app.storage.get("monsterHunterRecovery");
+ app.storage.set("monsterCollection",JSON.stringify([{...monster,xp:24}]));
+ for(const fn of app.browserWindow.listeners.pagehide||[])fn();
+ assert.equal(app.storage.get("monsterHunterRecoveryPrevious"),old);
+ assert.equal(JSON.parse(JSON.parse(app.storage.get("monsterHunterRecovery")).data.monsterCollection)[0].xp,24);
+});
+test("V98 failed checkpoint does not destroy existing recovery",()=>{
+ const app=createGame();const old=app.storage.get("monsterHunterRecovery");
+ app.storage.set("monsterCollection",JSON.stringify([{...monster,xp:24}]));
+ app.localStorage.failWrites=true;
+ for(const fn of app.browserWindow.listeners.pagehide||[])fn();
+ assert.equal(app.storage.get("monsterHunterRecovery"),old);
+ assert.match(app.el("saveStatus").textContent,/failed/i);
+});
+test("V98 developer mode never creates real recovery snapshots",()=>{
+ const app=createGame(undefined,"?test=1");
+ for(const fn of app.browserWindow.listeners.pagehide||[])fn();
+ assert.equal(app.storage.has("monsterHunterRecovery"),false);
+});

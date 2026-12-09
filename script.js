@@ -3704,6 +3704,7 @@ function checkpointSave(){
     if(fingerprint===lastCheckpoint)return;
     const snapshot=JSON.stringify({format:"monster-hunter",version:45,data});
     const previous=gameStorage.getItem("monsterHunterRecovery");
+    if(previous===snapshot){lastCheckpoint=fingerprint;saveNotice("Local checkpoint available");return;}
     if(previous&&previous!==snapshot)gameStorage.setItem("monsterHunterRecoveryPrevious",previous);
     gameStorage.setItem("monsterHunterRecovery",snapshot);
     lastCheckpoint=fingerprint;
@@ -3862,6 +3863,7 @@ collection = restoredCollection;
 collectionWritable=true;
 rememberBestiaryProgress();
 renderCollection();
+checkpointSave();
 
 alert("Collection restored successfully!");
 
