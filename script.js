@@ -611,13 +611,14 @@ document.addEventListener("DOMContentLoaded", () => {
       remaining-=points;return [key,points];
     }));
   }
-  function monsterStats(monster) {
+  function monsterStats(monster, prestige = prestigeAchievements(monster).filter(a=>a[1]).length) {
     const level=Math.max(1,Math.min(100,Math.floor(Number(monster.level)||1)));
     const base=getSpeciesBaseStats(monster);
     const rarity=({Common:1,Uncommon:1.04,Rare:1.08,Epic:1.12,Legendary:1.16,Mythical:1.20})[monster.rarity]||1;
     const result={},training=trainingAllocation(monster);
+    const prestigeMultiplier=1+Math.max(0,Math.min(6,prestige))/100;
     for(const [key,value] of Object.entries(base)){
-      result[key]=Math.max(1,Math.floor((value*(0.25+level/50)+(key==="hp"?20+level:5))*rarity*(1+(individualPotential(monster,key)+training[key])/100)));
+      result[key]=Math.max(1,Math.floor((value*(0.25+level/50)+(key==="hp"?20+level:5))*rarity*(1+(individualPotential(monster,key)+training[key])/100)*prestigeMultiplier));
     }
     return result;
   }
@@ -2394,7 +2395,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const box=document.createElement("div");box.className="prestige-stars";
     box.setAttribute("aria-label",count+" of 6 prestige stars");
     achievements.forEach(([label,earned])=>{const star=document.createElement("span");star.className=earned?"prestige-earned":"prestige-locked";star.textContent=earned?"★":"☆";star.title=label+(earned?" — earned":" — locked");box.append(star);});
-    const note=document.createElement("small");note.textContent=count===6?"PERFECTED":count+"/6 PRESTIGE";box.append(note);return box;
+    const note=document.createElement("small");note.textContent=(count===6?"PERFECTED":count+"/6 PRESTIGE")+" • +"+count+"% ALL STATS";box.append(note);return box;
   }
   function renderCollection() {
     collectionCount.textContent = collection.length;
