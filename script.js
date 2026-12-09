@@ -2792,8 +2792,8 @@ function battleEffect(side, amount, kind = "hit", typed=false) {
   playGameSound(kind==="hit"?(typed&&type?type:"hit"):kind);
   if(kind==="hit"){
     const direction=side==="enemy"?1:-1;
-    animateBattleNode(attacker?.querySelector(".creature-artwork"),[{transform:"translateX(0) scale(1)"},{transform:"translateX("+direction*18+"px) scale(1.09)",offset:.35},{transform:"translateX(0) scale(1)"}],{duration:330,easing:"ease-out"},"lunge");
-    animateBattleNode(art,[{filter:"brightness(1)"},{filter:"brightness(1.8)",offset:.25},{filter:"brightness(1)"}],{duration:350},"impact");
+    animateBattleNode(attacker?.querySelector(".creature-artwork"),[{transform:"translate(0,0) scale(1)"},{transform:"translate("+(-direction*5)+"px,3px) scale(.96,1.02)",offset:.18},{transform:"translate("+(direction*22)+"px,-7px) scale(1.09,1.04) rotate("+direction*3+"deg)",offset:.43},{transform:"translate(0,0) scale(1)"}],{duration:420,easing:"ease-in-out"},"lunge");
+    animateBattleNode(art?.firstElementChild,[{translate:"0 0"},{translate:(direction*7)+"px -2px",offset:.25},{translate:(-direction*3)+"px 1px",offset:.55},{translate:"0 0"}],{duration:350,easing:"ease-out"},"impact");
   }
   const effect=document.createElement("span");
   effect.className="arena-fx arena-fx-"+kind+" arena-fx-"+(type||"neutral");
