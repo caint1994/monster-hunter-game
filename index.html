@@ -5,7 +5,7 @@
   <meta charset="UTF-8"><meta name="theme-color" content="#091321">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Monster Hunter</title>
-  <link rel="stylesheet" href="style.css?v=56">
+  <link rel="stylesheet" href="style.css?v=57">
 <style>
 .adventure-regions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .adventure-card{border:1px solid currentColor;border-radius:14px;padding:14px;min-width:0;overflow-wrap:anywhere}
@@ -31,14 +31,14 @@
 <button data-section="marketplaceSection" onclick="showSection('marketplaceSection')"><span aria-hidden="true">◇</span>MARKET</button>
 <button data-section="missionsSection" onclick="showSection('missionsSection')"><span aria-hidden="true">✓</span>MISSIONS</button>
 </nav>
-<p>🪙 <strong class="hunter-balance">0 HC</strong></p><button id="soundToggle" type="button" aria-pressed="false">🔇 SOUND OFF</button>
+<p>🪙 <strong class="hunter-balance">0 HC</strong></p><button id="soundToggle" type="button" aria-pressed="false">🔇 SOUND OFF</button><button id="vibrationToggle" type="button" aria-pressed="false" hidden>VIBRATION OFF</button>
       <p>Scan the world. Discover the unknown.</p>
     </header>
 
 <section id="testBanner" hidden style="border:2px solid #f59e0b;padding:12px;margin:12px 0;border-radius:12px"><strong>DEVELOPER TEST MODE — temporary progress only</strong><p>Reload resets all test progress. Real saves are not used.</p><label for="testReward">Simulate discovery</label><select id="testReward"></select><button id="testDiscover">GENERATE TEST SCAN</button><a href="./">EXIT TEST MODE</a></section>
 <section id="scannerSection" class="scanner-panel">
   <h2>SCAN A BARCODE</h2>
-      <div id="reader"></div>
+      <div id="scannerActivity" data-state="idle" role="status">SCANNER STANDBY</div><div id="reader"></div>
       <button id="startButton">START SCANNER</button>
       <button id="stopButton" class="secondary">STOP SCANNER</button>
 <button id="torchButton" class="secondary" hidden>TORCH ON</button>
@@ -251,6 +251,6 @@
   </main>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="script.js?v=56"></script>
+<script src="script.js?v=57"></script>
 </body>
 </html>
