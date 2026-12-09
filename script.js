@@ -3129,7 +3129,7 @@ const fullSaveKeys=["monsterCollection",bestiaryKey,inventoryKey,rewardLedgerKey
 document.getElementById("backupCollectionButton")
   .addEventListener("click", async () => {
     if(testMode)return;
-    const backupData = JSON.stringify({format:"monster-hunter",version:38,data:Object.fromEntries(fullSaveKeys.map(key=>[key,gameStorage.getItem(key)]))},null,2);
+    const backupData = JSON.stringify({format:"monster-hunter",version:45,data:Object.fromEntries(fullSaveKeys.map(key=>[key,gameStorage.getItem(key)]))},null,2);
 
     const file = new File(
       [backupData],
@@ -3180,7 +3180,7 @@ restoreInput.addEventListener("change", async () => {
   try {
     const text = await file.text();
     const parsed=JSON.parse(text);
-    const full=!Array.isArray(parsed)&&parsed?.format==="monster-hunter"&&parsed.version===38;
+    const full=!Array.isArray(parsed)&&parsed?.format==="monster-hunter"&&[38,45].includes(parsed.version);
     if(full){
       if(!parsed.data||!fullSaveKeys.every(k=>Object.prototype.hasOwnProperty.call(parsed.data,k)&&(parsed.data[k]===null||typeof parsed.data[k]==="string")))throw Error("Invalid full backup");
       for(const k of fullSaveKeys)if(parsed.data[k]!==null)JSON.parse(parsed.data[k]);
@@ -3209,7 +3209,7 @@ restoreInput.addEventListener("change", async () => {
       )
     );
 
-    if (!valid) {
+    if (!valid || new Set(restoredCollection.map(m=>m.barcode)).size!==restoredCollection.length) {
       throw new Error("Invalid monster data");
     }
 
@@ -3221,15 +3221,20 @@ restoreInput.addEventListener("change", async () => {
     const strings=v=>Array.isArray(v)&&v.every(x=>typeof x==="string");
     const inv=read(inventoryKey,{}),ledger=read(rewardLedgerKey,[]),ex=read(expansionKey,{claims:{},equipped:{},eggs:{},skins:{}});
     const ms=read(missionKey,null);
-    if(!obj(inv)||Object.entries(inv).some(([k,v])=>!itemIDs.includes(k)||!nat(v)||v>9999)||!strings(ledger)||ledger.length>50000||ledger.some(c=>!/^\d{13}$/.test(c))||!strings(read(bestiaryKey,[]))||!strings(read(bossMedalsKey,[]))||!nat(read(regionProgressKey,0))||read(regionProgressKey,0)>4||!nat(read(championshipKey,0))||!nat(read(economyKey,0))||!obj(ex)||!["claims","equipped","eggs","skins"].every(k=>obj(ex[k]))||Object.values(ex.claims).some(r=>!obj(r)||!["equipment","essence","egg","secret","fragment","key","skin"].includes(r.kind)||(r.kind==="equipment"&&(!Object.hasOwn(gearNames,r.gear)||!nat(r.tier)||r.tier>4))||(["essence","secret","skin"].includes(r.kind)&&!families.some(f=>f.id===r.family))||(r.kind==="egg"&&!nat(r.baseline))||(["fragment","key"].includes(r.kind)&&(!nat(r.element)||r.element>3))||(r.kind==="skin"&&(!nat(r.variant)||r.variant>2)))||(ms!==null&&(!obj(ms)||!/^\d{4}-\d{2}-\d{2}$/.test(ms.day)||!["scans","wins","evolutions","lifetimeWins"].every(k=>nat(ms[k]))||!strings(ms.claimed)||!strings(ms.achievements))))throw Error("Invalid progress data");
+    if(!obj(inv)||Object.entries(inv).some(([k,v])=>!itemIDs.includes(k)||!nat(v)||v>9999)||!strings(ledger)||ledger.length>50000||ledger.some(c=>!/^\d{13}$/.test(c))||!strings(read(bestiaryKey,[]))||read(bestiaryKey,[]).some(n=>!knownForms.has(n))||!Array.isArray(read(bossMedalsKey,[]))||read(bossMedalsKey,[]).some(n=>!Number.isInteger(n)||n<0||n>=regions.length)||new Set(read(bossMedalsKey,[])).size!==read(bossMedalsKey,[]).length||!nat(read(regionProgressKey,0))||read(regionProgressKey,0)>4||!nat(read(championshipKey,0))||!nat(read(economyKey,0))||!obj(ex)||!["claims","equipped","eggs","skins"].every(k=>obj(ex[k]))||Object.values(ex.claims).some(r=>!obj(r)||!["equipment","essence","egg","secret","fragment","key","skin"].includes(r.kind)||(r.kind==="equipment"&&(!Object.hasOwn(gearNames,r.gear)||!nat(r.tier)||r.tier>4))||(["essence","secret","skin"].includes(r.kind)&&!families.some(f=>f.id===r.family))||(r.kind==="egg"&&!nat(r.baseline))||(["fragment","key"].includes(r.kind)&&(!nat(r.element)||r.element>3))||(r.kind==="skin"&&(!nat(r.variant)||r.variant>2)))||(ms!==null&&(!obj(ms)||!/^\d{4}-\d{2}-\d{2}$/.test(ms.day)||!["scans","wins","evolutions","lifetimeWins"].every(k=>nat(ms[k]))||!strings(ms.claimed)||!strings(ms.achievements))))throw Error("Invalid progress data");
+    const owned=new Map(restoredCollection.map(m=>[m.barcode,m]));
+    const equipped=Object.values(ex.equipped);
+    if(new Set(equipped).size!==equipped.length||Object.entries(ex.equipped).some(([m,c])=>!owned.has(m)||!Object.hasOwn(ex.claims,c)||ex.claims[c].kind!=="equipment")||Object.entries(ex.skins).some(([m,c])=>!owned.has(m)||!Object.hasOwn(ex.claims,c)||ex.claims[c].kind!=="skin"||ex.claims[c].family!==owned.get(m).familyId))throw Error("Invalid equipment or cosmetic links");
     if(!confirm("Restore full game progress? This replaces your current collection, inventory and progression."))return;
     const previous=Object.fromEntries(fullSaveKeys.map(k=>[k,gameStorage.getItem(k)]));
     try{
       gameStorage.setItem("monsterFullSavePrevious",JSON.stringify(previous));
       for(const k of fullSaveKeys){if(d[k]===null)gameStorage.removeItem(k);else gameStorage.setItem(k,d[k]);}
     }catch(e){
-      for(const k of fullSaveKeys){if(previous[k]===null)gameStorage.removeItem(k);else gameStorage.setItem(k,previous[k]);}
-      throw e;
+      let rollbackFailed=false;
+      for(const k of fullSaveKeys){try{if(previous[k]===null)gameStorage.removeItem(k);else gameStorage.setItem(k,previous[k]);}catch(err){rollbackFailed=true;}}
+      if(rollbackFailed){alert("Restore interrupted and automatic recovery incomplete. Keep your backup file and do not continue playing until restored.");return;}
+      throw Error("Storage write failed; previous save recovered.");
     }
     alert("Full game restored. Reloading.");location.reload();return;
   }
@@ -3259,7 +3264,7 @@ renderCollection();
 alert("Collection restored successfully!");
 
   } catch (error) {
-    alert("Invalid backup file. Your collection has not changed.");
+    alert("Restore failed: "+(error.message||"Invalid backup file")+". Keep your original backup.");
   }
 });
     startButton.addEventListener("click", startScanner);
