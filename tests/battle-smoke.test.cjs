@@ -2021,3 +2021,22 @@ test("V128.4 role formation and passive combat bonuses",()=>{
  }
  console.log("V128.4 ROLE COUNTS "+JSON.stringify(counts));
 });
+
+test("V128.4.1 active role abilities respect costs, healing caps and living allies",()=>{
+ const p=script.indexOf('const roleMoveButton=document.getElementById("roleMoveButton");'),q=script.indexOf("const collectionRoleFilter=",p);
+ assert.ok(p>=0&&q>p);
+ for(const role of ["attacker","tank","support","disruptor"]){
+ let click,damage=0,ended=0;
+ const squad=[{hp:50,maxHP:100},{hp:95,maxHP:100},{hp:0,maxHP:100}];
+ const battle={player:{},enemy:{},playerHP:50,enemyHP:100,playerSignal:40,enemySignal:20,squad,activeSquadIndex:0};
+ const ctx=vm.createContext({document:{getElementById:()=>({addEventListener:(e,fn)=>click=fn})},currentBattle:battle,battleFinished:false,getRole:()=>role,storeActiveSquadState:()=>{},playerConditionAllowsAction:()=>true,powerStrikeDamage:()=>29,getMoveDamage:()=>17,applyPlayerAttack:d=>damage=d,playerIsDefending:false,gainSignal:(side,n)=>battle.playerSignal+=n,battleEffect:()=>{},endPlayerTurn:()=>ended++,gearFor:()=>0,updateBattleHealth:()=>{},renderSquadRoster:()=>{},battleLog:{}});
+ vm.runInContext(script.slice(p,q),ctx);
+ battle.playerSignal=39;click();assert.equal(battle.playerSignal,39);assert.equal(damage,0);assert.equal(ended,0);
+ battle.playerSignal=40;click();
+ assert.equal(battle.playerSignal,role==="tank"?15:0);
+ if(role==="attacker")assert.equal(damage,29);
+ if(role==="tank"){assert.equal(ctx.playerIsDefending,true);assert.equal(ended,1);}
+ if(role==="support"){assert.deepEqual(squad.map(m=>m.hp),[65,100,0]);assert.equal(battle.playerHP,65);assert.equal(ended,1);}
+ if(role==="disruptor"){assert.equal(battle.enemySignal,0);assert.equal(damage,17);}
+ }
+});
