@@ -1394,3 +1394,17 @@ select,input[type=file]{max-width:100%;font-size:16px}
 @media(prefers-reduced-motion:reduce){#enemyBattleMonster.arena-boss-awakened .creature-artwork,.boss-announcement{animation:none!important}}
 
 #soundToggle{font-size:12px;min-height:44px;padding:8px 14px;border-radius:12px;margin:4px auto;background:#15263d;color:#e2e8f0;border:1px solid #64748b}#soundToggle[aria-pressed="true"]{border-color:#4ade80;color:#86efac}
+
+/* V57 responsive interface polish */
+button:not(:disabled){transition:transform .12s ease,filter .12s ease,background-color .15s ease}
+button:not(:disabled):active{transform:scale(.97);filter:brightness(1.15)}
+#scannerActivity{display:flex;align-items:center;justify-content:center;gap:8px;font-size:12px;letter-spacing:.08em;color:#94a3b8;padding:8px}
+#scannerActivity::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+#scannerActivity[data-state="active"]{color:#4ade80}
+#scannerActivity[data-state="busy"]{color:#fbbf24}
+#scannerActivity[data-state="active"]::before,#scannerActivity[data-state="busy"]::before{animation:scanner-pulse 1.3s ease-in-out infinite}
+@keyframes scanner-pulse{0%,100%{opacity:1;box-shadow:0 0 0 0 currentColor}50%{opacity:.5;box-shadow:0 0 0 5px transparent}}
+#collectionList .monster-card:nth-child(-n+8){animation:collection-enter .22s ease-out both}
+@keyframes collection-enter{from{opacity:.65;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+#vibrationToggle{font-size:12px;min-height:44px;padding:8px 14px;border-radius:12px;margin:4px;background:#15263d;color:#e2e8f0;border:1px solid #64748b}
+@media(prefers-reduced-motion:reduce){button:not(:disabled){transition:none}button:not(:disabled):active{transform:none}#scannerActivity::before,#collectionList .monster-card:nth-child(-n+8){animation:none!important}}
