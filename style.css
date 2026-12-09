@@ -1675,3 +1675,9 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 .creature-frame-strip{width:100%;max-width:260px;height:200px;background-repeat:no-repeat;background-position:0 0;image-rendering:auto;pointer-events:none}
 .has-frame-strip> :not(.creature-frame-strip){display:none!important}
 @media(prefers-reduced-motion:reduce){.creature-frame-strip{display:none!important}.has-frame-strip> :not(.creature-frame-strip){display:revert!important}}
+
+/* Compact controls attached to the active player's monster. */
+#battleArena .arena-player #battleControls{position:static;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:6px 0 0;padding:0;border:0;background:none;box-shadow:none;z-index:auto;width:100%;box-sizing:border-box}
+#battleArena .arena-player #battleControls button{width:100%;min-width:0;min-height:44px;margin:0;padding:4px 3px;font-size:clamp(9px,2.5vw,12px);line-height:1.15;overflow-wrap:anywhere;white-space:normal;border-radius:7px;grid-column:auto}
+#battleArena .arena-player #battleControls button[hidden]{display:none!important}
+#battleArena .battle-stage-3d .battle-versus{align-self:start;margin-top:65px}

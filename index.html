@@ -5,7 +5,7 @@
   <meta charset="UTF-8"><meta name="theme-color" content="#080e1b">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Monster Hunter</title>
-  <link rel="stylesheet" href="style.css?v=100">
+  <link rel="stylesheet" href="style.css?v=109">
 <style>
 .adventure-regions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .adventure-card{border:1px solid currentColor;border-radius:14px;padding:14px;min-width:0;overflow-wrap:anywhere}
@@ -208,6 +208,16 @@
       <p id="playerHealthText">100 / 100 HP</p>
       <div class="signal-label">SIGNAL CHARGE <span id="playerSignalText">20 / 100</span></div>
       <div class="signal-track"><div id="playerSignalBar"></div></div>
+    <div id="battleControls">
+      <button id="attackButton">QUICK STRIKE • +20 SIGNAL</button><button type="button" id="roleMoveButton">ROLE MOVE • 40 SIGNAL</button>
+      <button id="elementalButton" disabled>ELEMENTAL MOVE • 35 SIGNAL</button>
+      <button id="breakerButton" disabled>RIFT BREAKER • 55 SIGNAL</button>
+      <button id="defendButton">GUARD • +30 SIGNAL</button>
+      <button id="battleItemsButton" disabled>🎒 USE ITEM</button>
+      <button id="squadSwitchButton" disabled>🔄 SWITCH MONSTER</button>
+      <button id="specialButton" aria-describedby="specialHelp" hidden>SPECIAL ABILITY</button>
+    </div>
+
     </div>
 
     <div class="battle-versus">VS</div>
@@ -228,15 +238,6 @@
     </div>
 
 
-    <div id="battleControls">
-      <button id="attackButton">QUICK STRIKE • +20 SIGNAL</button><button type="button" id="roleMoveButton">ROLE MOVE • 40 SIGNAL</button>
-      <button id="elementalButton" disabled>ELEMENTAL MOVE • 35 SIGNAL</button>
-      <button id="breakerButton" disabled>RIFT BREAKER • 55 SIGNAL</button>
-      <button id="defendButton">GUARD • +30 SIGNAL</button>
-      <button id="battleItemsButton" disabled>🎒 USE ITEM</button>
-      <button id="squadSwitchButton" disabled>🔄 SWITCH MONSTER</button>
-      <button id="specialButton" aria-describedby="specialHelp" hidden>SPECIAL ABILITY</button>
-    </div>
     <div id="battleItemsPanel" class="battle-items-panel" hidden></div>
     <div id="squadSwitchPanel" class="battle-items-panel" hidden></div>
     <div id="battleLog" aria-live="polite">
@@ -262,6 +263,6 @@
   </main>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="script.js?v=108"></script>
+<script src="script.js?v=109"></script>
 </body>
 </html>
