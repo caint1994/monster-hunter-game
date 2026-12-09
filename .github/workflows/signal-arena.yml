@@ -21,6 +21,5 @@ jobs:
         run: node --check script.js
       - name: Run current production rule checks
         run: node --test tests/current-rules.test.cjs
-      - name: Legacy combat suite (requires fixture modernization)
-        continue-on-error: true
+      - name: Run combat and save regression suite
         run: node --test tests/battle-smoke.test.cjs
