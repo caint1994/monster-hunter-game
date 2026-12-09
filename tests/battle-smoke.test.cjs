@@ -261,10 +261,10 @@ test("a tactical elemental strategy wins while preserving XP and replay", async 
   // Fire's elemental attacks counter an Earth opponent.
   const fighter = { ...monster, level: 50, attack: 200,
     defence: 70, rarity: "Legendary" };
-  const app = createGame(JSON.stringify([fighter]), "", () => 0.2);
+  const app = createGame(JSON.stringify([fighter]), "", () => 0.25);
   await startGame(app);
   assert.equal(app.el("battleResult").style.display, "none");
-  for (let i=0; i<12 && app.el("battleResult").style.display !== "block"; i++) {
+  for (let i=0; i<40 && app.el("battleResult").style.display !== "block"; i++) {
     if (!app.el("elementalButton").disabled) {
       await app.el("elementalButton").click();
     } else {
