@@ -570,9 +570,11 @@ document.addEventListener("DOMContentLoaded", () => {
         "monsterCollection",
         JSON.stringify(collection)
       );
+      return true;
     } catch (error) {
       console.error("Could not save collection:", error);
       statusText.textContent = "Warning: collection could not be saved.";
+      return false;
     }
   }
 
@@ -1881,13 +1883,13 @@ document.addEventListener("DOMContentLoaded", () => {
     const button=document.createElement("button");button.textContent="CONTINUE";
     dialog.append(heading,stage,name,button);
     document.body.append(dialog);
-    const close=()=>{dialog.remove();evolutionShowing=false;showNextEvolution();};
+    const close=()=>{if(!dialog.isConnected)return;dialog.remove();evolutionShowing=false;showNextEvolution();};
     button.onclick=close;dialog.addEventListener("cancel",e=>{e.preventDefault();close();});
     if(typeof dialog.showModal==="function"){try{dialog.showModal();}catch(e){dialog.setAttribute("open","");}}else dialog.setAttribute("open","");
     button.focus();
   }
   function addXP(monster, amount) {
-    if (monster.level >= 100) return;
+    if (monster.level >= 100) return true;
 
     const oldStage = getStage(monster.level);
     const beforeEvolution={...monster};
@@ -1912,15 +1914,17 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     updateMonsterForm(monster);
+    if(!saveCollection()){Object.assign(monster,beforeEvolution);return false;}
     rememberBestiaryProgress();
-    saveCollection();
     if (getStage(monster.level)>oldStage) {missionEvent("evolutions");evolutionQueue.push({before:beforeEvolution,after:{...monster}});}
     renderCollection();
     showNextEvolution();
+    return true;
   }
 
   function discoveryReveal(rarity){
     playGameSound(String(rarity).toLowerCase());
+    monsterPanel.querySelectorAll(".discovery-fx").forEach(node=>node.remove());
     if(window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
     const tier=["common","uncommon","rare","epic","legendary","mythical"].includes(String(rarity).toLowerCase())?String(rarity).toLowerCase():"common";
     const duration={common:350,uncommon:450,rare:650,epic:850,legendary:1100,mythical:1250}[tier];
@@ -1963,7 +1967,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       collection.push(monster);
-      addXP(monster, 50);
+      if(!addXP(monster,50)){collection.pop();statusText.textContent="Collection could not be saved. Try again.";return;}
 
       collectButton.textContent = "MONSTER COLLECTED!";
       collectButton.disabled = true;
@@ -1989,7 +1993,7 @@ document.addEventListener("DOMContentLoaded", () => {
     );
 
     if (existing) {
-      addXP(existing, 10);
+      if(!addXP(existing,10))return;
 
       const heading = document.createElement("h2");
       heading.textContent = existing.name;
@@ -2083,6 +2087,7 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("scannerActivity").dataset.state=scannerBusy?"busy":scanner?"active":"idle";
     document.getElementById("scannerActivity").textContent=scannerBusy?"PROCESSING":scanner?"SCANNING":"SCANNER STANDBY";
     photoInput.disabled=scannerBusy;
+    stopButton.disabled=scannerBusy||!scanner;
     torchButton.hidden=true;
     torchOn=false;
   }
@@ -2134,6 +2139,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const file=photoInput.files?.[0];photoInput.value="";
     if(!file||scannerBusy)return;
     await stopScanner(true);
+    if(scannerBusy||scanner)return;
     scannerBusy=true;scannerControls();
     let decoder;
     try{
@@ -3539,6 +3545,7 @@ alert("Collection restored successfully!");
     alert("Restore failed: "+(error.message||"Invalid backup file")+". Keep your original backup.");
   }
 });
+    scannerControls();
     startButton.addEventListener("click", startScanner);
 stopButton.addEventListener("click", () => stopScanner());
 
