@@ -1708,6 +1708,17 @@ document.addEventListener("DOMContentLoaded", () => {
   function bondPoints(monster){return masteryWins(monster)*5+Math.max(0,monster.level-1)*2;}
   function bondRank(monster){const points=bondPoints(monster);return [[0,"Stranger"],[20,"Familiar"],[75,"Companion"],[200,"Trusted Partner"],[500,"Inseparable"]].filter(r=>points>=r[0]).at(-1)[1];}
   let trainingMonsterCode=null;
+  function completeStatPractice(monster,key){
+    if(!statCrystalKeys.includes(key)||!collection.includes(monster)||!collectionWritable)return false;
+    const current=trainingAllocation(monster);
+    if(current[key]>=10||Object.values(current).reduce((a,b)=>a+b,0)>=Math.min(30,Math.floor(monster.level/3)))return false;
+    const previous=monster.statPractice;
+    const raw=previous?.[key],progress=Number.isInteger(raw)?Math.max(0,Math.min(2,raw)):0;
+    monster.statPractice={...previous,[key]:(progress+1)%3};
+    const ok=progress===2?applyStatUpgrade(monster,key):saveCollection();
+    if(!ok){if(previous===undefined)delete monster.statPractice;else monster.statPractice=previous;}
+    return ok;
+  }
   function applyStatUpgrade(monster,key,item=null){
     if(!statCrystalKeys.includes(key)||!collection.includes(monster)||!collectionWritable)return false;
     const current=trainingAllocation(monster);
@@ -1740,9 +1751,10 @@ document.addEventListener("DOMContentLoaded", () => {
     trainingPanel.append(trainingTitle);
     for(const [key,label] of Object.entries({hp:"Endurance",attack:"Strength",defence:"Resistance",specialAttack:"Elemental mastery",specialDefence:"Mental resilience",speed:"Agility"})){
       const button=document.createElement("button");
-      button.textContent=label+" +"+allocation[key]+"% / 10%";
+      const progress=Number.isInteger(monster.statPractice?.[key])?Math.max(0,Math.min(2,monster.statPractice[key])):0;
+      button.textContent=label+" +"+allocation[key]+"% / 10% • SESSION "+progress+"/3";
       button.disabled=spent>=budget||allocation[key]>=10||!collectionWritable;
-      button.addEventListener("click",()=>{if(applyStatUpgrade(monster,key)){renderCollection();renderTrainingCentre();}});
+      button.addEventListener("click",()=>{if(completeStatPractice(monster,key)){renderCollection();renderTrainingCentre();}});
       const id="stat_"+key;
       const crystal=document.createElement("button");
       crystal.textContent="USE "+itemCatalog[id].name+" • OWNED "+inventory[id];

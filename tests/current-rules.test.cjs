@@ -9,7 +9,7 @@ function fn(name,next){
  assert.ok(end>start,next);
  return source.slice(start,end);
 }
-const ctx=vm.createContext({ordinaryFamilies:Array.from({length:16},(_,i)=>({id:"ordinary"+i})),mythicalFamilies:Array.from({length:4},(_,i)=>({id:"myth"+i})),gearNames:Object.fromEntries(["fang","armour","core","amulet","amplifier","orb","relic","charm"].map(x=>[x,x])),rarityXP:{Common:100,Uncommon:125,Rare:150,Epic:175,Legendary:200,Mythical:250},rewardLedger:new Set(),expansion:{claims:{}},collection:[]});
+const ctx=vm.createContext({statCrystalKeys:["hp","attack","defence","specialAttack","specialDefence","speed"],ordinaryFamilies:Array.from({length:16},(_,i)=>({id:"ordinary"+i})),mythicalFamilies:Array.from({length:4},(_,i)=>({id:"myth"+i})),gearNames:Object.fromEntries(["fang","armour","core","amulet","amplifier","orb","relic","charm"].map(x=>[x,x])),rarityXP:{Common:100,Uncommon:125,Rare:150,Epic:175,Legendary:200,Mythical:250},rewardLedger:new Set(),expansion:{claims:{}},collection:[]});
 vm.runInContext([
  fn("rewardHash","function discoveryHash"),fn("discoveryHash","function barcodeClaimed"),
  fn("barcodeClaimed","// Discovery expansion"),fn("expansionReward","function uniqueDiscoveryCount"),
@@ -231,3 +231,5 @@ test("personalities are deterministic across evolution and cover all eight types
  assert.ok(c.monsterPersonality({barcode:"MYTHICAL-mythfire"}));
  assert.ok(c.monsterPersonality({barcode:"EGG-"+barcode(1)}));
 });
+
+test("stat crystals appear deterministically at about 3 percent of scans",()=>{const counts={};for(let i=0;i<100000;i++){const r=ctx.rewardForBarcode(barcode(i));for(const id of Object.keys(r.items||{}))if(id.startsWith("stat_"))counts[id]=(counts[id]||0)+1;}assert.equal(Object.keys(counts).length,6);assert.ok(Math.abs(Object.values(counts).reduce((a,b)=>a+b,0)-3000)<400);});
