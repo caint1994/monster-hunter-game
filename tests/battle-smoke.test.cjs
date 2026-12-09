@@ -1900,3 +1900,24 @@ test("V127.4 secondary effect proc rates and action costs",()=>{
  }
  console.log("V127.4 CONDITIONS "+JSON.stringify(rows));
 });
+
+test("V127.5 targeted training and prestige stat budget across progression",()=>{
+ const keys=["hp","attack","defence","specialAttack","specialDefence","speed"];
+ const p=script.indexOf("function isMasterTrained("),q=script.indexOf("function updateMonsterForm(",p);
+ const ctx=vm.createContext({prestigeAchievements:()=>[],individualPotential:()=>0,getSpeciesBaseStats:()=>Object.fromEntries(keys.map(k=>[k,100]))});
+ vm.runInContext(script.slice(p,q),ctx);
+ const rows=[];
+ for(const level of [10,25,50,100])for(const rarity of ["Common","Rare","Legendary","Mythical"]){
+ const m={level,rarity},baseline=ctx.monsterStats(m,0);
+ for(const key of keys){const trained={...m,statTraining:{[key]:10}},stats=ctx.monsterStats(trained,0);
+ for(const k of keys)assert.equal(stats[k],k===key?Math.floor((100*(.25+level/50)+(k==="hp"?20+level:5))*({Common:1,Rare:1.08,Legendary:1.16,Mythical:1.20}[rarity])*1.1):baseline[k]);
+ }
+ const trained={...m,statTraining:{hp:10,attack:10,speed:10}};
+ assert.equal(ctx.isMasterTrained(trained),true);
+ const invalid={...m,statTraining:Object.fromEntries(keys.map(k=>[k,99]))};
+ assert.equal(Object.values(ctx.trainingAllocation(invalid)).reduce((a,b)=>a+b,0),30);
+ const full=ctx.monsterStats(trained,6);
+ rows.push({level,rarity,baseline:Object.values(baseline).reduce((a,b)=>a+b,0),trained:Object.values(ctx.monsterStats(trained,0)).reduce((a,b)=>a+b,0),perfected:Object.values(full).reduce((a,b)=>a+b,0)});
+ }
+ console.log("V127.5 TRAINING "+JSON.stringify(rows));
+});
