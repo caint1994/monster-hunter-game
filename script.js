@@ -840,7 +840,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function hunterPoints(){
     return uniqueDiscoveryCount()*2+collection.length*5+(missionState.lifetimeWins||0)*3+bossMedals.size*100+championshipWins*150+towerBest()*25;
   }
-  const hunterAppearanceOptions={skin:["#f5c9a5","#d99a70","#a96848","#75452f","#513125"],hair:["#38251e","#171923","#d6a64c","#a84b36","#e2e5ef"],eyes:["#513125","#3279a8","#43834c","#777080"],outfit:["#287eab","#b74c48","#43865c","#7356a8","#303746"],style:["short","spiky","long"]};
+  const hunterAppearanceOptions={skin:["#f5c9a5","#d99a70","#a96848","#75452f","#513125"],hair:["#38251e","#171923","#d6a64c","#a84b36","#e2e5ef"],eyes:["#513125","#3279a8","#43834c","#777080"],outfit:["#287eab","#b74c48","#43865c","#7356a8","#303746"],style:["short","spiky","long"],body:["standard","slim","athletic"],trousers:["#34435a","#24252d","#82715a","#52644c"],boots:["#252d3b","#694a36","#e0e4e9"],accessory:["none","scarf","headband","scanner"]};
   function hunterAppearance(raw){return Object.fromEntries(Object.entries(hunterAppearanceOptions).map(([k,values])=>[k,values.includes(raw?.[k])?raw[k]:values[0]]));}
   function hunterAvatar(raw){
     const a=hunterAppearance(raw),svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
@@ -848,8 +848,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const shape=(tag,attrs)=>{const n=document.createElementNS("http://www.w3.org/2000/svg",tag);Object.entries(attrs).forEach(([k,v])=>n.setAttribute(k,String(v)));svg.append(n);};
     const path=(d,fill)=>shape("path",{d,fill,stroke:"#253044","stroke-width":2,"stroke-linejoin":"round"});
     if(a.style==="long")path("M45 48 Q40 10 80 10 Q120 10 115 48 L125 112 L35 112 Z",a.hair);
-    path("M65 151 L95 151 L103 214 L84 214 L80 174 L76 214 L57 214 Z","#34435a");
-    path("M57 210 L76 210 L76 228 L48 228 Q45 219 57 210 Z","#252d3b");path("M84 210 L103 210 Q115 219 112 228 L84 228 Z","#252d3b");
+    path("M65 151 L95 151 L103 214 L84 214 L80 174 L76 214 L57 214 Z",a.trousers);
+    path("M57 210 L76 210 L76 228 L48 228 Q45 219 57 210 Z",a.boots);path("M84 210 L103 210 Q115 219 112 228 L84 228 Z",a.boots);
     path("M55 91 L39 100 L25 151 L39 157 L58 120 L56 158 L104 158 L102 120 L121 157 L135 151 L121 100 L105 91 Z",a.outfit);
     shape("circle",{cx:32,cy:156,r:8,fill:a.skin});shape("circle",{cx:128,cy:156,r:8,fill:a.skin});
     path("M70 78 L90 78 L91 96 L80 103 L69 96 Z",a.skin);
@@ -858,6 +858,10 @@ document.addEventListener("DOMContentLoaded", () => {
     for(const x of [66,94]){shape("ellipse",{cx:x,cy:55,rx:8,ry:11,fill:"#fff"});shape("ellipse",{cx:x,cy:56,rx:5,ry:8,fill:a.eyes});shape("circle",{cx:x-1,cy:53,r:2,fill:"#fff"});}
     shape("path",{d:"M73 74 Q80 79 87 74",fill:"none",stroke:"#58372d","stroke-width":2});
     path("M76 104 L84 104 L84 151 L76 151 Z","#e9edf2");path("M55 151 L105 151 L105 160 L55 160 Z","#273344");
+    if(a.accessory==="scarf")path("M65 91 L95 91 L99 104 L85 106 L97 132 L86 135 L76 105 L63 103 Z","#e4a43b");
+    if(a.accessory==="headband")path("M46 39 Q80 30 114 39 L114 46 Q80 37 46 46 Z",a.outfit);
+    if(a.accessory==="scanner"){path("M119 146 L139 146 L139 174 L119 174 Z","#253044");shape("rect",{x:122,y:150,width:14,height:10,rx:2,fill:"#76e2bf"});}
+    if(a.body!=="standard"){const scale=a.body==="slim"?0.88:1.12;svg.setAttribute("viewBox",a.body==="slim"?"-10 0 180 240":"-10 0 180 240");const group=document.createElementNS("http://www.w3.org/2000/svg","g");group.setAttribute("transform","translate(80 0) scale("+scale+" 1) translate(-80 0)");while(svg.firstChild)group.appendChild(svg.firstChild);svg.append(group);}
     return svg;
   }
   function renderHunterProfile(){
@@ -875,7 +879,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const appearance=hunterAppearance(profile.appearance),creator=document.createElement("div"),preview=document.createElement("div");
     const creatorTitle=document.createElement("h3");creatorTitle.textContent="CHARACTER CREATOR";creator.append(creatorTitle,preview);
     const refreshAvatar=()=>preview.replaceChildren(hunterAvatar(appearance));refreshAvatar();
-    for(const [key,values] of Object.entries(hunterAppearanceOptions)){const label=document.createElement("label");label.textContent=key[0].toUpperCase()+key.slice(1)+" ";const choice=document.createElement("select");choice.setAttribute("aria-label",key);values.forEach((value,i)=>{const o=document.createElement("option");o.value=value;o.textContent=key==="style"?value:key+" "+(i+1);choice.append(o);});choice.value=appearance[key];choice.onchange=()=>{appearance[key]=choice.value;refreshAvatar();};label.append(choice);creator.append(label);}
+    for(const [key,values] of Object.entries(hunterAppearanceOptions)){const label=document.createElement("label");label.textContent=key[0].toUpperCase()+key.slice(1)+" ";const choice=document.createElement("select");choice.setAttribute("aria-label",key);values.forEach((value,i)=>{const o=document.createElement("option");o.value=value;o.textContent=["style","body","accessory"].includes(key)?value:key+" "+(i+1);choice.append(o);});choice.value=appearance[key];choice.onchange=()=>{appearance[key]=choice.value;refreshAvatar();};label.append(choice);creator.append(label);}
     const save=document.createElement("button");save.textContent="SAVE PROFILE";save.disabled=!expansionWritable;
     const status=document.createElement("p");status.setAttribute("role","status");
     save.onclick=()=>{const value=name.value.trim().slice(0,24);if(!value){status.textContent="Enter a hunter name.";return;}const favourite=collection.some(m=>m.barcode===select.value)?select.value:"";if(saveExpansion({...expansion,profile:{...profile,name:value,favourite,appearance:hunterAppearance(appearance)}}))renderHunterProfile();else status.textContent="Profile could not be saved.";};
