@@ -1539,3 +1539,22 @@ body{background:radial-gradient(ellipse at 50% 0,#20364a 0,transparent 520px),#0
 .battle-stage-3d .creature-artwork{will-change:auto}
 @supports(content-visibility:auto){#collectionList .monster-card{content-visibility:auto;contain-intrinsic-size:auto 420px}}
 @media(max-width:600px){.battle-stage-3d #playerBattleMonster::before,.battle-stage-3d #enemyBattleMonster::before{animation:none;opacity:.2}}
+
+/* V88: mobile-first design tokens and shared surfaces. */
+:root{color-scheme:dark;--ui-bg:#080e1b;--ui-surface:#111e30;--ui-raised:#1b2d43;--ui-line:#344b63;--ui-text:#f1f6fc;--ui-muted:#a8bbcf;--ui-accent:#67e8f9;--ui-gold:#f8cc75;--ui-radius:16px;--ui-space:12px}
+body{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ui-text);background:radial-gradient(ellipse at 50% 0,#1b3049,transparent 480px),var(--ui-bg);-webkit-tap-highlight-color:transparent}
+.game-header{background:linear-gradient(155deg,#20354b,var(--ui-surface));border:1px solid var(--ui-line);border-radius:var(--ui-radius);box-shadow:0 8px 24px #0004}
+.game-header h1{font-weight:850;letter-spacing:.055em;line-height:1.1;text-shadow:0 2px 0 #34536b}
+.game h2{font-weight:750;letter-spacing:.035em;color:var(--ui-text);font-size:clamp(17px,4.5vw,22px)}
+.game .eyebrow{color:var(--ui-accent);letter-spacing:.16em}
+.game>section:not(#testBanner){border-radius:var(--ui-radius);border-color:var(--ui-line)}
+.game .scanner-panel,.game .collection-panel,.game .battle-panel{background:linear-gradient(155deg,#16263a,var(--ui-surface))}
+.game .inventory-card{background:linear-gradient(155deg,var(--ui-raised),var(--ui-surface));border-color:var(--ui-line);border-radius:12px}
+.game button{font-family:inherit;font-weight:700;border-radius:10px}
+.game #startButton,.game #startBattleButton{background:linear-gradient(145deg,#17677e,#12465e);border-color:#67e8f9;color:#f1fcff}
+.game .hunter-balance{color:var(--ui-gold);font-variant-numeric:tabular-nums}
+.game input,.game select{font-family:inherit;accent-color:var(--ui-accent)}
+.game .main-navigation button{letter-spacing:.025em}
+.game .main-navigation button[aria-current="page"]{color:#d9faff}
+@media(max-width:600px){body{padding:10px 10px 16px}.game-header h1{font-size:clamp(22px,6vw,30px)}.game>section:not(#testBanner){padding-inline:12px}.game #startButton,.game #stopButton{min-height:44px}.game input[type=file]{max-width:100%}}
+@media(hover:none){.game button:hover{filter:none}}
