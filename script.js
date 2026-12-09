@@ -77,6 +77,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (document.getElementById("marketplaceSection")) sections.push("marketplaceSection");
     if (document.getElementById("missionsSection")) sections.push("missionsSection");
     if (document.getElementById("profileSection")) sections.push("profileSection");
+    if (document.getElementById("cosmeticShopSection")) sections.push("cosmeticShopSection");
     if (document.getElementById("researchSection")) sections.push("researchSection");
     if (document.getElementById("breedingSection")) sections.push("breedingSection");
     if (document.getElementById("trainingSection")) sections.push("trainingSection");
@@ -90,6 +91,7 @@ document.addEventListener("DOMContentLoaded", () => {
       sectionId === "scannerSection" ? "block" : "none";
     if (sectionId === "missionsSection") renderMissions();
     if (sectionId === "profileSection") renderHunterProfile();
+    if (sectionId === "cosmeticShopSection") {const root=document.getElementById("cosmeticShopSection");root.replaceChildren();renderCosmeticShopPreview(root);const back=document.createElement("button");back.textContent="BACK TO HUNTER PROFILE";back.onclick=()=>window.showSection("profileSection");root.append(back);}
     if (sectionId === "researchSection") renderResearch();
     if (sectionId === "breedingSection") renderBreeding();
     if (sectionId === "trainingSection") renderTrainingCentre();
@@ -917,7 +919,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function renderHunterProfile(){
     const root=document.getElementById("hunterProfileList");if(!root)return;
     root.replaceChildren();
-    renderCosmeticShopPreview(root);
+    const shopButton=document.createElement("button");shopButton.textContent="COSMETIC SHOP";shopButton.onclick=()=>window.showSection("cosmeticShopSection");root.append(shopButton);
     const profile=expansion.profile||{},rank=hunterRank(hunterPoints());
     const card=document.createElement("article");card.className="inventory-card";
     const title=document.createElement("h2");title.textContent=profile.name||"Unnamed Hunter";
@@ -4598,6 +4600,7 @@ if(testMode){
   };
 }
 renderCollection();
+if(!testMode){const profileSection=document.getElementById("profileSection");if(profileSection?.parentNode&&!document.getElementById("cosmeticShopSection")){const shop=document.createElement("section");shop.id="cosmeticShopSection";shop.className=profileSection.className;shop.style.display="none";profileSection.parentNode.appendChild(shop);}}
 window.showSection(testMode?"scannerSection":"homeSection");
 if(!testMode&&expansionWritable&&!expansion.profile?.appearance&&!expansion.profile?.welcomeDismissed&&document.getElementById("homeSection")){
   const home=document.getElementById("homeSection"),welcome=document.createElement("article");welcome.className="inventory-card";welcome.id="hunterWelcome";
