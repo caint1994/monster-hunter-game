@@ -1649,3 +1649,9 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 #adventureSection .region-current{outline:1px solid #67e8f9;outline-offset:2px}
 #adventureSection .region-landscape button{min-height:44px}
 @media(max-width:600px){#adventureSection .adventure-regions{grid-template-columns:minmax(0,1fr);padding:14px 12px 14px 30px;gap:22px}#adventureSection .adventure-regions::before{inset:25px auto 25px 16px}#adventureSection .region-landscape::before{content:"";position:absolute;top:22px;left:-16px;width:15px;border-top:2px solid #67e8f988}#adventureSection .region-landscape h3{font-size:16px}}
+
+/* V94: original inline navigation icon set. */
+.game .main-navigation .game-icon{width:24px;height:24px;flex:none;display:block;margin:0 auto 3px;color:#a8bbcf}
+.game .main-navigation button[aria-current="page"] .game-icon,.game .main-navigation .nav-scan .game-icon{color:#67e8f9}
+.game .secondary-navigation .game-icon{width:27px;height:27px}
+.game .bottom-navigation button{gap:2px}
