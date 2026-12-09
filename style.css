@@ -1721,3 +1721,11 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 #cosmeticShopSection .premium-product-price { font-weight:700; margin:0; }
 #cosmeticShopSection .premium-preview-button { min-height:44px; width:100%; }
 #cosmeticShopSection .premium-product-card button:disabled { opacity:.65; }
+
+/* V136.7 cosmetic previews */
+#cosmeticShopSection .premium-preview-panel:not([hidden]) { display:grid; gap:14px; padding:16px; }
+#cosmeticShopSection .premium-preview-panel > svg { width:min(100%,220px); height:auto; margin:auto; }
+#cosmeticShopSection .premium-comparison { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+#cosmeticShopSection .premium-comparison > div { min-width:0; text-align:center; border:1px solid currentColor; border-radius:12px; padding:8px; }
+#cosmeticShopSection .premium-comparison p { overflow-wrap:anywhere; font-size:.9rem; }
+#cosmeticShopSection .premium-preview-panel button { min-height:44px; }
