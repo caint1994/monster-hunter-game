@@ -72,6 +72,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (document.getElementById("adventureSection")) sections.push("adventureSection");
     if (document.getElementById("marketplaceSection")) sections.push("marketplaceSection");
     if (document.getElementById("missionsSection")) sections.push("missionsSection");
+    if (document.getElementById("profileSection")) sections.push("profileSection");
     document.querySelectorAll(".main-navigation button").forEach(button=>{const active=button.dataset.section===sectionId;button.setAttribute("aria-current",active?"page":"false");});
     sections.forEach(id => {
       document.getElementById(id).style.display =
@@ -81,6 +82,7 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("monsterPanel").style.display =
       sectionId === "scannerSection" ? "block" : "none";
     if (sectionId === "missionsSection") renderMissions();
+    if (sectionId === "profileSection") renderHunterProfile();
     if (sectionId === "marketplaceSection") renderMarketplace();
     if (sectionId === "adventureSection") renderAdventure();
     if (sectionId === "bestiarySection") renderBestiary();
@@ -699,6 +701,33 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   function hunterPoints(){
     return uniqueDiscoveryCount()*2+collection.length*5+(missionState.lifetimeWins||0)*3+bossMedals.size*100+championshipWins*150+towerBest()*25;
+  }
+  function renderHunterProfile(){
+    const root=document.getElementById("hunterProfileList");if(!root)return;
+    root.replaceChildren();
+    const profile=expansion.profile||{},rank=hunterRank(hunterPoints());
+    const card=document.createElement("article");card.className="inventory-card";
+    const title=document.createElement("h2");title.textContent=profile.name||"Unnamed Hunter";
+    const rankText=document.createElement("p");rankText.textContent=rank.title+" • "+hunterPoints()+" Hunter Points";
+    const name=document.createElement("input");name.type="text";name.maxLength=24;name.value=profile.name||"";name.placeholder="Choose your hunter name";name.setAttribute("aria-label","Hunter name");
+    const select=document.createElement("select");select.setAttribute("aria-label","Favourite monster");
+    const empty=document.createElement("option");empty.value="";empty.textContent="No favourite selected";select.append(empty);
+    collection.forEach(m=>{const option=document.createElement("option");option.value=m.barcode;option.textContent=m.name+" • Lv "+m.level;select.append(option);});
+    select.value=collection.some(m=>m.barcode===profile.favourite)?profile.favourite:"";
+    const save=document.createElement("button");save.textContent="SAVE PROFILE";save.disabled=!expansionWritable;
+    const status=document.createElement("p");status.setAttribute("role","status");
+    save.onclick=()=>{const value=name.value.trim().slice(0,24);if(!value){status.textContent="Enter a hunter name.";return;}const favourite=collection.some(m=>m.barcode===select.value)?select.value:"";if(saveExpansion({...expansion,profile:{name:value,favourite}}))renderHunterProfile();else status.textContent="Profile could not be saved.";};
+    card.append(title,rankText,name,select,save,status);root.append(card);
+    const favourite=collection.find(m=>m.barcode===profile.favourite);
+    if(favourite){const f=document.createElement("article");f.className="inventory-card";const label=document.createElement("h3");label.textContent="FAVOURITE • "+favourite.name;f.append(label,createArtwork(favourite,true));root.append(f);}
+    const stats=document.createElement("article");stats.className="inventory-card";
+    const heading=document.createElement("h3");heading.textContent="LIFETIME RECORD";stats.append(heading);
+    for(const [label,value] of [["Unique discoveries",uniqueDiscoveryCount()],["Monsters collected",collection.length],["Recorded battle wins",missionState.lifetimeWins||0],["Regional medals",bossMedals.size+"/4"],["Championship trophies",championshipWins],["Highest Tower floor",towerBest()]]){const line=document.createElement("p");line.textContent=label+": "+value;stats.append(line);}
+    root.append(stats);
+    const badges=document.createElement("article");badges.className="inventory-card";const badgeTitle=document.createElement("h3");badgeTitle.textContent="MEDALS & SEASONAL BADGES";badges.append(badgeTitle);
+    const earned=[...bossMedals].map(i=>regions[i]?.medal).filter(Boolean).concat(missionState.achievements.filter(id=>/^season-\d{4}-\d{2}-badge$/.test(id)).map(id=>"Season "+id.slice(7,14)));
+    if(!earned.length)earned.push("No badges earned yet.");
+    earned.forEach(label=>{const line=document.createElement("p");line.textContent=label;badges.append(line);});root.append(badges);
   }
   function renderMissions(message="") {
     refreshMissionDay();
@@ -3552,6 +3581,7 @@ restoreInput.addEventListener("change", async () => {
     if(!obj(inv)||Object.entries(inv).some(([k,v])=>!itemIDs.includes(k)||!nat(v)||v>9999)||!strings(ledger)||ledger.length>50000||ledger.some(c=>!/^\d{13}$/.test(c))||!strings(read(bestiaryKey,[]))||read(bestiaryKey,[]).some(n=>!knownForms.has(n))||!Array.isArray(read(bossMedalsKey,[]))||read(bossMedalsKey,[]).some(n=>!Number.isInteger(n)||n<0||n>=regions.length)||new Set(read(bossMedalsKey,[])).size!==read(bossMedalsKey,[]).length||!nat(read(regionProgressKey,0))||read(regionProgressKey,0)>4||!nat(read(championshipKey,0))||!nat(read(economyKey,0))||!obj(ex)||!["claims","equipped","eggs","skins"].every(k=>obj(ex[k]))||Object.values(ex.claims).some(r=>!obj(r)||!["equipment","essence","egg","secret","fragment","key","skin"].includes(r.kind)||(r.kind==="equipment"&&(!Object.hasOwn(gearNames,r.gear)||!nat(r.tier)||r.tier>4))||(["essence","secret","skin"].includes(r.kind)&&!families.some(f=>f.id===r.family))||(r.kind==="egg"&&!nat(r.baseline))||(["fragment","key"].includes(r.kind)&&(!nat(r.element)||r.element>3))||(r.kind==="skin"&&(!nat(r.variant)||r.variant>2)))||(ms!==null&&(!obj(ms)||!/^\d{4}-\d{2}-\d{2}$/.test(ms.day)||!["scans","wins","evolutions","lifetimeWins"].every(k=>nat(ms[k]))||!strings(ms.claimed)||!strings(ms.achievements))))throw Error("Invalid progress data");
     if(ex.towerBest!==undefined&&!nat(ex.towerBest))throw Error("Invalid tower record");
     const owned=new Map(restoredCollection.map(m=>[m.barcode,m]));
+    if(ex.profile!==undefined&&(!obj(ex.profile)||typeof ex.profile.name!=="string"||!ex.profile.name.trim()||ex.profile.name.length>24||typeof ex.profile.favourite!=="string"||(ex.profile.favourite!==""&&!owned.has(ex.profile.favourite))))throw Error("Invalid hunter profile");
     if(ex.expedition!=null&&(!obj(ex.expedition)||!nat(ex.expedition.route)||ex.expedition.route>=expeditionRoutes.length||!nat(ex.expedition.baseline)||!owned.has(ex.expedition.barcode)))throw Error("Invalid expedition data");
     const equipped=Object.values(ex.equipped);
     if(new Set(equipped).size!==equipped.length||Object.entries(ex.equipped).some(([m,c])=>!owned.has(m)||!Object.hasOwn(ex.claims,c)||ex.claims[c].kind!=="equipment")||Object.entries(ex.skins).some(([m,c])=>!owned.has(m)||!Object.hasOwn(ex.claims,c)||ex.claims[c].kind!=="skin"||ex.claims[c].family!==owned.get(m).familyId))throw Error("Invalid equipment or cosmetic links");
