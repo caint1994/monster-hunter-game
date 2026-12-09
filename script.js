@@ -627,6 +627,16 @@ document.addEventListener("DOMContentLoaded", () => {
     refreshMissionDay();
     const next={...missionState,[key]:missionState[key]+1};
     if(key==="wins") next.lifetimeWins++;
+    if(key==="scans"&&next.scans>=3){
+      const today=missionDate(),last=missionState.streakDay;
+      if(!last||today>last){
+        const previous=new Date(today+"T12:00:00");previous.setDate(previous.getDate()-1);
+        const yesterday=previous.getFullYear()+"-"+String(previous.getMonth()+1).padStart(2,"0")+"-"+String(previous.getDate()).padStart(2,"0");
+        next.scanStreak=last===yesterday?(missionState.scanStreak||0)+1:1;
+        next.bestScanStreak=Math.max(missionState.bestScanStreak||0,next.scanStreak);
+        next.streakDay=today;
+      }
+    }
     saveMissions(next);
   }
   function renderMissions(message="") {
@@ -635,7 +645,21 @@ document.addEventListener("DOMContentLoaded", () => {
     if(!root) return;
     root.replaceChildren();
     document.getElementById("missionsStatus").textContent=message || (!missionsWritable ? "Mission storage unavailable." : "Daily missions reset at local midnight. Claim rewards before reset.");
+    const today=missionDate();
+    const prev=new Date(today+"T12:00:00");prev.setDate(prev.getDate()-1);
+    const yesterday=prev.getFullYear()+"-"+String(prev.getMonth()+1).padStart(2,"0")+"-"+String(prev.getDate()).padStart(2,"0");
+    const streak=missionState.streakDay===today||missionState.streakDay===yesterday?missionState.scanStreak||0:0;
+    const streakCard=document.createElement("article");streakCard.className="inventory-card";
+    const streakTitle=document.createElement("h2");streakTitle.textContent="🔥 "+streak+" DAY SCAN STREAK";
+    const streakInfo=document.createElement("p");streakInfo.textContent="Discover 3 new barcodes per day • Today: "+Math.min(3,missionState.scans)+"/3 • Best: "+(missionState.bestScanStreak||0)+" days";
+    streakCard.append(streakTitle,streakInfo);root.append(streakCard);
+    const discoveries=uniqueDiscoveryCount();
     const tasks=[
+      ["streak3","Maintain a 3-day scan streak",missionState.bestScanStreak||0,3,75,false],
+      ["streak7","Maintain a 7-day scan streak",missionState.bestScanStreak||0,7,150,false],
+      ["streak14","Maintain a 14-day scan streak",missionState.bestScanStreak||0,14,300,false],
+      ["streak30","Maintain a 30-day scan streak",missionState.bestScanStreak||0,30,750,false],
+      ...[[25,50],[100,150],[250,300],[500,600],[1000,1200]].map(([n,reward])=>["discover"+n,"Discover "+n+" unique barcodes",discoveries,n,reward,false]),
       ["dailyScan","Discover 5 new barcodes",missionState.scans,5,40,true],
       ["dailyWin","Win 3 battles",missionState.wins,3,50,true],
       ["dailyEvolve","Evolve a monster",missionState.evolutions,1,60,true],
@@ -3321,6 +3345,7 @@ restoreInput.addEventListener("change", async () => {
     const strings=v=>Array.isArray(v)&&v.every(x=>typeof x==="string");
     const inv=read(inventoryKey,{}),ledger=read(rewardLedgerKey,[]),ex=read(expansionKey,{claims:{},equipped:{},eggs:{},skins:{}});
     const ms=read(missionKey,null);
+    if(ms&&((ms.scanStreak!==undefined&&!nat(ms.scanStreak))||(ms.bestScanStreak!==undefined&&!nat(ms.bestScanStreak))||(ms.streakDay!==undefined&&(typeof ms.streakDay!=="string"||!/^\\d{4}-\\d{2}-\\d{2}$/.test(ms.streakDay)))))throw Error("Invalid streak data");
     if(!obj(inv)||Object.entries(inv).some(([k,v])=>!itemIDs.includes(k)||!nat(v)||v>9999)||!strings(ledger)||ledger.length>50000||ledger.some(c=>!/^\d{13}$/.test(c))||!strings(read(bestiaryKey,[]))||read(bestiaryKey,[]).some(n=>!knownForms.has(n))||!Array.isArray(read(bossMedalsKey,[]))||read(bossMedalsKey,[]).some(n=>!Number.isInteger(n)||n<0||n>=regions.length)||new Set(read(bossMedalsKey,[])).size!==read(bossMedalsKey,[]).length||!nat(read(regionProgressKey,0))||read(regionProgressKey,0)>4||!nat(read(championshipKey,0))||!nat(read(economyKey,0))||!obj(ex)||!["claims","equipped","eggs","skins"].every(k=>obj(ex[k]))||Object.values(ex.claims).some(r=>!obj(r)||!["equipment","essence","egg","secret","fragment","key","skin"].includes(r.kind)||(r.kind==="equipment"&&(!Object.hasOwn(gearNames,r.gear)||!nat(r.tier)||r.tier>4))||(["essence","secret","skin"].includes(r.kind)&&!families.some(f=>f.id===r.family))||(r.kind==="egg"&&!nat(r.baseline))||(["fragment","key"].includes(r.kind)&&(!nat(r.element)||r.element>3))||(r.kind==="skin"&&(!nat(r.variant)||r.variant>2)))||(ms!==null&&(!obj(ms)||!/^\d{4}-\d{2}-\d{2}$/.test(ms.day)||!["scans","wins","evolutions","lifetimeWins"].every(k=>nat(ms[k]))||!strings(ms.claimed)||!strings(ms.achievements))))throw Error("Invalid progress data");
     const owned=new Map(restoredCollection.map(m=>[m.barcode,m]));
     if(ex.expedition!=null&&(!obj(ex.expedition)||!nat(ex.expedition.route)||ex.expedition.route>=expeditionRoutes.length||!nat(ex.expedition.baseline)||!owned.has(ex.expedition.barcode)))throw Error("Invalid expedition data");
