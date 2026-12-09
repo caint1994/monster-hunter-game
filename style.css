@@ -1440,3 +1440,21 @@ button:not(:disabled):active{transform:scale(.97);filter:brightness(1.15)}
 @keyframes creature-breathe-v80{0%,100%{scale:1 1}50%{scale:1.018 1.035}}
 @keyframes creature-shadow-v80{0%,100%{scale:1;opacity:.8}50%{scale:.88;opacity:.55}}
 @media(prefers-reduced-motion:reduce){.battle-stage-3d .creature-artwork>img,.battle-stage-3d .creature-artwork>.monster-sprite-crop,.battle-stage-3d .creature-artwork::after{animation:none!important}.battle-stage-3d .creature-artwork{will-change:auto}}
+
+/* V81: dimensional collectible cards, scoped to collection. */
+#collectionList .monster-card{--card-light:#94a3b8;isolation:isolate;overflow:hidden;min-width:0;border:1px solid var(--rarity);border-top:3px solid var(--rarity);background:linear-gradient(150deg,#ffffff12,transparent 35%),linear-gradient(155deg,#26364b,#101b2c 55%,#0b1424);box-shadow:inset 0 1px 0 #ffffff55,inset 0 0 0 3px #08132388,0 5px 0 #080f1d,0 9px 15px #0005;transition:transform .18s ease,box-shadow .18s ease}
+#collectionList .type-fire{--card-light:#fb923c}
+#collectionList .type-water{--card-light:#38bdf8}
+#collectionList .type-earth{--card-light:#a3e635}
+#collectionList .type-electric{--card-light:#fde047}
+#collectionList .monster-card::before{content:"";position:absolute;inset:4px;border:1px solid #ffffff14;border-radius:10px;pointer-events:none;z-index:-1}
+#collectionList .monster-card>.creature-artwork{position:relative;isolation:isolate;border-radius:10px;min-height:125px;background:radial-gradient(ellipse at 50% 40%,var(--card-light),transparent 68%),linear-gradient(160deg,#23344a,#0b1424);box-shadow:inset 0 0 24px 10px #07101d99,inset 0 1px 0 #ffffff33;overflow:hidden}
+#collectionList .monster-card>.creature-artwork::before{content:"";position:absolute;z-index:-1;bottom:7%;left:15%;right:15%;height:16%;border-radius:50%;background:#020617aa;box-shadow:0 3px 9px #0009}
+#collectionList .monster-card>.creature-artwork>img,#collectionList .monster-card>.creature-artwork>.monster-sprite-crop{filter:drop-shadow(0 5px 4px #0008)}
+#collectionList .monster-card.rarity-epic::after,#collectionList .monster-card.rarity-legendary::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;opacity:.22;background:linear-gradient(115deg,transparent 20%,#a78bfa33 32%,#67e8f955 40%,#fff8 48%,#fbbf2455 55%,transparent 70%);background-size:240% 100%;background-position:75% 0}
+#collectionList .monster-card.rarity-legendary{box-shadow:inset 0 1px 0 #fff8,inset 0 0 0 3px #fbbf2422,0 5px 0 #211909,0 8px 17px #fbbf2426}
+#collectionList .monster-card>strong{display:block;margin-top:8px;text-shadow:0 2px 3px #000}
+#collectionList .monster-card button{position:relative;z-index:3}
+@media(hover:hover) and (pointer:fine){#collectionList .monster-card:hover{transform:perspective(700px) rotateX(2deg) rotateY(-3deg) translateY(-3px);box-shadow:0 10px 20px #0008}#collectionList .monster-card:hover::after{background-position:20% 0;transition:background-position .6s ease}}
+#collectionList .monster-card:focus-within{outline:2px solid var(--rarity);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){#collectionList .monster-card,#collectionList .monster-card::after{transition:none!important}#collectionList .monster-card:hover{transform:none}}
