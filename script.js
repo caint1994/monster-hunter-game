@@ -2393,9 +2393,13 @@ document.addEventListener("DOMContentLoaded", () => {
   function prestigeDisplay(monster){
     const achievements=prestigeAchievements(monster),count=achievements.filter(a=>a[1]).length;
     const box=document.createElement("div");box.className="prestige-stars";
-    box.setAttribute("aria-label",count+" of 6 prestige stars");
-    achievements.forEach(([label,earned])=>{const star=document.createElement("span");star.className=earned?"prestige-earned":"prestige-locked";star.textContent=earned?"★":"☆";star.title=label+(earned?" — earned":" — locked");box.append(star);});
-    const note=document.createElement("small");note.textContent=(count===6?"PERFECTED":count+"/6 PRESTIGE")+" • +"+count+"% ALL STATS";box.append(note);return box;
+    const colors=["level","training","rarity","mastery","bond","perfection"];
+    box.setAttribute("aria-label",count+" prestige stars: "+achievements.filter(a=>a[1]).map(a=>a[0]).join(", "));
+    achievements.forEach(([label,earned],i)=>{if(!earned)return;const star=document.createElement("span");star.className="prestige-earned prestige-"+colors[i];star.textContent="★";star.title=label+" — +1% all stats";star.setAttribute("aria-label",star.title);box.append(star);});
+    if(count){const note=document.createElement("small");note.textContent=(count===6?"PERFECTED • ":"")+"+"+count+"% ALL STATS";box.append(note);}
+    const legend=document.createElement("details");legend.className="prestige-legend";const summary=document.createElement("summary");summary.textContent="Prestige achievements";legend.append(summary);
+    const requirements=["Level 100","30/30 stat upgrades","Legendary or Mythical","150 battle victories","500 bond points","All five other achievements"];
+    achievements.forEach(([label,earned],i)=>{const line=document.createElement("small");line.textContent=label+" — "+requirements[i]+" ("+(earned?"earned":"not earned")+")";line.className="prestige-"+colors[i];legend.append(line);});box.append(legend);return box;
   }
   function sortPrestigeCollection(monsters,mode){
     const stars=m=>prestigeAchievements(m).filter(a=>a[1]).length;
