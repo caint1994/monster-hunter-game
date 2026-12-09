@@ -1799,3 +1799,32 @@ test("V121 all species move powers scale by evolution and affect standard damage
  test("V126 hall summary handles empty collections and derives ranks and strongest monsters",()=>{const p=script.indexOf("function prestigeSummary("),q=script.indexOf("function renderPrestigeHall(",p);const ctx=vm.createContext({prestigeAchievements:m=>Array.from({length:m.stars},()=>["earned",true]),monsterStats:m=>({hp:m.power})});vm.runInContext(script.slice(p,q),ctx);assert.equal(ctx.prestigeSummary([]).rank,"Novice");const a={stars:6,power:100,rarity:"Legendary"},b={stars:4,power:200,rarity:"Common"};const result=ctx.prestigeSummary([a,b]);assert.equal(result.stars,10);assert.equal(result.perfected,1);assert.equal(result.rank,"Collector");assert.equal(result.strongest,b);assert.equal(result.rarest,a);});
 
  test("V126.1 milestone rewards use exact achievement thresholds",()=>{const p=script.indexOf("function prestigeMilestones("),q=script.indexOf("function renderPrestigeRewards(",p);const ctx=vm.createContext({});vm.runInContext(script.slice(p,q),ctx);assert.equal(ctx.prestigeMilestones({stars:9,perfected:0},99.9).filter(m=>m.earned).length,0);assert.equal(ctx.prestigeMilestones({stars:10,perfected:0},0).filter(m=>m.earned).length,1);assert.equal(ctx.prestigeMilestones({stars:300,perfected:1},100).filter(m=>m.earned).length,7);});
+
+test("V127 seeded arena balance baseline across all families and evolution stages", async ()=>{
+  const ids=["fire","water","electric","nature","shadow","ice","stone","wind","light","metal","venom","cosmic","magma","smoke","reef","tide","mythfire","mythwater","mythearth","mythelectric"];
+  const rows=[];
+  for(const [index,familyId] of ids.entries()){
+    let wins=0,losses=0,timeouts=0,turns=0;
+    for(const level of [9,20,50,100]){
+      for(let sample=0;sample<8;sample++){
+        let seed=(index+1)*100000+level*100+sample+1;
+        const rng=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+        const fighter={...monster,familyId,level,xp:0,attack:10+level*2,defence:10+level,rarity:familyId.startsWith("myth")?"Mythical":"Rare"};
+        const app=createGame(JSON.stringify([fighter]),"",rng);
+        await startGame(app);
+        let actions=0;
+        while(actions<120&&app.el("battleResult").style.display!=="block"){
+          await app.el(app.el("elementalButton").disabled?"attackButton":"elementalButton").click();actions++;
+        }
+        turns+=actions;
+        if(app.el("battleResult").style.display!=="block")timeouts++;
+        else if(/VICTORY/.test(app.el("battleResultTitle").textContent))wins++;
+        else {assert.match(app.el("battleResultTitle").textContent,/LOST|DEFEAT/);losses++;}
+      }
+    }
+    rows.push({family:familyId,wins,losses,timeouts,winRate:Math.round(wins/32*100),meanActions:Math.round(turns/32*10)/10});
+  }
+  console.log("V127 ARENA BASELINE "+JSON.stringify(rows));
+  assert.equal(rows.reduce((n,r)=>n+r.wins+r.losses+r.timeouts,0),640);
+  assert.equal(rows.reduce((n,r)=>n+r.timeouts,0),0,"Arena battles should terminate within 120 actions");
+});
