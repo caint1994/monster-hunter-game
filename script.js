@@ -2387,28 +2387,38 @@ function updateBattleSignals() {
 }
 
 // Visual-only effects. HP, damage, XP, turns and enemy decisions remain synchronous.
-function battleEffect(side, amount, kind = "hit") {
-  const container = side === "player" ? playerBattleMonster : enemyBattleMonster;
-  if (!container) return;
-  const effectClass = kind === "guard" ? "battle-guard-pulse" :
-    kind === "heal" ? "battle-heal-pulse" : "battle-hit-pulse";
-  // Keep simultaneous guard + impact cues visible when an enemy counterattacks.
-  container.classList.remove(effectClass);
-  // Restart the CSS effect on consecutive fast taps; never delay a turn.
-  void container.offsetWidth;
-  container.classList.add(effectClass);
-
-  if (amount !== null && amount !== undefined) {
-    const number = document.createElement("span");
-    number.className = "battle-floating-number " +
-      (kind === "heal" ? "heal" : kind === "guard" ? "guard" : "damage");
-    number.textContent = kind === "heal" ? "+" + amount :
-      kind === "guard" ? "BLOCK" : "-" + amount;
-    number.setAttribute("aria-hidden", "true");
-    container.appendChild(number);
-    setTimeout(() => number.remove(), 780);
+const battleAnimations=new WeakMap();
+function animateBattleNode(node,frames,options,key){
+  if(!node||typeof node.animate!=="function"||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  let map=battleAnimations.get(node);if(!map){map=new Map();battleAnimations.set(node,map);}
+  map.get(key)?.cancel();
+  const animation=node.animate(frames,options);map.set(key,animation);
+  animation.onfinish=()=>{if(map.get(key)===animation)map.delete(key);};
+}
+function battleEffect(side, amount, kind = "hit", typed=false) {
+  const container=side==="player"?playerBattleMonster:enemyBattleMonster;
+  const attacker=side==="player"?enemyBattleMonster:playerBattleMonster;
+  if(!container)return;
+  const art=container.querySelector(".creature-artwork");
+  const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const type=typed?attacker?.dataset.element:"neutral";
+  if(kind==="hit"){
+    const direction=side==="enemy"?1:-1;
+    animateBattleNode(attacker?.querySelector(".creature-artwork"),[{transform:"translateX(0) scale(1)"},{transform:"translateX("+direction*18+"px) scale(1.09)",offset:.35},{transform:"translateX(0) scale(1)"}],{duration:330,easing:"ease-out"},"lunge");
+    animateBattleNode(art,[{filter:"brightness(1)"},{filter:"brightness(1.8)",offset:.25},{filter:"brightness(1)"}],{duration:350},"impact");
   }
-  setTimeout(() => container.classList.remove(effectClass), 460);
+  const effect=document.createElement("span");
+  effect.className="arena-fx arena-fx-"+kind+" arena-fx-"+(type||"neutral");
+  effect.setAttribute("aria-hidden","true");
+  if(!reduced){
+    const symbols=kind==="guard"?["◇","◇","◇"]:kind==="heal"?["+","+","+"]:({fire:["✦","✧","✦"],water:["●","◌","●"],earth:["◆","◇","◆"],electric:["ϟ","✦","ϟ"]}[type]||["✦","✧","✦"]);
+    symbols.forEach((symbol,i)=>{const p=document.createElement("i");p.textContent=symbol;p.style.setProperty("--dx",[-35,0,35][i]+"px");p.style.setProperty("--dy",[-22,-55,-28][i]+"px");effect.append(p);});
+    container.append(effect);setTimeout(()=>effect.remove(),650);
+  }
+  const number=document.createElement("span");
+  number.className="battle-floating-number "+(kind==="heal"?"heal":kind==="guard"?"guard":"damage");
+  number.textContent=kind==="guard"?"GUARD":kind==="heal"?"+"+amount:"-"+amount;
+  number.setAttribute("aria-hidden","true");container.append(number);setTimeout(()=>number.remove(),850);
 }
 
 function celebrationArt() {
@@ -2635,7 +2645,7 @@ function enemyAttack(previousAction = "") {
 
   const actual = Math.min(currentBattle.playerHP, damage);
   currentBattle.playerHP = Math.max(0, currentBattle.playerHP - actual);
-  battleEffect("player", actual, "hit");
+  battleEffect("player", actual, "hit", true);
   updateBattleHealth();
   battleLog.textContent = "TURN " + currentBattle.turn + ": " +
     previousAction + " " + action;
@@ -2899,7 +2909,7 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
     bossAnnouncement = " 👑 " + activeRival.bossTitle +
       " awakens at half HP! Charged signature attack incoming!";
   }
-  battleEffect("enemy", actualDamage, "hit");
+  battleEffect("enemy", actualDamage, "hit", /elemental|special|signature/i.test(action));
   gainSignal("player", charge);
   updateBattleHealth();
   updateBattleSignals();
