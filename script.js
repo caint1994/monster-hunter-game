@@ -936,7 +936,7 @@ document.addEventListener("DOMContentLoaded", () => {
   ];
   const researchIDs=researchBranches.flatMap((b,i)=>b[2].map((_,j)=>i+":"+j));
   function geneticTrait(m){
-    if(!m||typeof m!=="object"||!m.barcode)return null;
+    if(!m||typeof m!=="object"||!m.barcode||m.rarity==="Mythical"||/^(MYTHICAL|BATTLE OPPONENT|WILD ENCOUNTER|HIDDEN BOSS)/.test(m.barcode))return null;
     const traits=["Fierce","Resilient","Gifted","Adaptable","Energetic","Mutated"];
     if(traits.includes(m.geneticTrait))return m.geneticTrait;
     const roll=discoveryHash(String(m.barcode)+"|genetics")%100;
@@ -945,7 +945,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function geneticDisplay(m){
     const p=document.createElement("p"),trait=geneticTrait(m);
     const descriptions={Fierce:"+5% attack",Resilient:"+5% defence",Gifted:"+5 manual training XP",Adaptable:"+3% attack and defence",Energetic:"+10 starting Signal",Mutated:"+5% attack and defence"};
-    p.textContent="🧬 "+trait+" • "+descriptions[trait];return p;
+    p.textContent=trait?"🧬 "+trait+" • "+descriptions[trait]:"";p.hidden=!trait;return p;
   }
   function inheritedTrait(a,b,id){
     const roll=discoveryHash(id+"|inheritance")%100;

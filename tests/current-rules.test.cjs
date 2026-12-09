@@ -57,12 +57,14 @@ test("genetic traits are stable, bounded and absent on mythical or temporary opp
  const names=new Set();
  for(let i=0;i<1000;i++){
   const m={barcode:barcode(i)},t=ctx.geneticTrait(m);
-  names.add(t.name);assert.ok([.05,.10].includes(t.bonus));
-  assert.equal(JSON.stringify(t),JSON.stringify(ctx.geneticTrait(m)));
-  assert.equal(ctx.geneBonus(m,t.name),t.bonus);
+  names.add(t);assert.ok(["Fierce","Resilient","Gifted","Adaptable","Energetic","Mutated"].includes(t));
+  assert.equal(t,ctx.geneticTrait(m));
+  assert.equal(ctx.geneBonus(m,"Ferocious"),["Fierce","Mutated"].includes(t)?.05:t==="Adaptable"?.03:0);
+  assert.equal(ctx.geneBonus(m,"Resilient"),["Resilient","Mutated"].includes(t)?.05:t==="Adaptable"?.03:0);
+  assert.equal(ctx.geneBonus(m,"Focused"),t==="Energetic"?.10:0);
   assert.equal(ctx.geneBonus(m,"invalid"),0);
  }
- assert.equal(names.size,5);
+ assert.equal(names.size,6);
  assert.equal(ctx.geneticTrait({barcode:"MYTHICAL-mythfire"}),null);
  assert.equal(ctx.geneticTrait({barcode:"BATTLE OPPONENT"}),null);
  assert.ok(ctx.geneticTrait({barcode:"EGG-"+barcode(1)}));
@@ -70,7 +72,7 @@ test("genetic traits are stable, bounded and absent on mythical or temporary opp
 test("crafting charges crystals once, refuses insufficient funds and refunds failed expansion saves",()=>{
  const c=vm.createContext({expansion:{claims:{g:{kind:"equipment",gear:"fang",tier:0}}},inventory:{crystal:3},inventoryWritable:true,expansionWritable:true,gearUpgradeCosts:[3,6,12,24],gearNames:{fang:"Power Fang"},gearRarities:["Common","Uncommon","Rare","Epic","Legendary"],gearBonuses:[5,8,12,16,20],inventoryKey:"inventory",gameStorage:{setItem(){}},confirm:()=>true,alert:()=>{},rewardCelebration:()=>{},renderInventory:()=>{}});
  c.saveExpansion=next=>{c.expansion=next;return true;};
- vm.runInContext(fn("upgradeGear","function geneticTrait"),c);
+ vm.runInContext(fn("upgradeGear","function geneBonus"),c);
  c.upgradeGear("g");assert.equal(c.inventory.crystal,0);assert.equal(c.expansion.claims.g.tier,1);
  c.upgradeGear("g");assert.equal(c.expansion.claims.g.tier,1);
  c.inventory.crystal=6;c.saveExpansion=()=>false;c.upgradeGear("g");
@@ -79,7 +81,7 @@ test("crafting charges crystals once, refuses insufficient funds and refunds fai
 });
 
 function handler(name,ctx){
- const start=source.indexOf(name+".onclick=()=>{");
+ const start=source.lastIndexOf(name+".onclick=()=>{");
  assert.ok(start>=0);
  const end=source.indexOf("\n      };",start);
  assert.ok(end>start);

@@ -1534,3 +1534,8 @@ body{background:radial-gradient(ellipse at 50% 0,#20364a 0,transparent 520px),#0
 .collection-total,.collection-stats div{background:linear-gradient(160deg,#233d51,#0b1729);box-shadow:inset 0 1px 0 #ffffff22,0 3px 0 #070f1b}
 #battleControls button{letter-spacing:0}
 @media(max-width:600px){.game-header{padding:10px 8px 8px;margin-bottom:10px}.game-header h1{margin:5px 0 10px}.game-header .eyebrow{margin:3px 0}.game-header>p{margin:6px 0}.main-navigation{gap:5px}.main-navigation button{min-height:44px;gap:2px;padding:3px 2px}.main-navigation button span{font-size:17px}}
+
+/* V86: avoid persistent compositor hints and offscreen card painting. */
+.battle-stage-3d .creature-artwork{will-change:auto}
+@supports(content-visibility:auto){#collectionList .monster-card{content-visibility:auto;contain-intrinsic-size:auto 420px}}
+@media(max-width:600px){.battle-stage-3d #playerBattleMonster::before,.battle-stage-3d #enemyBattleMonster::before{animation:none;opacity:.2}}
