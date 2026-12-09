@@ -2047,7 +2047,10 @@ document.addEventListener("DOMContentLoaded", () => {
     {name:"Coastal Search",unlock:10,scans:5,level:1,item:"potion",amount:2},
     {name:"Crater Survey",unlock:30,scans:10,level:10,item:"battery",amount:3},
     {name:"Forest Expedition",unlock:60,scans:15,level:25,item:"training",amount:2},
-    {name:"Storm Expedition",unlock:100,scans:25,level:50,item:"crystal",amount:2}
+    {name:"Storm Expedition",unlock:100,scans:25,level:50,item:"crystal",amount:2},
+    {name:"Ancient Ruins",unlock:200,scans:35,level:65,item:"crystal",amount:3},
+    {name:"Lost Territory",unlock:350,scans:50,level:80,item:"training",amount:5},
+    {name:"Mythical Frontier",unlock:500,scans:75,level:100,item:"crystal",amount:5}
   ];
   function expeditionActive(){return expansion.expedition||null;}
   function onExpedition(m){return expeditionActive()?.barcode===m.barcode;}
