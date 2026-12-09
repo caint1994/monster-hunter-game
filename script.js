@@ -17,6 +17,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const row=await cloudTransport(client).read(id);
         if(!row)throw Error("Create a first cloud backup in Account Centre");
         selectedStorage=seedAccount(localStorage,id,row.payload);
+        if(Number.isSafeInteger(row.revision)&&row.revision>0)selectedStorage.setItem("cloudBaseRevision",String(row.revision));
       }
       const banner=document.createElement("p");banner.textContent="ACCOUNT MODE • Local account progress only; automatic cloud sync is not active.";document.body.prepend(banner);
       client.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_OUT"||(session&&session.user.id!==id))location.replace("account.html");});
