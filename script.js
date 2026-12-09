@@ -2446,12 +2446,24 @@ document.addEventListener("DOMContentLoaded", () => {
     const rank=[[0,"Novice"],[10,"Collector"],[30,"Veteran"],[75,"Elite"],[150,"Master"],[300,"Legend"]].filter(r=>stars>=r[0]).at(-1)[1];
     return {stars,perfected,strongest,highestPower,rarest,rank};
   }
+  function prestigeMilestones(summary,completion){
+    return [{id:"collector",title:"Rising Collector",finish:"Emerald",earned:summary.stars>=10,goal:"10 prestige stars"},{id:"veteran",title:"Seasoned Hunter",finish:"Sapphire",earned:summary.stars>=30,goal:"30 prestige stars"},{id:"elite",title:"Elite Hunter",finish:"Amethyst",earned:summary.stars>=75,goal:"75 prestige stars"},{id:"master",title:"Prestige Master",finish:"Gold",earned:summary.stars>=150,goal:"150 prestige stars"},{id:"legend",title:"Living Legend",finish:"Diamond",earned:summary.stars>=300,goal:"300 prestige stars"},{id:"perfect",title:"Perfectionist",finish:"Crimson",earned:summary.perfected>=1,goal:"Own a perfected monster"},{id:"bestiary",title:"Bestiary Champion",finish:"Aurora",earned:completion>=100,goal:"Complete the Bestiary"}];
+  }
+  function renderPrestigeRewards(panel,summary,completion){
+    const milestones=prestigeMilestones(summary,completion),key="monsterHunterPrestigeTitle";
+    let selected="";try{selected=gameStorage.getItem(key)||"";}catch(e){}
+    const active=milestones.find(m=>m.id===selected&&m.earned);
+    panel.dataset.finish=active?.id||"";
+    const title=document.createElement("p");title.className="prestige-player-title";title.textContent=active?active.title:"No title equipped";panel.append(title);
+    const details=document.createElement("details");details.className="prestige-rewards";const heading=document.createElement("summary");heading.textContent="Milestone rewards • "+milestones.filter(m=>m.earned).length+"/"+milestones.length;details.append(heading);
+    for(const m of milestones){const row=document.createElement("div"),label=document.createElement("span"),button=document.createElement("button");label.textContent=m.title+" • "+m.finish+" profile border • "+m.goal;button.textContent=m.earned?(active?.id===m.id?"EQUIPPED":"EQUIP"):"LOCKED";button.disabled=!m.earned||active?.id===m.id;button.onclick=()=>{try{gameStorage.setItem(key,m.id);}catch(e){alert("Title could not be saved.");return;}renderPrestigeHall();};row.append(label,button);details.append(row);}panel.append(details);
+  }
   function renderPrestigeHall(){
     const panel=document.getElementById("prestigeHall");if(!panel)return;
     const summary=prestigeSummary(collection),total=families.reduce((n,f)=>n+f.forms.length,0),seen=visibleBestiaryForms().size;
     panel.replaceChildren();const title=document.createElement("h3");title.textContent="PRESTIGE HALL OF FAME";panel.append(title);
     const grid=document.createElement("div");grid.className="prestige-hall-grid";
-    for(const [label,value] of [["Player rank",summary.rank],["Total stars",summary.stars],["Perfected monsters",summary.perfected],["Bestiary completion",Math.min(100,Math.round(seen/Math.max(1,total)*100))+"%"],["Strongest monster",summary.strongest?summary.strongest.name+" • "+summary.highestPower+" stats":"None yet"],["Rarest monster",summary.rarest?summary.rarest.name+" • "+summary.rarest.rarity:"None yet"]]){const tile=document.createElement("div"),caption=document.createElement("small"),number=document.createElement("strong");caption.textContent=label;number.textContent=value;tile.append(caption,number);grid.append(tile);}panel.append(grid);
+    for(const [label,value] of [["Player rank",summary.rank],["Total stars",summary.stars],["Perfected monsters",summary.perfected],["Bestiary completion",Math.min(100,Math.round(seen/Math.max(1,total)*100))+"%"],["Strongest monster",summary.strongest?summary.strongest.name+" • "+summary.highestPower+" stats":"None yet"],["Rarest monster",summary.rarest?summary.rarest.name+" • "+summary.rarest.rarity:"None yet"]]){const tile=document.createElement("div"),caption=document.createElement("small"),number=document.createElement("strong");caption.textContent=label;number.textContent=value;tile.append(caption,number);grid.append(tile);}panel.append(grid);renderPrestigeRewards(panel,summary,total>0?seen/total*100:0);
   }
   function renderCollection() {
     renderPrestigeHall();
