@@ -1378,3 +1378,17 @@ select,input[type=file]{max-width:100%;font-size:16px}
 @keyframes reward-forge{0%{transform:scale(.6) rotate(-12deg);opacity:.5}45%{transform:scale(1.18);filter:brightness(1.6)}100%{transform:scale(1);opacity:1;filter:none}}
 .reward-dialog button{width:100%;min-height:44px}
 @media(prefers-reduced-motion:reduce){.reward-core{animation:none!important}.reward-stage i{display:none}}
+
+/* V55 boss entrances and awakening */
+#enemyBattleMonster.arena-boss{--boss-glow:#fbbf24;box-shadow:inset 0 0 18px color-mix(in srgb,var(--boss-glow) 45%,transparent);border-color:var(--boss-glow)}
+#enemyBattleMonster.arena-boss[data-element="fire"]{--boss-glow:#fb923c}
+#enemyBattleMonster.arena-boss[data-element="water"]{--boss-glow:#38bdf8}
+#enemyBattleMonster.arena-boss[data-element="earth"]{--boss-glow:#84cc16}
+#enemyBattleMonster.arena-boss[data-element="electric"]{--boss-glow:#fde047}
+#enemyBattleMonster.arena-boss .creature-artwork{filter:drop-shadow(0 0 8px var(--boss-glow))}
+#enemyBattleMonster.arena-boss-awakened .creature-artwork{filter:drop-shadow(0 0 16px var(--boss-glow));animation:boss-aura 1.8s ease-in-out infinite}
+.boss-announcement{position:absolute;top:5px;left:4px;right:4px;z-index:7;padding:9px 4px;border:1px solid var(--boss-glow,#fbbf24);border-radius:8px;background:#101827ed;color:var(--boss-glow,#fbbf24);font-size:12px;font-weight:800;text-align:center;pointer-events:none;animation:boss-banner 1.8s ease-out both}
+.boss-phase{background:#431407f5}
+@keyframes boss-banner{0%{opacity:0;transform:scale(.85)}15%,75%{opacity:1;transform:scale(1)}100%{opacity:0}}
+@keyframes boss-aura{0%,100%{translate:0 0;filter:drop-shadow(0 0 8px var(--boss-glow))}50%{translate:0 -3px;filter:drop-shadow(0 0 18px var(--boss-glow))}}
+@media(prefers-reduced-motion:reduce){#enemyBattleMonster.arena-boss-awakened .creature-artwork,.boss-announcement{animation:none!important}}
