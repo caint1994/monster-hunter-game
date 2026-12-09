@@ -526,6 +526,18 @@ document.addEventListener("DOMContentLoaded", () => {
     return base + ((monster.level - 1) * 10);
   }
 
+  // V111: derived preview stats; legacy combat and saves remain authoritative.
+  function monsterStats(monster) {
+    const level=Math.max(1,Math.min(100,Number(monster.level)||1));
+    const attack=Math.max(1,Math.round(Number(monster.attack)||1));
+    const defence=Math.max(1,Math.round(Number(monster.defence)||1));
+    const role=getRole(monster);
+    return {hp:getMaxHP(monster),attack,defence,
+      specialAttack:Math.max(1,Math.round(attack*(role==="support"?1.15:role==="tank"?.85:1))),
+      specialDefence:Math.max(1,Math.round(defence*(role==="tank"?1.15:1))),
+      speed:Math.round((15+level*2)*(role==="attacker"?1.15:role==="tank"?.85:1))};
+  }
+
   function updateMonsterForm(monster) {
     const family = getFamily(monster);
     const form = family.forms[getStage(monster.level)];
@@ -1683,7 +1695,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const stats = document.createElement("p");
     stats.textContent =
-      `Level ${monster.level} / 100 | ATK ${monster.attack} | DEF ${monster.defence}`;
+      `Level ${monster.level} / 100`;
+    const statValues=monsterStats(monster);
+    const statPanel=document.createElement("div");
+    statPanel.className="monster-six-stats";
+    for(const [label,key] of [["HP","hp"],["ATK","attack"],["DEF","defence"],["SP.ATK","specialAttack"],["SP.DEF","specialDefence"],["SPD","speed"]]){
+      const line=document.createElement("p");line.textContent=label+" "+statValues[key];statPanel.append(line);
+    }
+    const statNote=document.createElement("small");statNote.textContent="Special stats and speed are previews; current combat rules remain active.";statPanel.append(statNote);
 
     const barcode = document.createElement("p");
     barcode.textContent = `Barcode: ${monster.barcode}`;
@@ -1708,7 +1727,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     profile.append(
-      eyebrow, art, title, identity, details, stats,
+      eyebrow, art, title, identity, details, stats, statPanel,
       barcode, progress, xp, ability, masteryDisplay(monster,true), closeButton
     );
     const entry=journalEntry(getFamily(monster),getStage(monster.level));if(entry){const journal=document.createElement("p");journal.textContent="Habitat: "+entry.habitat+" • "+entry.story;profile.insertBefore(journal,closeButton);}
