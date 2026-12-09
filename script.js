@@ -78,6 +78,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (document.getElementById("profileSection")) sections.push("profileSection");
     if (document.getElementById("researchSection")) sections.push("researchSection");
     if (document.getElementById("breedingSection")) sections.push("breedingSection");
+    if (document.getElementById("trainingSection")) sections.push("trainingSection");
     document.querySelectorAll(".main-navigation button").forEach(button=>{const active=button.dataset.section===sectionId||(button.dataset.section==="moreSection"&&!["homeSection","scannerSection","collectionSection","battleSection"].includes(sectionId));button.setAttribute("aria-current",active?"page":"false");});
     sections.forEach(id => {
       document.getElementById(id).style.display =
@@ -90,6 +91,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (sectionId === "profileSection") renderHunterProfile();
     if (sectionId === "researchSection") renderResearch();
     if (sectionId === "breedingSection") renderBreeding();
+    if (sectionId === "trainingSection") renderTrainingCentre();
     if (sectionId === "marketplaceSection") renderMarketplace();
     if (sectionId === "adventureSection") renderAdventure();
     if (sectionId === "bestiarySection") renderBestiary();
@@ -1696,6 +1698,43 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function bondPoints(monster){return masteryWins(monster)*5+Math.max(0,monster.level-1)*2;}
   function bondRank(monster){const points=bondPoints(monster);return [[0,"Stranger"],[20,"Familiar"],[75,"Companion"],[200,"Trusted Partner"],[500,"Inseparable"]].filter(r=>points>=r[0]).at(-1)[1];}
+  let trainingMonsterCode=null;
+  function renderTrainingCentre(){
+    const panel=document.getElementById("trainingCentreContent");if(!panel)return;
+    panel.replaceChildren();
+    const monster=collection.find(m=>m.barcode===trainingMonsterCode);
+    if(!monster){
+      const hint=document.createElement("p");hint.textContent=collection.length?"Choose a monster to train.":"Collect a monster first.";panel.append(hint);
+      for(const m of collection){const b=document.createElement("button");b.textContent=m.name+" • LV "+m.level+" • "+m.rarity+" • "+m.barcode;b.addEventListener("click",()=>{trainingMonsterCode=m.barcode;renderTrainingCentre();});panel.append(b);}return;
+    }
+    const title=document.createElement("h3");title.textContent=monster.name+" • LV "+monster.level;
+    const back=document.createElement("button");back.textContent="CHANGE MONSTER";back.addEventListener("click",()=>{trainingMonsterCode=null;renderTrainingCentre();});
+    panel.append(title,createArtwork(monster,true),back);
+    const trainingPanel=document.createElement("div");
+    const allocation=trainingAllocation(monster);
+    const spent=Object.values(allocation).reduce((a,b)=>a+b,0);
+    const budget=Math.min(30,Math.floor(monster.level/3));
+    const trainingTitle=document.createElement("p");
+    trainingTitle.textContent="SPECIALISED TRAINING • "+spent+" / "+budget+" points used";
+    trainingPanel.append(trainingTitle);
+    for(const [key,label] of Object.entries({hp:"Endurance",attack:"Strength",defence:"Resistance",specialAttack:"Elemental mastery",specialDefence:"Mental resilience",speed:"Agility"})){
+      const button=document.createElement("button");
+      button.textContent=label+" +"+allocation[key]+"% / 10%";
+      button.disabled=spent>=budget||allocation[key]>=10||!collectionWritable;
+      button.addEventListener("click",()=>{
+        const current=trainingAllocation(monster);
+        if(!collection.includes(monster)||!collectionWritable||current[key]>=10||Object.values(current).reduce((a,b)=>a+b,0)>=Math.min(30,Math.floor(monster.level/3)))return;
+        const previous=monster.statTraining;
+        monster.statTraining={...current,[key]:current[key]+1};
+        if(!saveCollection()){if(previous===undefined)delete monster.statTraining;else monster.statTraining=previous;return;}
+        renderCollection();renderTrainingCentre();
+      });
+      trainingPanel.append(button);
+    }
+    panel.append(trainingPanel);
+
+
+  }
   function showMonsterDetails(monster) {
     updateMonsterForm(monster);
     const profile = document.getElementById("collectionProfile");
@@ -1730,29 +1769,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const statNote=document.createElement("small");statNote.textContent="Potential is permanent and included in these stats. Speed determines standard attack initiative. Equipment and roles may modify battle values.";statPanel.append(statNote);
     const base=getSpeciesBaseStats(monster);const baseNote=document.createElement("p");baseNote.textContent="Species base stats (HP / ATK / DEF / SP.ATK / SP.DEF / SPD): "+Object.values(base).join(" / ");statPanel.append(baseNote);
 
-    const trainingPanel=document.createElement("div");
-    const allocation=trainingAllocation(monster);
-    const spent=Object.values(allocation).reduce((a,b)=>a+b,0);
-    const budget=Math.min(30,Math.floor(monster.level/3));
-    const trainingTitle=document.createElement("p");
-    trainingTitle.textContent="SPECIALISED TRAINING • "+spent+" / "+budget+" points used";
-    trainingPanel.append(trainingTitle);
-    for(const [key,label] of Object.entries({hp:"Endurance",attack:"Strength",defence:"Resistance",specialAttack:"Elemental mastery",specialDefence:"Mental resilience",speed:"Agility"})){
-      const button=document.createElement("button");
-      button.textContent=label+" +"+allocation[key]+"% / 10%";
-      button.disabled=spent>=budget||allocation[key]>=10||!collectionWritable;
-      button.addEventListener("click",()=>{
-        const current=trainingAllocation(monster);
-        if(!collection.includes(monster)||!collectionWritable||current[key]>=10||Object.values(current).reduce((a,b)=>a+b,0)>=Math.min(30,Math.floor(monster.level/3)))return;
-        const previous=monster.statTraining;
-        monster.statTraining={...current,[key]:current[key]+1};
-        if(!saveCollection()){if(previous===undefined)delete monster.statTraining;else monster.statTraining=previous;return;}
-        renderCollection();showMonsterDetails(monster);
-      });
-      trainingPanel.append(button);
-    }
-    statPanel.append(trainingPanel);
-
+    const trainingLink=document.createElement("button");
+    trainingLink.textContent="OPEN TRAINING CENTRE";
+    trainingLink.addEventListener("click",()=>{trainingMonsterCode=monster.barcode;window.showSection("trainingSection");});
+    statPanel.append(trainingLink);
     const barcode = document.createElement("p");
     barcode.textContent = `Barcode: ${monster.barcode}`;
 
