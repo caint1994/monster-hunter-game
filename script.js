@@ -1951,7 +1951,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     profile.append(
-      eyebrow, art, title, identity, details, stats, statPanel,
+      eyebrow, title, prestigeDisplay(monster), art, identity, details, stats, statPanel,
       barcode, progress, xp, ability, masteryDisplay(monster,true), closeButton
     );
     const entry=journalEntry(getFamily(monster),getStage(monster.level));if(entry){const journal=document.createElement("p");journal.textContent="Habitat: "+entry.habitat+" • "+entry.story;profile.insertBefore(journal,closeButton);}
@@ -2384,6 +2384,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
   bestiaryFilter.addEventListener("change", renderBestiary);
 
+  function prestigeAchievements(monster){
+    const achievements=[["Max level",monster.level>=100],["Max training",isMasterTrained(monster)],["Legendary rarity",["Legendary","Mythical"].includes(monster.rarity)],["Battle mastery",masteryRank(monster).name==="Master"],["Maximum bond",bondRank(monster)==="Inseparable"]];
+    achievements.push(["Perfection",achievements.every(a=>a[1])]);
+    return achievements;
+  }
+  function prestigeDisplay(monster){
+    const achievements=prestigeAchievements(monster),count=achievements.filter(a=>a[1]).length;
+    const box=document.createElement("div");box.className="prestige-stars";
+    box.setAttribute("aria-label",count+" of 6 prestige stars");
+    achievements.forEach(([label,earned])=>{const star=document.createElement("span");star.className=earned?"prestige-earned":"prestige-locked";star.textContent=earned?"★":"☆";star.title=label+(earned?" — earned":" — locked");box.append(star);});
+    const note=document.createElement("small");note.textContent=count===6?"PERFECTED":count+"/6 PRESTIGE";box.append(note);return box;
+  }
   function renderCollection() {
     collectionCount.textContent = collection.length;
     collectionList.replaceChildren();
@@ -2407,6 +2419,8 @@ document.addEventListener("DOMContentLoaded", () => {
       card.className = "monster-card";
       card.classList.add("rarity-" + monster.rarity.toLowerCase(),"type-"+getBattleType(monster));
       card.dataset.mastery=masteryRank(monster).name;
+      card.classList.add("prestige-card");
+      if(prestigeAchievements(monster).every(a=>a[1]))card.classList.add("prestige-perfect");
       if(isMasterTrained(monster)){card.classList.add("master-trained");const emblem=document.createElement("p");emblem.className="master-trained-emblem";emblem.textContent="🏅 MASTER TRAINED";card.append(emblem);}
 
       const art = createArtwork(monster);
@@ -2434,8 +2448,9 @@ document.addEventListener("DOMContentLoaded", () => {
         : `${monster.xp} / ${getXPRequired(monster)} XP`;
 
       const stats = document.createElement("p");
-      stats.textContent =
-        `ATK ${monster.attack} | DEF ${monster.defence}`;
+      stats.className="prestige-stat-grid";
+      const values=monsterStats(monster);
+      for(const [label,key] of [["HP","hp"],["ATK","attack"],["DEF","defence"],["SP.ATK","specialAttack"],["SP.DEF","specialDefence"],["SPD","speed"]]){const cell=document.createElement("span");cell.textContent=label+" "+values[key];stats.append(cell);}
 
       const viewButton = document.createElement("button");
       viewButton.textContent = "VIEW DETAILS";
@@ -2456,7 +2471,7 @@ document.addEventListener("DOMContentLoaded", () => {
       });
 
       card.append(
-        art, name, identity, rarity, level, stage,
+        name, prestigeDisplay(monster), art, identity, rarity, level, stage,
         progress, xpText, stats, viewButton, trainButton
       );
 
