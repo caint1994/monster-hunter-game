@@ -3,6 +3,13 @@ document.addEventListener("DOMContentLoaded", () => {
   const testMode=new URLSearchParams(location.search).get("test")==="1";
   const sandbox=new Map();
   const gameStorage=testMode?{getItem:k=>sandbox.has(k)?sandbox.get(k):null,setItem:(k,v)=>sandbox.set(k,String(v)),removeItem:k=>sandbox.delete(k)}:window.localStorage;
+  const vibrationButton=document.getElementById("vibrationToggle");
+  let vibrationEnabled=false;
+  try{vibrationEnabled=gameStorage.getItem("monsterHunterVibration")==="on";}catch(e){}
+  function gameVibrate(pattern){if(vibrationEnabled&&typeof navigator.vibrate==="function"){try{navigator.vibrate(pattern);}catch(e){}}}
+  function renderVibration(){vibrationButton.hidden=typeof navigator.vibrate!=="function";vibrationButton.textContent=vibrationEnabled?"VIBRATION ON":"VIBRATION OFF";vibrationButton.setAttribute("aria-pressed",String(vibrationEnabled));}
+  vibrationButton.onclick=()=>{vibrationEnabled=!vibrationEnabled;try{gameStorage.setItem("monsterHunterVibration",vibrationEnabled?"on":"off");}catch(e){}renderVibration();if(vibrationEnabled)gameVibrate(25);else if(typeof navigator.vibrate==="function")navigator.vibrate(0);};
+  renderVibration();
   const soundKey="monsterHunterSound";
   let soundEnabled=false,audioContext=null;
   try{soundEnabled=gameStorage.getItem(soundKey)==="on";}catch(e){}
@@ -85,6 +92,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     document.querySelector(".barcode-result").style.display =
       sectionId === "scannerSection" ? "block" : "none";
+    const section=document.getElementById(sectionId);
+    if(section&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches&&typeof section.animate==="function"){section.getAnimations?.().forEach(a=>a.cancel());section.animate([{opacity:.65,transform:"translateY(5px)"},{opacity:1,transform:"translateY(0)"}],{duration:180,easing:"ease-out"});}
   };
   const startButton = document.getElementById("startButton");
   const stopButton = document.getElementById("stopButton");
@@ -1972,6 +1981,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function discoverMonster(barcode) {
     playGameSound("scan");
+    gameVibrate(25);
     barcodeNumber.textContent = barcode;
 
     const existing = collection.find(
@@ -2070,6 +2080,8 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   function scannerControls(){
     startButton.disabled=scannerBusy||!!scanner;
+    document.getElementById("scannerActivity").dataset.state=scannerBusy?"busy":scanner?"active":"idle";
+    document.getElementById("scannerActivity").textContent=scannerBusy?"PROCESSING":scanner?"SCANNING":"SCANNER STANDBY";
     photoInput.disabled=scannerBusy;
     torchButton.hidden=true;
     torchOn=false;
@@ -2092,6 +2104,7 @@ document.addEventListener("DOMContentLoaded", () => {
       };
       await active.start({facingMode:"environment"},config,onScan,()=>{});
       scannerBusy=false;
+      scannerControls();
       statusText.textContent="Camera ready. Hold the entire barcode in the frame.";
       try{
         const caps=active.getRunningTrackCapabilities();
@@ -2581,6 +2594,7 @@ function finishBattle(won, message) {
   if (battleFinished) return;
   battleFinished = true;
   playGameSound(won?"victory":"defeat");
+  if(won)gameVibrate([30,60,30]);
   attackButton.disabled = true;
   defendButton.disabled = true;
   elementalButton.disabled = true;
