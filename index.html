@@ -2,10 +2,10 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
+  <meta charset="UTF-8"><meta name="theme-color" content="#091321">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Monster Hunter</title>
-  <link rel="stylesheet" href="style.css?v=13">
+  <link rel="stylesheet" href="style.css?v=44">
 <style>
 .adventure-regions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .adventure-card{border:1px solid currentColor;border-radius:14px;padding:14px;min-width:0;overflow-wrap:anywhere}
@@ -21,14 +21,14 @@
       <p class="eyebrow">BARCODE CREATURE SYSTEM</p>
       <h1>MONSTER HUNTER</h1>
      <nav class="main-navigation">
-  <button onclick="showSection('scannerSection')">SCANNER</button>
-  <button onclick="showSection('collectionSection')">COLLECTION</button>
-  <button onclick="showSection('bestiarySection')">BESTIARY</button>
-  <button onclick="showSection('inventorySection')">INVENTORY</button>
-  <button onclick="showSection('battleSection')">BATTLE</button>
-  <button onclick="showSection('adventureSection')">ADVENTURE</button>
-<button onclick="showSection('marketplaceSection')">MARKET</button>
-<button onclick="showSection('missionsSection')">MISSIONS</button>
+  <button data-section="scannerSection" onclick="showSection('scannerSection')"><span aria-hidden="true">⌗</span>SCANNER</button>
+  <button data-section="collectionSection" onclick="showSection('collectionSection')"><span aria-hidden="true">◈</span>COLLECTION</button>
+  <button data-section="bestiarySection" onclick="showSection('bestiarySection')"><span aria-hidden="true">▤</span>BESTIARY</button>
+  <button data-section="inventorySection" onclick="showSection('inventorySection')"><span aria-hidden="true">▣</span>INVENTORY</button>
+  <button data-section="battleSection" onclick="showSection('battleSection')"><span aria-hidden="true">⚔</span>BATTLE</button>
+  <button data-section="adventureSection" onclick="showSection('adventureSection')"><span aria-hidden="true">✦</span>ADVENTURE</button>
+<button data-section="marketplaceSection" onclick="showSection('marketplaceSection')"><span aria-hidden="true">◇</span>MARKET</button>
+<button data-section="missionsSection" onclick="showSection('missionsSection')"><span aria-hidden="true">✓</span>MISSIONS</button>
 </nav>
 <p>🪙 <strong class="hunter-balance">0 HC</strong></p>
       <p>Scan the world. Discover the unknown.</p>
@@ -250,6 +250,6 @@
   </main>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="script.js?v=43"></script>
+<script src="script.js?v=44"></script>
 </body>
 </html>
