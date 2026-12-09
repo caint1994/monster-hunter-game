@@ -3453,7 +3453,7 @@ function enemyAttack(previousAction = "") {
     if(role==="tank"&&aboutToBeHit&&!currentBattle.enemyGuard&&currentBattle.enemyHP<currentBattle.enemyMaxHP*0.7){
       currentBattle.enemyGuard=true;
       battleEffect("enemy",null,"guard");
-      gainSignal("enemy",15);
+      if(!advancedAI)gainSignal("enemy",15);
       roleMessage="uses Fortify and braces for your next attack, recovering 15 Signal!";
     } else if(role==="support"){
       const roster=currentBattle.rivalSquad;
@@ -3470,6 +3470,7 @@ function enemyAttack(previousAction = "") {
     }
     if(roleMessage){
       currentBattle.enemySignal-=40;
+      if(advancedAI&&role==="tank")gainSignal("enemy",15);
       currentBattle.lastEnemyRoleTurn=currentBattle.turn;
       battleLog.textContent="TURN "+currentBattle.turn+": "+previousAction+" "+enemy.name+" "+roleMessage;
       updateBattleSignals();
