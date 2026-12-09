@@ -979,7 +979,27 @@ document.addEventListener("DOMContentLoaded", () => {
     fill(first,eligible);fill(second,[]);
     const start=document.createElement("button");start.textContent="CREATE BREEDING EGG";start.disabled=true;
     first.onchange=()=>{const a=eligible.find(m=>m.barcode===first.value);fill(second,a?eligible.filter(m=>m!==a&&getBattleType(m)===getBattleType(a)):[]);start.disabled=true;};
-    second.onchange=()=>{start.disabled=!second.value;};
+    const preview=document.createElement("div");preview.className="inventory-card";preview.setAttribute("aria-live","polite");
+    function updatePreview(){
+      preview.replaceChildren();
+      const a=eligible.find(m=>m.barcode===first.value),b=eligible.find(m=>m.barcode===second.value);
+      const heading=document.createElement("h3");heading.textContent="GENETIC ANALYSIS";preview.append(heading);
+      function line(value){const p=document.createElement("p");p.textContent=value;preview.append(p);}
+      if(!a||!b){line("Choose two compatible adults to analyse offspring potential.");return;}
+      const rarities=["Common","Uncommon","Rare","Epic","Legendary"];
+      const cap=Math.min(3,Math.max(rarities.indexOf(a.rarity),rarities.indexOf(b.rarity)));
+      line("Compatible • "+battleTypeNames[getBattleType(a)]);
+      line("Possible offspring: "+[...new Set([getFamily(a).forms[0].name,getFamily(b).forms[0].name])].join(" / "));
+      line("Parent traits: "+geneticTrait(a)+" / "+geneticTrait(b));
+      line("Inheritance: 40% first parent, 40% second parent, 17% new trait, 3% direct mutation.");
+      line("Maximum rarity: "+rarities[cap]);
+      const odds=[0,0,0,0];[55,30,12,3].forEach((p,i)=>odds[Math.min(i,cap)]+=p);
+      line("Rarity odds: "+odds.map((p,i)=>p?rarities[i]+" "+p+"%":"").filter(Boolean).join(" • "));
+      line("Incubation: 25 new unique barcode discoveries. Parents are retained.");
+    }
+    first.addEventListener("change",updatePreview);
+    second.onchange=()=>{start.disabled=!second.value;updatePreview();};
+    updatePreview();
     start.onclick=()=>{
       if(expansion.breeding&&!collection.some(m=>m.barcode===expansion.breeding.id))return;
       const a=collection.find(m=>m.barcode===first.value),b=collection.find(m=>m.barcode===second.value);
@@ -990,7 +1010,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const next={id,baseline,family:(hash%2?a:b).familyId,rarity:rarities[Math.min(ceiling,rank)],attack:10+hash%15,defence:10+Math.floor(hash/15)%15,geneticTrait:inheritedTrait(a,b,id)};
       if(!saveExpansion({...expansion,breeding:next})){status.textContent="Could not save egg.";return;}renderBreeding();
     };
-    card.append(first,second,start,status);if(eligible.length<2)status.textContent="Raise at least two non-mythical monsters to level 25.";
+    card.append(first,second,preview,start,status);if(eligible.length<2)status.textContent="Raise at least two non-mythical monsters to level 25.";
   }
   function researchMetrics(){
     const claims=Object.values(expansion.claims);
