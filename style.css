@@ -1323,3 +1323,13 @@ select,input[type=file]{max-width:100%;font-size:16px}
 @keyframes arena-ring{0%{opacity:.75;scale:.65}100%{opacity:0;scale:1.2}}
 @keyframes arena-particle{0%{transform:translate(-50%,-50%) scale(.6);opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(1.2);opacity:0}}
 @media(prefers-reduced-motion:reduce){#playerBattleMonster .creature-artwork,#enemyBattleMonster .creature-artwork,.arena-fx,.battle-floating-number{animation:none!important}#playerHealthBar,#enemyHealthBar,#playerSignalBar,#enemySignalBar{transition:none!important}}
+
+/* V51 discovery reveal, decorative only */
+#monsterPanel{position:relative;isolation:isolate}
+.discovery-fx{position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none;z-index:4;--glow:#cbd5e1}
+.reveal-uncommon{--glow:#4ade80}.reveal-rare{--glow:#60a5fa}.reveal-epic{--glow:#c084fc}.reveal-legendary{--glow:#fbbf24}.reveal-mythical{--glow:#67e8f9}
+.discovery-ring{position:absolute;left:50%;top:42%;width:110px;height:110px;border:2px solid var(--glow);border-radius:50%;box-shadow:0 0 22px var(--glow),inset 0 0 16px var(--glow);animation:discovery-ring var(--reveal-time) ease-out both}
+.discovery-fx i{position:absolute;left:50%;top:42%;font-style:normal;font-size:22px;color:var(--glow);text-shadow:0 0 12px var(--glow);animation:discovery-spark var(--reveal-time) ease-out both}
+@keyframes discovery-ring{0%{transform:translate(-50%,-50%) scale(.25);opacity:0}30%{opacity:.9}100%{transform:translate(-50%,-50%) scale(2.4);opacity:0}}
+@keyframes discovery-spark{0%{transform:translate(-50%,-50%) scale(.2);opacity:0}35%{opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(.8);opacity:0}}
+@media(prefers-reduced-motion:reduce){.discovery-fx{display:none!important}}
