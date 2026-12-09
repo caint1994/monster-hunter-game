@@ -910,10 +910,14 @@ document.addEventListener("DOMContentLoaded", () => {
     const shop=document.createElement("article");shop.className="inventory-card";
     const heading=document.createElement("h2");heading.textContent="COSMETIC SHOP • COMING SOON";shop.append(heading);
     const intro=document.createElement("p");intro.textContent="Optional appearance upgrades only. No combat advantages. Purchases are not available in this prototype.";shop.append(intro);
-    for(const [category,items] of [["Hunter cosmetics",["Premium outfits","Accessories","Hairstyles","Animations"]],["Monster cosmetics",["Alternate skins","Animated skins","Decorative auras"]]]){
-      const title=document.createElement("h3");title.textContent=category;shop.append(title);
-      for(const item of items){const row=document.createElement("p");row.textContent=item+" — Coming soon";shop.append(row);}
-    }
+    const catalogue=[
+      ["Hunter cosmetics","hunter-cap","Hunter Cap",99],["Hunter cosmetics","explorer-pack","Explorer Backpack",149],["Hunter cosmetics","energy-visor","Energy Visor",199],["Hunter cosmetics","gold-scanner","Golden Scanner",199],["Hunter cosmetics","elemental-gauntlets","Elemental Gauntlets",199],["Hunter cosmetics","mythical-aura","Mythical Aura",299],["Hunter cosmetics","urban-outfit","Urban Hunter",299],["Hunter cosmetics","arctic-outfit","Arctic Explorer",399],["Hunter cosmetics","celestial-outfit","Celestial Hunter",499],["Hunter cosmetics","silver-hair","Silver Hairstyle",99],["Hunter cosmetics","victory-dance","Victory Dance",199],["Hunter cosmetics","hunter-bundle","Hunter Collection Bundle",799],
+      ["Monster cosmetics","fire-aurora","Fire Aurora",199],["Monster cosmetics","fire-solar","Fire Solar",299],["Monster cosmetics","fire-phantom","Fire Phantom",299],["Monster cosmetics","water-aurora","Water Aurora",199],["Monster cosmetics","water-solar","Water Solar",299],["Monster cosmetics","water-phantom","Water Phantom",299],["Monster cosmetics","earth-aurora","Earth Aurora",199],["Monster cosmetics","earth-solar","Earth Solar",299],["Monster cosmetics","earth-phantom","Earth Phantom",299],["Monster cosmetics","electric-aurora","Electric Aurora",199],["Monster cosmetics","electric-solar","Electric Solar",299],["Monster cosmetics","electric-phantom","Electric Phantom",299]
+    ];
+    const tabs=document.createElement("div"),products=document.createElement("div");
+    const display=category=>{products.replaceChildren();for(const [group,id,name,pence] of catalogue.filter(x=>x[0]===category)){const card=document.createElement("article");card.className="inventory-card";const title=document.createElement("h3");title.textContent=name;const price=document.createElement("p");price.textContent="Proposed price: £"+(pence/100).toFixed(2);const button=document.createElement("button");button.textContent="COMING SOON";button.disabled=true;card.append(title,price,button);products.append(card);}};
+    for(const category of ["Hunter cosmetics","Monster cosmetics"]){const button=document.createElement("button");button.textContent=category;button.onclick=()=>display(category);tabs.append(button);}
+    shop.append(tabs,products);display("Hunter cosmetics");
     root.append(shop);
   }
   function renderHunterProfile(){
