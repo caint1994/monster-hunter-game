@@ -847,6 +847,7 @@ document.addEventListener("DOMContentLoaded", () => {
       claim.disabled=true;claim.textContent="DISCOVERY COLLECTED";missionEvent("scans");
     };
     monsterPanel.append(title,description,claim);
+    discoveryReveal(reward.kind==="equipment"?gearRarities[reward.tier]:reward.kind==="essence"?"mythical":reward.kind==="secret"||reward.kind==="key"?"legendary":reward.kind==="egg"||reward.kind==="skin"?"epic":"rare");
   }
   let inventoryCategory="supplies";
   function renderExpansionInventory(){
@@ -1830,6 +1831,19 @@ document.addEventListener("DOMContentLoaded", () => {
     renderCollection();
   }
 
+  function discoveryReveal(rarity){
+    if(window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+    const tier=["common","uncommon","rare","epic","legendary","mythical"].includes(String(rarity).toLowerCase())?String(rarity).toLowerCase():"common";
+    const duration={common:350,uncommon:450,rare:650,epic:850,legendary:1100,mythical:1250}[tier];
+    const fx=document.createElement("div");fx.className="discovery-fx reveal-"+tier;fx.setAttribute("aria-hidden","true");fx.style.setProperty("--reveal-time",duration+"ms");
+    const ring=document.createElement("span");ring.className="discovery-ring";fx.append(ring);
+    const n={common:4,uncommon:6,rare:8,epic:10,legendary:14,mythical:16}[tier];
+    for(let i=0;i<n;i++){const p=document.createElement("i");p.textContent=i%2?"✧":"✦";const angle=i*2*Math.PI/n;p.style.setProperty("--dx",Math.cos(angle)*105+"px");p.style.setProperty("--dy",Math.sin(angle)*85+"px");fx.append(p);}
+    monsterPanel.append(fx);
+    const art=monsterPanel.querySelector(".creature-artwork");
+    if(art&&typeof art.animate==="function")art.animate([{opacity:.25,filter:"brightness(0)",transform:"scale(.88)"},{opacity:1,filter:"brightness(1.8)",transform:"scale(1.05)",offset:.55},{opacity:1,filter:"brightness(1)",transform:"scale(1)"}],{duration,easing:"ease-out"});
+    setTimeout(()=>fx.remove(),duration+100);
+  }
   function showDiscovery(monster) {
     monsterPanel.replaceChildren();
 
@@ -1873,6 +1887,7 @@ document.addEventListener("DOMContentLoaded", () => {
     monsterPanel.append(
       eyebrow, art, heading, identity, details, reward, collectButton
     );
+    discoveryReveal(monster.rarity);
   }
 
   function discoverMonster(barcode) {
@@ -1907,6 +1922,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const reward = rewardForBarcode(barcode);
     if (reward.kind === "encounter") {
       showWildEncounter(barcode);
+      discoveryReveal("rare");
       statusText.textContent = "A wild enemy appeared!";
       return;
     }
@@ -1918,6 +1934,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (reward.kind === "equipment") {showExpansionReward(barcode,reward);return;}
     if (reward.kind !== "monster") {
       showLootDiscovery(barcode, reward);
+      discoveryReveal(reward.kind==="material"?"rare":"common");
       statusText.textContent = "New " + (reward.kind === "mystery" ? "mystery cache" : "loot") + " discovered!";
       return;
     }
