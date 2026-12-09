@@ -2062,3 +2062,20 @@ test("V130.1 weekly missions roll over Monday and preserve daily and lifetime pr
  assert.equal(ctx.missionState.season.wins,2);
  assert.equal(ctx.missionState.achievements[0],"old");
 });
+
+test("V130.2 weekly reward claim is single-use and expires at rollover",()=>{
+ const p=script.indexOf("function renderMissions("),q=script.indexOf("function renderMarketplace(",p);
+ assert.ok(p>=0&&q>p);
+ let today="2026-12-13",coins=0;
+ const make=()=>({children:[],style:{},append(...x){this.children.push(...x)},appendChild(x){this.children.push(x)},replaceChildren(){this.children=[]},addEventListener(e,fn){this.click=fn}});
+ const root=make(),status=make();
+ const ctx=vm.createContext({document:{getElementById:id=>id==="missionsList"?root:status,createElement:make},refreshMissionDay:()=>{},missionDate:()=>today,missionWeek:d=>d==="2026-12-13"?"2026-12-07":"2026-12-14",weeklyProgress:(s,w)=>s.weekly.week===w?s.weekly:{scans:0,wins:0,evolutions:0},missionState:{day:today,scans:0,wins:0,evolutions:0,lifetimeWins:0,claimed:[],achievements:[],weekly:{week:"2026-12-07",scans:20,wins:12,evolutions:3}},missionsWritable:true,economyWritable:true,hunterPoints:()=>0,hunterRank:()=>({index:0,title:"Rookie",minimum:0,next:null}),uniqueDiscoveryCount:()=>0,seasonProgress:()=>({scans:0,wins:0,evolutions:0}),collection:[],bossMedals:new Set(),championshipWins:0,earnCoins:n=>{coins+=n;return true},rewardCelebration:()=>{}});
+ ctx.saveMissions=n=>{ctx.missionState=n;return true};
+ vm.runInContext(script.slice(p,q),ctx);
+ ctx.renderMissions();
+ const scan=root.children.find(c=>c.children[0]?.textContent==="WEEKLY • Discover 20 new barcodes").children[3];
+ const win=root.children.find(c=>c.children[0]?.textContent==="WEEKLY • Win 12 battles").children[3];
+ assert.equal(scan.disabled,false);scan.click();scan.click();assert.equal(coins,100);
+ today="2026-12-14";win.click();assert.equal(coins,100);
+ assert.equal(ctx.missionState.achievements.length,1);
+});
