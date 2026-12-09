@@ -121,7 +121,7 @@ test("mastery credits only participants, promotes at threshold and rolls back fa
 test("scan streak requires three discoveries per day, increments once and resets after gap",()=>{
  let day="2026-12-01";
  const c=vm.createContext({missionState:{scans:0},missionDate:()=>day,refreshMissionDay:()=>{},saveMissions:next=>{c.missionState=next;}});
- vm.runInContext(fn("missionEvent","function renderMissions"),c);
+ vm.runInContext(fn("seasonProgress","function hunterRank"),c);
  c.missionEvent("scans");c.missionEvent("scans");assert.equal(c.missionState.scanStreak,undefined);
  c.missionEvent("scans");c.missionEvent("scans");assert.equal(c.missionState.scanStreak,1);
  day="2026-12-02";c.missionState.scans=0;for(let i=0;i<3;i++)c.missionEvent("scans");assert.equal(c.missionState.scanStreak,2);
@@ -201,4 +201,20 @@ test("interrupted full restore rolls back previous progress",async()=>{
  const f=restoreFixture(),original=f.c.gameStorage.setItem;let failed=false;
  f.c.gameStorage.setItem=(k,v)=>{if(k==="coins"&&!failed){failed=true;throw Error("quota");}original(k,v);};
  await f.run();assert.equal(f.reloads(),0);assert.equal(f.storage.get("coins"),"12");assert.equal(f.storage.get("monsterCollection"),"[]");assert.match(f.alerts.at(-1),/previous save recovered/);
+});
+
+test("hunter rank thresholds and recorded progression",()=>{
+ const c=vm.createContext({uniqueDiscoveryCount:()=>50,collection:Array(10),missionState:{lifetimeWins:20},bossMedals:new Set([0,1]),championshipWins:1,towerBest:()=>4});
+ vm.runInContext(fn("hunterRank","function renderMissions"),c);
+ assert.equal(c.hunterPoints(),660);
+ for(const [p,i] of [[0,0],[99,0],[100,1],[299,1],[300,2],[750,3],[1500,4],[3000,5],[6000,6],[12000,7]])assert.equal(c.hunterRank(p).index,i);
+ assert.equal(c.hunterRank(12000).next,null);
+});
+test("season progress resets on month change without changing prior records",()=>{
+ const c=vm.createContext({});
+ vm.runInContext(fn("seasonProgress","function missionEvent"),c);
+ const state={season:{month:"2026-12",scans:50,wins:25,evolutions:5}};
+ assert.equal(c.seasonProgress(state,"2026-12").scans,50);
+ assert.equal(c.seasonProgress(state,"2027-01").scans,0);
+ assert.equal(state.season.scans,50);
 });
