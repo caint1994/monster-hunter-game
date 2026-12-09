@@ -2439,7 +2439,22 @@ document.addEventListener("DOMContentLoaded", () => {
     for(const code of codes){const m=collection.find(x=>x.barcode===code);if(!m)continue;const card=document.createElement("div");card.className="monster-card prestige-card rarity-"+m.rarity.toLowerCase();if(prestigeAchievements(m).every(a=>a[1]))card.classList.add("prestige-perfect");const name=document.createElement("strong");name.textContent=m.nickname||m.name;const level=document.createElement("small");level.textContent=m.rarity+" • LV. "+m.level;const remove=document.createElement("button");remove.textContent="REMOVE";remove.onclick=()=>toggleShowcase(m);card.append(name,prestigeDisplay(m),createArtwork(m),level,collectibleInspectButton(m),remove);grid.append(card);}
     for(let i=codes.length;i<6;i++){const slot=document.createElement("div");slot.className="showcase-empty";slot.textContent="＋ Empty slot";grid.append(slot);}panel.append(grid);
   }
+  function prestigeSummary(monsters){
+    let stars=0,perfected=0,strongest=null,highestPower=-1,rarest=null,highestRarity=-1;
+    const rarities=["Common","Uncommon","Rare","Epic","Legendary","Mythical"];
+    for(const m of monsters){const count=prestigeAchievements(m).filter(a=>a[1]).length;stars+=count;if(count===6)perfected++;const power=Object.values(monsterStats(m)).reduce((a,b)=>a+b,0);if(power>highestPower){strongest=m;highestPower=power;}const rarity=rarities.indexOf(m.rarity);if(rarity>highestRarity){rarest=m;highestRarity=rarity;}}
+    const rank=[[0,"Novice"],[10,"Collector"],[30,"Veteran"],[75,"Elite"],[150,"Master"],[300,"Legend"]].filter(r=>stars>=r[0]).at(-1)[1];
+    return {stars,perfected,strongest,highestPower,rarest,rank};
+  }
+  function renderPrestigeHall(){
+    const panel=document.getElementById("prestigeHall");if(!panel)return;
+    const summary=prestigeSummary(collection),total=families.reduce((n,f)=>n+f.forms.length,0),seen=visibleBestiaryForms().size;
+    panel.replaceChildren();const title=document.createElement("h3");title.textContent="PRESTIGE HALL OF FAME";panel.append(title);
+    const grid=document.createElement("div");grid.className="prestige-hall-grid";
+    for(const [label,value] of [["Player rank",summary.rank],["Total stars",summary.stars],["Perfected monsters",summary.perfected],["Bestiary completion",Math.min(100,Math.round(seen/Math.max(1,total)*100))+"%"],["Strongest monster",summary.strongest?summary.strongest.name+" • "+summary.highestPower+" stats":"None yet"],["Rarest monster",summary.rarest?summary.rarest.name+" • "+summary.rarest.rarity:"None yet"]]){const tile=document.createElement("div"),caption=document.createElement("small"),number=document.createElement("strong");caption.textContent=label;number.textContent=value;tile.append(caption,number);grid.append(tile);}panel.append(grid);
+  }
   function renderCollection() {
+    renderPrestigeHall();
     renderShowcase();
     collectionCount.textContent = collection.length;
     collectionList.replaceChildren();
