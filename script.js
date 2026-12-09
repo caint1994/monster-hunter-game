@@ -1755,6 +1755,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const icon=document.createElement("span");icon.className="region-landmark";icon.textContent=({fire:"🌋",water:"🌊",earth:"🌲",electric:"⚡"})[region.id]||region.symbol;
       const boss=document.createElement("span");boss.className="region-boss-marker";boss.textContent=locked?"🔒":index<regionClears?"🏅":"👑";
       island.append(icon,boss);terrain.append(island);card.append(terrain);
+      const waypoint=document.createElement("span");waypoint.className="region-waypoint";waypoint.textContent=String(index+1).padStart(2,"0");card.append(waypoint);
       add("h3", region.symbol + " " + region.name);
       add("strong", !regionWritable ? "UNAVAILABLE" : index < regionClears ? "CLEARED ✓" : locked ? "LOCKED" : "AVAILABLE");
       add("p", region.trainer + " • " + region.bossTitle);
