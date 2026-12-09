@@ -3328,7 +3328,8 @@ function enemyAttack(previousAction = "") {
   const elementalDamage = standardMoveDamage(enemy,player,true);
   const normalLethal=projected(normalDamage)>=currentBattle.playerHP;
   const elementalLethal=currentBattle.enemySignal>=ELEMENTAL_COST&&!playerIsDefending&&projected(elementalDamage)>=currentBattle.playerHP;
-  const finishingHit=normalLethal||elementalLethal;
+  const advancedAI=Boolean(currentBattle.towerFloor||currentBattle.championship||currentBattle.regionIndex!=null||currentBattle.secretCode);
+  const finishingHit=advancedAI&&(normalLethal||elementalLethal);
   // Rival trainers sometimes sacrifice their counterattack to swap
   // into a fresh teammate that counters the player's current type.
   if (!finishingHit && currentBattle.rivalSquad && currentBattle.turn > 1 &&
@@ -3358,7 +3359,7 @@ function enemyAttack(previousAction = "") {
   const role=getRole(enemy);
   const roleReady=currentBattle.enemySignal>=40 &&
     currentBattle.turn-(currentBattle.lastEnemyRoleTurn||-3)>=3;
-  const lethal=finishingHit;
+  const lethal=advancedAI?finishingHit:normalDamage>=currentBattle.playerHP&&!playerIsDefending;
   if(roleReady&&!lethal&&!bossAwakened&&!canBreakGuard){
     let roleMessage="";
     if(role==="tank"&&aboutToBeHit&&!currentBattle.enemyGuard&&currentBattle.enemyHP<currentBattle.enemyMaxHP*0.7){
@@ -3390,7 +3391,7 @@ function enemyAttack(previousAction = "") {
   const shouldGuard = currentBattle.turn > 1 &&
     currentBattle.enemyHP < currentBattle.enemyMaxHP * 0.47 &&
     aboutToBeHit && !currentBattle.enemyGuard &&
-    !finishingHit &&
+    (advancedAI?!finishingHit:currentBattle.playerHP>normalDamage) &&
     Math.random() < 0.25;
 
   if (shouldGuard) {
@@ -3412,11 +3413,11 @@ function enemyAttack(previousAction = "") {
   const effect=moveConditions[enemy.familyId];
   const effectAvailable=effect==="life drain"?currentBattle.enemyHP<currentBattle.enemyMaxHP*.85:!combatCondition(player);
   const effectValue=effectAvailable&&effect?currentBattle.playerMaxHP*.025:0;
-  if(normalLethal&&!bossAwakened){
+  if(advancedAI&&normalLethal&&!bossAwakened){
     damage=normalDamage;
     gainSignal("enemy",25);
     action=enemy.name+" uses "+speciesMove(enemy)+" for ";
-  } else if(elementalLethal&&!bossAwakened){
+  } else if(advancedAI&&elementalLethal&&!bossAwakened){
     currentBattle.enemySignal-=ELEMENTAL_COST;
     damage=elementalDamage;
     secondaryMove=true;
@@ -3446,7 +3447,7 @@ function enemyAttack(previousAction = "") {
     damage=powerStrikeDamage(enemy,player);
     action=enemy.name+" uses POWER STRIKE for ";
   } else if (canUseElemental && !playerIsDefending &&
-      (enemyPrefersElemental(projected(normalDamage),projected(elementalDamage),currentBattle.playerHP,effectValue) || (elementalDamage >= normalDamage * 0.75 && Math.random() < 0.65))) {
+      (advancedAI?enemyPrefersElemental(projected(normalDamage),projected(elementalDamage),currentBattle.playerHP,effectValue):(elementalDamage > normalDamage * 1.1 || Math.random() < 0.65))) {
     currentBattle.enemySignal -= ELEMENTAL_COST;
     damage = elementalDamage;
     secondaryMove=true;
