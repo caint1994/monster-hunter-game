@@ -32,6 +32,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (document.getElementById("adventureSection")) sections.push("adventureSection");
     if (document.getElementById("marketplaceSection")) sections.push("marketplaceSection");
     if (document.getElementById("missionsSection")) sections.push("missionsSection");
+    document.querySelectorAll(".main-navigation button").forEach(button=>{const active=button.dataset.section===sectionId;button.setAttribute("aria-current",active?"page":"false");});
     sections.forEach(id => {
       document.getElementById(id).style.display =
         id === sectionId ? "block" : "none";
@@ -1139,6 +1140,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function createArtwork(monster, large = false) {
     const wrapper = document.createElement("div");
+    wrapper.className="creature-artwork type-"+getBattleType(monster);
     wrapper.style.display = "flex";
     wrapper.style.alignItems = "center";
     wrapper.style.justifyContent = "center";
@@ -1431,7 +1433,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     collection.forEach(monster => {
       const card = document.createElement("div");
-      card.className = "battle-select-card";
+      card.className = "battle-select-card rarity-"+monster.rarity.toLowerCase()+" type-"+getBattleType(monster);
       const art = createArtwork(monster);
       const name = document.createElement("h3");
       name.textContent = monster.name;
@@ -1439,6 +1441,7 @@ document.addEventListener("DOMContentLoaded", () => {
       level.textContent = "Level " + monster.level;
       const rarity = document.createElement("p");
       rarity.textContent = monster.rarity;
+      rarity.className="rarity-label";
       const identity = createTypeIdentity(monster);
       const selectButton = document.createElement("button");
 
@@ -1613,7 +1616,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       const card = document.createElement("div");
       card.className = "monster-card";
-      card.classList.add("rarity-" + monster.rarity.toLowerCase());
+      card.classList.add("rarity-" + monster.rarity.toLowerCase(),"type-"+getBattleType(monster));
 
       const art = createArtwork(monster);
 
@@ -1622,6 +1625,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       const rarity = document.createElement("p");
       rarity.textContent = monster.rarity;
+      rarity.className="rarity-label";
       const identity = createTypeIdentity(monster);
 
       const level = document.createElement("p");
@@ -2317,6 +2321,7 @@ function updateBattleHealth() {
 }
 
 function renderArenaMonster(container, monster) {
+  container.dataset.element=getBattleType(monster);
   const info = document.createElement("p");
   info.textContent = monster.name + " • Level " + monster.level;
   container.replaceChildren(createArtwork(monster, true), info, createTypeIdentity(monster));
@@ -3276,4 +3281,5 @@ if(testMode){
   };
 }
 renderCollection();
+window.showSection("scannerSection");
 });
