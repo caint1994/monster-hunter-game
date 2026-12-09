@@ -669,9 +669,16 @@ document.addEventListener("DOMContentLoaded", () => {
   function refreshMissionDay() {
     if (missionDate()>missionState.day) saveMissions({...missionState,day:missionDate(),scans:0,wins:0,evolutions:0,claimed:[]});
   }
+  function seasonProgress(state,month){
+    const old=state.season;
+    return old&&old.month===month?old:{month,scans:0,wins:0,evolutions:0};
+  }
   function missionEvent(key) {
     refreshMissionDay();
     const next={...missionState,[key]:missionState[key]+1};
+    const month=missionDate().slice(0,7);
+    const season=seasonProgress(missionState,month);
+    next.season={...season,[key]:(season[key]||0)+1};
     if(key==="wins") next.lifetimeWins++;
     if(key==="scans"&&next.scans>=3){
       const today=missionDate(),last=missionState.streakDay;
@@ -700,7 +707,17 @@ document.addEventListener("DOMContentLoaded", () => {
     const streakInfo=document.createElement("p");streakInfo.textContent="Discover 3 new barcodes per day • Today: "+Math.min(3,missionState.scans)+"/3 • Best: "+(missionState.bestScanStreak||0)+" days";
     streakCard.append(streakTitle,streakInfo);root.append(streakCard);
     const discoveries=uniqueDiscoveryCount();
+    const month=today.slice(0,7),season=seasonProgress(missionState,month);
+    const prefix="season-"+month+"-";
+    const seasonCard=document.createElement("article");seasonCard.className="inventory-card";
+    const seasonTitle=document.createElement("h2");seasonTitle.textContent="SEASON • "+month;
+    const seasonInfo=document.createElement("p");seasonInfo.textContent="New objectives every calendar month. Claim before the month ends. Badges earned: "+missionState.achievements.filter(id=>/^season-\d{4}-\d{2}-badge$/.test(id)).length;
+    seasonCard.append(seasonTitle,seasonInfo);root.append(seasonCard);
     const tasks=[
+      [prefix+"scan","Season: Discover 50 new barcodes",season.scans,50,250,false],
+      [prefix+"win","Season: Win 25 battles",season.wins,25,300,false],
+      [prefix+"evolve","Season: Evolve 5 monsters",season.evolutions,5,200,false],
+      [prefix+"badge","Season: Earn completion badge",["scan","win","evolve"].filter(k=>missionState.achievements.includes(prefix+k)).length,3,500,false],
       ["streak3","Maintain a 3-day scan streak",missionState.bestScanStreak||0,3,75,false],
       ["streak7","Maintain a 7-day scan streak",missionState.bestScanStreak||0,7,150,false],
       ["streak14","Maintain a 14-day scan streak",missionState.bestScanStreak||0,14,300,false],
@@ -726,7 +743,7 @@ document.addEventListener("DOMContentLoaded", () => {
       button.disabled=claimed||count<target||!missionsWritable||!economyWritable;
       button.addEventListener("click",()=>{
         const day=missionState.day;refreshMissionDay();
-        if((daily&&day!==missionState.day)||missionState[field].includes(id)||!missionsWritable||!economyWritable){renderMissions();return;}
+        if((id.startsWith("season-")&&missionDate().slice(0,7)!==month)||(daily&&day!==missionState.day)||count<target||missionState[field].includes(id)||!missionsWritable||!economyWritable){renderMissions();return;}
         const previous=missionState;
         if(!saveMissions({...missionState,[field]:[...missionState[field],id]})){renderMissions("Unable to save claim.");return;}
         if(!earnCoins(reward)){saveMissions(previous);renderMissions("Unable to save reward.");return;}
