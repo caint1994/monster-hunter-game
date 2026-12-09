@@ -1707,7 +1707,7 @@ document.addEventListener("DOMContentLoaded", () => {
     for(const [label,key] of [["HP","hp"],["ATK","attack"],["DEF","defence"],["SP.ATK","specialAttack"],["SP.DEF","specialDefence"],["SPD","speed"]]){
       const line=document.createElement("p");line.textContent=label+" "+statValues[key];statPanel.append(line);
     }
-    const statNote=document.createElement("small");statNote.textContent="HP and attack stats now drive combat; Speed is a preview. Equipment and roles may modify battle values.";statPanel.append(statNote);
+    const statNote=document.createElement("small");statNote.textContent="Speed determines initiative for standard attacks. Equipment and roles may modify battle values.";statPanel.append(statNote);
     const base=getSpeciesBaseStats(monster);const baseNote=document.createElement("p");baseNote.textContent="Species base stats (HP / ATK / DEF / SP.ATK / SP.DEF / SPD): "+Object.values(base).join(" / ");statPanel.append(baseNote);
 
     const barcode = document.createElement("p");
@@ -3066,7 +3066,9 @@ function finishBattle(won, message) {
 
 function endPlayerTurn(actionMessage, skipCounterattack = false) {
   if (!currentBattle || battleFinished) return;
-  if (skipCounterattack) {
+  if (currentBattle.initiativeLog) {
+    battleLog.textContent=currentBattle.initiativeLog+" "+actionMessage;
+  } else if (skipCounterattack) {
     battleLog.textContent = "TURN " + currentBattle.turn + ": " +
       actionMessage + " " + currentBattle.enemy.name +
       " is frozen and misses a turn!";
@@ -3604,18 +3606,41 @@ if(roleMoveButton) roleMoveButton.addEventListener("click",()=>{
 });
 const collectionRoleFilter=document.getElementById("collectionRoleFilter");
 if(collectionRoleFilter)collectionRoleFilter.addEventListener("change",renderCollection);
+// V115: resolve enemy initiative before standard offensive moves.
+function enemyHasInitiative(player,enemy){
+  return monsterStats(enemy).speed>monsterStats(player).speed;
+}
+function resolveOffensiveTurn(action){
+  const player=currentBattle.player;
+  if(!enemyHasInitiative(player,currentBattle.enemy)){action();return;}
+  enemyAttack("Enemy acts first (Speed).");
+  const firstAction=battleLog.textContent;
+  if(battleFinished)return;
+  if(currentBattle.player!==player){
+    currentBattle.turn++;updateBattleSignals();return;
+  }
+  currentBattle.initiativeLog=firstAction;
+  try{action();}finally{delete currentBattle.initiativeLog;}
+}
+
 attackButton.addEventListener("click", () => {
   if (!currentBattle || battleFinished ||
       currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
+  resolveOffensiveTurn(()=>{
+
   applyPlayerAttack(
     getMoveDamage(currentBattle.player, currentBattle.enemy),
     "attacks", false, "", 20
   );
+  });
 });
 
 elementalButton.addEventListener("click", () => {
   if (!currentBattle || battleFinished || currentBattle.playerSignal < ELEMENTAL_COST ||
       currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
+  resolveOffensiveTurn(()=>{
+
+  if(currentBattle.playerSignal<ELEMENTAL_COST){endPlayerTurn("Not enough Signal after enemy action.");return;}
   currentBattle.playerSignal -= ELEMENTAL_COST;
   const move = elementalMoves[currentBattle.player.familyId];
   const multiplier = elementMultiplier(currentBattle.player.familyId,
@@ -3626,16 +3651,21 @@ elementalButton.addEventListener("click", () => {
     getMoveDamage(currentBattle.player, currentBattle.enemy, 1.3, true),
     "uses " + move, false, note
   );
+  });
 });
 
 breakerButton.addEventListener("click", () => {
   if (!currentBattle || battleFinished || currentBattle.playerSignal < BREAKER_COST ||
       currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
+  resolveOffensiveTurn(()=>{
+
+  if(currentBattle.playerSignal<BREAKER_COST){endPlayerTurn("Not enough Signal after enemy action.");return;}
   currentBattle.playerSignal -= BREAKER_COST;
   applyPlayerAttack(
     getMoveDamage(currentBattle.player, currentBattle.enemy, 1.55, false, true),
     "uses RIFT BREAKER", false, "Piercing attack!", 0, true
   );
+  });
 });
 
 defendButton.addEventListener("click", () => {
