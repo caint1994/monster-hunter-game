@@ -146,7 +146,7 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
     setTimeout() {}
   };
 
-  const simulationScript=simulationOpponent?script.replace("function generateBattleOpponent(playerMonster) {","function generateBattleOpponent(playerMonster) { {const controlledOpponent={...simulationOpponent};updateMonsterForm(controlledOpponent);return controlledOpponent;}"):script;
+  const simulationScript=simulationOpponent?script.replace("function generateBattleOpponent(playerMonster) {","function generateBattleOpponent(playerMonster) { {const controlledOpponent={...simulationOpponent,barcode:playerMonster.barcode};updateMonsterForm(controlledOpponent);return controlledOpponent;}"):script;
   const aiScript=simulationOpponent?.simulationAdvancedAI?simulationScript.replace("const advancedAI=Boolean(currentBattle.towerFloor||currentBattle.championship||currentBattle.regionIndex!=null||currentBattle.secretCode);","const advancedAI=true;"):simulationScript;
   if(simulationOpponent)mock.simulationOpponent=simulationOpponent;
   vm.runInNewContext(aiScript, mock, { filename: "script.js" });
@@ -1979,3 +1979,5 @@ test("V127.8 paired rival team composition simulations",async()=>{
  }
  console.log("V127.8 TEAM COMPARISON "+JSON.stringify(rows));assert.equal(rows.reduce((n,r)=>n+r.wins+r.losses+r.timeouts,0),200);assert.equal(rows.reduce((n,r)=>n+r.timeouts,0),0);
 });
+
+ test("V128 controlled opponents use identical barcode potential",()=>{assert.ok(script.includes("function individualPotential(monster,key)"));assert.ok(script.includes("discoveryHash(code+\"|potential|\"+key)"));});
