@@ -342,12 +342,27 @@ document.addEventListener("DOMContentLoaded", () => {
     const roles=new Set(monsters.map(getRole));
     return roles.size===3?"versatile":roles.size===1?"mastery":"";
   }
+  function monsterPersonality(monster){
+    if(!monster||typeof monster.barcode!=="string"||!(/^(?:\d{13}|EGG-\d{13}|MYTHICAL-[a-z]+)$/.test(monster.barcode)))return null;
+    const personalities=[
+      {name:"Brave",description:"Fearless and adventurous."},
+      {name:"Loyal",description:"Protective of its teammates."},
+      {name:"Curious",description:"Always eager to explore."},
+      {name:"Fierce",description:"Competitive and full of energy."},
+      {name:"Calm",description:"Patient and composed."},
+      {name:"Mischievous",description:"Playful and unpredictable."},
+      {name:"Wise",description:"Thoughtful and observant."},
+      {name:"Wild",description:"Independent and untamed."}
+    ];
+    return personalities[discoveryHash(monster.barcode+"personality")%personalities.length];
+  }
   function createTypeIdentity(monsterOrFamily) {
     const row = document.createElement("div");
     row.className = "type-identity-row";
     row.append(createBattleTypeBadge(monsterOrFamily),
       createFamilyLabel(monsterOrFamily), createRoleBadge(monsterOrFamily));
     const trait=geneticTrait(monsterOrFamily);if(trait){const badge=document.createElement("small");badge.textContent="🧬 "+trait.name+" +"+Math.round(trait.bonus*100)+"%";row.append(badge);}
+    const personality=monsterPersonality(monsterOrFamily);if(personality){const label=document.createElement("small");label.textContent=personality.name;label.title=personality.description;row.append(label);}
     return row;
   }
 
@@ -1467,6 +1482,7 @@ document.addEventListener("DOMContentLoaded", () => {
       barcode, progress, xp, ability, masteryDisplay(monster,true), closeButton
     );
     const entry=journalEntry(getFamily(monster),getStage(monster.level));if(entry){const journal=document.createElement("p");journal.textContent="Habitat: "+entry.habitat+" • "+entry.story;profile.insertBefore(journal,closeButton);}
+    const personality=monsterPersonality(monster);if(personality){const info=document.createElement("p");info.textContent="Personality: "+personality.name+" — "+personality.description;profile.insertBefore(info,closeButton);}
     profile.scrollIntoView({block:"start",behavior:"smooth"});
   }
 
