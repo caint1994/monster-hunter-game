@@ -248,7 +248,7 @@ test("premium wardrobe starts locked and previews never grant ownership",()=>{
  const profile={appearance:{outfit:"#123456"}},collection=[{name:"Ember",element:"Fire",barcode:"123",attack:25,defence:15}];
  const snapshot=JSON.stringify({profile,collection});
  const c=vm.createContext({document:{createElement:node},collection,expansion:{profile},ordinaryFamilies:[],hunterAppearance:x=>({...x}),hunterAvatar:node,createArtwork:node,animateHunter:()=>{}});
- vm.runInContext(fn("renderCosmeticShopPreview","function renderHunterProfile"),c);
+ vm.runInContext(fn("premiumEntitlements","function renderHunterProfile"),c);
  const root=node();c.renderCosmeticShopPreview(root);
  const shop=root.children[0],wardrobe=shop.children[2],tabs=shop.children[3],preview=shop.children[4],products=shop.children[5];
  assert.equal(wardrobe.children[1].textContent,"0 owned • 24 locked");
@@ -261,4 +261,11 @@ test("premium wardrobe starts locked and previews never grant ownership",()=>{
  tabs.children[0].onclick();products.children[0].children[3].onclick();
  assert.equal(preview.hidden,false);assert.equal(JSON.stringify({profile,collection}),snapshot);
  assert.equal(wardrobe.children[1].textContent,"0 owned • 24 locked");
+});
+
+test("premium entitlement checks fail closed even with forged save data",()=>{
+ const c=vm.createContext({expansion:{profile:{premiumEntitlements:["hunter-cap","fire-aurora"]}},localStorage:{getItem:()=>JSON.stringify(["hunter-cap"])}});
+ vm.runInContext(fn("premiumEntitlements","function renderCosmeticShopPreview"),c);
+ for(const id of ["hunter-cap","fire-aurora","unknown",null,{},undefined])assert.equal(c.ownsPremiumCosmetic(id),false);
+ assert.equal(c.premiumEntitlements().length,0);assert.equal(Object.isFrozen(c.premiumEntitlements()),true);
 });
