@@ -1244,6 +1244,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if(!saveExpansion({...expansion,claims:{...expansion.claims,[code]:reward.kind==="egg"?{...reward,baseline:uniqueDiscoveryCount()+1}:reward}})){statusText.textContent="Unable to save equipment.";return;}
       claim.disabled=true;claim.textContent="DISCOVERY COLLECTED";missionEvent("scans");
     };
+    if(reward.rareEvent){const notice=document.createElement("p");notice.textContent="✦ EXCEPTIONAL DISCOVERY • "+reward.rareEvent.toUpperCase();monsterPanel.append(notice);}
     monsterPanel.append(title,description,claim);
     discoveryReveal(reward.kind==="equipment"?gearRarities[reward.tier]:reward.kind==="essence"?"mythical":reward.kind==="secret"||reward.kind==="key"?"legendary":reward.kind==="egg"||reward.kind==="skin"?"epic":"rare");
   }
@@ -1388,10 +1389,10 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   function rareDiscoveryReward(barcode){
     const roll=discoveryHash(barcode+"|rare-event-v132")%10000;
-    if(roll<2)return {kind:"essence",family:mythicalFamilies[discoveryHash(barcode+"|rare-family")%4].id};
-    if(roll<6)return {kind:"secret",family:ordinaryFamilies[discoveryHash(barcode+"|rare-family")%ordinaryFamilies.length].id};
+    if(roll<2)return {kind:"essence",rareEvent:"Mythical discovery",family:mythicalFamilies[discoveryHash(barcode+"|rare-family")%4].id};
+    if(roll<6)return {kind:"secret",rareEvent:"Anomaly encounter",family:ordinaryFamilies[discoveryHash(barcode+"|rare-family")%ordinaryFamilies.length].id};
     if(roll<16)return {kind:"item",items:{["stat_"+statCrystalKeys[discoveryHash(barcode+"|rare-stat")%6]]:1},rareEvent:"Rare training cache"};
-    if(roll<36)return {kind:"key",element:discoveryHash(barcode+"|rare-element")%4};
+    if(roll<36)return {kind:"key",rareEvent:"Ancient signal",element:discoveryHash(barcode+"|rare-element")%4};
     if(roll<86)return {kind:"item",items:{potion:3,battery:2,crystal:2},rareEvent:"Treasure cache"};
     return null;
   }
@@ -1556,7 +1557,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function showLootDiscovery(barcode, reward) {
     monsterPanel.replaceChildren();
     const heading = document.createElement("h2");
-    heading.textContent = reward.kind === "mystery" ? "🎁 MYSTERY CACHE FOUND" :
+    heading.textContent = reward.rareEvent ? "✦ "+reward.rareEvent.toUpperCase()+" FOUND" : reward.kind === "mystery" ? "🎁 MYSTERY CACHE FOUND" :
       reward.kind === "material" ? "🔮 RARE MATERIAL FOUND" : "🎒 ITEM DISCOVERED";
     const description = document.createElement("p");
     description.textContent = Object.entries(reward.items)
