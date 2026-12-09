@@ -252,11 +252,11 @@ test("premium wardrobe starts locked and previews never grant ownership",()=>{
  const root=node();c.renderCosmeticShopPreview(root);
  const shop=root.children[0],wardrobe=shop.children[2],tabs=shop.children[3],preview=shop.children[4],products=shop.children[5];
  assert.equal(wardrobe.children[1].textContent,"0 owned • 24 locked");
- for(const tab of tabs.children){
-   tab.onclick();assert.equal(products.children.length,12);
+ for(const [index,tab] of tabs.children.entries()){
+   tab.onclick();assert.equal(products.children.length,[12,12,4,6,4][index]);
    for(const card of products.children){assert.equal(card.children[2].disabled,true);assert.match(card.children[2].textContent,/LOCKED/);}
  }
- products.children[0].children[3].onclick();assert.equal(preview.hidden,false);
+ tabs.children[1].onclick();products.children[0].children[3].onclick();assert.equal(preview.hidden,false);
  preview.children.at(-1).onclick();assert.equal(preview.hidden,true);
  tabs.children[0].onclick();products.children[0].children[3].onclick();
  assert.equal(preview.hidden,false);assert.equal(JSON.stringify({profile,collection}),snapshot);
