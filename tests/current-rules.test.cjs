@@ -26,8 +26,8 @@ test("barcode formats and checksum",()=>{
  assert.equal(ctx.normalizeBarcode("96385074"),"0000096385074");
  assert.equal(ctx.normalizeBarcode("abc"),null);
 });
-test("all 11 reward categories are deterministic and near intended odds",()=>{
- const expected={monster:40,equipment:15,item:15,encounter:10,material:5,fragment:5,key:1,essence:2,egg:3,secret:2,skin:2},counts={};
+test("all 10 non-cosmetic reward categories are deterministic and near intended odds",()=>{
+ const expected={monster:40,equipment:15,item:15,encounter:10,material:7,fragment:5,key:1,essence:2,egg:3,secret:2},counts={};
  for(let i=0;i<100000;i++){const code=barcode(i),r=ctx.rewardForBarcode(code);assert.equal(ctx.normalizeBarcode(code),code);assert.equal(JSON.stringify(r),JSON.stringify(ctx.rewardForBarcode(code)));counts[r.kind]=(counts[r.kind]||0)+1;if(r.kind==="equipment")assert.ok(r.tier>=0&&r.tier<=4);}
  assert.deepEqual(Object.keys(counts).sort(),Object.keys(expected).sort());
  for(const [kind,pct] of Object.entries(expected))assert.ok(Math.abs(counts[kind]/1000-pct)<0.8,kind+" "+counts[kind]);
