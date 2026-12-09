@@ -648,7 +648,14 @@ document.addEventListener("DOMContentLoaded", () => {
   // The original monsterCollection and Bestiary formats are unchanged.
   const inventoryKey = "monsterInventory";
   const rewardLedgerKey = "monsterRewardBarcodes";
+  const statCrystalKeys=["hp","attack","defence","specialAttack","specialDefence","speed"];
   const itemCatalog = {
+    stat_hp: {name:"VITALITY CRYSTAL",emoji:"❤️",description:"Permanent +1% hp upgrade within training limits",battle:false,stat:"hp"},
+    stat_attack: {name:"POWER CRYSTAL",emoji:"⚔️",description:"Permanent +1% attack upgrade within training limits",battle:false,stat:"attack"},
+    stat_defence: {name:"GUARDIAN CRYSTAL",emoji:"🛡️",description:"Permanent +1% defence upgrade within training limits",battle:false,stat:"defence"},
+    stat_specialAttack: {name:"ELEMENTAL CRYSTAL",emoji:"🔥",description:"Permanent +1% specialAttack upgrade within training limits",battle:false,stat:"specialAttack"},
+    stat_specialDefence: {name:"SPIRIT CRYSTAL",emoji:"🔮",description:"Permanent +1% specialDefence upgrade within training limits",battle:false,stat:"specialDefence"},
+    stat_speed: {name:"VELOCITY CRYSTAL",emoji:"⚡",description:"Permanent +1% speed upgrade within training limits",battle:false,stat:"speed"},
     potion: { name: "HEALING POTION", emoji: "🧪", description: "Restore 30% HP in battle", battle: true },
     battery: { name: "SIGNAL BATTERY", emoji: "🔋", description: "Gain 35 Signal Charge in battle", battle: true },
     shield: { name: "SHIELD CAPSULE", emoji: "🛡️", description: "Reduce the next hit by 75% in battle", battle: true },
@@ -1315,6 +1322,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (roll < 50) return {kind: "monster"};
     if (roll < 65) return expansionReward(barcode);
     if (roll < 80) {
+      if(Math.floor(hash/100)%5===4)return {kind:"item",items:{["stat_"+statCrystalKeys[Math.floor(hash/500)%6]]:1}};
       return {kind: "item", items: {[["potion", "battery", "shield", "training"][Math.floor(hash / 100) % 4]]: 1}};
     }
     if (roll < 85) return {kind: "material", items: {crystal: 1}};
@@ -1421,6 +1429,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const count = document.createElement("b");
       count.textContent = "OWNED: " + inventory[id];
       card.append(symbol, name, description, count);
+      if(item.stat){const use=document.createElement("button");use.textContent="OPEN TRAINING CENTRE";use.disabled=!inventory[id];use.addEventListener("click",()=>window.showSection("trainingSection"));card.append(use);}
       if (id === "training") {
         const use = document.createElement("button");
         use.textContent = "USE ON MONSTER";
@@ -1699,6 +1708,18 @@ document.addEventListener("DOMContentLoaded", () => {
   function bondPoints(monster){return masteryWins(monster)*5+Math.max(0,monster.level-1)*2;}
   function bondRank(monster){const points=bondPoints(monster);return [[0,"Stranger"],[20,"Familiar"],[75,"Companion"],[200,"Trusted Partner"],[500,"Inseparable"]].filter(r=>points>=r[0]).at(-1)[1];}
   let trainingMonsterCode=null;
+  function applyStatUpgrade(monster,key,item=null){
+    if(!statCrystalKeys.includes(key)||!collection.includes(monster)||!collectionWritable)return false;
+    const current=trainingAllocation(monster);
+    if(current[key]>=10||Object.values(current).reduce((a,b)=>a+b,0)>=Math.min(30,Math.floor(monster.level/3)))return false;
+    if(item&&(item!=="stat_"+key||!useInventoryItem(item)))return false;
+    const previous=monster.statTraining;
+    monster.statTraining={...current,[key]:current[key]+1};
+    if(saveCollection())return true;
+    if(previous===undefined)delete monster.statTraining;else monster.statTraining=previous;
+    if(item){try{gameStorage.setItem(inventoryKey,JSON.stringify({...inventory,[item]:inventory[item]+1}));inventory[item]++;}catch(e){inventoryWritable=false;alert("Crystal refund failed. Keep your backup.");}}
+    return false;
+  }
   function renderTrainingCentre(){
     const panel=document.getElementById("trainingCentreContent");if(!panel)return;
     panel.replaceChildren();
@@ -1721,15 +1742,14 @@ document.addEventListener("DOMContentLoaded", () => {
       const button=document.createElement("button");
       button.textContent=label+" +"+allocation[key]+"% / 10%";
       button.disabled=spent>=budget||allocation[key]>=10||!collectionWritable;
-      button.addEventListener("click",()=>{
-        const current=trainingAllocation(monster);
-        if(!collection.includes(monster)||!collectionWritable||current[key]>=10||Object.values(current).reduce((a,b)=>a+b,0)>=Math.min(30,Math.floor(monster.level/3)))return;
-        const previous=monster.statTraining;
-        monster.statTraining={...current,[key]:current[key]+1};
-        if(!saveCollection()){if(previous===undefined)delete monster.statTraining;else monster.statTraining=previous;return;}
-        renderCollection();renderTrainingCentre();
-      });
-      trainingPanel.append(button);
+      button.addEventListener("click",()=>{if(applyStatUpgrade(monster,key)){renderCollection();renderTrainingCentre();}});
+      const id="stat_"+key;
+      const crystal=document.createElement("button");
+      crystal.textContent="USE "+itemCatalog[id].name+" • OWNED "+inventory[id];
+      crystal.disabled=button.disabled||!inventoryWritable||inventory[id]<=0;
+      crystal.addEventListener("click",()=>{if(applyStatUpgrade(monster,key,id)){renderCollection();renderTrainingCentre();}});
+      trainingPanel.append(button,crystal);
+
     }
     panel.append(trainingPanel);
 
