@@ -802,12 +802,23 @@ document.addEventListener("DOMContentLoaded", () => {
     const old=state.season;
     return old&&old.month===month?old:{month,scans:0,wins:0,evolutions:0};
   }
+  function missionWeek(day){
+    const d=new Date(day+"T12:00:00");
+    d.setDate(d.getDate()-((d.getDay()+6)%7));
+    return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  }
+  function weeklyProgress(state,week){
+    const old=state.weekly;
+    return old&&old.week===week?old:{week,scans:0,wins:0,evolutions:0};
+  }
   function missionEvent(key) {
     refreshMissionDay();
     const next={...missionState,[key]:missionState[key]+1};
     const month=missionDate().slice(0,7);
     const season=seasonProgress(missionState,month);
     next.season={...season,[key]:(season[key]||0)+1};
+    const week=missionWeek(missionDate()),weekly=weeklyProgress(missionState,week);
+    next.weekly={...weekly,[key]:(weekly[key]||0)+1};
     if(key==="wins") next.lifetimeWins++;
     if(key==="scans"&&next.scans>=3){
       const today=missionDate(),last=missionState.streakDay;
@@ -861,7 +872,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const root=document.getElementById("missionsList");
     if(!root) return;
     root.replaceChildren();
-    document.getElementById("missionsStatus").textContent=message || (!missionsWritable ? "Mission storage unavailable." : "Daily missions reset at local midnight. Claim rewards before reset.");
+    document.getElementById("missionsStatus").textContent=message || (!missionsWritable ? "Mission storage unavailable." : "Daily missions reset at local midnight; weekly missions reset Monday. Claim rewards before reset.");
     const points=hunterPoints(),rank=hunterRank(points);
     const rankCard=document.createElement("article");rankCard.className="inventory-card";
     const rankTitle=document.createElement("h2");rankTitle.textContent="HUNTER RANK "+["I","II","III","IV","V","VI","VII","VIII"][rank.index]+" • "+rank.title;
@@ -884,7 +895,11 @@ document.addEventListener("DOMContentLoaded", () => {
     const seasonTitle=document.createElement("h2");seasonTitle.textContent="SEASON • "+month;
     const seasonInfo=document.createElement("p");seasonInfo.textContent="New objectives every calendar month. Claim before the month ends. Badges earned: "+missionState.achievements.filter(id=>/^season-\d{4}-\d{2}-badge$/.test(id)).length;
     seasonCard.append(seasonTitle,seasonInfo);root.append(seasonCard);
+    const week=missionWeek(today),weekly=weeklyProgress(missionState,week),wp="week-"+week+"-";
     const tasks=[
+      [wp+"scan","Discover 20 new barcodes",weekly.scans,20,100,false],
+      [wp+"win","Win 12 battles",weekly.wins,12,120,false],
+      [wp+"evolve","Evolve 3 monsters",weekly.evolutions,3,100,false],
       [prefix+"scan","Season: Discover 50 new barcodes",season.scans,50,250,false],
       [prefix+"win","Season: Win 25 battles",season.wins,25,300,false],
       [prefix+"evolve","Season: Evolve 5 monsters",season.evolutions,5,200,false],
@@ -905,7 +920,7 @@ document.addEventListener("DOMContentLoaded", () => {
     ];
     for(const [id,label,count,target,reward,daily] of tasks) {
       const card=document.createElement("article");card.className="inventory-card";
-      const heading=document.createElement("strong");heading.textContent=(daily?"DAILY • ":"ACHIEVEMENT • ")+label;
+      const heading=document.createElement("strong");heading.textContent=(id.startsWith("week-")?"WEEKLY • ":daily?"DAILY • ":"ACHIEVEMENT • ")+label;
       const progress=document.createElement("progress");progress.max=target;progress.value=Math.min(count,target);progress.style.width="100%";
       const detail=document.createElement("p");detail.textContent=Math.min(count,target)+"/"+target+" • "+reward+" HC";
       const field=daily?"claimed":"achievements";
@@ -914,7 +929,7 @@ document.addEventListener("DOMContentLoaded", () => {
       button.disabled=claimed||count<target||!missionsWritable||!economyWritable;
       button.addEventListener("click",()=>{
         const day=missionState.day;refreshMissionDay();
-        if((id.startsWith("season-")&&missionDate().slice(0,7)!==month)||(daily&&day!==missionState.day)||count<target||missionState[field].includes(id)||!missionsWritable||!economyWritable){renderMissions();return;}
+        if((id.startsWith("week-")&&missionWeek(missionDate())!==week)||(id.startsWith("season-")&&missionDate().slice(0,7)!==month)||(daily&&day!==missionState.day)||count<target||missionState[field].includes(id)||!missionsWritable||!economyWritable){renderMissions();return;}
         const previous=missionState;
         if(!saveMissions({...missionState,[field]:[...missionState[field],id]})){renderMissions("Unable to save claim.");return;}
         if(!earnCoins(reward)){saveMissions(previous);renderMissions("Unable to save reward.");return;}
