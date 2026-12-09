@@ -428,6 +428,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function conditionTurn(side){
     const b=currentBattle,c=combatCondition(b[side]);
     if(!c||c.lastTurn===b.turn)return {skip:false,note:""};
+    if(c.remaining<=0){b.conditions.delete(b[side]);return {skip:false,note:""};}
     c.lastTurn=b.turn;
     const rule=conditionRules[c.kind];
     let note="",skip=false;
@@ -440,9 +441,15 @@ document.addEventListener("DOMContentLoaded", () => {
       skip=c.kind==="freeze"||Math.random()<rule[2];
       if(skip)note=b[side].name+" misses an action ("+c.kind+"). ";
     }
-    if(--c.remaining<=0)b.conditions.delete(b[side]);
+    if(--c.remaining<=0&&c.kind!=="disruption"&&c.kind!=="armour break")b.conditions.delete(b[side]);
     updateBattleHealth();
     return {skip,note};
+  }
+  function playerConditionAllowsAction(){
+    const c=conditionTurn("player");
+    if(c.skip){endPlayerTurn(c.note);return false;}
+    if(c.note)currentBattle.conditionNote=c.note;
+    return true;
   }
   const MAX_SIGNAL = 100;
   const ELEMENTAL_COST = 35;
@@ -3162,8 +3169,9 @@ function updateBattleHealth() {
   playerHealthBar.style.width = Math.min(100, playerHP / playerMax * 100) + "%";
   enemyHealthBar.style.width = Math.min(100, enemyHP / enemyMax * 100) + "%";
 
-  playerHealthText.textContent = playerHP + " / " + playerMax + " HP";
-  enemyHealthText.textContent = enemyHP + " / " + enemyMax + " HP";
+  const conditionLabel=m=>{const c=combatCondition(m);return c&&c.remaining>0?" • "+c.kind.toUpperCase()+" ("+c.remaining+")":"";};
+  playerHealthText.textContent = playerHP + " / " + playerMax + " HP"+conditionLabel(currentBattle.player);
+  enemyHealthText.textContent = enemyHP + " / " + enemyMax + " HP"+conditionLabel(currentBattle.enemy);
 
   playerHealthBar.style.background =
     playerHP <= playerMax * 0.25 ? "#ef4444" : "#22c55e";
@@ -3283,6 +3291,7 @@ function finishBattle(won, message) {
 
 function endPlayerTurn(actionMessage, skipCounterattack = false) {
   if (!currentBattle || battleFinished) return;
+  if(currentBattle.conditionNote){actionMessage=currentBattle.conditionNote+actionMessage;delete currentBattle.conditionNote;}
   if (currentBattle.initiativeLog) {
     battleLog.textContent=currentBattle.initiativeLog+" "+actionMessage;
   } else if (skipCounterattack) {
@@ -3484,7 +3493,8 @@ function enemyAttack(previousAction = "") {
             currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0 ||
             (id === "potion" && currentBattle.playerHP >= currentBattle.playerMaxHP) ||
             (id === "battery" && currentBattle.playerSignal >= MAX_SIGNAL) ||
-            !useInventoryItem(id)) return;
+            !(inventory[id]>0)) return;
+        if(!playerConditionAllowsAction()||!useInventoryItem(id))return;
         let result = "";
         if (id === "potion") {
           const before = currentBattle.playerHP;
@@ -3817,6 +3827,7 @@ if(roleMoveButton) roleMoveButton.addEventListener("click",()=>{
   const role=getRole(currentBattle.player);
   storeActiveSquadState();
   if(role==="support"&&!currentBattle.squad.some(m=>m.hp>0&&m.hp<m.maxHP)){battleLog.textContent="All surviving allies are already at full HP.";return;}
+  if(!playerConditionAllowsAction())return;
   currentBattle.playerSignal-=40;
   if(role==="attacker"){applyPlayerAttack(powerStrikeDamage(currentBattle.player,currentBattle.enemy),"uses Power Strike");return;}
   if(role==="tank"){playerIsDefending=true;gainSignal("player",15);battleEffect("player",null,"guard");endPlayerTurn("Fortify: guard and recover 15 Signal.");return;}
@@ -3897,6 +3908,7 @@ breakerButton.addEventListener("click", () => {
 defendButton.addEventListener("click", () => {
   if (!currentBattle || battleFinished ||
       currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
+  if(!playerConditionAllowsAction())return;
   playerIsDefending = true;
   battleEffect("player", null, "guard");
   gainSignal("player", 30);
@@ -3917,6 +3929,7 @@ specialButton.addEventListener("click", () => {
     return;
   }
 
+  if(!playerConditionAllowsAction())return;
   currentBattle.specialUsed = true;
   specialButton.disabled = true;
 
