@@ -2052,6 +2052,7 @@ document.addEventListener("DOMContentLoaded", () => {
     {name:"Lost Territory",unlock:350,scans:50,level:80,item:"training",amount:5},
     {name:"Mythical Frontier",unlock:500,scans:75,level:100,item:"crystal",amount:5}
   ];
+  function expeditionRequired(route,active){return active?.specialised===true?Math.ceil(route.scans*0.8):route.scans;}
   function expeditionActive(){return expansion.expedition||null;}
   function onExpedition(m){return expeditionActive()?.barcode===m.barcode;}
   function renderExpeditions(root){
@@ -2065,13 +2066,16 @@ document.addEventListener("DOMContentLoaded", () => {
       const card=document.createElement("article");card.className="inventory-card";
       const title=document.createElement("strong");title.textContent=route.name;card.append(title);
       const info=document.createElement("p");info.textContent="Unlock: "+route.unlock+" discoveries • Level "+route.level+" • "+route.scans+" new scans • Reward: "+route.amount+" "+itemCatalog[route.item].name;card.append(info);
+      const preferred=["water","fire","earth","electric","earth","fire"][index];
+      if(preferred){const hint=document.createElement("small");hint.textContent="Preferred type: "+preferred.toUpperCase()+" • 20% fewer discoveries";card.append(hint);}
       if(active&&active.route===index){
+        const required=expeditionRequired(route,active);
         const done=Math.max(0,count-active.baseline);
-        const bar=document.createElement("progress");bar.max=route.scans;bar.value=Math.min(done,route.scans);card.append(bar);
-        const status=document.createElement("p");status.textContent=(collection.find(m=>m.barcode===active.barcode)?.name||"Monster")+" • "+Math.min(done,route.scans)+"/"+route.scans+" discoveries";card.append(status);
-        const claim=document.createElement("button");claim.textContent="CLAIM EXPEDITION REWARD";claim.disabled=done<route.scans||!inventoryWritable||!expansionWritable||inventory[route.item]+route.amount>9999;
+        const bar=document.createElement("progress");bar.max=required;bar.value=Math.min(done,required);card.append(bar);
+        const status=document.createElement("p");status.textContent=(collection.find(m=>m.barcode===active.barcode)?.name||"Monster")+" • "+Math.min(done,required)+"/"+required+" discoveries";card.append(status);
+        const claim=document.createElement("button");claim.textContent="CLAIM EXPEDITION REWARD";claim.disabled=done<required||!inventoryWritable||!expansionWritable||inventory[route.item]+route.amount>9999;
         claim.onclick=()=>{
-          if(expeditionActive()!==active||uniqueDiscoveryCount()-active.baseline<route.scans||!inventoryWritable||!expansionWritable||inventory[route.item]+route.amount>9999)return;
+          if(expeditionActive()!==active||uniqueDiscoveryCount()-active.baseline<required||!inventoryWritable||!expansionWritable||inventory[route.item]+route.amount>9999)return;
           const before=inventory[route.item];
           try{gameStorage.setItem(inventoryKey,JSON.stringify({...inventory,[route.item]:before+route.amount}));}catch(e){alert("Reward could not be saved.");return;}
           inventory[route.item]=before+route.amount;
@@ -2088,7 +2092,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const eligible=collection.filter(m=>m.level>=route.level&&!selectedSquad.some(x=>x.barcode===m.barcode));
         eligible.forEach(m=>{const o=document.createElement("option");o.value=m.barcode;o.textContent=m.name+" • Lv "+m.level;select.append(o);});
         const start=document.createElement("button");start.textContent=eligible.length?"START EXPEDITION":"NO ELIGIBLE MONSTER";start.disabled=!eligible.length||!expansionWritable;
-        start.onclick=()=>{if(expeditionActive()||uniqueDiscoveryCount()<route.unlock||!collection.some(m=>m.barcode===select.value&&m.level>=route.level)||selectedSquad.some(m=>m.barcode===select.value))return;if(saveExpansion({...expansion,expedition:{route:index,barcode:select.value,baseline:uniqueDiscoveryCount()}}))renderExpeditions(root);};card.append(select,start);
+        start.onclick=()=>{if(expeditionActive()||uniqueDiscoveryCount()<route.unlock||!collection.some(m=>m.barcode===select.value&&m.level>=route.level)||selectedSquad.some(m=>m.barcode===select.value))return;if(saveExpansion({...expansion,expedition:{route:index,barcode:select.value,baseline:uniqueDiscoveryCount(),specialised:Boolean(preferred&&getBattleType(collection.find(m=>m.barcode===select.value))===preferred)}}))renderExpeditions(root);};card.append(select,start);
       }else{const p=document.createElement("p");p.textContent=active?"Another expedition is active.":"LOCKED";card.append(p);}
       panel.append(card);
     });
