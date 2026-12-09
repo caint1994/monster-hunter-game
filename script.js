@@ -470,6 +470,28 @@ document.addEventListener("DOMContentLoaded", () => {
     monster.abilityUnlocked = monster.level >= 50;
   }
 
+  const masteryRanks=[{name:"Unranked",wins:0},{name:"Bronze",wins:5},{name:"Silver",wins:15},{name:"Gold",wins:35},{name:"Elite",wins:75},{name:"Master",wins:150}];
+  function masteryWins(m){return Number.isSafeInteger(m.masteryWins)&&m.masteryWins>=0?m.masteryWins:0;}
+  function masteryRank(m){return masteryRanks.filter(r=>masteryWins(m)>=r.wins).at(-1);}
+  function masteryDisplay(m,full=false){
+    const wins=masteryWins(m),rank=masteryRank(m),next=masteryRanks.find(r=>r.wins>wins);
+    const box=document.createElement("div");box.className="mastery-display";
+    const label=document.createElement("strong");label.textContent="Mastery: "+rank.name;box.append(label);
+    if(full){const info=document.createElement("p");info.textContent=wins+" battle victories"+(next?" • Next: "+next.name+" at "+next.wins:" • Maximum rank");box.append(info);}
+    if(next){const bar=document.createElement("progress");bar.max=next.wins-rank.wins;bar.value=wins-rank.wins;bar.setAttribute("aria-label","Mastery progress to "+next.name);box.append(bar);}
+    return box;
+  }
+  function awardMastery(){
+    const participants=currentBattle.masteryParticipants;
+    if(!participants)return "";
+    const updates=collection.filter(m=>participants.has(m.barcode)).map(m=>({m,before:m.masteryWins,rank:masteryRank(m).name}));
+    if(!updates.length)return "";
+    updates.forEach(({m})=>m.masteryWins=Math.min(Number.MAX_SAFE_INTEGER,masteryWins(m)+1));
+    try{gameStorage.setItem("monsterCollection",JSON.stringify(collection));}
+    catch(e){updates.forEach(({m,before})=>{if(before===undefined)delete m.masteryWins;else m.masteryWins=before;});return " Mastery could not be saved.";}
+    const promotions=updates.filter(({m,rank})=>masteryRank(m).name!==rank).map(({m})=>m.name+" reached "+masteryRank(m).name);
+    return " +1 Mastery victory for "+updates.length+" participating monster"+(updates.length===1?"":"s")+"."+(promotions.length?" "+promotions.join(" • ")+"!":"");
+  }
   function upgradeOldMonster(monster) {
     const oldFamily = families.find(f =>
       f.forms.some(form => form.name === monster.name)
@@ -484,6 +506,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const upgraded = {
       ...monster,
+      masteryWins: masteryWins(monster),
       familyId: family.id,
       level: Math.min(100, Math.max(1, Number(monster.level) || 1)),
       xp: Math.max(0, Number(monster.xp) || 0),
@@ -1269,7 +1292,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     profile.append(
       eyebrow, art, title, identity, details, stats,
-      barcode, progress, xp, ability, closeButton
+      barcode, progress, xp, ability, masteryDisplay(monster,true), closeButton
     );
     profile.scrollIntoView({block:"start",behavior:"smooth"});
   }
@@ -1617,6 +1640,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const card = document.createElement("div");
       card.className = "monster-card";
       card.classList.add("rarity-" + monster.rarity.toLowerCase(),"type-"+getBattleType(monster));
+      card.dataset.mastery=masteryRank(monster).name;
 
       const art = createArtwork(monster);
 
@@ -1673,6 +1697,7 @@ document.addEventListener("DOMContentLoaded", () => {
         card.appendChild(ability);
       }
 
+      card.append(masteryDisplay(monster));
       collectionList.appendChild(card);
     });
 
@@ -2193,6 +2218,7 @@ function activateSquadMember(index) {
   const incoming = currentBattle.squad[index];
   currentBattle.activeSquadIndex = index;
   currentBattle.player = incoming.monster;
+  currentBattle.masteryParticipants?.add(incoming.monster.barcode);
   currentBattle.playerMaxHP = incoming.maxHP;
   currentBattle.playerHP = incoming.hp;
   currentBattle.playerSignal = incoming.signal;
@@ -2346,7 +2372,7 @@ function finishBattle(won, message) {
   battleResultTitle.textContent = won ? "🏆 VICTORY!" : "BATTLE LOST";
   const coins = currentBattle.championship ? 150 : currentBattle.regionIndex !== null ? 80 : currentBattle.rivalSquad ? 40 : 20;
   if(won&&currentBattle.secretCode){const code=currentBattle.secretCode,r=expansion.claims[code];if(r&&!r.defeated&&saveExpansion({...expansion,claims:{...expansion.claims,[code]:{...r,defeated:true},["BOSS-"+code]:{kind:"equipment",gear:Object.keys(gearNames)[rewardHash(code)%8],tier:3}}}))message+=" First hidden boss victory: Epic equipment unlocked!";}
-  if (won) missionEvent("wins");
+  if (won) { missionEvent("wins"); message+=awardMastery(); }
   const paid = won && earnCoins(coins);
   battleResultMessage.textContent = message + (paid ? " +" + coins + " HC earned!" : won ? " Coin reward could not be saved." : "");
   battleResultArtwork.replaceChildren(
@@ -2712,6 +2738,7 @@ startBattleButton.addEventListener("click", () => {
     ? rivalSquad[0].maxHP : Math.ceil(getMaxHP(enemy) * (secretCode?1.5:1.08));
   currentBattle = {
     player: lead.monster,
+    masteryParticipants:new Set([lead.monster.barcode]),
     enemy,
     squad,
     rivalSquad,
@@ -3195,6 +3222,7 @@ restoreInput.addEventListener("change", async () => {
       monster &&
       families.some(f => f.id === monster.familyId) &&
       typeof monster.barcode === "string" &&
+      (monster.masteryWins===undefined||(Number.isSafeInteger(monster.masteryWins)&&monster.masteryWins>=0)) &&
       Number.isInteger(monster.level) &&
       monster.level >= 1 &&
       monster.level <= 100 &&
