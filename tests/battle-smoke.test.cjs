@@ -1677,3 +1677,27 @@ test("mobile page introduces bosses and cache-busts assets", () => {
   assert.match(html,/style\.css\?v=\d+/);
   assert.match(css,/\.boss-help/);
 });
+
+test("V96 home dashboard is the default and test mode retains scanner",()=>{
+ const app=createGame();
+ assert.equal(app.el("homeSection").style.display,"block");
+ assert.equal(app.el("scannerSection").style.display,"none");
+ assert.equal(createGame(undefined,"?test=1").el("scannerSection").style.display,"block");
+});
+test("V96 navigation switches exclusively between primary and secondary screens",()=>{
+ const app=createGame();
+ const ids=["homeSection","moreSection","scannerSection","collectionSection","battleSection","inventorySection","bestiarySection"];
+ for(const id of ids){app.browserWindow.showSection(id);for(const other of ids)assert.equal(app.el(other).style.display,other===id?"block":"none");assert.equal(app.el("monsterPanel").style.display,id==="scannerSection"?"block":"none");}
+});
+test("V96 navigation markup retains all destinations and scanner reader",()=>{
+ const html=fs.readFileSync(path.join(__dirname,"..","index.html"),"utf8");
+ const ids=["homeSection","moreSection","scannerSection","collectionSection","battleSection","inventorySection","bestiarySection","adventureSection","marketplaceSection","missionsSection","profileSection","researchSection","breedingSection"];
+ for(const id of ids){assert.equal((html.match(new RegExp('id="'+id+'"',"g"))||[]).length,1);assert.ok(html.includes('data-section="'+id+'"'));}
+ assert.match(html,/class="scanner-viewport"><div id="reader"><\/div>/);
+});
+test("V96 collection retains training and expandable progression",()=>{
+ const app=createGame();const card=app.el("collectionList").children[0];
+ assert.ok(card.children.some(x=>x.textContent==="VIEW DETAILS"));
+ assert.ok(card.children.some(x=>x.textContent.startsWith("TRAIN")));
+ assert.ok(card.children.some(x=>x.className==="collection-card-extras"));
+});
