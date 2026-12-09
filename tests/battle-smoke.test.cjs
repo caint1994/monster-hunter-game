@@ -1981,3 +1981,22 @@ test("V127.8 paired rival team composition simulations",async()=>{
 });
 
  test("V128 controlled opponents use identical barcode potential",()=>{assert.ok(script.includes("function individualPotential(monster,key)"));assert.ok(script.includes("discoveryHash(code+\"|potential|\"+key)"));});
+
+test("V128.3 physical versus special tactical damage matrix",()=>{
+ const p=script.indexOf("function getMoveDamage("),q=script.indexOf("function powerStrikeDamage(",p);
+ const ctx=vm.createContext({monsterStats:m=>m.stats,getRole:()=> "neutral",gearFor:()=>0,geneBonus:()=>0,elementMultiplier:()=>1});
+ vm.runInContext(script.slice(p,q),ctx);
+ const rows=[];
+ for(const level of [10,25,50,100])for(const [name,attack,specialAttack] of [["physical",120,60],["balanced",90,90],["special",60,120]])for(const [target,defence,specialDefence] of [["physical wall",150,60],["balanced",90,90],["special wall",60,150]]){
+ const a={level,stats:{attack,specialAttack}},b={stats:{defence,specialDefence}};
+ const physical=ctx.getMoveDamage(a,b,1,false),special=ctx.getMoveDamage(a,b,1,true);
+ const trainedPhysical=ctx.getMoveDamage({...a,stats:{attack:attack*1.1,specialAttack}},b,1,false);
+ const trainedSpecial=ctx.getMoveDamage({...a,stats:{attack,specialAttack:specialAttack*1.1}},b,1,true);
+ assert.ok(trainedPhysical>=physical);assert.ok(trainedSpecial>=special);
+ if(name==="balanced"&&target==="physical wall")assert.ok(special>physical);
+ if(name==="balanced"&&target==="special wall")assert.ok(physical>special);
+ if(name==="balanced"&&target==="balanced")assert.equal(physical,special);
+ rows.push({level,name,target,physical,special,trainedPhysical,trainedSpecial});
+ }
+ assert.equal(rows.length,36);console.log("V128.3 DAMAGE MATRIX "+JSON.stringify(rows));
+});
