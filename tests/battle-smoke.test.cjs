@@ -1858,3 +1858,20 @@ test("V127.1 controlled equal-level family matchup matrix",async()=>{
  assert.equal(rows.reduce((n,r)=>n+r.wins+r.losses+r.timeouts,0),1200);
  assert.equal(rows.reduce((n,r)=>n+r.timeouts,0),0);
 });
+
+test("V127.3 controlled level and rarity progression",async()=>{
+ const rows=[];
+ for(const [playerLevel,enemyLevel,playerRarity,enemyRarity] of [[10,25,"Rare","Rare"],[25,10,"Rare","Rare"],[50,50,"Common","Legendary"],[50,50,"Legendary","Common"],[50,50,"Rare","Rare"]]){
+ let wins=0,losses=0,timeouts=0;
+ for(const [i,familyId] of ["fire","water","electric","stone"].entries())for(let sample=0;sample<12;sample++){
+ let seed=1000+i*100+sample;const rng=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ const fighter={...monster,familyId,level:playerLevel,rarity:playerRarity,xp:0,attack:10+playerLevel*2,defence:10+playerLevel};
+ const enemy={...fighter,level:enemyLevel,rarity:enemyRarity,attack:10+enemyLevel*2,defence:10+enemyLevel,barcode:"BATTLE OPPONENT"};
+ const app=createGame(JSON.stringify([fighter]),"",rng,null,null,null,null,null,enemy);await startGame(app);
+ for(let turn=0;turn<120&&app.el("battleResult").style.display!=="block";turn++)await app.el(app.el("elementalButton").disabled?"attackButton":"elementalButton").click();
+ if(app.el("battleResult").style.display!=="block")timeouts++;else if(/VICTORY/.test(app.el("battleResultTitle").textContent))wins++;else losses++;
+ }
+ rows.push({playerLevel,enemyLevel,playerRarity,enemyRarity,wins,losses,timeouts});
+ }
+ console.log("V127.3 PROGRESSION "+JSON.stringify(rows));assert.equal(rows.reduce((n,r)=>n+r.timeouts,0),0);assert.equal(rows.reduce((n,r)=>n+r.wins+r.losses,0),240);
+});
