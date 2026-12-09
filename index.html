@@ -5,7 +5,7 @@
   <meta charset="UTF-8"><meta name="theme-color" content="#080e1b">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Monster Hunter</title>
-  <link rel="stylesheet" href="style.css?v=95">
+  <link rel="stylesheet" href="style.css?v=97">
 <style>
 .adventure-regions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .adventure-card{border:1px solid currentColor;border-radius:14px;padding:14px;min-width:0;overflow-wrap:anywhere}
@@ -23,7 +23,7 @@
       <h1>MONSTER HUNTER</h1>
      
 <p>🪙 <strong class="hunter-balance">0 HC</strong></p><button id="soundToggle" type="button" aria-pressed="false">🔇 SOUND OFF</button><button id="vibrationToggle" type="button" aria-pressed="false" hidden>VIBRATION OFF</button>
-      <p>Scan the world. Discover the unknown.</p>
+      <p>Scan the world. Discover the unknown.</p><p id="saveStatus" role="status">Checking local save…</p>
     </header>
 
 <section id="testBanner" hidden style="border:2px solid #f59e0b;padding:12px;margin:12px 0;border-radius:12px"><strong>DEVELOPER TEST MODE — temporary progress only</strong><p>Reload resets all test progress. Real saves are not used.</p><label for="testReward">Simulate discovery</label><select id="testReward"></select><button id="testDiscover">GENERATE TEST SCAN</button><a href="./">EXIT TEST MODE</a></section>
@@ -91,7 +91,7 @@
 
   <button id="restoreCollectionButton">
     RESTORE GAME
-  </button>
+  </button><button id="exportRecoveryButton" type="button">EXPORT RECOVERY CHECKPOINT</button>
 
   <input type="file"
     id="restoreCollectionInput"
@@ -262,6 +262,6 @@
   </main>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="script.js?v=95"></script>
+<script src="script.js?v=97"></script>
 </body>
 </html>

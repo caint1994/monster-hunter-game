@@ -494,18 +494,17 @@ document.addEventListener("DOMContentLoaded", () => {
   let playerIsDefending = false;
   let shieldCapsuleActive = false;
   let battleFinished = false;
-  // Load existing monsters without deleting saved data.
+  // V97: never overwrite unreadable collection data during startup.
+  let collectionWritable=true;
+  function saveNotice(message){const el=document.getElementById("saveStatus");if(el)el.textContent=testMode?"Test mode • temporary progress":message;}
+  function readableCollection(raw){const data=JSON.parse(raw);if(!Array.isArray(data)||data.some(m=>!m||typeof m!=="object"||typeof m.barcode!=="string"||typeof m.familyId!=="string"))throw Error("Invalid collection");return data;}
   try {
-    const saved = gameStorage.getItem("monsterCollection");
-    collection = saved ? JSON.parse(saved) : [];
-
-    if (!Array.isArray(collection)) {
-      collection = [];
-    }
-  } catch (error) {
-    console.error("Could not load collection:", error);
-    statusText.textContent = "Could not load saved collection.";
-    collection = [];
+    const saved=gameStorage.getItem("monsterCollection");
+    collection=saved===null?[]:readableCollection(saved);
+  } catch(error){
+    collectionWritable=false;
+    statusText.textContent="Could not load saved collection. Restore a backup before playing.";
+    saveNotice("Save blocked • restore a backup");
   }
 
   function getFamily(monster) {
@@ -591,6 +590,7 @@ document.addEventListener("DOMContentLoaded", () => {
   collection = collection.map(upgradeOldMonster);
 
   function saveCollection() {
+    if(!collectionWritable){saveNotice("Save blocked • restore a backup");return false;}
     try {
       gameStorage.setItem(
         "monsterCollection",
@@ -598,6 +598,7 @@ document.addEventListener("DOMContentLoaded", () => {
       );
       return true;
     } catch (error) {
+      saveNotice("Save failed • check browser storage");
       console.error("Could not save collection:", error);
       statusText.textContent = "Warning: collection could not be saved.";
       return false;
@@ -3691,6 +3692,32 @@ battleAgainButton.addEventListener("click", () => {
 });
 
 const fullSaveKeys=["monsterCollection",bestiaryKey,inventoryKey,rewardLedgerKey,regionProgressKey,bossMedalsKey,championshipKey,economyKey,missionKey,expansionKey];
+let lastCheckpoint="";
+function checkpointSave(){
+  if(testMode){saveNotice("");return;}
+  if(!collectionWritable||!bestiaryWritable||!inventoryWritable||!regionWritable||!bossMedalsWritable||!championshipWritable||!economyWritable||!missionsWritable||!expansionWritable){saveNotice("Save warning • check storage or restore backup");return;}
+  try{
+    const data=Object.fromEntries(fullSaveKeys.map(k=>[k,gameStorage.getItem(k)]));
+    for(const k of fullSaveKeys)if(data[k]!==null)JSON.parse(data[k]);
+    if(data.monsterCollection!==null)readableCollection(data.monsterCollection);
+    const fingerprint=JSON.stringify(data);
+    if(fingerprint===lastCheckpoint)return;
+    const snapshot=JSON.stringify({format:"monster-hunter",version:45,data});
+    const previous=gameStorage.getItem("monsterHunterRecovery");
+    if(previous&&previous!==snapshot)gameStorage.setItem("monsterHunterRecoveryPrevious",previous);
+    gameStorage.setItem("monsterHunterRecovery",snapshot);
+    lastCheckpoint=fingerprint;
+    saveNotice("Local checkpoint saved • "+new Date().toLocaleTimeString());
+  }catch(e){saveNotice("Recovery checkpoint failed • export a backup");}
+}
+window.setInterval?.(checkpointSave,30000);
+window.addEventListener("pagehide",checkpointSave);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)checkpointSave();});
+const recoveryButton=document.getElementById("exportRecoveryButton");
+if(recoveryButton)recoveryButton.onclick=()=>{
+ if(testMode)return;
+ try{const raw=gameStorage.getItem("monsterHunterRecoveryPrevious")||gameStorage.getItem("monsterHunterRecovery");if(!raw){alert("No recovery checkpoint available.");return;}const file=new File([raw],"monster-hunter-recovery.json",{type:"application/json"});if(navigator.share&&navigator.canShare?.({files:[file]})){navigator.share({files:[file]}).catch(()=>{});return;}const url=URL.createObjectURL(file),link=document.createElement("a");link.href=url;link.download=file.name;document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}catch(e){alert("Recovery export unavailable.");}
+};
 document.getElementById("backupCollectionButton")
   .addEventListener("click", async () => {
     if(testMode)return;
@@ -3832,6 +3859,7 @@ gameStorage.setItem(
 // Record the previously owned forms before replacing the collection.
 rememberBestiaryProgress();
 collection = restoredCollection;
+collectionWritable=true;
 rememberBestiaryProgress();
 renderCollection();
 
@@ -3862,4 +3890,5 @@ if(testMode){
 }
 renderCollection();
 window.showSection(testMode?"scannerSection":"homeSection");
+checkpointSave();
 });

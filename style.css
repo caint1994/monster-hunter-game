@@ -1668,3 +1668,5 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 }
 .game button:focus-visible,.game summary:focus-visible,.game select:focus-visible{outline:2px solid #67e8f9;outline-offset:3px}
 @media(prefers-reduced-motion:reduce){.game button,.game .bottom-navigation .game-icon,.game #playerSignalBar,.game #enemySignalBar{animation:none!important;transition:none!important}}
+
+#saveStatus{font-size:11px;color:#a8bbcf;margin:6px 0;overflow-wrap:anywhere}
