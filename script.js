@@ -1912,6 +1912,14 @@ document.addEventListener("DOMContentLoaded", () => {
       ["level100","Gold: Reach level 100",monster.level,100,150],
       ["training","Gold: Complete targeted training",Object.values(trainingAllocation(monster)).reduce((a,b)=>a+b,0),30,200]];
   }
+  function monsterQuestSummary(monster){
+    const tasks=monsterQuestTasks(monster);
+    const complete=tasks.filter(t=>t[2]>=t[3]).length;
+    const ready=tasks.filter(t=>t[2]>=t[3]&&!missionState.achievements.includes("monsterQuest:"+monster.barcode+":"+t[0])).length;
+    const line=document.createElement("p");line.className="collection-quest-summary";
+    line.textContent="Quests: "+complete+"/"+tasks.length+(ready?" • "+ready+" reward"+(ready===1?"":"s")+" ready":"");
+    return line;
+  }
   function monsterQuestPanel(monster){
     const panel=document.createElement("div");
     const title=document.createElement("h3");title.textContent="MONSTER QUESTS";panel.append(title);
@@ -1930,6 +1938,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if(!saveMissions({...missionState,achievements:[...missionState.achievements,key]}))return;
         if(!earnCoins(reward)){saveMissions(previous);return;}
         button.disabled=true;button.textContent="CLAIMED";
+        renderCollection();
         rewardCelebration("QUEST COMPLETE!","+"+reward+" Hunter Coins",1,"🪙",label);
       });
       panel.append(line,button);
@@ -2591,7 +2600,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       card.append(
         name, prestigeDisplay(monster), art, identity, rarity, level, stage,
-        progress, xpText, stats, viewButton, trainButton
+        progress, xpText, stats, monsterQuestSummary(monster), viewButton, trainButton
       );
 
       if (monster.abilityUnlocked) {
