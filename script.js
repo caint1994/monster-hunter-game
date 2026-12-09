@@ -921,6 +921,31 @@ document.addEventListener("DOMContentLoaded", () => {
   function ownsPremiumCosmetic(id){
     return typeof id==="string"&&premiumEntitlements().includes(id);
   }
+  // Appearance selections are separate from ownership and combat state.
+  function premiumCosmeticSlot(id){
+    if(typeof id!=="string")return null;
+    if(/^(fire|water|earth|electric)-(aurora|solar|phantom)$/.test(id))return "monsterSkin";
+    if(["urban-outfit","arctic-outfit","celestial-outfit"].includes(id))return "outfit";
+    if(id==="silver-hair")return "hair";
+    if(id==="victory-dance")return "emote";
+    if(["hunter-cap","explorer-pack","energy-visor","gold-scanner","elemental-gauntlets","mythical-aura"].includes(id))return id;
+    return null;
+  }
+  function selectPremiumCosmetic(current,slot,id,element){
+    if(!current||typeof current!=="object"||Array.isArray(current))return null;
+    const slots=["monsterSkin","outfit","hair","emote","hunter-cap","explorer-pack","energy-visor","gold-scanner","elemental-gauntlets","mythical-aura"];
+    if(!slots.includes(slot))return null;
+    const next={};
+    for(const key of slots){
+      const value=current[key];
+      if(premiumCosmeticSlot(value)===key&&ownsPremiumCosmetic(value)&&(key!=="monsterSkin"||value.split("-")[0]===element))next[key]=value;
+    }
+    if(id===null){delete next[slot];return next;}
+    if(premiumCosmeticSlot(id)!==slot||!ownsPremiumCosmetic(id))return null;
+    if(slot==="monsterSkin"&&id.split("-")[0]!==element)return null;
+    next[slot]=id;
+    return next;
+  }
   function renderCosmeticShopPreview(root){
     const shop=document.createElement("article");shop.className="inventory-card";
     const heading=document.createElement("h2");heading.textContent="COSMETIC SHOP • COMING SOON";shop.append(heading);
