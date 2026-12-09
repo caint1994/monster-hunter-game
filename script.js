@@ -189,11 +189,11 @@ document.addEventListener("DOMContentLoaded", () => {
     },
     {
       id: "shadow",
-      element: "Shadow",
+      element: "Burrow",
       forms: [
-        { name: "Shadowmote", emoji: "🌑" },
-        { name: "Duskstalker", emoji: "🐈‍⬛" },
-        { name: "Nightreaper", emoji: "👹" }
+        { name: "Burrowbit", emoji: "🌑" },
+        { name: "Cragclaw", emoji: "🐈‍⬛" },
+        { name: "Tremormaw", emoji: "👹" }
       ]
     },
     {
@@ -279,7 +279,7 @@ document.addEventListener("DOMContentLoaded", () => {
     water: { name: "Healing Wave", description: "Restore 35% of maximum HP, then face a counterattack." },
     electric: { name: "Lightning Surge", description: "Strike with an attack that ignores enemy defence." },
     nature: { name: "Nature's Guard", description: "Restore HP and halve the next incoming attack." },
-    shadow: { name: "Soul Drain", description: "Attack and recover health from the damage dealt." },
+    shadow: { name: "Earth Siphon", description: "Attack and recover health from the damage dealt." },
     ice: { name: "Frozen Fang", description: "Attack and freeze the opponent for one turn." },
     stone: { name: "Fortress Slam", description: "Strike and brace for the next incoming attack." },
     wind: { name: "Cyclone Feint", description: "Strike and generate an extra 20 Signal." },
@@ -380,7 +380,7 @@ document.addEventListener("DOMContentLoaded", () => {
     water: "TIDAL CRASH",
     electric: "VOLT PULSE",
     nature: "ROOT STRIKE",
-    shadow: "TWILIGHT CUT",
+    shadow: "FAULTLINE CUT",
     ice: "CRYSTAL SHARD",
     stone: "CRAG PUNCH",
     wind: "GALE SLICER",
@@ -1485,7 +1485,7 @@ document.addEventListener("DOMContentLoaded", () => {
     Mossback: 7, Thornhorn: 8, Elderbloom: 9
   };
   const shadowIceArtwork = {
-    Shadowmote: 0, Duskstalker: 1, Nightreaper: 2,
+    Burrowbit: 0, Cragclaw: 1, Tremormaw: 2,
     Frosthorn: 3, Glacierfang: 4, Frosttitan: 5
   };
 
@@ -1530,6 +1530,23 @@ document.addEventListener("DOMContentLoaded", () => {
       crop.style.width="100%";crop.style.maxWidth=large?"260px":"140px";
       crop.style.aspectRatio=w+"/"+h;
       const image=document.createElement("img");image.src="artwork/water-monsters.png";image.alt=monster.name;
+      image.style.position="absolute";image.style.maxWidth="none";image.style.maxHeight="none";
+      image.style.width=(1408/w*100)+"%";image.style.height=(1056/h*100)+"%";
+      image.style.left=(-xs[col]/w*100)+"%";image.style.top=(-ys[row]/h*100)+"%";
+      image.loading=large?"eager":"lazy";image.onerror=()=>crop.replaceWith(fallback);
+      crop.appendChild(image);wrapper.appendChild(crop);return wrapper;
+    }
+
+    const earthIndex=["Mossback","Thornhorn","Elderbloom","Pebblit","Cragroller","Monolithorn","Burrowbit","Cragclaw","Tremormaw","Nibblisk","Venomcoil","Scorpionyx"].indexOf(monster.name);
+    if(earthIndex!==-1){
+      const xs=[0,410,850,1408],ys=[0,285,530,780,1056];
+      const col=earthIndex%3,row=Math.floor(earthIndex/3);
+      const w=xs[col+1]-xs[col],h=ys[row+1]-ys[row];
+      const crop=document.createElement("div");
+      crop.style.position="relative";crop.style.overflow="hidden";
+      crop.style.width="100%";crop.style.maxWidth=large?"260px":"140px";
+      crop.style.aspectRatio=w+"/"+h;
+      const image=document.createElement("img");image.src="artwork/earth-monsters.png";image.alt=monster.name;
       image.style.position="absolute";image.style.maxWidth="none";image.style.maxHeight="none";
       image.style.width=(1408/w*100)+"%";image.style.height=(1056/h*100)+"%";
       image.style.left=(-xs[col]/w*100)+"%";image.style.top=(-ys[row]/h*100)+"%";
@@ -2012,7 +2029,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  const monsterJournal={"fire":["Volcanic ridges","Emberfang collects warm stones to line its nest.","Blazetail leaves glowing trails to warn its companions of danger.","Infernodrake patrols volcanic skies, guiding lost creatures away from eruptions."],"magma":["Lava caverns","Cindercub sleeps beside cooling lava.","Lavabastion grows protective plates from molten minerals.","Volcanox shelters smaller creatures behind its enormous volcanic armour."],"light":["Sunlit meadows","Glimoth follows the first rays of dawn.","Prismwing scatters light into dazzling patterns to communicate.","Sunweaver stores sunlight in its wings and illuminates dark valleys."],"smoke":["Ash fields","Sootling hides inside harmless clouds of soot.","Ashveil forms decoy shapes from drifting smoke.","Smokewraith guards abandoned volcanic passages with shifting ash illusions."],"water":["Deep coastal reefs","Tideclaw gathers shells to protect its burrow.","Riptalon uses powerful claws to carve underwater shelters.","Abyssalord protects entire reef colonies from deep-sea predators."],"reef":["Coral labyrinths","Finbit darts between coral branches.","Coralblade develops sharp fins and hunts in swift bursts.","Reefrazor navigates turbulent currents with extraordinary precision."],"tide":["Luminous lagoons","Bubblefin makes floating bubbles when curious.","Pearlfin gathers energy in its luminous pearl core.","Tidalume releases gentle pulses that soothe injured reef creatures."],"ice":["Frozen mountain passes","Frosthorn leaves tiny frost patterns wherever it rests.","Glacierfang follows snowstorms to conceal its movements.","Frosttitan stands watch over ancient glaciers and disrupts approaching threats."],"stone":["Rocky ravines","Pebblit rolls downhill for fun.","Cragroller collects mineral fragments to reinforce its shell.","Monolithorn becomes a living fortress that protects mountain trails."],"shadow":["Twilight ruins","Shadowmote hides in the shadows of friendly creatures.","Duskstalker moves silently between darkened ruins.","Nightreaper shapes darkness into spectral blades to defend its territory."],"nature":["Ancient woodlands","Mossback carries seedlings on its back.","Thornhorn clears paths through tangled undergrowth.","Elderbloom nurtures entire groves with energy stored in its roots."],"venom":["Desert burrows","Nibblisk digs small tunnels beneath warm sand.","Venomcoil uses warning colours to discourage predators.","Scorpionyx patrols desert canyons, weakening threats with its venom."],"wind":["Stormy cliffs","Zephylet practises flying in gentle updrafts.","Gustrel shelters smaller birds beneath its wings.","Tempestalon rides thunderstorms and shields its flock from violent winds."],"electric":["Magnetic highlands","Voltbit attracts tiny metallic objects when excited.","Sparkstrike channels stored charge into quick bursts of movement.","Thundermaw releases tremendous electrical energy through its charged jaws."],"metal":["Abandoned machinery","Rivetick gathers discarded metal fragments.","Gearmantis rearranges its armour to adapt to obstacles.","Steelarchon disrupts nearby energy signals with precisely tuned mechanical limbs."],"cosmic":["Meteorite craters","Orblet gathers sparkling dust around its core.","Nebuloom develops orbiting fragments that share stored energy.","Astralume guides wandering creatures using patterns resembling distant stars."],"ignaroth":["Mythical solar sanctuaries","Ignarling carries a spark said to predate the first sunrise.","Ignarion develops a radiant halo as its ancient power awakens.","Ignaroth is said to rekindle extinguished stars with its celestial flames."],"leviathor":["Mythical ocean trenches","Leviapup hears currents far beyond its nursery.","Leviadon grows armour patterned like ancient ocean maps.","Leviathor is said to guard the deepest waters beneath the known world."],"terravion":["Mythical floating groves","Terraseed carries a seed of an ancient forest.","Terravine draws fragments of earth into orbit around its roots.","Terravion is said to restore barren landscapes wherever it settles."],"raizenth":["Mythical storm sanctuaries","Raizlet appears where unusual lightning strikes.","Raizwing gathers floating armour from charged minerals.","Raizenth is said to command the silence between thunderclaps."]};
+  const monsterJournal={"fire":["Volcanic ridges","Emberfang collects warm stones to line its nest.","Blazetail leaves glowing trails to warn its companions of danger.","Infernodrake patrols volcanic skies, guiding lost creatures away from eruptions."],"magma":["Lava caverns","Cindercub sleeps beside cooling lava.","Lavabastion grows protective plates from molten minerals.","Volcanox shelters smaller creatures behind its enormous volcanic armour."],"light":["Sunlit meadows","Glimoth follows the first rays of dawn.","Prismwing scatters light into dazzling patterns to communicate.","Sunweaver stores sunlight in its wings and illuminates dark valleys."],"smoke":["Ash fields","Sootling hides inside harmless clouds of soot.","Ashveil forms decoy shapes from drifting smoke.","Smokewraith guards abandoned volcanic passages with shifting ash illusions."],"water":["Deep coastal reefs","Tideclaw gathers shells to protect its burrow.","Riptalon uses powerful claws to carve underwater shelters.","Abyssalord protects entire reef colonies from deep-sea predators."],"reef":["Coral labyrinths","Finbit darts between coral branches.","Coralblade develops sharp fins and hunts in swift bursts.","Reefrazor navigates turbulent currents with extraordinary precision."],"tide":["Luminous lagoons","Bubblefin makes floating bubbles when curious.","Pearlfin gathers energy in its luminous pearl core.","Tidalume releases gentle pulses that soothe injured reef creatures."],"ice":["Frozen mountain passes","Frosthorn leaves tiny frost patterns wherever it rests.","Glacierfang follows snowstorms to conceal its movements.","Frosttitan stands watch over ancient glaciers and disrupts approaching threats."],"stone":["Rocky ravines","Pebblit rolls downhill for fun.","Cragroller collects mineral fragments to reinforce its shell.","Monolithorn becomes a living fortress that protects mountain trails."],"shadow":["Underground caverns","Burrowbit digs cosy tunnels beneath soft soil.","Cragclaw breaks through rock with reinforced claws.","Tremormaw sends tremors through the ground to defend its territory."],"nature":["Ancient woodlands","Mossback carries seedlings on its back.","Thornhorn clears paths through tangled undergrowth.","Elderbloom nurtures entire groves with energy stored in its roots."],"venom":["Desert burrows","Nibblisk digs small tunnels beneath warm sand.","Venomcoil uses warning colours to discourage predators.","Scorpionyx patrols desert canyons, weakening threats with its venom."],"wind":["Stormy cliffs","Zephylet practises flying in gentle updrafts.","Gustrel shelters smaller birds beneath its wings.","Tempestalon rides thunderstorms and shields its flock from violent winds."],"electric":["Magnetic highlands","Voltbit attracts tiny metallic objects when excited.","Sparkstrike channels stored charge into quick bursts of movement.","Thundermaw releases tremendous electrical energy through its charged jaws."],"metal":["Abandoned machinery","Rivetick gathers discarded metal fragments.","Gearmantis rearranges its armour to adapt to obstacles.","Steelarchon disrupts nearby energy signals with precisely tuned mechanical limbs."],"cosmic":["Meteorite craters","Orblet gathers sparkling dust around its core.","Nebuloom develops orbiting fragments that share stored energy.","Astralume guides wandering creatures using patterns resembling distant stars."],"ignaroth":["Mythical solar sanctuaries","Ignarling carries a spark said to predate the first sunrise.","Ignarion develops a radiant halo as its ancient power awakens.","Ignaroth is said to rekindle extinguished stars with its celestial flames."],"leviathor":["Mythical ocean trenches","Leviapup hears currents far beyond its nursery.","Leviadon grows armour patterned like ancient ocean maps.","Leviathor is said to guard the deepest waters beneath the known world."],"terravion":["Mythical floating groves","Terraseed carries a seed of an ancient forest.","Terravine draws fragments of earth into orbit around its roots.","Terravion is said to restore barren landscapes wherever it settles."],"raizenth":["Mythical storm sanctuaries","Raizlet appears where unusual lightning strikes.","Raizwing gathers floating armour from charged minerals.","Raizenth is said to command the silence between thunderclaps."]};
   function journalEntry(family,stage){const entry=monsterJournal[family.id]||monsterJournal[family.forms[2].name.toLowerCase()];return entry?{habitat:entry[0],story:entry[stage+1]}:null;}
   function renderBestiary() {
     const seen = visibleBestiaryForms();
