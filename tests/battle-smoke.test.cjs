@@ -423,7 +423,7 @@ test("Rift Breaker deals more damage than Quick Strike under stat-based rules", 
 });
 
 test("enemy disruptor uses Signal Jam after charging Signal", async () => {
-  const app = createGame(undefined, "", () => 0.6);
+  const app = createGame(JSON.stringify([{...monster, familyId:"electric"}]), "", () => 0.6);
   await startGame(app);
   assert.equal(app.el("enemySignalText").textContent, "20 / 100");
   await app.el("attackButton").click();
@@ -1753,3 +1753,5 @@ test("V100 sprite frame offsets and strip positions are deterministic",()=>{cons
  test("V114 level and type advantage strongly favour the higher-level monster",()=>{const start=script.indexOf("function getMoveDamage("),end=script.indexOf("function powerStrikeDamage(",start);const ctx=vm.createContext({monsterStats:m=>m.stats,getRole:()=>"neutral",gearFor:()=>0,geneBonus:()=>0,elementMultiplier:(a,b)=>a==="water"&&b==="fire"?1.3:a==="fire"&&b==="water"?.75:1});vm.runInContext(script.slice(start,end),ctx);const fire={level:10,familyId:"fire",stats:{attack:45,defence:34,specialAttack:40,specialDefence:30}},water={level:25,familyId:"water",stats:{attack:76,defence:84,specialAttack:72,specialDefence:84}};assert.ok(ctx.getMoveDamage(water,fire,1.3,true)>4*ctx.getMoveDamage(fire,water,1.3,true));assert.ok(ctx.getMoveDamage(fire,water,1,false)>0);});
 
  test("V115 higher speed wins initiative and ties favour player",()=>{const start=script.indexOf("function enemyHasInitiative("),end=script.indexOf("function resolveOffensiveTurn(",start);const ctx=vm.createContext({monsterStats:m=>m});vm.runInContext(script.slice(start,end),ctx);assert.equal(ctx.enemyHasInitiative({speed:20},{speed:30}),true);assert.equal(ctx.enemyHasInitiative({speed:30},{speed:30}),false);assert.equal(ctx.enemyHasInitiative({speed:40},{speed:30}),false);});
+
+ test("V115 faster enemy acts once before a standard attack",async()=>{const app=createGame(undefined,"",()=>0.6);await startGame(app);await app.el("attackButton").click();assert.match(app.el("battleLog").textContent,/Enemy acts first \(Speed\)/);assert.equal(app.el("enemySignalText").textContent,"45 / 100");assert.equal(app.el("playerSignalText").textContent,"40 / 100");assert.equal(app.el("battleTurnText").textContent,"TURN 2");});
