@@ -2103,3 +2103,26 @@ test("V131.1 individual quests respect progress, identity and single claims",()=
  assert.equal(refreshes,3);
  assert.equal(ctx.monsterQuestSummary(a).textContent,"Quests: 2/6");
 });
+
+test("V133.1 expedition routes preserve legacy indices and enforce eligibility and single reward claims",()=>{
+ const p=script.indexOf("const expeditionRoutes="),q=script.indexOf("function habitatLevel(",p);
+ assert.ok(p>=0&&q>p);
+ let count=500;
+ const make=()=>({children:[],append(...x){this.children.push(...x)},replaceChildren(){this.children=[]},querySelector(id){return this.children.find(c=>"#"+c.id===id)||null}});
+ const root=make(),m={barcode:"a",level:100,name:"Hunter"},low={barcode:"b",level:1,name:"Rookie"};
+ const ctx=vm.createContext({document:{createElement:make},expansion:{},collection:[m,low],selectedSquad:[],uniqueDiscoveryCount:()=>count,inventory:{potion:0,battery:0,training:0,crystal:0},itemCatalog:Object.fromEntries(["potion","battery","training","crystal"].map(k=>[k,{name:k,emoji:""}])),inventoryWritable:true,expansionWritable:true,gameStorage:{setItem(){}},inventoryKey:"inventory",rewardCelebration:()=>{},alert:()=>{}});
+ ctx.saveExpansion=n=>{ctx.expansion=n;return true};
+ vm.runInContext(script.slice(p,q),ctx);
+ assert.equal(vm.runInContext("expeditionRoutes.length",ctx),7);
+ assert.equal(vm.runInContext("expeditionRoutes[3].name",ctx),"Storm Expedition");
+ ctx.renderExpeditions(root);
+ const panel=root.children[0],frontier=panel.children[8],select=frontier.children[2],start=frontier.children[3];
+ assert.equal(select.children.length,1);
+ select.value="b";start.onclick();assert.equal(ctx.expeditionActive(),null);
+ select.value="a";start.onclick();assert.equal(ctx.expeditionActive().route,6);
+ const claim=panel.children[8].children[4];
+ assert.equal(claim.disabled,true);claim.onclick();assert.equal(ctx.inventory.crystal,0);
+ count=575;ctx.renderExpeditions(root);
+ const ready=panel.children[8].children[4];assert.equal(ready.disabled,false);
+ ready.onclick();ready.onclick();assert.equal(ctx.inventory.crystal,5);assert.equal(ctx.expeditionActive(),null);
+});
