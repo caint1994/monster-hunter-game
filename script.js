@@ -1431,6 +1431,8 @@ document.addEventListener("DOMContentLoaded", () => {
     return wrapper;
   }
 
+  function bondPoints(monster){return masteryWins(monster)*5+Math.max(0,monster.level-1)*2;}
+  function bondRank(monster){const points=bondPoints(monster);return [[0,"Stranger"],[20,"Familiar"],[75,"Companion"],[200,"Trusted Partner"],[500,"Inseparable"]].filter(r=>points>=r[0]).at(-1)[1];}
   function showMonsterDetails(monster) {
     updateMonsterForm(monster);
     const profile = document.getElementById("collectionProfile");
@@ -1483,6 +1485,11 @@ document.addEventListener("DOMContentLoaded", () => {
     );
     const entry=journalEntry(getFamily(monster),getStage(monster.level));if(entry){const journal=document.createElement("p");journal.textContent="Habitat: "+entry.habitat+" • "+entry.story;profile.insertBefore(journal,closeButton);}
     const personality=monsterPersonality(monster);if(personality){const info=document.createElement("p");info.textContent="Personality: "+personality.name+" — "+personality.description;profile.insertBefore(info,closeButton);}
+    const bond=document.createElement("p");bond.textContent="Bond: "+bondRank(monster)+" • "+bondPoints(monster)+" points";profile.insertBefore(bond,closeButton);
+    const nickname=document.createElement("input");nickname.type="text";nickname.maxLength=20;nickname.placeholder="Optional nickname";nickname.value=monster.nickname||"";nickname.setAttribute("aria-label","Monster nickname");
+    const saveName=document.createElement("button");saveName.textContent="SAVE NICKNAME";
+    saveName.onclick=()=>{const before=monster.nickname;monster.nickname=nickname.value.trim().slice(0,20);if(!saveCollection()){if(before===undefined)delete monster.nickname;else monster.nickname=before;alert("Nickname could not be saved.");return;}renderCollection();showMonsterDetails(monster);};
+    profile.insertBefore(nickname,closeButton);profile.insertBefore(saveName,closeButton);
     profile.scrollIntoView({block:"start",behavior:"smooth"});
   }
 
@@ -1894,7 +1901,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const art = createArtwork(monster);
 
       const name = document.createElement("strong");
-      name.textContent = monster.name;
+      name.textContent = monster.nickname ? monster.nickname + " (" + monster.name + ")" : monster.name;
 
       const rarity = document.createElement("p");
       rarity.textContent = monster.rarity;
@@ -1947,6 +1954,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       card.append(masteryDisplay(monster));
+      const bond=document.createElement("small");bond.textContent="Bond: "+bondRank(monster);card.append(bond);
       collectionList.appendChild(card);
     });
 
