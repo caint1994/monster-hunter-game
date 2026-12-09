@@ -920,6 +920,23 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   // Premium ownership is fail-closed until a verified purchase service exists.
   var hunterSelection={},monsterSelections=new Map();
+  const premiumSelectionKey="monsterHunterPremiumSelections";
+  function loadPremiumSelections(){
+    try{
+      const saved=JSON.parse(gameStorage.getItem(premiumSelectionKey)||"{}");
+      hunterSelection=selectPremiumCosmetic(saved.hunter||{},"monsterSkin",null)||{};
+      monsterSelections=new Map();
+      for(const monster of collection){
+        const element=String(monster.element).toLowerCase();
+        const id=saved.monsters?.[monster.barcode]?.monsterSkin;
+        const next=selectPremiumCosmetic({},"monsterSkin",id,element);
+        if(next&&next.monsterSkin)monsterSelections.set(monster.barcode,next);
+      }
+    }catch(e){hunterSelection={};monsterSelections=new Map();}
+  }
+  function persistPremiumSelections(hunter,monsters){
+    try{gameStorage.setItem(premiumSelectionKey,JSON.stringify({hunter,monsters:Object.fromEntries(monsters)}));return true;}catch(e){return false;}
+  }
   function premiumEntitlements(){
     return Object.freeze([]);
   }
@@ -989,7 +1006,11 @@ document.addEventListener("DOMContentLoaded", () => {
           control.onclick=()=>{
             const next=selectPremiumCosmetic(current,slot,equipped?null:id,element);
             if(next===null)return;
-            if(monster)monsterSelections.set(monster.barcode,next);else hunterSelection=next;
+            const updated=new Map(monsterSelections);
+            if(monster)updated.set(monster.barcode,next);
+            const hunter=monster?hunterSelection:next;
+            if(!persistPremiumSelections(hunter,updated)){ownershipNote.textContent="Could not save appearance. Your previous selection remains active.";return;}
+            hunterSelection=hunter;monsterSelections=updated;
             renderWardrobe();
           };
           row.append(control);
@@ -4686,6 +4707,7 @@ if(testMode){
     statusText.textContent="No unused matching test barcode found.";
   };
 }
+loadPremiumSelections();
 renderCollection();
 if(!testMode){const profileSection=document.getElementById("profileSection");if(profileSection?.parentNode&&!document.getElementById("cosmeticShopSection")){const shop=document.createElement("section");shop.id="cosmeticShopSection";shop.className=profileSection.className;shop.style.display="none";profileSection.parentNode.appendChild(shop);}}
 window.showSection(testMode?"scannerSection":"homeSection");
