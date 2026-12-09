@@ -2955,33 +2955,40 @@ function bossVisual(title,phase=false){
 // V100: optional frame-strip animations; static art remains visible until decoded.
 const creatureAnimationAssets=Object.freeze({});
 const creaturePlayers=new WeakMap();
-function spriteFrames(count){
-  return Array.from({length:count},(_,i)=>({backgroundPosition:(count===1?0:i*100/(count-1))+"% 0",offset:i/count})).concat([{backgroundPosition:"100% 0",offset:1}]);
+function spriteFrames(count,columns=count,rows=1){
+  const frames=Array.from({length:count},(_,i)=>({backgroundPosition:(columns===1?0:(i%columns)*100/(columns-1))+"% "+(rows===1?0:Math.floor(i/columns)*100/(rows-1))+"%",offset:i/count}));
+  return frames.concat([{...frames[count-1],offset:1}]);
 }
 function mountCreatureAnimation(container,monster,art){
   const old=creaturePlayers.get(container);if(old){old.animation?.cancel();creaturePlayers.delete(container);}
   const asset=creatureAnimationAssets[monster.name];
-  if(!asset||!asset.idle||typeof Image!=="function"||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  if(!asset||typeof Image!=="function"||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
   const sprite=document.createElement("div");sprite.className="creature-frame-strip";sprite.setAttribute("aria-hidden","true");
-  const player={sprite,art,asset,animation:null,token:0};creaturePlayers.set(container,player);
+  creaturePlayers.set(container,{sprite,art,asset,animation:null,token:0});
   playCreatureState(container,"idle");
 }
 function playCreatureState(container,state){
   const p=creaturePlayers.get(container);if(!p)return;
-  const clip=p.asset[state]||p.asset.idle;
-  if(!clip||!Number.isInteger(clip.frames)||clip.frames<2||clip.frames>32||!Number.isFinite(clip.fps)||clip.fps<=0||clip.fps>30)return;
-  const token=++p.token,probe=new Image();
+  const token=++p.token;
+  const reset=()=>{p.animation?.cancel();p.animation=null;p.sprite.remove();p.art.classList.remove("has-frame-strip");};
+  const clip=p.asset[state];
+  if(!clip){reset();return;}
+  const columns=clip.columns||clip.frames,rows=clip.rows||1;
+  if(!Number.isInteger(clip.frames)||clip.frames<2||clip.frames>32||!Number.isInteger(columns)||columns<1||!Number.isInteger(rows)||rows<1||columns*rows<clip.frames||!Number.isFinite(clip.fps)||clip.fps<=0||clip.fps>30){reset();return;}
+  const probe=new Image();
   probe.onload=()=>{
     if(creaturePlayers.get(container)!==p||p.token!==token||!p.art.isConnected||typeof p.sprite.animate!=="function")return;
     p.animation?.cancel();
     p.sprite.style.backgroundImage='url("'+clip.src+'")';
-    p.sprite.style.backgroundSize=(clip.frames*100)+"% 100%";
+    p.sprite.style.backgroundSize=(columns*100)+"% "+(rows*100)+"%";
+    p.sprite.style.aspectRatio=(probe.naturalWidth/columns)+"/"+(probe.naturalHeight/rows);
     if(!p.sprite.isConnected)p.art.append(p.sprite);
     p.art.classList.add("has-frame-strip");
-    p.animation=p.sprite.animate(spriteFrames(clip.frames),{duration:1000*clip.frames/clip.fps,iterations:state==="idle"?Infinity:1,easing:"steps(1,end)"});
-    p.animation.onfinish=()=>{if(creaturePlayers.get(container)===p&&p.token===token&&state!=="idle"&&state!=="defeat")playCreatureState(container,"idle");};
+    p.animation=p.sprite.animate(spriteFrames(clip.frames,columns,rows),{duration:1000*clip.frames/clip.fps,iterations:state==="idle"?Infinity:1,easing:"steps(1,end)"});
+    p.animation.onfinish=()=>{if(creaturePlayers.get(container)===p&&p.token===token&&state!=="idle")playCreatureState(container,"idle");};
+    pauseCreatureAnimations();
   };
-  probe.onerror=()=>{if(p.token===token&&state!=="idle")playCreatureState(container,"idle");};
+  probe.onerror=()=>{if(creaturePlayers.get(container)===p&&p.token===token)reset();};
   probe.src=clip.src;
 }
 function pauseCreatureAnimations(){
