@@ -904,9 +904,20 @@ document.addEventListener("DOMContentLoaded", () => {
     const rank=document.createElement("p");rank.textContent=hunterRank(hunterPoints()).title;
     card.replaceChildren(avatar,name,rank);animateHunter(avatar,mood);
   }
+  function renderCosmeticShopPreview(root){
+    const shop=document.createElement("article");shop.className="inventory-card";
+    const heading=document.createElement("h2");heading.textContent="COSMETIC SHOP • COMING SOON";shop.append(heading);
+    const intro=document.createElement("p");intro.textContent="Optional appearance upgrades only. No combat advantages. Purchases are not available in this prototype.";shop.append(intro);
+    for(const [category,items] of [["Hunter cosmetics",["Premium outfits","Accessories","Hairstyles","Animations"]],["Monster cosmetics",["Alternate skins","Animated skins","Decorative auras"]]]){
+      const title=document.createElement("h3");title.textContent=category;shop.append(title);
+      for(const item of items){const row=document.createElement("p");row.textContent=item+" — Coming soon";shop.append(row);}
+    }
+    root.append(shop);
+  }
   function renderHunterProfile(){
     const root=document.getElementById("hunterProfileList");if(!root)return;
     root.replaceChildren();
+    renderCosmeticShopPreview(root);
     const profile=expansion.profile||{},rank=hunterRank(hunterPoints());
     const card=document.createElement("article");card.className="inventory-card";
     const title=document.createElement("h2");title.textContent=profile.name||"Unnamed Hunter";
@@ -1482,7 +1493,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return {kind: "item", items: {[["potion", "battery", "shield", "training"][Math.floor(hash / 100) % 4]]: 1}};
     }
     if (roll < 85) return {kind: "material", items: {crystal: 1}};
-    if (roll < 87) return {kind:"skin",family:ordinaryFamilies[Math.floor(hash/100)%ordinaryFamilies.length].id,variant:Math.floor(hash/1600)%3};
+    if (roll < 87) return {kind:"material",items:{crystal:1}}; // Cosmetic skins are reserved for the shop.
     if (roll < 92) return {kind:"fragment",element:Math.floor(hash/100)%4};
     if (roll < 93) return {kind:"key",element:Math.floor(hash/100)%4};
     if (roll < 95) return {kind:"essence",family:mythicalFamilies[Math.floor(hash/100)%4].id};
