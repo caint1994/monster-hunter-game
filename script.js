@@ -3,6 +3,39 @@ document.addEventListener("DOMContentLoaded", () => {
   const testMode=new URLSearchParams(location.search).get("test")==="1";
   const sandbox=new Map();
   const gameStorage=testMode?{getItem:k=>sandbox.has(k)?sandbox.get(k):null,setItem:(k,v)=>sandbox.set(k,String(v)),removeItem:k=>sandbox.delete(k)}:window.localStorage;
+  const soundKey="monsterHunterSound";
+  let soundEnabled=false,audioContext=null;
+  try{soundEnabled=gameStorage.getItem(soundKey)==="on";}catch(e){}
+  const soundButton=document.getElementById("soundToggle");
+  function renderSoundSetting(){soundButton.textContent=soundEnabled?"🔊 SOUND ON":"🔇 SOUND OFF";soundButton.setAttribute("aria-pressed",String(soundEnabled));}
+  function unlockAudio(){
+    if(!soundEnabled)return;
+    try{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;if(!audioContext)audioContext=new Audio();if(audioContext.state==="suspended")audioContext.resume().catch(()=>{});}catch(e){}
+  }
+  const soundPatterns={
+    scan:[[880,.07,0],[1175,.08,.08]],
+    common:[[523,.12,0]],uncommon:[[523,.1,0],[659,.13,.1]],rare:[[523,.1,0],[659,.1,.1],[784,.16,.2]],
+    epic:[[440,.12,0],[659,.12,.12],[880,.22,.24]],legendary:[[523,.14,0],[659,.14,.14],[784,.14,.28],[1047,.3,.42]],
+    mythical:[[262,.2,0],[392,.2,.15],[523,.2,.3],[784,.2,.45],[1047,.4,.6]],
+    hit:[[150,.12,0]],fire:[[180,.16,0],[95,.12,.05]],water:[[420,.1,0],[650,.12,.08]],earth:[[90,.18,0],[130,.12,.05]],electric:[[920,.06,0],[420,.08,.06]],
+    guard:[[330,.13,0],[220,.13,.08]],heal:[[440,.12,0],[660,.18,.12]],
+    boss:[[110,.22,0],[147,.22,.2],[110,.35,.4]],evolution:[[392,.15,0],[523,.15,.15],[659,.15,.3],[784,.3,.45]],
+    egg:[[330,.08,0],[440,.08,.15],[660,.2,.3]],reward:[[659,.1,0],[880,.2,.1]],victory:[[523,.12,0],[659,.12,.12],[784,.12,.24],[1047,.35,.36]],defeat:[[392,.2,0],[330,.2,.2],[262,.3,.4]]
+  };
+  function playGameSound(name){
+    if(!soundEnabled||!audioContext||audioContext.state!=="running")return;
+    try{const now=audioContext.currentTime;for(const [freq,duration,delay] of soundPatterns[name]||soundPatterns.common){
+      const oscillator=audioContext.createOscillator(),gain=audioContext.createGain();
+      oscillator.type=["hit","fire","earth","electric","boss"].includes(name)?"triangle":"sine";
+      oscillator.frequency.setValueAtTime(freq,now+delay);
+      gain.gain.setValueAtTime(.0001,now+delay);gain.gain.exponentialRampToValueAtTime(.045,now+delay+.012);gain.gain.exponentialRampToValueAtTime(.0001,now+delay+duration);
+      oscillator.connect(gain);gain.connect(audioContext.destination);oscillator.start(now+delay);oscillator.stop(now+delay+duration+.02);oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};
+    }}catch(e){}
+  }
+  renderSoundSetting();
+  soundButton.addEventListener("click",()=>{soundEnabled=!soundEnabled;try{gameStorage.setItem(soundKey,soundEnabled?"on":"off");}catch(e){}renderSoundSetting();if(soundEnabled){unlockAudio();audioContext?.resume().then(()=>playGameSound("reward")).catch(()=>{});}else if(audioContext){audioContext.close().catch(()=>{});audioContext=null;}});
+  document.addEventListener("pointerdown",unlockAudio,{passive:true});
+  document.addEventListener("keydown",unlockAudio);
   if(testMode){
     const put=(k,v)=>gameStorage.setItem(k,JSON.stringify(v));
     const ids=["fire","water","nature","ice","mythfire","mythwater","mythearth","mythelectric"];
@@ -800,6 +833,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   const gearUpgradeCosts=[3,6,12,24];
   function rewardCelebration(title,detail,tier=2,symbol="✦",previous=""){
+    playGameSound(tier===4?"legendary":"reward");
     const dialog=document.createElement("dialog");dialog.className="reward-dialog reward-tier-"+tier;dialog.setAttribute("aria-label",title);
     const heading=document.createElement("h2");heading.textContent=title;
     const stage=document.createElement("div");stage.className="reward-stage";stage.setAttribute("aria-hidden","true");
@@ -1823,6 +1857,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if(evolutionShowing||!evolutionQueue.length)return;
     evolutionShowing=true;
     const {before,after,kind="evolution"}=evolutionQueue.shift();
+    playGameSound(kind);
     const dialog=document.createElement("dialog");dialog.className="evolution-dialog type-"+getBattleType(after)+" celebration-"+kind;
     dialog.setAttribute("aria-label",kind==="egg"?"Mystery egg hatched":kind==="mythical"?"Mythical awakened":"Monster evolution");
     const heading=document.createElement("h2");heading.textContent=kind==="egg"?"MYSTERY EGG HATCHED!":kind==="mythical"?"MYTHICAL AWAKENED!":"MONSTER EVOLUTION!";
@@ -1876,6 +1911,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function discoveryReveal(rarity){
+    playGameSound(String(rarity).toLowerCase());
     if(window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
     const tier=["common","uncommon","rare","epic","legendary","mythical"].includes(String(rarity).toLowerCase())?String(rarity).toLowerCase():"common";
     const duration={common:350,uncommon:450,rare:650,epic:850,legendary:1100,mythical:1250}[tier];
@@ -1935,6 +1971,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function discoverMonster(barcode) {
+    playGameSound("scan");
     barcodeNumber.textContent = barcode;
 
     const existing = collection.find(
@@ -2463,6 +2500,7 @@ function battleEffect(side, amount, kind = "hit", typed=false) {
   const art=container.querySelector(".creature-artwork");
   const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const type=typed?attacker?.dataset.element:"neutral";
+  playGameSound(kind==="hit"?(typed&&type?type:"hit"):kind);
   if(kind==="hit"){
     const direction=side==="enemy"?1:-1;
     animateBattleNode(attacker?.querySelector(".creature-artwork"),[{transform:"translateX(0) scale(1)"},{transform:"translateX("+direction*18+"px) scale(1.09)",offset:.35},{transform:"translateX(0) scale(1)"}],{duration:330,easing:"ease-out"},"lunge");
@@ -2513,6 +2551,7 @@ function updateBattleHealth() {
 }
 
 function bossVisual(title,phase=false){
+  playGameSound("boss");
   const arena=enemyBattleMonster;
   if(!arena)return;
   arena.querySelector(".boss-announcement")?.remove();
@@ -2541,6 +2580,7 @@ function renderArenaMonster(container, monster) {
 function finishBattle(won, message) {
   if (battleFinished) return;
   battleFinished = true;
+  playGameSound(won?"victory":"defeat");
   attackButton.disabled = true;
   defendButton.disabled = true;
   elementalButton.disabled = true;
