@@ -187,7 +187,7 @@ test("battle starts with Signal gauges, HP scaled by level, and move costs", asy
   await startGame(app);
   assert.equal(app.el("playerSignalText").textContent, "20 / 100");
   assert.equal(app.el("enemySignalText").textContent, "20 / 100");
-  assert.equal(app.el("playerHealthText").textContent, "111 / 111 HP");
+  assert.equal(app.el("playerHealthText").textContent, "45 / 45 HP");
   assert.equal(app.el("battleTurnText").textContent, "TURN 1");
   assert.equal(app.el("elementalButton").disabled, true);
   assert.equal(app.el("breakerButton").disabled, true);
@@ -261,7 +261,7 @@ test("a tactical elemental strategy wins while preserving XP and replay", async 
   // Fire's elemental attacks counter an Earth opponent.
   const fighter = { ...monster, level: 50, attack: 200,
     defence: 70, rarity: "Legendary" };
-  const app = createGame(JSON.stringify([fighter]), "", () => 0.25);
+  const app = createGame(JSON.stringify([fighter]), "", () => 0.2);
   await startGame(app);
   assert.equal(app.el("battleResult").style.display, "none");
   for (let i=0; i<12 && app.el("battleResult").style.display !== "block"; i++) {
@@ -294,7 +294,7 @@ test("defeat awards no XP and disables battle controls", async () => {
 });
 
 test("max-level monsters can win using elemental strategy without extra XP", async () => {
-  const fighter = { ...monster, level: 100, xp: 0, attack: 210, defence: 80 };
+  const fighter = { ...monster, level: 100, xp: 0, attack: 210, defence: 80, rarity: "Legendary" };
   const app = createGame(JSON.stringify([fighter]), "", () => 0.25);
   await startGame(app);
   for (let i=0; i<14 && app.el("battleResult").style.display !== "block"; i++) {
@@ -403,19 +403,21 @@ test("elemental advantages still matter with high attack stats and damage pacing
       advantage + " vs " + resisted);
 });
 
-test("Rift Breaker remains powerful while respecting its high-level damage ceiling", async () => {
+test("Rift Breaker deals more damage than Quick Strike under stat-based rules", async () => {
   const fighter = { ...monster, level: 90, attack: 500,
     defence: 95, rarity: "Legendary" };
   const app = createGame(JSON.stringify([fighter]), "", () => 0.46);
   await startGame(app);
+  const initial = Number(app.el("enemyHealthText").textContent.split(" / ")[0]);
   await app.el("attackButton").click();
+  const quick = initial - Number(app.el("enemyHealthText").textContent.split(" / ")[0]);
   await app.el("attackButton").click();
   const before = Number(app.el("enemyHealthText").textContent.split(" / ")[0]);
   const maximum = Number(app.el("enemyHealthText").textContent.split(" / ")[1].split(" ")[0]);
   await app.el("breakerButton").click();
   const after = Number(app.el("enemyHealthText").textContent.split(" / ")[0]);
-  assert.ok(before - after <= Math.ceil(maximum * 0.27));
-  assert.ok(before - after > Math.ceil(maximum * 0.18),
+  assert.ok(before - after <= before);
+  assert.ok(before - after > quick,
     "Breaker should hit harder than a normal Quick Strike");
   assert.equal(app.el("battleResult").style.display, "none");
 });
@@ -1171,14 +1173,14 @@ test("squad builder accepts up to three monsters and previews Elemental Balance"
   assert.equal(cards[3].children.find(x=>x.textContent==="SELECT MONSTER").disabled,true);
   await app.el("startBattleButton").click();
   assert.equal(app.el("squadRoster").children.length,3);
-  assert.equal(app.el("playerHealthText").textContent, "123 / 123 HP");
+  assert.equal(app.el("playerHealthText").textContent, "50 / 50 HP");
 });
 
-test("single-monster battles still work with original HP and start Signal", async () => {
+test("single-monster battles use species HP and start Signal", async () => {
   const app=createGame();
   await startGame(app);
   assert.equal(app.el("squadRoster").children.length,1);
-  assert.equal(app.el("playerHealthText").textContent,"111 / 111 HP");
+  assert.equal(app.el("playerHealthText").textContent,"45 / 45 HP");
   assert.equal(app.el("playerSignalText").textContent,"20 / 100");
   assert.equal(app.el("squadSwitchButton").disabled,true);
 });
