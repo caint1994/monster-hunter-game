@@ -40,3 +40,40 @@ test("evolution boundaries and rarity XP",()=>{
  for(const [level,stage] of [[1,0],[9,0],[10,1],[24,1],[25,2],[100,2]])assert.equal(ctx.getStage(level),stage);
  for(const [rarity,base] of Object.entries(ctx.rarityXP)){assert.equal(ctx.getXPRequired({rarity,level:1}),base);assert.equal(ctx.getXPRequired({rarity,level:50}),base+490);}
 });
+
+vm.runInContext(fn("geneticTrait","function expansionReward"),ctx);
+test("equipment bonuses match equipped type and tier only",()=>{
+ ctx.gearBonuses=[5,8,12,16,20];
+ const m={barcode:barcode(900)};
+ ctx.expansion.equipped={[m.barcode]:"gear"};
+ for(let tier=0;tier<5;tier++){
+  ctx.expansion.claims.gear={kind:"equipment",gear:"fang",tier};
+  assert.equal(ctx.gearFor(m,"fang"),ctx.gearBonuses[tier]/100);
+  assert.equal(ctx.gearFor(m,"armour"),0);
+ }
+ delete ctx.expansion.equipped[m.barcode];assert.equal(ctx.gearFor(m,"fang"),0);
+});
+test("genetic traits are stable, bounded and absent on mythical or temporary opponents",()=>{
+ const names=new Set();
+ for(let i=0;i<1000;i++){
+  const m={barcode:barcode(i)},t=ctx.geneticTrait(m);
+  names.add(t.name);assert.ok([.05,.10].includes(t.bonus));
+  assert.equal(JSON.stringify(t),JSON.stringify(ctx.geneticTrait(m)));
+  assert.equal(ctx.geneBonus(m,t.name),t.bonus);
+  assert.equal(ctx.geneBonus(m,"invalid"),0);
+ }
+ assert.equal(names.size,5);
+ assert.equal(ctx.geneticTrait({barcode:"MYTHICAL-mythfire"}),null);
+ assert.equal(ctx.geneticTrait({barcode:"BATTLE OPPONENT"}),null);
+ assert.ok(ctx.geneticTrait({barcode:"EGG-"+barcode(1)}));
+});
+test("crafting charges crystals once, refuses insufficient funds and refunds failed expansion saves",()=>{
+ const c=vm.createContext({expansion:{claims:{g:{kind:"equipment",gear:"fang",tier:0}}},inventory:{crystal:3},inventoryWritable:true,expansionWritable:true,gearUpgradeCosts:[3,6,12,24],gearNames:{fang:"Power Fang"},gearRarities:["Common","Uncommon","Rare","Epic","Legendary"],gearBonuses:[5,8,12,16,20],inventoryKey:"inventory",gameStorage:{setItem(){}},confirm:()=>true,alert:()=>{},rewardCelebration:()=>{},renderInventory:()=>{}});
+ c.saveExpansion=next=>{c.expansion=next;return true;};
+ vm.runInContext(fn("upgradeGear","function geneticTrait"),c);
+ c.upgradeGear("g");assert.equal(c.inventory.crystal,0);assert.equal(c.expansion.claims.g.tier,1);
+ c.upgradeGear("g");assert.equal(c.expansion.claims.g.tier,1);
+ c.inventory.crystal=6;c.saveExpansion=()=>false;c.upgradeGear("g");
+ assert.equal(c.inventory.crystal,6);assert.equal(c.expansion.claims.g.tier,1);
+ c.expansion.claims.g.tier=4;c.upgradeGear("g");assert.equal(c.inventory.crystal,6);
+});
