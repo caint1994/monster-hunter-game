@@ -1333,3 +1333,19 @@ select,input[type=file]{max-width:100%;font-size:16px}
 @keyframes discovery-ring{0%{transform:translate(-50%,-50%) scale(.25);opacity:0}30%{opacity:.9}100%{transform:translate(-50%,-50%) scale(2.4);opacity:0}}
 @keyframes discovery-spark{0%{transform:translate(-50%,-50%) scale(.2);opacity:0}35%{opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(.8);opacity:0}}
 @media(prefers-reduced-motion:reduce){.discovery-fx{display:none!important}}
+
+/* V52 evolution celebration */
+.evolution-dialog{color:#f8fafc;background:#101b30;border:1px solid #64748b;border-radius:20px;padding:20px;width:min(88vw,390px);max-height:85vh;text-align:center;box-shadow:0 0 40px #020617;--evo:#67e8f9}
+.evolution-dialog::backdrop{background:#020617c9}
+.evolution-dialog.type-fire{--evo:#fb923c}.evolution-dialog.type-water{--evo:#38bdf8}.evolution-dialog.type-earth{--evo:#84cc16}.evolution-dialog.type-electric{--evo:#fde047}
+.evolution-dialog h2{color:var(--evo);font-size:20px}
+.evolution-stage{position:relative;display:grid;place-items:center;min-height:210px;overflow:hidden;background:radial-gradient(circle,var(--evo) 0%,transparent 65%);border-radius:16px}
+.evolution-stage>.creature-artwork{grid-area:1/1;z-index:1}
+.evolution-before{animation:evo-before 1.8s ease-in-out both}
+.evolution-after{animation:evo-after 1.8s ease-in-out both}
+.evolution-ring{position:absolute;width:100px;height:100px;border:3px solid var(--evo);border-radius:50%;box-shadow:0 0 24px var(--evo);animation:evo-ring 1.8s ease-out both;pointer-events:none}
+@keyframes evo-before{0%{opacity:1;filter:brightness(1);transform:scale(1)}40%{opacity:1;filter:brightness(0) invert(1);transform:scale(.9)}55%,100%{opacity:0}}
+@keyframes evo-after{0%,42%{opacity:0;transform:scale(.85)}55%{opacity:1;filter:brightness(0) invert(1);transform:scale(1.05)}100%{opacity:1;filter:brightness(1);transform:scale(1)}}
+@keyframes evo-ring{0%{opacity:0;transform:scale(.4)}40%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(2.8)}}
+.evolution-dialog button{width:100%;min-height:44px}
+@media(prefers-reduced-motion:reduce){.evolution-before,.evolution-ring{display:none}.evolution-after{animation:none!important}}
