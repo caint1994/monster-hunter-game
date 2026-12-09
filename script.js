@@ -63,6 +63,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
     window.showSection = function(sectionId) {
+    if(sectionId==="homeSection")renderHunterIdentity(document.getElementById("homeSection"),"homeHunterIdentity");
     const sections = [
       "scannerSection",
       "collectionSection",
@@ -886,6 +887,17 @@ document.addEventListener("DOMContentLoaded", () => {
     if(a.accessory==="scanner"){path("M119 146 L139 146 L139 174 L119 174 Z","#253044");shape("rect",{x:122,y:150,width:14,height:10,rx:2,fill:"#76e2bf"});}
     if(a.body!=="standard"){const scale=a.body==="slim"?0.88:1.12;svg.setAttribute("viewBox",a.body==="slim"?"-10 0 180 240":"-10 0 180 240");const group=document.createElementNS("http://www.w3.org/2000/svg","g");group.setAttribute("transform","translate(80 0) scale("+scale+" 1) translate(-80 0)");while(svg.firstChild)group.appendChild(svg.firstChild);svg.append(group);}
     return svg;
+  }
+  function renderHunterIdentity(root,id){
+    if(!root||!expansion.profile?.appearance)return;
+    const profile=expansion.profile,selected=hunterCosmetics().find(x=>x[0]===profile.cosmetic&&x[2]);
+    let card=document.getElementById(id);
+    if(!card){card=document.createElement("article");card.id=id;card.className="inventory-card";root.prepend(card);}
+    const avatar=hunterAvatar({...profile.appearance,...(selected&&profile.cosmetic!=="Rookie Hunter"?{outfit:selected[1],uniform:profile.cosmetic}:{})});
+    avatar.setAttribute("width","96");avatar.setAttribute("height","144");
+    const name=document.createElement("strong");name.textContent=profile.name||"Hunter";
+    const rank=document.createElement("p");rank.textContent=hunterRank(hunterPoints()).title;
+    card.replaceChildren(avatar,name,rank);
   }
   function renderHunterProfile(){
     const root=document.getElementById("hunterProfileList");if(!root)return;
@@ -2318,6 +2330,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function renderBattleSelection() {
+    renderHunterIdentity(battleSetup,"battleHunterIdentity");
     battleMonsterSelect.replaceChildren();
     // Reselecting the battle tab retains squad composition until changed;
     // never store extra squad data inside a monster or its barcode.
