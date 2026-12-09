@@ -2512,11 +2512,30 @@ function updateBattleHealth() {
     enemyHP <= enemyMax * 0.25 ? "#ef4444" : "#22c55e";
 }
 
+function bossVisual(title,phase=false){
+  const arena=enemyBattleMonster;
+  if(!arena)return;
+  arena.querySelector(".boss-announcement")?.remove();
+  const banner=document.createElement("div");banner.className="boss-announcement"+(phase?" boss-phase":"");
+  banner.setAttribute("role","status");
+  banner.textContent=phase?"⚡ "+title+" • AWAKENED":"👑 "+title;
+  arena.append(banner);
+  setTimeout(()=>banner.remove(),1800);
+}
 function renderArenaMonster(container, monster) {
   container.dataset.element=getBattleType(monster);
   const info = document.createElement("p");
   info.textContent = monster.name + " • Level " + monster.level;
   container.replaceChildren(createArtwork(monster, true), info, createTypeIdentity(monster));
+  container.classList.remove("arena-boss","arena-boss-awakened");
+  if(container===enemyBattleMonster&&currentBattle){
+    const member=currentBattle.rivalSquad?.[currentBattle.activeRivalIndex];
+    if(member?.boss||currentBattle.secretCode){
+      container.classList.add("arena-boss");
+      if(member?.hasAwakened)container.classList.add("arena-boss-awakened");
+      bossVisual(member?.bossTitle||"HIDDEN BOSS");
+    }
+  }
 }
 
 function finishBattle(won, message) {
@@ -2965,6 +2984,8 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
       currentBattle.enemyHP <= currentBattle.enemyMaxHP * 0.5) {
     activeRival.awakened = true;
     activeRival.hasAwakened = true;
+    enemyBattleMonster.classList.add("arena-boss-awakened");
+    bossVisual(activeRival.bossTitle,true);
     currentBattle.enemySignal = Math.min(MAX_SIGNAL,
       currentBattle.enemySignal + 35);
     bossAnnouncement = " 👑 " + activeRival.bossTitle +
