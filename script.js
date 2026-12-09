@@ -545,6 +545,9 @@ document.addEventListener("DOMContentLoaded", () => {
     if(!/^(\d{13}|BREED-)/.test(code)||monster.rarity==="Mythical")return 0;
     return discoveryHash(code+"|potential|"+key)%9;
   }
+  function isMasterTrained(monster){
+    return Object.values(trainingAllocation(monster)).reduce((a,b)=>a+b,0)===30;
+  }
   function trainingAllocation(monster){
     const keys=["hp","attack","defence","specialAttack","specialDefence","speed"];
     let remaining=30;
@@ -1539,7 +1542,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function createArtwork(monster, large = false) {
     const wrapper = document.createElement("div");
-    wrapper.className="creature-artwork type-"+getBattleType(monster);
+    wrapper.className="creature-artwork type-"+getBattleType(monster)+(isMasterTrained(monster)?" master-trained-art":"");
     wrapper.style.display = "flex";
     wrapper.style.alignItems = "center";
     wrapper.style.justifyContent = "center";
@@ -1838,6 +1841,7 @@ document.addEventListener("DOMContentLoaded", () => {
     profile.className="inventory-card rarity-"+monster.rarity.toLowerCase()+" type-"+getBattleType(monster);
     profile.replaceChildren();
     profile.append(geneticDisplay(monster));
+    if(isMasterTrained(monster)){profile.classList.add("master-trained");const emblem=document.createElement("p");emblem.className="master-trained-emblem";emblem.textContent="🏅 MASTER TRAINED • 30/30";profile.append(emblem);}
 
     const eyebrow = document.createElement("p");
     eyebrow.className = "eyebrow";
@@ -2348,6 +2352,7 @@ document.addEventListener("DOMContentLoaded", () => {
       card.className = "monster-card";
       card.classList.add("rarity-" + monster.rarity.toLowerCase(),"type-"+getBattleType(monster));
       card.dataset.mastery=masteryRank(monster).name;
+      if(isMasterTrained(monster)){card.classList.add("master-trained");const emblem=document.createElement("p");emblem.className="master-trained-emblem";emblem.textContent="🏅 MASTER TRAINED";card.append(emblem);}
 
       const art = createArtwork(monster);
 
