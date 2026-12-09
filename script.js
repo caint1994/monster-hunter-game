@@ -964,6 +964,35 @@ document.addEventListener("DOMContentLoaded", () => {
     const ownershipStatus=document.createElement("p");const ownedCount=catalogue.filter(([,id])=>ownsPremiumCosmetic(id)).length;ownershipStatus.textContent=ownedCount+" owned • "+(catalogue.length-ownedCount)+" locked";
     const ownershipNote=document.createElement("p");ownershipNote.textContent="Your purchased cosmetics will appear here when verified purchases become available. Previews never unlock items.";
     ownership.append(ownershipTitle,ownershipStatus,ownershipNote);
+    // Session-only wardrobe selections until account-backed ownership is available.
+    let hunterSelection={},monsterSelections=new Map();
+    const wardrobeItems=document.createElement("div");
+    const renderWardrobe=()=>{
+      wardrobeItems.replaceChildren();
+      const owned=catalogue.filter(([,id])=>ownsPremiumCosmetic(id)&&premiumCosmeticSlot(id));
+      if(!owned.length){const empty=document.createElement("p");empty.textContent="No premium cosmetics owned yet. Your original appearance remains active.";wardrobeItems.append(empty);return;}
+      for(const [,id,name] of owned){
+        const slot=premiumCosmeticSlot(id),row=document.createElement("div"),label=document.createElement("p"),button=document.createElement("button");
+        label.textContent=name;row.append(label);
+        const targets=slot==="monsterSkin"?collection.filter(m=>String(m.element).toLowerCase()===id.split("-")[0]):[null];
+        for(const monster of targets){
+          const control=monster?document.createElement("button"):button;
+          const element=monster?String(monster.element).toLowerCase():undefined;
+          const current=monster?(monsterSelections.get(monster.barcode)||{}):hunterSelection;
+          const equipped=current[slot]===id;
+          control.textContent=(equipped?"REMOVE ":"EQUIP ")+name+(monster?" • "+monster.name:"");
+          control.onclick=()=>{
+            const next=selectPremiumCosmetic(current,slot,equipped?null:id,element);
+            if(next===null)return;
+            if(monster)monsterSelections.set(monster.barcode,next);else hunterSelection=next;
+            renderWardrobe();
+          };
+          row.append(control);
+        }
+        wardrobeItems.append(row);
+      }
+    };
+    renderWardrobe();ownership.append(wardrobeItems);
     shop.append(ownership,tabs,preview,products);display("Hunter cosmetics");
     root.append(shop);
   }
