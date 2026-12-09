@@ -11,7 +11,10 @@ alter table public.player_saves enable row level security;
 revoke all on public.player_saves from public, anon, authenticated;
 grant select on public.player_saves to authenticated;
 create policy read_own_save on public.player_saves for select to authenticated using ((select auth.uid()) = user_id);
-create function public.write_player_save(p_payload jsonb, p_schema_version integer, p_expected_revision bigint)
+create schema if not exists private;
+revoke all on schema private from public, anon;
+grant usage on schema private to authenticated;
+create function private.write_player_save(p_payload jsonb, p_schema_version integer, p_expected_revision bigint)
 returns bigint language plpgsql security definer set search_path = '' as $$
 declare uid uuid := auth.uid(); new_revision bigint;
 begin
@@ -28,6 +31,9 @@ begin
  return new_revision;
 end;
 $$;
+revoke all on function private.write_player_save(jsonb,integer,bigint) from public, anon, authenticated;
+grant execute on function private.write_player_save(jsonb,integer,bigint) to authenticated;
+create function public.write_player_save(p_payload jsonb,p_schema_version integer,p_expected_revision bigint) returns bigint language sql security invoker set search_path = '' as $ select private.write_player_save(p_payload,p_schema_version,p_expected_revision); $;
 revoke all on function public.write_player_save(jsonb,integer,bigint) from public, anon, authenticated;
 grant execute on function public.write_player_save(jsonb,integer,bigint) to authenticated;
 commit;
