@@ -1520,6 +1520,23 @@ document.addEventListener("DOMContentLoaded", () => {
       crop.appendChild(image);wrapper.appendChild(crop);return wrapper;
     }
 
+    const waterIndex=["Frosthorn","Glacierfang","Frosttitan","Bubblefin","Pearlfin","Tidalume","Finbit","Coralblade","Reefrazor","Tideclaw","Riptalon","Abyssalord"].indexOf(monster.name);
+    if(waterIndex!==-1){
+      const xs=[0,400,850,1408],ys=[0,265,525,775,1056];
+      const col=waterIndex%3,row=Math.floor(waterIndex/3);
+      const w=xs[col+1]-xs[col],h=ys[row+1]-ys[row];
+      const crop=document.createElement("div");
+      crop.style.position="relative";crop.style.overflow="hidden";
+      crop.style.width="100%";crop.style.maxWidth=large?"260px":"140px";
+      crop.style.aspectRatio=w+"/"+h;
+      const image=document.createElement("img");image.src="artwork/water-monsters.png";image.alt=monster.name;
+      image.style.position="absolute";image.style.maxWidth="none";image.style.maxHeight="none";
+      image.style.width=(1408/w*100)+"%";image.style.height=(1056/h*100)+"%";
+      image.style.left=(-xs[col]/w*100)+"%";image.style.top=(-ys[row]/h*100)+"%";
+      image.loading=large?"eager":"lazy";image.onerror=()=>crop.replaceWith(fallback);
+      crop.appendChild(image);wrapper.appendChild(crop);return wrapper;
+    }
+
     const originalFile = originalArtwork[monster.name];
     if (originalFile) {
       const image = document.createElement("img");
