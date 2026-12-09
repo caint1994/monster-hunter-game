@@ -734,7 +734,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const save=document.createElement("button");save.textContent="SAVE PROFILE";save.disabled=!expansionWritable;
     const status=document.createElement("p");status.setAttribute("role","status");
     save.onclick=()=>{const value=name.value.trim().slice(0,24);if(!value){status.textContent="Enter a hunter name.";return;}const favourite=collection.some(m=>m.barcode===select.value)?select.value:"";if(saveExpansion({...expansion,profile:{name:value,favourite}}))renderHunterProfile();else status.textContent="Profile could not be saved.";};
-    card.append(title,rankText,name,select,save,status);root.append(card);
+    card.append(title,rankText,name,select,save,status);const scienceTitle=researchTitle();if(scienceTitle){const p=document.createElement("p");p.textContent="🔬 "+scienceTitle;card.append(p);}root.append(card);
     const favourite=collection.find(m=>m.barcode===profile.favourite);
     if(favourite){const f=document.createElement("article");f.className="inventory-card";const label=document.createElement("h3");label.textContent="FAVOURITE • "+favourite.name;f.append(label,createArtwork(favourite,true));root.append(f);}
     const stats=document.createElement("article");stats.className="inventory-card";
@@ -945,6 +945,14 @@ document.addEventListener("DOMContentLoaded", () => {
       mythical:collection.filter(m=>m.familyId.startsWith("myth")).length,
       relics:claims.filter(r=>r.kind==="fragment"||r.kind==="key").length,champion:championshipWins};
   }
+  function researchPoints(){return new Set(Array.isArray(expansion.research)?expansion.research.filter(id=>researchIDs.includes(id)):[]).size*100;}
+  function researchTrainingXP(){return researchPoints()>=600?25:20;}
+  function researchTitle(){return researchPoints()>=1800?"Master Researcher":researchPoints()>=300?"Junior Scientist":"";}
+  function renderResearchRewards(){
+    const root=document.getElementById("researchRewards");if(!root)return;root.replaceChildren();
+    const card=document.createElement("article");card.className="inventory-card";const heading=document.createElement("h3");heading.textContent="TECHNOLOGY UNLOCKS";card.append(heading);
+    for(const [cost,label] of [[300,"Junior Scientist profile title"],[600,"Advanced Training: +25 XP per manual training"],[1200,"Scanner Intelligence: discovery category readout"],[1800,"Master Researcher profile title"]]){const p=document.createElement("p");p.textContent=(researchPoints()>=cost?"✓ UNLOCKED":"🔒 "+cost+" RP")+" • "+label;card.append(p);}root.append(card);
+  }
   function renderResearch(){
     const root=document.getElementById("researchList"),status=document.getElementById("researchStatus");
     if(!root||!status)return;
@@ -954,6 +962,7 @@ document.addEventListener("DOMContentLoaded", () => {
     researchBranches.forEach((b,i)=>b[2].forEach((m,j)=>{if(metrics[m[2]]>=m[1])completed.add(i+":"+j);}));
     const saved=completed.size===previous.length||saveExpansion({...expansion,research:[...completed]});
     const points=completed.size*100;
+    renderResearchRewards();
     const rank=points>=1800?"Master Researcher":points>=1200?"Senior Researcher":points>=600?"Field Researcher":"Research Cadet";
     status.textContent=rank+" • "+points+" RP • "+completed.size+"/18 milestones"+(saved?"":" • Progress could not be saved");
     root.replaceChildren();
@@ -2013,12 +2022,13 @@ document.addEventListener("DOMContentLoaded", () => {
       const trainButton = document.createElement("button");
       trainButton.textContent = monster.level >= 100
         ? "MAX LEVEL"
-        : "TRAIN (+20 XP)";
+        : "TRAIN (+"+researchTrainingXP()+" XP)";
       trainButton.disabled = monster.level >= 100;
 
       trainButton.addEventListener("click", () => {
-        addXP(monster, 20);
-        statusText.textContent = `${monster.name} received 20 XP!`;
+        const xp=researchTrainingXP();
+        addXP(monster, xp);
+        statusText.textContent = `${monster.name} received ${xp} XP!`;
       });
 
       card.append(
@@ -2193,6 +2203,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     const reward = rewardForBarcode(barcode);
+    if(researchPoints()>=1200){const labels={encounter:"Wild encounter",monster:"Monster",item:"Supply",material:"Material",equipment:"Equipment",fragment:"Relic fragment",key:"Relic key",essence:"Mythical essence",egg:"Mystery egg",secret:"Secret encounter",skin:"Cosmetic",mystery:"Mystery cache"};barcodeNumber.textContent=barcode+" • Intelligence: "+(labels[reward.kind]||"Unknown signal");}
     if (reward.kind === "encounter") {
       showWildEncounter(barcode);
       discoveryReveal("rare");
