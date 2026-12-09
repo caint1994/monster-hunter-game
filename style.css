@@ -1613,3 +1613,27 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 #collectionProfile input{max-width:100%;min-height:44px;font-size:16px}
 #collectionProfile button{min-height:44px}
 @media(max-width:400px){#collectionList .monster-card>.creature-artwork{min-height:120px}#collectionList .monster-card>.creature-artwork>img{height:120px!important}}
+
+/* V92: compact combat HUD, retaining V82 action geometry. */
+#battleArena .battle-round-header{background:#101e30;border:1px solid #344b63;border-radius:10px;padding:6px 9px}
+#battleTurnText{color:#67e8f9;font-variant-numeric:tabular-nums}
+#battleArena .battle-stage-3d{background:radial-gradient(ellipse at 50% 65%,#25465c66,transparent 65%),linear-gradient(160deg,#172b40,#080e1b);border:1px solid #344b63;border-radius:14px}
+#battleArena .battle-monster{background:linear-gradient(180deg,#14263a55,#101e30e8);border:1px solid #47647b;border-radius:12px}
+#battleArena .arena-player{border-color:#43869b}
+#battleArena .arena-enemy{border-color:#9b5864}
+#battleArena .battle-monster h3{font-size:10px;letter-spacing:.09em;color:#a8bbcf}
+#battleArena .health-bar,#battleArena .signal-track{box-shadow:inset 0 2px 4px #0008;border:1px solid #52677b}
+#battleArena #playerHealthText,#battleArena #enemyHealthText{font-weight:750;font-variant-numeric:tabular-nums;color:#f1f6fc}
+#battleArena .signal-label{font-variant-numeric:tabular-nums;color:#a8bbcf}
+#battleControls button{border-radius:9px;box-shadow:inset 0 1px 0 #ffffff33,0 2px 0 #080e1b}
+#battleControls #attackButton{background:linear-gradient(145deg,#a33b42,#72252e)}
+#battleControls #roleMoveButton{background:linear-gradient(145deg,#6d489d,#402b68)}
+#battleControls #elementalButton{background:linear-gradient(145deg,#17677e,#12465e)}
+#battleControls #breakerButton{background:linear-gradient(145deg,#69539c,#3b3269)}
+#battleControls #defendButton{background:linear-gradient(145deg,#315b99,#203b67)}
+#battleControls #battleItemsButton{background:linear-gradient(145deg,#28735c,#17483c)}
+#battleControls #squadSwitchButton{background:linear-gradient(145deg,#425a70,#26384b)}
+#battleControls #specialButton{background:linear-gradient(145deg,#987035,#60451f);color:#fff4d8}
+#battleControls button:disabled{opacity:.48;box-shadow:none}
+#battleArena #battleLog{border:1px solid #344b63;background:#0b1524}
+@media(max-width:600px){#battleArena .battle-stage-3d{gap:4px;padding:4px}#battleArena .battle-monster{padding:4px;margin-block:4px}#battleArena .battle-monster h3{margin:2px 0}#battleArena .signal-label{font-size:9px}#battleControls{gap:4px}#battleControls button{margin:0;min-height:44px;padding:4px 2px;font-size:10px}#battleArena .squad-roster{margin-block:4px}}
