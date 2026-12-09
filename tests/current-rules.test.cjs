@@ -13,7 +13,7 @@ const ctx=vm.createContext({statCrystalKeys:["hp","attack","defence","specialAtt
 vm.runInContext([
  fn("rewardHash","function discoveryHash"),fn("discoveryHash","function barcodeClaimed"),
  fn("barcodeClaimed","// Discovery expansion"),fn("expansionReward","function uniqueDiscoveryCount"),
- fn("uniqueDiscoveryCount","function showExpansionReward"),fn("rewardForBarcode","function claimEncounterBarcode"),
+ fn("uniqueDiscoveryCount","function showExpansionReward"),fn("rareDiscoveryReward","function rewardForBarcode"),fn("rewardForBarcode","function claimEncounterBarcode"),
  fn("normalizeBarcode","function makeScanner"),fn("getStage","function getStageName"),
  fn("getXPRequired","function updateMonsterForm")
 ].join("\n"),ctx);
@@ -232,4 +232,11 @@ test("personalities are deterministic across evolution and cover all eight types
  assert.ok(c.monsterPersonality({barcode:"EGG-"+barcode(1)}));
 });
 
-test("stat crystals appear deterministically at about 0.3 percent of scans",()=>{const counts={};for(let i=0;i<100000;i++){const r=ctx.rewardForBarcode(barcode(i));for(const id of Object.keys(r.items||{}))if(id.startsWith("stat_"))counts[id]=(counts[id]||0)+1;}assert.equal(Object.keys(counts).length,6);assert.ok(Math.abs(Object.values(counts).reduce((a,b)=>a+b,0)-300)<90);});
+test("stat crystals appear deterministically at about 0.4 percent of scans",()=>{const counts={};for(let i=0;i<100000;i++){const r=ctx.rewardForBarcode(barcode(i));for(const id of Object.keys(r.items||{}))if(id.startsWith("stat_"))counts[id]=(counts[id]||0)+1;}assert.equal(Object.keys(counts).length,6);assert.ok(Math.abs(Object.values(counts).reduce((a,b)=>a+b,0)-400)<100);});
+
+test("V132 rare discovery tiers match intended frequencies",()=>{
+ const counts={essence:0,secret:0,key:0,"Rare training cache":0,"Treasure cache":0};
+ for(let i=0;i<200000;i++){const code=barcode(i),r=ctx.rareDiscoveryReward(code);if(!r)continue;assert.equal(JSON.stringify(r),JSON.stringify(ctx.rareDiscoveryReward(code)));counts[r.rareEvent||r.kind]++;}
+ for(const [k,n] of Object.entries({essence:40,secret:80,key:400,"Rare training cache":200,"Treasure cache":1000}))assert.ok(Math.abs(counts[k]-n)<5*Math.sqrt(n),k+" "+counts[k]);
+ console.log("V132 RARE DISCOVERY COUNTS "+JSON.stringify(counts));
+});
