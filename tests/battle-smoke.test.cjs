@@ -12,7 +12,7 @@ const monster = {
   attack: 26, defence: 18, rarity: "Common"
 };
 
-function createGame(saved = JSON.stringify([monster]), search = "", random = null, dex = null, loot = null, claimed = null, regionProgress = null, medals = null) {
+function createGame(saved = JSON.stringify([monster]), search = "", random = null, dex = null, loot = null, claimed = null, regionProgress = null, medals = null, simulationOpponent = null) {
   const storage = new Map();
   if (saved !== null) storage.set("monsterCollection", saved);
   if (dex !== null) storage.set("monsterBestiary", dex);
@@ -146,7 +146,9 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
     setTimeout() {}
   };
 
-  vm.runInNewContext(script, mock, { filename: "script.js" });
+  const simulationScript=simulationOpponent?script.replace("function generateBattleOpponent(playerMonster) {","function generateBattleOpponent(playerMonster) { const opponent={...simulationOpponent};updateMonsterForm(opponent);return opponent;"):script;
+  if(simulationOpponent)mock.simulationOpponent=simulationOpponent;
+  vm.runInNewContext(simulationScript, mock, { filename: "script.js" });
   for (const callback of doc.listeners.DOMContentLoaded || []) callback();
   const restore = async data => {
     el("restoreCollectionInput").files = [{
@@ -1827,4 +1829,32 @@ test("V127 seeded arena balance baseline across all families and evolution stage
   console.log("V127 ARENA BASELINE "+JSON.stringify(rows));
   assert.equal(rows.reduce((n,r)=>n+r.wins+r.losses+r.timeouts,0),640);
   assert.equal(rows.reduce((n,r)=>n+r.timeouts,0),0,"Arena battles should terminate within 120 actions");
+});
+
+test("V127.1 controlled equal-level family matchup matrix",async()=>{
+ const ids=["fire","water","electric","nature","shadow","ice","stone","wind","light","metal","venom","cosmic","magma","smoke","reef","tide","mythfire","mythwater","mythearth","mythelectric"];
+ const rows=[];
+ for(const [i,familyId] of ids.entries()){
+  let wins=0,losses=0,timeouts=0;const matchups=[];
+  for(const [j,enemyFamily] of ids.entries()){
+   let victories=0;
+   for(let sample=0;sample<3;sample++){
+    let seed=(i+1)*100000+(j+1)*100+sample;
+    const rng=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+    const fighter={...monster,familyId,level:50,xp:0,attack:110,defence:60,rarity:"Legendary"};
+    const enemy={...fighter,familyId:enemyFamily,barcode:"BATTLE OPPONENT"};
+    const app=createGame(JSON.stringify([fighter]),"",rng,null,null,null,null,null,enemy);
+    await startGame(app);
+    for(let turn=0;turn<120&&app.el("battleResult").style.display!=="block";turn++)await app.el(app.el("elementalButton").disabled?"attackButton":"elementalButton").click();
+    if(app.el("battleResult").style.display!=="block")timeouts++;
+    else if(/VICTORY/.test(app.el("battleResultTitle").textContent)){wins++;victories++;}
+    else {assert.match(app.el("battleResultTitle").textContent,/LOST|DEFEAT/);losses++;}
+   }
+   matchups.push(victories);
+  }
+  rows.push({family:familyId,wins,losses,timeouts,matchups});
+ }
+ console.log("V127.1 CONTROLLED MATRIX "+JSON.stringify(rows));
+ assert.equal(rows.reduce((n,r)=>n+r.wins+r.losses+r.timeouts,0),1200);
+ assert.equal(rows.reduce((n,r)=>n+r.timeouts,0),0);
 });
