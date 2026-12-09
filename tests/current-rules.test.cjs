@@ -236,7 +236,7 @@ test("stat crystals appear deterministically at about 0.4 percent of scans",()=>
 
 test("V132 rare discovery tiers match intended frequencies",()=>{
  const counts={essence:0,secret:0,key:0,"Rare training cache":0,"Treasure cache":0};
- for(let i=0;i<200000;i++){const code=barcode(i),r=ctx.rareDiscoveryReward(code);if(!r)continue;assert.equal(JSON.stringify(r),JSON.stringify(ctx.rareDiscoveryReward(code)));counts[r.rareEvent||r.kind]++;}
+ for(let i=0;i<200000;i++){const code=barcode(i),r=ctx.rareDiscoveryReward(code);if(!r)continue;assert.equal(JSON.stringify(r),JSON.stringify(ctx.rareDiscoveryReward(code)));counts[({"Mythical discovery":"essence","Anomaly encounter":"secret","Ancient signal":"key"})[r.rareEvent]||r.rareEvent||r.kind]++;}
  for(const [k,n] of Object.entries({essence:40,secret:80,key:400,"Rare training cache":200,"Treasure cache":1000}))assert.ok(Math.abs(counts[k]-n)<5*Math.sqrt(n),k+" "+counts[k]);
  console.log("V132 RARE DISCOVERY COUNTS "+JSON.stringify(counts));
 });
