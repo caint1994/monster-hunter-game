@@ -614,7 +614,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function monsterStats(monster, prestige = prestigeAchievements(monster).filter(a=>a[1]).length) {
     const level=Math.max(1,Math.min(100,Math.floor(Number(monster.level)||1)));
     const base=getSpeciesBaseStats(monster);
-    const rarity=({Common:1,Uncommon:1.04,Rare:1.08,Epic:1.12,Legendary:1.16,Mythical:1.20})[monster.rarity]||1;
+    const rarity=({Common:1,Uncommon:1.03,Rare:1.06,Epic:1.09,Legendary:1.12,Mythical:1.15})[monster.rarity]||1;
     const result={},training=trainingAllocation(monster);
     const prestigeMultiplier=1+Math.max(0,Math.min(6,prestige))/100;
     for(const [key,value] of Object.entries(base)){

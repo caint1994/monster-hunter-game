@@ -1911,7 +1911,7 @@ test("V127.5 targeted training and prestige stat budget across progression",()=>
  for(const level of [10,25,50,100])for(const rarity of ["Common","Rare","Legendary","Mythical"]){
  const m={level,rarity},baseline=ctx.monsterStats(m,0);
  for(const key of keys){const trained={...m,statTraining:{[key]:10}},stats=ctx.monsterStats(trained,0);
- for(const k of keys)assert.equal(stats[k],k===key?Math.floor((100*(.25+level/50)+(k==="hp"?20+level:5))*({Common:1,Rare:1.08,Legendary:1.16,Mythical:1.20}[rarity])*1.1):baseline[k]);
+ for(const k of keys)assert.equal(stats[k],k===key?Math.floor((100*(.25+level/50)+(k==="hp"?20+level:5))*({Common:1,Rare:1.06,Legendary:1.12,Mythical:1.15}[rarity])*1.1):baseline[k]);
  }
  const trained={...m,statTraining:{hp:10,attack:10,speed:10}};
  assert.equal(ctx.isMasterTrained(trained),true);
