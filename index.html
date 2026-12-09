@@ -5,7 +5,7 @@
   <meta charset="UTF-8"><meta name="theme-color" content="#091321">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Monster Hunter</title>
-  <link rel="stylesheet" href="style.css?v=81">
+  <link rel="stylesheet" href="style.css?v=82">
 <style>
 .adventure-regions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .adventure-card{border:1px solid currentColor;border-radius:14px;padding:14px;min-width:0;overflow-wrap:anywhere}
@@ -223,9 +223,7 @@
     </div>
 
     </div>
-    <div id="battleLog" aria-live="polite">
-      <p>Your battle is about to begin!</p>
-    </div>
+
 
     <div id="battleControls">
       <button id="attackButton">QUICK STRIKE • +20 SIGNAL</button><button type="button" id="roleMoveButton">ROLE MOVE • 40 SIGNAL</button>
@@ -238,6 +236,9 @@
     </div>
     <div id="battleItemsPanel" class="battle-items-panel" hidden></div>
     <div id="squadSwitchPanel" class="battle-items-panel" hidden></div>
+    <div id="battleLog" aria-live="polite">
+      <p>Your battle is about to begin!</p>
+    </div>
     <p id="moveHint" class="move-hint">Build Signal with Quick Strike or Guard to unlock stronger moves.</p>
     <p id="specialHelp" class="special-help" hidden></p>
 
