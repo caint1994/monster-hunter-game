@@ -5,7 +5,7 @@
   <meta charset="UTF-8"><meta name="theme-color" content="#091321">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Monster Hunter</title>
-  <link rel="stylesheet" href="style.css?v=57">
+  <link rel="stylesheet" href="style.css?v=79">
 <style>
 .adventure-regions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .adventure-card{border:1px solid currentColor;border-radius:14px;padding:14px;min-width:0;overflow-wrap:anywhere}
@@ -195,7 +195,8 @@
       <strong id="battleTurnText">TURN 1</strong>
       <span id="battleMatchup">Choose your next move</span>
     </div>
-    <div class="battle-monster">
+    <div class="battle-stage-3d">
+    <div class="battle-monster arena-player">
       <h3>YOUR MONSTER</h3>
       <div id="playerBattleMonster"></div>
       <div class="health-bar">
@@ -210,7 +211,7 @@
     <div class="rival-trainer-header" id="rivalTrainerName" hidden></div>
     <div class="squad-roster rival-roster" id="rivalRoster" aria-label="Rival trainer's monster squad" hidden></div>
 
-    <div class="battle-monster">
+    <div class="battle-monster arena-enemy">
       <h3>OPPONENT</h3>
       <div id="enemyBattleMonster"></div>
       <div class="health-bar">
@@ -221,6 +222,7 @@
       <div class="signal-track"><div id="enemySignalBar"></div></div>
     </div>
 
+    </div>
     <div id="battleLog" aria-live="polite">
       <p>Your battle is about to begin!</p>
     </div>
