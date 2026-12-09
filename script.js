@@ -1322,7 +1322,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (roll < 50) return {kind: "monster"};
     if (roll < 65) return expansionReward(barcode);
     if (roll < 80) {
-      if(Math.floor(hash/100)%5===4)return {kind:"item",items:{["stat_"+statCrystalKeys[Math.floor(hash/500)%6]]:1}};
+      if(Math.floor(hash/100)%50===49)return {kind:"item",items:{["stat_"+statCrystalKeys[Math.floor(hash/500)%6]]:1}};
       return {kind: "item", items: {[["potion", "battery", "shield", "training"][Math.floor(hash / 100) % 4]]: 1}};
     }
     if (roll < 85) return {kind: "material", items: {crystal: 1}};
@@ -1708,14 +1708,16 @@ document.addEventListener("DOMContentLoaded", () => {
   function bondPoints(monster){return masteryWins(monster)*5+Math.max(0,monster.level-1)*2;}
   function bondRank(monster){const points=bondPoints(monster);return [[0,"Stranger"],[20,"Familiar"],[75,"Companion"],[200,"Trusted Partner"],[500,"Inseparable"]].filter(r=>points>=r[0]).at(-1)[1];}
   let trainingMonsterCode=null;
+  function statPracticeRequired(points){return points<3?10:points<6?15:points<9?25:50;}
   function completeStatPractice(monster,key){
     if(!statCrystalKeys.includes(key)||!collection.includes(monster)||!collectionWritable)return false;
     const current=trainingAllocation(monster);
     if(current[key]>=10||Object.values(current).reduce((a,b)=>a+b,0)>=Math.min(30,Math.floor(monster.level/3)))return false;
     const previous=monster.statPractice;
-    const raw=previous?.[key],progress=Number.isInteger(raw)?Math.max(0,Math.min(2,raw)):0;
-    monster.statPractice={...previous,[key]:(progress+1)%3};
-    const ok=progress===2?applyStatUpgrade(monster,key):saveCollection();
+    const required=statPracticeRequired(current[key]);
+    const raw=previous?.[key],progress=Number.isInteger(raw)?Math.max(0,Math.min(required-1,raw)):0;
+    monster.statPractice={...previous,[key]:(progress+1)%required};
+    const ok=progress===required-1?applyStatUpgrade(monster,key):saveCollection();
     if(!ok){if(previous===undefined)delete monster.statPractice;else monster.statPractice=previous;}
     return ok;
   }
@@ -1749,10 +1751,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const trainingTitle=document.createElement("p");
     trainingTitle.textContent="SPECIALISED TRAINING • "+spent+" / "+budget+" points used";
     trainingPanel.append(trainingTitle);
+    if(spent===30){const medal=document.createElement("strong");medal.textContent="🏅 MASTER TRAINED";trainingPanel.append(medal);}
     for(const [key,label] of Object.entries({hp:"Endurance",attack:"Strength",defence:"Resistance",specialAttack:"Elemental mastery",specialDefence:"Mental resilience",speed:"Agility"})){
       const button=document.createElement("button");
-      const progress=Number.isInteger(monster.statPractice?.[key])?Math.max(0,Math.min(2,monster.statPractice[key])):0;
-      button.textContent=label+" +"+allocation[key]+"% / 10% • SESSION "+progress+"/3";
+      const required=statPracticeRequired(allocation[key]);
+      const progress=Number.isInteger(monster.statPractice?.[key])?Math.max(0,Math.min(required-1,monster.statPractice[key])):0;
+      button.textContent=label+" +"+allocation[key]+"% / 10% • SESSION "+progress+"/"+required;
       button.disabled=spent>=budget||allocation[key]>=10||!collectionWritable;
       button.addEventListener("click",()=>{if(completeStatPractice(monster,key)){renderCollection();renderTrainingCentre();}});
       const id="stat_"+key;

@@ -232,4 +232,4 @@ test("personalities are deterministic across evolution and cover all eight types
  assert.ok(c.monsterPersonality({barcode:"EGG-"+barcode(1)}));
 });
 
-test("stat crystals appear deterministically at about 3 percent of scans",()=>{const counts={};for(let i=0;i<100000;i++){const r=ctx.rewardForBarcode(barcode(i));for(const id of Object.keys(r.items||{}))if(id.startsWith("stat_"))counts[id]=(counts[id]||0)+1;}assert.equal(Object.keys(counts).length,6);assert.ok(Math.abs(Object.values(counts).reduce((a,b)=>a+b,0)-3000)<400);});
+test("stat crystals appear deterministically at about 0.3 percent of scans",()=>{const counts={};for(let i=0;i<100000;i++){const r=ctx.rewardForBarcode(barcode(i));for(const id of Object.keys(r.items||{}))if(id.startsWith("stat_"))counts[id]=(counts[id]||0)+1;}assert.equal(Object.keys(counts).length,6);assert.ok(Math.abs(Object.values(counts).reduce((a,b)=>a+b,0)-300)<90);});
