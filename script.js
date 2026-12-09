@@ -532,13 +532,19 @@ document.addEventListener("DOMContentLoaded", () => {
     return Object.fromEntries(["hp","attack","defence","specialAttack","specialDefence","speed"].map((key,i)=>[key,values[i]]));
   }
   // V113: scaled species stats preview; legacy combat and saves remain authoritative.
+  // Stable individual potential: 0-8% per stat, derived from collection identity.
+  function individualPotential(monster,key){
+    const code=String(monster.barcode||"");
+    if(!/^(\d{13}|BREED-)/.test(code)||monster.rarity==="Mythical")return 0;
+    return discoveryHash(code+"|potential|"+key)%9;
+  }
   function monsterStats(monster) {
     const level=Math.max(1,Math.min(100,Math.floor(Number(monster.level)||1)));
     const base=getSpeciesBaseStats(monster);
     const rarity=({Common:1,Uncommon:1.04,Rare:1.08,Epic:1.12,Legendary:1.16,Mythical:1.20})[monster.rarity]||1;
     const result={};
     for(const [key,value] of Object.entries(base)){
-      result[key]=Math.max(1,Math.floor((value*(0.25+level/50)+(key==="hp"?20+level:5))*rarity));
+      result[key]=Math.max(1,Math.floor((value*(0.25+level/50)+(key==="hp"?20+level:5))*rarity*(1+individualPotential(monster,key)/100)));
     }
     return result;
   }
