@@ -365,7 +365,7 @@ document.addEventListener("DOMContentLoaded", () => {
     row.className = "type-identity-row";
     row.append(createBattleTypeBadge(monsterOrFamily),
       createFamilyLabel(monsterOrFamily), createRoleBadge(monsterOrFamily));
-    const trait=geneticTrait(monsterOrFamily);if(trait){const badge=document.createElement("small");badge.textContent="🧬 "+trait.name+" +"+Math.round(trait.bonus*100)+"%";row.append(badge);}
+    const trait=geneticTrait(monsterOrFamily);if(trait){const badge=document.createElement("small");badge.textContent="🧬 "+trait;row.append(badge);}
     const personality=monsterPersonality(monsterOrFamily);if(personality){const label=document.createElement("small");label.textContent=personality.name;label.title=personality.description;row.append(label);}
     return row;
   }
@@ -936,6 +936,7 @@ document.addEventListener("DOMContentLoaded", () => {
   ];
   const researchIDs=researchBranches.flatMap((b,i)=>b[2].map((_,j)=>i+":"+j));
   function geneticTrait(m){
+    if(!m||typeof m!=="object"||!m.barcode)return null;
     const traits=["Fierce","Resilient","Gifted","Adaptable","Energetic","Mutated"];
     if(traits.includes(m.geneticTrait))return m.geneticTrait;
     const roll=discoveryHash(String(m.barcode)+"|genetics")%100;
@@ -943,7 +944,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   function geneticDisplay(m){
     const p=document.createElement("p"),trait=geneticTrait(m);
-    const descriptions={Fierce:"Attack affinity",Resilient:"Defence affinity",Gifted:"+5 manual training XP",Adaptable:"Balanced affinity",Energetic:"Signal affinity",Mutated:"Rare genetic signature"};
+    const descriptions={Fierce:"+5% attack",Resilient:"+5% defence",Gifted:"+5 manual training XP",Adaptable:"+3% attack and defence",Energetic:"+10 starting Signal",Mutated:"+5% attack and defence"};
     p.textContent="🧬 "+trait+" • "+descriptions[trait];return p;
   }
   function inheritedTrait(a,b,id){
@@ -1068,13 +1069,13 @@ document.addEventListener("DOMContentLoaded", () => {
     }else{rewardCelebration("EQUIPMENT UPGRADED!",gearRarities[gear.tier+1]+" "+gearNames[gear.gear],gear.tier+1,"⚒️",gearBonuses[gear.tier]+"% → "+gearBonuses[gear.tier+1]+"% bonus");}
     renderInventory();
   }
-  function geneticTrait(monster){
-    if(!monster||!/^\d{13}$|^EGG-\d{13}$/.test(monster.barcode||""))return null;
-    const hash=rewardHash(monster.barcode+"genes");
-    const traits=["Ferocious","Resilient","Vital","Focused","Adaptive"];
-    return {name:traits[hash%5],bonus:Math.floor(hash/100)%100<5?0.10:0.05};
+  function geneBonus(monster,name){
+    const t=geneticTrait(monster);
+    if(name==="Ferocious")return t==="Fierce"||t==="Mutated"?0.05:t==="Adaptable"?0.03:0;
+    if(name==="Resilient")return t==="Resilient"||t==="Mutated"?0.05:t==="Adaptable"?0.03:0;
+    if(name==="Focused")return t==="Energetic"?0.10:0;
+    return 0;
   }
-  function geneBonus(monster,name){const t=geneticTrait(monster);return t&&t.name===name?t.bonus:0;}
   function gearFor(monster,kind){
     const code=expansion.equipped[monster.barcode];
     const gear=expansion.claims[code];
