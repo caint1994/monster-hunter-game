@@ -1921,3 +1921,25 @@ test("V127.5 targeted training and prestige stat budget across progression",()=>
  }
  console.log("V127.5 TRAINING "+JSON.stringify(rows));
 });
+
+test("V127.6 paired prestige and training arena comparisons",async()=>{
+ const rows=[];
+ for(const mode of ["baseline","training","mastery","perfected","enemyPerfected"]){
+ let wins=0,losses=0,timeouts=0,actions=0;
+ for(const [i,familyId] of ["fire","water","electric","stone"].entries())for(let sample=0;sample<20;sample++){
+ let seed=127600+i*100+sample;const rng=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ const fighter={...monster,familyId,level:100,rarity:"Legendary",xp:0,attack:210,defence:110,masteryWins:0,statTraining:{}};
+ const enemy={...fighter,barcode:"BATTLE OPPONENT"};
+ const train=m=>{m.statTraining={hp:10,attack:10,specialAttack:10};};
+ if(mode==="training"||mode==="perfected")train(fighter);
+ if(mode==="mastery"||mode==="perfected")fighter.masteryWins=150;
+ if(mode==="enemyPerfected"){train(enemy);enemy.masteryWins=150;}
+ const app=createGame(JSON.stringify([fighter]),"",rng,null,null,null,null,null,enemy);await startGame(app);
+ let turn=0;for(;turn<120&&app.el("battleResult").style.display!=="block";turn++)await app.el(app.el("elementalButton").disabled?"attackButton":"elementalButton").click();
+ actions+=turn;
+ if(app.el("battleResult").style.display!=="block")timeouts++;else if(/VICTORY/.test(app.el("battleResultTitle").textContent))wins++;else {assert.match(app.el("battleResultTitle").textContent,/LOST|DEFEAT/);losses++;}
+ }
+ rows.push({mode,wins,losses,timeouts,meanActions:actions/80});
+ }
+ console.log("V127.6 PRESTIGE COMBAT "+JSON.stringify(rows));assert.equal(rows.reduce((n,r)=>n+r.wins+r.losses+r.timeouts,0),400);assert.equal(rows.reduce((n,r)=>n+r.timeouts,0),0);
+});
