@@ -390,6 +390,11 @@ document.addEventListener("DOMContentLoaded", () => {
     cosmic: "NEBULA PULSE"
   };
 
+  const speciesMoves=Object.freeze({"fire":["Ember Bite","Blazing Slash","Flame Claw","Fire Spark","Flame Burst","Inferno Blast"],"water":["Fin Snap","Riptide Bite","Abyssal Crush","Bubble Jet","Tidal Surge","Ocean Maelstrom"],"electric":["Static Nip","Spark Pounce","Thunder Fang","Volt Spark","Arc Flash","Lightning Roar"],"nature":["Moss Bash","Thorn Charge","Ancient Hammer","Seed Shot","Bramble Burst","Forest Fury"],"shadow":["Burrow Scratch","Crag Rend","Tremor Claw","Dust Spout","Fault Pulse","Seismic Wave"],"ice":["Frost Nip","Glacier Bite","Glacier Crush","Snow Puff","Ice Lance","Frozen Tempest"],"stone":["Pebble Tap","Boulder Roll","Monolith Smash","Grit Shot","Rock Volley","Mountain Quake"],"wind":["Wing Peck","Gust Talon","Tempest Dive","Breeze Dart","Cyclone Burst","Sky Vortex"],"light":["Glow Tap","Prism Wing","Solar Sweep","Light Flicker","Rainbow Ray","Sunbeam Nova"],"metal":["Rivet Pinch","Gear Slash","Steel Cleave","Metal Spark","Gear Pulse","Iron Barrage"],"venom":["Nibble Sting","Coil Strike","Scorpion Pincer","Toxin Drop","Venom Spray","Poison Nova"],"cosmic":["Orb Bump","Nebula Swipe","Astral Impact","Star Flicker","Nebula Ray","Cosmic Collapse"],"magma":["Cinder Paw","Lava Maul","Volcanic Slam","Coal Shot","Magma Burst","Eruption"],"smoke":["Soot Swipe","Ash Lash","Wraith Rend","Smoke Puff","Ash Veil","Smolder Storm"],"reef":["Fin Jab","Coral Cut","Reef Razor","Brine Shot","Coral Spray","Reef Tsunami"],"tide":["Bubble Tail","Pearl Sweep","Tidal Spin","Foam Bolt","Pearl Wave","Luminous Tide"],"mythfire":["Lava Fist","Molten Hammer","Titan Smash","Magma Spark","Lava Torrent","Solar Blaze"],"mythwater":["Tentacle Tap","Kraken Lash","Abyssal Grapple","Ink Jet","Deep Current","Ocean Crush"],"mythearth":["Twig Whip","Oak Slam","Root Colossus","Acorn Shot","Root Surge","Ancient Roots"],"mythelectric":["Raptor Nip","Spark Talon","Raptor Slash","Static Bolt","Storm Arc","Thunder Barrage"]});
+  function speciesMove(monster,special=false){
+    const moves=speciesMoves[monster.familyId];
+    return moves?moves[getStage(monster.level)+(special?3:0)].toUpperCase():(special?"ELEMENTAL ATTACK":"PHYSICAL ATTACK");
+  }
   const MAX_SIGNAL = 100;
   const ELEMENTAL_COST = 35;
   const BREAKER_COST = 55;
@@ -2772,12 +2777,12 @@ function elementMultiplier(attackerFamily, defenderFamily) {
   return 1;
 }
 
-function getMoveDamage(attacker, defender, power = 1, typed = false, breaker = false) {
+function getMoveDamage(attacker, defender, power = 1, typed = false, breaker = false, elemental = typed) {
   const a=monsterStats(attacker),d=monsterStats(defender);
   const level=Math.max(1,Math.min(100,Number(attacker.level)||1));
   const offense=(typed?a.specialAttack:a.attack)*(getRole(attacker)==="attacker"?1.12:1)*(1+gearFor(attacker,"fang")+geneBonus(attacker,"Ferocious"));
   const resistance=(typed?d.specialDefence:d.defence)*(getRole(defender)==="tank"?1.12:1)*(1+gearFor(defender,"armour")+geneBonus(defender,"Resilient"));
-  const affinity=typed?elementMultiplier(attacker.familyId,defender.familyId):1;
+  const affinity=elemental?elementMultiplier(attacker.familyId,defender.familyId):1;
   const damage=(2+level*.35)*power*offense/Math.max(1,resistance*(breaker?.65:1));
   return Math.max(1,Math.round(damage*affinity*(1+(typed?gearFor(attacker,"charm"):0))));
 }
@@ -2910,13 +2915,14 @@ function updateBattleSignals() {
   const roleControl=document.getElementById("roleMoveButton");
   if(roleControl){roleControl.disabled=!active||currentBattle.playerSignal<40;roleControl.textContent=({tank:"FORTIFY",attacker:"POWER STRIKE",support:"TEAM HEAL",disruptor:"SIGNAL JAM"})[getRole(currentBattle.player)]+" • 40 SIGNAL";}
   attackButton.disabled = !active;
+  attackButton.textContent=speciesMove(currentBattle.player)+" • PHYSICAL";
   defendButton.disabled = !active;
   elementalButton.disabled = !active || currentBattle.playerSignal < ELEMENTAL_COST;
   breakerButton.disabled = !active || currentBattle.playerSignal < BREAKER_COST;
   specialButton.disabled = !active || currentBattle.specialUsed ||
     currentBattle.player.level < 50;
   elementalButton.textContent =
-    elementalMoves[currentBattle.player.familyId] + " • " + ELEMENTAL_COST + " SIGNAL";
+    speciesMove(currentBattle.player,true) + " • " + ELEMENTAL_COST + " SIGNAL";
   breakerButton.textContent = "RIFT BREAKER • " + BREAKER_COST + " SIGNAL";
   storeActiveSquadState();
   saveActiveRivalState();
@@ -3137,7 +3143,7 @@ function enemyAttack(previousAction = "") {
     }
   }
 
-  const normalDamage = getMoveDamage(enemy, player);
+  const normalDamage = getMoveDamage(enemy, player,1,false,false,true);
   const elementalDamage = getMoveDamage(enemy, player, 1.3, true);
   const bossMember = currentBattle.rivalSquad &&
     currentBattle.rivalSquad[currentBattle.activeRivalIndex];
@@ -3231,11 +3237,11 @@ function enemyAttack(previousAction = "") {
       (elementalDamage > normalDamage * 1.1 || Math.random() < 0.65)) {
     currentBattle.enemySignal -= ELEMENTAL_COST;
     damage = elementalDamage;
-    action = enemy.name + " uses " + elementalMoves[enemy.familyId] + " for ";
+    action = enemy.name + " uses " + speciesMove(enemy,true) + " for ";
   } else {
     damage = normalDamage;
     gainSignal("enemy", 25);
-    action = enemy.name + " attacks for ";
+    action = enemy.name + " uses "+speciesMove(enemy)+" for ";
   }
 
   // Modest rival pressure makes battles threatening, but a single action
@@ -3667,8 +3673,8 @@ attackButton.addEventListener("click", () => {
   resolveOffensiveTurn(()=>{
 
   applyPlayerAttack(
-    getMoveDamage(currentBattle.player, currentBattle.enemy),
-    "attacks", false, "", 20
+    getMoveDamage(currentBattle.player, currentBattle.enemy,1,false,false,true),
+    "uses "+speciesMove(currentBattle.player), false, elementMultiplier(currentBattle.player.familyId,currentBattle.enemy.familyId)>1?"Elemental advantage!":elementMultiplier(currentBattle.player.familyId,currentBattle.enemy.familyId)<1?"Element resisted!":"", 20
   );
   });
 });
@@ -3680,7 +3686,7 @@ elementalButton.addEventListener("click", () => {
 
   if(currentBattle.playerSignal<ELEMENTAL_COST){endPlayerTurn("Not enough Signal after enemy action.");return;}
   currentBattle.playerSignal -= ELEMENTAL_COST;
-  const move = elementalMoves[currentBattle.player.familyId];
+  const move = speciesMove(currentBattle.player,true);
   const multiplier = elementMultiplier(currentBattle.player.familyId,
     currentBattle.enemy.familyId);
   const note = multiplier > 1 ? "Elemental advantage!" :
