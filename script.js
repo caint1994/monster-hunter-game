@@ -1,8 +1,28 @@
 
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   const testMode=new URLSearchParams(location.search).get("test")==="1";
   const sandbox=new Map();
-  const gameStorage=testMode?{getItem:k=>sandbox.has(k)?sandbox.get(k):null,setItem:(k,v)=>sandbox.set(k,String(v)),removeItem:k=>sandbox.delete(k)}:window.localStorage;
+  let selectedStorage=window.localStorage;
+  if(!testMode&&new URLSearchParams(location.search).get("account")==="1"){
+    try{
+      const {createClient}=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
+      const {accountStorage,seedAccount}=await import("./account-storage.mjs");
+      const {cloudTransport}=await import("./cloud-save.mjs");
+      const client=createClient("https://wvzymlcvfnvntwvjknra.supabase.co","sb_publishable_ENHLuTWWLnFA0Y3eLYNMvg_2K1SzSFr",{auth:{storageKey:"mh-account-auth-v1",flowType:"pkce"}});
+      const {data,error}=await client.auth.getUser();
+      if(error||!data?.user?.email_confirmed_at)throw Error("Verified account required");
+      const id=data.user.id;
+      selectedStorage=accountStorage(localStorage,id);
+      if(selectedStorage.getItem("initialized")!=="1"){
+        const row=await cloudTransport(client).read(id);
+        if(!row)throw Error("Create a first cloud backup in Account Centre");
+        selectedStorage=seedAccount(localStorage,id,row.payload);
+      }
+      const banner=document.createElement("p");banner.textContent="ACCOUNT MODE • Local account progress only; automatic cloud sync is not active.";document.body.prepend(banner);
+      client.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_OUT"||(session&&session.user.id!==id))location.replace("account.html");});
+    }catch(e){alert("Account mode unavailable. Your guest progress is unchanged. "+e.message);location.replace("account.html");return;}
+  }
+  const gameStorage=testMode?{getItem:k=>sandbox.has(k)?sandbox.get(k):null,setItem:(k,v)=>sandbox.set(k,String(v)),removeItem:k=>sandbox.delete(k)}:selectedStorage;
   const vibrationButton=document.getElementById("vibrationToggle");
   let vibrationEnabled=false;
   try{vibrationEnabled=gameStorage.getItem("monsterHunterVibration")==="on";}catch(e){}
