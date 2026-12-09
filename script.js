@@ -888,7 +888,12 @@ document.addEventListener("DOMContentLoaded", () => {
     if(a.body!=="standard"){const scale=a.body==="slim"?0.88:1.12;svg.setAttribute("viewBox",a.body==="slim"?"-10 0 180 240":"-10 0 180 240");const group=document.createElementNS("http://www.w3.org/2000/svg","g");group.setAttribute("transform","translate(80 0) scale("+scale+" 1) translate(-80 0)");while(svg.firstChild)group.appendChild(svg.firstChild);svg.append(group);}
     return svg;
   }
-  function renderHunterIdentity(root,id){
+  function animateHunter(avatar,mood="idle"){
+    if(typeof avatar.animate!=="function"||window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)return;
+    const frames=mood==="victory"?[{transform:"translateY(0)"},{transform:"translateY(-12px) rotate(-4deg)"},{transform:"translateY(0)"},{transform:"translateY(-7px) rotate(4deg)"},{transform:"translateY(0)"}]:mood==="defeat"?[{transform:"translateY(0)"},{transform:"translateY(5px) rotate(4deg)",opacity:.8},{transform:"translateY(0)",opacity:1}]:[{transform:"scale(1)"},{transform:"scale(1.015,1.025)"},{transform:"scale(1)"}];
+    avatar.animate(frames,{duration:mood==="idle"?2800:900,iterations:mood==="idle"?Infinity:1,easing:"ease-in-out"});
+  }
+  function renderHunterIdentity(root,id,mood="idle"){
     if(!root||!expansion.profile?.appearance)return;
     const profile=expansion.profile,selected=hunterCosmetics().find(x=>x[0]===profile.cosmetic&&x[2]);
     let card=document.getElementById(id);
@@ -897,7 +902,7 @@ document.addEventListener("DOMContentLoaded", () => {
     avatar.setAttribute("width","96");avatar.setAttribute("height","144");
     const name=document.createElement("strong");name.textContent=profile.name||"Hunter";
     const rank=document.createElement("p");rank.textContent=hunterRank(hunterPoints()).title;
-    card.replaceChildren(avatar,name,rank);
+    card.replaceChildren(avatar,name,rank);animateHunter(avatar,mood);
   }
   function renderHunterProfile(){
     const root=document.getElementById("hunterProfileList");if(!root)return;
@@ -3514,6 +3519,7 @@ function finishBattle(won, message) {
 
   battleResult.className = won ? "battle-result victory" : "battle-result defeat";
   battleResultTitle.textContent = won ? "🏆 VICTORY!" : "BATTLE LOST";
+  renderHunterIdentity(battleResult,"resultHunterIdentity",won?"victory":"defeat");
   const coins = currentBattle.towerFloor ? 50+Math.min(currentBattle.towerFloor,100)*5 : currentBattle.championship ? 150 : currentBattle.regionIndex !== null ? 80 : currentBattle.rivalSquad ? 40 : 20;
   if(won&&currentBattle.secretCode){const code=currentBattle.secretCode,r=expansion.claims[code];if(r&&!r.defeated&&saveExpansion({...expansion,claims:{...expansion.claims,[code]:{...r,defeated:true},["BOSS-"+code]:{kind:"equipment",gear:Object.keys(gearNames)[rewardHash(code)%8],tier:3}}}))message+=" First hidden boss victory: Epic equipment unlocked!";}
   if(won&&currentBattle.towerFloor){const floor=currentBattle.towerFloor;if(floor===towerBest()+1&&saveExpansion({...expansion,towerBest:floor}))message+=" Tower floor "+floor+" cleared!";else message+=" Tower record could not be saved.";}
