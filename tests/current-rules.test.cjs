@@ -170,3 +170,35 @@ test("evolution celebrations queue and dismiss exactly once",()=>{
  body.children[1].children.at(-1).onclick();assert.equal(c.evolutionShowing,false);assert.equal(c.evolutionQueue.length,0);
  assert.deepEqual(sounds,["evolution","mythical"]);
 });
+
+function restoreFixture(){
+ const keys=["monsterCollection","bestiary","inventory","ledger","region","medals","championship","coins","missions","expansion"];
+ const m={barcode:"5901234123457",familyId:"fire",rarity:"Common",level:10,xp:20,attack:30,defence:20};
+ const data=Object.fromEntries(keys.map(k=>[k,null]));
+ data.monsterCollection=JSON.stringify([m]);data.coins="250";data.medals="[0,1]";data.region="2";
+ data.expansion=JSON.stringify({claims:{g:{kind:"equipment",gear:"fang",tier:2}},equipped:{[m.barcode]:"g"},eggs:{},skins:{}});
+ const storage=new Map([["coins","12"],["monsterCollection","[]"]]),alerts=[];let reloads=0,writes=0;
+ const c=vm.createContext({testMode:false,restoreInput:{files:[]},fullSaveKeys:keys,bestiaryKey:"bestiary",inventoryKey:"inventory",rewardLedgerKey:"ledger",regionProgressKey:"region",bossMedalsKey:"medals",championshipKey:"championship",economyKey:"coins",missionKey:"missions",expansionKey:"expansion",families:[{id:"fire"}],rarityXP:{Common:100},itemIDs:["potion"],knownForms:new Set(),regions:[0,1,2,3],gearNames:{fang:"Power Fang"},expeditionRoutes:[{}],confirm:()=>true,alert:x=>alerts.push(x),location:{reload(){reloads++;}},gameStorage:{getItem:k=>storage.get(k)??null,setItem(k,v){writes++;storage.set(k,v);},removeItem:k=>storage.delete(k)}});
+ const start=source.indexOf('restoreInput.addEventListener("change", async () => {'),end=source.indexOf("\n});",start);
+ assert.ok(start>=0&&end>start);
+ const restore=vm.runInContext("("+source.slice(start+'restoreInput.addEventListener("change", '.length,end+2)+")",c);
+ return {c,data,storage,alerts,m,run:async(version=45)=>{c.restoreInput.files=[{text:async()=>JSON.stringify({format:"monster-hunter",version,data})}];await restore();},reloads:()=>reloads,writes:()=>writes};
+}
+test("full backup restores supported versions and progression",async()=>{
+ for(const version of [38,45]){const f=restoreFixture();await f.run(version);assert.equal(f.reloads(),1);assert.equal(f.storage.get("coins"),"250");assert.equal(f.storage.get("medals"),"[0,1]");assert.equal(f.storage.get("expansion"),f.data.expansion);}
+});
+test("invalid backups are rejected before storage writes",async()=>{
+ for(const corrupt of [
+ f=>{f.data.monsterCollection=JSON.stringify([f.m,f.m]);},
+ f=>{f.data.medals="[0,0]";},
+ f=>{f.data.coins="-1";},
+ f=>{f.data.expansion=JSON.stringify({claims:{},equipped:{[f.m.barcode]:"missing"},eggs:{},skins:{}});},
+ f=>{f.data.expansion=JSON.stringify({claims:{},equipped:{},eggs:{},skins:{},expedition:{route:0,baseline:1,barcode:"missing"}});},
+ f=>{f.data.inventory="invalid JSON";}
+ ]){const f=restoreFixture();corrupt(f);await f.run();assert.equal(f.writes(),0);assert.equal(f.reloads(),0);assert.match(f.alerts.at(-1),/Restore failed/);}
+});
+test("interrupted full restore rolls back previous progress",async()=>{
+ const f=restoreFixture(),original=f.c.gameStorage.setItem;let failed=false;
+ f.c.gameStorage.setItem=(k,v)=>{if(k==="coins"&&!failed){failed=true;throw Error("quota");}original(k,v);};
+ await f.run();assert.equal(f.reloads(),0);assert.equal(f.storage.get("coins"),"12");assert.equal(f.storage.get("monsterCollection"),"[]");assert.match(f.alerts.at(-1),/previous save recovered/);
+});
