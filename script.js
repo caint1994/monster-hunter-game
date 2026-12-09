@@ -935,6 +935,24 @@ document.addEventListener("DOMContentLoaded", () => {
     ["Ancient History","🏺",[["Discover 3 relic fragments or keys",3,"relics"],["Discover 8 relic fragments or keys",8,"relics"],["Win the Grand Championship",1,"champion"]]]
   ];
   const researchIDs=researchBranches.flatMap((b,i)=>b[2].map((_,j)=>i+":"+j));
+  function geneticTrait(m){
+    const traits=["Fierce","Resilient","Gifted","Adaptable","Energetic","Mutated"];
+    if(traits.includes(m.geneticTrait))return m.geneticTrait;
+    const roll=discoveryHash(String(m.barcode)+"|genetics")%100;
+    return roll<2?"Mutated":traits[Math.floor((roll-2)/20)];
+  }
+  function geneticDisplay(m){
+    const p=document.createElement("p"),trait=geneticTrait(m);
+    const descriptions={Fierce:"Attack affinity",Resilient:"Defence affinity",Gifted:"+5 manual training XP",Adaptable:"Balanced affinity",Energetic:"Signal affinity",Mutated:"Rare genetic signature"};
+    p.textContent="🧬 "+trait+" • "+descriptions[trait];return p;
+  }
+  function inheritedTrait(a,b,id){
+    const roll=discoveryHash(id+"|inheritance")%100;
+    if(roll<3)return "Mutated";
+    if(roll<43)return geneticTrait(a);
+    if(roll<83)return geneticTrait(b);
+    return geneticTrait({barcode:id});
+  }
   function breedingEligible(m){return m.level>=25&&ordinaryFamilies.some(f=>f.id===m.familyId);}
   function renderBreeding(){
     const root=document.getElementById("breedingList");if(!root)return;root.replaceChildren();
@@ -948,7 +966,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const hatch=document.createElement("button");hatch.textContent="HATCH EGG";hatch.disabled=progress<25;
       hatch.onclick=()=>{
         if(expansion.breeding?.id!==egg.id||collection.some(m=>m.barcode===egg.id)||uniqueDiscoveryCount()-egg.baseline<25)return;
-        const m={barcode:egg.id,familyId:egg.family,rarity:egg.rarity,level:1,xp:0,attack:egg.attack,defence:egg.defence,masteryWins:0};
+        const m={barcode:egg.id,familyId:egg.family,rarity:egg.rarity,level:1,xp:0,attack:egg.attack,defence:egg.defence,masteryWins:0,geneticTrait:geneticTrait({barcode:egg.id,geneticTrait:egg.geneticTrait})};
         updateMonsterForm(m);collection.push(m);if(!saveCollection()){collection.pop();status.textContent="Could not save hatch. Try again.";return;}
         rememberBestiaryProgress();renderCollection();renderBreeding();rewardCelebration("BREEDING EGG HATCHED!",m.name,2,"🥚");
       };card.append(label,bar,hatch,status);return;
@@ -968,7 +986,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const baseline=uniqueDiscoveryCount(),id="BREED-"+Date.now()+"-"+Math.floor(Math.random()*1000000);
       const hash=discoveryHash(id),rarities=["Common","Uncommon","Rare","Epic","Legendary"],ceiling=Math.max(rarities.indexOf(a.rarity),rarities.indexOf(b.rarity));
       const roll=hash%100,rank=roll<55?0:roll<85?1:roll<97?2:roll<100?3:4;
-      const next={id,baseline,family:(hash%2?a:b).familyId,rarity:rarities[Math.min(ceiling,rank)],attack:10+hash%15,defence:10+Math.floor(hash/15)%15};
+      const next={id,baseline,family:(hash%2?a:b).familyId,rarity:rarities[Math.min(ceiling,rank)],attack:10+hash%15,defence:10+Math.floor(hash/15)%15,geneticTrait:inheritedTrait(a,b,id)};
       if(!saveExpansion({...expansion,breeding:next})){status.textContent="Could not save egg.";return;}renderBreeding();
     };
     card.append(first,second,start,status);if(eligible.length<2)status.textContent="Raise at least two non-mythical monsters to level 25.";
@@ -986,7 +1004,7 @@ document.addEventListener("DOMContentLoaded", () => {
       relics:claims.filter(r=>r.kind==="fragment"||r.kind==="key").length,champion:championshipWins};
   }
   function researchPoints(){return new Set(Array.isArray(expansion.research)?expansion.research.filter(id=>researchIDs.includes(id)):[]).size*100;}
-  function researchTrainingXP(){return researchPoints()>=600?25:20;}
+  function researchTrainingXP(m){return (researchPoints()>=600?25:20)+(m&&geneticTrait(m)==="Gifted"?5:0);}
   function researchTitle(){return researchPoints()>=1800?"Master Researcher":researchPoints()>=300?"Junior Scientist":"";}
   function renderResearchRewards(){
     const root=document.getElementById("researchRewards");if(!root)return;root.replaceChildren();
@@ -1536,6 +1554,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const profile = document.getElementById("collectionProfile");
     profile.hidden = false;
     profile.replaceChildren();
+    profile.append(geneticDisplay(monster));
 
     const eyebrow = document.createElement("p");
     eyebrow.className = "eyebrow";
@@ -2062,11 +2081,11 @@ document.addEventListener("DOMContentLoaded", () => {
       const trainButton = document.createElement("button");
       trainButton.textContent = monster.level >= 100
         ? "MAX LEVEL"
-        : "TRAIN (+"+researchTrainingXP()+" XP)";
+        : "TRAIN (+"+researchTrainingXP(monster)+" XP)";
       trainButton.disabled = monster.level >= 100;
 
       trainButton.addEventListener("click", () => {
-        const xp=researchTrainingXP();
+        const xp=researchTrainingXP(monster);
         addXP(monster, xp);
         statusText.textContent = `${monster.name} received ${xp} XP!`;
       });
@@ -2082,7 +2101,7 @@ document.addEventListener("DOMContentLoaded", () => {
         card.appendChild(ability);
       }
 
-      card.append(masteryDisplay(monster));
+      card.append(geneticDisplay(monster),masteryDisplay(monster));
       const bond=document.createElement("small");bond.textContent="Bond: "+bondRank(monster);card.append(bond);
       collectionList.appendChild(card);
     });
@@ -3708,6 +3727,7 @@ restoreInput.addEventListener("change", async () => {
       monster &&
       families.some(f => f.id === monster.familyId) &&
       typeof monster.barcode === "string" &&
+      (monster.geneticTrait===undefined||["Fierce","Resilient","Gifted","Adaptable","Energetic","Mutated"].includes(monster.geneticTrait)) &&
       (monster.masteryWins===undefined||(Number.isSafeInteger(monster.masteryWins)&&monster.masteryWins>=0)) &&
       Number.isInteger(monster.level) &&
       monster.level >= 1 &&
@@ -3740,7 +3760,7 @@ restoreInput.addEventListener("change", async () => {
     if(ex.habitats!==undefined&&(!obj(ex.habitats)||Object.entries(ex.habitats).some(([k,v])=>!["fire","water","earth","electric"].includes(k)||!nat(v)||v<1||v>5)))throw Error("Invalid sanctuary levels");
     if(ex.towerBest!==undefined&&!nat(ex.towerBest))throw Error("Invalid tower record");
     if(ex.research!==undefined&&(!strings(ex.research)||new Set(ex.research).size!==ex.research.length||ex.research.some(id=>!researchIDs.includes(id))))throw Error("Invalid research progress");
-    if(ex.breeding!=null&&(!obj(ex.breeding)||typeof ex.breeding.id!=="string"||!/^BREED-\d+-\d+$/.test(ex.breeding.id)||!nat(ex.breeding.baseline)||!ordinaryFamilies.some(f=>f.id===ex.breeding.family)||!["Common","Uncommon","Rare","Epic"].includes(ex.breeding.rarity)||!nat(ex.breeding.attack)||ex.breeding.attack<10||ex.breeding.attack>24||!nat(ex.breeding.defence)||ex.breeding.defence<10||ex.breeding.defence>24))throw Error("Invalid breeding egg");
+    if(ex.breeding!=null&&(!obj(ex.breeding)||typeof ex.breeding.id!=="string"||!/^BREED-\d+-\d+$/.test(ex.breeding.id)||(ex.breeding.geneticTrait!==undefined&&!["Fierce","Resilient","Gifted","Adaptable","Energetic","Mutated"].includes(ex.breeding.geneticTrait))||!nat(ex.breeding.baseline)||!ordinaryFamilies.some(f=>f.id===ex.breeding.family)||!["Common","Uncommon","Rare","Epic"].includes(ex.breeding.rarity)||!nat(ex.breeding.attack)||ex.breeding.attack<10||ex.breeding.attack>24||!nat(ex.breeding.defence)||ex.breeding.defence<10||ex.breeding.defence>24))throw Error("Invalid breeding egg");
     const owned=new Map(restoredCollection.map(m=>[m.barcode,m]));
     if(ex.profile!==undefined&&(!obj(ex.profile)||typeof ex.profile.name!=="string"||!ex.profile.name.trim()||ex.profile.name.length>24||typeof ex.profile.favourite!=="string"||(ex.profile.favourite!==""&&!owned.has(ex.profile.favourite))))throw Error("Invalid hunter profile");
     if(ex.expedition!=null&&(!obj(ex.expedition)||!nat(ex.expedition.route)||ex.expedition.route>=expeditionRoutes.length||!nat(ex.expedition.baseline)||!owned.has(ex.expedition.barcode)))throw Error("Invalid expedition data");
