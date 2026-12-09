@@ -1308,3 +1308,18 @@ select,input[type=file]{max-width:100%;font-size:16px}
 @keyframes hunterReveal{from{opacity:.65;transform:translateY(5px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 @media(max-width:360px){.main-navigation button{font-size:8px}.monster-grid{gap:6px}.monster-card{padding:9px 5px}}
+
+/* V50 lightweight arena effects */
+#playerBattleMonster,#enemyBattleMonster{position:relative;isolation:isolate}
+#playerHealthBar,#enemyHealthBar,#playerSignalBar,#enemySignalBar{transition:width .35s ease,background-color .25s ease}
+#playerBattleMonster .creature-artwork,#enemyBattleMonster .creature-artwork{animation:arena-idle 3s ease-in-out infinite}
+#enemyBattleMonster .creature-artwork{animation-delay:-1.5s}
+@keyframes arena-idle{0%,100%{translate:0 0}50%{translate:0 -3px}}
+.arena-fx{position:absolute;inset:8%;z-index:4;pointer-events:none;color:#f8fafc;border-radius:50%;animation:arena-ring .55s ease-out both;background:radial-gradient(circle,currentColor 0%,transparent 62%)}
+.arena-fx-fire{color:#fb923c}.arena-fx-water{color:#38bdf8}.arena-fx-earth{color:#84cc16}.arena-fx-electric{color:#fde047}
+.arena-fx-guard{color:#67e8f9;background:none;border:3px solid currentColor;box-shadow:0 0 20px currentColor}
+.arena-fx-heal{color:#4ade80}
+.arena-fx i{position:absolute;left:50%;top:50%;font-size:24px;font-style:normal;text-shadow:0 0 12px currentColor;animation:arena-particle .6s ease-out both}
+@keyframes arena-ring{0%{opacity:.75;scale:.65}100%{opacity:0;scale:1.2}}
+@keyframes arena-particle{0%{transform:translate(-50%,-50%) scale(.6);opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(1.2);opacity:0}}
+@media(prefers-reduced-motion:reduce){#playerBattleMonster .creature-artwork,#enemyBattleMonster .creature-artwork,.arena-fx,.battle-floating-number{animation:none!important}#playerHealthBar,#enemyHealthBar,#playerSignalBar,#enemySignalBar{transition:none!important}}
