@@ -1575,6 +1575,7 @@ document.addEventListener("DOMContentLoaded", () => {
     updateMonsterForm(monster);
     const profile = document.getElementById("collectionProfile");
     profile.hidden = false;
+    profile.className="inventory-card rarity-"+monster.rarity.toLowerCase()+" type-"+getBattleType(monster);
     profile.replaceChildren();
     profile.append(geneticDisplay(monster));
 
@@ -1629,7 +1630,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const saveName=document.createElement("button");saveName.textContent="SAVE NICKNAME";
     saveName.onclick=()=>{const before=monster.nickname;monster.nickname=nickname.value.trim().slice(0,20);if(!saveCollection()){if(before===undefined)delete monster.nickname;else monster.nickname=before;alert("Nickname could not be saved.");return;}renderCollection();showMonsterDetails(monster);};
     profile.insertBefore(nickname,closeButton);profile.insertBefore(saveName,closeButton);
-    profile.scrollIntoView({block:"start",behavior:"smooth"});
+    profile.scrollIntoView({block:"start",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
   }
 
   function describeSquadBonus(monsters) {
@@ -2084,6 +2085,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const identity = createTypeIdentity(monster);
 
       const level = document.createElement("p");
+      level.className="collection-level";
       level.textContent = `Level ${monster.level} / 100`;
 
       const stage = document.createElement("p");
@@ -2129,8 +2131,8 @@ document.addEventListener("DOMContentLoaded", () => {
         card.appendChild(ability);
       }
 
-      card.append(geneticDisplay(monster),masteryDisplay(monster));
-      const bond=document.createElement("small");bond.textContent="Bond: "+bondRank(monster);card.append(bond);
+      const extras=document.createElement("details");extras.className="collection-card-extras";const summary=document.createElement("summary");summary.textContent="Traits & progression";extras.append(summary,geneticDisplay(monster),masteryDisplay(monster));
+      const bond=document.createElement("small");bond.textContent="Bond: "+bondRank(monster);extras.append(bond);card.append(extras);
       collectionList.appendChild(card);
     });
 

@@ -5,7 +5,7 @@
   <meta charset="UTF-8"><meta name="theme-color" content="#080e1b">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Monster Hunter</title>
-  <link rel="stylesheet" href="style.css?v=90">
+  <link rel="stylesheet" href="style.css?v=91">
 <style>
 .adventure-regions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .adventure-card{border:1px solid currentColor;border-radius:14px;padding:14px;min-width:0;overflow-wrap:anywhere}
@@ -84,7 +84,7 @@
           <span>LEGENDARY</span>
         </div>
       </div>
-<div class="collection-backup">
+<details class="collection-save-tools"><summary>Save &amp; restore tools</summary><div class="collection-backup">
   <button id="backupCollectionButton">
     BACKUP GAME
   </button>
@@ -97,7 +97,7 @@
     id="restoreCollectionInput"
     accept=".json"
     hidden>
-</div>
+</div></details>
       <label for="collectionRoleFilter">FILTER BY ROLE</label><select id="collectionRoleFilter"><option value="all">All roles</option><option value="tank">Tank</option><option value="attacker">Attacker</option><option value="support">Support</option><option value="disruptor">Disruptor</option></select><div id="collectionProfile" class="inventory-card" hidden style="margin:16px 0;scroll-margin-top:16px"></div><div id="collectionList" class="monster-grid"></div>
     </section>
    
@@ -262,6 +262,6 @@
   </main>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="script.js?v=89"></script>
+<script src="script.js?v=91"></script>
 </body>
 </html>
