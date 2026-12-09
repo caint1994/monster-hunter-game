@@ -1756,13 +1756,40 @@ document.addEventListener("DOMContentLoaded", () => {
     function next(){
       if(finished)return;
       controls.replaceChildren();
-      const target=Math.floor(Math.random()*symbols.length);
-      prompt.textContent="Round "+(round+1)+"/"+rounds+" • Match "+symbols[target];
-      const start=Date.now(),limit=points<3?2500:points<6?2000:points<9?1500:1000;
-      const order=symbols.map((_,i)=>i);
-      for(let i=order.length-1;i>0;i--){const n=Math.floor(Math.random()*(i+1));[order[i],order[n]]=[order[n],order[i]];}
+      const limit=points<3?2500:points<6?2000:points<9?1500:1000;
+      const prefix="Round "+(round+1)+"/"+rounds+" • ";
       let answered=false;
-      for(const i of order){const b=document.createElement("button");b.textContent=symbols[i];b.setAttribute("aria-label","Choose "+symbols[i]);b.onclick=()=>{if(finished||answered)return;answered=true;if(i!==target||Date.now()-start>limit){finish(false);return;}round++;if(round>=rounds)finish(true);else next();};controls.append(b);}
+      function answer(ok){if(finished||answered)return;answered=true;if(!ok){finish(false);return;}round++;if(round>=rounds)finish(true);else next();}
+      function choice(label,fn){const b=document.createElement("button");b.textContent=label;b.onclick=()=>{if(!finished&&!answered)fn();};controls.append(b);return b;}
+      if(["hp","attack","defence"].includes(key)){
+        const meter=document.createElement("progress");meter.max=100;meter.value=0;controls.append(meter);
+        const target=key==="hp"?45+Math.floor(Math.random()*11):key==="attack"?85:25+Math.floor(Math.random()*51);
+        const tolerance=points<3?12:points<6?9:points<9?6:4;
+        const start=Date.now(),period=key==="defence"?1800:2400;
+        const value=()=>{const phase=((Date.now()-start)%period)/period;return Math.round(100*(1-Math.abs(2*phase-1)));};
+        prompt.textContent=prefix+(key==="hp"?"Stabilise stamina":key==="attack"?"Strike at peak power":"Block incoming strike")+" at "+target+" ± "+tolerance;
+        choice(key==="hp"?"STABILISE":key==="attack"?"STRIKE":"BLOCK",()=>answer(Math.abs(value()-target)<=tolerance&&Date.now()-start<=period*2));
+        function tick(){if(finished||answered)return;meter.value=value();if(Date.now()-start>period*2){answer(false);return;}window.requestAnimationFrame?.(tick);}
+        tick();return;
+      }
+      if(key==="specialAttack"){
+        const types=["Fire","Water","Earth","Electric"],beats={Fire:"Earth",Earth:"Electric",Electric:"Water",Water:"Fire"};
+        const enemy=types[Math.floor(Math.random()*4)],start=Date.now();
+        prompt.textContent=prefix+"Which type beats "+enemy+"?";
+        for(const type of types)choice(type,()=>answer(beats[type]===enemy&&Date.now()-start<=limit+1000));
+        return;
+      }
+      if(key==="specialDefence"){
+        const length=points<3?3:points<6?4:points<9?5:6;
+        const sequence=Array.from({length},()=>Math.floor(Math.random()*symbols.length));
+        prompt.textContent=prefix+"Memorise "+sequence.map(i=>symbols[i]).join(" ");
+        choice("READY",()=>{controls.replaceChildren();prompt.textContent=prefix+"Repeat the sequence";let index=0;const start=Date.now();for(let i=0;i<symbols.length;i++)choice(symbols[i],()=>{if(sequence[index]!==i||Date.now()-start>limit*length){answer(false);return;}index++;if(index===length)answer(true);});});
+        return;
+      }
+      prompt.textContent=prefix+"Wait for the target";
+      const b=choice("WAIT…",()=>answer(false));
+      const delay=500+Math.floor(Math.random()*1500);
+      setTimeout(()=>{if(finished||answered)return;const start=Date.now();b.textContent="TAP NOW!";prompt.textContent=prefix+"React!";b.onclick=()=>answer(Date.now()-start<=(points<3?900:points<6?700:points<9?500:350));},delay);
     }
     next();
   }
