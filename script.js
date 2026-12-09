@@ -685,6 +685,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if(!saveMissions({...missionState,[field]:[...missionState[field],id]})){renderMissions("Unable to save claim.");return;}
         if(!earnCoins(reward)){saveMissions(previous);renderMissions("Unable to save reward.");return;}
         renderMissions("Reward claimed: +"+reward+" HC!");
+        rewardCelebration("REWARD CLAIMED!", "+"+reward+" Hunter Coins",daily?1:3,"🪙",label);
       });
       card.append(heading,progress,detail,button);root.appendChild(card);
     }
@@ -798,6 +799,20 @@ document.addEventListener("DOMContentLoaded", () => {
     try{gameStorage.setItem(expansionKey,JSON.stringify(next));expansion=next;return true;}catch(e){console.error(e);return false;}
   }
   const gearUpgradeCosts=[3,6,12,24];
+  function rewardCelebration(title,detail,tier=2,symbol="✦",previous=""){
+    const dialog=document.createElement("dialog");dialog.className="reward-dialog reward-tier-"+tier;dialog.setAttribute("aria-label",title);
+    const heading=document.createElement("h2");heading.textContent=title;
+    const stage=document.createElement("div");stage.className="reward-stage";stage.setAttribute("aria-hidden","true");
+    const core=document.createElement("span");core.className="reward-core";core.textContent=symbol;stage.append(core);
+    for(let i=0;i<6+tier*2;i++){const p=document.createElement("i");p.textContent=i%2?"✧":"✦";const angle=i*2*Math.PI/(6+tier*2);p.style.setProperty("--dx",Math.cos(angle)*100+"px");p.style.setProperty("--dy",Math.sin(angle)*65+"px");stage.append(p);}
+    const description=document.createElement("p");description.textContent=detail;
+    const change=document.createElement("p");change.className="reward-change";change.textContent=previous;
+    const button=document.createElement("button");button.textContent="CONTINUE";
+    dialog.append(heading,stage,description,change,button);document.body.append(dialog);
+    button.onclick=()=>dialog.remove();dialog.addEventListener("cancel",e=>{e.preventDefault();dialog.remove();});
+    if(typeof dialog.showModal==="function"){try{dialog.showModal();}catch(e){dialog.setAttribute("open","");}}else dialog.setAttribute("open","");
+    button.focus();
+  }
   function upgradeGear(code){
     const gear=expansion.claims[code];
     if(!inventoryWritable||!expansionWritable||!gear||gear.kind!=="equipment"||!Number.isInteger(gear.tier)||gear.tier<0||gear.tier>=4)return;
@@ -811,7 +826,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if(!saveExpansion({...expansion,claims:{...expansion.claims,[code]:{...gear,tier:gear.tier+1}}})){
       try{gameStorage.setItem(inventoryKey,JSON.stringify({...inventory,crystal:before}));inventory.crystal=before;alert("Upgrade failed. Crystals refunded.");}
       catch(e){inventoryWritable=false;alert("Upgrade interrupted. Crystal refund could not be saved. Keep your backup.");}
-    }
+    }else{rewardCelebration("EQUIPMENT UPGRADED!",gearRarities[gear.tier+1]+" "+gearNames[gear.gear],gear.tier+1,"⚒️",gearBonuses[gear.tier]+"% → "+gearBonuses[gear.tier+1]+"% bonus");}
     renderInventory();
   }
   function geneticTrait(monster){
@@ -917,6 +932,7 @@ document.addEventListener("DOMContentLoaded", () => {
         claims["RELIC-"+keys[0][0]]={kind:"equipment",gear:["fang","armour","amulet","orb"][index],tier:4};
         if(!saveExpansion({...expansion,claims})){alert("Unable to save relic.");return;}
         renderExpansionInventory();
+        rewardCelebration("ANCIENT RELIC ASSEMBLED!","Legendary "+gearNames[["fang","armour","amulet","orb"][index]],4,"🏺","+20% equipment bonus");
       };
       card.append(label,assemble);root.append(card);
     });
@@ -1388,6 +1404,7 @@ document.addEventListener("DOMContentLoaded", () => {
             try{gameStorage.setItem(inventoryKey,JSON.stringify({...inventory,[route.item]:before}));inventory[route.item]=before;}catch(e){inventoryWritable=false;alert("Reward recovery failed. Keep your backup.");}
           }
           renderExpeditions(root);
+          if(!expeditionActive())rewardCelebration("EXPEDITION COMPLETE!", "+"+route.amount+" "+itemCatalog[route.item].name,2,itemCatalog[route.item].emoji,route.name);
         };card.append(claim);
         const cancel=document.createElement("button");cancel.textContent="RECALL WITHOUT REWARD";cancel.onclick=()=>{if(expeditionActive()===active&&confirm("Recall monster and lose expedition progress?")){saveExpansion({...expansion,expedition:null});renderExpeditions(root);}};card.append(cancel);
       }else if(!active&&count>=route.unlock){
