@@ -2729,8 +2729,8 @@ function rivalSwitchCandidate() {
 function elementMultiplier(attackerFamily, defenderFamily) {
   const attackerType = getBattleType(attackerFamily);
   const defenderType = getBattleType(defenderFamily);
-  if (battleTypeBeats[attackerType] === defenderType) return 1.3;
-  if (battleTypeBeats[defenderType] === attackerType) return 0.75;
+  if (battleTypeBeats[attackerType] === defenderType) return 2;
+  if (battleTypeBeats[defenderType] === attackerType) return 0.5;
   return 1;
 }
 
