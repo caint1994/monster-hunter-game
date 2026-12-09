@@ -2408,7 +2408,25 @@ document.addEventListener("DOMContentLoaded", () => {
     const score={prestige:stars,level:m=>m.level,rarity,power};
     return score[mode]?[...monsters].map(m=>({m,score:score[mode](m)})).sort((a,b)=>b.score-a.score).map(x=>x.m):[...monsters];
   }
+  function showcaseCodes(){
+    try{const raw=JSON.parse(gameStorage.getItem("monsterHunterShowcase")||"[]");return Array.isArray(raw)?[...new Set(raw.filter(code=>typeof code==="string"&&collection.some(m=>m.barcode===code)))].slice(0,6):[];}catch(e){return [];}
+  }
+  function toggleShowcase(monster){
+    const codes=showcaseCodes(),exists=codes.includes(monster.barcode);
+    if(!exists&&codes.length>=6){alert("Showcase full. Remove a monster first.");return;}
+    try{gameStorage.setItem("monsterHunterShowcase",JSON.stringify(exists?codes.filter(code=>code!==monster.barcode):[...codes,monster.barcode]));}catch(e){alert("Showcase could not be saved.");return;}
+    renderCollection();
+  }
+  function renderShowcase(){
+    const panel=document.getElementById("monsterShowcase");if(!panel)return;
+    panel.replaceChildren();const codes=showcaseCodes();
+    const heading=document.createElement("h3");heading.textContent="MONSTER SHOWCASE • "+codes.length+"/6";panel.append(heading);
+    const grid=document.createElement("div");grid.className="showcase-grid";
+    for(const code of codes){const m=collection.find(x=>x.barcode===code);if(!m)continue;const card=document.createElement("div");card.className="monster-card prestige-card rarity-"+m.rarity.toLowerCase();if(prestigeAchievements(m).every(a=>a[1]))card.classList.add("prestige-perfect");const name=document.createElement("strong");name.textContent=m.nickname||m.name;const level=document.createElement("small");level.textContent=m.rarity+" • LV. "+m.level;const remove=document.createElement("button");remove.textContent="REMOVE";remove.onclick=()=>toggleShowcase(m);card.append(name,prestigeDisplay(m),createArtwork(m),level,remove);grid.append(card);}
+    for(let i=codes.length;i<6;i++){const slot=document.createElement("div");slot.className="showcase-empty";slot.textContent="＋ Empty slot";grid.append(slot);}panel.append(grid);
+  }
   function renderCollection() {
+    renderShowcase();
     collectionCount.textContent = collection.length;
     collectionList.replaceChildren();
 
@@ -2496,6 +2514,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       const extras=document.createElement("details");extras.className="collection-card-extras";const summary=document.createElement("summary");summary.textContent="Traits & progression";extras.append(summary,geneticDisplay(monster),masteryDisplay(monster));
       const bond=document.createElement("small");bond.textContent="Bond: "+bondRank(monster);extras.append(bond);card.append(extras);
+      const showcaseButton=document.createElement("button");showcaseButton.textContent=showcaseCodes().includes(monster.barcode)?"REMOVE FROM SHOWCASE":"ADD TO SHOWCASE";showcaseButton.onclick=()=>toggleShowcase(monster);card.append(showcaseButton);
       collectionList.appendChild(card);
     });
 
