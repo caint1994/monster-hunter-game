@@ -3446,7 +3446,7 @@ function enemyAttack(previousAction = "") {
     damage=powerStrikeDamage(enemy,player);
     action=enemy.name+" uses POWER STRIKE for ";
   } else if (canUseElemental && !playerIsDefending &&
-      enemyPrefersElemental(projected(normalDamage),projected(elementalDamage),currentBattle.playerHP,effectValue)) {
+      (enemyPrefersElemental(projected(normalDamage),projected(elementalDamage),currentBattle.playerHP,effectValue) || (elementalDamage >= normalDamage * 0.75 && Math.random() < 0.65))) {
     currentBattle.enemySignal -= ELEMENTAL_COST;
     damage = elementalDamage;
     secondaryMove=true;
