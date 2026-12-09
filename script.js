@@ -2019,6 +2019,8 @@ document.addEventListener("DOMContentLoaded", () => {
   // A separate storage key retains sightings even after later evolutions.
   const bestiaryKey = "monsterBestiary";
   const knownForms = new Set(families.flatMap(f => f.forms.map(form => form.name)));
+  const renamedForms = Object.freeze({"Shadowmote":"Burrowbit","Duskstalker":"Cragclaw","Nightreaper":"Tremormaw","Ignarling":"Lavabud","Ignarion":"Lavarok","Ignaroth":"Lavathan","Leviapup":"Kraklet","Leviadon":"Krakthul","Leviathor":"Krakenor","Terraseed":"Oakling","Terravine":"Oakent","Terravion":"Oaklord","Raizlet":"Voltclaw","Raizwing":"Sparkraptor","Raizenth":"Thundoraptor"});
+  const canonicalForm = name => typeof name === "string" && Object.hasOwn(renamedForms,name) ? renamedForms[name] : name;
   let bestiarySeen = new Set();
   let bestiaryWritable = true;
 
@@ -2027,10 +2029,10 @@ document.addEventListener("DOMContentLoaded", () => {
     if (rawBestiary !== null) {
       const names = JSON.parse(rawBestiary);
       if (!Array.isArray(names) ||
-          names.some(name => typeof name !== "string" || !knownForms.has(name))) {
+          names.some(name => typeof name !== "string" || !knownForms.has(canonicalForm(name)))) {
         throw new Error("Invalid bestiary data");
       }
-      bestiarySeen = new Set(names);
+      bestiarySeen = new Set(names.map(canonicalForm));
     }
   } catch (error) {
     // Never overwrite an unreadable Bestiary key. The collection is independent.
@@ -3948,7 +3950,7 @@ restoreInput.addEventListener("change", async () => {
     const inv=read(inventoryKey,{}),ledger=read(rewardLedgerKey,[]),ex=read(expansionKey,{claims:{},equipped:{},eggs:{},skins:{}});
     const ms=read(missionKey,null);
     if(ms&&((ms.scanStreak!==undefined&&!nat(ms.scanStreak))||(ms.bestScanStreak!==undefined&&!nat(ms.bestScanStreak))||(ms.streakDay!==undefined&&(typeof ms.streakDay!=="string"||!/^\\d{4}-\\d{2}-\\d{2}$/.test(ms.streakDay)))))throw Error("Invalid streak data");
-    if(!obj(inv)||Object.entries(inv).some(([k,v])=>!itemIDs.includes(k)||!nat(v)||v>9999)||!strings(ledger)||ledger.length>50000||ledger.some(c=>!/^\d{13}$/.test(c))||!strings(read(bestiaryKey,[]))||read(bestiaryKey,[]).some(n=>!knownForms.has(n))||!Array.isArray(read(bossMedalsKey,[]))||read(bossMedalsKey,[]).some(n=>!Number.isInteger(n)||n<0||n>=regions.length)||new Set(read(bossMedalsKey,[])).size!==read(bossMedalsKey,[]).length||!nat(read(regionProgressKey,0))||read(regionProgressKey,0)>4||!nat(read(championshipKey,0))||!nat(read(economyKey,0))||!obj(ex)||!["claims","equipped","eggs","skins"].every(k=>obj(ex[k]))||Object.values(ex.claims).some(r=>!obj(r)||!["equipment","essence","egg","secret","fragment","key","skin"].includes(r.kind)||(r.kind==="equipment"&&(!Object.hasOwn(gearNames,r.gear)||!nat(r.tier)||r.tier>4))||(["essence","secret","skin"].includes(r.kind)&&!families.some(f=>f.id===r.family))||(r.kind==="egg"&&!nat(r.baseline))||(["fragment","key"].includes(r.kind)&&(!nat(r.element)||r.element>3))||(r.kind==="skin"&&(!nat(r.variant)||r.variant>2)))||(ms!==null&&(!obj(ms)||!/^\d{4}-\d{2}-\d{2}$/.test(ms.day)||!["scans","wins","evolutions","lifetimeWins"].every(k=>nat(ms[k]))||!strings(ms.claimed)||!strings(ms.achievements))))throw Error("Invalid progress data");
+    if(!obj(inv)||Object.entries(inv).some(([k,v])=>!itemIDs.includes(k)||!nat(v)||v>9999)||!strings(ledger)||ledger.length>50000||ledger.some(c=>!/^\d{13}$/.test(c))||!strings(read(bestiaryKey,[]))||read(bestiaryKey,[]).some(n=>!knownForms.has(canonicalForm(n)))||!Array.isArray(read(bossMedalsKey,[]))||read(bossMedalsKey,[]).some(n=>!Number.isInteger(n)||n<0||n>=regions.length)||new Set(read(bossMedalsKey,[])).size!==read(bossMedalsKey,[]).length||!nat(read(regionProgressKey,0))||read(regionProgressKey,0)>4||!nat(read(championshipKey,0))||!nat(read(economyKey,0))||!obj(ex)||!["claims","equipped","eggs","skins"].every(k=>obj(ex[k]))||Object.values(ex.claims).some(r=>!obj(r)||!["equipment","essence","egg","secret","fragment","key","skin"].includes(r.kind)||(r.kind==="equipment"&&(!Object.hasOwn(gearNames,r.gear)||!nat(r.tier)||r.tier>4))||(["essence","secret","skin"].includes(r.kind)&&!families.some(f=>f.id===r.family))||(r.kind==="egg"&&!nat(r.baseline))||(["fragment","key"].includes(r.kind)&&(!nat(r.element)||r.element>3))||(r.kind==="skin"&&(!nat(r.variant)||r.variant>2)))||(ms!==null&&(!obj(ms)||!/^\d{4}-\d{2}-\d{2}$/.test(ms.day)||!["scans","wins","evolutions","lifetimeWins"].every(k=>nat(ms[k]))||!strings(ms.claimed)||!strings(ms.achievements))))throw Error("Invalid progress data");
     if(ex.habitats!==undefined&&(!obj(ex.habitats)||Object.entries(ex.habitats).some(([k,v])=>!["fire","water","earth","electric"].includes(k)||!nat(v)||v<1||v>5)))throw Error("Invalid sanctuary levels");
     if(ex.towerBest!==undefined&&!nat(ex.towerBest))throw Error("Invalid tower record");
     if(ex.research!==undefined&&(!strings(ex.research)||new Set(ex.research).size!==ex.research.length||ex.research.some(id=>!researchIDs.includes(id))))throw Error("Invalid research progress");

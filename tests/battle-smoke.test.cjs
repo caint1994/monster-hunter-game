@@ -585,8 +585,8 @@ test("previously discovered forms remain recorded after a collection restore", a
   app.browserWindow.showSection("bestiarySection");
   assert.equal(app.el("bestiaryCount").textContent, "6 / 60 FORMS");
   const seen = JSON.parse(app.storage.get("monsterBestiary"));
-  assert.ok(seen.includes("Shadowmote"));
-  assert.ok(seen.includes("Duskstalker"));
+  assert.ok(seen.includes("Burrowbit"));
+  assert.ok(seen.includes("Cragclaw"));
   assert.ok(seen.includes("Tideclaw"));
   assert.ok(seen.includes("Riptalon"));
   assert.ok(seen.includes("Abyssalord"));
@@ -962,14 +962,14 @@ test("all twelve families resolve consistently into four battle types", async ()
   }
 });
 
-test("Cosmic Bestiary shows three individual illustrations and no shared sprite", () => {
+test("Cosmic Bestiary shows three cropped atlas illustrations", () => {
   const fighter = {...monster, familyId:"cosmic", level:30};
   const app = createGame(JSON.stringify([fighter]));
   app.browserWindow.showSection("bestiarySection");
   const cards = app.el("bestiaryList").children[11].children[2].children;
   assert.equal(cards.length, 3);
   for (const [i, name] of ["orblet","nebuloom","astralume"].entries()) {
-    assert.equal(cards[i].children[0].children[0].src, "artwork/families/" + name + ".svg");
+    assert.equal(cards[i].children[0].children[0].children[0].src, "artwork/electric-monsters.png");
   }
 });
 
@@ -1101,7 +1101,7 @@ test("all four types and their original family labels render accurately", () => 
     const card = app.el("collectionList").children[0];
     const identity = card.children.find(x => x.className === "type-identity-row");
     assert.equal(identity.children[0].textContent, badge, id);
-    assert.equal(identity.children[1].textContent, id.toUpperCase() + " FAMILY", id);
+    assert.equal(identity.children[1].textContent, (id === "shadow" ? "BURROW" : id.toUpperCase()) + " FAMILY", id);
   }
 });
 
