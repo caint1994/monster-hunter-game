@@ -5,7 +5,7 @@
   <meta charset="UTF-8"><meta name="theme-color" content="#080e1b">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Monster Hunter</title>
-  <link rel="stylesheet" href="style.css?v=89">
+  <link rel="stylesheet" href="style.css?v=90">
 <style>
 .adventure-regions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .adventure-card{border:1px solid currentColor;border-radius:14px;padding:14px;min-width:0;overflow-wrap:anywhere}
@@ -42,8 +42,8 @@
 </nav></section>
 <nav class="main-navigation bottom-navigation" aria-label="Main game navigation"><button data-section="homeSection" onclick="showSection('homeSection')"><span aria-hidden="true">⌂</span>HOME</button><button data-section="collectionSection" onclick="showSection('collectionSection')"><span aria-hidden="true">◈</span>MONSTERS</button><button class="nav-scan" data-section="scannerSection" onclick="showSection('scannerSection')"><span aria-hidden="true">⌗</span>SCAN</button><button data-section="battleSection" onclick="showSection('battleSection')"><span aria-hidden="true">⚔</span>BATTLE</button><button data-section="moreSection" onclick="showSection('moreSection')"><span aria-hidden="true">☰</span>MORE</button></nav>
 <section id="scannerSection" class="scanner-panel">
-  <h2>SCAN A BARCODE</h2>
-      <div id="scannerActivity" data-state="idle" role="status">SCANNER STANDBY</div><div id="reader"></div>
+  <p class="eyebrow">FIELD DETECTION UNIT</p><h2>SCAN A BARCODE</h2>
+      <div id="scannerActivity" data-state="idle" role="status">SCANNER STANDBY</div><div class="scanner-viewport"><div id="reader"></div><div class="scanner-reticle" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div><span class="scanner-standby-label" aria-hidden="true">⌗<small>READY TO DETECT</small></span></div>
       <button id="startButton">START SCANNER</button>
       <button id="stopButton" class="secondary">STOP SCANNER</button>
 <button id="torchButton" class="secondary" hidden>TORCH ON</button>

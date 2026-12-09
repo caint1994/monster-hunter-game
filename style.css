@@ -1571,3 +1571,25 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 .home-hero h2{font-size:26px}.home-hero p{color:#cbd5e1}.home-scan{min-height:48px;width:95%;background:linear-gradient(145deg,#17677e,#12465e)}
 .home-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}.home-actions button{margin:0;min-height:54px;background:#1b2d43}
 @supports selector(body:has(*)){body:has(#battleSection[style*="block"] #battleArena[style*="block"]) .bottom-navigation{display:none}}
+
+/* V90: scanner HUD, independent of camera recognition. */
+#scannerSection .scanner-viewport{position:relative;isolation:isolate;min-height:180px;border:1px solid #34566e;border-radius:16px;overflow:hidden;background:radial-gradient(ellipse,#183c50,#080e1b 75%);margin:12px 0}
+#scannerSection #reader{margin:0;position:relative;z-index:1;border-radius:0}
+.scanner-reticle{position:absolute;inset:15% 10%;pointer-events:none;z-index:2}
+.scanner-reticle i{position:absolute;width:24px;height:24px;border:3px solid #67e8f9}
+.scanner-reticle i:nth-child(1){top:0;left:0;border-right:0;border-bottom:0}
+.scanner-reticle i:nth-child(2){top:0;right:0;border-left:0;border-bottom:0}
+.scanner-reticle i:nth-child(3){bottom:0;left:0;border-right:0;border-top:0}
+.scanner-reticle i:nth-child(4){bottom:0;right:0;border-left:0;border-top:0}
+.scanner-reticle b{position:absolute;left:4%;right:4%;top:50%;height:2px;background:#67e8f9;box-shadow:0 0 9px #22d3ee;opacity:0}
+.scanner-standby-label{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#67e8f9;font-size:48px;pointer-events:none}
+.scanner-standby-label small{font-size:10px;letter-spacing:.15em;color:#a8bbcf}
+#scannerActivity[data-state="active"]+.scanner-viewport .scanner-standby-label,#scannerActivity[data-state="busy"]+.scanner-viewport .scanner-standby-label{display:none}
+#scannerActivity[data-state="active"]+.scanner-viewport .scanner-reticle b{opacity:.8;animation:scanner-sweep-v90 2.5s ease-in-out infinite}
+#scannerActivity[data-state="busy"]+.scanner-viewport .scanner-reticle i{border-color:#f8cc75}
+@keyframes scanner-sweep-v90{0%,100%{top:18%}50%{top:82%}}
+#scannerSection #startButton{min-height:48px;width:100%;margin:4px 0}
+#scannerSection #stopButton,#scannerSection #torchButton{min-height:44px}
+#scannerSection #scannerActivity{letter-spacing:.12em;font-size:11px}
+#monsterPanel{border-color:#34566e;background:radial-gradient(ellipse at 50% 0,#1b3d50,transparent 70%),#111e30}
+@media(prefers-reduced-motion:reduce){.scanner-reticle b{animation:none!important}}
