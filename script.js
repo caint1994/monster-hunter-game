@@ -783,9 +783,19 @@ document.addEventListener("DOMContentLoaded", () => {
     };
     monsterPanel.append(title,description,claim);
   }
+  let inventoryCategory="supplies";
   function renderExpansionInventory(){
     const root=document.getElementById("expansionInventory");if(!root)return;
     root.replaceChildren();
+    const claims=Object.values(expansion.claims);
+    const tabs=document.getElementById("inventoryTabs");
+    tabs.replaceChildren();
+    const categories=[["supplies","🧪 Supplies",itemIDs.reduce((n,id)=>n+inventory[id],0)],["equipment","⚔️ Equipment",claims.filter(r=>r.kind==="equipment").length],["essence","✨ Sanctuary",claims.filter(r=>r.kind==="essence").length],["egg","🥚 Hatchery",claims.filter(r=>r.kind==="egg").length],["relic","🏺 Relics",claims.filter(r=>["fragment","key"].includes(r.kind)&&!r.used).length],["secret","👑 Bosses",claims.filter(r=>r.kind==="secret").length],["skin","🎨 Cosmetics",claims.filter(r=>r.kind==="skin").length]];
+    categories.forEach(([id,label,count])=>{const button=document.createElement("button");button.type="button";button.textContent=label+" ("+count+")";button.setAttribute("aria-pressed",String(inventoryCategory===id));button.onclick=()=>{inventoryCategory=id;document.getElementById("trainingTarget").hidden=true;renderInventory();};tabs.append(button);});
+    inventoryList.hidden=inventoryCategory!=="supplies";root.hidden=inventoryCategory==="supplies";
+    if(inventoryCategory==="supplies")return;
+    const emptyMessage=message=>{const p=document.createElement("p");p.textContent=message;root.append(p);};
+    if(inventoryCategory==="essence"){
     const sanctuary=document.createElement("h2");sanctuary.textContent="MYTHICAL SANCTUARY";root.append(sanctuary);
     mythicalFamilies.forEach(f=>{
       const card=document.createElement("div");card.className="inventory-card";
@@ -804,6 +814,8 @@ document.addEventListener("DOMContentLoaded", () => {
       };
       card.append(label,progress,unlock);root.append(card);
     });
+    }
+    if(inventoryCategory==="skin"){
     const skinHeading=document.createElement("h2");skinHeading.textContent="RARE COSMETICS";root.append(skinHeading);
     const variants=["Aurora","Solar","Phantom"];
     const skins=Object.entries(expansion.claims).filter(([c,r])=>r.kind==="skin");
@@ -819,6 +831,10 @@ document.addEventListener("DOMContentLoaded", () => {
       card.append(createArtwork(m),label,select);root.append(card);
     });
     const summary=document.createElement("p");summary.textContent=skins.length+" cosmetic discoveries owned. Skins apply to matching evolution families.";root.append(summary);
+    if(!skins.length)emptyMessage("Scan new barcodes to discover cosmetic appearances.");
+    else skins.forEach(([c,r])=>{const f=ordinaryFamilies.find(f=>f.id===r.family);if(!f)return;const p=document.createElement("p");p.textContent=variants[r.variant]+" • "+f.forms[0].name+" family"+(collection.some(m=>m.familyId===r.family)?"":" • matching monster not owned");root.append(p);});
+    }
+    if(inventoryCategory==="relic"){
     const relicHeading=document.createElement("h2");relicHeading.textContent="ANCIENT RELICS";root.append(relicHeading);
     ["Fire","Water","Earth","Electric"].forEach((element,index)=>{
       const entries=Object.entries(expansion.claims);
@@ -838,6 +854,9 @@ document.addEventListener("DOMContentLoaded", () => {
       };
       card.append(label,assemble);root.append(card);
     });
+    }
+    if(inventoryCategory==="secret"){
+    if(!claims.some(r=>r.kind==="secret"))emptyMessage("Scan new barcodes to uncover hidden boss signals.");
     const secretHeading=document.createElement("h2");secretHeading.textContent="HIDDEN BOSS SIGNALS";root.append(secretHeading);
     Object.entries(expansion.claims).filter(([code,r])=>r.kind==="secret").forEach(([code,r])=>{
       const f=ordinaryFamilies.find(f=>f.id===r.family);if(!f)return;
@@ -850,6 +869,9 @@ document.addEventListener("DOMContentLoaded", () => {
       };
       card.append(label,fight);root.append(card);
     });
+    }
+    if(inventoryCategory==="egg"){
+    if(!claims.some(r=>r.kind==="egg"))emptyMessage("Scan new barcodes to discover mystery eggs.");
     const eggHeading=document.createElement("h2");eggHeading.textContent="HATCHERY";root.append(eggHeading);
     Object.entries(expansion.claims).filter(([code,r])=>r.kind==="egg").forEach(([code,r])=>{
       const card=document.createElement("div");card.className="inventory-card";
@@ -868,12 +890,15 @@ document.addEventListener("DOMContentLoaded", () => {
       };
       card.append(label,bar,hatch);root.append(card);
     });
+    }
+    if(inventoryCategory==="equipment"){
     const heading=document.createElement("h2");heading.textContent="SCAN EQUIPMENT";root.append(heading);
-    const entries=Object.entries(expansion.claims).filter(([code,r])=>r.kind==="equipment");
+    const entries=Object.entries(expansion.claims).filter(([code,r])=>r.kind==="equipment").sort((a,b)=>b[1].tier-a[1].tier||a[1].gear.localeCompare(b[1].gear));
     if(!entries.length){const p=document.createElement("p");p.textContent="Scan new barcodes to discover equipment.";root.append(p);}
     entries.forEach(([code,r])=>{
       const card=document.createElement("div");card.className="inventory-card";
       const title=document.createElement("strong");title.textContent=gearRarities[r.tier]+" "+gearNames[r.gear]+" • "+gearBonuses[r.tier]+"%";
+      const detail=document.createElement("small");detail.textContent=({fang:"Attack",armour:"Defence",core:"Maximum HP",amulet:"Team Heal bonus",amplifier:"Starting Signal",orb:"Signal Jam bonus",relic:"XP gain",charm:"Elemental damage"})[r.gear];
       const select=document.createElement("select");
       const empty=document.createElement("option");empty.value="";empty.textContent="Unequipped";select.append(empty);
       collection.forEach(m=>{const o=document.createElement("option");o.value=m.barcode;o.textContent=m.name+" • Lv "+m.level;select.append(o);});
@@ -886,8 +911,9 @@ document.addEventListener("DOMContentLoaded", () => {
         if(!saveExpansion({...expansion,equipped}))alert("Could not save equipment.");
         renderExpansionInventory();
       };
-      card.append(title,select);root.append(card);
+      card.append(title,detail,select);root.append(card);
     });
+    }
   }
   function rewardForBarcode(barcode) {
     const hash = discoveryHash(barcode);
@@ -989,7 +1015,7 @@ document.addEventListener("DOMContentLoaded", () => {
     renderExpansionInventory();
     inventoryList.replaceChildren();
     const total = itemIDs.reduce((sum, id) => sum + inventory[id], 0);
-    inventoryStatus.textContent = total + " ITEMS OWNED";
+    inventoryStatus.textContent = total + " SUPPLIES • " + Object.values(expansion.claims).filter(r=>r.kind==="equipment").length + " EQUIPMENT";
     itemIDs.forEach(id => {
       const item = itemCatalog[id];
       const card = document.createElement("div");
