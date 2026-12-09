@@ -1962,3 +1962,20 @@ test("V127.7 paired standard and advanced enemy tactics",async()=>{
  }
  console.log("V127.7 AI COMPARISON "+JSON.stringify(rows));assert.equal(rows.reduce((n,r)=>n+r.wins+r.losses+r.timeouts,0),240);assert.equal(rows.reduce((n,r)=>n+r.timeouts,0),0);
 });
+
+test("V127.8 paired rival team composition simulations",async()=>{
+ const rows=[];
+ for(const [name,ids] of [["mixed",["fire","water","electric"]],["fire specialist",["fire","fire","fire"]],["water specialist",["water","water","water"]],["defensive mix",["stone","water","light"]],["disruption mix",["wind","venom","electric"]]]){
+ let wins=0,losses=0,timeouts=0,actions=0;
+ for(let sample=0;sample<40;sample++){
+ let seed=127800+sample;const rng=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ const fighters=ids.map((familyId,i)=>({...monster,familyId,level:70,attack:150,defence:80,xp:0,rarity:"Legendary",barcode:"1234567890"+String(i).padStart(3,"0"),masteryWins:0,statTraining:{}}));
+ const app=createGame(JSON.stringify(fighters),"",rng);await beginRivalBattle(app,3);
+ let turn=0;for(;turn<240&&app.el("battleResult").style.display!=="block";turn++)await app.el(app.el("elementalButton").disabled?"attackButton":"elementalButton").click();
+ actions+=turn;
+ if(app.el("battleResult").style.display!=="block")timeouts++;else if(/VICTORY/.test(app.el("battleResultTitle").textContent))wins++;else {assert.match(app.el("battleResultTitle").textContent,/LOST|DEFEAT/);losses++;}
+ }
+ rows.push({name,wins,losses,timeouts,meanActions:actions/40});
+ }
+ console.log("V127.8 TEAM COMPARISON "+JSON.stringify(rows));assert.equal(rows.reduce((n,r)=>n+r.wins+r.losses+r.timeouts,0),200);assert.equal(rows.reduce((n,r)=>n+r.timeouts,0),0);
+});
