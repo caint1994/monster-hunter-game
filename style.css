@@ -1481,3 +1481,18 @@ button:not(:disabled):active{transform:scale(.97);filter:brightness(1.15)}
  #battleControls button[hidden]{display:none!important}
  #battleLog{margin:7px 0;padding:8px;min-height:0;font-size:12px}
 }
+
+/* V83: lightweight isometric region dioramas. */
+#adventureSection .adventure-regions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px}
+#adventureSection .region-landscape{--land:#658a56;--edge:#344b32;--glow:#a3e635;position:relative;min-width:0;overflow:hidden;border:1px solid #54718c;border-radius:16px;background:linear-gradient(150deg,#24364a,#101b2c);box-shadow:0 5px 0 #081321,0 9px 16px #0005;padding:12px}
+#adventureSection .region-landscape.type-fire{--land:#a74c35;--edge:#51251f;--glow:#fb923c}
+#adventureSection .region-landscape.type-water{--land:#277d9b;--edge:#16455e;--glow:#38bdf8}
+#adventureSection .region-landscape.type-electric{--land:#91813c;--edge:#49432c;--glow:#fde047}
+#adventureSection .region-terrain{position:relative;isolation:isolate;height:130px;overflow:hidden;border-radius:12px;background:radial-gradient(ellipse at 50% 20%,var(--glow),transparent 65%),linear-gradient(#1c3449,#0b1728);box-shadow:inset 0 0 35px #0008}
+#adventureSection .region-island{position:absolute;left:50%;top:58%;width:104px;height:70px;transform:translate(-50%,-50%) rotate(-30deg) skewX(24deg);border-radius:16px;background:repeating-linear-gradient(90deg,transparent 0 24px,#ffffff12 25px 26px),linear-gradient(135deg,var(--land),var(--edge));border:2px solid var(--glow);box-shadow:-9px 12px 0 var(--edge),-13px 17px 14px #0009}
+#adventureSection .region-island::before{content:"";position:absolute;left:12%;right:12%;top:48%;border-top:3px dashed var(--glow);opacity:.8}
+#adventureSection .region-landmark{position:absolute;left:8%;top:-38%;font-size:48px;transform:skewX(-24deg) rotate(30deg);filter:drop-shadow(0 5px 3px #0008)}
+#adventureSection .region-boss-marker{position:absolute;right:2%;top:12%;font-size:24px;transform:skewX(-24deg) rotate(30deg);background:#101b2c;border:1px solid var(--glow);border-radius:50%;padding:4px;box-shadow:0 0 12px var(--glow)}
+#adventureSection .region-current{border-color:var(--glow);box-shadow:0 5px 0 #081321,0 0 16px #67e8f933}
+#adventureSection .region-locked .region-terrain{filter:saturate(.25);opacity:.7}
+#adventureSection .region-cleared .region-terrain{box-shadow:inset 0 0 0 2px #4ade80,inset 0 0 35px #0008}
