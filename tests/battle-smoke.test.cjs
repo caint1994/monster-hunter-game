@@ -2000,3 +2000,24 @@ test("V128.3 physical versus special tactical damage matrix",()=>{
  }
  assert.equal(rows.length,36);console.log("V128.3 DAMAGE MATRIX "+JSON.stringify(rows));
 });
+
+test("V128.4 role formation and passive combat bonuses",()=>{
+ const p=script.indexOf("const familyRoles ="),q=script.indexOf("function monsterPersonality(",p);
+ const a=script.indexOf("function getMoveDamage("),b=script.indexOf("function powerStrikeDamage(",a);
+ const ctx=vm.createContext({monsterStats:m=>m.stats,gearFor:()=>0,geneBonus:()=>0,elementMultiplier:()=>1});
+ vm.runInContext(script.slice(p,q)+script.slice(a,b)+";this.roles=familyRoles;",ctx);
+ const counts={};for(const role of Object.values(ctx.roles))counts[role]=(counts[role]||0)+1;
+ assert.equal(Object.keys(counts).length,4);assert.equal(Object.values(counts).reduce((x,y)=>x+y,0),20);
+ assert.equal(ctx.roleFormation(["fire","water","nature"]),"versatile");
+ assert.equal(ctx.roleFormation(["fire","electric","shadow"]),"mastery");
+ assert.equal(ctx.roleFormation(["fire","electric","water"]),"");
+ for(const level of [10,25,50,100]){
+ const fighter=familyId=>({familyId,level,stats:{attack:100,specialAttack:100,defence:100,specialDefence:100}});
+ for(const special of [false,true]){
+ const neutral=ctx.getMoveDamage(fighter("nature"),fighter("venom"),1,special);
+ assert.ok(ctx.getMoveDamage(fighter("fire"),fighter("venom"),1,special)>=neutral);
+ assert.ok(ctx.getMoveDamage(fighter("nature"),fighter("water"),1,special)<=neutral);
+ }
+ }
+ console.log("V128.4 ROLE COUNTS "+JSON.stringify(counts));
+});
