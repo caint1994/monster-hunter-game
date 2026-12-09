@@ -72,6 +72,7 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
     if (!elements.has(id)) elements.set(id, new Element(id));
     return elements.get(id);
   };
+  el("collectionRoleFilter").value="all";
   const doc = {
     hidden: false,
     listeners: {},
