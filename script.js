@@ -403,7 +403,7 @@ document.addEventListener("DOMContentLoaded", () => {
     return adult-[10,5,0][getStage(monster.level)];
   }
   function standardMoveDamage(attacker,defender,special=false){
-    return getMoveDamage(attacker,defender,(special?1.3:1)*speciesMovePower(attacker,special)/75,special,false,true);
+    return getMoveDamage(attacker,defender,(special?1.3:1)*(1+(speciesMovePower(attacker,special)-75)/300),special,false,true);
   }
   const MAX_SIGNAL = 100;
   const ELEMENTAL_COST = 35;
