@@ -1711,9 +1711,9 @@ document.addEventListener("DOMContentLoaded", () => {
     const statPanel=document.createElement("div");
     statPanel.className="monster-six-stats";
     for(const [label,key] of [["HP","hp"],["ATK","attack"],["DEF","defence"],["SP.ATK","specialAttack"],["SP.DEF","specialDefence"],["SPD","speed"]]){
-      const line=document.createElement("p");line.textContent=label+" "+statValues[key];statPanel.append(line);
+      const line=document.createElement("p");line.textContent=label+" "+statValues[key]+" (Potential +"+individualPotential(monster,key)+"%)";statPanel.append(line);
     }
-    const statNote=document.createElement("small");statNote.textContent="Speed determines initiative for standard attacks. Equipment and roles may modify battle values.";statPanel.append(statNote);
+    const statNote=document.createElement("small");statNote.textContent="Potential is permanent and included in these stats. Speed determines standard attack initiative. Equipment and roles may modify battle values.";statPanel.append(statNote);
     const base=getSpeciesBaseStats(monster);const baseNote=document.createElement("p");baseNote.textContent="Species base stats (HP / ATK / DEF / SP.ATK / SP.DEF / SPD): "+Object.values(base).join(" / ");statPanel.append(baseNote);
 
     const barcode = document.createElement("p");

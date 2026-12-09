@@ -187,7 +187,7 @@ test("battle starts with Signal gauges, HP scaled by level, and move costs", asy
   await startGame(app);
   assert.equal(app.el("playerSignalText").textContent, "20 / 100");
   assert.equal(app.el("enemySignalText").textContent, "20 / 100");
-  assert.equal(app.el("playerHealthText").textContent, "45 / 45 HP");
+  assert.equal(app.el("playerHealthText").textContent, "46 / 46 HP");
   assert.equal(app.el("battleTurnText").textContent, "TURN 1");
   assert.equal(app.el("elementalButton").disabled, true);
   assert.equal(app.el("breakerButton").disabled, true);
@@ -1173,14 +1173,14 @@ test("squad builder accepts up to three monsters and previews Elemental Balance"
   assert.equal(cards[3].children.find(x=>x.textContent==="SELECT MONSTER").disabled,true);
   await app.el("startBattleButton").click();
   assert.equal(app.el("squadRoster").children.length,3);
-  assert.equal(app.el("playerHealthText").textContent, "50 / 50 HP");
+  assert.equal(app.el("playerHealthText").textContent, "51 / 51 HP");
 });
 
 test("single-monster battles use species HP and start Signal", async () => {
   const app=createGame();
   await startGame(app);
   assert.equal(app.el("squadRoster").children.length,1);
-  assert.equal(app.el("playerHealthText").textContent,"45 / 45 HP");
+  assert.equal(app.el("playerHealthText").textContent,"46 / 46 HP");
   assert.equal(app.el("playerSignalText").textContent,"20 / 100");
   assert.equal(app.el("squadSwitchButton").disabled,true);
 });
