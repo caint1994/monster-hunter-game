@@ -3530,7 +3530,7 @@ function enemyAttack(previousAction = "") {
     currentBattle.lastEnemyRoleTurn=currentBattle.turn;
     damage=getMoveDamage(enemy,player,0.85);
     action=enemy.name+" uses SIGNAL JAM (drains 35 Signal) for ";
-  } else if (roleReady && role==="attacker" && !playerIsDefending && (elementalDamage<=normalDamage*1.15 || currentBattle.playerHP<=normalDamage*1.5)) {
+  } else if (roleReady && role==="attacker" && !playerIsDefending && (advancedAI ? (projected(powerStrikeDamage(enemy,player)) >= currentBattle.playerHP || (projected(powerStrikeDamage(enemy,player)) > projected(normalDamage)*1.15 && (!canUseElemental || projected(powerStrikeDamage(enemy,player)) >= projected(elementalDamage)+effectValue))) : (elementalDamage<=normalDamage*1.15 || currentBattle.playerHP<=normalDamage*1.5))) {
     currentBattle.enemySignal-=40;
     currentBattle.lastEnemyRoleTurn=currentBattle.turn;
     damage=powerStrikeDamage(enemy,player);
