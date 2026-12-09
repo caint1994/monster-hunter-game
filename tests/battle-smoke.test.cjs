@@ -201,7 +201,7 @@ test("quick strike charges 20 Signal and elemental attack costs 35", async () =>
   assert.equal(app.el("playerSignalText").textContent, "45 / 100");
   assert.equal(app.el("elementalButton").disabled, false);
   await app.el("elementalButton").click();
-  assert.equal(app.el("playerSignalText").textContent, "5 / 100");
+  assert.equal(app.el("playerSignalText").textContent, "10 / 100");
   assert.equal(app.el("elementalButton").disabled, true);
   assert.match(app.el("battleLog").textContent, /CINDER LASH/);
   assert.equal(app.el("battleTurnText").textContent, "TURN 3");
@@ -216,16 +216,16 @@ test("guard adds energy and halves the next enemy attack", async () => {
 });
 
 test("Rift Breaker costs 55 Signal; cannot fire without enough energy", async () => {
-  const app = createGame(undefined, "", () => 0.6);
+  const app = createGame(undefined, "", () => 0.25);
   await startGame(app);
   const hpBefore = app.el("enemyHealthText").textContent;
   await app.el("breakerButton").click();
   assert.equal(app.el("enemyHealthText").textContent, hpBefore);
   await app.el("attackButton").click();
   await app.el("attackButton").click();
-  assert.equal(app.el("playerSignalText").textContent, "60 / 100");
+  assert.equal(app.el("playerSignalText").textContent, "65 / 100");
   await app.el("breakerButton").click();
-  assert.equal(app.el("playerSignalText").textContent, "5 / 100");
+  assert.equal(app.el("playerSignalText").textContent, "10 / 100");
   assert.match(app.el("battleLog").textContent, /RIFT BREAKER/);
 });
 
@@ -357,7 +357,7 @@ test("extremely strong high-level monsters cannot finish a balanced fight in two
 test("spamming Quick Strike against a strong rival now risks defeat", async () => {
   const fighter = { ...monster, level: 100, xp: 0,
     attack: 500, defence: 110, rarity: "Legendary" };
-  const app = createGame(JSON.stringify([fighter]), "", () => 0.46);
+  const app = createGame(JSON.stringify([fighter]), "", () => 0.10);
   await startGame(app);
   let clicks = 0;
   while (clicks < 12 && app.el("battleResult").style.display !== "block") {
@@ -420,15 +420,16 @@ test("Rift Breaker remains powerful while respecting its high-level damage ceili
   assert.equal(app.el("battleResult").style.display, "none");
 });
 
-test("enemy uses early elemental attacks after charging Signal", async () => {
+test("enemy disruptor uses Signal Jam after charging Signal", async () => {
   const app = createGame(undefined, "", () => 0.6);
   await startGame(app);
   assert.equal(app.el("enemySignalText").textContent, "20 / 100");
   await app.el("attackButton").click();
   assert.equal(app.el("enemySignalText").textContent, "45 / 100");
   await app.el("attackButton").click();
-  assert.match(app.el("battleLog").textContent, /uses GALE SLICER/);
-  assert.equal(app.el("enemySignalText").textContent, "10 / 100");
+  assert.match(app.el("battleLog").textContent, /uses SIGNAL JAM \(drains 35 Signal\)/);
+  assert.equal(app.el("enemySignalText").textContent, "5 / 100");
+  assert.equal(app.el("playerSignalText").textContent, "30 / 100");
 });
 
 test("repeated guarding can provoke an enemy Rift Breaker", async () => {
