@@ -876,7 +876,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const m={barcode:code,familyId:f.id,rarity:"Mythical",level:1,xp:0,attack:25,defence:25};
         updateMonsterForm(m);
         try{gameStorage.setItem("monsterCollection",JSON.stringify([...collection,m]));}catch(e){alert("Unable to save mythical creature.");return;}
-        collection.push(m);rememberBestiaryProgress();renderCollection();renderExpansionInventory();
+        collection.push(m);rememberBestiaryProgress();renderCollection();renderExpansionInventory();evolutionQueue.push({after:{...m},kind:"mythical"});showNextEvolution();
       };
       card.append(label,progress,unlock);root.append(card);
     });
@@ -952,7 +952,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const roll=Math.floor(hash/100)%100,rarity=roll<60?"Rare":roll<90?"Epic":"Legendary";
         const m={barcode:id,familyId:family.id,rarity,level:1,xp:0,attack:20,defence:20};updateMonsterForm(m);
         try{gameStorage.setItem("monsterCollection",JSON.stringify([...collection,m]));}catch(e){alert("Unable to save hatch.");return;}
-        collection.push(m);rememberBestiaryProgress();renderCollection();renderExpansionInventory();
+        collection.push(m);rememberBestiaryProgress();renderCollection();renderExpansionInventory();evolutionQueue.push({after:{...m},kind:"egg"});showNextEvolution();
       };
       card.append(label,bar,hatch);root.append(card);
     });
@@ -1805,15 +1805,18 @@ document.addEventListener("DOMContentLoaded", () => {
   function showNextEvolution(){
     if(evolutionShowing||!evolutionQueue.length)return;
     evolutionShowing=true;
-    const {before,after}=evolutionQueue.shift();
-    const dialog=document.createElement("dialog");dialog.className="evolution-dialog type-"+getBattleType(after);
-    const heading=document.createElement("h2");heading.textContent="MONSTER EVOLUTION!";
+    const {before,after,kind="evolution"}=evolutionQueue.shift();
+    const dialog=document.createElement("dialog");dialog.className="evolution-dialog type-"+getBattleType(after)+" celebration-"+kind;
+    dialog.setAttribute("aria-label",kind==="egg"?"Mystery egg hatched":kind==="mythical"?"Mythical awakened":"Monster evolution");
+    const heading=document.createElement("h2");heading.textContent=kind==="egg"?"MYSTERY EGG HATCHED!":kind==="mythical"?"MYTHICAL AWAKENED!":"MONSTER EVOLUTION!";
     const stage=document.createElement("div");stage.className="evolution-stage";
-    const oldArt=createArtwork(before,true),newArt=createArtwork(after,true);
+    const oldArt=before?createArtwork(before,true):document.createElement("div"),newArt=createArtwork(after,true);
+    if(!before){oldArt.className="creature-artwork";const symbol=document.createElement("span");symbol.className="celebration-symbol";symbol.textContent=kind==="egg"?"🥚":"✦";oldArt.append(symbol);if(kind==="egg"){const crack=document.createElement("span");crack.className="egg-crack";crack.textContent="ϟ";oldArt.append(crack);}}
     oldArt.classList.add("evolution-before");newArt.classList.add("evolution-after");
     const ring=document.createElement("span");ring.className="evolution-ring";ring.setAttribute("aria-hidden","true");
     stage.append(oldArt,newArt,ring);
-    const name=document.createElement("p");name.textContent=before.name+" → "+after.name;
+    if(kind!=="evolution"){const sparks=document.createElement("div");sparks.className="awakening-sparks";sparks.setAttribute("aria-hidden","true");const n=kind==="mythical"?16:8;for(let i=0;i<n;i++){const p=document.createElement("i");p.textContent=i%2?"✦":"✧";p.style.setProperty("--dx",Math.cos(i*2*Math.PI/n)*125+"px");p.style.setProperty("--dy",Math.sin(i*2*Math.PI/n)*90+"px");sparks.append(p);}stage.append(sparks);}
+    const name=document.createElement("p");name.textContent=before?before.name+" → "+after.name:after.name+" • "+after.rarity;
     const button=document.createElement("button");button.textContent="CONTINUE";
     dialog.append(heading,stage,name,button);
     document.body.append(dialog);
