@@ -407,6 +407,8 @@ document.addEventListener("DOMContentLoaded", () => {
     {id:"electric", name:"Storm Spire", symbol:"⚡", trainer:"Master Volt",
       bossFamily:"electric", bossTitle:"STORM OVERLORD", medal:"Storm Emblem", bossMove:"THUNDER NOVA"}
   ]);
+  let towerSelected=false;
+  function towerBest(){return Number.isSafeInteger(expansion.towerBest)&&expansion.towerBest>=0?expansion.towerBest:0;}
   let championshipSelected = false;
   let championshipWins = 0;
   let championshipWritable = true;
@@ -1449,6 +1451,13 @@ document.addEventListener("DOMContentLoaded", () => {
             try{gameStorage.setItem(inventoryKey,JSON.stringify({...inventory,[route.item]:before}));inventory[route.item]=before;}catch(e){inventoryWritable=false;alert("Reward recovery failed. Keep your backup.");}
           }
           renderExpeditions(root);
+    let tower=root.querySelector("#towerPanel");
+    if(!tower){tower=document.createElement("article");tower.id="towerPanel";tower.className="adventure-card";root.appendChild(tower);}
+    tower.replaceChildren();
+    const heading=document.createElement("h3");heading.textContent="ENDLESS BATTLE TOWER";tower.appendChild(heading);
+    const info=document.createElement("p");info.textContent=championshipWins>0?"Highest floor: "+towerBest()+" • Next floor: "+(towerBest()+1)+" • Boss every five floors":"Win the Championship to unlock.";tower.appendChild(info);
+    const enter=document.createElement("button");enter.textContent="CHALLENGE NEXT FLOOR";enter.disabled=!championshipWins||!expansionWritable||!!pendingWildEncounter;
+    enter.onclick=()=>{if(!championshipWins||!expansionWritable||pendingWildEncounter)return;towerSelected=true;championshipSelected=false;selectedRegion=null;rivalModeSelected=false;window.showSection("battleSection");};tower.appendChild(enter);
           if(!expeditionActive())rewardCelebration("EXPEDITION COMPLETE!", "+"+route.amount+" "+itemCatalog[route.item].name,2,itemCatalog[route.item].emoji,route.name);
         };card.append(claim);
         const cancel=document.createElement("button");cancel.textContent="RECALL WITHOUT REWARD";cancel.onclick=()=>{if(expeditionActive()===active&&confirm("Recall monster and lose expedition progress?")){saveExpansion({...expansion,expedition:null});renderExpeditions(root);}};card.append(cancel);
@@ -1507,7 +1516,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function selectRegion(index) {
     if (pendingWildEncounter || !regionWritable || index > regionClears ||
         index < 0 || index >= regions.length) return;
-    championshipSelected = false;
+    championshipSelected = false; towerSelected=false;
     selectedRegion = index;
     rivalModeSelected = false;
     renderBattleSelection();
@@ -1566,7 +1575,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function updateSquadSummary() {
     selectedBattleMonster = selectedSquad[0] || null;
-    startBattleButton.disabled = selectedSquad.length === 0 || (championshipSelected && !pendingWildEncounter && selectedSquad.length !== 3);
+    startBattleButton.disabled = selectedSquad.length === 0 || ((championshipSelected||towerSelected) && !pendingWildEncounter && selectedSquad.length !== 3);
     squadSummary.textContent = "SQUAD " + selectedSquad.length + " / " +
       MAX_SQUAD_SIZE + ": " + (selectedSquad.length
         ? selectedSquad.map(m => m.name).join(" • ") : "Choose your first monster");
@@ -1593,7 +1602,7 @@ document.addEventListener("DOMContentLoaded", () => {
       rivalModeStatus.textContent = "Wild encounter — one enemy. Trainer challenge unavailable.";
     } else {
       rivalModeButton.disabled = false;
-      rivalModeStatus.textContent = championshipSelected ? "GRAND CHAMPIONSHIP: Select three monsters • +250 XP" : selectedRegion !== null
+      rivalModeStatus.textContent = towerSelected ? "TOWER FLOOR "+(towerBest()+1)+" • Select three monsters" : championshipSelected ? "GRAND CHAMPIONSHIP: Select three monsters • +250 XP" : selectedRegion !== null
         ? "REGION CHALLENGE: " + regions[selectedRegion].name +
           " — defeat three rivals and the region boss for +150 XP and a unique medal."
         : rivalModeSelected
@@ -2155,13 +2164,14 @@ document.addEventListener("DOMContentLoaded", () => {
     
     document.querySelectorAll(".championship-button").forEach(button => button.addEventListener("click", () => {
     if (!championshipUnlocked() || pendingWildEncounter || !championshipWritable) return;
+    towerSelected=false;
     championshipSelected = true;
     selectedRegion = null;
     rivalModeSelected = false;
     window.showSection("battleSection");
   }));
   rivalModeButton.addEventListener("click", () => {
-    championshipSelected = false;
+    championshipSelected = false; towerSelected=false;
     if (pendingWildEncounter) return;
     selectedRegion = null;
     rivalModeSelected = !rivalModeSelected;
@@ -2615,8 +2625,9 @@ function finishBattle(won, message) {
 
   battleResult.className = won ? "battle-result victory" : "battle-result defeat";
   battleResultTitle.textContent = won ? "🏆 VICTORY!" : "BATTLE LOST";
-  const coins = currentBattle.championship ? 150 : currentBattle.regionIndex !== null ? 80 : currentBattle.rivalSquad ? 40 : 20;
+  const coins = currentBattle.towerFloor ? 50+Math.min(currentBattle.towerFloor,100)*5 : currentBattle.championship ? 150 : currentBattle.regionIndex !== null ? 80 : currentBattle.rivalSquad ? 40 : 20;
   if(won&&currentBattle.secretCode){const code=currentBattle.secretCode,r=expansion.claims[code];if(r&&!r.defeated&&saveExpansion({...expansion,claims:{...expansion.claims,[code]:{...r,defeated:true},["BOSS-"+code]:{kind:"equipment",gear:Object.keys(gearNames)[rewardHash(code)%8],tier:3}}}))message+=" First hidden boss victory: Epic equipment unlocked!";}
+  if(won&&currentBattle.towerFloor){const floor=currentBattle.towerFloor;if(floor===towerBest()+1&&saveExpansion({...expansion,towerBest:floor}))message+=" Tower floor "+floor+" cleared!";else message+=" Tower record could not be saved.";}
   if (won) { missionEvent("wins"); message+=awardMastery(); }
   const paid = won && earnCoins(coins);
   battleResultMessage.textContent = message + (paid ? " +" + coins + " HC earned!" : won ? " Coin reward could not be saved." : "");
@@ -2864,6 +2875,7 @@ function enemyAttack(previousAction = "") {
   });
 
 startBattleButton.addEventListener("click", () => {
+  if(towerSelected&&!pendingWildEncounter&&(!championshipWins||!expansionWritable||selectedSquad.length!==3))return;
   if(selectedSquad.some(onExpedition)){renderBattleSelection();return;}
   if (championshipSelected && !pendingWildEncounter && (!championshipUnlocked() || selectedSquad.length !== 3)) return;
   if (!selectedBattleMonster) {
@@ -2897,8 +2909,9 @@ startBattleButton.addEventListener("click", () => {
   // Wild barcode encounters always stay a single-monster battle.
   const regionIndex = !pendingWildEncounter ? selectedRegion : null;
   const championship = !pendingWildEncounter && championshipSelected;
+  const towerFloor=!pendingWildEncounter&&towerSelected?towerBest()+1:0;
   const trainerBattle = !pendingWildEncounter &&
-    (championship || rivalModeSelected || regionIndex !== null);
+    (towerFloor || championship || rivalModeSelected || regionIndex !== null);
   if (regionIndex !== null) {
     const region = regions[regionIndex];
     const match = ordinaryFamilies.filter(f => getBattleType(f.id) === region.id);
@@ -2959,9 +2972,13 @@ startBattleButton.addEventListener("click", () => {
     rivalSquad.push({monster:boss, hp:maxHP, maxHP, signal:25, guard:false,
       boss:true, bossTitle:"GRAND CHAMPION", bossMove:"CHAMPION NOVA", awakened:false});
   }
+  if(towerFloor){
+    const scale=1+Math.min(towerFloor,100)*.025;
+    rivalSquad.forEach((member,index)=>{member.monster.attack=Math.ceil(member.monster.attack*scale);member.maxHP=Math.ceil(member.maxHP*scale);member.hp=member.maxHP;if(towerFloor%5===0&&index===2){member.boss=true;member.bossTitle="TOWER GUARDIAN";member.bossMove="TOWER NOVA";member.awakened=false;member.maxHP=Math.ceil(member.maxHP*1.25);member.hp=member.maxHP;}});
+  }
   const secretCode=pendingWildEncounter&&pendingWildEncounter.secret?pendingWildEncounter.barcode:null;
   if (pendingWildEncounter) {
-    championshipSelected = false;
+    championshipSelected = false; towerSelected=false;
     // Keep normal battle difficulty, while preserving the identity of the
     // wild creature revealed by the scanned barcode.
     enemy.familyId = pendingWildEncounter.enemy.familyId;
@@ -2994,6 +3011,7 @@ startBattleButton.addEventListener("click", () => {
       : null,
     regionIndex,
     championship,
+    towerFloor,
     secretCode,
     activeRivalIndex: 0,
     activeSquadIndex: 0,
@@ -3093,7 +3111,7 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
     const canEarnXP = currentBattle.player.level < 100;
     const previousLevel = currentBattle.player.level;
     const previousName = currentBattle.player.name;
-    const victoryXP = currentBattle.championship ? 250 : currentBattle.regionIndex !== null ? 150 :
+    const victoryXP = currentBattle.towerFloor ? 100+Math.min(currentBattle.towerFloor,100)*5 : currentBattle.championship ? 250 : currentBattle.regionIndex !== null ? 150 :
       currentBattle.rivalSquad ? 100 : 50;
     if (canEarnXP) addXP(currentBattle.player, victoryXP);
     renderArenaMonster(playerBattleMonster, currentBattle.player);
@@ -3381,7 +3399,7 @@ specialButton.addEventListener("click", () => {
 
 battleAgainButton.addEventListener("click", () => {
   currentBattle = null;
-  championshipSelected = false;
+  championshipSelected = false; towerSelected=false;
   rivalModeSelected = false;
   selectedRegion = null;
   pendingWildEncounter = null;
@@ -3499,6 +3517,7 @@ restoreInput.addEventListener("change", async () => {
     const ms=read(missionKey,null);
     if(ms&&((ms.scanStreak!==undefined&&!nat(ms.scanStreak))||(ms.bestScanStreak!==undefined&&!nat(ms.bestScanStreak))||(ms.streakDay!==undefined&&(typeof ms.streakDay!=="string"||!/^\\d{4}-\\d{2}-\\d{2}$/.test(ms.streakDay)))))throw Error("Invalid streak data");
     if(!obj(inv)||Object.entries(inv).some(([k,v])=>!itemIDs.includes(k)||!nat(v)||v>9999)||!strings(ledger)||ledger.length>50000||ledger.some(c=>!/^\d{13}$/.test(c))||!strings(read(bestiaryKey,[]))||read(bestiaryKey,[]).some(n=>!knownForms.has(n))||!Array.isArray(read(bossMedalsKey,[]))||read(bossMedalsKey,[]).some(n=>!Number.isInteger(n)||n<0||n>=regions.length)||new Set(read(bossMedalsKey,[])).size!==read(bossMedalsKey,[]).length||!nat(read(regionProgressKey,0))||read(regionProgressKey,0)>4||!nat(read(championshipKey,0))||!nat(read(economyKey,0))||!obj(ex)||!["claims","equipped","eggs","skins"].every(k=>obj(ex[k]))||Object.values(ex.claims).some(r=>!obj(r)||!["equipment","essence","egg","secret","fragment","key","skin"].includes(r.kind)||(r.kind==="equipment"&&(!Object.hasOwn(gearNames,r.gear)||!nat(r.tier)||r.tier>4))||(["essence","secret","skin"].includes(r.kind)&&!families.some(f=>f.id===r.family))||(r.kind==="egg"&&!nat(r.baseline))||(["fragment","key"].includes(r.kind)&&(!nat(r.element)||r.element>3))||(r.kind==="skin"&&(!nat(r.variant)||r.variant>2)))||(ms!==null&&(!obj(ms)||!/^\d{4}-\d{2}-\d{2}$/.test(ms.day)||!["scans","wins","evolutions","lifetimeWins"].every(k=>nat(ms[k]))||!strings(ms.claimed)||!strings(ms.achievements))))throw Error("Invalid progress data");
+    if(ex.towerBest!==undefined&&!nat(ex.towerBest))throw Error("Invalid tower record");
     const owned=new Map(restoredCollection.map(m=>[m.barcode,m]));
     if(ex.expedition!=null&&(!obj(ex.expedition)||!nat(ex.expedition.route)||ex.expedition.route>=expeditionRoutes.length||!nat(ex.expedition.baseline)||!owned.has(ex.expedition.barcode)))throw Error("Invalid expedition data");
     const equipped=Object.values(ex.equipped);
