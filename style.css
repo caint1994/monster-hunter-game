@@ -1349,3 +1349,18 @@ select,input[type=file]{max-width:100%;font-size:16px}
 @keyframes evo-ring{0%{opacity:0;transform:scale(.4)}40%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(2.8)}}
 .evolution-dialog button{width:100%;min-height:44px}
 @media(prefers-reduced-motion:reduce){.evolution-before,.evolution-ring{display:none}.evolution-after{animation:none!important}}
+
+/* V53 hatch and mythical awakening */
+.celebration-symbol{font-size:100px;line-height:1.3;filter:drop-shadow(0 0 18px var(--evo))}
+.celebration-egg .evolution-before{position:relative;animation:egg-hatch 2.2s ease-in-out both}
+.egg-crack{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:60px;color:#533b27;animation:egg-crack 2.2s both}
+.celebration-egg .evolution-after,.celebration-egg .evolution-ring{animation-duration:2.2s}
+.celebration-mythical .evolution-before,.celebration-mythical .evolution-after,.celebration-mythical .evolution-ring{animation-duration:3s}
+.celebration-mythical .evolution-stage{box-shadow:inset 0 0 25px var(--evo)}
+.awakening-sparks{position:absolute;inset:0;pointer-events:none;z-index:2}
+.awakening-sparks i{position:absolute;left:50%;top:50%;color:var(--evo);font-size:22px;font-style:normal;text-shadow:0 0 12px currentColor;animation:awakening-burst .9s 1.1s ease-out both}
+.celebration-mythical .awakening-sparks i{animation-duration:1.4s;animation-delay:1.4s}
+@keyframes egg-hatch{0%,15%{opacity:1;transform:rotate(0)}22%{transform:rotate(-9deg)}30%{transform:rotate(9deg)}38%{transform:rotate(-12deg)}45%{transform:rotate(10deg);opacity:1}55%,100%{opacity:0;transform:scale(1.15)}}
+@keyframes egg-crack{0%,25%{opacity:0}35%,48%{opacity:1}55%,100%{opacity:0}}
+@keyframes awakening-burst{0%{opacity:0;transform:translate(-50%,-50%) scale(.3)}25%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1.1)}}
+@media(prefers-reduced-motion:reduce){.awakening-sparks,.egg-crack{display:none!important}.celebration-egg .evolution-before,.celebration-mythical .evolution-before{display:none!important}}
