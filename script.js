@@ -73,6 +73,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (document.getElementById("marketplaceSection")) sections.push("marketplaceSection");
     if (document.getElementById("missionsSection")) sections.push("missionsSection");
     if (document.getElementById("profileSection")) sections.push("profileSection");
+    if (document.getElementById("researchSection")) sections.push("researchSection");
     document.querySelectorAll(".main-navigation button").forEach(button=>{const active=button.dataset.section===sectionId;button.setAttribute("aria-current",active?"page":"false");});
     sections.forEach(id => {
       document.getElementById(id).style.display =
@@ -83,6 +84,7 @@ document.addEventListener("DOMContentLoaded", () => {
       sectionId === "scannerSection" ? "block" : "none";
     if (sectionId === "missionsSection") renderMissions();
     if (sectionId === "profileSection") renderHunterProfile();
+    if (sectionId === "researchSection") renderResearch();
     if (sectionId === "marketplaceSection") renderMarketplace();
     if (sectionId === "adventureSection") renderAdventure();
     if (sectionId === "bestiarySection") renderBestiary();
@@ -920,6 +922,53 @@ document.addEventListener("DOMContentLoaded", () => {
     if(!expansionWritable)return false;
     try{gameStorage.setItem(expansionKey,JSON.stringify(next));expansion=next;return true;}catch(e){console.error(e);return false;}
   }
+
+  // V73: research is stored in the existing expansion backup and test sandbox.
+  const researchBranches=[
+    ["Exploration","🧭",[["Discover 10 unique barcodes",10,"scans"],["Clear all four regions",4,"regions"],["Upgrade sanctuaries 4 times",4,"habitats"]]],
+    ["Evolution","🧬",[["Discover 15 forms",15,"forms"],["Raise a monster to level 25",25,"level"],["Raise a monster to level 50",50,"level"]]],
+    ["Genetics","🔬",[["Collect 5 families",5,"families"],["Collect all four battle types",4,"types"],["Collect 15 families",15,"families"]]],
+    ["Equipment","⚙️",[["Discover 3 equipment pieces",3,"gear"],["Discover 8 equipment pieces",8,"gear"],["Obtain tier 3 equipment",3,"gearTier"]]],
+    ["Mythology","✨",[["Collect a Legendary monster",1,"legendary"],["Collect 3 Legendary monsters",3,"legendary"],["Collect a mythical family",1,"mythical"]]],
+    ["Ancient History","🏺",[["Discover 3 relic fragments or keys",3,"relics"],["Discover 8 relic fragments or keys",8,"relics"],["Win the Grand Championship",1,"champion"]]]
+  ];
+  const researchIDs=researchBranches.flatMap((b,i)=>b[2].map((_,j)=>i+":"+j));
+  function researchMetrics(){
+    const claims=Object.values(expansion.claims);
+    const gear=claims.filter(r=>r.kind==="equipment");
+    return {scans:new Set([...rewardLedger,...Object.keys(expansion.claims),...collection.map(m=>m.barcode)]).size,
+      regions:regionClears,habitats:["fire","water","earth","electric"].reduce((n,t)=>n+habitatLevel(t)-1,0),
+      forms:visibleBestiaryForms().size,level:collection.reduce((n,m)=>Math.max(n,m.level),0),
+      families:new Set(collection.map(m=>m.familyId)).size,types:new Set(collection.map(getBattleType)).size,
+      gear:gear.length,gearTier:gear.reduce((n,g)=>Math.max(n,g.tier||0),0),
+      legendary:collection.filter(m=>m.rarity==="Legendary").length,
+      mythical:collection.filter(m=>m.familyId.startsWith("myth")).length,
+      relics:claims.filter(r=>r.kind==="fragment"||r.kind==="key").length,champion:championshipWins};
+  }
+  function renderResearch(){
+    const root=document.getElementById("researchList"),status=document.getElementById("researchStatus");
+    if(!root||!status)return;
+    const metrics=researchMetrics();
+    const previous=Array.isArray(expansion.research)?expansion.research.filter(id=>researchIDs.includes(id)):[];
+    const completed=new Set(previous);
+    researchBranches.forEach((b,i)=>b[2].forEach((m,j)=>{if(metrics[m[2]]>=m[1])completed.add(i+":"+j);}));
+    const saved=completed.size===previous.length||saveExpansion({...expansion,research:[...completed]});
+    const points=completed.size*100;
+    const rank=points>=1800?"Master Researcher":points>=1200?"Senior Researcher":points>=600?"Field Researcher":"Research Cadet";
+    status.textContent=rank+" • "+points+" RP • "+completed.size+"/18 milestones"+(saved?"":" • Progress could not be saved");
+    root.replaceChildren();
+    researchBranches.forEach((b,i)=>{
+      const card=document.createElement("article");card.className="adventure-card";
+      const title=document.createElement("h3");title.textContent=b[1]+" "+b[0];card.append(title);
+      b[2].forEach((m,j)=>{
+        const done=completed.has(i+":"+j),value=done?m[1]:Math.min(m[1],metrics[m[2]]);
+        const label=document.createElement("p");label.textContent=(done?"✓ ":"")+m[0]+" • "+value+"/"+m[1]+" • "+(done?"100 RP earned":"100 RP");
+        const progress=document.createElement("progress");progress.max=m[1];progress.value=value;progress.style.width="100%";progress.setAttribute("aria-label",m[0]);
+        card.append(label,progress);
+      });root.append(card);
+    });
+  }
+
   const gearUpgradeCosts=[3,6,12,24];
   function rewardCelebration(title,detail,tier=2,symbol="✦",previous=""){
     playGameSound(tier===4?"legendary":"reward");
@@ -3639,6 +3688,7 @@ restoreInput.addEventListener("change", async () => {
     if(!obj(inv)||Object.entries(inv).some(([k,v])=>!itemIDs.includes(k)||!nat(v)||v>9999)||!strings(ledger)||ledger.length>50000||ledger.some(c=>!/^\d{13}$/.test(c))||!strings(read(bestiaryKey,[]))||read(bestiaryKey,[]).some(n=>!knownForms.has(n))||!Array.isArray(read(bossMedalsKey,[]))||read(bossMedalsKey,[]).some(n=>!Number.isInteger(n)||n<0||n>=regions.length)||new Set(read(bossMedalsKey,[])).size!==read(bossMedalsKey,[]).length||!nat(read(regionProgressKey,0))||read(regionProgressKey,0)>4||!nat(read(championshipKey,0))||!nat(read(economyKey,0))||!obj(ex)||!["claims","equipped","eggs","skins"].every(k=>obj(ex[k]))||Object.values(ex.claims).some(r=>!obj(r)||!["equipment","essence","egg","secret","fragment","key","skin"].includes(r.kind)||(r.kind==="equipment"&&(!Object.hasOwn(gearNames,r.gear)||!nat(r.tier)||r.tier>4))||(["essence","secret","skin"].includes(r.kind)&&!families.some(f=>f.id===r.family))||(r.kind==="egg"&&!nat(r.baseline))||(["fragment","key"].includes(r.kind)&&(!nat(r.element)||r.element>3))||(r.kind==="skin"&&(!nat(r.variant)||r.variant>2)))||(ms!==null&&(!obj(ms)||!/^\d{4}-\d{2}-\d{2}$/.test(ms.day)||!["scans","wins","evolutions","lifetimeWins"].every(k=>nat(ms[k]))||!strings(ms.claimed)||!strings(ms.achievements))))throw Error("Invalid progress data");
     if(ex.habitats!==undefined&&(!obj(ex.habitats)||Object.entries(ex.habitats).some(([k,v])=>!["fire","water","earth","electric"].includes(k)||!nat(v)||v<1||v>5)))throw Error("Invalid sanctuary levels");
     if(ex.towerBest!==undefined&&!nat(ex.towerBest))throw Error("Invalid tower record");
+    if(ex.research!==undefined&&(!strings(ex.research)||new Set(ex.research).size!==ex.research.length||ex.research.some(id=>!researchIDs.includes(id))))throw Error("Invalid research progress");
     const owned=new Map(restoredCollection.map(m=>[m.barcode,m]));
     if(ex.profile!==undefined&&(!obj(ex.profile)||typeof ex.profile.name!=="string"||!ex.profile.name.trim()||ex.profile.name.length>24||typeof ex.profile.favourite!=="string"||(ex.profile.favourite!==""&&!owned.has(ex.profile.favourite))))throw Error("Invalid hunter profile");
     if(ex.expedition!=null&&(!obj(ex.expedition)||!nat(ex.expedition.route)||ex.expedition.route>=expeditionRoutes.length||!nat(ex.expedition.baseline)||!owned.has(ex.expedition.barcode)))throw Error("Invalid expedition data");

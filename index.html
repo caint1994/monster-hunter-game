@@ -30,6 +30,7 @@
   <button data-section="adventureSection" onclick="showSection('adventureSection')"><span aria-hidden="true">✦</span>ADVENTURE</button>
 <button data-section="marketplaceSection" onclick="showSection('marketplaceSection')"><span aria-hidden="true">◇</span>MARKET</button>
 <button data-section="missionsSection" onclick="showSection('missionsSection')"><span aria-hidden="true">✓</span>MISSIONS</button><button data-section="profileSection" onclick="showSection('profileSection')"><span aria-hidden="true">★</span>PROFILE</button>
+<button data-section="researchSection" onclick="showSection('researchSection')"><span aria-hidden="true">⚗</span>RESEARCH</button>
 </nav>
 <p>🪙 <strong class="hunter-balance">0 HC</strong></p><button id="soundToggle" type="button" aria-pressed="false">🔇 SOUND OFF</button><button id="vibrationToggle" type="button" aria-pressed="false" hidden>VIBRATION OFF</button>
       <p>Scan the world. Discover the unknown.</p>
@@ -142,6 +143,7 @@
 <p id="marketplaceStatus" aria-live="polite"></p><div id="marketplaceList" class="inventory-grid"></div>
 <p>Earn coins from new monster collections, claimed loot and battle victories. No real-money purchases.</p>
 </section>
+<section id="researchSection" class="inventory-panel" style="display:none"><p class="eyebrow">HUNTER SCIENCE DIVISION</p><h2>RESEARCH LABORATORY</h2><p>Complete research milestones to earn permanent research points and ranks. Existing discoveries count.</p><p id="researchStatus" role="status"></p><div id="researchList" class="adventure-regions"></div></section>
 <section id="profileSection" class="inventory-panel" style="display:none"><p class="eyebrow">YOUR HUNTER IDENTITY</p><h2>HUNTER PROFILE</h2><div id="hunterProfileList"></div></section>
 <section id="missionsSection" class="inventory-panel" style="display:none"><p class="eyebrow">HUNTER OBJECTIVES</p><h2>MISSIONS &amp; ACHIEVEMENTS</h2><p>🪙 <strong class="hunter-balance">0 HC</strong></p><p id="missionsStatus" aria-live="polite"></p><div id="missionsList" class="inventory-grid"></div></section>
 <section id="battleSection" class="battle-panel" style="display: none;">
@@ -252,6 +254,6 @@
   </main>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="script.js?v=72"></script>
+<script src="script.js?v=73"></script>
 </body>
 </html>
