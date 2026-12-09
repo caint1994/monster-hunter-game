@@ -20,6 +20,7 @@ document.addEventListener("DOMContentLoaded", () => {
     try{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;if(!audioContext)audioContext=new Audio();if(audioContext.state==="suspended")audioContext.resume().catch(()=>{});}catch(e){}
   }
   const soundPatterns={
+    ui:[[660,.065,0],[880,.075,.045]],
     scan:[[880,.07,0],[1175,.08,.08]],
     common:[[523,.12,0]],uncommon:[[523,.1,0],[659,.13,.1]],rare:[[523,.1,0],[659,.1,.1],[784,.16,.2]],
     epic:[[440,.12,0],[659,.12,.12],[880,.22,.24]],legendary:[[523,.14,0],[659,.14,.14],[784,.14,.28],[1047,.3,.42]],
@@ -43,6 +44,7 @@ document.addEventListener("DOMContentLoaded", () => {
   soundButton.addEventListener("click",()=>{soundEnabled=!soundEnabled;try{gameStorage.setItem(soundKey,soundEnabled?"on":"off");}catch(e){}renderSoundSetting();if(soundEnabled){unlockAudio();audioContext?.resume().then(()=>playGameSound("reward")).catch(()=>{});}else if(audioContext){audioContext.close().catch(()=>{});audioContext=null;}});
   document.addEventListener("pointerdown",unlockAudio,{passive:true});
   document.addEventListener("keydown",unlockAudio);
+  document.addEventListener("click",event=>{const button=event.target?.closest?.(".main-navigation button, .home-actions button, .home-scan");if(!button||button.disabled)return;playGameSound("ui");gameVibrate(12);});
   if(testMode){
     const put=(k,v)=>gameStorage.setItem(k,JSON.stringify(v));
     const ids=["fire","water","nature","ice","mythfire","mythwater","mythearth","mythelectric"];

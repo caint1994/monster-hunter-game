@@ -1655,3 +1655,16 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 .game .main-navigation button[aria-current="page"] .game-icon,.game .main-navigation .nav-scan .game-icon{color:#67e8f9}
 .game .secondary-navigation .game-icon{width:27px;height:27px}
 .game .bottom-navigation button{gap:2px}
+
+/* V95: lightweight tactile feedback, respecting motion preferences. */
+@media(prefers-reduced-motion:no-preference){
+.game button:not(:disabled){transition:filter .14s ease,scale .12s ease}
+.game button:not(:disabled):active{scale:.97;filter:brightness(1.12)}
+.game .bottom-navigation button[aria-current="page"] .game-icon{animation:ui-icon-settle .2s ease-out}
+@keyframes ui-icon-settle{from{transform:translateY(3px);opacity:.65}to{transform:translateY(0);opacity:1}}
+.game .collection-stats strong,.game .collection-total strong{font-variant-numeric:tabular-nums}
+.game progress{accent-color:#67e8f9}
+.game #playerSignalBar,.game #enemySignalBar{transition:width .25s ease-out}
+}
+.game button:focus-visible,.game summary:focus-visible,.game select:focus-visible{outline:2px solid #67e8f9;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){.game button,.game .bottom-navigation .game-icon,.game #playerSignalBar,.game #enemySignalBar{animation:none!important;transition:none!important}}
