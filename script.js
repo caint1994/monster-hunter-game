@@ -397,6 +397,14 @@ document.addEventListener("DOMContentLoaded", () => {
     const moves=speciesMoves[monster.familyId];
     return moves?moves[getStage(monster.level)+(special?3:0)].toUpperCase():(special?"ELEMENTAL ATTACK":"PHYSICAL ATTACK");
   }
+  const speciesMovePowers=Object.freeze({"fire":[85,75],"water":[80,75],"electric":[85,70],"nature":[65,80],"shadow":[90,60],"ice":[70,65],"stone":[85,55],"wind":[75,80],"light":[55,90],"metal":[95,55],"venom":[75,90],"cosmic":[55,95],"magma":[90,65],"smoke":[55,90],"reef":[90,60],"tide":[60,90],"mythfire":[95,70],"mythwater":[65,95],"mythearth":[65,80],"mythelectric":[90,70]});
+  function speciesMovePower(monster,special=false){
+    const adult=speciesMovePowers[monster.familyId]?.[special?1:0]??75;
+    return adult-[10,5,0][getStage(monster.level)];
+  }
+  function standardMoveDamage(attacker,defender,special=false){
+    return getMoveDamage(attacker,defender,(special?1.3:1)*speciesMovePower(attacker,special)/75,special,false,true);
+  }
   const MAX_SIGNAL = 100;
   const ELEMENTAL_COST = 35;
   const BREAKER_COST = 55;
@@ -1866,6 +1874,7 @@ document.addEventListener("DOMContentLoaded", () => {
     for(const [label,key] of [["HP","hp"],["ATK","attack"],["DEF","defence"],["SP.ATK","specialAttack"],["SP.DEF","specialDefence"],["SPD","speed"]]){
       const line=document.createElement("p");line.textContent=label+" "+statValues[key]+" (Potential +"+individualPotential(monster,key)+"%)";statPanel.append(line);
     }
+    const moveNote=document.createElement("p");moveNote.textContent=speciesMove(monster)+" • Power "+speciesMovePower(monster)+" | "+speciesMove(monster,true)+" • Power "+speciesMovePower(monster,true);statPanel.append(moveNote);
     const statNote=document.createElement("small");statNote.textContent="Potential is permanent and included in these stats. Speed determines standard attack initiative. Equipment and roles may modify battle values.";statPanel.append(statNote);
     const base=getSpeciesBaseStats(monster);const baseNote=document.createElement("p");baseNote.textContent="Species base stats (HP / ATK / DEF / SP.ATK / SP.DEF / SPD): "+Object.values(base).join(" / ");statPanel.append(baseNote);
 
@@ -3037,6 +3046,8 @@ function updateBattleSignals() {
   if(roleControl){roleControl.disabled=!active||currentBattle.playerSignal<40;roleControl.textContent=({tank:"FORTIFY",attacker:"POWER STRIKE",support:"TEAM HEAL",disruptor:"SIGNAL JAM"})[getRole(currentBattle.player)]+" • 40 SIGNAL";}
   attackButton.disabled = !active;
   attackButton.textContent=speciesMove(currentBattle.player)+" • PHYSICAL";
+  attackButton.setAttribute("title","Power "+speciesMovePower(currentBattle.player));
+  elementalButton.setAttribute("title","Power "+speciesMovePower(currentBattle.player,true));
   defendButton.disabled = !active;
   elementalButton.disabled = !active || currentBattle.playerSignal < ELEMENTAL_COST;
   breakerButton.disabled = !active || currentBattle.playerSignal < BREAKER_COST;
@@ -3264,8 +3275,8 @@ function enemyAttack(previousAction = "") {
     }
   }
 
-  const normalDamage = getMoveDamage(enemy, player,1,false,false,true);
-  const elementalDamage = getMoveDamage(enemy, player, 1.3, true);
+  const normalDamage = standardMoveDamage(enemy,player);
+  const elementalDamage = standardMoveDamage(enemy,player,true);
   const bossMember = currentBattle.rivalSquad &&
     currentBattle.rivalSquad[currentBattle.activeRivalIndex];
   const bossAwakened = bossMember && bossMember.boss && bossMember.awakened;
@@ -3794,7 +3805,7 @@ attackButton.addEventListener("click", () => {
   resolveOffensiveTurn(()=>{
 
   applyPlayerAttack(
-    getMoveDamage(currentBattle.player, currentBattle.enemy,1,false,false,true),
+    standardMoveDamage(currentBattle.player,currentBattle.enemy),
     "uses "+speciesMove(currentBattle.player), false, elementMultiplier(currentBattle.player.familyId,currentBattle.enemy.familyId)>1?"Elemental advantage!":elementMultiplier(currentBattle.player.familyId,currentBattle.enemy.familyId)<1?"Element resisted!":"", 20
   );
   });
@@ -3813,7 +3824,7 @@ elementalButton.addEventListener("click", () => {
   const note = multiplier > 1 ? "Elemental advantage!" :
     multiplier < 1 ? "Element resisted!" : "";
   applyPlayerAttack(
-    getMoveDamage(currentBattle.player, currentBattle.enemy, 1.3, true),
+    standardMoveDamage(currentBattle.player,currentBattle.enemy,true),
     "uses " + move, false, note
   );
   });

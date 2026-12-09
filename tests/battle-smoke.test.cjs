@@ -1781,3 +1781,5 @@ test("V120.6 shared upgrade limits, practice persistence and crystal refunds",()
  monster.statTraining={};monster.level=2;assert.equal(ctx.applyStatUpgrade(monster,"attack","stat_attack"),false);assert.equal(inventory.stat_attack,1);
  assert.deepEqual([0,3,6,9].map(ctx.statPracticeRequired),[10,15,25,50]);
 });
+
+test("V121 all species move powers scale by evolution and affect standard damage",()=>{const p=script.indexOf("const speciesMovePowers="),q=script.indexOf("const MAX_SIGNAL",p);const ctx=vm.createContext({getStage:l=>l>=25?2:l>=10?1:0,getMoveDamage:(a,b,p)=>p});vm.runInContext(script.slice(p,q)+";this.powers=speciesMovePowers;",ctx);assert.equal(Object.keys(ctx.powers).length,20);for(const familyId of Object.keys(ctx.powers))for(const special of [false,true]){const a={familyId,level:1},b={familyId,level:25};assert.equal(ctx.speciesMovePower(b,special)-ctx.speciesMovePower(a,special),10);assert.ok(ctx.standardMoveDamage(b,{},special)>ctx.standardMoveDamage(a,{},special));}});
