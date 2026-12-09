@@ -397,8 +397,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const rarityHP = { Common: 0, Uncommon: 5, Rare: 10, Epic: 20, Legendary: 30, Mythical: 35 };
   function getMaxHP(monster) {
-    return Math.ceil((100 + (Math.max(1, Math.min(100, monster.level)) - 1) * 2 +
-      (rarityHP[monster.rarity] || 0)) * (getRole(monster)==="tank"?1.15:getRole(monster)==="attacker"?0.95:1)*(1+gearFor(monster,"core")+geneBonus(monster,"Vital")));
+    return Math.ceil(monsterStats(monster).hp*(getRole(monster)==="tank"?1.15:getRole(monster)==="attacker"?0.95:1)*(1+gearFor(monster,"core")+geneBonus(monster,"Vital")));
   }
 
   let scanner = null;
@@ -1708,7 +1707,7 @@ document.addEventListener("DOMContentLoaded", () => {
     for(const [label,key] of [["HP","hp"],["ATK","attack"],["DEF","defence"],["SP.ATK","specialAttack"],["SP.DEF","specialDefence"],["SPD","speed"]]){
       const line=document.createElement("p");line.textContent=label+" "+statValues[key];statPanel.append(line);
     }
-    const statNote=document.createElement("small");statNote.textContent="All six scaled stats are previews; current combat rules remain active.";statPanel.append(statNote);
+    const statNote=document.createElement("small");statNote.textContent="HP and attack stats now drive combat; Speed is a preview. Equipment and roles may modify battle values.";statPanel.append(statNote);
     const base=getSpeciesBaseStats(monster);const baseNote=document.createElement("p");baseNote.textContent="Species base stats (HP / ATK / DEF / SP.ATK / SP.DEF / SPD): "+Object.values(base).join(" / ");statPanel.append(baseNote);
 
     const barcode = document.createElement("p");
@@ -2736,25 +2735,13 @@ function elementMultiplier(attackerFamily, defenderFamily) {
 }
 
 function getMoveDamage(attacker, defender, power = 1, typed = false, breaker = false) {
-  const defenceFactor = breaker ? 0.16 : 0.45;
-  const base = Math.max(1, Math.round(attacker.attack * power * (getRole(attacker)==="attacker"?1.12:1)*(1+gearFor(attacker,"fang")+geneBonus(attacker,"Ferocious")) -
-    defender.defence * defenceFactor * (getRole(defender)==="tank"?1.12:1)*(1+gearFor(defender,"armour")+geneBonus(defender,"Resilient"))));
-  const multiplier = typed
-    ? elementMultiplier(attacker.familyId, defender.familyId) : 1;
-  const scaled = Math.max(1, Math.round(base * 0.85));
-
-  // Keep equally matched battles tactical even at high levels.
-  // Raw attack stats can grow faster than HP, which previously led to
-  // one- or two-hit battles. Moves retain distinct damage ceilings:
-  // Quick Strike <= 18%, elemental <= 24% before type modifiers,
-  // Rift Breaker <= 27% of max HP.
-  const maxHP = currentBattle?.player===defender ? currentBattle.playerMaxHP : currentBattle?.enemy===defender ? currentBattle.enemyMaxHP : getMaxHP(defender);
-  const limit = breaker ? 0.27 : typed ? 0.24 : 0.18;
-  const minimum = Math.max(1, Math.ceil(maxHP * 0.08));
-  const maximum = Math.max(minimum, Math.ceil(maxHP * limit));
-  // Apply affinities after pacing, so advantages still matter at high levels.
-  const paced = Math.min(maximum, Math.max(minimum, scaled));
-  return Math.max(1, Math.round(paced * multiplier*(1+(typed?gearFor(attacker,"charm"):0))));
+  const a=monsterStats(attacker),d=monsterStats(defender);
+  const level=Math.max(1,Math.min(100,Number(attacker.level)||1));
+  const offense=(typed?a.specialAttack:a.attack)*(getRole(attacker)==="attacker"?1.12:1)*(1+gearFor(attacker,"fang")+geneBonus(attacker,"Ferocious"));
+  const resistance=(typed?d.specialDefence:d.defence)*(getRole(defender)==="tank"?1.12:1)*(1+gearFor(defender,"armour")+geneBonus(defender,"Resilient"));
+  const affinity=typed?elementMultiplier(attacker.familyId,defender.familyId):1;
+  const damage=(2+level*.35)*power*offense/Math.max(1,resistance*(breaker?.65:1));
+  return Math.max(1,Math.round(damage*affinity*(1+(typed?gearFor(attacker,"charm"):0))));
 }
 
 function powerStrikeDamage(attacker,defender){
