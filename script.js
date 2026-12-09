@@ -1904,6 +1904,38 @@ document.addEventListener("DOMContentLoaded", () => {
 
 
   }
+  function monsterQuestTasks(monster){
+    return [["level10","Bronze: Reach level 10",monster.level,10,25],
+      ["wins5","Bronze: Participate in 5 victories",masteryWins(monster),5,25],
+      ["level50","Silver: Reach level 50",monster.level,50,75],
+      ["wins50","Silver: Participate in 50 victories",masteryWins(monster),50,100],
+      ["level100","Gold: Reach level 100",monster.level,100,150],
+      ["training","Gold: Complete targeted training",Object.values(trainingAllocation(monster)).reduce((a,b)=>a+b,0),30,200]];
+  }
+  function monsterQuestPanel(monster){
+    const panel=document.createElement("div");
+    const title=document.createElement("h3");title.textContent="MONSTER QUESTS";panel.append(title);
+    for(const [id,label,count,target,reward] of monsterQuestTasks(monster)){
+      const key="monsterQuest:"+monster.barcode+":"+id;
+      const line=document.createElement("p");line.textContent=label+" • "+Math.min(count,target)+"/"+target+" • "+reward+" HC";
+      const button=document.createElement("button");
+      const claimed=missionState.achievements.includes(key);
+      button.textContent=claimed?"CLAIMED":count>=target?"CLAIM QUEST REWARD":"IN PROGRESS";
+      button.disabled=claimed||count<target||!missionsWritable||!economyWritable;
+      button.addEventListener("click",()=>{
+        if(!collection.includes(monster)||missionState.achievements.includes(key)||!missionsWritable||!economyWritable)return;
+        const task=monsterQuestTasks(monster).find(t=>t[0]===id);
+        if(!task||task[2]<task[3])return;
+        const previous=missionState;
+        if(!saveMissions({...missionState,achievements:[...missionState.achievements,key]}))return;
+        if(!earnCoins(reward)){saveMissions(previous);return;}
+        button.disabled=true;button.textContent="CLAIMED";
+        rewardCelebration("QUEST COMPLETE!","+"+reward+" Hunter Coins",1,"🪙",label);
+      });
+      panel.append(line,button);
+    }
+    return panel;
+  }
   function showMonsterDetails(monster) {
     updateMonsterForm(monster);
     const profile = document.getElementById("collectionProfile");
@@ -1968,7 +2000,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     profile.append(
       eyebrow, title, prestigeDisplay(monster), art, identity, details, stats, statPanel,
-      barcode, progress, xp, ability, masteryDisplay(monster,true), closeButton
+      barcode, progress, xp, ability, masteryDisplay(monster,true), monsterQuestPanel(monster), closeButton
     );
     const entry=journalEntry(getFamily(monster),getStage(monster.level));if(entry){const journal=document.createElement("p");journal.textContent="Habitat: "+entry.habitat+" • "+entry.story;profile.insertBefore(journal,closeButton);}
     const personality=monsterPersonality(monster);if(personality){const info=document.createElement("p");info.textContent="Personality: "+personality.name+" — "+personality.description;profile.insertBefore(info,closeButton);}
