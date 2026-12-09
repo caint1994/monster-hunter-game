@@ -5,7 +5,7 @@
   <meta charset="UTF-8"><meta name="theme-color" content="#080e1b">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Monster Hunter</title>
-  <link rel="stylesheet" href="style.css?v=88">
+  <link rel="stylesheet" href="style.css?v=89">
 <style>
 .adventure-regions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .adventure-card{border:1px solid currentColor;border-radius:14px;padding:14px;min-width:0;overflow-wrap:anywhere}
@@ -21,23 +21,26 @@
     <header class="game-header">
       <p class="eyebrow">BARCODE CREATURE SYSTEM</p>
       <h1>MONSTER HUNTER</h1>
-     <nav class="main-navigation" aria-label="Game navigation">
-  <button data-section="scannerSection" onclick="showSection('scannerSection')"><span aria-hidden="true">⌗</span>SCANNER</button>
-  <button data-section="collectionSection" onclick="showSection('collectionSection')"><span aria-hidden="true">◈</span>COLLECTION</button>
-  <button data-section="bestiarySection" onclick="showSection('bestiarySection')"><span aria-hidden="true">▤</span>BESTIARY</button>
-  <button data-section="inventorySection" onclick="showSection('inventorySection')"><span aria-hidden="true">▣</span>INVENTORY</button>
-  <button data-section="battleSection" onclick="showSection('battleSection')"><span aria-hidden="true">⚔</span>BATTLE</button>
-  <button data-section="adventureSection" onclick="showSection('adventureSection')"><span aria-hidden="true">✦</span>ADVENTURE</button>
-<button data-section="marketplaceSection" onclick="showSection('marketplaceSection')"><span aria-hidden="true">◇</span>MARKET</button>
-<button data-section="missionsSection" onclick="showSection('missionsSection')"><span aria-hidden="true">✓</span>MISSIONS</button><button data-section="profileSection" onclick="showSection('profileSection')"><span aria-hidden="true">★</span>PROFILE</button>
-<button data-section="researchSection" onclick="showSection('researchSection')"><span aria-hidden="true">⚗</span>RESEARCH</button>
-<button data-section="breedingSection" onclick="showSection('breedingSection')"><span aria-hidden="true">🥚</span>BREEDING</button>
-</nav>
+     
 <p>🪙 <strong class="hunter-balance">0 HC</strong></p><button id="soundToggle" type="button" aria-pressed="false">🔇 SOUND OFF</button><button id="vibrationToggle" type="button" aria-pressed="false" hidden>VIBRATION OFF</button>
       <p>Scan the world. Discover the unknown.</p>
     </header>
 
 <section id="testBanner" hidden style="border:2px solid #f59e0b;padding:12px;margin:12px 0;border-radius:12px"><strong>DEVELOPER TEST MODE — temporary progress only</strong><p>Reload resets all test progress. Real saves are not used.</p><label for="testReward">Simulate discovery</label><select id="testReward"></select><button id="testDiscover">GENERATE TEST SCAN</button><a href="./">EXIT TEST MODE</a></section>
+<section id="homeSection" class="scanner-panel" style="display:none"><div class="home-hero"><p class="eyebrow">HUNTER COMMAND CENTRE</p><h2>Discover the unknown</h2><p>Every barcode is a new possibility.</p><button class="home-scan" onclick="showSection('scannerSection')">⌗ SCAN &amp; DISCOVER</button></div><div class="home-actions"><button onclick="showSection('collectionSection')">◈ Your monsters</button><button onclick="showSection('adventureSection')">✦ Adventure</button><button onclick="showSection('missionsSection')">✓ Missions</button><button onclick="showSection('battleSection')">⚔ Battle arena</button></div></section>
+<section id="moreSection" class="scanner-panel" style="display:none"><h2>HUNTER MENU</h2><nav class="main-navigation secondary-navigation" aria-label="More game features">
+  
+  
+  <button data-section="bestiarySection" onclick="showSection('bestiarySection')"><span aria-hidden="true">▤</span>BESTIARY</button>
+  <button data-section="inventorySection" onclick="showSection('inventorySection')"><span aria-hidden="true">▣</span>INVENTORY</button>
+  
+  <button data-section="adventureSection" onclick="showSection('adventureSection')"><span aria-hidden="true">✦</span>ADVENTURE</button>
+<button data-section="marketplaceSection" onclick="showSection('marketplaceSection')"><span aria-hidden="true">◇</span>MARKET</button>
+<button data-section="missionsSection" onclick="showSection('missionsSection')"><span aria-hidden="true">✓</span>MISSIONS</button><button data-section="profileSection" onclick="showSection('profileSection')"><span aria-hidden="true">★</span>PROFILE</button>
+<button data-section="researchSection" onclick="showSection('researchSection')"><span aria-hidden="true">⚗</span>RESEARCH</button>
+<button data-section="breedingSection" onclick="showSection('breedingSection')"><span aria-hidden="true">🥚</span>BREEDING</button>
+</nav></section>
+<nav class="main-navigation bottom-navigation" aria-label="Main game navigation"><button data-section="homeSection" onclick="showSection('homeSection')"><span aria-hidden="true">⌂</span>HOME</button><button data-section="collectionSection" onclick="showSection('collectionSection')"><span aria-hidden="true">◈</span>MONSTERS</button><button class="nav-scan" data-section="scannerSection" onclick="showSection('scannerSection')"><span aria-hidden="true">⌗</span>SCAN</button><button data-section="battleSection" onclick="showSection('battleSection')"><span aria-hidden="true">⚔</span>BATTLE</button><button data-section="moreSection" onclick="showSection('moreSection')"><span aria-hidden="true">☰</span>MORE</button></nav>
 <section id="scannerSection" class="scanner-panel">
   <h2>SCAN A BARCODE</h2>
       <div id="scannerActivity" data-state="idle" role="status">SCANNER STANDBY</div><div id="reader"></div>
@@ -259,6 +262,6 @@
   </main>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="script.js?v=86"></script>
+<script src="script.js?v=89"></script>
 </body>
 </html>

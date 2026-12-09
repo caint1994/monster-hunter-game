@@ -69,13 +69,14 @@ document.addEventListener("DOMContentLoaded", () => {
       "battleSection"
     ];
 
+    if (document.getElementById("homeSection")) sections.push("homeSection","moreSection");
     if (document.getElementById("adventureSection")) sections.push("adventureSection");
     if (document.getElementById("marketplaceSection")) sections.push("marketplaceSection");
     if (document.getElementById("missionsSection")) sections.push("missionsSection");
     if (document.getElementById("profileSection")) sections.push("profileSection");
     if (document.getElementById("researchSection")) sections.push("researchSection");
     if (document.getElementById("breedingSection")) sections.push("breedingSection");
-    document.querySelectorAll(".main-navigation button").forEach(button=>{const active=button.dataset.section===sectionId;button.setAttribute("aria-current",active?"page":"false");});
+    document.querySelectorAll(".main-navigation button").forEach(button=>{const active=button.dataset.section===sectionId||(button.dataset.section==="moreSection"&&!["homeSection","scannerSection","collectionSection","battleSection"].includes(sectionId));button.setAttribute("aria-current",active?"page":"false");});
     sections.forEach(id => {
       document.getElementById(id).style.display =
         id === sectionId ? "block" : "none";
@@ -3855,5 +3856,5 @@ if(testMode){
   };
 }
 renderCollection();
-window.showSection("scannerSection");
+window.showSection(testMode?"scannerSection":"homeSection");
 });
