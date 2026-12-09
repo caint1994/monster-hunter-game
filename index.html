@@ -11,6 +11,7 @@
 .adventure-card{border:1px solid currentColor;border-radius:14px;padding:14px;min-width:0;overflow-wrap:anywhere}
 .adventure-card h3{margin-top:0}.adventure-card p{font-size:.85rem}.adventure-card button{width:100%;white-space:normal}
 @media(max-width:480px){.adventure-regions{grid-template-columns:1fr}}
+#inventoryTabs button{font-size:.82rem;white-space:normal;padding:10px 6px}#inventoryTabs button[aria-pressed="true"]{outline:2px solid #22c55e;outline-offset:1px}#inventoryList[hidden],#expansionInventory[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -121,9 +122,9 @@
   <h2>YOUR INVENTORY</h2>
   <p>Scan different product barcodes to find battle supplies, training crystals and materials. A barcode's loot reward can only be claimed once.</p>
   <strong id="inventoryStatus" aria-live="polite">0 ITEMS OWNED</strong>
-  <div id="inventoryList" class="inventory-grid"></div><div id="expansionInventory"></div>
+  <div id="inventoryTabs" aria-label="Inventory categories" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0"></div><div id="inventoryList" class="inventory-grid"></div><div id="expansionInventory"></div>
   <div id="trainingTarget" class="inventory-training-target" hidden></div>
-  <p class="inventory-hint">Items and barcode claims save on this device. The existing Collection backup saves monsters only.</p>
+  <p class="inventory-hint">Items and barcode claims save on this device. Use Backup Game to save your full progress.</p>
 </section>
 
 <section id="adventureSection" class="battle-panel" style="display:none">
@@ -249,6 +250,6 @@
   </main>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="script.js?v=42"></script>
+<script src="script.js?v=43"></script>
 </body>
 </html>
