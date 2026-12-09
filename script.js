@@ -1386,7 +1386,18 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     }
   }
+  function rareDiscoveryReward(barcode){
+    const roll=discoveryHash(barcode+"|rare-event-v132")%10000;
+    if(roll<2)return {kind:"essence",family:mythicalFamilies[discoveryHash(barcode+"|rare-family")%4].id};
+    if(roll<6)return {kind:"secret",family:ordinaryFamilies[discoveryHash(barcode+"|rare-family")%ordinaryFamilies.length].id};
+    if(roll<16)return {kind:"item",items:{["stat_"+statCrystalKeys[discoveryHash(barcode+"|rare-stat")%6]]:1},rareEvent:"Rare training cache"};
+    if(roll<36)return {kind:"key",element:discoveryHash(barcode+"|rare-element")%4};
+    if(roll<86)return {kind:"item",items:{potion:3,battery:2,crystal:2},rareEvent:"Treasure cache"};
+    return null;
+  }
   function rewardForBarcode(barcode) {
+    const rare=rareDiscoveryReward(barcode);
+    if(rare)return rare;
     const hash = discoveryHash(barcode);
     const roll = hash % 100;
     // 10% of new scans awaken a wild challenger instead of loot.
@@ -2786,8 +2797,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if (reward.kind === "equipment") {showExpansionReward(barcode,reward);return;}
     if (reward.kind !== "monster") {
       showLootDiscovery(barcode, reward);
-      discoveryReveal(reward.kind==="material"?"rare":"common");
-      statusText.textContent = "New " + (reward.kind === "mystery" ? "mystery cache" : "loot") + " discovered!";
+      discoveryReveal(reward.rareEvent||reward.kind==="material"?"rare":"common");
+      statusText.textContent = reward.rareEvent ? reward.rareEvent+" discovered!" : "New " + (reward.kind === "mystery" ? "mystery cache" : "loot") + " discovered!";
       return;
     }
 
