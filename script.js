@@ -1800,10 +1800,33 @@ document.addEventListener("DOMContentLoaded", () => {
     saveCollection();
   }
 
+  const evolutionQueue=[];
+  let evolutionShowing=false;
+  function showNextEvolution(){
+    if(evolutionShowing||!evolutionQueue.length)return;
+    evolutionShowing=true;
+    const {before,after}=evolutionQueue.shift();
+    const dialog=document.createElement("dialog");dialog.className="evolution-dialog type-"+getBattleType(after);
+    const heading=document.createElement("h2");heading.textContent="MONSTER EVOLUTION!";
+    const stage=document.createElement("div");stage.className="evolution-stage";
+    const oldArt=createArtwork(before,true),newArt=createArtwork(after,true);
+    oldArt.classList.add("evolution-before");newArt.classList.add("evolution-after");
+    const ring=document.createElement("span");ring.className="evolution-ring";ring.setAttribute("aria-hidden","true");
+    stage.append(oldArt,newArt,ring);
+    const name=document.createElement("p");name.textContent=before.name+" → "+after.name;
+    const button=document.createElement("button");button.textContent="CONTINUE";
+    dialog.append(heading,stage,name,button);
+    document.body.append(dialog);
+    const close=()=>{dialog.remove();evolutionShowing=false;showNextEvolution();};
+    button.onclick=close;dialog.addEventListener("cancel",e=>{e.preventDefault();close();});
+    if(typeof dialog.showModal==="function"){try{dialog.showModal();}catch(e){dialog.setAttribute("open","");}}else dialog.setAttribute("open","");
+    button.focus();
+  }
   function addXP(monster, amount) {
     if (monster.level >= 100) return;
 
     const oldStage = getStage(monster.level);
+    const beforeEvolution={...monster};
     monster.xp += Math.ceil(amount*(1+gearFor(monster,"relic")+geneBonus(monster,"Adaptive")));
 
     while (monster.level < 100) {
@@ -1827,8 +1850,9 @@ document.addEventListener("DOMContentLoaded", () => {
     updateMonsterForm(monster);
     rememberBestiaryProgress();
     saveCollection();
-    if (getStage(monster.level)>oldStage) missionEvent("evolutions");
+    if (getStage(monster.level)>oldStage) {missionEvent("evolutions");evolutionQueue.push({before:beforeEvolution,after:{...monster}});}
     renderCollection();
+    showNextEvolution();
   }
 
   function discoveryReveal(rarity){
