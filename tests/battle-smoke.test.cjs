@@ -357,7 +357,7 @@ test("extremely strong high-level monsters cannot finish a balanced fight in two
 test("spamming Quick Strike against a strong rival now risks defeat", async () => {
   const fighter = { ...monster, level: 100, xp: 0,
     attack: 500, defence: 110, rarity: "Legendary" };
-  const app = createGame(JSON.stringify([fighter]), "", () => 0.10);
+  const app = createGame(JSON.stringify([fighter]), "", () => 0.88);
   await startGame(app);
   let clicks = 0;
   while (clicks < 12 && app.el("battleResult").style.display !== "block") {
