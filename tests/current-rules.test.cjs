@@ -1,0 +1,42 @@
+"use strict";
+const test=require("node:test"),assert=require("node:assert/strict"),vm=require("node:vm"),fs=require("node:fs"),path=require("node:path");
+const source=fs.readFileSync(path.join(__dirname,"..","script.js"),"utf8");
+// Execute actual production functions, not copies. Isolate pure rules from DOM.
+function fn(name,next){
+ const start=source.indexOf("function "+name+"(");
+ assert.ok(start>=0,name);
+ const end=source.indexOf(next,start);
+ assert.ok(end>start,next);
+ return source.slice(start,end);
+}
+const ctx=vm.createContext({ordinaryFamilies:Array.from({length:16},(_,i)=>({id:"ordinary"+i})),mythicalFamilies:Array.from({length:4},(_,i)=>({id:"myth"+i})),gearNames:Object.fromEntries(["fang","armour","core","amulet","amplifier","orb","relic","charm"].map(x=>[x,x])),rarityXP:{Common:100,Uncommon:125,Rare:150,Epic:175,Legendary:200,Mythical:250},rewardLedger:new Set(),expansion:{claims:{}},collection:[]});
+vm.runInContext([
+ fn("rewardHash","function discoveryHash"),fn("discoveryHash","function barcodeClaimed"),
+ fn("barcodeClaimed","// Discovery expansion"),fn("expansionReward","function uniqueDiscoveryCount"),
+ fn("uniqueDiscoveryCount","function showExpansionReward"),fn("rewardForBarcode","function claimEncounterBarcode"),
+ fn("normalizeBarcode","function makeScanner"),fn("getStage","function getStageName"),
+ fn("getXPRequired","function updateMonsterForm")
+].join("\n"),ctx);
+function barcode(i){const p="99"+String(i).padStart(10,"0");return p+(10-[...p].reduce((a,d,j)=>a+Number(d)*(j%2?3:1),0)%10)%10;}
+test("production script parses",()=>assert.doesNotThrow(()=>new vm.Script(source)));
+test("barcode formats and checksum",()=>{
+ assert.equal(ctx.normalizeBarcode("5901234123457"),"5901234123457");
+ assert.equal(ctx.normalizeBarcode("5901234123458"),null);
+ assert.equal(ctx.normalizeBarcode("036000291452"),"0036000291452");
+ assert.equal(ctx.normalizeBarcode("96385074"),"0000096385074");
+ assert.equal(ctx.normalizeBarcode("abc"),null);
+});
+test("all 11 reward categories are deterministic and near intended odds",()=>{
+ const expected={monster:40,equipment:15,item:15,encounter:10,material:5,fragment:5,key:1,essence:2,egg:3,secret:2,skin:2},counts={};
+ for(let i=0;i<100000;i++){const code=barcode(i),r=ctx.rewardForBarcode(code);assert.equal(ctx.normalizeBarcode(code),code);assert.equal(JSON.stringify(r),JSON.stringify(ctx.rewardForBarcode(code)));counts[r.kind]=(counts[r.kind]||0)+1;if(r.kind==="equipment")assert.ok(r.tier>=0&&r.tier<=4);}
+ assert.deepEqual(Object.keys(counts).sort(),Object.keys(expected).sort());
+ for(const [kind,pct] of Object.entries(expected))assert.ok(Math.abs(counts[kind]/1000-pct)<0.8,kind+" "+counts[kind]);
+});
+test("claimed barcode union excludes synthetic rewards and duplicates",()=>{
+ const a=barcode(1),b=barcode(2),c=barcode(3);ctx.rewardLedger.add(a);ctx.expansion.claims[b]={kind:"egg"};ctx.collection.push({barcode:a},{barcode:c},{barcode:"EGG-"+b});
+ assert.equal(ctx.uniqueDiscoveryCount(),3);for(const code of [a,b,c])assert.equal(ctx.barcodeClaimed(code),true);assert.equal(ctx.barcodeClaimed(barcode(4)),false);
+});
+test("evolution boundaries and rarity XP",()=>{
+ for(const [level,stage] of [[1,0],[9,0],[10,1],[24,1],[25,2],[100,2]])assert.equal(ctx.getStage(level),stage);
+ for(const [rarity,base] of Object.entries(ctx.rarityXP)){assert.equal(ctx.getXPRequired({rarity,level:1}),base);assert.equal(ctx.getXPRequired({rarity,level:50}),base+490);}
+});
