@@ -118,6 +118,8 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
       this.callback = callback;
       this.started = true;
     }
+    getRunningTrackCapabilities() { return {}; }
+    async applyVideoConstraints() {}
     async stop() { this.stopped = true; }
     async clear() { this.cleared = true; }
   }
@@ -137,10 +139,10 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
     File: BackupFile,
     URL: { createObjectURL: () => "/blob", revokeObjectURL() {} },
     Html5Qrcode: Scanner,
-    Html5QrcodeSupportedFormats: { EAN_13: 1 },
+    Html5QrcodeSupportedFormats: { EAN_13: 1, EAN_8: 2, UPC_A: 3, UPC_E: 4 },
     alert: message => messages.push(String(message)),
     confirm: () => true,
-    console: { error() {}, warn() {}, log() {} },
+    console: { error() {}, warn() {}, log() {}, debug() {} },
     setTimeout() {}
   };
 
