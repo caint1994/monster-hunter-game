@@ -874,6 +874,13 @@ document.addEventListener("DOMContentLoaded", () => {
     shape("path",{d:"M58 46 Q66 41 74 46 M86 46 Q94 41 102 46",fill:"none",stroke:a.hair,"stroke-width":2.5,"stroke-linecap":"round"});
     shape("path",{d:"M79 61 L77 67 L82 67",fill:"none",stroke:"#58372d","stroke-width":1.2,opacity:.55});
     shape("path",{d:"M54 22 Q70 12 86 17",fill:"none",stroke:"#ffffff","stroke-width":3,"stroke-linecap":"round",opacity:.25});
+    const uniform=raw?.uniform;
+    if(uniform==="Explorer") {path("M49 99 L59 95 L103 151 L94 156 Z","#9c7950");path("M59 128 L76 128 L76 145 L59 145 Z","#b49a65");}
+    if(uniform==="Veteran Hunter") {path("M43 100 L58 94 L65 109 L48 119 Z","#596575");path("M117 100 L102 94 L95 109 L112 119 Z","#596575");}
+    if(uniform==="Elemental Hunter") {for(const [x,y,c] of [[69,119,"#e85d45"],[91,119,"#55b8ef"],[69,137,"#65b56c"],[91,137,"#f3d452"]])shape("circle",{cx:x,cy:y,r:5,fill:c,stroke:"#253044"});}
+    if(uniform==="Champion") {path("M53 94 L65 91 L71 106 L55 112 Z","#e8c45c");path("M107 94 L95 91 L89 106 L105 112 Z","#e8c45c");path("M70 111 L76 120 L84 120 L90 111 L87 133 L73 133 Z","#f6df91");}
+    if(uniform==="Expedition Master") {path("M48 100 L58 96 L72 151 L62 151 Z","#b7a17b");path("M112 100 L102 96 L88 151 L98 151 Z","#b7a17b");path("M68 138 L92 138 L92 154 L68 154 Z","#82715a");}
+    if(uniform==="Mythical Hunter") {path("M52 96 L65 92 L80 108 L95 92 L108 96 L100 118 L80 126 L60 118 Z","#c4b0f0");path("M80 119 L88 132 L80 145 L72 132 Z","#8ee8ed");}
     if(a.accessory==="scarf")path("M65 91 L95 91 L99 104 L85 106 L97 132 L86 135 L76 105 L63 103 Z","#e4a43b");
     if(a.accessory==="headband")path("M46 39 Q80 30 114 39 L114 46 Q80 37 46 46 Z",a.outfit);
     if(a.accessory==="scanner"){path("M119 146 L139 146 L139 174 L119 174 Z","#253044");shape("rect",{x:122,y:150,width:14,height:10,rx:2,fill:"#76e2bf"});}
@@ -894,7 +901,7 @@ document.addEventListener("DOMContentLoaded", () => {
     select.value=collection.some(m=>m.barcode===profile.favourite)?profile.favourite:"";
     const appearance=hunterAppearance(profile.appearance),creator=document.createElement("div"),preview=document.createElement("div");
     const creatorTitle=document.createElement("h3");creatorTitle.textContent="CHARACTER CREATOR";creator.append(creatorTitle,preview);
-    let cosmetic=profile.cosmetic||"Rookie Hunter";const refreshAvatar=()=>{const selected=hunterCosmetics().find(x=>x[0]===cosmetic&&x[2]);preview.replaceChildren(hunterAvatar({...appearance,...(selected&&cosmetic!=="Rookie Hunter"?{outfit:selected[1]}:{})}));};refreshAvatar();
+    let cosmetic=profile.cosmetic||"Rookie Hunter";const refreshAvatar=()=>{const selected=hunterCosmetics().find(x=>x[0]===cosmetic&&x[2]);preview.replaceChildren(hunterAvatar({...appearance,...(selected&&cosmetic!=="Rookie Hunter"?{outfit:selected[1],uniform:cosmetic}:{})}));};refreshAvatar();
     for(const [key,values] of Object.entries(hunterAppearanceOptions)){const label=document.createElement("label");label.textContent=key[0].toUpperCase()+key.slice(1)+" ";const choice=document.createElement("select");choice.setAttribute("aria-label",key);values.forEach((value,i)=>{const o=document.createElement("option");o.value=value;o.textContent=["style","body","accessory"].includes(key)?value:key+" "+(i+1);choice.append(o);});choice.value=appearance[key];choice.onchange=()=>{appearance[key]=choice.value;refreshAvatar();};label.append(choice);creator.append(label);}
     const wardrobe=document.createElement("div"),wardrobeTitle=document.createElement("h3");wardrobeTitle.textContent="UNLOCKABLE HUNTER OUTFITS";wardrobe.append(wardrobeTitle);
     hunterCosmetics().forEach(([title,color,unlocked,requirement])=>{const button=document.createElement("button");button.textContent=(unlocked?"":"🔒 ")+title+" • "+requirement;button.disabled=!unlocked;button.onclick=()=>{cosmetic=title;refreshAvatar();};wardrobe.append(button);});
