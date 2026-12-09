@@ -5,7 +5,7 @@
   <meta charset="UTF-8"><meta name="theme-color" content="#091321">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Monster Hunter</title>
-  <link rel="stylesheet" href="style.css?v=84">
+  <link rel="stylesheet" href="style.css?v=85">
 <style>
 .adventure-regions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .adventure-card{border:1px solid currentColor;border-radius:14px;padding:14px;min-width:0;overflow-wrap:anywhere}
@@ -21,7 +21,7 @@
     <header class="game-header">
       <p class="eyebrow">BARCODE CREATURE SYSTEM</p>
       <h1>MONSTER HUNTER</h1>
-     <nav class="main-navigation">
+     <nav class="main-navigation" aria-label="Game navigation">
   <button data-section="scannerSection" onclick="showSection('scannerSection')"><span aria-hidden="true">⌗</span>SCANNER</button>
   <button data-section="collectionSection" onclick="showSection('collectionSection')"><span aria-hidden="true">◈</span>COLLECTION</button>
   <button data-section="bestiarySection" onclick="showSection('bestiarySection')"><span aria-hidden="true">▤</span>BESTIARY</button>
@@ -31,7 +31,7 @@
 <button data-section="marketplaceSection" onclick="showSection('marketplaceSection')"><span aria-hidden="true">◇</span>MARKET</button>
 <button data-section="missionsSection" onclick="showSection('missionsSection')"><span aria-hidden="true">✓</span>MISSIONS</button><button data-section="profileSection" onclick="showSection('profileSection')"><span aria-hidden="true">★</span>PROFILE</button>
 <button data-section="researchSection" onclick="showSection('researchSection')"><span aria-hidden="true">⚗</span>RESEARCH</button>
-<button data-section="breedingSection" onclick="showSection('breedingSection')">🥚 BREEDING</button>
+<button data-section="breedingSection" onclick="showSection('breedingSection')"><span aria-hidden="true">🥚</span>BREEDING</button>
 </nav>
 <p>🪙 <strong class="hunter-balance">0 HC</strong></p><button id="soundToggle" type="button" aria-pressed="false">🔇 SOUND OFF</button><button id="vibrationToggle" type="button" aria-pressed="false" hidden>VIBRATION OFF</button>
       <p>Scan the world. Discover the unknown.</p>

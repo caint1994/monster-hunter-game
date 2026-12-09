@@ -1515,3 +1515,22 @@ button:not(:disabled):active{transform:scale(.97);filter:brightness(1.15)}
 @keyframes ambient-drift-v84{0%,100%{transform:translateY(3px);opacity:.35}50%{transform:translateY(-9px);opacity:.8}}
 @keyframes ambient-spark-v84{0%,100%{opacity:.25}40%,65%{opacity:.8}50%{opacity:.35}}
 @media(prefers-reduced-motion:reduce){.battle-stage-3d #playerBattleMonster::before,.battle-stage-3d #enemyBattleMonster::before,#adventureSection .region-terrain::after{animation:none!important}}
+
+/* V85: unified dimensional interface; preserve V82 combat geometry. */
+body{background:radial-gradient(ellipse at 50% 0,#20364a 0,transparent 520px),#070d19}
+.game-header{position:relative;border:1px solid #638096;background:linear-gradient(155deg,#263e53,#101a2c 60%);box-shadow:inset 0 1px 0 #b9e5ff55,inset 0 0 0 4px #09142288,0 5px 0 #050b13,0 12px 24px #0006}
+.game-header h1{color:#e8f5ff;text-shadow:0 2px 0 #45677e,0 4px 0 #091522,0 0 18px #38bdf844}
+.game-header .eyebrow{letter-spacing:2px;color:#9dd8ef}
+.main-navigation button{background:linear-gradient(160deg,#253b50,#101c2c 75%);border-color:#4c657b;box-shadow:inset 0 1px 0 #ffffff26,0 3px 0 #070e18}
+.main-navigation button span{color:#a5e4fa;text-shadow:0 2px 4px #000}
+.main-navigation button[aria-current="page"]{background:linear-gradient(155deg,#24617a,#12354c);border-color:#67e8f9;box-shadow:inset 0 1px 0 #d0faff55,inset 0 -3px #22d3ee,0 3px 0 #07131d}
+.game>section:not(#testBanner){border-color:#425e74;box-shadow:inset 0 1px 0 #ffffff18,0 4px 0 #080f1a,0 9px 20px #0004}
+.game>section>h2{color:#d0edff;text-shadow:0 2px 2px #0008}
+.game button{border:1px solid #a5c8e344;box-shadow:inset 0 1px 0 #ffffff30,0 2px 0 #050b13;letter-spacing:.35px}
+.game button:not(:disabled):active{box-shadow:inset 0 2px 4px #0005}
+.game button:focus-visible,.game select:focus-visible,.game input:focus-visible{outline:2px solid #67e8f9;outline-offset:2px}
+.game button:disabled{box-shadow:none}
+.game select{color:#e2e8f0;background:#14263a;border:1px solid #59748a;border-radius:8px}
+.collection-total,.collection-stats div{background:linear-gradient(160deg,#233d51,#0b1729);box-shadow:inset 0 1px 0 #ffffff22,0 3px 0 #070f1b}
+#battleControls button{letter-spacing:0}
+@media(max-width:600px){.game-header{padding:10px 8px 8px;margin-bottom:10px}.game-header h1{margin:5px 0 10px}.game-header .eyebrow{margin:3px 0}.game-header>p{margin:6px 0}.main-navigation{gap:5px}.main-navigation button{min-height:44px;gap:2px;padding:3px 2px}.main-navigation button span{font-size:17px}}
