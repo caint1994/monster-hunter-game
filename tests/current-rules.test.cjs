@@ -269,3 +269,18 @@ test("premium entitlement checks fail closed even with forged save data",()=>{
  for(const id of ["hunter-cap","fire-aurora","unknown",null,{},undefined])assert.equal(c.ownsPremiumCosmetic(id),false);
  assert.equal(c.premiumEntitlements().length,0);assert.equal(Object.isFrozen(c.premiumEntitlements()),true);
 });
+
+test("premium selection requires ownership, correct slot and matching monster element",()=>{
+ const c=vm.createContext({ownsPremiumCosmetic:id=>["hunter-cap","urban-outfit","fire-aurora","water-solar"].includes(id)});
+ vm.runInContext(fn("premiumCosmeticSlot","function renderCosmeticShopPreview"),c);
+ const original=Object.freeze({attack:99,"hunter-cap":"hunter-cap"});
+ assert.equal(c.selectPremiumCosmetic(original,"hair","silver-hair"),null);
+ assert.equal(c.selectPremiumCosmetic(original,"outfit","hunter-cap"),null);
+ assert.equal(c.selectPremiumCosmetic(original,"monsterSkin","water-solar","fire"),null);
+ const equipped=c.selectPremiumCosmetic(original,"monsterSkin","fire-aurora","fire");
+ assert.equal(equipped.monsterSkin,"fire-aurora");assert.equal(equipped.attack,undefined);
+ assert.equal(equipped["hunter-cap"],"hunter-cap");assert.equal(original.monsterSkin,undefined);
+ assert.equal(c.selectPremiumCosmetic(equipped,"monsterSkin",null,"fire").monsterSkin,undefined);
+ assert.equal(c.selectPremiumCosmetic({outfit:"celestial-outfit"},"hair",null).outfit,undefined);
+ assert.equal(c.selectPremiumCosmetic({},"attack",null),null);
+});
