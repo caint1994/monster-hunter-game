@@ -2408,6 +2408,20 @@ document.addEventListener("DOMContentLoaded", () => {
     const score={prestige:stars,level:m=>m.level,rarity,power};
     return score[mode]?[...monsters].map(m=>({m,score:score[mode](m)})).sort((a,b)=>b.score-a.score).map(x=>x.m):[...monsters];
   }
+  function inspectCollectibleCard(monster){
+    const dialog=document.createElement("dialog");dialog.className="collectible-inspection";dialog.setAttribute("aria-label",monster.name+" collectible card");
+    const card=document.createElement("div");card.className="monster-card prestige-card rarity-"+monster.rarity.toLowerCase()+" type-"+getBattleType(monster);
+    if(prestigeAchievements(monster).every(a=>a[1]))card.classList.add("prestige-perfect");
+    const name=document.createElement("strong");name.textContent=monster.nickname?monster.nickname+" ("+monster.name+")":monster.name;
+    const info=document.createElement("p");info.textContent=monster.rarity+" • LV. "+monster.level+" • "+getStageName(monster.level);
+    const stats=document.createElement("div");stats.className="prestige-stat-grid";const values=monsterStats(monster);
+    for(const [label,key] of [["HP","hp"],["ATK","attack"],["DEF","defence"],["SP.ATK","specialAttack"],["SP.DEF","specialDefence"],["SPD","speed"]]){const cell=document.createElement("span");cell.textContent=label+" "+values[key];stats.append(cell);}
+    const moves=document.createElement("p");moves.textContent=speciesMove(monster)+" • "+speciesMove(monster,true);
+    const close=document.createElement("button");close.textContent="CLOSE CARD";const dismiss=()=>dialog.remove();close.onclick=dismiss;dialog.addEventListener("cancel",e=>{e.preventDefault();dismiss();});
+    card.append(name,prestigeDisplay(monster),createArtwork(monster,true),createTypeIdentity(monster),info,stats,moves);dialog.append(card,close);document.body.append(dialog);
+    if(typeof dialog.showModal==="function"){try{dialog.showModal();}catch(e){dialog.setAttribute("open","");}}else dialog.setAttribute("open","");close.focus();
+  }
+  function collectibleInspectButton(monster){const button=document.createElement("button");button.textContent="INSPECT CARD";button.onclick=()=>inspectCollectibleCard(monster);return button;}
   function showcaseCodes(){
     try{const raw=JSON.parse(gameStorage.getItem("monsterHunterShowcase")||"[]");return Array.isArray(raw)?[...new Set(raw.filter(code=>typeof code==="string"&&collection.some(m=>m.barcode===code)))].slice(0,6):[];}catch(e){return [];}
   }
@@ -2422,7 +2436,7 @@ document.addEventListener("DOMContentLoaded", () => {
     panel.replaceChildren();const codes=showcaseCodes();
     const heading=document.createElement("h3");heading.textContent="MONSTER SHOWCASE • "+codes.length+"/6";panel.append(heading);
     const grid=document.createElement("div");grid.className="showcase-grid";
-    for(const code of codes){const m=collection.find(x=>x.barcode===code);if(!m)continue;const card=document.createElement("div");card.className="monster-card prestige-card rarity-"+m.rarity.toLowerCase();if(prestigeAchievements(m).every(a=>a[1]))card.classList.add("prestige-perfect");const name=document.createElement("strong");name.textContent=m.nickname||m.name;const level=document.createElement("small");level.textContent=m.rarity+" • LV. "+m.level;const remove=document.createElement("button");remove.textContent="REMOVE";remove.onclick=()=>toggleShowcase(m);card.append(name,prestigeDisplay(m),createArtwork(m),level,remove);grid.append(card);}
+    for(const code of codes){const m=collection.find(x=>x.barcode===code);if(!m)continue;const card=document.createElement("div");card.className="monster-card prestige-card rarity-"+m.rarity.toLowerCase();if(prestigeAchievements(m).every(a=>a[1]))card.classList.add("prestige-perfect");const name=document.createElement("strong");name.textContent=m.nickname||m.name;const level=document.createElement("small");level.textContent=m.rarity+" • LV. "+m.level;const remove=document.createElement("button");remove.textContent="REMOVE";remove.onclick=()=>toggleShowcase(m);card.append(name,prestigeDisplay(m),createArtwork(m),level,collectibleInspectButton(m),remove);grid.append(card);}
     for(let i=codes.length;i<6;i++){const slot=document.createElement("div");slot.className="showcase-empty";slot.textContent="＋ Empty slot";grid.append(slot);}panel.append(grid);
   }
   function renderCollection() {
@@ -2514,7 +2528,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       const extras=document.createElement("details");extras.className="collection-card-extras";const summary=document.createElement("summary");summary.textContent="Traits & progression";extras.append(summary,geneticDisplay(monster),masteryDisplay(monster));
       const bond=document.createElement("small");bond.textContent="Bond: "+bondRank(monster);extras.append(bond);card.append(extras);
-      const showcaseButton=document.createElement("button");showcaseButton.textContent=showcaseCodes().includes(monster.barcode)?"REMOVE FROM SHOWCASE":"ADD TO SHOWCASE";showcaseButton.onclick=()=>toggleShowcase(monster);card.append(showcaseButton);
+      const showcaseButton=document.createElement("button");showcaseButton.textContent=showcaseCodes().includes(monster.barcode)?"REMOVE FROM SHOWCASE":"ADD TO SHOWCASE";showcaseButton.onclick=()=>toggleShowcase(monster);card.append(showcaseButton,collectibleInspectButton(monster));
       collectionList.appendChild(card);
     });
 
