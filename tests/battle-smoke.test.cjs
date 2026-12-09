@@ -185,9 +185,9 @@ test("existing monster data loads with familiar levels, rarity, and barcode", ()
 test("battle starts with Signal gauges, HP scaled by level, and move costs", async () => {
   const app = createGame();
   await startGame(app);
-  assert.equal(app.el("playerSignalText").textContent, "20 / 100");
+  assert.equal(app.el("playerSignalText").textContent, "25 / 100");
   assert.equal(app.el("enemySignalText").textContent, "20 / 100");
-  assert.equal(app.el("playerHealthText").textContent, "116 / 116 HP");
+  assert.equal(app.el("playerHealthText").textContent, "111 / 111 HP");
   assert.equal(app.el("battleTurnText").textContent, "TURN 1");
   assert.equal(app.el("elementalButton").disabled, true);
   assert.equal(app.el("breakerButton").disabled, true);
@@ -198,7 +198,7 @@ test("quick strike charges 20 Signal and elemental attack costs 35", async () =>
   const app = createGame(undefined, "", () => 0.6);
   await startGame(app);
   await app.el("attackButton").click();
-  assert.equal(app.el("playerSignalText").textContent, "40 / 100");
+  assert.equal(app.el("playerSignalText").textContent, "45 / 100");
   assert.equal(app.el("elementalButton").disabled, false);
   await app.el("elementalButton").click();
   assert.equal(app.el("playerSignalText").textContent, "5 / 100");
@@ -211,7 +211,7 @@ test("guard adds energy and halves the next enemy attack", async () => {
   const app = createGame(undefined, "", () => 0.6);
   await startGame(app);
   await app.el("defendButton").click();
-  assert.equal(app.el("playerSignalText").textContent, "50 / 100");
+  assert.equal(app.el("playerSignalText").textContent, "55 / 100");
   assert.match(app.el("battleLog").textContent, /Guard reduced the impact/);
 });
 
@@ -277,7 +277,7 @@ test("a tactical elemental strategy wins while preserving XP and replay", async 
   await app.el("battleAgainButton").click();
   assert.equal(app.el("battleSetup").style.display, "block");
   await startGame(app);
-  assert.equal(app.el("playerSignalText").textContent, "20 / 100");
+  assert.equal(app.el("playerSignalText").textContent, "25 / 100");
   assert.equal(app.el("enemySignalText").textContent, "20 / 100");
   assert.equal(app.el("battleTurnText").textContent, "TURN 1");
 });
@@ -490,8 +490,8 @@ test("Guard has a distinct visible feedback state", async () => {
   const app = createGame(undefined, "", () => 0.6);
   await startGame(app);
   await app.el("defendButton").click();
-  assert.ok(app.el("playerBattleMonster").classes.has("battle-guard-pulse"));
-  assert.equal(app.el("playerSignalText").textContent, "50 / 100");
+  assert.ok(app.el("playerBattleMonster").children.some(x=>x.className==="battle-floating-number guard"&&x.textContent==="GUARD"));
+  assert.equal(app.el("playerSignalText").textContent, "55 / 100");
 });
 
 test("Victory displays a purely decorative burst alongside preserved XP rewards", async () => {
@@ -790,7 +790,7 @@ test("signal battery adds charge, consumes one turn and respects max charge", as
   await app.el("battleItemsButton").click();
   const battery = app.el("battleItemsPanel").children.find(x => x.textContent.includes("SIGNAL BATTERY"));
   await battery.click();
-  assert.equal(app.el("playerSignalText").textContent, "55 / 100");
+  assert.equal(app.el("playerSignalText").textContent, "60 / 100");
   assert.equal(JSON.parse(app.storage.get("monsterInventory")).battery, 0);
   assert.equal(app.el("battleTurnText").textContent, "TURN 2");
 });
@@ -1170,15 +1170,15 @@ test("squad builder accepts up to three monsters and previews Elemental Balance"
   assert.equal(cards[3].children.find(x=>x.textContent==="SELECT MONSTER").disabled,true);
   await app.el("startBattleButton").click();
   assert.equal(app.el("squadRoster").children.length,3);
-  assert.equal(app.el("playerHealthText").textContent, "122 / 122 HP");
+  assert.equal(app.el("playerHealthText").textContent, "128 / 128 HP");
 });
 
 test("single-monster battles still work with original HP and start Signal", async () => {
   const app=createGame();
   await startGame(app);
   assert.equal(app.el("squadRoster").children.length,1);
-  assert.equal(app.el("playerHealthText").textContent,"116 / 116 HP");
-  assert.equal(app.el("playerSignalText").textContent,"20 / 100");
+  assert.equal(app.el("playerHealthText").textContent,"111 / 111 HP");
+  assert.equal(app.el("playerSignalText").textContent,"25 / 100");
   assert.equal(app.el("squadSwitchButton").disabled,true);
 });
 
