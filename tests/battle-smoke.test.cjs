@@ -1765,3 +1765,19 @@ test("V100 sprite frame offsets and strip positions are deterministic",()=>{cons
  test("V118 all 60 forms have distinct physical and special moves",()=>{const p=script.indexOf("const speciesMoves="),q=script.indexOf("const MAX_SIGNAL",p);const ctx=vm.createContext({getStage:l=>l>=25?2:l>=10?1:0});vm.runInContext(script.slice(p,q)+";this.moves=speciesMoves;",ctx);const names=[];for(const familyId of Object.keys(ctx.moves))for(const level of [1,10,25])for(const special of [false,true])names.push(ctx.speciesMove({familyId,level},special));assert.equal(names.length,120);assert.equal(new Set(names).size,120);});
 
  test("V118 physical elemental damage uses physical stats and type advantage",()=>{const p=script.indexOf("function getMoveDamage("),q=script.indexOf("function powerStrikeDamage(",p);const ctx=vm.createContext({monsterStats:m=>m.stats,getRole:()=>"neutral",gearFor:()=>0,geneBonus:()=>0,elementMultiplier:()=>2});vm.runInContext(script.slice(p,q),ctx);const a={level:50,stats:{attack:100,specialAttack:10}},b={stats:{defence:50,specialDefence:50}};assert.equal(ctx.getMoveDamage(a,b,1,false,false,true),2*ctx.getMoveDamage(a,b));assert.ok(ctx.getMoveDamage(a,b,1,false,false,true)>ctx.getMoveDamage(a,b,1,true));});
+
+test("V120.6 shared upgrade limits, practice persistence and crystal refunds",()=>{
+ const p=script.indexOf("function statPracticeRequired("),q=script.indexOf("function startStatChallenge(",p);
+ const a=script.indexOf("function trainingAllocation("),b=script.indexOf("function monsterStats(",a);
+ const monster={level:90},inventory={stat_attack:2};let fail=false;
+ const ctx=vm.createContext({collection:[monster],collectionWritable:true,inventoryWritable:true,statCrystalKeys:["hp","attack","defence","specialAttack","specialDefence","speed"],inventory,inventoryKey:"items",gameStorage:{setItem(){}},saveCollection:()=>!fail,useInventoryItem:id=>{if(!inventory[id])return false;inventory[id]--;return true;},alert(){}});
+ vm.runInContext(script.slice(a,b)+script.slice(p,q),ctx);
+ for(let i=0;i<9;i++)assert.equal(ctx.completeStatPractice(monster,"attack"),true);
+ assert.equal(monster.statPractice.attack,9);assert.equal(ctx.trainingAllocation(monster).attack,0);
+ assert.equal(ctx.completeStatPractice(monster,"attack"),true);assert.equal(monster.statTraining.attack,1);assert.equal(monster.statPractice.attack,0);
+ fail=true;assert.equal(ctx.applyStatUpgrade(monster,"attack","stat_attack"),false);assert.equal(inventory.stat_attack,2);assert.equal(monster.statTraining.attack,1);
+ fail=false;assert.equal(ctx.applyStatUpgrade(monster,"attack","stat_attack"),true);assert.equal(inventory.stat_attack,1);
+ monster.statTraining={attack:10,hp:10,defence:10};assert.equal(ctx.applyStatUpgrade(monster,"attack","stat_attack"),false);assert.equal(ctx.applyStatUpgrade(monster,"speed"),false);assert.equal(inventory.stat_attack,1);
+ monster.statTraining={};monster.level=2;assert.equal(ctx.applyStatUpgrade(monster,"attack","stat_attack"),false);assert.equal(inventory.stat_attack,1);
+ assert.deepEqual([0,3,6,9].map(ctx.statPracticeRequired),[10,15,25,50]);
+});
