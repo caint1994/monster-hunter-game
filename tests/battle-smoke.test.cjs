@@ -2079,3 +2079,24 @@ test("V130.2 weekly reward claim is single-use and expires at rollover",()=>{
  today="2026-12-14";win.click();assert.equal(coins,100);
  assert.equal(ctx.missionState.achievements.length,1);
 });
+
+test("V131.1 individual quests respect progress, identity and single claims",()=>{
+ const p=script.indexOf("function monsterQuestTasks("),q=script.indexOf("function showMonsterDetails(",p);
+ assert.ok(p>=0&&q>p);
+ const a={barcode:"a",level:10,wins:5},b={barcode:"b",level:10,wins:0};
+ let coins=0,fail=false;
+ const make=()=>({children:[],append(...x){this.children.push(...x)},addEventListener(e,fn){this.click=fn}});
+ const ctx=vm.createContext({document:{createElement:make},masteryWins:m=>m.wins,trainingAllocation:()=>({attack:0}),collection:[a,b],missionState:{achievements:[]},missionsWritable:true,economyWritable:true,earnCoins:n=>{if(fail)return false;coins+=n;return true},rewardCelebration:()=>{}});
+ ctx.saveMissions=n=>{ctx.missionState=n;return true};
+ vm.runInContext(script.slice(p,q),ctx);
+ const first=ctx.monsterQuestPanel(a),second=ctx.monsterQuestPanel(b);
+ assert.equal(first.children[2].disabled,false);
+ assert.equal(first.children[6].disabled,true);
+ first.children[6].click();assert.equal(coins,0);
+ first.children[2].click();first.children[2].click();assert.equal(coins,25);
+ second.children[2].click();assert.equal(coins,50);
+ fail=true;first.children[4].click();assert.equal(coins,50);assert.equal(ctx.missionState.achievements.length,2);
+ fail=false;first.children[4].click();assert.equal(coins,75);
+ assert.equal(ctx.monsterQuestPanel(a).children[2].textContent,"CLAIMED");
+ assert.equal(ctx.missionState.achievements.length,3);
+});
