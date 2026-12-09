@@ -1550,11 +1550,41 @@ document.addEventListener("DOMContentLoaded", () => {
       panel.append(card);
     });
   }
+  function habitatLevel(type){const n=expansion.habitats?.[type];return Number.isInteger(n)&&n>=1&&n<=5?n:1;}
+  function habitatCost(level){return [5,10,20,40][level-1]||0;}
+  function renderHabitats(root){
+    let panel=root.querySelector("#habitatPanel");
+    if(!panel){panel=document.createElement("section");panel.id="habitatPanel";root.appendChild(panel);}
+    panel.replaceChildren();
+    const heading=document.createElement("h2");heading.textContent="ELEMENTAL SANCTUARIES";panel.append(heading);
+    const intro=document.createElement("p");intro.textContent="Rare Crystals: "+inventory.crystal+" • Collect matching monsters and scan for upgrade materials.";panel.append(intro);
+    for(const [type,label] of [["fire","Fire Sanctuary"],["water","Water Sanctuary"],["earth","Earth Sanctuary"],["electric","Electric Sanctuary"]]){
+      const residents=collection.filter(m=>getBattleType(m)===type),level=habitatLevel(type),cost=habitatCost(level);
+      const card=document.createElement("article");card.className="adventure-card type-"+type;
+      const title=document.createElement("h3");title.textContent=label+" • Level "+level+"/5";
+      const info=document.createElement("p");info.textContent=residents.length+" matching monsters • "+(level===5?"Fully upgraded":"Next level: "+cost+" Rare Crystals and "+(level*3)+" matching monsters");
+      const roster=document.createElement("p");roster.textContent=residents.slice(0,6).map(m=>m.nickname||m.name).join(" • ")+(residents.length>6?" • +"+(residents.length-6)+" more":"");
+      const button=document.createElement("button");button.textContent=level===5?"MAX LEVEL":"UPGRADE SANCTUARY";button.disabled=level===5||residents.length<level*3||inventory.crystal<cost||!inventoryWritable||!expansionWritable;
+      button.onclick=()=>{
+        if(habitatLevel(type)!==level||level>=5||!inventoryWritable||!expansionWritable||inventory.crystal<cost||collection.filter(m=>getBattleType(m)===type).length<level*3)return;
+        if(!confirm("Upgrade "+label+" for "+cost+" Rare Crystals?"))return;
+        const before=inventory.crystal;
+        try{gameStorage.setItem(inventoryKey,JSON.stringify({...inventory,crystal:before-cost}));}catch(e){alert("Upgrade could not be saved.");return;}
+        inventory.crystal=before-cost;
+        if(!saveExpansion({...expansion,habitats:{...expansion.habitats,[type]:level+1}})){
+          try{gameStorage.setItem(inventoryKey,JSON.stringify({...inventory,crystal:before}));inventory.crystal=before;}catch(e){inventoryWritable=false;alert("Crystal refund failed. Keep your backup.");}
+        }else rewardCelebration("SANCTUARY UPGRADED!",label+" • Level "+(level+1),2,"✦");
+        renderHabitats(root);
+      };
+      card.append(title,info,roster,button);panel.append(card);
+    }
+  }
   function renderAdventure() {
     const root = document.getElementById("adventureSection");
     if (!root) return;
     renderChampionship();
     renderExpeditions(root);
+    renderHabitats(root);
     let tower=root.querySelector("#towerPanel");
     if(!tower){tower=document.createElement("article");tower.id="towerPanel";tower.className="adventure-card";root.appendChild(tower);}
     tower.replaceChildren();
@@ -3607,6 +3637,7 @@ restoreInput.addEventListener("change", async () => {
     const ms=read(missionKey,null);
     if(ms&&((ms.scanStreak!==undefined&&!nat(ms.scanStreak))||(ms.bestScanStreak!==undefined&&!nat(ms.bestScanStreak))||(ms.streakDay!==undefined&&(typeof ms.streakDay!=="string"||!/^\\d{4}-\\d{2}-\\d{2}$/.test(ms.streakDay)))))throw Error("Invalid streak data");
     if(!obj(inv)||Object.entries(inv).some(([k,v])=>!itemIDs.includes(k)||!nat(v)||v>9999)||!strings(ledger)||ledger.length>50000||ledger.some(c=>!/^\d{13}$/.test(c))||!strings(read(bestiaryKey,[]))||read(bestiaryKey,[]).some(n=>!knownForms.has(n))||!Array.isArray(read(bossMedalsKey,[]))||read(bossMedalsKey,[]).some(n=>!Number.isInteger(n)||n<0||n>=regions.length)||new Set(read(bossMedalsKey,[])).size!==read(bossMedalsKey,[]).length||!nat(read(regionProgressKey,0))||read(regionProgressKey,0)>4||!nat(read(championshipKey,0))||!nat(read(economyKey,0))||!obj(ex)||!["claims","equipped","eggs","skins"].every(k=>obj(ex[k]))||Object.values(ex.claims).some(r=>!obj(r)||!["equipment","essence","egg","secret","fragment","key","skin"].includes(r.kind)||(r.kind==="equipment"&&(!Object.hasOwn(gearNames,r.gear)||!nat(r.tier)||r.tier>4))||(["essence","secret","skin"].includes(r.kind)&&!families.some(f=>f.id===r.family))||(r.kind==="egg"&&!nat(r.baseline))||(["fragment","key"].includes(r.kind)&&(!nat(r.element)||r.element>3))||(r.kind==="skin"&&(!nat(r.variant)||r.variant>2)))||(ms!==null&&(!obj(ms)||!/^\d{4}-\d{2}-\d{2}$/.test(ms.day)||!["scans","wins","evolutions","lifetimeWins"].every(k=>nat(ms[k]))||!strings(ms.claimed)||!strings(ms.achievements))))throw Error("Invalid progress data");
+    if(ex.habitats!==undefined&&(!obj(ex.habitats)||Object.entries(ex.habitats).some(([k,v])=>!["fire","water","earth","electric"].includes(k)||!nat(v)||v<1||v>5)))throw Error("Invalid sanctuary levels");
     if(ex.towerBest!==undefined&&!nat(ex.towerBest))throw Error("Invalid tower record");
     const owned=new Map(restoredCollection.map(m=>[m.barcode,m]));
     if(ex.profile!==undefined&&(!obj(ex.profile)||typeof ex.profile.name!=="string"||!ex.profile.name.trim()||ex.profile.name.length>24||typeof ex.profile.favourite!=="string"||(ex.profile.favourite!==""&&!owned.has(ex.profile.favourite))))throw Error("Invalid hunter profile");
