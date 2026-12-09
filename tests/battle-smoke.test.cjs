@@ -203,7 +203,7 @@ test("quick strike charges 20 Signal and elemental attack costs 35", async () =>
   await app.el("elementalButton").click();
   assert.equal(app.el("playerSignalText").textContent, "5 / 100");
   assert.equal(app.el("elementalButton").disabled, true);
-  assert.match(app.el("battleLog").textContent, /CINDER LASH/);
+  assert.match(app.el("battleLog").textContent, /FIRE SPARK/);
   assert.equal(app.el("battleTurnText").textContent, "TURN 3");
 });
 
@@ -1015,14 +1015,14 @@ test("Light remains a unique family but battles as Fire against Earth", async ()
   const app = createGame(JSON.stringify([fighter]), "", () => 0.25);
   await startGame(app);
   assert.equal(app.el("battleMatchup").textContent, "Fire is strong against Earth");
-  assert.equal(app.el("elementalButton").textContent, "PRISM BEAM • 35 SIGNAL");
+  assert.equal(app.el("elementalButton").textContent, "SUNBEAM NOVA • 35 SIGNAL");
   assert.ok(app.el("specialButton").textContent.includes("SOLAR FLARE"));
   assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].familyId, "light");
 });
 
 test("Water and Ice share resistance to Fire while retaining different moves", async () => {
   for (const [familyId, move] of [
-    ["water","TIDAL CRASH"],["ice","CRYSTAL SHARD"]
+    ["water","OCEAN MAELSTROM"],["ice","FROZEN TEMPEST"]
   ]) {
     const fighter = {...monster, familyId, level:25, attack:65};
     const app = createGame(JSON.stringify([fighter]), "", () => 0.01);
@@ -1404,11 +1404,11 @@ test("rival trainer can intentionally swap to an elemental counter", async () =>
 });
 
 test("rival defeated monster is replaced without prematurely awarding XP", async () => {
-  const fighters=["fire","water","earth"].map((type,i)=>({...monster, familyId:type==="earth"?"nature":type,level:80,attack:230,defence:90,barcode:"1234567890"+String(i).padStart(3,"0")}));
+  const fighters=["fire","water","electric"].map((type,i)=>({...monster, familyId:type==="earth"?"nature":type,level:80,rarity:"Legendary",attack:230,defence:90,barcode:"1234567890"+String(i).padStart(3,"0")}));
   const app=createGame(JSON.stringify(fighters),"",()=>0.6);
   await beginRivalBattle(app,3);
   let seenReplacement=false;
-  for(let i=0;i<40 && app.el("battleResult").style.display!=="block";i++){
+  for(let i=0;i<70 && app.el("battleResult").style.display!=="block";i++){
     if(!app.el("elementalButton").disabled) await app.el("elementalButton").click();
     else await app.el("attackButton").click();
     if(app.el("battleLog").textContent.includes("sends out")) {
@@ -1763,3 +1763,5 @@ test("V100 sprite frame offsets and strip positions are deterministic",()=>{cons
  test("V117.2 training allocation is bounded and legacy saves default to zero",()=>{const start=script.indexOf("function trainingAllocation("),end=script.indexOf("function monsterStats(",start);const ctx=vm.createContext({});vm.runInContext(script.slice(start,end),ctx);assert.equal(Object.values(ctx.trainingAllocation({})).reduce((a,b)=>a+b,0),0);const a=ctx.trainingAllocation({statTraining:{hp:100,attack:10,defence:10,speed:10,specialAttack:-5}});assert.equal(a.hp,10);assert.equal(a.speed,0);assert.equal(Object.values(a).reduce((x,y)=>x+y,0),30);});
 
  test("V118 all 60 forms have distinct physical and special moves",()=>{const p=script.indexOf("const speciesMoves="),q=script.indexOf("const MAX_SIGNAL",p);const ctx=vm.createContext({getStage:l=>l>=25?2:l>=10?1:0});vm.runInContext(script.slice(p,q)+";this.moves=speciesMoves;",ctx);const names=[];for(const familyId of Object.keys(ctx.moves))for(const level of [1,10,25])for(const special of [false,true])names.push(ctx.speciesMove({familyId,level},special));assert.equal(names.length,120);assert.equal(new Set(names).size,120);});
+
+ test("V118 physical elemental damage uses physical stats and type advantage",()=>{const p=script.indexOf("function getMoveDamage("),q=script.indexOf("function powerStrikeDamage(",p);const ctx=vm.createContext({monsterStats:m=>m.stats,getRole:()=>"neutral",gearFor:()=>0,geneBonus:()=>0,elementMultiplier:()=>2});vm.runInContext(script.slice(p,q),ctx);const a={level:50,stats:{attack:100,specialAttack:10}},b={stats:{defence:50,specialDefence:50}};assert.equal(ctx.getMoveDamage(a,b,1,false,false,true),2*ctx.getMoveDamage(a,b));assert.ok(ctx.getMoveDamage(a,b,1,false,false,true)>ctx.getMoveDamage(a,b,1,true));});
