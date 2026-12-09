@@ -3305,6 +3305,16 @@ function endPlayerTurn(actionMessage, skipCounterattack = false) {
   updateBattleSignals();
 }
 
+// V123: estimate actual damage using the same cap and guard rules as combat.
+function enemyProjectedDamage(raw,maxHP,guard=false,shield=false,breaker=false){
+  const capped=Math.min(Math.ceil(maxHP*.34),Math.max(1,Math.round(raw*1.10)));
+  return guard?Math.max(1,Math.ceil(capped*(shield?(breaker?.55:.25):(breaker?.8:.5)))):capped;
+}
+function enemyPrefersElemental(normal,elemental,hp,conditionValue=0){
+  if(normal>=hp)return false;
+  if(elemental>=hp)return true;
+  return elemental+conditionValue>normal*1.15;
+}
 function enemyAttack(previousAction = "") {
   if (!currentBattle || battleFinished || currentBattle.enemyHP <= 0) return;
 
@@ -3313,9 +3323,15 @@ function enemyAttack(previousAction = "") {
   if(condition.skip){battleLog.textContent=previousAction;updateBattleSignals();return;}
   const enemy = currentBattle.enemy;
   const player = currentBattle.player;
+  const projected=(raw,breaker=false)=>enemyProjectedDamage(raw,currentBattle.playerMaxHP,playerIsDefending,shieldCapsuleActive,breaker);
+  const normalDamage = standardMoveDamage(enemy,player);
+  const elementalDamage = standardMoveDamage(enemy,player,true);
+  const normalLethal=projected(normalDamage)>=currentBattle.playerHP;
+  const elementalLethal=currentBattle.enemySignal>=ELEMENTAL_COST&&!playerIsDefending&&projected(elementalDamage)>=currentBattle.playerHP;
+  const finishingHit=normalLethal||elementalLethal;
   // Rival trainers sometimes sacrifice their counterattack to swap
   // into a fresh teammate that counters the player's current type.
-  if (currentBattle.rivalSquad && currentBattle.turn > 1 &&
+  if (!finishingHit && currentBattle.rivalSquad && currentBattle.turn > 1 &&
       !currentBattle.rivalSquad[currentBattle.activeRivalIndex].boss) {
     const candidate = rivalSwitchCandidate();
     if (candidate >= 0 && Math.random() < 0.65) {
@@ -3328,8 +3344,6 @@ function enemyAttack(previousAction = "") {
     }
   }
 
-  const normalDamage = standardMoveDamage(enemy,player);
-  const elementalDamage = standardMoveDamage(enemy,player,true);
   const bossMember = currentBattle.rivalSquad &&
     currentBattle.rivalSquad[currentBattle.activeRivalIndex];
   const bossAwakened = bossMember && bossMember.boss && bossMember.awakened;
@@ -3344,7 +3358,7 @@ function enemyAttack(previousAction = "") {
   const role=getRole(enemy);
   const roleReady=currentBattle.enemySignal>=40 &&
     currentBattle.turn-(currentBattle.lastEnemyRoleTurn||-3)>=3;
-  const lethal=normalDamage>=currentBattle.playerHP && !playerIsDefending;
+  const lethal=finishingHit;
   if(roleReady&&!lethal&&!bossAwakened&&!canBreakGuard){
     let roleMessage="";
     if(role==="tank"&&aboutToBeHit&&!currentBattle.enemyGuard&&currentBattle.enemyHP<currentBattle.enemyMaxHP*0.7){
@@ -3376,7 +3390,7 @@ function enemyAttack(previousAction = "") {
   const shouldGuard = currentBattle.turn > 1 &&
     currentBattle.enemyHP < currentBattle.enemyMaxHP * 0.47 &&
     aboutToBeHit && !currentBattle.enemyGuard &&
-    currentBattle.playerHP > normalDamage &&
+    !finishingHit &&
     Math.random() < 0.25;
 
   if (shouldGuard) {
@@ -3395,7 +3409,19 @@ function enemyAttack(previousAction = "") {
   let breakingGuard = false;
   let secondaryMove=false;
 
-  if (bossAwakened && currentBattle.enemySignal >= ELEMENTAL_COST &&
+  const effect=moveConditions[enemy.familyId];
+  const effectAvailable=effect==="life drain"?currentBattle.enemyHP<currentBattle.enemyMaxHP*.85:!combatCondition(player);
+  const effectValue=effectAvailable&&effect?currentBattle.playerMaxHP*.025:0;
+  if(normalLethal&&!bossAwakened){
+    damage=normalDamage;
+    gainSignal("enemy",25);
+    action=enemy.name+" uses "+speciesMove(enemy)+" for ";
+  } else if(elementalLethal&&!bossAwakened){
+    currentBattle.enemySignal-=ELEMENTAL_COST;
+    damage=elementalDamage;
+    secondaryMove=true;
+    action=enemy.name+" uses "+speciesMove(enemy,true)+" for ";
+  } else if (bossAwakened && currentBattle.enemySignal >= ELEMENTAL_COST &&
       !playerIsDefending) {
     currentBattle.enemySignal -= ELEMENTAL_COST;
     damage = getMoveDamage(enemy, player, 1.5, true);
@@ -3420,7 +3446,7 @@ function enemyAttack(previousAction = "") {
     damage=powerStrikeDamage(enemy,player);
     action=enemy.name+" uses POWER STRIKE for ";
   } else if (canUseElemental && !playerIsDefending &&
-      (elementalDamage > normalDamage * 1.1 || Math.random() < 0.65)) {
+      enemyPrefersElemental(projected(normalDamage),projected(elementalDamage),currentBattle.playerHP,effectValue)) {
     currentBattle.enemySignal -= ELEMENTAL_COST;
     damage = elementalDamage;
     secondaryMove=true;
