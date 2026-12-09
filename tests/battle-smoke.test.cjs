@@ -2040,3 +2040,25 @@ test("V128.4.1 active role abilities respect costs, healing caps and living alli
  if(role==="disruptor"){assert.equal(battle.enemySignal,0);assert.equal(damage,17);}
  }
 });
+
+test("V130.1 weekly missions roll over Monday and preserve daily and lifetime progress",()=>{
+ const p=script.indexOf("function missionWeek("),q=script.indexOf("function hunterRank(",p);
+ assert.ok(p>=0&&q>p);
+ let today="2026-12-13";
+ const ctx=vm.createContext({missionDate:()=>today,refreshMissionDay:()=>{},missionState:{scans:0,wins:0,evolutions:0,lifetimeWins:7,achievements:["old"]},seasonProgress:(s,month)=>s.season||{month,scans:0,wins:0,evolutions:0}});
+ ctx.saveMissions=next=>{ctx.missionState=next;return true;};
+ vm.runInContext(script.slice(p,q),ctx);
+ assert.equal(ctx.missionWeek(today),"2026-12-07");
+ assert.equal(ctx.missionWeek("2027-01-01"),"2026-12-28");
+ ctx.missionEvent("wins");ctx.missionEvent("evolutions");
+ assert.equal(ctx.missionState.weekly.wins,1);
+ assert.equal(ctx.missionState.weekly.evolutions,1);
+ today="2026-12-14";
+ ctx.missionEvent("wins");
+ assert.equal(ctx.missionState.weekly.week,today);
+ assert.equal(ctx.missionState.weekly.wins,1);
+ assert.equal(ctx.missionState.weekly.evolutions,0);
+ assert.equal(ctx.missionState.lifetimeWins,9);
+ assert.equal(ctx.missionState.season.wins,2);
+ assert.equal(ctx.missionState.achievements[0],"old");
+});
