@@ -1496,3 +1496,22 @@ button:not(:disabled):active{transform:scale(.97);filter:brightness(1.15)}
 #adventureSection .region-current{border-color:var(--glow);box-shadow:0 5px 0 #081321,0 0 16px #67e8f933}
 #adventureSection .region-locked .region-terrain{filter:saturate(.25);opacity:.7}
 #adventureSection .region-cleared .region-terrain{box-shadow:inset 0 0 0 2px #4ade80,inset 0 0 35px #0008}
+
+/* V84: bounded elemental atmosphere; no extra DOM or asset requests. */
+.battle-stage-3d #playerBattleMonster,.battle-stage-3d #enemyBattleMonster{--ambient:#94a3b8}
+.battle-stage-3d [data-element="fire"]{--ambient:#fb923c!important}
+.battle-stage-3d [data-element="water"]{--ambient:#38bdf8!important}
+.battle-stage-3d [data-element="earth"]{--ambient:#a3e635!important}
+.battle-stage-3d [data-element="electric"]{--ambient:#fde047!important}
+.battle-stage-3d #playerBattleMonster::before,.battle-stage-3d #enemyBattleMonster::before{content:"";position:absolute;inset:0 0 30%;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 50% 80%,var(--ambient),transparent 65%);opacity:.18;animation:ambient-pulse-v84 4s ease-in-out infinite}
+.battle-stage-3d #enemyBattleMonster::before{animation-delay:-2s}
+#adventureSection .region-terrain::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 18% 68%,var(--glow) 0 1px,transparent 2px),radial-gradient(circle at 78% 38%,var(--glow) 0 2px,transparent 3px),radial-gradient(circle at 65% 76%,var(--glow) 0 1px,transparent 2px),radial-gradient(circle at 32% 24%,var(--glow) 0 1px,transparent 2px);opacity:.65;animation:ambient-drift-v84 5s ease-in-out infinite}
+#adventureSection .type-water .region-terrain::after{background:radial-gradient(circle at 18% 68%,transparent 0 3px,#7dd3fc99 4px 5px,transparent 6px),radial-gradient(circle at 78% 38%,transparent 0 5px,#7dd3fc88 6px 7px,transparent 8px),radial-gradient(circle at 65% 76%,transparent 0 2px,#7dd3fc99 3px 4px,transparent 5px)}
+#adventureSection .type-earth .region-terrain::after{background:radial-gradient(ellipse at 18% 68%,#a3e635aa 0 3px,transparent 4px),radial-gradient(ellipse at 78% 38%,#84cc16aa 0 4px,transparent 5px),radial-gradient(ellipse at 65% 76%,#bef264aa 0 2px,transparent 3px)}
+#adventureSection .type-electric .region-terrain::after{animation:ambient-spark-v84 3.5s ease-in-out infinite}
+#adventureSection .region-locked .region-terrain::after{animation:none;opacity:.15}
+#collectionList .rarity-legendary>.creature-artwork,#collectionList .rarity-mythical>.creature-artwork{box-shadow:inset 0 0 22px #fbbf2444,inset 0 0 0 1px var(--rarity),0 0 8px #fbbf2422}
+@keyframes ambient-pulse-v84{0%,100%{opacity:.14}50%{opacity:.28}}
+@keyframes ambient-drift-v84{0%,100%{transform:translateY(3px);opacity:.35}50%{transform:translateY(-9px);opacity:.8}}
+@keyframes ambient-spark-v84{0%,100%{opacity:.25}40%,65%{opacity:.8}50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){.battle-stage-3d #playerBattleMonster::before,.battle-stage-3d #enemyBattleMonster::before,#adventureSection .region-terrain::after{animation:none!important}}
