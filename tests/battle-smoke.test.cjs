@@ -1875,3 +1875,28 @@ test("V127.3 controlled level and rarity progression",async()=>{
  }
  console.log("V127.3 PROGRESSION "+JSON.stringify(rows));assert.equal(rows.reduce((n,r)=>n+r.timeouts,0),0);assert.equal(rows.reduce((n,r)=>n+r.wins+r.losses,0),240);
 });
+
+test("V127.4 secondary effect proc rates and action costs",()=>{
+ const p=script.indexOf("const moveConditions="),q=script.indexOf("function playerConditionAllowsAction",p);
+ const rows=[];
+ for(const [family,kind,probability] of [["fire","burn",.25],["venom","poison",.25],["electric","paralysis",.20],["ice","freeze",.10],["stone","armour break",.25],["wind","disruption",.25],["water","life drain",.30]]){
+ let seed=1274,procs=0,hpLost=0,hpHealed=0,skips=0;
+ const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ const player={familyId:family,name:"Player"},enemy={familyId:"fire",name:"Enemy"};
+ const battle={player,enemy,playerHP:50,playerMaxHP:100,enemyHP:100,enemyMaxHP:100,turn:0};
+ const ctx=vm.createContext({currentBattle:battle,Math:Object.assign(Object.create(Math),{random}),updateBattleHealth(){}});
+ vm.runInContext(script.slice(p,q),ctx);
+ for(let i=0;i<1000;i++){battle.conditions=new Map();battle.playerHP=50;battle.enemyHP=100;battle.turn=0;
+ if(ctx.inflictMoveCondition("player",20))procs++;
+ for(let turn=1;turn<=4;turn++){battle.turn=turn;if(ctx.conditionTurn("enemy").skip)skips++;}
+ hpLost+=100-battle.enemyHP;hpHealed+=battle.playerHP-50;
+ }
+ assert.ok(Math.abs(procs/1000-probability)<.05,kind+" proc rate");
+ if(kind==="burn")assert.equal(hpLost,procs*12);
+ if(kind==="poison")assert.equal(hpLost,procs*18);
+ if(kind==="freeze")assert.equal(skips,procs);
+ if(kind==="life drain")assert.equal(hpHealed,procs*5);
+ rows.push({kind,procs,hpLost,hpHealed,skips});
+ }
+ console.log("V127.4 CONDITIONS "+JSON.stringify(rows));
+});
