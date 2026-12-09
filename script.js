@@ -2946,14 +2946,14 @@ function elementMultiplier(attackerFamily, defenderFamily) {
   return 1;
 }
 
-function getMoveDamage(attacker, defender, power = 1, typed = false, breaker = false, elemental = typed) {
+function getMoveDamage(attacker, defender, power = 1, typed = false, breaker = false, elemental = typed, conditions = typeof currentBattle === "undefined" ? null : currentBattle?.conditions) {
   const a=monsterStats(attacker),d=monsterStats(defender);
   const level=Math.max(1,Math.min(100,Number(attacker.level)||1));
   const offense=(typed?a.specialAttack:a.attack)*(getRole(attacker)==="attacker"?1.12:1)*(1+gearFor(attacker,"fang")+geneBonus(attacker,"Ferocious"));
   const resistance=(typed?d.specialDefence:d.defence)*(getRole(defender)==="tank"?1.12:1)*(1+gearFor(defender,"armour")+geneBonus(defender,"Resilient"));
   const affinity=elemental?elementMultiplier(attacker.familyId,defender.familyId):1;
-  const disruption=typed&&combatCondition(attacker)?.kind==="disruption"?.8:1;
-  const armour=!typed&&combatCondition(defender)?.kind==="armour break"?.8:1;
+  const disruption=typed&&conditions?.get(attacker)?.kind==="disruption"?.8:1;
+  const armour=!typed&&conditions?.get(defender)?.kind==="armour break"?.8:1;
   const damage=(2+level*.35)*power*offense*disruption/Math.max(1,resistance*armour*(breaker?.65:1));
   return Math.max(1,Math.round(damage*affinity*(1+(typed?gearFor(attacker,"charm"):0))));
 }
