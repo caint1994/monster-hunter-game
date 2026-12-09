@@ -1,5 +1,25 @@
 
 document.addEventListener("DOMContentLoaded", () => {
+  const testMode=new URLSearchParams(location.search).get("test")==="1";
+  const sandbox=new Map();
+  const gameStorage=testMode?{getItem:k=>sandbox.has(k)?sandbox.get(k):null,setItem:(k,v)=>sandbox.set(k,String(v)),removeItem:k=>sandbox.delete(k)}:window.localStorage;
+  if(testMode){
+    const put=(k,v)=>gameStorage.setItem(k,JSON.stringify(v));
+    const ids=["fire","water","nature","ice","mythfire","mythwater","mythearth","mythelectric"];
+    put("monsterCollection",ids.map((familyId,i)=>({barcode:"TEST-"+i,familyId,rarity:i>=4?"Mythical":"Legendary",level:55,xp:0,attack:133,defence:79})));
+    put("monsterInventory",{potion:20,battery:20,shield:20,training:20,crystal:20});
+    put("monsterHunterEconomy",10000);
+    put("monsterRegionProgress",4);put("monsterRegionBossMedals",[0,1,2,3]);
+    const claims={};
+    ["fang","armour","core","amulet","amplifier","orb","relic","charm"].forEach((gear,i)=>claims["TEST-GEAR-"+i]={kind:"equipment",gear,tier:4});
+    claims["TEST-BOSS"]={kind:"secret",family:"fire"};
+    claims["TEST-SKIN"]={kind:"skin",family:"fire",variant:0};
+    put("monsterDiscoveryExpansion",{claims,equipped:{},eggs:{},skins:{}});
+    document.getElementById("testBanner").hidden=false;
+    document.getElementById("backupCollectionButton").disabled=true;
+    document.getElementById("restoreCollectionButton").disabled=true;
+  }
+
     window.showSection = function(sectionId) {
     const sections = [
       "scannerSection",
@@ -349,7 +369,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let championshipWritable = true;
   const championshipKey = "monsterChampionshipWins";
   try {
-    const raw = localStorage.getItem(championshipKey);
+    const raw = gameStorage.getItem(championshipKey);
     if (raw !== null) {
       const n = JSON.parse(raw);
       if (!Number.isSafeInteger(n) || n < 0) throw Error("Invalid championship wins");
@@ -377,7 +397,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const bossMedals = new Set();
   let bossMedalsWritable = true;
   try {
-    const stored = localStorage.getItem(bossMedalsKey);
+    const stored = gameStorage.getItem(bossMedalsKey);
     if (stored !== null) {
       const parsed = JSON.parse(stored);
       if (!Array.isArray(parsed) || parsed.length > regions.length ||
@@ -390,7 +410,7 @@ document.addEventListener("DOMContentLoaded", () => {
     bossMedalsWritable = false;
   }
   try {
-    const stored = localStorage.getItem(regionProgressKey);
+    const stored = gameStorage.getItem(regionProgressKey);
     if (stored !== null) {
       const value = JSON.parse(stored);
       if (!Number.isSafeInteger(value) || value < 0 || value > regions.length)
@@ -407,7 +427,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let battleFinished = false;
   // Load existing monsters without deleting saved data.
   try {
-    const saved = localStorage.getItem("monsterCollection");
+    const saved = gameStorage.getItem("monsterCollection");
     collection = saved ? JSON.parse(saved) : [];
 
     if (!Array.isArray(collection)) {
@@ -480,7 +500,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function saveCollection() {
     try {
-      localStorage.setItem(
+      gameStorage.setItem(
         "monsterCollection",
         JSON.stringify(collection)
       );
@@ -507,7 +527,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let inventoryWritable = true;
 
   try {
-    const rawInventory = localStorage.getItem(inventoryKey);
+    const rawInventory = gameStorage.getItem(inventoryKey);
     if (rawInventory !== null) {
       const parsed = JSON.parse(rawInventory);
       if (!parsed || Array.isArray(parsed) || typeof parsed !== "object" ||
@@ -517,7 +537,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       itemIDs.forEach(id => { inventory[id] = parsed[id] || 0; });
     }
-    const rawLedger = localStorage.getItem(rewardLedgerKey);
+    const rawLedger = gameStorage.getItem(rewardLedgerKey);
     if (rawLedger !== null) {
       const parsed = JSON.parse(rawLedger);
       if (!Array.isArray(parsed) ||
@@ -537,7 +557,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let hunterCoins = 0;
   let economyWritable = true;
   try {
-    const raw = localStorage.getItem(economyKey);
+    const raw = gameStorage.getItem(economyKey);
     if (raw !== null) {
       const value = JSON.parse(raw);
       if (!Number.isSafeInteger(value) || value < 0) throw Error("Invalid coin balance");
@@ -547,7 +567,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function saveCoins(value) {
     if (!economyWritable || !Number.isSafeInteger(value) || value < 0) return false;
     try {
-      localStorage.setItem(economyKey, JSON.stringify(value));
+      gameStorage.setItem(economyKey, JSON.stringify(value));
       hunterCoins = value;
       document.querySelectorAll(".hunter-balance").forEach(el => el.textContent = hunterCoins + " HC");
       return true;
@@ -562,7 +582,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let missionState = {day:missionDate(), scans:0, wins:0, evolutions:0, claimed:[], lifetimeWins:0, achievements:[]};
   let missionsWritable = true;
   try {
-    const raw = localStorage.getItem(missionKey);
+    const raw = gameStorage.getItem(missionKey);
     if (raw !== null) {
       const v = JSON.parse(raw);
       if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v.day) ||
@@ -573,7 +593,7 @@ document.addEventListener("DOMContentLoaded", () => {
   } catch(error) { missionsWritable = false; }
   function saveMissions(next) {
     if (!missionsWritable) return false;
-    try { localStorage.setItem(missionKey,JSON.stringify(next)); missionState=next; return true; }
+    try { gameStorage.setItem(missionKey,JSON.stringify(next)); missionState=next; return true; }
     catch(error) { missionsWritable=false; return false; }
   }
   function refreshMissionDay() {
@@ -643,7 +663,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const before = hunterCoins;
         if (!saveCoins(before - price)) { renderMarketplace("Purchase failed: balance unavailable."); return; }
         try {
-          localStorage.setItem(inventoryKey, JSON.stringify({...inventory, [id]: inventory[id] + 1}));
+          gameStorage.setItem(inventoryKey, JSON.stringify({...inventory, [id]: inventory[id] + 1}));
           inventory[id]++;
           renderMarketplace(item.name + " purchased!");
         } catch (error) {
@@ -667,8 +687,8 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       // Save reward contents first, then mark the barcode claimed. If the
       // ledger write fails, revert inventory so the claim can be retried.
-      localStorage.setItem(inventoryKey, JSON.stringify(future));
-      localStorage.setItem(rewardLedgerKey, JSON.stringify([...rewardLedger, code]));
+      gameStorage.setItem(inventoryKey, JSON.stringify(future));
+      gameStorage.setItem(rewardLedgerKey, JSON.stringify([...rewardLedger, code]));
       Object.assign(inventory, future);
       rewardLedger.add(code);
       earnCoins(10);
@@ -676,7 +696,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return true;
     } catch (error) {
       console.error("Could not save discovery reward:", error);
-      try { localStorage.setItem(inventoryKey, JSON.stringify(inventory)); }
+      try { gameStorage.setItem(inventoryKey, JSON.stringify(inventory)); }
       catch (rollbackError) { console.error(rollbackError); }
       return false;
     }
@@ -686,7 +706,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!inventoryWritable || !itemCatalog[id] || inventory[id] <= 0) return false;
     const future = {...inventory, [id]: inventory[id] - 1};
     try {
-      localStorage.setItem(inventoryKey, JSON.stringify(future));
+      gameStorage.setItem(inventoryKey, JSON.stringify(future));
       inventory[id]--;
       return true;
     } catch (error) {
@@ -722,12 +742,12 @@ document.addEventListener("DOMContentLoaded", () => {
   let expansion={claims:{},equipped:{},eggs:{},skins:{}};
   let expansionWritable=true;
   try{
-    const raw=localStorage.getItem(expansionKey);
+    const raw=gameStorage.getItem(expansionKey);
     if(raw!==null){const parsed=JSON.parse(raw);if(!parsed||!parsed.claims||!parsed.equipped||!parsed.eggs||!parsed.skins)throw Error("Invalid expansion save");expansion=parsed;}
   }catch(e){expansionWritable=false;console.error(e);}
   function saveExpansion(next){
     if(!expansionWritable)return false;
-    try{localStorage.setItem(expansionKey,JSON.stringify(next));expansion=next;return true;}catch(e){console.error(e);return false;}
+    try{gameStorage.setItem(expansionKey,JSON.stringify(next));expansion=next;return true;}catch(e){console.error(e);return false;}
   }
   function geneticTrait(monster){
     if(!monster||!/^\d{13}$|^EGG-\d{13}$/.test(monster.barcode||""))return null;
@@ -779,7 +799,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if(count<50||collection.some(m=>m.barcode===code))return;
         const m={barcode:code,familyId:f.id,rarity:"Mythical",level:1,xp:0,attack:25,defence:25};
         updateMonsterForm(m);
-        try{localStorage.setItem("monsterCollection",JSON.stringify([...collection,m]));}catch(e){alert("Unable to save mythical creature.");return;}
+        try{gameStorage.setItem("monsterCollection",JSON.stringify([...collection,m]));}catch(e){alert("Unable to save mythical creature.");return;}
         collection.push(m);rememberBestiaryProgress();renderCollection();renderExpansionInventory();
       };
       card.append(label,progress,unlock);root.append(card);
@@ -843,7 +863,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const hash=rewardHash(code+"hatch"),family=ordinaryFamilies[hash%ordinaryFamilies.length];
         const roll=Math.floor(hash/100)%100,rarity=roll<60?"Rare":roll<90?"Epic":"Legendary";
         const m={barcode:id,familyId:family.id,rarity,level:1,xp:0,attack:20,defence:20};updateMonsterForm(m);
-        try{localStorage.setItem("monsterCollection",JSON.stringify([...collection,m]));}catch(e){alert("Unable to save hatch.");return;}
+        try{gameStorage.setItem("monsterCollection",JSON.stringify([...collection,m]));}catch(e){alert("Unable to save hatch.");return;}
         collection.push(m);rememberBestiaryProgress();renderCollection();renderExpansionInventory();
       };
       card.append(label,bar,hatch);root.append(card);
@@ -892,7 +912,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function claimEncounterBarcode(barcode) {
     if (!inventoryWritable || !expansionWritable || barcodeClaimed(barcode)) return false;
     try {
-      localStorage.setItem(rewardLedgerKey,
+      gameStorage.setItem(rewardLedgerKey,
         JSON.stringify([...rewardLedger, barcode]));
       rewardLedger.add(barcode);
       missionEvent("scans");
@@ -1290,7 +1310,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!bossMedalsWritable || bossMedals.has(index)) return false;
     try {
       const next = [...bossMedals, index].sort((a,b) => a-b);
-      localStorage.setItem(bossMedalsKey, JSON.stringify(next));
+      gameStorage.setItem(bossMedalsKey, JSON.stringify(next));
       bossMedals.add(index);
       return true;
     } catch (error) {
@@ -1329,7 +1349,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // challenges are welcome, but cannot farm new region unlocks.
     if (!regionWritable || regionIndex !== regionClears) return;
     try {
-      localStorage.setItem(regionProgressKey, JSON.stringify(regionClears + 1));
+      gameStorage.setItem(regionProgressKey, JSON.stringify(regionClears + 1));
       regionClears++;
     } catch (error) {
       regionWritable = false;
@@ -1433,7 +1453,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let bestiaryWritable = true;
 
   try {
-    const rawBestiary = localStorage.getItem(bestiaryKey);
+    const rawBestiary = gameStorage.getItem(bestiaryKey);
     if (rawBestiary !== null) {
       const names = JSON.parse(rawBestiary);
       if (!Array.isArray(names) ||
@@ -1466,7 +1486,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (seen.size === bestiarySeen.size &&
         [...seen].every(name => bestiarySeen.has(name))) return;
     try {
-      localStorage.setItem(bestiaryKey, JSON.stringify([...seen]));
+      gameStorage.setItem(bestiaryKey, JSON.stringify([...seen]));
       bestiarySeen = seen;
     } catch (error) {
       console.warn("Bestiary progress could not be saved:", error);
@@ -2787,7 +2807,7 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
     let regionMessage = "";
     if (currentBattle.championship) {
       try {
-        localStorage.setItem(championshipKey, JSON.stringify(championshipWins + 1));
+        gameStorage.setItem(championshipKey, JSON.stringify(championshipWins + 1));
         championshipWins++;
         regionMessage = "🏆 GRAND CHAMPION! Trophy earned. ";
       } catch (error) { championshipWritable = false; regionMessage = "Championship won, but trophy could not be saved. "; }
@@ -3077,7 +3097,8 @@ battleAgainButton.addEventListener("click", () => {
 const fullSaveKeys=["monsterCollection",bestiaryKey,inventoryKey,rewardLedgerKey,regionProgressKey,bossMedalsKey,championshipKey,economyKey,missionKey,expansionKey];
 document.getElementById("backupCollectionButton")
   .addEventListener("click", async () => {
-    const backupData = JSON.stringify({format:"monster-hunter",version:38,data:Object.fromEntries(fullSaveKeys.map(key=>[key,localStorage.getItem(key)]))},null,2);
+    if(testMode)return;
+    const backupData = JSON.stringify({format:"monster-hunter",version:38,data:Object.fromEntries(fullSaveKeys.map(key=>[key,gameStorage.getItem(key)]))},null,2);
 
     const file = new File(
       [backupData],
@@ -3115,10 +3136,12 @@ const restoreInput = document.getElementById(
 
 document.getElementById("restoreCollectionButton")
   .addEventListener("click", () => {
+    if(testMode)return;
     restoreInput.value = "";
     restoreInput.click();
   });
 restoreInput.addEventListener("change", async () => {
+  if(testMode)return;
   const file = restoreInput.files[0];
 
   if (!file) return;
@@ -3169,12 +3192,12 @@ restoreInput.addEventListener("change", async () => {
     const ms=read(missionKey,null);
     if(!obj(inv)||Object.entries(inv).some(([k,v])=>!itemIDs.includes(k)||!nat(v)||v>9999)||!strings(ledger)||ledger.length>50000||ledger.some(c=>!/^\d{13}$/.test(c))||!strings(read(bestiaryKey,[]))||!strings(read(bossMedalsKey,[]))||!nat(read(regionProgressKey,0))||read(regionProgressKey,0)>4||!nat(read(championshipKey,0))||!nat(read(economyKey,0))||!obj(ex)||!["claims","equipped","eggs","skins"].every(k=>obj(ex[k]))||Object.values(ex.claims).some(r=>!obj(r)||!["equipment","essence","egg","secret","fragment","key","skin"].includes(r.kind)||(r.kind==="equipment"&&(!Object.hasOwn(gearNames,r.gear)||!nat(r.tier)||r.tier>4))||(["essence","secret","skin"].includes(r.kind)&&!families.some(f=>f.id===r.family))||(r.kind==="egg"&&!nat(r.baseline))||(["fragment","key"].includes(r.kind)&&(!nat(r.element)||r.element>3))||(r.kind==="skin"&&(!nat(r.variant)||r.variant>2)))||(ms!==null&&(!obj(ms)||!/^\d{4}-\d{2}-\d{2}$/.test(ms.day)||!["scans","wins","evolutions","lifetimeWins"].every(k=>nat(ms[k]))||!strings(ms.claimed)||!strings(ms.achievements))))throw Error("Invalid progress data");
     if(!confirm("Restore full game progress? This replaces your current collection, inventory and progression."))return;
-    const previous=Object.fromEntries(fullSaveKeys.map(k=>[k,localStorage.getItem(k)]));
+    const previous=Object.fromEntries(fullSaveKeys.map(k=>[k,gameStorage.getItem(k)]));
     try{
-      localStorage.setItem("monsterFullSavePrevious",JSON.stringify(previous));
-      for(const k of fullSaveKeys){if(d[k]===null)localStorage.removeItem(k);else localStorage.setItem(k,d[k]);}
+      gameStorage.setItem("monsterFullSavePrevious",JSON.stringify(previous));
+      for(const k of fullSaveKeys){if(d[k]===null)gameStorage.removeItem(k);else gameStorage.setItem(k,d[k]);}
     }catch(e){
-      for(const k of fullSaveKeys){if(previous[k]===null)localStorage.removeItem(k);else localStorage.setItem(k,previous[k]);}
+      for(const k of fullSaveKeys){if(previous[k]===null)gameStorage.removeItem(k);else gameStorage.setItem(k,previous[k]);}
       throw e;
     }
     alert("Full game restored. Reloading.");location.reload();return;
@@ -3186,12 +3209,12 @@ restoreInput.addEventListener("change", async () => {
 
 if (!confirmed) return;
 
-localStorage.setItem(
+gameStorage.setItem(
   "monsterCollectionPrevious",
   JSON.stringify(collection)
 );
 
-localStorage.setItem(
+gameStorage.setItem(
   "monsterCollection",
   JSON.stringify(restoredCollection)
 );
@@ -3211,5 +3234,20 @@ alert("Collection restored successfully!");
     startButton.addEventListener("click", startScanner);
 stopButton.addEventListener("click", () => stopScanner());
 
+if(testMode){
+  const chooser=document.getElementById("testReward");
+  const kinds=["monster","item","material","equipment","fragment","key","essence","egg","secret","skin","encounter"];
+  kinds.forEach(kind=>{const o=document.createElement("option");o.value=kind;o.textContent=kind;chooser.append(o);});
+  document.getElementById("testDiscover").onclick=()=>{
+    const kind=chooser.value;
+    for(let i=0;i<100000;i++){
+      const p="99"+String(i).padStart(10,"0");
+      const sum=[...p].reduce((a,d,j)=>a+Number(d)*(j%2?3:1),0);
+      const code=p+((10-sum%10)%10);
+      if(!barcodeClaimed(code)&&rewardForBarcode(code).kind===kind){window.showSection("scannerSection");discoverMonster(code);return;}
+    }
+    statusText.textContent="No unused matching test barcode found.";
+  };
+}
 renderCollection();
 });
