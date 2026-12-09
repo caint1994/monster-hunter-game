@@ -858,12 +858,12 @@ test("Shield Capsule prevents more damage than ordinary Guard", async () => {
 
 
 const newFamilies = [
-  { id: "stone", forms: ["Pebblit","Cragroller","Monolithorn"], code: "5901234000044", move: "CRAG PUNCH", special: "Fortress Slam" },
-  { id: "wind", forms: ["Zephylet","Gustrel","Tempestalon"], code: "5901234000048", move: "GALE SLICER", special: "Cyclone Feint" },
-  { id: "light", forms: ["Glimoth","Prismwing","Sunweaver"], code: "5901234000024", move: "PRISM BEAM", special: "Solar Flare" },
-  { id: "metal", forms: ["Rivetick","Gearmantis","Steelarchon"], code: "5901234000007", move: "GEAR STRIKE", special: "Magnetic Break" },
-  { id: "venom", forms: ["Nibblisk","Venomcoil","Scorpionyx"], code: "5901234000028", move: "VENOM BARB", special: "Toxic Sting" },
-  { id: "cosmic", forms: ["Orblet","Nebuloom","Astralume"], code: "5901234000025", move: "NEBULA PULSE", special: "Starfall Shift" }
+  { id: "stone", forms: ["Pebblit","Cragroller","Monolithorn"], code: "9900000010157", move: "CRAG PUNCH", special: "Fortress Slam" },
+  { id: "wind", forms: ["Zephylet","Gustrel","Tempestalon"], code: "9900000010829", move: "GALE SLICER", special: "Cyclone Feint" },
+  { id: "light", forms: ["Glimoth","Prismwing","Sunweaver"], code: "9900000010393", move: "PRISM BEAM", special: "Solar Flare" },
+  { id: "metal", forms: ["Rivetick","Gearmantis","Steelarchon"], code: "9900000010331", move: "GEAR STRIKE", special: "Magnetic Break" },
+  { id: "venom", forms: ["Nibblisk","Venomcoil","Scorpionyx"], code: "9900000010140", move: "VENOM BARB", special: "Toxic Sting" },
+  { id: "cosmic", forms: ["Orblet","Nebuloom","Astralume"], code: "9900000010249", move: "NEBULA PULSE", special: "Starfall Shift" }
 ];
 
 test("all six new evolution families have unique baby, teen and adult artwork", () => {
@@ -1269,7 +1269,7 @@ test("wild enemy scans reveal an optional squad battle rather than a monster cla
   await scanFixture(app,"9900000000004");
   const panel=app.el("monsterPanel");
   assert.equal(panel.children[0].textContent,"⚔️ WILD ENEMY ENCOUNTER");
-  assert.match(panel.children[2].textContent,/Glimoth challenges you!/);
+  assert.match(panel.children[2].textContent,/Finbit challenges you!/);
   const fight=panel.children.find(x=>x.textContent==="⚔️ BATTLE WILD MONSTER");
   assert.ok(fight);
   assert.equal(fight.disabled,false);
@@ -1288,8 +1288,8 @@ test("accepting a wild battle records scan once and starts the chosen enemy", as
   const first=app.el("battleMonsterSelect").children[0];
   await first.children.find(x=>x.textContent==="SELECT MONSTER").click();
   await app.el("startBattleButton").click();
-  assert.match(app.el("enemyBattleMonster").children[1].textContent,/Glimoth|Prismwing/);
-  assert.match(app.el("battleLog").textContent,/against (Glimoth|Prismwing)/);
+  assert.match(app.el("enemyBattleMonster").children[1].textContent,/Finbit|Coralblade/);
+  assert.match(app.el("battleLog").textContent,/against (Finbit|Coralblade)/);
   assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp,4);
 });
 
@@ -1305,7 +1305,7 @@ test("repeated wild barcode cannot be fought twice for additional XP", async () 
 test("skipping wild encounters marks barcode claimed and awards nothing", async () => {
   const app=createGame();
   await scanFixture(app,"9900000000066");
-  assert.match(app.el("monsterPanel").children[2].textContent,/Shadowmote challenges you/);
+  assert.match(app.el("monsterPanel").children[2].textContent,/Rivetick challenges you/);
   await app.el("monsterPanel").children.find(x=>x.textContent==="LEAVE ENCOUNTER").click();
   assert.equal(app.el("monsterPanel").children[0].textContent,"BARCODE ALREADY CLAIMED");
   assert.deepEqual(JSON.parse(app.storage.get("monsterRewardBarcodes")),["9900000000066"]);
@@ -1452,7 +1452,7 @@ test("wild barcode fights remain one-enemy encounters even if rival mode was cho
   await app.el("startBattleButton").click();
   assert.equal(app.el("rivalRoster").hidden,true);
   assert.equal(app.el("rivalRoster").children.length,0);
-  assert.match(app.el("enemyBattleMonster").children[1].textContent,/Glimoth|Prismwing/);
+  assert.match(app.el("enemyBattleMonster").children[1].textContent,/Finbit|Coralblade/);
   assert.deepEqual(JSON.parse(app.storage.get("monsterRewardBarcodes")),["9900000000004"]);
 });
 
