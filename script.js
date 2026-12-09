@@ -855,7 +855,11 @@ document.addEventListener("DOMContentLoaded", () => {
   ];}
   function hunterAppearance(raw){return Object.fromEntries(Object.entries(hunterAppearanceOptions).map(([k,values])=>[k,values.includes(raw?.[k])?raw[k]:values[0]]));}
   function hunterAvatar(raw){
+    const selected=typeof hunterSelection!=="undefined"?hunterSelection:null;
+    const active=selected&&!raw?.previewAccessory?Object.values(selected).filter(id=>ownsPremiumCosmetic(id)):[];
     const a=hunterAppearance(raw),svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+    const outfits={"urban-outfit":"#303746","arctic-outfit":"#e0e4e9","celestial-outfit":"#7356a8"};
+    for(const id of active){if(outfits[id])a.outfit=outfits[id];if(id==="silver-hair")a.hair="#e2e5ef";}
     svg.setAttribute("viewBox","0 0 160 240");svg.setAttribute("width","160");svg.setAttribute("height","240");svg.setAttribute("role","img");svg.setAttribute("aria-label","Custom hunter character");
     const shape=(tag,attrs)=>{const n=document.createElementNS("http://www.w3.org/2000/svg",tag);Object.entries(attrs).forEach(([k,v])=>n.setAttribute(k,String(v)));svg.append(n);};
     const path=(d,fill)=>shape("path",{d,fill,stroke:"#253044","stroke-width":2,"stroke-linejoin":"round"});
@@ -885,13 +889,13 @@ document.addEventListener("DOMContentLoaded", () => {
     if(uniform==="Expedition Master") {path("M48 100 L58 96 L72 151 L62 151 Z","#b7a17b");path("M112 100 L102 96 L88 151 L98 151 Z","#b7a17b");path("M68 138 L92 138 L92 154 L68 154 Z","#82715a");}
     if(uniform==="Mythical Hunter") {path("M52 96 L65 92 L80 108 L95 92 L108 96 L100 118 L80 126 L60 118 Z","#c4b0f0");path("M80 119 L88 132 L80 145 L72 132 Z","#8ee8ed");}
     // Shop-only overlays are never part of saved hunter appearance.
-    const premium=raw?.previewAccessory;
-    if(premium==="hunter-cap")path("M43 34 Q43 5 80 5 Q117 5 117 34 L128 39 L48 39 Z",a.outfit);
-    if(premium==="explorer-pack"){path("M49 96 L58 96 L70 150 L61 150 Z","#9c7950");path("M111 96 L102 96 L90 150 L99 150 Z","#9c7950");}
-    if(premium==="elemental-gauntlets"){path("M25 143 L43 148 L39 163 L22 158 Z","#60b8dd");path("M117 148 L135 143 L138 158 L121 163 Z","#60b8dd");}
-    if(premium==="energy-visor")path("M49 46 L111 46 L108 64 L52 64 Z","#58b8d8");
-    if(premium==="gold-scanner"){path("M119 146 L139 146 L139 174 L119 174 Z","#d6a64c");shape("rect",{x:122,y:150,width:14,height:10,fill:"#76e2bf"});}
-    if(premium==="mythical-aura")shape("ellipse",{cx:80,cy:120,rx:72,ry:115,fill:"none",stroke:"#b49aff","stroke-width":3,opacity:.8});
+    const premiums=raw?.previewAccessory?[raw.previewAccessory]:active;
+    if(premiums.includes("hunter-cap"))path("M43 34 Q43 5 80 5 Q117 5 117 34 L128 39 L48 39 Z",a.outfit);
+    if(premiums.includes("explorer-pack")){path("M49 96 L58 96 L70 150 L61 150 Z","#9c7950");path("M111 96 L102 96 L90 150 L99 150 Z","#9c7950");}
+    if(premiums.includes("elemental-gauntlets")){path("M25 143 L43 148 L39 163 L22 158 Z","#60b8dd");path("M117 148 L135 143 L138 158 L121 163 Z","#60b8dd");}
+    if(premiums.includes("energy-visor"))path("M49 46 L111 46 L108 64 L52 64 Z","#58b8d8");
+    if(premiums.includes("gold-scanner")){path("M119 146 L139 146 L139 174 L119 174 Z","#d6a64c");shape("rect",{x:122,y:150,width:14,height:10,fill:"#76e2bf"});}
+    if(premiums.includes("mythical-aura"))shape("ellipse",{cx:80,cy:120,rx:72,ry:115,fill:"none",stroke:"#b49aff","stroke-width":3,opacity:.8});
     if(a.accessory==="scarf")path("M65 91 L95 91 L99 104 L85 106 L97 132 L86 135 L76 105 L63 103 Z","#e4a43b");
     if(a.accessory==="headband")path("M46 39 Q80 30 114 39 L114 46 Q80 37 46 46 Z",a.outfit);
     if(a.accessory==="scanner"){path("M119 146 L139 146 L139 174 L119 174 Z","#253044");shape("rect",{x:122,y:150,width:14,height:10,rx:2,fill:"#76e2bf"});}
@@ -915,6 +919,7 @@ document.addEventListener("DOMContentLoaded", () => {
     card.replaceChildren(avatar,name,rank);animateHunter(avatar,mood);
   }
   // Premium ownership is fail-closed until a verified purchase service exists.
+  var hunterSelection={},monsterSelections=new Map();
   function premiumEntitlements(){
     return Object.freeze([]);
   }
@@ -965,7 +970,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const ownershipNote=document.createElement("p");ownershipNote.textContent="Your purchased cosmetics will appear here when verified purchases become available. Previews never unlock items.";
     ownership.append(ownershipTitle,ownershipStatus,ownershipNote);
     // Session-only wardrobe selections until account-backed ownership is available.
-    let hunterSelection={},monsterSelections=new Map();
+    // Shared session selections survive navigation, but never grant ownership.
     const wardrobeItems=document.createElement("div");
     const renderWardrobe=()=>{
       wardrobeItems.replaceChildren();
@@ -1796,6 +1801,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const skin=expansion.claims[expansion.skins[monster.barcode]];
     if(skin&&skin.kind==="skin"&&skin.family===monster.familyId)wrapper.style.filter=["hue-rotate(100deg) saturate(1.4)","sepia(.65) saturate(1.8)","hue-rotate(220deg) saturate(.8) brightness(.85)"][skin.variant];
 
+    const premiumSkin=typeof monsterSelections!=="undefined"&&monsterSelections?.get(monster.barcode)?.monsterSkin;
+    if(premiumSkin&&ownsPremiumCosmetic(premiumSkin)&&premiumSkin.split("-")[0]===String(monster.element).toLowerCase())wrapper.style.filter={"aurora":"hue-rotate(100deg) saturate(1.4)","solar":"sepia(.65) saturate(1.8)","phantom":"hue-rotate(220deg) saturate(.8) brightness(.85)"}[premiumSkin.split("-")[1]];
     const fallback = document.createElement("div");
     fallback.style.fontSize = large ? "70px" : "38px";
     fallback.textContent = monster.emoji || "❔";
