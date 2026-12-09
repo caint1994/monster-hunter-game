@@ -146,7 +146,7 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
     setTimeout() {}
   };
 
-  const simulationScript=simulationOpponent?script.replace("function generateBattleOpponent(playerMonster) {","function generateBattleOpponent(playerMonster) { const opponent={...simulationOpponent};updateMonsterForm(opponent);return opponent;"):script;
+  const simulationScript=simulationOpponent?script.replace("function generateBattleOpponent(playerMonster) {","function generateBattleOpponent(playerMonster) { {const controlledOpponent={...simulationOpponent};updateMonsterForm(controlledOpponent);return controlledOpponent;}"):script;
   if(simulationOpponent)mock.simulationOpponent=simulationOpponent;
   vm.runInNewContext(simulationScript, mock, { filename: "script.js" });
   for (const callback of doc.listeners.DOMContentLoaded || []) callback();
