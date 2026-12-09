@@ -2062,6 +2062,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const heading=document.createElement("h2");heading.textContent="MONSTER EXPEDITIONS";panel.append(heading);
     const count=uniqueDiscoveryCount(),active=expeditionActive();
     const intro=document.createElement("p");intro.textContent=count+" unique discoveries • One expedition at a time. New barcode discoveries advance your expedition.";panel.append(intro);
+    const history=expansion.expeditionHistory||{};
+    const record=document.createElement("p");record.textContent="Lifetime expeditions: "+(history.total||0)+" • Specialised: "+(history.specialised||0);
     expeditionRoutes.forEach((route,index)=>{
       const card=document.createElement("article");card.className="inventory-card";
       const title=document.createElement("strong");title.textContent=route.name;card.append(title);
@@ -2079,7 +2081,9 @@ document.addEventListener("DOMContentLoaded", () => {
           const before=inventory[route.item];
           try{gameStorage.setItem(inventoryKey,JSON.stringify({...inventory,[route.item]:before+route.amount}));}catch(e){alert("Reward could not be saved.");return;}
           inventory[route.item]=before+route.amount;
-          if(!saveExpansion({...expansion,expedition:null})){
+          const history=expansion.expeditionHistory||{},routes=history.routes||{},monsters=history.monsters||{},rewards=history.rewards||{};
+          const expeditionHistory={total:(history.total||0)+1,specialised:(history.specialised||0)+(active.specialised===true?1:0),routes:{...routes,[active.route]:(routes[active.route]||0)+1},monsters:{...monsters,[active.barcode]:(monsters[active.barcode]||0)+1},rewards:{...rewards,[route.item]:(rewards[route.item]||0)+route.amount}};
+          if(!saveExpansion({...expansion,expedition:null,expeditionHistory})){
             try{gameStorage.setItem(inventoryKey,JSON.stringify({...inventory,[route.item]:before}));inventory[route.item]=before;}catch(e){inventoryWritable=false;alert("Reward recovery failed. Keep your backup.");}
           }
           renderExpeditions(root);
@@ -2096,6 +2100,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }else{const p=document.createElement("p");p.textContent=active?"Another expedition is active.":"LOCKED";card.append(p);}
       panel.append(card);
     });
+    panel.append(record);
   }
   function habitatLevel(type){const n=expansion.habitats?.[type];return Number.isInteger(n)&&n>=1&&n<=5?n:1;}
   function habitatCost(level){return [5,10,20,40][level-1]||0;}
