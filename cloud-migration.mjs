@@ -1,6 +1,5 @@
-import {snapshot,cloudTransport} from "./cloud-save.mjs";
-export async function prepareMigration(client,storage,userId){
- const transport=cloudTransport(client);
+import {snapshot} from "./cloud-save.mjs?v=137.8.8";
+export async function prepareMigration(transport,storage,userId){
  const existing=await transport.read(userId);
  if(existing!==null)return {status:"existing-cloud-save"};
  const payload=snapshot(storage);

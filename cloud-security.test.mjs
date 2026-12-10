@@ -4,19 +4,50 @@ import {snapshot,cloudTransport} from "./cloud-save.mjs";
 import {prepareMigration} from "./cloud-migration.mjs";
 import {offlineQueue} from "./cloud-queue.mjs";
 import {prepareConflict} from "./cloud-conflict.mjs";
+import {autosave, openAccountSave} from "./cloud-autosave.mjs";
+import {accountStorage, seedAccount, readCloudBase} from "./account-storage.mjs";
 const userId="12345678-1234-1234-1234-123456789012";
 const storage=()=>{const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)};};
-test("wrong account cannot invoke save RPC",async()=>{
- const client={auth:{getUser:async()=>({data:{user:{id:"other",email_confirmed_at:"yes"}}})},rpc:()=>assert.fail("RPC called")};
- await assert.rejects(cloudTransport(client).write(userId,snapshot(storage()),0),/Verified account/);
+const auth = user => ({
+ getSession: async () => ({data: {session: {access_token: "verified-token"}}}),
+ getUser: async token => {
+  assert.equal(token, "verified-token");
+  return {data: {user}};
+ }
 });
-test("unverified account cannot read",async()=>{
- const client={auth:{getUser:async()=>({data:{user:{id:userId}}})},from:()=>assert.fail("Read called")};
- await assert.rejects(cloudTransport(client).read(userId),/Verified account/);
+test("wrong account cannot invoke save RPC", async () => {
+ const client = {auth: auth({id: "other", email_confirmed_at: "yes"})};
+ await assert.rejects(cloudTransport(client, () => assert.fail("Request bound"))
+  .write(userId, snapshot(storage()), 0), /Verified account/);
 });
-test("migration never overwrites existing save",async()=>{
- const client={auth:{getUser:async()=>({data:{user:{id:userId,email_confirmed_at:"yes"}}})},from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:{revision:1}})})})}),rpc:()=>assert.fail("RPC called")};
- assert.equal((await prepareMigration(client,storage(),userId)).status,"existing-cloud-save");
+test("unverified account cannot read", async () => {
+ const client = {auth: auth({id: userId})};
+ await assert.rejects(cloudTransport(client, () => assert.fail("Request bound"))
+  .read(userId), /Verified account/);
+});
+test("revision write uses the verified JWT even if the browser session changes", async () => {
+ const client = {auth: auth({id: userId, email_confirmed_at: "yes"})};
+ const transport = cloudTransport(client, token => {
+  assert.equal(token, "verified-token");
+  return {rpc: async (name, args) => {
+   assert.equal(name, "write_player_save");
+   assert.equal(args.p_expected_revision, 2);
+   return {data: 3};
+  }};
+ });
+ assert.equal(await transport.write(userId, snapshot(storage()), 2), 3);
+});
+test("stopped upload cannot start a write after verifying a session", async () => {
+ const client = {auth: auth({id: userId, email_confirmed_at: "yes"})};
+ const transport = cloudTransport(client, () => ({rpc: () => assert.fail("Write started")}));
+ const controller = new AbortController();
+ const write = transport.write(userId, snapshot(storage()), 2, controller.signal);
+ controller.abort();
+ await assert.rejects(write, {name: "AbortError"});
+});
+test("migration never overwrites existing save", async () => {
+ const transport = {read: async () => ({revision: 1}), write: () => assert.fail("Overwrite")};
+ assert.equal((await prepareMigration(transport, storage(), userId)).status, "existing-cloud-save");
 });
 test("offline queue retains conflicting snapshot",async()=>{
  const s=storage(),q=offlineQueue({storage:s,userId,online:()=>true,transport:{read:async()=>({revision:2}),write:()=>assert.fail("Overwrite")}});
@@ -27,4 +58,111 @@ test("conflict plan requires explicit confirmation",async()=>{
  const payload=snapshot(storage());
  const p=await prepareConflict({userId,pending:{userId,payload},transport:{read:async()=>({revision:2,payload})}});
  assert.equal(p.plan("local",false),null);assert.equal(p.plan("cloud",true).expectedRevision,2);
+});
+
+function accountFixture() {
+ const raw = storage();
+ const otherId = "12345678-1234-1234-1234-123456789013";
+ const state = accountStorage(raw, userId);
+ let row = null;
+ const transport = {
+  read: async id => {
+   assert.equal(id, userId);
+   return row;
+  },
+  write: async (id, payload, revision) => {
+   assert.equal(id, userId);
+   if (revision !== (row?.revision ?? 0)) throw Object.assign(Error("Save conflict"), {code: "40001"});
+   row = {payload, revision: revision + 1};
+   return row.revision;
+  }
+ };
+ const open = device => openAccountSave({
+  storage: accountStorage(device, userId), transport, userId,
+  initialize: (payload, revision) => seedAccount(device, userId, payload, revision)
+ });
+ return {raw, state, otherId, transport, open, remote: () => row};
+}
+
+test("first account saves after reconnect and restores on a second device without copying guest progress", async () => {
+ const {raw, state, otherId, transport, open, remote} = accountFixture();
+ raw.setItem("monsterInventory", '{"crystal":99}');
+ await open(raw);
+ assert.equal(state.getItem("monsterInventory"), null);
+ let online = false;
+ const sync = autosave({storage: state, transport, userId, online: () => online});
+ state.setItem("monsterInventory", '{"crystal":1}');
+ await sync.flush();
+ assert.equal(remote(), null);
+ online = true;
+ await sync.flush();
+ assert.equal(remote().revision, 1);
+ await sync.flush();
+ assert.equal(remote().revision, 1);
+ const otherDevice = storage();
+ await open(otherDevice);
+ assert.equal(accountStorage(otherDevice, userId).getItem("monsterInventory"), '{"crystal":1}');
+ assert.equal(accountStorage(raw, otherId).getItem("monsterInventory"), null);
+ assert.equal(raw.getItem("monsterInventory"), '{"crystal":99}');
+});
+
+test("next startup restores newer cloud progress when this device has no pending changes", async () => {
+ const {raw, state, transport, open} = accountFixture();
+ await open(raw);
+ const sync = autosave({storage: state, transport, userId, online: () => true});
+ state.setItem("monsterHunterEconomy", "15");
+ await sync.flush();
+ const changed = snapshot(state);
+ changed.data.monsterHunterEconomy = "20";
+ await transport.write(userId, changed, 1);
+ await open(raw);
+ assert.equal(state.getItem("monsterHunterEconomy"), "20");
+ assert.equal(readCloudBase(state).revision, 2);
+});
+
+test("diverging device progress never overwrites automatically and choosing cloud keeps a backup", async () => {
+ const {raw, state, transport, open, remote} = accountFixture();
+ await open(raw);
+ const messages = [];
+ let reloaded = false;
+ const sync = autosave({
+  storage: state, transport, userId, online: () => true,
+  status: (message, choices) => messages.push({message, choices}),
+  reload: () => { reloaded = true; }
+ });
+ state.setItem("monsterHunterEconomy", "15");
+ await sync.flush();
+ const otherDevice = storage();
+ await open(otherDevice);
+ const otherState = accountStorage(otherDevice, userId);
+ otherState.setItem("monsterHunterEconomy", "25");
+ await autosave({storage: otherState, transport, userId, online: () => true}).flush();
+ state.setItem("monsterHunterEconomy", "40");
+ await sync.flush();
+ assert.deepEqual(messages.at(-1).choices, {cloud: true, local: true});
+ assert.equal(remote().payload.data.monsterHunterEconomy, "25");
+ await sync.resolve("cloud");
+ assert.equal(state.getItem("monsterHunterEconomy"), "25");
+ assert.equal(JSON.parse(state.getItem("cloudConflictBackup")).data.monsterHunterEconomy, "40");
+ assert.equal(reloaded, true);
+});
+
+test("a changed cloud revision requires a new confirmation before using device progress", async () => {
+ const {raw, state, transport, open, remote} = accountFixture();
+ await open(raw);
+ const sync = autosave({storage: state, transport, userId, online: () => true});
+ const cloud = snapshot(state);
+ cloud.data.monsterHunterEconomy = "15";
+ await transport.write(userId, cloud, 0);
+ state.setItem("monsterHunterEconomy", "40");
+ await sync.flush();
+ const newer = snapshot(state);
+ newer.data.monsterHunterEconomy = "25";
+ await transport.write(userId, newer, 1);
+ await sync.resolve("local");
+ assert.equal(remote().revision, 2);
+ await sync.resolve("local");
+ assert.equal(remote().revision, 3);
+ assert.equal(remote().payload.data.monsterHunterEconomy, "40");
+ assert.equal(JSON.parse(state.getItem("cloudConflictBackup")).data.monsterHunterEconomy, "25");
 });

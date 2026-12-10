@@ -3,31 +3,111 @@ document.addEventListener("DOMContentLoaded", async () => {
   const testMode=new URLSearchParams(location.search).get("test")==="1";
   const sandbox=new Map();
   let selectedStorage=window.localStorage;
-  let accountAutosave=null;
-  if(!testMode&&new URLSearchParams(location.search).get("account")==="1"){
-    try{
-      const {createClient}=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-      const {accountStorage,seedAccount}=await import("./account-storage.mjs");
-      const {cloudTransport}=await import("./cloud-save.mjs");
-      const client=createClient("https://wvzymlcvfnvntwvjknra.supabase.co","sb_publishable_ENHLuTWWLnFA0Y3eLYNMvg_2K1SzSFr",{auth:{storageKey:"mh-account-auth-v1",flowType:"pkce"}});
-      const {data,error}=await client.auth.getUser();
-      if(error||!data?.user?.email_confirmed_at)throw Error("Verified account required");
-      const id=data.user.id;
-      selectedStorage=accountStorage(localStorage,id);
-      if(selectedStorage.getItem("initialized")!=="1"){
-        const row=await cloudTransport(client).read(id);
-        if(!row)throw Error("Create a first cloud backup in Account Centre");
-        selectedStorage=seedAccount(localStorage,id,row.payload);
-        if(Number.isSafeInteger(row.revision)&&row.revision>0)selectedStorage.setItem("cloudBaseRevision",String(row.revision));
+  let accountAutosave = null;
+  let scheduleAccountSave = null;
+  if (!testMode && new URLSearchParams(location.search).get("account") === "1") {
+    try {
+      const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
+      const {connectCloud, SAVE_KEYS} = await import("./cloud-save.mjs?v=137.8.8");
+      const {accountStorage, seedAccount} = await import("./account-storage.mjs?v=137.8.8");
+      const {autosave, openAccountSave} = await import("./cloud-autosave.mjs?v=137.8.8");
+      const {client, transport} = connectCloud(createClient);
+      const {data, error} = await client.auth.getUser();
+      if (error || !data?.user?.email_confirmed_at) throw Error("Sign in with a verified account.");
+      const userId = data.user.id;
+      let accountEnded = false;
+      client.auth.onAuthStateChange((event, session) => {
+        if (event === "SIGNED_OUT" || (session && session.user.id !== userId)) {
+          accountEnded = true;
+          accountAutosave?.stop();
+          location.replace("account.html");
+        }
+      });
+      if (navigator.locks) {
+        await new Promise((resolve, reject) => {
+          navigator.locks.request("monster-hunter-account:" + userId, {ifAvailable: true}, lock => {
+            if (!lock) {
+              reject(Error("This account is already open in another tab."));
+              return;
+            }
+            return new Promise(() => resolve());
+          }).catch(reject);
+        });
       }
-      const banner=document.createElement("p");banner.textContent="ACCOUNT MODE • Cloud sync awaiting checkpoint";banner.setAttribute("role","status");document.body.prepend(banner);
-      const {autosave}=await import("./cloud-autosave.mjs");
-      const transport=cloudTransport(client);
-      accountAutosave=autosave({storage:selectedStorage,transport,userId:id,status:message=>{banner.textContent="ACCOUNT MODE • "+message;}});
-      client.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_OUT"||(session&&session.user.id!==id)){accountAutosave?.stop();location.replace("account.html");}});
-    }catch(e){alert("Account mode unavailable. Your guest progress is unchanged. "+e.message);location.replace("account.html");return;}
+      selectedStorage = accountStorage(localStorage, userId);
+      await openAccountSave({
+        storage: selectedStorage, transport, userId,
+        initialize: (payload, revision) => seedAccount(localStorage, userId, payload, revision)
+      });
+
+      if (accountEnded) return;
+      const panel = document.getElementById("accountSync");
+      const banner = document.getElementById("accountSyncStatus");
+      const useCloud = document.getElementById("useCloudSave");
+      const useDevice = document.getElementById("useDeviceSave");
+      const downloadBackup = document.getElementById("downloadConflictBackup");
+      panel.hidden = false;
+      downloadBackup.hidden = !selectedStorage.getItem("cloudConflictBackup");
+      accountAutosave = autosave({
+        storage: selectedStorage, transport, userId,
+        status(message, choices) {
+          banner.textContent = message;
+          useCloud.hidden = !choices?.cloud;
+          useDevice.hidden = !choices?.local;
+          downloadBackup.hidden = !selectedStorage.getItem("cloudConflictBackup");
+        }
+      });
+      useCloud.onclick = () => {
+        if (confirm("Load cloud progress? A backup of this device’s progress will be available here.")) {
+          void accountAutosave.resolve("cloud");
+        }
+      };
+      useDevice.onclick = () => {
+        if (confirm("Replace cloud progress with this device’s progress? You can download a backup of the previous cloud save here.")) {
+          void accountAutosave.resolve("local");
+        }
+      };
+      downloadBackup.onclick = () => {
+        const backup = selectedStorage.getItem("cloudConflictBackup");
+        if (!backup) return;
+        const url = URL.createObjectURL(new Blob([backup], {type: "application/json"}));
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "monster-hunter-conflict-backup.json";
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+      };
+      let saveTimer;
+      scheduleAccountSave = (key, previous, current) => {
+        if (previous === current || !SAVE_KEYS.includes(key)) return;
+        if (useCloud.hidden && useDevice.hidden) banner.textContent = "Progress waiting to sync";
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(accountCheckpoint, 1500);
+      };
+    } catch (error) {
+      alert("Account mode unavailable. " + error.message);
+      location.replace("account.html");
+      return;
+    }
   }
-  const gameStorage=testMode?{getItem:k=>sandbox.has(k)?sandbox.get(k):null,setItem:(k,v)=>sandbox.set(k,String(v)),removeItem:k=>sandbox.delete(k)}:selectedStorage;
+  const baseStorage = testMode
+    ? {getItem: key => sandbox.get(key) ?? null, setItem: (key, value) => sandbox.set(key, String(value)), removeItem: key => sandbox.delete(key)}
+    : selectedStorage;
+  const gameStorage = scheduleAccountSave ? {
+    getItem: baseStorage.getItem,
+    setItem(key, value) {
+      const previous = baseStorage.getItem(key);
+      baseStorage.setItem(key, value);
+      scheduleAccountSave(key, previous, String(value));
+    },
+    removeItem(key) {
+      const previous = baseStorage.getItem(key);
+      baseStorage.removeItem(key);
+      scheduleAccountSave(key, previous, null);
+    }
+  } : baseStorage;
   const vibrationButton=document.getElementById("vibrationToggle");
   let vibrationEnabled=false;
   try{vibrationEnabled=gameStorage.getItem("monsterHunterVibration")==="on";}catch(e){}
@@ -4555,12 +4635,13 @@ function checkpointSave(){
 function accountCheckpoint(){
  checkpointSave();
  if(accountAutosave&&collectionWritable&&bestiaryWritable&&inventoryWritable&&regionWritable&&bossMedalsWritable&&championshipWritable&&economyWritable&&missionsWritable&&expansionWritable){
-   // Upload activation awaits account-bound transport verification.
+   void accountAutosave.flush();
  }
 }
 window.setInterval?.(accountCheckpoint,30000);
 window.addEventListener("pagehide",checkpointSave);
-document.addEventListener("visibilitychange",()=>{if(document.hidden)checkpointSave();});
+window.addEventListener("online", accountCheckpoint);
+document.addEventListener("visibilitychange", () => { if (document.hidden) accountCheckpoint(); });
 const recoveryButton=document.getElementById("exportRecoveryButton");
 if(recoveryButton)recoveryButton.onclick=()=>{
  if(testMode)return;
@@ -4749,5 +4830,5 @@ if(!testMode&&expansionWritable&&!expansion.profile?.appearance&&!expansion.prof
   const later=document.createElement("button");later.textContent="MAYBE LATER";later.onclick=()=>{if(saveExpansion({...expansion,profile:{...expansion.profile,welcomeDismissed:true}}))welcome.remove();};
   welcome.append(title,intro,create,later);home.prepend(welcome);
 }
-checkpointSave();
+accountCheckpoint();
 });
