@@ -80,6 +80,12 @@ export function cloudTransport(client, bindToken) {
       if (error) throw error;
       return data;
     },
+    async readClubBossBadge(userId) {
+      const request = await verify(userId);
+      const {data, error} = await request.rpc("get_club_boss_badge");
+      if (error) throw error;
+      return data;
+    },
     async read(userId) {
       const request = await verify(userId);
       const {data, error} = await request.from("player_saves")

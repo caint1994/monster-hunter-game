@@ -14,7 +14,7 @@ export function createCommunityHunt({read, contribute, find, share, huntLink}) {
     ).join(" · ") ?? "";
     badges.hidden = !badges.textContent;
     const empty = find("noHunterBadges");
-    if (empty) empty.hidden = !badges.hidden;
+    if (empty) empty.hidden = !badges.hidden || find("clubBossBadge")?.hidden === false;
   }
 
   async function refresh() {

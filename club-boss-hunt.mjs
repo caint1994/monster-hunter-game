@@ -58,8 +58,14 @@ export function createClubBossHunt({request, find}) {
         : "Today’s battle dealt " + attempt.damage + " damage in " + attempt.turns + " turns.";
     }
 
-    if (state.bossHealth === 0) {
-      status.textContent = "Your club defeated Abyssalord!";
+    const defeated = state.bossHealth === 0;
+    const earnedBadge = defeated && state.yourDamage > 0;
+    find("clubBossBadgeHint").hidden = defeated;
+    find("clubBossViewBadge").hidden = !earnedBadge;
+    if (defeated) {
+      status.textContent = earnedBadge
+        ? "Your club defeated Abyssalord! Abyssalord Vanquisher badge earned."
+        : "Your club defeated Abyssalord!";
     } else if (attempt && !active()) {
       status.textContent = "Today’s battle is complete. Next attempt from " + date(state.nextAttemptAt) + ".";
     } else {

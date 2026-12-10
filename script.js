@@ -7,11 +7,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   let accountHuntRequest = null;
   let accountClubRequest = null;
   let accountBossRequest = null;
+  let readBossBadge = null;
   let scheduleAccountSave = null;
   if (!testMode && new URLSearchParams(location.search).get("account") === "1") {
     try {
       const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-      const {connectCloud, SAVE_KEYS} = await import("./cloud-save.mjs?v=137.8.13");
+      const {connectCloud, SAVE_KEYS} = await import("./cloud-save.mjs?v=137.8.14");
       const {accountStorage, seedAccount} = await import("./account-storage.mjs?v=137.8.8");
       const {autosave, openAccountSave} = await import("./cloud-autosave.mjs?v=137.8.8");
       const {client, transport} = connectCloud(createClient);
@@ -25,6 +26,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           accountHuntRequest = null;
           accountClubRequest = null;
           accountBossRequest = null;
+          readBossBadge = null;
           accountAutosave?.stop();
           location.replace("account.html");
         }
@@ -50,6 +52,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       accountHuntRequest = barcode => transport.communityHunt(userId, barcode);
       accountClubRequest = (action, value, name) => transport.hunterClub(userId, action, value, name);
       accountBossRequest = (action, move, attempt) => transport.clubBossHunt(userId, action, move, attempt);
+      readBossBadge = () => transport.readClubBossBadge(userId);
       const panel = document.getElementById("accountSync");
       const banner = document.getElementById("accountSyncStatus");
       const useCloud = document.getElementById("useCloudSave");
@@ -103,7 +106,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   let communityHunt;
   function getCommunityHunt() {
-    return communityHunt ??= import("./community-hunt.mjs?v=137.8.11").then(({createCommunityHunt}) => {
+    return communityHunt ??= import("./community-hunt.mjs?v=137.8.14").then(({createCommunityHunt}) => {
       let publicClient;
       const read = accountHuntRequest
         ? () => accountHuntRequest()
@@ -156,7 +159,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     bossClubMember = member;
     if (!member && !bossHunt) return;
     try {
-      bossHunt ??= import("./club-boss-hunt.mjs?v=137.8.13").then(({createClubBossHunt}) => {
+      bossHunt ??= import("./club-boss-hunt.mjs?v=137.8.14").then(({createClubBossHunt}) => {
         const artwork = document.getElementById("clubBossArtwork");
         const family = getFamily({familyId: "water"});
         const form = family.forms.find(entry => entry.name === "Abyssalord");
@@ -1302,7 +1305,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const heading=document.createElement("h3");heading.textContent="LIFETIME RECORD";stats.append(heading);
     for(const [label,value] of [["Unique discoveries",uniqueDiscoveryCount()],["Monsters collected",collection.length],["Recorded battle wins",missionState.lifetimeWins||0],["Regional medals",bossMedals.size+"/4"],["Championship trophies",championshipWins],["Highest Tower floor",towerBest()]]){const line=document.createElement("p");line.textContent=label+": "+value;stats.append(line);}
     root.append(stats);
-    const badges=document.createElement("article");badges.className="inventory-card";const badgeTitle=document.createElement("h3");badgeTitle.textContent="MEDALS & SEASONAL BADGES";badges.append(badgeTitle);
+    const badges=document.createElement("article");badges.className="inventory-card";const badgeTitle=document.createElement("h3");badgeTitle.textContent="MEDALS & BADGES";badges.append(badgeTitle);
     const earned=[...bossMedals].map(i=>regions[i]?.medal).filter(Boolean).concat(missionState.achievements.filter(id=>/^season-\d{4}-\d{2}-badge$/.test(id)).map(id=>"Season "+id.slice(7,14)));
     if (!earned.length) {
       const emptyBadges = document.createElement("p");
@@ -1318,6 +1321,25 @@ document.addEventListener("DOMContentLoaded", async () => {
       badges.append(communityBadges);
       void refreshCommunityHunt();
     }
+    if (readBossBadge) {
+      const bossBadge = document.createElement("p");
+      bossBadge.id = "clubBossBadge";
+      bossBadge.hidden = true;
+      badges.append(bossBadge);
+      void renderClubBossBadge(bossBadge, badges.querySelector("#noHunterBadges"));
+    }
+  }
+  async function renderClubBossBadge(badge, empty) {
+    try {
+      const wins = await readBossBadge();
+      if (!Number.isSafeInteger(wins) || wins < 0) throw Error("Invalid boss badge count");
+      if (!wins) return;
+      badge.textContent = "🏅 Abyssalord Vanquisher · " + wins + (wins === 1 ? " victory" : " victories");
+    } catch {
+      badge.textContent = "Club boss badge unavailable. Reopen your profile to retry.";
+    }
+    badge.hidden = false;
+    if (empty) empty.hidden = true;
   }
   function renderMissions(message="") {
     refreshMissionDay();

@@ -79,6 +79,18 @@ test("boss moves send the selected action and attempt revision, with no client d
   id: "attempt", turns: 2, damage: 999
  }), {bossHealth: 559});
 });
+test("boss badge history reads only under the verified account", async () => {
+ const client = {auth: auth({id: userId, email_confirmed_at: "yes"})};
+ const transport = cloudTransport(client, token => {
+  assert.equal(token, "verified-token");
+  return {rpc: async (...args) => {
+   assert.deepEqual(args, ["get_club_boss_badge"]);
+   return {data: 2};
+  }};
+ });
+ assert.equal(await transport.readClubBossBadge(userId), 2);
+ await assert.rejects(transport.readClubBossBadge("other"), /Verified account/);
+});
 test("stopped upload cannot start a write after verifying a session", async () => {
  const client = {auth: auth({id: userId, email_confirmed_at: "yes"})};
  const transport = cloudTransport(client, () => ({rpc: () => assert.fail("Write started")}));
