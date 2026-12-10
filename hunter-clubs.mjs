@@ -5,6 +5,33 @@ const expectedErrors = new Set([
   "That invite code was not found."
 ]);
 
+const activityLabels = {
+  member_joined: actor => actor + " joined the club.",
+  scan_goal_completed: () => "Weekly scan goal completed.",
+  boss_defeated: () => "The club defeated Abyssalord."
+};
+const activityDate = new Intl.DateTimeFormat(undefined, {dateStyle: "medium", timeStyle: "short"});
+
+function renderActivity(events, list, empty) {
+  const rows = [];
+  for (const event of events) {
+    const label = Object.hasOwn(activityLabels, event.kind) && activityLabels[event.kind];
+    const date = new Date(event.occurredAt);
+    if (!label || !Number.isFinite(date.getTime())) continue;
+    const row = document.createElement("li");
+    const title = document.createElement("span");
+    title.textContent = label(event.actor);
+    const time = document.createElement("time");
+    time.dateTime = date.toISOString();
+    time.textContent = activityDate.format(date);
+    row.append(title, time);
+    rows.push(row);
+  }
+  list.replaceChildren(...rows);
+  list.hidden = !rows.length;
+  empty.hidden = !!rows.length;
+}
+
 export function createHunterClubs({request, find, copy, confirmLeave, defaultName, onMembership}) {
   const panel = find("hunterClubPanel");
   const status = find("hunterClubStatus");
@@ -30,6 +57,7 @@ export function createHunterClubs({request, find, copy, confirmLeave, defaultNam
 
     find("hunterClubName").textContent = club.name;
     find("hunterClubCode").value = club.inviteCode;
+    renderActivity(club.activity ?? [], find("clubActivityList"), find("clubActivityEmpty"));
     find("hunterClubGoalText").textContent = club.count >= club.goal
       ? "Weekly goal complete • " + club.count + " distinct monster barcodes"
       : club.count + " / " + club.goal + " distinct monster barcodes this week";
