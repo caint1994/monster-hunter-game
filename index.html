@@ -569,7 +569,7 @@
 <script src="script.js?v=137.8.35"></script>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
-<p>Private challenge preview. Combat controls are not yet available.</p>
+<p>Private challenges · Experimental multiplayer. Keep this lobby open during a battle.</p>
 <div style="display:grid;gap:10px">
 <button type="button" disabled>Ranked Battle</button>
 <label for="arenaMonster">Choose a cloud-saved monster</label><select id="arenaMonster"><option value="">Load your collection first</option></select><button type="button" id="arenaLoad">Load collection</button><button type="button" id="arenaFriend" disabled>Challenge a Friend</button>
@@ -614,10 +614,12 @@ button.addEventListener('click',async()=>{
 </script><script type="module">
 const el=id=>document.getElementById(id);
 let busy=false;
-let currentArenaMatch=null;
+let currentArenaMatch=null, arenaConnection=null, arenaUser=null;
+function arenaControls(){const m=currentArenaMatch;for(const id of ['arenaFriend','arenaJoin'])el(id).disabled=busy||!!m||!el('arenaMonster').value;for(const b of document.querySelectorAll('[data-arena-move]'))b.disabled=busy||m?.phase!=='active'||!!m.locked;el('arenaExit').disabled=busy||!m;el('arenaExit').textContent=['done','closed'].includes(m?.phase)?'Dismiss result':'Leave battle';}
 function renderArenaMatch(match){
  currentArenaMatch=match||null;
  el('arenaMatch').hidden=!match;
+ arenaControls();
  if(!match)return;
  el('arenaMatchTitle').textContent=match.result||('Online battle · '+match.phase);
  el('arenaOwnName').textContent=match.family||'';
@@ -634,15 +636,16 @@ function updateArenaClock(){
  el('arenaTurn').textContent=m.phase==='active'?'Turn '+m.turn+' · '+remaining+'s'+(m.locked?' · Move locked':''):m.phase==='waiting'?'Waiting · '+remaining+'s':m.phase;
 }
 setInterval(()=>{if(el('liveSeekerLobby').open)updateArenaClock();},1000);
-async function run(action){
- if(busy)return;busy=true;
- const status=el('arenaOnlineStatus');status.textContent='Connecting…';
+async function run(action,move){
+ if(busy)return;busy=true;arenaControls();
+ const status=el('arenaOnlineStatus');if(action!=='read')status.textContent='Connecting…';
  try{
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
  const {connectCloud}=await import('./cloud-save.mjs?v=137.8.8');
- const {client,transport}=connectCloud(createClient);
+ const {client,transport}=arenaConnection||(arenaConnection=connectCloud(createClient));
  const {data,error}=await client.auth.getUser();
  if(error||!data.user?.email_confirmed_at)throw Error('Sign in with a verified Seeker account first.');
+ if(arenaUser&&arenaUser!==data.user.id){renderArenaMatch(null);el('arenaMonster').replaceChildren(new Option('Reload collection',''));}arenaUser=data.user.id;
  if(action==='load'){
  const row=await transport.read(data.user.id);
  const monsters=JSON.parse(row?.payload?.data?.monsterCollection||'[]');
@@ -652,15 +655,22 @@ async function run(action){
  return;
  }
  const barcode=el('arenaMonster').value,code=el('arenaCode').value.trim();
- if(!barcode)throw Error('Choose a monster first.');
+ if(['friend','join','ranked'].includes(action)&&!barcode)throw Error('Choose a monster first.');
  if(action==='join'&&!code)throw Error('Enter an invitation code.');
- const result=await client.rpc('seeker_arena',{p_action:action,p_arg:{barcode,code}});
+ const result=await client.rpc('seeker_arena',{p_action:action,p_arg:{barcode,code,id:currentArenaMatch?.id,turn:currentArenaMatch?.turn,move}});
  if(result.error)throw result.error;
  const match=result.data?.match;renderArenaMatch(match);
  status.textContent=match?.code?'Invitation code: '+match.code:match?'Room status: '+match.phase:'No room available.';
- }catch(e){status.textContent=e.message||'Arena unavailable.';}finally{busy=false;}
+ }catch(e){status.textContent=e.message||'Arena unavailable.';}finally{busy=false;arenaControls();}
 }
 el('arenaLoad').addEventListener('click',()=>run('load'));
-// Keep room admission disabled until players can exit and finish matches.
+el('arenaMonster').addEventListener('change',arenaControls);
+el('arenaFriend').addEventListener('click',()=>run('friend'));
+el('arenaJoin').addEventListener('click',()=>run('join'));
+el('arenaExit').addEventListener('click',()=>{if(['done','closed'].includes(currentArenaMatch?.phase))run('dismiss');else if(confirm('Leave this battle? Active battles count as a concession.'))run('exit');});
+for(const b of document.querySelectorAll('[data-arena-move]'))b.addEventListener('click',()=>run('move',b.dataset.arenaMove));
+el('liveSeekerArenaButton').addEventListener('click',()=>run('read'));
+setInterval(()=>{if(el('liveSeekerLobby').open&&currentArenaMatch&&['waiting','active'].includes(currentArenaMatch.phase))run('read');},3000);
+arenaControls();
 </script></body>
 </html>
