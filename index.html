@@ -569,9 +569,9 @@
 <script src="script.js?v=137.8.35"></script>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
-<p>Private challenges · Experimental multiplayer. Keep this lobby open during a battle.</p>
+<p>Ranked and private battles · Experimental multiplayer. Keep this lobby open during matchmaking and battles.</p>
 <div style="display:grid;gap:10px">
-<button type="button" disabled>Ranked Battle</button>
+<button type="button" id="arenaRanked" disabled>Ranked Battle</button>
 <label for="arenaMonster">Choose a cloud-saved monster</label><select id="arenaMonster"><option value="">Load your collection first</option></select><button type="button" id="arenaLoad">Load collection</button><button type="button" id="arenaFriend" disabled>Challenge a Friend</button>
 <label for="arenaCode">Invitation code</label><input id="arenaCode" maxlength="64" autocomplete="off"><button type="button" id="arenaJoin" disabled>Join a Battle</button>
 <button type="button" id="arenaLeaderboard">Global Leaderboard</button>
@@ -615,7 +615,7 @@ button.addEventListener('click',async()=>{
 const el=id=>document.getElementById(id);
 let busy=false;
 let currentArenaMatch=null, arenaConnection=null, arenaUser=null;
-function arenaControls(){const m=currentArenaMatch;for(const id of ['arenaFriend','arenaJoin'])el(id).disabled=busy||!!m||!el('arenaMonster').value;for(const b of document.querySelectorAll('[data-arena-move]'))b.disabled=busy||m?.phase!=='active'||!!m.locked;el('arenaExit').disabled=busy||!m;el('arenaExit').textContent=['done','closed'].includes(m?.phase)?'Dismiss result':'Leave battle';}
+function arenaControls(){const m=currentArenaMatch;for(const id of ['arenaFriend','arenaJoin','arenaRanked'])el(id).disabled=busy||!!m||!el('arenaMonster').value;for(const b of document.querySelectorAll('[data-arena-move]'))b.disabled=busy||m?.phase!=='active'||!!m.locked;el('arenaExit').disabled=busy||!m;el('arenaExit').textContent=['done','closed'].includes(m?.phase)?'Dismiss result':'Leave battle';}
 function renderArenaMatch(match){
  currentArenaMatch=match||null;
  el('arenaMatch').hidden=!match;
@@ -665,6 +665,7 @@ async function run(action,move){
 }
 el('arenaLoad').addEventListener('click',()=>run('load'));
 el('arenaMonster').addEventListener('change',arenaControls);
+el('arenaRanked').addEventListener('click',()=>run('ranked'));
 el('arenaFriend').addEventListener('click',()=>run('friend'));
 el('arenaJoin').addEventListener('click',()=>run('join'));
 el('arenaExit').addEventListener('click',()=>{if(['done','closed'].includes(currentArenaMatch?.phase))run('dismiss');else if(confirm('Leave this battle? Active battles count as a concession.'))run('exit');});
