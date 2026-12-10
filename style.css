@@ -1162,13 +1162,14 @@ button.secondary {
   min-height: 46px;
 }
 
-.battle-mode-grid {
+.battle-mode-grid,
+.adventure-menu-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
   gap: 8px;
 }
 
-.game .battle-mode-card {
+.game :is(.battle-mode-card, .adventure-menu-card) {
   display: grid;
   gap: 3px;
   width: 100%;
@@ -1182,12 +1183,32 @@ button.secondary {
   text-transform: none;
 }
 
-.game .battle-mode-card strong { color: #e0f6ff; font-size: .94rem; }
-.game .battle-mode-card span { color: #b7cfdf; font-size: .78rem; font-weight: 500; line-height: 1.35; }
+.game :is(.battle-mode-card, .adventure-menu-card) strong { color: #e0f6ff; font-size: .94rem; }
+.game :is(.battle-mode-card, .adventure-menu-card) span { color: #b7cfdf; font-size: .78rem; font-weight: 500; line-height: 1.35; }
 .game .battle-mode-card:disabled { opacity: 1; border-color: #46556b; background: #142034; }
 .game .battle-mode-card:disabled strong { color: #b4c4d6; }
 .game .battle-mode-card:disabled span { color: #9caec2; }
-.game .battle-mode-card:not(:disabled):hover { border-color: #7edbde; background: #1d3a51; }
+.game :is(.battle-mode-card, .adventure-menu-card):not(:disabled):hover { border-color: #7edbde; background: #1d3a51; }
+
+.adventure-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+  gap: 10px;
+}
+
+.adventure-card-grid > article { margin: 0; min-width: 0; }
+.adventure-card-grid button, .adventure-card-grid select { min-height: 44px; max-width: 100%; }
+.adventure-card-grid progress, #adventureProgress { display: block; width: 100%; margin: 8px 0; }
+.adventure-details { margin-top: 14px; }
+.adventure-details > summary {
+  padding: 11px 10px;
+  border: 1px solid #405e78;
+  border-radius: 9px;
+  color: #b1eff4;
+  cursor: pointer;
+}
+.adventure-details[open] > summary { margin-bottom: 9px; }
+#adventureSection .adventure-active-route { border-color: #6bc6c9; }
 
 .game .battle-setup-back {
   width: auto;

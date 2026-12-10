@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Scanborn</title>
   <meta name="description" content="Discover the unseen. Scan everyday barcodes to find, train and evolve Scanborn.">
-  <link rel="stylesheet" href="style.css?v=137.8.29">
+  <link rel="stylesheet" href="style.css?v=137.8.30">
 <style>
 .adventure-regions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .adventure-card{border:1px solid currentColor;border-radius:14px;padding:14px;min-width:0;overflow-wrap:anywhere}
@@ -350,14 +350,52 @@
   <div id="trainingTarget" class="inventory-training-target" hidden></div>
 </section>
 
-<section id="adventureSection" class="battle-panel" style="display:none">
-  <p class="eyebrow">ELEMENTAL WORLD</p>
-  <h2>ADVENTURE MAP</h2>
-  <p>Conquer the four territories and collect their boss medals.</p>
-  <strong class="adventure-progress" aria-live="polite"></strong>
-  <progress max="4" value="0" aria-label="Regions cleared" style="width:100%;display:block;margin:12px 0"></progress>
-  <p class="adventure-medals"></p>
-  <div class="adventure-map-key"><span>◆ Available</span><span>✓ Cleared</span><span>🔒 Locked</span></div><div class="adventure-regions"></div><section class="adventure-card" style="margin:12px 0"><h3>🏆 GRAND CHAMPIONSHIP</h3><p class="championship-status" aria-live="polite"></p><p>Three elite rivals and Champion Astra. Bring three Scanborn. Win +250 XP and a championship trophy.</p><button type="button" class="championship-button" disabled>ENTER CHAMPIONSHIP</button></section>
+<section id="adventureSection" class="battle-panel" style="display:none" aria-labelledby="adventureHeading">
+  <h2 id="adventureHeading" tabindex="-1">Adventure</h2>
+  <button id="adventureBack" class="secondary battle-setup-back" type="button" hidden>‹ Adventure</button>
+  <div id="adventureMenu" class="adventure-menu-grid">
+    <button id="adventureRegionsButton" class="adventure-menu-card" type="button">
+      <strong>Elemental Regions</strong><span id="adventureRegionsNote"></span>
+    </button>
+    <button id="adventureExpeditionsButton" class="adventure-menu-card" type="button">
+      <strong>Expeditions</strong><span id="adventureExpeditionsNote"></span>
+    </button>
+    <button id="adventureHabitatsButton" class="adventure-menu-card" type="button">
+      <strong>Elemental Habitats</strong><span id="adventureHabitatsNote"></span>
+    </button>
+  </div>
+  <section id="adventureRegions" aria-labelledby="adventureRegionsHeading" hidden>
+    <h3 id="adventureRegionsHeading" tabindex="-1">Elemental Regions</h3>
+    <strong id="adventureProgressLabel" aria-live="polite"></strong>
+    <progress id="adventureProgress" max="4" value="0" aria-label="Regions cleared"></progress>
+    <p id="adventureMedals"></p>
+    <div class="adventure-map-key"><span>◆ Available</span><span>✓ Cleared</span><span>🔒 Locked</span></div>
+    <div id="adventureRegionCards" class="adventure-regions"></div>
+    <details class="adventure-details">
+      <summary>Championship and Tower</summary>
+      <div class="adventure-card-grid">
+        <article class="adventure-card">
+          <h3>Grand Championship</h3>
+          <p class="championship-status" aria-live="polite"></p>
+          <p>Bring three Scanborn. Win +250 XP and a championship trophy.</p>
+          <button type="button" class="championship-button" disabled>ENTER CHAMPIONSHIP</button>
+        </article>
+        <article id="towerPanel" class="adventure-card">
+          <h3>Endless Battle Tower</h3>
+          <p id="adventureTowerInfo"></p>
+          <button id="adventureTowerButton" type="button" disabled>CHALLENGE NEXT FLOOR</button>
+        </article>
+      </div>
+    </details>
+  </section>
+  <section id="adventureExpeditions" aria-labelledby="adventureExpeditionsHeading" hidden>
+    <h3 id="adventureExpeditionsHeading" tabindex="-1">Expeditions</h3>
+    <div id="expeditionPanel"></div>
+  </section>
+  <section id="adventureHabitats" aria-labelledby="adventureHabitatsHeading" hidden>
+    <h3 id="adventureHabitatsHeading" tabindex="-1">Elemental Habitats</h3>
+    <div id="habitatPanel"></div>
+  </section>
 </section>
 <section id="marketplaceSection" class="inventory-panel" style="display:none">
 <p class="eyebrow">SEEKER ECONOMY</p><h2>MARKETPLACE</h2><strong class="hunter-balance">0 HC</strong>
@@ -507,6 +545,6 @@
   </main>
 
   <script async src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="script.js?v=137.8.29"></script>
+<script src="script.js?v=137.8.30"></script>
 </body>
 </html>

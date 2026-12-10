@@ -3189,13 +3189,15 @@ document.addEventListener("DOMContentLoaded", async () => {
   function expeditionRequired(route,active){return active?.specialised===true?Math.ceil(route.scans*0.8):route.scans;}
   function expeditionActive(){return expansion.expedition||null;}
   function onExpedition(m){return expeditionActive()?.barcode===m.barcode;}
-  function renderExpeditions(root){
-    let panel=root.querySelector("#expeditionPanel");
-    if(!panel){panel=document.createElement("div");panel.id="expeditionPanel";root.append(panel);}
+  function renderExpeditions(){
+    const panel = document.getElementById("expeditionPanel");
     panel.replaceChildren();
-    const heading=document.createElement("h2");heading.textContent="SCANBORN EXPEDITIONS";panel.append(heading);
     const count=uniqueDiscoveryCount(),active=expeditionActive();
-    const intro=document.createElement("p");intro.textContent=count+" unique discoveries • One expedition at a time. New barcode discoveries advance your expedition.";panel.append(intro);
+    const intro=document.createElement("p");intro.textContent=count+" unique discoveries · New barcode discoveries advance your expedition.";panel.append(intro);
+    const available = document.createElement("div");
+    available.className = "adventure-card-grid";
+    const locked = document.createElement("div");
+    locked.className = "adventure-card-grid";
     const history=expansion.expeditionHistory||{};
     const record=document.createElement("p");record.textContent="Lifetime expeditions: "+(history.total||0)+" • Specialised: "+(history.specialised||0);
     expeditionRoutes.forEach((route,index)=>{
@@ -3220,33 +3222,53 @@ document.addEventListener("DOMContentLoaded", async () => {
           if(!saveExpansion({...expansion,expedition:null,expeditionHistory})){
             try{gameStorage.setItem(inventoryKey,JSON.stringify({...inventory,[route.item]:before}));inventory[route.item]=before;}catch(e){inventoryWritable=false;alert("Reward recovery failed. Keep your backup.");}
           }
-          renderExpeditions(root);
+          renderExpeditions();
 
           if(!expeditionActive())rewardCelebration("EXPEDITION COMPLETE!", "+"+route.amount+" "+itemCatalog[route.item].name,2,itemCatalog[route.item].emoji,route.name);
         };card.append(claim);
-        const cancel=document.createElement("button");cancel.textContent="RECALL WITHOUT REWARD";cancel.onclick=()=>{if(expeditionActive()===active&&confirm("Recall Scanborn and lose expedition progress?")){saveExpansion({...expansion,expedition:null});renderExpeditions(root);}};card.append(cancel);
+        const cancel=document.createElement("button");cancel.textContent="RECALL WITHOUT REWARD";cancel.onclick=()=>{if(expeditionActive()===active&&confirm("Recall Scanborn and lose expedition progress?")){saveExpansion({...expansion,expedition:null});renderExpeditions();}};card.append(cancel);
       }else if(!active&&count>=route.unlock){
         const select=document.createElement("select");
+        select.setAttribute("aria-label", "Choose a Scanborn for " + route.name);
         const eligible=activeMonsters().filter(m=>m.level>=route.level&&!selectedSquad.some(x=>x.barcode===m.barcode));
         eligible.forEach(m=>{const o=document.createElement("option");o.value=m.barcode;o.textContent=m.name+" • Lv "+m.level;select.append(o);});
         const start=document.createElement("button");start.textContent=eligible.length?"START EXPEDITION":"NO ELIGIBLE SCANBORN";start.disabled=!eligible.length||!expansionWritable;
-        start.onclick=()=>{if(expeditionActive()||uniqueDiscoveryCount()<route.unlock||!activeMonsters().some(m=>m.barcode===select.value&&m.level>=route.level)||selectedSquad.some(m=>m.barcode===select.value))return;if(saveExpansion({...expansion,expedition:{route:index,barcode:select.value,baseline:uniqueDiscoveryCount(),specialised:Boolean(preferred&&getBattleType(collection.find(m=>m.barcode===select.value))===preferred)}}))renderExpeditions(root);};card.append(select,start);
-      }else{const p=document.createElement("p");p.textContent=active?"Another expedition is active.":"LOCKED";card.append(p);}
-      panel.append(card);
+        start.onclick=()=>{if(expeditionActive()||uniqueDiscoveryCount()<route.unlock||!activeMonsters().some(m=>m.barcode===select.value&&m.level>=route.level)||selectedSquad.some(m=>m.barcode===select.value))return;if(saveExpansion({...expansion,expedition:{route:index,barcode:select.value,baseline:uniqueDiscoveryCount(),specialised:Boolean(preferred&&getBattleType(collection.find(m=>m.barcode===select.value))===preferred)}}))renderExpeditions();};card.append(select,start);
+      }else{const p=document.createElement("p");p.textContent=count<route.unlock?"LOCKED":"Another expedition is active.";card.append(p);}
+      if (active?.route === index) {
+        card.classList.add("adventure-active-route");
+        available.prepend(card);
+      } else if (count < route.unlock) locked.append(card);
+      else available.append(card);
     });
-    panel.append(record);
+    if (available.children.length) panel.append(available);
+    if (locked.children.length) {
+      const details = document.createElement("details");
+      details.className = "adventure-details";
+      const summary = document.createElement("summary");
+      summary.textContent = "Locked routes (" + locked.children.length + ")";
+      details.open = available.children.length === 0;
+      details.append(summary, locked);
+      panel.append(details);
+    }
     const achievements=[["First Explorer",history.total||0,1],["Experienced Traveller",history.total||0,10],["Elemental Explorer",history.specialised||0,25],["Master Adventurer",history.total||0,50],["Frontier Legend",history.total||0,100],["World Explorer",expeditionRoutes.filter((_,i)=>(history.routes?.[i]||0)>0).length,expeditionRoutes.length]];
-    const achievementHeading=document.createElement("h3");achievementHeading.textContent="EXPEDITION ACHIEVEMENTS";panel.append(achievementHeading);
-    achievements.forEach(([name,value,target])=>{const line=document.createElement("p");line.textContent=(value>=target?"🏆 ":"🔒 ")+name+" • "+Math.min(value,target)+"/"+target;panel.append(line);});
+    const records = document.createElement("details");
+    records.className = "adventure-details";
+    const recordsHeading = document.createElement("summary");
+    recordsHeading.textContent = "Expedition records and achievements";
+    records.append(recordsHeading, record);
+    achievements.forEach(([name,value,target])=>{const line=document.createElement("p");line.textContent=(value>=target?"🏆 ":"🔒 ")+name+" • "+Math.min(value,target)+"/"+target;records.append(line);});
+    panel.append(records);
   }
   function habitatLevel(type){const n=expansion.habitats?.[type];return Number.isInteger(n)&&n>=1&&n<=5?n:1;}
   function habitatCost(level){return [5,10,20,40][level-1]||0;}
-  function renderHabitats(root){
-    let panel=root.querySelector("#habitatPanel");
-    if(!panel){panel=document.createElement("section");panel.id="habitatPanel";root.appendChild(panel);}
+  function renderHabitats(){
+    const panel = document.getElementById("habitatPanel");
     panel.replaceChildren();
-    const heading=document.createElement("h2");heading.textContent="Elemental Habitats";panel.append(heading);
     const intro=document.createElement("p");intro.textContent="Rare Crystals: "+inventory.crystal+" • Collect matching Scanborn and scan for upgrade materials.";panel.append(intro);
+    const cards = document.createElement("div");
+    cards.className = "adventure-card-grid";
+    panel.append(cards);
     for(const [type,label] of [["fire","Fire Habitat"],["water","Water Habitat"],["earth","Earth Habitat"],["electric","Electric Habitat"]]){
       const residents=collection.filter(m=>getBattleType(m)===type),level=habitatLevel(type),cost=habitatCost(level);
       const card=document.createElement("article");card.className="adventure-card type-"+type;
@@ -3263,33 +3285,67 @@ document.addEventListener("DOMContentLoaded", async () => {
         if(!saveExpansion({...expansion,habitats:{...expansion.habitats,[type]:level+1}})){
           try{gameStorage.setItem(inventoryKey,JSON.stringify({...inventory,crystal:before}));inventory.crystal=before;}catch(e){inventoryWritable=false;alert("Crystal refund failed. Keep your backup.");}
         }else rewardCelebration("HABITAT UPGRADED!",label+" • Level "+(level+1),2,"✦");
-        renderHabitats(root);
+        renderHabitats();
       };
-      card.append(title,info,roster,button);panel.append(card);
+      card.append(title,info,roster,button);cards.append(card);
     }
   }
-  function renderAdventure() {
-    const root = document.getElementById("adventureSection");
-    if (!root) return;
+  function renderAdventure(view = "menu", focus = false) {
+    document.getElementById("adventureMenu").hidden = view !== "menu";
+    document.getElementById("adventureRegions").hidden = view !== "regions";
+    document.getElementById("adventureExpeditions").hidden = view !== "expeditions";
+    document.getElementById("adventureHabitats").hidden = view !== "habitats";
+    document.getElementById("adventureBack").hidden = view === "menu";
+    if (view === "regions") renderAdventureRegions();
+    else if (view === "expeditions") renderExpeditions();
+    else if (view === "habitats") renderHabitats();
+    else {
+      document.getElementById("adventureRegionsNote").textContent = regionWritable
+        ? regionClears + "/4 regions cleared · Challenge regional bosses" : "Region progress unavailable";
+      const active = expeditionActive();
+      const route = expeditionRoutes[active?.route];
+      const discoveries = uniqueDiscoveryCount();
+      const available = expeditionRoutes.filter(entry => discoveries >= entry.unlock).length;
+      let expeditionNote = available
+        ? available + "/" + expeditionRoutes.length + " routes unlocked"
+        : "First route unlocks at " + expeditionRoutes[0].unlock + " unique discoveries";
+      if (route) {
+        const required = expeditionRequired(route, active);
+        const progress = Math.max(0, discoveries - active.baseline);
+        expeditionNote = route.name + " · " + (progress >= required ? "Reward ready" : progress + "/" + required + " discoveries");
+      }
+      document.getElementById("adventureExpeditionsNote").textContent = expeditionNote;
+      document.getElementById("adventureHabitatsNote").textContent = (inventoryWritable
+        ? inventory.crystal + " Rare Crystals · " : "") + "Upgrade four habitats";
+    }
+    if (focus) {
+      const heading = {menu:"adventureHeading",regions:"adventureRegionsHeading",
+        expeditions:"adventureExpeditionsHeading",habitats:"adventureHabitatsHeading"}[view];
+      document.getElementById(heading).focus?.({preventScroll:true});
+      document.getElementById("adventureSection").scrollIntoView?.({block:"start"});
+    }
+  }
+
+  document.getElementById("adventureBack").addEventListener("click", () => renderAdventure("menu", true));
+  document.getElementById("adventureRegionsButton").addEventListener("click", () => renderAdventure("regions", true));
+  document.getElementById("adventureExpeditionsButton").addEventListener("click", () => renderAdventure("expeditions", true));
+  document.getElementById("adventureHabitatsButton").addEventListener("click", () => renderAdventure("habitats", true));
+  document.getElementById("adventureTowerButton").addEventListener("click", () => selectBattleMode("tower"));
+
+  function renderAdventureRegions() {
     renderChampionship();
-    renderExpeditions(root);
-    renderHabitats(root);
-    let tower=root.querySelector("#towerPanel");
-    if(!tower){tower=document.createElement("article");tower.id="towerPanel";tower.className="adventure-card";root.appendChild(tower);}
-    tower.replaceChildren();
-    const heading=document.createElement("h3");heading.textContent="ENDLESS BATTLE TOWER";tower.appendChild(heading);
-    const info=document.createElement("p");info.textContent=championshipWins>0?"Highest floor: "+towerBest()+" • Next floor: "+(towerBest()+1)+" • Boss every five floors":"Win the Championship to unlock.";tower.appendChild(info);
-    const enter=document.createElement("button");enter.textContent="CHALLENGE NEXT FLOOR";enter.disabled=!championshipWins||!expansionWritable||!!pendingWildEncounter;
-    enter.onclick = () => selectBattleMode("tower");
-    tower.appendChild(enter);
-    const list = root.querySelector(".adventure-regions");
+    document.getElementById("adventureTowerInfo").textContent = championshipWins
+      ? "Highest floor " + towerBest() + " · Next floor " + (towerBest() + 1) + " · Boss every five floors"
+      : "Win the Championship to unlock.";
+    document.getElementById("adventureTowerButton").disabled = !championshipWins || !expansionWritable || Boolean(pendingWildEncounter);
+    const list = document.getElementById("adventureRegionCards");
     list.replaceChildren();
-    root.querySelector(".adventure-progress").textContent = regionWritable
-      ? regionClears + "/4 REGIONS CLEARED • " + (regionClears * 25) + "% COMPLETE"
+    document.getElementById("adventureProgressLabel").textContent = regionWritable
+      ? regionClears + "/4 regions cleared"
       : "Region progress unavailable";
-    root.querySelector("progress").value = regionWritable ? regionClears : 0;
-    root.querySelector(".adventure-medals").textContent = bossMedalsWritable
-      ? bossMedals.size + "/4 MEDALS EARNED" : "Medal storage unavailable";
+    document.getElementById("adventureProgress").value = regionWritable ? regionClears : 0;
+    document.getElementById("adventureMedals").textContent = bossMedalsWritable
+      ? bossMedals.size + "/4 medals earned" : "Medal storage unavailable";
     regions.forEach((region, index) => {
       const card = document.createElement("article");
       card.className = "adventure-card type-" + region.id;
