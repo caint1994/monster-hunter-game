@@ -434,8 +434,8 @@
     <section id="battleModePicker" aria-labelledby="battleModeHeading">
       <h3 id="battleModeHeading" tabindex="-1">Choose a battle</h3>
       <div class="battle-mode-grid">
-        <button id="liveSeekerArenaButton" class="battle-mode-card" type="button" disabled aria-describedby="liveSeekerArenaStatus">
-          <strong>Live Seeker Arena</strong><span id="liveSeekerArenaStatus">Online PvP · In development</span>
+        <button id="liveSeekerArenaButton" class="battle-mode-card" type="button" aria-describedby="liveSeekerArenaStatus" onclick="document.getElementById('liveSeekerLobby').showModal()">
+          <strong>Live Seeker Arena</strong><span id="liveSeekerArenaStatus">Online PvP · Preview</span>
         </button>
         <button id="arenaModeButton" class="battle-mode-card" type="button">
           <strong>Standard Arena</strong><span>One opponent · +50 XP</span>
@@ -567,5 +567,16 @@
 
   <script async src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="script.js?v=137.8.35"></script>
+<dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
+<h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
+<p>Multiplayer lobby preview. Online play is not enabled yet.</p>
+<div style="display:grid;gap:10px">
+<button type="button" disabled>Ranked Battle</button>
+<button type="button" disabled>Challenge a Friend</button>
+<button type="button" disabled>Join a Battle</button>
+<button type="button" disabled>Global Leaderboard</button>
+<a href="account.html" style="color:inherit">Manage Seeker account</a>
+<form method="dialog"><button type="submit">Back to Battles</button></form>
+</div></dialog>
 </body>
 </html>
