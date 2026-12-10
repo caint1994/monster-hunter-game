@@ -1,6 +1,12 @@
 
 document.addEventListener("DOMContentLoaded", async () => {
-  const testMode=new URLSearchParams(location.search).get("test")==="1";
+  const launchParams = new URLSearchParams(location.search);
+  const testMode = launchParams.get("test") === "1";
+  const clubInvite = !testMode && launchParams.has("invite")
+    ? await import("./club-invite.mjs?v=137.8.34")
+    : null;
+  let pendingClubCode = clubInvite ? clubInvite.inviteCode(launchParams.get("invite")) : "";
+  const accountPage = () => pendingClubCode ? clubInvite.accountClubUrl(location.href, pendingClubCode).href : "account.html";
   const sandbox=new Map();
   let selectedStorage=window.localStorage;
   let accountAutosave = null;
@@ -10,7 +16,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   let readBossBadge = null;
   let registerAccountScan = null;
   let scheduleAccountSave = null;
-  if (!testMode && new URLSearchParams(location.search).get("account") === "1") {
+  if (!testMode && launchParams.get("account") === "1") {
     try {
       const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
       const {connectCloud, SAVE_KEYS} = await import("./cloud-save.mjs?v=137.8.16");
@@ -30,7 +36,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           readBossBadge = null;
           registerAccountScan = null;
           accountAutosave?.stop();
-          location.replace("account.html");
+          location.replace(accountPage());
         }
       });
       if (navigator.locks) {
@@ -103,7 +109,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       };
     } catch (error) {
       alert("Account mode unavailable. " + error.message);
-      location.replace("account.html");
+      location.replace(accountPage());
       return;
     }
   }
@@ -184,11 +190,14 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function getHunterClubs() {
-    return hunterClubs ??= import("./hunter-clubs.mjs?v=137.8.24").then(({createHunterClubs}) =>
+    return hunterClubs ??= import("./hunter-clubs.mjs?v=137.8.34").then(({createHunterClubs}) =>
       createHunterClubs({
         request: accountClubRequest,
         find: id => document.getElementById(id),
         copy: code => navigator.clipboard.writeText(code),
+        share: navigator.share?.bind(navigator),
+        pageUrl: location.href,
+        onJoin: completeClubInvite,
         defaultName: () => expansion.profile?.name || "",
         onMembership: member => void updateBossHunt(member),
         confirmLeave: lastMember => confirm(lastMember
@@ -199,6 +208,18 @@ document.addEventListener("DOMContentLoaded", async () => {
       hunterClubs = null;
       throw error;
     });
+  }
+
+  function completeClubInvite() {
+    if (!pendingClubCode) return;
+    pendingClubCode = "";
+    clubInvite.rememberAccountInvite("");
+    launchParams.delete("invite");
+    const url = new URL(location.href);
+    url.searchParams.delete("invite");
+    history.replaceState(history.state, "", url);
+    document.getElementById("hunterClubInvite").value = "";
+    document.getElementById("seekerAccountLink").href = "account.html";
   }
 
   async function openHunterClubs() {
@@ -4172,7 +4193,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         battle.onclick = startFirstBattle;
         const next = document.createElement("button");
         next.className = "secondary";
-        next.textContent = "Continue";
+        next.textContent = pendingClubCode ? "Continue to club invite" : "Continue";
         next.onclick = openGameStart;
         monsterPanel.append(battle, next);
         return;
@@ -5058,6 +5079,7 @@ function finishBattle(won, message) {
     createArtwork(won ? currentBattle.player : currentBattle.enemy, true)
   );
   if (won) battleResultArtwork.appendChild(celebrationArt());
+  document.getElementById("continueClubInvite").hidden = !currentBattle.tutorial || !pendingClubCode;
   battleResult.style.display = "block";
 }
 
@@ -6174,10 +6196,22 @@ if(testMode){
 loadPremiumSelections();
 renderCollection();
 if(!testMode){const profileSection=document.getElementById("profileSection");if(profileSection?.parentNode&&!document.getElementById("cosmeticShopSection")){const shop=document.createElement("section");shop.id="cosmeticShopSection";shop.className=profileSection.className;shop.style.display="none";profileSection.parentNode.appendChild(shop);}}
-const launchParams = new URLSearchParams(location.search);
+if (pendingClubCode) {
+  document.getElementById("seekerAccountLink").href = accountPage();
+  const signIn = document.querySelector("#hunterClubSignIn a");
+  signIn.href = accountPage();
+  signIn.textContent = "Sign in to continue to your club invite";
+  const invite = document.getElementById("hunterClubInvite");
+  invite.value = pendingClubCode;
+  const joinForm = document.getElementById("hunterClubJoinForm");
+  document.getElementById("hunterClubCreateForm").before(joinForm);
+  document.getElementById("continueClubInvite").onclick = openGameStart;
+}
 function openGameStart() {
   if (firstHuntAvailable()) {
     window.showSection("firstHuntSection");
+  } else if (pendingClubCode) {
+    window.showSection("hunterClubsSection");
   } else if (!testMode && launchParams.get("reserve") === "1") {
     window.openMonsterReserve();
   } else {

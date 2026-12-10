@@ -1,3 +1,5 @@
+import {gameClubUrl} from "./club-invite.mjs?v=137.8.34";
+
 const expectedErrors = new Map([
   ["You already belong to a Hunter Club.", "You already belong to a Seeker Club."],
   ["Enter a hunter name between 2 and 24 characters.", "Enter a Seeker name between 2 and 24 characters."],
@@ -32,7 +34,7 @@ function renderActivity(events, list, empty) {
   empty.hidden = !!rows.length;
 }
 
-export function createHunterClubs({request, find, copy, confirmLeave, defaultName, onMembership}) {
+export function createHunterClubs({request, find, copy, share, pageUrl, confirmLeave, defaultName, onMembership, onJoin}) {
   const panel = find("hunterClubPanel");
   const status = find("hunterClubStatus");
   const setup = find("hunterClubSetup");
@@ -46,6 +48,7 @@ export function createHunterClubs({request, find, copy, confirmLeave, defaultNam
 
   function render(club) {
     current = club;
+    find("hunterClubShareLink").hidden = true;
     knownMember = !!club;
     onMembership(knownMember);
     setup.hidden = !!club;
@@ -85,8 +88,9 @@ export function createHunterClubs({request, find, copy, confirmLeave, defaultNam
     try {
       const club = await request(action, value, name.value);
       render(club);
+      if (action === "join" && club) onJoin();
       status.textContent = {
-        create: "Club created. Share the invite code to bring in friends.",
+        create: "Club created. Share the invite link to bring in friends.",
         join: "You joined " + club?.name + ".",
         leave: "You left the club.",
         read: ""
@@ -110,6 +114,31 @@ export function createHunterClubs({request, find, copy, confirmLeave, defaultNam
   }
 
   find("hunterClubRefresh").onclick = () => void update("read");
+  find("hunterClubShare").onclick = async () => {
+    if (!current) return;
+    const url = gameClubUrl(pageUrl, current.inviteCode).href;
+    const fallback = find("hunterClubShareLink");
+    fallback.hidden = true;
+    status.textContent = "";
+    if (share) {
+      try {
+        await share({title: "Scanborn", text: "Join my Seeker Club in Scanborn!", url});
+        return;
+      } catch (error) {
+        if (error?.name === "AbortError") return;
+      }
+    }
+    try {
+      await copy(url);
+      status.textContent = "Invite link copied.";
+    } catch {
+      fallback.value = url;
+      fallback.hidden = false;
+      fallback.focus();
+      fallback.select();
+      status.textContent = "Select and copy the invite link to share it.";
+    }
+  };
   find("hunterClubCopy").onclick = async () => {
     if (!current) return;
     try {

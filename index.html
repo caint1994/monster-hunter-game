@@ -59,7 +59,7 @@
         </div>
         <div class="hunter-header-actions">
           <strong class="hunter-balance">0 HC</strong>
-          <a href="account.html">Seeker Account</a>
+          <a id="seekerAccountLink" href="account.html">Seeker Account</a>
         </div>
       </div>
       <div class="hunter-save-status">
@@ -158,7 +158,9 @@
       <h3 id="hunterClubName"></h3>
       <label for="hunterClubCode">Invite code</label>
       <input id="hunterClubCode" type="text" readonly>
+      <button id="hunterClubShare" type="button">Share invite link</button>
       <button id="hunterClubCopy" type="button">Copy invite code</button>
+      <input id="hunterClubShareLink" type="url" aria-label="Club invite link" readonly hidden>
       <section class="inventory-card" aria-labelledby="clubActivityHeading">
         <h3 id="clubActivityHeading">Club Activity</h3>
         <p id="clubActivityEmpty">No club activity yet.</p>
@@ -542,6 +544,7 @@
       <h2 id="battleResultTitle"></h2>
       <div id="battleResultArtwork"></div>
       <p id="battleResultMessage"></p>
+      <button id="continueClubInvite" type="button" hidden>Continue to club invite</button>
       <button id="battleAgainButton">CHOOSE ANOTHER SCANBORN</button>
     </div>
   </div>
@@ -551,6 +554,6 @@
   </main>
 
   <script async src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="script.js?v=137.8.33"></script>
+<script src="script.js?v=137.8.34"></script>
 </body>
 </html>
