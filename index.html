@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Scanborn</title>
   <meta name="description" content="Discover the unseen. Scan everyday barcodes to find, train and evolve Scanborn.">
-  <link rel="stylesheet" href="style.css?v=137.8.30">
+  <link rel="stylesheet" href="style.css?v=137.8.31">
 <style>
 .adventure-regions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .adventure-card{border:1px solid currentColor;border-radius:14px;padding:14px;min-width:0;overflow-wrap:anywhere}
@@ -259,20 +259,28 @@
     <p>Scan the starter barcode from another screen or upload a picture of it.</p>
     <button id="firstHuntBack" class="secondary" type="button">Back to starter barcode</button>
   </div>
-      <div id="scannerActivity" data-state="idle" role="status">RIFT SCANNER STANDBY</div><div class="scanner-viewport"><div id="reader"></div><div class="scanner-reticle" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div><span class="scanner-standby-label" aria-hidden="true">⌗<small>READY TO DETECT</small></span></div>
-      <div class="scanner-actions">
-        <button id="startButton" type="button">Start Rift Scanner</button>
-        <button id="stopButton" class="secondary" type="button">Stop Rift Scanner</button>
-        <button id="torchButton" class="secondary" type="button" hidden>TORCH ON</button>
-      </div>
-      <label class="scanner-photo" for="barcodePhoto">Scan a photo
-        <input id="barcodePhoto" type="file" accept="image/*" capture="environment">
-      </label>
-<p>Each barcode can be scanned once per day. Scans reset at 00:00 UTC.</p>
-<p>Supports EAN-13, EAN-8, UPC-A and UPC-E. Keep the entire barcode visible and avoid glare.</p>
-      <p id="status">Rift Scanner standing by...</p>
-      <p id="communityScanStatus" role="status" hidden></p>
-      <p id="clubScanStatus" role="status" hidden></p>
+  <div id="scannerActivity" data-state="idle" role="status">RIFT SCANNER STANDBY</div>
+  <div id="scannerViewport" class="scanner-viewport">
+    <div id="reader"></div>
+    <div class="scanner-reticle" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+    <span class="scanner-standby-label" aria-hidden="true">⌗</span>
+  </div>
+  <div class="scanner-actions">
+    <button id="startButton" type="button">Start camera</button>
+    <button id="stopButton" class="secondary" type="button" hidden>Stop camera</button>
+    <button id="torchButton" class="secondary" type="button" hidden>Torch</button>
+    <button id="scannerPhotoButton" class="secondary" type="button">Upload photo</button>
+    <input id="barcodePhoto" type="file" accept="image/*" hidden>
+  </div>
+  <p id="status" role="status">Line up a barcode inside the frame.</p>
+  <p id="communityScanStatus" role="status" hidden></p>
+  <p id="clubScanStatus" role="status" hidden></p>
+  <details class="scanner-help">
+    <summary>Scan help</summary>
+    <p>Hold the whole barcode in the frame and avoid glare. Supports EAN-13, EAN-8, UPC-A and UPC-E.</p>
+    <p>Each barcode can be scanned once per day. Scans reset at 00:00 UTC.</p>
+    <p class="barcode-result">Last barcode: <span id="barcodeNumber">None</span></p>
+  </details>
     </section>
 
     <section id="monsterPanel" class="monster-panel" style="display:none">
@@ -538,13 +546,9 @@
 </section>
 
 
-    <p class="barcode-result">
-      Last barcode: <span id="barcodeNumber">None</span>
-    </p>
-
   </main>
 
   <script async src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="script.js?v=137.8.30"></script>
+<script src="script.js?v=137.8.31"></script>
 </body>
 </html>

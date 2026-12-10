@@ -1627,9 +1627,49 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 @supports selector(body:has(*)){body:has(#battleSection[style*="block"] #battleArena[style*="block"]) .bottom-navigation{display:none}}
 
 /* V90: scanner HUD, independent of camera recognition. */
-#scannerSection .scanner-viewport{position:relative;isolation:isolate;min-height:180px;border:1px solid #34566e;border-radius:16px;overflow:hidden;background:radial-gradient(ellipse,#183c50,#080e1b 75%);margin:12px 0}
-#scannerSection #reader{margin:0;position:relative;z-index:1;border-radius:0}
-.scanner-reticle{position:absolute;inset:15% 10%;pointer-events:none;z-index:2}
+#scannerSection .scanner-viewport {
+  position: relative;
+  isolation: isolate;
+  height: clamp(132px, 36vh, 230px);
+  height: clamp(132px, 36svh, 230px);
+  border: 1px solid #34566e;
+  border-radius: 16px;
+  overflow: hidden;
+  background: radial-gradient(ellipse, #183c50, #080e1b 75%);
+  margin: 8px 0;
+}
+
+#scannerSection #reader {
+  position: relative;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  z-index: 1;
+}
+
+#scannerSection #reader video {
+  width: auto !important;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  pointer-events: none;
+}
+
+#scannerSection #qr-shaded-region { display: none !important; }
+.scanner-reticle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--scanner-reticle-width, 84%);
+  height: var(--scanner-reticle-height, 66%);
+  max-width: 100%;
+  max-height: 100%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 2;
+}
 .scanner-reticle i{position:absolute;width:24px;height:24px;border:3px solid #67e8f9}
 .scanner-reticle i:nth-child(1){top:0;left:0;border-right:0;border-bottom:0}
 .scanner-reticle i:nth-child(2){top:0;right:0;border-left:0;border-bottom:0}
@@ -1642,8 +1682,8 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 #scannerActivity[data-state="active"]+.scanner-viewport .scanner-reticle b{opacity:.8;animation:scanner-sweep-v90 2.5s ease-in-out infinite}
 #scannerActivity[data-state="busy"]+.scanner-viewport .scanner-reticle i{border-color:#f8cc75}
 @keyframes scanner-sweep-v90{0%,100%{top:18%}50%{top:82%}}
-#scannerSection #startButton{min-height:48px;width:100%;margin:4px 0}
-#scannerSection #stopButton,#scannerSection #torchButton{min-height:44px}
+#scannerSection :is(h2, #status) { margin: 0 0 8px; }
+#scannerSection #status { margin-top: 8px; font-size: .875rem; }
 #scannerSection #scannerActivity{letter-spacing:.12em;font-size:11px}
 #monsterPanel{border-color:#34566e;background:radial-gradient(ellipse at 50% 0,#1b3d50,transparent 70%),#111e30}
 @media(prefers-reduced-motion:reduce){.scanner-reticle b{animation:none!important}}
@@ -1906,23 +1946,38 @@ html {
 }
 
 .scanner-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .scanner-actions button {
+  flex: 1 1 auto;
   min-height: 44px;
   margin: 0;
+  padding: 6px 10px;
+  letter-spacing: normal;
+  text-transform: none;
 }
 
-.scanner-photo {
-  display: grid;
-  justify-items: start;
-  gap: 6px;
-  margin: 14px 0 8px;
-  font-size: 14px;
-  font-weight: 650;
+.scanner-help {
+  font-size: .8125rem;
+  text-align: left;
+}
+
+.scanner-help summary {
+  min-height: 32px;
+  padding: 6px 0;
+  color: #a7dbe7;
+  cursor: pointer;
+}
+
+@media (max-height: 740px) {
+  #scannerSection[style*="block"] + #monsterPanel > :is(h2, p) { margin-block: 6px; }
+  #scannerSection[style*="block"] + #monsterPanel .creature-artwork {
+    max-width: 180px;
+    margin-inline: auto;
+  }
 }
 
 .collection-foldout {
