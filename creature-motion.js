@@ -227,6 +227,14 @@
         }
       }
       removeBackdrop(pixels, source.width, source.height, nativeAlpha || profile.preserveBackdrop);
+      // Reject empty or nearly empty cutouts before hiding the original artwork.
+      let opaque = 0;
+      for (let i = 3; i < pixels.data.length; i += 4) {
+        if (pixels.data[i] > 32) opaque++;
+      }
+      if (opaque < source.width * source.height * .025) {
+        throw new Error("Creature cutout is nearly empty");
+      }
       context.putImageData(pixels, 0, 0);
       const eyes = profile.eyes.map(shape => {
         const eye = facePatch(source, shape, 1.1, 1.15);
