@@ -1,5 +1,7 @@
 name: Account entry safety checks
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   account-entry:
     runs-on: ubuntu-latest
@@ -8,4 +10,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test account-entry.test.mjs
+      - name: Run account migration and session safety checks
+        run: node --test account-entry.test.mjs tests/account-session.test.mjs

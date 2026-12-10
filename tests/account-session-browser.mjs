@@ -1,0 +1,477 @@
+import test, {before, after} from 'node:test';
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {readFile} from 'node:fs/promises';
+import {createRequire} from 'node:module';
+
+const require = createRequire(new URL('./gifting/package.json', import.meta.url));
+const {chromium: playwright} = require('playwright');
+const chromium = require('@sparticuz/chromium').default;
+const root = new URL('../', import.meta.url);
+const accountId = '11111111-1111-4111-8111-111111111111';
+const secondId = '22222222-2222-4222-8222-222222222222';
+const authKey = 'mh-account-auth-v1';
+const resumeKey = 'scanborn-account-resume-v1';
+const prefix = 'mh-account:' + accountId + ':';
+const saveKeys = [
+  'monsterCollection', 'monsterBestiary', 'monsterInventory', 'monsterRewardBarcodes',
+  'monsterRegionProgress', 'monsterRegionBossMedals', 'monsterChampionshipWins',
+  'monsterHunterEconomy', 'monsterHunterMissions', 'monsterDiscoveryExpansion'
+];
+const monster = {barcode:'5901234123457',familyId:'fire',level:9,xp:4,attack:26,defence:18,rarity:'Common'};
+const remotePayload = {format:'monster-hunter',version:45,data:{
+  ...Object.fromEntries(saveKeys.map(key => [key, null])),
+  monsterCollection:JSON.stringify([monster]), monsterBestiary:'["Emberfang"]'
+}};
+const guestCollection = JSON.stringify([{...monster,barcode:'5012340000133',familyId:'water',nickname:'Untouched guest'}]);
+let server, browser, origin;
+
+// Only the Supabase SDK boundary is substituted. The actual game boot, account
+// page, session helper, migration logic and cloud-save transport execute below.
+// The mock SDK stores a synthetic session and cloud row across tab reopenings.
+const sdk = `
+const authKey='mh-account-auth-v1';
+const listeners=new Set();
+const config=window.__sessionFixture;
+const readSession=()=>JSON.parse(localStorage.getItem(authKey)||'null');
+const mode=()=>localStorage.getItem('__fixture_mode')||'online';
+const record=(name,detail={})=>config.record(name,detail);
+const unavailable=()=>Object.assign(Error('Network connection interrupted'),{name:'AuthRetryableFetchError',status:0});
+const missing=()=>Object.assign(Error('Auth session missing'),{name:'AuthSessionMissingError',status:400});
+function emit(event,session){for(const callback of [...listeners]) callback(event,session);}
+window.__fixtureEmit=emit;
+async function gate(name){
+ if(config[name]&&!localStorage.getItem('__fixture_released_'+name)){
+  record('waiting_'+name);
+  await new Promise(resolve=>{window['__fixtureRelease_'+name]=()=>{localStorage.setItem('__fixture_released_'+name,'1');resolve();};});
+ }
+}
+function refresh(){
+ const session=readSession();
+ if(!session)return null;
+ session.access_token='refreshed-test-token';session.expires_at=Math.floor(Date.now()/1000)+3600;
+ localStorage.setItem(authKey,JSON.stringify(session));record('refresh');emit('TOKEN_REFRESHED',session);return session;
+}
+const auth={
+ onAuthStateChange(callback){
+  listeners.add(callback);
+  queueMicrotask(()=>{
+   if(!listeners.has(callback))return;
+   const session=readSession();callback('INITIAL_SESSION',session);
+   if(config.recovery)callback('PASSWORD_RECOVERY',session);
+  });
+  return{data:{subscription:{unsubscribe(){listeners.delete(callback);}}}};
+ },
+ async getSession(){
+  record('getSession');await gate('holdSession');
+  if(mode()==='offline')return{data:{session:null},error:unavailable()};
+  let session=readSession();
+  if(session&&session.expires_at<=Math.floor(Date.now()/1000))session=refresh();
+  return{data:{session},error:null};
+ },
+ async getUser(token){
+  record('getUser',{token:token||null});
+  if(mode()==='offline')return{data:{user:null},error:unavailable()};
+  if(config.switchDuringVerification&&!localStorage.getItem('__fixture_switched')){
+   localStorage.setItem('__fixture_switched','1');
+   const session=readSession();session.user={...session.user,id:config.secondId,email:'second@example.invalid'};
+   localStorage.setItem(authKey,JSON.stringify(session));emit('SIGNED_IN',session);
+  }
+  const session=readSession();
+  return session?{data:{user:session.user},error:null}:{data:{user:null},error:missing()};
+ },
+ async refreshSession(){return{data:{session:refresh()},error:null};},
+ async signOut(options){
+  record('signOut',options);
+  const original=readSession();
+  await gate('holdSignOut');
+  if(mode()==='logout_failure')return{error:unavailable()};
+  const current=readSession();
+  // A response for the old token must not delete a newer cross-tab session.
+  if(current?.access_token===original?.access_token&&current?.user?.id===original?.user?.id){
+   localStorage.removeItem(authKey);emit('SIGNED_OUT',null);
+  }
+  return{error:null};
+ },
+ async signInWithPassword(){return{data:{session:readSession()},error:null};},
+ async signUp(){return{data:{session:readSession()},error:null};},
+ async resetPasswordForEmail(){return{error:null};},
+ async updateUser(){record('updateUser');return{data:{user:readSession()?.user},error:null};}
+};
+window.__fixtureAuth=auth;
+export function createClient(url,key,options){
+ record('createClient',{anonymous:!!options?.accessToken});
+ return{auth,
+  from(name){
+   let userId;
+   const request={select(){return request;},eq(column,value){userId=value;return request;},
+    async maybeSingle(){
+     record('readSave',{userId});
+     const row=JSON.parse(localStorage.getItem('__fixture_remote')||'null');
+     await gate('holdRead');
+     if(mode()==='offline')return{data:null,error:unavailable()};
+     return{data:userId===config.accountId?row:null,error:null};
+    }};
+   return request;
+  },
+  rpc(name,args){
+   record('rpc',{rpc:name,args});
+   const promise=(async()=>{
+    if(name==='write_player_save'){
+     const previous=JSON.parse(localStorage.getItem('__fixture_remote')||'null');
+     if((previous?.revision||0)!==args.p_expected_revision)return{data:null,error:{code:'40001',message:'Save conflict'}};
+     const row={payload:args.p_payload,revision:args.p_expected_revision+1,schema_version:45,updated_at:new Date().toISOString()};
+     localStorage.setItem('__fixture_remote',JSON.stringify(row));return{data:row.revision,error:null};
+    }
+    if(name==='scanborn_pending_gifts')return{data:[],error:null};
+    if(name==='seeker_arena')return{data:{match:null},error:null};
+    if(name==='hunter_club')return{data:null,error:null};
+    if(name==='club_invite_reward')return{data:null,error:null};
+    return{data:null,error:null};
+   })();promise.abortSignal=()=>promise;return promise;
+  }
+ };
+}
+`;
+
+before(async () => {
+  const allowed = new Set(['index.html','account.html','account-session.mjs','script.js','style.css',
+    'cloud-save.mjs','cloud-autosave.mjs','account-storage.mjs','cloud-migration.mjs','club-invite.mjs',
+    'community-hunt.mjs','hunter-clubs.mjs','club-boss-hunt.mjs','invite-barcode.mjs']);
+  server = createServer(async (request, response) => {
+    const pathname = new URL(request.url, 'http://localhost').pathname;
+    const file = pathname === '/' ? 'index.html' : pathname.slice(1);
+    if (!allowed.has(file) && !/^artwork\/[a-zA-Z0-9_./-]+\.(?:png|webp|avif|svg)$/.test(file)) {
+      response.writeHead(404);response.end();return;
+    }
+    try {
+      const bytes = await readFile(new URL(file, root));
+      const extension = file.split('.').at(-1);
+      response.writeHead(200, {'Content-Type':({html:'text/html',js:'text/javascript',mjs:'text/javascript',css:'text/css',png:'image/png',webp:'image/webp',avif:'image/avif',svg:'image/svg+xml'})[extension]});
+      response.end(bytes);
+    } catch { response.writeHead(404);response.end(); }
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  origin = 'http://127.0.0.1:' + server.address().port;
+  browser = await playwright.launch({headless:true,executablePath:await chromium.executablePath(),args:chromium.args});
+});
+
+after(async () => {
+  await browser?.close();
+  await new Promise(resolve => server ? server.close(resolve) : resolve());
+});
+
+async function fixtureContext(options = {}) {
+  const user = {id:accountId,email:'returning@example.invalid',email_confirmed_at:'2026-12-01T10:00:00Z'};
+  const session = {access_token:'test-token',refresh_token:'test-refresh-token',user,
+    expires_at:options.expired?1:Math.floor(Date.now()/1000)+3600};
+  const initial = {
+    monsterCollection:guestCollection,
+    [authKey]:JSON.stringify(session), [resumeKey]:accountId,
+    [prefix+'initialized']:'1', [prefix+'cloudBase']:JSON.stringify({payload:remotePayload,revision:7}),
+    ...Object.fromEntries(Object.entries(remotePayload.data).filter(([,value]) => value !== null).map(([key,value]) => [prefix+key,value]))
+  };
+  if (options.fresh) {
+    delete initial[resumeKey];
+    for (const key of Object.keys(initial).filter(key => key.startsWith(prefix))) delete initial[key];
+  }
+  if (options.noSession) delete initial[authKey];
+  if (options.noPreference) delete initial[resumeKey];
+  const context = await browser.newContext({viewport:{width:390,height:844}});
+  context.setDefaultTimeout(5000);
+  context.setDefaultNavigationTimeout(10000);
+  await context.addInitScript(({initial, config, remote}) => {
+    if (!localStorage.getItem('__fixture_seeded')) {
+      for (const [key,value] of Object.entries(initial)) localStorage.setItem(key,value);
+      localStorage.setItem('__fixture_mode',config.mode||'online');
+      localStorage.setItem('__fixture_remote',JSON.stringify(remote));
+      localStorage.setItem('__fixture_calls','[]');localStorage.setItem('__fixture_writes','[]');
+      localStorage.setItem('__fixture_seeded','1');
+    }
+    const originalSet = Storage.prototype.setItem;
+    const originalRemove = Storage.prototype.removeItem;
+    const record = (name, detail = {}) => {
+      const calls=JSON.parse(localStorage.getItem('__fixture_calls')||'[]');
+      calls.push({name,...detail,url:location.href});
+      originalSet.call(localStorage,'__fixture_calls',JSON.stringify(calls));
+    };
+    function write(op,key) {
+      if(!String(key).startsWith('__fixture_')){
+        const writes=JSON.parse(localStorage.getItem('__fixture_writes')||'[]');
+        writes.push({op,key:String(key),url:location.href});
+        originalSet.call(localStorage,'__fixture_writes',JSON.stringify(writes));
+      }
+    }
+    Storage.prototype.setItem=function(key,value){if(this===localStorage)write('set',key);return originalSet.call(this,key,value);};
+    Storage.prototype.removeItem=function(key){if(this===localStorage)write('remove',key);return originalRemove.call(this,key);};
+    window.__sessionFixture={...config,record};
+  }, {initial,config:{accountId,secondId,...options},remote:options.noCloud?null:{payload:remotePayload,revision:7,schema_version:45,updated_at:'2026-12-01T10:00:00Z'}});
+  await context.route('**/*', route => {
+    const url = route.request().url();
+    if (url.startsWith(origin + '/')) return route.continue();
+    if (url === 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm') {
+      return route.fulfill({status:200,contentType:'text/javascript',body:sdk,headers:{'Access-Control-Allow-Origin':'*'}});
+    }
+    if (url.startsWith('https://unpkg.com/html5-qrcode@')) {
+      return route.fulfill({status:200,contentType:'text/javascript',body:'window.Html5QrcodeSupportedFormats={EAN_13:0};window.Html5Qrcode=class{constructor(){}getState(){return 1;}clear(){}async stop(){}async start(){}};'});
+    }
+    return route.abort();
+  });
+  const pages = [];
+  const newPage = async () => {
+    const page = await context.newPage();pages.push(page);
+    page.on('dialog', dialog => dialog.dismiss());
+    return page;
+  };
+  return {context,newPage,initial};
+}
+
+async function saved(page, keys = [authKey,resumeKey,'monsterCollection',prefix+'monsterCollection',prefix+'initialized']) {
+  return page.evaluate(keys => Object.fromEntries(keys.map(key => [key,localStorage.getItem(key)])),keys);
+}
+async function calls(page) {return page.evaluate(() => JSON.parse(localStorage.getItem('__fixture_calls')||'[]'));}
+async function assertNoGuestWrites(page) {
+  const writes=await page.evaluate(() => JSON.parse(localStorage.getItem('__fixture_writes')||'[]'));
+  assert.deepEqual(writes.filter(write => saveKeys.includes(write.key)), []);
+  assert.equal((await saved(page)).monsterCollection,guestCollection);
+}
+async function waitForAccountGame(page) {
+  await page.waitForURL(url => url.pathname === '/' && url.searchParams.get('account') === '1');
+  await page.locator('#accountSync:not([hidden])').waitFor();
+  await page.waitForFunction(() => typeof window.showSection === 'function');
+}
+
+test('reopening the normal game URL restores the same account and never starts a guest save', async () => {
+  const {context,newPage}=await fixtureContext();
+  try {
+    const first=await newPage();await first.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(first);
+    await assertNoGuestWrites(first);
+    assert.equal((await saved(first))[resumeKey],accountId);
+    await first.close();
+    const reopened=await newPage();await reopened.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(reopened);
+    await assertNoGuestWrites(reopened);
+    const collection=JSON.parse((await saved(reopened))[prefix+'monsterCollection']);
+    assert.ok(collection.some(value=>value.barcode===monster.barcode&&value.level===monster.level));
+    assert.equal((await calls(reopened)).filter(call=>call.name==='signOut').length,0);
+  } finally {await context.close();}
+});
+
+test('an expired persisted token refreshes before reopening account play', async () => {
+  const {context,newPage}=await fixtureContext({expired:true});
+  try {
+    const page=await newPage();await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(page);
+    const state=await saved(page);
+    assert.equal(JSON.parse(state[authKey]).access_token,'refreshed-test-token');
+    assert.ok((await calls(page)).some(call=>call.name==='getUser'&&call.token==='refreshed-test-token'));
+    assert.equal((await calls(page)).filter(call=>call.name==='refresh').length,1);
+    await assertNoGuestWrites(page);
+  } finally {await context.close();}
+});
+
+test('an existing account save resumes before a new resume preference has been created', async () => {
+  const {context,newPage}=await fixtureContext({noPreference:true});
+  try {
+    const page=await newPage();await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(page);
+    assert.equal((await saved(page))[resumeKey],accountId);
+    await assertNoGuestWrites(page);
+  } finally {await context.close();}
+});
+
+test('no guest gameplay writes occur while a remembered session is still being checked', async () => {
+  const {context,newPage}=await fixtureContext({holdSession:true});
+  try {
+    const page=await newPage();await page.goto(origin+'/',{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(()=>typeof window.__fixtureRelease_holdSession==='function');
+    assert.equal(await page.evaluate(()=>typeof window.showSection),'undefined');
+    await assertNoGuestWrites(page);
+    assert.equal((await page.evaluate(()=>JSON.parse(localStorage.getItem('__fixture_writes')||'[]'))).length,0);
+    await page.evaluate(()=>window.__fixtureRelease_holdSession());await waitForAccountGame(page);
+    await assertNoGuestWrites(page);
+  } finally {await context.close();}
+});
+
+test('explicit guest and test URLs bypass remembered account authentication', async () => {
+  for (const query of ['?guest=1&account=1#type=monster','?test=1&account=1#type=monster']) {
+    const {context,newPage,initial}=await fixtureContext({mode:'offline'});
+    try {
+      const page=await newPage();await page.goto(origin+'/'+query,{waitUntil:'domcontentloaded'});
+      await page.waitForFunction(()=>typeof window.showSection==='function');
+      const currentUrl=new URL(page.url());assert.equal(currentUrl.search+currentUrl.hash,query);
+      assert.equal((await calls(page)).filter(call=>['getSession','getUser','signOut'].includes(call.name)).length,0);
+      const state=await saved(page);
+      assert.equal(state[authKey],initial[authKey]);assert.equal(state[resumeKey],accountId);
+      assert.equal(state[prefix+'monsterCollection'],initial[prefix+'monsterCollection']);
+      if(query.includes('test=1'))await assertNoGuestWrites(page);
+    } finally {await context.close();}
+  }
+});
+
+test('first account entry still requires the existing guest-migration decision', async () => {
+  const {context,newPage}=await fixtureContext({fresh:true,noCloud:true});
+  try {
+    const page=await newPage();await page.goto(origin+'/',{waitUntil:'domcontentloaded'});
+    await page.waitForURL(url=>url.pathname==='/account.html');
+    await page.locator('#playAccount:not([hidden])').waitFor();
+    assert.equal((await saved(page))[prefix+'initialized'],null);
+    assert.equal((await saved(page))[resumeKey],null);
+    await assertNoGuestWrites(page);
+    await page.click('#playAccount a');
+    await page.waitForFunction(()=>/cancelled|retained/i.test(document.querySelector('#accountStatus').textContent));
+    assert.equal(new URL(page.url()).pathname,'/account.html');
+    assert.equal((await saved(page))[prefix+'initialized'],null);
+    assert.equal((await calls(page)).filter(call=>call.name==='rpc'&&call.rpc==='write_player_save').length,0);
+    await assertNoGuestWrites(page);
+  } finally {await context.close();}
+});
+
+test('an interrupted connection shows retry without discarding login or saved progress', async () => {
+  const {context,newPage,initial}=await fixtureContext({mode:'offline'});
+  try {
+    const page=await newPage();await page.goto(origin+'/',{waitUntil:'domcontentloaded'});
+    await page.waitForURL(url=>url.pathname==='/account.html');
+    await page.locator('#retryConnection:not([hidden])').waitFor();
+    assert.equal(await page.locator('#accountForm').isVisible(),false);
+    const state=await saved(page);
+    for(const key of [authKey,resumeKey,prefix+'monsterCollection'])assert.equal(state[key],initial[key]);
+    assert.equal((await calls(page)).filter(call=>call.name==='signOut').length,0);
+    await assertNoGuestWrites(page);
+    await page.evaluate(()=>localStorage.setItem('__fixture_mode','online'));
+    await page.click('#retryConnection');
+    await page.locator('#playAccount:not([hidden])').waitFor();
+    assert.equal(await page.locator('#retryConnection').isVisible(),false);
+    assert.equal((await saved(page))[authKey],initial[authKey]);
+  } finally {await context.close();}
+});
+
+test('successful manual signout removes the resume preference but keeps account and guest saves', async () => {
+  const {context,newPage,initial}=await fixtureContext();
+  try {
+    const page=await newPage();await page.goto(origin+'/account.html');
+    await page.locator('#logout:not([hidden])').waitFor();await page.click('#logout');
+    await page.locator('#accountForm:not([hidden])').waitFor();
+    const state=await saved(page);
+    assert.equal(state[authKey],null);assert.equal(state[resumeKey],null);
+    assert.equal(state[prefix+'monsterCollection'],initial[prefix+'monsterCollection']);
+    assert.equal(state.monsterCollection,guestCollection);
+    const signout=(await calls(page)).find(call=>call.name==='signOut');assert.equal(signout.scope,'local');
+    await assertNoGuestWrites(page);
+  } finally {await context.close();}
+});
+
+test('failed signout preserves the authenticated session and resume preference', async () => {
+  const {context,newPage,initial}=await fixtureContext({mode:'logout_failure'});
+  try {
+    const page=await newPage();await page.goto(origin+'/account.html');
+    await page.locator('#logout:not([hidden])').waitFor();await page.click('#logout');
+    await page.waitForFunction(()=>/failed|connection/i.test(document.querySelector('#accountStatus').textContent));
+    const state=await saved(page);
+    for(const key of [authKey,resumeKey,prefix+'monsterCollection'])assert.equal(state[key],initial[key]);
+    await assertNoGuestWrites(page);
+  } finally {await context.close();}
+});
+
+test('a late successful logout cannot clear a newer account selected in another tab', async () => {
+  const {context,newPage}=await fixtureContext({holdSignOut:true});
+  try {
+    const page=await newPage();await page.goto(origin+'/account.html');
+    await page.locator('#logout:not([hidden])').waitFor();await page.click('#logout');
+    await page.waitForFunction(()=>typeof window.__fixtureRelease_holdSignOut==='function');
+    await page.evaluate(({authKey,resumeKey,secondId})=>{
+      const session=JSON.parse(localStorage.getItem(authKey));
+      session.access_token='new-account-token';
+      session.user={...session.user,id:secondId,email:'second@example.invalid'};
+      localStorage.setItem(authKey,JSON.stringify(session));
+      localStorage.setItem(resumeKey,secondId);
+      window.__fixtureEmit('SIGNED_IN',session);
+      window.__fixtureRelease_holdSignOut();
+    },{authKey,resumeKey,secondId});
+    await page.locator('#playAccount:not([hidden])').waitFor();
+    const state=await saved(page);
+    assert.equal(state[resumeKey],secondId);
+    assert.equal(JSON.parse(state[authKey]).user.id,secondId);
+    assert.equal(await page.locator('#accountForm').isVisible(),false);
+    assert.match(await page.locator('#accountStatus').innerText(),/Signed in/);
+    await assertNoGuestWrites(page);
+  } finally {await context.close();}
+});
+
+test('a late logout error cannot replace a newer password recovery screen', async () => {
+  const {context,newPage}=await fixtureContext({holdSignOut:true,mode:'logout_failure'});
+  try {
+    const page=await newPage();await page.goto(origin+'/account.html');
+    await page.locator('#logout:not([hidden])').waitFor();await page.click('#logout');
+    await page.waitForFunction(()=>typeof window.__fixtureRelease_holdSignOut==='function');
+    await page.evaluate(({authKey,resumeKey,accountId})=>{
+      const session=JSON.parse(localStorage.getItem(authKey));
+      session.access_token='new-recovery-token';
+      localStorage.setItem(authKey,JSON.stringify(session));
+      localStorage.setItem(resumeKey,accountId);
+      window.__fixtureEmit('PASSWORD_RECOVERY',session);
+      window.__fixtureRelease_holdSignOut();
+    },{authKey,resumeKey,accountId});
+    await page.locator('#resetForm:not([hidden])').waitFor();
+    await page.waitForFunction(()=>!document.querySelector('#logout').disabled);
+    assert.equal(await page.locator('#playAccount').isVisible(),false);
+    assert.equal(await page.locator('#accountStatus').innerText(),'Choose a new password.');
+    const state=await saved(page);
+    assert.equal(state[resumeKey],accountId);
+    assert.equal(JSON.parse(state[authKey]).access_token,'new-recovery-token');
+    await assertNoGuestWrites(page);
+  } finally {await context.close();}
+});
+
+test('recovery callbacks reach the password form instead of automatically resuming play', async () => {
+  const {context,newPage}=await fixtureContext({recovery:true});
+  try {
+    const page=await newPage();await page.goto(origin+'/?guest=1&type=recovery#access_token=fake-recovery-token&type=recovery',{waitUntil:'domcontentloaded'});
+    await page.waitForURL(url=>url.pathname==='/account.html');
+    await page.locator('#resetForm:not([hidden])').waitFor();
+    assert.equal(await page.locator('#playAccount').isVisible(),false);
+    assert.equal(await page.locator('#openGifts').isVisible(),false);
+    await assertNoGuestWrites(page);
+    assert.equal((await calls(page)).filter(call=>call.name==='rpc').length,0);
+  } finally {await context.close();}
+});
+
+test('automatic resume preserves invite and game destination query parameters', async () => {
+  const {context,newPage}=await fixtureContext();
+  try {
+    const page=await newPage();await page.goto(origin+'/?invite=ABCDEF123456&clubs=1&hunt=1',{waitUntil:'domcontentloaded'});
+    await waitForAccountGame(page);
+    const url=new URL(page.url());
+    assert.equal(url.searchParams.get('invite'),'ABCDEF123456');assert.equal(url.searchParams.get('clubs'),'1');assert.equal(url.searchParams.get('hunt'),'1');
+    await assertNoGuestWrites(page);
+  } finally {await context.close();}
+});
+
+test('account switching during verification does not load either account as guest progress', async () => {
+  const {context,newPage,initial}=await fixtureContext({switchDuringVerification:true});
+  try {
+    const page=await newPage();await page.goto(origin+'/',{waitUntil:'domcontentloaded'});
+    await page.waitForURL(url=>url.pathname==='/account.html');
+    await page.waitForFunction(()=>document.querySelector('#accountStatus').textContent!=='Connecting…');
+    assert.equal((await saved(page))[prefix+'monsterCollection'],initial[prefix+'monsterCollection']);
+    assert.equal(await page.evaluate(id=>localStorage.getItem('mh-account:'+id+':initialized'),secondId),null);
+    await assertNoGuestWrites(page);
+  } finally {await context.close();}
+});
+
+test('signout while the cloud save is loading prevents late account initialization', async () => {
+  const {context,newPage}=await fixtureContext({fresh:true,holdRead:true});
+  try {
+    const page=await newPage();await page.goto(origin+'/?account=1',{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(()=>typeof window.__fixtureRelease_holdRead==='function');
+    assert.equal((await saved(page))[prefix+'initialized'],null);
+    assert.equal(await page.evaluate(()=>typeof window.showSection),'undefined');
+    await assertNoGuestWrites(page);
+    await page.evaluate(async()=>{
+      await window.__fixtureAuth.signOut({scope:'local'});
+      window.__fixtureRelease_holdRead();
+    });
+    await page.waitForURL(url=>url.pathname==='/account.html');
+    await page.locator('#accountForm:not([hidden])').waitFor();
+    assert.equal((await saved(page))[prefix+'initialized'],null);
+    assert.equal((await saved(page))[resumeKey],null);
+    await assertNoGuestWrites(page);
+  } finally {await context.close();}
+});

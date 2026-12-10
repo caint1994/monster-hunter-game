@@ -7,11 +7,11 @@ const start=html.indexOf("playAccount.querySelector('a').addEventListener('click
 const end=html.indexOf(" backup.addEventListener('click',",start);
 assert.ok(start>=0&&end>start);
 const source=html.slice(start,end).replace(/await import\('\.\/cloud-migration[^']*'\)/g,'migrationModule').replace(/await import\('\.\/cloud-save[^']*'\)/g,'saveModule');
-async function run({status='ready',accept=true,fail=false,local=true,verified=true,backupFail=false}={}){
+async function run({status='ready',accept=true,fail=false,local=true,verified=true,backupFail=false,switchDuringPlan=false}={}){
  let handler, navigated=false,copied=0,backed=0,prompts=0,locked=false;
  const message={textContent:''};
  const storage={setItem(){if(backupFail)throw Error('quota');backed++}};
- const context={playAccount:{querySelector:()=>({addEventListener:(_,fn)=>handler=fn})},busy:false,recovering:false,lock:v=>locked=v,status:message,localStorage:storage,client:{auth:{getUser:async()=>({data:{user:{id:'test',email:'test@example.invalid',email_confirmed_at:verified}}})}},transport:{},migrationModule:{prepareMigration:async()=>({status,monsterCount:2,confirm:async()=>{copied++;if(fail)throw Error('network')}})},saveModule:{snapshot:()=>({data:{monsterCollection:local?'[]':null}})},confirm:()=>{prompts++;return accept},alert:()=>{},location:{assign:()=>{navigated=true}}};
+ const context={playAccount:{querySelector:()=>({addEventListener:(_,fn)=>handler=fn})},busy:false,recovering:false,authEpoch:0,lock:v=>locked=v,status:message,localStorage:storage,client:{auth:{getUser:async()=>({data:{user:{id:'test',email:'test@example.invalid',email_confirmed_at:verified}}})}},transport:{},migrationModule:{prepareMigration:async()=>{if(switchDuringPlan)context.authEpoch++;return {status,monsterCount:2,confirm:async()=>{copied++;if(fail)throw Error('network')}}}},saveModule:{snapshot:()=>({data:{monsterCollection:local?'[]':null}})},confirm:()=>{prompts++;return accept},alert:()=>{},location:{assign:()=>{navigated=true}}};
  vm.runInNewContext(source,context);
  await handler({preventDefault(){},currentTarget:{href:'./?account=1'}});
  return {navigated,copied,backed,prompts,locked,message:message.textContent};
@@ -24,3 +24,5 @@ test('declining cloud save retains guest mode',async()=>{const r=await run({stat
 test('new player with no guest save can enter',async()=>{const r=await run({status:'no-local-save',local:false});assert.equal(r.navigated,true);assert.equal(r.backed,0)});
 test('unverified user cannot enter',async()=>{const r=await run({verified:false});assert.equal(r.navigated,false);assert.equal(r.copied,0)});
 test('backup storage failure blocks entry',async()=>{const r=await run({backupFail:true});assert.equal(r.navigated,false);assert.equal(r.copied,0)});
+
+test('account switch during migration check blocks copying and navigation',async()=>{const r=await run({switchDuringPlan:true});assert.equal(r.navigated,false);assert.equal(r.copied,0);assert.equal(r.prompts,0)});

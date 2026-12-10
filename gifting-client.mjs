@@ -1,4 +1,4 @@
-import {connectCloud, SAVE_KEYS, snapshot, sameSnapshot, validateSnapshot} from "./cloud-save.mjs?v=137.8.36";
+import {connectCloud, SAVE_KEYS, snapshot, sameSnapshot, validateSnapshot} from "./cloud-save.mjs?v=137.8.37";
 import {accountStorage, seedAccount, readCloudBase, saveCloudBase, replaceAccountSave} from "./account-storage.mjs?v=137.8.8";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

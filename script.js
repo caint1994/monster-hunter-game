@@ -2,16 +2,69 @@
 document.addEventListener("DOMContentLoaded", async () => {
   const launchParams = new URLSearchParams(location.search);
   const testMode = launchParams.get("test") === "1";
+  const guestMode = launchParams.get("guest") === "1";
   function reloadAccountAfterRestore(event) {
-    if (event.persisted && !testMode && launchParams.get("account") === "1") location.reload();
+    if (event.persisted && !testMode && launchParams.get("guest") !== "1" && launchParams.get("account") === "1") location.reload();
   }
   // Browser Back can restore old in-memory monsters after a cloud gift claim.
   window.addEventListener("pageshow", reloadAccountAfterRestore);
+
+  // A normal visit should return to the previously entered account before any
+  // guest save is loaded. The stored UUID is a preference, never authorization.
+  // Keep guest/test startup synchronous and independent of the account service.
+  const authFragment = new URLSearchParams((location.hash || "").slice(1));
+  const authCallback = ["code", "error", "error_code", "error_description", "token_hash"].some(key => launchParams.has(key)) ||
+    launchParams.get("type") === "recovery" ||
+    ["code", "access_token", "refresh_token", "token_hash", "error", "error_code", "error_description"].some(key => authFragment.has(key)) ||
+    ["recovery", "signup", "invite", "magiclink", "email_change"].includes(authFragment.get("type"));
+  if (!testMode && (!guestMode || authCallback)) {
+    let storedAccount = false;
+    if (launchParams.get("account") !== "1") {
+      try {
+        storedAccount = !!(localStorage.getItem("mh-account-auth-v1") || localStorage.getItem("scanborn-account-resume-v1"));
+      } catch {
+        // The account page can explain unavailable browser storage safely.
+        storedAccount = true;
+      }
+    }
+    if (authCallback || storedAccount) {
+      const entryUrl = new URL("account.html", location.href);
+      entryUrl.search = location.search;
+      entryUrl.hash = location.hash || "";
+      try {
+        const {readAccountSession, canResumeAccount, hasAuthCallback, accountGameUrl, accountPageUrl} =
+          await import("./account-session.mjs?v=137.8.37");
+        if (hasAuthCallback(new URL(location.href))) {
+          location.replace(accountPageUrl(new URL(location.href)).href);
+          return;
+        }
+        const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
+        const {connectCloud} = await import("./cloud-save.mjs?v=137.8.37");
+        const {client} = connectCloud(createClient);
+        const session = await readAccountSession(client);
+        const destination = session.status === "signed_in" && canResumeAccount(localStorage, session.user.id)
+          ? accountGameUrl(new URL(location.href)) : accountPageUrl(new URL(location.href));
+        location.replace(destination.href);
+      } catch {
+        // A connection failure must not silently switch the player to a guest save.
+        location.replace(entryUrl.href);
+      }
+      return;
+    }
+  }
   const clubInvite = !testMode && launchParams.has("invite")
     ? await import("./club-invite.mjs?v=137.8.34")
     : null;
   let pendingClubCode = clubInvite ? clubInvite.inviteCode(launchParams.get("invite")) : "";
-  const accountPage = () => pendingClubCode ? clubInvite.accountClubUrl(location.href, pendingClubCode).href : "account.html";
+  const accountPage = () => {
+    const params = new URLSearchParams(location.search);
+    for (const key of ["account", "guest", "test"]) params.delete(key);
+    if (pendingClubCode) {
+      params.set("clubs", "1");
+      params.set("invite", pendingClubCode);
+    }
+    return "account.html" + (params.size ? "?" + params.toString() : "") + (location.hash || "");
+  };
   const sandbox=new Map();
   let selectedStorage=window.localStorage;
   let accountAutosave = null;
@@ -25,20 +78,20 @@ document.addEventListener("DOMContentLoaded", async () => {
   let readBossBadge = null;
   let registerAccountScan = null;
   let scheduleAccountSave = null;
-  if (!testMode && launchParams.get("account") === "1") {
+  if (!testMode && !guestMode && launchParams.get("account") === "1") {
     try {
       const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-      const {connectCloud, SAVE_KEYS} = await import("./cloud-save.mjs?v=137.8.36");
+      const {connectCloud, SAVE_KEYS} = await import("./cloud-save.mjs?v=137.8.37");
+      const {readAccountSession, rememberAccount, forgetAccount} = await import("./account-session.mjs?v=137.8.37");
       const {accountStorage, seedAccount} = await import("./account-storage.mjs?v=137.8.8");
-      const {autosave, openAccountSave} = await import("./cloud-autosave.mjs?v=137.8.8");
+      const {autosave, openAccountSave} = await import("./cloud-autosave.mjs?v=137.8.37");
       const {client, transport} = connectCloud(createClient);
-      const {data, error} = await client.auth.getUser();
-      if (error || !data?.user?.email_confirmed_at) throw Error("Sign in with a verified account.");
-      const userId = data.user.id;
+      let userId = null;
       let accountEnded = false;
       client.auth.onAuthStateChange((event, session) => {
-        if (event === "SIGNED_OUT" || (session && session.user.id !== userId)) {
+        if (event === "SIGNED_OUT" || event === "PASSWORD_RECOVERY" || (userId && session && session.user.id !== userId)) {
           accountEnded = true;
+          if (event === "SIGNED_OUT") forgetAccount(localStorage);
           accountHuntRequest = null;
           accountClubRequest = null;
           accountGiftRequest = null;
@@ -50,6 +103,13 @@ document.addEventListener("DOMContentLoaded", async () => {
           location.replace(accountPage());
         }
       });
+      const session = await readAccountSession(client);
+      if (accountEnded) return;
+      if (session.status !== "signed_in") {
+        location.replace(accountPage());
+        return;
+      }
+      userId = session.user.id;
       if (navigator.locks) {
         await new Promise((resolve, reject) => {
           navigator.locks.request("monster-hunter-account:" + userId, {ifAvailable: true}, lock => {
@@ -61,13 +121,16 @@ document.addEventListener("DOMContentLoaded", async () => {
           }).catch(reject);
         });
       }
+      if (accountEnded) return;
       selectedStorage = accountStorage(localStorage, userId);
       await openAccountSave({
         storage: selectedStorage, transport, userId,
-        initialize: (payload, revision) => seedAccount(localStorage, userId, payload, revision)
+        initialize: (payload, revision) => seedAccount(localStorage, userId, payload, revision),
+        isCurrent: () => !accountEnded
       });
 
       if (accountEnded) return;
+      rememberAccount(localStorage, userId);
       accountHuntRequest = barcode => transport.communityHunt(userId, barcode);
       accountGiftRequest = () => transport.pendingGifts(userId);
       const giftLink = document.getElementById("accountGiftLink");

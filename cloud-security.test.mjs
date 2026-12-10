@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {snapshot,cloudTransport} from "./cloud-save.mjs";
+import {snapshot,cloudTransport,connectCloud} from "./cloud-save.mjs";
 import {prepareMigration} from "./cloud-migration.mjs";
 import {offlineQueue} from "./cloud-queue.mjs";
 import {prepareConflict} from "./cloud-conflict.mjs";
@@ -8,6 +8,35 @@ import {autosave, openAccountSave} from "./cloud-autosave.mjs";
 import {accountStorage, seedAccount, readCloudBase} from "./account-storage.mjs";
 const userId="12345678-1234-1234-1234-123456789012";
 const storage=()=>{const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)};};
+test("browser accounts persist and refresh using the existing auth storage without authenticating guest clients", async () => {
+ const options=[];
+ const createClient=(_url,_key,config)=>{options.push(config);return {};};
+ connectCloud(createClient);
+ connectCloud(createClient,{anonymous:true});
+ assert.deepEqual(options[0].auth,{
+  storageKey:"mh-account-auth-v1",flowType:"pkce",persistSession:true,autoRefreshToken:true
+ });
+ assert.equal(options[1].auth,undefined);
+ assert.equal(await options[1].accessToken(),null);
+});
+
+test("an account changed during a cloud read cannot initialize or replace the previous account save", async () => {
+ const device=storage();
+ device.setItem("monsterCollection", '[{"barcode":"GUEST"}]');
+ const before=device.getItem("monsterCollection");
+ let current=true,finishRead;
+ const opening=openAccountSave({
+  storage:accountStorage(device,userId),userId,
+  transport:{read:()=>new Promise(resolve=>finishRead=resolve)},
+  initialize:()=>assert.fail("A stale session initialized account storage"),
+  isCurrent:()=>current
+ });
+ current=false;
+ finishRead({payload:snapshot(storage()),revision:1});
+ await opening;
+ assert.equal(device.getItem("monsterCollection"),before);
+ assert.equal(accountStorage(device,userId).getItem("initialized"),null);
+});
 const auth = user => ({
  getSession: async () => ({data: {session: {access_token: "verified-token"}}}),
  getUser: async token => {

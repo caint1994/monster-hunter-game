@@ -1,8 +1,9 @@
 import {snapshot, sameSnapshot} from "./cloud-save.mjs?v=137.8.8";
 import {readCloudBase, replaceAccountSave, saveCloudBase} from "./account-storage.mjs?v=137.8.8";
 
-export async function openAccountSave({storage, transport, userId, initialize}) {
+export async function openAccountSave({storage, transport, userId, initialize, isCurrent = () => true}) {
   const remote = await transport.read(userId);
+  if (!isCurrent()) return;
   if (storage.getItem("initialized") !== "1") {
     initialize(remote?.payload ?? snapshot(storage), remote?.revision ?? 0);
     return;

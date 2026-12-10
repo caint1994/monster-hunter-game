@@ -31,7 +31,12 @@ export function connectCloud(createClient, {anonymous = false} = {}) {
   const url = "https://wvzymlcvfnvntwvjknra.supabase.co";
   const key = "sb_publishable_ENHLuTWWLnFA0Y3eLYNMvg_2K1SzSFr";
   const client = createClient(url, key, anonymous ? {accessToken: async () => null} : {
-    auth: {storageKey: "mh-account-auth-v1", flowType: "pkce"}
+    auth: {
+      storageKey: "mh-account-auth-v1",
+      flowType: "pkce",
+      persistSession: true,
+      autoRefreshToken: true
+    }
   });
   return {
     client,
