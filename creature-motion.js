@@ -603,6 +603,14 @@
 
   function mount(art, meta = {}) {
     if (!art || typeof art.appendChild !== "function" || !art.classList || !supportsCanvas()) return null;
+    // iOS WebKit can silently discard canvas backing stores while scrolling
+    // a collection. Keep native image rendering for non-battle game cards.
+    const ios = /iPad|iPhone|iPod/.test(global.navigator?.userAgent || "") ||
+      (global.navigator?.platform === "MacIntel" && global.navigator?.maxTouchPoints > 1);
+    if (ios && meta.battle === false) {
+      art.classList.add("motion-native-idle");
+      return null;
+    }
     const name = typeof meta.name === "string" ? meta.name : "";
     const existing = records.get(art);
     if (existing && existing.name === name) return existing.controller;
