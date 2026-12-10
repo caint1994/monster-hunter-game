@@ -2,6 +2,11 @@
 document.addEventListener("DOMContentLoaded", async () => {
   const launchParams = new URLSearchParams(location.search);
   const testMode = launchParams.get("test") === "1";
+  function reloadAccountAfterRestore(event) {
+    if (event.persisted && !testMode && launchParams.get("account") === "1") location.reload();
+  }
+  // Browser Back can restore old in-memory monsters after a cloud gift claim.
+  window.addEventListener("pageshow", reloadAccountAfterRestore);
   const clubInvite = !testMode && launchParams.has("invite")
     ? await import("./club-invite.mjs?v=137.8.34")
     : null;
@@ -12,6 +17,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   let accountAutosave = null;
   let accountHuntRequest = null;
   let accountClubRequest = null;
+  let accountGiftRequest = null;
+  let giftRefreshBusy = false;
   let requestInviteReward = null;
   let inviteIssueChecked = false;
   let accountBossRequest = null;
@@ -21,7 +28,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (!testMode && launchParams.get("account") === "1") {
     try {
       const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-      const {connectCloud, SAVE_KEYS} = await import("./cloud-save.mjs?v=137.8.35");
+      const {connectCloud, SAVE_KEYS} = await import("./cloud-save.mjs?v=137.8.36");
       const {accountStorage, seedAccount} = await import("./account-storage.mjs?v=137.8.8");
       const {autosave, openAccountSave} = await import("./cloud-autosave.mjs?v=137.8.8");
       const {client, transport} = connectCloud(createClient);
@@ -34,6 +41,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           accountEnded = true;
           accountHuntRequest = null;
           accountClubRequest = null;
+          accountGiftRequest = null;
           requestInviteReward = null;
           accountBossRequest = null;
           readBossBadge = null;
@@ -61,6 +69,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       if (accountEnded) return;
       accountHuntRequest = barcode => transport.communityHunt(userId, barcode);
+      accountGiftRequest = () => transport.pendingGifts(userId);
+      const giftLink = document.getElementById("accountGiftLink");
+      if (giftLink) giftLink.hidden = false;
       requestInviteReward = (action, value) => transport.inviteReward(userId, action, value);
       accountClubRequest = (action, value, name) => transport.hunterClub(userId, action, value, name);
       accountBossRequest = (action, move, attempt) => transport.clubBossHunt(userId, action, move, attempt);
@@ -115,6 +126,28 @@ document.addEventListener("DOMContentLoaded", async () => {
       alert("Account mode unavailable. " + error.message);
       location.replace(accountPage());
       return;
+    }
+  }
+  async function refreshGiftNotice() {
+    if (!accountGiftRequest || giftRefreshBusy || document.hidden) return;
+    giftRefreshBusy = true;
+    const request = accountGiftRequest;
+    try {
+      const gifts = await request();
+      if (request !== accountGiftRequest) return;
+      const count = Array.isArray(gifts) ? gifts.length : 0;
+      const link = document.getElementById("accountGiftLink");
+      const notice = document.getElementById("giftNotice");
+      const noticeLink = document.getElementById("giftNoticeLink");
+      if (link) link.textContent = count ? "Gifts (" + count + ")" : "Gifts";
+      if (notice) notice.hidden = count === 0;
+      if (noticeLink) noticeLink.textContent = count === 1
+        ? "A gift is waiting! Open your gift inbox."
+        : count + " gifts are waiting! Open your gift inbox.";
+    } catch {
+      // Gifting is optional; a failed notification check never blocks play or saving.
+    } finally {
+      giftRefreshBusy = false;
     }
   }
   let communityHunt;
@@ -948,7 +981,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   // Stable individual potential: 0-8% per stat, derived from collection identity.
   function individualPotential(monster,key){
     const code=String(monster.barcode||"");
-    if(!/^(\d{13}|BREED-)/.test(code)||monster.rarity==="Mythical")return 0;
+    if(!/^(\d{13}|BREED-|GIFT-)/.test(code)||monster.rarity==="Mythical")return 0;
     return discoveryHash(code+"|potential|"+key)%9;
   }
   function isMasterTrained(monster){
@@ -6055,6 +6088,8 @@ function accountCheckpoint(){
  }
 }
 window.setInterval?.(accountCheckpoint,30000);
+window.setInterval?.(() => void refreshGiftNotice(),60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) void refreshGiftNotice(); });
 window.setInterval?.(() => {
   if (!document.hidden && document.getElementById("communityHuntSection")?.style.display === "block") {
     void refreshCommunityHunt();
@@ -6304,4 +6339,5 @@ if(!testMode&&expansionWritable&&!expansion.profile?.appearance&&!expansion.prof
   welcome.append(title,intro,create,later);home.append(welcome);
 }
 accountCheckpoint();
+void refreshGiftNotice();
 });

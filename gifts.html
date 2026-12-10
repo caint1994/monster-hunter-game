@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#080e1b">
+  <title>Scanborn | Gifts</title>
+  <link rel="stylesheet" href="gifting.css?v=137.8.36">
+</head>
+<body>
+  <main class="gifts-shell">
+    <header class="gifts-header">
+      <a class="gifts-brand" href="./?account=1" aria-label="Return to Scanborn">
+        <img src="artwork/scanborn-wordmark.webp" alt="Scanborn" width="800" height="110">
+      </a>
+      <nav aria-label="Account navigation">
+        <a id="giftBackToGame" href="./?account=1">Back to game</a>
+        <a href="account.html">Seeker account</a>
+      </nav>
+    </header>
+
+    <section class="gifts-intro" aria-labelledby="giftsTitle">
+      <p class="eyebrow">SEEKER COMMAND CENTRE</p>
+      <h1 id="giftsTitle">Gifts</h1>
+      <p>Collect surprises from the Scanborn developer and see your gift history.</p>
+      <p id="giftAccount" class="muted"></p>
+    </section>
+
+    <p id="giftStatus" class="gifts-status" role="status" aria-live="polite">Connecting to your account…</p>
+    <p id="giftSignIn" hidden><a class="button-link" href="account.html">Sign in to your verified account</a></p>
+    <button id="giftReconnect" type="button" class="secondary" hidden>Reconnect</button>
+
+    <div id="giftWorkspace" hidden>
+      <nav class="gift-tabs" aria-label="Gift pages">
+        <button type="button" id="giftInboxTab" aria-current="page" aria-controls="giftInboxPanel">Inbox <span id="giftCount" class="count">0</span></button>
+        <button type="button" id="giftHistoryTab" aria-controls="giftHistoryPanel">History</button>
+        <button type="button" id="giftDeveloperTab" aria-controls="giftDeveloperPanel" hidden>Developer dashboard</button>
+      </nav>
+
+      <section id="giftInboxPanel" class="gift-panel" aria-labelledby="giftInboxHeading">
+        <div class="panel-heading">
+          <div><h2 id="giftInboxHeading">Your gift inbox</h2><p class="muted">Claim a gift to add it to your account.</p></div>
+          <button id="giftRefresh" type="button" class="secondary">Refresh</button>
+        </div>
+        <p id="giftInboxEmpty" class="empty-state" hidden>Your inbox is clear. New gifts will appear here.</p>
+        <div id="giftInboxList" class="gift-list"></div>
+      </section>
+
+      <section id="giftHistoryPanel" class="gift-panel" aria-labelledby="giftHistoryHeading" hidden>
+        <div class="panel-heading"><div><h2 id="giftHistoryHeading">Gift history</h2><p class="muted" id="giftHistoryHelp">Your received and claimed gifts.</p></div><button id="giftHistoryRefresh" type="button" class="secondary">Refresh history</button></div>
+        <p id="giftHistoryEmpty" class="empty-state" hidden>No gifts to show yet.</p>
+        <div id="giftHistoryList" class="gift-list"></div>
+        <button id="giftHistoryMore" type="button" class="secondary" hidden>Load earlier gifts</button>
+      </section>
+
+      <section id="giftDeveloperPanel" class="gift-panel" aria-labelledby="giftDeveloperHeading" hidden>
+        <div class="panel-heading"><div><p class="eyebrow">DEVELOPER ACCESS</p><h2 id="giftDeveloperHeading">Send a gift</h2><p class="muted">Choose a verified player, review the contents, then send.</p></div></div>
+        <form id="giftComposer">
+          <fieldset id="giftComposerFields">
+            <legend class="visually-hidden">Gift details</legend>
+            <label for="giftRecipient">Player email address</label>
+            <input id="giftRecipient" type="email" required autocomplete="off" maxlength="254" placeholder="player@example.com">
+
+            <fieldset class="gift-choice">
+              <legend>Gift contents</legend>
+              <label class="choice-card"><input type="radio" name="giftMode" value="bundle" checked><span><strong>Epic &amp; Legendary trio</strong><small>Two random Epic Scanborn and one Legendary. Three different families, all at level 1.</small></span></label>
+              <label class="choice-card"><input type="radio" name="giftMode" value="custom"><span><strong>Choose monsters and items</strong><small>Build a gift with specific monsters, levels and supplies.</small></span></label>
+            </fieldset>
+
+            <fieldset id="giftCustomEditor" class="custom-editor" hidden disabled>
+              <legend>Add rewards</legend>
+              <label for="giftRewardType">Reward type</label>
+              <select id="giftRewardType"><option value="monster">Monster</option><option value="item">Item</option></select>
+              <div id="giftMonsterFields" class="field-grid">
+                <div><label for="giftFamily">Monster family</label><select id="giftFamily"></select></div>
+                <div><label for="giftRarity">Rarity</label><select id="giftRarity"></select></div>
+                <div><label for="giftLevel">Level</label><input id="giftLevel" type="number" min="1" max="100" step="1" value="1" required></div>
+              </div>
+              <div id="giftItemFields" class="field-grid" hidden>
+                <div><label for="giftItem">Item</label><select id="giftItem" disabled></select></div>
+                <div><label for="giftQuantity">Quantity</label><input id="giftQuantity" type="number" min="1" max="999" step="1" value="1" required disabled></div>
+              </div>
+              <button id="giftAddReward" type="button" class="secondary">Add to gift</button>
+              <ul id="giftDraftRewards" class="draft-rewards" aria-label="Rewards in this gift"></ul>
+              <p id="giftDraftEmpty" class="muted">Add at least one reward.</p>
+            </fieldset>
+
+            <label for="giftMessage">Message to the player <span class="muted">(optional)</span></label>
+            <textarea id="giftMessage" rows="3" maxlength="1000" placeholder="A little something for your adventure!"></textarea>
+            <button id="giftReview" type="submit">Review gift</button>
+          </fieldset>
+        </form>
+
+        <section id="giftPreview" class="gift-preview" aria-labelledby="giftPreviewHeading" tabindex="-1" hidden>
+          <h3 id="giftPreviewHeading">Review before sending</h3>
+          <p id="giftPreviewRecipient"></p>
+          <ul id="giftPreviewRewards" class="reward-list"></ul>
+          <p id="giftPreviewMessage" class="gift-message" hidden></p>
+          <p id="giftRetryNotice" class="retry-notice" hidden>This gift may already have been sent. Use Retry to check the same gift without sending a duplicate.</p>
+          <div class="button-row">
+            <button id="giftConfirmSend" type="button">Send this gift</button>
+            <button id="giftEdit" type="button" class="secondary">Edit gift</button>
+          </div>
+        </section>
+        <div id="giftSentReceipt" class="gift-preview" role="status" hidden></div>
+      </section>
+    </div>
+  </main>
+  <script type="module">
+    import {mountGiftPage} from "./gifting-ui.mjs?v=137.8.36";
+    import {createGiftSession} from "./gifting-client.mjs?v=137.8.36";
+    let draftStorage;
+    try { draftStorage = sessionStorage; } catch { /* The composer reports unavailable storage. */ }
+    mountGiftPage({
+      document,
+      draftStorage,
+      connect: async onEnded => {
+        const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
+        return createGiftSession({createClient, storage: localStorage, locks: navigator.locks, onEnded});
+      }
+    });
+  </script>
+</body>
+</html>

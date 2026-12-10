@@ -1,0 +1,23 @@
+name: Developer gifting security checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  gifting:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: tests/gifting/package-lock.json
+      - name: Install pinned isolated test dependencies
+        run: npm ci --prefix tests/gifting
+      - name: Run verified transport and save synchronization checks
+        run: node --test tests/gifting-client.test.mjs tests/gifting-transport.test.mjs
+      - name: Run database permission, transaction and concurrency checks
+        run: node --test tests/developer-gifting-db.test.mjs
+      - name: Run gift game and browser interaction checks
+        run: node --test tests/gifting-game.test.mjs tests/gifting-ui-browser.mjs

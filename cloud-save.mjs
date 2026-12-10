@@ -53,6 +53,69 @@ export function cloudTransport(client, bindToken) {
   }
 
   return {
+    async giftAccess(userId) {
+      const request = await verify(userId);
+      const {data, error} = await request.rpc("scanborn_gift_access");
+      if (error) throw error;
+      if (typeof data !== "boolean") throw Error("Gift access could not be checked");
+      return data;
+    },
+    async giftCatalog(userId) {
+      const request = await verify(userId);
+      const {data, error} = await request.rpc("scanborn_gift_catalog");
+      if (error) throw error;
+      if (!Array.isArray(data?.families) || !Array.isArray(data?.items) || !Array.isArray(data?.rarities)) {
+        throw Error("Gift catalogue unavailable");
+      }
+      return data;
+    },
+    async pendingGifts(userId) {
+      const request = await verify(userId);
+      const {data, error} = await request.rpc("scanborn_pending_gifts");
+      if (error) throw error;
+      if (!Array.isArray(data)) throw Error("Gift inbox unavailable");
+      return data;
+    },
+    async giftHistory(userId, {before = null, beforeId = null, limit = 25} = {}) {
+      const request = await verify(userId);
+      const {data, error} = await request.rpc("scanborn_gift_history", {
+        p_before: before, p_before_id: beforeId, p_limit: limit
+      });
+      if (error) throw error;
+      if (!Array.isArray(data?.gifts) || typeof data.has_more !== "boolean") throw Error("Gift history unavailable");
+      return data;
+    },
+    async sendGift(userId, {email, rewards, message, requestId}) {
+      const request = await verify(userId);
+      const {data, error} = await request.rpc("scanborn_send_gift", {
+        p_email: email, p_rewards: rewards, p_message: message, p_request_id: requestId
+      });
+      if (error) throw error;
+      if (typeof data !== "string" || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(data)) {
+        throw Error("Gift delivery could not be confirmed. Retry the same request.");
+      }
+      return data;
+    },
+    async markGiftSeen(userId, giftId) {
+      const request = await verify(userId);
+      const {error} = await request.rpc("scanborn_mark_gift_seen", {p_gift_id: giftId});
+      if (error) throw error;
+    },
+    async claimGift(userId, giftId, expectedRevision) {
+      if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 1) throw Error("Invalid save revision");
+      const request = await verify(userId);
+      const {data, error} = await request.rpc("scanborn_claim_gift", {
+        p_gift_id: giftId, p_expected_revision: expectedRevision
+      });
+      if (error) throw error;
+      if (data?.gift_id !== giftId || typeof data.already_claimed !== "boolean" ||
+          !Number.isSafeInteger(data.revision) || data.revision < expectedRevision || data.schema_version !== 45 ||
+          (!data.already_claimed && data.revision !== expectedRevision + 1)) {
+        throw Error("Gift claim could not be confirmed. Refresh your inbox before retrying.");
+      }
+      validateSnapshot(data.payload);
+      return data;
+    },
     async communityHunt(userId, barcode) {
       const request = await verify(userId);
       const {data, error} = barcode === undefined
