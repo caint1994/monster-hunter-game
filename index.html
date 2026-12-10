@@ -569,11 +569,11 @@
 <script src="script.js?v=137.8.35"></script>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
-<p>Multiplayer lobby preview. Online play is not enabled yet.</p>
+<p>Private challenge preview. Combat controls are not yet available.</p>
 <div style="display:grid;gap:10px">
 <button type="button" disabled>Ranked Battle</button>
-<button type="button" disabled>Challenge a Friend</button>
-<button type="button" disabled>Join a Battle</button>
+<label for="arenaMonster">Choose a cloud-saved monster</label><select id="arenaMonster"><option value="">Load your collection first</option></select><button type="button" id="arenaLoad">Load collection</button><button type="button" id="arenaFriend" disabled>Challenge a Friend</button>
+<label for="arenaCode">Invitation code</label><input id="arenaCode" maxlength="64" autocomplete="off"><button type="button" id="arenaJoin" disabled>Join a Battle</button>
 <button type="button" id="arenaLeaderboard">Global Leaderboard</button>
 <p id="arenaOnlineStatus" role="status" aria-live="polite"></p><ol id="arenaLeaders"></ol>
 <a href="account.html" style="color:inherit">Manage Seeker account</a>
@@ -597,5 +597,36 @@ button.addEventListener('click',async()=>{
  if(!list.children.length){const li=document.createElement('li');li.textContent='No ranked results yet.';list.append(li);}
  }catch{status.textContent='Arena unavailable. Please try again.';}finally{button.disabled=false;}
 });
+</script><script type="module">
+const el=id=>document.getElementById(id);
+let busy=false;
+async function run(action){
+ if(busy)return;busy=true;
+ const status=el('arenaOnlineStatus');status.textContent='Connecting…';
+ try{
+ const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
+ const {connectCloud}=await import('./cloud-save.mjs?v=137.8.8');
+ const {client,transport}=connectCloud(createClient);
+ const {data,error}=await client.auth.getUser();
+ if(error||!data.user?.email_confirmed_at)throw Error('Sign in with a verified Seeker account first.');
+ if(action==='load'){
+ const row=await transport.read(data.user.id);
+ const monsters=JSON.parse(row?.payload?.data?.monsterCollection||'[]');
+ const select=el('arenaMonster');select.replaceChildren(new Option('Choose a monster',''));
+ for(const m of monsters){if(m.barcode&&m.familyId&&!m.reserved&&!m.donated)select.add(new Option(m.name||m.familyId,String(m.barcode)));}
+ status.textContent=select.options.length>1?'Choose a cloud-saved monster.':'No eligible cloud-saved monsters.';
+ return;
+ }
+ const barcode=el('arenaMonster').value,code=el('arenaCode').value.trim();
+ if(!barcode)throw Error('Choose a monster first.');
+ if(action==='join'&&!code)throw Error('Enter an invitation code.');
+ const result=await client.rpc('seeker_arena',{p_action:action,p_arg:{barcode,code}});
+ if(result.error)throw result.error;
+ const match=result.data?.match;
+ status.textContent=match?.code?'Invitation code: '+match.code:match?'Room status: '+match.phase:'No room available.';
+ }catch(e){status.textContent=e.message||'Arena unavailable.';}finally{busy=false;}
+}
+el('arenaLoad').addEventListener('click',()=>run('load'));
+// Keep room admission disabled until players can exit and finish matches.
 </script></body>
 </html>
