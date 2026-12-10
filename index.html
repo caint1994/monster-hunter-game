@@ -575,6 +575,20 @@
 <label for="arenaMonster">Choose a cloud-saved monster</label><select id="arenaMonster"><option value="">Load your collection first</option></select><button type="button" id="arenaLoad">Load collection</button><button type="button" id="arenaFriend" disabled>Challenge a Friend</button>
 <label for="arenaCode">Invitation code</label><input id="arenaCode" maxlength="64" autocomplete="off"><button type="button" id="arenaJoin" disabled>Join a Battle</button>
 <button type="button" id="arenaLeaderboard">Global Leaderboard</button>
+<section id="arenaMatch" hidden aria-label="Online battle">
+<h3 id="arenaMatchTitle">Battle</h3>
+<p id="arenaTurn"></p>
+<label for="arenaOwnHP">Your monster <span id="arenaOwnName"></span></label>
+<progress id="arenaOwnHP" max="100" value="100" style="width:100%"></progress>
+<label for="arenaEnemyHP">Opponent <span id="arenaEnemyName"></span></label>
+<progress id="arenaEnemyHP" max="100" value="100" style="width:100%"></progress>
+<p id="arenaBattleNote" role="status"></p>
+<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">
+<button type="button" data-arena-move="Quick Strike" disabled>Quick Strike</button>
+<button type="button" data-arena-move="Guard" disabled>Guard</button>
+<button type="button" data-arena-move="Elemental Strike" disabled>Elemental Strike</button>
+</div><button type="button" id="arenaExit" disabled>Leave battle</button>
+</section>
 <p id="arenaOnlineStatus" role="status" aria-live="polite"></p><ol id="arenaLeaders"></ol>
 <a href="account.html" style="color:inherit">Manage Seeker account</a>
 <form method="dialog"><button type="submit">Back to Battles</button></form>
@@ -600,6 +614,26 @@ button.addEventListener('click',async()=>{
 </script><script type="module">
 const el=id=>document.getElementById(id);
 let busy=false;
+let currentArenaMatch=null;
+function renderArenaMatch(match){
+ currentArenaMatch=match||null;
+ el('arenaMatch').hidden=!match;
+ if(!match)return;
+ el('arenaMatchTitle').textContent=match.result||('Online battle · '+match.phase);
+ el('arenaOwnName').textContent=match.family||'';
+ el('arenaEnemyName').textContent=match.opponent||match.enemy||'Waiting for opponent';
+ el('arenaOwnHP').value=Math.max(0,Math.min(100,Number(match.hp)||0));
+ el('arenaEnemyHP').value=Math.max(0,Math.min(100,Number(match.enemyHp)||0));
+ el('arenaBattleNote').textContent=match.note||'';
+ updateArenaClock();
+}
+function updateArenaClock(){
+ const m=currentArenaMatch;
+ if(!m)return;
+ const remaining=Math.max(0,Math.ceil((Date.parse(m.deadline)-Date.now())/1000));
+ el('arenaTurn').textContent=m.phase==='active'?'Turn '+m.turn+' · '+remaining+'s'+(m.locked?' · Move locked':''):m.phase==='waiting'?'Waiting · '+remaining+'s':m.phase;
+}
+setInterval(()=>{if(el('liveSeekerLobby').open)updateArenaClock();},1000);
 async function run(action){
  if(busy)return;busy=true;
  const status=el('arenaOnlineStatus');status.textContent='Connecting…';
@@ -622,7 +656,7 @@ async function run(action){
  if(action==='join'&&!code)throw Error('Enter an invitation code.');
  const result=await client.rpc('seeker_arena',{p_action:action,p_arg:{barcode,code}});
  if(result.error)throw result.error;
- const match=result.data?.match;
+ const match=result.data?.match;renderArenaMatch(match);
  status.textContent=match?.code?'Invitation code: '+match.code:match?'Room status: '+match.phase:'No room available.';
  }catch(e){status.textContent=e.message||'Arena unavailable.';}finally{busy=false;}
 }
