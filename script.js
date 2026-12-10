@@ -3,6 +3,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const testMode=new URLSearchParams(location.search).get("test")==="1";
   const sandbox=new Map();
   let selectedStorage=window.localStorage;
+  let accountAutosave=null;
   if(!testMode&&new URLSearchParams(location.search).get("account")==="1"){
     try{
       const {createClient}=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
@@ -19,8 +20,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         selectedStorage=seedAccount(localStorage,id,row.payload);
         if(Number.isSafeInteger(row.revision)&&row.revision>0)selectedStorage.setItem("cloudBaseRevision",String(row.revision));
       }
-      const banner=document.createElement("p");banner.textContent="ACCOUNT MODE • Local account progress only; automatic cloud sync is not active.";document.body.prepend(banner);
-      client.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_OUT"||(session&&session.user.id!==id))location.replace("account.html");});
+      const banner=document.createElement("p");banner.textContent="ACCOUNT MODE • Cloud sync awaiting checkpoint";banner.setAttribute("role","status");document.body.prepend(banner);
+      const {autosave}=await import("./cloud-autosave.mjs");
+      const transport=cloudTransport(client);
+      accountAutosave=autosave({storage:selectedStorage,transport,userId:id,status:message=>{banner.textContent="ACCOUNT MODE • "+message;}});
+      client.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_OUT"||(session&&session.user.id!==id)){accountAutosave?.stop();location.replace("account.html");}});
     }catch(e){alert("Account mode unavailable. Your guest progress is unchanged. "+e.message);location.replace("account.html");return;}
   }
   const gameStorage=testMode?{getItem:k=>sandbox.has(k)?sandbox.get(k):null,setItem:(k,v)=>sandbox.set(k,String(v)),removeItem:k=>sandbox.delete(k)}:selectedStorage;
@@ -4548,7 +4552,13 @@ function checkpointSave(){
     saveNotice("Local checkpoint saved • "+new Date().toLocaleTimeString());
   }catch(e){saveNotice("Recovery checkpoint failed • export a backup");}
 }
-window.setInterval?.(checkpointSave,30000);
+function accountCheckpoint(){
+ checkpointSave();
+ if(accountAutosave&&collectionWritable&&bestiaryWritable&&inventoryWritable&&regionWritable&&bossMedalsWritable&&championshipWritable&&economyWritable&&missionsWritable&&expansionWritable){
+   // Upload activation awaits account-bound transport verification.
+ }
+}
+window.setInterval?.(accountCheckpoint,30000);
 window.addEventListener("pagehide",checkpointSave);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)checkpointSave();});
 const recoveryButton=document.getElementById("exportRecoveryButton");
