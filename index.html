@@ -73,7 +73,22 @@
 
 <section id="testBanner" hidden style="border:2px solid #f59e0b;padding:12px;margin:12px 0;border-radius:12px"><strong>DEVELOPER TEST MODE — temporary progress only</strong><p>Reload resets all test progress. Real saves are not used.</p><label for="testReward">Simulate discovery</label><select id="testReward"></select><button id="testDiscover">GENERATE TEST SCAN</button><a href="./">EXIT TEST MODE</a></section>
 <section id="homeSection" class="scanner-panel" style="display:none">
-  <div class="home-hero">
+  <section id="firstHunt" class="home-hero" aria-labelledby="firstHuntHeading" hidden>
+    <h2 id="firstHuntHeading">First Hunt</h2>
+    <div id="firstHuntSignal" hidden>
+      <p>Your scanner picked up an unknown signal. Scan this barcode to see what’s inside.</p>
+      <img id="firstHuntBarcode" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAsoAAAEIAQAAAABuJe/PAAAAqUlEQVR42u3cMQ1DMRADUF8VAIF01APpAETtUAxflarn0cMbDMD1zkM5rzwWNBqNRqPR/0Wv6btTO7d6JbVPctZ0pu63nF5TK+dWZbqq7z61s6aTc3eqek3bGo1Go9FoNBqNRqPRaDQajUaj0Wg0Go1Go9FoNBqNRqPRaDQajUaj0Wg0Go1Go9FoNBqNRqPRaDQajUaj0Wg0Go3+d7r8qaLRaDQajf4R/QFHwBrk4L8qxQAAAABJRU5ErkJggg==" alt="Starter barcode 0200000000035" width="714" height="264" style="width:100%;max-width:320px;height:auto;display:block;margin:12px auto;border-radius:8px">
+      <button id="scanFirstHunt" class="home-scan" type="button">Scan this barcode</button>
+      <p>You can also scan it with your camera from another screen.</p>
+    </div>
+    <div id="firstHuntBattle" hidden>
+      <p>Take your monster into the arena and try your first battle.</p>
+      <button id="battleFirstHunt" class="home-scan" type="button">Start your first battle</button>
+    </div>
+    <button id="skipFirstHunt" class="secondary" type="button">Skip introduction</button>
+    <p id="firstHuntStatus" role="status"></p>
+  </section>
+  <div id="homeScanner" class="home-hero">
     <h2>Scan a barcode</h2>
     <p>Discover monsters, supplies and wild encounters.</p>
     <button class="home-scan" type="button" onclick="showSection('scannerSection')">Open scanner</button>
@@ -383,6 +398,7 @@
   </div>
 
   <div id="battleArena" style="display: none;">
+    <p id="firstBattleTip" hidden>Quick Strike deals damage and builds Signal. Guard reduces damage from the next hit.</p>
     <div id="squadRoster" class="squad-roster" aria-label="Your monster squad"></div>
     <div class="battle-round-header">
       <strong id="battleTurnText">TURN 1</strong>
@@ -453,6 +469,6 @@
   </main>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="script.js?v=137.8.20"></script>
+<script src="script.js?v=137.8.21"></script>
 </body>
 </html>

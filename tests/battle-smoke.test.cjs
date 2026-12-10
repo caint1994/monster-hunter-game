@@ -709,6 +709,53 @@ async function claimFixture(app) {
   await claim.click();
 }
 
+test("First Hunt awards one Common starter without recording a discovery", async () => {
+  const app = createGame("[]");
+  const barcode = "0200000000035";
+  assert.equal(app.el("firstHuntSignal").hidden, false);
+  await scanFixture(app, barcode);
+  assert.ok(findText(app.el("monsterPanel"), "Common | Level 1"));
+
+  // Leaving the reveal without collecting keeps the introduction available.
+  await scanPhotoFixture(app, barcode.slice(1), "UPC_A");
+  await findText(app.el("monsterPanel"), "COLLECT MONSTER").click();
+  const [starter] = savedMonsters(app);
+  assert.equal(starter.barcode, "FIRST-HUNT");
+  assert.equal(starter.name, "Emberfang");
+  assert.equal(starter.rarity, "Common");
+  assert.equal(starter.level, 1);
+  assert.equal(starter.xp, 50);
+  assert.ok(!app.writes.includes(dailyScanKey));
+  assert.ok(!app.writes.includes("monsterHunterMissions"));
+  assert.ok(!app.writes.includes("monsterHunterEconomy"));
+
+  const reopened = createGame(JSON.stringify([starter]));
+  assert.equal(reopened.el("firstHuntSignal").hidden, true);
+  assert.equal(reopened.el("firstHuntBattle").hidden, false);
+  await reopened.el("battleFirstHunt").click();
+  assert.equal(reopened.el("battleArena").style.display, "block");
+  assert.equal(reopened.el("firstBattleTip").hidden, false);
+  const beforeRescan = savedMonsters(reopened);
+  await scanFixture(reopened, barcode);
+  assert.match(reopened.el("status").textContent, /reserved for your first monster/);
+  assert.deepEqual(savedMonsters(reopened), beforeRescan);
+
+  const afterDismissal = createGame(JSON.stringify([{...starter, donated: true}]));
+  await scanFixture(afterDismissal, barcode);
+  assert.match(afterDismissal.el("status").textContent, /reserved for your first monster/);
+});
+
+test("First Hunt can be skipped and stays hidden after a reload", async () => {
+  const app = createGame("[]");
+  await app.el("skipFirstHunt").click();
+  assert.equal(app.el("firstHunt").hidden, true);
+  assert.equal(app.el("homeScanner").hidden, false);
+  const reopened = reserveFixture([], {
+    expansion: JSON.parse(app.storage.get("monsterDiscoveryExpansion"))
+  });
+  assert.equal(reopened.el("firstHunt").hidden, true);
+});
+
 test("new barcodes generate the correct item, material, mystery and monster categories", async () => {
   const cases = [
     ["9900000000011", "MONSTER DISCOVERED"],

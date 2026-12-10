@@ -322,7 +322,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   };
 
     window.showSection = function(sectionId) {
-    if(sectionId==="homeSection")renderHunterIdentity(document.getElementById("homeSection"),"homeHunterIdentity");
+    if (sectionId === "homeSection") {
+      renderHunterIdentity(document.getElementById("homeSection"), "homeHunterIdentity");
+      renderFirstHunt();
+    }
     const sections = [
       "scannerSection",
       "collectionSection",
@@ -369,6 +372,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (sectionId === "bestiarySection") renderBestiary();
     if (sectionId === "inventorySection") renderInventory();
     if (sectionId === "battleSection") {
+      document.getElementById("firstBattleTip").hidden = true;
       renderBattleSelection();
       battleSetup.style.display = "block";
       battleArena.style.display = "none";
@@ -3604,7 +3608,59 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(art&&typeof art.animate==="function")art.animate([{opacity:.25,filter:"brightness(0)",transform:"scale(.88)"},{opacity:1,filter:"brightness(1.8)",transform:"scale(1.05)",offset:.55},{opacity:1,filter:"brightness(1)",transform:"scale(1)"}],{duration,easing:"ease-out"});
     setTimeout(()=>fx.remove(),duration+100);
   }
-  function showDiscovery(monster, sharedScan) {
+  const firstHuntBarcode = "0200000000035";
+  const firstHuntMonsterId = "FIRST-HUNT";
+
+  function firstHuntAvailable() {
+    return !testMode && collectionWritable && !missionState.lifetimeWins &&
+      collection.length === 0 && donatedMonsters.length === 0;
+  }
+
+  function firstBattleMonster() {
+    const available = activeMonsters().filter(monster => !onExpedition(monster));
+    return available.find(monster => monster.barcode === firstHuntMonsterId) ?? available[0];
+  }
+
+  function renderFirstHunt() {
+    const signal = !expansion.firstHuntDismissed && firstHuntAvailable();
+    const battle = !testMode && !expansion.firstHuntDismissed &&
+      !missionState.lifetimeWins && Boolean(firstBattleMonster());
+    document.getElementById("firstHunt").hidden = !(signal || battle);
+    document.getElementById("firstHuntSignal").hidden = !signal;
+    document.getElementById("firstHuntBattle").hidden = !battle;
+    document.getElementById("homeScanner").hidden = signal;
+  }
+
+  function startFirstBattle() {
+    const monster = firstBattleMonster();
+    if (!monster || missionState.lifetimeWins) return;
+    selectedSquad = [monster];
+    championshipSelected = false;
+    towerSelected = false;
+    selectedRegion = null;
+    rivalModeSelected = false;
+    window.showSection("battleSection");
+    startBattleButton.click();
+    document.getElementById("firstBattleTip").hidden = false;
+  }
+
+  function showFirstHuntDiscovery() {
+    barcodeNumber.textContent = firstHuntBarcode;
+    if (!firstHuntAvailable()) {
+      monsterPanel.replaceChildren();
+      statusText.textContent = "The First Hunt barcode is reserved for your first monster. Try a different barcode.";
+      return;
+    }
+    const monster = {
+      barcode: firstHuntMonsterId, familyId: "fire", rarity: "Common",
+      level: 1, xp: 0, attack: 18, defence: 17
+    };
+    updateMonsterForm(monster);
+    statusText.textContent = "First Hunt signal found!";
+    showDiscovery(monster, null, true);
+  }
+
+  function showDiscovery(monster, sharedScan, firstHunt = false) {
     monsterPanel.replaceChildren();
 
     const eyebrow = document.createElement("p");
@@ -3628,7 +3684,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     collectButton.textContent = "COLLECT MONSTER";
 
     collectButton.addEventListener("click", () => {
-      if (!inventoryWritable || !expansionWritable || barcodeClaimed(monster.barcode)) {
+      if ((firstHunt && !firstHuntAvailable()) ||
+          (!firstHunt && (!inventoryWritable || !expansionWritable || barcodeClaimed(monster.barcode)))) {
         statusText.textContent = "This monster is already collected.";
         return;
       }
@@ -3638,6 +3695,15 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       collectButton.textContent = "MONSTER COLLECTED!";
       collectButton.disabled = true;
+
+      if (firstHunt) {
+        statusText.textContent = `${monster.name} joined your collection!`;
+        const battle = document.createElement("button");
+        battle.textContent = "Start your first battle";
+        battle.onclick = startFirstBattle;
+        monsterPanel.append(battle);
+        return;
+      }
 
       missionEvent("scans");
       const coinReward = earnCoins(15);
@@ -3760,6 +3826,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   async function processDailyScan(barcode) {
+    // The training barcode grants one monster per save and is separate from discovery tracking.
+    if (barcode === firstHuntBarcode) {
+      showFirstHuntDiscovery();
+      return;
+    }
     let allowed;
     try {
       if (registerAccountScan) {
@@ -3854,23 +3925,50 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(!scanner||scannerBusy)return;
     try{await scanner.applyVideoConstraints({advanced:[{torch:!torchOn}]});torchOn=!torchOn;torchButton.textContent=torchOn?"TORCH OFF":"TORCH ON";}catch(e){statusText.textContent="Torch unavailable on this browser.";}
   });
-  photoInput.addEventListener("change",async()=>{
-    const file=photoInput.files?.[0];photoInput.value="";
-    if(!file||scannerBusy)return;
+  async function scanBarcodeImage(loadFile, readingMessage, failureMessage) {
+    if (scannerBusy) return;
     await stopScanner(true);
-    if(scannerBusy||scanner)return;
-    scannerBusy=true;scannerControls();
+    if (scannerBusy || scanner) return;
+    scannerBusy = true;
+    scannerControls();
     let decoder;
-    try{
-      decoder=makeScanner();
-      statusText.textContent="Reading barcode photo...";
-      const result=await decoder.scanFileV2(file,true);
-      const code=decodedBarcode(result.decodedText,result);
-      if(!code)throw Error("Invalid or unsupported barcode");
+    try {
+      statusText.textContent = readingMessage;
+      decoder = makeScanner();
+      const result = await decoder.scanFileV2(await loadFile(), true);
+      const code = decodedBarcode(result.decodedText, result);
+      if (!code) throw Error("Invalid or unsupported barcode");
       await processDailyScan(code);
-    }catch(e){statusText.textContent="No valid barcode found. Try a sharp, well-lit close-up.";}
-    finally{if(decoder){try{await decoder.clear();}catch(e){}}scannerBusy=false;scannerControls();}
+    } catch {
+      statusText.textContent = failureMessage;
+    } finally {
+      if (decoder) {
+        try { await decoder.clear(); } catch {}
+      }
+      scannerBusy = false;
+      scannerControls();
+    }
+  }
+
+  photoInput.addEventListener("change", async () => {
+    const file = photoInput.files?.[0];
+    photoInput.value = "";
+    if (file) await scanBarcodeImage(() => file, "Reading barcode photo...",
+      "No valid barcode found. Try a sharp, well-lit close-up.");
   });
+  document.getElementById("scanFirstHunt").onclick = async () => {
+    window.showSection("scannerSection");
+    await scanBarcodeImage(async () => {
+      const image = document.getElementById("firstHuntBarcode");
+      const response = await fetch(image.src);
+      return new File([await response.blob()], "first-hunt.png", {type: "image/png"});
+    }, "Reading the First Hunt barcode…", "Could not read the First Hunt barcode. Go back to Home and try again.");
+  };
+  document.getElementById("battleFirstHunt").onclick = startFirstBattle;
+  document.getElementById("skipFirstHunt").onclick = () => {
+    if (saveExpansion({...expansion, firstHuntDismissed: true})) renderFirstHunt();
+    else document.getElementById("firstHuntStatus").textContent = "Could not save this choice. Try again.";
+  };
     
     document.querySelectorAll(".championship-button").forEach(button => button.addEventListener("click", () => {
     if (!championshipUnlocked() || pendingWildEncounter || !championshipWritable) return;
@@ -4364,6 +4462,7 @@ function renderArenaMonster(container, monster) {
 function finishBattle(won, message) {
   if (battleFinished) return;
   battleFinished = true;
+  document.getElementById("firstBattleTip").hidden = true;
   playCreatureState(won?playerBattleMonster:enemyBattleMonster,"victory");
   playCreatureState(won?enemyBattleMonster:playerBattleMonster,"defeat");
   playGameSound(won?"victory":"defeat");
