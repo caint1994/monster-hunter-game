@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#080e1b">
+<title>Scanborn · Living creatures preview</title>
+<link rel="stylesheet" href="creature-motion.css?v=137.8.38">
+<style>
+:root{color-scheme:dark;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#e9f1f8;background:#080e1b}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 65% 0,#233149 0,transparent 55%),#080e1b;min-height:100vh}main{max-width:1020px;margin:auto;padding:28px 18px 44px}header{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:24px}.eyebrow{margin:0;color:#76d3dc;font-size:11px;font-weight:800;letter-spacing:.19em;text-transform:uppercase}h1{margin:6px 0 8px;font-size:clamp(25px,4.8vw,42px);letter-spacing:-.045em}header p:not(.eyebrow){margin:0;color:#a8bbcf;max-width:560px;line-height:1.5}.status{border:1px solid #448b7d;color:#baf4d8;padding:7px 11px;border-radius:999px;white-space:nowrap;font-size:12px}.preview-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(270px,1fr);gap:18px}.stage-panel,.controls-panel{border:1px solid #354b61;border-radius:24px;background:#101c2ce8;overflow:hidden}.stage-panel{align-self:start}.stage-top{display:flex;justify-content:space-between;align-items:center;padding:20px 22px;border-bottom:1px solid #273c50}.stage-top h2{font-size:26px;margin:0}.stage-top small{color:#b0c4d7;display:block;margin-top:5px}.scene{height:390px;position:relative;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 55%,#ffb34717,transparent 68%),linear-gradient(170deg,#142236,#0b1423);overflow:hidden}.scene::after{content:"";position:absolute;left:16%;right:16%;height:34px;bottom:49px;border:1px solid #78a9b64f;border-radius:50%;background:radial-gradient(ellipse,#31546855,transparent 72%);box-shadow:0 0 30px #38819a14;pointer-events:none}.scene .creature-artwork{z-index:1;display:flex;align-items:center;justify-content:center;width:100%;max-width:400px;height:320px;transform-origin:50% 82%}.scene .creature-artwork .scanborn-motion-canvas{max-width:100%;max-height:100%}.scene .static-placeholder{color:#a8bbcf;font-size:14px;display:grid;place-items:center;width:100%;height:100%}.state-pill{font-size:11px;text-transform:uppercase;letter-spacing:.12em;background:#20374a;border:1px solid #456078;padding:8px 10px;border-radius:999px;color:#d9eff7}.stage-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 22px;color:#a7bdd0;border-top:1px solid #273c50;font-size:12px}.stage-foot strong{color:#d5e9f8}.controls-panel{padding:22px}.control-label{display:block;color:#b9cfdf;font-size:12px;font-weight:700;margin:0 0 9px}select,button{font:inherit}select{width:100%;padding:12px 14px;color:#ecf7fb;background:#091525;border:1px solid #526880;border-radius:12px;font-size:16px}button{padding:12px;border:1px solid #47627a;border-radius:12px;background:#20354a;color:#e5f3f8;cursor:pointer;min-height:46px;font-size:14px;font-weight:650;touch-action:manipulation}button:hover{background:#2d4960}button:focus-visible,select:focus-visible{outline:3px solid #71d7e1;outline-offset:3px}button[aria-pressed=true]{border-color:#75d5df;background:#235b69}.action-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.action-grid button:first-child{grid-column:1/-1}.divider{height:1px;background:#304456;margin:22px 0}.auto-row{display:flex;gap:9px}.auto-row button{flex:1}.primary{background:#206474;border-color:#75d5df}.help{font-size:13px;line-height:1.6;color:#a8bbcf;margin:16px 0 0}.motion-note{font-size:13px;line-height:1.5;color:#b9d4df;padding:12px;background:#0a1523;border-radius:12px;border:1px solid #31475b;margin-top:18px}.progress{height:4px;width:100%;background:#1a3044;overflow:hidden}.progress i{display:block;background:#73d5df;height:100%;width:0}.roster-head{display:flex;align-items:end;justify-content:space-between;gap:16px;margin:28px 0 12px}.roster-head h2{font-size:18px;margin:0}.roster-head p{font-size:12px;color:#9eb5c8;margin:0}.roster{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}.roster button{padding:11px 8px;font-size:11px;font-weight:650;min-height:48px;background:#111e2f}.roster button[aria-pressed=true]{border-color:#7cdbe4;background:#1c4c5d}.roster button small{display:block;font-size:10px;margin-top:4px;font-weight:400;color:#aac4d9}.footer{color:#809bb2;font-size:12px;line-height:1.5;margin-top:20px}.legend{display:flex;gap:12px;flex-wrap:wrap;color:#c4d7e8;font-size:12px}.legend span{padding:5px 8px;border-radius:8px;border:1px solid #344d63;background:#0b1929}[hidden]{display:none!important}@media(max-width:700px){main{padding:22px 12px}header{align-items:start}header>.status{display:none}.preview-grid{grid-template-columns:1fr}.scene{height:330px}.scene .creature-artwork{max-width:360px;height:280px}.stage-top{padding:15px 18px}.stage-top h2{font-size:23px}.controls-panel{padding:18px}.roster{grid-template-columns:repeat(3,minmax(0,1fr))}.stage-foot{padding:13px 18px}.roster-head{align-items:start}.roster-head p{max-width:160px;text-align:right}}
+</style>
+</head>
+<body>
+<main>
+<header><div><p class="eyebrow">Scanborn · Creature animation preview</p><h1>Your monsters, in motion.</h1><p>Watch a quiet breath, a blink, a battle cry—and the flinch when an attack lands.</p></div><span class="status">60 forms · Preview</span></header>
+<div class="preview-grid">
+<section class="stage-panel" aria-label="Animated creature">
+ <div class="stage-top"><div><h2 id="creatureName">Emberfang</h2><small id="creatureInfo">Fire family · Baby</small></div><span class="state-pill" id="stateLabel" aria-live="polite">Breathing</span></div>
+ <div class="scene" id="scene"><div class="creature-artwork" id="previewArt"><span class="static-placeholder">Waking up…</span></div></div>
+ <div class="stage-foot"><span><strong id="motionDescription">Breathing · Blinking</strong></span><span id="sequenceStatus">Living idle</span></div>
+ <div class="progress"><i id="sequenceProgress"></i></div>
+</section>
+<section class="controls-panel" aria-label="Preview controls">
+ <label class="control-label" for="monsterChoice">CHOOSE A SCANBORN</label><select id="monsterChoice"></select>
+ <div class="divider"></div>
+ <p class="control-label">TRY A MOVEMENT</p>
+ <div class="action-grid" id="actionButtons">
+  <button type="button" data-state="idle" aria-pressed="true">Breathe & blink</button>
+  <button type="button" data-state="attack">Attack</button><button type="button" data-state="special">Special attack</button>
+  <button type="button" data-state="hit">Take a hit</button><button type="button" data-state="guard">Guard</button>
+  <button type="button" data-state="victory">Victory</button><button type="button" data-state="defeat">Defeat</button>
+ </div>
+ <div class="divider"></div>
+ <div class="auto-row"><button type="button" class="primary" id="playSequence">Play all movements</button><button type="button" id="pauseMotion" aria-pressed="false">Pause</button></div>
+ <p class="help">Each creature breathes and blinks at its own rhythm. Creatures with a visible jaw also open their mouths when attacking.</p>
+ <p class="motion-note" id="motionNote" hidden>Reduced motion is enabled on this device. Your preference is respected.</p>
+ <p class="help" id="artworkNote" hidden>Parts of this source artwork overlap text or another creature. This framed portrait preserves the visible art while its face and body animate.</p>
+ <p class="help">This preview has no account connection and does not change your collection.</p>
+</section>
+</div>
+<div class="roster-head"><h2>Every evolution, every family.</h2><p>Select any of the 60 forms below.</p></div>
+<div class="roster" id="roster" aria-label="All monster forms"></div>
+<p class="footer">Animation preview for review · Existing creature artwork · Game progression is unchanged.</p>
+</main>
+<script src="creature-motion-profiles.js?v=137.8.38"></script>
+<script src="creature-motion.js?v=137.8.38"></script>
+<script>
+(() => {
+ 'use strict';
+ const profiles=window.ScanbornMotionProfiles||{};
+ const names=Object.keys(profiles);
+ const choose=document.getElementById('monsterChoice');
+ const roster=document.getElementById('roster');
+ const stage=document.getElementById('scene');
+ const stateLabel=document.getElementById('stateLabel');
+ const sequenceStatus=document.getElementById('sequenceStatus');
+ const progress=document.getElementById('sequenceProgress');
+ const pauseButton=document.getElementById('pauseMotion');
+ const playButton=document.getElementById('playSequence');
+ const labels={idle:'Breathing',attack:'Attack',special:'Special attack',hit:'Taking a hit',guard:'Guard',heal:'Recovering',victory:'Victory',defeat:'Defeated'};
+ let art=document.getElementById('previewArt'),selected='',timers=[],paused=false;
+ const stages=['Baby','Teen','Adult'];
+ const families=['Fire','Light','Magma','Smoke','Ice','Tide','Reef','Water','Nature','Stone','Earth','Venom','Electric','Wind','Metal','Cosmic','Mythical Fire','Mythical Water','Mythical Earth','Mythical Electric'];
+ function stopSequence(){for(const timer of timers)clearTimeout(timer);timers=[];playButton.textContent='Play all movements';sequenceStatus.textContent='Living idle';progress.style.width='0%';}
+ function setState(state){
+  if(paused){paused=false;window.ScanbornMotion?.resume?.();pauseButton.textContent='Pause';pauseButton.setAttribute('aria-pressed','false');}
+  if(state!=='idle')window.ScanbornMotion?.reset(art);
+  window.ScanbornMotion?.play(art,state);stateLabel.textContent=labels[state]||state;
+  for(const button of document.querySelectorAll('[data-state]'))button.setAttribute('aria-pressed',String(button.dataset.state===state));
+ }
+ function select(name){
+  if(!profiles[name])return;stopSequence();selected=name;choose.value=name;
+  if(paused){paused=false;window.ScanbornMotion?.resume?.();pauseButton.textContent='Pause';pauseButton.setAttribute('aria-pressed','false');}
+  window.ScanbornMotion?.unmount(art);
+  const next=document.createElement('div');next.id='previewArt';next.className='creature-artwork';next.setAttribute('role','img');next.setAttribute('aria-label',name+' animated preview');
+  const index=names.indexOf(name),profile=profiles[name];
+  const fallback=document.createElement('div');fallback.style.cssText='position:relative;overflow:hidden;width:100%;max-width:340px;';fallback.style.aspectRatio=profile.crop[2]+'/'+profile.crop[3];
+  const original=document.createElement('img');original.alt=name;original.src=profile.src;original.style.cssText='position:absolute;max-width:none;max-height:none;';
+  original.onload=()=>{original.style.width=(original.naturalWidth/profile.crop[2]*100)+'%';original.style.height=(original.naturalHeight/profile.crop[3]*100)+'%';original.style.left=(-profile.crop[0]/profile.crop[2]*100)+'%';original.style.top=(-profile.crop[1]/profile.crop[3]*100)+'%';};
+  fallback.append(original);next.append(fallback);art.replaceWith(next);art=next;
+  document.getElementById('creatureName').textContent=name;
+  document.getElementById('creatureInfo').textContent=(profile.family||families[Math.floor(index/3)]||'Scanborn')+' · '+stages[index%3];
+  document.getElementById('motionDescription').textContent='Breathing · Blinking'+(profile.mouth?' · Jaw motion':'');
+  document.getElementById('artworkNote').hidden=!profile.framed;
+  window.ScanbornMotion?.mount(art,{name,level:[1,10,25][index%3],large:true});
+  for(const button of roster.querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.name===name));
+  stateLabel.textContent=labels.idle;
+  for(const button of document.querySelectorAll('[data-state]'))button.setAttribute('aria-pressed',String(button.dataset.state==='idle'));
+ }
+ for(const [index,name] of names.entries()){
+  const option=document.createElement('option');option.value=name;option.textContent=name+' · '+stages[index%3];choose.append(option);
+  const button=document.createElement('button');button.type='button';button.dataset.name=name;button.textContent=name;button.setAttribute('aria-pressed','false');
+  const small=document.createElement('small');small.textContent=stages[index%3];button.append(small);button.onclick=()=>select(name);roster.append(button);
+ }
+ choose.addEventListener('change',()=>select(choose.value));
+ document.getElementById('actionButtons').addEventListener('click',event=>{const button=event.target.closest('[data-state]');if(button){stopSequence();setState(button.dataset.state);sequenceStatus.textContent='Single movement';}});
+ playButton.onclick=()=>{
+  if(timers.length){stopSequence();setState('idle');return;}
+  setState('idle');playButton.textContent='Stop sequence';sequenceStatus.textContent='Watch the full sequence';
+  const sequence=[[0,'idle'],[4200,'attack'],[5700,'special'],[7500,'hit'],[8800,'guard'],[10300,'victory'],[12600,'defeat'],[14800,'idle']];
+  for(const [delay,state] of sequence)timers.push(setTimeout(()=>{setState(state);progress.style.width=Math.round(delay/14800*100)+'%';if(delay===14800)stopSequence();},delay));
+ };
+ pauseButton.onclick=()=>{
+  stopSequence();paused=!paused;pauseButton.textContent=paused?'Resume':'Pause';pauseButton.setAttribute('aria-pressed',String(paused));
+  if(paused)window.ScanbornMotion?.pause?.();else window.ScanbornMotion?.resume?.();
+  sequenceStatus.textContent=paused?'Paused':'Living idle';
+ };
+ const preference=matchMedia('(prefers-reduced-motion: reduce)');
+ const showPreference=()=>{document.getElementById('motionNote').hidden=!preference.matches;};
+ preference.addEventListener?.('change',showPreference);showPreference();
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){stopSequence();}});
+ window.addEventListener('pagehide',stopSequence);
+ select(names.includes('Emberfang')?'Emberfang':names[0]);
+ window.ScanbornPreview={select,setState,stopSequence,get art(){return art;},get selected(){return selected;}};
+})();
+</script>
+</body>
+</html>

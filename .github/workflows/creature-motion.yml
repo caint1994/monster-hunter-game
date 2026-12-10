@@ -1,0 +1,21 @@
+name: Creature motion safety checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  creature-motion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: tests/gifting/package-lock.json
+      - name: Check artwork coverage, motion lifecycle and unchanged battle rules
+        run: node --test tests/creature-motion.test.mjs tests/battle-smoke.test.cjs tests/current-rules.test.cjs
+      - name: Install pinned local browser test dependencies
+        run: npm ci --prefix tests/gifting
+      - name: Check animated artwork in an isolated browser
+        run: node --test tests/creature-motion-browser.mjs

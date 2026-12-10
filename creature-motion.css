@@ -1,0 +1,54 @@
+/* Canvas replaces only the pixels; the original art keeps its layout and alt. */
+.creature-artwork.motion-ready {
+  position: relative;
+  isolation: isolate;
+  animation: none !important;
+}
+
+.creature-artwork.motion-ready > :not(.scanborn-motion-canvas) {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  animation: none !important;
+}
+
+.creature-artwork > .scanborn-motion-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Some original mythical paintings include a nameplate over the anatomy.
+   Keep those as framed portraits, with their printed base held still. */
+.creature-artwork.motion-framed > .scanborn-motion-canvas {
+  background: #07121c;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px #72989d40;
+}
+
+/* Keep the existing facing transform, but give motion one shared clock. */
+.battle-stage-3d .creature-artwork.motion-ready > *,
+.battle-stage-3d .creature-artwork.motion-ready::after {
+  animation: none !important;
+}
+
+.battle-stage-3d .creature-artwork.motion-ready {
+  will-change: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .creature-artwork.motion-ready > .scanborn-motion-canvas {
+    animation: none !important;
+    transition: none !important;
+  }
+}

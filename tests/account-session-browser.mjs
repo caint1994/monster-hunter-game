@@ -136,6 +136,7 @@ export function createClient(url,key,options){
 
 before(async () => {
   const allowed = new Set(['index.html','account.html','account-session.mjs','script.js','style.css',
+    'creature-motion.js','creature-motion.css','creature-motion-profiles.js',
     'cloud-save.mjs','cloud-autosave.mjs','account-storage.mjs','cloud-migration.mjs','club-invite.mjs',
     'community-hunt.mjs','hunter-clubs.mjs','club-boss-hunt.mjs','invite-barcode.mjs']);
   server = createServer(async (request, response) => {
