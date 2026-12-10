@@ -723,6 +723,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   let scanner = null;
   let collection = [];
+  let donatedMonsters = [];
+  let showingReserve = false;
   let selectedBattleMonster = null;
   let pendingWildEncounter = null;
   let selectedSquad = [];
@@ -820,7 +822,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   function readableCollection(raw){const data=JSON.parse(raw);if(!Array.isArray(data)||data.some(m=>!m||typeof m!=="object"||typeof m.barcode!=="string"||typeof m.familyId!=="string"))throw Error("Invalid collection");return data;}
   try {
     const saved=gameStorage.getItem("monsterCollection");
-    collection=saved===null?[]:readableCollection(saved);
+    const monsters = saved === null ? [] : readableCollection(saved);
+    collection = monsters.filter(monster => monster.donated !== true);
+    donatedMonsters = monsters.filter(monster => monster.donated === true);
   } catch(error){
     collectionWritable=false;
     statusText.textContent="Could not load saved collection. Restore a backup before playing.";
@@ -911,8 +915,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     const updates=collection.filter(m=>participants.has(m.barcode)).map(m=>({m,before:m.masteryWins,rank:masteryRank(m).name}));
     if(!updates.length)return "";
     updates.forEach(({m})=>m.masteryWins=Math.min(Number.MAX_SAFE_INTEGER,masteryWins(m)+1));
-    try{gameStorage.setItem("monsterCollection",JSON.stringify(collection));}
-    catch(e){updates.forEach(({m,before})=>{if(before===undefined)delete m.masteryWins;else m.masteryWins=before;});return " Mastery could not be saved.";}
+    if (!saveCollection()) {
+      updates.forEach(({m,before})=>{if(before===undefined)delete m.masteryWins;else m.masteryWins=before;});
+      return " Mastery could not be saved.";
+    }
     const promotions=updates.filter(({m,rank})=>masteryRank(m).name!==rank).map(({m})=>m.name+" reached "+masteryRank(m).name);
     return " +1 Mastery victory for "+updates.length+" participating monster"+(updates.length===1?"":"s")+"."+(promotions.length?" "+promotions.join(" • ")+"!":"");
   }
@@ -946,12 +952,16 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   collection = collection.map(upgradeOldMonster);
 
-  function saveCollection() {
+  function activeMonsters() {
+    return collection.filter(monster => !monster.reserved);
+  }
+
+  function saveCollection(monsters = collection, donated = donatedMonsters) {
     if(!collectionWritable){saveNotice("Save blocked • restore a backup");return false;}
     try {
       gameStorage.setItem(
         "monsterCollection",
-        JSON.stringify(collection)
+        JSON.stringify([...monsters, ...donated])
       );
       return true;
     } catch (error) {
@@ -1507,7 +1517,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     return (h^(h>>>16))>>>0;
   }
   function barcodeClaimed(code){
-    return rewardLedger.has(code)||Object.prototype.hasOwnProperty.call(expansion.claims,code)||collection.some(m=>m.barcode===code);
+    return rewardLedger.has(code)||Object.prototype.hasOwnProperty.call(expansion.claims,code)||collection.some(m=>m.barcode===code)||donatedMonsters.some(m=>m.barcode===code);
   }
   // Discovery expansion: a single independent save holds rewards and assignments.
   const expansionKey="monsterDiscoveryExpansion";
@@ -1519,7 +1529,20 @@ document.addEventListener("DOMContentLoaded", async () => {
   try{
     const raw=gameStorage.getItem(expansionKey);
     if(raw!==null){const parsed=JSON.parse(raw);if(!parsed||!parsed.claims||!parsed.equipped||!parsed.eggs||!parsed.skins)throw Error("Invalid expansion save");expansion=parsed;}
+    clearDonatedAssignments(donatedMonsters);
   }catch(e){expansionWritable=false;console.error(e);}
+  function clearDonatedAssignments(monsters) {
+    let changed = false;
+    for (const {barcode} of monsters) {
+      if (Object.hasOwn(expansion.equipped, barcode) || Object.hasOwn(expansion.skins, barcode)) {
+        delete expansion.equipped[barcode];
+        delete expansion.skins[barcode];
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
   function saveExpansion(next){
     if(!expansionWritable)return false;
     try{gameStorage.setItem(expansionKey,JSON.stringify(next));expansion=next;return true;}catch(e){console.error(e);return false;}
@@ -1554,7 +1577,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(roll<83)return geneticTrait(b);
     return geneticTrait({barcode:id});
   }
-  function breedingEligible(m){return m.level>=25&&ordinaryFamilies.some(f=>f.id===m.familyId);}
+  function breedingEligible(m){return !m.reserved&&m.level>=25&&ordinaryFamilies.some(f=>f.id===m.familyId);}
   function renderBreeding(){
     const root=document.getElementById("breedingList");if(!root)return;root.replaceChildren();
     const card=document.createElement("article");card.className="inventory-card";root.append(card);
@@ -1709,7 +1732,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     return {kind:"equipment",gear:Object.keys(gearNames)[Math.floor(hash/10000)%8],tier:tierRoll<50?0:tierRoll<80?1:tierRoll<94?2:tierRoll<99?3:4};
   }
   function uniqueDiscoveryCount(){
-    return new Set([...rewardLedger,...Object.keys(expansion.claims),...collection.map(m=>m.barcode)].filter(code=>/^\d{13}$/.test(code))).size;
+    const monsterCodes = [...collection, ...donatedMonsters].map(monster => monster.barcode);
+    return new Set([...rewardLedger, ...Object.keys(expansion.claims), ...monsterCodes]
+      .filter(code => /^\d{13}$/.test(code))).size;
   }
   function showExpansionReward(code,reward){
     monsterPanel.replaceChildren();
@@ -1745,15 +1770,15 @@ document.addEventListener("DOMContentLoaded", async () => {
       const card=document.createElement("div");card.className="inventory-card";
       const count=Object.values(expansion.claims).filter(r=>r.kind==="essence"&&r.family===f.id).length;
       const code="MYTHICAL-"+f.id;
-      const owned=collection.some(m=>m.barcode===code);
+      const owned=barcodeClaimed(code);
       const label=document.createElement("strong");label.textContent=f.forms[2].name+" • "+Math.min(50,count)+"/50 essence";
       const progress=document.createElement("progress");progress.max=50;progress.value=Math.min(50,count);
       const unlock=document.createElement("button");unlock.textContent=owned?"AWAKENED":"AWAKEN";unlock.disabled=owned||count<50||!expansionWritable;
       unlock.onclick=()=>{
-        if(count<50||collection.some(m=>m.barcode===code))return;
+        if(count<50||barcodeClaimed(code))return;
         const m={barcode:code,familyId:f.id,rarity:"Mythical",level:1,xp:0,attack:25,defence:25};
         updateMonsterForm(m);
-        try{gameStorage.setItem("monsterCollection",JSON.stringify([...collection,m]));}catch(e){alert("Unable to save mythical creature.");return;}
+        if(!saveCollection([...collection,m])){alert("Unable to save mythical creature.");return;}
         collection.push(m);rememberBestiaryProgress();renderCollection();renderExpansionInventory();evolutionQueue.push({after:{...m},kind:"mythical"});showNextEvolution();
       };
       card.append(label,progress,unlock);root.append(card);
@@ -1820,17 +1845,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     const eggHeading=document.createElement("h2");eggHeading.textContent="HATCHERY";root.append(eggHeading);
     Object.entries(expansion.claims).filter(([code,r])=>r.kind==="egg").forEach(([code,r])=>{
       const card=document.createElement("div");card.className="inventory-card";
-      const id="EGG-"+code,hatched=collection.some(m=>m.barcode===id);
+      const id="EGG-"+code,hatched=barcodeClaimed(id);
       const progress=Math.max(0,Math.min(25,uniqueDiscoveryCount()-r.baseline));
       const label=document.createElement("strong");label.textContent="🥚 Mystery Egg • "+progress+"/25 scans";
       const bar=document.createElement("progress");bar.max=25;bar.value=progress;
       const hatch=document.createElement("button");hatch.textContent=hatched?"HATCHED":"HATCH EGG";hatch.disabled=hatched||progress<25;
       hatch.onclick=()=>{
-        if(collection.some(m=>m.barcode===id)||uniqueDiscoveryCount()-r.baseline<25)return;
+        if(barcodeClaimed(id)||uniqueDiscoveryCount()-r.baseline<25)return;
         const hash=rewardHash(code+"hatch"),family=ordinaryFamilies[hash%ordinaryFamilies.length];
         const roll=Math.floor(hash/100)%100,rarity=roll<60?"Rare":roll<90?"Epic":"Legendary";
         const m={barcode:id,familyId:family.id,rarity,level:1,xp:0,attack:20,defence:20};updateMonsterForm(m);
-        try{gameStorage.setItem("monsterCollection",JSON.stringify([...collection,m]));}catch(e){alert("Unable to save hatch.");return;}
+        if(!saveCollection([...collection,m])){alert("Unable to save hatch.");return;}
         collection.push(m);rememberBestiaryProgress();renderCollection();renderExpansionInventory();evolutionQueue.push({after:{...m},kind:"egg"});showNextEvolution();
       };
       card.append(label,bar,hatch);root.append(card);
@@ -1997,7 +2022,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (id === "training") {
         const use = document.createElement("button");
         use.textContent = "USE ON MONSTER";
-        use.disabled = inventory.training === 0 || collection.every(m => m.level >= 100) ||
+        use.disabled = inventory.training === 0 || activeMonsters().every(m => m.level >= 100) ||
           !inventoryWritable;
         use.addEventListener("click", () => {
           const chooser = document.getElementById("trainingTarget");
@@ -2016,11 +2041,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     const heading = document.createElement("p");
     heading.textContent = "Choose a monster to use a Training Crystal";
     chooser.appendChild(heading);
-    collection.filter(m => m.level < 100).forEach(monster => {
+    activeMonsters().filter(m => m.level < 100).forEach(monster => {
       const button = document.createElement("button");
       const xp = trainingCrystalXP(monster);
       button.textContent = monster.name + " • LEVEL " + monster.level + " • +" + xp + " XP";
       button.addEventListener("click", () => {
+        if (!collection.includes(monster) || monster.reserved || monster.level >= 100) return;
         if (!useInventoryItem("training")) {
           inventoryStatus.textContent = "Unable to save item use. Try again.";
           return;
@@ -2364,10 +2390,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   function renderTrainingCentre(){
     const panel=document.getElementById("trainingCentreContent");if(!panel)return;
     panel.replaceChildren();
-    const monster=collection.find(m=>m.barcode===trainingMonsterCode);
+    const available = activeMonsters();
+    const monster=available.find(m=>m.barcode===trainingMonsterCode);
     if(!monster){
-      const hint=document.createElement("p");hint.textContent=collection.length?"Choose a monster to train.":"Collect a monster first.";panel.append(hint);
-      for(const m of collection){const b=document.createElement("button");b.textContent=m.name+" • LV "+m.level+" • "+m.rarity+" • "+m.barcode;b.addEventListener("click",()=>{trainingMonsterCode=m.barcode;renderTrainingCentre();});panel.append(b);}return;
+      const hint=document.createElement("p");hint.textContent=available.length?"Choose a monster to train.":"Add a monster to your active collection first.";panel.append(hint);
+      for(const m of available){const b=document.createElement("button");b.textContent=m.name+" • LV "+m.level+" • "+m.rarity+" • "+m.barcode;b.addEventListener("click",()=>{trainingMonsterCode=m.barcode;renderTrainingCentre();});panel.append(b);}return;
     }
     const title=document.createElement("h3");title.textContent=monster.name+" • LV "+monster.level;
     const back=document.createElement("button");back.textContent="CHANGE MONSTER";back.addEventListener("click",()=>{trainingMonsterCode=null;renderTrainingCentre();});
@@ -2479,7 +2506,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const trainingLink=document.createElement("button");
     trainingLink.textContent="OPEN TRAINING CENTRE";
     trainingLink.addEventListener("click",()=>{trainingMonsterCode=monster.barcode;window.showSection("trainingSection");});
-    statPanel.append(trainingLink);
+    if (!monster.reserved) statPanel.append(trainingLink);
     const barcode = document.createElement("p");
     barcode.textContent = `Barcode: ${monster.barcode}`;
 
@@ -2513,6 +2540,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const saveName=document.createElement("button");saveName.textContent="SAVE NICKNAME";
     saveName.onclick=()=>{const before=monster.nickname;monster.nickname=nickname.value.trim().slice(0,20);if(!saveCollection()){if(before===undefined)delete monster.nickname;else monster.nickname=before;alert("Nickname could not be saved.");return;}renderCollection();showMonsterDetails(monster);};
     profile.insertBefore(nickname,closeButton);profile.insertBefore(saveName,closeButton);
+    profile.insertBefore(monsterReserveControls(monster), statPanel);
     profile.scrollIntoView({block:"start",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
   }
 
@@ -2576,10 +2604,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         const cancel=document.createElement("button");cancel.textContent="RECALL WITHOUT REWARD";cancel.onclick=()=>{if(expeditionActive()===active&&confirm("Recall monster and lose expedition progress?")){saveExpansion({...expansion,expedition:null});renderExpeditions(root);}};card.append(cancel);
       }else if(!active&&count>=route.unlock){
         const select=document.createElement("select");
-        const eligible=collection.filter(m=>m.level>=route.level&&!selectedSquad.some(x=>x.barcode===m.barcode));
+        const eligible=activeMonsters().filter(m=>m.level>=route.level&&!selectedSquad.some(x=>x.barcode===m.barcode));
         eligible.forEach(m=>{const o=document.createElement("option");o.value=m.barcode;o.textContent=m.name+" • Lv "+m.level;select.append(o);});
         const start=document.createElement("button");start.textContent=eligible.length?"START EXPEDITION":"NO ELIGIBLE MONSTER";start.disabled=!eligible.length||!expansionWritable;
-        start.onclick=()=>{if(expeditionActive()||uniqueDiscoveryCount()<route.unlock||!collection.some(m=>m.barcode===select.value&&m.level>=route.level)||selectedSquad.some(m=>m.barcode===select.value))return;if(saveExpansion({...expansion,expedition:{route:index,barcode:select.value,baseline:uniqueDiscoveryCount(),specialised:Boolean(preferred&&getBattleType(collection.find(m=>m.barcode===select.value))===preferred)}}))renderExpeditions(root);};card.append(select,start);
+        start.onclick=()=>{if(expeditionActive()||uniqueDiscoveryCount()<route.unlock||!activeMonsters().some(m=>m.barcode===select.value&&m.level>=route.level)||selectedSquad.some(m=>m.barcode===select.value))return;if(saveExpansion({...expansion,expedition:{route:index,barcode:select.value,baseline:uniqueDiscoveryCount(),specialised:Boolean(preferred&&getBattleType(collection.find(m=>m.barcode===select.value))===preferred)}}))renderExpeditions(root);};card.append(select,start);
       }else{const p=document.createElement("p");p.textContent=active?"Another expedition is active.":"LOCKED";card.append(p);}
       panel.append(card);
     });
@@ -2752,7 +2780,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     // Reselecting the battle tab retains squad composition until changed;
     // never store extra squad data inside a monster or its barcode.
     selectedSquad = selectedSquad.filter(m =>
-      collection.some(owned => owned.barcode === m.barcode)&&!onExpedition(m)).slice(0, MAX_SQUAD_SIZE);
+      collection.some(owned => owned.barcode === m.barcode && !owned.reserved)&&!onExpedition(m)).slice(0, MAX_SQUAD_SIZE);
     updateSquadSummary();
     renderRegions();
     renderChampionship();
@@ -2774,14 +2802,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     rivalModeButton.textContent = rivalModeSelected
       ? "⚔️ TRAINER CHALLENGE SELECTED" : "⚔️ CHALLENGE A RIVAL TRAINER";
 
-    if (collection.length === 0) {
+    const available = activeMonsters();
+    if (!available.length) {
       const message = document.createElement("p");
-      message.textContent = "You need to collect a monster before battling!";
+      message.textContent = collection.length ? "Return a monster from the Reserve to battle." : "You need to collect a monster before battling!";
       battleMonsterSelect.appendChild(message);
       return;
     }
 
-    collection.forEach(monster => {
+    available.forEach(monster => {
       const card = document.createElement("div");
       card.className = "battle-select-card rarity-"+monster.rarity.toLowerCase()+" type-"+getBattleType(monster);
       const art = createArtwork(monster);
@@ -2853,13 +2882,13 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function visibleBestiaryForms() {
     const seen = new Set(bestiarySeen);
-    collection.forEach(monster => {
+    for (const monster of [...collection, ...donatedMonsters]) {
       const family = getFamily(monster);
       const stage = getStage(Number(monster.level) || 1);
       for (let i = 0; i <= stage; i++) {
         seen.add(family.forms[i].name);
       }
-    });
+    }
     return seen;
   }
 
@@ -3051,7 +3080,19 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const roleFilter=document.getElementById("collectionRoleFilter");
     const sortMode=document.getElementById("collectionSort")?.value||"prestige";
-    sortPrestigeCollection(collection.filter(m=>!roleFilter||roleFilter.value==="all"||getRole(m)===roleFilter.value),sortMode).forEach(monster => {
+    const activeTab = document.getElementById("activeMonstersButton");
+    const reserveTab = document.getElementById("reserveMonstersButton");
+    const reserved = collection.filter(monster => monster.reserved);
+    activeTab.setAttribute("aria-pressed", String(!showingReserve));
+    reserveTab.setAttribute("aria-pressed", String(showingReserve));
+    reserveTab.textContent = "Reserve (" + reserved.length + ")";
+    const visible = showingReserve ? reserved : activeMonsters();
+    if (!visible.length && showingReserve) {
+      const hint = document.createElement("p");
+      hint.textContent = "The Reserve is empty. Open a monster’s details to move it here.";
+      collectionList.append(hint);
+    }
+    sortPrestigeCollection(visible.filter(m=>!roleFilter||roleFilter.value==="all"||getRole(m)===roleFilter.value),sortMode).forEach(monster => {
       updateMonsterForm(monster);
 
       const card = document.createElement("div");
@@ -3143,38 +3184,172 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(typeof dialog.showModal==="function"){try{dialog.showModal();}catch(e){dialog.setAttribute("open","");}}else dialog.setAttribute("open","");
     button.focus();
   }
-  function addXP(monster, amount) {
-    if (monster.level >= 100) return true;
-
-    const oldStage = getStage(monster.level);
-    const beforeEvolution={...monster};
-    monster.xp += Math.ceil(amount*(1+gearFor(monster,"relic")+geneBonus(monster,"Adaptive")));
-
+  function applyMonsterXP(monster, amount) {
+    monster.xp += amount;
     while (monster.level < 100) {
       const required = getXPRequired(monster);
-
       if (monster.xp < required) break;
-
       monster.xp -= required;
       monster.level++;
-
       monster.attack += 2;
       monster.defence += 1;
-
-      updateMonsterForm(monster);
     }
-
-    if (monster.level >= 100) {
-      monster.xp = 0;
-    }
-
+    const applied = monster.level === 100 ? Math.max(0, amount - monster.xp) : amount;
+    if (monster.level === 100) monster.xp = 0;
     updateMonsterForm(monster);
-    if(!saveCollection()){Object.assign(monster,beforeEvolution);return false;}
+    return applied;
+  }
+
+  function finishMonsterXP(before, monster) {
     rememberBestiaryProgress();
-    if (getStage(monster.level)>oldStage) {missionEvent("evolutions");evolutionQueue.push({before:beforeEvolution,after:{...monster}});}
+    if (getStage(monster.level) > getStage(before.level)) {
+      missionEvent("evolutions");
+      evolutionQueue.push({before, after: {...monster}});
+    }
     renderCollection();
     showNextEvolution();
+  }
+
+  function addXP(monster, amount) {
+    if (monster.level >= 100) return true;
+    const before = {...monster};
+    applyMonsterXP(monster, Math.ceil(amount * (1 + gearFor(monster,"relic") + geneBonus(monster,"Adaptive"))));
+    if (!saveCollection()) {
+      Object.assign(monster, before);
+      return false;
+    }
+    finishMonsterXP(before, monster);
     return true;
+  }
+
+  function monsterBusy(monster) {
+    return onExpedition(monster) || (!battleFinished &&
+      currentBattle?.squad?.some(member => member.monster === monster));
+  }
+
+  function reserveNotice(message) {
+    document.getElementById("monsterReserveStatus").textContent = message;
+  }
+
+  function showReserveTab(reserve) {
+    showingReserve = reserve;
+    const profile = document.getElementById("collectionProfile");
+    profile.hidden = true;
+    profile.replaceChildren();
+    reserveNotice("");
+    renderCollection();
+  }
+
+  function moveMonsterToReserve(monster) {
+    if (!collection.includes(monster) || monsterBusy(monster)) return;
+    const reserved = !monster.reserved;
+    const next = collection.map(owned => owned === monster ? {...owned, reserved} : owned);
+    if (!saveCollection(next)) {
+      reserveNotice("Could not save the move. Try again.");
+      return;
+    }
+    monster.reserved = reserved;
+    showReserveTab(reserved);
+    reserveNotice((monster.nickname || monster.name) + (reserved ? " moved to the Reserve." : " returned to your active collection."));
+  }
+
+  function monsterReserveControls(monster) {
+    const panel = document.createElement("section");
+    panel.className = "monster-reserve-controls";
+    const move = document.createElement("button");
+    move.type = "button";
+    move.textContent = monster.reserved ? "Return to active collection" : "Move to Reserve";
+    move.disabled = !collectionWritable || monsterBusy(monster);
+    move.onclick = () => moveMonsterToReserve(monster);
+    panel.append(move);
+    if (!monster.reserved) return panel;
+
+    function protectionMessage() {
+      if (expansion.profile?.favourite === monster.barcode) return "Your favourite is protected from XP transfer.";
+      if (monsterBusy(monster)) return "Finish this monster’s battle or expedition before transferring XP.";
+      if (!collectionWritable || !expansionWritable) return "Storage is unavailable for XP transfers.";
+      return "";
+    }
+
+    const notice = document.createElement("p");
+    const candidates = activeMonsters().filter(target => target.level < 100 && !monsterBusy(target));
+    const protectedReason = protectionMessage();
+    if (protectedReason || !candidates.length) {
+      notice.textContent = protectedReason || "An active monster below level 100 is needed to receive XP.";
+      panel.append(notice);
+      return panel;
+    }
+
+    const label = document.createElement("label");
+    label.textContent = "Transfer XP to ";
+    const select = document.createElement("select");
+    for (const target of candidates) {
+      const option = document.createElement("option");
+      option.value = target.barcode;
+      option.textContent = (target.nickname || target.name) + " • Level " + target.level + " • " + target.rarity + " • " + target.barcode;
+      select.append(option);
+    }
+    select.value = candidates.find(target => target.barcode === expansion.profile?.favourite)?.barcode ?? candidates[0].barcode;
+    label.append(select);
+    const preview = document.createElement("p");
+    preview.setAttribute("role", "status");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "Transfer XP";
+    panel.append(label, preview, button);
+
+    function transferPlan() {
+      if (!collection.includes(monster) || !monster.reserved || protectionMessage()) return null;
+      const target = activeMonsters().find(candidate =>
+        candidate.barcode === select.value && candidate.level < 100 && !monsterBusy(candidate));
+      if (!target) return null;
+      const after = {...target};
+      const xp = applyMonsterXP(after, Math.min(100, 10 + 2 * (Math.trunc(monster.level) - 1)));
+      return {target, after, xp};
+    }
+
+    function renderPreview() {
+      const plan = transferPlan();
+      button.disabled = !plan;
+      preview.textContent = plan
+        ? "+" + plan.xp + " XP • " + (plan.target.nickname || plan.target.name) +
+          (plan.after.level === plan.target.level ? "" : " reaches level " + plan.after.level)
+        : "This transfer is no longer available.";
+    }
+
+    select.onchange = renderPreview;
+    button.onclick = () => {
+      const plan = transferPlan();
+      if (!plan) { renderPreview(); return; }
+      const donorName = monster.nickname || monster.name;
+      const targetName = plan.target.nickname || plan.target.name;
+      const donorId = donorName + " (" + monster.barcode + ")";
+      if (!confirm("Permanently give up " + donorId + " to add " + plan.xp + " XP to " + targetName + "?")) return;
+
+      const donated = {...monster, donated: true, reserved: false};
+      const updated = collection.filter(owned => owned !== monster)
+        .map(owned => owned === plan.target ? plan.after : owned);
+      // Write the donor marker and recipient XP together so either both persist or neither does.
+      if (!saveCollection(updated, [...donatedMonsters, donated])) {
+        preview.textContent = "Could not save the transfer. Both monsters are still in your collection.";
+        return;
+      }
+      const before = {...plan.target};
+      Object.assign(plan.target, plan.after);
+      collection = collection.filter(owned => owned !== monster);
+      donatedMonsters.push(donated);
+      const returnedGear = Object.hasOwn(expansion.equipped, donated.barcode);
+      if (clearDonatedAssignments([donated])) saveExpansion(expansion);
+      showingReserve = true;
+      const profile = document.getElementById("collectionProfile");
+      profile.hidden = true;
+      profile.replaceChildren();
+      reserveNotice(targetName + " received " + plan.xp + " XP." +
+        (returnedGear ? " Equipped gear returned to inventory." : ""));
+      finishMonsterXP(before, plan.target);
+    };
+    renderPreview();
+    return panel;
   }
 
   function discoveryReveal(rarity){
@@ -3267,7 +3442,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
 
-    if (rewardLedger.has(barcode) || expansion.claims[barcode]) {
+    if (barcodeClaimed(barcode)) {
       showClaimedBarcode(barcode);
       return;
     }
@@ -4260,7 +4435,7 @@ function enemyAttack(previousAction = "") {
 
 startBattleButton.addEventListener("click", () => {
   if(towerSelected&&!pendingWildEncounter&&(!championshipWins||!expansionWritable||selectedSquad.length!==3))return;
-  if(selectedSquad.some(onExpedition)){renderBattleSelection();return;}
+  if(selectedSquad.some(monster => monster.reserved || onExpedition(monster))){renderBattleSelection();return;}
   if (championshipSelected && !pendingWildEncounter && (!championshipUnlocked() || selectedSquad.length !== 3)) return;
   if (!selectedBattleMonster) {
     battleLog.textContent = "Please select a monster first!";
@@ -4953,6 +5128,8 @@ restoreInput.addEventListener("change", async () => {
       monster &&
       families.some(f => f.id === monster.familyId) &&
       typeof monster.barcode === "string" &&
+      (monster.reserved === undefined || typeof monster.reserved === "boolean") &&
+      (monster.donated === undefined || typeof monster.donated === "boolean") &&
       (monster.geneticTrait===undefined||["Fierce","Resilient","Gifted","Adaptable","Energetic","Mutated"].includes(monster.geneticTrait)) &&
       (monster.masteryWins===undefined||(Number.isSafeInteger(monster.masteryWins)&&monster.masteryWins>=0)) &&
       Number.isInteger(monster.level) &&
@@ -5015,25 +5192,26 @@ restoreInput.addEventListener("change", async () => {
     alert("Full game restored. Reloading.");location.reload();return;
   }
   const confirmed = confirm(
-  "Restore " + restoredCollection.length +
+  "Restore " + restoredCollection.filter(monster => monster.donated !== true).length +
   " monsters? This will replace the collection in " + saveTarget + "." + syncNotice
 );
 
 if (!confirmed) return;
 
-gameStorage.setItem(
-  "monsterCollectionPrevious",
-  JSON.stringify(collection)
-);
-
-gameStorage.setItem(
-  "monsterCollection",
-  JSON.stringify(restoredCollection)
-);
+gameStorage.setItem("monsterCollectionPrevious", JSON.stringify([...collection, ...donatedMonsters]));
+const donatedByCode = new Map(donatedMonsters.map(monster => [monster.barcode, monster]));
+for (const monster of restoredCollection) {
+  if (monster.donated === true) donatedByCode.set(monster.barcode, monster);
+}
+const nextCollection = restoredCollection.filter(monster => !donatedByCode.has(monster.barcode));
+const nextDonated = [...donatedByCode.values()];
+gameStorage.setItem("monsterCollection", JSON.stringify([...nextCollection, ...nextDonated]));
 
 // Record the previously owned forms before replacing the collection.
 rememberBestiaryProgress();
-collection = restoredCollection;
+collection = nextCollection;
+donatedMonsters = nextDonated;
+clearDonatedAssignments(donatedMonsters);
 collectionWritable=true;
 rememberBestiaryProgress();
 renderCollection();
@@ -5045,6 +5223,8 @@ alert("Collection restored successfully!");
     alert("Restore failed: "+(error.message||"Invalid backup file")+". Keep your original backup.");
   }
 });
+document.getElementById("activeMonstersButton").onclick = () => showReserveTab(false);
+document.getElementById("reserveMonstersButton").onclick = () => showReserveTab(true);
     scannerControls();
     startButton.addEventListener("click", startScanner);
 stopButton.addEventListener("click", () => stopScanner());

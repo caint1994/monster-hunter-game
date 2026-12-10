@@ -29,6 +29,10 @@
 #clubActivityList li{padding:7px 0;overflow-wrap:anywhere}
 #clubActivityList li+li{border-top:1px solid #334155}
 #clubActivityList time{display:block;margin-top:2px;color:#a8bbcf;font-size:.8rem}
+.monster-reserve-controls{display:grid;gap:8px;margin-block:8px}
+.monster-reserve-controls label{display:grid;gap:5px}
+.monster-reserve-controls button,.monster-reserve-controls select{scroll-margin-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+.monster-reserve-controls select{max-width:100%;font-size:16px}
 </style>
 </head>
 <body>
@@ -212,6 +216,11 @@
           <span>LEGENDARY</span>
         </div>
       </div>
+      <div class="main-navigation secondary-navigation" role="group" aria-label="Collection view">
+        <button id="activeMonstersButton" type="button" aria-pressed="true">Active monsters</button>
+        <button id="reserveMonstersButton" type="button" aria-pressed="false">Reserve (0)</button>
+      </div>
+      <p id="monsterReserveStatus" role="status"></p>
       <label for="collectionSort">SORT COLLECTION</label><select id="collectionSort"><option value="prestige">Highest prestige</option><option value="level">Highest level</option><option value="rarity">Highest rarity</option><option value="power">Highest total stats</option><option value="original">Collection order</option></select><label for="collectionRoleFilter">FILTER BY ROLE</label><select id="collectionRoleFilter"><option value="all">All roles</option><option value="tank">Tank</option><option value="attacker">Attacker</option><option value="support">Support</option><option value="disruptor">Disruptor</option></select><div id="collectionProfile" class="inventory-card" hidden style="margin:16px 0;scroll-margin-top:16px"></div><section id="prestigeHall" aria-label="Prestige hall of fame"></section><section id="monsterShowcase" aria-label="Monster showcase"></section><div id="collectionList" class="monster-grid"></div>
     </section>
    
@@ -376,6 +385,6 @@
   </main>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="script.js?v=137.8.16"></script>
+<script src="script.js?v=137.8.17"></script>
 </body>
 </html>

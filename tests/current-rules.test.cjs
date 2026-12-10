@@ -9,7 +9,7 @@ function fn(name,next){
  assert.ok(end>start,next);
  return source.slice(start,end);
 }
-const ctx=vm.createContext({statCrystalKeys:["hp","attack","defence","specialAttack","specialDefence","speed"],ordinaryFamilies:Array.from({length:16},(_,i)=>({id:"ordinary"+i})),mythicalFamilies:Array.from({length:4},(_,i)=>({id:"myth"+i})),gearNames:Object.fromEntries(["fang","armour","core","amulet","amplifier","orb","relic","charm"].map(x=>[x,x])),rarityXP:{Common:100,Uncommon:125,Rare:150,Epic:175,Legendary:200,Mythical:250},rewardLedger:new Set(),expansion:{claims:{}},collection:[]});
+const ctx=vm.createContext({statCrystalKeys:["hp","attack","defence","specialAttack","specialDefence","speed"],ordinaryFamilies:Array.from({length:16},(_,i)=>({id:"ordinary"+i})),mythicalFamilies:Array.from({length:4},(_,i)=>({id:"myth"+i})),gearNames:Object.fromEntries(["fang","armour","core","amulet","amplifier","orb","relic","charm"].map(x=>[x,x])),rarityXP:{Common:100,Uncommon:125,Rare:150,Epic:175,Legendary:200,Mythical:250},rewardLedger:new Set(),expansion:{claims:{}},collection:[],donatedMonsters:[]});
 vm.runInContext([
  fn("rewardHash","function discoveryHash"),fn("discoveryHash","function barcodeClaimed"),
  fn("barcodeClaimed","// Discovery expansion"),fn("expansionReward","function uniqueDiscoveryCount"),
@@ -89,6 +89,11 @@ function handler(name,ctx){
 }
 function hatchContext(){
  const c=vm.createContext({collection:[],evolutionQueue:[],code:"9900000000000",id:"EGG-9900000000000",r:{baseline:1},count:49,f:{id:"mythfire"},ordinaryFamilies:[{id:"fire"}],uniqueDiscoveryCount:()=>25,updateMonsterForm:()=>{},gameStorage:{setItem(){}},alert:()=>{},rememberBestiaryProgress:()=>{},renderCollection:()=>{},renderExpansionInventory:()=>{},showNextEvolution:()=>{}});
+ c.barcodeClaimed = code => c.collection.some(monster => monster.barcode === code);
+ c.saveCollection = next => {
+  try { c.gameStorage.setItem("monsterCollection", JSON.stringify(next)); return true; }
+  catch { return false; }
+ };
  vm.runInContext(fn("rewardHash","function discoveryHash"),c);
  return c;
 }
@@ -113,6 +118,10 @@ test("egg requires 25 additional discoveries and hatches once after successful s
 
 test("mastery credits only participants, promotes at threshold and rolls back failed saves",()=>{
  const c=vm.createContext({collection:[{barcode:"a",name:"A",masteryWins:4},{barcode:"b",name:"B"},{barcode:"c",name:"C",masteryWins:8}],currentBattle:{masteryParticipants:new Set(["a","b"])},gameStorage:{setItem(){}}});
+ c.saveCollection = () => {
+  try { c.gameStorage.setItem("monsterCollection", JSON.stringify(c.collection)); return true; }
+  catch { return false; }
+ };
  const start=source.indexOf("const masteryRanks="),end=source.indexOf("function upgradeOldMonster",start);
  vm.runInContext(source.slice(start,end),c);
  assert.match(c.awardMastery(),/Bronze/);
@@ -199,6 +208,15 @@ test("full backup restores a dismissed hunter setup", async () => {
  await fixture.run();
  assert.equal(fixture.reloads(), 1);
  assert.equal(fixture.storage.get("expansion"), fixture.data.expansion);
+});
+test("full backup keeps reserved monsters and donated barcode records", async () => {
+ const fixture = restoreFixture();
+ const reserved = {...fixture.m, reserved: true};
+ const donated = {...fixture.m, barcode:"5012340000133", donated:true, reserved:false};
+ fixture.data.monsterCollection = JSON.stringify([reserved, donated]);
+ await fixture.run();
+ assert.equal(fixture.reloads(), 1);
+ assert.deepEqual(JSON.parse(fixture.storage.get("monsterCollection")), [reserved, donated]);
 });
 test("invalid backups are rejected before storage writes",async()=>{
  for(const corrupt of [

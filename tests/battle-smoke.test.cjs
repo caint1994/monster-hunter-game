@@ -12,7 +12,7 @@ const monster = {
   attack: 26, defence: 18, rarity: "Common"
 };
 
-function createGame(saved = JSON.stringify([monster]), search = "", random = null, dex = null, loot = null, claimed = null, regionProgress = null, medals = null, simulationOpponent = null) {
+function createGame(saved = JSON.stringify([monster]), search = "", random = null, dex = null, loot = null, claimed = null, regionProgress = null, medals = null, simulationOpponent = null, options = {}) {
   const storage = new Map();
   if (saved !== null) storage.set("monsterCollection", saved);
   if (dex !== null) storage.set("monsterBestiary", dex);
@@ -20,6 +20,7 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
   if (claimed !== null) storage.set("monsterRewardBarcodes", claimed);
   if (regionProgress !== null) storage.set("monsterRegionProgress", regionProgress);
   if (medals !== null) storage.set("monsterRegionBossMedals", medals);
+  if (options.expansion) storage.set("monsterDiscoveryExpansion", JSON.stringify(options.expansion));
   const writes = [];
   const messages = [];
   const scanners = [];
@@ -58,6 +59,7 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
     setAttribute(name, value) { this[name] = String(value); }
     append(...children) { this.children.push(...children); }
     prepend(...children) { this.children.unshift(...children); }
+    insertBefore(child, reference) { this.children.splice(this.children.indexOf(reference), 0, child); }
     appendChild(child) { this.children.push(child); return child; }
     replaceChildren(...children) { this.children = children; }
     focus() {}
@@ -144,7 +146,7 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
     Html5Qrcode: Scanner,
     Html5QrcodeSupportedFormats: { EAN_13: 1, EAN_8: 2, UPC_A: 3, UPC_E: 4 },
     alert: message => messages.push(String(message)),
-    confirm: () => true,
+    confirm: options.confirm ?? (() => true),
     console: { error() {}, warn() {}, log() {}, debug() {} },
     setTimeout() {}
   };
@@ -887,6 +889,109 @@ test("a Gifted monster earns its extra XP from a consumed Training Crystal", asy
   assert.equal(JSON.parse(app.storage.get("monsterInventory")).training, 0);
 });
 
+function reserveFixture(saved, options = {}) {
+  return createGame(JSON.stringify(saved), "", null, null, null, null, null, null, null, options);
+}
+
+function findText(root, text) {
+  for (const child of root.children) {
+    if (child.textContent === text) return child;
+    const nested = findText(child, text);
+    if (nested) return nested;
+  }
+}
+
+function savedMonsters(app) {
+  return JSON.parse(app.storage.get("monsterCollection"));
+}
+
+async function openFirstMonster(app) {
+  const details = findText(app.el("collectionList"), "VIEW DETAILS");
+  assert.ok(details);
+  await details.click();
+  return app.el("collectionProfile");
+}
+
+test("reserve persists through reload, hides monsters from squad selection and can be reversed", async () => {
+  const app = reserveFixture([monster]);
+  const active = await openFirstMonster(app);
+  await findText(active, "Move to Reserve").click();
+  assert.equal(savedMonsters(app)[0].reserved, true);
+  assert.equal(app.el("reserveMonstersButton").textContent, "Reserve (1)");
+
+  const reopened = reserveFixture(savedMonsters(app));
+  reopened.browserWindow.showSection("battleSection");
+  assert.ok(findText(reopened.el("battleMonsterSelect"), "Return a monster from the Reserve to battle."));
+  reopened.browserWindow.showSection("collectionSection");
+  await reopened.el("reserveMonstersButton").click();
+  const reserve = await openFirstMonster(reopened);
+  await findText(reserve, "Return to active collection").click();
+  assert.equal(savedMonsters(reopened)[0].reserved, false);
+  reopened.browserWindow.showSection("battleSection");
+  assert.ok(findText(reopened.el("battleMonsterSelect"), "SELECT MONSTER"));
+});
+
+test("transfer previews exact XP, supports cancelling and saves the donor and favourite together", async () => {
+  const donor = {...monster, barcode:"5012340000133", nickname:"Spare", familyId:"water", level:10, reserved:true};
+  const favorite = {...monster, nickname:"Favourite", xp:144};
+  let confirmed = false;
+  let prompt = "";
+  const gear = "9900000000097";
+  const app = reserveFixture([donor,favorite], {
+    confirm: message => { prompt = message; return confirmed; },
+    expansion: {claims:{[gear]:{kind:"equipment",gear:"fang",tier:0}}, equipped:{[donor.barcode]:gear},
+      eggs:{}, skins:{}, profile:{name:"River",favourite:favorite.barcode}}
+  });
+  await app.el("reserveMonstersButton").click();
+  const detail = await openFirstMonster(app);
+  assert.ok(findText(detail, "+28 XP • Favourite"));
+  const transfer = findText(detail, "Transfer XP");
+  await transfer.click();
+  assert.match(prompt,/Permanently give up Spare .*28 XP to Favourite/);
+  assert.equal(savedMonsters(app).find(m=>m.barcode===favorite.barcode).xp,144);
+
+  confirmed = true;
+  app.localStorage.failWrites = true;
+  await transfer.click();
+  assert.ok(findText(detail, "Could not save the transfer. Both monsters are still in your collection."));
+  assert.ok(!savedMonsters(app).some(m=>m.donated));
+  app.localStorage.failWrites = false;
+  await transfer.click();
+  const saved = savedMonsters(app);
+  assert.equal(saved.find(m=>m.barcode===favorite.barcode).xp,172);
+  assert.equal(saved.find(m=>m.barcode===donor.barcode).donated,true);
+  assert.deepEqual(JSON.parse(app.storage.get("monsterDiscoveryExpansion")).equipped,{});
+  assert.equal(app.el("collectionCount").textContent,1);
+  assert.ok(JSON.parse(app.storage.get("monsterBestiary")).includes("Riptalon"));
+
+  const reopened = reserveFixture(saved);
+  await scanFixture(reopened, donor.barcode);
+  assert.equal(reopened.el("monsterPanel").children[0].textContent,"BARCODE ALREADY CLAIMED");
+});
+
+test("transfer preview counts only the XP a recipient can use before level 100", async () => {
+  const donor = {...monster, barcode:"5012340000133", level:50, reserved:true};
+  const recipient = {...monster, nickname:"Keeper", level:99, xp:1078};
+  const app = reserveFixture([donor,recipient]);
+  await app.el("reserveMonstersButton").click();
+  const detail = await openFirstMonster(app);
+  assert.ok(findText(detail, "+2 XP • Keeper reaches level 100"));
+  await findText(detail, "Transfer XP").click();
+  const trained = savedMonsters(app).find(m=>m.barcode===recipient.barcode);
+  assert.equal(trained.level,100);
+  assert.equal(trained.xp,0);
+});
+test("a favourited monster in reserve is protected from transfer", async () => {
+  const donor = {...monster, reserved:true};
+  const other = {...monster, barcode:"5012340000133"};
+  const app = reserveFixture([donor,other], {
+    expansion:{claims:{},equipped:{},eggs:{},skins:{},profile:{name:"River",favourite:donor.barcode}}
+  });
+  await app.el("reserveMonstersButton").click();
+  const detail = await openFirstMonster(app);
+  assert.ok(findText(detail, "Your favourite is protected from XP transfer."));
+  assert.equal(findText(detail, "Transfer XP"),undefined);
+});
 test("inventory and item controls are available in the iPhone UI", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
   for (const id of ["inventorySection", "inventoryList", "inventoryStatus",
@@ -2172,6 +2277,7 @@ test("V133.1 expedition routes preserve legacy indices and enforce eligibility a
  const root=make(),m={barcode:"a",level:100,name:"Hunter"},low={barcode:"b",level:1,name:"Rookie"};
  const ctx=vm.createContext({document:{createElement:make},expansion:{},collection:[m,low],selectedSquad:[],uniqueDiscoveryCount:()=>count,inventory:{potion:0,battery:0,training:0,crystal:0},itemCatalog:Object.fromEntries(["potion","battery","training","crystal"].map(k=>[k,{name:k,emoji:""}])),inventoryWritable:true,expansionWritable:true,gameStorage:{setItem(){}},inventoryKey:"inventory",rewardCelebration:()=>{},alert:()=>{}});
  ctx.saveExpansion=n=>{ctx.expansion=n;return true};
+ ctx.activeMonsters = () => ctx.collection.filter(monster => !monster.reserved);
  vm.runInContext(script.slice(p,q),ctx);
  assert.equal(vm.runInContext("expeditionRoutes.length",ctx),7);
  assert.equal(vm.runInContext("expeditionRoutes[3].name",ctx),"Storm Expedition");
