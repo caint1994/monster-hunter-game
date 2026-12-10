@@ -165,6 +165,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.getElementById("testBanner").hidden=false;
     document.getElementById("backupCollectionButton").disabled=true;
     document.getElementById("restoreCollectionButton").disabled=true;
+    document.getElementById("exportRecoveryButton").disabled=true;
   }
 
     window.showSection = function(sectionId) {
@@ -186,6 +187,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (document.getElementById("researchSection")) sections.push("researchSection");
     if (document.getElementById("breedingSection")) sections.push("breedingSection");
     if (document.getElementById("trainingSection")) sections.push("trainingSection");
+    if (document.getElementById("settingsSection")) sections.push("settingsSection");
     document.querySelectorAll(".main-navigation button").forEach(button=>{const active=button.dataset.section===sectionId||(button.dataset.section==="moreSection"&&!["homeSection","scannerSection","collectionSection","battleSection"].includes(sectionId));button.setAttribute("aria-current",active?"page":"false");});
     sections.forEach(id => {
       document.getElementById(id).style.display =
@@ -4698,6 +4700,9 @@ restoreInput.addEventListener("change", async () => {
 
   if (!file) return;
 
+  const saveTarget = accountAutosave ? "your signed-in account save" : "your guest save on this device";
+  const syncNotice = accountAutosave ? " The restored progress will sync to the cloud." : "";
+
   try {
     const text = await file.text();
     const parsed=JSON.parse(text);
@@ -4751,11 +4756,20 @@ restoreInput.addEventListener("change", async () => {
     if(ex.research!==undefined&&(!strings(ex.research)||new Set(ex.research).size!==ex.research.length||ex.research.some(id=>!researchIDs.includes(id))))throw Error("Invalid research progress");
     if(ex.breeding!=null&&(!obj(ex.breeding)||typeof ex.breeding.id!=="string"||!/^BREED-\d+-\d+$/.test(ex.breeding.id)||(ex.breeding.geneticTrait!==undefined&&!["Fierce","Resilient","Gifted","Adaptable","Energetic","Mutated"].includes(ex.breeding.geneticTrait))||!nat(ex.breeding.baseline)||!ordinaryFamilies.some(f=>f.id===ex.breeding.family)||!["Common","Uncommon","Rare","Epic"].includes(ex.breeding.rarity)||!nat(ex.breeding.attack)||ex.breeding.attack<10||ex.breeding.attack>24||!nat(ex.breeding.defence)||ex.breeding.defence<10||ex.breeding.defence>24))throw Error("Invalid breeding egg");
     const owned=new Map(restoredCollection.map(m=>[m.barcode,m]));
-    if(ex.profile!==undefined&&(!obj(ex.profile)||typeof ex.profile.name!=="string"||!ex.profile.name.trim()||ex.profile.name.length>24||typeof ex.profile.favourite!=="string"||(ex.profile.favourite!==""&&!owned.has(ex.profile.favourite))))throw Error("Invalid hunter profile");
+    if (ex.profile !== undefined) {
+      const profile = ex.profile;
+      const setupDismissed = obj(profile) && profile.welcomeDismissed === true &&
+        Object.keys(profile).length === 1;
+      const namedProfile = obj(profile) && typeof profile.name === "string" && profile.name.trim() &&
+        profile.name.length <= 24 && typeof profile.favourite === "string" &&
+        (profile.favourite === "" || owned.has(profile.favourite));
+      if (!setupDismissed && !namedProfile) throw Error("Invalid hunter profile");
+    }
     if(ex.expedition!=null&&(!obj(ex.expedition)||!nat(ex.expedition.route)||ex.expedition.route>=expeditionRoutes.length||!nat(ex.expedition.baseline)||!owned.has(ex.expedition.barcode)))throw Error("Invalid expedition data");
     const equipped=Object.values(ex.equipped);
     if(new Set(equipped).size!==equipped.length||Object.entries(ex.equipped).some(([m,c])=>!owned.has(m)||!Object.hasOwn(ex.claims,c)||ex.claims[c].kind!=="equipment")||Object.entries(ex.skins).some(([m,c])=>!owned.has(m)||!Object.hasOwn(ex.claims,c)||ex.claims[c].kind!=="skin"||ex.claims[c].family!==owned.get(m).familyId))throw Error("Invalid equipment or cosmetic links");
-    if(!confirm("Restore full game progress? This replaces your current collection, inventory and progression."))return;
+    if (!confirm("Restore this backup? It will replace the collection, inventory and progress in " +
+      saveTarget + "." + syncNotice)) return;
     const previous=Object.fromEntries(fullSaveKeys.map(k=>[k,gameStorage.getItem(k)]));
     try{
       gameStorage.setItem("monsterFullSavePrevious",JSON.stringify(previous));
@@ -4770,7 +4784,7 @@ restoreInput.addEventListener("change", async () => {
   }
   const confirmed = confirm(
   "Restore " + restoredCollection.length +
-  " monsters? This will replace your current collection."
+  " monsters? This will replace the collection in " + saveTarget + "." + syncNotice
 );
 
 if (!confirmed) return;

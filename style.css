@@ -953,7 +953,6 @@ button.secondary {
   margin: 8px 0;
   text-align: left;
 }
-.inventory-panel .inventory-hint { font-size: 11px; color: #94a3b8; }
 #battleItemsButton {
   background: linear-gradient(135deg, #b45309, #92400e);
 }
@@ -1604,8 +1603,7 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 #collectionList .monster-card button{min-height:44px;margin-top:6px}
 #collectionList .monster-card button:first-of-type{background:#20384c}
 .collection-card-extras{margin-top:8px;font-size:11px;text-align:left;color:#a8bbcf}
-.collection-card-extras summary,.collection-save-tools summary{cursor:pointer;padding:8px 2px;color:#a8bbcf}
-.collection-save-tools{margin:8px 0}
+.collection-card-extras summary{cursor:pointer;padding:8px 2px;color:#a8bbcf}
 #collectionRoleFilter{min-height:40px;margin:6px 0 12px;max-width:100%}
 #collectionProfile{padding:16px;text-align:center;background:radial-gradient(ellipse at 50% 12%,#25465c,transparent 50%),#111e30;border-radius:16px;overflow-wrap:anywhere}
 #collectionProfile[hidden]{display:none!important}

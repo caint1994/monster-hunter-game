@@ -182,7 +182,7 @@ function restoreFixture(){
  data.monsterCollection=JSON.stringify([m]);data.coins="250";data.medals="[0,1]";data.region="2";
  data.expansion=JSON.stringify({claims:{g:{kind:"equipment",gear:"fang",tier:2}},equipped:{[m.barcode]:"g"},eggs:{},skins:{}});
  const storage=new Map([["coins","12"],["monsterCollection","[]"]]),alerts=[];let reloads=0,writes=0;
- const c=vm.createContext({testMode:false,restoreInput:{files:[]},fullSaveKeys:keys,bestiaryKey:"bestiary",inventoryKey:"inventory",rewardLedgerKey:"ledger",regionProgressKey:"region",bossMedalsKey:"medals",championshipKey:"championship",economyKey:"coins",missionKey:"missions",expansionKey:"expansion",families:[{id:"fire"}],rarityXP:{Common:100},itemIDs:["potion"],knownForms:new Set(),regions:[0,1,2,3],gearNames:{fang:"Power Fang"},expeditionRoutes:[{}],confirm:()=>true,alert:x=>alerts.push(x),location:{reload(){reloads++;}},gameStorage:{getItem:k=>storage.get(k)??null,setItem(k,v){writes++;storage.set(k,v);},removeItem:k=>storage.delete(k)}});
+ const c=vm.createContext({testMode:false,accountAutosave:null,restoreInput:{files:[]},fullSaveKeys:keys,bestiaryKey:"bestiary",inventoryKey:"inventory",rewardLedgerKey:"ledger",regionProgressKey:"region",bossMedalsKey:"medals",championshipKey:"championship",economyKey:"coins",missionKey:"missions",expansionKey:"expansion",families:[{id:"fire"}],rarityXP:{Common:100},itemIDs:["potion"],knownForms:new Set(),regions:[0,1,2,3],gearNames:{fang:"Power Fang"},expeditionRoutes:[{}],confirm:()=>true,alert:x=>alerts.push(x),location:{reload(){reloads++;}},gameStorage:{getItem:k=>storage.get(k)??null,setItem(k,v){writes++;storage.set(k,v);},removeItem:k=>storage.delete(k)}});
  const start=source.indexOf('restoreInput.addEventListener("change", async () => {'),end=source.indexOf("\n});",start);
  assert.ok(start>=0&&end>start);
  const restore=vm.runInContext("("+source.slice(start+'restoreInput.addEventListener("change", '.length,end+2)+")",c);
@@ -190,6 +190,15 @@ function restoreFixture(){
 }
 test("full backup restores supported versions and progression",async()=>{
  for(const version of [38,45]){const f=restoreFixture();await f.run(version);assert.equal(f.reloads(),1);assert.equal(f.storage.get("coins"),"250");assert.equal(f.storage.get("medals"),"[0,1]");assert.equal(f.storage.get("expansion"),f.data.expansion);}
+});
+test("full backup restores a dismissed hunter setup", async () => {
+ const fixture = restoreFixture();
+ const progress = JSON.parse(fixture.data.expansion);
+ progress.profile = {welcomeDismissed: true};
+ fixture.data.expansion = JSON.stringify(progress);
+ await fixture.run();
+ assert.equal(fixture.reloads(), 1);
+ assert.equal(fixture.storage.get("expansion"), fixture.data.expansion);
 });
 test("invalid backups are rejected before storage writes",async()=>{
  for(const corrupt of [
