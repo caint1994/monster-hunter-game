@@ -574,9 +574,28 @@
 <button type="button" disabled>Ranked Battle</button>
 <button type="button" disabled>Challenge a Friend</button>
 <button type="button" disabled>Join a Battle</button>
-<button type="button" disabled>Global Leaderboard</button>
+<button type="button" id="arenaLeaderboard">Global Leaderboard</button>
+<p id="arenaOnlineStatus" role="status" aria-live="polite"></p><ol id="arenaLeaders"></ol>
 <a href="account.html" style="color:inherit">Manage Seeker account</a>
 <form method="dialog"><button type="submit">Back to Battles</button></form>
 </div></dialog>
-</body>
+<script type="module">
+const button=document.getElementById('arenaLeaderboard');
+button.addEventListener('click',async()=>{
+ const status=document.getElementById('arenaOnlineStatus'), list=document.getElementById('arenaLeaders');
+ button.disabled=true; list.replaceChildren(); status.textContent='Connecting…';
+ try {
+ const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
+ const {connectCloud}=await import('./cloud-save.mjs?v=137.8.8');
+ const {client}=connectCloud(createClient);
+ const user=await client.auth.getUser();
+ if(user.error||!user.data.user?.email_confirmed_at){status.textContent='Sign in with a verified Seeker account first.';return;}
+ const {data,error}=await client.rpc('seeker_arena',{p_action:'read',p_arg:{}});
+ if(error)throw error;
+ status.textContent='Your rating: '+data.rating+(data.rank?' · Rank '+data.rank:' · Unranked');
+ for(const leader of (data.leaders||[])){const li=document.createElement('li');li.textContent=leader.name+' — '+leader.rating;list.append(li);}
+ if(!list.children.length){const li=document.createElement('li');li.textContent='No ranked results yet.';list.append(li);}
+ }catch{status.textContent='Arena unavailable. Please try again.';}finally{button.disabled=false;}
+});
+</script></body>
 </html>
