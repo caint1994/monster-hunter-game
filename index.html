@@ -140,6 +140,15 @@
   <p id="hunterClubSignIn" hidden><a href="account.html?clubs=1">Sign in to create or join a club</a></p>
   <div id="hunterClubPanel" class="inventory-card" hidden>
     <p id="hunterClubStatus" role="status"></p>
+    <section id="inviteGift" hidden>
+      <h3>Epic invite barcode</h3>
+      <p id="inviteGiftMessage" role="status"></p>
+      <div id="inviteGiftTicket" hidden>
+        <canvas id="inviteGiftBars" width="357" height="96" aria-label="Personal Epic reward barcode" style="max-width:100%;height:auto"></canvas>
+        <p id="inviteGiftNumber"></p>
+        <button id="scanInviteGift" type="button">Scan my reward barcode</button>
+      </div>
+    </section>
     <div id="hunterClubSetup" hidden>
       <label for="hunterClubAlias">Name shown to club members</label>
       <input id="hunterClubAlias" type="text" minlength="2" maxlength="24" required>
@@ -554,6 +563,6 @@
   </main>
 
   <script async src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="script.js?v=137.8.34"></script>
+<script src="script.js?v=137.8.35"></script>
 </body>
 </html>

@@ -12,6 +12,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   let accountAutosave = null;
   let accountHuntRequest = null;
   let accountClubRequest = null;
+  let requestInviteReward = null;
+  let inviteIssueChecked = false;
   let accountBossRequest = null;
   let readBossBadge = null;
   let registerAccountScan = null;
@@ -19,7 +21,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (!testMode && launchParams.get("account") === "1") {
     try {
       const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-      const {connectCloud, SAVE_KEYS} = await import("./cloud-save.mjs?v=137.8.16");
+      const {connectCloud, SAVE_KEYS} = await import("./cloud-save.mjs?v=137.8.35");
       const {accountStorage, seedAccount} = await import("./account-storage.mjs?v=137.8.8");
       const {autosave, openAccountSave} = await import("./cloud-autosave.mjs?v=137.8.8");
       const {client, transport} = connectCloud(createClient);
@@ -32,6 +34,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           accountEnded = true;
           accountHuntRequest = null;
           accountClubRequest = null;
+          requestInviteReward = null;
           accountBossRequest = null;
           readBossBadge = null;
           registerAccountScan = null;
@@ -58,6 +61,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       if (accountEnded) return;
       accountHuntRequest = barcode => transport.communityHunt(userId, barcode);
+      requestInviteReward = (action, value) => transport.inviteReward(userId, action, value);
       accountClubRequest = (action, value, name) => transport.hunterClub(userId, action, value, name);
       accountBossRequest = (action, move, attempt) => transport.clubBossHunt(userId, action, move, attempt);
       readBossBadge = () => transport.readClubBossBadge(userId);
@@ -211,7 +215,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function completeClubInvite() {
-    if (!pendingClubCode) return;
+    if (!pendingClubCode || !inviteIssueChecked) return;
     pendingClubCode = "";
     clubInvite.rememberAccountInvite("");
     launchParams.delete("invite");
@@ -234,10 +238,41 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     panel.hidden = false;
     try {
+      await refreshInviteReward();
       const clubs = await getHunterClubs();
       await clubs.refresh();
     } catch {
       document.getElementById("hunterClubStatus").textContent = "Seeker Clubs are unavailable. Open the page again to retry.";
+    }
+  }
+
+  async function refreshInviteReward() {
+    const box = document.getElementById("inviteGift");
+    const ticket = document.getElementById("inviteGiftTicket");
+    const message = document.getElementById("inviteGiftMessage");
+    try {
+      const reward = await requestInviteReward(pendingClubCode ? "issue" : "read", pendingClubCode);
+      if (pendingClubCode) inviteIssueChecked = true;
+      if (!reward || reward.redeemed || barcodeClaimed(reward.barcode)) {
+        box.hidden = true;
+        return;
+      }
+      const {drawInviteBarcode} = await import("./invite-barcode.mjs?v=137.8.35");
+      drawInviteBarcode(document.getElementById("inviteGiftBars"), reward.barcode);
+      document.getElementById("inviteGiftNumber").textContent = reward.barcode;
+      document.getElementById("scanInviteGift").onclick = () => {
+        window.showSection("scannerSection");
+        void processDailyScan(reward.barcode);
+      };
+      message.textContent = "Scan once to discover a random Epic Scanborn.";
+      ticket.hidden = false;
+      box.hidden = false;
+    } catch {
+      if (pendingClubCode) {
+        message.textContent = "Could not load your reward barcode. Reopen Seeker Clubs to retry.";
+        box.hidden = false;
+        ticket.hidden = true;
+      }
     }
   }
 
@@ -4354,6 +4389,46 @@ document.addEventListener("DOMContentLoaded", async () => {
       statusText.textContent = "Scan the starter barcode to discover your first Scanborn.";
       return;
     }
+    if (barcode.startsWith("029978")) {
+      if (!requestInviteReward) {
+        statusText.textContent = "Sign in to the Seeker account that received this reward barcode.";
+        return;
+      }
+      try {
+        const reward = await requestInviteReward("scan", barcode);
+        if (!reward) {
+          statusText.textContent = "This reward barcode does not belong to your account.";
+          return;
+        }
+        if (reward.redeemed || barcodeClaimed(barcode)) {
+          statusText.textContent = "You’ve already collected this invite reward.";
+          return;
+        }
+        if (!ordinaryFamilies.some(family => family.id === reward.family)) throw Error("Unknown reward family");
+        const monster = {barcode, familyId: reward.family, rarity: "Epic", level: 1, xp: 0,
+          attack: 10 + discoveryHash(barcode + "attack") % 15, defence: 10 + discoveryHash(barcode + "defence") % 15};
+        updateMonsterForm(monster);
+        if (!saveCollection([...collection, monster])) return;
+        collection.push(monster);
+        rememberBestiaryProgress();
+        renderCollection();
+        accountCheckpoint();
+        showScannerResult(true);
+        monsterPanel.replaceChildren(createArtwork(monster, true));
+        const title = document.createElement("h2");
+        title.textContent = monster.name;
+        const details = document.createElement("p");
+        details.textContent = "Epic • Level 1 • Added to your BornDex";
+        monsterPanel.append(title, details);
+        monsterPanel.style.display = "block";
+        barcodeNumber.textContent = barcode;
+        statusText.textContent = "Epic invite reward collected!";
+        discoveryReveal("Epic");
+      } catch {
+        statusText.textContent = "Could not check your invite reward. Reconnect and scan again.";
+      }
+      return;
+    }
     let allowed;
     try {
       if (registerAccountScan) {
@@ -6200,7 +6275,7 @@ if (pendingClubCode) {
   document.getElementById("seekerAccountLink").href = accountPage();
   const signIn = document.querySelector("#hunterClubSignIn a");
   signIn.href = accountPage();
-  signIn.textContent = "Sign in to continue to your club invite";
+  signIn.textContent = "Sign in for your club invite and Epic reward barcode";
   const invite = document.getElementById("hunterClubInvite");
   invite.value = pendingClubCode;
   const joinForm = document.getElementById("hunterClubJoinForm");
