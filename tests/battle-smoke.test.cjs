@@ -566,13 +566,11 @@ test("existing evolved monster unlocks prior stages without editing collection X
   assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, before);
 });
 
-test("training across level 10 permanently records the baby and teen forms", async () => {
+test("leveling up with a Training Crystal records the baby and teen forms", async () => {
   const atThreshold = { ...monster, level: 9, xp: 179 };
-  const app = createGame(JSON.stringify([atThreshold]));
-  app.browserWindow.showSection("collectionSection");
-  const train = app.el("collectionList").children[0].children.find(c =>
-    c.textContent === "TRAIN (+20 XP)");
-  await train.click();
+  const app = createGame(JSON.stringify([atThreshold]), "", null, null,
+    JSON.stringify({training: 1}));
+  await useTrainingCrystal(app);
   assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].level, 10);
   assert.deepEqual(JSON.parse(app.storage.get("monsterBestiary")),
     ["Emberfang", "Blazetail"]);
@@ -812,9 +810,7 @@ test("shield capsule reduces the next rival hit and is consumed", async () => {
   assert.equal(app.el("battleTurnText").textContent, "TURN 2");
 });
 
-test("training crystal grants exactly 60 XP and consumes one item", async () => {
-  const app = createGame(JSON.stringify([monster]), "", null, null,
-    JSON.stringify({training: 1}));
+async function useTrainingCrystal(app) {
   app.browserWindow.showSection("inventorySection");
   const crystal = app.el("inventoryList").children.find(card =>
     card.children.some(child => child.textContent === "TRAINING CRYSTAL"));
@@ -824,7 +820,23 @@ test("training crystal grants exactly 60 XP and consumes one item", async () => 
     child.textContent.includes("Emberfang"));
   assert.ok(target);
   await target.click();
+  return target;
+}
+
+test("training crystal grants 60 XP and consumes one item per use", async () => {
+  const app = createGame(JSON.stringify([{...monster, geneticTrait: "Fierce"}]), "", null, null,
+    JSON.stringify({training: 2}));
+  const target = await useTrainingCrystal(app);
+  await target.click();
   assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, 64);
+  assert.equal(JSON.parse(app.storage.get("monsterInventory")).training, 1);
+});
+
+test("a Gifted monster earns its extra XP from a consumed Training Crystal", async () => {
+  const app = createGame(JSON.stringify([{...monster, geneticTrait: "Gifted"}]), "", null, null,
+    JSON.stringify({training: 1}));
+  await useTrainingCrystal(app);
+  assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, 69);
   assert.equal(JSON.parse(app.storage.get("monsterInventory")).training, 0);
 });
 
@@ -1700,10 +1712,10 @@ test("V96 navigation markup retains all destinations and scanner reader",()=>{
  for(const id of ids){assert.equal((html.match(new RegExp('id="'+id+'"',"g"))||[]).length,1);assert.ok(html.includes('data-section="'+id+'"'));}
  assert.match(html,/class="scanner-viewport"><div id="reader"><\/div>/);
 });
-test("V96 collection retains training and expandable progression",()=>{
+test("collection shows details and progression without a free XP button",()=>{
  const app=createGame();const card=app.el("collectionList").children[0];
  assert.ok(card.children.some(x=>x.textContent==="VIEW DETAILS"));
- assert.ok(card.children.some(x=>x.textContent.startsWith("TRAIN")));
+ assert.ok(!card.children.some(x=>x.textContent.startsWith("TRAIN (+")));
  assert.ok(card.children.some(x=>x.className==="collection-card-extras"));
 });
 

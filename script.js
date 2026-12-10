@@ -827,7 +827,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     potion: { name: "HEALING POTION", emoji: "🧪", description: "Restore 30% HP in battle", battle: true },
     battery: { name: "SIGNAL BATTERY", emoji: "🔋", description: "Gain 35 Signal Charge in battle", battle: true },
     shield: { name: "SHIELD CAPSULE", emoji: "🛡️", description: "Reduce the next hit by 75% in battle", battle: true },
-    training: { name: "TRAINING CRYSTAL", emoji: "💎", description: "Give a monster +60 XP", battle: false },
+    training: { name: "TRAINING CRYSTAL", emoji: "💎", description: "Give a monster at least 60 XP", battle: false },
     crystal: { name: "RARE CRYSTAL", emoji: "🔮", description: "Upgrade scanned equipment at the crafting workshop", battle: false, material: true }
   };
   const itemIDs = Object.keys(itemCatalog);
@@ -1363,7 +1363,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   function geneticDisplay(m){
     const p=document.createElement("p"),trait=geneticTrait(m);
-    const descriptions={Fierce:"+5% attack",Resilient:"+5% defence",Gifted:"+5 manual training XP",Adaptable:"+3% attack and defence",Energetic:"+10 starting Signal",Mutated:"+5% attack and defence"};
+    const descriptions={Fierce:"+5% attack",Resilient:"+5% defence",Gifted:"+5 XP from Training Crystals",Adaptable:"+3% attack and defence",Energetic:"+10 starting Signal",Mutated:"+5% attack and defence"};
     p.textContent=trait?"🧬 "+trait+" • "+descriptions[trait]:"";p.hidden=!trait;return p;
   }
   function inheritedTrait(a,b,id){
@@ -1444,12 +1444,14 @@ document.addEventListener("DOMContentLoaded", async () => {
       relics:claims.filter(r=>r.kind==="fragment"||r.kind==="key").length,champion:championshipWins};
   }
   function researchPoints(){return new Set(Array.isArray(expansion.research)?expansion.research.filter(id=>researchIDs.includes(id)):[]).size*100;}
-  function researchTrainingXP(m){return (researchPoints()>=600?25:20)+(m&&geneticTrait(m)==="Gifted"?5:0);}
+  function trainingCrystalXP(monster) {
+    return 60 + (researchPoints() >= 600 ? 5 : 0) + (geneticTrait(monster) === "Gifted" ? 5 : 0);
+  }
   function researchTitle(){return researchPoints()>=1800?"Master Researcher":researchPoints()>=300?"Junior Scientist":"";}
   function renderResearchRewards(){
     const root=document.getElementById("researchRewards");if(!root)return;root.replaceChildren();
     const card=document.createElement("article");card.className="inventory-card";const heading=document.createElement("h3");heading.textContent="TECHNOLOGY UNLOCKS";card.append(heading);
-    for(const [cost,label] of [[300,"Junior Scientist profile title"],[600,"Advanced Training: +25 XP per manual training"],[1200,"Scanner Intelligence: discovery category readout"],[1800,"Master Researcher profile title"]]){const p=document.createElement("p");p.textContent=(researchPoints()>=cost?"✓ UNLOCKED":"🔒 "+cost+" RP")+" • "+label;card.append(p);}root.append(card);
+    for(const [cost,label] of [[300,"Junior Scientist profile title"],[600,"Advanced Training: +5 XP per Training Crystal"],[1200,"Scanner Intelligence: discovery category readout"],[1800,"Master Researcher profile title"]]){const p=document.createElement("p");p.textContent=(researchPoints()>=cost?"✓ UNLOCKED":"🔒 "+cost+" RP")+" • "+label;card.append(p);}root.append(card);
   }
   function renderResearch(){
     const root=document.getElementById("researchList"),status=document.getElementById("researchStatus");
@@ -1831,20 +1833,22 @@ document.addEventListener("DOMContentLoaded", async () => {
     const chooser = document.getElementById("trainingTarget");
     chooser.replaceChildren();
     const heading = document.createElement("p");
-    heading.textContent = "Choose a monster to receive +60 XP";
+    heading.textContent = "Choose a monster to use a Training Crystal";
     chooser.appendChild(heading);
     collection.filter(m => m.level < 100).forEach(monster => {
       const button = document.createElement("button");
-      button.textContent = monster.name + " • LEVEL " + monster.level;
+      const xp = trainingCrystalXP(monster);
+      button.textContent = monster.name + " • LEVEL " + monster.level + " • +" + xp + " XP";
       button.addEventListener("click", () => {
         if (!useInventoryItem("training")) {
           inventoryStatus.textContent = "Unable to save item use. Try again.";
           return;
         }
-        addXP(monster, 60);
+        button.disabled = true;
+        addXP(monster, xp);
         chooser.hidden = true;
         renderInventory();
-        inventoryStatus.textContent = monster.name + " received +60 XP!";
+        inventoryStatus.textContent = monster.name + " received +" + xp + " XP!";
       });
       chooser.appendChild(button);
     });
@@ -2912,21 +2916,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         showMonsterDetails(monster);
       });
 
-      const trainButton = document.createElement("button");
-      trainButton.textContent = monster.level >= 100
-        ? "MAX LEVEL"
-        : "TRAIN (+"+researchTrainingXP(monster)+" XP)";
-      trainButton.disabled = monster.level >= 100;
-
-      trainButton.addEventListener("click", () => {
-        const xp=researchTrainingXP(monster);
-        addXP(monster, xp);
-        statusText.textContent = `${monster.name} received ${xp} XP!`;
-      });
-
       card.append(
         name, prestigeDisplay(monster), art, identity, rarity, level, stage,
-        progress, xpText, stats, monsterQuestSummary(monster), viewButton, trainButton
+        progress, xpText, stats, monsterQuestSummary(monster), viewButton
       );
 
       if (monster.abilityUnlocked) {
