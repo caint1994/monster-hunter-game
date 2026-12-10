@@ -1752,12 +1752,37 @@ html {
   letter-spacing: .025em;
 }
 
+.scanborn-brand {
+  width: clamp(132px, 46vw, 275px);
+  max-width: 100%;
+}
+
+.scanborn-brand img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.scanborn-brand .brand-tagline {
+  margin: 4px 0 0;
+  color: #67e8f9;
+  font-size: .8125rem;
+  letter-spacing: .05em;
+}
+
 .hunter-header-actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px 12px;
   font-size: 12px;
+}
+
+@media (max-width: 350px) {
+  .hunter-header-bar,
+  .hunter-header-actions {
+    column-gap: 6px;
+  }
 }
 
 .hunter-header-actions a {
