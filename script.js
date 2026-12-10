@@ -1565,10 +1565,21 @@ document.addEventListener("DOMContentLoaded", async () => {
     const roll=discoveryHash(String(m.barcode)+"|genetics")%100;
     return roll<2?"Mutated":traits[Math.floor((roll-2)/20)];
   }
-  function geneticDisplay(m){
-    const p=document.createElement("p"),trait=geneticTrait(m);
-    const descriptions={Fierce:"+5% attack",Resilient:"+5% defence",Gifted:"+5 XP from Training Crystals",Adaptable:"+3% attack and defence",Energetic:"+10 starting Signal",Mutated:"+5% attack and defence"};
-    p.textContent=trait?"🧬 "+trait+" • "+descriptions[trait]:"";p.hidden=!trait;return p;
+  function geneticTraitLabel(monster) {
+    const trait = geneticTrait(monster);
+    const descriptions = {
+      Fierce: "+5% attack", Resilient: "+5% defence", Gifted: "+5 XP from Training Crystals",
+      Adaptable: "+3% attack and defence", Energetic: "+10 starting Signal", Mutated: "+5% attack and defence"
+    };
+    return trait ? trait + " • " + descriptions[trait] : "";
+  }
+
+  function geneticDisplay(monster) {
+    const label = geneticTraitLabel(monster);
+    const text = document.createElement("p");
+    text.textContent = label ? "🧬 " + label : "";
+    text.hidden = !label;
+    return text;
   }
   function inheritedTrait(a,b,id){
     const roll=discoveryHash(id+"|inheritance")%100;
@@ -2467,7 +2478,106 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     return panel;
   }
-  function showMonsterDetails(monster) {
+  function duplicateMonsterComparison(monster) {
+    const matches = collection.filter(other =>
+      other.barcode !== monster.barcode && other.familyId === monster.familyId);
+    if (!matches.length) return null;
+
+    const details = document.createElement("details");
+    details.className = "monster-duplicate-comparison";
+    const summary = document.createElement("summary");
+    summary.textContent = "Compare duplicates";
+    details.append(summary);
+
+    const label = document.createElement("label");
+    label.textContent = "Compare with ";
+    const select = document.createElement("select");
+    for (const match of matches) {
+      const option = document.createElement("option");
+      option.value = match.barcode;
+      option.textContent = (match.nickname || match.name) + " • Level " + match.level +
+        " • " + match.rarity + " • " + match.barcode;
+      select.append(option);
+    }
+    select.value = matches[0].barcode;
+    label.append(select);
+    label.hidden = matches.length === 1;
+    details.append(label);
+
+    const table = document.createElement("table");
+    table.setAttribute("aria-label", "Side-by-side comparison of monsters in the same evolution family");
+    details.append(table);
+
+    function renderComparison() {
+      const match = matches.find(candidate => candidate.barcode === select.value);
+      if (!match) return;
+      const head = document.createElement("thead");
+      const heading = document.createElement("tr");
+      const metric = document.createElement("th");
+      metric.scope = "col";
+      metric.textContent = "Attribute";
+      heading.append(metric);
+      for (const candidate of [monster, match]) {
+        const cell = document.createElement("th");
+        cell.scope = "col";
+        cell.textContent = candidate.nickname ? candidate.nickname + " (" + candidate.name + ")" : candidate.name;
+        const barcode = document.createElement("small");
+        barcode.textContent = candidate.barcode;
+        cell.append(barcode);
+        heading.append(cell);
+      }
+      head.append(heading);
+      const body = document.createElement("tbody");
+      for (const [name, value] of [
+        ["Level", candidate => String(candidate.level)],
+        ["Rarity", candidate => candidate.rarity],
+        ["Genetic trait", candidate => geneticTraitLabel(candidate) || "None"],
+        ["Status", candidate => (candidate.reserved ? "Reserve" : "Active") +
+          (candidate.barcode === expansion.profile?.favourite ? " • Favourite" : "")]
+      ]) {
+        const row = document.createElement("tr");
+        const key = document.createElement("th");
+        key.scope = "row";
+        key.textContent = name;
+        row.append(key);
+        for (const candidate of [monster, match]) {
+          const cell = document.createElement("td");
+          cell.textContent = value(candidate);
+          row.append(cell);
+        }
+        body.append(row);
+      }
+
+      const actions = document.createElement("tr");
+      const actionLabel = document.createElement("th");
+      actionLabel.scope = "row";
+      actionLabel.textContent = "Actions";
+      actions.append(actionLabel);
+      for (const [candidate, other] of [[monster, match], [match, monster]]) {
+        const cell = document.createElement("td");
+        const review = document.createElement("button");
+        review.type = "button";
+        review.textContent = candidate.reserved ? "Review Reserve options" : "Move to Reserve";
+        review.setAttribute("aria-label", review.textContent + " for " +
+          (candidate.nickname || candidate.name) + " (" + candidate.barcode + ")");
+        review.disabled = !candidate.reserved && (!collectionWritable || monsterBusy(candidate));
+        review.onclick = () => {
+          if (candidate.reserved) showMonsterDetails(candidate, other.barcode);
+          else moveMonsterToReserve(candidate, other.barcode);
+        };
+        cell.append(review);
+        actions.append(cell);
+      }
+      body.append(actions);
+      table.replaceChildren(head, body);
+    }
+
+    select.onchange = renderComparison;
+    renderComparison();
+    return details;
+  }
+
+  function showMonsterDetails(monster, preferredRecipient) {
     updateMonsterForm(monster);
     const profile = document.getElementById("collectionProfile");
     profile.hidden = false;
@@ -2540,7 +2650,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     const saveName=document.createElement("button");saveName.textContent="SAVE NICKNAME";
     saveName.onclick=()=>{const before=monster.nickname;monster.nickname=nickname.value.trim().slice(0,20);if(!saveCollection()){if(before===undefined)delete monster.nickname;else monster.nickname=before;alert("Nickname could not be saved.");return;}renderCollection();showMonsterDetails(monster);};
     profile.insertBefore(nickname,closeButton);profile.insertBefore(saveName,closeButton);
-    profile.insertBefore(monsterReserveControls(monster), statPanel);
+    const comparison = duplicateMonsterComparison(monster);
+    if (comparison) profile.insertBefore(comparison, statPanel);
+    profile.insertBefore(monsterReserveControls(monster, preferredRecipient), statPanel);
     profile.scrollIntoView({block:"start",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
   }
 
@@ -3240,7 +3352,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     renderCollection();
   }
 
-  function moveMonsterToReserve(monster) {
+  function moveMonsterToReserve(monster, preferredRecipient) {
     if (!collection.includes(monster) || monsterBusy(monster)) return;
     const reserved = !monster.reserved;
     const next = collection.map(owned => owned === monster ? {...owned, reserved} : owned);
@@ -3251,9 +3363,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     monster.reserved = reserved;
     showReserveTab(reserved);
     reserveNotice((monster.nickname || monster.name) + (reserved ? " moved to the Reserve." : " returned to your active collection."));
+    if (reserved && preferredRecipient) showMonsterDetails(monster, preferredRecipient);
   }
 
-  function monsterReserveControls(monster) {
+  function monsterReserveControls(monster, preferredRecipient) {
     const panel = document.createElement("section");
     panel.className = "monster-reserve-controls";
     const move = document.createElement("button");
@@ -3289,7 +3402,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       option.textContent = (target.nickname || target.name) + " • Level " + target.level + " • " + target.rarity + " • " + target.barcode;
       select.append(option);
     }
-    select.value = candidates.find(target => target.barcode === expansion.profile?.favourite)?.barcode ?? candidates[0].barcode;
+    select.value = candidates.find(target => target.barcode === preferredRecipient)?.barcode ??
+      candidates.find(target => target.barcode === expansion.profile?.favourite)?.barcode ?? candidates[0].barcode;
     label.append(select);
     const preview = document.createElement("p");
     preview.setAttribute("role", "status");

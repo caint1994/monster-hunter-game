@@ -912,6 +912,48 @@ async function openFirstMonster(app) {
   return app.el("collectionProfile");
 }
 
+test("duplicate comparison shows both monsters and can switch between owned members of the same family", async () => {
+  const keeper = {...monster, nickname:"Keeper", geneticTrait:"Resilient"};
+  const spare = {...monster, barcode:"5012340000133", nickname:"Spare", geneticTrait:"Gifted", rarity:"Rare", level:10, reserved:true};
+  const other = {...monster, barcode:"9900000000011", nickname:"Other", geneticTrait:"Mutated", reserved:true};
+  const unrelated = {...monster, barcode:"9900000000097", familyId:"ice", nickname:"Unrelated", reserved:true};
+  const app = reserveFixture([keeper, spare, other, unrelated]);
+  const before = app.storage.get("monsterCollection");
+  const detail = await openFirstMonster(app);
+  const comparison = detail.children.find(node => node.className === "monster-duplicate-comparison");
+  const chooser = comparison.children[1].children[0];
+  const table = comparison.children[2];
+  assert.deepEqual(chooser.children.map(option => option.value), [spare.barcode, other.barcode]);
+  assert.deepEqual(table.children[1].children.slice(0,3).map(row => row.children.map(cell => cell.textContent)), [
+    ["Level", "9", "10"],
+    ["Rarity", "Common", "Rare"],
+    ["Genetic trait", "Resilient • +5% defence", "Gifted • +5 XP from Training Crystals"]
+  ]);
+  chooser.value = other.barcode;
+  chooser.onchange();
+  assert.ok(findText(table, "Mutated • +5% attack and defence"));
+  assert.equal(app.storage.get("monsterCollection"), before);
+});
+
+test("choosing a duplicate from the comparison opens a transfer preview for the other monster", async () => {
+  const keeper = {...monster, nickname:"Keeper"};
+  const spare = {...monster, barcode:"5012340000133", nickname:"Spare", level:4};
+  const favorite = {...monster, barcode:"9900000000011", nickname:"Favourite", familyId:"ice"};
+  const app = reserveFixture([keeper, spare, favorite], {
+    confirm: () => assert.fail("Moving to the Reserve must not transfer XP."),
+    expansion:{claims:{},equipped:{},eggs:{},skins:{},profile:{name:"River",favourite:favorite.barcode}}
+  });
+  app.el("collectionSort").value = "original";
+  await app.el("activeMonstersButton").click();
+  const detail = await openFirstMonster(app);
+  const comparison = detail.children.find(node => node.className === "monster-duplicate-comparison");
+  const actions = comparison.children[2].children[1].children.at(-1).children;
+  await actions[2].children[0].click();
+  assert.ok(findText(detail, "+16 XP • Keeper"));
+  assert.equal(savedMonsters(app).find(monster => monster.barcode === spare.barcode).reserved, true);
+  assert.equal(savedMonsters(app).find(monster => monster.barcode === keeper.barcode).xp, keeper.xp);
+  assert.ok(!savedMonsters(app).some(monster => monster.donated));
+});
 test("reserve persists through reload, hides monsters from squad selection and can be reversed", async () => {
   const app = reserveFixture([monster]);
   const active = await openFirstMonster(app);
