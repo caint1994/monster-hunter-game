@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8"><meta name="theme-color" content="#080e1b">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Monster Hunter</title>
+  <title>Scanborn</title>
   <link rel="stylesheet" href="style.css?v=137.8.23">
 <style>
 .adventure-regions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -45,6 +45,7 @@
 .monster-duplicate-comparison button{scroll-margin-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 #trainingTarget label{display:grid;gap:5px;margin:8px 0;text-align:left}
 #trainingTarget select{width:100%;min-height:44px;font-size:16px}
+.brand-tagline{color:#34e7dc;letter-spacing:.08em;font-size:.85rem;margin:4px 0 0}
 </style>
 </head>
 <body>
@@ -52,7 +53,7 @@
 
     <header class="game-header">
       <div class="hunter-header-bar">
-        <h1>Monster Hunter</h1>
+        <h1>Scanborn</h1><p class="brand-tagline">Discover the unseen.</p>
         <div class="hunter-header-actions">
           <strong class="hunter-balance">0 HC</strong>
           <a href="account.html">Hunter Account</a>
@@ -85,8 +86,8 @@
     <button class="home-scan" type="button" onclick="showSection('scannerSection')">Open scanner</button>
   </div>
   <nav class="home-actions" aria-label="Game shortcuts">
-    <button type="button" onclick="openMonsterReserve()">Monster Reserve</button>
-    <button type="button" onclick="showSection('hunterClubsSection')">Hunter Clubs</button>
+    <button type="button" onclick="openMonsterReserve()">Sanctuary</button>
+    <button type="button" onclick="showSection('hunterClubsSection')">Seeker Clubs</button>
     <button type="button" onclick="showSection('adventureSection')">Adventure</button>
     <button type="button" onclick="showSection('missionsSection')">Missions</button>
   </nav>
@@ -98,7 +99,7 @@
     <section aria-labelledby="menuMonsterTools">
       <h3 id="menuMonsterTools">Monsters &amp; gear</h3>
       <div class="main-navigation secondary-navigation">
-        <button type="button" onclick="openMonsterReserve()">Reserve</button>
+        <button type="button" onclick="openMonsterReserve()">Sanctuary</button>
         <button type="button" data-section="bestiarySection" onclick="showSection('bestiarySection')">Bestiary</button>
         <button type="button" data-section="trainingSection" onclick="showSection('trainingSection')">Training Centre</button>
         <button type="button" data-section="breedingSection" onclick="showSection('breedingSection')">Breeding Centre</button>
@@ -111,18 +112,18 @@
       <div class="main-navigation secondary-navigation">
         <button type="button" data-section="adventureSection" onclick="showSection('adventureSection')">Adventure map</button>
         <button type="button" data-section="missionsSection" onclick="showSection('missionsSection')">Missions</button>
-        <button type="button" data-section="researchSection" onclick="showSection('researchSection')">Research Lab</button>
+        <button type="button" data-section="researchSection" onclick="showSection('researchSection')">Genesis Lab</button>
       </div>
     </section>
     <section aria-labelledby="menuCommunity">
       <h3 id="menuCommunity">Community</h3>
       <div class="main-navigation secondary-navigation">
-        <button type="button" data-section="hunterClubsSection" onclick="showSection('hunterClubsSection')">Hunter Clubs</button>
+        <button type="button" data-section="hunterClubsSection" onclick="showSection('hunterClubsSection')">Seeker Clubs</button>
         <button type="button" data-section="communityHuntSection" onclick="showSection('communityHuntSection')">Community Hunt</button>
       </div>
     </section>
     <section aria-labelledby="menuHunter">
-      <h3 id="menuHunter">Hunter</h3>
+      <h3 id="menuHunter">Seeker</h3>
       <div class="main-navigation secondary-navigation">
         <button type="button" data-section="profileSection" onclick="showSection('profileSection')">Hunter Profile</button>
         <button type="button" data-section="settingsSection" onclick="showSection('settingsSection')">Settings</button>
@@ -132,7 +133,7 @@
 </section>
 
 <section id="hunterClubsSection" class="scanner-panel" style="display:none" aria-labelledby="hunterClubsHeading">
-  <h2 id="hunterClubsHeading">Hunter Clubs</h2>
+  <h2 id="hunterClubsHeading">Seeker Clubs</h2>
   <p id="hunterClubSignIn" hidden><a href="account.html?clubs=1">Sign in to create or join a club</a></p>
   <div id="hunterClubPanel" class="inventory-card" hidden>
     <p id="hunterClubStatus" role="status"></p>
@@ -250,7 +251,7 @@
   <p id="firstHuntStatus" role="status"></p>
 </section>
 <section id="scannerSection" class="scanner-panel" style="display:none">
-  <h2>Scanner</h2>
+  <h2>Rift Scanner</h2>
   <div id="firstHuntCameraGuide" hidden>
     <p>Scan the starter barcode from another screen or upload a picture of it.</p>
     <button id="firstHuntBack" class="secondary" type="button">Back to starter barcode</button>
@@ -279,7 +280,7 @@
 
 <section id="collectionSection" class="collection-panel">
   <div class="collection-heading">
-    <h2>My monsters</h2>
+    <h2>BornDex</h2>
     <div class="collection-total">
       <strong id="collectionCount">0</strong>
       <span>Collected</span>
@@ -287,7 +288,7 @@
   </div>
   <div class="main-navigation secondary-navigation collection-view" role="group" aria-label="Collection view">
     <button id="activeMonstersButton" type="button" aria-pressed="true">Active monsters</button>
-    <button id="reserveMonstersButton" type="button" aria-pressed="false">Reserve (0)</button>
+    <button id="reserveMonstersButton" type="button" aria-pressed="false">Sanctuary (0)</button>
   </div>
   <p id="monsterReserveStatus" role="status"></p>
   <details class="collection-foldout">
@@ -317,7 +318,7 @@
 
 <section id="bestiarySection" class="bestiary-panel" style="display: none;">
   <p class="eyebrow">MONSTER DISCOVERY DATABASE</p>
-  <h2>MONSTER BESTIARY</h2>
+  <h2>BORNDEX BESTIARY</h2>
   <p class="bestiary-intro">Explore 20 elemental families and unlock all 60 monster forms. Scan new barcodes to find baby monsters, then level them up to reveal their evolved forms. Every discovery stays recorded.</p>
 
   <div class="bestiary-overview">
@@ -361,8 +362,8 @@
 <p>Earn coins from new monster collections, claimed loot and battle victories. No real-money purchases.</p>
 </section>
 <section id="breedingSection" class="inventory-panel" style="display:none"><h2>MONSTER BREEDING CENTRE</h2><p>Pair two non-mythical adult monsters of the same battle type. Discover 25 new barcodes to incubate their egg.</p><div id="breedingList"></div></section>
-<section id="researchSection" class="inventory-panel" style="display:none"><p class="eyebrow">HUNTER SCIENCE DIVISION</p><h2>RESEARCH LABORATORY</h2><p>Complete research milestones to earn permanent research points and ranks. Existing discoveries count.</p><p id="researchStatus" role="status"></p><div id="researchRewards"></div><div id="researchList" class="adventure-regions"></div></section>
-<section id="profileSection" class="inventory-panel" style="display:none"><p class="eyebrow">YOUR HUNTER IDENTITY</p><h2>HUNTER PROFILE</h2><div id="hunterProfileList"></div></section>
+<section id="researchSection" class="inventory-panel" style="display:none"><p class="eyebrow">HUNTER SCIENCE DIVISION</p><h2>GENESIS LAB</h2><p>Complete research milestones to earn permanent research points and ranks. Existing discoveries count.</p><p id="researchStatus" role="status"></p><div id="researchRewards"></div><div id="researchList" class="adventure-regions"></div></section>
+<section id="profileSection" class="inventory-panel" style="display:none"><p class="eyebrow">YOUR HUNTER IDENTITY</p><h2>SEEKER PROFILE</h2><div id="hunterProfileList"></div></section>
 <section id="missionsSection" class="inventory-panel" style="display:none"><p class="eyebrow">HUNTER OBJECTIVES</p><h2>MISSIONS &amp; ACHIEVEMENTS</h2><p>🪙 <strong class="hunter-balance">0 HC</strong></p><p id="missionsStatus" aria-live="polite"></p><div id="missionsList" class="inventory-grid"></div></section>
 <section id="battleSection" class="battle-panel" style="display: none;">
   <h2>MONSTER BATTLES</h2>
