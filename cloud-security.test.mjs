@@ -91,6 +91,19 @@ test("boss badge history reads only under the verified account", async () => {
  assert.equal(await transport.readClubBossBadge(userId), 2);
  await assert.rejects(transport.readClubBossBadge("other"), /Verified account/);
 });
+test("daily barcode registration is scoped to a verified account and scan request", async () => {
+ const client = {auth: auth({id: userId, email_confirmed_at: "yes"})};
+ const transport = cloudTransport(client, token => {
+  assert.equal(token, "verified-token");
+  return {rpc: async (name, args) => {
+   assert.equal(name, "register_daily_barcode_scan");
+   assert.deepEqual(args, {p_barcode: "5012340000133", p_request_id: "scan-request"});
+   return {data: false};
+  }};
+ });
+ assert.equal(await transport.registerDailyScan(userId, "5012340000133", "scan-request"), false);
+ await assert.rejects(transport.registerDailyScan("other", "5012340000133", "scan-request"), /Verified account/);
+});
 test("stopped upload cannot start a write after verifying a session", async () => {
  const client = {auth: auth({id: userId, email_confirmed_at: "yes"})};
  const transport = cloudTransport(client, () => ({rpc: () => assert.fail("Write started")}));

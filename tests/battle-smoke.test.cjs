@@ -118,6 +118,9 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
       this.callback = callback;
       this.started = true;
     }
+    async scanFileV2(file) {
+      return {decodedText: file.code, result: {format: {formatName: file.format}}};
+    }
     getRunningTrackCapabilities() { return {}; }
     async applyVideoConstraints() {}
     async stop() { this.stopped = true; }
@@ -684,6 +687,19 @@ async function scanFixture(app, code) {
   await app.el("startButton").click();
   await app.scanners.at(-1).callback(code);
 }
+const dailyScanKey = "monsterHunterDailyScans";
+
+function simulatePreviousScanDay(app) {
+  const daily = JSON.parse(app.storage.get(dailyScanKey));
+  app.storage.set(dailyScanKey, JSON.stringify({...daily, day: "2000-01-01"}));
+}
+
+async function scanPhotoFixture(app, code, format) {
+  const input = app.el("barcodePhoto");
+  input.files = [{code, format}];
+  for (const callback of input.listeners.change || []) await callback();
+}
+
 async function claimFixture(app) {
   const claim = app.el("monsterPanel").children.find(x =>
     x.textContent === "CLAIM REWARD");
@@ -715,10 +731,40 @@ test("scan loot must be claimed once and repeat scans cannot re-roll or farm it"
   assert.deepEqual(JSON.parse(app.storage.get("monsterRewardBarcodes")),
     ["9900000000097"]);
   await scanFixture(app, "9900000000097");
+  assert.match(app.el("status").textContent, /already scanned this barcode today/);
+  simulatePreviousScanDay(app);
+  await scanFixture(app, "9900000000097");
   assert.equal(app.el("monsterPanel").children[0].textContent, "BARCODE ALREADY CLAIMED");
   assert.equal(JSON.parse(app.storage.get("monsterInventory")).battery, 1);
 });
 
+test("owned monster earns scan XP at most once per UTC day, including across reload", async () => {
+  const app = createGame();
+  await scanFixture(app, barcode);
+  const firstXP = JSON.parse(app.storage.get("monsterCollection"))[0].xp;
+  assert.ok(firstXP > monster.xp);
+
+  const reopened = createGame(app.storage.get("monsterCollection"));
+  reopened.storage.set(dailyScanKey, app.storage.get(dailyScanKey));
+  await scanFixture(reopened, barcode);
+  assert.match(reopened.el("status").textContent, /already scanned this barcode today/);
+  assert.equal(JSON.parse(reopened.storage.get("monsterCollection"))[0].xp, firstXP);
+
+  simulatePreviousScanDay(reopened);
+  await scanFixture(reopened, barcode);
+  assert.ok(JSON.parse(reopened.storage.get("monsterCollection"))[0].xp > firstXP);
+});
+
+test("camera and photo scans share the daily limit across normalized barcode formats", async () => {
+  const app = createGame("[]");
+  await scanPhotoFixture(app, "036000291452", "UPC_A");
+  assert.equal(app.el("barcodeNumber").textContent, "0036000291452");
+  await scanFixture(app, "0036000291452");
+  assert.match(app.el("status").textContent, /already scanned this barcode today/);
+  assert.deepEqual(JSON.parse(app.storage.get(dailyScanKey)).codes, ["0036000291452"]);
+  await scanFixture(app, "9900000000011");
+  assert.equal(app.el("monsterPanel").children[0].textContent, "MONSTER DISCOVERED");
+});
 test("each usable item type can be discovered and stays in inventory", async () => {
   const cases = [
     ["9900000000851", "potion"],
@@ -745,6 +791,7 @@ test("mystery eggs are claimed once without rerolling", async () => {
   assert.ok(claim);await claim.click();
   const saved=JSON.parse(app.storage.get("monsterDiscoveryExpansion"));
   assert.equal(saved.claims[code].kind,"egg");
+  simulatePreviousScanDay(app);
   await scanFixture(app,code);
   assert.equal(app.el("monsterPanel").children[0].textContent,"BARCODE ALREADY CLAIMED");
 });
@@ -1315,6 +1362,7 @@ test("repeated wild barcode cannot be fought twice for additional XP", async () 
   const app=createGame();
   await scanFixture(app,"9900000000004");
   await app.el("monsterPanel").children.find(x=>x.textContent==="⚔️ BATTLE WILD MONSTER").click();
+  simulatePreviousScanDay(app);
   await scanFixture(app,"9900000000004");
   assert.equal(app.el("monsterPanel").children[0].textContent,"BARCODE ALREADY CLAIMED");
   assert.deepEqual(JSON.parse(app.storage.get("monsterRewardBarcodes")),["9900000000004"]);

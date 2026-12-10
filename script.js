@@ -8,11 +8,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   let accountClubRequest = null;
   let accountBossRequest = null;
   let readBossBadge = null;
+  let registerAccountScan = null;
   let scheduleAccountSave = null;
   if (!testMode && new URLSearchParams(location.search).get("account") === "1") {
     try {
       const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-      const {connectCloud, SAVE_KEYS} = await import("./cloud-save.mjs?v=137.8.14");
+      const {connectCloud, SAVE_KEYS} = await import("./cloud-save.mjs?v=137.8.16");
       const {accountStorage, seedAccount} = await import("./account-storage.mjs?v=137.8.8");
       const {autosave, openAccountSave} = await import("./cloud-autosave.mjs?v=137.8.8");
       const {client, transport} = connectCloud(createClient);
@@ -27,6 +28,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           accountClubRequest = null;
           accountBossRequest = null;
           readBossBadge = null;
+          registerAccountScan = null;
           accountAutosave?.stop();
           location.replace("account.html");
         }
@@ -53,6 +55,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       accountClubRequest = (action, value, name) => transport.hunterClub(userId, action, value, name);
       accountBossRequest = (action, move, attempt) => transport.clubBossHunt(userId, action, move, attempt);
       readBossBadge = () => transport.readClubBossBadge(userId);
+      registerAccountScan = (barcode, requestId) => transport.registerDailyScan(userId, barcode, requestId);
       const panel = document.getElementById("accountSync");
       const banner = document.getElementById("accountSyncStatus");
       const useCloud = document.getElementById("useCloudSave");
@@ -3332,6 +3335,45 @@ document.addEventListener("DOMContentLoaded", async () => {
     if((10-sum%10)%10!==Number(code.at(-1)))return null;
     return code.padStart(13,"0");
   }
+  const dailyScanKey = "monsterHunterDailyScans";
+  const pendingAccountScans = new Map();
+
+  function registerGuestScan(barcode) {
+    const today = new Date().toISOString().slice(0, 10);
+    const previous = JSON.parse(gameStorage.getItem(dailyScanKey) ?? "null");
+    const codes = previous?.day === today ? previous.codes : [];
+    if (codes.includes(barcode)) return false;
+    gameStorage.setItem(dailyScanKey, JSON.stringify({day: today, codes: [...codes, barcode]}));
+    return true;
+  }
+
+  async function processDailyScan(barcode) {
+    let allowed;
+    try {
+      if (registerAccountScan) {
+        statusText.textContent = "Checking today’s scans…";
+        const requestId = pendingAccountScans.get(barcode) ?? crypto.randomUUID();
+        pendingAccountScans.set(barcode, requestId);
+        allowed = await registerAccountScan(barcode, requestId);
+        pendingAccountScans.delete(barcode);
+      } else {
+        allowed = await (navigator.locks && !testMode
+          ? navigator.locks.request(dailyScanKey, () => registerGuestScan(barcode))
+          : registerGuestScan(barcode));
+      }
+    } catch {
+      statusText.textContent = registerAccountScan
+        ? "Could not check today’s scans. Reconnect and scan this barcode again."
+        : "Could not save today’s scans on this device. Check browser storage and try again.";
+      return;
+    }
+    if (!allowed) {
+      statusText.textContent = "You’ve already scanned this barcode today. Try again after 00:00 UTC.";
+      return;
+    }
+    discoverMonster(barcode);
+  }
+
   function makeScanner(){
     return new Html5Qrcode("reader",{formatsToSupport:[Html5QrcodeSupportedFormats.EAN_13,Html5QrcodeSupportedFormats.EAN_8,Html5QrcodeSupportedFormats.UPC_A,Html5QrcodeSupportedFormats.UPC_E],useBarCodeDetectorIfSupported:true});
   }
@@ -3361,7 +3403,16 @@ document.addEventListener("DOMContentLoaded", async () => {
         if(accepted||scanner!==active||scannerBusy)return;
         const code=decodedBarcode(text,result);
         if(!code){statusText.textContent="Barcode detected but checksum or format is invalid. Try again.";return;}
-        accepted=true;await stopScanner(true);discoverMonster(code);
+        accepted = true;
+        await stopScanner(true);
+        scannerBusy = true;
+        scannerControls();
+        try {
+          await processDailyScan(code);
+        } finally {
+          scannerBusy = false;
+          scannerControls();
+        }
       };
       await active.start({facingMode:"environment"},config,onScan,()=>{});
       scannerBusy=false;
@@ -3404,7 +3455,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const result=await decoder.scanFileV2(file,true);
       const code=decodedBarcode(result.decodedText,result);
       if(!code)throw Error("Invalid or unsupported barcode");
-      discoverMonster(code);
+      await processDailyScan(code);
     }catch(e){statusText.textContent="No valid barcode found. Try a sharp, well-lit close-up.";}
     finally{if(decoder){try{await decoder.clear();}catch(e){}}scannerBusy=false;scannerControls();}
   });

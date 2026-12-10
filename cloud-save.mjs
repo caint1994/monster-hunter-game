@@ -86,6 +86,15 @@ export function cloudTransport(client, bindToken) {
       if (error) throw error;
       return data;
     },
+    async registerDailyScan(userId, barcode, requestId) {
+      const request = await verify(userId);
+      const {data, error} = await request.rpc("register_daily_barcode_scan", {
+        p_barcode: barcode, p_request_id: requestId
+      });
+      if (error) throw error;
+      if (typeof data !== "boolean") throw Error("Daily scan could not be checked");
+      return data;
+    },
     async read(userId) {
       const request = await verify(userId);
       const {data, error} = await request.from("player_saves")
