@@ -1727,3 +1727,226 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 #cosmeticShopSection .premium-comparison > div { min-width:0; text-align:center; border:1px solid currentColor; border-radius:12px; padding:8px; }
 #cosmeticShopSection .premium-comparison p { overflow-wrap:anywhere; font-size:.9rem; }
 #cosmeticShopSection .premium-preview-panel button { min-height:44px; }
+
+/* Shared navigation and collection controls. */
+html {
+  scroll-padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+}
+
+.hunter-header-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  text-align: left;
+}
+
+.game .hunter-header-bar h1 {
+  margin: 0;
+  font-size: clamp(17px, 5vw, 27px);
+  letter-spacing: .025em;
+}
+
+.hunter-header-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  font-size: 12px;
+}
+
+.hunter-header-actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ui-accent);
+  font-weight: 700;
+}
+
+.hunter-save-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+  text-align: left;
+}
+
+.hunter-save-status p {
+  margin: 3px 0;
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+
+#secondaryPageNav {
+  margin-bottom: 8px;
+}
+
+#secondaryPageNav button {
+  min-height: 44px;
+  margin: 0;
+}
+
+.hunter-menu {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 14px;
+  text-align: left;
+}
+
+.hunter-menu section {
+  align-self: start;
+  padding: 12px;
+  border: 1px solid var(--ui-line);
+  border-radius: 12px;
+}
+
+.hunter-menu h3,
+#settingsSection h3 {
+  margin: 0 0 9px;
+  font-size: 15px;
+  letter-spacing: normal;
+}
+
+.game .hunter-menu button,
+.game .collection-view button,
+.game .home-actions button {
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+.game .collection-view button[aria-pressed="true"] {
+  background: #16455b;
+  border-color: var(--ui-accent);
+  color: #fff;
+}
+
+#settingsSection .inventory-card + .inventory-card {
+  margin-top: 12px;
+}
+
+.scanner-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.scanner-actions button {
+  min-height: 44px;
+  margin: 0;
+}
+
+.scanner-photo {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  margin: 14px 0 8px;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.collection-foldout {
+  margin: 6px 0;
+  padding: 0 8px;
+  border: 1px solid var(--ui-line);
+  border-radius: 10px;
+  text-align: left;
+}
+
+.collection-foldout summary {
+  display: list-item;
+  min-height: 44px;
+  padding: 11px 4px;
+  cursor: pointer;
+  color: var(--ui-text);
+  font-size: 14px;
+}
+
+.collection-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding-bottom: 8px;
+}
+
+.collection-filters label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.collection-filters select,
+.collection-filters #collectionRoleFilter {
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  font-size: 16px;
+}
+
+#monsterReserveStatus:empty {
+  display: none;
+}
+
+#collectionList {
+  margin-top: 12px;
+}
+
+#collectionList .monster-card-actions {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0 10px;
+}
+
+#collectionList .monster-card-actions button {
+  min-height: 44px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.2;
+  white-space: normal;
+}
+
+#collectionList .monster-card-actions button.secondary {
+  background: #122538;
+  border-color: #66839d;
+  color: #f1f6fc;
+}
+
+#collectionList .monster-card-actions button:disabled {
+  opacity: .6;
+}
+
+#collectionProfile {
+  margin: 12px 0;
+  scroll-margin-top: 12px;
+}
+
+#homeHunterIdentity,
+#hunterWelcome {
+  margin-top: 12px;
+}
+
+#homeHunterIdentity {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 14px;
+  text-align: left;
+}
+
+#homeHunterIdentity svg {
+  grid-row: span 2;
+  width: 48px;
+  height: 72px;
+}
+
+#moreSection > h2 {
+  text-align: left;
+}
+
+#collectionList .monster-card > strong:first-of-type {
+  display: grid;
+  place-items: center;
+  min-height: 2.5em;
+  margin: 0 0 6px;
+}

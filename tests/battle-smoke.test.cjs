@@ -906,7 +906,7 @@ function savedMonsters(app) {
 }
 
 async function openFirstMonster(app) {
-  const details = findText(app.el("collectionList"), "VIEW DETAILS");
+  const details = findText(app.el("collectionList"), "View details");
   assert.ok(details);
   await details.click();
   return app.el("collectionProfile");
@@ -953,6 +953,22 @@ test("choosing a duplicate from the comparison opens a transfer preview for the 
   assert.equal(savedMonsters(app).find(monster => monster.barcode === spare.barcode).reserved, true);
   assert.equal(savedMonsters(app).find(monster => monster.barcode === keeper.barcode).xp, keeper.xp);
   assert.ok(!savedMonsters(app).some(monster => monster.donated));
+});
+test("collection cards move and return monsters through the Reserve shortcut", async () => {
+  const app = reserveFixture([monster]);
+  const card = app.el("collectionList").children[0];
+  await findText(card, "Move to Reserve").click();
+  assert.equal(app.el("activeMonstersButton")["aria-pressed"], "true");
+  assert.match(app.el("monsterReserveStatus").textContent, /moved to the Reserve/);
+  assert.equal(savedMonsters(app)[0].reserved, true);
+
+  app.browserWindow.showSection("homeSection");
+  app.browserWindow.openMonsterReserve();
+  assert.equal(app.el("collectionSection").style.display, "block");
+  assert.equal(app.el("reserveMonstersButton")["aria-pressed"], "true");
+  await findText(app.el("collectionList").children[0], "Return to active collection").click();
+  assert.equal(savedMonsters(app)[0].reserved, false);
+  assert.equal(app.el("reserveMonstersButton").textContent, "Reserve (0)");
 });
 test("reserve persists through reload, hides monsters from squad selection and can be reversed", async () => {
   const app = reserveFixture([monster]);
@@ -1909,7 +1925,7 @@ test("V96 navigation markup retains all destinations and scanner reader",()=>{
 });
 test("collection shows details and progression without a free XP button",()=>{
  const app=createGame();const card=app.el("collectionList").children[0];
- assert.ok(card.children.some(x=>x.textContent==="VIEW DETAILS"));
+ assert.ok(findText(card,"View details"));
  assert.ok(!card.children.some(x=>x.textContent.startsWith("TRAIN (+")));
  assert.ok(card.children.some(x=>x.className==="collection-card-extras"));
 });

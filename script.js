@@ -314,6 +314,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.getElementById("exportRecoveryButton").disabled=true;
   }
 
+  const primarySections = ["homeSection", "collectionSection", "scannerSection", "battleSection", "moreSection"];
+  let currentSection;
+  window.openMonsterReserve = function() {
+    window.showSection("collectionSection");
+    showReserveTab(true);
+  };
+
     window.showSection = function(sectionId) {
     if(sectionId==="homeSection")renderHunterIdentity(document.getElementById("homeSection"),"homeHunterIdentity");
     const sections = [
@@ -336,7 +343,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (document.getElementById("settingsSection")) sections.push("settingsSection");
     if (document.getElementById("communityHuntSection")) sections.push("communityHuntSection");
     if (document.getElementById("hunterClubsSection")) sections.push("hunterClubsSection");
-    document.querySelectorAll(".main-navigation button").forEach(button=>{const active=button.dataset.section===sectionId||(button.dataset.section==="moreSection"&&!["homeSection","scannerSection","collectionSection","battleSection"].includes(sectionId));button.setAttribute("aria-current",active?"page":"false");});
+    const secondary = !primarySections.includes(sectionId);
+    document.getElementById("secondaryPageNav").hidden = !secondary;
+    document.querySelectorAll(".main-navigation button[data-section]").forEach(button => {
+      const active = button.dataset.section === sectionId || (button.dataset.section === "moreSection" && secondary);
+      button.setAttribute("aria-current", active ? "page" : "false");
+    });
     sections.forEach(id => {
       document.getElementById(id).style.display =
         id === sectionId ? "block" : "none";
@@ -363,6 +375,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     document.querySelector(".barcode-result").style.display =
       sectionId === "scannerSection" ? "block" : "none";
+    if (currentSection !== sectionId) window.scrollTo?.(0, 0);
+    currentSection = sectionId;
     const section=document.getElementById(sectionId);
     if(section&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches&&typeof section.animate==="function"){section.getAnimations?.().forEach(a=>a.cancel());section.animate([{opacity:.65,transform:"translateY(5px)"},{opacity:1,transform:"translateY(0)"}],{duration:180,easing:"ease-out"});}
   };
@@ -1178,7 +1192,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(!root||!expansion.profile?.appearance)return;
     const profile=expansion.profile,selected=hunterCosmetics().find(x=>x[0]===profile.cosmetic&&x[2]);
     let card=document.getElementById(id);
-    if(!card){card=document.createElement("article");card.id=id;card.className="inventory-card";root.prepend(card);}
+    if (!card) {
+      card = document.createElement("article");
+      card.id = id;
+      card.className = "inventory-card";
+      if (id === "homeHunterIdentity") root.append(card);
+      else root.prepend(card);
+    }
     const avatar=hunterAvatar({...profile.appearance,...(selected&&profile.cosmetic!=="Rookie Hunter"?{outfit:selected[1],uniform:profile.cosmetic}:{})});
     avatar.setAttribute("width","96");avatar.setAttribute("height","144");
     const name=document.createElement("strong");name.textContent=profile.name||"Hunter";
@@ -2563,7 +2583,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         review.disabled = !candidate.reserved && (!collectionWritable || monsterBusy(candidate));
         review.onclick = () => {
           if (candidate.reserved) showMonsterDetails(candidate, other.barcode);
-          else moveMonsterToReserve(candidate, other.barcode);
+          else moveMonsterToReserve(candidate, {preferredRecipient: other.barcode});
         };
         cell.append(review);
         actions.append(cell);
@@ -3199,12 +3219,20 @@ document.addEventListener("DOMContentLoaded", async () => {
     reserveTab.setAttribute("aria-pressed", String(showingReserve));
     reserveTab.textContent = "Reserve (" + reserved.length + ")";
     const visible = showingReserve ? reserved : activeMonsters();
-    if (!visible.length && showingReserve) {
+    if (!visible.length) {
       const hint = document.createElement("p");
-      hint.textContent = "The Reserve is empty. Open a monster’s details to move it here.";
+      if (showingReserve) hint.textContent = "The Reserve is empty. Use Move to Reserve on an active monster.";
+      else if (reserved.length) hint.textContent = "No active monsters. Open the Reserve to bring one back.";
+      else hint.textContent = "Scan a barcode to collect your first monster.";
       collectionList.append(hint);
     }
-    sortPrestigeCollection(visible.filter(m=>!roleFilter||roleFilter.value==="all"||getRole(m)===roleFilter.value),sortMode).forEach(monster => {
+    const filtered = visible.filter(monster => !roleFilter || roleFilter.value === "all" || getRole(monster) === roleFilter.value);
+    if (visible.length && !filtered.length) {
+      const hint = document.createElement("p");
+      hint.textContent = "No monsters match this battle role.";
+      collectionList.append(hint);
+    }
+    sortPrestigeCollection(filtered, sortMode).forEach(monster => {
       updateMonsterForm(monster);
 
       const card = document.createElement("div");
@@ -3219,6 +3247,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       const name = document.createElement("strong");
       name.textContent = monster.nickname ? monster.nickname + " (" + monster.name + ")" : monster.name;
+      card.setAttribute("role", "group");
+      card.setAttribute("aria-label", name.textContent);
 
       const rarity = document.createElement("p");
       rarity.textContent = monster.rarity;
@@ -3244,26 +3274,39 @@ document.addEventListener("DOMContentLoaded", async () => {
       const values=monsterStats(monster);
       for(const [label,key] of [["HP","hp"],["ATK","attack"],["DEF","defence"],["SP.ATK","specialAttack"],["SP.DEF","specialDefence"],["SPD","speed"]]){const cell=document.createElement("span");cell.textContent=label+" "+values[key];stats.append(cell);}
 
+      const actions = document.createElement("div");
+      actions.className = "monster-card-actions";
       const viewButton = document.createElement("button");
-      viewButton.textContent = "VIEW DETAILS";
-      viewButton.addEventListener("click", () => {
-        showMonsterDetails(monster);
-      });
+      viewButton.type = "button";
+      viewButton.textContent = "View details";
+      viewButton.onclick = () => showMonsterDetails(monster);
+      const reserveButton = document.createElement("button");
+      reserveButton.type = "button";
+      reserveButton.className = "secondary";
+      reserveButton.textContent = monster.reserved ? "Return to active collection" : "Move to Reserve";
+      reserveButton.disabled = !collectionWritable || monsterBusy(monster);
+      reserveButton.onclick = () => moveMonsterToReserve(monster, {stayInView: true});
+      actions.append(viewButton, reserveButton);
+      card.append(name, art, actions, prestigeDisplay(monster), identity, rarity, level, progress, xpText);
 
-      card.append(
-        name, prestigeDisplay(monster), art, identity, rarity, level, stage,
-        progress, xpText, stats, monsterQuestSummary(monster), viewButton
-      );
-
+      const extras = document.createElement("details");
+      extras.className = "collection-card-extras";
+      const summary = document.createElement("summary");
+      summary.textContent = "Traits & progression";
+      const bond = document.createElement("small");
+      bond.textContent = "Bond: " + bondRank(monster);
+      const showcaseButton = document.createElement("button");
+      showcaseButton.type = "button";
+      showcaseButton.textContent = showcaseCodes().includes(monster.barcode) ? "Remove from showcase" : "Add to showcase";
+      showcaseButton.onclick = () => toggleShowcase(monster);
+      extras.append(summary, stage, geneticDisplay(monster), stats, masteryDisplay(monster), bond,
+        monsterQuestSummary(monster), showcaseButton, collectibleInspectButton(monster));
       if (monster.abilityUnlocked) {
         const ability = document.createElement("p");
         ability.textContent = "⭐ SPECIAL ABILITY UNLOCKED";
-        card.appendChild(ability);
+        extras.append(ability);
       }
-
-      const extras=document.createElement("details");extras.className="collection-card-extras";const summary=document.createElement("summary");summary.textContent="Traits & progression";extras.append(summary,geneticDisplay(monster),masteryDisplay(monster));
-      const bond=document.createElement("small");bond.textContent="Bond: "+bondRank(monster);extras.append(bond);card.append(extras);
-      const showcaseButton=document.createElement("button");showcaseButton.textContent=showcaseCodes().includes(monster.barcode)?"REMOVE FROM SHOWCASE":"ADD TO SHOWCASE";showcaseButton.onclick=()=>toggleShowcase(monster);card.append(showcaseButton,collectibleInspectButton(monster));
+      card.append(extras);
       collectionList.appendChild(card);
     });
 
@@ -3344,6 +3387,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function showReserveTab(reserve) {
+    if (showingReserve !== reserve) document.getElementById("collectionRoleFilter").value = "all";
     showingReserve = reserve;
     const profile = document.getElementById("collectionProfile");
     profile.hidden = true;
@@ -3352,7 +3396,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     renderCollection();
   }
 
-  function moveMonsterToReserve(monster, preferredRecipient) {
+  function moveMonsterToReserve(monster, {preferredRecipient, stayInView = false} = {}) {
     if (!collection.includes(monster) || monsterBusy(monster)) return;
     const reserved = !monster.reserved;
     const next = collection.map(owned => owned === monster ? {...owned, reserved} : owned);
@@ -3361,7 +3405,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
     monster.reserved = reserved;
-    showReserveTab(reserved);
+    showReserveTab(stayInView ? showingReserve : reserved);
     reserveNotice((monster.nickname || monster.name) + (reserved ? " moved to the Reserve." : " returned to your active collection."));
     if (reserved && preferredRecipient) showMonsterDetails(monster, preferredRecipient);
   }
@@ -5364,15 +5408,19 @@ if(!testMode){const profileSection=document.getElementById("profileSection");if(
 const launchParams = new URLSearchParams(location.search);
 const openHunt = launchParams.get("hunt") === "1";
 const openClubs = launchParams.get("clubs") === "1";
-window.showSection(testMode ? "scannerSection" : openClubs ? "hunterClubsSection" :
-  openHunt ? "communityHuntSection" : "homeSection");
+if (!testMode && launchParams.get("reserve") === "1") {
+  window.openMonsterReserve();
+} else {
+  window.showSection(testMode ? "scannerSection" : openClubs ? "hunterClubsSection" :
+    openHunt ? "communityHuntSection" : "homeSection");
+}
 if(!testMode&&expansionWritable&&!expansion.profile?.appearance&&!expansion.profile?.welcomeDismissed&&document.getElementById("homeSection")){
   const home=document.getElementById("homeSection"),welcome=document.createElement("article");welcome.className="inventory-card";welcome.id="hunterWelcome";
   const title=document.createElement("h2");title.textContent=collection.length?"MAKE YOUR HUNTER YOUR OWN":"WELCOME, HUNTER!";
   const intro=document.createElement("p");intro.textContent="Choose your name and customise your character. Your adventure awaits!";
   const create=document.createElement("button");create.textContent="CREATE YOUR HUNTER";create.onclick=()=>{window.showSection("profileSection");};
   const later=document.createElement("button");later.textContent="MAYBE LATER";later.onclick=()=>{if(saveExpansion({...expansion,profile:{...expansion.profile,welcomeDismissed:true}}))welcome.remove();};
-  welcome.append(title,intro,create,later);home.prepend(welcome);
+  welcome.append(title,intro,create,later);home.append(welcome);
 }
 accountCheckpoint();
 });
