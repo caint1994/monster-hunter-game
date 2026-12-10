@@ -268,11 +268,6 @@ button.secondary {
   text-align: center;
 }
 
-.battle-intro {
-  text-align: center;
-  color: #cbd5e1;
-}
-
 #battleMonsterSelect {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
@@ -1167,22 +1162,57 @@ button.secondary {
   min-height: 46px;
 }
 
-/* Rival trainers: explicit game mode and enemy roster */
-.trainer-mode-chooser {
-  padding: 12px;
-  border: 1px solid #506080;
+.battle-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+  gap: 8px;
+}
+
+.game .battle-mode-card {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  min-height: 60px;
+  margin: 0;
+  padding: 9px 13px;
+  border: 1px solid #487489;
+  background: #162b41;
+  text-align: left;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.game .battle-mode-card strong { color: #e0f6ff; font-size: .94rem; }
+.game .battle-mode-card span { color: #b7cfdf; font-size: .78rem; font-weight: 500; line-height: 1.35; }
+.game .battle-mode-card:disabled { opacity: 1; border-color: #46556b; background: #142034; }
+.game .battle-mode-card:disabled strong { color: #b4c4d6; }
+.game .battle-mode-card:disabled span { color: #9caec2; }
+.game .battle-mode-card:not(:disabled):hover { border-color: #7edbde; background: #1d3a51; }
+
+.game .battle-setup-back {
+  width: auto;
+  min-height: 44px;
+  margin: 0 0 6px;
+  padding-inline: 10px;
+}
+
+#battleModeHeading, #battleSquadHeading {
+  margin: 6px 0 10px;
+}
+
+.battle-squad-actions {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border: 1px solid #405e78;
   border-radius: 12px;
-  background: linear-gradient(145deg, #18253e, #10192d);
-  margin: 12px 0 16px;
-  text-align: center;
+  background: #14243a;
 }
-#rivalModeButton {
-  width: min(100%, 390px);
-  background: linear-gradient(135deg, #9a3412, #be185d);
-  font-size: 12px;
-  line-height: 1.45;
-}
-#rivalModeButton:disabled { opacity: .45; }
+
+.battle-squad-actions p { margin-block: 0 6px; }
+.battle-squad-actions #startBattleButton { margin: 2px 0 0; }
+#battleSetupIdentity svg { width: 48px; }
+
+/* Rival trainer roster. */
 #rivalModeStatus {
   color: #d5e1f0;
   font-size: 12px;

@@ -174,11 +174,37 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
 
 async function startGame(app) {
   app.browserWindow.showSection("battleSection");
+  await app.el("arenaModeButton").click();
   const card = app.el("battleMonsterSelect").children[0];
   const select = card.children.find(x => x.textContent === "SELECT SCANBORN");
   await select.click();
   await app.el("startBattleButton").click();
 }
+
+test("battle setup opens on the modes and keeps the squad when switching modes", async () => {
+  const app = createGame();
+  app.browserWindow.showSection("battleSection");
+  assert.equal(app.el("battleModePicker").hidden, false);
+  assert.equal(app.el("battleSquadPicker").hidden, true);
+  assert.equal(app.el("battleChampionshipButton").disabled, true);
+  assert.equal(app.el("battleTowerButton").disabled, true);
+
+  await app.el("regionModeButton").click();
+  assert.equal(app.el("battleRegionPicker").hidden, false);
+  await app.el("regionButtons").children[0].click();
+  assert.equal(app.el("battleSquadPicker").hidden, false);
+  assert.match(app.el("rivalModeStatus").textContent, /Tidal Coast/);
+  const card = app.el("battleMonsterSelect").children[0];
+  await card.children.find(button => button.textContent === "SELECT SCANBORN").click();
+  await app.el("battleSetupBack").click();
+  assert.equal(app.el("battleRegionPicker").hidden, false);
+  await app.el("battleSetupBack").click();
+  assert.equal(app.el("battleModePicker").hidden, false);
+  await app.el("arenaModeButton").click();
+  assert.match(app.el("squadSummary").textContent, /SQUAD 1 \/ 3/);
+  assert.match(app.el("rivalModeStatus").textContent, /STANDARD ARENA/);
+  assert.equal(app.el("startBattleButton").disabled, false);
+});
 
 test("existing monster data loads with familiar levels, rarity, and barcode", () => {
   const app = createGame();
@@ -1784,6 +1810,8 @@ test("wild barcode fights remain one-enemy encounters even if rival mode was cho
   await scanFixture(app,"9900000000004");
   await app.el("monsterPanel").children.find(x=>x.textContent==="⚔️ BATTLE WILD SCANBORN").click();
   assert.equal(app.el("rivalModeButton").disabled,true);
+  assert.equal(app.el("battleSquadPicker").hidden, false);
+  assert.equal(app.el("battleModePicker").hidden, true);
   assert.match(app.el("rivalModeStatus").textContent,/Wild encounter/);
   const first=app.el("battleMonsterSelect").children[0];
   await first.children.find(x=>x.textContent==="SELECT SCANBORN").click();
@@ -1822,6 +1850,7 @@ test("rival challenge UI is included and cached properly for iPhone", () => {
 
 async function beginRegionBattle(app, region=0) {
   app.browserWindow.showSection("battleSection");
+  await app.el("regionModeButton").click();
   await app.el("regionButtons").children[region].click();
   for (let i=0; i<Math.min(3,app.el("battleMonsterSelect").children.length); i++) {
     await app.el("battleMonsterSelect").children[i].children

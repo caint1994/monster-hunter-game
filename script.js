@@ -383,6 +383,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       renderBattleSelection();
       battleSetup.style.display = "block";
       battleArena.style.display = "none";
+      showBattleSetupStep(pendingWildEncounter ? "squad" : "modes");
     }
     document.querySelector(".barcode-result").style.display =
       sectionId === "scannerSection" ? "block" : "none";
@@ -761,6 +762,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const squadRoster = document.getElementById("squadRoster");
   const rivalModeButton = document.getElementById("rivalModeButton");
   const rivalModeStatus = document.getElementById("rivalModeStatus");
+  let battleSetupStep = "modes";
   const rivalRoster = document.getElementById("rivalRoster");
   const rivalTrainerName = document.getElementById("rivalTrainerName");
   let rivalModeSelected = false;
@@ -3278,7 +3280,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     const heading=document.createElement("h3");heading.textContent="ENDLESS BATTLE TOWER";tower.appendChild(heading);
     const info=document.createElement("p");info.textContent=championshipWins>0?"Highest floor: "+towerBest()+" • Next floor: "+(towerBest()+1)+" • Boss every five floors":"Win the Championship to unlock.";tower.appendChild(info);
     const enter=document.createElement("button");enter.textContent="CHALLENGE NEXT FLOOR";enter.disabled=!championshipWins||!expansionWritable||!!pendingWildEncounter;
-    enter.onclick=()=>{if(!championshipWins||!expansionWritable||pendingWildEncounter)return;towerSelected=true;championshipSelected=false;selectedRegion=null;rivalModeSelected=false;window.showSection("battleSection");};tower.appendChild(enter);
+    enter.onclick = () => selectBattleMode("tower");
+    tower.appendChild(enter);
     const list = root.querySelector(".adventure-regions");
     list.replaceChildren();
     root.querySelector(".adventure-progress").textContent = regionWritable
@@ -3330,6 +3333,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     selectedRegion = index;
     rivalModeSelected = false;
     renderBattleSelection();
+    showBattleSetupStep("squad", true);
   }
 
   function saveBossMedal(index) {
@@ -3395,8 +3399,53 @@ document.addEventListener("DOMContentLoaded", async () => {
       : "START BATTLE";
   }
 
+  function showBattleSetupStep(step, focus = false) {
+    battleSetupStep = step;
+    document.getElementById("battleModePicker").hidden = step !== "modes";
+    document.getElementById("battleRegionPicker").hidden = step !== "regions";
+    document.getElementById("battleSquadPicker").hidden = step !== "squad";
+    document.getElementById("battleTypeLegend").hidden = true;
+    const back = document.getElementById("battleSetupBack");
+    back.hidden = step === "modes" || Boolean(pendingWildEncounter);
+    const regionSquad = step === "squad" && selectedRegion !== null;
+    back.textContent = regionSquad ? "‹ Elemental Regions" : "‹ Battle modes";
+    if (focus) {
+      const heading = {modes:"battleModeHeading", regions:"battleRegionHeading", squad:"battleSquadHeading"}[step];
+      document.getElementById(heading).focus?.({preventScroll:true});
+      battleSetup.scrollIntoView?.({block:"start"});
+    }
+  }
+
+  function selectBattleMode(mode) {
+    if (pendingWildEncounter) return;
+    if (mode === "championship" && (!championshipWritable || !championshipUnlocked())) return;
+    if (mode === "tower" && (!championshipWins || !expansionWritable)) return;
+    selectedRegion = null;
+    rivalModeSelected = mode === "rival";
+    championshipSelected = mode === "championship";
+    towerSelected = mode === "tower";
+    if (currentSection !== "battleSection") window.showSection("battleSection");
+    else renderBattleSelection();
+    showBattleSetupStep("squad", true);
+  }
+
+  function renderBattleModeCards() {
+    const championship = document.getElementById("battleChampionshipButton");
+    const tower = document.getElementById("battleTowerButton");
+    championship.disabled = Boolean(pendingWildEncounter) || !championshipWritable || !championshipUnlocked();
+    tower.disabled = Boolean(pendingWildEncounter) || !expansionWritable || !championshipWins;
+    document.getElementById("battleRegionModeNote").textContent = regionWritable
+      ? regionClears + "/4 cleared · +150 XP" : "Region progress unavailable";
+    document.getElementById("battleChampionshipNote").textContent = !championshipWritable
+      ? "Trophy storage unavailable"
+      : championshipUnlocked() ? "Three Scanborn required · +250 XP" : "Collect four regional medals to unlock";
+    document.getElementById("battleTowerNote").textContent = !expansionWritable
+      ? "Tower progress unavailable"
+      : championshipWins ? "Floor " + (towerBest() + 1) + " · Three Scanborn required" : "Win the Championship to unlock";
+  }
+
   function renderBattleSelection() {
-    renderHunterIdentity(battleSetup,"battleHunterIdentity");
+    renderHunterIdentity(document.getElementById("battleSetupIdentity"),"battleHunterIdentity");
     battleMonsterSelect.replaceChildren();
     // Reselecting the battle tab retains squad composition until changed;
     // never store extra squad data inside a monster or its barcode.
@@ -3405,6 +3454,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     updateSquadSummary();
     renderRegions();
     renderChampionship();
+    renderBattleModeCards();
     if (pendingWildEncounter) {
       squadBonus.textContent = "⚔️ WILD ENCOUNTER: " +
         pendingWildEncounter.enemy.name + " is waiting! " +
@@ -3420,8 +3470,6 @@ document.addEventListener("DOMContentLoaded", async () => {
           ? "TRAINER CHALLENGE: Defeat all three rival Scanborn to win +100 XP."
           : "STANDARD ARENA: Fight one enemy for +50 XP.";
     }
-    rivalModeButton.textContent = rivalModeSelected
-      ? "⚔️ TRAINER CHALLENGE SELECTED" : "⚔️ CHALLENGE A RIVAL TRAINER";
 
     const available = activeMonsters();
     if (!available.length) {
@@ -3461,12 +3509,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (slot >= 0) selectedSquad.splice(slot, 1);
         else if (selectedSquad.length < MAX_SQUAD_SIZE && (monster.rarity!=="Mythical"||!selectedSquad.some(m=>m.rarity==="Mythical"))) selectedSquad.push(monster);
         updateSquadSummary();
-        battleMonsterSelect.children.forEach(child => {
-          const cardButton = child.children.find(node =>
-            node.textContent && (node.textContent.startsWith("SELECT SCANBORN") ||
-              node.textContent.startsWith("REMOVE FROM SQUAD")));
-          if (cardButton && child.__squadRefresh) child.__squadRefresh();
-        });
+        for (const choice of battleMonsterSelect.children) choice.__squadRefresh?.();
       });
       card.__squadRefresh = refresh;
       card.append(art, name, identity, level, rarity, selectButton);
@@ -4338,20 +4381,17 @@ document.addEventListener("DOMContentLoaded", async () => {
   };
   document.getElementById("battleFirstHunt").onclick = startFirstBattle;
     
-    document.querySelectorAll(".championship-button").forEach(button => button.addEventListener("click", () => {
-    if (!championshipUnlocked() || pendingWildEncounter || !championshipWritable) return;
-    towerSelected=false;
-    championshipSelected = true;
-    selectedRegion = null;
-    rivalModeSelected = false;
-    window.showSection("battleSection");
-  }));
-  rivalModeButton.addEventListener("click", () => {
-    championshipSelected = false; towerSelected=false;
+  document.querySelectorAll(".championship-button").forEach(button =>
+    button.addEventListener("click", () => selectBattleMode("championship")));
+  document.getElementById("battleChampionshipButton").addEventListener("click", () => selectBattleMode("championship"));
+  document.getElementById("battleTowerButton").addEventListener("click", () => selectBattleMode("tower"));
+  document.getElementById("arenaModeButton").addEventListener("click", () => selectBattleMode("arena"));
+  rivalModeButton.addEventListener("click", () => selectBattleMode("rival"));
+  document.getElementById("regionModeButton").addEventListener("click", () => showBattleSetupStep("regions", true));
+  document.getElementById("battleSetupBack").addEventListener("click", () => {
     if (pendingWildEncounter) return;
-    selectedRegion = null;
-    rivalModeSelected = !rivalModeSelected;
-    renderBattleSelection();
+    const previousStep = battleSetupStep === "squad" && selectedRegion !== null ? "regions" : "modes";
+    showBattleSetupStep(previousStep, true);
   });
 
   function generateBattleOpponent(playerMonster) {
@@ -5152,6 +5192,7 @@ function startArenaBattle(tutorial = false) {
 
   battleSetup.style.display = "none";
   battleArena.style.display = "block";
+  document.getElementById("battleTypeLegend").hidden = false;
   document.getElementById("firstBattleTip").hidden = !tutorial;
   battleResult.style.display = "none";
   battleResultArtwork.replaceChildren();
@@ -5729,6 +5770,7 @@ battleAgainButton.addEventListener("click", () => {
   battleArena.style.display = "none";
   battleSetup.style.display = "block";
   renderBattleSelection();
+  showBattleSetupStep(pendingWildEncounter ? "squad" : "modes", true);
 });
 
 const fullSaveKeys=["monsterCollection",bestiaryKey,inventoryKey,rewardLedgerKey,regionProgressKey,bossMedalsKey,championshipKey,economyKey,missionKey,expansionKey];
