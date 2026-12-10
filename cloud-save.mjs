@@ -69,6 +69,17 @@ export function cloudTransport(client, bindToken) {
       if (error) throw error;
       return data;
     },
+    async clubBossHunt(userId, action, move, attempt) {
+      const request = await verify(userId);
+      const {data, error} = await request.rpc("club_boss_hunt", {
+        p_action: action,
+        p_move: move ?? null,
+        p_expected_turn: attempt?.turns ?? null,
+        p_expected_attempt: attempt?.id ?? null
+      });
+      if (error) throw error;
+      return data;
+    },
     async read(userId) {
       const request = await verify(userId);
       const {data, error} = await request.from("player_saves")

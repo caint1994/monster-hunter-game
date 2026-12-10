@@ -5,7 +5,7 @@ const expectedErrors = new Set([
   "That invite code was not found."
 ]);
 
-export function createHunterClubs({request, find, copy, confirmLeave, defaultName}) {
+export function createHunterClubs({request, find, copy, confirmLeave, defaultName, onMembership}) {
   const panel = find("hunterClubPanel");
   const status = find("hunterClubStatus");
   const setup = find("hunterClubSetup");
@@ -20,6 +20,7 @@ export function createHunterClubs({request, find, copy, confirmLeave, defaultNam
   function render(club) {
     current = club;
     knownMember = !!club;
+    onMembership(knownMember);
     setup.hidden = !!club;
     details.hidden = !club;
     if (!club) {

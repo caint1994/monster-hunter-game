@@ -1,0 +1,107 @@
+export function createClubBossHunt({request, find}) {
+  const arena = find("clubBossArena");
+  const status = find("clubBossStatus");
+  const start = find("clubBossStart");
+  const moves = {
+    attack: find("clubBossAttack"),
+    guard: find("clubBossGuard"),
+    burst: find("clubBossBurst")
+  };
+  const date = value => new Intl.DateTimeFormat(undefined, {
+    dateStyle: "medium", timeStyle: "short"
+  }).format(new Date(value));
+
+  let current = null;
+  let member = false;
+  let busy = false;
+  let membershipVersion = 0;
+
+  function active() {
+    const attempt = current?.attempt;
+    return !!attempt && current.bossHealth > 0 && attempt.health > 0 && attempt.turns < 6;
+  }
+
+  function controls() {
+    const playable = active();
+    start.hidden = !current || !!current.attempt || current.bossHealth === 0;
+    start.disabled = busy;
+    for (const [move, button] of Object.entries(moves)) {
+      button.disabled = busy || !playable || (move === "burst" && current.attempt.charge < 2);
+    }
+  }
+
+  function render(state) {
+    current = state;
+    if (!state) {
+      arena.hidden = true;
+      return;
+    }
+
+    arena.hidden = false;
+    const bossHealth = find("clubBossHealth");
+    bossHealth.max = state.bossMaxHealth;
+    bossHealth.value = state.bossHealth;
+    find("clubBossHealthLabel").textContent = "Shared boss health: " + state.bossHealth + " / " + state.bossMaxHealth;
+    find("clubBossDeadline").textContent = "Hunt ends " + date(state.endsAt);
+    find("clubBossContribution").textContent = "Your damage this week: " + state.yourDamage;
+    const attempt = state.attempt;
+    find("clubBossBattle").hidden = !attempt;
+    find("clubBossMoves").hidden = !active();
+
+    if (attempt) {
+      find("clubBossHunterHealth").value = attempt.health;
+      find("clubBossHunterHealthLabel").textContent = "Blazetail health: " + attempt.health + " / 100";
+      const turn = attempt.turns + 1;
+      const heavy = turn % 3 === 0 ? "A heavy attack is coming." : "A standard attack is coming.";
+      find("clubBossTurn").textContent = active()
+        ? "Turn " + turn + " / 6 · Charge " + attempt.charge + " / 2. " + heavy
+        : "Today’s battle dealt " + attempt.damage + " damage in " + attempt.turns + " turns.";
+    }
+
+    if (state.bossHealth === 0) {
+      status.textContent = "Your club defeated Abyssalord!";
+    } else if (attempt && !active()) {
+      status.textContent = "Today’s battle is complete. Next attempt from " + date(state.nextAttemptAt) + ".";
+    } else {
+      status.textContent = attempt?.turns ? "Your last move dealt " + attempt.lastDamage + " damage." : "";
+    }
+    controls();
+  }
+
+  async function act(action, move) {
+    if (busy || !member || (action === "move" && (!active() || moves[move].disabled))) return;
+    const version = membershipVersion;
+    busy = true;
+    controls();
+    try {
+      const state = await request(action, move, action === "move" ? current.attempt : undefined);
+      if (member && version === membershipVersion) render(state);
+    } catch {
+      if (member && version === membershipVersion) status.textContent = "Connection interrupted. Refresh the hunt to check your last turn.";
+    } finally {
+      busy = false;
+      controls();
+      if (member && version !== membershipVersion) void act("read");
+    }
+  }
+
+  start.onclick = () => void act("start");
+  find("clubBossRefresh").onclick = () => void act("read");
+  for (const [move, button] of Object.entries(moves)) {
+    button.onclick = () => void act("move", move);
+  }
+
+  return {
+    showForClub(inClub) {
+      if (member !== inClub) membershipVersion++;
+      member = inClub;
+      if (!member) {
+        render(null);
+        return;
+      }
+      arena.hidden = false;
+      if (!current) status.textContent = "Loading boss hunt…";
+      return act("read");
+    }
+  };
+}

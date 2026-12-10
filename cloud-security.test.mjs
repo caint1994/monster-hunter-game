@@ -63,6 +63,22 @@ test("club requests keep identity in the bound token", async () => {
  assert.deepEqual(await transport.hunterClub(userId, "join", "123456ABCDEF", "River"), {name: "River Scouts"});
  await assert.rejects(transport.hunterClub("other", "read"), /Verified account/);
 });
+test("boss moves send the selected action and attempt revision, with no client damage", async () => {
+ const client = {auth: auth({id: userId, email_confirmed_at: "yes"})};
+ const transport = cloudTransport(client, token => {
+  assert.equal(token, "verified-token");
+  return {rpc: async (name, args) => {
+   assert.equal(name, "club_boss_hunt");
+   assert.deepEqual(args, {
+    p_action: "move", p_move: "guard", p_expected_turn: 2, p_expected_attempt: "attempt"
+   });
+   return {data: {bossHealth: 559}};
+  }};
+ });
+ assert.deepEqual(await transport.clubBossHunt(userId, "move", "guard", {
+  id: "attempt", turns: 2, damage: 999
+ }), {bossHealth: 559});
+});
 test("stopped upload cannot start a write after verifying a session", async () => {
  const client = {auth: auth({id: userId, email_confirmed_at: "yes"})};
  const transport = cloudTransport(client, () => ({rpc: () => assert.fail("Write started")}));

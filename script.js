@@ -6,11 +6,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   let accountAutosave = null;
   let accountHuntRequest = null;
   let accountClubRequest = null;
+  let accountBossRequest = null;
   let scheduleAccountSave = null;
   if (!testMode && new URLSearchParams(location.search).get("account") === "1") {
     try {
       const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-      const {connectCloud, SAVE_KEYS} = await import("./cloud-save.mjs?v=137.8.12");
+      const {connectCloud, SAVE_KEYS} = await import("./cloud-save.mjs?v=137.8.13");
       const {accountStorage, seedAccount} = await import("./account-storage.mjs?v=137.8.8");
       const {autosave, openAccountSave} = await import("./cloud-autosave.mjs?v=137.8.8");
       const {client, transport} = connectCloud(createClient);
@@ -23,6 +24,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           accountEnded = true;
           accountHuntRequest = null;
           accountClubRequest = null;
+          accountBossRequest = null;
           accountAutosave?.stop();
           location.replace("account.html");
         }
@@ -47,6 +49,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (accountEnded) return;
       accountHuntRequest = barcode => transport.communityHunt(userId, barcode);
       accountClubRequest = (action, value, name) => transport.hunterClub(userId, action, value, name);
+      accountBossRequest = (action, move, attempt) => transport.clubBossHunt(userId, action, move, attempt);
       const panel = document.getElementById("accountSync");
       const banner = document.getElementById("accountSyncStatus");
       const useCloud = document.getElementById("useCloudSave");
@@ -147,13 +150,41 @@ document.addEventListener("DOMContentLoaded", async () => {
     await hunt.recordScan(barcode, scanNumber);
   }
   let hunterClubs;
+  let bossHunt;
+  let bossClubMember = false;
+  async function updateBossHunt(member) {
+    bossClubMember = member;
+    if (!member && !bossHunt) return;
+    try {
+      bossHunt ??= import("./club-boss-hunt.mjs?v=137.8.13").then(({createClubBossHunt}) => {
+        const artwork = document.getElementById("clubBossArtwork");
+        const family = getFamily({familyId: "water"});
+        const form = family.forms.find(entry => entry.name === "Abyssalord");
+        artwork.replaceChildren(createArtwork({...form, familyId: family.id}));
+        return createClubBossHunt({
+          request: accountBossRequest,
+          find: id => document.getElementById(id)
+        });
+      });
+      const hunt = await bossHunt;
+      if (member === bossClubMember) await hunt.showForClub(member);
+    } catch {
+      bossHunt = null;
+      if (bossClubMember) {
+        document.getElementById("clubBossArena").hidden = false;
+        document.getElementById("clubBossStatus").textContent = "Boss hunt unavailable. Refresh your club to retry.";
+      }
+    }
+  }
+
   function getHunterClubs() {
-    return hunterClubs ??= import("./hunter-clubs.mjs?v=137.8.12").then(({createHunterClubs}) =>
+    return hunterClubs ??= import("./hunter-clubs.mjs?v=137.8.13").then(({createHunterClubs}) =>
       createHunterClubs({
         request: accountClubRequest,
         find: id => document.getElementById(id),
         copy: code => navigator.clipboard.writeText(code),
         defaultName: () => expansion.profile?.name || "",
+        onMembership: member => void updateBossHunt(member),
         confirmLeave: lastMember => confirm(lastMember
           ? "Leave this club? The club will close because you are its last member."
           : "Leave this club?")

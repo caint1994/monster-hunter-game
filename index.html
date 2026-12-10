@@ -21,6 +21,10 @@
 #hunterClubSignIn a{color:#7dd3fc}
 #hunterClubRoster{padding-inline-start:24px}
 #hunterClubRoster li{margin-bottom:6px}
+#clubBossArena{margin-top:14px}
+#clubBossArena progress{display:block;width:100%;height:12px;accent-color:#38bdf8}
+.club-boss-art{width:132px;max-width:55%;margin-inline:auto}
+.club-boss-moves{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 </style>
 </head>
 <body>
@@ -89,6 +93,30 @@
       <button type="button" onclick="showSection('scannerSection')">Scan for your club</button>
       <h3>Members</h3>
       <ul id="hunterClubRoster"></ul>
+      <section id="clubBossArena" class="inventory-card" aria-labelledby="clubBossHeading" hidden>
+        <h3 id="clubBossHeading">Co-op Boss Hunt</h3>
+        <strong>Abyssalord</strong>
+        <div id="clubBossArtwork" class="club-boss-art"></div>
+        <label for="clubBossHealth" id="clubBossHealthLabel">Shared boss health</label>
+        <progress id="clubBossHealth" max="600" value="600"></progress>
+        <p id="clubBossDeadline"></p>
+        <p id="clubBossContribution"></p>
+        <p id="clubBossStatus" role="status"></p>
+        <p>Fight with the club’s Blazetail. Each hunter gets one battle of up to six turns per day.</p>
+        <button id="clubBossStart" type="button" hidden>Start boss battle</button>
+        <div id="clubBossBattle" hidden>
+          <label for="clubBossHunterHealth" id="clubBossHunterHealthLabel">Blazetail health</label>
+          <progress id="clubBossHunterHealth" max="100" value="100"></progress>
+          <p id="clubBossTurn"></p>
+          <div id="clubBossMoves" class="club-boss-moves">
+            <button id="clubBossAttack" type="button">Attack</button>
+            <button id="clubBossGuard" type="button">Guard</button>
+            <button id="clubBossBurst" type="button">Burst</button>
+          </div>
+          <p>Attack and Guard build charge. Guard reduces the incoming hit. Burst uses two charges.</p>
+        </div>
+        <button id="clubBossRefresh" class="secondary" type="button">Refresh boss hunt</button>
+      </section>
       <button id="hunterClubLeave" class="secondary" type="button">Leave club</button>
     </div>
     <button id="hunterClubRefresh" type="button">Refresh club</button>
@@ -336,6 +364,6 @@
   </main>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="script.js?v=137.8.12"></script>
+<script src="script.js?v=137.8.13"></script>
 </body>
 </html>
