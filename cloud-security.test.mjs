@@ -37,6 +37,19 @@ test("revision write uses the verified JWT even if the browser session changes",
  });
  assert.equal(await transport.write(userId, snapshot(storage()), 2), 3);
 });
+test("community contributions use the verified account token and send only a barcode", async () => {
+ const client = {auth: auth({id: userId, email_confirmed_at: "yes"})};
+ const transport = cloudTransport(client, token => {
+  assert.equal(token, "verified-token");
+  return {rpc: async (name, args) => {
+   assert.equal(name, "contribute_community_hunt");
+   assert.deepEqual(args, {p_barcode: "5012340000133"});
+   return {data: "counted"};
+  }};
+ });
+ assert.equal(await transport.communityHunt(userId, "5012340000133"), "counted");
+ await assert.rejects(transport.communityHunt("other", "5012340000133"), /Verified account/);
+});
 test("stopped upload cannot start a write after verifying a session", async () => {
  const client = {auth: auth({id: userId, email_confirmed_at: "yes"})};
  const transport = cloudTransport(client, () => ({rpc: () => assert.fail("Write started")}));

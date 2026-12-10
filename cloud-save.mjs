@@ -27,10 +27,10 @@ export function sameSnapshot(left, right) {
   return !!left && !!right && SAVE_KEYS.every(key => left.data[key] === right.data[key]);
 }
 
-export function connectCloud(createClient) {
+export function connectCloud(createClient, {anonymous = false} = {}) {
   const url = "https://wvzymlcvfnvntwvjknra.supabase.co";
   const key = "sb_publishable_ENHLuTWWLnFA0Y3eLYNMvg_2K1SzSFr";
-  const client = createClient(url, key, {
+  const client = createClient(url, key, anonymous ? {accessToken: async () => null} : {
     auth: {storageKey: "mh-account-auth-v1", flowType: "pkce"}
   });
   return {
@@ -53,6 +53,14 @@ export function cloudTransport(client, bindToken) {
   }
 
   return {
+    async communityHunt(userId, barcode) {
+      const request = await verify(userId);
+      const {data, error} = barcode === undefined
+        ? await request.rpc("get_community_hunt")
+        : await request.rpc("contribute_community_hunt", {p_barcode: barcode});
+      if (error) throw error;
+      return data;
+    },
     async read(userId) {
       const request = await verify(userId);
       const {data, error} = await request.from("player_saves")

@@ -4,11 +4,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   const sandbox=new Map();
   let selectedStorage=window.localStorage;
   let accountAutosave = null;
+  let accountHuntRequest = null;
   let scheduleAccountSave = null;
   if (!testMode && new URLSearchParams(location.search).get("account") === "1") {
     try {
       const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-      const {connectCloud, SAVE_KEYS} = await import("./cloud-save.mjs?v=137.8.8");
+      const {connectCloud, SAVE_KEYS} = await import("./cloud-save.mjs?v=137.8.11");
       const {accountStorage, seedAccount} = await import("./account-storage.mjs?v=137.8.8");
       const {autosave, openAccountSave} = await import("./cloud-autosave.mjs?v=137.8.8");
       const {client, transport} = connectCloud(createClient);
@@ -19,6 +20,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       client.auth.onAuthStateChange((event, session) => {
         if (event === "SIGNED_OUT" || (session && session.user.id !== userId)) {
           accountEnded = true;
+          accountHuntRequest = null;
           accountAutosave?.stop();
           location.replace("account.html");
         }
@@ -41,6 +43,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       });
 
       if (accountEnded) return;
+      accountHuntRequest = barcode => transport.communityHunt(userId, barcode);
       const panel = document.getElementById("accountSync");
       const banner = document.getElementById("accountSyncStatus");
       const useCloud = document.getElementById("useCloudSave");
@@ -91,6 +94,54 @@ document.addEventListener("DOMContentLoaded", async () => {
       location.replace("account.html");
       return;
     }
+  }
+  let communityHunt;
+  function getCommunityHunt() {
+    return communityHunt ??= import("./community-hunt.mjs?v=137.8.11").then(({createCommunityHunt}) => {
+      let publicClient;
+      const read = accountHuntRequest
+        ? () => accountHuntRequest()
+        : async () => {
+          if (!publicClient) {
+            const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
+            const {connectCloud} = await import("./cloud-save.mjs?v=137.8.11");
+            publicClient = connectCloud(createClient, {anonymous: true}).client;
+          }
+          const {data, error} = await publicClient.rpc("get_community_hunt");
+          if (error) throw error;
+          return data;
+        };
+      return createCommunityHunt({
+        read, contribute: accountHuntRequest,
+        find: id => document.getElementById(id),
+        share: navigator,
+        huntLink: new URL("./?hunt=1", location.href).href
+      });
+    }).catch(error => {
+      communityHunt = null;
+      throw error;
+    });
+  }
+
+  async function refreshCommunityHunt() {
+    const status = document.getElementById("communityHuntStatus");
+    if (testMode) {
+      status.textContent = "Community Hunts are unavailable in test mode.";
+      return;
+    }
+    try {
+      const hunt = await getCommunityHunt();
+      await hunt.refresh();
+    } catch {
+      status.textContent = "Community progress unavailable. Open the hunt again to retry.";
+    }
+  }
+
+  async function contributeCommunityScan(barcode, scan) {
+    const scanNumber = await scan;
+    if (scanNumber === null) return;
+    const hunt = await getCommunityHunt();
+    await hunt.recordScan(barcode, scanNumber);
   }
   const baseStorage = testMode
     ? {getItem: key => sandbox.get(key) ?? null, setItem: (key, value) => sandbox.set(key, String(value)), removeItem: key => sandbox.delete(key)}
@@ -188,6 +239,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (document.getElementById("breedingSection")) sections.push("breedingSection");
     if (document.getElementById("trainingSection")) sections.push("trainingSection");
     if (document.getElementById("settingsSection")) sections.push("settingsSection");
+    if (document.getElementById("communityHuntSection")) sections.push("communityHuntSection");
     document.querySelectorAll(".main-navigation button").forEach(button=>{const active=button.dataset.section===sectionId||(button.dataset.section==="moreSection"&&!["homeSection","scannerSection","collectionSection","battleSection"].includes(sectionId));button.setAttribute("aria-current",active?"page":"false");});
     sections.forEach(id => {
       document.getElementById(id).style.display =
@@ -197,6 +249,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.getElementById("monsterPanel").style.display =
       sectionId === "scannerSection" ? "block" : "none";
     if (sectionId === "missionsSection") renderMissions();
+    if (sectionId === "communityHuntSection") void refreshCommunityHunt();
     if (sectionId === "profileSection") renderHunterProfile();
     if (sectionId === "cosmeticShopSection") {const root=document.getElementById("cosmeticShopSection");root.replaceChildren();renderCosmeticShopPreview(root);const back=document.createElement("button");back.textContent="BACK TO HUNTER PROFILE";back.onclick=()=>window.showSection("profileSection");root.append(back);}
     if (sectionId === "researchSection") renderResearch();
@@ -1160,8 +1213,20 @@ document.addEventListener("DOMContentLoaded", async () => {
     root.append(stats);
     const badges=document.createElement("article");badges.className="inventory-card";const badgeTitle=document.createElement("h3");badgeTitle.textContent="MEDALS & SEASONAL BADGES";badges.append(badgeTitle);
     const earned=[...bossMedals].map(i=>regions[i]?.medal).filter(Boolean).concat(missionState.achievements.filter(id=>/^season-\d{4}-\d{2}-badge$/.test(id)).map(id=>"Season "+id.slice(7,14)));
-    if(!earned.length)earned.push("No badges earned yet.");
+    if (!earned.length) {
+      const emptyBadges = document.createElement("p");
+      emptyBadges.id = "noHunterBadges";
+      emptyBadges.textContent = "No badges earned yet.";
+      badges.append(emptyBadges);
+    }
     earned.forEach(label=>{const line=document.createElement("p");line.textContent=label;badges.append(line);});root.append(badges);
+    if (accountHuntRequest) {
+      const communityBadges = document.createElement("p");
+      communityBadges.id = "communityHuntBadges";
+      communityBadges.hidden = true;
+      badges.append(communityBadges);
+      void refreshCommunityHunt();
+    }
   }
   function renderMissions(message="") {
     refreshMissionDay();
@@ -3011,7 +3076,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(art&&typeof art.animate==="function")art.animate([{opacity:.25,filter:"brightness(0)",transform:"scale(.88)"},{opacity:1,filter:"brightness(1.8)",transform:"scale(1.05)",offset:.55},{opacity:1,filter:"brightness(1)",transform:"scale(1)"}],{duration,easing:"ease-out"});
     setTimeout(()=>fx.remove(),duration+100);
   }
-  function showDiscovery(monster) {
+  function showDiscovery(monster, communityScan) {
     monsterPanel.replaceChildren();
 
     const eyebrow = document.createElement("p");
@@ -3049,6 +3114,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       missionEvent("scans");
       const coinReward = earnCoins(15);
       statusText.textContent = `${monster.name} joined your collection!` + (coinReward ? " +15 HC" : "");
+      if (communityScan) void contributeCommunityScan(monster.barcode, communityScan);
     });
 
     monsterPanel.append(
@@ -3058,6 +3124,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function discoverMonster(barcode) {
+    const communityScan = accountHuntRequest
+      ? getCommunityHunt().then(hunt => hunt.newScan()).catch(() => null)
+      : null;
     playGameSound("scan");
     gameVibrate(25);
     barcodeNumber.textContent = barcode;
@@ -3080,6 +3149,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       monsterPanel.replaceChildren(heading, art, message);
       statusText.textContent = `${existing.name} received 10 XP!`;
+      if (communityScan) void contributeCommunityScan(barcode, communityScan);
       return;
     }
 
@@ -3129,7 +3199,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     };
 
     updateMonsterForm(monster);
-    showDiscovery(monster);
+    showDiscovery(monster, communityScan);
     statusText.textContent = "New monster discovered!";
   }
 
@@ -4633,6 +4703,11 @@ function accountCheckpoint(){
  }
 }
 window.setInterval?.(accountCheckpoint,30000);
+window.setInterval?.(() => {
+  if (!document.hidden && document.getElementById("communityHuntSection")?.style.display === "block") {
+    void refreshCommunityHunt();
+  }
+}, 30000);
 window.addEventListener("pagehide",checkpointSave);
 window.addEventListener("online", accountCheckpoint);
 document.addEventListener("visibilitychange", () => { if (document.hidden) accountCheckpoint(); });
@@ -4827,7 +4902,8 @@ if(testMode){
 loadPremiumSelections();
 renderCollection();
 if(!testMode){const profileSection=document.getElementById("profileSection");if(profileSection?.parentNode&&!document.getElementById("cosmeticShopSection")){const shop=document.createElement("section");shop.id="cosmeticShopSection";shop.className=profileSection.className;shop.style.display="none";profileSection.parentNode.appendChild(shop);}}
-window.showSection(testMode?"scannerSection":"homeSection");
+const openHunt = new URLSearchParams(location.search).get("hunt") === "1";
+window.showSection(testMode ? "scannerSection" : openHunt ? "communityHuntSection" : "homeSection");
 if(!testMode&&expansionWritable&&!expansion.profile?.appearance&&!expansion.profile?.welcomeDismissed&&document.getElementById("homeSection")){
   const home=document.getElementById("homeSection"),welcome=document.createElement("article");welcome.className="inventory-card";welcome.id="hunterWelcome";
   const title=document.createElement("h2");title.textContent=collection.length?"MAKE YOUR HUNTER YOUR OWN":"WELCOME, HUNTER!";

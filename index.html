@@ -13,6 +13,9 @@
 @media(max-width:480px){.adventure-regions{grid-template-columns:1fr}}
 #inventoryTabs button{font-size:.82rem;white-space:normal;padding:10px 6px}#inventoryTabs button[aria-pressed="true"]{outline:2px solid #22c55e;outline-offset:1px}#inventoryList[hidden],#expansionInventory[hidden]{display:none!important}
 .mastery-display{margin:10px 0 4px;padding:8px;border:1px solid #53627b;border-radius:9px;background:#0b1728}.mastery-display strong{color:#fcd34d;font-size:11px}.mastery-display progress{width:100%;height:8px;accent-color:#fbbf24}.mastery-display p{font-size:12px;color:#cbd5e1}
+#communityHuntProgress{display:block;width:100%;height:12px;accent-color:#38bdf8}
+#communityHuntClue,#communityHuntShareText{width:100%;margin:6px 0;padding:8px;border:1px solid #64748b;border-radius:8px;background:#080e1b;color:#fff;font:inherit;font-size:16px}
+#communityHuntSignIn a{color:#7dd3fc}
 </style>
 </head>
 <body>
@@ -46,8 +49,30 @@
 <button data-section="researchSection" onclick="showSection('researchSection')"><svg class="game-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6m-5 0v7L4 19q-1 2 2 2h12q3 0 2-2l-6-9V3M7 15h10"/></svg>RESEARCH</button>
 <button data-section="breedingSection" onclick="showSection('breedingSection')"><svg class="game-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2C8 2 4 10 4 15a8 8 0 0 0 16 0c0-5-4-13-8-13zM6 13l4 2 3-4 4 3"/></svg>BREEDING</button>
 <button data-section="trainingSection" onclick="showSection('trainingSection')">TRAINING CENTRE</button>
+  <button type="button" data-section="communityHuntSection" onclick="showSection('communityHuntSection')">Community Hunt</button>
   <button type="button" data-section="settingsSection" onclick="showSection('settingsSection')">Settings</button>
 </nav></section>
+<section id="communityHuntSection" class="scanner-panel" style="display:none" aria-labelledby="communityHuntHeading">
+  <h2 id="communityHuntHeading">Weekly Community Hunt</h2>
+  <section class="inventory-card">
+    <h3 id="communityHuntType">This week’s hunt</h3>
+    <p id="communityHuntStatus" role="status">Loading community progress…</p>
+    <div id="communityHuntDetails" hidden>
+      <progress id="communityHuntProgress" aria-label="Shared discoveries towards the weekly goal"></progress>
+      <p id="communityHuntDeadline"></p>
+      <p id="communityHuntPersonal"></p>
+      <p>Each barcode counts once across the community. Contributors earn a profile badge when the goal is reached.</p>
+      <button id="communityHuntScan" type="button" hidden onclick="showSection('scannerSection')">Scan for the hunt</button>
+      <p id="communityHuntSignIn" hidden><a href="account.html">Sign in to contribute</a></p>
+      <label for="communityHuntClue">Where did you find a barcode? (optional)</label>
+      <input id="communityHuntClue" type="text" maxlength="120">
+      <button id="communityHuntShare" type="button">Share hunt or clue</button>
+      <textarea id="communityHuntShareText" aria-label="Hunt message to copy" rows="4" readonly hidden></textarea>
+      <p id="communityHuntShareStatus" role="status"></p>
+    </div>
+    <button id="communityHuntRefresh" type="button">Refresh progress</button>
+  </section>
+</section>
 <section id="settingsSection" class="scanner-panel" style="display:none" aria-labelledby="settingsHeading">
   <h2 id="settingsHeading">Settings</h2>
   <section class="inventory-card" aria-labelledby="saveRecoveryHeading">
@@ -69,6 +94,7 @@
 <label for="barcodePhoto">SCAN BARCODE PHOTO</label><input id="barcodePhoto" type="file" accept="image/*" capture="environment">
 <p>Supports EAN-13, EAN-8, UPC-A and UPC-E. Keep the entire barcode visible and avoid glare.</p>
       <p id="status">Scanner standing by...</p>
+      <p id="communityScanStatus" role="status" hidden></p>
     </section>
 
     <section id="monsterPanel" class="monster-panel">
@@ -267,6 +293,6 @@
   </main>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="script.js?v=137.8.10"></script>
+<script src="script.js?v=137.8.11"></script>
 </body>
 </html>
