@@ -175,7 +175,7 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
 async function startGame(app) {
   app.browserWindow.showSection("battleSection");
   const card = app.el("battleMonsterSelect").children[0];
-  const select = card.children.find(x => x.textContent === "SELECT MONSTER");
+  const select = card.children.find(x => x.textContent === "SELECT SCANBORN");
   await select.click();
   await app.el("startBattleButton").click();
 }
@@ -661,7 +661,7 @@ test("new barcode collection records the discovered form without exposing evolut
   await app.el("startButton").click();
   await app.scanners[0].callback("9900000000011");
   const button = app.el("monsterPanel").children.find(child =>
-    child.textContent === "COLLECT MONSTER");
+    child.textContent === "COLLECT SCANBORN");
   await button.click();
   const learned = JSON.parse(app.storage.get("monsterBestiary"));
   assert.equal(learned.length, 1);
@@ -725,7 +725,7 @@ test("First Hunt awards one Common starter without recording a discovery", async
   await scanPhotoFixture(retry, "9900000000011", "EAN_13");
   assert.match(retry.el("status").textContent, /Scan the starter barcode/);
   await scanPhotoFixture(retry, barcode.slice(1), "UPC_A");
-  await findText(retry.el("monsterPanel"), "COLLECT MONSTER").click();
+  await findText(retry.el("monsterPanel"), "COLLECT SCANBORN").click();
   await findText(retry.el("monsterPanel"), "Continue").click();
   assert.equal(retry.el("mainGameNav").hidden, false);
   assert.equal(retry.el("homeSection").style.display, "block");
@@ -747,12 +747,12 @@ test("First Hunt awards one Common starter without recording a discovery", async
   assert.equal(reopened.el("firstBattleTip").hidden, false);
   const beforeRescan = savedMonsters(reopened);
   await scanFixture(reopened, barcode);
-  assert.match(reopened.el("status").textContent, /reserved for your first monster/);
+  assert.match(reopened.el("status").textContent, /reserved for your first Scanborn/);
   assert.deepEqual(savedMonsters(reopened), beforeRescan);
 
   const afterDismissal = createGame(JSON.stringify([{...starter, donated: true}]));
   await scanFixture(afterDismissal, barcode);
-  assert.match(afterDismissal.el("status").textContent, /reserved for your first monster/);
+  assert.match(afterDismissal.el("status").textContent, /reserved for your first Scanborn/);
 });
 
 test("First Hunt varies by save and restores the opening step for empty saves that previously skipped it", async () => {
@@ -762,7 +762,7 @@ test("First Hunt varies by save and restores the opening step for empty saves th
     const app = createGame("[]", "", () => roll, null, null, null, null, null, null, {expansion});
     assert.equal(app.el("firstHuntSection").style.display, "block");
     await app.el("scanFirstHunt").click();
-    await findText(app.el("monsterPanel"), "COLLECT MONSTER").click();
+    await findText(app.el("monsterPanel"), "COLLECT SCANBORN").click();
     const [starter] = savedMonsters(app);
     assert.equal(starter.rarity, "Common");
     assert.equal(starter.level, 1);
@@ -793,7 +793,7 @@ test("First Hunt gives a smaller, weaker rival while regular battles keep their 
 
 test("new barcodes generate the correct item, material, mystery and monster categories", async () => {
   const cases = [
-    ["9900000000011", "MONSTER DISCOVERED"],
+    ["9900000000011", "SCANBORN DISCOVERED"],
     ["9900000000097", "🎒 ITEM DISCOVERED"],
     ["9900000000141", "🔮 RARE MATERIAL FOUND"],
     ["9900000000219", "🥚 MYSTERY EGG"]
@@ -847,7 +847,7 @@ test("camera and photo scans share the daily limit across normalized barcode for
   assert.match(app.el("status").textContent, /already scanned this barcode today/);
   assert.deepEqual(JSON.parse(app.storage.get(dailyScanKey)).codes, ["0036000291452"]);
   await scanFixture(app, "9900000000011");
-  assert.equal(app.el("monsterPanel").children[0].textContent, "MONSTER DISCOVERED");
+  assert.equal(app.el("monsterPanel").children[0].textContent, "SCANBORN DISCOVERED");
 });
 test("each usable item type can be discovered and stays in inventory", async () => {
   const cases = [
@@ -944,8 +944,8 @@ test("shield capsule reduces the next rival hit and is consumed", async () => {
 async function useTrainingCrystal(app) {
   app.browserWindow.showSection("inventorySection");
   const crystal = app.el("inventoryList").children.find(card =>
-    card.children.some(child => child.textContent === "TRAINING CRYSTAL"));
-  const use = crystal.children.find(child => child.textContent === "USE ON MONSTER");
+    card.children.some(child => child.textContent === "TRAINING ESSENCE CRYSTAL"));
+  const use = crystal.children.find(child => child.textContent === "USE ON SCANBORN");
   await use.click();
   const target = app.el("trainingTarget").children.find(child =>
     child.textContent.includes("Emberfang"));
@@ -1009,7 +1009,7 @@ test("duplicate comparison shows both monsters and can switch between owned memb
   assert.deepEqual(table.children[1].children.slice(0,3).map(row => row.children.map(cell => cell.textContent)), [
     ["Level", "9", "10"],
     ["Rarity", "Common", "Rare"],
-    ["Genetic trait", "Resilient • +5% defence", "Gifted • +5 XP from Training Crystals"]
+    ["Gene Signature", "Resilient • +5% defence", "Gifted • +5 XP from Training Essence Crystals"]
   ]);
   chooser.value = other.barcode;
   chooser.onchange();
@@ -1022,7 +1022,7 @@ test("choosing a duplicate from the comparison opens its dismissal reward", asyn
   const spare = {...monster, barcode:"5012340000133", nickname:"Spare", level:4};
   const favorite = {...monster, barcode:"9900000000011", nickname:"Favourite", familyId:"ice"};
   const app = reserveFixture([keeper, spare, favorite], {
-    confirm: () => assert.fail("Moving to the Reserve must not dismiss the monster."),
+    confirm: () => assert.fail("Moving to the Sanctuary must not dismiss the Scanborn."),
     expansion:{claims:{},equipped:{},eggs:{},skins:{},profile:{name:"River",favourite:favorite.barcode}}
   });
   app.el("collectionSort").value = "original";
@@ -1031,7 +1031,7 @@ test("choosing a duplicate from the comparison opens its dismissal reward", asyn
   const comparison = detail.children.find(node => node.className === "monster-duplicate-comparison");
   const actions = comparison.children[2].children[1].children.at(-1).children;
   await actions[2].children[0].click();
-  assert.ok(findText(detail, "Dismissal reward: one 16 XP Capsule for Inventory."));
+  assert.ok(findText(detail, "Dismiss to get one Essence Crystal worth 16 XP."));
   assert.equal(savedMonsters(app).find(monster => monster.barcode === spare.barcode).reserved, true);
   assert.equal(savedMonsters(app).find(monster => monster.barcode === keeper.barcode).xp, keeper.xp);
   assert.ok(!savedMonsters(app).some(monster => monster.donated));
@@ -1039,36 +1039,36 @@ test("choosing a duplicate from the comparison opens its dismissal reward", asyn
 test("collection cards move and return monsters through the Reserve shortcut", async () => {
   const app = reserveFixture([monster]);
   const card = app.el("collectionList").children[0];
-  await findText(card, "Move to Reserve").click();
+  await findText(card, "Move to Sanctuary").click();
   assert.equal(app.el("activeMonstersButton")["aria-pressed"], "true");
-  assert.match(app.el("monsterReserveStatus").textContent, /moved to the Reserve/);
+  assert.match(app.el("monsterReserveStatus").textContent, /moved to the Sanctuary/);
   assert.equal(savedMonsters(app)[0].reserved, true);
 
   app.browserWindow.showSection("homeSection");
   app.browserWindow.openMonsterReserve();
   assert.equal(app.el("collectionSection").style.display, "block");
   assert.equal(app.el("reserveMonstersButton")["aria-pressed"], "true");
-  await findText(app.el("collectionList").children[0], "Return to active collection").click();
+  await findText(app.el("collectionList").children[0], "Return to BornDex").click();
   assert.equal(savedMonsters(app)[0].reserved, false);
-  assert.equal(app.el("reserveMonstersButton").textContent, "Reserve (0)");
+  assert.equal(app.el("reserveMonstersButton").textContent, "Sanctuary (0)");
 });
 test("reserve persists through reload, hides monsters from squad selection and can be reversed", async () => {
   const app = reserveFixture([monster]);
   const active = await openFirstMonster(app);
-  await findText(active, "Move to Reserve").click();
+  await findText(active, "Move to Sanctuary").click();
   assert.equal(savedMonsters(app)[0].reserved, true);
-  assert.equal(app.el("reserveMonstersButton").textContent, "Reserve (1)");
+  assert.equal(app.el("reserveMonstersButton").textContent, "Sanctuary (1)");
 
   const reopened = reserveFixture(savedMonsters(app));
   reopened.browserWindow.showSection("battleSection");
-  assert.ok(findText(reopened.el("battleMonsterSelect"), "Return a monster from the Reserve to battle."));
+  assert.ok(findText(reopened.el("battleMonsterSelect"), "Return a Scanborn from the Sanctuary to battle."));
   reopened.browserWindow.showSection("collectionSection");
   await reopened.el("reserveMonstersButton").click();
   const reserve = await openFirstMonster(reopened);
-  await findText(reserve, "Return to active collection").click();
+  await findText(reserve, "Return to BornDex").click();
   assert.equal(savedMonsters(reopened)[0].reserved, false);
   reopened.browserWindow.showSection("battleSection");
-  assert.ok(findText(reopened.el("battleMonsterSelect"), "SELECT MONSTER"));
+  assert.ok(findText(reopened.el("battleMonsterSelect"), "SELECT SCANBORN"));
 });
 
 test("dismissal previews the capsule reward, supports cancelling and saves the claimed barcode", async () => {
@@ -1084,16 +1084,16 @@ test("dismissal previews the capsule reward, supports cancelling and saves the c
   });
   await app.el("reserveMonstersButton").click();
   const detail = await openFirstMonster(app);
-  assert.ok(findText(detail, "Dismissal reward: one 28 XP Capsule for Inventory."));
-  const dismiss = findText(detail, "Dismiss for XP Capsule");
+  assert.ok(findText(detail, "Dismiss to get one Essence Crystal worth 28 XP."));
+  const dismiss = findText(detail, "Dismiss for Essence Crystal");
   await dismiss.click();
-  assert.match(prompt,/Permanently dismiss Spare .*28 XP Capsule/);
+  assert.match(prompt,/Permanently dismiss Spare .*Essence Crystal worth 28 XP/);
   assert.ok(!savedMonsters(app).some(m=>m.donated));
 
   confirmed = true;
   app.localStorage.failWrites = true;
   await dismiss.click();
-  assert.ok(findText(detail, "Could not save the dismissal. Your monster is still in the Reserve."));
+  assert.ok(findText(detail, "Could not save the dismissal. Your Scanborn is still in the Sanctuary."));
   assert.ok(!savedMonsters(app).some(m=>m.donated));
   app.localStorage.failWrites = false;
   await dismiss.click();
@@ -1109,21 +1109,21 @@ test("dismissal previews the capsule reward, supports cancelling and saves the c
   await scanFixture(reopened, donor.barcode);
   assert.equal(reopened.el("monsterPanel").children[0].textContent,"BARCODE ALREADY CLAIMED");
   reopened.browserWindow.showSection("inventorySection");
-  assert.ok(findText(reopened.el("inventoryList"),"XP Capsules"));
-  await findText(reopened.el("inventoryList"),"Choose XP Capsule").click();
+  assert.ok(findText(reopened.el("inventoryList"),"Essence Crystals"));
+  await findText(reopened.el("inventoryList"),"Choose an Essence Crystal").click();
   const chooser = reopened.el("trainingTarget");
   assert.ok(findText(chooser, "+28 XP for Favourite"));
-  const use = findText(chooser, "Use capsule");
+  const use = findText(chooser, "Use crystal");
   reopened.localStorage.failWrites = true;
   await use.click();
-  assert.ok(findText(chooser, "Could not save the XP. Your capsule is still available."));
+  assert.ok(findText(chooser, "Could not save the XP. Your Essence Crystal is still available."));
   assert.equal(savedMonsters(reopened).find(m=>m.barcode===donor.barcode).capsuleXP,28);
   reopened.localStorage.failWrites = false;
   await use.click();
   await use.click();
   assert.equal(savedMonsters(reopened).find(m=>m.barcode===favorite.barcode).xp,172);
   assert.equal(savedMonsters(reopened).find(m=>m.barcode===donor.barcode).capsuleXP,0);
-  assert.equal(findText(reopened.el("inventoryList"),"XP Capsules"),undefined);
+  assert.equal(findText(reopened.el("inventoryList"),"Essence Crystals"),undefined);
 });
 
 test("XP Capsule keeps unused XP when a monster reaches level 100", async () => {
@@ -1131,10 +1131,10 @@ test("XP Capsule keeps unused XP when a monster reaches level 100", async () => 
   const recipient = {...monster, nickname:"Keeper", level:99, xp:1078};
   const app = reserveFixture([donor,recipient]);
   app.browserWindow.showSection("inventorySection");
-  await findText(app.el("inventoryList"),"Choose XP Capsule").click();
+  await findText(app.el("inventoryList"),"Choose an Essence Crystal").click();
   const chooser = app.el("trainingTarget");
-  assert.ok(findText(chooser, "+2 XP for Keeper • Level 100 • 98 XP stays in the capsule"));
-  await findText(chooser, "Use capsule").click();
+  assert.ok(findText(chooser, "+2 XP for Keeper • Level 100 • 98 XP stays in the Essence Crystal"));
+  await findText(chooser, "Use crystal").click();
   const trained = savedMonsters(app).find(m=>m.barcode===recipient.barcode);
   assert.equal(trained.level,100);
   assert.equal(trained.xp,0);
@@ -1157,7 +1157,7 @@ test("a favourited monster in reserve is protected from dismissal", async () => 
   await app.el("reserveMonstersButton").click();
   const detail = await openFirstMonster(app);
   assert.ok(findText(detail, "Your favourite is protected from dismissal."));
-  assert.equal(findText(detail, "Dismiss for XP Capsule"),undefined);
+  assert.equal(findText(detail, "Dismiss for Essence Crystal"),undefined);
 });
 test("inventory and item controls are available in the iPhone UI", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
@@ -1236,8 +1236,8 @@ test("all six new baby monsters can be scanned and added to collection", async (
   for (const family of newFamilies) {
     const app = createGame("[]");
     await scanFixture(app, family.code);
-    assert.equal(app.el("monsterPanel").children[0].textContent, "MONSTER DISCOVERED");
-    const claim = app.el("monsterPanel").children.find(x => x.textContent === "COLLECT MONSTER");
+    assert.equal(app.el("monsterPanel").children[0].textContent, "SCANBORN DISCOVERED");
+    const claim = app.el("monsterPanel").children.find(x => x.textContent === "COLLECT SCANBORN");
     assert.ok(claim);
     await claim.click();
     const saved = JSON.parse(app.storage.get("monsterCollection"))[0];
@@ -1499,12 +1499,12 @@ test("squad builder accepts up to three monsters and previews Elemental Balance"
   app.browserWindow.showSection("battleSection");
   const cards=app.el("battleMonsterSelect").children;
   for (let i=0;i<3;i++) {
-    const btn=cards[i].children.find(x=>x.textContent==="SELECT MONSTER");
+    const btn=cards[i].children.find(x=>x.textContent==="SELECT SCANBORN");
     await btn.click();
   }
   assert.match(app.el("squadSummary").textContent, /SQUAD 3 \/ 3/);
   assert.match(app.el("squadBonus").textContent, /ELEMENTAL BALANCE/);
-  assert.equal(cards[3].children.find(x=>x.textContent==="SELECT MONSTER").disabled,true);
+  assert.equal(cards[3].children.find(x=>x.textContent==="SELECT SCANBORN").disabled,true);
   await app.el("startBattleButton").click();
   assert.equal(app.el("squadRoster").children.length,3);
   assert.equal(app.el("playerHealthText").textContent, "51 / 51 HP");
@@ -1525,7 +1525,7 @@ test("a Type Unity squad gains Signal without changing saved monster stats", asy
   const app=createGame(JSON.stringify(saved));
   app.browserWindow.showSection("battleSection");
   for (const card of app.el("battleMonsterSelect").children) {
-    await card.children.find(x=>x.textContent==="SELECT MONSTER").click();
+    await card.children.find(x=>x.textContent==="SELECT SCANBORN").click();
   }
   assert.match(app.el("squadBonus").textContent,/TYPE UNITY/);
   await app.el("startBattleButton").click();
@@ -1539,7 +1539,7 @@ test("switching to a second squad monster costs one turn and preserves first mem
   const app=createGame(JSON.stringify(saved),"",()=>0.6);
   app.browserWindow.showSection("battleSection");
   for (const card of app.el("battleMonsterSelect").children) {
-    await card.children.find(x=>x.textContent==="SELECT MONSTER").click();
+    await card.children.find(x=>x.textContent==="SELECT SCANBORN").click();
   }
   await app.el("startBattleButton").click();
   await app.el("attackButton").click();
@@ -1559,7 +1559,7 @@ test("first teammate fainting sends next living member into battle without immed
   const app=createGame(JSON.stringify(saved),"",()=>0.6);
   app.browserWindow.showSection("battleSection");
   for (const card of app.el("battleMonsterSelect").children) {
-    await card.children.find(x=>x.textContent==="SELECT MONSTER").click();
+    await card.children.find(x=>x.textContent==="SELECT SCANBORN").click();
   }
   await app.el("startBattleButton").click();
   for(let i=0;i<30 && !app.el("squadRoster").children[0].className.includes("fainted");i++){
@@ -1577,7 +1577,7 @@ test("the squad loses only when all available members have fainted", async () =>
   const app=createGame(JSON.stringify(saved),"",()=>0.6);
   app.browserWindow.showSection("battleSection");
   for (const card of app.el("battleMonsterSelect").children) {
-    await card.children.find(x=>x.textContent==="SELECT MONSTER").click();
+    await card.children.find(x=>x.textContent==="SELECT SCANBORN").click();
   }
   await app.el("startBattleButton").click();
   for(let i=0;i<120 && app.el("battleResult").style.display!=="block";i++){
@@ -1607,7 +1607,7 @@ test("wild enemy scans reveal an optional squad battle rather than a monster cla
   const panel=app.el("monsterPanel");
   assert.equal(panel.children[0].textContent,"⚔️ WILD ENEMY ENCOUNTER");
   assert.match(panel.children[2].textContent,/Finbit challenges you!/);
-  const fight=panel.children.find(x=>x.textContent==="⚔️ BATTLE WILD MONSTER");
+  const fight=panel.children.find(x=>x.textContent==="⚔️ BATTLE WILD SCANBORN");
   assert.ok(fight);
   assert.equal(fight.disabled,false);
   assert.equal(app.storage.get("monsterRewardBarcodes"),undefined);
@@ -1617,13 +1617,13 @@ test("wild enemy scans reveal an optional squad battle rather than a monster cla
 test("accepting a wild battle records scan once and starts the chosen enemy", async () => {
   const app=createGame();
   await scanFixture(app,"9900000000004");
-  const fight=app.el("monsterPanel").children.find(x=>x.textContent==="⚔️ BATTLE WILD MONSTER");
+  const fight=app.el("monsterPanel").children.find(x=>x.textContent==="⚔️ BATTLE WILD SCANBORN");
   await fight.click();
   assert.deepEqual(JSON.parse(app.storage.get("monsterRewardBarcodes")),["9900000000004"]);
   assert.equal(app.el("battleSection").style.display,"block");
   assert.match(app.el("squadBonus").textContent,/WILD ENCOUNTER/);
   const first=app.el("battleMonsterSelect").children[0];
-  await first.children.find(x=>x.textContent==="SELECT MONSTER").click();
+  await first.children.find(x=>x.textContent==="SELECT SCANBORN").click();
   await app.el("startBattleButton").click();
   assert.match(app.el("enemyBattleMonster").children[1].textContent,/Finbit|Coralblade/);
   assert.match(app.el("battleLog").textContent,/against (Finbit|Coralblade)/);
@@ -1633,7 +1633,7 @@ test("accepting a wild battle records scan once and starts the chosen enemy", as
 test("repeated wild barcode cannot be fought twice for additional XP", async () => {
   const app=createGame();
   await scanFixture(app,"9900000000004");
-  await app.el("monsterPanel").children.find(x=>x.textContent==="⚔️ BATTLE WILD MONSTER").click();
+  await app.el("monsterPanel").children.find(x=>x.textContent==="⚔️ BATTLE WILD SCANBORN").click();
   simulatePreviousScanDay(app);
   await scanFixture(app,"9900000000004");
   assert.equal(app.el("monsterPanel").children[0].textContent,"BARCODE ALREADY CLAIMED");
@@ -1653,7 +1653,7 @@ test("skipping wild encounters marks barcode claimed and awards nothing", async 
 test("wild battle is unavailable without an existing collected monster", async () => {
   const app=createGame("[]");
   await scanFixture(app,"9900000000004");
-  assert.equal(app.el("monsterPanel").children.find(x=>x.textContent==="⚔️ BATTLE WILD MONSTER").disabled,true);
+  assert.equal(app.el("monsterPanel").children.find(x=>x.textContent==="⚔️ BATTLE WILD SCANBORN").disabled,true);
   assert.equal(app.storage.get("monsterCollection"),"[]");
 });
 
@@ -1661,7 +1661,7 @@ test("wild encounters reject ledger write failure rather than start untracked fa
   const app=createGame();
   await scanFixture(app,"9900000000004");
   app.localStorage.failWrites=true;
-  await app.el("monsterPanel").children.find(x=>x.textContent==="⚔️ BATTLE WILD MONSTER").click();
+  await app.el("monsterPanel").children.find(x=>x.textContent==="⚔️ BATTLE WILD SCANBORN").click();
   assert.match(app.el("status").textContent,/Could not save encounter/);
   assert.equal(app.storage.get("monsterRewardBarcodes"),undefined);
   assert.equal(app.el("battleSection").style.display,"none");
@@ -1669,7 +1669,7 @@ test("wild encounters reject ledger write failure rather than start untracked fa
 
 test("existing monster, loot, crafting and mystery scan categories remain available", async () => {
   const cases=[
-    ["9900000000011","MONSTER DISCOVERED"],
+    ["9900000000011","SCANBORN DISCOVERED"],
     ["9900000000097","🎒 ITEM DISCOVERED"],
     ["9900000000141","🔮 RARE MATERIAL FOUND"],
     ["9900000000219","🥚 MYSTERY EGG"]
@@ -1687,7 +1687,7 @@ async function beginRivalBattle(app, count=3) {
   await app.el("rivalModeButton").click();
   for(let i=0;i<count;i++) {
     const card=app.el("battleMonsterSelect").children[i];
-    await card.children.find(x=>x.textContent==="SELECT MONSTER").click();
+    await card.children.find(x=>x.textContent==="SELECT SCANBORN").click();
   }
   await app.el("startBattleButton").click();
 }
@@ -1769,7 +1769,7 @@ test("defeating all rival monsters awards 100 XP only once", async () => {
     else await app.el("attackButton").click();
   }
   assert.equal(app.el("battleResultTitle").textContent,"🏆 VICTORY!");
-  assert.match(app.el("battleResultMessage").textContent,/All three rival monsters defeated/);
+  assert.match(app.el("battleResultMessage").textContent,/All three rival Scanborn defeated/);
   assert.match(app.el("battleResultMessage").textContent,/\+100 XP earned/);
   const sum=JSON.parse(app.storage.get("monsterCollection")).reduce((acc,x)=>acc+x.xp,0);
   assert.equal(sum,112);
@@ -1782,11 +1782,11 @@ test("wild barcode fights remain one-enemy encounters even if rival mode was cho
   await app.el("rivalModeButton").click();
   assert.match(app.el("rivalModeStatus").textContent,/TRAINER CHALLENGE/);
   await scanFixture(app,"9900000000004");
-  await app.el("monsterPanel").children.find(x=>x.textContent==="⚔️ BATTLE WILD MONSTER").click();
+  await app.el("monsterPanel").children.find(x=>x.textContent==="⚔️ BATTLE WILD SCANBORN").click();
   assert.equal(app.el("rivalModeButton").disabled,true);
   assert.match(app.el("rivalModeStatus").textContent,/Wild encounter/);
   const first=app.el("battleMonsterSelect").children[0];
-  await first.children.find(x=>x.textContent==="SELECT MONSTER").click();
+  await first.children.find(x=>x.textContent==="SELECT SCANBORN").click();
   await app.el("startBattleButton").click();
   assert.equal(app.el("rivalRoster").hidden,true);
   assert.equal(app.el("rivalRoster").children.length,0);
@@ -1825,7 +1825,7 @@ async function beginRegionBattle(app, region=0) {
   await app.el("regionButtons").children[region].click();
   for (let i=0; i<Math.min(3,app.el("battleMonsterSelect").children.length); i++) {
     await app.el("battleMonsterSelect").children[i].children
-      .find(x=>x.textContent==="SELECT MONSTER").click();
+      .find(x=>x.textContent==="SELECT SCANBORN").click();
   }
   await app.el("startBattleButton").click();
 }
@@ -1909,7 +1909,7 @@ test("regular trainers and wild encounters remain separate from region progressi
   assert.equal(app.el("rivalRoster").hidden,true);
   assert.equal(app.storage.get("monsterRegionProgress"),undefined);
   await scanFixture(app,"9900000000004");
-  await app.el("monsterPanel").children.find(x=>x.textContent==="⚔️ BATTLE WILD MONSTER").click();
+  await app.el("monsterPanel").children.find(x=>x.textContent==="⚔️ BATTLE WILD SCANBORN").click();
   assert.equal(app.el("regionButtons").children[0].disabled,true);
   assert.match(app.el("regionStatus").textContent,/Finish the wild encounter first/);
 });
@@ -1994,7 +1994,7 @@ test("wild and single arena modes create no bosses or medals", async () => {
   assert.equal(app.storage.get("monsterRegionBossMedals"),undefined);
   const wild=createGame();
   await scanFixture(wild,"9900000000004");
-  await wild.el("monsterPanel").children.find(x=>x.textContent==="⚔️ BATTLE WILD MONSTER").click();
+  await wild.el("monsterPanel").children.find(x=>x.textContent==="⚔️ BATTLE WILD SCANBORN").click();
   assert.match(wild.el("regionStatus").textContent,/Finish the wild encounter first/);
   assert.equal(wild.storage.get("monsterRegionBossMedals"),undefined);
 });
@@ -2009,7 +2009,7 @@ test("invalid boss medal save is preserved and never silently replaced", () => {
 test("mobile page introduces bosses and cache-busts assets", () => {
   const html=fs.readFileSync(path.join(__dirname,"..","index.html"),"utf8");
   const css=fs.readFileSync(path.join(__dirname,"..","style.css"),"utf8");
-  assert.match(html,/three rival monsters and a powerful regional boss/);
+  assert.match(html,/three rival Scanborn and a powerful regional boss/);
   assert.match(html,/script\.js\?v=\d+/);
   assert.match(html,/style\.css\?v=\d+/);
   assert.match(css,/\.boss-help/);
@@ -2441,7 +2441,7 @@ test("V133.1 expedition routes preserve legacy indices and enforce eligibility a
  assert.ok(p>=0&&q>p);
  let count=500;
  const make=()=>({children:[],append(...x){this.children.push(...x)},replaceChildren(){this.children=[]},querySelector(id){return this.children.find(c=>"#"+c.id===id)||null}});
- const root=make(),m={barcode:"a",level:100,name:"Hunter"},low={barcode:"b",level:1,name:"Rookie"};
+ const root=make(),m={barcode:"a",level:100,name:"Seeker"},low={barcode:"b",level:1,name:"Rookie"};
  const ctx=vm.createContext({document:{createElement:make},expansion:{},collection:[m,low],selectedSquad:[],uniqueDiscoveryCount:()=>count,inventory:{potion:0,battery:0,training:0,crystal:0},itemCatalog:Object.fromEntries(["potion","battery","training","crystal"].map(k=>[k,{name:k,emoji:""}])),inventoryWritable:true,expansionWritable:true,gameStorage:{setItem(){}},inventoryKey:"inventory",rewardCelebration:()=>{},alert:()=>{}});
  ctx.saveExpansion=n=>{ctx.expansion=n;return true};
  ctx.activeMonsters = () => ctx.collection.filter(monster => !monster.reserved);

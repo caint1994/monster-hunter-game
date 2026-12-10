@@ -88,7 +88,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const url = URL.createObjectURL(new Blob([backup], {type: "application/json"}));
         const link = document.createElement("a");
         link.href = url;
-        link.download = "monster-hunter-conflict-backup.json";
+        link.download = "scanborn-conflict-backup.json";
         document.body.append(link);
         link.click();
         link.remove();
@@ -109,7 +109,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   let communityHunt;
   function getCommunityHunt() {
-    return communityHunt ??= import("./community-hunt.mjs?v=137.8.14").then(({createCommunityHunt}) => {
+    return communityHunt ??= import("./community-hunt.mjs?v=137.8.24").then(({createCommunityHunt}) => {
       let publicClient;
       const read = accountHuntRequest
         ? () => accountHuntRequest()
@@ -184,7 +184,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function getHunterClubs() {
-    return hunterClubs ??= import("./hunter-clubs.mjs?v=137.8.15").then(({createHunterClubs}) =>
+    return hunterClubs ??= import("./hunter-clubs.mjs?v=137.8.24").then(({createHunterClubs}) =>
       createHunterClubs({
         request: accountClubRequest,
         find: id => document.getElementById(id),
@@ -207,7 +207,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       document.getElementById("hunterClubSignIn").hidden = testMode;
       if (!testMode) return;
       panel.hidden = false;
-      document.getElementById("hunterClubStatus").textContent = "Hunter Clubs are unavailable in test mode.";
+      document.getElementById("hunterClubStatus").textContent = "Seeker Clubs are unavailable in test mode.";
       document.getElementById("hunterClubRefresh").hidden = true;
       return;
     }
@@ -216,7 +216,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const clubs = await getHunterClubs();
       await clubs.refresh();
     } catch {
-      document.getElementById("hunterClubStatus").textContent = "Hunter Clubs are unavailable. Open the page again to retry.";
+      document.getElementById("hunterClubStatus").textContent = "Seeker Clubs are unavailable. Open the page again to retry.";
     }
   }
 
@@ -370,7 +370,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (sectionId === "communityHuntSection") void refreshCommunityHunt();
     if (sectionId === "hunterClubsSection") void openHunterClubs();
     if (sectionId === "profileSection") renderHunterProfile();
-    if (sectionId === "cosmeticShopSection") {const root=document.getElementById("cosmeticShopSection");root.replaceChildren();renderCosmeticShopPreview(root);const back=document.createElement("button");back.textContent="BACK TO HUNTER PROFILE";back.onclick=()=>window.showSection("profileSection");root.append(back);}
+    if (sectionId === "cosmeticShopSection") {const root=document.getElementById("cosmeticShopSection");root.replaceChildren();renderCosmeticShopPreview(root);const back=document.createElement("button");back.textContent="BACK TO SEEKER PROFILE";back.onclick=()=>window.showSection("profileSection");root.append(back);}
     if (sectionId === "researchSection") renderResearch();
     if (sectionId === "breedingSection") renderBreeding();
     if (sectionId === "trainingSection") renderTrainingCentre();
@@ -945,7 +945,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       return " Mastery could not be saved.";
     }
     const promotions=updates.filter(({m,rank})=>masteryRank(m).name!==rank).map(({m})=>m.name+" reached "+masteryRank(m).name);
-    return " +1 Mastery victory for "+updates.length+" participating monster"+(updates.length===1?"":"s")+"."+(promotions.length?" "+promotions.join(" • ")+"!":"");
+    return " +1 Mastery victory for "+updates.length+" participating Scanborn"+"."+(promotions.length?" "+promotions.join(" • ")+"!":"");
   }
   function upgradeOldMonster(monster) {
     const oldFamily = families.find(f =>
@@ -1012,7 +1012,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     potion: { name: "HEALING POTION", emoji: "🧪", description: "Restore 30% HP in battle", battle: true },
     battery: { name: "SIGNAL BATTERY", emoji: "🔋", description: "Gain 35 Signal Charge in battle", battle: true },
     shield: { name: "SHIELD CAPSULE", emoji: "🛡️", description: "Reduce the next hit by 75% in battle", battle: true },
-    training: { name: "TRAINING CRYSTAL", emoji: "💎", description: "Give a monster at least 60 XP", battle: false },
+    training: { name: "TRAINING ESSENCE CRYSTAL", emoji: "💎", description: "Give a Scanborn at least 60 XP", battle: false },
     crystal: { name: "RARE CRYSTAL", emoji: "🔮", description: "Upgrade scanned equipment at the crafting workshop", battle: false, material: true }
   };
   const itemIDs = Object.keys(itemCatalog);
@@ -1128,7 +1128,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     saveMissions(next);
   }
   function hunterRank(points){
-    const ranks=[[0,"Rookie Hunter"],[100,"Scout"],[300,"Tracker"],[750,"Veteran Hunter"],[1500,"Elite Hunter"],[3000,"Master Hunter"],[6000,"Grandmaster"],[12000,"Mythical Hunter"]];
+    const ranks=[[0,"Rookie Seeker"],[100,"Scout"],[300,"Tracker"],[750,"Veteran Seeker"],[1500,"Elite Seeker"],[3000,"Master Seeker"],[6000,"Grandmaster"],[12000,"Mythical Seeker"]];
     const index=ranks.reduce((best,r,i)=>points>=r[0]?i:best,0);
     return {index,title:ranks[index][1],minimum:ranks[index][0],next:ranks[index+1]?.[0]??null};
   }
@@ -1143,7 +1143,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     ["Elemental Hunter","#7356a8",bossMedals.size>=4,"All four regional medals"],
     ["Champion","#d6a64c",championshipWins>=1,"Win the championship"],
     ["Expedition Master","#52644c",(expansion.expeditionHistory?.total||0)>=50,"50 expeditions"],
-    ["Mythical Hunter","#303746",hunterRank(hunterPoints()).index>=7,"Mythical Hunter rank"]
+    ["Mythical Hunter","#303746",hunterRank(hunterPoints()).index>=7,"Mythical Seeker rank"]
   ];}
   function hunterAppearance(raw){return Object.fromEntries(Object.entries(hunterAppearanceOptions).map(([k,values])=>[k,values.includes(raw?.[k])?raw[k]:values[0]]));}
   function hunterAvatar(raw){
@@ -1152,7 +1152,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const a=hunterAppearance(raw),svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
     const outfits={"urban-outfit":"#303746","arctic-outfit":"#e0e4e9","celestial-outfit":"#7356a8"};
     for(const id of raw?.previewAccessory?[raw.previewAccessory]:active){if(outfits[id])a.outfit=outfits[id];if(id==="silver-hair")a.hair="#e2e5ef";}
-    svg.setAttribute("viewBox","0 0 160 240");svg.setAttribute("width","160");svg.setAttribute("height","240");svg.setAttribute("role","img");svg.setAttribute("aria-label","Custom hunter character");
+    svg.setAttribute("viewBox","0 0 160 240");svg.setAttribute("width","160");svg.setAttribute("height","240");svg.setAttribute("role","img");svg.setAttribute("aria-label","Custom seeker character");
     const shape=(tag,attrs)=>{const n=document.createElementNS("http://www.w3.org/2000/svg",tag);Object.entries(attrs).forEach(([k,v])=>n.setAttribute(k,String(v)));svg.append(n);};
     const path=(d,fill)=>shape("path",{d,fill,stroke:"#253044","stroke-width":2,"stroke-linejoin":"round"});
     if(a.style==="long")path("M45 48 Q40 10 80 10 Q120 10 115 48 L125 112 L35 112 Z",a.hair);
@@ -1212,7 +1212,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     const avatar=hunterAvatar({...profile.appearance,...(selected&&profile.cosmetic!=="Rookie Hunter"?{outfit:selected[1],uniform:profile.cosmetic}:{})});
     avatar.setAttribute("width","96");avatar.setAttribute("height","144");
-    const name=document.createElement("strong");name.textContent=profile.name||"Hunter";
+    const name=document.createElement("strong");name.textContent=profile.name||"Seeker";
     const rank=document.createElement("p");rank.textContent=hunterRank(hunterPoints()).title;
     card.replaceChildren(avatar,name,rank);animateHunter(avatar,mood);
   }
@@ -1271,14 +1271,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     const heading=document.createElement("h2");heading.textContent="COSMETIC SHOP • COMING SOON";shop.append(heading);
     const intro=document.createElement("p");intro.textContent="Optional appearance upgrades only. No combat advantages. Purchases are not available in this prototype.";shop.append(intro);
     const catalogue=[
-      ["Hunter cosmetics","hunter-cap","Hunter Cap",99],["Hunter cosmetics","explorer-pack","Explorer Backpack",149],["Hunter cosmetics","energy-visor","Energy Visor",199],["Hunter cosmetics","gold-scanner","Golden Scanner",199],["Hunter cosmetics","elemental-gauntlets","Elemental Gauntlets",199],["Hunter cosmetics","mythical-aura","Mythical Aura",299],["Hunter cosmetics","urban-outfit","Urban Hunter",299],["Hunter cosmetics","arctic-outfit","Arctic Explorer",399],["Hunter cosmetics","celestial-outfit","Celestial Hunter",499],["Hunter cosmetics","silver-hair","Silver Hairstyle",99],["Hunter cosmetics","victory-dance","Victory Dance",199],["Hunter cosmetics","hunter-bundle","Hunter Collection Bundle",799],
-      ["Monster cosmetics","fire-aurora","Fire Aurora",199],["Monster cosmetics","fire-solar","Fire Solar",299],["Monster cosmetics","fire-phantom","Fire Phantom",299],["Monster cosmetics","water-aurora","Water Aurora",199],["Monster cosmetics","water-solar","Water Solar",299],["Monster cosmetics","water-phantom","Water Phantom",299],["Monster cosmetics","earth-aurora","Earth Aurora",199],["Monster cosmetics","earth-solar","Earth Solar",299],["Monster cosmetics","earth-phantom","Earth Phantom",299],["Monster cosmetics","electric-aurora","Electric Aurora",199],["Monster cosmetics","electric-solar","Electric Solar",299],["Monster cosmetics","electric-phantom","Electric Phantom",299]
+      ["Seeker cosmetics","hunter-cap","Seeker Cap",99],["Seeker cosmetics","explorer-pack","Explorer Backpack",149],["Seeker cosmetics","energy-visor","Energy Visor",199],["Seeker cosmetics","gold-scanner","Golden Rift Scanner",199],["Seeker cosmetics","elemental-gauntlets","Elemental Gauntlets",199],["Seeker cosmetics","mythical-aura","Mythical Aura",299],["Seeker cosmetics","urban-outfit","Urban Seeker",299],["Seeker cosmetics","arctic-outfit","Arctic Explorer",399],["Seeker cosmetics","celestial-outfit","Celestial Seeker",499],["Seeker cosmetics","silver-hair","Silver Hairstyle",99],["Seeker cosmetics","victory-dance","Victory Dance",199],["Seeker cosmetics","hunter-bundle","Seeker Collection Bundle",799],
+      ["Scanborn cosmetics","fire-aurora","Fire Aurora",199],["Scanborn cosmetics","fire-solar","Fire Solar",299],["Scanborn cosmetics","fire-phantom","Fire Phantom",299],["Scanborn cosmetics","water-aurora","Water Aurora",199],["Scanborn cosmetics","water-solar","Water Solar",299],["Scanborn cosmetics","water-phantom","Water Phantom",299],["Scanborn cosmetics","earth-aurora","Earth Aurora",199],["Scanborn cosmetics","earth-solar","Earth Solar",299],["Scanborn cosmetics","earth-phantom","Earth Phantom",299],["Scanborn cosmetics","electric-aurora","Electric Aurora",199],["Scanborn cosmetics","electric-solar","Electric Solar",299],["Scanborn cosmetics","electric-phantom","Electric Phantom",299]
     ];
     const tabs=document.createElement("div"),products=document.createElement("div"),preview=document.createElement("article");preview.className="inventory-card premium-preview-panel";preview.hidden=true;
     const showMonsterPreview=(id,name)=>{preview.replaceChildren();preview.hidden=false;const [element,variant]=id.split("-");const title=document.createElement("h3");title.textContent=name+" • Preview";const candidates=collection.filter(m=>String(m.element).toLowerCase()===element);const family=ordinaryFamilies.find(f=>String(f.element).toLowerCase()===element);if(!candidates.length&&!family?.forms?.length){preview.hidden=true;return;}const sample=candidates[0]||{...family.forms[0],familyId:family.id,element:family.element,barcode:"SHOP-PREVIEW",level:1,rarity:"Common"};const before=createArtwork(sample,true),after=createArtwork(sample,true);before.style.filter="none";after.style.filter={aurora:"hue-rotate(100deg) saturate(1.4)",solar:"sepia(.65) saturate(1.8)",phantom:"hue-rotate(220deg) saturate(.8) brightness(.85)"}[variant];const original=document.createElement("p");original.textContent=sample.name+" • Original";const styled=document.createElement("p");styled.textContent=name+" • Concept recolour";const note=document.createElement("p");note.textContent="Compare the original creature with this premium recolour. Evolution, rarity and battle statistics remain unchanged. Preview only; no ownership changes.";const close=document.createElement("button");close.textContent="CLOSE PREVIEW";close.onclick=()=>{preview.hidden=true;preview.replaceChildren();};const comparison=document.createElement("div");comparison.className="premium-comparison";const originalPanel=document.createElement("div"),styledPanel=document.createElement("div");originalPanel.append(original,before);styledPanel.append(styled,after);comparison.append(originalPanel,styledPanel);preview.append(title,comparison,note,close);};
     const showPreview=(id,name)=>{preview.replaceChildren();preview.hidden=false;const title=document.createElement("h3");title.textContent=name+" • Preview";const appearance={...hunterAppearance(expansion.profile?.appearance)};const outfits={"urban-outfit":"#303746","arctic-outfit":"#e0e4e9","celestial-outfit":"#7356a8"};if(outfits[id])appearance.outfit=outfits[id];if(id==="silver-hair")appearance.hair="#e2e5ef";const avatar=hunterAvatar({...appearance,previewAccessory:id});if(id==="arctic-outfit")avatar.style.filter="brightness(1.12) saturate(.65)";const note=document.createElement("p");note.textContent="Temporary concept preview — not owned or equipped. Changes appearance only; no bonuses to battles, XP or scanning.";preview.append(title,avatar,note);if(id==="victory-dance")animateHunter(avatar,"victory");const close=document.createElement("button");close.textContent="CLOSE PREVIEW";close.onclick=()=>{preview.hidden=true;preview.replaceChildren();};preview.append(close);};
-    const display=category=>{products.replaceChildren();for(const [group,id,name,pence] of catalogue.filter(x=>x[0]===category||(category==="Outfits & hair"&&["outfit","hair"].includes(premiumCosmeticSlot(x[1])))||(category==="Accessories"&&["hunter-cap","explorer-pack","energy-visor","gold-scanner","elemental-gauntlets","mythical-aura"].includes(x[1]))||(category==="Featured"&&["celestial-outfit","mythical-aura","fire-aurora","water-phantom"].includes(x[1])))){const card=document.createElement("article");card.className="inventory-card";card.classList?.add("premium-product-card");const title=document.createElement("h3");title.textContent=name;const price=document.createElement("p");price.className="premium-product-price";price.textContent="Proposed price: £"+(pence/100).toFixed(2);const visual=document.createElement("span");visual.className="premium-product-icon";visual.setAttribute?.("aria-hidden","true");visual.textContent=group==="Monster cosmetics"?({fire:"🔥",water:"💧",earth:"🌿",electric:"⚡"}[id.split("-")[0]]||"✦"):({"hunter-cap":"🧢","explorer-pack":"🎒","energy-visor":"🥽","gold-scanner":"📱","elemental-gauntlets":"🧤","mythical-aura":"✨","silver-hair":"✂️","victory-dance":"🎉","hunter-bundle":"🎁"}[id]||"👕");title.prepend?.(visual);const button=document.createElement("button");button.textContent=ownsPremiumCosmetic(id)?"OWNED":"LOCKED • COMING SOON";button.disabled=true;card.append(title,price,button);if(group==="Monster cosmetics"||["urban-outfit","arctic-outfit","celestial-outfit","silver-hair","victory-dance","hunter-cap","explorer-pack","energy-visor","gold-scanner","elemental-gauntlets","mythical-aura"].includes(id)){const tryOn=document.createElement("button");tryOn.textContent="PREVIEW";tryOn.className="premium-preview-button";tryOn.onclick=()=>group==="Monster cosmetics"?showMonsterPreview(id,name):showPreview(id,name);card.append(tryOn);}products.append(card);}};
-    for(const category of ["Hunter cosmetics","Monster cosmetics","Outfits & hair","Accessories","Featured"]){const button=document.createElement("button");button.textContent=category;button.onclick=()=>{preview.hidden=true;preview.replaceChildren();display(category);};tabs.append(button);}
+    const display=category=>{products.replaceChildren();for(const [group,id,name,pence] of catalogue.filter(x=>x[0]===category||(category==="Outfits & hair"&&["outfit","hair"].includes(premiumCosmeticSlot(x[1])))||(category==="Accessories"&&["hunter-cap","explorer-pack","energy-visor","gold-scanner","elemental-gauntlets","mythical-aura"].includes(x[1]))||(category==="Featured"&&["celestial-outfit","mythical-aura","fire-aurora","water-phantom"].includes(x[1])))){const card=document.createElement("article");card.className="inventory-card";card.classList?.add("premium-product-card");const title=document.createElement("h3");title.textContent=name;const price=document.createElement("p");price.className="premium-product-price";price.textContent="Proposed price: £"+(pence/100).toFixed(2);const visual=document.createElement("span");visual.className="premium-product-icon";visual.setAttribute?.("aria-hidden","true");visual.textContent=group==="Scanborn cosmetics"?({fire:"🔥",water:"💧",earth:"🌿",electric:"⚡"}[id.split("-")[0]]||"✦"):({"hunter-cap":"🧢","explorer-pack":"🎒","energy-visor":"🥽","gold-scanner":"📱","elemental-gauntlets":"🧤","mythical-aura":"✨","silver-hair":"✂️","victory-dance":"🎉","hunter-bundle":"🎁"}[id]||"👕");title.prepend?.(visual);const button=document.createElement("button");button.textContent=ownsPremiumCosmetic(id)?"OWNED":"LOCKED • COMING SOON";button.disabled=true;card.append(title,price,button);if(group==="Scanborn cosmetics"||["urban-outfit","arctic-outfit","celestial-outfit","silver-hair","victory-dance","hunter-cap","explorer-pack","energy-visor","gold-scanner","elemental-gauntlets","mythical-aura"].includes(id)){const tryOn=document.createElement("button");tryOn.textContent="PREVIEW";tryOn.className="premium-preview-button";tryOn.onclick=()=>group==="Scanborn cosmetics"?showMonsterPreview(id,name):showPreview(id,name);card.append(tryOn);}products.append(card);}};
+    for(const category of ["Seeker cosmetics","Scanborn cosmetics","Outfits & hair","Accessories","Featured"]){const button=document.createElement("button");button.textContent=category;button.onclick=()=>{preview.hidden=true;preview.replaceChildren();display(category);};tabs.append(button);}
     const ownership=document.createElement("article");ownership.className="inventory-card";
     const ownershipTitle=document.createElement("h3");ownershipTitle.textContent="PREMIUM WARDROBE";
     const ownershipStatus=document.createElement("p");const ownedCount=catalogue.filter(([,id])=>ownsPremiumCosmetic(id)).length;ownershipStatus.textContent=ownedCount+" owned • "+(catalogue.length-ownedCount)+" locked";
@@ -1316,7 +1316,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
     };
     renderWardrobe();ownership.append(wardrobeItems);
-    shop.append(ownership,tabs,preview,products);display("Hunter cosmetics");
+    shop.append(ownership,tabs,preview,products);display("Seeker cosmetics");
     root.append(shop);
   }
   function renderHunterProfile(){
@@ -1325,29 +1325,29 @@ document.addEventListener("DOMContentLoaded", async () => {
     const shopButton=document.createElement("button");shopButton.textContent="COSMETIC SHOP";shopButton.onclick=()=>window.showSection("cosmeticShopSection");root.append(shopButton);
     const profile=expansion.profile||{},rank=hunterRank(hunterPoints());
     const card=document.createElement("article");card.className="inventory-card";
-    const title=document.createElement("h2");title.textContent=profile.name||"Unnamed Hunter";
-    const rankText=document.createElement("p");rankText.textContent=rank.title+" • "+hunterPoints()+" Hunter Points";
-    const name=document.createElement("input");name.type="text";name.maxLength=24;name.value=profile.name||"";name.placeholder="Choose your hunter name";name.setAttribute("aria-label","Hunter name");
-    const select=document.createElement("select");select.setAttribute("aria-label","Favourite monster");
+    const title=document.createElement("h2");title.textContent=profile.name||"Unnamed Seeker";
+    const rankText=document.createElement("p");rankText.textContent=rank.title+" • "+hunterPoints()+" Seeker Points";
+    const name=document.createElement("input");name.type="text";name.maxLength=24;name.value=profile.name||"";name.placeholder="Choose your seeker name";name.setAttribute("aria-label","Seeker name");
+    const select=document.createElement("select");select.setAttribute("aria-label","Favourite Scanborn");
     const empty=document.createElement("option");empty.value="";empty.textContent="No favourite selected";select.append(empty);
     collection.forEach(m=>{const option=document.createElement("option");option.value=m.barcode;option.textContent=m.name+" • Lv "+m.level;select.append(option);});
     select.value=collection.some(m=>m.barcode===profile.favourite)?profile.favourite:"";
     const appearance=hunterAppearance(profile.appearance),creator=document.createElement("div"),preview=document.createElement("div");
     const creatorTitle=document.createElement("h3");creatorTitle.textContent="CHARACTER CREATOR";creator.append(creatorTitle,preview);
     let cosmetic=profile.cosmetic||"Rookie Hunter";const refreshAvatar=()=>{const selected=hunterCosmetics().find(x=>x[0]===cosmetic&&x[2]);preview.replaceChildren(hunterAvatar({...appearance,...(selected&&cosmetic!=="Rookie Hunter"?{outfit:selected[1],uniform:cosmetic}:{})}));};refreshAvatar();
-    for(const [key,values] of Object.entries(hunterAppearanceOptions)){const label=document.createElement("label");label.textContent=key[0].toUpperCase()+key.slice(1)+" ";const choice=document.createElement("select");choice.setAttribute("aria-label",key);values.forEach((value,i)=>{const o=document.createElement("option");o.value=value;o.textContent=["style","body","accessory"].includes(key)?value:key+" "+(i+1);choice.append(o);});choice.value=appearance[key];choice.onchange=()=>{appearance[key]=choice.value;refreshAvatar();};label.append(choice);creator.append(label);}
-    const wardrobe=document.createElement("div"),wardrobeTitle=document.createElement("h3");wardrobeTitle.textContent="UNLOCKABLE HUNTER OUTFITS";wardrobe.append(wardrobeTitle);
-    hunterCosmetics().forEach(([title,color,unlocked,requirement])=>{const button=document.createElement("button");button.textContent=(unlocked?"":"🔒 ")+title+" • "+requirement;button.disabled=!unlocked;button.onclick=()=>{cosmetic=title;refreshAvatar();};wardrobe.append(button);});
+    for(const [key,values] of Object.entries(hunterAppearanceOptions)){const label=document.createElement("label");label.textContent=key[0].toUpperCase()+key.slice(1)+" ";const choice=document.createElement("select");choice.setAttribute("aria-label",key);values.forEach((value,i)=>{const o=document.createElement("option");o.value=value;o.textContent=key==="accessory"&&value==="scanner"?"Rift Scanner":["style","body","accessory"].includes(key)?value:key+" "+(i+1);choice.append(o);});choice.value=appearance[key];choice.onchange=()=>{appearance[key]=choice.value;refreshAvatar();};label.append(choice);creator.append(label);}
+    const wardrobe=document.createElement("div"),wardrobeTitle=document.createElement("h3");wardrobeTitle.textContent="UNLOCKABLE SEEKER OUTFITS";wardrobe.append(wardrobeTitle);
+    hunterCosmetics().forEach(([title,color,unlocked,requirement])=>{const button=document.createElement("button");button.textContent=(unlocked?"":"🔒 ")+title.replace(/ Hunter$/, " Seeker")+" • "+requirement;button.disabled=!unlocked;button.onclick=()=>{cosmetic=title;refreshAvatar();};wardrobe.append(button);});
     creator.append(wardrobe);
         const save=document.createElement("button");save.textContent="SAVE PROFILE";save.disabled=!expansionWritable;
     const status=document.createElement("p");status.setAttribute("role","status");
-    save.onclick=()=>{const value=name.value.trim().slice(0,24);if(!value){status.textContent="Enter a hunter name.";return;}const favourite=collection.some(m=>m.barcode===select.value)?select.value:"";if(saveExpansion({...expansion,profile:{...profile,name:value,favourite,appearance:hunterAppearance(appearance),cosmetic}})){document.getElementById("hunterWelcome")?.remove();renderHunterProfile();}else status.textContent="Profile could not be saved.";};
+    save.onclick=()=>{const value=name.value.trim().slice(0,24);if(!value){status.textContent="Enter a seeker name.";return;}const favourite=collection.some(m=>m.barcode===select.value)?select.value:"";if(saveExpansion({...expansion,profile:{...profile,name:value,favourite,appearance:hunterAppearance(appearance),cosmetic}})){document.getElementById("hunterWelcome")?.remove();renderHunterProfile();}else status.textContent="Profile could not be saved.";};
     card.append(title,rankText,name,select,creator,save,status);const scienceTitle=researchTitle();if(scienceTitle){const p=document.createElement("p");p.textContent="🔬 "+scienceTitle;card.append(p);}root.append(card);
     const favourite=collection.find(m=>m.barcode===profile.favourite);
     if(favourite){const f=document.createElement("article");f.className="inventory-card";const label=document.createElement("h3");label.textContent="FAVOURITE • "+favourite.name;f.append(label,createArtwork(favourite,true));root.append(f);}
     const stats=document.createElement("article");stats.className="inventory-card";
     const heading=document.createElement("h3");heading.textContent="LIFETIME RECORD";stats.append(heading);
-    for(const [label,value] of [["Unique discoveries",uniqueDiscoveryCount()],["Monsters collected",collection.length],["Recorded battle wins",missionState.lifetimeWins||0],["Regional medals",bossMedals.size+"/4"],["Championship trophies",championshipWins],["Highest Tower floor",towerBest()]]){const line=document.createElement("p");line.textContent=label+": "+value;stats.append(line);}
+    for(const [label,value] of [["Unique discoveries",uniqueDiscoveryCount()],["Scanborn collected",collection.length],["Recorded battle wins",missionState.lifetimeWins||0],["Regional medals",bossMedals.size+"/4"],["Championship trophies",championshipWins],["Highest Tower floor",towerBest()]]){const line=document.createElement("p");line.textContent=label+": "+value;stats.append(line);}
     root.append(stats);
     const badges=document.createElement("article");badges.className="inventory-card";const badgeTitle=document.createElement("h3");badgeTitle.textContent="MEDALS & BADGES";badges.append(badgeTitle);
     const earned=[...bossMedals].map(i=>regions[i]?.medal).filter(Boolean).concat(missionState.achievements.filter(id=>/^season-\d{4}-\d{2}-badge$/.test(id)).map(id=>"Season "+id.slice(7,14)));
@@ -1393,8 +1393,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.getElementById("missionsStatus").textContent=message || (!missionsWritable ? "Mission storage unavailable." : "Daily missions reset at local midnight; weekly missions reset Monday. Claim rewards before reset.");
     const points=hunterPoints(),rank=hunterRank(points);
     const rankCard=document.createElement("article");rankCard.className="inventory-card";
-    const rankTitle=document.createElement("h2");rankTitle.textContent="HUNTER RANK "+["I","II","III","IV","V","VI","VII","VIII"][rank.index]+" • "+rank.title;
-    const rankInfo=document.createElement("p");rankInfo.textContent=points+" Hunter Points • "+(rank.next===null?"Maximum rank":(rank.next-points)+" to next rank");
+    const rankTitle=document.createElement("h2");rankTitle.textContent="SEEKER RANK "+["I","II","III","IV","V","VI","VII","VIII"][rank.index]+" • "+rank.title;
+    const rankInfo=document.createElement("p");rankInfo.textContent=points+" Seeker Points • "+(rank.next===null?"Maximum rank":(rank.next-points)+" to next rank");
     rankCard.append(rankTitle,rankInfo);
     if(rank.next!==null){const bar=document.createElement("progress");bar.max=rank.next-rank.minimum;bar.value=points-rank.minimum;bar.style.width="100%";rankCard.append(bar);}
     root.append(rankCard);
@@ -1417,10 +1417,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     const tasks=[
       [wp+"scan","Discover 20 new barcodes",weekly.scans,20,100,false],
       [wp+"win","Win 12 battles",weekly.wins,12,120,false],
-      [wp+"evolve","Evolve 3 monsters",weekly.evolutions,3,100,false],
+      [wp+"evolve","Evolve 3 Scanborn",weekly.evolutions,3,100,false],
       [prefix+"scan","Season: Discover 50 new barcodes",season.scans,50,250,false],
       [prefix+"win","Season: Win 25 battles",season.wins,25,300,false],
-      [prefix+"evolve","Season: Evolve 5 monsters",season.evolutions,5,200,false],
+      [prefix+"evolve","Season: Evolve 5 Scanborn",season.evolutions,5,200,false],
       [prefix+"badge","Season: Earn completion badge",["scan","win","evolve"].filter(k=>missionState.achievements.includes(prefix+k)).length,3,500,false],
       ["streak3","Maintain a 3-day scan streak",missionState.bestScanStreak||0,3,75,false],
       ["streak7","Maintain a 7-day scan streak",missionState.bestScanStreak||0,7,150,false],
@@ -1429,9 +1429,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       ...[[25,50],[100,150],[250,300],[500,600],[1000,1200]].map(([n,reward])=>["discover"+n,"Discover "+n+" unique barcodes",discoveries,n,reward,false]),
       ["dailyScan","Discover 5 new barcodes",missionState.scans,5,40,true],
       ["dailyWin","Win 3 battles",missionState.wins,3,50,true],
-      ["dailyEvolve","Evolve a monster",missionState.evolutions,1,60,true],
-      ["legend","Own a legendary monster",collection.filter(m=>m.rarity==="Legendary").length,1,100,false],
-      ["collector","Collect 100 monsters",collection.length,100,300,false],
+      ["dailyEvolve","Evolve a Scanborn",missionState.evolutions,1,60,true],
+      ["legend","Own a legendary Scanborn",collection.filter(m=>m.rarity==="Legendary").length,1,100,false],
+      ["collector","Collect 100 Scanborn",collection.length,100,300,false],
       ["veteran","Win 25 battles",missionState.lifetimeWins,25,200,false],
       ["medals","Earn all four regional medals",bossMedals.size,4,250,false],
       ["champion","Become Grand Champion",championshipWins,1,300,false]
@@ -1452,7 +1452,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         if(!saveMissions({...missionState,[field]:[...missionState[field],id]})){renderMissions("Unable to save claim.");return;}
         if(!earnCoins(reward)){saveMissions(previous);renderMissions("Unable to save reward.");return;}
         renderMissions("Reward claimed: +"+reward+" HC!");
-        rewardCelebration("REWARD CLAIMED!", "+"+reward+" Hunter Coins",daily?1:3,"🪙",label);
+        rewardCelebration("REWARD CLAIMED!", "+"+reward+" Honour Coins",daily?1:3,"🪙",label);
       });
       card.append(heading,progress,detail,button);root.appendChild(card);
     }
@@ -1462,7 +1462,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const root = document.getElementById("marketplaceList");
     if (!root) return;
     root.replaceChildren();
-    document.getElementById("marketplaceStatus").textContent = message || (!economyWritable || !inventoryWritable ? "Storage unavailable. Purchases disabled." : "Spend earned Hunter Coins on supplies.");
+    document.getElementById("marketplaceStatus").textContent = message || (!economyWritable || !inventoryWritable ? "Storage unavailable. Purchases disabled." : "Spend earned Honour Coins on supplies.");
     Object.entries(shopPrices).forEach(([id, price]) => {
       const item = itemCatalog[id];
       const card = document.createElement("article");
@@ -1581,11 +1581,11 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // V73: research is stored in the existing expansion backup and test sandbox.
   const researchBranches=[
-    ["Exploration","🧭",[["Discover 10 unique barcodes",10,"scans"],["Clear all four regions",4,"regions"],["Upgrade sanctuaries 4 times",4,"habitats"]]],
-    ["Evolution","🧬",[["Discover 15 forms",15,"forms"],["Raise a monster to level 25",25,"level"],["Raise a monster to level 50",50,"level"]]],
+    ["Exploration","🧭",[["Discover 10 unique barcodes",10,"scans"],["Clear all four regions",4,"regions"],["upgrade habitats 4 times",4,"habitats"]]],
+    ["Evolution","🧬",[["Discover 15 forms",15,"forms"],["Raise a Scanborn to level 25",25,"level"],["Raise a Scanborn to level 50",50,"level"]]],
     ["Genetics","🔬",[["Collect 5 families",5,"families"],["Collect all four battle types",4,"types"],["Collect 15 families",15,"families"]]],
     ["Equipment","⚙️",[["Discover 3 equipment pieces",3,"gear"],["Discover 8 equipment pieces",8,"gear"],["Obtain tier 3 equipment",3,"gearTier"]]],
-    ["Mythology","✨",[["Collect a Legendary monster",1,"legendary"],["Collect 3 Legendary monsters",3,"legendary"],["Collect a mythical family",1,"mythical"]]],
+    ["Mythology","✨",[["Collect a Legendary Scanborn",1,"legendary"],["Collect 3 Legendary Scanborn",3,"legendary"],["Collect a mythical family",1,"mythical"]]],
     ["Ancient History","🏺",[["Discover 3 relic fragments or keys",3,"relics"],["Discover 8 relic fragments or keys",8,"relics"],["Win the Grand Championship",1,"champion"]]]
   ];
   const researchIDs=researchBranches.flatMap((b,i)=>b[2].map((_,j)=>i+":"+j));
@@ -1599,7 +1599,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   function geneticTraitLabel(monster) {
     const trait = geneticTrait(monster);
     const descriptions = {
-      Fierce: "+5% attack", Resilient: "+5% defence", Gifted: "+5 XP from Training Crystals",
+      Fierce: "+5% attack", Resilient: "+5% defence", Gifted: "+5 XP from Training Essence Crystals",
       Adaptable: "+3% attack and defence", Energetic: "+10 starting Signal", Mutated: "+5% attack and defence"
     };
     return trait ? trait + " • " + descriptions[trait] : "";
@@ -1608,7 +1608,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   function geneticDisplay(monster) {
     const label = geneticTraitLabel(monster);
     const text = document.createElement("p");
-    text.textContent = label ? "🧬 " + label : "";
+    text.textContent = label ? "🧬 Gene Signature • " + label : "";
     text.hidden = !label;
     return text;
   }
@@ -1648,7 +1648,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     function updatePreview(){
       preview.replaceChildren();
       const a=eligible.find(m=>m.barcode===first.value),b=eligible.find(m=>m.barcode===second.value);
-      const heading=document.createElement("h3");heading.textContent="GENETIC ANALYSIS";preview.append(heading);
+      const heading=document.createElement("h3");heading.textContent="GENE SIGNATURE ANALYSIS";preview.append(heading);
       function line(value){const p=document.createElement("p");p.textContent=value;preview.append(p);}
       if(!a||!b){line("Choose two compatible adults to analyse offspring potential.");return;}
       const rarities=["Common","Uncommon","Rare","Epic","Legendary"];
@@ -1675,7 +1675,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const next={id,baseline,family:(hash%2?a:b).familyId,rarity:rarities[Math.min(ceiling,rank)],attack:10+hash%15,defence:10+Math.floor(hash/15)%15,geneticTrait:inheritedTrait(a,b,id)};
       if(!saveExpansion({...expansion,breeding:next})){status.textContent="Could not save egg.";return;}renderBreeding();
     };
-    card.append(first,second,preview,start,status);if(eligible.length<2)status.textContent="Raise at least two non-mythical monsters to level 25.";
+    card.append(first,second,preview,start,status);if(eligible.length<2)status.textContent="Raise at least two non-mythical Scanborn to level 25.";
   }
   function researchMetrics(){
     const claims=Object.values(expansion.claims);
@@ -1697,7 +1697,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   function renderResearchRewards(){
     const root=document.getElementById("researchRewards");if(!root)return;root.replaceChildren();
     const card=document.createElement("article");card.className="inventory-card";const heading=document.createElement("h3");heading.textContent="TECHNOLOGY UNLOCKS";card.append(heading);
-    for(const [cost,label] of [[300,"Junior Scientist profile title"],[600,"Advanced Training: +5 XP per Training Crystal"],[1200,"Scanner Intelligence: discovery category readout"],[1800,"Master Researcher profile title"]]){const p=document.createElement("p");p.textContent=(researchPoints()>=cost?"✓ UNLOCKED":"🔒 "+cost+" RP")+" • "+label;card.append(p);}root.append(card);
+    for(const [cost,label] of [[300,"Junior Scientist profile title"],[600,"Advanced Training: +5 XP per Training Essence Crystal"],[1200,"Rift Scanner Intelligence: discovery category readout"],[1800,"Master Researcher profile title"]]){const p=document.createElement("p");p.textContent=(researchPoints()>=cost?"✓ UNLOCKED":"🔒 "+cost+" RP")+" • "+label;card.append(p);}root.append(card);
   }
   function renderResearch(){
     const root=document.getElementById("researchList"),status=document.getElementById("researchStatus");
@@ -1783,7 +1783,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const title=document.createElement("h2");
     title.textContent=reward.kind==="skin"?"🎨 "+["Aurora","Solar","Phantom"][reward.variant]+" "+ordinaryFamilies.find(f=>f.id===reward.family).element+" skin":reward.kind==="fragment"?"🏺 "+["FIRE","WATER","EARTH","ELECTRIC"][reward.element]+" RELIC FRAGMENT":reward.kind==="key"?"🗝️ ANCIENT "+["FIRE","WATER","EARTH","ELECTRIC"][reward.element]+" KEY":reward.kind==="secret"?"🗝️ HIDDEN BOSS SIGNAL":reward.kind==="egg"?"🥚 MYSTERY EGG":reward.kind==="essence"?"✨ MYTHICAL "+mythicalFamilies.find(f=>f.id===reward.family).element.toUpperCase()+" ESSENCE":"⚔️ "+gearRarities[reward.tier].toUpperCase()+" "+gearNames[reward.gear].toUpperCase();
     const description=document.createElement("p");
-    description.textContent=reward.kind==="skin"?"Unlock an alternate appearance for a matching monster family. Equip in Inventory.":reward.kind==="fragment"?"Collect 20 matching fragments and an ancient key to unlock Legendary equipment.":reward.kind==="key"?"Use with 20 matching relic fragments in Inventory.":reward.kind==="secret"?"Claim this signal to unlock a repeatable hidden boss challenge in Inventory.":reward.kind==="egg"?"Claim this egg and discover 25 additional unique barcodes to hatch it.":reward.kind==="essence"?"Collect 50 matching fragments to awaken a mythical creature in Inventory.":"Equipment bonus: "+gearBonuses[reward.tier]+"%. Equip from Inventory.";
+    description.textContent=reward.kind==="skin"?"Unlock an alternate appearance for a matching Scanborn family. Equip in Inventory.":reward.kind==="fragment"?"Collect 20 matching fragments and an ancient key to unlock Legendary equipment.":reward.kind==="key"?"Use with 20 matching relic fragments in Inventory.":reward.kind==="secret"?"Claim this signal to unlock a repeatable hidden boss challenge in Inventory.":reward.kind==="egg"?"Claim this egg and discover 25 additional unique barcodes to hatch it.":reward.kind==="essence"?"Collect 50 matching fragments to awaken a mythical creature in Inventory.":"Equipment bonus: "+gearBonuses[reward.tier]+"%. Equip from Inventory.";
     const claim=document.createElement("button");claim.textContent="CLAIM DISCOVERY";
     claim.onclick=()=>{
       if(!inventoryWritable||barcodeClaimed(code))return;
@@ -1801,13 +1801,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     const claims=Object.values(expansion.claims);
     const tabs=document.getElementById("inventoryTabs");
     tabs.replaceChildren();
-    const categories=[["supplies","🧪 Supplies",itemIDs.reduce((n,id)=>n+inventory[id],0)+availableXPCapsules().length],["equipment","⚔️ Equipment",claims.filter(r=>r.kind==="equipment").length],["essence","✨ Sanctuary",claims.filter(r=>r.kind==="essence").length],["egg","🥚 Hatchery",claims.filter(r=>r.kind==="egg").length],["relic","🏺 Relics",claims.filter(r=>["fragment","key"].includes(r.kind)&&!r.used).length],["secret","👑 Bosses",claims.filter(r=>r.kind==="secret").length],["skin","🎨 Cosmetics",claims.filter(r=>r.kind==="skin").length]];
+    const categories=[["supplies","🧪 Supplies",itemIDs.reduce((n,id)=>n+inventory[id],0)+availableXPCapsules().length],["equipment","⚔️ Equipment",claims.filter(r=>r.kind==="equipment").length],["essence","✨ Mythical Awakening",claims.filter(r=>r.kind==="essence").length],["egg","🥚 Hatchery",claims.filter(r=>r.kind==="egg").length],["relic","🏺 Relics",claims.filter(r=>["fragment","key"].includes(r.kind)&&!r.used).length],["secret","👑 Bosses",claims.filter(r=>r.kind==="secret").length],["skin","🎨 Cosmetics",claims.filter(r=>r.kind==="skin").length]];
     categories.forEach(([id,label,count])=>{const button=document.createElement("button");button.type="button";button.textContent=label+" ("+count+")";button.setAttribute("aria-pressed",String(inventoryCategory===id));button.onclick=()=>{inventoryCategory=id;document.getElementById("trainingTarget").hidden=true;renderInventory();};tabs.append(button);});
     inventoryList.hidden=inventoryCategory!=="supplies";root.hidden=inventoryCategory==="supplies";
     if(inventoryCategory==="supplies")return;
     const emptyMessage=message=>{const p=document.createElement("p");p.textContent=message;root.append(p);};
     if(inventoryCategory==="essence"){
-    const sanctuary=document.createElement("h2");sanctuary.textContent="MYTHICAL SANCTUARY";root.append(sanctuary);
+    const sanctuary=document.createElement("h2");sanctuary.textContent="MYTHICAL AWAKENING";root.append(sanctuary);
     mythicalFamilies.forEach(f=>{
       const card=document.createElement("div");card.className="inventory-card";
       const count=Object.values(expansion.claims).filter(r=>r.kind==="essence"&&r.family===f.id).length;
@@ -1843,7 +1843,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
     const summary=document.createElement("p");summary.textContent=skins.length+" cosmetic discoveries owned. Skins apply to matching evolution families.";root.append(summary);
     if(!skins.length)emptyMessage("Scan new barcodes to discover cosmetic appearances.");
-    else skins.forEach(([c,r])=>{const f=ordinaryFamilies.find(f=>f.id===r.family);if(!f)return;const p=document.createElement("p");p.textContent=variants[r.variant]+" • "+f.forms[0].name+" family"+(collection.some(m=>m.familyId===r.family)?"":" • matching monster not owned");root.append(p);});
+    else skins.forEach(([c,r])=>{const f=ordinaryFamilies.find(f=>f.id===r.family);if(!f)return;const p=document.createElement("p");p.textContent=variants[r.variant]+" • "+f.forms[0].name+" family"+(collection.some(m=>m.familyId===r.family)?"":" • matching Scanborn not owned");root.append(p);});
     }
     if(inventoryCategory==="relic"){
     const relicHeading=document.createElement("h2");relicHeading.textContent="ANCIENT RELICS";root.append(relicHeading);
@@ -2003,16 +2003,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     heading.textContent = enemy.name + " challenges you!";
     const intro = document.createElement("p");
     intro.textContent = "A wild " + getFamily(enemy).element +
-      " monster appeared from this barcode. Its battle level and evolved form scale to your squad leader. Win for the usual victory XP!";
+      " Scanborn appeared from this barcode. Its battle level and evolved form scale to your squad leader. Win for the usual victory XP!";
     const fight = document.createElement("button");
-    fight.textContent = "⚔️ BATTLE WILD MONSTER";
+    fight.textContent = "⚔️ BATTLE WILD SCANBORN";
     fight.disabled = collection.length === 0 || !inventoryWritable;
     const leave = document.createElement("button");
     leave.textContent = "LEAVE ENCOUNTER";
     leave.className = "secondary";
     fight.addEventListener("click", () => {
       if (!collection.length) {
-        statusText.textContent = "Collect a monster before starting a wild battle.";
+        statusText.textContent = "Collect a Scanborn before starting a wild battle.";
         return;
       }
       if (!claimEncounterBarcode(barcode)) {
@@ -2036,7 +2036,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       createTypeIdentity(enemy), intro, fight, leave);
     if (!collection.length) {
       const notice = document.createElement("p");
-      notice.textContent = "Collect at least one monster before challenging a wild enemy.";
+      notice.textContent = "Collect at least one Scanborn before challenging a wild enemy.";
       monsterPanel.appendChild(notice);
     }
   }
@@ -2065,7 +2065,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if(item.stat){const use=document.createElement("button");use.textContent="OPEN TRAINING CENTRE";use.disabled=!inventory[id];use.addEventListener("click",()=>window.showSection("trainingSection"));card.append(use);}
       if (id === "training") {
         const use = document.createElement("button");
-        use.textContent = "USE ON MONSTER";
+        use.textContent = "USE ON SCANBORN";
         use.disabled = inventory.training === 0 || activeMonsters().every(m => m.level >= 100) ||
           !inventoryWritable;
         use.addEventListener("click", () => {
@@ -2092,12 +2092,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     const card = document.createElement("article");
     card.className = "inventory-card";
     const title = document.createElement("strong");
-    title.textContent = "XP Capsules";
+    title.textContent = "Essence Crystals";
     const owned = document.createElement("b");
     owned.textContent = "Owned: " + count;
     const use = document.createElement("button");
     use.type = "button";
-    use.textContent = "Choose XP Capsule";
+    use.textContent = "Choose an Essence Crystal";
     use.disabled = !collectionWritable || !xpCapsuleRecipients().length;
     use.onclick = renderXPCapsulePicker;
     card.append(title, owned, use);
@@ -2114,9 +2114,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!quantities.size || !recipients.length) return;
 
     const heading = document.createElement("h3");
-    heading.textContent = "Use an XP Capsule";
+    heading.textContent = "Use an Essence Crystal";
     const amountLabel = document.createElement("label");
-    amountLabel.textContent = "XP Capsule ";
+    amountLabel.textContent = "Essence Crystal ";
     const amount = document.createElement("select");
     for (const [xp, count] of [...quantities].sort(([left], [right]) => left - right)) {
       const option = document.createElement("option");
@@ -2143,7 +2143,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     preview.setAttribute("role", "status");
     const apply = document.createElement("button");
     apply.type = "button";
-    apply.textContent = "Use capsule";
+    apply.textContent = "Use crystal";
 
     function plan() {
       if (!collectionWritable || chooser.hidden) return null;
@@ -2159,12 +2159,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       const choice = plan();
       apply.disabled = !choice;
       if (!choice) {
-        preview.textContent = "This capsule or monster is no longer available.";
+        preview.textContent = "This Essence Crystal or Scanborn is no longer available.";
         return;
       }
       const name = choice.target.nickname || choice.target.name;
       const levelUp = choice.after.level > choice.target.level ? " • Level " + choice.after.level : "";
-      const remaining = choice.left ? " • " + choice.left + " XP stays in the capsule" : "";
+      const remaining = choice.left ? " • " + choice.left + " XP stays in the Essence Crystal" : "";
       preview.textContent = "+" + choice.earned + " XP for " + name + levelUp + remaining;
     }
 
@@ -2176,7 +2176,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const capsules = donatedMonsters.map(record => record === choice.capsule ? {...record, capsuleXP: choice.left} : record);
       // Commit the recipient XP and remaining item balance in one write.
       if (!saveCollection(updated, capsules)) {
-        preview.textContent = "Could not save the XP. Your capsule is still available.";
+        preview.textContent = "Could not save the XP. Your Essence Crystal is still available.";
         return;
       }
       const before = {...choice.target};
@@ -2191,7 +2191,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const close = document.createElement("button");
     close.type = "button";
     close.className = "secondary";
-    close.textContent = "Close XP Capsule picker";
+    close.textContent = "Close Essence Crystal picker";
     close.onclick = () => { chooser.hidden = true; };
     chooser.replaceChildren(heading, amountLabel, recipientLabel, preview, apply, close);
     chooser.hidden = false;
@@ -2203,7 +2203,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const chooser = document.getElementById("trainingTarget");
     chooser.replaceChildren();
     const heading = document.createElement("p");
-    heading.textContent = "Choose a monster to use a Training Crystal";
+    heading.textContent = "Choose a Scanborn to use a Training Essence Crystal";
     chooser.appendChild(heading);
     activeMonsters().filter(m => m.level < 100).forEach(monster => {
       const button = document.createElement("button");
@@ -2574,11 +2574,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     const available = activeMonsters();
     const monster=available.find(m=>m.barcode===trainingMonsterCode);
     if(!monster){
-      const hint=document.createElement("p");hint.textContent=available.length?"Choose a monster to train.":"Add a monster to your active collection first.";panel.append(hint);
+      const hint=document.createElement("p");hint.textContent=available.length?"Choose a Scanborn to train.":"Add a Scanborn to your active collection first.";panel.append(hint);
       for(const m of available){const b=document.createElement("button");b.textContent=m.name+" • LV "+m.level+" • "+m.rarity+" • "+m.barcode;b.addEventListener("click",()=>{trainingMonsterCode=m.barcode;renderTrainingCentre();});panel.append(b);}return;
     }
     const title=document.createElement("h3");title.textContent=monster.name+" • LV "+monster.level;
-    const back=document.createElement("button");back.textContent="CHANGE MONSTER";back.addEventListener("click",()=>{trainingMonsterCode=null;renderTrainingCentre();});
+    const back=document.createElement("button");back.textContent="CHANGE SCANBORN";back.addEventListener("click",()=>{trainingMonsterCode=null;renderTrainingCentre();});
     panel.append(title,createArtwork(monster,true),back);
     const trainingPanel=document.createElement("div");
     const allocation=trainingAllocation(monster);
@@ -2625,7 +2625,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   function monsterQuestPanel(monster){
     const panel=document.createElement("div");
-    const title=document.createElement("h3");title.textContent="MONSTER QUESTS";panel.append(title);
+    const title=document.createElement("h3");title.textContent="SCANBORN QUESTS";panel.append(title);
     for(const [id,label,count,target,reward] of monsterQuestTasks(monster)){
       const key="monsterQuest:"+monster.barcode+":"+id;
       const line=document.createElement("p");line.textContent=label+" • "+Math.min(count,target)+"/"+target+" • "+reward+" HC";
@@ -2642,7 +2642,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         if(!earnCoins(reward)){saveMissions(previous);return;}
         button.disabled=true;button.textContent="CLAIMED";
         renderCollection();
-        rewardCelebration("QUEST COMPLETE!","+"+reward+" Hunter Coins",1,"🪙",label);
+        rewardCelebration("QUEST COMPLETE!","+"+reward+" Honour Coins",1,"🪙",label);
       });
       panel.append(line,button);
     }
@@ -2675,7 +2675,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     details.append(label);
 
     const table = document.createElement("table");
-    table.setAttribute("aria-label", "Side-by-side comparison of monsters in the same evolution family");
+    table.setAttribute("aria-label", "Side-by-side comparison of Scanborn in the same evolution family");
     details.append(table);
 
     function renderComparison() {
@@ -2701,8 +2701,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       for (const [name, value] of [
         ["Level", candidate => String(candidate.level)],
         ["Rarity", candidate => candidate.rarity],
-        ["Genetic trait", candidate => geneticTraitLabel(candidate) || "None"],
-        ["Status", candidate => (candidate.reserved ? "Reserve" : "Active") +
+        ["Gene Signature", candidate => geneticTraitLabel(candidate) || "None"],
+        ["Status", candidate => (candidate.reserved ? "Sanctuary" : "Active") +
           (candidate.barcode === expansion.profile?.favourite ? " • Favourite" : "")]
       ]) {
         const row = document.createElement("tr");
@@ -2727,7 +2727,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const cell = document.createElement("td");
         const review = document.createElement("button");
         review.type = "button";
-        review.textContent = candidate.reserved ? "Review Reserve options" : "Move to Reserve";
+        review.textContent = candidate.reserved ? "Review Sanctuary options" : "Move to Sanctuary";
         review.setAttribute("aria-label", review.textContent + " for " +
           (candidate.nickname || candidate.name) + " (" + candidate.barcode + ")");
         review.disabled = !candidate.reserved && (!collectionWritable || monsterBusy(candidate));
@@ -2758,7 +2758,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const eyebrow = document.createElement("p");
     eyebrow.className = "eyebrow";
-    eyebrow.textContent = "MONSTER PROFILE";
+    eyebrow.textContent = "SCANBORN PROFILE";
 
     const title = document.createElement("h2");
     title.textContent = monster.name;
@@ -2816,7 +2816,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const entry=journalEntry(getFamily(monster),getStage(monster.level));if(entry){const journal=document.createElement("p");journal.textContent="Habitat: "+entry.habitat+" • "+entry.story;profile.insertBefore(journal,closeButton);}
     const personality=monsterPersonality(monster);if(personality){const info=document.createElement("p");info.textContent="Personality: "+personality.name+" — "+personality.description;profile.insertBefore(info,closeButton);}
     const bond=document.createElement("p");bond.textContent="Bond: "+bondRank(monster)+" • "+bondPoints(monster)+" points";profile.insertBefore(bond,closeButton);
-    const nickname=document.createElement("input");nickname.type="text";nickname.maxLength=20;nickname.placeholder="Optional nickname";nickname.value=monster.nickname||"";nickname.setAttribute("aria-label","Monster nickname");
+    const nickname=document.createElement("input");nickname.type="text";nickname.maxLength=20;nickname.placeholder="Optional nickname";nickname.value=monster.nickname||"";nickname.setAttribute("aria-label","Scanborn nickname");
     const saveName=document.createElement("button");saveName.textContent="SAVE NICKNAME";
     saveName.onclick=()=>{const before=monster.nickname;monster.nickname=nickname.value.trim().slice(0,20);if(!saveCollection()){if(before===undefined)delete monster.nickname;else monster.nickname=before;alert("Nickname could not be saved.");return;}renderCollection();showMonsterDetails(monster);};
     profile.insertBefore(nickname,closeButton);profile.insertBefore(saveName,closeButton);
@@ -2827,7 +2827,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function describeSquadBonus(monsters) {
-    if (monsters.length < 3) return "Choose up to 3 monsters. Build a full squad for a bonus.";
+    if (monsters.length < 3) return "Choose up to 3 Scanborn. Build a full squad for a bonus.";
     const types = monsters.map(getBattleType);
     const unique = new Set(types).size;
     const elemental=unique===3?"ELEMENTAL BALANCE: +5% HP.":unique===1?"TYPE UNITY: +10 starting Signal.":"MIXED ELEMENTS.";
@@ -2852,7 +2852,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     let panel=root.querySelector("#expeditionPanel");
     if(!panel){panel=document.createElement("div");panel.id="expeditionPanel";root.append(panel);}
     panel.replaceChildren();
-    const heading=document.createElement("h2");heading.textContent="MONSTER EXPEDITIONS";panel.append(heading);
+    const heading=document.createElement("h2");heading.textContent="SCANBORN EXPEDITIONS";panel.append(heading);
     const count=uniqueDiscoveryCount(),active=expeditionActive();
     const intro=document.createElement("p");intro.textContent=count+" unique discoveries • One expedition at a time. New barcode discoveries advance your expedition.";panel.append(intro);
     const history=expansion.expeditionHistory||{};
@@ -2867,7 +2867,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const required=expeditionRequired(route,active);
         const done=Math.max(0,count-active.baseline);
         const bar=document.createElement("progress");bar.max=required;bar.value=Math.min(done,required);card.append(bar);
-        const status=document.createElement("p");status.textContent=(collection.find(m=>m.barcode===active.barcode)?.name||"Monster")+" • "+Math.min(done,required)+"/"+required+" discoveries";card.append(status);
+        const status=document.createElement("p");status.textContent=(collection.find(m=>m.barcode===active.barcode)?.name||"Scanborn")+" • "+Math.min(done,required)+"/"+required+" discoveries";card.append(status);
         const claim=document.createElement("button");claim.textContent="CLAIM EXPEDITION REWARD";claim.disabled=done<required||!inventoryWritable||!expansionWritable||inventory[route.item]+route.amount>9999;
         claim.onclick=()=>{
           if(expeditionActive()!==active||uniqueDiscoveryCount()-active.baseline<required||!inventoryWritable||!expansionWritable||inventory[route.item]+route.amount>9999)return;
@@ -2883,12 +2883,12 @@ document.addEventListener("DOMContentLoaded", async () => {
 
           if(!expeditionActive())rewardCelebration("EXPEDITION COMPLETE!", "+"+route.amount+" "+itemCatalog[route.item].name,2,itemCatalog[route.item].emoji,route.name);
         };card.append(claim);
-        const cancel=document.createElement("button");cancel.textContent="RECALL WITHOUT REWARD";cancel.onclick=()=>{if(expeditionActive()===active&&confirm("Recall monster and lose expedition progress?")){saveExpansion({...expansion,expedition:null});renderExpeditions(root);}};card.append(cancel);
+        const cancel=document.createElement("button");cancel.textContent="RECALL WITHOUT REWARD";cancel.onclick=()=>{if(expeditionActive()===active&&confirm("Recall Scanborn and lose expedition progress?")){saveExpansion({...expansion,expedition:null});renderExpeditions(root);}};card.append(cancel);
       }else if(!active&&count>=route.unlock){
         const select=document.createElement("select");
         const eligible=activeMonsters().filter(m=>m.level>=route.level&&!selectedSquad.some(x=>x.barcode===m.barcode));
         eligible.forEach(m=>{const o=document.createElement("option");o.value=m.barcode;o.textContent=m.name+" • Lv "+m.level;select.append(o);});
-        const start=document.createElement("button");start.textContent=eligible.length?"START EXPEDITION":"NO ELIGIBLE MONSTER";start.disabled=!eligible.length||!expansionWritable;
+        const start=document.createElement("button");start.textContent=eligible.length?"START EXPEDITION":"NO ELIGIBLE SCANBORN";start.disabled=!eligible.length||!expansionWritable;
         start.onclick=()=>{if(expeditionActive()||uniqueDiscoveryCount()<route.unlock||!activeMonsters().some(m=>m.barcode===select.value&&m.level>=route.level)||selectedSquad.some(m=>m.barcode===select.value))return;if(saveExpansion({...expansion,expedition:{route:index,barcode:select.value,baseline:uniqueDiscoveryCount(),specialised:Boolean(preferred&&getBattleType(collection.find(m=>m.barcode===select.value))===preferred)}}))renderExpeditions(root);};card.append(select,start);
       }else{const p=document.createElement("p");p.textContent=active?"Another expedition is active.":"LOCKED";card.append(p);}
       panel.append(card);
@@ -2904,15 +2904,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     let panel=root.querySelector("#habitatPanel");
     if(!panel){panel=document.createElement("section");panel.id="habitatPanel";root.appendChild(panel);}
     panel.replaceChildren();
-    const heading=document.createElement("h2");heading.textContent="ELEMENTAL SANCTUARIES";panel.append(heading);
-    const intro=document.createElement("p");intro.textContent="Rare Crystals: "+inventory.crystal+" • Collect matching monsters and scan for upgrade materials.";panel.append(intro);
-    for(const [type,label] of [["fire","Fire Sanctuary"],["water","Water Sanctuary"],["earth","Earth Sanctuary"],["electric","Electric Sanctuary"]]){
+    const heading=document.createElement("h2");heading.textContent="Elemental Habitats";panel.append(heading);
+    const intro=document.createElement("p");intro.textContent="Rare Crystals: "+inventory.crystal+" • Collect matching Scanborn and scan for upgrade materials.";panel.append(intro);
+    for(const [type,label] of [["fire","Fire Habitat"],["water","Water Habitat"],["earth","Earth Habitat"],["electric","Electric Habitat"]]){
       const residents=collection.filter(m=>getBattleType(m)===type),level=habitatLevel(type),cost=habitatCost(level);
       const card=document.createElement("article");card.className="adventure-card type-"+type;
       const title=document.createElement("h3");title.textContent=label+" • Level "+level+"/5";
-      const info=document.createElement("p");info.textContent=residents.length+" matching monsters • "+(level===5?"Fully upgraded":"Next level: "+cost+" Rare Crystals and "+(level*3)+" matching monsters");
+      const info=document.createElement("p");info.textContent=residents.length+" matching Scanborn • "+(level===5?"Fully upgraded":"Next level: "+cost+" Rare Crystals and "+(level*3)+" matching Scanborn");
       const roster=document.createElement("p");roster.textContent=residents.slice(0,6).map(m=>m.nickname||m.name).join(" • ")+(residents.length>6?" • +"+(residents.length-6)+" more":"");
-      const button=document.createElement("button");button.textContent=level===5?"MAX LEVEL":"UPGRADE SANCTUARY";button.disabled=level===5||residents.length<level*3||inventory.crystal<cost||!inventoryWritable||!expansionWritable;
+      const button=document.createElement("button");button.textContent=level===5?"MAX LEVEL":"UPGRADE HABITAT";button.disabled=level===5||residents.length<level*3||inventory.crystal<cost||!inventoryWritable||!expansionWritable;
       button.onclick=()=>{
         if(habitatLevel(type)!==level||level>=5||!inventoryWritable||!expansionWritable||inventory.crystal<cost||collection.filter(m=>getBattleType(m)===type).length<level*3)return;
         if(!confirm("Upgrade "+label+" for "+cost+" Rare Crystals?"))return;
@@ -2921,7 +2921,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         inventory.crystal=before-cost;
         if(!saveExpansion({...expansion,habitats:{...expansion.habitats,[type]:level+1}})){
           try{gameStorage.setItem(inventoryKey,JSON.stringify({...inventory,crystal:before}));inventory.crystal=before;}catch(e){inventoryWritable=false;alert("Crystal refund failed. Keep your backup.");}
-        }else rewardCelebration("SANCTUARY UPGRADED!",label+" • Level "+(level+1),2,"✦");
+        }else rewardCelebration("HABITAT UPGRADED!",label+" • Level "+(level+1),2,"✦");
         renderHabitats(root);
       };
       card.append(title,info,roster,button);panel.append(card);
@@ -3049,7 +3049,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     startBattleButton.disabled = selectedSquad.length === 0 || ((championshipSelected||towerSelected) && !pendingWildEncounter && selectedSquad.length !== 3);
     squadSummary.textContent = "SQUAD " + selectedSquad.length + " / " +
       MAX_SQUAD_SIZE + ": " + (selectedSquad.length
-        ? selectedSquad.map(m => m.name).join(" • ") : "Choose your first monster");
+        ? selectedSquad.map(m => m.name).join(" • ") : "Choose your first Scanborn");
     squadBonus.textContent = describeSquadBonus(selectedSquad);
     startBattleButton.textContent = selectedBattleMonster
       ? "START BATTLE WITH " + selectedBattleMonster.name.toUpperCase()
@@ -3074,11 +3074,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       rivalModeStatus.textContent = "Wild encounter — one enemy. Trainer challenge unavailable.";
     } else {
       rivalModeButton.disabled = false;
-      rivalModeStatus.textContent = towerSelected ? "TOWER FLOOR "+(towerBest()+1)+" • Select three monsters" : championshipSelected ? "GRAND CHAMPIONSHIP: Select three monsters • +250 XP" : selectedRegion !== null
+      rivalModeStatus.textContent = towerSelected ? "TOWER FLOOR "+(towerBest()+1)+" • Select three Scanborn" : championshipSelected ? "GRAND CHAMPIONSHIP: Select three Scanborn • +250 XP" : selectedRegion !== null
         ? "REGION CHALLENGE: " + regions[selectedRegion].name +
           " — defeat three rivals and the region boss for +150 XP and a unique medal."
         : rivalModeSelected
-          ? "TRAINER CHALLENGE: Defeat all three rival monsters to win +100 XP."
+          ? "TRAINER CHALLENGE: Defeat all three rival Scanborn to win +100 XP."
           : "STANDARD ARENA: Fight one enemy for +50 XP.";
     }
     rivalModeButton.textContent = rivalModeSelected
@@ -3087,7 +3087,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const available = activeMonsters();
     if (!available.length) {
       const message = document.createElement("p");
-      message.textContent = collection.length ? "Return a monster from the Reserve to battle." : "You need to collect a monster before battling!";
+      message.textContent = collection.length ? "Return a Scanborn from the Sanctuary to battle." : "You need to collect a Scanborn before battling!";
       battleMonsterSelect.appendChild(message);
       return;
     }
@@ -3112,7 +3112,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (slot >= 0) card.classList.add("selected");
         selectButton.textContent = slot >= 0
           ? "REMOVE FROM SQUAD • " + (slot + 1)
-          : "SELECT MONSTER";
+          : "SELECT SCANBORN";
         if(onExpedition(monster)){selectButton.textContent="ON EXPEDITION";selectButton.disabled=true;return;}
         selectButton.disabled = slot < 0 && (selectedSquad.length >= MAX_SQUAD_SIZE || (monster.rarity==="Mythical"&&selectedSquad.some(m=>m.rarity==="Mythical")));
       }
@@ -3124,7 +3124,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         updateSquadSummary();
         battleMonsterSelect.children.forEach(child => {
           const cardButton = child.children.find(node =>
-            node.textContent && (node.textContent.startsWith("SELECT MONSTER") ||
+            node.textContent && (node.textContent.startsWith("SELECT SCANBORN") ||
               node.textContent.startsWith("REMOVE FROM SQUAD")));
           if (cardButton && child.__squadRefresh) child.__squadRefresh();
         });
@@ -3152,13 +3152,13 @@ document.addEventListener("DOMContentLoaded", async () => {
       const names = JSON.parse(rawBestiary);
       if (!Array.isArray(names) ||
           names.some(name => typeof name !== "string" || !knownForms.has(canonicalForm(name)))) {
-        throw new Error("Invalid bestiary data");
+        throw new Error("Invalid Species guide data");
       }
       bestiarySeen = new Set(names.map(canonicalForm));
     }
   } catch (error) {
     // Never overwrite an unreadable Bestiary key. The collection is independent.
-    console.warn("Bestiary data could not be read:", error);
+    console.warn("Species guide data could not be read:", error);
     bestiaryWritable = false;
   }
 
@@ -3183,7 +3183,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       gameStorage.setItem(bestiaryKey, JSON.stringify([...seen]));
       bestiarySeen = seen;
     } catch (error) {
-      console.warn("Bestiary progress could not be saved:", error);
+      console.warn("Species guide progress could not be saved:", error);
     }
   }
 
@@ -3243,7 +3243,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         description.textContent = revealed
           ? "DISCOVERED ✓"
           : stage === 0 ? "Find this element by scanning" :
-            "Evolve a " + family.element + " monster to unlock";
+            "Evolve a " + family.element + " Scanborn to unlock";
         card.append(stageText, formName, description);
         if(revealed){const entry=journalEntry(family,stage);if(entry){const journal=document.createElement("details");journal.style.width="100%";const summary=document.createElement("summary");summary.textContent="Journal";const habitat=document.createElement("p");habitat.textContent="Habitat: "+entry.habitat;const story=document.createElement("p");story.textContent=entry.story;journal.append(summary,habitat,story);card.append(journal);}}
         grid.appendChild(card);
@@ -3256,7 +3256,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!bestiaryList.children.length) {
       const message = document.createElement("p");
       message.className = "bestiary-complete-message";
-      message.textContent = "All forms discovered! Switch to All Forms to view your complete Bestiary.";
+      message.textContent = "All forms discovered! Switch to All Forms to view your complete Species guide.";
       bestiaryList.appendChild(message);
     }
   }
@@ -3305,14 +3305,14 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   function toggleShowcase(monster){
     const codes=showcaseCodes(),exists=codes.includes(monster.barcode);
-    if(!exists&&codes.length>=6){alert("Showcase full. Remove a monster first.");return;}
+    if(!exists&&codes.length>=6){alert("Showcase full. Remove a Scanborn first.");return;}
     try{gameStorage.setItem("monsterHunterShowcase",JSON.stringify(exists?codes.filter(code=>code!==monster.barcode):[...codes,monster.barcode]));}catch(e){alert("Showcase could not be saved.");return;}
     renderCollection();
   }
   function renderShowcase(){
     const panel=document.getElementById("monsterShowcase");if(!panel)return;
     panel.replaceChildren();const codes=showcaseCodes();
-    const heading=document.createElement("h3");heading.textContent="MONSTER SHOWCASE • "+codes.length+"/6";panel.append(heading);
+    const heading=document.createElement("h3");heading.textContent="SCANBORN SHOWCASE • "+codes.length+"/6";panel.append(heading);
     const grid=document.createElement("div");grid.className="showcase-grid";
     for(const code of codes){const m=collection.find(x=>x.barcode===code);if(!m)continue;const card=document.createElement("div");card.className="monster-card prestige-card rarity-"+m.rarity.toLowerCase();if(prestigeAchievements(m).every(a=>a[1]))card.classList.add("prestige-perfect");const name=document.createElement("strong");name.textContent=m.nickname||m.name;const level=document.createElement("small");level.textContent=m.rarity+" • LV. "+m.level;const remove=document.createElement("button");remove.textContent="REMOVE";remove.onclick=()=>toggleShowcase(m);card.append(name,prestigeDisplay(m),createArtwork(m),level,collectibleInspectButton(m),remove);grid.append(card);}
     for(let i=codes.length;i<6;i++){const slot=document.createElement("div");slot.className="showcase-empty";slot.textContent="＋ Empty slot";grid.append(slot);}panel.append(grid);
@@ -3325,7 +3325,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     return {stars,perfected,strongest,highestPower,rarest,rank};
   }
   function prestigeMilestones(summary,completion){
-    return [{id:"collector",title:"Rising Collector",finish:"Emerald",earned:summary.stars>=10,goal:"10 prestige stars"},{id:"veteran",title:"Seasoned Hunter",finish:"Sapphire",earned:summary.stars>=30,goal:"30 prestige stars"},{id:"elite",title:"Elite Hunter",finish:"Amethyst",earned:summary.stars>=75,goal:"75 prestige stars"},{id:"master",title:"Prestige Master",finish:"Gold",earned:summary.stars>=150,goal:"150 prestige stars"},{id:"legend",title:"Living Legend",finish:"Diamond",earned:summary.stars>=300,goal:"300 prestige stars"},{id:"perfect",title:"Perfectionist",finish:"Crimson",earned:summary.perfected>=1,goal:"Own a perfected monster"},{id:"bestiary",title:"Bestiary Champion",finish:"Aurora",earned:completion>=100,goal:"Complete the Bestiary"}];
+    return [{id:"collector",title:"Rising Collector",finish:"Emerald",earned:summary.stars>=10,goal:"10 prestige stars"},{id:"veteran",title:"Seasoned Seeker",finish:"Sapphire",earned:summary.stars>=30,goal:"30 prestige stars"},{id:"elite",title:"Elite Seeker",finish:"Amethyst",earned:summary.stars>=75,goal:"75 prestige stars"},{id:"master",title:"Prestige Master",finish:"Gold",earned:summary.stars>=150,goal:"150 prestige stars"},{id:"legend",title:"Living Legend",finish:"Diamond",earned:summary.stars>=300,goal:"300 prestige stars"},{id:"perfect",title:"Perfectionist",finish:"Crimson",earned:summary.perfected>=1,goal:"Own a perfected Scanborn"},{id:"Species guide",title:"Species guide Champion",finish:"Aurora",earned:completion>=100,goal:"Complete the Species guide"}];
   }
   function renderPrestigeRewards(panel,summary,completion){
     const milestones=prestigeMilestones(summary,completion),key="monsterHunterPrestigeTitle";
@@ -3341,7 +3341,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const summary=prestigeSummary(collection),total=families.reduce((n,f)=>n+f.forms.length,0),seen=visibleBestiaryForms().size;
     panel.replaceChildren();const title=document.createElement("h3");title.textContent="PRESTIGE HALL OF FAME";panel.append(title);
     const grid=document.createElement("div");grid.className="prestige-hall-grid";
-    for(const [label,value] of [["Player rank",summary.rank],["Total stars",summary.stars],["Perfected monsters",summary.perfected],["Bestiary completion",Math.min(100,Math.round(seen/Math.max(1,total)*100))+"%"],["Strongest monster",summary.strongest?summary.strongest.name+" • "+summary.highestPower+" stats":"None yet"],["Rarest monster",summary.rarest?summary.rarest.name+" • "+summary.rarest.rarity:"None yet"]]){const tile=document.createElement("div"),caption=document.createElement("small"),number=document.createElement("strong");caption.textContent=label;number.textContent=value;tile.append(caption,number);grid.append(tile);}panel.append(grid);renderPrestigeRewards(panel,summary,total>0?seen/total*100:0);
+    for(const [label,value] of [["Player rank",summary.rank],["Total stars",summary.stars],["Perfected Scanborn",summary.perfected],["Species guide completion",Math.min(100,Math.round(seen/Math.max(1,total)*100))+"%"],["Strongest Scanborn",summary.strongest?summary.strongest.name+" • "+summary.highestPower+" stats":"None yet"],["Rarest Scanborn",summary.rarest?summary.rarest.name+" • "+summary.rarest.rarity:"None yet"]]){const tile=document.createElement("div"),caption=document.createElement("small"),number=document.createElement("strong");caption.textContent=label;number.textContent=value;tile.append(caption,number);grid.append(tile);}panel.append(grid);renderPrestigeRewards(panel,summary,total>0?seen/total*100:0);
   }
   function renderCollection() {
     renderPrestigeHall();
@@ -3367,19 +3367,19 @@ document.addEventListener("DOMContentLoaded", async () => {
     const reserved = collection.filter(monster => monster.reserved);
     activeTab.setAttribute("aria-pressed", String(!showingReserve));
     reserveTab.setAttribute("aria-pressed", String(showingReserve));
-    reserveTab.textContent = "Reserve (" + reserved.length + ")";
+    reserveTab.textContent = "Sanctuary (" + reserved.length + ")";
     const visible = showingReserve ? reserved : activeMonsters();
     if (!visible.length) {
       const hint = document.createElement("p");
-      if (showingReserve) hint.textContent = "The Reserve is empty. Use Move to Reserve on an active monster.";
-      else if (reserved.length) hint.textContent = "No active monsters. Open the Reserve to bring one back.";
-      else hint.textContent = "Scan a barcode to collect your first monster.";
+      if (showingReserve) hint.textContent = "The Sanctuary is empty. Use Move to Sanctuary on an active Scanborn.";
+      else if (reserved.length) hint.textContent = "No active Scanborn. Open the Sanctuary to bring one back.";
+      else hint.textContent = "Scan a barcode to collect your first Scanborn.";
       collectionList.append(hint);
     }
     const filtered = visible.filter(monster => !roleFilter || roleFilter.value === "all" || getRole(monster) === roleFilter.value);
     if (visible.length && !filtered.length) {
       const hint = document.createElement("p");
-      hint.textContent = "No monsters match this battle role.";
+      hint.textContent = "No Scanborn match this battle role.";
       collectionList.append(hint);
     }
     sortPrestigeCollection(filtered, sortMode).forEach(monster => {
@@ -3433,7 +3433,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const reserveButton = document.createElement("button");
       reserveButton.type = "button";
       reserveButton.className = "secondary";
-      reserveButton.textContent = monster.reserved ? "Return to active collection" : "Move to Reserve";
+      reserveButton.textContent = monster.reserved ? "Return to BornDex" : "Move to Sanctuary";
       reserveButton.disabled = !collectionWritable || monsterBusy(monster);
       reserveButton.onclick = () => moveMonsterToReserve(monster, {stayInView: true});
       actions.append(viewButton, reserveButton);
@@ -3471,8 +3471,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     const {before,after,kind="evolution"}=evolutionQueue.shift();
     playGameSound(kind);
     const dialog=document.createElement("dialog");dialog.className="evolution-dialog type-"+getBattleType(after)+" celebration-"+kind;
-    dialog.setAttribute("aria-label",kind==="egg"?"Mystery egg hatched":kind==="mythical"?"Mythical awakened":"Monster evolution");
-    const heading=document.createElement("h2");heading.textContent=kind==="egg"?"MYSTERY EGG HATCHED!":kind==="mythical"?"MYTHICAL AWAKENED!":"MONSTER EVOLUTION!";
+    dialog.setAttribute("aria-label",kind==="egg"?"Mystery egg hatched":kind==="mythical"?"Mythical awakened":"Scanborn evolution");
+    const heading=document.createElement("h2");heading.textContent=kind==="egg"?"MYSTERY EGG HATCHED!":kind==="mythical"?"MYTHICAL AWAKENED!":"SCANBORN EVOLUTION!";
     const stage=document.createElement("div");stage.className="evolution-stage";
     const oldArt=before?createArtwork(before,true):document.createElement("div"),newArt=createArtwork(after,true);
     if(!before){oldArt.className="creature-artwork";const symbol=document.createElement("span");symbol.className="celebration-symbol";symbol.textContent=kind==="egg"?"🥚":"✦";oldArt.append(symbol);if(kind==="egg"){const crack=document.createElement("span");crack.className="egg-crack";crack.textContent="ϟ";oldArt.append(crack);}}
@@ -3556,7 +3556,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     monster.reserved = reserved;
     showReserveTab(stayInView ? showingReserve : reserved);
-    reserveNotice((monster.nickname || monster.name) + (reserved ? " moved to the Reserve." : " returned to your active collection."));
+    reserveNotice((monster.nickname || monster.name) + (reserved ? " moved to the Sanctuary." : " returned to your BornDex."));
     if (reserved && reviewReserve) showMonsterDetails(monster);
   }
 
@@ -3565,7 +3565,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     panel.className = "monster-reserve-controls";
     const move = document.createElement("button");
     move.type = "button";
-    move.textContent = monster.reserved ? "Return to active collection" : "Move to Reserve";
+    move.textContent = monster.reserved ? "Return to BornDex" : "Move to Sanctuary";
     move.disabled = !collectionWritable || monsterBusy(monster);
     move.onclick = () => moveMonsterToReserve(monster);
     panel.append(move);
@@ -3573,7 +3573,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     function protectionMessage() {
       if (expansion.profile?.favourite === monster.barcode) return "Your favourite is protected from dismissal.";
-      if (monsterBusy(monster)) return "Finish this monster’s battle or expedition before dismissing it.";
+      if (monsterBusy(monster)) return "Finish this Scanborn’s battle or expedition before dismissing it.";
       if (!collectionWritable || !expansionWritable) return "Storage is unavailable for dismissal.";
       return "";
     }
@@ -3587,22 +3587,22 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     const xp = Math.min(100, 10 + 2 * (Math.trunc(monster.level) - 1));
-    notice.textContent = "Dismissal reward: one " + xp + " XP Capsule for Inventory.";
+    notice.textContent = "Dismiss to get one Essence Crystal worth " + xp + " XP.";
     const button = document.createElement("button");
     button.type = "button";
-    button.textContent = "Dismiss for XP Capsule";
+    button.textContent = "Dismiss for Essence Crystal";
     panel.append(notice, button);
 
     button.onclick = () => {
       if (!collection.includes(monster) || !monster.reserved || protectionMessage()) return;
       const name = (monster.nickname || monster.name) + " (" + monster.barcode + ")";
-      if (!confirm("Permanently dismiss " + name + " for one " + xp + " XP Capsule?")) return;
+      if (!confirm("Permanently dismiss " + name + " for one Essence Crystal worth " + xp + " XP?")) return;
 
       const donated = {...monster, donated: true, reserved: false, capsuleXP: xp};
       const remaining = collection.filter(owned => owned !== monster);
       // The claimed barcode and its capsule are stored in the same collection write.
       if (!saveCollection(remaining, [...donatedMonsters, donated])) {
-        notice.textContent = "Could not save the dismissal. Your monster is still in the Reserve.";
+        notice.textContent = "Could not save the dismissal. Your Scanborn is still in the Sanctuary.";
         return;
       }
       collection = remaining;
@@ -3611,7 +3611,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (clearDonatedAssignments([donated])) saveExpansion(expansion);
       rememberBestiaryProgress();
       showReserveTab(true);
-      reserveNotice(xp + " XP Capsule added to Inventory." +
+      reserveNotice("Essence Crystal worth " + xp + " XP added to Inventory." +
         (returnedGear ? " Equipped gear returned to inventory." : ""));
     };
     return panel;
@@ -3661,7 +3661,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     barcodeNumber.textContent = firstHuntBarcode;
     if (!firstHuntAvailable()) {
       monsterPanel.replaceChildren();
-      statusText.textContent = "The First Hunt barcode is reserved for your first monster. Try a different barcode.";
+      statusText.textContent = "The First Hunt barcode is reserved for your first Scanborn. Try a different barcode.";
       return;
     }
     window.showSection("firstHuntSection");
@@ -3691,7 +3691,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const eyebrow = document.createElement("p");
     eyebrow.className = "eyebrow";
-    eyebrow.textContent = "MONSTER DISCOVERED";
+    eyebrow.textContent = "SCANBORN DISCOVERED";
 
     const art = createArtwork(monster, true);
 
@@ -3704,26 +3704,26 @@ document.addEventListener("DOMContentLoaded", async () => {
     const identity = createTypeIdentity(monster);
 
     const reward = document.createElement("p");
-    reward.textContent = "Collect this monster to receive 50 XP!";
+    reward.textContent = "Collect this Scanborn to receive 50 XP!";
 
     const collectButton = document.createElement("button");
-    collectButton.textContent = "COLLECT MONSTER";
+    collectButton.textContent = "COLLECT SCANBORN";
 
     collectButton.addEventListener("click", () => {
       if ((firstHunt && !firstHuntAvailable()) ||
           (!firstHunt && (!inventoryWritable || !expansionWritable || barcodeClaimed(monster.barcode)))) {
-        status.textContent = "This monster is already collected.";
+        status.textContent = "This Scanborn is already collected.";
         return;
       }
 
       collection.push(monster);
       if(!addXP(monster,50)){collection.pop();status.textContent="Collection could not be saved. Try again.";return;}
 
-      collectButton.textContent = "MONSTER COLLECTED!";
+      collectButton.textContent = "SCANBORN COLLECTED!";
       collectButton.disabled = true;
 
       if (firstHunt) {
-        status.textContent = `${monster.name} joined your collection!`;
+        status.textContent = `${monster.name} joined your BornDex!`;
         const battle = document.createElement("button");
         battle.textContent = "Start your first battle";
         battle.onclick = startFirstBattle;
@@ -3737,7 +3737,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       missionEvent("scans");
       const coinReward = earnCoins(15);
-      statusText.textContent = `${monster.name} joined your collection!` + (coinReward ? " +15 HC" : "");
+      statusText.textContent = `${monster.name} joined your BornDex!` + (coinReward ? " +15 HC" : "");
       countSharedDiscovery(monster.barcode, sharedScan);
     });
 
@@ -3767,7 +3767,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       const message = document.createElement("p");
       message.textContent =
-        "Already collected! Your monster received 10 XP.";
+        "Already collected! Your Scanborn received 10 XP.";
 
       monsterPanel.replaceChildren(heading, art, message);
       statusText.textContent = `${existing.name} received 10 XP!`;
@@ -3781,7 +3781,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     const reward = rewardForBarcode(barcode);
-    if(researchPoints()>=1200){const labels={encounter:"Wild encounter",monster:"Monster",item:"Supply",material:"Material",equipment:"Equipment",fragment:"Relic fragment",key:"Relic key",essence:"Mythical essence",egg:"Mystery egg",secret:"Secret encounter",skin:"Cosmetic",mystery:"Mystery cache"};barcodeNumber.textContent=barcode+" • Intelligence: "+(labels[reward.kind]||"Unknown signal");}
+    if(researchPoints()>=1200){const labels={encounter:"Wild encounter",monster:"Scanborn",item:"Supply",material:"Material",equipment:"Equipment",fragment:"Relic fragment",key:"Relic key",essence:"Mythical essence",egg:"Mystery egg",secret:"Secret encounter",skin:"Cosmetic",mystery:"Mystery cache"};barcodeNumber.textContent=barcode+" • Intelligence: "+(labels[reward.kind]||"Unknown signal");}
     if (reward.kind === "encounter") {
       showWildEncounter(barcode);
       discoveryReveal("rare");
@@ -3822,7 +3822,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     updateMonsterForm(monster);
     showDiscovery(monster, sharedScan);
-    statusText.textContent = "New monster discovered!";
+    statusText.textContent = "New Scanborn discovered!";
   }
 
   let scannerBusy=false;
@@ -3862,7 +3862,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
     if (firstHuntCamera) {
-      statusText.textContent = "Scan the starter barcode to discover your first monster.";
+      statusText.textContent = "Scan the starter barcode to discover your first Scanborn.";
       return;
     }
     let allowed;
@@ -3900,7 +3900,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   function scannerControls(){
     startButton.disabled=scannerBusy||!!scanner;
     document.getElementById("scannerActivity").dataset.state=scannerBusy?"busy":scanner?"active":"idle";
-    document.getElementById("scannerActivity").textContent=scannerBusy?"PROCESSING":scanner?"SCANNING":"SCANNER STANDBY";
+    document.getElementById("scannerActivity").textContent=scannerBusy?"PROCESSING":scanner?"SCANNING":"RIFT SCANNER STANDBY";
     photoInput.disabled=scannerBusy;
     document.getElementById("firstHuntBack").disabled = scannerBusy;
     stopButton.disabled=scannerBusy||!scanner;
@@ -3911,7 +3911,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(scanner||scannerBusy)return;
     scannerBusy=true;scannerControls();
     try{
-      if(typeof Html5Qrcode==="undefined")throw Error("Scanner library failed to load.");
+      if(typeof Html5Qrcode==="undefined")throw Error("Rift Scanner library failed to load.");
       scanner=makeScanner();
       statusText.textContent="Starting rear camera...";
       let accepted=false;
@@ -3952,9 +3952,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   async function stopScanner(silent=false){
     if(scannerBusy||!scanner)return;
     scannerBusy=true;const active=scanner;scanner=null;scannerControls();
-    try{await active.stop();await active.clear();}catch(e){console.error("Scanner stop error",e);}
+    try{await active.stop();await active.clear();}catch(e){console.error("Rift Scanner stop error",e);}
     scannerBusy=false;scannerControls();
-    if(!silent)statusText.textContent="Scanner stopped.";
+    if(!silent)statusText.textContent="Rift Scanner stopped.";
   }
   torchButton.addEventListener("click",async()=>{
     if(!scanner||scannerBusy)return;
@@ -4252,7 +4252,7 @@ function syncActiveSquadUi() {
   specialHelp.hidden = monster.level < 50;
   if (monster.level >= 50) {
     specialButton.textContent = "SPECIAL: " + activeAbility.name.toUpperCase();
-    specialHelp.textContent = "⭐ " + activeAbility.description + " (once per monster)";
+    specialHelp.textContent = "⭐ " + activeAbility.description + " (once per Scanborn)";
   }
   updateBattleHealth();
   updateBattleSignals();
@@ -4807,7 +4807,7 @@ function startArenaBattle(tutorial = false) {
   if(selectedSquad.some(monster => monster.reserved || onExpedition(monster))){renderBattleSelection();return;}
   if (championshipSelected && !pendingWildEncounter && (!championshipUnlocked() || selectedSquad.length !== 3)) return;
   if (!selectedBattleMonster) {
-    battleLog.textContent = "Please select a monster first!";
+    battleLog.textContent = "Please select a Scanborn first!";
     return;
   }
 
@@ -4968,7 +4968,7 @@ function startArenaBattle(tutorial = false) {
   syncActiveSquadUi();
   moveHint.textContent = "Rivals charge Signal and can break repeated Guards. Plan your moves carefully!";
   battleLog.textContent = selectedBattleMonster.name + " enters the Signal Arena with a " +
-    squad.length + "-monster squad against " + (trainerBattle
+    squad.length + "‑member squad against " + (trainerBattle
       ? currentBattle.rivalName + "'s squad led by " + enemy.name : enemy.name) + "!" +
     (balanced ? " Elemental Balance active!" :
       unified ? " Type Unity active!" : "");
@@ -5089,7 +5089,7 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
     }
     finishBattle(true, (currentBattle.rivalSquad
       ? currentBattle.regionIndex !== null
-        ? "Regional boss defeated! " : currentBattle.championship ? "All four elite opponents defeated! " : "All three rival monsters defeated! "
+        ? "Regional boss defeated! " : currentBattle.championship ? "All four elite opponents defeated! " : "All three rival Scanborn defeated! "
       : "") +
       regionMessage + currentBattle.player.name + " wins! " + reward + progress);
     return;
@@ -5204,7 +5204,7 @@ specialButton.addEventListener("click", () => {
 
   if (player.familyId === "water" &&
       currentBattle.playerHP >= currentBattle.playerMaxHP) {
-    battleLog.textContent = "Your monster is already at full health!";
+    battleLog.textContent = "Your Scanborn is already at full health!";
     return;
   }
 
@@ -5442,7 +5442,7 @@ document.getElementById("backupCollectionButton")
 
     const file = new File(
       [backupData],
-      "monster-hunter-backup.json",
+      "scanborn-backup.json",
       { type: "application/json" }
     );
 
@@ -5462,7 +5462,7 @@ document.getElementById("backupCollectionButton")
     const link = document.createElement("a");
 
     link.href = url;
-    link.download = "monster-hunter-backup.json";
+    link.download = "scanborn-backup.json";
 
     document.body.appendChild(link);
     link.click();
@@ -5528,7 +5528,7 @@ restoreInput.addEventListener("change", async () => {
     );
 
     if (!valid || new Set(restoredCollection.map(m=>m.barcode)).size!==restoredCollection.length) {
-      throw new Error("Invalid monster data");
+      throw new Error("Invalid Scanborn data");
     }
 
   if(full){
@@ -5553,7 +5553,7 @@ restoreInput.addEventListener("change", async () => {
       const namedProfile = obj(profile) && typeof profile.name === "string" && profile.name.trim() &&
         profile.name.length <= 24 && typeof profile.favourite === "string" &&
         (profile.favourite === "" || owned.has(profile.favourite));
-      if (!setupDismissed && !namedProfile) throw Error("Invalid hunter profile");
+      if (!setupDismissed && !namedProfile) throw Error("Invalid seeker profile");
     }
     if(ex.expedition!=null&&(!obj(ex.expedition)||!nat(ex.expedition.route)||ex.expedition.route>=expeditionRoutes.length||!nat(ex.expedition.baseline)||!owned.has(ex.expedition.barcode)))throw Error("Invalid expedition data");
     const equipped=Object.values(ex.equipped);
@@ -5574,7 +5574,7 @@ restoreInput.addEventListener("change", async () => {
   }
   const confirmed = confirm(
   "Restore " + restoredCollection.filter(monster => monster.donated !== true).length +
-  " monsters? This will replace the collection in " + saveTarget + "." + syncNotice
+  " Scanborn? This will replace the collection in " + saveTarget + "." + syncNotice
 );
 
 if (!confirmed) return;
@@ -5646,9 +5646,9 @@ function openGameStart() {
 openGameStart();
 if(!testMode&&expansionWritable&&!expansion.profile?.appearance&&!expansion.profile?.welcomeDismissed&&document.getElementById("homeSection")){
   const home=document.getElementById("homeSection"),welcome=document.createElement("article");welcome.className="inventory-card";welcome.id="hunterWelcome";
-  const title=document.createElement("h2");title.textContent=collection.length?"MAKE YOUR HUNTER YOUR OWN":"WELCOME, HUNTER!";
+  const title=document.createElement("h2");title.textContent=collection.length?"CUSTOMISE YOUR SEEKER":"WELCOME, SEEKER!";
   const intro=document.createElement("p");intro.textContent="Choose your name and customise your character. Your adventure awaits!";
-  const create=document.createElement("button");create.textContent="CREATE YOUR HUNTER";create.onclick=()=>{window.showSection("profileSection");};
+  const create=document.createElement("button");create.textContent="CREATE YOUR SEEKER";create.onclick=()=>{window.showSection("profileSection");};
   const later=document.createElement("button");later.textContent="MAYBE LATER";later.onclick=()=>{if(saveExpansion({...expansion,profile:{...expansion.profile,welcomeDismissed:true}}))welcome.remove();};
   welcome.append(title,intro,create,later);home.append(welcome);
 }

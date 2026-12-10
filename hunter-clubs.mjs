@@ -1,8 +1,8 @@
-const expectedErrors = new Set([
-  "You already belong to a Hunter Club.",
-  "Enter a hunter name between 2 and 24 characters.",
-  "Enter a club name between 3 and 32 characters.",
-  "That invite code was not found."
+const expectedErrors = new Map([
+  ["You already belong to a Hunter Club.", "You already belong to a Seeker Club."],
+  ["Enter a hunter name between 2 and 24 characters.", "Enter a Seeker name between 2 and 24 characters."],
+  ["Enter a club name between 3 and 32 characters.", "Enter a club name between 3 and 32 characters."],
+  ["That invite code was not found.", "That invite code was not found."]
 ]);
 
 const activityLabels = {
@@ -59,8 +59,8 @@ export function createHunterClubs({request, find, copy, confirmLeave, defaultNam
     find("hunterClubCode").value = club.inviteCode;
     renderActivity(club.activity ?? [], find("clubActivityList"), find("clubActivityEmpty"));
     find("hunterClubGoalText").textContent = club.count >= club.goal
-      ? "Weekly goal complete • " + club.count + " distinct monster barcodes"
-      : club.count + " / " + club.goal + " distinct monster barcodes this week";
+      ? "Weekly goal complete • " + club.count + " distinct Scanborn barcodes"
+      : club.count + " / " + club.goal + " distinct Scanborn barcodes this week";
 
     const progress = find("hunterClubProgress");
     progress.max = club.goal;
@@ -92,8 +92,7 @@ export function createHunterClubs({request, find, copy, confirmLeave, defaultNam
         read: ""
       }[action];
     } catch (error) {
-      status.textContent = expectedErrors.has(error?.message)
-        ? error.message : "Hunter Clubs are unavailable. Try again.";
+      status.textContent = expectedErrors.get(error?.message) ?? "Seeker Clubs are unavailable. Try again.";
     } finally {
       pending = false;
       panel.setAttribute("aria-busy", "false");

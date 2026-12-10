@@ -5,6 +5,7 @@
   <meta charset="UTF-8"><meta name="theme-color" content="#080e1b">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Scanborn</title>
+  <meta name="description" content="Discover the unseen. Scan everyday barcodes to find, train and evolve Scanborn.">
   <link rel="stylesheet" href="style.css?v=137.8.23">
 <style>
 .adventure-regions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -43,9 +44,9 @@
 .monster-duplicate-comparison th:first-child{width:24%}
 .monster-duplicate-comparison small{display:block;font-weight:normal;color:#a8bbcf}
 .monster-duplicate-comparison button{scroll-margin-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+.brand-tagline{color:#34e7dc;letter-spacing:.08em;font-size:.85rem;margin:4px 0 0}
 #trainingTarget label{display:grid;gap:5px;margin:8px 0;text-align:left}
 #trainingTarget select{width:100%;min-height:44px;font-size:16px}
-.brand-tagline{color:#34e7dc;letter-spacing:.08em;font-size:.85rem;margin:4px 0 0}
 </style>
 </head>
 <body>
@@ -53,10 +54,13 @@
 
     <header class="game-header">
       <div class="hunter-header-bar">
-        <h1>Scanborn</h1><p class="brand-tagline">Discover the unseen.</p>
+        <div>
+          <h1>Scanborn</h1>
+          <p class="brand-tagline">Discover the unseen.</p>
+        </div>
         <div class="hunter-header-actions">
           <strong class="hunter-balance">0 HC</strong>
-          <a href="account.html">Hunter Account</a>
+          <a href="account.html">Seeker Account</a>
         </div>
       </div>
       <div class="hunter-save-status">
@@ -77,13 +81,13 @@
 <section id="homeSection" class="scanner-panel" style="display:none">
   <section id="firstHuntBattle" class="home-hero" aria-labelledby="firstBattleHeading" hidden>
     <h2 id="firstBattleHeading">First battle</h2>
-    <p>Take your monster into the arena and try your first battle.</p>
+    <p>Take your Scanborn into the arena and try your first battle.</p>
     <button id="battleFirstHunt" class="home-scan" type="button">Start your first battle</button>
   </section>
   <div id="homeScanner" class="home-hero">
     <h2>Scan a barcode</h2>
-    <p>Discover monsters, supplies and wild encounters.</p>
-    <button class="home-scan" type="button" onclick="showSection('scannerSection')">Open scanner</button>
+    <p>Everyday barcodes hide Scanborn, supplies and wild encounters.</p>
+    <button class="home-scan" type="button" onclick="showSection('scannerSection')">Open Rift Scanner</button>
   </div>
   <nav class="home-actions" aria-label="Game shortcuts">
     <button type="button" onclick="openMonsterReserve()">Sanctuary</button>
@@ -97,10 +101,10 @@
   <h2>Game menu</h2>
   <nav class="hunter-menu" aria-label="More game features">
     <section aria-labelledby="menuMonsterTools">
-      <h3 id="menuMonsterTools">Monsters &amp; gear</h3>
+      <h3 id="menuMonsterTools">Scanborn &amp; gear</h3>
       <div class="main-navigation secondary-navigation">
         <button type="button" onclick="openMonsterReserve()">Sanctuary</button>
-        <button type="button" data-section="bestiarySection" onclick="showSection('bestiarySection')">Bestiary</button>
+        <button type="button" data-section="bestiarySection" onclick="showSection('bestiarySection')">Species guide</button>
         <button type="button" data-section="trainingSection" onclick="showSection('trainingSection')">Training Centre</button>
         <button type="button" data-section="breedingSection" onclick="showSection('breedingSection')">Breeding Centre</button>
         <button type="button" data-section="inventorySection" onclick="showSection('inventorySection')">Inventory</button>
@@ -125,7 +129,7 @@
     <section aria-labelledby="menuHunter">
       <h3 id="menuHunter">Seeker</h3>
       <div class="main-navigation secondary-navigation">
-        <button type="button" data-section="profileSection" onclick="showSection('profileSection')">Hunter Profile</button>
+        <button type="button" data-section="profileSection" onclick="showSection('profileSection')">Seeker Profile</button>
         <button type="button" data-section="settingsSection" onclick="showSection('settingsSection')">Settings</button>
       </div>
     </section>
@@ -180,7 +184,7 @@
         <p id="clubBossDeadline"></p>
         <p id="clubBossContribution"></p>
         <p id="clubBossStatus" role="status"></p>
-        <p>Fight with the club’s Blazetail. Each hunter gets one battle of up to six turns per day.</p>
+        <p>Fight with the club’s Blazetail. Each seeker gets one battle of up to six turns per day.</p>
         <p id="clubBossBadgeHint">Deal damage before your club defeats Abyssalord to earn the Vanquisher badge.</p>
         <button id="clubBossViewBadge" type="button" hidden onclick="showSection('profileSection')">View profile badge</button>
         <button id="clubBossStart" type="button" hidden>Start boss battle</button>
@@ -239,11 +243,11 @@
   </section>
 </section>
 <section id="trainingSection" class="scanner-panel" style="display:none"><h2>TRAINING CENTRE</h2><p>Develop specific stats within your permanent upgrade allowance.</p><div id="trainingCentreContent"></div></section>
-<nav id="mainGameNav" class="main-navigation bottom-navigation" aria-label="Main game navigation" hidden><button data-section="homeSection" onclick="showSection('homeSection')"><svg class="game-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10h-6v-7H9v7H3z"/></svg>HOME</button><button data-section="collectionSection" onclick="showSection('collectionSection')"><svg class="game-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="m12 7 4 5-4 5-4-5z"/></svg>MONSTERS</button><button class="nav-scan" data-section="scannerSection" onclick="showSection('scannerSection')"><svg class="game-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M7 7v10m3-10v10m4-10v10m3-10v10"/></svg>SCAN</button><button data-section="battleSection" onclick="showSection('battleSection')"><svg class="game-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4 3 6 2 10 10-5 5L5 10zM3 21l5-5m-5 0 5 5M20 3l-6 2-3 3m5 8 5 5m0-5-5 5"/></svg>BATTLE</button><button data-section="moreSection" onclick="showSection('moreSection')"><svg class="game-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>MORE</button></nav>
+<nav id="mainGameNav" class="main-navigation bottom-navigation" aria-label="Main game navigation" hidden><button data-section="homeSection" onclick="showSection('homeSection')"><svg class="game-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10h-6v-7H9v7H3z"/></svg>HOME</button><button data-section="collectionSection" onclick="showSection('collectionSection')"><svg class="game-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="m12 7 4 5-4 5-4-5z"/></svg>BornDex</button><button class="nav-scan" data-section="scannerSection" onclick="showSection('scannerSection')"><svg class="game-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M7 7v10m3-10v10m4-10v10m3-10v10"/></svg>SCAN</button><button data-section="battleSection" onclick="showSection('battleSection')"><svg class="game-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4 3 6 2 10 10-5 5L5 10zM3 21l5-5m-5 0 5 5M20 3l-6 2-3 3m5 8 5 5m0-5-5 5"/></svg>BATTLE</button><button data-section="moreSection" onclick="showSection('moreSection')"><svg class="game-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>MORE</button></nav>
 <section id="firstHuntSection" class="home-hero" aria-labelledby="firstHuntHeading" style="display:none">
   <h2 id="firstHuntHeading">First Hunt</h2>
   <div id="firstHuntSignal">
-    <p>Here’s your starter barcode. Scan it to discover your first monster.</p>
+    <p>Here’s your starter barcode. Scan it to discover your first Scanborn.</p>
     <img id="firstHuntBarcode" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAsoAAAEIAQAAAABuJe/PAAAAqUlEQVR42u3cMQ1DMRADUF8VAIF01APpAETtUAxflarn0cMbDMD1zkM5rzwWNBqNRqPR/0Wv6btTO7d6JbVPctZ0pu63nF5TK+dWZbqq7z61s6aTc3eqek3bGo1Go9FoNBqNRqPRaDQajUaj0Wg0Go1Go9FoNBqNRqPRaDQajUaj0Wg0Go1Go9FoNBqNRqPRaDQajUaj0Wg0Go3+d7r8qaLRaDQajf4R/QFHwBrk4L8qxQAAAABJRU5ErkJggg==" alt="Starter barcode 0200000000035" width="714" height="264" style="width:100%;max-width:320px;height:auto;display:block;margin:12px auto;border-radius:8px">
     <button id="scanFirstHunt" class="home-scan" type="button">Scan my starter barcode</button>
     <button id="firstHuntCamera" class="secondary" type="button">Use camera or photo</button>
@@ -256,10 +260,10 @@
     <p>Scan the starter barcode from another screen or upload a picture of it.</p>
     <button id="firstHuntBack" class="secondary" type="button">Back to starter barcode</button>
   </div>
-      <div id="scannerActivity" data-state="idle" role="status">SCANNER STANDBY</div><div class="scanner-viewport"><div id="reader"></div><div class="scanner-reticle" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div><span class="scanner-standby-label" aria-hidden="true">⌗<small>READY TO DETECT</small></span></div>
+      <div id="scannerActivity" data-state="idle" role="status">RIFT SCANNER STANDBY</div><div class="scanner-viewport"><div id="reader"></div><div class="scanner-reticle" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div><span class="scanner-standby-label" aria-hidden="true">⌗<small>READY TO DETECT</small></span></div>
       <div class="scanner-actions">
-        <button id="startButton" type="button">Start scanner</button>
-        <button id="stopButton" class="secondary" type="button">Stop scanner</button>
+        <button id="startButton" type="button">Start Rift Scanner</button>
+        <button id="stopButton" class="secondary" type="button">Stop Rift Scanner</button>
         <button id="torchButton" class="secondary" type="button" hidden>TORCH ON</button>
       </div>
       <label class="scanner-photo" for="barcodePhoto">Scan a photo
@@ -267,7 +271,7 @@
       </label>
 <p>Each barcode can be scanned once per day. Scans reset at 00:00 UTC.</p>
 <p>Supports EAN-13, EAN-8, UPC-A and UPC-E. Keep the entire barcode visible and avoid glare.</p>
-      <p id="status">Scanner standing by...</p>
+      <p id="status">Rift Scanner standing by...</p>
       <p id="communityScanStatus" role="status" hidden></p>
       <p id="clubScanStatus" role="status" hidden></p>
     </section>
@@ -287,7 +291,7 @@
     </div>
   </div>
   <div class="main-navigation secondary-navigation collection-view" role="group" aria-label="Collection view">
-    <button id="activeMonstersButton" type="button" aria-pressed="true">Active monsters</button>
+    <button id="activeMonstersButton" type="button" aria-pressed="true">Active Scanborn</button>
     <button id="reserveMonstersButton" type="button" aria-pressed="false">Sanctuary (0)</button>
   </div>
   <p id="monsterReserveStatus" role="status"></p>
@@ -310,16 +314,16 @@
       <div><strong id="legendaryCount">0</strong><span>Legendary</span></div>
     </div>
     <section id="prestigeHall" aria-label="Prestige hall of fame"></section>
-    <section id="monsterShowcase" aria-label="Monster showcase"></section>
+    <section id="monsterShowcase" aria-label="Scanborn showcase"></section>
   </details>
   <div id="collectionProfile" class="inventory-card" hidden></div>
   <div id="collectionList" class="monster-grid"></div>
 </section>
 
 <section id="bestiarySection" class="bestiary-panel" style="display: none;">
-  <p class="eyebrow">MONSTER DISCOVERY DATABASE</p>
-  <h2>BORNDEX BESTIARY</h2>
-  <p class="bestiary-intro">Explore 20 elemental families and unlock all 60 monster forms. Scan new barcodes to find baby monsters, then level them up to reveal their evolved forms. Every discovery stays recorded.</p>
+  <p class="eyebrow">SCANBORN DISCOVERY DATABASE</p>
+  <h2>BornDex Species Guide</h2>
+  <p class="bestiary-intro">Explore 20 elemental families and unlock all 60 Scanborn forms. Scan new barcodes to find baby Scanborn, then level them up to reveal their evolved forms. Every discovery stays recorded.</p>
 
   <div class="bestiary-overview">
     <strong id="bestiaryCount">0 / 60 FORMS</strong>
@@ -341,7 +345,7 @@
 <section id="inventorySection" class="inventory-panel" style="display: none;">
   <p class="eyebrow">SCAN REWARDS</p>
   <h2>YOUR INVENTORY</h2>
-  <p>Scan different product barcodes to find battle supplies, training crystals and materials. A barcode's loot reward can only be claimed once.</p>
+  <p>Scan different product barcodes to find battle supplies, Training Essence Crystals and materials. A barcode's loot reward can only be claimed once.</p>
   <strong id="inventoryStatus" aria-live="polite">0 ITEMS OWNED</strong>
   <div id="inventoryTabs" aria-label="Inventory categories" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0"></div><div id="inventoryList" class="inventory-grid"></div><div id="expansionInventory"></div>
   <div id="trainingTarget" class="inventory-training-target" hidden></div>
@@ -354,26 +358,26 @@
   <strong class="adventure-progress" aria-live="polite"></strong>
   <progress max="4" value="0" aria-label="Regions cleared" style="width:100%;display:block;margin:12px 0"></progress>
   <p class="adventure-medals"></p>
-  <div class="adventure-map-key"><span>◆ Available</span><span>✓ Cleared</span><span>🔒 Locked</span></div><div class="adventure-regions"></div><section class="adventure-card" style="margin:12px 0"><h3>🏆 GRAND CHAMPIONSHIP</h3><p class="championship-status" aria-live="polite"></p><p>Three elite rivals and Champion Astra. Bring three monsters. Win +250 XP and a championship trophy.</p><button type="button" class="championship-button" disabled>ENTER CHAMPIONSHIP</button></section>
+  <div class="adventure-map-key"><span>◆ Available</span><span>✓ Cleared</span><span>🔒 Locked</span></div><div class="adventure-regions"></div><section class="adventure-card" style="margin:12px 0"><h3>🏆 GRAND CHAMPIONSHIP</h3><p class="championship-status" aria-live="polite"></p><p>Three elite rivals and Champion Astra. Bring three Scanborn. Win +250 XP and a championship trophy.</p><button type="button" class="championship-button" disabled>ENTER CHAMPIONSHIP</button></section>
 </section>
 <section id="marketplaceSection" class="inventory-panel" style="display:none">
-<p class="eyebrow">HUNTER ECONOMY</p><h2>MARKETPLACE</h2><strong class="hunter-balance">0 HC</strong>
+<p class="eyebrow">SEEKER ECONOMY</p><h2>MARKETPLACE</h2><strong class="hunter-balance">0 HC</strong>
 <p id="marketplaceStatus" aria-live="polite"></p><div id="marketplaceList" class="inventory-grid"></div>
-<p>Earn coins from new monster collections, claimed loot and battle victories. No real-money purchases.</p>
+<p>Earn Honour Coins by discovering Scanborn, claiming loot and winning battles. No real-money purchases.</p>
 </section>
-<section id="breedingSection" class="inventory-panel" style="display:none"><h2>MONSTER BREEDING CENTRE</h2><p>Pair two non-mythical adult monsters of the same battle type. Discover 25 new barcodes to incubate their egg.</p><div id="breedingList"></div></section>
-<section id="researchSection" class="inventory-panel" style="display:none"><p class="eyebrow">HUNTER SCIENCE DIVISION</p><h2>GENESIS LAB</h2><p>Complete research milestones to earn permanent research points and ranks. Existing discoveries count.</p><p id="researchStatus" role="status"></p><div id="researchRewards"></div><div id="researchList" class="adventure-regions"></div></section>
-<section id="profileSection" class="inventory-panel" style="display:none"><p class="eyebrow">YOUR HUNTER IDENTITY</p><h2>SEEKER PROFILE</h2><div id="hunterProfileList"></div></section>
-<section id="missionsSection" class="inventory-panel" style="display:none"><p class="eyebrow">HUNTER OBJECTIVES</p><h2>MISSIONS &amp; ACHIEVEMENTS</h2><p>🪙 <strong class="hunter-balance">0 HC</strong></p><p id="missionsStatus" aria-live="polite"></p><div id="missionsList" class="inventory-grid"></div></section>
+<section id="breedingSection" class="inventory-panel" style="display:none"><h2>SCANBORN BREEDING CENTRE</h2><p>Pair two non-mythical adult Scanborn of the same battle type. Discover 25 new barcodes to incubate their egg.</p><div id="breedingList"></div></section>
+<section id="researchSection" class="inventory-panel" style="display:none"><p class="eyebrow">SEEKER SCIENCE DIVISION</p><h2>GENESIS LAB</h2><p>Complete research milestones to earn permanent research points and ranks. Existing discoveries count.</p><p id="researchStatus" role="status"></p><div id="researchRewards"></div><div id="researchList" class="adventure-regions"></div></section>
+<section id="profileSection" class="inventory-panel" style="display:none"><p class="eyebrow">YOUR SEEKER IDENTITY</p><h2>SEEKER PROFILE</h2><div id="hunterProfileList"></div></section>
+<section id="missionsSection" class="inventory-panel" style="display:none"><p class="eyebrow">SEEKER OBJECTIVES</p><h2>MISSIONS &amp; ACHIEVEMENTS</h2><p>🪙 <strong class="hunter-balance">0 HC</strong></p><p id="missionsStatus" aria-live="polite"></p><div id="missionsList" class="inventory-grid"></div></section>
 <section id="battleSection" class="battle-panel" style="display: none;">
-  <h2>MONSTER BATTLES</h2>
-  <p class="battle-intro">Build your squad, then choose a standard battle or challenge a rival trainer's three-monster team. Wild encounters stay one-on-one against a single enemy.</p>
+  <h2>SCANBORN BATTLES</h2>
+  <p class="battle-intro">Build your squad, then choose a standard battle or challenge a rival trainer's three-Scanborn team. Wild encounters stay one-on-one against a single enemy.</p>
   <details class="affinity-guide">
     <summary>HOW SIGNAL BATTLES WORK</summary>
     <p><strong>QUICK STRIKE</strong> gains 20 Signal; <strong>GUARD</strong> gains 30 and halves the next incoming attack.</p>
     <p>Spend 35 Signal on an <strong>ELEMENTAL ATTACK</strong> or 55 on a guard-piercing <strong>RIFT BREAKER</strong>.</p>
-    <p><strong>FOUR BATTLE TYPES:</strong> Water beats Fire, Fire beats Earth, Earth beats Electric, and Electric beats Water. Your monster keeps its original family and signature abilities.</p>
-    <p>Rivals build Signal too, use charged elemental attacks, and can pierce repeated Guards with Rift Breaker. At level 50, your monster also unlocks a unique special ability usable once per battle.</p>
+    <p><strong>FOUR BATTLE TYPES:</strong> Water beats Fire, Fire beats Earth, Earth beats Electric, and Electric beats Water. Your Scanborn keeps its original family and signature abilities.</p>
+    <p>Rivals build Signal too, use charged elemental attacks, and can pierce repeated Guards with Rift Breaker. At level 50, your Scanborn also unlocks a unique special ability usable once per battle.</p>
   </details>
 
   <div class="battle-type-legend">
@@ -391,31 +395,31 @@
     <h3>BUILD YOUR SQUAD</h3>
     <section class="region-selector" aria-label="Four elemental regions">
       <h3>ELEMENTAL REGIONS</h3>
-      <p>Conquer four regions. Defeat three rival monsters and a powerful regional boss to earn an exclusive medal and unlock the next territory.</p>
+      <p>Conquer four regions. Defeat three rival Scanborn and a powerful regional boss to earn an exclusive medal and unlock the next territory.</p>
       <div id="regionButtons" class="region-buttons"></div>
       <p class="boss-help">👑 Each region has a fourth, tougher boss that awakens at half HP. Earn four unique medals and +150 XP per full victory.</p>
       <p id="regionStatus" aria-live="polite">REGION PROGRESS: 0/4 CLEARED</p>
     </section>
-    <section class="adventure-card" style="margin:12px 0"><h3>🏆 GRAND CHAMPIONSHIP</h3><p class="championship-status" aria-live="polite"></p><p>Three elite rivals and Champion Astra. Bring three monsters. Win +250 XP and a championship trophy.</p><button type="button" class="championship-button" disabled>ENTER CHAMPIONSHIP</button></section><div class="trainer-mode-chooser">
+    <section class="adventure-card" style="margin:12px 0"><h3>🏆 GRAND CHAMPIONSHIP</h3><p class="championship-status" aria-live="polite"></p><p>Three elite rivals and Champion Astra. Bring three Scanborn. Win +250 XP and a championship trophy.</p><button type="button" class="championship-button" disabled>ENTER CHAMPIONSHIP</button></section><div class="trainer-mode-chooser">
       <button id="rivalModeButton" type="button">⚔️ CHALLENGE A RIVAL TRAINER</button>
       <p id="rivalModeStatus" aria-live="polite">STANDARD ARENA: Fight one enemy for +50 XP.</p>
     </div>
-    <p id="squadSummary" aria-live="polite">SQUAD 0 / 3: Choose your first monster</p>
-    <p id="squadBonus">Choose up to 3 monsters. Build a full squad for a bonus.</p>
+    <p id="squadSummary" aria-live="polite">SQUAD 0 / 3: Choose your first Scanborn</p>
+    <p id="squadBonus">Choose up to 3 Scanborn. Build a full squad for a bonus.</p>
     <div id="battleMonsterSelect"></div>
     <button id="startBattleButton" disabled>START BATTLE</button>
   </div>
 
   <div id="battleArena" style="display: none;">
     <p id="firstBattleTip" hidden>Quick Strike deals damage and builds Signal. Guard reduces damage from the next hit.</p>
-    <div id="squadRoster" class="squad-roster" aria-label="Your monster squad"></div>
+    <div id="squadRoster" class="squad-roster" aria-label="Your Scanborn squad"></div>
     <div class="battle-round-header">
       <strong id="battleTurnText">TURN 1</strong>
       <span id="battleMatchup">Choose your next move</span>
     </div>
     <div class="battle-stage-3d">
     <div class="battle-monster arena-player">
-      <h3>YOUR MONSTER</h3>
+      <h3>YOUR SCANBORN</h3>
       <div id="playerBattleMonster"></div>
       <div class="health-bar">
         <div id="playerHealthBar"></div>
@@ -429,7 +433,7 @@
       <button id="breakerButton" disabled>RIFT BREAKER • 55 SIGNAL</button>
       <button id="defendButton">GUARD • +30 SIGNAL</button>
       <button id="battleItemsButton" disabled>🎒 USE ITEM</button>
-      <button id="squadSwitchButton" disabled>🔄 SWITCH MONSTER</button>
+      <button id="squadSwitchButton" disabled>🔄 SWITCH SCANBORN</button>
       <button id="specialButton" aria-describedby="specialHelp" hidden>SPECIAL ABILITY</button>
     </div>
 
@@ -437,7 +441,7 @@
 
     <div class="battle-versus">VS</div>
     <div class="rival-trainer-header" id="rivalTrainerName" hidden></div>
-    <div class="squad-roster rival-roster" id="rivalRoster" aria-label="Rival trainer's monster squad" hidden></div>
+    <div class="squad-roster rival-roster" id="rivalRoster" aria-label="Rival trainer's Scanborn squad" hidden></div>
 
     <div class="battle-monster arena-enemy">
       <h3>OPPONENT</h3>
@@ -465,7 +469,7 @@
       <h2 id="battleResultTitle"></h2>
       <div id="battleResultArtwork"></div>
       <p id="battleResultMessage"></p>
-      <button id="battleAgainButton">CHOOSE ANOTHER MONSTER</button>
+      <button id="battleAgainButton">CHOOSE ANOTHER SCANBORN</button>
     </div>
   </div>
 </section>
@@ -478,6 +482,6 @@
   </main>
 
   <script async src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="script.js?v=137.8.23"></script>
+<script src="script.js?v=137.8.24"></script>
 </body>
 </html>

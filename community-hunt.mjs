@@ -75,7 +75,7 @@ export function createCommunityHunt({read, contribute, find, share, huntLink}) {
     if (!current) return;
     const clue = find("communityHuntClue").value.trim();
     const type = formatType(current.type);
-    const invitation = "Join the " + type + " Community Hunt in Monster Hunter!";
+    const invitation = "Join the " + type + " Community Hunt in Scanborn!";
     const text = clue ? invitation + " My scanning clue: " + clue : invitation;
     const feedback = find("communityHuntShareStatus");
     const fallback = find("communityHuntShareText");
@@ -83,7 +83,7 @@ export function createCommunityHunt({read, contribute, find, share, huntLink}) {
     feedback.textContent = "";
     try {
       if (share.share) {
-        await share.share({title: "Monster Hunter Community Hunt", text, url: huntLink});
+        await share.share({title: "Scanborn Community Hunt", text, url: huntLink});
         return;
       }
       await share.clipboard.writeText(text + "\n" + huntLink);
