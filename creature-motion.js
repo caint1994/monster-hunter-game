@@ -390,6 +390,15 @@
   }
 
   function render(record) {
+    try { paint(record); } catch (error) {
+      // A failed frame must never hide the original creature or stop other creatures.
+      record.art.classList.remove("motion-ready", "motion-framed");
+      record.canvas?.remove();
+      record.ready = false; record.failed = true; record.queue.length = 0;
+    }
+  }
+
+  function paint(record) {
     if (!record.ready || !record.visible || !record.art.isConnected || doc.hidden || paused || pagePaused) return;
     if (record.defeated && record.renderedDefeat && !record.resize) return;
     if ((record.resize || !record.width) && !measure(record)) return;
@@ -478,6 +487,9 @@
         left, top + fixed * scale, drawnWidth, (asset.height - fixed) * scale);
       ctx.restore();
     }
+    if (ctx.isContextLost?.()) throw new Error("Creature canvas context lost");
+    record.art.classList.add("motion-ready");
+    if (record.profile.framed) record.art.classList.add("motion-framed");
     record.frames++;
     record.renderedDefeat = record.defeated;
   }
@@ -496,8 +508,11 @@
       record.ready = true; record.loading = false; record.resize = true;
       record.art.appendChild(node);
       // Opacity retains the original image's accessible alt and layout box.
-      record.art.classList.add("motion-ready");
-      if (record.profile.framed) record.art.classList.add("motion-framed");
+      node.addEventListener("contextlost", () => {
+        record.art.classList.remove("motion-ready", "motion-framed");
+        record.ready = false; record.failed = true; record.queue.length = 0;
+        node.remove();
+      });
       render(record);
       wake();
     }).catch(() => {
