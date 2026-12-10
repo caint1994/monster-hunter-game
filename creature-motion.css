@@ -54,7 +54,8 @@
 }
 
 /* Native artwork stays visible on iOS without allocating a canvas per card. */
-@keyframes scanborn-native-breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.025,1.035); } }
+/* Independent scale preserves the battle-facing transform on native artwork. */
+@keyframes scanborn-native-breathe { 0%,100% { scale: 1 1; } 50% { scale: 1.025 1.035; } }
 @media (prefers-reduced-motion: no-preference) {
   .creature-artwork.motion-native-idle > * { animation: scanborn-native-breathe 3.4s ease-in-out infinite !important; }
 }
