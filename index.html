@@ -637,7 +637,7 @@ function updateArenaClock(){
  el('arenaTurn').textContent=m.phase==='active'?'Turn '+m.turn+' · '+remaining+'s'+(m.locked?' · Move locked':''):m.phase==='waiting'?'Waiting · '+remaining+'s':m.phase;
 }
 setInterval(()=>{if(el('liveSeekerLobby').open)updateArenaClock();},1000);
-async function run(action,move){
+async function run(action,move,resume=false){
  if(busy)return;if(arenaInterrupted&&action!=='read')return;busy=true;arenaControls();
  const status=el('arenaOnlineStatus');if(action!=='read')status.textContent='Connecting…';
  try{
@@ -662,6 +662,7 @@ async function run(action,move){
  if(result.error)throw result.error;
  arenaInterrupted=false;
  const match=result.data?.match;renderArenaMatch(match);
+ if(resume&&['waiting','active','done'].includes(match?.phase)&&!el('liveSeekerLobby').open)el('liveSeekerLobby').showModal();
  status.textContent=match?.code?'Invitation code: '+match.code:match?'Room status: '+match.phase:'No room available.';
  }catch(e){if(action==='read'||currentArenaMatch){arenaInterrupted=true;status.textContent='Connection or session interrupted. Rechecking battle; the server turn timer continues.';}else status.textContent=e.message||'Arena unavailable.';}finally{busy=false;arenaControls();}
 }
@@ -673,6 +674,8 @@ el('arenaJoin').addEventListener('click',()=>run('join'));
 el('arenaExit').addEventListener('click',()=>{if(['done','closed'].includes(currentArenaMatch?.phase))run('dismiss');else if(confirm('Leave this battle? Active battles count as a concession.'))run('exit');});
 for(const b of document.querySelectorAll('[data-arena-move]'))b.addEventListener('click',()=>run('move',b.dataset.arenaMove));
 el('liveSeekerArenaButton').addEventListener('click',()=>run('read'));
+// Only resume automatically for explicit account-mode visits; guest play stays local.
+if(typeof location!=='undefined'&&new URLSearchParams(location.search).get('account')==='1')run('read',undefined,true);
 setInterval(()=>{if(el('liveSeekerLobby').open&&(arenaInterrupted||['waiting','active'].includes(currentArenaMatch?.phase)))run('read');},3000);
 arenaControls();
 </script></body>
