@@ -1989,7 +1989,10 @@ html {
   padding: 10px;
   border: 1px solid #39586e;
   border-radius: 14px;
-  background: radial-gradient(ellipse at 50% 38%, #25485a, transparent 76%), #101c30;
+  background:
+    radial-gradient(ellipse 46% 15% at 50% 94%, #385269a0, transparent 98%),
+    radial-gradient(ellipse at 42% 34%, #30566b, transparent 74%),
+    linear-gradient(155deg, #152b43, #0d1728 73%);
 }
 
 .seeker-avatar-stage .seeker-avatar {

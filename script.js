@@ -1146,6 +1146,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     ["Mythical Hunter","#303746",hunterRank(hunterPoints()).index>=7,"Mythical Seeker rank"]
   ];}
   function hunterAppearance(raw){return Object.fromEntries(Object.entries(hunterAppearanceOptions).map(([k,values])=>[k,values.includes(raw?.[k])?raw[k]:values[0]]));}
+  let seekerAvatarSerial = 0;
   function hunterAvatar(raw) {
     const appearance = hunterAppearance(raw);
     const cosmetics = raw?.previewAccessory ? [raw.previewAccessory] :
@@ -1171,12 +1172,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     const jacketShade = shade(appearance.outfit, ink, .44);
     const jacketLight = shade(appearance.outfit, "#edfaff", .36);
     const trouserShade = shade(appearance.trousers, ink, .58);
+    const trouserLight = shade(appearance.trousers, "#bacfe4", .24);
     const bootLight = shade(appearance.boots, "#c9dcf8", .34);
     const bodyScale = {standard: 1, slim: .89, athletic: 1.1}[appearance.body];
 
-    svg.setAttribute("viewBox", "0 0 180 260");
+    svg.setAttribute("viewBox", "0 16 180 262");
     svg.setAttribute("width", "180");
-    svg.setAttribute("height", "260");
+    svg.setAttribute("height", "262");
     svg.setAttribute("role", "img");
     svg.setAttribute("aria-label", "Custom Seeker character");
     svg.setAttribute("class", "seeker-avatar");
@@ -1188,54 +1190,91 @@ document.addEventListener("DOMContentLoaded", async () => {
       layer.append(node);
       return node;
     };
-    const path = (d, fill, stroke = ink, width = 2.25) =>
+    const path = (d, fill, stroke = ink, width = 1.85) =>
       draw("path", {d, fill, stroke, "stroke-width": width, "stroke-linejoin": "round", "stroke-linecap": "round"});
     const colour = (d, fill) => path(d, fill, "none");
     const detail = (d, stroke = ink, width = 1.25) => path(d, "none", stroke, width);
     const ellipse = (cx, cy, rx, ry, fill) => draw("ellipse", {cx, cy, rx, ry, fill});
 
-    ellipse(90, 245, 54, 6, "#111d32");
+    // Each visible avatar owns its paint servers, including shop previews.
+    const defs = draw("defs", {});
+    const prefix = "seeker-art-" + ++seekerAvatarSerial;
+    const gradient = (name, light, base, dark) => {
+      const id = prefix + "-" + name;
+      layer = defs;
+      layer = draw("linearGradient", {id, x1: "8%", y1: "4%", x2: "94%", y2: "92%"});
+      draw("stop", {offset: "0%", "stop-color": light});
+      draw("stop", {offset: "53%", "stop-color": base});
+      draw("stop", {offset: "100%", "stop-color": dark});
+      layer = svg;
+      return "url(#" + id + ")";
+    };
+    const skinVolume = gradient("skin", skinLight, appearance.skin, skinShade);
+    const hairVolume = gradient("hair", hairLight, appearance.hair, hairShade);
+    const jacketVolume = gradient("jacket", jacketLight, appearance.outfit, jacketShade);
+    const trousersVolume = gradient("trousers", trouserLight, appearance.trousers, trouserShade);
+    const bootVolume = gradient("boots", bootLight, appearance.boots, ink);
+
+    ellipse(90, 266, 57, 7, "#142435");
+    ellipse(88, 265, 43, 4, "#0a1525");
+    ellipse(54, 264, 20, 3, "#101e30");
+    ellipse(123, 258, 20, 3, "#101e30");
     if (cosmetics.includes("mythical-aura")) {
-      draw("ellipse", {cx: 90, cy: 132, rx: 71, ry: 111, fill: "none", stroke: "#bc9cff",
+      draw("ellipse", {cx: 90, cy: 147, rx: 71, ry: 113, fill: "none", stroke: "#bc9cff",
         "stroke-width": 2, "stroke-dasharray": "3 6"});
       colour("M24 81l3 8 8 3-8 3-3 8-3-8-8-3 8-3zm131 81 3 8 8 3-8 3-3 8-3-8-8-3 8-3z", "#e6c7ff");
     }
     if (appearance.style === "long") {
-      path("M58 55Q48 81 51 102L41 131Q56 139 78 125L111 126Q135 132 144 116Q131 107 131 83L122 52Z", hairShade);
-      colour("M59 70Q64 95 51 125Q63 124 72 115L79 64ZM119 66L126 97L134 115Q121 112 112 101Z", hairLight);
+      path("M66 65Q55 82 56 105Q56 121 46 134Q66 136 75 123L111 129Q131 133 144 117Q128 114 127 87L115 61Z", hairVolume);
+      colour("M64 79Q63 108 53 128Q64 123 68 110L74 75ZM115 72L124 100L133 117Q120 113 112 101Z", hairLight);
+      detail("M62 94Q63 113 56 125M120 88Q123 111 132 119", hairShade, 1.1);
     }
 
-    layer = draw("g", {transform: `translate(90 0) scale(${bodyScale} 1) translate(-90 0)`});
-    // Boots and cargo trousers, with one foot carrying the character's weight.
-    path("M57 210L77 211L75 231L72 242Q51 247 36 241L38 235L53 226Z", appearance.boots);
-    path("M101 209L122 207L126 227L141 232L145 241Q121 247 104 240L100 229Z", appearance.boots);
-    colour("M53 225L73 230L70 235L47 235ZM111 224L125 226L136 233L113 232Z", bootLight);
-    detail("M36 240Q51 244 72 239M104 237Q123 243 144 239", "#c0ced9", 2.2);
-    path("M58 149L113 148L120 175L124 218L108 223L102 215L93 185L86 175L80 200L77 219L55 221L55 205L57 184Z", appearance.trousers);
-    colour("M86 175L82 192L73 217L68 218L67 176L76 159L110 154L117 168L100 173L113 220L108 221L103 212L93 183Z", trouserShade);
-    detail("M61 181L69 178L68 195L60 199M109 178L118 185M57 214L75 213M107 215L121 212", bootLight);
-    detail("M78 164L86 175", ink, 1.8);
+    const body = draw("g", {transform: `translate(90 0) scale(${bodyScale} 1) translate(-90 0)`});
+    layer = body;
+    layer = draw("g", {transform: "translate(0 -35) scale(1 1.23)"});
+    // Staggered feet, a near-side cargo pocket and a quieter far-side silhouette.
+    path("M56 210L76 211L74 229L70 240Q53 246 36 240L38 234L51 226Z", bootVolume);
+    path("M103 207L119 205L124 224L139 228L144 236Q125 242 108 237L103 232Z", bootVolume);
+    colour("M39 235L54 229L68 230L63 236Q51 239 39 238ZM110 226L123 225L136 231L137 234L120 233Z", bootLight);
+    detail("M36 240Q51 244 70 239M108 235Q126 240 143 235", "#b3c6db", 1.7);
+    detail("M51 230L63 233M53 227L66 230M113 225L125 225M115 229L131 229", "#dbe5ec", 1.15);
+    path("M58 149L111 147L118 173L123 214L108 219L102 211L93 181L86 170L80 193L75 219L54 222L56 202L57 184Z", trousersVolume);
+    colour("M86 172L81 193L73 218L67 221L69 192L76 156L110 153L115 167L99 170L114 217L108 218L104 211L93 183Z", trouserShade);
+    path("M58 174L72 171L73 190L66 197L56 195Z", appearance.trousers, ink, 1.3);
+    path("M57 175L73 171L72 179L64 182L57 181Z", trouserLight, ink, 1.1);
+    ellipse(65, 178, 1.2, 1.05, "#b4c4d2");
+    detail("M63 185L62 192L67 192M59 204L71 201M59 215L73 213M106 208L118 206M107 176L116 182", trouserLight);
+    detail("M78 162L86 172M94 175L103 191", ink, 1.3);
 
     // Explorer pack and jacket panels.
+    layer = body;
     const hasPack = raw?.uniform === "Explorer" || cosmetics.includes("explorer-pack");
     if (hasPack) {
       path("M63 101L43 106Q36 113 41 145L51 157L65 151Z", "#896049");
       detail("M46 114L49 143", "#dfad79", 2);
     }
-    path("M65 100L49 106Q45 111 40 124L32 141L45 150L57 139L52 160Q66 173 88 164Q109 170 120 157L116 129L124 135L132 123L121 109L104 100Z", appearance.outfit);
+    path("M56 150L114 147L117 155L113 163L59 166Z", "#31354b");
+    path("M83 153L95 152L96 161L84 162Z", "#8596ac", ink, 1);
+    colour("M86 155L92 155L92 159L86 160Z", "#3c4c62");
+    path("M65 100L49 106Q45 111 40 124L32 141L45 150L57 139L54 159Q67 168 81 164L85 155L98 155L105 163L119 156L116 129L124 135L132 123L121 109L104 100Z", jacketVolume);
     colour("M49 112L63 108L59 125L52 142L47 145L37 140ZM107 105L120 112L128 123L116 127L115 145L118 156L104 161L100 138Z", jacketShade);
     colour("M53 112L61 109L57 118L43 134L47 123ZM108 109L119 114L122 119L113 117Z", jacketLight);
-    path("M70 99L90 103L103 98L106 109L99 126L98 160L78 164L77 129L66 112Z", "#e6eee9");
-    colour("M91 104L102 104L98 126L96 159L89 160L91 129Z", "#a9b9c8");
+    path("M70 99L90 103L103 98L106 109L99 126L97 151L81 155L77 129L66 112Z", "#e6eee9");
+    colour("M91 104L102 104L98 126L96 151L90 152L91 129Z", "#a9b9c8");
     path("M67 98L57 104L70 122L79 112ZM104 97L113 104L105 120L94 112Z", jacketLight, ink, 1.6);
-    detail("M77 126L78 160M99 126L98 157M57 143L71 139M104 139L114 141", ink, 1.7);
-    detail("M55 153Q65 161 75 159M103 158L115 153", jacketLight, 1.6);
+    detail("M77 126L80 157M99 126L98 153", "#34455b", 1.6);
+    detail("M79 132L80 135M80 138L81 141M81 144L82 147M82 150L83 153", "#e2ebed", 1);
+    path("M57 139L70 136L73 142L71 150L59 153Z", jacketShade, ink, 1.1);
+    path("M104 135L114 137L116 145L104 146Z", jacketShade, ink, 1.1);
+    detail("M59 141L69 139M105 138L113 140M56 154Q66 160 76 158M105 157L115 152", jacketLight);
+    detail("M49 107L54 111L49 119M43 126L47 128M113 109L118 116L121 117", "#f1f7ff", .8);
 
     // Hand at the hip and a raised scanner hand.
-    path("M35 137L47 145L56 142L63 146L60 155L49 158L43 154L30 149Z", appearance.skin);
+    path("M35 137L47 145L56 142L63 146L60 155L49 158L43 154L30 149Z", skinVolume);
     colour("M33 145L44 148L49 154L61 151L57 156L48 157L31 149Z", skinShade);
     path("M35 134L48 142L43 150L30 143Z", jacketShade);
-    path("M118 123L131 128L140 113L151 116L143 138Q137 146 130 144L117 138Z", appearance.outfit);
+    path("M118 123L131 128L140 113L151 116L143 138Q137 146 130 144L117 138Z", jacketVolume);
     colour("M121 131L132 137L142 130L140 138L132 143L118 137Z", jacketShade);
     path("M139 113L151 116L149 124L136 120Z", jacketLight);
     path("M142 117L143 109L140 106Q138 102 142 100L147 103L149 97Q153 94 155 99L156 110L151 118Z", appearance.skin);
@@ -1264,28 +1303,29 @@ document.addEventListener("DOMContentLoaded", async () => {
     colour("M65 127L68 125L71 127L68 131Z", badge);
 
     layer = svg;
-    path("M79 82L99 81L100 102L94 112L82 110L74 101Z", appearance.skin);
-    colour("M78 90L99 87L98 102L92 105L78 100Z", skinShade);
+    path("M82 88L98 88L100 102L94 110L84 109L77 100Z", skinVolume);
+    colour("M81 93L98 90L98 102L92 105L80 100Z", skinShade);
+    layer = draw("g", {transform: "translate(89 101) scale(.74 .78) translate(-89 -101)"});
     path("M61 55Q55 45 52 54Q49 63 56 72L63 74ZM118 55Q125 48 127 54Q127 64 119 70Z", appearance.skin);
     colour("M55 55Q53 60 59 67L60 59ZM121 56L125 53L122 62Z", skinShade);
-    path("M59 48Q61 24 86 23Q111 23 121 44L119 67Q116 80 108 88L96 96Q90 99 83 95L69 86Q60 79 57 69Z", appearance.skin);
+    path("M59 48Q61 24 86 23Q111 23 121 44L119 67Q116 80 108 88L96 96Q90 99 83 95L69 86Q60 79 57 69Z", skinVolume);
     colour("M61 49L67 53L64 68Q67 83 87 94L81 94L70 87Q61 79 58 68ZM111 80Q106 89 96 95L89 96L96 89Z", skinShade);
     colour("M96 72L104 74L99 76Z", skinLight);
     detail("M95 66L98 73L95 74", skinShade, 1.65);
     detail("M85 81Q93 85 101 79", "#733f53", 1.65);
     detail("M91 86L96 86", skinShade);
     detail("M69 71L75 73M107 70L112 68", skinShade);
-    path("M66 63Q70 54 84 57L88 63Q79 69 72 68Z", "#fffcf7", ink, 1.55);
-    path("M98 60Q104 54 114 55L116 60Q112 66 102 65Z", "#fffcf7", ink, 1.45);
-    ellipse(79.5, 61.5, 4.9, 5.8, appearance.eyes);
-    ellipse(109, 59.5, 4.1, 5.2, appearance.eyes);
+    path("M66 62Q73 56 84 58L88 62Q80 67 73 66Z", "#fffcf7", ink, 1.45);
+    path("M98 60Q104 55 114 56L116 59Q112 64 102 64Z", "#fffcf7", ink, 1.35);
+    ellipse(79.5, 61.5, 4.5, 4.6, appearance.eyes);
+    ellipse(109, 59.5, 3.75, 4, appearance.eyes);
     ellipse(81, 61, 2.6, 4.1, ink);
     ellipse(110, 59.1, 2.1, 3.5, ink);
     ellipse(79, 59.3, 1.9, 1.8, "#fff");
     ellipse(108.3, 57.8, 1.55, 1.5, "#fff");
     ellipse(82.5, 64.1, 1, .85, "#e3fbff");
     ellipse(111.2, 62, .85, .75, "#e3fbff");
-    detail("M65 61Q73 53 86 57M98 58Q107 53 115 54", ink, 2.3);
+    detail("M65 61Q74 54 86 58M98 59Q107 54 115 55", ink, 2.1);
     detail("M66 53Q73 48 83 50M99 50Q107 46 115 48", hairShade, 2.35);
 
     // Distinct silhouettes share the same face and colour controls.
@@ -1294,9 +1334,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       spiky: "M54 58L49 45L42 44L52 31L48 24L64 23L64 13L80 18L92 7L96 17L110 12L111 22L128 22L121 30L131 36L123 47L117 58L112 44L105 38L99 47L88 50L94 39L80 47L71 52L74 41L62 48L58 64Z",
       long: "M54 61Q46 46 55 31Q67 12 91 14Q113 13 123 27Q135 37 126 60L120 77L116 59L110 45L106 36Q97 48 85 51L92 37Q78 48 68 53L73 42Q63 50 58 73L53 64Z"
     };
-    path(fringe[appearance.style], appearance.hair);
-    colour("M56 33Q69 18 86 21Q70 23 65 34L57 43ZM83 25Q103 17 119 30L122 38Q113 26 101 27L90 35Z", hairLight);
-    detail("M59 43Q63 36 72 31M77 31Q82 26 90 24M108 30L115 36", hairShade, 1.35);
+    path(fringe[appearance.style], hairVolume);
+    colour("M54 43Q65 29 82 27Q72 34 69 45Q63 44 59 54ZM94 26Q112 30 122 43L119 52L113 45Q106 39 101 35L88 47Z", hairShade);
+    colour("M59 31Q73 19 87 22Q75 24 67 34L60 40Q65 34 70 30ZM91 24Q107 21 120 34Q108 28 102 29L93 35L98 27Z", hairLight);
+    detail("M55 40Q63 27 77 25M60 47Q64 38 73 34M70 43Q76 34 85 29M82 39Q88 31 95 28M101 30Q111 33 117 42M107 27Q116 29 123 37", hairShade, .95);
+    detail("M65 28Q72 23 80 23M84 27Q91 23 97 23M100 24Q108 24 114 28", hairLight, .9);
     if (appearance.accessory === "headband") {
       path("M52 43Q81 29 125 36L124 43Q89 37 54 50Z", appearance.outfit, ink, 1.5);
       detail("M58 44Q87 34 119 39", jacketLight);
@@ -1310,9 +1352,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       path("M59 55Q85 48 119 50L118 64L102 68L93 64L85 68L64 67Z", "#327990", ink, 1.65);
       detail("M65 58L84 54M102 55L115 53", "#adffff", 1.65);
     }
+    layer = svg;
     if (appearance.accessory === "scarf") {
       path("M68 96L84 101L101 96L108 102L100 109L121 134L106 130L97 112L79 113L66 106Z", "#e9ac58");
       colour("M72 103L84 107L102 103L98 109L81 111ZM104 117L111 126L117 131L106 129Z", "#ad6648");
+      detail("M73 100L85 104L101 99M105 123L111 129", "#ffd47d", 1.3);
     }
     return svg;
   }
@@ -1333,7 +1377,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       else root.prepend(card);
     }
     const avatar=hunterAvatar({...profile.appearance,...(selected&&profile.cosmetic!=="Rookie Hunter"?{outfit:selected[1],uniform:profile.cosmetic}:{})});
-    avatar.setAttribute("width","96");avatar.setAttribute("height","139");
+    avatar.setAttribute("width","96");avatar.setAttribute("height","140");
     const name=document.createElement("strong");name.textContent=profile.name||"Seeker";
     const rank=document.createElement("p");rank.textContent=hunterRank(hunterPoints()).title;
     card.replaceChildren(avatar,name,rank);animateHunter(avatar,mood);
