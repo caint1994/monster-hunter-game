@@ -50,6 +50,19 @@ test("community contributions use the verified account token and send only a bar
  assert.equal(await transport.communityHunt(userId, "5012340000133"), "counted");
  await assert.rejects(transport.communityHunt("other", "5012340000133"), /Verified account/);
 });
+test("club requests keep identity in the bound token", async () => {
+ const client = {auth: auth({id: userId, email_confirmed_at: "yes"})};
+ const transport = cloudTransport(client, token => {
+  assert.equal(token, "verified-token");
+  return {rpc: async (name, args) => {
+   assert.equal(name, "hunter_club");
+   assert.deepEqual(args, {p_action: "join", p_value: "123456ABCDEF", p_name: "River"});
+   return {data: {name: "River Scouts"}};
+  }};
+ });
+ assert.deepEqual(await transport.hunterClub(userId, "join", "123456ABCDEF", "River"), {name: "River Scouts"});
+ await assert.rejects(transport.hunterClub("other", "read"), /Verified account/);
+});
 test("stopped upload cannot start a write after verifying a session", async () => {
  const client = {auth: auth({id: userId, email_confirmed_at: "yes"})};
  const transport = cloudTransport(client, () => ({rpc: () => assert.fail("Write started")}));

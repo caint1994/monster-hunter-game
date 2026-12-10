@@ -16,6 +16,11 @@
 #communityHuntProgress{display:block;width:100%;height:12px;accent-color:#38bdf8}
 #communityHuntClue,#communityHuntShareText{width:100%;margin:6px 0;padding:8px;border:1px solid #64748b;border-radius:8px;background:#080e1b;color:#fff;font:inherit;font-size:16px}
 #communityHuntSignIn a{color:#7dd3fc}
+#hunterClubProgress{display:block;width:100%;height:12px;accent-color:#38bdf8}
+#hunterClubsSection input{box-sizing:border-box;width:100%;margin:6px 0;padding:8px;border:1px solid #64748b;border-radius:8px;background:#080e1b;color:#fff;font:inherit;font-size:16px}
+#hunterClubSignIn a{color:#7dd3fc}
+#hunterClubRoster{padding-inline-start:24px}
+#hunterClubRoster li{margin-bottom:6px}
 </style>
 </head>
 <body>
@@ -49,9 +54,46 @@
 <button data-section="researchSection" onclick="showSection('researchSection')"><svg class="game-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6m-5 0v7L4 19q-1 2 2 2h12q3 0 2-2l-6-9V3M7 15h10"/></svg>RESEARCH</button>
 <button data-section="breedingSection" onclick="showSection('breedingSection')"><svg class="game-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2C8 2 4 10 4 15a8 8 0 0 0 16 0c0-5-4-13-8-13zM6 13l4 2 3-4 4 3"/></svg>BREEDING</button>
 <button data-section="trainingSection" onclick="showSection('trainingSection')">TRAINING CENTRE</button>
+  <button type="button" data-section="hunterClubsSection" onclick="showSection('hunterClubsSection')">Hunter Clubs</button>
   <button type="button" data-section="communityHuntSection" onclick="showSection('communityHuntSection')">Community Hunt</button>
   <button type="button" data-section="settingsSection" onclick="showSection('settingsSection')">Settings</button>
 </nav></section>
+<section id="hunterClubsSection" class="scanner-panel" style="display:none" aria-labelledby="hunterClubsHeading">
+  <h2 id="hunterClubsHeading">Hunter Clubs</h2>
+  <p id="hunterClubSignIn" hidden><a href="account.html?clubs=1">Sign in to create or join a club</a></p>
+  <div id="hunterClubPanel" class="inventory-card" hidden>
+    <p id="hunterClubStatus" role="status"></p>
+    <div id="hunterClubSetup" hidden>
+      <label for="hunterClubAlias">Name shown to club members</label>
+      <input id="hunterClubAlias" type="text" minlength="2" maxlength="24" required>
+      <form id="hunterClubCreateForm">
+        <label for="hunterClubNewName">Club name</label>
+        <input id="hunterClubNewName" type="text" minlength="3" maxlength="32" required>
+        <button type="submit">Create club</button>
+      </form>
+      <form id="hunterClubJoinForm">
+        <label for="hunterClubInvite">Invite code</label>
+        <input id="hunterClubInvite" type="text" autocapitalize="characters" spellcheck="false" maxlength="20" required>
+        <button type="submit">Join club</button>
+      </form>
+    </div>
+    <div id="hunterClubDetails" hidden>
+      <h3 id="hunterClubName"></h3>
+      <label for="hunterClubCode">Invite code</label>
+      <input id="hunterClubCode" type="text" readonly>
+      <button id="hunterClubCopy" type="button">Copy invite code</button>
+      <h3>Weekly club goal</h3>
+      <p id="hunterClubGoalText"></p>
+      <progress id="hunterClubProgress" aria-label="Weekly club discovery progress"></progress>
+      <p id="hunterClubEnd"></p>
+      <button type="button" onclick="showSection('scannerSection')">Scan for your club</button>
+      <h3>Members</h3>
+      <ul id="hunterClubRoster"></ul>
+      <button id="hunterClubLeave" class="secondary" type="button">Leave club</button>
+    </div>
+    <button id="hunterClubRefresh" type="button">Refresh club</button>
+  </div>
+</section>
 <section id="communityHuntSection" class="scanner-panel" style="display:none" aria-labelledby="communityHuntHeading">
   <h2 id="communityHuntHeading">Weekly Community Hunt</h2>
   <section class="inventory-card">
@@ -95,6 +137,7 @@
 <p>Supports EAN-13, EAN-8, UPC-A and UPC-E. Keep the entire barcode visible and avoid glare.</p>
       <p id="status">Scanner standing by...</p>
       <p id="communityScanStatus" role="status" hidden></p>
+      <p id="clubScanStatus" role="status" hidden></p>
     </section>
 
     <section id="monsterPanel" class="monster-panel">
@@ -293,6 +336,6 @@
   </main>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="script.js?v=137.8.11"></script>
+<script src="script.js?v=137.8.12"></script>
 </body>
 </html>

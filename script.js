@@ -5,11 +5,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   let selectedStorage=window.localStorage;
   let accountAutosave = null;
   let accountHuntRequest = null;
+  let accountClubRequest = null;
   let scheduleAccountSave = null;
   if (!testMode && new URLSearchParams(location.search).get("account") === "1") {
     try {
       const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-      const {connectCloud, SAVE_KEYS} = await import("./cloud-save.mjs?v=137.8.11");
+      const {connectCloud, SAVE_KEYS} = await import("./cloud-save.mjs?v=137.8.12");
       const {accountStorage, seedAccount} = await import("./account-storage.mjs?v=137.8.8");
       const {autosave, openAccountSave} = await import("./cloud-autosave.mjs?v=137.8.8");
       const {client, transport} = connectCloud(createClient);
@@ -21,6 +22,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (event === "SIGNED_OUT" || (session && session.user.id !== userId)) {
           accountEnded = true;
           accountHuntRequest = null;
+          accountClubRequest = null;
           accountAutosave?.stop();
           location.replace("account.html");
         }
@@ -44,6 +46,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       if (accountEnded) return;
       accountHuntRequest = barcode => transport.communityHunt(userId, barcode);
+      accountClubRequest = (action, value, name) => transport.hunterClub(userId, action, value, name);
       const panel = document.getElementById("accountSync");
       const banner = document.getElementById("accountSyncStatus");
       const useCloud = document.getElementById("useCloudSave");
@@ -143,6 +146,61 @@ document.addEventListener("DOMContentLoaded", async () => {
     const hunt = await getCommunityHunt();
     await hunt.recordScan(barcode, scanNumber);
   }
+  let hunterClubs;
+  function getHunterClubs() {
+    return hunterClubs ??= import("./hunter-clubs.mjs?v=137.8.12").then(({createHunterClubs}) =>
+      createHunterClubs({
+        request: accountClubRequest,
+        find: id => document.getElementById(id),
+        copy: code => navigator.clipboard.writeText(code),
+        defaultName: () => expansion.profile?.name || "",
+        confirmLeave: lastMember => confirm(lastMember
+          ? "Leave this club? The club will close because you are its last member."
+          : "Leave this club?")
+      })
+    ).catch(error => {
+      hunterClubs = null;
+      throw error;
+    });
+  }
+
+  async function openHunterClubs() {
+    const panel = document.getElementById("hunterClubPanel");
+    if (!accountClubRequest) {
+      document.getElementById("hunterClubSignIn").hidden = testMode;
+      if (!testMode) return;
+      panel.hidden = false;
+      document.getElementById("hunterClubStatus").textContent = "Hunter Clubs are unavailable in test mode.";
+      document.getElementById("hunterClubRefresh").hidden = true;
+      return;
+    }
+    panel.hidden = false;
+    try {
+      const clubs = await getHunterClubs();
+      await clubs.refresh();
+    } catch {
+      document.getElementById("hunterClubStatus").textContent = "Hunter Clubs are unavailable. Open the page again to retry.";
+    }
+  }
+
+  function startSharedScan() {
+    return {
+      community: accountHuntRequest
+        ? getCommunityHunt().then(hunt => hunt.newScan()).catch(() => null) : null,
+      club: accountClubRequest
+        ? getHunterClubs().then(clubs => clubs.newScan()).catch(() => null) : null
+    };
+  }
+
+  function countSharedDiscovery(barcode, scan) {
+    if (scan.community) void contributeCommunityScan(barcode, scan.community);
+    if (scan.club) void scan.club.then(async number => {
+      if (number !== null) {
+        const clubs = await getHunterClubs();
+        await clubs.recordScan(barcode, number);
+      }
+    });
+  }
   const baseStorage = testMode
     ? {getItem: key => sandbox.get(key) ?? null, setItem: (key, value) => sandbox.set(key, String(value)), removeItem: key => sandbox.delete(key)}
     : selectedStorage;
@@ -240,6 +298,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (document.getElementById("trainingSection")) sections.push("trainingSection");
     if (document.getElementById("settingsSection")) sections.push("settingsSection");
     if (document.getElementById("communityHuntSection")) sections.push("communityHuntSection");
+    if (document.getElementById("hunterClubsSection")) sections.push("hunterClubsSection");
     document.querySelectorAll(".main-navigation button").forEach(button=>{const active=button.dataset.section===sectionId||(button.dataset.section==="moreSection"&&!["homeSection","scannerSection","collectionSection","battleSection"].includes(sectionId));button.setAttribute("aria-current",active?"page":"false");});
     sections.forEach(id => {
       document.getElementById(id).style.display =
@@ -250,6 +309,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       sectionId === "scannerSection" ? "block" : "none";
     if (sectionId === "missionsSection") renderMissions();
     if (sectionId === "communityHuntSection") void refreshCommunityHunt();
+    if (sectionId === "hunterClubsSection") void openHunterClubs();
     if (sectionId === "profileSection") renderHunterProfile();
     if (sectionId === "cosmeticShopSection") {const root=document.getElementById("cosmeticShopSection");root.replaceChildren();renderCosmeticShopPreview(root);const back=document.createElement("button");back.textContent="BACK TO HUNTER PROFILE";back.onclick=()=>window.showSection("profileSection");root.append(back);}
     if (sectionId === "researchSection") renderResearch();
@@ -3076,7 +3136,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(art&&typeof art.animate==="function")art.animate([{opacity:.25,filter:"brightness(0)",transform:"scale(.88)"},{opacity:1,filter:"brightness(1.8)",transform:"scale(1.05)",offset:.55},{opacity:1,filter:"brightness(1)",transform:"scale(1)"}],{duration,easing:"ease-out"});
     setTimeout(()=>fx.remove(),duration+100);
   }
-  function showDiscovery(monster, communityScan) {
+  function showDiscovery(monster, sharedScan) {
     monsterPanel.replaceChildren();
 
     const eyebrow = document.createElement("p");
@@ -3114,7 +3174,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       missionEvent("scans");
       const coinReward = earnCoins(15);
       statusText.textContent = `${monster.name} joined your collection!` + (coinReward ? " +15 HC" : "");
-      if (communityScan) void contributeCommunityScan(monster.barcode, communityScan);
+      countSharedDiscovery(monster.barcode, sharedScan);
     });
 
     monsterPanel.append(
@@ -3124,9 +3184,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function discoverMonster(barcode) {
-    const communityScan = accountHuntRequest
-      ? getCommunityHunt().then(hunt => hunt.newScan()).catch(() => null)
-      : null;
+    const sharedScan = startSharedScan();
     playGameSound("scan");
     gameVibrate(25);
     barcodeNumber.textContent = barcode;
@@ -3149,7 +3207,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       monsterPanel.replaceChildren(heading, art, message);
       statusText.textContent = `${existing.name} received 10 XP!`;
-      if (communityScan) void contributeCommunityScan(barcode, communityScan);
+      countSharedDiscovery(barcode, sharedScan);
       return;
     }
 
@@ -3199,7 +3257,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     };
 
     updateMonsterForm(monster);
-    showDiscovery(monster, communityScan);
+    showDiscovery(monster, sharedScan);
     statusText.textContent = "New monster discovered!";
   }
 
@@ -4707,6 +4765,9 @@ window.setInterval?.(() => {
   if (!document.hidden && document.getElementById("communityHuntSection")?.style.display === "block") {
     void refreshCommunityHunt();
   }
+  if (accountClubRequest && !document.hidden && document.getElementById("hunterClubsSection")?.style.display === "block") {
+    void openHunterClubs();
+  }
 }, 30000);
 window.addEventListener("pagehide",checkpointSave);
 window.addEventListener("online", accountCheckpoint);
@@ -4902,8 +4963,11 @@ if(testMode){
 loadPremiumSelections();
 renderCollection();
 if(!testMode){const profileSection=document.getElementById("profileSection");if(profileSection?.parentNode&&!document.getElementById("cosmeticShopSection")){const shop=document.createElement("section");shop.id="cosmeticShopSection";shop.className=profileSection.className;shop.style.display="none";profileSection.parentNode.appendChild(shop);}}
-const openHunt = new URLSearchParams(location.search).get("hunt") === "1";
-window.showSection(testMode ? "scannerSection" : openHunt ? "communityHuntSection" : "homeSection");
+const launchParams = new URLSearchParams(location.search);
+const openHunt = launchParams.get("hunt") === "1";
+const openClubs = launchParams.get("clubs") === "1";
+window.showSection(testMode ? "scannerSection" : openClubs ? "hunterClubsSection" :
+  openHunt ? "communityHuntSection" : "homeSection");
 if(!testMode&&expansionWritable&&!expansion.profile?.appearance&&!expansion.profile?.welcomeDismissed&&document.getElementById("homeSection")){
   const home=document.getElementById("homeSection"),welcome=document.createElement("article");welcome.className="inventory-card";welcome.id="hunterWelcome";
   const title=document.createElement("h2");title.textContent=collection.length?"MAKE YOUR HUNTER YOUR OWN":"WELCOME, HUNTER!";

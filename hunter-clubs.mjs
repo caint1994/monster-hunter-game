@@ -1,0 +1,124 @@
+const expectedErrors = new Set([
+  "You already belong to a Hunter Club.",
+  "Enter a hunter name between 2 and 24 characters.",
+  "Enter a club name between 3 and 32 characters.",
+  "That invite code was not found."
+]);
+
+export function createHunterClubs({request, find, copy, confirmLeave, defaultName}) {
+  const panel = find("hunterClubPanel");
+  const status = find("hunterClubStatus");
+  const setup = find("hunterClubSetup");
+  const details = find("hunterClubDetails");
+  const name = find("hunterClubAlias");
+  const leave = find("hunterClubLeave");
+  let current = null;
+  let knownMember = false;
+  let pending = false;
+  let scanNumber = 0;
+
+  function render(club) {
+    current = club;
+    knownMember = !!club;
+    setup.hidden = !!club;
+    details.hidden = !club;
+    if (!club) {
+      if (!name.value) name.value = defaultName();
+      return;
+    }
+
+    find("hunterClubName").textContent = club.name;
+    find("hunterClubCode").value = club.inviteCode;
+    find("hunterClubGoalText").textContent = club.count >= club.goal
+      ? "Weekly goal complete • " + club.count + " distinct monster barcodes"
+      : club.count + " / " + club.goal + " distinct monster barcodes this week";
+
+    const progress = find("hunterClubProgress");
+    progress.max = club.goal;
+    progress.value = Math.min(club.count, club.goal);
+    find("hunterClubEnd").textContent = "Resets " +
+      new Intl.DateTimeFormat(undefined, {dateStyle: "medium", timeStyle: "short"}).format(new Date(club.endsAt));
+
+    const roster = find("hunterClubRoster");
+    roster.replaceChildren();
+    for (const member of club.members) {
+      const row = document.createElement("li");
+      const label = member.name + (member.you ? " (you)" : "") + (member.leader ? " • Leader" : "");
+      row.textContent = label + " • " + member.count + " this week";
+      roster.append(row);
+    }
+  }
+
+  async function update(action, value) {
+    if (pending) return;
+    pending = true;
+    panel.setAttribute("aria-busy", "true");
+    try {
+      const club = await request(action, value, name.value);
+      render(club);
+      status.textContent = {
+        create: "Club created. Share the invite code to bring in friends.",
+        join: "You joined " + club?.name + ".",
+        leave: "You left the club.",
+        read: ""
+      }[action];
+    } catch (error) {
+      status.textContent = expectedErrors.has(error?.message)
+        ? error.message : "Hunter Clubs are unavailable. Try again.";
+    } finally {
+      pending = false;
+      panel.setAttribute("aria-busy", "false");
+    }
+  }
+
+  for (const [formId, inputId, action] of [
+    ["hunterClubCreateForm", "hunterClubNewName", "create"],
+    ["hunterClubJoinForm", "hunterClubInvite", "join"]
+  ]) {
+    find(formId).addEventListener("submit", event => {
+      event.preventDefault();
+      if (name.reportValidity()) void update(action, find(inputId).value);
+    });
+  }
+
+  find("hunterClubRefresh").onclick = () => void update("read");
+  find("hunterClubCopy").onclick = async () => {
+    if (!current) return;
+    try {
+      await copy(current.inviteCode);
+      status.textContent = "Invite code copied.";
+    } catch {
+      const code = find("hunterClubCode");
+      code.focus();
+      code.select();
+      status.textContent = "Select and copy the invite code to share it.";
+    }
+  };
+  leave.onclick = () => {
+    if (current && confirmLeave(current.members.length === 1)) void update("leave");
+  };
+
+  return {
+    refresh: () => update("read"),
+    newScan() {
+      find("clubScanStatus").hidden = true;
+      return ++scanNumber;
+    },
+    async recordScan(barcode, scan) {
+      const status = find("clubScanStatus");
+      let message;
+      try {
+        const result = await request("discover", barcode);
+        if (result === "counted") message = "Discovery added to your club’s weekly goal.";
+        if (result === "duplicate") message = "Your club has already counted this barcode this week.";
+        if (result === "counted" || result === "duplicate") knownMember = true;
+        if (result === "no_club") knownMember = false;
+      } catch {
+        if (knownMember) message = "Club progress unavailable. Scan this barcode again to retry.";
+      }
+      if (!message || scan !== scanNumber) return;
+      status.textContent = message;
+      status.hidden = false;
+    }
+  };
+}

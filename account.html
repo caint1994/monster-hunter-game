@@ -9,6 +9,9 @@ try {
  const {client,transport}=connectCloud(createClient);
  const redirectTo="https://caint1994.github.io/monster-hunter-game/account.html";
  const forgot=document.querySelector("#forgot"),resetForm=document.querySelector("#resetForm");let recovering=false;const playAccount=document.querySelector('#playAccount');const backup=document.querySelector('#backup'),downloadCloud=document.querySelector('#downloadCloud');
+ if (new URLSearchParams(location.search).get("clubs") === "1") {
+  playAccount.querySelector("a").href = "./?account=1&clubs=1";
+ }
  client.auth.onAuthStateChange(event=>{if(event==="PASSWORD_RECOVERY"){recovering=true;playAccount.hidden=true;downloadCloud.hidden=true;backup.hidden=true;form.hidden=true;forgot.hidden=true;resetForm.hidden=false;logout.hidden=false;status.textContent="Choose a new password.";}});
  let busy=false;
  function render(user){if(recovering)return;playAccount.hidden=downloadCloud.hidden=backup.hidden=!user?.email_confirmed_at;resetForm.hidden=true;forgot.hidden=!!user;form.hidden=!!user;logout.hidden=!user;status.textContent=user?'Signed in. Choose Play with my account to use cloud saving.':'Log in or create your hunter account.';}
