@@ -771,6 +771,26 @@ test("First Hunt varies by save and restores the opening step for empty saves th
   assert.equal(families.size, 4);
 });
 
+test("First Hunt gives a smaller, weaker rival while regular battles keep their opening balance", async () => {
+  const starter = {...monster, barcode: "FIRST-HUNT", familyId: "fire", level: 1};
+  const rival = {...starter, familyId: "magma"};
+  const fixture = () => createGame(JSON.stringify([starter]), "", () => 0.4, null, null, null, null, null, rival);
+  const tutorial = fixture();
+  await tutorial.el("battleFirstHunt").click();
+  const standard = fixture();
+  await startGame(standard);
+  assert.equal(tutorial.el("enemySignalText").textContent, "0 / 100");
+  assert.equal(standard.el("enemySignalText").textContent, "20 / 100");
+  assert.equal(tutorial.el("firstBattleTip").hidden, false);
+  assert.equal(standard.el("firstBattleTip").hidden, true);
+  assert.ok(parseInt(tutorial.el("enemyHealthText").textContent) < parseInt(standard.el("enemyHealthText").textContent));
+  await tutorial.el("attackButton").click();
+  await standard.el("attackButton").click();
+  assert.ok(parseInt(tutorial.el("playerHealthText").textContent) > parseInt(standard.el("playerHealthText").textContent));
+  assert.equal(tutorial.el("playerBattleMonster").children[0].dataset.battleSide, "player");
+  assert.equal(tutorial.el("enemyBattleMonster").children[0].dataset.battleSide, "enemy");
+});
+
 test("new barcodes generate the correct item, material, mystery and monster categories", async () => {
   const cases = [
     ["9900000000011", "MONSTER DISCOVERED"],

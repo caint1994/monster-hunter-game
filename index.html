@@ -5,7 +5,7 @@
   <meta charset="UTF-8"><meta name="theme-color" content="#080e1b">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Monster Hunter</title>
-  <link rel="stylesheet" href="style.css?v=137.8.19">
+  <link rel="stylesheet" href="style.css?v=137.8.23">
 <style>
 .adventure-regions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .adventure-card{border:1px solid currentColor;border-radius:14px;padding:14px;min-width:0;overflow-wrap:anywhere}
@@ -23,7 +23,8 @@
 #hunterClubRoster li{margin-bottom:6px}
 #clubBossArena{margin-top:14px}
 #clubBossArena progress{display:block;width:100%;height:12px;accent-color:#38bdf8}
-.club-boss-art{width:132px;max-width:55%;margin-inline:auto}
+.club-boss-lineup{display:flex;align-items:end;justify-content:center;gap:12px}
+.club-boss-art{width:132px;max-width:45%}
 .club-boss-moves{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 #clubActivityList{list-style:none;margin:0;padding:0}
 #clubActivityList li{padding:7px 0;overflow-wrap:anywhere}
@@ -169,7 +170,10 @@
       <section id="clubBossArena" class="inventory-card" aria-labelledby="clubBossHeading" hidden>
         <h3 id="clubBossHeading">Co-op Boss Hunt</h3>
         <strong>Abyssalord</strong>
-        <div id="clubBossArtwork" class="club-boss-art"></div>
+        <div class="club-boss-lineup">
+          <div id="clubBossHunterArtwork" class="club-boss-art" hidden></div>
+          <div id="clubBossArtwork" class="club-boss-art"></div>
+        </div>
         <label for="clubBossHealth" id="clubBossHealthLabel">Shared boss health</label>
         <progress id="clubBossHealth" max="600" value="600"></progress>
         <p id="clubBossDeadline"></p>
@@ -473,6 +477,6 @@
   </main>
 
   <script async src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="script.js?v=137.8.22"></script>
+<script src="script.js?v=137.8.23"></script>
 </body>
 </html>

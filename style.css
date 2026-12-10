@@ -1435,6 +1435,10 @@ button:not(:disabled):active{transform:scale(.97);filter:brightness(1.15)}
 .battle-stage-3d .creature-artwork{transform-origin:50% 85%;will-change:transform}
 .battle-stage-3d .creature-artwork>img,.battle-stage-3d .creature-artwork>.monster-sprite-crop{transform-origin:50% 88%;animation:creature-breathe-v80 3.4s ease-in-out infinite}
 .battle-stage-3d .arena-enemy .creature-artwork>img,.battle-stage-3d .arena-enemy .monster-sprite-crop{animation-delay:-1.5s}
+.battle-artwork[data-battle-side="player"][data-pose="left"] > * { transform: scaleX(-1); }
+.battle-artwork[data-pose="front"] > * { transform: perspective(300px) rotateY(var(--battle-turn)); }
+.battle-artwork[data-battle-side="player"] { --battle-turn: 24deg; }
+.battle-artwork[data-battle-side="enemy"] { --battle-turn: -24deg; }
 .battle-stage-3d .creature-artwork::after{content:"";position:absolute;z-index:-1;bottom:7%;left:22%;right:22%;height:8%;border-radius:50%;background:#02061799;animation:creature-shadow-v80 3.4s ease-in-out infinite;pointer-events:none}
 @keyframes creature-breathe-v80{0%,100%{scale:1 1}50%{scale:1.018 1.035}}
 @keyframes creature-shadow-v80{0%,100%{scale:1;opacity:.8}50%{scale:.88;opacity:.55}}

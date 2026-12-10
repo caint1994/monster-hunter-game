@@ -46,6 +46,7 @@ export function createClubBossHunt({request, find}) {
     find("clubBossContribution").textContent = "Your damage this week: " + state.yourDamage;
     const attempt = state.attempt;
     find("clubBossBattle").hidden = !attempt;
+    find("clubBossHunterArtwork").hidden = !attempt;
     find("clubBossMoves").hidden = !active();
 
     if (attempt) {

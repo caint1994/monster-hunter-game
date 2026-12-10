@@ -162,11 +162,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     bossClubMember = member;
     if (!member && !bossHunt) return;
     try {
-      bossHunt ??= import("./club-boss-hunt.mjs?v=137.8.14").then(({createClubBossHunt}) => {
-        const artwork = document.getElementById("clubBossArtwork");
-        const family = getFamily({familyId: "water"});
-        const form = family.forms.find(entry => entry.name === "Abyssalord");
-        artwork.replaceChildren(createArtwork({...form, familyId: family.id}));
+      bossHunt ??= import("./club-boss-hunt.mjs?v=137.8.23").then(({createClubBossHunt}) => {
+        const boss = {...getFamily({familyId: "water"}).forms[2], familyId: "water"};
+        const hunter = {...getFamily({familyId: "fire"}).forms[1], familyId: "fire"};
+        document.getElementById("clubBossArtwork").replaceChildren(createBattleArtwork(boss, "enemy", false));
+        document.getElementById("clubBossHunterArtwork").replaceChildren(createBattleArtwork(hunter, "player", false));
         return createClubBossHunt({
           request: accountBossRequest,
           find: id => document.getElementById(id)
@@ -2293,7 +2293,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     Frosthorn: 3, Glacierfang: 4, Frosttitan: 5
   };
 
-  function createArtwork(monster, large = false) {
+  function createArtwork(monster, large = false, battle = false) {
     const wrapper = document.createElement("div");
     wrapper.className="creature-artwork type-"+getBattleType(monster)+(isMasterTrained(monster)?" master-trained-art":"");
     wrapper.style.display = "flex";
@@ -2381,7 +2381,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(mythicalIndex!==-1){
       const xs=[0,325,790,1408],ys=[0,260,510,770,1056];
       const col=mythicalIndex%3,row=Math.floor(mythicalIndex/3);
-      const w=xs[col+1]-xs[col],h=ys[row+1]-ys[row];
+      // Keep the printed sheet labels outside the mirrored battle crop.
+      const top = battle ? [52, 275, 519, 747][row] : ys[row];
+      const bottom = battle ? [222, 440, 684, 921][row] : ys[row+1];
+      const w=xs[col+1]-xs[col],h=bottom-top;
       const crop=document.createElement("div");
       crop.style.position="relative";crop.style.overflow="hidden";
       crop.style.width="100%";crop.style.maxWidth=large?"260px":"140px";
@@ -2389,7 +2392,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const image=document.createElement("img");image.src="artwork/mythical-monsters.png";image.alt=monster.name;
       image.style.position="absolute";image.style.maxWidth="none";image.style.maxHeight="none";
       image.style.width=(1408/w*100)+"%";image.style.height=(1056/h*100)+"%";
-      image.style.left=(-xs[col]/w*100)+"%";image.style.top=(-ys[row]/h*100)+"%";
+      image.style.left=(-xs[col]/w*100)+"%";image.style.top=(-top/h*100)+"%";
       image.loading=large?"eager":"lazy";image.onerror=()=>crop.replaceWith(fallback);
       crop.appendChild(image);wrapper.appendChild(crop);return wrapper;
     }
@@ -2438,6 +2441,20 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     wrapper.appendChild(fallback);
     return wrapper;
+  }
+
+  const frontFacingForms = new Set([
+    "Glimoth", "Prismwing", "Sunweaver", "Smokewraith", "Bubblefin", "Pearlfin", "Tidalume",
+    "Elderbloom", "Voltbit", "Tempestalon", "Rivetick", "Nebuloom", "Astralume",
+    "Lavabud", "Lavathan", "Kraklet", "Krakenor", "Oakling", "Oakent", "Oaklord"
+  ]);
+
+  function createBattleArtwork(monster, side, large = true) {
+    const art = createArtwork(monster, large, true);
+    art.classList.add("battle-artwork");
+    art.dataset.battleSide = side;
+    art.dataset.pose = frontFacingForms.has(monster.name) ? "front" : "left";
+    return art;
   }
 
   function createProgressBar(monster) {
@@ -3637,8 +3654,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     selectedRegion = null;
     rivalModeSelected = false;
     window.showSection("battleSection");
-    startBattleButton.click();
-    document.getElementById("firstBattleTip").hidden = false;
+    startArenaBattle(true);
   }
 
   function showFirstHuntDiscovery() {
@@ -4458,7 +4474,7 @@ function renderArenaMonster(container, monster) {
   container.dataset.element=getBattleType(monster);
   const info = document.createElement("p");
   info.textContent = monster.name + " • Level " + monster.level;
-  const art=createArtwork(monster,true);
+  const art = createBattleArtwork(monster, container === playerBattleMonster ? "player" : "enemy");
   container.replaceChildren(art, info, createTypeIdentity(monster));
   mountCreatureAnimation(container,monster,art);
   container.classList.remove("arena-boss","arena-boss-awakened");
@@ -4684,6 +4700,7 @@ function enemyAttack(previousAction = "") {
     Math.ceil(currentBattle.playerMaxHP * 0.34),
     Math.max(1, Math.round(damage * 1.10))
   );
+  if (currentBattle.tutorial) damage = Math.max(1, Math.floor(damage * 0.85));
 
   if (playerIsDefending) {
     const factor = shieldCapsuleActive
@@ -4782,7 +4799,10 @@ function enemyAttack(previousAction = "") {
     if (!battleItemsPanel.hidden) renderBattleItems();
   });
 
-startBattleButton.addEventListener("click", () => {
+startBattleButton.addEventListener("click", () => startArenaBattle());
+
+function startArenaBattle(tutorial = false) {
+  const wildEncounter = tutorial ? null : pendingWildEncounter;
   if(towerSelected&&!pendingWildEncounter&&(!championshipWins||!expansionWritable||selectedSquad.length!==3))return;
   if(selectedSquad.some(monster => monster.reserved || onExpedition(monster))){renderBattleSelection();return;}
   if (championshipSelected && !pendingWildEncounter && (!championshipUnlocked() || selectedSquad.length !== 3)) return;
@@ -4793,6 +4813,7 @@ startBattleButton.addEventListener("click", () => {
 
   battleSetup.style.display = "none";
   battleArena.style.display = "block";
+  document.getElementById("firstBattleTip").hidden = !tutorial;
   battleResult.style.display = "none";
   battleResultArtwork.replaceChildren();
   battleControls.style.display = "grid";
@@ -4814,11 +4835,19 @@ startBattleButton.addEventListener("click", () => {
   }
 
   const enemy = generateBattleOpponent(selectedBattleMonster);
+  if (tutorial) {
+    const matchingFamilies = ordinaryFamilies.filter(family =>
+      family.id !== selectedBattleMonster.familyId && getBattleType(family.id) === getBattleType(selectedBattleMonster));
+    enemy.familyId = matchingFamilies[Math.floor(Math.random() * matchingFamilies.length)].id;
+    enemy.level = selectedBattleMonster.level;
+    enemy.rarity = "Common";
+    updateMonsterForm(enemy);
+  }
   // Wild barcode encounters always stay a single-monster battle.
-  const regionIndex = !pendingWildEncounter ? selectedRegion : null;
-  const championship = !pendingWildEncounter && championshipSelected;
-  const towerFloor=!pendingWildEncounter&&towerSelected?towerBest()+1:0;
-  const trainerBattle = !pendingWildEncounter &&
+  const regionIndex = !wildEncounter ? selectedRegion : null;
+  const championship = !wildEncounter && championshipSelected;
+  const towerFloor=!wildEncounter&&towerSelected?towerBest()+1:0;
+  const trainerBattle = !wildEncounter &&
     (towerFloor || championship || rivalModeSelected || regionIndex !== null);
   if (regionIndex !== null) {
     const region = regions[regionIndex];
@@ -4884,13 +4913,13 @@ startBattleButton.addEventListener("click", () => {
     const scale=1+Math.min(towerFloor,100)*.025;
     rivalSquad.forEach((member,index)=>{member.monster.attack=Math.ceil(member.monster.attack*scale);member.maxHP=Math.ceil(member.maxHP*scale);member.hp=member.maxHP;if(towerFloor%5===0&&index===2){member.boss=true;member.bossTitle="TOWER GUARDIAN";member.bossMove="TOWER NOVA";member.awakened=false;member.maxHP=Math.ceil(member.maxHP*1.25);member.hp=member.maxHP;}});
   }
-  const secretCode=pendingWildEncounter&&pendingWildEncounter.secret?pendingWildEncounter.barcode:null;
-  if (pendingWildEncounter) {
+  const secretCode=wildEncounter?.secret ? wildEncounter.barcode : null;
+  if (wildEncounter) {
     championshipSelected = false; towerSelected=false;
     // Keep normal battle difficulty, while preserving the identity of the
     // wild creature revealed by the scanned barcode.
-    enemy.familyId = pendingWildEncounter.enemy.familyId;
-    enemy.rarity = pendingWildEncounter.enemy.rarity;
+    enemy.familyId = wildEncounter.enemy.familyId;
+    enemy.rarity = wildEncounter.enemy.rarity;
     if(secretCode){enemy.level=Math.max(25,enemy.level);enemy.attack=Math.ceil(enemy.attack*1.15);enemy.defence=Math.ceil(enemy.defence*1.1);}
     updateMonsterForm(enemy);
     pendingWildEncounter = null;
@@ -4905,9 +4934,10 @@ startBattleButton.addEventListener("click", () => {
       specialUsed:false};
   });
   const lead = squad[0];
-  const enemyMaxHP = rivalSquad
-    ? rivalSquad[0].maxHP : Math.ceil(getMaxHP(enemy) * (secretCode?1.5:1.08));
+  const enemyMaxHP = tutorial ? Math.ceil(Math.min(getMaxHP(enemy), lead.maxHP) * 0.9) :
+    (rivalSquad ? rivalSquad[0].maxHP : Math.ceil(getMaxHP(enemy) * (secretCode ? 1.5 : 1.08)));
   currentBattle = {
+    tutorial,
     player: lead.monster,
     masteryParticipants:new Set([lead.monster.barcode]),
     enemy,
@@ -4928,7 +4958,7 @@ startBattleButton.addEventListener("click", () => {
     playerHP: lead.hp,
     enemyHP: enemyMaxHP,
     playerSignal: lead.signal,
-    enemySignal: 20,
+    enemySignal: tutorial ? 0 : 20,
     enemyGuard: false,
     specialUsed: false,
     turn: 1
@@ -4942,7 +4972,7 @@ startBattleButton.addEventListener("click", () => {
       ? currentBattle.rivalName + "'s squad led by " + enemy.name : enemy.name) + "!" +
     (balanced ? " Elemental Balance active!" :
       unified ? " Type Unity active!" : "");
-});
+}
 
 function applyPlayerAttack(damage, action, skipCounterattack = false,
                            bonus = "", charge = 0, breaker = false, secondaryMove = false) {
@@ -5342,11 +5372,11 @@ specialButton.addEventListener("click", () => {
 });
 
 battleAgainButton.addEventListener("click", () => {
+  if (!currentBattle?.tutorial) pendingWildEncounter = null;
   currentBattle = null;
   championshipSelected = false; towerSelected=false;
   rivalModeSelected = false;
   selectedRegion = null;
-  pendingWildEncounter = null;
   battleFinished = false;
   playerIsDefending = false;
   shieldCapsuleActive = false;
