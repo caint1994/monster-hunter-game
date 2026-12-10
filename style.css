@@ -1657,6 +1657,33 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
   pointer-events: none;
 }
 
+#scannerSection.scanner-fullscreen[style*="block"] {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex !important;
+  flex-direction: column;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+    max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  border: 0;
+  border-radius: 0;
+  box-sizing: border-box;
+  overflow: auto;
+  background: #080e1b;
+}
+
+#scannerSection.scanner-fullscreen .scanner-viewport {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 100px;
+}
+
+#scannerSection.scanner-fullscreen .scanner-actions { flex: 0 0 auto; }
+#scannerSection.scanner-fullscreen .scanner-help { display: none; }
+
 #scannerSection #qr-shaded-region { display: none !important; }
 .scanner-reticle {
   position: absolute;

@@ -4279,10 +4279,14 @@ document.addEventListener("DOMContentLoaded", async () => {
   let torchOn=false;
   const scannerViewport = document.getElementById("scannerViewport");
   const scannerReader = document.getElementById("reader");
+  const scannerSection = document.getElementById("scannerSection");
   const torchButton=document.getElementById("torchButton");
   const photoInput=document.getElementById("barcodePhoto");
   const photoButton = document.getElementById("scannerPhotoButton");
+  const cameraPhotoInput = document.getElementById("barcodeCameraPhoto");
+  const cameraPhotoButton = document.getElementById("scannerTakePhotoButton");
   photoButton.addEventListener("click", () => photoInput.click());
+  cameraPhotoButton.addEventListener("click", () => cameraPhotoInput.click());
 
   function showScannerResult(ready) {
     scannerHasResult = ready;
@@ -4362,15 +4366,23 @@ document.addEventListener("DOMContentLoaded", async () => {
     return normalizeBarcode(text,result?.result?.format?.formatName);
   }
   function scannerControls(){
+    const fullscreen = !scannerSuspended && (scannerStarting || Boolean(scanner));
+    if (fullscreen) scannerSection.classList.add("scanner-fullscreen");
+    else scannerSection.classList.remove("scanner-fullscreen");
     startButton.disabled=scannerBusy||!!scanner;
-    startButton.hidden = !scannerBusy && Boolean(scanner);
+    startButton.hidden = fullscreen;
     document.getElementById("scannerActivity").dataset.state=scannerBusy?"busy":scanner?"active":"idle";
     document.getElementById("scannerActivity").textContent=scannerBusy?"PROCESSING":scanner?"SCANNING":"RIFT SCANNER STANDBY";
     photoInput.disabled=scannerBusy;
     photoButton.disabled=scannerBusy;
+    cameraPhotoInput.disabled = scannerBusy;
+    cameraPhotoButton.disabled = scannerBusy;
+    photoButton.hidden = fullscreen;
+    cameraPhotoButton.hidden = fullscreen;
     document.getElementById("firstHuntBack").disabled = scannerBusy;
-    stopButton.disabled=scannerBusy||!scanner;
-    stopButton.hidden=stopButton.disabled;
+    stopButton.disabled = !fullscreen;
+    stopButton.hidden = !fullscreen;
+    stopButton.textContent = scannerStarting && scannerBusy ? "Close camera" : "Stop camera";
     torchButton.hidden=true;
     if (!scanner) {
       torchOn = false;
@@ -4406,11 +4418,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       const active=scanner;
       const config = {
         fps: 15,
-        videoConstraints: {facingMode: {ideal: "environment"}, width: {ideal: 1280}, height: {ideal: 960}},
+        aspectRatio: 4 / 3,
         qrbox(w, h) {
           // Match the overlay to the displayed video, including any letterboxing.
-          const width = Math.floor(w * .9);
-          const height = Math.floor(h * .72);
+          const width = Math.floor(w * .94);
+          const height = Math.floor(Math.min(h * .85, w * .55));
           scannerViewport.style.setProperty("--scanner-reticle-width", width + "px");
           scannerViewport.style.setProperty("--scanner-reticle-height", height + "px");
           return {width, height};
@@ -4460,6 +4472,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     } finally {
       releaseScannerPlayback = null;
       scannerStarting = false;
+      if (!scanner) scannerControls();
       if (pendingScannerSection) {
         const destination = pendingScannerSection;
         pendingScannerSection = null;
@@ -4484,9 +4497,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(!scanner||scannerBusy)return;
     try{await scanner.applyVideoConstraints({advanced:[{torch:!torchOn}]});torchOn=!torchOn;torchButton.textContent=torchOn?"TORCH OFF":"TORCH ON";}catch(e){statusText.textContent="Torch unavailable on this browser.";}
   });
-  photoInput.addEventListener("change", async () => {
-    const file = photoInput.files?.[0];
-    photoInput.value = "";
+  async function scanPhoto(input) {
+    const file = input.files?.[0];
+    input.value = "";
     if (!file || scannerBusy) return;
     await stopScanner(true);
     if (scannerBusy || scanner) return;
@@ -4510,7 +4523,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       scannerBusy = false;
       scannerControls();
     }
-  });
+  }
+  photoInput.addEventListener("change", () => scanPhoto(photoInput));
+  cameraPhotoInput.addEventListener("change", () => scanPhoto(cameraPhotoInput));
   // The game's starter image has a known code. The same-device button works without camera permission or the scanner library.
   document.getElementById("scanFirstHunt").onclick = () => processDailyScan(firstHuntBarcode);
   document.getElementById("firstHuntCamera").onclick = () => {
@@ -6136,7 +6151,10 @@ document.getElementById("activeMonstersButton").onclick = () => showReserveTab(f
 document.getElementById("reserveMonstersButton").onclick = () => showReserveTab(true);
     scannerControls();
     startButton.addEventListener("click", startScanner);
-stopButton.addEventListener("click", () => stopScanner());
+stopButton.addEventListener("click", () => {
+  if (scannerStarting && scannerBusy) suspendScannerCamera();
+  else void stopScanner();
+});
 
 if(testMode){
   const chooser=document.getElementById("testReward");

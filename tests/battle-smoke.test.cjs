@@ -734,10 +734,12 @@ test("live scanning shows the preview, releases the camera and brings the scan r
   app.browserWindow.showSection("scannerSection");
   assert.equal(app.el("monsterPanel").style.display, "none");
   await app.el("startButton").click();
+  assert.equal(app.el("scannerSection").classes.has("scanner-fullscreen"), true);
   assert.equal(app.el("scannerViewport").hidden, false);
   assert.equal(app.el("stopButton").hidden, false);
   await app.scanners.at(-1).callback("9900000000011");
   assert.equal(app.scanners.at(-1).stopped, true);
+  assert.equal(app.el("scannerSection").classes.has("scanner-fullscreen"), false);
   assert.equal(app.el("scannerViewport").hidden, true);
   assert.equal(app.el("monsterPanel").style.display, "block");
   assert.equal(app.el("startButton").textContent, "Scan another barcode");
@@ -2133,6 +2135,7 @@ test("V96 navigation markup retains all destinations and scanner reader",()=>{
  for(const id of ids){assert.equal((html.match(new RegExp('id="'+id+'"',"g"))||[]).length,1);assert.ok(html.includes('data-section="'+id+'"'));}
  assert.match(html,/id="scannerViewport" class="scanner-viewport">\s*<div id="reader"><\/div>/);
  assert.doesNotMatch(html,/<input[^>]*id="barcodePhoto"[^>]*\bcapture\b/);
+ assert.match(html,/<input[^>]*id="barcodeCameraPhoto"[^>]*\bcapture="environment"/);
 });
 test("collection shows details and progression without a free XP button",()=>{
  const app=createGame();const card=app.el("collectionList").children[0];
