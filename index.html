@@ -73,20 +73,10 @@
 
 <section id="testBanner" hidden style="border:2px solid #f59e0b;padding:12px;margin:12px 0;border-radius:12px"><strong>DEVELOPER TEST MODE — temporary progress only</strong><p>Reload resets all test progress. Real saves are not used.</p><label for="testReward">Simulate discovery</label><select id="testReward"></select><button id="testDiscover">GENERATE TEST SCAN</button><a href="./">EXIT TEST MODE</a></section>
 <section id="homeSection" class="scanner-panel" style="display:none">
-  <section id="firstHunt" class="home-hero" aria-labelledby="firstHuntHeading" hidden>
-    <h2 id="firstHuntHeading">First Hunt</h2>
-    <div id="firstHuntSignal" hidden>
-      <p>Your scanner picked up an unknown signal. Scan this barcode to see what’s inside.</p>
-      <img id="firstHuntBarcode" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAsoAAAEIAQAAAABuJe/PAAAAqUlEQVR42u3cMQ1DMRADUF8VAIF01APpAETtUAxflarn0cMbDMD1zkM5rzwWNBqNRqPR/0Wv6btTO7d6JbVPctZ0pu63nF5TK+dWZbqq7z61s6aTc3eqek3bGo1Go9FoNBqNRqPRaDQajUaj0Wg0Go1Go9FoNBqNRqPRaDQajUaj0Wg0Go1Go9FoNBqNRqPRaDQajUaj0Wg0Go3+d7r8qaLRaDQajf4R/QFHwBrk4L8qxQAAAABJRU5ErkJggg==" alt="Starter barcode 0200000000035" width="714" height="264" style="width:100%;max-width:320px;height:auto;display:block;margin:12px auto;border-radius:8px">
-      <button id="scanFirstHunt" class="home-scan" type="button">Scan this barcode</button>
-      <p>You can also scan it with your camera from another screen.</p>
-    </div>
-    <div id="firstHuntBattle" hidden>
-      <p>Take your monster into the arena and try your first battle.</p>
-      <button id="battleFirstHunt" class="home-scan" type="button">Start your first battle</button>
-    </div>
-    <button id="skipFirstHunt" class="secondary" type="button">Skip introduction</button>
-    <p id="firstHuntStatus" role="status"></p>
+  <section id="firstHuntBattle" class="home-hero" aria-labelledby="firstBattleHeading" hidden>
+    <h2 id="firstBattleHeading">First battle</h2>
+    <p>Take your monster into the arena and try your first battle.</p>
+    <button id="battleFirstHunt" class="home-scan" type="button">Start your first battle</button>
   </section>
   <div id="homeScanner" class="home-hero">
     <h2>Scan a barcode</h2>
@@ -244,9 +234,23 @@
   </section>
 </section>
 <section id="trainingSection" class="scanner-panel" style="display:none"><h2>TRAINING CENTRE</h2><p>Develop specific stats within your permanent upgrade allowance.</p><div id="trainingCentreContent"></div></section>
-<nav class="main-navigation bottom-navigation" aria-label="Main game navigation"><button data-section="homeSection" onclick="showSection('homeSection')"><svg class="game-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10h-6v-7H9v7H3z"/></svg>HOME</button><button data-section="collectionSection" onclick="showSection('collectionSection')"><svg class="game-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="m12 7 4 5-4 5-4-5z"/></svg>MONSTERS</button><button class="nav-scan" data-section="scannerSection" onclick="showSection('scannerSection')"><svg class="game-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M7 7v10m3-10v10m4-10v10m3-10v10"/></svg>SCAN</button><button data-section="battleSection" onclick="showSection('battleSection')"><svg class="game-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4 3 6 2 10 10-5 5L5 10zM3 21l5-5m-5 0 5 5M20 3l-6 2-3 3m5 8 5 5m0-5-5 5"/></svg>BATTLE</button><button data-section="moreSection" onclick="showSection('moreSection')"><svg class="game-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>MORE</button></nav>
-<section id="scannerSection" class="scanner-panel">
+<nav id="mainGameNav" class="main-navigation bottom-navigation" aria-label="Main game navigation" hidden><button data-section="homeSection" onclick="showSection('homeSection')"><svg class="game-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10h-6v-7H9v7H3z"/></svg>HOME</button><button data-section="collectionSection" onclick="showSection('collectionSection')"><svg class="game-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="m12 7 4 5-4 5-4-5z"/></svg>MONSTERS</button><button class="nav-scan" data-section="scannerSection" onclick="showSection('scannerSection')"><svg class="game-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M7 7v10m3-10v10m4-10v10m3-10v10"/></svg>SCAN</button><button data-section="battleSection" onclick="showSection('battleSection')"><svg class="game-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4 3 6 2 10 10-5 5L5 10zM3 21l5-5m-5 0 5 5M20 3l-6 2-3 3m5 8 5 5m0-5-5 5"/></svg>BATTLE</button><button data-section="moreSection" onclick="showSection('moreSection')"><svg class="game-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>MORE</button></nav>
+<section id="firstHuntSection" class="home-hero" aria-labelledby="firstHuntHeading" style="display:none">
+  <h2 id="firstHuntHeading">First Hunt</h2>
+  <div id="firstHuntSignal">
+    <p>Here’s your starter barcode. Scan it to discover your first monster.</p>
+    <img id="firstHuntBarcode" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAsoAAAEIAQAAAABuJe/PAAAAqUlEQVR42u3cMQ1DMRADUF8VAIF01APpAETtUAxflarn0cMbDMD1zkM5rzwWNBqNRqPR/0Wv6btTO7d6JbVPctZ0pu63nF5TK+dWZbqq7z61s6aTc3eqek3bGo1Go9FoNBqNRqPRaDQajUaj0Wg0Go1Go9FoNBqNRqPRaDQajUaj0Wg0Go1Go9FoNBqNRqPRaDQajUaj0Wg0Go3+d7r8qaLRaDQajf4R/QFHwBrk4L8qxQAAAABJRU5ErkJggg==" alt="Starter barcode 0200000000035" width="714" height="264" style="width:100%;max-width:320px;height:auto;display:block;margin:12px auto;border-radius:8px">
+    <button id="scanFirstHunt" class="home-scan" type="button">Scan my starter barcode</button>
+    <button id="firstHuntCamera" class="secondary" type="button">Use camera or photo</button>
+  </div>
+  <p id="firstHuntStatus" role="status"></p>
+</section>
+<section id="scannerSection" class="scanner-panel" style="display:none">
   <h2>Scanner</h2>
+  <div id="firstHuntCameraGuide" hidden>
+    <p>Scan the starter barcode from another screen or upload a picture of it.</p>
+    <button id="firstHuntBack" class="secondary" type="button">Back to starter barcode</button>
+  </div>
       <div id="scannerActivity" data-state="idle" role="status">SCANNER STANDBY</div><div class="scanner-viewport"><div id="reader"></div><div class="scanner-reticle" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div><span class="scanner-standby-label" aria-hidden="true">⌗<small>READY TO DETECT</small></span></div>
       <div class="scanner-actions">
         <button id="startButton" type="button">Start scanner</button>
@@ -263,7 +267,7 @@
       <p id="clubScanStatus" role="status" hidden></p>
     </section>
 
-    <section id="monsterPanel" class="monster-panel">
+    <section id="monsterPanel" class="monster-panel" style="display:none">
       <p class="eyebrow">DISCOVERY SYSTEM</p>
       <h2>Awaiting discovery</h2>
       <p>Scan a barcode to discover creatures, supplies, mysteries or a wild enemy encounter.</p>
@@ -468,7 +472,7 @@
 
   </main>
 
-  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="script.js?v=137.8.21"></script>
+  <script async src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="script.js?v=137.8.22"></script>
 </body>
 </html>

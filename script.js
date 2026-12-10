@@ -316,6 +316,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   const primarySections = ["homeSection", "collectionSection", "scannerSection", "battleSection", "moreSection"];
   let currentSection;
+  let firstHuntCamera = false;
   window.openMonsterReserve = function() {
     window.showSection("collectionSection");
     showReserveTab(true);
@@ -324,9 +325,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     window.showSection = function(sectionId) {
     if (sectionId === "homeSection") {
       renderHunterIdentity(document.getElementById("homeSection"), "homeHunterIdentity");
-      renderFirstHunt();
+      document.getElementById("firstHuntBattle").hidden = testMode ||
+        Boolean(expansion.firstHuntDismissed || missionState.lifetimeWins || !firstBattleMonster());
     }
+    if (sectionId !== "scannerSection") firstHuntCamera = false;
+    const firstHuntOpen = sectionId === "firstHuntSection";
+    document.getElementById("mainGameNav").hidden = firstHuntOpen || firstHuntCamera;
+    document.getElementById("firstHuntCameraGuide").hidden = !firstHuntCamera;
     const sections = [
+      "firstHuntSection",
       "scannerSection",
       "collectionSection",
       "bestiarySection",
@@ -347,7 +354,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (document.getElementById("communityHuntSection")) sections.push("communityHuntSection");
     if (document.getElementById("hunterClubsSection")) sections.push("hunterClubsSection");
     const secondary = !primarySections.includes(sectionId);
-    document.getElementById("secondaryPageNav").hidden = !secondary;
+    document.getElementById("secondaryPageNav").hidden = firstHuntOpen || !secondary;
     document.querySelectorAll(".main-navigation button[data-section]").forEach(button => {
       const active = button.dataset.section === sectionId || (button.dataset.section === "moreSection" && secondary);
       button.setAttribute("aria-current", active ? "page" : "false");
@@ -358,7 +365,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
 
     document.getElementById("monsterPanel").style.display =
-      sectionId === "scannerSection" ? "block" : "none";
+      sectionId === "scannerSection" && !firstHuntCamera ? "block" : "none";
     if (sectionId === "missionsSection") renderMissions();
     if (sectionId === "communityHuntSection") void refreshCommunityHunt();
     if (sectionId === "hunterClubsSection") void openHunterClubs();
@@ -3612,23 +3619,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   const firstHuntMonsterId = "FIRST-HUNT";
 
   function firstHuntAvailable() {
-    return !testMode && collectionWritable && !missionState.lifetimeWins &&
+    return !testMode && collectionWritable && expansionWritable && !missionState.lifetimeWins &&
       collection.length === 0 && donatedMonsters.length === 0;
   }
 
   function firstBattleMonster() {
     const available = activeMonsters().filter(monster => !onExpedition(monster));
     return available.find(monster => monster.barcode === firstHuntMonsterId) ?? available[0];
-  }
-
-  function renderFirstHunt() {
-    const signal = !expansion.firstHuntDismissed && firstHuntAvailable();
-    const battle = !testMode && !expansion.firstHuntDismissed &&
-      !missionState.lifetimeWins && Boolean(firstBattleMonster());
-    document.getElementById("firstHunt").hidden = !(signal || battle);
-    document.getElementById("firstHuntSignal").hidden = !signal;
-    document.getElementById("firstHuntBattle").hidden = !battle;
-    document.getElementById("homeScanner").hidden = signal;
   }
 
   function startFirstBattle() {
@@ -3651,17 +3648,30 @@ document.addEventListener("DOMContentLoaded", async () => {
       statusText.textContent = "The First Hunt barcode is reserved for your first monster. Try a different barcode.";
       return;
     }
+    window.showSection("firstHuntSection");
+    const status = document.getElementById("firstHuntStatus");
+    let family = ordinaryFamilies.find(entry => entry.id === expansion.firstHuntFamily);
+    if (!family) {
+      family = ordinaryFamilies[Math.floor(Math.random() * ordinaryFamilies.length)];
+      if (!saveExpansion({...expansion, firstHuntFamily: family.id})) {
+        status.textContent = "Could not save your starter. Try scanning this barcode again.";
+        return;
+      }
+    }
     const monster = {
-      barcode: firstHuntMonsterId, familyId: "fire", rarity: "Common",
+      barcode: firstHuntMonsterId, familyId: family.id, rarity: "Common",
       level: 1, xp: 0, attack: 18, defence: 17
     };
     updateMonsterForm(monster);
-    statusText.textContent = "First Hunt signal found!";
+    document.getElementById("firstHuntSignal").hidden = true;
+    monsterPanel.style.display = "block";
+    status.textContent = "First Hunt signal found!";
     showDiscovery(monster, null, true);
   }
 
   function showDiscovery(monster, sharedScan, firstHunt = false) {
     monsterPanel.replaceChildren();
+    const status = firstHunt ? document.getElementById("firstHuntStatus") : statusText;
 
     const eyebrow = document.createElement("p");
     eyebrow.className = "eyebrow";
@@ -3686,22 +3696,26 @@ document.addEventListener("DOMContentLoaded", async () => {
     collectButton.addEventListener("click", () => {
       if ((firstHunt && !firstHuntAvailable()) ||
           (!firstHunt && (!inventoryWritable || !expansionWritable || barcodeClaimed(monster.barcode)))) {
-        statusText.textContent = "This monster is already collected.";
+        status.textContent = "This monster is already collected.";
         return;
       }
 
       collection.push(monster);
-      if(!addXP(monster,50)){collection.pop();statusText.textContent="Collection could not be saved. Try again.";return;}
+      if(!addXP(monster,50)){collection.pop();status.textContent="Collection could not be saved. Try again.";return;}
 
       collectButton.textContent = "MONSTER COLLECTED!";
       collectButton.disabled = true;
 
       if (firstHunt) {
-        statusText.textContent = `${monster.name} joined your collection!`;
+        status.textContent = `${monster.name} joined your collection!`;
         const battle = document.createElement("button");
         battle.textContent = "Start your first battle";
         battle.onclick = startFirstBattle;
-        monsterPanel.append(battle);
+        const next = document.createElement("button");
+        next.className = "secondary";
+        next.textContent = "Continue";
+        next.onclick = openGameStart;
+        monsterPanel.append(battle, next);
         return;
       }
 
@@ -3831,6 +3845,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       showFirstHuntDiscovery();
       return;
     }
+    if (firstHuntCamera) {
+      statusText.textContent = "Scan the starter barcode to discover your first monster.";
+      return;
+    }
     let allowed;
     try {
       if (registerAccountScan) {
@@ -3868,6 +3886,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.getElementById("scannerActivity").dataset.state=scannerBusy?"busy":scanner?"active":"idle";
     document.getElementById("scannerActivity").textContent=scannerBusy?"PROCESSING":scanner?"SCANNING":"SCANNER STANDBY";
     photoInput.disabled=scannerBusy;
+    document.getElementById("firstHuntBack").disabled = scannerBusy;
     stopButton.disabled=scannerBusy||!scanner;
     torchButton.hidden=true;
     torchOn=false;
@@ -3925,22 +3944,24 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(!scanner||scannerBusy)return;
     try{await scanner.applyVideoConstraints({advanced:[{torch:!torchOn}]});torchOn=!torchOn;torchButton.textContent=torchOn?"TORCH OFF":"TORCH ON";}catch(e){statusText.textContent="Torch unavailable on this browser.";}
   });
-  async function scanBarcodeImage(loadFile, readingMessage, failureMessage) {
-    if (scannerBusy) return;
+  photoInput.addEventListener("change", async () => {
+    const file = photoInput.files?.[0];
+    photoInput.value = "";
+    if (!file || scannerBusy) return;
     await stopScanner(true);
     if (scannerBusy || scanner) return;
     scannerBusy = true;
     scannerControls();
     let decoder;
     try {
-      statusText.textContent = readingMessage;
+      statusText.textContent = "Reading barcode photo...";
       decoder = makeScanner();
-      const result = await decoder.scanFileV2(await loadFile(), true);
+      const result = await decoder.scanFileV2(file, true);
       const code = decodedBarcode(result.decodedText, result);
       if (!code) throw Error("Invalid or unsupported barcode");
       await processDailyScan(code);
     } catch {
-      statusText.textContent = failureMessage;
+      statusText.textContent = "No valid barcode found. Try a sharp, well-lit close-up.";
     } finally {
       if (decoder) {
         try { await decoder.clear(); } catch {}
@@ -3948,27 +3969,19 @@ document.addEventListener("DOMContentLoaded", async () => {
       scannerBusy = false;
       scannerControls();
     }
-  }
-
-  photoInput.addEventListener("change", async () => {
-    const file = photoInput.files?.[0];
-    photoInput.value = "";
-    if (file) await scanBarcodeImage(() => file, "Reading barcode photo...",
-      "No valid barcode found. Try a sharp, well-lit close-up.");
   });
-  document.getElementById("scanFirstHunt").onclick = async () => {
+  // The game's starter image has a known code. The same-device button works without camera permission or the scanner library.
+  document.getElementById("scanFirstHunt").onclick = () => processDailyScan(firstHuntBarcode);
+  document.getElementById("firstHuntCamera").onclick = () => {
+    firstHuntCamera = true;
+    statusText.textContent = "Ready to scan the starter barcode.";
     window.showSection("scannerSection");
-    await scanBarcodeImage(async () => {
-      const image = document.getElementById("firstHuntBarcode");
-      const response = await fetch(image.src);
-      return new File([await response.blob()], "first-hunt.png", {type: "image/png"});
-    }, "Reading the First Hunt barcode…", "Could not read the First Hunt barcode. Go back to Home and try again.");
+  };
+  document.getElementById("firstHuntBack").onclick = async () => {
+    await stopScanner(true);
+    window.showSection("firstHuntSection");
   };
   document.getElementById("battleFirstHunt").onclick = startFirstBattle;
-  document.getElementById("skipFirstHunt").onclick = () => {
-    if (saveExpansion({...expansion, firstHuntDismissed: true})) renderFirstHunt();
-    else document.getElementById("firstHuntStatus").textContent = "Could not save this choice. Try again.";
-  };
     
     document.querySelectorAll(".championship-button").forEach(button => button.addEventListener("click", () => {
     if (!championshipUnlocked() || pendingWildEncounter || !championshipWritable) return;
@@ -5590,14 +5603,17 @@ loadPremiumSelections();
 renderCollection();
 if(!testMode){const profileSection=document.getElementById("profileSection");if(profileSection?.parentNode&&!document.getElementById("cosmeticShopSection")){const shop=document.createElement("section");shop.id="cosmeticShopSection";shop.className=profileSection.className;shop.style.display="none";profileSection.parentNode.appendChild(shop);}}
 const launchParams = new URLSearchParams(location.search);
-const openHunt = launchParams.get("hunt") === "1";
-const openClubs = launchParams.get("clubs") === "1";
-if (!testMode && launchParams.get("reserve") === "1") {
-  window.openMonsterReserve();
-} else {
-  window.showSection(testMode ? "scannerSection" : openClubs ? "hunterClubsSection" :
-    openHunt ? "communityHuntSection" : "homeSection");
+function openGameStart() {
+  if (firstHuntAvailable()) {
+    window.showSection("firstHuntSection");
+  } else if (!testMode && launchParams.get("reserve") === "1") {
+    window.openMonsterReserve();
+  } else {
+    window.showSection(testMode ? "scannerSection" : launchParams.get("clubs") === "1" ? "hunterClubsSection" :
+      launchParams.get("hunt") === "1" ? "communityHuntSection" : "homeSection");
+  }
 }
+openGameStart();
 if(!testMode&&expansionWritable&&!expansion.profile?.appearance&&!expansion.profile?.welcomeDismissed&&document.getElementById("homeSection")){
   const home=document.getElementById("homeSection"),welcome=document.createElement("article");welcome.className="inventory-card";welcome.id="hunterWelcome";
   const title=document.createElement("h2");title.textContent=collection.length?"MAKE YOUR HUNTER YOUR OWN":"WELCOME, HUNTER!";

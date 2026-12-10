@@ -710,27 +710,37 @@ async function claimFixture(app) {
 }
 
 test("First Hunt awards one Common starter without recording a discovery", async () => {
-  const app = createGame("[]");
+  const app = createGame("[]", "", () => 0.07);
   const barcode = "0200000000035";
-  assert.equal(app.el("firstHuntSignal").hidden, false);
-  await scanFixture(app, barcode);
+  assert.equal(app.el("firstHuntSection").style.display, "block");
+  assert.equal(app.el("homeSection").style.display, "none");
+  assert.equal(app.el("mainGameNav").hidden, true);
+  await app.el("scanFirstHunt").click();
   assert.ok(findText(app.el("monsterPanel"), "Common | Level 1"));
 
-  // Leaving the reveal without collecting keeps the introduction available.
-  await scanPhotoFixture(app, barcode.slice(1), "UPC_A");
-  await findText(app.el("monsterPanel"), "COLLECT MONSTER").click();
-  const [starter] = savedMonsters(app);
+  // A reload and a different scan method retain the original random choice.
+  const expansion = JSON.parse(app.storage.get("monsterDiscoveryExpansion"));
+  const retry = createGame("[]", "", () => 0.98, null, null, null, null, null, null, {expansion});
+  await retry.el("firstHuntCamera").click();
+  await scanPhotoFixture(retry, "9900000000011", "EAN_13");
+  assert.match(retry.el("status").textContent, /Scan the starter barcode/);
+  await scanPhotoFixture(retry, barcode.slice(1), "UPC_A");
+  await findText(retry.el("monsterPanel"), "COLLECT MONSTER").click();
+  await findText(retry.el("monsterPanel"), "Continue").click();
+  assert.equal(retry.el("mainGameNav").hidden, false);
+  assert.equal(retry.el("homeSection").style.display, "block");
+  const [starter] = savedMonsters(retry);
   assert.equal(starter.barcode, "FIRST-HUNT");
-  assert.equal(starter.name, "Emberfang");
+  assert.equal(starter.name, "Tideclaw");
   assert.equal(starter.rarity, "Common");
   assert.equal(starter.level, 1);
   assert.equal(starter.xp, 50);
-  assert.ok(!app.writes.includes(dailyScanKey));
-  assert.ok(!app.writes.includes("monsterHunterMissions"));
-  assert.ok(!app.writes.includes("monsterHunterEconomy"));
+  assert.ok(!retry.writes.includes(dailyScanKey));
+  assert.ok(!retry.writes.includes("monsterHunterMissions"));
+  assert.ok(!retry.writes.includes("monsterHunterEconomy"));
 
   const reopened = createGame(JSON.stringify([starter]));
-  assert.equal(reopened.el("firstHuntSignal").hidden, true);
+  assert.equal(reopened.el("firstHuntSection").style.display, "none");
   assert.equal(reopened.el("firstHuntBattle").hidden, false);
   await reopened.el("battleFirstHunt").click();
   assert.equal(reopened.el("battleArena").style.display, "block");
@@ -745,15 +755,20 @@ test("First Hunt awards one Common starter without recording a discovery", async
   assert.match(afterDismissal.el("status").textContent, /reserved for your first monster/);
 });
 
-test("First Hunt can be skipped and stays hidden after a reload", async () => {
-  const app = createGame("[]");
-  await app.el("skipFirstHunt").click();
-  assert.equal(app.el("firstHunt").hidden, true);
-  assert.equal(app.el("homeScanner").hidden, false);
-  const reopened = reserveFixture([], {
-    expansion: JSON.parse(app.storage.get("monsterDiscoveryExpansion"))
-  });
-  assert.equal(reopened.el("firstHunt").hidden, true);
+test("First Hunt varies by save and restores the opening step for empty saves that previously skipped it", async () => {
+  const expansion = {claims: {}, equipped: {}, eggs: {}, skins: {}, firstHuntDismissed: true};
+  const families = new Set();
+  for (const roll of [0, 0.26, 0.51, 0.99]) {
+    const app = createGame("[]", "", () => roll, null, null, null, null, null, null, {expansion});
+    assert.equal(app.el("firstHuntSection").style.display, "block");
+    await app.el("scanFirstHunt").click();
+    await findText(app.el("monsterPanel"), "COLLECT MONSTER").click();
+    const [starter] = savedMonsters(app);
+    assert.equal(starter.rarity, "Common");
+    assert.equal(starter.level, 1);
+    families.add(starter.familyId);
+  }
+  assert.equal(families.size, 4);
 });
 
 test("new barcodes generate the correct item, material, mystery and monster categories", async () => {
