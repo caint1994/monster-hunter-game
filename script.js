@@ -334,7 +334,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     if (sectionId !== "scannerSection") {
       firstHuntCamera = false;
-      if (currentSection === "scannerSection") void stopScanner(true);
+      if (currentSection === "scannerSection") suspendScannerCamera();
     }
     const firstHuntOpen = sectionId === "firstHuntSection";
     document.getElementById("mainGameNav").hidden = firstHuntOpen || firstHuntCamera;
@@ -4272,10 +4272,13 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   let scannerBusy=false;
   let scannerStarting = false;
+  let scannerSuspended = false;
+  let releaseScannerPlayback = null;
   let pendingScannerSection = null;
   let scannerHasResult = false;
   let torchOn=false;
   const scannerViewport = document.getElementById("scannerViewport");
+  const scannerReader = document.getElementById("reader");
   const torchButton=document.getElementById("torchButton");
   const photoInput=document.getElementById("barcodePhoto");
   const photoButton = document.getElementById("scannerPhotoButton");
@@ -4374,9 +4377,25 @@ document.addEventListener("DOMContentLoaded", async () => {
       torchButton.textContent = "Torch";
     }
   }
+  function releaseCameraTracks() {
+    const tracks = scannerReader.querySelector("video")?.srcObject?.getTracks?.() ?? [];
+    for (const track of tracks) track.stop();
+  }
+
+  function suspendScannerCamera() {
+    if (!scanner) return;
+    scannerSuspended = true;
+    // Release hardware even if the browser is about to suspend page scripts.
+    if (scannerBusy) releaseCameraTracks();
+    else void stopScanner(true);
+    releaseScannerPlayback?.();
+    if (currentSection === "scannerSection") statusText.textContent = "Camera off. Tap Start camera to scan.";
+  }
+
   async function startScanner(){
-    if(scanner||scannerBusy)return;
+    if(scanner||scannerBusy||document.hidden)return;
     showScannerResult(false);
+    scannerSuspended = false;
     scannerStarting = true;
     scannerBusy=true;scannerControls();
     try{
@@ -4398,7 +4417,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
       };
       const onScan=async(text,result)=>{
-        if(accepted||scanner!==active||scannerBusy||pendingScannerSection||currentSection!=="scannerSection")return;
+        if(accepted||scanner!==active||scannerBusy||scannerSuspended||pendingScannerSection||currentSection!=="scannerSection")return;
         const code=decodedBarcode(text,result);
         if(!code){statusText.textContent="Barcode detected but checksum or format is invalid. Try again.";return;}
         accepted = true;
@@ -4415,9 +4434,16 @@ document.addEventListener("DOMContentLoaded", async () => {
       await active.start({facingMode:"environment"},config,onScan,()=>{});
       // The decoder starts the stream before the video has begun playing.
       // Wait for playback so closing the scanner cannot interrupt startup.
-      const video = document.getElementById("reader").querySelector("video");
-      if (video) await video.play();
+      const video = scannerReader.querySelector("video");
+      if (video && !scannerSuspended) {
+        const suspended = new Promise(resolve => { releaseScannerPlayback = resolve; });
+        await Promise.race([video.play(), suspended]);
+      }
       scannerBusy=false;
+      if (scannerSuspended || document.hidden) {
+        await stopScanner(true);
+        return;
+      }
       scannerControls();
       if (pendingScannerSection) return;
       statusText.textContent="Camera ready. Hold the entire barcode in the frame.";
@@ -4426,13 +4452,13 @@ document.addEventListener("DOMContentLoaded", async () => {
         if(caps.focusMode?.includes("continuous"))await active.applyVideoConstraints({advanced:[{focusMode:"continuous"}]});
       }catch(e){console.debug("Optional camera controls unavailable",e);}
       if(scanner===active){try{torchButton.hidden=!active.getRunningTrackCapabilities().torch;}catch(e){}}
-      startButton.disabled=!!scanner;photoInput.disabled=false;
     }catch(error){
-      statusText.textContent="Camera error: "+(error.message||error)+". Try scanning a photo.";
+      if (!scannerSuspended) statusText.textContent="Camera error: "+(error.message||error)+". Try uploading a photo.";
       scannerBusy = false;
       await stopScanner(true);
       scannerControls();
     } finally {
+      releaseScannerPlayback = null;
       scannerStarting = false;
       if (pendingScannerSection) {
         const destination = pendingScannerSection;
@@ -4444,11 +4470,16 @@ document.addEventListener("DOMContentLoaded", async () => {
   async function stopScanner(silent=false){
     if(scannerBusy||!scanner)return;
     scannerBusy=true;const active=scanner;scanner=null;scannerControls();
+    releaseCameraTracks();
     try { await active.stop(); } catch (error) { console.error("Rift Scanner stop error", error); }
     try { await active.clear(); } catch (error) { console.error("Rift Scanner clear error", error); }
     scannerBusy=false;scannerControls();
     if(!silent)statusText.textContent="Rift Scanner stopped.";
   }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) suspendScannerCamera();
+  });
+  window.addEventListener("pagehide", suspendScannerCamera);
   torchButton.addEventListener("click",async()=>{
     if(!scanner||scannerBusy)return;
     try{await scanner.applyVideoConstraints({advanced:[{torch:!torchOn}]});torchOn=!torchOn;torchButton.textContent=torchOn?"TORCH OFF":"TORCH ON";}catch(e){statusText.textContent="Torch unavailable on this browser.";}

@@ -118,6 +118,7 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
     constructor() { scanners.push(this); }
     async start(_camera, _options, callback) {
       this.callback = callback;
+      if (options.waitForCamera) await options.waitForCamera();
       this.started = true;
     }
     async scanFileV2(file) {
@@ -745,6 +746,58 @@ test("live scanning shows the preview, releases the camera and brings the scan r
   assert.equal(app.el("scannerViewport").hidden, false);
   app.browserWindow.showSection("homeSection");
   assert.equal(app.scanners.at(-1).stopped, true);
+});
+
+test("changing screens, hiding the tab and leaving the page release live camera tracks", async () => {
+  const app = createGame();
+  let releases = 0;
+  const stream = {getTracks: () => [{stop: () => releases++}]};
+  app.el("reader").querySelector = () => ({srcObject: stream, play: async () => {}});
+  app.browserWindow.showSection("scannerSection");
+  await app.el("startButton").click();
+  app.browserWindow.showSection("collectionSection");
+  assert.equal(releases, 1);
+  assert.equal(app.scanners[0].stopped, true);
+
+  await new Promise(setImmediate);
+  app.browserWindow.showSection("scannerSection");
+  await app.el("startButton").click();
+  app.doc.hidden = true;
+  for (const callback of app.doc.listeners.visibilitychange) callback();
+  assert.equal(releases, 2);
+  assert.equal(app.scanners[1].stopped, true);
+  await new Promise(setImmediate);
+  await app.el("startButton").click();
+  app.doc.hidden = false;
+  for (const callback of app.doc.listeners.visibilitychange) callback();
+  assert.equal(app.scanners.length, 2);
+
+  await app.el("startButton").click();
+  for (const callback of app.browserWindow.listeners.pagehide) callback();
+  assert.equal(releases, 3);
+  assert.equal(app.scanners.length, 3);
+  assert.equal(app.scanners[2].stopped, true);
+});
+
+test("a camera permission request that resolves after backgrounding is released even after returning", async () => {
+  let resolvePermission;
+  const permission = new Promise(resolve => { resolvePermission = resolve; });
+  const app = createGame(undefined, "", null, null, null, null, null, null, null, {waitForCamera: () => permission});
+  let released = false;
+  let played = false;
+  app.el("reader").querySelector = () => app.scanners[0]?.started ? {
+    srcObject: {getTracks: () => [{stop: () => { released = true; }}]},
+    play: async () => { played = true; }
+  } : null;
+  app.browserWindow.showSection("scannerSection");
+  const starting = app.el("startButton").click();
+  for (const callback of app.browserWindow.listeners.pagehide) callback();
+  resolvePermission();
+  await starting;
+  assert.equal(released, true);
+  assert.equal(played, false);
+  assert.equal(app.scanners[0].stopped, true);
+  assert.equal(app.el("startButton").disabled, false);
 });
 
 async function claimFixture(app) {
