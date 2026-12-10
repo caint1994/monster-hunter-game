@@ -9,6 +9,14 @@
   <link rel="stylesheet" href="style.css?v=137.8.33">
   <link rel="stylesheet" href="creature-motion.css?v=137.8.39">
 <style>
+#battleTypeLegend { width: min(100%, 220px); margin: 8px auto; padding: 8px; text-align: center; }
+#battleTypeLegend > strong { margin-bottom: 5px; }
+.element-cycle { display:grid; grid-template-columns: minmax(0,1fr) 30px minmax(0,1fr); grid-template-rows: 1fr 1fr 1fr; align-items:center; justify-items:center; aspect-ratio: 1; max-width: 190px; margin:auto; gap: 2px; }
+.element-cycle .battle-type-badge { font-size: 10px; padding: 5px 4px; white-space:nowrap; }
+.cycle-arrow { font-size: 25px; line-height:1; color:#a8e5f5; }
+.cycle-key { font-size: 9px; line-height:1.15; color:#bfdbfe; }
+#battleArena #squadRoster { display:none !important; }
+
 .adventure-regions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .adventure-card{border:1px solid currentColor;border-radius:14px;padding:14px;min-width:0;overflow-wrap:anywhere}
 .adventure-card h3{margin-top:0}.adventure-card p{font-size:.85rem}.adventure-card button{width:100%;white-space:normal}
@@ -494,18 +502,16 @@
 
   <div id="battleTypeLegend" class="battle-type-legend" hidden>
     <strong>FOUR BATTLE TYPES</strong>
-    <div class="legend-badges">
-      <span class="battle-type-badge type-water">💧 WATER</span>
-      <span class="battle-type-badge type-fire">🔥 FIRE</span>
-      <span class="battle-type-badge type-earth">⛰️ EARTH</span>
-      <span class="battle-type-badge type-electric">⚡ ELECTRIC</span>
+    <div class="element-cycle" role="img" aria-label="Water beats Fire; Fire beats Earth; Earth beats Electric; Electric beats Water.">
+      <span class="battle-type-badge type-water">💧 WATER</span><span class="cycle-arrow">→</span><span class="battle-type-badge type-fire">🔥 FIRE</span>
+      <span class="cycle-arrow">↑</span><span class="cycle-key">Strong<br>against</span><span class="cycle-arrow">↓</span>
+      <span class="battle-type-badge type-electric">⚡ ELECTRIC</span><span class="cycle-arrow">←</span><span class="battle-type-badge type-earth">⛰️ EARTH</span>
     </div>
-    <p class="legend-caption">Water → Fire → Earth → Electric → Water</p>
   </div>
 
   <div id="battleArena" style="display: none;">
     <p id="firstBattleTip" hidden>Quick Strike deals damage and builds Signal. Guard reduces damage from the next hit.</p>
-    <div id="squadRoster" class="squad-roster" aria-label="Your Scanborn squad"></div>
+    <div id="squadRoster" style="display:none" class="squad-roster" aria-label="Your Scanborn squad"></div>
     <div class="battle-round-header">
       <strong id="battleTurnText">TURN 1</strong>
       <span id="battleMatchup">Choose your next move</span>
