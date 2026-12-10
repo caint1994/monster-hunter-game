@@ -1965,8 +1965,62 @@ html {
 
 #homeHunterIdentity svg {
   grid-row: span 2;
-  width: 48px;
-  height: 72px;
+  width: 58px;
+  height: auto;
+}
+
+.seeker-avatar {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+}
+
+.seeker-creator {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 12px;
+}
+
+.seeker-avatar-stage {
+  display: grid;
+  place-items: center;
+  align-self: start;
+  padding: 10px;
+  border: 1px solid #39586e;
+  border-radius: 14px;
+  background: radial-gradient(ellipse at 50% 38%, #25485a, transparent 76%), #101c30;
+}
+
+.seeker-avatar-stage .seeker-avatar {
+  width: min(100%, 235px);
+}
+
+.seeker-appearance-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 9px;
+  text-align: left;
+}
+
+.seeker-appearance-controls label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: .875rem;
+}
+
+.seeker-appearance-controls select {
+  width: 100%;
+  min-height: 44px;
+  font-size: 16px;
+}
+
+@media (max-width: 550px) {
+  .seeker-creator {
+    grid-template-columns: 1fr;
+  }
 }
 
 #moreSection > h2 {

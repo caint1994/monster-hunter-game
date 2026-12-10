@@ -1146,52 +1146,174 @@ document.addEventListener("DOMContentLoaded", async () => {
     ["Mythical Hunter","#303746",hunterRank(hunterPoints()).index>=7,"Mythical Seeker rank"]
   ];}
   function hunterAppearance(raw){return Object.fromEntries(Object.entries(hunterAppearanceOptions).map(([k,values])=>[k,values.includes(raw?.[k])?raw[k]:values[0]]));}
-  function hunterAvatar(raw){
-    const selected=typeof hunterSelection!=="undefined"?hunterSelection:null;
-    const active=selected&&!raw?.previewAccessory?Object.values(selected).filter(id=>ownsPremiumCosmetic(id)):[];
-    const a=hunterAppearance(raw),svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
-    const outfits={"urban-outfit":"#303746","arctic-outfit":"#e0e4e9","celestial-outfit":"#7356a8"};
-    for(const id of raw?.previewAccessory?[raw.previewAccessory]:active){if(outfits[id])a.outfit=outfits[id];if(id==="silver-hair")a.hair="#e2e5ef";}
-    svg.setAttribute("viewBox","0 0 160 240");svg.setAttribute("width","160");svg.setAttribute("height","240");svg.setAttribute("role","img");svg.setAttribute("aria-label","Custom seeker character");
-    const shape=(tag,attrs)=>{const n=document.createElementNS("http://www.w3.org/2000/svg",tag);Object.entries(attrs).forEach(([k,v])=>n.setAttribute(k,String(v)));svg.append(n);};
-    const path=(d,fill)=>shape("path",{d,fill,stroke:"#253044","stroke-width":2,"stroke-linejoin":"round"});
-    if(a.style==="long")path("M45 48 Q40 10 80 10 Q120 10 115 48 L125 112 L35 112 Z",a.hair);
-    path("M65 151 L95 151 L103 214 L84 214 L80 174 L76 214 L57 214 Z",a.trousers);
-    path("M57 210 L76 210 L76 228 L48 228 Q45 219 57 210 Z",a.boots);path("M84 210 L103 210 Q115 219 112 228 L84 228 Z",a.boots);
-    path("M55 91 L39 100 L25 151 L39 157 L58 120 L56 158 L104 158 L102 120 L121 157 L135 151 L121 100 L105 91 Z",a.outfit);
-    shape("circle",{cx:32,cy:156,r:8,fill:a.skin});shape("circle",{cx:128,cy:156,r:8,fill:a.skin});
-    path("M70 78 L90 78 L91 96 L80 103 L69 96 Z",a.skin);
-    shape("ellipse",{cx:80,cy:51,rx:35,ry:40,fill:a.skin,stroke:"#253044","stroke-width":2});
-    path(a.style==="spiky"?"M45 48 L39 19 L57 25 L65 4 L81 18 L98 3 L104 24 L122 17 L115 48 L95 31 L77 42 L60 31 Z":"M45 48 Q35 8 80 8 Q124 8 115 48 L100 31 L78 42 L60 30 Z",a.hair);
-    for(const x of [66,94]){shape("ellipse",{cx:x,cy:55,rx:8,ry:11,fill:"#fff"});shape("ellipse",{cx:x,cy:56,rx:5,ry:8,fill:a.eyes});shape("circle",{cx:x-1,cy:53,r:2,fill:"#fff"});}
-    shape("path",{d:"M73 74 Q80 79 87 74",fill:"none",stroke:"#58372d","stroke-width":2});
-    path("M76 104 L84 104 L84 151 L76 151 Z","#e9edf2");path("M55 151 L105 151 L105 160 L55 160 Z","#273344");
-    shape("path",{d:"M49 103 L57 97 L63 109 L58 120 M111 103 L103 97 L97 109 L102 120",fill:"none",stroke:"#253044","stroke-width":2,opacity:.55});
-    shape("path",{d:"M60 132 L73 132 L73 145 L60 145 Z M87 132 L100 132 L100 145 L87 145 Z",fill:"none",stroke:"#253044","stroke-width":1.5,opacity:.65});
-    shape("path",{d:"M62 166 L65 201 M98 166 L95 201",fill:"none",stroke:"#ffffff","stroke-width":2,opacity:.25});
-    shape("path",{d:"M53 219 L73 219 M87 219 L107 219",fill:"none",stroke:"#ffffff","stroke-width":2,opacity:.4});
-    shape("path",{d:"M58 46 Q66 41 74 46 M86 46 Q94 41 102 46",fill:"none",stroke:a.hair,"stroke-width":2.5,"stroke-linecap":"round"});
-    shape("path",{d:"M79 61 L77 67 L82 67",fill:"none",stroke:"#58372d","stroke-width":1.2,opacity:.55});
-    shape("path",{d:"M54 22 Q70 12 86 17",fill:"none",stroke:"#ffffff","stroke-width":3,"stroke-linecap":"round",opacity:.25});
-    const uniform=raw?.uniform;
-    if(uniform==="Explorer") {path("M49 99 L59 95 L103 151 L94 156 Z","#9c7950");path("M59 128 L76 128 L76 145 L59 145 Z","#b49a65");}
-    if(uniform==="Veteran Hunter") {path("M43 100 L58 94 L65 109 L48 119 Z","#596575");path("M117 100 L102 94 L95 109 L112 119 Z","#596575");}
-    if(uniform==="Elemental Hunter") {for(const [x,y,c] of [[69,119,"#e85d45"],[91,119,"#55b8ef"],[69,137,"#65b56c"],[91,137,"#f3d452"]])shape("circle",{cx:x,cy:y,r:5,fill:c,stroke:"#253044"});}
-    if(uniform==="Champion") {path("M53 94 L65 91 L71 106 L55 112 Z","#e8c45c");path("M107 94 L95 91 L89 106 L105 112 Z","#e8c45c");path("M70 111 L76 120 L84 120 L90 111 L87 133 L73 133 Z","#f6df91");}
-    if(uniform==="Expedition Master") {path("M48 100 L58 96 L72 151 L62 151 Z","#b7a17b");path("M112 100 L102 96 L88 151 L98 151 Z","#b7a17b");path("M68 138 L92 138 L92 154 L68 154 Z","#82715a");}
-    if(uniform==="Mythical Hunter") {path("M52 96 L65 92 L80 108 L95 92 L108 96 L100 118 L80 126 L60 118 Z","#c4b0f0");path("M80 119 L88 132 L80 145 L72 132 Z","#8ee8ed");}
-    // Shop-only overlays are never part of saved hunter appearance.
-    const premiums=raw?.previewAccessory?[raw.previewAccessory]:active;
-    if(premiums.includes("hunter-cap"))path("M43 34 Q43 5 80 5 Q117 5 117 34 L128 39 L48 39 Z",a.outfit);
-    if(premiums.includes("explorer-pack")){path("M49 96 L58 96 L70 150 L61 150 Z","#9c7950");path("M111 96 L102 96 L90 150 L99 150 Z","#9c7950");}
-    if(premiums.includes("elemental-gauntlets")){path("M25 143 L43 148 L39 163 L22 158 Z","#60b8dd");path("M117 148 L135 143 L138 158 L121 163 Z","#60b8dd");}
-    if(premiums.includes("energy-visor"))path("M49 46 L111 46 L108 64 L52 64 Z","#58b8d8");
-    if(premiums.includes("gold-scanner")){path("M119 146 L139 146 L139 174 L119 174 Z","#d6a64c");shape("rect",{x:122,y:150,width:14,height:10,fill:"#76e2bf"});}
-    if(premiums.includes("mythical-aura"))shape("ellipse",{cx:80,cy:120,rx:72,ry:115,fill:"none",stroke:"#b49aff","stroke-width":3,opacity:.8});
-    if(a.accessory==="scarf")path("M65 91 L95 91 L99 104 L85 106 L97 132 L86 135 L76 105 L63 103 Z","#e4a43b");
-    if(a.accessory==="headband")path("M46 39 Q80 30 114 39 L114 46 Q80 37 46 46 Z",a.outfit);
-    if(a.accessory==="scanner"){path("M119 146 L139 146 L139 174 L119 174 Z","#253044");shape("rect",{x:122,y:150,width:14,height:10,rx:2,fill:"#76e2bf"});}
-    if(a.body!=="standard"){const scale=a.body==="slim"?0.88:1.12;svg.setAttribute("viewBox",a.body==="slim"?"-10 0 180 240":"-10 0 180 240");const group=document.createElementNS("http://www.w3.org/2000/svg","g");group.setAttribute("transform","translate(80 0) scale("+scale+" 1) translate(-80 0)");while(svg.firstChild)group.appendChild(svg.firstChild);svg.append(group);}
+  function hunterAvatar(raw) {
+    const appearance = hunterAppearance(raw);
+    const cosmetics = raw?.previewAccessory ? [raw.previewAccessory] :
+      Object.values(hunterSelection ?? {}).filter(id => ownsPremiumCosmetic(id));
+    const outfits = {"urban-outfit": "#303746", "arctic-outfit": "#e0e4e9", "celestial-outfit": "#7356a8"};
+    for (const id of cosmetics) {
+      if (outfits[id]) appearance.outfit = outfits[id];
+      if (id === "silver-hair") appearance.hair = "#e2e5ef";
+    }
+
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    const ink = "#202338";
+    const shade = (colour, tint, weight) => "#" + [1, 3, 5].map(offset => {
+      const base = parseInt(colour.slice(offset, offset + 2), 16);
+      const blend = parseInt(tint.slice(offset, offset + 2), 16);
+      return Math.round(base + (blend - base) * weight).toString(16).padStart(2, "0");
+    }).join("");
+    const skinShade = shade(appearance.skin, "#793b54", .35);
+    const skinLight = shade(appearance.skin, "#fff4df", .4);
+    const hairShade = shade(appearance.hair, ink, .52);
+    const hairLight = shade(appearance.hair, "#fff1dc", .27);
+    const jacketShade = shade(appearance.outfit, ink, .44);
+    const jacketLight = shade(appearance.outfit, "#edfaff", .36);
+    const trouserShade = shade(appearance.trousers, ink, .58);
+    const bootLight = shade(appearance.boots, "#c9dcf8", .34);
+    const bodyScale = {standard: 1, slim: .89, athletic: 1.1}[appearance.body];
+
+    svg.setAttribute("viewBox", "0 0 180 260");
+    svg.setAttribute("width", "180");
+    svg.setAttribute("height", "260");
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", "Custom Seeker character");
+    svg.setAttribute("class", "seeker-avatar");
+
+    let layer = svg;
+    const draw = (tag, attributes) => {
+      const node = document.createElementNS(ns, tag);
+      for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, String(value));
+      layer.append(node);
+      return node;
+    };
+    const path = (d, fill, stroke = ink, width = 2.25) =>
+      draw("path", {d, fill, stroke, "stroke-width": width, "stroke-linejoin": "round", "stroke-linecap": "round"});
+    const colour = (d, fill) => path(d, fill, "none");
+    const detail = (d, stroke = ink, width = 1.25) => path(d, "none", stroke, width);
+    const ellipse = (cx, cy, rx, ry, fill) => draw("ellipse", {cx, cy, rx, ry, fill});
+
+    ellipse(90, 245, 54, 6, "#111d32");
+    if (cosmetics.includes("mythical-aura")) {
+      draw("ellipse", {cx: 90, cy: 132, rx: 71, ry: 111, fill: "none", stroke: "#bc9cff",
+        "stroke-width": 2, "stroke-dasharray": "3 6"});
+      colour("M24 81l3 8 8 3-8 3-3 8-3-8-8-3 8-3zm131 81 3 8 8 3-8 3-3 8-3-8-8-3 8-3z", "#e6c7ff");
+    }
+    if (appearance.style === "long") {
+      path("M58 55Q48 81 51 102L41 131Q56 139 78 125L111 126Q135 132 144 116Q131 107 131 83L122 52Z", hairShade);
+      colour("M59 70Q64 95 51 125Q63 124 72 115L79 64ZM119 66L126 97L134 115Q121 112 112 101Z", hairLight);
+    }
+
+    layer = draw("g", {transform: `translate(90 0) scale(${bodyScale} 1) translate(-90 0)`});
+    // Boots and cargo trousers, with one foot carrying the character's weight.
+    path("M57 210L77 211L75 231L72 242Q51 247 36 241L38 235L53 226Z", appearance.boots);
+    path("M101 209L122 207L126 227L141 232L145 241Q121 247 104 240L100 229Z", appearance.boots);
+    colour("M53 225L73 230L70 235L47 235ZM111 224L125 226L136 233L113 232Z", bootLight);
+    detail("M36 240Q51 244 72 239M104 237Q123 243 144 239", "#c0ced9", 2.2);
+    path("M58 149L113 148L120 175L124 218L108 223L102 215L93 185L86 175L80 200L77 219L55 221L55 205L57 184Z", appearance.trousers);
+    colour("M86 175L82 192L73 217L68 218L67 176L76 159L110 154L117 168L100 173L113 220L108 221L103 212L93 183Z", trouserShade);
+    detail("M61 181L69 178L68 195L60 199M109 178L118 185M57 214L75 213M107 215L121 212", bootLight);
+    detail("M78 164L86 175", ink, 1.8);
+
+    // Explorer pack and jacket panels.
+    const hasPack = raw?.uniform === "Explorer" || cosmetics.includes("explorer-pack");
+    if (hasPack) {
+      path("M63 101L43 106Q36 113 41 145L51 157L65 151Z", "#896049");
+      detail("M46 114L49 143", "#dfad79", 2);
+    }
+    path("M65 100L49 106Q45 111 40 124L32 141L45 150L57 139L52 160Q66 173 88 164Q109 170 120 157L116 129L124 135L132 123L121 109L104 100Z", appearance.outfit);
+    colour("M49 112L63 108L59 125L52 142L47 145L37 140ZM107 105L120 112L128 123L116 127L115 145L118 156L104 161L100 138Z", jacketShade);
+    colour("M53 112L61 109L57 118L43 134L47 123ZM108 109L119 114L122 119L113 117Z", jacketLight);
+    path("M70 99L90 103L103 98L106 109L99 126L98 160L78 164L77 129L66 112Z", "#e6eee9");
+    colour("M91 104L102 104L98 126L96 159L89 160L91 129Z", "#a9b9c8");
+    path("M67 98L57 104L70 122L79 112ZM104 97L113 104L105 120L94 112Z", jacketLight, ink, 1.6);
+    detail("M77 126L78 160M99 126L98 157M57 143L71 139M104 139L114 141", ink, 1.7);
+    detail("M55 153Q65 161 75 159M103 158L115 153", jacketLight, 1.6);
+
+    // Hand at the hip and a raised scanner hand.
+    path("M35 137L47 145L56 142L63 146L60 155L49 158L43 154L30 149Z", appearance.skin);
+    colour("M33 145L44 148L49 154L61 151L57 156L48 157L31 149Z", skinShade);
+    path("M35 134L48 142L43 150L30 143Z", jacketShade);
+    path("M118 123L131 128L140 113L151 116L143 138Q137 146 130 144L117 138Z", appearance.outfit);
+    colour("M121 131L132 137L142 130L140 138L132 143L118 137Z", jacketShade);
+    path("M139 113L151 116L149 124L136 120Z", jacketLight);
+    path("M142 117L143 109L140 106Q138 102 142 100L147 103L149 97Q153 94 155 99L156 110L151 118Z", appearance.skin);
+    detail("M149 109L154 106M50 149L57 148", skinShade, 1.5);
+    if (appearance.accessory === "scanner" || cosmetics.includes("gold-scanner")) {
+      const scannerColour = cosmetics.includes("gold-scanner") ? "#e2b95b" : "#465772";
+      path("M142 89L154 85Q157 85 158 88L162 106Q163 109 159 110L147 114Q145 114 144 111L140 93Q139 90 142 89Z", scannerColour);
+      colour("M143 92L154 89L157 101L146 104Z", "#63ecd4");
+      detail("M147 96L148 100M149 94L150 100M152 93L153 98", "#246c80");
+    } else {
+      detail("M148 102L151 104L155 103", skinShade, 1.4);
+    }
+    if (cosmetics.includes("elemental-gauntlets")) {
+      path("M31 136L48 143L45 151L28 145ZM138 112L153 116L150 125L135 120Z", "#6ccde1");
+    }
+
+    if (hasPack || raw?.uniform === "Expedition Master") {
+      path("M53 106L60 101L82 152L76 155ZM109 103L114 107L103 151L98 150Z", "#b99669", ink, 1.4);
+    }
+    if (["Veteran Hunter", "Champion", "Mythical Hunter"].includes(raw?.uniform)) {
+      const trim = {"Veteran Hunter": "#adb7cf", Champion: "#f7ce64", "Mythical Hunter": "#d4bcff"}[raw.uniform];
+      path("M48 110L61 104L65 111L51 116ZM106 104L120 110L119 117L105 111Z", trim, ink, 1.4);
+    }
+    const badge = raw?.uniform === "Elemental Hunter" ? "#f6af69" : "#61e6d3";
+    path("M63 124L71 122L74 130L68 134L62 131Z", ink, ink, 1.2);
+    colour("M65 127L68 125L71 127L68 131Z", badge);
+
+    layer = svg;
+    path("M79 82L99 81L100 102L94 112L82 110L74 101Z", appearance.skin);
+    colour("M78 90L99 87L98 102L92 105L78 100Z", skinShade);
+    path("M61 55Q55 45 52 54Q49 63 56 72L63 74ZM118 55Q125 48 127 54Q127 64 119 70Z", appearance.skin);
+    colour("M55 55Q53 60 59 67L60 59ZM121 56L125 53L122 62Z", skinShade);
+    path("M59 48Q61 24 86 23Q111 23 121 44L119 67Q116 80 108 88L96 96Q90 99 83 95L69 86Q60 79 57 69Z", appearance.skin);
+    colour("M61 49L67 53L64 68Q67 83 87 94L81 94L70 87Q61 79 58 68ZM111 80Q106 89 96 95L89 96L96 89Z", skinShade);
+    colour("M96 72L104 74L99 76Z", skinLight);
+    detail("M95 66L98 73L95 74", skinShade, 1.65);
+    detail("M85 81Q93 85 101 79", "#733f53", 1.65);
+    detail("M91 86L96 86", skinShade);
+    detail("M69 71L75 73M107 70L112 68", skinShade);
+    path("M66 63Q70 54 84 57L88 63Q79 69 72 68Z", "#fffcf7", ink, 1.55);
+    path("M98 60Q104 54 114 55L116 60Q112 66 102 65Z", "#fffcf7", ink, 1.45);
+    ellipse(79.5, 61.5, 4.9, 5.8, appearance.eyes);
+    ellipse(109, 59.5, 4.1, 5.2, appearance.eyes);
+    ellipse(81, 61, 2.6, 4.1, ink);
+    ellipse(110, 59.1, 2.1, 3.5, ink);
+    ellipse(79, 59.3, 1.9, 1.8, "#fff");
+    ellipse(108.3, 57.8, 1.55, 1.5, "#fff");
+    ellipse(82.5, 64.1, 1, .85, "#e3fbff");
+    ellipse(111.2, 62, .85, .75, "#e3fbff");
+    detail("M65 61Q73 53 86 57M98 58Q107 53 115 54", ink, 2.3);
+    detail("M66 53Q73 48 83 50M99 50Q107 46 115 48", hairShade, 2.35);
+
+    // Distinct silhouettes share the same face and colour controls.
+    const fringe = {
+      short: "M54 57Q47 44 54 33L49 34Q55 22 68 20L65 16Q80 9 94 16Q108 13 120 25Q132 38 119 56L114 45Q106 42 103 34Q96 48 83 51L87 41Q77 49 69 51L74 41Q62 45 59 62Z",
+      spiky: "M54 58L49 45L42 44L52 31L48 24L64 23L64 13L80 18L92 7L96 17L110 12L111 22L128 22L121 30L131 36L123 47L117 58L112 44L105 38L99 47L88 50L94 39L80 47L71 52L74 41L62 48L58 64Z",
+      long: "M54 61Q46 46 55 31Q67 12 91 14Q113 13 123 27Q135 37 126 60L120 77L116 59L110 45L106 36Q97 48 85 51L92 37Q78 48 68 53L73 42Q63 50 58 73L53 64Z"
+    };
+    path(fringe[appearance.style], appearance.hair);
+    colour("M56 33Q69 18 86 21Q70 23 65 34L57 43ZM83 25Q103 17 119 30L122 38Q113 26 101 27L90 35Z", hairLight);
+    detail("M59 43Q63 36 72 31M77 31Q82 26 90 24M108 30L115 36", hairShade, 1.35);
+    if (appearance.accessory === "headband") {
+      path("M52 43Q81 29 125 36L124 43Q89 37 54 50Z", appearance.outfit, ink, 1.5);
+      detail("M58 44Q87 34 119 39", jacketLight);
+    }
+    if (cosmetics.includes("hunter-cap")) {
+      path("M52 36Q50 19 65 14Q82 8 105 12Q120 19 122 31L99 34Z", appearance.outfit);
+      path("M72 35Q100 25 120 28L140 33Q146 37 135 40Q109 43 89 39Z", jacketShade);
+      detail("M58 29Q67 17 87 18", jacketLight, 1.9);
+    }
+    if (cosmetics.includes("energy-visor")) {
+      path("M59 55Q85 48 119 50L118 64L102 68L93 64L85 68L64 67Z", "#327990", ink, 1.65);
+      detail("M65 58L84 54M102 55L115 53", "#adffff", 1.65);
+    }
+    if (appearance.accessory === "scarf") {
+      path("M68 96L84 101L101 96L108 102L100 109L121 134L106 130L97 112L79 113L66 106Z", "#e9ac58");
+      colour("M72 103L84 107L102 103L98 109L81 111ZM104 117L111 126L117 131L106 129Z", "#ad6648");
+    }
     return svg;
   }
   function animateHunter(avatar,mood="idle"){
@@ -1211,7 +1333,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       else root.prepend(card);
     }
     const avatar=hunterAvatar({...profile.appearance,...(selected&&profile.cosmetic!=="Rookie Hunter"?{outfit:selected[1],uniform:profile.cosmetic}:{})});
-    avatar.setAttribute("width","96");avatar.setAttribute("height","144");
+    avatar.setAttribute("width","96");avatar.setAttribute("height","139");
     const name=document.createElement("strong");name.textContent=profile.name||"Seeker";
     const rank=document.createElement("p");rank.textContent=hunterRank(hunterPoints()).title;
     card.replaceChildren(avatar,name,rank);animateHunter(avatar,mood);
@@ -1332,10 +1454,43 @@ document.addEventListener("DOMContentLoaded", async () => {
     const empty=document.createElement("option");empty.value="";empty.textContent="No favourite selected";select.append(empty);
     collection.forEach(m=>{const option=document.createElement("option");option.value=m.barcode;option.textContent=m.name+" • Lv "+m.level;select.append(option);});
     select.value=collection.some(m=>m.barcode===profile.favourite)?profile.favourite:"";
-    const appearance=hunterAppearance(profile.appearance),creator=document.createElement("div"),preview=document.createElement("div");
-    const creatorTitle=document.createElement("h3");creatorTitle.textContent="CHARACTER CREATOR";creator.append(creatorTitle,preview);
-    let cosmetic=profile.cosmetic||"Rookie Hunter";const refreshAvatar=()=>{const selected=hunterCosmetics().find(x=>x[0]===cosmetic&&x[2]);preview.replaceChildren(hunterAvatar({...appearance,...(selected&&cosmetic!=="Rookie Hunter"?{outfit:selected[1],uniform:cosmetic}:{})}));};refreshAvatar();
-    for(const [key,values] of Object.entries(hunterAppearanceOptions)){const label=document.createElement("label");label.textContent=key[0].toUpperCase()+key.slice(1)+" ";const choice=document.createElement("select");choice.setAttribute("aria-label",key);values.forEach((value,i)=>{const o=document.createElement("option");o.value=value;o.textContent=key==="accessory"&&value==="scanner"?"Rift Scanner":["style","body","accessory"].includes(key)?value:key+" "+(i+1);choice.append(o);});choice.value=appearance[key];choice.onchange=()=>{appearance[key]=choice.value;refreshAvatar();};label.append(choice);creator.append(label);}
+    const appearance = hunterAppearance(profile.appearance);
+    const creator = document.createElement("div");
+    const creatorTitle = document.createElement("h3");
+    creatorTitle.textContent = "CHARACTER CREATOR";
+    const editor = document.createElement("div");
+    editor.className = "seeker-creator";
+    const preview = document.createElement("div");
+    preview.className = "seeker-avatar-stage";
+    const controls = document.createElement("div");
+    controls.className = "seeker-appearance-controls";
+    editor.append(preview, controls);
+    creator.append(creatorTitle, editor);
+    let cosmetic = profile.cosmetic || "Rookie Hunter";
+    const refreshAvatar = () => {
+      const selected = hunterCosmetics().find(([title, , unlocked]) => title === cosmetic && unlocked);
+      const uniform = selected && cosmetic !== "Rookie Hunter" ? {outfit: selected[1], uniform: cosmetic} : {};
+      preview.replaceChildren(hunterAvatar({...appearance, ...uniform}));
+    };
+    refreshAvatar();
+    const fieldNames = {skin: "Skin tone", hair: "Hair colour", eyes: "Eye colour", outfit: "Jacket colour",
+      style: "Hairstyle", body: "Build", trousers: "Trousers", boots: "Boots", accessory: "Accessory"};
+    for (const [key, values] of Object.entries(hunterAppearanceOptions)) {
+      const label = document.createElement("label");
+      label.textContent = fieldNames[key];
+      const choice = document.createElement("select");
+      values.forEach((value, index) => {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = value.startsWith("#") ? fieldNames[key] + " " + (index + 1) :
+          (value === "scanner" ? "Rift Scanner" : value[0].toUpperCase() + value.slice(1));
+        choice.append(option);
+      });
+      choice.value = appearance[key];
+      choice.onchange = () => { appearance[key] = choice.value; refreshAvatar(); };
+      label.append(choice);
+      controls.append(label);
+    }
     const wardrobe=document.createElement("div"),wardrobeTitle=document.createElement("h3");wardrobeTitle.textContent="UNLOCKABLE SEEKER OUTFITS";wardrobe.append(wardrobeTitle);
     hunterCosmetics().forEach(([title,color,unlocked,requirement])=>{const button=document.createElement("button");button.textContent=(unlocked?"":"🔒 ")+title.replace(/ Hunter$/, " Seeker")+" • "+requirement;button.disabled=!unlocked;button.onclick=()=>{cosmetic=title;refreshAvatar();};wardrobe.append(button);});
     creator.append(wardrobe);
