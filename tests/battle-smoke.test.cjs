@@ -935,12 +935,12 @@ test("duplicate comparison shows both monsters and can switch between owned memb
   assert.equal(app.storage.get("monsterCollection"), before);
 });
 
-test("choosing a duplicate from the comparison opens a transfer preview for the other monster", async () => {
+test("choosing a duplicate from the comparison opens its dismissal reward", async () => {
   const keeper = {...monster, nickname:"Keeper"};
   const spare = {...monster, barcode:"5012340000133", nickname:"Spare", level:4};
   const favorite = {...monster, barcode:"9900000000011", nickname:"Favourite", familyId:"ice"};
   const app = reserveFixture([keeper, spare, favorite], {
-    confirm: () => assert.fail("Moving to the Reserve must not transfer XP."),
+    confirm: () => assert.fail("Moving to the Reserve must not dismiss the monster."),
     expansion:{claims:{},equipped:{},eggs:{},skins:{},profile:{name:"River",favourite:favorite.barcode}}
   });
   app.el("collectionSort").value = "original";
@@ -949,7 +949,7 @@ test("choosing a duplicate from the comparison opens a transfer preview for the 
   const comparison = detail.children.find(node => node.className === "monster-duplicate-comparison");
   const actions = comparison.children[2].children[1].children.at(-1).children;
   await actions[2].children[0].click();
-  assert.ok(findText(detail, "+16 XP • Keeper"));
+  assert.ok(findText(detail, "Dismissal reward: one 16 XP Capsule for Inventory."));
   assert.equal(savedMonsters(app).find(monster => monster.barcode === spare.barcode).reserved, true);
   assert.equal(savedMonsters(app).find(monster => monster.barcode === keeper.barcode).xp, keeper.xp);
   assert.ok(!savedMonsters(app).some(monster => monster.donated));
@@ -989,7 +989,7 @@ test("reserve persists through reload, hides monsters from squad selection and c
   assert.ok(findText(reopened.el("battleMonsterSelect"), "SELECT MONSTER"));
 });
 
-test("transfer previews exact XP, supports cancelling and saves the donor and favourite together", async () => {
+test("dismissal previews the capsule reward, supports cancelling and saves the claimed barcode", async () => {
   const donor = {...monster, barcode:"5012340000133", nickname:"Spare", familyId:"water", level:10, reserved:true};
   const favorite = {...monster, nickname:"Favourite", xp:144};
   let confirmed = false;
@@ -1002,21 +1002,22 @@ test("transfer previews exact XP, supports cancelling and saves the donor and fa
   });
   await app.el("reserveMonstersButton").click();
   const detail = await openFirstMonster(app);
-  assert.ok(findText(detail, "+28 XP • Favourite"));
-  const transfer = findText(detail, "Transfer XP");
-  await transfer.click();
-  assert.match(prompt,/Permanently give up Spare .*28 XP to Favourite/);
-  assert.equal(savedMonsters(app).find(m=>m.barcode===favorite.barcode).xp,144);
+  assert.ok(findText(detail, "Dismissal reward: one 28 XP Capsule for Inventory."));
+  const dismiss = findText(detail, "Dismiss for XP Capsule");
+  await dismiss.click();
+  assert.match(prompt,/Permanently dismiss Spare .*28 XP Capsule/);
+  assert.ok(!savedMonsters(app).some(m=>m.donated));
 
   confirmed = true;
   app.localStorage.failWrites = true;
-  await transfer.click();
-  assert.ok(findText(detail, "Could not save the transfer. Both monsters are still in your collection."));
+  await dismiss.click();
+  assert.ok(findText(detail, "Could not save the dismissal. Your monster is still in the Reserve."));
   assert.ok(!savedMonsters(app).some(m=>m.donated));
   app.localStorage.failWrites = false;
-  await transfer.click();
+  await dismiss.click();
   const saved = savedMonsters(app);
-  assert.equal(saved.find(m=>m.barcode===favorite.barcode).xp,172);
+  assert.equal(saved.find(m=>m.barcode===favorite.barcode).xp,144);
+  assert.equal(saved.find(m=>m.barcode===donor.barcode).capsuleXP,28);
   assert.equal(saved.find(m=>m.barcode===donor.barcode).donated,true);
   assert.deepEqual(JSON.parse(app.storage.get("monsterDiscoveryExpansion")).equipped,{});
   assert.equal(app.el("collectionCount").textContent,1);
@@ -1025,21 +1026,47 @@ test("transfer previews exact XP, supports cancelling and saves the donor and fa
   const reopened = reserveFixture(saved);
   await scanFixture(reopened, donor.barcode);
   assert.equal(reopened.el("monsterPanel").children[0].textContent,"BARCODE ALREADY CLAIMED");
+  reopened.browserWindow.showSection("inventorySection");
+  assert.ok(findText(reopened.el("inventoryList"),"XP Capsules"));
+  await findText(reopened.el("inventoryList"),"Choose XP Capsule").click();
+  const chooser = reopened.el("trainingTarget");
+  assert.ok(findText(chooser, "+28 XP for Favourite"));
+  const use = findText(chooser, "Use capsule");
+  reopened.localStorage.failWrites = true;
+  await use.click();
+  assert.ok(findText(chooser, "Could not save the XP. Your capsule is still available."));
+  assert.equal(savedMonsters(reopened).find(m=>m.barcode===donor.barcode).capsuleXP,28);
+  reopened.localStorage.failWrites = false;
+  await use.click();
+  await use.click();
+  assert.equal(savedMonsters(reopened).find(m=>m.barcode===favorite.barcode).xp,172);
+  assert.equal(savedMonsters(reopened).find(m=>m.barcode===donor.barcode).capsuleXP,0);
+  assert.equal(findText(reopened.el("inventoryList"),"XP Capsules"),undefined);
 });
 
-test("transfer preview counts only the XP a recipient can use before level 100", async () => {
-  const donor = {...monster, barcode:"5012340000133", level:50, reserved:true};
+test("XP Capsule keeps unused XP when a monster reaches level 100", async () => {
+  const donor = {...monster, barcode:"5012340000133", level:50, donated:true, capsuleXP:100};
   const recipient = {...monster, nickname:"Keeper", level:99, xp:1078};
   const app = reserveFixture([donor,recipient]);
-  await app.el("reserveMonstersButton").click();
-  const detail = await openFirstMonster(app);
-  assert.ok(findText(detail, "+2 XP • Keeper reaches level 100"));
-  await findText(detail, "Transfer XP").click();
+  app.browserWindow.showSection("inventorySection");
+  await findText(app.el("inventoryList"),"Choose XP Capsule").click();
+  const chooser = app.el("trainingTarget");
+  assert.ok(findText(chooser, "+2 XP for Keeper • Level 100 • 98 XP stays in the capsule"));
+  await findText(chooser, "Use capsule").click();
   const trained = savedMonsters(app).find(m=>m.barcode===recipient.barcode);
   assert.equal(trained.level,100);
   assert.equal(trained.xp,0);
+  assert.equal(savedMonsters(app).find(m=>m.barcode===donor.barcode).capsuleXP,98);
 });
-test("a favourited monster in reserve is protected from transfer", async () => {
+
+test("collection-only restore cannot refill a spent capsule", async () => {
+  const donor = {...monster, barcode:"5012340000133", level:10, donated:true, capsuleXP:0};
+  const app = reserveFixture([monster, donor]);
+  await app.restore([monster, {...donor, capsuleXP:28}]);
+  assert.equal(savedMonsters(app).find(m=>m.barcode===donor.barcode).capsuleXP,0);
+});
+
+test("a favourited monster in reserve is protected from dismissal", async () => {
   const donor = {...monster, reserved:true};
   const other = {...monster, barcode:"5012340000133"};
   const app = reserveFixture([donor,other], {
@@ -1047,8 +1074,8 @@ test("a favourited monster in reserve is protected from transfer", async () => {
   });
   await app.el("reserveMonstersButton").click();
   const detail = await openFirstMonster(app);
-  assert.ok(findText(detail, "Your favourite is protected from XP transfer."));
-  assert.equal(findText(detail, "Transfer XP"),undefined);
+  assert.ok(findText(detail, "Your favourite is protected from dismissal."));
+  assert.equal(findText(detail, "Dismiss for XP Capsule"),undefined);
 });
 test("inventory and item controls are available in the iPhone UI", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");

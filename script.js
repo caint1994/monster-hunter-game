@@ -1790,7 +1790,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const claims=Object.values(expansion.claims);
     const tabs=document.getElementById("inventoryTabs");
     tabs.replaceChildren();
-    const categories=[["supplies","🧪 Supplies",itemIDs.reduce((n,id)=>n+inventory[id],0)],["equipment","⚔️ Equipment",claims.filter(r=>r.kind==="equipment").length],["essence","✨ Sanctuary",claims.filter(r=>r.kind==="essence").length],["egg","🥚 Hatchery",claims.filter(r=>r.kind==="egg").length],["relic","🏺 Relics",claims.filter(r=>["fragment","key"].includes(r.kind)&&!r.used).length],["secret","👑 Bosses",claims.filter(r=>r.kind==="secret").length],["skin","🎨 Cosmetics",claims.filter(r=>r.kind==="skin").length]];
+    const categories=[["supplies","🧪 Supplies",itemIDs.reduce((n,id)=>n+inventory[id],0)+availableXPCapsules().length],["equipment","⚔️ Equipment",claims.filter(r=>r.kind==="equipment").length],["essence","✨ Sanctuary",claims.filter(r=>r.kind==="essence").length],["egg","🥚 Hatchery",claims.filter(r=>r.kind==="egg").length],["relic","🏺 Relics",claims.filter(r=>["fragment","key"].includes(r.kind)&&!r.used).length],["secret","👑 Bosses",claims.filter(r=>r.kind==="secret").length],["skin","🎨 Cosmetics",claims.filter(r=>r.kind==="skin").length]];
     categories.forEach(([id,label,count])=>{const button=document.createElement("button");button.type="button";button.textContent=label+" ("+count+")";button.setAttribute("aria-pressed",String(inventoryCategory===id));button.onclick=()=>{inventoryCategory=id;document.getElementById("trainingTarget").hidden=true;renderInventory();};tabs.append(button);});
     inventoryList.hidden=inventoryCategory!=="supplies";root.hidden=inventoryCategory==="supplies";
     if(inventoryCategory==="supplies")return;
@@ -2033,8 +2033,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   function renderInventory() {
     renderExpansionInventory();
     inventoryList.replaceChildren();
-    const total = itemIDs.reduce((sum, id) => sum + inventory[id], 0);
+    const capsules = availableXPCapsules();
+    const total = itemIDs.reduce((sum, id) => sum + inventory[id], 0) + capsules.length;
     inventoryStatus.textContent = total + " SUPPLIES • " + Object.values(expansion.claims).filter(r=>r.kind==="equipment").length + " EQUIPMENT";
+    if (capsules.length) inventoryList.appendChild(createXPCapsuleCard(capsules.length));
     itemIDs.forEach(id => {
       const item = itemCatalog[id];
       const card = document.createElement("div");
@@ -2064,6 +2066,126 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
       inventoryList.appendChild(card);
     });
+  }
+
+  function availableXPCapsules() {
+    return donatedMonsters.filter(record =>
+      Number.isInteger(record.capsuleXP) && record.capsuleXP > 0 && record.capsuleXP <= 100);
+  }
+
+  function xpCapsuleRecipients() {
+    return activeMonsters().filter(monster => monster.level < 100 && !monsterBusy(monster));
+  }
+
+  function createXPCapsuleCard(count) {
+    const card = document.createElement("article");
+    card.className = "inventory-card";
+    const title = document.createElement("strong");
+    title.textContent = "XP Capsules";
+    const owned = document.createElement("b");
+    owned.textContent = "Owned: " + count;
+    const use = document.createElement("button");
+    use.type = "button";
+    use.textContent = "Choose XP Capsule";
+    use.disabled = !collectionWritable || !xpCapsuleRecipients().length;
+    use.onclick = renderXPCapsulePicker;
+    card.append(title, owned, use);
+    return card;
+  }
+
+  function renderXPCapsulePicker() {
+    const chooser = document.getElementById("trainingTarget");
+    const recipients = xpCapsuleRecipients();
+    const quantities = new Map();
+    for (const {capsuleXP} of availableXPCapsules()) {
+      quantities.set(capsuleXP, (quantities.get(capsuleXP) ?? 0) + 1);
+    }
+    if (!quantities.size || !recipients.length) return;
+
+    const heading = document.createElement("h3");
+    heading.textContent = "Use an XP Capsule";
+    const amountLabel = document.createElement("label");
+    amountLabel.textContent = "XP Capsule ";
+    const amount = document.createElement("select");
+    for (const [xp, count] of [...quantities].sort(([left], [right]) => left - right)) {
+      const option = document.createElement("option");
+      option.value = String(xp);
+      option.textContent = xp + " XP (" + count + " owned)";
+      amount.append(option);
+    }
+    amount.value = amount.children[0].value;
+    amountLabel.append(amount);
+
+    const recipientLabel = document.createElement("label");
+    recipientLabel.textContent = "Give XP to ";
+    const recipient = document.createElement("select");
+    for (const monster of recipients) {
+      const option = document.createElement("option");
+      option.value = monster.barcode;
+      option.textContent = (monster.nickname || monster.name) + " • Level " + monster.level + " • " + monster.barcode;
+      recipient.append(option);
+    }
+    recipient.value = recipients.find(monster => monster.barcode === expansion.profile?.favourite)?.barcode ?? recipients[0].barcode;
+    recipientLabel.append(recipient);
+
+    const preview = document.createElement("p");
+    preview.setAttribute("role", "status");
+    const apply = document.createElement("button");
+    apply.type = "button";
+    apply.textContent = "Use capsule";
+
+    function plan() {
+      if (!collectionWritable || chooser.hidden) return null;
+      const capsule = availableXPCapsules().find(record => record.capsuleXP === Number(amount.value));
+      const target = xpCapsuleRecipients().find(monster => monster.barcode === recipient.value);
+      if (!capsule || !target) return null;
+      const after = {...target};
+      const earned = applyMonsterXP(after, capsule.capsuleXP);
+      return {capsule, target, after, earned, left: capsule.capsuleXP - earned};
+    }
+
+    function renderPreview() {
+      const choice = plan();
+      apply.disabled = !choice;
+      if (!choice) {
+        preview.textContent = "This capsule or monster is no longer available.";
+        return;
+      }
+      const name = choice.target.nickname || choice.target.name;
+      const levelUp = choice.after.level > choice.target.level ? " • Level " + choice.after.level : "";
+      const remaining = choice.left ? " • " + choice.left + " XP stays in the capsule" : "";
+      preview.textContent = "+" + choice.earned + " XP for " + name + levelUp + remaining;
+    }
+
+    amount.onchange = recipient.onchange = renderPreview;
+    apply.onclick = () => {
+      const choice = plan();
+      if (!choice) { renderPreview(); return; }
+      const updated = collection.map(monster => monster === choice.target ? choice.after : monster);
+      const capsules = donatedMonsters.map(record => record === choice.capsule ? {...record, capsuleXP: choice.left} : record);
+      // Commit the recipient XP and remaining item balance in one write.
+      if (!saveCollection(updated, capsules)) {
+        preview.textContent = "Could not save the XP. Your capsule is still available.";
+        return;
+      }
+      const before = {...choice.target};
+      Object.assign(choice.target, choice.after);
+      donatedMonsters = capsules;
+      chooser.hidden = true;
+      finishMonsterXP(before, choice.target);
+      renderInventory();
+      inventoryStatus.textContent = (choice.target.nickname || choice.target.name) + " received " + choice.earned + " XP.";
+    };
+
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "secondary";
+    close.textContent = "Close XP Capsule picker";
+    close.onclick = () => { chooser.hidden = true; };
+    chooser.replaceChildren(heading, amountLabel, recipientLabel, preview, apply, close);
+    chooser.hidden = false;
+    renderPreview();
+    heading.scrollIntoView({block:"nearest"});
   }
 
   function renderTrainingTargets() {
@@ -2573,7 +2695,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       actionLabel.scope = "row";
       actionLabel.textContent = "Actions";
       actions.append(actionLabel);
-      for (const [candidate, other] of [[monster, match], [match, monster]]) {
+      for (const candidate of [monster, match]) {
         const cell = document.createElement("td");
         const review = document.createElement("button");
         review.type = "button";
@@ -2582,8 +2704,8 @@ document.addEventListener("DOMContentLoaded", async () => {
           (candidate.nickname || candidate.name) + " (" + candidate.barcode + ")");
         review.disabled = !candidate.reserved && (!collectionWritable || monsterBusy(candidate));
         review.onclick = () => {
-          if (candidate.reserved) showMonsterDetails(candidate, other.barcode);
-          else moveMonsterToReserve(candidate, {preferredRecipient: other.barcode});
+          if (candidate.reserved) showMonsterDetails(candidate);
+          else moveMonsterToReserve(candidate, {reviewReserve: true});
         };
         cell.append(review);
         actions.append(cell);
@@ -2597,7 +2719,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     return details;
   }
 
-  function showMonsterDetails(monster, preferredRecipient) {
+  function showMonsterDetails(monster) {
     updateMonsterForm(monster);
     const profile = document.getElementById("collectionProfile");
     profile.hidden = false;
@@ -2672,7 +2794,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     profile.insertBefore(nickname,closeButton);profile.insertBefore(saveName,closeButton);
     const comparison = duplicateMonsterComparison(monster);
     if (comparison) profile.insertBefore(comparison, statPanel);
-    profile.insertBefore(monsterReserveControls(monster, preferredRecipient), statPanel);
+    profile.insertBefore(monsterReserveControls(monster), statPanel);
     profile.scrollIntoView({block:"start",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
   }
 
@@ -3396,7 +3518,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     renderCollection();
   }
 
-  function moveMonsterToReserve(monster, {preferredRecipient, stayInView = false} = {}) {
+  function moveMonsterToReserve(monster, {reviewReserve = false, stayInView = false} = {}) {
     if (!collection.includes(monster) || monsterBusy(monster)) return;
     const reserved = !monster.reserved;
     const next = collection.map(owned => owned === monster ? {...owned, reserved} : owned);
@@ -3407,10 +3529,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     monster.reserved = reserved;
     showReserveTab(stayInView ? showingReserve : reserved);
     reserveNotice((monster.nickname || monster.name) + (reserved ? " moved to the Reserve." : " returned to your active collection."));
-    if (reserved && preferredRecipient) showMonsterDetails(monster, preferredRecipient);
+    if (reserved && reviewReserve) showMonsterDetails(monster);
   }
 
-  function monsterReserveControls(monster, preferredRecipient) {
+  function monsterReserveControls(monster) {
     const panel = document.createElement("section");
     panel.className = "monster-reserve-controls";
     const move = document.createElement("button");
@@ -3422,91 +3544,48 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!monster.reserved) return panel;
 
     function protectionMessage() {
-      if (expansion.profile?.favourite === monster.barcode) return "Your favourite is protected from XP transfer.";
-      if (monsterBusy(monster)) return "Finish this monster’s battle or expedition before transferring XP.";
-      if (!collectionWritable || !expansionWritable) return "Storage is unavailable for XP transfers.";
+      if (expansion.profile?.favourite === monster.barcode) return "Your favourite is protected from dismissal.";
+      if (monsterBusy(monster)) return "Finish this monster’s battle or expedition before dismissing it.";
+      if (!collectionWritable || !expansionWritable) return "Storage is unavailable for dismissal.";
       return "";
     }
 
     const notice = document.createElement("p");
-    const candidates = activeMonsters().filter(target => target.level < 100 && !monsterBusy(target));
     const protectedReason = protectionMessage();
-    if (protectedReason || !candidates.length) {
-      notice.textContent = protectedReason || "An active monster below level 100 is needed to receive XP.";
+    if (protectedReason) {
+      notice.textContent = protectedReason;
       panel.append(notice);
       return panel;
     }
 
-    const label = document.createElement("label");
-    label.textContent = "Transfer XP to ";
-    const select = document.createElement("select");
-    for (const target of candidates) {
-      const option = document.createElement("option");
-      option.value = target.barcode;
-      option.textContent = (target.nickname || target.name) + " • Level " + target.level + " • " + target.rarity + " • " + target.barcode;
-      select.append(option);
-    }
-    select.value = candidates.find(target => target.barcode === preferredRecipient)?.barcode ??
-      candidates.find(target => target.barcode === expansion.profile?.favourite)?.barcode ?? candidates[0].barcode;
-    label.append(select);
-    const preview = document.createElement("p");
-    preview.setAttribute("role", "status");
+    const xp = Math.min(100, 10 + 2 * (Math.trunc(monster.level) - 1));
+    notice.textContent = "Dismissal reward: one " + xp + " XP Capsule for Inventory.";
     const button = document.createElement("button");
     button.type = "button";
-    button.textContent = "Transfer XP";
-    panel.append(label, preview, button);
+    button.textContent = "Dismiss for XP Capsule";
+    panel.append(notice, button);
 
-    function transferPlan() {
-      if (!collection.includes(monster) || !monster.reserved || protectionMessage()) return null;
-      const target = activeMonsters().find(candidate =>
-        candidate.barcode === select.value && candidate.level < 100 && !monsterBusy(candidate));
-      if (!target) return null;
-      const after = {...target};
-      const xp = applyMonsterXP(after, Math.min(100, 10 + 2 * (Math.trunc(monster.level) - 1)));
-      return {target, after, xp};
-    }
-
-    function renderPreview() {
-      const plan = transferPlan();
-      button.disabled = !plan;
-      preview.textContent = plan
-        ? "+" + plan.xp + " XP • " + (plan.target.nickname || plan.target.name) +
-          (plan.after.level === plan.target.level ? "" : " reaches level " + plan.after.level)
-        : "This transfer is no longer available.";
-    }
-
-    select.onchange = renderPreview;
     button.onclick = () => {
-      const plan = transferPlan();
-      if (!plan) { renderPreview(); return; }
-      const donorName = monster.nickname || monster.name;
-      const targetName = plan.target.nickname || plan.target.name;
-      const donorId = donorName + " (" + monster.barcode + ")";
-      if (!confirm("Permanently give up " + donorId + " to add " + plan.xp + " XP to " + targetName + "?")) return;
+      if (!collection.includes(monster) || !monster.reserved || protectionMessage()) return;
+      const name = (monster.nickname || monster.name) + " (" + monster.barcode + ")";
+      if (!confirm("Permanently dismiss " + name + " for one " + xp + " XP Capsule?")) return;
 
-      const donated = {...monster, donated: true, reserved: false};
-      const updated = collection.filter(owned => owned !== monster)
-        .map(owned => owned === plan.target ? plan.after : owned);
-      // Write the donor marker and recipient XP together so either both persist or neither does.
-      if (!saveCollection(updated, [...donatedMonsters, donated])) {
-        preview.textContent = "Could not save the transfer. Both monsters are still in your collection.";
+      const donated = {...monster, donated: true, reserved: false, capsuleXP: xp};
+      const remaining = collection.filter(owned => owned !== monster);
+      // The claimed barcode and its capsule are stored in the same collection write.
+      if (!saveCollection(remaining, [...donatedMonsters, donated])) {
+        notice.textContent = "Could not save the dismissal. Your monster is still in the Reserve.";
         return;
       }
-      const before = {...plan.target};
-      Object.assign(plan.target, plan.after);
-      collection = collection.filter(owned => owned !== monster);
+      collection = remaining;
       donatedMonsters.push(donated);
       const returnedGear = Object.hasOwn(expansion.equipped, donated.barcode);
       if (clearDonatedAssignments([donated])) saveExpansion(expansion);
-      showingReserve = true;
-      const profile = document.getElementById("collectionProfile");
-      profile.hidden = true;
-      profile.replaceChildren();
-      reserveNotice(targetName + " received " + plan.xp + " XP." +
+      rememberBestiaryProgress();
+      showReserveTab(true);
+      reserveNotice(xp + " XP Capsule added to Inventory." +
         (returnedGear ? " Equipped gear returned to inventory." : ""));
-      finishMonsterXP(before, plan.target);
     };
-    renderPreview();
     return panel;
   }
 
@@ -5288,6 +5367,8 @@ restoreInput.addEventListener("change", async () => {
       typeof monster.barcode === "string" &&
       (monster.reserved === undefined || typeof monster.reserved === "boolean") &&
       (monster.donated === undefined || typeof monster.donated === "boolean") &&
+      (monster.capsuleXP === undefined || (monster.donated === true && Number.isInteger(monster.capsuleXP)
+        && monster.capsuleXP >= 0 && monster.capsuleXP <= 100)) &&
       (monster.geneticTrait===undefined||["Fierce","Resilient","Gifted","Adaptable","Energetic","Mutated"].includes(monster.geneticTrait)) &&
       (monster.masteryWins===undefined||(Number.isSafeInteger(monster.masteryWins)&&monster.masteryWins>=0)) &&
       Number.isInteger(monster.level) &&
@@ -5359,7 +5440,11 @@ if (!confirmed) return;
 gameStorage.setItem("monsterCollectionPrevious", JSON.stringify([...collection, ...donatedMonsters]));
 const donatedByCode = new Map(donatedMonsters.map(monster => [monster.barcode, monster]));
 for (const monster of restoredCollection) {
-  if (monster.donated === true) donatedByCode.set(monster.barcode, monster);
+  if (monster.donated !== true) continue;
+  const prior = donatedByCode.get(monster.barcode);
+  donatedByCode.set(monster.barcode, prior
+    ? {...prior, capsuleXP: Math.min(prior.capsuleXP ?? 0, monster.capsuleXP ?? 0)}
+    : monster);
 }
 const nextCollection = restoredCollection.filter(monster => !donatedByCode.has(monster.barcode));
 const nextDonated = [...donatedByCode.values()];

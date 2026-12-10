@@ -209,10 +209,10 @@ test("full backup restores a dismissed hunter setup", async () => {
  assert.equal(fixture.reloads(), 1);
  assert.equal(fixture.storage.get("expansion"), fixture.data.expansion);
 });
-test("full backup keeps reserved monsters and donated barcode records", async () => {
+test("full backup keeps reserves, donated barcode records and XP Capsules", async () => {
  const fixture = restoreFixture();
  const reserved = {...fixture.m, reserved: true};
- const donated = {...fixture.m, barcode:"5012340000133", donated:true, reserved:false};
+ const donated = {...fixture.m, barcode:"5012340000133", donated:true, reserved:false, capsuleXP:28};
  fixture.data.monsterCollection = JSON.stringify([reserved, donated]);
  await fixture.run();
  assert.equal(fixture.reloads(), 1);
