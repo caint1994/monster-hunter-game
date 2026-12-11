@@ -842,3 +842,50 @@ test("iPhone-width collection and battle shortcuts stay usable without changing 
     assert.deepEqual(errors,[]);
   });
 });
+
+
+test("EXP assistant fits small iPhones and cancellation preserves inventory and monster saves", async t => {
+  const seed=[{barcode:"5901234123457",familyId:"fire",level:9,xp:120,attack:26,defence:18,rarity:"Common"}];
+  for(const width of [320,390])await t.test(width+"px viewport",async t=>{
+    const {page,errors}=await fixture(t,{realClock:true,userAgent:iphoneUserAgent,
+      viewport:{width,height:844},gameSeed:seed});
+    await page.evaluate(()=>localStorage.setItem("monsterInventory",
+      JSON.stringify({xp_lesser:3,xp_charged:1,xp_refined:1})));
+    await page.goto(origin+"/?guest=1",{waitUntil:"load"});
+    await page.waitForFunction(()=>typeof window.showSection==="function");
+    await page.evaluate(()=>window.showSection("collectionSection"));
+    await page.locator("#collectionList .monster-card button").filter({hasText:"View details"}).first().click();
+    const assistant=page.locator("#collectionProfile button").filter({hasText:"Plan next level"});
+    await assistant.click();
+    const picker=page.locator("#trainingTarget.smart-essence-chooser");
+    await picker.waitFor({state:"visible"});
+    const snapshot=await page.evaluate(()=>({
+      monsters:localStorage.getItem("monsterCollection"),
+      inventory:localStorage.getItem("monsterInventory")
+    }));
+    assert.match(await picker.textContent(),/EXP Training Assistant/);
+    for(const selector of [".smart-essence-summary",".smart-essence-items",".smart-essence-actions button"]){
+      const nodes=picker.locator(selector);
+      for(let i=0;i<await nodes.count();i++){
+        const node=nodes.nth(i);
+        await node.scrollIntoViewIfNeeded();
+        const bounds=await node.boundingBox();
+        assert.ok(bounds&&bounds.width>0&&bounds.height>=20,selector+" remains visible");
+        assert.ok(bounds.x>=-2&&bounds.x+bounds.width<=width+2,selector+" does not overflow "+width+"px");
+      }
+    }
+    const buttons=picker.locator(".smart-essence-actions button");
+    for(let i=0;i<await buttons.count();i++){
+      const box=await buttons.nth(i).boundingBox();
+      assert.ok(box.height>=44,"confirmation buttons have touch-friendly targets");
+    }
+    await picker.locator("button").filter({hasText:"Cancel"}).click();
+    assert.equal(await picker.count(),0,"cancel closes assistant");
+    const after=await page.evaluate(()=>({
+      monsters:localStorage.getItem("monsterCollection"),
+      inventory:localStorage.getItem("monsterInventory")
+    }));
+    assert.deepEqual(after,snapshot,"preview and cancel never consume EXP or change saves");
+    assert.deepEqual(errors,[]);
+  });
+});
