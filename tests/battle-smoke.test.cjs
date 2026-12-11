@@ -2668,3 +2668,53 @@ test("V133.1 expedition routes preserve legacy indices and enforce eligibility a
   app.advanceBattle();
   assert.equal(app.el("battleArena")["aria-busy"],undefined);
  });
+
+test("Reward navigation focuses ready missions and reveals filtered claims",()=>{
+  const start=script.indexOf("function focusClaimableMission(");
+  const end=script.indexOf("const homeMissionRewardsButton=",start);
+  assert.ok(start>=0&&end>start);
+  let filter="ready",scrolled=0,focused=0,section="",selected="";
+  const ready={scrollIntoView:()=>scrolled++,focus:()=>focused++};
+  const root={querySelector:q=>{selected=q;return ready;}};
+  const ctx=vm.createContext({
+    document:{getElementById:id=>id==="missionsList"?root:null},
+    window:{showSection:id=>section=id},
+    missionsViewFilter:"claimed",
+    applyMissionsViewFilter:()=>filter="all"
+  });
+  vm.runInContext(script.slice(start,end),ctx);
+  assert.equal(ctx.focusClaimableMission(true),true);
+  assert.match(selected,/discovery-achievement/);
+  assert.equal(ctx.missionsViewFilter,"all");
+  assert.equal(filter,"all");
+  assert.equal(scrolled,1);
+  assert.equal(focused,1);
+  ctx.openClaimableMissions();
+  assert.equal(section,"missionsSection");
+  assert.equal(focused,2);
+});
+
+test("Arena reward navigation focuses first claim and falls back when none are ready",()=>{
+  const start=script.indexOf("function openHomeRewardMilestones(");
+  const end=script.indexOf("function discoveryMilestoneSummary(",start);
+  assert.ok(start>=0&&end>start);
+  let section="",mode="",focused=0,scrolled=0,opened=false;
+  const ready={scrollIntoView:()=>scrolled++,focus:()=>focused++};
+  const panel={open:false,querySelector:q=>{assert.match(q,/arena-milestone-claim/);return opened?ready:null;},scrollIntoView:()=>scrolled++};
+  const ctx=vm.createContext({
+    window:{showSection:id=>section=id},
+    showBattleSetupStep:step=>mode=step,
+    document:{getElementById:()=>panel}
+  });
+  vm.runInContext(script.slice(start,end),ctx);
+  ctx.openHomeRewardMilestones("standard");
+  assert.equal(panel.open,true);
+  assert.equal(scrolled,1);
+  assert.equal(focused,0);
+  opened=true;
+  ctx.openHomeRewardMilestones("rival");
+  assert.equal(section,"battleSection");
+  assert.equal(mode,"modes");
+  assert.equal(scrolled,2);
+  assert.equal(focused,1);
+});
