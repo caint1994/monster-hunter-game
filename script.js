@@ -3870,6 +3870,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const bar=document.createElement("progress");bar.max=required;bar.value=Math.min(done,required);card.append(bar);
         const status=document.createElement("p");status.textContent=(collection.find(m=>m.barcode===active.barcode)?.name||"Scanborn")+" • "+Math.min(done,required)+"/"+required+" discoveries";card.append(status);
         const claim=document.createElement("button");claim.textContent="CLAIM EXPEDITION REWARD";claim.disabled=done<required||!inventoryWritable||!expansionWritable||inventory[route.item]+route.amount>9999;
+        if(typeof markClaimableReward==="function")markClaimableReward(claim,!claim.disabled);
         claim.onclick=()=>{
           if(expeditionActive()!==active||uniqueDiscoveryCount()-active.baseline<required||!inventoryWritable||!expansionWritable||inventory[route.item]+route.amount>9999)return;
           const before=inventory[route.item];
@@ -3881,6 +3882,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             try{gameStorage.setItem(inventoryKey,JSON.stringify({...inventory,[route.item]:before}));inventory[route.item]=before;}catch(e){inventoryWritable=false;alert("Reward recovery failed. Keep your backup.");}
           }
           renderExpeditions();
+          if(typeof applyRewardNotificationBadges==="function")applyRewardNotificationBadges();
 
           if(!expeditionActive())rewardCelebration("EXPEDITION COMPLETE!", "+"+route.amount+" "+itemCatalog[route.item].name,2,itemCatalog[route.item].emoji,route.name);
         };card.append(claim);
@@ -3917,6 +3919,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     records.append(recordsHeading, record);
     achievements.forEach(([name,value,target])=>{const line=document.createElement("p");line.textContent=(value>=target?"🏆 ":"🔒 ")+name+" • "+Math.min(value,target)+"/"+target;records.append(line);});
     panel.append(records);
+    if(typeof applyRewardNotificationBadges==="function")applyRewardNotificationBadges();
   }
   function habitatLevel(type){const n=expansion.habitats?.[type];return Number.isInteger(n)&&n>=1&&n<=5?n:1;}
   function habitatCost(level){return [5,10,20,40][level-1]||0;}
@@ -3976,6 +3979,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       document.getElementById("adventureHabitatsNote").textContent = (inventoryWritable
         ? inventory.crystal + " Rare Crystals · " : "") + "Upgrade four habitats";
     }
+    if(typeof applyRewardNotificationBadges==="function")applyRewardNotificationBadges();
     if (focus) {
       const heading = {menu:"adventureHeading",regions:"adventureRegionsHeading",
         expeditions:"adventureExpeditionsHeading",habitats:"adventureHabitatsHeading"}[view];
@@ -4501,6 +4505,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     return {ready:ready.length,next:next?{target:next[0],coins:next[1],remaining:next[0]-discoveries}:null};
   }
   // Reward indicators are derived from existing claim state; they never write saves.
+  function expeditionRewardNotificationCount(){
+    const active=expeditionActive();
+    if(!active || !inventoryWritable || !expansionWritable)return 0;
+    const route=expeditionRoutes[active.route];
+    if(!route || !Number.isFinite(active.baseline))return 0;
+    const earned=Math.max(0,uniqueDiscoveryCount()-active.baseline);
+    return earned>=expeditionRequired(route,active) &&
+      Number(inventory[route.item]||0)+route.amount<=9999 ? 1 : 0;
+  }
   function rewardNotificationCounts(){
     const today=missionDate();
     const dayValid=missionState.day===today;
@@ -4527,7 +4540,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const rival=rivalMilestones.filter(({number,kind})=>kind!=="title"&&kind!=="outfit"&&number<=rivalCleared()&&!rivalMilestoneClaimed(number)).length;
     // The gift notice does not contain an authoritative gift count. Show a dot, never a guessed number.
     const notice=document.getElementById("giftNotice");
-    return {missions:lifetime+daily,standard,rival,gifts:Boolean(notice&&!notice.hidden)};
+    return {missions:lifetime+daily,standard,rival,expeditions:expeditionRewardNotificationCount(),gifts:Boolean(notice&&!notice.hidden)};
   }
   function markClaimableReward(button,ready){
     if(!button || !ready || !button.classList || typeof button.append!=="function")return;
@@ -4550,8 +4563,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       ["#homeStandardRewardsButton",counts.standard],
       ["#arenaModeButton",counts.standard],
       ["#homeRivalRewardsButton",counts.rival],
+      ["#adventureExpeditionsButton",counts.expeditions],
+      ['.secondary-navigation button[onclick*="adventureSection"]',counts.expeditions],
       ["#rivalModeButton",counts.rival],
-      ['.bottom-navigation [data-section="moreSection"]',counts.missions],
+      ['.bottom-navigation [data-section="moreSection"]',counts.missions+counts.expeditions],
       ['.bottom-navigation [data-section="battleSection"]',counts.standard+counts.rival],
       ['.bottom-nav [data-section="battleSection"]',counts.standard+counts.rival],
       ['#homeRewardCentre > summary',counts.missions+counts.standard+counts.rival+(counts.gifts?1:0)],
