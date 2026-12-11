@@ -45,3 +45,8 @@ test("confirmation uses established inventory-first and collection save rollback
   assert.match(script,/gameStorage\.setItem\(inventoryKey,JSON\.stringify\(inventory\)\)/);
   assert.match(script,/Use "\+plan\.count\+" EXP item/);
 });
+
+test("level-100 preview distinguishes unusable surplus EXP from carried EXP",()=>{
+  assert.match(script,/monster\.level===99\?"EXP unused at Level 100":"EXP carried forward"/);
+  assert.match(script,/monster\.level===99\?" EXP unused at Level 100":" EXP toward next level"/);
+});
