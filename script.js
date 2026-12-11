@@ -3474,6 +3474,91 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     return candidates;
   }
+  // Inventory-only planner: extracted and legacy crystals keep their own safe pickers.
+  function planNextLevelEssence(monster,choices){
+    if(monster.level>=100)return null;
+    const needed=Math.max(1,getXPRequired(monster)-monster.xp);
+    const stock=choices.filter(x=>x.source==="inventory"&&Number.isSafeInteger(x.xp)&&x.xp>0&&x.count>0);
+    if(!stock.length)return null;
+    const limit=needed+Math.max(...stock.map(x=>x.xp))-1;
+    const best=new Map([[0,[]]]);
+    for(const choice of stock){
+      const cap=Math.min(choice.count,Math.ceil(needed/choice.xp));
+      for(let n=0;n<cap;n++){
+        const snapshot=[...best.entries()];
+        for(const [sum,items] of snapshot){
+          const next=sum+choice.xp;
+          if(next>limit)continue;
+          const proposed=[...items,choice.id];
+          const old=best.get(next);
+          if(!old||proposed.length<old.length)best.set(next,proposed);
+        }
+      }
+    }
+    const completed=[...best.entries()].filter(([sum])=>sum>=needed)
+      .sort((a,b)=>a[0]-b[0]||a[1].length-b[1].length);
+    if(!completed.length)return null;
+    const [total,items]=completed[0];
+    const amounts={};
+    for(const id of items)amounts[id]=(amounts[id]||0)+1;
+    return {needed,total,amounts,wasted:total-needed,count:items.length};
+  }
+  function openSmartEssencePlan(monster){
+    if(!collection.includes(monster)||monster.reserved||monster.level>=100||
+      monsterBusy(monster)||!inventoryWritable||!collectionWritable)return;
+    const plan=planNextLevelEssence(monster,availableEssenceChoices(monster));
+    if(!plan)return;
+    inventoryCategory="supplies";
+    window.showSection("inventorySection");
+    const chooser=document.getElementById("trainingTarget");
+    if(!chooser)return;
+    chooser.hidden=false;
+    const heading=document.createElement("h3");
+    heading.textContent="EXP Training Assistant";
+    const summary=document.createElement("p");
+    const itemNames=Object.entries(plan.amounts).map(([id,count])=>count+" × "+itemCatalog[id].name);
+    summary.textContent=(monster.nickname||monster.name)+" · Level "+monster.level+" → "+(monster.level+1)+
+      " · "+itemNames.join(", ")+" · "+plan.total+" EXP"+
+      (plan.wasted?" ("+plan.wasted+" EXP carries toward the following level)":"")+".";
+    const warning=document.createElement("p");
+    warning.textContent="Inventory Essence only. Extracted and legacy crystals remain available in their individual pickers. No items are spent until you confirm.";
+    const status=document.createElement("p");status.setAttribute("role","status");
+    const confirm=document.createElement("button");confirm.type="button";
+    confirm.textContent="Confirm use of "+plan.count+" EXP item"+(plan.count===1?"":"s");
+    const close=document.createElement("button");close.type="button";close.className="secondary";
+    close.textContent="Cancel";close.onclick=()=>{chooser.hidden=true;};
+    confirm.onclick=()=>{
+      if(chooser.hidden||!collection.includes(monster)||monster.reserved||monsterBusy(monster)||
+        !inventoryWritable||!collectionWritable||monster.level>=100)return;
+      const fresh=planNextLevelEssence(monster,availableEssenceChoices(monster));
+      if(!fresh||JSON.stringify(fresh.amounts)!==JSON.stringify(plan.amounts)){
+        status.textContent="Your item balances changed. Reopen the assistant to review a new plan.";confirm.disabled=true;return;
+      }
+      const after={...monster},before={...monster};
+      const boosted=fresh.total;
+      const applied=applyMonsterXP(after,boosted);
+      if(after.level<=monster.level){status.textContent="Training plan is no longer sufficient. No items were used.";return;}
+      const nextInventory={...inventory};
+      for(const [id,count] of Object.entries(fresh.amounts))nextInventory[id]-=count;
+      confirm.disabled=true;
+      try{gameStorage.setItem(inventoryKey,JSON.stringify(nextInventory));}
+      catch(error){inventoryWritable=false;status.textContent="Items could not be saved. Nothing was consumed.";return;}
+      const nextCollection=collection.map(owned=>owned===monster?after:owned);
+      if(!saveCollection(nextCollection)){
+        try{gameStorage.setItem(inventoryKey,JSON.stringify(inventory));}
+        catch(error){inventoryWritable=false;status.textContent="Collection save failed and item rollback failed. Restore your recovery checkpoint.";return;}
+        status.textContent="Monster save failed. Your EXP items were returned.";confirm.disabled=false;return;
+      }
+      Object.assign(inventory,nextInventory);
+      Object.assign(monster,after);
+      chooser.hidden=true;
+      finishMonsterXP(before,monster);
+      renderInventory();
+      inventoryStatus.textContent=(monster.nickname||monster.name)+" received "+applied+" EXP from "+fresh.count+" item(s).";
+    };
+    chooser.replaceChildren(heading,summary,warning,status,confirm,close);
+    chooser.scrollIntoView({block:"start",behavior:"auto"});
+  }
   function openMonsterXPFromProfile(monster,id,source=null) {
     if(!collection.includes(monster)||monster.reserved||monster.level>=100||monsterBusy(monster))return;
     inventoryCategory="supplies";
@@ -3546,6 +3631,20 @@ document.addEventListener("DOMContentLoaded", async () => {
       const xpHeading=document.createElement("p");
       xpHeading.textContent=monster.level>=100?"MAX LEVEL — no EXP needed":availableXP.length?"Use EXP on this Scanborn:":"No EXP items available. Find more by scanning and battling.";
       quickActions.append(xpHeading);
+      if(monster.level<100&&!monsterBusy(monster)){
+        const multi=planNextLevelEssence(monster,availableEssenceChoices(monster));
+        if(multi){
+          const note=document.createElement("p");
+          note.textContent="Training assistant: "+multi.count+" items to reach Level "+(monster.level+1)+
+            " · "+multi.total+" EXP"+(multi.wasted?" · "+multi.wasted+" EXP toward next level":"");
+          quickActions.append(note);
+          const planButton=document.createElement("button");planButton.type="button";
+          planButton.textContent="✨ Plan next level";
+          planButton.disabled=!collectionWritable||!inventoryWritable;
+          planButton.onclick=()=>openSmartEssencePlan(monster);
+          quickActions.append(planButton);
+        }
+      }
       if(monster.level<100&&availableXP.length){
         const recommended=recommendEssence(monster,availableEssenceChoices(monster));
         if(recommended){
