@@ -1,0 +1,20 @@
+name: Squad builder regression checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  squad-builder:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check JavaScript syntax
+        run: node --check script.js
+      - name: Run squad selection and battle assessment tests
+        run: node --test tests/squad-builder.test.mjs
