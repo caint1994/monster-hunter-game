@@ -3514,6 +3514,13 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
       quickAction("⚔️ Battle","battleSection");
     }
+    const pinProfile=document.createElement("button");
+    pinProfile.type="button";
+    const profilePinned=pinnedMonsters().has(monster.barcode);
+    pinProfile.textContent=profilePinned?"★ Unpin from quick access":"☆ Pin for quick access";
+    pinProfile.setAttribute("aria-pressed",String(profilePinned));
+    pinProfile.onclick=()=>{togglePinnedMonster(monster);showMonsterDetails(monster);};
+    quickActions.append(pinProfile);
     quickAction("🛡️ Equipment & items","inventorySection");
     const barcode = document.createElement("p");
     barcode.textContent = `Barcode: ${monster.barcode}`;
@@ -4565,6 +4572,31 @@ document.addEventListener("DOMContentLoaded", async () => {
     const grid=document.createElement("div");grid.className="prestige-hall-grid";
     for(const [label,value] of [["Player rank",summary.rank],["Total stars",summary.stars],["Perfected Scanborn",summary.perfected],["Species guide completion",Math.min(100,Math.round(seen/Math.max(1,total)*100))+"%"],["Strongest Scanborn",summary.strongest?summary.strongest.name+" • "+summary.highestPower+" stats":"None yet"],["Rarest Scanborn",summary.rarest?summary.rarest.name+" • "+summary.rarest.rarity:"None yet"]]){const tile=document.createElement("div"),caption=document.createElement("small"),number=document.createElement("strong");caption.textContent=label;number.textContent=value;tile.append(caption,number);grid.append(tile);}panel.append(grid);renderPrestigeRewards(panel,summary,total>0?seen/total*100:0);
   }
+  // Lightweight multi-pin shortcuts. The Seeker profile's single favourite is separate.
+  // Store barcode references only; never mutate collection data for UI preferences.
+  const pinnedMonsterKey="scanbornPinnedMonsters";
+  let pinnedOnly=false;
+  function pinnedMonsters(){
+    try{
+      const value=JSON.parse(gameStorage.getItem(pinnedMonsterKey)||"[]");
+      return Array.isArray(value)&&value.length<=500&&value.every(x=>typeof x==="string"&&x.length<=80)
+        ?new Set(value):new Set();
+    }catch(error){return new Set();}
+  }
+  function togglePinnedMonster(monster){
+    if(!collection.some(m=>m.barcode===monster.barcode))return;
+    const pinned=pinnedMonsters();
+    if(pinned.has(monster.barcode))pinned.delete(monster.barcode);else pinned.add(monster.barcode);
+    try{
+      gameStorage.setItem(pinnedMonsterKey,JSON.stringify([...pinned]));
+      renderCollection();
+    }catch(error){reserveNotice("Could not save pinned Scanborn on this device. Check storage.");}
+  }
+  const pinnedFilterButton=document.getElementById("collectionPinnedFilter");
+  if(pinnedFilterButton)pinnedFilterButton.onclick=()=>{
+    pinnedOnly=!pinnedOnly;
+    renderCollection();
+  };
   function renderCollection() {
     renderPrestigeHall();
     renderShowcase();
@@ -4598,14 +4630,22 @@ document.addEventListener("DOMContentLoaded", async () => {
       else hint.textContent = "Scan a barcode to collect your first Scanborn.";
       collectionList.append(hint);
     }
+    const pinned=pinnedMonsters();
+    const pinnedCount=collection.filter(monster=>pinned.has(monster.barcode)).length;
+    if(pinnedFilterButton){
+      pinnedFilterButton.textContent=(pinnedOnly?"★":"☆")+" Pinned only ("+pinnedCount+")";
+      pinnedFilterButton.setAttribute("aria-pressed",String(pinnedOnly));
+    }
     const searchTerm=(document.getElementById("collectionSearch")?.value||"").trim().toLocaleLowerCase();
-    const filtered = visible.filter(monster => (!roleFilter || roleFilter.value === "all" || getRole(monster) === roleFilter.value) && (!searchTerm || [monster.name,monster.nickname,monster.barcode].some(value=>String(value||"").toLocaleLowerCase().includes(searchTerm))));
+    const filtered = visible.filter(monster => (!pinnedOnly||pinned.has(monster.barcode)) && (!roleFilter || roleFilter.value === "all" || getRole(monster) === roleFilter.value) && (!searchTerm || [monster.name,monster.nickname,monster.barcode].some(value=>String(value||"").toLocaleLowerCase().includes(searchTerm))));
     if (visible.length && !filtered.length) {
       const hint = document.createElement("p");
-      hint.textContent = searchTerm ? "No Scanborn match your search or selected role." : "No Scanborn match this battle role.";
+      hint.textContent = pinnedOnly ? "No pinned Scanborn match these filters. Unpin the filter or pin a Scanborn to find it here." : searchTerm ? "No Scanborn match your search or selected role." : "No Scanborn match this battle role.";
       collectionList.append(hint);
     }
-    sortPrestigeCollection(filtered, sortMode).forEach(monster => {
+    const sorted=sortPrestigeCollection(filtered,sortMode);
+    if(sortMode!=="original")sorted.sort((left,right)=>Number(pinned.has(right.barcode))-Number(pinned.has(left.barcode)));
+    sorted.forEach(monster => {
       updateMonsterForm(monster);
 
       const card = document.createElement("div");
@@ -4659,7 +4699,15 @@ document.addEventListener("DOMContentLoaded", async () => {
       reserveButton.textContent = monster.reserved ? "Return to BornDex" : "Move to Sanctuary";
       reserveButton.disabled = !collectionWritable || monsterBusy(monster);
       reserveButton.onclick = () => moveMonsterToReserve(monster, {stayInView: true});
-      actions.append(viewButton, reserveButton);
+      const pinButton=document.createElement("button");
+      pinButton.type="button";
+      pinButton.className="secondary monster-pin-button";
+      const isPinned=pinned.has(monster.barcode);
+      pinButton.textContent=isPinned?"★ Unpin":"☆ Pin";
+      pinButton.setAttribute("aria-pressed",String(isPinned));
+      pinButton.setAttribute("aria-label",(isPinned?"Unpin ":"Pin ")+(monster.nickname||monster.name));
+      pinButton.onclick=()=>togglePinnedMonster(monster);
+      actions.append(viewButton,pinButton,reserveButton);
       card.append(name, art, actions, prestigeDisplay(monster), identity, rarity, level, progress, xpText);
 
       const extras = document.createElement("details");
