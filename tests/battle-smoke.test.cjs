@@ -1065,8 +1065,7 @@ async function useTrainingCrystal(app) {
 test("training crystal grants 60 XP and consumes one item per use", async () => {
   const app = createGame(JSON.stringify([{...monster, geneticTrait: "Fierce"}]), "", null, null,
     JSON.stringify({training: 2}));
-  const target = await useTrainingCrystal(app);
-  await target.click();
+  await useTrainingCrystal(app);
   assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, 64);
   assert.equal(JSON.parse(app.storage.get("monsterInventory")).training, 1);
 });
