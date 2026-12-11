@@ -1008,3 +1008,35 @@ test("Home discovery milestone opens the claimable Missions reward on iPhone",as
     assert.deepEqual(errors,[]);
   });
 });
+
+
+test("closest achievements remain usable on narrow iPhones without changing saved progress",async t=>{
+  for(const width of [320,390])await t.test(width+"px objectives",async t=>{
+    const {page,errors}=await fixture(t,{realClock:true,userAgent:iphoneUserAgent,
+      viewport:{width,height:844},gameSeed:[{barcode:"5901234123457",familyId:"fire",level:5,xp:0,attack:20,defence:15,rarity:"Common"}]});
+    await page.goto(origin+"/?guest=1",{waitUntil:"load"});
+    await page.waitForFunction(()=>typeof window.showSection==="function");
+    const before=await page.evaluate(()=>({
+      collection:localStorage.getItem("monsterCollection"),
+      missions:localStorage.getItem("monsterHunterMissions")
+    }));
+    await page.evaluate(()=>window.showSection("missionsSection"));
+    const overview=page.locator("#missionsClosest");
+    assert.equal(await overview.locator(".missions-closest-row").count(),3);
+    for(const button of await overview.locator("button").all()){
+      await button.scrollIntoViewIfNeeded();
+      const box=await button.boundingBox();
+      assert.ok(box&&box.height>=44&&box.x>=-2&&box.x+box.width<=width+2,
+        "achievement shortcut fits the screen and has a touch-friendly size");
+    }
+    await overview.locator("button").first().click();
+    const focused=await page.evaluate(()=>document.activeElement?.closest("[data-mission-id]")?.dataset.missionId);
+    assert.ok(focused,"shortcut focuses the corresponding mission claim button");
+    const after=await page.evaluate(()=>({
+      collection:localStorage.getItem("monsterCollection"),
+      missions:localStorage.getItem("monsterHunterMissions")
+    }));
+    assert.deepEqual(after,before,"viewing achievements cannot spend or claim rewards");
+    assert.deepEqual(errors,[]);
+  });
+});
