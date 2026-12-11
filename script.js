@@ -4149,6 +4149,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     const status=document.getElementById("homeRewardsStatus");
     if(standard)standard.textContent=standardReady?standardReady+" reward"+(standardReady===1?"":"s")+" ready to claim":"No unclaimed milestones";
     if(rival)rival.textContent=rivalReady?rivalReady+" reward"+(rivalReady===1?"":"s")+" ready to claim":"No unclaimed milestones";
+    const rewardSummary=document.getElementById("homeRewardsSummary");
+    if(rewardSummary)rewardSummary.textContent=standardReady+rivalReady?
+      (standardReady+rivalReady)+" Arena reward"+(standardReady+rivalReady===1?"":"s")+" ready":"Check rewards";
     if(status)status.textContent=standardReady+rivalReady?
       (standardReady+rivalReady)+" arena milestone reward"+(standardReady+rivalReady===1?" is":"s are")+" ready to claim.":
       "No unclaimed Arena milestones. Check missions and your gift inbox for more rewards.";
