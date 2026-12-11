@@ -4289,6 +4289,41 @@ document.addEventListener("DOMContentLoaded", async () => {
       actions.append(group);
     }
   }
+  // Quick squad selection reuses normal battle eligibility and never edits or saves a monster.
+  function quickBuildSquad(mode){
+    const status=document.getElementById("quickSquadStatus");
+    if(mode==="clear"){
+      selectedSquad=[];
+      if(status)status.textContent="Squad cleared. Your saved teams are untouched.";
+      renderBattleSelection();
+      return;
+    }
+    let eligible=activeMonsters().filter(monster=>!onExpedition(monster)&&!monster.donated);
+    if(mode==="pinned"){
+      const pins=pinnedMonsters();
+      eligible=eligible.filter(monster=>pins.has(monster.barcode));
+    }
+    eligible.sort((a,b)=>{
+      const power=m=>{const stats=monsterStats(m);return Object.values(stats).reduce((sum,value)=>sum+(Number.isFinite(value)?value:0),0);};
+      return power(b)-power(a) || b.level-a.level || String(a.barcode).localeCompare(String(b.barcode));
+    });
+    const team=[];
+    for(const monster of eligible){
+      if(team.length>=MAX_SQUAD_SIZE)break;
+      if(monster.rarity==="Mythical"&&team.some(m=>m.rarity==="Mythical"))continue;
+      team.push(monster);
+    }
+    if(!team.length){
+      if(status)status.textContent=mode==="pinned"?"No pinned Scanborn are available. Pin an active Scanborn in your Collection first.":"No Scanborn are currently available for battle.";
+      return;
+    }
+    selectedSquad=team;
+    renderBattleSelection();
+    if(status)status.textContent=(mode==="pinned"?"Pinned favourites":"Strongest available")+" selected: "+team.map(m=>m.nickname||m.name).join(", ")+(team.length<MAX_SQUAD_SIZE?" ("+team.length+" available).":".");
+  }
+  document.getElementById("quickSquadStrongest")?.addEventListener("click",()=>quickBuildSquad("strongest"));
+  document.getElementById("quickSquadPinned")?.addEventListener("click",()=>quickBuildSquad("pinned"));
+  document.getElementById("quickSquadClear")?.addEventListener("click",()=>quickBuildSquad("clear"));
   function renderBattleSelection() {
     renderHunterIdentity(document.getElementById("battleSetupIdentity"),"battleHunterIdentity");
     battleMonsterSelect.replaceChildren();
