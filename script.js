@@ -3513,20 +3513,39 @@ document.addEventListener("DOMContentLoaded", async () => {
     const chooser=document.getElementById("trainingTarget");
     if(!chooser)return;
     chooser.hidden=false;
+    chooser.classList.add("smart-essence-chooser");
     const heading=document.createElement("h3");
     heading.textContent="EXP Training Assistant";
-    const summary=document.createElement("p");
-    const itemNames=Object.entries(plan.amounts).map(([id,count])=>count+" × "+itemCatalog[id].name);
-    summary.textContent=(monster.nickname||monster.name)+" · Level "+monster.level+" → "+(monster.level+1)+
-      " · "+itemNames.join(", ")+" · "+plan.total+" EXP"+
-      (plan.wasted?" ("+plan.wasted+" EXP carries toward the following level)":"")+".";
+    const progress=document.createElement("p");
+    progress.className="smart-essence-level";
+    progress.textContent=(monster.nickname||monster.name)+" · Level "+monster.level+" → "+(monster.level+1);
+    const summary=document.createElement("div");
+    summary.className="smart-essence-summary";
+    for(const [label,value] of [["EXP needed",plan.needed],["EXP supplied",plan.total],
+      ["EXP carried forward",plan.wasted]]){
+      const line=document.createElement("div");line.className="smart-essence-stat";
+      const name=document.createElement("span");name.textContent=label;
+      const amount=document.createElement("strong");amount.textContent=String(value);
+      line.append(name,amount);summary.append(line);
+    }
+    const itemHeading=document.createElement("h4");itemHeading.textContent="Items to use";
+    const itemList=document.createElement("ul");itemList.className="smart-essence-items";
+    for(const [id,count] of Object.entries(plan.amounts)){
+      const row=document.createElement("li");
+      const name=document.createElement("span");name.textContent=itemCatalog[id].name;
+      const quantity=document.createElement("strong");quantity.textContent=count+" ×";
+      row.append(name,quantity);itemList.append(row);
+    }
     const warning=document.createElement("p");
-    warning.textContent="Inventory Essence only. Extracted and legacy crystals remain available in their individual pickers. No items are spent until you confirm.";
+    warning.className="smart-essence-note";
+    warning.textContent="Only inventory Essence is included. Extracted and legacy crystals use their own pickers. Nothing is spent before confirmation.";
     const status=document.createElement("p");status.setAttribute("role","status");
+    const actions=document.createElement("div");actions.className="smart-essence-actions";
     const confirm=document.createElement("button");confirm.type="button";
-    confirm.textContent="Confirm use of "+plan.count+" EXP item"+(plan.count===1?"":"s");
+    confirm.textContent="Use "+plan.count+" EXP item"+(plan.count===1?"":"s")+" · Confirm";
     const close=document.createElement("button");close.type="button";close.className="secondary";
-    close.textContent="Cancel";close.onclick=()=>{chooser.hidden=true;};
+    close.textContent="Cancel";close.onclick=()=>{chooser.hidden=true;chooser.classList.remove("smart-essence-chooser");};
+    actions.append(confirm,close);
     confirm.onclick=()=>{
       if(chooser.hidden||!collection.includes(monster)||monster.reserved||monsterBusy(monster)||
         !inventoryWritable||!collectionWritable||monster.level>=100)return;
@@ -3556,7 +3575,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       renderInventory();
       inventoryStatus.textContent=(monster.nickname||monster.name)+" received "+applied+" EXP from "+fresh.count+" item(s).";
     };
-    chooser.replaceChildren(heading,summary,warning,status,confirm,close);
+    chooser.replaceChildren(heading,progress,summary,itemHeading,itemList,warning,status,actions);
     chooser.scrollIntoView({block:"start",behavior:"auto"});
   }
   function openMonsterXPFromProfile(monster,id,source=null) {
