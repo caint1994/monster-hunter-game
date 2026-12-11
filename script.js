@@ -3761,6 +3761,49 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
+  function renderSquadComparison(){
+    const list=document.getElementById("squadComparisonList");
+    const hint=document.getElementById("squadComparisonHint");
+    if(!list||!hint)return;
+    list.replaceChildren();
+    hint.textContent=selectedSquad.length
+      ? "Compare levels, elemental types, battle roles and effective combat stats. Higher values are stronger within the same stat."
+      : "Select a Scanborn to compare roles, types and stats.";
+    if(!selectedSquad.length)return;
+    const stats=selectedSquad.map(monster=>monsterStats(monster));
+    const dimensions=[["HP","hp"],["ATK","attack"],["DEF","defence"],
+      ["SP.ATK","specialAttack"],["SP.DEF","specialDefence"],["SPD","speed"]];
+    const best=Object.fromEntries(dimensions.map(([,key])=>[key,Math.max(...stats.map(values=>values[key]))]));
+    for(const [index,monster] of selectedSquad.entries()){
+      const card=document.createElement("article");
+      card.className="squad-comparison-card";
+      const title=document.createElement("strong");
+      title.textContent="Slot "+(index+1)+": "+(monster.nickname||monster.name)+" • Lv "+monster.level;
+      const detail=document.createElement("p");
+      const type=getBattleType(monster),role=getRole(monster);
+      detail.textContent=monster.rarity+" • "+(battleTypeNames[type]||type)+" type • "+roleInfo[role][1];
+      const statGrid=document.createElement("div");
+      statGrid.className="squad-comparison-stats";
+      for(const [label,key] of dimensions){
+        const cell=document.createElement("span");
+        const value=stats[index][key];
+        cell.textContent=label+" "+value;
+        if(selectedSquad.length>1&&value===best[key])cell.classList.add("squad-stat-best");
+        statGrid.append(cell);
+      }
+      card.append(title,detail,statGrid);
+      list.append(card);
+    }
+    const types=new Set(selectedSquad.map(getBattleType));
+    const roles=new Set(selectedSquad.map(getRole));
+    const teamNote=document.createElement("p");
+    teamNote.className="squad-comparison-note";
+    teamNote.textContent="Team coverage: "+types.size+" elemental type"+(types.size===1?"":"s")+
+      " • "+roles.size+" battle role"+(roles.size===1?"":"s")+
+      " • "+(selectedSquad.length<3?"Add up to "+(3-selectedSquad.length)+" more Scanborn.":describeSquadBonus(selectedSquad));
+    list.append(teamNote);
+  }
+
   function updateSquadSummary() {
     selectedBattleMonster = selectedSquad[0] || null;
     startBattleButton.disabled = selectedSquad.length === 0 || ((championshipSelected||towerSelected) && !pendingWildEncounter && selectedSquad.length !== 3);
@@ -3768,6 +3811,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       MAX_SQUAD_SIZE + ": " + (selectedSquad.length
         ? selectedSquad.map(m => m.name).join(" • ") : "Choose your first Scanborn");
     squadBonus.textContent = describeSquadBonus(selectedSquad);
+    renderSquadComparison();
     startBattleButton.textContent = selectedBattleMonster
       ? "START BATTLE WITH " + selectedBattleMonster.name.toUpperCase()
       : "START BATTLE";
