@@ -3809,9 +3809,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     advice.append(heading);
     const addTip=(label,message)=>{
       const tip=document.createElement("p");
-      const name=document.createElement("strong");
-      name.textContent=label+" ";
-      tip.append(name,document.createTextNode(message));
+      tip.textContent=label+" "+message;
       advice.append(tip);
     };
     const allTypes=["fire","water","earth","electric"];
