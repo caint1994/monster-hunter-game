@@ -3926,6 +3926,52 @@ document.addEventListener("DOMContentLoaded", async () => {
     list.append(advice);
   }
 
+  function renderBattleAssessment(target){
+    const label=document.getElementById("nextBattleReadiness");
+    const strengths=document.getElementById("nextBattleStrengths");
+    const risks=document.getElementById("nextBattleRisks");
+    const advice=document.getElementById("nextBattleAdvice");
+    if(!label||!strengths||!risks||!advice)return;
+    if(!target||!selectedSquad.length){
+      label.textContent="Select your squad to see its readiness.";
+      strengths.textContent="";
+      risks.textContent="";
+      advice.textContent="";
+      return;
+    }
+    const team=selectedSquad;
+    const enemyTypes=[...new Set(target.types)];
+    const ownTypes=team.map(getBattleType);
+    const ownRoles=team.map(getRole);
+    const counters=enemyTypes.filter(type=>ownTypes.some(own=>battleTypeBeats[own]===type));
+    const vulnerable=team.filter(monster=>enemyTypes.some(enemy=>battleTypeBeats[enemy]===getBattleType(monster)));
+    const avg=Math.round(team.reduce((sum,monster)=>sum+monster.level,0)/team.length);
+    const gap=avg-target.level;
+    const leadCounter=battleTypeBeats[getBattleType(team[0])]===target.types[0];
+    const coverage=counters.length+"/"+enemyTypes.length;
+    const typeCount=new Set(ownTypes).size;
+    const roleCount=new Set(ownRoles).size;
+    const underlevelled=team.filter(monster=>monster.level<target.level).length;
+    const full=team.length===MAX_SQUAD_SIZE;
+    const ready=gap>=0&&counters.length===enemyTypes.length&&(!target.rival||full);
+    label.textContent=ready?"Readiness: Well matched":gap>=-5&&counters.length?"Readiness: Mixed matchup":"Readiness: Needs preparation";
+    strengths.textContent="Strengths: "+coverage+" enemy elements covered by direct counters; "+
+      typeCount+" allied elements and "+roleCount+" battle roles."+
+      (leadCounter?" Your lead counters the opening enemy.":"");
+    const warnings=[];
+    if(gap<0)warnings.push("average level "+Math.abs(gap)+" below opponent");
+    if(underlevelled)warnings.push(underlevelled+" squad member"+(underlevelled===1?"":"s")+" below opponent level");
+    if(vulnerable.length)warnings.push(vulnerable.length+" member"+(vulnerable.length===1?" is":"s are")+" elementally vulnerable");
+    if(counters.length<enemyTypes.length)warnings.push("missing counters for "+(enemyTypes.length-counters.length)+" enemy element"+(enemyTypes.length-counters.length===1?"":"s"));
+    if(target.rival&&!full)warnings.push("rival fights favour a full three-member squad");
+    risks.textContent="Risks: "+(warnings.join("; ")||"No obvious level or elemental disadvantage detected.")+".";
+    const suggestions=[];
+    if(target.rival&&!full)suggestions.push("Add available members");
+    if(counters.length<enemyTypes.length)suggestions.push("try Counter next opponent");
+    if(gap<0)suggestions.push("train your squad before battling");
+    if(!leadCounter&&counters.includes(target.types[0]))suggestions.push("move an opening counter into the first slot");
+    advice.textContent="Suggestion: "+(suggestions.length?suggestions.join("; "):"Your squad looks promising. Consider enemy moves and stats before starting.")+".";
+  }
   function renderNextBattleBriefing(){
     const panel=document.getElementById("nextBattleBriefing");
     if(!panel)return;
@@ -3934,6 +3980,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const rewards=document.getElementById("nextBattleRewards");
     if(!opponent||!difficulty||!rewards)return;
     if(pendingWildEncounter||championshipSelected||towerSelected||selectedRegion!==null){
+      renderBattleAssessment(null);
       panel.hidden=true;
       return;
     }
@@ -3943,6 +3990,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const stageNumber=cleared>=400?400:cleared+1;
     const stage=rival?rivalStage(stageNumber):standardStage(stageNumber);
     const opponentTypes=rival?stage.types:[stage.type];
+    renderBattleAssessment({rival,level:stage.level,types:opponentTypes});
     const typeNames=opponentTypes.map(type=>battleTypeNames[type]||type);
     opponent.textContent=(rival?"Rival Trainer ":"Standard Battle ")+stageNumber+"/400"+
       (cleared>=400?" • Replay / practice":"")+" • Opponent level "+stage.level+
