@@ -413,8 +413,9 @@ document.addEventListener("DOMContentLoaded", async () => {
    function applyAccessibilitySettings(){
      const root=document.documentElement || document.body;
      if(!root?.classList || !textSizeSelect || !reduceMotionCheckbox)return;
-     root.classList.toggle("scanborn-large-text",textSizeSelect.value==="large");
-     root.classList.toggle("scanborn-reduced-motion",reduceMotionCheckbox.checked);
+     for(const [name,enabled] of [["scanborn-large-text",textSizeSelect.value==="large"],["scanborn-reduced-motion",reduceMotionCheckbox.checked]]){
+       if(enabled)root.classList.add(name);else root.classList.remove(name);
+     }
    }
    try{
      textSizeSelect.value=gameStorage.getItem("scanbornTextSize")==="large"?"large":"normal";
