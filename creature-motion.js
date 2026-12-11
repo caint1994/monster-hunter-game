@@ -612,10 +612,10 @@
   function mount(art, meta = {}) {
     if (!art || typeof art.appendChild !== "function" || !art.classList || !supportsCanvas()) return null;
     // iOS WebKit can silently discard canvas backing stores while scrolling
-    // a collection. Keep native image rendering for non-battle game cards.
+    // a collection or battle. Keep native image rendering on iOS in every view.
     const ios = /iPad|iPhone|iPod/.test(global.navigator?.userAgent || "") ||
       (global.navigator?.platform === "MacIntel" && global.navigator?.maxTouchPoints > 1);
-    if (ios && meta.battle === false) {
+    if (ios) {
       art.classList.add("motion-native-idle");
       return null;
     }
