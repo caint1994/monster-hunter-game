@@ -4505,6 +4505,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     return {ready:ready.length,next:next?{target:next[0],coins:next[1],remaining:next[0]-discoveries}:null};
   }
   // Reward indicators are derived from existing claim state; they never write saves.
+  function monsterQuestRewardNotificationCount(monster){
+    if(!missionsWritable || !economyWritable || !monster)return 0;
+    return monsterQuestTasks(monster).filter(([id,,progress,target])=>
+      progress>=target&&!missionState.achievements.includes("monsterQuest:"+monster.barcode+":"+id)
+    ).length;
+  }
   function expeditionRewardNotificationCount(){
     const active=expeditionActive();
     if(!active || !inventoryWritable || !expansionWritable)return 0;
@@ -4540,14 +4546,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     const rival=rivalMilestones.filter(({number,kind})=>kind!=="title"&&kind!=="outfit"&&number<=rivalCleared()&&!rivalMilestoneClaimed(number)).length;
     // The gift notice does not contain an authoritative gift count. Show a dot, never a guessed number.
     const notice=document.getElementById("giftNotice");
-    return {missions:lifetime+daily,standard,rival,expeditions:expeditionRewardNotificationCount(),gifts:Boolean(notice&&!notice.hidden)};
+    const quests=collection.reduce((sum,monster)=>sum+monsterQuestRewardNotificationCount(monster),0);
+    return {missions:lifetime+daily,standard,rival,quests,expeditions:expeditionRewardNotificationCount(),gifts:Boolean(notice&&!notice.hidden)};
   }
-  function markClaimableReward(button,ready){
+  function markClaimableReward(button,ready,count=1){
     if(!button || !ready || !button.classList || typeof button.append!=="function")return;
     button.classList.add("has-reward-notification");
     const badge=document.createElement("span");
     badge.className="reward-notification-badge";
-    badge.textContent="1";
+    badge.textContent=count>99?"99+":String(count);
     badge.setAttribute("aria-hidden","true");
     button.append(badge);
   }
@@ -4557,6 +4564,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     const targets=[
       ["#homeMissionRewardsButton",counts.missions],
       ["#homeDailyMissionsButton",counts.missions],
+      ['[data-section="collectionSection"]',counts.quests],
+      ['.home-actions button[onclick*="collectionSection"]',counts.quests],
       ['.home-actions button[onclick*="missionsSection"]',counts.missions],
       ['[data-section="missionsSection"]',counts.missions],
       ['#missionsFilters [data-missions-filter="ready"]',counts.missions],
@@ -5316,6 +5325,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       viewButton.type = "button";
       viewButton.textContent = "View details";
       viewButton.onclick = () => showMonsterDetails(monster);
+      const readyQuests=typeof monsterQuestRewardNotificationCount==="function"?monsterQuestRewardNotificationCount(monster):0;
+      if(readyQuests && typeof markClaimableReward==="function")markClaimableReward(viewButton,true,readyQuests);
       const reserveButton = document.createElement("button");
       reserveButton.type = "button";
       reserveButton.className = "secondary";
@@ -5337,6 +5348,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       extras.className = "collection-card-extras";
       const summary = document.createElement("summary");
       summary.textContent = "Traits & progression";
+      if(readyQuests && typeof markClaimableReward==="function")markClaimableReward(summary,true,readyQuests);
       const bond = document.createElement("small");
       bond.textContent = "Bond: " + bondRank(monster);
       const showcaseButton = document.createElement("button");
@@ -5355,6 +5367,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
 
     saveCollection();
+    if(typeof applyRewardNotificationBadges==="function")applyRewardNotificationBadges();
   }
 
   const evolutionQueue=[];
