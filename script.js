@@ -6559,7 +6559,8 @@ function playNativeCreatureState(art,state,delay=0){
   if(!art?.classList?.contains?.("motion-native-idle"))return false;
   if(state==="idle"){resetNativeCreatureState(art);return true;}
   if(nativeCreatureStates.get(art)?.terminal)return true;
-  if(!["guard","heal","victory","defeat"].includes(state)){
+  const emberfang=art.dataset.motionCreature==="Emberfang";
+  if(!["guard","heal","victory","defeat"].includes(state)&&!(emberfang&&["attack","special","hit"].includes(state))){
     // A new strike can replace an obsolete brace/lift, but never a result pose.
     resetNativeCreatureState(art);return false;
   }
@@ -6572,6 +6573,11 @@ function playNativeCreatureState(art,state,delay=0){
   const direction=art.dataset.battleSide==="enemy"?-1:1;
   const neutral={transform:"translateY(0) scale(1) rotate(0deg)",opacity:1};
   const clips={
+    ...(emberfang ? {
+      attack:{duration:440,frames:[neutral,{transform:"translateX("+(-direction*5)+"px) translateY(3px) scale(.96,1.04)",opacity:1,offset:.24},{transform:"translateX("+(direction*16)+"px) translateY(-7px) scale(1.08,.96)",opacity:1,offset:.62},neutral]},
+      special:{duration:620,frames:[neutral,{transform:"translateX("+(-direction*6)+"px) scale(.95,1.05)",opacity:1,offset:.22},{transform:"translateX("+(direction*20)+"px) translateY(-10px) scale(1.1,.95)",opacity:1,offset:.69},neutral]},
+      hit:{duration:340,frames:[neutral,{transform:"translateX("+(-direction*12)+"px) translateY(5px) scale(.94,.92)",opacity:.83,offset:.35},{transform:"translateX("+(direction*3)+"px) scale(1.02,1.02)",opacity:1,offset:.68},neutral]}
+    } : {}),
     guard:{duration:460,frames:[neutral,{transform:"translateY(6px) scale(1.07,.86)",opacity:1,offset:.28},{transform:"translateY(6px) scale(1.07,.86)",opacity:1,offset:.72},neutral]},
     heal:{duration:520,frames:[neutral,{transform:"translateY(-8px) scale(1.04,1.06)",opacity:1,offset:.5},neutral]},
     victory:{duration:680,frames:[neutral,{transform:"translateY(-13px) scale(1.03) rotate("+(-direction*4)+"deg)",opacity:1,offset:.3},{...neutral,offset:.52},{transform:"translateY(-7px) scale(1.02) rotate("+(direction*3)+"deg)",opacity:1,offset:.75},neutral]},
