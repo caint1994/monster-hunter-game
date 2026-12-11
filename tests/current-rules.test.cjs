@@ -270,44 +270,24 @@ test("V132 rare discovery tiers match intended frequencies",()=>{
  console.log("V132 RARE DISCOVERY COUNTS "+JSON.stringify(counts));
 });
 
-test("premium wardrobe starts locked and previews never grant ownership",()=>{
- function node(){return {children:[],style:{},append(...x){this.children.push(...x);},replaceChildren(...x){this.children=x;}};}
- const profile={appearance:{outfit:"#123456"}},collection=[{name:"Ember",element:"Fire",barcode:"123",attack:25,defence:15}];
- const snapshot=JSON.stringify({profile,collection});
- const c=vm.createContext({document:{createElement:node},collection,expansion:{profile},ordinaryFamilies:[],hunterAppearance:x=>({...x}),hunterAvatar:node,createArtwork:node,animateHunter:()=>{}});
+test("premium shop is unavailable while monetisation is disabled",()=>{
+ assert.doesNotMatch(source,/function renderCosmeticShopPreview\s*\(/);
+ assert.doesNotMatch(source,/cosmeticShopSection|COSMETIC SHOP/);
+ const c=vm.createContext({});
  vm.runInContext(fn("premiumEntitlements","function renderHunterProfile"),c);
- const root=node();c.renderCosmeticShopPreview(root);
- const shop=root.children[0],wardrobe=shop.children[2],tabs=shop.children[3],preview=shop.children[4],products=shop.children[5];
- assert.equal(wardrobe.children[1].textContent,"0 owned • 27 locked");
- for(const [index,tab] of tabs.children.entries()){
-   tab.onclick();assert.equal(products.children.length,[15,12,4,9,4][index]);
-   for(const card of products.children){assert.equal(card.children[2].disabled,true);assert.match(card.children[2].textContent,/LOCKED/);}
- }
- tabs.children[1].onclick();products.children[0].children[3].onclick();assert.equal(preview.hidden,false);
- preview.children.at(-1).onclick();assert.equal(preview.hidden,true);
- tabs.children[0].onclick();products.children[0].children[3].onclick();
- assert.equal(preview.hidden,false);assert.equal(JSON.stringify({profile,collection}),snapshot);
- assert.equal(wardrobe.children[1].textContent,"0 owned • 27 locked");
- tabs.children[3].onclick();
- for (const [index, name] of ["Trail Goggles", "Comms Earpiece", "Utility Satchel"].entries()) {
-   const product = products.children[6 + index];
-   assert.equal(product.children[0].textContent, name);
-   product.children[3].onclick();
-   assert.equal(preview.children[0].textContent, name + " • Preview");
-   assert.equal(JSON.stringify({profile,collection}), snapshot);
- }
+ for(const id of ["hunter-cap","fire-aurora","urban-outfit"])assert.equal(c.ownsPremiumCosmetic(id),false);
 });
 
 test("premium entitlement checks fail closed even with forged save data",()=>{
  const c=vm.createContext({expansion:{profile:{premiumEntitlements:["hunter-cap","fire-aurora"]}},localStorage:{getItem:()=>JSON.stringify(["hunter-cap"])}});
- vm.runInContext(fn("premiumEntitlements","function renderCosmeticShopPreview"),c);
+ vm.runInContext(fn("premiumEntitlements","function renderHunterProfile"),c);
  for(const id of ["hunter-cap","fire-aurora","unknown",null,{},undefined])assert.equal(c.ownsPremiumCosmetic(id),false);
  assert.equal(c.premiumEntitlements().length,0);assert.equal(Object.isFrozen(c.premiumEntitlements()),true);
 });
 
 test("premium selection requires ownership, correct slot and matching monster element",()=>{
  const c=vm.createContext({ownsPremiumCosmetic:id=>["hunter-cap","urban-outfit","fire-aurora","water-solar"].includes(id)});
- vm.runInContext(fn("premiumCosmeticSlot","function renderCosmeticShopPreview"),c);
+ vm.runInContext(fn("premiumCosmeticSlot","function renderHunterProfile"),c);
  const original=Object.freeze({attack:99,"hunter-cap":"hunter-cap"});
  assert.equal(c.selectPremiumCosmetic(original,"hair","silver-hair"),null);
  assert.equal(c.selectPremiumCosmetic(original,"outfit","hunter-cap"),null);
@@ -324,7 +304,7 @@ test("premium appearance persistence revalidates ownership and handles corrupt s
  let raw=null,fail=false;
  const collection=[{barcode:"123",element:"Fire",attack:25},{barcode:"456",element:"Water",attack:30}];
  const c=vm.createContext({collection,hunterSelection:{},monsterSelections:new Map(),ownsPremiumCosmetic:id=>["hunter-cap","fire-aurora"].includes(id),gameStorage:{getItem:()=>raw,setItem(k,v){if(fail)throw Error("quota");raw=v;}}});
- vm.runInContext('const premiumSelectionKey="monsterHunterPremiumSelections";'+fn("loadPremiumSelections","function premiumEntitlements")+fn("premiumCosmeticSlot","function renderCosmeticShopPreview"),c);
+ vm.runInContext('const premiumSelectionKey="monsterHunterPremiumSelections";'+fn("loadPremiumSelections","function premiumEntitlements")+fn("premiumCosmeticSlot","function renderHunterProfile"),c);
  const selections=new Map([["123",{monsterSkin:"fire-aurora"}],["456",{monsterSkin:"fire-aurora"}],["missing",{monsterSkin:"fire-aurora"}]]);
  assert.equal(c.persistPremiumSelections({"hunter-cap":"hunter-cap",outfit:"celestial-outfit",attack:999},selections),true);
  c.loadPremiumSelections();assert.equal(c.hunterSelection["hunter-cap"],"hunter-cap");assert.equal(c.hunterSelection.outfit,undefined);assert.equal(c.hunterSelection.attack,undefined);
@@ -335,4 +315,20 @@ test("premium appearance persistence revalidates ownership and handles corrupt s
 
 test("normal barcode rewards never grant premium or legacy skins",()=>{
  for(let i=0;i<50000;i++){const r=ctx.rewardForBarcode(barcode(i));assert.notEqual(r.kind,"skin");assert.notEqual(r.kind,"premium");}
+});
+
+test("arena milestone rewards are gated, saved once and retryable after failed saves",()=>{
+ let fail=false;
+ const c=vm.createContext({expansion:{claims:{},standardCleared:400},collection:[],donatedMonsters:[],ordinaryFamilies:[{id:"fire"}],itemCatalog:{xp_charged:{xp:100},xp_refined:{xp:300},xp_superior:{xp:750}},expansionWritable:true,collectionWritable:true,rewardHash:()=>0,updateMonsterForm:()=>{},rememberBestiaryProgress:()=>{},saveCollection:()=>!fail});
+ c.standardCleared=()=>c.expansion.standardCleared;
+ c.barcodeClaimed=code=>!!c.expansion.claims[code]||[...c.collection,...c.donatedMonsters].some(m=>m.barcode===code);
+ c.saveExpansion=next=>{if(fail)return false;c.expansion=next;return true;};
+ const start=source.indexOf("const arenaMilestones="),end=source.indexOf("function renderArenaMilestones",start);
+ assert.ok(start>=0&&end>start);vm.runInContext(source.slice(start,end),c);
+ c.expansion.standardCleared=9;assert.equal(c.claimArenaMilestone(10),false);
+ c.expansion.standardCleared=400;fail=true;assert.equal(c.claimArenaMilestone(10),false);assert.equal(c.arenaMilestoneClaimed(10),false);
+ fail=false;
+ for(const n of [10,25,50,75,100,150,200,300,400]){assert.equal(c.claimArenaMilestone(n),true);assert.equal(c.arenaMilestoneClaimed(n),true);assert.equal(c.claimArenaMilestone(n),false);}
+ assert.equal(c.donatedMonsters.length,3);assert.equal(c.collection.length,4);assert.equal(Object.keys(c.expansion.claims).length,2);
+ assert.equal(c.arenaMilestoneClaimed(250),true);assert.equal(c.arenaMilestoneClaimed(350),true);
 });
