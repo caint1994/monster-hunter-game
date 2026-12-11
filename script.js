@@ -3050,6 +3050,11 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function createArtwork(monster, large = false, battle = false) {
     const art = createStaticArtwork(monster, large, battle);
+    // Emberfang's rig is opt-in and swaps in only after all PNG layers load.
+    // Every other form retains the current motion engine, including iOS fallbacks.
+    if (monster.name === "Emberfang") {
+      try { window.EmberfangRig?.mount(art); } catch { /* Keep original image. */ }
+    }
     // Animation is presentation only: the original artwork stays available if
     // motion is disabled, the image cannot load, or Canvas is unsupported.
     try {
@@ -6467,9 +6472,11 @@ function battleEffect(side, amount, kind = "hit", typed=false) {
     if (!animated) {
       playCreatureState(attacker,typed?"special":"attack");
       playCreatureState(container,"hit");
+      // The rig has its own lunge/recoil. Don't apply another wrapper transform.
+      const rigged=window.EmberfangRig?.active(actor)||window.EmberfangRig?.active(art);
       const direction=side==="enemy"?1:-1;
-      animateBattleNode(actor,[{transform:"translate(0,0) scale(1)"},{transform:"translate("+(-direction*5)+"px,3px) scale(.96,1.02)",offset:.18},{transform:"translate("+(direction*22)+"px,-7px) scale(1.09,1.04) rotate("+direction*3+"deg)",offset:.43},{transform:"translate(0,0) scale(1)"}],{duration:420,easing:"ease-in-out"},"lunge");
-      animateBattleNode(art?.firstElementChild,[{translate:"0 0"},{translate:(direction*7)+"px -2px",offset:.25},{translate:(-direction*3)+"px 1px",offset:.55},{translate:"0 0"}],{duration:350,easing:"ease-out"},"impact");
+      if(!window.EmberfangRig?.active(actor))animateBattleNode(actor,[{transform:"translate(0,0) scale(1)"},{transform:"translate("+(-direction*5)+"px,3px) scale(.96,1.02)",offset:.18},{transform:"translate("+(direction*22)+"px,-7px) scale(1.09,1.04) rotate("+direction*3+"deg)",offset:.43},{transform:"translate(0,0) scale(1)"}],{duration:420,easing:"ease-in-out"},"lunge");
+      if(!window.EmberfangRig?.active(art))animateBattleNode(art?.firstElementChild,[{translate:"0 0"},{translate:(direction*7)+"px -2px",offset:.25},{translate:(-direction*3)+"px 1px",offset:.55},{translate:"0 0"}],{duration:350,easing:"ease-out"},"impact");
     }
   } else {
     playCreatureState(container, kind === "guard" ? "guard" : kind === "heal" ? "heal" : "hit");
@@ -6645,6 +6652,8 @@ function mountCreatureAnimation(container,monster,art){
 }
 function playCreatureState(container,state){
   const art=container?.querySelector(".creature-artwork");
+  try { if (art && window.EmberfangRig?.play(art,state)) return; }
+  catch { /* Other animation systems remain available. */ }
   if (typeof window !== "undefined" && window.ScanbornMotion) {
     try { if (art && window.ScanbornMotion.play(art,state)) return; }
     catch { /* Optional animation never changes combat state. */ }
