@@ -26,6 +26,7 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
   const scanners = [];
   const shares = [];
   const elements = new Map();
+  const battleTimers = [];
 
   class Element {
     constructor(id = "") {
@@ -55,8 +56,10 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
       for (const callback of this.listeners.click || []) {
         await callback();
       }
+      if (!options.manualBattleClock) while (battleTimers.length) battleTimers.shift()();
     }
     setAttribute(name, value) { this[name] = String(value); }
+    removeAttribute(name) { delete this[name]; }
     append(...children) { this.children.push(...children); }
     prepend(...children) { this.children.unshift(...children); }
     insertBefore(child, reference) { this.children.splice(this.children.indexOf(reference), 0, child); }
@@ -149,7 +152,7 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
     alert: message => messages.push(String(message)),
     confirm: options.confirm ?? (() => true),
     console: { error() {}, warn() {}, log() {}, debug() {} },
-    setTimeout() {}
+    setTimeout(callback, delay) { if (delay === 950) battleTimers.push(callback); }
   };
 
   const simulationScript=simulationOpponent?script.replace("function generateBattleOpponent(playerMonster) {","function generateBattleOpponent(playerMonster) { {const controlledOpponent={...simulationOpponent,barcode:playerMonster.barcode};updateMonsterForm(controlledOpponent);return controlledOpponent;}"):script;
@@ -168,7 +171,7 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
   };
   return {
     el, doc, browserWindow, localStorage, storage, writes,
-    messages, scanners, shares, restore
+    messages, scanners, shares, restore, advanceBattle: () => battleTimers.shift()?.()
   };
 }
 
@@ -2194,7 +2197,7 @@ test("V100 sprite frame offsets and strip positions are deterministic",()=>{cons
 
  test("V115 higher speed wins initiative and ties favour player",()=>{const start=script.indexOf("function enemyHasInitiative("),end=script.indexOf("function resolveOffensiveTurn(",start);const ctx=vm.createContext({monsterStats:m=>m});vm.runInContext(script.slice(start,end),ctx);assert.equal(ctx.enemyHasInitiative({speed:20},{speed:30}),true);assert.equal(ctx.enemyHasInitiative({speed:30},{speed:30}),false);assert.equal(ctx.enemyHasInitiative({speed:40},{speed:30}),false);});
 
- test("V115 faster enemy acts once before a standard attack",async()=>{const app=createGame(undefined,"",()=>0.6);await startGame(app);await app.el("attackButton").click();assert.match(app.el("battleLog").textContent,/Enemy acts first \(Speed\)/);assert.equal(app.el("enemySignalText").textContent,"45 / 100");assert.equal(app.el("playerSignalText").textContent,"40 / 100");assert.equal(app.el("battleTurnText").textContent,"TURN 2");});
+ test("V115 faster enemy acts once before a standard attack",async()=>{const app=createGame(undefined,"",()=>0.6);await startGame(app);await app.el("attackButton").click();assert.match(app.el("battleLog").textContent,/acts first \(Speed\)/);assert.equal(app.el("enemySignalText").textContent,"45 / 100");assert.equal(app.el("playerSignalText").textContent,"40 / 100");assert.equal(app.el("battleTurnText").textContent,"TURN 2");});
 
  test("V116 elemental cycle has double damage, half resistance and neutral matchups",()=>{const start=script.indexOf("function elementMultiplier("),end=script.indexOf("function getMoveDamage(",start);const p=script.indexOf("const battleTypeBeats"),q=script.indexOf("});",p)+3;const ctx=vm.createContext({getBattleType:x=>x});vm.runInContext(script.slice(p,q)+";this.cycle=battleTypeBeats;"+script.slice(start,end),ctx);for(const [a,b] of Object.entries(ctx.cycle)){assert.equal(ctx.elementMultiplier(a,b),2);assert.equal(ctx.elementMultiplier(b,a),.5);assert.equal(ctx.elementMultiplier(a,a),1);for(const c of Object.keys(ctx.cycle))if(c!==b&&ctx.cycle[c]!==a)assert.equal(ctx.elementMultiplier(a,c),1);}});
 
@@ -2567,3 +2570,14 @@ test("V133.1 expedition routes preserve legacy indices and enforce eligibility a
  const ready=activeCard().children[4];assert.equal(ready.disabled,false);
  ready.onclick();ready.onclick();assert.equal(ctx.inventory.crystal,5);assert.equal(ctx.expeditionActive(),null);
 });
+
+ test("paced battle separates actions and unlocks after both timers", async () => {
+  const app=createGame(undefined,"",null,null,null,null,null,null,null,{manualBattleClock:true});
+  await startGame(app);
+  await app.el("attackButton").click();
+  assert.equal(app.el("battleArena")["aria-busy"],"true");
+  assert.equal(app.el("attackButton").disabled,true);
+  app.advanceBattle();
+  app.advanceBattle();
+  assert.equal(app.el("battleArena")["aria-busy"],undefined);
+ });
