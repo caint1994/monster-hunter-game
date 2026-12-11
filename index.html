@@ -464,6 +464,13 @@
     <button id="battleSetupBack" class="secondary battle-setup-back" type="button" hidden>‹ Battle modes</button>
     <section id="battleModePicker" aria-labelledby="battleModeHeading">
       <h3 id="battleModeHeading" tabindex="-1">Choose a battle</h3>
+      <section class="inventory-card" aria-labelledby="battleJourneyHeading" style="margin:12px 0">
+        <h4 id="battleJourneyHeading">Your arena progress</h4>
+        <p id="standardJourneyText">Standard Arena progress loading…</p>
+        <progress id="standardJourneyBar" value="0" max="400" aria-label="Standard Arena battles cleared" style="width:100%"></progress>
+        <p id="rivalJourneyText">Rival Trainer progress loading…</p>
+        <progress id="rivalJourneyBar" value="0" max="400" aria-label="Rival Trainers defeated" style="width:100%"></progress>
+      </section>
       <div class="battle-mode-grid">
         <button id="liveSeekerArenaButton" class="battle-mode-card" type="button" aria-describedby="liveSeekerArenaStatus" onclick="document.getElementById('liveSeekerLobby').showModal()">
           <strong>Live Seeker Arena</strong><span id="liveSeekerArenaStatus">Online PvP · Balanced &amp; Unlimited</span>
