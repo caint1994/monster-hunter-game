@@ -2675,6 +2675,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   function renderXPCapsulePicker(id=null, preferredBarcode=null) {
     const eligible=()=>id?availableXPCapsules().filter(r=>r.extractedEssence===id&&r.capsuleXP===itemCatalog[id].xp):legacyCapsules();
     const chooser = document.getElementById("trainingTarget");
+    chooser.classList.remove("smart-essence-chooser");
     const recipients = xpCapsuleRecipients();
     const quantities = new Map();
     for (const {capsuleXP} of eligible()) {
@@ -2795,6 +2796,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function renderTrainingTargets(id="training", preferredBarcode=null) {
     const chooser=document.getElementById("trainingTarget");
+    chooser.classList.remove("smart-essence-chooser");
     chooser.replaceChildren();
     chooser.hidden=false;
     const item=itemCatalog[id];
@@ -3518,7 +3520,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     heading.textContent="EXP Training Assistant";
     const progress=document.createElement("p");
     progress.className="smart-essence-level";
-    progress.textContent=(monster.nickname||monster.name)+" · Level "+monster.level+" → "+(monster.level+1);
+    progress.textContent=(monster.nickname||monster.name)+" · Level "+monster.level+" → "+estimateEssenceUse(monster,plan.total).level;
     const summary=document.createElement("div");
     summary.className="smart-essence-summary";
     for(const [label,value] of [["EXP needed",plan.needed],["EXP supplied",plan.total],
@@ -3571,6 +3573,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       Object.assign(inventory,nextInventory);
       Object.assign(monster,after);
       chooser.hidden=true;
+      chooser.classList.remove("smart-essence-chooser");
       finishMonsterXP(before,monster);
       renderInventory();
       inventoryStatus.textContent=(monster.nickname||monster.name)+" received "+applied+" EXP from "+fresh.count+" item(s).";
