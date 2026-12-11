@@ -2217,3 +2217,10 @@ html {
 .home-reward-row span{font-size:13px;line-height:1.45;min-width:0;overflow-wrap:anywhere;}
 .home-reward-row button,.home-reward-row .home-reward-link{display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin:0;padding:9px 12px;border-radius:10px;background:#17677e;border:1px solid #67e8f9;color:#f1fcff;text-align:center;text-decoration:none;font-size:13px;font-weight:bold;}
 @media(max-width:410px){.home-reward-row{grid-template-columns:minmax(0,1fr)}.home-reward-row button,.home-reward-row .home-reward-link{width:100%;}}
+
+/* Saved squad presets: readable controls without horizontal scrolling. */
+#squadPresetActions{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px;}
+.squad-preset-slot{display:flex;flex-direction:column;gap:7px;min-width:0;padding:12px;border:1px solid #344b63;border-radius:12px;background:#102039;}
+.squad-preset-slot strong{font-size:14px;line-height:1.5;overflow-wrap:anywhere;}
+.squad-preset-slot button{width:100%;min-height:44px;margin:0;white-space:normal;}
+.squad-preset-slot button:last-child{background:#334155;}
