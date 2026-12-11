@@ -494,6 +494,31 @@ document.addEventListener("DOMContentLoaded", async () => {
   const primarySections = ["homeSection", "collectionSection", "scannerSection", "battleSection", "moreSection"];
   let currentSection;
   let firstHuntCamera = false;
+  function renderNewSeekerGuide(){
+    const guide=document.getElementById("newSeekerGuide");
+    if(!guide)return;
+    let dismissed=false;
+    try{dismissed=gameStorage.getItem("scanbornBeginnerTipsHidden")==="yes";}catch(error){}
+    const hasMonster=activeMonsters().length>0;
+    const hasWon=Number(missionState.lifetimeWins||0)>0;
+    guide.hidden=testMode||dismissed||hasWon;
+    if(guide.hidden)return;
+    const help=document.getElementById("newSeekerHelp");
+    const next=document.getElementById("newSeekerNext");
+    help.textContent=!hasMonster?"Step 1: Scan any barcode or use your starter barcode to discover a Scanborn.":
+      "Your Scanborn is ready. Open Monsters to inspect it, then try your first battle.";
+    next.textContent=hasMonster?"View my Scanborn":"Start scanning";
+    next.onclick=()=>window.showSection(hasMonster?"collectionSection":"scannerSection");
+    document.getElementById("newSeekerScan").textContent=(hasMonster?"✓ ":"○ ")+"Discover a Scanborn by scanning a barcode.";
+    document.getElementById("newSeekerCollection").textContent=(hasMonster?"Next: ":"○ ")+"Open Monsters to see your collection.";
+    document.getElementById("newSeekerBattle").textContent="○ Win your first battle to earn EXP.";
+    document.getElementById("newSeekerTrain").textContent="○ Use EXP items from a monster profile when you find them.";
+  }
+  const dismissBeginnerTips=document.getElementById("newSeekerDismiss");
+  if(dismissBeginnerTips)dismissBeginnerTips.onclick=()=>{
+    document.getElementById("newSeekerGuide").hidden=true;
+    try{gameStorage.setItem("scanbornBeginnerTipsHidden","yes");}catch(error){}
+  };
   window.openMonsterReserve = function() {
     window.showSection("collectionSection");
     showReserveTab(true);
@@ -506,6 +531,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     if (sectionId === "homeSection") {
       renderHunterIdentity(document.getElementById("homeSection"), "homeHunterIdentity");
+      renderNewSeekerGuide();
       document.getElementById("firstHuntBattle").hidden = testMode ||
         Boolean(expansion.firstHuntDismissed || missionState.lifetimeWins || !firstBattleMonster());
     }
