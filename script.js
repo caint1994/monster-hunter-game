@@ -6249,6 +6249,14 @@ function battleExperience(enemy, player, battle, boss=false) {
   const mode=battle.towerFloor?1.45:battle.championship?1.5:battle.regionIndex!==null?1.35:battle.rivalSquad?1.2:battle.secretCode?1.5:1;
   return Math.max(1,Math.round((22+level*5)*rarity*relative*species*mode*(boss?1.5:1)));
 }
+function battleEXPReason(battle){
+  if(battle.towerFloor)return "Tower challenge bonus";
+  if(battle.championship)return "Championship bonus";
+  if(battle.regionIndex!=null)return "Regional challenge bonus";
+  if(battle.rivalSquad)return "Rival trainer team bonus";
+  if(battle.secretCode)return "Secret encounter bonus";
+  return "Standard battle EXP";
+}
 function battleCoinReward(battle){
   if(battle.towerFloor)return 50+Math.min(battle.towerFloor,100)*5;
   if(battle.championship)return 150;
@@ -6350,6 +6358,26 @@ function finishBattle(won, message) {
         rewardXP?.entries?.length?rewardXP.entries.map(entry=>entry.name+": +"+entry.amount+" EXP"):
         ["EXP: No additional EXP (MAX LEVEL or no eligible recipient)."];
       for(const line of xpLines){const item=document.createElement("p");item.textContent=line;xpSummary.append(item);}
+      if(rewardXP?.saved!==false&&rewardXP?.entries?.length){
+        const total=rewardXP.entries.reduce((sum,entry)=>sum+entry.amount,0);
+        const totalLine=document.createElement("strong");
+        totalLine.textContent="Total EXP awarded: +"+total;
+        xpSummary.append(totalLine);
+        for(const entry of rewardXP.entries){
+          if(!Number.isFinite(entry.base)||!Number.isFinite(entry.boosted))continue;
+          const detail=document.createElement("p");
+          const bonus=Math.max(0,entry.boosted-entry.base);
+          detail.textContent=entry.name+": "+entry.base+" battle EXP"+
+            (bonus?" +"+bonus+" training bonus":"")+
+            (entry.levelAfter>entry.levelBefore?" · Level "+entry.levelBefore+" → "+entry.levelAfter:"")+
+            (entry.amount<entry.boosted?" · capped at Level 100":"");
+          xpSummary.append(detail);
+        }
+      }
+      const reason=document.createElement("p");
+      reason.textContent="EXP calculation: "+battleEXPReason(currentBattle)+
+        ". Opponent level, rarity, combat stats and your Scanborn's level affect the award.";
+      xpSummary.append(reason);
       coinSummary.textContent=paid?"Honour Coins: +"+coins+" HC":"Honour Coins: Reward could not be saved.";
       const milestoneUnlocked=message.match(/Milestone reward unlocked[^.]*\./g)||[];
       const unlockedEquipment=message.includes("Epic equipment unlocked!");
@@ -6963,10 +6991,10 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
       if(monster.level>=100)continue;
       const before={...monster};const boosted=Math.ceil(amount*(1+gearFor(monster,"relic")+geneBonus(monster,"Adaptive")));
       const applied=applyMonsterXP(monster,boosted);
-      xpResults.push({monster,before,applied});
+      xpResults.push({monster,before,applied,base:amount,boosted,levelBefore:before.level,levelAfter:monster.level});
     }
     const xpSaved=!xpResults.length||saveCollection();
-    currentBattle.rewardXP={saved:xpSaved, entries:xpSaved?xpResults.map(({monster,applied})=>({name:monster.nickname||monster.name,amount:applied})):[] ,maxLevel:!xpResults.length};
+    currentBattle.rewardXP={saved:xpSaved, entries:xpSaved?xpResults.map(({monster,applied,base,boosted,levelBefore,levelAfter})=>({name:monster.nickname||monster.name,amount:applied,base,boosted,levelBefore,levelAfter})):[] ,maxLevel:!xpResults.length};
     if(xpSaved)xpResults.forEach(({monster,before})=>finishMonsterXP(before,monster));else xpResults.forEach(({monster,before})=>Object.assign(monster,before));
     renderArenaMonster(playerBattleMonster, currentBattle.player);
 
