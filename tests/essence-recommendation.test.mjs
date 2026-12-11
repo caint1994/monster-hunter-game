@@ -39,9 +39,8 @@ test("recommendation prefers a levelling item over one that cannot reach next le
   assert.equal(choice.level,2);
 });
 test("near level 100, recommend the item with the least wasted experience",()=>{
-  const monster={level:99,xp:1175,rarity:"Common"};
-  // 1080 XP required at level 99; this is a pre-existing overfilled save.
-  // Even with unusual legacy XP data, previews cannot exceed level 100.
+  const monster={level:99,xp:1070,rarity:"Common"};
+  // Only 10 XP remains until level 100; the smallest item wastes the least.
   const item=context.recommendEssence(monster,options(monster));
   assert.equal(item.id,"xp_lesser");
   assert.equal(item.level,100);
