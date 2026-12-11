@@ -3396,6 +3396,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const button=document.createElement("button");
       const claimed=missionState.achievements.includes(key);
       button.textContent=claimed?"CLAIMED":count>=target?"CLAIM QUEST REWARD":"IN PROGRESS";
+      button.className="monster-quest-claim";
       button.disabled=claimed||count<target||!missionsWritable||!economyWritable;
       if(typeof markClaimableReward==="function")markClaimableReward(button,!button.disabled);
       button.addEventListener("click",()=>{
@@ -3677,7 +3678,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     chooser.scrollIntoView({block:"start",behavior:"auto"});
   }
 
-  function showMonsterDetails(monster) {
+  function showMonsterDetails(monster, focusClaimableQuest = false) {
     updateMonsterForm(monster);
     const profile = document.getElementById("collectionProfile");
     profile.hidden = false;
@@ -3822,7 +3823,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     const comparison = duplicateMonsterComparison(monster);
     if (comparison) profile.insertBefore(comparison, statPanel);
     profile.insertBefore(monsterReserveControls(monster), statPanel);
-    profile.scrollIntoView({block:"start",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
+    const claimTarget=focusClaimableQuest && typeof profile.querySelector==="function"
+      ?profile.querySelector(".monster-quest-claim:not(:disabled)"):null;
+    if(claimTarget && typeof claimTarget.scrollIntoView==="function"){
+      claimTarget.scrollIntoView({block:"center",behavior:"auto"});
+      claimTarget.focus?.({preventScroll:true});
+    }else{
+      profile.scrollIntoView({block:"start",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
+    }
   }
 
   function describeSquadBonus(monsters) {
@@ -5228,6 +5236,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     renderShowcase();
     collectionCount.textContent = collection.length;
     collectionList.replaceChildren();
+    const claimAll=document.getElementById("collectionQuestRewardsButton");
+    if(claimAll){
+      const ready=collection.reduce((sum,monster)=>sum+(typeof monsterQuestRewardNotificationCount==="function"?monsterQuestRewardNotificationCount(monster):0),0);
+      claimAll.hidden=ready===0;
+      claimAll.textContent=ready+" monster quest reward"+(ready===1?"":"s")+" ready · View first";
+      claimAll.onclick=()=>{
+        const next=collection.find(monster=>monsterQuestRewardNotificationCount(monster)>0);
+        if(next)showMonsterDetails(next,true);
+      };
+    }
 
     document.getElementById("commonCount").textContent =
       collection.filter(m => m.rarity === "Common").length;
@@ -5324,7 +5342,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const viewButton = document.createElement("button");
       viewButton.type = "button";
       viewButton.textContent = "View details";
-      viewButton.onclick = () => showMonsterDetails(monster);
+      viewButton.onclick = () => showMonsterDetails(monster,typeof monsterQuestRewardNotificationCount==="function"&&monsterQuestRewardNotificationCount(monster)>0);
       const readyQuests=typeof monsterQuestRewardNotificationCount==="function"?monsterQuestRewardNotificationCount(monster):0;
       if(readyQuests && typeof markClaimableReward==="function")markClaimableReward(viewButton,true,readyQuests);
       const reserveButton = document.createElement("button");
