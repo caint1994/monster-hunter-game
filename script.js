@@ -4411,6 +4411,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       panel.scrollIntoView?.({block:"start",behavior:"auto"});
     }
   }
+  function discoveryMilestoneSummary(discoveries,claimed){
+    const thresholds=[[25,50],[100,150],[250,300],[500,600],[1000,1200]];
+    const ready=thresholds.filter(([count])=>discoveries>=count&&!claimed.includes("discover"+count));
+    const next=thresholds.find(([count])=>count>discoveries);
+    return {ready:ready.length,next:next?{target:next[0],coins:next[1],remaining:next[0]-discoveries}:null};
+  }
   function renderHomeRewardCentre(){
     const home=document.getElementById("homeRewardCentre");
     if(!home)return;
@@ -4427,6 +4433,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(status)status.textContent=standardReady+rivalReady?
       (standardReady+rivalReady)+" arena milestone reward"+(standardReady+rivalReady===1?" is":"s are")+" ready to claim.":
       "No unclaimed Arena milestones. Check missions and your gift inbox for more rewards.";
+    const discoveryNode=document.getElementById("homeDiscoveryMilestone");
+    if(discoveryNode){
+      const discovery=discoveryMilestoneSummary(uniqueDiscoveryCount(),missionState.achievements);
+      discoveryNode.textContent=(discovery.ready?discovery.ready+" discovery reward"+(discovery.ready===1?"":"s")+" ready to claim. ":"")+
+        (discovery.next?"Next discovery reward: "+discovery.next.target+" unique barcodes · "+
+          discovery.next.remaining+" to go · "+discovery.next.coins+" HC.":
+          "All lifetime discovery milestones reached.");
+    }
     const gifts=document.getElementById("homeGiftRewards");
     const notice=document.getElementById("giftNotice");
     const noticeLink=document.getElementById("giftNoticeLink");
