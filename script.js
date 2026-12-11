@@ -1974,6 +1974,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     ];
     for(const [id,label,count,target,reward,daily] of tasks) {
       const card=document.createElement("article");card.className="inventory-card";
+      if(/^discover(?:25|100|250|500|1000)$/.test(id))card.dataset.discoveryAchievement=id;
       const heading=document.createElement("strong");heading.textContent=(id.startsWith("week-")?"WEEKLY • ":daily?"DAILY • ":"ACHIEVEMENT • ")+label;
       const progress=document.createElement("progress");progress.max=target;progress.value=Math.min(count,target);progress.style.width="100%";
       const detail=document.createElement("p");detail.textContent=Math.min(count,target)+"/"+target+" • "+reward+" HC";
@@ -4441,6 +4442,14 @@ document.addEventListener("DOMContentLoaded", async () => {
           discovery.next.remaining+" to go · "+discovery.next.coins+" HC.":
           "All lifetime discovery milestones reached.");
     }
+    const missionButton=document.getElementById("homeMissionRewardsButton");
+    const pendingDiscovery=discoveryMilestoneSummary(uniqueDiscoveryCount(),missionState.achievements).ready;
+    if(missionButton){
+      missionButton.textContent=pendingDiscovery?"Claim discovery rewards ("+pendingDiscovery+")":"View mission rewards";
+      missionButton.setAttribute("aria-label",pendingDiscovery?
+        "Open Missions and claim "+pendingDiscovery+" discovery achievement reward"+(pendingDiscovery===1?"":"s"):
+        "View Missions and achievements");
+    }
     const gifts=document.getElementById("homeGiftRewards");
     const notice=document.getElementById("giftNotice");
     const noticeLink=document.getElementById("giftNoticeLink");
@@ -4452,7 +4461,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(button)button.onclick=()=>openHomeRewardMilestones(kind);
   }
   const homeMissionRewardsButton=document.getElementById("homeMissionRewardsButton");
-  if(homeMissionRewardsButton)homeMissionRewardsButton.onclick=()=>window.showSection("missionsSection");
+  if(homeMissionRewardsButton)homeMissionRewardsButton.onclick=()=>{
+    const ready=discoveryMilestoneSummary(uniqueDiscoveryCount(),missionState.achievements).ready;
+    window.showSection("missionsSection");
+    if(!ready)return;
+    const target=[...document.querySelectorAll("#missionsList [data-discovery-achievement]")]
+      .find(card=>card.querySelector("button:not(:disabled)"));
+    if(!target)return;
+    target.scrollIntoView?.({block:"center",behavior:"auto"});
+    target.querySelector("button")?.focus({preventScroll:true});
+  };
   function renderBattleModeCards() {
     const standardProgress=document.getElementById("standardJourneyBar");
     const rivalProgress=document.getElementById("rivalJourneyBar");
