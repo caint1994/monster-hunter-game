@@ -2242,3 +2242,10 @@ html {
 .squad-strength-guide h4{margin:0 0 9px;color:#bae6fd;}
 .squad-strength-guide p{font-size:13px;line-height:1.6;margin:7px 0;overflow-wrap:anywhere;}
 .squad-strength-guide small{display:block;margin-top:9px;color:#cbd5e1;line-height:1.5;}
+
+/* Readable, compact pre-battle challenge briefing. */
+#nextBattleBriefing{margin:12px 0;text-align:left;border:1px solid #35718c;border-radius:12px;padding:13px;background:#10263d;}
+#nextBattleBriefing h4{margin:0 0 9px;color:#bae6fd;}
+#nextBattleBriefing p{margin:7px 0;font-size:14px;line-height:1.55;overflow-wrap:anywhere;}
+#nextBattleBriefing small{display:block;margin-top:10px;color:#cbd5e1;line-height:1.5;}
+#nextBattleBriefing[hidden]{display:none!important;}
