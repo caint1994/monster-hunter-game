@@ -1,11 +1,25 @@
 name: Live Seeker Arena regression checks
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   live-arena:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test live-arena.test.mjs
+          cache: npm
+          cache-dependency-path: tests/gifting/package-lock.json
+      - name: Install pinned isolated PostgreSQL and browser test dependencies
+        run: npm ci --prefix tests/gifting
+      - name: Check Arena controls and mode selection
+        run: node --test live-arena.test.mjs
+      - name: Check Arena desktop and mobile browser flows
+        run: node --test tests/arena-ui-browser.mjs
+      - name: Check mode isolation, ratings and concurrent requests
+        run: node --test tests/arena/dual-arena-db.test.mjs
+      - name: Check server stats match the game rules
+        run: node --test tests/arena-stats-parity.test.mjs

@@ -449,7 +449,7 @@
       <h3 id="battleModeHeading" tabindex="-1">Choose a battle</h3>
       <div class="battle-mode-grid">
         <button id="liveSeekerArenaButton" class="battle-mode-card" type="button" aria-describedby="liveSeekerArenaStatus" onclick="document.getElementById('liveSeekerLobby').showModal()">
-          <strong>Live Seeker Arena</strong><span id="liveSeekerArenaStatus">Online PvP · Preview</span>
+          <strong>Live Seeker Arena</strong><span id="liveSeekerArenaStatus">Online PvP · Balanced &amp; Unlimited</span>
         </button>
         <button id="arenaModeButton" class="battle-mode-card" type="button">
           <strong>Standard Arena</strong><span>Battle 1/400 · Level 1 · FIRE</span>
@@ -584,19 +584,34 @@
 <script src="script.js?v=137.8.46"></script>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
-<p>Ranked and private battles · Experimental multiplayer. Keep this lobby open during matchmaking and battles.</p>
+<p>Two free Arena modes, each with its own ranking. Keep this lobby open while searching or battling.</p>
 <div style="display:grid;gap:10px">
-<button type="button" id="arenaRanked" disabled>Ranked Battle</button>
-<label for="arenaMonster">Choose a cloud-saved monster</label><select id="arenaMonster"><option value="">Load your collection first</option></select><button type="button" id="arenaLoad">Load collection</button><button type="button" id="arenaFriend" disabled>Challenge a Friend</button>
-<label for="arenaCode">Invitation code</label><input id="arenaCode" maxlength="64" autocomplete="off"><button type="button" id="arenaJoin" disabled>Join a Battle</button>
-<button type="button" id="arenaLeaderboard">Global Leaderboard</button>
+<label for="arenaMode">Arena mode</label>
+<select id="arenaMode" aria-describedby="arenaModeDescription"><option value="balanced">Balanced Arena</option><option value="unlimited">Unlimited Arena</option></select>
+<p id="arenaModeDescription">Standardised stats and 100 HP. Outsmart your opponent with your element and three moves.</p>
+<p id="arenaRating" aria-live="polite">Balanced Arena · Sign in to see your rating.</p>
+<label for="arenaMonster">Choose a cloud-saved monster</label>
+<select id="arenaMonster"><option value="">Load your collection first</option></select>
+<button type="button" id="arenaLoad">Load collection</button>
+<button type="button" id="arenaRanked" disabled>Find Balanced Ranked Battle</button>
+<details id="arenaFriendOptions"><summary>Challenge a friend</summary>
+<div style="display:grid;gap:10px;margin-top:10px">
+<button type="button" id="arenaFriend" disabled>Create invitation</button>
+<label for="arenaCode">Invitation code</label>
+<input id="arenaCode" maxlength="64" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="arenaCodeHelp">
+<p id="arenaCodeHelp">Choose the same Arena mode as your friend.</p>
+<button type="button" id="arenaJoin" disabled>Join a Battle</button>
+</div></details>
+<button type="button" id="arenaLeaderboard">Balanced Leaderboard</button>
 <section id="arenaMatch" hidden aria-label="Online battle">
 <h3 id="arenaMatchTitle">Battle</h3>
 <p id="arenaTurn"></p>
 <label for="arenaOwnHP">Your monster <span id="arenaOwnName"></span></label>
 <progress id="arenaOwnHP" max="100" value="100" style="width:100%"></progress>
+<p id="arenaOwnHPText">100 / 100 HP</p>
 <label for="arenaEnemyHP">Opponent <span id="arenaEnemyName"></span></label>
 <progress id="arenaEnemyHP" max="100" value="100" style="width:100%"></progress>
+<p id="arenaEnemyHPText">100 / 100 HP</p>
 <p id="arenaBattleNote" role="status"></p>
 <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">
 <button type="button" data-arena-move="Quick Strike" disabled>Quick Strike</button>
@@ -604,89 +619,163 @@
 <button type="button" data-arena-move="Elemental Strike" disabled>Elemental Strike</button>
 </div><button type="button" id="arenaExit" disabled>Leave battle</button>
 </section>
-<p id="arenaOnlineStatus" role="status" aria-live="polite"></p><ol id="arenaLeaders"></ol>
+<p id="arenaOnlineStatus" role="status" aria-live="polite"></p>
+<section id="arenaLeaderboardPanel" hidden aria-labelledby="arenaLeadersTitle"><h3 id="arenaLeadersTitle">Balanced Leaderboard</h3><ol id="arenaLeaders"></ol></section>
 <a href="account.html" style="color:inherit">Manage Seeker account</a>
 <form method="dialog"><button type="submit">Back to Battles</button></form>
 </div></dialog>
 <script type="module">
-const button=document.getElementById('arenaLeaderboard');
-button.addEventListener('click',async()=>{
- const status=document.getElementById('arenaOnlineStatus'), list=document.getElementById('arenaLeaders');
- button.disabled=true; list.replaceChildren(); status.textContent='Connecting…';
- try {
- const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
- const {connectCloud}=await import('./cloud-save.mjs?v=137.8.37');
- const {client}=connectCloud(createClient);
- const user=await client.auth.getUser();
- if(user.error||!user.data.user?.email_confirmed_at){status.textContent='Sign in with a verified Seeker account first.';return;}
- const {data,error}=await client.rpc('seeker_arena',{p_action:'read',p_arg:{}});
- if(error)throw error;
- status.textContent='Your rating: '+data.rating+(data.rank?' · Rank '+data.rank:' · Unranked');
- for(const leader of (data.leaders||[])){const li=document.createElement('li');li.textContent=leader.name+' — '+leader.rating;list.append(li);}
- if(!list.children.length){const li=document.createElement('li');li.textContent='No ranked results yet.';list.append(li);}
- }catch{status.textContent='Arena unavailable. Please try again.';}finally{button.disabled=false;}
-});
-</script><script type="module">
 const el=id=>document.getElementById(id);
+const arenaModes={
+ balanced:{name:'Balanced Arena',short:'Balanced',description:'Standardised stats and 100 HP. Outsmart your opponent with your element and three moves.'},
+ unlimited:{name:'Unlimited Arena',short:'Unlimited',description:'Your monster’s level, stats and training count, with applicable equipment bonuses. Your cloud-saved build is fixed when you enter; opponents may be stronger. Separate Unlimited ranking.'}
+};
 let busy=false;
 let currentArenaMatch=null, arenaConnection=null, arenaUser=null;
-let arenaInterrupted=false;
-function arenaControls(){const m=currentArenaMatch;for(const id of ['arenaFriend','arenaJoin','arenaRanked'])el(id).disabled=busy||arenaInterrupted||!!m||!el('arenaMonster').value;for(const b of document.querySelectorAll('[data-arena-move]'))b.disabled=busy||arenaInterrupted||m?.phase!=='active'||!!m.locked;el('arenaExit').disabled=busy||arenaInterrupted||!m;el('arenaExit').textContent=['done','closed'].includes(m?.phase)?'Dismiss result':'Leave battle';}
+let arenaInterrupted=false, arenaMode='balanced';
+function renderArenaMode(){
+ const mode=arenaModes[arenaMode];
+ el('arenaMode').value=arenaMode;
+ el('arenaModeDescription').textContent=mode.description;
+ el('arenaRanked').textContent='Find '+mode.short+' Ranked Battle';
+ el('arenaLeaderboard').textContent=mode.short+' Leaderboard';
+ el('arenaLeadersTitle').textContent=mode.short+' Leaderboard';
+}
+function arenaControls(){
+ const m=currentArenaMatch;
+ for(const id of ['arenaFriend','arenaJoin','arenaRanked'])el(id).disabled=busy||arenaInterrupted||!!m||!el('arenaMonster').value;
+ for(const id of ['arenaMode','arenaMonster','arenaLoad','arenaCode'])el(id).disabled=busy||arenaInterrupted||!!m;
+ for(const b of document.querySelectorAll('[data-arena-move]'))b.disabled=busy||arenaInterrupted||m?.phase!=='active'||!!m.locked;
+ el('arenaLeaderboard').disabled=busy;
+ el('arenaExit').disabled=busy||arenaInterrupted||!m;
+ el('arenaExit').textContent=['done','closed'].includes(m?.phase)?'Dismiss result':m?.phase==='waiting'?'Cancel search':'Concede battle';
+}
+function renderArenaHP(id,hp,maxHp){
+ const parsed=Number(maxHp), maximum=Number.isFinite(parsed)&&parsed>0?Math.max(1,Math.floor(parsed)):100;
+ const value=Math.max(0,Math.min(maximum,Math.floor(Number(hp)||0)));
+ el(id).max=maximum;el(id).value=value;
+ el(id+'Text').textContent=value+' / '+maximum+' HP';
+}
 function renderArenaMatch(match){
  currentArenaMatch=match||null;
+ if(arenaModes[match?.mode])arenaMode=match.mode;
+ renderArenaMode();
  el('arenaMatch').hidden=!match;
  arenaControls();
  if(!match)return;
- el('arenaMatchTitle').textContent=match.result||('Online battle · '+match.phase);
- el('arenaOwnName').textContent=match.family||'';
- el('arenaEnemyName').textContent=match.opponent||match.enemy||'Waiting for opponent';
- el('arenaOwnHP').value=Math.max(0,Math.min(100,Number(match.hp)||0));
- el('arenaEnemyHP').value=Math.max(0,Math.min(100,Number(match.enemyHp)||0));
+ const mode=arenaModes[arenaMode];
+ el('arenaMatchTitle').textContent=mode.name+' · '+(match.result||match.phase);
+ el('arenaOwnName').textContent=(match.name||match.family||'')+(arenaMode==='unlimited'&&match.level?' · Lv. '+match.level:'');
+ el('arenaEnemyName').textContent=match.phase==='waiting'?'Waiting for opponent':
+  (match.enemyName||match.enemy||'Opponent')+(arenaMode==='unlimited'&&match.enemyLevel?' · Lv. '+match.enemyLevel:'')+(match.opponent?' · '+match.opponent:'');
+ renderArenaHP('arenaOwnHP',match.hp,match.maxHp);
+ renderArenaHP('arenaEnemyHP',match.enemyHp,match.enemyMaxHp);
+ el('arenaEnemyHP').hidden=match.phase==='waiting';
+ el('arenaEnemyHPText').hidden=match.phase==='waiting';
  el('arenaBattleNote').textContent=match.note||'';
  updateArenaClock();
+}
+function renderArenaResponse(data){
+ const nextMode=data.match?.mode||data.mode;
+ if(arenaModes[nextMode])arenaMode=nextMode;
+ renderArenaMatch(data.match);
+ const rating=Number.isFinite(Number(data.rating))?Number(data.rating):1000;
+ el('arenaRating').textContent=arenaModes[arenaMode].name+' · Rating '+rating+(data.rank?' · Rank '+data.rank:' · Unranked');
+ const list=el('arenaLeaders');list.replaceChildren();
+ for(const leader of (Array.isArray(data.leaders)?data.leaders:[])){
+  const li=document.createElement('li');li.textContent=leader.name+' — '+leader.rating;list.append(li);
+ }
+ if(!list.children.length){const li=document.createElement('li');li.textContent='No ranked results yet.';list.append(li);}
 }
 function updateArenaClock(){
  const m=currentArenaMatch;
  if(!m)return;
- const remaining=Math.max(0,Math.ceil((Date.parse(m.deadline)-Date.now())/1000));
+ const seconds=Math.ceil((Date.parse(m.deadline)-Date.now())/1000),remaining=Number.isFinite(seconds)?Math.max(0,seconds):0;
  el('arenaTurn').textContent=m.phase==='active'?'Turn '+m.turn+' · '+remaining+'s'+(m.locked?' · Move locked':''):m.phase==='waiting'?'Waiting · '+remaining+'s':m.phase;
 }
-setInterval(()=>{if(el('liveSeekerLobby').open)updateArenaClock();},1000);
-async function run(action,move,resume=false){
- if(busy)return;if(arenaInterrupted&&action!=='read')return;busy=true;arenaControls();
- const status=el('arenaOnlineStatus');if(action!=='read')status.textContent='Connecting…';
- try{
+async function connectArena(){
+ if(arenaConnection)return arenaConnection;
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
  const {connectCloud}=await import('./cloud-save.mjs?v=137.8.37');
- const {client,transport}=arenaConnection||(arenaConnection=connectCloud(createClient));
- const {data,error}=await client.auth.getUser();
- if(error||!data.user?.email_confirmed_at)throw Error('Sign in with a verified Seeker account first.');
- if(arenaUser&&arenaUser!==data.user.id){renderArenaMatch(null);el('arenaMonster').replaceChildren(new Option('Reload collection',''));}arenaUser=data.user.id;
- if(action==='load'){
- const row=await transport.read(data.user.id);
- const monsters=JSON.parse(row?.payload?.data?.monsterCollection||'[]');
- const select=el('arenaMonster');select.replaceChildren(new Option('Choose a monster',''));
- for(const m of monsters){if(m.barcode&&m.familyId&&!m.reserved&&!m.donated)select.add(new Option(m.name||m.familyId,String(m.barcode)));}
- status.textContent=select.options.length>1?'Choose a cloud-saved monster.':'No eligible cloud-saved monsters.';
- return;
- }
- const barcode=el('arenaMonster').value,code=el('arenaCode').value.trim();
- if(['friend','join','ranked'].includes(action)&&!barcode)throw Error('Choose a monster first.');
- if(action==='join'&&!code)throw Error('Enter an invitation code.');
- const result=await client.rpc('seeker_arena',{p_action:action,p_arg:{barcode,code,id:currentArenaMatch?.id,turn:currentArenaMatch?.turn,move}});
- if(result.error)throw result.error;
- arenaInterrupted=false;
- const match=result.data?.match;renderArenaMatch(match);
- if(resume&&['waiting','active','done'].includes(match?.phase)&&!el('liveSeekerLobby').open)el('liveSeekerLobby').showModal();
- status.textContent=match?.code?'Invitation code: '+match.code:match?'Room status: '+match.phase:'No room available.';
- }catch(e){if(action==='read'||currentArenaMatch){arenaInterrupted=true;status.textContent='Connection or session interrupted. Rechecking battle; the server turn timer continues.';}else status.textContent=e.message||'Arena unavailable.';}finally{busy=false;arenaControls();}
+ arenaConnection=connectCloud(createClient);
+ return arenaConnection;
 }
+async function run(action,move,resume=false){
+ if(busy)return;
+ const reading=action==='read'||action==='leaderboard';
+ if(arenaInterrupted&&!reading)return;
+ busy=true;arenaControls();
+ const status=el('arenaOnlineStatus');if(action!=='read')status.textContent='Connecting…';
+ try{
+  const {client,transport}=await connectArena();
+  const {data,error}=await client.auth.getUser();
+  if(error||!data.user?.email_confirmed_at){
+   const authError=Error('Sign in with a verified Seeker account first.');authError.code='AUTH_REQUIRED';throw authError;
+  }
+  let requestedAction=action;
+  if(arenaUser&&arenaUser!==data.user.id){
+   renderArenaMatch(null);el('arenaMonster').replaceChildren(new Option('Reload collection',''));
+   el('arenaLeaders').replaceChildren();el('arenaLeaderboardPanel').hidden=true;
+   el('arenaRating').textContent=arenaModes[arenaMode].name+' · Loading your rating…';
+   arenaInterrupted=false;
+   if(['move','exit','dismiss'].includes(action))requestedAction='read';
+  }
+  arenaUser=data.user.id;
+  if(requestedAction==='load'){
+   const row=await transport.read(data.user.id);
+   const saved=row?.payload?.data?.monsterCollection;
+   const monsters=typeof saved==='string'?JSON.parse(saved||'[]'):(saved||[]);
+   if(!Array.isArray(monsters))throw Error('Your cloud collection could not be loaded. Save your collection and try again.');
+   const select=el('arenaMonster');select.replaceChildren(new Option('Choose a monster',''));
+   for(const m of monsters){
+    if(m?.barcode&&m.familyId&&!m.reserved&&!m.donated){
+     const level=Math.max(1,Math.min(100,Math.floor(Number(m.level)||1)));
+     select.add(new Option((m.name||m.familyId)+' · Lv. '+level+(m.rarity?' · '+m.rarity:''),String(m.barcode)));
+    }
+   }
+   status.textContent=select.options.length>1?'Choose a cloud-saved monster.':'No eligible cloud-saved monsters. Save your collection to the cloud first.';
+   return;
+  }
+  const barcode=el('arenaMonster').value,code=el('arenaCode').value.trim();
+  if(['friend','join','ranked'].includes(requestedAction)&&!barcode)throw Error('Choose a monster first.');
+  if(requestedAction==='join'&&!code)throw Error('Enter an invitation code.');
+  const result=await client.rpc('seeker_arena',{p_action:requestedAction==='leaderboard'?'read':requestedAction,p_arg:{
+   mode:arenaMode,barcode,code,id:currentArenaMatch?.id,phase:currentArenaMatch?.phase,turn:currentArenaMatch?.turn,move
+  }});
+  if(result.error)throw result.error;
+  if(!result.data)throw Error('Arena unavailable. Please try again.');
+  arenaInterrupted=false;
+  renderArenaResponse(result.data);
+  const match=currentArenaMatch;
+  if(requestedAction==='leaderboard')el('arenaLeaderboardPanel').hidden=false;
+  if(resume&&['waiting','active','done','closed'].includes(match?.phase)&&!el('liveSeekerLobby').open)el('liveSeekerLobby').showModal();
+  status.textContent=match?.code?'Invitation code: '+match.code+' · '+arenaModes[arenaMode].name:
+   match?.phase==='waiting'?'Searching for a '+arenaModes[arenaMode].short+' opponent…':
+   match?.phase==='active'?(match.locked?'Move locked. Waiting for your opponent.':'Choose your move.'):
+   match?'Dismiss the result to start another battle or change Arena mode.':'Ready for '+arenaModes[arenaMode].name+'.';
+ }catch(e){
+  if(currentArenaMatch||(reading&&e.code!=='AUTH_REQUIRED')){
+   arenaInterrupted=true;status.textContent='Connection or session interrupted. Rechecking battle; the server turn timer continues.';
+  }else status.textContent=e.message||'Arena unavailable.';
+ }finally{busy=false;arenaControls();}
+}
+el('arenaMode').addEventListener('change',()=>{
+ if(busy||arenaInterrupted||currentArenaMatch){renderArenaMode();return;}
+ arenaMode=arenaModes[el('arenaMode').value]?el('arenaMode').value:'balanced';
+ renderArenaMode();el('arenaLeaders').replaceChildren();el('arenaLeaderboardPanel').hidden=true;
+ el('arenaRating').textContent=arenaModes[arenaMode].name+' · Loading your rating…';
+ run('read');
+});
 el('arenaLoad').addEventListener('click',()=>run('load'));
 el('arenaMonster').addEventListener('change',arenaControls);
 el('arenaRanked').addEventListener('click',()=>run('ranked'));
 el('arenaFriend').addEventListener('click',()=>run('friend'));
 el('arenaJoin').addEventListener('click',()=>run('join'));
-el('arenaExit').addEventListener('click',()=>{if(['done','closed'].includes(currentArenaMatch?.phase))run('dismiss');else if(confirm('Leave this battle? Active battles count as a concession.'))run('exit');});
+el('arenaLeaderboard').addEventListener('click',()=>run('leaderboard'));
+el('arenaExit').addEventListener('click',()=>{
+ if(['done','closed'].includes(currentArenaMatch?.phase))run('dismiss');
+ else if(currentArenaMatch?.phase==='waiting'||confirm('Concede this battle? A ranked concession counts as a defeat.'))run('exit');
+});
 for(const b of document.querySelectorAll('[data-arena-move]'))b.addEventListener('click',()=>run('move',b.dataset.arenaMove));
 el('liveSeekerArenaButton').addEventListener('click',()=>run('read'));
 // Only resume automatically for explicit account-mode visits; guest play stays local.
@@ -694,7 +783,8 @@ if(typeof location!=='undefined'){
  const entry=new URLSearchParams(location.search);
  if(entry.get('account')==='1'&&entry.get('guest')!=='1'&&entry.get('test')!=='1')run('read',undefined,true);
 }
+setInterval(()=>{if(el('liveSeekerLobby').open)updateArenaClock();},1000);
 setInterval(()=>{if(el('liveSeekerLobby').open&&(arenaInterrupted||['waiting','active'].includes(currentArenaMatch?.phase)))run('read');},3000);
-arenaControls();
+renderArenaMode();arenaControls();
 </script></body>
 </html>
