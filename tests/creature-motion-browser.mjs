@@ -971,3 +971,40 @@ test("EXP training transaction survives storage failures and duplicate confirmat
     assert.deepEqual(errors,[]);
   });
 });
+
+
+test("Home discovery milestone opens the claimable Missions reward on iPhone",async t=>{
+  for(const width of [320,390])await t.test(width+"px home claim navigation",async t=>{
+    const {page,errors}=await fixture(t,{realClock:true,userAgent:iphoneUserAgent,
+      viewport:{width,height:844},gameSeed:[{barcode:"5901234123457",familyId:"fire",level:5,xp:0,attack:20,defence:15,rarity:"Common"}]});
+    const discoveries=Array.from({length:25},(_,n)=>"590"+String(n).padStart(10,"0"));
+    await page.evaluate(codes=>localStorage.setItem("monsterRewardBarcodes",JSON.stringify(codes)),discoveries);
+    await page.goto(origin+"/?guest=1",{waitUntil:"load"});
+    await page.waitForFunction(()=>typeof window.showSection==="function");
+    await page.evaluate(()=>window.showSection("homeSection"));
+    await page.locator("#homeRewardCentre").evaluate(node=>node.open=true);
+    const button=page.locator("#homeMissionRewardsButton");
+    assert.match(await button.textContent(),/Claim discovery rewards \(1\)/);
+    const before=await page.evaluate(()=>({
+      achievements:localStorage.getItem("monsterHunterMissions"),
+      ledger:localStorage.getItem("monsterRewardBarcodes"),
+      collection:localStorage.getItem("monsterCollection")
+    }));
+    const bounds=await button.boundingBox();
+    assert.ok(bounds&&bounds.height>=44&&bounds.x>=-2&&bounds.x+bounds.width<=width+2,
+      "reward action fits a small iPhone and remains easy to tap");
+    await button.click();
+    const card=page.locator('[data-discovery-achievement="discover25"]');
+    await card.waitFor({state:"visible"});
+    assert.match(await card.textContent(),/CLAIM REWARD/);
+    assert.equal(await card.locator("button").evaluate(node=>node===document.activeElement),true,
+      "focus lands on the existing claim button");
+    const after=await page.evaluate(()=>({
+      achievements:localStorage.getItem("monsterHunterMissions"),
+      ledger:localStorage.getItem("monsterRewardBarcodes"),
+      collection:localStorage.getItem("monsterCollection")
+    }));
+    assert.deepEqual(after,before,"opening claims does not change player saves");
+    assert.deepEqual(errors,[]);
+  });
+});
