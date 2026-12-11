@@ -889,3 +889,61 @@ test("EXP assistant fits small iPhones and cancellation preserves inventory and 
     assert.deepEqual(errors,[]);
   });
 });
+
+
+test("EXP training transaction survives storage failures and duplicate confirmations",async t=>{
+  const seed=[{barcode:"5901234123457",familyId:"fire",level:9,xp:120,attack:26,defence:18,rarity:"Common"}];
+  for(const scenario of ["inventory write fails","monster save fails","success and double-tap"])await t.test(scenario,async t=>{
+    const {page,errors}=await fixture(t,{realClock:true,userAgent:iphoneUserAgent,
+      viewport:{width:390,height:844},gameSeed:seed});
+    await page.evaluate(()=>localStorage.setItem("monsterInventory",JSON.stringify({xp_lesser:3,xp_charged:1})));
+    await page.goto(origin+"/?guest=1",{waitUntil:"load"});
+    await page.waitForFunction(()=>typeof window.showSection==="function");
+    await page.evaluate(()=>window.showSection("collectionSection"));
+    await page.locator("#collectionList .monster-card button").filter({hasText:"View details"}).first().click();
+    await page.locator("#collectionProfile button").filter({hasText:"Plan next level"}).click();
+    const chooser=page.locator("#trainingTarget.smart-essence-chooser");
+    await chooser.waitFor({state:"visible"});
+    const before=await page.evaluate(()=>({
+      collection:localStorage.getItem("monsterCollection"),
+      inventory:localStorage.getItem("monsterInventory")
+    }));
+    await page.evaluate(scenario=>{
+      const original=Storage.prototype.setItem;
+      let failed=false;
+      window.__restoreEXPStorage=()=>{Storage.prototype.setItem=original;};
+      if(scenario==="success and double-tap")return;
+      Storage.prototype.setItem=function(key,value){
+        const target=scenario==="inventory write fails"?"monsterInventory":"monsterCollection";
+        if(!failed&&key===target){failed=true;throw new Error("TEST storage fault: "+key);}
+        return original.call(this,key,value);
+      };
+    },scenario);
+    if(scenario==="success and double-tap"){
+      await chooser.locator(".smart-essence-actions button").first().evaluate(node=>{node.click();node.click();});
+    }else await chooser.locator(".smart-essence-actions button").first().click();
+    await page.evaluate(()=>window.__restoreEXPStorage?.());
+    const after=await page.evaluate(()=>({
+      collection:localStorage.getItem("monsterCollection"),
+      inventory:localStorage.getItem("monsterInventory")
+    }));
+    if(scenario==="inventory write fails"||scenario==="monster save fails"){
+      assert.deepEqual(after,before,scenario+" leaves both saves unchanged");
+      assert.equal(await chooser.isVisible(),true,"failed save leaves explanation visible");
+      assert.match(await chooser.locator('[role="status"]').textContent(),/could not be saved|save failed/i);
+    }else{
+      const monsters=JSON.parse(after.collection),items=JSON.parse(after.inventory);
+      assert.equal(monsters[0].level,10,"one training transaction advances exactly one level");
+      assert.equal(items.xp_lesser,0,"three Lesser Essence are spent exactly once");
+      assert.equal(items.xp_charged,1,"unused expensive item remains untouched");
+      await page.reload();
+      const persisted=await page.evaluate(()=>({
+        collection:JSON.parse(localStorage.getItem("monsterCollection")),
+        inventory:JSON.parse(localStorage.getItem("monsterInventory"))
+      }));
+      assert.equal(persisted.collection[0].level,10,"monster level persists on reload");
+      assert.equal(persisted.inventory.xp_lesser,0,"item balance persists on reload");
+    }
+    assert.deepEqual(errors,[]);
+  });
+});
