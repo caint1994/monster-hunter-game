@@ -3850,6 +3850,48 @@ document.addEventListener("DOMContentLoaded", async () => {
     list.append(advice);
   }
 
+  function renderNextBattleBriefing(){
+    const panel=document.getElementById("nextBattleBriefing");
+    if(!panel)return;
+    const opponent=document.getElementById("nextBattleOpponent");
+    const difficulty=document.getElementById("nextBattleDifficulty");
+    const rewards=document.getElementById("nextBattleRewards");
+    if(!opponent||!difficulty||!rewards)return;
+    if(pendingWildEncounter||championshipSelected||towerSelected||selectedRegion!==null){
+      panel.hidden=true;
+      return;
+    }
+    panel.hidden=false;
+    const rival=rivalModeSelected;
+    const cleared=rival?rivalCleared():standardCleared();
+    const stageNumber=cleared>=400?400:cleared+1;
+    const stage=rival?rivalStage(stageNumber):standardStage(stageNumber);
+    const opponentTypes=rival?stage.types:[stage.type];
+    const typeNames=opponentTypes.map(type=>battleTypeNames[type]||type);
+    opponent.textContent=(rival?"Rival Trainer ":"Standard Battle ")+stageNumber+"/400"+
+      (cleared>=400?" • Replay / practice":"")+" • Opponent level "+stage.level+
+      " • "+(rival?"3 opponents: ":"Opponent: ")+typeNames.join(", ")+".";
+    if(!selectedSquad.length){
+      difficulty.textContent="Select your squad to estimate the level gap and elemental coverage.";
+    }else{
+      const levels=selectedSquad.map(monster=>monster.level);
+      const average=Math.round(levels.reduce((total,n)=>total+n,0)/levels.length);
+      const gap=average-stage.level;
+      const covered=opponentTypes.filter(type=>selectedSquad.some(monster=>
+        battleTypeBeats[getBattleType(monster)]===type));
+      const coverageCount=new Set(covered).size;
+      const difficultyLabel=gap>=10?"Likely easier":gap>=0?"Moderate":gap>=-8?"Challenging":"Very challenging";
+      difficulty.textContent="Estimated difficulty: "+difficultyLabel+" • Team average level "+average+
+        " vs. opponent level "+stage.level+" • Direct counters for "+coverageCount+
+        "/"+opponentTypes.length+" enemy positions."+
+        (rival&&selectedSquad.length<3?" A full three-member team is recommended.":"");
+    }
+    rewards.textContent="Potential rewards: "+(rival?rivalVictoryCoins(stageNumber):20)+
+      " Honour Coins on a win • Variable EXP"+
+      (rival?" across three opponents":"")+
+      " • Milestone rewards at specified ladder checkpoints.";
+  }
+
   function updateSquadSummary() {
     selectedBattleMonster = selectedSquad[0] || null;
     startBattleButton.disabled = selectedSquad.length === 0 || ((championshipSelected||towerSelected) && !pendingWildEncounter && selectedSquad.length !== 3);
@@ -3858,6 +3900,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         ? selectedSquad.map(m => m.name).join(" • ") : "Choose your first Scanborn");
     squadBonus.textContent = describeSquadBonus(selectedSquad);
     renderSquadComparison();
+    renderNextBattleBriefing();
     startBattleButton.textContent = selectedBattleMonster
       ? "START BATTLE WITH " + selectedBattleMonster.name.toUpperCase()
       : "START BATTLE";
@@ -3892,6 +3935,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (currentSection !== "battleSection") window.showSection("battleSection");
     else renderBattleSelection();
     showBattleSetupStep("squad", true);
+    renderNextBattleBriefing();
   }
 
   // Milestone claims use existing durable collection identifiers or expansion claims.
