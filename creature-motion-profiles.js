@@ -52,7 +52,9 @@
       anchor: freeze(options.anchor || [0.5, kind === "ground" ? 0.94 : 0.55]),
       kind,
       breath: options.breath ?? (kind === "ground" ? 0.014 : 0.018),
-      sway: options.sway ?? (kind === "ground" ? 0.4 : 0.8)
+      sway: options.sway ?? (kind === "ground" ? 0.4 : 0.8),
+      breathPeriod: options.breathPeriod ?? null,
+      blinkPeriod: options.blinkPeriod ?? null
     };
     if (options.exclude) {
       result.exclude = freeze(options.exclude.map(rect => exclusion(crop, rect)).filter(Boolean));
@@ -74,7 +76,7 @@
   global.ScanbornMotionProfiles = freeze({
     // Fire: quadrupeds, moths, volcanic bears and mouthless smoke spirits.
     Emberfang: profile("fire", [76, 24, 324, 230],
-      [[118, 136, 27, 46], [197, 135, 45, 47]], [149, 167, 52, 16], "ground", { breath: 0.021 }),
+      [[118, 136, 27, 46], [197, 135, 45, 47]], [149, 167, 52, 16], "ground", { breath: 0.028, sway: 0.65, breathPeriod: 2550, blinkPeriod: 3900 }),
     Blazetail: profile("fire", [449, 15, 448, 241],
       [[486, 140, 10, 24, 0.1], [539, 140, 34, 29, -0.25]], [510, 176, 53, 15]),
     Infernodrake: profile("fire", [923, 1, 521, 255],
