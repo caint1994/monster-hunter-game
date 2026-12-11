@@ -406,7 +406,30 @@ document.addEventListener("DOMContentLoaded", async () => {
       scheduleAccountSave(key, previous, null);
     }
   } : baseStorage;
-  const vibrationButton=document.getElementById("vibrationToggle");
+  // Device-local display settings: no changes to collection or battle saves.
+   const textSizeSelect=document.getElementById("accessibilityTextSize");
+   const reduceMotionCheckbox=document.getElementById("accessibilityReduceMotion");
+   const accessibilityStatus=document.getElementById("accessibilitySettingsStatus");
+   function applyAccessibilitySettings(){
+     document.documentElement.classList.toggle("scanborn-large-text",textSizeSelect.value==="large");
+     document.documentElement.classList.toggle("scanborn-reduced-motion",reduceMotionCheckbox.checked);
+   }
+   try{
+     textSizeSelect.value=gameStorage.getItem("scanbornTextSize")==="large"?"large":"normal";
+     reduceMotionCheckbox.checked=gameStorage.getItem("scanbornReducedMotion")==="on";
+   }catch(error){}
+   applyAccessibilitySettings();
+   textSizeSelect.addEventListener("change",()=>{
+     applyAccessibilitySettings();
+     try{gameStorage.setItem("scanbornTextSize",textSizeSelect.value);accessibilityStatus.textContent="Text size saved on this device.";}
+     catch(error){accessibilityStatus.textContent="Text size changed for this session; storage unavailable.";}
+   });
+   reduceMotionCheckbox.addEventListener("change",()=>{
+     applyAccessibilitySettings();
+     try{gameStorage.setItem("scanbornReducedMotion",reduceMotionCheckbox.checked?"on":"off");accessibilityStatus.textContent="Movement preference saved on this device.";}
+     catch(error){accessibilityStatus.textContent="Movement setting changed for this session; storage unavailable.";}
+   });
+   const vibrationButton=document.getElementById("vibrationToggle");
   let vibrationEnabled=false;
   try{vibrationEnabled=gameStorage.getItem("monsterHunterVibration")==="on";}catch(e){}
   function gameVibrate(pattern){if(vibrationEnabled&&typeof navigator.vibrate==="function"){try{navigator.vibrate(pattern);}catch(e){}}}
