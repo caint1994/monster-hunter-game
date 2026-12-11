@@ -1924,7 +1924,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   let missionsViewFilter="all";
   function applyMissionsViewFilter(){
     const controls=document.getElementById("missionsFilters");
-    if(!controls)return;
+    if(!controls || typeof controls.querySelectorAll!=="function" || typeof document.querySelectorAll!=="function")return;
     const options=["all","ready","progress","claimed"];
     const selected=options.includes(missionsViewFilter)?missionsViewFilter:"all";
     for(const button of controls.querySelectorAll("button[data-missions-filter]")){
@@ -2069,6 +2069,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       card.append(heading,progress,detail,button);root.appendChild(card);
     }
     applyMissionsViewFilter();
+    applyRewardNotificationBadges();
   }
   function renderMarketplace(message = "") {
     document.querySelectorAll(".hunter-balance").forEach(el => el.textContent = economyWritable ? hunterCoins + " HC" : "Unavailable");
@@ -4477,6 +4478,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       };
       row.append(button);panel.append(row);
     }
+    applyRewardNotificationBadges();
   }
   function openHomeRewardMilestones(kind){
     window.showSection("battleSection");
@@ -4493,6 +4495,67 @@ document.addEventListener("DOMContentLoaded", async () => {
     const ready=thresholds.filter(([count])=>discoveries>=count&&!claimed.includes("discover"+count));
     const next=thresholds.find(([count])=>count>discoveries);
     return {ready:ready.length,next:next?{target:next[0],coins:next[1],remaining:next[0]-discoveries}:null};
+  }
+  // Reward indicators are derived from existing claim state; they never write saves.
+  function rewardNotificationCounts(){
+    const today=missionDate();
+    const dayValid=missionState.day===today;
+    const week=missionWeek(today), weekly=weeklyProgress(missionState,week);
+    const month=today.slice(0,7), season=seasonProgress(missionState,month);
+    const prefix="season-"+month+"-", wp="week-"+week+"-";
+    const discoveries=uniqueDiscoveryCount();
+    const checks=[
+      [wp+"scan",weekly.scans,20],[wp+"win",weekly.wins,12],[wp+"evolve",weekly.evolutions,3],
+      [prefix+"scan",season.scans,50],[prefix+"win",season.wins,25],[prefix+"evolve",season.evolutions,5],
+      [prefix+"badge",["scan","win","evolve"].filter(k=>missionState.achievements.includes(prefix+k)).length,3],
+      ...[[3,3],[7,7],[14,14],[30,30]].map(([n,target])=>["streak"+n,missionState.bestScanStreak||0,target]),
+      ...[25,100,250,500,1000].map(n=>["discover"+n,discoveries,n]),
+      ["legend",collection.filter(m=>m.rarity==="Legendary").length,1],
+      ["collector",collection.length,100],["veteran",missionState.lifetimeWins,25],
+      ["medals",bossMedals.size,4],["champion",championshipWins,1]
+    ];
+    const lifetime=checks.filter(([id,value,target])=>value>=target&&!missionState.achievements.includes(id)).length;
+    const daily=dayValid?[
+      ["dailyScan",missionState.scans,5],["dailyWin",missionState.wins,3],
+      ["dailyEvolve",missionState.evolutions,1]
+    ].filter(([id,value,target])=>value>=target&&!missionState.claimed.includes(id)).length:0;
+    const standard=arenaMilestones.filter(([n])=>n!==250&&n!==350&&n<=standardCleared()&&!arenaMilestoneClaimed(n)).length;
+    const rival=rivalMilestones.filter(({number,kind})=>kind!=="title"&&kind!=="outfit"&&number<=rivalCleared()&&!rivalMilestoneClaimed(number)).length;
+    // The gift notice does not contain an authoritative gift count. Show a dot, never a guessed number.
+    const notice=document.getElementById("giftNotice");
+    return {missions:lifetime+daily,standard,rival,gifts:Boolean(notice&&!notice.hidden)};
+  }
+  function applyRewardNotificationBadges(){
+    const counts=rewardNotificationCounts();
+    const targets=[
+      ["#homeMissionRewardsButton",counts.missions],
+      ["#homeDailyMissionsButton",counts.missions],
+      ['.home-actions button[onclick*="missionsSection"]',counts.missions],
+      ['[data-section="missionsSection"]',counts.missions],
+      ['#missionsFilters [data-missions-filter="ready"]',counts.missions],
+      ["#homeStandardRewardsButton",counts.standard],
+      ["#arenaModeButton",counts.standard],
+      ["#homeRivalRewardsButton",counts.rival],
+      ["#rivalModeButton",counts.rival],
+      ['.bottom-navigation [data-section="battleSection"]',counts.standard+counts.rival],
+      ['.bottom-nav [data-section="battleSection"]',counts.standard+counts.rival],
+      ['#homeRewardCentre > summary',counts.missions+counts.standard+counts.rival+(counts.gifts?1:0)],
+      ['#homeRewardCentre a[href="gifts.html"]',counts.gifts?"":0],
+      ['#accountGiftLink',counts.gifts?"":0]
+    ];
+    for(const [selector,count] of targets){
+      for(const target of document.querySelectorAll(selector)){
+        let badge=target.querySelector(".reward-notification-badge");
+        if(!count && count!==""){
+          if(badge)badge.remove();
+          continue;
+        }
+        if(!badge){badge=document.createElement("span");badge.className="reward-notification-badge";badge.setAttribute("aria-hidden","true");target.append(badge);}
+        badge.textContent=count===""?"":count>99?"99+":String(count);
+        badge.classList.toggle("reward-notification-dot",count==="");
+        target.classList.add("has-reward-notification");
+      }
+    }
   }
   function renderHomeRewardCentre(){
     const home=document.getElementById("homeRewardCentre");
@@ -4531,6 +4594,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const noticeLink=document.getElementById("giftNoticeLink");
     if(gifts)gifts.textContent=notice&&!notice.hidden&&noticeLink?.textContent?
       noticeLink.textContent:"Open your inbox to check available gifts.";
+    applyRewardNotificationBadges();
   }
   for(const [id,kind] of [["homeStandardRewardsButton","standard"],["homeRivalRewardsButton","rival"]]){
     const button=document.getElementById(id);
