@@ -23,6 +23,8 @@ jobs:
         run: node --test tests/current-rules.test.cjs
       - name: Check guaranteed milestone previews
         run: node --test tests/reward-preview.test.mjs
+      - name: Audit experience economy and battle scaling
+        run: node --test tests/experience-economy.test.mjs
       - name: Check Rival rewards, persistent claims and save recovery
         run: node --test tests/rival-rewards.test.cjs
       - name: Run combat and save regression suite
