@@ -2224,6 +2224,21 @@ document.addEventListener("DOMContentLoaded", async () => {
     discoveryReveal(reward.kind==="equipment"?gearRarities[reward.tier]:reward.kind==="essence"?"mythical":reward.kind==="secret"||reward.kind==="key"?"legendary":reward.kind==="egg"||reward.kind==="skin"?"epic":"rare");
   }
   let inventoryCategory="supplies";
+  let inventorySupplyFilter="all";
+  function matchesSupplyFilter(id){
+    const item=itemCatalog[id];
+    if(inventorySupplyFilter==="xp")return Boolean(item.xp)||id==="training";
+    if(inventorySupplyFilter==="battle")return Boolean(item.battle);
+    if(inventorySupplyFilter==="training")return Boolean(item.stat);
+    if(inventorySupplyFilter==="material")return Boolean(item.material);
+    return true;
+  }
+  document.querySelectorAll("#inventorySupplyFilters [data-supply-filter]").forEach(button=>{
+    button.addEventListener("click",()=>{
+      inventorySupplyFilter=button.dataset.supplyFilter;
+      renderInventory();
+    });
+  });
   function renderExpansionInventory(){
     const root=document.getElementById("expansionInventory");if(!root)return;
     root.replaceChildren();
@@ -2233,6 +2248,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     const categories=[["supplies","🧪 Supplies",itemIDs.reduce((n,id)=>n+inventory[id],0)+availableXPCapsules().length],["equipment","⚔️ Equipment",claims.filter(r=>r.kind==="equipment").length],["essence","✨ Mythical Awakening",claims.filter(r=>r.kind==="essence").length],["egg","🥚 Hatchery",claims.filter(r=>r.kind==="egg").length],["relic","🏺 Relics",claims.filter(r=>["fragment","key"].includes(r.kind)&&!r.used).length],["secret","👑 Bosses",claims.filter(r=>r.kind==="secret").length],["skin","🎨 Cosmetics",claims.filter(r=>r.kind==="skin").length]];
     categories.forEach(([id,label,count])=>{const button=document.createElement("button");button.type="button";button.textContent=label+" ("+count+")";button.setAttribute("aria-pressed",String(inventoryCategory===id));button.onclick=()=>{inventoryCategory=id;document.getElementById("trainingTarget").hidden=true;renderInventory();};tabs.append(button);});
     inventoryList.hidden=inventoryCategory!=="supplies";root.hidden=inventoryCategory==="supplies";
+    const supplyFilters=document.getElementById("inventorySupplyFilters");
+    if(supplyFilters){
+      supplyFilters.hidden=inventoryCategory!=="supplies";
+      supplyFilters.querySelectorAll("[data-supply-filter]").forEach(button=>
+        button.setAttribute("aria-pressed",String(button.dataset.supplyFilter===inventorySupplyFilter)));
+    }
     if(inventoryCategory==="supplies")return;
     const emptyMessage=message=>{const p=document.createElement("p");p.textContent=message;root.append(p);};
     if(inventoryCategory==="essence"){
@@ -2478,8 +2499,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     const capsules = availableXPCapsules();
     const total = itemIDs.reduce((sum, id) => sum + inventory[id], 0) + capsules.length;
     inventoryStatus.textContent = total + " SUPPLIES • " + Object.values(expansion.claims).filter(r=>r.kind==="equipment").length + " EQUIPMENT";
-    if (legacyCapsules().length) inventoryList.appendChild(createXPCapsuleCard(legacyCapsules().length));
-    itemIDs.forEach(id => {
+    if (legacyCapsules().length && (inventorySupplyFilter==="all"||inventorySupplyFilter==="xp")) inventoryList.appendChild(createXPCapsuleCard(legacyCapsules().length));
+    itemIDs.filter(matchesSupplyFilter).forEach(id => {
       const item = itemCatalog[id];
       const card = document.createElement("div");
       card.className = "inventory-card";
@@ -2489,7 +2510,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const name = document.createElement("strong");
       name.textContent = item.name;
       const description = document.createElement("small");
-      description.textContent = item.description;
+      description.textContent = item.description + (item.xp?" · EXP for levelling up":item.battle?" · Use during battles":item.stat?" · Permanent stat training":item.material?" · Used for crafting":id==="training"?" · EXP for levelling up":"");
       const count = document.createElement("b");
       count.textContent = "OWNED: " + (inventory[id]+(item.xp?extractedTierCount(id):0));
       card.append(symbol, name, description, count);
@@ -2508,6 +2529,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
       inventoryList.appendChild(card);
     });
+    if(!inventoryList.children.length){
+      const empty=document.createElement("p");
+      empty.textContent="No supplies in this category. Try All supplies or discover more items by scanning.";
+      inventoryList.append(empty);
+    }
   }
 
   const extractionTiers=["xp_lesser","xp_charged","xp_refined","xp_superior","xp_primal","xp_genesis"];
