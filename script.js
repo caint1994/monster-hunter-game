@@ -2006,7 +2006,9 @@ document.addEventListener("DOMContentLoaded", async () => {
           const card=[...root.children].find(node=>node.dataset?.missionId===id);
           if(!card)return;
           card.scrollIntoView?.({block:"center",behavior:"auto"});
-          card.querySelector?.("button")?.focus?.({preventScroll:true});
+          const claim=card.querySelector?.("button");
+          if(claim&&!claim.disabled)claim.focus?.({preventScroll:true});
+          else{card.tabIndex=-1;card.focus?.({preventScroll:true});}
         };
         row.append(info,button);quick.append(row);
       }
