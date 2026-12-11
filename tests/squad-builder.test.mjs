@@ -1,0 +1,113 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import vm from "node:vm";
+
+const source=readFileSync(new URL("../script.js",import.meta.url),"utf8");
+const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
+function extract(name){
+  const start=source.indexOf("function "+name+"(");
+  assert.ok(start>=0,"Missing production function "+name);
+  const open=source.indexOf("{",start);
+  let depth=0;
+  for(let i=open;i<source.length;i++){
+    if(source[i]==="{")depth++;
+    if(source[i]==="}"&&!--depth)return source.slice(start,i+1);
+  }
+  throw Error("Unclosed function "+name);
+}
+const functions=["chooseBalancedSquad","nextCounterStage","counterSquadCandidates","quickBuildSquad","renderBattleAssessment"];
+const actual=functions.map(extract).join("\n");
+
+function harness(options={}){
+  const monsters=options.monsters||[
+    {barcode:"a",name:"Blaze",level:30,rarity:"Common",type:"fire",role:"attacker",power:90},
+    {barcode:"b",name:"Tide",level:30,rarity:"Rare",type:"water",role:"tank",power:80},
+    {barcode:"c",name:"Spark",level:30,rarity:"Epic",type:"electric",role:"support",power:70},
+    {barcode:"d",name:"Stone",level:30,rarity:"Common",type:"earth",role:"disruptor",power:60}
+  ];
+  const nodes=new Map();
+  for(const id of ["quickSquadStatus","nextBattleReadiness","nextBattleStrengths","nextBattleRisks","nextBattleAdvice"])
+    nodes.set(id,{textContent:""});
+  const doc={getElementById:id=>nodes.get(id)||null};
+  const context=vm.createContext({document:doc,Number,Math,Set,Map,String,
+    getBattleType:m=>m.type,getRole:m=>m.role,monsterStats:m=>({attack:m.power}),
+    onExpedition:m=>!!m.expedition,activeMonsters:()=>monsters.filter(m=>!m.reserved),
+    pinnedMonsters:()=>new Set(options.pins||[]),
+    battleTypeBeats:{water:"fire",fire:"earth",earth:"electric",electric:"water"},
+    battleTypeNames:{fire:"Fire",water:"Water",earth:"Earth",electric:"Electric"},
+    standardCleared:()=>options.standardCleared||0,rivalCleared:()=>options.rivalCleared||0,
+    standardStage:n=>({number:n,level:30,type:"fire"}),
+    rivalStage:n=>({level:30,types:["fire","earth","electric"]}),
+    MAX_SQUAD_SIZE:3,renderBattleSelection:()=>{context.renderCount++},renderCount:0
+  });
+  vm.runInContext(`let selectedSquad=[];let pendingWildEncounter=null;let championshipSelected=false;let towerSelected=false;let selectedRegion=null;let rivalModeSelected=false;`+actual,context);
+  return {context,nodes,monsters,run:code=>vm.runInContext(code,context),
+    squad:()=>vm.runInContext("selectedSquad.map(m=>m.barcode)",context),
+    msg:()=>nodes.get("quickSquadStatus").textContent};
+}
+
+test("all five quick-team buttons exist",()=>{
+  for(const id of ["quickSquadStrongest","quickSquadBalanced","quickSquadPinned","quickSquadCounter","quickSquadClear"])
+    assert.match(html,new RegExp('id="'+id+'"'));
+});
+test("strongest picks top stats, no save mutations",()=>{
+  const h=harness();const before=JSON.stringify(h.monsters);
+  h.run('quickBuildSquad("strongest")');
+  assert.deepEqual(Array.from(h.squad()),["a","b","c"]);
+  assert.equal(JSON.stringify(h.monsters),before);
+});
+test("balanced prefers different elements and roles",()=>{
+  const h=harness({monsters:[
+    {barcode:"a",level:30,rarity:"Common",type:"fire",role:"attacker",power:100},
+    {barcode:"b",level:30,rarity:"Common",type:"fire",role:"attacker",power:99},
+    {barcode:"c",level:30,rarity:"Common",type:"water",role:"tank",power:92},
+    {barcode:"d",level:30,rarity:"Common",type:"electric",role:"support",power:90}
+  ]});
+  h.run('quickBuildSquad("balanced")');
+  assert.deepEqual(Array.from(h.squad()),["a","c","d"]);
+});
+test("pinned uses only eligible favourites and respects one Mythical",()=>{
+  const h=harness({pins:["b","c","d"]});
+  h.monsters.find(m=>m.barcode==="c").expedition=true;
+  h.run('quickBuildSquad("pinned")');
+  assert.deepEqual(Array.from(h.squad()),["b","d"]);
+  assert.match(h.msg(),/Pinned favourites/);
+});
+test("counter selection leads with a type effective against next standard foe",()=>{
+  const h=harness();
+  h.run('quickBuildSquad("counter")');
+  assert.equal(h.squad()[0],"b");
+  assert.match(h.msg(),/Counters for 1\/1/);
+});
+test("counter selection respects rival enemies and avoids two Mythicals",()=>{
+  const h=harness({monsters:[
+    {barcode:"a",level:50,rarity:"Mythical",type:"water",role:"tank",power:100},
+    {barcode:"b",level:50,rarity:"Mythical",type:"fire",role:"attacker",power:95},
+    {barcode:"c",level:45,rarity:"Rare",type:"water",role:"support",power:90},
+    {barcode:"d",level:45,rarity:"Rare",type:"fire",role:"attacker",power:80}
+  ]});
+  h.run("rivalModeSelected=true;quickBuildSquad('counter')");
+  assert.equal(h.squad().length,3);
+  assert.ok(!(h.squad().includes("a")&&h.squad().includes("b")));
+});
+test("clear removes squad only and keeps the collection",()=>{
+  const h=harness();h.run('quickBuildSquad("strongest")');
+  const before=JSON.stringify(h.monsters);
+  h.run('quickBuildSquad("clear")');
+  assert.equal(h.squad().length,0);
+  assert.equal(JSON.stringify(h.monsters),before);
+});
+test("assessment calculates coverage, vulnerabilities and warns about incomplete rival team",()=>{
+  const h=harness();
+  h.run("rivalModeSelected=true;selectedSquad=[{barcode:'a',name:'Blaze',level:20,type:'fire',role:'attacker'}];renderBattleAssessment(nextCounterStage())");
+  assert.match(h.nodes.get("nextBattleReadiness").textContent,/Needs preparation|Mixed matchup/);
+  assert.match(h.nodes.get("nextBattleRisks").textContent,/below opponent level/);
+  assert.match(h.nodes.get("nextBattleRisks").textContent,/full three-member squad/);
+  assert.match(h.nodes.get("nextBattleAdvice").textContent,/Add available members/);
+});
+test("assessment resets cleanly with no selected squad",()=>{
+  const h=harness();h.run("renderBattleAssessment(nextCounterStage())");
+  assert.match(h.nodes.get("nextBattleReadiness").textContent,/Select your squad/);
+  assert.equal(h.nodes.get("nextBattleRisks").textContent,"");
+});
