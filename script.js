@@ -3524,7 +3524,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const summary=document.createElement("div");
     summary.className="smart-essence-summary";
     for(const [label,value] of [["EXP needed",plan.needed],["EXP supplied",plan.total],
-      ["EXP carried forward",plan.wasted]]){
+      [monster.level===99?"EXP unused at Level 100":"EXP carried forward",plan.wasted]]){
       const line=document.createElement("div");line.className="smart-essence-stat";
       const name=document.createElement("span");name.textContent=label;
       const amount=document.createElement("strong");amount.textContent=String(value);
@@ -3658,7 +3658,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         if(multi){
           const note=document.createElement("p");
           note.textContent="Training assistant: "+multi.count+" items to reach Level "+(monster.level+1)+
-            " · "+multi.total+" EXP"+(multi.wasted?" · "+multi.wasted+" EXP toward next level":"");
+            " · "+multi.total+" EXP"+(multi.wasted?
+              " · "+multi.wasted+(monster.level===99?" EXP unused at Level 100":" EXP toward next level"):"");
           quickActions.append(note);
           const planButton=document.createElement("button");planButton.type="button";
           planButton.textContent="✨ Plan next level";
