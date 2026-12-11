@@ -534,6 +534,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (sectionId === "homeSection") {
       renderHunterIdentity(document.getElementById("homeSection"), "homeHunterIdentity");
       renderNewSeekerGuide();
+      renderHomeRewardCentre();
       document.getElementById("firstHuntBattle").hidden = testMode ||
         Boolean(expansion.firstHuntDismissed || missionState.lifetimeWins || !firstBattleMonster());
     }
@@ -3941,6 +3942,41 @@ document.addEventListener("DOMContentLoaded", async () => {
       row.append(button);panel.append(row);
     }
   }
+  function openHomeRewardMilestones(kind){
+    window.showSection("battleSection");
+    showBattleSetupStep("modes");
+    const id=kind==="rival"?"rivalMilestones":"arenaMilestones";
+    const panel=document.getElementById(id);
+    if(panel){
+      panel.open=true;
+      panel.scrollIntoView?.({block:"start",behavior:"auto"});
+    }
+  }
+  function renderHomeRewardCentre(){
+    const home=document.getElementById("homeRewardCentre");
+    if(!home)return;
+    const standardReady=arenaMilestones.filter(([n])=>n!==250&&n!==350&&n<=standardCleared()&&!arenaMilestoneClaimed(n)).length;
+    const rivalReady=rivalMilestones.filter(({number,kind})=>kind!=="title"&&kind!=="outfit"&&number<=rivalCleared()&&!rivalMilestoneClaimed(number)).length;
+    const standard=document.getElementById("homeStandardRewards");
+    const rival=document.getElementById("homeRivalRewards");
+    const status=document.getElementById("homeRewardsStatus");
+    if(standard)standard.textContent=standardReady?standardReady+" reward"+(standardReady===1?"":"s")+" ready to claim":"No unclaimed milestones";
+    if(rival)rival.textContent=rivalReady?rivalReady+" reward"+(rivalReady===1?"":"s")+" ready to claim":"No unclaimed milestones";
+    if(status)status.textContent=standardReady+rivalReady?
+      (standardReady+rivalReady)+" arena milestone reward"+(standardReady+rivalReady===1?" is":"s are")+" ready to claim.":
+      "No unclaimed Arena milestones. Check missions and your gift inbox for more rewards.";
+    const gifts=document.getElementById("homeGiftRewards");
+    const notice=document.getElementById("giftNotice");
+    const noticeLink=document.getElementById("giftNoticeLink");
+    if(gifts)gifts.textContent=notice&&!notice.hidden&&noticeLink?.textContent?
+      noticeLink.textContent:"Open your inbox to check available gifts.";
+  }
+  for(const [id,kind] of [["homeStandardRewardsButton","standard"],["homeRivalRewardsButton","rival"]]){
+    const button=document.getElementById(id);
+    if(button)button.addEventListener("click",()=>openHomeRewardMilestones(kind));
+  }
+  const homeMissionRewardsButton=document.getElementById("homeMissionRewardsButton");
+  if(homeMissionRewardsButton)homeMissionRewardsButton.addEventListener("click",()=>window.showSection("missionsSection"));
   function renderBattleModeCards() {
     const standardProgress=document.getElementById("standardJourneyBar");
     const rivalProgress=document.getElementById("rivalJourneyBar");
