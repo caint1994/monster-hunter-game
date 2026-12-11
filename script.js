@@ -4008,6 +4008,74 @@ document.addEventListener("DOMContentLoaded", async () => {
       : championshipWins ? "Floor " + (towerBest() + 1) + " · Three Scanborn required" : "Win the Championship to unlock";
   }
 
+  // Squad presets store only barcode references, never a copy of monster stats or saves.
+  const squadPresetKey="scanbornBattleSquadPresets";
+  const squadPresetSlots=3;
+  function readSquadPresets(){
+    try{
+      const saved=JSON.parse(gameStorage.getItem(squadPresetKey)||"[]");
+      if(!Array.isArray(saved)||saved.length>squadPresetSlots)return [];
+      return Array.from({length:squadPresetSlots},(_,i)=>{
+        const codes=saved[i];
+        return Array.isArray(codes)&&codes.length>=1&&codes.length<=MAX_SQUAD_SIZE&&
+          codes.every(c=>typeof c==="string"&&c.length<=80)&&new Set(codes).size===codes.length?codes:[];
+      });
+    }catch(error){return Array.from({length:squadPresetSlots},()=>[]);}
+  }
+  function renderSquadPresets(message=""){
+    const actions=document.getElementById("squadPresetActions");
+    if(!actions)return;
+    actions.replaceChildren();
+    const status=document.getElementById("squadPresetStatus");
+    if(status)status.textContent=message;
+    const saved=readSquadPresets();
+    for(let slot=0;slot<squadPresetSlots;slot++){
+      const codes=saved[slot]||[];
+      const group=document.createElement("div");
+      group.className="squad-preset-slot";
+      const name=document.createElement("strong");
+      const members=codes.map(code=>collection.find(m=>m.barcode===code)).filter(Boolean);
+      name.textContent="Team "+(slot+1)+" · "+(codes.length?members.map(m=>m.nickname||m.name).join(", ")||"Unavailable members":"Empty");
+      const load=document.createElement("button");
+      load.type="button";load.textContent="Load team";load.disabled=!codes.length;
+      load.onclick=()=>{
+        const eligible=codes.map(code=>collection.find(m=>m.barcode===code&& !m.reserved&&!m.donated&&!onExpedition(m))).filter(Boolean);
+        const team=[];
+        for(const member of eligible){
+          if(team.length===MAX_SQUAD_SIZE)break;
+          if(member.rarity==="Mythical"&&team.some(m=>m.rarity==="Mythical"))continue;
+          team.push(member);
+        }
+        if(!team.length){renderSquadPresets("Team "+(slot+1)+" has no available Scanborn. Check Sanctuary and expeditions.");return;}
+        selectedSquad=team;
+        updateSquadSummary();
+        for(const choice of battleMonsterSelect.children)choice.__squadRefresh?.();
+        renderSquadPresets("Loaded Team "+(slot+1)+(team.length<codes.length?" — unavailable members were skipped.":"."));
+      };
+      const save=document.createElement("button");
+      save.type="button";save.textContent="Save current squad";
+      save.disabled=!selectedSquad.length;
+      save.onclick=()=>{
+        if(!selectedSquad.length)return;
+        const current=readSquadPresets();
+        current[slot]=selectedSquad.map(m=>m.barcode);
+        try{
+          gameStorage.setItem(squadPresetKey,JSON.stringify(current));
+          renderSquadPresets("Team "+(slot+1)+" saved on this device.");
+        }catch(error){renderSquadPresets("Unable to save the team. Check device storage.");}
+      };
+      const clear=document.createElement("button");
+      clear.type="button";clear.textContent="Clear saved team";clear.disabled=!codes.length;
+      clear.onclick=()=>{
+        const current=readSquadPresets();
+        current[slot]=[];
+        try{gameStorage.setItem(squadPresetKey,JSON.stringify(current));renderSquadPresets("Team "+(slot+1)+" cleared.");}
+        catch(error){renderSquadPresets("Unable to clear team. Check device storage.");}
+      };
+      group.append(name,load,save,clear);
+      actions.append(group);
+    }
+  }
   function renderBattleSelection() {
     renderHunterIdentity(document.getElementById("battleSetupIdentity"),"battleHunterIdentity");
     battleMonsterSelect.replaceChildren();
@@ -4016,6 +4084,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     selectedSquad = selectedSquad.filter(m =>
       collection.some(owned => owned.barcode === m.barcode && !owned.reserved)&&!onExpedition(m)).slice(0, MAX_SQUAD_SIZE);
     updateSquadSummary();
+    renderSquadPresets();
     renderRegions();
     renderChampionship();
     renderBattleModeCards();
@@ -4073,6 +4142,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (slot >= 0) selectedSquad.splice(slot, 1);
         else if (selectedSquad.length < MAX_SQUAD_SIZE && (monster.rarity!=="Mythical"||!selectedSquad.some(m=>m.rarity==="Mythical"))) selectedSquad.push(monster);
         updateSquadSummary();
+        renderSquadPresets();
         for (const choice of battleMonsterSelect.children) choice.__squadRefresh?.();
       });
       card.__squadRefresh = refresh;
