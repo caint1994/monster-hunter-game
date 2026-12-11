@@ -2894,9 +2894,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     return wrapper;
   }
 
+  // Reserve the perspective-only pose for artwork that looks straight ahead.
+  // Voltbit, Tempestalon and Elderbloom look left and need the player-side mirror.
   const frontFacingForms = new Set([
     "Glimoth", "Prismwing", "Sunweaver", "Smokewraith", "Bubblefin", "Pearlfin", "Tidalume",
-    "Elderbloom", "Voltbit", "Tempestalon", "Rivetick", "Nebuloom", "Astralume",
+    "Rivetick", "Nebuloom", "Astralume",
     "Lavabud", "Lavathan", "Kraklet", "Krakenor", "Oakling", "Oakent", "Oaklord"
   ]);
 

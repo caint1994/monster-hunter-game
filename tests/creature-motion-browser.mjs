@@ -47,8 +47,9 @@ after(async () => {
   await new Promise(resolve => server ? server.close(resolve) : resolve());
 });
 
-async function fixture(t, {reducedMotion = "no-preference", canvas = true, brokenSheet = false, realClock = false, gameSeed = null} = {}) {
-  const context = await browser.newContext({viewport: {width: 900, height: 700}, reducedMotion});
+async function fixture(t, {reducedMotion = "no-preference", canvas = true, brokenSheet = false, realClock = false, gameSeed = null,
+  userAgent, viewport = {width: 900, height: 700}} = {}) {
+  const context = await browser.newContext({viewport, reducedMotion, userAgent});
   t.after(() => context.close());
   context.setDefaultTimeout(5000);
   await context.route("**/*", route => {
@@ -434,4 +435,77 @@ test("the actual collection and battle mount motion while paced actions resolve 
   assert.ok(after.states.every(state=>state&&state.queue.length>0),"actual game events reach both artwork players");
   assert.ok(after.states.every(state=>state.queue.some(action=>["attack","special","hit"].includes(action.state))));
   assert.deepEqual(errors,[]);
+});
+
+test("left-facing battle portraits face inward through attacks and squad switches", async t => {
+  const iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+  const gameSeed = [
+    {barcode:"5901234123457",familyId:"electric",level:4,xp:0,attack:16,defence:13,rarity:"Common"},
+    {barcode:"4006381333931",familyId:"wind",level:25,xp:0,attack:58,defence:34,rarity:"Common"},
+    {barcode:"9780201379624",familyId:"nature",level:25,xp:0,attack:58,defence:34,rarity:"Common"}
+  ];
+  const variants = [
+    {name:"iPhone native artwork",userAgent:iphone,viewport:{width:390,height:844},mode:"native",switches:true},
+    {name:"iPhone reduced motion",userAgent:iphone,viewport:{width:390,height:844},reducedMotion:"reduce",mode:"native"},
+    {name:"desktop canvas",mode:"canvas"},
+    {name:"canvas unavailable",canvas:false,mode:"fallback"}
+  ];
+  for (const variant of variants) await t.test(variant.name, async t => {
+    const {page,errors} = await fixture(t,{...variant,realClock:true,gameSeed});
+    await page.goto(origin+"/?guest=1",{waitUntil:"load"});
+    await page.waitForFunction(()=>typeof window.showSection==="function",null,{polling:20});
+    await page.evaluate(()=>window.showSection("battleSection"));
+    await page.locator("#arenaModeButton").click();
+    for (let index=0;index<3;index++) {
+      await page.locator("#battleMonsterSelect button").filter({hasText:"SELECT SCANBORN"}).first().click();
+    }
+    await page.locator("#startBattleButton").click();
+
+    async function artworkReady() {
+      await page.locator("#playerBattleMonster").scrollIntoViewIfNeeded();
+      await page.waitForFunction(mode=>["playerBattleMonster","enemyBattleMonster"].every(id=>{
+        const art=document.querySelector("#"+id+" .creature-artwork");
+        const image=art?.querySelector("img");
+        return art&&image?.complete&&image.naturalWidth>0&&
+          (mode!=="canvas"||ScanbornMotion.inspect(art)?.ready);
+      }),variant.mode,{polling:20});
+    }
+
+    async function assertFacing(name,phase) {
+      const portraits=await page.evaluate(()=>["playerBattleMonster","enemyBattleMonster"].map(id=>{
+        const art=document.querySelector("#"+id+" .creature-artwork");
+        const child=art.querySelector(":scope > .scanborn-motion-canvas")||art.firstElementChild;
+        const style=getComputedStyle(child),bounds=child.getBoundingClientRect();
+        const matrix=new DOMMatrixReadOnly(style.transform==="none"?undefined:style.transform);
+        return {name:art.querySelector("img")?.alt,pose:art.dataset.pose,side:art.dataset.battleSide,
+          mirrored:matrix.m11<0,visible:Number(style.opacity)>0&&bounds.width>0&&bounds.height>0,
+          canvas:Boolean(art.querySelector("canvas")),native:art.classList.contains("motion-native-idle")};
+      }));
+      assert.equal(portraits[0].name,name,phase+" renders the selected creature");
+      assert.equal(portraits[0].pose,"left",name+" uses its painted facing direction");
+      assert.equal(portraits[0].mirrored,true,name+" faces right toward the opponent during "+phase);
+      assert.equal(portraits[1].mirrored,false,"opponent keeps facing left during "+phase);
+      for (const portrait of portraits) {
+        assert.equal(portrait.visible,true,portrait.side+" artwork remains visible during "+phase);
+        assert.equal(portrait.canvas,variant.mode==="canvas",portrait.side+" uses the intended renderer");
+        assert.equal(portrait.native,variant.mode==="native",portrait.side+" uses the intended native path");
+      }
+    }
+
+    await artworkReady();
+    await assertFacing("Voltbit","idle");
+    await page.locator("#attackButton").click();
+    await assertFacing("Voltbit","attack exchange");
+    await page.waitForFunction(()=>document.querySelector("#battleArena").getAttribute("aria-busy")!=="true",null,{timeout:10000,polling:20});
+    await assertFacing("Voltbit","completed attack");
+    for (const name of variant.switches?["Tempestalon","Elderbloom"]:[]) {
+      await page.locator("#squadSwitchButton").click();
+      await page.locator("#squadSwitchPanel button").filter({hasText:"SWITCH TO "+name.toUpperCase()}).click();
+      await artworkReady();
+      await assertFacing(name,"squad switch");
+      await page.waitForFunction(()=>document.querySelector("#battleArena").getAttribute("aria-busy")!=="true",null,{timeout:10000,polling:20});
+      await assertFacing(name,"completed switch");
+    }
+    assert.deepEqual(errors,[]);
+  });
 });
