@@ -2563,7 +2563,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const capsules = availableXPCapsules();
     const total = itemIDs.reduce((sum, id) => sum + inventory[id], 0) + capsules.length;
     inventoryStatus.textContent = total + " SUPPLIES • " + Object.values(expansion.claims).filter(r=>r.kind==="equipment").length + " EQUIPMENT";
-    if (capsules.length) inventoryList.appendChild(createXPCapsuleCard(capsules.length));
+    if (legacyCapsules().length) inventoryList.appendChild(createXPCapsuleCard(legacyCapsules().length));
     itemIDs.forEach(id => {
       const item = itemCatalog[id];
       const card = document.createElement("div");
@@ -2576,18 +2576,18 @@ document.addEventListener("DOMContentLoaded", async () => {
       const description = document.createElement("small");
       description.textContent = item.description;
       const count = document.createElement("b");
-      count.textContent = "OWNED: " + inventory[id];
+      count.textContent = "OWNED: " + (inventory[id]+(item.xp?extractedTierCount(id):0));
       card.append(symbol, name, description, count);
       if(item.stat){const use=document.createElement("button");use.textContent="OPEN TRAINING CENTRE";use.disabled=!inventory[id];use.addEventListener("click",()=>window.showSection("trainingSection"));card.append(use);}
       if (id === "training" || item.xp) {
         const use = document.createElement("button");
         use.textContent = "USE ON SCANBORN";
-        use.disabled = inventory[id] === 0 || activeMonsters().every(m => m.level >= 100) ||
+        use.disabled = (inventory[id]+(item.xp?extractedTierCount(id):0)) === 0 || activeMonsters().every(m => m.level >= 100) ||
           !inventoryWritable;
         use.addEventListener("click", () => {
           const chooser = document.getElementById("trainingTarget");
           chooser.hidden = false;
-          renderTrainingTargets(id);
+          if(item.xp&&extractedTierCount(id))renderXPCapsulePicker(id);else renderTrainingTargets(id);
         });
         card.appendChild(use);
       }
@@ -2595,9 +2595,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
+  const extractionTiers=["xp_lesser","xp_charged","xp_refined","xp_superior","xp_primal","xp_genesis"];
+  function extractionReward(monster){const table={Common:[0,0,1,1,2],Uncommon:[0,1,1,2,2],Rare:[1,1,2,2,3],Epic:[1,2,2,3,4],Legendary:[2,2,3,4,4],Mythical:[3,3,4,4,5]};const level=monster.level;const band=level===100?4:level>=50?3:level>=25?2:level>=10?1:0;return extractionTiers[(table[monster.rarity]||table.Common)[band]];}
+  function extractedTierCount(id){return availableXPCapsules().filter(r=>r.extractedEssence===id&&r.capsuleXP===itemCatalog[id].xp).length;}
+  function legacyCapsules(){return availableXPCapsules().filter(r=>!r.extractedEssence||r.capsuleXP!==itemCatalog[r.extractedEssence]?.xp);}
   function availableXPCapsules() {
     return donatedMonsters.filter(record =>
-      Number.isInteger(record.capsuleXP) && record.capsuleXP > 0 && record.capsuleXP <= 100);
+      Number.isInteger(record.capsuleXP) && record.capsuleXP > 0 && record.capsuleXP <= 5000);
   }
 
   function xpCapsuleRecipients() {
@@ -2608,23 +2612,24 @@ document.addEventListener("DOMContentLoaded", async () => {
     const card = document.createElement("article");
     card.className = "inventory-card";
     const title = document.createElement("strong");
-    title.textContent = "Essence Crystals";
+    title.textContent = "Legacy / remaining Essence";
     const owned = document.createElement("b");
     owned.textContent = "Owned: " + count;
     const use = document.createElement("button");
     use.type = "button";
     use.textContent = "Choose an Essence Crystal";
     use.disabled = !collectionWritable || !xpCapsuleRecipients().length;
-    use.onclick = renderXPCapsulePicker;
+    use.onclick = () => renderXPCapsulePicker();
     card.append(title, owned, use);
     return card;
   }
 
-  function renderXPCapsulePicker() {
+  function renderXPCapsulePicker(id=null) {
+    const eligible=()=>id?availableXPCapsules().filter(r=>r.extractedEssence===id&&r.capsuleXP===itemCatalog[id].xp):legacyCapsules();
     const chooser = document.getElementById("trainingTarget");
     const recipients = xpCapsuleRecipients();
     const quantities = new Map();
-    for (const {capsuleXP} of availableXPCapsules()) {
+    for (const {capsuleXP} of eligible()) {
       quantities.set(capsuleXP, (quantities.get(capsuleXP) ?? 0) + 1);
     }
     if (!quantities.size || !recipients.length) return;
@@ -2663,7 +2668,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     function plan() {
       if (!collectionWritable || chooser.hidden) return null;
-      const capsule = availableXPCapsules().find(record => record.capsuleXP === Number(amount.value));
+      const capsule = eligible().find(record => record.capsuleXP === Number(amount.value));
       const target = xpCapsuleRecipients().find(monster => monster.barcode === recipient.value);
       if (!capsule || !target) return null;
       const after = {...target};
@@ -4218,19 +4223,19 @@ document.addEventListener("DOMContentLoaded", async () => {
       return panel;
     }
 
-    const xp = Math.min(100, 10 + 2 * (Math.trunc(monster.level) - 1));
-    notice.textContent = "Dismiss to get one Essence Crystal worth " + xp + " XP.";
+    const essenceId=extractionReward(monster), essence=itemCatalog[essenceId], xp=essence.xp;
+    notice.textContent = "Essence Extraction reward: "+essence.name+" ("+xp+" XP).";
     const button = document.createElement("button");
     button.type = "button";
-    button.textContent = "Dismiss for Essence Crystal";
+    button.textContent = "EXTRACT ESSENCE";
     panel.append(notice, button);
 
     button.onclick = () => {
       if (!collection.includes(monster) || !monster.reserved || protectionMessage()) return;
       const name = (monster.nickname || monster.name) + " (" + monster.barcode + ")";
-      if (!confirm("Permanently dismiss " + name + " for one Essence Crystal worth " + xp + " XP?")) return;
+      if (!confirm("Permanently extract "+name+" for "+essence.name+" ("+xp+" XP)? This cannot be undone.")) return;
 
-      const donated = {...monster, donated: true, reserved: false, capsuleXP: xp};
+      const donated = {...monster, donated: true, reserved: false, capsuleXP: xp, extractedEssence:essenceId};
       const remaining = collection.filter(owned => owned !== monster);
       // The claimed barcode and its capsule are stored in the same collection write.
       if (!saveCollection(remaining, [...donatedMonsters, donated])) {
@@ -4243,7 +4248,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (clearDonatedAssignments([donated])) saveExpansion(expansion);
       rememberBestiaryProgress();
       showReserveTab(true);
-      reserveNotice("Essence Crystal worth " + xp + " XP added to Inventory." +
+      reserveNotice(essence.name+" ("+xp+" XP) added to Inventory." +
         (returnedGear ? " Equipped gear returned to inventory." : ""));
     };
     return panel;
@@ -6392,7 +6397,8 @@ restoreInput.addEventListener("change", async () => {
       (monster.reserved === undefined || typeof monster.reserved === "boolean") &&
       (monster.donated === undefined || typeof monster.donated === "boolean") &&
       (monster.capsuleXP === undefined || (monster.donated === true && Number.isInteger(monster.capsuleXP)
-        && monster.capsuleXP >= 0 && monster.capsuleXP <= 100)) &&
+        && monster.capsuleXP >= 0 && monster.capsuleXP <= (monster.extractedEssence?itemCatalog[monster.extractedEssence]?.xp||0:100))) &&
+      (monster.extractedEssence===undefined||(monster.donated===true&&extractionTiers.includes(monster.extractedEssence))) &&
       (monster.geneticTrait===undefined||["Fierce","Resilient","Gifted","Adaptable","Energetic","Mutated"].includes(monster.geneticTrait)) &&
       (monster.masteryWins===undefined||(Number.isSafeInteger(monster.masteryWins)&&monster.masteryWins>=0)) &&
       Number.isInteger(monster.level) &&
