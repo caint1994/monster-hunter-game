@@ -4615,6 +4615,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       collection.filter(m => m.rarity === "Legendary").length;
 
     const roleFilter=document.getElementById("collectionRoleFilter");
+    const typeFilter=document.getElementById("collectionTypeFilter")?.value||"all";
+    const rarityFilter=document.getElementById("collectionRarityFilter")?.value||"all";
+    const stageFilter=document.getElementById("collectionStageFilter")?.value||"all";
     const sortMode=document.getElementById("collectionSort")?.value||"prestige";
     const activeTab = document.getElementById("activeMonstersButton");
     const reserveTab = document.getElementById("reserveMonstersButton");
@@ -4637,10 +4640,17 @@ document.addEventListener("DOMContentLoaded", async () => {
       pinnedFilterButton.setAttribute("aria-pressed",String(pinnedOnly));
     }
     const searchTerm=(document.getElementById("collectionSearch")?.value||"").trim().toLocaleLowerCase();
-    const filtered = visible.filter(monster => (!pinnedOnly||pinned.has(monster.barcode)) && (!roleFilter || roleFilter.value === "all" || getRole(monster) === roleFilter.value) && (!searchTerm || [monster.name,monster.nickname,monster.barcode].some(value=>String(value||"").toLocaleLowerCase().includes(searchTerm))));
+    const filtered = visible.filter(monster =>
+      (!pinnedOnly || pinned.has(monster.barcode)) &&
+      (!roleFilter || roleFilter.value === "all" || getRole(monster) === roleFilter.value) &&
+      (typeFilter === "all" || getBattleType(monster) === typeFilter) &&
+      (rarityFilter === "all" || monster.rarity === rarityFilter) &&
+      (stageFilter === "all" || getStageName(monster.level) === stageFilter) &&
+      (!searchTerm || [monster.name,monster.nickname,monster.barcode].some(value=>String(value||"").toLocaleLowerCase().includes(searchTerm)))
+    );
     if (visible.length && !filtered.length) {
       const hint = document.createElement("p");
-      hint.textContent = pinnedOnly ? "No pinned Scanborn match these filters. Unpin the filter or pin a Scanborn to find it here." : searchTerm ? "No Scanborn match your search or selected role." : "No Scanborn match this battle role.";
+      hint.textContent = pinnedOnly ? "No pinned Scanborn match these filters. Unpin the filter or pin a Scanborn to find it here." : searchTerm ? "No Scanborn match your search or selected filters." : "No Scanborn match the selected filters.";
       collectionList.append(hint);
     }
     const sorted=sortPrestigeCollection(filtered,sortMode);
@@ -6803,6 +6813,19 @@ if(roleMoveButton) roleMoveButton.addEventListener("click",()=>{
 });
 const collectionRoleFilter=document.getElementById("collectionRoleFilter");
 if(collectionRoleFilter)collectionRoleFilter.addEventListener("change",renderCollection);
+for(const id of ["collectionTypeFilter","collectionRarityFilter","collectionStageFilter"]){
+  document.getElementById(id)?.addEventListener("change",renderCollection);
+}
+document.getElementById("collectionClearFilters")?.addEventListener("click",()=>{
+  for(const id of ["collectionRoleFilter","collectionTypeFilter","collectionRarityFilter","collectionStageFilter"]){
+    const select=document.getElementById(id);
+    if(select)select.value="all";
+  }
+  const search=document.getElementById("collectionSearch");
+  if(search)search.value="";
+  pinnedOnly=false;
+  renderCollection();
+});
 const collectionSort=document.getElementById("collectionSort");
 if(collectionSort)collectionSort.addEventListener("change",renderCollection);
 const collectionSearch=document.getElementById("collectionSearch");
