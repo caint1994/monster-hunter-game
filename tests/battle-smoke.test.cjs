@@ -960,7 +960,7 @@ test("each usable item type can be discovered and stays in inventory", async () 
     ["9900000000851", "potion"],
     ["9900000000097", "battery"],
     ["9900000000028", "shield"],
-    ["9900000000059", "training"],
+    ["9900000000059", "xp_lesser"],
     ["9900000000141", "crystal"]
   ];
   for (const [code, item] of cases) {
@@ -1178,7 +1178,7 @@ test("reserve persists through reload, hides monsters from squad selection and c
 });
 
 test("dismissal previews the capsule reward, supports cancelling and saves the claimed barcode", async () => {
-  const donor = {...monster, barcode:"5012340000133", nickname:"Spare", familyId:"water", level:10, reserved:true};
+  const donor = {...monster, barcode:"5012340000133", nickname:"Spare", familyId:"water", level:10, rarity:"Uncommon", reserved:true};
   const favorite = {...monster, nickname:"Favourite", xp:144};
   let confirmed = false;
   let prompt = "";
@@ -1227,7 +1227,8 @@ test("dismissal previews the capsule reward, supports cancelling and saves the c
   reopened.localStorage.failWrites = false;
   await use.click();
   await use.click();
-  assert.equal(savedMonsters(reopened).find(m=>m.barcode===favorite.barcode).xp,244);
+  assert.equal(savedMonsters(reopened).find(m=>m.barcode===favorite.barcode).level,10);
+  assert.equal(savedMonsters(reopened).find(m=>m.barcode===favorite.barcode).xp,64);
   assert.equal(savedMonsters(reopened).find(m=>m.barcode===donor.barcode).capsuleXP,0);
   assert.equal(savedMonsters(reopened).find(m=>m.barcode===donor.barcode).capsuleXP,0);
 });
