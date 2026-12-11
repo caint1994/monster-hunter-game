@@ -5572,6 +5572,28 @@ function finishBattle(won, message) {
   if (won) { missionEvent("wins"); message+=awardMastery(); }
   renderHunterIdentity(battleResult,"resultHunterIdentity",won?"victory":"defeat");
   const paid = won && earnCoins(coins);
+  const summary=document.getElementById("battleRewardSummary");
+  const xpSummary=document.getElementById("battleRewardXP");
+  const coinSummary=document.getElementById("battleRewardCoins");
+  const milestoneSummary=document.getElementById("battleRewardMilestone");
+  if(summary&&xpSummary&&coinSummary&&milestoneSummary){
+    summary.hidden=!won;
+    xpSummary.replaceChildren();
+    if(won){
+      const rewardXP=currentBattle.rewardXP;
+      const xpLines=rewardXP?.saved===false?["EXP: Save unsuccessful — no EXP awarded."]:
+        rewardXP?.entries?.length?rewardXP.entries.map(entry=>entry.name+": +"+entry.amount+" EXP"):
+        ["EXP: No additional EXP (MAX LEVEL or no eligible recipient)."];
+      for(const line of xpLines){const item=document.createElement("p");item.textContent=line;xpSummary.append(item);}
+      coinSummary.textContent=paid?"Honour Coins: +"+coins+" HC":"Honour Coins: Reward could not be saved.";
+      const milestoneUnlocked=message.match(/Milestone reward unlocked[^.]*\./g)||[];
+      const unlockedEquipment=message.includes("Epic equipment unlocked!");
+      milestoneSummary.textContent=milestoneUnlocked.length
+        ?milestoneUnlocked.join(" ")
+        :unlockedEquipment?"Bonus: Epic equipment unlocked."
+        :"Milestones: No new milestone reward this battle.";
+    }
+  }
   battleResultMessage.textContent = message + (paid ? " +" + coins + " HC earned!" : won ? " Coin reward could not be saved." : "");
   battleResultArtwork.replaceChildren(
     createArtwork(won ? currentBattle.player : currentBattle.enemy, true)
@@ -6178,6 +6200,7 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
       xpResults.push({monster,before,applied});
     }
     const xpSaved=!xpResults.length||saveCollection();
+    currentBattle.rewardXP={saved:xpSaved, entries:xpSaved?xpResults.map(({monster,applied})=>({name:monster.nickname||monster.name,amount:applied})):[] ,maxLevel:!xpResults.length};
     if(xpSaved)xpResults.forEach(({monster,before})=>finishMonsterXP(before,monster));else xpResults.forEach(({monster,before})=>Object.assign(monster,before));
     renderArenaMonster(playerBattleMonster, currentBattle.player);
 
