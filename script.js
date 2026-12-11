@@ -1974,7 +1974,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     ];
     for(const [id,label,count,target,reward,daily] of tasks) {
       const card=document.createElement("article");card.className="inventory-card";
-      if(/^discover(?:25|100|250|500|1000)$/.test(id))card.dataset.discoveryAchievement=id;
+      if(card.dataset&&/^discover(?:25|100|250|500|1000)$/.test(id))card.dataset.discoveryAchievement=id;
       const heading=document.createElement("strong");heading.textContent=(id.startsWith("week-")?"WEEKLY • ":daily?"DAILY • ":"ACHIEVEMENT • ")+label;
       const progress=document.createElement("progress");progress.max=target;progress.value=Math.min(count,target);progress.style.width="100%";
       const detail=document.createElement("p");detail.textContent=Math.min(count,target)+"/"+target+" • "+reward+" HC";
@@ -1989,7 +1989,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         if(!saveMissions({...missionState,[field]:[...missionState[field],id]})){renderMissions("Unable to save claim.");return;}
         if(!earnCoins(reward)){saveMissions(previous);renderMissions("Unable to save reward.");return;}
         renderMissions("Reward claimed: +"+reward+" HC!");
-        rewardCelebration("REWARD CLAIMED!", "+"+reward+" Honour Coins",daily?1:3,"🪙",label);
+        if(/^discover(?:25|100|250|500|1000)$/.test(id)){
+          rewardCelebration("DISCOVERY MILESTONE!", "+"+reward+" Honour Coins",3,"🏆",
+            label+" · Achievement unlocked");
+        }else{
+          rewardCelebration("REWARD CLAIMED!", "+"+reward+" Honour Coins",daily?1:3,"🪙",label);
+        }
       });
       card.append(heading,progress,detail,button);root.appendChild(card);
     }
