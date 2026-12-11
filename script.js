@@ -2036,7 +2036,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
     }
     const controls=document.getElementById("missionsFilters");
-    if(controls){
+    if(controls && typeof controls.querySelectorAll==="function"){
       for(const button of controls.querySelectorAll("button[data-missions-filter]")){
         button.onclick=()=>{missionsViewFilter=button.dataset.missionsFilter;applyMissionsViewFilter();};
       }
