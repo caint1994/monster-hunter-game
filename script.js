@@ -2676,6 +2676,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       option.textContent=(monster.nickname||monster.name)+" • Level "+monster.level;
       targetSelect.append(option);
     }
+    targetSelect.value=monsters[0]?.barcode||"";
     targetLabel.append(targetSelect);
     const quantityLabel=document.createElement("label");
     quantityLabel.textContent="How many items?";
