@@ -40,5 +40,5 @@ test("discovery achievement grants only existing reward with special celebration
   assert.match(body,/rewardCelebration\("DISCOVERY MILESTONE!", "\+"\+reward\+" Honour Coins"/);
   assert.match(body,/if\(!earnCoins\(reward\)\)/);
   assert.match(body,/if\(!saveMissions\(/);
-  assert.match(body,/if\(card\.dataset&&/);
+  assert.match(body,/if\(card\.dataset\)\{card\.dataset\.missionId=id/);
 });
