@@ -31,6 +31,8 @@ jobs:
         run: node --test tests/essence-recommendation.test.mjs
       - name: Test combined EXP item training planner
         run: node --test tests/multi-essence-planner.test.mjs
+      - name: Check existing discovery milestone previews
+        run: node --test tests/discovery-milestone-preview.test.mjs
       - name: Check Rival rewards, persistent claims and save recovery
         run: node --test tests/rival-rewards.test.cjs
       - name: Run combat and save regression suite
