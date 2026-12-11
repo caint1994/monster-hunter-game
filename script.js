@@ -2692,7 +2692,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     function plan(){
       const monster=monsters.find(m=>m.barcode===targetSelect.value);
       const count=Number(quantity.value);
-      if(!monster||!collection.includes(monster)||monsterBusy(monster)||!Number.isSafeInteger(count)||count<1||count>inventory[id]||!inventoryWritable||!collectionWritable)return null;
+      if(chooser.hidden||!monster||!collection.includes(monster)||monsterBusy(monster)||!Number.isSafeInteger(count)||count<1||count>inventory[id]||!inventoryWritable||!collectionWritable)return null;
       const after={...monster};
       const perItem=item.xp||trainingCrystalXP(monster);
       const boosted=Math.ceil(perItem*(1+gearFor(monster,"relic")+geneBonus(monster,"Adaptive")));
