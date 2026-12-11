@@ -4289,6 +4289,35 @@ document.addEventListener("DOMContentLoaded", async () => {
       actions.append(group);
     }
   }
+  function chooseBalancedSquad(eligible){
+    // Greedy, deterministic selection. Prioritise strong creatures while rewarding
+    // different types and roles, which can help against changing opponents.
+    const remaining=[...eligible];
+    const team=[];
+    const power=monster=>{
+      const stats=monsterStats(monster);
+      return Object.values(stats).reduce((sum,value)=>sum+(Number.isFinite(value)?Math.max(0,value):0),0);
+    };
+    const ranked=remaining.map(monster=>({monster,power:power(monster)}));
+    const maxPower=Math.max(1,...ranked.map(entry=>entry.power));
+    while(team.length<MAX_SQUAD_SIZE&&ranked.length){
+      const existingTypes=new Set(team.map(getBattleType));
+      const existingRoles=new Set(team.map(getRole));
+      const candidates=ranked.filter(({monster})=>monster.rarity!=="Mythical"||!team.some(member=>member.rarity==="Mythical"));
+      if(!candidates.length)break;
+      candidates.sort((a,b)=>{
+        const score=entry=>entry.power/maxPower*100+
+          (team.length&&!existingTypes.has(getBattleType(entry.monster))?45:0)+
+          (team.length&&!existingRoles.has(getRole(entry.monster))?30:0);
+        return score(b)-score(a) || b.power-a.power ||
+          String(a.monster.barcode).localeCompare(String(b.monster.barcode));
+      });
+      const chosen=candidates[0].monster;
+      team.push(chosen);
+      ranked.splice(ranked.findIndex(entry=>entry.monster.barcode===chosen.barcode),1);
+    }
+    return team;
+  }
   // Quick squad selection reuses normal battle eligibility and never edits or saves a monster.
   function quickBuildSquad(mode){
     const status=document.getElementById("quickSquadStatus");
@@ -4302,6 +4331,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(mode==="pinned"){
       const pins=pinnedMonsters();
       eligible=eligible.filter(monster=>pins.has(monster.barcode));
+    }
+    if(mode==="balanced"){
+      const team=chooseBalancedSquad(eligible);
+      if(!team.length){if(status)status.textContent="No Scanborn are currently available for battle.";return;}
+      selectedSquad=team;
+      renderBattleSelection();
+      if(status)status.textContent="Balanced squad: "+team.map(m=>m.nickname||m.name).join(", ")+". "+new Set(team.map(getBattleType)).size+" elements, "+new Set(team.map(getRole)).size+" battle roles.";
+      return;
     }
     eligible.sort((a,b)=>{
       const power=m=>{const stats=monsterStats(m);return Object.values(stats).reduce((sum,value)=>sum+(Number.isFinite(value)?value:0),0);};
@@ -4323,6 +4360,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   document.getElementById("quickSquadStrongest")?.addEventListener("click",()=>quickBuildSquad("strongest"));
   document.getElementById("quickSquadPinned")?.addEventListener("click",()=>quickBuildSquad("pinned"));
+  document.getElementById("quickSquadBalanced")?.addEventListener("click",()=>quickBuildSquad("balanced"));
   document.getElementById("quickSquadClear")?.addEventListener("click",()=>quickBuildSquad("clear"));
   function renderBattleSelection() {
     renderHunterIdentity(document.getElementById("battleSetupIdentity"),"battleHunterIdentity");
