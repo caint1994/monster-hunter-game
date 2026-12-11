@@ -2069,7 +2069,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       });
       card.append(heading,progress,detail,button);root.appendChild(card);
     }
-    applyMissionsViewFilter();
+    if(typeof applyMissionsViewFilter==="function")applyMissionsViewFilter();
     if(typeof applyRewardNotificationBadges==="function")applyRewardNotificationBadges();
   }
   function renderMarketplace(message = "") {
