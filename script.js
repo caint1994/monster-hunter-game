@@ -3972,12 +3972,21 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(!leadCounter&&counters.includes(target.types[0]))suggestions.push("move an opening counter into the first slot");
     advice.textContent="Suggestion: "+(suggestions.length?suggestions.join("; "):"Your squad looks promising. Consider enemy moves and stats before starting.")+".";
   }
+  // Reward preview only: reads the existing ladders without granting or changing rewards.
+  function nextLadderMilestone(kind,cleared){
+    const milestones=kind==="rival"?
+      rivalMilestones.map(reward=>({number:reward.number,label:reward.label})):
+      arenaMilestones.map(([number,label])=>({number,label}));
+    const next=milestones.find(reward=>reward.number>cleared);
+    return next?{...next,remaining:next.number-cleared}:null;
+  }
   function renderNextBattleBriefing(){
     const panel=document.getElementById("nextBattleBriefing");
     if(!panel)return;
     const opponent=document.getElementById("nextBattleOpponent");
     const difficulty=document.getElementById("nextBattleDifficulty");
     const rewards=document.getElementById("nextBattleRewards");
+    const milestone=document.getElementById("nextBattleMilestone");
     if(!opponent||!difficulty||!rewards)return;
     if(pendingWildEncounter||championshipSelected||towerSelected||selectedRegion!==null){
       renderBattleAssessment(null);
@@ -3988,6 +3997,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     const rival=rivalModeSelected;
     const cleared=rival?rivalCleared():standardCleared();
     const stageNumber=cleared>=400?400:cleared+1;
+    if(milestone){
+      const upcoming=nextLadderMilestone(rival?"rival":"standard",cleared);
+      milestone.textContent=upcoming?
+        "Next guaranteed milestone: "+upcoming.label+" at "+upcoming.number+
+        " wins · "+upcoming.remaining+" more win"+(upcoming.remaining===1?"":"s")+
+        ". Claim it from "+(rival?"Rival Trainer":"Standard Arena")+" rewards.":
+        "All 400 ladder victories complete. Review any unclaimed milestone rewards in the Battle modes screen.";
+    }
     const stage=rival?rivalStage(stageNumber):standardStage(stageNumber);
     const opponentTypes=rival?stage.types:[stage.type];
     renderBattleAssessment({rival,level:stage.level,types:opponentTypes});
