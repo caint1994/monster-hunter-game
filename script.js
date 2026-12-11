@@ -3430,14 +3430,58 @@ document.addEventListener("DOMContentLoaded", async () => {
     return details;
   }
 
-  function openMonsterXPFromProfile(monster,id) {
+  // A read-only recommendation. The inventory picker remains the only way to spend EXP.
+  function estimateEssenceUse(monster,rawXP){
+    const amount=Math.max(0,Math.floor(Number(rawXP)||0));
+    const next=Math.max(0,getXPRequired(monster)-monster.xp);
+    let level=monster.level,xp=monster.xp,remaining=amount,applied=0;
+    while(remaining>0&&level<100){
+      const cost=(rarityXP[monster.rarity]||100)+(level-1)*10;
+      const step=Math.min(remaining,cost-xp);
+      remaining-=step;applied+=step;xp+=step;
+      if(xp>=cost){level++;xp=0;}
+    }
+    return {level,applied,wasted:amount-applied,next,amount};
+  }
+  function recommendEssence(monster,candidates){
+    if(monster.level>=100||!candidates.length)return null;
+    const evaluated=candidates.filter(candidate=>candidate.count>0&&candidate.xp>0).map(candidate=>({
+      ...candidate,...estimateEssenceUse(monster,candidate.xp)
+    }));
+    if(!evaluated.length)return null;
+    // Use the smallest essence that reaches the next level; otherwise use the
+    // largest useful smaller essence. This preserves expensive items near Lv100.
+    const levellers=evaluated.filter(item=>item.level>monster.level);
+    const pool=levellers.length?levellers:evaluated;
+    pool.sort((a,b)=>levellers.length?
+      a.wasted-b.wasted || a.xp-b.xp || a.id.localeCompare(b.id):
+      b.applied-a.applied || a.xp-b.xp || a.id.localeCompare(b.id));
+    return pool[0];
+  }
+  function availableEssenceChoices(monster){
+    const bonus=1+gearFor(monster,"relic")+geneBonus(monster,"Adaptive");
+    const candidates=[];
+    for(const id of itemIDs){
+      const item=itemCatalog[id];
+      if(!item.xp)continue;
+      if(inventory[id]>0)candidates.push({id,source:"inventory",count:inventory[id],xp:Math.ceil(item.xp*bonus),baseXP:item.xp,label:item.name});
+      const extracted=extractedTierCount(id);
+      if(extracted>0)candidates.push({id,source:"capsule",count:extracted,xp:item.xp,baseXP:item.xp,label:item.name+" (extracted)"});
+    }
+    for(const amount of [...new Set(legacyCapsules().map(record=>record.capsuleXP))]){
+      const count=legacyCapsules().filter(record=>record.capsuleXP===amount).length;
+      candidates.push({id:"legacy_capsule",source:"legacy",count,xp:amount,baseXP:amount,label:"Legacy Essence ("+amount+" EXP)"});
+    }
+    return candidates;
+  }
+  function openMonsterXPFromProfile(monster,id,source=null) {
     if(!collection.includes(monster)||monster.reserved||monster.level>=100||monsterBusy(monster))return;
     inventoryCategory="supplies";
     window.showSection("inventorySection");
     const chooser=document.getElementById("trainingTarget");
     if(!chooser)return;
     chooser.hidden=false;
-    if(id==="legacy_capsule"||extractedTierCount(id)>0&&inventory[id]===0){
+    if(id==="legacy_capsule"||source==="capsule"||extractedTierCount(id)>0&&inventory[id]===0){
       renderXPCapsulePicker(id==="legacy_capsule"?null:id,monster.barcode);
     }else{
       renderTrainingTargets(id,monster.barcode);
@@ -3502,6 +3546,24 @@ document.addEventListener("DOMContentLoaded", async () => {
       const xpHeading=document.createElement("p");
       xpHeading.textContent=monster.level>=100?"MAX LEVEL — no EXP needed":availableXP.length?"Use EXP on this Scanborn:":"No EXP items available. Find more by scanning and battling.";
       quickActions.append(xpHeading);
+      if(monster.level<100&&availableXP.length){
+        const recommended=recommendEssence(monster,availableEssenceChoices(monster));
+        if(recommended){
+          const tip=document.createElement("p");
+          tip.setAttribute("role","status");
+          tip.textContent="Suggested: "+recommended.label+" · Level "+monster.level+" → "+recommended.level+
+            " · +"+recommended.applied+" EXP"+
+            (recommended.wasted?" · "+recommended.wasted+" EXP would be unused":"")+
+            ". Preview before using.";
+          quickActions.append(tip);
+          const useRecommended=document.createElement("button");
+          useRecommended.type="button";
+          useRecommended.textContent="⭐ Preview recommended EXP item";
+          useRecommended.disabled=!inventoryWritable||!collectionWritable||monsterBusy(monster);
+          useRecommended.onclick=()=>openMonsterXPFromProfile(monster,recommended.id,recommended.source);
+          quickActions.append(useRecommended);
+        }
+      }
       for(const id of availableXP){
         const amount=id==="legacy_capsule"?legacyCapsules().length:inventory[id]+extractedTierCount(id);
         const label=id==="legacy_capsule"?"Legacy Essence Crystals":itemCatalog[id].name;
