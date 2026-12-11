@@ -509,3 +509,288 @@ test("left-facing battle portraits face inward through attacks and squad switche
     assert.deepEqual(errors,[]);
   });
 });
+
+const iphoneUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+
+async function nativeBattleFixture(t, options = {}) {
+  const result = await fixture(t, {userAgent:iphoneUserAgent,viewport:{width:390,height:844},
+    realClock:true,gameSeed:[],...options});
+  const source = await readFile(new URL("script.js", root), "utf8");
+  const marker = "\naccountCheckpoint();\nvoid refreshGiftNotice();\n});";
+  assert.equal(source.split(marker).length,2,"instrument only the locally served test copy");
+  const hook = `
+window.__nativeBattleTest={
+  forms:families.flatMap(f=>f.forms.map((form,stage)=>({name:form.name,familyId:f.id,level:[1,10,25][stage]}))),
+  render(form){
+    const monster={barcode:"native-test-"+form.name,familyId:form.familyId,level:form.level,xp:0,attack:50,defence:50,rarity:"Common"};
+    updateMonsterForm(monster);
+    renderArenaMonster(playerBattleMonster,monster);
+    renderArenaMonster(enemyBattleMonster,{...monster,barcode:monster.barcode+"-enemy"});
+  },
+  play(side,state){playCreatureState(side==="player"?playerBattleMonster:enemyBattleMonster,state);},
+  effect(side,kind){battleEffect(side,5,kind,false);},
+  finish(winnerSide){
+    const winner=winnerSide==="player"?playerBattleMonster:enemyBattleMonster;
+    const loser=winnerSide==="player"?enemyBattleMonster:playerBattleMonster;
+    finishNativeBattleMotion(winner.querySelector(".creature-artwork"),loser.querySelector(".creature-artwork"));
+  }
+};
+`;
+  await result.context.route(/\/script\.js(?:\?|$)/, route => route.fulfill({
+    status:200,contentType:"text/javascript",body:source.replace(marker,hook+marker)
+  }));
+  await result.page.goto(origin+"/?guest=1",{waitUntil:"load"});
+  await result.page.waitForFunction(()=>window.__nativeBattleTest&&window.showSection);
+  await result.page.evaluate(()=>{
+    showSection("battleSection");
+    document.querySelector("#battleSetup").style.display="none";
+    document.querySelector("#battleArena").style.display="block";
+    document.querySelector("#battleControls").style.display="none";
+    document.querySelector("#battleArena").scrollIntoView();
+    window.__nativePortrait=side=>document.querySelector("#"+(side==="player"?"playerBattleMonster":"enemyBattleMonster")+" .creature-artwork");
+    window.__nativeRead=side=>{
+      const art=__nativePortrait(side),child=art.firstElementChild,image=art.querySelector("img");
+      const a=getComputedStyle(art),c=getComputedStyle(child),bounds=child.getBoundingClientRect();
+      const matrix=new DOMMatrixReadOnly(c.transform==="none"?undefined:c.transform);
+      const mirror=side==="player"&&art.dataset.pose==="left";
+      const tilt=art.dataset.pose!=="front"||(side==="player"?matrix.m13<0:matrix.m13>0);
+      let visible=image?.complete&&image.naturalWidth>0&&bounds.width>1&&bounds.height>1;
+      for(let node=child;node&&node!==document.body;node=node.parentElement){
+        const css=getComputedStyle(node);visible&&=css.display!=="none"&&css.visibility!=="hidden"&&Number(css.opacity)>.01;
+      }
+      return {visible,face:(matrix.m11<0)===mirror&&tilt,canvas:!!art.querySelector("canvas"),
+        vector:[a.transform,a.translate,a.scale,a.rotate,a.opacity,c.transform,c.translate,c.scale,c.rotate,c.opacity]};
+    };
+  });
+  return result;
+}
+
+test("all 60 native iPhone forms animate guard, heal, victory and defeat on both battle sides", async t => {
+  const {page,errors}=await nativeBattleFixture(t);
+  const results=await page.evaluate(async()=>{
+    const results=[];
+    for(const form of __nativeBattleTest.forms)for(const side of ["player","enemy"])for(const state of ["guard","heal","victory","defeat"]){
+      __nativeBattleTest.render(form);
+      await Promise.all(["player","enemy"].map(side=>__nativePortrait(side).querySelector("img").decode()));
+      const art=__nativePortrait(side),before=new Set(art.getAnimations({subtree:true}));
+      // Idle breathing must not produce a false pass for a missing action pose.
+      for(const animation of before){animation.pause();animation.currentTime=0;}
+      if(state==="guard"||state==="heal")__nativeBattleTest.effect(side,state);
+      else __nativeBattleTest.play(side,state);
+      const body=art.getAnimations({subtree:true}).filter(animation=>!before.has(animation));
+      const samples=[];
+      for(const fraction of [0,.18,.4,.6,.8,.99]){
+        for(const animation of body){
+          const timing=animation.effect.getTiming();animation.pause();
+          animation.currentTime=Number(timing.delay)+(Number(timing.duration)||1)*fraction;
+        }
+        samples.push(__nativeRead(side));
+      }
+      results.push({name:form.name,side,state,tracks:body.length,
+        moved:samples.some(sample=>JSON.stringify(sample.vector)!==JSON.stringify(samples[0].vector)),
+        visible:samples.every(sample=>sample.visible),facing:samples.every(sample=>sample.face),
+        native:samples.every(sample=>!sample.canvas)});
+    }
+    return results;
+  });
+  assert.equal(results.length,480);
+  assert.equal(new Set(results.map(result=>result.name)).size,60);
+  for(const result of results){
+    const label=result.name+" "+result.side+" "+result.state;
+    assert.ok(result.tracks>0&&result.moved,label+" has an action-specific body animation");
+    assert.equal(result.visible,true,label+" keeps its artwork visible");
+    assert.equal(result.facing,true,label+" preserves the inward facing transform");
+    assert.equal(result.native,true,label+" retains native images without a canvas");
+  }
+  assert.deepEqual(errors,[]);
+});
+
+test("native iPhone action poses preserve all forms with reduced motion enabled", async t => {
+  const {page,errors}=await nativeBattleFixture(t,{reducedMotion:"reduce"});
+  const results=await page.evaluate(async()=>{
+    const results=[];
+    for(const form of __nativeBattleTest.forms)for(const side of ["player","enemy"])for(const state of ["guard","heal","victory","defeat"]){
+      __nativeBattleTest.render(form);
+      await __nativePortrait(side).querySelector("img").decode();
+      __nativeBattleTest.play(side,state);
+      const art=__nativePortrait(side),animations=art.getAnimations({subtree:true}).filter(animation=>{
+        // The shared reduced-motion CSS makes transitions effectively instant.
+        // Do not stretch a .01ms static-style update into an artificial motion.
+        if(animation.constructor.name==="CSSTransition"&&Number(animation.effect.getTiming().duration)<=1){animation.finish();return false;}
+        return true;
+      });
+      const samples=[];
+      for(const fraction of [0,.5,.99]){
+        for(const animation of animations){const timing=animation.effect.getTiming();animation.pause();animation.currentTime=Number(timing.delay)+(Number(timing.duration)||0)*fraction;}
+        samples.push(__nativeRead(side));
+      }
+      const stable=samples.every(sample=>JSON.stringify(sample.vector)===JSON.stringify(samples[0].vector));
+      results.push({name:form.name,side,state,stable,
+        safe:samples.every(sample=>sample.visible&&sample.face&&!sample.canvas),
+        diagnostic:stable?null:{vectors:samples.map(sample=>sample.vector),tracks:animations.map(animation=>({
+          name:animation.animationName||animation.constructor.name,timing:animation.effect.getTiming()
+        }))}});
+    }
+    return results;
+  });
+  assert.equal(results.length,480);
+  for(const result of results){
+    const label=result.name+" "+result.side+" "+result.state;
+    assert.equal(result.stable,true,label+" respects reduced motion "+JSON.stringify(result.diagnostic));
+    assert.equal(result.safe,true,label+" remains visible and correctly oriented");
+  }
+  assert.deepEqual(errors,[]);
+});
+
+test("native action replacement, persistent defeat and remounts do not leak obsolete poses", async t => {
+  const {page,errors}=await nativeBattleFixture(t);
+  const replacement=await page.evaluate(async()=>{
+    __nativeBattleTest.render(__nativeBattleTest.forms.find(form=>form.name==="Voltbit"));
+    await __nativePortrait("player").querySelector("img").decode();
+    const art=__nativePortrait("player");
+    __nativeBattleTest.play("player","guard");
+    const guard=art.getAnimations({subtree:true}).filter(animation=>Number.isFinite(Number(animation.effect.getTiming().iterations)));
+    for(const animation of guard){animation.pause();animation.currentTime=Number(animation.effect.getTiming().duration)/2;}
+    __nativeBattleTest.play("player","heal");
+    return {guardTracks:guard.length,oldCancelled:guard.every(animation=>animation.playState==="idle"),
+      state:art.dataset.nativeMotionState,safe:__nativeRead("player")};
+  });
+  assert.ok(replacement.guardTracks>0,"guard started a finite creature pose");
+  assert.equal(replacement.oldCancelled,true,"heal replaces an obsolete guard animation");
+  assert.equal(replacement.state,"heal");
+  assert.ok(replacement.safe.visible&&replacement.safe.face&&!replacement.safe.canvas);
+
+  await page.evaluate(()=>{
+    __nativeBattleTest.play("player","idle");
+    __nativeBattleTest.play("player","defeat");
+    const art=__nativePortrait("player");
+    for(const animation of art.getAnimations({subtree:true})){
+      if(Number.isFinite(Number(animation.effect.getTiming().iterations)))animation.finish();
+    }
+  });
+  await page.waitForFunction(()=>__nativePortrait("player").classList.contains("motion-native-defeated"));
+  const defeated=await page.evaluate(()=>{
+    const art=__nativePortrait("player"),before=__nativeRead("player");
+    __nativeBattleTest.play("player","heal");
+    const after=__nativeRead("player");
+    return {before,after,state:art.dataset.nativeMotionState,
+      active:art.getAnimations({subtree:true}).filter(animation=>animation.playState==="running"||animation.playState==="paused").length};
+  });
+  assert.equal(defeated.state,"defeat");
+  assert.equal(defeated.active,0,"defeated artwork stays still after its terminal animation");
+  assert.deepEqual(defeated.before.vector,defeated.after.vector,"a late heal cannot overwrite defeat");
+  assert.ok(defeated.after.visible&&defeated.after.face&&!defeated.after.canvas);
+
+  const reset=await page.evaluate(()=>{
+    __nativeBattleTest.play("player","idle");
+    const art=__nativePortrait("player");
+    for(const animation of art.getAnimations({subtree:true})){animation.pause();animation.currentTime=0;}
+    return {defeated:art.classList.contains("motion-native-defeated"),active:art.classList.contains("motion-native-active"),
+      opacity:Number(getComputedStyle(art).opacity),safe:__nativeRead("player")};
+  });
+  assert.equal(reset.defeated,false);assert.equal(reset.active,false);assert.equal(reset.opacity,1);
+  assert.ok(reset.safe.visible&&reset.safe.face);
+
+  const remount=await page.evaluate(async()=>{
+    __nativeBattleTest.play("player","defeat");
+    const old=__nativePortrait("player"),tracks=old.getAnimations({subtree:true});
+    __nativeBattleTest.render(__nativeBattleTest.forms.find(form=>form.name==="Tempestalon"));
+    await __nativePortrait("player").querySelector("img").decode();
+    return {detached:!old.isConnected,oldCancelled:tracks.every(animation=>animation.playState==="idle"),
+      defeated:__nativePortrait("player").classList.contains("motion-native-defeated"),safe:__nativeRead("player")};
+  });
+  assert.equal(remount.detached,true);assert.equal(remount.oldCancelled,true);
+  assert.equal(remount.defeated,false);assert.ok(remount.safe.visible&&remount.safe.face&&!remount.safe.canvas);
+  assert.deepEqual(errors,[]);
+});
+
+test("native victory and defeat wait for the final attack and recoil together", async t => {
+  const {page,errors}=await nativeBattleFixture(t);
+  const result=await page.evaluate(async()=>{
+    __nativeBattleTest.render(__nativeBattleTest.forms.find(form=>form.name==="Voltbit"));
+    await Promise.all(["player","enemy"].map(side=>__nativePortrait(side).querySelector("img").decode()));
+    __nativeBattleTest.effect("enemy","hit");
+    const arts=[__nativePortrait("player"),__nativePortrait("enemy")];
+    const previous=arts.flatMap(art=>art.getAnimations({subtree:true})).filter(animation=>Number.isFinite(Number(animation.effect.getTiming().iterations)));
+    for(const animation of previous){animation.pause();animation.currentTime=100;}
+    const remaining=Math.max(...previous.map(animation=>animation.effect.getComputedTiming().endTime-Number(animation.currentTime)));
+    __nativeBattleTest.finish("player");
+    const terminals=arts.map(art=>art.getAnimations({subtree:true}).filter(animation=>!previous.includes(animation)&&Number.isFinite(Number(animation.effect.getTiming().iterations))));
+    for(const tracks of terminals)for(const animation of tracks){animation.pause();animation.currentTime=remaining/2;}
+    const pending=arts.map((art,index)=>({
+      side:index===0?"player":"enemy",delays:terminals[index].map(animation=>animation.effect.getTiming().delay),
+      opacity:Number(getComputedStyle(art).opacity),safe:__nativeRead(index===0?"player":"enemy")
+    }));
+    return {remaining,previousTracks:previous.length,
+      previousPreserved:previous.every(animation=>animation.playState==="paused"&&animation.currentTime===100),pending};
+  });
+  assert.ok(result.previousTracks>=2,"the winning attack and its impact are active");
+  assert.equal(result.previousPreserved,true,"terminal poses do not cancel the final strike");
+  for(const portrait of result.pending){
+    assert.equal(portrait.delays.length,1,portrait.side+" has one queued terminal pose");
+    assert.ok(portrait.delays[0]>=result.remaining-1,portrait.side+" waits for both strike effects");
+    assert.equal(portrait.opacity,1,portrait.side+" does not fade before the strike finishes");
+    assert.ok(portrait.safe.visible&&portrait.safe.face&&!portrait.safe.canvas);
+  }
+  assert.equal(result.pending[0].delays[0],result.pending[1].delays[0],"victory and defeat begin together");
+  assert.deepEqual(errors,[]);
+});
+
+test("changing reduced-motion preference stops native attacks, guards and defeat safely", async t => {
+  const {page,errors}=await nativeBattleFixture(t);
+  for(const state of ["attack","guard","defeat"]){
+    await page.emulateMedia({reducedMotion:"no-preference"});
+    const tracks=await page.evaluate(async state=>{
+      __nativeBattleTest.render(__nativeBattleTest.forms.find(form=>form.name==="Voltbit"));
+      await Promise.all(["player","enemy"].map(side=>__nativePortrait(side).querySelector("img").decode()));
+      if(state==="attack")__nativeBattleTest.effect("enemy","hit");
+      else __nativeBattleTest.play("player",state);
+      const animations=["player","enemy"].flatMap(side=>__nativePortrait(side).getAnimations({subtree:true}))
+        .filter(animation=>Number.isFinite(Number(animation.effect.getTiming().iterations)));
+      for(const animation of animations){animation.pause();animation.currentTime=Number(animation.effect.getTiming().duration)/2;}
+      return animations.length;
+    },state);
+    assert.ok(tracks>0,state+" starts real body movement before the preference changes");
+    await page.emulateMedia({reducedMotion:"reduce"});
+    await page.waitForFunction(()=>["player","enemy"].every(side=>__nativePortrait(side).getAnimations({subtree:true})
+      .every(animation=>!["running","paused"].includes(animation.playState))));
+    const results=await page.evaluate(()=>["player","enemy"].map(__nativeRead));
+    for(const result of results)assert.ok(result.visible&&result.face&&!result.canvas,state+" settles both portraits safely");
+    if(state==="defeat"){
+      await page.waitForFunction(()=>__nativePortrait("player").classList.contains("motion-native-defeated"));
+      await page.emulateMedia({reducedMotion:"no-preference"});
+      const stillDefeated=await page.evaluate(()=>__nativePortrait("player").classList.contains("motion-native-defeated"));
+      assert.equal(stillDefeated,true,"restoring motion does not resurrect the defeated creature");
+    }
+  }
+  assert.deepEqual(errors,[]);
+});
+
+test("native iPhone body poses work when Canvas contexts are unavailable", async t => {
+  const {page,errors}=await nativeBattleFixture(t,{canvas:false});
+  const guard=await page.evaluate(async()=>{
+    __nativeBattleTest.render(__nativeBattleTest.forms.find(form=>form.name==="Voltbit"));
+    await __nativePortrait("player").querySelector("img").decode();
+    const art=__nativePortrait("player");
+    __nativeBattleTest.play("player","guard");
+    const tracks=art.getAnimations({subtree:true}).filter(animation=>Number.isFinite(Number(animation.effect.getTiming().iterations)));
+    for(const animation of tracks){animation.pause();animation.currentTime=0;}
+    const before=__nativeRead("player");
+    for(const animation of tracks)animation.currentTime=Number(animation.effect.getTiming().duration)/2;
+    const during=__nativeRead("player");
+    return {unavailable:document.createElement("canvas").getContext("2d")===null,
+      native:art.classList.contains("motion-native-idle"),moved:JSON.stringify(before.vector)!==JSON.stringify(during.vector),during};
+  });
+  assert.equal(guard.unavailable,true);assert.equal(guard.native,true);assert.equal(guard.moved,true);
+  assert.ok(guard.during.visible&&guard.during.face&&!guard.during.canvas);
+  await page.evaluate(()=>{
+    __nativeBattleTest.play("player","idle");__nativeBattleTest.play("player","defeat");
+    for(const animation of __nativePortrait("player").getAnimations({subtree:true})){
+      if(Number.isFinite(Number(animation.effect.getTiming().iterations)))animation.finish();
+    }
+  });
+  await page.waitForFunction(()=>__nativePortrait("player").classList.contains("motion-native-defeated"));
+  const defeated=await page.evaluate(()=>__nativeRead("player"));
+  assert.ok(defeated.visible&&defeated.face&&!defeated.canvas);
+  assert.deepEqual(errors,[]);
+});

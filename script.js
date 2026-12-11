@@ -546,6 +546,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     if (currentSection !== sectionId) window.scrollTo?.(0, 0);
     currentSection = sectionId;
+    pauseCreatureAnimations();
     const section=document.getElementById(sectionId);
     if(section&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches&&typeof section.animate==="function"){section.getAnimations?.().forEach(a=>a.cancel());section.animate([{opacity:.65,transform:"translateY(5px)"},{opacity:1,transform:"translateY(0)"}],{duration:180,easing:"ease-out"});}
   };
@@ -5262,6 +5263,98 @@ function bossVisual(title,phase=false){
 // V100: optional frame-strip animations; static art remains visible until decoded.
 const creatureAnimationAssets=Object.freeze({});
 const creaturePlayers=new WeakMap();
+// iPhone keeps native images. Animate their wrapper without touching the
+// child's mirror/perspective transform or allocating a canvas backing store.
+const nativeCreatureStates=new WeakMap();
+const activeNativeCreatures=new Set();
+const nativeMotionPreference=window.matchMedia("(prefers-reduced-motion: reduce)");
+function resetNativeCreatureState(art){
+  if(!art)return;
+  const record=nativeCreatureStates.get(art);
+  nativeCreatureStates.delete(art);activeNativeCreatures.delete(art);
+  if(record?.animation){record.animation.onfinish=null;record.animation.oncancel=null;record.animation.cancel();}
+  art.classList.remove("motion-native-active","motion-native-defeated");
+  delete art.dataset.nativeMotionState;
+}
+function settleNativeCreatureState(art,record){
+  if(nativeCreatureStates.get(art)!==record)return;
+  if(!art.isConnected){resetNativeCreatureState(art);return;}
+  activeNativeCreatures.delete(art);
+  art.classList.remove("motion-native-active");
+  if(record.state==="defeat")art.classList.add("motion-native-defeated");
+  if(record.animation){record.animation.onfinish=null;record.animation.oncancel=null;record.animation.cancel();record.animation=null;}
+  if(!record.terminal){nativeCreatureStates.delete(art);delete art.dataset.nativeMotionState;}
+}
+function playNativeCreatureState(art,state,delay=0){
+  if(!art?.classList?.contains?.("motion-native-idle"))return false;
+  if(state==="idle"){resetNativeCreatureState(art);return true;}
+  if(nativeCreatureStates.get(art)?.terminal)return true;
+  if(!["guard","heal","victory","defeat"].includes(state)){
+    // A new strike can replace an obsolete brace/lift, but never a result pose.
+    resetNativeCreatureState(art);return false;
+  }
+  resetNativeCreatureState(art);
+  const record={state,terminal:state==="victory"||state==="defeat",animation:null};
+  nativeCreatureStates.set(art,record);art.dataset.nativeMotionState=state;
+  if(nativeMotionPreference.matches||typeof art.animate!=="function"){
+    settleNativeCreatureState(art,record);return true;
+  }
+  const direction=art.dataset.battleSide==="enemy"?-1:1;
+  const neutral={transform:"translateY(0) scale(1) rotate(0deg)",opacity:1};
+  const clips={
+    guard:{duration:460,frames:[neutral,{transform:"translateY(6px) scale(1.07,.86)",opacity:1,offset:.28},{transform:"translateY(6px) scale(1.07,.86)",opacity:1,offset:.72},neutral]},
+    heal:{duration:520,frames:[neutral,{transform:"translateY(-8px) scale(1.04,1.06)",opacity:1,offset:.5},neutral]},
+    victory:{duration:680,frames:[neutral,{transform:"translateY(-13px) scale(1.03) rotate("+(-direction*4)+"deg)",opacity:1,offset:.3},{...neutral,offset:.52},{transform:"translateY(-7px) scale(1.02) rotate("+(direction*3)+"deg)",opacity:1,offset:.75},neutral]},
+    defeat:{duration:520,frames:[neutral,{transform:"translateY(7px) scale(1.04,.75) rotate("+(-direction*7)+"deg)",opacity:.62}]}
+  };
+  const clip=clips[state];
+  art.classList.add("motion-native-active");
+  try{
+    // Forward fill holds the final frame until its static pose is applied,
+    // while leaving a queued final strike untouched during the start delay.
+    record.animation=art.animate(clip.frames,{duration:clip.duration,delay:Math.max(0,delay),easing:"ease-in-out",fill:"forwards"});
+    record.animation.onfinish=()=>settleNativeCreatureState(art,record);
+    record.animation.oncancel=()=>{if(nativeCreatureStates.get(art)===record)resetNativeCreatureState(art);};
+    activeNativeCreatures.add(art);
+    pauseCreatureAnimations();
+  }catch{settleNativeCreatureState(art,record);}
+  return true;
+}
+function finishNativeBattleMotion(winnerArt,loserArt){
+  if(![winnerArt,loserArt].every(art=>art?.classList?.contains?.("motion-native-idle")))return false;
+  let delay=0;
+  if(!nativeMotionPreference.matches){
+    // Both result poses follow the same final lunge/impact, including a lethal
+    // counterattack. Infinite breathing must never postpone the result.
+    for(const art of [winnerArt,loserArt])for(const animation of art.getAnimations?.({subtree:true})||[]){
+      if(animation.playState==="finished"||animation.playState==="idle")continue;
+      const end=animation.effect?.getComputedTiming?.().endTime;
+      if(Number.isFinite(end))delay=Math.max(delay,end-Number(animation.currentTime||0));
+    }
+  }
+  delay=Math.max(0,Math.min(950,Math.ceil(delay)));
+  playNativeCreatureState(winnerArt,"victory",delay);
+  playNativeCreatureState(loserArt,"defeat",delay);
+  return true;
+}
+function updateNativeMotionPreference(){
+  if(!nativeMotionPreference.matches)return;
+  for(const art of [...activeNativeCreatures]){
+    const record=nativeCreatureStates.get(art);
+    if(record)settleNativeCreatureState(art,record);
+  }
+  // Stop an in-flight native lunge/recoil too when the preference changes.
+  for(const container of [playerBattleMonster,enemyBattleMonster]){
+    const art=container.querySelector(".creature-artwork");
+    if(!art?.classList?.contains?.("motion-native-idle"))continue;
+    for(const node of [art,art.firstElementChild]){
+      const animations=battleAnimations.get(node);
+      if(animations){for(const animation of animations.values())animation.cancel();animations.clear();}
+    }
+  }
+}
+if(typeof nativeMotionPreference.addEventListener==="function")nativeMotionPreference.addEventListener("change",updateNativeMotionPreference);
+else nativeMotionPreference.addListener?.(updateNativeMotionPreference);
 function spriteFrames(count,columns=count,rows=1){
   const frames=Array.from({length:count},(_,i)=>({backgroundPosition:(columns===1?0:(i%columns)*100/(columns-1))+"% "+(rows===1?0:Math.floor(i/columns)*100/(rows-1))+"%",offset:i/count}));
   return frames.concat([{...frames[count-1],offset:1}]);
@@ -5275,11 +5368,12 @@ function mountCreatureAnimation(container,monster,art){
   playCreatureState(container,"idle");
 }
 function playCreatureState(container,state){
+  const art=container?.querySelector(".creature-artwork");
   if (typeof window !== "undefined" && window.ScanbornMotion) {
-    const art = container?.querySelector(".creature-artwork");
     try { if (art && window.ScanbornMotion.play(art,state)) return; }
     catch { /* Optional animation never changes combat state. */ }
   }
+  try{if(playNativeCreatureState(art,state))return;}catch{ /* Preserve native artwork if motion is unavailable. */ }
   const p=creaturePlayers.get(container);if(!p)return;
   const token=++p.token;
   const reset=()=>{p.animation?.cancel();p.animation=null;p.sprite.remove();p.art.classList.remove("has-frame-strip");};
@@ -5304,14 +5398,21 @@ function playCreatureState(container,state){
   probe.src=clip.src;
 }
 function pauseCreatureAnimations(){
+  const hidden=document.hidden||document.getElementById("battleSection").style.display==="none";
   for(const container of [playerBattleMonster,enemyBattleMonster]){
     const p=creaturePlayers.get(container);if(!p)continue;
-    if(document.hidden||document.getElementById("battleSection").style.display==="none")p.animation?.pause();else p.animation?.play();
+    if(hidden)p.animation?.pause();else p.animation?.play();
+  }
+  for(const art of [...activeNativeCreatures]){
+    if(!art.isConnected){resetNativeCreatureState(art);continue;}
+    const animation=nativeCreatureStates.get(art)?.animation;
+    if(hidden)animation?.pause();else animation?.play();
   }
 }
 document.addEventListener("visibilitychange",pauseCreatureAnimations);
 
 function renderArenaMonster(container, monster) {
+  resetNativeCreatureState(container.querySelector(".creature-artwork"));
   container.dataset.element=getBattleType(monster);
   const info = document.createElement("p");
   info.textContent = monster.name + " • Level " + monster.level;
@@ -5352,6 +5453,9 @@ function finishBattle(won, message) {
   let finishedMotion = false;
   try { finishedMotion = window.ScanbornMotion?.finish(winnerArt,loserArt) === true; }
   catch { /* The battle result is independent of presentation. */ }
+  if(!finishedMotion){
+    try{finishedMotion=finishNativeBattleMotion(winnerArt,loserArt);}catch{ /* Static result artwork remains available. */ }
+  }
   if (!finishedMotion) {
     playCreatureState(won?playerBattleMonster:enemyBattleMonster,"victory");
     playCreatureState(won?enemyBattleMonster:playerBattleMonster,"defeat");

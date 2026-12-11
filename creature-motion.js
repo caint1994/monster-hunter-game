@@ -610,7 +610,7 @@
   }
 
   function mount(art, meta = {}) {
-    if (!art || typeof art.appendChild !== "function" || !art.classList || !supportsCanvas()) return null;
+    if (!art || typeof art.appendChild !== "function" || !art.classList) return null;
     // iOS WebKit can silently discard canvas backing stores while scrolling
     // a collection or battle. Keep native image rendering on iOS in every view.
     const ios = /iPad|iPhone|iPod/.test(global.navigator?.userAgent || "") ||
@@ -619,6 +619,7 @@
       art.classList.add("motion-native-idle");
       return null;
     }
+    if (!supportsCanvas()) return null;
     const name = typeof meta.name === "string" ? meta.name : "";
     const existing = records.get(art);
     if (existing && existing.name === name) return existing.controller;

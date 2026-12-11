@@ -59,3 +59,21 @@
 @media (prefers-reduced-motion: no-preference) {
   .creature-artwork.motion-native-idle > * { animation: scanborn-native-breathe 3.4s ease-in-out infinite !important; }
 }
+
+/* Native battle poses act on the wrapper; its child keeps the facing mirror.
+   Stop both idle clocks during a pose, and keep a defeated image visible. */
+.creature-artwork.motion-native-idle.motion-native-active,
+.creature-artwork.motion-native-idle.motion-native-defeated,
+.creature-artwork.motion-native-idle.motion-native-active > *,
+.creature-artwork.motion-native-idle.motion-native-defeated > *,
+.creature-artwork.motion-native-idle.motion-native-active::after,
+.creature-artwork.motion-native-idle.motion-native-defeated::after {
+  animation: none !important;
+}
+.creature-artwork.motion-native-defeated {
+  transform: translateY(7px) scale(1.04,.75) rotate(-7deg);
+  opacity: .62;
+}
+.creature-artwork.motion-native-defeated[data-battle-side="enemy"] {
+  transform: translateY(7px) scale(1.04,.75) rotate(7deg);
+}
