@@ -5906,6 +5906,47 @@ function battleCoinReward(battle){
   if(battle.rivalSquad)return rivalVictoryCoins(battle.rivalNumber||(battle.rivalLadder?400:1));
   return 20;
 }
+function renderBattleNextSteps(won){
+  const panel=document.getElementById("battleNextSteps");
+  const actions=document.getElementById("battleNextStepsActions");
+  const hint=document.getElementById("battleNextStepsHint");
+  if(!panel||!actions||!hint||!currentBattle)return;
+  panel.hidden=false;
+  actions.replaceChildren();
+  const battle=currentBattle;
+  const isRival=Boolean(battle.rivalLadder);
+  const isStandard=Boolean(battle.standardNumber);
+  const isLadder=isRival||isStandard;
+  const mode=isRival?"rival":"arena";
+  hint.textContent=won?"Your rewards are recorded. Choose what to do next.":
+    "You can retry with a different squad or improve your Scanborn before returning.";
+  const addAction=(label,handler)=>{
+    const button=document.createElement("button");
+    button.type="button";
+    button.textContent=label;
+    button.onclick=()=>{if(currentBattle!==battle)return;handler();};
+    actions.append(button);
+  };
+  if(won&&isLadder){
+    const cleared=isRival?rivalCleared():standardCleared();
+    if(cleared<400)addAction("Continue "+(isRival?"Rival Trainer":"Standard Arena"),()=>{
+      battleAgainButton.click();
+      selectBattleMode(mode);
+    });
+    const ready=isRival?
+      rivalMilestones.some(({number})=>number<=rivalCleared()&&!rivalMilestoneClaimed(number)):
+      arenaMilestones.some(([number])=>number<=standardCleared()&&!arenaMilestoneClaimed(number));
+    if(ready)addAction("Claim available "+(isRival?"Rival":"Standard")+" rewards",()=>{
+      battleAgainButton.click();
+      openHomeRewardMilestones(isRival?"rival":"standard");
+    });
+  }
+  addAction(won?"Review your Scanborn":"Train your Scanborn",()=>{
+    window.showSection(won?"collectionSection":"trainingSection");
+  });
+  addAction("Edit team / choose battle",()=>battleAgainButton.click());
+}
+
 function finishBattle(won, message) {
   if (battleFinished) return;
   battleFinished = true;
@@ -5977,6 +6018,7 @@ function finishBattle(won, message) {
   const finalTurnStatus=document.getElementById("battleTurnStatus");
   if(finalTurnStatus)finalTurnStatus.textContent=won?"Victory — view your rewards below":"Defeat — view the battle result below";
   battleResult.style.display = "block";
+  renderBattleNextSteps(won);
 }
 
 // Separate the two combat actions without changing speed or damage rules.
