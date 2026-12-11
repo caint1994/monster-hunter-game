@@ -2236,3 +2236,9 @@ html {
 .squad-comparison-stats span{font-size:12px;line-height:1.5;padding:5px 7px;background:#172e46;border-radius:6px;}
 .squad-comparison-stats .squad-stat-best{border:1px solid #67e8f9;font-weight:700;}
 .squad-comparison-note{grid-column:1/-1;font-size:13px;line-height:1.5;}
+
+/* Tactical hints in the selected team comparison. */
+.squad-strength-guide{grid-column:1/-1;background:#102b3b;border:1px solid #35718c;border-radius:12px;padding:12px;min-width:0;}
+.squad-strength-guide h4{margin:0 0 9px;color:#bae6fd;}
+.squad-strength-guide p{font-size:13px;line-height:1.6;margin:7px 0;overflow-wrap:anywhere;}
+.squad-strength-guide small{display:block;margin-top:9px;color:#cbd5e1;line-height:1.5;}
