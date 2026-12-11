@@ -94,24 +94,6 @@
 
 <section id="testBanner" hidden style="border:2px solid #f59e0b;padding:12px;margin:12px 0;border-radius:12px"><strong>DEVELOPER TEST MODE — temporary progress only</strong><p>Reload resets all test progress. Real saves are not used.</p><label for="testReward">Simulate discovery</label><select id="testReward"></select><button id="testDiscover">GENERATE TEST SCAN</button><a href="./">EXIT TEST MODE</a></section>
 <section id="homeSection" class="scanner-panel" style="display:none">
-  <section id="homeRewardCentre" class="inventory-card" aria-labelledby="homeRewardsHeading">
-    <h2 id="homeRewardsHeading">🎁 Reward Centre</h2>
-    <p id="homeRewardsStatus" role="status">Check your earned rewards and gifts.</p>
-    <div class="home-reward-actions">
-      <div class="home-reward-row"><strong>🏆 Standard Arena</strong><span id="homeStandardRewards">Checking milestones…</span><button id="homeStandardRewardsButton" type="button">View Standard rewards</button></div>
-      <div class="home-reward-row"><strong>⚔️ Rival Trainers</strong><span id="homeRivalRewards">Checking milestones…</span><button id="homeRivalRewardsButton" type="button">View Rival rewards</button></div>
-      <div class="home-reward-row"><strong>✅ Missions</strong><span>Daily, weekly and achievement rewards</span><button id="homeMissionRewardsButton" type="button">View mission rewards</button></div>
-      <div class="home-reward-row"><strong>🎁 Gift Inbox</strong><span id="homeGiftRewards">Check for gifts from your inbox</span><a href="gifts.html" class="home-reward-link">Open gift inbox</a></div>
-    </div>
-  </section>
-
-  <details id="homeDailyDashboard" class="inventory-card home-daily-dashboard">
-    <summary>📋 Today's objectives <span id="homeDailySummary">View progress</span></summary>
-    <p id="homeDailyStatus" role="status">Your daily mission progress appears here.</p>
-    <div id="homeDailyObjectives"></div>
-    <p id="homeDailyNextTip"></p>
-    <button id="homeDailyMissionsButton" type="button">View and claim mission rewards</button>
-  </details>
   <section id="firstHuntBattle" class="home-hero" aria-labelledby="firstBattleHeading" hidden>
     <h2 id="firstBattleHeading">First battle</h2>
     <p>Take your Scanborn into the arena and try your first battle.</p>
@@ -144,6 +126,23 @@
       <button type="button" onclick="showSection('missionsSection')">Check missions</button>
     </nav>
   </section>
+  <details id="homeDailyDashboard" class="inventory-card home-daily-dashboard">
+    <summary>📋 Today's objectives <span id="homeDailySummary">View progress</span></summary>
+    <p id="homeDailyStatus" role="status">Your daily mission progress appears here.</p>
+    <div id="homeDailyObjectives"></div>
+    <p id="homeDailyNextTip"></p>
+    <button id="homeDailyMissionsButton" type="button">View and claim mission rewards</button>
+  </details>
+  <details id="homeRewardCentre" class="inventory-card" aria-labelledby="homeRewardsHeading">
+    <summary id="homeRewardsHeading">🎁 Reward Centre <span id="homeRewardsSummary">View rewards</span></summary>
+    <p id="homeRewardsStatus" role="status">Check your earned rewards and gifts.</p>
+    <div class="home-reward-actions">
+      <div class="home-reward-row"><strong>🏆 Standard Arena</strong><span id="homeStandardRewards">Checking milestones…</span><button id="homeStandardRewardsButton" type="button">View Standard rewards</button></div>
+      <div class="home-reward-row"><strong>⚔️ Rival Trainers</strong><span id="homeRivalRewards">Checking milestones…</span><button id="homeRivalRewardsButton" type="button">View Rival rewards</button></div>
+      <div class="home-reward-row"><strong>✅ Missions</strong><span>Daily, weekly and achievement rewards</span><button id="homeMissionRewardsButton" type="button">View mission rewards</button></div>
+      <div class="home-reward-row"><strong>🎁 Gift Inbox</strong><span id="homeGiftRewards">Check for gifts from your inbox</span><a href="gifts.html" class="home-reward-link">Open gift inbox</a></div>
+    </div>
+  </details>
 </section>
 
 <section id="moreSection" class="scanner-panel" style="display:none">
