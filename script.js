@@ -535,6 +535,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       renderHunterIdentity(document.getElementById("homeSection"), "homeHunterIdentity");
       renderNewSeekerGuide();
       renderHomeRewardCentre();
+      renderHomeDailyDashboard();
       document.getElementById("firstHuntBattle").hidden = testMode ||
         Boolean(expansion.firstHuntDismissed || missionState.lifetimeWins || !firstBattleMonster());
     }
@@ -1868,6 +1869,58 @@ document.addEventListener("DOMContentLoaded", async () => {
     badge.hidden = false;
     if (empty) empty.hidden = true;
   }
+  function renderHomeDailyDashboard(){
+    const root=document.getElementById("homeDailyObjectives");
+    if(!root)return;
+    refreshMissionDay();
+    const sameDay=missionState.day===missionDate();
+    const tasks=[
+      {label:"Discover 5 new barcodes",key:"scans",target:5,reward:40,id:"dailyScan",section:"scannerSection"},
+      {label:"Win 3 battles",key:"wins",target:3,reward:50,id:"dailyWin",section:"battleSection"},
+      {label:"Evolve a Scanborn",key:"evolutions",target:1,reward:60,id:"dailyEvolve",section:"collectionSection"}
+    ];
+    root.replaceChildren();
+    const completed=tasks.filter(task=>sameDay&&missionState[task.key]>=task.target);
+    const claimable=tasks.filter(task=>completed.includes(task)&&!missionState.claimed.includes(task.id));
+    const summary=document.getElementById("homeDailySummary");
+    if(summary)summary.textContent=completed.length+"/3 complete"+(claimable.length?" · "+claimable.length+" to claim":"");
+    const status=document.getElementById("homeDailyStatus");
+    if(status)status.textContent=missionsWritable
+      ?"Today's missions • daily progress resets at local midnight."
+      :"Mission storage unavailable. Progress and claims may not be saved.";
+    const remaining=[];
+    for(const task of tasks){
+      const progress=sameDay?Math.max(0,Number(missionState[task.key])||0):0;
+      const done=progress>=task.target;
+      const claimed=done&&missionState.claimed.includes(task.id);
+      const row=document.createElement("div");
+      row.className="home-daily-objective";
+      const label=document.createElement("strong");
+      label.textContent=task.label+" • "+Math.min(progress,task.target)+"/"+task.target;
+      const bar=document.createElement("progress");
+      bar.max=task.target;bar.value=Math.min(progress,task.target);
+      bar.setAttribute("aria-label",task.label+" progress");
+      const info=document.createElement("small");
+      info.textContent=claimed?"Reward claimed":done?"Reward ready to claim: "+task.reward+" HC":
+        "Reward: "+task.reward+" HC • "+(task.target-progress)+" remaining";
+      row.append(label,bar,info);
+      root.append(row);
+      if(!done)remaining.push({task,progress});
+    }
+    const nextTip=document.getElementById("homeDailyNextTip");
+    if(nextTip){
+      if(!missionsWritable)nextTip.textContent="Please check your saved progress before claiming rewards.";
+      else if(claimable.length)nextTip.textContent=claimable.length+" daily reward"+(claimable.length===1?" is":"s are")+" ready. Open Missions to claim.";
+      else if(remaining.length){
+        remaining.sort((a,b)=>(b.progress/b.task.target)-(a.progress/a.task.target));
+        const next=remaining[0];
+        nextTip.textContent="Closest objective: "+next.task.label+" • "+(next.task.target-next.progress)+" more to go.";
+      }else nextTip.textContent="All three daily objectives complete. Come back after the daily reset.";
+    }
+  }
+  const homeDailyMissionsButton=document.getElementById("homeDailyMissionsButton");
+  if(homeDailyMissionsButton)homeDailyMissionsButton.onclick=()=>window.showSection("missionsSection");
+
   function renderMissions(message="") {
     refreshMissionDay();
     const root=document.getElementById("missionsList");
