@@ -388,7 +388,7 @@ test("a delayed artwork decode cannot attach a canvas to a removed or replaced c
   assert.deepEqual(errors,[]);
 });
 
-test("the actual collection and battle mount motion while battle resolution stays synchronous", async t => {
+test("the actual collection and battle mount motion while paced actions resolve in order", async t => {
   const savedMonster={barcode:"5901234123457",familyId:"fire",level:9,xp:4,attack:26,defence:18,rarity:"Common"};
   const {page,errors}=await fixture(t,{realClock:true,gameSeed:[savedMonster]});
   await page.goto(origin+"/?guest=1",{waitUntil:"load"});
@@ -414,7 +414,23 @@ test("the actual collection and battle mount motion while battle resolution stay
     turn:document.querySelector("#battleTurnText").textContent,
     states:["playerBattleMonster","enemyBattleMonster"].map(id=>ScanbornMotion.inspect(document.querySelector("#"+id+" .creature-artwork")))
   }));
-  assert.notEqual(after.turn,turn,"turn resolves before animation completion");
+  assert.equal(after.turn,turn,"turn remains active during the first action");
+  assert.equal(await page.locator("#battleArena").getAttribute("aria-busy"),"true");
+  assert.equal(await page.locator("#attackButton").isDisabled(),true);
+  await page.waitForFunction(()=>document.querySelector("#battleArena").getAttribute("aria-busy")!=="true",null,{timeout:10000,polling:20});
+  assert.notEqual(await page.locator("#battleTurnText").textContent(),turn,"turn advances after the exchange");
+  for(const id of ["playerBattleMonster","enemyBattleMonster"]){
+    const art=page.locator("#"+id+" .creature-artwork");
+    assert.equal(await art.isVisible(),true,id+" remains visible");
+    const painted=await art.evaluate(node=>{
+      const c=node.querySelector("canvas");
+      if(!c)return false;
+      const p=c.getContext("2d").getImageData(0,0,c.width,c.height).data;
+      let n=0;for(let i=3;i<p.length;i+=4)if(p[i]>20)n++;
+      return n>c.width*c.height*.02;
+    });
+    assert.ok(painted,id+" retains visible artwork pixels");
+  }
   assert.ok(after.states.every(state=>state&&state.queue.length>0),"actual game events reach both artwork players");
   assert.ok(after.states.every(state=>state.queue.some(action=>["attack","special","hit"].includes(action.state))));
   assert.deepEqual(errors,[]);
