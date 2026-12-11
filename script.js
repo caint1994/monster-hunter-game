@@ -4318,6 +4318,59 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     return team;
   }
+  // Recommend against the NEXT advertised ladder stage, not future hidden encounters.
+  function nextCounterStage(){
+    if(pendingWildEncounter||championshipSelected||towerSelected||selectedRegion!==null)return null;
+    const rival=rivalModeSelected;
+    const cleared=rival?rivalCleared():standardCleared();
+    const number=Math.min(400,cleared+1);
+    const stage=rival?rivalStage(number):standardStage(number);
+    return {rival,number,level:stage.level,types:rival?stage.types:[stage.type]};
+  }
+  function counterSquadCandidates(eligible,target){
+    const team=[],remaining=[...eligible];
+    const statsValue=monster=>Object.values(monsterStats(monster)).reduce((sum,n)=>sum+(Number.isFinite(n)?Math.max(0,n):0),0);
+    const powers=new Map(remaining.map(m=>[m.barcode,statsValue(m)]));
+    const maxPower=Math.max(1,...powers.values());
+    const wanted=new Set(target.types);
+    while(team.length<MAX_SQUAD_SIZE && remaining.length){
+      const covered=new Set(team.map(m=>battleTypeBeats[getBattleType(m)]));
+      const types=new Set(team.map(getBattleType));
+      const roles=new Set(team.map(getRole));
+      const choices=remaining.filter(m=>m.rarity!=="Mythical"||!team.some(x=>x.rarity==="Mythical"));
+      if(!choices.length)break;
+      const score=m=>{
+        const type=getBattleType(m),beats=battleTypeBeats[type];
+        const counter=wanted.has(beats);
+        const freshCounter=counter&&!covered.has(beats);
+        const levelGap=m.level-target.level;
+        return (freshCounter?130:counter?35:0)+
+          (levelGap>=0?Math.min(35,levelGap*2):Math.max(-75,levelGap*5))+
+          (powers.get(m.barcode)/maxPower)*45+
+          (!types.has(type)&&team.length?15:0)+
+          (!roles.has(getRole(m))&&team.length?12:0);
+      };
+      choices.sort((a,b)=>score(b)-score(a)||b.level-a.level||String(a.barcode).localeCompare(String(b.barcode)));
+      const pick=choices[0];team.push(pick);
+      remaining.splice(remaining.findIndex(m=>m.barcode===pick.barcode),1);
+    }
+    // Lead with a suitable counter to the next opening opponent when possible.
+    const lead=team.findIndex(m=>battleTypeBeats[getBattleType(m)]===target.types[0]);
+    if(lead>0)team.unshift(team.splice(lead,1)[0]);
+    return team;
+  }
+  function renderCounterSquadHint(){
+    const status=document.getElementById("quickSquadTarget");
+    const button=document.getElementById("quickSquadCounter");
+    if(!status||!button)return;
+    const target=nextCounterStage();
+    button.disabled=!target;
+    status.textContent=target?
+      (target.rival?"Next Rival Trainer ":"Next Standard Battle ")+target.number+
+        " · Level "+target.level+" · "+target.types.map(t=>battleTypeNames[t]||t).join(" / ")+
+        " · Recommended team counters these known types.":
+      "Counter recommendation is available for Standard Arena and Rival Trainer battles.";
+  }
   // Quick squad selection reuses normal battle eligibility and never edits or saves a monster.
   function quickBuildSquad(mode){
     const status=document.getElementById("quickSquadStatus");
@@ -4331,6 +4384,18 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(mode==="pinned"){
       const pins=pinnedMonsters();
       eligible=eligible.filter(monster=>pins.has(monster.barcode));
+    }
+    if(mode==="counter"){
+      const target=nextCounterStage();
+      if(!target){if(status)status.textContent="Choose Standard Arena or Rival Trainer first.";return;}
+      const team=counterSquadCandidates(eligible,target);
+      if(!team.length){if(status)status.textContent="No Scanborn are available for this battle.";return;}
+      selectedSquad=team;
+      renderBattleSelection();
+      const covered=new Set(team.map(m=>battleTypeBeats[getBattleType(m)]));
+      const matchCount=target.types.filter(type=>covered.has(type)).length;
+      if(status)status.textContent="Suggested team: "+team.map(m=>m.nickname||m.name).join(", ")+". Counters for "+matchCount+"/"+target.types.length+" opponent positions. Recommendation only; victory is not guaranteed.";
+      return;
     }
     if(mode==="balanced"){
       const team=chooseBalancedSquad(eligible);
@@ -4361,6 +4426,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("quickSquadStrongest")?.addEventListener("click",()=>quickBuildSquad("strongest"));
   document.getElementById("quickSquadPinned")?.addEventListener("click",()=>quickBuildSquad("pinned"));
   document.getElementById("quickSquadBalanced")?.addEventListener("click",()=>quickBuildSquad("balanced"));
+  document.getElementById("quickSquadCounter")?.addEventListener("click",()=>quickBuildSquad("counter"));
   document.getElementById("quickSquadClear")?.addEventListener("click",()=>quickBuildSquad("clear"));
   function renderBattleSelection() {
     renderHunterIdentity(document.getElementById("battleSetupIdentity"),"battleHunterIdentity");
@@ -4371,6 +4437,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       collection.some(owned => owned.barcode === m.barcode && !owned.reserved)&&!onExpedition(m)).slice(0, MAX_SQUAD_SIZE);
     updateSquadSummary();
     renderSquadPresets();
+    renderCounterSquadHint();
     renderRegions();
     renderChampionship();
     renderBattleModeCards();
