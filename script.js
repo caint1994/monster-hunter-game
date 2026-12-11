@@ -1921,6 +1921,23 @@ document.addEventListener("DOMContentLoaded", async () => {
   const homeDailyMissionsButton=typeof document==="undefined"?null:document.getElementById("homeDailyMissionsButton");
   if(homeDailyMissionsButton)homeDailyMissionsButton.onclick=()=>window.showSection("missionsSection");
 
+  let missionsViewFilter="all";
+  function applyMissionsViewFilter(){
+    const controls=document.getElementById("missionsFilters");
+    if(!controls)return;
+    const options=["all","ready","progress","claimed"];
+    const selected=options.includes(missionsViewFilter)?missionsViewFilter:"all";
+    for(const button of controls.querySelectorAll("button[data-missions-filter]")){
+      button.setAttribute("aria-pressed",String(button.dataset.missionsFilter===selected));
+    }
+    let visible=0;
+    for(const card of document.querySelectorAll("#missionsList [data-mission-status]")){
+      card.hidden=selected!=="all"&&card.dataset.missionStatus!==selected;
+      if(!card.hidden)visible++;
+    }
+    const count=document.getElementById("missionsFilterCount");
+    if(count)count.textContent=visible+" objectives shown";
+  }
   function renderMissions(message="") {
     refreshMissionDay();
     const root=document.getElementById("missionsList");
@@ -2018,6 +2035,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         quick.append(done);
       }
     }
+    const controls=document.getElementById("missionsFilters");
+    if(controls){
+      for(const button of controls.querySelectorAll("button[data-missions-filter]")){
+        button.onclick=()=>{missionsViewFilter=button.dataset.missionsFilter;applyMissionsViewFilter();};
+      }
+    }
     for(const [id,label,count,target,reward,daily] of tasks) {
       const card=document.createElement("article");card.className="inventory-card";
       if(card.dataset){card.dataset.missionId=id;if(/^discover(?:25|100|250|500|1000)$/.test(id))card.dataset.discoveryAchievement=id;}
@@ -2026,6 +2049,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const detail=document.createElement("p");detail.textContent=Math.min(count,target)+"/"+target+" • "+reward+" HC";
       const field=daily?"claimed":"achievements";
       const claimed=missionState[field].includes(id);
+      if(card.dataset)card.dataset.missionStatus=claimed?"claimed":count>=target?"ready":"progress";
       const button=document.createElement("button");button.textContent=claimed?"CLAIMED":count>=target?"CLAIM REWARD":"IN PROGRESS";
       button.disabled=claimed||count<target||!missionsWritable||!economyWritable;
       button.addEventListener("click",()=>{
@@ -2044,6 +2068,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       });
       card.append(heading,progress,detail,button);root.appendChild(card);
     }
+    applyMissionsViewFilter();
   }
   function renderMarketplace(message = "") {
     document.querySelectorAll(".hunter-balance").forEach(el => el.textContent = economyWritable ? hunterCoins + " HC" : "Unavailable");
