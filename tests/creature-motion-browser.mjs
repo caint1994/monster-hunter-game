@@ -808,6 +808,7 @@ test("iPhone-width collection and battle shortcuts stay usable without changing 
     await page.waitForFunction(()=>typeof window.showSection==="function");
     await page.evaluate(()=>window.showSection("collectionSection"));
     const original=await page.evaluate(()=>localStorage.getItem("monsterCollection"));
+    await page.locator("#collectionTypeFilter").evaluate(node=>node.closest("details").open=true);
     const controls=["collectionSearch","collectionPinnedFilter","collectionTypeFilter","collectionRarityFilter","collectionStageFilter","collectionClearFilters"];
     for(const id of controls){
       const node=page.locator("#"+id);
