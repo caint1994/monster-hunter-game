@@ -43,5 +43,5 @@ test("confirmation uses established inventory-first and collection save rollback
   assert.match(script,/gameStorage\.setItem\(inventoryKey,JSON\.stringify\(nextInventory\)\)/);
   assert.match(script,/if\(!saveCollection\(nextCollection\)\)/);
   assert.match(script,/gameStorage\.setItem\(inventoryKey,JSON\.stringify\(inventory\)\)/);
-  assert.match(script,/Confirm use of /);
+  assert.match(script,/Use "\+plan\.count\+" EXP item/);
 });
