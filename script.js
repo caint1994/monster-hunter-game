@@ -5222,6 +5222,12 @@ function updateBattleSignals() {
   playerSignalBar.style.width = currentBattle.playerSignal + "%";
   enemySignalBar.style.width = currentBattle.enemySignal + "%";
   battleTurnText.textContent = "TURN " + currentBattle.turn;
+  const turnStatus=document.getElementById("battleTurnStatus");
+  if(turnStatus){
+    turnStatus.textContent=battleFinished?"Battle finished — review your results":pacedBattle===currentBattle
+      ?"Turn in progress — actions temporarily locked"
+      :"Your turn — choose a move";
+  }
   const multiplier = elementMultiplier(currentBattle.player.familyId,
     currentBattle.enemy.familyId);
   const typeA = battleTypeNames[getBattleType(currentBattle.player)];
@@ -5572,6 +5578,8 @@ function finishBattle(won, message) {
   );
   if (won) battleResultArtwork.appendChild(celebrationArt());
   document.getElementById("continueClubInvite").hidden = !currentBattle.tutorial || !pendingClubCode;
+  const finalTurnStatus=document.getElementById("battleTurnStatus");
+  if(finalTurnStatus)finalTurnStatus.textContent=won?"Victory — view your rewards below":"Defeat — view the battle result below";
   battleResult.style.display = "block";
 }
 
@@ -5580,6 +5588,8 @@ const battleActionDelay = 950;
 function lockBattleTurn(battle) {
   pacedBattle = battle;
   battleArena.setAttribute("aria-busy", "true");
+  const status=document.getElementById("battleTurnStatus");
+  if(status)status.textContent="Turn in progress — actions temporarily locked";
 }
 function unlockBattleTurn(battle) {
   if (pacedBattle !== battle) return;
@@ -5905,6 +5915,8 @@ function startArenaBattle(tutorial = false) {
   battleResultArtwork.replaceChildren();
   battleControls.style.display = "grid";
   battleFinished = false;
+  const startingTurnStatus=document.getElementById("battleTurnStatus");
+  if(startingTurnStatus)startingTurnStatus.textContent="Your turn — choose a move";
   playerIsDefending = false;
   shieldCapsuleActive = false;
   battleItemsPanel.hidden = true;
