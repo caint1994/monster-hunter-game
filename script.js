@@ -941,6 +941,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   ]);
   let towerSelected=false;
   const standardTypes = ["fire", "water", "earth", "electric"];
+  function rivalCleared(){return Number.isSafeInteger(expansion.rivalCleared)&&expansion.rivalCleared>=0&&expansion.rivalCleared<=400?expansion.rivalCleared:0;}
+  function rivalStage(n){const cycle=["fire","water","electric","earth"];const lead=(n-1)%4;const mix=Math.floor((n-1)/4)%3;return {level:Math.ceil(n/4),types:[cycle[lead],cycle[(lead+1)%4],cycle[(lead+2+mix%2)%4]]};}
+  function rivalStatus(){return rivalCleared()===400?"TRAINER CHALLENGE: 400/400 cleared · Level 100 practice":"TRAINER CHALLENGE: Trainer "+(rivalCleared()+1)+"/400 · Level "+rivalStage(rivalCleared()+1).level+" · Three opponents · +100 XP";}
   function standardCleared(){return Number.isSafeInteger(expansion.standardCleared)&&expansion.standardCleared>=0&&expansion.standardCleared<=400?expansion.standardCleared:0;}
   function standardStage(n){return {number:n,level:Math.ceil(n/4),type:standardTypes[(n-1)%4]};}
   function standardStatus(){if(standardCleared()===400)return "STANDARD ARENA: 400/400 cleared · Level 100 practice";const stage=standardStage(standardCleared()+1);return "STANDARD ARENA: Battle "+stage.number+"/400 · Level "+stage.level+" · "+stage.type.toUpperCase()+" · +50 XP";}
@@ -3667,6 +3670,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   function renderBattleModeCards() {
     const standard = document.querySelector("#battleModePicker button");
     if(standard && standard.textContent.includes("Standard Arena")){const note=standard.querySelector("span");if(note)note.textContent=standardStatus().replace("STANDARD ARENA: ","");}
+    const rivalNote=rivalModeButton.querySelector("span");if(rivalNote)rivalNote.textContent=rivalStatus().replace("TRAINER CHALLENGE: ","");
     const championship = document.getElementById("battleChampionshipButton");
     const tower = document.getElementById("battleTowerButton");
     championship.disabled = Boolean(pendingWildEncounter) || !championshipWritable || !championshipUnlocked();
@@ -3704,7 +3708,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         ? "REGION CHALLENGE: " + regions[selectedRegion].name +
           " — defeat three rivals and the region boss for +150 XP and a unique medal."
         : rivalModeSelected
-          ? "TRAINER CHALLENGE: Defeat all three rival Scanborn to win +100 XP."
+          ? rivalStatus()
           : standardStatus();
     }
 
@@ -5287,6 +5291,7 @@ function finishBattle(won, message) {
   const coins = currentBattle.towerFloor ? 50+Math.min(currentBattle.towerFloor,100)*5 : currentBattle.championship ? 150 : currentBattle.regionIndex !== null ? 80 : currentBattle.rivalSquad ? 40 : 20;
   if(won&&currentBattle.secretCode){const code=currentBattle.secretCode,r=expansion.claims[code];if(r&&!r.defeated&&saveExpansion({...expansion,claims:{...expansion.claims,[code]:{...r,defeated:true},["BOSS-"+code]:{kind:"equipment",gear:Object.keys(gearNames)[rewardHash(code)%8],tier:3}}}))message+=" First hidden boss victory: Epic equipment unlocked!";}
   if(won&&currentBattle.towerFloor){const floor=currentBattle.towerFloor;if(floor===towerBest()+1&&saveExpansion({...expansion,towerBest:floor}))message+=" Tower floor "+floor+" cleared!";else message+=" Tower record could not be saved.";}
+  if(won&&currentBattle.rivalNumber){const n=currentBattle.rivalNumber;if(n===rivalCleared()+1&&saveExpansion({...expansion,rivalCleared:n}))message+=" Rival trainer "+n+"/400 defeated!"+(n===400?" Rival ladder complete!":"");else message+=" Rival progress could not be saved.";}
   if(won&&currentBattle.standardNumber){const n=currentBattle.standardNumber;if(n===standardCleared()+1&&saveExpansion({...expansion,standardCleared:n}))message+=" Standard battle "+n+"/400 cleared!"+(n===400?" Ladder complete!":"");else message+=" Standard progress could not be saved.";}
   if (won) { missionEvent("wins"); message+=awardMastery(); }
   const paid = won && earnCoins(coins);
@@ -5681,6 +5686,9 @@ function startArenaBattle(tutorial = false) {
   }
   const rivalSquad = trainerBattle
     ? makeRivalSquad(selectedBattleMonster, enemy) : null;
+  const rivalLadder=!tutorial&&!wildEncounter&&rivalModeSelected&&!championship&&!towerFloor&&regionIndex===null;
+  const rivalNumber=rivalLadder&&rivalCleared()<400?rivalCleared()+1:0;
+  if(rivalLadder&&rivalSquad){const stage=rivalStage(rivalNumber||400);rivalSquad.forEach((member,i)=>{const matches=ordinaryFamilies.filter(f=>getBattleType(f.id)===stage.types[i]);const m=member.monster;m.familyId=matches[(stage.level+i)%matches.length].id;m.level=stage.level;m.rarity=stage.level>=75?"Rare":stage.level>=40?"Uncommon":"Common";const stats=monsterStats(m,0);m.attack=stats.attack;m.defence=stats.defence;updateMonsterForm(m);member.maxHP=Math.ceil(getMaxHP(m)*0.82);member.hp=member.maxHP;});}
   if (regionIndex !== null) {
     const region = regions[regionIndex];
     const matches = ordinaryFamilies.filter(f => getBattleType(f.id) === region.id);
@@ -5762,6 +5770,7 @@ function startArenaBattle(tutorial = false) {
   currentBattle = {
     tutorial,
     standardNumber,
+    rivalNumber,
     player: lead.monster,
     masteryParticipants:new Set([lead.monster.barcode]),
     enemy,
@@ -6400,6 +6409,7 @@ restoreInput.addEventListener("change", async () => {
     if(ms&&((ms.scanStreak!==undefined&&!nat(ms.scanStreak))||(ms.bestScanStreak!==undefined&&!nat(ms.bestScanStreak))||(ms.streakDay!==undefined&&(typeof ms.streakDay!=="string"||!/^\\d{4}-\\d{2}-\\d{2}$/.test(ms.streakDay)))))throw Error("Invalid streak data");
     if(!obj(inv)||Object.entries(inv).some(([k,v])=>!itemIDs.includes(k)||!nat(v)||v>9999)||!strings(ledger)||ledger.length>50000||ledger.some(c=>!/^\d{13}$/.test(c))||!strings(read(bestiaryKey,[]))||read(bestiaryKey,[]).some(n=>!knownForms.has(canonicalForm(n)))||!Array.isArray(read(bossMedalsKey,[]))||read(bossMedalsKey,[]).some(n=>!Number.isInteger(n)||n<0||n>=regions.length)||new Set(read(bossMedalsKey,[])).size!==read(bossMedalsKey,[]).length||!nat(read(regionProgressKey,0))||read(regionProgressKey,0)>4||!nat(read(championshipKey,0))||!nat(read(economyKey,0))||!obj(ex)||!["claims","equipped","eggs","skins"].every(k=>obj(ex[k]))||Object.values(ex.claims).some(r=>!obj(r)||!["equipment","essence","egg","secret","fragment","key","skin"].includes(r.kind)||(r.kind==="equipment"&&(!Object.hasOwn(gearNames,r.gear)||!nat(r.tier)||r.tier>4))||(["essence","secret","skin"].includes(r.kind)&&!families.some(f=>f.id===r.family))||(r.kind==="egg"&&!nat(r.baseline))||(["fragment","key"].includes(r.kind)&&(!nat(r.element)||r.element>3))||(r.kind==="skin"&&(!nat(r.variant)||r.variant>2)))||(ms!==null&&(!obj(ms)||!/^\d{4}-\d{2}-\d{2}$/.test(ms.day)||!["scans","wins","evolutions","lifetimeWins"].every(k=>nat(ms[k]))||!strings(ms.claimed)||!strings(ms.achievements))))throw Error("Invalid progress data");
     if(ex.habitats!==undefined&&(!obj(ex.habitats)||Object.entries(ex.habitats).some(([k,v])=>!["fire","water","earth","electric"].includes(k)||!nat(v)||v<1||v>5)))throw Error("Invalid sanctuary levels");
+    if(ex.rivalCleared!==undefined&&(!nat(ex.rivalCleared)||ex.rivalCleared>400))throw Error("Invalid rival arena record");
     if(ex.standardCleared!==undefined&&(!nat(ex.standardCleared)||ex.standardCleared>400))throw Error("Invalid standard arena record");
     if(ex.towerBest!==undefined&&!nat(ex.towerBest))throw Error("Invalid tower record");
     if(ex.research!==undefined&&(!strings(ex.research)||new Set(ex.research).size!==ex.research.length||ex.research.some(id=>!researchIDs.includes(id))))throw Error("Invalid research progress");
