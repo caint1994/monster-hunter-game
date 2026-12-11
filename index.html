@@ -60,6 +60,14 @@
 #accountGiftLink[hidden],#giftNotice[hidden]{display:none!important}
 #giftNotice{margin:8px 0 0;padding:10px 12px;border:1px solid #579b85;border-radius:9px;background:#102c2b;color:#c5f8e5;font-size:.85rem}
 #giftNotice a{color:#b6f7e3;font-weight:700}
+
+/* Claimable rewards: compact, non-interactive and easy to read on mobile. */
+.has-reward-notification{position:relative!important}
+.reward-notification-badge{position:absolute;z-index:4;top:-7px;right:-6px;display:inline-flex;align-items:center;justify-content:center;min-width:21px;height:21px;padding:0 5px;box-sizing:border-box;border:2px solid #080e1b;border-radius:999px;background:#dc2626;color:#fff;font-size:11px;font-weight:800;line-height:1;pointer-events:none;white-space:nowrap}
+.reward-notification-dot{min-width:13px;width:13px;height:13px;padding:0}
+#homeRewardCentre>summary.has-reward-notification{padding-right:38px}
+#homeRewardCentre>summary .reward-notification-badge{top:9px;right:7px}
+@media(max-width:480px){.reward-notification-badge{top:-4px;right:-4px}}
 </style>
 </head>
 <body>
@@ -725,7 +733,7 @@
   <script async src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="creature-motion-profiles.js?v=137.8.39"></script>
 <script src="creature-motion.js?v=137.8.51"></script>
-<script src="script.js?v=137.8.59"></script>
+<script src="script.js?v=137.8.60"></script>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
 <p>Two free Arena modes, each with its own ranking. Keep this lobby open while searching or battling.</p>
