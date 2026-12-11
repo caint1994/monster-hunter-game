@@ -942,7 +942,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   let towerSelected=false;
   const standardTypes = ["fire", "water", "earth", "electric"];
   function rivalCleared(){return Number.isSafeInteger(expansion.rivalCleared)&&expansion.rivalCleared>=0&&expansion.rivalCleared<=400?expansion.rivalCleared:0;}
-  function rivalStage(n){const cycle=["fire","water","electric","earth"];const lead=(n-1)%4;const mix=Math.floor((n-1)/4)%3;return {level:Math.ceil(n/4),types:[cycle[lead],cycle[(lead+1)%4],cycle[(lead+2+mix%2)%4]]};}
+  function rivalStage(n){const cycle=["fire","water","electric","earth"];let lead=0;for(let k=2;k<=n;k++){const counter=Math.floor((k-1)*150/399)>Math.floor((k-2)*150/399);lead=(lead+(counter?1:((k*7)%2?2:3)))%4;}const mix=Math.floor((n-1)/4)%3;return {level:Math.ceil(n/4),types:[cycle[lead],cycle[(lead+1)%4],cycle[(lead+2+mix%2)%4]]};}
   function rivalStatus(){return rivalCleared()===400?"TRAINER CHALLENGE: 400/400 cleared · Level 100 practice":"TRAINER CHALLENGE: Trainer "+(rivalCleared()+1)+"/400 · Level "+rivalStage(rivalCleared()+1).level+" · Three opponents · +100 XP";}
   function standardCleared(){return Number.isSafeInteger(expansion.standardCleared)&&expansion.standardCleared>=0&&expansion.standardCleared<=400?expansion.standardCleared:0;}
   function standardStage(n){return {number:n,level:Math.ceil(n/4),type:standardTypes[(n-1)%4]};}
