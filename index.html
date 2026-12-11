@@ -398,7 +398,14 @@
   <h2>YOUR INVENTORY</h2>
   <p>Scan different product barcodes to find battle supplies, Training Essence Crystals and materials. A barcode's loot reward can only be claimed once.</p>
   <strong id="inventoryStatus" aria-live="polite">0 ITEMS OWNED</strong>
-  <div id="inventoryTabs" aria-label="Inventory categories" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0"></div><div id="inventoryList" class="inventory-grid"></div><div id="expansionInventory"></div>
+  <div id="inventoryTabs" aria-label="Inventory categories" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0"></div><div id="inventorySupplyFilters" role="group" aria-label="Filter supplies" style="display:flex;flex-wrap:wrap;gap:8px;margin:10px 0">
+    <button type="button" data-supply-filter="all" aria-pressed="true">All supplies</button>
+    <button type="button" data-supply-filter="xp" aria-pressed="false">EXP items</button>
+    <button type="button" data-supply-filter="battle" aria-pressed="false">Battle items</button>
+    <button type="button" data-supply-filter="training" aria-pressed="false">Stat training</button>
+    <button type="button" data-supply-filter="material" aria-pressed="false">Materials</button>
+  </div>
+  <div id="inventoryList" class="inventory-grid"></div><div id="expansionInventory"></div>
   <div id="trainingTarget" class="inventory-training-target" hidden></div>
 </section>
 
