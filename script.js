@@ -2051,6 +2051,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const claimed=missionState[field].includes(id);
       if(card.dataset)card.dataset.missionStatus=claimed?"claimed":count>=target?"ready":"progress";
       const button=document.createElement("button");button.textContent=claimed?"CLAIMED":count>=target?"CLAIM REWARD":"IN PROGRESS";
+      if(count>=target&&!claimed)button.className="mission-reward-claim";
       button.disabled=claimed||count<target||!missionsWritable||!economyWritable;
       if(typeof markClaimableReward==="function")markClaimableReward(button,!button.disabled);
       button.addEventListener("click",()=>{
@@ -2068,6 +2069,13 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
       });
       card.append(heading,progress,detail,button);root.appendChild(card);
+    }
+    const shortcut=document.getElementById("missionsClaimShortcut");
+    if(shortcut){
+      const ready=tasks.filter(([id,,count,target,,daily])=>count>=target&&
+        !(daily?missionState.claimed:missionState.achievements).includes(id)).length;
+      shortcut.hidden=!ready||!missionsWritable||!economyWritable;
+      shortcut.textContent=ready+" reward"+(ready===1?"":"s")+" ready · Jump to claim";
     }
     if(typeof applyMissionsViewFilter==="function")applyMissionsViewFilter();
     if(typeof applyRewardNotificationBadges==="function")applyRewardNotificationBadges();
@@ -4407,6 +4415,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       row.textContent="Battle "+n+" · "+label+" ";
       button.textContent=claimed?(n===250||n===350?"UNLOCKED":"CLAIMED"):cleared>=n?"CLAIM":"LOCKED";
       button.disabled=claimed||cleared<n||!expansionWritable||!collectionWritable;
+      if(!button.disabled)button.className="arena-milestone-claim";
       if(typeof markClaimableReward==="function")markClaimableReward(button,!button.disabled);
       button.onclick=()=>{if(claimArenaMilestone(n)){renderArenaMilestones();}else status.textContent="Reward could not be saved. Try again.";};
       row.append(button);panel.append(row);
@@ -4487,6 +4496,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       row.textContent="Trainer "+reward.number+" · "+reward.label+" ";
       button.textContent=claimed?(automatic?"UNLOCKED":"CLAIMED"):cleared>=reward.number?"CLAIM":"LOCKED";
       button.disabled=claimed||cleared<reward.number||(reward.kind==="equipment"?!expansionWritable:!collectionWritable);
+      if(!button.disabled&&!automatic)button.className="arena-milestone-claim";
       if(typeof markClaimableReward==="function")markClaimableReward(button,!button.disabled&&!automatic);
       button.onclick=()=>{
         if(claimRivalMilestone(reward.number)){renderRivalMilestones();}
@@ -4503,7 +4513,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     const panel=document.getElementById(id);
     if(panel){
       panel.open=true;
-      panel.scrollIntoView?.({block:"start",behavior:"auto"});
+      const ready=panel.querySelector?.('button.arena-milestone-claim:not(:disabled)');
+      if(ready){
+        ready.scrollIntoView?.({block:"center",behavior:"auto"});
+        ready.focus?.({preventScroll:true});
+      }else panel.scrollIntoView?.({block:"start",behavior:"auto"});
     }
   }
   function discoveryMilestoneSummary(discoveries,claimed){
@@ -4660,17 +4674,31 @@ document.addEventListener("DOMContentLoaded", async () => {
     window.showSection("adventureSection");
     renderAdventure("expeditions",true);
   };
+  function focusClaimableMission(preferDiscovery=false){
+    const root=document.getElementById("missionsList");
+    if(!root || typeof root.querySelector!=="function")return false;
+    const target=(preferDiscovery?root.querySelector('[data-discovery-achievement] button.mission-reward-claim:not(:disabled)'):null)||
+      root.querySelector('button.mission-reward-claim:not(:disabled)');
+    if(!target)return false;
+    if(missionsViewFilter!=="all"){
+      missionsViewFilter="all";
+      if(typeof applyMissionsViewFilter==="function")applyMissionsViewFilter();
+    }
+    target.scrollIntoView?.({block:"center",behavior:"auto"});
+    target.focus?.({preventScroll:true});
+    return true;
+  }
+  function openClaimableMissions(preferDiscovery=false){
+    window.showSection("missionsSection");
+    focusClaimableMission(preferDiscovery);
+  }
   const homeMissionRewardsButton=document.getElementById("homeMissionRewardsButton");
   if(homeMissionRewardsButton)homeMissionRewardsButton.onclick=()=>{
     const ready=discoveryMilestoneSummary(uniqueDiscoveryCount(),missionState.achievements).ready;
-    window.showSection("missionsSection");
-    if(!ready)return;
-    const target=[...document.querySelectorAll("#missionsList [data-discovery-achievement]")]
-      .find(card=>card.querySelector("button:not(:disabled)"));
-    if(!target)return;
-    target.scrollIntoView?.({block:"center",behavior:"auto"});
-    target.querySelector("button")?.focus({preventScroll:true});
+    openClaimableMissions(ready>0);
   };
+  const missionsClaimShortcut=document.getElementById("missionsClaimShortcut");
+  if(missionsClaimShortcut)missionsClaimShortcut.onclick=()=>focusClaimableMission();
   function renderBattleModeCards() {
     const standardProgress=document.getElementById("standardJourneyBar");
     const rivalProgress=document.getElementById("rivalJourneyBar");
