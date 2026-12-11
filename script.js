@@ -2052,6 +2052,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if(card.dataset)card.dataset.missionStatus=claimed?"claimed":count>=target?"ready":"progress";
       const button=document.createElement("button");button.textContent=claimed?"CLAIMED":count>=target?"CLAIM REWARD":"IN PROGRESS";
       button.disabled=claimed||count<target||!missionsWritable||!economyWritable;
+      markClaimableReward(button,!button.disabled);
       button.addEventListener("click",()=>{
         const day=missionState.day;refreshMissionDay();
         if((id.startsWith("week-")&&missionWeek(missionDate())!==week)||(id.startsWith("season-")&&missionDate().slice(0,7)!==month)||(daily&&day!==missionState.day)||count<target||missionState[field].includes(id)||!missionsWritable||!economyWritable){renderMissions();return;}
@@ -3396,6 +3397,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const claimed=missionState.achievements.includes(key);
       button.textContent=claimed?"CLAIMED":count>=target?"CLAIM QUEST REWARD":"IN PROGRESS";
       button.disabled=claimed||count<target||!missionsWritable||!economyWritable;
+      markClaimableReward(button,!button.disabled);
       button.addEventListener("click",()=>{
         if(!collection.includes(monster)||missionState.achievements.includes(key)||!missionsWritable||!economyWritable)return;
         const task=monsterQuestTasks(monster).find(t=>t[0]===id);
@@ -4393,6 +4395,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       row.textContent="Battle "+n+" · "+label+" ";
       button.textContent=claimed?(n===250||n===350?"UNLOCKED":"CLAIMED"):cleared>=n?"CLAIM":"LOCKED";
       button.disabled=claimed||cleared<n||!expansionWritable||!collectionWritable;
+      markClaimableReward(button,!button.disabled);
       button.onclick=()=>{if(claimArenaMilestone(n)){renderArenaMilestones();}else status.textContent="Reward could not be saved. Try again.";};
       row.append(button);panel.append(row);
     }
@@ -4472,6 +4475,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       row.textContent="Trainer "+reward.number+" · "+reward.label+" ";
       button.textContent=claimed?(automatic?"UNLOCKED":"CLAIMED"):cleared>=reward.number?"CLAIM":"LOCKED";
       button.disabled=claimed||cleared<reward.number||(reward.kind==="equipment"?!expansionWritable:!collectionWritable);
+      markClaimableReward(button,!button.disabled&&!automatic);
       button.onclick=()=>{
         if(claimRivalMilestone(reward.number)){renderRivalMilestones();}
         else status.textContent="Reward could not be saved. Your milestone is still available; try again.";
@@ -4524,6 +4528,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     // The gift notice does not contain an authoritative gift count. Show a dot, never a guessed number.
     const notice=document.getElementById("giftNotice");
     return {missions:lifetime+daily,standard,rival,gifts:Boolean(notice&&!notice.hidden)};
+  }
+  function markClaimableReward(button,ready){
+    if(!button || !ready)return;
+    button.classList.add("has-reward-notification");
+    const badge=document.createElement("span");
+    badge.className="reward-notification-badge";
+    badge.textContent="1";
+    badge.setAttribute("aria-hidden","true");
+    button.append(badge);
   }
   function applyRewardNotificationBadges(){
     const counts=rewardNotificationCounts();
