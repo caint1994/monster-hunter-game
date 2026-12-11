@@ -1030,8 +1030,15 @@ test("closest achievements remain usable on narrow iPhones without changing save
         "achievement shortcut fits the screen and has a touch-friendly size");
     }
     await overview.locator("button").first().click();
-    const focused=await page.evaluate(()=>document.activeElement?.closest("[data-mission-id]")?.dataset.missionId);
-    assert.ok(focused,"shortcut focuses the corresponding mission claim button");
+    const focus=await page.evaluate(()=>{
+      const element=document.activeElement;
+      const card=element?.closest("[data-mission-id]");
+      return {id:card?.dataset.missionId||null,tag:element?.tagName||null,
+        claimDisabled:card?.querySelector("button")?.disabled??null};
+    });
+    assert.ok(focus.id,"shortcut focuses its corresponding achievement");
+    assert.equal(focus.tag,focus.claimDisabled?"ARTICLE":"BUTTON",
+      "incomplete achievements focus their card; claimable ones focus their action");
     const after=await page.evaluate(()=>({
       collection:localStorage.getItem("monsterCollection"),
       missions:localStorage.getItem("monsterHunterMissions")
