@@ -1918,7 +1918,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       }else nextTip.textContent="All three daily objectives complete. Come back after the daily reset.";
     }
   }
-  const homeDailyMissionsButton=document.getElementById("homeDailyMissionsButton");
+  const homeDailyMissionsButton=typeof document==="undefined"?null:document.getElementById("homeDailyMissionsButton");
   if(homeDailyMissionsButton)homeDailyMissionsButton.onclick=()=>window.showSection("missionsSection");
 
   function renderMissions(message="") {
