@@ -77,3 +77,19 @@
 .creature-artwork.motion-native-defeated[data-battle-side="enemy"] {
   transform: translateY(7px) scale(1.04,.75) rotate(7deg);
 }
+
+/* Emberfang: a slightly deeper, calmer breath and living firelight on native
+   artwork. Deliberately animate the original image, not a duplicate layer or
+   canvas: iOS WebKit can otherwise lose texture backing while scrolling. */
+@keyframes scanborn-emberfang-idle {
+  0%, 100% { scale: 1 1; filter: drop-shadow(0 0 2px rgba(255,114,20,.16)); }
+  26% { scale: 1.018 1.026; filter: drop-shadow(0 0 5px rgba(255,141,28,.35)); }
+  51% { scale: 1.033 1.042; filter: drop-shadow(0 0 8px rgba(255,94,16,.47)); }
+  77% { scale: 1.014 1.019; filter: drop-shadow(0 0 4px rgba(255,184,54,.27)); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .creature-artwork.motion-native-idle[data-motion-creature="Emberfang"]:not(.motion-native-active):not(.motion-native-defeated) > * {
+    animation: scanborn-emberfang-idle 2.55s ease-in-out infinite !important;
+    transform-origin: center 78%;
+  }
+}
