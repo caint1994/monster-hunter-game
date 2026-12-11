@@ -943,10 +943,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   const standardTypes = ["fire", "water", "earth", "electric"];
   function rivalCleared(){return Number.isSafeInteger(expansion.rivalCleared)&&expansion.rivalCleared>=0&&expansion.rivalCleared<=400?expansion.rivalCleared:0;}
   function rivalStage(n){const cycle=["fire","water","electric","earth"];let lead=0;for(let k=2;k<=n;k++){const counter=Math.floor((k-1)*150/399)>Math.floor((k-2)*150/399);lead=(lead+(counter?1:((k*7)%2?2:3)))%4;}const mix=Math.floor((n-1)/4)%3;return {level:Math.ceil(n/4),types:[cycle[lead],cycle[(lead+1)%4],cycle[(lead+2+mix%2)%4]]};}
-  function rivalStatus(){return rivalCleared()===400?"TRAINER CHALLENGE: 400/400 cleared · Level 100 practice":"TRAINER CHALLENGE: Trainer "+(rivalCleared()+1)+"/400 · Level "+rivalStage(rivalCleared()+1).level+" · Three opponents · +100 XP";}
+  function rivalStatus(){return rivalCleared()===400?"TRAINER CHALLENGE: 400/400 cleared · Level 100 practice":"TRAINER CHALLENGE: Trainer "+(rivalCleared()+1)+"/400 · Level "+rivalStage(rivalCleared()+1).level+" · Three opponents · Variable XP";}
   function standardCleared(){return Number.isSafeInteger(expansion.standardCleared)&&expansion.standardCleared>=0&&expansion.standardCleared<=400?expansion.standardCleared:0;}
   function standardStage(n){return {number:n,level:Math.ceil(n/4),type:standardTypes[(n-1)%4]};}
-  function standardStatus(){if(standardCleared()===400)return "STANDARD ARENA: 400/400 cleared · Level 100 practice";const stage=standardStage(standardCleared()+1);return "STANDARD ARENA: Battle "+stage.number+"/400 · Level "+stage.level+" · "+stage.type.toUpperCase()+" · +50 XP";}
+  function standardStatus(){if(standardCleared()===400)return "STANDARD ARENA: 400/400 cleared · Level 100 practice";const stage=standardStage(standardCleared()+1);return "STANDARD ARENA: Battle "+stage.number+"/400 · Level "+stage.level+" · "+stage.type.toUpperCase()+" · Variable XP";}
   function towerBest(){return Number.isSafeInteger(expansion.towerBest)&&expansion.towerBest>=0?expansion.towerBest:0;}
   let championshipSelected = false;
   let championshipWins = 0;
@@ -3549,7 +3549,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       add("p", region.trainer + " • " + region.bossTitle);
       add("p", "Boss move: " + region.bossMove.toUpperCase());
       add("p", "🏅 " + region.medal + " — " + (!bossMedalsWritable ? "UNKNOWN" : bossMedals.has(index) ? "EARNED" : "NOT EARNED"));
-      add("p", locked ? "Clear " + regions[index - 1].name + " to unlock." : "Defeat three rivals and the boss • +150 XP");
+      add("p", locked ? "Clear " + regions[index - 1].name + " to unlock." : "Defeat three rivals and the boss • Variable XP");
       const button = document.createElement("button");
       button.type = "button";
       button.textContent = locked ? "LOCKED" : index < regionClears ? "REPLAY REGION" : "CHALLENGE REGION";
@@ -3676,10 +3676,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     championship.disabled = Boolean(pendingWildEncounter) || !championshipWritable || !championshipUnlocked();
     tower.disabled = Boolean(pendingWildEncounter) || !expansionWritable || !championshipWins;
     document.getElementById("battleRegionModeNote").textContent = regionWritable
-      ? regionClears + "/4 cleared · +150 XP" : "Region progress unavailable";
+      ? regionClears + "/4 cleared · Variable XP" : "Region progress unavailable";
     document.getElementById("battleChampionshipNote").textContent = !championshipWritable
       ? "Trophy storage unavailable"
-      : championshipUnlocked() ? "Three Scanborn required · +250 XP" : "Collect four regional medals to unlock";
+      : championshipUnlocked() ? "Three Scanborn required · Variable XP" : "Collect four regional medals to unlock";
     document.getElementById("battleTowerNote").textContent = !expansionWritable
       ? "Tower progress unavailable"
       : championshipWins ? "Floor " + (towerBest() + 1) + " · Three Scanborn required" : "Win the Championship to unlock";
@@ -3704,9 +3704,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       rivalModeStatus.textContent = "Wild encounter — one enemy. Trainer challenge unavailable.";
     } else {
       rivalModeButton.disabled = false;
-      rivalModeStatus.textContent = towerSelected ? "TOWER FLOOR "+(towerBest()+1)+" • Select three Scanborn" : championshipSelected ? "GRAND CHAMPIONSHIP: Select three Scanborn • +250 XP" : selectedRegion !== null
+      rivalModeStatus.textContent = towerSelected ? "TOWER FLOOR "+(towerBest()+1)+" • Select three Scanborn" : championshipSelected ? "GRAND CHAMPIONSHIP: Select three Scanborn • Variable XP" : selectedRegion !== null
         ? "REGION CHALLENGE: " + regions[selectedRegion].name +
-          " — defeat three rivals and the region boss for +150 XP and a unique medal."
+          " — defeat three rivals and the region boss for variable XP and a unique medal."
         : rivalModeSelected
           ? rivalStatus()
           : standardStatus();
@@ -5258,6 +5258,13 @@ function renderArenaMonster(container, monster) {
   }
 }
 
+function battleExperience(enemy, player, battle, boss=false) {
+  const rarity=({Common:1,Uncommon:1.15,Rare:1.35,Epic:1.6,Legendary:1.9,Mythical:2.2})[enemy.rarity]||1;
+  const level=Math.max(1,enemy.level), relative=Math.max(.05,Math.min(2.5,Math.pow((2*level+10)/(level+player.level+10),2.5)));
+  const stats=monsterStats(enemy,0);const species=Math.max(.85,Math.min(1.25,(stats.attack+stats.defence+stats.specialAttack+stats.specialDefence+stats.speed+stats.hp)/(65+level*9)));
+  const mode=battle.towerFloor?1.45:battle.championship?1.5:battle.regionIndex!==null?1.35:battle.rivalSquad?1.2:battle.secretCode?1.5:1;
+  return Math.max(1,Math.round((22+level*5)*rarity*relative*species*mode*(boss?1.5:1)));
+}
 function finishBattle(won, message) {
   if (battleFinished) return;
   battleFinished = true;
@@ -5772,6 +5779,7 @@ function startArenaBattle(tutorial = false) {
     standardNumber,
     rivalNumber,
     player: lead.monster,
+    xpLedger:new Map(),
     masteryParticipants:new Set([lead.monster.barcode]),
     enemy,
     squad,
@@ -5853,6 +5861,9 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
     (bonus ? " " + bonus : "") + blockedMessage + bossAnnouncement + secondaryNote;
 
   if (currentBattle.enemyHP <= 0) {
+    const recipient=currentBattle.player;
+    const earned=battleExperience(currentBattle.enemy,recipient,currentBattle,Boolean(activeRival?.boss));
+    currentBattle.xpLedger.set(recipient,(currentBattle.xpLedger.get(recipient)||0)+earned);
     if (currentBattle.rivalSquad) {
       saveActiveRivalState();
       const nextIndex = currentBattle.rivalSquad.findIndex((member, index) =>
@@ -5882,26 +5893,21 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
         return;
       }
     }
-    const canEarnXP = currentBattle.player.level < 100;
-    const previousLevel = currentBattle.player.level;
-    const previousName = currentBattle.player.name;
-    const victoryXP = currentBattle.towerFloor ? 100+Math.min(currentBattle.towerFloor,100)*5 : currentBattle.championship ? 250 : currentBattle.regionIndex !== null ? 150 :
-      currentBattle.rivalSquad ? 100 : 50;
-    if (canEarnXP) addXP(currentBattle.player, victoryXP);
+    const xpResults=[];
+    for(const [monster,amount] of currentBattle.xpLedger){
+      if(monster.level>=100)continue;
+      const before={...monster};const boosted=Math.ceil(amount*(1+gearFor(monster,"relic")+geneBonus(monster,"Adaptive")));
+      const applied=applyMonsterXP(monster,boosted);
+      xpResults.push({monster,before,applied});
+    }
+    const xpSaved=!xpResults.length||saveCollection();
+    if(xpSaved)xpResults.forEach(({monster,before})=>finishMonsterXP(before,monster));else xpResults.forEach(({monster,before})=>Object.assign(monster,before));
     renderArenaMonster(playerBattleMonster, currentBattle.player);
 
     battleLog.textContent = actionMessage + " " +
       currentBattle.enemy.name + " has been defeated!";
-    const reward = !canEarnXP
-      ? "MAX LEVEL — no additional XP."
-      : "+" + victoryXP + " XP earned!";
-    let progress = "";
-    if (canEarnXP && currentBattle.player.level > previousLevel) {
-      progress = " LEVEL UP! Now Level " + currentBattle.player.level + "!";
-    }
-    if (canEarnXP && currentBattle.player.name !== previousName) {
-      progress += " " + previousName + " evolved into " + currentBattle.player.name + "!";
-    }
+    const reward=!xpSaved?"XP could not be saved.":!xpResults.length?"MAX LEVEL — no additional XP.":xpResults.map(({monster,applied})=>monster.name+" +"+applied+" XP").join(" · ")+" earned!";
+    const progress=xpSaved?xpResults.map(({monster,before})=>monster.level>before.level?" "+monster.name+" LEVEL UP! Now Level "+monster.level+"!":"").join(""):"";
     let regionMessage = "";
     if (currentBattle.championship) {
       try {
