@@ -505,7 +505,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (document.getElementById("marketplaceSection")) sections.push("marketplaceSection");
     if (document.getElementById("missionsSection")) sections.push("missionsSection");
     if (document.getElementById("profileSection")) sections.push("profileSection");
-    if (document.getElementById("cosmeticShopSection")) sections.push("cosmeticShopSection");
+
     if (document.getElementById("researchSection")) sections.push("researchSection");
     if (document.getElementById("breedingSection")) sections.push("breedingSection");
     if (document.getElementById("trainingSection")) sections.push("trainingSection");
@@ -529,7 +529,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (sectionId === "communityHuntSection") void refreshCommunityHunt();
     if (sectionId === "hunterClubsSection") void openHunterClubs();
     if (sectionId === "profileSection") renderHunterProfile();
-    if (sectionId === "cosmeticShopSection") {const root=document.getElementById("cosmeticShopSection");root.replaceChildren();renderCosmeticShopPreview(root);const back=document.createElement("button");back.textContent="BACK TO SEEKER PROFILE";back.onclick=()=>window.showSection("profileSection");root.append(back);}
+
     if (sectionId === "researchSection") renderResearch();
     if (sectionId === "breedingSection") renderBreeding();
     if (sectionId === "trainingSection") renderTrainingCentre();
@@ -1699,107 +1699,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       ["utility-satchel", "Utility Satchel", 149, "🎒"]
     ];
   }
-  function renderCosmeticShopPreview(root){
-    const shop=document.createElement("article");shop.className="inventory-card";
-    const heading=document.createElement("h2");heading.textContent="COSMETIC SHOP • COMING SOON";shop.append(heading);
-    const intro=document.createElement("p");intro.textContent="Optional appearance upgrades only. No combat advantages. Purchases are not available in this prototype.";shop.append(intro);
-    const accessories = premiumSeekerAccessories();
-    const accessoryIcons = new Map(accessories.map(([id, , , icon]) => [id, icon]));
-    const catalogue = [
-      ...accessories.map(([id, name, price]) => ["Seeker cosmetics", id, name, price]),
-      ["Seeker cosmetics","urban-outfit","Urban Seeker",299],["Seeker cosmetics","arctic-outfit","Arctic Explorer",399],["Seeker cosmetics","celestial-outfit","Celestial Seeker",499],["Seeker cosmetics","silver-hair","Silver Hairstyle",99],["Seeker cosmetics","victory-dance","Victory Dance",199],["Seeker cosmetics","hunter-bundle","Seeker Collection Bundle",799],
-      ["Scanborn cosmetics","fire-aurora","Fire Aurora",199],["Scanborn cosmetics","fire-solar","Fire Solar",299],["Scanborn cosmetics","fire-phantom","Fire Phantom",299],["Scanborn cosmetics","water-aurora","Water Aurora",199],["Scanborn cosmetics","water-solar","Water Solar",299],["Scanborn cosmetics","water-phantom","Water Phantom",299],["Scanborn cosmetics","earth-aurora","Earth Aurora",199],["Scanborn cosmetics","earth-solar","Earth Solar",299],["Scanborn cosmetics","earth-phantom","Earth Phantom",299],["Scanborn cosmetics","electric-aurora","Electric Aurora",199],["Scanborn cosmetics","electric-solar","Electric Solar",299],["Scanborn cosmetics","electric-phantom","Electric Phantom",299]
-    ];
-    const tabs=document.createElement("div"),products=document.createElement("div"),preview=document.createElement("article");preview.className="inventory-card premium-preview-panel";preview.hidden=true;
-    const showMonsterPreview=(id,name)=>{preview.replaceChildren();preview.hidden=false;const [element,variant]=id.split("-");const title=document.createElement("h3");title.textContent=name+" • Preview";const candidates=collection.filter(m=>String(m.element).toLowerCase()===element);const family=ordinaryFamilies.find(f=>String(f.element).toLowerCase()===element);if(!candidates.length&&!family?.forms?.length){preview.hidden=true;return;}const sample=candidates[0]||{...family.forms[0],familyId:family.id,element:family.element,barcode:"SHOP-PREVIEW",level:1,rarity:"Common"};const before=createArtwork(sample,true),after=createArtwork(sample,true);before.style.filter="none";after.style.filter={aurora:"hue-rotate(100deg) saturate(1.4)",solar:"sepia(.65) saturate(1.8)",phantom:"hue-rotate(220deg) saturate(.8) brightness(.85)"}[variant];const original=document.createElement("p");original.textContent=sample.name+" • Original";const styled=document.createElement("p");styled.textContent=name+" • Concept recolour";const note=document.createElement("p");note.textContent="Compare the original creature with this premium recolour. Evolution, rarity and battle statistics remain unchanged. Preview only; no ownership changes.";const close=document.createElement("button");close.textContent="CLOSE PREVIEW";close.onclick=()=>{preview.hidden=true;preview.replaceChildren();};const comparison=document.createElement("div");comparison.className="premium-comparison";const originalPanel=document.createElement("div"),styledPanel=document.createElement("div");originalPanel.append(original,before);styledPanel.append(styled,after);comparison.append(originalPanel,styledPanel);preview.append(title,comparison,note,close);};
-    const showPreview=(id,name)=>{preview.replaceChildren();preview.hidden=false;const title=document.createElement("h3");title.textContent=name+" • Preview";const appearance={...hunterAppearance(expansion.profile?.appearance)};const outfits={"urban-outfit":"#303746","arctic-outfit":"#e0e4e9","celestial-outfit":"#7356a8"};if(outfits[id])appearance.outfit=outfits[id];if(id==="silver-hair")appearance.hair="#e2e5ef";const avatar=hunterAvatar({...appearance,previewAccessory:id});if(id==="arctic-outfit")avatar.style.filter="brightness(1.12) saturate(.65)";const note=document.createElement("p");note.textContent="Temporary concept preview — not owned or equipped. Changes appearance only; no bonuses to battles, XP or scanning.";preview.append(title,avatar,note);if(id==="victory-dance")animateHunter(avatar,"victory");const close=document.createElement("button");close.textContent="CLOSE PREVIEW";close.onclick=()=>{preview.hidden=true;preview.replaceChildren();};preview.append(close);};
-    const display = category => {
-      products.replaceChildren();
-      for (const [group, id, name, pence] of catalogue) {
-        const slot = premiumCosmeticSlot(id);
-        const onTab = category === group ||
-          (category === "Outfits & hair" && ["outfit", "hair"].includes(slot)) ||
-          (category === "Accessories" && accessoryIcons.has(id)) ||
-          (category === "Featured" && ["celestial-outfit", "mythical-aura", "fire-aurora", "water-phantom"].includes(id));
-        if (!onTab) continue;
-        const card = document.createElement("article");
-        card.className = "inventory-card";
-        card.classList?.add("premium-product-card");
-        const title = document.createElement("h3");
-        title.textContent = name;
-        const price = document.createElement("p");
-        price.className = "premium-product-price";
-        price.textContent = "Proposed price: £" + (pence / 100).toFixed(2);
-        const icon = document.createElement("span");
-        icon.className = "premium-product-icon";
-        icon.setAttribute?.("aria-hidden", "true");
-        const elementIcons = {fire:"🔥",water:"💧",earth:"🌿",electric:"⚡"};
-        icon.textContent = group === "Scanborn cosmetics" ? elementIcons[id.split("-")[0]] :
-          accessoryIcons.get(id) ?? ({"silver-hair":"✂️","victory-dance":"🎉","hunter-bundle":"🎁"}[id] || "👕");
-        title.prepend?.(icon);
-        const button = document.createElement("button");
-        button.textContent = ownsPremiumCosmetic(id) ? "OWNED" : "LOCKED • COMING SOON";
-        button.disabled = true;
-        card.append(title, price, button);
-        if (slot) {
-          const tryOn = document.createElement("button");
-          tryOn.textContent = "PREVIEW";
-          tryOn.className = "premium-preview-button";
-          tryOn.onclick = () => {
-            if (group === "Scanborn cosmetics") showMonsterPreview(id, name);
-            else showPreview(id, name);
-            preview.scrollIntoView?.({block:"nearest"});
-          };
-          card.append(tryOn);
-        }
-        products.append(card);
-      }
-    };
-    for(const category of ["Seeker cosmetics","Scanborn cosmetics","Outfits & hair","Accessories","Featured"]){const button=document.createElement("button");button.textContent=category;button.onclick=()=>{preview.hidden=true;preview.replaceChildren();display(category);};tabs.append(button);}
-    const ownership=document.createElement("article");ownership.className="inventory-card";
-    const ownershipTitle=document.createElement("h3");ownershipTitle.textContent="PREMIUM WARDROBE";
-    const ownershipStatus=document.createElement("p");const ownedCount=catalogue.filter(([,id])=>ownsPremiumCosmetic(id)).length;ownershipStatus.textContent=ownedCount+" owned • "+(catalogue.length-ownedCount)+" locked";
-    const ownershipNote=document.createElement("p");ownershipNote.textContent="Your purchased cosmetics will appear here when verified purchases become available. Previews never unlock items.";
-    ownership.append(ownershipTitle,ownershipStatus,ownershipNote);
-    // Saved appearance preferences never grant ownership.
-    const wardrobeItems=document.createElement("div");
-    const renderWardrobe=()=>{
-      wardrobeItems.replaceChildren();
-      const owned=catalogue.filter(([,id])=>ownsPremiumCosmetic(id)&&premiumCosmeticSlot(id));
-      if(!owned.length){const empty=document.createElement("p");empty.textContent="No premium cosmetics owned yet. Your original appearance remains active.";wardrobeItems.append(empty);return;}
-      for(const [,id,name] of owned){
-        const slot=premiumCosmeticSlot(id),row=document.createElement("div"),label=document.createElement("p"),button=document.createElement("button");
-        label.textContent=name;row.append(label);
-        const targets=slot==="monsterSkin"?collection.filter(m=>String(m.element).toLowerCase()===id.split("-")[0]):[null];
-        for(const monster of targets){
-          const control=monster?document.createElement("button"):button;
-          const element=monster?String(monster.element).toLowerCase():undefined;
-          const current=monster?(monsterSelections.get(monster.barcode)||{}):hunterSelection;
-          const equipped=current[slot]===id;
-          control.textContent=(equipped?"REMOVE ":"EQUIP ")+name+(monster?" • "+monster.name:"");
-          control.onclick=()=>{
-            const next=selectPremiumCosmetic(current,slot,equipped?null:id,element);
-            if(next===null)return;
-            const updated=new Map(monsterSelections);
-            if(monster)updated.set(monster.barcode,next);
-            const hunter=monster?hunterSelection:next;
-            if(!persistPremiumSelections(hunter,updated)){ownershipNote.textContent="Could not save appearance. Your previous selection remains active.";return;}
-            hunterSelection=hunter;monsterSelections=updated;
-            renderWardrobe();
-          };
-          row.append(control);
-        }
-        wardrobeItems.append(row);
-      }
-    };
-    renderWardrobe();ownership.append(wardrobeItems);
-    shop.append(ownership,tabs,preview,products);display("Seeker cosmetics");
-    root.append(shop);
-  }
   function renderHunterProfile(){
     const root=document.getElementById("hunterProfileList");if(!root)return;
     root.replaceChildren();
-    const shopButton=document.createElement("button");shopButton.textContent="COSMETIC SHOP";shopButton.onclick=()=>window.showSection("cosmeticShopSection");root.append(shopButton);
+
     const profile=expansion.profile||{},rank=hunterRank(hunterPoints());
     const card=document.createElement("article");card.className="inventory-card";
     const title=document.createElement("h2");title.textContent=profile.name||"Unnamed Seeker";
@@ -5700,7 +5603,7 @@ function startArenaBattle(tutorial = false) {
     const matches=ordinaryFamilies.filter(f=>getBattleType(f.id)===stage.type);
     enemy.familyId=matches[(stage.level-1)%matches.length].id;
     enemy.level=stage.level;
-    enemy.rarity="Common";
+    enemy.rarity=standardNumber&&standardNumber%25===0?(standardNumber>=300?"Epic":standardNumber>=100?"Rare":"Uncommon"):"Common";
     const stats=monsterStats(enemy,0);
     enemy.attack=stats.attack;enemy.defence=stats.defence;
     updateMonsterForm(enemy);
@@ -6524,7 +6427,7 @@ if(testMode){
 }
 loadPremiumSelections();
 renderCollection();
-if(!testMode){const profileSection=document.getElementById("profileSection");if(profileSection?.parentNode&&!document.getElementById("cosmeticShopSection")){const shop=document.createElement("section");shop.id="cosmeticShopSection";shop.className=profileSection.className;shop.style.display="none";profileSection.parentNode.appendChild(shop);}}
+
 if (pendingClubCode) {
   document.getElementById("seekerAccountLink").href = accountPage();
   const signIn = document.querySelector("#hunterClubSignIn a");
