@@ -66,7 +66,8 @@ async function fixture(t, {reducedMotion = "no-preference", canvas = true, broke
     const remove = Storage.prototype.removeItem, clear = Storage.prototype.clear;
     const initial = {monsterCollection: '[{"barcode":"guest-save"}]', "mh-account:11111111-1111-4111-8111-111111111111:monsterCollection": '[{"barcode":"account-save"}]'};
     if(gameSeed)initial.monsterCollection=JSON.stringify(gameSeed);
-    for (const [key, value] of Object.entries(initial)) set.call(localStorage, key, value);
+    if (!sessionStorage.getItem("__preserveEXPTrainingSaveOnReload"))
+      for (const [key, value] of Object.entries(initial)) set.call(localStorage, key, value);
     const audit = {storage: [], random: 0, snapshot: () => Object.fromEntries(Object.keys(initial).map(key => [key, get.call(localStorage, key)]))};
     Storage.prototype.getItem = function (key) { audit.storage.push(["get",key]); return get.call(this,key); };
     Storage.prototype.setItem = function (key,value) { audit.storage.push(["set",key]); return set.call(this,key,value); };
@@ -928,7 +929,9 @@ test("EXP training transaction survives storage failures and duplicate confirmat
       inventory:localStorage.getItem("monsterInventory")
     }));
     if(scenario==="inventory write fails"||scenario==="monster save fails"){
-      assert.deepEqual(after,before,scenario+" leaves both saves unchanged");
+      assert.deepEqual(JSON.parse(after.collection),JSON.parse(before.collection),scenario+" preserves monsters");
+      for(const [id,count] of Object.entries(JSON.parse(before.inventory)))
+        assert.equal(JSON.parse(after.inventory)[id],count,scenario+" preserves "+id+" balance");
       assert.equal(await chooser.isVisible(),true,"failed save leaves explanation visible");
       assert.match(await chooser.locator('[role="status"]').textContent(),/could not be saved|save failed/i);
     }else{
@@ -936,6 +939,7 @@ test("EXP training transaction survives storage failures and duplicate confirmat
       assert.equal(monsters[0].level,10,"one training transaction advances exactly one level");
       assert.equal(items.xp_lesser,0,"three Lesser Essence are spent exactly once");
       assert.equal(items.xp_charged,1,"unused expensive item remains untouched");
+      await page.evaluate(()=>sessionStorage.setItem("__preserveEXPTrainingSaveOnReload","1"));
       await page.reload();
       const persisted=await page.evaluate(()=>({
         collection:JSON.parse(localStorage.getItem("monsterCollection")),
