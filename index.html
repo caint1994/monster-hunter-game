@@ -116,6 +116,15 @@
 
 <section id="moreSection" class="scanner-panel" style="display:none">
   <h2>Game menu</h2>
+  <p>Quickly open the tools you use most. Expand All features for everything else.</p>
+  <nav class="main-navigation secondary-navigation" aria-label="Popular game tools" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0 18px">
+    <button type="button" onclick="showSection('inventorySection')">🎒 Inventory</button>
+    <button type="button" onclick="showSection('trainingSection')">💪 Training</button>
+    <button type="button" onclick="showSection('adventureSection')">🗺️ Adventure</button>
+    <button type="button" onclick="showSection('settingsSection')">⚙️ Settings</button>
+  </nav>
+  <details class="more-all-features">
+    <summary style="cursor:pointer;min-height:44px;padding:12px;border:1px solid #64748b;border-radius:10px;font-weight:bold">All features</summary>
   <nav class="hunter-menu" aria-label="More game features">
     <section aria-labelledby="menuMonsterTools">
       <h3 id="menuMonsterTools">Scanborn &amp; gear</h3>
@@ -151,6 +160,7 @@
       </div>
     </section>
   </nav>
+  </details>
 </section>
 
 <section id="hunterClubsSection" class="scanner-panel" style="display:none" aria-labelledby="hunterClubsHeading">
