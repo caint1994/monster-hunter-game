@@ -412,7 +412,7 @@
         <article class="adventure-card">
           <h3>Grand Championship</h3>
           <p class="championship-status" aria-live="polite"></p>
-          <p>Bring three Scanborn. Win +250 XP and a championship trophy.</p>
+          <p>Bring three Scanborn. Win Variable XP and a championship trophy.</p>
           <button type="button" class="championship-button" disabled>ENTER CHAMPIONSHIP</button>
         </article>
         <article id="towerPanel" class="adventure-card">
@@ -455,10 +455,10 @@
           <strong>Standard Arena</strong><span>Battle 1/400 · Level 1 · FIRE</span>
         </button>
         <button id="rivalModeButton" class="battle-mode-card" type="button">
-          <strong>Rival Trainer</strong><span>Three opponents · +100 XP</span>
+          <strong>Rival Trainer</strong><span>Three opponents · Variable XP</span>
         </button>
         <button id="regionModeButton" class="battle-mode-card" type="button">
-          <strong>Elemental Regions</strong><span id="battleRegionModeNote">Boss gauntlets · +150 XP</span>
+          <strong>Elemental Regions</strong><span id="battleRegionModeNote">Boss gauntlets · Variable XP</span>
         </button>
         <button id="battleChampionshipButton" class="battle-mode-card" type="button" disabled>
           <strong>Grand Championship</strong><span id="battleChampionshipNote">Collect four regional medals to unlock</span>
@@ -476,12 +476,12 @@
       <h3 id="battleRegionHeading" tabindex="-1">Elemental Regions</h3>
       <p id="regionStatus" aria-live="polite">REGION PROGRESS: 0/4 CLEARED</p>
       <div id="regionButtons" class="region-buttons"></div>
-      <p class="boss-help">Defeat three rival Scanborn and a powerful regional boss for a medal and +150 XP.</p>
+      <p class="boss-help">Defeat three rival Scanborn and a powerful regional boss for a medal and Variable XP.</p>
     </section>
 
     <section id="battleSquadPicker" aria-labelledby="battleSquadHeading" hidden>
       <h3 id="battleSquadHeading" tabindex="-1">Build your squad</h3>
-      <p id="rivalModeStatus" aria-live="polite">STANDARD ARENA: Fight one enemy for +50 XP.</p>
+      <p id="rivalModeStatus" aria-live="polite">STANDARD ARENA: Fight one enemy for Variable XP.</p>
       <div class="battle-squad-actions">
         <p id="squadSummary" aria-live="polite">SQUAD 0 / 3: Choose your first Scanborn</p>
         <p id="squadBonus">Choose up to 3 Scanborn. Build a full squad for a bonus.</p>
@@ -581,7 +581,7 @@
   <script async src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="creature-motion-profiles.js?v=137.8.39"></script>
 <script src="creature-motion.js?v=137.8.39"></script>
-<script src="script.js?v=137.8.42"></script>
+<script src="script.js?v=137.8.43"></script>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
 <p>Ranked and private battles · Experimental multiplayer. Keep this lobby open during matchmaking and battles.</p>
