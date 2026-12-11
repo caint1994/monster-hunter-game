@@ -999,6 +999,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     regionWritable = false;
   }
   let currentBattle = null;
+  let pacedBattle = null;
   let playerIsDefending = false;
   let shieldCapsuleActive = false;
   let battleFinished = false;
@@ -5067,7 +5068,7 @@ function updateBattleSignals() {
       ? typeB + " is strong against " + typeA
       : typeA + " versus " + typeB + " — neutral matchup";
 
-  const active = !battleFinished &&
+  const active = !battleFinished && pacedBattle !== currentBattle &&
     currentBattle.playerHP > 0 && currentBattle.enemyHP > 0;
   const roleControl=document.getElementById("roleMoveButton");
   if(roleControl){roleControl.disabled=!active||currentBattle.playerSignal<40;roleControl.textContent=({tank:"FORTIFY",attacker:"POWER STRIKE",support:"TEAM HEAL",disruptor:"SIGNAL JAM"})[getRole(currentBattle.player)]+" • 40 SIGNAL";}
@@ -5291,6 +5292,24 @@ function finishBattle(won, message) {
   battleResult.style.display = "block";
 }
 
+// Separate the two combat actions without changing speed or damage rules.
+const battleActionDelay = 950;
+function lockBattleTurn(battle) {
+  pacedBattle = battle;
+  battleArena.setAttribute("aria-busy", "true");
+}
+function unlockBattleTurn(battle) {
+  if (pacedBattle !== battle) return;
+  pacedBattle = null;
+  battleArena.removeAttribute("aria-busy");
+  if (currentBattle === battle) updateBattleSignals();
+}
+battleArena.addEventListener("click", event => {
+  if (pacedBattle && pacedBattle === currentBattle && !battleFinished) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }
+}, true);
 function endPlayerTurn(actionMessage, skipCounterattack = false) {
   if (!currentBattle || battleFinished) return;
   if(currentBattle.conditionNote){actionMessage=currentBattle.conditionNote+actionMessage;delete currentBattle.conditionNote;}
@@ -5301,7 +5320,19 @@ function endPlayerTurn(actionMessage, skipCounterattack = false) {
       actionMessage + " " + currentBattle.enemy.name +
       " is frozen and misses a turn!";
   } else {
-    enemyAttack(actionMessage);
+    const battle = currentBattle;
+    lockBattleTurn(battle);
+    battleLog.textContent = "TURN " + battle.turn + ": " + actionMessage + " — " + battle.enemy.name + " acts next.";
+    updateBattleSignals();
+    setTimeout(() => {
+      if (currentBattle !== battle || battleFinished) { unlockBattleTurn(battle); return; }
+      try {
+        enemyAttack(actionMessage);
+        if (!battleFinished) battle.turn++;
+        updateBattleSignals();
+      } finally { setTimeout(() => unlockBattleTurn(battle), battleActionDelay); }
+    }, battleActionDelay);
+    return;
   }
   if (!battleFinished) currentBattle.turn++;
   updateBattleSignals();
@@ -5902,17 +5933,23 @@ function enemyHasInitiative(player,enemy){
   return monsterStats(enemy).speed>monsterStats(player).speed;
 }
 function resolveOffensiveTurn(action){
-  const player=currentBattle.player;
+  const battle=currentBattle;
+  if(!battle || pacedBattle===battle)return;
+  const player=battle.player;
   const act=()=>{const c=conditionTurn("player");if(c.skip){endPlayerTurn(c.note);return;}action();if(c.note)battleLog.textContent=c.note+battleLog.textContent;};
-  if(!enemyHasInitiative(player,currentBattle.enemy)){act();return;}
-  enemyAttack("Enemy acts first (Speed).");
+  if(!enemyHasInitiative(player,battle.enemy)){act();return;}
+  lockBattleTurn(battle);
+  enemyAttack(battle.enemy.name+" acts first (Speed).");
   const firstAction=battleLog.textContent;
-  if(battleFinished)return;
-  if(currentBattle.player!==player){
-    currentBattle.turn++;updateBattleSignals();return;
-  }
-  currentBattle.initiativeLog=firstAction;
-  try{act();}finally{delete currentBattle.initiativeLog;}
+  updateBattleSignals();
+  setTimeout(()=>{
+    if(currentBattle!==battle||battleFinished){unlockBattleTurn(battle);return;}
+    try{
+      if(battle.player!==player){battle.turn++;updateBattleSignals();return;}
+      battle.initiativeLog=firstAction;
+      try{act();}finally{delete battle.initiativeLog;}
+    }finally{setTimeout(()=>unlockBattleTurn(battle),battleActionDelay);}
+  },battleActionDelay);
 }
 
 attackButton.addEventListener("click", () => {
