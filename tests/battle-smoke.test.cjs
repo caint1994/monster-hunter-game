@@ -1219,13 +1219,12 @@ test("dismissal previews the capsule reward, supports cancelling and saves the c
   assert.ok(essenceCard);await findText(essenceCard,"USE ON SCANBORN").click();
   const chooser = reopened.el("trainingTarget");
   assert.ok(chooser.children.some(node=>node.textContent.includes("+100 XP for Favourite")));
-  const use = findText(chooser, "Use crystal");
+  const use = findText(chooser, "Use selected crystals");
   reopened.localStorage.failWrites = true;
   await use.click();
-  assert.ok(findText(chooser, "Could not save the XP. Your Essence Crystal is still available."));
+  assert.ok(findText(chooser, "Could not save the XP. Your crystals have not been consumed."));
   assert.equal(savedMonsters(reopened).find(m=>m.barcode===donor.barcode).capsuleXP,100);
   reopened.localStorage.failWrites = false;
-  await use.click();
   await use.click();
   assert.equal(savedMonsters(reopened).find(m=>m.barcode===favorite.barcode).level,10);
   assert.equal(savedMonsters(reopened).find(m=>m.barcode===favorite.barcode).xp,64);
@@ -1240,8 +1239,8 @@ test("XP Capsule keeps unused XP when a monster reaches level 100", async () => 
   app.browserWindow.showSection("inventorySection");
   await findText(app.el("inventoryList"),"Choose an Essence Crystal").click();
   const chooser = app.el("trainingTarget");
-  assert.ok(findText(chooser, "+2 XP for Keeper • Level 100 • 98 XP stays in the Essence Crystal"));
-  await findText(chooser, "Use crystal").click();
+  assert.ok(findText(chooser, "+2 XP for Keeper • Level 99 → 100 • 98 unused XP retained in crystals"));
+  await findText(chooser, "Use selected crystals").click();
   const trained = savedMonsters(app).find(m=>m.barcode===recipient.barcode);
   assert.equal(trained.level,100);
   assert.equal(trained.xp,0);
