@@ -2563,6 +2563,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     amount.value = amount.children[0].value;
     amountLabel.append(amount);
 
+    const quantityLabel = document.createElement("label");
+    quantityLabel.textContent = "Quantity ";
+    const quantity = document.createElement("input");
+    quantity.type = "number";
+    quantity.min = "1";
+    quantity.step = "1";
+    quantity.value = "1";
+    quantity.style.width = "5rem";
+    quantityLabel.append(quantity);
+
     const recipientLabel = document.createElement("label");
     recipientLabel.textContent = "Give XP to ";
     const recipient = document.createElement("select");
@@ -2579,40 +2589,53 @@ document.addEventListener("DOMContentLoaded", async () => {
     preview.setAttribute("role", "status");
     const apply = document.createElement("button");
     apply.type = "button";
-    apply.textContent = "Use crystal";
+    apply.textContent = "Use selected crystals";
 
     function plan() {
       if (!collectionWritable || chooser.hidden) return null;
-      const capsule = eligible().find(record => record.capsuleXP === Number(amount.value));
+      const xp = Number(amount.value);
+      const available = eligible().filter(record => record.capsuleXP === xp);
+      const count = Number(quantity.value);
       const target = xpCapsuleRecipients().find(monster => monster.barcode === recipient.value);
-      if (!capsule || !target) return null;
+      if (!target || !Number.isSafeInteger(count) || count < 1 || count > available.length) return null;
       const after = {...target};
-      const earned = applyMonsterXP(after, capsule.capsuleXP);
-      return {capsule, target, after, earned, left: capsule.capsuleXP - earned};
+      let earned = 0;
+      const changes = [];
+      for (const capsule of available.slice(0, count)) {
+        const gained = applyMonsterXP(after, capsule.capsuleXP);
+        earned += gained;
+        changes.push({capsule, left: capsule.capsuleXP - gained});
+      }
+      return {target, after, earned, changes};
     }
 
     function renderPreview() {
+      const available = eligible().filter(record => record.capsuleXP === Number(amount.value)).length;
+      quantity.max = String(available);
       const choice = plan();
-      apply.disabled = !choice;
+      apply.disabled = !choice || choice.earned <= 0;
       if (!choice) {
-        preview.textContent = "This Essence Crystal or Scanborn is no longer available.";
+        preview.textContent = "Choose a valid quantity (1–" + available + ") and an eligible Scanborn.";
         return;
       }
       const name = choice.target.nickname || choice.target.name;
-      const levelUp = choice.after.level > choice.target.level ? " • Level " + choice.after.level : "";
-      const remaining = choice.left ? " • " + choice.left + " XP stays in the Essence Crystal" : "";
-      preview.textContent = "+" + choice.earned + " XP for " + name + levelUp + remaining;
+      const remaining = choice.changes.reduce((sum, entry) => sum + entry.left, 0);
+      preview.textContent = "+" + choice.earned + " XP for " + name +
+        " • Level " + choice.target.level + " → " + choice.after.level +
+        (remaining ? " • " + remaining + " unused XP retained in crystals" : "");
     }
 
-    amount.onchange = recipient.onchange = renderPreview;
+    amount.onchange = recipient.onchange = quantity.oninput = renderPreview;
     apply.onclick = () => {
       const choice = plan();
-      if (!choice) { renderPreview(); return; }
+      if (!choice || choice.earned <= 0) { renderPreview(); return; }
       const updated = collection.map(monster => monster === choice.target ? choice.after : monster);
-      const capsules = donatedMonsters.map(record => record === choice.capsule ? {...record, capsuleXP: choice.left} : record);
-      // Commit the recipient XP and remaining item balance in one write.
+      const balances = new Map(choice.changes.map(({capsule, left}) => [capsule, left]));
+      const capsules = donatedMonsters.map(record => balances.has(record)
+        ? {...record, capsuleXP: balances.get(record)} : record);
+      // One durable write covers both monster XP and crystal balances.
       if (!saveCollection(updated, capsules)) {
-        preview.textContent = "Could not save the XP. Your Essence Crystal is still available.";
+        preview.textContent = "Could not save the XP. Your crystals have not been consumed.";
         return;
       }
       const before = {...choice.target};
@@ -2621,7 +2644,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       chooser.hidden = true;
       finishMonsterXP(before, choice.target);
       renderInventory();
-      inventoryStatus.textContent = (choice.target.nickname || choice.target.name) + " received " + choice.earned + " XP.";
+      inventoryStatus.textContent = (choice.target.nickname || choice.target.name) +
+        " received " + choice.earned + " XP from " + choice.changes.length + " crystals.";
     };
 
     const close = document.createElement("button");
@@ -2629,7 +2653,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     close.className = "secondary";
     close.textContent = "Close Essence Crystal picker";
     close.onclick = () => { chooser.hidden = true; };
-    chooser.replaceChildren(heading, amountLabel, recipientLabel, preview, apply, close);
+    chooser.replaceChildren(heading, amountLabel, quantityLabel, recipientLabel, preview, apply, close);
     chooser.hidden = false;
     renderPreview();
     heading.scrollIntoView({block:"nearest"});
