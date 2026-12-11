@@ -943,7 +943,16 @@ document.addEventListener("DOMContentLoaded", async () => {
   const standardTypes = ["fire", "water", "earth", "electric"];
   function rivalCleared(){return Number.isSafeInteger(expansion.rivalCleared)&&expansion.rivalCleared>=0&&expansion.rivalCleared<=400?expansion.rivalCleared:0;}
   function rivalStage(n){const cycle=["fire","water","electric","earth"];let lead=0;for(let k=2;k<=n;k++){const counter=Math.floor((k-1)*150/399)>Math.floor((k-2)*150/399);lead=(lead+(counter?1:((k*7)%2?2:3)))%4;}const mix=Math.floor((n-1)/4)%3;return {level:Math.ceil(n/4),types:[cycle[lead],cycle[(lead+1)%4],cycle[(lead+2+mix%2)%4]]};}
-  function rivalStatus(){return rivalCleared()===400?"TRAINER CHALLENGE: 400/400 cleared · Level 100 practice":"TRAINER CHALLENGE: Trainer "+(rivalCleared()+1)+"/400 · Level "+rivalStage(rivalCleared()+1).level+" · Three opponents · Variable XP";}
+  function rivalVictoryCoins(number){
+    const n=Math.max(1,Math.min(400,Math.floor(Number(number)||1)));
+    return 50+10*Math.floor((n-1)/100);
+  }
+  function rivalStatus(){
+    const cleared=rivalCleared(),number=Math.min(400,cleared+1);
+    return (cleared===400?"TRAINER CHALLENGE: 400/400 cleared · Level 100 practice":
+      "TRAINER CHALLENGE: Trainer "+number+"/400 · Level "+rivalStage(number).level)+
+      " · Three opponents · Variable XP · "+rivalVictoryCoins(number)+" HC per win";
+  }
   function standardCleared(){return Number.isSafeInteger(expansion.standardCleared)&&expansion.standardCleared>=0&&expansion.standardCleared<=400?expansion.standardCleared:0;}
   function standardStage(n){return {number:n,level:Math.ceil(n/4),type:standardTypes[(n-1)%4]};}
   function standardStatus(){if(standardCleared()===400)return "STANDARD ARENA: 400/400 cleared · Level 100 practice";const stage=standardStage(standardCleared()+1);return "STANDARD ARENA: Battle "+stage.number+"/400 · Level "+stage.level+" · "+stage.type.toUpperCase()+" · Variable XP";}
@@ -1331,7 +1340,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     ["Champion","#d6a64c",championshipWins>=1,"Win the championship"],
     ["Expedition Master","#52644c",(expansion.expeditionHistory?.total||0)>=50,"50 expeditions"],
     ["Mythical Hunter","#303746",hunterRank(hunterPoints()).index>=7,"Mythical Seeker rank"],
-    ["Arena Vanguard","#d6a64c",standardCleared()>=250,"250 standard battles"]
+    ["Arena Vanguard","#d6a64c",standardCleared()>=250,"250 standard battles"],
+    ["Rival Vanguard","#7356a8",rivalCleared()>=250,"250 rival trainers"]
   ];}
   function hunterAppearance(raw){return Object.fromEntries(Object.entries(hunterAppearanceOptions).map(([k,values])=>[k,values.includes(raw?.[k])?raw[k]:values[0]]));}
   let seekerAvatarSerial = 0;
@@ -1634,7 +1644,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const avatar=hunterAvatar({...profile.appearance,...(selected&&profile.cosmetic!=="Rookie Hunter"?{outfit:selected[1],uniform:profile.cosmetic}:{})});
     avatar.setAttribute("width","96");avatar.setAttribute("height","140");
     const name=document.createElement("strong");name.textContent=profile.name||"Seeker";
-    const rank=document.createElement("p");rank.textContent=standardCleared()>=400?"Arena Champion":standardCleared()>=350?"Arena Elite":hunterRank(hunterPoints()).title;
+    const rank=document.createElement("p");rank.textContent=rivalCleared()>=400?"Rival Champion":standardCleared()>=400?"Arena Champion":rivalCleared()>=350?"Rival Elite":standardCleared()>=350?"Arena Elite":hunterRank(hunterPoints()).title;
     card.replaceChildren(avatar,name,rank);animateHunter(avatar,mood);
   }
   // Premium ownership is fail-closed until a verified purchase service exists.
@@ -3560,6 +3570,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.getElementById("battleModePicker").hidden = step !== "modes";
     document.getElementById("battleRegionPicker").hidden = step !== "regions";
     document.getElementById("battleSquadPicker").hidden = step !== "squad";
+    for(const id of ["arenaMilestones","rivalMilestones"]){const panel=document.getElementById(id);if(panel)panel.hidden=step!=="modes";}
     document.getElementById("battleTypeLegend").hidden = true;
     const back = document.getElementById("battleSetupBack");
     back.hidden = step === "modes" || Boolean(pendingWildEncounter);
@@ -3624,6 +3635,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const picker=document.getElementById("battleModePicker");if(!picker)return;
     let panel=document.getElementById("arenaMilestones");
     if(!panel){panel=document.createElement("details");panel.id="arenaMilestones";panel.className="inventory-card";picker.after(panel);}
+    panel.hidden=battleSetupStep!=="modes";
     const cleared=standardCleared(),next=arenaMilestones.find(m=>m[0]>cleared);
     const summary=document.createElement("summary");summary.textContent="Standard Arena rewards · "+cleared+"/400";
     const bar=document.createElement("progress");bar.max=400;bar.value=cleared;bar.style.width="100%";bar.setAttribute("aria-label","Standard Arena progress");
@@ -3640,9 +3652,92 @@ document.addEventListener("DOMContentLoaded", async () => {
       row.append(button);panel.append(row);
     }
   }
+  const rivalMilestones=[
+    {number:10,label:"Refined Essence (300 XP)",kind:"essence",item:"xp_refined"},
+    {number:25,label:"Superior Essence (750 XP)",kind:"essence",item:"xp_superior"},
+    {number:50,label:"Epic Scanborn · Level 10",kind:"monster",rarity:"Epic",level:10,count:1},
+    {number:75,label:"Primal Essence (2,000 XP)",kind:"essence",item:"xp_primal"},
+    {number:100,label:"Legendary Scanborn · Level 20",kind:"monster",rarity:"Legendary",level:20,count:1},
+    {number:150,label:"Legendary Power Fang",kind:"equipment",gear:[{gear:"fang",tier:4}]},
+    {number:200,label:"Legendary Scanborn · Level 40",kind:"monster",rarity:"Legendary",level:40,count:1},
+    {number:250,label:"Rival Vanguard outfit",kind:"outfit"},
+    {number:300,label:"Legendary Elemental Charm + Legendary Vitality Core",kind:"equipment",gear:[{gear:"charm",tier:4},{gear:"core",tier:4}]},
+    {number:350,label:"Rival Elite title",kind:"title"},
+    {number:400,label:"Two Legendary Scanborn · Level 75 · Different families + Rival Champion title",kind:"monster",rarity:"Legendary",level:75,count:2}
+  ];
+  function rivalMilestoneCode(number,index=0){return "RIVAL-MILESTONE-"+number+(index?"-"+index:"");}
+  function rivalMilestoneClaimed(number){
+    const reward=rivalMilestones.find(m=>m.number===number);
+    if(!reward)return false;
+    if(reward.kind==="outfit"||reward.kind==="title")return rivalCleared()>=number;
+    return barcodeClaimed(rivalMilestoneCode(number));
+  }
+  function claimRivalMilestone(number){
+    const reward=rivalMilestones.find(m=>m.number===number);
+    if(!reward||rivalCleared()<number||rivalMilestoneClaimed(number))return false;
+    const code=rivalMilestoneCode(number);
+    if(reward.kind==="equipment"){
+      if(!expansionWritable)return false;
+      const claims={...expansion.claims};
+      reward.gear.forEach((gear,index)=>{claims[rivalMilestoneCode(number,index)]={kind:"equipment",...gear};});
+      // The full equipment bundle and its durable claim identifier save together.
+      return saveExpansion({...expansion,claims});
+    }
+    if(!collectionWritable||!ordinaryFamilies.length)return false;
+    const start=rewardHash(code)%ordinaryFamilies.length;
+    const makeMonster=(index,level,rarity)=>{
+      const monster={barcode:rivalMilestoneCode(number,index),familyId:ordinaryFamilies[(start+index)%ordinaryFamilies.length].id,
+        rarity,level,xp:0,attack:15+2*(level-1),defence:15+(level-1)};
+      updateMonsterForm(monster);
+      return monster;
+    };
+    if(reward.kind==="essence"){
+      const item=itemCatalog[reward.item];
+      if(!item?.xp)return false;
+      const record={...makeMonster(0,1,"Common"),donated:true,capsuleXP:item.xp,extractedEssence:reward.item};
+      const next=[...donatedMonsters,record];
+      // Consumed Essence retains this record, so it cannot be claimed again.
+      if(!saveCollection(collection,next))return false;
+      donatedMonsters=next;
+      return true;
+    }
+    if(reward.kind!=="monster"||reward.count>ordinaryFamilies.length)return false;
+    const rewards=Array.from({length:reward.count},(_,index)=>makeMonster(index,reward.level,reward.rarity));
+    if(!saveCollection([...collection,...rewards]))return false;
+    collection.push(...rewards);
+    rememberBestiaryProgress();
+    return true;
+  }
+  function renderRivalMilestones(){
+    const picker=document.getElementById("battleModePicker");if(!picker)return;
+    let panel=document.getElementById("rivalMilestones");
+    if(!panel){panel=document.createElement("details");panel.id="rivalMilestones";panel.className="inventory-card";(document.getElementById("arenaMilestones")||picker).after(panel);}
+    panel.hidden=battleSetupStep!=="modes";
+    const cleared=rivalCleared(),next=rivalMilestones.find(m=>m.number>cleared);
+    const ready=rivalMilestones.filter(m=>m.number<=cleared&&!rivalMilestoneClaimed(m.number)).length;
+    const summary=document.createElement("summary");summary.textContent="Rival Trainer rewards · "+cleared+"/400"+(ready?" · "+ready+" to claim":"");
+    const bar=document.createElement("progress");bar.max=400;bar.value=cleared;bar.style.width="100%";bar.setAttribute("aria-label","Rival Trainer progress");
+    const note=document.createElement("p");note.textContent=next?"Next reward: trainer "+next.number+" · "+next.label:"Rival Champion · all milestones reached";
+    const help=document.createElement("p");help.textContent="50–80 HC per victory, plus experience from all three opponents with the existing 20% trainer bonus. Milestones are earned once. Outfits and titles unlock automatically.";
+    const status=document.createElement("p");status.setAttribute("role","status");
+    panel.replaceChildren(summary,bar,note,help,status);
+    for(const reward of rivalMilestones){
+      const row=document.createElement("p"),button=document.createElement("button");button.type="button";
+      const claimed=rivalMilestoneClaimed(reward.number),automatic=reward.kind==="outfit"||reward.kind==="title";
+      row.textContent="Trainer "+reward.number+" · "+reward.label+" ";
+      button.textContent=claimed?(automatic?"UNLOCKED":"CLAIMED"):cleared>=reward.number?"CLAIM":"LOCKED";
+      button.disabled=claimed||cleared<reward.number||(reward.kind==="equipment"?!expansionWritable:!collectionWritable);
+      button.onclick=()=>{
+        if(claimRivalMilestone(reward.number)){renderRivalMilestones();}
+        else status.textContent="Reward could not be saved. Your milestone is still available; try again.";
+      };
+      row.append(button);panel.append(row);
+    }
+  }
   function renderBattleModeCards() {
     renderArenaMilestones();
-    const standard = document.querySelector("#battleModePicker button");
+    renderRivalMilestones();
+    const standard = document.getElementById("arenaModeButton");
     if(standard && standard.textContent.includes("Standard Arena")){const note=standard.querySelector("span");if(note)note.textContent=standardStatus().replace("STANDARD ARENA: ","");}
     const rivalNote=rivalModeButton.querySelector("span");if(rivalNote)rivalNote.textContent=rivalStatus().replace("TRAINER CHALLENGE: ","");
     const championship = document.getElementById("battleChampionshipButton");
@@ -5239,6 +5334,13 @@ function battleExperience(enemy, player, battle, boss=false) {
   const mode=battle.towerFloor?1.45:battle.championship?1.5:battle.regionIndex!==null?1.35:battle.rivalSquad?1.2:battle.secretCode?1.5:1;
   return Math.max(1,Math.round((22+level*5)*rarity*relative*species*mode*(boss?1.5:1)));
 }
+function battleCoinReward(battle){
+  if(battle.towerFloor)return 50+Math.min(battle.towerFloor,100)*5;
+  if(battle.championship)return 150;
+  if(battle.regionIndex!=null)return 80;
+  if(battle.rivalSquad)return rivalVictoryCoins(battle.rivalNumber||(battle.rivalLadder?400:1));
+  return 20;
+}
 function finishBattle(won, message) {
   if (battleFinished) return;
   battleFinished = true;
@@ -5268,13 +5370,13 @@ function finishBattle(won, message) {
 
   battleResult.className = won ? "battle-result victory" : "battle-result defeat";
   battleResultTitle.textContent = won ? "🏆 VICTORY!" : "BATTLE LOST";
-  renderHunterIdentity(battleResult,"resultHunterIdentity",won?"victory":"defeat");
-  const coins = currentBattle.towerFloor ? 50+Math.min(currentBattle.towerFloor,100)*5 : currentBattle.championship ? 150 : currentBattle.regionIndex !== null ? 80 : currentBattle.rivalSquad ? 40 : 20;
+  const coins = battleCoinReward(currentBattle);
   if(won&&currentBattle.secretCode){const code=currentBattle.secretCode,r=expansion.claims[code];if(r&&!r.defeated&&saveExpansion({...expansion,claims:{...expansion.claims,[code]:{...r,defeated:true},["BOSS-"+code]:{kind:"equipment",gear:Object.keys(gearNames)[rewardHash(code)%8],tier:3}}}))message+=" First hidden boss victory: Epic equipment unlocked!";}
   if(won&&currentBattle.towerFloor){const floor=currentBattle.towerFloor;if(floor===towerBest()+1&&saveExpansion({...expansion,towerBest:floor}))message+=" Tower floor "+floor+" cleared!";else message+=" Tower record could not be saved.";}
-  if(won&&currentBattle.rivalNumber){const n=currentBattle.rivalNumber;if(n===rivalCleared()+1&&saveExpansion({...expansion,rivalCleared:n}))message+=" Rival trainer "+n+"/400 defeated!"+(n===400?" Rival ladder complete!":"");else message+=" Rival progress could not be saved.";}
+  if(won&&currentBattle.rivalNumber){const n=currentBattle.rivalNumber;if(n===rivalCleared()+1&&saveExpansion({...expansion,rivalCleared:n}))message+=" Rival trainer "+n+"/400 defeated!"+(rivalMilestones.some(m=>m.number===n)?" Milestone reward unlocked — claim in Rival Trainer rewards.":"")+(n===400?" Rival ladder complete! Rival Champion title unlocked!":"");else message+=" Rival progress could not be saved.";}
   if(won&&currentBattle.standardNumber){const n=currentBattle.standardNumber;if(n===standardCleared()+1&&saveExpansion({...expansion,standardCleared:n}))message+=" Standard battle "+n+"/400 cleared!"+(arenaMilestones.some(m=>m[0]===n)?" Milestone reward unlocked — claim in Standard Arena.":"")+(n===400?" Ladder complete!":"");else message+=" Standard progress could not be saved.";}
   if (won) { missionEvent("wins"); message+=awardMastery(); }
+  renderHunterIdentity(battleResult,"resultHunterIdentity",won?"victory":"defeat");
   const paid = won && earnCoins(coins);
   battleResultMessage.textContent = message + (paid ? " +" + coins + " HC earned!" : won ? " Coin reward could not be saved." : "");
   battleResultArtwork.replaceChildren(
@@ -5752,6 +5854,7 @@ function startArenaBattle(tutorial = false) {
     tutorial,
     standardNumber,
     rivalNumber,
+    rivalLadder,
     player: lead.monster,
     xpLedger:new Map(),
     masteryParticipants:new Set([lead.monster.barcode]),

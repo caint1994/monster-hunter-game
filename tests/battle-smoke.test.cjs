@@ -1884,6 +1884,88 @@ test("defeating all rival monsters awards 100 XP only once", async () => {
   assert.equal(app.el("rivalTrainerName").textContent.includes("0/3 REMAINING"),true);
 });
 
+test("Rival reward victory saves its coins and milestone once and the claim survives reopening", async () => {
+  const fighters=["fire","water","electric"].map((familyId,i)=>({
+    ...monster,familyId,level:70,xp:0,rarity:"Legendary",barcode:"1234567890"+String(i).padStart(3,"0")
+  }));
+  const expansion={claims:{},equipped:{},eggs:{},skins:{},rivalCleared:9,standardCleared:4};
+  const app=createGame(JSON.stringify(fighters),"",()=>0.6,null,null,null,null,null,null,{expansion,realLadder:true});
+  await beginRivalBattle(app,3);
+  assert.equal(app.el("rivalMilestones").hidden,true,"The rewards list stays off the squad and combat screens");
+  for(let i=0;i<80&&app.el("battleResult").style.display!=="block";i++){
+    await app.el(app.el("elementalButton").disabled?"attackButton":"elementalButton").click();
+  }
+  assert.equal(app.el("battleResultTitle").textContent,"🏆 VICTORY!");
+  assert.match(app.el("battleResultMessage").textContent,/\+50 HC earned/);
+  assert.match(app.el("battleResultMessage").textContent,/Milestone reward unlocked/);
+  assert.match(app.el("battleResultMessage").textContent,/\+\d+ XP earned/);
+  assert.equal(JSON.parse(app.storage.get("monsterHunterEconomy")),50);
+  let progress=JSON.parse(app.storage.get("monsterDiscoveryExpansion"));
+  assert.equal(progress.rivalCleared,10); assert.equal(progress.standardCleared,4);
+  const before=[...app.storage];
+  await app.el("attackButton").click(); await app.el("defendButton").click();
+  assert.deepEqual([...app.storage],before,"Repeated controls cannot award the victory twice");
+  await app.el("battleAgainButton").click();
+  const panel=app.el("rivalMilestones"); assert.equal(panel.hidden,false);
+  let row=panel.children.find(child=>child.textContent.startsWith("Trainer 10 ·"));
+  assert.ok(row); assert.equal(row.children[0].textContent,"CLAIM");
+  app.localStorage.failWrites=true; await row.children[0].click();
+  assert.equal(savedMonsters(app).some(m=>m.barcode==="RIVAL-MILESTONE-10"),false);
+  assert.ok(panel.children.some(child=>child.textContent.includes("Your milestone is still available")));
+  app.localStorage.failWrites=false; await row.children[0].click();
+  row=panel.children.find(child=>child.textContent.startsWith("Trainer 10 ·"));
+  assert.equal(row.children[0].textContent,"CLAIMED"); assert.equal(row.children[0].disabled,true);
+  const essence=savedMonsters(app).find(m=>m.barcode==="RIVAL-MILESTONE-10");
+  assert.equal(essence.capsuleXP,300); assert.equal(essence.extractedEssence,"xp_refined");
+  progress=JSON.parse(app.storage.get("monsterDiscoveryExpansion"));
+  const reopened=createGame(app.storage.get("monsterCollection"),"",()=>0.6,null,null,null,null,null,null,{expansion:progress,realLadder:true});
+  reopened.browserWindow.showSection("battleSection");
+  const reopenedRow=reopened.el("rivalMilestones").children.find(child=>child.textContent.startsWith("Trainer 10 ·"));
+  assert.equal(reopenedRow.children[0].disabled,true); await reopenedRow.children[0].click();
+  assert.equal(savedMonsters(reopened).filter(m=>m.barcode==="RIVAL-MILESTONE-10").length,1);
+});
+
+test("Rival reward defeat grants no coins, XP or ladder progress", async () => {
+  const fighters=["fire","water","electric"].map((familyId,i)=>({
+    ...monster,familyId,level:1,xp:0,rarity:"Common",barcode:"1234567890"+String(i).padStart(3,"0")
+  }));
+  const expansion={claims:{},equipped:{},eggs:{},skins:{},rivalCleared:399};
+  const app=createGame(JSON.stringify(fighters),"",()=>0.6,null,null,null,null,null,null,{expansion,realLadder:true});
+  await beginRivalBattle(app,3);
+  for(let i=0;i<80&&app.el("battleResult").style.display!=="block";i++){
+    await app.el(app.el("elementalButton").disabled?"attackButton":"elementalButton").click();
+  }
+  assert.equal(app.el("battleResultTitle").textContent,"BATTLE LOST");
+  assert.doesNotMatch(app.el("battleResultMessage").textContent,/HC earned|Milestone reward unlocked/);
+  assert.equal(app.storage.get("monsterHunterEconomy"),undefined);
+  assert.equal(JSON.parse(app.storage.get("monsterDiscoveryExpansion")).rivalCleared,399);
+  assert.ok(savedMonsters(app).every(m=>m.level===1&&m.xp===0));
+});
+
+test("Rival reward update preserves Standard victory coins and ladder progress", async () => {
+  const fighter={...monster,level:70,xp:0,rarity:"Legendary"};
+  const app=createGame(JSON.stringify([fighter]),"",()=>0.6,null,null,null,null,null,null,{realLadder:true});
+  await startGame(app);
+  for(let i=0;i<80&&app.el("battleResult").style.display!=="block";i++){
+    await app.el(app.el("elementalButton").disabled?"attackButton":"elementalButton").click();
+  }
+  assert.equal(app.el("battleResultTitle").textContent,"🏆 VICTORY!");
+  assert.match(app.el("battleResultMessage").textContent,/\+20 HC earned/);
+  assert.equal(JSON.parse(app.storage.get("monsterHunterEconomy")),20);
+  const progress=JSON.parse(app.storage.get("monsterDiscoveryExpansion"));
+  assert.equal(progress.standardCleared,1); assert.equal(progress.rivalCleared,undefined);
+});
+
+test("Rival reward completed-ladder practice keeps level 100 opponents and 80 HC messaging", async () => {
+  const fighters=["fire","water","electric"].map((familyId,i)=>({...monster,familyId,barcode:"1234567890"+String(i).padStart(3,"0")}));
+  const app=createGame(JSON.stringify(fighters),"",()=>0.6,null,null,null,null,null,null,
+    {expansion:{claims:{},equipped:{},eggs:{},skins:{},rivalCleared:400},realLadder:true});
+  await beginRivalBattle(app,3);
+  assert.match(app.el("rivalModeStatus").textContent,/Level 100 practice.*80 HC per win/);
+  assert.ok(app.el("enemyBattleMonster").children.some(child=>/Level 100/.test(child.textContent)));
+  assert.equal(JSON.parse(app.storage.get("monsterDiscoveryExpansion")).rivalCleared,400);
+});
+
 test("wild barcode fights remain one-enemy encounters even if rival mode was chosen", async () => {
   const app=createGame();
   app.browserWindow.showSection("battleSection");

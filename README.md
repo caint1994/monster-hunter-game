@@ -4,6 +4,28 @@
 
 Scan everyday barcodes to discover, collect, train and evolve Scanborn. [Play Scanborn](https://caint1994.github.io/monster-hunter-game/).
 
+## Rival Trainer rewards
+
+Rival Trainers use the same eleven milestone positions as Standard Arena, with stronger overall rewards for defeating teams of three. Open **Battles → Rival Trainer rewards** to see progress and claim earned milestones. Existing cleared-trainer progress counts immediately. Each milestone can be claimed once; outfits and titles unlock automatically.
+
+| Trainer cleared | Rival reward |
+| --- | --- |
+| 10 | Refined Essence — 300 XP |
+| 25 | Superior Essence — 750 XP |
+| 50 | Epic Scanborn, level 10 |
+| 75 | Primal Essence — 2,000 XP |
+| 100 | Legendary Scanborn, level 20 |
+| 150 | Legendary Power Fang |
+| 200 | Legendary Scanborn, level 40 |
+| 250 | Rival Vanguard outfit |
+| 300 | Legendary Elemental Charm and Legendary Vitality Core |
+| 350 | Rival Elite title |
+| 400 | Two Legendary Scanborn from different families, both level 75, and the Rival Champion title |
+
+Rival victories pay **50 HC** for trainers 1–100, **60 HC** for 101–200, **70 HC** for 201–300 and **80 HC** for 301–400 and level-100 practice. Standard victories still pay 20 HC. Battle XP continues to depend on each defeated opponent's level, rarity and strength relative to the player, retaining the existing 20% Rival multiplier. Milestone Essence grants its listed XP separately.
+
+Reward contents and their claim identifiers persist in one collection or expansion save. Consumed Essence and dismissed reward monsters retain their identifiers, preventing a second claim. Multi-item equipment packages and the final two-monster reward save together. Failed writes leave the milestone available to retry. No targeted stat crystals are added to the ladder; those remain rare discovery rewards.
+
 ## Online Arena
 
 Open **Battles → Live Seeker Arena** with a verified Seeker account, load the cloud collection and choose a mode and monster. Both modes offer ranked matchmaking and private invitation codes, with one online battle at a time.
