@@ -274,6 +274,19 @@
     <button id="soundToggle" type="button" aria-pressed="false">🔇 SOUND OFF</button>
     <button id="vibrationToggle" type="button" aria-pressed="false" hidden>VIBRATION OFF</button>
   </section>
+  <section class="inventory-card" aria-labelledby="accessibilityHeading">
+    <h3 id="accessibilityHeading">Accessibility</h3>
+    <label for="accessibilityTextSize">Text size
+      <select id="accessibilityTextSize" style="display:block;width:100%;min-height:44px;margin:8px 0;font-size:16px">
+        <option value="normal">Standard</option><option value="large">Larger text</option>
+      </select>
+    </label>
+    <label for="accessibilityReduceMotion" style="display:flex;gap:10px;align-items:center;justify-content:center;min-height:44px">
+      <input id="accessibilityReduceMotion" type="checkbox" style="width:22px;height:22px"> Reduce visual movement
+    </label>
+    <p>Reduce decorative movement without changing battle mechanics. Your device's reduced-motion preference is also respected.</p>
+    <p id="accessibilitySettingsStatus" role="status" aria-live="polite"></p>
+  </section>
   <section class="inventory-card" aria-labelledby="saveRecoveryHeading">
     <h3 id="saveRecoveryHeading">Save &amp; Recovery</h3>
     <button id="backupCollectionButton" type="button">Export backup</button>
