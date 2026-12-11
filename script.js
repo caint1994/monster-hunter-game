@@ -2070,7 +2070,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       card.append(heading,progress,detail,button);root.appendChild(card);
     }
     applyMissionsViewFilter();
-    applyRewardNotificationBadges();
+    if(typeof applyRewardNotificationBadges==="function")applyRewardNotificationBadges();
   }
   function renderMarketplace(message = "") {
     document.querySelectorAll(".hunter-balance").forEach(el => el.textContent = economyWritable ? hunterCoins + " HC" : "Unavailable");
@@ -4482,7 +4482,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       };
       row.append(button);panel.append(row);
     }
-    applyRewardNotificationBadges();
+    if(typeof applyRewardNotificationBadges==="function")applyRewardNotificationBadges();
   }
   function openHomeRewardMilestones(kind){
     window.showSection("battleSection");
@@ -4610,7 +4610,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const noticeLink=document.getElementById("giftNoticeLink");
     if(gifts)gifts.textContent=notice&&!notice.hidden&&noticeLink?.textContent?
       noticeLink.textContent:"Open your inbox to check available gifts.";
-    applyRewardNotificationBadges();
+    if(typeof applyRewardNotificationBadges==="function")applyRewardNotificationBadges();
   }
   for(const [id,kind] of [["homeStandardRewardsButton","standard"],["homeRivalRewardsButton","rival"]]){
     const button=document.getElementById(id);
