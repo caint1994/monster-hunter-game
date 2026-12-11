@@ -2875,6 +2875,19 @@ document.addEventListener("DOMContentLoaded", async () => {
     heading.scrollIntoView({block:"nearest"});
   }
 
+  function scannerFeedback(kind,title,details,next){
+    const card=document.getElementById("scannerRewardFeedback");
+    if(!card)return;
+    card.hidden=false;
+    card.dataset.kind=kind;
+    document.getElementById("scannerRewardTitle").textContent=title;
+    document.getElementById("scannerRewardDetails").textContent=details;
+    document.getElementById("scannerRewardNext").textContent=next;
+  }
+  function clearScannerFeedback(){
+    const card=document.getElementById("scannerRewardFeedback");
+    if(card)card.hidden=true;
+  }
   function showLootDiscovery(barcode, reward) {
     monsterPanel.replaceChildren();
     const heading = document.createElement("h2");
@@ -2893,8 +2906,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       claim.disabled = true;
       claim.textContent = "REWARD COLLECTED!";
       statusText.textContent = "Loot stored in your Inventory!";
+      scannerFeedback("success","Items added to Inventory",description.textContent,"Open Inventory to use your items.");
     });
     monsterPanel.append(heading, description, claim);
+    scannerFeedback("pending","Supply found — claim required",description.textContent,"Tap Claim Reward to add these items to Inventory.");
   }
 
   function showClaimedBarcode(barcode) {
@@ -2905,6 +2920,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     message.textContent = "You already collected this barcode's reward. Scan a different product to discover something new.";
     monsterPanel.append(heading, message);
     statusText.textContent = "This barcode has already been claimed.";
+    scannerFeedback("info","Reward already claimed","This barcode has already awarded its one-time reward.","Try a different barcode.");
   }
 
   // Original artwork for all 18 monster forms.
@@ -4961,6 +4977,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     playGameSound("scan");
     gameVibrate(25);
     barcodeNumber.textContent = barcode;
+    clearScannerFeedback();
 
     const existing = collection.find(
       monster => monster.barcode === barcode
@@ -4980,6 +4997,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       monsterPanel.replaceChildren(heading, art, message);
       statusText.textContent = `${existing.name} received 10 XP!`;
+      scannerFeedback("success","Duplicate Scanborn",existing.name+" received +10 EXP.","Scan a different barcode to discover something new.");
       countSharedDiscovery(barcode, sharedScan);
       return;
     }
@@ -4995,6 +5013,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       showWildEncounter(barcode);
       discoveryReveal("rare");
       statusText.textContent = "A wild enemy appeared!";
+      scannerFeedback("warning","Wild encounter","This barcode revealed an enemy.","Use the encounter controls to fight or skip.");
       return;
     }
     if (reward.kind === "skin") {showExpansionReward(barcode,reward);return;}
@@ -5032,6 +5051,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     updateMonsterForm(monster);
     showDiscovery(monster, sharedScan);
     statusText.textContent = "New Scanborn discovered!";
+    scannerFeedback("pending","New Scanborn found",monster.name+" • "+monster.rarity+" • Level 1","Tap Collect to save it.");
   }
 
   let scannerBusy=false;
@@ -5054,6 +5074,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function showScannerResult(ready) {
     scannerHasResult = ready;
+    if(!ready)clearScannerFeedback();
     scannerViewport.hidden = ready;
     document.getElementById("scannerActivity").hidden = ready;
     startButton.textContent = ready ? "Scan another barcode" : "Start camera";
@@ -5158,6 +5179,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     if (!allowed) {
       statusText.textContent = "You’ve already scanned this barcode today. Try again after 00:00 UTC.";
+      scannerFeedback("info","Daily scan already used","No new reward from this barcode today.","Try another barcode or return after 00:00 UTC.");
       return;
     }
     discoverMonster(barcode);
