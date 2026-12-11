@@ -1972,9 +1972,53 @@ document.addEventListener("DOMContentLoaded", async () => {
       ["medals","Earn all four regional medals",bossMedals.size,4,250,false],
       ["champion","Become Grand Champion",championshipWins,1,300,false]
     ];
+    const quick=document.getElementById("missionsClosest");
+    if(quick?.id==="missionsClosest"){
+      quick.replaceChildren();
+      const closest=tasks.filter(([id,,count,target,,daily])=>
+        !(daily?missionState.claimed:missionState.achievements).includes(id) &&
+        Number.isFinite(count)&&count>=0&&target>0
+      ).sort((a,b)=>{
+        const aReady=a[2]>=a[3],bReady=b[2]>=b[3];
+        return Number(bReady)-Number(aReady) || b[2]/b[3]-a[2]/a[3] ||
+          a[3]-a[2]-(b[3]-b[2]) || a[0].localeCompare(b[0]);
+      }).slice(0,3);
+      const title=document.createElement("h3");
+      title.textContent="Closest achievements";
+      quick.append(title);
+      const description=document.createElement("p");
+      description.textContent="Your next rewards, based on existing mission progress. Tap one to jump to its claim or details.";
+      quick.append(description);
+      for(const [id,label,count,target,reward] of closest){
+        const row=document.createElement("div");row.className="missions-closest-row";
+        const info=document.createElement("div");
+        const name=document.createElement("strong");name.textContent=label;
+        const detail=document.createElement("small");
+        detail.textContent=Math.min(target,count)+"/"+target+" · "+reward+" HC · "+
+          (count>=target?"Ready to claim":(target-count)+" remaining");
+        const progress=document.createElement("progress");
+        progress.max=target;progress.value=Math.min(target,count);
+        progress.setAttribute("aria-label",label+" progress");
+        info.append(name,detail,progress);
+        const button=document.createElement("button");
+        button.type="button";button.textContent=count>=target?"Claim reward":"View achievement";
+        button.onclick=()=>{
+          const card=[...root.children].find(node=>node.dataset?.missionId===id);
+          if(!card)return;
+          card.scrollIntoView?.({block:"center",behavior:"auto"});
+          card.querySelector?.("button")?.focus?.({preventScroll:true});
+        };
+        row.append(info,button);quick.append(row);
+      }
+      if(!closest.length){
+        const done=document.createElement("p");
+        done.textContent="All current objectives claimed. New daily and weekly missions arrive automatically.";
+        quick.append(done);
+      }
+    }
     for(const [id,label,count,target,reward,daily] of tasks) {
       const card=document.createElement("article");card.className="inventory-card";
-      if(card.dataset&&/^discover(?:25|100|250|500|1000)$/.test(id))card.dataset.discoveryAchievement=id;
+      if(card.dataset){card.dataset.missionId=id;if(/^discover(?:25|100|250|500|1000)$/.test(id))card.dataset.discoveryAchievement=id;}
       const heading=document.createElement("strong");heading.textContent=(id.startsWith("week-")?"WEEKLY • ":daily?"DAILY • ":"ACHIEVEMENT • ")+label;
       const progress=document.createElement("progress");progress.max=target;progress.value=Math.min(count,target);progress.style.width="100%";
       const detail=document.createElement("p");detail.textContent=Math.min(count,target)+"/"+target+" • "+reward+" HC";
