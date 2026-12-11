@@ -3802,6 +3802,54 @@ document.addEventListener("DOMContentLoaded", async () => {
       " • "+roles.size+" battle role"+(roles.size===1?"":"s")+
       " • "+(selectedSquad.length<3?"Add up to "+(3-selectedSquad.length)+" more Scanborn.":describeSquadBonus(selectedSquad));
     list.append(teamNote);
+    const advice=document.createElement("section");
+    advice.className="squad-strength-guide";
+    const heading=document.createElement("h4");
+    heading.textContent="Team strengths & gaps";
+    advice.append(heading);
+    const addTip=(label,message)=>{
+      const tip=document.createElement("p");
+      const name=document.createElement("strong");
+      name.textContent=label+" ";
+      tip.append(name,document.createTextNode(message));
+      advice.append(tip);
+    };
+    const allTypes=["fire","water","earth","electric"];
+    const covered=allTypes.filter(enemyType=>selectedSquad.some(monster=>
+      battleTypeBeats[getBattleType(monster)]===enemyType));
+    const missing=allTypes.filter(enemyType=>!covered.includes(enemyType));
+    addTip("Elemental advantages:",covered.length
+      ?covered.map(type=>battleTypeNames[type]).join(", ")+" opponents can be countered directly."
+      :"No elemental advantages yet.");
+    if(missing.length)addTip("Coverage gap:","No direct elemental counter for "+
+      missing.map(type=>battleTypeNames[type]).join(", ")+".");
+    const repeated=allTypes.filter(enemyType=>selectedSquad.every(monster=>
+      battleTypeBeats[enemyType]===getBattleType(monster)));
+    if(repeated.length)addTip("Shared vulnerability:","Every selected Scanborn is weak to "+
+      repeated.map(type=>battleTypeNames[type]).join(", ")+". Consider adding another type.");
+    const missingRoles=["tank","attacker","support","disruptor"].filter(role=>!roles.has(role));
+    if(missingRoles.length)addTip("Roles to consider:",missingRoles.map(role=>roleInfo[role][1]).join(", ")+
+      ". You do not need every role, but a varied squad creates more tactical options.");
+    if(selectedSquad.length<MAX_SQUAD_SIZE)addTip("Squad size:","You have "+
+      (MAX_SQUAD_SIZE-selectedSquad.length)+" open slot"+(MAX_SQUAD_SIZE-selectedSquad.length===1?"":"s")+
+      ". A full team provides more switch options.");
+    if(selectedSquad.length===3){
+      if(roleFormation(selectedSquad)==="versatile")addTip("Formation bonus:","Three different roles provide Role Balance (+5% HP).");
+      else if(roleFormation(selectedSquad)==="mastery")addTip("Formation bonus:","Matching roles provide Role Mastery (+10 starting Signal).");
+      if(types.size===3)addTip("Type bonus:","Three different elements provide Elemental Balance (+5% HP).");
+      else if(types.size===1)addTip("Type bonus:","Matching elements provide Type Unity (+10 starting Signal).");
+    }
+    if(!pendingWildEncounter&&!rivalModeSelected&&!championshipSelected&&!towerSelected&&selectedRegion===null&&standardCleared()<400){
+      const next=standardStage(standardCleared()+1);
+      addTip("Next Standard battle:","Battle "+next.number+" features a Level "+next.level+" "+
+        battleTypeNames[next.type]+" opponent. "+
+        (selectedSquad.some(monster=>battleTypeBeats[getBattleType(monster)]===next.type)
+          ?"Your squad has an elemental counter.":"Your selected squad has no direct elemental counter."));
+    }
+    const caution=document.createElement("small");
+    caution.textContent="Guidance only. Levels, rarity, equipment, moves and rival team combinations also affect battle outcomes.";
+    advice.append(caution);
+    list.append(advice);
   }
 
   function updateSquadSummary() {
