@@ -1181,7 +1181,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     potion: { name: "HEALING POTION", emoji: "🧪", description: "Restore 30% HP in battle", battle: true },
     battery: { name: "SIGNAL BATTERY", emoji: "🔋", description: "Gain 35 Signal Charge in battle", battle: true },
     shield: { name: "SHIELD CAPSULE", emoji: "🛡️", description: "Reduce the next hit by 75% in battle", battle: true },
-    training: { name: "TRAINING ESSENCE CRYSTAL", emoji: "💎", description: "Give a Scanborn at least 60 XP", battle: false },
+    xp_lesser: {name:"LESSER ESSENCE",emoji:"⚪",description:"Grant 25 XP",battle:false,xp:25},
+    xp_charged: {name:"CHARGED ESSENCE",emoji:"🟢",description:"Grant 100 XP",battle:false,xp:100},
+    xp_refined: {name:"REFINED ESSENCE",emoji:"🔵",description:"Grant 300 XP",battle:false,xp:300},
+    xp_superior: {name:"SUPERIOR ESSENCE",emoji:"🟣",description:"Grant 750 XP",battle:false,xp:750},
+    xp_primal: {name:"PRIMAL ESSENCE",emoji:"🟡",description:"Grant 2000 XP",battle:false,xp:2000},
+    xp_genesis: {name:"GENESIS ESSENCE",emoji:"🔴",description:"Grant 5000 XP",battle:false,xp:5000},
+    training: { name: "LEGACY TRAINING ESSENCE CRYSTAL", emoji: "💎", description: "Give a Scanborn at least 60 XP", battle: false },
     crystal: { name: "RARE CRYSTAL", emoji: "🔮", description: "Upgrade scanned equipment at the crafting workshop", battle: false, material: true }
   };
   const itemIDs = Object.keys(itemCatalog);
@@ -2462,7 +2468,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (roll < 65) return expansionReward(barcode);
     if (roll < 80) {
       if(Math.floor(hash/100)%50===49)return {kind:"item",items:{["stat_"+statCrystalKeys[Math.floor(hash/5000)%6]]:1}};
-      return {kind: "item", items: {[["potion", "battery", "shield", "training"][Math.floor(hash / 100) % 4]]: 1}};
+      const supply=["potion","battery","shield","training"][Math.floor(hash/100)%4];
+      if(supply==="training"){const tier=discoveryHash(barcode+"|xp-tier")%1000;const id=tier<500?"lesser":tier<800?"charged":tier<940?"refined":tier<990?"superior":tier<999?"primal":"genesis";return {kind:"item",items:{["xp_"+id]:1}};}
+      return {kind:"item",items:{[supply]:1}};
     }
     if (roll < 85) return {kind: "material", items: {crystal: 1}};
     if (roll < 87) return {kind:"material",items:{crystal:1}}; // Cosmetic skins are reserved for the shop.
@@ -2571,15 +2579,15 @@ document.addEventListener("DOMContentLoaded", async () => {
       count.textContent = "OWNED: " + inventory[id];
       card.append(symbol, name, description, count);
       if(item.stat){const use=document.createElement("button");use.textContent="OPEN TRAINING CENTRE";use.disabled=!inventory[id];use.addEventListener("click",()=>window.showSection("trainingSection"));card.append(use);}
-      if (id === "training") {
+      if (id === "training" || item.xp) {
         const use = document.createElement("button");
         use.textContent = "USE ON SCANBORN";
-        use.disabled = inventory.training === 0 || activeMonsters().every(m => m.level >= 100) ||
+        use.disabled = inventory[id] === 0 || activeMonsters().every(m => m.level >= 100) ||
           !inventoryWritable;
         use.addEventListener("click", () => {
           const chooser = document.getElementById("trainingTarget");
           chooser.hidden = false;
-          renderTrainingTargets();
+          renderTrainingTargets(id);
         });
         card.appendChild(use);
       }
@@ -2707,24 +2715,25 @@ document.addEventListener("DOMContentLoaded", async () => {
     heading.scrollIntoView({block:"nearest"});
   }
 
-  function renderTrainingTargets() {
+  function renderTrainingTargets(id="training") {
     const chooser = document.getElementById("trainingTarget");
     chooser.replaceChildren();
     const heading = document.createElement("p");
-    heading.textContent = "Choose a Scanborn to use a Training Essence Crystal";
+    heading.textContent = "Choose a Scanborn for "+itemCatalog[id].name;
     chooser.appendChild(heading);
     activeMonsters().filter(m => m.level < 100).forEach(monster => {
       const button = document.createElement("button");
-      const xp = trainingCrystalXP(monster);
-      button.textContent = monster.name + " • LEVEL " + monster.level + " • +" + xp + " XP";
+      const xp = itemCatalog[id].xp || trainingCrystalXP(monster);
+      const preview={...monster};applyMonsterXP(preview,Math.ceil(xp*(1+gearFor(monster,"relic")+geneBonus(monster,"Adaptive"))));
+      button.textContent=monster.name+" • Lv "+monster.level+" → "+preview.level+" • +"+xp+" XP"+(preview.name!==monster.name?" • Evolves to "+preview.name:"");
       button.addEventListener("click", () => {
-        if (!collection.includes(monster) || monster.reserved || monster.level >= 100) return;
-        if (!useInventoryItem("training")) {
+        if (!collection.includes(monster) || monster.reserved || monster.level >= 100 || monsterBusy(monster)) return;
+        if (!useInventoryItem(id)) {
           inventoryStatus.textContent = "Unable to save item use. Try again.";
           return;
         }
         button.disabled = true;
-        addXP(monster, xp);
+        if(!addXP(monster,xp)){try{gameStorage.setItem(inventoryKey,JSON.stringify({...inventory,[id]:inventory[id]+1}));inventory[id]++;}catch(e){inventoryWritable=false;}button.disabled=false;inventoryStatus.textContent="XP save failed; item refund attempted.";return;}
         chooser.hidden = true;
         renderInventory();
         inventoryStatus.textContent = monster.name + " received +" + xp + " XP!";
