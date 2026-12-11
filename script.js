@@ -4141,10 +4141,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       else hint.textContent = "Scan a barcode to collect your first Scanborn.";
       collectionList.append(hint);
     }
-    const filtered = visible.filter(monster => !roleFilter || roleFilter.value === "all" || getRole(monster) === roleFilter.value);
+    const searchTerm=(document.getElementById("collectionSearch")?.value||"").trim().toLocaleLowerCase();
+    const filtered = visible.filter(monster => (!roleFilter || roleFilter.value === "all" || getRole(monster) === roleFilter.value) && (!searchTerm || [monster.name,monster.nickname,monster.barcode].some(value=>String(value||"").toLocaleLowerCase().includes(searchTerm))));
     if (visible.length && !filtered.length) {
       const hint = document.createElement("p");
-      hint.textContent = "No Scanborn match this battle role.";
+      hint.textContent = searchTerm ? "No Scanborn match your search or selected role." : "No Scanborn match this battle role.";
       collectionList.append(hint);
     }
     sortPrestigeCollection(filtered, sortMode).forEach(monster => {
@@ -6216,6 +6217,8 @@ const collectionRoleFilter=document.getElementById("collectionRoleFilter");
 if(collectionRoleFilter)collectionRoleFilter.addEventListener("change",renderCollection);
 const collectionSort=document.getElementById("collectionSort");
 if(collectionSort)collectionSort.addEventListener("change",renderCollection);
+const collectionSearch=document.getElementById("collectionSearch");
+if(collectionSearch)collectionSearch.addEventListener("input",renderCollection);
 // V115: resolve enemy initiative before standard offensive moves.
 function enemyHasInitiative(player,enemy){
   return monsterStats(enemy).speed>monsterStats(player).speed;
