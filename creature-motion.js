@@ -619,6 +619,9 @@
     const ios = /iPad|iPhone|iPod/.test(global.navigator?.userAgent || "") ||
       (global.navigator?.platform === "MacIntel" && global.navigator?.maxTouchPoints > 1);
     if (ios) {
+      // Keep WebKit on native images, but mark the creature for art-specific idle motion.
+      // Do not replace the source or create a canvas: either can flicker on iPhone.
+      if (typeof meta.name === "string") art.dataset.motionCreature = meta.name;
       art.classList.add("motion-native-idle");
       return null;
     }
