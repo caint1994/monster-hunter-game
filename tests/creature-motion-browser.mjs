@@ -934,6 +934,26 @@ test("EXP training transaction survives storage failures and duplicate confirmat
         assert.equal(JSON.parse(after.inventory)[id],count,scenario+" preserves "+id+" balance");
       assert.equal(await chooser.isVisible(),true,"failed save leaves explanation visible");
       assert.match(await chooser.locator('[role="status"]').textContent(),/could not be saved|save failed/i);
+      if(scenario==="monster save fails"){
+        const retry=chooser.locator(".smart-essence-actions button").first();
+        assert.equal(await retry.isEnabled(),true,"monster save failure allows a safe retry");
+        await retry.click();
+        const saved=await page.evaluate(()=>({
+          collection:JSON.parse(localStorage.getItem("monsterCollection")),
+          inventory:JSON.parse(localStorage.getItem("monsterInventory"))
+        }));
+        assert.equal(saved.collection[0].level,10,"retry levels the monster once");
+        assert.equal(saved.inventory.xp_lesser,0,"retry consumes the planned items once");
+        assert.equal(saved.inventory.xp_charged,1,"retry preserves unused EXP");
+        await page.evaluate(()=>sessionStorage.setItem("__preserveEXPTrainingSaveOnReload","1"));
+        await page.reload();
+        const persisted=await page.evaluate(()=>({
+          collection:JSON.parse(localStorage.getItem("monsterCollection")),
+          inventory:JSON.parse(localStorage.getItem("monsterInventory"))
+        }));
+        assert.equal(persisted.collection[0].level,10,"retried training persists after reload");
+        assert.equal(persisted.inventory.xp_lesser,0,"no duplicate item usage after reload");
+      }
     }else{
       const monsters=JSON.parse(after.collection),items=JSON.parse(after.inventory);
       assert.equal(monsters[0].level,10,"one training transaction advances exactly one level");
