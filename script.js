@@ -2661,30 +2661,84 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function renderTrainingTargets(id="training", preferredBarcode=null) {
-    const chooser = document.getElementById("trainingTarget");
+    const chooser=document.getElementById("trainingTarget");
     chooser.replaceChildren();
-    const heading = document.createElement("p");
-    heading.textContent = "Choose a Scanborn for "+itemCatalog[id].name;
-    chooser.appendChild(heading);
-    activeMonsters().filter(m => m.level < 100 && (!preferredBarcode || m.barcode === preferredBarcode)).forEach(monster => {
-      const button = document.createElement("button");
-      const xp = itemCatalog[id].xp || trainingCrystalXP(monster);
-      const preview={...monster};applyMonsterXP(preview,Math.ceil(xp*(1+gearFor(monster,"relic")+geneBonus(monster,"Adaptive"))));
-      button.textContent=monster.name+" • Lv "+monster.level+" → "+preview.level+" • +"+xp+" XP"+(preview.name!==monster.name?" • Evolves to "+preview.name:"");
-      button.addEventListener("click", () => {
-        if (!collection.includes(monster) || monster.reserved || monster.level >= 100 || monsterBusy(monster)) return;
-        if (!useInventoryItem(id)) {
-          inventoryStatus.textContent = "Unable to save item use. Try again.";
-          return;
-        }
-        button.disabled = true;
-        if(!addXP(monster,xp)){try{gameStorage.setItem(inventoryKey,JSON.stringify({...inventory,[id]:inventory[id]+1}));inventory[id]++;}catch(e){inventoryWritable=false;}button.disabled=false;inventoryStatus.textContent="XP save failed; item refund attempted.";return;}
-        chooser.hidden = true;
-        renderInventory();
-        inventoryStatus.textContent = monster.name + " received +" + xp + " XP!";
-      });
-      chooser.appendChild(button);
-    });
+    chooser.hidden=false;
+    const item=itemCatalog[id];
+    const monsters=activeMonsters().filter(m=>m.level<100&&!monsterBusy(m)&&(!preferredBarcode||m.barcode===preferredBarcode));
+    const heading=document.createElement("h3");
+    heading.textContent="Use "+item.name+" on a Scanborn";
+    const targetLabel=document.createElement("label");
+    targetLabel.textContent="Recipient";
+    const targetSelect=document.createElement("select");
+    for(const monster of monsters){
+      const option=document.createElement("option");option.value=monster.barcode;
+      option.textContent=(monster.nickname||monster.name)+" • Level "+monster.level;
+      targetSelect.append(option);
+    }
+    targetLabel.append(targetSelect);
+    const quantityLabel=document.createElement("label");
+    quantityLabel.textContent="How many items?";
+    const quantity=document.createElement("input");
+    quantity.type="number";quantity.min="1";quantity.step="1";quantity.value="1";
+    quantity.max=String(Math.max(1,inventory[id]||0));
+    quantity.style.width="100%";
+    quantityLabel.append(quantity);
+    const preview=document.createElement("p");preview.setAttribute("role","status");
+    const apply=document.createElement("button");apply.type="button";apply.textContent="Use selected items";
+    const cancel=document.createElement("button");cancel.type="button";cancel.className="secondary";cancel.textContent="Close item picker";
+    cancel.onclick=()=>{chooser.hidden=true;};
+    function plan(){
+      const monster=monsters.find(m=>m.barcode===targetSelect.value);
+      const count=Number(quantity.value);
+      if(!monster||!collection.includes(monster)||monsterBusy(monster)||!Number.isSafeInteger(count)||count<1||count>inventory[id]||!inventoryWritable||!collectionWritable)return null;
+      const after={...monster};
+      const perItem=item.xp||trainingCrystalXP(monster);
+      const boosted=Math.ceil(perItem*(1+gearFor(monster,"relic")+geneBonus(monster,"Adaptive")));
+      let applied=0,used=0;
+      for(let i=0;i<count&&after.level<100;i++){
+        const gained=applyMonsterXP(after,boosted);
+        if(!gained)break;
+        applied+=gained;used++;
+      }
+      return {monster,after,used,applied,count};
+    }
+    function update(){
+      quantity.max=String(Math.max(1,inventory[id]||0));
+      const chosen=plan();
+      apply.disabled=!chosen||chosen.used===0;
+      if(!chosen){preview.textContent="Choose an eligible Scanborn and a quantity between 1 and "+inventory[id]+".";return;}
+      preview.textContent=(chosen.monster.nickname||chosen.monster.name)+": Level "+chosen.monster.level+" → "+chosen.after.level+
+        " • +"+chosen.applied+" EXP • "+chosen.used+" item"+(chosen.used===1?"":"s")+" consumed"+
+        (chosen.count>chosen.used?" • "+(chosen.count-chosen.used)+" unused item(s) kept":"");
+    }
+    targetSelect.onchange=quantity.oninput=update;
+    apply.onclick=()=>{
+      const chosen=plan();
+      if(!chosen||!chosen.used){update();return;}
+      apply.disabled=true;
+      const nextInventory={...inventory,[id]:inventory[id]-chosen.used};
+      // Persist the item balance first, then the updated monster. On a
+      // collection save failure, restore inventory and leave the creature unchanged.
+      try{gameStorage.setItem(inventoryKey,JSON.stringify(nextInventory));}
+      catch(error){inventoryWritable=false;preview.textContent="Could not save items. Nothing was consumed.";return;}
+      const updated=collection.map(m=>m===chosen.monster?chosen.after:m);
+      if(!saveCollection(updated)){
+        try{gameStorage.setItem(inventoryKey,JSON.stringify(inventory));}
+        catch(error){inventoryWritable=false;preview.textContent="EXP save failed and item rollback failed. Restore your recovery checkpoint before retrying.";return;}
+        preview.textContent="EXP could not be saved. Your items were returned.";apply.disabled=false;return;
+      }
+      const before={...chosen.monster};
+      Object.assign(chosen.monster,chosen.after);
+      inventory[id]=nextInventory[id];
+      chooser.hidden=true;
+      finishMonsterXP(before,chosen.monster);
+      renderInventory();
+      inventoryStatus.textContent=(chosen.monster.nickname||chosen.monster.name)+" gained "+chosen.applied+" EXP using "+chosen.used+" "+item.name+".";
+    };
+    chooser.append(heading,targetLabel,quantityLabel,preview,apply,cancel);
+    update();
+    heading.scrollIntoView({block:"nearest"});
   }
 
   function showLootDiscovery(barcode, reward) {
