@@ -794,3 +794,50 @@ test("native iPhone body poses work when Canvas contexts are unavailable", async
   assert.ok(defeated.visible&&defeated.face&&!defeated.canvas);
   assert.deepEqual(errors,[]);
 });
+
+
+test("iPhone-width collection and battle shortcuts stay usable without changing saves", async t => {
+  const seed=[
+    {barcode:"5901234123457",familyId:"fire",level:8,xp:4,attack:26,defence:18,rarity:"Common"},
+    {barcode:"4006381333931",familyId:"water",level:30,xp:4,attack:48,defence:35,rarity:"Rare"}
+  ];
+  for(const width of [390,320])await t.test(width+"px viewport",async t=>{
+    const {page,errors}=await fixture(t,{realClock:true,userAgent:iphoneUserAgent,
+      viewport:{width,height:844},gameSeed:seed});
+    await page.goto(origin+"/?guest=1",{waitUntil:"load"});
+    await page.waitForFunction(()=>typeof window.showSection==="function");
+    await page.evaluate(()=>window.showSection("collectionSection"));
+    const original=await page.evaluate(()=>localStorage.getItem("monsterCollection"));
+    const controls=["collectionSearch","collectionPinnedFilter","collectionTypeFilter","collectionRarityFilter","collectionStageFilter","collectionClearFilters"];
+    for(const id of controls){
+      const node=page.locator("#"+id);
+      await node.scrollIntoViewIfNeeded();
+      const box=await node.boundingBox();
+      assert.ok(box&&box.width>0&&box.height>=44,id+" remains touchable at "+width+"px");
+      assert.ok(box.x>=-2&&box.x+box.width<=width+2,id+" stays within viewport at "+width+"px");
+    }
+    await page.locator("#collectionTypeFilter").selectOption("fire");
+    assert.equal(await page.locator("#collectionList .monster-card").count(),1);
+    await page.locator("#collectionList .monster-pin-button").click();
+    await page.locator("#collectionPinnedFilter").click();
+    assert.equal(await page.locator("#collectionList .monster-card").count(),1);
+    await page.locator("#collectionClearFilters").click();
+    assert.equal(await page.locator("#collectionList .monster-card").count(),2);
+    assert.equal(await page.evaluate(()=>localStorage.getItem("monsterCollection")),original,
+      "filtering and pinning do not mutate collection saves");
+    await page.evaluate(()=>window.showSection("battleSection"));
+    await page.locator("#arenaModeButton").click();
+    for(const id of ["quickSquadStrongest","quickSquadBalanced","quickSquadCounter",
+      "quickSquadPinned","quickSquadClear","startBattleButton"]){
+      const node=page.locator("#"+id);
+      await node.scrollIntoViewIfNeeded();
+      const box=await node.boundingBox();
+      assert.ok(box&&box.height>=40,id+" retains a usable touch area");
+      assert.ok(box.x>=-2&&box.x+box.width<=width+2,id+" fits within the "+width+"px viewport");
+    }
+    await page.locator("#quickSquadCounter").click();
+    assert.match(await page.locator("#squadSummary").textContent(),/SQUAD [12] \/ 3/);
+    assert.equal(await page.locator("#startBattleButton").isEnabled(),true);
+    assert.deepEqual(errors,[]);
+  });
+});
