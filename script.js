@@ -3808,6 +3808,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
   function renderBattleModeCards() {
+    const standardProgress=document.getElementById("standardJourneyBar");
+    const rivalProgress=document.getElementById("rivalJourneyBar");
+    const standardJourney=document.getElementById("standardJourneyText");
+    const rivalJourney=document.getElementById("rivalJourneyText");
+    if(standardProgress&&rivalProgress&&standardJourney&&rivalJourney){
+      const completedStandard=standardCleared(),completedRival=rivalCleared();
+      standardProgress.value=completedStandard;
+      rivalProgress.value=completedRival;
+      standardJourney.textContent="Standard Arena: "+completedStandard+"/400 cleared. "+(completedStandard===400?"All stages complete — Level 100 practice available.":"Next: Battle "+(completedStandard+1)+" · Level "+standardStage(completedStandard+1).level+" · "+standardStage(completedStandard+1).type.toUpperCase()+".");
+      rivalJourney.textContent="Rival Trainers: "+completedRival+"/400 defeated. "+(completedRival===400?"All trainers complete — Level 100 practice available.":"Next: Trainer "+(completedRival+1)+" · Level "+rivalStage(completedRival+1).level+".");
+    }
     renderArenaMilestones();
     renderRivalMilestones();
     const standard = document.getElementById("arenaModeButton");
