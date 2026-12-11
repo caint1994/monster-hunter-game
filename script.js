@@ -4564,12 +4564,13 @@ document.addEventListener("DOMContentLoaded", async () => {
       ["#arenaModeButton",counts.standard],
       ["#homeRivalRewardsButton",counts.rival],
       ["#adventureExpeditionsButton",counts.expeditions],
+      ["#homeExpeditionRewardsButton",counts.expeditions],
       ['.secondary-navigation button[onclick*="adventureSection"]',counts.expeditions],
       ["#rivalModeButton",counts.rival],
       ['.bottom-navigation [data-section="moreSection"]',counts.missions+counts.expeditions],
       ['.bottom-navigation [data-section="battleSection"]',counts.standard+counts.rival],
       ['.bottom-nav [data-section="battleSection"]',counts.standard+counts.rival],
-      ['#homeRewardCentre > summary',counts.missions+counts.standard+counts.rival+(counts.gifts?1:0)],
+      ['#homeRewardCentre > summary',counts.missions+counts.standard+counts.rival+counts.expeditions+(counts.gifts?1:0)],
       ['#homeRewardCentre a[href="gifts.html"]',counts.gifts?"":0],
       ['#accountGiftLink',counts.gifts?"":0]
     ];
@@ -4595,12 +4596,18 @@ document.addEventListener("DOMContentLoaded", async () => {
     const rivalReady=rivalMilestones.filter(({number,kind})=>kind!=="title"&&kind!=="outfit"&&number<=rivalCleared()&&!rivalMilestoneClaimed(number)).length;
     const standard=document.getElementById("homeStandardRewards");
     const rival=document.getElementById("homeRivalRewards");
+    const expedition=document.getElementById("homeExpeditionRewards");
     const status=document.getElementById("homeRewardsStatus");
     if(standard)standard.textContent=standardReady?standardReady+" reward"+(standardReady===1?"":"s")+" ready to claim":"No unclaimed milestones";
     if(rival)rival.textContent=rivalReady?rivalReady+" reward"+(rivalReady===1?"":"s")+" ready to claim":"No unclaimed milestones";
+    const expeditionReady=expeditionRewardNotificationCount();
+    if(expedition)expedition.textContent=expeditionReady?"Expedition reward ready to claim":expeditionActive()?"Expedition in progress":"No expedition reward waiting";
     const rewardSummary=document.getElementById("homeRewardsSummary");
-    if(rewardSummary)rewardSummary.textContent=standardReady+rivalReady?
-      (standardReady+rivalReady)+" Arena reward"+(standardReady+rivalReady===1?"":"s")+" ready":"Check rewards";
+    if(rewardSummary){
+      const total=rewardNotificationCounts();
+      const outstanding=total.missions+total.standard+total.rival+total.expeditions+(total.gifts?1:0);
+      rewardSummary.textContent=outstanding?outstanding+" reward alert"+(outstanding===1?"":"s")+" ready":"Check rewards";
+    }
     if(status)status.textContent=standardReady+rivalReady?
       (standardReady+rivalReady)+" arena milestone reward"+(standardReady+rivalReady===1?" is":"s are")+" ready to claim.":
       "No unclaimed Arena milestones. Check missions and your gift inbox for more rewards.";
@@ -4631,6 +4638,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     const button=document.getElementById(id);
     if(button)button.onclick=()=>openHomeRewardMilestones(kind);
   }
+  const homeExpeditionRewardsButton=document.getElementById("homeExpeditionRewardsButton");
+  if(homeExpeditionRewardsButton)homeExpeditionRewardsButton.onclick=()=>{
+    window.showSection("adventureSection");
+    renderAdventure("expeditions",true);
+  };
   const homeMissionRewardsButton=document.getElementById("homeMissionRewardsButton");
   if(homeMissionRewardsButton)homeMissionRewardsButton.onclick=()=>{
     const ready=discoveryMilestoneSummary(uniqueDiscoveryCount(),missionState.achievements).ready;
