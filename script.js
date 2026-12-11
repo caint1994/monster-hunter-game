@@ -416,6 +416,7 @@ document.addEventListener("DOMContentLoaded", async () => {
      for(const [name,enabled] of [["scanborn-large-text",textSizeSelect.value==="large"],["scanborn-reduced-motion",reduceMotionCheckbox.checked]]){
        if(enabled)root.classList.add(name);else root.classList.remove(name);
      }
+     window.ScanbornMotion?.setReducedMotion?.(reduceMotionCheckbox.checked);
    }
    try{
      textSizeSelect.value=gameStorage.getItem("scanbornTextSize")==="large"?"large":"normal";
