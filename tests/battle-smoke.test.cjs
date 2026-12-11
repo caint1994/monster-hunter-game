@@ -1053,11 +1053,13 @@ async function useTrainingCrystal(app) {
     card.children.some(child => child.textContent === "LEGACY TRAINING ESSENCE CRYSTAL"));
   const use = crystal.children.find(child => child.textContent === "USE ON SCANBORN");
   await use.click();
-  const target = app.el("trainingTarget").children.find(child =>
-    child.textContent.includes("Emberfang"));
-  assert.ok(target);
-  await target.click();
-  return target;
+  const picker = app.el("trainingTarget");
+  const preview = picker.children.find(child => child.textContent.includes("Emberfang"));
+  assert.ok(preview);
+  const apply = picker.children.find(child => child.textContent === "Use selected items");
+  assert.ok(apply);
+  await apply.click();
+  return apply;
 }
 
 test("training crystal grants 60 XP and consumes one item per use", async () => {
