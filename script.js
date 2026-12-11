@@ -3265,6 +3265,21 @@ document.addEventListener("DOMContentLoaded", async () => {
     trainingLink.textContent="OPEN TRAINING CENTRE";
     trainingLink.addEventListener("click",()=>{trainingMonsterCode=monster.barcode;window.showSection("trainingSection");});
     if (!monster.reserved) statPanel.append(trainingLink);
+    const quickActions=document.createElement("nav");
+    quickActions.className="monster-profile-quick-actions";
+    quickActions.setAttribute("aria-label","Monster quick actions");
+    const quickAction=(label,section)=>{
+      const button=document.createElement("button");
+      button.type="button";
+      button.textContent=label;
+      button.addEventListener("click",()=>window.showSection(section));
+      quickActions.append(button);
+    };
+    if(!monster.reserved){
+      quickAction("🎒 Use EXP items","inventorySection");
+      quickAction("⚔️ Battle","battleSection");
+    }
+    quickAction("🛡️ Equipment & items","inventorySection");
     const barcode = document.createElement("p");
     barcode.textContent = `Barcode: ${monster.barcode}`;
 
@@ -3288,7 +3303,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
 
     profile.append(
-      eyebrow, title, prestigeDisplay(monster), art, identity, details, stats, statPanel,
+      eyebrow, title, prestigeDisplay(monster), art, identity, details, stats, quickActions, statPanel,
       barcode, progress, xp, ability, masteryDisplay(monster,true), monsterQuestPanel(monster), closeButton
     );
     const entry=journalEntry(getFamily(monster),getStage(monster.level));if(entry){const journal=document.createElement("p");journal.textContent="Habitat: "+entry.habitat+" • "+entry.story;profile.insertBefore(journal,closeButton);}
