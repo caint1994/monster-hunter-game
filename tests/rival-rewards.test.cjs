@@ -318,6 +318,7 @@ test("the result identity observes newly saved Rival title progress and duplicat
       "breakerButton", "specialButton", "battleItemsButton", "battleItemsPanel", "squadSwitchPanel", "squadSwitchButton",
       "battleControls", "battleResult", "battleResultTitle", "battleResultMessage", "battleResultArtwork"]) h.c[key] = h.node(key);
     vm.runInContext(section("function rivalVictoryCoins(", "function rivalStatus(") +
+      section("function battleEXPReason(", "function battleCoinReward(") +
       section("function battleCoinReward(", "// Separate the two combat actions"), h.c);
     h.c.finishBattle(true, "Won.");
     assert.deepEqual(seen, [n]);
