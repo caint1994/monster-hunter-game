@@ -83,7 +83,9 @@
         ? value.anchor.map(n => clamp(n, 0, 1)) : [.5, .9],
       kind: ["float", "winged"].includes(value.kind) ? value.kind : "ground",
       breath: finite(value.breath) ? clamp(value.breath, .008, .035) : .02,
-      sway: finite(value.sway) ? clamp(value.sway, 0, 1.5) : .6
+      sway: finite(value.sway) ? clamp(value.sway, 0, 1.5) : .6,
+      breathPeriod: finite(value.breathPeriod) ? clamp(value.breathPeriod, 1800, 6000) : null,
+      blinkPeriod: finite(value.blinkPeriod) ? clamp(value.blinkPeriod, 1800, 8000) : null
     };
   }
 
@@ -631,7 +633,8 @@
     const record = {
       art, name, profile, seed, side,
       phase: (seed % 1000) / 1000 * Math.PI * 2,
-      breathPeriod: 2700 + seed % 1300, blinkPeriod: 3100 + (seed >>> 8) % 2900,
+      breathPeriod: profile.breathPeriod || 2700 + seed % 1300,
+      blinkPeriod: profile.blinkPeriod || 3100 + (seed >>> 8) % 2900,
       connected: art.isConnected, checkedConnection: false, visible: !intersection,
       ready: false, loading: false, failed: false, resize: true, queue: [],
       state: "idle", defeated: false, terminalPending: false, frames: 0
