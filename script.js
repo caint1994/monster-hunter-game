@@ -2539,7 +2539,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     return card;
   }
 
-  function renderXPCapsulePicker(id=null) {
+  function renderXPCapsulePicker(id=null, preferredBarcode=null) {
     const eligible=()=>id?availableXPCapsules().filter(r=>r.extractedEssence===id&&r.capsuleXP===itemCatalog[id].xp):legacyCapsules();
     const chooser = document.getElementById("trainingTarget");
     const recipients = xpCapsuleRecipients();
@@ -2582,7 +2582,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       option.textContent = (monster.nickname || monster.name) + " • Level " + monster.level + " • " + monster.barcode;
       recipient.append(option);
     }
-    recipient.value = recipients.find(monster => monster.barcode === expansion.profile?.favourite)?.barcode ?? recipients[0].barcode;
+    recipient.value = recipients.find(monster => monster.barcode === preferredBarcode)?.barcode ??
+      recipients.find(monster => monster.barcode === expansion.profile?.favourite)?.barcode ?? recipients[0].barcode;
     recipientLabel.append(recipient);
 
     const preview = document.createElement("p");
@@ -2659,13 +2660,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     heading.scrollIntoView({block:"nearest"});
   }
 
-  function renderTrainingTargets(id="training") {
+  function renderTrainingTargets(id="training", preferredBarcode=null) {
     const chooser = document.getElementById("trainingTarget");
     chooser.replaceChildren();
     const heading = document.createElement("p");
     heading.textContent = "Choose a Scanborn for "+itemCatalog[id].name;
     chooser.appendChild(heading);
-    activeMonsters().filter(m => m.level < 100).forEach(monster => {
+    activeMonsters().filter(m => m.level < 100 && (!preferredBarcode || m.barcode === preferredBarcode)).forEach(monster => {
       const button = document.createElement("button");
       const xp = itemCatalog[id].xp || trainingCrystalXP(monster);
       const preview={...monster};applyMonsterXP(preview,Math.ceil(xp*(1+gearFor(monster,"relic")+geneBonus(monster,"Adaptive"))));
@@ -3225,6 +3226,22 @@ document.addEventListener("DOMContentLoaded", async () => {
     return details;
   }
 
+  function openMonsterXPFromProfile(monster,id) {
+    if(!collection.includes(monster)||monster.reserved||monster.level>=100||monsterBusy(monster))return;
+    inventoryCategory="supplies";
+    window.showSection("inventorySection");
+    const chooser=document.getElementById("trainingTarget");
+    if(!chooser)return;
+    chooser.hidden=false;
+    if(id==="legacy_capsule"||extractedTierCount(id)>0&&inventory[id]===0){
+      renderXPCapsulePicker(id==="legacy_capsule"?null:id,monster.barcode);
+    }else{
+      renderTrainingTargets(id,monster.barcode);
+      chooser.hidden=false;
+    }
+    chooser.scrollIntoView({block:"start",behavior:"auto"});
+  }
+
   function showMonsterDetails(monster) {
     updateMonsterForm(monster);
     const profile = document.getElementById("collectionProfile");
@@ -3276,7 +3293,21 @@ document.addEventListener("DOMContentLoaded", async () => {
       quickActions.append(button);
     };
     if(!monster.reserved){
-      quickAction("🎒 Use EXP items","inventorySection");
+      const availableXP=itemIDs.filter(id=>itemCatalog[id].xp>0&&(inventory[id]>0||extractedTierCount(id)>0));
+      if(legacyCapsules().length)availableXP.push("legacy_capsule");
+      const xpHeading=document.createElement("p");
+      xpHeading.textContent=monster.level>=100?"MAX LEVEL — no EXP needed":availableXP.length?"Use EXP on this Scanborn:":"No EXP items available. Find more by scanning and battling.";
+      quickActions.append(xpHeading);
+      for(const id of availableXP){
+        const amount=id==="legacy_capsule"?legacyCapsules().length:inventory[id]+extractedTierCount(id);
+        const label=id==="legacy_capsule"?"Legacy Essence Crystals":itemCatalog[id].name;
+        const button=document.createElement("button");
+        button.type="button";
+        button.textContent=label+" ("+amount+" owned)";
+        button.disabled=monster.level>=100||monsterBusy(monster)||!inventoryWritable||!collectionWritable;
+        button.addEventListener("click",()=>openMonsterXPFromProfile(monster,id));
+        quickActions.append(button);
+      }
       quickAction("⚔️ Battle","battleSection");
     }
     quickAction("🛡️ Equipment & items","inventorySection");
