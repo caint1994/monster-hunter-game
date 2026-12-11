@@ -3973,10 +3973,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   for(const [id,kind] of [["homeStandardRewardsButton","standard"],["homeRivalRewardsButton","rival"]]){
     const button=document.getElementById(id);
-    if(button)button.addEventListener("click",()=>openHomeRewardMilestones(kind));
+    if(button)button.onclick=()=>openHomeRewardMilestones(kind);
   }
   const homeMissionRewardsButton=document.getElementById("homeMissionRewardsButton");
-  if(homeMissionRewardsButton)homeMissionRewardsButton.addEventListener("click",()=>window.showSection("missionsSection"));
+  if(homeMissionRewardsButton)homeMissionRewardsButton.onclick=()=>window.showSection("missionsSection");
   function renderBattleModeCards() {
     const standardProgress=document.getElementById("standardJourneyBar");
     const rivalProgress=document.getElementById("rivalJourneyBar");
