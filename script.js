@@ -4530,7 +4530,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     return {missions:lifetime+daily,standard,rival,gifts:Boolean(notice&&!notice.hidden)};
   }
   function markClaimableReward(button,ready){
-    if(!button || !ready)return;
+    if(!button || !ready || !button.classList || typeof button.append!=="function")return;
     button.classList.add("has-reward-notification");
     const badge=document.createElement("span");
     badge.className="reward-notification-badge";
@@ -4539,6 +4539,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     button.append(badge);
   }
   function applyRewardNotificationBadges(){
+    if(typeof document.querySelectorAll!=="function")return;
     const counts=rewardNotificationCounts();
     const targets=[
       ["#homeMissionRewardsButton",counts.missions],
@@ -4558,6 +4559,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     ];
     for(const [selector,count] of targets){
       for(const target of document.querySelectorAll(selector)){
+        if(!target || typeof target.querySelector!=="function" || typeof target.append!=="function" || !target.classList)continue;
         let badge=target.querySelector(".reward-notification-badge");
         if(!count && count!==""){
           if(badge)badge.remove();
