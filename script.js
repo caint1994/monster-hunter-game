@@ -1330,7 +1330,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     ["Elemental Hunter","#7356a8",bossMedals.size>=4,"All four regional medals"],
     ["Champion","#d6a64c",championshipWins>=1,"Win the championship"],
     ["Expedition Master","#52644c",(expansion.expeditionHistory?.total||0)>=50,"50 expeditions"],
-    ["Mythical Hunter","#303746",hunterRank(hunterPoints()).index>=7,"Mythical Seeker rank"]
+    ["Mythical Hunter","#303746",hunterRank(hunterPoints()).index>=7,"Mythical Seeker rank"],
+    ["Arena Vanguard","#d6a64c",standardCleared()>=250,"250 standard battles"]
   ];}
   function hunterAppearance(raw){return Object.fromEntries(Object.entries(hunterAppearanceOptions).map(([k,values])=>[k,values.includes(raw?.[k])?raw[k]:values[0]]));}
   let seekerAvatarSerial = 0;
@@ -1633,7 +1634,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const avatar=hunterAvatar({...profile.appearance,...(selected&&profile.cosmetic!=="Rookie Hunter"?{outfit:selected[1],uniform:profile.cosmetic}:{})});
     avatar.setAttribute("width","96");avatar.setAttribute("height","140");
     const name=document.createElement("strong");name.textContent=profile.name||"Seeker";
-    const rank=document.createElement("p");rank.textContent=hunterRank(hunterPoints()).title;
+    const rank=document.createElement("p");rank.textContent=standardCleared()>=400?"Arena Champion":standardCleared()>=350?"Arena Elite":hunterRank(hunterPoints()).title;
     card.replaceChildren(avatar,name,rank);animateHunter(avatar,mood);
   }
   // Premium ownership is fail-closed until a verified purchase service exists.
@@ -3584,7 +3585,63 @@ document.addEventListener("DOMContentLoaded", async () => {
     showBattleSetupStep("squad", true);
   }
 
+  // Milestone claims use existing durable collection identifiers or expansion claims.
+  const arenaMilestones=[
+    [10,"Charged Essence (100 XP)","xp_charged"],[25,"Refined Essence (300 XP)","xp_refined"],
+    [50,"Rare Scanborn","Rare"],[75,"Superior Essence (750 XP)","xp_superior"],
+    [100,"Epic Scanborn","Epic"],[150,"Epic Power Fang","gear3"],
+    [200,"Legendary Scanborn","Legendary"],[250,"Arena Vanguard outfit","outfit"],
+    [300,"Legendary Guardian Armour","gear4"],[350,"Arena Elite title","title"],
+    [400,"Champion Legendary Scanborn and title","Legendary"]
+  ];
+  function arenaMilestoneCode(n){return "ARENA-MILESTONE-"+n;}
+  function arenaMilestoneClaimed(n){
+    if(n===250||n===350)return standardCleared()>=n;
+    return barcodeClaimed(arenaMilestoneCode(n));
+  }
+  function claimArenaMilestone(n){
+    const reward=arenaMilestones.find(m=>m[0]===n);
+    if(!reward||standardCleared()<n||arenaMilestoneClaimed(n)||!expansionWritable||!collectionWritable)return false;
+    const kind=reward[2],code=arenaMilestoneCode(n);
+    if(kind==="gear3"||kind==="gear4"){
+      return saveExpansion({...expansion,claims:{...expansion.claims,[code]:{kind:"equipment",gear:kind==="gear3"?"fang":"armour",tier:kind==="gear3"?3:4}}});
+    }
+    const family=ordinaryFamilies[rewardHash(code)%ordinaryFamilies.length];
+    const m={barcode:code,familyId:family.id,rarity:itemCatalog[kind]?.xp?"Common":kind,level:1,xp:0,attack:15,defence:15};
+    updateMonsterForm(m);
+    if(itemCatalog[kind]?.xp){
+      const record={...m,donated:true,capsuleXP:itemCatalog[kind].xp,extractedEssence:kind};
+      const next=[...donatedMonsters,record];
+      if(!saveCollection(collection,next))return false;
+      donatedMonsters=next;
+    }else{
+      if(!saveCollection([...collection,m]))return false;
+      collection.push(m);rememberBestiaryProgress();
+    }
+    return true;
+  }
+  function renderArenaMilestones(){
+    const picker=document.getElementById("battleModePicker");if(!picker)return;
+    let panel=document.getElementById("arenaMilestones");
+    if(!panel){panel=document.createElement("details");panel.id="arenaMilestones";panel.className="inventory-card";picker.after(panel);}
+    const cleared=standardCleared(),next=arenaMilestones.find(m=>m[0]>cleared);
+    const summary=document.createElement("summary");summary.textContent="Standard Arena rewards · "+cleared+"/400";
+    const bar=document.createElement("progress");bar.max=400;bar.value=cleared;bar.style.width="100%";bar.setAttribute("aria-label","Standard Arena progress");
+    const note=document.createElement("p");note.textContent=next?"Next reward: battle "+next[0]+" · "+next[1]:"Champion · all milestones reached";
+    const status=document.createElement("p");status.setAttribute("role","status");
+    panel.replaceChildren(summary,bar,note,status);
+    for(const [n,label] of arenaMilestones){
+      const row=document.createElement("p"),button=document.createElement("button");button.type="button";
+      const claimed=arenaMilestoneClaimed(n);
+      row.textContent="Battle "+n+" · "+label+" ";
+      button.textContent=claimed?(n===250||n===350?"UNLOCKED":"CLAIMED"):cleared>=n?"CLAIM":"LOCKED";
+      button.disabled=claimed||cleared<n||!expansionWritable||!collectionWritable;
+      button.onclick=()=>{if(claimArenaMilestone(n)){renderArenaMilestones();}else status.textContent="Reward could not be saved. Try again.";};
+      row.append(button);panel.append(row);
+    }
+  }
   function renderBattleModeCards() {
+    renderArenaMilestones();
     const standard = document.querySelector("#battleModePicker button");
     if(standard && standard.textContent.includes("Standard Arena")){const note=standard.querySelector("span");if(note)note.textContent=standardStatus().replace("STANDARD ARENA: ","");}
     const rivalNote=rivalModeButton.querySelector("span");if(rivalNote)rivalNote.textContent=rivalStatus().replace("TRAINER CHALLENGE: ","");
@@ -5216,7 +5273,7 @@ function finishBattle(won, message) {
   if(won&&currentBattle.secretCode){const code=currentBattle.secretCode,r=expansion.claims[code];if(r&&!r.defeated&&saveExpansion({...expansion,claims:{...expansion.claims,[code]:{...r,defeated:true},["BOSS-"+code]:{kind:"equipment",gear:Object.keys(gearNames)[rewardHash(code)%8],tier:3}}}))message+=" First hidden boss victory: Epic equipment unlocked!";}
   if(won&&currentBattle.towerFloor){const floor=currentBattle.towerFloor;if(floor===towerBest()+1&&saveExpansion({...expansion,towerBest:floor}))message+=" Tower floor "+floor+" cleared!";else message+=" Tower record could not be saved.";}
   if(won&&currentBattle.rivalNumber){const n=currentBattle.rivalNumber;if(n===rivalCleared()+1&&saveExpansion({...expansion,rivalCleared:n}))message+=" Rival trainer "+n+"/400 defeated!"+(n===400?" Rival ladder complete!":"");else message+=" Rival progress could not be saved.";}
-  if(won&&currentBattle.standardNumber){const n=currentBattle.standardNumber;if(n===standardCleared()+1&&saveExpansion({...expansion,standardCleared:n}))message+=" Standard battle "+n+"/400 cleared!"+(n===400?" Ladder complete!":"");else message+=" Standard progress could not be saved.";}
+  if(won&&currentBattle.standardNumber){const n=currentBattle.standardNumber;if(n===standardCleared()+1&&saveExpansion({...expansion,standardCleared:n}))message+=" Standard battle "+n+"/400 cleared!"+(arenaMilestones.some(m=>m[0]===n)?" Milestone reward unlocked — claim in Standard Arena.":"")+(n===400?" Ladder complete!":"");else message+=" Standard progress could not be saved.";}
   if (won) { missionEvent("wins"); message+=awardMastery(); }
   const paid = won && earnCoins(coins);
   battleResultMessage.textContent = message + (paid ? " +" + coins + " HC earned!" : won ? " Coin reward could not be saved." : "");
