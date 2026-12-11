@@ -13,6 +13,7 @@
   const MAX_TEXTURE = 512;
   const MAX_QUEUE_MS = 1800;
   const DURATIONS = Object.freeze({ attack: 440, special: 440, hit: 340, guard: 460, heal: 520, victory: 640, defeat: 500 });
+  let manualReduced = false;
   let reduced = media.matches;
   let paused = false;
   let pagePaused = false;
@@ -774,7 +775,7 @@
   }
 
   function onPreference() {
-    reduced = media.matches;
+    reduced = media.matches || manualReduced;
     stopFrame();
     if (reduced) {
       for (const record of records.values()) {
@@ -796,6 +797,7 @@
 
   global.ScanbornMotion = Object.freeze({
     mount, play, exchange, finish, unmount,
+    setReducedMotion(value) { manualReduced = value === true; onPreference(); },
     reset: art => play(art, "idle"),
     pause() { paused = true; stopFrame(); },
     resume() { paused = false; sweep(); wake(); },
