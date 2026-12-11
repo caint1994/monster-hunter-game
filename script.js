@@ -4551,6 +4551,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       ["#arenaModeButton",counts.standard],
       ["#homeRivalRewardsButton",counts.rival],
       ["#rivalModeButton",counts.rival],
+      ['.bottom-navigation [data-section="moreSection"]',counts.missions],
       ['.bottom-navigation [data-section="battleSection"]',counts.standard+counts.rival],
       ['.bottom-nav [data-section="battleSection"]',counts.standard+counts.rival],
       ['#homeRewardCentre > summary',counts.missions+counts.standard+counts.rival+(counts.gifts?1:0)],
