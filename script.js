@@ -41,7 +41,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           return;
         }
         const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-        const {connectCloud} = await import("./cloud-save.mjs?v=138.1.13");
+        const {connectCloud} = await import("./cloud-save.mjs?v=138.1.14");
         const {client} = connectCloud(createClient);
         const session = await readAccountSession(client);
         const destination = session.status === "signed_in" && canResumeAccount(localStorage, session.user.id)
