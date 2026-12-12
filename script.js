@@ -1,7 +1,8 @@
 
 document.addEventListener("DOMContentLoaded", async () => {
   const launchParams = new URLSearchParams(location.search);
-  const testMode = launchParams.get("test") === "1";
+  const developerTestRequested = launchParams.get("devtest") === "1";
+  const testMode = launchParams.get("test") === "1" || developerTestRequested;
   const guestMode = launchParams.get("guest") === "1";
   function reloadAccountAfterRestore(event) {
     if (event.persisted && !testMode && launchParams.get("guest") !== "1" && launchParams.get("account") === "1") location.reload();
@@ -17,7 +18,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     launchParams.get("type") === "recovery" ||
     ["code", "access_token", "refresh_token", "token_hash", "error", "error_code", "error_description"].some(key => authFragment.has(key)) ||
     ["recovery", "signup", "invite", "magiclink", "email_change"].includes(authFragment.get("type"));
-  if (!testMode && (!guestMode || authCallback)) {
+  if ((!testMode || developerTestRequested) && (!guestMode || authCallback)) {
     let storedAccount = false;
     if (launchParams.get("account") !== "1") {
       try {
@@ -78,7 +79,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   let readBossBadge = null;
   let registerAccountScan = null;
   let scheduleAccountSave = null;
-  if (!testMode && !guestMode && launchParams.get("account") === "1") {
+  if ((!testMode || developerTestRequested) && !guestMode && launchParams.get("account") === "1") {
     try {
       const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
       const {connectCloud, SAVE_KEYS} = await import("./cloud-save.mjs?v=137.8.37");
@@ -110,6 +111,18 @@ document.addEventListener("DOMContentLoaded", async () => {
         return;
       }
       userId = session.user.id;
+      const developerAccess = await transport.giftAccess(userId).catch(() => false);
+      if (developerTestRequested && !developerAccess) {
+        alert("Developer testing is not enabled for this account.");
+        location.replace("index.html?account=1");
+        return;
+      }
+      if (developerAccess) {
+        const toggle = document.createElement("a");
+        toggle.href = developerTestRequested ? "index.html?account=1" : "index.html?account=1&devtest=1";
+        toggle.textContent = developerTestRequested ? "EXIT DEVELOPER TEST" : "DEVELOPER TEST";
+        document.getElementById("seekerAccountLink")?.after(toggle);
+      }
       if (navigator.locks) {
         await new Promise((resolve, reject) => {
           navigator.locks.request("monster-hunter-account:" + userId, {ifAvailable: true}, lock => {
@@ -393,7 +406,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const baseStorage = testMode
     ? {getItem: key => sandbox.get(key) ?? null, setItem: (key, value) => sandbox.set(key, String(value)), removeItem: key => sandbox.delete(key)}
     : selectedStorage;
-  const gameStorage = scheduleAccountSave ? {
+  const gameStorage = !testMode && scheduleAccountSave ? {
     getItem: baseStorage.getItem,
     setItem(key, value) {
       const previous = baseStorage.getItem(key);
@@ -488,6 +501,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     claims["TEST-SKIN"]={kind:"skin",family:"fire",variant:0};
     put("monsterDiscoveryExpansion",{claims,equipped:{},eggs:{},skins:{}});
     document.getElementById("testBanner").hidden=false;
+    if (developerTestRequested) {
+      const banner=document.getElementById("testBanner");
+      banner.querySelector("strong").textContent="DEVELOPER TEST MODE — YOUR ACCOUNT";
+      banner.querySelector("p").textContent="Temporary test progress. Your real collection and cloud save remain unchanged.";
+      banner.querySelector("a").href="index.html?account=1";
+    }
     document.getElementById("backupCollectionButton").disabled=true;
     document.getElementById("restoreCollectionButton").disabled=true;
     document.getElementById("exportRecoveryButton").disabled=true;
@@ -784,6 +803,16 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   families.push(...mythicalFamilies);
+  if (testMode) {
+    const roster=families.flatMap(f=>f.forms.map((form,i)=>({
+      barcode:"DEV-"+f.id+"-"+i, familyId:f.id, name:form.name,
+      rarity:f.id.startsWith("myth")?"Mythical":"Legendary",
+      level:100, xp:0, attack:180, defence:150, abilityUnlocked:true
+    })));
+    gameStorage.setItem("monsterCollection",JSON.stringify(roster));
+    gameStorage.setItem("monsterHunterEconomy",JSON.stringify(1000000));
+    gameStorage.setItem("monsterInventory",JSON.stringify({potion:9999,battery:9999,shield:9999,training:9999,crystal:9999}));
+  }
   const rarityXP = {
     Common: 100, Uncommon: 125, Rare: 150, Epic: 175, Legendary: 200, Mythical: 250
   };
