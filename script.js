@@ -6473,7 +6473,12 @@ function battleEffect(side, amount, kind = "hit", typed=false) {
   if(kind==="hit"){
     const actor = attacker?.querySelector(".creature-artwork");
     let animated = false;
-    try { animated = window.ScanbornMotion?.exchange(actor, art, {state:typed?"special":"attack", amount}) === true; }
+    try {
+      // When either participant is a layered rig, each side must animate using
+      // its own renderer; a successful legacy exchange would skip the new rig.
+      if (!window.EmberfangRig?.active(actor) && !window.EmberfangRig?.active(art))
+        animated = window.ScanbornMotion?.exchange(actor, art, {state:typed?"special":"attack", amount}) === true;
+    }
     catch { /* Keep the existing static-art effects as a fallback. */ }
     if (!animated) {
       playCreatureState(attacker,typed?"special":"attack");
@@ -6791,7 +6796,12 @@ function finishBattle(won, message) {
   const winnerArt = (won?playerBattleMonster:enemyBattleMonster).querySelector(".creature-artwork");
   const loserArt = (won?enemyBattleMonster:playerBattleMonster).querySelector(".creature-artwork");
   let finishedMotion = false;
-  try { finishedMotion = window.ScanbornMotion?.finish(winnerArt,loserArt) === true; }
+  try {
+    // The cutout rig is not registered in ScanbornMotion, so finish both
+    // participants through their individual engines for mixed battles.
+    if (!window.EmberfangRig?.active(winnerArt) && !window.EmberfangRig?.active(loserArt))
+      finishedMotion = window.ScanbornMotion?.finish(winnerArt,loserArt) === true;
+  }
   catch { /* The battle result is independent of presentation. */ }
   if(!finishedMotion){
     try{finishedMotion=finishNativeBattleMotion(winnerArt,loserArt);}catch{ /* Static result artwork remains available. */ }
