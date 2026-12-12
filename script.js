@@ -3091,6 +3091,25 @@ document.addEventListener("DOMContentLoaded", async () => {
     art.style.width = "100%";
     // Approved artwork is served as an immutable asset. Until that exact
     // source PNG is uploaded, retain a safe text placeholder (no wrong art).
+    if(monster.name==="Elderbloom"){
+      const image=document.createElement("img");
+      image.src="artwork/Elderbloom-approved.png";
+      image.alt="Elderbloom — left-facing feminine woodland spirit with flowering branches and bark armour";
+      image.loading=large?"eager":"lazy";
+      image.decoding="async";
+      image.style.display="block";
+      image.style.width="100%";
+      image.style.maxWidth=large?"260px":"140px";
+      image.style.height="auto";
+      image.style.objectFit="contain";
+      image.style.animation="none";
+      const tile=document.createElement("div");
+      tile.className="scanborn-placeholder-tile";
+      tile.textContent="Elderbloom";
+      image.onerror=()=>{image.remove();art.append(tile);};
+      art.append(image);
+      return art;
+    }
     if(monster.name==="Thornhorn"){
       const image=document.createElement("img");
       image.src="artwork/thornhorn-approved.png";
