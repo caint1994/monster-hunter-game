@@ -3083,6 +3083,25 @@ document.addEventListener("DOMContentLoaded", async () => {
     art.style.width = "100%";
     // Approved artwork is served as an immutable asset. Until that exact
     // source PNG is uploaded, retain a safe text placeholder (no wrong art).
+    if(monster.name==="Abyssalord"){
+      const image=document.createElement("img");
+      image.src="artwork/abyssalord-approved.png";
+      image.alt="Abyssalord — left-facing bioluminescent blue ocean leviathan with smooth fins and whale tail";
+      image.loading=large?"eager":"lazy";
+      image.decoding="async";
+      image.style.display="block";
+      image.style.width="100%";
+      image.style.maxWidth=large?"260px":"140px";
+      image.style.height="auto";
+      image.style.objectFit="contain";
+      image.style.animation="none";
+      const tile=document.createElement("div");
+      tile.className="scanborn-placeholder-tile";
+      tile.textContent="Abyssalord";
+      image.onerror=()=>{image.remove();art.append(tile);};
+      art.append(image);
+      return art;
+    }
     if(monster.name==="Riptalon"){
       const image=document.createElement("img");
       image.src="artwork/riptalon-approved.png";
