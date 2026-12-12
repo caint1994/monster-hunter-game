@@ -6,11 +6,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Scanborn</title>
   <meta name="description" content="Discover the unseen. Scan everyday barcodes to find, train and evolve Scanborn.">
-  <link rel="stylesheet" href="style.css?v=138.1.8">
+  <link rel="stylesheet" href="style.css?v=138.2.0">
   <style>
 #inventorySupplyFilters[hidden]{display:none!important}#inventorySupplyFilters button{min-height:44px;flex:1 1 auto}#inventorySupplyFilters button[aria-pressed="true"]{outline:2px solid #22c55e;outline-offset:1px}
 
-#battleTypeLegend { width: min(100%, 220px); margin: 8px auto; padding: 8px; text-align: center; }
+#battleTypeLegend { width: min(100%, 400px); margin: 8px auto; padding: 8px; text-align: center; }
 #battleTypeLegend > strong { margin-bottom: 5px; }
 .element-cycle { display:grid; grid-template-columns: minmax(0,1fr) 30px minmax(0,1fr); grid-template-rows: 1fr 1fr 1fr; align-items:center; justify-items:center; aspect-ratio: 1; max-width: 190px; margin:auto; gap: 2px; }
 .element-cycle .battle-type-badge { font-size: 10px; padding: 5px 4px; white-space:nowrap; }
@@ -427,7 +427,7 @@
         <select id="collectionRoleFilter"><option value="all">All roles</option><option value="tank">Tank</option><option value="attacker">Attacker</option><option value="support">Support</option><option value="disruptor">Disruptor</option></select>
       </label>
       <label>Element
-        <select id="collectionTypeFilter"><option value="all">All elements</option><option value="fire">Fire</option><option value="water">Water</option><option value="electric">Electric</option><option value="earth">Earth</option></select>
+        <select id="collectionTypeFilter"><option value="all">All elements</option><option value="fire">Pyro</option><option value="water">Aqua</option><option value="earth">Earth</option><option value="electric">Thunder</option><option value="frost">Frost</option><option value="leaf">Leaf</option><option value="shadow">Shadow</option><option value="light">Light</option><option value="wind">Wind</option><option value="toxic">Toxic</option><option value="metal">Metal</option><option value="psychic">Psychic</option><option value="undead">Undead</option></select>
       </label>
       <label>Rarity
         <select id="collectionRarityFilter"><option value="all">All rarities</option><option value="Common">Common</option><option value="Uncommon">Uncommon</option><option value="Rare">Rare</option><option value="Epic">Epic</option><option value="Legendary">Legendary</option></select>
@@ -563,7 +563,7 @@
           <strong>Live Seeker Arena</strong><span id="liveSeekerArenaStatus">Online PvP · Balanced &amp; Unlimited</span>
         </button>
         <button id="arenaModeButton" class="battle-mode-card" type="button">
-          <strong>Standard Arena</strong><span>Battle 1/400 · Level 1 · FIRE</span>
+          <strong>Standard Arena</strong><span>Battle 1/400 · Level 1 · PYRO</span>
         </button>
         <button id="rivalModeButton" class="battle-mode-card" type="button">
           <strong>Rival Trainer</strong><span>Three opponents · 50–80 HC · Enhanced milestone rewards</span>
@@ -662,7 +662,7 @@
       <div class="signal-label">SIGNAL CHARGE <span id="playerSignalText">20 / 100</span></div>
       <div class="signal-track"><div id="playerSignalBar"></div></div>
     <div id="battleControls">
-      <button id="attackButton">QUICK STRIKE • +20 SIGNAL</button>
+      <button id="attackButton">PHYSICAL ATTACK • +20 SIGNAL</button>
       <button type="button" id="surgeButton">SURGE SLAM</button>
       <button id="elementalButton" disabled>ELEMENTAL MOVE • 35 SIGNAL</button>
       <button id="breakerButton" disabled>RIFT BREAKER • 55 SIGNAL</button>
@@ -723,17 +723,15 @@
 
   <details class="affinity-guide">
     <summary>HOW SIGNAL BATTLES WORK</summary>
-    <p><strong>QUICK STRIKE</strong> gains 20 Signal; <strong>GUARD</strong> gains 30 and halves the next incoming attack.</p>
+    <p><strong>PHYSICAL ATTACK</strong> gains 20 Signal; <strong>GUARD</strong> gains 30 and halves the next incoming attack.</p>
     <p>Spend 35 Signal on an <strong>ELEMENTAL ATTACK</strong> or 55 on a guard-piercing <strong>RIFT BREAKER</strong>.</p>
     <p>Your Scanborn keeps its original family and signature abilities.</p>
     <p>Rivals build Signal too, use charged elemental attacks, and can pierce repeated Guards with Rift Breaker. At level 50, your Scanborn also unlocks a unique special ability usable once per battle.</p>
   <div id="battleTypeLegend" class="battle-type-legend">
-    <strong>FOUR BATTLE TYPES</strong>
-    <div class="element-cycle" role="img" aria-label="Water beats Fire; Fire beats Earth; Earth beats Electric; Electric beats Water.">
-      <span class="battle-type-badge type-water">💧 WATER</span><span class="cycle-arrow">→</span><span class="battle-type-badge type-fire">🔥 FIRE</span>
-      <span class="cycle-arrow">↑</span><span class="cycle-key">Strong<br>against</span><span class="cycle-arrow">↓</span>
-      <span class="battle-type-badge type-electric">⚡ ELECTRIC</span><span class="cycle-arrow">←</span><span class="battle-type-badge type-earth">⛰️ EARTH</span>
-    </div>
+    <label for="typeGuidePicker">13 ELEMENTS · MATCHUPS</label>
+    <select id="typeGuidePicker"></select>
+    <p id="typeGuideResult" aria-live="polite"></p>
+    <small>You deal half damage to types you’re weak to. Other matchups are neutral. Energy moves gain 25% affinity.</small>
   </div>
   </details>
 </section>
@@ -742,7 +740,7 @@
   </main>
 
   <script async src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="script.js?v=138.1.8"></script>
+<script src="script.js?v=138.2.0"></script>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
 <p>Two free Arena modes, each with its own ranking. Keep this lobby open while searching or battling.</p>

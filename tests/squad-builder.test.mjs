@@ -34,7 +34,7 @@ function harness(options={}){
     getBattleType:m=>m.type,getRole:m=>m.role,monsterStats:m=>({attack:m.power}),
     onExpedition:m=>!!m.expedition,activeMonsters:()=>monsters.filter(m=>!m.reserved),
     pinnedMonsters:()=>new Set(options.pins||[]),
-    battleTypeBeats:{water:"fire",fire:"earth",earth:"electric",electric:"water"},
+    battleTypeBeats:{water:["fire","earth"],fire:["leaf","frost"],earth:["electric","toxic"],electric:["water","wind"]},
     battleTypeNames:{fire:"Fire",water:"Water",earth:"Earth",electric:"Electric"},
     standardCleared:()=>options.standardCleared||0,rivalCleared:()=>options.rivalCleared||0,
     standardStage:n=>({number:n,level:30,type:"fire"}),

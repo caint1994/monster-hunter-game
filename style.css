@@ -2341,3 +2341,11 @@ html {
 
 #battleControls #surgeButton{background:linear-gradient(145deg,#995520,#623010)}
 #battleArena #battleControls button.core-move{white-space:pre-line;line-height:1.25;height:auto;overflow-wrap:anywhere}
+
+#typeGuidePicker{display:block;width:100%;min-height:44px;margin:8px auto;border-radius:10px;background:#142b45;color:white;padding:8px}
+#typeGuideResult{white-space:pre-line;line-height:1.8}
+.battle-type-badge:is(.type-frost,.type-wind){background:#125877;color:white}
+.battle-type-badge:is(.type-leaf,.type-toxic){background:#175139;color:white}
+.battle-type-badge:is(.type-shadow,.type-psychic){background:#533285;color:white}
+.battle-type-badge.type-light{background:#ffdd89;color:#352609}
+.battle-type-badge:is(.type-undead,.type-metal){background:#364459;color:white}

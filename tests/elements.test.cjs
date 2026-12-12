@@ -1,0 +1,57 @@
+const test=require("node:test"),assert=require("node:assert/strict");
+const fs=require("node:fs"),vm=require("node:vm");
+const read=file=>fs.readFileSync(require("node:path").join(__dirname,"..",file),"utf8");
+const src=read("script.js");
+function section(a,b){
+  const i=src.indexOf(a),j=src.indexOf(b,i);
+  assert.ok(i>=0&&j>i,a);
+  return src.slice(i,j);
+}
+const api=vm.runInNewContext([
+  section("const families = [","if (testMode)"),
+  section("const familyBattleTypes","function setupTypeGuide"),
+  section("function rivalStage(","function rivalVictoryCoins"),
+  section("function standardStage(","function standardStatus"),
+  section("function elementMultiplier(","function getMoveDamage("),
+  section("function standardMoveDamage(","// V122"),
+  "({families,ordinaryFamilies,standardTypes,battleTypeNames,familyBattleTypes,getBattleType,elementMultiplier,standardStage,rivalStage,standardMoveDamage})"
+].join("\n"),{speciesMovePower:()=>75,getMoveDamage:(_a,_d,p)=>p});
+const {standardTypes:types,getBattleType:type}=api;
+const family=t=>api.ordinaryFamilies.find(f=>type(f.id)===t).id;
+const mult=(a,b)=>api.elementMultiplier(family(a),family(b));
+test("52 species mapped, 13 reachable types and matching collection filters",()=>{
+  assert.equal(types.length,13);
+  assert.equal(api.families.flatMap(f=>f.forms).length,52);
+  for(const f of api.families)assert.ok(types.includes(api.familyBattleTypes[f.id]));
+  const picker=read("index.html").split('id="collectionTypeFilter">')[1].split("</select>")[0];
+  for(const t of types){
+    assert.ok(family(t));
+    assert.ok(picker.includes('value="'+t+'">'+api.battleTypeNames[t]+'</option>'));
+  }
+});
+test("169 matchups have reciprocal strengths, resistances and neutral mirrors",()=>{
+  for(const a of types){
+    const row=types.map(b=>mult(a,b)).sort();
+    assert.equal(row.join(),[.5,.5,...Array(9).fill(1),2,2].join());
+    assert.equal(mult(a,a),1);
+    for(const b of types)assert.equal(mult(a,b)*mult(b,a),1);
+  }
+  assert.equal(api.standardMoveDamage({},{}),1);
+  assert.equal(api.standardMoveDamage({},{},true),1.3*1.25);
+});
+test("400 stages per ladder, 150 lead counters and 3 different rival types",()=>{
+  let previous,counters=0;
+  const leads=new Set();
+  for(let i=1;i<=400;i++){
+    const s=api.standardStage(i),r=api.rivalStage(i);
+    assert.equal(s.type,types[(i-1)%13]);
+    assert.equal(s.level,Math.ceil(i/4));
+    assert.equal(r.level,s.level);
+    assert.equal(new Set(r.types).size,3);
+    r.types.forEach(family);
+    if(previous&&mult(r.types[0],previous)===2)counters++;
+    previous=r.types[0];leads.add(previous);
+  }
+  assert.equal(counters,150);
+  assert.equal(leads.size,13);
+});

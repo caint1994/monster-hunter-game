@@ -871,31 +871,56 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // Four battle types, with sixteen monster families.
   // Existing family IDs, elemental advantages and abilities remain unchanged.
+  // Stable family and habitat keys keep existing saves compatible.
   const familyBattleTypes = Object.freeze({
-    mythfire:"fire",mythwater:"water",mythearth:"earth",mythelectric:"electric",
-    fire: "fire", light: "fire", magma:"fire", smoke:"fire",
-    water: "water", ice: "water", reef:"water", tide:"water",
-    electric: "electric", wind: "electric",
-    metal: "electric", cosmic: "electric",
-    nature: "earth", stone: "earth",
-    shadow: "earth", venom: "earth"
+    fire:"fire", magma:"fire", mythfire:"fire",
+    water:"water", reef:"water", tide:"water", mythwater:"water",
+    stone:"earth", mythearth:"earth", electric:"electric", mythelectric:"electric",
+    ice:"frost", nature:"leaf", shadow:"shadow", light:"light", wind:"wind",
+    venom:"toxic", metal:"metal", cosmic:"psychic", smoke:"undead"
   });
   const battleTypeNames = Object.freeze({
-    fire: "Fire", water: "Water", electric: "Electric", earth: "Earth"
+    fire:"Pyro", water:"Aqua", earth:"Earth", electric:"Thunder", frost:"Frost",
+    leaf:"Leaf", shadow:"Shadow", light:"Light", wind:"Wind", toxic:"Toxic",
+    metal:"Metal", psychic:"Psychic", undead:"Undead"
+  });
+  const battleTypeSymbols = Object.freeze({
+    fire:"🔥",water:"💧",earth:"⛰️",electric:"⚡",frost:"❄️",leaf:"🌿",
+    shadow:"🌑",light:"☀️",wind:"🌪️",toxic:"☠️",metal:"⚙️",psychic:"🔮",undead:"💀"
   });
   const battleTypeBeats = Object.freeze({
-    water: "fire", fire: "earth", earth: "electric", electric: "water"
+    fire:["leaf","frost"], water:["fire","earth"], earth:["electric","toxic"],
+    electric:["water","wind"], frost:["wind","leaf"], leaf:["water","earth"],
+    shadow:["psychic","metal"], light:["shadow","undead"], wind:["toxic","undead"],
+    toxic:["light","psychic"], metal:["frost","light"], psychic:["electric","metal"],
+    undead:["fire","shadow"]
   });
-  function getBattleType(monsterOrFamily) {
-    const familyId = typeof monsterOrFamily === "string"
-      ? monsterOrFamily : monsterOrFamily.familyId;
-    return familyBattleTypes[familyId] || "fire";
+  const standardTypes=Object.keys(battleTypeNames);
+  const weakTo=Object.fromEntries(standardTypes.map(t=>[t,standardTypes.filter(a=>battleTypeBeats[a].includes(t))]));
+  function getBattleType(monsterOrFamily){
+    const id=typeof monsterOrFamily==="string"?monsterOrFamily:monsterOrFamily.familyId;
+    return familyBattleTypes[id]||"fire";
   }
-
-  // Visual labels are derived from family IDs, never persisted on monsters.
-  const battleTypeSymbols = Object.freeze({
-    fire: "🔥", water: "💧", electric: "⚡", earth: "⛰️"
-  });
+  function setupTypeGuide(){
+    const picker=document.getElementById("typeGuidePicker");
+    const result=document.getElementById("typeGuideResult");
+    if(!picker||!result)return;
+    const label=t=>battleTypeSymbols[t]+" "+battleTypeNames[t];
+    for(const type of standardTypes){
+      const option=document.createElement("option");
+      option.value=type;
+      option.textContent=label(type);
+      picker.append(option);
+    }
+    const show=()=>{
+      const type=picker.value||standardTypes[0];
+      result.textContent="Strong ×2 · "+battleTypeBeats[type].map(label).join(", ")+
+        "\nWeak to · "+weakTo[type].map(label).join(", ");
+    };
+    picker.addEventListener("change",show);
+    show();
+  }
+  setupTypeGuide();
   function createBattleTypeBadge(monsterOrFamily) {
     const type = getBattleType(monsterOrFamily);
     const badge = document.createElement("span");
@@ -980,7 +1005,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     return adult-[10,5,0][getStage(monster.level)];
   }
   function standardMoveDamage(attacker,defender,special=false){
-    return getMoveDamage(attacker,defender,(special?1.3:1)*(1+(speciesMovePower(attacker,special)-75)/300),special,false,true);
+    return getMoveDamage(attacker,defender,(special?1.3*1.25:1)*(1+(speciesMovePower(attacker,special)-75)/300),special,false,true);
   }
   // V122: battle-only conditions, keyed by combatant identity.
   const moveConditions=Object.freeze({fire:"burn",magma:"burn",mythfire:"burn",venom:"poison",electric:"paralysis",mythelectric:"paralysis",ice:"freeze",stone:"armour break",metal:"armour break",reef:"armour break",shadow:"armour break",wind:"disruption",light:"disruption",cosmic:"disruption",smoke:"disruption",water:"life drain",tide:"life drain",nature:"life drain",mythwater:"life drain",mythearth:"life drain"});
@@ -1074,9 +1099,20 @@ document.addEventListener("DOMContentLoaded", async () => {
       bossFamily:"electric", bossTitle:"STORM OVERLORD", medal:"Storm Emblem", bossMove:"THUNDER NOVA"}
   ]);
   let towerSelected=false;
-  const standardTypes = ["fire", "water", "earth", "electric"];
+
   function rivalCleared(){return Number.isSafeInteger(expansion.rivalCleared)&&expansion.rivalCleared>=0&&expansion.rivalCleared<=400?expansion.rivalCleared:0;}
-  function rivalStage(n){const cycle=["fire","water","electric","earth"];let lead=0;for(let k=2;k<=n;k++){const counter=Math.floor((k-1)*150/399)>Math.floor((k-2)*150/399);lead=(lead+(counter?1:((k*7)%2?2:3)))%4;}const mix=Math.floor((n-1)/4)%3;return {level:Math.ceil(n/4),types:[cycle[lead],cycle[(lead+1)%4],cycle[(lead+2+mix%2)%4]]};}
+  // Exactly 150 of 399 transitions counter the previous lead.
+  function rivalStage(n){
+    let lead=standardTypes[0];
+    for(let k=2;k<=n;k++){
+      const counter=Math.floor((k-1)*150/399)>Math.floor((k-2)*150/399);
+      const pool=counter?weakTo[lead]:standardTypes.filter(t=>t!==lead&&!weakTo[lead].includes(t));
+      lead=pool[(k*7+Math.floor(k/13))%pool.length];
+    }
+    const rest=standardTypes.filter(t=>t!==lead);
+    const slot=n*5%rest.length;
+    return {level:Math.ceil(n/4),types:[lead,rest[slot],rest[(slot+1+n%10)%rest.length]]};
+  }
   function rivalVictoryCoins(number){
     const n=Math.max(1,Math.min(400,Math.floor(Number(number)||1)));
     return 50+10*Math.floor((n-1)/100);
@@ -1088,8 +1124,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       " · Three opponents · Variable XP · "+rivalVictoryCoins(number)+" HC per win";
   }
   function standardCleared(){return Number.isSafeInteger(expansion.standardCleared)&&expansion.standardCleared>=0&&expansion.standardCleared<=400?expansion.standardCleared:0;}
-  function standardStage(n){return {number:n,level:Math.ceil(n/4),type:standardTypes[(n-1)%4]};}
-  function standardStatus(){if(standardCleared()===400)return "STANDARD ARENA: 400/400 cleared · Level 100 practice";const stage=standardStage(standardCleared()+1);return "STANDARD ARENA: Battle "+stage.number+"/400 · Level "+stage.level+" · "+stage.type.toUpperCase()+" · Variable XP";}
+  function standardStage(n){return {number:n,level:Math.ceil(n/4),type:standardTypes[(n-1)%standardTypes.length]};}
+  function standardStatus(){if(standardCleared()===400)return "STANDARD ARENA: 400/400 cleared · Level 100 practice";const stage=standardStage(standardCleared()+1);return "STANDARD ARENA: Battle "+stage.number+"/400 · Level "+stage.level+" · "+battleTypeNames[stage.type].toUpperCase()+" · Variable XP";}
   function towerBest(){return Number.isSafeInteger(expansion.towerBest)&&expansion.towerBest>=0?expansion.towerBest:0;}
   let championshipSelected = false;
   let championshipWins = 0;
@@ -2296,7 +2332,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const researchBranches=[
     ["Exploration","🧭",[["Discover 10 unique barcodes",10,"scans"],["Clear all four regions",4,"regions"],["upgrade habitats 4 times",4,"habitats"]]],
     ["Evolution","🧬",[["Discover 15 forms",15,"forms"],["Raise a Scanborn to level 25",25,"level"],["Raise a Scanborn to level 50",50,"level"]]],
-    ["Genetics","🔬",[["Collect 5 families",5,"families"],["Collect all four battle types",4,"types"],["Collect 15 families",15,"families"]]],
+    ["Genetics","🔬",[["Collect 5 families",5,"families"],["Collect 4 battle types",4,"types"],["Collect 15 families",15,"families"]]],
     ["Equipment","⚙️",[["Discover 3 equipment pieces",3,"gear"],["Discover 8 equipment pieces",8,"gear"],["Obtain tier 3 equipment",3,"gearTier"]]],
     ["Mythology","✨",[["Collect a Legendary Scanborn",1,"legendary"],["Collect 3 Legendary Scanborn",3,"legendary"],["Collect a mythical family",1,"mythical"]]],
     ["Ancient History","🏺",[["Discover 3 relic fragments or keys",3,"relics"],["Discover 8 relic fragments or keys",8,"relics"],["Win the Grand Championship",1,"champion"]]]
@@ -2394,7 +2430,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const claims=Object.values(expansion.claims);
     const gear=claims.filter(r=>r.kind==="equipment");
     return {scans:uniqueDiscoveryCount(),
-      regions:regionClears,habitats:["fire","water","earth","electric"].reduce((n,t)=>n+habitatLevel(t)-1,0),
+      regions:regionClears,habitats:standardTypes.reduce((n,t)=>n+habitatLevel(t)-1,0),
       forms:visibleBestiaryForms().size,level:collection.reduce((n,m)=>Math.max(n,m.level),0),
       families:new Set(collection.map(m=>m.familyId)).size,types:new Set(collection.map(getBattleType)).size,
       gear:gear.length,gearTier:gear.reduce((n,g)=>Math.max(n,g.tier||0),0),
@@ -3561,10 +3597,14 @@ document.addEventListener("DOMContentLoaded", async () => {
         tick();return;
       }
       if(key==="specialAttack"){
-        const types=["Fire","Water","Earth","Electric"],beats={Fire:"Earth",Earth:"Electric",Electric:"Water",Water:"Fire"};
-        const enemy=types[Math.floor(Math.random()*4)],start=Date.now();
-        prompt.textContent=prefix+"Which type beats "+enemy+"?";
-        for(const type of types)choice(type,()=>answer(beats[type]===enemy&&Date.now()-start<=limit+1000));
+        const enemy=standardTypes[Math.floor(Math.random()*standardTypes.length)],start=Date.now();
+        const correct=weakTo[enemy][Math.floor(Math.random()*2)];
+        const choices=standardTypes.filter(t=>!weakTo[enemy].includes(t));
+        for(let i=0;i<3;i++){const j=i+Math.floor(Math.random()*(choices.length-i));[choices[i],choices[j]]=[choices[j],choices[i]];}
+        const answers=choices.slice(0,3);
+        answers.splice(Math.floor(Math.random()*4),0,correct);
+        prompt.textContent=prefix+"Which type beats "+battleTypeNames[enemy]+"?";
+        for(const type of answers)choice(battleTypeNames[type],()=>answer(type===correct&&Date.now()-start<=limit+1000));
         return;
       }
       if(key==="specialDefence"){
@@ -4187,7 +4227,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     const cards = document.createElement("div");
     cards.className = "adventure-card-grid";
     panel.append(cards);
-    for(const [type,label] of [["fire","Fire Habitat"],["water","Water Habitat"],["earth","Earth Habitat"],["electric","Electric Habitat"]]){
+    for(const type of standardTypes){
+      const label=battleTypeNames[type]+" Habitat";
       const residents=collection.filter(m=>getBattleType(m)===type),level=habitatLevel(type),cost=habitatCost(level);
       const card=document.createElement("article");card.className="adventure-card type-"+type;
       const title=document.createElement("h3");title.textContent=label+" • Level "+level+"/5";
@@ -4234,7 +4275,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
       document.getElementById("adventureExpeditionsNote").textContent = expeditionNote;
       document.getElementById("adventureHabitatsNote").textContent = (inventoryWritable
-        ? inventory.crystal + " Rare Crystals · " : "") + "Upgrade four habitats";
+        ? inventory.crystal + " Rare Crystals · " : "") + "Upgrade 13 habitats";
     }
     if(typeof applyRewardNotificationBadges==="function")applyRewardNotificationBadges();
     if (focus) {
@@ -4413,9 +4454,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       tip.textContent=label+" "+message;
       advice.append(tip);
     };
-    const allTypes=["fire","water","earth","electric"];
+    const allTypes=standardTypes;
     const covered=allTypes.filter(enemyType=>selectedSquad.some(monster=>
-      battleTypeBeats[getBattleType(monster)]===enemyType));
+      battleTypeBeats[getBattleType(monster)].includes(enemyType)));
     const missing=allTypes.filter(enemyType=>!covered.includes(enemyType));
     addTip("Elemental advantages:",covered.length
       ?covered.map(type=>battleTypeNames[type]).join(", ")+" opponents can be countered directly."
@@ -4423,7 +4464,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(missing.length)addTip("Coverage gap:","No direct elemental counter for "+
       missing.map(type=>battleTypeNames[type]).join(", ")+".");
     const repeated=allTypes.filter(enemyType=>selectedSquad.every(monster=>
-      battleTypeBeats[enemyType]===getBattleType(monster)));
+      battleTypeBeats[enemyType].includes(getBattleType(monster))));
     if(repeated.length)addTip("Shared vulnerability:","Every selected Scanborn is weak to "+
       repeated.map(type=>battleTypeNames[type]).join(", ")+". Consider adding another type.");
     const missingRoles=["tank","attacker","support","disruptor"].filter(role=>!roles.has(role));
@@ -4442,7 +4483,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const next=standardStage(standardCleared()+1);
       addTip("Next Standard battle:","Battle "+next.number+" features a Level "+next.level+" "+
         battleTypeNames[next.type]+" opponent. "+
-        (selectedSquad.some(monster=>battleTypeBeats[getBattleType(monster)]===next.type)
+        (selectedSquad.some(monster=>battleTypeBeats[getBattleType(monster)].includes(next.type))
           ?"Your squad has an elemental counter.":"Your selected squad has no direct elemental counter."));
     }
     const caution=document.createElement("small");
@@ -4468,11 +4509,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     const enemyTypes=[...new Set(target.types)];
     const ownTypes=team.map(getBattleType);
     const ownRoles=team.map(getRole);
-    const counters=enemyTypes.filter(type=>ownTypes.some(own=>battleTypeBeats[own]===type));
-    const vulnerable=team.filter(monster=>enemyTypes.some(enemy=>battleTypeBeats[enemy]===getBattleType(monster)));
+    const counters=enemyTypes.filter(type=>ownTypes.some(own=>battleTypeBeats[own].includes(type)));
+    const vulnerable=team.filter(monster=>enemyTypes.some(enemy=>battleTypeBeats[enemy].includes(getBattleType(monster))));
     const avg=Math.round(team.reduce((sum,monster)=>sum+monster.level,0)/team.length);
     const gap=avg-target.level;
-    const leadCounter=battleTypeBeats[getBattleType(team[0])]===target.types[0];
+    const leadCounter=battleTypeBeats[getBattleType(team[0])].includes(target.types[0]);
     const coverage=counters.length+"/"+enemyTypes.length;
     const typeCount=new Set(ownTypes).size;
     const roleCount=new Set(ownRoles).size;
@@ -4544,7 +4585,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const average=Math.round(levels.reduce((total,n)=>total+n,0)/levels.length);
       const gap=average-stage.level;
       const covered=opponentTypes.filter(type=>selectedSquad.some(monster=>
-        battleTypeBeats[getBattleType(monster)]===type));
+        battleTypeBeats[getBattleType(monster)].includes(type)));
       const coverageCount=new Set(covered).size;
       const difficultyLabel=gap>=10?"Likely easier":gap>=0?"Moderate":gap>=-8?"Challenging":"Very challenging";
       difficulty.textContent="Estimated difficulty: "+difficultyLabel+" • Team average level "+average+
@@ -4578,7 +4619,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.getElementById("battleRegionPicker").hidden = step !== "regions";
     document.getElementById("battleSquadPicker").hidden = step !== "squad";
     for(const id of ["arenaMilestones","rivalMilestones"]){const panel=document.getElementById(id);if(panel)panel.hidden=step!=="modes";}
-    document.getElementById("battleTypeLegend").hidden = true;
+    document.getElementById("battleTypeLegend").hidden = false;
     const back = document.getElementById("battleSetupBack");
     back.hidden = step === "modes" || Boolean(pendingWildEncounter);
     const regionSquad = step === "squad" && selectedRegion !== null;
@@ -4949,7 +4990,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const completedStandard=standardCleared(),completedRival=rivalCleared();
       standardProgress.value=completedStandard;
       rivalProgress.value=completedRival;
-      standardJourney.textContent="Standard Arena: "+completedStandard+"/400 cleared. "+(completedStandard===400?"All stages complete — Level 100 practice available.":"Next: Battle "+(completedStandard+1)+" · Level "+standardStage(completedStandard+1).level+" · "+standardStage(completedStandard+1).type.toUpperCase()+".");
+      standardJourney.textContent="Standard Arena: "+completedStandard+"/400 cleared. "+(completedStandard===400?"All stages complete — Level 100 practice available.":"Next: Battle "+(completedStandard+1)+" · Level "+standardStage(completedStandard+1).level+" · "+battleTypeNames[standardStage(completedStandard+1).type].toUpperCase()+".");
       rivalJourney.textContent="Rival Trainers: "+completedRival+"/400 defeated. "+(completedRival===400?"All trainers complete — Level 100 practice available.":"Next: Trainer "+(completedRival+1)+" · Level "+rivalStage(completedRival+1).level+".");
     }
     renderArenaMilestones();
@@ -5084,15 +5125,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     const maxPower=Math.max(1,...powers.values());
     const wanted=new Set(target.types);
     while(team.length<MAX_SQUAD_SIZE && remaining.length){
-      const covered=new Set(team.map(m=>battleTypeBeats[getBattleType(m)]));
+      const covered=new Set(team.flatMap(m=>battleTypeBeats[getBattleType(m)]));
       const types=new Set(team.map(getBattleType));
       const roles=new Set(team.map(getRole));
       const choices=remaining.filter(m=>m.rarity!=="Mythical"||!team.some(x=>x.rarity==="Mythical"));
       if(!choices.length)break;
       const score=m=>{
         const type=getBattleType(m),beats=battleTypeBeats[type];
-        const counter=wanted.has(beats);
-        const freshCounter=counter&&!covered.has(beats);
+        const counter=beats.some(t=>wanted.has(t));
+        const freshCounter=beats.some(t=>wanted.has(t)&&!covered.has(t));
         const levelGap=m.level-target.level;
         return (freshCounter?130:counter?35:0)+
           (levelGap>=0?Math.min(35,levelGap*2):Math.max(-75,levelGap*5))+
@@ -5105,7 +5146,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       remaining.splice(remaining.findIndex(m=>m.barcode===pick.barcode),1);
     }
     // Lead with a suitable counter to the next opening opponent when possible.
-    const lead=team.findIndex(m=>battleTypeBeats[getBattleType(m)]===target.types[0]);
+    const lead=team.findIndex(m=>battleTypeBeats[getBattleType(m)].includes(target.types[0]));
     if(lead>0)team.unshift(team.splice(lead,1)[0]);
     return team;
   }
@@ -5142,7 +5183,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if(!team.length){if(status)status.textContent="No Scanborn are available for this battle.";return;}
       selectedSquad=team;
       renderBattleSelection();
-      const covered=new Set(team.map(m=>battleTypeBeats[getBattleType(m)]));
+      const covered=new Set(team.flatMap(m=>battleTypeBeats[getBattleType(m)]));
       const matchCount=target.types.filter(type=>covered.has(type)).length;
       if(status)status.textContent="Suggested team: "+team.map(m=>m.nickname||m.name).join(", ")+". Counters for "+matchCount+"/"+target.types.length+" opponent positions. Recommendation only; victory is not guaranteed.";
       return;
@@ -6604,8 +6645,8 @@ function rivalSwitchCandidate() {
 function elementMultiplier(attackerFamily, defenderFamily) {
   const attackerType = getBattleType(attackerFamily);
   const defenderType = getBattleType(defenderFamily);
-  if (battleTypeBeats[attackerType] === defenderType) return 2;
-  if (battleTypeBeats[defenderType] === attackerType) return 0.5;
+  if (battleTypeBeats[attackerType].includes(defenderType)) return 2;
+  if (battleTypeBeats[defenderType].includes(attackerType)) return 0.5;
   return 1;
 }
 
@@ -6771,7 +6812,7 @@ function updateBattleSignals() {
   if(active){
     const a=monsterStats(player).speed,b=monsterStats(currentBattle.enemy).speed;
     moveHint.textContent="Speed "+a+" vs "+b+" · "+(a>=b?"You attack first":"Opponent attacks first")+
-      ". Surge Slam deals 50% extra physical damage. "+speciesMove(player,true)+" uses energy stats. Rift Breaker pierces defence. Critical hits ×1.5 before damage limits. Misses spend the turn and any Signal cost.";
+      ". Surge Slam deals 50% extra physical damage. "+speciesMove(player,true)+" uses energy stats (+25% affinity). Rift Breaker pierces defence. Critical hits ×1.5 before damage limits. Misses spend the turn and any Signal cost.";
   }
   storeActiveSquadState();
   saveActiveRivalState();
@@ -7531,7 +7572,8 @@ function startArenaBattle(tutorial = false) {
   if (tutorial) {
     const matchingFamilies = ordinaryFamilies.filter(family =>
       family.id !== selectedBattleMonster.familyId && getBattleType(family.id) === getBattleType(selectedBattleMonster));
-    enemy.familyId = matchingFamilies[Math.floor(Math.random() * matchingFamilies.length)].id;
+    enemy.familyId = matchingFamilies[Math.floor(Math.random()*matchingFamilies.length)]?.id ||
+      ordinaryFamilies.find(f=>elementMultiplier(selectedBattleMonster.familyId,f.id)===2).id;
     enemy.level = selectedBattleMonster.level;
     enemy.rarity = "Common";
     updateMonsterForm(enemy);
@@ -8296,7 +8338,7 @@ restoreInput.addEventListener("change", async () => {
     const ms=read(missionKey,null);
     if(ms&&((ms.scanStreak!==undefined&&!nat(ms.scanStreak))||(ms.bestScanStreak!==undefined&&!nat(ms.bestScanStreak))||(ms.streakDay!==undefined&&(typeof ms.streakDay!=="string"||!/^\\d{4}-\\d{2}-\\d{2}$/.test(ms.streakDay)))))throw Error("Invalid streak data");
     if(!obj(inv)||Object.entries(inv).some(([k,v])=>!itemIDs.includes(k)||!nat(v)||v>9999)||!strings(ledger)||ledger.length>50000||ledger.some(c=>!/^\d{13}$/.test(c))||!strings(read(bestiaryKey,[]))||read(bestiaryKey,[]).some(n=>!knownForms.has(canonicalForm(n)))||!Array.isArray(read(bossMedalsKey,[]))||read(bossMedalsKey,[]).some(n=>!Number.isInteger(n)||n<0||n>=regions.length)||new Set(read(bossMedalsKey,[])).size!==read(bossMedalsKey,[]).length||!nat(read(regionProgressKey,0))||read(regionProgressKey,0)>4||!nat(read(championshipKey,0))||!nat(read(economyKey,0))||!obj(ex)||!["claims","equipped","eggs","skins"].every(k=>obj(ex[k]))||Object.values(ex.claims).some(r=>!obj(r)||!["equipment","essence","egg","secret","fragment","key","skin"].includes(r.kind)||(r.kind==="equipment"&&(!Object.hasOwn(gearNames,r.gear)||!nat(r.tier)||r.tier>4))||(["essence","secret","skin"].includes(r.kind)&&!families.some(f=>f.id===r.family))||(r.kind==="egg"&&!nat(r.baseline))||(["fragment","key"].includes(r.kind)&&(!nat(r.element)||r.element>3))||(r.kind==="skin"&&(!nat(r.variant)||r.variant>2)))||(ms!==null&&(!obj(ms)||!/^\d{4}-\d{2}-\d{2}$/.test(ms.day)||!["scans","wins","evolutions","lifetimeWins"].every(k=>nat(ms[k]))||!strings(ms.claimed)||!strings(ms.achievements))))throw Error("Invalid progress data");
-    if(ex.habitats!==undefined&&(!obj(ex.habitats)||Object.entries(ex.habitats).some(([k,v])=>!["fire","water","earth","electric"].includes(k)||!nat(v)||v<1||v>5)))throw Error("Invalid sanctuary levels");
+    if(ex.habitats!==undefined&&(!obj(ex.habitats)||Object.entries(ex.habitats).some(([k,v])=>!standardTypes.includes(k)||!nat(v)||v<1||v>5)))throw Error("Invalid sanctuary levels");
     if(ex.rivalCleared!==undefined&&(!nat(ex.rivalCleared)||ex.rivalCleared>400))throw Error("Invalid rival arena record");
     if(ex.standardCleared!==undefined&&(!nat(ex.standardCleared)||ex.standardCleared>400))throw Error("Invalid standard arena record");
     if(ex.towerBest!==undefined&&!nat(ex.towerBest))throw Error("Invalid tower record");
