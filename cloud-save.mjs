@@ -166,7 +166,16 @@ export function cloudTransport(client, bindToken) {
       if (accessError || developer !== true) throw Error("Developer access required");
       const call = async body => {
         const {data, error} = await request.functions.invoke("scanborn-battle-verification", {body});
-        if (error) throw error;
+        if (error) {
+          let detail = "";
+          try {
+            const response = error.context;
+            const body = await response?.clone?.().json?.();
+            detail = body?.error || body?.message || "";
+            if (!detail && response?.status) detail = "HTTP " + response.status;
+          } catch { /* A network failure may have no readable response. */ }
+          throw Error(detail ? "Battle service: " + detail : error.message);
+        }
         if (data?.error) throw Error(data.error);
         return data;
       };
