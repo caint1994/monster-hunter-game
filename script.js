@@ -41,7 +41,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           return;
         }
         const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-        const {connectCloud} = await import("./cloud-save.mjs?v=138.1.6");
+        const {connectCloud} = await import("./cloud-save.mjs?v=138.1.7");
         const {client} = connectCloud(createClient);
         const session = await readAccountSession(client);
         const destination = session.status === "signed_in" && canResumeAccount(localStorage, session.user.id)
@@ -85,7 +85,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   if ((!testMode || developerTestRequested) && !guestMode && launchParams.get("account") === "1") {
     try {
       const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-      const {connectCloud, SAVE_KEYS} = await import("./cloud-save.mjs?v=138.1.6");
+      const {connectCloud, SAVE_KEYS} = await import("./cloud-save.mjs?v=138.1.7");
       const {readAccountSession, rememberAccount, forgetAccount} = await import("./account-session.mjs?v=137.8.37");
       const {accountStorage, seedAccount} = await import("./account-storage.mjs?v=137.8.8");
       const {autosave, openAccountSave} = await import("./cloud-autosave.mjs?v=137.8.37");
@@ -5950,6 +5950,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       weeklyChallengeLabel.textContent = "Weekly challenge: " + Math.min(state.scans,state.target) + "/" + state.target +
         " different daily barcode scans • +3 Energy" + (state.claimed ? " • Claimed" : "");
       weeklyClaimButton.hidden = state.claimed || state.scans < state.target;
+      weeklyClaimButton.disabled = !state.claimed && state.scans >= state.target && state.energy > 47;
+      if (weeklyClaimButton.disabled) weeklyChallengeLabel.textContent += " • Spend energy to claim (47 or fewer)";
     } catch {
       weeklyChallengeLabel.textContent = "Weekly challenge unavailable offline";
       weeklyClaimButton.hidden = true;
@@ -5958,11 +5960,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   weeklyClaimButton.onclick = async () => {
     weeklyClaimButton.disabled = true;
     try {
-      await scannerWeeklyChallenge(true);
+      const result = await scannerWeeklyChallenge(true);
+      if (result.need_space) weeklyChallengeLabel.textContent = "Use some energy first (47 or fewer) to claim all 3 charges.";
       await refreshScannerEnergy();
       await refreshWeeklyScannerChallenge();
     } catch { weeklyChallengeLabel.textContent = "Could not claim energy. Please try again."; }
-    finally { weeklyClaimButton.disabled = false; }
+    finally { if (!weeklyClaimButton.hidden && !weeklyClaimButton.disabled) weeklyClaimButton.disabled = false; }
   };
   void refreshWeeklyScannerChallenge();
   const dailyScanKey = "monsterHunterDailyScans";
