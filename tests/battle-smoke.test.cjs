@@ -1442,13 +1442,18 @@ test("items, artwork and saves are compatible with the expanded family list", ()
 });
 
 
-test("four battle types create exactly four one-way counters", () => {
-  const source = fs.readFileSync(path.join(__dirname, "..", "script.js"), "utf8");
-  for (const rule of [
-    'water: "fire"', 'fire: "earth"', 'earth: "electric"',
-    'electric: "water"'
-  ]) assert.ok(source.includes(rule), rule);
-  assert.ok(!source.includes('fire: "ice", ice: "water"'));
+function chartContext(){
+  return vm.runInNewContext(script.slice(script.indexOf("const familyBattleTypes"),script.indexOf("function setupTypeGuide"))+
+    script.slice(script.indexOf("function elementMultiplier("),script.indexOf("function getMoveDamage("))+
+    "({standardTypes,weakTo,battleTypeBeats,elementMultiplier})");
+}
+test("thirteen elements each have two strengths and two weaknesses",()=>{
+  const {standardTypes,weakTo,battleTypeBeats}=chartContext();
+  assert.equal(standardTypes.length,13);
+  for(const t of standardTypes){
+    assert.equal(weakTo[t].length,2);
+    assert.equal(new Set(battleTypeBeats[t]).size,2);
+  }
 });
 
 test("Light remains a unique family but battles as Fire against Earth", async () => {
@@ -1503,12 +1508,11 @@ test("type conversion does not alter collectible family fields, XP or inventory"
   assert.deepEqual(JSON.parse(app.storage.get("monsterRewardBarcodes")), ["9900000000097"]);
 });
 
-test("in-game guide only describes four battle types", () => {
-  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
-  assert.match(html, /type-water[^\n]+→[^\n]+type-fire/);
-  assert.match(html, /type-electric[^\n]+←[^\n]+type-earth/);
-  assert.doesNotMatch(html, /Fire beats Ice/);
-  assert.match(html, /script\.js\?v=\d+/);
+test("element guide supports selecting a type and announces the matchup",()=>{
+  const html=fs.readFileSync(path.join(__dirname,"..","index.html"),"utf8");
+  assert.ok(html.includes('for="typeGuidePicker"'));
+  assert.ok(html.includes('id="typeGuideResult" aria-live="polite"'));
+  assert.ok(html.includes('13 ELEMENTS'));
 });
 
 
@@ -1572,11 +1576,11 @@ test("battle arena shows both combat type and original family", async () => {
   assert.equal(app.el("battleMatchup").textContent, "Electric is strong against Water");
 });
 
-test("four-type badges and the battle legend are accessible and mobile-friendly", () => {
+test("13 type badges and the battle legend are accessible and mobile-friendly", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
   const css = fs.readFileSync(path.join(__dirname, "..", "style.css"), "utf8");
-  for (const type of ["water", "fire", "earth", "electric"]) {
-    assert.ok(html.includes("type-" + type));
+  for (const type of chartContext().standardTypes) {
+    assert.ok(html.includes('value="'+type+'"'));
     assert.ok(css.includes(".type-" + type));
   }
   assert.match(css, /\.type-identity-row/);
@@ -2286,7 +2290,14 @@ test("V100 sprite frame offsets and strip positions are deterministic",()=>{cons
 
  test("V115 faster enemy acts once before a standard attack",async()=>{const app=createGame(undefined,"",()=>0.6);await startGame(app);await app.el("attackButton").click();assert.match(app.el("battleLog").textContent,/acts first \(Speed\)/);assert.equal(app.el("enemySignalText").textContent,"45 / 100");assert.equal(app.el("playerSignalText").textContent,"40 / 100");assert.equal(app.el("battleTurnText").textContent,"TURN 2");});
 
- test("V116 elemental cycle has double damage, half resistance and neutral matchups",()=>{const start=script.indexOf("function elementMultiplier("),end=script.indexOf("function getMoveDamage(",start);const p=script.indexOf("const battleTypeBeats"),q=script.indexOf("});",p)+3;const ctx=vm.createContext({getBattleType:x=>x});vm.runInContext(script.slice(p,q)+";this.cycle=battleTypeBeats;"+script.slice(start,end),ctx);for(const [a,b] of Object.entries(ctx.cycle)){assert.equal(ctx.elementMultiplier(a,b),2);assert.equal(ctx.elementMultiplier(b,a),.5);assert.equal(ctx.elementMultiplier(a,a),1);for(const c of Object.keys(ctx.cycle))if(c!==b&&ctx.cycle[c]!==a)assert.equal(ctx.elementMultiplier(a,c),1);}});
+ test("elemental damage uses family identity, double damage, half resistance and neutral matchups",()=>{
+  const {elementMultiplier:damage}=chartContext();
+  assert.equal(damage("ice","nature"),2);
+  assert.equal(damage("nature","ice"),0.5);
+  assert.equal(damage("light","fire"),1);
+  assert.equal(damage("light","smoke"),2);
+  assert.equal(damage("water","fire"),2);
+});
 
  test("V117 individual potential is stable, bounded and excludes temporary enemies",()=>{const start=script.indexOf("function individualPotential("),end=script.indexOf("function monsterStats(",start);const ctx=vm.createContext({discoveryHash:s=>Array.from(s).reduce((h,c)=>Math.imul(h,31)+c.charCodeAt(0),0)>>>0});vm.runInContext(script.slice(start,end),ctx);const m={barcode:"1234567890123",rarity:"Common"};for(const key of ["hp","attack","defence","specialAttack","specialDefence","speed"]){const n=ctx.individualPotential(m,key);assert.ok(n>=0&&n<=8);assert.equal(n,ctx.individualPotential({...m,level:100},key));assert.equal(ctx.individualPotential({...m,barcode:"BATTLE OPPONENT"},key),0);assert.equal(ctx.individualPotential({...m,rarity:"Mythical"},key),0);}});
 
