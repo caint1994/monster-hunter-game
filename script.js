@@ -3048,29 +3048,30 @@ document.addEventListener("DOMContentLoaded", async () => {
     Frosthorn: 3, Glacierfang: 4, Frosttitan: 5
   };
 
+  // Artwork reset (December 2026): presentation only. All existing monster
+  // names, types, levels, battle stats, saves and progression remain untouched.
+  // No legacy image URL or motion renderer is loaded by this component.
   function createArtwork(monster, large = false, battle = false) {
-    const art = createStaticArtwork(monster, large, battle);
-    // Emberfang's rig is opt-in and swaps in only after all PNG layers load.
-    // Every other form retains the current motion engine, including iOS fallbacks.
-    // Emberfang's layered rig is opt-in. The original artwork stays visible
-    // until all 17 pieces load and the calibrated rig can render.
-    // Other forms use the pre-existing motion engine unchanged.
-    if (monster.name === "Emberfang" && window.EmberfangRig) {
-      // Never register this artwork with the legacy motion engine as well.
-      // Its canvas/native state can override the independently animated layers.
-      try { window.EmberfangRig.mount(art); } catch { /* Keep original art. */ }
-      return art;
-    }
-    // Animation is presentation only: the original artwork stays available if
-    // motion is disabled, the image cannot load, or Canvas is unsupported.
-    try {
-      window.ScanbornMotion?.mount(art, {
-        name: monster.name, familyId: monster.familyId, level: monster.level,
-        large, battle
-      });
-    } catch {
-      // A visual failure must never block scanning, battling or saved progress.
-    }
+    const art = document.createElement("div");
+    art.className = "creature-artwork scanborn-art-placeholder type-" + getBattleType(monster);
+    art.dataset.artworkReset = "true";
+    art.style.display = "flex";
+    art.style.alignItems = "center";
+    art.style.justifyContent = "center";
+    art.style.width = "100%";
+    const tile = document.createElement("div");
+    tile.className = "scanborn-placeholder-tile";
+    const glyph = document.createElement("span");
+    glyph.className = "scanborn-placeholder-symbol";
+    glyph.textContent = "?";
+    glyph.setAttribute("aria-hidden", "true");
+    const name = document.createElement("span");
+    name.className = "scanborn-placeholder-name";
+    name.textContent = monster.name || "Unknown Scanborn";
+    tile.setAttribute("role", "img");
+    tile.setAttribute("aria-label", (monster.name || "Scanborn") + " artwork awaiting redesign");
+    tile.append(glyph, name);
+    art.append(tile);
     return art;
   }
 
@@ -6474,54 +6475,15 @@ function updateBattleSignals() {
 // Visual-only effects. HP, damage, XP, turns and enemy decisions remain synchronous.
 const battleAnimations=new WeakMap();
 function animateBattleNode(node,frames,options,key){
-  if(!node||typeof node.animate!=="function"||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
-  let map=battleAnimations.get(node);if(!map){map=new Map();battleAnimations.set(node,map);}
-  map.get(key)?.cancel();
-  const animation=node.animate(frames,options);map.set(key,animation);
-  animation.onfinish=()=>{if(map.get(key)===animation)map.delete(key);};
+  // Artwork reset: no attack lunges or sprite movement.
+  return;
 }
+
 function battleEffect(side, amount, kind = "hit", typed=false) {
-  const container=side==="player"?playerBattleMonster:enemyBattleMonster;
+  // Retain audible combat feedback; combat math and text logs run elsewhere.
   const attacker=side==="player"?enemyBattleMonster:playerBattleMonster;
-  if(!container)return;
-  const art=container.querySelector(".creature-artwork");
-  const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const type=typed?attacker?.dataset.element:"neutral";
   playGameSound(kind==="hit"?(typed&&type?type:"hit"):kind);
-  if(kind==="hit"){
-    const actor = attacker?.querySelector(".creature-artwork");
-    let animated = false;
-    try {
-      // When either participant is a layered rig, each side must animate using
-      // its own renderer; a successful legacy exchange would skip the new rig.
-      if (!window.EmberfangRig?.active(actor) && !window.EmberfangRig?.active(art))
-        animated = window.ScanbornMotion?.exchange(actor, art, {state:typed?"special":"attack", amount}) === true;
-    }
-    catch { /* Keep the existing static-art effects as a fallback. */ }
-    if (!animated) {
-      playCreatureState(attacker,typed?"special":"attack");
-      playCreatureState(container,"hit");
-      // The rig has its own lunge/recoil. Don't apply another wrapper transform.
-      const rigged=window.EmberfangRig?.active(actor)||window.EmberfangRig?.active(art);
-      const direction=side==="enemy"?1:-1;
-      if(!window.EmberfangRig?.active(actor))animateBattleNode(actor,[{transform:"translate(0,0) scale(1)"},{transform:"translate("+(-direction*5)+"px,3px) scale(.96,1.02)",offset:.18},{transform:"translate("+(direction*22)+"px,-7px) scale(1.09,1.04) rotate("+direction*3+"deg)",offset:.43},{transform:"translate(0,0) scale(1)"}],{duration:420,easing:"ease-in-out"},"lunge");
-      if(!window.EmberfangRig?.active(art))animateBattleNode(art?.firstElementChild,[{translate:"0 0"},{translate:(direction*7)+"px -2px",offset:.25},{translate:(-direction*3)+"px 1px",offset:.55},{translate:"0 0"}],{duration:350,easing:"ease-out"},"impact");
-    }
-  } else {
-    playCreatureState(container, kind === "guard" ? "guard" : kind === "heal" ? "heal" : "hit");
-  }
-  const effect=document.createElement("span");
-  effect.className="arena-fx arena-fx-"+kind+" arena-fx-"+(type||"neutral");
-  effect.setAttribute("aria-hidden","true");
-  if(!reduced){
-    const symbols=kind==="guard"?["◇","◇","◇"]:kind==="heal"?["+","+","+"]:({fire:["✦","✧","✦"],water:["●","◌","●"],earth:["◆","◇","◆"],electric:["ϟ","✦","ϟ"]}[type]||["✦","✧","✦"]);
-    symbols.forEach((symbol,i)=>{const p=document.createElement("i");p.textContent=symbol;p.style.setProperty("--dx",[-35,0,35][i]+"px");p.style.setProperty("--dy",[-22,-55,-28][i]+"px");effect.append(p);});
-    container.append(effect);setTimeout(()=>effect.remove(),650);
-  }
-  const number=document.createElement("span");
-  number.className="battle-floating-number "+(kind==="heal"?"heal":kind==="guard"?"guard":"damage");
-  number.textContent=kind==="guard"?"GUARD":kind==="heal"?"+"+amount:"-"+amount;
-  number.setAttribute("aria-hidden","true");container.append(number);setTimeout(()=>number.remove(),850);
 }
 
 function celebrationArt() {
@@ -6680,37 +6642,11 @@ function mountCreatureAnimation(container,monster,art){
   playCreatureState(container,"idle");
 }
 function playCreatureState(container,state){
-  const art=container?.querySelector(".creature-artwork");
-  try { if (art && window.EmberfangRig?.play(art,state)) return; }
-  catch { /* Other animation systems remain available. */ }
-  if (typeof window !== "undefined" && window.ScanbornMotion) {
-    try { if (art && window.ScanbornMotion.play(art,state)) return; }
-    catch { /* Optional animation never changes combat state. */ }
-  }
-  try{if(playNativeCreatureState(art,state))return;}catch{ /* Preserve native artwork if motion is unavailable. */ }
-  const p=creaturePlayers.get(container);if(!p)return;
-  const token=++p.token;
-  const reset=()=>{p.animation?.cancel();p.animation=null;p.sprite.remove();p.art.classList.remove("has-frame-strip");};
-  const clip=p.asset[state];
-  if(!clip){reset();return;}
-  const columns=clip.columns||clip.frames,rows=clip.rows||1;
-  if(!Number.isInteger(clip.frames)||clip.frames<2||clip.frames>32||!Number.isInteger(columns)||columns<1||!Number.isInteger(rows)||rows<1||columns*rows<clip.frames||!Number.isFinite(clip.fps)||clip.fps<=0||clip.fps>30){reset();return;}
-  const probe=new Image();
-  probe.onload=()=>{
-    if(creaturePlayers.get(container)!==p||p.token!==token||!p.art.isConnected||typeof p.sprite.animate!=="function")return;
-    p.animation?.cancel();
-    p.sprite.style.backgroundImage='url("'+clip.src+'")';
-    p.sprite.style.backgroundSize=(columns*100)+"% "+(rows*100)+"%";
-    p.sprite.style.aspectRatio=(probe.naturalWidth/columns)+"/"+(probe.naturalHeight/rows);
-    if(!p.sprite.isConnected)p.art.append(p.sprite);
-    p.art.classList.add("has-frame-strip");
-    p.animation=p.sprite.animate(spriteFrames(clip.frames,columns,rows),{duration:1000*clip.frames/clip.fps,iterations:state==="idle"?Infinity:1,easing:"steps(1,end)"});
-    p.animation.onfinish=()=>{if(creaturePlayers.get(container)===p&&p.token===token&&state!=="idle")playCreatureState(container,"idle");};
-    pauseCreatureAnimations();
-  };
-  probe.onerror=()=>{if(creaturePlayers.get(container)===p&&p.token===token)reset();};
-  probe.src=clip.src;
+  // Artwork reset: creature poses are intentionally static until the new art
+  // direction and animation rig are approved.
+  return;
 }
+
 function pauseCreatureAnimations(){
   const hidden=document.hidden||document.getElementById("battleSection").style.display==="none";
   for(const container of [playerBattleMonster,enemyBattleMonster]){
