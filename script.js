@@ -41,7 +41,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           return;
         }
         const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-        const {connectCloud} = await import("./cloud-save.mjs?v=138.1.7");
+        const {connectCloud} = await import("./cloud-save.mjs?v=138.1.10");
         const {client} = connectCloud(createClient);
         const session = await readAccountSession(client);
         const destination = session.status === "signed_in" && canResumeAccount(localStorage, session.user.id)
@@ -81,11 +81,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   let registerAccountScan = null;
   let readScannerEnergy = null;
   let scannerWeeklyChallenge = null;
+  let verifiedBattleWeeklyProgress = null;
   let scheduleAccountSave = null;
   if ((!testMode || developerTestRequested) && !guestMode && launchParams.get("account") === "1") {
     try {
       const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-      const {connectCloud, SAVE_KEYS} = await import("./cloud-save.mjs?v=138.1.7");
+      const {connectCloud, SAVE_KEYS} = await import("./cloud-save.mjs?v=138.1.10");
       const {readAccountSession, rememberAccount, forgetAccount} = await import("./account-session.mjs?v=137.8.37");
       const {accountStorage, seedAccount} = await import("./account-storage.mjs?v=137.8.8");
       const {autosave, openAccountSave} = await import("./cloud-autosave.mjs?v=137.8.37");
@@ -158,6 +159,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       registerAccountScan = (barcode, requestId) => transport.registerDailyScan(userId, barcode, requestId);
       readScannerEnergy = () => transport.scannerEnergy(userId);
       scannerWeeklyChallenge = (claim) => transport.scannerWeeklyChallenge(userId, claim);
+      verifiedBattleWeeklyProgress = () => transport.verifiedBattleWeeklyProgress(userId);
       document.dispatchEvent(new Event("scanborn-scanner-account-ready"));
       const panel = document.getElementById("accountSync");
       const banner = document.getElementById("accountSyncStatus");
@@ -5949,6 +5951,18 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") void refreshScannerEnergy();
   });
+  const verifiedBattleProgressBox = document.createElement("div");
+  verifiedBattleProgressBox.style.cssText = "padding:8px 12px;margin:6px 0;border:1px solid #667;border-radius:10px;text-align:center";
+  verifiedBattleProgressBox.textContent = "Battle Energy challenges: verification coming soon";
+  scannerSection.insertBefore(verifiedBattleProgressBox,document.getElementById("scannerActivity"));
+  async function refreshVerifiedBattleProgress() {
+    if (!verifiedBattleWeeklyProgress) return;
+    try {
+      const result = await verifiedBattleWeeklyProgress();
+      verifiedBattleProgressBox.textContent = "Battle Energy challenges (not yet claimable): " +
+        "Standard " + result.standard_wins + "/10 • Rival " + result.rival_wins + "/5";
+    } catch { verifiedBattleProgressBox.textContent = "Battle Energy challenges: progress unavailable"; }
+  }
   const weeklyChallengeBox = document.createElement("div");
   weeklyChallengeBox.style.cssText = "padding:8px 12px;margin:6px 0;border:1px solid #667;border-radius:10px;text-align:center";
   const weeklyChallengeLabel = document.createElement("span");
@@ -5996,6 +6010,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.addEventListener("scanborn-scanner-account-ready", () => {
     void refreshScannerEnergy();
     void refreshWeeklyScannerChallenge();
+    void refreshVerifiedBattleProgress();
   });
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") void refreshWeeklyScannerChallenge();
