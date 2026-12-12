@@ -3052,6 +3052,27 @@ document.addEventListener("DOMContentLoaded", async () => {
     art.style.alignItems = "center";
     art.style.justifyContent = "center";
     art.style.width = "100%";
+    // Approved artwork is served as an immutable asset. Until that exact
+    // source PNG is uploaded, retain a safe text placeholder (no wrong art).
+    if(monster.name==="Emberfang"){
+      const image=document.createElement("img");
+      image.src="artwork/emberfang-approved.png";
+      image.alt="Emberfang — fiery bat";
+      image.loading=large?"eager":"lazy";
+      image.decoding="async";
+      image.style.display="block";
+      image.style.width="100%";
+      image.style.maxWidth=large?"260px":"140px";
+      image.style.height="auto";
+      image.style.objectFit="contain";
+      image.style.animation="none";
+      image.onerror=()=>{ image.remove(); art.append(tile); };
+      const tile=document.createElement("div");
+      tile.className="scanborn-placeholder-tile";
+      tile.textContent="Emberfang";
+      art.append(image);
+      return art;
+    }
     const tile = document.createElement("div");
     tile.className = "scanborn-placeholder-tile";
     const glyph = document.createElement("span");
