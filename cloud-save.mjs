@@ -160,6 +160,12 @@ export function cloudTransport(client, bindToken) {
       if (error) throw error;
       return data;
     },
+    async verifiedBattleWeeklyProgress(userId) {
+      const request = await verify(userId);
+      const {data, error} = await request.rpc("verified_battle_weekly_progress");
+      if (error) throw error;
+      return data;
+    },
     async scannerWeeklyChallenge(userId, claim = false) {
       const request = await verify(userId);
       const {data, error} = await request.rpc("scanner_weekly_challenge", {p_claim: claim});
