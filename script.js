@@ -6484,6 +6484,15 @@ function battleEffect(side, amount, kind = "hit", typed=false) {
   const attacker=side==="player"?enemyBattleMonster:playerBattleMonster;
   const type=typed?attacker?.dataset.element:"neutral";
   playGameSound(kind==="hit"?(typed&&type?type:"hit"):kind);
+  // Damage and GUARD/HEAL labels are gameplay feedback, not creature artwork.
+  // Preserve these while retiring sprite animations.
+  if(!container)return;
+  const number=document.createElement("span");
+  number.className="battle-floating-number "+(kind==="heal"?"heal":kind==="guard"?"guard":"damage");
+  number.textContent=kind==="guard"?"GUARD":kind==="heal"?"+"+amount:"-"+amount;
+  number.setAttribute("aria-hidden","true");
+  container.append(number);
+  setTimeout(()=>number.remove(),850);
 }
 
 function celebrationArt() {
