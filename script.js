@@ -5969,6 +5969,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     finally { if (!weeklyClaimButton.hidden && !weeklyClaimButton.disabled) weeklyClaimButton.disabled = false; }
   };
   void refreshWeeklyScannerChallenge();
+  // Account initialization can complete before this listener is registered.
+  // Periodic refresh also handles background sign-in and UTC week rollover.
+  setInterval(() => {
+    if (document.visibilityState === "visible") void refreshWeeklyScannerChallenge();
+  }, 60000);
   document.addEventListener("scanborn-scanner-account-ready", () => {
     void refreshScannerEnergy();
     void refreshWeeklyScannerChallenge();
