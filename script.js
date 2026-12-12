@@ -3055,8 +3055,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     // Emberfang's layered rig is opt-in. The original artwork stays visible
     // until all 17 pieces load and the calibrated rig can render.
     // Other forms use the pre-existing motion engine unchanged.
-    if (monster.name === "Emberfang") {
-      try { window.EmberfangRig?.mount(art); } catch { /* Keep original art. */ }
+    if (monster.name === "Emberfang" && window.EmberfangRig) {
+      // Never register this artwork with the legacy motion engine as well.
+      // Its canvas/native state can override the independently animated layers.
+      try { window.EmberfangRig.mount(art); } catch { /* Keep original art. */ }
+      return art;
     }
     // Animation is presentation only: the original artwork stays available if
     // motion is disabled, the image cannot load, or Canvas is unsupported.
