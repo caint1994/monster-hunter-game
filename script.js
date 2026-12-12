@@ -3091,6 +3091,25 @@ document.addEventListener("DOMContentLoaded", async () => {
     art.style.width = "100%";
     // Approved artwork is served as an immutable asset. Until that exact
     // source PNG is uploaded, retain a safe text placeholder (no wrong art).
+    if(monster.name==="Burrowbit"){
+      const image=document.createElement("img");
+      image.src="artwork/burrowbit-approved.png";
+      image.alt="Burrowbit — left-facing moss-green honey badger with brown fur, red eyes and muddy claws";
+      image.loading=large?"eager":"lazy";
+      image.decoding="async";
+      image.style.display="block";
+      image.style.width="100%";
+      image.style.maxWidth=large?"260px":"140px";
+      image.style.height="auto";
+      image.style.objectFit="contain";
+      image.style.animation="none";
+      const tile=document.createElement("div");
+      tile.className="scanborn-placeholder-tile";
+      tile.textContent="Burrowbit";
+      image.onerror=()=>{image.remove();art.append(tile);};
+      art.append(image);
+      return art;
+    }
     if(monster.name==="Elderbloom"){
       const image=document.createElement("img");
       image.src="artwork/Elderbloom-approved.png";
