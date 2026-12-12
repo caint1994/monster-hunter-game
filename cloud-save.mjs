@@ -160,6 +160,26 @@ export function cloudTransport(client, bindToken) {
       if (error) throw error;
       return data;
     },
+    async developerBattleSmokeTest(userId) {
+      const request = await verify(userId);
+      const {data:developer, error:accessError} = await request.rpc("scanborn_gift_access");
+      if (accessError || developer !== true) throw Error("Developer access required");
+      const call = async body => {
+        const {data, error} = await request.functions.invoke("scanborn-battle-verification", {body});
+        if (error) throw error;
+        return data;
+      };
+      const started = await call({action:"start",test_mode:true,battle_type:"standard"});
+      if (started?.status !== "active" || !started.session_id) throw Error("Test battle failed to start");
+      const turn = await call({action:"turn",test_mode:true,session_id:started.session_id,move:"defend",expected_turn:1});
+      if (turn?.turn !== 1 || !Number.isInteger(turn.player_hp)) throw Error("Test battle turn failed");
+      let replayRejected = false;
+      try {
+        await call({action:"turn",test_mode:true,session_id:started.session_id,move:"defend",expected_turn:1});
+      } catch { replayRejected = true; }
+      if (!replayRejected) throw Error("Repeated turn was not rejected");
+      return {passed:true,session_id:started.session_id,first_turn:turn.turn,replay_rejected:true,rewards_active:false};
+    },
     async verifiedBattleWeeklyProgress(userId) {
       const request = await verify(userId);
       const {data, error} = await request.rpc("verified_battle_weekly_progress");
