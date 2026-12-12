@@ -41,7 +41,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           return;
         }
         const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-        const {connectCloud} = await import("./cloud-save.mjs?v=138.1.11");
+        const {connectCloud} = await import("./cloud-save.mjs?v=138.1.12");
         const {client} = connectCloud(createClient);
         const session = await readAccountSession(client);
         const destination = session.status === "signed_in" && canResumeAccount(localStorage, session.user.id)
@@ -139,8 +139,8 @@ document.addEventListener("DOMContentLoaded", async () => {
           battleTestResult.textContent = "Testing secure battle...";
           try {
             const result = await transport.developerBattleSmokeTest(userId);
-            battleTestResult.textContent = result.passed && result.replay_rejected
-              ? "PASS: authenticated turn accepted; repeated turn rejected. No rewards issued."
+            battleTestResult.textContent = result.passed && result.replay_rejected && result.session_cleaned
+              ? "PASS: authenticated turn accepted; replay rejected; test session cleaned. No rewards issued."
               : "FAIL: unexpected test response.";
           } catch (error) {
             battleTestResult.textContent = "TEST FAILED: " + (error?.message || "Request failed");
