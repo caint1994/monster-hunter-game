@@ -7,9 +7,7 @@
   <title>Scanborn</title>
   <meta name="description" content="Discover the unseen. Scan everyday barcodes to find, train and evolve Scanborn.">
   <link rel="stylesheet" href="style.css?v=137.8.59">
-  <link rel="stylesheet" href="creature-motion.css?v=137.8.60">
-  <link rel="stylesheet" href="emberfang-rig.css?v=101">
-<style>
+  <style>
 #inventorySupplyFilters[hidden]{display:none!important}#inventorySupplyFilters button{min-height:44px;flex:1 1 auto}#inventorySupplyFilters button[aria-pressed="true"]{outline:2px solid #22c55e;outline-offset:1px}
 
 #battleTypeLegend { width: min(100%, 220px); margin: 8px auto; padding: 8px; text-align: center; }
@@ -69,6 +67,16 @@
 #homeRewardCentre>summary.has-reward-notification{padding-right:38px}
 #homeRewardCentre>summary .reward-notification-badge{top:9px;right:7px}
 @media(max-width:480px){.reward-notification-badge{top:-4px;right:-4px}}
+</style>
+<style>
+/* Neutral, nonanimated placeholders during the artwork restart. */
+.scanborn-art-placeholder { min-height:88px; isolation:isolate; background:none!important; transform:none!important; animation:none!important; }
+.scanborn-placeholder-tile { box-sizing:border-box; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; width:min(100%,170px); min-height:94px; padding:12px; border:1px dashed #64748b; border-radius:14px; background:#17243a; color:#dbeafe; text-align:center; transform:none!important; animation:none!important; }
+.scanborn-placeholder-symbol { font-size:27px; font-weight:700; line-height:1; color:#93a9c7; }
+.scanborn-placeholder-name { font-size:12px; line-height:1.2; font-weight:650; overflow-wrap:anywhere; }
+.scanborn-art-placeholder *, .scanborn-art-placeholder::before, .scanborn-art-placeholder::after { animation:none!important; transition:none!important; transform:none!important; scale:1!important; translate:none!important; }
+.battle-artwork.scanborn-art-placeholder > * { transform:none!important; }
+.battle-stage-3d .scanborn-art-placeholder::after { display:none!important; }
 </style>
 </head>
 <body>
@@ -734,10 +742,7 @@
   </main>
 
   <script async src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="creature-motion-profiles.js?v=137.8.39"></script>
-<script src="creature-motion.js?v=137.8.60"></script>
-<script src="emberfang-rig.js?v=101"></script>
-<script src="script.js?v=137.8.66"></script>
+<script src="script.js?v=art-reset-1"></script>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
 <p>Two free Arena modes, each with its own ranking. Keep this lobby open while searching or battling.</p>
