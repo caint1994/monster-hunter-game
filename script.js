@@ -809,8 +809,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   };
 
   // Four battle types, with sixteen monster families.
-  // Family IDs, original elements, artwork, evolutions and special abilities
-  // are retained. Only damage affinity uses this derived battle type.
+  // Existing family IDs, elemental advantages and abilities remain unchanged.
   const familyBattleTypes = Object.freeze({
     mythfire:"fire",mythwater:"water",mythearth:"earth",mythelectric:"electric",
     fire: "fire", light: "fire", magma:"fire", smoke:"fire",
@@ -1907,7 +1906,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const tasks=[
       {label:"Discover 5 new barcodes",key:"scans",target:5,reward:40,id:"dailyScan",section:"scannerSection"},
       {label:"Win 3 battles",key:"wins",target:3,reward:50,id:"dailyWin",section:"battleSection"},
-      {label:"Evolve a Scanborn",key:"evolutions",target:1,reward:60,id:"dailyEvolve",section:"collectionSection"}
+      {label:"Discover 1 new barcode",key:"scans",target:1,reward:60,id:"dailyEvolve",section:"scannerSection"}
     ];
     root.replaceChildren();
     const completed=tasks.filter(task=>sameDay&&missionState[task.key]>=task.target);
@@ -2000,10 +1999,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     const tasks=[
       [wp+"scan","Discover 20 new barcodes",weekly.scans,20,100,false],
       [wp+"win","Win 12 battles",weekly.wins,12,120,false],
-      [wp+"evolve","Evolve 3 Scanborn",weekly.evolutions,3,100,false],
+      [wp+"evolve","Discover 25 barcodes",weekly.scans,25,100,false],
       [prefix+"scan","Season: Discover 50 new barcodes",season.scans,50,250,false],
       [prefix+"win","Season: Win 25 battles",season.wins,25,300,false],
-      [prefix+"evolve","Season: Evolve 5 Scanborn",season.evolutions,5,200,false],
+      [prefix+"evolve","Season: Discover 60 barcodes",season.scans,60,200,false],
       [prefix+"badge","Season: Earn completion badge",["scan","win","evolve"].filter(k=>missionState.achievements.includes(prefix+k)).length,3,500,false],
       ["streak3","Maintain a 3-day scan streak",missionState.bestScanStreak||0,3,75,false],
       ["streak7","Maintain a 7-day scan streak",missionState.bestScanStreak||0,7,150,false],
@@ -2012,7 +2011,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       ...[[25,50],[100,150],[250,300],[500,600],[1000,1200]].map(([n,reward])=>["discover"+n,"Discover "+n+" unique barcodes",discoveries,n,reward,false]),
       ["dailyScan","Discover 5 new barcodes",missionState.scans,5,40,true],
       ["dailyWin","Win 3 battles",missionState.wins,3,50,true],
-      ["dailyEvolve","Evolve a Scanborn",missionState.evolutions,1,60,true],
+      ["dailyEvolve","Discover 1 new barcode",missionState.scans,1,60,true],
       ["legend","Own a legendary Scanborn",collection.filter(m=>m.rarity==="Legendary").length,1,100,false],
       ["collector","Collect 100 Scanborn",collection.length,100,300,false],
       ["veteran","Win 25 battles",missionState.lifetimeWins,25,200,false],
@@ -2515,7 +2514,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       select.onchange=()=>{const equipped={...expansion.skins};if(select.value)equipped[m.barcode]=select.value;else delete equipped[m.barcode];if(!saveExpansion({...expansion,skins:equipped}))alert("Unable to save appearance.");renderExpansionInventory();};
       card.append(createArtwork(m),label,select);root.append(card);
     });
-    const summary=document.createElement("p");summary.textContent=skins.length+" cosmetic discoveries owned. Skins apply to matching evolution families.";root.append(summary);
+    const summary=document.createElement("p");summary.textContent=skins.length+" cosmetic discoveries owned. Skins apply to matching elemental groups.";root.append(summary);
     if(!skins.length)emptyMessage("Scan new barcodes to discover cosmetic appearances.");
     else skins.forEach(([c,r])=>{const f=ordinaryFamilies.find(f=>f.id===r.family);if(!f)return;const p=document.createElement("p");p.textContent=variants[r.variant]+" • "+f.forms[0].name+" family"+(collection.some(m=>m.familyId===r.family)?"":" • matching Scanborn not owned");root.append(p);});
     }
@@ -3509,7 +3508,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     details.append(label);
 
     const table = document.createElement("table");
-    table.setAttribute("aria-label", "Side-by-side comparison of Scanborn in the same evolution family");
+    table.setAttribute("aria-label", "Side-by-side comparison of Scanborn in the same elemental group");
     details.append(table);
 
     function renderComparison() {
@@ -4610,8 +4609,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     const prefix="season-"+month+"-", wp="week-"+week+"-";
     const discoveries=uniqueDiscoveryCount();
     const checks=[
-      [wp+"scan",weekly.scans,20],[wp+"win",weekly.wins,12],[wp+"evolve",weekly.evolutions,3],
-      [prefix+"scan",season.scans,50],[prefix+"win",season.wins,25],[prefix+"evolve",season.evolutions,5],
+      [wp+"scan",weekly.scans,20],[wp+"win",weekly.wins,12],[wp+"evolve",weekly.scans,25],
+      [prefix+"scan",season.scans,50],[prefix+"win",season.wins,25],[prefix+"evolve",season.scans,60],
       [prefix+"badge",["scan","win","evolve"].filter(k=>missionState.achievements.includes(prefix+k)).length,3],
       ...[[3,3],[7,7],[14,14],[30,30]].map(([n,target])=>["streak"+n,missionState.bestScanStreak||0,target]),
       ...[25,100,250,500,1000].map(n=>["discover"+n,discoveries,n]),
@@ -4622,7 +4621,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const lifetime=checks.filter(([id,value,target])=>value>=target&&!missionState.achievements.includes(id)).length;
     const daily=dayValid?[
       ["dailyScan",missionState.scans,5],["dailyWin",missionState.wins,3],
-      ["dailyEvolve",missionState.evolutions,1]
+      ["dailyEvolve",missionState.scans,1]
     ].filter(([id,value,target])=>value>=target&&!missionState.claimed.includes(id)).length:0;
     const standard=arenaMilestones.filter(([n])=>n!==250&&n!==350&&n<=standardCleared()&&!arenaMilestoneClaimed(n)).length;
     const rival=rivalMilestones.filter(({number,kind})=>kind!=="title"&&kind!=="outfit"&&number<=rivalCleared()&&!rivalMilestoneClaimed(number)).length;
@@ -5074,9 +5073,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  // Track *forms encountered* rather than counting duplicate barcode monsters.
-  // Existing evolved monsters reveal their earlier stages automatically.
-  // A separate storage key retains sightings even after later evolutions.
+  // Track distinct discovered species; preserve the historical storage key.
   const bestiaryKey = "monsterBestiary";
   const knownForms = new Set(families.flatMap(f => f.forms.map(form => form.name)));
   const renamedForms = Object.freeze({"Shadowmote":"Burrowbit","Duskstalker":"Cragclaw","Nightreaper":"Tremormaw","Ignarling":"Lavabud","Ignarion":"Lavarok","Ignaroth":"Lavathan","Leviapup":"Kraklet","Leviadon":"Krakthul","Leviathor":"Krakenor","Terraseed":"Oakling","Terravine":"Oakent","Terravion":"Oaklord","Raizlet":"Voltclaw","Raizwing":"Sparkraptor","Raizenth":"Thundoraptor"});
@@ -5351,7 +5348,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const roleFilter=document.getElementById("collectionRoleFilter");
     const typeFilter=document.getElementById("collectionTypeFilter")?.value||"all";
     const rarityFilter=document.getElementById("collectionRarityFilter")?.value||"all";
-    const stageFilter=document.getElementById("collectionStageFilter")?.value||"all";
+    const stageFilter="all";
     const sortMode=document.getElementById("collectionSort")?.value||"prestige";
     const activeTab = document.getElementById("activeMonstersButton");
     const reserveTab = document.getElementById("reserveMonstersButton");
@@ -7535,11 +7532,11 @@ if(roleMoveButton) roleMoveButton.addEventListener("click",()=>{
 });
 const collectionRoleFilter=document.getElementById("collectionRoleFilter");
 if(collectionRoleFilter)collectionRoleFilter.addEventListener("change",renderCollection);
-for(const id of ["collectionTypeFilter","collectionRarityFilter","collectionStageFilter"]){
+for(const id of ["collectionTypeFilter","collectionRarityFilter"]){
   document.getElementById(id)?.addEventListener("change",renderCollection);
 }
 document.getElementById("collectionClearFilters")?.addEventListener("click",()=>{
-  for(const id of ["collectionRoleFilter","collectionTypeFilter","collectionRarityFilter","collectionStageFilter"]){
+  for(const id of ["collectionRoleFilter","collectionTypeFilter","collectionRarityFilter"]){
     const select=document.getElementById(id);
     if(select)select.value="all";
   }
