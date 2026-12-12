@@ -174,6 +174,8 @@ export function cloudTransport(client, bindToken) {
       let testError = null;
       let result = null;
       try {
+        const reset = await call({action:"reset_tests",test_mode:true});
+        if (reset?.status !== "tests_reset") throw Error("Unable to clear previous test sessions");
         const started = await call({action:"start",test_mode:true,battle_type:"standard"});
         if (typeof started?.session_id !== "string") throw Error("Test battle failed to start");
         sessionId = started.session_id;
