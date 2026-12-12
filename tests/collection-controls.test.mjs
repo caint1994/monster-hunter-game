@@ -37,14 +37,15 @@ function harness(){
   return {ctx,monsters,storage,filter};
 }
 test("collection filter controls are present and are keyboard-accessible native selects",()=>{
-  for(const id of ["collectionTypeFilter","collectionRarityFilter","collectionStageFilter","collectionRoleFilter","collectionSort"]){
+  for(const id of ["collectionTypeFilter","collectionRarityFilter","collectionRoleFilter","collectionSort"]){
     assert.match(html,new RegExp('<select id="'+id+'"'));
   }
+  assert.doesNotMatch(html,/<select id="collectionStageFilter"/);
   assert.match(html,/id="collectionSearch" type="search"/);
   assert.match(html,/id="collectionClearFilters" type="button"/);
   assert.match(html,/id="collectionPinnedFilter" type="button" aria-pressed="false"/);
 });
-test("element, rarity and evolution filters select the correct members",()=>{
+test("element, rarity and legacy stage helper select the correct members",()=>{
   const h=harness();
   assert.deepEqual(h.filter({type:"fire"}),["100"]);
   assert.deepEqual(h.filter({rarity:"Legendary"}),["300"]);
