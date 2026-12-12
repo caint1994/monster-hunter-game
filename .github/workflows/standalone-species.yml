@@ -1,0 +1,15 @@
+name: Standalone species regression checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  species:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify standalone species, mythical migration and saved identities
+        run: node --test tests/standalone-species.test.mjs
