@@ -3083,6 +3083,25 @@ document.addEventListener("DOMContentLoaded", async () => {
     art.style.width = "100%";
     // Approved artwork is served as an immutable asset. Until that exact
     // source PNG is uploaded, retain a safe text placeholder (no wrong art).
+    if(monster.name==="Mossback"){
+      const image=document.createElement("img");
+      image.src="artwork/mossback-approved.png";
+      image.alt="Mossback — left-facing moss-covered tortoise with seedlings, woodland growth and glowing green runes";
+      image.loading=large?"eager":"lazy";
+      image.decoding="async";
+      image.style.display="block";
+      image.style.width="100%";
+      image.style.maxWidth=large?"260px":"140px";
+      image.style.height="auto";
+      image.style.objectFit="contain";
+      image.style.animation="none";
+      const tile=document.createElement("div");
+      tile.className="scanborn-placeholder-tile";
+      tile.textContent="Mossback";
+      image.onerror=()=>{image.remove();art.append(tile);};
+      art.append(image);
+      return art;
+    }
     if(monster.name==="Thundermaw"){
       const image=document.createElement("img");
       image.src="artwork/thundermaw-approved.png";
