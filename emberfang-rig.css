@@ -63,3 +63,19 @@
 .ef-rig[data-state="guard"] .ef-character{animation:ef-hit .46s ease-in-out}
 .ef-rig[data-state="heal"] .ef-character{animation:ef-victory .52s ease-in-out}
 @media(prefers-reduced-motion:reduce){.ef-rig *, .ef-rig{animation:none!important;transition:none!important}}
+
+/* V100 facial registration QA: head.png already paints the left eye and smile.
+   Those overlays caused a doubled eye and disconnected mouth on iPhone.
+   The missing right eye is one deliberate overlay, calibrated to the base head.
+   Keep alternate expressions hidden until their clean base-face masks exist. */
+.ef-rig .ef-eye-l,
+.ef-rig .ef-blink,
+.ef-rig .ef-mouth { display:none!important; }
+.ef-rig .ef-eye-r {
+  left:57%;
+  top:36.5%;
+  width:24%;
+  height:33%;
+}
+.ef-rig[data-state="hit"] .ef-eye-r,
+.ef-rig[data-state="defeat"] .ef-eye-r { opacity:1; }
