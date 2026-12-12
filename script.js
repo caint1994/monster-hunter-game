@@ -3091,6 +3091,25 @@ document.addEventListener("DOMContentLoaded", async () => {
     art.style.width = "100%";
     // Approved artwork is served as an immutable asset. Until that exact
     // source PNG is uploaded, retain a safe text placeholder (no wrong art).
+    if(monster.name==="Cragclaw"){
+      const image=document.createElement("img");
+      image.src="artwork/cragclaw-approved.png";
+      image.alt="Cragclaw — left-facing striped lynx-like burrow predator with stone-reinforced claws";
+      image.loading=large?"eager":"lazy";
+      image.decoding="async";
+      image.style.display="block";
+      image.style.width="100%";
+      image.style.maxWidth=large?"260px":"140px";
+      image.style.height="auto";
+      image.style.objectFit="contain";
+      image.style.animation="none";
+      const tile=document.createElement("div");
+      tile.className="scanborn-placeholder-tile";
+      tile.textContent="Cragclaw";
+      image.onerror=()=>{image.remove();art.append(tile);};
+      art.append(image);
+      return art;
+    }
     if(monster.name==="Burrowbit"){
       const image=document.createElement("img");
       image.src="artwork/burrowbit-approved.png";
