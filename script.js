@@ -3054,6 +3054,25 @@ document.addEventListener("DOMContentLoaded", async () => {
     art.style.width = "100%";
     // Approved artwork is served as an immutable asset. Until that exact
     // source PNG is uploaded, retain a safe text placeholder (no wrong art).
+    if(monster.name==="Tideclaw"){
+      const image=document.createElement("img");
+      image.src="artwork/tideclaw-approved.png";
+      image.alt="Tideclaw — left-facing turquoise aquatic clawed predator";
+      image.loading=large?"eager":"lazy";
+      image.decoding="async";
+      image.style.display="block";
+      image.style.width="100%";
+      image.style.maxWidth=large?"260px":"140px";
+      image.style.height="auto";
+      image.style.objectFit="contain";
+      image.style.animation="none";
+      const tile=document.createElement("div");
+      tile.className="scanborn-placeholder-tile";
+      tile.textContent="Tideclaw";
+      image.onerror=()=>{image.remove();art.append(tile);};
+      art.append(image);
+      return art;
+    }
     if(monster.name==="Infernodrake"){
       const image=document.createElement("img");
       image.src="artwork/infernodrake-approved.png";
