@@ -1,96 +1,27 @@
-/* Independent Emberfang layers; image failures fall back to original artwork. */
-.creature-artwork.emberfang-rig-ready{position:relative;isolation:isolate;animation:none!important;overflow:visible}
-.creature-artwork.emberfang-rig-ready > :not(.ef-rig){visibility:hidden!important;animation:none!important}
-.creature-artwork > .ef-rig{position:relative;width:100%;max-width:260px;aspect-ratio:480/320;isolation:isolate;flex:none;contain:layout style;--face:1}
-.ef-rig[data-facing="right"]{--face:-1}
-.ef-rig .ef-character{position:absolute;inset:0;transform:scaleX(var(--face));transform-origin:50% 75%}
-.ef-rig img{position:absolute;display:block;user-select:none;pointer-events:none;max-width:none!important;max-height:none!important;width:100%;height:100%;object-fit:fill}
-.ef-rig .ef-part{position:absolute;transform-origin:50% 80%;will-change:transform}
-.ef-rig .ef-body{left:29%;top:46%;width:43%;height:30%;z-index:5;animation:ef-breathe 2.65s ease-in-out infinite}
-.ef-rig .ef-back-l{left:54%;top:62%;width:18%;height:26%;z-index:4;animation:ef-leg 3s ease-in-out infinite alternate}
-.ef-rig .ef-back-r{left:66%;top:64%;width:15%;height:25%;z-index:6;animation:ef-leg 3.3s ease-in-out infinite alternate-reverse}
-.ef-rig .ef-front-l{left:29%;top:63%;width:15%;height:27%;z-index:7;animation:ef-leg 3.2s ease-in-out infinite alternate}
-.ef-rig .ef-front-r{left:43%;top:64%;width:15%;height:27%;z-index:9;animation:ef-leg 3.4s ease-in-out infinite alternate-reverse}
-.ef-rig .ef-tail{left:65%;top:43%;width:28%;height:34%;z-index:3;transform-origin:12% 80%;animation:ef-tail 2s ease-in-out infinite}
-.ef-rig .ef-tail-flame{left:80%;top:30%;width:17%;height:30%;z-index:4;transform-origin:40% 90%;animation:ef-flame .68s ease-in-out infinite alternate}
-.ef-rig .ef-head-group{position:absolute;left:15%;top:17%;width:48%;height:53%;z-index:10;transform-origin:70% 83%;animation:ef-head 3.1s ease-in-out infinite}
-.ef-rig .ef-head{inset:18% 0 0;width:100%;height:80%;z-index:2}
-.ef-rig .ef-head-flame{left:11%;top:-9%;width:91%;height:62%;z-index:1;transform-origin:37% 95%;animation:ef-flame .55s ease-in-out infinite alternate-reverse}
-.ef-rig .ef-eye{width:19%;height:26%;z-index:4;top:37%}
-.ef-rig .ef-eye-l{left:6%}.ef-rig .ef-eye-r{left:59%}
-.ef-rig .ef-blink{width:20%;height:15%;z-index:5;top:43%;opacity:0;animation:ef-blink 4.4s linear infinite}
-.ef-rig .ef-blink-l{left:6%}.ef-rig .ef-blink-r{left:59%;animation-delay:.06s}
-.ef-rig .ef-mouth{left:31%;top:62%;width:40%;height:21%;z-index:6}
-.ef-rig .ef-mouth-open{opacity:0}
-.ef-rig .ef-effect{position:absolute;z-index:15;opacity:0;pointer-events:none}
-.ef-rig .ef-slash{left:45%;top:12%;width:46%;height:38%}
-.ef-rig .ef-fireball{left:55%;top:18%;width:41%;height:36%}
-.ef-rig .ef-shadow{position:absolute;left:25%;top:87%;width:60%;height:6%;border-radius:50%;background:radial-gradient(ellipse,rgba(255,89,5,.33),transparent 70%);z-index:1}
-@keyframes ef-breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.04,1.075) translateY(-2%)}}
-@keyframes ef-head{0%,100%{transform:rotate(-1deg)}35%{transform:rotate(2deg) translateY(-1.5%)}73%{transform:rotate(-2deg)}}
-@keyframes ef-tail{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(10deg)}}
-@keyframes ef-flame{from{transform:scale(.94,1.01) skewX(-3deg);filter:brightness(.96)}to{transform:scale(1.05,1.12) skewX(3deg);filter:brightness(1.22)}}
-@keyframes ef-leg{from{transform:rotate(-1deg)}to{transform:rotate(2deg)}}
-@keyframes ef-blink{0%,43%,46%,88%,91%,100%{opacity:0}44%,45%,89%,90%{opacity:1}}
-.ef-rig[data-state="attack"] .ef-character{animation:ef-attack .58s ease-in-out both}
-.ef-rig[data-state="attack"] .ef-head-group{animation:ef-attack-head .58s ease-in-out both}
-.ef-rig[data-state="attack"] .ef-front-l,.ef-rig[data-state="attack"] .ef-front-r{animation:ef-paws .58s ease-in-out both}
-.ef-rig[data-state="attack"] .ef-slash{animation:ef-effect .58s ease-out both}
-.ef-rig[data-state="special"] .ef-character{animation:ef-special .88s ease-in-out both}
-.ef-rig[data-state="special"] .ef-head-group{animation:ef-special-head .88s ease-in-out both}
-.ef-rig[data-state="special"] .ef-fireball{animation:ef-fireball .88s ease-out both}
-.ef-rig[data-state="attack"] .ef-mouth-open,.ef-rig[data-state="special"] .ef-mouth-open,.ef-rig[data-state="victory"] .ef-mouth-open{opacity:1}
-.ef-rig[data-state="attack"] .ef-mouth-closed,.ef-rig[data-state="special"] .ef-mouth-closed,.ef-rig[data-state="victory"] .ef-mouth-closed{opacity:0}
-.ef-rig[data-state="hit"] .ef-character{animation:ef-hit .42s ease-out both}
-.ef-rig[data-state="hit"] .ef-blink{animation:none;opacity:1}
-.ef-rig[data-state="hit"] .ef-eye{opacity:0}
-.ef-rig[data-state="victory"] .ef-character{animation:ef-victory .85s ease-out both}
-.ef-rig[data-state="victory"] .ef-front-l{animation:ef-cheer .85s ease-out both}
-.ef-rig[data-state="defeat"] .ef-character{animation:ef-defeat .65s ease-in forwards;filter:brightness(.72)}
-.ef-rig[data-state="defeat"] .ef-eye{opacity:0}.ef-rig[data-state="defeat"] .ef-blink{animation:none;opacity:1}
-.ef-rig[data-state="defeat"] .ef-head-flame,.ef-rig[data-state="defeat"] .ef-tail-flame{animation:none;opacity:.45;transform:scale(.75)}
-@keyframes ef-attack{0%,100%{transform:scaleX(var(--face))}25%{transform:scaleX(var(--face)) translateX(-4%) scale(.96,1.04)}65%{transform:scaleX(var(--face)) translateX(11%) translateY(-4%) rotate(-5deg)}}
-@keyframes ef-attack-head{0%,100%{transform:rotate(0)}38%{transform:rotate(-11deg)}68%{transform:rotate(12deg)}}
-@keyframes ef-paws{0%,100%{transform:rotate(0)}55%{transform:rotate(-24deg) translateY(-8%)}}
-@keyframes ef-special{0%,100%{transform:scaleX(var(--face))}30%{transform:scaleX(var(--face)) scale(.95,1.08) translateY(4%)}70%{transform:scaleX(var(--face)) scale(1.07,.96) translateY(-4%)}}
-@keyframes ef-special-head{0%,100%{transform:rotate(0)}40%{transform:rotate(-12deg)}68%{transform:rotate(13deg)}}
-@keyframes ef-effect{0%,35%{opacity:0;transform:scale(.4) rotate(-20deg)}57%{opacity:1;transform:scale(1.05)}100%{opacity:0;transform:translateX(42%) scale(1.1)}}
-@keyframes ef-fireball{0%,40%{opacity:0;transform:translateX(-50%) scale(.1)}65%{opacity:1;transform:scale(.8)}100%{opacity:0;transform:translateX(85%) scale(1.3)}}
-@keyframes ef-hit{0%,100%{transform:scaleX(var(--face))}33%{transform:scaleX(var(--face)) translateX(-8%) rotate(7deg) scale(.92)}66%{transform:scaleX(var(--face)) translateX(2%) rotate(-3deg)}}
-@keyframes ef-victory{0%,100%{transform:scaleX(var(--face))}35%{transform:scaleX(var(--face)) translateY(-13%) rotate(-6deg)}65%{transform:scaleX(var(--face)) translateY(-4%) rotate(4deg)}}
-@keyframes ef-cheer{0%,100%{transform:rotate(0)}40%{transform:rotate(-43deg) translateY(-9%)}}
-@keyframes ef-defeat{from{transform:scaleX(var(--face))}to{transform:scaleX(var(--face)) translateY(8%) scale(1.04,.73) rotate(-8deg)}}
-.ef-rig[data-state="guard"] .ef-character{animation:ef-hit .46s ease-in-out}
-.ef-rig[data-state="heal"] .ef-character{animation:ef-victory .52s ease-in-out}
-@media(prefers-reduced-motion:reduce){.ef-rig *, .ef-rig{animation:none!important;transition:none!important}}
-
-/* V100 facial registration QA: head.png already paints the left eye and smile.
-   Those overlays caused a doubled eye and disconnected mouth on iPhone.
-   The missing right eye is one deliberate overlay, calibrated to the base head.
-   Keep alternate expressions hidden until their clean base-face masks exist. */
-.ef-rig .ef-eye-l,
-.ef-rig .ef-blink,
-.ef-rig .ef-mouth { display:none!important; }
-.ef-rig .ef-eye-r {
-  left:57%;
-  top:36.5%;
-  width:24%;
-  height:33%;
+/* V101: keep Emberfang's original painted portrait intact. The former
+   seventeen-piece rig is intentionally unused until its artwork is rebuilt
+   from the SAME reference portrait with verified transparent masks. */
+.creature-artwork.emberfang-portrait-ready{
+ position:relative;isolation:isolate;
 }
-.ef-rig[data-state="hit"] .ef-eye-r,
-.ef-rig[data-state="defeat"] .ef-eye-r { opacity:1; }
-
-/* V100: do not let the old battle-facing and 3D breathing selectors override
-   the layer rig. Facing is applied once on .ef-character by the rig itself. */
-.battle-artwork.emberfang-rig-ready > .ef-rig,
-.battle-artwork.emberfang-rig-ready[data-pose="left"] > .ef-rig,
-.battle-artwork.emberfang-rig-ready[data-pose="front"] > .ef-rig {
-  transform:none!important;
-  animation:none!important;
+.creature-artwork.emberfang-portrait-ready > img{
+ display:block;max-height:260px;object-fit:contain;
+ transform-origin:50% 78%;
+ animation:ember-portrait-idle 2.7s ease-in-out infinite;
+ will-change:transform;
 }
-#playerBattleMonster .creature-artwork.emberfang-rig-ready,
-#enemyBattleMonster .creature-artwork.emberfang-rig-ready {
-  animation:none!important;
-  translate:none!important;
-}
-.creature-artwork.emberfang-rig-ready .ef-character { animation-duration:inherit; }
+.creature-artwork.emberfang-portrait-ready[data-emberfang-state="attack"] > img{animation:ember-portrait-attack .58s ease-in-out both}
+.creature-artwork.emberfang-portrait-ready[data-emberfang-state="special"] > img{animation:ember-portrait-special .88s ease-in-out both}
+.creature-artwork.emberfang-portrait-ready[data-emberfang-state="hit"] > img{animation:ember-portrait-hit .42s ease-out both}
+.creature-artwork.emberfang-portrait-ready[data-emberfang-state="victory"] > img{animation:ember-portrait-victory .85s ease-out both}
+.creature-artwork.emberfang-portrait-ready[data-emberfang-state="defeat"] > img{animation:ember-portrait-defeat .65s ease-out forwards}
+.creature-artwork.emberfang-portrait-ready[data-emberfang-state="guard"] > img{animation:ember-portrait-guard .46s ease-out both}
+.creature-artwork.emberfang-portrait-ready[data-emberfang-state="heal"] > img{animation:ember-portrait-victory .52s ease-out both}
+@keyframes ember-portrait-idle{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-2%) scale(1.018,1.035)}}
+@keyframes ember-portrait-attack{0%,100%{transform:translate(0) scale(1)}35%{transform:translate(-6%,2%) scale(.96,1.02)}65%{transform:translate(9%,-3%) scale(1.05,.98)}}
+@keyframes ember-portrait-special{0%,100%{transform:scale(1)}35%{transform:translateY(3%) scale(.94,1.06)}72%{transform:translateY(-5%) scale(1.08,.96);filter:brightness(1.22)}}
+@keyframes ember-portrait-hit{0%,100%{transform:translateX(0) rotate(0)}30%{transform:translateX(-6%) rotate(-4deg) scale(.94);filter:brightness(1.5)}65%{transform:translateX(3%) rotate(3deg)}}
+@keyframes ember-portrait-victory{0%,100%{transform:translateY(0) rotate(0)}40%{transform:translateY(-11%) rotate(-4deg)}70%{transform:translateY(-4%) rotate(3deg)}}
+@keyframes ember-portrait-defeat{to{transform:translateY(7%) rotate(-6deg) scale(1.02,.83);filter:brightness(.65)}}
+@keyframes ember-portrait-guard{50%{transform:scale(.92,1.06) translateY(3%)}}
+@media(prefers-reduced-motion:reduce){.creature-artwork.emberfang-portrait-ready > img{animation:none!important}}
