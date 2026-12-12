@@ -41,7 +41,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           return;
         }
         const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-        const {connectCloud} = await import("./cloud-save.mjs?v=137.8.37");
+        const {connectCloud} = await import("./cloud-save.mjs?v=138.1.5");
         const {client} = connectCloud(createClient);
         const session = await readAccountSession(client);
         const destination = session.status === "signed_in" && canResumeAccount(localStorage, session.user.id)
@@ -84,7 +84,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   if ((!testMode || developerTestRequested) && !guestMode && launchParams.get("account") === "1") {
     try {
       const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-      const {connectCloud, SAVE_KEYS} = await import("./cloud-save.mjs?v=137.8.37");
+      const {connectCloud, SAVE_KEYS} = await import("./cloud-save.mjs?v=138.1.5");
       const {readAccountSession, rememberAccount, forgetAccount} = await import("./account-session.mjs?v=137.8.37");
       const {accountStorage, seedAccount} = await import("./account-storage.mjs?v=137.8.8");
       const {autosave, openAccountSave} = await import("./cloud-autosave.mjs?v=137.8.37");
@@ -5906,7 +5906,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   energyDisplay.setAttribute("role", "status");
   energyDisplay.style.cssText = "padding:10px 14px;margin:10px 0;border:1px solid currentColor;border-radius:12px;font-weight:600;text-align:center";
   energyDisplay.textContent = "⚡ Scanner Energy: checking…";
-  scannerSection.insertBefore(energyDisplay, scannerSection.firstChild);
+  scannerSection.insertBefore(energyDisplay, document.getElementById("scannerActivity"));
   async function refreshScannerEnergy() {
     if (!readScannerEnergy) {
       energyDisplay.textContent = "⚡ Scanner Energy: sign in to sync charges";
