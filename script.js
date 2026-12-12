@@ -2477,7 +2477,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   // Discovery expansion: a single independent save holds rewards and assignments.
   const expansionKey="monsterDiscoveryExpansion";
-  const gearNames={fang:"Power Fang",armour:"Guardian Armour",core:"Vitality Core",amulet:"Healing Amulet",amplifier:"Signal Amplifier",orb:"Disruption Orb",relic:"Evolution Relic",charm:"Elemental Charm"};
+  const gearNames={fang:"Power Fang",armour:"Guardian Armour",core:"Vitality Core",amulet:"Healing Amulet",amplifier:"Signal Amplifier",orb:"Disruption Orb",relic:"Evolution Relic",charm:"Elemental Charm",lens:"Precision Lens",scope:"Critical Module"};
   const gearRarities=["Common","Uncommon","Rare","Epic","Legendary"];
   const gearBonuses=[5,8,12,16,20];
   let expansion={claims:{},equipped:{},eggs:{},skins:{}};
@@ -2490,6 +2490,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   function clearDonatedAssignments(monsters) {
     let changed = false;
     for (const {barcode} of monsters) {
+      if(expansion.moves&&Object.hasOwn(expansion.moves,barcode)){delete expansion.moves[barcode];changed=true;}
       if (Object.hasOwn(expansion.equipped, barcode) || Object.hasOwn(expansion.skins, barcode)) {
         delete expansion.equipped[barcode];
         delete expansion.skins[barcode];
@@ -2666,6 +2667,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     button.focus();
   }
   function upgradeGear(code){
+    if(gearLocked(code))return;
     const gear=expansion.claims[code];
     if(!inventoryWritable||!expansionWritable||!gear||gear.kind!=="equipment"||!Number.isInteger(gear.tier)||gear.tier<0||gear.tier>=4)return;
     const cost=gearUpgradeCosts[gear.tier];
@@ -2693,10 +2695,112 @@ document.addEventListener("DOMContentLoaded", async () => {
     const gear=expansion.claims[code];
     return gear&&gear.kind==="equipment"&&gear.gear===kind?gearBonuses[gear.tier]/100:0;
   }
+  const gearEffects={
+    fang:"Attack",armour:"Defence",core:"Maximum HP",amulet:"Team Heal bonus",
+    amplifier:"Starting Signal",orb:"Signal Jam drain",relic:"XP gain",charm:"Energy damage",
+    lens:"Accuracy points",scope:"Critical chance points"
+  };
+  function gearText(code){
+    const item=expansion.claims[code];
+    if(!code||item?.kind!=="equipment")return "No held item";
+    const amount=gearBonuses[item.tier],unit=["amplifier","orb","scope","lens"].includes(item.gear)?"":"%";
+    return gearNames[item.gear]+" · "+gearEffects[item.gear]+" +"+amount+unit;
+  }
+  function gearLocked(code){
+    return !!code&&collection.some(m=>expansion.equipped[m.barcode]===code&&monsterBusy(m));
+  }
+  function saveBattleKit(m,keys,code){
+    if(!collection.includes(m)||monsterBusy(m)||!validMoves(m,keys))return false;
+    if(code&&(!Object.hasOwn(expansion.claims,code)||expansion.claims[code]?.kind!=="equipment"||gearLocked(code)))return false;
+    const moves={...expansion.moves,[m.barcode]:keys.slice()};
+    const equipped={...expansion.equipped};
+    for(const id of Object.keys(equipped))if(equipped[id]===code||id===m.barcode)delete equipped[id];
+    if(code)equipped[m.barcode]=code;
+    return saveExpansion({...expansion,moves,equipped});
+  }
+  function battleKitPanel(m){
+    const box=document.createElement("details");
+    box.className="battle-kit";
+    const add=(tag,text,parent=box)=>{
+      const el=document.createElement(tag);el.textContent=text;parent.append(el);return el;
+    };
+    const summary=add("summary","");
+    function refresh(){
+      summary.textContent="Moves & held item · "+(expansion.equipped[m.barcode]?gearNames[expansion.claims[expansion.equipped[m.barcode]]?.gear]||"Equipped":"Empty slot");
+    }
+    refresh();
+    const editable=expansionWritable&&collection.includes(m)&&!monsterBusy(m);
+    add("p",editable?"Choose four moves for solo battles. Selecting a move already in another slot swaps them. Changes are free.":"Finish the battle or expedition and check save access to edit.");
+    const gear=add("select","");
+    gear.setAttribute("aria-label","Held item");
+    gear.disabled=!editable;
+    add("option","No held item",gear).value="";
+    const owners=new Map(Object.entries(expansion.equipped).map(([id,code])=>[code,id]));
+    const gearList=Object.entries(expansion.claims).filter(([,r])=>r.kind==="equipment").sort((a,b)=>b[1].tier-a[1].tier);
+    for(const [code,item] of gearList){
+      const owner=owners.get(code);
+      const other=owner&&owner!==m.barcode?collection.find(x=>x.barcode===owner):null;
+      const option=add("option",gearRarities[item.tier]+" "+gearText(code)+(other?" · Held by "+other.name:""),gear);
+      option.value=code;
+      option.disabled=!!other&&monsterBusy(other);
+    }
+    gear.value=expansion.equipped[m.barcode]||"";
+    const gearNote=add("p","");
+    let draft=equippedMoves(m).slice();
+    const slots=[];
+    const book=Object.keys(coreMoves).filter(k=>coreMoves[k].level);
+    for(let i=0;i<4;i++){
+      const label=add("label","Move "+(i+1)),select=add("select","",label);
+      select.disabled=!editable;
+      for(const key of book){
+        const move=coreMoves[key],locked=m.level<move.level;
+        const option=add("option",moveTitle(m,key)+" · "+(locked?"Lv "+move.level:moveSignal(move)),select);
+        option.value=key;option.disabled=locked;
+      }
+      slots.push([select,add("small","")]);
+      select.onchange=()=>{
+        const other=draft.indexOf(select.value);
+        if(other>=0)draft[other]=draft[i];
+        draft[i]=select.value;
+        draw();
+      };
+    }
+    const locked=book.filter(k=>coreMoves[k].level>m.level);
+    add("p",locked.length?"Next at level "+coreMoves[locked[0]].level+" · "+moveTitle(m,locked[0]):"All 12 moves learned.");
+    const actions=add("div","");
+    const reset=add("button","Default moves",actions),save=add("button","Save changes",actions);
+    reset.type=save.type="button";reset.disabled=save.disabled=!editable;
+    const feedback=add("p","");feedback.setAttribute("role","status");
+    function draw(){
+      feedback.textContent="";
+      const item=expansion.claims[gear.value];
+      const bonus=id=>item?.gear===id?gearBonuses[item.tier]:0;
+      gearNote.textContent=gearList.length?gearText(gear.value):"Scan barcodes to discover equipment.";
+      slots.forEach(([el,info],i)=>{
+        const key=draft[i],move=coreMoves[key];
+        el.value=key;
+        const effect=move.effect?" · "+Math.round(conditionRules[moveConditions[m.familyId]][0]*100)+"% "+moveConditions[m.familyId]:"";
+        info.textContent=(move.pierce?"Piercing":move.energy?"Energy":"Physical")+" ×"+move.power+
+          " · "+Math.min(100,move.accuracy+bonus("lens"))+"% hit · "+Math.min(100,move.crit+bonus("scope"))+"% crit"+
+          (move.priority===1?" · First":move.priority===-1?" · Last":"")+effect;
+      });
+    }
+    gear.onchange=draw;
+    reset.onclick=()=>{draft=startingMoves.slice();draw();};
+    save.onclick=()=>{
+      const owner=collection.find(x=>x!==m&&gear.value&&expansion.equipped[x.barcode]===gear.value);
+      if(owner&&!confirm("Move "+gearText(gear.value)+" from "+owner.name+" to "+m.name+"?"))return;
+      if(!saveBattleKit(m,draft,gear.value)){feedback.textContent="Could not save. Reopen the profile and check your equipment.";return;}
+      refresh();
+      feedback.textContent="Saved for "+m.name+".";
+    };
+    draw();
+    return box;
+  }
   function expansionReward(code){
     const hash=discoveryHash(code+"expansion");
     const tierRoll=Math.floor(hash/100)%100;
-    return {kind:"equipment",gear:Object.keys(gearNames)[Math.floor(hash/10000)%8],tier:tierRoll<50?0:tierRoll<80?1:tierRoll<94?2:tierRoll<99?3:4};
+    return {kind:"equipment",gear:Object.keys(gearNames)[Math.floor(hash/10000)%Object.keys(gearNames).length],tier:tierRoll<50?0:tierRoll<80?1:tierRoll<94?2:tierRoll<99?3:4};
   }
   function uniqueDiscoveryCount(){
     const monsterCodes = [...collection, ...donatedMonsters].map(monster => monster.barcode);
@@ -2856,14 +2960,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(!entries.length){const p=document.createElement("p");p.textContent="Scan new barcodes to discover equipment.";root.append(p);}
     entries.forEach(([code,r])=>{
       const card=document.createElement("div");card.className="inventory-card";
-      const title=document.createElement("strong");title.textContent=gearRarities[r.tier]+" "+gearNames[r.gear]+" • "+gearBonuses[r.tier]+"%";
-      const detail=document.createElement("small");detail.textContent=({fang:"Attack",armour:"Defence",core:"Maximum HP",amulet:"Team Heal bonus",amplifier:"Starting Signal",orb:"Signal Jam bonus",relic:"XP gain",charm:"Elemental damage"})[r.gear];
+      const title=document.createElement("strong");title.textContent=gearRarities[r.tier]+" "+gearNames[r.gear];
+      const detail=document.createElement("small");detail.textContent=gearText(code).split(" · ")[1];
       const select=document.createElement("select");
       const empty=document.createElement("option");empty.value="";empty.textContent="Unequipped";select.append(empty);
       collection.forEach(m=>{const o=document.createElement("option");o.value=m.barcode;o.textContent=m.name+" • Lv "+m.level;select.append(o);});
       select.value=Object.keys(expansion.equipped).find(k=>expansion.equipped[k]===code)||"";
-      select.disabled=!expansionWritable;
+      select.disabled=!expansionWritable||gearLocked(code);
       select.onchange=()=>{
+        if(gearLocked(code)||collection.some(m=>m.barcode===select.value&&monsterBusy(m))){
+          alert("Finish the battle or expedition before changing equipment.");renderExpansionInventory();return;
+        }
         const equipped={...expansion.equipped};
         Object.keys(equipped).forEach(k=>{if(equipped[k]===code)delete equipped[k];});
         if(select.value)equipped[select.value]=code;
@@ -2873,7 +2980,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const upgrade=document.createElement("button");
       const cost=gearUpgradeCosts[r.tier];
       upgrade.textContent=r.tier===4?"MAXIMUM RARITY":"UPGRADE → "+gearRarities[r.tier+1]+" • "+cost+" 💎";
-      upgrade.disabled=r.tier>=4||!inventoryWritable||!expansionWritable||inventory.crystal<cost;
+      upgrade.disabled=gearLocked(code)||r.tier>=4||!inventoryWritable||!expansionWritable||inventory.crystal<cost;
       upgrade.onclick=()=>upgradeGear(code);
       card.append(title,detail,select,upgrade);root.append(card);
     });
@@ -4178,7 +4285,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     for(const [label,key] of [["HP","hp"],["ATK","attack"],["DEF","defence"],["SP.ATK","specialAttack"],["SP.DEF","specialDefence"],["SPD","speed"]]){
       const line=document.createElement("p");line.textContent=label+" "+statValues[key]+" (Potential +"+individualPotential(monster,key)+"%)";statPanel.append(line);
     }
-    const moveNote=document.createElement("p");moveNote.textContent=speciesMove(monster)+" • Power "+speciesMovePower(monster)+" | "+speciesMove(monster,true)+" • Power "+speciesMovePower(monster,true);statPanel.append(moveNote);
     const statNote=document.createElement("small");statNote.textContent="Potential is included in these stats. Speed determines standard attack initiative. Personality, passives, roles and equipment apply during solo battles.";statPanel.append(statNote);
     const base=getSpeciesBaseStats(monster);const baseNote=document.createElement("p");baseNote.textContent="Species base stats (HP / ATK / DEF / SP.ATK / SP.DEF / SPD): "+Object.values(base).join(" / ");statPanel.append(baseNote);
 
@@ -4278,7 +4384,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
 
     profile.append(
-      eyebrow, title, prestigeDisplay(monster), art, identity, details, stats, quickActions, individualityPanel(monster), statPanel,
+      eyebrow, title, prestigeDisplay(monster), art, identity, details, stats, battleKitPanel(monster), quickActions, individualityPanel(monster), statPanel,
       barcode, progress, xp, ability, masteryDisplay(monster,true), monsterQuestPanel(monster), closeButton
     );
     const entry=journalEntry(getFamily(monster),getStage(monster.level));if(entry){const journal=document.createElement("p");journal.textContent="Habitat: "+entry.habitat+" • "+entry.story;profile.insertBefore(journal,closeButton);}
@@ -5468,7 +5574,20 @@ document.addEventListener("DOMContentLoaded", async () => {
         for (const choice of battleMonsterSelect.children) choice.__squadRefresh?.();
       });
       card.__squadRefresh = refresh;
-      card.append(art, name, identity, level, rarity, selectButton);
+      const edit=document.createElement("button");
+      edit.type="button";edit.className="secondary";edit.textContent="Moves & held item";
+      edit.onclick=()=>{
+        const dialog=document.createElement("dialog");
+        dialog.className="kit-dialog";
+        dialog.setAttribute("aria-label",monster.name+" moves and held item");
+        const heading=document.createElement("strong");heading.textContent=monster.name+" · Lv "+monster.level;
+        const panel=battleKitPanel(monster);panel.open=true;
+        const close=document.createElement("button");close.type="button";close.textContent="Close";close.onclick=()=>dialog.close();
+        dialog.append(heading,panel,close);document.body.append(dialog);
+        dialog.addEventListener("close",()=>dialog.remove(),{once:true});
+        dialog.showModal();
+      };
+      card.append(art, name, identity, level, rarity, selectButton,edit);
       battleMonsterSelect.appendChild(card);
       refresh();
     });
@@ -5632,7 +5751,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const info=document.createElement("p");info.textContent=monster.rarity+" • LV. "+monster.level+" • "+getStageName(monster.level);
     const stats=document.createElement("div");stats.className="prestige-stat-grid";const values=monsterStats(monster);
     for(const [label,key] of [["HP","hp"],["ATK","attack"],["DEF","defence"],["SP.ATK","specialAttack"],["SP.DEF","specialDefence"],["SPD","speed"]]){const cell=document.createElement("span");cell.textContent=label+" "+values[key];stats.append(cell);}
-    const moves=document.createElement("p");moves.textContent=speciesMove(monster)+" • "+speciesMove(monster,true);
+    const moves=document.createElement("p");moves.textContent=equippedMoves(monster).map(key=>moveTitle(monster,key)).join(" • ")+" · "+gearText(expansion.equipped[monster.barcode]);
     const close=document.createElement("button");close.textContent="CLOSE CARD";const dismiss=()=>dialog.remove();close.onclick=dismiss;dialog.addEventListener("cancel",e=>{e.preventDefault();dismiss();});
     card.append(name,prestigeDisplay(monster),createArtwork(monster,true),createTypeIdentity(monster),info,stats,moves);dialog.append(card,close);document.body.append(dialog);
     if(typeof dialog.showModal==="function"){try{dialog.showModal();}catch(e){dialog.setAttribute("open","");}}else dialog.setAttribute("open","");close.focus();
@@ -6986,16 +7105,14 @@ function updateBattleSignals() {
   if(roleControl){roleControl.disabled=!active||currentBattle.playerSignal<40;roleControl.textContent=({tank:"FORTIFY",attacker:"POWER STRIKE",support:"TEAM HEAL",disruptor:"SIGNAL JAM"})[getRole(currentBattle.player)]+" • 40 SIGNAL";}
   const player=currentBattle.player;
   const ready=currentBattle.playerSignal;
-  const describe=(button,key,name,signal,disabled)=>{
-    const {crit}=coreMoves[key],accuracy=moveAccuracy(key,player);
+  const moves=equippedMoves(player);
+  [attackButton,surgeButton,elementalButton,breakerButton].forEach((button,i)=>{
+    const key=moves[i],move=coreMoves[key];
+    const accuracy=moveAccuracy(key,player),crit=moveCrit(key,player);
     button.classList.add("core-move");
-    button.textContent=name+"\n"+signal+" Signal\n"+accuracy+"% hit · "+crit+"% crit";
-    button.disabled=!active||disabled;
-  };
-  describe(attackButton,"physical",speciesMove(player),"+20",false);
-  describe(surgeButton,"slam","SURGE SLAM","+10",false);
-  describe(elementalButton,"energy",speciesMove(player,true),"−"+ELEMENTAL_COST,ready<ELEMENTAL_COST);
-  describe(breakerButton,"breaker","RIFT BREAKER","−"+BREAKER_COST,ready<BREAKER_COST);
+    button.textContent=moveTitle(player,key).toUpperCase()+"\n"+moveSignal(move)+"\n"+accuracy+"% hit · "+crit+"% crit";
+    button.disabled=!active||ready<(move.cost||0);
+  });
   defendButton.disabled = !active;
   specialButton.disabled = !active || currentBattle.specialUsed || player.level < 50 || combatCondition(player)?.kind==="signal jam";
   const menu=document.getElementById("turnTactics");
@@ -7015,11 +7132,16 @@ function updateBattleSignals() {
         return m.name+" · "+(nature?nature.name+" · "+nature.description+" ":"")+
           (p?passiveLabel(m)+" — "+p.description:"");
       };
-      panel.textContent=describeTrait(player)+"\n"+describeTrait(currentBattle.enemy);
+      panel.textContent=describeTrait(player)+"\nHeld · "+gearText(expansion.equipped[player.barcode])+"\n"+describeTrait(currentBattle.enemy);
     }
     const a=battleSpeed(player),b=battleSpeed(currentBattle.enemy);
     moveHint.textContent="Speed "+a+" vs "+b+" · "+(a>=b?"You act first at equal priority":"Opponent acts first at equal priority")+
-      ". Jab first · Slam last (+50% damage). "+speciesMove(player,true)+" · "+Math.round(conditionRules[moveConditions[player.familyId]][0]*100)+"% "+moveConditions[player.familyId]+". Rift Breaker pierces defence.";
+      ". "+moves.map(key=>{
+        const m=coreMoves[key];
+        const extra=m.priority===1?"first":m.priority===-1?"last":m.pierce?"pierces guard":
+          m.effect?Math.round(conditionRules[moveConditions[player.familyId]][0]*100)+"% "+moveConditions[player.familyId]:"";
+        return extra?moveTitle(player,key)+" · "+extra:"";
+      }).filter(Boolean).join(" · ");
   }
   storeActiveSquadState();
   saveActiveRivalState();
@@ -8039,7 +8161,11 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
     battleLog.textContent = actionMessage + " " +
       currentBattle.enemy.name + " has been defeated!";
     const reward=!xpSaved?"XP could not be saved.":!xpResults.length?"MAX LEVEL — no additional XP.":xpResults.map(({monster,applied})=>monster.name+" +"+applied+" XP").join(" · ")+" earned!";
-    const progress=xpSaved?xpResults.map(({monster,before})=>monster.level>before.level?" "+monster.name+" LEVEL UP! Now Level "+monster.level+"!":"").join(""):"";
+    const progress=xpSaved?xpResults.map(({monster,before})=>{
+      if(monster.level<=before.level)return "";
+      const learned=Object.values(coreMoves).filter(move=>move.level>before.level&&move.level<=monster.level).map(move=>move.name);
+      return " "+monster.name+" LEVEL UP! Now Level "+monster.level+"!"+(learned.length?" Learned "+learned.join(", ")+"!":"");
+    }).join(""):"";
     let regionMessage = "";
     if (currentBattle.championship) {
       try {
@@ -8112,18 +8238,17 @@ const collectionSearch=document.getElementById("collectionSearch");
 if(collectionSearch)collectionSearch.addEventListener("input",renderCollection);
 // V115: resolve enemy initiative before standard offensive moves.
 function enemyHasInitiative(player,enemy,key){
-  if(key==="jab")return false;
-  if(key==="slam")return true;
+  if(key&&coreMoves[key]?.priority)return coreMoves[key].priority<0;
   return battleSpeed(enemy)>battleSpeed(player);
 }
 function resolveOffensiveTurn(action,key){
   const battle=currentBattle;
   if(!battle || pacedBattle===battle)return;
   const player=battle.player;
-  const act=()=>{const c=conditionTurn("player",key!=="energy");if(c.skip){endPlayerTurn(c.note);return;}action();if(c.note)battleLog.textContent=c.note+battleLog.textContent;};
+  const act=()=>{const c=conditionTurn("player",!coreMoves[key]?.energy);if(c.skip){endPlayerTurn(c.note);return;}action();if(c.note)battleLog.textContent=c.note+battleLog.textContent;};
   if(!enemyHasInitiative(player,battle.enemy,key)){act();return;}
   lockBattleTurn(battle);
-  enemyAttack(battle.enemy.name+(key==="slam"?" acts first (Slam charges).":" acts first (Speed)."));
+  enemyAttack(battle.enemy.name+(coreMoves[key]?.priority<0?" acts first (heavy move charges).":" acts first (Speed)."));
   const firstAction=battleLog.textContent;
   updateBattleSignals();
   setTimeout(()=>{
@@ -8138,40 +8263,67 @@ function resolveOffensiveTurn(action,key){
 
 // Roll only on committed moves. Damage previews and AI estimates stay deterministic.
 const coreMoves={
-  jab:{accuracy:100,crit:5},
-  physical:{accuracy:100,crit:5},
-  slam:{accuracy:80,crit:12},
-  energy:{accuracy:95,crit:5},
-  breaker:{accuracy:90,crit:5}
+  jab:{name:"Quick Jab",accuracy:100,crit:5,gain:5,power:.6,priority:1},
+  physical:{level:1,accuracy:100,crit:5,gain:20,power:1},
+  slam:{level:1,name:"Surge Slam",accuracy:80,crit:12,gain:10,power:1.5,priority:-1},
+  energy:{level:1,accuracy:95,crit:5,cost:35,power:1,energy:true,effect:true},
+  breaker:{level:1,name:"Rift Breaker",accuracy:90,crit:5,cost:55,power:1.55,pierce:true},
+  spark:{level:5,name:"Signal Tap",accuracy:100,crit:5,gain:30,power:.65},
+  wave:{level:10,name:"Energy Ripple",accuracy:95,crit:5,gain:10,power:.55,energy:true},
+  cleave:{level:15,name:"Razor Arc",accuracy:95,crit:30,cost:15,power:1.15},
+  dash:{level:20,name:"Flash Strike",accuracy:95,crit:5,cost:20,power:1.1,priority:1},
+  breach:{level:30,name:"Guard Split",accuracy:100,crit:5,cost:25,power:1.05,pierce:true},
+  rush:{level:40,name:"Pulse Rush",accuracy:90,crit:5,cost:40,power:.85,energy:true,priority:1},
+  burst:{level:60,name:"Resonance Burst",accuracy:85,crit:10,cost:55,power:1.45,energy:true,effect:true},
+  crash:{level:80,name:"Titan Crash",accuracy:80,crit:15,cost:65,power:2.4,priority:-1}
 };
+const startingMoves=["physical","slam","energy","breaker"];
+function validMoves(m,keys){
+  return Array.isArray(keys)&&keys.length===4&&new Set(keys).size===4&&
+    keys.every(k=>typeof k==="string"&&Object.hasOwn(coreMoves,k)&&coreMoves[k].level<=m.level);
+}
+function equippedMoves(m){
+  const keys=expansion.moves?.[m.barcode];
+  return validMoves(m,keys)?keys:startingMoves;
+}
+function moveTitle(m,key){
+  return coreMoves[key].name||speciesMove(m,key==="energy");
+}
+function moveSignal(move){
+  return (move.cost?"−"+move.cost:"+"+move.gain)+" Signal";
+}
 function moveAccuracy(key,monster){
-  return coreMoves[key].accuracy-(combatCondition(monster)?.kind==="blindness"?20:0);
+  const blind=combatCondition(monster)?.kind==="blindness";
+  return Math.min(100,coreMoves[key].accuracy+Math.round(100*gearFor(monster,"lens"))-(blind?20:0));
+}
+function moveCrit(key,monster){
+  return Math.min(100,coreMoves[key].crit+Math.round(100*gearFor(monster,"scope")));
 }
 function rollCoreHit(key,damage,random=Math.random,monster=currentBattle.player){
-  const accuracy=moveAccuracy(key,monster),{crit}=coreMoves[key];
+  const accuracy=moveAccuracy(key,monster),crit=moveCrit(key,monster);
   if(accuracy<100 && random()*100>=accuracy)return {damage:0,critical:false};
   const critical=random()*100<crit;
   return {damage:critical?Math.round(damage*1.5):damage,critical};
 }
 
 function useCoreMove(key){
-  const battle=currentBattle;
-  const energy=key==="energy",breaker=key==="breaker",slam=key==="slam";
-  const cost=energy?ELEMENTAL_COST:breaker?BREAKER_COST:0;
-  if(!battle||battleFinished||battle.playerHP<=0||battle.enemyHP<=0||battle.playerSignal<cost)return;
+  const battle=currentBattle,move=coreMoves[key];
+  if(!battle||!move||battleFinished||battle.playerHP<=0||battle.enemyHP<=0)return;
+  const cost=move.cost||0;
+  if(battle.playerSignal<cost)return;
   resolveOffensiveTurn(()=>{
     const {player,enemy}=battle;
     if(battle.playerSignal<cost){endPlayerTurn("Not enough Signal after enemy action.");return;}
     battle.playerSignal-=cost;
-    const name=key==="jab"?"QUICK JAB":breaker?"RIFT BREAKER":slam?"SURGE SLAM":speciesMove(player,energy);
-    const base=breaker?getMoveDamage(player,enemy,1.55,false,true):
-      standardMoveDamage(player,enemy,energy)*(slam?1.5:key==="jab"?.6:1);
+    const name=moveTitle(player,key);
+    const base=move.pierce?getMoveDamage(player,enemy,move.power,false,true):
+      standardMoveDamage(player,enemy,!!move.energy)*move.power;
     const hit=rollCoreHit(key,Math.round(base));
     if(!hit.damage){endPlayerTurn(player.name+" missed with "+name+"!");return;}
     const multiplier=elementMultiplier(player.familyId,enemy.familyId);
-    const note=breaker?"Piercing attack!":multiplier>1?"Elemental advantage!":multiplier<1?"Element resisted!":"";
+    const note=move.pierce?"Piercing attack!":multiplier>1?"Elemental advantage!":multiplier<1?"Element resisted!":"";
     applyPlayerAttack(hit.damage,"uses "+name,false,(hit.critical?"Critical hit! ":"")+note,
-      cost?0:slam?10:key==="jab"?5:20,breaker,energy);
+      move.gain||0,!!move.pierce,!!move.effect,move.pierce||move.energy?"special":"attack");
   },key);
 }
 const plans={
@@ -8193,10 +8345,11 @@ document.getElementById("turnTactics")?.addEventListener("click",event=>{
   shiftStage(b[side],stat,delta);
   endPlayerTurn(b[side].name+"’s "+stat+(delta>0?" rose!":" fell!"));
 });
-attackButton.addEventListener("click",()=>useCoreMove("physical"));
-surgeButton.addEventListener("click",()=>useCoreMove("slam"));
-elementalButton.addEventListener("click",()=>useCoreMove("energy"));
-breakerButton.addEventListener("click",()=>useCoreMove("breaker"));
+[attackButton,surgeButton,elementalButton,breakerButton].forEach((button,slot)=>{
+  button.addEventListener("click",()=>{
+    if(currentBattle)useCoreMove(equippedMoves(currentBattle.player)[slot]);
+  });
+});
 
 defendButton.addEventListener("click", () => {
   if (!currentBattle || battleFinished ||
@@ -8598,6 +8751,8 @@ restoreInput.addEventListener("change", async () => {
       if (!setupDismissed && !namedProfile) throw Error("Invalid seeker profile");
     }
     if(ex.expedition!=null&&(!obj(ex.expedition)||!nat(ex.expedition.route)||ex.expedition.route>=expeditionRoutes.length||!nat(ex.expedition.baseline)||!owned.has(ex.expedition.barcode)))throw Error("Invalid expedition data");
+    if(ex.moves!==undefined&&(!obj(ex.moves)||Object.entries(ex.moves).some(([code,keys])=>
+      !owned.has(code)||!validMoves(owned.get(code),keys))))throw Error("Invalid move selection");
     const equipped=Object.values(ex.equipped);
     if(new Set(equipped).size!==equipped.length||Object.entries(ex.equipped).some(([m,c])=>!owned.has(m)||!Object.hasOwn(ex.claims,c)||ex.claims[c].kind!=="equipment")||Object.entries(ex.skins).some(([m,c])=>!owned.has(m)||!Object.hasOwn(ex.claims,c)||ex.claims[c].kind!=="skin"||ex.claims[c].family!==owned.get(m).familyId))throw Error("Invalid equipment or cosmetic links");
     if (!confirm("Restore this backup? It will replace the collection, inventory and progress in " +

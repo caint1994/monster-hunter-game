@@ -2364,3 +2364,18 @@ html {
 .individuality summary{padding:12px 0;cursor:pointer}
 .type-identity-row .hidden-passive{color:#ffd26b}
 #turnTactics #passiveInfo{white-space:pre-line;text-align:left;padding:12px 14px 0;color:#b5f2ec}
+
+.battle-kit{max-width:460px;margin:12px auto;border:1px solid #438a9a;background:#112b42;border-radius:13px;color:#ecf8ff;text-align:left;padding:0 12px;min-width:0;box-sizing:border-box;width:100%}
+.battle-kit summary{cursor:pointer;font-weight:700;padding:14px 0;color:#a5f3ed;overflow-wrap:anywhere}
+.battle-kit label,.battle-kit small{display:block}
+.battle-kit label{margin-top:10px;font-weight:700}
+.battle-kit small{color:#b6d7e5;line-height:1.5}
+.battle-kit select{display:block;width:100%;max-width:100%;min-width:0;min-height:44px;margin:4px 0;background:#193c55;color:#fff;border:1px solid #4f8299;border-radius:9px;padding:6px;font-size:16px;text-overflow:ellipsis}
+.battle-kit div{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.battle-kit div button{width:100%;min-height:44px;font-size:14px;margin:0;padding:6px}
+.battle-kit div button:first-child{background:#29445e;color:white}
+.battle-kit p{font-size:14px;line-height:1.45}
+
+.kit-dialog{box-sizing:border-box;width:min(96vw,460px);max-height:90dvh;overflow:auto;background:#0b1d32;border:1px solid #4080a7;border-radius:18px;padding:12px;color:#eefaff}
+.kit-dialog::backdrop{background:#03101dd9}
+.kit-dialog>button{width:100%;min-height:44px;margin:0}

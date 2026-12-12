@@ -16,11 +16,11 @@ const combat=[
   part("function stageFactor(","function effectLabel("),
   part("function enemyHasInitiative(","const plans=")
 ].join("\n");
-function turn(move,roll,fast=false,enemySignal=0){
+function turn(move,roll,fast=false,enemySignal=0,playerSignal=60){
   const b={player:{name:"A",speed:2},enemy:{name:"B",speed:fast?3:1},
-    turn:1,playerSignal:60,enemySignal,playerHP:100,enemyHP:100,playerMaxHP:100,enemyMaxHP:100};
+    turn:1,playerSignal,enemySignal,playerHP:100,enemyHP:100,playerMaxHP:100,enemyMaxHP:100};
   const noop=()=>{};
-  const ctx={currentBattle:b,battleLog:{},battleFinished:false,pacedBattle:null,
+  const ctx={gearFor:()=>0,currentBattle:b,battleLog:{},battleFinished:false,pacedBattle:null,
     playerIsDefending:false,shieldCapsuleActive:false,battleActionDelay:0,
     MAX_SIGNAL:100,ELEMENTAL_COST:35,BREAKER_COST:55,moveConditions:{},
     Math:Object.assign(Object.create(Math),{random:()=>roll}),
@@ -56,3 +56,16 @@ test("missed enemy energy move spends Signal without applying damage",()=>{
   assert.equal(b.enemySignal,0);
   assert.match(b.log,/B missed/);
 });
+for(const [key,hp,signal,priority] of [
+  ["spark",93,100,0],["wave",92,90,0],["cleave",88,65,0],["dash",89,60,1],
+  ["breach",80,55,0],["rush",87,40,1],["burst",78,25,0],["crash",76,15,-1]
+]){
+  test(key+" respects Signal, damage and priority in both turn orders",()=>{
+    for(const fast of [true,false]){
+      const b=turn(key,.5,fast,0,80);
+      assert.equal(b.playerSignal,signal);
+      assert.equal(b.enemyHP,hp);
+      assert.equal(b.log.includes("acts first"),priority<0||(priority===0&&fast));
+    }
+  });
+}
