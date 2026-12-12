@@ -3114,6 +3114,25 @@ document.addEventListener("DOMContentLoaded", async () => {
     art.style.width = "100%";
     // Approved artwork is served as an immutable asset. Until that exact
     // source PNG is uploaded, retain a safe text placeholder (no wrong art).
+    if(monster.name==="Tremormaw"){
+      const image=document.createElement("img");
+      image.src="artwork/tremormaw-approved.png";
+      image.alt="Tremormaw — left-facing colossal rocky seismic serpent with glowing orange fissures";
+      image.loading=large?"eager":"lazy";
+      image.decoding="async";
+      image.style.display="block";
+      image.style.width="100%";
+      image.style.maxWidth=large?"260px":"140px";
+      image.style.height="auto";
+      image.style.objectFit="contain";
+      image.style.animation="none";
+      const tile=document.createElement("div");
+      tile.className="scanborn-placeholder-tile";
+      tile.textContent="Tremormaw";
+      image.onerror=()=>{image.remove();art.append(tile);};
+      art.append(image);
+      return art;
+    }
     if(monster.name==="Cragclaw"){
       const image=document.createElement("img");
       image.src="artwork/cragclaw-approved.png";
