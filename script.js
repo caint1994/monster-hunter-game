@@ -79,6 +79,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   let accountBossRequest = null;
   let readBossBadge = null;
   let registerAccountScan = null;
+  let readScannerEnergy = null;
   let scheduleAccountSave = null;
   if ((!testMode || developerTestRequested) && !guestMode && launchParams.get("account") === "1") {
     try {
@@ -154,6 +155,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       accountBossRequest = (action, move, attempt) => transport.clubBossHunt(userId, action, move, attempt);
       readBossBadge = () => transport.readClubBossBadge(userId);
       registerAccountScan = (barcode, requestId) => transport.registerDailyScan(userId, barcode, requestId);
+      readScannerEnergy = () => transport.scannerEnergy(userId);
       const panel = document.getElementById("accountSync");
       const banner = document.getElementById("accountSyncStatus");
       const useCloud = document.getElementById("useCloudSave");
@@ -5899,6 +5901,32 @@ document.addEventListener("DOMContentLoaded", async () => {
     if((10-sum%10)%10!==Number(code.at(-1)))return null;
     return code.padStart(13,"0");
   }
+  const energyDisplay = document.createElement("div");
+  energyDisplay.id = "scannerEnergyStatus";
+  energyDisplay.setAttribute("role", "status");
+  energyDisplay.style.cssText = "padding:10px 14px;margin:10px 0;border:1px solid currentColor;border-radius:12px;font-weight:600;text-align:center";
+  energyDisplay.textContent = "⚡ Scanner Energy: checking…";
+  scannerSection.insertBefore(energyDisplay, scannerSection.firstChild);
+  async function refreshScannerEnergy() {
+    if (!readScannerEnergy) {
+      energyDisplay.textContent = "⚡ Scanner Energy: sign in to sync charges";
+      return;
+    }
+    try {
+      const state = await readScannerEnergy();
+      energyDisplay.textContent = state.developer
+        ? "⚡ Scanner Energy: unlimited developer scans"
+        : "⚡ Scanner Energy: " + state.energy + "/" + state.capacity +
+          (state.next_at ? " • +1 in " + Math.max(1,Math.ceil((Date.parse(state.next_at)-Date.now())/60000)) + " min" : " • fully charged");
+    } catch {
+      energyDisplay.textContent = "⚡ Scanner Energy: unavailable while offline";
+    }
+  }
+  void refreshScannerEnergy();
+  setInterval(() => { if (document.visibilityState === "visible") void refreshScannerEnergy(); }, 60000);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") void refreshScannerEnergy();
+  });
   const dailyScanKey = "monsterHunterDailyScans";
   const pendingAccountScans = new Map();
 
@@ -5981,11 +6009,13 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
     if (!allowed) {
-      statusText.textContent = "You’ve already scanned this barcode today. Try again after 00:00 UTC.";
-      scannerFeedback("info","Daily scan already used","No new reward from this barcode today.","Try another barcode or return after 00:00 UTC.");
+      statusText.textContent = "No scan reward: barcode already used today or scanner energy empty.";
+      scannerFeedback("info","Scan unavailable","This barcode was already used today, or scanner energy is empty.","Try another barcode or wait for energy to regenerate.");
+      void refreshScannerEnergy();
       return;
     }
     discoverMonster(barcode);
+    void refreshScannerEnergy();
   }
 
   function makeScanner(){
