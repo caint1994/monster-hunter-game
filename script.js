@@ -954,18 +954,139 @@ document.addEventListener("DOMContentLoaded", async () => {
     return roles.size===3?"versatile":roles.size===1?"mastery":"";
   }
   function monsterPersonality(monster){
-    if(!monster||typeof monster.barcode!=="string"||!(/^(?:\d{13}|EGG-\d{13}|MYTHICAL-[a-z]+)$/.test(monster.barcode)))return null;
+    if(!monster?.barcode||/^(BATTLE OPPONENT|HIDDEN BOSS|WILD ENCOUNTER)/.test(monster.barcode))return null;
     const personalities=[
-      {name:"Brave",description:"Fearless and adventurous."},
-      {name:"Loyal",description:"Protective of its teammates."},
-      {name:"Curious",description:"Always eager to explore."},
-      {name:"Fierce",description:"Competitive and full of energy."},
-      {name:"Calm",description:"Patient and composed."},
-      {name:"Mischievous",description:"Playful and unpredictable."},
-      {name:"Wise",description:"Thoughtful and observant."},
-      {name:"Wild",description:"Independent and untamed."}
+      ["Brave","attack","speed"],["Loyal","defence","specialAttack"],
+      ["Curious","specialAttack","defence"],["Fierce","attack","specialDefence"],
+      ["Calm","specialDefence","attack"],["Mischievous","speed","specialAttack"],
+      ["Wise","specialAttack","attack"],["Wild","speed","defence"]
     ];
-    return personalities[discoveryHash(monster.barcode+"personality")%personalities.length];
+    const [name,up,down]=personalities[discoveryHash(monster.barcode+"personality")%personalities.length];
+    const labels={attack:"Attack",defence:"Defence",speed:"Speed",specialAttack:"Energy attack",specialDefence:"Energy defence"};
+    return {name,up,down,description:labels[up]+" +10%, "+labels[down]+" −10%."};
+  }
+  // Each row follows the family's permanent species order, never the level.
+  const passivePool={
+    fire:["blaze hunt phoenix","hunt fleet blaze","blaze shell phoenix"],
+    water:["shell tide clear","fang fleet tide","tide veil clear"],
+    electric:["fleet charge clear","fang fleet charge","charge hunt surge"],
+    nature:["shell fang hunt","shell hunt sturdy","veil pulse clear"],
+    shadow:["fleet veil surge","fang hunt sturdy","hunt shell surge"],
+    ice:["shell cold clear","fang fleet cold","fortress cold chill"],
+    stone:["shell steady sturdy","fang shell fortress","steady hunt sturdy"],
+    wind:["fleet veil clear","fleet pulse surge","pulse hunt charge"],
+    light:["veil pulse clear","fleet veil charge","pulse steady surge"],
+    metal:["steady shell fortress","fang fleet sturdy","shell veil fortress"],
+    venom:["fleet pulse clear","veil fang surge","fang shell hunt"],
+    cosmic:["pulse veil charge","fleet pulse clear","veil steady surge"],
+    magma:["blaze fang phoenix","shell steady fortress","blaze pulse sturdy"],
+    smoke:["veil fleet clear","pulse veil phoenix","hunt fleet surge"],
+    reef:["fleet fang tide","shell fang fortress","hunt fang tide"],
+    tide:["fleet tide clear","pulse veil tide","tide steady surge"],
+    mythfire:["blaze hunt phoenix"],mythwater:["tide shell sturdy"],
+    mythearth:["steady veil fortress"],mythelectric:["charge fleet surge"]
+  };
+  const passiveRules={
+    fang:["Sharp Instinct","Physical attack +10%.","attack",1.1],
+    shell:["Iron Hide","Physical defence +12%.","defence",1.12],
+    pulse:["Deep Resonance","Energy attack +10%.","specialAttack",1.1],
+    veil:["Energy Veil","Energy defence +12%.","specialDefence",1.12],
+    fleet:["Fleet Foot","Speed +12%.","speed",1.12],
+    charge:["Live Wire","Speed +20% at full HP.","speed",1.2,"full"],
+    steady:["Last Stand","Physical defence +25% below half HP.","defence",1.25,"half"],
+    tide:["Rising Tide","Energy attack +20% below half HP.","specialAttack",1.2,"half"],
+    blaze:["Burning Spirit","Pyro core moves deal 30% more damage below 30% HP."],
+    hunt:["Fierce Instinct","Gain one attack stage after a knockout."],
+    phoenix:["Phoenix Blood","Survive a lethal hit from full health at 1 HP once per battle."],
+    sturdy:["Unbroken","Survive a lethal hit from full health at 1 HP once per battle."],
+    cold:["Permafrost","Immune to freeze."],
+    clear:["Clear Mind","Immune to sleep and confusion."],
+    fortress:["Frozen Fortress","Take 15% less physical move damage."],
+    chill:["Glacial Presence","Lower the opponent’s Speed one stage on first entry."],
+    surge:["Overdrive","Energy attack +15%.","specialAttack",1.15]
+  };
+  function passiveOptions(m){
+    const rows=passivePool[m?.familyId];
+    if(!rows)return [];
+    const index=getFamily(m).forms.findIndex(f=>f.name===m.name);
+    return (rows[index]||rows[0]).split(" ").map((id,i)=>{
+      const [name,description,stat,factor,condition]=passiveRules[id];
+      return {id,name,description,stat,factor,condition,hidden:i===2};
+    });
+  }
+  function monsterPassive(m){
+    if(!m?.barcode)return null;
+    const options=passiveOptions(m);
+    if(!options.length)return null;
+    const roll=discoveryHash(m.barcode+"|passive|"+m.familyId+"|"+m.name)%100;
+    return options[roll<45?0:roll<90?1:2];
+  }
+  function passiveLabel(m){
+    const p=monsterPassive(m);
+    return p?(p.hidden?"★ Hidden · ":"")+p.name:"";
+  }
+  function potentialSummary(m){
+    const values=["hp","attack","defence","specialAttack","specialDefence","speed"].map(k=>individualPotential(m,k));
+    return values.reduce((a,b)=>a+b,0)+" / 48";
+  }
+  function soloFactor(m,key,battle){
+    const nature=monsterPersonality(m);
+    let factor=nature?.up===key?1.1:nature?.down===key ? 0.9 : 1;
+    const passive=monsterPassive(m);
+    if(passive?.stat!==key)return factor;
+    const side=battle?.player===m?"player":"enemy";
+    const hp=battle?.[side+"HP"],max=battle?.[side+"MaxHP"];
+    if(passive.condition==="full"&&(!max||hp!==max))return factor;
+    if(passive.condition==="half"&&(!max||hp*2>=max))return factor;
+    return factor*passive.factor;
+  }
+  function soloDamageFactor(a,d,typed,elemental,b){
+    let scale=soloFactor(a,typed?"specialAttack":"attack",b)/soloFactor(d,typed?"specialDefence":"defence",b);
+    const side=b.player===a?"player":"enemy";
+    if(elemental&&monsterPassive(a)?.id==="blaze"&&b[side+"HP"]<b[side+"MaxHP"]*.3)scale*=1.3;
+    if(!typed&&monsterPassive(d)?.id==="fortress")scale*=.85;
+    return scale;
+  }
+  function surviveHit(b,side,damage){
+    const m=b[side],p=monsterPassive(m),hp=b[side+"HP"];
+    if(!["phoenix","sturdy"].includes(p?.id)||hp<=1||hp!==b[side+"MaxHP"]||damage<hp||b.savedByPassive?.has(m))
+      return {damage,note:""};
+    b.savedByPassive??=new Set();
+    b.savedByPassive.add(m);
+    return {damage:hp-1,note:" "+p.name+" saved "+m.name+" at 1 HP!"};
+  }
+  function knockoutBonus(m){
+    if(monsterPassive(m)?.id!=="hunt"||!shiftStage(m,"attack",1))return "";
+    return " Fierce Instinct raised "+m.name+"’s attack!";
+  }
+  function entryPassive(b,side){
+    const m=b[side];
+    if(monsterPassive(m)?.id!=="chill"||b.entered?.has(m))return;
+    b.entered??=new Set();
+    b.entered.add(m);
+    shiftStage(b[side==="player"?"enemy":"player"],"speed",-1);
+  }
+  function individualityPanel(m){
+    const box=document.createElement("section");
+    box.className="individuality";
+    const add=(tag,text,parent=box)=>{
+      const node=document.createElement(tag);node.textContent=text;parent.append(node);return node;
+    };
+    const personality=monsterPersonality(m),passive=monsterPassive(m);
+    add("small","SOLO BATTLE TRAITS");
+    if(personality)add("p",personality.name+" · "+personality.description);
+    if(passive){
+      add("strong",passiveLabel(m));
+      add("p",passive.description);
+      const other=document.createElement("details");
+      add("summary","Other possible passives",other);
+      for(const p of passiveOptions(m))if(p.id!==passive.id)
+        add("p",(p.hidden?"★ Hidden · ":"")+p.name+" — "+p.description,other);
+      add("small","One passive per monster. Standard slots 45% each, hidden slot 10%.",other);
+      box.append(other);
+    }
+    if(m.rarity!=="Mythical")add("p","Genetic potential · "+potentialSummary(m)+" across six stats. Potential ranges from +3% to +8%. Every two training points raise that stat’s minimum by one. Practise for free or use crystals.");
+    return box;
   }
   function createTypeIdentity(monsterOrFamily) {
     const row = document.createElement("div");
@@ -974,6 +1095,14 @@ document.addEventListener("DOMContentLoaded", async () => {
       createFamilyLabel(monsterOrFamily), createRoleBadge(monsterOrFamily));
     const trait=geneticTrait(monsterOrFamily);if(trait){const badge=document.createElement("small");badge.textContent="🧬 "+trait;row.append(badge);}
     const personality=monsterPersonality(monsterOrFamily);if(personality){const label=document.createElement("small");label.textContent=personality.name;label.title=personality.description;row.append(label);}
+    const passive=monsterPassive(monsterOrFamily);
+    if(passive){
+      const tag=document.createElement("small");
+      tag.className=passive.hidden?"passive-tag hidden-passive":"passive-tag";
+      tag.textContent=passiveLabel(monsterOrFamily);
+      tag.title=passive.description;
+      row.append(tag);
+    }
     return row;
   }
 
@@ -1026,6 +1155,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (b[side+"HP"] > before && typeof battleEffect === "function") battleEffect(side,b[side+"HP"]-before,"heal");
       return " Life drain restores "+(b[side+"HP"]-before)+" HP.";
     }
+    const passive=monsterPassive(b[other]);
+    if((passive?.id==="cold"&&kind==="freeze")||(passive?.id==="clear"&&["sleep","confusion"].includes(kind)))
+      return " "+passive.name+" blocked "+kind+"!";
     b.conditions??=new Map();
     if(combatCondition(b[other]))return "";
     b.conditions.set(b[other],{kind,remaining:rule[1],lastTurn:-1});
@@ -1079,7 +1211,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     return stats[key]-before;
   }
   function battleSpeed(monster){
-    const speed=monsterStats(monster).speed;
+    const speed=monsterStats(monster).speed*soloFactor(monster,"speed",currentBattle);
     const factor=stageFactor(currentBattle.stages?.get(monster)?.speed);
     return Math.max(1,Math.round(speed*factor*(combatCondition(monster)?.kind==="paralysis"?.5:1)));
   }
@@ -1271,11 +1403,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     return Object.fromEntries(["hp","attack","defence","specialAttack","specialDefence","speed"].map((key,i)=>[key,values[i]]));
   }
   // V113: scaled species stats preview; legacy combat and saves remain authoritative.
-  // Stable individual potential: 0-8% per stat, derived from collection identity.
-  function individualPotential(monster,key){
+  // Individual potential: 3–8% per eligible stat, derived from collection identity.
+  function individualPotential(monster,key,allocation){
     const code=String(monster.barcode||"");
-    if(!/^(\d{13}|BREED-|GIFT-)/.test(code)||monster.rarity==="Mythical")return 0;
-    return discoveryHash(code+"|potential|"+key)%9;
+    if(!code||/^(BATTLE OPPONENT|WILD ENCOUNTER|HIDDEN BOSS|MYTHICAL-)/.test(code)||monster.rarity==="Mythical")return 0;
+    // Preserve every existing high roll. Training raises the minimum by one
+    // for each pair of allocated points, up to 8 at ten points.
+    const inherited=discoveryHash(code+"|potential|"+key)%9;
+    return Math.max(inherited,3+Math.floor((allocation||trainingAllocation(monster))[key]/2));
   }
   function isMasterTrained(monster){
     return Object.values(trainingAllocation(monster)).reduce((a,b)=>a+b,0)===30;
@@ -1296,7 +1431,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const result={},training=trainingAllocation(monster);
     const prestigeMultiplier=1+Math.max(0,Math.min(6,prestige))/100;
     for(const [key,value] of Object.entries(base)){
-      result[key]=Math.max(1,Math.floor((value*(0.25+level/50)+(key==="hp"?20+level:5))*rarity*(1+(individualPotential(monster,key)+training[key])/100)*prestigeMultiplier));
+      result[key]=Math.max(1,Math.floor((value*(0.25+level/50)+(key==="hp"?20+level:5))*rarity*(1+(individualPotential(monster,key,training)+training[key])/100)*prestigeMultiplier));
     }
     return result;
   }
@@ -3686,7 +3821,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const button=document.createElement("button");
       const required=statPracticeRequired(allocation[key]);
       const progress=Number.isInteger(monster.statPractice?.[key])?Math.max(0,Math.min(required-1,monster.statPractice[key])):0;
-      button.textContent=label+" +"+allocation[key]+"% / 10% • SESSION "+progress+"/"+required;
+      button.textContent=label+" +"+allocation[key]+"% / 10% • Potential +"+individualPotential(monster,key)+"% • SESSION "+progress+"/"+required;
       button.disabled=spent>=budget||allocation[key]>=10||!collectionWritable;
       button.addEventListener("click",()=>startStatChallenge(monster,key));
       const id="stat_"+key;
@@ -3797,6 +3932,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       for (const [name, value] of [
         ["Level", candidate => String(candidate.level)],
         ["Rarity", candidate => candidate.rarity],
+        ["Personality", candidate => monsterPersonality(candidate)?.name||"—"],
+        ["Passive", candidate => passiveLabel(candidate)||"—"],
+        ["Potential", candidate => candidate.rarity==="Mythical"?"—":potentialSummary(candidate)],
         ["Gene Signature", candidate => geneticTraitLabel(candidate) || "None"],
         ["Status", candidate => (candidate.reserved ? "Sanctuary" : "Active") +
           (candidate.barcode === expansion.profile?.favourite ? " • Favourite" : "")]
@@ -4041,7 +4179,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const line=document.createElement("p");line.textContent=label+" "+statValues[key]+" (Potential +"+individualPotential(monster,key)+"%)";statPanel.append(line);
     }
     const moveNote=document.createElement("p");moveNote.textContent=speciesMove(monster)+" • Power "+speciesMovePower(monster)+" | "+speciesMove(monster,true)+" • Power "+speciesMovePower(monster,true);statPanel.append(moveNote);
-    const statNote=document.createElement("small");statNote.textContent="Potential is permanent and included in these stats. Speed determines standard attack initiative. Equipment and roles may modify battle values.";statPanel.append(statNote);
+    const statNote=document.createElement("small");statNote.textContent="Potential is included in these stats. Speed determines standard attack initiative. Personality, passives, roles and equipment apply during solo battles.";statPanel.append(statNote);
     const base=getSpeciesBaseStats(monster);const baseNote=document.createElement("p");baseNote.textContent="Species base stats (HP / ATK / DEF / SP.ATK / SP.DEF / SPD): "+Object.values(base).join(" / ");statPanel.append(baseNote);
 
     const trainingLink=document.createElement("button");
@@ -4140,11 +4278,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
 
     profile.append(
-      eyebrow, title, prestigeDisplay(monster), art, identity, details, stats, quickActions, statPanel,
+      eyebrow, title, prestigeDisplay(monster), art, identity, details, stats, quickActions, individualityPanel(monster), statPanel,
       barcode, progress, xp, ability, masteryDisplay(monster,true), monsterQuestPanel(monster), closeButton
     );
     const entry=journalEntry(getFamily(monster),getStage(monster.level));if(entry){const journal=document.createElement("p");journal.textContent="Habitat: "+entry.habitat+" • "+entry.story;profile.insertBefore(journal,closeButton);}
-    const personality=monsterPersonality(monster);if(personality){const info=document.createElement("p");info.textContent="Personality: "+personality.name+" — "+personality.description;profile.insertBefore(info,closeButton);}
     const bond=document.createElement("p");bond.textContent="Bond: "+bondRank(monster)+" • "+bondPoints(monster)+" points";profile.insertBefore(bond,closeButton);
     const nickname=document.createElement("input");nickname.type="text";nickname.maxLength=20;nickname.placeholder="Optional nickname";nickname.value=monster.nickname||"";nickname.setAttribute("aria-label","Scanborn nickname");
     const saveName=document.createElement("button");saveName.textContent="SAVE NICKNAME";
@@ -6645,6 +6782,7 @@ function activateRivalMember(index) {
   currentBattle.enemyMaxHP = member.maxHP;
   currentBattle.enemySignal = member.signal;
   currentBattle.enemyGuard = member.guard;
+  entryPassive(currentBattle,"enemy");
   renderArenaMonster(enemyBattleMonster, currentBattle.enemy);
   const activeRival = currentBattle.rivalSquad[index];
   if (activeRival.boss) {
@@ -6704,7 +6842,8 @@ function getMoveDamage(attacker, defender, power = 1, typed = false, breaker = f
   const boost=stages?stageFactor(stages.get(attacker)?.attack)/stageFactor(stages.get(defender)?.defence):1;
   const disruption=typed&&status(attacker)==="disruption"?.8:!typed&&status(attacker)==="burn"?.8:1;
   const armour=!typed&&status(defender)==="armour break"?.8:1;
-  const damage=(2+level*.35)*power*offense*boost*disruption/Math.max(1,resistance*armour*(breaker?.65:1));
+  const traits=battle?soloDamageFactor(attacker,defender,typed,elemental,battle):1;
+  const damage=(2+level*.35)*power*offense*boost*disruption*traits/Math.max(1,resistance*armour*(breaker?.65:1));
   return Math.max(1,Math.round(damage*affinity*(1+(typed?gearFor(attacker,"charm"):0))));
 }
 
@@ -6783,6 +6922,7 @@ function activateSquadMember(index) {
   currentBattle.playerHP = incoming.hp;
   currentBattle.playerSignal = incoming.signal;
   currentBattle.specialUsed = incoming.specialUsed;
+  entryPassive(currentBattle,"player");
   // A guard belongs to the outgoing monster, not the whole squad.
   playerIsDefending = false;
   shieldCapsuleActive = false;
@@ -6868,6 +7008,15 @@ function updateBattleSignals() {
   }
   updateBattleHealth();
   if(active){
+    const panel=document.getElementById("passiveInfo");
+    if(panel){
+      const describeTrait=m=>{
+        const p=monsterPassive(m),nature=monsterPersonality(m);
+        return m.name+" · "+(nature?nature.name+" · "+nature.description+" ":"")+
+          (p?passiveLabel(m)+" — "+p.description:"");
+      };
+      panel.textContent=describeTrait(player)+"\n"+describeTrait(currentBattle.enemy);
+    }
     const a=battleSpeed(player),b=battleSpeed(currentBattle.enemy);
     moveHint.textContent="Speed "+a+" vs "+b+" · "+(a>=b?"You act first at equal priority":"Opponent acts first at equal priority")+
       ". Jab first · Slam last (+50% damage). "+speciesMove(player,true)+" · "+Math.round(conditionRules[moveConditions[player.familyId]][0]*100)+"% "+moveConditions[player.familyId]+". Rift Breaker pierces defence.";
@@ -7509,12 +7658,11 @@ function enemyAttack(previousAction = "") {
       : breakingGuard ? "Rift Breaker pierced your guard" : "Guard reduced the impact";
     playerIsDefending = false;
     shieldCapsuleActive = false;
-    action += damage + " damage (" + shieldText + ")!";
-  } else {
-    action += damage + " damage!";
+    action += "("+shieldText+") ";
   }
-
-  const actual = Math.min(currentBattle.playerHP, damage);
+  const survival=surviveHit(currentBattle,"player",damage);
+  const actual = Math.min(currentBattle.playerHP,survival.damage);
+  action+=actual+" damage!"+survival.note;
   currentBattle.playerHP = Math.max(0, currentBattle.playerHP - actual);
   battleEffect("player", actual, "hit", secondaryMove || specialMotion);
   if(secondaryMove)action+=inflictMoveCondition("enemy",actual);
@@ -7522,7 +7670,7 @@ function enemyAttack(previousAction = "") {
   battleLog.textContent = "TURN " + currentBattle.turn + ": " +
     previousAction + " " + action;
   if (currentBattle.playerHP <= 0) {
-    battleLog.textContent += " " + player.name + " was defeated!";
+    battleLog.textContent += " " + player.name + " was defeated!"+knockoutBonus(enemy);
     storeActiveSquadState();
     const replacement = currentBattle.squad
       ? currentBattle.squad.findIndex((member, index) =>
@@ -7785,6 +7933,8 @@ function startArenaBattle(tutorial = false) {
     turn: 1
   };
 
+  entryPassive(currentBattle,"player");
+  entryPassive(currentBattle,"enemy");
   renderArenaMonster(enemyBattleMonster, currentBattle.enemy);
   syncActiveSquadUi();
   updateBattleSignals();
@@ -7811,7 +7961,8 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
       : " Enemy Guard absorbed part of the hit!";
   }
 
-  const actualDamage = Math.min(currentBattle.enemyHP, effective);
+  const survival=surviveHit(currentBattle,"enemy",effective);
+  const actualDamage = Math.min(currentBattle.enemyHP, survival.damage);
   currentBattle.enemyHP = Math.max(0, currentBattle.enemyHP - actualDamage);
   const activeRival = currentBattle.rivalSquad &&
     currentBattle.rivalSquad[currentBattle.activeRivalIndex];
@@ -7838,7 +7989,7 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
   if(secondaryNote)updateBattleHealth();
   const actionMessage = currentBattle.player.name + " " + action +
     " for " + actualDamage + " damage!" +
-    (bonus ? " " + bonus : "") + blockedMessage + bossAnnouncement + secondaryNote;
+    (bonus ? " " + bonus : "") + blockedMessage + bossAnnouncement + secondaryNote + survival.note + (currentBattle.enemyHP===0?knockoutBonus(currentBattle.player):"");
 
   if (currentBattle.enemyHP <= 0) {
     const recipient=currentBattle.player;

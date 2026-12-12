@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Scanborn</title>
   <meta name="description" content="Discover the unseen. Scan everyday barcodes to find, train and evolve Scanborn.">
-  <link rel="stylesheet" href="style.css?v=138.3.0">
+  <link rel="stylesheet" href="style.css?v=138.4.0">
   <style>
 #inventorySupplyFilters[hidden]{display:none!important}#inventorySupplyFilters button{min-height:44px;flex:1 1 auto}#inventorySupplyFilters button[aria-pressed="true"]{outline:2px solid #22c55e;outline-offset:1px}
 
@@ -703,6 +703,7 @@
         <button type="button" data-plan="expose">Expose<br>Enemy defences −1</button>
         <button type="button" data-plan="slow">Slow<br>Enemy speed −1</button>
       </div>
+      <p id="passiveInfo"></p>
       <p>Each tactic takes one turn. Jab earns 5 Signal. Stat moves cost 15 Signal and go before attacks. Stages range from −3 (half) to +3 (double). Switching clears stages and costs your turn. Conditions stay with the resting monster.</p>
     </details>
     <div id="battleItemsPanel" class="battle-items-panel" hidden></div>
@@ -739,6 +740,7 @@
     <p>Spend 35 Signal on an <strong>ELEMENTAL ATTACK</strong> or 55 on a guard-piercing <strong>RIFT BREAKER</strong>.</p>
     <p>Quick Jab acts first. Surge Slam acts last. Speed decides other core attacks, with ties going to you. Guard, items, switching, role moves and special abilities act before the opponent.</p>
     <p>Energy moves can cause one condition at a time. Burn weakens physical attacks and deals damage. Poison deals damage. Paralysis halves Speed. Sleep and freeze skip actions. Roots prevent voluntary switching. Blindness reduces accuracy. Confusion can cause self-damage. Bleeding hurts physical attackers. Signal Jam blocks special abilities. Armour break lowers physical defence and disruption reduces energy damage.</p>
+    <p>Every Scanborn has one passive from level 1. Check Tactics for both passives. A hidden passive is a rarer alternative. Your level 50 special remains separate.</p>
     <p>Your Scanborn keeps its original family and signature abilities.</p>
     <p>Rivals build Signal too, use charged elemental attacks, and can pierce repeated Guards with Rift Breaker. At level 50, your Scanborn also unlocks a unique special ability usable once per battle.</p>
   <div id="battleTypeLegend" class="battle-type-legend">
@@ -754,7 +756,7 @@
   </main>
 
   <script async src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="script.js?v=138.3.0"></script>
+<script src="script.js?v=138.4.0"></script>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
 <p>Two free Arena modes, each with its own ranking. Keep this lobby open while searching or battling.</p>

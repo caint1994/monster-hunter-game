@@ -6,6 +6,7 @@ function part(a,b){
   return src.slice(i,j);
 }
 const rules=[
+  part("function monsterPersonality(","function createTypeIdentity("),
   part("const moveConditions=","const MAX_SIGNAL"),
   part("function getMoveDamage(","function powerStrikeDamage("),
   part("function enemyHasInitiative(","function resolveOffensiveTurn("),

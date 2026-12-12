@@ -9,6 +9,7 @@ function part(start,end){
 }
 // Run production turn resolution with fixed base damage and synchronous timers.
 const combat=[
+  part("function monsterPersonality(","function createTypeIdentity("),
   part("function gainSignal(","\n}"),"}",
   part("function endPlayerTurn(","function renderBattleItems("),
   part("function applyPlayerAttack(","const roleMoveButton="),

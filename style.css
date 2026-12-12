@@ -2357,3 +2357,10 @@ html {
 #turnTactics button:disabled{opacity:.52}
 #turnTactics p{padding:0 12px 12px;font-size:13px;line-height:1.45}
 #battleArena :is(#playerHealthText,#enemyHealthText){height:auto;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+
+.individuality{background:#13293f;color:#eff8ff;border:1px solid #346880;border-radius:14px;text-align:left;padding:12px;margin:12px auto;max-width:460px;overflow-wrap:anywhere}
+.individuality small,.individuality strong,.passive-tag{color:#8eeade}
+.individuality p{margin:6px 0 10px;line-height:1.45;font-size:14px}
+.individuality summary{padding:12px 0;cursor:pointer}
+.type-identity-row .hidden-passive{color:#ffd26b}
+#turnTactics #passiveInfo{white-space:pre-line;text-align:left;padding:12px 14px 0;color:#b5f2ec}
