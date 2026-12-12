@@ -126,6 +126,29 @@ document.addEventListener("DOMContentLoaded", async () => {
         toggle.href = developerTestRequested ? "index.html?account=1" : "index.html?account=1&devtest=1";
         toggle.textContent = developerTestRequested ? "EXIT DEVELOPER TEST" : "DEVELOPER TEST";
         document.getElementById("seekerAccountLink")?.after(toggle);
+        const battleTestButton = document.createElement("button");
+        battleTestButton.type = "button";
+        battleTestButton.textContent = "RUN BATTLE SECURITY TEST";
+        battleTestButton.setAttribute("aria-label", "Run developer battle security test");
+        const battleTestResult = document.createElement("span");
+        battleTestResult.setAttribute("role", "status");
+        battleTestResult.setAttribute("aria-live", "polite");
+        battleTestResult.style.marginLeft = "0.5rem";
+        battleTestButton.addEventListener("click", async () => {
+          battleTestButton.disabled = true;
+          battleTestResult.textContent = "Testing secure battle...";
+          try {
+            const result = await transport.developerBattleSmokeTest(userId);
+            battleTestResult.textContent = result.passed && result.replay_rejected
+              ? "PASS: authenticated turn accepted; repeated turn rejected. No rewards issued."
+              : "FAIL: unexpected test response.";
+          } catch (error) {
+            battleTestResult.textContent = "TEST FAILED: " + (error?.message || "Request failed");
+          } finally {
+            battleTestButton.disabled = false;
+          }
+        });
+        toggle.after(battleTestButton, battleTestResult);
       }
       if (navigator.locks) {
         await new Promise((resolve, reject) => {
