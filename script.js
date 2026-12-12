@@ -158,6 +158,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       registerAccountScan = (barcode, requestId) => transport.registerDailyScan(userId, barcode, requestId);
       readScannerEnergy = () => transport.scannerEnergy(userId);
       scannerWeeklyChallenge = (claim) => transport.scannerWeeklyChallenge(userId, claim);
+      document.dispatchEvent(new Event("scanborn-scanner-account-ready"));
       const panel = document.getElementById("accountSync");
       const banner = document.getElementById("accountSyncStatus");
       const useCloud = document.getElementById("useCloudSave");
@@ -5968,6 +5969,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     finally { if (!weeklyClaimButton.hidden && !weeklyClaimButton.disabled) weeklyClaimButton.disabled = false; }
   };
   void refreshWeeklyScannerChallenge();
+  document.addEventListener("scanborn-scanner-account-ready", () => {
+    void refreshScannerEnergy();
+    void refreshWeeklyScannerChallenge();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") void refreshWeeklyScannerChallenge();
+  });
   const dailyScanKey = "monsterHunterDailyScans";
   const pendingAccountScans = new Map();
 
