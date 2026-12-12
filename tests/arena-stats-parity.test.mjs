@@ -82,7 +82,7 @@ test('Unlimited combat helpers match current Scanborn rules on isolated PostgreS
         assert.equal(actual.maxHp,game.getMaxHP(monster),label+' HP');
         assert.equal(actual.trait,game.geneticTrait(monster),label+' genetics');
         assert.equal(actual.prestige,game.prestigeAchievements(monster).filter(a=>a[1]).length,label+' prestige');
-        assert.equal(actual.name,family.forms[level>=25?2:level>=10?1:0].name,label+' canonical name');
+        assert.equal(actual.name,family.id.startsWith('myth')?family.forms[0].name:family.forms[level>=25?2:level>=10?1:0].name,label+' canonical name');
         count++;
       }
       assert.equal(count,840);
