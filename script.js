@@ -3052,9 +3052,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     const art = createStaticArtwork(monster, large, battle);
     // Emberfang's rig is opt-in and swaps in only after all PNG layers load.
     // Every other form retains the current motion engine, including iOS fallbacks.
-    if (monster.name === "Emberfang") {
-      try { window.EmberfangRig?.mount(art); } catch { /* Keep original image. */ }
-    }
+    // Emberfang's extracted pieces still have incorrect registration coordinates.
+    // Keep the correct original artwork visible until a calibrated rig passes visual QA.
+    // The rig source and PNG assets remain in the repository for refinement.
+    // Do not mount the experimental rig into player-facing views.
     // Animation is presentation only: the original artwork stays available if
     // motion is disabled, the image cannot load, or Canvas is unsupported.
     try {
