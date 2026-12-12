@@ -41,7 +41,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           return;
         }
         const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-        const {connectCloud} = await import("./cloud-save.mjs?v=138.1.5");
+        const {connectCloud} = await import("./cloud-save.mjs?v=138.1.6");
         const {client} = connectCloud(createClient);
         const session = await readAccountSession(client);
         const destination = session.status === "signed_in" && canResumeAccount(localStorage, session.user.id)
@@ -80,11 +80,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   let readBossBadge = null;
   let registerAccountScan = null;
   let readScannerEnergy = null;
+  let scannerWeeklyChallenge = null;
   let scheduleAccountSave = null;
   if ((!testMode || developerTestRequested) && !guestMode && launchParams.get("account") === "1") {
     try {
       const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-      const {connectCloud, SAVE_KEYS} = await import("./cloud-save.mjs?v=138.1.5");
+      const {connectCloud, SAVE_KEYS} = await import("./cloud-save.mjs?v=138.1.6");
       const {readAccountSession, rememberAccount, forgetAccount} = await import("./account-session.mjs?v=137.8.37");
       const {accountStorage, seedAccount} = await import("./account-storage.mjs?v=137.8.8");
       const {autosave, openAccountSave} = await import("./cloud-autosave.mjs?v=137.8.37");
@@ -156,6 +157,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       readBossBadge = () => transport.readClubBossBadge(userId);
       registerAccountScan = (barcode, requestId) => transport.registerDailyScan(userId, barcode, requestId);
       readScannerEnergy = () => transport.scannerEnergy(userId);
+      scannerWeeklyChallenge = (claim) => transport.scannerWeeklyChallenge(userId, claim);
       const panel = document.getElementById("accountSync");
       const banner = document.getElementById("accountSyncStatus");
       const useCloud = document.getElementById("useCloudSave");
@@ -5927,6 +5929,42 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") void refreshScannerEnergy();
   });
+  const weeklyChallengeBox = document.createElement("div");
+  weeklyChallengeBox.style.cssText = "padding:8px 12px;margin:6px 0;border:1px solid #667;border-radius:10px;text-align:center";
+  const weeklyChallengeLabel = document.createElement("span");
+  weeklyChallengeLabel.textContent = "Weekly scanner challenge: loading…";
+  const weeklyClaimButton = document.createElement("button");
+  weeklyClaimButton.type = "button";
+  weeklyClaimButton.textContent = "Claim +3 Energy";
+  weeklyClaimButton.hidden = true;
+  weeklyClaimButton.style.marginLeft = "10px";
+  weeklyChallengeBox.append(weeklyChallengeLabel,weeklyClaimButton);
+  scannerSection.insertBefore(weeklyChallengeBox,document.getElementById("scannerActivity"));
+  async function refreshWeeklyScannerChallenge() {
+    if (!scannerWeeklyChallenge) {
+      weeklyChallengeLabel.textContent = "Weekly challenge: sign in to participate";
+      return;
+    }
+    try {
+      const state = await scannerWeeklyChallenge(false);
+      weeklyChallengeLabel.textContent = "Weekly challenge: " + Math.min(state.scans,state.target) + "/" + state.target +
+        " different daily barcode scans • +3 Energy" + (state.claimed ? " • Claimed" : "");
+      weeklyClaimButton.hidden = state.claimed || state.scans < state.target;
+    } catch {
+      weeklyChallengeLabel.textContent = "Weekly challenge unavailable offline";
+      weeklyClaimButton.hidden = true;
+    }
+  }
+  weeklyClaimButton.onclick = async () => {
+    weeklyClaimButton.disabled = true;
+    try {
+      await scannerWeeklyChallenge(true);
+      await refreshScannerEnergy();
+      await refreshWeeklyScannerChallenge();
+    } catch { weeklyChallengeLabel.textContent = "Could not claim energy. Please try again."; }
+    finally { weeklyClaimButton.disabled = false; }
+  };
+  void refreshWeeklyScannerChallenge();
   const dailyScanKey = "monsterHunterDailyScans";
   const pendingAccountScans = new Map();
 
@@ -6016,6 +6054,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     discoverMonster(barcode);
     void refreshScannerEnergy();
+    void refreshWeeklyScannerChallenge();
   }
 
   function makeScanner(){
