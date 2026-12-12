@@ -3090,6 +3090,24 @@ document.addEventListener("DOMContentLoaded", async () => {
     fallback.style.fontSize = large ? "70px" : "38px";
     fallback.textContent = monster.emoji || "❔";
 
+    // Emberfang uses the approved standalone painting, not the first tile in
+    // the shared fire sheet (which is a different-looking creature).
+    if (monster.name === "Emberfang") {
+      const image = document.createElement("img");
+      image.src = "emberfang.png";
+      image.alt = "Emberfang";
+      image.loading = large ? "eager" : "lazy";
+      image.decoding = "async";
+      image.style.display = "block";
+      image.style.width = "100%";
+      image.style.maxWidth = large ? "260px" : "140px";
+      image.style.height = "auto";
+      image.style.objectFit = "contain";
+      image.onerror = () => image.replaceWith(fallback);
+      wrapper.appendChild(image);
+      return wrapper;
+    }
+
     const fireIndex=["Emberfang","Blazetail","Infernodrake","Glimoth","Prismwing","Sunweaver","Cindercub","Lavabastion","Volcanox","Sootling","Ashveil","Smokewraith"].indexOf(monster.name);
     if(fireIndex!==-1){
       const xs=[0,422,878,1408],ys=[0,254,503,756,1056];
