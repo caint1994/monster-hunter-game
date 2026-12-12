@@ -2678,7 +2678,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     heading.textContent = enemy.name + " challenges you!";
     const intro = document.createElement("p");
     intro.textContent = "A wild " + getFamily(enemy).element +
-      " Scanborn appeared from this barcode. Its battle level and evolved form scale to your squad leader. Win for the usual victory XP!";
+      " Scanborn appeared from this barcode. Its battle level scales to your squad leader. Win for the usual victory XP!";
     const fight = document.createElement("button");
     fight.textContent = "⚔️ BATTLE WILD SCANBORN";
     fight.disabled = collection.length === 0 || !inventoryWritable;
@@ -3041,42 +3041,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     scannerFeedback("info","Reward already claimed","This barcode has already awarded its one-time reward.","Try a different barcode.");
   }
 
-  // Original artwork for all 18 monster forms.
-  // Names are read from the existing evolution families; saved data is unchanged.
-  const originalArtwork = {
-    Emberfang: "emberfang.png",
-    Blazetail: "artwork/blazetail.webp",
-    Pebblit: "artwork/families/pebblit.svg",
-    Cragroller: "artwork/families/cragroller.svg",
-    Monolithorn: "artwork/families/monolithorn.svg",
-    Zephylet: "artwork/families/zephylet.svg",
-    Gustrel: "artwork/families/gustrel.svg",
-    Tempestalon: "artwork/families/tempestalon.svg",
-    Glimoth: "artwork/families/glimoth.svg",
-    Prismwing: "artwork/families/prismwing.svg",
-    Sunweaver: "artwork/families/sunweaver.svg",
-    Rivetick: "artwork/families/rivetick.svg",
-    Gearmantis: "artwork/families/gearmantis.svg",
-    Steelarchon: "artwork/families/steelarchon.svg",
-    Nibblisk: "artwork/families/nibblisk.svg",
-    Venomcoil: "artwork/families/venomcoil.svg",
-    Scorpionyx: "artwork/families/scorpionyx.svg",
-    Orblet: "artwork/families/orblet.svg",
-    Nebuloom: "artwork/families/nebuloom.svg",
-    Astralume: "artwork/families/astralume.svg"
-  };
-
-  // Each indexed image occupies a square cell in a lightweight artwork sheet.
-  const elementalArtwork = {
-    Infernodrake: 0, Tideclaw: 1, Riptalon: 2, Abyssalord: 3,
-    Voltbit: 4, Sparkstrike: 5, Thundermaw: 6,
-    Mossback: 7, Thornhorn: 8, Elderbloom: 9
-  };
-  const shadowIceArtwork = {
-    Burrowbit: 0, Cragclaw: 1, Tremormaw: 2,
-    Frosthorn: 3, Glacierfang: 4, Frosttitan: 5
-  };
-
   // Artwork reset (December 2026): presentation only. All existing monster
   // names, types, levels, battle stats, saves and progression remain untouched.
   // No legacy image URL or motion renderer is loaded by this component.
@@ -3102,174 +3066,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     tile.append(glyph, name);
     art.append(tile);
     return art;
-  }
-
-  function createStaticArtwork(monster, large = false, battle = false) {
-    const wrapper = document.createElement("div");
-    wrapper.className="creature-artwork type-"+getBattleType(monster)+(isMasterTrained(monster)?" master-trained-art":"");
-    wrapper.style.display = "flex";
-    wrapper.style.alignItems = "center";
-    wrapper.style.justifyContent = "center";
-    wrapper.style.width = "100%";
-    const skin=expansion.claims[expansion.skins[monster.barcode]];
-    if(skin&&skin.kind==="skin"&&skin.family===monster.familyId)wrapper.style.filter=["hue-rotate(100deg) saturate(1.4)","sepia(.65) saturate(1.8)","hue-rotate(220deg) saturate(.8) brightness(.85)"][skin.variant];
-
-    const premiumSkin=typeof monsterSelections!=="undefined"&&monsterSelections?.get(monster.barcode)?.monsterSkin;
-    if(premiumSkin&&ownsPremiumCosmetic(premiumSkin)&&premiumSkin.split("-")[0]===String(monster.element).toLowerCase())wrapper.style.filter={"aurora":"hue-rotate(100deg) saturate(1.4)","solar":"sepia(.65) saturate(1.8)","phantom":"hue-rotate(220deg) saturate(.8) brightness(.85)"}[premiumSkin.split("-")[1]];
-    const fallback = document.createElement("div");
-    fallback.style.fontSize = large ? "70px" : "38px";
-    fallback.textContent = monster.emoji || "❔";
-
-    // Emberfang uses the approved standalone painting, not the first tile in
-    // the shared fire sheet (which is a different-looking creature).
-    if (monster.name === "Emberfang") {
-      const image = document.createElement("img");
-      image.src = "emberfang.png";
-      image.alt = "Emberfang";
-      image.loading = large ? "eager" : "lazy";
-      image.decoding = "async";
-      image.style.display = "block";
-      image.style.width = "100%";
-      image.style.maxWidth = large ? "260px" : "140px";
-      image.style.height = "auto";
-      image.style.objectFit = "contain";
-      image.onerror = () => image.replaceWith(fallback);
-      wrapper.appendChild(image);
-      return wrapper;
-    }
-
-    const fireIndex=["Emberfang","Blazetail","Infernodrake","Glimoth","Prismwing","Sunweaver","Cindercub","Lavabastion","Volcanox","Sootling","Ashveil","Smokewraith"].indexOf(monster.name);
-    if(fireIndex!==-1){
-      const xs=[0,422,878,1408],ys=[0,254,503,756,1056];
-      const col=fireIndex%3,row=Math.floor(fireIndex/3);
-      const w=xs[col+1]-xs[col],h=ys[row+1]-ys[row];
-      const crop=document.createElement("div");
-      crop.style.position="relative";crop.style.overflow="hidden";
-      crop.style.width="100%";crop.style.maxWidth=large?"260px":"140px";
-      crop.style.aspectRatio=w+"/"+h;
-      const image=document.createElement("img");image.src="artwork/fire-monsters.png";image.alt=monster.name;
-      image.style.position="absolute";image.style.maxWidth="none";image.style.maxHeight="none";
-      image.style.width=(1408/w*100)+"%";image.style.height=(1056/h*100)+"%";
-      image.style.left=(-xs[col]/w*100)+"%";image.style.top=(-ys[row]/h*100)+"%";
-      image.loading=large?"eager":"lazy";image.onerror=()=>crop.replaceWith(fallback);
-      crop.appendChild(image);wrapper.appendChild(crop);return wrapper;
-    }
-
-    const waterIndex=["Frosthorn","Glacierfang","Frosttitan","Bubblefin","Pearlfin","Tidalume","Finbit","Coralblade","Reefrazor","Tideclaw","Riptalon","Abyssalord"].indexOf(monster.name);
-    if(waterIndex!==-1){
-      const xs=[0,400,850,1408],ys=[0,265,525,775,1056];
-      const col=waterIndex%3,row=Math.floor(waterIndex/3);
-      const w=xs[col+1]-xs[col],h=ys[row+1]-ys[row];
-      const crop=document.createElement("div");
-      crop.style.position="relative";crop.style.overflow="hidden";
-      crop.style.width="100%";crop.style.maxWidth=large?"260px":"140px";
-      crop.style.aspectRatio=w+"/"+h;
-      const image=document.createElement("img");image.src="artwork/water-monsters.png";image.alt=monster.name;
-      image.style.position="absolute";image.style.maxWidth="none";image.style.maxHeight="none";
-      image.style.width=(1408/w*100)+"%";image.style.height=(1056/h*100)+"%";
-      image.style.left=(-xs[col]/w*100)+"%";image.style.top=(-ys[row]/h*100)+"%";
-      image.loading=large?"eager":"lazy";image.onerror=()=>crop.replaceWith(fallback);
-      crop.appendChild(image);wrapper.appendChild(crop);return wrapper;
-    }
-
-    const earthIndex=["Mossback","Thornhorn","Elderbloom","Pebblit","Cragroller","Monolithorn","Burrowbit","Cragclaw","Tremormaw","Nibblisk","Venomcoil","Scorpionyx"].indexOf(monster.name);
-    if(earthIndex!==-1){
-      const xs=[0,410,850,1408],ys=[0,285,530,780,1056];
-      const col=earthIndex%3,row=Math.floor(earthIndex/3);
-      const w=xs[col+1]-xs[col],h=ys[row+1]-ys[row];
-      const crop=document.createElement("div");
-      crop.style.position="relative";crop.style.overflow="hidden";
-      crop.style.width="100%";crop.style.maxWidth=large?"260px":"140px";
-      crop.style.aspectRatio=w+"/"+h;
-      const image=document.createElement("img");image.src="artwork/earth-monsters.png";image.alt=monster.name;
-      image.style.position="absolute";image.style.maxWidth="none";image.style.maxHeight="none";
-      image.style.width=(1408/w*100)+"%";image.style.height=(1056/h*100)+"%";
-      image.style.left=(-xs[col]/w*100)+"%";image.style.top=(-ys[row]/h*100)+"%";
-      image.loading=large?"eager":"lazy";image.onerror=()=>crop.replaceWith(fallback);
-      crop.appendChild(image);wrapper.appendChild(crop);return wrapper;
-    }
-
-    const electricIndex=["Voltbit","Sparkstrike","Thundermaw","Zephylet","Gustrel","Tempestalon","Rivetick","Gearmantis","Steelarchon","Orblet","Nebuloom","Astralume"].indexOf(monster.name);
-    if(electricIndex!==-1){
-      const xs=[0,370,800,1408],ys=[0,270,530,765,1056];
-      const col=electricIndex%3,row=Math.floor(electricIndex/3);
-      const w=xs[col+1]-xs[col],h=ys[row+1]-ys[row];
-      const crop=document.createElement("div");
-      crop.style.position="relative";crop.style.overflow="hidden";
-      crop.style.width="100%";crop.style.maxWidth=large?"260px":"140px";
-      crop.style.aspectRatio=w+"/"+h;
-      const image=document.createElement("img");image.src="artwork/electric-monsters.png";image.alt=monster.name;
-      image.style.position="absolute";image.style.maxWidth="none";image.style.maxHeight="none";
-      image.style.width=(1408/w*100)+"%";image.style.height=(1056/h*100)+"%";
-      image.style.left=(-xs[col]/w*100)+"%";image.style.top=(-ys[row]/h*100)+"%";
-      image.loading=large?"eager":"lazy";image.onerror=()=>crop.replaceWith(fallback);
-      crop.appendChild(image);wrapper.appendChild(crop);return wrapper;
-    }
-
-    const mythicalIndex=["Lavabud","Lavarok","Lavathan","Kraklet","Krakthul","Krakenor","Oakling","Oakent","Oaklord","Voltclaw","Sparkraptor","Thundoraptor"].indexOf(monster.name);
-    if(mythicalIndex!==-1){
-      const xs=[0,325,790,1408],ys=[0,260,510,770,1056];
-      const col=mythicalIndex%3,row=Math.floor(mythicalIndex/3);
-      // Keep the printed sheet labels outside the mirrored battle crop.
-      const top = battle ? [52, 275, 519, 747][row] : ys[row];
-      const bottom = battle ? [222, 440, 684, 921][row] : ys[row+1];
-      const w=xs[col+1]-xs[col],h=bottom-top;
-      const crop=document.createElement("div");
-      crop.style.position="relative";crop.style.overflow="hidden";
-      crop.style.width="100%";crop.style.maxWidth=large?"260px":"140px";
-      crop.style.aspectRatio=w+"/"+h;
-      const image=document.createElement("img");image.src="artwork/mythical-monsters.png";image.alt=monster.name;
-      image.style.position="absolute";image.style.maxWidth="none";image.style.maxHeight="none";
-      image.style.width=(1408/w*100)+"%";image.style.height=(1056/h*100)+"%";
-      image.style.left=(-xs[col]/w*100)+"%";image.style.top=(-top/h*100)+"%";
-      image.loading=large?"eager":"lazy";image.onerror=()=>crop.replaceWith(fallback);
-      crop.appendChild(image);wrapper.appendChild(crop);return wrapper;
-    }
-
-    const originalFile = originalArtwork[monster.name];
-    if (originalFile) {
-      const image = document.createElement("img");
-      image.src = originalFile;
-      image.alt = monster.name;
-      image.style.width = "100%";
-      image.style.maxWidth = large ? "260px" : "140px";
-      image.style.height = large ? "200px" : "120px";
-      image.style.objectFit = "contain";
-      image.loading = large ? "eager" : "lazy";
-      image.onerror = () => image.replaceWith(fallback);
-      wrapper.appendChild(image);
-      return wrapper;
-    }
-
-    const isShadowIce = Object.prototype.hasOwnProperty.call(
-      shadowIceArtwork, monster.name
-    );
-    const position = isShadowIce
-      ? shadowIceArtwork[monster.name]
-      : elementalArtwork[monster.name];
-
-    if (position !== undefined) {
-      const columns = isShadowIce ? 3 : 5;
-      const crop = document.createElement("div");
-      crop.className = large ? "monster-sprite-crop large" : "monster-sprite-crop";
-      const image = document.createElement("img");
-      image.src = isShadowIce
-        ? "artwork/shadow-ice-sprite.avif"
-        : "artwork/monster-sprite.avif";
-      image.alt = monster.name;
-      image.loading = large ? "eager" : "lazy";
-      image.decoding = "async";
-      image.style.width = (columns * 100) + "%";
-      image.style.left = (-100 * (position % columns)) + "%";
-      image.style.top = (-100 * Math.floor(position / columns)) + "%";
-      image.onerror = () => crop.replaceWith(fallback);
-      crop.appendChild(image);
-      wrapper.appendChild(crop);
-      return wrapper;
-    }
-
-    wrapper.appendChild(fallback);
-    return wrapper;
   }
 
   // Reserve the perspective-only pose for artwork that looks straight ahead.
@@ -5483,8 +5279,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     const {before,after,kind="evolution"}=evolutionQueue.shift();
     playGameSound(kind);
     const dialog=document.createElement("dialog");dialog.className="evolution-dialog type-"+getBattleType(after)+" celebration-"+kind;
-    dialog.setAttribute("aria-label",kind==="egg"?"Mystery egg hatched":kind==="mythical"?"Mythical awakened":"Scanborn evolution");
-    const heading=document.createElement("h2");heading.textContent=kind==="egg"?"MYSTERY EGG HATCHED!":kind==="mythical"?"MYTHICAL AWAKENED!":"SCANBORN EVOLUTION!";
+    dialog.setAttribute("aria-label",kind==="egg"?"Mystery egg hatched":kind==="mythical"?"Mythical awakened":"Scanborn discovered");
+    const heading=document.createElement("h2");heading.textContent=kind==="egg"?"MYSTERY EGG HATCHED!":kind==="mythical"?"MYTHICAL AWAKENED!":"SCANBORN DISCOVERED!";
     const stage=document.createElement("div");stage.className="evolution-stage";
     const oldArt=before?createArtwork(before,true):document.createElement("div"),newArt=createArtwork(after,true);
     if(!before){oldArt.className="creature-artwork";const symbol=document.createElement("span");symbol.className="celebration-symbol";symbol.textContent=kind==="egg"?"🥚":"✦";oldArt.append(symbol);if(kind==="egg"){const crack=document.createElement("span");crack.className="egg-crack";crack.textContent="ϟ";oldArt.append(crack);}}
