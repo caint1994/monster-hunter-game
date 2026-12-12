@@ -167,18 +167,40 @@ export function cloudTransport(client, bindToken) {
       const call = async body => {
         const {data, error} = await request.functions.invoke("scanborn-battle-verification", {body});
         if (error) throw error;
+        if (data?.error) throw Error(data.error);
         return data;
       };
-      const started = await call({action:"start",test_mode:true,battle_type:"standard"});
-      if (started?.status !== "active" || !started.session_id) throw Error("Test battle failed to start");
-      const turn = await call({action:"turn",test_mode:true,session_id:started.session_id,move:"defend",expected_turn:1});
-      if (turn?.turn !== 1 || !Number.isInteger(turn.player_hp)) throw Error("Test battle turn failed");
-      let replayRejected = false;
+      let sessionId = null;
+      let testError = null;
+      let result = null;
       try {
-        await call({action:"turn",test_mode:true,session_id:started.session_id,move:"defend",expected_turn:1});
-      } catch { replayRejected = true; }
-      if (!replayRejected) throw Error("Repeated turn was not rejected");
-      return {passed:true,session_id:started.session_id,first_turn:turn.turn,replay_rejected:true,rewards_active:false};
+        const started = await call({action:"start",test_mode:true,battle_type:"standard"});
+        if (typeof started?.session_id !== "string") throw Error("Test battle failed to start");
+        sessionId = started.session_id;
+        if (started.status !== "active") throw Error("Test battle did not activate");
+        const turn = await call({action:"turn",test_mode:true,session_id:sessionId,move:"defend",expected_turn:1});
+        if (turn?.turn !== 1 || !Number.isInteger(turn.player_hp)) throw Error("Test battle turn failed");
+        let replayRejected = false;
+        try {
+          await call({action:"turn",test_mode:true,session_id:sessionId,move:"defend",expected_turn:1});
+        } catch { replayRejected = true; }
+        if (!replayRejected) throw Error("Repeated turn was not rejected");
+        result = {passed:true,first_turn:turn.turn,replay_rejected:true,rewards_active:false};
+      } catch (error) {
+        testError = error;
+      }
+      if (sessionId) {
+        try {
+          const cleanup = await call({action:"cancel",test_mode:true,session_id:sessionId});
+          if (cleanup?.status !== "test_cancelled" || cleanup.cancelled !== true) {
+            throw Error("Test session cleanup was not confirmed");
+          }
+        } catch (error) {
+          throw Error("Battle test cleanup failed: " + (error?.message || "Unknown error"));
+        }
+      }
+      if (testError) throw testError;
+      return {...result,session_cleaned:true};
     },
     async verifiedBattleWeeklyProgress(userId) {
       const request = await verify(userId);
