@@ -2,7 +2,8 @@
 document.addEventListener("DOMContentLoaded", async () => {
   const launchParams = new URLSearchParams(location.search);
   const developerTestRequested = launchParams.get("devtest") === "1";
-  const testMode = launchParams.get("test") === "1" || developerTestRequested;
+  // Test privileges require the authenticated developer route; public ?test=1 is disabled.
+  const testMode = developerTestRequested;
   const guestMode = launchParams.get("guest") === "1";
   function reloadAccountAfterRestore(event) {
     if (event.persisted && !testMode && launchParams.get("guest") !== "1" && launchParams.get("account") === "1") location.reload();
