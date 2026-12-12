@@ -2286,7 +2286,7 @@ test("V100 sprite frame offsets and strip positions are deterministic",()=>{cons
 
  test("V114 level and type advantage strongly favour the higher-level monster",()=>{const start=script.indexOf("function getMoveDamage("),end=script.indexOf("function powerStrikeDamage(",start);const ctx=vm.createContext({monsterStats:m=>m.stats,getRole:()=>"neutral",gearFor:()=>0,geneBonus:()=>0,elementMultiplier:(a,b)=>a==="water"&&b==="fire"?1.3:a==="fire"&&b==="water"?.75:1});vm.runInContext(script.slice(start,end),ctx);const fire={level:10,familyId:"fire",stats:{attack:45,defence:34,specialAttack:40,specialDefence:30}},water={level:25,familyId:"water",stats:{attack:76,defence:84,specialAttack:72,specialDefence:84}};assert.ok(ctx.getMoveDamage(water,fire,1.3,true)>4*ctx.getMoveDamage(fire,water,1.3,true));assert.ok(ctx.getMoveDamage(fire,water,1,false)>0);});
 
- test("V115 higher speed wins initiative and ties favour player",()=>{const start=script.indexOf("function enemyHasInitiative("),end=script.indexOf("function resolveOffensiveTurn(",start);const ctx=vm.createContext({monsterStats:m=>m});vm.runInContext(script.slice(start,end),ctx);assert.equal(ctx.enemyHasInitiative({speed:20},{speed:30}),true);assert.equal(ctx.enemyHasInitiative({speed:30},{speed:30}),false);assert.equal(ctx.enemyHasInitiative({speed:40},{speed:30}),false);});
+ test("V115 higher speed wins initiative and ties favour player",()=>{const start=script.indexOf("function enemyHasInitiative("),end=script.indexOf("function resolveOffensiveTurn(",start);const ctx=vm.createContext({battleSpeed:m=>m.speed});vm.runInContext(script.slice(start,end),ctx);assert.equal(ctx.enemyHasInitiative({speed:20},{speed:30}),true);assert.equal(ctx.enemyHasInitiative({speed:30},{speed:30}),false);assert.equal(ctx.enemyHasInitiative({speed:40},{speed:30}),false);});
 
  test("V115 faster enemy acts once before a standard attack",async()=>{const app=createGame(undefined,"",()=>0.6);await startGame(app);await app.el("attackButton").click();assert.match(app.el("battleLog").textContent,/acts first \(Speed\)/);assert.equal(app.el("enemySignalText").textContent,"45 / 100");assert.equal(app.el("playerSignalText").textContent,"40 / 100");assert.equal(app.el("battleTurnText").textContent,"TURN 2");});
 
@@ -2327,7 +2327,7 @@ test("V121 all species move powers scale by evolution and affect standard damage
 
  test("V122 damage conditions are battle-local and modify only the relevant stat",()=>{const p=script.indexOf("function getMoveDamage("),q=script.indexOf("function powerStrikeDamage(",p);const ctx=vm.createContext({monsterStats:m=>m.stats,getRole:()=>"neutral",gearFor:()=>0,geneBonus:()=>0,elementMultiplier:()=>1});vm.runInContext(script.slice(p,q),ctx);const a={level:50,stats:{attack:100,specialAttack:100}},b={stats:{defence:50,specialDefence:50}};const normal=ctx.getMoveDamage(a,b),special=ctx.getMoveDamage(a,b,1,true);const conditions=new Map([[a,{kind:"disruption"}],[b,{kind:"armour break"}]]);assert.ok(ctx.getMoveDamage(a,b,1,false,false,false,conditions)>normal);assert.ok(ctx.getMoveDamage(a,b,1,true,false,true,conditions)<special);assert.equal(ctx.getMoveDamage(a,b),normal);});
 
- test("V122.2 condition duration and nonlethal residual damage are bounded",()=>{const p=script.indexOf("const moveConditions="),q=script.indexOf("function playerConditionAllowsAction",p);const player={familyId:"fire",name:"Fire"},enemy={familyId:"ice",name:"Ice"};const battle={player,enemy,playerHP:100,playerMaxHP:100,enemyHP:10,enemyMaxHP:100,turn:1};const ctx=vm.createContext({currentBattle:battle,Math:Object.assign(Object.create(Math),{random:()=>0}),updateBattleHealth(){}});vm.runInContext(script.slice(p,q),ctx);assert.match(ctx.inflictMoveCondition("player",5),/burn/);assert.equal(ctx.inflictMoveCondition("player",5),"");ctx.conditionTurn("enemy");assert.equal(battle.enemyHP,6);ctx.conditionTurn("enemy");assert.equal(battle.enemyHP,6);battle.turn++;ctx.conditionTurn("enemy");battle.turn++;ctx.conditionTurn("enemy");assert.equal(battle.enemyHP,1);assert.equal(ctx.combatCondition(enemy),undefined);assert.equal(Object.keys(enemy).length,2);});
+ test("V122.2 condition duration and nonlethal residual damage are bounded",()=>{const p=script.indexOf("const moveConditions="),q=script.indexOf("function playerConditionAllowsAction",p);const player={familyId:"fire",name:"Fire"},enemy={familyId:"ice",name:"Ice"};const battle={player,enemy,playerHP:100,playerMaxHP:100,enemyHP:10,enemyMaxHP:100,turn:1};const ctx=vm.createContext({currentBattle:battle,Math:Object.assign(Object.create(Math),{random:()=>0}),updateBattleHealth(){}});vm.runInContext(script.slice(p,q),ctx);assert.match(ctx.inflictMoveCondition("player",5),/burn/);assert.equal(ctx.inflictMoveCondition("player",5),"");ctx.conditionTurn("enemy");assert.equal(battle.enemyHP,5);ctx.conditionTurn("enemy");assert.equal(battle.enemyHP,5);battle.turn++;ctx.conditionTurn("enemy");battle.turn++;ctx.conditionTurn("enemy");assert.equal(battle.enemyHP,1);battle.turn++;assert.equal(ctx.combatCondition(enemy),undefined);assert.equal(Object.keys(enemy).length,2);});
 
  test("V123 enemy damage prediction respects caps and guards and conserves Signal on finishing hits",()=>{const p=script.indexOf("function enemyProjectedDamage("),q=script.indexOf("function enemyAttack(",p);const ctx=vm.createContext({});vm.runInContext(script.slice(p,q),ctx);assert.equal(ctx.enemyProjectedDamage(1000,100),34);assert.equal(ctx.enemyProjectedDamage(1000,100,true),17);assert.equal(ctx.enemyProjectedDamage(1000,100,true,true),9);assert.equal(ctx.enemyPrefersElemental(20,30,15),false);assert.equal(ctx.enemyPrefersElemental(10,20,15),true);assert.equal(ctx.enemyPrefersElemental(20,10,50),false);assert.equal(ctx.enemyPrefersElemental(20,22,50,3),true);});
 
@@ -2418,7 +2418,7 @@ test("V127.3 controlled level and rarity progression",async()=>{
 test("V127.4 secondary effect proc rates and action costs",()=>{
  const p=script.indexOf("const moveConditions="),q=script.indexOf("function playerConditionAllowsAction",p);
  const rows=[];
- for(const [family,kind,probability] of [["fire","burn",.25],["venom","poison",.25],["electric","paralysis",.20],["ice","freeze",.10],["stone","armour break",.25],["wind","disruption",.25],["water","life drain",.30]]){
+ for(const [family,kind,probability] of [["fire","burn",.25],["venom","poison",.25],["electric","paralysis",.20],["ice","freeze",.10],["stone","armour break",.25],["light","disruption",.25],["wind","confusion",.25],["smoke","bleeding",.3],["shadow","blindness",.25],["nature","rooted",.30],["cosmic","sleep",.15],["water","life drain",.30]]){
  let seed=1274,procs=0,hpLost=0,hpHealed=0,skips=0;
  const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
  const player={familyId:family,name:"Player"},enemy={familyId:"fire",name:"Enemy"};
@@ -2431,8 +2431,8 @@ test("V127.4 secondary effect proc rates and action costs",()=>{
  hpLost+=100-battle.enemyHP;hpHealed+=battle.playerHP-50;
  }
  assert.ok(Math.abs(procs/1000-probability)<.05,kind+" proc rate");
- if(kind==="burn")assert.equal(hpLost,procs*12);
- if(kind==="poison")assert.equal(hpLost,procs*18);
+ if(kind==="burn")assert.equal(hpLost,procs*15);
+ if(kind==="poison")assert.equal(hpLost,procs*24);
  if(kind==="freeze")assert.equal(skips,procs);
  if(kind==="life drain")assert.equal(hpHealed,procs*5);
  rows.push({kind,procs,hpLost,hpHealed,skips});
@@ -2567,7 +2567,7 @@ test("V128.4.1 active role abilities respect costs, healing caps and living alli
  let click,damage=0,ended=0;
  const squad=[{hp:50,maxHP:100},{hp:95,maxHP:100},{hp:0,maxHP:100}];
  const battle={player:{},enemy:{},playerHP:50,enemyHP:100,playerSignal:40,enemySignal:20,squad,activeSquadIndex:0};
- const ctx=vm.createContext({document:{getElementById:()=>({addEventListener:(e,fn)=>click=fn})},currentBattle:battle,battleFinished:false,getRole:()=>role,storeActiveSquadState:()=>{},playerConditionAllowsAction:()=>true,powerStrikeDamage:()=>29,getMoveDamage:()=>17,applyPlayerAttack:d=>damage=d,playerIsDefending:false,gainSignal:(side,n)=>battle.playerSignal+=n,battleEffect:()=>{},endPlayerTurn:()=>ended++,gearFor:()=>0,updateBattleHealth:()=>{},renderSquadRoster:()=>{},battleLog:{}});
+ const ctx=vm.createContext({document:{getElementById:()=>({addEventListener:(e,fn)=>click=fn})},currentBattle:battle,battleFinished:false,getRole:()=>role,jamSpecial:()=>"",storeActiveSquadState:()=>{},playerConditionAllowsAction:()=>true,powerStrikeDamage:()=>29,getMoveDamage:()=>17,applyPlayerAttack:d=>damage=d,playerIsDefending:false,gainSignal:(side,n)=>battle.playerSignal+=n,battleEffect:()=>{},endPlayerTurn:()=>ended++,gearFor:()=>0,updateBattleHealth:()=>{},renderSquadRoster:()=>{},battleLog:{}});
  vm.runInContext(script.slice(p,q),ctx);
  battle.playerSignal=39;click();assert.equal(battle.playerSignal,39);assert.equal(damage,0);assert.equal(ended,0);
  battle.playerSignal=40;click();

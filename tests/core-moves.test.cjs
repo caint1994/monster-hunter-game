@@ -12,7 +12,8 @@ const combat=[
   part("function gainSignal(","\n}"),"}",
   part("function endPlayerTurn(","function renderBattleItems("),
   part("function applyPlayerAttack(","const roleMoveButton="),
-  part("function enemyHasInitiative(","attackButton.addEventListener(")
+  part("function stageFactor(","function effectLabel("),
+  part("function enemyHasInitiative(","const plans=")
 ].join("\n");
 function turn(move,roll,fast=false,enemySignal=0){
   const b={player:{name:"A",speed:2},enemy:{name:"B",speed:fast?3:1},
@@ -43,7 +44,7 @@ for(const fast of [false,true]){
     assert.equal(b.enemyHP,hp);
     assert.equal(b.playerSignal,signal);
     assert.equal(b.playerHP,roll===0?83:89);
-    assert.equal(b.log.includes("acts first"),fast);
+    assert.equal(b.log.includes("acts first"),key==="slam"||fast);
     assert.equal(b.log.includes("missed"),hp===100);
     assert.equal(b.log.includes("Critical hit"),roll===0);
   });

@@ -1008,10 +1008,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     return getMoveDamage(attacker,defender,(special?1.3*1.25:1)*(1+(speciesMovePower(attacker,special)-75)/300),special,false,true);
   }
   // V122: battle-only conditions, keyed by combatant identity.
-  const moveConditions=Object.freeze({fire:"burn",magma:"burn",mythfire:"burn",venom:"poison",electric:"paralysis",mythelectric:"paralysis",ice:"freeze",stone:"armour break",metal:"armour break",reef:"armour break",shadow:"armour break",wind:"disruption",light:"disruption",cosmic:"disruption",smoke:"disruption",water:"life drain",tide:"life drain",nature:"life drain",mythwater:"life drain",mythearth:"life drain"});
-  const conditionRules=Object.freeze({burn:[.25,3,.04],poison:[.25,3,.06],paralysis:[.20,2,.20],freeze:[.10,1,1],"armour break":[.25,3,.20],disruption:[.25,3,.20],"life drain":[.30,0,.25]});
+  const moveConditions=Object.freeze({fire:"burn",magma:"burn",mythfire:"burn",venom:"poison",electric:"paralysis",mythelectric:"paralysis",ice:"freeze",stone:"armour break",metal:"armour break",reef:"armour break",shadow:"blindness",wind:"confusion",light:"disruption",cosmic:"sleep",smoke:"bleeding",water:"life drain",tide:"life drain",nature:"rooted",mythwater:"life drain",mythearth:"life drain"});
+  const conditionRules=Object.freeze({burn:[.25,3,.05],poison:[.25,3,.08],paralysis:[.20,2,.50],
+    rooted:[.30,2,0],blindness:[.25,2,.20],confusion:[.25,2,.25],
+    sleep:[.15,1,0],bleeding:[.30,3,.06],"signal jam":[1,2,0],freeze:[.10,1,1],"armour break":[.25,3,.20],disruption:[.25,3,.20],"life drain":[.30,0,.25]});
   function combatCondition(monster){
-    return currentBattle?.conditions?.get(monster);
+    const c=currentBattle?.conditions?.get(monster);
+    return c && (c.remaining>0 || c.expiresOn===currentBattle.turn) ? c : undefined;
   }
   function inflictMoveCondition(side,damage){
     const b=currentBattle, other=side==="player"?"enemy":"player";
@@ -1024,36 +1027,74 @@ document.addEventListener("DOMContentLoaded", async () => {
       return " Life drain restores "+(b[side+"HP"]-before)+" HP.";
     }
     b.conditions??=new Map();
-    if(b.conditions.has(b[other]))return "";
+    if(combatCondition(b[other]))return "";
     b.conditions.set(b[other],{kind,remaining:rule[1],lastTurn:-1});
     return " "+b[other].name+" suffers "+kind+"!";
   }
-  function conditionTurn(side){
+  function conditionTurn(side,physical=false){
     const b=currentBattle,c=combatCondition(b[side]);
     if(!c||c.lastTurn===b.turn)return {skip:false,note:""};
     if(c.remaining<=0){b.conditions.delete(b[side]);return {skip:false,note:""};}
     c.lastTurn=b.turn;
     const rule=conditionRules[c.kind];
     let note="",skip=false;
-    if(c.kind==="burn"||c.kind==="poison"){
+    if(c.kind==="burn"||c.kind==="poison"||(physical&&c.kind==="bleeding")){
       // Nonlethal residual damage preserves the existing knockout/reward path.
       const damage=Math.min(Math.max(0,b[side+"HP"]-1),Math.ceil(b[side+"MaxHP"]*rule[2]));
       b[side+"HP"]-=damage;
       if (damage > 0 && typeof battleEffect === "function") battleEffect(side,damage,"hurt");
       note=b[side].name+" suffers "+damage+" "+c.kind+" damage. ";
-    }else if(c.kind==="freeze"||c.kind==="paralysis"){
-      skip=c.kind==="freeze"||Math.random()<rule[2];
+    }else if(c.kind==="confusion"&&Math.random()<rule[2]){
+      const loss=Math.min(b[side+"HP"]-1,Math.ceil(b[side+"MaxHP"]*.06));
+      b[side+"HP"]-=loss;
+      skip=true;
+      note=b[side].name+" is confused and loses "+loss+" HP instead of acting. ";
+    }else if(c.kind==="freeze"||c.kind==="sleep"){
+      skip=true;
       if(skip)note=b[side].name+" misses an action ("+c.kind+"). ";
     }
-    if(--c.remaining<=0&&c.kind!=="disruption"&&c.kind!=="armour break")b.conditions.delete(b[side]);
+    c.remaining--;
+    if(c.remaining===0){
+      // Keep the effect through this action, including its accuracy and damage roll.
+      c.expiresOn=b.turn;
+    }
     updateBattleHealth();
     return {skip,note};
   }
-  function playerConditionAllowsAction(){
-    const c=conditionTurn("player");
+  function playerConditionAllowsAction(physical=false){
+    const c=conditionTurn("player",physical);
     if(c.skip){endPlayerTurn(c.note);return false;}
     if(c.note)currentBattle.conditionNote=c.note;
     return true;
+  }
+  // Only a battle owns these modifiers. Never write them to saved monsters.
+  function stageFactor(n=0){return n>=0?(3+n)/3:3/(3-n);}
+  function shiftStage(monster,key,delta){
+    const b=currentBattle;
+    b.stages??=new Map();
+    const stats=b.stages.get(monster)||{};
+    const before=stats[key]||0;
+    stats[key]=Math.max(-3,Math.min(3,before+delta));
+    b.stages.set(monster,stats);
+    return stats[key]-before;
+  }
+  function battleSpeed(monster){
+    const speed=monsterStats(monster).speed;
+    const factor=stageFactor(currentBattle.stages?.get(monster)?.speed);
+    return Math.max(1,Math.round(speed*factor*(combatCondition(monster)?.kind==="paralysis"?.5:1)));
+  }
+  function effectLabel(monster){
+    const c=combatCondition(monster);
+    const entries=Object.entries(currentBattle.stages?.get(monster)||{}).filter(([,v])=>v);
+    return [c?.remaining>0?c.kind+" ("+c.remaining+")":"",
+      ...entries.map(([k,v])=>({attack:"ATK",defence:"DEF",speed:"SPD"})[k]+(v>0?" +":" ")+v)]
+      .filter(Boolean).map(x=>" · "+x).join("");
+  }
+  function jamSpecial(target){
+    if(combatCondition(target))return "";
+    currentBattle.conditions??=new Map();
+    currentBattle.conditions.set(target,{kind:"signal jam",remaining:2,lastTurn:-1});
+    return " "+target.name+" cannot use specials for two actions.";
   }
   const MAX_SIGNAL = 100;
   const ELEMENTAL_COST = 35;
@@ -6596,6 +6637,7 @@ function activateRivalMember(index) {
       !currentBattle.rivalSquad[index] ||
       currentBattle.rivalSquad[index].hp <= 0) return false;
   saveActiveRivalState();
+  currentBattle.stages?.delete(currentBattle.enemy);
   const member = currentBattle.rivalSquad[index];
   currentBattle.activeRivalIndex = index;
   currentBattle.enemy = member.monster;
@@ -6656,9 +6698,13 @@ function getMoveDamage(attacker, defender, power = 1, typed = false, breaker = f
   const offense=(typed?a.specialAttack:a.attack)*(getRole(attacker)==="attacker"?1.12:1)*(1+gearFor(attacker,"fang")+geneBonus(attacker,"Ferocious"));
   const resistance=(typed?d.specialDefence:d.defence)*(getRole(defender)==="tank"?1.12:1)*(1+gearFor(defender,"armour")+geneBonus(defender,"Resilient"));
   const affinity=elemental?elementMultiplier(attacker.familyId,defender.familyId):1;
-  const disruption=typed&&conditions?.get(attacker)?.kind==="disruption"?.8:1;
-  const armour=!typed&&conditions?.get(defender)?.kind==="armour break"?.8:1;
-  const damage=(2+level*.35)*power*offense*disruption/Math.max(1,resistance*armour*(breaker?.65:1));
+  const battle=typeof currentBattle==="undefined"?null:currentBattle;
+  const status=m=>battle?combatCondition(m)?.kind:conditions?.get(m)?.kind;
+  const stages=battle?.stages;
+  const boost=stages?stageFactor(stages.get(attacker)?.attack)/stageFactor(stages.get(defender)?.defence):1;
+  const disruption=typed&&status(attacker)==="disruption"?.8:!typed&&status(attacker)==="burn"?.8:1;
+  const armour=!typed&&status(defender)==="armour break"?.8:1;
+  const damage=(2+level*.35)*power*offense*boost*disruption/Math.max(1,resistance*armour*(breaker?.65:1));
   return Math.max(1,Math.round(damage*affinity*(1+(typed?gearFor(attacker,"charm"):0))));
 }
 
@@ -6702,7 +6748,7 @@ function renderSquadRoster() {
     line.append(identity, label);
     squadRoster.appendChild(line);
   });
-  squadSwitchButton.disabled = battleFinished ||
+  squadSwitchButton.disabled = battleFinished || combatCondition(currentBattle.player)?.kind==="rooted" ||
     livingSquadMembers().length < 2;
 }
 
@@ -6728,6 +6774,7 @@ function activateSquadMember(index) {
       index === currentBattle.activeSquadIndex ||
       !currentBattle.squad[index] || currentBattle.squad[index].hp <= 0) return false;
   storeActiveSquadState();
+  currentBattle.stages?.delete(currentBattle.player);
   const incoming = currentBattle.squad[index];
   currentBattle.activeSquadIndex = index;
   currentBattle.player = incoming.monster;
@@ -6752,9 +6799,11 @@ function renderSwitchChoices() {
     if (index === currentBattle.activeSquadIndex || member.hp <= 0) return;
     const button = document.createElement("button");
     button.textContent = "SWITCH TO " + member.monster.name.toUpperCase() +
-      " • " + member.hp + "/" + member.maxHP + " HP";
+      " • " + member.hp + "/" + member.maxHP + " HP"+effectLabel(member.monster)+
+      " · Deals ×"+elementMultiplier(member.monster.familyId,currentBattle.enemy.familyId)+
+      " · Takes ×"+elementMultiplier(currentBattle.enemy.familyId,member.monster.familyId);
     button.addEventListener("click", () => {
-      if (battleFinished || !activateSquadMember(index)) return;
+      if (battleFinished || combatCondition(currentBattle.player)?.kind==="rooted" || !activateSquadMember(index)) return;
       // Manual swaps cost a turn: the enemy gets a counterattack.
       endPlayerTurn(currentBattle.player.name + " enters the battle!");
     });
@@ -6798,7 +6847,7 @@ function updateBattleSignals() {
   const player=currentBattle.player;
   const ready=currentBattle.playerSignal;
   const describe=(button,key,name,signal,disabled)=>{
-    const {accuracy,crit}=coreMoves[key];
+    const {crit}=coreMoves[key],accuracy=moveAccuracy(key,player);
     button.classList.add("core-move");
     button.textContent=name+"\n"+signal+" Signal\n"+accuracy+"% hit · "+crit+"% crit";
     button.disabled=!active||disabled;
@@ -6808,11 +6857,20 @@ function updateBattleSignals() {
   describe(elementalButton,"energy",speciesMove(player,true),"−"+ELEMENTAL_COST,ready<ELEMENTAL_COST);
   describe(breakerButton,"breaker","RIFT BREAKER","−"+BREAKER_COST,ready<BREAKER_COST);
   defendButton.disabled = !active;
-  specialButton.disabled = !active || currentBattle.specialUsed || player.level < 50;
+  specialButton.disabled = !active || currentBattle.specialUsed || player.level < 50 || combatCondition(player)?.kind==="signal jam";
+  const menu=document.getElementById("turnTactics");
+  if(menu){
+    menu.hidden=battleFinished;
+    for(const button of menu.querySelectorAll("button")){
+      const plan=plans[button.dataset.plan];
+      button.disabled=!active||!!plan&&(ready<15||atStageLimit(plan));
+    }
+  }
+  updateBattleHealth();
   if(active){
-    const a=monsterStats(player).speed,b=monsterStats(currentBattle.enemy).speed;
-    moveHint.textContent="Speed "+a+" vs "+b+" · "+(a>=b?"You attack first":"Opponent attacks first")+
-      ". Surge Slam deals 50% extra physical damage. "+speciesMove(player,true)+" uses energy stats (+25% affinity). Rift Breaker pierces defence. Critical hits ×1.5 before damage limits. Misses spend the turn and any Signal cost.";
+    const a=battleSpeed(player),b=battleSpeed(currentBattle.enemy);
+    moveHint.textContent="Speed "+a+" vs "+b+" · "+(a>=b?"You act first at equal priority":"Opponent acts first at equal priority")+
+      ". Jab first · Slam last (+50% damage). "+speciesMove(player,true)+" · "+Math.round(conditionRules[moveConditions[player.familyId]][0]*100)+"% "+moveConditions[player.familyId]+". Rift Breaker pierces defence.";
   }
   storeActiveSquadState();
   saveActiveRivalState();
@@ -6865,7 +6923,7 @@ function updateBattleHealth() {
   playerHealthBar.style.width = Math.min(100, playerHP / playerMax * 100) + "%";
   enemyHealthBar.style.width = Math.min(100, enemyHP / enemyMax * 100) + "%";
 
-  const conditionLabel=m=>{const c=combatCondition(m);return c&&c.remaining>0?" • "+c.kind.toUpperCase()+" ("+c.remaining+")":"";};
+  const conditionLabel=effectLabel;
   playerHealthText.textContent = playerHP + " / " + playerMax + " HP"+conditionLabel(currentBattle.player);
   enemyHealthText.textContent = enemyHP + " / " + enemyMax + " HP"+conditionLabel(currentBattle.enemy);
 
@@ -7136,6 +7194,7 @@ function finishBattle(won, message) {
   squadSwitchPanel.hidden = true;
   squadSwitchButton.disabled = true;
   battleControls.style.display = "none";
+  document.getElementById("turnTactics").hidden=true;
 
   battleResult.className = won ? "battle-result victory" : "battle-result defeat";
   battleResultTitle.textContent = won ? "🏆 VICTORY!" : "BATTLE LOST";
@@ -7276,7 +7335,7 @@ function enemyAttack(previousAction = "") {
   const finishingHit=advancedAI&&(normalLethal||elementalLethal);
   // Rival trainers sometimes sacrifice their counterattack to swap
   // into a fresh teammate that counters the player's current type.
-  if (!finishingHit && currentBattle.rivalSquad && currentBattle.turn > 1 &&
+  if (!finishingHit && combatCondition(enemy)?.kind!=="rooted" && currentBattle.rivalSquad && currentBattle.turn > 1 &&
       !currentBattle.rivalSquad[currentBattle.activeRivalIndex].boss) {
     const candidate = rivalSwitchCandidate();
     if (candidate >= 0 && Math.random() < 0.65) {
@@ -7291,7 +7350,8 @@ function enemyAttack(previousAction = "") {
 
   const bossMember = currentBattle.rivalSquad &&
     currentBattle.rivalSquad[currentBattle.activeRivalIndex];
-  const bossAwakened = bossMember && bossMember.boss && bossMember.awakened;
+  const jammed=combatCondition(enemy)?.kind==="signal jam";
+  const bossAwakened = !jammed && bossMember && bossMember.boss && bossMember.awakened;
   const canUseElemental = currentBattle.enemySignal >= ELEMENTAL_COST;
   const canBreakGuard = currentBattle.enemySignal >= BREAKER_COST &&
     playerIsDefending;
@@ -7301,7 +7361,7 @@ function enemyAttack(previousAction = "") {
   const aboutToBeHit = currentBattle.playerSignal >= ELEMENTAL_COST ||
     (player.level >= 50 && !currentBattle.specialUsed);
   const role=getRole(enemy);
-  const roleReady=currentBattle.enemySignal>=40 &&
+  const roleReady=!jammed&&currentBattle.enemySignal>=40 &&
     currentBattle.turn-(currentBattle.lastEnemyRoleTurn||-3)>=3;
   const lethal=advancedAI?finishingHit:normalDamage>=currentBattle.playerHP&&!playerIsDefending;
   if(roleReady&&!lethal&&!bossAwakened&&!canBreakGuard){
@@ -7393,7 +7453,7 @@ function enemyAttack(previousAction = "") {
     currentBattle.playerSignal=Math.max(0,currentBattle.playerSignal-35);
     currentBattle.lastEnemyRoleTurn=currentBattle.turn;
     damage=getMoveDamage(enemy,player,0.85);
-    action=enemy.name+" uses SIGNAL JAM (drains 35 Signal) for ";
+    action=jamSpecial(player)+" "+enemy.name+" uses SIGNAL JAM (drains 35 Signal) for ";
   } else if (roleReady && role==="attacker" && !playerIsDefending && (advancedAI ? (projected(powerStrikeDamage(enemy,player)) >= currentBattle.playerHP || (projected(powerStrikeDamage(enemy,player)) > projected(normalDamage)*1.15 && (!canUseElemental || projected(powerStrikeDamage(enemy,player)) >= projected(elementalDamage)+effectValue))) : (elementalDamage<=normalDamage*1.15 || currentBattle.playerHP<=normalDamage*1.5))) {
     currentBattle.enemySignal-=40;
     currentBattle.lastEnemyRoleTurn=currentBattle.turn;
@@ -7412,8 +7472,14 @@ function enemyAttack(previousAction = "") {
     action = enemy.name + " uses "+speciesMove(enemy)+" for ";
   }
 
+  if(!secondaryMove && (!specialMotion||breakingGuard) && combatCondition(enemy)?.kind==="bleeding"){
+    const loss=Math.min(currentBattle.enemyHP-1,Math.ceil(currentBattle.enemyMaxHP*conditionRules.bleeding[2]));
+    currentBattle.enemyHP-=loss;
+    previousAction+=" "+enemy.name+" loses "+loss+" HP to bleeding.";
+    updateBattleHealth();
+  }
   if(enemyCore){
-    const hit=rollCoreHit(enemyCore,damage);
+    const hit=rollCoreHit(enemyCore,damage,Math.random,enemy);
     if(!hit.damage){
       battleLog.textContent="TURN "+currentBattle.turn+": "+previousAction+" "+enemy.name+
         " missed with "+(breakingGuard?"RIFT BREAKER":speciesMove(enemy,true))+"!";
@@ -7549,6 +7615,7 @@ function startArenaBattle(tutorial = false) {
   battleResult.style.display = "none";
   battleResultArtwork.replaceChildren();
   battleControls.style.display = "grid";
+  document.getElementById("turnTactics").open=false;
   battleFinished = false;
   const startingTurnStatus=document.getElementById("battleTurnStatus");
   if(startingTurnStatus)startingTurnStatus.textContent="Your turn — choose a move";
@@ -7858,7 +7925,7 @@ if(roleMoveButton) roleMoveButton.addEventListener("click",()=>{
   const role=getRole(currentBattle.player);
   storeActiveSquadState();
   if(role==="support"&&!currentBattle.squad.some(m=>m.hp>0&&m.hp<m.maxHP)){battleLog.textContent="All surviving allies are already at full HP.";return;}
-  if(!playerConditionAllowsAction())return;
+  if(!playerConditionAllowsAction(role==="attacker"||role==="disruptor"))return;
   currentBattle.playerSignal-=40;
   if(role==="attacker"){applyPlayerAttack(powerStrikeDamage(currentBattle.player,currentBattle.enemy),"uses Power Strike");return;}
   if(role==="tank"){playerIsDefending=true;gainSignal("player",15);battleEffect("player",null,"guard");endPlayerTurn("Fortify: guard and recover 15 Signal.");return;}
@@ -7871,7 +7938,7 @@ if(roleMoveButton) roleMoveButton.addEventListener("click",()=>{
     updateBattleHealth();renderSquadRoster();endPlayerTurn("Team Heal restores up to "+Math.round(100*(0.15+gearFor(currentBattle.player,"amulet")))+"% HP to living allies.");return;
   }
   currentBattle.enemySignal=Math.max(0,currentBattle.enemySignal-35-Math.round(100*gearFor(currentBattle.player,"orb")));
-  applyPlayerAttack(getMoveDamage(currentBattle.player,currentBattle.enemy,0.85),"uses Signal Jam",false,"Enemy loses up to "+(35+Math.round(100*gearFor(currentBattle.player,"orb")))+" Signal.");
+  applyPlayerAttack(getMoveDamage(currentBattle.player,currentBattle.enemy,0.85),"uses Signal Jam",false,"Enemy loses up to "+(35+Math.round(100*gearFor(currentBattle.player,"orb")))+" Signal."+jamSpecial(currentBattle.enemy));
 });
 const collectionRoleFilter=document.getElementById("collectionRoleFilter");
 if(collectionRoleFilter)collectionRoleFilter.addEventListener("change",renderCollection);
@@ -7893,17 +7960,19 @@ if(collectionSort)collectionSort.addEventListener("change",renderCollection);
 const collectionSearch=document.getElementById("collectionSearch");
 if(collectionSearch)collectionSearch.addEventListener("input",renderCollection);
 // V115: resolve enemy initiative before standard offensive moves.
-function enemyHasInitiative(player,enemy){
-  return monsterStats(enemy).speed>monsterStats(player).speed;
+function enemyHasInitiative(player,enemy,key){
+  if(key==="jab")return false;
+  if(key==="slam")return true;
+  return battleSpeed(enemy)>battleSpeed(player);
 }
-function resolveOffensiveTurn(action){
+function resolveOffensiveTurn(action,key){
   const battle=currentBattle;
   if(!battle || pacedBattle===battle)return;
   const player=battle.player;
-  const act=()=>{const c=conditionTurn("player");if(c.skip){endPlayerTurn(c.note);return;}action();if(c.note)battleLog.textContent=c.note+battleLog.textContent;};
-  if(!enemyHasInitiative(player,battle.enemy)){act();return;}
+  const act=()=>{const c=conditionTurn("player",key!=="energy");if(c.skip){endPlayerTurn(c.note);return;}action();if(c.note)battleLog.textContent=c.note+battleLog.textContent;};
+  if(!enemyHasInitiative(player,battle.enemy,key)){act();return;}
   lockBattleTurn(battle);
-  enemyAttack(battle.enemy.name+" acts first (Speed).");
+  enemyAttack(battle.enemy.name+(key==="slam"?" acts first (Slam charges).":" acts first (Speed)."));
   const firstAction=battleLog.textContent;
   updateBattleSignals();
   setTimeout(()=>{
@@ -7918,13 +7987,17 @@ function resolveOffensiveTurn(action){
 
 // Roll only on committed moves. Damage previews and AI estimates stay deterministic.
 const coreMoves={
+  jab:{accuracy:100,crit:5},
   physical:{accuracy:100,crit:5},
   slam:{accuracy:80,crit:12},
   energy:{accuracy:95,crit:5},
   breaker:{accuracy:90,crit:5}
 };
-function rollCoreHit(key,damage,random=Math.random){
-  const {accuracy,crit}=coreMoves[key];
+function moveAccuracy(key,monster){
+  return coreMoves[key].accuracy-(combatCondition(monster)?.kind==="blindness"?20:0);
+}
+function rollCoreHit(key,damage,random=Math.random,monster=currentBattle.player){
+  const accuracy=moveAccuracy(key,monster),{crit}=coreMoves[key];
   if(accuracy<100 && random()*100>=accuracy)return {damage:0,critical:false};
   const critical=random()*100<crit;
   return {damage:critical?Math.round(damage*1.5):damage,critical};
@@ -7939,17 +8012,36 @@ function useCoreMove(key){
     const {player,enemy}=battle;
     if(battle.playerSignal<cost){endPlayerTurn("Not enough Signal after enemy action.");return;}
     battle.playerSignal-=cost;
-    const name=breaker?"RIFT BREAKER":slam?"SURGE SLAM":speciesMove(player,energy);
+    const name=key==="jab"?"QUICK JAB":breaker?"RIFT BREAKER":slam?"SURGE SLAM":speciesMove(player,energy);
     const base=breaker?getMoveDamage(player,enemy,1.55,false,true):
-      standardMoveDamage(player,enemy,energy)*(slam?1.5:1);
+      standardMoveDamage(player,enemy,energy)*(slam?1.5:key==="jab"?.6:1);
     const hit=rollCoreHit(key,Math.round(base));
     if(!hit.damage){endPlayerTurn(player.name+" missed with "+name+"!");return;}
     const multiplier=elementMultiplier(player.familyId,enemy.familyId);
     const note=breaker?"Piercing attack!":multiplier>1?"Elemental advantage!":multiplier<1?"Element resisted!":"";
     applyPlayerAttack(hit.damage,"uses "+name,false,(hit.critical?"Critical hit! ":"")+note,
-      cost?0:slam?10:20,breaker,energy);
-  });
+      cost?0:slam?10:key==="jab"?5:20,breaker,energy);
+  },key);
 }
+const plans={
+  focus:["player","attack",1],brace:["player","defence",1],haste:["player","speed",1],
+  expose:["enemy","defence",-1],slow:["enemy","speed",-1]
+};
+function atStageLimit([side,key,delta]){
+  return currentBattle.stages?.get(currentBattle[side])?.[key]===3*delta;
+}
+document.getElementById("turnTactics")?.addEventListener("click",event=>{
+  const key=event.target.closest("button")?.dataset.plan,b=currentBattle;
+  if(!key||!b||battleFinished||pacedBattle===b||b.playerHP<=0||b.enemyHP<=0)return;
+  event.currentTarget.open=false;
+  if(key==="jab"){useCoreMove(key);return;}
+  const plan=plans[key];
+  if(!plan||b.playerSignal<15||atStageLimit(plan)||!playerConditionAllowsAction())return;
+  const [side,stat,delta]=plan;
+  b.playerSignal-=15;
+  shiftStage(b[side],stat,delta);
+  endPlayerTurn(b[side].name+"’s "+stat+(delta>0?" rose!":" fell!"));
+});
 attackButton.addEventListener("click",()=>useCoreMove("physical"));
 surgeButton.addEventListener("click",()=>useCoreMove("slam"));
 elementalButton.addEventListener("click",()=>useCoreMove("energy"));
@@ -7972,7 +8064,7 @@ function applySignatureAttack(...args) {
 }
 
 specialButton.addEventListener("click", () => {
-  if (!currentBattle || battleFinished || currentBattle.specialUsed ||
+  if (!currentBattle || battleFinished || combatCondition(currentBattle.player)?.kind==="signal jam" || currentBattle.specialUsed ||
       currentBattle.player.level < 50 ||
       currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
 

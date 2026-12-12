@@ -2349,3 +2349,11 @@ html {
 .battle-type-badge:is(.type-shadow,.type-psychic){background:#533285;color:white}
 .battle-type-badge.type-light{background:#ffdd89;color:#352609}
 .battle-type-badge:is(.type-undead,.type-metal){background:#364459;color:white}
+
+#turnTactics{margin:8px auto;max-width:520px;background:#12263d;border-radius:12px;color:#e2f2ff}
+#turnTactics summary{cursor:pointer;padding:14px;font-weight:700;color:#92e5ed}
+#turnTactics div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:0 10px}
+#turnTactics button{margin:0;padding:7px 3px;min-height:48px;width:100%;font-size:13px;line-height:1.35;background:#22466a;color:white;border:1px solid #4080a7;border-radius:9px}
+#turnTactics button:disabled{opacity:.52}
+#turnTactics p{padding:0 12px 12px;font-size:13px;line-height:1.45}
+#battleArena :is(#playerHealthText,#enemyHealthText){height:auto;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
