@@ -699,6 +699,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const battleResultArtwork = document.getElementById("battleResultArtwork");
   const battleResultMessage = document.getElementById("battleResultMessage");
   const battleAgainButton = document.getElementById("battleAgainButton");
+  const surgeButton = document.getElementById("surgeButton");
   const attackButton = document.getElementById("attackButton");
   const defendButton = document.getElementById("defendButton");
   const families = [
@@ -6753,18 +6754,25 @@ function updateBattleSignals() {
     currentBattle.playerHP > 0 && currentBattle.enemyHP > 0;
   const roleControl=document.getElementById("roleMoveButton");
   if(roleControl){roleControl.disabled=!active||currentBattle.playerSignal<40;roleControl.textContent=({tank:"FORTIFY",attacker:"POWER STRIKE",support:"TEAM HEAL",disruptor:"SIGNAL JAM"})[getRole(currentBattle.player)]+" • 40 SIGNAL";}
-  attackButton.disabled = !active;
-  attackButton.textContent=speciesMove(currentBattle.player)+" • PHYSICAL";
-  attackButton.setAttribute("title","Power "+speciesMovePower(currentBattle.player));
-  elementalButton.setAttribute("title","Power "+speciesMovePower(currentBattle.player,true));
+  const player=currentBattle.player;
+  const ready=currentBattle.playerSignal;
+  const describe=(button,key,name,signal,disabled)=>{
+    const {accuracy,crit}=coreMoves[key];
+    button.classList.add("core-move");
+    button.textContent=name+"\n"+signal+" Signal\n"+accuracy+"% hit · "+crit+"% crit";
+    button.disabled=!active||disabled;
+  };
+  describe(attackButton,"physical",speciesMove(player),"+20",false);
+  describe(surgeButton,"slam","SURGE SLAM","+10",false);
+  describe(elementalButton,"energy",speciesMove(player,true),"−"+ELEMENTAL_COST,ready<ELEMENTAL_COST);
+  describe(breakerButton,"breaker","RIFT BREAKER","−"+BREAKER_COST,ready<BREAKER_COST);
   defendButton.disabled = !active;
-  elementalButton.disabled = !active || currentBattle.playerSignal < ELEMENTAL_COST;
-  breakerButton.disabled = !active || currentBattle.playerSignal < BREAKER_COST;
-  specialButton.disabled = !active || currentBattle.specialUsed ||
-    currentBattle.player.level < 50;
-  elementalButton.textContent =
-    speciesMove(currentBattle.player,true) + " • " + ELEMENTAL_COST + " SIGNAL";
-  breakerButton.textContent = "RIFT BREAKER • " + BREAKER_COST + " SIGNAL";
+  specialButton.disabled = !active || currentBattle.specialUsed || player.level < 50;
+  if(active){
+    const a=monsterStats(player).speed,b=monsterStats(currentBattle.enemy).speed;
+    moveHint.textContent="Speed "+a+" vs "+b+" · "+(a>=b?"You attack first":"Opponent attacks first")+
+      ". Surge Slam deals 50% extra physical damage. "+speciesMove(player,true)+" uses energy stats. Rift Breaker pierces defence. Critical hits ×1.5 before damage limits. Misses spend the turn and any Signal cost.";
+  }
   storeActiveSquadState();
   saveActiveRivalState();
   renderSquadRoster();
@@ -7075,6 +7083,7 @@ function finishBattle(won, message) {
   }
   playGameSound(won?"victory":"defeat");
   if(won)gameVibrate([30,60,30]);
+  surgeButton.disabled = true;
   attackButton.disabled = true;
   defendButton.disabled = true;
   elementalButton.disabled = true;
@@ -7305,6 +7314,7 @@ function enemyAttack(previousAction = "") {
   let action;
   let damage;
   let breakingGuard = false;
+  let enemyCore=null;
   let secondaryMove=false;
   let specialMotion=false;
 
@@ -7313,12 +7323,13 @@ function enemyAttack(previousAction = "") {
   const effectValue=effectAvailable&&effect?currentBattle.playerMaxHP*.025:0;
   if(advancedAI&&normalLethal&&!bossAwakened){
     damage=normalDamage;
-    gainSignal("enemy",25);
+    enemyCore="physical";
     action=enemy.name+" uses "+speciesMove(enemy)+" for ";
   } else if(advancedAI&&elementalLethal&&!bossAwakened){
     currentBattle.enemySignal-=ELEMENTAL_COST;
     damage=elementalDamage;
     secondaryMove=true;
+    enemyCore="energy";
     action=enemy.name+" uses "+speciesMove(enemy,true)+" for ";
   } else if (bossAwakened && currentBattle.enemySignal >= ELEMENTAL_COST &&
       !playerIsDefending) {
@@ -7333,6 +7344,7 @@ function enemyAttack(previousAction = "") {
     currentBattle.enemySignal -= BREAKER_COST;
     damage = getMoveDamage(enemy, player, 1.55, false, true);
     breakingGuard = true;
+    enemyCore="breaker";
     specialMotion = true;
     action = enemy.name + " uses RIFT BREAKER against your guard for ";
   } else if (roleReady && role==="disruptor" && currentBattle.playerSignal>=55 && !playerIsDefending) {
@@ -7351,11 +7363,25 @@ function enemyAttack(previousAction = "") {
     currentBattle.enemySignal -= ELEMENTAL_COST;
     damage = elementalDamage;
     secondaryMove=true;
+    enemyCore="energy";
     action = enemy.name + " uses " + speciesMove(enemy,true) + " for ";
   } else {
     damage = normalDamage;
-    gainSignal("enemy", 25);
+    enemyCore="physical";
     action = enemy.name + " uses "+speciesMove(enemy)+" for ";
+  }
+
+  if(enemyCore){
+    const hit=rollCoreHit(enemyCore,damage);
+    if(!hit.damage){
+      battleLog.textContent="TURN "+currentBattle.turn+": "+previousAction+" "+enemy.name+
+        " missed with "+(breakingGuard?"RIFT BREAKER":speciesMove(enemy,true))+"!";
+      updateBattleSignals();
+      return;
+    }
+    if(enemyCore==="physical")gainSignal("enemy",25);
+    if(hit.critical)action="Critical hit! "+action;
+    damage=hit.damage;
   }
 
   // Modest rival pressure makes battles threatening, but a single action
@@ -7652,7 +7678,7 @@ function startArenaBattle(tutorial = false) {
 
   renderArenaMonster(enemyBattleMonster, currentBattle.enemy);
   syncActiveSquadUi();
-  moveHint.textContent = "Rivals charge Signal and can break repeated Guards. Plan your moves carefully!";
+  updateBattleSignals();
   battleLog.textContent = selectedBattleMonster.name + " enters the Signal Arena with a " +
     squad.length + "‑member squad against " + (trainerBattle
       ? currentBattle.rivalName + "'s squad led by " + enemy.name : enemy.name) + "!" +
@@ -7848,50 +7874,44 @@ function resolveOffensiveTurn(action){
   },battleActionDelay);
 }
 
-attackButton.addEventListener("click", () => {
-  if (!currentBattle || battleFinished ||
-      currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
+// Roll only on committed moves. Damage previews and AI estimates stay deterministic.
+const coreMoves={
+  physical:{accuracy:100,crit:5},
+  slam:{accuracy:80,crit:12},
+  energy:{accuracy:95,crit:5},
+  breaker:{accuracy:90,crit:5}
+};
+function rollCoreHit(key,damage,random=Math.random){
+  const {accuracy,crit}=coreMoves[key];
+  if(accuracy<100 && random()*100>=accuracy)return {damage:0,critical:false};
+  const critical=random()*100<crit;
+  return {damage:critical?Math.round(damage*1.5):damage,critical};
+}
+
+function useCoreMove(key){
+  const battle=currentBattle;
+  const energy=key==="energy",breaker=key==="breaker",slam=key==="slam";
+  const cost=energy?ELEMENTAL_COST:breaker?BREAKER_COST:0;
+  if(!battle||battleFinished||battle.playerHP<=0||battle.enemyHP<=0||battle.playerSignal<cost)return;
   resolveOffensiveTurn(()=>{
-
-  applyPlayerAttack(
-    standardMoveDamage(currentBattle.player,currentBattle.enemy),
-    "uses "+speciesMove(currentBattle.player), false, elementMultiplier(currentBattle.player.familyId,currentBattle.enemy.familyId)>1?"Elemental advantage!":elementMultiplier(currentBattle.player.familyId,currentBattle.enemy.familyId)<1?"Element resisted!":"", 20
-  );
+    const {player,enemy}=battle;
+    if(battle.playerSignal<cost){endPlayerTurn("Not enough Signal after enemy action.");return;}
+    battle.playerSignal-=cost;
+    const name=breaker?"RIFT BREAKER":slam?"SURGE SLAM":speciesMove(player,energy);
+    const base=breaker?getMoveDamage(player,enemy,1.55,false,true):
+      standardMoveDamage(player,enemy,energy)*(slam?1.5:1);
+    const hit=rollCoreHit(key,Math.round(base));
+    if(!hit.damage){endPlayerTurn(player.name+" missed with "+name+"!");return;}
+    const multiplier=elementMultiplier(player.familyId,enemy.familyId);
+    const note=breaker?"Piercing attack!":multiplier>1?"Elemental advantage!":multiplier<1?"Element resisted!":"";
+    applyPlayerAttack(hit.damage,"uses "+name,false,(hit.critical?"Critical hit! ":"")+note,
+      cost?0:slam?10:20,breaker,energy);
   });
-});
-
-elementalButton.addEventListener("click", () => {
-  if (!currentBattle || battleFinished || currentBattle.playerSignal < ELEMENTAL_COST ||
-      currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
-  resolveOffensiveTurn(()=>{
-
-  if(currentBattle.playerSignal<ELEMENTAL_COST){endPlayerTurn("Not enough Signal after enemy action.");return;}
-  currentBattle.playerSignal -= ELEMENTAL_COST;
-  const move = speciesMove(currentBattle.player,true);
-  const multiplier = elementMultiplier(currentBattle.player.familyId,
-    currentBattle.enemy.familyId);
-  const note = multiplier > 1 ? "Elemental advantage!" :
-    multiplier < 1 ? "Element resisted!" : "";
-  applyPlayerAttack(
-    standardMoveDamage(currentBattle.player,currentBattle.enemy,true),
-    "uses " + move, false, note, 0, false, true
-  );
-  });
-});
-
-breakerButton.addEventListener("click", () => {
-  if (!currentBattle || battleFinished || currentBattle.playerSignal < BREAKER_COST ||
-      currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
-  resolveOffensiveTurn(()=>{
-
-  if(currentBattle.playerSignal<BREAKER_COST){endPlayerTurn("Not enough Signal after enemy action.");return;}
-  currentBattle.playerSignal -= BREAKER_COST;
-  applyPlayerAttack(
-    getMoveDamage(currentBattle.player, currentBattle.enemy, 1.55, false, true),
-    "uses RIFT BREAKER", false, "Piercing attack!", 0, true
-  );
-  });
-});
+}
+attackButton.addEventListener("click",()=>useCoreMove("physical"));
+surgeButton.addEventListener("click",()=>useCoreMove("slam"));
+elementalButton.addEventListener("click",()=>useCoreMove("energy"));
+breakerButton.addEventListener("click",()=>useCoreMove("breaker"));
 
 defendButton.addEventListener("click", () => {
   if (!currentBattle || battleFinished ||

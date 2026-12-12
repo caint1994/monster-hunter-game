@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Scanborn</title>
   <meta name="description" content="Discover the unseen. Scan everyday barcodes to find, train and evolve Scanborn.">
-  <link rel="stylesheet" href="style.css?v=137.8.59">
+  <link rel="stylesheet" href="style.css?v=138.1.8">
   <style>
 #inventorySupplyFilters[hidden]{display:none!important}#inventorySupplyFilters button{min-height:44px;flex:1 1 auto}#inventorySupplyFilters button[aria-pressed="true"]{outline:2px solid #22c55e;outline-offset:1px}
 
@@ -644,7 +644,7 @@
 
 
   <div id="battleArena" style="display: none;">
-    <p id="firstBattleTip" hidden>Quick Strike deals damage and builds Signal. Guard reduces damage from the next hit.</p>
+    <p id="firstBattleTip" hidden>Your first move always hits and builds 20 Signal. Guard reduces damage from the next hit.</p>
     <div id="squadRoster" style="display:none" class="squad-roster" aria-label="Your Scanborn squad"></div>
     <div class="battle-round-header">
       <strong id="battleTurnText">TURN 1</strong>
@@ -662,9 +662,11 @@
       <div class="signal-label">SIGNAL CHARGE <span id="playerSignalText">20 / 100</span></div>
       <div class="signal-track"><div id="playerSignalBar"></div></div>
     <div id="battleControls">
-      <button id="attackButton">QUICK STRIKE • +20 SIGNAL</button><button type="button" id="roleMoveButton">ROLE MOVE • 40 SIGNAL</button>
+      <button id="attackButton">QUICK STRIKE • +20 SIGNAL</button>
+      <button type="button" id="surgeButton">SURGE SLAM</button>
       <button id="elementalButton" disabled>ELEMENTAL MOVE • 35 SIGNAL</button>
       <button id="breakerButton" disabled>RIFT BREAKER • 55 SIGNAL</button>
+      <button type="button" id="roleMoveButton">ROLE MOVE • 40 SIGNAL</button>
       <button id="defendButton">GUARD • +30 SIGNAL</button>
       <button id="battleItemsButton" disabled>🎒 USE ITEM</button>
       <button id="squadSwitchButton" disabled>🔄 SWITCH SCANBORN</button>
@@ -740,7 +742,7 @@
   </main>
 
   <script async src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="script.js?v=138.1.7"></script>
+<script src="script.js?v=138.1.8"></script>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
 <p>Two free Arena modes, each with its own ranking. Keep this lobby open while searching or battling.</p>

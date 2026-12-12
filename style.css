@@ -2338,3 +2338,6 @@ html {
   .missions-closest-row{grid-template-columns:minmax(0,1fr);}
   .missions-closest-row button{width:100%;}
 }
+
+#battleControls #surgeButton{background:linear-gradient(145deg,#995520,#623010)}
+#battleArena #battleControls button.core-move{white-space:pre-line;line-height:1.25;height:auto;overflow-wrap:anywhere}
