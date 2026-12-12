@@ -6505,6 +6505,7 @@ function animateBattleNode(node,frames,options,key){
 }
 
 function battleEffect(side, amount, kind = "hit", typed=false) {
+  const container=side==="player"?playerBattleMonster:enemyBattleMonster;
   // Retain audible combat feedback; combat math and text logs run elsewhere.
   const attacker=side==="player"?enemyBattleMonster:playerBattleMonster;
   const type=typed?attacker?.dataset.element:"neutral";
