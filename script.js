@@ -3089,6 +3089,25 @@ document.addEventListener("DOMContentLoaded", async () => {
     art.style.width = "100%";
     // Approved artwork is served as an immutable asset. Until that exact
     // source PNG is uploaded, retain a safe text placeholder (no wrong art).
+    if(monster.name==="Thornhorn"){
+      const image=document.createElement("img");
+      image.src="artwork/thornhorn-approved.png";
+      image.alt="Thornhorn — left-facing woodland rhinoceros with stone armour, thorny vines and glowing green markings";
+      image.loading=large?"eager":"lazy";
+      image.decoding="async";
+      image.style.display="block";
+      image.style.width="100%";
+      image.style.maxWidth=large?"260px":"140px";
+      image.style.height="auto";
+      image.style.objectFit="contain";
+      image.style.animation="none";
+      const tile=document.createElement("div");
+      tile.className="scanborn-placeholder-tile";
+      tile.textContent="Thornhorn";
+      image.onerror=()=>{image.remove();art.append(tile);};
+      art.append(image);
+      return art;
+    }
     if(monster.name==="Mossback"){
       const image=document.createElement("img");
       image.src="artwork/mossback-approved.png";
