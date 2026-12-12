@@ -764,7 +764,25 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   families.push(...[{"id":"magma","element":"Magma","forms":[{"name":"Cindercub","emoji":"🌋"},{"name":"Lavabastion","emoji":"🌋"},{"name":"Volcanox","emoji":"🌋"}]},{"id":"smoke","element":"Smoke","forms":[{"name":"Sootling","emoji":"🌫️"},{"name":"Ashveil","emoji":"🌫️"},{"name":"Smokewraith","emoji":"🌫️"}]},{"id":"reef","element":"Reef","forms":[{"name":"Finbit","emoji":"🐠"},{"name":"Coralblade","emoji":"🐠"},{"name":"Reefrazor","emoji":"🐠"}]},{"id":"tide","element":"Tide","forms":[{"name":"Bubblefin","emoji":"🐬"},{"name":"Pearlfin","emoji":"🐬"},{"name":"Tidalume","emoji":"🐬"}]}]);
   const ordinaryFamilies=families.slice();
-  const mythicalFamilies=[{"id":"mythfire","element":"Fire","role":"attacker","forms":[{"name":"Lavabud","emoji":"🐉"},{"name":"Lavarok","emoji":"🐉"},{"name":"Lavathan","emoji":"🐉"}]},{"id":"mythwater","element":"Water","role":"tank","forms":[{"name":"Kraklet","emoji":"🐋"},{"name":"Krakthul","emoji":"🐋"},{"name":"Krakenor","emoji":"🐋"}]},{"id":"mythearth","element":"Earth","role":"support","forms":[{"name":"Oakling","emoji":"🦌"},{"name":"Oakent","emoji":"🦌"},{"name":"Oaklord","emoji":"🦌"}]},{"id":"mythelectric","element":"Electric","role":"disruptor","forms":[{"name":"Voltclaw","emoji":"⚡"},{"name":"Sparkraptor","emoji":"⚡"},{"name":"Thundoraptor","emoji":"⚡"}]}];
+  // Only the original final mythical species remain obtainable.
+  const mythicalFamilies=[
+    {id:"mythfire",element:"Fire",role:"attacker",forms:[{name:"Lavathan",emoji:"🐉"}]},
+    {id:"mythwater",element:"Water",role:"tank",forms:[{name:"Krakenor",emoji:"🐋"}]},
+    {id:"mythearth",element:"Earth",role:"support",forms:[{name:"Oaklord",emoji:"🦌"}]},
+    {id:"mythelectric",element:"Electric",role:"disruptor",forms:[{name:"Thundoraptor",emoji:"⚡"}]}
+  ];
+  // Historical names map to the same mythical without changing save identity.
+  const retiredMythicalNames=Object.freeze({
+    Lavabud:"Lavathan",Lavarok:"Lavathan",
+    Kraklet:"Krakenor",Krakthul:"Krakenor",
+    Oakling:"Oaklord",Oakent:"Oaklord",
+    Voltclaw:"Thundoraptor",Sparkraptor:"Thundoraptor",
+    Ignarling:"Lavathan",Ignarion:"Lavathan",Ignaroth:"Lavathan",
+    Leviapup:"Krakenor",Leviadon:"Krakenor",Leviathor:"Krakenor",
+    Terraseed:"Oaklord",Terravine:"Oaklord",Terravion:"Oaklord",
+    Raizlet:"Thundoraptor",Raizwing:"Thundoraptor",Raizenth:"Thundoraptor"
+  });
+
   families.push(...mythicalFamilies);
   const rarityXP = {
     Common: 100, Uncommon: 125, Rare: 150, Epic: 175, Legendary: 200, Mythical: 250
@@ -1101,7 +1119,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function getStageName(level) {
-    return ["BABY", "TEEN", "ADULT"][getStage(level)];
+    return "FINAL FORM";
   }
 
   function getXPRequired(monster) {
@@ -1147,14 +1165,26 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function updateMonsterForm(monster) {
-    const family = getFamily(monster);
-    const form = family.forms[getStage(monster.level)];
-
-    monster.name = form.name;
-    monster.emoji = form.emoji;
-    monster.element = family.element;
-    monster.power = monster.attack + monster.defence;
-    monster.abilityUnlocked = monster.level >= 50;
+    const family=getFamily(monster);
+    // A species is permanent: leveling never changes its name or artwork.
+    // Existing ordinary monsters retain their saved form as their own species.
+    const previous=retiredMythicalNames[monster.name]||monster.name;
+    let form=family.forms.find(item=>item.name===previous);
+    if(!form){
+      if(family.id.startsWith("myth"))form=family.forms[0];
+      else{
+        // Stable selection from barcode + family for new scans and opponents.
+        const seed=String(monster.barcode||"")+":"+family.id;
+        let hash=2166136261;
+        for(let i=0;i<seed.length;i++)hash=Math.imul(hash^seed.charCodeAt(i),16777619);
+        form=family.forms[(hash>>>0)%family.forms.length];
+      }
+    }
+    monster.name=form.name;
+    monster.emoji=form.emoji;
+    monster.element=family.element;
+    monster.power=monster.attack+monster.defence;
+    monster.abilityUnlocked=monster.level>=50;
   }
 
   const masteryRanks=[{name:"Unranked",wins:0},{name:"Bronze",wins:5},{name:"Silver",wins:15},{name:"Gold",wins:35},{name:"Elite",wins:75},{name:"Master",wins:150}];
@@ -2457,7 +2487,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const count=Object.values(expansion.claims).filter(r=>r.kind==="essence"&&r.family===f.id).length;
       const code="MYTHICAL-"+f.id;
       const owned=barcodeClaimed(code);
-      const label=document.createElement("strong");label.textContent=f.forms[2].name+" • "+Math.min(50,count)+"/50 essence";
+      const label=document.createElement("strong");label.textContent=f.forms.at(-1).name+" • "+Math.min(50,count)+"/50 essence";
       const progress=document.createElement("progress");progress.max=50;progress.value=Math.min(50,count);
       const unlock=document.createElement("button");unlock.textContent=owned?"AWAKENED":"AWAKEN";unlock.disabled=owned||count<50||!expansionWritable;
       unlock.onclick=()=>{
@@ -2517,7 +2547,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     Object.entries(expansion.claims).filter(([code,r])=>r.kind==="secret").forEach(([code,r])=>{
       const f=ordinaryFamilies.find(f=>f.id===r.family);if(!f)return;
       const card=document.createElement("div");card.className="inventory-card";
-      const label=document.createElement("strong");label.textContent="Ancient "+f.forms[2].name+(r.defeated?" • DEFEATED":" • UNCHALLENGED");
+      const label=document.createElement("strong");label.textContent="Ancient "+f.forms.at(-1).name+(r.defeated?" • DEFEATED":" • UNCHALLENGED");
       const fight=document.createElement("button");fight.textContent=r.defeated?"CHALLENGE AGAIN":"CHALLENGE BOSS";fight.disabled=!collection.length;
       fight.onclick=()=>{
         const enemy={familyId:f.id,rarity:"Legendary",level:25,attack:25,defence:25,barcode:"HIDDEN BOSS"};
@@ -5050,7 +5080,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   const bestiaryKey = "monsterBestiary";
   const knownForms = new Set(families.flatMap(f => f.forms.map(form => form.name)));
   const renamedForms = Object.freeze({"Shadowmote":"Burrowbit","Duskstalker":"Cragclaw","Nightreaper":"Tremormaw","Ignarling":"Lavabud","Ignarion":"Lavarok","Ignaroth":"Lavathan","Leviapup":"Kraklet","Leviadon":"Krakthul","Leviathor":"Krakenor","Terraseed":"Oakling","Terravine":"Oakent","Terravion":"Oaklord","Raizlet":"Voltclaw","Raizwing":"Sparkraptor","Raizenth":"Thundoraptor"});
-  const canonicalForm = name => typeof name === "string" && Object.hasOwn(renamedForms,name) ? renamedForms[name] : name;
+  const canonicalForm = name => {
+    const renamed=typeof name==="string" && Object.hasOwn(renamedForms,name)?renamedForms[name]:name;
+    return retiredMythicalNames[renamed]||renamed;
+  };
   let bestiarySeen = new Set();
   let bestiaryWritable = true;
 
@@ -5071,13 +5104,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function visibleBestiaryForms() {
-    const seen = new Set(bestiarySeen);
-    for (const monster of [...collection, ...donatedMonsters]) {
-      const family = getFamily(monster);
-      const stage = getStage(Number(monster.level) || 1);
-      for (let i = 0; i <= stage; i++) {
-        seen.add(family.forms[i].name);
-      }
+    // Only owned/previously discovered species count. One species does not
+    // automatically unlock other names from the same historic family.
+    const seen=new Set([...bestiarySeen].map(canonicalForm).filter(n=>knownForms.has(n)));
+    for(const monster of [...collection,...donatedMonsters]){
+      const family=getFamily(monster);
+      const name=canonicalForm(monster.name);
+      if(family.forms.some(f=>f.name===name))seen.add(name);
     }
     return seen;
   }
@@ -5096,12 +5129,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   const monsterJournal={"fire":["Volcanic ridges","Emberfang collects warm stones to line its nest.","Blazetail leaves glowing trails to warn its companions of danger.","Infernodrake patrols volcanic skies, guiding lost creatures away from eruptions."],"magma":["Lava caverns","Cindercub sleeps beside cooling lava.","Lavabastion grows protective plates from molten minerals.","Volcanox shelters smaller creatures behind its enormous volcanic armour."],"light":["Sunlit meadows","Glimoth follows the first rays of dawn.","Prismwing scatters light into dazzling patterns to communicate.","Sunweaver stores sunlight in its wings and illuminates dark valleys."],"smoke":["Ash fields","Sootling hides inside harmless clouds of soot.","Ashveil forms decoy shapes from drifting smoke.","Smokewraith guards abandoned volcanic passages with shifting ash illusions."],"water":["Deep coastal reefs","Tideclaw gathers shells to protect its burrow.","Riptalon uses powerful claws to carve underwater shelters.","Abyssalord protects entire reef colonies from deep-sea predators."],"reef":["Coral labyrinths","Finbit darts between coral branches.","Coralblade develops sharp fins and hunts in swift bursts.","Reefrazor navigates turbulent currents with extraordinary precision."],"tide":["Luminous lagoons","Bubblefin makes floating bubbles when curious.","Pearlfin gathers energy in its luminous pearl core.","Tidalume releases gentle pulses that soothe injured reef creatures."],"ice":["Frozen mountain passes","Frosthorn leaves tiny frost patterns wherever it rests.","Glacierfang follows snowstorms to conceal its movements.","Frosttitan stands watch over ancient glaciers and disrupts approaching threats."],"stone":["Rocky ravines","Pebblit rolls downhill for fun.","Cragroller collects mineral fragments to reinforce its shell.","Monolithorn becomes a living fortress that protects mountain trails."],"shadow":["Underground caverns","Burrowbit digs cosy tunnels beneath soft soil.","Cragclaw breaks through rock with reinforced claws.","Tremormaw sends tremors through the ground to defend its territory."],"nature":["Ancient woodlands","Mossback carries seedlings on its back.","Thornhorn clears paths through tangled undergrowth.","Elderbloom nurtures entire groves with energy stored in its roots."],"venom":["Desert burrows","Nibblisk digs small tunnels beneath warm sand.","Venomcoil uses warning colours to discourage predators.","Scorpionyx patrols desert canyons, weakening threats with its venom."],"wind":["Stormy cliffs","Zephylet practises flying in gentle updrafts.","Gustrel shelters smaller birds beneath its wings.","Tempestalon rides thunderstorms and shields its flock from violent winds."],"electric":["Magnetic highlands","Voltbit attracts tiny metallic objects when excited.","Sparkstrike channels stored charge into quick bursts of movement.","Thundermaw releases tremendous electrical energy through its charged jaws."],"metal":["Abandoned machinery","Rivetick gathers discarded metal fragments.","Gearmantis rearranges its armour to adapt to obstacles.","Steelarchon disrupts nearby energy signals with precisely tuned mechanical limbs."],"cosmic":["Meteorite craters","Orblet gathers sparkling dust around its core.","Nebuloom develops orbiting fragments that share stored energy.","Astralume guides wandering creatures using patterns resembling distant stars."],"mythfire":["Ancient magma chambers","Lavabud shelters a glowing ember within its rocky shell.","Lavarok reforges its armour in molten rock.","Lavathan commands rivers of magma with its colossal fists."],"mythwater":["Abyssal ocean trenches","Kraklet explores deep pools with curious tentacles.","Krakthul summons currents with its powerful arms.","Krakenor guards the ocean depths with immense tidal power."],"mythearth":["Sacred oak groves","Oakling nurtures tiny seedlings.","Oakent walks on living roots and channels ancient runes.","Oaklord shelters entire forests beneath its enchanted canopy."],"mythelectric":["Thunderstorm plateaus","Voltclaw stores static charge in its scales.","Sparkraptor races across stormy plains.","Thundoraptor channels lightning through its razor-sharp claws."]};
-  function journalEntry(family,stage){const entry=monsterJournal[family.id]||monsterJournal[family.forms[2].name.toLowerCase()];return entry?{habitat:entry[0],story:entry[stage+1]}:null;}
+  function journalEntry(family,stage){const entry=monsterJournal[family.id]||monsterJournal[family.forms.at(-1).name.toLowerCase()];return entry?{habitat:entry[0],story:family.id.startsWith("myth")?entry[3]:entry[stage+1]}:null;}
   function renderBestiary() {
     const seen = visibleBestiaryForms();
     const total = families.reduce((count, family) => count + family.forms.length, 0);
     const percentage = Math.round(seen.size / total * 100);
-    bestiaryCount.textContent = seen.size + " / " + total + " FORMS";
+    bestiaryCount.textContent = seen.size + " / " + total + " SPECIES";
     bestiaryPercent.textContent = percentage + "% COMPLETE";
     bestiaryProgress.style.width = percentage + "%";
     bestiaryList.replaceChildren();
@@ -5120,7 +5153,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       name.textContent = family.element.toUpperCase() + " FAMILY";
       const found = document.createElement("span");
       found.textContent = family.forms.filter(form => seen.has(form.name)).length +
-        " / " + family.forms.length + " FORMS";
+        " / " + family.forms.length + " SPECIES";
       const identity = createTypeIdentity(family.id);
       heading.append(name, found);
 
@@ -5131,7 +5164,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const card = document.createElement("div");
         card.className = revealed ? "bestiary-form discovered" : "bestiary-form locked";
         const stageText = document.createElement("small");
-        stageText.textContent = ["BABY • LV 1", "TEEN • LV 10", "ADULT • LV 25"][stage];
+        stageText.textContent = "STANDALONE SPECIES";
 
         if (revealed) {
           // Use the exact artwork function as collection and battle screens.
@@ -5150,8 +5183,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         description.className = "bestiary-form-status";
         description.textContent = revealed
           ? "DISCOVERED ✓"
-          : stage === 0 ? "Find this element by scanning" :
-            "Evolve a " + family.element + " Scanborn to unlock";
+          : "Discover this species by scanning or rewards";
         card.append(stageText, formName, description);
         if(revealed){const entry=journalEntry(family,stage);if(entry){const journal=document.createElement("details");journal.style.width="100%";const summary=document.createElement("summary");summary.textContent="Journal";const habitat=document.createElement("p");habitat.textContent="Habitat: "+entry.habitat;const story=document.createElement("p");story.textContent=entry.story;journal.append(summary,habitat,story);card.append(journal);}}
         grid.appendChild(card);
@@ -5489,13 +5521,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function finishMonsterXP(before, monster) {
+    // Levels still increase stats, but species never evolves.
     rememberBestiaryProgress();
-    if (getStage(monster.level) > getStage(before.level)) {
-      missionEvent("evolutions");
-      evolutionQueue.push({before, after: {...monster}});
-    }
     renderCollection();
-    showNextEvolution();
   }
 
   function addXP(monster, amount) {
