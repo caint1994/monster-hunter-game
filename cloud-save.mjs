@@ -160,6 +160,13 @@ export function cloudTransport(client, bindToken) {
       if (error) throw error;
       return data;
     },
+    async scannerEnergy(userId) {
+      const request = await verify(userId);
+      const {data, error} = await request.rpc("get_scanner_energy");
+      if (error) throw error;
+      if (!data || !Number.isInteger(data.energy)) throw Error("Scanner energy unavailable");
+      return data;
+    },
     async registerDailyScan(userId, barcode, requestId) {
       const request = await verify(userId);
       const {data, error} = await request.rpc("register_daily_barcode_scan", {
