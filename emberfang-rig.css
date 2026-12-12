@@ -79,3 +79,18 @@
 }
 .ef-rig[data-state="hit"] .ef-eye-r,
 .ef-rig[data-state="defeat"] .ef-eye-r { opacity:1; }
+
+/* V100: do not let the old battle-facing and 3D breathing selectors override
+   the layer rig. Facing is applied once on .ef-character by the rig itself. */
+.battle-artwork.emberfang-rig-ready > .ef-rig,
+.battle-artwork.emberfang-rig-ready[data-pose="left"] > .ef-rig,
+.battle-artwork.emberfang-rig-ready[data-pose="front"] > .ef-rig {
+  transform:none!important;
+  animation:none!important;
+}
+#playerBattleMonster .creature-artwork.emberfang-rig-ready,
+#enemyBattleMonster .creature-artwork.emberfang-rig-ready {
+  animation:none!important;
+  translate:none!important;
+}
+.creature-artwork.emberfang-rig-ready .ef-character { animation-duration:inherit; }
