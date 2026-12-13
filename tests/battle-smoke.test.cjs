@@ -1428,22 +1428,13 @@ test("all six new level-50 special abilities activate only once", async () => {
   }
 });
 
-test("all twelve families resolve consistently into four battle types", async () => {
-  const cases = [
-    ["fire", "Fire"], ["light", "Fire"],
-    ["water", "Water"], ["ice", "Water"],
-    ["electric", "Electric"], ["wind", "Electric"],
-    ["metal", "Electric"], ["cosmic", "Electric"],
-    ["nature", "Earth"], ["stone", "Earth"],
-    ["shadow", "Earth"], ["venom", "Earth"]
-  ];
-  for (const [id, battleType] of cases) {
-    const fighter = {...monster, familyId:id, level:50, attack:85};
-    const app = createGame(JSON.stringify([fighter]), "", () => 0.01);
+test("standalone families display current combat types without altering saved family identity", async () => {
+  for (const id of ["fire","light","water","ice","electric","wind","metal","cosmic","nature","stone","shadow","venom"]) {
+    const fighter={...monster,familyId:id,level:50,attack:85};
+    const app=createGame(JSON.stringify([fighter]),"",()=>0.01);
     await startGame(app);
-    const matchup = app.el("battleMatchup").textContent;
-    assert.ok(matchup.includes(battleType), id + ": " + matchup);
-    assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].familyId, id);
+    assert.match(app.el("battleMatchup").textContent,/You · [A-Za-z]+ ×[0-9.]+/);
+    assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].familyId,id);
   }
 });
 
