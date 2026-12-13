@@ -13,9 +13,9 @@ const api=vm.runInNewContext([
   section("function rivalStage(","function rivalVictoryCoins"),
   section("function standardStage(","function standardStatus"),
   section("function elementMultiplier(","function getMoveDamage("),
-  section("function standardMoveDamage(","// V122"),
+  section("const speciesMovePowers=","// V122"),
   "({families,ordinaryFamilies,standardTypes,battleTypeNames,familyBattleTypes,getBattleType,elementMultiplier,standardStage,rivalStage,standardMoveDamage})"
-].join("\n"),{speciesMovePower:()=>75,getMoveDamage:(_a,_d,p)=>p});
+].join("\n"),{getMoveDamage:(_a,_d,p)=>p});
 const {standardTypes:types,getBattleType:type}=api;
 const family=t=>api.ordinaryFamilies.find(f=>type(f.id)===t).id;
 const mult=(a,b)=>api.elementMultiplier(family(a),family(b));
@@ -54,4 +54,17 @@ test("400 stages per ladder, 150 lead counters and 3 different rival types",()=>
   }
   assert.equal(counters,150);
   assert.equal(leads.size,13);
+});
+
+test("offline adjustments taper independently of arena base powers",()=>{
+  const {offlineMovePower, speciesMovePower}=vm.runInNewContext(
+    section("const speciesMovePowers=","function standardMoveDamage(")+";({offlineMovePower,speciesMovePower})");
+  for(const special of [false,true]){
+    const offset=level=>{
+      const m={name:"Gearmantis",familyId:"metal",level};
+      assert.equal(speciesMovePower(m,special),special?55:95);
+      return offlineMovePower(m,special)-speciesMovePower(m,special);
+    };
+    assert.deepEqual([1,4,10,25,50,100].map(offset),[30,20,0,0,-3,-9]);
+  }
 });

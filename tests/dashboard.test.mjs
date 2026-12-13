@@ -42,3 +42,27 @@ test("reject incomplete reports and quote spreadsheet cells",()=>{
   assert.throws(()=>parse("a,b\n1"));
   assert.equal(csv([{name:'=x,"y"',change:-2}]),'"name","change"\r\n"\'=x,""y""","-2"');
 });
+
+test("9H retains overall viability and improves level coverage over 9D",()=>{
+  const roster=read("diagnostics/species");
+  const within=m=>m.wins>=.45*m.battles&&m.wins<=.55*m.battles;
+  const coverage=folder=>{
+    const sets=levels.map(l=>read(folder+"/level-"+l));
+    assert.ok(solo(sets.flat(),roster).monsters.every(within));
+    return sets.map(rows=>solo(rows,roster).monsters.filter(within).length);
+  };
+  const previous=coverage("phase9d"),now=coverage("phase9h");
+  assert.ok(now.every((n,i)=>n>=previous[i]));
+  assert.ok(now[0]>previous[0]);
+  assert.equal(now[levels.indexOf(50)],52);
+});
+
+test("9H preserves easy Standard squad rewards across the ladder",()=>{
+  const rows=campaign(read("phase9h/campaign"),read("phase9f1/campaign"));
+  for(const style of ["beginner","tactical","competitive"]){
+    const group=rows.filter(r=>r.mode==="standard"&&r.size===3&&r.style===style);
+    assert.equal(group.length,400);
+    assert.ok(sum(group,"wins")/sum(group,"trials")>=.95);
+    assert.ok(Math.abs(sum(group,"change")/group.length)<1);
+  }
+});

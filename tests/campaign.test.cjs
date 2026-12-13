@@ -36,7 +36,7 @@ test("guardian placement, scaling cap, region and championship boss requirements
   }
 });
 test("the benchmark covers every scheduled policy and stage and reconciles outcomes",()=>{
-  const rows=csv(out,"campaign");
+  const rows=csv(path.join(__dirname,"../balance/phase9h"),"campaign");
   assert.equal(rows.length,1321*3);
   assert.equal(stages.length,1321);
   for(const [i,r] of rows.entries()){
@@ -110,5 +110,14 @@ test("region health uses final species and Tower recovery leaves defeated allies
       const base=Math.ceil(m.monster.stats.hp*(engine.profile(m.monster).role==="tank"?1.15:engine.profile(m.monster).role==="attacker"?.95:1));
       assert.equal(m.hp,Math.ceil(base*.82*(1+(number-1)*.045)));
     }
+  }
+});
+
+test("combined role and type HP bonus caps at 7%, individual bonuses stay at 5%",()=>{
+  for(const [ids,factor] of [[[0,3,9],1.07],[[0,6,12],1.05],[[0,1,2],1]]){
+    const members=ids.map(i=>engine.build(i,50,7));
+    const setup=team=>engine.campaignSetup(team,{mode:"standard",number:200},81).squad;
+    const trio=setup(members);
+    members.forEach((m,i)=>assert.equal(trio[i].maxHP,Math.ceil(setup([m])[0].maxHP*factor)));
   }
 });

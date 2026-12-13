@@ -1,0 +1,7 @@
+group,lead,second,third,battles,wins,losses,draws,playerWins,rivalWins,turns,switches,rivalSwitches,guards,roles,traps,adaptations,surges
+attackers,Voltbit,Blazetail,Reefrazor,1000,681,319,0,431,250,21647,862,1830,0,2362,0,0,1000
+attackers,Voltbit,Reefrazor,Blazetail,1000,695,305,0,434,261,21485,803,1795,0,2380,0,0,1000
+attackers,Blazetail,Voltbit,Reefrazor,1000,637,363,0,438,199,21903,933,1904,0,2263,0,0,1000
+attackers,Blazetail,Reefrazor,Voltbit,1000,625,375,0,427,198,21783,984,1916,0,2264,0,0,1000
+attackers,Reefrazor,Voltbit,Blazetail,1000,631,369,0,423,208,21447,860,1792,0,2322,0,0,1000
+attackers,Reefrazor,Blazetail,Voltbit,1000,646,354,0,433,213,21491,889,1816,0,2326,0,0,1000

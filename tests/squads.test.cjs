@@ -3,7 +3,7 @@ const game=require("../balance/engine.cjs")();
 const {draw,generator,candidates,styles,pair,row}=require("../balance/squads.cjs");
 const build=ids=>ids.map(i=>game.build(i,50,7));
 const read=name=>{
-  const [head,...lines]=fs.readFileSync(require.resolve("../balance/phase9e/"+name+".csv"),"utf8").trim().split("\n");
+  const [head,...lines]=fs.readFileSync(require.resolve("../balance/phase9h/"+name+".csv"),"utf8").trim().split("\n");
   return lines.map(line=>{
     const values=line.split(",");
     return Object.fromEntries(head.split(",").map((key,i)=>[key,values[i]]));

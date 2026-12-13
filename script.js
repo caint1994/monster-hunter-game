@@ -1259,11 +1259,21 @@ document.addEventListener("DOMContentLoaded", async () => {
     return moves?moves[(monster.familyId.startsWith("myth")?2:speciesIndex(monster))+(special?3:0)].toUpperCase():(special?"ELEMENTAL ATTACK":"PHYSICAL ATTACK");
   }
   const speciesMovePowers=Object.freeze({"fire":[85,75],"water":[80,75],"electric":[85,70],"nature":[65,80],"shadow":[90,60],"ice":[70,65],"stone":[85,55],"wind":[75,80],"light":[55,90],"metal":[95,55],"venom":[75,90],"cosmic":[55,95],"magma":[90,65],"smoke":[55,90],"reef":[90,60],"tide":[60,90],"mythfire":[95,70],"mythwater":[65,95],"mythearth":[65,80],"mythelectric":[90,70]});
+  // Offset low-level damage rounding and late scaling on basic and energy attacks only.
+  const openingPower=Object.freeze({Gearmantis:30,Rivetick:27,Coralblade:21,Pearlfin:-21,Krakenor:-21,Nebuloom:-18,Thundoraptor:15,Finbit:12});
+  const maturePower=Object.freeze({Burrowbit:-18,Cindercub:18,Thornhorn:12,Tremormaw:-9,Gearmantis:-9,Rivetick:-9});
   function speciesMovePower(monster,special=false){
     return speciesMovePowers[monster.familyId]?.[special?1:0]??75;
   }
+  function offlineMovePower(monster,special=false){
+    const base=speciesMovePower(monster,special);
+    const level=Math.min(100,Math.max(1,Number(monster.level)||1));
+    const opening=openingPower[monster.name]||0;
+    const mature=maturePower[monster.name]||0;
+    return base+opening*Math.max(0,(10-level)/9)+mature*Math.max(0,(level-25)/75);
+  }
   function standardMoveDamage(attacker,defender,special=false){
-    return getMoveDamage(attacker,defender,(special?1.3*1.25:1)*(1+(speciesMovePower(attacker,special)-75)/300),special,false,true);
+    return getMoveDamage(attacker,defender,(special?1.3*1.25:1)*(1+(offlineMovePower(attacker,special)-75)/300),special,false,true);
   }
   // V122: battle-only conditions, keyed by combatant identity.
   const moveConditions=Object.freeze({fire:"burn",magma:"burn",mythfire:"burn",venom:"poison",electric:"paralysis",mythelectric:"paralysis",ice:"freeze",stone:"armour break",metal:"armour break",reef:"armour break",shadow:"blindness",wind:"confusion",light:"disruption",cosmic:"sleep",smoke:"bleeding",water:"life drain",tide:"life drain",nature:"rooted",mythwater:"life drain",mythearth:"life drain"});
@@ -4593,6 +4603,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const unique = new Set(types).size;
     const elemental=unique===3?"ELEMENTAL BALANCE: +5% HP.":unique===1?"TYPE UNITY: +10 starting Signal.":"MIXED ELEMENTS.";
     const formation=roleFormation(monsters);
+    if(unique===3&&formation==="versatile")return "ELEMENTAL BALANCE + ROLE BALANCE: +7% HP total.";
     return elemental+(formation==="versatile"?" • ROLE BALANCE: +5% HP.":formation==="mastery"?" • ROLE MASTERY: +10 starting Signal.":"");
   }
 
@@ -4939,9 +4950,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       (MAX_SQUAD_SIZE-selectedSquad.length)+" open slot"+(MAX_SQUAD_SIZE-selectedSquad.length===1?"":"s")+
       ". A full team provides more switch options.");
     if(selectedSquad.length===3){
-      if(roleFormation(selectedSquad)==="versatile")addTip("Formation bonus:","Three different roles provide Role Balance (+5% HP).");
+      if(roleFormation(selectedSquad)==="versatile")addTip("Formation bonus:","Three different roles provide Role Balance (+5% HP, or +7% total with Elemental Balance).");
       else if(roleFormation(selectedSquad)==="mastery")addTip("Formation bonus:","Matching roles provide Role Mastery (+10 starting Signal).");
-      if(types.size===3)addTip("Type bonus:","Three different elements provide Elemental Balance (+5% HP).");
+      if(types.size===3)addTip("Type bonus:","Three different elements provide Elemental Balance (+5% HP, or +7% total with Role Balance).");
       else if(types.size===1)addTip("Type bonus:","Matching elements provide Type Unity (+10 starting Signal).");
     }
     if(!pendingWildEncounter&&!rivalModeSelected&&!championshipSelected&&!towerSelected&&selectedRegion===null&&standardCleared()<400){
@@ -8350,8 +8361,11 @@ function startArenaBattle(tutorial = false) {
   const bonusTypes = new Set(selectedSquad.map(getBattleType));
   const balanced = selectedSquad.length === 3 && bonusTypes.size === 3;
   const unified = selectedSquad.length === 3 && bonusTypes.size === 1;
+  // Both formation bonuses share a 7% ceiling, applied before rounding.
+  const roleBalance=formation==="versatile";
+  const hpFactor=balanced&&roleBalance?1.07:balanced||roleBalance?1.05:1;
   const squad = selectedSquad.map(monster => {
-    const maxHP = Math.ceil(getMaxHP(monster) * (balanced ? 1.05 : 1) * (formation==="versatile"?1.05:1));
+    const maxHP = Math.ceil(getMaxHP(monster)*hpFactor);
     return {monster, maxHP, hp:maxHP, signal: (unified ? 30 : 20)+(formation==="mastery"?10:0)+Math.round(100*(gearFor(monster,"amplifier")+geneBonus(monster,"Focused"))),
       specialUsed:false};
   });

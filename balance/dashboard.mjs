@@ -114,15 +114,15 @@ async function openTab(i){
     if(i<2){
       const roster=await read("diagnostics/species");
       if(ticket!==generation)return;
-      const groups=await Promise.all(["phase9d","baseline"].map(async folder=>{
+      const groups=await Promise.all(["phase9h","phase9d"].map(async folder=>{
         const sets=await Promise.all(levels.map(l=>read(folder+"/level-"+l)));
         return Object.fromEntries([["All levels",solo(sets.flat(),roster)],...sets.map((set,k)=>[levels[k],solo(set,roster)])]);
       }));
       data={groups};
       if(i===0)data.arena=await Promise.all(["unlimited","unlimited-quick"].map(key=>read("phase9d/"+key)));
     }else if(i===2){
-      data=await Promise.all(["teams","validation","orders","strategies"].map(key=>read("phase9e/"+key)));
-    }else data=campaign(...await Promise.all(["phase9f1","phase9f"].map(key=>read(key+"/campaign"))));
+      data=await Promise.all(["teams","validation","orders","strategies"].map(key=>read("phase9h/"+key)));
+    }else data=campaign(...await Promise.all(["phase9h","phase9f1"].map(key=>read(key+"/campaign"))));
     if(ticket!==generation)return;
     report=data;status.textContent="";
     if(i===0){
@@ -173,14 +173,14 @@ function monsters(){
     isSolo?["Mean turns",(a.turns/a.battles).toFixed(2)]:["Level","50"],
     isSolo?["First mover wins",pct(100*a.first/a.battles)]:["Quick Strike use",filters.rules==="Unlimited"?"40%":"50%"]);
   by("description").textContent=isSolo?
-    "Phase 9D vs 9B · Both sides count equally. Change is in percentage points. Amber marks results outside 45–55%.":
+    "Phase 9H vs 9D · Both sides count equally. Change is in percentage points. Amber marks results outside 45–55%.":
     "Unlimited Arena · Level 50, Common scaling. Both sides use the same move mix. Quick-heavy favours Quick Strike over Elemental.";
   const rows=all.filter(m=>match(m.name)&&(filters.type==="All types"||filters.type===m.type)&&
     (filters.sort!=="Outside target"||outside(m.rate)));
   rows.sort((x,y)=>filters.sort==="Biggest change"?Math.abs(y.change)-Math.abs(x.change):
     filters.sort==="Lowest wins"?x.rate-y.rate:y.rate-x.rate);
   alertLine(rows.length+" shown · "+(flagged.length?flagged.length+" species outside the target across all types.":"All 52 species within the target."),!!flagged.length);
-  table(["Species","Win rate",...isSolo?["9B","Change","Turns"]:[],"Type","Role","Fights"],
+  table(["Species","Win rate",...isSolo?["9D","Change","Turns"]:[],"Type","Role","Fights"],
     rows.map(m=>[m.name,bar(m.rate,outside(m.rate)),...isSolo?[pct(m.prior),pp(m.change),m.turns.toFixed(1)]:[],m.type,label(m.role),number(m.battles)]));
   return rows;
 }
@@ -188,7 +188,7 @@ function heatmap(){
   const [a,b]=report.groups.map(set=>set[filters.level]);
   const pairs=a.matrix.flat(),top=pairs.reduce((x,y)=>win(x)>win(y)?x:y);
   metrics(["Primary types",13],["Matchups",169],["Battles",number(a.battles)],["Highest rate",pct(win(top))]);
-  by("description").textContent="Phase 9D solo · Read across each row against the column type. Secondary types are active. Scroll across and tap a cell for the 9B comparison.";
+  by("description").textContent="Phase 9H solo · Read across each row against the column type. Secondary types are active. Scroll across and tap a cell for the 9D comparison.";
   alertLine("Teal above 55% · Amber below 45% · Numbers are win percentages");
   const details=node("p",null);details.id="cell";details.setAttribute("role","status");by("view").append(details);
   const exported=[];
@@ -197,7 +197,7 @@ function heatmap(){
     exported.push({...r,rate,prior,change:rate-prior});
     const button=node("button",rate.toFixed(1));
     button.setAttribute("aria-label",pair+" "+pct(rate));
-    button.onclick=()=>{details.textContent=pair+" · "+pct(rate)+" · "+number(r.battles)+" appearances · "+pp(rate-prior)+" vs 9B";};
+    button.onclick=()=>{details.textContent=pair+" · "+pct(rate)+" · "+number(r.battles)+" appearances · "+pp(rate-prior)+" vs 9D";};
     if(r===top)button.click();
     return button;
   })]);
@@ -215,10 +215,10 @@ function squads(){
   const rows=all.filter(r=>match(ai?r.style:[r.lead,r.second,r.third].join(" ")));
   metrics([ai?"Scenarios":"Lineups",all.length],["Battles",number(sum(all,"battles"))],["Highest",pct(all[0].rate)],["Lowest",pct(all.at(-1).rate)]);
   by("description").textContent=[
-    "Phase 9E · Each trio faced 100 opponents from both positions. Tap Fresh opponents to check the top and bottom ten.",
-    "Phase 9E · The strongest and weakest trios faced 500 new opponents from both positions.",
-    "Phase 9E · Six orders of the leading trio. The first named creature opens the battle.",
-    "Phase 9E · Bots play against the rival AI. Campaign uses the older 82% rival HP rule."
+    "Phase 9H · Each trio faced 100 opponents from both positions. Tap Fresh opponents to check the top and bottom ten.",
+    "Phase 9H · The strongest and weakest trios faced 500 new opponents from both positions.",
+    "Phase 9H · Six orders of the leading trio. The first named creature opens the battle.",
+    "Phase 9H · Bots play against the rival AI. Campaign uses the older 82% rival HP rule."
   ][index];
   const extremes=rows.filter(r=>r.rate>=65||r.rate<=35).length;
   alertLine(rows.length+" shown · "+extremes+" at or beyond 35% or 65%. These are simulation results.",extremes>0);
@@ -237,7 +237,7 @@ function stages(){
   const rows=all.map((r,i)=>({...r,step:i&&series?r.rate-all[i-1].rate:null}));
   const drops=rows.filter(r=>r.step<=-10).length;
   metrics(["Encounters",all.length],["Attempts",number(sum(all,"trials"))],["Wins",pct(100*sum(all,"wins")/sum(all,"trials"))],["Mean turns",(sum(all,"turns")/sum(all,"trials")).toFixed(1)]);
-  by("description").textContent="Phase 9F.1 vs 9F · Each row covers 96 attempts. Change compares the same encounter. Step compares the preceding stage. Boss rows show the percentage that reached the boss.";
+  by("description").textContent="Phase 9H vs 9F.1 · Each row covers 96 attempts. Change compares the same encounter. Step compares the preceding stage. Boss rows show the percentage that reached the boss.";
   alertLine(series?drops+" drops of 10 percentage points or more. Check individual matchups before adjusting difficulty.":"Different levels are tested independently.",!!drops);
   by("controls").querySelectorAll("select")[2].options[3].disabled=!series;
   if(!series&&filters.order==="Sharpest drops")filters.order=by("controls").querySelectorAll("select")[2].value="Stage";
@@ -245,7 +245,7 @@ function stages(){
   if(filters.order==="Easiest")rows.sort((a,b)=>b.rate-a.rate);
   if(filters.order==="Sharpest drops")rows.sort((a,b)=>(a.step??101)-(b.step??101));
   const bosses=rows.some(r=>r.boss);
-  table(["Encounter","Win rate",...series?["Step"]:[],"9F","Change","Level","Turns",...bosses?["Boss reached"]:[],...series&&mode!=="tower"?["Opponent types"]:[]],
+  table(["Encounter","Win rate",...series?["Step"]:[],"9F.1","Change","Level","Turns",...bosses?["Boss reached"]:[],...series&&mode!=="tower"?["Opponent types"]:[]],
     rows.map(r=>[series?"#"+r.number+(r.boss?" ★":""):label(r.opponents)+" · "+r.level,bar(r.rate,r.step<=-10),
       ...series?[r.step===null?"—":pp(r.step)]:[],pct(r.prior),pp(r.change),r.level,(r.turns/r.trials).toFixed(1),
       ...bosses?[r.boss?pct(100*r.reach/r.trials):"—"]:[],...series&&mode!=="tower"?[r.opponents.split("/").map(t=>label(({fire:"pyro",water:"aqua",electric:"thunder"})[t]||t)).join(" · ")]:[]]));

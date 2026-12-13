@@ -14,7 +14,7 @@ function experiment(mode){
 }
 async function main(){
   const results=Object.fromEntries(await Promise.all(modes.map(experiment)));
-  const saved=fs.readFileSync(path.join(__dirname,"phase9d/level-50.csv"),"utf8").trim().split("\n").slice(1);
+  const saved=fs.readFileSync(path.join(__dirname,"phase9h/level-50.csv"),"utf8").trim().split("\n").slice(1);
   assert.deepEqual(results.baseline.rows.map(r=>Object.values(r).join(",")),saved);
   require("./diagnostics.cjs")(results,process.argv[2]||"diagnostics-output");
 }

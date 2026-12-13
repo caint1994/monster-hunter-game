@@ -1,3 +1,13 @@
+## Phase 9H
+
+[All 52 solo results](phase9h/README.md) · [Squad screen](phase9h/teams.csv) · [Fresh opponents](phase9h/validation.csv) · [Campaign](phase9h/campaign.csv)
+
+Offline basic and energy move adjustments for eight species taper to zero by level 10. Six species have a separate adjustment that ramps from zero at level 25 to full strength at 100. Gearmantis and Rivetick receive both. Base stats, type multipliers, online arena rules and rewards are unchanged.
+
+Across six solo levels the number of species-level results within 45–55% rose from 285 to 300 of 312. At levels 50 and 75 all 52 qualified. Individual counters remain strong. Counting both directions together, 646 of 1,326 level 100 pairings still gave one species at least 90% wins, down from 650. These results use the same seeds and scripted decisions used for tuning. They cannot predict human win rates.
+
+Three types or three roles give 5% HP each when earned alone. Earning both gives 7% total. Pebblit, Mossback and Lavathan won 730 of 1,000 validation fights, down from 763. The screen leader Voltbit, Blazetail and Reefrazor won 681 of 1,000 in validation. Reproduce with `node balance/squads.cjs` and compare the four output files to phase9h. In Standard, beginner squads won 96.15% and tactical squads 99.53% across 400 stages. A lone beginner won 27.46%.
+
 [Phase 9F.1 campaign retest](phase9f1/README.md) · [Phase 9F campaign results](phase9f/README.md)
 
 [Phase 9E squad simulation results](phase9e/README.md)
@@ -10,7 +20,7 @@ This is a controlled comparison of 52 permanent species on the Phase 8 combat ru
 
 ## Phase 9D
 
-[Current solo results](phase9d/README.md) · [Unlimited mixed](phase9d/unlimited.csv) · [Unlimited Quick Strike-heavy](phase9d/unlimited-quick.csv) · [Level and rarity](phase9d/progression.csv)
+[Phase 9D solo results](phase9d/README.md) · [Unlimited mixed](phase9d/unlimited.csv) · [Unlimited Quick Strike-heavy](phase9d/unlimited-quick.csv) · [Level and rarity](phase9d/progression.csv)
 
 All 52 species have permanent six-stat profiles, move identities and move powers. The two old evolution thresholds no longer change them. Stats still scale with level. Early HP has a gradual adjustment through level 14. Rarity contributes 0.8% per tier before flooring. Existing prestige bonuses, training, gear, saves and rewards are preserved. Balanced Arena keeps its standardised rules.
 
@@ -36,7 +46,7 @@ From the repository root with Node.js 22 or newer, run the following commands. N
 ```sh
 node --test tests/simulation.test.cjs
 node balance/run.cjs
-diff -ru --exclude="unlimited*.csv" --exclude=progression.csv balance/phase9d simulation-output
+for file in simulation-output/*; do cmp "$file" "balance/phase9h/$(basename "$file")" || exit 1; done
 ```
 
 The default uses six workers, seed 9001 and 100 trials per direction. The report and CSV files go to simulation-output. A directory argument changes the destination. Use a fresh directory when changing settings. To record individual battle results too, use the following small example in a POSIX shell. A full raw run writes hundreds of MB.
@@ -71,7 +81,7 @@ console.log(e.fight(build(row.player),build(row.enemy),row.initial));
 
 [Level 50 findings, matchup matrix and ability breakdown](diagnostics/README.md)
 
-Run `node balance/analyse.cjs` to generate diagnostics-output, then `diff -ru balance/diagnostics diagnostics-output` to check reproducibility. Seven workers each run all 2,652 ordered pairs with 100 trials and seed 9001. The reference run must reproduce all 2,652 current Phase 9D level 50 rows before any reports are written. Future rule changes need a separately reviewed new reference.
+Run `node balance/analyse.cjs` to generate diagnostics-output, then `diff -ru balance/diagnostics diagnostics-output` to check reproducibility. Seven workers each run all 2,652 ordered pairs with 100 trials and seed 9001. The reference run must reproduce all 2,652 current Phase 9H level 50 rows before any reports are written. Future rule changes need a separately reviewed new reference.
 
 ### Reading the experiments
 
@@ -101,7 +111,7 @@ Run both commands from the repository root on Node 22 or newer. The first create
 ```sh
 node balance/campaign.cjs
 node balance/campaign-report.cjs
-diff -ru balance/phase9f1 campaign-output
+diff balance/phase9h/campaign.csv campaign-output/campaign.csv
 ```
 
 ### What was tested
@@ -129,6 +139,6 @@ The [new results](phase9f1/README.md) use the original seeds, policies and stage
 Sign in with a verified developer account and open **Battle Balance** from the account area.
 The dashboard checks developer access before fetching reports. The source CSV files are public static files. Keep private data out of them.
 
-Monsters and Type matchups compare Phase 9D solo results with the Phase 9B baseline. Each fight contributes one observation per side, including two for a same-type matchup. Unlimited experiments use level 50. Squads shows Phase 9E experiments. Campaign compares Phase 9F.1 against Phase 9F. These are saved simulations, independent of live player stats. Export respects the current filters.
+Monsters and Type matchups compare Phase 9H solo results with Phase 9D. Each fight contributes one observation per side, including two for a same-type matchup. Unlimited experiments use level 50. Squads shows Phase 9H experiments. Campaign compares Phase 9H against Phase 9F.1. These are saved simulations, independent of live player stats. Export respects the current filters.
 
 Run `node --test tests/dashboard.test.mjs` from the repository root.
