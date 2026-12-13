@@ -16,7 +16,7 @@ function extract(name){
   }
   throw Error("Unclosed function "+name);
 }
-const functions=["chooseBalancedSquad","nextCounterStage","counterSquadCandidates","quickBuildSquad","renderBattleAssessment"];
+const functions=["typeFactor","chooseBalancedSquad","nextCounterStage","counterSquadCandidates","quickBuildSquad","renderBattleAssessment"];
 const actual=functions.map(extract).join("\n");
 
 function harness(options={}){
@@ -31,7 +31,7 @@ function harness(options={}){
     nodes.set(id,{textContent:""});
   const doc={getElementById:id=>nodes.get(id)||null};
   const context=vm.createContext({document:doc,Number,Math,Set,Map,String,
-    getBattleType:m=>m.type,getRole:m=>m.role,monsterStats:m=>({attack:m.power}),
+    getBattleType:m=>m.type,battleElements:m=>[m.type],getRole:m=>m.role,monsterStats:m=>({attack:m.power}),
     onExpedition:m=>!!m.expedition,activeMonsters:()=>monsters.filter(m=>!m.reserved),
     pinnedMonsters:()=>new Set(options.pins||[]),
     battleTypeBeats:{water:["fire","earth"],fire:["leaf","frost"],earth:["electric","toxic"],electric:["water","wind"]},

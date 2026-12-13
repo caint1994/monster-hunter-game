@@ -11,6 +11,8 @@ const rules=[
   part("function getMoveDamage(","function powerStrikeDamage("),
   part("function enemyHasInitiative(","function resolveOffensiveTurn("),
   part("const coreMoves=","function useCoreMove("),
+  part("const hazardRules=","function activeWeather("),
+  part("function triggerHazard(","function rivalFieldAction("),
   part("function activateSquadMember(","function renderSwitchChoices(")
 ].join("\n");
 function game(){
@@ -70,3 +72,14 @@ for(const [kind,turns] of Object.entries({blindness:2,bleeding:3,rooted:2,confus
     assert.ok(g.jamSpecial(enemy));
   });
 }
+test("switching applies a mine to the incoming Signal, leaving the outgoing creature intact",()=>{
+  const {b,activateSquadMember}=game();
+  b.hazards={player:"mine"};
+  b.playerSignal=80;
+  assert.equal(activateSquadMember(0),false);
+  assert.equal(b.hazards.player,"mine");
+  assert.equal(activateSquadMember(1),true);
+  assert.equal(b.playerSignal,0);
+  assert.equal(b.hazards.player,undefined);
+  assert.match(b.playerEntry,/loses 20 Signal/);
+});

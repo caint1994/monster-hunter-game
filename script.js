@@ -901,6 +901,128 @@ document.addEventListener("DOMContentLoaded", async () => {
     const id=typeof monsterOrFamily==="string"?monsterOrFamily:monsterOrFamily.familyId;
     return familyBattleTypes[id]||"fire";
   }
+  // Species are permanent. Never derive a secondary type from level or nickname.
+  const secondaryTypes=Object.freeze({
+    Blazetail:"shadow",Infernodrake:"earth",Riptalon:"wind",Abyssalord:"shadow",
+    Sparkstrike:"wind",Thundermaw:"light",Thornhorn:"earth",Elderbloom:"light",
+    Tremormaw:"earth",Glacierfang:"shadow",Frosttitan:"earth",Monolithorn:"metal",
+    Tempestalon:"electric",Sunweaver:"psychic",Steelarchon:"electric",Scorpionyx:"earth",
+    Astralume:"light",Volcanox:"earth",Smokewraith:"shadow",Reefrazor:"metal",
+    Tidalume:"light",Lavathan:"undead",Krakenor:"toxic",Oaklord:"leaf",Thundoraptor:"wind"
+  });
+  function battleElements(m){
+    const primary=getBattleType(m);
+    const second=Object.hasOwn(secondaryTypes,m?.name)?secondaryTypes[m.name]:null;
+    return second&&second!==primary?[primary,second]:[primary];
+  }
+  function moveElement(m,energy=false){
+    const types=battleElements(m);
+    return energy&&types[1]||types[0];
+  }
+  function typeFactor(attack,targets){
+    const score=targets.reduce((n,t)=>n+Number(battleTypeBeats[attack].includes(t))-Number(battleTypeBeats[t].includes(attack)),0);
+    return score>0?2:score<0?.5:1;
+  }
+  const weatherRules={
+    heat:["Intense Heat",["fire"],["water"]],
+    rain:["Heavy Rain",["water"],["fire"]],
+    snow:["Blizzard",["frost","wind"],["leaf"]],
+    sand:["Sandstorm",["earth","metal"],["wind"]],
+    storm:["Thunderstorm",["electric"],["metal"]],
+    growth:["Overgrowth",["leaf","toxic"],["earth"]],
+    eclipse:["Eclipse",["shadow","undead"],["light"]],
+    dawn:["Radiant Dawn",["light","psychic"],["shadow"]]
+  };
+  const hazardRules={
+    shards:["Shard Field","Lose 12% of maximum HP, leaving at least 1 HP."],
+    mist:["Toxic Mist","Poison for three actions unless already afflicted."],
+    gravity:["Gravity Trap","Speed falls one stage."],
+    mine:["Signal Mine","Lose up to 25 Signal."]
+  };
+  function activeWeather(b){
+    return b?.weather?.until>=b?.turn?weatherRules[b.weather.key]:null;
+  }
+  function weatherFactor(type,b){
+    const rule=activeWeather(b);
+    return !rule?1:rule[1].includes(type)?1.25:rule[2].includes(type)?.75:1;
+  }
+  function weatherText(rule){
+    const names=types=>types.map(t=>battleTypeNames[t]).join("/");
+    return rule[0]+" · "+names(rule[1])+" +25% · "+names(rule[2])+" −25%";
+  }
+  function fieldCost(action){
+    return action==="clear"?10:action==="weather"?20:15;
+  }
+  function canPlayField(b,side,action,key){
+    if(b[side+"Signal"]<fieldCost(action))return false;
+    if(action==="clear")return !!(b.hazards?.[side]||activeWeather(b));
+    const other=side==="player"?"enemy":"player";
+    if(action==="weather")return Object.hasOwn(weatherRules,key)&&
+      (!activeWeather(b)||b.weather.key!==key)&&battleElements(b[side]).some(t=>weatherRules[key][1].includes(t));
+    const team=other==="enemy"?b.rivalSquad:b.squad;
+    return action==="trap"&&Object.hasOwn(hazardRules,key)&&!b.hazards?.[other]&&
+      !!team?.some(member=>member.monster!==b[other]&&member.hp>0);
+  }
+  function playField(b,side,action,key){
+    if(!canPlayField(b,side,action,key))return "";
+    b[side+"Signal"]-=fieldCost(action);
+    const name=b[side].name;
+    if(action==="weather"){
+      b.weather={key,until:b.turn+4};
+      return name+" calls "+weatherRules[key][0]+"!";
+    }
+    if(action==="trap"){
+      b.hazards??={};
+      b.hazards[side==="player"?"enemy":"player"]=key;
+      return name+" sets "+hazardRules[key][0]+"!";
+    }
+    delete b.weather;
+    if(b.hazards)delete b.hazards[side];
+    return name+" clears the weather and its own side of the field.";
+  }
+  function triggerHazard(b,side){
+    const key=b.hazards?.[side];
+    if(!key)return "";
+    delete b.hazards[side];
+    const m=b[side];
+    let result;
+    if(key==="shards"){
+      const damage=Math.max(0,Math.min(b[side+"HP"]-1,Math.ceil(b[side+"MaxHP"]*.12)));
+      b[side+"HP"]-=damage;
+      result="loses "+damage+" HP";
+    }else if(key==="mine"){
+      const cost=Math.min(25,b[side+"Signal"]);
+      b[side+"Signal"]-=cost;
+      result="loses "+cost+" Signal";
+    }else if(key==="gravity"){
+      shiftStage(m,"speed",-1);
+      result="loses one Speed stage";
+    }else{
+      b.conditions??=new Map();
+      if(combatCondition(m))result="already has a condition";
+      else{
+        b.conditions.set(m,{kind:"poison",remaining:conditionRules.poison[1],lastTurn:-1});
+        result="is poisoned";
+      }
+    }
+    return " "+hazardRules[key][0]+"! "+m.name+" "+result+".";
+  }
+  function rivalFieldAction(b){
+    if(!b.rivalSquad||b.tutorial||b.turn<2||b.turn-(b.lastFieldTurn??-5)<4)return "";
+    const element=getBattleType(b.enemy);
+    const weather=Object.keys(weatherRules).find(k=>weatherRules[k][1].includes(element));
+    let note="";
+    if(b.hazards?.enemy&&b.turn%2===0)note=playField(b,"enemy","clear");
+    if(!note&&b.turn%3===2){
+      const key=Object.keys(hazardRules)[(standardTypes.indexOf(element)+b.turn)%4];
+      note=playField(b,"enemy","trap",key);
+    }
+    if(!note&&!activeWeather(b)&&b.turn%3===0&&weatherFactor(element,b)===1&&
+       !battleElements(b.player).some(t=>weatherRules[weather][1].includes(t)))
+      note=playField(b,"enemy","weather",weather);
+    if(note)b.lastFieldTurn=b.turn;
+    return note;
+  }
   function setupTypeGuide(){
     const picker=document.getElementById("typeGuidePicker");
     const result=document.getElementById("typeGuideResult");
@@ -925,8 +1047,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const type = getBattleType(monsterOrFamily);
     const badge = document.createElement("span");
     badge.className = "battle-type-badge type-" + type;
-    badge.textContent = battleTypeSymbols[type] + " " +
-      battleTypeNames[type].toUpperCase();
+    badge.textContent=battleElements(monsterOrFamily).map(t=>battleTypeSymbols[t]+" "+battleTypeNames[t].toUpperCase()).join(" / ");
     return badge;
   }
   function createFamilyLabel(monsterOrFamily) {
@@ -2780,7 +2901,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const key=draft[i],move=coreMoves[key];
         el.value=key;
         const effect=move.effect?" · "+Math.round(conditionRules[moveConditions[m.familyId]][0]*100)+"% "+moveConditions[m.familyId]:"";
-        info.textContent=(move.pierce?"Piercing":move.energy?"Energy":"Physical")+" ×"+move.power+
+        info.textContent=(move.pierce?"Neutral piercing":battleTypeNames[moveElement(m,move.energy)]+(move.energy?" energy":" physical"))+" ×"+move.power+
           " · "+Math.min(100,move.accuracy+bonus("lens"))+"% hit · "+Math.min(100,move.crit+bonus("scope"))+"% crit"+
           (move.priority===1?" · First":move.priority===-1?" · Last":"")+effect;
       });
@@ -4740,7 +4861,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     };
     const allTypes=standardTypes;
     const covered=allTypes.filter(enemyType=>selectedSquad.some(monster=>
-      battleTypeBeats[getBattleType(monster)].includes(enemyType)));
+      battleElements(monster).some(t=>battleTypeBeats[t].includes(enemyType))));
     const missing=allTypes.filter(enemyType=>!covered.includes(enemyType));
     addTip("Elemental advantages:",covered.length
       ?covered.map(type=>battleTypeNames[type]).join(", ")+" opponents can be countered directly."
@@ -4748,7 +4869,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(missing.length)addTip("Coverage gap:","No direct elemental counter for "+
       missing.map(type=>battleTypeNames[type]).join(", ")+".");
     const repeated=allTypes.filter(enemyType=>selectedSquad.every(monster=>
-      battleTypeBeats[enemyType].includes(getBattleType(monster))));
+      typeFactor(enemyType,battleElements(monster))>1));
     if(repeated.length)addTip("Shared vulnerability:","Every selected Scanborn is weak to "+
       repeated.map(type=>battleTypeNames[type]).join(", ")+". Consider adding another type.");
     const missingRoles=["tank","attacker","support","disruptor"].filter(role=>!roles.has(role));
@@ -4767,7 +4888,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const next=standardStage(standardCleared()+1);
       addTip("Next Standard battle:","Battle "+next.number+" features a Level "+next.level+" "+
         battleTypeNames[next.type]+" opponent. "+
-        (selectedSquad.some(monster=>battleTypeBeats[getBattleType(monster)].includes(next.type))
+        (selectedSquad.some(monster=>battleElements(monster).some(t=>battleTypeBeats[t].includes(next.type)))
           ?"Your squad has an elemental counter.":"Your selected squad has no direct elemental counter."));
     }
     const caution=document.createElement("small");
@@ -4793,11 +4914,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     const enemyTypes=[...new Set(target.types)];
     const ownTypes=team.map(getBattleType);
     const ownRoles=team.map(getRole);
-    const counters=enemyTypes.filter(type=>ownTypes.some(own=>battleTypeBeats[own].includes(type)));
-    const vulnerable=team.filter(monster=>enemyTypes.some(enemy=>battleTypeBeats[enemy].includes(getBattleType(monster))));
+    const counters=enemyTypes.filter(type=>team.some(m=>battleElements(m).some(own=>battleTypeBeats[own].includes(type))));
+    const vulnerable=team.filter(monster=>enemyTypes.some(enemy=>typeFactor(enemy,battleElements(monster))>1));
     const avg=Math.round(team.reduce((sum,monster)=>sum+monster.level,0)/team.length);
     const gap=avg-target.level;
-    const leadCounter=battleTypeBeats[getBattleType(team[0])].includes(target.types[0]);
+    const leadCounter=battleElements(team[0]).some(t=>battleTypeBeats[t].includes(target.types[0]));
     const coverage=counters.length+"/"+enemyTypes.length;
     const typeCount=new Set(ownTypes).size;
     const roleCount=new Set(ownRoles).size;
@@ -4869,7 +4990,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const average=Math.round(levels.reduce((total,n)=>total+n,0)/levels.length);
       const gap=average-stage.level;
       const covered=opponentTypes.filter(type=>selectedSquad.some(monster=>
-        battleTypeBeats[getBattleType(monster)].includes(type)));
+        battleElements(monster).some(t=>battleTypeBeats[t].includes(type))));
       const coverageCount=new Set(covered).size;
       const difficultyLabel=gap>=10?"Likely easier":gap>=0?"Moderate":gap>=-8?"Challenging":"Very challenging";
       difficulty.textContent="Estimated difficulty: "+difficultyLabel+" • Team average level "+average+
@@ -5409,13 +5530,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     const maxPower=Math.max(1,...powers.values());
     const wanted=new Set(target.types);
     while(team.length<MAX_SQUAD_SIZE && remaining.length){
-      const covered=new Set(team.flatMap(m=>battleTypeBeats[getBattleType(m)]));
+      const covered=new Set(team.flatMap(m=>battleElements(m).flatMap(t=>battleTypeBeats[t])));
       const types=new Set(team.map(getBattleType));
       const roles=new Set(team.map(getRole));
       const choices=remaining.filter(m=>m.rarity!=="Mythical"||!team.some(x=>x.rarity==="Mythical"));
       if(!choices.length)break;
       const score=m=>{
-        const type=getBattleType(m),beats=battleTypeBeats[type];
+        const type=getBattleType(m),beats=battleElements(m).flatMap(t=>battleTypeBeats[t]);
         const counter=beats.some(t=>wanted.has(t));
         const freshCounter=beats.some(t=>wanted.has(t)&&!covered.has(t));
         const levelGap=m.level-target.level;
@@ -5430,7 +5551,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       remaining.splice(remaining.findIndex(m=>m.barcode===pick.barcode),1);
     }
     // Lead with a suitable counter to the next opening opponent when possible.
-    const lead=team.findIndex(m=>battleTypeBeats[getBattleType(m)].includes(target.types[0]));
+    const lead=team.findIndex(m=>battleElements(m).some(t=>battleTypeBeats[t].includes(target.types[0])));
     if(lead>0)team.unshift(team.splice(lead,1)[0]);
     return team;
   }
@@ -5467,7 +5588,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if(!team.length){if(status)status.textContent="No Scanborn are available for this battle.";return;}
       selectedSquad=team;
       renderBattleSelection();
-      const covered=new Set(team.flatMap(m=>battleTypeBeats[getBattleType(m)]));
+      const covered=new Set(team.flatMap(m=>battleElements(m).flatMap(t=>battleTypeBeats[t])));
       const matchCount=target.types.filter(type=>covered.has(type)).length;
       if(status)status.textContent="Suggested team: "+team.map(m=>m.nickname||m.name).join(", ")+". Counters for "+matchCount+"/"+target.types.length+" opponent positions. Recommendation only; victory is not guaranteed.";
       return;
@@ -5832,7 +5953,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     return visible.filter(monster=>
       (!pinnedOnly||pinned.has(monster.barcode)) &&
       (role==="all"||getRole(monster)===role) &&
-      (type==="all"||getBattleType(monster)===type) &&
+      (type==="all"||battleElements(monster).includes(type)) &&
       (rarity==="all"||monster.rarity===rarity) &&
       (stage==="all"||getStageName(monster.level)===stage) &&
       (!query||[monster.name,monster.nickname,monster.barcode].some(value=>String(value||"").toLocaleLowerCase().includes(query)))
@@ -6901,6 +7022,7 @@ function activateRivalMember(index) {
   currentBattle.enemyMaxHP = member.maxHP;
   currentBattle.enemySignal = member.signal;
   currentBattle.enemyGuard = member.guard;
+  currentBattle.enemyEntry=triggerHazard(currentBattle,"enemy");
   entryPassive(currentBattle,"enemy");
   renderArenaMonster(enemyBattleMonster, currentBattle.enemy);
   const activeRival = currentBattle.rivalSquad[index];
@@ -6924,8 +7046,9 @@ function rivalSwitchCandidate() {
   const player=currentBattle.player;
   const score=(member,hp,signal)=>{
     const role=getRole(member.monster);
-    return 2*elementMultiplier(member.monster.familyId,player.familyId)
-      -elementMultiplier(player.familyId,member.monster.familyId)
+    const best=(a,d,charge)=>Math.max(elementMultiplier(a,d,false,currentBattle),
+      charge>=ELEMENTAL_COST?elementMultiplier(a,d,true,currentBattle):0);
+    return 2*best(member.monster,player,signal)-best(player,member.monster,currentBattle.playerSignal)
       +0.6*hp/member.maxHP
       +(role==="tank"&&currentBattle.playerSignal>=35?0.35:0)
       +(role==="disruptor"&&currentBattle.playerSignal>=55&&signal>=40?0.45:0)
@@ -6941,12 +7064,12 @@ function rivalSwitchCandidate() {
   return best;
 }
 
-function elementMultiplier(attackerFamily, defenderFamily) {
-  const attackerType = getBattleType(attackerFamily);
-  const defenderType = getBattleType(defenderFamily);
-  if (battleTypeBeats[attackerType].includes(defenderType)) return 2;
-  if (battleTypeBeats[defenderType].includes(attackerType)) return 0.5;
-  return 1;
+function elementMultiplier(attacker,defender,energy=false,battle=null){
+  const type=moveElement(attacker,energy);
+  return typeFactor(type,battleElements(defender))*weatherFactor(type,battle);
+}
+function matchupPreview(a,d,b){
+  return battleElements(a).map((t,i)=>battleTypeNames[t]+" ×"+elementMultiplier(a,d,i===1,b)).join(" / ");
 }
 
 function getMoveDamage(attacker, defender, power = 1, typed = false, breaker = false, elemental = typed, conditions = typeof currentBattle === "undefined" ? null : currentBattle?.conditions) {
@@ -6954,8 +7077,8 @@ function getMoveDamage(attacker, defender, power = 1, typed = false, breaker = f
   const level=Math.max(1,Math.min(100,Number(attacker.level)||1));
   const offense=(typed?a.specialAttack:a.attack)*(getRole(attacker)==="attacker"?1.12:1)*(1+gearFor(attacker,"fang")+geneBonus(attacker,"Ferocious"));
   const resistance=(typed?d.specialDefence:d.defence)*(getRole(defender)==="tank"?1.12:1)*(1+gearFor(defender,"armour")+geneBonus(defender,"Resilient"));
-  const affinity=elemental?elementMultiplier(attacker.familyId,defender.familyId):1;
   const battle=typeof currentBattle==="undefined"?null:currentBattle;
+  const affinity=elemental?elementMultiplier(attacker,defender,typed,battle):1;
   const status=m=>battle?combatCondition(m)?.kind:conditions?.get(m)?.kind;
   const stages=battle?.stages;
   const boost=stages?stageFactor(stages.get(attacker)?.attack)/stageFactor(stages.get(defender)?.defence):1;
@@ -7041,6 +7164,7 @@ function activateSquadMember(index) {
   currentBattle.playerHP = incoming.hp;
   currentBattle.playerSignal = incoming.signal;
   currentBattle.specialUsed = incoming.specialUsed;
+  currentBattle.playerEntry=triggerHazard(currentBattle,"player");
   entryPassive(currentBattle,"player");
   // A guard belongs to the outgoing monster, not the whole squad.
   playerIsDefending = false;
@@ -7059,12 +7183,13 @@ function renderSwitchChoices() {
     const button = document.createElement("button");
     button.textContent = "SWITCH TO " + member.monster.name.toUpperCase() +
       " • " + member.hp + "/" + member.maxHP + " HP"+effectLabel(member.monster)+
-      " · Deals ×"+elementMultiplier(member.monster.familyId,currentBattle.enemy.familyId)+
-      " · Takes ×"+elementMultiplier(currentBattle.enemy.familyId,member.monster.familyId);
+      " · Deals "+matchupPreview(member.monster,currentBattle.enemy,currentBattle)+
+      " · Takes "+matchupPreview(currentBattle.enemy,member.monster,currentBattle)+
+      (currentBattle.hazards?.player?" · "+hazardRules[currentBattle.hazards.player][0]:"");
     button.addEventListener("click", () => {
       if (battleFinished || combatCondition(currentBattle.player)?.kind==="rooted" || !activateSquadMember(index)) return;
       // Manual swaps cost a turn: the enemy gets a counterattack.
-      endPlayerTurn(currentBattle.player.name + " enters the battle!");
+      endPlayerTurn(currentBattle.player.name + " enters the battle!"+currentBattle.playerEntry);
     });
     squadSwitchPanel.appendChild(button);
   });
@@ -7089,18 +7214,11 @@ function updateBattleSignals() {
       ?"Turn in progress — actions temporarily locked"
       :"Your turn — choose a move";
   }
-  const multiplier = elementMultiplier(currentBattle.player.familyId,
-    currentBattle.enemy.familyId);
-  const typeA = battleTypeNames[getBattleType(currentBattle.player)];
-  const typeB = battleTypeNames[getBattleType(currentBattle.enemy)];
-  battleMatchup.textContent = multiplier > 1
-    ? typeA + " is strong against " + typeB
-    : multiplier < 1
-      ? typeB + " is strong against " + typeA
-      : typeA + " versus " + typeB + " — neutral matchup";
-
+  battleMatchup.textContent="You · "+matchupPreview(currentBattle.player,currentBattle.enemy,currentBattle)+
+    " | Rival · "+matchupPreview(currentBattle.enemy,currentBattle.player,currentBattle);
   const active = !battleFinished && pacedBattle !== currentBattle &&
     currentBattle.playerHP > 0 && currentBattle.enemyHP > 0;
+  renderField(currentBattle,active);
   const roleControl=document.getElementById("roleMoveButton");
   if(roleControl){roleControl.disabled=!active||currentBattle.playerSignal<40;roleControl.textContent=({tank:"FORTIFY",attacker:"POWER STRIKE",support:"TEAM HEAL",disruptor:"SIGNAL JAM"})[getRole(currentBattle.player)]+" • 40 SIGNAL";}
   const player=currentBattle.player;
@@ -7110,7 +7228,8 @@ function updateBattleSignals() {
     const key=moves[i],move=coreMoves[key];
     const accuracy=moveAccuracy(key,player),crit=moveCrit(key,player);
     button.classList.add("core-move");
-    button.textContent=moveTitle(player,key).toUpperCase()+"\n"+moveSignal(move)+"\n"+accuracy+"% hit · "+crit+"% crit";
+    const icon=move.pierce?"":battleTypeSymbols[moveElement(player,move.energy)]+" ";
+    button.textContent=icon+moveTitle(player,key).toUpperCase()+"\n"+moveSignal(move)+"\n"+accuracy+"% hit · "+crit+"% crit";
     button.disabled=!active||ready<(move.cost||0);
   });
   defendButton.disabled = !active;
@@ -7466,6 +7585,8 @@ function finishBattle(won, message) {
   squadSwitchButton.disabled = true;
   battleControls.style.display = "none";
   document.getElementById("turnTactics").hidden=true;
+  document.getElementById("fieldMenu").hidden=true;
+  document.getElementById("fieldStatus").hidden=true;
 
   battleResult.className = won ? "battle-result victory" : "battle-result defeat";
   battleResultTitle.textContent = won ? "🏆 VICTORY!" : "BATTLE LOST";
@@ -7604,6 +7725,14 @@ function enemyAttack(previousAction = "") {
   const elementalLethal=currentBattle.enemySignal>=ELEMENTAL_COST&&!playerIsDefending&&projected(elementalDamage)>=currentBattle.playerHP;
   const advancedAI=Boolean(currentBattle.towerFloor||currentBattle.championship||currentBattle.regionIndex!=null||currentBattle.secretCode);
   const finishingHit=advancedAI&&(normalLethal||elementalLethal);
+  if(currentBattle.rivalSquad&&!normalLethal&&!elementalLethal&&!currentBattle.rivalSquad[currentBattle.activeRivalIndex].boss){
+    const fieldNote=rivalFieldAction(currentBattle);
+    if(fieldNote){
+      battleLog.textContent="TURN "+currentBattle.turn+": "+previousAction+" "+fieldNote;
+      updateBattleSignals();
+      return;
+    }
+  }
   // Rival trainers sometimes sacrifice their counterattack to swap
   // into a fresh teammate that counters the player's current type.
   if (!finishingHit && combatCondition(enemy)?.kind!=="rooted" && currentBattle.rivalSquad && currentBattle.turn > 1 &&
@@ -7614,7 +7743,7 @@ function enemyAttack(previousAction = "") {
       currentBattle.lastRivalSwitch=currentBattle.turn;
       battleLog.textContent = "TURN " + currentBattle.turn + ": " +
         previousAction + " " + currentBattle.rivalName +
-        " switches to " + currentBattle.enemy.name + " for a better tactical matchup!";
+        " switches to " + currentBattle.enemy.name + " for a better tactical matchup!"+currentBattle.enemyEntry;
       return;
     }
   }
@@ -7800,7 +7929,7 @@ function enemyAttack(previousAction = "") {
     if (replacement >= 0) {
       activateSquadMember(replacement);
       battleLog.textContent += " " + currentBattle.player.name +
-        " steps in to continue the battle!";
+        " steps in to continue the battle!"+currentBattle.playerEntry;
     } else {
       finishBattle(false, "Your entire squad was defeated. Try changing your team or tactics!");
     }
@@ -7886,6 +8015,7 @@ function startArenaBattle(tutorial = false) {
   battleResultArtwork.replaceChildren();
   battleControls.style.display = "grid";
   document.getElementById("turnTactics").open=false;
+  document.getElementById("fieldMenu").open=false;
   battleFinished = false;
   const startingTurnStatus=document.getElementById("battleTurnStatus");
   if(startingTurnStatus)startingTurnStatus.textContent="Your turn — choose a move";
@@ -8141,7 +8271,8 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
           " was defeated! " + currentBattle.rivalName +
           " sends out " + (next.boss ? "👑 BOSS " + next.bossTitle +
           " — " : "") + currentBattle.enemy.name + "!" +
-          (next.boss ? " Your team recovers 65% HP for the final showdown!" : "");
+          currentBattle.enemyEntry+(next.boss ? " Your team recovers 65% HP for the final showdown!" : "");
+        currentBattle.turn++;
         updateBattleSignals();
         return;
       }
@@ -8320,7 +8451,7 @@ function useCoreMove(key){
       standardMoveDamage(player,enemy,!!move.energy)*move.power;
     const hit=rollCoreHit(key,Math.round(base));
     if(!hit.damage){endPlayerTurn(player.name+" missed with "+name+"!");return;}
-    const multiplier=elementMultiplier(player.familyId,enemy.familyId);
+    const multiplier=elementMultiplier(player,enemy,!!move.energy);
     const note=move.pierce?"Piercing attack!":multiplier>1?"Elemental advantage!":multiplier<1?"Element resisted!":"";
     applyPlayerAttack(hit.damage,"uses "+name,false,(hit.critical?"Critical hit! ":"")+note,
       move.gain||0,!!move.pierce,!!move.effect,move.pierce||move.energy?"special":"attack");
@@ -8333,6 +8464,56 @@ const plans={
 function atStageLimit([side,key,delta]){
   return currentBattle.stages?.get(currentBattle[side])?.[key]===3*delta;
 }
+function renderField(b,active){
+  const panel=document.getElementById("fieldMenu");
+  const status=document.getElementById("fieldStatus");
+  if(!panel||!status)return;
+  panel.hidden=battleFinished;
+  const weather=activeWeather(b);
+  const messages=[];
+  if(weather)messages.push(weatherText(weather)+" · "+(b.weather.until-b.turn+1)+" turns");
+  for(const side of ["player","enemy"]){
+    const key=b.hazards?.[side];
+    if(key)messages.push((side==="player"?"Your side":"Enemy side")+" · "+hazardRules[key][0]);
+  }
+  status.hidden=!messages.length||battleFinished;
+  status.textContent=messages.join("\n");
+  const pick=document.getElementById("weatherChoice");
+  const hazard=document.getElementById("hazardChoice");
+  function populate(select,rules){
+    const previous=select.value;
+    select.replaceChildren();
+    for(const [key,label] of rules){
+      const option=document.createElement("option");
+      option.value=key;option.textContent=label;select.append(option);
+    }
+    if(rules.some(([key])=>key===previous))select.value=previous;
+  }
+  const types=battleElements(b.player);
+  populate(pick,Object.entries(weatherRules).filter(([,r])=>types.some(t=>r[1].includes(t))).map(([k,r])=>[k,r[0]]));
+  if(!hazard.options.length)populate(hazard,Object.entries(hazardRules).map(([k,r])=>[k,r[0]]));
+  function refresh(){
+    document.getElementById("weatherHint").textContent=weatherText(weatherRules[pick.value]);
+    const next=b.rivalSquad?.some(m=>m.monster!==b.enemy&&m.hp>0);
+    document.getElementById("hazardHint").textContent=next?hazardRules[hazard.value][1]:"Traps require an opponent with a living reserve.";
+    for(const button of panel.querySelectorAll("[data-field]")){
+      const action=button.dataset.field;
+      button.disabled=!active||!canPlayField(b,"player",action,action==="weather"?pick.value:hazard.value);
+    }
+  }
+  pick.onchange=hazard.onchange=refresh;
+  refresh();
+}
+document.getElementById("fieldMenu")?.addEventListener("click",event=>{
+  const action=event.target.closest("[data-field]")?.dataset.field;
+  const b=currentBattle;
+  if(!action||!b||battleFinished||pacedBattle===b||b.playerHP<=0||b.enemyHP<=0)return;
+  const key=document.getElementById(action==="weather"?"weatherChoice":"hazardChoice").value;
+  if(!canPlayField(b,"player",action,key))return;
+  event.currentTarget.open=false;
+  if(!playerConditionAllowsAction())return;
+  endPlayerTurn(playField(b,"player",action,key));
+});
 document.getElementById("turnTactics")?.addEventListener("click",event=>{
   const key=event.target.closest("button")?.dataset.plan,b=currentBattle;
   if(!key||!b||battleFinished||pacedBattle===b||b.playerHP<=0||b.enemyHP<=0)return;
@@ -8386,7 +8567,7 @@ specialButton.addEventListener("click", () => {
   specialButton.disabled = true;
 
   switch (player.familyId) {
-    case "mythfire": applySignatureAttack(Math.ceil(normalDamage*1.75*elementMultiplier(player.familyId,currentBattle.enemy.familyId)),"uses Solar Cataclysm");break;
+    case "mythfire": applySignatureAttack(Math.ceil(normalDamage*1.75*elementMultiplier(player,currentBattle.enemy,false,currentBattle)),"uses Solar Cataclysm");break;
     case "mythwater": {
       const before = currentBattle.playerHP;
       currentBattle.playerHP=Math.min(currentBattle.playerMaxHP,currentBattle.playerHP+Math.ceil(currentBattle.playerMaxHP*0.25));

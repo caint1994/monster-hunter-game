@@ -28,7 +28,7 @@ function harness(){
   ];
   const ctx=vm.createContext({collection:monsters,pinnedMonsterKey:"scanbornPinnedMonsters",
     gameStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},
-    getRole:m=>m.role,getBattleType:m=>m.type,
+    getRole:m=>m.role,getBattleType:m=>m.type,battleElements:m=>[m.type],
     getStageName:level=>level<10?"BABY":level<25?"TEEN":"ADULT",
     renderCollection:()=>ctx.renderCount++,renderCount:0,
     reserveNotice:message=>ctx.notice=message,Set,JSON,String});

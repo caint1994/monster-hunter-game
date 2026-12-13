@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Scanborn</title>
   <meta name="description" content="Discover the unseen. Scan everyday barcodes to find, train and evolve Scanborn.">
-  <link rel="stylesheet" href="style.css?v=138.5.0">
+  <link rel="stylesheet" href="style.css?v=138.6.0">
   <style>
 #inventorySupplyFilters[hidden]{display:none!important}#inventorySupplyFilters button{min-height:44px;flex:1 1 auto}#inventorySupplyFilters button[aria-pressed="true"]{outline:2px solid #22c55e;outline-offset:1px}
 
@@ -693,6 +693,18 @@
     </div>
 
 
+    <p id="fieldStatus" role="status" hidden></p>
+    <details id="fieldMenu">
+      <summary>FIELD · Weather &amp; traps</summary>
+      <label>Weather<select id="weatherChoice"></select></label>
+      <p id="weatherHint"></p>
+      <button type="button" data-field="weather">Call weather · 20 Signal</button>
+      <label>Entry hazard<select id="hazardChoice"></select></label>
+      <p id="hazardHint"></p>
+      <button type="button" data-field="trap">Set trap · 15 Signal</button>
+      <button type="button" data-field="clear">Clear weather &amp; your side · 10 Signal</button>
+      <p>Each action uses a turn. Weather affects both teams immediately and for four more turns. One trap per side triggers on the next switch or replacement.</p>
+    </details>
     <details id="turnTactics">
       <summary>TACTICS · Priority &amp; stats</summary>
       <div>
@@ -736,6 +748,7 @@
 
   <details class="affinity-guide">
     <summary>HOW SIGNAL BATTLES WORK</summary>
+    <p>Dual elements · Physical moves use the first element, energy moves use the second. Both defend. Opposing strengths cancel and type damage ranges from ×0.5 to ×2 before weather. Piercing moves stay neutral. The matchup display includes weather.</p>
     <p>Open Collection → View Details → Moves &amp; held item to choose four attacks and one item. Moves unlock automatically through level 80. Swapping is free outside battles and expeditions.</p>
     <p>Gain Signal with basic moves or Guard (+30). Guard halves the next incoming hit. Choose Quick Jab in Tactics if you need an attack without Signal.</p>
     <p>Fast moves act first and heavy moves act last. Speed breaks normal ties, with equal Speed favouring you. Medicines, swaps, role moves and specials go before enemy attacks.</p>
@@ -756,7 +769,7 @@
   </main>
 
   <script async src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="script.js?v=138.5.0"></script>
+<script src="script.js?v=138.6.0"></script>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
 <p>Two free Arena modes, each with its own ranking. Keep this lobby open while searching or battling.</p>
