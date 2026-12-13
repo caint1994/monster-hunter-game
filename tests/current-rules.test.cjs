@@ -7,7 +7,7 @@ function fn(name,next){
  assert.ok(start>=0,name);
  const end=source.indexOf(next,start);
  assert.ok(end>start,next);
- return source.slice(start,end);
+ if(name==="normalizeBarcode"){let depth=0,open=source.indexOf("{",start);for(let i=open;i<source.length;i++){if(source[i]==="{")depth++;else if(source[i]==="}"&&--depth===0)return source.slice(start,i+1);}}\n return source.slice(start,end);
 }
 const ctx=vm.createContext({statCrystalKeys:["hp","attack","defence","specialAttack","specialDefence","speed"],ordinaryFamilies:Array.from({length:16},(_,i)=>({id:"ordinary"+i})),mythicalFamilies:Array.from({length:4},(_,i)=>({id:"myth"+i})),gearNames:Object.fromEntries(["fang","armour","core","amulet","amplifier","orb","relic","charm"].map(x=>[x,x])),rarityXP:{Common:100,Uncommon:125,Rare:150,Epic:175,Legendary:200,Mythical:250},rewardLedger:new Set(),expansion:{claims:{}},collection:[],donatedMonsters:[]});
 vm.runInContext([
