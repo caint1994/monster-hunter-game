@@ -71,6 +71,7 @@ test('Unlimited combat helpers match current Scanborn rules on isolated PostgreS
     await client.query('create role anon; create role authenticated; create schema seeker_arena;');
     await client.query(deployedHelpers);
     await client.query(await readFile(new URL('supabase/migrations/20261213010500_species_stats.sql',root),'utf8'));
+    await client.query(await readFile(new URL('supabase/migrations/20261213021000_scanborn_roster_names.sql',root),'utf8'));
     if(process.env.UNLIMITED_CSV)await (await import("../balance/unlimited.mjs")).benchmark(client,game.families.flatMap(f=>f.forms.map(m=>({name:m.name,familyId:f.id}))),process.env.UNLIMITED_CSV);
     await t.test('all standalone species, former evolution boundaries and six rarities match all six stats and HP',async()=>{
       let count=0;
