@@ -69,7 +69,7 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
     appendChild(child) { this.children.push(child); return child; }
     replaceChildren(...children) { this.children = children; if(this.id==="weatherChoice")this.value=children[0]?.value||""; }
     focus() {}
-    querySelector(selector) { return this.id === "testBanner" && ["strong", "p"].includes(selector) ? el("testBanner-" + selector) : null; }
+    querySelector(selector) { return this.id === "testBanner" && ["strong", "p", "a"].includes(selector) ? el("testBanner-" + selector) : null; }
     querySelectorAll() { return []; }
     remove() { this.isConnected=false; }
     replaceWith() {}
