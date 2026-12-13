@@ -6,6 +6,7 @@ on:
       - script.js
       - 'balance/**'
       - 'tests/balance-check.test.mjs'
+      - 'tests/simulation.test.cjs'
       - .github/workflows/battle-balance.yml
   pull_request:
     paths:
