@@ -74,3 +74,20 @@ test("offline adjustments taper independently of arena base powers",()=>{
     assert.deepEqual([1,4,10,25,50,100].map(offset),[30,20,0,0,-3,-9]);
   }
 });
+
+test("renamed permanent species retain the Phase 9H opening and mature move adjustments",()=>{
+  const {offlineMovePower,speciesMovePower}=vm.runInNewContext(
+    section("const speciesMovePowers=","function standardMoveDamage(")+";({offlineMovePower,speciesMovePower})");
+  const cases=[
+    ["Ferravex","metal",27,-9],["Coralith","reef",21,0],
+    ["Pearlora","tide",-21,0],["Razorfinn","reef",12,0],
+    ["Terravex","shadow",0,-18],["Briarhorn","nature",0,12]
+  ];
+  for(const [name,familyId,opening,mature] of cases)for(const special of [false,true]){
+    const offset=level=>{
+      const m={name,familyId,level};
+      return offlineMovePower(m,special)-speciesMovePower(m,special);
+    };
+    assert.deepEqual([1,10,25,100].map(offset),[opening,0,0,mature],name);
+  }
+});
