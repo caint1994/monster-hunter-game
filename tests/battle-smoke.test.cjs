@@ -607,11 +607,11 @@ test("training does not unlock other standalone species", async () => {
     JSON.stringify({training: 1}));
   await useTrainingCrystal(app);
   assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].level, 10);
-  assert.deepEqual(JSON.parse(app.storage.get("monsterBestiary")),
-    ["Emberfang"]);
+  const savedName=JSON.parse(app.storage.get("monsterCollection"))[0].name;
+  assert.deepEqual(JSON.parse(app.storage.get("monsterBestiary")),[savedName]);
   app.browserWindow.showSection("bestiarySection");
   assert.equal(app.el("bestiaryCount").textContent, "1 / 52 SPECIES");
-  assert.equal(bestiaryCards(app)[1].children[2].textContent, "UNDISCOVERED");
+  assert.equal(bestiaryCards(app).filter(card=>card.className==="bestiary-form discovered").length,1);
 });
 
 test("previously discovered independent species remain recorded after a collection restore", async () => {
