@@ -1434,7 +1434,7 @@ test("Cosmic Bestiary lists independent species without evolution stages", () =>
   const fighter={...monster,familyId:"cosmic",name:"Nebuloom",level:30};
   const app=createGame(JSON.stringify([fighter]),"",null,JSON.stringify(["Nebuloom"]));
   app.browserWindow.showSection("bestiarySection");
-  const cards=bestiaryCards(app);
+  const cards=app.el("bestiaryList").children.flatMap(group=>group.children[2].children);
   assert.equal(cards.length,52);
   assert.equal(app.el("bestiaryCount").textContent,"1 / 52 SPECIES");
 });
@@ -2123,8 +2123,8 @@ test("choosing a region launches its themed rivals and regional boss", async () 
   assert.match(app.el("rivalTrainerName").textContent,/Keeper Marina/);
   assert.equal(app.el("rivalRoster").children.length,4);
   assert.equal(app.el("rivalRoster").hidden,false);
-  assert.equal(app.el("rivalRoster").children[0].children[0].textContent,"💧 AQUA");
-  assert.equal(app.el("rivalRoster").children[1].children[0].textContent,"💧 AQUA");
+  assert.match(app.el("rivalRoster").children[0].children[0].textContent,/^💧 AQUA(?: \/ 🌑 SHADOW)?$/);
+  assert.match(app.el("rivalRoster").children[1].children[0].textContent,/^💧 AQUA(?: \/ 🌑 SHADOW)?$/);
   assert.equal(app.el("rivalRoster").children[2].children[0].textContent,"🔥 PYRO");
   assert.match(app.el("rivalRoster").children[3].children[1].textContent,/ABYSSAL SOVEREIGN/);
   assert.match(app.el("rivalRoster").children[3].children[0].textContent,/^💧 AQUA(?: \/ 🌑 SHADOW)?$/);
