@@ -321,7 +321,16 @@ document.addEventListener("DOMContentLoaded", async () => {
         document.getElementById("clubBossArtwork").replaceChildren(createBattleArtwork(boss, "enemy", false));
         document.getElementById("clubBossHunterArtwork").replaceChildren(createBattleArtwork(hunter, "player", false));
         return createClubBossHunt({
-          request: accountBossRequest,
+          request: async (action,move,attempt)=>{
+            const result=await accountBossRequest(action,move,attempt);
+            if(action==="move" && result?.attempt?.turns>attempt?.turns && bossClubMember){
+              const own=document.getElementById("clubBossHunterArtwork"),foe=document.getElementById("clubBossArtwork");
+              window.scanbornMoves?.play(move==="guard"?own:foe,own,move,"fire");
+              if(result.attempt.health<attempt.health)
+                setTimeout(()=>window.scanbornMoves?.play(own,foe,result.attempt.turns%3?"Attack":"Heavy Attack","water"),790);
+            }
+            return result;
+          },
           find: id => document.getElementById(id)
         });
       });
@@ -973,6 +982,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   function playField(b,side,action,key){
     if(!canPlayField(b,side,action,key))return "";
+    if(globalThis.window?.scanbornMoves && b===currentBattle){
+      const target=action==="trap"?(side==="player"?"enemy":"player"):side;
+      moveVisual(target,action==="weather"?weatherRules[key][0]:action==="trap"?hazardRules[key][0]:"Clear",side);
+    }
     b[side+"Signal"]-=fieldCost(action);
     const name=b[side].name;
     if(action==="weather"){
@@ -991,6 +1004,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   function triggerHazard(b,side){
     const key=b.hazards?.[side];
     if(!key)return "";
+    if(globalThis.window?.scanbornMoves && b===currentBattle)moveVisual(side,hazardRules[key][0]);
     delete b.hazards[side];
     const m=b[side];
     let result;
@@ -4895,7 +4909,17 @@ function setupDrills(){
     byId("drillFight").hidden=false;
     render();
   };
-  buttons.forEach(button=>button.onclick=()=>{drillTurn(s,Number(button.dataset.drill));render();});
+  buttons.forEach(button=>button.onclick=()=>{
+    const move=Number(button.dataset.drill),reply=s.reply;
+    drillTurn(s,move);render();
+    const own=byId("drillHP"),foe=byId("drillFoe");
+    window.scanbornMoves?.play(move===1?own:foe,own,drillMoves[move],getBattleType(s.player));
+    const turn=s.history.length,round=s.round,session=s;
+    setTimeout(()=>{
+      if(s===session&&round===s.round&&turn===s.history.length&&modal.open)
+        window.scanbornMoves?.play(reply===1?foe:own,foe,drillMoves[reply],getBattleType(s.foes[s.round-1]));
+    },790);
+  });
   byId("drillNext").onclick=()=>{nextDrillRound(s);render();};
 }
 setupDrills();
@@ -7173,7 +7197,13 @@ function animateBattleNode(node,frames,options,key){
   return;
 }
 
-function battleEffect(side, amount, kind = "hit", typed=false) {
+function moveVisual(side,title,from=side){
+  if(!window.scanbornMoves)return false;
+  const target=side==="player"?playerBattleMonster:enemyBattleMonster;
+  const origin=from==="player"?playerBattleMonster:enemyBattleMonster;
+  return window.scanbornMoves.play(target,origin,title,origin?.dataset.element);
+}
+function battleEffect(side, amount, kind = "hit", typed=false, move="") {
   const container=side==="player"?playerBattleMonster:enemyBattleMonster;
   // Retain audible combat feedback; combat math and text logs run elsewhere.
   const attacker=side==="player"?enemyBattleMonster:playerBattleMonster;
@@ -7186,8 +7216,16 @@ function battleEffect(side, amount, kind = "hit", typed=false) {
   number.className="battle-floating-number "+(kind==="heal"?"heal":kind==="guard"?"guard":"damage");
   number.textContent=kind==="guard"?"GUARD":kind==="heal"?"+"+amount:"-"+amount;
   number.setAttribute("aria-hidden","true");
+  const title=move||(kind==="guard"?"Guard":kind==="heal"?"Heal":"");
+  const from=kind==="hit"?(side==="enemy"?"player":"enemy"):side;
+  const animated=title&&moveVisual(side,title,from);
+  if(animated&&number.style){
+    number.style.animationDelay="340ms";
+    number.style.animationFillMode="both";
+    number.style.top="-8px";
+  }
   container.append(number);
-  setTimeout(()=>number.remove(),850);
+  setTimeout(()=>number.remove(),animated?1200:850);
 }
 
 function celebrationArt() {
@@ -7669,7 +7707,7 @@ function enemyAttack(previousAction = "") {
     let roleMessage="";
     if(role==="tank"&&aboutToBeHit&&!currentBattle.enemyGuard&&currentBattle.enemyHP<currentBattle.enemyMaxHP*0.7){
       currentBattle.enemyGuard=true;
-      battleEffect("enemy",null,"guard");
+      battleEffect("enemy",null,"guard",false,"Fortify");
       if(!advancedAI)gainSignal("enemy",15);
       roleMessage="uses Fortify and braces for your next attack, recovering 15 Signal!";
     } else if(role==="support"){
@@ -7682,7 +7720,7 @@ function enemyAttack(previousAction = "") {
           roster.forEach(m=>{if(m.hp>0)m.hp=Math.min(m.maxHP,m.hp+Math.ceil(m.maxHP*0.15));});
           currentBattle.enemyHP=roster[currentBattle.activeRivalIndex].hp;
         }else currentBattle.enemyHP=Math.min(currentBattle.enemyMaxHP,currentBattle.enemyHP+Math.ceil(currentBattle.enemyMaxHP*0.15));
-        battleEffect("enemy", currentBattle.enemyHP - before, "heal");
+        battleEffect("enemy", currentBattle.enemyHP - before, "heal",false,"Team Heal");
         updateBattleHealth();
         roleMessage="uses Team Heal to restore health to surviving allies!";
       }
@@ -7796,7 +7834,7 @@ function enemyAttack(previousAction = "") {
   if(currentBattle.overload?.firewall){
     currentBattle.overload.firewall=false;
     battleLog.textContent="TURN "+currentBattle.turn+": "+previousAction+" Firewall blocked "+enemy.name+"’s attack!";
-    battleEffect("player",null,"guard");
+    battleEffect("player",null,"guard",false,"Firewall");
     updateBattleSignals();
     return;
   }
@@ -7830,7 +7868,9 @@ function enemyAttack(previousAction = "") {
   if(actual>0)chargeOverload(currentBattle,8+(guarded?12:0));
   action+=actual+" damage!"+survival.note;
   currentBattle.playerHP = Math.max(0, currentBattle.playerHP - actual);
-  battleEffect("player", actual, "hit", secondaryMove || specialMotion);
+  const enemyMove=enemyCore==="breaker"?"Rift Breaker":enemyCore?speciesMove(enemy,secondaryMove):
+    jamHit?"Signal Jam":specialMotion?bossMember?.bossMove:"Power Strike";
+  battleEffect("player", actual, "hit", secondaryMove || specialMotion,enemyMove);
   if(secondaryMove)action+=inflictMoveCondition("enemy",actual);
   updateBattleHealth();
   battleLog.textContent = "TURN " + currentBattle.turn + ": " +
@@ -7876,18 +7916,19 @@ function enemyAttack(previousAction = "") {
           currentBattle.playerHP = Math.min(currentBattle.playerMaxHP,
             before + Math.ceil(currentBattle.playerMaxHP * 0.30));
           const healed = currentBattle.playerHP - before;
-          battleEffect("player", healed, "heal");
+          battleEffect("player", healed, "heal",false,"Healing Potion");
           updateBattleHealth();
           result = "used Healing Potion and recovered " + healed + " HP!";
         } else if (id === "battery") {
           const before = currentBattle.playerSignal;
           gainSignal("player", 35);
+          moveVisual("player","Signal Battery");
           result = "used Signal Battery and gained " +
             (currentBattle.playerSignal - before) + " Signal!";
         } else if (id === "shield") {
           playerIsDefending = true;
           shieldCapsuleActive = true;
-          battleEffect("player", null, "guard");
+          battleEffect("player", null, "guard",false,"Shield Capsule");
           result = "used Shield Capsule for 75% damage protection against the next hit!";
         }
         battleItemsPanel.hidden = true;
@@ -8192,7 +8233,8 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
     bossAnnouncement = " 👑 " + activeRival.bossTitle +
       " awakens at half HP! Charged signature attack incoming!";
   }
-  battleEffect("enemy", actualDamage, "hit", motionStyle === "special");
+  battleEffect("enemy", actualDamage, "hit", motionStyle === "special",
+    action.replace(/^(uses|unleashes) /i,""));
   gainSignal("player", charge);
   updateBattleHealth();
   updateBattleSignals();
@@ -8290,13 +8332,13 @@ if(roleMoveButton) roleMoveButton.addEventListener("click",()=>{
   if(!playerConditionAllowsAction(role==="attacker"||role==="disruptor"))return;
   currentBattle.playerSignal-=40;
   if(role==="attacker"){applyPlayerAttack(powerStrikeDamage(currentBattle.player,currentBattle.enemy),"uses Power Strike");return;}
-  if(role==="tank"){playerIsDefending=true;gainSignal("player",15);battleEffect("player",null,"guard");endPlayerTurn("Fortify: guard and recover 15 Signal.");return;}
+  if(role==="tank"){playerIsDefending=true;gainSignal("player",15);battleEffect("player",null,"guard",false,"Fortify");endPlayerTurn("Fortify: guard and recover 15 Signal.");return;}
   if(role==="support"){
     storeActiveSquadState();
     const before = currentBattle.playerHP;
     currentBattle.squad.forEach(m=>{if(m.hp>0)m.hp=Math.min(m.maxHP,m.hp+Math.ceil(m.maxHP*(0.15+gearFor(currentBattle.player,"amulet"))));});
     currentBattle.playerHP=currentBattle.squad[currentBattle.activeSquadIndex].hp;
-    battleEffect("player", currentBattle.playerHP - before, "heal");
+    battleEffect("player", currentBattle.playerHP - before, "heal",false,"Team Heal");
     updateBattleHealth();renderSquadRoster();endPlayerTurn("Team Heal restores up to "+Math.round(100*(0.15+gearFor(currentBattle.player,"amulet")))+"% HP to living allies.");return;
   }
   currentBattle.enemySignal=Math.max(0,currentBattle.enemySignal-35-Math.round(100*gearFor(currentBattle.player,"orb")));
@@ -8554,6 +8596,7 @@ function spendOverload(b,key){
     meter.target=b.enemy;meter.until=b.turn+3;
     message="Disrupt · "+b.enemy.name+" loses its passive for three turns.";
   }
+  moveVisual(key==="disrupt"?"enemy":"player",key==="heal"?"Reconstruct":key,"player");
   battleLog.textContent=message+" Choose your action.";
   updateBattleSignals();
 }
@@ -8641,6 +8684,7 @@ document.getElementById("turnTactics")?.addEventListener("click",event=>{
   if(!plan||b.playerSignal<15||atStageLimit(plan)||!playerConditionAllowsAction())return;
   const [side,stat,delta]=plan;
   b.playerSignal-=15;
+  moveVisual(side,({haste:"Accelerate",focus:"Focus",brace:"Brace",expose:"Expose",slow:"Slow"})[key],"player");
   shiftStage(b[side],stat,delta);
   endPlayerTurn(b[side].name+"’s "+stat+(delta>0?" rose!":" fell!"));
 });
@@ -8690,15 +8734,15 @@ specialButton.addEventListener("click", () => {
       const before = currentBattle.playerHP;
       currentBattle.playerHP=Math.min(currentBattle.playerMaxHP,currentBattle.playerHP+Math.ceil(currentBattle.playerMaxHP*0.25));
       playerIsDefending=true;
-      battleEffect("player", currentBattle.playerHP-before, "heal");
-      battleEffect("player", null, "guard");
+      battleEffect("player", currentBattle.playerHP-before, "heal",false,specialAbilities[player.familyId]?.name);
+      battleEffect("player", null, "guard",false,specialAbilities[player.familyId]?.name);
       updateBattleHealth();endPlayerTurn("Ocean Aegis restores HP and guards.");break;
     }
     case "mythearth": {
       const before = currentBattle.playerHP;
       storeActiveSquadState();currentBattle.squad.forEach(m=>{if(m.hp>0)m.hp=Math.min(m.maxHP,m.hp+Math.ceil(m.maxHP*0.35));});
       currentBattle.playerHP=currentBattle.squad[currentBattle.activeSquadIndex].hp;
-      battleEffect("player", currentBattle.playerHP-before, "heal");
+      battleEffect("player", currentBattle.playerHP-before, "heal",false,specialAbilities[player.familyId]?.name);
       updateBattleHealth();endPlayerTurn("Ancient Renewal heals allies.");break;
     }
     case "mythelectric": currentBattle.enemySignal=Math.max(0,currentBattle.enemySignal-50);applySignatureAttack(normalDamage,"uses Storm Silence");break;
@@ -8718,7 +8762,7 @@ specialButton.addEventListener("click", () => {
       storeActiveSquadState();
       currentBattle.squad.forEach(m=>{if(m.hp>0)m.hp=Math.min(m.maxHP,m.hp+Math.ceil(m.maxHP*0.30));});
       currentBattle.playerHP=currentBattle.squad[currentBattle.activeSquadIndex].hp;
-      battleEffect("player", currentBattle.playerHP-before, "heal");
+      battleEffect("player", currentBattle.playerHP-before, "heal",false,specialAbilities[player.familyId]?.name);
       updateBattleHealth();renderSquadRoster();
       endPlayerTurn("Pearl Renewal restores squad health.");
       break;
@@ -8733,7 +8777,7 @@ specialButton.addEventListener("click", () => {
         currentBattle.playerMaxHP,
         before + Math.ceil(currentBattle.playerMaxHP * 0.35)
       );
-      battleEffect("player", currentBattle.playerHP - before, "heal");
+      battleEffect("player", currentBattle.playerHP - before, "heal",false,specialAbilities[player.familyId]?.name);
       updateBattleHealth();
       const message = player.name + " uses Healing Wave and restores " +
         (currentBattle.playerHP - before) + " HP!";
@@ -8761,7 +8805,7 @@ specialButton.addEventListener("click", () => {
         currentBattle.playerMaxHP,
         before + Math.ceil(currentBattle.playerMaxHP * 0.2)
       );
-      battleEffect("player", currentBattle.playerHP - before, "heal");
+      battleEffect("player", currentBattle.playerHP - before, "heal",false,specialAbilities[player.familyId]?.name);
       updateBattleHealth();
       playerIsDefending = true;
       const message = player.name + " uses Nature's Guard, restores " +
@@ -8816,7 +8860,7 @@ specialButton.addEventListener("click", () => {
         currentBattle.playerMaxHP,
         before + Math.ceil(currentBattle.playerMaxHP * 0.15)
       );
-      battleEffect("player", currentBattle.playerHP - before, "heal");
+      battleEffect("player", currentBattle.playerHP - before, "heal",false,specialAbilities[player.familyId]?.name);
       updateBattleHealth();
       applySignatureAttack(
         Math.ceil(normalDamage * 1.12), "uses Solar Flare",
@@ -8847,7 +8891,7 @@ specialButton.addEventListener("click", () => {
         before + Math.ceil(currentBattle.playerMaxHP * 0.15)
       );
       gainSignal("player", 40);
-      battleEffect("player", currentBattle.playerHP - before, "heal");
+      battleEffect("player", currentBattle.playerHP - before, "heal",false,specialAbilities[player.familyId]?.name);
       updateBattleHealth();
       const message = player.name + " uses Starfall Shift, restoring " +
         (currentBattle.playerHP - before) + " HP and 40 Signal!";
