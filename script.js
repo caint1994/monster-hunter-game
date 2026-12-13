@@ -1280,11 +1280,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   // Phase 9J candidate: modest species-specific offline damage corrections.
   // Preserve species base stats, arena snapshots, rarity, passives and all saved progression.
   const offlineBalancePower=Object.freeze({
-    Riptalon:-8,Thundermaw:15,Tremormaw:-14,Monolithorn:-18,
-    Luminox:18,Prismwing:15,Ferravex:-10,Gearmantis:-9,Scorpionyx:6,
+    Riptalon:-8,Thundermaw:15,Tremormaw:-17,Monolithorn:-21,
+    Luminox:18,Prismwing:15,Ferravex:-10,Gearmantis:-9,Scorpionyx:9,Razorfinn:-4,Coralith:-3,
     Tideclaw:-5,Cragclaw:3,Virofang:6,Astralume:8,Cindergeist:8,Mourveil:8
   });
-  const offlineOpeningBalance=Object.freeze({Luminox:12,Aquavelle:-9,Oaklord:-9,Briarhorn:-6});
+  const offlineOpeningBalance=Object.freeze({Luminox:12,Aquavelle:-9,Oaklord:-9,Briarhorn:-6,Voltrix:9,Frosthorn:6,Astralume:-12});
   function offlineBalancedPower(monster,special=false){
     const level=Math.min(100,Math.max(1,Number(monster.level)||1));
     const name=monster.name;
@@ -7115,14 +7115,23 @@ function selectBattleMode(mode) {
 
 // Ladder slots rotate through permanent species without changing the advertised element.
 function setLadderSpecies(monster,type,slot){
-  const pool=ordinaryFamilies.flatMap(f=>f.forms
-    .filter(form=>battleElements({familyId:f.id,name:form.name}).includes(type))
-    .map(form=>({familyId:f.id,name:form.name})));
-  // Shadow has no primary family; its dual-type species must still be eligible.
-  if(!pool.length)throw Error("No ladder species for battle type: "+type);
-  const selected=pool[((slot%pool.length)+pool.length)%pool.length];
-  monster.familyId=selected.familyId;
-  monster.name=selected.name;
+  // Rotate primary families and their species as before the dual-type roster.
+  // Only use secondary types when no ordinary primary family represents the type.
+  // Shadow remains playable in the ladder without changing approved species types.
+  const primary=ordinaryFamilies.filter(f=>getBattleType(f.id)===type);
+  if(primary.length){
+    const family=primary[slot%primary.length];
+    monster.familyId=family.id;
+    monster.name=family.forms[Math.floor(slot/primary.length)%family.forms.length].name;
+  }else{
+    const pool=ordinaryFamilies.flatMap(f=>f.forms
+      .filter(form=>battleElements({familyId:f.id,name:form.name}).includes(type))
+      .map(form=>({familyId:f.id,name:form.name})));
+    if(!pool.length)throw Error("No ladder species for battle type: "+type);
+    const selected=pool[((slot%pool.length)+pool.length)%pool.length];
+    monster.familyId=selected.familyId;
+    monster.name=selected.name;
+  }
   updateMonsterForm(monster);
 }
 
