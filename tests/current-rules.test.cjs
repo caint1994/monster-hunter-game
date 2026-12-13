@@ -15,7 +15,7 @@ vm.runInContext([
  fn("barcodeClaimed","// Discovery expansion"),fn("expansionReward","function uniqueDiscoveryCount"),
  fn("uniqueDiscoveryCount","function showExpansionReward"),fn("rareDiscoveryReward","function rewardForBarcode"),fn("rewardForBarcode","function claimEncounterBarcode"),
  fn("normalizeBarcode","function makeScanner"),fn("getStageName","function getXPRequired"),
- fn("getXPRequired","function updateMonsterForm")
+ fn("getXPRequired","// V112: species base stats")
 ].join("\n"),ctx);
 function barcode(i){const p="99"+String(i).padStart(10,"0");return p+(10-[...p].reduce((a,d,j)=>a+Number(d)*(j%2?3:1),0)%10)%10;}
 test("production script parses",()=>assert.doesNotThrow(()=>new vm.Script(source)));
