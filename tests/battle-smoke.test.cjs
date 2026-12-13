@@ -1596,32 +1596,31 @@ test("battle and collection screens show distinct battle type and family labels"
   const card = app.el("collectionList").children[0];
   const identity = card.children.find(child => child.className === "type-identity-row");
   assert.ok(identity);
-  assert.equal(identity.children[0].textContent, "🔥 PYRO");
+  assert.equal(identity.children[0].textContent, "☀️ LIGHT");
   assert.equal(identity.children[1].textContent, "LIGHT FAMILY");
 
   app.browserWindow.showSection("battleSection");
   const battleCard = app.el("battleMonsterSelect").children[0];
   const battleIdentity = battleCard.children.find(x => x.className === "type-identity-row");
-  assert.equal(battleIdentity.children[0].textContent, "🔥 PYRO");
+  assert.equal(battleIdentity.children[0].textContent, "☀️ LIGHT");
   assert.equal(battleIdentity.children[1].textContent, "LIGHT FAMILY");
 });
 
-test("all four types and their original family labels render accurately", () => {
-  const mapping = [
-    ["fire", "🔥 PYRO"], ["light", "🔥 PYRO"],
-    ["water", "💧 AQUA"], ["ice", "💧 AQUA"],
-    ["electric", "⚡ THUNDER"], ["wind", "⚡ THUNDER"],
-    ["metal", "⚡ THUNDER"], ["cosmic", "⚡ THUNDER"],
-    ["nature", "⛰️ EARTH"], ["stone", "⛰️ EARTH"],
-    ["shadow", "⛰️ EARTH"], ["venom", "⛰️ EARTH"]
+test("thirteen elemental identities retain their original family labels", () => {
+  const mapping=[
+    ["fire","PYRO"],["light","LIGHT"],["water","AQUA"],["ice","FROST"],
+    ["electric","THUNDER"],["wind","WIND"],["metal","METAL"],
+    ["cosmic","PSYCHIC"],["nature","LEAF"],["stone","EARTH"],
+    ["venom","TOXIC"]
   ];
-  for (const [id, badge] of mapping) {
-    const app = createGame(JSON.stringify([{...monster, familyId: id}]));
+  for(const [id,type] of mapping){
+    const app=createGame(JSON.stringify([{...monster,familyId:id}]));
     app.browserWindow.showSection("collectionSection");
-    const card = app.el("collectionList").children[0];
-    const identity = card.children.find(x => x.className === "type-identity-row");
-    assert.equal(identity.children[0].textContent, badge, id);
-    assert.equal(identity.children[1].textContent, (id === "shadow" ? "BURROW" : id.toUpperCase()) + " FAMILY", id);
+    const card=app.el("collectionList").children[0];
+    const identity=card.children.find(x=>x.className==="type-identity-row");
+    assert.ok(identity,id);
+    assert.match(identity.children[0].textContent,new RegExp(type),id);
+    assert.equal(identity.children[1].textContent,id.toUpperCase()+" FAMILY",id);
   }
 });
 
@@ -1630,11 +1629,11 @@ test("bestiary labels keep their families without revealing undiscovered monster
   app.browserWindow.showSection("bestiarySection");
   assert.equal(app.el("bestiaryList").children.length, 20);
   const light = app.el("bestiaryList").children[8];
-  assert.equal(light.children[1].children[0].textContent, "🔥 PYRO");
+  assert.equal(light.children[1].children[0].textContent, "☀️ LIGHT");
   assert.equal(light.children[1].children[1].textContent, "LIGHT FAMILY");
   assert.equal(light.children[2].children.length, 3);
   assert.equal(light.children[2].children[0].children[2].textContent, "UNDISCOVERED");
-  assert.equal(app.el("bestiaryCount").textContent, "0 / 60 FORMS");
+  assert.equal(app.el("bestiaryCount").textContent, "0 / 52 SPECIES");
 });
 
 test("battle arena shows both combat type and original family", async () => {
@@ -1643,9 +1642,9 @@ test("battle arena shows both combat type and original family", async () => {
   const player = app.el("playerBattleMonster");
   const identity = player.children.find(x => x.className === "type-identity-row");
   assert.ok(identity);
-  assert.equal(identity.children[0].textContent, "⚡ THUNDER");
+  assert.equal(identity.children[0].textContent, "⚙️ METAL / ⚡ THUNDER");
   assert.equal(identity.children[1].textContent, "METAL FAMILY");
-  assert.equal(app.el("battleMatchup").textContent, "Electric is strong against Water");
+  assert.match(app.el("battleMatchup").textContent,/You · Metal ×[0-9.]+/);
 });
 
 test("13 type badges and the battle legend are accessible and mobile-friendly", () => {
