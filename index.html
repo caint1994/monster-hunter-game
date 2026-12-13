@@ -808,7 +808,8 @@
   </section>
   <button id="drillStart">Start practice</button>
 </dialog>
-<script src="script.js?v=138.9.8-art2"></script>
+<script src="battle-moves.js?v=1"></script>
+<script src="script.js?v=138.9.8-moves1"></script>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
 <p>Two free Arena modes, each with its own ranking. Keep this lobby open while searching or battling.</p>
@@ -883,11 +884,37 @@ function renderArenaHP(id,hp,maxHp){
  el(id).max=maximum;el(id).value=value;
  el(id+'Text').textContent=value+' / '+maximum+' HP';
 }
+let pendingArenaFX=null;
+function resolvedArenaFX(before,match){
+ if(!before||!match||before.id!==match.id){pendingArenaFX=null;return;}
+ if(!match.note||before.note===match.note)return;
+ const moves=[...match.note.matchAll(/(Quick Strike|Guard|Elemental Strike) dealt (\d+)/gi)];
+ if(moves.length!==2)return;
+ const chosen=pendingArenaFX?.id===match.id?pendingArenaFX.move:null;
+ pendingArenaFX=null;
+ const own=el('arenaOwnHP'),foe=el('arenaEnemyHP');
+ // The server lists seat A first, which need not be the local player.
+ const mine=moves.findIndex(m=>m[1]===chosen);
+ const first=mine>=0?mine:moves.findIndex(m=>Number(m[2])===before.enemyHp-match.enemyHp);
+ if(first<0||(!chosen&&moves[0][2]===moves[1][2]&&moves[0][1]!==moves[1][1]))return;
+ const replyStopped=match.note.includes('knockout stopped');
+ const actions=[[moves[first][1],own,foe],[moves[1-first][1],foe,own]];
+ if(match.first==='opponent')actions.reverse();
+ actions.forEach(([title,source,target],i)=>{
+   if(i&&replyStopped)return;
+   setTimeout(()=>{
+     if(currentArenaMatch?.id===match.id&&currentArenaMatch.note===match.note)
+       window.scanbornMoves?.play(title==='Guard'?source:target,source,title);
+   },i*790);
+ });
+}
 function renderArenaMatch(match){
+ const previousArenaMatch=currentArenaMatch;
  currentArenaMatch=match||null;
  if(arenaModes[match?.mode])arenaMode=match.mode;
  renderArenaMode();
  el('arenaMatch').hidden=!match;
+ resolvedArenaFX(previousArenaMatch,match);
  arenaControls();
  if(!match)return;
  const mode=arenaModes[arenaMode];
@@ -972,6 +999,7 @@ async function run(action,move,resume=false){
   if(result.error)throw result.error;
   if(!result.data)throw Error('Arena unavailable. Please try again.');
   arenaInterrupted=false;
+  if(requestedAction==='move' && currentArenaMatch)pendingArenaFX={id:currentArenaMatch.id,move};
   renderArenaResponse(result.data);
   const match=currentArenaMatch;
   if(requestedAction==='leaderboard')el('arenaLeaderboardPanel').hidden=false;
