@@ -1495,7 +1495,8 @@ test("items, artwork and saves are compatible with the expanded family list", ()
 
 
 function chartContext(){
-  return vm.runInNewContext(script.slice(script.indexOf("const familyBattleTypes"),script.indexOf("function setupTypeGuide"))+
+  return vm.runInNewContext(script.slice(script.indexOf("const legacySpeciesNames"),script.indexOf("const speciesProfiles"))+
+    script.slice(script.indexOf("const familyBattleTypes"),script.indexOf("function setupTypeGuide"))+
     script.slice(script.indexOf("function elementMultiplier("),script.indexOf("function getMoveDamage("))+
     "({standardTypes,weakTo,battleTypeBeats,elementMultiplier})");
 }
