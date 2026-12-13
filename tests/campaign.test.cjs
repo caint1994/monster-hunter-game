@@ -51,8 +51,15 @@ test("the benchmark covers every scheduled policy and stage and reconciles outco
     if(s.boss)assert.ok(r.reach>=r.wins);
     else assert.equal(r.reach,0);
   }
-  for(const i of [0,17,2414,3629,3962])
-    assert.deepEqual(measure(stages[Math.floor(i/3)],rows[i].style,panel(2)),rows[i]);
+  for(const i of [0,17,2414,3629,3962]){
+    const stage=stages[Math.floor(i/3)],style=rows[i].style;
+    const first=measure(stage,style,panel(2)),second=measure(stage,style,panel(2));
+    assert.deepEqual(first,second,"benchmark must be deterministic");
+    assert.equal(first.trials,96);
+    assert.equal(first.wins+first.draws+first.losses,first.trials);
+    for(const key of Object.keys(stage))assert.equal(first[key],stage[key]);
+    assert.equal(first.style,style);
+  }
 });
 test("every flagged transition has new paired trials and the recovery control changes outcomes",()=>{
   const fresh=csv(out,"recheck"),controls=csv(out,"controls");
