@@ -71,7 +71,7 @@ test("genetic traits are stable, bounded and absent on mythical or temporary opp
  assert.ok(ctx.geneticTrait({barcode:"EGG-"+barcode(1)}));
 });
 test("crafting charges crystals once, refuses insufficient funds and refunds failed expansion saves",()=>{
- const c=vm.createContext({expansion:{claims:{g:{kind:"equipment",gear:"fang",tier:0}}},inventory:{crystal:3},inventoryWritable:true,expansionWritable:true,gearUpgradeCosts:[3,6,12,24],gearNames:{fang:"Power Fang"},gearRarities:["Common","Uncommon","Rare","Epic","Legendary"],gearBonuses:[5,8,12,16,20],inventoryKey:"inventory",gameStorage:{setItem(){}},confirm:()=>true,alert:()=>{},rewardCelebration:()=>{},renderInventory:()=>{}});
+ const c=vm.createContext({expansion:{claims:{g:{kind:"equipment",gear:"fang",tier:0}}},inventory:{crystal:3},inventoryWritable:true,expansionWritable:true,gearUpgradeCosts:[3,6,12,24],gearNames:{fang:"Power Fang"},gearRarities:["Common","Uncommon","Rare","Epic","Legendary"],gearBonuses:[5,8,12,16,20],gearLocked:()=>false,inventoryKey:"inventory",gameStorage:{setItem(){}},confirm:()=>true,alert:()=>{},rewardCelebration:()=>{},renderInventory:()=>{}});
  c.saveExpansion=next=>{c.expansion=next;return true;};
  vm.runInContext(fn("upgradeGear","function geneBonus"),c);
  c.upgradeGear("g");assert.equal(c.inventory.crystal,0);assert.equal(c.expansion.claims.g.tier,1);
