@@ -234,7 +234,7 @@ test("battle starts with Signal gauges, HP scaled by level, and move costs", asy
   await startGame(app);
   assert.equal(app.el("playerSignalText").textContent, "20 / 100");
   assert.equal(app.el("enemySignalText").textContent, "20 / 100");
-  assert.equal(app.el("playerHealthText").textContent, "46 / 46 HP");
+  assert.equal(app.el("playerHealthText").textContent, "64 / 64 HP");
   assert.equal(app.el("battleTurnText").textContent, "TURN 1");
   assert.equal(app.el("elementalButton").disabled, true);
   assert.equal(app.el("breakerButton").disabled, true);
@@ -250,7 +250,7 @@ test("quick strike charges 20 Signal and elemental attack costs 35", async () =>
   await app.el("elementalButton").click();
   assert.equal(app.el("playerSignalText").textContent, "5 / 100");
   assert.equal(app.el("elementalButton").disabled, true);
-  assert.match(app.el("battleLog").textContent, /FIRE SPARK/);
+  assert.match(app.el("battleLog").textContent, /FLAME BURST/);
   assert.equal(app.el("battleTurnText").textContent, "TURN 3");
 });
 
@@ -273,7 +273,7 @@ test("Rift Breaker costs 55 Signal; cannot fire without enough energy", async ()
   assert.equal(app.el("playerSignalText").textContent, "60 / 100");
   await app.el("breakerButton").click();
   assert.equal(app.el("playerSignalText").textContent, "5 / 100");
-  assert.match(app.el("battleLog").textContent, /RIFT BREAKER/);
+  assert.match(app.el("battleLog").textContent, /Rift Breaker/);
 });
 
 test("four-type battle matchups show strength, weakness and neutrality", async () => {
