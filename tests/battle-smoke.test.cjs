@@ -155,7 +155,9 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
     alert: message => messages.push(String(message)),
     confirm: options.confirm ?? (() => true),
     console: { error() {}, warn() {}, log() {}, debug() {} },
-    setTimeout(callback, delay) { if (delay === 950) battleTimers.push(callback); }
+    setTimeout(callback, delay) { if (delay === 950) battleTimers.push(callback); },
+    setInterval() { return 1; },
+    clearInterval() {}
   };
 
   const simulationScript=simulationOpponent?script.replace("function generateBattleOpponent(playerMonster) {","function generateBattleOpponent(playerMonster) { {const controlledOpponent={...simulationOpponent,barcode:playerMonster.barcode};updateMonsterForm(controlledOpponent);return controlledOpponent;}"):script;
