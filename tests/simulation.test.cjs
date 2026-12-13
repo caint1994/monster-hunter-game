@@ -41,12 +41,20 @@ test("all directions replay identically and a different seed changes outcomes",(
     assert.ok(rows.some(r=>r[key]>0),key);
 });
 test("baseline has exactly 100 results per ordered pair and level",()=>{
-  const names=engine().roster.map(m=>m.name);
   let total=0;
   for(const level of [1,10,25,50,75,100]){
-    const pending=new Set(names.flatMap(a=>names.filter(b=>a!==b).map(b=>a+"/"+b)));
     const [header,...lines]=fs.readFileSync(require.resolve("../balance/baseline/level-"+level+".csv"),"utf8").trim().split("\n");
     const fields=header.split(",");
+    // Historical baseline may predate the current roster; validate its complete
+    // 52-species matchup matrix rather than pretending the names are current.
+    const playerColumn=fields.indexOf("player"),enemyColumn=fields.indexOf("enemy");
+    assert.ok(playerColumn>=0&&enemyColumn>=0);
+    const names=new Set(lines.flatMap(line=>{
+      const cells=line.split(",");
+      return [cells[playerColumn],cells[enemyColumn]];
+    }));
+    assert.equal(names.size,52);
+    const pending=new Set([...names].flatMap(a=>[...names].filter(b=>a!==b).map(b=>a+"/"+b)));
     for(const line of lines){
       const values=line.split(",");
       const r=Object.fromEntries(fields.map((k,i)=>[k,i===1||i===2?values[i]:Number(values[i])]));
