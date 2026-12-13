@@ -8409,8 +8409,12 @@ function startArenaBattle(tutorial = false) {
   // Practice battles after clearing the ladder have standardNumber zero.
   const starterRelief=standardNumber>0&&standardNumber<=25&&squad.length===1
     ? .18*Math.min(1,(26-standardNumber)/14) : 0;
+  // Round Standard HP down so even the final starter-relief stage removes at least one HP.
+  // Outside Standard, preserve the original encounter-specific HP multipliers.
   const enemyMaxHP = tutorial ? Math.ceil(Math.min(getMaxHP(enemy), lead.maxHP) * 0.9) :
-    (rivalSquad ? rivalSquad[0].maxHP : Math.ceil(getMaxHP(enemy) * (secretCode ? 1.5 : (standardBattle?1:1.08)-starterRelief)));
+    rivalSquad ? rivalSquad[0].maxHP :
+    standardBattle ? Math.max(1,Math.floor(getMaxHP(enemy)*(1-starterRelief))) :
+    Math.ceil(getMaxHP(enemy)*(secretCode?1.5:1.08));
   currentBattle = {
     tutorial,
     standardNumber,
