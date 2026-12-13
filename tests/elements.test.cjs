@@ -9,7 +9,6 @@ function section(a,b){
 }
 const api=vm.runInNewContext([
   section("const families = [","if (testMode)"),
-  section("const legacySpeciesNames","const speciesProfiles"),
   section("const familyBattleTypes","function setupTypeGuide"),
   section("function rivalStage(","function rivalVictoryCoins"),
   section("function standardStage(","function standardStatus"),
