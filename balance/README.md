@@ -4,6 +4,27 @@
 
 This is a controlled comparison of 52 permanent species on the Phase 8 combat rules ([0e9850d](https://github.com/caint1994/monster-hunter-game/commit/0e9850d00044ec2986bb4f7cf4abb719d931d51e)). It runs on Node.js, outside the browser. No account, game save, reward, database or network access is needed.
 
+## Phase 9D
+
+[Current solo results](phase9d/README.md) · [Unlimited mixed](phase9d/unlimited.csv) · [Unlimited Quick Strike-heavy](phase9d/unlimited-quick.csv) · [Level and rarity](phase9d/progression.csv)
+
+All 52 species have permanent six-stat profiles, move identities and move powers. The two old evolution thresholds no longer change them. Stats still scale with level. Early HP has a gradual adjustment through level 14. Rarity contributes 0.8% per tier before flooring. Existing prestige bonuses, training, gear, saves and rewards are preserved. Balanced Arena keeps its standardised rules.
+
+The six-level solo analysis uses the same settings as Phase 9B. The 45–55% target applies to the overall rate across levels and sides. Individual matchups, levels and control sides vary. For example Oaklord went from 78.49% to 48.95%, and Prismwing went from 20.93% to 49.94%. First movers won 53.06%, within the initial 48–55% planning range.
+
+Unlimited uses its own four affinity groups, priority rules and species power adjustments. One point of power changes the base damage multiplier by 1/300. The local benchmark reads actual PostgreSQL snapshots and damage values, then simulates turn order and the 12-turn limit. It uses level 50 Common scaling, no individual bonuses, 100 games per ordered pair and two random policies. Both sides use 40% Quick Strike, 20% Guard and 40% Elemental Strike in the mixed benchmark. The second uses 50%, 20% and 30%. Both policies informed tuning. These are controlled comparisons, not predictions of human play.
+
+Run the following commands from the repository root to check the extra tables. The PostgreSQL test uses a disposable local database and requires the dependencies in tests/gifting.
+
+```sh
+node balance/progression.cjs > /tmp/progression.csv
+UNLIMITED_CSV=/tmp/unlimited.csv node --test tests/arena-stats-parity.test.mjs
+```
+
+Progression rotates through every distinct opponent twice per side per scenario against a level 50 Common. It isolates level and rarity multipliers without adding prestige. An extra five levels won 71.42%, above the original 60% estimate. The equal-level rarity benchmark ranges from 49.98% for Common to 60.14% for Mythical. Different gear, builds or strategies can change those results.
+
+The baseline and diagnostics folders retain the original Phase 9B and 9C reports. To reproduce those historical results use commit 1aef854. Current simulations use the updated game rules.
+
 ## Reproduce the run
 
 From the repository root with Node.js 22 or newer, run the following commands. No npm packages are required.
@@ -11,7 +32,7 @@ From the repository root with Node.js 22 or newer, run the following commands. N
 ```sh
 node --test tests/simulation.test.cjs
 node balance/run.cjs
-diff -ru balance/baseline simulation-output
+diff -ru --exclude="unlimited*.csv" --exclude=progression.csv balance/phase9d simulation-output
 ```
 
 The default uses six workers, seed 9001 and 100 trials per direction. The report and CSV files go to simulation-output. A directory argument changes the destination. Use a fresh directory when changing settings. To record individual battle results too, use the following small example in a POSIX shell. A full raw run writes hundreds of MB.
@@ -24,7 +45,7 @@ TRIALS=2 SEED=9002 RAW=1 node balance/run.cjs /tmp/scanborn-trial
 
 - 52 × 51 ordered matchups × 100 trials × six levels. Both combatants are level 1, 10, 25, 50, 75 or 100. No mirror matches. Level 50 supplies the main 265,200-battle benchmark and the other five levels add 1,326,000 battles.
 - Both sides start with full base HP and 20 Signal. All builds use Common scaling, even for normally Mythical species. No prestige, training, gear, enemy HP bonus or squad bonus. Synthetic opponent IDs remove personality, genetic traits and potential. The game rolls species passives for each trial. Builds and starting random seeds are paired across sides.
-- The current game selects base stat rows and ordinary attack names by family and level stage. Species keep individual identities, secondary types, passive options and Signature Surges. Inspect the stage lookup before deciding whether a species needs a stat change.
+- The original Phase 9B game selected base stat rows and ordinary attack names by family and level stage. Species keep individual identities, secondary types, passive options and Signature Surges. Inspect the stage lookup before deciding whether a species needs a stat change.
 - The scripted player uses a charged Signature Surge, otherwise Rift Breaker against Guard when affordable, energy when affordable and at least as strong as physical, then an affordable Breaker or physical attack. The opponent uses the standard solo enemy AI including role moves. No switches, items, deliberate field setup, custom move sets or level 50 specials. Neither side receives a ranked rating.
 - The adapter loads combat sections from script.js, keeps the game's asymmetric enemy damage cap, executes timers immediately and stops at knockout before saving or awarding XP. A 60-turn limit records a draw. A stalled turn or invalid HP or Signal fails the run. Check the extraction markers when moving functions in script.js.
 - Each win rate counts wins divided by all appearances, including draws. Compare the player and enemy columns before interpreting the combined figure. Faster species may differ in other stats. First-mover wins describe an association, not the effect of changing speed. Results apply to this policy and these settings only.
@@ -46,7 +67,7 @@ console.log(e.fight(build(row.player),build(row.enemy),row.initial));
 
 [Level 50 findings, matchup matrix and ability breakdown](diagnostics/README.md)
 
-Run `node balance/analyse.cjs` to generate diagnostics-output, then `diff -ru balance/diagnostics diagnostics-output` to check reproducibility. Seven workers each run all 2,652 ordered pairs with 100 trials and seed 9001. The reference run must reproduce all 2,652 saved level 50 rows before any reports are written. Future rule changes need a separately reviewed new reference.
+Run `node balance/analyse.cjs` to generate diagnostics-output, then `diff -ru balance/diagnostics diagnostics-output` to check reproducibility. Seven workers each run all 2,652 ordered pairs with 100 trials and seed 9001. The reference run must reproduce all 2,652 current Phase 9D level 50 rows before any reports are written. Future rule changes need a separately reviewed new reference.
 
 ### Reading the experiments
 

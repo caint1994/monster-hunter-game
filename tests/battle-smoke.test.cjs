@@ -2280,9 +2280,14 @@ test("V100 sprite frame offsets and strip positions are deterministic",()=>{cons
 
  test("multi-row sprite positions follow row-major order",()=>{const start=script.indexOf("function spriteFrames("),end=script.indexOf("function mountCreatureAnimation(",start);const ctx=vm.createContext({});vm.runInContext(script.slice(start,end),ctx);const frames=JSON.parse(JSON.stringify(ctx.spriteFrames(8,4,2)));assert.equal(frames.length,9);assert.equal(frames[3].backgroundPosition,"100% 0%");assert.equal(frames[4].backgroundPosition,"0% 100%");assert.equal(frames[7].backgroundPosition,"100% 100%");assert.equal(frames[8].offset,1);});
 
- test("V113 scaled stats increase with level and rarity without mutating saves",()=>{const start=script.indexOf("function monsterStats("),end=script.indexOf("function updateMonsterForm(",start);const ctx=vm.createContext({prestigeAchievements:()=>[],trainingAllocation:()=>({hp:0,attack:0,defence:0,specialAttack:0,specialDefence:0,speed:0}),individualPotential:()=>0,getSpeciesBaseStats:()=>({hp:80,attack:70,defence:60,specialAttack:50,specialDefence:40,speed:90})});vm.runInContext(script.slice(start,end),ctx);const m={level:10,attack:30,defence:20,rarity:"Common"};const stats=ctx.monsterStats(m);assert.equal(Object.keys(stats).length,6);assert.equal(stats.hp,66);assert.equal(stats.attack,36);for(const key of Object.keys(stats)){assert.ok(ctx.monsterStats({...m,level:25})[key]>stats[key]);assert.ok(ctx.monsterStats({...m,rarity:"Mythical"})[key]>stats[key]);}assert.equal(m.attack,30);assert.equal(m.defence,20);});
+ test("V113 scaled stats increase with level and rarity without mutating saves",()=>{const start=script.indexOf("function monsterStats("),end=script.indexOf("function updateMonsterForm(",start);const ctx=vm.createContext({prestigeAchievements:()=>[],trainingAllocation:()=>({hp:0,attack:0,defence:0,specialAttack:0,specialDefence:0,speed:0}),individualPotential:()=>0,getSpeciesBaseStats:()=>({hp:80,attack:70,defence:60,specialAttack:50,specialDefence:40,speed:90})});vm.runInContext(script.slice(start,end),ctx);const m={level:10,attack:30,defence:20,rarity:"Common"};const stats=ctx.monsterStats(m);assert.equal(Object.keys(stats).length,6);assert.equal(stats.hp,62);assert.equal(stats.attack,36);for(const key of Object.keys(stats)){assert.ok(ctx.monsterStats({...m,level:25})[key]>stats[key]);const base=ctx.getSpeciesBaseStats()[key]*.45+(key==="hp"?26:5);assert.equal(ctx.monsterStats({...m,rarity:"Mythical"})[key],Math.floor(base*1.04));}assert.equal(m.attack,30);assert.equal(m.defence,20);});
 
- test("V112 all 20 families have three positive six-stat profiles",()=>{const start=script.indexOf("const speciesBaseStats="),end=script.indexOf("function getSpeciesBaseStats",start);const ctx=vm.createContext({});vm.runInContext(script.slice(start,end)+";this.table=speciesBaseStats",ctx);assert.equal(Object.keys(ctx.table).length,20);for(const stages of Object.values(ctx.table)){assert.equal(stages.length,3);for(const stats of stages){assert.equal(stats.length,6);assert.ok(stats.every(n=>Number.isInteger(n)&&n>0));}for(let i=0;i<6;i++)assert.ok(stages[0][i]<stages[1][i]&&stages[1][i]<stages[2][i]);}assert.ok(ctx.table.mythearth[2][2]>ctx.table.mythelectric[2][2]);assert.ok(ctx.table.mythelectric[2][5]>ctx.table.mythearth[2][5]);});
+ test("All 52 permanent species have distinct six-stat profiles",()=>{
+   const e=require("../balance/engine.cjs")();
+   const profiles=e.roster.map((_,i)=>Object.values(e.profile(e.build(i,50,0)).stats));
+   assert.equal(new Set(profiles.map(String)).size,52);
+   assert.ok(profiles.every(row=>row.length===6&&row.every(n=>Number.isInteger(n)&&n>0)));
+ });
 
  test("V114 level and type advantage strongly favour the higher-level monster",()=>{const start=script.indexOf("function getMoveDamage("),end=script.indexOf("function powerStrikeDamage(",start);const ctx=vm.createContext({monsterStats:m=>m.stats,getRole:()=>"neutral",gearFor:()=>0,geneBonus:()=>0,elementMultiplier:(a,b)=>a==="water"&&b==="fire"?1.3:a==="fire"&&b==="water"?.75:1});vm.runInContext(script.slice(start,end),ctx);const fire={level:10,familyId:"fire",stats:{attack:45,defence:34,specialAttack:40,specialDefence:30}},water={level:25,familyId:"water",stats:{attack:76,defence:84,specialAttack:72,specialDefence:84}};assert.ok(ctx.getMoveDamage(water,fire,1.3,true)>4*ctx.getMoveDamage(fire,water,1.3,true));assert.ok(ctx.getMoveDamage(fire,water,1,false)>0);});
 
@@ -2303,7 +2308,19 @@ test("V100 sprite frame offsets and strip positions are deterministic",()=>{cons
 
  test("V117.2 training allocation is bounded and legacy saves default to zero",()=>{const start=script.indexOf("function trainingAllocation("),end=script.indexOf("function monsterStats(",start);const ctx=vm.createContext({});vm.runInContext(script.slice(start,end),ctx);assert.equal(Object.values(ctx.trainingAllocation({})).reduce((a,b)=>a+b,0),0);const a=ctx.trainingAllocation({statTraining:{hp:100,attack:10,defence:10,speed:10,specialAttack:-5}});assert.equal(a.hp,10);assert.equal(a.speed,0);assert.equal(Object.values(a).reduce((x,y)=>x+y,0),30);});
 
- test("V118 all 60 forms have distinct physical and special moves",()=>{const p=script.indexOf("const speciesMoves="),q=script.indexOf("const MAX_SIGNAL",p);const ctx=vm.createContext({getStage:l=>l>=25?2:l>=10?1:0});vm.runInContext(script.slice(p,q)+";this.moves=speciesMoves;",ctx);const names=[];for(const familyId of Object.keys(ctx.moves))for(const level of [1,10,25])for(const special of [false,true])names.push(ctx.speciesMove({familyId,level},special));assert.equal(names.length,120);assert.equal(new Set(names).size,120);});
+ test("52 standalone species retain their own physical and energy moves",()=>{
+   const ctx=vm.createContext({testMode:false});
+   const block=(a,b)=>script.slice(script.indexOf(a),script.indexOf(b,script.indexOf(a)));
+   vm.runInContext(block("const families = [","if (testMode)")+block("function getFamily(","function getStageName(")+block("const speciesMoves=","const MAX_SIGNAL")+";this.roster=families;",ctx);
+   const names=new Set();
+   for(const f of ctx.roster)for(const form of f.forms)for(const special of [false,true]){
+     const monster={familyId:f.id,name:form.name,level:1};
+     const move=ctx.speciesMove(monster,special);
+     names.add(move);
+     assert.equal(ctx.speciesMove({...monster,level:100},special),move);
+   }
+   assert.equal(names.size,104);
+ });
 
  test("V118 physical elemental damage uses physical stats and type advantage",()=>{const p=script.indexOf("function getMoveDamage("),q=script.indexOf("function powerStrikeDamage(",p);const ctx=vm.createContext({monsterStats:m=>m.stats,getRole:()=>"neutral",gearFor:()=>0,geneBonus:()=>0,elementMultiplier:()=>2});vm.runInContext(script.slice(p,q),ctx);const a={level:50,stats:{attack:100,specialAttack:10}},b={stats:{defence:50,specialDefence:50}};assert.equal(ctx.getMoveDamage(a,b,1,false,false,true),2*ctx.getMoveDamage(a,b));assert.ok(ctx.getMoveDamage(a,b,1,false,false,true)>ctx.getMoveDamage(a,b,1,true));});
 
@@ -2323,7 +2340,7 @@ test("V120.6 shared upgrade limits, practice persistence and crystal refunds",()
  assert.deepEqual([0,3,6,9].map(ctx.statPracticeRequired),[10,15,25,50]);
 });
 
-test("V121 all species move powers scale by evolution and affect standard damage",()=>{const p=script.indexOf("const speciesMovePowers="),q=script.indexOf("const MAX_SIGNAL",p);const ctx=vm.createContext({getStage:l=>l>=25?2:l>=10?1:0,getMoveDamage:(a,b,p)=>p});vm.runInContext(script.slice(p,q)+";this.powers=speciesMovePowers;",ctx);assert.equal(Object.keys(ctx.powers).length,20);for(const familyId of Object.keys(ctx.powers))for(const special of [false,true]){const a={familyId,level:1},b={familyId,level:25};assert.equal(ctx.speciesMovePower(b,special)-ctx.speciesMovePower(a,special),10);assert.ok(ctx.standardMoveDamage(b,{},special)>ctx.standardMoveDamage(a,{},special));}});
+test("Base move powers are stable across levels",()=>{const p=script.indexOf("const speciesMovePowers="),q=script.indexOf("const MAX_SIGNAL",p);const ctx=vm.createContext({getMoveDamage:(a,b,p)=>p});vm.runInContext(script.slice(p,q)+";this.powers=speciesMovePowers;",ctx);assert.equal(Object.keys(ctx.powers).length,20);for(const familyId of Object.keys(ctx.powers))for(const special of [false,true]){const a={familyId,level:1},b={familyId,level:25};assert.equal(ctx.speciesMovePower(b,special)-ctx.speciesMovePower(a,special),0);assert.equal(ctx.standardMoveDamage(b,{},special),ctx.standardMoveDamage(a,{},special));}});
 
  test("V122 damage conditions are battle-local and modify only the relevant stat",()=>{const p=script.indexOf("function getMoveDamage("),q=script.indexOf("function powerStrikeDamage(",p);const ctx=vm.createContext({monsterStats:m=>m.stats,getRole:()=>"neutral",gearFor:()=>0,geneBonus:()=>0,elementMultiplier:()=>1});vm.runInContext(script.slice(p,q),ctx);const a={level:50,stats:{attack:100,specialAttack:100}},b={stats:{defence:50,specialDefence:50}};const normal=ctx.getMoveDamage(a,b),special=ctx.getMoveDamage(a,b,1,true);const conditions=new Map([[a,{kind:"disruption"}],[b,{kind:"armour break"}]]);assert.ok(ctx.getMoveDamage(a,b,1,false,false,false,conditions)>normal);assert.ok(ctx.getMoveDamage(a,b,1,true,false,true,conditions)<special);assert.equal(ctx.getMoveDamage(a,b),normal);});
 
@@ -2449,7 +2466,7 @@ test("V127.5 targeted training and prestige stat budget across progression",()=>
  for(const level of [10,25,50,100])for(const rarity of ["Common","Rare","Legendary","Mythical"]){
  const m={level,rarity},baseline=ctx.monsterStats(m,0);
  for(const key of keys){const trained={...m,statTraining:{[key]:10}},stats=ctx.monsterStats(trained,0);
- for(const k of keys)assert.equal(stats[k],k===key?Math.floor((100*(.25+level/50)+(k==="hp"?20+level:5))*({Common:1,Rare:1.06,Legendary:1.12,Mythical:1.15}[rarity])*1.1):baseline[k]);
+ for(const k of keys)assert.equal(stats[k],k===key?Math.floor((100*(.25+level/50)+(k==="hp"?6+level+Math.min(14,level):5))*({Common:1,Rare:1.016,Legendary:1.032,Mythical:1.04}[rarity])*1.1):baseline[k]);
  }
  const trained={...m,statTraining:{hp:10,attack:10,speed:10}};
  assert.equal(ctx.isMasterTrained(trained),true);

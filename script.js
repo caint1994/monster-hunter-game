@@ -1253,12 +1253,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   const speciesMoves=Object.freeze({"fire":["Ember Bite","Blazing Slash","Flame Claw","Fire Spark","Flame Burst","Inferno Blast"],"water":["Fin Snap","Riptide Bite","Abyssal Crush","Bubble Jet","Tidal Surge","Ocean Maelstrom"],"electric":["Static Nip","Spark Pounce","Thunder Fang","Volt Spark","Arc Flash","Lightning Roar"],"nature":["Moss Bash","Thorn Charge","Ancient Hammer","Seed Shot","Bramble Burst","Forest Fury"],"shadow":["Burrow Scratch","Crag Rend","Tremor Claw","Dust Spout","Fault Pulse","Seismic Wave"],"ice":["Frost Nip","Glacier Bite","Glacier Crush","Snow Puff","Ice Lance","Frozen Tempest"],"stone":["Pebble Tap","Boulder Roll","Monolith Smash","Grit Shot","Rock Volley","Mountain Quake"],"wind":["Wing Peck","Gust Talon","Tempest Dive","Breeze Dart","Cyclone Burst","Sky Vortex"],"light":["Glow Tap","Prism Wing","Solar Sweep","Light Flicker","Rainbow Ray","Sunbeam Nova"],"metal":["Rivet Pinch","Gear Slash","Steel Cleave","Metal Spark","Gear Pulse","Iron Barrage"],"venom":["Nibble Sting","Coil Strike","Scorpion Pincer","Toxin Drop","Venom Spray","Poison Nova"],"cosmic":["Orb Bump","Nebula Swipe","Astral Impact","Star Flicker","Nebula Ray","Cosmic Collapse"],"magma":["Cinder Paw","Lava Maul","Volcanic Slam","Coal Shot","Magma Burst","Eruption"],"smoke":["Soot Swipe","Ash Lash","Wraith Rend","Smoke Puff","Ash Veil","Smolder Storm"],"reef":["Fin Jab","Coral Cut","Reef Razor","Brine Shot","Coral Spray","Reef Tsunami"],"tide":["Bubble Tail","Pearl Sweep","Tidal Spin","Foam Bolt","Pearl Wave","Luminous Tide"],"mythfire":["Lava Fist","Molten Hammer","Titan Smash","Magma Spark","Lava Torrent","Solar Blaze"],"mythwater":["Tentacle Tap","Kraken Lash","Abyssal Grapple","Ink Jet","Deep Current","Ocean Crush"],"mythearth":["Twig Whip","Oak Slam","Root Colossus","Acorn Shot","Root Surge","Ancient Roots"],"mythelectric":["Raptor Nip","Spark Talon","Raptor Slash","Static Bolt","Storm Arc","Thunder Barrage"]});
   function speciesMove(monster,special=false){
     const moves=speciesMoves[monster.familyId];
-    return moves?moves[getStage(monster.level)+(special?3:0)].toUpperCase():(special?"ELEMENTAL ATTACK":"PHYSICAL ATTACK");
+    return moves?moves[(monster.familyId.startsWith("myth")?2:speciesIndex(monster))+(special?3:0)].toUpperCase():(special?"ELEMENTAL ATTACK":"PHYSICAL ATTACK");
   }
   const speciesMovePowers=Object.freeze({"fire":[85,75],"water":[80,75],"electric":[85,70],"nature":[65,80],"shadow":[90,60],"ice":[70,65],"stone":[85,55],"wind":[75,80],"light":[55,90],"metal":[95,55],"venom":[75,90],"cosmic":[55,95],"magma":[90,65],"smoke":[55,90],"reef":[90,60],"tide":[60,90],"mythfire":[95,70],"mythwater":[65,95],"mythearth":[65,80],"mythelectric":[90,70]});
   function speciesMovePower(monster,special=false){
-    const adult=speciesMovePowers[monster.familyId]?.[special?1:0]??75;
-    return adult-[10,5,0][getStage(monster.level)];
+    return speciesMovePowers[monster.familyId]?.[special?1:0]??75;
   }
   function standardMoveDamage(attacker,defender,special=false){
     return getMoveDamage(attacker,defender,(special?1.3*1.25:1)*(1+(speciesMovePower(attacker,special)-75)/300),special,false,true);
@@ -1508,14 +1507,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     return families.find(f => f.id === monster.familyId) || families[0];
   }
 
-  function getStage(level) {
-    if (level >= 25) return 2;
-    if (level >= 10) return 1;
-    return 0;
+  function speciesIndex(monster){
+    return Math.max(0,getFamily(monster).forms.findIndex(form=>form.name===monster.name));
   }
 
-  function getStageName(level) {
-    return "FINAL FORM";
+  function getStageName() {
+    return "STANDALONE";
   }
 
   function getXPRequired(monster) {
@@ -1524,12 +1521,66 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // V112: species base stats in HP, ATK, DEF, SP.ATK, SP.DEF, SPD order.
-  const speciesBaseStats=Object.freeze({"fire":[[44,62,44,55,39,52],[64,90,64,79,56,75],[85,120,85,105,75,100]],"water":[[60,49,55,47,55,31],[86,71,79,68,79,45],[115,95,105,90,105,60]],"electric":[[39,60,36,49,39,73],[56,86,53,71,56,105],[75,115,70,95,75,140]],"nature":[[57,44,52,49,60,34],[83,64,75,71,86,49],[110,85,100,95,115,65]],"shadow":[[49,65,49,36,39,55],[71,94,71,53,56,79],[95,125,95,70,75,105]],"ice":[[55,52,57,44,55,34],[79,75,83,64,79,49],[105,100,110,85,105,65]],"stone":[[65,55,75,29,47,26],[94,79,109,41,68,38],[125,105,145,55,90,50]],"wind":[[39,52,36,52,42,75],[56,75,53,75,60,109],[75,100,70,100,80,145]],"light":[[42,34,39,65,60,57],[60,49,56,94,86,83],[80,65,75,125,115,110]],"metal":[[47,62,70,34,42,42],[68,90,101,49,60,60],[90,120,135,65,80,80]],"venom":[[44,52,42,62,42,55],[64,75,60,90,60,79],[85,100,80,120,80,105]],"cosmic":[[44,34,42,70,62,44],[64,49,60,101,90,64],[85,65,80,135,120,85]],"magma":[[60,62,62,42,42,29],[86,90,90,60,60,41],[115,120,120,80,80,55]],"smoke":[[39,36,34,65,49,73],[56,53,49,94,71,105],[75,70,65,125,95,140]],"reef":[[49,65,60,34,44,47],[71,94,86,49,64,68],[95,125,115,65,85,90]],"tide":[[52,36,44,57,62,44],[75,53,64,83,90,64],[100,70,85,110,120,85]],"mythfire":[[62,75,68,44,47,23],[90,109,98,64,68,34],[120,145,130,85,90,45]],"mythwater":[[55,42,47,78,65,34],[79,60,68,113,94,49],[105,80,90,150,125,65]],"mythearth":[[78,44,75,39,70,13],[113,64,109,56,101,19],[150,85,145,75,135,25]],"mythelectric":[[42,68,34,57,34,86],[60,98,49,83,49,124],[80,130,65,110,65,165]]});
+  const speciesBaseStats=Object.freeze({
+    Emberfang: [96, 125, 92, 104, 84, 110],
+    Blazetail: [97, 116, 95, 116, 89, 101],
+    Infernodrake: [96, 112, 95, 99, 83, 91],
+    Tideclaw: [100, 95, 93, 85, 95, 85],
+    Riptalon: [97, 82, 92, 95, 98, 76],
+    Abyssalord: [106, 88, 100, 83, 97, 66],
+    Voltbit: [95, 127, 87, 103, 87, 135],
+    Sparkstrike: [92, 114, 86, 112, 92, 126],
+    Thundermaw: [93, 112, 88, 96, 85, 116],
+    Mossback: [106, 98, 97, 94, 106, 88],
+    Thornhorn: [103, 85, 97, 104, 110, 79],
+    Elderbloom: [108, 87, 102, 91, 106, 69],
+    Burrowbit: [100, 126, 96, 79, 81, 113],
+    Cragclaw: [98, 114, 97, 91, 86, 104],
+    Tremormaw: [108, 121, 105, 81, 87, 94],
+    Frosthorn: [109, 113, 109, 92, 104, 88],
+    Glacierfang: [107, 101, 108, 103, 107, 79],
+    Frosttitan: [115, 106, 115, 92, 105, 69],
+    Pebblit: [107, 101, 118, 63, 86, 78],
+    Cragroller: [107, 91, 121, 75, 91, 70],
+    Monolithorn: [120, 101, 130, 67, 92, 60],
+    Zephylet: [89, 112, 82, 101, 87, 138],
+    Gustrel: [87, 100, 82, 110, 91, 129],
+    Tempestalon: [91, 101, 86, 97, 87, 119],
+    Glimoth: [96, 94, 88, 120, 111, 116],
+    Prismwing: [98, 86, 92, 133, 117, 107],
+    Sunweaver: [98, 83, 92, 116, 111, 97],
+    Rivetick: [97, 123, 121, 77, 86, 97],
+    Gearmantis: [98, 114, 124, 89, 91, 88],
+    Steelarchon: [100, 113, 126, 74, 86, 78],
+    Nibblisk: [99, 115, 90, 115, 88, 113],
+    Venomcoil: [97, 103, 91, 126, 93, 104],
+    Scorpionyx: [104, 107, 97, 114, 90, 94],
+    Orblet: [98, 92, 89, 124, 114, 101],
+    Nebuloom: [95, 79, 89, 134, 117, 92],
+    Astralume: [98, 79, 92, 119, 113, 82],
+    Cindercub: [97, 108, 100, 75, 77, 82],
+    Lavabastion: [96, 97, 102, 87, 82, 73],
+    Volcanox: [98, 96, 104, 71, 77, 63],
+    Sootling: [98, 102, 86, 123, 101, 135],
+    Ashveil: [95, 89, 86, 133, 104, 126],
+    Smokewraith: [100, 91, 90, 119, 103, 116],
+    Finbit: [88, 114, 99, 68, 82, 104],
+    Coralblade: [90, 106, 103, 83, 90, 95],
+    Reefrazor: [94, 107, 107, 68, 86, 85],
+    Bubblefin: [105, 93, 92, 107, 113, 101],
+    Pearlfin: [101, 79, 91, 116, 116, 92],
+    Tidalume: [108, 83, 97, 104, 113, 82],
+    Lavathan: [101, 123, 106, 79, 85, 75],
+    Krakenor: [90, 71, 83, 131, 111, 79],
+    Oaklord: [120, 74, 119, 68, 112, 44],
+    Thundoraptor: [98, 137, 83, 111, 81, 151]
+  });
   function getSpeciesBaseStats(monster){
-    const values=speciesBaseStats[getFamily(monster).id][getStage(monster.level)];
+    const family=getFamily(monster);
+    const values=speciesBaseStats[family.forms[speciesIndex(monster)].name];
     return Object.fromEntries(["hp","attack","defence","specialAttack","specialDefence","speed"].map((key,i)=>[key,values[i]]));
   }
-  // V113: scaled species stats preview; legacy combat and saves remain authoritative.
+  // The six base values belong to the permanent species at every level.
   // Individual potential: 3–8% per eligible stat, derived from collection identity.
   function individualPotential(monster,key,allocation){
     const code=String(monster.barcode||"");
@@ -1554,11 +1605,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   function monsterStats(monster, prestige = prestigeAchievements(monster).filter(a=>a[1]).length) {
     const level=Math.max(1,Math.min(100,Math.floor(Number(monster.level)||1)));
     const base=getSpeciesBaseStats(monster);
-    const rarity=({Common:1,Uncommon:1.03,Rare:1.06,Epic:1.09,Legendary:1.12,Mythical:1.15})[monster.rarity]||1;
+    const rarity=({Common:1,Uncommon:1.008,Rare:1.016,Epic:1.024,Legendary:1.032,Mythical:1.04})[monster.rarity]||1;
     const result={},training=trainingAllocation(monster);
     const prestigeMultiplier=1+Math.max(0,Math.min(6,prestige))/100;
     for(const [key,value] of Object.entries(base)){
-      result[key]=Math.max(1,Math.floor((value*(0.25+level/50)+(key==="hp"?20+level:5))*rarity*(1+(individualPotential(monster,key,training)+training[key])/100)*prestigeMultiplier));
+      result[key]=Math.max(1,Math.floor((value*(0.25+level/50)+(key==="hp"?6+level+Math.min(14,level):5))*rarity*(1+(individualPotential(monster,key,training)+training[key])/100)*prestigeMultiplier));
     }
     return result;
   }
@@ -4514,7 +4565,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       eyebrow, title, prestigeDisplay(monster), art, identity, details, stats, battleKitPanel(monster), quickActions, individualityPanel(monster), statPanel,
       barcode, progress, xp, ability, masteryDisplay(monster,true), monsterQuestPanel(monster), closeButton
     );
-    const entry=journalEntry(getFamily(monster),getStage(monster.level));if(entry){const journal=document.createElement("p");journal.textContent="Habitat: "+entry.habitat+" • "+entry.story;profile.insertBefore(journal,closeButton);}
+    const entry=journalEntry(getFamily(monster),speciesIndex(monster));if(entry){const journal=document.createElement("p");journal.textContent="Habitat: "+entry.habitat+" • "+entry.story;profile.insertBefore(journal,closeButton);}
     const bond=document.createElement("p");bond.textContent="Bond: "+bondRank(monster)+" • "+bondPoints(monster)+" points";profile.insertBefore(bond,closeButton);
     const nickname=document.createElement("input");nickname.type="text";nickname.maxLength=20;nickname.placeholder="Optional nickname";nickname.value=monster.nickname||"";nickname.setAttribute("aria-label","Scanborn nickname");
     const saveName=document.createElement("button");saveName.textContent="SAVE NICKNAME";

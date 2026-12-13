@@ -39,12 +39,12 @@ function fn(name) {
   throw Error('Unterminated '+name);
 }
 const familySource=source.slice(source.indexOf('const families ='),source.indexOf('const rarityXP ='));
-const functions=['getFamily','getStage','getSpeciesBaseStats','individualPotential','isMasterTrained','trainingAllocation','monsterStats',
+const functions=['getFamily','speciesIndex','getSpeciesBaseStats','individualPotential','isMasterTrained','trainingAllocation','monsterStats',
   'rewardHash','discoveryHash','masteryWins','masteryRank','bondPoints','bondRank','prestigeAchievements',
-  'getRole','getMaxHP','gearFor','geneticTrait','geneBonus','speciesMovePower','getBattleType','elementMultiplier','getMoveDamage'];
-const context=vm.createContext({});
+  'getRole','getMaxHP','gearFor','geneticTrait','geneBonus','speciesMovePower','getMoveDamage'];
+const context=vm.createContext({testMode:false});
 vm.runInContext(familySource+'\n'+['speciesBaseStats','speciesMovePowers','masteryRanks','familyRoles','familyBattleTypes','battleTypeBeats','gearBonuses'].map(declaration).join('\n')+
-  '\nlet expansion={claims:{},equipped:{}};\n'+functions.map(fn).join('\n')+
+  '\nconst currentBattle=null;   function elementMultiplier(a,b){     const group=m=>["fire light magma smoke mythfire","nature stone shadow venom mythearth","electric wind metal cosmic mythelectric","water ice reef tide mythwater"].findIndex(g=>g.split(" ").includes(m.familyId));     return (group(a)+1)%4===group(b)?2:(group(b)+1)%4===group(a)?.5:1;   }   let expansion={claims:{},equipped:{}};\n'+functions.map(fn).join('\n')+
   '\nglobalThis.api={families,monsterStats,getMaxHP,geneticTrait,discoveryHash,trainingAllocation,prestigeAchievements,speciesMovePower,getMoveDamage,setExpansion:(next)=>{expansion=next;}};',context);
 const game=context.api;
 const plain=value=>JSON.parse(JSON.stringify(value));
@@ -70,10 +70,12 @@ test('Unlimited combat helpers match current Scanborn rules on isolated PostgreS
     client=new Client({host:'127.0.0.1',port,user:'postgres',password,database:'postgres'});await client.connect();
     await client.query('create role anon; create role authenticated; create schema seeker_arena;');
     await client.query(deployedHelpers);
-    await t.test('all twenty families, evolution boundaries and six rarities match all six stats and HP',async()=>{
+    await client.query(await readFile(new URL('supabase/migrations/20261213010500_species_stats.sql',root),'utf8'));
+    if(process.env.UNLIMITED_CSV)await (await import("../balance/unlimited.mjs")).benchmark(client,game.families.flatMap(f=>f.forms.map(m=>({name:m.name,familyId:f.id}))),process.env.UNLIMITED_CSV);
+    await t.test('all standalone species, former evolution boundaries and six rarities match all six stats and HP',async()=>{
       let count=0;
-      for(const family of game.families) for(const level of [1,9,10,24,25,50,100]) for(const rarity of ['Common','Uncommon','Rare','Epic','Legendary','Mythical']) {
-        const monster={familyId:family.id,level,rarity,barcode:String(5000000000000+count),name:'Do not trust saved names',
+      for(const family of game.families) for(const form of family.forms) for(const level of [1,9,10,24,25,50,100]) for(const rarity of ['Common','Uncommon','Rare','Epic','Legendary','Mythical']) {
+        const monster={familyId:family.id,level,rarity,barcode:String(5000000000000+count),name:form.name,
           masteryWins:count%3===0?150:count%3===1?61:0,
           statTraining:count%2===0?{hp:10,attack:10,defence:10,speed:10}:{specialAttack:4,specialDefence:3,speed:2}};
         game.setExpansion(defaultExpansion());
@@ -82,10 +84,13 @@ test('Unlimited combat helpers match current Scanborn rules on isolated PostgreS
         assert.equal(actual.maxHp,game.getMaxHP(monster),label+' HP');
         assert.equal(actual.trait,game.geneticTrait(monster),label+' genetics');
         assert.equal(actual.prestige,game.prestigeAchievements(monster).filter(a=>a[1]).length,label+' prestige');
-        assert.equal(actual.name,family.id.startsWith('myth')?family.forms[0].name:family.forms[level>=25?2:level>=10?1:0].name,label+' canonical name');
+        assert.equal(actual.name,form.name,label+' canonical name');
+        const offset=actual.movePower.physical-game.speciesMovePower(monster);
+        assert.ok(Math.abs(offset)<=78);
+        assert.equal(actual.movePower.elemental-game.speciesMovePower(monster,true),offset);
         count++;
       }
-      assert.equal(count,840);
+      assert.equal(count,2184);
     });
     await t.test('barcode potential and genetics match JS FNV/Murmur hashing including gift and breeding identities',async()=>{
       for(const barcode of ['0000000000000','9900000000059','BREED-1797000000000-12345','GIFT-12345678-abcd-4000-abcd-123456789abc-1','GIFT-\u{1f525}Scánborn','EGG-5901234123457','MYTHICAL-mythfire']) {
@@ -147,7 +152,7 @@ test('Unlimited combat helpers match current Scanborn rules on isolated PostgreS
           for(const move of moves) for(const opposing of moves) {
             const typed=move==='Elemental Strike';
             const tactics=move==='Guard'?5:move==='Quick Strike'?(opposing==='Guard'?6:opposing==='Elemental Strike'?28:18):(opposing==='Guard'?31:opposing==='Quick Strike'?12:23);
-            const power=(1+(game.speciesMovePower(a,typed)-75)/300)*(tactics/18);
+            const power=(1+(sa.movePower[typed?"elemental":"physical"]-75)/300)*(tactics/18);
             const expected=game.getMoveDamage(a,b,power,typed,false,typed,null);
             assert.equal(await damage(move,opposing,sa,sb),expected,[family,enemyFamily,gear,move,opposing].join('/'));
           }

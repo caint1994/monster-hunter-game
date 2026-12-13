@@ -126,6 +126,7 @@ test('Dual Arena database, upgrades and concurrent requests on isolated PostgreS
 
     await reset();
     await owner.query(await readFile(new URL('supabase/migrations/20261213001800_balanced_counters.sql',root),'utf8'));
+    await owner.query(await readFile(new URL("supabase/migrations/20261213010500_species_stats.sql",root),"utf8"));
     await check('anonymous role, missing, unverified and inactive users cannot access arena', async () => {
       await assert.rejects(rpc(null, 'read', {}, 'anon'), error => error.code === '42501');
       for (const user of [null, 'unverified', 'anonymous', 'banned', 'deleted', randomUUID()]) {

@@ -66,8 +66,8 @@ function simulate(mode){
     const speed=battleSpeed;
     battleSpeed=m=>m===currentBattle.player?Math.round(speed(m)*1.2):speed(m);
   }
-  function build(index,level,trial){
-    const m={...roster[index],level,rarity:"Common",barcode:"BATTLE OPPONENT "+trial};
+  function build(index,level,trial,rarity="Common"){
+    const m={...roster[index],level,rarity,barcode:"BATTLE OPPONENT "+trial};
     m.stats=stats(m,0);
     m.passive=passive(m);
     m.max=getMaxHP(m);

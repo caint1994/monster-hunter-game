@@ -8,7 +8,7 @@ function part(a,b){
 const c=vm.createContext({currentBattle:{},Math:Object.assign(Object.create(Math),{random:()=>0})});
 vm.runInContext([
   part("const families = [","if (testMode)"),
-  part("function getFamily(","function getStage("),
+  part("function getFamily(","function getStageName("),
   part("function monsterPersonality(","function createTypeIdentity("),
   part("function rewardHash(","function barcodeClaimed("),
   part("function individualPotential(","function monsterStats("),

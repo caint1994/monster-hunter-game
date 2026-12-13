@@ -51,7 +51,7 @@ module.exports=function diagnostics(data,out){
   table("passives.csv",passives);
   const all=group(profiles);
   const summary=["# Phase 9C • Level 50 solo diagnostics","",
-    "Seven matched runs of 265,200 fights each. The reference run matched every Phase 9B level 50 row. [Experiment settings and limits](../README.md#phase-9c).","",
+    "Seven matched runs of 265,200 fights each. The reference run matched every Phase 9D level 50 row. [Experiment settings and limits](../README.md#phase-9c).","",
     "## Win rates by primary type","",
     "Both sides are weighted equally. Neutral removes elemental damage multipliers. Equal stats replaces the six base stats with roster averages. Charged starts both sides on 35 Signal.","",
     "| Type | Baseline | Neutral | Equal stats | Charged |","|---|---:|---:|---:|---:|",

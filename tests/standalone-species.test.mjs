@@ -12,7 +12,7 @@ function portion(from,to){
 const roster=portion('const families =','  const rarityXP');
 const runtime=portion('function getFamily(monster)','  // V112: species base stats');
 const update=portion('function updateMonsterForm(monster)','  const masteryRanks');
-const ctx=vm.createContext({});
+const ctx=vm.createContext({testMode:false});
 vm.runInContext(roster+'\n'+runtime+'\n'+update+'\nglobalThis.api={families,mythicalFamilies,getStageName,updateMonsterForm};',ctx);
 const api=ctx.api;
 const plain=x=>JSON.parse(JSON.stringify(x));

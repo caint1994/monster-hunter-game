@@ -14,7 +14,7 @@ vm.runInContext([
  fn("rewardHash","function discoveryHash"),fn("discoveryHash","function barcodeClaimed"),
  fn("barcodeClaimed","// Discovery expansion"),fn("expansionReward","function uniqueDiscoveryCount"),
  fn("uniqueDiscoveryCount","function showExpansionReward"),fn("rareDiscoveryReward","function rewardForBarcode"),fn("rewardForBarcode","function claimEncounterBarcode"),
- fn("normalizeBarcode","function makeScanner"),fn("getStage","function getStageName"),
+ fn("normalizeBarcode","function makeScanner"),fn("getStageName","function getXPRequired"),
  fn("getXPRequired","function updateMonsterForm")
 ].join("\n"),ctx);
 function barcode(i){const p="99"+String(i).padStart(10,"0");return p+(10-[...p].reduce((a,d,j)=>a+Number(d)*(j%2?3:1),0)%10)%10;}
@@ -36,8 +36,8 @@ test("claimed barcode union excludes synthetic rewards and duplicates",()=>{
  const a=barcode(1),b=barcode(2),c=barcode(3);ctx.rewardLedger.add(a);ctx.expansion.claims[b]={kind:"egg"};ctx.collection.push({barcode:a},{barcode:c},{barcode:"EGG-"+b});
  assert.equal(ctx.uniqueDiscoveryCount(),3);for(const code of [a,b,c])assert.equal(ctx.barcodeClaimed(code),true);assert.equal(ctx.barcodeClaimed(barcode(4)),false);
 });
-test("evolution boundaries and rarity XP",()=>{
- for(const [level,stage] of [[1,0],[9,0],[10,1],[24,1],[25,2],[100,2]])assert.equal(ctx.getStage(level),stage);
+test("standalone species and rarity XP",()=>{
+ for(const level of [1,9,10,24,25,100])assert.equal(ctx.getStageName(level),"STANDALONE");
  for(const [rarity,base] of Object.entries(ctx.rarityXP)){assert.equal(ctx.getXPRequired({rarity,level:1}),base);assert.equal(ctx.getXPRequired({rarity,level:50}),base+490);}
 });
 
