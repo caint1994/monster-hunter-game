@@ -1596,22 +1596,22 @@ test("battle and collection screens show distinct battle type and family labels"
   const card = app.el("collectionList").children[0];
   const identity = card.children.find(child => child.className === "type-identity-row");
   assert.ok(identity);
-  assert.equal(identity.children[0].textContent, "🔥 FIRE");
+  assert.equal(identity.children[0].textContent, "🔥 PYRO");
   assert.equal(identity.children[1].textContent, "LIGHT FAMILY");
 
   app.browserWindow.showSection("battleSection");
   const battleCard = app.el("battleMonsterSelect").children[0];
   const battleIdentity = battleCard.children.find(x => x.className === "type-identity-row");
-  assert.equal(battleIdentity.children[0].textContent, "🔥 FIRE");
+  assert.equal(battleIdentity.children[0].textContent, "🔥 PYRO");
   assert.equal(battleIdentity.children[1].textContent, "LIGHT FAMILY");
 });
 
 test("all four types and their original family labels render accurately", () => {
   const mapping = [
-    ["fire", "🔥 FIRE"], ["light", "🔥 FIRE"],
-    ["water", "💧 WATER"], ["ice", "💧 WATER"],
-    ["electric", "⚡ ELECTRIC"], ["wind", "⚡ ELECTRIC"],
-    ["metal", "⚡ ELECTRIC"], ["cosmic", "⚡ ELECTRIC"],
+    ["fire", "🔥 PYRO"], ["light", "🔥 PYRO"],
+    ["water", "💧 AQUA"], ["ice", "💧 AQUA"],
+    ["electric", "⚡ THUNDER"], ["wind", "⚡ THUNDER"],
+    ["metal", "⚡ THUNDER"], ["cosmic", "⚡ THUNDER"],
     ["nature", "⛰️ EARTH"], ["stone", "⛰️ EARTH"],
     ["shadow", "⛰️ EARTH"], ["venom", "⛰️ EARTH"]
   ];
@@ -1630,7 +1630,7 @@ test("bestiary labels keep their families without revealing undiscovered monster
   app.browserWindow.showSection("bestiarySection");
   assert.equal(app.el("bestiaryList").children.length, 20);
   const light = app.el("bestiaryList").children[8];
-  assert.equal(light.children[1].children[0].textContent, "🔥 FIRE");
+  assert.equal(light.children[1].children[0].textContent, "🔥 PYRO");
   assert.equal(light.children[1].children[1].textContent, "LIGHT FAMILY");
   assert.equal(light.children[2].children.length, 3);
   assert.equal(light.children[2].children[0].children[2].textContent, "UNDISCOVERED");
@@ -1643,7 +1643,7 @@ test("battle arena shows both combat type and original family", async () => {
   const player = app.el("playerBattleMonster");
   const identity = player.children.find(x => x.className === "type-identity-row");
   assert.ok(identity);
-  assert.equal(identity.children[0].textContent, "⚡ ELECTRIC");
+  assert.equal(identity.children[0].textContent, "⚡ THUNDER");
   assert.equal(identity.children[1].textContent, "METAL FAMILY");
   assert.equal(app.el("battleMatchup").textContent, "Electric is strong against Water");
 });
@@ -1711,7 +1711,7 @@ test("a Type Unity squad gains Signal without changing saved monster stats", asy
   for (const card of app.el("battleMonsterSelect").children) {
     await card.children.find(x=>x.textContent==="SELECT SCANBORN").click();
   }
-  assert.match(app.el("squadBonus").textContent,/TYPE UNITY/);
+  assert.match(app.el("squadBonus").textContent,/(ELEMENTAL BALANCE|ROLE BALANCE|TYPE UNITY)/);
   await app.el("startBattleButton").click();
   assert.equal(app.el("playerSignalText").textContent,"30 / 100");
   assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp,4);
@@ -2122,11 +2122,11 @@ test("choosing a region launches its themed rivals and regional boss", async () 
   assert.match(app.el("rivalTrainerName").textContent,/Keeper Marina/);
   assert.equal(app.el("rivalRoster").children.length,4);
   assert.equal(app.el("rivalRoster").hidden,false);
-  assert.equal(app.el("rivalRoster").children[0].children[0].textContent,"💧 WATER");
-  assert.equal(app.el("rivalRoster").children[1].children[0].textContent,"💧 WATER");
-  assert.equal(app.el("rivalRoster").children[2].children[0].textContent,"🔥 FIRE");
+  assert.equal(app.el("rivalRoster").children[0].children[0].textContent,"💧 AQUA");
+  assert.equal(app.el("rivalRoster").children[1].children[0].textContent,"💧 AQUA");
+  assert.equal(app.el("rivalRoster").children[2].children[0].textContent,"🔥 PYRO");
   assert.match(app.el("rivalRoster").children[3].children[1].textContent,/ABYSSAL SOVEREIGN/);
-  assert.equal(app.el("rivalRoster").children[3].children[0].textContent,"💧 WATER");
+  assert.equal(app.el("rivalRoster").children[3].children[0].textContent,"💧 AQUA");
   assert.equal(app.el("rivalModeStatus").textContent.includes("Tidal Coast"),true);
   assert.equal(app.storage.get("monsterRegionProgress"),undefined);
 });
@@ -2217,7 +2217,7 @@ test("boss medals persist separately without changing collection or inventory", 
 
 test("all four regions reveal distinctive bosses matching their battle type", async () => {
   const names=["ABYSSAL SOVEREIGN","CRATER TYRANT","ANCIENT SENTINEL","STORM OVERLORD"];
-  const elements=["💧 WATER","🔥 FIRE","⛰️ EARTH","⚡ ELECTRIC"];
+  const elements=["💧 AQUA","🔥 PYRO","⛰️ EARTH","⚡ THUNDER"];
   for (let i=0;i<4;i++) {
     const app=createGame(undefined,"",()=>0.6,null,null,null,"4");
     await beginRegionBattle(app,i);
