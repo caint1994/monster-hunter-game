@@ -1096,7 +1096,8 @@ async function useTrainingCrystal(app) {
   const use = crystal.children.find(child => child.textContent === "USE ON SCANBORN");
   await use.click();
   const picker = app.el("trainingTarget");
-  const preview = picker.children.find(child => child.textContent.includes("Emberfang"));
+  const selectedName = JSON.parse(app.storage.get("monsterCollection"))[0].name;
+  const preview = picker.children.find(child => child.textContent.includes(selectedName));
   assert.ok(preview);
   const apply = picker.children.find(child => child.textContent === "Use selected items");
   assert.ok(apply);
