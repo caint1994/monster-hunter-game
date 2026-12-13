@@ -5042,7 +5042,93 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
-  function selectBattleMode(mode) {
+  // Balanced Arena practice mirrors seeker_arena.damage. No progression or RPCs.
+const drillMoves=["Quick Strike","Guard","Elemental Strike"];
+const drillGroups=[
+ ["fire","light","magma","smoke","mythfire"],
+ ["nature","stone","shadow","venom","mythearth"],
+ ["electric","wind","metal","cosmic","mythelectric"],
+ ["water","ice","reef","tide","mythwater"]
+];
+function drillDamage(move,reply,actor,target){
+  const group=id=>drillGroups.findIndex(ids=>ids.includes(id));
+  const bonus=move===2&&group(actor)>=0&&(group(actor)+1)%4===group(target);
+  return [[18,6,28],[18,5,5],[12,21,23]][move][reply]+(bonus?4:0);
+}
+function drillChoice(history,random=Math.random){
+  // Commit before input, occasionally counter a repeated move.
+  const last=history.at(-1);
+  if(history.length>=2&&last===history.at(-2)&&random()<.65)return (last+1)%3;
+  return Math.floor(random()*3);
+}
+function drillTurn(s,move){
+  if(s.finished||s.between)return;
+  const foe=s.foes[s.round-1],reply=s.reply;
+  const hit=drillDamage(move,reply,s.player.familyId,foe.familyId);
+  const taken=drillDamage(reply,move,foe.familyId,s.player.familyId);
+  s.hp=Math.max(0,s.hp-taken);
+  s.enemy=Math.max(0,s.enemy-hit);
+  s.history.push(move);
+  s.note=drillMoves[move]+" dealt "+hit+". "+foe.name+" used "+drillMoves[reply]+" for "+taken+".";
+  if(s.hp&&s.enemy&&s.history.length<12){s.reply=drillChoice(s.history);return;}
+  const result=Math.sign(s.hp-s.enemy);
+  if(result>0)s.wins++;
+  if(result<0)s.losses++;
+  s.note+=result>0?" Round won.":result<0?" Round lost.":" Round drawn.";
+  s.finished=s.round===3||(s.run?result<=0:Math.max(s.wins,s.losses)===2);
+  s.between=!s.finished;
+  if(s.finished){
+    const score=s.run?(s.wins===3?1:-1):s.wins-s.losses;
+    s.note+=score>0?" Victory!":score<0?" Defeat.":" Series drawn.";
+  }
+}
+function nextDrillRound(s){
+  s.round++;
+  s.hp=s.run?Math.min(100,s.hp+35):100;
+  s.enemy=100;s.history=[];s.reply=drillChoice([]);s.between=false;
+  s.note="Opponent’s move locked. Choose yours.";
+}
+function setupDrills(){
+  const byId=id=>document.getElementById(id);
+  const modal=byId("drills"),picker=byId("drillPick"),format=byId("drillFormat");
+  const roster=families.flatMap(f=>f.forms.map(m=>({name:m.name,familyId:f.id})));
+  const buttons=[...modal.querySelectorAll("[data-drill]")];
+  let s;
+  roster.forEach((m,i)=>picker.add(new Option(m.name,String(i))));
+  function render(){
+    const foe=s.foes[s.round-1];
+    byId("drillScore").textContent="Round "+s.round+"/3 · "+s.wins+" wins · "+s.losses+" losses";
+    for(const [id,m,hp] of [["drillHP",s.player,s.hp],["drillFoe",foe,s.enemy]]){
+      byId(id).value=hp;
+      byId(id+"Label").textContent=m.name+" · "+hp+" HP";
+    }
+    const bonus=drillDamage(2,0,s.player.familyId,foe.familyId)>12?"You":drillDamage(2,0,foe.familyId,s.player.familyId)>12?foe.name:null;
+    byId("drillBonus").textContent=(bonus?bonus+" · +4 Elemental damage":"Neutral matchup")+" · "+s.history.length+"/12 turns";
+    byId("drillLog").textContent=s.note;
+    for(const button of buttons)button.disabled=s.finished||s.between;
+    byId("drillNext").hidden=!s.between;
+    byId("drillStart").hidden=!s.finished;
+    picker.disabled=format.disabled=!s.finished;
+  }
+  byId("openDrills").onclick=()=>{
+    byId("drillFight").hidden=true;
+    picker.disabled=format.disabled=byId("drillStart").hidden=false;
+    modal.showModal();
+  };
+  byId("drillStart").onclick=()=>{
+    const pool=roster.filter(m=>m!==roster[picker.value]);
+    const foes=Array.from({length:3},()=>pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
+    s={player:roster[picker.value],foes,run:format.value==="run",round:0,hp:100,wins:0,losses:0};
+    nextDrillRound(s);
+    byId("drillFight").hidden=false;
+    render();
+  };
+  buttons.forEach(button=>button.onclick=()=>{drillTurn(s,Number(button.dataset.drill));render();});
+  byId("drillNext").onclick=()=>{nextDrillRound(s);render();};
+}
+setupDrills();
+
+function selectBattleMode(mode) {
     if (pendingWildEncounter) return;
     if (mode === "championship" && (!championshipWritable || !championshipUnlocked())) return;
     if (mode === "tower" && (!championshipWins || !expansionWritable)) return;
@@ -7731,9 +7817,11 @@ function enemyAttack(previousAction = "") {
   const elementalDamage = standardMoveDamage(enemy,player,true);
   const normalLethal=projected(normalDamage)>=currentBattle.playerHP;
   const elementalLethal=currentBattle.enemySignal>=ELEMENTAL_COST&&!playerIsDefending&&projected(elementalDamage)>=currentBattle.playerHP;
-  const advancedAI=Boolean(currentBattle.towerFloor||currentBattle.championship||currentBattle.regionIndex!=null||currentBattle.secretCode);
+  const advancedAI=Boolean(currentBattle.rivalSquad||currentBattle.towerFloor||currentBattle.championship||currentBattle.regionIndex!=null||currentBattle.secretCode);
+  const clearFirewall=advancedAI&&currentBattle.overload?.firewall;
   const finishingHit=advancedAI&&(normalLethal||elementalLethal);
-  if(currentBattle.rivalSquad&&!normalLethal&&!elementalLethal&&!currentBattle.rivalSquad[currentBattle.activeRivalIndex].boss){
+  const commitAttack=finishingHit||clearFirewall;
+  if(currentBattle.rivalSquad&&!commitAttack&&!currentBattle.rivalSquad[currentBattle.activeRivalIndex].boss){
     const fieldNote=rivalFieldAction(currentBattle);
     if(fieldNote){
       battleLog.textContent="TURN "+currentBattle.turn+": "+previousAction+" "+fieldNote;
@@ -7743,7 +7831,7 @@ function enemyAttack(previousAction = "") {
   }
   // Rival trainers sometimes sacrifice their counterattack to swap
   // into a fresh teammate that counters the player's current type.
-  if (!finishingHit && combatCondition(enemy)?.kind!=="rooted" && currentBattle.rivalSquad && currentBattle.turn > 1 &&
+  if (!commitAttack && combatCondition(enemy)?.kind!=="rooted" && currentBattle.rivalSquad && currentBattle.turn > 1 &&
       !currentBattle.rivalSquad[currentBattle.activeRivalIndex].boss) {
     const candidate = rivalSwitchCandidate();
     if (candidate >= 0 && Math.random() < 0.65) {
@@ -7772,7 +7860,7 @@ function enemyAttack(previousAction = "") {
   const roleReady=!jammed&&currentBattle.enemySignal>=40 &&
     currentBattle.turn-(currentBattle.lastEnemyRoleTurn||-3)>=3;
   const lethal=advancedAI?finishingHit:normalDamage>=currentBattle.playerHP&&!playerIsDefending;
-  if(roleReady&&!lethal&&!bossAwakened&&!canBreakGuard){
+  if(!clearFirewall&&roleReady&&!lethal&&!bossAwakened&&!canBreakGuard){
     let roleMessage="";
     if(role==="tank"&&aboutToBeHit&&!currentBattle.enemyGuard&&currentBattle.enemyHP<currentBattle.enemyMaxHP*0.7){
       currentBattle.enemyGuard=true;
@@ -7803,7 +7891,7 @@ function enemyAttack(previousAction = "") {
       return;
     }
   }
-  const shouldGuard = currentBattle.turn > 1 &&
+  const shouldGuard = !clearFirewall && currentBattle.turn > 1 &&
     currentBattle.enemyHP < currentBattle.enemyMaxHP * 0.47 &&
     aboutToBeHit && !currentBattle.enemyGuard &&
     (advancedAI?!finishingHit:currentBattle.playerHP>normalDamage) &&
@@ -7831,7 +7919,7 @@ function enemyAttack(previousAction = "") {
   const effect=moveConditions[enemy.familyId];
   const effectAvailable=effect==="life drain"?currentBattle.enemyHP<currentBattle.enemyMaxHP*.85:!combatCondition(player);
   const effectValue=effectAvailable&&effect?currentBattle.playerMaxHP*.025:0;
-  if(advancedAI&&normalLethal&&!bossAwakened){
+  if(clearFirewall||(advancedAI&&normalLethal&&!bossAwakened)){
     damage=normalDamage;
     enemyCore="physical";
     action=enemy.name+" uses "+speciesMove(enemy)+" for ";

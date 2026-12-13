@@ -124,6 +124,8 @@ test('Dual Arena database, upgrades and concurrent requests on isolated PostgreS
       assert.equal((await row(legacyId)).turn, 3);
     });
 
+    await reset();
+    await owner.query(await readFile(new URL('supabase/migrations/20261213001800_balanced_counters.sql',root),'utf8'));
     await check('anonymous role, missing, unverified and inactive users cannot access arena', async () => {
       await assert.rejects(rpc(null, 'read', {}, 'anon'), error => error.code === '42501');
       for (const user of [null, 'unverified', 'anonymous', 'banned', 'deleted', randomUUID()]) {
@@ -224,14 +226,14 @@ test('Dual Arena database, upgrades and concurrent requests on isolated PostgreS
     await check('each Balanced move pair retains the deployed damage matrix', async () => {
       const moves = ['Quick Strike', 'Guard', 'Elemental Strike'];
       const expected = { 'Quick Strike': {'Quick Strike': 18, Guard: 6, 'Elemental Strike': 28},
-        Guard: {'Quick Strike': 5, Guard: 5, 'Elemental Strike': 5},
-        'Elemental Strike': {'Quick Strike': 12, Guard: 31, 'Elemental Strike': 23} };
+        Guard: {'Quick Strike': 18, Guard: 5, 'Elemental Strike': 5},
+        'Elemental Strike': {'Quick Strike': 12, Guard: 21, 'Elemental Strike': 23} };
       for (const a of moves) for (const b of moves) {
         await reset(); const id = await start('balanced', false);
         await turn('alice', id, a); await turn('bob', id, b);
         const result = await row(id);
         assert.equal(result.hb, 100 - expected[a][b], `${a} versus ${b}`);
-        const waterBonus = b === 'Elemental Strike' ? 6 : 0;
+        const waterBonus = b === 'Elemental Strike' ? 4 : 0;
         assert.equal(result.ha, 100 - expected[b][a] - waterBonus);
         assert.equal(result.turn, 2); assert.equal(result.ma, null); assert.equal(result.mb, null);
       }

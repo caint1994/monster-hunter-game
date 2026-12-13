@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Scanborn</title>
   <meta name="description" content="Discover the unseen. Scan everyday barcodes to find, train and evolve Scanborn.">
-  <link rel="stylesheet" href="style.css?v=138.7.0">
+  <link rel="stylesheet" href="style.css?v=138.8.0">
   <style>
 #inventorySupplyFilters[hidden]{display:none!important}#inventorySupplyFilters button{min-height:44px;flex:1 1 auto}#inventorySupplyFilters button[aria-pressed="true"]{outline:2px solid #22c55e;outline-offset:1px}
 
@@ -562,6 +562,7 @@
         <button id="liveSeekerArenaButton" class="battle-mode-card" type="button" aria-describedby="liveSeekerArenaStatus" onclick="document.getElementById('liveSeekerLobby').showModal()">
           <strong>Live Seeker Arena</strong><span id="liveSeekerArenaStatus">Online PvP · Balanced &amp; Unlimited</span>
         </button>
+        <button id="openDrills" class="battle-mode-card" type="button"><strong>Arena practice</strong><span>Solo · Series &amp; Gauntlet · No rating risk</span></button>
         <button id="arenaModeButton" class="battle-mode-card" type="button">
           <strong>Standard Arena</strong><span>Battle 1/400 · Level 1 · PYRO</span>
         </button>
@@ -786,14 +787,35 @@
   </main>
 
   <script async src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="script.js?v=138.7.0"></script>
+<dialog id="drills" aria-labelledby="drillTitle">
+  <form method="dialog"><button style="float:right;margin:0">Exit</button></form>
+  <h2 id="drillTitle">Arena practice</h2>
+  <p>Balanced rules · No XP or rating changes</p>
+  <label>Format<select id="drillFormat"><option value="series">Series · Best of three</option><option value="run">Gauntlet · Three wins in a row</option></select></label>
+  <label>Practice as<select id="drillPick"></select></label>
+  <p>Series resets HP each round. In Gauntlet, recover 35 HP between wins. Most HP after 12 turns wins the round.</p>
+  <p>Guard counters Quick. Quick beats Elemental. Elemental breaks Guard.</p>
+  <section id="drillFight" hidden>
+    <strong id="drillScore"></strong>
+    <label for="drillHP" id="drillHPLabel"></label><progress id="drillHP" max="100"></progress>
+    <label for="drillFoe" id="drillFoeLabel"></label><progress id="drillFoe" max="100"></progress>
+    <small id="drillBonus"></small>
+    <p id="drillLog" role="status"></p>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">
+      <button data-drill="0">Quick Strike</button><button data-drill="1">Guard</button><button data-drill="2">Elemental Strike</button>
+    </div>
+    <button id="drillNext">Next round</button>
+  </section>
+  <button id="drillStart">Start practice</button>
+</dialog>
+<script src="script.js?v=138.8.0"></script>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
 <p>Two free Arena modes, each with its own ranking. Keep this lobby open while searching or battling.</p>
 <div style="display:grid;gap:10px">
 <label for="arenaMode">Arena mode</label>
 <select id="arenaMode" aria-describedby="arenaModeDescription"><option value="balanced">Balanced Arena</option><option value="unlimited">Unlimited Arena</option></select>
-<p id="arenaModeDescription">Standardised stats and 100 HP. Outsmart your opponent with your element and three moves.</p>
+<p id="arenaModeDescription">Standardised stats and 100 HP. Guard counters Quick Strike. Quick beats Elemental. Elemental breaks Guard. Affinity adds 4 to Elemental damage.</p>
 <p id="arenaRating" aria-live="polite">Balanced Arena · Sign in to see your rating.</p>
 <label for="arenaMonster">Choose a cloud-saved monster</label>
 <select id="arenaMonster"><option value="">Load your collection first</option></select>
@@ -832,7 +854,7 @@
 <script type="module">
 const el=id=>document.getElementById(id);
 const arenaModes={
- balanced:{name:'Balanced Arena',short:'Balanced',description:'Standardised stats and 100 HP. Outsmart your opponent with your element and three moves.'},
+ balanced:{name:'Balanced Arena',short:'Balanced',description:'Standardised stats and 100 HP. Guard counters Quick Strike. Quick beats Elemental. Elemental breaks Guard. Affinity adds 4 to Elemental damage.'},
  unlimited:{name:'Unlimited Arena',short:'Unlimited',description:'Your monster’s level, stats and training count, with applicable equipment bonuses. Your cloud-saved build is fixed when you enter; opponents may be stronger. Separate Unlimited ranking.'}
 };
 let busy=false;

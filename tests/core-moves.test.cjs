@@ -137,3 +137,50 @@ test("misses preserve Amplify and Firewall until the next hit",()=>{
     assert.equal(b.playerHP,key==="firewall"?100:89);
   }
 });
+test("rivals clear Firewall without spending Signal and take lethal hits before switching",()=>{
+  for(const firewall of [true,false]){
+    const c=fixture(.5,false,60),b=c.currentBattle;
+    b.rivalSquad=[{boss:false}];
+    b.activeRivalIndex=0;
+    b.turn=2;
+    b.overload.firewall=firewall;
+    b.playerHP=firewall?100:13;
+    c.storeActiveSquadState=()=>{};c.finishBattle=()=>{};
+    c.enemyAttack();
+    assert.equal(b.playerHP,firewall?100:0);
+    assert.equal(b.enemySignal,firewall?85:25);
+  }
+});
+const drill={};
+vm.runInNewContext(part("const drillMoves=","function setupDrills("),drill);
+test("Balanced counter cycle holds even against affinity",()=>{
+  const matrix=[[18,6,28],[18,5,5],[12,21,23]];
+  for(let i=0;i<3;i++)for(let j=0;j<3;j++){
+    assert.equal(drill.drillDamage(i,j,"fire","water"),matrix[i][j]);
+    assert.equal(drill.drillDamage(i,j,"fire","nature"),matrix[i][j]+(i===2?4:0));
+  }
+  for(let i=0;i<3;i++)assert.equal(drill.drillChoice([i,i],()=>0),(i+1)%3);
+});
+test("series and gauntlet handle recovery, duplicates, round limits and draws",()=>{
+  for(const run of [true,false]){
+    const m={familyId:"fire",name:"A"};
+    const s={player:m,foes:[m,m,m],round:0,wins:0,losses:0,run,hp:100};
+    drill.nextDrillRound(s);
+    s.hp=44;s.enemy=5;s.reply=1;
+    drill.drillTurn(s,2);
+    drill.drillTurn(s,2);
+    assert.equal(s.wins,1);
+    drill.nextDrillRound(s);
+    assert.equal(s.hp,run?74:100);
+    s.hp=100;
+    for(let i=0;i<12;i++){s.reply=1;drill.drillTurn(s,1);}
+    assert.equal(s.finished,run);
+    if(!run){
+      drill.nextDrillRound(s);
+      s.hp=s.enemy=10;s.reply=0;
+      drill.drillTurn(s,0);
+      assert.ok(s.finished);
+      assert.match(s.note,/Victory/);
+    }
+  }
+});

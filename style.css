@@ -2406,3 +2406,19 @@ html {
 #overloadPanel button:disabled{opacity:.64}
 #overloadPanel p{padding:0 12px;font-size:13px;line-height:1.4;margin:5px 0 10px}
 #overloadPanel #surgeDescription{color:#ffdd9c;margin-top:10px}
+
+#drills {
+  box-sizing:border-box; width:min(94vw,430px); max-height:92dvh;
+  background:#0b182b; color:#eef6ff; border:1px solid #477394;
+  border-radius:18px; padding:16px; font:15px/1.35 system-ui;
+}
+#drills::backdrop {background:#020913cf}
+#drills h2 {margin:4px 0 12px}
+#drills p {margin:10px 0}
+#drills label {display:block;margin-top:8px}
+#drills select,#drills progress {display:block;width:100%;accent-color:#39dfbd}
+#drills select {padding:7px;font-size:16px}
+#drills #drillFoe {accent-color:#ff9970}
+#drills button {min-width:0;padding:8px;min-height:44px;margin:6px 0;font-size:14px}
+#drills [hidden] {display:none!important}
+#drillScore,#drillLog {color:#89e5ff}
