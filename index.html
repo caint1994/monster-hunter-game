@@ -75,7 +75,7 @@
 .scanborn-placeholder-symbol { font-size:27px; font-weight:700; line-height:1; color:#93a9c7; }
 .scanborn-placeholder-name { font-size:12px; line-height:1.2; font-weight:650; overflow-wrap:anywhere; }
 .scanborn-art-placeholder *, .scanborn-art-placeholder::before, .scanborn-art-placeholder::after { animation:none!important; transition:none!important; transform:none!important; scale:1!important; translate:none!important; }
-.battle-artwork.scanborn-art-placeholder > * { transform:none!important; }
+.battle-artwork.scanborn-art-placeholder[data-battle-side="player"][data-pose="left"] > img { transform:scaleX(-1)!important; }
 .battle-stage-3d .scanborn-art-placeholder::after { display:none!important; }
 </style>
 </head>
@@ -808,7 +808,7 @@
   </section>
   <button id="drillStart">Start practice</button>
 </dialog>
-<script src="script.js?v=138.9.8"></script>
+<script src="script.js?v=138.9.8-art2"></script>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
 <p>Two free Arena modes, each with its own ranking. Keep this lobby open while searching or battling.</p>
