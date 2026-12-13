@@ -624,34 +624,79 @@ test("training does not unlock other standalone species", async () => {
   assert.equal(bestiaryCards(app)[1].children[2].textContent, "UNDISCOVERED");
 });
 
-test("previously discovered forms remain recorded after a collection restore", async () => {
+test("previously discovered independent species remain recorded after a collection restore", async () => {
   const app = createGame(JSON.stringify([monster]), "", null,
-    JSON.stringify(["Shadowmote", "Duskstalker"]));
+    JSON.stringify(["Smokewraith", "Mourveil"]));
   app.browserWindow.showSection("bestiarySection");
   assert.equal(app.el("bestiaryCount").textContent, "3 / 52 SPECIES");
   await app.restore([{ ...monster, familyId: "water", level: 26 }]);
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryCount").textContent, "6 / 52 SPECIES");
   const seen = JSON.parse(app.storage.get("monsterBestiary"));
-  assert.ok(seen.includes("Burrowbit"));
-  assert.ok(seen.includes("Cragclaw"));
-  assert.ok(seen.includes("Tideclaw"));
-  assert.ok(seen.includes("Riptalon"));
+  assert.ok(seen.includes("Smokewraith"));
+  assert.ok(seen.includes("Mourveil"));
+  assert.ok(seen.includes("Emberfang"));
   assert.ok(seen.includes("Abyssalord"));
+  assert.equal(app.el("bestiaryCount").textContent, "4 / 52 SPECIES");
 });
 
-test("undiscovered filter shows only locked forms and an empty state at 100%", () => {
+test("undiscovered filter shows only locked species and an empty state at 100%", () => {
   const allForms = [
-    "Emberfang","Blazetail","Infernodrake","Tideclaw","Riptalon","Abyssalord",
-    "Voltbit","Sparkstrike","Thundermaw","Mossback","Thornhorn","Elderbloom",
-    "Shadowmote","Duskstalker","Nightreaper","Frosthorn","Glacierfang","Frosttitan",
-    "Pebblit","Cragroller","Monolithorn","Zephylet","Gustrel","Tempestalon",
-    "Glimoth","Prismwing","Sunweaver","Rivetick","Gearmantis","Steelarchon",
-    "Nibblisk","Venomcoil","Scorpionyx","Orblet","Nebuloom","Astralume","Cindercub","Lavabastion","Volcanox","Sootling","Ashveil","Smokewraith","Finbit","Coralblade","Reefrazor","Bubblefin","Pearlfin","Tidalume","Ignarling","Ignarion","Ignaroth","Leviapup","Leviadon","Leviathor","Terraseed","Terravine","Terravion","Raizlet","Raizwing","Raizenth"
+    "Emberfang",
+    "Blazetail",
+    "Infernodrake",
+    "Cindercub",
+    "Lavabastion",
+    "Volcanox",
+    "Tideclaw",
+    "Riptalon",
+    "Abyssalord",
+    "Razorfinn",
+    "Coralith",
+    "Reefrazor",
+    "Aquavelle",
+    "Pearlora",
+    "Tidalume",
+    "Voltrix",
+    "Stormvex",
+    "Thundermaw",
+    "Mossback",
+    "Briarhorn",
+    "Elderbloom",
+    "Terravex",
+    "Cragclaw",
+    "Tremormaw",
+    "Gravolith",
+    "Bouldrake",
+    "Monolithorn",
+    "Frosthorn",
+    "Glacierfang",
+    "Frosttitan",
+    "Zephyris",
+    "Gustrel",
+    "Tempestalon",
+    "Luminox",
+    "Prismwing",
+    "Solmystra",
+    "Ferravex",
+    "Gearmantis",
+    "Steelarchon",
+    "Virofang",
+    "Venomcoil",
+    "Scorpionyx",
+    "Psionyx",
+    "Nebuloom",
+    "Astralume",
+    "Cindergeist",
+    "Mourveil",
+    "Smokewraith",
+    "Lavathan",
+    "Krakenor",
+    "Oaklord",
+    "Thundoraptor"
   ];
   const app = createGame(undefined, "", null, JSON.stringify(allForms));
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryCount").textContent, "60 / 52 SPECIES");
+  assert.equal(app.el("bestiaryCount").textContent, "52 / 52 SPECIES");
   assert.equal(app.el("bestiaryProgress").style.width, "100%");
   app.el("bestiaryFilter").value = "missing";
   for (const event of app.el("bestiaryFilter").listeners.change || []) event();
