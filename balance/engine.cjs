@@ -146,6 +146,6 @@ function simulate(mode){
     b.playerHeal=b.enemyHeal=0;
     return b;
   }
-  return {roster,build,fight,profile,squadFight,campaignSetup,regions,standardStage,rivalStage};
+  return {roster,build,fight,profile,squadFight,campaignSetup,regions,standardStage,rivalStage,legacySpeciesNames};
 }
 module.exports=mode=>vm.compileFunction('"use strict"; return ('+simulate.toString().replace("// INSERT_GAME_RULES",()=>rules).replace("// INSERT_SQUAD_POLICY",()=>require("./squad-policy.cjs").toString())+")(mode);",["mode"],{filename:"scanborn-combat.js"})(mode);
