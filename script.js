@@ -1280,15 +1280,17 @@ document.addEventListener("DOMContentLoaded", async () => {
   // Phase 9J candidate: modest species-specific offline damage corrections.
   // Preserve species base stats, arena snapshots, rarity, passives and all saved progression.
   const offlineBalancePower=Object.freeze({
-    Riptalon:-8,Thundermaw:15,Tremormaw:-17,Monolithorn:-21,
+    Riptalon:-8,Thundermaw:15,Tremormaw:-17,Monolithorn:-23,
     Luminox:18,Prismwing:15,Ferravex:-10,Gearmantis:-9,Scorpionyx:9,Razorfinn:-4,Coralith:-3,
     Tideclaw:-5,Cragclaw:3,Virofang:6,Astralume:8,Cindergeist:8,Mourveil:8
   });
-  const offlineOpeningBalance=Object.freeze({Luminox:12,Aquavelle:-9,Oaklord:-9,Briarhorn:-6,Voltrix:9,Frosthorn:6,Astralume:-12});
+  const offlineOpeningBalance=Object.freeze({Luminox:12,Aquavelle:-11,Oaklord:-9,Briarhorn:-6,Voltrix:9,Frosthorn:6,Astralume:-12});
   function offlineBalancedPower(monster,special=false){
     const level=Math.min(100,Math.max(1,Number(monster.level)||1));
     const name=monster.name;
-    const adjustment=(offlineBalancePower[name]||0)+(offlineOpeningBalance[name]||0)*Math.max(0,(10-level)/9);
+    // A small late-game correction, leaving Reefrazor's early progression intact.
+    const late=name==="Reefrazor"?-3*Math.min(1,Math.max(0,(level-50)/25)):0;
+    const adjustment=(offlineBalancePower[name]||0)+(offlineOpeningBalance[name]||0)*Math.max(0,(10-level)/9)+late;
     return offlineMovePower(monster,special)+adjustment;
   }
   function standardMoveDamage(attacker,defender,special=false){
@@ -8303,7 +8305,8 @@ function startArenaBattle(tutorial = false) {
   if(rivalLadder&&rivalSquad){
     const number=rivalNumber||400;
     const stage=rivalStage(number);
-    const hpScale=number<=25 ? .74+.08*(number-1)/24 : .82+.30*(number-25)/375;
+    // Modest ladder-only relief retains the existing rising difficulty curve.
+    const hpScale=.92*(number<=25 ? .74+.08*(number-1)/24 : .82+.30*(number-25)/375);
     rivalSquad.forEach((member,i)=>{
       const m=member.monster;
       m.level=stage.level;
@@ -8407,7 +8410,7 @@ function startArenaBattle(tutorial = false) {
   const starterRelief=standardNumber>0&&standardNumber<=25&&squad.length===1
     ? .18*Math.min(1,(26-standardNumber)/14) : 0;
   const enemyMaxHP = tutorial ? Math.ceil(Math.min(getMaxHP(enemy), lead.maxHP) * 0.9) :
-    (rivalSquad ? rivalSquad[0].maxHP : Math.ceil(getMaxHP(enemy) * (secretCode ? 1.5 : 1.08-starterRelief)));
+    (rivalSquad ? rivalSquad[0].maxHP : Math.ceil(getMaxHP(enemy) * (secretCode ? 1.5 : (standardBattle?1:1.08)-starterRelief)));
   currentBattle = {
     tutorial,
     standardNumber,
