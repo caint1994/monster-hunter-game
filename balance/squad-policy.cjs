@@ -2,23 +2,31 @@
 module.exports=function squadFight(left,right,style,initialSeed,campaign=false){
   if(!["beginner","aggressive","defensive","tactical","disruptor","adaptive","competitive"].includes(style))
     throw Error("Unknown policy "+style);
-  for(const team of [left,right]){
-    if(team.length!==3||new Set(team.map(m=>m.name)).size!==3||team.filter(m=>m.familyId.startsWith("myth")).length>1)
+  const stage=typeof campaign==="object"&&campaign;
+  for(const team of stage?[left]:[left,right]){
+    if(!(team.length===3||stage&&team.length===1)||new Set(team.map(m=>m.name)).size!==team.length||team.filter(m=>m.familyId.startsWith("myth")).length>1)
       throw Error("Illegal squad");
   }
   seed=initialSeed;
   playerIsDefending=shieldCapsuleActive=battleFinished=false;
-  const squad=formationTeam(left.map(m=>({...m})));
-  const rivalSquad=formationTeam(right.map(m=>({...m})));
-  for(const m of rivalSquad){
-    m.guard=false;
-    if(campaign){m.signal=20;m.hp=m.maxHP=Math.ceil(m.monster.max*.82);}
+  let b;
+  if(stage)b=campaignSetup(left,stage,initialSeed);
+  else{
+    const squad=formationTeam(left.map(m=>({...m})));
+    const rivalSquad=formationTeam(right.map(m=>({...m})));
+    for(const m of rivalSquad){
+      m.guard=false;
+      if(campaign){m.signal=20;m.hp=m.maxHP=Math.ceil(m.monster.max*.82);}
+    }
+    b=currentBattle={squad,rivalSquad,turn:1,activeSquadIndex:0,activeRivalIndex:0,
+      player:squad[0].monster,enemy:rivalSquad[0].monster,playerHP:squad[0].hp,enemyHP:rivalSquad[0].hp,
+      playerMaxHP:squad[0].maxHP,enemyMaxHP:rivalSquad[0].maxHP,
+      playerSignal:squad[0].signal,enemySignal:rivalSquad[0].signal,enemyGuard:false,
+      playerHeal:0,enemyHeal:0,overload:{charge:0,used:null},rivalName:"Opponent"};
   }
-  const b=currentBattle={squad,rivalSquad,turn:1,activeSquadIndex:0,activeRivalIndex:0,
-    player:squad[0].monster,enemy:rivalSquad[0].monster,playerHP:squad[0].hp,enemyHP:rivalSquad[0].hp,
-    playerMaxHP:squad[0].maxHP,enemyMaxHP:rivalSquad[0].maxHP,
-    playerSignal:squad[0].signal,enemySignal:rivalSquad[0].signal,enemyGuard:false,
-    playerHeal:0,enemyHeal:0,overload:{charge:0,used:null},rivalName:"Opponent"};
+  const {squad,rivalSquad}=b;
+  const boss=rivalSquad?.find(m=>m.boss);
+  let bossReached=false;
   entryPassive(b,"player");entryPassive(b,"enemy");
   const counts={switches:0,rivalSwitches:0,guards:0,roles:0,traps:0,adaptations:0,surges:0};
   let lastSwitch=-5,lastGuard=-5,lastTrap=-5,guardHistory=0,hitHistory=0;
@@ -74,6 +82,7 @@ module.exports=function squadFight(left,right,style,initialSeed,campaign=false){
   }
   for(let turn=1;turn<=100;turn++){
     if(b.turn!==turn)throw Error("Turn stalled "+turn);
+    if(boss&&b.enemy===boss.monster)bossReached=true;
     const action=choose(),before=b.enemy,old=b.player,prior=b.playerHP;
     if(typeof action==="number"){
       if(!activateSquadMember(action))throw Error("Invalid switch");
@@ -89,13 +98,14 @@ module.exports=function squadFight(left,right,style,initialSeed,campaign=false){
     if(b.lastRivalSwitch===turn)counts.rivalSwitches++;
     guardHistory=before===b.enemy&&b.enemyGuard?guardHistory+1:0;
     hitHistory=old===b.player&&b.playerHP<prior?hitHistory+1:0;
-    for(const team of [squad,rivalSquad])for(const m of team){
+    for(const team of [squad,rivalSquad||[]])for(const m of team){
       if(!(m.hp>=0&&m.hp<=m.maxHP&&m.signal>=0&&m.signal<=100))throw Error("Invalid member state");
     }
     if(battleFinished||turn===100){
-      const allies=livingSquadMembers().length,rivals=livingRivals().length;
+      const allies=livingSquadMembers().length,rivals=rivalSquad?livingRivals().length:Number(b.enemyHP>0);
       if(battleFinished!==(!allies||!rivals))throw Error("Premature finish");
       counts.surges=Number(!!b.overload.used);
+      if(stage)Object.assign(counts,{bossReached,awakened:!!boss?.hasAwakened});
       return {winner:!rivals?"player":!allies?"enemy":"draw",turn,allies,rivals,...counts};
     }
   }

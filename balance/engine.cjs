@@ -13,6 +13,19 @@ function handler(prefix,name){
 }
 const rules=[
   part("const families = [","if (testMode)"),
+  part("const regions = Object.freeze([","let towerSelected=false;"),
+  part("function rivalStage(","function rivalVictoryCoins("),
+  part("function standardStage(","function standardStatus("),
+  part("function updateMonsterForm(","const masteryRanks="),
+  part("function generateBattleOpponent(","function saveActiveRivalState("),
+  `function encounter(selectedSquad,{mode,number}){
+    const selectedBattleMonster=selectedSquad[0],tutorial=mode==="tutorial",wildEncounter=null;
+    const selectedRegion=mode==="region"?number-1:null,championshipSelected=mode==="championship";
+    const towerSelected=mode==="tower",rivalModeSelected=mode==="rival";
+    const towerBest=()=>number-1,rivalCleared=towerBest,standardCleared=towerBest;
+  `,
+  part("const enemy = generateBattleOpponent(selectedBattleMonster);\n  if (tutorial)",'entryPassive(currentBattle,"player");'),
+  "return currentBattle;}",
   part("const familyBattleTypes","function setupTypeGuide"),
   part("const familyRoles","function createRoleBadge"),
   part("function roleFormation(","function individualityPanel("),
@@ -36,7 +49,8 @@ const rules=[
   handler('if(roleMoveButton) roleMoveButton.addEventListener("click",()=>{',"roleAction"),
   // Stop at KO before the XP ledger or any victory hooks run.
   part("function applyPlayerAttack(","const recipient=currentBattle.player;"),
-  part("if (currentBattle.rivalSquad) {\n      saveActiveRivalState();","const xpResults=[];")+"return finishBattle(true);}",
+  part("if (currentBattle.rivalSquad) {\n      saveActiveRivalState();","const xpResults=[];")
+    .replace("if (nextBoss && currentBattle.squad)",'if (mode!=="noCheckpoint" && nextBoss && currentBattle.squad)')+"return finishBattle(true);}",
   part("endPlayerTurn(actionMessage, skipCounterattack);","const roleMoveButton="),
   part("function enemyHasInitiative(","const plans="),
   part("const surgeBook=","function renderOverload(")
@@ -48,7 +62,7 @@ function simulate(mode){
   if(roster.length!==52||new Set(roster.map(m=>m.name)).size!==52)throw Error("Check roster");
   const noop=()=>{},gearFor=()=>0,prestigeAchievements=()=>[];
   const updateBattleHealth=noop,updateBattleSignals=noop,renderArenaMonster=noop,renderSquadRoster=noop,syncActiveSquadUi=noop;
-  const enemyBattleMonster={},squadSwitchPanel={},battleItemsPanel={};
+  const battleMatchup={},bossVisual=noop,enemyBattleMonster={classList:{add:noop}},squadSwitchPanel={},battleItemsPanel={};
   const battleActionDelay=0,lockBattleTurn=noop,unlockBattleTurn=noop,pacedBattle=null;
   const battleLog={},setTimeout=fn=>fn();
   let currentBattle,battleFinished,playerIsDefending,shieldCapsuleActive,seed;
@@ -123,6 +137,15 @@ function simulate(mode){
   const profile=m=>({types:battleElements(m).map(t=>battleTypeNames[t]),role:getRole(m),
     stats:getSpeciesBaseStats(m),surge:surgeFor(m).name});
   // INSERT_SQUAD_POLICY
-  return {roster,build,fight,profile,squadFight};
+  function campaignSetup(team,stage,initialSeed){
+    seed=initialSeed;
+    const b=encounter(team.map(m=>({...m,attack:m.stats.attack,defence:m.stats.defence})),stage);
+    for(const m of b.rivalSquad?.map(r=>r.monster)||[b.enemy]){
+      m.stats=stats(m,0);m.passive=passive(m);
+    }
+    b.playerHeal=b.enemyHeal=0;
+    return b;
+  }
+  return {roster,build,fight,profile,squadFight,campaignSetup,regions,standardStage,rivalStage};
 }
 module.exports=mode=>vm.compileFunction('"use strict"; return ('+simulate.toString().replace("// INSERT_GAME_RULES",()=>rules).replace("// INSERT_SQUAD_POLICY",()=>require("./squad-policy.cjs").toString())+")(mode);",["mode"],{filename:"scanborn-combat.js"})(mode);

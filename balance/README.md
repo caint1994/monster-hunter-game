@@ -1,3 +1,5 @@
+[Phase 9F campaign results](phase9f/README.md)
+
 [Phase 9E squad simulation results](phase9e/README.md)
 
 # Phase 9A and 9B • Solo battle simulator
@@ -89,3 +91,35 @@ Species CSV stat columns are the game's level 50 base values before scaling. The
 1. Test individual stat redistributions for Light, Undead and Wind while holding each species' total constant. Compare Earth, Aqua and Pyro under the same policy. Removing affinity made Light and Undead weaker, so start with stats.
 2. Test a strategy that saves Signal for energy moves against the current scripted player. Extra opening Signal alone left Light and Undead below 30%.
 3. Check Nebuloom's Dream Current in longer battles and squad formats before adjusting it. Its observed benefit includes both move strength and how often the player reaches full charge.
+
+## Phase 9F
+
+[Campaign results and stage tables](phase9f/README.md)
+
+Run both commands from the repository root on Node 22 or newer. The first creates the main CSV. The second selects large changes, runs follow-up and recovery comparisons and writes the report. Both run offline. No game account or save is needed.
+
+```sh
+node balance/campaign.cjs
+node balance/campaign-report.cjs
+diff -ru balance/phase9f campaign-output
+```
+
+### What was tested
+
+The simulator loads the game's encounter generator, turn logic, replacements, field effects and boss mechanics from script.js. It stops before XP or rewards. It tests each stage independently with a fresh squad, bypassing unlock requirements. These are conditional win rates per attempt. They do not measure how long a player would take to progress.
+
+Each of the 48 ordinary species leads twice per setting. Teammates are sampled without duplicates. All three policies see the same starting teams and random streams. Player builds use Common scaling and deterministic passives without prestige, personality, training, gear, items, custom moves or level 50 specials. Opponent levels, rarities, HP and team composition come from the encounter generator. The [Phase 9E policies](phase9e/README.md) represent random beginner choices, tactical switching and competitive play. Human players may choose counters, build stronger squads and use more actions than these policies.
+
+- Tutorial uses one level 1 creature. Standard tests one and three. Both ladder tests match the enemy level, from 1 through 100 across 400 stages. Rival uses three players.
+- Regional and Championship tests use three creatures at levels 10, 25, 50 and 100. The bosses have a level 25 minimum. The level 10 Championship test deliberately ignores normal medal prerequisites.
+- Tower tests a level 50 squad on floors 1–100, covering all increases before scaling caps. Guardian floors occur every five floors. Control runs disable only the 65% recovery on boss entry in the simulator.
+- The screen selects up to three adjacent tactical declines of at least 10 wins in 96 per series. Each selected pair gets a fresh set of 480 trials per policy and stage. The same leads recur with new teammates, passive rolls and battle seeds. Small differences may reflect sampling. The controls compare matched attempts, including those that never reach a Guardian.
+
+### Balance priorities
+
+1. **Standard Arena** has a large squad-size advantage. Test a second opponent on selected later stages for full squads before increasing enemy stats across the board. Preserve solo accessibility.
+2. **Rival Trainer** becomes easier for tactical teams later in the ladder. Test roster variety first. A constant temporary barcode picks one species per family, so all 400 rivals collectively field only 16 of the 48 ordinary species. The early jump into trainer 4 merits a separate check.
+3. **Regions** warrant a level recommendation before entering. The second and third opponents can also retain HP from a previous family when their species is reassigned. Check HP against the final species before tuning boss strength.
+4. **Tower** difficulty rises sharply and Guardian floors can be easier than the next ordinary floor. Test smoother HP scaling and a smaller recovery bonus together. Simply removing recovery would make hard floors harder. Some encounter setup code also multiplies legacy attack fields, while combat reads recalculated stats. Check actual damage before relying on those multipliers.
+
+The reports are simulation outputs. None of these proposed adjustments has been applied to live play.
