@@ -6598,6 +6598,76 @@ function selectBattleMode(mode) {
   function decodedBarcode(text,result){
     return normalizeBarcode(text,result?.result?.format?.formatName);
   }
+  // html5-qrcode samples in video layout pixels. Keep that surface stable
+  // and scale only its presentation, including after Safari toolbar resizes.
+  const zoomButton=document.getElementById("scanZoom");
+  const focusBox=document.getElementById("scanFocus");
+  let surface, focusTimer;
+  function fitPreview(){
+    if(!surface)return;
+    const {w,h,box}=surface;
+    const scale=Math.max(scannerViewport.clientWidth/w,scannerViewport.clientHeight/h);
+    scannerReader.style.setProperty("--feed-scale",scale);
+    if(box){
+      scannerViewport.style.setProperty("--scanner-reticle-width",box.width*scale+"px");
+      scannerViewport.style.setProperty("--scanner-reticle-height",box.height*scale+"px");
+    }
+    return scale;
+  }
+  if(window.ResizeObserver)new ResizeObserver(fitPreview).observe(scannerViewport);
+  scannerReader.addEventListener("loadedmetadata",({target:v})=>{
+    if(!scanner||!v.videoWidth||!v.videoHeight)return;
+    surface={w:v.videoWidth,h:v.videoHeight};
+    scannerReader.style.setProperty("--feed-w",surface.w+"px");
+    scannerReader.style.setProperty("--feed-h",surface.h+"px");
+    fitPreview();
+  },true);
+  function enableCameraTools(video){
+    const track=video?.srcObject?.getVideoTracks?.()[0];
+    if(!track?.getCapabilities||!track.applyConstraints)return;
+    const caps=track.getCapabilities();
+    const current=scanner;
+    const base=track.getConstraints?.()||{};
+    const settings={};
+    async function configure(change){
+      const next={...settings,...(caps.torch?{torch:torchOn}:{}),...change};
+      await track.applyConstraints({...base,advanced:[next]});
+      Object.assign(settings,change);
+    }
+    if(caps.focusMode?.includes("continuous"))configure({focusMode:"continuous"}).catch(()=>{});
+    if(caps.zoom?.min<=1 && caps.zoom.max>=2){
+      zoomButton.hidden=false;
+      zoomButton.disabled=false;
+      zoomButton.textContent="1×";
+      zoomButton.onclick=async()=>{
+        const zoom=zoomButton.textContent==="1×"?2:1;
+        zoomButton.disabled=true;
+        try{
+          await configure({zoom});
+          if(scanner===current){
+            if(track.getSettings().zoom!==zoom)zoomButton.hidden=true;
+            else zoomButton.textContent=zoom+"×";
+          }
+        }catch{if(scanner===current)zoomButton.hidden=true;}
+        finally{if(scanner===current)zoomButton.disabled=false;}
+      };
+    }
+    if(!navigator.mediaDevices.getSupportedConstraints?.().pointsOfInterest || !surface)return;
+    scannerViewport.onclick=async event=>{
+      const r=video.getBoundingClientRect();
+      const point={x:(event.clientX-r.left)/r.width,y:(event.clientY-r.top)/r.height};
+      const frame=scannerViewport.getBoundingClientRect();
+      try{
+        await configure({pointsOfInterest:[point]});
+        if(scanner!==current)return;
+        focusBox.style.left=event.clientX-frame.left+"px";
+        focusBox.style.top=event.clientY-frame.top+"px";
+        focusBox.hidden=false;
+        clearTimeout(focusTimer);
+        focusTimer=setTimeout(()=>focusBox.hidden=true,900);
+      }catch{if(scanner===current)scannerViewport.onclick=null;}
+    };
+  }
   function scannerControls(){
     const fullscreen = !scannerSuspended && (scannerStarting || Boolean(scanner));
     if (fullscreen) scannerSection.classList.add("scanner-fullscreen");
@@ -6615,7 +6685,15 @@ function selectBattleMode(mode) {
     document.getElementById("firstHuntBack").disabled = scannerBusy;
     stopButton.disabled = !fullscreen;
     stopButton.hidden = !fullscreen;
-    stopButton.textContent = scannerStarting && scannerBusy ? "Close camera" : "Stop camera";
+    stopButton.textContent = "Close camera";
+    if(!fullscreen){
+      surface=null;
+      scannerViewport.onclick=null;
+      zoomButton.hidden=focusBox.hidden=true;
+      zoomButton.onclick=null;
+      scannerViewport.classList.remove("read-ok");
+      for(const key of ["--feed-w","--feed-h","--feed-scale"])scannerReader.style.removeProperty(key);
+    }
     torchButton.hidden=true;
     if (!scanner) {
       torchOn = false;
@@ -6651,14 +6729,15 @@ function selectBattleMode(mode) {
       const active=scanner;
       const config = {
         fps: 15,
-        aspectRatio: 4 / 3,
+        videoConstraints:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}},
         qrbox(w, h) {
-          // Match the overlay to the displayed video, including any letterboxing.
-          const width = Math.floor(w * .94);
-          const height = Math.floor(Math.min(h * .85, w * .55));
-          scannerViewport.style.setProperty("--scanner-reticle-width", width + "px");
-          scannerViewport.style.setProperty("--scanner-reticle-height", height + "px");
-          return {width, height};
+          surface={w,h};
+          const scale=fitPreview();
+          const width=Math.floor(Math.min(w*.94,scannerViewport.clientWidth*.90/scale,1920));
+          const height=Math.floor(Math.min(h*.7,scannerViewport.clientHeight*.4/scale,width*.49));
+          surface.box={width,height};
+          fitPreview();
+          return surface.box;
         }
       };
       const onScan=async(text,result)=>{
@@ -6666,6 +6745,10 @@ function selectBattleMode(mode) {
         const code=decodedBarcode(text,result);
         if(!code){statusText.textContent="Barcode detected but checksum or format is invalid. Try again.";return;}
         accepted = true;
+        scannerViewport.classList.add("read-ok");
+        statusText.textContent="Barcode detected";
+        await new Promise(resolve=>setTimeout(resolve,240));
+        if(scanner!==active||scannerSuspended||currentSection!=="scannerSection")return;
         await stopScanner(true);
         scannerBusy = true;
         scannerControls();
@@ -6691,10 +6774,9 @@ function selectBattleMode(mode) {
       }
       scannerControls();
       if (pendingScannerSection) return;
-      statusText.textContent="Camera ready. Hold the entire barcode in the frame.";
+      statusText.textContent="Fit the whole barcode inside the frame.";
       try{
-        const caps=active.getRunningTrackCapabilities();
-        if(caps.focusMode?.includes("continuous"))await active.applyVideoConstraints({advanced:[{focusMode:"continuous"}]});
+        enableCameraTools(video);
       }catch(e){console.debug("Optional camera controls unavailable",e);}
       if(scanner===active){try{torchButton.hidden=!active.getRunningTrackCapabilities().torch;}catch(e){}}
     }catch(error){
@@ -6728,7 +6810,7 @@ function selectBattleMode(mode) {
   window.addEventListener("pagehide", suspendScannerCamera);
   torchButton.addEventListener("click",async()=>{
     if(!scanner||scannerBusy)return;
-    try{await scanner.applyVideoConstraints({advanced:[{torch:!torchOn}]});torchOn=!torchOn;torchButton.textContent=torchOn?"TORCH OFF":"TORCH ON";}catch(e){statusText.textContent="Torch unavailable on this browser.";}
+    try{await scanner.applyVideoConstraints({advanced:[{torch:!torchOn,...(zoomButton.hidden?{}:{zoom:parseInt(zoomButton.textContent,10)})}]});torchOn=!torchOn;torchButton.textContent=torchOn?"TORCH OFF":"TORCH ON";}catch(e){statusText.textContent="Torch unavailable on this browser.";}
   });
   async function scanPhoto(input) {
     const file = input.files?.[0];
