@@ -619,7 +619,7 @@ test("previously discovered independent species remain recorded after a collecti
     JSON.stringify(["Smokewraith", "Mourveil"]));
   app.browserWindow.showSection("bestiarySection");
   assert.equal(app.el("bestiaryCount").textContent, "3 / 52 SPECIES");
-  await app.restore([{ ...monster, familyId: "water", level: 26 }]);
+  await app.restore([{ ...monster, name: "Tideclaw", familyId: "water", barcode: "5012340000133", level: 26 }]);
   app.browserWindow.showSection("bestiarySection");
   const seen = JSON.parse(app.storage.get("monsterBestiary"));
   assert.ok(seen.includes("Smokewraith"));
