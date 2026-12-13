@@ -41,3 +41,28 @@ const row = JSON.parse(require("node:fs").readFileSync("/tmp/scanborn-trial/leve
 const build = name => e.build(e.roster.findIndex(m => m.name === name),row.level,row.trial);
 console.log(e.fight(build(row.player),build(row.enemy),row.initial));
 ```
+
+## Phase 9C
+
+[Level 50 findings, matchup matrix and ability breakdown](diagnostics/README.md)
+
+Run `node balance/analyse.cjs` to generate diagnostics-output, then `diff -ru balance/diagnostics diagnostics-output` to check reproducibility. Seven workers each run all 2,652 ordered pairs with 100 trials and seed 9001. The reference run must reproduce all 2,652 saved level 50 rows before any reports are written. Future rule changes need a separately reviewed new reference.
+
+### Reading the experiments
+
+Each comparison changes one rule from the reference. The starting random streams match. Decisions and later rolls can diverge as the battle changes. The reports describe the Phase 9B solo policy at level 50. They cannot predict squad or ranked outcomes. Changes in percentage points should be read separately, since effects can overlap.
+
+- **Neutral** sets elemental damage multipliers to one for both sides, including secondary elements. Conditions and other move properties stay intact.
+- **Equal stats** assigns each combatant the same six rounded level 50 roster-average base values, weighting every species equally. Roles still modify HP and damage. This tests the collective influence of stat differences. It cannot identify the best individual stat edit.
+- **Charged** opens with 35 Signal for both sides. It tests immediate access to energy attacks, including any resulting changes to AI decisions.
+- **Speed** raises player effective speed by 20% after modifiers, rounded to the nearest integer. Initiative gain counts the change in first actions and speed gain counts the change in player wins.
+- **Passives** disables only the player's rolled passive. Passive gain compares player wins with the passive enabled against the same builds without it. Each passive's sample depends on its eligible species and roll frequency. Knockout bonuses cannot help after the only opponent falls. Full-HP survival effects have little opportunity under the enemy damage cap.
+- **Surges** disables the player's Signature Surge and lets the normal core move policy continue. Surge gain measures the effect across all player appearances, including battles that end before charge fills. Surge use is the percentage of those appearances with an activation.
+
+Species CSV stat columns are the game's level 50 base values before scaling. The family and level still select the stat row. Primary-type matchup totals count appearances on both sides, including two appearances per same-type fight. Same-type rows therefore do not supply independent evidence of balance.
+
+### Priorities for the next experiment
+
+1. Test individual stat redistributions for Light, Undead and Wind while holding each species' total constant. Compare Earth, Aqua and Pyro under the same policy. Removing affinity made Light and Undead weaker, so start with stats.
+2. Test a strategy that saves Signal for energy moves against the current scripted player. Extra opening Signal alone left Light and Undead below 30%.
+3. Check Nebuloom's Dream Current in longer battles and squad formats before adjusting it. Its observed benefit includes both move strength and how often the player reaches full charge.

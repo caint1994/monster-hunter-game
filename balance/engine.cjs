@@ -29,7 +29,7 @@ const rules=[
   part("const surgeBook=","function renderOverload(")
 ].join("\n");
 
-function simulate(){
+function simulate(mode){
   // INSERT_GAME_RULES
   const roster=families.flatMap(f=>f.forms.map(({name})=>({name,familyId:f.id,type:battleTypeNames[getBattleType(f.id)]})));
   if(roster.length!==52||new Set(roster.map(m=>m.name)).size!==52)throw Error("Check roster");
@@ -53,6 +53,19 @@ function simulate(){
   const stats=monsterStats,passive=monsterPassive;
   monsterStats=m=>m.stats||stats(m);
   monsterPassive=m=>m.passive||passive(m);
+  // Single-variable experiments. The default remains the Phase 9B game.
+  if(mode==="neutral")typeFactor=()=>1;
+  if(mode==="equal"){
+    const base=roster.map(m=>getSpeciesBaseStats({...m,level:50}));
+    const mean=Object.fromEntries(Object.keys(base[0]).map(k=>
+      [k,Math.round(base.reduce((n,m)=>n+m[k],0)/base.length)]));
+    getSpeciesBaseStats=()=>mean;
+  }
+  if(mode==="noPassive")monsterPassive=m=>m===currentBattle?.player?null:m.passive;
+  if(mode==="speed"){
+    const speed=battleSpeed;
+    battleSpeed=m=>m===currentBattle.player?Math.round(speed(m)*1.2):speed(m);
+  }
   function build(index,level,trial){
     const m={...roster[index],level,rarity:"Common",barcode:"BATTLE OPPONENT "+trial};
     m.stats=stats(m,0);
@@ -66,13 +79,14 @@ function simulate(){
     const b=currentBattle={player,enemy,turn:1,playerHP:player.max,enemyHP:enemy.max,
       playerMaxHP:player.max,enemyMaxHP:enemy.max,playerSignal:20,enemySignal:20,
       playerHeal:0,enemyHeal:0,overload:{charge:0,used:null}};
+    if(mode==="charged")b.playerSignal=b.enemySignal=35;
     entryPassive(b,"player");entryPassive(b,"enemy");
     let conditions=0,first,abilities=0;
     b.conditions=new Map();
     b.conditions.set=function(target,c){conditions++;return Map.prototype.set.call(this,target,c);};
     for(let turn=1;turn<=60;turn++){
       if(b.turn!==turn)throw Error("Turn stalled at "+turn);
-      const surge=overloadAvailable(b,"surge");
+      const surge=mode!=="noSurge"&&overloadAvailable(b,"surge");
       const key=b.enemyGuard&&b.playerSignal>=55?"breaker":
         b.playerSignal>=35&&standardMoveDamage(player,enemy,true)>=standardMoveDamage(player,enemy)?"energy":
         b.playerSignal>=55?"breaker":"physical";
@@ -92,6 +106,8 @@ function simulate(){
       }
     }
   }
-  return {roster,build,fight};
+  const profile=m=>({types:battleElements(m).map(t=>battleTypeNames[t]),role:getRole(m),
+    stats:getSpeciesBaseStats(m),surge:surgeFor(m).name});
+  return {roster,build,fight,profile};
 }
-module.exports=()=>vm.compileFunction('"use strict"; return ('+simulate.toString().replace("// INSERT_GAME_RULES",()=>rules)+")();",[],{filename:"scanborn-combat.js"})();
+module.exports=mode=>vm.compileFunction('"use strict"; return ('+simulate.toString().replace("// INSERT_GAME_RULES",()=>rules)+")(mode);",["mode"],{filename:"scanborn-combat.js"})(mode);

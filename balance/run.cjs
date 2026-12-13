@@ -3,10 +3,10 @@ const path=require("node:path");
 const {Worker,isMainThread,workerData,parentPort}=require("node:worker_threads");
 const engine=require("./engine.cjs");
 const levels=[1,10,25,50,75,100];
-function simulateLevel({level,trials,seed,raw}){
-  const {roster,build,fight}=engine();
+function simulateLevel({level,trials,seed,raw,mode}){
+  const {roster,build,fight}=engine(mode);
   const builds=roster.map((_,i)=>Array.from({length:trials},(_,t)=>build(i,level,t)));
-  const rows=[];
+  const rows=[],passives={};
   const fd=raw?fs.openSync(path.join(raw,"level-"+level+".jsonl"),"w"):null;
   for(const [i,a] of roster.entries())for(const [j,b] of roster.entries()){
     if(i===j)continue;
@@ -19,6 +19,12 @@ function simulateLevel({level,trials,seed,raw}){
       const initial=(seed^Math.imul(((level*52+Math.min(i,j))*52+Math.max(i,j))*10000+t,0x9e3779b1))>>>0;
       const p=builds[i][t],e=builds[j][t];
       const r=fight(p,e,initial);
+      if(mode==="baseline"||mode==="noPassive"){
+        const id=p.passive.id;
+        const group=passives[id]??={name:p.passive.name,trials:0,wins:0};
+        group.trials++;
+        group.wins+=Number(r.winner==="player");
+      }
       if(fd!==null)lines+=JSON.stringify({level,player:a.name,enemy:b.name,trial:t,initial,
         playerPassive:p.passive.id,enemyPassive:e.passive.id,...r})+"\n";
       row[r.winner==="draw"?"draws":r.winner+"Wins"]++;
@@ -32,7 +38,7 @@ function simulateLevel({level,trials,seed,raw}){
     rows.push(row);
   }
   if(fd!==null)fs.closeSync(fd);
-  return rows;
+  return mode?{rows,passives}:rows;
 }
 async function main(){
   const trials=Number(process.env.TRIALS||100),seed=Number(process.env.SEED||9001);

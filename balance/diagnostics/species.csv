@@ -1,0 +1,53 @@
+name,primary,secondary,role,hp,attack,defence,specialAttack,specialDefence,speed,surge,appearances,win,neutral,equalStats,charged,playerWin,speedGain,initiativeGain,passiveGain,surgeGain,surgeUse
+Emberfang,Pyro,,attacker,85,120,85,105,75,100,Cinderheart Rush,10200,42.33,47.26,45.87,44.48,40.84,6.37,18.43,1.25,0.96,9.12
+Blazetail,Pyro,Shadow,attacker,85,120,85,105,75,100,Midnight Howl,10200,43.37,47.56,43.37,45.84,45.16,5.41,12.86,2.33,0.43,8.96
+Infernodrake,Pyro,Earth,attacker,85,120,85,105,75,100,Obsidian Eruption,10200,51.00,51.01,54.12,52.73,51.35,4.25,18.43,2.80,1.33,10.35
+Tideclaw,Aqua,,tank,115,95,105,90,105,60,Tidal Vice,10200,70.43,76.85,65.44,68.43,79.16,1.41,14.35,1.98,4.00,73.37
+Riptalon,Aqua,Wind,tank,115,95,105,90,105,60,Cyclone Dive,10200,67.77,77.04,66.29,65.65,76.92,1.20,10.61,1.53,3.35,63.86
+Abyssalord,Aqua,Shadow,tank,115,95,105,90,105,60,Trench Eclipse,10200,66.99,76.09,58.85,66.15,79.59,1.22,14.35,3.18,7.00,67.88
+Voltbit,Thunder,,attacker,75,115,70,95,75,140,Static Spring,10200,40.07,24.95,47.34,39.21,41.82,0.04,3.57,0.10,0.06,6.73
+Sparkstrike,Thunder,Wind,attacker,75,115,70,95,75,140,Skyline Blitz,10200,43.77,29.00,51.51,42.30,46.75,1.06,7.27,1.04,0.31,5.92
+Thundermaw,Thunder,Light,attacker,75,115,70,95,75,140,Crown of Lightning,10200,44.51,23.79,52.34,42.54,49.57,0.67,6.78,0.14,0.41,7.65
+Mossback,Leaf,,support,110,85,100,95,115,65,Briar Pounce,10200,66.84,47.63,49.01,67.19,73.86,0.00,1.59,4.65,8.75,55.76
+Thornhorn,Leaf,Earth,support,110,85,100,95,115,65,Faultline Charge,10200,58.11,45.77,50.29,59.92,69.37,0.00,1.59,2.08,12.02,57.96
+Elderbloom,Leaf,Light,support,110,85,100,95,115,65,Daybreak Canopy,10200,62.51,50.39,52.02,62.75,70.78,0.04,1.59,0.98,8.63,51.84
+Burrowbit,Shadow,,attacker,95,125,95,70,75,105,Hollow Ambush,10200,50.75,57.45,44.31,49.86,54.51,2.75,7.45,1.53,-0.20,21.73
+Cragclaw,Shadow,,attacker,95,125,95,70,75,105,Ravine Rend,10200,55.51,62.18,44.00,53.77,60.57,2.39,8.04,3.96,1.53,18.39
+Tremormaw,Shadow,Earth,attacker,95,125,95,70,75,105,Continental Rupture,10200,46.67,61.16,40.93,45.34,52.29,0.67,8.04,1.63,1.35,14.39
+Frosthorn,Frost,,disruptor,105,100,110,85,105,65,Hoarfrost Stampede,10200,50.24,47.50,38.61,51.13,57.88,0.39,1.59,2.29,10.12,47.27
+Glacierfang,Frost,Shadow,disruptor,105,100,110,85,105,65,Whiteout Hunt,10200,46.45,48.55,40.08,49.32,61.10,0.31,6.49,3.88,12.78,52.14
+Frosttitan,Frost,Earth,disruptor,105,100,110,85,105,65,Polar Citadel,10200,48.43,49.85,40.75,48.70,56.53,0.33,3.43,2.10,6.88,36.00
+Pebblit,Earth,,tank,125,105,145,55,90,50,Shale Barrage,10200,65.67,81.49,55.73,64.68,74.14,1.61,10.96,1.80,4.45,59.96
+Cragroller,Earth,,tank,125,105,145,55,90,50,Avalanche Wheel,10200,66.67,82.48,56.37,65.25,75.92,-0.18,10.96,3.02,4.49,57.02
+Monolithorn,Earth,Metal,tank,125,105,145,55,90,50,Bedrock Bastion,10200,56.10,80.00,45.40,55.07,67.82,1.02,10.96,1.29,5.04,58.69
+Zephylet,Wind,,tank,75,100,70,100,80,145,Slipstream Spiral,10200,30.60,32.61,61.32,29.57,34.69,0.08,5.35,1.69,3.27,39.53
+Gustrel,Wind,,tank,75,100,70,100,80,145,Gale Talons,10200,32.50,34.78,63.02,31.35,37.63,0.20,5.00,1.63,5.06,38.78
+Tempestalon,Wind,Thunder,tank,75,100,70,100,80,145,Thunderhead Dive,10200,44.36,33.82,56.03,44.25,50.06,0.53,6.43,0.78,2.14,24.41
+Glimoth,Light,,support,80,65,75,125,115,110,Dawn Dust,10200,25.36,17.13,44.39,26.56,35.57,0.31,3.33,5.14,12.71,37.31
+Prismwing,Light,,support,80,65,75,125,115,110,Mirage Cascade,10200,20.76,11.20,35.94,21.04,26.69,1.67,6.55,1.69,4.90,37.53
+Sunweaver,Light,Psychic,support,80,65,75,125,115,110,Solar Thread,10200,26.67,16.06,50.65,29.14,39.18,0.16,3.33,4.63,10.94,41.33
+Rivetick,Metal,,disruptor,90,120,135,65,80,80,Magnetic Clamp,10200,48.41,54.16,36.45,47.14,60.02,2.41,17.43,4.94,3.92,40.59
+Gearmantis,Metal,,disruptor,90,120,135,65,80,80,Flywheel Slash,10200,50.44,56.65,36.87,48.35,63.18,1.94,18.78,2.75,6.45,33.98
+Steelarchon,Metal,Thunder,disruptor,90,120,135,65,80,80,Iron Dominion,10200,56.10,56.39,50.68,55.31,63.57,0.82,17.43,1.90,2.41,40.47
+Nibblisk,Toxic,,disruptor,85,100,80,120,80,105,Venom Dart,10200,34.55,37.86,43.18,37.70,35.00,1.39,7.24,1.98,1.76,9.92
+Venomcoil,Toxic,,disruptor,85,100,80,120,80,105,Viper Spiral,10200,35.62,39.83,46.49,39.06,37.55,1.25,8.04,3.12,3.25,11.76
+Scorpionyx,Toxic,Earth,disruptor,85,100,80,120,80,105,Blackthorn Sting,10200,38.29,40.54,42.73,40.34,41.80,0.57,8.04,3.71,1.00,6.76
+Orblet,Psychic,,support,85,65,80,135,120,85,Gravity Ripple,10200,32.95,26.07,41.25,33.92,43.39,2.35,14.51,3.16,10.18,45.59
+Nebuloom,Psychic,,support,85,65,80,135,120,85,Dream Current,10200,36.90,29.68,47.48,37.50,50.75,1.90,17.20,2.73,17.78,44.04
+Astralume,Psychic,Light,support,85,65,80,135,120,85,Constellation Fall,10200,35.56,29.07,54.53,38.86,50.69,2.22,14.02,4.86,14.16,53.76
+Cindercub,Pyro,,tank,115,120,120,80,80,55,Coalheart Roar,10200,70.25,87.37,58.60,69.31,77.33,0.08,17.84,1.49,2.12,33.37
+Lavabastion,Pyro,,tank,115,120,120,80,80,55,Caldera Wall,10200,70.37,87.19,59.50,67.82,77.04,0.22,17.84,1.63,1.55,38.20
+Volcanox,Pyro,Earth,tank,115,120,120,80,80,55,Magma Fault,10200,70.42,87.67,62.43,69.35,76.04,0.33,17.84,0.27,3.67,35.84
+Sootling,Undead,,disruptor,75,70,65,125,95,140,Ghost Lantern,10200,25.55,8.19,45.64,27.78,27.51,0.10,8.27,0.47,1.18,15.67
+Ashveil,Undead,,disruptor,75,70,65,125,95,140,Veil of Silence,10200,26.16,8.83,47.16,28.54,28.51,0.39,11.22,0.92,1.39,14.63
+Smokewraith,Undead,Shadow,disruptor,75,70,65,125,95,140,Phantom Requiem,10200,26.04,8.15,48.33,28.98,31.35,0.06,6.98,0.41,3.14,22.84
+Finbit,Aqua,,attacker,95,125,115,65,85,90,Wake Cutter,10200,72.63,71.93,55.82,71.85,77.18,1.59,17.92,2.84,2.47,28.94
+Coralblade,Aqua,,attacker,95,125,115,65,85,90,Reef Lancer,10200,75.74,75.00,59.06,74.45,81.29,0.94,18.84,5.78,2.78,29.96
+Reefrazor,Aqua,Metal,attacker,95,125,115,65,85,90,Sawtooth Surge,10200,64.05,72.20,49.70,63.17,72.41,2.08,18.84,1.94,3.24,31.63
+Bubblefin,Aqua,,support,100,70,85,110,120,85,Foam Fortress,10200,46.00,33.01,45.32,45.61,56.92,0.31,16.80,2.92,12.92,57.98
+Pearlfin,Aqua,,support,100,70,85,110,120,85,Moonpool Pulse,10200,49.28,38.39,50.74,48.74,61.06,0.29,14.02,2.29,14.51,57.35
+Tidalume,Aqua,Light,support,100,70,85,110,120,85,Beacon of the Deep,10200,42.87,37.75,50.35,41.83,56.84,0.39,14.02,3.63,8.78,49.63
+Lavathan,Pyro,Undead,attacker,120,145,130,85,90,45,Ashen Resurrection,10200,74.62,94.76,48.25,73.63,76.76,0.02,11.76,0.39,1.73,20.29
+Krakenor,Aqua,Toxic,tank,105,80,90,150,125,65,Abyssal Undertow,10200,69.05,83.02,66.78,66.77,80.43,0.04,1.59,1.90,3.20,52.65
+Oaklord,Earth,Leaf,support,150,85,145,75,135,25,Ancient Sanctuary,10200,78.90,91.78,53.15,78.37,84.06,0.00,0.00,0.86,4.25,78.14
+Thundoraptor,Thunder,Wind,disruptor,80,130,65,110,65,165,Stormfront Rush,10200,44.79,30.91,45.50,43.39,48.43,0.00,0.31,0.12,0.53,6.96
