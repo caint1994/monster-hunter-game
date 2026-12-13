@@ -291,8 +291,8 @@ test('no guest gameplay writes occur while a remembered session is still being c
   } finally {await context.close();}
 });
 
-test('explicit guest and test URLs bypass remembered account authentication', async () => {
-  for (const query of ['?guest=1&account=1#type=monster','?test=1&account=1#type=monster']) {
+test('explicit guest URL bypasses remembered account authentication', async () => {
+  for (const query of ['?guest=1&account=1#type=monster']) {
     const {context,newPage,initial}=await fixtureContext({mode:'offline'});
     try {
       const page=await newPage();await page.goto(origin+'/'+query,{waitUntil:'domcontentloaded'});
@@ -305,6 +305,17 @@ test('explicit guest and test URLs bypass remembered account authentication', as
       if(query.includes('test=1'))await assertNoGuestWrites(page);
     } finally {await context.close();}
   }
+});
+
+test('public test query never bypasses remembered account authentication', async () => {
+  const {context,newPage}=await fixtureContext({mode:'offline'});
+  try {
+    const page=await newPage();
+    await page.goto(origin+'/?test=1#type=monster',{waitUntil:'domcontentloaded'});
+    await page.waitForURL(url=>url.pathname==='/account.html');
+    assert.equal((await saved(page))[resumeKey],accountId);
+    await assertNoGuestWrites(page);
+  } finally {await context.close();}
 });
 
 test('first account entry still requires the existing guest-migration decision', async () => {
