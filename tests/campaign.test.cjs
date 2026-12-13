@@ -18,7 +18,11 @@ test("the ladders preserve all 400 levels, enemy types and squad sizes",()=>{
     assert.ok(r.rivalSquad.every(m=>m.monster.level===level&&m.hp===m.maxHP));
     const scheduled=engine.rivalStage(number).types;
     assert.equal(new Set(scheduled).size,3);
-    r.rivalSquad.forEach((m,i)=>assert.ok(engine.profile(m.monster).types.includes(scheduled[i]),"Rival slot "+i+" must represent "+scheduled[i]));
+    const labels={fire:"Pyro",water:"Aqua",earth:"Earth",electric:"Thunder",
+      frost:"Frost",leaf:"Leaf",shadow:"Shadow",light:"Light",wind:"Wind",
+      toxic:"Toxic",metal:"Metal",psychic:"Psychic",undead:"Undead"};
+    r.rivalSquad.forEach((m,i)=>assert.ok(engine.profile(m.monster).types.includes(labels[scheduled[i]]),
+      "Rival slot "+i+" must represent "+scheduled[i]));
   }
 });
 test("guardian placement, scaling cap, region and championship boss requirements",()=>{
