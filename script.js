@@ -1277,8 +1277,22 @@ document.addEventListener("DOMContentLoaded", async () => {
     const mature=maturePower[monster.name]||0;
     return base+opening*Math.max(0,(10-level)/9)+mature*Math.max(0,(level-25)/75);
   }
+  // Phase 9J candidate: modest species-specific offline damage corrections.
+  // Preserve species base stats, arena snapshots, rarity, passives and all saved progression.
+  const offlineBalancePower=Object.freeze({
+    Riptalon:-8,Thundermaw:15,Tremormaw:-14,Monolithorn:-18,
+    Luminox:18,Prismwing:15,Ferravex:-10,Gearmantis:-9,Scorpionyx:6,
+    Tideclaw:-5,Cragclaw:3,Virofang:6,Astralume:8,Cindergeist:8,Mourveil:8
+  });
+  const offlineOpeningBalance=Object.freeze({Luminox:12,Aquavelle:-9,Oaklord:-9,Briarhorn:-6});
+  function offlineBalancedPower(monster,special=false){
+    const level=Math.min(100,Math.max(1,Number(monster.level)||1));
+    const name=monster.name;
+    const adjustment=(offlineBalancePower[name]||0)+(offlineOpeningBalance[name]||0)*Math.max(0,(10-level)/9);
+    return offlineMovePower(monster,special)+adjustment;
+  }
   function standardMoveDamage(attacker,defender,special=false){
-    return getMoveDamage(attacker,defender,(special?1.3*1.25:1)*(1+(offlineMovePower(attacker,special)-75)/300),special,false,true);
+    return getMoveDamage(attacker,defender,(special?1.3*1.25:1)*(1+(offlineBalancedPower(attacker,special)-75)/300),special,false,true);
   }
   // V122: battle-only conditions, keyed by combatant identity.
   const moveConditions=Object.freeze({fire:"burn",magma:"burn",mythfire:"burn",venom:"poison",electric:"paralysis",mythelectric:"paralysis",ice:"freeze",stone:"armour break",metal:"armour break",reef:"armour break",shadow:"blindness",wind:"confusion",light:"disruption",cosmic:"sleep",smoke:"bleeding",water:"life drain",tide:"life drain",nature:"rooted",mythwater:"life drain",mythearth:"life drain"});
