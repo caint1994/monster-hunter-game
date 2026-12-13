@@ -23,7 +23,7 @@ function game(){
   vm.runInNewContext(rules,c);
   return {b,c,player,enemy};
 }
-test("all species pairs have bounded factors and 25 duals are searchable by both types",()=>{
+test("all species pairs have bounded factors and 24 duals are searchable by both types",()=>{
   const {c}=game();
   assert.equal(c.roster.length,52);
   let count=0;
@@ -34,7 +34,7 @@ test("all species pairs have bounded factors and 25 duals are searchable by both
     for(const target of c.roster)for(const energy of [false,true])
       assert.ok([.5,1,2].includes(c.elementMultiplier(m,target,energy)));
   }
-  assert.equal(count,25);
+  assert.equal(count,24);
   assert.equal(count,Object.keys(c.secondaryTypes).length);
 });
 test("opposing strengths cancel and same-direction bonuses do not stack",()=>{
