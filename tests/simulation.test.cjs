@@ -6,7 +6,8 @@ const run=require("../balance/run.cjs");
 
 test("all permanent species load at every benchmark level",()=>{
   const e=engine();
-  assert.equal(new Set(e.roster.map(m=>m.type)).size,13);
+  // The approved roster has 13 battle types, but Shadow is a secondary type only.
+  assert.equal(new Set(e.roster.map(m=>m.type)).size,12);
   for(const [i,m] of e.roster.entries())for(const level of [1,10,25,50,75,100]){
     const a=e.build(i,level,0);
     assert.equal(a.name,m.name);
