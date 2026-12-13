@@ -8306,7 +8306,10 @@ function startArenaBattle(tutorial = false) {
     const number=rivalNumber||400;
     const stage=rivalStage(number);
     // Modest ladder-only relief retains the existing rising difficulty curve.
-    const hpScale=.92*(number<=25 ? .74+.08*(number-1)/24 : .82+.30*(number-25)/375);
+    // Encounter-specific correction: trainer 277's dual-type lineup creates a
+    // difficulty spike for basic strategies. Keep its species, types and rewards.
+    const encounterRelief=number===277?.80:1;
+    const hpScale=.92*encounterRelief*(number<=25 ? .74+.08*(number-1)/24 : .82+.30*(number-25)/375);
     rivalSquad.forEach((member,i)=>{
       const m=member.monster;
       m.level=stage.level;
