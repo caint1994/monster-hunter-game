@@ -7101,10 +7101,14 @@ function selectBattleMode(mode) {
 
 // Ladder slots rotate through permanent species without changing the advertised element.
 function setLadderSpecies(monster,type,slot){
-  const pool=ordinaryFamilies.filter(f=>getBattleType(f.id)===type);
-  const family=pool[slot%pool.length];
-  monster.familyId=family.id;
-  monster.name=family.forms[Math.floor(slot/pool.length)%family.forms.length].name;
+  const pool=ordinaryFamilies.flatMap(f=>f.forms
+    .filter(form=>battleElements({familyId:f.id,name:form.name}).includes(type))
+    .map(form=>({familyId:f.id,name:form.name})));
+  // Shadow has no primary family; its dual-type species must still be eligible.
+  if(!pool.length)throw Error("No ladder species for battle type: "+type);
+  const selected=pool[((slot%pool.length)+pool.length)%pool.length];
+  monster.familyId=selected.familyId;
+  monster.name=selected.name;
   updateMonsterForm(monster);
 }
 
