@@ -8,11 +8,14 @@ function part(from,to){
   if(i<0||j<0)throw Error("Missing game boundary: "+from+" ... "+to);
   return source.slice(i,j);
 }
+function handler(prefix,name){
+  return "const "+name+"=()=>{"+part(prefix,"\n});").slice(prefix.length)+"};";
+}
 const rules=[
   part("const families = [","if (testMode)"),
   part("const familyBattleTypes","function setupTypeGuide"),
   part("const familyRoles","function createRoleBadge"),
-  part("function monsterPersonality(","function individualityPanel("),
+  part("function roleFormation(","function individualityPanel("),
   part("const elementalMoves =","let scanner ="),
   part("function getFamily(","function getStageName("),
   part("const speciesBaseStats=","function updateMonsterForm("),
@@ -22,8 +25,18 @@ const rules=[
   part("function geneBonus(","function gearFor("),
   part("function elementMultiplier(","function storeActiveSquadState("),
   part("function endPlayerTurn(","function renderBattleItems("),
+  part("function saveActiveRivalState(","function renderRivalRoster("),
+  part("function activateRivalMember(","function elementMultiplier("),
+  part("function storeActiveSquadState(","function renderSquadRoster("),
+  part("function activateSquadMember(","function renderSwitchChoices("),
+  "function formationTeam(selectedSquad){",
+  part("const formation=roleFormation(selectedSquad);\n  const bonusTypes","const lead = squad[0];"),
+  "return squad;}",
+  handler('defendButton.addEventListener("click", () => {',"guardAction"),
+  handler('if(roleMoveButton) roleMoveButton.addEventListener("click",()=>{',"roleAction"),
   // Stop at KO before the XP ledger or any victory hooks run.
-  part("function applyPlayerAttack(","const recipient=currentBattle.player;")+"return finishBattle(true);}",
+  part("function applyPlayerAttack(","const recipient=currentBattle.player;"),
+  part("if (currentBattle.rivalSquad) {\n      saveActiveRivalState();","const xpResults=[];")+"return finishBattle(true);}",
   part("endPlayerTurn(actionMessage, skipCounterattack);","const roleMoveButton="),
   part("function enemyHasInitiative(","const plans="),
   part("const surgeBook=","function renderOverload(")
@@ -34,7 +47,8 @@ function simulate(mode){
   const roster=families.flatMap(f=>f.forms.map(({name})=>({name,familyId:f.id,type:battleTypeNames[getBattleType(f.id)]})));
   if(roster.length!==52||new Set(roster.map(m=>m.name)).size!==52)throw Error("Check roster");
   const noop=()=>{},gearFor=()=>0,prestigeAchievements=()=>[];
-  const updateBattleHealth=noop,updateBattleSignals=noop,storeActiveSquadState=noop;
+  const updateBattleHealth=noop,updateBattleSignals=noop,renderArenaMonster=noop,renderSquadRoster=noop,syncActiveSquadUi=noop;
+  const enemyBattleMonster={},squadSwitchPanel={},battleItemsPanel={};
   const battleActionDelay=0,lockBattleTurn=noop,unlockBattleTurn=noop,pacedBattle=null;
   const battleLog={},setTimeout=fn=>fn();
   let currentBattle,battleFinished,playerIsDefending,shieldCapsuleActive,seed;
@@ -108,6 +122,7 @@ function simulate(mode){
   }
   const profile=m=>({types:battleElements(m).map(t=>battleTypeNames[t]),role:getRole(m),
     stats:getSpeciesBaseStats(m),surge:surgeFor(m).name});
-  return {roster,build,fight,profile};
+  // INSERT_SQUAD_POLICY
+  return {roster,build,fight,profile,squadFight};
 }
-module.exports=mode=>vm.compileFunction('"use strict"; return ('+simulate.toString().replace("// INSERT_GAME_RULES",()=>rules)+")(mode);",["mode"],{filename:"scanborn-combat.js"})(mode);
+module.exports=mode=>vm.compileFunction('"use strict"; return ('+simulate.toString().replace("// INSERT_GAME_RULES",()=>rules).replace("// INSERT_SQUAD_POLICY",()=>require("./squad-policy.cjs").toString())+")(mode);",["mode"],{filename:"scanborn-combat.js"})(mode);

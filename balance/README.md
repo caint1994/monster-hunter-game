@@ -1,3 +1,5 @@
+[Phase 9E squad simulation results](phase9e/README.md)
+
 # Phase 9A and 9B • Solo battle simulator
 
 [Read the baseline and download the six matchup tables](baseline/README.md)
