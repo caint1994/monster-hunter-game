@@ -45,3 +45,30 @@ test("missing or duplicated results fail the check",()=>{
   assert.throws(()=>altered("level-1",rows=>rows.pop()),/level-1/);
   assert.throws(()=>altered("campaign",rows=>rows[0]=rows[1]),/Duplicate/);
 });
+
+test("historical species aliases compare without suppressing balance regressions",()=>{
+  const aliases={Voltbit:"Voltrix",Sparkstrike:"Stormvex",Finbit:"Razorfinn",Pebblit:"Gravolith",Burrowbit:"Terravex"};
+  const renamed=readName=>read(readName).map(row=>Object.fromEntries(Object.entries(row).map(([key,value])=>
+    [key,["player","enemy","lead","second","third"].includes(key)?aliases[value]||value:value])));
+  const result=check(renamed);
+  assert.deepEqual(result.failures,[]);
+  const changed=check(name=>{
+    const rows=renamed(name);
+    if(name==="level-50")for(const row of rows){
+      if(row.player==="Voltrix"){row.playerWins=100;row.enemyWins=0;row.draws=0;}
+      else if(row.enemy==="Voltrix"){row.enemyWins=100;row.playerWins=0;row.draws=0;}
+    }
+    return rows;
+  });
+  assert.ok(changed.failures.some(f=>f.startsWith("Level 50 Voltrix")));
+});
+test("the fixed regression sample contains all 250 historical squads under current names",async()=>{
+  const {default:engine}=await import("../balance/engine.cjs");
+  const {default:squads}=await import("../balance/squads.cjs");
+  const game=engine();
+  const pool=squads.referenceCandidates(fileURLToPath(new URL("../balance/phase9h/teams.csv",import.meta.url)));
+  assert.equal(pool.length,250);
+  const key=names=>names.map(n=>game.legacySpeciesNames[n]||n).join("/");
+  assert.deepEqual(pool.map(({team})=>team.map(i=>game.roster[i].name).join("/")).sort(),
+    read("teams").map(r=>key([r.lead,r.second,r.third])).sort());
+});
