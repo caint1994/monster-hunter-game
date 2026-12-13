@@ -60,13 +60,13 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
     }
     setAttribute(name, value) { this[name] = String(value); }
     removeAttribute(name) { delete this[name]; }
-    append(...children) { this.children.push(...children); }
+    append(...children) { this.children.push(...children); if(this.id==="weatherChoice"&&!this.value&&children[0])this.value=children[0].value; }
     add(option) { this.children.push(option); }
     get options() { return this.children; }
     prepend(...children) { this.children.unshift(...children); }
     insertBefore(child, reference) { this.children.splice(this.children.indexOf(reference), 0, child); }
     appendChild(child) { this.children.push(child); return child; }
-    replaceChildren(...children) { this.children = children; }
+    replaceChildren(...children) { this.children = children; if(this.id==="weatherChoice")this.value=children[0]?.value||""; }
     focus() {}
     querySelector() { return null; }
     querySelectorAll() { return []; }
