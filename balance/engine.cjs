@@ -58,7 +58,7 @@ const rules=[
 
 function simulate(mode){
   // INSERT_GAME_RULES
-  const roster=families.flatMap(f=>f.forms.map(({name})=>({name,familyId:f.id,type:battleTypeNames[getBattleType(f.id)]})));
+  const roster=families.flatMap(f=>f.forms.map(({name})=>({name,familyId:f.id,type:battleTypeNames[getBattleType(f.id)],types:battleElements({name,familyId:f.id}).map(t=>battleTypeNames[t])})));
   if(roster.length!==52||new Set(roster.map(m=>m.name)).size!==52)throw Error("Check roster");
   const noop=()=>{},gearFor=()=>0,prestigeAchievements=()=>[];
   const updateBattleHealth=noop,updateBattleSignals=noop,renderArenaMonster=noop,renderSquadRoster=noop,syncActiveSquadUi=noop;
