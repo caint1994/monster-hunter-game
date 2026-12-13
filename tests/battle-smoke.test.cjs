@@ -963,7 +963,7 @@ test("scan loot must be claimed once and repeat scans cannot re-roll or farm it"
   assert.deepEqual(JSON.parse(app.storage.get("monsterRewardBarcodes")),
     ["9900000000097"]);
   await scanFixture(app, "9900000000097");
-  assert.match(app.el("status").textContent, /already scanned this barcode today/);
+  assert.match(app.el("status").textContent, /barcode already used today/);
   simulatePreviousScanDay(app);
   await scanFixture(app, "9900000000097");
   assert.equal(app.el("monsterPanel").children[0].textContent, "BARCODE ALREADY CLAIMED");
@@ -979,7 +979,7 @@ test("owned monster earns scan XP at most once per UTC day, including across rel
   const reopened = createGame(app.storage.get("monsterCollection"));
   reopened.storage.set(dailyScanKey, app.storage.get(dailyScanKey));
   await scanFixture(reopened, barcode);
-  assert.match(reopened.el("status").textContent, /already scanned this barcode today/);
+  assert.match(reopened.el("status").textContent, /barcode already used today/);
   assert.equal(JSON.parse(reopened.storage.get("monsterCollection"))[0].xp, firstXP);
 
   simulatePreviousScanDay(reopened);
@@ -992,7 +992,7 @@ test("camera and photo scans share the daily limit across normalized barcode for
   await scanPhotoFixture(app, "036000291452", "UPC_A");
   assert.equal(app.el("barcodeNumber").textContent, "0036000291452");
   await scanFixture(app, "0036000291452");
-  assert.match(app.el("status").textContent, /already scanned this barcode today/);
+  assert.match(app.el("status").textContent, /barcode already used today/);
   assert.deepEqual(JSON.parse(app.storage.get(dailyScanKey)).codes, ["0036000291452"]);
   await scanFixture(app, "9900000000011");
   assert.equal(app.el("monsterPanel").children[0].textContent, "SCANBORN DISCOVERED");
@@ -1431,7 +1431,7 @@ test("standalone families display current combat types without altering saved fa
 });
 
 test("Cosmic Bestiary lists independent species without evolution stages", () => {
-  const fighter={...monster,familyId:"cosmic",level:30};
+  const fighter={...monster,familyId:"cosmic",name:"Nebuloom",level:30};
   const app=createGame(JSON.stringify([fighter]));
   app.browserWindow.showSection("bestiarySection");
   const cards=bestiaryCards(app);
@@ -1691,14 +1691,14 @@ test("squad builder accepts up to three monsters and previews Elemental Balance"
   assert.equal(cards[3].children.find(x=>x.textContent==="SELECT SCANBORN").disabled,true);
   await app.el("startBattleButton").click();
   assert.equal(app.el("squadRoster").children.length,3);
-  assert.equal(app.el("playerHealthText").textContent, "51 / 51 HP");
+  assert.equal(app.el("playerHealthText").textContent, "69 / 69 HP");
 });
 
 test("single-monster battles use species HP and start Signal", async () => {
   const app=createGame();
   await startGame(app);
   assert.equal(app.el("squadRoster").children.length,1);
-  assert.equal(app.el("playerHealthText").textContent,"46 / 46 HP");
+  assert.equal(app.el("playerHealthText").textContent,"64 / 64 HP");
   assert.equal(app.el("playerSignalText").textContent,"20 / 100");
   assert.equal(app.el("squadSwitchButton").disabled,true);
 });
