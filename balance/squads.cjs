@@ -37,6 +37,34 @@ function candidates(pick){
   }
   return teams;
 }
+// Regression replays the fixed historical candidate pool, not a newly drawn
+// pool whose eligibility may have changed with a species' elemental identity.
+// Keep the original sample strata, but resolve every name to its current identity.
+function referenceCandidates(file){
+  const [header,...lines]=fs.readFileSync(file,"utf8").trim().split(/\r?\n/);
+  const fields=header.split(",");
+  const at=key=>fields.indexOf(key);
+  for(const key of ["group","lead","second","third"])if(at(key)<0)throw Error("Missing reference field "+key);
+  const seen=new Set(),groups=new Map();
+  const result=lines.map(line=>{
+    const cells=line.split(","),group=cells[at("group")];
+    const team=["lead","second","third"].map(key=>{
+      const name=cells[at(key)];
+      const canonical=game.legacySpeciesNames[name]||name;
+      return roster.findIndex(m=>m.name===canonical);
+    });
+    const key=team.slice().sort((a,b)=>a-b).join(",");
+    if(team.some(i=>i<0)||new Set(team).size!==3||seen.has(key)||
+       team.filter(i=>roster[i].familyId.startsWith("myth")).length>1)
+      throw Error("Invalid reference squad: "+line);
+    seen.add(key);groups.set(group,(groups.get(group)||0)+1);
+    return {group,team};
+  });
+  if(result.length!==250||groups.size!==5||["versatile","attackers","tanks","control","mixed"].some(g=>groups.get(g)!==50))
+    throw Error("Incomplete reference squad sample");
+  return result;
+}
+
 const builds=Array.from({length:100},(_,t)=>roster.map((_,i)=>game.build(i,50,t)));
 const fresh=Array.from({length:100},(_,t)=>roster.map((_,i)=>game.build(i,50,100+t)));
 function row(id){
@@ -78,7 +106,8 @@ function run(job){
     });
   }
   const pick=generator(9487),rivals=Array.from({length:100},()=>draw(pick));
-  return candidates(generator(9601)).slice(job*50,job*50+50).map(({group,team})=>{
+  const pool=process.env.BALANCE_REFERENCE_TEAMS?referenceCandidates(process.env.BALANCE_REFERENCE_TEAMS):candidates(generator(9601));
+  return pool.slice(job*50,job*50+50).map(({group,team})=>{
     const [lead,second,third]=team.map(i=>roster[i].name);
     const record=row({group,lead,second,third});
     rivals.forEach((b,i)=>pair(team,b,i,"competitive",record,true));
@@ -118,4 +147,4 @@ if(require.main===module){
   if(isMainThread)main().catch(e=>{console.error(e);process.exitCode=1;});
   else parentPort.postMessage(run(workerData));
 }
-module.exports={draw,generator,candidates,styles,pair,row};
+module.exports={draw,generator,candidates,referenceCandidates,styles,pair,row};
