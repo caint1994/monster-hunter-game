@@ -325,6 +325,12 @@ document.addEventListener("DOMContentLoaded", async () => {
             const result=await accountBossRequest(action,move,attempt);
             if(action==="move" && result?.attempt?.turns>attempt?.turns && bossClubMember){
               const own=document.getElementById("clubBossHunterArtwork"),foe=document.getElementById("clubBossArtwork");
+              window.scanbornPixels?.play(own,move==="guard"?"guard":"physical");
+              if(move!=="guard")window.scanbornPixels?.play(foe,"damage",340);
+              if(result.attempt.health<attempt.health){
+                window.scanbornPixels?.play(foe,"physical",790);
+                window.scanbornPixels?.play(own,"damage",1130);
+              }
               window.scanbornMoves?.play(move==="guard"?own:foe,own,move,"fire");
               if(result.attempt.health<attempt.health)
                 setTimeout(()=>window.scanbornMoves?.play(own,foe,result.attempt.turns%3?"Attack":"Heavy Attack","water"),790);
@@ -3698,6 +3704,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     art.classList.add("battle-artwork");
     art.dataset.battleSide = side;
     art.dataset.pose = "left";
+    globalThis.window?.scanbornPixels?.mount(art,monster.name);
     return art;
   }
 
@@ -7301,6 +7308,12 @@ function battleEffect(side, amount, kind = "hit", typed=false, move="", critical
   const title=move||(kind==="guard"?"Guard":kind==="heal"?"Heal":"");
   const from=kind==="hit"?(side==="enemy"?"player":"enemy"):side;
   const animated=title&&moveVisual(side,title,from);
+  const pixels=globalThis.window?.scanbornPixels;
+  if(kind==="hit"){
+    pixels?.play(attacker,typed?"elemental":"physical");
+    if(amount>0)pixels?.play(container,"damage",animated?340:0);
+  }else if(kind==="guard")pixels?.play(container,"guard");
+  else if(kind==="hurt")pixels?.play(container,"damage");
   if(animated&&number.style){
     number.style.animationDelay="340ms";
     number.style.animationFillMode="both";
@@ -7470,9 +7483,8 @@ function mountCreatureAnimation(container,monster,art){
   playCreatureState(container,"idle");
 }
 function playCreatureState(container,state){
-  // Artwork reset: creature poses are intentionally static until the new art
-  // direction and animation rig are approved.
-  return;
+  const result=state==="victory"||state==="defeat";
+  globalThis.window?.scanbornPixels?.play(container,state,result?650:0);
 }
 
 function pauseCreatureAnimations(){
