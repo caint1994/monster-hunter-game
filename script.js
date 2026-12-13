@@ -1142,6 +1142,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     const roll=discoveryHash(m.barcode+"|passive|"+m.familyId+"|"+m.name)%100;
     return options[roll<45?0:roll<90?1:2];
   }
+  function activePassive(m,b){
+    const meter=b?.overload;
+    return meter?.target===m&&meter?.until>b?.turn?null:monsterPassive(m);
+  }
   function passiveLabel(m){
     const p=monsterPassive(m);
     return p?(p.hidden?"★ Hidden · ":"")+p.name:"";
@@ -1153,7 +1157,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   function soloFactor(m,key,battle){
     const nature=monsterPersonality(m);
     let factor=nature?.up===key?1.1:nature?.down===key ? 0.9 : 1;
-    const passive=monsterPassive(m);
+    const passive=activePassive(m,battle);
     if(passive?.stat!==key)return factor;
     const side=battle?.player===m?"player":"enemy";
     const hp=battle?.[side+"HP"],max=battle?.[side+"MaxHP"];
@@ -1164,12 +1168,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   function soloDamageFactor(a,d,typed,elemental,b){
     let scale=soloFactor(a,typed?"specialAttack":"attack",b)/soloFactor(d,typed?"specialDefence":"defence",b);
     const side=b.player===a?"player":"enemy";
-    if(elemental&&monsterPassive(a)?.id==="blaze"&&b[side+"HP"]<b[side+"MaxHP"]*.3)scale*=1.3;
-    if(!typed&&monsterPassive(d)?.id==="fortress")scale*=.85;
+    if(elemental&&activePassive(a,b)?.id==="blaze"&&b[side+"HP"]<b[side+"MaxHP"]*.3)scale*=1.3;
+    if(!typed&&activePassive(d,b)?.id==="fortress")scale*=.85;
     return scale;
   }
   function surviveHit(b,side,damage){
-    const m=b[side],p=monsterPassive(m),hp=b[side+"HP"];
+    const m=b[side],p=activePassive(m,b),hp=b[side+"HP"];
     if(!["phoenix","sturdy"].includes(p?.id)||hp<=1||hp!==b[side+"MaxHP"]||damage<hp||b.savedByPassive?.has(m))
       return {damage,note:""};
     b.savedByPassive??=new Set();
@@ -1177,12 +1181,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     return {damage:hp-1,note:" "+p.name+" saved "+m.name+" at 1 HP!"};
   }
   function knockoutBonus(m){
-    if(monsterPassive(m)?.id!=="hunt"||!shiftStage(m,"attack",1))return "";
+    if(activePassive(m,currentBattle)?.id!=="hunt"||!shiftStage(m,"attack",1))return "";
     return " Fierce Instinct raised "+m.name+"’s attack!";
   }
   function entryPassive(b,side){
     const m=b[side];
-    if(monsterPassive(m)?.id!=="chill"||b.entered?.has(m))return;
+    if(activePassive(m,b)?.id!=="chill"||b.entered?.has(m))return;
     b.entered??=new Set();
     b.entered.add(m);
     shiftStage(b[side==="player"?"enemy":"player"],"speed",-1);
@@ -1207,6 +1211,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       box.append(other);
     }
     if(m.rarity!=="Mythical")add("p","Genetic potential · "+potentialSummary(m)+" across six stats. Potential ranges from +3% to +8%. Every two training points raise that stat’s minimum by one. Practise for free or use crystals.");
+    add("strong","Signature Surge · "+surgeFor(m).name);
+    add("p",surgeDescription(m));
     return box;
   }
   function createTypeIdentity(monsterOrFamily) {
@@ -1276,7 +1282,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (b[side+"HP"] > before && typeof battleEffect === "function") battleEffect(side,b[side+"HP"]-before,"heal");
       return " Life drain restores "+(b[side+"HP"]-before)+" HP.";
     }
-    const passive=monsterPassive(b[other]);
+    const passive=activePassive(b[other],b);
     if((passive?.id==="cold"&&kind==="freeze")||(passive?.id==="clear"&&["sleep","confusion"].includes(kind)))
       return " "+passive.name+" blocked "+kind+"!";
     b.conditions??=new Map();
@@ -7219,6 +7225,7 @@ function updateBattleSignals() {
   const active = !battleFinished && pacedBattle !== currentBattle &&
     currentBattle.playerHP > 0 && currentBattle.enemyHP > 0;
   renderField(currentBattle,active);
+  renderOverload(currentBattle,active);
   const roleControl=document.getElementById("roleMoveButton");
   if(roleControl){roleControl.disabled=!active||currentBattle.playerSignal<40;roleControl.textContent=({tank:"FORTIFY",attacker:"POWER STRIKE",support:"TEAM HEAL",disruptor:"SIGNAL JAM"})[getRole(currentBattle.player)]+" • 40 SIGNAL";}
   const player=currentBattle.player;
@@ -7247,9 +7254,9 @@ function updateBattleSignals() {
     const panel=document.getElementById("passiveInfo");
     if(panel){
       const describeTrait=m=>{
-        const p=monsterPassive(m),nature=monsterPersonality(m);
+        const p=activePassive(m,currentBattle),nature=monsterPersonality(m);
         return m.name+" · "+(nature?nature.name+" · "+nature.description+" ":"")+
-          (p?passiveLabel(m)+" — "+p.description:"");
+          (p?passiveLabel(m)+" — "+p.description:"Passive disrupted");
       };
       panel.textContent=describeTrait(player)+"\nHeld · "+gearText(expansion.equipped[player.barcode])+"\n"+describeTrait(currentBattle.enemy);
     }
@@ -7585,6 +7592,7 @@ function finishBattle(won, message) {
   squadSwitchButton.disabled = true;
   battleControls.style.display = "none";
   document.getElementById("turnTactics").hidden=true;
+  document.getElementById("overloadPanel").hidden=true;
   document.getElementById("fieldMenu").hidden=true;
   document.getElementById("fieldStatus").hidden=true;
 
@@ -7815,6 +7823,7 @@ function enemyAttack(previousAction = "") {
   let action;
   let damage;
   let breakingGuard = false;
+  let jamHit=false;
   let enemyCore=null;
   let secondaryMove=false;
   let specialMotion=false;
@@ -7850,10 +7859,10 @@ function enemyAttack(previousAction = "") {
     action = enemy.name + " uses RIFT BREAKER against your guard for ";
   } else if (roleReady && role==="disruptor" && currentBattle.playerSignal>=55 && !playerIsDefending) {
     currentBattle.enemySignal-=40;
-    currentBattle.playerSignal=Math.max(0,currentBattle.playerSignal-35);
+    jamHit=true;
     currentBattle.lastEnemyRoleTurn=currentBattle.turn;
     damage=getMoveDamage(enemy,player,0.85);
-    action=jamSpecial(player)+" "+enemy.name+" uses SIGNAL JAM (drains 35 Signal) for ";
+    action=enemy.name+" uses SIGNAL JAM (drains 35 Signal) for ";
   } else if (roleReady && role==="attacker" && !playerIsDefending && (advancedAI ? (projected(powerStrikeDamage(enemy,player)) >= currentBattle.playerHP || (projected(powerStrikeDamage(enemy,player)) > projected(normalDamage)*1.15 && (!canUseElemental || projected(powerStrikeDamage(enemy,player)) >= projected(elementalDamage)+effectValue))) : (elementalDamage<=normalDamage*1.15 || currentBattle.playerHP<=normalDamage*1.5))) {
     currentBattle.enemySignal-=40;
     currentBattle.lastEnemyRoleTurn=currentBattle.turn;
@@ -7891,6 +7900,17 @@ function enemyAttack(previousAction = "") {
     damage=hit.damage;
   }
 
+  if(currentBattle.overload?.firewall){
+    currentBattle.overload.firewall=false;
+    battleLog.textContent="TURN "+currentBattle.turn+": "+previousAction+" Firewall blocked "+enemy.name+"’s attack!";
+    battleEffect("player",null,"guard");
+    updateBattleSignals();
+    return;
+  }
+  if(jamHit){
+    currentBattle.playerSignal=Math.max(0,currentBattle.playerSignal-35);
+    action=jamSpecial(player)+" "+action;
+  }
   // Modest rival pressure makes battles threatening, but a single action
   // still cannot take more than about a third of max player HP.
   damage = Math.min(
@@ -7899,6 +7919,7 @@ function enemyAttack(previousAction = "") {
   );
   if (currentBattle.tutorial) damage = Math.max(1, Math.floor(damage * 0.85));
 
+  const guarded=playerIsDefending;
   if (playerIsDefending) {
     const factor = shieldCapsuleActive
       ? (breakingGuard ? 0.55 : 0.25)
@@ -7913,6 +7934,7 @@ function enemyAttack(previousAction = "") {
   }
   const survival=surviveHit(currentBattle,"player",damage);
   const actual = Math.min(currentBattle.playerHP,survival.damage);
+  if(actual>0)chargeOverload(currentBattle,8+(guarded?12:0));
   action+=actual+" damage!"+survival.note;
   currentBattle.playerHP = Math.max(0, currentBattle.playerHP - actual);
   battleEffect("player", actual, "hit", secondaryMove || specialMotion);
@@ -8015,6 +8037,7 @@ function startArenaBattle(tutorial = false) {
   battleResultArtwork.replaceChildren();
   battleControls.style.display = "grid";
   document.getElementById("turnTactics").open=false;
+  document.getElementById("overloadPanel").open=false;
   document.getElementById("fieldMenu").open=false;
   battleFinished = false;
   const startingTurnStatus=document.getElementById("battleTurnStatus");
@@ -8159,6 +8182,7 @@ function startArenaBattle(tutorial = false) {
     rivalNumber,
     rivalLadder,
     player: lead.monster,
+    overload:{charge:0,used:null},
     xpLedger:new Map(),
     masteryParticipants:new Set([lead.monster.barcode]),
     enemy,
@@ -8199,11 +8223,17 @@ function startArenaBattle(tutorial = false) {
 
 function applyPlayerAttack(damage, action, skipCounterattack = false,
                            bonus = "", charge = 0, breaker = false, secondaryMove = false,
-                           motionStyle = secondaryMove || breaker ? "special" : "attack") {
+                           motionStyle = secondaryMove || breaker ? "special" : "attack",
+                           advantage=false,surgeEffect=null) {
   if (!currentBattle || battleFinished ||
       currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
 
   let blockedMessage = "";
+  if(currentBattle.overload?.amplify){
+    currentBattle.overload.amplify=false;
+    damage=Math.round(damage*1.5);
+    bonus="Amplified! "+bonus;
+  }
   let effective = Math.max(1, Math.floor(damage));
   if (currentBattle.enemyGuard) {
     effective = Math.max(1, Math.ceil(effective * (breaker ? 0.8 : 0.5)));
@@ -8216,6 +8246,8 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
   const survival=surviveHit(currentBattle,"enemy",effective);
   const actualDamage = Math.min(currentBattle.enemyHP, survival.damage);
   currentBattle.enemyHP = Math.max(0, currentBattle.enemyHP - actualDamage);
+  if(actualDamage>0)chargeOverload(currentBattle,10+(advantage?5:0)+(currentBattle.enemyHP===0?15:0));
+  if(surgeEffect)bonus=applySurgeEffect(currentBattle,surgeEffect,actualDamage);
   const activeRival = currentBattle.rivalSquad &&
     currentBattle.rivalSquad[currentBattle.activeRivalIndex];
   let bossAnnouncement = "";
@@ -8454,7 +8486,7 @@ function useCoreMove(key){
     const multiplier=elementMultiplier(player,enemy,!!move.energy);
     const note=move.pierce?"Piercing attack!":multiplier>1?"Elemental advantage!":multiplier<1?"Element resisted!":"";
     applyPlayerAttack(hit.damage,"uses "+name,false,(hit.critical?"Critical hit! ":"")+note,
-      move.gain||0,!!move.pierce,!!move.effect,move.pierce||move.energy?"special":"attack");
+      move.gain||0,!!move.pierce,!!move.effect,move.pierce||move.energy?"special":"attack",!move.pierce&&multiplier>1);
   },key);
 }
 const plans={
@@ -8464,6 +8496,170 @@ const plans={
 function atStageLimit([side,key,delta]){
   return currentBattle.stages?.get(currentBattle[side])?.[key]===3*delta;
 }
+// Overload belongs to the squad and lasts for this battle only.
+// A surge uses the species name, never a nickname or level bracket.
+const surgeBook=Object.freeze({
+  Emberfang:["Cinderheart Rush","attack",2.1],
+  Blazetail:["Midnight Howl","speed",2.2],
+  Infernodrake:["Obsidian Eruption","pierce",2.4],
+  Tideclaw:["Tidal Vice","drain",1.9],
+  Riptalon:["Cyclone Dive","break",2.1],
+  Abyssalord:["Trench Eclipse","siphon",2.2],
+  Voltbit:["Static Spring","speed",1.9],
+  Sparkstrike:["Skyline Blitz","pierce",2.2],
+  Thundermaw:["Crown of Lightning","attack",2.3],
+  Mossback:["Briar Pounce","drain",2],
+  Thornhorn:["Faultline Charge","break",2.3],
+  Elderbloom:["Daybreak Canopy","heal",1.8],
+  Burrowbit:["Hollow Ambush","slow",2.2],
+  Cragclaw:["Ravine Rend","break",2.2],
+  Tremormaw:["Continental Rupture","pierce",2.5],
+  Frosthorn:["Hoarfrost Stampede","guard",2],
+  Glacierfang:["Whiteout Hunt","slow",2.3],
+  Frosttitan:["Polar Citadel","guard",2.2],
+  Pebblit:["Shale Barrage","defence",2],
+  Cragroller:["Avalanche Wheel","speed",2.3],
+  Monolithorn:["Bedrock Bastion","guard",2.1],
+  Zephylet:["Slipstream Spiral","speed",2],
+  Gustrel:["Gale Talons","pierce",2.3],
+  Tempestalon:["Thunderhead Dive","siphon",2.1],
+  Glimoth:["Dawn Dust","heal",1.7],
+  Prismwing:["Mirage Cascade","slow",1.9],
+  Sunweaver:["Solar Thread","drain",2.1],
+  Rivetick:["Magnetic Clamp","siphon",1.9],
+  Gearmantis:["Flywheel Slash","pierce",2.35],
+  Steelarchon:["Iron Dominion","defence",2.35],
+  Nibblisk:["Venom Dart","slow",2],
+  Venomcoil:["Viper Spiral","drain",2.2],
+  Scorpionyx:["Blackthorn Sting","break",2.4],
+  Orblet:["Gravity Ripple","slow",2.1],
+  Nebuloom:["Dream Current","heal",1.9],
+  Astralume:["Constellation Fall","siphon",2.3],
+  Cindercub:["Coalheart Roar","attack",2],
+  Lavabastion:["Caldera Wall","guard",2.15],
+  Volcanox:["Magma Fault","break",2.35],
+  Sootling:["Ghost Lantern","drain",1.8],
+  Ashveil:["Veil of Silence","siphon",2],
+  Smokewraith:["Phantom Requiem","slow",2.4],
+  Finbit:["Wake Cutter","speed",2.1],
+  Coralblade:["Reef Lancer","pierce",2.25],
+  Reefrazor:["Sawtooth Surge","attack",2.2],
+  Bubblefin:["Foam Fortress","defence",1.9],
+  Pearlfin:["Moonpool Pulse","heal",1.85],
+  Tidalume:["Beacon of the Deep","drain",2.25],
+  Lavathan:["Ashen Resurrection","drain",2.4],
+  Krakenor:["Abyssal Undertow","siphon",2.45],
+  Oaklord:["Ancient Sanctuary","heal",2.1],
+  Thundoraptor:["Stormfront Rush","speed",2.5]
+});
+const surgeEffects={
+  attack:"Raise both attacks one stage",speed:"Raise Speed one stage",
+  defence:"Raise both defences one stage",break:"Lower both enemy defences one stage",
+  slow:"Lower enemy Speed one stage",pierce:"Pierce most of Guard",
+  drain:"Heal 35% of damage dealt",heal:"Restore 20% of maximum HP",
+  guard:"Guard the next hit",siphon:"Steal up to 25 Signal"
+};
+function surgeFor(m){
+  const [name,effect,power]=surgeBook[m.name]||["Signal Burst","attack",2];
+  const energy=["heal","slow","drain","siphon","defence"].includes(effect);
+  return {name,effect,power,energy};
+}
+function surgeDescription(m){
+  const move=surgeFor(m);
+  return battleTypeNames[moveElement(m,move.energy)]+(move.energy?" energy":" physical")+
+    " ×"+move.power+" · "+surgeEffects[move.effect];
+}
+function chargeOverload(b,amount){
+  if(!b.overload||b.overload.used)return;
+  b.overload.charge=Math.min(100,b.overload.charge+amount);
+}
+function rebootNeeded(b){
+  return !!combatCondition(b.player)||Object.values(b.stages?.get(b.player)||{}).some(n=>n<0);
+}
+function overloadAvailable(b,key){
+  if(!b?.overload||b.overload.charge!==100||b.overload.used||b.playerHP<=0||b.enemyHP<=0)return false;
+  switch(key){
+    case "heal":return b.playerHP<b.playerMaxHP;
+    case "reboot":return rebootNeeded(b);
+    case "disrupt":return !!monsterPassive(b.enemy);
+    case "amplify":case "firewall":case "surge":return true;
+    default:return false;
+  }
+}
+function overloadHeal(b,points){
+  const amount=Math.min(b.playerMaxHP-b.playerHP,Math.ceil(points));
+  b.playerHP+=amount;
+  if(amount>0)battleEffect("player",amount,"heal");
+  return "Restored "+amount+" HP.";
+}
+function applySurgeEffect(b,effect,dealt){
+  if(effect==="drain"||effect==="heal")return overloadHeal(b,effect==="drain"?dealt*.35:b.playerMaxHP*.2);
+  if(effect==="pierce")return "";
+  if(effect==="guard"){playerIsDefending=true;return "Guard ready.";}
+  if(effect==="siphon"){
+    const n=Math.min(b.enemySignal,25,100-b.playerSignal);
+    b.enemySignal-=n;gainSignal("player",n);
+    return "Stole "+n+" Signal.";
+  }
+  const debuff=effect==="break"||effect==="slow";
+  if(debuff&&!b.enemyHP)return "";
+  const stat=effect==="slow"?"speed":effect==="break"?"defence":effect;
+  if(!shiftStage(debuff?b.enemy:b.player,stat,debuff?-1:1))return "Stage limit reached.";
+  return (debuff?b.enemy.name:b.player.name)+"’s "+stat+(debuff?" fell!":" rose!");
+}
+function spendOverload(b,key){
+  if(!overloadAvailable(b,key))return;
+  const meter=b.overload;
+  meter.used=key;
+  meter.charge=0;
+  if(key==="surge"){
+    const move=surgeFor(b.player);
+    const damage=getMoveDamage(b.player,b.enemy,move.power,move.energy,false,true);
+    applyPlayerAttack(damage,"unleashes "+move.name,false,"",0,move.effect==="pierce",false,"special",false,move.effect);
+    return;
+  }
+  let message="";
+  if(key==="amplify"){meter.amplify=true;message="Amplify · Next hit deals 50% extra damage.";}
+  if(key==="firewall"){meter.firewall=true;message="Firewall · Next incoming hit blocked.";}
+  if(key==="heal")message="Reconstruct · "+overloadHeal(b,b.playerMaxHP*.4);
+  if(key==="reboot"){
+    b.conditions?.delete(b.player);
+    const stats=b.stages?.get(b.player)||{};
+    for(const stat of Object.keys(stats))if(stats[stat]<0)stats[stat]=0;
+    message="Reboot · Conditions and negative stages cleared.";
+  }
+  if(key==="disrupt"){
+    meter.target=b.enemy;meter.until=b.turn+3;
+    message="Disrupt · "+b.enemy.name+" loses its passive for three turns.";
+  }
+  battleLog.textContent=message+" Choose your action.";
+  updateBattleSignals();
+}
+function renderOverload(b,active){
+  const box=document.getElementById("overloadPanel");
+  if(!box||!b.overload)return;
+  const meter=b.overload;
+  box.hidden=battleFinished;
+  box.classList.toggle("ready",meter.charge===100);
+  const status=meter.amplify?"Amplify ready":meter.firewall?"Firewall ready":
+    meter.until>b.turn?meter.target.name+" disrupted · "+(meter.until-b.turn):
+    meter.used?"Used":meter.charge===100?"Ready":meter.charge+" / 100";
+  document.getElementById("overloadValue").textContent=status;
+  document.getElementById("overloadBar").value=meter.charge;
+  document.getElementById("surgeName").textContent=surgeFor(b.player).name;
+  document.getElementById("surgeDescription").textContent=surgeDescription(b.player);
+  for(const button of box.querySelectorAll("[data-overload]")){
+    button.disabled=!active||!overloadAvailable(b,button.dataset.overload);
+  }
+}
+document.getElementById("overloadPanel")?.addEventListener("click",event=>{
+  const key=event.target.closest("[data-overload]")?.dataset.overload;
+  const b=currentBattle;
+  if(!key||battleFinished||pacedBattle===b||!overloadAvailable(b,key))return;
+  event.currentTarget.open=false;
+  if(key==="surge"&&!playerConditionAllowsAction(!surgeFor(b.player).energy))return;
+  spendOverload(b,key);
+});
 function renderField(b,active){
   const panel=document.getElementById("fieldMenu");
   const status=document.getElementById("fieldStatus");

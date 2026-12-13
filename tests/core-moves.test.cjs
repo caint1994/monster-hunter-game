@@ -10,15 +10,18 @@ function part(start,end){
 // Run production turn resolution with fixed base damage and synchronous timers.
 const combat=[
   part("function monsterPersonality(","function createTypeIdentity("),
+  part("const surgeBook=","function renderOverload("),
+  part("const families = [","if (testMode)"),
+  "globalThis.roster=families.flatMap(f=>f.forms.map(m=>m.name));",
   part("function gainSignal(","\n}"),"}",
   part("function endPlayerTurn(","function renderBattleItems("),
   part("function applyPlayerAttack(","const roleMoveButton="),
   part("function stageFactor(","function effectLabel("),
   part("function enemyHasInitiative(","const plans=")
 ].join("\n");
-function turn(move,roll,fast=false,enemySignal=0,playerSignal=60){
+function fixture(roll=.5,fast=false,enemySignal=0,playerSignal=60){
   const b={player:{name:"A",speed:2},enemy:{name:"B",speed:fast?3:1},
-    turn:1,playerSignal,enemySignal,playerHP:100,enemyHP:100,playerMaxHP:100,enemyMaxHP:100};
+    turn:1,overload:{charge:0,used:null},playerSignal,enemySignal,playerHP:100,enemyHP:100,playerMaxHP:100,enemyMaxHP:100};
   const noop=()=>{};
   const ctx={gearFor:()=>0,currentBattle:b,battleLog:{},battleFinished:false,pacedBattle:null,
     playerIsDefending:false,shieldCapsuleActive:false,battleActionDelay:0,
@@ -31,6 +34,10 @@ function turn(move,roll,fast=false,enemySignal=0,playerSignal=60){
     lockBattleTurn:noop,unlockBattleTurn:noop,battleEffect:noop,
     updateBattleSignals:noop,updateBattleHealth:noop};
   vm.runInNewContext(combat,ctx);
+  return ctx;
+}
+function turn(move,roll,fast,enemySignal,playerSignal){
+  const ctx=fixture(roll,fast,enemySignal,playerSignal),b=ctx.currentBattle;
   ctx.useCoreMove(move);
   assert.equal(b.turn,2);
   return {...b,log:ctx.battleLog.textContent};
@@ -69,3 +76,64 @@ for(const [key,hp,signal,priority] of [
     }
   });
 }
+test("Overload charges on hits, caps and cannot be reused after switching",()=>{
+  assert.equal(turn("physical",.5).overload.charge,18);
+  assert.equal(turn("slam",.9).overload.charge,8);
+  const c=fixture(),b=c.currentBattle;
+  c.chargeOverload(b,120);
+  c.spendOverload(b,"heal");
+  assert.equal(b.overload.charge,100);
+  b.playerHP=80;
+  c.spendOverload(b,"heal");
+  assert.equal(b.playerHP,100);
+  b.player={name:"B"};
+  c.chargeOverload(b,100);
+  c.spendOverload(b,"firewall");
+  assert.equal(b.overload.used,"heal");
+  assert.equal(b.overload.charge,0);
+  assert.equal(b.turn,1);
+});
+test("all 52 species have distinct Surges that consume one turn",()=>{
+  const names=new Set();
+  for(const name of fixture().roster){
+    const c=fixture(),b=c.currentBattle;
+    b.player.name=name;
+    names.add(c.surgeFor(b.player).name);
+    c.chargeOverload(b,100);
+    c.spendOverload(b,"surge");
+    c.spendOverload(b,"surge");
+    assert.equal(b.turn,2,name);
+    assert.equal(b.enemyHP,80,name);
+  }
+  assert.equal(names.size,52);
+  assert.ok(!names.has("Signal Burst"));
+});
+test("Reboot preserves positive stages and Disrupt expires after three turns",()=>{
+  const c=fixture(),b=c.currentBattle;
+  b.stages=new Map([[b.player,{attack:1,speed:-2}]]);
+  b.conditions=new Map([[b.player,"burn"]]);
+  c.chargeOverload(b,100);
+  c.spendOverload(b,"reboot");
+  assert.deepEqual(b.stages.get(b.player),{attack:1,speed:0});
+  assert.equal(b.conditions.size,0);
+  const d=fixture(),a=d.currentBattle;
+  d.monsterPassive=()=>({id:"hunt"});
+  d.chargeOverload(a,100);
+  d.spendOverload(a,"disrupt");
+  for(;a.turn<=3;a.turn++)assert.ok(!d.activePassive(a.enemy,a));
+  assert.equal(d.activePassive(a.enemy,a).id,"hunt");
+});
+test("misses preserve Amplify and Firewall until the next hit",()=>{
+  for(const key of ["amplify","firewall"]){
+    const c=fixture(.99,false,35),b=c.currentBattle;
+    c.chargeOverload(b,100);
+    c.spendOverload(b,key);
+    c.useCoreMove("slam");
+    assert.ok(b.overload[key]);
+    b.enemySignal=0;
+    c.useCoreMove("physical");
+    assert.ok(!b.overload[key]);
+    assert.equal(b.enemyHP,key==="amplify"?85:90);
+    assert.equal(b.playerHP,key==="firewall"?100:89);
+  }
+});

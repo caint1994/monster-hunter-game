@@ -2389,3 +2389,20 @@ html {
 #fieldMenu button:disabled{opacity:.5}
 #fieldMenu p{padding:4px 12px 8px;line-height:1.45;margin:0}
 #battleArena #battleMatchup,.battle-type-badge{white-space:normal;overflow-wrap:anywhere;line-height:1.4}
+
+#overloadPanel{margin:8px auto;max-width:520px;border-radius:12px;border:1px solid #62539a;background:#211e43;color:#e9e6ff}
+#overloadPanel summary{display:grid;grid-template-columns:1fr auto;align-items:center;gap:5px;cursor:pointer;text-align:left;padding:11px 13px;min-height:44px;font-size:14px;font-weight:700}
+#overloadPanel summary span:first-child::after{content:" ▾"}
+#overloadPanel[open] summary span:first-child::after{content:" ▴"}
+#overloadValue{color:#c9c2ff;text-align:right;font-size:12px}
+#overloadBar{grid-column:1/-1;width:100%;height:9px;accent-color:#b19bff}
+#overloadPanel.ready{border-color:#ffd979;box-shadow:0 0 12px #ffbe4029}
+#overloadPanel.ready summary,#overloadPanel.ready #overloadValue{color:#ffdf86}
+#overloadPanel.ready progress{accent-color:#ffd979}
+#overloadPanel div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:0 10px}
+#overloadPanel button{background:#413877;color:#e5e0ff;white-space:normal;margin:0;padding:8px 4px;font-size:12px;min-height:60px;width:100%;border:1px solid #8274c4;border-radius:9px}
+#overloadPanel button strong{display:block;font-size:14px;color:white;margin-bottom:3px}
+#overloadPanel button[data-overload="surge"]{background:#634125;border-color:#e4ac61}
+#overloadPanel button:disabled{opacity:.64}
+#overloadPanel p{padding:0 12px;font-size:13px;line-height:1.4;margin:5px 0 10px}
+#overloadPanel #surgeDescription{color:#ffdd9c;margin-top:10px}
