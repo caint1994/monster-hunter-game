@@ -1,0 +1,109 @@
+// Battle feedback is cosmetic. Never delay turn resolution or modify sprite facing.
+(() => {
+  const bars = new WeakMap();
+  const impacts = new WeakMap();
+  const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const safe = fn => (...args) => { try { fn(...args); } catch { /* Static UI remains usable. */ } };
+  function animate(node, frames, duration, delay=0, fill='none') {
+    if (!node?.animate || reduced()) return;
+    return node.animate(frames, { duration, delay, fill, easing:'ease-out' });
+  }
+
+  // The real bar and HP text always contain the current value. The amber layer
+  // shows the portion lost and is discarded when a squad member changes.
+  function health(bar, monster, value) {
+    if (!Number.isFinite(value)) return;
+    const prev = bars.get(bar);
+    const width = Math.min(100, Math.max(0, value));
+    bar.style.transition = 'none';
+    if (prev?.monster === monster && prev.width === width) return;
+    prev?.motion?.cancel();
+    prev?.trail?.remove();
+    const state = { monster, width };
+    bars.set(bar, state);
+    if (!prev || prev.monster !== monster || reduced() || !bar.animate) return;
+    const lost = prev.width - width;
+    const delay = Math.max(0, (impacts.get(bar) || 0) - performance.now());
+    state.motion = animate(bar, [{width:prev.width+'%'},{width:width+'%'}],lost>0?195:340,delay,'backwards');
+    if (lost <= 0) return;
+    const track = bar.parentElement;
+    track.style.position = 'relative';
+    bar.style.position = 'relative';
+    const trail = document.createElement('div');
+    trail.setAttribute('aria-hidden','true');
+    trail.style.cssText = 'position:absolute;inset:0 auto 0 '+width+'%;width:'+lost+'%;background:linear-gradient(90deg,#ff933e,#ffedaa);transform-origin:left;pointer-events:none';
+    track.prepend(trail);
+    state.trail = trail;
+    const drain = animate(trail,[{transform:'scaleX(1)'},{transform:'scaleX(0)'}],310,delay+165,'forwards');
+    if (drain) drain.onfinish = () => trail.remove();
+    else trail.remove();
+  }
+
+  function badge(container, text, color, delay) {
+    const tag = document.createElement('span');
+    tag.textContent = text;
+    tag.style.cssText = 'position:absolute;top:-22px;left:50%;transform:translateX(-50%);white-space:nowrap;z-index:12;pointer-events:none;background:#071126;border:1px solid currentColor;border-radius:5px;padding:3px 5px;font:italic 900 clamp(9px,2.45vw,13px)/1.2 system-ui;color:'+color;
+    container.append(tag);
+    animate(tag,[{opacity:0,translate:'0 7px'},{opacity:1,translate:'0 0',offset:.12},{opacity:1,offset:.8},{opacity:0,translate:'0 -8px'}],690,delay,'both');
+    setTimeout(()=>tag.remove(),delay+780);
+  }
+
+  function rays(art,color,delay,win=false) {
+    for(let i=0;i<12;i++){
+      const spark = document.createElement('span');
+      const a = Math.PI*i/6;
+      const length = i%2 ? 31 : 46;
+      spark.setAttribute('aria-hidden','true');
+      spark.style.cssText = 'pointer-events:none;position:absolute;left:50%;top:47%;z-index:5;width:5px;height:'+(win?13:29)+'px;background:linear-gradient(white,'+color+');clip-path:polygon(50% 0,100% 56%,50% 100%,0 56%)';
+      art.append(spark);
+      const pos = (radius,scale) => 'rotate('+a+'rad) translateY(-'+radius+'px) scale('+scale+')';
+      animate(spark,[{transform:pos(13,0),opacity:0},{transform:pos(length,1),opacity:1,offset:.36},{transform:pos(length+30,.12),opacity:0}],win?680:340,delay+(win?i*27:0),'both');
+      setTimeout(()=>spark.remove(),delay+1100);
+    }
+  }
+
+  function hit(container, bar, side, delay, critical, strong, number) {
+    const art = container.querySelector('.creature-artwork');
+    if (!art) return;
+    impacts.set(bar,performance.now()+delay);
+    if(critical) {
+      number.style.color='#ffdb75';number.style.fontSize='clamp(15px,4vw,21px)';number.style.whiteSpace='nowrap';
+      number.style.fontWeight='1000';
+      number.textContent='CRIT '+number.textContent;
+    }
+    if(strong || critical){number.style.top="36px";number.style.right="10%";number.style.zIndex="15";}
+    if(strong) badge(container,'SUPER EFFECTIVE','#6df8ff',delay);
+    if(reduced()) return;
+    const dir = side==='player'?-1:1;
+    const kick = dir*(critical?14:strong?10:6);
+    animate(art,[
+      {translate:'0 0',rotate:'0deg'},
+      {translate:kick+'px -4px',rotate:dir*5+'deg',offset:.19},
+      {translate:-kick*.24+'px 1px',rotate:-dir+'deg',offset:.62},
+      {translate:'0 0',rotate:'0deg'}
+    ],330,delay);
+    if(strong || critical) {
+      rays(art,strong?'#36edff':'#ffa62c',delay);
+      animate(art,[{filter:'brightness(1)'},{filter:'brightness(1.55) drop-shadow(0 0 7px '+(strong?'#31dafa':'#ffad43')+')',offset:.23},{filter:'brightness(1)'}],270,delay);
+    }
+    if(critical) {
+      for(const visual of container.closest('.battle-stage-3d').querySelectorAll('#playerBattleMonster,#enemyBattleMonster,.battle-versus')){
+        animate(visual,[0,-4,4,-3,2,-1,0].map(x=>({translate:x+'px '+(x*.4)+'px'})),220,delay);
+      }
+    }
+  }
+
+  function finish(winner,loser){
+    if(!winner || !loser || reduced())return;
+    // The winner can be re-rendered to show its new level after a knockout.
+    const delay=650;
+    animate(winner,[{translate:'0 0'},{translate:'0 -12px',offset:.34},{translate:'0 1px',offset:.68},{translate:'0 0'}],680,delay);
+    animate(winner,[{filter:'brightness(1)'},{filter:'brightness(1.25) drop-shadow(0 0 4px #ffd45e)'},{filter:'brightness(1)'}],950,delay);
+    rays(winner,'#ffd43b',delay,true);
+    animate(loser,[
+      {translate:'0 0',filter:'saturate(1)'},
+      {translate:'0 4px',filter:'grayscale(.89) brightness(.63)'}
+    ],530,delay,'forwards');
+  }
+  window.scanbornReactions={hit:safe(hit),health:safe(health),finish:safe(finish)};
+})();
