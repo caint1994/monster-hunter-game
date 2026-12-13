@@ -78,6 +78,25 @@
 .battle-artwork.scanborn-art-placeholder[data-battle-side="player"][data-pose="left"] > img { transform:scaleX(-1)!important; }
 .battle-stage-3d .scanborn-art-placeholder::after { display:none!important; }
 </style>
+<style>
+html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fullscreen){overflow:hidden;overscroll-behavior:none}
+#scannerSection.scanner-fullscreen[style*="block"]{height:100%;height:100dvh;padding:0;overflow:hidden;background:black;z-index:2147483646;animation:none;transform:none}
+#scannerSection.scanner-fullscreen>:not(#scannerViewport,.scanner-actions,#status){display:none!important}
+#scannerSection.scanner-fullscreen #scannerViewport{position:absolute;inset:0;margin:0;border:0;border-radius:0;height:100%;background:black}
+#scannerSection.scanner-fullscreen #reader{position:absolute;inset:0;width:100%;max-width:none;overflow:hidden;padding:0;border:0!important}
+#scannerSection.scanner-fullscreen #reader video{flex:none;width:var(--feed-w,100%)!important;height:var(--feed-h,100%)!important;max-width:none!important;max-height:none!important;transform:scale(var(--feed-scale,1))!important;object-fit:cover}
+#scannerSection.scanner-fullscreen .scanner-reticle i{border-color:white;filter:drop-shadow(0 1px 3px #0009)}
+#scannerSection.scanner-fullscreen .scanner-reticle b,#scannerSection.scanner-fullscreen .scanner-standby-label{display:none}
+#scannerSection.scanner-fullscreen .read-ok .scanner-reticle i{border-color:#54ff8a}
+#scannerSection.scanner-fullscreen .scanner-actions{position:absolute;inset:0;z-index:4;pointer-events:none;display:flex;align-content:flex-start;align-items:flex-start;justify-content:space-between;margin:0;padding:max(14px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) 0 max(18px,env(safe-area-inset-left));background:linear-gradient(#0009,transparent 25%,transparent 72%,#000a)}
+#scannerSection.scanner-fullscreen button{flex:0 0 auto;pointer-events:auto;width:auto;min-width:48px;min-height:46px;margin:0;padding:0 16px;border-radius:32px;background:#111b;color:white;border:1px solid #fff4;font:600 15px system-ui;box-shadow:none;text-transform:none}
+#scannerSection.scanner-fullscreen button[hidden]{display:none!important}
+#scannerSection.scanner-fullscreen button[aria-pressed=true]{color:#ffd640}
+#scannerSection.scanner-fullscreen #status,#scannerSection.scanner-fullscreen #scanZoom{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(80px + env(safe-area-inset-bottom));width:max-content;max-width:84%;background:#000a;color:white;font:500 14px system-ui;padding:8px 14px;border-radius:18px;margin:0;z-index:5;text-align:center}
+#scannerSection.scanner-fullscreen #scanZoom{bottom:calc(18px + env(safe-area-inset-bottom));padding:0;border-radius:40px}
+#scanFocus{position:absolute;pointer-events:none;z-index:5;width:66px;height:66px;border:2px solid #ffd640;transform:translate(-50%,-50%)}
+@media(max-height:500px){#scannerSection.scanner-fullscreen #status{bottom:8px;max-width:55%}#scannerSection.scanner-fullscreen #scanZoom{left:auto;right:10px;transform:none;bottom:8px}}
+</style>
 </head>
 <body>
   <main class="game">
@@ -362,13 +381,14 @@
   </div>
   <div id="scannerActivity" data-state="idle" role="status">RIFT SCANNER STANDBY</div>
   <div id="scannerViewport" class="scanner-viewport">
-    <div id="reader"></div>
+    <div id="reader"></div><span id="scanFocus" hidden aria-hidden="true"></span>
     <div class="scanner-reticle" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
     <span class="scanner-standby-label" aria-hidden="true">⌗</span>
   </div>
   <div class="scanner-actions">
     <button id="startButton" type="button">Start camera</button>
     <button id="stopButton" class="secondary" type="button" hidden>Stop camera</button>
+    <button id="scanZoom" type="button" aria-label="Toggle camera zoom" hidden>1×</button>
     <button id="torchButton" class="secondary" type="button" hidden>Torch</button>
     <button id="scannerTakePhotoButton" class="secondary" type="button">Take photo</button>
     <button id="scannerPhotoButton" class="secondary" type="button">Upload photo</button>
@@ -810,7 +830,7 @@
 </dialog>
 <script src="battle-moves.js?v=2"></script>
 <script src="signatures.js?v=1"></script>
-<script src="script.js?v=138.9.8-surges1"></script>
+<script src="script.js?v=138.9.8-surges1-camera"></script>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
 <p>Two free Arena modes, each with its own ranking. Keep this lobby open while searching or battling.</p>
