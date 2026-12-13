@@ -2283,11 +2283,13 @@ test("mobile page introduces bosses and cache-busts assets", () => {
   assert.match(css,/\.boss-help/);
 });
 
-test("V96 home dashboard is the default and test mode retains scanner",()=>{
+test("V96 home dashboard is default and public test query cannot bypass developer gate",()=>{
  const app=createGame();
  assert.equal(app.el("homeSection").style.display,"block");
  assert.equal(app.el("scannerSection").style.display,"none");
- assert.equal(createGame(undefined,"?test=1").el("scannerSection").style.display,"block");
+ const publicTest=createGame(undefined,"?test=1");
+ assert.equal(publicTest.el("scannerSection").style.display,"none");
+ assert.equal(publicTest.el("homeSection").style.display,"block");
 });
 test("V96 navigation switches exclusively between primary and secondary screens",()=>{
  const app=createGame();
@@ -2342,7 +2344,7 @@ test("V98 failed checkpoint does not destroy existing recovery",()=>{
  assert.match(app.el("saveStatus").textContent,/failed/i);
 });
 test("V98 developer mode never creates real recovery snapshots",()=>{
- const app=createGame(undefined,"?test=1");
+ const app=createGame(undefined,"?devtest=1");
  for(const fn of app.browserWindow.listeners.pagehide||[])fn();
  assert.equal(app.storage.has("monsterHunterRecovery"),false);
 });
