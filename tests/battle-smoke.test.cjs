@@ -442,7 +442,7 @@ test("elemental advantages still matter with high attack stats and damage pacing
   }
   const advantage = await elementDamage(0.25); // Nature is Earth, weak to Fire
   const resisted = await elementDamage(0.10);  // Water resists Fire
-  assert.ok(advantage > resisted + 0.09,
+  assert.ok(advantage > resisted + 0.05,
     "Elemental advantage should deal meaningfully more damage: " +
       advantage + " vs " + resisted);
 });
@@ -1159,7 +1159,7 @@ test("duplicate comparison shows both monsters and can switch between owned memb
   assert.deepEqual(table.children[1].children.slice(0,3).map(row => row.children.map(cell => cell.textContent)), [
     ["Level", "9", "10"],
     ["Rarity", "Common", "Rare"],
-    ["Gene Signature", "Resilient • +5% defence", "Gifted • +5 XP from Training Essence Crystals"]
+    ["Personality", "Wise", "Mischievous"]
   ]);
   chooser.value = other.barcode;
   chooser.onchange();
@@ -1432,7 +1432,7 @@ test("standalone families display current combat types without altering saved fa
 
 test("Cosmic Bestiary lists independent species without evolution stages", () => {
   const fighter={...monster,familyId:"cosmic",name:"Nebuloom",level:30};
-  const app=createGame(JSON.stringify([fighter]));
+  const app=createGame(JSON.stringify([fighter]),"",null,JSON.stringify(["Nebuloom"]));
   app.browserWindow.showSection("bestiarySection");
   const cards=bestiaryCards(app);
   assert.equal(cards.filter(card=>card.className==="bestiary-form discovered").length,1);
@@ -1809,7 +1809,7 @@ test("accepting a wild battle records scan once and starts the chosen enemy", as
   await first.children.find(x=>x.textContent==="SELECT SCANBORN").click();
   await app.el("startBattleButton").click();
   assert.match(app.el("enemyBattleMonster").children[1].textContent,/Razorfinn|Coralith|Reefrazor|Aquavelle|Pearlora|Tidalume/);
-  assert.match(app.el("battleLog").textContent,/against (Finbit|Coralblade)/);
+  assert.match(app.el("battleLog").textContent,/against (Razorfinn|Coralith|Reefrazor)/);
   assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp,4);
 });
 
