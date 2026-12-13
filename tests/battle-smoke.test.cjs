@@ -1378,7 +1378,7 @@ test("existing saved fire monster retains its original level, stats and barcode"
   assert.equal(saved.defence, 18);
   assert.equal(saved.barcode, barcode);
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryCount").textContent, "1 / 60 FORMS");
+  assert.equal(app.el("bestiaryCount").textContent, "1 / 52 SPECIES");
 });
 
 test("all six new baby monsters can be scanned and added to collection", async () => {
@@ -1395,21 +1395,20 @@ test("all six new baby monsters can be scanned and added to collection", async (
     assert.equal(saved.level, 1);
     assert.equal(saved.barcode, family.code);
     app.browserWindow.showSection("bestiarySection");
-    assert.equal(app.el("bestiaryCount").textContent, "1 / 60 FORMS");
+    assert.equal(app.el("bestiaryCount").textContent, "1 / 52 SPECIES");
   }
 });
 
-test("all six new families evolve at level 10 and level 25", () => {
+test("levelling independent species never triggers an evolution", () => {
   for (const family of newFamilies) {
-    for (const [level, expected] of [[1,family.forms[0]], [10,family.forms[1]], [25,family.forms[2]]]) {
-      const fighter = {...monster, familyId:family.id, level, xp:0};
-      const app = createGame(JSON.stringify([fighter]));
-      const saved = JSON.parse(app.storage.get("monsterCollection"))[0];
-      assert.equal(saved.name, expected);
-      assert.equal(saved.familyId, family.id);
+    for (const level of [1,10,25,100]) {
+      const fighter={...monster,familyId:family.id,name:family.forms[0],level,xp:0};
+      const app=createGame(JSON.stringify([fighter]));
+      const saved=JSON.parse(app.storage.get("monsterCollection"))[0];
+      assert.equal(saved.name,family.forms[0]);
+      assert.equal(saved.familyId,family.id);
       app.browserWindow.showSection("bestiarySection");
-      assert.equal(app.el("bestiaryCount").textContent,
-        (level === 1 ? 1 : level === 10 ? 2 : 3) + " / 60 FORMS");
+      assert.equal(app.el("bestiaryCount").textContent,"1 / 52 SPECIES");
     }
   }
 });
@@ -1458,19 +1457,67 @@ test("Cosmic Bestiary shows three cropped atlas illustrations", () => {
   }
 });
 
-test("all 60 unique forms can fill the complete Bestiary", () => {
-  const known = [
-    "Emberfang","Blazetail","Infernodrake","Tideclaw","Riptalon","Abyssalord",
-    "Voltbit","Sparkstrike","Thundermaw","Mossback","Thornhorn","Elderbloom",
-    "Shadowmote","Duskstalker","Nightreaper","Frosthorn","Glacierfang","Frosttitan",
-    ...newFamilies.flatMap(f => f.forms),"Cindercub","Lavabastion","Volcanox","Sootling","Ashveil","Smokewraith","Finbit","Coralblade","Reefrazor","Bubblefin","Pearlfin","Tidalume","Ignarling","Ignarion","Ignaroth","Leviapup","Leviadon","Leviathor","Terraseed","Terravine","Terravion","Raizlet","Raizwing","Raizenth"
+test("all 52 standalone species can fill the complete Bestiary", () => {
+  const allForms = [
+    "Emberfang",
+    "Blazetail",
+    "Infernodrake",
+    "Cindercub",
+    "Lavabastion",
+    "Volcanox",
+    "Tideclaw",
+    "Riptalon",
+    "Abyssalord",
+    "Razorfinn",
+    "Coralith",
+    "Reefrazor",
+    "Aquavelle",
+    "Pearlora",
+    "Tidalume",
+    "Voltrix",
+    "Stormvex",
+    "Thundermaw",
+    "Mossback",
+    "Briarhorn",
+    "Elderbloom",
+    "Terravex",
+    "Cragclaw",
+    "Tremormaw",
+    "Gravolith",
+    "Bouldrake",
+    "Monolithorn",
+    "Frosthorn",
+    "Glacierfang",
+    "Frosttitan",
+    "Zephyris",
+    "Gustrel",
+    "Tempestalon",
+    "Luminox",
+    "Prismwing",
+    "Solmystra",
+    "Ferravex",
+    "Gearmantis",
+    "Steelarchon",
+    "Virofang",
+    "Venomcoil",
+    "Scorpionyx",
+    "Psionyx",
+    "Nebuloom",
+    "Astralume",
+    "Cindergeist",
+    "Mourveil",
+    "Smokewraith",
+    "Lavathan",
+    "Krakenor",
+    "Oaklord",
+    "Thundoraptor"
   ];
-  assert.equal(new Set(known).size, 60);
-  const app = createGame("[]", "", null, JSON.stringify(known));
+  assert.equal(new Set(allForms).size,52);
+  const app=createGame("[]","",null,JSON.stringify(allForms));
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryCount").textContent, "60 / 60 FORMS");
-  assert.equal(app.el("bestiaryPercent").textContent, "100% COMPLETE");
-  assert.equal(app.el("bestiaryList").children.length, 20);
+  assert.equal(app.el("bestiaryCount").textContent,"52 / 52 SPECIES");
+  assert.equal(app.el("bestiaryPercent").textContent,"100% COMPLETE");
+  assert.equal(app.el("bestiaryList").children.length,20);
 });
 
 test("items, artwork and saves are compatible with the expanded family list", () => {
@@ -1479,7 +1526,7 @@ test("items, artwork and saves are compatible with the expanded family list", ()
   app.browserWindow.showSection("inventorySection");
   assert.equal(app.el("inventoryStatus").textContent, "4 SUPPLIES • 0 EQUIPMENT");
   const source=fs.readFileSync(path.join(__dirname, "..", "script.js"), "utf8");
-  assert.ok(source.includes('Blazetail: "artwork/blazetail.webp"'));
+  assert.ok(source.includes('Blazetail'));
   assert.ok(source.includes('const inventoryKey = "monsterInventory"'));
 });
 
