@@ -142,3 +142,14 @@ The dashboard checks developer access before fetching reports. The source CSV fi
 Monsters and Type matchups compare Phase 9H solo results with Phase 9D. Each fight contributes one observation per side, including two for a same-type matchup. Unlimited experiments use level 50. Squads shows Phase 9H experiments. Campaign compares Phase 9H against Phase 9F.1. These are saved simulations, independent of live player stats. Export respects the current filters.
 
 Run `node --test tests/dashboard.test.mjs` from the repository root.
+
+## Phase 9I automated balance checks
+
+Run `node balance/check.mjs` from the repository root with Node 24. The command recreates 2,146,648 offline battles in a temporary directory, compares them with the fixed Phase 9H reports, prints a summary and exits nonzero for regressions or invalid results. No accounts, database, npm packages or game saves are needed. It never rewrites the reference files. Use `node --test tests/balance-check.test.mjs` for quick checks of the detector.
+
+The Battle balance workflow runs on main pushes and pull requests affecting script.js, balance files, the detector tests or the workflow itself. It can also be started manually from Actions. Review the job summary for changes. A failed check does not automatically roll back a deployment.
+
+- Solo checks use both positions. Every species must stay within 45–55% overall. A new level-specific breach or an existing outlier moving more than two percentage points further from 50% is flagged. A mean duration shift over one turn also fails.
+- Squads flag a screen above 80%, a gain over ten points for the same lineup, or a validation or lead-order result above 75%. Strategy changes over five points also fail. The first ordering shares its 1,000 battles with validation.
+- Campaign checks compare each strategy and squad size separately. Standard squad wins must stay at or above 95%. A drop over one point in Standard or three points in other modes fails. The checks also flag drops over five points in a 25-stage block or over 15 points at one encounter. Block 1 covers stages 1–25.
+- These thresholds are review triggers for seeded offline simulations. Online arena modes and actual player win rates are outside their scope. Review intentional changes before adopting any new reference.

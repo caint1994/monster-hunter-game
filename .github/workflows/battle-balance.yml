@@ -1,0 +1,34 @@
+name: Battle balance
+on:
+  push:
+    branches: [main]
+    paths:
+      - script.js
+      - 'balance/**'
+      - 'tests/balance-check.test.mjs'
+      - .github/workflows/battle-balance.yml
+  pull_request:
+    paths:
+      - script.js
+      - 'balance/**'
+      - 'tests/balance-check.test.mjs'
+      - .github/workflows/battle-balance.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: battle-balance-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  balance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Test combat rules and regression detection
+        run: node --test tests/balance-check.test.mjs tests/dashboard.test.mjs tests/{simulation,squads,campaign,elements,field}.test.cjs
+      - name: Replay offline battles and compare with Phase 9H
+        run: node balance/check.mjs
