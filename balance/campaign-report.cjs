@@ -18,12 +18,14 @@ function drops(rows){
 }
 async function report(out){
   const rows=csv(out,"campaign"),cases=drops(rows);
-  const jobs=stages.filter(s=>cases.some(d=>s.mode===d.mode&&d.size===s.size&&(d.number===s.number||d.number-1===s.number)));
+  // Include the original spikes so both versions see identical follow-up seeds.
+  const previous=drops(csv(path.join(__dirname,"phase9f"),"campaign"));
+  const jobs=stages.filter(s=>[...cases,...previous].some(d=>s.mode===d.mode&&d.size===s.size&&(d.number===s.number||d.number-1===s.number)));
   const fresh=await batch(jobs,10,50000);
   if(fresh.length)write(out,"recheck",fresh);
-  const controls=await batch(jobs.filter(s=>s.mode==="tower"&&s.boss).map(s=>({...s,noCheckpoint:true})),10,50000);
+  const controls=await batch(jobs.filter(s=>s.mode==="tower"&&s.boss&&jobs.some(t=>t.mode==="tower"&&t.number===s.number+1)).map(s=>({...s,noCheckpoint:true})),10,50000);
   if(controls.length)write(out,"controls",controls.map(({noCheckpoint,...r})=>r));
-  const lines=["# Phase 9F • Campaign difficulty","",
+  const lines=["# Phase 9F.1 • Campaign retest","",
     "The main run covers "+sum(rows,"trials").toLocaleString("en-US")+" battles. The follow-up covers "+sum(fresh,"trials").toLocaleString("en-US")+" more. [Method and limitations](../README.md#phase-9f).","",
     "## Player win rates","",
     "| Encounter | Beginner | Tactical | Competitive | Tactical turns | Tactical wins with all members alive |",
@@ -49,8 +51,15 @@ async function report(out){
     const s=select(fresh,d.mode,d.size),before=s.find(r=>r.number===d.number-1),after=s.find(r=>r.number===d.number);
     lines.push("| "+[d.label,d.number,(-100*d.drop/96).toFixed(1),pct([before]),pct([after]),(100*(after.wins-before.wins)/480).toFixed(1)].join(" | ")+" |");
   }
+  const prior=csv(path.join(__dirname,"phase9f"),"recheck");
+  lines.push("","## Previous difficulty spikes","","Tactical wins on the same 480 builds per stage.","",
+    "| Series | Battle | Before, previous | Before, next | Now, previous | Now, next |","|---|---:|---:|---:|---:|---:|");
+  for(const d of previous){
+    const pair=list=>[d.number-1,d.number].map(n=>pct(select(list,d.mode,d.size).filter(r=>r.number===n)));
+    lines.push("| "+[d.label,d.number,...pair(prior),...pair(fresh)].join(" | ")+" |");
+  }
   lines.push("","## Guardian recovery test","",
-    "A further "+sum(controls,"trials").toLocaleString("en-US")+" matched fights skip the 65% recovery when a boss enters. Only the simulation changes. The tactical results below use 480 trials per condition.","",
+    "A further "+sum(controls,"trials").toLocaleString("en-US")+" matched fights skip the 10% recovery when a boss enters. Only the simulation changes. The tactical results below use 480 trials per condition.","",
     "| Floor | Normal | Without recovery | Following floor |","|---|---:|---:|---:|");
   for(const r of controls.filter(s=>s.style==="tactical")){
     const floor=n=>pct(select(fresh,"tower",3).filter(s=>s.number===n));

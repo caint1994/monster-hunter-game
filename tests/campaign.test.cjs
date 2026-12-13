@@ -2,7 +2,7 @@ const test=require("node:test"),assert=require("node:assert/strict"),path=requir
 const engine=require("../balance/engine.cjs")();
 const {stages,panel,measure,styles}=require("../balance/campaign.cjs");
 const {csv,drops}=require("../balance/campaign-report.cjs");
-const out=path.join(__dirname,"../balance/phase9f");
+const out=path.join(__dirname,"../balance/phase9f1");
 const team=level=>[1,5,15].map(i=>engine.build(i,level,21));
 test("the ladders preserve all 400 levels, enemy types and squad sizes",()=>{
   for(let number=1;number<=400;number++){
@@ -65,5 +65,50 @@ test("every flagged transition has new paired trials and the recovery control ch
     assert.equal(r.reach,original.reach);
     assert.equal(r.trials,original.trials);
     if(r.style==="tactical")assert.ok(original.wins>r.wins);
+  }
+});
+test("both ladders use all 48 ordinary species with repeatable lineups",()=>{
+  const ordinary=engine.roster.filter(m=>!m.familyId.startsWith("myth")).map(m=>m.name).sort();
+  for(const mode of ["standard","rival"]){
+    const seen=new Set();
+    for(let number=1;number<=400;number++){
+      function lineup(seed){
+        const b=engine.campaignSetup(team(Math.ceil(number/4)),{mode,number},seed);
+        return (b.rivalSquad||[{monster:b.enemy}]).map(m=>m.monster.name);
+      }
+      const names=lineup(37);
+      assert.deepEqual(names,lineup(956));
+      names.forEach(n=>seen.add(n));
+    }
+    assert.deepEqual([...seen].sort(),ordinary);
+  }
+});
+test("Standard keeps one enemy and only eases the first 25 solo battles",()=>{
+  for(const number of [1,12,13,24,25,26,100,400]){
+    const start=size=>engine.campaignSetup(team(Math.ceil(number/4)).slice(0,size),{mode:"standard",number},71);
+    const solo=start(1),duo=start(2),full=start(3);
+    assert.equal(solo.enemy.name,full.enemy.name);
+    assert.equal(duo.enemyHP,full.enemyHP);
+    assert.equal(full.rivalSquad,null);
+    if(number<=25)assert.ok(solo.enemyHP<full.enemyHP);
+    else assert.equal(solo.enemyHP,full.enemyHP);
+  }
+});
+test("region health uses final species and Tower recovery leaves defeated allies down",()=>{
+  const fs=require("node:fs"),vm=require("node:vm");
+  const src=fs.readFileSync(require.resolve("../script.js"),"utf8");
+  const recovery=vm.runInNewContext("("+src.slice(src.indexOf("function guardianRecovery("),src.indexOf("// Rival trainer rosters")).trim()+")");
+  for(const towerFloor of [0,25]){
+    const b={towerFloor,activeSquadIndex:1,squad:[0,20,99].map(hp=>({hp,maxHP:100}))};
+    recovery(b);
+    assert.deepEqual(b.squad.map(m=>m.hp),towerFloor?[0,30,100]:[65,85,100]);
+    assert.equal(b.playerHP,b.squad[1].hp);
+  }
+  for(let number=1;number<=4;number++)for(let seed=1;seed<=20;seed++){
+    const b=engine.campaignSetup(team(50),{mode:"region",number},seed);
+    for(const m of b.rivalSquad.slice(0,3)){
+      const base=Math.ceil(m.monster.stats.hp*(engine.profile(m.monster).role==="tank"?1.15:engine.profile(m.monster).role==="attacker"?.95:1));
+      assert.equal(m.hp,Math.ceil(base*.82*(1+(number-1)*.045)));
+    }
   }
 });

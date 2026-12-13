@@ -4789,7 +4789,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       add("p", region.trainer + " • " + region.bossTitle);
       add("p", "Boss move: " + region.bossMove.toUpperCase());
       add("p", "🏅 " + region.medal + " — " + (!bossMedalsWritable ? "UNKNOWN" : bossMedals.has(index) ? "EARNED" : "NOT EARNED"));
-      add("p", locked ? "Clear " + regions[index - 1].name + " to unlock." : "Defeat three rivals and the boss • Variable XP");
+      add("p", locked ? "Clear " + regions[index - 1].name + " to unlock." : "Defeat three rivals and the boss • Level 25+ recommended");
       const button = document.createElement("button");
       button.type = "button";
       button.textContent = locked ? "LOCKED" : index < regionClears ? "REPLAY REGION" : "CHALLENGE REGION";
@@ -7080,6 +7080,26 @@ function selectBattleMode(mode) {
   return opponent;
 }
 
+// Ladder slots rotate through permanent species without changing the advertised element.
+function setLadderSpecies(monster,type,slot){
+  const pool=ordinaryFamilies.filter(f=>getBattleType(f.id)===type);
+  const family=pool[slot%pool.length];
+  monster.familyId=family.id;
+  monster.name=family.forms[Math.floor(slot/pool.length)%family.forms.length].name;
+  updateMonsterForm(monster);
+}
+
+function guardianRecovery(b){
+  const tower=!!b.towerFloor;
+  const percent=tower?10:65;
+  for(const member of b.squad){
+    if(tower&&member.hp<=0)continue;
+    member.hp=Math.min(member.maxHP,member.hp+Math.ceil(member.maxHP*percent/100));
+  }
+  b.playerHP=b.squad[b.activeSquadIndex].hp;
+  return tower?" Surviving allies recover up to 10% HP.":" Your team recovers up to 65% HP for the final showdown!";
+}
+
 // Rival trainer rosters are temporary, generated for each battle.
 const rivalTrainerNames = [
   "Scout Rowan", "Captain Mira", "Challenger Flint", "Tactician Nova"
@@ -8224,19 +8244,30 @@ function startArenaBattle(tutorial = false) {
   const standardNumber = standardBattle && standardCleared()<400 ? standardCleared()+1 : 0;
   if(standardBattle){
     const stage=standardStage(standardNumber||400);
-    const matches=ordinaryFamilies.filter(f=>getBattleType(f.id)===stage.type);
-    enemy.familyId=matches[(stage.level-1)%matches.length].id;
+    setLadderSpecies(enemy,stage.type,Math.floor((stage.number-1)/standardTypes.length));
     enemy.level=stage.level;
     enemy.rarity=standardNumber&&standardNumber%25===0?(standardNumber>=300?"Epic":standardNumber>=100?"Rare":"Uncommon"):"Common";
     const stats=monsterStats(enemy,0);
     enemy.attack=stats.attack;enemy.defence=stats.defence;
-    updateMonsterForm(enemy);
   }
   const rivalSquad = trainerBattle
     ? makeRivalSquad(selectedBattleMonster, enemy) : null;
   const rivalLadder=!tutorial&&!wildEncounter&&rivalModeSelected&&!championship&&!towerFloor&&regionIndex===null;
   const rivalNumber=rivalLadder&&rivalCleared()<400?rivalCleared()+1:0;
-  if(rivalLadder&&rivalSquad){const stage=rivalStage(rivalNumber||400);rivalSquad.forEach((member,i)=>{const matches=ordinaryFamilies.filter(f=>getBattleType(f.id)===stage.types[i]);const m=member.monster;m.familyId=matches[(stage.level+i)%matches.length].id;m.level=stage.level;m.rarity=stage.level>=75?"Rare":stage.level>=40?"Uncommon":"Common";const stats=monsterStats(m,0);m.attack=stats.attack;m.defence=stats.defence;updateMonsterForm(m);member.maxHP=Math.ceil(getMaxHP(m)*0.82);member.hp=member.maxHP;});}
+  if(rivalLadder&&rivalSquad){
+    const number=rivalNumber||400;
+    const stage=rivalStage(number);
+    const hpScale=number<=25 ? .74+.08*(number-1)/24 : .82+.30*(number-25)/375;
+    rivalSquad.forEach((member,i)=>{
+      const m=member.monster;
+      m.level=stage.level;
+      m.rarity=stage.level>=75?"Rare":stage.level>=40?"Uncommon":"Common";
+      setLadderSpecies(m,stage.types[i],number-1+i*5);
+      const stats=monsterStats(m,0);
+      m.attack=stats.attack;m.defence=stats.defence;
+      member.hp=member.maxHP=Math.ceil(getMaxHP(m)*hpScale);
+    });
+  }
   if (regionIndex !== null) {
     const region = regions[regionIndex];
     const matches = ordinaryFamilies.filter(f => getBattleType(f.id) === region.id);
@@ -8251,7 +8282,7 @@ function startArenaBattle(tutorial = false) {
     const scale = 1 + regionIndex * 0.045;
     rivalSquad.forEach(member => {
       member.monster.attack = Math.ceil(member.monster.attack * scale);
-      member.maxHP = Math.ceil(member.maxHP * scale);
+      member.maxHP = Math.ceil(getMaxHP(member.monster)*.82*scale);
       member.hp = member.maxHP;
     });
   }
@@ -8289,8 +8320,17 @@ function startArenaBattle(tutorial = false) {
       boss:true, bossTitle:"GRAND CHAMPION", bossMove:"CHAMPION NOVA", awakened:false});
   }
   if(towerFloor){
-    const scale=1+Math.min(towerFloor,100)*.025;
-    rivalSquad.forEach((member,index)=>{member.monster.attack=Math.ceil(member.monster.attack*scale);member.maxHP=Math.ceil(member.maxHP*scale);member.hp=member.maxHP;if(towerFloor%5===0&&index===2){member.boss=true;member.bossTitle="TOWER GUARDIAN";member.bossMove="TOWER NOVA";member.awakened=false;member.maxHP=Math.ceil(member.maxHP*1.25);member.hp=member.maxHP;}});
+    const scale=1+Math.min(towerFloor,100)*.006;
+    rivalSquad.forEach((member,index)=>{
+      const guardian=towerFloor%5===0&&index===2;
+      member.hp=member.maxHP=Math.ceil(member.maxHP*scale*(guardian?1.15:1));
+      if(guardian){
+        member.boss=true;
+        member.bossTitle="TOWER GUARDIAN";
+        member.bossMove="TOWER NOVA";
+        member.awakened=false;
+      }
+    });
   }
   const secretCode=wildEncounter?.secret ? wildEncounter.barcode : null;
   if (wildEncounter) {
@@ -8313,8 +8353,12 @@ function startArenaBattle(tutorial = false) {
       specialUsed:false};
   });
   const lead = squad[0];
+  // Ease the opening stretch for players who have only their starter.
+  // Practice battles after clearing the ladder have standardNumber zero.
+  const starterRelief=standardNumber>0&&standardNumber<=25&&squad.length===1
+    ? .18*Math.min(1,(26-standardNumber)/14) : 0;
   const enemyMaxHP = tutorial ? Math.ceil(Math.min(getMaxHP(enemy), lead.maxHP) * 0.9) :
-    (rivalSquad ? rivalSquad[0].maxHP : Math.ceil(getMaxHP(enemy) * (secretCode ? 1.5 : 1.08)));
+    (rivalSquad ? rivalSquad[0].maxHP : Math.ceil(getMaxHP(enemy) * (secretCode ? 1.5 : 1.08-starterRelief)));
   currentBattle = {
     tutorial,
     standardNumber,
@@ -8425,16 +8469,10 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
       if (nextIndex >= 0) {
         const faintedName = currentBattle.enemy.name;
         const nextBoss = currentBattle.rivalSquad[nextIndex].boss;
+        let recoveryNote="";
         if (nextBoss && currentBattle.squad) {
-          // A single recovery checkpoint keeps a four-enemy gauntlet viable.
-          // It never changes saved monster stats or consumables.
           storeActiveSquadState();
-          currentBattle.squad.forEach(member => {
-            member.hp = Math.min(member.maxHP,
-              member.hp + Math.ceil(member.maxHP * 0.65));
-          });
-          const active = currentBattle.squad[currentBattle.activeSquadIndex];
-          currentBattle.playerHP = active.hp;
+          recoveryNote=guardianRecovery(currentBattle);
         }
         activateRivalMember(nextIndex);
         const next = currentBattle.rivalSquad[nextIndex];
@@ -8442,7 +8480,7 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
           " was defeated! " + currentBattle.rivalName +
           " sends out " + (next.boss ? "👑 BOSS " + next.bossTitle +
           " — " : "") + currentBattle.enemy.name + "!" +
-          currentBattle.enemyEntry+(next.boss ? " Your team recovers 65% HP for the final showdown!" : "");
+          currentBattle.enemyEntry+recoveryNote;
         currentBattle.turn++;
         updateBattleSignals();
         return;

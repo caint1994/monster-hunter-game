@@ -314,7 +314,7 @@ test("the result identity observes newly saved Rival title progress and duplicat
       createArtwork: () => h.node("art"), celebrationArt: () => h.node("celebration"),
       renderHunterIdentity: () => seen.push(h.c.rivalCleared())
     });
-    for (const key of ["playerBattleMonster", "enemyBattleMonster", "attackButton", "defendButton", "elementalButton",
+    for (const key of ["playerBattleMonster", "enemyBattleMonster", "attackButton", "surgeButton", "defendButton", "elementalButton",
       "breakerButton", "specialButton", "battleItemsButton", "battleItemsPanel", "squadSwitchPanel", "squadSwitchButton",
       "battleControls", "battleResult", "battleResultTitle", "battleResultMessage", "battleResultArtwork"]) h.c[key] = h.node(key);
     vm.runInContext(section("function rivalVictoryCoins(", "function rivalStatus(") +

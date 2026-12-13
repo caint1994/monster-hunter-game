@@ -1,4 +1,4 @@
-[Phase 9F campaign results](phase9f/README.md)
+[Phase 9F.1 campaign retest](phase9f1/README.md) · [Phase 9F campaign results](phase9f/README.md)
 
 [Phase 9E squad simulation results](phase9e/README.md)
 
@@ -101,7 +101,7 @@ Run both commands from the repository root on Node 22 or newer. The first create
 ```sh
 node balance/campaign.cjs
 node balance/campaign-report.cjs
-diff -ru balance/phase9f campaign-output
+diff -ru balance/phase9f1 campaign-output
 ```
 
 ### What was tested
@@ -112,14 +112,14 @@ Each of the 48 ordinary species leads twice per setting. Teammates are sampled w
 
 - Tutorial uses one level 1 creature. Standard tests one and three. Both ladder tests match the enemy level, from 1 through 100 across 400 stages. Rival uses three players.
 - Regional and Championship tests use three creatures at levels 10, 25, 50 and 100. The bosses have a level 25 minimum. The level 10 Championship test deliberately ignores normal medal prerequisites.
-- Tower tests a level 50 squad on floors 1–100, covering all increases before scaling caps. Guardian floors occur every five floors. Control runs disable only the 65% recovery on boss entry in the simulator.
+- Tower tests a level 50 squad on floors 1–100, covering all increases before scaling caps. Guardian floors occur every five floors. Control runs disable only the 10% Tower recovery on Guardian entry in the simulator.
 - The screen selects up to three adjacent tactical declines of at least 10 wins in 96 per series. Each selected pair gets a fresh set of 480 trials per policy and stage. The same leads recur with new teammates, passive rolls and battle seeds. Small differences may reflect sampling. The controls compare matched attempts, including those that never reach a Guardian.
 
-### Balance priorities
+### Phase 9F.1 changes and remaining challenges
 
-1. **Standard Arena** has a large squad-size advantage. Test a second opponent on selected later stages for full squads before increasing enemy stats across the board. Preserve solo accessibility.
-2. **Rival Trainer** becomes easier for tactical teams later in the ladder. Test roster variety first. A constant temporary barcode picks one species per family, so all 400 rivals collectively field only 16 of the 48 ordinary species. The early jump into trainer 4 merits a separate check.
-3. **Regions** warrant a level recommendation before entering. The second and third opponents can also retain HP from a previous family when their species is reassigned. Check HP against the final species before tuning boss strength.
-4. **Tower** difficulty rises sharply and Guardian floors can be easier than the next ordinary floor. Test smoother HP scaling and a smaller recovery bonus together. Simply removing recovery would make hard floors harder. Some encounter setup code also multiplies legacy attack fields, while combat reads recalculated stats. Check actual damage before relying on those multipliers.
+The [new results](phase9f1/README.md) use the original seeds, policies and stage sizes. The retest includes both the original and current large declines so earlier spikes can be compared on the same builds. Use commit 7312c89 for the original game rules and report generator.
 
-The reports are simulation outputs. None of these proposed adjustments has been applied to live play.
+1. **Standard Arena** remains an easy route to rewards. The ladder keeps one enemy and all existing reward formulas. Both ladders rotate through all 48 ordinary species. A solo starter faces 90% enemy base HP through battle 12, gradually returning to the usual 108% at battle 26. Larger squads keep the original multiplier. In battles 1–25 the tactical solo win rate rose from 48.1% to 60.0%. The beginner bot still struggled alone at 33.7%, but won 95.8% with three creatures.
+2. **Rival Trainer** keeps the existing level and counter progression. Enemy HP starts at 74% of base, reaches 82% at trainer 25 and climbs to 112% at trainer 400. Tactical win rates now fall from 74.3% over the opening 25 to 55.9% in the last 100. Some individual transitions still vary, particularly trainers 22, 163 and 379.
+3. **Regions** now calculate each regular opponent’s HP after assignment to its final species. The region cards recommend level 25 or higher. Regional and Championship recovery is unchanged.
+4. **Tower** adds 0.6% per floor through floor 100. Guardians have 15% more HP than a regular opponent at that floor. Only surviving allies recover up to 10% of maximum HP before the Guardian. On the original floor 25–26 comparison the tactical win-rate drop fell from 45 to 9.6 percentage points.
