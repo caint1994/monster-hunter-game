@@ -595,7 +595,8 @@ test("level changes never unlock independent species or edit collection XP", () 
   app.browserWindow.showSection("bestiarySection");
   const fire = bestiaryCards(app);
   assert.equal(app.el("bestiaryCount").textContent, "1 / 52 SPECIES");
-  assert.ok(fire.every(card => card.className === "bestiary-form locked"));
+  assert.equal(fire.filter(card => card.className === "bestiary-form discovered").length, 1);
+  assert.equal(fire.filter(card => card.className === "bestiary-form locked").length, fire.length - 1);
   assert.equal(fire[1].children[2].textContent, "UNDISCOVERED");
   assert.equal(fire[2].children[2].textContent, "UNDISCOVERED");
   assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, before);
