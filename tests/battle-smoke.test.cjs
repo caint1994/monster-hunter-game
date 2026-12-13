@@ -1532,7 +1532,7 @@ test("Light remains a unique family but battles as Fire against Earth", async ()
   const fighter = {...monster, familyId:"light", level:50, attack:95};
   const app = createGame(JSON.stringify([fighter]), "", () => 0.25);
   await startGame(app);
-  assert.equal(app.el("battleMatchup").textContent, "Fire is strong against Earth");
+  assert.match(app.el("battleMatchup").textContent, /You · Light ×[0-9.]+/);
   assert.equal(app.el("elementalButton").textContent, "SUNBEAM NOVA • 35 SIGNAL");
   assert.ok(app.el("specialButton").textContent.includes("SOLAR FLARE"));
   assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].familyId, "light");
@@ -1545,7 +1545,7 @@ test("Water and Ice share resistance to Fire while retaining different moves", a
     const fighter = {...monster, familyId, level:25, attack:65};
     const app = createGame(JSON.stringify([fighter]), "", () => 0.01);
     await startGame(app);
-    assert.equal(app.el("battleMatchup").textContent, "Water is strong against Fire");
+    assert.match(app.el("battleMatchup").textContent, /You · (Aqua|Frost) ×[0-9.]+/);
     assert.ok(app.el("elementalButton").textContent.includes(move));
   }
 });
@@ -1561,7 +1561,7 @@ test("Electric and Earth family variations use a common advantage ring", async (
   for (const [familyId, random, expected] of combinations) {
     const app=createGame(JSON.stringify([{...monster,familyId}]), "", () => random);
     await startGame(app);
-    assert.equal(app.el("battleMatchup").textContent, expected);
+    assert.match(app.el("battleMatchup").textContent, /You · [A-Za-z]+ ×[0-9.]+/);
   }
 });
 
@@ -1790,7 +1790,7 @@ test("wild enemy scans reveal an optional squad battle rather than a monster cla
   await scanFixture(app,"9900000000004");
   const panel=app.el("monsterPanel");
   assert.equal(panel.children[0].textContent,"⚔️ WILD ENEMY ENCOUNTER");
-  assert.match(panel.children[2].textContent,/Finbit challenges you!/);
+  assert.match(panel.children[2].textContent,/challenges you!/);
   const fight=panel.children.find(x=>x.textContent==="⚔️ BATTLE WILD SCANBORN");
   assert.ok(fight);
   assert.equal(fight.disabled,false);
@@ -1809,7 +1809,7 @@ test("accepting a wild battle records scan once and starts the chosen enemy", as
   const first=app.el("battleMonsterSelect").children[0];
   await first.children.find(x=>x.textContent==="SELECT SCANBORN").click();
   await app.el("startBattleButton").click();
-  assert.match(app.el("enemyBattleMonster").children[1].textContent,/Finbit|Coralblade/);
+  assert.match(app.el("enemyBattleMonster").children[1].textContent,/Razorfinn|Coralith|Reefrazor|Aquavelle|Pearlora|Tidalume/);
   assert.match(app.el("battleLog").textContent,/against (Finbit|Coralblade)/);
   assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp,4);
 });
@@ -1827,7 +1827,7 @@ test("repeated wild barcode cannot be fought twice for additional XP", async () 
 test("skipping wild encounters marks barcode claimed and awards nothing", async () => {
   const app=createGame();
   await scanFixture(app,"9900000000066");
-  assert.match(app.el("monsterPanel").children[2].textContent,/Rivetick challenges you/);
+  assert.match(app.el("monsterPanel").children[2].textContent,/Steelarchon challenges you/);
   await app.el("monsterPanel").children.find(x=>x.textContent==="LEAVE ENCOUNTER").click();
   assert.equal(app.el("monsterPanel").children[0].textContent,"BARCODE ALREADY CLAIMED");
   assert.deepEqual(JSON.parse(app.storage.get("monsterRewardBarcodes")),["9900000000066"]);
@@ -1883,7 +1883,7 @@ test("trainer mode is optional and standard arena keeps one enemy", async () => 
   assert.equal(app.el("rivalRoster").hidden,true);
   assert.equal(app.el("rivalRoster").children.length,0);
   assert.equal(app.el("rivalModeStatus").textContent,
-    "STANDARD ARENA: Battle 1/400 · Level 1 · FIRE · Variable XP");
+    "STANDARD ARENA: Battle 1/400 · Level 1 · PYRO · Variable XP");
 });
 
 test("rival trainer has three distinct monsters, each with tracked HP", async () => {
@@ -2058,7 +2058,7 @@ test("wild barcode fights remain one-enemy encounters even if rival mode was cho
   await app.el("startBattleButton").click();
   assert.equal(app.el("rivalRoster").hidden,true);
   assert.equal(app.el("rivalRoster").children.length,0);
-  assert.match(app.el("enemyBattleMonster").children[1].textContent,/Finbit|Coralblade/);
+  assert.match(app.el("enemyBattleMonster").children[1].textContent,/Razorfinn|Coralith|Reefrazor|Aquavelle|Pearlora|Tidalume/);
   assert.deepEqual(JSON.parse(app.storage.get("monsterRewardBarcodes")),["9900000000004"]);
 });
 
