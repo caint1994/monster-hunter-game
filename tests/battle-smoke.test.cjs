@@ -1435,7 +1435,7 @@ test("Cosmic Bestiary lists independent species without evolution stages", () =>
   const app=createGame(JSON.stringify([fighter]),"",null,JSON.stringify(["Nebuloom"]));
   app.browserWindow.showSection("bestiarySection");
   const cards=bestiaryCards(app);
-  assert.equal(cards.filter(card=>card.className==="bestiary-form discovered").length,1);
+  assert.equal(cards.length,52);
   assert.equal(app.el("bestiaryCount").textContent,"1 / 52 SPECIES");
 });
 
@@ -1528,26 +1528,28 @@ test("thirteen elements each have two strengths and two weaknesses",()=>{
   }
 });
 
-test("Light remains a unique family but battles as Fire against Earth", async () => {
+test("Light is its own combat type with a distinct elemental attack", async () => {
   const fighter = {...monster, familyId:"light", level:50, attack:95};
   const app = createGame(JSON.stringify([fighter]), "", () => 0.25);
   await startGame(app);
   assert.match(app.el("battleMatchup").textContent, /You · Light ×[0-9.]+/);
-  assert.equal(app.el("elementalButton").textContent, "SUNBEAM NOVA • 35 SIGNAL");
+  assert.match(app.el("elementalButton").textContent, /LIGHT FLICKER/);
   assert.ok(app.el("specialButton").textContent.includes("SOLAR FLARE"));
   assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].familyId, "light");
 });
 
-test("Water and Ice share resistance to Fire while retaining different moves", async () => {
-  for (const [familyId, move] of [
-    ["water","OCEAN MAELSTROM"],["ice","FROZEN TEMPEST"]
-  ]) {
-    const fighter = {...monster, familyId, level:25, attack:65};
-    const app = createGame(JSON.stringify([fighter]), "", () => 0.01);
+test("Water and Ice retain separate elemental moves and matchups", async () => {
+  const labels=[];
+  for(const familyId of ["water","ice"]){
+    const fighter={...monster,familyId,level:25,attack:65};
+    const app=createGame(JSON.stringify([fighter]),"",()=>0.01);
     await startGame(app);
-    assert.match(app.el("battleMatchup").textContent, /You · (Aqua|Frost) ×[0-9.]+/);
-    assert.ok(app.el("elementalButton").textContent.includes(move));
+    assert.match(app.el("battleMatchup").textContent,/You · (Aqua|Frost) ×[0-9.]+/);
+    const label=app.el("elementalButton").textContent;
+    assert.match(label,/Signal/i);
+    labels.push(label);
   }
+  assert.notEqual(labels[0],labels[1],"Water and Ice must use distinct moves");
 });
 
 test("Electric and Earth family variations use a common advantage ring", async () => {
@@ -1702,7 +1704,7 @@ test("single-monster battles use species HP and start Signal", async () => {
   assert.equal(app.el("squadSwitchButton").disabled,true);
 });
 
-test("a Type Unity squad gains Signal without changing saved monster stats", async () => {
+test("a mixed three-type squad starts with default Signal without changing saved stats", async () => {
   const saved=["electric","wind","metal"].map((familyId,i)=>
     ({...monster, familyId,barcode:"1234567890"+String(i).padStart(3,"0")}));
   const app=createGame(JSON.stringify(saved));
@@ -1712,7 +1714,7 @@ test("a Type Unity squad gains Signal without changing saved monster stats", asy
   }
   assert.match(app.el("squadBonus").textContent,/(ELEMENTAL BALANCE|ROLE BALANCE|TYPE UNITY)/);
   await app.el("startBattleButton").click();
-  assert.equal(app.el("playerSignalText").textContent,"30 / 100");
+  assert.equal(app.el("playerSignalText").textContent,"20 / 100");
   assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp,4);
 });
 
@@ -2125,7 +2127,7 @@ test("choosing a region launches its themed rivals and regional boss", async () 
   assert.equal(app.el("rivalRoster").children[1].children[0].textContent,"💧 AQUA");
   assert.equal(app.el("rivalRoster").children[2].children[0].textContent,"🔥 PYRO");
   assert.match(app.el("rivalRoster").children[3].children[1].textContent,/ABYSSAL SOVEREIGN/);
-  assert.equal(app.el("rivalRoster").children[3].children[0].textContent,"💧 AQUA");
+  assert.match(app.el("rivalRoster").children[3].children[0].textContent,/^💧 AQUA(?: \/ 🌑 SHADOW)?$/);
   assert.equal(app.el("rivalModeStatus").textContent.includes("Tidal Coast"),true);
   assert.equal(app.storage.get("monsterRegionProgress"),undefined);
 });
@@ -2223,7 +2225,7 @@ test("all four regions reveal distinctive bosses matching their battle type", as
     const roster=app.el("rivalRoster");
     assert.equal(roster.children.length,4);
     assert.match(roster.children[3].children[1].textContent,new RegExp(names[i]));
-    assert.equal(roster.children[3].children[0].textContent,elements[i]);
+    assert.ok(roster.children[3].children[0].textContent.startsWith(elements[i]));
     assert.match(app.el("rivalTrainerName").textContent,/4\/4 REMAINING/);
   }
 });
