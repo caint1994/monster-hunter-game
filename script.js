@@ -728,8 +728,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       id: "electric",
       element: "Electric",
       forms: [
-        { name: "Voltbit", emoji: "⚡" },
-        { name: "Sparkstrike", emoji: "🦊" },
+        { name: "Voltrix", emoji: "⚡" },
+        { name: "Stormvex", emoji: "🦊" },
         { name: "Thundermaw", emoji: "🦁" }
       ]
     },
@@ -738,7 +738,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       element: "Nature",
       forms: [
         { name: "Mossback", emoji: "🌱" },
-        { name: "Thornhorn", emoji: "🦌" },
+        { name: "Briarhorn", emoji: "🦌" },
         { name: "Elderbloom", emoji: "🌳" }
       ]
     },
@@ -746,7 +746,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       id: "shadow",
       element: "Burrow",
       forms: [
-        { name: "Burrowbit", emoji: "🌑" },
+        { name: "Terravex", emoji: "🌑" },
         { name: "Cragclaw", emoji: "🐈‍⬛" },
         { name: "Tremormaw", emoji: "👹" }
       ]
@@ -764,8 +764,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       id: "stone",
       element: "Stone",
       forms: [
-        { name: "Pebblit", emoji: "🪨" },
-        { name: "Cragroller", emoji: "🦔" },
+        { name: "Gravolith", emoji: "🪨" },
+        { name: "Bouldrake", emoji: "🦔" },
         { name: "Monolithorn", emoji: "🦬" }
       ]
     },
@@ -773,7 +773,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       id: "wind",
       element: "Wind",
       forms: [
-        { name: "Zephylet", emoji: "🪶" },
+        { name: "Zephyris", emoji: "🪶" },
         { name: "Gustrel", emoji: "🦅" },
         { name: "Tempestalon", emoji: "🌪️" }
       ]
@@ -782,16 +782,16 @@ document.addEventListener("DOMContentLoaded", async () => {
       id: "light",
       element: "Light",
       forms: [
-        { name: "Glimoth", emoji: "✨" },
+        { name: "Luminox", emoji: "✨" },
         { name: "Prismwing", emoji: "🦋" },
-        { name: "Sunweaver", emoji: "☀️" }
+        { name: "Solmystra", emoji: "☀️" }
       ]
     },
     {
       id: "metal",
       element: "Metal",
       forms: [
-        { name: "Rivetick", emoji: "⚙️" },
+        { name: "Ferravex", emoji: "⚙️" },
         { name: "Gearmantis", emoji: "🦗" },
         { name: "Steelarchon", emoji: "🤖" }
       ]
@@ -800,7 +800,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       id: "venom",
       element: "Venom",
       forms: [
-        { name: "Nibblisk", emoji: "🐛" },
+        { name: "Virofang", emoji: "🐛" },
         { name: "Venomcoil", emoji: "🐍" },
         { name: "Scorpionyx", emoji: "🦂" }
       ]
@@ -809,14 +809,18 @@ document.addEventListener("DOMContentLoaded", async () => {
       id: "cosmic",
       element: "Cosmic",
       forms: [
-        { name: "Orblet", emoji: "🫧" },
+        { name: "Psionyx", emoji: "🫧" },
         { name: "Nebuloom", emoji: "🪼" },
         { name: "Astralume", emoji: "🌌" }
       ]
     }
   ];
 
-  families.push(...[{"id":"magma","element":"Magma","forms":[{"name":"Cindercub","emoji":"🌋"},{"name":"Lavabastion","emoji":"🌋"},{"name":"Volcanox","emoji":"🌋"}]},{"id":"smoke","element":"Smoke","forms":[{"name":"Sootling","emoji":"🌫️"},{"name":"Ashveil","emoji":"🌫️"},{"name":"Smokewraith","emoji":"🌫️"}]},{"id":"reef","element":"Reef","forms":[{"name":"Finbit","emoji":"🐠"},{"name":"Coralblade","emoji":"🐠"},{"name":"Reefrazor","emoji":"🐠"}]},{"id":"tide","element":"Tide","forms":[{"name":"Bubblefin","emoji":"🐬"},{"name":"Pearlfin","emoji":"🐬"},{"name":"Tidalume","emoji":"🐬"}]}]);
+  families.push(...[{"id":"magma","element":"Magma","forms":[{"name":"Cindercub","emoji":"🌋"},{"name":"Lavabastion","emoji":"🌋"},{"name":"Volcanox","emoji":"🌋"}]},{"id":"smoke","element":"Smoke","forms":[{"name":"Cindergeist","emoji":"🌫️"},{"name":"Mourveil","emoji":"🌫️"},{"name":"Smokewraith","emoji":"🌫️"}]},{"id":"reef","element":"Reef","forms":[{"name":"Razorfinn","emoji":"🐠"},{"name":"Coralith","emoji":"🐠"},{"name":"Reefrazor","emoji":"🐠"}]},{"id":"tide","element":"Tide","forms":[{"name":"Aquavelle","emoji":"🐬"},{"name":"Pearlora","emoji":"🐬"},{"name":"Tidalume","emoji":"🐬"}]}]);
+  // Permanent roster identity; names are display labels, not save identifiers.
+  const legacySpeciesNames=Object.freeze({"Finbit":"Razorfinn","Coralblade":"Coralith","Bubblefin":"Aquavelle","Pearlfin":"Pearlora","Voltbit":"Voltrix","Sparkstrike":"Stormvex","Thornhorn":"Briarhorn","Burrowbit":"Terravex","Pebblit":"Gravolith","Cragroller":"Bouldrake","Zephylet":"Zephyris","Glimoth":"Luminox","Sunweaver":"Solmystra","Rivetick":"Ferravex","Nibblisk":"Virofang","Orblet":"Psionyx","Sootling":"Cindergeist","Ashveil":"Mourveil"});
+  const speciesProfiles=Object.freeze({"Emberfang":{"type":"Pyro","role":"Fast physical attacker","description":"Emberfang is a Pyro species specialised as a fast physical attacker in Signal battles."},"Blazetail":{"type":"Pyro / Shadow","role":"Mixed offensive hunter","description":"Blazetail is a Pyro / Shadow species specialised as a mixed offensive hunter in Signal battles."},"Infernodrake":{"type":"Pyro / Earth","role":"Heavy dragon bruiser","description":"Infernodrake is a Pyro / Earth species specialised as a heavy dragon bruiser in Signal battles."},"Cindercub":{"type":"Pyro","role":"Physical attacker","description":"Cindercub is a Pyro species specialised as a physical attacker in Signal battles."},"Lavabastion":{"type":"Pyro","role":"Defensive bruiser","description":"Lavabastion is a Pyro species specialised as a defensive bruiser in Signal battles."},"Volcanox":{"type":"Pyro / Earth","role":"Volcanic tank","description":"Volcanox is a Pyro / Earth species specialised as a volcanic tank in Signal battles."},"Tideclaw":{"type":"Aqua","role":"Balanced fighter","description":"Tideclaw is a Aqua species specialised as a balanced fighter in Signal battles."},"Riptalon":{"type":"Aqua / Wind","role":"Special defender","description":"Riptalon is a Aqua / Wind species specialised as a special defender in Signal battles."},"Abyssalord":{"type":"Aqua / Shadow","role":"Deep-sea tank","description":"Abyssalord is a Aqua / Shadow species specialised as a deep-sea tank in Signal battles."},"Razorfinn":{"type":"Aqua","role":"Fast physical attacker","description":"Razorfinn is a Aqua species specialised as a fast physical attacker in Signal battles."},"Coralith":{"type":"Aqua","role":"Defensive attacker","description":"Coralith is a Aqua species specialised as a defensive attacker in Signal battles."},"Reefrazor":{"type":"Aqua / Metal","role":"Armoured bruiser","description":"Reefrazor is a Aqua / Metal species specialised as a armoured bruiser in Signal battles."},"Aquavelle":{"type":"Aqua","role":"Special support","description":"Aquavelle is a Aqua species specialised as a special support in Signal battles."},"Pearlora":{"type":"Aqua","role":"Special defender","description":"Pearlora is a Aqua species specialised as a special defender in Signal battles."},"Tidalume":{"type":"Aqua / Light","role":"Healing support","description":"Tidalume is a Aqua / Light species specialised as a healing support in Signal battles."},"Voltrix":{"type":"Thunder","role":"Extreme-speed attacker","description":"Voltrix is a Thunder species specialised as a extreme-speed attacker in Signal battles."},"Stormvex":{"type":"Thunder / Wind","role":"Fast mixed attacker","description":"Stormvex is a Thunder / Wind species specialised as a fast mixed attacker in Signal battles."},"Thundermaw":{"type":"Thunder / Light","role":"Physical bruiser","description":"Thundermaw is a Thunder / Light species specialised as a physical bruiser in Signal battles."},"Mossback":{"type":"Leaf","role":"Defensive bruiser","description":"Mossback is a Leaf species specialised as a defensive bruiser in Signal battles."},"Briarhorn":{"type":"Leaf / Earth","role":"Physical defender","description":"Briarhorn is a Leaf / Earth species specialised as a physical defender in Signal battles."},"Elderbloom":{"type":"Leaf / Light","role":"Special support","description":"Elderbloom is a Leaf / Light species specialised as a special support in Signal battles."},"Terravex":{"type":"Earth","role":"Fast physical attacker","description":"Terravex is a Earth species specialised as a fast physical attacker in Signal battles."},"Cragclaw":{"type":"Earth","role":"Physical bruiser","description":"Cragclaw is a Earth species specialised as a physical bruiser in Signal battles."},"Tremormaw":{"type":"Earth","role":"Heavy physical attacker","description":"Tremormaw is a Earth species specialised as a heavy physical attacker in Signal battles."},"Gravolith":{"type":"Earth","role":"Defensive fighter","description":"Gravolith is a Earth species specialised as a defensive fighter in Signal battles."},"Bouldrake":{"type":"Earth","role":"Armoured defender","description":"Bouldrake is a Earth species specialised as a armoured defender in Signal battles."},"Monolithorn":{"type":"Earth / Metal","role":"Heavy defensive tank","description":"Monolithorn is a Earth / Metal species specialised as a heavy defensive tank in Signal battles."},"Frosthorn":{"type":"Frost","role":"Balanced defender","description":"Frosthorn is a Frost species specialised as a balanced defender in Signal battles."},"Glacierfang":{"type":"Frost / Shadow","role":"Defensive predator","description":"Glacierfang is a Frost / Shadow species specialised as a defensive predator in Signal battles."},"Frosttitan":{"type":"Frost / Earth","role":"Heavy tank","description":"Frosttitan is a Frost / Earth species specialised as a heavy tank in Signal battles."},"Zephyris":{"type":"Wind","role":"Extreme-speed attacker","description":"Zephyris is a Wind species specialised as a extreme-speed attacker in Signal battles."},"Gustrel":{"type":"Wind","role":"Fast special attacker","description":"Gustrel is a Wind species specialised as a fast special attacker in Signal battles."},"Tempestalon":{"type":"Wind / Thunder","role":"Fast mixed attacker","description":"Tempestalon is a Wind / Thunder species specialised as a fast mixed attacker in Signal battles."},"Luminox":{"type":"Light","role":"Fast special attacker","description":"Luminox is a Light species specialised as a fast special attacker in Signal battles."},"Prismwing":{"type":"Light","role":"Special attacker","description":"Prismwing is a Light species specialised as a special attacker in Signal battles."},"Solmystra":{"type":"Light / Psychic","role":"Special support","description":"Solmystra is a Light / Psychic species specialised as a special support in Signal battles."},"Ferravex":{"type":"Metal","role":"Physical attacker","description":"Ferravex is a Metal species specialised as a physical attacker in Signal battles."},"Gearmantis":{"type":"Metal","role":"Armoured bruiser","description":"Gearmantis is a Metal species specialised as a armoured bruiser in Signal battles."},"Steelarchon":{"type":"Metal / Thunder","role":"Defensive tank","description":"Steelarchon is a Metal / Thunder species specialised as a defensive tank in Signal battles."},"Virofang":{"type":"Toxic","role":"Fast mixed attacker","description":"Virofang is a Toxic species specialised as a fast mixed attacker in Signal battles."},"Venomcoil":{"type":"Toxic","role":"Special attacker","description":"Venomcoil is a Toxic species specialised as a special attacker in Signal battles."},"Scorpionyx":{"type":"Toxic / Earth","role":"Physical bruiser","description":"Scorpionyx is a Toxic / Earth species specialised as a physical bruiser in Signal battles."},"Psionyx":{"type":"Psychic","role":"Fast special attacker","description":"Psionyx is a Psychic species specialised as a fast special attacker in Signal battles."},"Nebuloom":{"type":"Psychic","role":"Special defender","description":"Nebuloom is a Psychic species specialised as a special defender in Signal battles."},"Astralume":{"type":"Psychic / Light","role":"Special support","description":"Astralume is a Psychic / Light species specialised as a special support in Signal battles."},"Cindergeist":{"type":"Undead","role":"Fast special attacker","description":"Cindergeist is a Undead species specialised as a fast special attacker in Signal battles."},"Mourveil":{"type":"Undead","role":"Special attacker","description":"Mourveil is a Undead species specialised as a special attacker in Signal battles."},"Smokewraith":{"type":"Undead / Shadow","role":"Disruptor","description":"Smokewraith is a Undead / Shadow species specialised as a disruptor in Signal battles."},"Lavathan":{"type":"Pyro / Undead","role":"Legendary physical attacker","description":"Lavathan is a Pyro / Undead species specialised as a legendary physical attacker in Signal battles."},"Krakenor":{"type":"Aqua / Toxic","role":"Special attacker","description":"Krakenor is a Aqua / Toxic species specialised as a special attacker in Signal battles."},"Oaklord":{"type":"Earth / Leaf","role":"Defensive support","description":"Oaklord is a Earth / Leaf species specialised as a defensive support in Signal battles."},"Thundoraptor":{"type":"Thunder / Wind","role":"Extreme-speed attacker","description":"Thundoraptor is a Thunder / Wind species specialised as a extreme-speed attacker in Signal battles."}});
+  function speciesProfile(monster){return speciesProfiles[legacySpeciesNames[monster.name]||monster.name]||null;}
   const ordinaryFamilies=families.slice();
   // Only the original final mythical species remain obtainable.
   const mythicalFamilies=[
@@ -879,7 +883,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     fire:"fire", magma:"fire", mythfire:"fire",
     water:"water", reef:"water", tide:"water", mythwater:"water",
     stone:"earth", mythearth:"earth", electric:"electric", mythelectric:"electric",
-    ice:"frost", nature:"leaf", shadow:"shadow", light:"light", wind:"wind",
+    ice:"frost", nature:"leaf", shadow:"earth", light:"light", wind:"wind",
     venom:"toxic", metal:"metal", cosmic:"psychic", smoke:"undead"
   });
   const battleTypeNames = Object.freeze({
@@ -907,15 +911,16 @@ document.addEventListener("DOMContentLoaded", async () => {
   // Species are permanent. Never derive a secondary type from level or nickname.
   const secondaryTypes=Object.freeze({
     Blazetail:"shadow",Infernodrake:"earth",Riptalon:"wind",Abyssalord:"shadow",
-    Sparkstrike:"wind",Thundermaw:"light",Thornhorn:"earth",Elderbloom:"light",
-    Tremormaw:"earth",Glacierfang:"shadow",Frosttitan:"earth",Monolithorn:"metal",
-    Tempestalon:"electric",Sunweaver:"psychic",Steelarchon:"electric",Scorpionyx:"earth",
+    Stormvex:"wind",Thundermaw:"light",Briarhorn:"earth",Elderbloom:"light",
+    Glacierfang:"shadow",Frosttitan:"earth",Monolithorn:"metal",
+    Tempestalon:"electric",Solmystra:"psychic",Steelarchon:"electric",Scorpionyx:"earth",
     Astralume:"light",Volcanox:"earth",Smokewraith:"shadow",Reefrazor:"metal",
     Tidalume:"light",Lavathan:"undead",Krakenor:"toxic",Oaklord:"leaf",Thundoraptor:"wind"
   });
   function battleElements(m){
     const primary=getBattleType(m);
-    const second=Object.hasOwn(secondaryTypes,m?.name)?secondaryTypes[m.name]:null;
+    const species=legacySpeciesNames[m?.name]||m?.name;
+    const second=Object.hasOwn(secondaryTypes,species)?secondaryTypes[species]:null;
     return second&&second!==primary?[primary,second]:[primary];
   }
   function moveElement(m,energy=false){
@@ -1521,7 +1526,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function speciesIndex(monster){
-    return Math.max(0,getFamily(monster).forms.findIndex(form=>form.name===monster.name));
+    return Math.max(0,getFamily(monster).forms.findIndex(form=>form.name===(legacySpeciesNames[monster.name]||monster.name)));
   }
 
   function getStageName() {
@@ -1541,47 +1546,47 @@ document.addEventListener("DOMContentLoaded", async () => {
     Tideclaw: [100, 95, 93, 85, 95, 85],
     Riptalon: [97, 82, 92, 95, 98, 76],
     Abyssalord: [106, 88, 100, 83, 97, 66],
-    Voltbit: [95, 127, 87, 103, 87, 135],
-    Sparkstrike: [92, 114, 86, 112, 92, 126],
+    Voltrix: [95, 127, 87, 103, 87, 135],
+    Stormvex: [92, 114, 86, 112, 92, 126],
     Thundermaw: [93, 112, 88, 96, 85, 116],
     Mossback: [106, 98, 97, 94, 106, 88],
-    Thornhorn: [103, 85, 97, 104, 110, 79],
+    Briarhorn: [103, 85, 97, 104, 110, 79],
     Elderbloom: [108, 87, 102, 91, 106, 69],
-    Burrowbit: [100, 126, 96, 79, 81, 113],
+    Terravex: [100, 126, 96, 79, 81, 113],
     Cragclaw: [98, 114, 97, 91, 86, 104],
     Tremormaw: [108, 121, 105, 81, 87, 94],
     Frosthorn: [109, 113, 109, 92, 104, 88],
     Glacierfang: [107, 101, 108, 103, 107, 79],
     Frosttitan: [115, 106, 115, 92, 105, 69],
-    Pebblit: [107, 101, 118, 63, 86, 78],
-    Cragroller: [107, 91, 121, 75, 91, 70],
+    Gravolith: [107, 101, 118, 63, 86, 78],
+    Bouldrake: [107, 91, 121, 75, 91, 70],
     Monolithorn: [120, 101, 130, 67, 92, 60],
-    Zephylet: [89, 112, 82, 101, 87, 138],
+    Zephyris: [89, 112, 82, 101, 87, 138],
     Gustrel: [87, 100, 82, 110, 91, 129],
     Tempestalon: [91, 101, 86, 97, 87, 119],
-    Glimoth: [96, 94, 88, 120, 111, 116],
+    Luminox: [96, 94, 88, 120, 111, 116],
     Prismwing: [98, 86, 92, 133, 117, 107],
-    Sunweaver: [98, 83, 92, 116, 111, 97],
-    Rivetick: [97, 123, 121, 77, 86, 97],
+    Solmystra: [98, 83, 92, 116, 111, 97],
+    Ferravex: [97, 123, 121, 77, 86, 97],
     Gearmantis: [98, 114, 124, 89, 91, 88],
     Steelarchon: [100, 113, 126, 74, 86, 78],
-    Nibblisk: [99, 115, 90, 115, 88, 113],
+    Virofang: [99, 115, 90, 115, 88, 113],
     Venomcoil: [97, 103, 91, 126, 93, 104],
     Scorpionyx: [104, 107, 97, 114, 90, 94],
-    Orblet: [98, 92, 89, 124, 114, 101],
+    Psionyx: [98, 92, 89, 124, 114, 101],
     Nebuloom: [95, 79, 89, 134, 117, 92],
     Astralume: [98, 79, 92, 119, 113, 82],
     Cindercub: [97, 108, 100, 75, 77, 82],
     Lavabastion: [96, 97, 102, 87, 82, 73],
     Volcanox: [98, 96, 104, 71, 77, 63],
-    Sootling: [98, 102, 86, 123, 101, 135],
-    Ashveil: [95, 89, 86, 133, 104, 126],
+    Cindergeist: [98, 102, 86, 123, 101, 135],
+    Mourveil: [95, 89, 86, 133, 104, 126],
     Smokewraith: [100, 91, 90, 119, 103, 116],
-    Finbit: [88, 114, 99, 68, 82, 104],
-    Coralblade: [90, 106, 103, 83, 90, 95],
+    Razorfinn: [88, 114, 99, 68, 82, 104],
+    Coralith: [90, 106, 103, 83, 90, 95],
     Reefrazor: [94, 107, 107, 68, 86, 85],
-    Bubblefin: [105, 93, 92, 107, 113, 101],
-    Pearlfin: [101, 79, 91, 116, 116, 92],
+    Aquavelle: [105, 93, 92, 107, 113, 101],
+    Pearlora: [101, 79, 91, 116, 116, 92],
     Tidalume: [108, 83, 97, 104, 113, 82],
     Lavathan: [101, 123, 106, 79, 85, 75],
     Krakenor: [90, 71, 83, 131, 111, 79],
@@ -1631,7 +1636,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const family=getFamily(monster);
     // A species is permanent: leveling never changes its name or artwork.
     // Existing ordinary monsters retain their saved form as their own species.
-    const previous=retiredMythicalNames[monster.name]||monster.name;
+    const previous=legacySpeciesNames[retiredMythicalNames[monster.name]||monster.name]||retiredMythicalNames[monster.name]||monster.name;
     let form=family.forms.find(item=>item.name===previous);
     if(!form){
       if(family.id.startsWith("myth"))form=family.forms[0];
@@ -5874,7 +5879,7 @@ function selectBattleMode(mode) {
   // Track distinct discovered species; preserve the historical storage key.
   const bestiaryKey = "monsterBestiary";
   const knownForms = new Set(families.flatMap(f => f.forms.map(form => form.name)));
-  const renamedForms = Object.freeze({"Shadowmote":"Burrowbit","Duskstalker":"Cragclaw","Nightreaper":"Tremormaw","Ignarling":"Lavabud","Ignarion":"Lavarok","Ignaroth":"Lavathan","Leviapup":"Kraklet","Leviadon":"Krakthul","Leviathor":"Krakenor","Terraseed":"Oakling","Terravine":"Oakent","Terravion":"Oaklord","Raizlet":"Voltclaw","Raizwing":"Sparkraptor","Raizenth":"Thundoraptor"});
+  const renamedForms = Object.freeze({...legacySpeciesNames,"Shadowmote":"Burrowbit","Duskstalker":"Cragclaw","Nightreaper":"Tremormaw","Ignarling":"Lavabud","Ignarion":"Lavarok","Ignaroth":"Lavathan","Leviapup":"Kraklet","Leviadon":"Krakthul","Leviathor":"Krakenor","Terraseed":"Oakling","Terravine":"Oakent","Terravion":"Oaklord","Raizlet":"Voltclaw","Raizwing":"Sparkraptor","Raizenth":"Thundoraptor"});
   const canonicalForm = name => {
     const renamed=typeof name==="string" && Object.hasOwn(renamedForms,name)?renamedForms[name]:name;
     return retiredMythicalNames[renamed]||renamed;
@@ -5977,7 +5982,7 @@ function selectBattleMode(mode) {
         const description = document.createElement("span");
         description.className = "bestiary-form-status";
         description.textContent = revealed
-          ? "DISCOVERED ✓"
+          ? (speciesProfiles[form.name]?.description||"DISCOVERED ✓")
           : "Discover this species by scanning or rewards";
         card.append(stageText, formName, description);
         if(revealed){const entry=journalEntry(family,stage);if(entry){const journal=document.createElement("details");journal.style.width="100%";const summary=document.createElement("summary");summary.textContent="Journal";const habitat=document.createElement("p");habitat.textContent="Habitat: "+entry.habitat;const story=document.createElement("p");story.textContent=entry.story;journal.append(summary,habitat,story);card.append(journal);}}
@@ -8699,47 +8704,47 @@ const surgeBook=Object.freeze({
   Tideclaw:["Tidal Vice","drain",1.9],
   Riptalon:["Cyclone Dive","break",2.1],
   Abyssalord:["Trench Eclipse","siphon",2.2],
-  Voltbit:["Static Spring","speed",1.9],
-  Sparkstrike:["Skyline Blitz","pierce",2.2],
+  Voltrix:["Static Spring","speed",1.9],
+  Stormvex:["Skyline Blitz","pierce",2.2],
   Thundermaw:["Crown of Lightning","attack",2.3],
   Mossback:["Briar Pounce","drain",2],
-  Thornhorn:["Faultline Charge","break",2.3],
+  Briarhorn:["Faultline Charge","break",2.3],
   Elderbloom:["Daybreak Canopy","heal",1.8],
-  Burrowbit:["Hollow Ambush","slow",2.2],
+  Terravex:["Hollow Ambush","slow",2.2],
   Cragclaw:["Ravine Rend","break",2.2],
   Tremormaw:["Continental Rupture","pierce",2.5],
   Frosthorn:["Hoarfrost Stampede","guard",2],
   Glacierfang:["Whiteout Hunt","slow",2.3],
   Frosttitan:["Polar Citadel","guard",2.2],
-  Pebblit:["Shale Barrage","defence",2],
-  Cragroller:["Avalanche Wheel","speed",2.3],
+  Gravolith:["Shale Barrage","defence",2],
+  Bouldrake:["Avalanche Wheel","speed",2.3],
   Monolithorn:["Bedrock Bastion","guard",2.1],
-  Zephylet:["Slipstream Spiral","speed",2],
+  Zephyris:["Slipstream Spiral","speed",2],
   Gustrel:["Gale Talons","pierce",2.3],
   Tempestalon:["Thunderhead Dive","siphon",2.1],
-  Glimoth:["Dawn Dust","heal",1.7],
+  Luminox:["Dawn Dust","heal",1.7],
   Prismwing:["Mirage Cascade","slow",1.9],
-  Sunweaver:["Solar Thread","drain",2.1],
-  Rivetick:["Magnetic Clamp","siphon",1.9],
+  Solmystra:["Solar Thread","drain",2.1],
+  Ferravex:["Magnetic Clamp","siphon",1.9],
   Gearmantis:["Flywheel Slash","pierce",2.35],
   Steelarchon:["Iron Dominion","defence",2.35],
-  Nibblisk:["Venom Dart","slow",2],
+  Virofang:["Venom Dart","slow",2],
   Venomcoil:["Viper Spiral","drain",2.2],
   Scorpionyx:["Blackthorn Sting","break",2.4],
-  Orblet:["Gravity Ripple","slow",2.1],
+  Psionyx:["Gravity Ripple","slow",2.1],
   Nebuloom:["Dream Current","heal",1.9],
   Astralume:["Constellation Fall","siphon",2.3],
   Cindercub:["Coalheart Roar","attack",2],
   Lavabastion:["Caldera Wall","guard",2.15],
   Volcanox:["Magma Fault","break",2.35],
-  Sootling:["Ghost Lantern","drain",1.8],
-  Ashveil:["Veil of Silence","siphon",2],
+  Cindergeist:["Ghost Lantern","drain",1.8],
+  Mourveil:["Veil of Silence","siphon",2],
   Smokewraith:["Phantom Requiem","slow",2.4],
-  Finbit:["Wake Cutter","speed",2.1],
-  Coralblade:["Reef Lancer","pierce",2.25],
+  Razorfinn:["Wake Cutter","speed",2.1],
+  Coralith:["Reef Lancer","pierce",2.25],
   Reefrazor:["Sawtooth Surge","attack",2.2],
-  Bubblefin:["Foam Fortress","defence",1.9],
-  Pearlfin:["Moonpool Pulse","heal",1.85],
+  Aquavelle:["Foam Fortress","defence",1.9],
+  Pearlora:["Moonpool Pulse","heal",1.85],
   Tidalume:["Beacon of the Deep","drain",2.25],
   Lavathan:["Ashen Resurrection","drain",2.4],
   Krakenor:["Abyssal Undertow","siphon",2.45],
