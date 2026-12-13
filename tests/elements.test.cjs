@@ -9,23 +9,30 @@ function section(a,b){
 }
 const api=vm.runInNewContext([
   section("const families = [","if (testMode)"),
+  section("const legacySpeciesNames","const speciesProfiles"),
   section("const familyBattleTypes","function setupTypeGuide"),
   section("function rivalStage(","function rivalVictoryCoins"),
   section("function standardStage(","function standardStatus"),
   section("function elementMultiplier(","function getMoveDamage("),
   section("const speciesMovePowers=","// V122"),
-  "({families,ordinaryFamilies,standardTypes,battleTypeNames,familyBattleTypes,getBattleType,elementMultiplier,standardStage,rivalStage,standardMoveDamage})"
+  "({families,ordinaryFamilies,standardTypes,battleTypeNames,familyBattleTypes,getBattleType,elementMultiplier,standardStage,rivalStage,standardMoveDamage,battleElements,typeFactor})"
 ].join("\n"),{getMoveDamage:(_a,_d,p)=>p});
 const {standardTypes:types,getBattleType:type}=api;
-const family=t=>api.ordinaryFamilies.find(f=>type(f.id)===t).id;
-const mult=(a,b)=>api.elementMultiplier(family(a),family(b));
+const species=t=>{
+  for(const f of api.ordinaryFamilies)for(const form of f.forms){
+    const m={familyId:f.id,name:form.name};
+    if(api.battleElements(m).includes(t))return m;
+  }
+  throw Error("No available species for "+t);
+};
+const mult=(a,b)=>api.typeFactor(a,[b]);
 test("52 species mapped, 13 reachable types and matching collection filters",()=>{
   assert.equal(types.length,13);
   assert.equal(api.families.flatMap(f=>f.forms).length,52);
   for(const f of api.families)assert.ok(types.includes(api.familyBattleTypes[f.id]));
   const picker=read("index.html").split('id="collectionTypeFilter">')[1].split("</select>")[0];
   for(const t of types){
-    assert.ok(family(t));
+    assert.ok(species(t));
     assert.ok(picker.includes('value="'+t+'">'+api.battleTypeNames[t]+'</option>'));
   }
 });
@@ -48,7 +55,7 @@ test("400 stages per ladder, 150 lead counters and 3 different rival types",()=>
     assert.equal(s.level,Math.ceil(i/4));
     assert.equal(r.level,s.level);
     assert.equal(new Set(r.types).size,3);
-    r.types.forEach(family);
+    r.types.forEach(species);
     if(previous&&mult(r.types[0],previous)===2)counters++;
     previous=r.types[0];leads.add(previous);
   }
