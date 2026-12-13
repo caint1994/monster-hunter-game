@@ -1277,8 +1277,24 @@ document.addEventListener("DOMContentLoaded", async () => {
     const mature=maturePower[monster.name]||0;
     return base+opening*Math.max(0,(10-level)/9)+mature*Math.max(0,(level-25)/75);
   }
+  // Phase 9J candidate: modest species-specific offline damage corrections.
+  // Preserve species base stats, arena snapshots, rarity, passives and all saved progression.
+  const offlineBalancePower=Object.freeze({
+    Riptalon:-8,Thundermaw:15,Tremormaw:-17,Monolithorn:-23,
+    Luminox:18,Prismwing:15,Ferravex:-10,Gearmantis:-9,Scorpionyx:9,Razorfinn:-4,Coralith:-3,
+    Tideclaw:-5,Cragclaw:3,Virofang:6,Astralume:8,Cindergeist:8,Mourveil:8
+  });
+  const offlineOpeningBalance=Object.freeze({Luminox:12,Aquavelle:-11,Oaklord:-9,Briarhorn:-6,Voltrix:9,Frosthorn:6,Astralume:-12});
+  function offlineBalancedPower(monster,special=false){
+    const level=Math.min(100,Math.max(1,Number(monster.level)||1));
+    const name=monster.name;
+    // A small late-game correction, leaving Reefrazor's early progression intact.
+    const late=name==="Reefrazor"?-3*Math.min(1,Math.max(0,(level-50)/25)):0;
+    const adjustment=(offlineBalancePower[name]||0)+(offlineOpeningBalance[name]||0)*Math.max(0,(10-level)/9)+late;
+    return offlineMovePower(monster,special)+adjustment;
+  }
   function standardMoveDamage(attacker,defender,special=false){
-    return getMoveDamage(attacker,defender,(special?1.3*1.25:1)*(1+(offlineMovePower(attacker,special)-75)/300),special,false,true);
+    return getMoveDamage(attacker,defender,(special?1.3*1.25:1)*(1+(offlineBalancedPower(attacker,special)-75)/300),special,false,true);
   }
   // V122: battle-only conditions, keyed by combatant identity.
   const moveConditions=Object.freeze({fire:"burn",magma:"burn",mythfire:"burn",venom:"poison",electric:"paralysis",mythelectric:"paralysis",ice:"freeze",stone:"armour break",metal:"armour break",reef:"armour break",shadow:"blindness",wind:"confusion",light:"disruption",cosmic:"sleep",smoke:"bleeding",water:"life drain",tide:"life drain",nature:"rooted",mythwater:"life drain",mythearth:"life drain"});
@@ -7101,14 +7117,23 @@ function selectBattleMode(mode) {
 
 // Ladder slots rotate through permanent species without changing the advertised element.
 function setLadderSpecies(monster,type,slot){
-  const pool=ordinaryFamilies.flatMap(f=>f.forms
-    .filter(form=>battleElements({familyId:f.id,name:form.name}).includes(type))
-    .map(form=>({familyId:f.id,name:form.name})));
-  // Shadow has no primary family; its dual-type species must still be eligible.
-  if(!pool.length)throw Error("No ladder species for battle type: "+type);
-  const selected=pool[((slot%pool.length)+pool.length)%pool.length];
-  monster.familyId=selected.familyId;
-  monster.name=selected.name;
+  // Rotate primary families and their species as before the dual-type roster.
+  // Only use secondary types when no ordinary primary family represents the type.
+  // Shadow remains playable in the ladder without changing approved species types.
+  const primary=ordinaryFamilies.filter(f=>getBattleType(f.id)===type);
+  if(primary.length){
+    const family=primary[slot%primary.length];
+    monster.familyId=family.id;
+    monster.name=family.forms[Math.floor(slot/primary.length)%family.forms.length].name;
+  }else{
+    const pool=ordinaryFamilies.flatMap(f=>f.forms
+      .filter(form=>battleElements({familyId:f.id,name:form.name}).includes(type))
+      .map(form=>({familyId:f.id,name:form.name})));
+    if(!pool.length)throw Error("No ladder species for battle type: "+type);
+    const selected=pool[((slot%pool.length)+pool.length)%pool.length];
+    monster.familyId=selected.familyId;
+    monster.name=selected.name;
+  }
   updateMonsterForm(monster);
 }
 
@@ -8280,7 +8305,11 @@ function startArenaBattle(tutorial = false) {
   if(rivalLadder&&rivalSquad){
     const number=rivalNumber||400;
     const stage=rivalStage(number);
-    const hpScale=number<=25 ? .74+.08*(number-1)/24 : .82+.30*(number-25)/375;
+    // Modest ladder-only relief retains the existing rising difficulty curve.
+    // Encounter-specific correction: trainer 277's dual-type lineup creates a
+    // difficulty spike for basic strategies. Keep its species, types and rewards.
+    const encounterRelief=number===277?.80:1;
+    const hpScale=.92*encounterRelief*(number<=25 ? .74+.08*(number-1)/24 : .82+.30*(number-25)/375);
     rivalSquad.forEach((member,i)=>{
       const m=member.monster;
       m.level=stage.level;
@@ -8383,8 +8412,12 @@ function startArenaBattle(tutorial = false) {
   // Practice battles after clearing the ladder have standardNumber zero.
   const starterRelief=standardNumber>0&&standardNumber<=25&&squad.length===1
     ? .18*Math.min(1,(26-standardNumber)/14) : 0;
+  // Round Standard HP down so even the final starter-relief stage removes at least one HP.
+  // Outside Standard, preserve the original encounter-specific HP multipliers.
   const enemyMaxHP = tutorial ? Math.ceil(Math.min(getMaxHP(enemy), lead.maxHP) * 0.9) :
-    (rivalSquad ? rivalSquad[0].maxHP : Math.ceil(getMaxHP(enemy) * (secretCode ? 1.5 : 1.08-starterRelief)));
+    rivalSquad ? rivalSquad[0].maxHP :
+    standardBattle ? Math.max(1,Math.floor(getMaxHP(enemy)*(1-starterRelief))) :
+    Math.ceil(getMaxHP(enemy)*(secretCode?1.5:1.08));
   currentBattle = {
     tutorial,
     standardNumber,
