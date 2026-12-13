@@ -8894,7 +8894,7 @@ function renderField(b,active){
   function refresh(){
     document.getElementById("weatherHint").textContent=weatherText(weatherRules[pick.value]);
     const next=b.rivalSquad?.some(m=>m.monster!==b.enemy&&m.hp>0);
-    document.getElementById("hazardHint").textContent=next?hazardRules[hazard.value][1]:"Traps require an opponent with a living reserve.";
+    document.getElementById("hazardHint").textContent=next?(hazardRules[hazard.value]||Object.values(hazardRules)[0])?.[1]||"Choose a trap.":"Traps require an opponent with a living reserve.";
     for(const button of panel.querySelectorAll("[data-field]")){
       const action=button.dataset.field;
       button.disabled=!active||!canPlayField(b,"player",action,action==="weather"?pick.value:hazard.value);
