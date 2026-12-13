@@ -1265,8 +1265,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   const speciesMovePowers=Object.freeze({"fire":[85,75],"water":[80,75],"electric":[85,70],"nature":[65,80],"shadow":[90,60],"ice":[70,65],"stone":[85,55],"wind":[75,80],"light":[55,90],"metal":[95,55],"venom":[75,90],"cosmic":[55,95],"magma":[90,65],"smoke":[55,90],"reef":[90,60],"tide":[60,90],"mythfire":[95,70],"mythwater":[65,95],"mythearth":[65,80],"mythelectric":[90,70]});
   // Offset low-level damage rounding and late scaling on basic and energy attacks only.
-  const openingPower=Object.freeze({Gearmantis:30,Rivetick:27,Coralblade:21,Pearlfin:-21,Krakenor:-21,Nebuloom:-18,Thundoraptor:15,Finbit:12});
-  const maturePower=Object.freeze({Burrowbit:-18,Cindercub:18,Thornhorn:12,Tremormaw:-9,Gearmantis:-9,Rivetick:-9});
+  const openingPower=Object.freeze({Gearmantis:30,Ferravex:27,Coralith:21,Pearlora:-21,Krakenor:-21,Nebuloom:-18,Thundoraptor:15,Razorfinn:12});
+  const maturePower=Object.freeze({Terravex:-18,Cindercub:18,Briarhorn:12,Tremormaw:-9,Gearmantis:-9,Ferravex:-9});
   function speciesMovePower(monster,special=false){
     return speciesMovePowers[monster.familyId]?.[special?1:0]??75;
   }
