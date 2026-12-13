@@ -26,7 +26,8 @@ test("browser-back restoration reloads account gameplay, while guest and test mo
 test("gifted monsters retain stable individual potential without changing mythical or enemy rules", () => {
   const context = vm.createContext({});
   vm.runInContext(actualFunction("rewardHash", "function barcodeClaimed") +
-    actualFunction("individualPotential", "function isMasterTrained"), context);
+    actualFunction("individualPotential", "function isMasterTrained") +
+    actualFunction("trainingAllocation", "function monsterStats"), context);
   const potentials = new Set();
   for (let i = 0; i < 100; i++) {
     const monster = {barcode: "GIFT-11111111-1111-4111-8111-111111111111-" + i, rarity: "Epic"};
