@@ -148,7 +148,10 @@ document.addEventListener("DOMContentLoaded", async () => {
             battleTestButton.disabled = false;
           }
         });
-        toggle.after(battleTestButton, battleTestResult);
+        const balanceLink = document.createElement("a");
+        balanceLink.href = "balance.html";
+        balanceLink.textContent = "BATTLE BALANCE";
+        toggle.after(balanceLink, battleTestButton, battleTestResult);
       }
       if (navigator.locks) {
         await new Promise((resolve, reject) => {

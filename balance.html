@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0b1321">
+<title>Battle balance · Scanborn</title>
+<link rel="stylesheet" href="balance/dashboard.css?v=1">
+</head>
+<body>
+<header><div><img src="artwork/scanborn-wordmark.webp" width="146" height="37" alt="Scanborn"><a href="index.html?account=1">← Back to game</a></div></header>
+<main>
+<p class="eyebrow">Developer tools &nbsp; / &nbsp; Simulation results</p>
+<h1>Battle balance</h1>
+<p role="status" id="status">Checking developer access…</p>
+<div id="dashboard" hidden>
+<nav aria-label="Battle reports"></nav>
+<section id="metrics" aria-label="Key results"></section>
+<section class="sheet">
+<div class="bar"><h2 id="title"></h2><button id="export" disabled>↓ Export CSV</button></div>
+<p id="description"></p>
+<div id="controls"></div>
+<div id="alerts"></div>
+<div id="view"></div>
+</section>
+<footer>Read-only simulations · No live player data · <a href="https://github.com/caint1994/monster-hunter-game/tree/main/balance" target="_blank" rel="noopener">Methods and source files ↗</a></footer>
+</div>
+<button id="retry" hidden>Try again</button>
+</main>
+<script type="module" src="balance/dashboard.mjs?v=1"></script>
+</body></html>

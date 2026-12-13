@@ -123,3 +123,12 @@ The [new results](phase9f1/README.md) use the original seeds, policies and stage
 2. **Rival Trainer** keeps the existing level and counter progression. Enemy HP starts at 74% of base, reaches 82% at trainer 25 and climbs to 112% at trainer 400. Tactical win rates now fall from 74.3% over the opening 25 to 55.9% in the last 100. Some individual transitions still vary, particularly trainers 22, 163 and 379.
 3. **Regions** now calculate each regular opponent’s HP after assignment to its final species. The region cards recommend level 25 or higher. Regional and Championship recovery is unchanged.
 4. **Tower** adds 0.6% per floor through floor 100. Guardians have 15% more HP than a regular opponent at that floor. Only surviving allies recover up to 10% of maximum HP before the Guardian. On the original floor 25–26 comparison the tactical win-rate drop fell from 45 to 9.6 percentage points.
+
+## Phase 9G battle dashboard
+
+Sign in with a verified developer account and open **Battle Balance** from the account area.
+The dashboard checks developer access before fetching reports. The source CSV files are public static files. Keep private data out of them.
+
+Monsters and Type matchups compare Phase 9D solo results with the Phase 9B baseline. Each fight contributes one observation per side, including two for a same-type matchup. Unlimited experiments use level 50. Squads shows Phase 9E experiments. Campaign compares Phase 9F.1 against Phase 9F. These are saved simulations, independent of live player stats. Export respects the current filters.
+
+Run `node --test tests/dashboard.test.mjs` from the repository root.
