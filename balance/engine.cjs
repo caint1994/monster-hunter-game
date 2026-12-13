@@ -1,0 +1,97 @@
+// Headless adapter. Compile only the reviewed combat sections of script.js.
+// No DOM, game startup, rewards, account or save APIs enter the simulation.
+const fs=require("node:fs");
+const vm=require("node:vm");
+const source=fs.readFileSync(require.resolve("../script.js"),"utf8");
+function part(from,to){
+  const i=source.indexOf(from),j=source.indexOf(to,i+1);
+  if(i<0||j<0)throw Error("Missing game boundary: "+from+" ... "+to);
+  return source.slice(i,j);
+}
+const rules=[
+  part("const families = [","if (testMode)"),
+  part("const familyBattleTypes","function setupTypeGuide"),
+  part("const familyRoles","function createRoleBadge"),
+  part("function monsterPersonality(","function individualityPanel("),
+  part("const elementalMoves =","let scanner ="),
+  part("function getFamily(","function getStageName("),
+  part("const speciesBaseStats=","function updateMonsterForm("),
+  part("function rewardHash(","\n  }")+"}",
+  part("function discoveryHash(","function barcodeClaimed("),
+  part("function geneticTrait(","function geneticTraitLabel("),
+  part("function geneBonus(","function gearFor("),
+  part("function elementMultiplier(","function storeActiveSquadState("),
+  part("function endPlayerTurn(","function renderBattleItems("),
+  // Stop at KO before the XP ledger or any victory hooks run.
+  part("function applyPlayerAttack(","const recipient=currentBattle.player;")+"return finishBattle(true);}",
+  part("endPlayerTurn(actionMessage, skipCounterattack);","const roleMoveButton="),
+  part("function enemyHasInitiative(","const plans="),
+  part("const surgeBook=","function renderOverload(")
+].join("\n");
+
+function simulate(){
+  // INSERT_GAME_RULES
+  const roster=families.flatMap(f=>f.forms.map(({name})=>({name,familyId:f.id,type:battleTypeNames[getBattleType(f.id)]})));
+  if(roster.length!==52||new Set(roster.map(m=>m.name)).size!==52)throw Error("Check roster");
+  const noop=()=>{},gearFor=()=>0,prestigeAchievements=()=>[];
+  const updateBattleHealth=noop,updateBattleSignals=noop,storeActiveSquadState=noop;
+  const battleActionDelay=0,lockBattleTurn=noop,unlockBattleTurn=noop,pacedBattle=null;
+  const battleLog={},setTimeout=fn=>fn();
+  let currentBattle,battleFinished,playerIsDefending,shieldCapsuleActive,seed;
+  const Math=Object.create(globalThis.Math);
+  Math.random=()=>{
+    seed=(seed+0x6D2B79F5)|0;
+    let t=Math.imul(seed^(seed>>>15),1|seed);
+    t^=t+Math.imul(t^(t>>>7),61|t);
+    return ((t^(t>>>14))>>>0)/4294967296;
+  };
+  function finishBattle(){battleFinished=true;}
+  function battleEffect(side,amount,kind){
+    if(kind==="heal")currentBattle[side+"Heal"]+=amount;
+  }
+  // Cache only immutable per-build inputs, never damage, stages or other turn state.
+  const stats=monsterStats,passive=monsterPassive;
+  monsterStats=m=>m.stats||stats(m);
+  monsterPassive=m=>m.passive||passive(m);
+  function build(index,level,trial){
+    const m={...roster[index],level,rarity:"Common",barcode:"BATTLE OPPONENT "+trial};
+    m.stats=stats(m,0);
+    m.passive=passive(m);
+    m.max=getMaxHP(m);
+    return Object.freeze(m);
+  }
+  function fight(player,enemy,initialSeed){
+    seed=initialSeed;
+    playerIsDefending=shieldCapsuleActive=battleFinished=false;
+    const b=currentBattle={player,enemy,turn:1,playerHP:player.max,enemyHP:enemy.max,
+      playerMaxHP:player.max,enemyMaxHP:enemy.max,playerSignal:20,enemySignal:20,
+      playerHeal:0,enemyHeal:0,overload:{charge:0,used:null}};
+    entryPassive(b,"player");entryPassive(b,"enemy");
+    let conditions=0,first,abilities=0;
+    b.conditions=new Map();
+    b.conditions.set=function(target,c){conditions++;return Map.prototype.set.call(this,target,c);};
+    for(let turn=1;turn<=60;turn++){
+      if(b.turn!==turn)throw Error("Turn stalled at "+turn);
+      const surge=overloadAvailable(b,"surge");
+      const key=b.enemyGuard&&b.playerSignal>=55?"breaker":
+        b.playerSignal>=35&&standardMoveDamage(player,enemy,true)>=standardMoveDamage(player,enemy)?"energy":
+        b.playerSignal>=55?"breaker":"physical";
+      if(turn===1)first=enemyHasInitiative(player,enemy,key)?"enemy":"player";
+      if(surge){
+        if(playerConditionAllowsAction(!surgeFor(player).energy))spendOverload(b,"surge");
+      }else useCoreMove(key);
+      if(b.lastEnemyRoleTurn===turn)abilities++;
+      if(!(b.playerHP>=0&&b.playerHP<=player.max&&b.enemyHP>=0&&b.enemyHP<=enemy.max&&
+           b.playerSignal>=0&&b.playerSignal<=100&&b.enemySignal>=0&&b.enemySignal<=100))
+        throw Error("Invalid combat state");
+      if(battleFinished||turn===60){
+        if(battleFinished!==(!b.playerHP||!b.enemyHP))throw Error("Invalid KO");
+        return {turn,first,winner:!b.enemyHP?"player":!b.playerHP?"enemy":"draw",
+          playerDamage:enemy.max-b.enemyHP+b.enemyHeal,enemyDamage:player.max-b.playerHP+b.playerHeal,
+          playerHeal:b.playerHeal,enemyHeal:b.enemyHeal,conditions,abilities,surge:Number(!!b.overload.used)};
+      }
+    }
+  }
+  return {roster,build,fight};
+}
+module.exports=()=>vm.compileFunction('"use strict"; return ('+simulate.toString().replace("// INSERT_GAME_RULES",()=>rules)+")();",[],{filename:"scanborn-combat.js"})();
