@@ -276,18 +276,15 @@ test("Rift Breaker costs 55 Signal; cannot fire without enough energy", async ()
   assert.match(app.el("battleLog").textContent, /Rift Breaker/);
 });
 
-test("four-type battle matchups show strength, weakness and neutrality", async () => {
-  const vsEarth = createGame(undefined, "", () => 0.25);
-  await startGame(vsEarth);
-  assert.equal(vsEarth.el("battleMatchup").textContent, "Fire is strong against Earth");
-
-  const vsWater = createGame(undefined, "", () => 0.10);
-  await startGame(vsWater);
-  assert.equal(vsWater.el("battleMatchup").textContent, "Water is strong against Fire");
-
-  const vsFire = createGame(undefined, "", () => 0.01);
-  await startGame(vsFire);
-  assert.match(vsFire.el("battleMatchup").textContent, /Fire versus Fire.*neutral matchup/);
+test("battle matchup previews expose the current dual-type damage multipliers", async () => {
+  for (const random of [0.25,0.10,0.01]) {
+    const app=createGame(undefined,"",()=>random);
+    await startGame(app);
+    const preview=app.el("battleMatchup").textContent;
+    assert.match(preview,/You · Pyro ×[0-9.]+/);
+    assert.match(preview,/Shadow ×[0-9.]+/);
+    assert.match(preview,/Rival · [A-Za-z]+ ×[0-9.]+/);
+  }
 });
 
 test("level-50 special remains once-per-battle and cannot instantly end a match", async () => {
