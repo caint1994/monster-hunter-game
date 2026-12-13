@@ -7285,7 +7285,7 @@ function moveVisual(side,title,from=side){
   const origin=from==="player"?playerBattleMonster:enemyBattleMonster;
   return window.scanbornMoves.play(target,origin,title,origin?.dataset.element);
 }
-function battleEffect(side, amount, kind = "hit", typed=false, move="") {
+function battleEffect(side, amount, kind = "hit", typed=false, move="", critical=false, strong=false) {
   const container=side==="player"?playerBattleMonster:enemyBattleMonster;
   // Retain audible combat feedback; combat math and text logs run elsewhere.
   const attacker=side==="player"?enemyBattleMonster:playerBattleMonster;
@@ -7306,6 +7306,8 @@ function battleEffect(side, amount, kind = "hit", typed=false, move="") {
     number.style.animationFillMode="both";
     number.style.top="-8px";
   }
+  if(kind==="hit" && amount>0)globalThis.window?.scanbornReactions?.hit(container,
+    side==="player"?playerHealthBar:enemyHealthBar,side,animated?340:0,critical,strong,number);
   container.append(number);
   setTimeout(()=>number.remove(),animated?1200:850);
 }
@@ -7328,6 +7330,8 @@ function updateBattleHealth() {
   const playerMax = currentBattle.playerMaxHP;
   const enemyMax = currentBattle.enemyMaxHP;
 
+  globalThis.window?.scanbornReactions?.health(playerHealthBar,currentBattle.player,playerHP/playerMax*100);
+  globalThis.window?.scanbornReactions?.health(enemyHealthBar,currentBattle.enemy,enemyHP/enemyMax*100);
   playerHealthBar.style.width = Math.min(100, playerHP / playerMax * 100) + "%";
   enemyHealthBar.style.width = Math.min(100, enemyHP / enemyMax * 100) + "%";
 
@@ -7588,6 +7592,7 @@ function finishBattle(won, message) {
     playCreatureState(won?playerBattleMonster:enemyBattleMonster,"victory");
     playCreatureState(won?enemyBattleMonster:playerBattleMonster,"defeat");
   }
+  if(!finishedMotion)globalThis.window?.scanbornReactions?.finish(winnerArt,loserArt);
   playGameSound(won?"victory":"defeat");
   if(won)gameVibrate([30,60,30]);
   surgeButton.disabled = true;
@@ -7900,6 +7905,7 @@ function enemyAttack(previousAction = "") {
     previousAction+=" "+enemy.name+" loses "+loss+" HP to bleeding.";
     updateBattleHealth();
   }
+  let criticalHit=false;
   if(enemyCore){
     const hit=rollCoreHit(enemyCore,damage,Math.random,enemy);
     if(!hit.damage){
@@ -7909,6 +7915,7 @@ function enemyAttack(previousAction = "") {
       return;
     }
     if(enemyCore==="physical")gainSignal("enemy",25);
+    criticalHit=hit.critical;
     if(hit.critical)action="Critical hit! "+action;
     damage=hit.damage;
   }
@@ -7952,7 +7959,9 @@ function enemyAttack(previousAction = "") {
   currentBattle.playerHP = Math.max(0, currentBattle.playerHP - actual);
   const enemyMove=enemyCore==="breaker"?"Rift Breaker":enemyCore?speciesMove(enemy,secondaryMove):
     jamHit?"Signal Jam":specialMotion?bossMember?.bossMove:"Power Strike";
-  battleEffect("player", actual, "hit", secondaryMove || specialMotion,enemyMove);
+  battleEffect("player", actual, "hit", secondaryMove || specialMotion,enemyMove,criticalHit,
+    Boolean(!breakingGuard && (enemyCore || specialMotion) && globalThis.window?.scanbornReactions &&
+      elementMultiplier(enemy,player,secondaryMove||specialMotion,currentBattle)>1));
   if(secondaryMove)action+=inflictMoveCondition("enemy",actual);
   updateBattleHealth();
   battleLog.textContent = "TURN " + currentBattle.turn + ": " +
@@ -8275,7 +8284,7 @@ function startArenaBattle(tutorial = false) {
 function applyPlayerAttack(damage, action, skipCounterattack = false,
                            bonus = "", charge = 0, breaker = false, secondaryMove = false,
                            motionStyle = secondaryMove || breaker ? "special" : "attack",
-                           advantage=false,surgeEffect=null) {
+                           advantage=false,surgeEffect=null,critical=false,extraStrong=false) {
   if (!currentBattle || battleFinished ||
       currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
 
@@ -8316,7 +8325,7 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
       " awakens at half HP! Charged signature attack incoming!";
   }
   battleEffect("enemy", actualDamage, "hit", motionStyle === "special",
-    action.replace(/^(uses|unleashes) /i,""));
+    action.replace(/^(uses|unleashes) /i,""),critical,advantage||extraStrong);
   gainSignal("player", charge);
   updateBattleHealth();
   updateBattleSignals();
@@ -8532,7 +8541,7 @@ function useCoreMove(key){
     const multiplier=elementMultiplier(player,enemy,!!move.energy);
     const note=move.pierce?"Piercing attack!":multiplier>1?"Elemental advantage!":multiplier<1?"Element resisted!":"";
     applyPlayerAttack(hit.damage,"uses "+name,false,(hit.critical?"Critical hit! ":"")+note,
-      move.gain||0,!!move.pierce,!!move.effect,move.pierce||move.energy?"special":"attack",!move.pierce&&multiplier>1);
+      move.gain||0,!!move.pierce,!!move.effect,move.pierce||move.energy?"special":"attack",!move.pierce&&multiplier>1,null,hit.critical);
   },key);
 }
 const plans={
@@ -8661,7 +8670,8 @@ function spendOverload(b,key){
   if(key==="surge"){
     const move=surgeFor(b.player);
     const damage=getMoveDamage(b.player,b.enemy,move.power,move.energy,false,true);
-    applyPlayerAttack(damage,"unleashes "+move.name,false,"",0,move.effect==="pierce",false,"special",false,move.effect);
+    applyPlayerAttack(damage,"unleashes "+move.name,false,"",0,move.effect==="pierce",false,"special",false,move.effect,false,
+      Boolean(globalThis.window?.scanbornReactions && elementMultiplier(b.player,b.enemy,move.energy,b)>1));
     return;
   }
   let message="";
@@ -8803,6 +8813,8 @@ defendButton.addEventListener("click", () => {
 function applySignatureAttack(...args) {
   // Presentation metadata is independent of move text and damage calculations.
   args[7] = "special";
+  if(globalThis.window?.scanbornReactions && currentBattle.player.familyId==="mythfire")
+    args[11]=elementMultiplier(currentBattle.player,currentBattle.enemy,false,currentBattle)>1;
   return applyPlayerAttack(...args);
 }
 
