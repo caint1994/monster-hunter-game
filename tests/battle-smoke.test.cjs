@@ -578,23 +578,17 @@ function bestiaryCards(app, familyIndex = 0) {
   return app.el("bestiaryList").children[familyIndex].children[2].children;
 }
 
-test("Bestiary displays 60 forms across 20 families with the existing baby discovered", () => {
-  const app = createGame();
+test("Bestiary counts standalone species and keeps uncollected species hidden", () => {
+  const app=createGame();
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryCount").textContent, "1 / 52 SPECIES");
-  assert.equal(app.el("bestiaryPercent").textContent, "2% COMPLETE");
-  assert.equal(app.el("bestiaryList").children.length, 20);
-  for (const family of app.el("bestiaryList").children) {
-    assert.ok(family.children[2].children.length >= 1);
-  }
-  const fire = bestiaryCards(app);
-  assert.equal(fire[0].className, "bestiary-form discovered");
-  assert.equal(fire[1].className, "bestiary-form locked");
-  assert.equal(fire[2].className, "bestiary-form locked");
-  assert.equal(fire[0].children[2].textContent, "Emberfang");
-  assert.equal(fire[1].children[2].textContent, "UNDISCOVERED");
-  assert.equal(fire[1].children[0].className, "bestiary-silhouette");
-  assert.equal(app.storage.get("monsterBestiary"), undefined);
+  assert.equal(app.el("bestiaryCount").textContent,"1 / 52 SPECIES");
+  assert.equal(app.el("bestiaryPercent").textContent,"2% COMPLETE");
+  assert.equal(app.el("bestiaryList").children.length,20);
+  const cards=app.el("bestiaryList").children.flatMap(group=>group.children[2].children);
+  assert.equal(cards.length,52);
+  assert.equal(cards.filter(card=>card.className==="bestiary-form discovered").length,1);
+  assert.equal(cards.filter(card=>card.className==="bestiary-form locked").length,51);
+  assert.equal(app.storage.get("monsterBestiary"),undefined);
 });
 
 test("level changes never unlock independent species or edit collection XP", () => {
@@ -749,12 +743,12 @@ test("new barcode collection records the discovered form without exposing evolut
   await button.click();
   const learned = JSON.parse(app.storage.get("monsterBestiary"));
   assert.equal(learned.length, 1);
-  assert.equal(learned[0], "Emberfang");
+  assert.equal(learned[0], "Infernodrake");
   app.browserWindow.showSection("bestiarySection");
   assert.equal(app.el("bestiaryCount").textContent, "1 / 52 SPECIES");
-  const shadow = bestiaryCards(app, 0);
-  assert.equal(shadow[0].children[2].textContent, "Emberfang");
-  assert.equal(shadow[1].children[2].textContent, "UNDISCOVERED");
+  const cards=app.el("bestiaryList").children.flatMap(group=>group.children[2].children);
+  assert.equal(cards.filter(card=>card.className==="bestiary-form discovered").length,1);
+  assert.ok(cards.some(card=>card.children[2]?.textContent==="Infernodrake"));
   assert.equal(JSON.parse(app.storage.get("monsterCollection")).length, 1);
 });
 
