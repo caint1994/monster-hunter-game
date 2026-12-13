@@ -61,6 +61,7 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
     setAttribute(name, value) { this[name] = String(value); }
     removeAttribute(name) { delete this[name]; }
     append(...children) { this.children.push(...children); }
+    add(option) { this.children.push(option); }
     prepend(...children) { this.children.unshift(...children); }
     insertBefore(child, reference) { this.children.splice(this.children.indexOf(reference), 0, child); }
     appendChild(child) { this.children.push(child); return child; }
