@@ -147,6 +147,7 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
       async share(value) { shares.push(value); }
     },
     File: BackupFile,
+    Option: class Option extends Element { constructor(text,value){super();this.textContent=text;this.value=value;} },
     URL: { createObjectURL: () => "/blob", revokeObjectURL() {} },
     Html5Qrcode: Scanner,
     Html5QrcodeSupportedFormats: { EAN_13: 1, EAN_8: 2, UPC_A: 3, UPC_E: 4 },
