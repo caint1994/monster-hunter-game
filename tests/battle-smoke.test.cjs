@@ -1353,20 +1353,12 @@ const newFamilies = [
   { id: "cosmic", forms: ["Orblet","Nebuloom","Astralume"], code: "9900000010249", move: "NEBULA PULSE", special: "Starfall Shift" }
 ];
 
-test("all six new evolution families have unique baby, teen and adult artwork", () => {
-  const source = fs.readFileSync(path.join(__dirname, "..", "script.js"), "utf8");
-  for (const family of newFamilies) {
-    assert.ok(source.includes('id: "' + family.id + '"'));
-    assert.ok(source.includes(family.move));
-    assert.ok(source.includes(family.special));
-    for (const form of family.forms) {
-      const file = "artwork/families/" + form.toLowerCase() + ".svg";
-      const art = fs.readFileSync(path.join(__dirname, "..", file), "utf8");
-      assert.match(art, /<svg xmlns="http:\/\/www.w3.org\/2000\/svg"/);
-      assert.match(art, /viewBox="0 0 480 480"/);
-      assert.ok(art.includes(form.toLowerCase()));
-      assert.ok(source.includes(file));
-    }
+test("standalone species retain distinct family IDs and battle move definitions", () => {
+  const source=fs.readFileSync(path.join(__dirname,"..","script.js"),"utf8");
+  for(const family of newFamilies){
+    assert.ok(source.includes('id: "'+family.id+'"'),family.id);
+    assert.ok(source.includes(family.move),family.id);
+    assert.ok(source.includes(family.special),family.id);
   }
 });
 
@@ -1438,15 +1430,13 @@ test("standalone families display current combat types without altering saved fa
   }
 });
 
-test("Cosmic Bestiary shows three cropped atlas illustrations", () => {
-  const fighter = {...monster, familyId:"cosmic", level:30};
-  const app = createGame(JSON.stringify([fighter]));
+test("Cosmic Bestiary lists independent species without evolution stages", () => {
+  const fighter={...monster,familyId:"cosmic",level:30};
+  const app=createGame(JSON.stringify([fighter]));
   app.browserWindow.showSection("bestiarySection");
-  const cards = app.el("bestiaryList").children[11].children[2].children;
-  assert.equal(cards.length, 3);
-  for (const [i, name] of ["orblet","nebuloom","astralume"].entries()) {
-    assert.equal(cards[i].children[0].children[0].children[0].src, "artwork/electric-monsters.png");
-  }
+  const cards=bestiaryCards(app);
+  assert.equal(cards.filter(card=>card.className==="bestiary-form discovered").length,1);
+  assert.equal(app.el("bestiaryCount").textContent,"1 / 52 SPECIES");
 });
 
 test("all 52 standalone species can fill the complete Bestiary", () => {
