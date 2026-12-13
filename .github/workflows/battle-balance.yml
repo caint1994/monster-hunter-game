@@ -7,12 +7,22 @@ on:
       - 'balance/**'
       - 'tests/balance-check.test.mjs'
       - 'tests/simulation.test.cjs'
+      - 'tests/campaign.test.cjs'
+      - 'tests/squads.test.cjs'
+      - 'tests/elements.test.cjs'
+      - 'tests/field.test.cjs'
+      - 'tests/dashboard.test.mjs'
       - .github/workflows/battle-balance.yml
   pull_request:
     paths:
       - script.js
       - 'balance/**'
       - 'tests/balance-check.test.mjs'
+      - 'tests/campaign.test.cjs'
+      - 'tests/squads.test.cjs'
+      - 'tests/elements.test.cjs'
+      - 'tests/field.test.cjs'
+      - 'tests/dashboard.test.mjs'
       - .github/workflows/battle-balance.yml
   workflow_dispatch:
 permissions:
