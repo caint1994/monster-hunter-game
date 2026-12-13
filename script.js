@@ -8623,6 +8623,20 @@ document.getElementById("overloadPanel")?.addEventListener("click",event=>{
   if(!key||battleFinished||pacedBattle===b||!overloadAvailable(b,key))return;
   event.currentTarget.open=false;
   if(key==="surge"&&!playerConditionAllowsAction(!surgeFor(b.player).energy))return;
+  if(key==="surge" && window.scanbornSurges){
+    const player=b.player, enemy=b.enemy;
+    const finish=()=>{
+      if(pacedBattle!==b)return;
+      unlockBattleTurn(b);
+      if(currentBattle===b && !battleFinished && b.player===player && b.enemy===enemy)spendOverload(b,key);
+    };
+    lockBattleTurn(b);
+    try{
+      if(window.scanbornSurges.play(player.name,surgeFor(player).name,
+        playerBattleMonster,enemyBattleMonster,soundEnabled?audioContext:null,finish))return;
+    }catch{/* Artwork or canvas unavailable. Resolve the move immediately. */}
+    unlockBattleTurn(b);
+  }
   spendOverload(b,key);
 });
 function renderField(b,active){
