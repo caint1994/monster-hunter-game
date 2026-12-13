@@ -5,14 +5,20 @@ import {join} from "node:path";
 import {fileURLToPath,pathToFileURL} from "node:url";
 import assert from "node:assert/strict";
 import {parse,solo,levels,win,sum} from "./dashboard-data.mjs";
+import engine from "./engine.cjs";
 
 const here=fileURLToPath(new URL(".",import.meta.url));
 export const readReports=dir=>name=>parse(readFileSync(join(dir,name+".csv"),"utf8"));
 const baseline=readReports(join(here,"phase9h"));
-const roster=readReports(here)("diagnostics/species");
+const game=engine();
+const canonical=name=>Object.hasOwn(game.legacySpeciesNames,name)?game.legacySpeciesNames[name]:name;
+const historicalRoster=readReports(here)("diagnostics/species").map(m=>({...m,name:canonical(m.name)}));
+const currentRoster=game.roster.map((m,i)=>({name:m.name,primary:m.type,role:game.profile(game.build(i,50,0)).role}));
+assert.deepEqual(historicalRoster.map(m=>m.name).sort(),currentRoster.map(m=>m.name).sort(),"Historical roster must map bijectively to current species");
+const canonicalPairs=rows=>rows.map(r=>({...r,player:canonical(r.player),enemy:canonical(r.enemy)}));
 const pct=n=>n.toFixed(2)+"%";
 const outside=n=>n<45||n>55;
-const trio=r=>[r.lead,r.second,r.third].join("/");
+const trio=r=>[r.lead,r.second,r.third].map(canonical).join("/");
 const stage=r=>[r.mode,r.size,r.style,r.level,r.number].join("/");
 const counts=(values,total)=>values.every(n=>Number.isSafeInteger(n)&&n>=0)&&values.reduce((a,b)=>a+b,0)===total;
 
@@ -33,7 +39,7 @@ export function check(read){
     battles+=sum(rows,"trials");
   }
   function compareSolo(label,rows,old,overall=false){
-    const now=solo(rows,roster),before=solo(old,roster);
+    const now=solo(canonicalPairs(rows),currentRoster),before=solo(canonicalPairs(old),historicalRoster);
     const prior=new Map(before.monsters.map(m=>[m.name,win(m)]));
     for(const m of now.monsters){
       const rate=win(m),was=prior.get(m.name);
@@ -112,7 +118,7 @@ if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
   const dir=mkdtempSync(join(tmpdir(),"scanborn-"));
   try{
     for(const file of ["run.cjs","squads.cjs","campaign.cjs"])
-      execFileSync(process.execPath,[join(here,file),dir],{stdio:"inherit",env:{...process.env,TRIALS:"100",SEED:"9001",RAW:"0"}});
+      execFileSync(process.execPath,[join(here,file),dir],{stdio:"inherit",env:{...process.env,TRIALS:"100",SEED:"9001",RAW:"0",BALANCE_REFERENCE_TEAMS:join(here,"phase9h","teams.csv")}});
     const {battles,summary,failures}=check(readReports(dir));
     const report=["## Scanborn battle balance",battles+" battles compared with Phase 9H",
       "### "+failures.length+" flags",...failures.map(x=>"- "+x),"### Results",...summary.map(x=>"- "+x)].join("\n")+"\n";
