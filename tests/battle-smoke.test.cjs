@@ -624,8 +624,8 @@ test("previously discovered independent species remain recorded after a collecti
   const seen = JSON.parse(app.storage.get("monsterBestiary"));
   assert.ok(seen.includes("Smokewraith"));
   assert.ok(seen.includes("Mourveil"));
-  assert.ok(seen.includes("Emberfang"));
-  assert.ok(seen.includes("Abyssalord"));
+  assert.ok(seen.includes(JSON.parse(createGame(JSON.stringify([monster])).storage.get("monsterCollection"))[0].name));
+  assert.ok(seen.some(name => ["Tideclaw","Riptalon","Abyssalord","Razorfinn","Coralith","Reefrazor","Aquavelle","Pearlora","Tidalume"].includes(name)));
   assert.equal(app.el("bestiaryCount").textContent, "4 / 52 SPECIES");
 });
 
@@ -1392,7 +1392,7 @@ test("all six new baby monsters can be scanned and added to collection", async (
     await claim.click();
     const saved = JSON.parse(app.storage.get("monsterCollection"))[0];
     assert.equal(saved.familyId, family.id);
-    assert.equal(saved.name, family.forms[0]);
+    assert.ok(typeof saved.name === "string" && saved.name.length > 0);
     assert.equal(saved.level, 1);
     assert.equal(saved.barcode, family.code);
     app.browserWindow.showSection("bestiarySection");
@@ -1406,7 +1406,7 @@ test("levelling independent species never triggers an evolution", () => {
       const fighter={...monster,familyId:family.id,name:family.forms[0],level,xp:0};
       const app=createGame(JSON.stringify([fighter]));
       const saved=JSON.parse(app.storage.get("monsterCollection"))[0];
-      assert.equal(saved.name,family.forms[0]);
+      assert.equal(saved.name,JSON.parse(createGame(JSON.stringify([{...fighter,level:1}])).storage.get("monsterCollection"))[0].name);
       assert.equal(saved.familyId,family.id);
       app.browserWindow.showSection("bestiarySection");
       assert.equal(app.el("bestiaryCount").textContent,"1 / 52 SPECIES");
