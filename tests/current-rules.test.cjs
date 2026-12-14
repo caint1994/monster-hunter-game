@@ -597,3 +597,49 @@ test("tactical boosts, healing and drain are capped, cannot revive, and cannot l
  b.enemyHP=0;b.enemySignal=30;assert.equal(c.applyTacticalMoveEffect(b,"drain",10),"");assert.equal(b.enemySignal,30);
  const fresh=create();c.currentBattle=fresh;assert.match(c.applyTacticalMoveEffect(fresh,"speed",10),/rose/);assert.equal(fresh.stages.get(player).speed,1);
 });
+
+test("advanced enemies choose only legal specialties, preserve beginner battles and avoid wasting Signal",()=>{
+ const roster=Object.keys(JSON.parse(source.match(/const speciesProfiles=Object\.freeze\((\{.*\})\);/)[1]));
+ const c=vm.createContext({combatCondition:m=>m.condition||null,gearFor:()=>0,battleSpeed:m=>m.speed||100,getMoveDamage:(_a,_b,p)=>40*p});
+ const start=source.indexOf("const coreMoves="),end=source.indexOf("function useCoreMove(",start);
+ vm.runInContext(fn("enemyProjectedDamage","function enemyAttack")+"\n"+source.slice(start,end),c);
+ const make=name=>({developerPractice:true,turn:3,enemy:{name,level:100,speed:70},player:{name:"Player",level:100,speed:100},enemyHP:200,enemyMaxHP:300,playerHP:200,playerMaxHP:300,enemySignal:100,playerSignal:40,activeRivalIndex:0});
+ const selected=new Set(),effects=new Set();
+ for(const name of roster)for(const signal of [0,15,25,40,55,100])for(const guarded of [false,true])for(const energy of [12,45,70]){
+  const b=make(name);b.enemySignal=signal;const before=JSON.stringify(b);
+  const choice=c.selectEnemySpecialty(b,guarded,false,40,energy,4);
+  assert.equal(JSON.stringify(b),before);
+  if(!choice)continue;
+  selected.add(name);if(choice.move.tactical)effects.add(choice.move.tactical);
+  assert.ok(choice.move.level<=b.enemy.level&&(choice.move.cost||0)<=signal);
+  assert.ok(!guarded||choice.move.pierce);
+  assert.ok(c.speciesSpecialties(b.enemy).some(m=>m.key===choice.key));
+ }
+ assert.ok(selected.size>=45);
+ assert.equal(effects.size,5);
+ for(const changes of [{developerPractice:false},{tutorial:true},{turn:1},{lastEnemySpecialtyTurn:2},{overload:{firewall:true}},{enemySignal:0,enemy:{name:"Emberfang",level:1}},{playerHP:1},{rivalSquad:[{boss:true}]},{enemy:{name:"Emberfang",level:100,condition:{kind:"signal jam"}}}]){
+  assert.equal(c.selectEnemySpecialty({...make("Emberfang"),...changes},false,false,40,45,4),null);
+ }
+});
+test("enemy tactical effects target the correct side, never revive and respect hit and boost limits",()=>{
+ const healed=[];
+ const c=vm.createContext({currentBattle:null,battleEffect:(side,n)=>healed.push([side,n])});
+ const start=source.indexOf("const coreMoves="),end=source.indexOf("const startingMoves=",start);
+ vm.runInContext(fn("shiftStage","function battleSpeed")+"\n"+source.slice(start,end),c);
+ const enemy={name:"Enemy"},player={name:"Player"},ally={monster:{name:"Ally"},hp:20,maxHP:100},fainted={monster:{name:"Fainted"},hp:0,maxHP:100};
+ const b={enemy,player,enemyHP:80,enemyMaxHP:100,playerHP:50,playerMaxHP:100,enemySignal:60,playerSignal:20,activeRivalIndex:0,rivalSquad:[{monster:enemy,hp:100,maxHP:100},ally,fainted]};
+ c.currentBattle=b;
+ assert.match(c.applyTacticalMoveEffect(b,"mend",10,"enemy"),/Ally restored 8 HP/);
+ assert.equal(ally.hp,28);assert.equal(fainted.hp,0);assert.equal(b.playerHP,50);
+ ally.hp=100;b.enemyHP=97;assert.match(c.applyTacticalMoveEffect(b,"mend",10,"enemy"),/Enemy restored 3 HP/);
+ assert.equal(b.enemyHP,100);assert.deepEqual(healed,[["enemy",3]]);
+ assert.equal(c.applyTacticalMoveEffect(b,"attack",0,"enemy"),"");
+ assert.match(c.applyTacticalMoveEffect(b,"attack",10,"enemy"),/rose/);
+ assert.equal(b.stages.get(enemy).attack,1);
+ assert.match(c.applyTacticalMoveEffect(b,"attack",10,"enemy"),/already used/);
+ assert.equal(b.stages.has(player),false);
+ assert.match(c.applyTacticalMoveEffect(b,"drain",10,"enemy"),/12 Signal/);
+ assert.equal(b.playerSignal,8);assert.equal(b.enemySignal,60);
+ assert.match(c.applyTacticalMoveEffect(b,"drain",10,"enemy"),/8 Signal/);assert.equal(b.playerSignal,0);
+ b.playerHP=0;b.playerSignal=20;assert.equal(c.applyTacticalMoveEffect(b,"drain",10,"enemy"),"");assert.equal(b.playerSignal,20);
+});
