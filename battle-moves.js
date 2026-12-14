@@ -47,7 +47,7 @@
       'signal battery':'buff','lightning surge':'lightning','sunbeam nova':'beam','seismic wave':'split',
       'soul drain':'drain','earth siphon':'drain','gravity ripple':'wave','arc flash':'arcFlash',
       'glacier crush':'slam','primal quake':'split','ocean crush':'slam','bramble burst':'roots',
-      'thunderhead dive':'slam','crown of lightning':'lightning','flywheel slash':'slash',
+      'thunderhead dive':'slam','crown of lightning':'stormCrown','lightning roar':'lightningRoar','flywheel slash':'slash',
       'volt spark':'spark','static spring':'spring',
       'abyssal crush':'bite','trench eclipse':'eclipse','ocean maelstrom':'whirlpool',
       'fin snap':'slash','bubble jet':'bubbles','fire spark':'bolt','volcanic guard':'slam','ash lock':'debuff','starfall shift':'heal',
@@ -127,6 +127,38 @@
               g.fillStyle='#41ccff66';g.fill();g.lineWidth=1.3;g.strokeStyle=C;g.stroke();
               g.beginPath();g.arc(-r*.3,-r*.35,r*.22,0,tau);g.fillStyle=W;g.fill();
             });
+          }
+          break;
+        }
+        case 'lightningRoar':
+        case 'stormCrown':{
+          const crown=type==='stormCrown',z=unit((p-.65)/.35);
+          const mouth=dx-Math.sign(dx)*36,my=dy-20;
+          function discharge(x,y,X,Y,phase){
+            let route='M'+x+' '+y;
+            for(let j=1;j<=15;j++){
+              const u=j/15,amp=sin(Math.PI*u)*7;
+              route+=' L'+(x+(X-x)*u+amp*sin(phase+17*j+t*90))+' '+(y+(Y-y)*u+amp*cos(14*j-t*113));
+            }
+            path(route,null,'#206bff88',7);path(route,null,'#32caff',3.6);path(route,null,W,1.4);
+          }
+          if(crown){
+            const x=dx*(1-z),y=dy*(1-z)-60-10*sin(Math.PI*z);
+            if(p>.51&&p<1)discharge(dx,dy-35,x,y+7,2);
+            if(p>.96)for(const j of [-1,0,1])discharge(x+j*17,y+8,26*j,46,j);
+            local(x,y,0,()=>{
+              halo(0,0,37,'#388cff');
+              path('M-26 -10 L-12 0 0 -17 12 0 26 -10 19 11 -19 11Z',grad(0,15,'#4edaff','#103689'),'#ffe27a',2);
+              path('M-19 7H19',null,W,1.5);
+              for(const j of [-1,0,1])glint(j*26,j?-10:-17,7);
+            },unit((p-.2)*4));
+          }else{
+            for(let j=0;j<5;j++){
+              const f=unit((t-.27-.024*j)/.17);
+              if(f>0&&f<1)local(mouth*(1-f),my*(1-f),0,()=>arc(4+17*f,7+42*f,'#73eaff',2));
+            }
+            if(z>0)for(const j of [-1,1])discharge(mouth,my,mouth*(1-z),my*(1-z)+j*21*z,j);
+            glint(mouth,my,12*rise);
           }
           break;
         }
