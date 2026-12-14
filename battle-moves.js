@@ -45,7 +45,7 @@
       'thunder barrage':'rain','storm arc':'lightning','thunder nova':'burst','spark talon':'slash',
       'flash strike':'dash','solar cataclysm':'burst','frozen tempest':'storm','shard field':'rain',
       'signal battery':'buff','lightning surge':'lightning','sunbeam nova':'beam','seismic wave':'split',
-      'soul drain':'drain','earth siphon':'drain','gravity ripple':'wave','arc flash':'lightning',
+      'soul drain':'drain','earth siphon':'drain','gravity ripple':'wave','arc flash':'arcFlash',
       'glacier crush':'slam','primal quake':'split','ocean crush':'slam','bramble burst':'roots',
       'thunderhead dive':'slam','crown of lightning':'lightning','flywheel slash':'slash',
       'volt spark':'spark','static spring':'spring',
@@ -129,6 +129,20 @@
             });
           }
           break;
+        }
+        case 'arcFlash':{
+          const reach=unit((p-.69)/.31),origin=dx*.8;
+          for(let j=-1;j<=1;j++){
+            let route='M'+origin+' '+dy;
+            for(let k=1;k<=24;k++){
+              const f=reach*k/24;
+              const y=dy*(1-f)+sin(f*Math.PI)*(j*29+6*sin(t*69+k*17+j*8));
+              route+=' L'+origin*(1-f)+' '+y;
+            }
+            path(route,null,'#c8f634',j?3:6);path(route,null,W,j?1:2);
+          }
+          halo(origin,dy,23*rise,'#dafa53');glint(origin,dy,16*rise);
+          if(a>0)glint(0,0,44*(1-a));break;
         }
         case 'spark':{
           const z=unit((p-.52)/.48),x=dx*.78*(1-z),y=dy*(1-z)-17*sin(z*Math.PI);
