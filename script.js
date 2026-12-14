@@ -8357,6 +8357,17 @@ function enemyFinishingMove(b,normalDamage,elementalDamage,breakerDamage,guarded
   return null;
 }
 
+// Phase 10E.2: evaluate the HP a support can actually restore, not just missing HP.
+function enemyTeamHealPreview(b){
+  const members=b.rivalSquad?.length?b.rivalSquad.map((member,i)=>i===b.activeRivalIndex
+    ?{hp:b.enemyHP,maxHP:b.enemyMaxHP}:member):[{hp:b.enemyHP,maxHP:b.enemyMaxHP}];
+  return members.reduce((total,member)=>{
+    if(!(member.hp>0&&member.maxHP>0))return total;
+    const missing=Math.max(0,member.maxHP-member.hp);
+    return total+Math.min(missing,Math.ceil(member.maxHP*.15));
+  },0);
+}
+
 function enemyAttack(previousAction = "") {
   if (!currentBattle || battleFinished || currentBattle.enemyHP <= 0) return;
 
@@ -8415,16 +8426,27 @@ function enemyAttack(previousAction = "") {
     currentBattle.turn-(currentBattle.lastEnemyRoleTurn||-3)>=3;
   const lethal=advancedAI?finishingHit:normalDamage>=currentBattle.playerHP&&!playerIsDefending;
   if(!clearFirewall&&roleReady&&!lethal&&!bossAwakened&&!canBreakGuard){
-    let roleMessage="";
-    if(role==="tank"&&aboutToBeHit&&!currentBattle.enemyGuard&&currentBattle.enemyHP<currentBattle.enemyMaxHP*0.7){
+    let roleMessage="",roleCost=40;
+    if(role==="tank"&&aboutToBeHit&&!currentBattle.enemyGuard&&currentBattle.enemyHP<currentBattle.enemyMaxHP*0.7&&
+       (!advancedAI||currentBattle.enemySignal<=70)){
       currentBattle.enemyGuard=true;
-      battleEffect("enemy",null,"guard",false,"Fortify");
-      if(!advancedAI)gainSignal("enemy",15);
-      roleMessage="uses Fortify and braces for your next attack, recovering 15 Signal!";
+      if(advancedAI){
+        // Ordinary Guard offers the same protection and recovers Signal without paying for Fortify.
+        // Keep the existing role-action cooldown and reserve this choice for useful resource recovery.
+        roleCost=0;
+        gainSignal("enemy",30);
+        battleEffect("enemy",null,"guard");
+        roleMessage="guards to conserve resources and builds 30 Signal!";
+      }else{
+        battleEffect("enemy",null,"guard",false,"Fortify");
+        gainSignal("enemy",15);
+        roleMessage="uses Fortify and braces for your next attack, recovering 15 Signal!";
+      }
     } else if(role==="support"){
       const roster=currentBattle.rivalSquad;
       const missing=roster?roster.reduce((sum,m,i)=>sum+(i===currentBattle.activeRivalIndex?currentBattle.enemyMaxHP-currentBattle.enemyHP:m.hp>0?m.maxHP-m.hp:0),0):currentBattle.enemyMaxHP-currentBattle.enemyHP;
-      if(missing>=currentBattle.enemyMaxHP*0.35){
+      if(missing>=currentBattle.enemyMaxHP*0.35&&
+         (!advancedAI||enemyTeamHealPreview(currentBattle)>=Math.ceil(currentBattle.enemyMaxHP*.15))){
         const before = currentBattle.enemyHP;
         if(roster){
           saveActiveRivalState();
@@ -8437,8 +8459,7 @@ function enemyAttack(previousAction = "") {
       }
     }
     if(roleMessage){
-      currentBattle.enemySignal-=40;
-      if(advancedAI&&role==="tank")gainSignal("enemy",15);
+      currentBattle.enemySignal-=roleCost;
       currentBattle.lastEnemyRoleTurn=currentBattle.turn;
       battleLog.textContent="TURN "+currentBattle.turn+": "+previousAction+" "+enemy.name+" "+roleMessage;
       updateBattleSignals();
