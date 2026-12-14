@@ -2705,7 +2705,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const expansionKey="monsterDiscoveryExpansion";
   const gearNames={fang:"Power Fang",armour:"Guardian Armour",core:"Vitality Core",amulet:"Healing Amulet",amplifier:"Signal Amplifier",orb:"Disruption Orb",relic:"Experience Relic",charm:"Elemental Charm",lens:"Precision Lens",scope:"Critical Module"};
   const gearRarities=["Common","Uncommon","Rare","Epic","Legendary"];
-  const gearBonuses={fang:[4,6,9,12,15],armour:[4,6,9,12,15],core:[5,8,12,16,20],amulet:[2,4,6,8,10],amplifier:[4,6,9,12,15],orb:[3,5,7,10,12],relic:[5,8,12,16,20],charm:[5,8,12,16,20],lens:[3,5,7,10,12],scope:[2,4,6,8,10]};
+  const gearBonuses={fang:[4,6,9,12,15],armour:[4,6,9,11,13],core:[5,8,10,12,15],amulet:[2,4,6,8,10],amplifier:[4,6,9,12,15],orb:[3,5,7,10,12],relic:[5,8,12,16,20],charm:[5,8,12,16,20],lens:[3,5,7,10,12],scope:[2,4,6,8,10]};
   function gearBonus(kind,tier){return gearBonuses[kind]?.[tier]??0;}
   function gearBonusUnit(kind){return ["amplifier","orb"].includes(kind)?" Signal":["amulet","scope","lens"].includes(kind)?" percentage points":"%";}
   let expansion={claims:{},equipped:{},eggs:{},skins:{}};
