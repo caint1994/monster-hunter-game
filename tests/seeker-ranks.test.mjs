@@ -1,0 +1,152 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import vm from "node:vm";
+const source=readFileSync(new URL("../script.js",import.meta.url),"utf8");
+function section(a,b){const i=source.indexOf(a),j=source.indexOf(b,i+1);assert.ok(i>=0&&j>i);return source.slice(i,j);}
+const clone=x=>JSON.parse(JSON.stringify(x));
+function harness(initial={}){
+  let failure=null,discoveryCount=initial.discoveries||0;
+  const c=vm.createContext({
+    missionState:clone(initial.state||{lifetimeWins:0}),collection:clone(initial.collection||[]),
+    donatedMonsters:clone(initial.donated||[]),expansion:clone(initial.expansion||{claims:{}}),
+    hunterCoins:initial.coins??100,missionsWritable:true,collectionWritable:true,expansionWritable:true,economyWritable:true,
+    uniqueDiscoveryCount:()=>discoveryCount,bossMedals:new Set(),championshipWins:0,towerBest:()=>0,
+    ordinaryFamilies:[{id:"fire"},{id:"water"}],gearNames:{fang:"Fang",armour:"Armour"},
+    rewardHash:s=>[...s].reduce((n,c)=>n+c.charCodeAt(0),0),
+    itemCatalog:Object.fromEntries([["xp_lesser",25],["xp_charged",100],["xp_refined",300],["xp_genesis",5000]].map(([id,xp])=>[id,{name:id,xp}])),
+    updateMonsterForm:m=>{m.name=m.familyId;},rememberBestiaryProgress:()=>{}
+  });
+  c.barcodeClaimed=code=>c.collection.some(m=>m.barcode===code)||c.donatedMonsters.some(m=>m.barcode===code)||Object.hasOwn(c.expansion.claims,code);
+  c.saveMissions=next=>{if(failure==="journal"&&next.seekerPendingRank&&!c.missionState.seekerPendingRank||failure==="final"&&!next.seekerPendingRank&&c.missionState.seekerPendingRank)return false;c.missionState=clone(next);return true;};
+  c.saveCollection=()=>failure!=="collection";
+  c.saveExpansion=next=>{if(failure==="gear")return false;c.expansion=clone(next);return true;};
+  c.saveCoins=(value,rankClaim)=>{if(failure==="coins"||c.missionState.seekerPendingRank&&!rankClaim)return false;c.hunterCoins=value;return true;};
+  vm.runInContext(section("function seekerXPForRank(","const hunterAppearanceOptions")+section("function battleSeekerXP(","function renderBattleNextSteps("),c);
+  return {c,fail:value=>failure=value,discoveries:value=>discoveryCount=value,snapshot:()=>clone({state:c.missionState,collection:c.collection,donated:c.donatedMonsters,expansion:c.expansion,coins:c.hunterCoins})};
+}
+test("numerical rank thresholds remain exact through rank 10000 and settle at 500 EXP",()=>{
+  const {c}=harness();
+  for(let rank=1;rank<=10000;rank++){
+    const xp=c.seekerXPForRank(rank);
+    assert.equal(c.hunterRank(xp).rank,rank);
+    if(rank>1)assert.equal(c.hunterRank(xp-1).rank,rank-1);
+    assert.equal(c.seekerXPForRank(rank+1)-xp,Math.min(500,100+25*(rank-1)));
+  }
+});
+test("existing titles survive one-time migration; collection dismissal cannot reduce permanent EXP",()=>{
+  const h=harness({state:{lifetimeWins:4000},discoveries:20});
+  assert.ok(h.c.initializeSeekerProgress());
+  assert.equal(h.c.hunterRank(h.c.hunterPoints()).title,"Mythical Seeker");
+  const xp=h.c.hunterPoints();
+  h.discoveries(0);h.c.missionState.lifetimeWins=0;
+  assert.ok(h.c.initializeSeekerProgress());assert.equal(h.c.hunterPoints(),xp);
+  assert.ok(h.c.awardSeekerXP(25));assert.equal(h.c.hunterPoints(),xp+25);
+  assert.equal(h.c.awardSeekerXP(-1),false);
+});
+test("rank reward schedule includes all recurring and milestone packages",()=>{
+  const {c}=harness();
+  assert.equal(c.seekerRankReward(1),null);
+  assert.equal(c.seekerRankReward(2).coins,50);
+  assert.equal(c.seekerRankReward(5).coins,150);
+  assert.equal(c.seekerRankReward(10).coins,400);
+  assert.equal(c.seekerRankReward(25).monster,"Rare");
+  assert.equal(c.seekerRankReward(50).monster,"Epic");
+  assert.equal(c.seekerRankReward(75).gear,4);
+  assert.equal(c.seekerRankReward(100).monster,"Legendary");
+  assert.ok(c.seekerRankReward(100).essences.includes("xp_genesis"));
+  assert.equal(c.seekerRankReward(125).gear,4);
+  assert.equal(c.seekerRankReward(150).monster,"Legendary");
+});
+test("38 interrupted rank packages recover without duplicate coins, monsters, gear or essence",()=>{
+  const {c:rules}=harness();
+  let cases=0;
+  for(const rank of [2,5,10,25,50,75,100,125,150]){
+    for(const failure of ["journal","collection","gear","coins","final"]){
+      const expected=rules.seekerRankReward(rank);
+      if(failure==="gear"&&expected.gear===null)continue;
+      const h=harness({state:{seekerXP:rules.seekerXPForRank(rank),seekerClaimedRank:rank-1}});
+      h.fail(failure);assert.equal(h.c.claimSeekerRank(rank),false);
+      const recovered=harness(h.snapshot());
+      assert.equal(recovered.c.claimSeekerRank(rank),true,rank+"/"+failure);
+      assert.equal(recovered.c.claimSeekerRank(rank),false);
+      const state=recovered.snapshot();
+      assert.equal(state.coins,100+expected.coins);
+      assert.equal(state.donated.length,expected.essences.length);
+      assert.equal(state.collection.length,Number(Boolean(expected.monster)));
+      assert.equal(Object.keys(state.expansion.claims).length,Number(expected.gear!==null));
+      assert.equal(state.state.seekerClaimedRank,rank);
+      assert.equal(state.state.seekerPendingRank,undefined);
+      cases++;
+    }
+  }
+  assert.equal(cases,38);
+});
+test("locked, skipped, malformed and previously claimed ranks are refused",()=>{
+  const {c}=harness({state:{seekerXP:100,seekerClaimedRank:1}});
+  assert.equal(c.validSeekerProgress({seekerXP:100,seekerClaimedRank:3}),false);
+  assert.equal(c.validSeekerProgress({seekerXP:-1,seekerClaimedRank:1}),false);
+  assert.equal(c.validSeekerProgress({seekerXP:100,seekerClaimedRank:1,seekerPendingRank:{rank:3,coinsBefore:100}}),false);
+  for(const n of [1,3,2.5,"2",NaN])assert.equal(c.claimSeekerRank(n),false);
+  assert.equal(c.claimSeekerRank(2),true);
+  assert.equal(c.claimSeekerRank(2),false);
+});
+test("victory EXP distinguishes battle modes and excludes practice",()=>{
+  const {c}=harness();
+  for(const [battle,expected] of [[{},10],[{wildEncounter:true},15],[{secretCode:"x"},15],[{rivalSquad:[]},25],[{towerFloor:1},35],[{regionIndex:0},50],[{championship:true},75],[{developerPractice:true,championship:true},0]])assert.equal(c.battleSeekerXP(battle),expected);
+  assert.match(source,/if \(won && !currentBattle\.developerPractice\) \{\s*const seekerAward=battleSeekerXP\(currentBattle\)/);
+});
+test("scan EXP uses the daily authorization gate, one-time discovery claims and a reduced repeat award",()=>{
+  const scan=section("async function processDailyScan(","function makeScanner(");
+  assert.ok(scan.indexOf("if (!allowed)")<scan.indexOf("awardSeekerXP(5)"));
+  assert.match(scan,/const repeat=barcodeClaimed\(barcode\)/);
+  assert.match(scan,/if\(repeat&&awardSeekerXP\(5\)\)/);
+  assert.equal([...source.matchAll(/missionEvent\("scans",25\)/g)].length,4);
+});
+
+
+test("eligible repeat scans award 5 Seeker EXP only once per day; denied scans award nothing",async()=>{
+  const {c}=harness({state:{seekerXP:0,seekerClaimedRank:1}});
+  const seen=new Set(),known=new Set(["5901234123457"]),reveals=[],notices=[];
+  Object.assign(c,{
+    firstHuntBarcode:"0200000000035",firstHuntCamera:false,
+    registerAccountScan:async barcode=>{if(seen.has(barcode))return false;seen.add(barcode);return true;},
+    pendingAccountScans:new Map(),crypto:{randomUUID:()=>"request"},
+    barcodeClaimed:barcode=>known.has(barcode),
+    discoverMonster:barcode=>reveals.push(barcode),
+    document:{getElementById:()=>null},statusText:{},scannerFeedback:()=>{},
+    refreshScannerEnergy:()=>{},refreshWeeklyScannerChallenge:()=>{},showFirstHuntDiscovery:()=>{}
+  });
+  c.showSeekerScanXP=amount=>notices.push(amount);
+  vm.runInContext(section("async function processDailyScan(","function makeScanner("),c);
+  await c.processDailyScan("5901234123457");
+  assert.equal(c.hunterPoints(),5);assert.deepEqual(notices,[5]);
+  await c.processDailyScan("5901234123457");
+  assert.equal(c.hunterPoints(),5);assert.equal(reveals.length,1);
+  await c.processDailyScan("5901234123458");
+  assert.equal(c.hunterPoints(),5,"A new scan is credited only after discovery claim");
+  assert.equal(reveals.length,2);
+  c.registerAccountScan=async()=>false;
+  await c.processDailyScan("5901234123459");assert.equal(c.hunterPoints(),5);
+  c.registerAccountScan=async()=>{throw Error("offline");};
+  await c.processDailyScan("5901234123450");assert.equal(c.hunterPoints(),5);
+  seen.clear();c.registerAccountScan=async barcode=>{if(seen.has(barcode))return false;seen.add(barcode);return true;};
+  await c.processDailyScan("5901234123457");assert.equal(c.hunterPoints(),10);
+});
+
+
+test("rank Essence receipts never unlock BornDex species, but earned and donated monsters do",()=>{
+  const h=harness({state:{seekerXP:100,seekerClaimedRank:1}}),c=h.c;
+  Object.assign(c,{bestiarySeen:new Set(),knownForms:new Set(["fire","water"]),canonicalForm:n=>n,getFamily:m=>({forms:[{name:m.familyId}]})});
+  vm.runInContext(section("function visibleBestiaryForms(","function rememberBestiaryProgress("),c);
+  assert.equal(c.claimSeekerRank(2),true);
+  assert.equal(c.donatedMonsters.length,1);
+  assert.equal(c.visibleBestiaryForms().size,0);
+  c.donatedMonsters[0].capsuleXP=0;
+  assert.equal(c.visibleBestiaryForms().size,0,"Consumed receipts remain excluded");
+  c.collection.push({barcode:"SEEKER-RANK-25-MONSTER",familyId:"fire",name:"fire"});
+  assert.deepEqual([...c.visibleBestiaryForms()],["fire"]);
+  const earned=c.collection.pop();c.donatedMonsters.push({...earned,donated:true,capsuleXP:100});
+  c.donatedMonsters.push({barcode:"5901234123457",familyId:"water",name:"water",donated:true,capsuleXP:0});
+  assert.deepEqual([...c.visibleBestiaryForms()].sort(),["fire","water"]);
+});

@@ -323,6 +323,7 @@ function restoreFixture(){
  const storage=new Map([["coins","12"],["monsterCollection","[]"]]),alerts=[];let reloads=0,writes=0;
  const c=vm.createContext({testMode:false,accountAutosave:null,restoreInput:{files:[]},fullSaveKeys:keys,bestiaryKey:"bestiary",inventoryKey:"inventory",rewardLedgerKey:"ledger",regionProgressKey:"region",bossMedalsKey:"medals",championshipKey:"championship",economyKey:"coins",missionKey:"missions",expansionKey:"expansion",families:[{id:"fire"}],rarityXP:{Common:100},itemIDs:["potion"],knownForms:new Set(),regions:[0,1,2,3],gearNames:{fang:"Power Fang"},expeditionRoutes:[{}],confirm:()=>true,alert:x=>alerts.push(x),location:{reload(){reloads++;}},gameStorage:{getItem:k=>storage.get(k)??null,setItem(k,v){writes++;storage.set(k,v);},removeItem:k=>storage.delete(k)}});
  vm.runInContext(source.slice(source.indexOf("const coreMoves="),source.indexOf("function useCoreMove(")),c);
+ vm.runInContext(fn("seekerXPForRank","const hunterAppearanceOptions"),c);
  const start=source.indexOf('restoreInput.addEventListener("change", async () => {'),end=source.indexOf("\n});",start);
  assert.ok(start>=0&&end>start);
  const restore=vm.runInContext("("+source.slice(start+'restoreInput.addEventListener("change", '.length,end+2)+")",c);
@@ -349,6 +350,17 @@ test("full backup keeps reserves, donated barcode records and XP Capsules", asyn
  assert.equal(fixture.reloads(), 1);
  assert.deepEqual(JSON.parse(fixture.storage.get("monsterCollection")), [reserved, donated]);
 });
+test("Seeker rank and pending claim state round-trip in existing full backups",async()=>{
+ const f=restoreFixture();
+ const mission={day:"2026-12-14",scans:2,wins:1,evolutions:0,lifetimeWins:1,claimed:[],achievements:[],seekerXP:100,seekerClaimedRank:1,seekerPendingRank:{rank:2,coinsBefore:250}};
+ f.data.missions=JSON.stringify(mission);
+ await f.run();assert.equal(f.reloads(),1);
+ assert.deepEqual(JSON.parse(f.storage.get("missions")),mission);
+ for(const corrupt of [{...mission,seekerXP:-1},{...mission,seekerClaimedRank:3},{...mission,seekerPendingRank:{rank:4,coinsBefore:250}}]){
+  const bad=restoreFixture();bad.data.missions=JSON.stringify(corrupt);
+  await bad.run();assert.equal(bad.writes(),0);assert.equal(bad.reloads(),0);assert.match(bad.alerts.at(-1),/Invalid Seeker rank progress/);
+ }
+});
 test("invalid backups are rejected before storage writes",async()=>{
  for(const corrupt of [
  f=>{f.data.monsterCollection=JSON.stringify([f.m,f.m]);},
@@ -365,12 +377,21 @@ test("interrupted full restore rolls back previous progress",async()=>{
  await f.run();assert.equal(f.reloads(),0);assert.equal(f.storage.get("coins"),"12");assert.equal(f.storage.get("monsterCollection"),"[]");assert.match(f.alerts.at(-1),/previous save recovered/);
 });
 
-test("hunter rank thresholds and recorded progression",()=>{
- const c=vm.createContext({uniqueDiscoveryCount:()=>50,collection:Array(10),missionState:{lifetimeWins:20},bossMedals:new Set([0,1]),championshipWins:1,towerBest:()=>4});
- vm.runInContext(fn("hunterRank","function renderMissions"),c);
- assert.equal(c.hunterPoints(),660);
- for(const [p,i] of [[0,0],[99,0],[100,1],[299,1],[300,2],[750,3],[1500,4],[3000,5],[6000,6],[12000,7]])assert.equal(c.hunterRank(p).index,i);
- assert.equal(c.hunterRank(12000).next,null);
+test("hunter rank migration retains earned titles and permanent numerical progression",()=>{
+ const c=vm.createContext({uniqueDiscoveryCount:()=>50,collection:Array(10),missionState:{lifetimeWins:20},bossMedals:new Set([0,1]),championshipWins:1,towerBest:()=>4,missionsWritable:true});
+ c.saveMissions=next=>{c.missionState=next;return true;};
+ vm.runInContext(fn("seekerXPForRank","const hunterAppearanceOptions"),c);
+ assert.equal(c.hunterPoints(),1800,"The previous Tracker title is preserved at Rank 10");
+ assert.equal(c.hunterRank(c.hunterPoints()).title,"Tracker");
+ assert.ok(c.initializeSeekerProgress());
+ assert.equal(c.missionState.seekerClaimedRank,1);
+ c.collection.length=0;c.missionState.lifetimeWins=0;
+ assert.equal(c.hunterPoints(),1800,"Rank cannot decrease after migration");
+ for(const [rank,title] of [[1,"Rookie Seeker"],[5,"Scout"],[10,"Tracker"],[25,"Veteran Seeker"],[50,"Elite Seeker"],[75,"Master Seeker"],[90,"Grandmaster"],[100,"Mythical Seeker"],[1000,"Mythical Seeker"]]){
+  const xp=c.seekerXPForRank(rank),info=c.hunterRank(xp);
+  assert.equal(info.rank,rank);assert.equal(info.title,title);
+  assert.equal(info.next-xp,Math.min(500,100+25*(rank-1)));
+ }
 });
 test("season progress resets on month change without changing prior records",()=>{
  const c=vm.createContext({});
