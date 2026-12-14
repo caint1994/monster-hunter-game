@@ -5774,7 +5774,8 @@ function selectBattleMode(mode) {
           (team.length&&!existingRoles.has(getRole(entry.monster))?25:0)+
           5*entry.counters.filter(t=>!covered.has(t)).length+
           3*entry.resists.filter(t=>!resisted.has(t)).length+(entry.free?4:0);
-        return strength*100+synergy*Math.min(1,strength*2);
+        // Preserve the strongest opening monster; complement it with the remaining slots.
+        return strength*100+(team.length?synergy*Math.min(1,strength*2):0);
       };
       candidates.sort((a,b)=>score(b)-score(a)||b.power-a.power||String(a.monster.barcode).localeCompare(String(b.monster.barcode)));
       const chosen=candidates[0];team.push(chosen.monster);
