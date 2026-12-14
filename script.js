@@ -7989,6 +7989,7 @@ function enemyAttack(previousAction = "") {
     enemyCore=specialtyChoice.key;
     currentBattle.enemySignal-=usedSpecialty.cost||0;
     currentBattle.lastEnemySpecialtyTurn=currentBattle.turn;
+    currentBattle.enemySpecialtyAttempts=(currentBattle.enemySpecialtyAttempts||0)+1;
     damage=specialtyChoice.damage;
     breakingGuard=!!usedSpecialty.pierce;
     secondaryMove=!!usedSpecialty.effect;
@@ -8805,6 +8806,9 @@ function selectEnemySpecialty(b,guarded,shield,normalDamage,elementalDamage,cond
      b.rivalSquad?.[b.activeRivalIndex]?.boss)return null;
   const enemy=b.enemy,player=b.player;
   if(!enemy||!player||b.enemyHP<=0||b.playerHP<=0||combatCondition(enemy)?.kind==="signal jam")return null;
+  // Campaign rivals get one situational comeback specialty per battle. Developer practice
+  // retains the more demanding three-turn cadence for testing all 104 moves.
+  if(!b.developerPractice&&((b.enemySpecialtyAttempts||0)>=1||b.turn<5||b.turn%3!==2||b.enemyHP/b.enemyMaxHP>=b.playerHP/b.playerMaxHP))return null;
   const projected=(raw,pierce=false)=>enemyProjectedDamage(raw,b.playerMaxHP,guarded,shield,pierce);
   if(projected(normalDamage)>=b.playerHP||(!guarded&&b.enemySignal>=35&&projected(elementalDamage)>=b.playerHP))return null;
   const signalValue=Math.max(.08,b.playerMaxHP*.001);
@@ -8845,7 +8849,7 @@ function selectEnemySpecialty(b,guarded,shield,normalDamage,elementalDamage,cond
       (move.energy?elementalDamage:normalDamage)*move.power;
     const damage=Math.max(1,Math.round(raw));
     const score=evaluate(key,move,damage,move.gain,utility);
-    if(score>=baseline*1.03&&(!best||score>best.score))best={key,move,damage,score};
+    if(score>=baseline*(b.developerPractice?1.03:1.25)&&(!best||score>best.score))best={key,move,damage,score};
   }
   return best;
 }
