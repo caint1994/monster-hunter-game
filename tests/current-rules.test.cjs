@@ -874,3 +874,28 @@ test("Phase 10C loadout editor previews, saves, restores and dispatches offline 
  fail=false;busy=true;panel=c.battleKitPanel(m);assert.equal(button("Save changes").disabled,true);assert.equal(button("Use preset").disabled,true);
  busy=false;panel=c.battleKitPanel(m);button("Delete preset").click();assert.deepEqual(plain(c.readMovePresets(m)),[null,null,null]);assert.deepEqual(active(),preset);assert.equal(gear()[m.barcode],"lens");assert.equal(writes,4);
 });
+
+test("easy Standard auto battle requires a clear level and stat lead and stops before risky play",()=>{
+ const c=vm.createContext({monsterStats:m=>m.stats,equippedMoves:()=>["physical","energy","breaker"],
+  moveDefinition:(_m,key)=>({physical:{power:1,gain:20},energy:{power:1,cost:35,energy:true},breaker:{power:1.55,cost:55,pierce:true}})[key],
+  standardMoveDamage:(_a,_d,energy)=>energy?45:20,getMoveDamage:()=>36,moveAccuracy:()=>100});
+ vm.runInContext(fn("easyBattleEligible"," function renderEasyBattleControls"),c);
+ const stats=n=>Object.fromEntries(["hp","attack","defence","specialAttack","specialDefence","speed"].map(k=>[k,n]));
+ const b={standardNumber:12,player:{level:20,stats:stats(120)},enemy:{level:15,stats:stats(100)},playerHP:100,playerMaxHP:100,enemyHP:100,playerSignal:20,turn:1};
+ assert.equal(c.easyBattleEligible(b),true);assert.equal(c.easyBattleSafe(b),true);
+ for(const changes of [{standardNumber:0},{standardNumber:401},{tutorial:true},{developerPractice:true},{rivalSquad:[]},{rivalLadder:true},{championship:true},{towerFloor:1},{regionIndex:0},{secretCode:"boss"}]){
+  assert.equal(c.easyBattleEligible({...b,...changes}),false);
+ }
+ for(const level of [15,16,17,18,19,21])assert.equal(c.easyBattleEligible({...b,enemy:{...b.enemy,level}}),false);
+ assert.equal(c.easyBattleEligible({...b,player:{...b.player,stats:stats(114)}}),false);
+ assert.equal(c.easyBattleEligible({...b,player:{...b.player,stats:stats(115)}}),true);
+ assert.equal(c.easyBattleEligible({...b,enemy:{...b.enemy,stats:stats(140)}}),false);
+ for(const changes of [{playerHP:35},{playerHP:0},{enemyHP:0},{autoPlayer:{}},{autoEnabled:true,autoStartTurn:1,turn:41}]){
+  assert.equal(c.easyBattleSafe({...b,...changes}),false);
+ }
+ assert.equal(c.easyBattleChoice(b),"physical");
+ assert.equal(c.easyBattleChoice({...b,playerSignal:35}),"energy");
+ assert.equal(c.easyBattleChoice({...b,playerSignal:55,enemyGuard:true}),"breaker");
+ c.equippedMoves=()=>["energy","breaker"];
+ assert.equal(c.easyBattleChoice(b),null);
+});
