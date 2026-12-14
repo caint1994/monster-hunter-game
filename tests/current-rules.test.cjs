@@ -800,3 +800,77 @@ test("loadout comparison uses the same recommendations and calculates neutral me
  assert.equal(c.loadoutComparisonRows(m,keys,[],"","").length,0);
  assert.equal(JSON.stringify(expansion),before);
 });
+
+test("Phase 10C loadout editor previews, saves, restores and dispatches offline moves",()=>{
+ class El{
+  constructor(tag){this.tag=tag;this.children=[];this.attrs={};this.style={};this.classList={add(){}};this.value="";this.textContent="";this.disabled=false;this.open=false;}
+  append(el){this.children.push(el);}
+  replaceChildren(){this.children=[];}
+  setAttribute(k,v){this.attrs[k]=v;}
+  addEventListener(event,handler){this["on"+event]=handler;}
+  click(){if(!this.disabled)this.onclick?.();}
+ }
+ const all=(node,p)=>[...(p(node)?[node]:[]),...node.children.flatMap(el=>all(el,p))];
+ const find=(node,p)=>{const items=all(node,p);assert.equal(items.length,1);return items[0];};
+ const plain=x=>JSON.parse(JSON.stringify(x));
+ const engine=require("../balance/engine.cjs")(),m={...engine.build(0,100,0),barcode:"5901234123457",familyId:"fire"};
+ const other={...engine.build(1,100,0),barcode:"5012340000133"};
+ const base=["physical","slam","energy","breaker"],preset=["spark","wave","dash","breach"];
+ const held={[m.barcode]:"fang",[other.barcode]:"scope"};
+ const initial={claims:{fang:{kind:"equipment",gear:"fang",tier:2},lens:{kind:"equipment",gear:"lens",tier:4},scope:{kind:"equipment",gear:"scope",tier:2}},equipped:held,moves:{[m.barcode]:base},eggs:{},skins:{}};
+ let stored=JSON.stringify(initial),writes=0,busy=false,fail=false;
+ const types=Object.fromEntries(engine.roster.flatMap(x=>x.types.map(t=>[t,t])));
+ const buttons=Array.from({length:4},()=>new El("button")),used=[];
+ const c=vm.createContext({document:{createElement:t=>new El(t)},expansion:plain(initial),expansionWritable:true,expansionKey:"expansion",collection:[m,other],monsterBusy:()=>busy,
+  gameStorage:{setItem(_key,value){if(fail)throw Error("save rejected");stored=value;writes++;}},
+  console:{error(){}},confirm:()=>true,gearNames:{fang:"Power Fang",lens:"Precision Lens",scope:"Critical Module"},
+  gearRarities:["Common","Uncommon","Rare","Epic","Legendary"],gearText:code=>code||"None",gearTacticalNote:()=>"",
+  getRole:m=>engine.profile(m).role,monsterStats:m=>m.stats,geneBonus:()=>0,offlineBalancedPower:()=>75,speciesMove:(_m,energy)=>energy?"Energy":"Physical",
+  moveElement:(m,energy)=>engine.profile(m).types[energy?1:0]||engine.profile(m).types[0],battleTypeNames:types,battleTypeSymbols:types,
+  moveConditions:{fire:"burn"},conditionRules:{burn:[.2]},combatCondition:()=>null,
+  gearFor:(mon,kind)=>{const item=c.expansion.claims[c.expansion.equipped[mon.barcode]];return item?.gear===kind?c.gearBonus(kind,item.tier)/100:0;},
+  attackButton:buttons[0],surgeButton:buttons[1],elementalButton:buttons[2],breakerButton:buttons[3],currentBattle:null,active:true,useCoreMove:key=>used.push(key)});
+ vm.runInContext(source.slice(source.indexOf("const gearBonuses="),source.indexOf("let expansion=",source.indexOf("const gearBonuses=")))+
+  source.slice(source.indexOf("const coreMoves="),source.indexOf("function useCoreMove("))+
+  fn("saveExpansion","// V73:")+fn("gearLocked","function expansionReward"),c);
+ let panel=c.battleKitPanel(m);
+ const button=label=>find(panel,el=>el.tag==="button"&&el.textContent===label);
+ const select=label=>find(panel,el=>el.tag==="select"&&el.attrs["aria-label"]===label);
+ const comparison=()=>find(panel,el=>el.tag==="details"&&el.children.some(x=>x.tag==="summary"&&x.textContent==="Compare equipped & proposed loadout"));
+ const row=label=>find(comparison(),el=>el.tag==="tr"&&el.children[0]?.textContent===label);
+ const slots=()=>all(panel,el=>el.tag==="label").map(el=>el.children[0]);
+ const selected=()=>slots().map(el=>el.value),active=()=>plain(c.equippedMoves(m)),gear=()=>plain(c.expansion.equipped);
+ assert.deepEqual(selected(),base);assert.equal(button("Preview preset").disabled,true);
+ for(const [i,key] of preset.entries()){const slot=slots()[i];slot.value=key;slot.onchange();}
+ assert.deepEqual(selected(),preset);
+ button("Save selected moves").click();
+ assert.deepEqual(plain(c.readMovePresets(m)),[preset,null,null]);assert.deepEqual(active(),base);assert.deepEqual(gear(),held);assert.equal(writes,1);
+ select("Held item").value="lens";select("Held item").onchange();
+ select("Recommendation strategy").value="offence";select("Recommendation strategy").onchange();
+ button("Preview recommended moves").click();
+ assert.deepEqual(selected(),plain(c.recommendMoveLoadout(m,"lens","offence").keys));assert.equal(comparison().open,true);
+ assert.deepEqual(row("Held item").children.slice(1).map(x=>x.textContent),["fang","lens"]);
+ button("Preview preset").click();assert.deepEqual(selected(),preset);assert.deepEqual(active(),base);assert.deepEqual(gear(),held);assert.equal(writes,1);
+ button("Use preset").click();assert.deepEqual(active(),preset);assert.deepEqual(gear(),held);assert.equal(writes,2);
+ button("Save changes").click();assert.deepEqual(gear(),{...held,[m.barcode]:"lens"});assert.equal(writes,3);
+ c.expansion=JSON.parse(stored);panel=c.battleKitPanel(m);
+ assert.deepEqual(selected(),preset);assert.equal(select("Held item").value,"lens");assert.deepEqual(plain(c.readMovePresets(m)),[preset,null,null]);
+ assert.equal(row("Moves").children[1].textContent,row("Moves").children[2].textContent);
+ const dispatch=source.indexOf("[attackButton,surgeButton,elementalButton,breakerButton].forEach((button,slot)=>{");
+ const dispatchEnd=source.indexOf("defendButton.addEventListener",dispatch);
+ const render=source.indexOf("const player=currentBattle.player;\n  const ready=currentBattle.playerSignal;");
+ const renderEnd=source.indexOf("  defendButton.disabled = !active;",render);
+ assert.ok(dispatch>=0&&dispatchEnd>dispatch&&render>=0&&renderEnd>render);
+ vm.runInContext(source.slice(dispatch,dispatchEnd),c);
+ c.currentBattle={player:m,playerSignal:100};vm.runInContext("{"+source.slice(render,renderEnd)+"}",c);
+ for(const [i,key] of preset.entries()){
+  assert.ok(buttons[i].textContent.includes(c.moveTitle(m,key).toUpperCase()));assert.ok(buttons[i].textContent.includes(c.moveSignal(c.moveDefinition(m,key))));
+  assert.equal(buttons[i].disabled,false);buttons[i].click();
+ }
+ assert.deepEqual(used,preset);
+ c.currentBattle.playerSignal=0;vm.runInContext("{"+source.slice(render,renderEnd)+"}",c);
+ for(const [i,key] of preset.entries())assert.equal(buttons[i].disabled,!!c.moveDefinition(m,key).cost);
+ const saved=stored;fail=true;button("Delete preset").click();assert.equal(stored,saved);assert.equal(writes,3);assert.deepEqual(plain(c.readMovePresets(m)),[preset,null,null]);
+ fail=false;busy=true;panel=c.battleKitPanel(m);assert.equal(button("Save changes").disabled,true);assert.equal(button("Use preset").disabled,true);
+ busy=false;panel=c.battleKitPanel(m);button("Delete preset").click();assert.deepEqual(plain(c.readMovePresets(m)),[null,null,null]);assert.deepEqual(active(),preset);assert.equal(gear()[m.barcode],"lens");assert.equal(writes,4);
+});
