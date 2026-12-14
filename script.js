@@ -4,6 +4,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const developerTestRequested = launchParams.get("devtest") === "1";
   // Test privileges require the authenticated developer route; public ?test=1 is disabled.
   const testMode = developerTestRequested;
+  let authorizedDeveloperTest = false;
   const guestMode = launchParams.get("guest") === "1";
   function reloadAccountAfterRestore(event) {
     if (event.persisted && !testMode && launchParams.get("guest") !== "1" && launchParams.get("account") === "1") location.reload();
@@ -121,6 +122,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         location.replace("index.html?account=1");
         return;
       }
+      authorizedDeveloperTest = developerTestRequested && Boolean(developerAccess);
       if (developerAccess) {
         const toggle = document.createElement("a");
         toggle.href = developerTestRequested ? "index.html?account=1" : "index.html?account=1&devtest=1";
@@ -1431,6 +1433,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const rivalRoster = document.getElementById("rivalRoster");
   const rivalTrainerName = document.getElementById("rivalTrainerName");
   let rivalModeSelected = false;
+  let developerPracticeSelected = false;
   const regionButtons = document.getElementById("regionButtons");
   const regionStatus = document.getElementById("regionStatus");
   const regionProgressKey = "monsterRegionProgress";
@@ -4603,6 +4606,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         index < 0 || index >= regions.length) return;
     championshipSelected = false; towerSelected=false;
     selectedRegion = index;
+    developerPracticeSelected = false;
     rivalModeSelected = false;
     renderBattleSelection();
     showBattleSetupStep("squad", true);
@@ -4735,7 +4739,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if(types.size===3)addTip("Type bonus:","Three different elements provide Elemental Balance (+5% HP, or +7% total with Role Balance).");
       else if(types.size===1)addTip("Type bonus:","Matching elements provide Type Unity (+10 starting Signal).");
     }
-    if(!pendingWildEncounter&&!rivalModeSelected&&!championshipSelected&&!towerSelected&&selectedRegion===null&&standardCleared()<400){
+    if(!developerPracticeSelected&&!pendingWildEncounter&&!rivalModeSelected&&!championshipSelected&&!towerSelected&&selectedRegion===null&&standardCleared()<400){
       const next=standardStage(standardCleared()+1);
       addTip("Next Standard battle:","Battle "+next.number+" features a Level "+next.level+" "+
         battleTypeNames[next.type]+" opponent. "+
@@ -4816,6 +4820,14 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
     panel.hidden=false;
+    if(developerPracticeSelected && authorizedDeveloperTest){
+      renderBattleAssessment(null);
+      opponent.textContent=selectedSquad.length ? "Matched opponents: "+selectedSquad.map(m=>"Level "+m.level+" "+m.rarity).join(" / ")+". Random species." : "Select 1–3 Scanborn. Each opponent matches a squad member’s level and rarity.";
+      difficulty.textContent="Full-strength opponents with advanced AI; normal species strengths and weaknesses apply.";
+      rewards.textContent="Practice only · No EXP, coins, mastery or ladder progress.";
+      if(milestone)milestone.textContent="No milestone rewards.";
+      return;
+    }
     const rival=rivalModeSelected;
     const cleared=rival?rivalCleared():standardCleared();
     const stageNumber=cleared>=400?400:cleared+1;
@@ -4985,9 +4997,11 @@ setupDrills();
 
 function selectBattleMode(mode) {
     if (pendingWildEncounter) return;
+    if (mode === "developer-practice" && !authorizedDeveloperTest) return;
     if (mode === "championship" && (!championshipWritable || !championshipUnlocked())) return;
     if (mode === "tower" && (!championshipWins || !expansionWritable)) return;
     selectedRegion = null;
+    developerPracticeSelected = mode === "developer-practice";
     rivalModeSelected = mode === "rival";
     championshipSelected = mode === "championship";
     towerSelected = mode === "tower";
@@ -5463,6 +5477,7 @@ function selectBattleMode(mode) {
   }
   // Recommend against the NEXT advertised ladder stage, not future hidden encounters.
   function nextCounterStage(){
+    if(developerPracticeSelected)return null;
     if(pendingWildEncounter||championshipSelected||towerSelected||selectedRegion!==null)return null;
     const rival=rivalModeSelected;
     const cleared=rival?rivalCleared():standardCleared();
@@ -5595,7 +5610,9 @@ function selectBattleMode(mode) {
       rivalModeStatus.textContent = towerSelected ? "TOWER FLOOR "+(towerBest()+1)+" • Select three Scanborn" : championshipSelected ? "GRAND CHAMPIONSHIP: Select three Scanborn • Variable XP" : selectedRegion !== null
         ? "REGION CHALLENGE: " + regions[selectedRegion].name +
           " — defeat three rivals and the region boss for variable XP and a unique medal."
-        : rivalModeSelected
+        : developerPracticeSelected && authorizedDeveloperTest
+          ? "DEVELOPER TEST BATTLE: level- and rarity-matched opponents · No rewards"
+          : rivalModeSelected
           ? rivalStatus()
           : standardStatus();
     }
@@ -6245,6 +6262,7 @@ function selectBattleMode(mode) {
     const monster = firstBattleMonster();
     if (!monster || missionState.lifetimeWins) return;
     selectedSquad = [monster];
+    developerPracticeSelected = false;
     championshipSelected = false;
     towerSelected = false;
     selectedRegion = null;
@@ -7004,6 +7022,28 @@ const rivalTrainerNames = [
   "Scout Rowan", "Captain Mira", "Challenger Flint", "Tactician Nova"
 ];
 
+// Developer-only practice opponents use the real species stat formula, not ladder scaling.
+function makeDeveloperPracticeSquad(team, random=Math.random) {
+  const used=new Set();
+  return team.map((player,index)=>{
+    const pool=(player.rarity==="Mythical"?mythicalFamilies:ordinaryFamilies)
+      .flatMap(f=>f.forms.map(form=>({familyId:f.id,name:form.name})));
+    const fresh=pool.filter(m=>!used.has(m.name));
+    const choices=fresh.length?fresh:pool;
+    const pick=choices[Math.floor(random()*choices.length)];
+    used.add(pick.name);
+    const monster={...pick,barcode:"DEV-PRACTICE-"+index+"-"+Math.floor(random()*1000000000),
+      level:Math.max(1,Math.min(100,Math.floor(Number(player.level)||1))),
+      rarity:player.rarity,xp:0,attack:1,defence:1,
+      statTraining:{...trainingAllocation(player)}};
+    updateMonsterForm(monster);
+    const stats=monsterStats(monster);
+    monster.attack=stats.attack;monster.defence=stats.defence;
+    const maxHP=getMaxHP(monster);
+    return {monster,hp:maxHP,maxHP,signal:20,guard:false};
+  });
+}
+
 function makeRivalSquad(leadMonster, leadEnemy) {
   const rivalTypes = [getBattleType(leadEnemy)];
   const roster = [leadEnemy];
@@ -7610,6 +7650,12 @@ function renderBattleNextSteps(won){
     button.onclick=()=>{if(currentBattle!==battle)return;handler();};
     actions.append(button);
   };
+  if(battle.developerPractice){
+    hint.textContent="Practice complete. No rewards or ladder progress recorded.";
+    addAction("Test again",()=>{battleAgainButton.click();selectBattleMode("developer-practice");});
+    addAction("Choose another battle",()=>battleAgainButton.click());
+    return;
+  }
   if(won&&isLadder){
     const cleared=isRival?rivalCleared():standardCleared();
     if(cleared<400)addAction("Continue "+(isRival?"Rival Trainer":"Standard Arena"),()=>{
@@ -7678,17 +7724,17 @@ function finishBattle(won, message) {
   if(won&&currentBattle.towerFloor){const floor=currentBattle.towerFloor;if(floor===towerBest()+1&&saveExpansion({...expansion,towerBest:floor}))message+=" Tower floor "+floor+" cleared!";else message+=" Tower record could not be saved.";}
   if(won&&currentBattle.rivalNumber){const n=currentBattle.rivalNumber;if(n===rivalCleared()+1&&saveExpansion({...expansion,rivalCleared:n}))message+=" Rival trainer "+n+"/400 defeated!"+(rivalMilestones.some(m=>m.number===n)?" Milestone reward unlocked — claim in Rival Trainer rewards.":"")+(n===400?" Rival ladder complete! Rival Champion title unlocked!":"");else message+=" Rival progress could not be saved.";}
   if(won&&currentBattle.standardNumber){const n=currentBattle.standardNumber;if(n===standardCleared()+1&&saveExpansion({...expansion,standardCleared:n}))message+=" Standard battle "+n+"/400 cleared!"+(arenaMilestones.some(m=>m[0]===n)?" Milestone reward unlocked — claim in Standard Arena.":"")+(n===400?" Ladder complete!":"");else message+=" Standard progress could not be saved.";}
-  if (won) { missionEvent("wins"); message+=awardMastery(); }
+  if (won && !currentBattle.developerPractice) { missionEvent("wins"); message+=awardMastery(); }
   renderHunterIdentity(battleResult,"resultHunterIdentity",won?"victory":"defeat");
-  const paid = won && earnCoins(coins);
+  const paid = won && !currentBattle.developerPractice && earnCoins(coins);
   const summary=document.getElementById("battleRewardSummary");
   const xpSummary=document.getElementById("battleRewardXP");
   const coinSummary=document.getElementById("battleRewardCoins");
   const milestoneSummary=document.getElementById("battleRewardMilestone");
   if(summary&&xpSummary&&coinSummary&&milestoneSummary){
-    summary.hidden=!won;
+    summary.hidden=!won||currentBattle.developerPractice;
     xpSummary.replaceChildren();
-    if(won){
+    if(won&&!currentBattle.developerPractice){
       const rewardXP=currentBattle.rewardXP;
       const xpLines=rewardXP?.saved===false?["EXP: Save unsuccessful — no EXP awarded."]:
         rewardXP?.entries?.length?rewardXP.entries.map(entry=>entry.name+": +"+entry.amount+" EXP"):
@@ -7723,14 +7769,14 @@ function finishBattle(won, message) {
         :"Milestones: No new milestone reward this battle.";
     }
   }
-  battleResultMessage.textContent = message + (paid ? " +" + coins + " HC earned!" : won ? " Coin reward could not be saved." : "");
+  battleResultMessage.textContent = currentBattle.developerPractice ? message+" Practice only — no rewards." : message + (paid ? " +" + coins + " HC earned!" : won ? " Coin reward could not be saved." : "");
   battleResultArtwork.replaceChildren(
     createArtwork(won ? currentBattle.player : currentBattle.enemy, true)
   );
   if (won) battleResultArtwork.appendChild(celebrationArt());
   document.getElementById("continueClubInvite").hidden = !currentBattle.tutorial || !pendingClubCode;
   const finalTurnStatus=document.getElementById("battleTurnStatus");
-  if(finalTurnStatus)finalTurnStatus.textContent=won?"Victory — view your rewards below":"Defeat — view the battle result below";
+  if(finalTurnStatus)finalTurnStatus.textContent=currentBattle.developerPractice?"Test battle complete":won?"Victory — view your rewards below":"Defeat — view the battle result below";
   battleResult.style.display = "block";
   renderBattleNextSteps(won);
 }
@@ -8105,6 +8151,7 @@ startBattleButton.addEventListener("click", () => startArenaBattle());
 
 function startArenaBattle(tutorial = false) {
   const wildEncounter = tutorial ? null : pendingWildEncounter;
+  const developerPractice = !tutorial && !wildEncounter && authorizedDeveloperTest && developerPracticeSelected;
   if(towerSelected&&!pendingWildEncounter&&(!championshipWins||!expansionWritable||selectedSquad.length!==3))return;
   if(selectedSquad.some(monster => monster.reserved || onExpedition(monster))){renderBattleSelection();return;}
   if (championshipSelected && !pendingWildEncounter && (!championshipUnlocked() || selectedSquad.length !== 3)) return;
@@ -8142,7 +8189,8 @@ function startArenaBattle(tutorial = false) {
     specialHelp.textContent = "⭐ " + ability.description + " (once per battle)";
   }
 
-  const enemy = generateBattleOpponent(selectedBattleMonster);
+  const practiceSquad=developerPractice?makeDeveloperPracticeSquad(selectedSquad):null;
+  const enemy = practiceSquad?practiceSquad[0].monster:generateBattleOpponent(selectedBattleMonster);
   if (tutorial) {
     const matchingFamilies = ordinaryFamilies.filter(family =>
       family.id !== selectedBattleMonster.familyId && getBattleType(family.id) === getBattleType(selectedBattleMonster));
@@ -8157,7 +8205,7 @@ function startArenaBattle(tutorial = false) {
   const championship = !wildEncounter && championshipSelected;
   const towerFloor=!wildEncounter&&towerSelected?towerBest()+1:0;
   const trainerBattle = !wildEncounter &&
-    (towerFloor || championship || rivalModeSelected || regionIndex !== null);
+    (developerPractice || towerFloor || championship || rivalModeSelected || regionIndex !== null);
   if (regionIndex !== null) {
     const region = regions[regionIndex];
     const match = ordinaryFamilies.filter(f => getBattleType(f.id) === region.id);
@@ -8175,8 +8223,8 @@ function startArenaBattle(tutorial = false) {
     const stats=monsterStats(enemy,0);
     enemy.attack=stats.attack;enemy.defence=stats.defence;
   }
-  const rivalSquad = trainerBattle
-    ? makeRivalSquad(selectedBattleMonster, enemy) : null;
+  const rivalSquad = practiceSquad || (trainerBattle
+    ? makeRivalSquad(selectedBattleMonster, enemy) : null);
   const rivalLadder=!tutorial&&!wildEncounter&&rivalModeSelected&&!championship&&!towerFloor&&regionIndex===null;
   const rivalNumber=rivalLadder&&rivalCleared()<400?rivalCleared()+1:0;
   if(rivalLadder&&rivalSquad){
@@ -8297,6 +8345,7 @@ function startArenaBattle(tutorial = false) {
     Math.ceil(getMaxHP(enemy)*(secretCode?1.5:1.08));
   currentBattle = {
     tutorial,
+    developerPractice,
     standardNumber,
     rivalNumber,
     rivalLadder,
@@ -8308,7 +8357,7 @@ function startArenaBattle(tutorial = false) {
     squad,
     rivalSquad,
     rivalName: trainerBattle
-      ? championship ? "Champion Astra" : regionIndex !== null ? regions[regionIndex].trainer :
+      ? developerPractice ? "Developer Test Opponent" : championship ? "Champion Astra" : regionIndex !== null ? regions[regionIndex].trainer :
         rivalTrainerNames[Math.floor(Math.random() * rivalTrainerNames.length)]
       : null,
     regionIndex,
@@ -8422,6 +8471,11 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
         updateBattleSignals();
         return;
       }
+    }
+    if(currentBattle.developerPractice){
+      battleLog.textContent=actionMessage+" Test battle won!";
+      finishBattle(true,"All test opponents defeated!");
+      return;
     }
     const xpResults=[];
     for(const [monster,amount] of currentBattle.xpLedger){
@@ -9073,6 +9127,7 @@ specialButton.addEventListener("click", () => {
 battleAgainButton.addEventListener("click", () => {
   if (!currentBattle?.tutorial) pendingWildEncounter = null;
   currentBattle = null;
+  developerPracticeSelected = false;
   championshipSelected = false; towerSelected=false;
   rivalModeSelected = false;
   selectedRegion = null;
@@ -9324,6 +9379,20 @@ stopButton.addEventListener("click", () => {
   else void stopScanner();
 });
 
+if(authorizedDeveloperTest){
+  const button=document.createElement("button");
+  button.id="developerPracticeButton";
+  button.type="button";button.className="battle-mode-card";
+  const title=document.createElement("strong");title.textContent="Developer Test Battle";
+  const note=document.createElement("span");note.textContent="Matched levels & rarity · 1–3 opponents · No rewards";
+  button.append(title,note);
+  document.getElementById("arenaModeButton").before(button);
+  button.onclick=()=>selectBattleMode("developer-practice");
+  const shortcut=document.createElement("button");
+  shortcut.type="button";shortcut.textContent="OPEN TEST BATTLE";
+  shortcut.onclick=()=>selectBattleMode("developer-practice");
+  document.getElementById("testDiscover").after(shortcut);
+}
 if(testMode){
   const chooser=document.getElementById("testReward");
   const kinds=["monster","item","material","equipment","fragment","key","essence","egg","secret","skin","encounter"];
