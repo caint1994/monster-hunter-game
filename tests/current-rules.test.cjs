@@ -953,3 +953,33 @@ test("tactical switch preview reports actual affordable moves and entry hazards 
  const clear=c.tacticalSwitchPreview({...b,hazards:{}},member);
  assert.equal(clear.hp,member.hp);assert.equal(clear.signal,member.signal);assert.equal(clear.hazard,"");
 });
+
+test("team combinations identify distinct partners and actual equipped abilities without changing the squad",()=>{
+ const c=vm.createContext({getBattleType:m=>m.type,getRole:m=>m.role,
+  roleFormation:ms=>ms.length===3&&new Set(ms.map(m=>m.role)).size===1?"mastery":"",
+  gearFor:(m,key)=>key==="amplifier"?(m.amplifier||0):0,geneBonus:(m,key)=>key==="Focused"?(m.focused||0):0,
+  equippedMoves:m=>m.keys,moveDefinition:(_m,key)=>({physical:{power:1,gain:20},mend:{power:1,cost:20,tactical:"mend"},drain:{power:1,cost:35,tactical:"drain"},speed:{power:1,cost:30,tactical:"speed"}})[key],
+  moveTitle:(_m,key)=>key,roleActionLabel:m=>m.role+" • 40 SIGNAL"});
+ vm.runInContext(fn("squadTacticalCombinations","function renderSquadTactics"),c);
+ const tank={name:"Tank",role:"tank",type:"water",keys:["physical"]},
+  healer={name:"Healer",nickname:"Fern",role:"support",type:"leaf",keys:["physical","mend"],amplifier:.15,focused:.05},
+  attacker={name:"Striker",role:"attacker",type:"fire",keys:["physical","drain","speed"]};
+ const team=[tank,healer,attacker],before=JSON.stringify(team);
+ const plain=x=>JSON.parse(JSON.stringify(x));
+ const result=plain(c.squadTacticalCombinations(team));
+ assert.deepEqual(result.members.map(m=>m.opening),[20,40,20]);
+ assert.equal(result.members[1].roleReady,true);
+ assert.deepEqual(result.members[2].ready,["physical"]);
+ assert.deepEqual(result.members[2].tactical.map(m=>m.effect),["drain","speed"]);
+ assert.deepEqual(result.combinations.find(x=>x.title==="Defensive core").partners,["Tank (slot 1)","Fern (slot 2)"]);
+ assert.ok(result.combinations.some(x=>x.title==="Sustained offence"));
+ assert.ok(result.combinations.some(x=>x.title==="Recovery and control"));
+ assert.ok(result.combinations.every(x=>x.partners[0]!==x.partners[1]));
+ assert.equal(JSON.stringify(team),before);
+ assert.deepEqual(plain(c.squadTacticalCombinations([{...attacker,keys:["mend","drain"]}]).combinations),[]);
+ const unity=[tank,{...tank,name:"Second"},{...tank,name:"Third",amplifier:.15,focused:.05}];
+ assert.deepEqual(plain(c.squadTacticalCombinations(unity)).members.map(m=>m.opening),[40,40,60]);
+ const two=unity.slice(0,2);
+ assert.deepEqual(plain(c.squadTacticalCombinations(two)).members.map(m=>m.opening),[20,20]);
+ assert.deepEqual(plain(c.squadTacticalCombinations([])),{members:[],combinations:[]});
+});
