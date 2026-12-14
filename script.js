@@ -8468,19 +8468,22 @@ function enemyAttack(previousAction = "") {
   const lethal=advancedAI?finishingHit:normalDamage>=currentBattle.playerHP&&!playerIsDefending;
   if(!clearFirewall&&roleReady&&!lethal&&!bossAwakened&&!canBreakGuard){
     let roleMessage="",roleCost=40;
-    if(role==="tank"&&aboutToBeHit&&!currentBattle.enemyGuard&&currentBattle.enemyHP<currentBattle.enemyMaxHP*0.7&&
-       (!advancedAI||currentBattle.enemySignal<=70)){
+    if(role==="tank"&&aboutToBeHit&&!currentBattle.enemyGuard&&currentBattle.enemyHP<currentBattle.enemyMaxHP*0.7){
       currentBattle.enemyGuard=true;
-      if(advancedAI){
-        // Ordinary Guard offers the same protection and recovers Signal without paying for Fortify.
-        // Keep the existing role-action cooldown and reserve this choice for useful resource recovery.
+      // Limit the stronger resource-saving choice to a single emergency per battle.
+      // Keep normal Fortify elsewhere to preserve the campaign's defensive balance.
+      const conserve=advancedAI&&!currentBattle.enemyConserveUsed&&
+        currentBattle.enemyHP<currentBattle.enemyMaxHP*.47&&
+        currentBattle.enemySignal<BREAKER_COST&&currentBattle.playerSignal>=ELEMENTAL_COST;
+      if(conserve){
         roleCost=0;
+        currentBattle.enemyConserveUsed=true;
         gainSignal("enemy",30);
         battleEffect("enemy",null,"guard");
         roleMessage="guards to conserve resources and builds 30 Signal!";
       }else{
         battleEffect("enemy",null,"guard",false,"Fortify");
-        gainSignal("enemy",15);
+        if(!advancedAI)gainSignal("enemy",15);
         roleMessage="uses Fortify and braces for your next attack, recovering 15 Signal!";
       }
     } else if(role==="support"){
@@ -8501,6 +8504,7 @@ function enemyAttack(previousAction = "") {
     }
     if(roleMessage){
       currentBattle.enemySignal-=roleCost;
+      if(advancedAI&&role==="tank"&&roleCost===40)gainSignal("enemy",15);
       currentBattle.lastEnemyRoleTurn=currentBattle.turn;
       battleLog.textContent="TURN "+currentBattle.turn+": "+previousAction+" "+enemy.name+" "+roleMessage;
       updateBattleSignals();
