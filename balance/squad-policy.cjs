@@ -96,6 +96,7 @@ module.exports=function squadFight(left,right,style,initialSeed,campaign=false){
     }else useCoreMove(action);
     storeActiveSquadState();saveActiveRivalState();
     if(b.lastRivalSwitch===turn)counts.rivalSwitches++;
+    if((b.voluntaryRivalSwitches||0)>3||(b.lastRivalSwitch&&b.lastRivalSwitch<5)||counts.rivalSwitches!==(b.voluntaryRivalSwitches||0))throw Error("Invalid voluntary rival switching budget");
     guardHistory=before===b.enemy&&b.enemyGuard?guardHistory+1:0;
     hitHistory=old===b.player&&b.playerHP<prior?hitHistory+1:0;
     for(const team of [squad,rivalSquad||[]])for(const m of team){
