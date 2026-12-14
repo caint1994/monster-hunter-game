@@ -2022,6 +2022,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     rememberBestiaryProgress();
     return true;
   }
+  function claimSeekerRankBatch(){
+    let claimed=0;
+    // Bound synchronous storage work on mobile; every package uses its own journal.
+    while(claimed<20&&seekerRewardsReady()>0){
+      if(!claimSeekerRank((missionState.seekerClaimedRank||1)+1))return {claimed,blocked:true};
+      claimed++;
+    }
+    return {claimed,blocked:false};
+  }
   function renderSeekerProgress(root){
     const points=hunterPoints(),rank=hunterRank(points),ready=seekerRewardsReady();
     const card=document.createElement("article");card.className="inventory-card";
@@ -2041,7 +2050,24 @@ document.addEventListener("DOMContentLoaded", async () => {
       if(claimSeekerRank(next)){renderCollection();renderHunterProfile();}
       else{status.textContent="Could not finish the rank package. Reload if storage is unavailable, then resume this claim.";claim.disabled=!missionsWritable||!economyWritable;}
     };
-    card.append(heading,info,bar,preview,status);if(ready)card.append(claim);
+    const milestone=document.createElement("p");
+    const milestoneRank=(Math.floor(rank.rank/5)+1)*5;
+    milestone.textContent="Next milestone: Rank "+milestoneRank+" • "+seekerRewardLabel(milestoneRank);
+    card.append(heading,info,bar,preview,milestone,status);if(ready)card.append(claim);
+    if(ready>1){
+      const batch=document.createElement("button");batch.type="button";
+      batch.textContent=ready>20?"Claim next 20 rewards":"Claim all "+ready+" rewards";
+      batch.disabled=claim.disabled;
+      batch.onclick=()=>{
+        batch.disabled=true;claim.disabled=true;
+        const result=claimSeekerRankBatch();
+        renderCollection();renderHunterProfile();
+        const notice=document.getElementById("seekerBatchNotice");
+        if(notice)notice.textContent=result.claimed+" rewards claimed."+ (result.blocked?" Claim interrupted; resume before spending coins.":"");
+      };
+      card.append(batch);
+    }
+    const notice=document.createElement("p");notice.id="seekerBatchNotice";notice.setAttribute("role","status");card.append(notice);
     root.append(card);
   }
   const hunterAppearanceOptions = {
@@ -5796,7 +5822,7 @@ function selectBattleMode(mode) {
     const standardReady=arenaMilestones.filter(([n])=>n!==250&&n!==350&&n<=standardCleared()&&!arenaMilestoneClaimed(n)).length;
     const rivalReady=rivalMilestones.filter(({number,kind})=>kind!=="title"&&kind!=="outfit"&&number<=rivalCleared()&&!rivalMilestoneClaimed(number)).length;
     const seeker=document.getElementById("homeSeekerRewards");
-    if(seeker){const rank=hunterRank(hunterPoints());const count=seekerRewardsReady();seeker.textContent="Rank "+rank.rank+" • "+(count?count+" rewards ready":"Next: "+seekerRewardLabel(rank.rank+1));}
+    if(seeker){const rank=hunterRank(hunterPoints());const count=seekerRewardsReady();seeker.textContent="Rank "+rank.rank+" • "+(hunterPoints()-rank.minimum)+"/"+(rank.next-rank.minimum)+" Seeker EXP • "+(count?count+" rewards ready":"Next: "+seekerRewardLabel(rank.rank+1));}
     const standard=document.getElementById("homeStandardRewards");
     const rival=document.getElementById("homeRivalRewards");
     const expedition=document.getElementById("homeExpeditionRewards");
