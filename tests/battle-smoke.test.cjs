@@ -31,7 +31,10 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
   class Element {
     constructor(id = "") {
       this.id = id;
-      this.style = {setProperty() {}};
+      this.style = {
+        setProperty(name, value) { this[name] = String(value); },
+        removeProperty(name) { const previous = this[name] || ""; delete this[name]; return previous; }
+      };
       this.dataset = {};
       this.isConnected = true;
       this.children = [];
