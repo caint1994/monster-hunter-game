@@ -43,14 +43,15 @@ test("standalone species and rarity XP",()=>{
 });
 
 vm.runInContext(fn("geneticTrait","function expansionReward"),ctx);
+const gearRules=source.slice(source.indexOf("const gearBonuses="),source.indexOf("let expansion=",source.indexOf("const gearBonuses=")));
+vm.runInContext(gearRules,ctx);
 test("equipment bonuses match equipped type and tier only",()=>{
- ctx.gearBonuses=[5,8,12,16,20];
+ const expected={fang:[4,6,9,12,15],armour:[4,6,9,12,15],core:[5,8,12,16,20],amulet:[2,4,6,8,10],amplifier:[4,6,9,12,15],orb:[3,5,7,10,12],relic:[5,8,12,16,20],charm:[5,8,12,16,20],lens:[3,5,7,10,12],scope:[2,4,6,8,10]};
  const m={barcode:barcode(900)};
  ctx.expansion.equipped={[m.barcode]:"gear"};
- for(let tier=0;tier<5;tier++){
-  ctx.expansion.claims.gear={kind:"equipment",gear:"fang",tier};
-  assert.equal(ctx.gearFor(m,"fang"),ctx.gearBonuses[tier]/100);
-  assert.equal(ctx.gearFor(m,"armour"),0);
+ for(const [kind,values] of Object.entries(expected))for(let tier=0;tier<5;tier++){
+  ctx.expansion.claims.gear={kind:"equipment",gear:kind,tier};
+  for(const other of Object.keys(expected))assert.equal(ctx.gearFor(m,other),other===kind?values[tier]/100:0);
  }
  delete ctx.expansion.equipped[m.barcode];assert.equal(ctx.gearFor(m,"fang"),0);
 });
@@ -71,9 +72,9 @@ test("genetic traits are stable, bounded and absent on mythical or temporary opp
  assert.ok(ctx.geneticTrait({barcode:"EGG-"+barcode(1)}));
 });
 test("crafting charges crystals once, refuses insufficient funds and refunds failed expansion saves",()=>{
- const c=vm.createContext({expansion:{claims:{g:{kind:"equipment",gear:"fang",tier:0}}},inventory:{crystal:3},inventoryWritable:true,expansionWritable:true,gearUpgradeCosts:[3,6,12,24],gearNames:{fang:"Power Fang"},gearRarities:["Common","Uncommon","Rare","Epic","Legendary"],gearBonuses:[5,8,12,16,20],gearLocked:()=>false,inventoryKey:"inventory",gameStorage:{setItem(){}},confirm:()=>true,alert:()=>{},rewardCelebration:()=>{},renderInventory:()=>{}});
+ const c=vm.createContext({expansion:{claims:{g:{kind:"equipment",gear:"fang",tier:0}}},inventory:{crystal:3},inventoryWritable:true,expansionWritable:true,gearUpgradeCosts:[3,6,12,24],gearNames:{fang:"Power Fang"},gearRarities:["Common","Uncommon","Rare","Epic","Legendary"],gearLocked:()=>false,inventoryKey:"inventory",gameStorage:{setItem(){}},confirm:()=>true,alert:()=>{},rewardCelebration:()=>{},renderInventory:()=>{}});
  c.saveExpansion=next=>{c.expansion=next;return true;};
- vm.runInContext(fn("upgradeGear","function geneBonus"),c);
+ vm.runInContext(gearRules+"\n"+fn("upgradeGear","function geneBonus"),c);
  c.upgradeGear("g");assert.equal(c.inventory.crystal,0);assert.equal(c.expansion.claims.g.tier,1);
  c.upgradeGear("g");assert.equal(c.expansion.claims.g.tier,1);
  c.inventory.crystal=6;c.saveExpansion=()=>false;c.upgradeGear("g");
