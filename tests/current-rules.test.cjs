@@ -1021,3 +1021,36 @@ test("advanced enemies commit an affordable finishing breaker rather than spendi
  Object.assign(b,{playerHP:35,enemySignal:55});c.battleFinished=false;c.playerIsDefending=true;calls.length=0;
  c.enemyAttack();assert.deepEqual(calls,["field"]);assert.equal(b.enemySignal,55);assert.equal(b.playerHP,35);
 });
+
+test("advanced team healing previews only recoverable HP and never counts fainted members",()=>{
+ const c=vm.createContext({Math});
+ vm.runInContext(fn("enemyTeamHealPreview","function enemyAttack("),c);
+ const b={enemyHP:99,enemyMaxHP:100,activeRivalIndex:0,rivalSquad:[{hp:10,maxHP:100},{hp:0,maxHP:200},{hp:49,maxHP:50}]};
+ const before=JSON.stringify(b);
+ assert.equal(c.enemyTeamHealPreview(b),2);
+ assert.equal(JSON.stringify(b),before);
+ assert.equal(c.enemyTeamHealPreview({...b,enemyHP:20}),16);
+ assert.equal(c.enemyTeamHealPreview({enemyHP:20,enemyMaxHP:101}),16);
+ assert.equal(c.enemyTeamHealPreview({enemyHP:0,enemyMaxHP:100}),0);
+ assert.equal(c.enemyTeamHealPreview({enemyHP:100,enemyMaxHP:100}),0);
+});
+test("advanced tank conserves Signal with ordinary Guard while Standard Arena retains Fortify",()=>{
+ const c=vm.createContext({ELEMENTAL_COST:35,BREAKER_COST:55,Math:Object.assign(Object.create(Math),{random:()=>.9}),battleFinished:false,
+  playerIsDefending:false,shieldCapsuleActive:false,conditionTurn:()=>({note:"",skip:false}),
+  standardMoveDamage:()=>10,combatCondition:()=>null,getRole:()=>"tank",
+  battleLog:{textContent:""},battleEffect:()=>{},updateBattleSignals:()=>{},
+  gainSignal:(side,n)=>{c.currentBattle[side+"Signal"]=Math.min(100,c.currentBattle[side+"Signal"]+n);},
+  rivalFieldAction:()=>"",rivalSwitchCandidate:()=>-1});
+ vm.runInContext(fn("enemyProjectedDamage","function renderBattleItems("),c);
+ const base={enemy:{name:"Tank",familyId:"water"},player:{name:"Lead",level:20},enemyHP:60,enemyMaxHP:100,
+  playerHP:100,playerMaxHP:100,enemySignal:50,playerSignal:35,turn:5};
+ c.currentBattle={...base,towerFloor:1};c.enemyAttack();
+ assert.equal(c.currentBattle.enemyGuard,true);
+ assert.equal(c.currentBattle.enemySignal,80);
+ assert.equal(c.currentBattle.lastEnemyRoleTurn,5);
+ assert.match(c.battleLog.textContent,/conserve resources/);
+ c.currentBattle={...base,standardNumber:12};c.enemyAttack();
+ assert.equal(c.currentBattle.enemyGuard,true);
+ assert.equal(c.currentBattle.enemySignal,25);
+ assert.match(c.battleLog.textContent,/Fortify/);
+});
