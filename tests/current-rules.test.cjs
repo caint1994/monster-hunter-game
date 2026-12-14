@@ -486,7 +486,7 @@ test("all 52 species specialties have stable unlocks, bounded tradeoffs and comp
   c.expansion.moves[name]=keys;
   assert.deepEqual(Array.from(c.equippedMoves(m)),keys);
   assert.deepEqual(Array.from(c.equippedMoves({...m,level:1})),["physical","slam","energy","breaker"]);
-  for(const other of Object.keys(c.base))if(other!==key)assert.equal(c.moveDefinition(m,other),c.base[other]);
+  for(const other of Object.keys(c.base))if(!c.speciesSpecialties(m).some(specialty=>specialty.key===other))assert.equal(c.moveDefinition(m,other),c.base[other]);
  }
 });
 test("species specialties use actual Signal cost, power, gain and stable animation names during combat",()=>{
@@ -516,4 +516,84 @@ test("species specialties use actual Signal cost, power, gain and stable animati
   if(move.cost){c.currentBattle.playerSignal=move.cost-1;applied=null;c.useCoreMove(key);assert.equal(applied,null);assert.equal(turns,before+1);}
  }
  assert.equal(missed,"");
+});
+
+test("all 52 second tactical specialties preserve saved slots and trade power for effects",()=>{
+ const roster=Object.keys(JSON.parse(source.match(/const speciesProfiles=Object\.freeze\((\{.*\})\);/)[1]));
+ const c=vm.createContext({expansion:{moves:{}},combatCondition:()=>null,gearFor:()=>0,speciesMove:()=>"Basic"});
+ const start=source.indexOf("const coreMoves="),end=source.indexOf("function useCoreMove(",start);
+ vm.runInContext(source.slice(start,end)+"\nthis.base=coreMoves;this.first=speciesMoveSpecializations;this.second=speciesTacticalMoves;",c);
+ assert.equal(roster.length,52);
+ assert.deepEqual(Object.keys(c.second).sort(),roster.slice().sort());
+ assert.equal(new Set([...Object.values(c.first),...Object.values(c.second)].map(move=>move.name)).size,104);
+ for(const name of roster){
+  const m={name,level:100,barcode:name},key=c.second[name].key,base=c.base[key],move=c.moveDefinition(m,key);
+  assert.equal(c.speciesSpecialties(m).length,2);
+  assert.notEqual(c.first[name].key,key);
+  for(const field of ["level","energy","pierce","priority","effect","cost","gain","accuracy","crit"])assert.equal(move[field],base[field],name+" "+field);
+  assert.ok(move.power>0&&move.power<base.power);
+  assert.ok(["speed","attack","defence","mend","drain"].includes(move.tactical));
+  assert.ok(c.tacticalMoveDescription(move.tactical).length>10);
+  assert.equal(c.moveTitle(m,key),move.name);
+  const keys=["physical","energy",c.first[name].key,key];
+  assert.equal(c.validMoves(m,keys),true);
+  assert.equal(c.validMoves({...m,level:base.level-1},keys),false);
+  c.expansion.moves[name]=keys;
+  assert.deepEqual(Array.from(c.equippedMoves(m)),keys);
+ }
+ assert.equal(c.speciesSpecialties({name:"Unknown"}).length,0);
+ assert.equal(c.moveDefinition({name:"Unknown"},"cleave"),c.base.cleave);
+});
+test("tactical effects are dispatched only by successful hits, with stable animation names",()=>{
+ let applied,turns=0,missed="",roll=.5;
+ const c=vm.createContext({currentBattle:null,battleFinished:false,combatCondition:()=>null,gearFor:()=>0,
+  speciesMove:()=>"Basic",standardMoveDamage:()=>100,getMoveDamage:(_a,_b,p)=>100*p,
+  elementMultiplier:()=>1,resolveOffensiveTurn:fn=>{turns++;fn();},
+  applyPlayerAttack:(...args)=>{applied=args},endPlayerTurn:message=>{missed=message},
+  Math:Object.assign(Object.create(Math),{random:()=>roll})});
+ const start=source.indexOf("const coreMoves="),end=source.indexOf("const plans=",start);
+ vm.runInContext(source.slice(start,end)+"\nthis.base=coreMoves;this.second=speciesTacticalMoves;",c);
+ for(const [name,specialty] of Object.entries(c.second)){
+  const key=specialty.key,player={name,level:100},enemy={},move=c.moveDefinition(player,key);
+  c.currentBattle={player,enemy,playerHP:100,enemyHP:100,playerSignal:100};
+  applied=null;roll=.5;const before=turns;c.useCoreMove(key);
+  assert.equal(turns,before+1);
+  assert.ok(applied,name+" landed hit");
+  assert.equal(applied[0],Math.round(100*move.power));
+  assert.equal(applied[12],c.base[key].name);
+  assert.equal(applied[13],move.tactical);
+  assert.equal(c.currentBattle.playerSignal,100-move.cost);
+  c.currentBattle.playerSignal=move.cost-1;applied=null;c.useCoreMove(key);
+  assert.equal(applied,null);assert.equal(turns,before+1);
+  if(move.accuracy<100){c.currentBattle.playerSignal=100;roll=.999;missed="";c.useCoreMove(key);
+   assert.equal(applied,null);assert.match(missed,/missed/);assert.equal(c.currentBattle.playerSignal,100-move.cost);}
+ }
+});
+test("tactical boosts, healing and drain are capped, cannot revive, and cannot leak across battles",()=>{
+ let healing=0;
+ const c=vm.createContext({currentBattle:null,battleEffect:(_side,n)=>healing+=n});
+ const start=source.indexOf("const coreMoves="),end=source.indexOf("const startingMoves=",start);
+ vm.runInContext(fn("shiftStage","function battleSpeed")+"\n"+source.slice(start,end),c);
+ const player={name:"Lead"},enemy={name:"Rival"},ally={name:"Ally"},fainted={name:"Fainted"};
+ const create=()=>({player,enemy,playerHP:50,playerMaxHP:100,enemyHP:50,enemySignal:15,activeSquadIndex:0,
+  squad:[{monster:player,hp:100,maxHP:100},{monster:ally,hp:20,maxHP:100},{monster:fainted,hp:0,maxHP:100}]});
+ const b=create();c.currentBattle=b;
+ assert.equal(c.applyTacticalMoveEffect(b,"speed",0),"");assert.equal(b.stages,undefined);
+ assert.match(c.applyTacticalMoveEffect(b,"speed",10),/speed rose/);assert.equal(b.stages.get(player).speed,1);
+ b.stages.delete(player);assert.match(c.applyTacticalMoveEffect(b,"speed",10),/already used/);assert.equal(b.stages.has(player),false);
+ for(const effect of ["attack","defence"]){const next=create();c.currentBattle=next;
+  next.stages=new Map([[player,{[effect]:3}]]);
+  assert.match(c.applyTacticalMoveEffect(next,effect,10),/limit/);
+  next.stages.get(player)[effect]=2;
+  assert.match(c.applyTacticalMoveEffect(next,effect,10),/rose/);assert.equal(next.stages.get(player)[effect],3);
+  assert.match(c.applyTacticalMoveEffect(next,effect,10),/already used/);}
+ c.currentBattle=b;assert.match(c.applyTacticalMoveEffect(b,"mend",10),/Ally restored 8 HP/);
+ assert.equal(b.squad[1].hp,28);assert.equal(b.squad[2].hp,0);assert.equal(b.playerHP,50);
+ b.squad[1].hp=100;b.playerHP=97;assert.match(c.applyTacticalMoveEffect(b,"mend",10),/Lead restored 3 HP/);
+ assert.equal(b.playerHP,100);assert.equal(healing,3);
+ assert.match(c.applyTacticalMoveEffect(b,"mend",10),/full HP/);
+ assert.match(c.applyTacticalMoveEffect(b,"drain",10),/12 Signal/);assert.equal(b.enemySignal,3);
+ assert.match(c.applyTacticalMoveEffect(b,"drain",10),/3 Signal/);assert.equal(b.enemySignal,0);
+ b.enemyHP=0;b.enemySignal=30;assert.equal(c.applyTacticalMoveEffect(b,"drain",10),"");assert.equal(b.enemySignal,30);
+ const fresh=create();c.currentBattle=fresh;assert.match(c.applyTacticalMoveEffect(fresh,"speed",10),/rose/);assert.equal(fresh.stages.get(player).speed,1);
 });
