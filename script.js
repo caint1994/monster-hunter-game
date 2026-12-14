@@ -3817,7 +3817,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         label.textContent = monster.name;
         image.replaceWith(label);
       };
-      image.src = "artwork/roster-v2/" + monster.name + ".webp";
+      image.src = "artwork/roster-v2/" + monster.name + ".webp" + (monster.name === "Terravex" ? "?v=upright1" : "");
       art.append(image);
       return art;
     }

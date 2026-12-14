@@ -415,7 +415,9 @@
       const w=Math.abs(ox-x)+2*pad,h=Math.abs(oy-y)+2*pad;
       const canvas=document.createElement('canvas'),g=canvas.getContext('2d');
       if(!g)return;
-      const elder=origin.querySelector?.('img[alt="Elderbloom"]') && source!==target ? window.scanbornMoves?.elderbloom : null;
+      const actor=source!==target && origin.querySelector?.('img')?.alt;
+      const custom=actor==='Terravex' ? window.scanbornMoves?.terravex :
+        actor==='Elderbloom' ? window.scanbornMoves?.elderbloom : null;
       const fx=recipe(title,element),density=Math.min(window.devicePixelRatio||1,2);
       canvas.width=Math.ceil(w*density);canvas.height=Math.ceil(h*density);
       Object.assign(canvas.style,{position:'fixed',left:left+'px',top:top+'px',width:w+'px',height:h+'px',
@@ -440,7 +442,7 @@
         try{
           g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,canvas.width,canvas.height);
           g.setTransform(scale*density,0,0,scale*density,(x-left)*density,(y-top)*density);
-          if(!elder?.(g,title,t,(ox-x)/scale,(oy-y)/scale))paint(g,fx,t,(ox-x)/scale,(oy-y)/scale);
+          if(!custom?.(g,title,t,(ox-x)/scale,(oy-y)/scale))paint(g,fx,t,(ox-x)/scale,(oy-y)/scale);
           frame=requestAnimationFrame(draw);
         }catch{stop()}
       }
