@@ -1112,3 +1112,40 @@ test("rival switches account for entry hazards, live active HP and reserve survi
  c.currentBattle={...battle,enemyHP:0};assert.equal(c.rivalSwitchCandidate(),-1);
  c.currentBattle={...battle,rivalSquad:null};assert.equal(c.rivalSwitchCandidate(),-1);
 });
+
+test("advanced enemy status utility respects immunity, active conditions, health and tactical relevance",()=>{
+ const c=vm.createContext({ELEMENTAL_COST:35,
+  conditionRules:{burn:[.25,3,.05],poison:[.25,3,.08],bleeding:[.30,3,.06],paralysis:[.20,2,.50],
+   rooted:[.30,2,0],blindness:[.25,2,.20],confusion:[.25,2,.25],sleep:[.15,1,0],freeze:[.10,1,1],
+   "armour break":[.25,3,.20],disruption:[.25,3,.20],"life drain":[.30,0,.25]},
+  combatCondition:m=>m.condition,activePassive:m=>m.passive,battleSpeed:m=>m.speed});
+ vm.runInContext(fn("enemyConditionValue","function enemyAttack("),c);
+ const b={player:{speed:100},enemy:{speed:70},playerHP:100,playerMaxHP:100,enemyHP:50,enemyMaxHP:100,playerSignal:40};
+ const value=(kind,damage=20,state=b)=>c.enemyConditionValue(state,kind,damage);
+ const before=JSON.stringify(b);
+ assert.equal(value("burn"),2.5);
+ assert.equal(value("poison"),4);
+ assert.equal(value("bleeding"),1.8);
+ assert.equal(value("freeze"),2);
+ assert.equal(value("sleep"),3);
+ assert.equal(value("freeze",20,{...b,player:{...b.player,passive:{id:"cold"}}}),0);
+ for(const kind of ["sleep","confusion"])assert.equal(value(kind,20,{...b,player:{...b.player,passive:{id:"clear"}}}),0);
+ assert.equal(value("burn",20,{...b,player:{...b.player,condition:{kind:"poison"}}}),0);
+ assert.equal(value("life drain",20,{...b,player:{...b.player,condition:{kind:"poison"}}}),1.5);
+ assert.equal(value("life drain",20,{...b,enemyHP:100}),0);
+ assert.equal(value("life drain",20,{...b,enemyHP:99}),.3);
+ assert.equal(value("paralysis"),3);
+ assert.equal(value("paralysis",20,{...b,enemy:{speed:120}}),0);
+ assert.equal(value("paralysis",20,{...b,enemy:{speed:40}}),0);
+ assert.equal(value("rooted"),0);
+ assert.equal(value("rooted",20,{...b,squad:[{monster:b.player,hp:100},{monster:{},hp:0}]}),0);
+ assert.equal(value("rooted",20,{...b,squad:[{monster:b.player,hp:100},{monster:{},hp:50}]}),2.4);
+ assert.ok(value("disruption")>value("disruption",20,{...b,playerSignal:0}));
+ assert.equal(value("armour break"),4);
+ assert.equal(value("poison",99),0);
+ assert.equal(value("poison",98),.25);
+ assert.equal(value("burn",100),0);
+ assert.equal(value("burn",0),0);
+ assert.equal(value("unknown"),0);
+ assert.equal(JSON.stringify(b),before);
+});
