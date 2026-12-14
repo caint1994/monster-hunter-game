@@ -416,7 +416,8 @@
       const canvas=document.createElement('canvas'),g=canvas.getContext('2d');
       if(!g)return;
       const actor=source!==target && origin.querySelector?.('img')?.alt;
-      const custom=actor==='Terravex' ? window.scanbornMoves?.terravex :
+      const custom=actor==='Cragclaw' ? window.scanbornMoves?.cragclaw :
+        actor==='Terravex' ? window.scanbornMoves?.terravex :
         actor==='Elderbloom' ? window.scanbornMoves?.elderbloom : null;
       const fx=recipe(title,element),density=Math.min(window.devicePixelRatio||1,2);
       canvas.width=Math.ceil(w*density);canvas.height=Math.ceil(h*density);
