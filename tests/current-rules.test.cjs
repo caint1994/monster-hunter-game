@@ -55,6 +55,28 @@ test("equipment bonuses match equipped type and tier only",()=>{
  }
  delete ctx.expansion.equipped[m.barcode];assert.equal(ctx.gearFor(m,"fang"),0);
 });
+test("tactical equipment previews reflect draft moves, role and opening Signal without changing ownership",()=>{
+ const m={barcode:"preview",level:50,role:"support"},expansion={claims:{item:{kind:"equipment",gear:"amulet",tier:4}},equipped:{}};
+ const c=vm.createContext({expansion,getRole:m=>m.role,monsterStats:()=>({hp:100}),geneBonus:()=>0,moveTitle:(_m,key)=>key});
+ const start=source.indexOf("const coreMoves="),end=source.indexOf("const startingMoves=",start);
+ assert.ok(start>=0&&end>start);
+ vm.runInContext([gearRules,fn("gearFor","const gearEffects"),fn("gearTacticalNote","function gearLocked"),source.slice(start,end)].join("\n"),c);
+ const note=(kind,keys=["physical","energy","slam","breaker"])=>{expansion.claims.item.gear=kind;return c.gearTacticalNote(m,"item",keys)};
+ assert.match(note("amulet"),/25%.*40 Signal/);
+ m.role="attacker";assert.match(note("amulet"),/no combat effect/);
+ assert.match(note("core"),/Maximum HP: 110/);
+ assert.match(note("amplifier"),/20 → 35.*energy/);
+ assert.match(note("charm",["physical","slam","breaker","cleave"]),/No selected energy moves/);
+ assert.match(note("lens",["physical"]),/100% base accuracy/);
+ assert.match(note("scope"),/10 percentage points/);
+ assert.match(note("relic"),/20% earned EXP/);
+ m.role="disruptor";assert.match(note("orb"),/47 enemy Signal/);
+ assert.deepEqual(expansion.equipped,{});
+ assert.match(c.roleActionLabel(m),/35/);
+ expansion.equipped[m.barcode]="item";assert.match(c.roleActionLabel(m),/47/);
+ m.role="support";assert.match(c.roleActionLabel(m),/15%/);
+ expansion.claims.item.gear="amulet";assert.match(c.roleActionLabel(m),/25%/);
+});
 test("tactical equipment uses correct accuracy and critical-hit thresholds at every tier",()=>{
  const m={barcode:"tactical-test"},other={barcode:"unequipped"},expansion={claims:{item:{kind:"equipment",gear:"lens",tier:0}},equipped:{[m.barcode]:"item"}};
  let blind=false;
