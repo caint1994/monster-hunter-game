@@ -899,3 +899,28 @@ test("easy Standard auto battle requires a clear level and stat lead and stops b
  c.equippedMoves=()=>["energy","breaker"];
  assert.equal(c.easyBattleChoice(b),null);
 });
+
+test("team strategy reads equipped offensive coverage, dual-type resistance and Signal gaps without mutating kits",()=>{
+ const types=["fire","water","leaf","earth"],beats={fire:["leaf"],water:["fire","earth"],leaf:["water","earth"],earth:[]};
+ const c=vm.createContext({standardTypes:types,battleElements:m=>m.types,equippedMoves:m=>m.keys,
+  moveDefinition:(_m,key)=>({physical:{power:1,gain:20},energy:{power:1,cost:35,energy:true},breaker:{power:1.55,cost:55,pierce:true},dash:{power:1,cost:20}})[key],
+  moveElement:(m,energy)=>energy&&m.types[1]||m.types[0],typeFactor:(attack,targets)=>{const score=targets.reduce((n,t)=>n+Number(beats[attack].includes(t))-Number(beats[t].includes(attack)),0);return score>0?2:score<0?.5:1;}});
+ vm.runInContext(fn("squadMoveCoverage","function renderBattleAssessment"),c);
+ const a={name:"Flame",types:["fire","water"],keys:["physical","dash"]},b={name:"Leaf",nickname:"Fern",types:["leaf"],keys:["energy","breaker"]};
+ const team=[a,b],before=JSON.stringify(team),plain=x=>JSON.parse(JSON.stringify(x));
+ const coverage=plain(c.squadMoveCoverage(team)),row=type=>coverage.rows.find(r=>r.type===type);
+ assert.deepEqual(row("leaf").counters,["Flame"]);
+ assert.deepEqual(row("fire").counters,[]);
+ assert.deepEqual(row("earth").counters,["Fern"]);
+ assert.deepEqual(row("water").resists,["Fern"]);
+ assert.deepEqual(row("water").weak,[]);
+ assert.deepEqual(coverage.noFree,["Fern"]);
+ assert.equal(coverage.hasPierce,true);
+ assert.equal(JSON.stringify(team),before);
+ a.keys=["energy","dash"];
+ const updated=plain(c.squadMoveCoverage(team));
+ assert.deepEqual(updated.rows.find(r=>r.type==="fire").counters,["Flame"]);
+ assert.deepEqual(updated.noFree,["Flame","Fern"]);
+ assert.equal(c.squadMoveCoverage([a]).hasPierce,false);
+ assert.equal(c.squadMoveCoverage([]).rows.every(r=>!r.counters.length&&!r.resists.length&&!r.weak.length),true);
+});
