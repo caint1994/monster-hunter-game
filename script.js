@@ -8939,7 +8939,7 @@ function moveDefinition(monster,key){
 const startingMoves=["physical","slam","energy","breaker"];
 function validMoves(m,keys){
   return Array.isArray(keys)&&keys.length===4&&new Set(keys).size===4&&
-    keys.every(k=>typeof k==="string"&&Object.hasOwn(coreMoves,k)&&coreMoves[k].level<=m.level);
+    Array.from(keys).every(k=>typeof k==="string"&&Object.hasOwn(coreMoves,k)&&coreMoves[k].level<=m.level);
 }
 function validMovePresets(m,slots){
   return Array.isArray(slots)&&slots.length===3&&Array.from(slots).every(keys=>keys===null||validMoves(m,keys));
