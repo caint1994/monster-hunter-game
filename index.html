@@ -672,6 +672,13 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
       <strong id="battleTurnText">TURN 1</strong>
       <span id="battleMatchup">Choose your next move</span>
       <p id="battleTurnStatus" role="status" aria-live="polite" style="margin:8px 0 0;font-weight:700">Your turn — choose a move</p>
+      <div id="easyBattleControls" hidden style="margin-top:10px">
+        <div style="display:flex;flex-wrap:wrap;gap:8px">
+          <button type="button" id="autoBattleToggle" aria-pressed="false" style="flex:1 1 135px;min-height:44px">Auto battle</button>
+          <button type="button" id="battleSpeedButton" style="flex:1 1 135px;min-height:44px">Fast forward: 1×</button>
+        </div>
+        <p id="easyBattleNotice" role="status" style="font-size:12px;line-height:1.4;margin:6px 0 0">Easy Standard battles only.</p>
+      </div>
     </div>
     <div class="battle-stage-3d">
     <div class="battle-monster arena-player">
@@ -848,7 +855,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="briarhorn.js?v=1"></script>
 <script src="elderbloom.js?v=1"></script>
 <script src="terravex.js?v=1"></script>
-<script src="script.js?v=138.9.8-surges1-camera-reactions-devpractice1-specialties1-tactics2-specialtyai3-balance4-campaignrelief1-terravex1-movepresets1-recommend2-compare3"></script>
+<script src="script.js?v=138.9.8-surges1-camera-reactions-devpractice1-specialties1-tactics2-specialtyai3-balance4-campaignrelief1-terravex1-movepresets1-recommend2-compare3-easybattle1"></script>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
 <p>Two free Arena modes, each with its own ranking. Keep this lobby open while searching or battling.</p>
