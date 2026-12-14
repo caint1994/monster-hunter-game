@@ -81,7 +81,7 @@ function runAudit(){
         active:project(active,rarity),newLevel50To100:project(shared,rarity,50)[100]}))
     });
   }
-  const mixed=[{mode:"standard",count:400,award:10},{mode:"rival",count:400,award:25}];
+  const mixed=[{mode:"standard",count:400,award:rules.battleSeekerXP({standardNumber:1,regionIndex:null})},{mode:"rival",count:400,award:rules.battleSeekerXP({rivalLadder:true,rivalNumber:1,rivalSquad:[{}],regionIndex:null})}];
   const ladderXP=sum(mixed.map(m=>m.count*m.award));
   const rank=rules.hunterRank(ladderXP);
   return {assumptions:"Successful wins at a fixed replay tier, average rounded awards over 48 ordinary lead species, no items, gear, genes, mastery or rank reward XP. A level-100 lead earns all KOs in shared projections; active projections assume the trainee earns all KOs, even if unlikely. Not actual playtime or win rates.",
