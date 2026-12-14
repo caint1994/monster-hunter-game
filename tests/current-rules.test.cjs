@@ -1054,3 +1054,28 @@ test("advanced tank conserves Signal with ordinary Guard while Standard Arena re
  assert.equal(c.currentBattle.enemySignal,25);
  assert.match(c.battleLog.textContent,/Fortify/);
 });
+
+test("advanced healer skips negligible recovery and heals living allies when useful",()=>{
+ const c=vm.createContext({ELEMENTAL_COST:35,BREAKER_COST:55,Math:Object.assign(Object.create(Math),{random:()=>.9}),battleFinished:false,
+  playerIsDefending:false,shieldCapsuleActive:false,conditionTurn:()=>({note:"",skip:false}),
+  standardMoveDamage:()=>10,combatCondition:()=>null,getRole:()=>"support",speciesMove:()=>"Physical",
+  battleLog:{textContent:""},battleEffect:()=>{},updateBattleSignals:()=>{},updateBattleHealth:()=>{},
+  gainSignal:(side,n)=>{c.currentBattle[side+"Signal"]=Math.min(100,c.currentBattle[side+"Signal"]+n);},
+  rivalFieldAction:()=>"",rivalSwitchCandidate:()=>-1,selectEnemySpecialty:()=>null,moveConditions:{},
+  rollCoreHit:(_key,damage)=>({damage,critical:false}),surviveHit:(_b,_side,damage)=>({damage,note:""}),chargeOverload:()=>{},
+  saveActiveRivalState:()=>{const b=c.currentBattle;b.rivalSquad[b.activeRivalIndex].hp=b.enemyHP;}});
+ vm.runInContext(fn("enemyProjectedDamage","function renderBattleItems("),c);
+ const setup=hp=>({enemy:{name:"Support",familyId:"nature"},player:{name:"Lead",level:20},
+  enemyHP:hp,enemyMaxHP:100,playerHP:100,playerMaxHP:100,enemySignal:40,playerSignal:35,turn:5,
+  rivalSquad:[{hp:10,maxHP:100},{hp:0,maxHP:200},{hp:49,maxHP:50}],activeRivalIndex:0});
+ c.currentBattle=setup(99);c.enemyAttack();
+ assert.doesNotMatch(c.battleLog.textContent,/Team Heal/);
+ assert.equal(c.currentBattle.enemySignal,65);
+ assert.equal(c.currentBattle.enemyHP,99);
+ c.currentBattle=setup(20);c.enemyAttack();
+ assert.match(c.battleLog.textContent,/Team Heal/);
+ assert.equal(c.currentBattle.enemyHP,35);
+ assert.equal(c.currentBattle.enemySignal,0);
+ assert.equal(c.currentBattle.rivalSquad[1].hp,0);
+ assert.equal(c.currentBattle.rivalSquad[2].hp,50);
+});
