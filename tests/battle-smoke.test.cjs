@@ -160,7 +160,10 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
     alert: message => messages.push(String(message)),
     confirm: options.confirm ?? (() => true),
     console: { error() {}, warn() {}, log() {}, debug() {} },
-    setTimeout(callback, delay) { if (delay === 950) battleTimers.push(callback); },
+    setTimeout(callback, delay) {
+      if (delay === 950) battleTimers.push(callback);
+      else if (delay === 240) queueMicrotask(callback); // Scanner detection confirmation delay.
+    },
     setInterval() { return 1; },
     clearInterval() {}
   };
