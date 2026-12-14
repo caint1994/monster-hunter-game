@@ -108,12 +108,14 @@ function simulate(mode){
     m.max=getMaxHP(m);
     return Object.freeze(m);
   }
-  function fight(player,enemy,initialSeed){
+  function fight(player,enemy,initialSeed,experiment=null){
     seed=initialSeed;
     playerIsDefending=shieldCapsuleActive=battleFinished=false;
     const b=currentBattle={player,enemy,turn:1,playerHP:player.max,enemyHP:enemy.max,
       playerMaxHP:player.max,enemyMaxHP:enemy.max,playerSignal:20+Math.round(100*gearFor(player,"amplifier")),enemySignal:20,
       playerHeal:0,enemyHeal:0,overload:{charge:0,used:null}};
+    if(experiment?.advanced)b.secretCode="SIMULATION";
+    let specialtySelections=0,lastSpecialtySelection=-3;
     if(mode==="charged")b.playerSignal=b.enemySignal=35;
     entryPassive(b,"player");entryPassive(b,"enemy");
     let conditions=0,first,abilities=0;
@@ -122,9 +124,15 @@ function simulate(mode){
     for(let turn=1;turn<=60;turn++){
       if(b.turn!==turn)throw Error("Turn stalled at "+turn);
       const surge=mode!=="noSurge"&&overloadAvailable(b,"surge");
-      const key=b.enemyGuard&&b.playerSignal>=55?"breaker":
+      let key=b.enemyGuard&&b.playerSignal>=55?"breaker":
         b.playerSignal>=35&&standardMoveDamage(player,enemy,true)>=standardMoveDamage(player,enemy)?"energy":
         b.playerSignal>=55?"breaker":"physical";
+      if(experiment&&!surge&&turn-lastSpecialtySelection>=3){
+        const move=moveDefinition(player,experiment.key);
+        if(b.playerSignal>=(move.cost||0)&&(!b.enemyGuard||move.pierce)){
+          key=experiment.key;lastSpecialtySelection=turn;specialtySelections++;
+        }
+      }
       if(turn===1)first=enemyHasInitiative(player,enemy,key)?"enemy":"player";
       if(surge){
         if(playerConditionAllowsAction(!surgeFor(player).energy))spendOverload(b,"surge");
@@ -137,10 +145,21 @@ function simulate(mode){
         if(battleFinished!==(!b.playerHP||!b.enemyHP))throw Error("Invalid KO");
         return {turn,first,winner:!b.enemyHP?"player":!b.playerHP?"enemy":"draw",
           playerDamage:enemy.max-b.enemyHP+b.enemyHeal,enemyDamage:player.max-b.playerHP+b.playerHeal,
-          playerHeal:b.playerHeal,enemyHeal:b.enemyHeal,conditions,abilities,surge:Number(!!b.overload.used)};
+          playerHeal:b.playerHeal,enemyHeal:b.enemyHeal,conditions,abilities,surge:Number(!!b.overload.used),
+          ...(experiment?{specialtySelections}: {})};
       }
     }
   }
+  // Paired comparisons change only the tested player move. Restore even on failure.
+  function specialtyFight(player,enemy,initialSeed,key,variant=true,advanced=true){
+    const specialties=speciesSpecialties(player);
+    if(!specialties.some(m=>m.key===key)||player.level<coreMoves[key].level)throw Error("Unavailable specialty");
+    const resolve=moveDefinition;
+    if(!variant)moveDefinition=(monster,slot)=>monster===player&&slot===key?coreMoves[key]:resolve(monster,slot);
+    try{return fight(player,enemy,initialSeed,{key,advanced});}
+    finally{moveDefinition=resolve;}
+  }
+  const specialties=m=>speciesSpecialties(m).map(s=>({key:s.key,...moveDefinition(m,s.key),original:{...coreMoves[s.key]}}));
   const profile=m=>({types:battleElements(m).map(t=>battleTypeNames[t]),role:getRole(m),
     stats:getSpeciesBaseStats(m),surge:surgeFor(m).name});
   // INSERT_SQUAD_POLICY
@@ -153,6 +172,6 @@ function simulate(mode){
     b.playerHeal=b.enemyHeal=0;
     return b;
   }
-  return {roster,build,fight,profile,squadFight,campaignSetup,regions,standardStage,rivalStage,legacySpeciesNames};
+  return {roster,build,fight,specialtyFight,specialties,profile,squadFight,campaignSetup,regions,standardStage,rivalStage,legacySpeciesNames};
 }
 module.exports=mode=>vm.compileFunction('"use strict"; return ('+simulate.toString().replace("// INSERT_GAME_RULES",()=>rules).replace("// INSERT_SQUAD_POLICY",()=>require("./squad-policy.cjs").toString())+")(mode);",["mode"],{filename:"scanborn-combat.js"})(mode);
