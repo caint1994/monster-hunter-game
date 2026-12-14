@@ -48,12 +48,13 @@
       'soul drain':'drain','earth siphon':'drain','gravity ripple':'wave','arc flash':'lightning',
       'glacier crush':'slam','primal quake':'split','ocean crush':'slam','bramble burst':'roots',
       'thunderhead dive':'slam','crown of lightning':'lightning','flywheel slash':'slash',
+      'abyssal crush':'bite','trench eclipse':'eclipse','ocean maelstrom':'whirlpool',
       'fin snap':'slash','bubble jet':'bubbles','fire spark':'bolt','volcanic guard':'slam','ash lock':'debuff','starfall shift':'heal',
       'frost nip':'bite','storm silence':'debuff','rainbow ray':'beam','firewall':'shield',
       'hoarfrost stampede':'dash','signal jam':'debuff','ash veil':'storm','spark pounce':'dash'
     };
     const type=specific[name]||Object.keys(styles).find(k=>styles[k].test(name))||'impact';
-    const hue=palettes.find(([re])=>re.test(name))?.[1]||element;
+    const hue=type==='eclipse'?'shadow':palettes.find(([re])=>re.test(name))?.[1]||element;
     const color=type==='heal'?'#63ffb6':type==='shield'?'#76dcff':type==='debuff'?'#ff78cb':colors[hue]||'#80dcff';
     return {type,color,name};
   }
@@ -128,6 +129,28 @@
           }
           break;
         }
+        case 'whirlpool':
+          for(let j=0;j<8;j++){
+            const f=(t*3+j/8)%1,r=(24+52*f)*rise;
+            local(0,51-104*f,0,()=>{
+              fade(sin(Math.PI*f),()=>{
+                arc(r,.33*r,C,6,16*t+j,5);
+                arc(r,.33*r,W,1.5,16*t+j,5);
+                glint(r*cos(16*t+j),r*.33*sin(16*t+j),4);
+              });
+            });
+          }break;
+        case 'eclipse':
+          local(0,-17,0,()=>{
+            halo(0,0,74,'#c88bff');
+            g.beginPath();g.arc(0,0,41,0,tau);g.fillStyle='#dfacff';g.fill();
+            g.beginPath();g.arc(-60*(1-p)-2,0,41,0,tau);g.fillStyle='#170d31';g.fill();
+            for(let j=0;j<6;j++)arc(46,46,W,1,t*5+j*tau/6,.69);
+          },rise);
+          for(let j=-3;j<=3;j++)local(j*19,62,0,()=>{
+            path('M-9 0 Q-18 -32 6 -65 Q-1 -26 9 0Z','#30165b','#c892ff',1.3);
+          },1,rise*(.81+.19*sin(18*t+j)));
+          break;
         case 'bite':{
           const gap=39+7*sin(p*Math.PI)-32*unit((p-.65)/.35)**3+18*a;
           local(0,0,dx>0?.105:-.105,()=>{
@@ -271,6 +294,15 @@
           });break;
       }
     });
+    if(type==='eclipse'&&a>0){
+      // Draw stolen Signal back toward the attacking angler's light.
+      for(let j=0;j<14;j++){
+        const f=unit(a*1.65-.048*j);
+        if(f<=0||f>=1)continue;
+        const x=(dx-Math.sign(dx)*41)*f,y=(dy-28)*f-(22+18*sin(j*7))*sin(Math.PI*f);
+        halo(x,y,7,'#bd69ff');glint(x,y,4);
+      }
+    }
     if(a>0&&!support){
       const r=sqrt(a)*71;
       fade((1-a)**2,()=>{
