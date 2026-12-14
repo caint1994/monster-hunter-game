@@ -1177,10 +1177,10 @@ test("advanced enemy status utility respects immunity, active conditions, health
 });
 
 
-test("voluntary enemy switches use 35% chance and count only successful swaps; rooted and forced replacements are independent",()=>{
+test("voluntary enemy switches use matchup-sensitive chances and count only successful swaps; rooted and forced replacements are independent",()=>{
  const b={turn:5,activeRivalIndex:0,enemy:{name:"A"},rivalSquad:[{hp:50,maxHP:100},{hp:100,maxHP:100}]};
- let rooted=false,candidate=1,success=true,calls=0,rolls=0;
- const c=vm.createContext({currentBattle:b,combatCondition:()=>rooted?{kind:"rooted"}:null,rivalSwitchCandidate:()=>candidate,
+ let rooted=false,candidate=1,improvement=.8,success=true,calls=0,rolls=0;
+ const c=vm.createContext({currentBattle:b,combatCondition:()=>rooted?{kind:"rooted"}:null,rivalSwitchCandidate:()=>({index:candidate,improvement}),
   activateRivalMember:index=>{calls++;if(!success)return false;b.activeRivalIndex=index;return true;}});
  vm.runInContext(fn("tryRivalVoluntarySwitch","function enemyAttack("),c);
  assert.equal(c.tryRivalVoluntarySwitch(()=>.35),false);assert.equal(calls,0);
@@ -1189,6 +1189,12 @@ test("voluntary enemy switches use 35% chance and count only successful swaps; r
  success=false;assert.equal(c.tryRivalVoluntarySwitch(()=>0),false);assert.equal(b.voluntaryRivalSwitches,undefined);
  success=true;assert.equal(c.tryRivalVoluntarySwitch(()=>.349),true);assert.equal(b.voluntaryRivalSwitches,1);
  assert.equal(b.lastRivalSwitch,5);assert.equal(b.previousRivalIndex,0);assert.equal(b.activeRivalIndex,1);
+ candidate=0;improvement=1.25;b.turn=10;
+ assert.equal(c.tryRivalVoluntarySwitch(()=>.90),false);assert.equal(b.voluntaryRivalSwitches,1);
+ assert.equal(c.tryRivalVoluntarySwitch(()=>.899),true);assert.equal(b.voluntaryRivalSwitches,2);
+ assert.equal(b.previousRivalIndex,1);assert.equal(b.lastRivalSwitch,10);
+ improvement=1.249;candidate=1;b.turn=15;
+ assert.equal(c.tryRivalVoluntarySwitch(()=>.35),false);assert.equal(b.voluntaryRivalSwitches,2);
  // The real activation handler is also used for automatic knockout replacements.
  const forced={activeRivalIndex:0,enemy:{name:"Down"},enemyHP:0,turn:2,voluntaryRivalSwitches:3,lastRivalSwitch:1,previousRivalIndex:2,
   rivalSquad:[{hp:0,monster:{name:"Down"}},{hp:20,maxHP:100,signal:15,guard:false,monster:{name:"Next"}}]};

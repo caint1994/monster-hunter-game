@@ -156,8 +156,8 @@ test("Tower HP scaling stays monotonic and capped while offsetting specialty AI"
   const base=Math.ceil(first[i].monster.stats.hp*(engine.profile(first[i].monster).role==="tank"?1.15:engine.profile(first[i].monster).role==="attacker"?.95:1));
   // Tower uses the previously rounded rival HP as its starting point.
   const rival=Math.ceil(base*.82);
-  assert.equal(first[i].hp,Math.ceil(rival*(1.0055*1.04)));
-  assert.equal(last[i].hp,Math.ceil(rival*(1.55*1.04)*(i===2?1.15:1)));
+  assert.equal(first[i].hp,Math.ceil(rival*(1.0055*1.02)));
+  assert.equal(last[i].hp,Math.ceil(rival*(1.55*1.02)*(i===2?1.15:1)));
   assert.equal(last[i].monster.name,first[i].monster.name);
  }
  assert.deepEqual(hp(105).map(r=>r.hp),last.map(r=>r.hp));

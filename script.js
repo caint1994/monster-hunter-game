@@ -7513,7 +7513,7 @@ function rivalSwitchEntry(b,member){
   if(hazard==="mine")signal-=Math.min(25,signal);
   return {hp,signal};
 }
-function rivalSwitchCandidate() {
+function rivalSwitchCandidate(detail=false) {
   const b=currentBattle;
   if (!b || !b.rivalSquad) return -1;
   const now=b.activeRivalIndex,active=b.rivalSquad[now];
@@ -7544,7 +7544,7 @@ function rivalSwitchCandidate() {
     const value=score(member,entry.hp,entry.signal)-(index===b.previousRivalIndex?.45:0);
     if(value>bestScore){best=index;bestScore=value;}
   });
-  return best;
+  return detail?{index:best,improvement:bestScore-baseline}:best;
 }
 
 function elementMultiplier(attacker,defender,energy=false,battle=null){
@@ -8416,8 +8416,11 @@ function enemyConditionValue(b,kind,damage){
 function tryRivalVoluntarySwitch(random=Math.random){
   const b=currentBattle;
   if(!b?.rivalSquad||combatCondition(b.enemy)?.kind==="rooted")return false;
-  const candidate=rivalSwitchCandidate();
-  if(candidate<0||random()>=.35)return false;
+  const choice=rivalSwitchCandidate(true);
+  const candidate=choice?.index??-1;
+  // Ordinary swaps remain infrequent. Strong matchup improvements are more
+  // reliable, but never bypass the cooldown or three-swap cap.
+  if(candidate<0||random()>=(choice.improvement>=1.25?.90:.35))return false;
   const from=b.activeRivalIndex;
   if(!activateRivalMember(candidate))return false;
   b.lastRivalSwitch=b.turn;
@@ -8919,7 +8922,7 @@ function startArenaBattle(tutorial = false) {
   if(towerFloor){
     // Preserve the rising Tower curve and floor-100 cap. A small Tower-only
     // adjustment offsets the reduction in enemy switching, verified on paired battles.
-    const scale=(1+Math.min(towerFloor,100)*.0055)*1.04;
+    const scale=(1+Math.min(towerFloor,100)*.0055)*1.02;
     rivalSquad.forEach((member,index)=>{
       const guardian=towerFloor%5===0&&index===2;
       member.hp=member.maxHP=Math.ceil(member.maxHP*scale*(guardian?1.15:1));
