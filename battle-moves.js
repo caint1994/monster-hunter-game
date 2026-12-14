@@ -32,7 +32,7 @@
     [/glacier|ice |frost|snow|polar|frozen|whiteout|blizzard/,'frost'],
     [/ember|blaz|flame|fire|magma|volcan|lava|inferno|cinder|coal|eruption|heat|caldera/,'fire'],
     [/lightning|thunder|electric|storm|static|volt|spark pounce|spark talon/,'electric'],
-    [/reef|aqua|bubble|pearl|ocean|tidal|tide|foam|brine|abyss|water|rain$|coral|trench/,'water'],
+    [/fin snap|reef|aqua|bubble|pearl|ocean|tidal|tide|foam|brine|abyss|water|rain$|coral|trench/,'water'],
     [/root|bramble|thorn|briar|moss|forest|seed|nature|canopy|growth|twig|oak/,'leaf'],
     [/rock|stone|boulder|shale|quake|seismic|sand|earth|tremor|fault/,'earth'],
     [/toxi|venom|scorpion|poison|viper/,'toxic'],[/steel|iron|metal|gear|magnet/,'metal'],
@@ -48,7 +48,7 @@
       'soul drain':'drain','earth siphon':'drain','gravity ripple':'wave','arc flash':'lightning',
       'glacier crush':'slam','primal quake':'split','ocean crush':'slam','bramble burst':'roots',
       'thunderhead dive':'slam','crown of lightning':'lightning','flywheel slash':'slash',
-      'fire spark':'bolt','volcanic guard':'slam','ash lock':'debuff','starfall shift':'heal',
+      'fin snap':'slash','bubble jet':'bubbles','fire spark':'bolt','volcanic guard':'slam','ash lock':'debuff','starfall shift':'heal',
       'frost nip':'bite','storm silence':'debuff','rainbow ray':'beam','firewall':'shield',
       'hoarfrost stampede':'dash','signal jam':'debuff','ash veil':'storm','spark pounce':'dash'
     };
@@ -115,6 +115,19 @@
     // Keep the contact frame aligned with the game's damage label.
     fade(1-a*1.85,()=>{
       switch(type){
+        case 'bubbles':{
+          for(let i=0;i<25;i++){
+            const f=unit((t-.011*i)/.39);
+            if(f<=0||f>=1)continue;
+            const r=4+6*sin(i)**2;
+            local(dx*(1-f)*.83,dy*(1-f)-29*(1-f)+sin(i*17)*17*f,0,()=>{
+              g.beginPath();g.arc(0,0,r,0,tau);
+              g.fillStyle='#41ccff66';g.fill();g.lineWidth=1.3;g.strokeStyle=C;g.stroke();
+              g.beginPath();g.arc(-r*.3,-r*.35,r*.22,0,tau);g.fillStyle=W;g.fill();
+            });
+          }
+          break;
+        }
         case 'bite':{
           const gap=39+7*sin(p*Math.PI)-32*unit((p-.65)/.35)**3+18*a;
           local(0,0,dx>0?.105:-.105,()=>{
