@@ -45,7 +45,7 @@ const functions=['getFamily','speciesIndex','getSpeciesBaseStats','individualPot
 const context=vm.createContext({testMode:false});
 vm.runInContext(familySource+'\n'+['speciesBaseStats','speciesMovePowers','masteryRanks','familyRoles','familyBattleTypes','battleTypeBeats','gearBonuses'].map(declaration).join('\n')+
   '\nconst currentBattle=null;   function elementMultiplier(a,b){     const group=m=>["fire light magma smoke mythfire","nature stone shadow venom mythearth","electric wind metal cosmic mythelectric","water ice reef tide mythwater"].findIndex(g=>g.split(" ").includes(m.familyId));     return (group(a)+1)%4===group(b)?2:(group(b)+1)%4===group(a)?.5:1;   }   let expansion={claims:{},equipped:{}};\n'+functions.map(fn).join('\n')+
-  '\nglobalThis.api={families,monsterStats,getMaxHP,geneticTrait,discoveryHash,trainingAllocation,prestigeAchievements,speciesMovePower,getMoveDamage,setExpansion:(next)=>{expansion=next;}};',context);
+  '\nglobalThis.api={families,monsterStats,getMaxHP,geneticTrait,discoveryHash,trainingAllocation,prestigeAchievements,speciesMovePower,getMoveDamage,gearFor,setExpansion:(next)=>{expansion=next;}};',context);
 const game=context.api;
 const plain=value=>JSON.parse(JSON.stringify(value));
 const defaultExpansion=()=>({claims:{},equipped:{}});
@@ -72,6 +72,7 @@ test('Unlimited combat helpers match current Scanborn rules on isolated PostgreS
     await client.query(deployedHelpers);
     await client.query(await readFile(new URL('supabase/migrations/20261213010500_species_stats.sql',root),'utf8'));
     await client.query(await readFile(new URL('supabase/migrations/20261213021000_scanborn_roster_names.sql',root),'utf8'));
+    await client.query(await readFile(new URL('supabase/migrations/20261214010511_phase10_equipment_snapshot_parity.sql',root),'utf8'));
     if(process.env.UNLIMITED_CSV)await (await import("../balance/unlimited.mjs")).benchmark(client,game.families.flatMap(f=>f.forms.map(m=>({name:m.name,familyId:f.id}))),process.env.UNLIMITED_CSV);
     await t.test('all standalone species, former evolution boundaries and six rarities match all six stats and HP',async()=>{
       let count=0;
@@ -115,11 +116,11 @@ test('Unlimited combat helpers match current Scanborn rules on isolated PostgreS
     });
     await t.test('only known owned equipment is snapshotted, with actual Vitality Core HP',async()=>{
       const monster={familyId:'water',level:50,rarity:'Rare',barcode:'5901234123457'};
-      for(const kind of ['fang','armour','core','amulet','amplifier','orb','relic','charm']) for(const tier of [0,1,2,3,4]) {
+      for(const kind of ['fang','armour','core','amulet','amplifier','orb','relic','charm','lens','scope']) for(const tier of [0,1,2,3,4]) {
         const expansion={claims:{item:{kind:'equipment',gear:kind,tier}},equipped:{[monster.barcode]:'item'}};
         game.setExpansion(expansion);
         const actual=await snapshot(monster,expansion);
-        assert.deepEqual(actual.gear,{kind,tier,bonus:[.05,.08,.12,.16,.20][tier]});
+        assert.deepEqual(actual.gear,{kind,tier,bonus:game.gearFor(monster,kind)});
         assert.equal(actual.maxHp,game.getMaxHP(monster),kind+'/'+tier);
       }
       for(const equipment of [{kind:'equipment',gear:'hack',tier:4},{kind:'equipment',gear:'fang',tier:9007199254740991},
