@@ -2363,6 +2363,41 @@ test("V100 sprite frame offsets and strip positions are deterministic",()=>{cons
 
  test("V113 scaled stats increase with level and rarity without mutating saves",()=>{const start=script.indexOf("function monsterStats("),end=script.indexOf("function updateMonsterForm(",start);const ctx=vm.createContext({prestigeAchievements:()=>[],trainingAllocation:()=>({hp:0,attack:0,defence:0,specialAttack:0,specialDefence:0,speed:0}),individualPotential:()=>0,getSpeciesBaseStats:()=>({hp:80,attack:70,defence:60,specialAttack:50,specialDefence:40,speed:90})});vm.runInContext(script.slice(start,end),ctx);const m={level:10,attack:30,defence:20,rarity:"Common"};const stats=ctx.monsterStats(m);assert.equal(Object.keys(stats).length,6);assert.equal(stats.hp,62);assert.equal(stats.attack,36);for(const key of Object.keys(stats)){assert.ok(ctx.monsterStats({...m,level:25})[key]>stats[key]);const base=ctx.getSpeciesBaseStats()[key]*.45+(key==="hp"?26:5);assert.equal(ctx.monsterStats({...m,rarity:"Mythical"})[key],Math.floor(base*1.04));}assert.equal(m.attack,30);assert.equal(m.defence,20);});
 
+ test("Developer practice matches each squad slot and never starts a ladder encounter",()=>{
+   const e=require("../balance/engine.cjs")();
+   const ordinary=e.roster.findIndex(m=>!m.familyId.startsWith("myth"));
+   const mythical=e.roster.findIndex(m=>m.familyId.startsWith("myth"));
+   const team=[e.build(ordinary,100,1,"Legendary"),e.build(ordinary+1,55,2,"Epic"),e.build(mythical,100,3,"Mythical")];
+   const before=JSON.stringify(team);
+   for(let size=1;size<=3;size++){
+     for(let seed=1;seed<=12;seed++){
+       const selected=team.slice(0,size);
+       const b=e.campaignSetup(selected,{mode:"developer-practice",number:1},seed);
+       assert.equal(b.developerPractice,true);
+       assert.equal(b.standardNumber,0);
+       assert.equal(b.rivalNumber,0);
+       assert.equal(b.rivalLadder,false);
+       assert.equal(b.championship,false);
+       assert.equal(b.towerFloor,0);
+       assert.equal(b.regionIndex,null);
+       assert.equal(b.rivalSquad.length,size);
+       assert.equal(new Set(b.rivalSquad.map(r=>r.monster.name)).size,size);
+       b.rivalSquad.forEach((r,i)=>{
+         assert.equal(r.monster.level,selected[i].level);
+         assert.equal(r.monster.rarity,selected[i].rarity);
+         assert.equal(r.hp,r.maxHP);
+         assert.ok(r.hp>0&&r.monster.stats.attack>0);
+       });
+     }
+   }
+   assert.equal(JSON.stringify(team),before);
+   for(const mode of ["standard","rival","region","championship","tower","tutorial"]){
+     const b=e.campaignSetup(mode==="tutorial"?[e.build(ordinary,1,1)]:team,{mode,number:1},1);
+     assert.equal(b.developerPractice,false);
+     assert.ok(b.enemyHP>0);
+   }
+ });
+
  test("All 52 permanent species have distinct six-stat profiles",()=>{
    const e=require("../balance/engine.cjs")();
    const profiles=e.roster.map((_,i)=>Object.values(e.profile(e.build(i,50,0)).stats));
