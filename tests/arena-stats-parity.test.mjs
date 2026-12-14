@@ -132,6 +132,40 @@ test('Unlimited combat helpers match current Scanborn rules on isolated PostgreS
       assert.equal((await snapshot(monster,{claims:{},equipped:{[monster.barcode]:'unowned'}})).gear,null);
       assert.equal((await snapshot(monster,{claims:[],equipped:'bad'})).gear,null);
     });
+    await t.test('all 52 species match every equipment tier for snapshots, HP and Unlimited damage',async()=>{
+      const kinds=['fang','armour','core','amulet','amplifier','orb','relic','charm','lens','scope'];
+      const moves=['Quick Strike','Guard','Elemental Strike'];
+      const roster=game.families.flatMap(f=>f.forms.map(form=>({familyId:f.id,name:form.name})));
+      assert.equal(roster.length,52);
+      let count=0,damageCount=0;
+      for(const [index,species] of roster.entries()){
+        const monster={...species,level:50,rarity:'Common',barcode:'GIFT-gear-matrix-'+index};
+        const rival={...roster[(index+17)%roster.length],level:50,rarity:'Common',barcode:'GIFT-gear-matrix-rival-'+index};
+        const enemy=await snapshot(rival);
+        for(const kind of kinds)for(let tier=0;tier<5;tier++){
+          const expansion={claims:{item:{kind:'equipment',gear:kind,tier}},equipped:{[monster.barcode]:'item'}};
+          game.setExpansion(expansion);
+          const actual=await snapshot(monster,expansion);
+          const label=species.name+'/'+kind+'/'+tier;
+          assert.deepEqual(actual.gear,{kind,tier,bonus:game.gearFor(monster,kind)},label);
+          assert.equal(actual.maxHp,game.getMaxHP(monster),label+' HP');
+          assert.deepEqual(actual.stats,plain(game.monsterStats(monster)),label+' stats');
+          for(const [fighter,opponent,sa,sb] of [[monster,rival,actual,enemy],[rival,monster,enemy,actual]]){
+            for(const move of moves){
+              const typed=move==='Elemental Strike',tactics=move==='Guard'?5:move==='Quick Strike'?18:23;
+              const power=(1+(sa.movePower[typed?'elemental':'physical']-75)/300)*(tactics/18);
+              const expected=game.getMoveDamage(fighter,opponent,power,typed,false,typed,null);
+              assert.equal(await damage(move,move,sa,sb),expected,label+'/'+fighter.name+'/'+move);
+              damageCount++;
+            }
+          }
+          count++;
+        }
+      }
+      assert.equal(count,2600);
+      assert.equal(damageCount,15600);
+      game.setExpansion(defaultExpansion());
+    });
     await t.test('raw attack, HP, speed, prestige and opponent data cannot inject snapshot stats',async()=>{
       const monster={familyId:'fire',level:35,rarity:'Rare',barcode:'5901234123457'};
       assert.deepEqual(await snapshot({...monster,attack:999999999,defence:99999999,hp:99999999,speed:99999999,
