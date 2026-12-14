@@ -913,7 +913,7 @@ test("team strategy reads equipped offensive coverage, dual-type resistance and 
  assert.deepEqual(row("fire").counters,[]);
  assert.deepEqual(row("earth").counters,["Fern"]);
  assert.deepEqual(row("water").resists,["Fern"]);
- assert.deepEqual(row("water").weak,[]);
+ assert.deepEqual(row("water").weak,["Flame"]);
  assert.deepEqual(coverage.noFree,["Fern"]);
  assert.equal(coverage.hasPierce,true);
  assert.equal(JSON.stringify(team),before);
