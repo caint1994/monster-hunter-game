@@ -8917,8 +8917,9 @@ function startArenaBattle(tutorial = false) {
       boss:true, bossTitle:"GRAND CHAMPION", bossMove:"CHAMPION NOVA", awakened:false});
   }
   if(towerFloor){
-    // Preserve the rising Tower curve and floor-100 cap while offsetting stronger AI.
-    const scale=1+Math.min(towerFloor,100)*.0055;
+    // Preserve the rising Tower curve and floor-100 cap. A small Tower-only
+    // adjustment offsets the reduction in enemy switching, verified on paired battles.
+    const scale=(1+Math.min(towerFloor,100)*.0055)*1.04;
     rivalSquad.forEach((member,index)=>{
       const guardian=towerFloor%5===0&&index===2;
       member.hp=member.maxHP=Math.ceil(member.maxHP*scale*(guardian?1.15:1));

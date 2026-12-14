@@ -156,8 +156,8 @@ test("Tower HP scaling stays monotonic and capped while offsetting specialty AI"
   const base=Math.ceil(first[i].monster.stats.hp*(engine.profile(first[i].monster).role==="tank"?1.15:engine.profile(first[i].monster).role==="attacker"?.95:1));
   // Tower uses the previously rounded rival HP as its starting point.
   const rival=Math.ceil(base*.82);
-  assert.equal(first[i].hp,Math.ceil(rival*1.0055));
-  assert.equal(last[i].hp,Math.ceil(rival*1.55*(i===2?1.15:1)));
+  assert.equal(first[i].hp,Math.ceil(rival*(1.0055*1.04)));
+  assert.equal(last[i].hp,Math.ceil(rival*(1.55*1.04)*(i===2?1.15:1)));
   assert.equal(last[i].monster.name,first[i].monster.name);
  }
  assert.deepEqual(hp(105).map(r=>r.hp),last.map(r=>r.hp));
@@ -230,4 +230,21 @@ test("Level-50 first region beginner panel stays within the original Phase 9H en
  assert.equal(result.trials,96);
  // Historical reference: 42/96; the unchanged full gate allows at most a 15-point drop.
  assert.ok(100*(42-result.wins)/96<=15,"First region beginner wins: "+result.wins+"/96");
+});
+
+
+test("Phase 10E.7 Tower screen keeps challenge stable while reducing repetitive enemy switching",()=>{
+ // Independent fixed panel, production Phase 10E commit e8262e3: 500 wins,
+ // 28,478 turns and 1,173 voluntary enemy switches in 1,008 battles.
+ const picks=panel(1,20000),result={n:0,wins:0,turns:0,switches:0};
+ for(const number of [1,5,10,25,50,75,100])for(const style of styles)for(const {ids,trial,seed} of picks){
+  const team=ids.map(i=>engine.build(i,50,trial*3+i));
+  const r=engine.squadFight(team,null,style,seed,{mode:"tower",number,size:3,level:50});
+  assert.ok(r.rivalSwitches<=3);
+  result.n++;result.wins+=Number(r.winner==="player");result.turns+=r.turn;result.switches+=r.rivalSwitches;
+ }
+ assert.equal(result.n,1008);
+ assert.ok(Math.abs(result.wins-500)/result.n<=.03,"Tower win rate drift: "+JSON.stringify(result));
+ assert.ok(Math.abs(result.turns-28478)/result.n<=1,"Tower duration drift: "+JSON.stringify(result));
+ assert.ok(result.switches<=1173*.75,"Enemy switches must decline at least 25%: "+JSON.stringify(result));
 });
