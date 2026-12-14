@@ -41,7 +41,7 @@ function fn(name) {
 const familySource=source.slice(source.indexOf('const families ='),source.indexOf('const rarityXP ='));
 const functions=['getFamily','speciesIndex','getSpeciesBaseStats','individualPotential','isMasterTrained','trainingAllocation','monsterStats',
   'rewardHash','discoveryHash','masteryWins','masteryRank','bondPoints','bondRank','prestigeAchievements',
-  'getRole','getMaxHP','gearFor','geneticTrait','geneBonus','speciesMovePower','getMoveDamage'];
+  'getRole','getMaxHP','gearBonus','gearFor','geneticTrait','geneBonus','speciesMovePower','getMoveDamage'];
 const context=vm.createContext({testMode:false});
 vm.runInContext(familySource+'\n'+['speciesBaseStats','speciesMovePowers','masteryRanks','familyRoles','familyBattleTypes','battleTypeBeats','gearBonuses'].map(declaration).join('\n')+
   '\nconst currentBattle=null;   function elementMultiplier(a,b){     const group=m=>["fire light magma smoke mythfire","nature stone shadow venom mythearth","electric wind metal cosmic mythelectric","water ice reef tide mythwater"].findIndex(g=>g.split(" ").includes(m.familyId));     return (group(a)+1)%4===group(b)?2:(group(b)+1)%4===group(a)?.5:1;   }   let expansion={claims:{},equipped:{}};\n'+functions.map(fn).join('\n')+
