@@ -1190,8 +1190,8 @@ test("voluntary enemy switches use matchup-sensitive chances and count only succ
  success=true;assert.equal(c.tryRivalVoluntarySwitch(()=>.349),true);assert.equal(b.voluntaryRivalSwitches,1);
  assert.equal(b.lastRivalSwitch,5);assert.equal(b.previousRivalIndex,0);assert.equal(b.activeRivalIndex,1);
  candidate=0;improvement=1.25;b.turn=10;
- assert.equal(c.tryRivalVoluntarySwitch(()=>.90),false);assert.equal(b.voluntaryRivalSwitches,1);
- assert.equal(c.tryRivalVoluntarySwitch(()=>.899),true);assert.equal(b.voluntaryRivalSwitches,2);
+ assert.equal(c.tryRivalVoluntarySwitch(()=>.95),false);assert.equal(b.voluntaryRivalSwitches,1);
+ assert.equal(c.tryRivalVoluntarySwitch(()=>.949),true);assert.equal(b.voluntaryRivalSwitches,2);
  assert.equal(b.previousRivalIndex,1);assert.equal(b.lastRivalSwitch,10);
  improvement=1.249;candidate=1;b.turn=15;
  assert.equal(c.tryRivalVoluntarySwitch(()=>.35),false);assert.equal(b.voluntaryRivalSwitches,2);

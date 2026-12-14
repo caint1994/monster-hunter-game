@@ -8420,7 +8420,7 @@ function tryRivalVoluntarySwitch(random=Math.random){
   const candidate=choice?.index??-1;
   // Ordinary swaps remain infrequent. Strong matchup improvements are more
   // reliable, but never bypass the cooldown or three-swap cap.
-  if(candidate<0||random()>=(choice.improvement>=1.25?.90:.35))return false;
+  if(candidate<0||random()>=(choice.improvement>=1.25?.95:.35))return false;
   const from=b.activeRivalIndex;
   if(!activateRivalMember(candidate))return false;
   b.lastRivalSwitch=b.turn;
