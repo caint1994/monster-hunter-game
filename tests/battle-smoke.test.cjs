@@ -21,6 +21,7 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
   if (regionProgress !== null) storage.set("monsterRegionProgress", regionProgress);
   if (medals !== null) storage.set("monsterRegionBossMedals", medals);
   if (options.expansion) storage.set("monsterDiscoveryExpansion", JSON.stringify(options.expansion));
+  if (options.missions) storage.set("monsterHunterMissions", JSON.stringify(options.missions));
   const writes = [];
   const messages = [];
   const scanners = [];
@@ -863,7 +864,7 @@ async function claimFixture(app) {
   await claim.click();
 }
 
-test("First Hunt awards one Common starter without recording a discovery", async () => {
+test("First Hunt awards one Common starter and 25 Seeker EXP without recording a normal discovery", async () => {
   const app = createGame("[]", "", () => 0.07);
   const barcode = "0200000000035";
   assert.equal(app.el("firstHuntSection").style.display, "block");
@@ -890,10 +891,16 @@ test("First Hunt awards one Common starter without recording a discovery", async
   assert.equal(starter.level, 1);
   assert.equal(starter.xp, 50);
   assert.ok(!retry.writes.includes(dailyScanKey));
-  assert.ok(!retry.writes.includes("monsterHunterMissions"));
+  const missions=JSON.parse(retry.storage.get("monsterHunterMissions"));
+  assert.equal(missions.seekerXP,25,"Starter collection earns Seeker EXP once");
+  assert.equal(missions.seekerClaimedRank,1);
+  assert.equal(missions.scans,0,"Starter is not a normal discovery");
+  assert.equal(missions.season?.scans||0,0);
+  assert.equal(missions.weekly?.scans||0,0);
+  assert.equal(missions.lifetimeWins,0);
   assert.ok(!retry.writes.includes("monsterHunterEconomy"));
 
-  const reopened = createGame(JSON.stringify([starter]));
+  const reopened = createGame(JSON.stringify([starter]), "", null, null, null, null, null, null, null, {missions});
   assert.equal(reopened.el("firstHuntSection").style.display, "none");
   assert.equal(reopened.el("firstHuntBattle").hidden, false);
   await reopened.el("battleFirstHunt").click();
@@ -903,10 +910,12 @@ test("First Hunt awards one Common starter without recording a discovery", async
   await scanFixture(reopened, barcode);
   assert.match(reopened.el("status").textContent, /reserved for your first Scanborn/);
   assert.deepEqual(savedMonsters(reopened), beforeRescan);
+  assert.equal(JSON.parse(reopened.storage.get("monsterHunterMissions")).seekerXP,25,"Rescanning the starter cannot award more Seeker EXP");
 
-  const afterDismissal = createGame(JSON.stringify([{...starter, donated: true}]));
+  const afterDismissal = createGame(JSON.stringify([{...starter, donated: true}]), "", null, null, null, null, null, null, null, {missions});
   await scanFixture(afterDismissal, barcode);
   assert.match(afterDismissal.el("status").textContent, /reserved for your first Scanborn/);
+  assert.equal(JSON.parse(afterDismissal.storage.get("monsterHunterMissions")).seekerXP,25,"Dismissing the starter cannot reset Seeker progression");
 });
 
 test("First Hunt varies by save and restores the opening step for empty saves that previously skipped it", async () => {
@@ -1979,6 +1988,7 @@ test("Rival reward victory saves its coins and milestone once and the claim surv
   }));
   const expansion={claims:{},equipped:{},eggs:{},skins:{},rivalCleared:9,standardCleared:4};
   const app=createGame(JSON.stringify(fighters),"",()=>0.6,null,null,null,null,null,null,{expansion,realLadder:true});
+  const initialSeekerXP=JSON.parse(app.storage.get("monsterHunterMissions")).seekerXP;
   await beginRivalBattle(app,3);
   assert.equal(app.el("rivalMilestones").hidden,true,"The rewards list stays off the squad and combat screens");
   for(let i=0;i<80&&app.el("battleResult").style.display!=="block";i++){
@@ -1991,6 +2001,8 @@ test("Rival reward victory saves its coins and milestone once and the claim surv
   assert.equal(JSON.parse(app.storage.get("monsterHunterEconomy")),50);
   let progress=JSON.parse(app.storage.get("monsterDiscoveryExpansion"));
   assert.equal(progress.rivalCleared,10); assert.equal(progress.standardCleared,4);
+  assert.equal(JSON.parse(app.storage.get("monsterHunterMissions")).seekerXP,initialSeekerXP+25);
+  assert.match(app.el("battleResultMessage").textContent,/\+25 Seeker EXP/);
   const before=[...app.storage];
   await app.el("attackButton").click(); await app.el("defendButton").click();
   assert.deepEqual([...app.storage],before,"Repeated controls cannot award the victory twice");
@@ -2020,6 +2032,7 @@ test("Rival reward defeat grants no coins, XP or ladder progress", async () => {
   }));
   const expansion={claims:{},equipped:{},eggs:{},skins:{},rivalCleared:399};
   const app=createGame(JSON.stringify(fighters),"",()=>0.6,null,null,null,null,null,null,{expansion,realLadder:true});
+  const initialSeekerXP=JSON.parse(app.storage.get("monsterHunterMissions")).seekerXP;
   await beginRivalBattle(app,3);
   for(let i=0;i<80&&app.el("battleResult").style.display!=="block";i++){
     await app.el(app.el("elementalButton").disabled?"attackButton":"elementalButton").click();
@@ -2029,11 +2042,13 @@ test("Rival reward defeat grants no coins, XP or ladder progress", async () => {
   assert.equal(app.storage.get("monsterHunterEconomy"),undefined);
   assert.equal(JSON.parse(app.storage.get("monsterDiscoveryExpansion")).rivalCleared,399);
   assert.ok(savedMonsters(app).every(m=>m.level===1&&m.xp===0));
+  assert.equal(JSON.parse(app.storage.get("monsterHunterMissions")).seekerXP,initialSeekerXP,"Defeat grants no Seeker EXP");
 });
 
 test("Rival reward update preserves Standard victory coins and ladder progress", async () => {
   const fighter={...monster,level:70,xp:0,rarity:"Legendary"};
   const app=createGame(JSON.stringify([fighter]),"",()=>0.6,null,null,null,null,null,null,{realLadder:true});
+  const initialSeekerXP=JSON.parse(app.storage.get("monsterHunterMissions")).seekerXP;
   await startGame(app);
   for(let i=0;i<80&&app.el("battleResult").style.display!=="block";i++){
     await app.el(app.el("elementalButton").disabled?"attackButton":"elementalButton").click();
@@ -2043,6 +2058,8 @@ test("Rival reward update preserves Standard victory coins and ladder progress",
   assert.equal(JSON.parse(app.storage.get("monsterHunterEconomy")),20);
   const progress=JSON.parse(app.storage.get("monsterDiscoveryExpansion"));
   assert.equal(progress.standardCleared,1); assert.equal(progress.rivalCleared,undefined);
+  assert.equal(JSON.parse(app.storage.get("monsterHunterMissions")).seekerXP,initialSeekerXP+10);
+  assert.match(app.el("battleResultMessage").textContent,/\+10 Seeker EXP/);
 });
 
 test("Rival reward completed-ladder practice keeps level 100 opponents and 80 HC messaging", async () => {
