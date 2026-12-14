@@ -1469,14 +1469,19 @@ document.addEventListener("DOMContentLoaded", async () => {
     return 50+10*Math.floor((n-1)/100);
   }
   function rivalStatus(){
-    const cleared=rivalCleared(),number=Math.min(400,cleared+1);
-    return (cleared===400?"TRAINER CHALLENGE: 400/400 cleared · Level 100 practice":
+    const cleared=rivalCleared(),number=cleared===400?selectedReplayStage():cleared+1;
+    return (cleared===400?"TRAINER CHALLENGE: 400/400 cleared · Level "+rivalStage(number).level+" practice":
       "TRAINER CHALLENGE: Trainer "+number+"/400 · Level "+rivalStage(number).level)+
-      " · Three opponents · Variable XP · "+rivalVictoryCoins(number)+" HC per win";
+      " · Three opponents · Variable XP · "+(cleared===400?battleCoinReward({regionIndex:null,rivalSquad:[{}],rivalLadder:true,replayStage:number}):rivalVictoryCoins(number))+" HC per win";
   }
   function standardCleared(){return Number.isSafeInteger(expansion.standardCleared)&&expansion.standardCleared>=0&&expansion.standardCleared<=400?expansion.standardCleared:0;}
   function standardStage(n){return {number:n,level:Math.ceil(n/4),type:standardTypes[(n-1)%standardTypes.length]};}
-  function standardStatus(){if(standardCleared()===400)return "STANDARD ARENA: 400/400 cleared · Level 100 practice";const stage=standardStage(standardCleared()+1);return "STANDARD ARENA: Battle "+stage.number+"/400 · Level "+stage.level+" · "+battleTypeNames[stage.type].toUpperCase()+" · Variable XP";}
+  // Replay selection is session-only; invalid or unavailable choices preserve the old level-100 encounter.
+  function selectedReplayStage(){
+    const stage=Number(document.getElementById("ladderReplayStage")?.value);
+    return [4,40,100,200,300,400].includes(stage)?stage:400;
+  }
+  function standardStatus(){if(standardCleared()===400)return "STANDARD ARENA: 400/400 cleared · Level "+standardStage(selectedReplayStage()).level+" practice";const stage=standardStage(standardCleared()+1);return "STANDARD ARENA: Battle "+stage.number+"/400 · Level "+stage.level+" · "+battleTypeNames[stage.type].toUpperCase()+" · Variable XP";}
   function towerBest(){return Number.isSafeInteger(expansion.towerBest)&&expansion.towerBest>=0?expansion.towerBest:0;}
   let championshipSelected = false;
   let championshipWins = 0;
@@ -5316,6 +5321,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     const rewards=document.getElementById("nextBattleRewards");
     const milestone=document.getElementById("nextBattleMilestone");
     if(!opponent||!difficulty||!rewards)return;
+    const replayControl=document.getElementById("ladderReplayControl");
+    const replayInput=document.getElementById("ladderReplayStage");
+    if(replayControl)replayControl.hidden=true;
     if(pendingWildEncounter||championshipSelected||towerSelected||selectedRegion!==null){
       renderBattleAssessment(null);
       panel.hidden=true;
@@ -5332,7 +5340,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     const rival=rivalModeSelected;
     const cleared=rival?rivalCleared():standardCleared();
-    const stageNumber=cleared>=400?400:cleared+1;
+    const stageNumber=cleared>=400?selectedReplayStage():cleared+1;
+    if(replayControl)replayControl.hidden=cleared<400;
+    if(replayInput)replayInput.onchange=()=>{
+      if(cleared<400)return;
+      rivalModeStatus.textContent=rival?rivalStatus():standardStatus();
+      renderNextBattleBriefing();
+    };
     if(milestone){
       const upcoming=nextLadderMilestone(rival?"rival":"standard",cleared);
       milestone.textContent=upcoming?
@@ -5363,10 +5377,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         "/"+opponentTypes.length+" enemy positions."+
         (rival&&selectedSquad.length<3?" A full three-member team is recommended.":"");
     }
-    rewards.textContent="Potential rewards: "+(rival?rivalVictoryCoins(stageNumber):20)+
-      " Honour Coins on a win • Variable EXP"+
+    const previewBattle={regionIndex:null,rivalSquad:rival?[{}]:null,rivalLadder:rival,rivalNumber:rival&&cleared<400?stageNumber:0,replayStage:cleared>=400?stageNumber:0};
+    rewards.textContent="Potential rewards: "+battleCoinReward(previewBattle)+
+      " Honour Coins on a win • "+battleSeekerXP(previewBattle)+" Seeker EXP • Variable monster EXP"+
       (rival?" across three opponents":"")+
-      " • Milestone rewards at specified ladder checkpoints.";
+      (cleared>=400?" • Repeat training; no new ladder milestone.":" • Milestone rewards at specified ladder checkpoints.");
   }
 
   function updateSquadSummary() {
@@ -5862,8 +5877,8 @@ function selectBattleMode(mode) {
       const completedStandard=standardCleared(),completedRival=rivalCleared();
       standardProgress.value=completedStandard;
       rivalProgress.value=completedRival;
-      standardJourney.textContent="Standard Arena: "+completedStandard+"/400 cleared. "+(completedStandard===400?"All stages complete — Level 100 practice available.":"Next: Battle "+(completedStandard+1)+" · Level "+standardStage(completedStandard+1).level+" · "+battleTypeNames[standardStage(completedStandard+1).type].toUpperCase()+".");
-      rivalJourney.textContent="Rival Trainers: "+completedRival+"/400 defeated. "+(completedRival===400?"All trainers complete — Level 100 practice available.":"Next: Trainer "+(completedRival+1)+" · Level "+rivalStage(completedRival+1).level+".");
+      standardJourney.textContent="Standard Arena: "+completedStandard+"/400 cleared. "+(completedStandard===400?"All stages complete — Level 1–100 repeat training available.":"Next: Battle "+(completedStandard+1)+" · Level "+standardStage(completedStandard+1).level+" · "+battleTypeNames[standardStage(completedStandard+1).type].toUpperCase()+".");
+      rivalJourney.textContent="Rival Trainers: "+completedRival+"/400 defeated. "+(completedRival===400?"All trainers complete — Level 1–100 repeat training available.":"Next: Trainer "+(completedRival+1)+" · Level "+rivalStage(completedRival+1).level+".");
     }
     renderArenaMilestones();
     renderRivalMilestones();
@@ -5987,7 +6002,7 @@ function selectBattleMode(mode) {
     if(pendingWildEncounter||championshipSelected||towerSelected||selectedRegion!==null)return null;
     const rival=rivalModeSelected;
     const cleared=rival?rivalCleared():standardCleared();
-    const number=Math.min(400,cleared+1);
+    const number=cleared>=400?selectedReplayStage():cleared+1;
     const stage=rival?rivalStage(number):standardStage(number);
     return {rival,number,level:stage.level,types:rival?stage.types:[stage.type]};
   }
@@ -8219,6 +8234,12 @@ function battleCoinReward(battle){
   if(battle.towerFloor)return 50+Math.min(battle.towerFloor,100)*5;
   if(battle.championship)return 150;
   if(battle.regionIndex!=null)return 80;
+  // Scale repeat-only currency by the selected opponent level. The previous
+  // level-100 repeat award and every first-clear award remain unchanged.
+  if(battle.replayStage){
+    const level=Math.ceil(battle.replayStage/4);
+    return Math.max(1,Math.ceil((battle.rivalSquad?rivalVictoryCoins(battle.replayStage):20)*level/100));
+  }
   if(battle.rivalSquad)return rivalVictoryCoins(battle.rivalNumber||(battle.rivalLadder?400:1));
   return 20;
 }
@@ -8227,6 +8248,7 @@ function battleSeekerXP(battle){
   if(battle.towerFloor)return 35;
   if(battle.championship)return 75;
   if(battle.regionIndex!=null)return 50;
+  if(battle.replayStage)return Math.max(1,Math.ceil((battle.rivalSquad?25:10)*Math.ceil(battle.replayStage/4)/100));
   if(battle.rivalSquad)return 25;
   return battle.wildEncounter||battle.secretCode?15:10;
 }
@@ -8239,7 +8261,7 @@ function renderBattleNextSteps(won){
   actions.replaceChildren();
   const battle=currentBattle;
   const isRival=Boolean(battle.rivalLadder);
-  const isStandard=Boolean(battle.standardNumber);
+  const isStandard=Boolean(battle.standardNumber||(!isRival&&battle.replayStage));
   const isLadder=isRival||isStandard;
   const mode=isRival?"rival":"arena";
   hint.textContent=won?"Your rewards are recorded. Choose what to do next.":
@@ -8259,6 +8281,10 @@ function renderBattleNextSteps(won){
   }
   if(won&&isLadder){
     const cleared=isRival?rivalCleared():standardCleared();
+    if(cleared===400)addAction("Train again",()=>{
+      battleAgainButton.click();
+      selectBattleMode(mode);
+    });
     if(cleared<400)addAction("Continue "+(isRival?"Rival Trainer":"Standard Arena"),()=>{
       battleAgainButton.click();
       selectBattleMode(mode);
@@ -8391,8 +8417,9 @@ function finishBattle(won, message) {
 
  // Easy Standard battles only. No new rewards, saved flags, combat math or online rules.
  function easyBattleEligible(b){
-   if(!(b&&Number.isInteger(b.standardNumber)&&b.standardNumber>=1&&b.standardNumber<=400&&
-     !b.tutorial&&!b.developerPractice&&!b.rivalSquad&&!b.rivalLadder&&!b.championship&&!b.towerFloor&&
+   const stage=b?.standardNumber||b?.replayStage;
+   if(!(b&&Number.isInteger(stage)&&stage>=1&&stage<=400&&
+     !b.tutorial&&!b.developerPractice&&!b.wildEncounter&&!b.rivalSquad&&!b.rivalLadder&&!b.championship&&!b.towerFloor&&
      b.regionIndex==null&&!b.secretCode&&Number.isFinite(b.player?.level)&&Number.isFinite(b.enemy?.level)&&
      b.player.level>=b.enemy.level+5))return false;
    // Level alone is insufficient: a lower-level rare or well-built opponent
@@ -9019,8 +9046,9 @@ function startArenaBattle(tutorial = false) {
   }
   const standardBattle = !tutorial && !wildEncounter && !trainerBattle;
   const standardNumber = standardBattle && standardCleared()<400 ? standardCleared()+1 : 0;
+  const standardReplay=standardBattle&&standardCleared()===400?selectedReplayStage():0;
   if(standardBattle){
-    const stage=standardStage(standardNumber||400);
+    const stage=standardStage(standardNumber||standardReplay||400);
     setLadderSpecies(enemy,stage.type,Math.floor((stage.number-1)/standardTypes.length));
     enemy.level=stage.level;
     enemy.rarity=standardNumber&&standardNumber%25===0?(standardNumber>=300?"Epic":standardNumber>=100?"Rare":"Uncommon"):"Common";
@@ -9031,8 +9059,9 @@ function startArenaBattle(tutorial = false) {
     ? makeRivalSquad(selectedBattleMonster, enemy) : null);
   const rivalLadder=!tutorial&&!wildEncounter&&rivalModeSelected&&!championship&&!towerFloor&&regionIndex===null;
   const rivalNumber=rivalLadder&&rivalCleared()<400?rivalCleared()+1:0;
+  const rivalReplay=rivalLadder&&rivalCleared()===400?selectedReplayStage():0;
   if(rivalLadder&&rivalSquad){
-    const number=rivalNumber||400;
+    const number=rivalNumber||rivalReplay||400;
     const stage=rivalStage(number);
     // Modest ladder-only relief retains the existing rising difficulty curve.
     // Encounter-specific relief for trainers 233 and 277: preserve their species,
@@ -9161,6 +9190,7 @@ function startArenaBattle(tutorial = false) {
     standardNumber,
     rivalNumber,
     rivalLadder,
+    replayStage:standardReplay||rivalReplay,
     player: lead.monster,
     overload:{charge:0,used:null},
     xpLedger:new Map(),
