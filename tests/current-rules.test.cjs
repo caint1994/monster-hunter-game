@@ -1079,3 +1079,36 @@ test("advanced healer skips negligible recovery and heals living allies when use
  assert.equal(c.currentBattle.rivalSquad[1].hp,0);
  assert.equal(c.currentBattle.rivalSquad[2].hp,50);
 });
+
+test("rival switches account for entry hazards, live active HP and reserve survival",()=>{
+ const active={monster:{name:"Active",role:"attacker"},hp:60,maxHP:100,signal:20};
+ const reserve={monster:{name:"Counter",role:"attacker",secondaryCounter:true},hp:100,maxHP:100,signal:35};
+ const player={name:"Player",role:"tank"};
+ const battle={player,playerHP:100,playerMaxHP:100,playerSignal:20,enemyHP:60,enemyMaxHP:100,enemySignal:20,
+  rivalSquad:[active,reserve],activeRivalIndex:0,turn:5};
+ const c=vm.createContext({currentBattle:battle,ELEMENTAL_COST:35,getRole:m=>m.role,
+  elementMultiplier:(a,d,energy)=>a.secondaryCounter&&energy?2:1});
+ vm.runInContext(fn("rivalSwitchEntry","function elementMultiplier("),c);
+ const before=JSON.stringify(battle);
+ assert.equal(c.rivalSwitchCandidate(),1);
+ assert.equal(JSON.stringify(battle),before);
+ c.currentBattle={...battle,hazards:{enemy:"mine"}};
+ assert.equal(c.rivalSwitchCandidate(),-1);
+ assert.equal(c.rivalSwitchEntry(c.currentBattle,reserve).signal,10);
+ assert.equal(c.rivalSwitchEntry(c.currentBattle,{...reserve,signal:10}).signal,0);
+ const wounded={...reserve,hp:20};
+ c.currentBattle={...battle,rivalSquad:[active,wounded],hazards:{enemy:"shards"}};
+ assert.equal(c.rivalSwitchEntry(c.currentBattle,wounded).hp,8);
+ assert.equal(c.rivalSwitchEntry(c.currentBattle,{...reserve,hp:5}).hp,1);
+ assert.equal(c.rivalSwitchCandidate(),-1);
+ c.currentBattle={...c.currentBattle,enemyHP:20};
+ assert.equal(c.rivalSwitchCandidate(),1);
+ c.currentBattle={...battle,rivalSquad:[{...active,hp:0},reserve]};
+ assert.equal(c.rivalSwitchCandidate(),1,"Live active HP is authoritative");
+ c.currentBattle={...battle,lastRivalSwitch:3};assert.equal(c.rivalSwitchCandidate(),-1);
+ c.currentBattle={...battle,rivalSquad:[active,{...reserve,boss:true}]};assert.equal(c.rivalSwitchCandidate(),-1);
+ c.currentBattle={...battle,rivalSquad:[{...active,boss:true},reserve]};assert.equal(c.rivalSwitchCandidate(),-1);
+ c.currentBattle={...battle,rivalSquad:[active,{...reserve,hp:0}]};assert.equal(c.rivalSwitchCandidate(),-1);
+ c.currentBattle={...battle,enemyHP:0};assert.equal(c.rivalSwitchCandidate(),-1);
+ c.currentBattle={...battle,rivalSquad:null};assert.equal(c.rivalSwitchCandidate(),-1);
+});
