@@ -462,3 +462,58 @@ test("arena milestone rewards are gated, saved once and retryable after failed s
  assert.equal(c.donatedMonsters.length,3);assert.equal(c.collection.length,4);assert.equal(Object.keys(c.expansion.claims).length,2);
  assert.equal(c.arenaMilestoneClaimed(250),true);assert.equal(c.arenaMilestoneClaimed(350),true);
 });
+
+test("all 52 species specialties have stable unlocks, bounded tradeoffs and compatible saved slots",()=>{
+ const roster=Object.keys(JSON.parse(source.match(/const speciesProfiles=Object\.freeze\((\{.*\})\);/)[1]));
+ const c=vm.createContext({expansion:{moves:{}},combatCondition:()=>null,gearFor:()=>0,speciesMove:()=>"Basic"});
+ const start=source.indexOf("const coreMoves="),end=source.indexOf("function useCoreMove(",start);
+ vm.runInContext(source.slice(start,end)+"\nthis.base=coreMoves;this.specialties=speciesMoveSpecializations;",c);
+ assert.equal(roster.length,52);
+ assert.deepEqual(Object.keys(c.specialties).sort(),roster.sort());
+ assert.equal(new Set(Object.values(c.specialties).map(x=>x.name)).size,52);
+ for(const name of roster){
+  const m={name,level:100,barcode:name},key=c.specialties[name].key,base=c.base[key],move=c.moveDefinition(m,key);
+  for(const field of ["level","energy","pierce","priority","effect"])assert.equal(move[field],base[field],name+" "+field);
+  assert.ok(move.power>0&&move.accuracy>0&&move.accuracy<=100&&move.crit>=0&&move.crit<=100);
+  assert.ok(move.power<base.power||move.crit<base.crit);
+  assert.ok(move.accuracy>base.accuracy||move.gain>base.gain||move.cost<base.cost||move.power>base.power);
+  assert.equal(c.moveTitle(m,key),move.name);
+  assert.equal(c.moveAccuracy(key,m),move.accuracy);
+  assert.equal(c.moveCrit(key,m),move.crit);
+  const keys=["physical","slam","energy",key];
+  assert.equal(c.validMoves(m,keys),true);
+  assert.equal(c.validMoves({...m,level:base.level-1},keys),false);
+  c.expansion.moves[name]=keys;
+  assert.deepEqual(Array.from(c.equippedMoves(m)),keys);
+  assert.deepEqual(Array.from(c.equippedMoves({...m,level:1})),["physical","slam","energy","breaker"]);
+  for(const other of Object.keys(c.base))if(other!==key)assert.equal(c.moveDefinition(m,other),c.base[other]);
+ }
+});
+test("species specialties use actual Signal cost, power, gain and stable animation names during combat",()=>{
+ let applied,turns=0,missed="";
+ const c=vm.createContext({
+  currentBattle:null,battleFinished:false,combatCondition:()=>null,gearFor:()=>0,
+  speciesMove:()=>"Basic",standardMoveDamage:()=>100,getMoveDamage:(_a,_b,p)=>100*p,
+  elementMultiplier:()=>1,resolveOffensiveTurn:fn=>{turns++;fn();},
+  applyPlayerAttack:(...args)=>{applied=args},endPlayerTurn:message=>{missed=message},
+  Math:Object.assign(Object.create(Math),{random:()=>.5})
+ });
+ const start=source.indexOf("const coreMoves="),end=source.indexOf("const plans=",start);
+ vm.runInContext(source.slice(start,end)+"\nthis.base=coreMoves;this.specialties=speciesMoveSpecializations;",c);
+ for(const [name,specialty] of Object.entries(c.specialties)){
+  const key=specialty.key,player={name,level:100},enemy={},move=c.moveDefinition(player,key);
+  c.currentBattle={player,enemy,playerHP:100,enemyHP:100,playerSignal:100};
+  applied=null;const before=turns;c.useCoreMove(key);
+  assert.equal(turns,before+1);
+  assert.ok(applied,name+" hit");
+  assert.equal(applied[0],Math.round(100*move.power),name+" power");
+  assert.equal(applied[1],"uses "+move.name);
+  assert.equal(applied[4],move.gain||0);
+  assert.equal(applied[5],!!move.pierce);
+  assert.equal(applied[6],!!move.effect);
+  assert.equal(applied[12],c.base[key].name);
+  assert.equal(c.currentBattle.playerSignal,100-(move.cost||0));
+  if(move.cost){c.currentBattle.playerSignal=move.cost-1;applied=null;c.useCoreMove(key);assert.equal(applied,null);assert.equal(turns,before+1);}
+ }
+ assert.equal(missed,"");
+});
