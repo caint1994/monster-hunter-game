@@ -2924,7 +2924,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     return gear&&gear.kind==="equipment"&&gear.gear===kind?gearBonus(kind,gear.tier)/100:0;
   }
   const gearEffects={
-    fang:"Attack",armour:"Defence",core:"Maximum HP",amulet:"Team Heal bonus",
+    fang:"Physical & special attack",armour:"Physical & special defence",core:"Maximum HP",amulet:"Team Heal bonus",
     amplifier:"Starting Signal",orb:"Signal Jam drain",relic:"XP gain",charm:"Energy damage",
     lens:"Accuracy points",scope:"Critical chance points"
   };
@@ -2933,6 +2933,40 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(!code||item?.kind!=="equipment")return "No held item";
     const amount=gearBonus(item.gear,item.tier),unit=gearBonusUnit(item.gear);
     return gearNames[item.gear]+" · "+gearEffects[item.gear]+" +"+amount+unit;
+  }
+  function gearTacticalNote(monster,code,keys){
+    const item=expansion.claims[code],kind=item?.gear;
+    if(!code||item?.kind!=="equipment"||!Object.hasOwn(gearBonuses,kind))return "No item selected. Compare your moves and role before equipping.";
+    const bonus=gearBonus(kind,item.tier),role=getRole(monster);
+    const moves=keys.filter(key=>Object.hasOwn(coreMoves,key)).map(key=>({key,...coreMoves[key]}));
+    const names=list=>list.map(move=>moveTitle(monster,move.key)).join(", ");
+    if(kind==="fang")return "Boosts both physical and special attack. Useful with a mixed attacking loadout.";
+    if(kind==="armour")return "Reduces damage through both defence stats. Useful against mixed attackers.";
+    if(kind==="core")return "Maximum HP: "+Math.ceil(monsterStats(monster).hp*(role==="tank"?1.15:role==="attacker"?.95:1)*(1+bonus/100+geneBonus(monster,"Vital")))+" before formation bonuses. Also increases the HP restored by percentage-based healing.";
+    if(kind==="amulet")return role==="support"?"Team Heal restores up to "+(15+bonus)+"% of each living ally's maximum HP for 40 Signal.":"Only Support Scanborn can use Team Heal; this item has no combat effect on this role.";
+    if(kind==="orb")return role==="disruptor"?"Signal Jam drains up to "+(35+bonus)+" enemy Signal for 40 Signal.":"Only Disruptor Scanborn can use Signal Jam; this item has no combat effect on this role.";
+    if(kind==="amplifier"){
+      const base=20+Math.round(100*geneBonus(monster,"Focused")),opening=base+bonus;
+      const unlocked=moves.filter(move=>move.cost>base&&move.cost<=opening);
+      return "Opening Signal: "+base+" → "+opening+" before formation bonuses."+(unlocked.length?" Newly affordable: "+names(unlocked)+".":" No additional selected move becomes affordable immediately; the extra Signal carries into later turns.");
+    }
+    if(kind==="relic")return "Progression item: +"+bonus+"% earned EXP. No direct combat advantage; consider swapping before a difficult battle.";
+    if(kind==="charm"){
+      const energy=moves.filter(move=>move.energy);
+      return energy.length?"Boosts energy damage. Selected energy moves: "+names(energy)+".":"No selected energy moves. Choose an energy move to use this bonus.";
+    }
+    if(kind==="lens"){
+      const improved=moves.filter(move=>move.accuracy<100);
+      return improved.length?"Improves accuracy on "+names(improved)+"; hit chance is capped at 100%. Also offsets blindness.":"All selected moves already have 100% base accuracy. The lens can still offset blindness.";
+    }
+    if(kind==="scope")return "Raises critical chance by "+bonus+" percentage points (maximum 100%). Critical core moves deal 1.5× damage.";
+    return "";
+  }
+  function roleActionLabel(monster){
+    const role=getRole(monster);
+    if(role==="support")return "TEAM HEAL "+(15+Math.round(100*gearFor(monster,"amulet")))+"% • 40 SIGNAL";
+    if(role==="disruptor")return "SIGNAL JAM −"+(35+Math.round(100*gearFor(monster,"orb")))+" • 40 SIGNAL";
+    return (role==="tank"?"FORTIFY":"POWER STRIKE")+" • 40 SIGNAL";
   }
   function gearLocked(code){
     return !!code&&collection.some(m=>expansion.equipped[m.barcode]===code&&monsterBusy(m));
@@ -2958,7 +2992,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     refresh();
     const editable=expansionWritable&&collection.includes(m)&&!monsterBusy(m);
-    add("p",editable?"Choose four moves for solo battles. Selecting a move already in another slot swaps them. Changes are free.":"Finish the battle or expedition and check save access to edit.");
+    add("p",editable?"Choose four moves for offline battles. Online Arena has its own move rules. Selecting a move already in another slot swaps them. Changes are free.":"Finish the battle or expedition and check save access to edit.");
     const gear=add("select","");
     gear.setAttribute("aria-label","Held item");
     gear.disabled=!editable;
@@ -2974,6 +3008,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     gear.value=expansion.equipped[m.barcode]||"";
     const gearNote=add("p","");
+    const tacticalNote=add("small","");
+    tacticalNote.setAttribute("aria-live","polite");
     let draft=equippedMoves(m).slice();
     const slots=[];
     const book=Object.keys(coreMoves).filter(k=>coreMoves[k].level);
@@ -3004,6 +3040,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const item=expansion.claims[gear.value];
       const bonus=id=>item?.gear===id?gearBonus(id,item.tier):0;
       gearNote.textContent=gearList.length?gearText(gear.value):"Scan barcodes to discover equipment.";
+      tacticalNote.textContent=gearTacticalNote(m,gear.value,draft);
       slots.forEach(([el,info],i)=>{
         const key=draft[i],move=coreMoves[key];
         el.value=key;
@@ -7226,7 +7263,7 @@ function updateBattleSignals() {
   renderField(currentBattle,active);
   renderOverload(currentBattle,active);
   const roleControl=document.getElementById("roleMoveButton");
-  if(roleControl){roleControl.disabled=!active||currentBattle.playerSignal<40;roleControl.textContent=({tank:"FORTIFY",attacker:"POWER STRIKE",support:"TEAM HEAL",disruptor:"SIGNAL JAM"})[getRole(currentBattle.player)]+" • 40 SIGNAL";}
+  if(roleControl){roleControl.disabled=!active||currentBattle.playerSignal<40;roleControl.textContent=roleActionLabel(currentBattle.player);}
   const player=currentBattle.player;
   const ready=currentBattle.playerSignal;
   const moves=equippedMoves(player);
