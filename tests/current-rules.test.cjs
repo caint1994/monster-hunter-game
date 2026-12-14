@@ -617,6 +617,19 @@ test("advanced enemies choose only legal specialties, preserve beginner battles 
  }
  assert.ok(selected.size>=45);
  assert.equal(effects.size,5);
+ // Campaign AI is a bounded comeback mechanic; the developer arena remains unrestricted.
+ let campaignChoice=null,campaignBattle=null;
+ for(const name of roster){
+  const b={...make(name),developerPractice:false,rivalSquad:[],turn:5,enemyHP:150,playerHP:240};
+  const choice=c.selectEnemySpecialty(b,false,false,40,12,4);
+  if(choice){campaignChoice=choice;campaignBattle=b;break;}
+ }
+ assert.ok(campaignChoice,"At least one legal campaign comeback specialty");
+ for(const overrides of [{turn:4},{turn:6},{enemySpecialtyAttempts:1},{enemyHP:240},{enemyHP:260}]){
+  assert.equal(c.selectEnemySpecialty({...campaignBattle,...overrides},false,false,40,12,4),null);
+ }
+ assert.ok(c.selectEnemySpecialty({...campaignBattle,developerPractice:true,enemySpecialtyAttempts:1},false,false,40,12,4));
+
  for(const changes of [{developerPractice:false},{tutorial:true},{turn:1},{lastEnemySpecialtyTurn:2},{overload:{firewall:true}},{enemySignal:0,enemy:{name:"Emberfang",level:1}},{playerHP:1},{rivalSquad:[{boss:true}]},{enemy:{name:"Emberfang",level:100,condition:{kind:"signal jam"}}}]){
   assert.equal(c.selectEnemySpecialty({...make("Emberfang"),...changes},false,false,40,45,4),null);
  }
