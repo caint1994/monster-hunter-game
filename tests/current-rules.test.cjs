@@ -1125,7 +1125,7 @@ test("advanced enemy status utility respects immunity, active conditions, health
  const before=JSON.stringify(b);
  assert.equal(value("burn"),2.5);
  assert.equal(value("poison"),4);
- assert.equal(value("bleeding"),1.8);
+ assert.ok(Math.abs(value("bleeding")-1.8)<1e-9);
  assert.equal(value("freeze"),2);
  assert.equal(value("sleep"),3);
  assert.equal(value("freeze",20,{...b,player:{...b.player,passive:{id:"cold"}}}),0);
