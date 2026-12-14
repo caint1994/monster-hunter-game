@@ -20,11 +20,13 @@ const rules=[
   part("function generateBattleOpponent(","function saveActiveRivalState("),
   `function encounter(selectedSquad,{mode,number}){
     const selectedBattleMonster=selectedSquad[0],tutorial=mode==="tutorial",wildEncounter=null;
+    // Explicit simulation mode only; production authorization is not part of this adapter.
+    const developerPractice=mode==="developer-practice";
     const selectedRegion=mode==="region"?number-1:null,championshipSelected=mode==="championship";
     const towerSelected=mode==="tower",rivalModeSelected=mode==="rival";
     const towerBest=()=>number-1,rivalCleared=towerBest,standardCleared=towerBest;
   `,
-  part("const enemy = generateBattleOpponent(selectedBattleMonster);\n  if (tutorial)",'entryPassive(currentBattle,"player");'),
+  part("const practiceSquad=developerPractice?makeDeveloperPracticeSquad(selectedSquad):null;",'entryPassive(currentBattle,"player");'),
   "return currentBattle;}",
   part("const familyBattleTypes","function setupTypeGuide"),
   part("const familyRoles","function createRoleBadge"),
