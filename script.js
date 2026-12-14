@@ -8346,6 +8346,17 @@ function enemyPrefersElemental(normal,elemental,hp,conditionValue=0){
   if(elemental>=hp)return true;
   return elemental+conditionValue>normal*1.15;
 }
+// Phase 10E.1: choose a potential finishing attack before spending a turn on setup.
+function enemyFinishingMove(b,normalDamage,elementalDamage,breakerDamage,guarded=false,shield=false){
+  const projected=(raw,pierce=false)=>enemyProjectedDamage(raw,b.playerMaxHP,guarded,shield,pierce);
+  if(b.playerHP<=0)return null;
+  // Prefer the free physical attack when its ordinary hit is sufficient.
+  if(projected(normalDamage)>=b.playerHP)return "physical";
+  if(!guarded&&b.enemySignal>=ELEMENTAL_COST&&projected(elementalDamage)>=b.playerHP)return "energy";
+  if(guarded&&b.enemySignal>=BREAKER_COST&&breakerDamage>0&&projected(breakerDamage,true)>=b.playerHP)return "breaker";
+  return null;
+}
+
 function enemyAttack(previousAction = "") {
   if (!currentBattle || battleFinished || currentBattle.enemyHP <= 0) return;
 
@@ -8357,11 +8368,12 @@ function enemyAttack(previousAction = "") {
   const projected=(raw,breaker=false)=>enemyProjectedDamage(raw,currentBattle.playerMaxHP,playerIsDefending,shieldCapsuleActive,breaker);
   const normalDamage = standardMoveDamage(enemy,player);
   const elementalDamage = standardMoveDamage(enemy,player,true);
-  const normalLethal=projected(normalDamage)>=currentBattle.playerHP;
-  const elementalLethal=currentBattle.enemySignal>=ELEMENTAL_COST&&!playerIsDefending&&projected(elementalDamage)>=currentBattle.playerHP;
   const advancedAI=Boolean(currentBattle.rivalSquad||currentBattle.towerFloor||currentBattle.championship||currentBattle.regionIndex!=null||currentBattle.secretCode);
+  const breakerDamage=advancedAI&&playerIsDefending&&currentBattle.enemySignal>=BREAKER_COST
+    ?getMoveDamage(enemy,player,coreMoves.breaker.power,false,true):0;
+  const finishingMove=advancedAI?enemyFinishingMove(currentBattle,normalDamage,elementalDamage,breakerDamage,playerIsDefending,shieldCapsuleActive):null;
   const clearFirewall=advancedAI&&currentBattle.overload?.firewall;
-  const finishingHit=advancedAI&&(normalLethal||elementalLethal);
+  const finishingHit=!!finishingMove;
   const commitAttack=finishingHit||clearFirewall;
   if(currentBattle.rivalSquad&&!commitAttack&&!currentBattle.rivalSquad[currentBattle.activeRivalIndex].boss){
     const fieldNote=rivalFieldAction(currentBattle);
@@ -8465,11 +8477,11 @@ function enemyAttack(previousAction = "") {
   const specialtyChoice=advancedAI&&!commitAttack&&!bossMember?.boss?
     selectEnemySpecialty(currentBattle,playerIsDefending,shieldCapsuleActive,normalDamage,elementalDamage,effectValue):null;
   let usedSpecialty=null;
-  if(clearFirewall||(advancedAI&&normalLethal&&!bossAwakened)){
+  if(clearFirewall||(finishingMove==="physical"&&!bossAwakened)){
     damage=normalDamage;
     enemyCore="physical";
     action=enemy.name+" uses "+speciesMove(enemy)+" for ";
-  } else if(advancedAI&&elementalLethal&&!bossAwakened){
+  } else if(finishingMove==="energy"&&!bossAwakened){
     currentBattle.enemySignal-=ELEMENTAL_COST;
     damage=elementalDamage;
     secondaryMove=true;
@@ -8497,7 +8509,7 @@ function enemyAttack(previousAction = "") {
     // Repeated guarding is not a guaranteed win: charged rivals
     // can spend Signal on a move that pierces much of that protection.
     currentBattle.enemySignal -= BREAKER_COST;
-    damage = getMoveDamage(enemy, player, 1.55, false, true);
+    damage = breakerDamage||getMoveDamage(enemy, player, 1.55, false, true);
     breakingGuard = true;
     enemyCore="breaker";
     specialMotion = true;
