@@ -7505,31 +7505,40 @@ function activateRivalMember(index) {
   return true;
 }
 
+// Phase 10E.3: evaluate a reserve's actual HP and Signal after entry hazards.
+function rivalSwitchEntry(b,member){
+  let hp=member.hp,signal=member.signal;
+  const hazard=b.hazards?.enemy;
+  if(hazard==="shards")hp-=Math.max(0,Math.min(hp-1,Math.ceil(member.maxHP*.12)));
+  if(hazard==="mine")signal-=Math.min(25,signal);
+  return {hp,signal};
+}
 function rivalSwitchCandidate() {
-  if (!currentBattle || !currentBattle.rivalSquad) return -1;
-  const now = currentBattle.activeRivalIndex;
-  const active = currentBattle.rivalSquad[now];
-  if (!active || active.hp <= 0) return -1;
-  // Don't waste a turn swapping: only consider switching when outmatched,
-  // at least one teammate counters the current player, and the rival
-  // has a substantial amount of remaining health.
-  if (currentBattle.turn - (currentBattle.lastRivalSwitch || 0) < 3) return -1;
-  const player=currentBattle.player;
+  const b=currentBattle;
+  if (!b || !b.rivalSquad) return -1;
+  const now=b.activeRivalIndex,active=b.rivalSquad[now];
+  if(!active||active.boss||b.enemyHP<=0)return -1;
+  // Retain the existing cooldown and minimum improvement. Switching uses a turn.
+  if(b.turn-(b.lastRivalSwitch||0)<3)return -1;
+  const player=b.player;
   const score=(member,hp,signal)=>{
     const role=getRole(member.monster);
-    const best=(a,d,charge)=>Math.max(elementMultiplier(a,d,false,currentBattle),
-      charge>=ELEMENTAL_COST?elementMultiplier(a,d,true,currentBattle):0);
-    return 2*best(member.monster,player,signal)-best(player,member.monster,currentBattle.playerSignal)
+    const best=(a,d,charge)=>Math.max(elementMultiplier(a,d,false,b),
+      charge>=ELEMENTAL_COST?elementMultiplier(a,d,true,b):0);
+    return 2*best(member.monster,player,signal)-best(player,member.monster,b.playerSignal)
       +0.6*hp/member.maxHP
-      +(role==="tank"&&currentBattle.playerSignal>=35?0.35:0)
-      +(role==="disruptor"&&currentBattle.playerSignal>=55&&signal>=40?0.45:0)
-      +(role==="attacker"&&currentBattle.playerHP<currentBattle.playerMaxHP*0.25?0.3:0);
+      +(role==="tank"&&b.playerSignal>=35?0.35:0)
+      +(role==="disruptor"&&b.playerSignal>=55&&signal>=40?0.45:0)
+      +(role==="attacker"&&b.playerHP<b.playerMaxHP*0.25?0.3:0);
   };
-  const baseline=score(active,currentBattle.enemyHP,currentBattle.enemySignal);
-  let best=-1, bestScore=baseline+0.45;
-  currentBattle.rivalSquad.forEach((member,index)=>{
+  const baseline=score(active,b.enemyHP,b.enemySignal);
+  let best=-1,bestScore=baseline+0.45;
+  b.rivalSquad.forEach((member,index)=>{
     if(index===now||member.hp<=0||member.boss)return;
-    const value=score(member,member.hp,member.signal);
+    const entry=rivalSwitchEntry(b,member);
+    // Do not sacrifice a healthy active fighter for a nearly defeated reserve.
+    if(entry.hp<=member.maxHP*.15&&b.enemyHP>=b.enemyMaxHP*.25)return;
+    const value=score(member,entry.hp,entry.signal);
     if(value>bestScore){best=index;bestScore=value;}
   });
   return best;
@@ -8346,6 +8355,60 @@ function enemyPrefersElemental(normal,elemental,hp,conditionValue=0){
   if(elemental>=hp)return true;
   return elemental+conditionValue>normal*1.15;
 }
+// Phase 10E.1: choose a potential finishing attack before spending a turn on setup.
+function enemyFinishingMove(b,normalDamage,elementalDamage,breakerDamage,guarded=false,shield=false){
+  const projected=(raw,pierce=false)=>enemyProjectedDamage(raw,b.playerMaxHP,guarded,shield,pierce);
+  if(b.playerHP<=0)return null;
+  // Prefer the free physical attack when its ordinary hit is sufficient.
+  if(projected(normalDamage)>=b.playerHP)return "physical";
+  if(!guarded&&b.enemySignal>=ELEMENTAL_COST&&projected(elementalDamage)>=b.playerHP)return "energy";
+  if(guarded&&b.enemySignal>=BREAKER_COST&&breakerDamage>0&&projected(breakerDamage,true)>=b.playerHP)return "breaker";
+  return null;
+}
+
+// Phase 10E.2: evaluate the HP a support can actually restore, not just missing HP.
+function enemyTeamHealPreview(b){
+  const members=b.rivalSquad?.length?b.rivalSquad.map((member,i)=>i===b.activeRivalIndex
+    ?{hp:b.enemyHP,maxHP:b.enemyMaxHP}:member):[{hp:b.enemyHP,maxHP:b.enemyMaxHP}];
+  return members.reduce((total,member)=>{
+    if(!(member.hp>0&&member.maxHP>0))return total;
+    const missing=Math.max(0,member.maxHP-member.hp);
+    return total+Math.min(missing,Math.ceil(member.maxHP*.15));
+  },0);
+}
+
+// Phase 10E.4: value a possible secondary effect without changing its actual chance or outcome.
+// Conservative estimates use only visible battle state, existing rules and the damage cap.
+function enemyConditionValue(b,kind,damage){
+  const rule=conditionRules[kind],max=b.playerMaxHP;
+  if(!rule||!(max>0)||!(damage>0)||damage>=b.playerHP)return 0;
+  const [chance,duration,strength]=rule;
+  const cap=max*.04;
+  if(kind==="life drain"){
+    const healing=Math.max(0,Math.min(b.enemyMaxHP-b.enemyHP,Math.floor(damage*strength)));
+    return Math.min(cap,chance*healing);
+  }
+  if(combatCondition(b.player))return 0;
+  const passive=activePassive(b.player,b);
+  if((passive?.id==="cold"&&kind==="freeze")||(passive?.id==="clear"&&["sleep","confusion"].includes(kind)))return 0;
+  let utility=0;
+  if(["burn","poison","bleeding"].includes(kind)){
+    // Assume at most two subsequent actions, and never value residual damage as a knockout.
+    const ticks=Math.min(duration,kind==="bleeding"?1:2);
+    utility=Math.min(Math.max(0,b.playerHP-damage-1),Math.ceil(max*strength)*ticks);
+  }else if(kind==="freeze"||kind==="sleep")utility=max*.20;
+  else if(kind==="confusion")utility=max*.20*Math.min(2,duration)*strength;
+  else if(kind==="paralysis"){
+    const ours=battleSpeed(b.enemy),theirs=battleSpeed(b.player);
+    utility=theirs>=ours&&Math.max(1,Math.round(theirs*strength))<ours?max*.15:0;
+  }else if(kind==="rooted"){
+    utility=b.squad?.some(member=>member.monster!==b.player&&member.hp>0)?max*.08:0;
+  }else if(kind==="blindness")utility=max*.18*Math.min(2,duration)*strength;
+  else if(kind==="armour break")utility=max*.12*Math.min(2,duration);
+  else if(kind==="disruption")utility=max*(b.playerSignal>=ELEMENTAL_COST?.16:.06)*Math.min(2,duration);
+  return Math.max(0,Math.min(cap,chance*utility));
+}
+
 function enemyAttack(previousAction = "") {
   if (!currentBattle || battleFinished || currentBattle.enemyHP <= 0) return;
 
@@ -8357,11 +8420,12 @@ function enemyAttack(previousAction = "") {
   const projected=(raw,breaker=false)=>enemyProjectedDamage(raw,currentBattle.playerMaxHP,playerIsDefending,shieldCapsuleActive,breaker);
   const normalDamage = standardMoveDamage(enemy,player);
   const elementalDamage = standardMoveDamage(enemy,player,true);
-  const normalLethal=projected(normalDamage)>=currentBattle.playerHP;
-  const elementalLethal=currentBattle.enemySignal>=ELEMENTAL_COST&&!playerIsDefending&&projected(elementalDamage)>=currentBattle.playerHP;
   const advancedAI=Boolean(currentBattle.rivalSquad||currentBattle.towerFloor||currentBattle.championship||currentBattle.regionIndex!=null||currentBattle.secretCode);
+  const breakerDamage=advancedAI&&playerIsDefending&&currentBattle.enemySignal>=BREAKER_COST
+    ?getMoveDamage(enemy,player,coreMoves.breaker.power,false,true):0;
+  const finishingMove=advancedAI?enemyFinishingMove(currentBattle,normalDamage,elementalDamage,breakerDamage,playerIsDefending,shieldCapsuleActive):null;
   const clearFirewall=advancedAI&&currentBattle.overload?.firewall;
-  const finishingHit=advancedAI&&(normalLethal||elementalLethal);
+  const finishingHit=!!finishingMove;
   const commitAttack=finishingHit||clearFirewall;
   if(currentBattle.rivalSquad&&!commitAttack&&!currentBattle.rivalSquad[currentBattle.activeRivalIndex].boss){
     const fieldNote=rivalFieldAction(currentBattle);
@@ -8403,16 +8467,30 @@ function enemyAttack(previousAction = "") {
     currentBattle.turn-(currentBattle.lastEnemyRoleTurn||-3)>=3;
   const lethal=advancedAI?finishingHit:normalDamage>=currentBattle.playerHP&&!playerIsDefending;
   if(!clearFirewall&&roleReady&&!lethal&&!bossAwakened&&!canBreakGuard){
-    let roleMessage="";
+    let roleMessage="",roleCost=40;
     if(role==="tank"&&aboutToBeHit&&!currentBattle.enemyGuard&&currentBattle.enemyHP<currentBattle.enemyMaxHP*0.7){
       currentBattle.enemyGuard=true;
-      battleEffect("enemy",null,"guard",false,"Fortify");
-      if(!advancedAI)gainSignal("enemy",15);
-      roleMessage="uses Fortify and braces for your next attack, recovering 15 Signal!";
+      // Limit the stronger resource-saving choice to a single emergency per battle.
+      // Keep normal Fortify elsewhere to preserve the campaign's defensive balance.
+      const conserve=advancedAI&&!currentBattle.enemyConserveUsed&&
+        currentBattle.enemyHP<currentBattle.enemyMaxHP*.47&&
+        currentBattle.enemySignal<BREAKER_COST&&currentBattle.playerSignal>=ELEMENTAL_COST;
+      if(conserve){
+        roleCost=0;
+        currentBattle.enemyConserveUsed=true;
+        gainSignal("enemy",30);
+        battleEffect("enemy",null,"guard");
+        roleMessage="guards to conserve resources and builds 30 Signal!";
+      }else{
+        battleEffect("enemy",null,"guard",false,"Fortify");
+        if(!advancedAI)gainSignal("enemy",15);
+        roleMessage="uses Fortify and braces for your next attack, recovering 15 Signal!";
+      }
     } else if(role==="support"){
       const roster=currentBattle.rivalSquad;
       const missing=roster?roster.reduce((sum,m,i)=>sum+(i===currentBattle.activeRivalIndex?currentBattle.enemyMaxHP-currentBattle.enemyHP:m.hp>0?m.maxHP-m.hp:0),0):currentBattle.enemyMaxHP-currentBattle.enemyHP;
-      if(missing>=currentBattle.enemyMaxHP*0.35){
+      if(missing>=currentBattle.enemyMaxHP*0.35&&
+         (!advancedAI||enemyTeamHealPreview(currentBattle)>=Math.ceil(currentBattle.enemyMaxHP*.15))){
         const before = currentBattle.enemyHP;
         if(roster){
           saveActiveRivalState();
@@ -8425,8 +8503,8 @@ function enemyAttack(previousAction = "") {
       }
     }
     if(roleMessage){
-      currentBattle.enemySignal-=40;
-      if(advancedAI&&role==="tank")gainSignal("enemy",15);
+      currentBattle.enemySignal-=roleCost;
+      if(advancedAI&&role==="tank"&&roleCost===40)gainSignal("enemy",15);
       currentBattle.lastEnemyRoleTurn=currentBattle.turn;
       battleLog.textContent="TURN "+currentBattle.turn+": "+previousAction+" "+enemy.name+" "+roleMessage;
       updateBattleSignals();
@@ -8460,16 +8538,18 @@ function enemyAttack(previousAction = "") {
 
   const effect=moveConditions[enemy.familyId];
   const effectAvailable=effect==="life drain"?currentBattle.enemyHP<currentBattle.enemyMaxHP*.85:!combatCondition(player);
-  const effectValue=effectAvailable&&effect?currentBattle.playerMaxHP*.025:0;
+  const effectValue=advancedAI
+    ?(effect?enemyConditionValue(currentBattle,effect,projected(elementalDamage)):0)
+    :(effectAvailable&&effect?currentBattle.playerMaxHP*.025:0);
   // Boss signatures, Firewall clearing and reliable finishing hits take precedence.
   const specialtyChoice=advancedAI&&!commitAttack&&!bossMember?.boss?
     selectEnemySpecialty(currentBattle,playerIsDefending,shieldCapsuleActive,normalDamage,elementalDamage,effectValue):null;
   let usedSpecialty=null;
-  if(clearFirewall||(advancedAI&&normalLethal&&!bossAwakened)){
+  if(clearFirewall||(finishingMove==="physical"&&!bossAwakened)){
     damage=normalDamage;
     enemyCore="physical";
     action=enemy.name+" uses "+speciesMove(enemy)+" for ";
-  } else if(advancedAI&&elementalLethal&&!bossAwakened){
+  } else if(finishingMove==="energy"&&!bossAwakened){
     currentBattle.enemySignal-=ELEMENTAL_COST;
     damage=elementalDamage;
     secondaryMove=true;
@@ -8497,7 +8577,7 @@ function enemyAttack(previousAction = "") {
     // Repeated guarding is not a guaranteed win: charged rivals
     // can spend Signal on a move that pierces much of that protection.
     currentBattle.enemySignal -= BREAKER_COST;
-    damage = getMoveDamage(enemy, player, 1.55, false, true);
+    damage = breakerDamage||getMoveDamage(enemy, player, 1.55, false, true);
     breakingGuard = true;
     enemyCore="breaker";
     specialMotion = true;
@@ -8782,9 +8862,13 @@ function startArenaBattle(tutorial = false) {
     updateMonsterForm(rivalSquad[2].monster);
     // Four small increments of difficulty; no impact on normal battles.
     const scale = 1 + regionIndex * 0.045;
+    // The first region is the introduction to gauntlets. Offset the stronger
+    // high-level AI gradually after its recommended level 25, capped at 7%.
+    // Preserve the regional boss, attacks, levels and later regions.
+    const openingRelief=regionIndex===0?1-.07*Math.min(1,Math.max(0,(selectedBattleMonster.level-25)/25)):1;
     rivalSquad.forEach(member => {
       member.monster.attack = Math.ceil(member.monster.attack * scale);
-      member.maxHP = Math.ceil(getMaxHP(member.monster)*.82*scale);
+      member.maxHP = Math.ceil(getMaxHP(member.monster)*.82*scale*openingRelief);
       member.hp = member.maxHP;
     });
   }

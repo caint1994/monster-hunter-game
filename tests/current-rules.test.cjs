@@ -983,3 +983,181 @@ test("team combinations identify distinct partners and actual equipped abilities
  assert.deepEqual(plain(c.squadTacticalCombinations(two)).members.map(m=>m.opening),[20,20]);
  assert.deepEqual(plain(c.squadTacticalCombinations([])),{members:[],combinations:[]});
 });
+
+test("advanced finishing moves account for guard, shield, affordable Signal and the damage cap",()=>{
+ const c=vm.createContext({ELEMENTAL_COST:35,BREAKER_COST:55});
+ vm.runInContext(fn("enemyProjectedDamage","function enemyAttack("),c);
+ const b={playerHP:24,playerMaxHP:100,enemySignal:55};
+ // Normal capped hit is 34, guarded is 17, and piercing guarded is 28.
+ assert.equal(c.enemyFinishingMove(b,100,100,100,true,false),"breaker");
+ assert.equal(c.enemyFinishingMove({...b,enemySignal:54},100,100,100,true,false),null);
+ assert.equal(c.enemyFinishingMove(b,100,100,100,true,true),null);
+ assert.equal(c.enemyFinishingMove({...b,playerHP:18},100,100,100,true,true),"breaker");
+ assert.equal(c.enemyFinishingMove({...b,playerHP:17},100,100,100,true,false),"physical");
+ assert.equal(c.enemyFinishingMove(b,100,100,100,false,false),"physical");
+ assert.equal(c.enemyFinishingMove(b,10,100,0,false,false),"energy");
+ assert.equal(c.enemyFinishingMove({...b,enemySignal:34},10,100,0,false,false),null);
+ assert.equal(c.enemyFinishingMove({...b,playerHP:35},100,100,100,false,false),null);
+ assert.equal(c.enemyFinishingMove({...b,playerHP:0},100,100,100,false,false),null);
+});
+test("advanced enemies commit an affordable finishing breaker rather than spending the turn on field setup",()=>{
+ const calls=[];
+ const enemy={name:"Rival",familyId:"fire"},player={name:"Lead",level:20};
+ const b={enemy,player,enemyHP:90,enemyMaxHP:100,playerHP:24,playerMaxHP:100,enemySignal:55,playerSignal:0,turn:5,
+  rivalSquad:[{boss:false}],activeRivalIndex:0};
+ const c=vm.createContext({currentBattle:b,battleFinished:false,playerIsDefending:true,shieldCapsuleActive:false,ELEMENTAL_COST:35,BREAKER_COST:55,
+  coreMoves:{breaker:{power:1.55}},conditionTurn:()=>({note:"",skip:false}),standardMoveDamage:()=>100,
+  getMoveDamage:()=>100,combatCondition:()=>null,rivalFieldAction:()=>{calls.push("field");return "Field setup";},
+  rivalSwitchCandidate:()=>{calls.push("switch");return 0;},getRole:()=>"attacker",battleLog:{textContent:""},
+  updateBattleSignals:()=>{},updateBattleHealth:()=>{},moveConditions:{},selectEnemySpecialty:()=>{calls.push("specialty");return null;},
+  rollCoreHit:(_key,damage)=>({damage,critical:false}),surviveHit:(_b,_side,damage)=>({damage,note:""}),
+  chargeOverload:()=>{},battleEffect:()=>{},knockoutBonus:()=>"",storeActiveSquadState:()=>{},
+  finishBattle:()=>{calls.push("finished");c.battleFinished=true;},Math,window:{}});
+ vm.runInContext(fn("enemyProjectedDamage","function renderBattleItems("),c);
+ c.enemyAttack();
+ assert.deepEqual(calls,["finished"]);assert.equal(b.enemySignal,0);assert.equal(b.playerHP,0);
+ assert.match(c.battleLog.textContent,/RIFT BREAKER/);
+ // If the same charged attack cannot finish, retain existing setup opportunities.
+ Object.assign(b,{playerHP:35,enemySignal:55});c.battleFinished=false;c.playerIsDefending=true;calls.length=0;
+ c.enemyAttack();assert.deepEqual(calls,["field"]);assert.equal(b.enemySignal,55);assert.equal(b.playerHP,35);
+});
+
+test("advanced team healing previews only recoverable HP and never counts fainted members",()=>{
+ const c=vm.createContext({Math});
+ vm.runInContext(fn("enemyTeamHealPreview","function enemyAttack("),c);
+ const b={enemyHP:99,enemyMaxHP:100,activeRivalIndex:0,rivalSquad:[{hp:10,maxHP:100},{hp:0,maxHP:200},{hp:49,maxHP:50}]};
+ const before=JSON.stringify(b);
+ assert.equal(c.enemyTeamHealPreview(b),2);
+ assert.equal(JSON.stringify(b),before);
+ assert.equal(c.enemyTeamHealPreview({...b,enemyHP:20}),16);
+ assert.equal(c.enemyTeamHealPreview({enemyHP:20,enemyMaxHP:101}),16);
+ assert.equal(c.enemyTeamHealPreview({enemyHP:0,enemyMaxHP:100}),0);
+ assert.equal(c.enemyTeamHealPreview({enemyHP:100,enemyMaxHP:100}),0);
+});
+test("advanced tank uses one emergency Guard while ordinary Fortify remains available",()=>{
+ const c=vm.createContext({ELEMENTAL_COST:35,BREAKER_COST:55,Math:Object.assign(Object.create(Math),{random:()=>.9}),battleFinished:false,
+  playerIsDefending:false,shieldCapsuleActive:false,conditionTurn:()=>({note:"",skip:false}),
+  standardMoveDamage:()=>10,combatCondition:()=>null,getRole:()=>"tank",
+  battleLog:{textContent:""},battleEffect:()=>{},updateBattleSignals:()=>{},
+  gainSignal:(side,n)=>{c.currentBattle[side+"Signal"]=Math.min(100,c.currentBattle[side+"Signal"]+n);},
+  rivalFieldAction:()=>"",rivalSwitchCandidate:()=>-1});
+ vm.runInContext(fn("enemyProjectedDamage","function renderBattleItems("),c);
+ const base={enemy:{name:"Tank",familyId:"water"},player:{name:"Lead",level:20},enemyHP:40,enemyMaxHP:100,
+  playerHP:100,playerMaxHP:100,enemySignal:50,playerSignal:35,turn:5};
+ c.currentBattle={...base,towerFloor:1};c.enemyAttack();
+ assert.equal(c.currentBattle.enemyGuard,true);
+ assert.equal(c.currentBattle.enemySignal,80);
+ assert.equal(c.currentBattle.lastEnemyRoleTurn,5);
+ assert.equal(c.currentBattle.enemyConserveUsed,true);
+ assert.match(c.battleLog.textContent,/conserve resources/);
+ Object.assign(c.currentBattle,{enemyGuard:false,enemySignal:50,turn:8});
+ c.enemyAttack();
+ assert.equal(c.currentBattle.enemySignal,25);
+ assert.match(c.battleLog.textContent,/Fortify/);
+ for(const change of [{enemyHP:60},{enemySignal:70}]){
+  c.currentBattle={...base,towerFloor:1,...change};c.enemyAttack();
+  assert.equal(c.currentBattle.enemySignal, c.currentBattle.enemyGuard?(change.enemySignal??50)-25:-1);
+  assert.equal(c.currentBattle.enemyConserveUsed,undefined);
+  assert.match(c.battleLog.textContent,/Fortify/);
+ }
+ c.currentBattle={...base,standardNumber:12};c.enemyAttack();
+ assert.equal(c.currentBattle.enemyGuard,true);
+ assert.equal(c.currentBattle.enemySignal,25);
+ assert.equal(c.currentBattle.enemyConserveUsed,undefined);
+ assert.match(c.battleLog.textContent,/Fortify/);
+});
+
+test("advanced healer skips negligible recovery and heals living allies when useful",()=>{
+ const c=vm.createContext({ELEMENTAL_COST:35,BREAKER_COST:55,Math:Object.assign(Object.create(Math),{random:()=>.9}),battleFinished:false,
+  playerIsDefending:false,shieldCapsuleActive:false,conditionTurn:()=>({note:"",skip:false}),
+  standardMoveDamage:()=>10,combatCondition:()=>null,getRole:()=>"support",speciesMove:()=>"Physical",
+  battleLog:{textContent:""},battleEffect:()=>{},updateBattleSignals:()=>{},updateBattleHealth:()=>{},
+  gainSignal:(side,n)=>{c.currentBattle[side+"Signal"]=Math.min(100,c.currentBattle[side+"Signal"]+n);},
+  rivalFieldAction:()=>"",rivalSwitchCandidate:()=>-1,selectEnemySpecialty:()=>null,moveConditions:{},
+  rollCoreHit:(_key,damage)=>({damage,critical:false}),surviveHit:(_b,_side,damage)=>({damage,note:""}),chargeOverload:()=>{},
+  saveActiveRivalState:()=>{const b=c.currentBattle;b.rivalSquad[b.activeRivalIndex].hp=b.enemyHP;}});
+ vm.runInContext(fn("enemyProjectedDamage","function renderBattleItems("),c);
+ const setup=hp=>({enemy:{name:"Support",familyId:"nature"},player:{name:"Lead",level:20},
+  enemyHP:hp,enemyMaxHP:100,playerHP:100,playerMaxHP:100,enemySignal:40,playerSignal:35,turn:5,
+  rivalSquad:[{hp:10,maxHP:100},{hp:0,maxHP:200},{hp:49,maxHP:50}],activeRivalIndex:0});
+ c.currentBattle=setup(99);c.enemyAttack();
+ assert.doesNotMatch(c.battleLog.textContent,/Team Heal/);
+ assert.equal(c.currentBattle.enemySignal,65);
+ assert.equal(c.currentBattle.enemyHP,99);
+ c.currentBattle=setup(20);c.enemyAttack();
+ assert.match(c.battleLog.textContent,/Team Heal/);
+ assert.equal(c.currentBattle.enemyHP,35);
+ assert.equal(c.currentBattle.enemySignal,0);
+ assert.equal(c.currentBattle.rivalSquad[1].hp,0);
+ assert.equal(c.currentBattle.rivalSquad[2].hp,50);
+});
+
+test("rival switches account for entry hazards, live active HP and reserve survival",()=>{
+ const active={monster:{name:"Active",role:"attacker"},hp:60,maxHP:100,signal:20};
+ const reserve={monster:{name:"Counter",role:"attacker",secondaryCounter:true},hp:100,maxHP:100,signal:35};
+ const player={name:"Player",role:"tank"};
+ const battle={player,playerHP:100,playerMaxHP:100,playerSignal:20,enemyHP:60,enemyMaxHP:100,enemySignal:20,
+  rivalSquad:[active,reserve],activeRivalIndex:0,turn:5};
+ const c=vm.createContext({currentBattle:battle,ELEMENTAL_COST:35,getRole:m=>m.role,
+  elementMultiplier:(a,d,energy)=>a.secondaryCounter&&energy?2:1});
+ vm.runInContext(fn("rivalSwitchEntry","function elementMultiplier("),c);
+ const before=JSON.stringify(battle);
+ assert.equal(c.rivalSwitchCandidate(),1);
+ assert.equal(JSON.stringify(battle),before);
+ c.currentBattle={...battle,hazards:{enemy:"mine"}};
+ assert.equal(c.rivalSwitchCandidate(),-1);
+ assert.equal(c.rivalSwitchEntry(c.currentBattle,reserve).signal,10);
+ assert.equal(c.rivalSwitchEntry(c.currentBattle,{...reserve,signal:10}).signal,0);
+ const wounded={...reserve,hp:20};
+ c.currentBattle={...battle,rivalSquad:[active,wounded],hazards:{enemy:"shards"}};
+ assert.equal(c.rivalSwitchEntry(c.currentBattle,wounded).hp,8);
+ assert.equal(c.rivalSwitchEntry(c.currentBattle,{...reserve,hp:5}).hp,1);
+ assert.equal(c.rivalSwitchCandidate(),-1);
+ c.currentBattle={...c.currentBattle,enemyHP:20};
+ assert.equal(c.rivalSwitchCandidate(),1);
+ c.currentBattle={...battle,rivalSquad:[{...active,hp:0},reserve]};
+ assert.equal(c.rivalSwitchCandidate(),1,"Live active HP is authoritative");
+ c.currentBattle={...battle,lastRivalSwitch:3};assert.equal(c.rivalSwitchCandidate(),-1);
+ c.currentBattle={...battle,rivalSquad:[active,{...reserve,boss:true}]};assert.equal(c.rivalSwitchCandidate(),-1);
+ c.currentBattle={...battle,rivalSquad:[{...active,boss:true},reserve]};assert.equal(c.rivalSwitchCandidate(),-1);
+ c.currentBattle={...battle,rivalSquad:[active,{...reserve,hp:0}]};assert.equal(c.rivalSwitchCandidate(),-1);
+ c.currentBattle={...battle,enemyHP:0};assert.equal(c.rivalSwitchCandidate(),-1);
+ c.currentBattle={...battle,rivalSquad:null};assert.equal(c.rivalSwitchCandidate(),-1);
+});
+
+test("advanced enemy status utility respects immunity, active conditions, health and tactical relevance",()=>{
+ const c=vm.createContext({ELEMENTAL_COST:35,
+  conditionRules:{burn:[.25,3,.05],poison:[.25,3,.08],bleeding:[.30,3,.06],paralysis:[.20,2,.50],
+   rooted:[.30,2,0],blindness:[.25,2,.20],confusion:[.25,2,.25],sleep:[.15,1,0],freeze:[.10,1,1],
+   "armour break":[.25,3,.20],disruption:[.25,3,.20],"life drain":[.30,0,.25]},
+  combatCondition:m=>m.condition,activePassive:m=>m.passive,battleSpeed:m=>m.speed});
+ vm.runInContext(fn("enemyConditionValue","function enemyAttack("),c);
+ const b={player:{speed:100},enemy:{speed:70},playerHP:100,playerMaxHP:100,enemyHP:50,enemyMaxHP:100,playerSignal:40};
+ const value=(kind,damage=20,state=b)=>c.enemyConditionValue(state,kind,damage);
+ const before=JSON.stringify(b);
+ assert.equal(value("burn"),2.5);
+ assert.equal(value("poison"),4);
+ assert.ok(Math.abs(value("bleeding")-1.8)<1e-9);
+ assert.equal(value("freeze"),2);
+ assert.equal(value("sleep"),3);
+ assert.equal(value("freeze",20,{...b,player:{...b.player,passive:{id:"cold"}}}),0);
+ for(const kind of ["sleep","confusion"])assert.equal(value(kind,20,{...b,player:{...b.player,passive:{id:"clear"}}}),0);
+ assert.equal(value("burn",20,{...b,player:{...b.player,condition:{kind:"poison"}}}),0);
+ assert.equal(value("life drain",20,{...b,player:{...b.player,condition:{kind:"poison"}}}),1.5);
+ assert.equal(value("life drain",20,{...b,enemyHP:100}),0);
+ assert.equal(value("life drain",20,{...b,enemyHP:99}),.3);
+ assert.equal(value("paralysis"),3);
+ assert.equal(value("paralysis",20,{...b,enemy:{speed:120}}),0);
+ assert.equal(value("paralysis",20,{...b,enemy:{speed:40}}),0);
+ assert.equal(value("rooted"),0);
+ assert.equal(value("rooted",20,{...b,squad:[{monster:b.player,hp:100},{monster:{},hp:0}]}),0);
+ assert.equal(value("rooted",20,{...b,squad:[{monster:b.player,hp:100},{monster:{},hp:50}]}),2.4);
+ assert.ok(value("disruption")>value("disruption",20,{...b,playerSignal:0}));
+ assert.equal(value("armour break"),4);
+ assert.equal(value("poison",99),0);
+ assert.equal(value("poison",98),.25);
+ assert.equal(value("burn",100),0);
+ assert.equal(value("burn",0),0);
+ assert.equal(value("unknown"),0);
+ assert.equal(JSON.stringify(b),before);
+});
