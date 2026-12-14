@@ -55,6 +55,33 @@ test("equipment bonuses match equipped type and tier only",()=>{
  }
  delete ctx.expansion.equipped[m.barcode];assert.equal(ctx.gearFor(m,"fang"),0);
 });
+test("Experience Relic boosts earned XP at all five tiers and preserves level caps and failed saves",()=>{
+ const expansion={claims:{item:{kind:"equipment",gear:"relic",tier:0}},equipped:{}};
+ let saved=true,finishes=0;
+ const c=vm.createContext({expansion,rarityXP:{Common:100},geneticTrait:()=>null,
+  updateMonsterForm:()=>{},saveCollection:()=>saved,finishMonsterXP:()=>finishes++});
+ vm.runInContext([gearRules,fn("getXPRequired","\n  // V112: species base stats in HP"),
+  fn("geneBonus","function gearFor"),fn("gearFor","const gearEffects"),
+  fn("applyMonsterXP","function finishMonsterXP"),fn("addXP","function monsterBusy")].join("\n"),c);
+ const make=()=>({barcode:"test-relic",level:50,rarity:"Common",xp:0,attack:100,defence:100});
+ const expected=[107,110,114,118,122]; // ceil(101 EXP * each equipment multiplier)
+ for(let tier=0;tier<5;tier++){
+  expansion.claims.item.tier=tier;
+  const m=make();
+  expansion.equipped[m.barcode]="item";
+  assert.equal(c.addXP(m,101),true);
+  assert.equal(m.xp,expected[tier]);
+ }
+ const m=make();
+ delete expansion.equipped[m.barcode];assert.equal(c.addXP(m,101),true);assert.equal(m.xp,101);
+ expansion.equipped[m.barcode]="item";
+ expansion.claims.item.gear="fang";assert.equal(c.addXP(m,101),true);assert.equal(m.xp,202);
+ expansion.claims.item.gear="relic";
+ saved=false;const before={...m};assert.equal(c.addXP(m,101),false);assert.deepEqual(m,before);
+ saved=true;const max={...make(),level:99,xp:1079};assert.equal(c.addXP(max,101),true);assert.equal(max.level,100);assert.equal(max.xp,0);
+ assert.equal(c.addXP(max,101),true);assert.equal(max.xp,0);
+ assert.equal(finishes,8);
+});
 test("genetic traits are stable, bounded and absent on mythical or temporary opponents",()=>{
  const names=new Set();
  for(let i=0;i<1000;i++){
