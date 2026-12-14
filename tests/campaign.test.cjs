@@ -162,3 +162,42 @@ test("Tower HP scaling stays monotonic and capped while offsetting specialty AI"
  }
  assert.deepEqual(hp(105).map(r=>r.hp),last.map(r=>r.hp));
 });
+
+test("Phase 10E paired campaign screen preserves Standard outcomes and limits overall difficulty drift",()=>{
+ // Reference: production commit 3702df0c16ccc3f92825a793878a5bfc236a50b3.
+ // This fixed, sampled screen supplements, not replaces, the full Phase 9H balance gate.
+ const stages=[["standard",1,1,1],["standard",25,1,7],["standard",26,3,7],["standard",100,3,25],
+  ["standard",200,1,50],["standard",400,3,100],["rival",4,3,1],["rival",100,3,25],
+  ["rival",233,3,59],["rival",400,3,100],["tower",5,3,50],["tower",50,3,50],
+  ["tower",100,3,50],["region",1,3,25],["region",2,3,25],["region",3,3,50],
+  ["region",4,3,50],["championship",1,3,25],["championship",1,3,50]];
+ const reference={standard:{n:504,wins:383,turns:4399},rival:{n:336,wins:225,turns:8810},
+  tower:{n:252,wins:124,turns:7270},region:{n:336,wins:196,turns:10473},
+  championship:{n:168,wins:30,turns:5284}};
+ const groups={},seen=new Set();
+ let standardHash=2166136261;
+ for(const [offset,count] of [[0,12],[10000,16]])for(const [index,[mode,number,size,level]] of stages.entries()){
+  const stage={mode,number,size,level};
+  for(const style of ["beginner","tactical","competitive"])for(let pick=0;pick<count;pick++){
+   const trial=offset+index*count+pick,lead=trial%48,ids=[lead,(lead+13+trial%7)%48,(lead+29+trial%5)%48];
+   if(size===3&&trial%5===0)ids[2]=48+trial%4;
+   const chosen=ids.slice(0,size);chosen.forEach(i=>seen.add(i));
+   const seed=(Math.imul(trial+1,0x9e3779b1)+9061)>>>0;
+   const result=engine.squadFight(chosen.map(i=>engine.build(i,level,trial*3+i)),null,style,seed,stage);
+   assert.ok(result.turn>=1&&result.turn<=100);
+   const g=groups[mode]??={n:0,wins:0,turns:0};
+   g.n++;g.wins+=Number(result.winner==="player");g.turns+=result.turn;
+   if(mode==="standard"&&offset===0)for(const c of JSON.stringify(result))
+    standardHash=Math.imul(standardHash^c.charCodeAt(0),16777619)>>>0;
+  }
+ }
+ assert.equal(seen.size,52);
+ assert.equal(standardHash,3804308291,"Original 216 Standard battle records must match exactly");
+ assert.deepEqual(groups.standard,reference.standard,"Both Standard panels retain their original wins and duration");
+ for(const mode of ["rival","tower","region","championship"]){
+  const g=groups[mode],r=reference[mode];
+  assert.equal(g.n,r.n);
+  assert.ok(Math.abs(g.wins-r.wins)/g.n<=.03,mode+" sampled win rate drift exceeds 3 percentage points");
+  assert.ok(Math.abs(g.turns-r.turns)/g.n<=1,mode+" sampled mean duration drift exceeds one turn");
+ }
+});
