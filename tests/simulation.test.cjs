@@ -104,3 +104,27 @@ test("diagnostics cover all species, passive rolls and reciprocal primary matchu
     for(const key of ["win","neutral"])assert.ok(Math.abs(Number(r[key])+Number(other[key])-100)<.011);
   }
 });
+
+test("specialty experiments replay with paired seeds and do not change the default simulator",()=>{
+ const e=engine(),p=e.build(0,100,0),a=e.build(6,100,0);
+ const original=e.fight(p,a,923),before=JSON.stringify([p,a]);
+ for(const move of e.specialties(p)){
+  const generic=e.specialtyFight(p,a,923,move.key,false,true,80);
+  const variant=e.specialtyFight(p,a,923,move.key,true,true,80);
+  assert.ok(generic.specialtySelections>0&&variant.specialtySelections>0);
+  assert.deepEqual(e.specialtyFight(p,a,923,move.key,true,true,80),variant);
+  assert.throws(()=>e.specialtyFight(p,a,923,move.key,true,true,101),/Invalid starting Signal/);
+  assert.throws(()=>e.specialtyFight(e.build(0,1,0),a,923,move.key),/Unavailable specialty/);
+ }
+ assert.deepEqual(e.fight(p,a,923),original);
+ assert.equal(JSON.stringify([p,a]),before);
+});
+test("specialty benchmark covers 104 moves at unlock, maximum level and charged Signal",()=>{
+ const {benchmark}=require("../balance/specialties.cjs");
+ const report=benchmark({trials:1,stride:4});
+ assert.equal(report.rows.length,312);
+ assert.equal(report.battles,8112);
+ assert.equal(report.summary.charged.selected,104);
+ assert.equal(new Set(report.rows.map(r=>r.move)).size,104);
+ assert.ok(report.rows.every(r=>r.trials===13&&Math.abs(r.delta)<=100));
+});
