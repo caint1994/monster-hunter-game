@@ -726,3 +726,40 @@ test("donated monsters lose their saved presets without affecting other monsters
  assert.equal(Object.hasOwn(c.expansion.movePresets,"b"),true);
  assert.equal(Object.hasOwn(c.expansion.equipped,"a"),false);
 });
+
+test("recommended move sets cover the roster, all unlock levels and equipment without changing saved kits",()=>{
+ const engine=require("../balance/engine.cjs")();
+ const kinds=["fang","armour","core","amulet","amplifier","orb","relic","charm","lens","scope"];
+ const expansion={claims:Object.fromEntries(kinds.map(kind=>[kind,{kind:"equipment",gear:kind,tier:4}])),
+  equipped:{},moves:{"example":["physical","slam","energy","breaker"]},movePresets:{}};
+ const before=JSON.stringify(expansion);
+ const c=vm.createContext({expansion,getRole:m=>engine.profile(m).role,monsterStats:m=>m.stats,
+  geneBonus:()=>0,offlineBalancedPower:()=>75,speciesMove:(_m,energy)=>energy?"Energy":"Physical"});
+ vm.runInContext(source.slice(source.indexOf("const gearBonuses="),source.indexOf("let expansion=",source.indexOf("const gearBonuses=")))+
+  source.slice(source.indexOf("const coreMoves="),source.indexOf("function useCoreMove("))+
+  fn("recommendMoveLoadout","function battleKitPanel"),c);
+ let specialized=0,styleChanges=0,gearChanges=0;
+ for(let i=0;i<52;i++)for(const level of [1,5,10,15,20,30,40,60,80,100]){
+  const m=engine.build(i,level,0),base=c.recommendMoveLoadout(m,"","role");
+  for(const style of ["role","offence","signal"])for(const code of ["",...kinds]){
+   const r=c.recommendMoveLoadout(m,code,style);
+   assert.equal(c.validMoves(m,r.keys),true,m.name+" level "+level);
+   const moves=r.keys.map(key=>c.moveDefinition(m,key));
+   assert.ok(moves.some(x=>!x.cost&&x.gain>0));
+   assert.ok(moves.some(x=>x.energy));
+   assert.ok(moves.some(x=>x.pierce));
+   assert.equal(r.opening,code==="amplifier"?35:20);
+   if(!code&&style==="role")assert.equal(JSON.stringify(r),JSON.stringify(base));
+   if(level===100&&style==="role"&&!code&&r.specialties.length)specialized++;
+   if(level===100&&style!=="role"&&!code&&JSON.stringify(r.keys)!==JSON.stringify(base.keys))styleChanges++;
+   if(level===100&&style==="role"&&code&&JSON.stringify(r.keys)!==JSON.stringify(base.keys))gearChanges++;
+  }
+ }
+ assert.ok(specialized>=40);
+ assert.ok(styleChanges>40);
+ assert.ok(gearChanges>20);
+ assert.equal(JSON.stringify(expansion),before);
+ const m=engine.build(0,100,0);
+ assert.equal(JSON.stringify(c.recommendMoveLoadout(m,"__proto__","unknown")),JSON.stringify(c.recommendMoveLoadout(m,"","role")));
+ c.geneBonus=()=>.1;assert.equal(c.recommendMoveLoadout(m,"amplifier","signal").opening,45);
+});
