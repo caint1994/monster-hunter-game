@@ -150,3 +150,16 @@ test("rank Essence receipts never unlock BornDex species, but earned and donated
   c.donatedMonsters.push({barcode:"5901234123457",familyId:"water",name:"water",donated:true,capsuleXP:0});
   assert.deepEqual([...c.visibleBestiaryForms()].sort(),["fire","water"]);
 });
+
+test("upgraded ordinary rewards scale at rank boundaries and legacy pending claims keep original package",()=>{
+ const {c}=harness();
+ for(const [rank,coins,id] of [[24,50,"xp_lesser"],[26,75,"xp_lesser"],[51,100,"xp_charged"],[101,125,"xp_charged"],[201,150,"xp_charged"]]){assert.equal(c.seekerRankReward(rank).coins,coins);assert.equal(c.seekerRankReward(rank).essences[0],id);}
+ for(const rank of [25,50,75,100,150,200]){
+  const old=c.seekerRankReward(rank,1);
+  for(const paid of [false,true]){
+   const h=harness({state:{seekerXP:c.seekerXPForRank(rank),seekerClaimedRank:rank-1,seekerPendingRank:{rank,coinsBefore:100}},coins:100+(paid?old.coins:0)});
+   assert.ok(h.c.validSeekerProgress(h.c.missionState));
+   assert.ok(h.c.claimSeekerRank(rank));assert.equal(h.c.hunterCoins,100+old.coins);assert.equal(h.c.donatedMonsters[0].extractedEssence,"xp_lesser");assert.equal(h.c.claimSeekerRank(rank),false);
+  }
+ }
+});
