@@ -8377,6 +8377,38 @@ function enemyTeamHealPreview(b){
   },0);
 }
 
+// Phase 10E.4: value a possible secondary effect without changing its actual chance or outcome.
+// Conservative estimates use only visible battle state, existing rules and the damage cap.
+function enemyConditionValue(b,kind,damage){
+  const rule=conditionRules[kind],max=b.playerMaxHP;
+  if(!rule||!(max>0)||!(damage>0)||damage>=b.playerHP)return 0;
+  const [chance,duration,strength]=rule;
+  const cap=max*.04;
+  if(kind==="life drain"){
+    const healing=Math.max(0,Math.min(b.enemyMaxHP-b.enemyHP,Math.floor(damage*strength)));
+    return Math.min(cap,chance*healing);
+  }
+  if(combatCondition(b.player))return 0;
+  const passive=activePassive(b.player,b);
+  if((passive?.id==="cold"&&kind==="freeze")||(passive?.id==="clear"&&["sleep","confusion"].includes(kind)))return 0;
+  let utility=0;
+  if(["burn","poison","bleeding"].includes(kind)){
+    // Assume at most two subsequent actions, and never value residual damage as a knockout.
+    const ticks=Math.min(duration,kind==="bleeding"?1:2);
+    utility=Math.min(Math.max(0,b.playerHP-damage-1),Math.ceil(max*strength)*ticks);
+  }else if(kind==="freeze"||kind==="sleep")utility=max*.20;
+  else if(kind==="confusion")utility=max*.20*Math.min(2,duration)*strength;
+  else if(kind==="paralysis"){
+    const ours=battleSpeed(b.enemy),theirs=battleSpeed(b.player);
+    utility=theirs>=ours&&Math.max(1,Math.round(theirs*strength))<ours?max*.15:0;
+  }else if(kind==="rooted"){
+    utility=b.squad?.some(member=>member.monster!==b.player&&member.hp>0)?max*.08:0;
+  }else if(kind==="blindness")utility=max*.18*Math.min(2,duration)*strength;
+  else if(kind==="armour break")utility=max*.12*Math.min(2,duration);
+  else if(kind==="disruption")utility=max*(b.playerSignal>=ELEMENTAL_COST?.16:.06)*Math.min(2,duration);
+  return Math.max(0,Math.min(cap,chance*utility));
+}
+
 function enemyAttack(previousAction = "") {
   if (!currentBattle || battleFinished || currentBattle.enemyHP <= 0) return;
 
@@ -8502,7 +8534,9 @@ function enemyAttack(previousAction = "") {
 
   const effect=moveConditions[enemy.familyId];
   const effectAvailable=effect==="life drain"?currentBattle.enemyHP<currentBattle.enemyMaxHP*.85:!combatCondition(player);
-  const effectValue=effectAvailable&&effect?currentBattle.playerMaxHP*.025:0;
+  const effectValue=advancedAI
+    ?(effect?enemyConditionValue(currentBattle,effect,projected(elementalDamage)):0)
+    :(effectAvailable&&effect?currentBattle.playerMaxHP*.025:0);
   // Boss signatures, Firewall clearing and reliable finishing hits take precedence.
   const specialtyChoice=advancedAI&&!commitAttack&&!bossMember?.boss?
     selectEnemySpecialty(currentBattle,playerIsDefending,shieldCapsuleActive,normalDamage,elementalDamage,effectValue):null;
