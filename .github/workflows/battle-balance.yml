@@ -41,5 +41,12 @@ jobs:
           node-version: '24'
       - name: Test combat rules and regression detection
         run: node --test tests/balance-check.test.mjs tests/dashboard.test.mjs tests/{simulation,squads,campaign,elements,field}.test.cjs
+      - name: Screen equipment balance across all species
+        run: node balance/equipment.cjs equipment-results.json
+      - name: Upload equipment results
+        uses: actions/upload-artifact@v4
+        with:
+          name: equipment-balance-results
+          path: equipment-results.json
       - name: Replay offline battles and compare with Phase 9H
         run: node balance/check.mjs
