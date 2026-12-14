@@ -2722,6 +2722,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     let changed = false;
     for (const {barcode} of monsters) {
       if(expansion.moves&&Object.hasOwn(expansion.moves,barcode)){delete expansion.moves[barcode];changed=true;}
+      if(expansion.movePresets&&Object.hasOwn(expansion.movePresets,barcode)){delete expansion.movePresets[barcode];changed=true;}
       if (Object.hasOwn(expansion.equipped, barcode) || Object.hasOwn(expansion.skins, barcode)) {
         delete expansion.equipped[barcode];
         delete expansion.skins[barcode];
@@ -3003,6 +3004,33 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(code)equipped[m.barcode]=code;
     return saveExpansion({...expansion,moves,equipped});
   }
+  // Phase 10C.1: three independent move presets per owned Scanborn.
+  // Presets store move IDs only; applying one never transfers held equipment.
+  function readMovePresets(m){
+    const stored=expansion.movePresets;
+    if(!stored||!Object.hasOwn(stored,m.barcode)||!validMovePresets(m,stored[m.barcode]))return [null,null,null];
+    return stored[m.barcode].map(keys=>keys?keys.slice():null);
+  }
+  function changeMovePreset(m,slot,action,keys){
+    if(!expansionWritable||!collection.includes(m)||m.donated===true||monsterBusy(m)||
+       !Number.isInteger(slot)||slot<0||slot>2)return false;
+    const presets=readMovePresets(m);
+    if(action==="apply"){
+      if(!presets[slot])return false;
+      return saveExpansion({...expansion,moves:{...expansion.moves,[m.barcode]:presets[slot].slice()}});
+    }
+    if(action==="save"){
+      if(!validMoves(m,keys))return false;
+      presets[slot]=keys.slice();
+    }else if(action==="delete"){
+      if(!presets[slot])return false;
+      presets[slot]=null;
+    }else return false;
+    const movePresets={...expansion.movePresets};
+    if(presets.some(Boolean))Object.defineProperty(movePresets,m.barcode,{value:presets,enumerable:true,configurable:true,writable:true});
+    else delete movePresets[m.barcode];
+    return saveExpansion({...expansion,movePresets});
+  }
   function battleKitPanel(m){
     const box=document.createElement("details");
     box.className="battle-kit";
@@ -3065,6 +3093,53 @@ document.addEventListener("DOMContentLoaded", async () => {
     const reset=add("button","Default moves",actions),save=add("button","Save changes",actions);
     reset.type=save.type="button";reset.disabled=save.disabled=!editable;
     const feedback=add("p","");feedback.setAttribute("role","status");
+    const presetBox=add("details","");
+    add("summary","Saved move presets · 3 slots",presetBox);
+    add("p","Save your four selected moves to a preset. Use a preset to equip its moves immediately without changing the held item. Offline battles only.",presetBox);
+    const presetSelect=add("select","",presetBox);
+    presetSelect.setAttribute("aria-label","Saved move preset");
+    presetSelect.disabled=!editable;
+    const presetInfo=add("p","",presetBox);
+    const presetActions=add("div","",presetBox);
+    const presetSave=add("button","Save selected moves",presetActions);
+    const presetApply=add("button","Use preset",presetActions);
+    const presetDelete=add("button","Delete preset",presetActions);
+    for(const button of [presetSave,presetApply,presetDelete])button.type="button";
+    const presetFeedback=add("p","",presetBox);
+    presetFeedback.setAttribute("role","status");
+    function refreshPresets(){
+      const index=Number(presetSelect.value)||0,presets=readMovePresets(m);
+      presetSelect.replaceChildren();
+      presets.forEach((keys,i)=>{
+        const option=add("option","Preset "+(i+1)+(keys?" · Saved":" · Empty"),presetSelect);
+        option.value=String(i);
+      });
+      presetSelect.value=String(index);
+      const selected=presets[index];
+      presetInfo.textContent=selected?selected.map(key=>moveTitle(m,key)).join(" • "):"This slot is empty.";
+      presetSave.disabled=!editable;
+      presetApply.disabled=presetDelete.disabled=!editable||!selected;
+    }
+    presetSelect.onchange=()=>{presetFeedback.textContent="";refreshPresets();};
+    presetSave.onclick=()=>{
+      const slot=Number(presetSelect.value);
+      if(readMovePresets(m)[slot]&&!confirm("Replace preset "+(slot+1)+" with your selected moves?"))return;
+      if(!changeMovePreset(m,slot,"save",draft)){presetFeedback.textContent="Could not save preset. Check your move selections and save access.";return;}
+      refreshPresets();presetFeedback.textContent="Preset "+(slot+1)+" saved. Active moves and held item are unchanged.";
+    };
+    presetApply.onclick=()=>{
+      const slot=Number(presetSelect.value);
+      if(!changeMovePreset(m,slot,"apply")){presetFeedback.textContent="Could not use preset. Check save access and finish any active battle or expedition.";return;}
+      draft=equippedMoves(m).slice();draw();refreshPresets();
+      presetFeedback.textContent="Preset "+(slot+1)+" equipped. Held item unchanged.";
+    };
+    presetDelete.onclick=()=>{
+      const slot=Number(presetSelect.value);
+      if(!confirm("Delete preset "+(slot+1)+"? Your active moves will stay equipped."))return;
+      if(!changeMovePreset(m,slot,"delete")){presetFeedback.textContent="Could not delete preset.";return;}
+      refreshPresets();presetFeedback.textContent="Preset deleted. Active moves are unchanged.";
+    };
+    refreshPresets();
     function draw(){
       feedback.textContent="";
       const item=expansion.claims[gear.value];
@@ -8866,6 +8941,9 @@ function validMoves(m,keys){
   return Array.isArray(keys)&&keys.length===4&&new Set(keys).size===4&&
     keys.every(k=>typeof k==="string"&&Object.hasOwn(coreMoves,k)&&coreMoves[k].level<=m.level);
 }
+function validMovePresets(m,slots){
+  return Array.isArray(slots)&&slots.length===3&&Array.from(slots).every(keys=>keys===null||validMoves(m,keys));
+}
 function equippedMoves(m){
   const keys=expansion.moves?.[m.barcode];
   return validMoves(m,keys)?keys:startingMoves;
@@ -9572,6 +9650,8 @@ restoreInput.addEventListener("change", async () => {
     if(ex.expedition!=null&&(!obj(ex.expedition)||!nat(ex.expedition.route)||ex.expedition.route>=expeditionRoutes.length||!nat(ex.expedition.baseline)||!owned.has(ex.expedition.barcode)))throw Error("Invalid expedition data");
     if(ex.moves!==undefined&&(!obj(ex.moves)||Object.entries(ex.moves).some(([code,keys])=>
       !owned.has(code)||!validMoves(owned.get(code),keys))))throw Error("Invalid move selection");
+    if(ex.movePresets!==undefined&&(!obj(ex.movePresets)||Object.entries(ex.movePresets).some(([code,slots])=>
+      !owned.has(code)||owned.get(code).donated===true||!validMovePresets(owned.get(code),slots))))throw Error("Invalid move presets");
     const equipped=Object.values(ex.equipped);
     if(new Set(equipped).size!==equipped.length||Object.entries(ex.equipped).some(([m,c])=>!owned.has(m)||!Object.hasOwn(ex.claims,c)||ex.claims[c].kind!=="equipment")||Object.entries(ex.skins).some(([m,c])=>!owned.has(m)||!Object.hasOwn(ex.claims,c)||ex.claims[c].kind!=="skin"||ex.claims[c].family!==owned.get(m).familyId))throw Error("Invalid equipment or cosmetic links");
     if (!confirm("Restore this backup? It will replace the collection, inventory and progress in " +
@@ -9613,6 +9693,13 @@ rememberBestiaryProgress();
 collection = nextCollection;
 donatedMonsters = nextDonated;
 clearDonatedAssignments(donatedMonsters);
+// Collection-only imports may replace owners; do not retain orphaned presets.
+if(expansion.movePresets&&typeof expansion.movePresets==="object"){
+  const movePresets=Object.fromEntries(Object.entries(expansion.movePresets).filter(([code,slots])=>{
+    const owner=collection.find(m=>m.barcode===code);return !!owner&&validMovePresets(owner,slots);
+  }));
+  if(Object.keys(movePresets).length!==Object.keys(expansion.movePresets).length)saveExpansion({...expansion,movePresets});
+}
 collectionWritable=true;
 rememberBestiaryProgress();
 renderCollection();
