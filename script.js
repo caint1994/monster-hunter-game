@@ -8051,18 +8051,26 @@ function finishBattle(won, message) {
 
  // Easy Standard battles only. No new rewards, saved flags, combat math or online rules.
  function easyBattleEligible(b){
-   return !!(b&&Number.isInteger(b.standardNumber)&&b.standardNumber>=1&&b.standardNumber<=400&&
+   if(!(b&&Number.isInteger(b.standardNumber)&&b.standardNumber>=1&&b.standardNumber<=400&&
      !b.tutorial&&!b.developerPractice&&!b.rivalSquad&&!b.rivalLadder&&!b.championship&&!b.towerFloor&&
      b.regionIndex==null&&!b.secretCode&&Number.isFinite(b.player?.level)&&Number.isFinite(b.enemy?.level)&&
-     b.player.level>=b.enemy.level+5);
+     b.player.level>=b.enemy.level+5))return false;
+   // Level alone is insufficient: a lower-level rare or well-built opponent
+   // may still be stronger. Require a clear total-stat advantage as well.
+   const stats=m=>monsterStats(m);
+   const total=v=>["hp","attack","defence","specialAttack","specialDefence","speed"]
+     .reduce((sum,k)=>sum+(Number.isFinite(v[k])?Math.max(0,v[k]):0),0);
+   const ours=total(stats(b.player)),theirs=total(stats(b.enemy));
+   return theirs>0&&ours>=theirs*1.15;
  }
  function easyBattleSafe(b){
    return easyBattleEligible(b)&&b.playerHP>0&&b.enemyHP>0&&
      b.playerHP>b.playerMaxHP*.35&&(!b.autoPlayer||b.autoPlayer===b.player)&&
      (!b.autoEnabled||b.turn-b.autoStartTurn<40);
  }
- // Use actual equipped move definitions, opponent defences, guard and hit odds.
- // This heuristic only chooses an action: the existing battle engine resolves it.
+ // Simple one-turn attack selection. No opponent forecasting, combo planning,
+ // special abilities, automatic switching, healing items or advanced actions.
+ // Normal move accuracy, guard, Signal cost and damage still apply.
  function easyBattleChoice(b){
    let best=null;
    for(const key of equippedMoves(b.player)){
@@ -8071,14 +8079,8 @@ function finishBattle(won, message) {
      const raw=move.pierce?getMoveDamage(b.player,b.enemy,move.power,false,true):
        standardMoveDamage(b.player,b.enemy,!!move.energy)*move.power;
      const hit=Math.max(0,Math.min(100,moveAccuracy(key,b.player)))/100;
-     const crit=Math.max(0,Math.min(100,moveCrit(key,b.player)))/100;
      const guard=b.enemyGuard?(move.pierce?.8:.5):1;
-     const normal=Math.max(1,Math.ceil(Math.max(1,Math.round(raw))*guard));
-     const critical=Math.max(1,Math.ceil(Math.round(Math.max(1,Math.round(raw))*1.5)*guard));
-     const expected=hit*((1-crit)*Math.min(b.enemyHP,normal)+crit*Math.min(b.enemyHP,critical));
-     const knockout=hit*((1-crit)*Number(normal>=b.enemyHP)+crit*Number(critical>=b.enemyHP));
-     const gain=Math.min(move.gain||0,Math.max(0,100-b.playerSignal+cost));
-     const score=expected+knockout*b.enemyHP*.5+hit*gain*.08-cost*.035;
+     const score=Math.max(1,Math.round(raw))*hit*guard-cost*.035;
      if(!best||score>best.score)best={key,score};
    }
    return best?.key||null;
@@ -8095,7 +8097,7 @@ function finishBattle(won, message) {
    toggle.disabled=!b.autoEnabled&&!easyBattleSafe(b);
    speed.textContent="Fast forward: "+(b.easySpeed||1)+"×";
    document.getElementById("easyBattleNotice").textContent=b.autoNotice||
-     (b.autoEnabled?"Auto battle is choosing your equipped moves. Tap Pause at any time.":"Easy Standard battle · 5+ level advantage. Auto pauses at 35% HP.");
+     (b.autoEnabled?"Auto battle is choosing your equipped moves. Tap Pause at any time.":"Easy Standard battle · 5+ levels and 15% total-stat advantage. Auto pauses at 35% HP.");
  }
  function stopEasyBattle(b,message=""){
    if(!b)return;
