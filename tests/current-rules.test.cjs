@@ -983,3 +983,41 @@ test("team combinations identify distinct partners and actual equipped abilities
  assert.deepEqual(plain(c.squadTacticalCombinations(two)).members.map(m=>m.opening),[20,20]);
  assert.deepEqual(plain(c.squadTacticalCombinations([])),{members:[],combinations:[]});
 });
+
+test("advanced finishing moves account for guard, shield, affordable Signal and the damage cap",()=>{
+ const c=vm.createContext({ELEMENTAL_COST:35,BREAKER_COST:55});
+ vm.runInContext(fn("enemyProjectedDamage","function enemyAttack("),c);
+ const b={playerHP:24,playerMaxHP:100,enemySignal:55};
+ // Normal capped hit is 34, guarded is 17, and piercing guarded is 28.
+ assert.equal(c.enemyFinishingMove(b,100,100,100,true,false),"breaker");
+ assert.equal(c.enemyFinishingMove({...b,enemySignal:54},100,100,100,true,false),null);
+ assert.equal(c.enemyFinishingMove(b,100,100,100,true,true),null);
+ assert.equal(c.enemyFinishingMove({...b,playerHP:18},100,100,100,true,true),"breaker");
+ assert.equal(c.enemyFinishingMove({...b,playerHP:17},100,100,100,true,false),"physical");
+ assert.equal(c.enemyFinishingMove(b,100,100,100,false,false),"physical");
+ assert.equal(c.enemyFinishingMove(b,10,100,0,false,false),"energy");
+ assert.equal(c.enemyFinishingMove({...b,enemySignal:34},10,100,0,false,false),null);
+ assert.equal(c.enemyFinishingMove({...b,playerHP:35},100,100,100,false,false),null);
+ assert.equal(c.enemyFinishingMove({...b,playerHP:0},100,100,100,false,false),null);
+});
+test("advanced enemies commit an affordable finishing breaker rather than spending the turn on field setup",()=>{
+ const calls=[];
+ const enemy={name:"Rival",familyId:"fire"},player={name:"Lead",level:20};
+ const b={enemy,player,enemyHP:90,enemyMaxHP:100,playerHP:24,playerMaxHP:100,enemySignal:55,playerSignal:0,turn:5,
+  rivalSquad:[{boss:false}],activeRivalIndex:0};
+ const c=vm.createContext({currentBattle:b,battleFinished:false,playerIsDefending:true,shieldCapsuleActive:false,ELEMENTAL_COST:35,BREAKER_COST:55,
+  coreMoves:{breaker:{power:1.55}},conditionTurn:()=>({note:"",skip:false}),standardMoveDamage:()=>100,
+  getMoveDamage:()=>100,combatCondition:()=>null,rivalFieldAction:()=>{calls.push("field");return "Field setup";},
+  rivalSwitchCandidate:()=>{calls.push("switch");return 0;},getRole:()=>"attacker",battleLog:{textContent:""},
+  updateBattleSignals:()=>{},updateBattleHealth:()=>{},moveConditions:{},selectEnemySpecialty:()=>{calls.push("specialty");return null;},
+  rollCoreHit:(_key,damage)=>({damage,critical:false}),surviveHit:(_b,_side,damage)=>({damage,note:""}),
+  chargeOverload:()=>{},battleEffect:()=>{},knockoutBonus:()=>"",storeActiveSquadState:()=>{},
+  finishBattle:()=>{calls.push("finished");c.battleFinished=true;},Math,window:{}});
+ vm.runInContext(fn("enemyProjectedDamage","function renderBattleItems("),c);
+ c.enemyAttack();
+ assert.deepEqual(calls,["finished"]);assert.equal(b.enemySignal,0);assert.equal(b.playerHP,0);
+ assert.match(c.battleLog.textContent,/RIFT BREAKER/);
+ // If the same charged attack cannot finish, retain existing setup opportunities.
+ Object.assign(b,{playerHP:35,enemySignal:55});c.battleFinished=false;c.playerIsDefending=true;calls.length=0;
+ c.enemyAttack();assert.deepEqual(calls,["field"]);assert.equal(b.enemySignal,55);assert.equal(b.playerHP,35);
+});
