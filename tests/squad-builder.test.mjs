@@ -41,7 +41,7 @@ function harness(options={}){
     rivalStage:n=>({level:30,types:["fire","earth","electric"]}),
     MAX_SQUAD_SIZE:3,renderBattleSelection:()=>{context.renderCount++},renderCount:0
   });
-  vm.runInContext(`let selectedSquad=[];let pendingWildEncounter=null;let championshipSelected=false;let towerSelected=false;let selectedRegion=null;let rivalModeSelected=false;`+actual,context);
+  vm.runInContext(`let selectedSquad=[];let pendingWildEncounter=null;let championshipSelected=false;let towerSelected=false;let selectedRegion=null;let rivalModeSelected=false;let developerPracticeSelected=false;`+actual,context);
   return {context,nodes,monsters,run:code=>vm.runInContext(code,context),
     squad:()=>vm.runInContext("selectedSquad.map(m=>m.barcode)",context),
     msg:()=>nodes.get("quickSquadStatus").textContent};
@@ -110,4 +110,17 @@ test("assessment resets cleanly with no selected squad",()=>{
   const h=harness();h.run("renderBattleAssessment(nextCounterStage())");
   assert.match(h.nodes.get("nextBattleReadiness").textContent,/Select your squad/);
   assert.equal(h.nodes.get("nextBattleRisks").textContent,"");
+});
+
+test("developer practice suppresses ladder counter recommendations without altering the squad",()=>{
+  const h=harness();h.run('quickBuildSquad("strongest")');
+  const before=Array.from(h.squad());
+  h.run("developerPracticeSelected=true");
+  assert.equal(h.run("nextCounterStage()"),null);
+  h.run('quickBuildSquad("counter")');
+  assert.deepEqual(Array.from(h.squad()),before);
+  h.run("developerPracticeSelected=false");
+  assert.equal(h.run("nextCounterStage().number"),1);
+  h.run('quickBuildSquad("counter")');
+  assert.equal(h.squad()[0],"b");
 });
