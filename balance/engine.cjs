@@ -35,6 +35,7 @@ const rules=[
   part("function rewardHash(","\n  }")+"}",
   part("function discoveryHash(","function barcodeClaimed("),
   part("function geneticTrait(","function geneticTraitLabel("),
+  part("const gearBonuses=","let expansion="),
   part("function geneBonus(","function gearFor("),
   part("function elementMultiplier(","function storeActiveSquadState("),
   part("function endPlayerTurn(","function renderBattleItems("),
@@ -60,7 +61,7 @@ function simulate(mode){
   // INSERT_GAME_RULES
   const roster=families.flatMap(f=>f.forms.map(({name})=>({name,familyId:f.id,type:battleTypeNames[getBattleType(f.id)],types:battleElements({name,familyId:f.id}).map(t=>battleTypeNames[t])})));
   if(roster.length!==52||new Set(roster.map(m=>m.name)).size!==52)throw Error("Check roster");
-  const noop=()=>{},gearFor=()=>0,prestigeAchievements=()=>[];
+  const noop=()=>{},gearFor=(monster,kind)=>monster.simGear?.kind===kind?gearBonus(kind,monster.simGear.tier)/100:0,prestigeAchievements=()=>[];
   const updateBattleHealth=noop,updateBattleSignals=noop,renderArenaMonster=noop,renderSquadRoster=noop,syncActiveSquadUi=noop;
   const battleMatchup={},bossVisual=noop,enemyBattleMonster={classList:{add:noop}},squadSwitchPanel={},battleItemsPanel={};
   const battleActionDelay=0,lockBattleTurn=noop,unlockBattleTurn=noop,pacedBattle=null;
@@ -94,8 +95,12 @@ function simulate(mode){
     const speed=battleSpeed;
     battleSpeed=m=>m===currentBattle.player?Math.round(speed(m)*1.2):speed(m);
   }
-  function build(index,level,trial,rarity="Common"){
+  function build(index,level,trial,rarity="Common",gear=null){
     const m={...roster[index],level,rarity,barcode:"BATTLE OPPONENT "+trial};
+    if(gear!==null){
+      if(!Object.hasOwn(gearBonuses,gear.kind)||!Number.isInteger(gear.tier)||gear.tier<0||gear.tier>4)throw Error("Invalid simulation gear");
+      m.simGear=Object.freeze({...gear});
+    }
     m.stats=stats(m,0);
     m.passive=passive(m);
     m.max=getMaxHP(m);
@@ -105,7 +110,7 @@ function simulate(mode){
     seed=initialSeed;
     playerIsDefending=shieldCapsuleActive=battleFinished=false;
     const b=currentBattle={player,enemy,turn:1,playerHP:player.max,enemyHP:enemy.max,
-      playerMaxHP:player.max,enemyMaxHP:enemy.max,playerSignal:20,enemySignal:20,
+      playerMaxHP:player.max,enemyMaxHP:enemy.max,playerSignal:20+Math.round(100*gearFor(player,"amplifier")),enemySignal:20,
       playerHeal:0,enemyHeal:0,overload:{charge:0,used:null}};
     if(mode==="charged")b.playerSignal=b.enemySignal=35;
     entryPassive(b,"player");entryPassive(b,"enemy");
