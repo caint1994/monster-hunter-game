@@ -8090,7 +8090,10 @@ function finishBattle(won, message) {
    if(!panel)return;
    const visible=!battleFinished&&easyBattleEligible(b);
    panel.hidden=!visible;
-   if(!visible)return;
+   if(!visible){
+     if(b)b.easySpeed=1; // Do not retain accelerated turns on an ineligible monster.
+     return;
+   }
    const toggle=document.getElementById("autoBattleToggle"),speed=document.getElementById("battleSpeedButton");
    toggle.textContent=b.autoEnabled?"Pause auto battle":"Auto battle";
    toggle.setAttribute("aria-pressed",String(!!b.autoEnabled));
