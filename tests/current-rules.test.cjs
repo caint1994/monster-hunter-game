@@ -763,3 +763,40 @@ test("recommended move sets cover the roster, all unlock levels and equipment wi
  assert.equal(JSON.stringify(c.recommendMoveLoadout(m,"__proto__","unknown")),JSON.stringify(c.recommendMoveLoadout(m,"","role")));
  c.geneBonus=()=>.1;assert.equal(c.recommendMoveLoadout(m,"amplifier","signal").opening,45);
 });
+
+test("loadout comparison uses the same recommendations and calculates neutral metrics without mutating saves",()=>{
+ const engine=require("../balance/engine.cjs")();
+ const kinds=["fang","armour","core","amulet","amplifier","orb","relic","charm","lens","scope"];
+ const expansion={claims:Object.fromEntries(kinds.map(gear=>[gear,{kind:"equipment",gear,tier:4}])),moves:{},equipped:{}};
+ const before=JSON.stringify(expansion);
+ const c=vm.createContext({expansion,getRole:m=>engine.profile(m).role,monsterStats:m=>m.stats,
+  geneBonus:()=>0,offlineBalancedPower:()=>75,speciesMove:(_m,energy)=>energy?"Energy":"Physical",
+  moveElement:(m,energy)=>engine.profile(m).types[energy?1:0]||engine.profile(m).types[0],
+  battleTypeNames:Object.fromEntries(engine.roster.flatMap(m=>m.types.map(t=>[t,t]))),
+  moveConditions:{fire:"burn"},gearText:code=>code||"None"});
+ vm.runInContext(source.slice(source.indexOf("const gearBonuses="),source.indexOf("let expansion=",source.indexOf("const gearBonuses=")))+
+  source.slice(source.indexOf("const coreMoves="),source.indexOf("function useCoreMove("))+
+  fn("recommendMoveLoadout","function battleKitPanel"),c);
+ for(let i=0;i<52;i++)for(const level of [1,5,10,15,20,30,40,60,80,100]){
+  const m=engine.build(i,level,0);
+  for(const code of ["",...kinds]){
+   const r=c.recommendMoveLoadout(m,code,"role"),v=c.summarizeMoveLoadout(m,r.keys,code);
+   assert.equal(c.validMoves(m,r.keys),true);assert.equal(v.names.length,4);
+   assert.equal(v.opening,r.opening);assert.equal(Math.round(v.generator),r.generator);
+   assert.ok(v.bestDamage>=v.openingDamage&&v.openingDamage>=v.freeDamage&&v.free>=1&&v.ready>=v.free);
+   assert.ok(v.accuracy>=0&&v.accuracy<=100&&v.critical>=0&&v.critical<=100);
+   assert.ok(v.coverage.includes("Neutral piercing")&&v.coverage.some(t=>t.endsWith(" energy")));
+   const rows=c.loadoutComparisonRows(m,r.keys,r.keys,code,code);
+   assert.equal(rows.length,16);assert.ok(rows.every(row=>row[1]===row[2]));
+  }
+ }
+ const m=engine.build(0,100,0),keys=["slam","crash","energy","breaker"],paid=["cleave","crash","energy","breaker"];
+ const base=c.summarizeMoveLoadout(m,keys,""),lens=c.summarizeMoveLoadout(m,keys,"lens"),scope=c.summarizeMoveLoadout(m,keys,"scope"),amp=c.summarizeMoveLoadout(m,keys,"amplifier"),empty=c.summarizeMoveLoadout(m,paid,"");
+ assert.ok(lens.accuracy>base.accuracy&&lens.bestDamage>=base.bestDamage);
+ assert.ok(scope.critical>base.critical&&scope.bestDamage>=base.bestDamage);
+ assert.equal(amp.opening,35);assert.ok(amp.ready>base.ready);
+ assert.equal(empty.free,0);assert.equal(empty.freeDamage,null);assert.equal(empty.generator,0);
+ assert.equal(c.summarizeMoveLoadout(m,["physical","physical","energy","breaker"],""),null);
+ assert.equal(c.loadoutComparisonRows(m,keys,[],"","").length,0);
+ assert.equal(JSON.stringify(expansion),before);
+});
