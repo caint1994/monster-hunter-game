@@ -46,22 +46,29 @@ function modeRewards(){
   return out;
 }
 
-function projectStandard(rarity,rotate){
+function projectStandard(rarity,rotate,shared=false,carry=false){
   const rows={};
   for(const start of ordinary){
-    const ids=[start,ordinary[(start+13)%48],ordinary[(start+29)%48]].slice(0,rotate?3:1);
-    const owned=ids.map(()=>({rarity,level:1,xp:0,attack:15,defence:15}));
+    const ids=[start,ordinary[(start+13)%48],ordinary[(start+29)%48]].slice(0,rotate||carry?3:1);
+    const owned=ids.map((_,i)=>({rarity,level:carry&&i===0?100:1,xp:0,attack:15,defence:15}));
     let applied=0,afterCap=0;
     for(let number=1;number<=400;number++){
       const lead=rotate?(number-1)%3:0;
       const built=ids.map((i,j)=>game.build(i,owned[j].level,start*1000+number,rarity));
       const team=[built[lead],...built.filter((_,j)=>j!==lead)];
       const b=game.campaignSetup(team,{mode:"standard",number},(Math.imul(start+1,0x9e3779b1)+number*9061)>>>0);
-      // Current production credits a knockout to the active recipient.
-      // Assume the selected lead wins and scores the knockout on every stage.
-      const m=owned[lead],earned=rules.battleExperience(b.enemy,m,b);
-      if(m.level<100)applied+=rules.applyMonsterXP(m,earned);
-      else afterCap+=earned;
+      // Assume the selected lead scores every knockout. Keep the pre-sharing
+      // baseline alongside the new live rule for like-for-like comparisons.
+      const m=owned[lead];
+      if(shared){
+        const rewardBattle={...b,player:m,squad:owned.map(monster=>({monster})),xpLedger:new Map()};
+        rules.recordSquadBattleXP(rewardBattle,m);
+        for(const [monster,earned] of rewardBattle.xpLedger)applied+=rules.applyMonsterXP(monster,earned);
+      }else{
+        const earned=rules.battleExperience(b.enemy,m,b);
+        if(m.level<100)applied+=rules.applyMonsterXP(m,earned);
+        else afterCap+=earned;
+      }
       if(checkpoints.includes(number)){
         const row=rows[number]??={levels:[],lowest:[],applied:[],afterCap:[]};
         row.levels.push(sum(owned.map(m=>m.level))/owned.length);
@@ -90,6 +97,12 @@ function runAudit(){
       {rarity:"Common",teamSize:1,checkpoints:projectStandard("Common",false)},
       {rarity:"Common",teamSize:3,checkpoints:projectStandard("Common",true)},
       {rarity:"Legendary",teamSize:3,checkpoints:projectStandard("Legendary",true)}
+    ],
+    sharedProjections:[
+      {rarity:"Common",teamSize:1,checkpoints:projectStandard("Common",false,true)},
+      {rarity:"Common",teamSize:3,checkpoints:projectStandard("Common",true,true)},
+      {rarity:"Legendary",teamSize:3,checkpoints:projectStandard("Legendary",true,true)},
+      {rarity:"Common",teamSize:3,maxLevelLead:true,checkpoints:projectStandard("Common",false,true,true)}
     ]
   };
 }

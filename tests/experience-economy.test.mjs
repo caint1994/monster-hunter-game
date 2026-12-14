@@ -90,7 +90,7 @@ test("Phase 10F progression benchmark covers the complete ladder and real encoun
     assert.equal(row.samples,48);
     assert.ok(row.knockouts>=48&&row.grossXPPerWin>=row.grossXPPerKO&&row.grossXPPerKO>0);
   }
-  for(const projection of audit.projections){
+  for(const projection of [...audit.projections,...audit.sharedProjections]){
     assert.deepEqual(projection.checkpoints.map(r=>r.stage),[1,25,50,100,200,300,400]);
     for(let i=0;i<projection.checkpoints.length;i++){
       const r=projection.checkpoints[i],previous=projection.checkpoints[i-1];
@@ -99,5 +99,61 @@ test("Phase 10F progression benchmark covers the complete ladder and real encoun
       assert.ok(r.meanAppliedXP<=audit.xpTo100[projection.rarity]*projection.teamSize);
     }
   }
+  const final=p=>p.checkpoints.at(-1);
+  assert.deepEqual(audit.sharedProjections[0].checkpoints.map(r=>r.meanLevel),audit.projections[0].checkpoints.map(r=>r.meanLevel),"Solo progression is unchanged");
+  for(const i of [1,2])assert.ok(final(audit.sharedProjections[i]).meanLowestLevel>=final(audit.projections[i]).meanLowestLevel,"Sharing must not slow squad training");
+  assert.ok(final(audit.sharedProjections[3]).meanLowestLevel>1,"A max-level lead trains both low-level reserves");
   console.log("Phase 10F progression projection:",JSON.stringify(audit));
+});
+
+
+test("every selected teammate earns half of its own level-adjusted EXP; the knockout recipient keeps full EXP",()=>{
+  const lead={name:"Lead",level:50},reserve={name:"Reserve",level:1},fainted={name:"Fainted",level:10};
+  const enemy={level:50,rarity:"Common"};
+  const battle={enemy,regionIndex:null,squad:[{monster:lead,hp:100},{monster:reserve,hp:100},{monster:fainted,hp:0}],xpLedger:new Map()};
+  const before=JSON.stringify([lead,reserve,fainted]);
+  context.recordSquadBattleXP(battle,lead);
+  assert.equal(battle.xpLedger.size,3);
+  assert.equal(battle.xpLedger.get(lead),context.battleExperience(enemy,lead,battle));
+  assert.equal(battle.xpLedger.get(reserve),Math.max(1,Math.round(context.battleExperience(enemy,reserve,battle)*.5)));
+  assert.equal(battle.xpLedger.get(fainted),Math.max(1,Math.round(context.battleExperience(enemy,fainted,battle)*.5)));
+  assert.ok(battle.xpLedger.get(reserve)>Math.round(context.battleExperience(enemy,lead,battle)*.5));
+  assert.equal(JSON.stringify([lead,reserve,fainted]),before,"Ledger accrual must not mutate owned monsters before victory");
+  const prior=new Map(battle.xpLedger);
+  context.recordSquadBattleXP(battle,reserve,true);
+  for(const monster of [lead,reserve,fainted]){
+    const expected=Math.max(1,Math.round(context.battleExperience(enemy,monster,battle,true)*(monster===reserve?1:.5)));
+    assert.equal(battle.xpLedger.get(monster),prior.get(monster)+expected);
+  }
+});
+test("level-100 carries can train reserves; solo rewards, practice exclusion and duplicate protection remain intact",()=>{
+  const maxed={level:100},low={level:1},other={level:10};
+  const enemy={level:100,rarity:"Legendary"};
+  const battle={enemy,regionIndex:null,squad:[{monster:maxed},{monster:low},{monster:other},{monster:low}],xpLedger:new Map()};
+  context.recordSquadBattleXP(battle,maxed);
+  assert.equal(battle.xpLedger.size,2);assert.equal(battle.xpLedger.has(maxed),false);
+  assert.equal(battle.xpLedger.get(low),Math.round(context.battleExperience(enemy,low,battle)*.5));
+  assert.equal(battle.xpLedger.get(other),Math.round(context.battleExperience(enemy,other,battle)*.5));
+  const solo={enemy,regionIndex:null,squad:[{monster:low}],xpLedger:new Map()};
+  context.recordSquadBattleXP(solo,low);
+  assert.equal(solo.xpLedger.size,1);assert.equal(solo.xpLedger.get(low),context.battleExperience(enemy,low,solo));
+  const practice={...battle,developerPractice:true,xpLedger:new Map()};
+  context.recordSquadBattleXP(practice,maxed,true);assert.equal(practice.xpLedger.size,0);
+});
+test("shared EXP is applied only on victory and rolls back the entire squad on save failure",()=>{
+  const a={name:"A",level:1,xp:0,attack:15,defence:15},b={name:"B",level:1,xp:0,attack:15,defence:15},c={name:"C",level:1,xp:0,attack:15,defence:15};
+  const battle={xpLedger:new Map([[a,100],[b,50],[c,50]])};
+  let saves=0,finished=0,canSave=false;
+  const ctx=vm.createContext({currentBattle:battle,gearFor:()=>0,geneBonus:()=>0,
+    applyMonsterXP:(m,amount)=>{m.xp+=amount;return amount;},saveCollection:()=>{saves++;return canSave;},finishMonsterXP:()=>finished++});
+  const start=source.indexOf("const xpResults=[];"),end=source.indexOf("renderArenaMonster(playerBattleMonster, currentBattle.player);",start);
+  assert.ok(start>=0&&end>start);
+  const commit=()=>vm.runInContext("{"+source.slice(start,end)+"}",ctx);
+  const before=JSON.stringify([a,b,c]);commit();assert.equal(JSON.stringify([a,b,c]),before);
+  assert.equal(saves,1);assert.equal(finished,0);assert.equal(battle.rewardXP.saved,false);assert.equal(battle.rewardXP.entries.length,0);
+  canSave=true;commit();assert.equal(saves,2);assert.equal(finished,3);assert.equal(battle.rewardXP.saved,true);
+  assert.deepEqual([a.xp,b.xp,c.xp],[100,50,50]);assert.equal(battle.rewardXP.entries.length,3);
+  // The ledger is created per encounter and the KO branch reaches its save
+  // loop only after the final enemy is defeated; no defeat reward path exists.
+  assert.match(source,/if \(currentBattle\.enemyHP <= 0\) \{\s*const recipient=currentBattle\.player;\s*recordSquadBattleXP/);
 });

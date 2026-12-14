@@ -8035,6 +8035,20 @@ function battleExperience(enemy, player, battle, boss=false) {
   const mode=battle.towerFloor?1.45:battle.championship?1.5:battle.regionIndex!==null?1.35:battle.rivalSquad?1.2:battle.secretCode?1.5:1;
   return Math.max(1,Math.round((22+level*5)*rarity*relative*species*mode*(boss?1.5:1)));
 }
+// Phase 10F.2: all selected squad members train from a successful battle.
+// The knockout recipient earns full EXP; teammates earn half of their own
+// level-adjusted award, even if unused or knocked out. Only the victory
+// path commits this ledger to the collection, and mastery remains separate.
+function recordSquadBattleXP(battle,recipient,boss=false){
+  if(battle.developerPractice)return;
+  const members=new Set([recipient,...(battle.squad||[]).map(member=>member.monster)]);
+  for(const monster of members){
+    if(!monster||monster.level>=100)continue;
+    const rate=monster===recipient?1:.5;
+    const amount=Math.max(1,Math.round(battleExperience(battle.enemy,monster,battle,boss)*rate));
+    battle.xpLedger.set(monster,(battle.xpLedger.get(monster)||0)+amount);
+  }
+}
 function battleEXPReason(battle){
   if(battle.towerFloor)return "Tower challenge bonus";
   if(battle.championship)return "Championship bonus";
@@ -8180,7 +8194,8 @@ function finishBattle(won, message) {
       }
       const reason=document.createElement("p");
       reason.textContent="EXP calculation: "+battleEXPReason(currentBattle)+
-        ". Opponent level, rarity, combat stats and your Scanborn's level affect the award.";
+        ". Opponent level, rarity, combat stats and your Scanborn's level affect the award. "+
+        "Each knockout grants full EXP to the active Scanborn and 50% of their own level-adjusted EXP to every other selected teammate.";
       xpSummary.append(reason);
       coinSummary.textContent=paid?"Honour Coins: +"+coins+" HC":"Honour Coins: Reward could not be saved.";
       const milestoneUnlocked=message.match(/Milestone reward unlocked[^.]*\./g)||[];
@@ -9073,8 +9088,7 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
 
   if (currentBattle.enemyHP <= 0) {
     const recipient=currentBattle.player;
-    const earned=battleExperience(currentBattle.enemy,recipient,currentBattle,Boolean(activeRival?.boss));
-    currentBattle.xpLedger.set(recipient,(currentBattle.xpLedger.get(recipient)||0)+earned);
+    recordSquadBattleXP(currentBattle,recipient,Boolean(activeRival?.boss));
     if (currentBattle.rivalSquad) {
       saveActiveRivalState();
       const nextIndex = currentBattle.rivalSquad.findIndex((member, index) =>
