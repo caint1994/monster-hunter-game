@@ -4974,19 +4974,35 @@ document.addEventListener("DOMContentLoaded", async () => {
       tip.textContent=label+" "+message;
       advice.append(tip);
     };
-    const allTypes=standardTypes;
-    const covered=allTypes.filter(enemyType=>selectedSquad.some(monster=>
-      battleElements(monster).some(t=>battleTypeBeats[t].includes(enemyType))));
-    const missing=allTypes.filter(enemyType=>!covered.includes(enemyType));
+    const coverage=squadMoveCoverage(selectedSquad);
+    const covered=coverage.rows.filter(row=>row.counters.length).map(row=>row.type);
+    const missing=coverage.rows.filter(row=>!row.counters.length).map(row=>row.type);
     addTip("Elemental advantages:",covered.length
       ?covered.map(type=>battleTypeNames[type]).join(", ")+" opponents can be countered directly."
       :"No elemental advantages yet.");
     if(missing.length)addTip("Coverage gap:","No direct elemental counter for "+
       missing.map(type=>battleTypeNames[type]).join(", ")+".");
-    const repeated=allTypes.filter(enemyType=>selectedSquad.every(monster=>
-      typeFactor(enemyType,battleElements(monster))>1));
+    const repeated=coverage.rows.filter(row=>row.weak.length===selectedSquad.length).map(row=>row.type);
     if(repeated.length)addTip("Shared vulnerability:","Every selected Scanborn is weak to "+
       repeated.map(type=>battleTypeNames[type]).join(", ")+". Consider adding another type.");
+    const resisted=coverage.rows.filter(row=>row.resists.length).map(row=>row.type);
+    addTip("Defensive coverage:",resisted.length+" / "+standardTypes.length+" elements have a resisting team member.");
+    if(coverage.noFree.length)addTip("Signal warning:",coverage.noFree.join(", ")+" has no free equipped attack. Guard may be needed to build Signal.");
+    if(!coverage.hasPierce)addTip("Guard warning:","No equipped neutral piercing move. Consider Rift Breaker or Guard Split.");
+    const matchups=document.createElement("details");
+    const matchupsTitle=document.createElement("summary");
+    matchupsTitle.textContent="Equipped move coverage & switch options";
+    matchups.append(matchupsTitle);
+    for(const row of coverage.rows){
+      const line=document.createElement("p");
+      line.textContent=battleTypeNames[row.type]+": Attack counter — "+(row.counters.join(", ")||"None")+
+        " • Resisting switch — "+(row.resists.join(", ")||"None")+
+        (row.weak.length?" • Weak — "+row.weak.join(", "):"");
+      matchups.append(line);
+    }
+    const explanation=document.createElement("small");
+    explanation.textContent="Based on equipped offline moves and single-element matchups only; dual types, weather, hazards and combat stats may change the result.";
+    matchups.append(explanation);advice.append(matchups);
     const missingRoles=["tank","attacker","support","disruptor"].filter(role=>!roles.has(role));
     if(missingRoles.length)addTip("Roles to consider:",missingRoles.map(role=>roleInfo[role][1]).join(", ")+
       ". You do not need every role, but a varied squad creates more tactical options.");
@@ -5003,13 +5019,32 @@ document.addEventListener("DOMContentLoaded", async () => {
       const next=standardStage(standardCleared()+1);
       addTip("Next Standard battle:","Battle "+next.number+" features a Level "+next.level+" "+
         battleTypeNames[next.type]+" opponent. "+
-        (selectedSquad.some(monster=>battleElements(monster).some(t=>battleTypeBeats[t].includes(next.type)))
-          ?"Your squad has an elemental counter.":"Your selected squad has no direct elemental counter."));
+        (coverage.rows.find(row=>row.type===next.type)?.counters.length
+          ?"Your equipped moves include an elemental counter.":"Your equipped moves have no direct elemental counter."));
     }
     const caution=document.createElement("small");
     caution.textContent="Guidance only. Levels, rarity, equipment, moves and rival team combinations also affect battle outcomes.";
     advice.append(caution);
     list.append(advice);
+  }
+
+  // Phase 10D.1: inspect the actual offline kit, not merely a species' type badge.
+  // This is read-only guidance. It does not change damage, AI, saves or formations.
+  function squadMoveCoverage(monsters){
+    const members=monsters.map(m=>{
+      const moves=equippedMoves(m).map(key=>moveDefinition(m,key));
+      return {name:m.nickname||m.name,types:battleElements(m),
+        attackTypes:[...new Set(moves.filter(move=>!move.pierce&&move.power>0).map(move=>moveElement(m,!!move.energy)))],
+        free:moves.some(move=>!(move.cost||0)),pierce:moves.some(move=>!!move.pierce)};
+    });
+    return {
+      rows:standardTypes.map(type=>({type,
+        counters:members.filter(m=>m.attackTypes.some(t=>typeFactor(t,[type])>1)).map(m=>m.name),
+        resists:members.filter(m=>typeFactor(type,m.types)<1).map(m=>m.name),
+        weak:members.filter(m=>typeFactor(type,m.types)>1).map(m=>m.name)})),
+      noFree:members.filter(m=>!m.free).map(m=>m.name),
+      hasPierce:members.some(m=>m.pierce)
+    };
   }
 
   function renderBattleAssessment(target){
