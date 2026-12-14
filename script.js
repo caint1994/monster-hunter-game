@@ -7586,21 +7586,55 @@ function activateSquadMember(index) {
   return true;
 }
 
+// Phase 10D.3: read-only entry preview. The existing manual switch still costs a turn.
+function tacticalSwitchPreview(b,member){
+  const m=member.monster,enemy=b.enemy,hazard=b.hazards?.player;
+  let hp=member.hp,signal=member.signal;
+  if(hazard==="shards")hp-=Math.max(0,Math.min(hp-1,Math.ceil(member.maxHP*.12)));
+  if(hazard==="mine")signal-=Math.min(25,signal);
+  const moveOptions=equippedMoves(m).map(key=>{
+    const move=moveDefinition(m,key);
+    return {name:moveTitle(m,key),cost:move.cost||0,pierce:!!move.pierce,
+      factor:move.pierce?1:elementMultiplier(m,enemy,!!move.energy,b)};
+  });
+  const ready=moveOptions.filter(move=>move.cost<=signal);
+  const enemyFactors=battleElements(enemy).map((type,i)=>({type,factor:elementMultiplier(enemy,m,i===1,b)}));
+  const counters=ready.filter(move=>!move.pierce&&move.factor>1);
+  return {hp,signal,hazard:hazardRules[hazard]?.[0]||"",hazardDetail:hazardRules[hazard]?.[1]||"",
+    moveOptions,ready,counters,enemyFactors,
+    resistant:enemyFactors.every(move=>move.factor<1),
+    exposed:enemyFactors.some(move=>move.factor>1)};
+}
 function renderSwitchChoices() {
   squadSwitchPanel.replaceChildren();
   if (!currentBattle || battleFinished) return;
-  currentBattle.squad.forEach((member, index) => {
-    if (index === currentBattle.activeSquadIndex || member.hp <= 0) return;
-    const button = document.createElement("button");
-    button.textContent = "SWITCH TO " + member.monster.name.toUpperCase() +
-      " • " + member.hp + "/" + member.maxHP + " HP"+effectLabel(member.monster)+
-      " · Deals "+matchupPreview(member.monster,currentBattle.enemy,currentBattle)+
-      " · Takes "+matchupPreview(currentBattle.enemy,member.monster,currentBattle)+
-      (currentBattle.hazards?.player?" · "+hazardRules[currentBattle.hazards.player][0]:"");
-    button.addEventListener("click", () => {
-      if (battleFinished || combatCondition(currentBattle.player)?.kind==="rooted" || !activateSquadMember(index)) return;
+  const battle=currentBattle;
+  const explanation=document.createElement("p");
+  explanation.textContent="Switching costs a turn. The enemy can respond before your new Scanborn attacks. Entry previews exclude the counterattack and later effects.";
+  squadSwitchPanel.appendChild(explanation);
+  battle.squad.forEach((member,index)=>{
+    if(index===battle.activeSquadIndex||member.hp<=0)return;
+    const preview=tacticalSwitchPreview(battle,member);
+    const button=document.createElement("button");
+    button.type="button";
+    const name=member.monster.nickname||member.monster.name;
+    const role=roleInfo[getRole(member.monster)][1];
+    const available=preview.ready.length?preview.ready.map(move=>move.name+(move.pierce?" (piercing)":" ×"+move.factor)).join(", "):"None — build Signal";
+    button.textContent="SWITCH TO "+name.toUpperCase()+" · "+role+
+      "\nEntry HP "+preview.hp+"/"+member.maxHP+" · Signal "+preview.signal+
+      (preview.hazard?" · "+preview.hazard+" — "+preview.hazardDetail:"")+
+      effectLabel(member.monster)+
+      "\nAvailable moves: "+available+
+      "\nEnemy elements: "+preview.enemyFactors.map(move=>battleTypeNames[move.type]+" ×"+move.factor).join(" / ")+
+      (preview.exposed?" · Elemental risk":preview.resistant?" · Resists enemy elements":"")+
+      (preview.counters.length?" · Elemental counter available":"");
+    button.style.whiteSpace="pre-line";
+    button.style.textAlign="left";
+    button.disabled=pacedBattle===battle||combatCondition(battle.player)?.kind==="rooted";
+    button.addEventListener("click",()=>{
+      if(currentBattle!==battle||battleFinished||pacedBattle===battle||combatCondition(battle.player)?.kind==="rooted"||!activateSquadMember(index))return;
       // Manual swaps cost a turn: the enemy gets a counterattack.
-      endPlayerTurn(currentBattle.player.name + " enters the battle!"+currentBattle.playerEntry);
+      endPlayerTurn(currentBattle.player.name+" enters the battle!"+currentBattle.playerEntry);
     });
     squadSwitchPanel.appendChild(button);
   });

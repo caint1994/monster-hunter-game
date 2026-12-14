@@ -1736,7 +1736,13 @@ test("switching to a second squad monster costs one turn and preserves first mem
   await app.el("attackButton").click();
   const firstHP=Number(app.el("playerHealthText").textContent.split(" / ")[0]);
   await app.el("squadSwitchButton").click();
-  await app.el("squadSwitchPanel").children[0].click();
+  const choices=app.el("squadSwitchPanel").children;
+  assert.ok(Array.from(choices).some(node=>node.textContent.includes("Switching costs a turn")));
+  const switchChoice=Array.from(choices).find(node=>node.textContent.startsWith("SWITCH TO "));
+  assert.ok(switchChoice,"A selectable teammate is shown");
+  assert.match(switchChoice.textContent,/Entry HP .*Signal /);
+  assert.match(switchChoice.textContent,/Available moves:/);
+  await switchChoice.click();
   assert.equal(app.el("battleTurnText").textContent,"TURN 3");
   assert.ok(app.el("playerBattleMonster").children[1].textContent.includes("Tideclaw"));
   assert.equal(app.el("squadRoster").children[0].children[1].textContent.includes(firstHP+"/"),true);

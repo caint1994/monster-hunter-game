@@ -924,3 +924,32 @@ test("team strategy reads equipped offensive coverage, dual-type resistance and 
  assert.equal(c.squadMoveCoverage([a]).hasPierce,false);
  assert.equal(c.squadMoveCoverage([]).rows.every(r=>!r.counters.length&&!r.resists.length&&!r.weak.length),true);
 });
+
+test("tactical switch preview reports actual affordable moves and entry hazards without changing battle state",()=>{
+ const c=vm.createContext({hazardRules:{shards:["Shard Field","HP"],mine:["Signal Mine","Signal"],mist:["Toxic Mist","Poison"],gravity:["Gravity Trap","Speed"]},
+  equippedMoves:m=>m.keys,moveDefinition:(_m,key)=>({physical:{power:1,gain:20},energy:{power:1,cost:35,energy:true},breaker:{power:1.55,cost:55,pierce:true}})[key],
+  moveTitle:(_m,key)=>key,battleElements:m=>m.types,elementMultiplier:(m,n,energy,b)=>{
+    const t=m.types[energy&&m.types[1]?1:0],v=n.types[0];
+    const score=t==="water"&&v==="fire"?2:t==="fire"&&v==="water"?.5:1;
+    return score*(b.weather==="rain"&&t==="water"?1.25:1);
+  }});
+ vm.runInContext(fn("tacticalSwitchPreview","function renderSwitchChoices"),c);
+ const m={name:"Tide",types:["water"],keys:["physical","energy","breaker"]},member={monster:m,hp:40,maxHP:100,signal:55};
+ const b={enemy:{name:"Flame",types:["fire"]},hazards:{player:"mine"},weather:"rain"};
+ const before=JSON.stringify({b,member});
+ const plain=x=>JSON.parse(JSON.stringify(x));
+ const mine=plain(c.tacticalSwitchPreview(b,member));
+ assert.equal(mine.hp,40);assert.equal(mine.signal,30);
+ assert.equal(mine.hazard,"Signal Mine");
+ assert.deepEqual(mine.ready.map(m=>m.name),["physical"]);
+ assert.equal(mine.counters[0].factor,2.5);assert.equal(mine.resistant,true);
+ assert.equal(JSON.stringify({b,member}),before);
+ const shards=plain(c.tacticalSwitchPreview({...b,hazards:{player:"shards"}},{...member,hp:5}));
+ assert.equal(shards.hp,1);assert.equal(shards.signal,55);
+ assert.deepEqual(shards.ready.map(m=>m.name),["physical","energy","breaker"]);
+ assert.equal(shards.ready[2].factor,1);assert.equal(shards.counters.length,2);
+ assert.equal(c.tacticalSwitchPreview({...b,hazards:{player:"mist"}},member).hazard,"Toxic Mist");
+ assert.equal(c.tacticalSwitchPreview({...b,hazards:{player:"gravity"}},member).hazard,"Gravity Trap");
+ const clear=c.tacticalSwitchPreview({...b,hazards:{}},member);
+ assert.equal(clear.hp,member.hp);assert.equal(clear.signal,member.signal);assert.equal(clear.hazard,"");
+});
