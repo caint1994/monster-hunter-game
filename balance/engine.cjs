@@ -48,7 +48,7 @@ const rules=[
   "function formationTeam(selectedSquad){",
   part("const formation=roleFormation(selectedSquad);\n  const bonusTypes","const lead = squad[0];"),
   "return squad;}",
-  handler('defendButton.addEventListener("click", () => {',"guardAction"),
+  part("function performBattleGuard(",'defendButton.addEventListener("click", performBattleGuard);')+"\nconst guardAction=performBattleGuard;",
   handler('if(roleMoveButton) roleMoveButton.addEventListener("click",()=>{',"roleAction"),
   // Stop at KO before the XP ledger or any victory hooks run.
   part("function applyPlayerAttack(","const recipient=currentBattle.player;"),
