@@ -134,3 +134,31 @@ test("combined role and type HP bonus caps at 7%, individual bonuses stay at 5%"
     members.forEach((m,i)=>assert.equal(trio[i].maxHP,Math.ceil(setup([m])[0].maxHP*factor)));
   }
 });
+
+test("rival 233 receives targeted HP relief without changing levels or lineup",()=>{
+ const fs=require("node:fs"),src=fs.readFileSync(require.resolve("../script.js"),"utf8");
+ assert.match(src,/const encounterRelief=number===277\?\.80:number===233\?\.90:1;/);
+ const b=engine.campaignSetup(team(59),{mode:"rival",number:233},902);
+ const hpScale=.92*.90*(.82+.30*(233-25)/375);
+ for(const r of b.rivalSquad){
+  const role=engine.profile(r.monster).role;
+  const hp=Math.ceil(r.monster.stats.hp*(role==="tank"?1.15:role==="attacker"?.95:1));
+  assert.equal(r.hp,Math.ceil(hp*hpScale));
+  assert.equal(r.monster.level,59);
+ }
+});
+test("Tower HP scaling stays monotonic and capped while offsetting specialty AI",()=>{
+ const setup=n=>engine.campaignSetup(team(50),{mode:"tower",number:n},81);
+ const hp=n=>setup(n).rivalSquad;
+ const first=hp(1),last=hp(100);
+ // The same seed and team produce the same underlying monster roster.
+ for(let i=0;i<3;i++){
+  const base=Math.ceil(first[i].monster.stats.hp*(engine.profile(first[i].monster).role==="tank"?1.15:engine.profile(first[i].monster).role==="attacker"?.95:1));
+  // Tower uses the previously rounded rival HP as its starting point.
+  const rival=Math.ceil(base*.82);
+  assert.equal(first[i].hp,Math.ceil(rival*1.0055));
+  assert.equal(last[i].hp,Math.ceil(rival*1.55*(i===2?1.15:1)));
+  assert.equal(last[i].monster.name,first[i].monster.name);
+ }
+ assert.deepEqual(hp(105).map(r=>r.hp),last.map(r=>r.hp));
+});
