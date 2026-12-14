@@ -886,7 +886,7 @@ test("easy Standard auto battle requires a clear level and stat lead and stops b
  for(const changes of [{standardNumber:0},{standardNumber:401},{tutorial:true},{developerPractice:true},{rivalSquad:[]},{rivalLadder:true},{championship:true},{towerFloor:1},{regionIndex:0},{secretCode:"boss"}]){
   assert.equal(c.easyBattleEligible({...b,...changes}),false);
  }
- for(const level of [15,16,17,18,19,21])assert.equal(c.easyBattleEligible({...b,enemy:{...b.enemy,level}}),false);
+ for(const level of [16,17,18,19,20,21])assert.equal(c.easyBattleEligible({...b,enemy:{...b.enemy,level}}),false);
  assert.equal(c.easyBattleEligible({...b,player:{...b.player,stats:stats(114)}}),false);
  assert.equal(c.easyBattleEligible({...b,player:{...b.player,stats:stats(115)}}),true);
  assert.equal(c.easyBattleEligible({...b,enemy:{...b.enemy,stats:stats(140)}}),false);
