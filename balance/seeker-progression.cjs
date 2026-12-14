@@ -7,7 +7,7 @@ const fs=require("node:fs"),vm=require("node:vm");
 const source=fs.readFileSync(require.resolve("../script.js"),"utf8");
 function section(from,to){const i=source.indexOf(from),j=source.indexOf(to,i+1);if(i<0||j<=i)throw Error("Missing production economy boundary: "+from);return source.slice(i,j);}
 function amount(text,pattern){const match=text.match(pattern);if(!match)throw Error("Missing production reward: "+pattern);return Number(match[1]);}
-const rules=vm.createContext({uniqueDiscoveryCount:()=>0});
+const rules=vm.createContext({uniqueDiscoveryCount:()=>0,updateMonsterForm:()=>{}});
 vm.runInContext([
   section("const families = [","if (testMode)"),
   section("const statCrystalKeys=","const itemIDs ="),
@@ -21,13 +21,17 @@ vm.runInContext([
   section("function battleCoinReward(","function renderBattleNextSteps("),
   section("const rarityXP =","// Original, once-per-battle"),
   section("function getXPRequired(","// V112: species base stats"),
+  section("function duplicateScanXP(","function discoverMonster("),
+  section("function applyMonsterXP(","function finishMonsterXP("),
   "const xpItems=Object.fromEntries(Object.entries(itemCatalog).filter(([id,item])=>item.xp).map(([id,item])=>[id,item.xp]));"
 ].join("\n"),rules);
 const scanAward=amount(source,/missionEvent\("scans",(\d+)\)/);
 if([...source.matchAll(/missionEvent\("scans",(\d+)\)/g)].some(m=>Number(m[1])!==scanAward))throw Error("Discovery XP differs by claim path");
 const repeatAward=amount(section("async function processDailyScan(","function makeScanner("),/repeat&&awardSeekerXP\((\d+)\)/);
 const captureXP=amount(section("function showDiscovery(","function discoverMonster("),/addXP\(monster,(\d+)\)/);
-const repeatMonsterXP=amount(section("function discoverMonster(","let scannerBusy="),/addXP\(existing,(\d+)\)/);
+const duplicateXP=level=>rules.duplicateScanXP(level);
+const repeatMonsterXP=duplicateXP(1);
+const maxRepeatMonsterXP=Math.max(...Array.from({length:100},(_,i)=>duplicateXP(i+1)));
 const captureCoins=amount(section("function showDiscovery(","function discoverMonster("),/earnCoins\((\d+)\)/);
 const lootCoins=amount(section("function saveInventoryReward(","function useInventoryItem("),/earnCoins\((\d+)\)/);
 const xpItems=vm.runInContext("xpItems",rules);
@@ -105,12 +109,19 @@ function runAudit(){
     return {name,counts,xp,rank:rank.rank,xpIntoRank:xp-rank.minimum,xpToNext:rank.next-xp,
       directCoins:Math.round(coins),newScanEssenceXP:Math.round((counts.newScan||0)*scan.essenceXP/scan.count),
       grossCaptureXP:Math.round((counts.newScan||0)*scan.grossCaptureXP/scan.count),
-      maximumRepeatMonsterXP:(counts.repeatScan||0)*repeatMonsterXP,
+      maximumRepeatMonsterXP:(counts.repeatScan||0)*maxRepeatMonsterXP,
       rankRewards:rankPackage(rank.rank)};
   });
   const plateau=rules.seekerXPForRank(18)-rules.seekerXPForRank(17);
   return {assumptions:"Starts Rank 1 with zero EXP; all new scan discoveries claimed; all listed battles won; no mission, gift, gear, legacy migration, battle monster XP or arena milestone bonuses. Scan sample is synthetic, not observed player telemetry. Repeat monster EXP is an upper bound, not transferable.",scan,activityXP,plateau,
-    repeatMonsterXP,captureXP,xpToLevel100:Object.fromEntries(["Common","Legendary","Mythical"].map(rarity=>[rarity,sum(Array.from({length:99},(_,i)=>rules.getXPRequired({rarity,level:i+1})))])),
+    repeatMonsterXP,maxRepeatMonsterXP,duplicateTraining:[1,10,25,50,75,99,100].map(level=>({level,oldXP:level<100?10:0,newXP:duplicateXP(level)})),
+    duplicateOnlyProjection:["Common","Legendary","Mythical"].map(rarity=>{
+      const monster={rarity,level:1,xp:0,attack:15,defence:15};
+      let scans=0,previousFlat=0;
+      while(monster.level<100){rules.applyMonsterXP(monster,duplicateXP(monster.level));scans++;}
+      previousFlat=Math.ceil(sum(Array.from({length:99},(_,i)=>rules.getXPRequired({rarity,level:i+1})))/10);
+      return {rarity,oldDailyScansTo100:previousFlat,newDailyScansTo100:scans};
+    }),captureXP,xpToLevel100:Object.fromEntries(["Common","Legendary","Mythical"].map(rarity=>[rarity,sum(Array.from({length:99},(_,i)=>rules.getXPRequired({rarity,level:i+1})))])),
     checkpoints,scenarios};
 }
 if(require.main===module)console.log(JSON.stringify(runAudit(),null,2));

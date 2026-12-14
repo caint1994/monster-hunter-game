@@ -11,7 +11,9 @@ test("combined scanner and Seeker economy retains deterministic scan rarity and 
   assert.equal(audit.activityXP.newScan,25);
   assert.equal(audit.activityXP.repeatScan,5);
   assert.equal(audit.captureXP,50);
-  assert.equal(audit.repeatMonsterXP,10);
+  assert.equal(audit.repeatMonsterXP,25);
+  assert.equal(audit.maxRepeatMonsterXP,221);
+  assert.deepEqual(audit.duplicateTraining.map(x=>x.newXP),[25,43,73,123,173,221,0]);
 });
 test("rank economy benchmark preserves every milestone and unlimited advancement",()=>{
   assert.equal(audit.plateau,500);
@@ -39,4 +41,13 @@ test("successful ladder and mixed activity projections reconcile XP, coins and e
   assert.equal(mixed.xp,both.xp+200*25+200*5);
   assert.ok(mixed.rank>both.rank&&both.rank>rival.rank&&rival.rank>standard.rank);
   assert.ok(standard.rankRewards.essenceXP<audit.xpToLevel100.Common);
+});
+
+
+test("level-scaled duplicate training remains bounded and improves all rarity curves",()=>{
+  for(const p of audit.duplicateOnlyProjection){
+    assert.ok(p.newDailyScansTo100>300,"Repeated scanning should supplement battles, not replace them");
+    assert.ok(p.newDailyScansTo100<p.oldDailyScansTo100);
+  }
+  assert.ok(audit.duplicateOnlyProjection[1].newDailyScansTo100>audit.duplicateOnlyProjection[0].newDailyScansTo100);
 });

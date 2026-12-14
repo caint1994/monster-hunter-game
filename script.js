@@ -6637,14 +6637,16 @@ function selectBattleMode(mode) {
     renderCollection();
   }
 
-  function addXP(monster, amount) {
+  function addXP(monster, amount, receipt=null) {
+    if(receipt)receipt.applied=0;
     if (monster.level >= 100) return true;
     const before = {...monster};
-    applyMonsterXP(monster, Math.ceil(amount * (1 + gearFor(monster,"relic") + geneBonus(monster,"Adaptive"))));
+    const applied=applyMonsterXP(monster, Math.ceil(amount * (1 + gearFor(monster,"relic") + geneBonus(monster,"Adaptive"))));
     if (!saveCollection()) {
       Object.assign(monster, before);
       return false;
     }
+    if(receipt)receipt.applied=applied;
     finishMonsterXP(before, monster);
     return true;
   }
@@ -6872,6 +6874,12 @@ function selectBattleMode(mode) {
     discoveryReveal(monster.rarity);
   }
 
+  // Phase 10F.4: a familiar barcode trains its own Scanborn once per day.
+  // The base award grows with level, but cannot exceed level 100.
+  function duplicateScanXP(level){
+    if(!Number.isSafeInteger(level)||level<1||level>=100)return 0;
+    return 25+2*(level-1);
+  }
   function discoverMonster(barcode) {
     showScannerResult(true);
     const sharedScan = startSharedScan();
@@ -6885,7 +6893,12 @@ function selectBattleMode(mode) {
     );
 
     if (existing) {
-      if(!addXP(existing,10))return;
+      const receipt={applied:0};
+      if(!addXP(existing,duplicateScanXP(existing.level),receipt)){
+        statusText.textContent="Could not save duplicate training EXP. Check device storage.";
+        scannerFeedback("warning","Training not saved","No monster EXP was saved.","Check your save before scanning again.");
+        return;
+      }
 
       const heading = document.createElement("h2");
       heading.textContent = existing.name;
@@ -6893,12 +6906,13 @@ function selectBattleMode(mode) {
       const art = createArtwork(existing, true);
 
       const message = document.createElement("p");
-      message.textContent =
-        "Already collected! Your Scanborn received 10 XP.";
-
+      const result=receipt.applied>0
+        ?existing.name+" received +"+receipt.applied+" monster EXP"+(existing.level===100?" and reached Level 100!":"!")
+        :existing.name+" is already at maximum Level 100.";
+      message.textContent="Already collected! "+result;
       monsterPanel.replaceChildren(heading, art, message);
-      statusText.textContent = `${existing.name} received 10 XP!`;
-      scannerFeedback("success","Duplicate Scanborn",existing.name+" received +10 EXP.","Scan a different barcode to discover something new.");
+      statusText.textContent=result;
+      scannerFeedback("success","Duplicate Scanborn",result,"Scan a different barcode to discover something new.");
       countSharedDiscovery(barcode, sharedScan);
       return;
     }
