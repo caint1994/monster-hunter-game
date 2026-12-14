@@ -163,3 +163,11 @@ test("upgraded ordinary rewards scale at rank boundaries and legacy pending clai
   }
  }
 });
+
+test("batch claims are sequential, bounded, and resume after failure",()=>{
+ const {c:rules}=harness();const h=harness({state:{seekerXP:rules.seekerXPForRank(50),seekerClaimedRank:1}});
+ h.fail("coins");assert.equal(h.c.claimSeekerRankBatch().blocked,true);assert.equal(h.c.missionState.seekerClaimedRank,1);
+ const recovered=harness(h.snapshot());assert.equal(recovered.c.claimSeekerRankBatch().claimed,20);assert.equal(recovered.c.missionState.seekerClaimedRank,21);
+ assert.equal(recovered.c.claimSeekerRankBatch().claimed,20);assert.equal(recovered.c.claimSeekerRankBatch().claimed,9);assert.equal(recovered.c.claimSeekerRankBatch().claimed,0);
+ assert.equal(recovered.c.hunterCoins,100+Array.from({length:49},(_,i)=>rules.seekerRankReward(i+2).coins).reduce((a,b)=>a+b,0));
+});
