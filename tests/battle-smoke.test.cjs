@@ -1002,6 +1002,32 @@ test("owned monster earns scan XP at most once per UTC day, including across rel
   assert.ok(JSON.parse(reopened.storage.get("monsterCollection"))[0].xp > firstXP);
 });
 
+test("duplicate scan EXP scales with level and reports actual saved EXP including the cap",async()=>{
+  for(const [level,xp,expected,nextLevel,nextXP] of [[1,0,25,1,25],[10,0,43,10,43],[25,0,73,25,73],[50,0,123,50,123],[75,0,173,75,173],[99,0,221,99,221],[99,1075,5,100,0],[100,0,0,100,0]]){
+    const owned={...monster,level,xp,rarity:"Common",geneticTrait:"Fierce"};
+    const app=createGame(JSON.stringify([owned]));
+    const initialXP=JSON.parse(app.storage.get("monsterHunterMissions")).seekerXP;
+    await scanFixture(app,barcode);
+    const saved=savedMonsters(app)[0];
+    assert.equal(saved.level,nextLevel);assert.equal(saved.xp,nextXP);
+    if(expected>0)assert.match(app.el("status").textContent,new RegExp("\\+"+expected+" monster EXP"));
+    else assert.match(app.el("status").textContent,/maximum Level 100/);
+    assert.equal(JSON.parse(app.storage.get("monsterHunterMissions")).seekerXP,initialXP+5);
+    const after=app.storage.get("monsterCollection");
+    await scanFixture(app,barcode);
+    assert.equal(app.storage.get("monsterCollection"),after);
+    assert.equal(JSON.parse(app.storage.get("monsterHunterMissions")).seekerXP,initialXP+5);
+  }
+});
+test("duplicate scan includes existing relic bonuses without over-reporting",async()=>{
+  const owned={...monster,level:50,xp:0,rarity:"Common",geneticTrait:"Fierce"};
+  const expansion={claims:{relic:{kind:"equipment",gear:"relic",tier:4}},equipped:{[barcode]:"relic"},eggs:{},skins:{}};
+  const app=createGame(JSON.stringify([owned]),"",null,null,null,null,null,null,null,{expansion});
+  await scanFixture(app,barcode);
+  assert.equal(savedMonsters(app)[0].xp,148);
+  assert.match(app.el("status").textContent,/\+148 monster EXP/);
+});
+
 test("camera and photo scans share the daily limit across normalized barcode formats", async () => {
   const app = createGame("[]");
   await scanPhotoFixture(app, "036000291452", "UPC_A");
