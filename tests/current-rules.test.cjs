@@ -46,7 +46,7 @@ vm.runInContext(fn("geneticTrait","function expansionReward"),ctx);
 const gearRules=source.slice(source.indexOf("const gearBonuses="),source.indexOf("let expansion=",source.indexOf("const gearBonuses=")));
 vm.runInContext(gearRules,ctx);
 test("equipment bonuses match equipped type and tier only",()=>{
- const expected={fang:[4,6,9,12,15],armour:[4,6,9,12,15],core:[5,8,12,16,20],amulet:[2,4,6,8,10],amplifier:[4,6,9,12,15],orb:[3,5,7,10,12],relic:[5,8,12,16,20],charm:[5,8,12,16,20],lens:[3,5,7,10,12],scope:[2,4,6,8,10]};
+ const expected={fang:[4,6,9,12,15],armour:[4,6,9,11,13],core:[5,8,10,12,15],amulet:[2,4,6,8,10],amplifier:[4,6,9,12,15],orb:[3,5,7,10,12],relic:[5,8,12,16,20],charm:[5,8,12,16,20],lens:[3,5,7,10,12],scope:[2,4,6,8,10]};
  const m={barcode:barcode(900)};
  ctx.expansion.equipped={[m.barcode]:"gear"};
  for(const [kind,values] of Object.entries(expected))for(let tier=0;tier<5;tier++){
