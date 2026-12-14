@@ -77,6 +77,28 @@ test("tactical equipment previews reflect draft moves, role and opening Signal w
  m.role="support";assert.match(c.roleActionLabel(m),/15%/);
  expansion.claims.item.gear="amulet";assert.match(c.roleActionLabel(m),/25%/);
 });
+test("actual role ability previews use live HP, living allies and available enemy Signal",()=>{
+ const m={barcode:"preview-live",role:"support"},expansion={claims:{item:{kind:"equipment",gear:"amulet",tier:4}},equipped:{[m.barcode]:"item"}};
+ const c=vm.createContext({expansion,getRole:m=>m.role});
+ vm.runInContext([gearRules,fn("gearFor","const gearEffects"),fn("roleActionLabel","function gearLocked")].join("\n"),c);
+ const b={player:m,playerHP:60,playerMaxHP:100,activeSquadIndex:1,enemySignal:12,squad:[{hp:99,maxHP:100},{hp:100,maxHP:100},{hp:0,maxHP:100}]};
+ const before=JSON.stringify(b);
+ assert.equal(c.roleActionPreview(b).label,"TEAM HEAL +26 HP • 40 SIGNAL");
+ assert.equal(c.roleActionPreview(b).available,true);
+ assert.equal(JSON.stringify(b),before);
+ b.playerHP=100;b.squad[0].hp=100;
+ assert.equal(c.roleActionPreview(b).available,false);
+ assert.match(c.roleActionPreview(b).label,/FULL HP/);
+ m.role="disruptor";expansion.claims.item.gear="orb";
+ for(const [signal,drain] of [[0,0],[12,12],[47,47],[100,47]]){
+  b.enemySignal=signal;
+  assert.equal(c.roleActionPreview(b).label,"SIGNAL JAM −"+drain+" • 40 SIGNAL");
+  assert.equal(c.roleActionPreview(b).available,true);
+  assert.equal(b.enemySignal,signal);
+ }
+ m.role="tank";assert.equal(c.roleActionPreview(b).label,"FORTIFY • 40 SIGNAL");
+ m.role="attacker";assert.equal(c.roleActionPreview(b).label,"POWER STRIKE • 40 SIGNAL");
+});
 test("tactical equipment uses correct accuracy and critical-hit thresholds at every tier",()=>{
  const m={barcode:"tactical-test"},other={barcode:"unequipped"},expansion={claims:{item:{kind:"equipment",gear:"lens",tier:0}},equipped:{[m.barcode]:"item"}};
  let blind=false;
