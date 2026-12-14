@@ -416,7 +416,8 @@
       const canvas=document.createElement('canvas'),g=canvas.getContext('2d');
       if(!g)return;
       const actor=source!==target && origin.querySelector?.('img')?.alt;
-      const custom=actor==='Frosthorn' ? window.scanbornMoves?.frosthorn :
+      const custom=actor==='Glacierfang' ? window.scanbornMoves?.glacierfang :
+        actor==='Frosthorn' ? window.scanbornMoves?.frosthorn :
         actor==='Tremormaw' ? window.scanbornMoves?.tremormaw :
         actor==='Cragclaw' ? window.scanbornMoves?.cragclaw :
         actor==='Terravex' ? window.scanbornMoves?.terravex :
