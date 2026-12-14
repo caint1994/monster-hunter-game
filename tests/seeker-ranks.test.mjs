@@ -133,3 +133,20 @@ test("eligible repeat scans award 5 Seeker EXP only once per day; denied scans a
   seen.clear();c.registerAccountScan=async barcode=>{if(seen.has(barcode))return false;seen.add(barcode);return true;};
   await c.processDailyScan("5901234123457");assert.equal(c.hunterPoints(),10);
 });
+
+
+test("rank Essence receipts never unlock BornDex species, but earned and donated monsters do",()=>{
+  const h=harness({state:{seekerXP:100,seekerClaimedRank:1}}),c=h.c;
+  Object.assign(c,{bestiarySeen:new Set(),knownForms:new Set(["fire","water"]),canonicalForm:n=>n,getFamily:m=>({forms:[{name:m.familyId}]})});
+  vm.runInContext(section("function visibleBestiaryForms(","function rememberBestiaryProgress("),c);
+  assert.equal(c.claimSeekerRank(2),true);
+  assert.equal(c.donatedMonsters.length,1);
+  assert.equal(c.visibleBestiaryForms().size,0);
+  c.donatedMonsters[0].capsuleXP=0;
+  assert.equal(c.visibleBestiaryForms().size,0,"Consumed receipts remain excluded");
+  c.collection.push({barcode:"SEEKER-RANK-25-MONSTER",familyId:"fire",name:"fire"});
+  assert.deepEqual([...c.visibleBestiaryForms()],["fire"]);
+  const earned=c.collection.pop();c.donatedMonsters.push({...earned,donated:true,capsuleXP:100});
+  c.donatedMonsters.push({barcode:"5901234123457",familyId:"water",name:"water",donated:true,capsuleXP:0});
+  assert.deepEqual([...c.visibleBestiaryForms()].sort(),["fire","water"]);
+});

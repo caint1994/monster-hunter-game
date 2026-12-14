@@ -6216,6 +6216,9 @@ function selectBattleMode(mode) {
     // automatically unlock other names from the same historic family.
     const seen=new Set([...bestiarySeen].map(canonicalForm).filter(n=>knownForms.has(n)));
     for(const monster of [...collection,...donatedMonsters]){
+      // Rank Essence records are durable claim receipts, not discoveries.
+      // Keep genuine donated monsters (including rank reward monsters).
+      if(monster.donated===true&&/^SEEKER-RANK-\d+-ESSENCE-\d+$/.test(monster.barcode))continue;
       const family=getFamily(monster);
       const name=canonicalForm(monster.name);
       if(family.forms.some(f=>f.name===name))seen.add(name);
