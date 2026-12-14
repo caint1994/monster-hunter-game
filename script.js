@@ -5003,6 +5003,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const explanation=document.createElement("small");
     explanation.textContent="Based on equipped offline moves and single-element matchups only; dual types, weather, hazards and combat stats may change the result.";
     matchups.append(explanation);advice.append(matchups);
+    advice.append(renderSquadTactics(selectedSquad));
     const missingRoles=["tank","attacker","support","disruptor"].filter(role=>!roles.has(role));
     if(missingRoles.length)addTip("Roles to consider:",missingRoles.map(role=>roleInfo[role][1]).join(", ")+
       ". You do not need every role, but a varied squad creates more tactical options.");
@@ -5045,6 +5046,65 @@ document.addEventListener("DOMContentLoaded", async () => {
       noFree:members.filter(m=>!m.free).map(m=>m.name),
       hasPierce:members.some(m=>m.pierce)
     };
+  }
+
+  // Phase 10D.4: explain existing team combinations without granting new combat bonuses.
+  function squadTacticalCombinations(monsters){
+    const unity=monsters.length===3&&new Set(monsters.map(getBattleType)).size===1;
+    const mastery=roleFormation(monsters)==="mastery";
+    const members=monsters.map((m,index)=>{
+      const role=getRole(m),name=m.nickname||m.name;
+      const opening=20+(unity?10:0)+(mastery?10:0)+Math.round(100*(gearFor(m,"amplifier")+geneBonus(m,"Focused")));
+      const moves=equippedMoves(m).map(key=>{
+        const move=moveDefinition(m,key);
+        return {name:moveTitle(m,key),effect:move.tactical||"",cost:move.cost||0};
+      });
+      return {name,slot:index+1,role,opening,ability:roleActionLabel(m),
+        roleReady:opening>=40,ready:moves.filter(move=>move.cost<=opening).map(move=>move.name),
+        tactical:moves.filter(move=>move.effect),
+        heals:role==="support"||moves.some(move=>move.effect==="mend"),
+        drains:role==="disruptor"||moves.some(move=>move.effect==="drain")};
+    });
+    const combinations=[];
+    const label=m=>m.name+" (slot "+m.slot+")";
+    const pair=(title,first,second,description)=>{
+      const a=members.find(first),b=a&&members.find(m=>m!==a&&second(m));
+      // A monster can have both capabilities, but a team pairing requires two members.
+      const alternate=!b&&members.find(m=>first(m)&&members.some(n=>n!==m&&second(n)));
+      const x=b?a:alternate,y=b||(x&&members.find(m=>m!==x&&second(m)));
+      if(x&&y)combinations.push({title,partners:[label(x),label(y)],description});
+    };
+    pair("Defensive core",m=>m.role==="tank",m=>m.heals,
+      "A tank can absorb pressure while a healing teammate can restore HP to living allies.");
+    pair("Sustained offence",m=>m.role==="attacker",m=>m.heals,
+      "An attacker can deal damage while a healing teammate helps preserve the squad's HP.");
+    pair("Disrupt and strike",m=>m.drains,m=>m.role==="attacker",
+      "Signal-draining actions can limit enemy options before an attacker takes over; switching still costs a turn.");
+    pair("Defend and disrupt",m=>m.role==="tank",m=>m.drains,
+      "Guard and Signal denial offer different ways to reduce enemy pressure.");
+    pair("Recovery and control",m=>m.heals,m=>m.drains,
+      "Healing and enemy Signal drain provide complementary options during longer fights.");
+    return {members,combinations};
+  }
+  function renderSquadTactics(monsters){
+    const data=squadTacticalCombinations(monsters);
+    const box=document.createElement("details");
+    const add=(tag,text,parent=box)=>{
+      const node=document.createElement(tag);node.textContent=text;parent.append(node);return node;
+    };
+    add("summary","Team combinations & tactical abilities");
+    add("p","Plan how each Scanborn contributes. Only one fights at a time; these combinations use existing abilities, not extra buffs.");
+    for(const member of data.members){
+      add("strong","Slot "+member.slot+" · "+member.name+" · "+roleInfo[member.role][1]);
+      add("p","Opening Signal: "+member.opening+" · "+member.ability+(member.roleReady?" (enough Signal at entry)":" (build Signal first)"));
+      add("p","Affordable opening attacks: "+(member.ready.join(", ")||"None — guard to build Signal"));
+      for(const move of member.tactical)add("p",move.name+" · "+(move.cost?move.cost+" Signal":"Free attack")+" · "+tacticalMoveDescription(move.effect));
+    }
+    if(data.combinations.length){
+      for(const combo of data.combinations)add("p",combo.title+" — "+combo.partners.join(" + ")+". "+combo.description);
+    }else add("p","No complementary role pairing detected. A same-role squad may still benefit from Role Mastery when full.");
+    add("small","Opening Signal is each member's own starting amount, before battle events. Healing cannot revive; tactical effects require a landed hit and self-boosts do not transfer when switching. Role actions can have other conditions.");
+    return box;
   }
 
   // Phase 10D.2: use equipped attacks for both quick-build and readiness estimates.
