@@ -8257,9 +8257,9 @@ function startArenaBattle(tutorial = false) {
     const number=rivalNumber||400;
     const stage=rivalStage(number);
     // Modest ladder-only relief retains the existing rising difficulty curve.
-    // Encounter-specific correction: trainer 277's dual-type lineup creates a
-    // difficulty spike for basic strategies. Keep its species, types and rewards.
-    const encounterRelief=number===277?.80:1;
+    // Encounter-specific relief for trainers 233 and 277: preserve their species,
+    // levels, types and rewards while correcting spikes for basic strategies.
+    const encounterRelief=number===277?.80:number===233?.90:1;
     const hpScale=.92*encounterRelief*(number<=25 ? .74+.08*(number-1)/24 : .82+.30*(number-25)/375);
     rivalSquad.forEach((member,i)=>{
       const m=member.monster;
@@ -8323,7 +8323,8 @@ function startArenaBattle(tutorial = false) {
       boss:true, bossTitle:"GRAND CHAMPION", bossMove:"CHAMPION NOVA", awakened:false});
   }
   if(towerFloor){
-    const scale=1+Math.min(towerFloor,100)*.006;
+    // Preserve the rising Tower curve and floor-100 cap while offsetting stronger AI.
+    const scale=1+Math.min(towerFloor,100)*.0055;
     rivalSquad.forEach((member,index)=>{
       const guardian=towerFloor%5===0&&index===2;
       member.hp=member.maxHP=Math.ceil(member.maxHP*scale*(guardian?1.15:1));
