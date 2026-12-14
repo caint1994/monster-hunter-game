@@ -2363,7 +2363,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     avatar.setAttribute("width","96");avatar.setAttribute("height","140");
     const name=document.createElement("strong");name.textContent=profile.name||"Seeker";
     const rank=document.createElement("p");rank.textContent=rivalCleared()>=400?"Rival Champion":standardCleared()>=400?"Arena Champion":rivalCleared()>=350?"Rival Elite":standardCleared()>=350?"Arena Elite":hunterRank(hunterPoints()).title;
-    card.replaceChildren(avatar,name,rank);animateHunter(avatar,mood);
+    const level=hunterRank(hunterPoints()).rank;
+    const levelText=document.createElement("p");levelText.textContent="Rank "+(level||1);
+    card.replaceChildren(avatar,name,rank,levelText);animateHunter(avatar,mood);
   }
   // Premium ownership is fail-closed until a verified purchase service exists.
   var hunterSelection={},monsterSelections=new Map();
@@ -2432,10 +2434,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     const root=document.getElementById("hunterProfileList");if(!root)return;
     root.replaceChildren();
 
+    renderSeekerProgress(root);
     const profile=expansion.profile||{},rank=hunterRank(hunterPoints());
     const card=document.createElement("article");card.className="inventory-card";
     const title=document.createElement("h2");title.textContent=profile.name||"Unnamed Seeker";
-    const rankText=document.createElement("p");rankText.textContent=rank.title+" • "+hunterPoints()+" Seeker Points";
+    const rankText=document.createElement("p");rankText.textContent="Rank "+rank.rank+" • "+rank.title;
     const name=document.createElement("input");name.type="text";name.maxLength=24;name.value=profile.name||"";name.placeholder="Choose your seeker name";name.setAttribute("aria-label","Seeker name");
     const select=document.createElement("select");select.setAttribute("aria-label","Favourite Scanborn");
     const empty=document.createElement("option");empty.value="";empty.textContent="No favourite selected";select.append(empty);
@@ -2608,8 +2611,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.getElementById("missionsStatus").textContent=message || (!missionsWritable ? "Mission storage unavailable." : "Daily missions reset at local midnight; weekly missions reset Monday. Claim rewards before reset.");
     const points=hunterPoints(),rank=hunterRank(points);
     const rankCard=document.createElement("article");rankCard.className="inventory-card";
-    const rankTitle=document.createElement("h2");rankTitle.textContent="SEEKER RANK "+["I","II","III","IV","V","VI","VII","VIII"][rank.index]+" • "+rank.title;
-    const rankInfo=document.createElement("p");rankInfo.textContent=points+" Seeker Points • "+(rank.next===null?"Maximum rank":(rank.next-points)+" to next rank");
+    const rankTitle=document.createElement("h2");rankTitle.textContent="SEEKER RANK "+(rank.rank||1)+" • "+rank.title;
+    const rankInfo=document.createElement("p");rankInfo.textContent=points+" Seeker EXP • "+(rank.next===null?"":(rank.next-points)+" to next rank");
     rankCard.append(rankTitle,rankInfo);
     if(rank.next!==null){const bar=document.createElement("progress");bar.max=rank.next-rank.minimum;bar.value=points-rank.minimum;bar.style.width="100%";rankCard.append(bar);}
     root.append(rankCard);
@@ -2793,7 +2796,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       Object.assign(inventory, future);
       rewardLedger.add(code);
       earnCoins(10);
-      missionEvent("scans");
+      missionEvent("scans",25);
       return true;
     } catch (error) {
       console.error("Could not save discovery reward:", error);
@@ -3495,7 +3498,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     claim.onclick=()=>{
       if(!inventoryWritable||barcodeClaimed(code))return;
       if(!saveExpansion({...expansion,claims:{...expansion.claims,[code]:reward.kind==="egg"?{...reward,baseline:uniqueDiscoveryCount()+1}:reward}})){statusText.textContent="Unable to save equipment.";return;}
-      claim.disabled=true;claim.textContent="DISCOVERY COLLECTED";missionEvent("scans");
+      claim.disabled=true;claim.textContent="DISCOVERY COLLECTED";missionEvent("scans",25);
     };
     if(reward.rareEvent){const notice=document.createElement("p");notice.textContent="✦ EXCEPTIONAL DISCOVERY • "+reward.rareEvent.toUpperCase();monsterPanel.append(notice);}
     monsterPanel.append(title,description,claim);
@@ -3704,7 +3707,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       gameStorage.setItem(rewardLedgerKey,
         JSON.stringify([...rewardLedger, barcode]));
       rewardLedger.add(barcode);
-      missionEvent("scans");
+      missionEvent("scans",25);
       return true;
     } catch (error) {
       console.error("Unable to save wild encounter barcode:", error);
@@ -5716,7 +5719,7 @@ function selectBattleMode(mode) {
     // The gift notice does not contain an authoritative gift count. Show a dot, never a guessed number.
     const notice=document.getElementById("giftNotice");
     const quests=collection.reduce((sum,monster)=>sum+monsterQuestRewardNotificationCount(monster),0);
-    return {missions:lifetime+daily,standard,rival,quests,expeditions:expeditionRewardNotificationCount(),gifts:Boolean(notice&&!notice.hidden)};
+    return {missions:lifetime+daily,standard,rival,quests,rank:seekerRewardsReady(),expeditions:expeditionRewardNotificationCount(),gifts:Boolean(notice&&!notice.hidden)};
   }
   function markClaimableReward(button,ready,count=1){
     if(!button || !ready || !button.classList || typeof button.append!=="function")return;
@@ -5732,6 +5735,8 @@ function selectBattleMode(mode) {
     const counts=rewardNotificationCounts();
     const targets=[
       ["#homeMissionRewardsButton",counts.missions],
+      ["#homeSeekerRewardsButton",counts.rank],
+      ['[data-section="profileSection"]',counts.rank],
       ["#homeDailyMissionsButton",counts.missions],
       ['[data-section="collectionSection"]',counts.quests],
       ['.home-actions button[onclick*="collectionSection"]',counts.quests],
@@ -5745,10 +5750,10 @@ function selectBattleMode(mode) {
       ["#homeExpeditionRewardsButton",counts.expeditions],
       ['.secondary-navigation button[onclick*="adventureSection"]',counts.expeditions],
       ["#rivalModeButton",counts.rival],
-      ['.bottom-navigation [data-section="moreSection"]',counts.missions+counts.expeditions],
+      ['.bottom-navigation [data-section="moreSection"]',counts.missions+counts.expeditions+counts.rank],
       ['.bottom-navigation [data-section="battleSection"]',counts.standard+counts.rival],
       ['.bottom-nav [data-section="battleSection"]',counts.standard+counts.rival],
-      ['#homeRewardCentre > summary',counts.missions+counts.standard+counts.rival+counts.expeditions+(counts.gifts?1:0)],
+      ['#homeRewardCentre > summary',counts.missions+counts.standard+counts.rival+counts.expeditions+counts.rank+(counts.gifts?1:0)],
       ['#homeRewardCentre a[href="gifts.html"]',counts.gifts?"":0],
       ['#accountGiftLink',counts.gifts?"":0]
     ];
@@ -5772,6 +5777,8 @@ function selectBattleMode(mode) {
     if(!home)return;
     const standardReady=arenaMilestones.filter(([n])=>n!==250&&n!==350&&n<=standardCleared()&&!arenaMilestoneClaimed(n)).length;
     const rivalReady=rivalMilestones.filter(({number,kind})=>kind!=="title"&&kind!=="outfit"&&number<=rivalCleared()&&!rivalMilestoneClaimed(number)).length;
+    const seeker=document.getElementById("homeSeekerRewards");
+    if(seeker){const rank=hunterRank(hunterPoints());const count=seekerRewardsReady();seeker.textContent="Rank "+rank.rank+" • "+(count?count+" rewards ready":"Next: "+seekerRewardLabel(rank.rank+1));}
     const standard=document.getElementById("homeStandardRewards");
     const rival=document.getElementById("homeRivalRewards");
     const expedition=document.getElementById("homeExpeditionRewards");
@@ -5783,7 +5790,7 @@ function selectBattleMode(mode) {
     const rewardSummary=document.getElementById("homeRewardsSummary");
     if(rewardSummary){
       const total=rewardNotificationCounts();
-      const outstanding=total.missions+total.standard+total.rival+total.expeditions+(total.gifts?1:0);
+      const outstanding=total.missions+total.standard+total.rival+total.expeditions+total.rank+(total.gifts?1:0);
       rewardSummary.textContent=outstanding?outstanding+" reward alert"+(outstanding===1?"":"s")+" ready":"Check rewards";
     }
     if(status)status.textContent=standardReady+rivalReady?
@@ -6817,7 +6824,7 @@ function selectBattleMode(mode) {
     const identity = createTypeIdentity(monster);
 
     const reward = document.createElement("p");
-    reward.textContent = "Collect this Scanborn to receive 50 XP!";
+    reward.textContent = "Collect this Scanborn to receive 50 monster XP and 25 Seeker EXP!";
 
     const collectButton = document.createElement("button");
     collectButton.textContent = "COLLECT SCANBORN";
@@ -6836,7 +6843,8 @@ function selectBattleMode(mode) {
       collectButton.disabled = true;
 
       if (firstHunt) {
-        status.textContent = `${monster.name} joined your BornDex!`;
+        const seekerAwarded=awardSeekerXP(25);
+        status.textContent = `${monster.name} joined your BornDex!`+(seekerAwarded?" +25 Seeker EXP":"");
         const battle = document.createElement("button");
         battle.textContent = "Start your first battle";
         battle.onclick = startFirstBattle;
@@ -6848,7 +6856,7 @@ function selectBattleMode(mode) {
         return;
       }
 
-      missionEvent("scans");
+      missionEvent("scans",25);
       const coinReward = earnCoins(15);
       statusText.textContent = `${monster.name} joined your BornDex!` + (coinReward ? " +15 HC" : "");
       countSharedDiscovery(monster.barcode, sharedScan);
@@ -7089,6 +7097,7 @@ function selectBattleMode(mode) {
   }
 
   async function processDailyScan(barcode) {
+    const seekerNotice=document.getElementById("scannerSeekerXP");if(seekerNotice)seekerNotice.hidden=true;
     // The training barcode grants one monster per save and is separate from discovery tracking.
     if (barcode === firstHuntBarcode) {
       showFirstHuntDiscovery();
@@ -7163,7 +7172,9 @@ function selectBattleMode(mode) {
       void refreshScannerEnergy();
       return;
     }
+    const repeat=barcodeClaimed(barcode);
     discoverMonster(barcode);
+    if(repeat&&awardSeekerXP(5))showSeekerScanXP(5);
     void refreshScannerEnergy();
     void refreshWeeklyScannerChallenge();
   }
@@ -8194,6 +8205,14 @@ function battleCoinReward(battle){
   if(battle.rivalSquad)return rivalVictoryCoins(battle.rivalNumber||(battle.rivalLadder?400:1));
   return 20;
 }
+function battleSeekerXP(battle){
+  if(battle.developerPractice)return 0;
+  if(battle.towerFloor)return 35;
+  if(battle.championship)return 75;
+  if(battle.regionIndex!=null)return 50;
+  if(battle.rivalSquad)return 25;
+  return battle.wildEncounter||battle.secretCode?15:10;
+}
 function renderBattleNextSteps(won){
   const panel=document.getElementById("battleNextSteps");
   const actions=document.getElementById("battleNextStepsActions");
@@ -8290,7 +8309,11 @@ function finishBattle(won, message) {
   if(won&&currentBattle.towerFloor){const floor=currentBattle.towerFloor;if(floor===towerBest()+1&&saveExpansion({...expansion,towerBest:floor}))message+=" Tower floor "+floor+" cleared!";else message+=" Tower record could not be saved.";}
   if(won&&currentBattle.rivalNumber){const n=currentBattle.rivalNumber;if(n===rivalCleared()+1&&saveExpansion({...expansion,rivalCleared:n}))message+=" Rival trainer "+n+"/400 defeated!"+(rivalMilestones.some(m=>m.number===n)?" Milestone reward unlocked — claim in Rival Trainer rewards.":"")+(n===400?" Rival ladder complete! Rival Champion title unlocked!":"");else message+=" Rival progress could not be saved.";}
   if(won&&currentBattle.standardNumber){const n=currentBattle.standardNumber;if(n===standardCleared()+1&&saveExpansion({...expansion,standardCleared:n}))message+=" Standard battle "+n+"/400 cleared!"+(arenaMilestones.some(m=>m[0]===n)?" Milestone reward unlocked — claim in Standard Arena.":"")+(n===400?" Ladder complete!":"");else message+=" Standard progress could not be saved.";}
-  if (won && !currentBattle.developerPractice) { missionEvent("wins"); message+=awardMastery(); }
+  if (won && !currentBattle.developerPractice) {
+    const seekerAward=battleSeekerXP(currentBattle);
+    if(missionEvent("wins",seekerAward))message+=" +"+seekerAward+" Seeker EXP.";
+    message+=awardMastery();
+  }
   renderHunterIdentity(battleResult,"resultHunterIdentity",won?"victory":"defeat");
   const paid = won && !currentBattle.developerPractice && earnCoins(coins);
   const summary=document.getElementById("battleRewardSummary");
@@ -9117,6 +9140,7 @@ function startArenaBattle(tutorial = false) {
   currentBattle = {
     tutorial,
     developerPractice,
+    wildEncounter:!!wildEncounter,
     standardNumber,
     rivalNumber,
     rivalLadder,
