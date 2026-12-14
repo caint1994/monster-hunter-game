@@ -322,6 +322,7 @@ function restoreFixture(){
  data.expansion=JSON.stringify({claims:{g:{kind:"equipment",gear:"fang",tier:2}},equipped:{[m.barcode]:"g"},eggs:{},skins:{}});
  const storage=new Map([["coins","12"],["monsterCollection","[]"]]),alerts=[];let reloads=0,writes=0;
  const c=vm.createContext({testMode:false,accountAutosave:null,restoreInput:{files:[]},fullSaveKeys:keys,bestiaryKey:"bestiary",inventoryKey:"inventory",rewardLedgerKey:"ledger",regionProgressKey:"region",bossMedalsKey:"medals",championshipKey:"championship",economyKey:"coins",missionKey:"missions",expansionKey:"expansion",families:[{id:"fire"}],rarityXP:{Common:100},itemIDs:["potion"],knownForms:new Set(),regions:[0,1,2,3],gearNames:{fang:"Power Fang"},expeditionRoutes:[{}],confirm:()=>true,alert:x=>alerts.push(x),location:{reload(){reloads++;}},gameStorage:{getItem:k=>storage.get(k)??null,setItem(k,v){writes++;storage.set(k,v);},removeItem:k=>storage.delete(k)}});
+ vm.runInContext(source.slice(source.indexOf("const coreMoves="),source.indexOf("function useCoreMove(")),c);
  const start=source.indexOf('restoreInput.addEventListener("change", async () => {'),end=source.indexOf("\n});",start);
  assert.ok(start>=0&&end>start);
  const restore=vm.runInContext("("+source.slice(start+'restoreInput.addEventListener("change", '.length,end+2)+")",c);
@@ -655,4 +656,73 @@ test("enemy tactical effects target the correct side, never revive and respect h
  assert.equal(b.playerSignal,8);assert.equal(b.enemySignal,60);
  assert.match(c.applyTacticalMoveEffect(b,"drain",10,"enemy"),/8 Signal/);assert.equal(b.playerSignal,0);
  b.playerHP=0;b.playerSignal=20;assert.equal(c.applyTacticalMoveEffect(b,"drain",10,"enemy"),"");assert.equal(b.playerSignal,20);
+});
+
+test("three saved move presets are independent, ownership-checked and atomic",()=>{
+ const m={barcode:"5901234123457",level:100},other={barcode:"5012340000133",level:100},low={barcode:"low",level:1};
+ const a=["physical","slam","energy","breaker"],b=["physical","dash","rush","crash"],d=["physical","wave","spark","burst"];
+ const initial={moves:{[m.barcode]:a},equipped:{[m.barcode]:"gear1",[other.barcode]:"gear2"},claims:{},eggs:{},skins:{}};
+ let busy=false,fail=false;
+ const c=vm.createContext({expansion:initial,collection:[m,other,low],expansionWritable:true,monsterBusy:()=>busy,saveExpansion:next=>{if(fail)return false;c.expansion=next;return true;}});
+ vm.runInContext(source.slice(source.indexOf("const coreMoves="),source.indexOf("function useCoreMove("))+"\n"+fn("readMovePresets","function battleKitPanel"),c);
+ const plain=x=>JSON.parse(JSON.stringify(x));
+ assert.deepEqual(plain(c.readMovePresets(m)),[null,null,null]);
+ assert.equal(c.changeMovePreset(m,0,"save",b),true);
+ assert.equal(c.changeMovePreset(m,1,"save",d),true);
+ assert.equal(c.changeMovePreset(m,2,"save",a),true);
+ assert.deepEqual(plain(c.equippedMoves(m)),a);
+ assert.equal(c.changeMovePreset(m,0,"apply"),true);
+ assert.deepEqual(plain(c.equippedMoves(m)),b);
+ assert.deepEqual(plain(c.expansion.equipped),initial.equipped);
+ assert.equal(c.changeMovePreset(other,0,"save",d),true);
+ assert.deepEqual(plain(c.readMovePresets(other)),[d,null,null]);
+ const copy=c.readMovePresets(m);copy[1][0]="invalid";
+ assert.deepEqual(plain(c.readMovePresets(m)[1]),d);
+ assert.equal(c.changeMovePreset(m,0,"delete"),true);
+ assert.equal(c.changeMovePreset(m,0,"apply"),false);
+ assert.deepEqual(plain(c.equippedMoves(m)),b);
+ assert.equal(c.changeMovePreset(m,3,"save",a),false);
+ assert.equal(c.changeMovePreset(low,0,"save",b),false);
+ assert.equal(c.changeMovePreset({...m},1,"apply"),false);
+ assert.equal(c.changeMovePreset(m,1,"save",["physical","physical","energy","breaker"]),false);
+ assert.equal(c.changeMovePreset(m,1,"save",new Array(4)),false);
+ assert.equal(c.validMovePresets(m,new Array(3)),false);
+ const before=JSON.stringify(c.expansion);
+ busy=true;assert.equal(c.changeMovePreset(m,1,"apply"),false);
+ busy=false;fail=true;
+ for(const action of ["save","apply","delete"])assert.equal(c.changeMovePreset(m,1,action,a),false);
+ assert.equal(JSON.stringify(c.expansion),before);
+ fail=false;c.expansionWritable=false;
+ assert.equal(c.changeMovePreset(m,1,"apply"),false);
+ c.expansionWritable=true;
+ assert.equal(c.changeMovePreset(m,1,"delete"),true);
+ assert.equal(c.changeMovePreset(m,2,"delete"),true);
+ assert.equal(Object.hasOwn(c.expansion.movePresets,m.barcode),false);
+ assert.deepEqual(plain(c.expansion.equipped),initial.equipped);
+ assert.equal(Object.hasOwn(initial,"movePresets"),false);
+});
+test("full backups round-trip valid move presets and reject invalid ownership or move slots",async()=>{
+ const keys=["physical","slam","energy","breaker"],f=restoreFixture();
+ const progress=JSON.parse(f.data.expansion);progress.movePresets={[f.m.barcode]:[keys,null,keys]};
+ f.data.expansion=JSON.stringify(progress);await f.run();
+ assert.equal(f.reloads(),1);assert.equal(f.storage.get("expansion"),f.data.expansion);
+ for(const corrupt of [
+  x=>({[x.m.barcode]:[keys,null]}),
+  x=>({[x.m.barcode]:[["physical","physical","slam","energy"],null,null]}),
+  x=>({[x.m.barcode]:[["physical","dash","rush","crash"],null,null]}),
+  x=>({unowned:[keys,null,null]}),
+  x=>({[x.m.barcode]:[null,null,"bad"]}),
+  ()=>[]
+ ]){
+  const x=restoreFixture(),p=JSON.parse(x.data.expansion);p.movePresets=corrupt(x);x.data.expansion=JSON.stringify(p);
+  await x.run();assert.equal(x.writes(),0);assert.equal(x.reloads(),0);assert.match(x.alerts.at(-1),/Invalid move presets/);
+ }
+});
+test("donated monsters lose their saved presets without affecting other monsters",()=>{
+ const c=vm.createContext({expansion:{moves:{a:[]},movePresets:{a:[null,null,null],b:[null,null,null]},equipped:{a:"gear"},skins:{}}});
+ vm.runInContext(fn("clearDonatedAssignments","function saveExpansion"),c);
+ assert.equal(c.clearDonatedAssignments([{barcode:"a"}]),true);
+ assert.equal(Object.hasOwn(c.expansion.movePresets,"a"),false);
+ assert.equal(Object.hasOwn(c.expansion.movePresets,"b"),true);
+ assert.equal(Object.hasOwn(c.expansion.equipped,"a"),false);
 });
