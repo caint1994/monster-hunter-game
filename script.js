@@ -2703,9 +2703,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   // Discovery expansion: a single independent save holds rewards and assignments.
   const expansionKey="monsterDiscoveryExpansion";
-  const gearNames={fang:"Power Fang",armour:"Guardian Armour",core:"Vitality Core",amulet:"Healing Amulet",amplifier:"Signal Amplifier",orb:"Disruption Orb",relic:"Evolution Relic",charm:"Elemental Charm",lens:"Precision Lens",scope:"Critical Module"};
+  const gearNames={fang:"Power Fang",armour:"Guardian Armour",core:"Vitality Core",amulet:"Healing Amulet",amplifier:"Signal Amplifier",orb:"Disruption Orb",relic:"Experience Relic",charm:"Elemental Charm",lens:"Precision Lens",scope:"Critical Module"};
   const gearRarities=["Common","Uncommon","Rare","Epic","Legendary"];
-  const gearBonuses=[5,8,12,16,20];
+  const gearBonuses={fang:[4,6,9,12,15],armour:[4,6,9,12,15],core:[5,8,12,16,20],amulet:[2,4,6,8,10],amplifier:[4,6,9,12,15],orb:[3,5,7,10,12],relic:[5,8,12,16,20],charm:[5,8,12,16,20],lens:[3,5,7,10,12],scope:[2,4,6,8,10]};
+  function gearBonus(kind,tier){return gearBonuses[kind]?.[tier]??0;}
+  function gearBonusUnit(kind){return ["amplifier","orb"].includes(kind)?" Signal":["amulet","scope","lens"].includes(kind)?" percentage points":"%";}
   let expansion={claims:{},equipped:{},eggs:{},skins:{}};
   let expansionWritable=true;
   try{
@@ -2906,7 +2908,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(!saveExpansion({...expansion,claims:{...expansion.claims,[code]:{...gear,tier:gear.tier+1}}})){
       try{gameStorage.setItem(inventoryKey,JSON.stringify({...inventory,crystal:before}));inventory.crystal=before;alert("Upgrade failed. Crystals refunded.");}
       catch(e){inventoryWritable=false;alert("Upgrade interrupted. Crystal refund could not be saved. Keep your backup.");}
-    }else{rewardCelebration("EQUIPMENT UPGRADED!",gearRarities[gear.tier+1]+" "+gearNames[gear.gear],gear.tier+1,"⚒️",gearBonuses[gear.tier]+"% → "+gearBonuses[gear.tier+1]+"% bonus");}
+    }else{rewardCelebration("EQUIPMENT UPGRADED!",gearRarities[gear.tier+1]+" "+gearNames[gear.gear],gear.tier+1,"⚒️",gearBonus(gear.gear,gear.tier)+gearBonusUnit(gear.gear)+" → "+gearBonus(gear.gear,gear.tier+1)+gearBonusUnit(gear.gear)+" bonus");}
     renderInventory();
   }
   function geneBonus(monster,name){
@@ -2919,7 +2921,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   function gearFor(monster,kind){
     const code=expansion.equipped[monster.barcode];
     const gear=expansion.claims[code];
-    return gear&&gear.kind==="equipment"&&gear.gear===kind?gearBonuses[gear.tier]/100:0;
+    return gear&&gear.kind==="equipment"&&gear.gear===kind?gearBonus(kind,gear.tier)/100:0;
   }
   const gearEffects={
     fang:"Attack",armour:"Defence",core:"Maximum HP",amulet:"Team Heal bonus",
@@ -2929,7 +2931,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   function gearText(code){
     const item=expansion.claims[code];
     if(!code||item?.kind!=="equipment")return "No held item";
-    const amount=gearBonuses[item.tier],unit=["amplifier","orb","scope","lens"].includes(item.gear)?"":"%";
+    const amount=gearBonus(item.gear,item.tier),unit=gearBonusUnit(item.gear);
     return gearNames[item.gear]+" · "+gearEffects[item.gear]+" +"+amount+unit;
   }
   function gearLocked(code){
@@ -3000,7 +3002,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     function draw(){
       feedback.textContent="";
       const item=expansion.claims[gear.value];
-      const bonus=id=>item?.gear===id?gearBonuses[item.tier]:0;
+      const bonus=id=>item?.gear===id?gearBonus(id,item.tier):0;
       gearNote.textContent=gearList.length?gearText(gear.value):"Scan barcodes to discover equipment.";
       slots.forEach(([el,info],i)=>{
         const key=draft[i],move=coreMoves[key];
@@ -3038,7 +3040,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const title=document.createElement("h2");
     title.textContent=reward.kind==="skin"?"🎨 "+["Aurora","Solar","Phantom"][reward.variant]+" "+ordinaryFamilies.find(f=>f.id===reward.family).element+" skin":reward.kind==="fragment"?"🏺 "+["FIRE","WATER","EARTH","ELECTRIC"][reward.element]+" RELIC FRAGMENT":reward.kind==="key"?"🗝️ ANCIENT "+["FIRE","WATER","EARTH","ELECTRIC"][reward.element]+" KEY":reward.kind==="secret"?"🗝️ HIDDEN BOSS SIGNAL":reward.kind==="egg"?"🥚 MYSTERY EGG":reward.kind==="essence"?"✨ MYTHICAL "+mythicalFamilies.find(f=>f.id===reward.family).element.toUpperCase()+" ESSENCE":"⚔️ "+gearRarities[reward.tier].toUpperCase()+" "+gearNames[reward.gear].toUpperCase();
     const description=document.createElement("p");
-    description.textContent=reward.kind==="skin"?"Unlock an alternate appearance for a matching Scanborn family. Equip in Inventory.":reward.kind==="fragment"?"Collect 20 matching fragments and an ancient key to unlock Legendary equipment.":reward.kind==="key"?"Use with 20 matching relic fragments in Inventory.":reward.kind==="secret"?"Claim this signal to unlock a repeatable hidden boss challenge in Inventory.":reward.kind==="egg"?"Claim this egg and discover 25 additional unique barcodes to hatch it.":reward.kind==="essence"?"Collect 50 matching fragments to awaken a mythical creature in Inventory.":"Equipment bonus: "+gearBonuses[reward.tier]+"%. Equip from Inventory.";
+    description.textContent=reward.kind==="skin"?"Unlock an alternate appearance for a matching Scanborn family. Equip in Inventory.":reward.kind==="fragment"?"Collect 20 matching fragments and an ancient key to unlock Legendary equipment.":reward.kind==="key"?"Use with 20 matching relic fragments in Inventory.":reward.kind==="secret"?"Claim this signal to unlock a repeatable hidden boss challenge in Inventory.":reward.kind==="egg"?"Claim this egg and discover 25 additional unique barcodes to hatch it.":reward.kind==="essence"?"Collect 50 matching fragments to awaken a mythical creature in Inventory.":"Equipment bonus: "+gearBonus(reward.gear,reward.tier)+gearBonusUnit(reward.gear)+". Equip from Inventory.";
     const claim=document.createElement("button");claim.textContent="CLAIM DISCOVERY";
     claim.onclick=()=>{
       if(!inventoryWritable||barcodeClaimed(code))return;
@@ -3138,7 +3140,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         claims["RELIC-"+keys[0][0]]={kind:"equipment",gear:["fang","armour","amulet","orb"][index],tier:4};
         if(!saveExpansion({...expansion,claims})){alert("Unable to save relic.");return;}
         renderExpansionInventory();
-        rewardCelebration("ANCIENT RELIC ASSEMBLED!","Legendary "+gearNames[["fang","armour","amulet","orb"][index]],4,"🏺","+20% equipment bonus");
+        rewardCelebration("ANCIENT RELIC ASSEMBLED!","Legendary "+gearNames[["fang","armour","amulet","orb"][index]],4,"🏺","+"+gearBonus(["fang","armour","amulet","orb"][index],4)+gearBonusUnit(["fang","armour","amulet","orb"][index])+" equipment bonus");
       };
       card.append(label,assemble);root.append(card);
     });
