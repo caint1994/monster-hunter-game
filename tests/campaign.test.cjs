@@ -121,7 +121,7 @@ test("region health uses final species and Tower recovery leaves defeated allies
     const b=engine.campaignSetup(team(50),{mode:"region",number},seed);
     for(const m of b.rivalSquad.slice(0,3)){
       const base=Math.ceil(m.monster.stats.hp*(engine.profile(m.monster).role==="tank"?1.15:engine.profile(m.monster).role==="attacker"?.95:1));
-      assert.equal(m.hp,Math.ceil(base*.82*(1+(number-1)*.045)));
+      assert.equal(m.hp,Math.ceil(base*.82*(1+(number-1)*.045)*(number===1?.93:1)));
     }
   }
 });
@@ -200,4 +200,31 @@ test("Phase 10E paired campaign screen preserves Standard outcomes and limits ov
   assert.ok(Math.abs(g.wins-r.wins)/g.n<=.03,mode+" sampled win rate drift exceeds 3 percentage points");
   assert.ok(Math.abs(g.turns-r.turns)/g.n<=1,mode+" sampled mean duration drift exceeds one turn");
  }
+});
+
+
+test("First regional gauntlet gradually offsets high-level AI without changing later regions or bosses",()=>{
+ for(const level of [10,25,35,50,100])for(const number of [1,2,3,4]){
+  const b=engine.campaignSetup(team(level),{mode:"region",number},81);
+  const relief=number===1?1-.07*Math.min(1,Math.max(0,(level-25)/25)):1;
+  for(const member of b.rivalSquad.slice(0,3)){
+   const role=engine.profile(member.monster).role;
+   const base=Math.ceil(member.monster.stats.hp*(role==="tank"?1.15:role==="attacker"?.95:1));
+   assert.equal(member.hp,Math.ceil(base*.82*(1+(number-1)*.045)*relief));
+   assert.equal(member.hp,member.maxHP);
+  }
+  const boss=b.rivalSquad[3],role=engine.profile(boss.monster).role;
+  const base=Math.ceil(boss.monster.stats.hp*(role==="tank"?1.15:role==="attacker"?.95:1));
+  assert.equal(boss.maxHP,Math.ceil(base*(1.07+(number-1)*.035)));
+  assert.equal(boss.monster.level,Math.max(25,level));
+ }
+});
+
+test("Level-50 first region beginner panel stays within the original Phase 9H encounter limit",()=>{
+ const stage=stages.find(s=>s.mode==="region"&&s.number===1&&s.level===50);
+ assert.ok(stage);
+ const result=measure(stage,"beginner",panel(2));
+ assert.equal(result.trials,96);
+ // Historical reference: 42/96; the unchanged full gate allows at most a 15-point drop.
+ assert.ok(100*(42-result.wins)/96<=15,"First region beginner wins: "+result.wins+"/96");
 });

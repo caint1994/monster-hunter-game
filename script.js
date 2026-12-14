@@ -8862,9 +8862,13 @@ function startArenaBattle(tutorial = false) {
     updateMonsterForm(rivalSquad[2].monster);
     // Four small increments of difficulty; no impact on normal battles.
     const scale = 1 + regionIndex * 0.045;
+    // The first region is the introduction to gauntlets. Offset the stronger
+    // high-level AI gradually after its recommended level 25, capped at 7%.
+    // Preserve the regional boss, attacks, levels and later regions.
+    const openingRelief=regionIndex===0?1-.07*Math.min(1,Math.max(0,(selectedBattleMonster.level-25)/25)):1;
     rivalSquad.forEach(member => {
       member.monster.attack = Math.ceil(member.monster.attack * scale);
-      member.maxHP = Math.ceil(getMaxHP(member.monster)*.82*scale);
+      member.maxHP = Math.ceil(getMaxHP(member.monster)*.82*scale*openingRelief);
       member.hp = member.maxHP;
     });
   }
