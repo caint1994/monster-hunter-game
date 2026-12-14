@@ -55,6 +55,63 @@ test("equipment bonuses match equipped type and tier only",()=>{
  }
  delete ctx.expansion.equipped[m.barcode];assert.equal(ctx.gearFor(m,"fang"),0);
 });
+test("tactical equipment uses correct accuracy and critical-hit thresholds at every tier",()=>{
+ const m={barcode:"tactical-test"},other={barcode:"unequipped"},expansion={claims:{item:{kind:"equipment",gear:"lens",tier:0}},equipped:{[m.barcode]:"item"}};
+ let blind=false;
+ const c=vm.createContext({expansion,combatCondition:monster=>blind&&monster===m?{kind:"blindness"}:null});
+ const start=source.indexOf("const coreMoves="),end=source.indexOf("function useCoreMove(",start);
+ assert.ok(start>=0&&end>start);
+ vm.runInContext([gearRules,fn("gearFor","const gearEffects"),source.slice(start,end),"this.moves=coreMoves;"].join("\n"),c);
+ for(const [kind,values] of [["lens",[3,5,7,10,12]],["scope",[2,4,6,8,10]]]){
+  expansion.claims.item.gear=kind;
+  for(let tier=0;tier<5;tier++){
+   expansion.claims.item.tier=tier;
+   for(const [key,move] of Object.entries(c.moves)){
+    for(const isBlind of [false,true]){
+     blind=isBlind;
+     assert.equal(c.moveAccuracy(key,m),Math.min(100,move.accuracy+(kind==="lens"?values[tier]:0)-(blind?20:0)));
+     assert.equal(c.moveAccuracy(key,other),move.accuracy);
+     assert.equal(c.moveCrit(key,m),Math.min(100,move.crit+(kind==="scope"?values[tier]:0)));
+     assert.equal(c.moveCrit(key,other),move.crit);
+    }
+   }
+  }
+ }
+ blind=false;expansion.claims.item={kind:"equipment",gear:"lens",tier:4};
+ assert.equal(c.rollCoreHit("slam",100,()=>.91,m).damage,100);
+ assert.equal(c.rollCoreHit("slam",100,()=>.92,m).damage,0);
+ expansion.claims.item={kind:"equipment",gear:"scope",tier:4};
+ assert.equal(c.rollCoreHit("physical",100,()=>.149,m).damage,150);
+ assert.equal(c.rollCoreHit("physical",100,()=>.151,m).damage,100);
+});
+test("tactical squad equipment respects role, living allies, Signal caps and action cost",()=>{
+ const m={barcode:"role-gear"},expansion={claims:{item:{kind:"equipment",gear:"amulet",tier:0}},equipped:{[m.barcode]:"item"}};
+ const p=source.indexOf('const roleMoveButton=document.getElementById("roleMoveButton");'),q=source.indexOf("const collectionRoleFilter=",p);
+ assert.ok(p>=0&&q>p);
+ let click,role,damage,ended;
+ const c=vm.createContext({expansion,document:{getElementById:()=>({addEventListener:(e,fn)=>click=fn})},battleFinished:false,getRole:()=>role,jamSpecial:()=>"",storeActiveSquadState:()=>{},playerConditionAllowsAction:()=>true,powerStrikeDamage:()=>29,getMoveDamage:()=>17,applyPlayerAttack:d=>damage=d,playerIsDefending:false,gainSignal:()=>{},battleEffect:()=>{},endPlayerTurn:()=>ended++,updateBattleHealth:()=>{},renderSquadRoster:()=>{},battleLog:{}});
+ vm.runInContext([gearRules,fn("gearFor","const gearEffects"),source.slice(p,q)].join("\n"),c);
+ for(const [kind,expectedRole,values] of [["amulet","support",[2,4,6,8,10]],["orb","disruptor",[3,5,7,10,12]]]){
+  expansion.claims.item.gear=kind;role=expectedRole;
+  for(let tier=0;tier<5;tier++){
+   expansion.claims.item.tier=tier;
+   for(const signal of [0,39,40,100])for(const enemySignal of [10,100]){
+    ended=damage=0;
+    const squad=[{hp:50,maxHP:100},{hp:95,maxHP:100},{hp:0,maxHP:100}];
+    const b=c.currentBattle={player:m,enemy:{},playerHP:50,enemyHP:100,playerSignal:signal,enemySignal,squad,activeSquadIndex:0};
+    click();
+    if(signal<40){assert.equal(b.playerSignal,signal);assert.equal(damage+ended,0);assert.deepEqual(squad.map(x=>x.hp),[50,95,0]);continue;}
+    assert.equal(b.playerSignal,signal-40);
+    if(kind==="amulet"){assert.deepEqual(squad.map(x=>x.hp),[50+Math.ceil(100*(.15+values[tier]/100)),100,0]);assert.equal(b.playerHP,squad[0].hp);assert.equal(ended,1);assert.equal(b.enemySignal,enemySignal);}
+    else{assert.equal(b.enemySignal,Math.max(0,enemySignal-35-values[tier]));assert.equal(damage,17);assert.deepEqual(squad.map(x=>x.hp),[50,95,0]);}
+   }
+  }
+ }
+ role="support";expansion.claims.item={kind:"equipment",gear:"orb",tier:4};ended=0;
+ const squad=[{hp:50,maxHP:100},{hp:100,maxHP:100},{hp:0,maxHP:100}];
+ c.currentBattle={player:m,enemy:{},playerHP:50,enemyHP:100,playerSignal:40,enemySignal:100,squad,activeSquadIndex:0};click();
+ assert.equal(squad[0].hp,65);assert.equal(c.currentBattle.enemySignal,100);
+});
 test("Experience Relic boosts earned XP at all five tiers and preserves level caps and failed saves",()=>{
  const expansion={claims:{item:{kind:"equipment",gear:"relic",tier:0}},equipped:{}};
  let saved=true,finishes=0;
