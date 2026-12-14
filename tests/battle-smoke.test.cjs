@@ -2878,3 +2878,65 @@ test("Arena reward navigation focuses first claim and falls back when none are r
   assert.equal(scrolled,2);
   assert.equal(focused,1);
 });
+
+test("Phase 10D team strategy integrates recommendations, formation, opening Signal and tactical switching without changing saves",async()=>{
+  const saved=[["fire","Lead",15,"Adaptable"],["water","Wall",9,"Energetic"],["nature","Medic",9,"Adaptable"]].map(([familyId,nickname,level,geneticTrait],i)=>
+    ({...monster,familyId,nickname,level,geneticTrait,barcode:"1234567890"+String(i).padStart(3,"0")}));
+  const wall=saved[1].barcode;
+  const expansion={claims:{amp:{kind:"equipment",gear:"amplifier",tier:4}},equipped:{[wall]:"amp"},eggs:{},skins:{},
+    moves:{[wall]:["spark","physical","energy","breaker"]},movePresets:{[wall]:[["spark","physical","energy","breaker"],null,null]}};
+  const app=createGame(JSON.stringify(saved),"",()=>.6,null,null,null,null,null,null,{expansion});
+  app.browserWindow.showSection("battleSection");
+  await app.el("arenaModeButton").click();
+  const collectionBefore=app.storage.get("monsterCollection"),expansionBefore=app.storage.get("monsterDiscoveryExpansion");
+  const flatten=node=>[node,...node.children.flatMap(flatten)];
+  const guide=()=>flatten(app.el("squadComparisonList")).find(node=>node.id==="details"&&node.children.some(child=>child.textContent==="Team combinations & tactical abilities"));
+  await app.el("quickSquadCounter").click();
+  assert.match(app.el("quickSquadStatus").textContent,/Counters for \d+\/1/);
+  await app.el("quickSquadBalanced").click();
+  assert.match(app.el("quickSquadStatus").textContent,/3 battle roles/);
+  assert.match(app.el("squadBonus").textContent,/ELEMENTAL BALANCE \+ ROLE BALANCE: \+7% HP total/);
+  assert.ok(guide(),"Team tactics must appear in the actual squad UI");
+  const lines=guide().children.map(node=>node.textContent);
+  assert.ok(lines.some(line=>line.startsWith("Defensive core —")&&line.includes("Wall")&&line.includes("Medic")));
+  assert.ok(lines.some(line=>line.startsWith("Sustained offence —")&&line.includes("Lead")&&line.includes("Medic")));
+  const entry={};
+  let name;
+  for(const line of lines){
+    const slot=line.match(/^Slot \d+ · (.+) · (?:Tank|Attacker|Support|Disruptor)$/);
+    if(slot)name=slot[1];
+    const amount=line.match(/^Opening Signal: (\d+)/);
+    if(amount&&name)entry[name]=Number(amount[1]);
+  }
+  assert.deepEqual(Object.keys(entry).sort(),["Lead","Medic","Wall"]);
+  assert.equal(entry.Wall,45,"The guide includes the held amplifier and Focused genetic bonus");
+  assert.equal(entry.Lead,20);assert.equal(entry.Medic,20);
+  const coverage=flatten(app.el("squadComparisonList")).find(node=>node.id==="details"&&node.children.some(child=>child.textContent==="Equipped move coverage & switch options"));
+  assert.ok(coverage);
+  assert.equal(coverage.children.filter(child=>child.textContent.includes("Attack counter —")).length,13);
+  await app.el("quickSquadClear").click();assert.equal(guide(),undefined);
+  await app.el("quickSquadBalanced").click();assert.ok(guide());
+  const lead=guide().children.find(node=>node.textContent.startsWith("Slot 1 · ")).textContent.split(" · ")[1];
+  assert.equal(app.storage.get("monsterCollection"),collectionBefore);
+  assert.equal(app.storage.get("monsterDiscoveryExpansion"),expansionBefore);
+  await app.el("startBattleButton").click();
+  assert.equal(app.el("playerSignalText").textContent,entry[lead]+" / 100");
+  assert.equal(app.el("squadRoster").children.length,3);
+  const firstHP=Number(app.el("playerHealthText").textContent.split(" / ")[0]);
+  await app.el("squadSwitchButton").click();
+  const choices=app.el("squadSwitchPanel").children.filter(node=>node.textContent.startsWith("SWITCH TO "));
+  assert.equal(choices.length,2);
+  for(const choice of choices){
+    const teammate=Object.keys(entry).find(n=>choice.textContent.startsWith("SWITCH TO "+n.toUpperCase()+" · "));
+    assert.ok(teammate);
+    assert.match(choice.textContent,new RegExp("Signal "+entry[teammate]+"(?: ·|\\n)"));
+    assert.match(choice.textContent,/Available moves:/);
+  }
+  const incoming=choices.find(choice=>choice.textContent.startsWith("SWITCH TO WALL"))||choices[0];
+  await incoming.click();
+  assert.equal(app.el("battleTurnText").textContent,"TURN 2");
+  assert.ok(app.el("squadRoster").children[0].children[1].textContent.includes(firstHP+"/"));
+  assert.equal(app.el("squadSwitchPanel").hidden,true);
+  assert.equal(app.storage.get("monsterCollection"),collectionBefore);
+  assert.equal(app.storage.get("monsterDiscoveryExpansion"),expansionBefore);
+});
