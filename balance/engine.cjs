@@ -117,6 +117,7 @@ function simulate(mode){
     if(experiment?.advanced)b.secretCode="SIMULATION";
     let specialtySelections=0,lastSpecialtySelection=-3;
     if(mode==="charged")b.playerSignal=b.enemySignal=35;
+    if(experiment?.startingSignal!=null)b.playerSignal=b.enemySignal=experiment.startingSignal;
     entryPassive(b,"player");entryPassive(b,"enemy");
     let conditions=0,first,abilities=0;
     b.conditions=new Map();
@@ -151,12 +152,13 @@ function simulate(mode){
     }
   }
   // Paired comparisons change only the tested player move. Restore even on failure.
-  function specialtyFight(player,enemy,initialSeed,key,variant=true,advanced=true){
+  function specialtyFight(player,enemy,initialSeed,key,variant=true,advanced=true,startingSignal=null){
+    if(startingSignal!==null&&(!Number.isInteger(startingSignal)||startingSignal<0||startingSignal>100))throw Error("Invalid starting Signal");
     const specialties=speciesSpecialties(player);
     if(!specialties.some(m=>m.key===key)||player.level<coreMoves[key].level)throw Error("Unavailable specialty");
     const resolve=moveDefinition;
     if(!variant)moveDefinition=(monster,slot)=>monster===player&&slot===key?coreMoves[key]:resolve(monster,slot);
-    try{return fight(player,enemy,initialSeed,{key,advanced});}
+    try{return fight(player,enemy,initialSeed,{key,advanced,startingSignal});}
     finally{moveDefinition=resolve;}
   }
   const specialties=m=>speciesSpecialties(m).map(s=>({key:s.key,...moveDefinition(m,s.key),original:{...coreMoves[s.key]}}));
