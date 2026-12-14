@@ -7963,6 +7963,10 @@ function enemyAttack(previousAction = "") {
   const effect=moveConditions[enemy.familyId];
   const effectAvailable=effect==="life drain"?currentBattle.enemyHP<currentBattle.enemyMaxHP*.85:!combatCondition(player);
   const effectValue=effectAvailable&&effect?currentBattle.playerMaxHP*.025:0;
+  // Boss signatures, Firewall clearing and reliable finishing hits take precedence.
+  const specialtyChoice=advancedAI&&!commitAttack&&!bossMember?.boss?
+    selectEnemySpecialty(currentBattle,playerIsDefending,shieldCapsuleActive,normalDamage,elementalDamage,effectValue):null;
+  let usedSpecialty=null;
   if(clearFirewall||(advancedAI&&normalLethal&&!bossAwakened)){
     damage=normalDamage;
     enemyCore="physical";
@@ -7980,6 +7984,16 @@ function enemyAttack(previousAction = "") {
     specialMotion = true;
     action = "👑 " + bossMember.bossTitle + " uses " + bossMember.bossMove + " for ";
     bossMember.awakened = false;
+  } else if (specialtyChoice) {
+    usedSpecialty=specialtyChoice.move;
+    enemyCore=specialtyChoice.key;
+    currentBattle.enemySignal-=usedSpecialty.cost||0;
+    currentBattle.lastEnemySpecialtyTurn=currentBattle.turn;
+    damage=specialtyChoice.damage;
+    breakingGuard=!!usedSpecialty.pierce;
+    secondaryMove=!!usedSpecialty.effect;
+    specialMotion=!!(usedSpecialty.energy||usedSpecialty.pierce);
+    action=enemy.name+" uses "+usedSpecialty.name+" for ";
   } else if (canBreakGuard) {
     // Repeated guarding is not a guaranteed win: charged rivals
     // can spend Signal on a move that pierces much of that protection.
@@ -8024,11 +8038,12 @@ function enemyAttack(previousAction = "") {
     const hit=rollCoreHit(enemyCore,damage,Math.random,enemy);
     if(!hit.damage){
       battleLog.textContent="TURN "+currentBattle.turn+": "+previousAction+" "+enemy.name+
-        " missed with "+(breakingGuard?"RIFT BREAKER":speciesMove(enemy,true))+"!";
+        " missed with "+(usedSpecialty?usedSpecialty.name:breakingGuard?"RIFT BREAKER":speciesMove(enemy,true))+"!";
       updateBattleSignals();
       return;
     }
     if(enemyCore==="physical")gainSignal("enemy",25);
+    else if(usedSpecialty?.gain)gainSignal("enemy",usedSpecialty.gain);
     criticalHit=hit.critical;
     if(hit.critical)action="Critical hit! "+action;
     damage=hit.damage;
@@ -8061,7 +8076,7 @@ function enemyAttack(previousAction = "") {
     damage = Math.max(1, Math.ceil(damage * factor));
     const shieldText = shieldCapsuleActive
       ? "Shield Capsule absorbed the impact"
-      : breakingGuard ? "Rift Breaker pierced your guard" : "Guard reduced the impact";
+      : breakingGuard ? (usedSpecialty?.name||"Rift Breaker")+" pierced your guard" : "Guard reduced the impact";
     playerIsDefending = false;
     shieldCapsuleActive = false;
     action += "("+shieldText+") ";
@@ -8071,12 +8086,13 @@ function enemyAttack(previousAction = "") {
   if(actual>0)chargeOverload(currentBattle,8+(guarded?12:0));
   action+=actual+" damage!"+survival.note;
   currentBattle.playerHP = Math.max(0, currentBattle.playerHP - actual);
-  const enemyMove=enemyCore==="breaker"?"Rift Breaker":enemyCore?speciesMove(enemy,secondaryMove):
+  const enemyMove=usedSpecialty?coreMoves[enemyCore].name:enemyCore==="breaker"?"Rift Breaker":enemyCore?speciesMove(enemy,secondaryMove):
     jamHit?"Signal Jam":specialMotion?bossMember?.bossMove:"Power Strike";
   battleEffect("player", actual, "hit", secondaryMove || specialMotion,enemyMove,criticalHit,
     Boolean(!breakingGuard && (enemyCore || specialMotion) && globalThis.window?.scanbornReactions &&
       elementMultiplier(enemy,player,secondaryMove||specialMotion,currentBattle)>1));
   if(secondaryMove)action+=inflictMoveCondition("enemy",actual);
+  if(usedSpecialty?.tactical){const note=applyTacticalMoveEffect(currentBattle,usedSpecialty.tactical,actual,"enemy");if(note)action+=" "+note;}
   updateBattleHealth();
   battleLog.textContent = "TURN " + currentBattle.turn + ": " +
     previousAction + " " + action;
@@ -8744,33 +8760,93 @@ function tacticalMoveDescription(effect){
   if(effect==="drain")return "Removes up to 12 Signal from the surviving opponent on hit";
   return "";
 }
-function applyTacticalMoveEffect(b,effect,dealt){
-  if(!(dealt>0)||!b.player||b.playerHP<=0)return "";
+// Active HP is authoritative; reserve entries may contain stale active HP.
+function tacticalHealTarget(b,side){
+  const monster=b[side],hp=b[side+"HP"],maxHP=b[side+"MaxHP"];
+  const roster=side==="enemy"?b.rivalSquad:b.squad;
+  const index=side==="enemy"?b.activeRivalIndex:b.activeSquadIndex;
+  const active={monster,hp,maxHP,active:true};
+  return [active,...(roster||[]).filter((member,i)=>i!==index&&member.monster!==monster)]
+    .filter(member=>member.hp>0&&member.hp<member.maxHP)
+    .sort((a,d)=>a.hp/a.maxHP-d.hp/d.maxHP)[0];
+}
+function applyTacticalMoveEffect(b,effect,dealt,side="player"){
+  const other=side==="enemy"?"player":"enemy",monster=b[side];
+  if(!(dealt>0)||!monster||b[side+"HP"]<=0)return "";
   if(["speed","attack","defence"].includes(effect)){
     b.tacticalBoosted??=new Set();
-    if(b.tacticalBoosted.has(b.player))return "Tactical boost already used by this Scanborn.";
-    if(!shiftStage(b.player,effect,1))return "Stat stage limit reached.";
-    b.tacticalBoosted.add(b.player);
-    return b.player.name+"'s "+effect+" rose!";
+    if(b.tacticalBoosted.has(monster))return "Tactical boost already used by this Scanborn.";
+    if(!shiftStage(monster,effect,1))return "Stat stage limit reached.";
+    b.tacticalBoosted.add(monster);
+    return monster.name+"'s "+effect+" rose!";
   }
   if(effect==="drain"){
-    if(b.enemyHP<=0)return "";
-    const removed=Math.min(12,Math.max(0,b.enemySignal));
-    b.enemySignal-=removed;
+    if(b[other+"HP"]<=0)return "";
+    const removed=Math.min(12,Math.max(0,b[other+"Signal"]));
+    b[other+"Signal"]-=removed;
     return "Opponent lost "+removed+" Signal.";
   }
   if(effect==="mend"){
-    const active={monster:b.player,hp:b.playerHP,maxHP:b.playerMaxHP,active:true};
-    const candidates=[active,...(b.squad||[]).filter((member,i)=>i!==b.activeSquadIndex&&member.monster!==b.player)];
-    const target=candidates.filter(member=>member.hp>0&&member.hp<member.maxHP)
-      .sort((a,d)=>a.hp/a.maxHP-d.hp/d.maxHP)[0];
+    const target=tacticalHealTarget(b,side);
     if(!target)return "All living allies have full HP.";
     const restored=Math.min(target.maxHP-target.hp,Math.ceil(target.maxHP*.08));
-    if(target.active){b.playerHP+=restored;battleEffect("player",restored,"heal");}
+    if(target.active){b[side+"HP"]+=restored;battleEffect(side,restored,"heal");}
     else target.hp+=restored;
     return target.monster.name+" restored "+restored+" HP.";
   }
   return "";
+}
+// Score only available specialties with the same capped damage, hit odds and Signal costs
+// used in battle. This does not consume RNG or mutate the battle while previewing choices.
+function selectEnemySpecialty(b,guarded,shield,normalDamage,elementalDamage,conditionValue=0){
+  if(!b||b.tutorial||b.overload?.firewall||b.turn<2||b.turn-(b.lastEnemySpecialtyTurn??-3)<3||
+     !(b.developerPractice||b.rivalSquad||b.towerFloor||b.championship||b.regionIndex!=null||b.secretCode)||
+     b.rivalSquad?.[b.activeRivalIndex]?.boss)return null;
+  const enemy=b.enemy,player=b.player;
+  if(!enemy||!player||b.enemyHP<=0||b.playerHP<=0||combatCondition(enemy)?.kind==="signal jam")return null;
+  const projected=(raw,pierce=false)=>enemyProjectedDamage(raw,b.playerMaxHP,guarded,shield,pierce);
+  if(projected(normalDamage)>=b.playerHP||(!guarded&&b.enemySignal>=35&&projected(elementalDamage)>=b.playerHP))return null;
+  const signalValue=Math.max(.08,b.playerMaxHP*.001);
+  function evaluate(key,move,raw,gain,utility=0){
+    const hit=Math.max(0,moveAccuracy(key,enemy))/100,crit=moveCrit(key,enemy)/100;
+    const average=hit*((1-crit)*Math.min(b.playerHP,projected(raw,!!move.pierce))+
+      crit*Math.min(b.playerHP,projected(Math.round(raw*1.5),!!move.pierce)));
+    const received=Math.min(gain||0,Math.max(0,100-b.enemySignal+(move.cost||0)));
+    return average+hit*(received*signalValue+utility)-(move.cost||0)*signalValue;
+  }
+  let baseline=evaluate("physical",coreMoves.physical,normalDamage,25);
+  if(!guarded&&b.enemySignal>=35)baseline=Math.max(baseline,evaluate("energy",coreMoves.energy,elementalDamage,0,conditionValue));
+  if(guarded&&b.enemySignal>=55){
+    const breaker=getMoveDamage(enemy,player,coreMoves.breaker.power,false,true);
+    baseline=Math.max(baseline,evaluate("breaker",coreMoves.breaker,breaker,0));
+  }
+  let best=null;
+  for(const specialty of speciesSpecialties(enemy)){
+    const key=specialty.key,move=moveDefinition(enemy,key);
+    if(enemy.level<move.level||b.enemySignal<(move.cost||0)||(guarded&&!move.pierce))continue;
+    let utility=move.effect?conditionValue:0;
+    if(move.tactical){
+      const effect=move.tactical;
+      if(["attack","defence","speed"].includes(effect)){
+        if(b.tacticalBoosted?.has(enemy)||(b.stages?.get(enemy)?.[effect]||0)>=3)continue;
+        if(effect==="speed"&&battleSpeed(enemy)>=battleSpeed(player))continue;
+        utility+=b.enemyMaxHP*(effect==="speed"?.065:.08);
+      }else if(effect==="mend"){
+        const target=tacticalHealTarget(b,"enemy");
+        if(!target)continue;
+        utility+=Math.min(target.maxHP-target.hp,Math.ceil(target.maxHP*.08));
+      }else if(effect==="drain"){
+        if(b.playerSignal<12)continue;
+        utility+=12*signalValue+([35,40,55].some(cost=>b.playerSignal>=cost&&b.playerSignal-12<cost)?b.playerMaxHP*.035:0);
+      }
+    }
+    const raw=move.pierce?getMoveDamage(enemy,player,move.power,false,true):
+      (move.energy?elementalDamage:normalDamage)*move.power;
+    const damage=Math.max(1,Math.round(raw));
+    const score=evaluate(key,move,damage,move.gain,utility);
+    if(score>=baseline*1.03&&(!best||score>best.score))best={key,move,damage,score};
+  }
+  return best;
 }
 function moveDefinition(monster,key){
   const base=coreMoves[key];
