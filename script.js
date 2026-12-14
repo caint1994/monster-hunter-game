@@ -8920,9 +8920,10 @@ function startArenaBattle(tutorial = false) {
       boss:true, bossTitle:"GRAND CHAMPION", bossMove:"CHAMPION NOVA", awakened:false});
   }
   if(towerFloor){
-    // Preserve the rising Tower curve and floor-100 cap. A small Tower-only
-    // adjustment offsets the reduction in enemy switching, verified on paired battles.
-    const scale=(1+Math.min(towerFloor,100)*.0055)*1.02;
+    // Introduce the switching compensation gradually over the first 25 floors.
+    // Floor 1 retains its original HP scale; floors 25+ retain the 2% adjustment.
+    const openingRamp=Math.min(1,Math.max(0,(towerFloor-1)/24));
+    const scale=(1+Math.min(towerFloor,100)*.0055)*(1+(1.02-1)*openingRamp);
     rivalSquad.forEach((member,index)=>{
       const guardian=towerFloor%5===0&&index===2;
       member.hp=member.maxHP=Math.ceil(member.maxHP*scale*(guardian?1.15:1));
