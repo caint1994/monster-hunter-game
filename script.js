@@ -3052,13 +3052,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         draw();
       };
     }
-    const specialty=Object.hasOwn(speciesMoveSpecializations,m.name)?speciesMoveSpecializations[m.name]:null;
-    if(specialty){
+    for(const specialty of speciesSpecialties(m)){
       const move=moveDefinition(m,specialty.key),base=coreMoves[specialty.key];
       const tradeoff=moveSignal(base)+" → "+moveSignal(move)+" · power ×"+base.power+" → ×"+move.power+
         (move.accuracy!==base.accuracy?" · accuracy "+base.accuracy+"% → "+move.accuracy+"%":"")+
         (move.crit!==base.crit?" · crit "+base.crit+"% → "+move.crit+"%":"");
-      add("p","★ Species specialty: "+move.name+" · Lv "+move.level+" · "+tradeoff);
+      add("p","★ Species specialty: "+move.name+" · Lv "+move.level+" · "+tradeoff+(move.tactical?" · "+tacticalMoveDescription(move.tactical):""));
     }
     const locked=book.filter(k=>coreMoves[k].level>m.level);
     add("p",locked.length?"Next at level "+coreMoves[locked[0]].level+" · "+moveTitle(m,locked[0]):"All 12 moves learned.");
@@ -3078,7 +3077,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const effect=move.effect?" · "+Math.round(conditionRules[moveConditions[m.familyId]][0]*100)+"% "+moveConditions[m.familyId]:"";
         info.textContent=(move.pierce?"Neutral piercing":battleTypeNames[moveElement(m,move.energy)]+(move.energy?" energy":" physical"))+" ×"+move.power+
           " · "+Math.min(100,move.accuracy+bonus("lens"))+"% hit · "+Math.min(100,move.crit+bonus("scope"))+"% crit"+
-          (move.priority===1?" · First":move.priority===-1?" · Last":"")+effect;
+          (move.priority===1?" · First":move.priority===-1?" · Last":"")+effect+(move.tactical?" · "+tacticalMoveDescription(move.tactical):"");
       });
     }
     gear.onchange=draw;
@@ -7341,6 +7340,7 @@ function updateBattleSignals() {
     button.classList.add("core-move");
     const icon=move.pierce?"":battleTypeSymbols[moveElement(player,move.energy)]+" ";
     button.textContent=icon+moveTitle(player,key).toUpperCase()+"\n"+moveSignal(move)+"\n"+accuracy+"% hit · "+crit+"% crit";
+    button.title=move.tactical?tacticalMoveDescription(move.tactical):"";
     button.disabled=!active||ready<(move.cost||0);
   });
   defendButton.disabled = !active;
@@ -7370,7 +7370,8 @@ function updateBattleSignals() {
         const m=moveDefinition(player,key);
         const extra=m.priority===1?"first":m.priority===-1?"last":m.pierce?"pierces guard":
           m.effect?Math.round(conditionRules[moveConditions[player.familyId]][0]*100)+"% "+moveConditions[player.familyId]:"";
-        return extra?moveTitle(player,key)+" · "+extra:"";
+        const hint=[extra,tacticalMoveDescription(m.tactical)].filter(Boolean).join(" · ");
+        return hint?moveTitle(player,key)+" · "+hint:"";
       }).filter(Boolean).join(" · ");
   }
   storeActiveSquadState();
@@ -8400,7 +8401,7 @@ function startArenaBattle(tutorial = false) {
 function applyPlayerAttack(damage, action, skipCounterattack = false,
                            bonus = "", charge = 0, breaker = false, secondaryMove = false,
                            motionStyle = secondaryMove || breaker ? "special" : "attack",
-                           advantage=false,surgeEffect=null,critical=false,extraStrong=false,visualTitle=null) {
+                           advantage=false,surgeEffect=null,critical=false,extraStrong=false,visualTitle=null,tacticalEffect=null) {
   if (!currentBattle || battleFinished ||
       currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
 
@@ -8424,6 +8425,7 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
   currentBattle.enemyHP = Math.max(0, currentBattle.enemyHP - actualDamage);
   if(actualDamage>0)chargeOverload(currentBattle,10+(advantage?5:0)+(currentBattle.enemyHP===0?15:0));
   if(surgeEffect)bonus=applySurgeEffect(currentBattle,surgeEffect,actualDamage);
+  if(tacticalEffect){const note=applyTacticalMoveEffect(currentBattle,tacticalEffect,actualDamage);if(note)bonus=[bonus,note].filter(Boolean).join(" ");}
   const activeRival = currentBattle.rivalSquad &&
     currentBattle.rivalSquad[currentBattle.activeRivalIndex];
   let bossAnnouncement = "";
@@ -8673,11 +8675,107 @@ const speciesMoveSpecializations=Object.freeze({
   Oaklord:Object.freeze({"key":"wave","name":"Ancient Sap","power":0.45,"gain":15}),
   Thundoraptor:Object.freeze({"key":"dash","name":"Lightning Talon","power":1,"cost":15})
 });
+// Phase 10B.2: second species-specific move, with an on-hit tactical effect.
+// Existing advanced slots retain their cost, unlock, type and priority; damage is reduced.
+const speciesTacticalMoves=Object.freeze({
+  Emberfang:Object.freeze({"key":"cleave","name":"Ember Pursuit","power":0.92,"tactical":"speed"}),
+  Blazetail:Object.freeze({"key":"dash","name":"Shadow Pounce","power":0.88,"tactical":"speed"}),
+  Infernodrake:Object.freeze({"key":"breach","name":"Obsidian Fang","power":0.84,"tactical":"attack"}),
+  Cindercub:Object.freeze({"key":"cleave","name":"Cinder Fury","power":0.92,"tactical":"attack"}),
+  Lavabastion:Object.freeze({"key":"cleave","name":"Lava Rampart","power":0.92,"tactical":"defence"}),
+  Volcanox:Object.freeze({"key":"breach","name":"Caldera Bulwark","power":0.84,"tactical":"defence"}),
+  Tideclaw:Object.freeze({"key":"cleave","name":"Tidal Bastion","power":0.92,"tactical":"defence"}),
+  Riptalon:Object.freeze({"key":"burst","name":"Current Barrier","power":1.16,"tactical":"defence"}),
+  Abyssalord:Object.freeze({"key":"cleave","name":"Trench Armour","power":0.92,"tactical":"defence"}),
+  Razorfinn:Object.freeze({"key":"cleave","name":"Reef Pursuit","power":0.92,"tactical":"speed"}),
+  Coralith:Object.freeze({"key":"breach","name":"Coral Bastion","power":0.84,"tactical":"defence"}),
+  Reefrazor:Object.freeze({"key":"cleave","name":"Reef Rampart","power":0.92,"tactical":"defence"}),
+  Aquavelle:Object.freeze({"key":"rush","name":"Aqua Renewal","power":0.68,"tactical":"mend"}),
+  Pearlora:Object.freeze({"key":"rush","name":"Pearl Barrier","power":0.68,"tactical":"defence"}),
+  Tidalume:Object.freeze({"key":"burst","name":"Luminous Renewal","power":1.16,"tactical":"mend"}),
+  Voltrix:Object.freeze({"key":"cleave","name":"Arc Pursuit","power":0.92,"tactical":"speed"}),
+  Stormvex:Object.freeze({"key":"dash","name":"Storm Chase","power":0.88,"tactical":"speed"}),
+  Thundermaw:Object.freeze({"key":"dash","name":"Thunder Pounce","power":0.88,"tactical":"attack"}),
+  Mossback:Object.freeze({"key":"cleave","name":"Moss Armour","power":0.92,"tactical":"defence"}),
+  Briarhorn:Object.freeze({"key":"breach","name":"Root Rampart","power":0.84,"tactical":"defence"}),
+  Elderbloom:Object.freeze({"key":"burst","name":"Verdant Renewal","power":1.16,"tactical":"mend"}),
+  Terravex:Object.freeze({"key":"cleave","name":"Sand Pursuit","power":0.92,"tactical":"speed"}),
+  Cragclaw:Object.freeze({"key":"breach","name":"Crag Fury","power":0.84,"tactical":"attack"}),
+  Tremormaw:Object.freeze({"key":"cleave","name":"Seismic Fury","power":0.92,"tactical":"attack"}),
+  Gravolith:Object.freeze({"key":"cleave","name":"Stone Bulwark","power":0.92,"tactical":"defence"}),
+  Bouldrake:Object.freeze({"key":"cleave","name":"Boulder Bastion","power":0.92,"tactical":"defence"}),
+  Monolithorn:Object.freeze({"key":"breach","name":"Monolith Barrier","power":0.84,"tactical":"defence"}),
+  Frosthorn:Object.freeze({"key":"cleave","name":"Frost Armour","power":0.92,"tactical":"defence"}),
+  Glacierfang:Object.freeze({"key":"breach","name":"Ice Bastion","power":0.84,"tactical":"defence"}),
+  Frosttitan:Object.freeze({"key":"breach","name":"Glacial Rampart","power":0.84,"tactical":"defence"}),
+  Zephyris:Object.freeze({"key":"cleave","name":"Slipstream Cut","power":0.92,"tactical":"speed"}),
+  Gustrel:Object.freeze({"key":"burst","name":"Gale Ascendant","power":1.16,"tactical":"speed"}),
+  Tempestalon:Object.freeze({"key":"dash","name":"Tempest Pursuit","power":0.88,"tactical":"speed"}),
+  Luminox:Object.freeze({"key":"burst","name":"Lightstream","power":1.16,"tactical":"speed"}),
+  Prismwing:Object.freeze({"key":"rush","name":"Prism Disruption","power":0.68,"tactical":"drain"}),
+  Solmystra:Object.freeze({"key":"burst","name":"Solar Renewal","power":1.16,"tactical":"mend"}),
+  Ferravex:Object.freeze({"key":"breach","name":"Steel Fury","power":0.84,"tactical":"attack"}),
+  Gearmantis:Object.freeze({"key":"cleave","name":"Gear Bulwark","power":0.92,"tactical":"defence"}),
+  Steelarchon:Object.freeze({"key":"breach","name":"Steel Rampart","power":0.84,"tactical":"defence"}),
+  Virofang:Object.freeze({"key":"rush","name":"Venom Pursuit","power":0.68,"tactical":"speed"}),
+  Venomcoil:Object.freeze({"key":"rush","name":"Toxic Disruption","power":0.68,"tactical":"drain"}),
+  Scorpionyx:Object.freeze({"key":"breach","name":"Barbed Disruption","power":0.84,"tactical":"drain"}),
+  Psionyx:Object.freeze({"key":"burst","name":"Mindshift","power":1.16,"tactical":"speed"}),
+  Nebuloom:Object.freeze({"key":"burst","name":"Nebular Shield","power":1.16,"tactical":"defence"}),
+  Astralume:Object.freeze({"key":"burst","name":"Astral Renewal","power":1.16,"tactical":"mend"}),
+  Cindergeist:Object.freeze({"key":"burst","name":"Phantom Pursuit","power":1.16,"tactical":"speed"}),
+  Mourveil:Object.freeze({"key":"rush","name":"Veil Disruption","power":0.68,"tactical":"drain"}),
+  Smokewraith:Object.freeze({"key":"rush","name":"Ash Disruption","power":0.68,"tactical":"drain"}),
+  Lavathan:Object.freeze({"key":"breach","name":"Molten Wrath","power":0.84,"tactical":"attack"}),
+  Krakenor:Object.freeze({"key":"rush","name":"Trench Disruption","power":0.68,"tactical":"drain"}),
+  Oaklord:Object.freeze({"key":"burst","name":"Ancient Renewal Strike","power":1.16,"tactical":"mend"}),
+  Thundoraptor:Object.freeze({"key":"rush","name":"Storm Ascendant","power":0.68,"tactical":"speed"})
+});
+function speciesSpecialties(monster){
+  const name=monster?.name;
+  return [Object.hasOwn(speciesMoveSpecializations,name)?speciesMoveSpecializations[name]:null,
+    Object.hasOwn(speciesTacticalMoves,name)?speciesTacticalMoves[name]:null].filter(Boolean);
+}
+function tacticalMoveDescription(effect){
+  if(effect==="speed")return "Raises user's Speed once per battle on a landed hit";
+  if(effect==="attack")return "Raises user's Attack once per battle on a landed hit";
+  if(effect==="defence")return "Raises user's Defence once per battle on a landed hit";
+  if(effect==="mend")return "Heals the most wounded living ally (including self) by up to 8% max HP on hit";
+  if(effect==="drain")return "Removes up to 12 Signal from the surviving opponent on hit";
+  return "";
+}
+function applyTacticalMoveEffect(b,effect,dealt){
+  if(!(dealt>0)||!b.player||b.playerHP<=0)return "";
+  if(["speed","attack","defence"].includes(effect)){
+    b.tacticalBoosted??=new Set();
+    if(b.tacticalBoosted.has(b.player))return "Tactical boost already used by this Scanborn.";
+    if(!shiftStage(b.player,effect,1))return "Stat stage limit reached.";
+    b.tacticalBoosted.add(b.player);
+    return b.player.name+"'s "+effect+" rose!";
+  }
+  if(effect==="drain"){
+    if(b.enemyHP<=0)return "";
+    const removed=Math.min(12,Math.max(0,b.enemySignal));
+    b.enemySignal-=removed;
+    return "Opponent lost "+removed+" Signal.";
+  }
+  if(effect==="mend"){
+    const active={monster:b.player,hp:b.playerHP,maxHP:b.playerMaxHP,active:true};
+    const candidates=[active,...(b.squad||[]).filter((member,i)=>i!==b.activeSquadIndex&&member.monster!==b.player)];
+    const target=candidates.filter(member=>member.hp>0&&member.hp<member.maxHP)
+      .sort((a,d)=>a.hp/a.maxHP-d.hp/d.maxHP)[0];
+    if(!target)return "All living allies have full HP.";
+    const restored=Math.min(target.maxHP-target.hp,Math.ceil(target.maxHP*.08));
+    if(target.active){b.playerHP+=restored;battleEffect("player",restored,"heal");}
+    else target.hp+=restored;
+    return target.monster.name+" restored "+restored+" HP.";
+  }
+  return "";
+}
 function moveDefinition(monster,key){
   const base=coreMoves[key];
-  const name=monster?.name;
-  const specialty=Object.hasOwn(speciesMoveSpecializations,name)?speciesMoveSpecializations[name]:null;
-  if(!base||!specialty||specialty.key!==key)return base;
+  const specialty=speciesSpecialties(monster).find(move=>move.key===key);
+  if(!base||!specialty)return base;
   const {key:slot,...variant}=specialty;
   return {...base,...variant};
 }
@@ -8728,7 +8826,7 @@ function useCoreMove(key){
     const note=move.pierce?"Piercing attack!":multiplier>1?"Elemental advantage!":multiplier<1?"Element resisted!":"";
     applyPlayerAttack(hit.damage,"uses "+name,false,(hit.critical?"Critical hit! ":"")+note,
       move.gain||0,!!move.pierce,!!move.effect,move.pierce||move.energy?"special":"attack",!move.pierce&&multiplier>1,null,hit.critical,false,
-      move!==coreMoves[key]?coreMoves[key].name:null);
+      move!==coreMoves[key]?coreMoves[key].name:null,move.tactical||null);
   },key);
 }
 const plans={
