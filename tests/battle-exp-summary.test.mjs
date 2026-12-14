@@ -39,6 +39,6 @@ test("battle EXP breakdown remains accessible and does not imply rewards outside
 
 
 test("victory explanation states that selected teammates earn shared, level-adjusted EXP",()=>{
-  assert.match(source,/Each knockout grants full EXP to the active Scanborn and 50% of their own level-adjusted EXP to every other selected teammate/);
+  assert.match(source,/Each knockout grants full EXP to the active Scanborn and "\+Math\.round\(squadBattleShareRate\(currentBattle\)\*100\)\+"% of their own level-adjusted EXP to every other selected teammate/);
   assert.match(source,/recordSquadBattleXP\(currentBattle,recipient,Boolean\(activeRival\?\.boss\)\)/);
 });

@@ -48,3 +48,20 @@ test("repeat rewards preserve difficulty incentives and level-100 payout",()=>{
 test("report replay projection results for tuning",()=>{
   console.log("Phase 10F.6 repeat training audit:",JSON.stringify(audit));
 });
+
+test("advanced Standard training cuts reserve grind without affecting other progression paths",()=>{
+  // Baseline captured from the verified Phase 10F.6 CI audit.
+  const before={standard:{1:55426,10:14252,25:2433,50:496,75:208,100:118},rival:{1:18258,10:4414,25:678,50:120,75:43,100:24}};
+  for(const row of audit.tiers){
+    const common=row.projections.find(p=>p.rarity==="Common");
+    const baseline=before[row.mode][row.level];
+    if(row.mode==="standard"&&row.level>=50){
+      assert.ok(common.shared[100]<baseline*.75,"Higher-tier Standard reserves should require at least 25% fewer wins");
+      assert.ok(common.shared[100]>common.active[100],"Active fighters retain a training advantage");
+    }else assert.equal(common.shared[100],baseline,"Untargeted progression must remain unchanged");
+  }
+  const top=audit.tiers.find(r=>r.mode==="standard"&&r.level===100);
+  assert.equal(top.projections[0].active[100],59);
+  assert.equal(top.projections[4].active[100],68);
+  assert.equal(top.projections[5].active[100],72);
+});
