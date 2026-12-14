@@ -3031,6 +3031,67 @@ document.addEventListener("DOMContentLoaded", async () => {
     else delete movePresets[m.barcode];
     return saveExpansion({...expansion,movePresets});
   }
+  // Phase 10C.2: deterministic, offline-only recommendations. Scores are relative
+  // neutral-target heuristics, not predictions of win rate or actual battle damage.
+  function recommendMoveLoadout(m,code,style="role"){
+    const role=getRole(m),stats=monsterStats(m);
+    if(!["role","offence","signal"].includes(style))style="role";
+    const item=Object.hasOwn(expansion.claims,code)?expansion.claims[code]:null;
+    const bonus=kind=>item?.kind==="equipment"&&item.gear===kind?gearBonus(kind,item.tier):0;
+    const opening=Math.min(100,20+bonus("amplifier")+Math.round(100*geneBonus(m,"Focused")));
+    const peak=Math.max(1,stats.attack,stats.specialAttack);
+    const reserve=style==="signal"||style==="role"&&(role==="support"||role==="disruptor"||role==="tank");
+    const weights=style==="offence"?{damage:1.35,cost:.008,gain:.008,utility:.35}:
+      reserve?{damage:1,cost:.024,gain:.03,utility:1.15}:{damage:1.15,cost:.013,gain:.019,utility:1};
+    const effectValue=effect=>{
+      if(!effect)return 0;
+      if(style==="offence")return effect==="attack"?.6:effect==="speed"?.4:.25;
+      if(role==="support"&&effect==="mend"||role==="disruptor"&&effect==="drain"||
+         role==="tank"&&effect==="defence"||role==="attacker"&&(effect==="attack"||effect==="speed"))return 1.05;
+      return .55;
+    };
+    const moves=Object.keys(coreMoves).filter(key=>coreMoves[key].level&&coreMoves[key].level<=m.level).map(key=>{
+      const move=moveDefinition(m,key),cost=move.cost||0,hit=Math.min(100,move.accuracy+bonus("lens"))/100;
+      const crit=Math.min(100,move.crit+bonus("scope"))/100;
+      const attack=move.energy?stats.specialAttack:stats.attack;
+      const power=move.pierce?1/.65:(move.energy?1.625:1)*(1+(offlineBalancedPower(m,!!move.energy)-75)/300);
+      const damage=attack/peak*power*move.power*(1+bonus("fang")/100)*(move.energy?1+bonus("charm")/100:1)*hit*(1+.5*crit);
+      const gain=(move.gain||0)*hit;
+      const utility=effectValue(move.tactical)+(move.effect?.18:0)+(move.priority===1?.22:move.priority===-1?-.18:0);
+      const score=damage*weights.damage-cost*weights.cost+gain*weights.gain+utility*weights.utility*hit+
+        (cost>0&&cost<=opening?.18:0)+(move!==coreMoves[key]?.10:0);
+      return {key,move,cost,damage,gain,score};
+    });
+    let best=null;
+    // At most 495 four-slot combinations. Require a free generator, energy
+    // coverage and a neutral piercing option, all accessible from level one.
+    for(let a=0;a<moves.length-3;a++)for(let b=a+1;b<moves.length-2;b++)
+    for(let c=b+1;c<moves.length-1;c++)for(let d=c+1;d<moves.length;d++){
+      const kit=[moves[a],moves[b],moves[c],moves[d]];
+      const free=kit.filter(x=>!x.cost&&x.gain>0),energy=kit.filter(x=>x.move.energy);
+      if(!free.length||!energy.length||!kit.some(x=>x.move.pierce))continue;
+      const highest=arr=>Math.max(...arr.map(x=>x.score));
+      const distinct=new Set(kit.map(x=>x.move.pierce?"pierce":x.move.energy?"energy":"physical")).size;
+      const score=kit.reduce((sum,x)=>sum+x.score,0)*.6+highest(free)*.55+highest(energy)*.30+
+        Math.max(...kit.filter(x=>x.cost).map(x=>x.damage),0)*(style==="offence"?.5:.15)+
+        (reserve?Math.max(...free.map(x=>x.gain))*.025:0)+distinct*.10+
+        (style==="role"&&kit.some(x=>x.move.tactical&&effectValue(x.move.tactical)>1)?.7:0);
+      if(!best||score>best.score)best={kit,score};
+    }
+    const chosen=best?.kit||startingMoves.map(key=>moves.find(x=>x.key===key)).filter(Boolean);
+    const keys=chosen.slice().sort((a,b)=>a.cost-b.cost||b.score-a.score).map(x=>x.key);
+    const free=chosen.filter(x=>!x.cost&&x.gain>0);
+    const specialties=chosen.filter(x=>x.move!==coreMoves[x.key]).map(x=>moveTitle(m,x.key));
+    const reason=style==="offence"?"Prioritises stronger expected attacks while retaining energy and guard coverage.":
+      style==="signal"?"Prioritises reliable Signal generation and economical attacks.":
+      role==="support"?"Supports Team Heal with economical moves and healing specialties where suitable.":
+      role==="disruptor"?"Preserves Signal for Signal Jam and values disruption specialties where suitable.":
+      role==="tank"?"Values defence and economical attacks to preserve Signal for Fortify.":
+      "Balances offensive power, momentum and access to different attack categories.";
+    return {keys:validMoves(m,keys)?keys:startingMoves.slice(),role,style,opening,
+      generator:Math.round(Math.max(...free.map(x=>x.gain),0)),
+      specialties,reason};
+  }
   function battleKitPanel(m){
     const box=document.createElement("details");
     box.className="battle-kit";
@@ -3093,6 +3154,33 @@ document.addEventListener("DOMContentLoaded", async () => {
     const reset=add("button","Default moves",actions),save=add("button","Save changes",actions);
     reset.type=save.type="button";reset.disabled=save.disabled=!editable;
     const feedback=add("p","");feedback.setAttribute("role","status");
+    const recommendBox=add("details","");
+    add("summary","Recommended move sets",recommendBox);
+    add("p","Choose a suggested setup based on this Scanborn’s stats, level, role and selected held item. Recommendations are previews, not automatic changes.",recommendBox);
+    const recommendStyle=add("select","",recommendBox);
+    recommendStyle.setAttribute("aria-label","Recommendation strategy");
+    for(const [id,label] of [["role","Role balanced"],["offence","Offensive"],["signal","Signal economy"]]){
+      add("option",label,recommendStyle).value=id;
+    }
+    const recommendMoves=add("p","",recommendBox),recommendReason=add("small","",recommendBox);
+    const recommendButton=add("button","Preview recommended moves",recommendBox);
+    recommendButton.type="button";recommendButton.disabled=!editable;
+    const recommendFeedback=add("p","",recommendBox);recommendFeedback.setAttribute("role","status");
+    let recommendation=null;
+    function refreshRecommendation(){
+      recommendation=recommendMoveLoadout(m,gear.value,recommendStyle.value||"role");
+      recommendMoves.textContent=recommendation.keys.map(key=>moveTitle(m,key)).join(" • ");
+      recommendReason.textContent=recommendation.reason+" Opening Signal: "+recommendation.opening+
+        " (before formation bonuses). Best expected generation: "+recommendation.generator+" per attempt."+
+        (recommendation.specialties.length?" Specialties: "+recommendation.specialties.join(", ")+".":"");
+    }
+    recommendStyle.onchange=()=>{recommendFeedback.textContent="";refreshRecommendation();};
+    recommendButton.onclick=()=>{
+      if(!editable||monsterBusy(m)||!collection.includes(m))return;
+      refreshRecommendation();
+      draft=recommendation.keys.slice();draw();
+      recommendFeedback.textContent="Loaded into the move editor. Save changes to equip, or save to a preset. Nothing has been equipped yet.";
+    };
     const presetBox=add("details","");
     add("summary","Saved move presets · 3 slots",presetBox);
     add("p","Save your four selected moves to a preset. Use a preset to equip its moves immediately without changing the held item. Offline battles only.",presetBox);
@@ -3146,6 +3234,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const bonus=id=>item?.gear===id?gearBonus(id,item.tier):0;
       gearNote.textContent=gearList.length?gearText(gear.value):"Scan barcodes to discover equipment.";
       tacticalNote.textContent=gearTacticalNote(m,gear.value,draft);
+      recommendFeedback.textContent="";refreshRecommendation();
       slots.forEach(([el,info],i)=>{
         const key=draft[i],move=moveDefinition(m,key);
         el.value=key;
