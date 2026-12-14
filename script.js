@@ -8123,24 +8123,6 @@ function finishBattle(won, message) {
      else performBattleGuard(); // All equipped attacks require more Signal.
    },Math.max(100,Math.round(350/(b.easySpeed||1))));
  }
- document.getElementById("autoBattleToggle")?.addEventListener("click",()=>{
-   const b=currentBattle;
-   if(!b||battleFinished||!easyBattleEligible(b))return;
-   if(b.autoEnabled){stopEasyBattle(b,"Auto paused — you are in control.");return;}
-   if(!easyBattleSafe(b))return;
-   b.autoEnabled=true;b.autoStartTurn=b.turn;b.autoPlayer=b.player;b.autoNotice="";
-   renderEasyBattleControls(b);scheduleEasyBattle(b);
- });
- document.getElementById("battleSpeedButton")?.addEventListener("click",()=>{
-   const b=currentBattle;
-   if(!b||battleFinished||!easyBattleEligible(b))return;
-   b.easySpeed=b.easySpeed===2?4:b.easySpeed===4?1:2;
-   renderEasyBattleControls(b);
- });
- document.addEventListener("visibilitychange",()=>{
-   if(document.hidden&&currentBattle?.autoEnabled)stopEasyBattle(currentBattle,"Auto paused — game was hidden.");
- });
-
 // Separate the two combat actions without changing speed or damage rules.
 const battleActionDelay = 950;
 function lockBattleTurn(battle) {
@@ -8163,6 +8145,23 @@ battleArena.addEventListener("click", event => {
     event.stopImmediatePropagation();
   }
 }, true);
+ document.getElementById("autoBattleToggle")?.addEventListener("click",()=>{
+   const b=currentBattle;
+   if(!b||battleFinished||!easyBattleEligible(b))return;
+   if(b.autoEnabled){stopEasyBattle(b,"Auto paused — you are in control.");return;}
+   if(!easyBattleSafe(b))return;
+   b.autoEnabled=true;b.autoStartTurn=b.turn;b.autoPlayer=b.player;b.autoNotice="";
+   renderEasyBattleControls(b);scheduleEasyBattle(b);
+ });
+ document.getElementById("battleSpeedButton")?.addEventListener("click",()=>{
+   const b=currentBattle;
+   if(!b||battleFinished||!easyBattleEligible(b))return;
+   b.easySpeed=b.easySpeed===2?4:b.easySpeed===4?1:2;
+   renderEasyBattleControls(b);
+ });
+ document.addEventListener("visibilitychange",()=>{
+   if(document.hidden&&currentBattle?.autoEnabled)stopEasyBattle(currentBattle,"Auto paused — game was hidden.");
+ });
 function endPlayerTurn(actionMessage, skipCounterattack = false) {
   if (!currentBattle || battleFinished) return;
   if(currentBattle.conditionNote){actionMessage=currentBattle.conditionNote+actionMessage;delete currentBattle.conditionNote;}
