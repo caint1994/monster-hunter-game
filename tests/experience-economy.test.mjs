@@ -140,6 +140,25 @@ test("level-100 carries can train reserves; solo rewards, practice exclusion and
   const practice={...battle,developerPractice:true,xpLedger:new Map()};
   context.recordSquadBattleXP(practice,maxed,true);assert.equal(practice.xpLedger.size,0);
 });
+test("advanced Standard replays improve shared training only; every other reward path is unchanged",()=>{
+  const standard={regionIndex:null,standardNumber:0,rivalNumber:0,rivalLadder:false,rivalSquad:null};
+  for(const replayStage of [4,40,100,200,300,400]){
+    const battle={...standard,replayStage,enemy:{level:replayStage/4,rarity:"Common"}};
+    const lead={level:100},reserve={level:25},active={level:25};
+    const expected=replayStage>=200?.75:.5;
+    assert.equal(context.squadBattleShareRate(battle),expected);
+    const ledger={...battle,squad:[{monster:lead},{monster:reserve}],xpLedger:new Map()};
+    context.recordSquadBattleXP(ledger,lead);
+    assert.equal(ledger.xpLedger.size,1);
+    assert.equal(ledger.xpLedger.get(reserve),Math.round(context.battleExperience(battle.enemy,reserve,battle)*expected));
+    const solo={...battle,squad:[{monster:active}],xpLedger:new Map()};
+    context.recordSquadBattleXP(solo,active);
+    assert.equal(solo.xpLedger.get(active),context.battleExperience(battle.enemy,active,battle));
+  }
+  for(const excluded of [{replayStage:0},{replayStage:199},{replayStage:401},{standardNumber:200},{rivalNumber:200},{rivalLadder:true},{rivalSquad:[]},{tutorial:true},{developerPractice:true},{wildEncounter:true},{secretCode:"boss"},{championship:true},{towerFloor:1},{regionIndex:0}]){
+    assert.equal(context.squadBattleShareRate({...standard,replayStage:400,...excluded}),.5);
+  }
+});
 test("shared EXP is applied only on victory and rolls back the entire squad on save failure",()=>{
   const a={name:"A",level:1,xp:0,attack:15,defence:15},b={name:"B",level:1,xp:0,attack:15,defence:15},c={name:"C",level:1,xp:0,attack:15,defence:15};
   const battle={xpLedger:new Map([[a,100],[b,50],[c,50]])};
