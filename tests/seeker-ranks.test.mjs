@@ -103,3 +103,33 @@ test("scan EXP uses the daily authorization gate, one-time discovery claims and 
   assert.match(scan,/if\(repeat&&awardSeekerXP\(5\)\)/);
   assert.equal([...source.matchAll(/missionEvent\("scans",25\)/g)].length,4);
 });
+
+
+test("eligible repeat scans award 5 Seeker EXP only once per day; denied scans award nothing",async()=>{
+  const {c}=harness({state:{seekerXP:0,seekerClaimedRank:1}});
+  const seen=new Set(),known=new Set(["5901234123457"]),reveals=[],notices=[];
+  Object.assign(c,{
+    firstHuntBarcode:"0200000000035",firstHuntCamera:false,
+    registerAccountScan:async barcode=>{if(seen.has(barcode))return false;seen.add(barcode);return true;},
+    pendingAccountScans:new Map(),crypto:{randomUUID:()=>"request"},
+    barcodeClaimed:barcode=>known.has(barcode),
+    discoverMonster:barcode=>reveals.push(barcode),
+    document:{getElementById:()=>null},statusText:{},scannerFeedback:()=>{},
+    refreshScannerEnergy:()=>{},refreshWeeklyScannerChallenge:()=>{},showFirstHuntDiscovery:()=>{}
+  });
+  c.showSeekerScanXP=amount=>notices.push(amount);
+  vm.runInContext(section("async function processDailyScan(","function makeScanner("),c);
+  await c.processDailyScan("5901234123457");
+  assert.equal(c.hunterPoints(),5);assert.deepEqual(notices,[5]);
+  await c.processDailyScan("5901234123457");
+  assert.equal(c.hunterPoints(),5);assert.equal(reveals.length,1);
+  await c.processDailyScan("5901234123458");
+  assert.equal(c.hunterPoints(),5,"A new scan is credited only after discovery claim");
+  assert.equal(reveals.length,2);
+  c.registerAccountScan=async()=>false;
+  await c.processDailyScan("5901234123459");assert.equal(c.hunterPoints(),5);
+  c.registerAccountScan=async()=>{throw Error("offline");};
+  await c.processDailyScan("5901234123450");assert.equal(c.hunterPoints(),5);
+  seen.clear();c.registerAccountScan=async barcode=>{if(seen.has(barcode))return false;seen.add(barcode);return true;};
+  await c.processDailyScan("5901234123457");assert.equal(c.hunterPoints(),10);
+});
