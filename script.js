@@ -2968,6 +2968,26 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(role==="disruptor")return "SIGNAL JAM −"+(35+Math.round(100*gearFor(monster,"orb")))+" • 40 SIGNAL";
     return (role==="tank"?"FORTIFY":"POWER STRIKE")+" • 40 SIGNAL";
   }
+  function roleActionPreview(battle){
+    const monster=battle.player,role=getRole(monster);
+    const label=roleActionLabel(monster);
+    if(role==="support"){
+      const rate=.15+gearFor(monster,"amulet");
+      const restored=(battle.squad||[]).reduce((sum,member,i)=>{
+        const hp=i===battle.activeSquadIndex?battle.playerHP:member.hp;
+        const max=i===battle.activeSquadIndex?battle.playerMaxHP:member.maxHP;
+        return sum+(hp>0?Math.max(0,Math.min(max-hp,Math.ceil(max*rate))):0);
+      },0);
+      return {label:restored?"TEAM HEAL +"+restored+" HP • 40 SIGNAL":"TEAM HEAL · FULL HP",available:restored>0,
+        description:label+"; restores "+restored+" total HP across surviving allies."};
+    }
+    if(role==="disruptor"){
+      const drained=Math.min(battle.enemySignal,35+Math.round(100*gearFor(monster,"orb")));
+      return {label:"SIGNAL JAM −"+drained+" • 40 SIGNAL",available:true,
+        description:label+" maximum drain; deals damage and jams the opponent even if its Signal is empty."};
+    }
+    return {label,available:true,description:label};
+  }
   function gearLocked(code){
     return !!code&&collection.some(m=>expansion.equipped[m.barcode]===code&&monsterBusy(m));
   }
@@ -7263,7 +7283,7 @@ function updateBattleSignals() {
   renderField(currentBattle,active);
   renderOverload(currentBattle,active);
   const roleControl=document.getElementById("roleMoveButton");
-  if(roleControl){roleControl.disabled=!active||currentBattle.playerSignal<40;roleControl.textContent=roleActionLabel(currentBattle.player);}
+  if(roleControl){const preview=roleActionPreview(currentBattle);roleControl.disabled=!active||currentBattle.playerSignal<40||!preview.available;roleControl.textContent=preview.label;roleControl.title=preview.description;roleControl.setAttribute("aria-label",preview.description);}
   const player=currentBattle.player;
   const ready=currentBattle.playerSignal;
   const moves=equippedMoves(player);
