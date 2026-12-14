@@ -5047,6 +5047,19 @@ document.addEventListener("DOMContentLoaded", async () => {
     };
   }
 
+  // Phase 10D.2: use equipped attacks for both quick-build and readiness estimates.
+  function squadAttackTypes(m){
+    return [...new Set(equippedMoves(m).map(key=>moveDefinition(m,key))
+      .filter(move=>!move.pierce&&move.power>0).map(move=>moveElement(m,!!move.energy)))];
+  }
+  function squadCounterTypes(m){
+    const attacks=squadAttackTypes(m);
+    return standardTypes.filter(type=>attacks.some(t=>typeFactor(t,[type])>1));
+  }
+  function squadResistTypes(m){
+    const types=battleElements(m);
+    return standardTypes.filter(type=>typeFactor(type,types)<1);
+  }
   function renderBattleAssessment(target){
     const label=document.getElementById("nextBattleReadiness");
     const strengths=document.getElementById("nextBattleStrengths");
@@ -5064,11 +5077,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     const enemyTypes=[...new Set(target.types)];
     const ownTypes=team.map(getBattleType);
     const ownRoles=team.map(getRole);
-    const counters=enemyTypes.filter(type=>team.some(m=>battleElements(m).some(own=>battleTypeBeats[own].includes(type))));
+    const actualCounters=new Set(team.flatMap(squadCounterTypes));
+    const counters=enemyTypes.filter(type=>actualCounters.has(type));
     const vulnerable=team.filter(monster=>enemyTypes.some(enemy=>typeFactor(enemy,battleElements(monster))>1));
     const avg=Math.round(team.reduce((sum,monster)=>sum+monster.level,0)/team.length);
     const gap=avg-target.level;
-    const leadCounter=battleElements(team[0]).some(t=>battleTypeBeats[t].includes(target.types[0]));
+    const leadCounter=squadCounterTypes(team[0]).includes(target.types[0]);
     const coverage=counters.length+"/"+enemyTypes.length;
     const typeCount=new Set(ownTypes).size;
     const roleCount=new Set(ownRoles).size;
@@ -5742,31 +5756,30 @@ function selectBattleMode(mode) {
     }
   }
   function chooseBalancedSquad(eligible){
-    // Greedy, deterministic selection. Prioritise strong creatures while rewarding
-    // different types and roles, which can help against changing opponents.
-    const remaining=[...eligible];
-    const team=[];
-    const power=monster=>{
-      const stats=monsterStats(monster);
-      return Object.values(stats).reduce((sum,value)=>sum+(Number.isFinite(value)?Math.max(0,value):0),0);
-    };
-    const ranked=remaining.map(monster=>({monster,power:power(monster)}));
+    // Deterministic selection, valuing actual attack and defensive coverage
+    // alongside stats and roles. No moves, equipment or saves are edited.
+    const team=[],covered=new Set(),resisted=new Set();
+    const power=monster=>Object.values(monsterStats(monster)).reduce((sum,value)=>sum+(Number.isFinite(value)?Math.max(0,value):0),0);
+    const ranked=eligible.map(monster=>({monster,power:power(monster),
+      counters:squadCounterTypes(monster),resists:squadResistTypes(monster),
+      free:equippedMoves(monster).some(key=>!(moveDefinition(monster,key).cost||0))}));
     const maxPower=Math.max(1,...ranked.map(entry=>entry.power));
     while(team.length<MAX_SQUAD_SIZE&&ranked.length){
-      const existingTypes=new Set(team.map(getBattleType));
-      const existingRoles=new Set(team.map(getRole));
+      const existingTypes=new Set(team.map(getBattleType)),existingRoles=new Set(team.map(getRole));
       const candidates=ranked.filter(({monster})=>monster.rarity!=="Mythical"||!team.some(member=>member.rarity==="Mythical"));
       if(!candidates.length)break;
-      candidates.sort((a,b)=>{
-        const score=entry=>entry.power/maxPower*100+
-          (team.length&&!existingTypes.has(getBattleType(entry.monster))?45:0)+
-          (team.length&&!existingRoles.has(getRole(entry.monster))?30:0);
-        return score(b)-score(a) || b.power-a.power ||
-          String(a.monster.barcode).localeCompare(String(b.monster.barcode));
-      });
-      const chosen=candidates[0].monster;
-      team.push(chosen);
-      ranked.splice(ranked.findIndex(entry=>entry.monster.barcode===chosen.barcode),1);
+      const score=entry=>{
+        const strength=entry.power/maxPower;
+        const synergy=(team.length&&!existingTypes.has(getBattleType(entry.monster))?28:0)+
+          (team.length&&!existingRoles.has(getRole(entry.monster))?25:0)+
+          5*entry.counters.filter(t=>!covered.has(t)).length+
+          3*entry.resists.filter(t=>!resisted.has(t)).length+(entry.free?4:0);
+        return strength*100+synergy*Math.min(1,strength*2);
+      };
+      candidates.sort((a,b)=>score(b)-score(a)||b.power-a.power||String(a.monster.barcode).localeCompare(String(b.monster.barcode)));
+      const chosen=candidates[0];team.push(chosen.monster);
+      chosen.counters.forEach(t=>covered.add(t));chosen.resists.forEach(t=>resisted.add(t));
+      ranked.splice(ranked.indexOf(chosen),1);
     }
     return team;
   }
@@ -5781,35 +5794,35 @@ function selectBattleMode(mode) {
     return {rival,number,level:stage.level,types:rival?stage.types:[stage.type]};
   }
   function counterSquadCandidates(eligible,target){
-    const team=[],remaining=[...eligible];
-    const statsValue=monster=>Object.values(monsterStats(monster)).reduce((sum,n)=>sum+(Number.isFinite(n)?Math.max(0,n):0),0);
-    const powers=new Map(remaining.map(m=>[m.barcode,statsValue(m)]));
-    const maxPower=Math.max(1,...powers.values());
-    const wanted=new Set(target.types);
-    while(team.length<MAX_SQUAD_SIZE && remaining.length){
-      const covered=new Set(team.flatMap(m=>battleElements(m).flatMap(t=>battleTypeBeats[t])));
-      const types=new Set(team.map(getBattleType));
-      const roles=new Set(team.map(getRole));
+    const team=[],remaining=[...eligible],covered=new Set();
+    const powers=new Map(remaining.map(m=>[m.barcode,Object.values(monsterStats(m)).reduce((sum,n)=>sum+(Number.isFinite(n)?Math.max(0,n):0),0)]));
+    const counters=new Map(remaining.map(m=>[m.barcode,squadCounterTypes(m)]));
+    const resists=new Map(remaining.map(m=>[m.barcode,squadResistTypes(m)]));
+    const maxPower=Math.max(1,...powers.values()),wanted=new Set(target.types);
+    const levelValue=m=>m.level>=target.level?Math.min(35,(m.level-target.level)*2):Math.max(-140,(m.level-target.level)*7);
+    while(team.length<MAX_SQUAD_SIZE&&remaining.length){
+      const types=new Set(team.map(getBattleType)),roles=new Set(team.map(getRole));
       const choices=remaining.filter(m=>m.rarity!=="Mythical"||!team.some(x=>x.rarity==="Mythical"));
       if(!choices.length)break;
       const score=m=>{
-        const type=getBattleType(m),beats=battleElements(m).flatMap(t=>battleTypeBeats[t]);
-        const counter=beats.some(t=>wanted.has(t));
-        const freshCounter=beats.some(t=>wanted.has(t)&&!covered.has(t));
-        const levelGap=m.level-target.level;
-        return (freshCounter?130:counter?35:0)+
-          (levelGap>=0?Math.min(35,levelGap*2):Math.max(-75,levelGap*5))+
-          (powers.get(m.barcode)/maxPower)*45+
-          (!types.has(type)&&team.length?15:0)+
-          (!roles.has(getRole(m))&&team.length?12:0);
+        const hits=counters.get(m.barcode).filter(t=>wanted.has(t));
+        const fresh=hits.filter(t=>!covered.has(t)).length;
+        const safe=resists.get(m.barcode).filter(t=>wanted.has(t)).length;
+        return fresh*85+hits.length*25+safe*12+levelValue(m)+powers.get(m.barcode)/maxPower*55+
+          (!types.has(getBattleType(m))&&team.length?15:0)+(!roles.has(getRole(m))&&team.length?12:0);
       };
       choices.sort((a,b)=>score(b)-score(a)||b.level-a.level||String(a.barcode).localeCompare(String(b.barcode)));
       const pick=choices[0];team.push(pick);
-      remaining.splice(remaining.findIndex(m=>m.barcode===pick.barcode),1);
+      counters.get(pick.barcode).forEach(t=>covered.add(t));
+      remaining.splice(remaining.indexOf(pick),1);
     }
-    // Lead with a suitable counter to the next opening opponent when possible.
-    const lead=team.findIndex(m=>battleElements(m).some(t=>battleTypeBeats[t].includes(target.types[0])));
-    if(lead>0)team.unshift(team.splice(lead,1)[0]);
+    // An actual opening counter is preferable, provided it is not badly underlevelled.
+    const opening=target.types[0];
+    const lead=team.filter(m=>counters.get(m.barcode).includes(opening)&&m.level>=target.level-5)
+      .sort((a,b)=>(Number(resists.get(b.barcode).includes(opening))-Number(resists.get(a.barcode).includes(opening)))*20+
+        levelValue(b)-levelValue(a)+(powers.get(b.barcode)-powers.get(a.barcode))/maxPower*55||
+        String(a.barcode).localeCompare(String(b.barcode)))[0];
+    if(lead&&lead!==team[0])team.unshift(team.splice(team.indexOf(lead),1)[0]);
     return team;
   }
   function renderCounterSquadHint(){
@@ -5845,7 +5858,7 @@ function selectBattleMode(mode) {
       if(!team.length){if(status)status.textContent="No Scanborn are available for this battle.";return;}
       selectedSquad=team;
       renderBattleSelection();
-      const covered=new Set(team.flatMap(m=>battleElements(m).flatMap(t=>battleTypeBeats[t])));
+      const covered=new Set(team.flatMap(squadCounterTypes));
       const matchCount=target.types.filter(type=>covered.has(type)).length;
       if(status)status.textContent="Suggested team: "+team.map(m=>m.nickname||m.name).join(", ")+". Counters for "+matchCount+"/"+target.types.length+" opponent positions. Recommendation only; victory is not guaranteed.";
       return;
@@ -5855,7 +5868,7 @@ function selectBattleMode(mode) {
       if(!team.length){if(status)status.textContent="No Scanborn are currently available for battle.";return;}
       selectedSquad=team;
       renderBattleSelection();
-      if(status)status.textContent="Balanced squad: "+team.map(m=>m.nickname||m.name).join(", ")+". "+new Set(team.map(getBattleType)).size+" elements, "+new Set(team.map(getRole)).size+" battle roles.";
+      if(status)status.textContent="Balanced squad: "+team.map(m=>m.nickname||m.name).join(", ")+". "+new Set(team.map(getBattleType)).size+" elements, "+new Set(team.map(getRole)).size+" battle roles, "+new Set(team.flatMap(squadCounterTypes)).size+"/"+standardTypes.length+" enemy elements countered by equipped moves.";
       return;
     }
     eligible.sort((a,b)=>{
