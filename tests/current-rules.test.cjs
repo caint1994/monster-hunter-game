@@ -1114,10 +1114,24 @@ test("rival switches account for entry hazards, live active HP and reserve survi
  assert.equal(c.rivalSwitchEntry(c.currentBattle,{...reserve,hp:5}).hp,1);
  assert.equal(c.rivalSwitchCandidate(),-1);
  c.currentBattle={...c.currentBattle,enemyHP:20};
- assert.equal(c.rivalSwitchCandidate(),1);
+ assert.equal(c.rivalSwitchCandidate(),-1,"Even a wounded active fighter cannot voluntarily switch to a reserve at or below 30% HP");
  c.currentBattle={...battle,rivalSquad:[{...active,hp:0},reserve]};
  assert.equal(c.rivalSwitchCandidate(),1,"Live active HP is authoritative");
- c.currentBattle={...battle,lastRivalSwitch:3};assert.equal(c.rivalSwitchCandidate(),-1);
+ c.currentBattle={...battle,turn:4};assert.equal(c.rivalSwitchCandidate(),-1);
+ c.currentBattle={...battle,turn:9,lastRivalSwitch:5};assert.equal(c.rivalSwitchCandidate(),-1);
+ c.currentBattle={...battle,turn:10,lastRivalSwitch:5};assert.equal(c.rivalSwitchCandidate(),1);
+ c.currentBattle={...battle,turn:30,voluntaryRivalSwitches:3};assert.equal(c.rivalSwitchCandidate(),-1);
+ c.currentBattle={...battle,rivalSquad:[active,{...reserve,hp:30}]};assert.equal(c.rivalSwitchCandidate(),-1);
+ c.currentBattle={...battle,rivalSquad:[active,{...reserve,hp:31}]};assert.equal(c.rivalSwitchCandidate(),1);
+ c.currentBattle={...battle,rivalSquad:[active,{...reserve,hp:42}],hazards:{enemy:"shards"}};assert.equal(c.rivalSwitchCandidate(),-1);
+ c.currentBattle={...battle,rivalSquad:[active,{...reserve,hp:43}],hazards:{enemy:"shards"}};assert.equal(c.rivalSwitchCandidate(),1);
+ // A marginal improvement can justify a new swap, but not an immediate reversal.
+ c.elementMultiplier=(a,d,energy)=>a.secondaryCounter&&energy?1.3:1;
+ c.currentBattle={...battle,rivalSquad:[{...active,hp:60},{...reserve,hp:60}]};
+ assert.equal(c.rivalSwitchCandidate(),1);
+ c.currentBattle={...c.currentBattle,previousRivalIndex:1};assert.equal(c.rivalSwitchCandidate(),-1);
+ c.elementMultiplier=(a,d,energy)=>a.secondaryCounter&&energy?2:1;
+ assert.equal(c.rivalSwitchCandidate(),1,"A compelling reversal remains possible");
  c.currentBattle={...battle,rivalSquad:[active,{...reserve,boss:true}]};assert.equal(c.rivalSwitchCandidate(),-1);
  c.currentBattle={...battle,rivalSquad:[{...active,boss:true},reserve]};assert.equal(c.rivalSwitchCandidate(),-1);
  c.currentBattle={...battle,rivalSquad:[active,{...reserve,hp:0}]};assert.equal(c.rivalSwitchCandidate(),-1);
@@ -1160,4 +1174,33 @@ test("advanced enemy status utility respects immunity, active conditions, health
  assert.equal(value("burn",0),0);
  assert.equal(value("unknown"),0);
  assert.equal(JSON.stringify(b),before);
+});
+
+
+test("voluntary enemy switches use matchup-sensitive chances and count only successful swaps; rooted and forced replacements are independent",()=>{
+ const b={turn:5,activeRivalIndex:0,enemy:{name:"A"},rivalSquad:[{hp:50,maxHP:100},{hp:100,maxHP:100}]};
+ let rooted=false,candidate=1,improvement=.8,success=true,calls=0,rolls=0;
+ const c=vm.createContext({currentBattle:b,combatCondition:()=>rooted?{kind:"rooted"}:null,rivalSwitchCandidate:()=>({index:candidate,improvement}),
+  activateRivalMember:index=>{calls++;if(!success)return false;b.activeRivalIndex=index;return true;}});
+ vm.runInContext(fn("tryRivalVoluntarySwitch","function enemyAttack("),c);
+ assert.equal(c.tryRivalVoluntarySwitch(()=>.35),false);assert.equal(calls,0);
+ rooted=true;assert.equal(c.tryRivalVoluntarySwitch(()=>{rolls++;return 0;}),false);assert.equal(rolls,0);rooted=false;
+ candidate=-1;assert.equal(c.tryRivalVoluntarySwitch(()=>{rolls++;return 0;}),false);assert.equal(rolls,0);candidate=1;
+ success=false;assert.equal(c.tryRivalVoluntarySwitch(()=>0),false);assert.equal(b.voluntaryRivalSwitches,undefined);
+ success=true;assert.equal(c.tryRivalVoluntarySwitch(()=>.349),true);assert.equal(b.voluntaryRivalSwitches,1);
+ assert.equal(b.lastRivalSwitch,5);assert.equal(b.previousRivalIndex,0);assert.equal(b.activeRivalIndex,1);
+ candidate=0;improvement=1.25;b.turn=10;
+ assert.equal(c.tryRivalVoluntarySwitch(()=>.95),false);assert.equal(b.voluntaryRivalSwitches,1);
+ assert.equal(c.tryRivalVoluntarySwitch(()=>.949),true);assert.equal(b.voluntaryRivalSwitches,2);
+ assert.equal(b.previousRivalIndex,1);assert.equal(b.lastRivalSwitch,10);
+ improvement=1.249;candidate=1;b.turn=15;
+ assert.equal(c.tryRivalVoluntarySwitch(()=>.35),false);assert.equal(b.voluntaryRivalSwitches,2);
+ // The real activation handler is also used for automatic knockout replacements.
+ const forced={activeRivalIndex:0,enemy:{name:"Down"},enemyHP:0,turn:2,voluntaryRivalSwitches:3,lastRivalSwitch:1,previousRivalIndex:2,
+  rivalSquad:[{hp:0,monster:{name:"Down"}},{hp:20,maxHP:100,signal:15,guard:false,monster:{name:"Next"}}]};
+ const noop=()=>{};
+ const f=vm.createContext({currentBattle:forced,saveActiveRivalState:noop,triggerHazard:()=>"",entryPassive:noop,renderArenaMonster:noop,enemyBattleMonster:{},updateBattleHealth:noop,updateBattleSignals:noop});
+ vm.runInContext(fn("activateRivalMember","// Phase 10E.3"),f);
+ assert.equal(f.activateRivalMember(1),true);assert.equal(forced.activeRivalIndex,1);assert.equal(forced.enemyHP,20);
+ assert.equal(forced.voluntaryRivalSwitches,3);assert.equal(forced.lastRivalSwitch,1);assert.equal(forced.previousRivalIndex,2);
 });

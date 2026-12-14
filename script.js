@@ -7513,13 +7513,14 @@ function rivalSwitchEntry(b,member){
   if(hazard==="mine")signal-=Math.min(25,signal);
   return {hp,signal};
 }
-function rivalSwitchCandidate() {
+function rivalSwitchCandidate(detail=false) {
   const b=currentBattle;
   if (!b || !b.rivalSquad) return -1;
   const now=b.activeRivalIndex,active=b.rivalSquad[now];
   if(!active||active.boss||b.enemyHP<=0)return -1;
-  // Retain the existing cooldown and minimum improvement. Switching uses a turn.
-  if(b.turn-(b.lastRivalSwitch||0)<3)return -1;
+  // Voluntary swaps are occasional tactical decisions, not a repetitive loop.
+  // Forced replacements use activateRivalMember directly and are never limited.
+  if(b.turn<5||(b.voluntaryRivalSwitches||0)>=3||b.turn-(b.lastRivalSwitch||0)<5)return -1;
   const player=b.player;
   const score=(member,hp,signal)=>{
     const role=getRole(member.monster);
@@ -7536,12 +7537,14 @@ function rivalSwitchCandidate() {
   b.rivalSquad.forEach((member,index)=>{
     if(index===now||member.hp<=0||member.boss)return;
     const entry=rivalSwitchEntry(b,member);
-    // Do not sacrifice a healthy active fighter for a nearly defeated reserve.
-    if(entry.hp<=member.maxHP*.15&&b.enemyHP>=b.enemyMaxHP*.25)return;
-    const value=score(member,entry.hp,entry.signal);
+    // Require a healthy incoming fighter even after applying entry hazards.
+    if(entry.hp<=member.maxHP*.30)return;
+    // A switch straight back to the previous fighter must justify twice the
+    // ordinary matchup improvement (0.45 baseline + 0.45 penalty).
+    const value=score(member,entry.hp,entry.signal)-(index===b.previousRivalIndex?.45:0);
     if(value>bestScore){best=index;bestScore=value;}
   });
-  return best;
+  return detail?{index:best,improvement:bestScore-baseline}:best;
 }
 
 function elementMultiplier(attacker,defender,energy=false,battle=null){
@@ -8409,6 +8412,23 @@ function enemyConditionValue(b,kind,damage){
   return Math.max(0,Math.min(cap,chance*utility));
 }
 
+// Phase 10E.7: count only successful voluntary switches and keep the turn cost.
+function tryRivalVoluntarySwitch(random=Math.random){
+  const b=currentBattle;
+  if(!b?.rivalSquad||combatCondition(b.enemy)?.kind==="rooted")return false;
+  const choice=rivalSwitchCandidate(true);
+  const candidate=choice?.index??-1;
+  // Ordinary swaps remain infrequent. Strong matchup improvements are more
+  // reliable, but never bypass the cooldown or three-swap cap.
+  if(candidate<0||random()>=(choice.improvement>=1.25?.95:.35))return false;
+  const from=b.activeRivalIndex;
+  if(!activateRivalMember(candidate))return false;
+  b.lastRivalSwitch=b.turn;
+  b.previousRivalIndex=from;
+  b.voluntaryRivalSwitches=(b.voluntaryRivalSwitches||0)+1;
+  return true;
+}
+
 function enemyAttack(previousAction = "") {
   if (!currentBattle || battleFinished || currentBattle.enemyHP <= 0) return;
 
@@ -8437,17 +8457,11 @@ function enemyAttack(previousAction = "") {
   }
   // Rival trainers sometimes sacrifice their counterattack to swap
   // into a fresh teammate that counters the player's current type.
-  if (!commitAttack && combatCondition(enemy)?.kind!=="rooted" && currentBattle.rivalSquad && currentBattle.turn > 1 &&
-      !currentBattle.rivalSquad[currentBattle.activeRivalIndex].boss) {
-    const candidate = rivalSwitchCandidate();
-    if (candidate >= 0 && Math.random() < 0.65) {
-      activateRivalMember(candidate);
-      currentBattle.lastRivalSwitch=currentBattle.turn;
-      battleLog.textContent = "TURN " + currentBattle.turn + ": " +
-        previousAction + " " + currentBattle.rivalName +
-        " switches to " + currentBattle.enemy.name + " for a better tactical matchup!"+currentBattle.enemyEntry;
-      return;
-    }
+  if (!commitAttack && currentBattle.rivalSquad && tryRivalVoluntarySwitch()) {
+    battleLog.textContent = "TURN " + currentBattle.turn + ": " +
+      previousAction + " " + currentBattle.rivalName +
+      " switches to " + currentBattle.enemy.name + " for a better tactical matchup!"+currentBattle.enemyEntry;
+    return;
   }
 
   const bossMember = currentBattle.rivalSquad &&
@@ -8906,8 +8920,10 @@ function startArenaBattle(tutorial = false) {
       boss:true, bossTitle:"GRAND CHAMPION", bossMove:"CHAMPION NOVA", awakened:false});
   }
   if(towerFloor){
-    // Preserve the rising Tower curve and floor-100 cap while offsetting stronger AI.
-    const scale=1+Math.min(towerFloor,100)*.0055;
+    // Introduce the switching compensation gradually over the first 25 floors.
+    // Floor 1 retains its original HP scale; floors 25+ retain the 2% adjustment.
+    const openingRamp=Math.min(1,Math.max(0,(towerFloor-1)/24));
+    const scale=(1+Math.min(towerFloor,100)*.0055)*(1+(1.02-1)*openingRamp);
     rivalSquad.forEach((member,index)=>{
       const guardian=towerFloor%5===0&&index===2;
       member.hp=member.maxHP=Math.ceil(member.maxHP*scale*(guardian?1.15:1));
