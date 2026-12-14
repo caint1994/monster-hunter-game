@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import vm from "node:vm";
+import progression from "../balance/progression.cjs";
 
 const source=readFileSync(new URL("../script.js",import.meta.url),"utf8");
 function extract(name,next){
@@ -75,4 +76,28 @@ test("battle EXP never mutates player/enemy save objects",()=>{
   const before=JSON.stringify([enemy,player,battle]);
   assert.ok(context.battleExperience(enemy,player,battle)>0);
   assert.equal(JSON.stringify([enemy,player,battle]),before);
+});
+
+
+test("Phase 10F progression benchmark covers the complete ladder and real encounter EXP",()=>{
+  const audit=progression.runAudit();
+  assert.equal(audit.species,48);
+  assert.equal(Object.keys(audit.xpTo100).length,6);
+  const costs=Object.values(audit.xpTo100);
+  assert.ok(costs.every((n,i)=>Number.isSafeInteger(n)&&n>0&&(!i||n>costs[i-1])));
+  assert.equal(audit.modeRewards.length,27);
+  for(const row of audit.modeRewards){
+    assert.equal(row.samples,48);
+    assert.ok(row.knockouts>=48&&row.grossXPPerWin>=row.grossXPPerKO&&row.grossXPPerKO>0);
+  }
+  for(const projection of audit.projections){
+    assert.deepEqual(projection.checkpoints.map(r=>r.stage),[1,25,50,100,200,300,400]);
+    for(let i=0;i<projection.checkpoints.length;i++){
+      const r=projection.checkpoints[i],previous=projection.checkpoints[i-1];
+      assert.ok(r.meanLevel>=1&&r.meanLevel<=100&&r.meanLowestLevel<=r.meanLevel);
+      assert.ok(!previous||r.meanLevel>=previous.meanLevel&&r.meanAppliedXP>=previous.meanAppliedXP);
+      assert.ok(r.meanAppliedXP<=audit.xpTo100[projection.rarity]*projection.teamSize);
+    }
+  }
+  console.log("Phase 10F progression projection:",JSON.stringify(audit));
 });
