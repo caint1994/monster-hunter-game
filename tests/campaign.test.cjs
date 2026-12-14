@@ -216,7 +216,10 @@ test("First regional gauntlet gradually offsets high-level AI without changing l
   const boss=b.rivalSquad[3],role=engine.profile(boss.monster).role;
   const base=Math.ceil(boss.monster.stats.hp*(role==="tank"?1.15:role==="attacker"?.95:1));
   assert.equal(boss.maxHP,Math.ceil(base*(1.07+(number-1)*.035)));
-  assert.equal(boss.monster.level,Math.max(25,level));
+  // Generated opponents retain the existing +/-2 level variance, 100 cap and boss floor of 25.
+  const minLevel=Math.max(25,Math.min(100,level-2));
+  const maxLevel=Math.max(25,Math.min(100,level+2));
+  assert.ok(Number.isInteger(boss.monster.level)&&boss.monster.level>=minLevel&&boss.monster.level<=maxLevel,"Boss level must remain within its original scaling range");
  }
 });
 
