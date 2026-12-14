@@ -16,7 +16,7 @@ function extract(name){
   }
   throw Error("Unclosed function "+name);
 }
-const functions=["typeFactor","squadAttackTypes","squadCounterTypes","squadResistTypes","chooseBalancedSquad","nextCounterStage","counterSquadCandidates","quickBuildSquad","renderBattleAssessment"];
+const functions=["selectedReplayStage","typeFactor","squadAttackTypes","squadCounterTypes","squadResistTypes","chooseBalancedSquad","nextCounterStage","counterSquadCandidates","quickBuildSquad","renderBattleAssessment"];
 const actual=functions.map(extract).join("\n");
 
 function harness(options={}){
@@ -29,6 +29,7 @@ function harness(options={}){
   const nodes=new Map();
   for(const id of ["quickSquadStatus","nextBattleReadiness","nextBattleStrengths","nextBattleRisks","nextBattleAdvice"])
     nodes.set(id,{textContent:""});
+  if(options.replayStage!==undefined)nodes.set("ladderReplayStage",{value:String(options.replayStage)});
   const doc={getElementById:id=>nodes.get(id)||null};
   const context=vm.createContext({document:doc,Number,Math,Set,Map,String,
     getBattleType:m=>m.type,battleElements:m=>m.types||[m.type],getRole:m=>m.role,monsterStats:m=>({attack:m.power}),
@@ -156,4 +157,16 @@ test("a badly underlevelled counter is not promoted ahead of a battle-ready lead
   const first=Array.from(h.squad());
   h.run('quickBuildSquad("counter")');
   assert.deepEqual(Array.from(h.squad()),first);
+});
+
+
+test("completed ladders use validated replay selection for counter recommendations",()=>{
+  const h=harness({standardCleared:400,rivalCleared:400,replayStage:100});
+  assert.equal(h.run("nextCounterStage().number"),100);
+  h.run("rivalModeSelected=true");
+  assert.equal(h.run("nextCounterStage().number"),100);
+  h.nodes.get("ladderReplayStage").value="999";
+  assert.equal(h.run("nextCounterStage().number"),400);
+  const locked=harness({standardCleared:10,replayStage:100});
+  assert.equal(locked.run("nextCounterStage().number"),11);
 });

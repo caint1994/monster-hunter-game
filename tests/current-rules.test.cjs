@@ -904,6 +904,9 @@ test("easy Standard auto battle requires a clear level and stat lead and stops b
  const stats=n=>Object.fromEntries(["hp","attack","defence","specialAttack","specialDefence","speed"].map(k=>[k,n]));
  const b={standardNumber:12,player:{level:20,stats:stats(120)},enemy:{level:15,stats:stats(100)},playerHP:100,playerMaxHP:100,enemyHP:100,playerSignal:20,turn:1};
  assert.equal(c.easyBattleEligible(b),true);assert.equal(c.easyBattleSafe(b),true);
+ assert.equal(c.easyBattleEligible({...b,standardNumber:0,replayStage:40}),true);
+ assert.equal(c.easyBattleEligible({...b,standardNumber:0,replayStage:40,rivalLadder:true}),false);
+ assert.equal(c.easyBattleEligible({...b,standardNumber:0,replayStage:40,wildEncounter:true}),false);
  for(const changes of [{standardNumber:0},{standardNumber:401},{tutorial:true},{developerPractice:true},{rivalSquad:[]},{rivalLadder:true},{championship:true},{towerFloor:1},{regionIndex:0},{secretCode:"boss"}]){
   assert.equal(c.easyBattleEligible({...b,...changes}),false);
  }

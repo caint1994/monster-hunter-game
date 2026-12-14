@@ -2098,6 +2098,55 @@ test("Rival reward completed-ladder practice keeps level 100 opponents and 80 HC
   assert.equal(JSON.parse(app.storage.get("monsterDiscoveryExpansion")).rivalCleared,400);
 });
 
+test("completed Standard ladder offers adjustable replay training without new progress or milestone claims", async () => {
+  const fighters=[{...monster,level:70,xp:0,rarity:"Legendary"},
+    {...monster,barcode:"5901234123464",familyId:"water",level:1,xp:0},
+    {...monster,barcode:"5901234123471",familyId:"electric",level:1,xp:0}];
+  const expansion={claims:{},equipped:{},eggs:{},skins:{},standardCleared:400};
+  const app=createGame(JSON.stringify(fighters),"",()=>0.6,null,null,null,null,null,null,{expansion,realLadder:true});
+  const initialSeekerXP=JSON.parse(app.storage.get("monsterHunterMissions")).seekerXP;
+  app.browserWindow.showSection("battleSection");
+  await app.el("arenaModeButton").click();
+  assert.equal(app.el("ladderReplayControl").hidden,false);
+  app.el("ladderReplayStage").value="40";
+  app.el("ladderReplayStage").onchange();
+  assert.match(app.el("nextBattleOpponent").textContent,/Opponent level 10/);
+  assert.match(app.el("nextBattleRewards").textContent,/2 Honour Coins.*1 Seeker EXP.*no new ladder milestone/);
+  for(let i=0;i<3;i++)await app.el("battleMonsterSelect").children[i].children.find(x=>x.textContent==="SELECT SCANBORN").click();
+  await app.el("startBattleButton").click();
+  assert.ok(app.el("enemyBattleMonster").children.some(child=>/Level 10/.test(child.textContent)));
+  assert.equal(app.el("easyBattleControls").hidden,false);
+  for(let i=0;i<80&&app.el("battleResult").style.display!=="block";i++){
+    await app.el(app.el("elementalButton").disabled?"attackButton":"elementalButton").click();
+  }
+  assert.equal(app.el("battleResultTitle").textContent,"🏆 VICTORY!");
+  assert.equal(JSON.parse(app.storage.get("monsterHunterEconomy")),2);
+  assert.equal(JSON.parse(app.storage.get("monsterHunterMissions")).seekerXP,initialSeekerXP+1);
+  assert.equal(JSON.parse(app.storage.get("monsterDiscoveryExpansion")).standardCleared,400);
+  assert.doesNotMatch(app.el("battleResultMessage").textContent,/Milestone reward unlocked|400\/400 cleared/);
+  for(const fighter of fighters.slice(1)){
+    const trained=savedMonsters(app).find(m=>m.barcode===fighter.barcode);
+    assert.ok(trained.level>1||trained.xp>0,"Unused squad member receives EXP");
+  }
+  assert.ok(app.el("battleNextStepsActions").children.some(x=>x.textContent==="Train again"));
+});
+
+test("unfinished Standard ladder ignores replay selection; Rival replay uses chosen level but no auto battle",async()=>{
+  const lead={...monster,level:70,xp:0,rarity:"Legendary"};
+  const app=createGame(JSON.stringify([lead]),"",()=>0.6,null,null,null,null,null,null,
+    {expansion:{claims:{},equipped:{},eggs:{},skins:{},standardCleared:100,rivalCleared:400},realLadder:true});
+  app.el("ladderReplayStage").value="4";
+  await startGame(app);
+  assert.equal(app.el("ladderReplayControl").hidden,true);
+  assert.ok(app.el("enemyBattleMonster").children.some(child=>/Level 26/.test(child.textContent)));
+  await app.el("battleAgainButton").click();
+  await beginRivalBattle(app,1);
+  assert.equal(app.el("ladderReplayControl").hidden,false);
+  assert.match(app.el("rivalModeStatus").textContent,/Level 1 practice.*1 HC per win/);
+  assert.ok(app.el("enemyBattleMonster").children.some(child=>/Level 1$/.test(child.textContent)));
+  assert.equal(app.el("easyBattleControls").hidden,true);
+});
+
 test("wild barcode fights remain one-enemy encounters even if rival mode was chosen", async () => {
   const app=createGame();
   app.browserWindow.showSection("battleSection");
