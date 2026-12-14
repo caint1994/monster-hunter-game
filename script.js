@@ -656,6 +656,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (sectionId === "adventureSection") renderAdventure();
     if (sectionId === "bestiarySection") renderBestiary();
     if (sectionId === "inventorySection") renderInventory();
+    if(typeof currentBattle!=="undefined"&&currentBattle?.autoEnabled)stopEasyBattle(currentBattle,"Auto paused — left battle.");
     if (sectionId === "battleSection") {
       document.getElementById("firstBattleTip").hidden = true;
       renderBattleSelection();
@@ -7630,6 +7631,8 @@ function updateBattleSignals() {
   saveActiveRivalState();
   renderSquadRoster();
   renderRivalRoster();
+  renderEasyBattleControls(currentBattle);
+  scheduleEasyBattle(currentBattle);
 }
 
 // Visual-only effects. HP, damage, XP, turns and enemy decisions remain synchronous.
@@ -7640,12 +7643,14 @@ function animateBattleNode(node,frames,options,key){
 }
 
 function moveVisual(side,title,from=side){
+  if(typeof currentBattle!=="undefined"&&currentBattle?.easySpeed>1)return false;
   if(!window.scanbornMoves)return false;
   const target=side==="player"?playerBattleMonster:enemyBattleMonster;
   const origin=from==="player"?playerBattleMonster:enemyBattleMonster;
   return window.scanbornMoves.play(target,origin,title,origin?.dataset.element);
 }
 function battleEffect(side, amount, kind = "hit", typed=false, move="", critical=false, strong=false) {
+  if(typeof currentBattle!=="undefined"&&currentBattle?.easySpeed>1)return;
   const container=side==="player"?playerBattleMonster:enemyBattleMonster;
   // Retain audible combat feedback; combat math and text logs run elsewhere.
   const attacker=side==="player"?enemyBattleMonster:playerBattleMonster;
@@ -7940,6 +7945,7 @@ function renderBattleNextSteps(won){
 function finishBattle(won, message) {
   if (battleFinished) return;
   battleFinished = true;
+  stopEasyBattle(currentBattle,"");
   document.getElementById("firstBattleTip").hidden = true;
   const winnerArt = (won?playerBattleMonster:enemyBattleMonster).querySelector(".creature-artwork");
   const loserArt = (won?enemyBattleMonster:playerBattleMonster).querySelector(".creature-artwork");
@@ -8042,6 +8048,97 @@ function finishBattle(won, message) {
   renderBattleNextSteps(won);
 }
 
+
+ // Easy Standard battles only. No new rewards, saved flags, combat math or online rules.
+ function easyBattleEligible(b){
+   return !!(b&&Number.isInteger(b.standardNumber)&&b.standardNumber>=1&&b.standardNumber<=400&&
+     !b.tutorial&&!b.developerPractice&&!b.rivalSquad&&!b.rivalLadder&&!b.championship&&!b.towerFloor&&
+     b.regionIndex==null&&!b.secretCode&&Number.isFinite(b.player?.level)&&Number.isFinite(b.enemy?.level)&&
+     b.player.level>=b.enemy.level+5);
+ }
+ function easyBattleSafe(b){
+   return easyBattleEligible(b)&&b.playerHP>0&&b.enemyHP>0&&
+     b.playerHP>b.playerMaxHP*.35&&(!b.autoPlayer||b.autoPlayer===b.player)&&
+     (!b.autoEnabled||b.turn-b.autoStartTurn<40);
+ }
+ // Use actual equipped move definitions, opponent defences, guard and hit odds.
+ // This heuristic only chooses an action: the existing battle engine resolves it.
+ function easyBattleChoice(b){
+   let best=null;
+   for(const key of equippedMoves(b.player)){
+     const move=moveDefinition(b.player,key),cost=move.cost||0;
+     if(cost>b.playerSignal)continue;
+     const raw=move.pierce?getMoveDamage(b.player,b.enemy,move.power,false,true):
+       standardMoveDamage(b.player,b.enemy,!!move.energy)*move.power;
+     const hit=Math.max(0,Math.min(100,moveAccuracy(key,b.player)))/100;
+     const crit=Math.max(0,Math.min(100,moveCrit(key,b.player)))/100;
+     const guard=b.enemyGuard?(move.pierce?.8:.5):1;
+     const normal=Math.max(1,Math.ceil(Math.max(1,Math.round(raw))*guard));
+     const critical=Math.max(1,Math.ceil(Math.round(Math.max(1,Math.round(raw))*1.5)*guard));
+     const expected=hit*((1-crit)*Math.min(b.enemyHP,normal)+crit*Math.min(b.enemyHP,critical));
+     const knockout=hit*((1-crit)*Number(normal>=b.enemyHP)+crit*Number(critical>=b.enemyHP));
+     const gain=Math.min(move.gain||0,Math.max(0,100-b.playerSignal+cost));
+     const score=expected+knockout*b.enemyHP*.5+hit*gain*.08-cost*.035;
+     if(!best||score>best.score)best={key,score};
+   }
+   return best?.key||null;
+ }
+ function renderEasyBattleControls(b){
+   const panel=document.getElementById("easyBattleControls");
+   if(!panel)return;
+   const visible=!battleFinished&&easyBattleEligible(b);
+   panel.hidden=!visible;
+   if(!visible)return;
+   const toggle=document.getElementById("autoBattleToggle"),speed=document.getElementById("battleSpeedButton");
+   toggle.textContent=b.autoEnabled?"Pause auto battle":"Auto battle";
+   toggle.setAttribute("aria-pressed",String(!!b.autoEnabled));
+   toggle.disabled=!b.autoEnabled&&!easyBattleSafe(b);
+   speed.textContent="Fast forward: "+(b.easySpeed||1)+"×";
+   document.getElementById("easyBattleNotice").textContent=b.autoNotice||
+     (b.autoEnabled?"Auto battle is choosing your equipped moves. Tap Pause at any time.":"Easy Standard battle · 5+ level advantage. Auto pauses at 35% HP.");
+ }
+ function stopEasyBattle(b,message=""){
+   if(!b)return;
+   if(b.autoTimer!=null){clearTimeout(b.autoTimer);b.autoTimer=null;}
+   b.autoEnabled=false;b.autoPlayer=null;b.autoNotice=message;
+   if(currentBattle===b)renderEasyBattleControls(b);
+ }
+ function scheduleEasyBattle(b){
+   if(!b?.autoEnabled||b.autoTimer!=null||pacedBattle===b||battleFinished)return;
+   if(!easyBattleSafe(b)){stopEasyBattle(b,"Auto paused — review your Scanborn's HP or battle conditions.");return;}
+   if(currentSection!=="battleSection"||document.hidden||battleArena.style.display==="none"){
+     stopEasyBattle(b,"Auto paused — battle is not visible.");return;
+   }
+   b.autoTimer=setTimeout(()=>{
+     b.autoTimer=null;
+     if(currentBattle!==b||!b.autoEnabled||battleFinished)return;
+     if(!easyBattleSafe(b)||currentSection!=="battleSection"||document.hidden||battleArena.style.display==="none"){
+       stopEasyBattle(b,"Auto paused — return to manual control.");return;
+     }
+     if(pacedBattle===b)return; // The unlock path schedules the next action.
+     const key=easyBattleChoice(b);
+     if(key)useCoreMove(key);
+     else performBattleGuard(); // All equipped attacks require more Signal.
+   },Math.max(100,Math.round(350/(b.easySpeed||1))));
+ }
+ document.getElementById("autoBattleToggle")?.addEventListener("click",()=>{
+   const b=currentBattle;
+   if(!b||battleFinished||!easyBattleEligible(b))return;
+   if(b.autoEnabled){stopEasyBattle(b,"Auto paused — you are in control.");return;}
+   if(!easyBattleSafe(b))return;
+   b.autoEnabled=true;b.autoStartTurn=b.turn;b.autoPlayer=b.player;b.autoNotice="";
+   renderEasyBattleControls(b);scheduleEasyBattle(b);
+ });
+ document.getElementById("battleSpeedButton")?.addEventListener("click",()=>{
+   const b=currentBattle;
+   if(!b||battleFinished||!easyBattleEligible(b))return;
+   b.easySpeed=b.easySpeed===2?4:b.easySpeed===4?1:2;
+   renderEasyBattleControls(b);
+ });
+ document.addEventListener("visibilitychange",()=>{
+   if(document.hidden&&currentBattle?.autoEnabled)stopEasyBattle(currentBattle,"Auto paused — game was hidden.");
+ });
+
 // Separate the two combat actions without changing speed or damage rules.
 const battleActionDelay = 950;
 function lockBattleTurn(battle) {
@@ -8057,6 +8154,8 @@ function unlockBattleTurn(battle) {
   if (currentBattle === battle) updateBattleSignals();
 }
 battleArena.addEventListener("click", event => {
+  if(event.target.closest?.("#autoBattleToggle,#battleSpeedButton"))return;
+  if(currentBattle?.autoEnabled&&event.target.closest?.("button"))stopEasyBattle(currentBattle,"Auto paused — manual control.");
   if (pacedBattle && pacedBattle === currentBattle && !battleFinished) {
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -8082,8 +8181,8 @@ function endPlayerTurn(actionMessage, skipCounterattack = false) {
         enemyAttack(actionMessage);
         if (!battleFinished) battle.turn++;
         updateBattleSignals();
-      } finally { setTimeout(() => unlockBattleTurn(battle), battleActionDelay); }
-    }, battleActionDelay);
+      } finally { setTimeout(() => unlockBattleTurn(battle), Math.round(battleActionDelay/(battle.easySpeed||1))); }
+    }, Math.round(battleActionDelay/(battle.easySpeed||1)));
     return;
   }
   if (!battleFinished) currentBattle.turn++;
@@ -8438,6 +8537,7 @@ function startArenaBattle(tutorial = false) {
     return;
   }
 
+  stopEasyBattle(currentBattle,"");
   battleSetup.style.display = "none";
   battleArena.style.display = "block";
   document.getElementById("battleTypeLegend").hidden = false;
@@ -8868,8 +8968,8 @@ function resolveOffensiveTurn(action,key){
       if(battle.player!==player){battle.turn++;updateBattleSignals();return;}
       battle.initiativeLog=firstAction;
       try{act();}finally{delete battle.initiativeLog;}
-    }finally{setTimeout(()=>unlockBattleTurn(battle),battleActionDelay);}
-  },battleActionDelay);
+    }finally{setTimeout(()=>unlockBattleTurn(battle),Math.round(battleActionDelay/(battle.easySpeed||1)));}
+  },Math.round(battleActionDelay/(battle.easySpeed||1)));
 }
 
 // Roll only on committed moves. Damage previews and AI estimates stay deterministic.
@@ -9422,15 +9522,16 @@ document.getElementById("turnTactics")?.addEventListener("click",event=>{
   });
 });
 
-defendButton.addEventListener("click", () => {
-  if (!currentBattle || battleFinished ||
+function performBattleGuard(){
+  if (!currentBattle || battleFinished || pacedBattle===currentBattle ||
       currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
   if(!playerConditionAllowsAction())return;
   playerIsDefending = true;
   battleEffect("player", null, "guard");
   gainSignal("player", 30);
   endPlayerTurn(currentBattle.player.name + " guards and gains 30 Signal.");
-});
+}
+defendButton.addEventListener("click", performBattleGuard);
 
 function applySignatureAttack(...args) {
   // Presentation metadata is independent of move text and damage calculations.
@@ -9635,6 +9736,7 @@ specialButton.addEventListener("click", () => {
 
 battleAgainButton.addEventListener("click", () => {
   if (!currentBattle?.tutorial) pendingWildEncounter = null;
+  stopEasyBattle(currentBattle,"");
   currentBattle = null;
   developerPracticeSelected = false;
   championshipSelected = false; towerSelected=false;
