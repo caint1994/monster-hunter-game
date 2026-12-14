@@ -33,6 +33,12 @@ test("unavailable saved EXP does not display an earned bonus breakdown",()=>{
   assert.match(source,/entries:xpSaved\?xpResults\.map/);
 });
 test("battle EXP breakdown remains accessible and does not imply rewards outside victory",()=>{
-  assert.match(html,/id="battleRewardXP" aria-label="EXP earned by each participating Scanborn"/);
+  assert.match(html,/id="battleRewardXP" aria-label="EXP earned by each selected squad member"/);
   assert.match(source,/summary\.hidden=!won/);
+});
+
+
+test("victory explanation states that selected teammates earn shared, level-adjusted EXP",()=>{
+  assert.match(source,/Each knockout grants full EXP to the active Scanborn and 50% of their own level-adjusted EXP to every other selected teammate/);
+  assert.match(source,/recordSquadBattleXP\(currentBattle,recipient,Boolean\(activeRival\?\.boss\)\)/);
 });
