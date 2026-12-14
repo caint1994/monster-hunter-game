@@ -1938,7 +1938,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(!Number.isSafeInteger(xp)||xp<0||!Number.isSafeInteger(claimed)||claimed<1||claimed>hunterRank(xp).rank)return false;
     if(pending===undefined)return true;
     return !!pending&&typeof pending==="object"&&pending.rank===claimed+1&&pending.rank<=hunterRank(xp).rank&&
-      Number.isSafeInteger(pending.coinsBefore)&&pending.coinsBefore>=0&&Number.isSafeInteger(pending.coinsBefore+seekerRankReward(pending.rank).coins);
+      Number.isSafeInteger(pending.coinsBefore)&&pending.coinsBefore>=0&&(pending.version===undefined||pending.version===2)&&Number.isSafeInteger(pending.coinsBefore+seekerRankReward(pending.rank,pending.version??1).coins);
   }
   function initializeSeekerProgress(){
     if(!missionsWritable)return false;
@@ -1954,9 +1954,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     const node=document.getElementById("scannerSeekerXP");
     if(node){node.hidden=false;node.textContent="+"+amount+" Seeker EXP • Rank "+hunterRank(hunterPoints()).rank;}
   }
-  function seekerRankReward(rank){
+  function seekerRankReward(rank,version=2){
     if(!Number.isSafeInteger(rank)||rank<2)return null;
-    const reward={coins:50,essences:["xp_lesser"],monster:null,gear:null};
+    const coins=version===1?50:rank>=200?150:rank>=100?125:rank>=50?100:rank>=25?75:50;
+    const reward={coins,essences:[version===2&&rank>=50?"xp_charged":"xp_lesser"],monster:null,gear:null};
     if(rank%5===0){reward.coins+=100;reward.essences.push("xp_charged");}
     if(rank%10===0){reward.coins+=250;reward.essences.push("xp_refined");}
     if(rank===25)reward.monster="Rare";
@@ -1967,11 +1968,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     return reward;
   }
   function seekerRewardLabel(rank){
-    const reward=seekerRankReward(rank);
+    const pending=missionState.seekerPendingRank;
+    const reward=seekerRankReward(rank,pending?.rank===rank?(pending.version??1):2);
     if(!reward)return "Starter rank";
     return [reward.coins+" HC",...reward.essences.map(id=>itemCatalog[id].name),
-      ...(reward.monster?[reward.monster+" Scanborn"]:[]),...(reward.gear!==null?["Legendary equipment"]:[]),
-      ...(rank===100?["Mythical Seeker outfit"]:[])].join(" + ");
+      ...(reward.monster?[reward.monster+" Scanborn"]:[]),...(reward.gear!==null?["Legendary equipment"]:[])].join(" + ");
   }
   function seekerRewardsReady(){
     return Math.max(0,hunterRank(hunterPoints()).rank-(missionState.seekerClaimedRank||1));
@@ -1981,12 +1982,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   function claimSeekerRank(rank){
     if(!initializeSeekerProgress()||!economyWritable||!collectionWritable||!missionsWritable||
       !Number.isSafeInteger(rank)||rank!==missionState.seekerClaimedRank+1||rank>hunterRank(hunterPoints()).rank)return false;
-    const reward=seekerRankReward(rank);
+    const existing=missionState.seekerPendingRank;
+    const reward=seekerRankReward(rank,existing?(existing.version??1):2);
     if(!reward||(reward.gear!==null&&!expansionWritable))return false;
     let pending=missionState.seekerPendingRank;
     if(!pending){
       if(!Number.isSafeInteger(hunterCoins+reward.coins))return false;
-      pending={rank,coinsBefore:hunterCoins};
+      pending={rank,coinsBefore:hunterCoins,version:2};
       if(!saveMissions({...missionState,seekerPendingRank:pending}))return false;
     }
     if(pending.rank!==rank)return false;
