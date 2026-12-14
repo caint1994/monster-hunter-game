@@ -5381,6 +5381,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     rewards.textContent="Potential rewards: "+battleCoinReward(previewBattle)+
       " Honour Coins on a win • "+battleSeekerXP(previewBattle)+" Seeker EXP • Variable monster EXP"+
       (rival?" across three opponents":"")+
+      " • "+Math.round(squadBattleShareRate(previewBattle)*100)+"% shared EXP for teammates"+
       (cleared>=400?" • Repeat training; no new ladder milestone.":" • Milestone rewards at specified ladder checkpoints.");
   }
 
@@ -8209,15 +8210,23 @@ function battleExperience(enemy, player, battle, boss=false) {
   return Math.max(1,Math.round((22+level*5)*rarity*relative*species*mode*(boss?1.5:1)));
 }
 // Phase 10F.2: all selected squad members train from a successful battle.
-// The knockout recipient earns full EXP; teammates earn half of their own
-// level-adjusted award, even if unused or knocked out. Only the victory
-// path commits this ledger to the collection, and mastery remains separate.
+// The knockout recipient earns full EXP; teammates usually earn half of
+// their own level-adjusted award, even if unused or knocked out.
+// Phase 10F.7: high-level completed Standard replays train reserves faster.
+// Only the victory path commits this ledger; mastery remains separate.
+function squadBattleShareRate(battle){
+  const advancedStandardReplay=[200,300,400].includes(battle.replayStage)&&
+    !battle.standardNumber&&!battle.rivalNumber&&!battle.rivalLadder&&!battle.rivalSquad&&
+    !battle.tutorial&&!battle.developerPractice&&!battle.wildEncounter&&!battle.secretCode&&
+    !battle.championship&&!battle.towerFloor&&battle.regionIndex==null;
+  return advancedStandardReplay?.75:.5;
+}
 function recordSquadBattleXP(battle,recipient,boss=false){
   if(battle.developerPractice)return;
   const members=new Set([recipient,...(battle.squad||[]).map(member=>member.monster)]);
   for(const monster of members){
     if(!monster||monster.level>=100)continue;
-    const rate=monster===recipient?1:.5;
+    const rate=monster===recipient?1:squadBattleShareRate(battle);
     const amount=Math.max(1,Math.round(battleExperience(battle.enemy,monster,battle,boss)*rate));
     battle.xpLedger.set(monster,(battle.xpLedger.get(monster)||0)+amount);
   }
@@ -8391,7 +8400,7 @@ function finishBattle(won, message) {
       const reason=document.createElement("p");
       reason.textContent="EXP calculation: "+battleEXPReason(currentBattle)+
         ". Opponent level, rarity, combat stats and your Scanborn's level affect the award. "+
-        "Each knockout grants full EXP to the active Scanborn and 50% of their own level-adjusted EXP to every other selected teammate.";
+        "Each knockout grants full EXP to the active Scanborn and "+Math.round(squadBattleShareRate(currentBattle)*100)+"% of their own level-adjusted EXP to every other selected teammate.";
       xpSummary.append(reason);
       coinSummary.textContent=paid?"Honour Coins: +"+coins+" HC":"Honour Coins: Reward could not be saved.";
       const milestoneUnlocked=message.match(/Milestone reward unlocked[^.]*\./g)||[];
