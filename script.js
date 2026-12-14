@@ -7505,31 +7505,40 @@ function activateRivalMember(index) {
   return true;
 }
 
+// Phase 10E.3: evaluate a reserve's actual HP and Signal after entry hazards.
+function rivalSwitchEntry(b,member){
+  let hp=member.hp,signal=member.signal;
+  const hazard=b.hazards?.enemy;
+  if(hazard==="shards")hp-=Math.max(0,Math.min(hp-1,Math.ceil(member.maxHP*.12)));
+  if(hazard==="mine")signal-=Math.min(25,signal);
+  return {hp,signal};
+}
 function rivalSwitchCandidate() {
-  if (!currentBattle || !currentBattle.rivalSquad) return -1;
-  const now = currentBattle.activeRivalIndex;
-  const active = currentBattle.rivalSquad[now];
-  if (!active || active.hp <= 0) return -1;
-  // Don't waste a turn swapping: only consider switching when outmatched,
-  // at least one teammate counters the current player, and the rival
-  // has a substantial amount of remaining health.
-  if (currentBattle.turn - (currentBattle.lastRivalSwitch || 0) < 3) return -1;
-  const player=currentBattle.player;
+  const b=currentBattle;
+  if (!b || !b.rivalSquad) return -1;
+  const now=b.activeRivalIndex,active=b.rivalSquad[now];
+  if(!active||active.boss||b.enemyHP<=0)return -1;
+  // Retain the existing cooldown and minimum improvement. Switching uses a turn.
+  if(b.turn-(b.lastRivalSwitch||0)<3)return -1;
+  const player=b.player;
   const score=(member,hp,signal)=>{
     const role=getRole(member.monster);
-    const best=(a,d,charge)=>Math.max(elementMultiplier(a,d,false,currentBattle),
-      charge>=ELEMENTAL_COST?elementMultiplier(a,d,true,currentBattle):0);
-    return 2*best(member.monster,player,signal)-best(player,member.monster,currentBattle.playerSignal)
+    const best=(a,d,charge)=>Math.max(elementMultiplier(a,d,false,b),
+      charge>=ELEMENTAL_COST?elementMultiplier(a,d,true,b):0);
+    return 2*best(member.monster,player,signal)-best(player,member.monster,b.playerSignal)
       +0.6*hp/member.maxHP
-      +(role==="tank"&&currentBattle.playerSignal>=35?0.35:0)
-      +(role==="disruptor"&&currentBattle.playerSignal>=55&&signal>=40?0.45:0)
-      +(role==="attacker"&&currentBattle.playerHP<currentBattle.playerMaxHP*0.25?0.3:0);
+      +(role==="tank"&&b.playerSignal>=35?0.35:0)
+      +(role==="disruptor"&&b.playerSignal>=55&&signal>=40?0.45:0)
+      +(role==="attacker"&&b.playerHP<b.playerMaxHP*0.25?0.3:0);
   };
-  const baseline=score(active,currentBattle.enemyHP,currentBattle.enemySignal);
-  let best=-1, bestScore=baseline+0.45;
-  currentBattle.rivalSquad.forEach((member,index)=>{
+  const baseline=score(active,b.enemyHP,b.enemySignal);
+  let best=-1,bestScore=baseline+0.45;
+  b.rivalSquad.forEach((member,index)=>{
     if(index===now||member.hp<=0||member.boss)return;
-    const value=score(member,member.hp,member.signal);
+    const entry=rivalSwitchEntry(b,member);
+    // Do not sacrifice a healthy active fighter for a nearly defeated reserve.
+    if(entry.hp<=member.maxHP*.15&&b.enemyHP>=b.enemyMaxHP*.25)return;
+    const value=score(member,entry.hp,entry.signal);
     if(value>bestScore){best=index;bestScore=value;}
   });
   return best;
