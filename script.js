@@ -3034,12 +3034,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   // Phase 10C.2: deterministic, offline-only recommendations. Scores are relative
   // neutral-target heuristics, not predictions of win rate or actual battle damage.
   function recommendMoveLoadout(m,code,style="role"){
-    const role=getRole(m),stats=monsterStats(m);
+    const role=getRole(m),{opening,metrics}=moveLoadoutEvaluation(m,code);
     if(!["role","offence","signal"].includes(style))style="role";
-    const item=Object.hasOwn(expansion.claims,code)?expansion.claims[code]:null;
-    const bonus=kind=>item?.kind==="equipment"&&item.gear===kind?gearBonus(kind,item.tier):0;
-    const opening=Math.min(100,20+bonus("amplifier")+Math.round(100*geneBonus(m,"Focused")));
-    const peak=Math.max(1,stats.attack,stats.specialAttack);
     const reserve=style==="signal"||style==="role"&&(role==="support"||role==="disruptor"||role==="tank");
     const weights=style==="offence"?{damage:1.35,cost:.008,gain:.008,utility:.35}:
       reserve?{damage:1,cost:.024,gain:.03,utility:1.15}:{damage:1.15,cost:.013,gain:.019,utility:1};
@@ -3051,12 +3047,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       return .55;
     };
     const moves=Object.keys(coreMoves).filter(key=>coreMoves[key].level&&coreMoves[key].level<=m.level).map(key=>{
-      const move=moveDefinition(m,key),cost=move.cost||0,hit=Math.min(100,move.accuracy+bonus("lens"))/100;
-      const crit=Math.min(100,move.crit+bonus("scope"))/100;
-      const attack=move.energy?stats.specialAttack:stats.attack;
-      const power=move.pierce?1/.65:(move.energy?1.625:1)*(1+(offlineBalancedPower(m,!!move.energy)-75)/300);
-      const damage=attack/peak*power*move.power*(1+bonus("fang")/100)*(move.energy?1+bonus("charm")/100:1)*hit*(1+.5*crit);
-      const gain=(move.gain||0)*hit;
+      const {move,cost,hit,damage,gain}=metrics(key);
       const utility=effectValue(move.tactical)+(move.effect?.18:0)+(move.priority===1?.22:move.priority===-1?-.18:0);
       const score=damage*weights.damage-cost*weights.cost+gain*weights.gain+utility*weights.utility*hit+
         (cost>0&&cost<=opening?.18:0)+(move!==coreMoves[key]?.10:0);
@@ -3091,6 +3082,69 @@ document.addEventListener("DOMContentLoaded", async () => {
     return {keys:validMoves(m,keys)?keys:startingMoves.slice(),role,style,opening,
       generator:Math.round(Math.max(...free.map(x=>x.gain),0)),
       specialties,reason};
+  }
+  // Phase 10C.3: shared neutral damage estimate for recommendations and comparisons.
+  // No opponent, battle state, RNG or saved assignment changes.
+  function moveLoadoutEvaluation(m,code){
+    const stats=monsterStats(m),peak=Math.max(1,stats.attack,stats.specialAttack);
+    const item=Object.hasOwn(expansion.claims,code)?expansion.claims[code]:null;
+    const bonus=kind=>item?.kind==="equipment"&&item.gear===kind?gearBonus(kind,item.tier):0;
+    const opening=Math.min(100,20+bonus("amplifier")+Math.round(100*geneBonus(m,"Focused")));
+    function metrics(key){
+      const move=moveDefinition(m,key),cost=move.cost||0,hit=Math.min(100,move.accuracy+bonus("lens"))/100;
+      const crit=Math.min(100,move.crit+bonus("scope"))/100;
+      const attack=move.energy?stats.specialAttack:stats.attack;
+      const power=move.pierce?1/.65:(move.energy?1.625:1)*(1+(offlineBalancedPower(m,!!move.energy)-75)/300);
+      const damage=attack/peak*power*move.power*(1+bonus("fang")/100)*(move.energy?1+bonus("charm")/100:1)*hit*(1+.5*crit);
+      return {key,move,cost,hit,crit,damage,gain:(move.gain||0)*hit};
+    }
+    return {opening,metrics};
+  }
+  function summarizeMoveLoadout(m,keys,code){
+    if(!validMoves(m,keys))return null;
+    const {opening,metrics}=moveLoadoutEvaluation(m,code);
+    const moves=keys.map(metrics),free=moves.filter(x=>x.cost===0),paid=moves.filter(x=>x.cost>0);
+    const ready=moves.filter(x=>x.cost<=opening);
+    const best=rows=>rows.length?Math.round(100*Math.max(...rows.map(x=>x.damage))):null;
+    const average=key=>Math.round(1000*moves.reduce((sum,x)=>sum+x[key],0)/moves.length)/10;
+    const coverage=[...new Set(moves.map(({move})=>move.pierce?"Neutral piercing":
+      battleTypeNames[moveElement(m,!!move.energy)]+(move.energy?" energy":" physical")))];
+    const tactical=moves.flatMap(({move})=>{
+      const list=[];
+      if(move.tactical)list.push({attack:"Attack boost",defence:"Defence boost",speed:"Speed boost",
+        mend:"Ally healing",drain:"Signal drain"}[move.tactical]);
+      if(move.effect&&moveConditions[m.familyId])list.push("Chance of "+moveConditions[m.familyId]);
+      return list.filter(Boolean);
+    });
+    return {names:keys.map(key=>moveTitle(m,key)),opening,ready:ready.length,free:free.length,
+      accuracy:average("hit"),critical:average("crit"),bestDamage:best(moves),openingDamage:best(ready),freeDamage:best(free),
+      generator:Math.round(10*Math.max(...free.map(x=>x.gain),0))/10,
+      minCost:paid.length?Math.min(...paid.map(x=>x.cost)):null,
+      coverage,priority:moves.filter(x=>x.move.priority===1).length,
+      tactical:[...new Set(tactical)],specialties:moves.filter(x=>x.move!==coreMoves[x.key]).map(x=>moveTitle(m,x.key))};
+  }
+  function loadoutComparisonRows(m,equipped,proposed,equippedCode,proposedCode){
+    const a=summarizeMoveLoadout(m,equipped,equippedCode),b=summarizeMoveLoadout(m,proposed,proposedCode);
+    if(!a||!b)return [];
+    const number=n=>n===null?"None":String(n),percent=n=>n+"%",list=v=>v.length?v.join(" · "):"None";
+    return [
+      ["Held item",gearText(equippedCode),gearText(proposedCode)],
+      ["Moves",list(a.names),list(b.names)],
+      ["Best damage index",number(a.bestDamage),number(b.bestDamage)],
+      ["Best opening damage",number(a.openingDamage),number(b.openingDamage)],
+      ["Best free damage",number(a.freeDamage),number(b.freeDamage)],
+      ["Mean accuracy",percent(a.accuracy),percent(b.accuracy)],
+      ["Mean critical chance",percent(a.critical),percent(b.critical)],
+      ["Opening Signal",number(a.opening),number(b.opening)],
+      ["Moves affordable at opening",a.ready+"/4",b.ready+"/4"],
+      ["Free moves",a.free+"/4",b.free+"/4"],
+      ["Best expected Signal gain",number(a.generator),number(b.generator)],
+      ["Cheapest paid move",number(a.minCost),number(b.minCost)],
+      ["Attack coverage",list(a.coverage),list(b.coverage)],
+      ["Priority moves",number(a.priority),number(b.priority)],
+      ["Tactical effects",list(a.tactical),list(b.tactical)],
+      ["Species specialties",list(a.specialties),list(b.specialties)]
+    ];
   }
   function battleKitPanel(m){
     const box=document.createElement("details");
@@ -3178,9 +3232,35 @@ document.addEventListener("DOMContentLoaded", async () => {
     recommendButton.onclick=()=>{
       if(!editable||monsterBusy(m)||!collection.includes(m))return;
       refreshRecommendation();
-      draft=recommendation.keys.slice();draw();
+      draft=recommendation.keys.slice();draw();comparisonBox.open=true;
       recommendFeedback.textContent="Loaded into the move editor. Save changes to equip, or save to a preset. Nothing has been equipped yet.";
     };
+    const comparisonBox=add("details","");
+    add("summary","Compare equipped & proposed loadout",comparisonBox);
+    add("p","Damage index is a relative neutral-target estimate (higher is stronger), not actual HP damage or a win-rate prediction. Includes hit and critical chance and selected offensive equipment; excludes opponent stats, type matchups, stages and battle effects. Opening Signal is before formation bonuses.",comparisonBox);
+    const comparisonTable=add("table","",comparisonBox);
+    comparisonTable.style.cssText="width:100%;table-layout:fixed;border-collapse:collapse;font-size:13px;line-height:1.4;overflow-wrap:anywhere";
+    const comparisonHead=add("thead","",comparisonTable),headerRow=add("tr","",comparisonHead);
+    for(const [label,width] of [["Metric","34%"],["Equipped","33%"],["Proposed","33%"]]){
+      const th=add("th",label,headerRow);
+      th.scope="col";th.style.cssText="width:"+width+";padding:7px 4px;text-align:left;border-bottom:1px solid #4f8299;color:#a5f3ed";
+    }
+    const comparisonBody=add("tbody","",comparisonTable);
+    const comparisonStatus=add("p","",comparisonBox);comparisonStatus.setAttribute("role","status");
+    function refreshComparison(){
+      const active=equippedMoves(m),activeCode=expansion.equipped[m.barcode]||"";
+      const rows=loadoutComparisonRows(m,active,draft,activeCode,gear.value);
+      comparisonBody.replaceChildren();
+      for(const [label,left,right] of rows){
+        const row=add("tr","",comparisonBody);
+        const th=add("th",label,row);th.scope="row";th.style.cssText="text-align:left;vertical-align:top;padding:7px 4px;border-bottom:1px solid #31546a;font-weight:600";
+        for(const value of [left,right]){
+          const td=add("td",value,row);td.style.cssText="vertical-align:top;padding:7px 4px;border-bottom:1px solid #31546a";
+        }
+      }
+      const same=active.every((key,i)=>key===draft[i])&&activeCode===gear.value;
+      comparisonStatus.textContent=!rows.length?"Select four valid unlocked moves to compare.":same?"No unsaved move or held item changes.":"Preview only. Save changes to equip this loadout.";
+    }
     const presetBox=add("details","");
     add("summary","Saved move presets · 3 slots",presetBox);
     add("p","Save your four selected moves to a preset. Use a preset to equip its moves immediately without changing the held item. Offline battles only.",presetBox);
@@ -3190,9 +3270,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     const presetInfo=add("p","",presetBox);
     const presetActions=add("div","",presetBox);
     const presetSave=add("button","Save selected moves",presetActions);
+    const presetPreview=add("button","Preview preset",presetActions);
     const presetApply=add("button","Use preset",presetActions);
     const presetDelete=add("button","Delete preset",presetActions);
-    for(const button of [presetSave,presetApply,presetDelete])button.type="button";
+    for(const button of [presetSave,presetPreview,presetApply,presetDelete])button.type="button";
     const presetFeedback=add("p","",presetBox);
     presetFeedback.setAttribute("role","status");
     function refreshPresets(){
@@ -3206,7 +3287,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const selected=presets[index];
       presetInfo.textContent=selected?selected.map(key=>moveTitle(m,key)).join(" • "):"This slot is empty.";
       presetSave.disabled=!editable;
-      presetApply.disabled=presetDelete.disabled=!editable||!selected;
+      presetPreview.disabled=presetApply.disabled=presetDelete.disabled=!editable||!selected;
     }
     presetSelect.onchange=()=>{presetFeedback.textContent="";refreshPresets();};
     presetSave.onclick=()=>{
@@ -3214,6 +3295,13 @@ document.addEventListener("DOMContentLoaded", async () => {
       if(readMovePresets(m)[slot]&&!confirm("Replace preset "+(slot+1)+" with your selected moves?"))return;
       if(!changeMovePreset(m,slot,"save",draft)){presetFeedback.textContent="Could not save preset. Check your move selections and save access.";return;}
       refreshPresets();presetFeedback.textContent="Preset "+(slot+1)+" saved. Active moves and held item are unchanged.";
+    };
+    presetPreview.onclick=()=>{
+      if(!editable||monsterBusy(m)||!collection.includes(m))return;
+      const selected=readMovePresets(m)[Number(presetSelect.value)];
+      if(!selected)return;
+      draft=selected.slice();draw();comparisonBox.open=true;
+      presetFeedback.textContent="Preset loaded into the editor for comparison. Nothing has been equipped.";
     };
     presetApply.onclick=()=>{
       const slot=Number(presetSelect.value);
@@ -3234,7 +3322,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const bonus=id=>item?.gear===id?gearBonus(id,item.tier):0;
       gearNote.textContent=gearList.length?gearText(gear.value):"Scan barcodes to discover equipment.";
       tacticalNote.textContent=gearTacticalNote(m,gear.value,draft);
-      recommendFeedback.textContent="";refreshRecommendation();
+      recommendFeedback.textContent="";refreshRecommendation();refreshComparison();
       slots.forEach(([el,info],i)=>{
         const key=draft[i],move=moveDefinition(m,key);
         el.value=key;
@@ -3250,7 +3338,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const owner=collection.find(x=>x!==m&&gear.value&&expansion.equipped[x.barcode]===gear.value);
       if(owner&&!confirm("Move "+gearText(gear.value)+" from "+owner.name+" to "+m.name+"?"))return;
       if(!saveBattleKit(m,draft,gear.value)){feedback.textContent="Could not save. Reopen the profile and check your equipment.";return;}
-      refresh();
+      refresh();draw();
       feedback.textContent="Saved for "+m.name+".";
     };
     draw();
