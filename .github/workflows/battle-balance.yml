@@ -48,5 +48,12 @@ jobs:
         with:
           name: equipment-balance-results
           path: equipment-results.json
+      - name: Screen all 104 personalized moves
+        run: node balance/specialties.cjs specialty-results.json
+      - name: Upload specialty screening results
+        uses: actions/upload-artifact@v4
+        with:
+          name: specialty-balance-results
+          path: specialty-results.json
       - name: Replay offline battles and compare with Phase 9H
         run: node balance/check.mjs
