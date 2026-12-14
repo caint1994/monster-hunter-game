@@ -16,7 +16,7 @@ function extract(name){
   }
   throw Error("Unclosed function "+name);
 }
-const functions=["typeFactor","chooseBalancedSquad","nextCounterStage","counterSquadCandidates","quickBuildSquad","renderBattleAssessment"];
+const functions=["typeFactor","squadAttackTypes","squadCounterTypes","squadResistTypes","chooseBalancedSquad","nextCounterStage","counterSquadCandidates","quickBuildSquad","renderBattleAssessment"];
 const actual=functions.map(extract).join("\n");
 
 function harness(options={}){
@@ -31,7 +31,10 @@ function harness(options={}){
     nodes.set(id,{textContent:""});
   const doc={getElementById:id=>nodes.get(id)||null};
   const context=vm.createContext({document:doc,Number,Math,Set,Map,String,
-    getBattleType:m=>m.type,battleElements:m=>[m.type],getRole:m=>m.role,monsterStats:m=>({attack:m.power}),
+    getBattleType:m=>m.type,battleElements:m=>m.types||[m.type],getRole:m=>m.role,monsterStats:m=>({attack:m.power}),
+    standardTypes:["fire","water","earth","electric"],equippedMoves:m=>m.keys||["physical","energy"],
+    moveDefinition:(_m,key)=>({physical:{power:1,gain:20},energy:{power:1,cost:35,energy:true},breaker:{power:1,cost:55,pierce:true}})[key],
+    moveElement:(m,energy)=>energy&&m.types?.[1]||m.type,
     onExpedition:m=>!!m.expedition,activeMonsters:()=>monsters.filter(m=>!m.reserved),
     pinnedMonsters:()=>new Set(options.pins||[]),
     battleTypeBeats:{water:["fire","earth"],fire:["leaf","frost"],earth:["electric","toxic"],electric:["water","wind"]},
@@ -123,4 +126,34 @@ test("developer practice suppresses ladder counter recommendations without alter
   assert.equal(h.run("nextCounterStage().number"),1);
   h.run('quickBuildSquad("counter")');
   assert.equal(h.squad()[0],"b");
+});
+
+test("counter squad and readiness use only equipped attack elements, not unused secondary types",()=>{
+  const h=harness({monsters:[
+    {barcode:"a",name:"Flame",level:30,rarity:"Common",type:"fire",types:["fire","water"],keys:["physical","breaker"],role:"attacker",power:100},
+    {barcode:"b",name:"Tide",level:30,rarity:"Rare",type:"water",keys:["physical"],role:"tank",power:90},
+    {barcode:"c",name:"Spark",level:30,rarity:"Common",type:"electric",role:"support",power:80}
+  ]});
+  const before=JSON.stringify(h.monsters);
+  h.run('quickBuildSquad("counter")');
+  assert.equal(h.squad()[0],"b");
+  assert.equal(JSON.stringify(h.monsters),before);
+  h.run("selectedSquad=[activeMonsters()[0]];renderBattleAssessment(nextCounterStage())");
+  assert.match(h.nodes.get("nextBattleStrengths").textContent,/0\/1 enemy elements/);
+  h.monsters[0].keys=["physical","energy"];
+  h.run("renderBattleAssessment(nextCounterStage())");
+  assert.match(h.nodes.get("nextBattleStrengths").textContent,/1\/1 enemy elements/);
+});
+test("a badly underlevelled counter is not promoted ahead of a battle-ready lead",()=>{
+  const h=harness({monsters:[
+    {barcode:"a",name:"Low Tide",level:5,rarity:"Common",type:"water",role:"tank",power:5},
+    {barcode:"b",name:"Strong Blaze",level:35,rarity:"Rare",type:"fire",role:"attacker",power:100},
+    {barcode:"c",name:"Strong Spark",level:30,rarity:"Common",type:"electric",role:"support",power:90},
+    {barcode:"d",name:"Strong Stone",level:30,rarity:"Common",type:"earth",role:"disruptor",power:80}
+  ]});
+  h.run('quickBuildSquad("counter")');
+  assert.notEqual(h.squad()[0],"a");
+  const first=Array.from(h.squad());
+  h.run('quickBuildSquad("counter")');
+  assert.deepEqual(Array.from(h.squad()),first);
 });
