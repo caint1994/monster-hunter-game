@@ -1,0 +1,22 @@
+name: Wild battle browser checks
+on:
+  push:
+    paths:
+      - 'wild-battle-*.mjs'
+      - 'tests/wild-battle-*.mjs'
+      - 'cloud-save.mjs'
+      - 'script.js'
+      - '.github/workflows/wild-battle-browser.yml'
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  browser-client:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check script.js && node --check cloud-save.mjs && node --check wild-battle-client.mjs && node --check wild-battle-panel.mjs
+      - run: node --test tests/wild-battle-client.test.mjs

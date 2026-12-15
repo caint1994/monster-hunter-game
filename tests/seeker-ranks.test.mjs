@@ -110,6 +110,7 @@ test("eligible repeat scans award 5 Seeker EXP only once per day; denied scans a
   const seen=new Set(),known=new Set(["5901234123457"]),reveals=[],notices=[];
   Object.assign(c,{
     firstHuntBarcode:"0200000000035",firstHuntCamera:false,
+    secureWild:null,secureWildPending:()=>false,
     registerAccountScan:async barcode=>{if(seen.has(barcode))return false;seen.add(barcode);return true;},
     pendingAccountScans:new Map(),crypto:{randomUUID:()=>"request"},
     barcodeClaimed:barcode=>known.has(barcode),
