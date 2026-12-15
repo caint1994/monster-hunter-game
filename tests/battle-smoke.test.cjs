@@ -162,7 +162,7 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
     confirm: options.confirm ?? (() => true),
     console: { error() {}, warn() {}, log() {}, debug() {} },
     setTimeout(callback, delay) {
-      if (delay === 950 || (options.autoBattleClock && [350,175,100,475,238].includes(delay))) {
+      if (delay === 950 || (options.autoBattleClock && [350,175,100,475,238,1600,800,500].includes(delay))) {
         const timer=()=>{if(!timer.cancelled)callback();};
         battleTimers.push(timer);
         return timer;
@@ -3085,4 +3085,43 @@ test("manual and automatic Standard replay victories grant identical rewards at 
   }
   const manual=await run(false,1);
   for(const speed of [1,2,4])assert.deepEqual(await run(true,speed),manual);
+});
+
+
+async function autoProgressionFixture(){
+  const fighters=[{...monster,level:70,xp:0,rarity:"Legendary"},
+    {...monster,barcode:"5901234123464",familyId:"water",level:1,xp:0}];
+  const app=createGame(JSON.stringify(fighters),"",()=>0.6,null,null,null,null,null,null,
+    {expansion:{claims:{},equipped:{},eggs:{},skins:{},standardCleared:0},realLadder:true,manualBattleClock:true,autoBattleClock:true});
+  app.browserWindow.showSection("battleSection");
+  await app.el("arenaModeButton").click();
+  for(let i=0;i<2;i++)await app.el("battleMonsterSelect").children[i].children.find(x=>x.textContent==="SELECT SCANBORN").click();
+  await app.el("startBattleButton").click();
+  assert.equal(app.el("easyBattleControls").hidden,false);
+  await app.el("battleSpeedButton").click();
+  await app.el("battleSpeedButton").click();
+  await app.el("autoBattleToggle").click();
+  return app;
+}
+test("automatic Standard victories chain without squad selection and retain speed and shared EXP",async()=>{
+  const app=await autoProgressionFixture();
+  for(let i=0;i<300&&JSON.parse(app.storage.get("monsterDiscoveryExpansion")).standardCleared<2;i++)app.advanceBattle();
+  assert.equal(JSON.parse(app.storage.get("monsterDiscoveryExpansion")).standardCleared,2);
+  assert.equal(app.el("squadRoster").children.length,2);
+  const teammate=savedMonsters(app)[1];
+  assert.ok(teammate.level>1||teammate.xp>0);
+  const stop=findText(app.el("battleNextStepsActions"),"Stop auto progression");
+  assert.ok(stop);
+  await stop.click();
+  for(let i=0;i<30;i++)app.advanceBattle();
+  assert.equal(JSON.parse(app.storage.get("monsterDiscoveryExpansion")).standardCleared,2);
+});
+test("leaving the battle result cancels automatic progression",async()=>{
+  const app=await autoProgressionFixture();
+  for(let i=0;i<200&&app.el("battleResult").style.display!=="block";i++)app.advanceBattle();
+  assert.equal(JSON.parse(app.storage.get("monsterDiscoveryExpansion")).standardCleared,1);
+  app.browserWindow.showSection("collectionSection");
+  for(let i=0;i<30;i++)app.advanceBattle();
+  assert.equal(JSON.parse(app.storage.get("monsterDiscoveryExpansion")).standardCleared,1);
+  assert.equal(app.el("collectionSection").style.display,"block");
 });
