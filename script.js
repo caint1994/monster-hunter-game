@@ -4122,6 +4122,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       scannerFeedback("success","Items added to Inventory",description.textContent,"Open Inventory to use your items.");
     }
     monsterPanel.append(heading, description, claim);
+    return true;
   }
 
   function showClaimedBarcode(barcode) {
@@ -6998,9 +6999,7 @@ function selectBattleMode(mode) {
     if (reward.kind === "essence") {showExpansionReward(barcode,reward);return;}
     if (reward.kind === "equipment") {showExpansionReward(barcode,reward);return;}
     if (reward.kind !== "monster") {
-      showLootDiscovery(barcode, reward);
-      discoveryReveal(reward.rareEvent||reward.kind==="material"?"rare":"common");
-      statusText.textContent = reward.rareEvent ? reward.rareEvent+" discovered!" : "New " + (reward.kind === "mystery" ? "mystery cache" : "loot") + " discovered!";
+      if(showLootDiscovery(barcode, reward)) discoveryReveal(reward.rareEvent||reward.kind==="material"?"rare":"common");
       return;
     }
 
