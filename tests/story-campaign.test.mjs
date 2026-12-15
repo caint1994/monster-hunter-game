@@ -86,3 +86,17 @@ test('boss phase signal effects respect maximum and minimum signal',()=>{
  const storm=bossPhase(3);storm.currentBattle.playerSignal=4;storm.run();assert.equal(storm.currentBattle.playerSignal,0);
  const veyr=bossPhase(null,5);veyr.currentBattle.enemySignal=90;veyr.run();assert.equal(veyr.currentBattle.enemySignal,100);
 });
+
+test('boss signatures consume Signal and use campaign-specific power once',()=>{
+ const start=source.indexOf('} else if (bossAwakened && currentBattle.enemySignal >= ELEMENTAL_COST');
+ const end=source.indexOf('} else if (specialtyChoice)',start);
+ assert.ok(start>=0&&end>start);
+ const branch=source.slice(start+2,end+1);
+ for(const [regionIndex,storyTrial,power] of [[0,null,1.5],[1,null,1.6],[2,null,1.5],[3,null,1.5],[null,5,1.65]]){
+ const bossMember={awakened:true,bossTitle:"Guardian",bossMove:"Signature"};
+ const currentBattle={regionIndex,storyTrial,enemySignal:70};
+ const ctx=vm.createContext({bossAwakened:true,currentBattle,ELEMENTAL_COST:35,playerIsDefending:false,bossMember,enemy:{},player:{},damage:0,specialMotion:false,action:"",getMoveDamage:(e,p,m,energy)=>{assert.equal(energy,true);return m;}});
+ vm.runInContext(branch,ctx);
+ assert.equal(ctx.damage,power);assert.equal(currentBattle.enemySignal,35);assert.equal(bossMember.awakened,false);assert.equal(ctx.specialMotion,true);assert.match(ctx.action,/Signature/);
+ }
+});
