@@ -416,7 +416,8 @@
       const canvas=document.createElement('canvas'),g=canvas.getContext('2d');
       if(!g)return;
       const actor=source!==target && origin.querySelector?.('img')?.alt;
-      const custom=actor==="Gravolith" ? window.scanbornMoves?.gravolith :
+      const custom=actor==="Bouldrake" ? window.scanbornMoves?.bouldrake :
+        actor==="Gravolith" ? window.scanbornMoves?.gravolith :
         actor==="Frosttitan" ? window.scanbornMoves?.frosttitan :
         actor==='Glacierfang' ? window.scanbornMoves?.glacierfang :
         actor==='Frosthorn' ? window.scanbornMoves?.frosthorn :
