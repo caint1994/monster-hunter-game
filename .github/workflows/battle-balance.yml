@@ -6,6 +6,7 @@ on:
       - script.js
       - 'balance/**'
       - 'tests/balance-check.test.mjs'
+      - 'tests/experience-economy.test.mjs'
       - 'tests/simulation.test.cjs'
       - 'tests/campaign.test.cjs'
       - 'tests/squads.test.cjs'
@@ -18,6 +19,7 @@ on:
       - script.js
       - 'balance/**'
       - 'tests/balance-check.test.mjs'
+      - 'tests/experience-economy.test.mjs'
       - 'tests/campaign.test.cjs'
       - 'tests/squads.test.cjs'
       - 'tests/elements.test.cjs'
