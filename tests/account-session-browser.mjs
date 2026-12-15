@@ -104,7 +104,10 @@ export function createClient(url,key,options){
  return{auth,
   functions:{async invoke(name,{body}={}){
    record('invoke',{name,operation:body?.operation});
-   if(name==='scanborn-wild-battle'&&body?.operation==='status')return{data:{allowed:false,reason:'rollout_disabled'},error:null};
+   if(name==='scanborn-wild-battle'&&body?.operation==='status'){
+    if(config.wildEncounter)return{data:{allowed:true,encounter:config.wildEncounter,battle:null},error:null};
+    return{data:{allowed:false,reason:'rollout_disabled'},error:null};
+   }
    throw Error('Unexpected function invocation: '+name);
   }},
   from(name){
@@ -489,6 +492,34 @@ test('signout while the cloud save is loading prevents late account initializati
     await page.locator('#accountForm:not([hidden])').waitFor();
     assert.equal((await saved(page))[prefix+'initialized'],null);
     assert.equal((await saved(page))[resumeKey],null);
+    await assertNoGuestWrites(page);
+  } finally {await context.close();}
+});
+
+
+test('a pending secure wild encounter resumes on reopening and blocks scanner navigation', async () => {
+  const encounter={id:'11111111-aaaa-4111-8111-111111111111',barcode:'5901234123458',status:'pending'};
+  const {context,newPage}=await fixtureContext({wildEncounter:encounter});
+  try {
+    for(let i=0;i<2;i++){
+      const page=await newPage();
+      await page.goto(origin+'/',{waitUntil:'domcontentloaded'});
+      await waitForAccountGame(page);
+      const panel=page.locator('#secureWildBattlePanel');
+      await panel.waitFor({state:'visible'});
+      assert.match(await panel.innerText(),/Choose your squad before starting/);
+      await page.evaluate(()=>window.showSection('scannerSection'));
+      assert.equal(await page.locator('#scannerSection').isVisible(),false);
+      assert.equal(await page.locator('#battleSection').isVisible(),true);
+      await panel.getByRole('button',{name:'Refresh encounter'}).click();
+      await page.waitForFunction(()=>JSON.parse(localStorage.getItem('__fixture_calls')||'[]').filter(c=>c.name==='invoke'&&c.operation==='status').length>=2);
+      await assertNoGuestWrites(page);
+      assert.equal((await calls(page)).filter(c=>c.name==='invoke'&&c.operation!=='status').length,0);
+      await page.close();
+    }
+    const page=await newPage();await page.goto(origin+'/',{waitUntil:'domcontentloaded'});
+    await page.locator('#secureWildBattlePanel').waitFor({state:'visible'});
+    assert.ok((await calls(page)).filter(c=>c.name==='invoke'&&c.operation==='status').length>=3);
     await assertNoGuestWrites(page);
   } finally {await context.close();}
 });
