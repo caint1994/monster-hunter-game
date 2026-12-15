@@ -14,7 +14,7 @@ vm.runInContext([
   section("const gearNames=","const gearRarities="),
   section("function rewardHash(","function barcodeClaimed("),
   section("function expansionReward(","function uniqueDiscoveryCount("),
-  section("function rareDiscoveryReward(","function claimEncounterBarcode("),
+  section("function rareDiscoveryReward(","function restoreWildEncounter("),
   section("function seekerXPForRank(","function legacySeekerXP("),
   section("function seekerRankReward(","function seekerRewardLabel("),
   section("function rivalVictoryCoins(","function rivalStatus("),
