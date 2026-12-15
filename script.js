@@ -8347,7 +8347,7 @@ function renderBattleNextSteps(won){
 
 function finishBattle(won, message) {
   if (battleFinished) return;
-  if(!won&&!settleWildEncounter(currentBattle))message+=" Encounter resolution could not be saved; retry after checking storage.";
+  if(!won&&currentBattle?.mandatoryWildBarcode&&!settleWildEncounter(currentBattle))message+=" Encounter resolution could not be saved; retry after checking storage.";
   battleFinished = true;
   stopEasyBattle(currentBattle,"");
   document.getElementById("firstBattleTip").hidden = true;
@@ -9363,7 +9363,7 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
       finishBattle(true,"All test opponents defeated!");
       return;
     }
-    if(!settleWildEncounter(currentBattle)){finishBattle(false,"Encounter resolution could not be saved. No victory rewards granted.");return;}
+    if(currentBattle.mandatoryWildBarcode&&!settleWildEncounter(currentBattle)){finishBattle(false,"Encounter resolution could not be saved. No victory rewards granted.");return;}
     const xpResults=[];
     for(const [monster,amount] of currentBattle.xpLedger){
       if(monster.level>=100)continue;
