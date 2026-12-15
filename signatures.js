@@ -25,7 +25,7 @@ const portraits = {
   Zephyris: [16,47,162], // Slipstream Spiral
   Gustrel: [39,41,174], // Gale Talons
   Tempestalon: [21,43,260], // Thunderhead Dive
-  Luminox: [22,31,52], // Dawn Dust
+  Luminala: [22,31,52], // Dawn Dust
   Prismwing: [24,57,304], // Mirage Cascade
   Solmystra: [29,40,42], // Solar Thread
   Ferravex: [47,43,346], // Magnetic Clamp
@@ -237,7 +237,7 @@ case 'Tempestalon':
  at(740,76,0,1,()=>repeat(7,i=>at(i*54-170,sin(i)*18,0,1,()=>orb(59,D))));
  arcBolt(743,80,740,110+230*m,t*29);
  at(741,77+207*m*m,pi,1,()=>{shard();for(let d of [-1,1])at(0,0,0,d,wing,-1)});break;
-case 'Luminox':
+case 'Luminala':
  at(X,Y,0,1,()=>{glow(0,0,175,C);orb(47,L);flare(0,0,1.4)});
  repeat(81,i=>at(185+rand(i)*m*618,sin(t*7+i)*149+245,t,.09+rand(i)*.14,star));break;
 case 'Prismwing':
