@@ -3526,13 +3526,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     const title=document.createElement("h2");
     title.textContent=reward.kind==="skin"?"🎨 "+["Aurora","Solar","Phantom"][reward.variant]+" "+ordinaryFamilies.find(f=>f.id===reward.family).element+" skin":reward.kind==="fragment"?"🏺 "+["FIRE","WATER","EARTH","ELECTRIC"][reward.element]+" RELIC FRAGMENT":reward.kind==="key"?"🗝️ ANCIENT "+["FIRE","WATER","EARTH","ELECTRIC"][reward.element]+" KEY":reward.kind==="secret"?"🗝️ HIDDEN BOSS SIGNAL":reward.kind==="egg"?"🥚 MYSTERY EGG":reward.kind==="essence"?"✨ MYTHICAL "+mythicalFamilies.find(f=>f.id===reward.family).element.toUpperCase()+" ESSENCE":"⚔️ "+gearRarities[reward.tier].toUpperCase()+" "+gearNames[reward.gear].toUpperCase();
     const description=document.createElement("p");
-    description.textContent=reward.kind==="skin"?"Unlock an alternate appearance for a matching Scanborn family. Equip in Inventory.":reward.kind==="fragment"?"Collect 20 matching fragments and an ancient key to unlock Legendary equipment.":reward.kind==="key"?"Use with 20 matching relic fragments in Inventory.":reward.kind==="secret"?"Claim this signal to unlock a repeatable hidden boss challenge in Inventory.":reward.kind==="egg"?"Claim this egg and discover 25 additional unique barcodes to hatch it.":reward.kind==="essence"?"Collect 50 matching fragments to awaken a mythical creature in Inventory.":"Equipment bonus: "+gearBonus(reward.gear,reward.tier)+gearBonusUnit(reward.gear)+". Equip from Inventory.";
-    const claim=document.createElement("button");claim.textContent="CLAIM DISCOVERY";
-    claim.onclick=()=>{
+    description.textContent=reward.kind==="skin"?"Unlock an alternate appearance for a matching Scanborn family. Equip in Inventory.":reward.kind==="fragment"?"Collect 20 matching fragments and an ancient key to unlock Legendary equipment.":reward.kind==="key"?"Use with 20 matching relic fragments in Inventory.":reward.kind==="secret"?"Automatically unlocks a repeatable hidden boss challenge in Inventory.":reward.kind==="egg"?"Discover 25 additional unique barcodes to hatch it.":reward.kind==="essence"?"Collect 50 matching fragments to awaken a mythical creature in Inventory.":"Equipment bonus: "+gearBonus(reward.gear,reward.tier)+gearBonusUnit(reward.gear)+". Equip from Inventory.";
+    const claim=document.createElement("button");claim.textContent="DISCOVERY COLLECTED";
+    {
       if(!inventoryWritable||barcodeClaimed(code))return;
       if(!saveExpansion({...expansion,claims:{...expansion.claims,[code]:reward.kind==="egg"?{...reward,baseline:uniqueDiscoveryCount()+1}:reward}})){statusText.textContent="Unable to save equipment.";return;}
-      claim.disabled=true;claim.textContent="DISCOVERY COLLECTED";missionEvent("scans",25);
-    };
+      claim.disabled=true;missionEvent("scans",25);
+    }
     if(reward.rareEvent){const notice=document.createElement("p");notice.textContent="✦ EXCEPTIONAL DISCOVERY • "+reward.rareEvent.toUpperCase();monsterPanel.append(notice);}
     monsterPanel.append(title,description,claim);
     discoveryReveal(reward.kind==="equipment"?gearRarities[reward.tier]:reward.kind==="essence"?"mythical":reward.kind==="secret"||reward.kind==="key"?"legendary":reward.kind==="egg"||reward.kind==="skin"?"epic":"rare");
@@ -4109,8 +4109,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     description.textContent = Object.entries(reward.items)
       .map(([id, count]) => count + " × " + itemCatalog[id].name).join(" + ");
     const claim = document.createElement("button");
-    claim.textContent = "CLAIM REWARD";
-    claim.addEventListener("click", () => {
+    claim.textContent = "REWARD COLLECTED!";
+    claim.disabled = true;
+    {
       if (!saveInventoryReward(barcode, reward.items)) {
         statusText.textContent = "Could not save this reward. Check device storage and try again.";
         return;
@@ -4119,9 +4120,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       claim.textContent = "REWARD COLLECTED!";
       statusText.textContent = "Loot stored in your Inventory!";
       scannerFeedback("success","Items added to Inventory",description.textContent,"Open Inventory to use your items.");
-    });
+    }
     monsterPanel.append(heading, description, claim);
-    scannerFeedback("pending","Supply found — claim required",description.textContent,"Tap Claim Reward to add these items to Inventory.");
+    return true;
   }
 
   function showClaimedBarcode(barcode) {
@@ -6873,12 +6874,13 @@ function selectBattleMode(mode) {
     const identity = createTypeIdentity(monster);
 
     const reward = document.createElement("p");
-    reward.textContent = "Collect this Scanborn to receive 50 monster XP and 25 Seeker EXP!";
+    reward.textContent = "Automatically added to your BornDex • 50 monster XP and 25 Seeker EXP";
 
     const collectButton = document.createElement("button");
-    collectButton.textContent = "COLLECT SCANBORN";
+    collectButton.textContent = "SCANBORN COLLECTED!";
+    collectButton.disabled = true;
 
-    collectButton.addEventListener("click", () => {
+    const collectNow = () => {
       if ((firstHunt && !firstHuntAvailable()) ||
           (!firstHunt && (!inventoryWritable || !expansionWritable || barcodeClaimed(monster.barcode)))) {
         status.textContent = "This Scanborn is already collected.";
@@ -6902,20 +6904,23 @@ function selectBattleMode(mode) {
         next.textContent = pendingClubCode ? "Continue to club invite" : "Continue";
         next.onclick = openGameStart;
         monsterPanel.append(battle, next);
-        return;
+        return true;
       }
 
       missionEvent("scans",25);
       const coinReward = earnCoins(15);
       statusText.textContent = `${monster.name} joined your BornDex!` + (coinReward ? " +15 HC" : "");
       countSharedDiscovery(monster.barcode, sharedScan);
-    });
+      return true;
+    };
 
     monsterPanel.append(eyebrow);
     if (firstHunt) monsterPanel.append(art);
     monsterPanel.append(heading, identity, details, reward, collectButton);
     if (!firstHunt) monsterPanel.append(art);
+    if (!collectNow()) { monsterPanel.replaceChildren(); return false; }
     discoveryReveal(monster.rarity);
+    return true;
   }
 
   // Phase 10F.4: a familiar barcode trains its own Scanborn once per day.
@@ -6994,9 +6999,7 @@ function selectBattleMode(mode) {
     if (reward.kind === "essence") {showExpansionReward(barcode,reward);return;}
     if (reward.kind === "equipment") {showExpansionReward(barcode,reward);return;}
     if (reward.kind !== "monster") {
-      showLootDiscovery(barcode, reward);
-      discoveryReveal(reward.rareEvent||reward.kind==="material"?"rare":"common");
-      statusText.textContent = reward.rareEvent ? reward.rareEvent+" discovered!" : "New " + (reward.kind === "mystery" ? "mystery cache" : "loot") + " discovered!";
+      if(showLootDiscovery(barcode, reward)) discoveryReveal(reward.rareEvent||reward.kind==="material"?"rare":"common");
       return;
     }
 
@@ -7020,9 +7023,7 @@ function selectBattleMode(mode) {
     };
 
     updateMonsterForm(monster);
-    showDiscovery(monster, sharedScan);
-    statusText.textContent = "New Scanborn discovered!";
-    scannerFeedback("pending","New Scanborn found",monster.name+" • "+monster.rarity+" • Level 1","Tap Collect to save it.");
+    if(showDiscovery(monster, sharedScan)) scannerFeedback("success","New Scanborn collected",monster.name+" • "+monster.rarity+" • Level 1","Added to your BornDex.");
   }
 
   let scannerBusy=false;

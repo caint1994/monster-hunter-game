@@ -747,9 +747,7 @@ test("new barcode collection records the discovered form without exposing evolut
   app.browserWindow.showSection("scannerSection");
   await app.el("startButton").click();
   await app.scanners[0].callback("9900000000011");
-  const button = app.el("monsterPanel").children.find(child =>
-    child.textContent === "COLLECT SCANBORN");
-  await button.click();
+  assert.ok(findText(app.el("monsterPanel"), "SCANBORN COLLECTED!").disabled);
   const learned = JSON.parse(app.storage.get("monsterBestiary"));
   assert.equal(learned.length, 1);
   assert.equal(learned[0], "Infernodrake");
@@ -864,9 +862,8 @@ test("a camera permission request that resolves after backgrounding is released 
 
 async function claimFixture(app) {
   const claim = app.el("monsterPanel").children.find(x =>
-    x.textContent === "CLAIM REWARD");
-  assert.ok(claim, "A loot result must have a claim button");
-  await claim.click();
+    x.textContent === "REWARD COLLECTED!");
+  assert.ok(claim?.disabled, "Loot must already be saved");
 }
 
 test("First Hunt awards one Common starter and 25 Seeker EXP without recording a normal discovery", async () => {
@@ -880,12 +877,13 @@ test("First Hunt awards one Common starter and 25 Seeker EXP without recording a
 
   // A reload and a different scan method retain the original random choice.
   const expansion = JSON.parse(app.storage.get("monsterDiscoveryExpansion"));
+  assert.equal(savedMonsters(app).length,1);
   const retry = createGame("[]", "", () => 0.98, null, null, null, null, null, null, {expansion});
   await retry.el("firstHuntCamera").click();
   await scanPhotoFixture(retry, "9900000000011", "EAN_13");
   assert.match(retry.el("status").textContent, /Scan the starter barcode/);
   await scanPhotoFixture(retry, barcode.slice(1), "UPC_A");
-  await findText(retry.el("monsterPanel"), "COLLECT SCANBORN").click();
+  assert.ok(findText(retry.el("monsterPanel"), "SCANBORN COLLECTED!").disabled);
   await findText(retry.el("monsterPanel"), "Continue").click();
   assert.equal(retry.el("mainGameNav").hidden, false);
   assert.equal(retry.el("homeSection").style.display, "block");
@@ -930,7 +928,7 @@ test("First Hunt varies by save and restores the opening step for empty saves th
     const app = createGame("[]", "", () => roll, null, null, null, null, null, null, {expansion});
     assert.equal(app.el("firstHuntSection").style.display, "block");
     await app.el("scanFirstHunt").click();
-    await findText(app.el("monsterPanel"), "COLLECT SCANBORN").click();
+    assert.ok(findText(app.el("monsterPanel"), "SCANBORN COLLECTED!").disabled);
     const [starter] = savedMonsters(app);
     assert.equal(starter.rarity, "Common");
     assert.equal(starter.level, 1);
@@ -974,7 +972,7 @@ test("new barcodes generate the correct item, material, mystery and monster cate
   }
 });
 
-test("scan loot must be claimed once and repeat scans cannot re-roll or farm it", async () => {
+test("scan loot is automatically saved once and repeat scans cannot re-roll or farm it", async () => {
   const app = createGame("[]");
   await scanFixture(app, "9900000000097");
   assert.equal(app.el("monsterPanel").children[0].textContent, "🎒 ITEM DISCOVERED");
@@ -1077,8 +1075,7 @@ test("mystery eggs are claimed once without rerolling", async () => {
   const app=createGame("[]");
   const code="9900000000219";
   await scanFixture(app,code);
-  const claim=app.el("monsterPanel").children.find(x=>x.textContent==="CLAIM DISCOVERY");
-  assert.ok(claim);await claim.click();
+  assert.ok(findText(app.el("monsterPanel"),"DISCOVERY COLLECTED").disabled);
   const saved=JSON.parse(app.storage.get("monsterDiscoveryExpansion"));
   assert.equal(saved.claims[code].kind,"egg");
   simulatePreviousScanDay(app);
@@ -1100,8 +1097,7 @@ test("restored inventory and claimed barcodes are read without loss", async () =
 test("corrupt inventory is never overwritten and existing monster saves stay intact", async () => {
   const app = createGame(JSON.stringify([monster]), "", null, null, "{broken");
   await scanFixture(app, "9900000000097");
-  const claim = app.el("monsterPanel").children.find(x => x.textContent === "CLAIM REWARD");
-  await claim.click();
+  assert.ok(!findText(app.el("monsterPanel"), "REWARD COLLECTED!"));
   assert.match(app.el("status").textContent, /Could not save/);
   assert.equal(app.storage.get("monsterInventory"), "{broken");
   assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, 4);
@@ -1437,9 +1433,7 @@ test("all six new baby monsters can be scanned and added to collection", async (
     const app = createGame("[]");
     await scanFixture(app, family.code);
     assert.equal(app.el("monsterPanel").children[0].textContent, "SCANBORN DISCOVERED");
-    const claim = app.el("monsterPanel").children.find(x => x.textContent === "COLLECT SCANBORN");
-    assert.ok(claim);
-    await claim.click();
+    assert.ok(findText(app.el("monsterPanel"), "SCANBORN COLLECTED!").disabled);
     const saved = JSON.parse(app.storage.get("monsterCollection"))[0];
     assert.equal(saved.familyId, family.id);
     assert.ok(typeof saved.name === "string" && saved.name.length > 0);
