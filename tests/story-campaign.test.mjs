@@ -24,3 +24,30 @@ test('claimed trial is not offered again',()=>{const s=harness();s.missionState.
 test('unavailable save state blocks story progression and trial unlocks',()=>{const s=harness();s.expansionWritable=false;s.missionState.lifetimeWins=1;assert.equal(s.storyProgress().available,false);assert.equal(s.storyTrialUnlocked(0),false);});
 test('region clear without medal does not complete chapter',()=>{const s=harness();s.regionClears=1;for(const i of [0,1,2])s.claims.add('STORY-TRIAL-'+i);assert.equal(s.storyProgress().current,2);});
 test('invalid trial identifiers never unlock',()=>{const s=harness();s.regionClears=4;s.championshipWins=1;for(const i of [-1,6,0.5,'0',null])assert.equal(s.storyTrialUnlocked(i),false);});
+
+function frontier(){
+ const sourceStart=source.indexOf('function renderMythicalStory()'),sourceEnd=source.indexOf('function renderStory()',sourceStart);
+ assert.ok(sourceStart>=0&&sourceEnd>sourceStart);
+ const node=()=>({children:[],textContent:'',append(...items){this.children.push(...items)}});
+ const s={expansion:{claims:{},expeditionHistory:{total:0}},collection:[],donatedMonsters:[],mythicalFamilies:['mythfire','mythwater','mythearth','mythelectric'].map(id=>({id,forms:[{name:id}]})),claimed:new Set(),floor:0,document:{createElement:node},storyDialogue:()=>node(),storyButton:(label,go)=>({textContent:label,go})};
+ s.barcodeClaimed=code=>s.claimed.has(code);s.towerBest=()=>s.floor;
+ vm.runInNewContext(source.slice(sourceStart,sourceEnd),s);
+ s.rows=()=>s.renderMythicalStory().children.slice(1,5).map(row=>row.children[0].textContent);
+ return s;
+}
+test('post-game objectives advance from relics to expeditions to guardians to tower',()=>{
+ const s=frontier();const active=i=>assert.ok(s.rows()[i].startsWith('◆'));
+ active(0);s.expansion.claims={a:{kind:'fragment'},b:{kind:'key'},c:{kind:'fragment'}};active(1);
+ s.expansion.expeditionHistory.total=3;active(2);
+ for(const f of s.mythicalFamilies)s.claimed.add('MYTHICAL-'+f.id);active(3);
+ s.floor=24;active(3);s.floor=25;assert.ok(s.rows().every(x=>x.startsWith('✓')));
+});
+test('duplicate mythical species do not count as different guardians',()=>{
+ const s=frontier();s.collection=Array(4).fill({familyId:'mythfire',rarity:'Mythical'});assert.ok(!s.rows()[2].startsWith('✓'));
+});
+test('previously donated mythical guardians count towards lifetime completion',()=>{
+ const s=frontier();s.donatedMonsters=s.mythicalFamilies.map(f=>({familyId:f.id,rarity:'Mythical'}));assert.ok(s.rows()[2].startsWith('✓'));
+});
+test('ordinary equipment and essence do not count as relic discoveries',()=>{
+ const s=frontier();s.expansion.claims={a:{kind:'equipment'},b:{kind:'essence'},c:{kind:'secret'}};assert.ok(s.rows()[0].startsWith('◆'));
+});
