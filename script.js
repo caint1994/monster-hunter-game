@@ -9617,7 +9617,7 @@ function startArenaBattle(tutorial = false) {
     ? makeRivalSquad(selectedBattleMonster, enemy) : null);
   if(storyTrial!==null){
     const trial=storyTrials[storyTrial];rivalSquad.length=trial.types.length;
-    rivalSquad.forEach((member,i)=>{const m=member.monster;m.level=trial.level;m.rarity=storyTrial>=4?"Rare":"Common";setLadderSpecies(m,trial.types[i],storyTrial+i);const stats=monsterStats(m,0);m.attack=stats.attack;m.defence=stats.defence;member.hp=member.maxHP=Math.ceil(getMaxHP(m)*[.85,.85,.70,.80,.95,1.15][storyTrial]);if(storyTrial===5&&i===2){member.boss=true;member.bossTitle="VEYR’S FINAL GUARDIAN";member.bossMove="CONTROL NOVA";member.awakened=false;}});
+    rivalSquad.forEach((member,i)=>{const m=member.monster;m.level=trial.level;m.rarity=storyTrial>=4?"Rare":"Common";setLadderSpecies(m,trial.types[i],storyTrial+i);const stats=monsterStats(m,0);m.attack=stats.attack;m.defence=stats.defence;member.hp=member.maxHP=Math.ceil(getMaxHP(m)*[.85,.85,.70,.84,.90,1.25][storyTrial]);if(storyTrial===5&&i===2){member.boss=true;member.bossTitle="VEYR’S FINAL GUARDIAN";member.bossMove="CONTROL NOVA";member.awakened=false;}});
   }
   const rivalLadder=!tutorial&&!wildEncounter&&rivalModeSelected&&!championship&&!towerFloor&&regionIndex===null;
   const rivalNumber=rivalLadder&&rivalCleared()<400?rivalCleared()+1:0;
