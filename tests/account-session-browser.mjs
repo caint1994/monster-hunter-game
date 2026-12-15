@@ -102,6 +102,11 @@ window.__fixtureAuth=auth;
 export function createClient(url,key,options){
  record('createClient',{anonymous:!!options?.accessToken});
  return{auth,
+  functions:{async invoke(name,{body}={}){
+   record('invoke',{name,operation:body?.operation});
+   if(name==='scanborn-wild-battle'&&body?.operation==='status')return{data:{allowed:false,reason:'rollout_disabled'},error:null};
+   throw Error('Unexpected function invocation: '+name);
+  }},
   from(name){
    let userId;
    const request={select(){return request;},eq(column,value){userId=value;return request;},
@@ -138,7 +143,7 @@ before(async () => {
   const allowed = new Set(['index.html','account.html','account-session.mjs','script.js','style.css',
     'creature-motion.js','creature-motion.css','creature-motion-profiles.js',
     'cloud-save.mjs','cloud-autosave.mjs','account-storage.mjs','cloud-migration.mjs','club-invite.mjs',
-    'community-hunt.mjs','hunter-clubs.mjs','club-boss-hunt.mjs','invite-barcode.mjs']);
+    'community-hunt.mjs','hunter-clubs.mjs','club-boss-hunt.mjs','invite-barcode.mjs','wild-battle-client.mjs','wild-battle-panel.mjs']);
   server = createServer(async (request, response) => {
     const pathname = new URL(request.url, 'http://localhost').pathname;
     const file = pathname === '/' ? 'index.html' : pathname.slice(1);
