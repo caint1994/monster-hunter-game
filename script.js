@@ -4970,6 +4970,229 @@ document.addEventListener("DOMContentLoaded", async () => {
     {title:"Beyond the Storm",speaker:"Master Volt",brief:"All remaining interference converges at Storm Spire. The Storm Overlord guards the final anchor. Recover its emblem and bring the four signals together.",goal:"Clear Storm Spire and earn its medal.",clear:"The four anchors resonate. Champion Astra calls you to the Grand Championship to test their stability.",action:"Challenge Storm Spire"},
     {title:"The United Signal",speaker:"Champion Astra",brief:"The four anchors respond to trust and teamwork. Prove that a Seeker can unite different Scanborn by defeating Astra's four elite opponents. The final trial will stabilise the connection between worlds.",goal:"Win the Grand Championship.",clear:"The anchors are in harmony. The rifts remain open, but their guardians now stand with the Seekers. You are the Grand Champion.",action:"Enter Grand Championship"}
   ]);
+  const storyScenes = Object.freeze([
+  {
+    "intro": [
+      [
+        "Dr. Lyra",
+        "Welcome to Genesis Lab, Seeker. Your scanner can hear a world that ours has forgotten."
+      ],
+      [
+        "Riven",
+        "Another rookie? Fine. Let's see whether your first companion can hold its own."
+      ],
+      [
+        "Dr. Lyra",
+        "You do not need to force a bond. Discover your companion, then try the training arena."
+      ]
+    ],
+    "outro": [
+      [
+        "Riven",
+        "Not bad. I suppose I'll have to train harder."
+      ],
+      [
+        "Dr. Lyra",
+        "Your battle produced a stable signal. Keep scanning; we need to understand what is changing."
+      ]
+    ]
+  },
+  {
+    "intro": [
+      [
+        "Dr. Lyra",
+        "Three distinct readings will let us triangulate the interference. Supplies and wild signals count, too."
+      ],
+      [
+        "Unknown transmission",
+        "The anchors are failing. You have no idea what your scanner has awakened."
+      ],
+      [
+        "Riven",
+        "That sounded like a warning. Or a threat. Either way, I'm heading to the coast."
+      ]
+    ],
+    "outro": [
+      [
+        "Dr. Lyra",
+        "The signals form a network of four anchors. Tidal Coast is the nearest."
+      ],
+      [
+        "Keeper Marina",
+        "Come quickly. The tide is moving against the wind."
+      ]
+    ]
+  },
+  {
+    "intro": [
+      [
+        "Keeper Marina",
+        "The sea has stopped obeying the moon. Abyssal Sovereign is protecting the anchor, not attacking it."
+      ],
+      [
+        "Riven",
+        "I thought strength was enough. Marina says I need a team that covers my weaknesses."
+      ],
+      [
+        "Keeper Marina",
+        "Show the guardian you can protect the coast. The Tidal Crest will answer your victory."
+      ]
+    ],
+    "outro": [
+      [
+        "Keeper Marina",
+        "The waters are calming. Take the Tidal Crest."
+      ],
+      [
+        "Unknown transmission",
+        "One anchor restored. Three still open. Your victories are only delaying the inevitable."
+      ]
+    ]
+  },
+  {
+    "intro": [
+      [
+        "Warden Cinder",
+        "Someone has been drawing energy from the crater. The Crater Tyrant has been holding back the overflow."
+      ],
+      [
+        "Dr. Lyra",
+        "The extraction signature matches the mysterious transmission. I found an old research record: Director Veyr."
+      ],
+      [
+        "Riven",
+        "If Veyr is taking their energy, we need to stop him, not blame the guardians."
+      ]
+    ],
+    "outro": [
+      [
+        "Warden Cinder",
+        "The Ember Crown is yours. The mountain is cooling."
+      ],
+      [
+        "Director Veyr",
+        "I will not leave the future of two worlds to chance. The anchors belong under one will."
+      ]
+    ]
+  },
+  {
+    "intro": [
+      [
+        "Guardian Terra",
+        "Long ago the Seekers built these anchors to let two worlds coexist. They never belonged to one person."
+      ],
+      [
+        "Director Veyr",
+        "I watched a rift destroy a settlement. Freedom without control is a risk neither world can afford."
+      ],
+      [
+        "Dr. Lyra",
+        "His fear is real, but forcing every Scanborn to obey would destroy what the anchors protect."
+      ],
+      [
+        "Guardian Terra",
+        "Recover the Verdant Relic. Let the Ancient Sentinel judge your intentions."
+      ]
+    ],
+    "outro": [
+      [
+        "Guardian Terra",
+        "The relic confirms it: trust, not domination, stabilises the connection."
+      ],
+      [
+        "Riven",
+        "I wanted to be the strongest Seeker. Now I want to be someone my squad can trust."
+      ]
+    ]
+  },
+  {
+    "intro": [
+      [
+        "Master Volt",
+        "Veyr is trying to synchronise the four anchors from Storm Spire. The final guardian is resisting."
+      ],
+      [
+        "Director Veyr",
+        "Join me. With one command we can end every dangerous rift forever."
+      ],
+      [
+        "Riven",
+        "We can protect people without taking away every Scanborn's freedom."
+      ],
+      [
+        "Master Volt",
+        "Win the Storm Emblem. Together the crests can oppose Veyr's signal."
+      ]
+    ],
+    "outro": [
+      [
+        "Master Volt",
+        "The four anchors are aligned. But Veyr has locked their resonance to his control signal."
+      ],
+      [
+        "Champion Astra",
+        "Bring them to the Championship. Our elite squads can generate a stronger, united signal."
+      ]
+    ]
+  },
+  {
+    "intro": [
+      [
+        "Champion Astra",
+        "The Championship is more than a tournament today. Every challenger is helping us counter Veyr's signal."
+      ],
+      [
+        "Director Veyr",
+        "You would trust the world to a handful of companions?"
+      ],
+      [
+        "Riven",
+        "Not just a handful. Every Seeker we've met is standing with us."
+      ],
+      [
+        "Champion Astra",
+        "Defeat my elite squad. Let the anchors hear the strength of a freely formed bond."
+      ]
+    ],
+    "outro": [
+      [
+        "Dr. Lyra",
+        "The control signal is breaking. The four anchors are stable!"
+      ],
+      [
+        "Director Veyr",
+        "I thought control was the only way to keep us safe. Perhaps I was wrong."
+      ],
+      [
+        "Champion Astra",
+        "You have earned the title Grand Champion. Protect the connection, Seeker."
+      ]
+    ]
+  }
+]);
+  const storyEpilogue = Object.freeze([["Riven","So, Grand Champion. Think you can beat me to the top of the Battle Tower?"],["Dr. Lyra","New signals are arriving from beyond the mapped regions. Some are unlike anything in our records."],["Champion Astra","Your journey is yours now. Help your fellow Seekers, explore the frontier and discover the unseen."]]);
+  function storyDialogue(lines,label){
+    const scene=document.createElement("section");scene.className="inventory-card";scene.setAttribute("aria-label",label);
+    const title=document.createElement("h4");title.textContent=label;
+    const speaker=document.createElement("strong");
+    const line=document.createElement("p");line.setAttribute("aria-live","polite");line.setAttribute("aria-atomic","true");
+    const count=document.createElement("p");
+    const controls=document.createElement("div");controls.style.display="flex";controls.style.flexWrap="wrap";controls.style.gap="8px";
+    let index=0;
+    const previous=storyButton("Previous",()=>{index=Math.max(0,index-1);draw();});
+    const next=storyButton("Next dialogue",()=>{if(index+1<lines.length){index++;draw();}else{index=-1;draw();}});
+    function draw(){
+      const complete=index<0;
+      speaker.textContent=complete?"Transmission complete":lines[index][0];
+      line.textContent=complete?"You can continue your objective or replay the conversation.":lines[index][1];
+      count.textContent=complete?lines.length+"/"+lines.length:(index+1)+"/"+lines.length;
+      previous.disabled=complete||index===0;
+      next.hidden=complete;
+      skip.textContent=complete?"Replay dialogue":"Skip dialogue";
+    }
+    const skip=storyButton("Skip dialogue",()=>{index=index<0?0:-1;draw();});
+    controls.append(previous,next,skip);scene.append(title,speaker,line,count,controls);draw();return scene;
+  }
   function storyProgress(){
     const reliable=regionWritable&&bossMedalsWritable&&championshipWritable&&missionsWritable&&collectionWritable&&expansionWritable;
     if(!reliable)return {available:false,done:[],current:0};
@@ -4994,6 +5217,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   function storyAction(index){
     if(index===0){
       if(!activeMonsters().length){window.showSection("scannerSection");return;}
+      if(!missionState.lifetimeWins&&firstBattleMonster()){startFirstBattle();return;}
       window.showSection("battleSection");
       if(currentSection==="battleSection")selectBattleMode("standard");
     }else if(index===1)window.showSection("scannerSection");
@@ -5048,12 +5272,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     const card=document.createElement("article");card.className="inventory-card";
     const h=document.createElement("h3");h.textContent=finished?"Epilogue: The Unseen Frontier":"Chapter "+(state.current+1)+" — "+storyChapters[state.current].title;
     card.append(h);
+    if(state.current>0&&state.done[state.current-1]){
+      const recap=document.createElement("details");recap.className="inventory-card";const title=document.createElement("summary");title.textContent="Previous chapter • conclusion";recap.append(title,storyDialogue(storyScenes[state.current-1].outro,"After the trial"));root.append(recap);
+    }
     if(finished){
-      card.append(paragraph("Astra: The world is safe for now, but the rifts hold more secrets. Discover new Scanborn, master the Battle Tower and work with other Seekers."),
+      card.append(storyDialogue(storyEpilogue,"Frontier transmission"),paragraph("The world is safe for now, but the rifts hold more secrets. Discover new Scanborn, master the Battle Tower and work with other Seekers."),
         paragraph("Highest tower floor: "+towerBest()),storyButton("Challenge the Battle Tower",()=>storyAction(storyChapters.length)));
     }else{
       const chapter=storyChapters[state.current];
-      card.append(paragraph(chapter.speaker+" — "+chapter.brief),paragraph("Objective: "+chapter.goal));
+      card.append(storyDialogue(storyScenes[state.current].intro,"Incoming transmission"),paragraph(chapter.speaker+" — "+chapter.brief),paragraph("Objective: "+chapter.goal));
       if(state.current===1)card.append(paragraph(Math.min(3,uniqueDiscoveryCount())+"/3 unique discoveries"));
       if(state.current>=2&&state.current<=5)card.append(paragraph("Recommended: level 25+ and a squad of three. Train or play Standard Arena if needed."));
       card.append(storyButton(chapter.action,()=>storyAction(state.current)));
@@ -5064,7 +5291,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     storyChapters.forEach((chapter,i)=>{
       const row=document.createElement("section");const heading=document.createElement("h4");
       heading.textContent=(state.done[i]?"✓ ":i===state.current?"◆ ":"🔒 ")+(i+1)+". "+chapter.title;row.append(heading);
-      if(state.done[i])row.append(paragraph(chapter.clear));else if(i===state.current)row.append(paragraph(chapter.goal));
+      if(state.done[i]&&i<=state.current){
+        row.append(paragraph(chapter.clear));
+        const replay=document.createElement("details");const title=document.createElement("summary");title.textContent="Replay chapter conversations";
+        replay.append(title,storyDialogue(storyScenes[i].intro,"Opening transmission"),storyDialogue(storyScenes[i].outro,"Chapter conclusion"));row.append(replay);
+      }else if(i===state.current)row.append(paragraph(chapter.goal));
       journal.append(row);
     });root.append(journal);
     const side=document.createElement("details");side.className="inventory-card";
@@ -8516,6 +8747,7 @@ function renderBattleNextSteps(won){
     addAction("Choose another battle",()=>battleAgainButton.click());
     return;
   }
+  if(won&&(battle.tutorial||battle.regionIndex!=null||battle.championship))addAction("Continue story",openStory);
   if(won&&isLadder){
     const cleared=isRival?rivalCleared():standardCleared();
     if(cleared===400)addAction("Train again",()=>{
