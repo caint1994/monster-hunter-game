@@ -1110,7 +1110,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     ];
     const [name,up,down]=personalities[discoveryHash(monster.barcode+"personality")%personalities.length];
     const labels={attack:"Attack",defence:"Defence",speed:"Speed",specialAttack:"Energy attack",specialDefence:"Energy defence"};
-    return {name,up,down,description:labels[up]+" +10%, "+labels[down]+" −10%."};
+    const penalty=monster.rarity==="Mythical"?0:monster.rarity==="Legendary"?5:10;
+    return {name,up,down,penalty,description:labels[up]+" +10%"+(penalty?", "+labels[down]+" −"+penalty+"%.":", no personality penalty.")};
   }
   // Each row follows the family's permanent species order, never the level.
   const passivePool={
@@ -1182,7 +1183,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   function soloFactor(m,key,battle){
     const nature=monsterPersonality(m);
-    let factor=nature?.up===key?1.1:nature?.down===key ? 0.9 : 1;
+    let factor=nature?.up===key?1.1:nature?.down===key ? 1-nature.penalty/100 : 1;
     const passive=activePassive(m,battle);
     if(passive?.stat!==key)return factor;
     const side=battle?.player===m?"player":"enemy";
