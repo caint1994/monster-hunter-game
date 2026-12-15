@@ -9315,7 +9315,8 @@ function enemyAttack(previousAction = "") {
   } else if (bossAwakened && currentBattle.enemySignal >= ELEMENTAL_COST &&
       !playerIsDefending) {
     currentBattle.enemySignal -= ELEMENTAL_COST;
-    damage = getMoveDamage(enemy, player, 1.5, true);
+    const signaturePower=currentBattle.regionIndex===1?1.6:currentBattle.storyTrial===5?1.65:1.5;
+    damage = getMoveDamage(enemy, player, signaturePower, true);
     specialMotion = true;
     action = "👑 " + bossMember.bossTitle + " uses " + bossMember.bossMove + " for ";
     bossMember.awakened = false;
@@ -9818,6 +9819,27 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
       currentBattle.enemySignal + 35);
     bossAnnouncement = " 👑 " + activeRival.bossTitle +
       " awakens at half HP! Charged signature attack incoming!";
+    // One-time phase effects, limited to campaign bosses; no permanent stat changes.
+    const phase=currentBattle.regionIndex;
+    if(phase===0){
+      const heal=Math.min(currentBattle.enemyMaxHP-currentBattle.enemyHP,Math.ceil(currentBattle.enemyMaxHP*.10));
+      currentBattle.enemyHP+=heal;
+      bossAnnouncement+=" Tidal Renewal restores "+heal+" HP!";
+    }else if(phase===1){
+      currentBattle.enemySignal=Math.min(MAX_SIGNAL,currentBattle.enemySignal+15);
+      bossAnnouncement+=" Magma Surge builds extra Signal!";
+    }else if(phase===2){
+      currentBattle.enemyGuard=true;
+      bossAnnouncement+=" Ancient Bulwark raises a guard. Use Breaker!";
+    }else if(phase===3){
+      const drained=Math.min(15,currentBattle.playerSignal);
+      currentBattle.playerSignal-=drained;
+      bossAnnouncement+=" Storm Disruption drains "+drained+" Signal!";
+    }else if(currentBattle.storyTrial===5){
+      currentBattle.enemyGuard=true;
+      currentBattle.enemySignal=Math.min(MAX_SIGNAL,currentBattle.enemySignal+15);
+      bossAnnouncement+=" Control Protocol activates a guard and charges Control Nova!";
+    }
   }
   battleEffect("enemy", actualDamage, "hit", motionStyle === "special",
     visualTitle||action.replace(/^(uses|unleashes) /i,""),critical,advantage||extraStrong);
