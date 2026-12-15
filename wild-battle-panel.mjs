@@ -18,7 +18,11 @@ export function renderWildBattlePanel({root, client, execute, moveLabel, artwork
     button("Load settled account progress",()=>onReload(receipt));
     return;
   }
-  if(!state){add("p","Choose your squad before starting.");return;}
+  if(!state){
+    add("p",uncertain?"Battle start may have reached the server. Refresh before retrying.":"Choose your squad before starting.");
+    button("Refresh encounter",()=>client.refresh());
+    return;
+  }
   add("p","Turn "+battle.turn_number+(busy?" • Resolving action…":""));
   const cards=add("div","");cards.style.display="grid";cards.style.gridTemplateColumns="repeat(2,minmax(0,1fr))";cards.style.gap="8px";
   for(const side of ["player","enemy"]){
