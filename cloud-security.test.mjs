@@ -262,3 +262,69 @@ test("a changed cloud revision requires a new confirmation before using device p
  assert.equal(remote().payload.data.monsterHunterEconomy, "40");
  assert.equal(JSON.parse(state.getItem("cloudConflictBackup")).data.monsterHunterEconomy, "25");
 });
+
+
+test("pending wild encounter restores on a second device and cannot be erased by a stale device choice",async()=>{
+ const {raw,state,transport,open,remote}=accountFixture();
+ await open(raw);
+ const initial={claims:{},equipped:{},eggs:{},skins:{}};
+ state.setItem("monsterDiscoveryExpansion",JSON.stringify(initial));
+ const sync=autosave({storage:state,transport,userId,online:()=>true});
+ await sync.flush();
+ const second=storage();await open(second);
+ const other=accountStorage(second,userId);
+ state.setItem("monsterDiscoveryExpansion",JSON.stringify({...initial,pendingWildBarcode:"9900000000004"}));
+ await sync.flush();
+ other.setItem("monsterHunterEconomy","15");
+ let choices;
+ const stale=autosave({storage:other,transport,userId,online:()=>true,status:(_,value)=>{choices=value;},reload:()=>{}});
+ await stale.flush();
+ assert.deepEqual(choices,{cloud:true,local:false});
+ await stale.resolve("local");
+ assert.equal(JSON.parse(remote().payload.data.monsterDiscoveryExpansion).pendingWildBarcode,"9900000000004");
+ await stale.resolve("cloud");
+ assert.equal(JSON.parse(other.getItem("monsterDiscoveryExpansion")).pendingWildBarcode,"9900000000004");
+});
+
+test("resolved wild encounter survives a conflicting stale pending snapshot",async()=>{
+ const {raw,state,transport,open,remote}=accountFixture();
+ await open(raw);
+ const pending={claims:{},equipped:{},eggs:{},skins:{},pendingWildBarcode:"9900000000004"};
+ state.setItem("monsterDiscoveryExpansion",JSON.stringify(pending));
+ const sync=autosave({storage:state,transport,userId,online:()=>true});
+ await sync.flush();
+ const second=storage();await open(second);
+ const other=accountStorage(second,userId);
+ state.setItem("monsterDiscoveryExpansion",JSON.stringify({...pending,pendingWildBarcode:null,resolvedWildEncounters:["9900000000004"]}));
+ await sync.flush();
+ other.setItem("monsterHunterEconomy","20");
+ let choices;
+ const stale=autosave({storage:other,transport,userId,online:()=>true,status:(_,value)=>{choices=value;},reload:()=>{}});
+ await stale.flush();
+ assert.deepEqual(choices,{cloud:true,local:false});
+ await stale.resolve("local");
+ assert.deepEqual(JSON.parse(remote().payload.data.monsterDiscoveryExpansion).resolvedWildEncounters,["9900000000004"]);
+ await stale.resolve("cloud");
+ assert.equal(JSON.parse(other.getItem("monsterDiscoveryExpansion")).pendingWildBarcode,null);
+});
+
+test("conflicting distinct pending encounters retain both saves instead of discarding either",async()=>{
+ const {raw,state,transport,open,remote}=accountFixture();
+ await open(raw);
+ const initial={claims:{},equipped:{},eggs:{},skins:{}};
+ state.setItem("monsterDiscoveryExpansion",JSON.stringify(initial));
+ const sync=autosave({storage:state,transport,userId,online:()=>true});
+ await sync.flush();
+ const second=storage();await open(second);
+ const other=accountStorage(second,userId);
+ state.setItem("monsterDiscoveryExpansion",JSON.stringify({...initial,pendingWildBarcode:"9900000000004"}));
+ await sync.flush();
+ other.setItem("monsterDiscoveryExpansion",JSON.stringify({...initial,pendingWildBarcode:"9900000000066"}));
+ let choices;
+ const stale=autosave({storage:other,transport,userId,online:()=>true,status:(_,value)=>{choices=value;},reload:()=>{}});
+ await stale.flush();
+ assert.deepEqual(choices,{cloud:false,local:false});
+ await stale.resolve("cloud");await stale.resolve("local");
+ assert.equal(JSON.parse(other.getItem("monsterDiscoveryExpansion")).pendingWildBarcode,"9900000000066");
+ assert.equal(JSON.parse(remote().payload.data.monsterDiscoveryExpansion).pendingWildBarcode,"9900000000004");
+});
