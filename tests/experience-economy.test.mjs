@@ -176,3 +176,20 @@ test("shared EXP is applied only on victory and rolls back the entire squad on s
   // loop only after the final enemy is defeated; no defeat reward path exists.
   assert.match(source,/if \(currentBattle\.enemyHP <= 0\) \{\s*const recipient=currentBattle\.player;\s*recordSquadBattleXP/);
 });
+
+
+test("max-level daily essence is durable, repeat-safe and save-failure safe",()=>{
+  const c=vm.createContext({collection:[],donatedMonsters:[],updateMonsterForm:()=>{},saveCollection:()=>false});
+  vm.runInContext("function barcodeClaimed(code){return donatedMonsters.some(r=>r.barcode===code)}\n"+extract("claimMaxDuplicateEssence","function discoverMonster"),c);
+  const m={barcode:validBarcode(1),level:100,familyId:"ordinary0"};
+  assert.equal(c.claimMaxDuplicateEssence(m,"2026-12-15"),false);
+  assert.equal(c.donatedMonsters.length,0);
+  c.saveCollection=()=>true;
+  assert.equal(c.claimMaxDuplicateEssence({...m,level:99},"2026-12-15"),false);
+  assert.equal(c.claimMaxDuplicateEssence(m,"2026-12-15"),true);
+  assert.equal(c.donatedMonsters[0].capsuleXP,25);
+  c.donatedMonsters[0].capsuleXP=0;
+  assert.equal(c.claimMaxDuplicateEssence(m,"2026-12-15"),false);
+  assert.equal(c.claimMaxDuplicateEssence(m,"2026-12-16"),true);
+  assert.equal(c.donatedMonsters.length,2);
+});
