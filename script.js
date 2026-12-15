@@ -5193,6 +5193,26 @@ document.addEventListener("DOMContentLoaded", async () => {
     const skip=storyButton("Skip dialogue",()=>{index=index<0?0:-1;draw();});
     controls.append(previous,next,skip);scene.append(title,speaker,line,count,controls);draw();return scene;
   }
+  // Optional story trials reuse the existing battle engine and atomic equipment claim ledger.
+  const storyTrials=[
+    {name:"Riven",title:"Riven's first challenge",level:5,types:["fire"],gear:"fang",tier:1},
+    {name:"Corrupted Signal",title:"Corrupted Signal",level:10,types:["electric"],gear:"armour",tier:1},
+    {name:"Riven",title:"Riven's rematch",level:25,types:["water","fire","earth"],gear:"fang",tier:2},
+    {name:"Veyr's extraction squad",title:"Extraction squad",level:35,types:["fire","earth","electric"],gear:"armour",tier:2},
+    {name:"Veyr's elite squad",title:"Elite squad",level:50,types:["earth","electric","water"],gear:"fang",tier:3},
+    {name:"Director Veyr",title:"The final confrontation",level:65,types:["water","fire","electric"],gear:"armour",tier:4}
+  ];
+  let selectedStoryTrial=null;
+  function storyTrialCode(i){return "STORY-TRIAL-"+i;}
+  function storyTrialUnlocked(i){
+    return expansionWritable&&Number.isInteger(i)&&i>=0&&i<storyTrials.length&&
+      (i===0?missionState.lifetimeWins>0:i===1?uniqueDiscoveryCount()>=3:i===5?championshipWins>0:regionClears>=i-1);
+  }
+  function selectStoryTrial(i){
+    if(!storyTrialUnlocked(i)||barcodeClaimed(storyTrialCode(i))||pendingWildEncounter||secureWildPending())return;
+    selectBattleMode("arena");if(currentSection!=="battleSection")return;
+    selectedStoryTrial=i;renderBattleSelection();showBattleSetupStep("squad",true);
+  }
   function storyProgress(){
     const reliable=regionWritable&&bossMedalsWritable&&championshipWritable&&missionsWritable&&collectionWritable&&expansionWritable;
     if(!reliable)return {available:false,done:[],current:0};
@@ -5286,6 +5306,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       card.append(storyButton(chapter.action,()=>storyAction(state.current)));
     }
     root.append(card);
+    const trials=document.createElement("details");trials.className="inventory-card";
+    const trialHeading=document.createElement("summary");trialHeading.textContent="Story encounters • "+storyTrials.filter((_,i)=>barcodeClaimed(storyTrialCode(i))).length+"/"+storyTrials.length;trials.append(trialHeading);
+    storyTrials.forEach((trial,i)=>{const done=barcodeClaimed(storyTrialCode(i));const row=document.createElement("div");row.append(paragraph(trial.title+" • Level "+trial.level+" • "+(done?"Completed":storyTrialUnlocked(i)?"Available":"Locked")));const button=storyButton(done?"Reward collected":"Challenge",()=>selectStoryTrial(i));button.disabled=done||!storyTrialUnlocked(i);row.append(button);trials.append(row);});root.append(trials);
     const journal=document.createElement("details");journal.className="inventory-card";
     const summary=document.createElement("summary");summary.textContent="Chapter journal";journal.append(summary);
     storyChapters.forEach((chapter,i)=>{
@@ -5429,6 +5452,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   function selectRegion(index) {
     if (pendingWildEncounter || !regionWritable || index > regionClears ||
         index < 0 || index >= regions.length) return;
+    selectedStoryTrial=null;
     championshipSelected = false; towerSelected=false;
     selectedRegion = index;
     developerPracticeSelected = false;
@@ -5945,6 +5969,7 @@ function selectBattleMode(mode) {
     if (mode === "developer-practice" && !authorizedDeveloperTest) return;
     if (mode === "championship" && (!championshipWritable || !championshipUnlocked())) return;
     if (mode === "tower" && (!championshipWins || !expansionWritable)) return;
+    selectedStoryTrial=null;
     selectedRegion = null;
     developerPracticeSelected = mode === "developer-practice";
     rivalModeSelected = mode === "rival";
@@ -6556,7 +6581,7 @@ function selectBattleMode(mode) {
       rivalModeStatus.textContent = "Wild encounter — one enemy. Trainer challenge unavailable.";
     } else {
       rivalModeButton.disabled = false;
-      rivalModeStatus.textContent = towerSelected ? "TOWER FLOOR "+(towerBest()+1)+" • Select three Scanborn" : championshipSelected ? "GRAND CHAMPIONSHIP: Select three Scanborn • Variable XP" : selectedRegion !== null
+      rivalModeStatus.textContent = selectedStoryTrial!==null ? "STORY TRIAL: "+storyTrials[selectedStoryTrial].title+" • Level "+storyTrials[selectedStoryTrial].level : towerSelected ? "TOWER FLOOR "+(towerBest()+1)+" • Select three Scanborn" : championshipSelected ? "GRAND CHAMPIONSHIP: Select three Scanborn • Variable XP" : selectedRegion !== null
         ? "REGION CHALLENGE: " + regions[selectedRegion].name +
           " — defeat three rivals and the region boss for variable XP and a unique medal."
         : developerPracticeSelected && authorizedDeveloperTest
@@ -8747,7 +8772,7 @@ function renderBattleNextSteps(won){
     addAction("Choose another battle",()=>battleAgainButton.click());
     return;
   }
-  if(won&&(battle.tutorial||battle.regionIndex!=null||battle.championship))addAction("Continue story",openStory);
+  if(battle.storyTrial!=null||won&&(battle.tutorial||battle.regionIndex!=null||battle.championship))addAction("Continue story",openStory);
   if(won&&isLadder){
     const cleared=isRival?rivalCleared():standardCleared();
     if(cleared===400)addAction("Train again",()=>{
@@ -8819,6 +8844,7 @@ function finishBattle(won, message) {
   battleResult.className = won ? "battle-result victory" : "battle-result defeat";
   battleResultTitle.textContent = won ? "🏆 VICTORY!" : "BATTLE LOST";
   const coins = battleCoinReward(currentBattle);
+  if(won&&currentBattle.storyTrial!=null){const i=currentBattle.storyTrial,trial=storyTrials[i],code=storyTrialCode(i);if(storyTrialUnlocked(i)&&!barcodeClaimed(code)&&saveExpansion({...expansion,claims:{...expansion.claims,[code]:{kind:"equipment",gear:trial.gear,tier:trial.tier}}}))message+=" Story trial complete! Exclusive equipment unlocked.";else message+=" Story reward not saved; return to the story journal to check.";selectedStoryTrial=null;}
   if(won&&currentBattle.secretCode){const code=currentBattle.secretCode,r=expansion.claims[code];if(r&&!r.defeated&&saveExpansion({...expansion,claims:{...expansion.claims,[code]:{...r,defeated:true},["BOSS-"+code]:{kind:"equipment",gear:Object.keys(gearNames)[rewardHash(code)%8],tier:3}}}))message+=" First hidden boss victory: Epic equipment unlocked!";}
   if(won&&currentBattle.towerFloor){const floor=currentBattle.towerFloor;if(floor===towerBest()+1&&saveExpansion({...expansion,towerBest:floor}))message+=" Tower floor "+floor+" cleared!";else message+=" Tower record could not be saved.";}
   if(won&&currentBattle.rivalNumber){const n=currentBattle.rivalNumber;if(n===rivalCleared()+1&&saveExpansion({...expansion,rivalCleared:n}))message+=" Rival trainer "+n+"/400 defeated!"+(rivalMilestones.some(m=>m.number===n)?" Milestone reward unlocked — claim in Rival Trainer rewards.":"")+(n===400?" Rival ladder complete! Rival Champion title unlocked!":"");else message+=" Rival progress could not be saved.";}
@@ -9536,8 +9562,10 @@ function startArenaBattle(tutorial = false) {
   const regionIndex = !wildEncounter ? selectedRegion : null;
   const championship = !wildEncounter && championshipSelected;
   const towerFloor=!wildEncounter&&towerSelected?towerBest()+1:0;
+  const storyTrial=!tutorial&&!wildEncounter&&selectedStoryTrial!==null?selectedStoryTrial:null;
+  if(storyTrial!==null&&(!storyTrialUnlocked(storyTrial)||barcodeClaimed(storyTrialCode(storyTrial))))return;
   const trainerBattle = !wildEncounter &&
-    (developerPractice || towerFloor || championship || rivalModeSelected || regionIndex !== null);
+    (storyTrial!==null||developerPractice || towerFloor || championship || rivalModeSelected || regionIndex !== null);
   if (regionIndex !== null) {
     const region = regions[regionIndex];
     const match = ordinaryFamilies.filter(f => getBattleType(f.id) === region.id);
@@ -9558,6 +9586,10 @@ function startArenaBattle(tutorial = false) {
   }
   const rivalSquad = practiceSquad || (trainerBattle
     ? makeRivalSquad(selectedBattleMonster, enemy) : null);
+  if(storyTrial!==null){
+    const trial=storyTrials[storyTrial];rivalSquad.length=trial.types.length;
+    rivalSquad.forEach((member,i)=>{const m=member.monster;m.level=trial.level;m.rarity=storyTrial>=4?"Rare":"Common";setLadderSpecies(m,trial.types[i],storyTrial+i);const stats=monsterStats(m,0);m.attack=stats.attack;m.defence=stats.defence;member.hp=member.maxHP=Math.ceil(getMaxHP(m)*(storyTrial===5?1.1:.85));if(storyTrial===5&&i===2){member.boss=true;member.bossTitle="VEYR’S FINAL GUARDIAN";member.bossMove="CONTROL NOVA";member.awakened=false;}});
+  }
   const rivalLadder=!tutorial&&!wildEncounter&&rivalModeSelected&&!championship&&!towerFloor&&regionIndex===null;
   const rivalNumber=rivalLadder&&rivalCleared()<400?rivalCleared()+1:0;
   const rivalReplay=rivalLadder&&rivalCleared()===400?selectedReplayStage():0;
@@ -9686,6 +9718,7 @@ function startArenaBattle(tutorial = false) {
     Math.ceil(getMaxHP(enemy)*(secretCode?1.5:1.08));
   currentBattle = {
     tutorial,
+    storyTrial,
     developerPractice,
     wildEncounter:!!wildEncounter,
     mandatoryWildBarcode:wildEncounter&&!wildEncounter.secret?wildEncounter.barcode:null,
@@ -9701,7 +9734,7 @@ function startArenaBattle(tutorial = false) {
     squad,
     rivalSquad,
     rivalName: trainerBattle
-      ? developerPractice ? "Developer Test Opponent" : championship ? "Champion Astra" : regionIndex !== null ? regions[regionIndex].trainer :
+      ? storyTrial!==null ? storyTrials[storyTrial].name : developerPractice ? "Developer Test Opponent" : championship ? "Champion Astra" : regionIndex !== null ? regions[regionIndex].trainer :
         rivalTrainerNames[Math.floor(Math.random() * rivalTrainerNames.length)]
       : null,
     regionIndex,
