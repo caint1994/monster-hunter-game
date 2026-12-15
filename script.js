@@ -591,6 +591,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   };
 
     window.showSection = function(sectionId) {
+    if(sectionId==="scannerSection"&&expansion.pendingWildBarcode){restoreWildEncounter();sectionId="battleSection";}
     if (currentSection === "scannerSection" && scannerStarting) {
       pendingScannerSection = sectionId === "scannerSection" ? null : sectionId;
       return;
@@ -2869,7 +2870,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     return (h^(h>>>16))>>>0;
   }
   function barcodeClaimed(code){
-    return rewardLedger.has(code)||Object.prototype.hasOwnProperty.call(expansion.claims,code)||collection.some(m=>m.barcode===code)||donatedMonsters.some(m=>m.barcode===code);
+    return rewardLedger.has(code)||expansion.resolvedWildEncounters?.includes(code)||expansion.pendingWildBarcode===code||Object.prototype.hasOwnProperty.call(expansion.claims,code)||collection.some(m=>m.barcode===code)||donatedMonsters.some(m=>m.barcode===code);
   }
   // Discovery expansion: a single independent save holds rewards and assignments.
   const expansionKey="monsterDiscoveryExpansion";
@@ -3518,7 +3519,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   function uniqueDiscoveryCount(){
     const monsterCodes = [...collection, ...donatedMonsters].map(monster => monster.barcode);
-    return new Set([...rewardLedger, ...Object.keys(expansion.claims), ...monsterCodes]
+    return new Set([...rewardLedger, ...(expansion.resolvedWildEncounters||[]), ...(expansion.pendingWildBarcode?[expansion.pendingWildBarcode]:[]), ...Object.keys(expansion.claims), ...monsterCodes]
       .filter(code => /^\d{13}$/.test(code))).size;
   }
   function showExpansionReward(code,reward){
@@ -3641,7 +3642,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const fight=document.createElement("button");fight.textContent=r.defeated?"CHALLENGE AGAIN":"CHALLENGE BOSS";fight.disabled=!collection.length;
       fight.onclick=()=>{
         const enemy={familyId:f.id,rarity:"Legendary",level:25,attack:25,defence:25,barcode:"HIDDEN BOSS"};
-        updateMonsterForm(enemy);pendingWildEncounter={barcode:code,enemy,secret:true};window.showSection("battleSection");
+        if(expansion.pendingWildBarcode){window.showSection("battleSection");return;}updateMonsterForm(enemy);pendingWildEncounter={barcode:code,enemy,secret:true};window.showSection("battleSection");
       };
       card.append(label,fight);root.append(card);
     });
@@ -3734,18 +3735,19 @@ document.addEventListener("DOMContentLoaded", async () => {
     return {kind:"secret",family:ordinaryFamilies[Math.floor(hash/100)%ordinaryFamilies.length].id};
   }
 
-  function claimEncounterBarcode(barcode) {
-    if (!inventoryWritable || !expansionWritable || barcodeClaimed(barcode)) return false;
-    try {
-      gameStorage.setItem(rewardLedgerKey,
-        JSON.stringify([...rewardLedger, barcode]));
-      rewardLedger.add(barcode);
-      missionEvent("scans",25);
-      return true;
-    } catch (error) {
-      console.error("Unable to save wild encounter barcode:", error);
-      return false;
-    }
+  function restoreWildEncounter() {
+    const barcode=expansion.pendingWildBarcode;
+    if(typeof barcode==="string" && /^\d{13}$/.test(barcode)) pendingWildEncounter={barcode,enemy:generateWildEncounter(barcode)};
+  }
+  function settleWildEncounter(battle) {
+    const barcode=battle?.mandatoryWildBarcode;
+    if(!barcode)return true;
+    if(expansion.pendingWildBarcode!==barcode)return false;
+    const resolved=[...new Set([...(expansion.resolvedWildEncounters||[]),barcode])];
+    if(!saveExpansion({...expansion,pendingWildBarcode:null,resolvedWildEncounters:resolved}))return false;
+    pendingWildEncounter=null;
+    accountCheckpoint();
+    return true;
   }
 
   function generateWildEncounter(barcode) {
@@ -3764,6 +3766,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function showWildEncounter(barcode) {
     const enemy = generateWildEncounter(barcode);
+    if(expansion.pendingWildBarcode!==barcode)return false;
     monsterPanel.replaceChildren();
     const label = document.createElement("p");
     label.className = "eyebrow";
@@ -3776,33 +3779,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     const fight = document.createElement("button");
     fight.textContent = "⚔️ BATTLE WILD SCANBORN";
     fight.disabled = collection.length === 0 || !inventoryWritable;
-    const leave = document.createElement("button");
-    leave.textContent = "LEAVE ENCOUNTER";
-    leave.className = "secondary";
     fight.addEventListener("click", () => {
-      if (!collection.length) {
-        statusText.textContent = "Collect a Scanborn before starting a wild battle.";
-        return;
-      }
-      if (!claimEncounterBarcode(barcode)) {
-        statusText.textContent = "Could not save encounter. Check device storage and retry.";
-        return;
-      }
-      pendingWildEncounter = {barcode, enemy};
-      fight.disabled = true;
-      leave.disabled = true;
+      if (!collection.length || expansion.pendingWildBarcode!==barcode) return;
       window.showSection("battleSection");
       statusText.textContent = "Wild enemy detected! Select your squad to battle.";
     });
-    leave.addEventListener("click", () => {
-      if (!claimEncounterBarcode(barcode)) {
-        statusText.textContent = "Could not save the skipped encounter.";
-        return;
-      }
-      showClaimedBarcode(barcode);
-    });
     monsterPanel.append(label, createArtwork(enemy, true), heading,
-      createTypeIdentity(enemy), intro, fight, leave);
+      createTypeIdentity(enemy), intro, fight);
     if (!collection.length) {
       const notice = document.createElement("p");
       notice.textContent = "Collect at least one Scanborn before challenging a wild enemy.";
@@ -6986,10 +6969,15 @@ function selectBattleMode(mode) {
     const reward = rewardForBarcode(barcode);
     if(researchPoints()>=1200){const labels={encounter:"Wild encounter",monster:"Scanborn",item:"Supply",material:"Material",equipment:"Equipment",fragment:"Relic fragment",key:"Relic key",essence:"Mythical essence",egg:"Mystery egg",secret:"Secret encounter",skin:"Cosmetic",mystery:"Mystery cache"};barcodeNumber.textContent=barcode+" • Intelligence: "+(labels[reward.kind]||"Unknown signal");}
     if (reward.kind === "encounter") {
+      if(!collection.length){statusText.textContent="Collect your starter before facing wild encounters.";return;}
+      if(!inventoryWritable||!saveExpansion({...expansion,pendingWildBarcode:barcode})){statusText.textContent="Could not save encounter. Check device storage.";return;}
+      restoreWildEncounter();
+      missionEvent("scans",25);
+      accountCheckpoint();
       showWildEncounter(barcode);
       discoveryReveal("rare");
       statusText.textContent = "A wild enemy appeared!";
-      scannerFeedback("warning","Wild encounter","This barcode revealed an enemy.","Use the encounter controls to fight or skip.");
+      scannerFeedback("warning","Wild encounter","This barcode revealed an enemy.","Resolve the encounter before scanning again.");
       return;
     }
     if (reward.kind === "skin") {showExpansionReward(barcode,reward);return;}
@@ -7171,6 +7159,7 @@ function selectBattleMode(mode) {
   }
 
   async function processDailyScan(barcode) {
+    if(expansion.pendingWildBarcode){window.showSection("battleSection");return;}
     const seekerNotice=document.getElementById("scannerSeekerXP");if(seekerNotice)seekerNotice.hidden=true;
     // The training barcode grants one monster per save and is separate from discovery tracking.
     if (barcode === firstHuntBarcode) {
@@ -7378,6 +7367,7 @@ function selectBattleMode(mode) {
   }
 
   async function startScanner(){
+    if(expansion.pendingWildBarcode){window.showSection("battleSection");return;}
     if(scanner||scannerBusy||document.hidden)return;
     showScannerResult(false);
     scannerSuspended = false;
@@ -7478,6 +7468,7 @@ function selectBattleMode(mode) {
     const file = input.files?.[0];
     input.value = "";
     if (!file || scannerBusy) return;
+    if(expansion.pendingWildBarcode){window.showSection("battleSection");return;}
     await stopScanner(true);
     if (scannerBusy || scanner) return;
     showScannerResult(false);
@@ -8356,6 +8347,7 @@ function renderBattleNextSteps(won){
 
 function finishBattle(won, message) {
   if (battleFinished) return;
+  if(!won&&!settleWildEncounter(currentBattle))message+=" Encounter resolution could not be saved; retry after checking storage.";
   battleFinished = true;
   stopEasyBattle(currentBattle,"");
   document.getElementById("firstBattleTip").hidden = true;
@@ -9209,7 +9201,7 @@ function startArenaBattle(tutorial = false) {
     enemy.rarity = wildEncounter.enemy.rarity;
     if(secretCode){enemy.level=Math.max(25,enemy.level);enemy.attack=Math.ceil(enemy.attack*1.15);enemy.defence=Math.ceil(enemy.defence*1.1);}
     updateMonsterForm(enemy);
-    pendingWildEncounter = null;
+    if(wildEncounter.secret) pendingWildEncounter = null;
   }
   const formation=roleFormation(selectedSquad);
   const bonusTypes = new Set(selectedSquad.map(getBattleType));
@@ -9238,6 +9230,7 @@ function startArenaBattle(tutorial = false) {
     tutorial,
     developerPractice,
     wildEncounter:!!wildEncounter,
+    mandatoryWildBarcode:wildEncounter&&!wildEncounter.secret?wildEncounter.barcode:null,
     standardNumber,
     rivalNumber,
     rivalLadder,
@@ -9370,6 +9363,7 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
       finishBattle(true,"All test opponents defeated!");
       return;
     }
+    if(!settleWildEncounter(currentBattle)){finishBattle(false,"Encounter resolution could not be saved. No victory rewards granted.");return;}
     const xpResults=[];
     for(const [monster,amount] of currentBattle.xpLedger){
       if(monster.level>=100)continue;
@@ -10248,7 +10242,7 @@ specialButton.addEventListener("click", () => {
 });
 
 battleAgainButton.addEventListener("click", () => {
-  if (!currentBattle?.tutorial) pendingWildEncounter = null;
+  if (!currentBattle?.tutorial) {pendingWildEncounter = null;restoreWildEncounter();}
   stopEasyBattle(currentBattle,"");
   currentBattle = null;
   developerPracticeSelected = false;
@@ -10558,6 +10552,8 @@ if (pendingClubCode) {
   document.getElementById("continueClubInvite").onclick = openGameStart;
 }
 function openGameStart() {
+  restoreWildEncounter();
+  if(pendingWildEncounter){window.showSection("battleSection");return;}
   if (firstHuntAvailable()) {
     window.showSection("firstHuntSection");
   } else if (pendingClubCode) {
