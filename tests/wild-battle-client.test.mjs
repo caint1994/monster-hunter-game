@@ -1,0 +1,71 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createWildBattleClient} from "../wild-battle-client.mjs";
+
+const encounter = {id:"e1",barcode:"1234567890128",status:"pending"};
+const battle = {status:"active",turn_number:1,state:{playerHP:100,enemyHP:100}};
+function setup(handler) {
+  const calls=[];
+  const client=createWildBattleClient({request:async body=>{calls.push(body);return handler(body);}});
+  return {client,calls};
+}
+test("disabled rollout leaves the existing game untouched",async()=>{
+  const {client,calls}=setup(()=>({allowed:false,reason:"rollout_disabled"}));
+  assert.equal((await client.refresh()).reason,"rollout_disabled");
+  assert.equal(client.view().battle,null);
+  assert.equal((await client.start(["one"],1)).reason,"no_encounter");
+  assert.equal(calls.length,1);
+});
+test("start, advance and settle from server responses",async()=>{
+  const {client,calls}=setup(body=>{
+    if(body.operation==="status")return {allowed:true,encounter,battle:null};
+    if(body.operation==="start")return {allowed:true,battle};
+    return {allowed:true,status:"won",turn:1,state:{enemyHP:0},settlement:{allowed:true,receipt:{outcome:"won",coins:20,revision:8}}};
+  });
+  await client.refresh();await client.start(["one"],7);await client.action("core","physical");
+  assert.deepEqual(calls[2],{operation:"action",encounterId:"e1",turn:1,action:"core",key:"physical"});
+  assert.equal(client.view().battle.status,"won");
+  assert.equal(client.view().receipt.coins,20);
+  assert.equal((await client.action("core","physical")).reason,"no_active_battle");
+});
+test("resume a saved battle and use its actual turn",async()=>{
+  const {client,calls}=setup(body=>body.operation==="status"?{allowed:true,encounter,battle:{...battle,turn_number:9}}:{allowed:true,status:"active",turn:10,state:{playerHP:80}});
+  await client.refresh();await client.action("switch",undefined,2);
+  assert.equal(calls[1].turn,9);assert.equal(calls[1].target,2);assert.equal(client.view().battle.turn_number,10);
+});
+test("uncertain response blocks repeated actions until refresh",async()=>{
+  let fail=true;
+  const {client,calls}=setup(body=>{
+    if(body.operation==="status")return {allowed:true,encounter,battle:{...battle,turn_number:fail?1:2}};
+    if(fail){fail=false;throw Error("connection lost");}
+    return {allowed:true,status:"active",turn:3,state:{}};
+  });
+  await client.refresh();await assert.rejects(client.action("core","physical"));
+  assert.equal(client.view().uncertain,true);
+  assert.equal((await client.action("core","physical")).reason,"refresh_required");
+  assert.equal(calls.length,2);
+  await client.refresh();await client.action("core","physical");assert.equal(calls[3].turn,2);
+});
+test("concurrent actions are rejected while a request is pending",async()=>{
+  let release;
+  const {client,calls}=setup(body=>body.operation==="status"?{allowed:true,encounter,battle}:new Promise(resolve=>{release=resolve;}));
+  await client.refresh();const first=client.action("core","physical");
+  assert.equal((await client.action("item","potion")).reason,"request_in_progress");
+  release({allowed:true,status:"active",turn:2,state:{}});await first;
+  assert.equal(calls.length,2);
+});
+test("account change discards an in-flight response",async()=>{
+  let release;
+  const {client}=setup(()=>new Promise(resolve=>{release=resolve;}));
+  const first=client.refresh();client.reset();
+  release({allowed:true,encounter,battle});
+  assert.equal((await first).reason,"account_changed");assert.equal(client.view().battle,null);
+});
+test("stale turn triggers refresh requirement",async()=>{
+  const {client}=setup(body=>body.operation==="status"?{allowed:true,encounter,battle}:{allowed:false,reason:"battle_unavailable"});
+  await client.refresh();await client.action("core","physical");assert.equal(client.view().uncertain,true);
+});
+test("settlement can be recovered after an incomplete response",async()=>{
+  const {client}=setup(body=>body.operation==="status"?{allowed:true,encounter,battle:{...battle,status:"won"}}:{allowed:true,receipt:{outcome:"won",revision:9}});
+  await client.refresh();await client.settle();assert.equal(client.view().receipt.revision,9);
+});
