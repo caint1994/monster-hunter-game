@@ -854,6 +854,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     Raizlet:"Thundoraptor",Raizwing:"Thundoraptor",Raizenth:"Thundoraptor"
   });
 
+  // Preserve the species identifier used by existing Unlimited Arena snapshots.
+  function savedMonster(m){
+    return m.name==="Luminala" ? {...m,name:"Luminox"} : m;
+  }
   families.push(...mythicalFamilies);
   if (testMode) {
     const roster=families.flatMap(f=>f.forms.map((form,i)=>({
@@ -861,7 +865,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       rarity:f.id.startsWith("myth")?"Mythical":"Legendary",
       level:100, xp:0, attack:180, defence:150, abilityUnlocked:true
     })));
-    gameStorage.setItem("monsterCollection",JSON.stringify(roster));
+    gameStorage.setItem("monsterCollection",JSON.stringify(roster.map(savedMonster)));
     gameStorage.setItem("monsterHunterEconomy",JSON.stringify(1000000));
     gameStorage.setItem("monsterInventory",JSON.stringify({potion:9999,battery:9999,shield:9999,training:9999,crystal:9999}));
   }
@@ -1166,7 +1170,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(!m?.barcode)return null;
     const options=passiveOptions(m);
     if(!options.length)return null;
-    const roll=discoveryHash(m.barcode+"|passive|"+m.familyId+"|"+m.name)%100;
+    // A display rename must not reroll a previously discovered passive.
+    const identity=m.name==="Luminala"?"Luminox":m.name;
+    const roll=discoveryHash(m.barcode+"|passive|"+m.familyId+"|"+identity)%100;
     return options[roll<45?0:roll<90?1:2];
   }
   function activePassive(m,b){
@@ -1759,7 +1765,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     try {
       gameStorage.setItem(
         "monsterCollection",
-        JSON.stringify([...monsters, ...donated])
+        JSON.stringify([...monsters, ...donated].map(savedMonster))
       );
       return true;
     } catch (error) {
@@ -10489,7 +10495,7 @@ restoreInput.addEventListener("change", async () => {
 
 if (!confirmed) return;
 
-gameStorage.setItem("monsterCollectionPrevious", JSON.stringify([...collection, ...donatedMonsters]));
+gameStorage.setItem("monsterCollectionPrevious", JSON.stringify([...collection, ...donatedMonsters].map(savedMonster)));
 const donatedByCode = new Map(donatedMonsters.map(monster => [monster.barcode, monster]));
 for (const monster of restoredCollection) {
   if (monster.donated !== true) continue;
@@ -10500,7 +10506,7 @@ for (const monster of restoredCollection) {
 }
 const nextCollection = restoredCollection.filter(monster => !donatedByCode.has(monster.barcode));
 const nextDonated = [...donatedByCode.values()];
-gameStorage.setItem("monsterCollection", JSON.stringify([...nextCollection, ...nextDonated]));
+gameStorage.setItem("monsterCollection", JSON.stringify([...nextCollection, ...nextDonated].map(savedMonster)));
 
 // Record the previously owned forms before replacing the collection.
 rememberBestiaryProgress();

@@ -851,7 +851,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
   <button id="drillStart">Start practice</button>
 </dialog>
 <script src="battle-moves.js?v=21"></script>
-<script src="signatures.js?v=1-luminala1"></script>
+<script src="signatures.js?v=1-luminala2"></script>
 <script src="reactions.js?v=1"></script>
 <script src="emberfang.js?v=1"></script>
 <script src="blazetail.js?v=1"></script>
@@ -881,7 +881,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="gustrel.js?v=1"></script>
 <script src="tempestalon.js?v=3"></script>
 <script src="luminala.js?v=1"></script>
-<script src="script.js?v=138.9.8-surges1-camera-reactions-devpractice1-specialties1-tactics2-specialtyai3-balance4-campaignrelief1-terravex1-movepresets1-recommend2-compare3-easybattle1-teamstrategy1-teamstrategy2-teamstrategy3-teamstrategy4-counterplay1-defensiveai2-switchingai3-statusai4-counterplay5-regionrelief1-switchpacing5-squadxp1-seekerrank2-duplicatescan1-repeat-training2-rankrewards2-rankaccess1-maxduplicate1-mandatoryencounters1-autochain1-zephyris1-raritypersonality1-tempestalon3-luminala1"></script>
+<script src="script.js?v=138.9.8-surges1-camera-reactions-devpractice1-specialties1-tactics2-specialtyai3-balance4-campaignrelief1-terravex1-movepresets1-recommend2-compare3-easybattle1-teamstrategy1-teamstrategy2-teamstrategy3-teamstrategy4-counterplay1-defensiveai2-switchingai3-statusai4-counterplay5-regionrelief1-switchpacing5-squadxp1-seekerrank2-duplicatescan1-repeat-training2-rankrewards2-rankaccess1-maxduplicate1-mandatoryencounters1-autochain1-zephyris1-raritypersonality1-tempestalon3-luminala2"></script>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
 <p>Two free Arena modes, each with its own ranking. Keep this lobby open while searching or battling.</p>
@@ -980,6 +980,9 @@ function resolvedArenaFX(before,match){
    },i*790);
  });
 }
+function arenaSpeciesName(name){
+ return name==='Luminox'||name==='Glimoth'?'Luminala':name;
+}
 function renderArenaMatch(match){
  const previousArenaMatch=currentArenaMatch;
  currentArenaMatch=match||null;
@@ -991,9 +994,9 @@ function renderArenaMatch(match){
  if(!match)return;
  const mode=arenaModes[arenaMode];
  el('arenaMatchTitle').textContent=mode.name+' · '+(match.result||match.phase);
- el('arenaOwnName').textContent=(match.name||match.family||'')+(arenaMode==='unlimited'&&match.level?' · Lv. '+match.level:'');
+ el('arenaOwnName').textContent=arenaSpeciesName(match.name||match.family||'')+(arenaMode==='unlimited'&&match.level?' · Lv. '+match.level:'');
  el('arenaEnemyName').textContent=match.phase==='waiting'?'Waiting for opponent':
-  (match.enemyName||match.enemy||'Opponent')+(arenaMode==='unlimited'&&match.enemyLevel?' · Lv. '+match.enemyLevel:'')+(match.opponent?' · '+match.opponent:'');
+  arenaSpeciesName(match.enemyName||match.enemy||'Opponent')+(arenaMode==='unlimited'&&match.enemyLevel?' · Lv. '+match.enemyLevel:'')+(match.opponent?' · '+match.opponent:'');
  renderArenaHP('arenaOwnHP',match.hp,match.maxHp);
  renderArenaHP('arenaEnemyHP',match.enemyHp,match.enemyMaxHp);
  el('arenaEnemyHP').hidden=match.phase==='waiting';
@@ -1056,7 +1059,7 @@ async function run(action,move,resume=false){
    for(const m of monsters){
     if(m?.barcode&&m.familyId&&!m.reserved&&!m.donated){
      const level=Math.max(1,Math.min(100,Math.floor(Number(m.level)||1)));
-     select.add(new Option((m.name||m.familyId)+' · Lv. '+level+(m.rarity?' · '+m.rarity:''),String(m.barcode)));
+     select.add(new Option(arenaSpeciesName(m.name||m.familyId)+' · Lv. '+level+(m.rarity?' · '+m.rarity:''),String(m.barcode)));
     }
    }
    status.textContent=select.options.length>1?'Choose a cloud-saved monster.':'No eligible cloud-saved monsters. Save your collection to the cloud first.';

@@ -45,7 +45,7 @@ const functions=['getFamily','speciesIndex','getSpeciesBaseStats','individualPot
 const context=vm.createContext({testMode:false});
 vm.runInContext(familySource+'\n'+['speciesBaseStats','speciesMovePowers','masteryRanks','familyRoles','familyBattleTypes','battleTypeBeats','gearBonuses'].map(declaration).join('\n')+
   '\nconst currentBattle=null;   function elementMultiplier(a,b){     const group=m=>["fire light magma smoke mythfire","nature stone shadow venom mythearth","electric wind metal cosmic mythelectric","water ice reef tide mythwater"].findIndex(g=>g.split(" ").includes(m.familyId));     return (group(a)+1)%4===group(b)?2:(group(b)+1)%4===group(a)?.5:1;   }   let expansion={claims:{},equipped:{}};\n'+functions.map(fn).join('\n')+
-  '\nglobalThis.api={families,monsterStats,getMaxHP,geneticTrait,discoveryHash,trainingAllocation,prestigeAchievements,speciesMovePower,getMoveDamage,gearFor,setExpansion:(next)=>{expansion=next;}};',context);
+  '\nglobalThis.api={families,savedMonster,legacySpeciesNames,monsterStats,getMaxHP,geneticTrait,discoveryHash,trainingAllocation,prestigeAchievements,speciesMovePower,getMoveDamage,gearFor,setExpansion:(next)=>{expansion=next;}};',context);
 const game=context.api;
 const plain=value=>JSON.parse(JSON.stringify(value));
 const defaultExpansion=()=>({claims:{},equipped:{}});
@@ -82,12 +82,17 @@ test('Unlimited combat helpers match current Scanborn rules on isolated PostgreS
           masteryWins:count%3===0?150:count%3===1?61:0,
           statTraining:count%2===0?{hp:10,attack:10,defence:10,speed:10}:{specialAttack:4,specialDefence:3,speed:2}};
         game.setExpansion(defaultExpansion());
-        const actual=await snapshot(monster),label=family.id+'/'+level+'/'+rarity;
+        const saved=game.savedMonster(monster);
+        const expectedId=form.name==='Luminala'?'Luminox':form.name;
+        assert.equal(saved.name,expectedId,'stable species ID in cloud save');
+        assert.equal(monster.name,form.name,'serialization preserves display name');
+        const actual=await snapshot(saved),label=family.id+'/'+level+'/'+rarity;
         assert.deepEqual(actual.stats,plain(game.monsterStats(monster)),label+' stats');
         assert.equal(actual.maxHp,game.getMaxHP(monster),label+' HP');
         assert.equal(actual.trait,game.geneticTrait(monster),label+' genetics');
         assert.equal(actual.prestige,game.prestigeAchievements(monster).filter(a=>a[1]).length,label+' prestige');
-        assert.equal(actual.name,form.name,label+' canonical name');
+        assert.equal(actual.name,expectedId,label+' canonical arena ID');
+        assert.equal(game.legacySpeciesNames[actual.name]||actual.name,form.name,label+' display name');
         const offset=actual.movePower.physical-game.speciesMovePower(monster);
         assert.ok(Math.abs(offset)<=78);
         assert.equal(actual.movePower.elemental-game.speciesMovePower(monster,true),offset);
