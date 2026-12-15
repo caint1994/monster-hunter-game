@@ -14,6 +14,7 @@ function handler(prefix,name){
 const rules=[
   part("const families = [","if (testMode)"),
   part("const regions = Object.freeze([","let towerSelected=false;"),
+  part("const storyTrials=[","let selectedStoryTrial=null;"),
   part("function rivalStage(","function rivalVictoryCoins("),
   part("function standardStage(","function standardStatus("),
   part("function updateMonsterForm(","const masteryRanks="),
@@ -24,7 +25,8 @@ const rules=[
     const developerPractice=mode==="developer-practice";
     const selectedRegion=mode==="region"?number-1:null,championshipSelected=mode==="championship";
     const towerSelected=mode==="tower",rivalModeSelected=mode==="rival";
-    const selectedStoryTrial=null; // Existing benchmarks exclude campaign-only trials.
+    const selectedStoryTrial=mode==="story"?number-1:null;
+    if(mode==="story"&&(!Number.isInteger(number)||number<1||number>storyTrials.length))throw Error("Invalid story trial");
     const towerBest=()=>number-1;
     if(replay&&(!["standard","rival"].includes(mode)||![4,40,100,200,300,400].includes(number)))throw Error("Invalid repeat training stage");
     const rivalCleared=()=>replay?400:number-1,standardCleared=rivalCleared;
