@@ -160,6 +160,13 @@ export function cloudTransport(client, bindToken) {
       if (error) throw error;
       return data;
     },
+    async wildBattle(userId, body) {
+      const request = await verify(userId);
+      const {data, error} = await request.functions.invoke("scanborn-wild-battle", {body});
+      if (error) throw Error("Wild battle service unavailable");
+      if (!data || typeof data.allowed !== "boolean") throw Error("Invalid wild battle response");
+      return data;
+    },
     async developerBattleSmokeTest(userId) {
       const request = await verify(userId);
       const {data:developer, error:accessError} = await request.rpc("scanborn_gift_access");
