@@ -193,3 +193,34 @@ test("max-level daily essence is durable, repeat-safe and save-failure safe",()=
   assert.equal(c.claimMaxDuplicateEssence(m,"2026-12-16"),true);
   assert.equal(c.donatedMonsters.length,2);
 });
+
+
+test("easy battle eligibility and safety boundaries exclude advanced modes",()=>{
+  const c=vm.createContext({monsterStats:m=>Object.fromEntries(["hp","attack","defence","specialAttack","specialDefence","speed"].map(k=>[k,m.stat]))});
+  vm.runInContext(extract("easyBattleEligible","// Simple one-turn attack selection"),c);
+  const player={level:25,stat:115},enemy={level:20,stat:100};
+  const b={standardNumber:80,player,enemy,playerHP:36,playerMaxHP:100,enemyHP:100,turn:1};
+  assert.equal(c.easyBattleSafe(b),true);
+  assert.equal(c.easyBattleEligible({...b,player:{...player,level:24}}),false);
+  assert.equal(c.easyBattleEligible({...b,player:{...player,stat:114}}),false);
+  for(const flags of [{tutorial:true},{developerPractice:true},{wildEncounter:true},{rivalSquad:[]},{rivalLadder:true},{championship:true},{towerFloor:1},{regionIndex:0},{secretCode:"boss"},{standardNumber:401}])assert.equal(c.easyBattleEligible({...b,...flags}),false);
+  for(const flags of [{playerHP:35},{enemyHP:0},{autoPlayer:{...player}},{autoEnabled:true,autoStartTurn:1,turn:41}])assert.equal(c.easyBattleSafe({...b,...flags}),false);
+  assert.equal(c.easyBattleSafe({...b,autoEnabled:true,autoStartTurn:1,turn:40}),true);
+});
+
+test("auto scheduler uses bounded delays, cancels pending actions and rejects stale callbacks",()=>{
+  let next=0,actions=0,guards=0;const timers=new Map();
+  const c=vm.createContext({currentBattle:null,pacedBattle:null,battleFinished:false,currentSection:"battleSection",document:{hidden:false},battleArena:{style:{display:"block"}},easyBattleSafe:b=>b.safe,easyBattleChoice:b=>b.choice,renderEasyBattleControls:()=>{},useCoreMove:()=>actions++,performBattleGuard:()=>guards++,setTimeout:(fn,delay)=>{timers.set(++next,{fn,delay});return next;},clearTimeout:id=>timers.delete(id)});
+  vm.runInContext(extract("stopEasyBattle","// Separate the two combat actions"),c);
+  for(const [speed,delay] of [[1,350],[2,175],[4,100]]){
+    const b={autoEnabled:true,safe:true,easySpeed:speed,choice:"attack"};c.currentBattle=b;
+    c.scheduleEasyBattle(b);const id=b.autoTimer;assert.equal(timers.get(id).delay,delay);
+    c.scheduleEasyBattle(b);assert.equal(b.autoTimer,id);assert.equal(timers.size,1);
+    const callback=timers.get(id).fn;c.stopEasyBattle(b);assert.equal(timers.size,0);callback();assert.equal(actions,0);
+  }
+  const b={autoEnabled:true,safe:true,choice:"attack"};c.currentBattle=b;c.scheduleEasyBattle(b);
+  let id=b.autoTimer;let fn=timers.get(id).fn;timers.delete(id);c.document.hidden=true;fn();assert.equal(actions,0);assert.equal(b.autoEnabled,false);
+  c.document.hidden=false;b.autoEnabled=true;c.scheduleEasyBattle(b);id=b.autoTimer;fn=timers.get(id).fn;timers.delete(id);c.currentBattle={};fn();assert.equal(actions,0);
+  c.currentBattle=b;c.scheduleEasyBattle(b);id=b.autoTimer;fn=timers.get(id).fn;timers.delete(id);fn();assert.equal(actions,1);
+  b.choice=null;c.scheduleEasyBattle(b);id=b.autoTimer;fn=timers.get(id).fn;timers.delete(id);fn();assert.equal(guards,1);
+});
