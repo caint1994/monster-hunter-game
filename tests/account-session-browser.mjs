@@ -105,6 +105,7 @@ export function createClient(url,key,options){
   functions:{async invoke(name,{body}={}){
    record('invoke',{functionName:name,operation:body?.operation,encounterId:body?.encounterId,turn:body?.turn,action:body?.action,key:body?.key,squad:body?.squad,revision:body?.revision});
    if(name==='scanborn-wild-battle'&&body?.operation==='status'){
+    if(config.wildScan&&!localStorage.getItem('__fixture_scan_accepted'))return{data:{allowed:true,encounter:null,battle:null},error:null};
     if(config.wildEncounter){
      const battle=JSON.parse(localStorage.getItem('__fixture_wild_battle')||'null')||config.wildBattle||null;
      const receipt=JSON.parse(localStorage.getItem('__fixture_wild_receipt')||'null');
@@ -163,6 +164,18 @@ export function createClient(url,key,options){
   rpc(name,args){
    record('rpc',{rpc:name,args});
    const promise=(async()=>{
+    if(name==='get_scanner_energy'&&config.wildScan)return{data:{energy:localStorage.getItem('__fixture_scan_accepted')?9:10,capacity:10},error:null};
+    if(name==='register_daily_barcode_scan'&&config.wildScan){
+     if(args.p_barcode!==config.wildEncounter.barcode||!args.p_request_id||localStorage.getItem('__fixture_scan_accepted'))return{data:false,error:null};
+     const row=JSON.parse(localStorage.getItem('__fixture_remote'));
+     const expansion=JSON.parse(row.payload.data.monsterDiscoveryExpansion||'{}');
+     expansion.pendingWildBarcode=args.p_barcode;
+     row.payload.data.monsterDiscoveryExpansion=JSON.stringify(expansion);
+     row.revision++;
+     localStorage.setItem('__fixture_remote',JSON.stringify(row));
+     localStorage.setItem('__fixture_scan_accepted','1');
+     return{data:true,error:null};
+    }
     if(name==='write_player_save'){
      const previous=JSON.parse(localStorage.getItem('__fixture_remote')||'null');
      if((previous?.revision||0)!==args.p_expected_revision)return{data:null,error:{code:'40001',message:'Save conflict'}};
@@ -260,7 +273,7 @@ async function fixtureContext(options = {}) {
       return route.fulfill({status:200,contentType:'text/javascript',body:sdk,headers:{'Access-Control-Allow-Origin':'*'}});
     }
     if (url.startsWith('https://unpkg.com/html5-qrcode@')) {
-      return route.fulfill({status:200,contentType:'text/javascript',body:'window.Html5QrcodeSupportedFormats={EAN_13:0};window.Html5Qrcode=class{constructor(){}getState(){return 1;}clear(){}async stop(){}async start(){}};'});
+      return route.fulfill({status:200,contentType:'text/javascript',body:'window.Html5QrcodeSupportedFormats={EAN_13:0};window.Html5Qrcode=class{constructor(){}getState(){return 1;}clear(){}async stop(){window.__fixtureCameraStopped=true;}async start(camera,config,onScan){window.__fixtureCameraStopped=false;window.__fixtureScan=onScan;}};'});
     }
     return route.abort();
   });
@@ -662,5 +675,49 @@ test('selecting a squad starts the pending encounter using owned barcodes and th
     const reopened=await newPage();await reopened.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(reopened);
     await reopened.locator('#secureWildBattlePanel').getByText('Turn 1',{exact:true}).waitFor();
     assert.equal((await calls(reopened)).filter(c=>c.name==='invoke'&&c.operation==='start').length,1);
+  } finally {await context.close();}
+});
+
+
+test('an accepted camera barcode opens the mandatory server encounter and starts a secure battle', async () => {
+  const encounter={id:'55555555-aaaa-4555-8555-555555555555',barcode:'5901234123464',status:'pending'};
+  const battle={status:'active',turn_number:1,state:{
+    phase:'player_action',playerSpecies:'Emberfang',enemySpecies:'Tideclaw',
+    playerCombat:{species:'Emberfang',familyId:'fire',level:9,rarity:'Common',moves:[],role:'attacker'},
+    enemyCombat:{species:'Tideclaw',familyId:'water',level:9,rarity:'Common'},
+    playerHP:100,playerMaxHP:100,enemyHP:100,enemyMaxHP:100,playerSignal:0,enemySignal:0,
+    activeSquadIndex:0,squad:[{species:'Emberfang',hp:100,maxHP:100}],battleItemStock:{},overload:{charge:0,used:false}
+  }};
+  const {context,newPage}=await fixtureContext({wildScan:true,wildEncounter:encounter,wildStart:{squad:[monster.barcode],battle}});
+  try {
+    const page=await newPage();await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(page);
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('__fixture_calls')||'[]').some(c=>c.name==='invoke'&&c.operation==='status'));
+    await page.evaluate(()=>window.showSection('scannerSection'));
+    await page.locator('#startButton').click();
+    await page.waitForFunction(()=>typeof window.__fixtureScan==='function');
+    await page.evaluate(async barcode=>{await window.__fixtureScan(barcode,{result:{format:{formatName:'EAN_13'}}});},encounter.barcode);
+    const panel=page.locator('#secureWildBattlePanel');
+    await panel.getByText('Choose your squad before starting.',{exact:true}).waitFor();
+    assert.equal(await page.locator('#scannerSection').isVisible(),false);
+    assert.equal(await page.evaluate(()=>window.__fixtureCameraStopped),true);
+    const scans=(await calls(page)).filter(c=>c.name==='rpc'&&c.rpc==='register_daily_barcode_scan');
+    assert.equal(scans.length,1);assert.equal(scans[0].args.p_barcode,encounter.barcode);
+    await page.evaluate(()=>window.showSection('scannerSection'));
+    assert.equal(await page.locator('#scannerSection').isVisible(),false);
+    await page.locator('#battleMonsterSelect').getByRole('button',{name:'SELECT SCANBORN',exact:true}).click();
+    await page.getByRole('button',{name:/^START BATTLE WITH /}).click();
+    await panel.getByText('Turn 1',{exact:true}).waitFor();
+    const starts=(await calls(page)).filter(c=>c.name==='invoke'&&c.operation==='start');
+    assert.equal(starts.length,1);assert.equal(starts[0].encounterId,encounter.id);
+    const remote=await page.evaluate(()=>JSON.parse(localStorage.getItem('__fixture_remote')));
+    assert.equal(starts[0].revision,remote.revision);
+    assert.equal(JSON.parse(remote.payload.data.monsterCollection).length,1);
+    await assertNoGuestWrites(page);
+    await page.close();
+    const reopened=await newPage();await reopened.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(reopened);
+    await reopened.locator('#secureWildBattlePanel').getByText('Turn 1',{exact:true}).waitFor();
+    assert.equal((await calls(reopened)).filter(c=>c.name==='rpc'&&c.rpc==='register_daily_barcode_scan').length,1);
+    assert.equal((await calls(reopened)).filter(c=>c.name==='invoke'&&c.operation==='start').length,1);
+    await assertNoGuestWrites(reopened);
   } finally {await context.close();}
 });
