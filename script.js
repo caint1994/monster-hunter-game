@@ -657,7 +657,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (sectionId === "adventureSection") renderAdventure();
     if (sectionId === "bestiarySection") renderBestiary();
     if (sectionId === "inventorySection") renderInventory();
-    if(typeof currentBattle!=="undefined"&&currentBattle?.autoEnabled)stopEasyBattle(currentBattle,"Auto paused — left battle.");
+    if(typeof currentBattle!=="undefined"&&(currentBattle?.autoEnabled||currentBattle?.autoChainTimer!=null))stopEasyBattle(currentBattle,"Auto paused — left battle.");
     if (sectionId === "battleSection") {
       document.getElementById("firstBattleTip").hidden = true;
       renderBattleSelection();
@@ -8348,6 +8348,7 @@ function renderBattleNextSteps(won){
 function finishBattle(won, message) {
   if (battleFinished) return;
   if(!won&&currentBattle?.mandatoryWildBarcode&&!settleWildEncounter(currentBattle))message+=" Encounter resolution could not be saved; retry after checking storage.";
+  const chainSpeed=won&&currentBattle?.autoEnabled&&currentBattle.standardNumber>0&&!currentBattle.replayStage?(currentBattle.easySpeed||1):0;
   battleFinished = true;
   stopEasyBattle(currentBattle,"");
   document.getElementById("firstBattleTip").hidden = true;
@@ -8455,6 +8456,8 @@ function finishBattle(won, message) {
   if(finalTurnStatus)finalTurnStatus.textContent=currentBattle.developerPractice?"Test battle complete":won?"Victory — view your rewards below":"Defeat — view the battle result below";
   battleResult.style.display = "block";
   renderBattleNextSteps(won);
+  if(chainSpeed&&paid&&currentBattle.rewardXP?.saved!==false&&standardCleared()===currentBattle.standardNumber&&standardCleared()<400)
+    scheduleNextEasyBattle(currentBattle,chainSpeed);
 }
 
 
@@ -8515,8 +8518,31 @@ function finishBattle(won, message) {
  function stopEasyBattle(b,message=""){
    if(!b)return;
    if(b.autoTimer!=null){clearTimeout(b.autoTimer);b.autoTimer=null;}
+   if(b.autoChainTimer!=null){clearTimeout(b.autoChainTimer);b.autoChainTimer=null;}
    b.autoEnabled=false;b.autoPlayer=null;b.autoNotice=message;
    if(currentBattle===b)renderEasyBattleControls(b);
+ }
+ function scheduleNextEasyBattle(b,speed){
+   if(currentSection!=="battleSection"||document.hidden||pendingWildEncounter)return;
+   const hint=document.getElementById("battleNextStepsHint"),actions=document.getElementById("battleNextStepsActions");
+   const pause=document.createElement("button");
+   pause.textContent="Stop auto progression";
+   pause.onclick=()=>{stopEasyBattle(b,"Auto progression stopped.");if(hint)hint.textContent="Choose what to do next.";pause.remove();};
+   actions?.prepend(pause);
+   if(hint)hint.textContent="Auto battle — preparing the next Standard battle.";
+   b.autoChainTimer=setTimeout(()=>{
+     b.autoChainTimer=null;
+     if(currentBattle!==b||!battleFinished||currentSection!=="battleSection"||document.hidden||pendingWildEncounter||standardCleared()!==b.standardNumber)return;
+     const team=b.squad.map(member=>member.monster);
+     if(!team.length||team.some(m=>!collection.includes(m)||m.reserved||onExpedition(m)))return;
+     selectedSquad=team;selectedBattleMonster=team[0];
+     startArenaBattle();
+     const next=currentBattle;
+     if(next===b||!next)return;
+     if(!easyBattleSafe(next)){next.autoNotice="Auto stopped — next battle needs manual control.";const status=document.getElementById("battleTurnStatus");if(status)status.textContent=next.autoNotice;renderEasyBattleControls(next);return;}
+     next.easySpeed=speed;next.autoEnabled=true;next.autoStartTurn=next.turn;next.autoPlayer=next.player;
+     renderEasyBattleControls(next);scheduleEasyBattle(next);
+   },Math.max(500,Math.round(1600/speed)));
  }
  function scheduleEasyBattle(b){
    if(!b?.autoEnabled||b.autoTimer!=null||pacedBattle===b||battleFinished)return;
@@ -8552,7 +8578,7 @@ function unlockBattleTurn(battle) {
 }
 battleArena.addEventListener("click", event => {
   if(event.target.closest?.("#autoBattleToggle,#battleSpeedButton"))return;
-  if(currentBattle?.autoEnabled&&event.target.closest?.("button"))stopEasyBattle(currentBattle,"Auto paused — manual control.");
+  if((currentBattle?.autoEnabled||currentBattle?.autoChainTimer!=null)&&event.target.closest?.("button"))stopEasyBattle(currentBattle,"Auto paused — manual control.");
   if (pacedBattle && pacedBattle === currentBattle && !battleFinished) {
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -8573,7 +8599,7 @@ battleArena.addEventListener("click", event => {
    renderEasyBattleControls(b);
  });
  document.addEventListener("visibilitychange",()=>{
-   if(document.hidden&&currentBattle?.autoEnabled)stopEasyBattle(currentBattle,"Auto paused — game was hidden.");
+   if(document.hidden&&(currentBattle?.autoEnabled||currentBattle?.autoChainTimer!=null))stopEasyBattle(currentBattle,"Auto paused — game was hidden.");
  });
 function endPlayerTurn(actionMessage, skipCounterattack = false) {
   if (!currentBattle || battleFinished) return;
