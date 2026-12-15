@@ -90,7 +90,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const {connectCloud, SAVE_KEYS} = await import("./cloud-save.mjs?v=138.1.10");
       const {readAccountSession, rememberAccount, forgetAccount} = await import("./account-session.mjs?v=137.8.37");
       const {accountStorage, seedAccount} = await import("./account-storage.mjs?v=137.8.8");
-      const {autosave, openAccountSave} = await import("./cloud-autosave.mjs?v=137.8.37");
+      const {autosave, openAccountSave} = await import("./cloud-autosave.mjs?v=138.10.1");
       const {client, transport} = connectCloud(createClient);
       let userId = null;
       let accountEnded = false;
