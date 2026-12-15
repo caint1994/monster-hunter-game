@@ -6924,7 +6924,18 @@ function selectBattleMode(mode) {
     if(!Number.isSafeInteger(level)||level<1||level>=100)return 0;
     return 25+2*(level-1);
   }
-  function discoverMonster(barcode) {
+  function claimMaxDuplicateEssence(monster,day){
+    if(monster.level!==100||!/^\d{13}$/.test(monster.barcode)||!/^\d{4}-\d{2}-\d{2}$/.test(day))return false;
+    const code="DAILY-ESSENCE-"+day+"-"+monster.barcode;
+    if(barcodeClaimed(code))return false;
+    const record={barcode:code,familyId:monster.familyId,rarity:"Common",level:1,xp:0,attack:15,defence:15,donated:true,capsuleXP:25,extractedEssence:"xp_lesser"};
+    updateMonsterForm(record);
+    const next=[...donatedMonsters,record];
+    if(!saveCollection(collection,next))return false;
+    donatedMonsters=next;
+    return true;
+  }
+  function discoverMonster(barcode,acceptedDay=null) {
     showScannerResult(true);
     const sharedScan = startSharedScan();
     playGameSound("scan");
@@ -6938,7 +6949,8 @@ function selectBattleMode(mode) {
 
     if (existing) {
       const receipt={applied:0};
-      if(!addXP(existing,duplicateScanXP(existing.level),receipt)){
+      const maxed=existing.level===100;
+      if(maxed ? !acceptedDay||!claimMaxDuplicateEssence(existing,acceptedDay) : !addXP(existing,duplicateScanXP(existing.level),receipt)){
         statusText.textContent="Could not save duplicate training EXP. Check device storage.";
         scannerFeedback("warning","Training not saved","No monster EXP was saved.","Check your save before scanning again.");
         return;
@@ -6950,7 +6962,7 @@ function selectBattleMode(mode) {
       const art = createArtwork(existing, true);
 
       const message = document.createElement("p");
-      const result=receipt.applied>0
+      const result=maxed?existing.name+" awarded 1 Lesser Essence (25 transferable EXP).":receipt.applied>0
         ?existing.name+" received +"+receipt.applied+" monster EXP"+(existing.level===100?" and reached Level 100!":"!")
         :existing.name+" is already at maximum Level 100.";
       message.textContent="Already collected! "+result;
@@ -7209,6 +7221,7 @@ function selectBattleMode(mode) {
       return;
     }
     let allowed;
+    const acceptedDay=new Date().toISOString().slice(0,10);
     try {
       if (registerAccountScan) {
         statusText.textContent = "Checking today’s scans…";
@@ -7234,7 +7247,7 @@ function selectBattleMode(mode) {
       return;
     }
     const repeat=barcodeClaimed(barcode);
-    discoverMonster(barcode);
+    discoverMonster(barcode,acceptedDay);
     if(repeat&&awardSeekerXP(5))showSeekerScanXP(5);
     void refreshScannerEnergy();
     void refreshWeeklyScannerChallenge();

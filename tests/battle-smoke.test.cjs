@@ -1011,12 +1011,24 @@ test("duplicate scan EXP scales with level and reports actual saved EXP includin
     const saved=savedMonsters(app)[0];
     assert.equal(saved.level,nextLevel);assert.equal(saved.xp,nextXP);
     if(expected>0)assert.match(app.el("status").textContent,new RegExp("\\+"+expected+" monster EXP"));
-    else assert.match(app.el("status").textContent,/maximum Level 100/);
+    else {
+      assert.match(app.el("status").textContent,/1 Lesser Essence/);
+      const rewards=JSON.parse(app.storage.get("monsterCollection")).filter(m=>m.donated&&m.extractedEssence==="xp_lesser");
+      assert.equal(rewards.length,1);
+      assert.equal(rewards[0].capsuleXP,25);
+    }
     assert.equal(JSON.parse(app.storage.get("monsterHunterMissions")).seekerXP,initialXP+5);
     const after=app.storage.get("monsterCollection");
     await scanFixture(app,barcode);
     assert.equal(app.storage.get("monsterCollection"),after);
     assert.equal(JSON.parse(app.storage.get("monsterHunterMissions")).seekerXP,initialXP+5);
+    if(level===100){
+      simulatePreviousScanDay(app);
+      // A different server day is covered by the explicit-date unit test;
+      // resetting only the guest gate must not create another daily essence.
+      await scanFixture(app,barcode);
+      assert.equal(app.storage.get("monsterCollection"),after);
+    }
   }
 });
 test("duplicate scan includes existing relic bonuses without over-reporting",async()=>{
