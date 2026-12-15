@@ -416,7 +416,8 @@
       const canvas=document.createElement('canvas'),g=canvas.getContext('2d');
       if(!g)return;
       const actor=source!==target && origin.querySelector?.('img')?.alt;
-      const custom=actor==="Luminala" ? window.scanbornMoves?.luminala :
+      const custom=actor==="Prismwing" ? window.scanbornMoves?.prismwing :
+                   actor==="Luminala" ? window.scanbornMoves?.luminala :
                    actor==="Tempestalon" ? window.scanbornMoves?.tempestalon :
                    actor==="Gustrel" ? window.scanbornMoves?.gustrel :
                    actor==="Zephyris" ? window.scanbornMoves?.zephyris :
