@@ -11,3 +11,4 @@ jobs:
         with:
           node-version: '22'
       - run: node --test tests/story-campaign.test.mjs
+      - run: node --test tests/story-balance.test.cjs
