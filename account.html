@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Scanborn | Account</title><link rel="stylesheet" href="style.css?v=136.7"><style>
 body{background:#080e1b;color:#e2e8f0} .account{max-width:440px;margin:24px auto;padding:20px;background:#101d30;border:1px solid #53627b;border-radius:16px} .account label,.account input,.account button{display:block;width:100%;box-sizing:border-box;margin:10px 0}.account input{padding:12px;border-radius:8px;border:1px solid #64748b;background:#080e1b;color:#fff;font-size:16px}.account a{color:#7dd3fc}.account [hidden]{display:none!important}
-</style></head><body><main class="account"><p class="eyebrow">SEEKER COMMAND CENTRE</p><h1>Seeker account</h1><p>Play with your account to save progress automatically. Existing guest progress is checked and protected before entering account mode.</p><p>Your account stays signed in on this browser until you sign out.</p><p id="accountStatus" role="status" aria-live="polite">Connecting…</p><button id="retryConnection" type="button" hidden>Retry connection</button><form id="accountForm" hidden><label for="email">Email address</label><input id="email" type="email" autocomplete="email" required maxlength="254"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required><button type="submit" value="login">LOG IN</button><button type="submit" value="register">CREATE ACCOUNT</button></form><button id="forgot" type="button" hidden>FORGOT PASSWORD</button><form id="resetForm" hidden><label for="newPassword">New password</label><input id="newPassword" type="password" autocomplete="new-password" minlength="12" required><button type="submit">UPDATE PASSWORD</button></form><p id="playAccount" hidden><a href="./?account=1">PLAY WITH MY ACCOUNT</a></p><p id="openGifts" hidden><a href="gifts.html">GIFT INBOX &amp; HISTORY</a></p><button id="downloadCloud" type="button" hidden>DOWNLOAD CLOUD SAVE</button><button id="backup" type="button" hidden>COPY GUEST PROGRESS</button><button id="logout" hidden type="button">SIGN OUT</button><p><a id="returnGuest" href="./?guest=1">Return to game / continue as guest</a></p></main><script type="module">
+</style></head><body><main class="account"><p class="eyebrow">SEEKER COMMAND CENTRE</p><h1>Seeker account</h1><p>Play with your account to save progress automatically. Existing guest progress is checked and protected before entering account mode.</p><p>Your account stays signed in on this browser until you sign out.</p><p id="accountStatus" role="status" aria-live="polite">Connecting…</p><button id="retryConnection" type="button" hidden>Retry connection</button><form id="accountForm" hidden><label for="email">Email address</label><input id="email" type="email" autocomplete="email" required maxlength="254"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required><button type="submit" value="login">LOG IN</button><button type="submit" value="register">CREATE ACCOUNT</button></form><button id="forgot" type="button" hidden>FORGOT PASSWORD</button><form id="resetForm" hidden><label for="newPassword">New password</label><input id="newPassword" type="password" autocomplete="new-password" minlength="12" required><button type="submit">UPDATE PASSWORD</button></form><p id="playAccount" hidden><a href="./?account=1">PLAY WITH MY ACCOUNT</a></p><p id="openGifts" hidden><a href="gifts.html">GIFT INBOX &amp; HISTORY</a></p><button id="downloadCloud" type="button" hidden>DOWNLOAD CLOUD SAVE</button><button id="backup" type="button" hidden>COPY GUEST PROGRESS</button><button id="logout" hidden type="button">SIGN OUT</button><p><a id="returnGuest" href="./?guest=1" hidden>Continue as guest</a></p></main><script type="module">
 import {rememberAccountInvite, resumeAccountInvite} from "./club-invite.mjs?v=137.8.34";
-import {readAccountSession, forgetAccount, hasStoredAccount, hasAuthCallback, accountGameUrl} from "./account-session.mjs?v=137.8.37";
+import {readAccountSession, forgetAccount, hasStoredAccount, hasAuthCallback, accountGameUrl, canResumeAccount} from "./account-session.mjs?v=137.8.37";
 const pageUrl = new URL(location.href);
 const invite = resumeAccountInvite(pageUrl);
 const status=document.querySelector('#accountStatus'), form=document.querySelector('#accountForm'), logout=document.querySelector('#logout'), password=document.querySelector('#password');
@@ -44,10 +44,11 @@ try {
  const guestUrl = new URL(playUrl);
  guestUrl.searchParams.delete("account");
  guestUrl.searchParams.set("guest", "1");
- document.querySelector("#returnGuest").href = guestUrl.href;
+ const returnGuest = document.querySelector("#returnGuest");
+ returnGuest.href = guestUrl.href;
 
  function hideAccountActions() {
-  playAccount.hidden = downloadCloud.hidden = backup.hidden = openGifts.hidden = true;
+  playAccount.hidden = downloadCloud.hidden = backup.hidden = openGifts.hidden = returnGuest.hidden = true;
  }
 
  function showRecovery() {
@@ -72,16 +73,21 @@ try {
    playAccount.hidden = downloadCloud.hidden = backup.hidden = openGifts.hidden = false;
    form.hidden = forgot.hidden = true;
    logout.hidden = false;
-   status.textContent = "Signed in. Choose Play with my account to use cloud saving.";
+   const returning = canResumeAccount(localStorage, result.user.id);
+   playAccount.querySelector("a").textContent = invite ? "CONTINUE TO CLUB INVITE" : returning ? "RETURN TO MY GAME" : "PLAY WITH MY ACCOUNT";
+   returnGuest.hidden = false;
+   status.textContent = returning ? "Signed in. Return to your game to continue where you left off." : "Signed in. Choose Play with my account to use cloud saving.";
   } else if (result.status === "unverified") {
    currentUser = result.user;
    form.hidden = forgot.hidden = true;
    logout.hidden = false;
+   returnGuest.hidden = false;
    status.textContent = "Verify your email before playing with this account.";
   } else if (result.status === "signed_out") {
    currentUser = null;
    form.hidden = forgot.hidden = false;
    logout.hidden = true;
+   returnGuest.hidden = false;
    status.textContent = "Log in or create your seeker account.";
   } else {
    form.hidden = forgot.hidden = true;
@@ -260,7 +266,12 @@ try {
  const destination=e.currentTarget.href;const actionEpoch=authEpoch;lock(true);
  try{
  const {data,error}=await client.auth.getUser();
- if(error||!data?.user?.email_confirmed_at||actionEpoch!==authEpoch||recovering)throw Error("Verified sign-in required");
+ if(error||!data?.user?.email_confirmed_at||actionEpoch!==authEpoch||recovering||data.user.id!==currentUser?.id)throw Error("Verified sign-in required");
+ // Returning players already entered account mode; avoid repeating guest migration.
+ if(canResumeAccount(localStorage,data.user.id)){
+ location.assign(destination);
+ return;
+ }
  const {prepareMigration}=await import('./cloud-migration.mjs?v=137.8.8');
  const {snapshot}=await import('./cloud-save.mjs?v=137.8.37');
  if(actionEpoch!==authEpoch||recovering)throw Error("Account changed");
