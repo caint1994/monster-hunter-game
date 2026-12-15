@@ -4968,7 +4968,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     {title:"Heart of the Crater",speaker:"Warden Cinder",brief:"The second anchor is buried beneath volcanic rock. The Crater Tyrant is defending it. Use your squad's strengths and weaknesses to withstand the heat.",goal:"Clear Ember Crater and earn its medal.",clear:"The Ember Crown reveals a third signal beneath Verdant Hollow.",action:"Challenge Ember Crater"},
     {title:"The Buried Truth",speaker:"Guardian Terra",brief:"Ancient relics show that Seekers once protected the link between worlds. The Ancient Sentinel challenges anyone who approaches the third anchor. Genesis Lab can help you understand the relics.",goal:"Clear Verdant Hollow and earn its medal.",clear:"The Verdant Relic confirms the anchors were built to contain a disturbance, not control Scanborn.",action:"Challenge Verdant Hollow"},
     {title:"Beyond the Storm",speaker:"Master Volt",brief:"All remaining interference converges at Storm Spire. The Storm Overlord guards the final anchor. Recover its emblem and bring the four signals together.",goal:"Clear Storm Spire and earn its medal.",clear:"The four anchors resonate. Champion Astra calls you to the Grand Championship to test their stability.",action:"Challenge Storm Spire"},
-    {title:"The United Signal",speaker:"Champion Astra",brief:"The four anchors respond to trust and teamwork. Prove that a Seeker can unite different Scanborn by defeating Astra's four elite opponents. The final trial will stabilise the connection between worlds.",goal:"Win the Grand Championship.",clear:"The anchors are in harmony. The rifts remain open, but their guardians now stand with the Seekers. You are the Grand Champion.",action:"Enter Grand Championship"}
+    {title:"The United Signal",speaker:"Champion Astra",brief:"The four anchors respond to trust and teamwork. Prove that a Seeker can unite different Scanborn by defeating Astra's four elite opponents. The final trial will stabilise the connection between worlds.",goal:"Win the Grand Championship, then defeat Director Veyr.",clear:"Veyr has fallen and the anchors are in harmony. The rifts remain open, but their guardians now stand with the Seekers. You are the Grand Champion.",action:"Enter Grand Championship"}
   ]);
   const storyScenes = Object.freeze([
   {
@@ -5151,7 +5151,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       ],
       [
         "Champion Astra",
-        "Defeat my elite squad. Let the anchors hear the strength of a freely formed bond."
+        "Defeat my elite squad, then confront Veyr. Let the anchors hear the strength of a freely formed bond."
       ]
     ],
     "outro": [
@@ -5217,8 +5217,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     const reliable=regionWritable&&bossMedalsWritable&&championshipWritable&&missionsWritable&&collectionWritable&&expansionWritable;
     if(!reliable)return {available:false,done:[],current:0};
     const veteran=regionClears>0||championshipWins>0;
-    const done=[veteran||missionState.lifetimeWins>0,veteran||uniqueDiscoveryCount()>=3,
-      ...regions.map((_,i)=>regionClears>i&&bossMedals.has(i)),championshipWins>0];
+    const trialDone=i=>barcodeClaimed(storyTrialCode(i));
+    const done=[(veteran||missionState.lifetimeWins>0)&&trialDone(0),(veteran||uniqueDiscoveryCount()>=3)&&trialDone(1),
+      ...regions.map((_,i)=>regionClears>i&&bossMedals.has(i)&&(i===0?trialDone(2):i===1?trialDone(3):i===3?trialDone(4):true)),championshipWins>0&&trialDone(5)];
     const next=done.indexOf(false);
     return {available:true,done,current:next<0?storyChapters.length:next};
   }
@@ -5234,7 +5235,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     window.showSection("adventureSection");
     if(currentSection==="adventureSection")renderAdventure("story",true);
   }
+  function nextStoryTrial(index){
+    const i=({0:0,1:1,2:2,3:3,5:4,6:5})[index];
+    return i!==undefined&&storyTrialUnlocked(i)&&!barcodeClaimed(storyTrialCode(i))?i:null;
+  }
   function storyAction(index){
+    const trial=nextStoryTrial(index);
+    if(trial!==null){selectStoryTrial(trial);return;}
     if(index===0){
       if(!activeMonsters().length){window.showSection("scannerSection");return;}
       if(!missionState.lifetimeWins&&firstBattleMonster()){startFirstBattle();return;}
@@ -5303,7 +5310,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       card.append(storyDialogue(storyScenes[state.current].intro,"Incoming transmission"),paragraph(chapter.speaker+" — "+chapter.brief),paragraph("Objective: "+chapter.goal));
       if(state.current===1)card.append(paragraph(Math.min(3,uniqueDiscoveryCount())+"/3 unique discoveries"));
       if(state.current>=2&&state.current<=5)card.append(paragraph("Recommended: level 25+ and a squad of three. Train or play Standard Arena if needed."));
-      card.append(storyButton(chapter.action,()=>storyAction(state.current)));
+      const trial=nextStoryTrial(state.current);
+      if(trial!==null)card.append(paragraph("Next story objective: "+storyTrials[trial].title+" • Level "+storyTrials[trial].level));
+      card.append(storyButton(trial!==null?"Challenge "+storyTrials[trial].title:chapter.action,()=>storyAction(state.current)));
     }
     root.append(card);
     const trials=document.createElement("details");trials.className="inventory-card";
