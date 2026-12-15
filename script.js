@@ -71,6 +71,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   const sandbox=new Map();
   let selectedStorage=window.localStorage;
   let accountAutosave = null;
+  let secureWild = null, secureWildRead = null, secureWildReload = null, secureWildSync = null;
+  let secureWildPanelRenderer = null, secureWildMode = "unknown", secureWildError = "";
+  const secureWildPending = () => !!secureWild?.view().encounter;
+
   let accountHuntRequest = null;
   let accountClubRequest = null;
   let accountGiftRequest = null;
@@ -87,9 +91,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   if ((!testMode || developerTestRequested) && !guestMode && launchParams.get("account") === "1") {
     try {
       const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-      const {connectCloud, SAVE_KEYS} = await import("./cloud-save.mjs?v=138.1.10");
+      const {connectCloud, SAVE_KEYS, snapshot, sameSnapshot} = await import("./cloud-save.mjs?v=138.10.2-wild-client");
       const {readAccountSession, rememberAccount, forgetAccount} = await import("./account-session.mjs?v=137.8.37");
-      const {accountStorage, seedAccount} = await import("./account-storage.mjs?v=137.8.8");
+      const {accountStorage, seedAccount, replaceAccountSave} = await import("./account-storage.mjs?v=137.8.8");
       const {autosave, openAccountSave} = await import("./cloud-autosave.mjs?v=138.10.1");
       const {client, transport} = connectCloud(createClient);
       let userId = null;
@@ -105,6 +109,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           accountBossRequest = null;
           readBossBadge = null;
           registerAccountScan = null;
+          secureWild?.reset();
           accountAutosave?.stop();
           location.replace(accountPage());
         }
@@ -176,6 +181,33 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       if (accountEnded) return;
       rememberAccount(localStorage, userId);
+      if (!testMode) {
+        const {createWildBattleClient} = await import("./wild-battle-client.mjs?v=1");
+        const {renderWildBattlePanel} = await import("./wild-battle-panel.mjs?v=1");
+        secureWildPanelRenderer = renderWildBattlePanel;
+        secureWild = createWildBattleClient({
+          request: body => {
+            if (accountEnded) throw Error("Account changed");
+            return transport.wildBattle(userId, body);
+          }
+        });
+        secureWildRead = () => transport.read(userId);
+        secureWildSync = async () => {
+          await accountAutosave?.flush();
+          const remote = await secureWildRead();
+          if (accountEnded || !remote || !sameSnapshot(snapshot(selectedStorage),remote.payload)) throw Error("Save must be synchronised before scanning");
+          return remote;
+        };
+        secureWildReload = async receipt => {
+          const remote = await secureWildRead();
+          if (accountEnded || !remote || remote.revision < receipt.revision) throw Error("Settled save unavailable");
+          const ex = JSON.parse(remote.payload.data.monsterDiscoveryExpansion || "{}");
+          if (!(ex.resolvedWildEncounters || []).includes(secureWild.view().encounter.barcode)) throw Error("Encounter receipt missing");
+          accountAutosave?.stop();
+          replaceAccountSave(selectedStorage,remote.payload,remote.revision,true);
+          location.reload();
+        };
+      }
       accountHuntRequest = barcode => transport.communityHunt(userId, barcode);
       accountGiftRequest = () => transport.pendingGifts(userId);
       const giftLink = document.getElementById("accountGiftLink");
@@ -229,7 +261,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       };
       let saveTimer;
       scheduleAccountSave = (key, previous, current) => {
-        if (previous === current || !SAVE_KEYS.includes(key)) return;
+        if (previous === current || !SAVE_KEYS.includes(key) || secureWildPending()) return;
         if (useCloud.hidden && useDevice.hidden) banner.textContent = "Progress waiting to sync";
         clearTimeout(saveTimer);
         saveTimer = setTimeout(accountCheckpoint, 1500);
@@ -591,6 +623,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   };
 
     window.showSection = function(sectionId) {
+    if(secureWildPending())sectionId="battleSection";
     if(sectionId==="scannerSection"&&expansion.pendingWildBarcode){restoreWildEncounter();sectionId="battleSection";}
     if (currentSection === "scannerSection" && scannerStarting) {
       pendingScannerSection = sectionId === "scannerSection" ? null : sectionId;
@@ -664,6 +697,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       battleSetup.style.display = "block";
       battleArena.style.display = "none";
       showBattleSetupStep(pendingWildEncounter ? "squad" : "modes");
+      if(secureWildPending())renderSecureWild();
     }
     if (currentSection !== sectionId) window.scrollTo?.(0, 0);
     currentSection = sectionId;
@@ -7166,7 +7200,14 @@ function selectBattleMode(mode) {
   }
 
   async function processDailyScan(barcode) {
-    if(expansion.pendingWildBarcode){window.showSection("battleSection");return;}
+    if(secureWildPending()||expansion.pendingWildBarcode){window.showSection("battleSection");return;}
+    if(secureWild){
+      try{
+        await refreshSecureWild();
+        if(secureWildPending()){window.showSection("battleSection");return;}
+        if(secureWildMode==="enabled")await secureWildSync();
+      }catch{statusText.textContent="Unable to verify encounter status or sync progress. Reconnect before scanning.";return;}
+    }
     const seekerNotice=document.getElementById("scannerSeekerXP");if(seekerNotice)seekerNotice.hidden=true;
     // The training barcode grants one monster per save and is separate from discovery tracking.
     if (barcode === firstHuntBarcode) {
@@ -7226,6 +7267,10 @@ function selectBattleMode(mode) {
         pendingAccountScans.set(barcode, requestId);
         allowed = await registerAccountScan(barcode, requestId);
         pendingAccountScans.delete(barcode);
+        if(secureWild&&secureWildMode==="enabled"){
+          await refreshSecureWild();
+          if(secureWildPending()){window.showSection("battleSection");void refreshScannerEnergy();return;}
+        }
       } else {
         allowed = await (navigator.locks && !testMode
           ? navigator.locks.request(dailyScanKey, () => registerGuestScan(barcode))
@@ -9056,6 +9101,11 @@ function enemyAttack(previousAction = "") {
 startBattleButton.addEventListener("click", () => startArenaBattle());
 
 function startArenaBattle(tutorial = false) {
+  if(!tutorial&&secureWildPending()){void startSecureWild();return;}
+  if(!tutorial&&secureWild&&pendingWildEncounter&&!pendingWildEncounter.secret&&secureWildMode!=="disabled"){
+    void refreshSecureWild().then(()=>{if(secureWildPending())window.showSection("battleSection");else if(secureWildMode==="disabled")startArenaBattle(false);else battleLog.textContent="Legacy encounter needs reconciliation before battle.";}).catch(()=>{battleLog.textContent="Reconnect to verify the wild encounter.";});
+    return;
+  }
   const wildEncounter = tutorial ? null : pendingWildEncounter;
   const developerPractice = !tutorial && !wildEncounter && authorizedDeveloperTest && developerPracticeSelected;
   if(towerSelected&&!pendingWildEncounter&&(!championshipWins||!expansionWritable||selectedSquad.length!==3))return;
@@ -10319,6 +10369,7 @@ function checkpointSave(){
   }catch(e){saveNotice("Recovery checkpoint failed • export a backup");}
 }
 function accountCheckpoint(){
+ if(secureWildPending())return;
  checkpointSave();
  if(accountAutosave&&collectionWritable&&bestiaryWritable&&inventoryWritable&&regionWritable&&bossMedalsWritable&&championshipWritable&&economyWritable&&missionsWritable&&expansionWritable){
    void accountAutosave.flush();
@@ -10584,9 +10635,59 @@ if (pendingClubCode) {
   document.getElementById("hunterClubCreateForm").before(joinForm);
   document.getElementById("continueClubInvite").onclick = openGameStart;
 }
+async function refreshSecureWild(){
+  if(!secureWild)return;
+  const result=await secureWild.refresh();
+  if(result.reason==="rollout_disabled"){secureWildMode="disabled";return;}
+  if(!result.allowed)throw Error(result.reason||"Encounter unavailable");
+  secureWildMode="enabled";
+  if(secureWildPending()){
+    const encounter=secureWild.view().encounter;
+    pendingWildEncounter={barcode:encounter.barcode,enemy:generateWildEncounter(encounter.barcode)};
+    accountAutosave?.stop();
+  }
+}
+function renderSecureWild(){
+  if(!secureWildPending())return;
+  let panel=document.getElementById("secureWildBattlePanel");
+  if(!panel){panel=document.createElement("div");panel.id="secureWildBattlePanel";battleArena.after(panel);}
+  const view=secureWild.view();
+  battleArena.style.display="none";
+  battleSetup.style.display=view.battle?"none":"block";
+  panel.hidden=false;
+  const execute=async fn=>{
+    secureWildError="";
+    const task=fn();
+    renderSecureWild();
+    try{const result=await task;if(result?.allowed===false)secureWildError=result.reason.replaceAll("_"," ");}
+    catch{secureWildError="Connection interrupted. Refresh battle before retrying.";}
+    finally{renderSecureWild();}
+  };
+  secureWildPanelRenderer({
+    root:panel,client:secureWild,execute,
+    moveLabel:(combat,key)=>moveTitle({...combat,name:combat.species==="Luminox"?"Luminala":combat.species},key),
+    artwork:combat=>createArtwork({...combat,name:combat.species==="Luminox"?"Luminala":combat.species},true,true),
+    onReload:receipt=>secureWildReload(receipt)
+  });
+  if(secureWildError){const message=document.createElement("p");message.setAttribute("role","alert");message.textContent=secureWildError;panel.append(message);}
+}
+async function startSecureWild(){
+  if(!secureWildPending()||secureWild.view().busy)return;
+  if(secureWild.view().battle){renderSecureWild();return;}
+  if(!selectedSquad.length)return;
+  const squad=selectedSquad.map(m=>m.barcode);
+  startBattleButton.disabled=true;
+  try{
+    const remote=await secureWildRead();
+    if(!remote)throw Error("Save unavailable");
+    const result=await secureWild.start(squad,remote.revision);
+    if(!result.allowed)secureWildError=result.reason.replaceAll("_"," ");
+  }catch{secureWildError="Could not start battle. Refresh encounter before retrying.";}
+  finally{startBattleButton.disabled=false;renderSecureWild();}
+}
 function openGameStart() {
   restoreWildEncounter();
-  if(pendingWildEncounter){window.showSection("battleSection");return;}
+  if(secureWildPending()||pendingWildEncounter){window.showSection("battleSection");return;}
   if (firstHuntAvailable()) {
     window.showSection("firstHuntSection");
   } else if (pendingClubCode) {
@@ -10597,6 +10698,9 @@ function openGameStart() {
     window.showSection(testMode ? "scannerSection" : launchParams.get("clubs") === "1" ? "hunterClubsSection" :
       launchParams.get("hunt") === "1" ? "communityHuntSection" : "homeSection");
   }
+}
+if(secureWild){
+  try{await refreshSecureWild();}catch{secureWildError="Unable to verify server encounter status. Reconnect before scanning.";}
 }
 openGameStart();
 if(!testMode&&expansionWritable&&!expansion.profile?.appearance&&!expansion.profile?.welcomeDismissed&&document.getElementById("homeSection")){
