@@ -103,7 +103,7 @@ export function createClient(url,key,options){
  record('createClient',{anonymous:!!options?.accessToken});
  return{auth,
   functions:{async invoke(name,{body}={}){
-   record('invoke',{name,operation:body?.operation});
+   record('invoke',{functionName:name,operation:body?.operation,encounterId:body?.encounterId});
    if(name==='scanborn-wild-battle'&&body?.operation==='status'){
     if(config.wildEncounter)return{data:{allowed:true,encounter:config.wildEncounter,battle:null},error:null};
     return{data:{allowed:false,reason:'rollout_disabled'},error:null};
@@ -511,8 +511,13 @@ test('a pending secure wild encounter resumes on reopening and blocks scanner na
       await page.evaluate(()=>window.showSection('scannerSection'));
       assert.equal(await page.locator('#scannerSection').isVisible(),false);
       assert.equal(await page.locator('#battleSection').isVisible(),true);
+      const beforeRefresh=(await calls(page)).filter(c=>c.name==='invoke'&&c.functionName==='scanborn-wild-battle'&&c.operation==='status').length;
+      assert.ok(beforeRefresh>=1);
       await panel.getByRole('button',{name:'Refresh encounter'}).click();
-      await page.waitForFunction(()=>JSON.parse(localStorage.getItem('__fixture_calls')||'[]').filter(c=>c.name==='invoke'&&c.operation==='status').length>=2);
+      await page.waitForFunction(count=>JSON.parse(localStorage.getItem('__fixture_calls')||'[]').filter(c=>c.name==='invoke'&&c.functionName==='scanborn-wild-battle'&&c.operation==='status').length===count+1,beforeRefresh);
+      const refresh=(await calls(page)).filter(c=>c.name==='invoke'&&c.functionName==='scanborn-wild-battle').at(-1);
+      assert.equal(refresh.encounterId,encounter.id);
+      await panel.getByRole('button',{name:'Refresh encounter'}).waitFor({state:'visible'});
       await assertNoGuestWrites(page);
       assert.equal((await calls(page)).filter(c=>c.name==='invoke'&&c.operation!=='status').length,0);
       await page.close();
