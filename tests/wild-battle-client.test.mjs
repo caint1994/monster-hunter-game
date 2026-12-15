@@ -107,3 +107,20 @@ test("pending encounter panel exposes refresh after interrupted start",async()=>
   assert.equal(calls.at(-1).operation,"status");
   assert.equal(client.view().uncertain,false);
 });
+
+
+test("known started or settled battles cannot send duplicate mutation requests",async()=>{
+  const {client,calls}=setup(body=>{
+    if(body.operation==="status")return {allowed:true,encounter,battle:null};
+    if(body.operation==="start")return {allowed:true,battle};
+    if(body.operation==="action")return {allowed:true,status:"won",turn:2,state:{enemyHP:0}};
+    if(body.operation==="settle")return {allowed:true,receipt:{outcome:"won",revision:8}};
+    throw Error("unexpected request");
+  });
+  await client.refresh();await client.start(["one"],7);
+  assert.equal((await client.start(["one"],7)).reason,"battle_already_started");
+  await client.action("core","physical");await client.settle();
+  assert.equal((await client.settle()).reason,"already_settled");
+  assert.equal(calls.filter(c=>c.operation==="start").length,1);
+  assert.equal(calls.filter(c=>c.operation==="settle").length,1);
+});
