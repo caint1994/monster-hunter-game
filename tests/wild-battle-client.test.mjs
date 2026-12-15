@@ -69,3 +69,41 @@ test("settlement can be recovered after an incomplete response",async()=>{
   const {client}=setup(body=>body.operation==="status"?{allowed:true,encounter,battle:{...battle,status:"won"}}:{allowed:true,receipt:{outcome:"won",revision:9}});
   await client.refresh();await client.settle();assert.equal(client.view().receipt.revision,9);
 });
+
+test("lost start response can be recovered without starting a second battle",async()=>{
+  let started=false;
+  const {client,calls}=setup(body=>{
+    if(body.operation==="status")return {allowed:true,encounter,battle:started?battle:null};
+    if(body.operation==="start"){started=true;throw Error("response lost");}
+    throw Error("unexpected action");
+  });
+  await client.refresh();
+  await assert.rejects(client.start(["one"],7),/response lost/);
+  assert.equal(client.view().uncertain,true);
+  assert.equal((await client.start(["one"],7)).reason,"refresh_required");
+  assert.equal(calls.filter(c=>c.operation==="start").length,1);
+  await client.refresh();
+  assert.equal(client.view().uncertain,false);
+  assert.equal(client.view().battle.turn_number,1);
+});
+test("pending encounter panel exposes refresh after interrupted start",async()=>{
+  const {renderWildBattlePanel}=await import("../wild-battle-panel.mjs");
+  const {client,calls}=setup(body=>{
+    if(body.operation==="status")return {allowed:true,encounter,battle:null};
+    throw Error("response lost");
+  });
+  await client.refresh();
+  await assert.rejects(client.start(["one"],7));
+  const doc={createElement(tag){return {tag,children:[],style:{},append(node){this.children.push(node);},addEventListener(event,fn){this[event]=fn;}};}};
+  const root={ownerDocument:doc,children:[],replaceChildren(){this.children=[];},append(node){this.children.push(node);}};
+  let refresh;
+  renderWildBattlePanel({root,client,execute:fn=>{refresh=fn();}});
+  assert.ok(root.children.some(n=>n.textContent?.includes("Refresh before retrying")));
+  const button=root.children.find(n=>n.tag==="button"&&n.textContent==="Refresh encounter");
+  assert.ok(button);
+  assert.equal(button.disabled,false);
+  button.click();
+  await refresh;
+  assert.equal(calls.at(-1).operation,"status");
+  assert.equal(client.view().uncertain,false);
+});
