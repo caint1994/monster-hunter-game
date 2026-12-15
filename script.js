@@ -4187,7 +4187,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         label.textContent = monster.name;
         image.replaceWith(label);
       };
-      image.src = "artwork/roster-v2/" + monster.name + ".webp" + ((monster.name === "Terravex" || monster.name === "Zephyris") ? "?v=upright1" : monster.name === "Ferravex" ? "?v=horn1" : monster.name === "Solmystra" ? "?v=weaver1" : monster.name === "Tempestalon" ? "?v=swoop3" : "");
+      image.src = "artwork/roster-v2/" + monster.name + ".webp" + ((monster.name === "Terravex" || monster.name === "Zephyris") ? "?v=upright1" : monster.name === "Solmystra" ? "?v=weaver1" : monster.name === "Tempestalon" ? "?v=swoop3" : "");
       art.append(image);
       return art;
     }
@@ -5171,27 +5171,50 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 ]);
   const storyEpilogue = Object.freeze([["Riven","So, Grand Champion. Think you can beat me to the top of the Battle Tower?"],["Dr. Lyra","New signals are arriving from beyond the mapped regions. Some are unlike anything in our records."],["Champion Astra","Your journey is yours now. Help your fellow Seekers, explore the frontier and discover the unseen."]]);
+  const storyPortraits = Object.freeze({
+    "Riven": {src:"assets/story/riven.webp",theme:"riven"},
+    "Dr. Lyra": {src:"assets/story/lyra.webp",theme:"lyra"},
+    "Director Veyr": {src:"assets/story/veyr.webp",theme:"veyr"}
+  });
   function storyDialogue(lines,label){
-    const scene=document.createElement("section");scene.className="inventory-card";scene.setAttribute("aria-label",label);
+    const scene=document.createElement("section");scene.className="inventory-card story-dialogue";scene.setAttribute("aria-label",label);
     const title=document.createElement("h4");title.textContent=label;
+    const layout=document.createElement("div");layout.className="story-dialogue-layout";
+    const portrait=document.createElement("div");portrait.className="story-dialogue-portrait";portrait.hidden=true;
+    const copy=document.createElement("div");copy.className="story-dialogue-copy";
     const speaker=document.createElement("strong");
     const line=document.createElement("p");line.setAttribute("aria-live","polite");line.setAttribute("aria-atomic","true");
-    const count=document.createElement("p");
-    const controls=document.createElement("div");controls.style.display="flex";controls.style.flexWrap="wrap";controls.style.gap="8px";
-    let index=0;
+    const count=document.createElement("p");count.className="story-dialogue-count";
+    const controls=document.createElement("div");controls.className="story-dialogue-controls";
+    let index=0, activePortrait=null, portraitImage=null;
     const previous=storyButton("Previous",()=>{index=Math.max(0,index-1);draw();});
     const next=storyButton("Next dialogue",()=>{if(index+1<lines.length){index++;draw();}else{index=-1;draw();}});
     function draw(){
       const complete=index<0;
-      speaker.textContent=complete?"Transmission complete":lines[index][0];
+      const name=complete?"Transmission complete":lines[index][0];
+      speaker.textContent=name;
       line.textContent=complete?"You can continue your objective or replay the conversation.":lines[index][1];
       count.textContent=complete?lines.length+"/"+lines.length:(index+1)+"/"+lines.length;
+      const artwork=!complete&&Object.hasOwn(storyPortraits,name)?storyPortraits[name]:null;
+      scene.dataset.speaker=artwork?artwork.theme:"neutral";
+      if(artwork!==activePortrait){
+        activePortrait=artwork;portraitImage=null;portrait.replaceChildren();portrait.hidden=true;
+        if(artwork){
+          const img=document.createElement("img");
+          img.alt="";img.loading="lazy";img.decoding="async";
+          portraitImage=img;
+          img.addEventListener("error",()=>{if(portraitImage===img)portrait.hidden=true;});
+          img.src=artwork.src;
+          portrait.append(img);portrait.hidden=false;
+        }
+      }
       previous.disabled=complete||index===0;
       next.hidden=complete;
       skip.textContent=complete?"Replay dialogue":"Skip dialogue";
     }
     const skip=storyButton("Skip dialogue",()=>{index=index<0?0:-1;draw();});
-    controls.append(previous,next,skip);scene.append(title,speaker,line,count,controls);draw();return scene;
+    copy.append(speaker,line);layout.append(portrait,copy);
+    controls.append(previous,next,skip);scene.append(title,layout,count,controls);draw();return scene;
   }
   // Optional story trials reuse the existing battle engine and atomic equipment claim ledger.
   const storyTrials=[

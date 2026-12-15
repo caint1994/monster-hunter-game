@@ -91,7 +91,7 @@ test('boss signatures consume Signal and use campaign-specific power once',()=>{
  const start=source.indexOf('} else if (bossAwakened && currentBattle.enemySignal >= ELEMENTAL_COST');
  const end=source.indexOf('} else if (specialtyChoice)',start);
  assert.ok(start>=0&&end>start);
- const branch=source.slice(start+2,end+1);
+ const branch=source.slice(start+2,end+1).replace(/^else if /,'if ');
  for(const [regionIndex,storyTrial,power] of [[0,null,1.5],[1,null,1.6],[2,null,1.5],[3,null,1.5],[null,5,1.65]]){
  const bossMember={awakened:true,bossTitle:"Guardian",bossMove:"Signature"};
  const currentBattle={regionIndex,storyTrial,enemySignal:70};
@@ -99,4 +99,39 @@ test('boss signatures consume Signal and use campaign-specific power once',()=>{
  vm.runInContext(branch,ctx);
  assert.equal(ctx.damage,power);assert.equal(currentBattle.enemySignal,35);assert.equal(bossMember.awakened,false);assert.equal(ctx.specialMotion,true);assert.match(ctx.action,/Signature/);
  }
+});
+
+test('story portraits follow named speakers without revealing unknown transmissions',()=>{
+ const start=source.indexOf('const storyPortraits ='),end=source.indexOf('// Optional story trials',start);
+ const node=tag=>({tag,children:[],dataset:{},attrs:{},hidden:false,
+  setAttribute(key,value){this.attrs[key]=value;},
+  append(...items){this.children.push(...items);},
+  replaceChildren(...items){this.children=items;},
+  addEventListener(name,fn){this[name]=fn;}});
+ const ctx=vm.createContext({document:{createElement:node},storyButton:(label,go)=>({...node('button'),textContent:label,go})});
+ vm.runInContext(source.slice(start,end),ctx);
+ const scene=vm.runInContext('storyDialogue([["Dr. Lyra","Welcome"],["Riven","Ready"],["Unknown transmission","A mystery"],["Director Veyr","Revealed"],["Keeper Marina","Coast"]],"Test")',ctx);
+ const [title,layout,count,controls]=scene.children;
+ const [portrait,copy]=layout.children,[speaker,line]=copy.children,[previous,next,skip]=controls.children;
+ const verify=(name,theme,asset)=>{
+  assert.equal(speaker.textContent,name);assert.equal(scene.dataset.speaker,theme);
+  assert.equal(portrait.hidden,!asset);assert.equal(portrait.children[0]?.src,asset);
+  if(asset)assert.ok(readFileSync(new URL('../'+asset,import.meta.url)).length>0);
+ };
+ verify('Dr. Lyra','lyra','assets/story/lyra.webp');
+ assert.equal(line.attrs['aria-live'],'polite');assert.equal(previous.disabled,true);
+ const old=portrait.children[0];
+ next.go();verify('Riven','riven','assets/story/riven.webp');
+ old.error();assert.equal(portrait.hidden,false);
+ next.go();verify('Unknown transmission','neutral',undefined);
+ next.go();verify('Director Veyr','veyr','assets/story/veyr.webp');
+ portrait.children[0].error();assert.equal(portrait.hidden,true);assert.equal(speaker.textContent,'Director Veyr');
+ previous.go();verify('Unknown transmission','neutral',undefined);
+ next.go();verify('Director Veyr','veyr','assets/story/veyr.webp');
+ next.go();verify('Keeper Marina','neutral',undefined);
+ next.go();verify('Transmission complete','neutral',undefined);
+ assert.equal(next.hidden,true);assert.equal(skip.textContent,'Replay dialogue');
+ skip.go();verify('Dr. Lyra','lyra','assets/story/lyra.webp');
+ skip.go();verify('Transmission complete','neutral',undefined);
+ assert.equal(count.textContent,'5/5');
 });
