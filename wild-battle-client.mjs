@@ -8,7 +8,10 @@ export function createWildBattleClient({request, onState = () => {}}) {
   function accept(result) {
     if (!result || typeof result.allowed !== "boolean") throw Error("Invalid battle response");
     if (!result.allowed) return result;
-    if (Object.hasOwn(result, "encounter")) encounter = result.encounter;
+    if (Object.hasOwn(result, "encounter")) {
+      if (result.encounter?.id !== encounter?.id) { battle = null; receipt = null; }
+      encounter = result.encounter;
+    }
     if (Object.hasOwn(result, "battle")) battle = result.battle;
     if (result.state && Number.isInteger(result.turn) && battle) {
       battle = {...battle, state: result.state, turn_number: result.turn, status: result.status};
