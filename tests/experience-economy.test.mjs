@@ -22,7 +22,7 @@ const snippets=[
   extract("rewardHash","function discoveryHash"),
   extract("discoveryHash","function barcodeClaimed"),
   extract("rareDiscoveryReward","function rewardForBarcode"),
-  extract("rewardForBarcode","function claimEncounterBarcode"),
+  extract("rewardForBarcode","function restoreWildEncounter"),
   extract("expansionReward","function uniqueDiscoveryCount"),
   extract("battleExperience","function battleCoinReward")
 ];

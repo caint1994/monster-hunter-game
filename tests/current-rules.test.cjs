@@ -14,7 +14,7 @@ const ctx=vm.createContext({statCrystalKeys:["hp","attack","defence","specialAtt
 vm.runInContext([
  fn("rewardHash","function discoveryHash"),fn("discoveryHash","function barcodeClaimed"),
  fn("barcodeClaimed","// Discovery expansion"),fn("expansionReward","function uniqueDiscoveryCount"),
- fn("uniqueDiscoveryCount","function showExpansionReward"),fn("rareDiscoveryReward","function rewardForBarcode"),fn("rewardForBarcode","function claimEncounterBarcode"),
+ fn("uniqueDiscoveryCount","function showExpansionReward"),fn("rareDiscoveryReward","function rewardForBarcode"),fn("rewardForBarcode","function restoreWildEncounter"),
  fn("normalizeBarcode","function makeScanner"),fn("getStageName","function getXPRequired"),
  fn("getXPRequired","\n  // V112: species base stats in HP")
 ].join("\n"),ctx);
