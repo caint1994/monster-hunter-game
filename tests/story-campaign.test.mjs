@@ -51,3 +51,23 @@ test('previously donated mythical guardians count towards lifetime completion',(
 test('ordinary equipment and essence do not count as relic discoveries',()=>{
  const s=frontier();s.expansion.claims={a:{kind:'equipment'},b:{kind:'essence'},c:{kind:'secret'}};assert.ok(s.rows()[0].startsWith('◆'));
 });
+
+function bossPhase(regionIndex,storyTrial=null,hp=50){
+ const start=source.indexOf('  let bossAnnouncement = "";',source.indexOf('function applyPlayerAttack('));
+ const end=source.indexOf('  battleEffect("enemy", actualDamage',start);
+ assert.ok(start>=0&&end>start);
+ const activeRival={boss:true,bossTitle:"Test guardian",awakened:false};
+ const currentBattle={regionIndex,storyTrial,enemyHP:hp,enemyMaxHP:100,enemySignal:10,playerSignal:20,enemyGuard:false};
+ const ctx=vm.createContext({activeRival,currentBattle,MAX_SIGNAL:100,enemyBattleMonster:{classList:{add(){}}},bossVisual(){}});
+ const run=()=>vm.runInContext('{'+source.slice(start,end)+'}',ctx);
+ return {activeRival,currentBattle,run};
+}
+test('campaign boss awakening effects trigger exactly once at half HP',()=>{
+ for(const [region,trial,expected] of [[0,null,[60,45,20,false]],[1,null,[50,60,20,false]],[2,null,[50,45,20,true]],[3,null,[50,45,5,false]],[null,5,[50,60,20,true]]]){
+ const s=bossPhase(region,trial);const values=()=>{const b=s.currentBattle;return [b.enemyHP,b.enemySignal,b.playerSignal,b.enemyGuard]};
+ s.run();assert.deepEqual(values(),expected);assert.equal(s.activeRival.hasAwakened,true);s.run();assert.deepEqual(values(),expected);
+ }
+});
+test('boss awakening cannot trigger above half HP or after knockout',()=>{
+ for(const hp of [51,0]){const s=bossPhase(0,null,hp);s.run();assert.equal(s.activeRival.awakened,false);assert.equal(s.currentBattle.enemyHP,hp);}
+});
