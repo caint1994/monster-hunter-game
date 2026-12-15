@@ -5206,7 +5206,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   function storyTrialCode(i){return "STORY-TRIAL-"+i;}
   function storyTrialUnlocked(i){
     return expansionWritable&&Number.isInteger(i)&&i>=0&&i<storyTrials.length&&
-      (i===0?missionState.lifetimeWins>0:i===1?uniqueDiscoveryCount()>=3:i===5?championshipWins>0:regionClears>=i-1);
+      (i===0?missionState.lifetimeWins>0||regionClears>0||championshipWins>0:i===1?uniqueDiscoveryCount()>=3||regionClears>0||championshipWins>0:i===5?championshipWins>0:regionClears>=i-1);
   }
   function selectStoryTrial(i){
     if(!storyTrialUnlocked(i)||barcodeClaimed(storyTrialCode(i))||pendingWildEncounter||secureWildPending())return;
@@ -5296,7 +5296,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const stages=[
       {title:"8 — The ancient message",done:relics>=3,goal:"Discover three ancient relic fragments or keys",progress:Math.min(3,relics)+"/3",action:"Investigate the signals",go:()=>window.showSection("scannerSection"),lines:[["Dr. Lyra","Veyr's control signal has revealed a much older transmission. Three relic readings should help us decode it."],["Riven","Let's find out who sent it."]]},
       {title:"9 — Beyond the mapped world",done:expeditions>=3,goal:"Complete three expeditions",progress:Math.min(3,expeditions)+"/3",action:"Open expeditions",go:()=>renderAdventure("expeditions",true),lines:[["Dr. Lyra","Four ancient guardians are mentioned in the relics. Send your companions to investigate the frontier."]]},
-      {title:"10 — The four guardians",done:awakened===mythicalFamilies.length,goal:"Awaken all four Mythical Scanborn",progress:awakened+"/"+mythicalFamilies.length,action:"Open inventory",go:()=>window.showSection("inventorySection"),lines:[["Champion Astra","Lavathan, Krakenor, Oaklord and Thundoraptor are the original guardians. Their essence can restore their connection to our world."]]},
+      {title:"10 — The four guardians",done:awakened===mythicalFamilies.length,goal:"Awaken all four Mythical Scanborn",progress:awakened+"/"+mythicalFamilies.length,action:"Open inventory",go:()=>{inventoryCategory="essence";window.showSection("inventorySection");renderInventory();},lines:[["Champion Astra","Lavathan, Krakenor, Oaklord and Thundoraptor are the original guardians. Their essence can restore their connection to our world."]]},
       {title:"11 — The eternal signal",done:towerBest()>=25,goal:"Clear Battle Tower floor 25",progress:Math.min(25,towerBest())+"/25",action:"Challenge the Battle Tower",go:()=>selectBattleMode("tower"),lines:[["Riven","The guardians have returned. Now let's prove we can protect the frontier together."]]}
     ];
     const next=stages.findIndex(s=>!s.done);
@@ -9546,6 +9546,7 @@ function startArenaBattle(tutorial = false) {
     return;
   }
 
+  if(!tutorial&&!wildEncounter&&selectedStoryTrial!==null&&(!storyTrialUnlocked(selectedStoryTrial)||barcodeClaimed(storyTrialCode(selectedStoryTrial)))){selectedStoryTrial=null;renderBattleSelection();return;}
   stopEasyBattle(currentBattle,"");
   battleSetup.style.display = "none";
   battleArena.style.display = "block";
@@ -9592,7 +9593,6 @@ function startArenaBattle(tutorial = false) {
   const championship = !wildEncounter && championshipSelected;
   const towerFloor=!wildEncounter&&towerSelected?towerBest()+1:0;
   const storyTrial=!tutorial&&!wildEncounter&&selectedStoryTrial!==null?selectedStoryTrial:null;
-  if(storyTrial!==null&&(!storyTrialUnlocked(storyTrial)||barcodeClaimed(storyTrialCode(storyTrial))))return;
   const trainerBattle = !wildEncounter &&
     (storyTrial!==null||developerPractice || towerFloor || championship || rivalModeSelected || regionIndex !== null);
   if (regionIndex !== null) {
