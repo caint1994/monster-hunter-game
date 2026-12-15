@@ -107,9 +107,30 @@ export function createClient(url,key,options){
    if(name==='scanborn-wild-battle'&&body?.operation==='status'){
     if(config.wildEncounter){
      const battle=JSON.parse(localStorage.getItem('__fixture_wild_battle')||'null')||config.wildBattle||null;
-     return{data:{allowed:true,encounter:config.wildEncounter,battle},error:null};
+     const receipt=JSON.parse(localStorage.getItem('__fixture_wild_receipt')||'null');
+     if(receipt&&!body.encounterId)return{data:{allowed:true,encounter:null,battle:null},error:null};
+     return{data:{allowed:true,encounter:receipt?{...config.wildEncounter,status:receipt.outcome}:config.wildEncounter,battle,...(receipt?{receipt}:{})},error:null};
     }
     return{data:{allowed:false,reason:'rollout_disabled'},error:null};
+   }
+   if(name==='scanborn-wild-battle'&&body?.operation==='settle'&&config.wildSettlement){
+    if(body.encounterId!==config.wildEncounter.id)return{data:{allowed:false,reason:'battle_unavailable'},error:null};
+    const existing=JSON.parse(localStorage.getItem('__fixture_wild_receipt')||'null');
+    if(existing)return{data:{allowed:true,receipt:existing},error:null};
+    const row=JSON.parse(localStorage.getItem('__fixture_remote'));
+    const monsters=JSON.parse(row.payload.data.monsterCollection);
+    monsters[0].xp+=config.wildSettlement.xp;
+    row.payload.data.monsterCollection=JSON.stringify(monsters);
+    const expansion=JSON.parse(row.payload.data.monsterDiscoveryExpansion||'{}');
+    expansion.resolvedWildEncounters=[config.wildEncounter.barcode];
+    delete expansion.pendingWildBarcode;
+    row.payload.data.monsterDiscoveryExpansion=JSON.stringify(expansion);
+    row.revision++;
+    const receipt={outcome:'won',revision:row.revision,coins:20,seekerXP:15,monsterXP:[{xp:config.wildSettlement.xp,levels:0}]};
+    localStorage.setItem('__fixture_remote',JSON.stringify(row));
+    localStorage.setItem('__fixture_wild_receipt',JSON.stringify(receipt));
+    if(config.wildSettlement.loseResponse)return{data:null,error:unavailable()};
+    return{data:{allowed:true,receipt},error:null};
    }
    if(name==='scanborn-wild-battle'&&body?.operation==='action'&&config.wildBattle){
     const battle=JSON.parse(localStorage.getItem('__fixture_wild_battle')||'null')||config.wildBattle;
@@ -565,6 +586,44 @@ test('an active secure wild battle restores the server turn and applies the next
     const reopened=await newPage();await reopened.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(reopened);
     await reopened.locator('#secureWildBattlePanel').getByText('Turn 5',{exact:true}).waitFor();
     assert.equal((await calls(reopened)).filter(c=>c.name==='invoke'&&c.operation==='action').length,1);
+    await assertNoGuestWrites(reopened);
+  } finally {await context.close();}
+});
+
+
+test('lost victory settlement response recovers the receipt and loads awarded progress without a second settlement', async () => {
+  const encounter={id:'33333333-aaaa-4333-8333-333333333333',barcode:'5901234123458',status:'pending'};
+  const battle={status:'won',turn_number:7,state:{
+    phase:'complete',playerSpecies:'Emberfang',enemySpecies:'Tideclaw',
+    playerCombat:{species:'Emberfang',familyId:'fire',level:9,rarity:'Common',moves:[],role:'attacker'},
+    enemyCombat:{species:'Tideclaw',familyId:'water',level:9,rarity:'Common'},
+    playerHP:35,playerMaxHP:100,enemyHP:0,enemyMaxHP:100,playerSignal:10,enemySignal:20,
+    activeSquadIndex:0,squad:[{species:'Emberfang',hp:35,maxHP:100}],battleItemStock:{},overload:{charge:0,used:false}
+  }};
+  const {context,newPage}=await fixtureContext({wildEncounter:encounter,wildBattle:battle,wildSettlement:{xp:12,loseResponse:true}});
+  try {
+    const page=await newPage();await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(page);
+    const panel=page.locator('#secureWildBattlePanel');
+    await panel.getByRole('button',{name:'Retry settlement'}).click();
+    await panel.getByText('Connection interrupted. Refresh battle before retrying.',{exact:true}).waitFor();
+    assert.equal(await panel.getByRole('button',{name:'Retry settlement'}).isDisabled(),true);
+    assert.equal(JSON.parse((await saved(page))[prefix+'monsterCollection'])[0].xp,monster.xp);
+    await panel.getByRole('button',{name:'Refresh battle'}).click();
+    await panel.getByText('Victory!',{exact:true}).waitFor();
+    assert.ok(await panel.getByText('20 Honour Coins • 15 Seeker XP',{exact:true}).isVisible());
+    assert.ok(await panel.getByText('Monster XP: +12 • Levels gained: 0',{exact:true}).isVisible());
+    await panel.getByRole('button',{name:'Load settled account progress'}).click();
+    await page.waitForFunction(({prefix,xp,barcode})=>{
+      const m=JSON.parse(localStorage.getItem(prefix+'monsterCollection')||'[]');
+      const ex=JSON.parse(localStorage.getItem(prefix+'monsterDiscoveryExpansion')||'{}');
+      return m[0]?.xp===xp&&ex.resolvedWildEncounters?.includes(barcode)&&typeof window.showSection==='function'&&!document.querySelector('#secureWildBattlePanel');
+    },{prefix,xp:monster.xp+12,barcode:encounter.barcode});
+    assert.equal((await calls(page)).filter(c=>c.name==='invoke'&&c.operation==='settle').length,1);
+    await assertNoGuestWrites(page);
+    await page.close();
+    const reopened=await newPage();await reopened.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(reopened);
+    assert.equal(JSON.parse((await saved(reopened))[prefix+'monsterCollection'])[0].xp,monster.xp+12);
+    assert.equal((await calls(reopened)).filter(c=>c.name==='invoke'&&c.operation==='settle').length,1);
     await assertNoGuestWrites(reopened);
   } finally {await context.close();}
 });
