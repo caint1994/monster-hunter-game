@@ -47,6 +47,7 @@ export function createWildBattleClient({request, onState = () => {}}) {
     refresh() { return run({operation:"status", ...(encounter ? {encounterId:encounter.id} : {})}); },
     start(squad, revision) {
       if (!encounter || encounter.status !== "pending") return Promise.resolve({allowed:false,reason:"no_encounter"});
+      if (battle) return Promise.resolve({allowed:false,reason:"battle_already_started"});
       return run({operation:"start",encounterId:encounter.id,squad,revision});
     },
     action(action, key, target) {
@@ -55,6 +56,7 @@ export function createWildBattleClient({request, onState = () => {}}) {
     },
     settle() {
       if (!encounter || !battle || !["won","lost"].includes(battle.status)) return Promise.resolve({allowed:false,reason:"not_completed"});
+      if (receipt) return Promise.resolve({allowed:false,reason:"already_settled"});
       return run({operation:"settle",encounterId:encounter.id});
     }
   };
