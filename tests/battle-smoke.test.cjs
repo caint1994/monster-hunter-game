@@ -162,9 +162,14 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
     confirm: options.confirm ?? (() => true),
     console: { error() {}, warn() {}, log() {}, debug() {} },
     setTimeout(callback, delay) {
-      if (delay === 950) battleTimers.push(callback);
+      if (delay === 950 || (options.autoBattleClock && [350,175,100,475,238].includes(delay))) {
+        const timer=()=>{if(!timer.cancelled)callback();};
+        battleTimers.push(timer);
+        return timer;
+      }
       else if (delay === 240) queueMicrotask(callback); // Scanner detection confirmation delay.
     },
+    clearTimeout(timer) { if(typeof timer==="function")timer.cancelled=true; },
     setInterval() { return 1; },
     clearInterval() {}
   };
@@ -3043,4 +3048,36 @@ test("Phase 10D team strategy integrates recommendations, formation, opening Sig
   assert.equal(app.el("squadSwitchPanel").hidden,true);
   assert.equal(app.storage.get("monsterCollection"),collectionBefore);
   assert.equal(app.storage.get("monsterDiscoveryExpansion"),expansionBefore);
+});
+
+
+test("manual and automatic Standard replay victories grant identical rewards at every speed",async()=>{
+  const fighters=[{...monster,level:70,xp:0,rarity:"Legendary"},
+    {...monster,barcode:"5901234123464",familyId:"water",level:1,xp:0},
+    {...monster,barcode:"5901234123471",familyId:"electric",level:1,xp:0}];
+  async function run(auto,speed){
+    const app=createGame(JSON.stringify(fighters),"",()=>0.6,null,null,null,null,null,null,
+      {expansion:{claims:{},equipped:{},eggs:{},skins:{},standardCleared:400},realLadder:true,manualBattleClock:true,autoBattleClock:true});
+    const initial=JSON.parse(app.storage.get("monsterHunterMissions")).seekerXP;
+    app.browserWindow.showSection("battleSection");await app.el("arenaModeButton").click();
+    app.el("ladderReplayStage").value="40";app.el("ladderReplayStage").onchange();
+    for(let i=0;i<3;i++)await app.el("battleMonsterSelect").children[i].children.find(x=>x.textContent==="SELECT SCANBORN").click();
+    await app.el("startBattleButton").click();assert.equal(app.el("easyBattleControls").hidden,false);
+    for(let n=1;n<speed;n*=2)await app.el("battleSpeedButton").click();
+    if(auto)await app.el("autoBattleToggle").click();
+    for(let i=0;i<200&&app.el("battleResult").style.display!=="block";i++){
+      if(!auto&&!app.el("attackButton").disabled)await app.el("attackButton").click();
+      app.advanceBattle();
+    }
+    assert.equal(app.el("battleResultTitle").textContent,"🏆 VICTORY!");
+    const snapshot=()=>[...["monsterCollection","monsterHunterEconomy","monsterHunterMissions","monsterDiscoveryExpansion","monsterInventory"].map(k=>app.storage.get(k))];
+    const before=snapshot();for(let i=0;i<20;i++)app.advanceBattle();await app.el("attackButton").click();assert.deepEqual(snapshot(),before);
+    assert.equal(JSON.parse(app.storage.get("monsterHunterEconomy")),2);
+    assert.equal(JSON.parse(app.storage.get("monsterHunterMissions")).seekerXP,initial+1);
+    assert.equal(JSON.parse(app.storage.get("monsterDiscoveryExpansion")).standardCleared,400);
+    const squad=savedMonsters(app).map(m=>[m.barcode,m.level,m.xp]);assert.ok(squad.slice(1).every(m=>m[1]>1||m[2]>0));
+    return {squad,coins:app.storage.get("monsterHunterEconomy"),seeker:JSON.parse(app.storage.get("monsterHunterMissions")).seekerXP-initial,inventory:app.storage.get("monsterInventory")};
+  }
+  const manual=await run(false,1);
+  for(const speed of [1,2,4])assert.deepEqual(await run(true,speed),manual);
 });
