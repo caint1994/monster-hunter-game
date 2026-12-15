@@ -71,3 +71,18 @@ test('campaign boss awakening effects trigger exactly once at half HP',()=>{
 test('boss awakening cannot trigger above half HP or after knockout',()=>{
  for(const hp of [51,0]){const s=bossPhase(0,null,hp);s.run();assert.equal(s.activeRival.awakened,false);assert.equal(s.currentBattle.enemyHP,hp);}
 });
+
+test('guardian recovery restores campaign allies but tower cannot revive fainted allies',()=>{
+ const start=source.indexOf('function guardianRecovery('),end=source.indexOf('// Rival trainer rosters',start);
+ assert.ok(start>=0&&end>start);
+ const recover=vm.runInNewContext(source.slice(start,end)+';guardianRecovery');
+ for(const [towerFloor,expected] of [[0,[65,85,100]],[25,[0,30,100]]]){
+ const b={towerFloor,activeSquadIndex:1,squad:[0,20,95].map(hp=>({hp,maxHP:100}))};
+ recover(b);assert.deepEqual(b.squad.map(m=>m.hp),expected);assert.equal(b.playerHP,expected[1]);
+ }
+});
+test('boss phase signal effects respect maximum and minimum signal',()=>{
+ const magma=bossPhase(1);magma.currentBattle.enemySignal=95;magma.run();assert.equal(magma.currentBattle.enemySignal,100);
+ const storm=bossPhase(3);storm.currentBattle.playerSignal=4;storm.run();assert.equal(storm.currentBattle.playerSignal,0);
+ const veyr=bossPhase(null,5);veyr.currentBattle.enemySignal=90;veyr.run();assert.equal(veyr.currentBattle.enemySignal,100);
+});
