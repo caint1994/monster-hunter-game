@@ -416,7 +416,8 @@
       const canvas=document.createElement('canvas'),g=canvas.getContext('2d');
       if(!g)return;
       const actor=source!==target && origin.querySelector?.('img')?.alt;
-      const custom=actor==="Frosttitan" ? window.scanbornMoves?.frosttitan :
+      const custom=actor==="Gravolith" ? window.scanbornMoves?.gravolith :
+        actor==="Frosttitan" ? window.scanbornMoves?.frosttitan :
         actor==='Glacierfang' ? window.scanbornMoves?.glacierfang :
         actor==='Frosthorn' ? window.scanbornMoves?.frosthorn :
         actor==='Tremormaw' ? window.scanbornMoves?.tremormaw :
@@ -447,7 +448,7 @@
         try{
           g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,canvas.width,canvas.height);
           g.setTransform(scale*density,0,0,scale*density,(x-left)*density,(y-top)*density);
-          if(!custom?.(g,title,t,(ox-x)/scale,(oy-y)/scale))paint(g,fx,t,(ox-x)/scale,(oy-y)/scale);
+          if(!custom?.(g,title,t,(ox-x)/scale,(oy-y)/scale,source,scale))paint(g,fx,t,(ox-x)/scale,(oy-y)/scale);
           frame=requestAnimationFrame(draw);
         }catch{stop()}
       }
