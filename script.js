@@ -632,6 +632,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (sectionId === "homeSection") {
       renderHunterIdentity(document.getElementById("homeSection"), "homeHunterIdentity");
       renderNewSeekerGuide();
+      renderStoryHome();
       renderHomeRewardCentre();
       renderHomeDailyDashboard();
       document.getElementById("firstHuntBattle").hidden = testMode ||
@@ -4959,16 +4960,158 @@ document.addEventListener("DOMContentLoaded", async () => {
       card.append(title,info,roster,button);cards.append(card);
     }
   }
+  // Story progression is derived from the existing save, not a second reward or unlock ledger.
+  const storyChapters = Object.freeze([
+    {title:"The First Signal",speaker:"Genesis Lab",brief:"A signal has appeared inside everyday barcodes. Behind it lies a world of living Scanborn. Your first companion is your link to that world.",goal:"Discover a companion and win your first battle.",clear:"Your companion responds to the signal. Genesis Lab registers you as a Seeker.",action:"Begin your hunt"},
+    {title:"Echoes in the Static",speaker:"Genesis Lab",brief:"The Rift Scanner is detecting supplies, creatures and dangerous wild encounters. Study three different discoveries to trace the interference to Tidal Coast.",goal:"Record three unique discoveries.",clear:"The readings reveal four elemental anchors. Keeper Marina is waiting at the coast.",action:"Open Rift Scanner"},
+    {title:"The Tide Awakens",speaker:"Keeper Marina",brief:"The coastal anchor is unstable. Abyssal Sovereign guards it, and the local rivals will test whether your squad is ready. Win their challenge to restore the Tidal Crest.",goal:"Clear Tidal Coast and earn its medal.",clear:"The Tidal Crest stabilises the coast. A pulse of heat points towards Ember Crater.",action:"Challenge Tidal Coast"},
+    {title:"Heart of the Crater",speaker:"Warden Cinder",brief:"The second anchor is buried beneath volcanic rock. The Crater Tyrant is defending it. Use your squad's strengths and weaknesses to withstand the heat.",goal:"Clear Ember Crater and earn its medal.",clear:"The Ember Crown reveals a third signal beneath Verdant Hollow.",action:"Challenge Ember Crater"},
+    {title:"The Buried Truth",speaker:"Guardian Terra",brief:"Ancient relics show that Seekers once protected the link between worlds. The Ancient Sentinel challenges anyone who approaches the third anchor. Genesis Lab can help you understand the relics.",goal:"Clear Verdant Hollow and earn its medal.",clear:"The Verdant Relic confirms the anchors were built to contain a disturbance, not control Scanborn.",action:"Challenge Verdant Hollow"},
+    {title:"Beyond the Storm",speaker:"Master Volt",brief:"All remaining interference converges at Storm Spire. The Storm Overlord guards the final anchor. Recover its emblem and bring the four signals together.",goal:"Clear Storm Spire and earn its medal.",clear:"The four anchors resonate. Champion Astra calls you to the Grand Championship to test their stability.",action:"Challenge Storm Spire"},
+    {title:"The United Signal",speaker:"Champion Astra",brief:"The four anchors respond to trust and teamwork. Prove that a Seeker can unite different Scanborn by defeating Astra's four elite opponents. The final trial will stabilise the connection between worlds.",goal:"Win the Grand Championship.",clear:"The anchors are in harmony. The rifts remain open, but their guardians now stand with the Seekers. You are the Grand Champion.",action:"Enter Grand Championship"}
+  ]);
+  function storyProgress(){
+    const reliable=regionWritable&&bossMedalsWritable&&championshipWritable&&missionsWritable&&collectionWritable&&expansionWritable;
+    if(!reliable)return {available:false,done:[],current:0};
+    const veteran=regionClears>0||championshipWins>0;
+    const done=[veteran||missionState.lifetimeWins>0,veteran||uniqueDiscoveryCount()>=3,
+      ...regions.map((_,i)=>regionClears>i&&bossMedals.has(i)),championshipWins>0];
+    const next=done.indexOf(false);
+    return {available:true,done,current:next<0?storyChapters.length:next};
+  }
+  function storyButton(label,action){
+    const button=document.createElement("button");button.type="button";button.textContent=label;
+    button.addEventListener("click",()=>{
+      if(secureWildPending()||pendingWildEncounter){window.showSection("battleSection");return;}
+      action();
+    });
+    return button;
+  }
+  function openStory(){
+    window.showSection("adventureSection");
+    if(currentSection==="adventureSection")renderAdventure("story",true);
+  }
+  function storyAction(index){
+    if(index===0){
+      if(!activeMonsters().length){window.showSection("scannerSection");return;}
+      window.showSection("battleSection");
+      if(currentSection==="battleSection")selectBattleMode("standard");
+    }else if(index===1)window.showSection("scannerSection");
+    else if(index>=2&&index<=5){
+      window.showSection("battleSection");
+      if(currentSection==="battleSection")selectRegion(index-2);
+    }else if(index===6)selectBattleMode("championship");
+    else selectBattleMode("tower");
+  }
+  function ensureStoryUI(){
+    const menu=document.getElementById("adventureMenu");
+    if(!menu)return null;
+    let section=document.getElementById("adventureStory");
+    if(section)return section;
+    const button=storyButton("Story mode",()=>renderAdventure("story",true));
+    button.id="adventureStoryButton";button.className="adventure-menu-card";
+    button.replaceChildren();
+    const title=document.createElement("strong");title.textContent="Story mode";
+    const note=document.createElement("span");note.id="adventureStoryNote";
+    button.append(title,note);menu.prepend(button);
+    section=document.createElement("section");section.id="adventureStory";section.hidden=true;
+    section.setAttribute("aria-labelledby","adventureStoryHeading");
+    const heading=document.createElement("h3");heading.id="adventureStoryHeading";heading.tabIndex=-1;heading.textContent="Story • The United Signal";
+    const body=document.createElement("div");body.id="adventureStoryBody";
+    section.append(heading,body);menu.after(section);
+    return section;
+  }
+  function renderStoryHome(){
+    const anchor=document.getElementById("homeScanner");
+    if(!anchor)return;
+    let card=document.getElementById("homeStory");
+    if(!card){
+      card=document.createElement("section");card.id="homeStory";card.className="inventory-card";
+      const title=document.createElement("h2");title.textContent="The United Signal";
+      const text=document.createElement("p");text.id="homeStoryNote";
+      card.append(title,text,storyButton("Continue story",openStory));anchor.before(card);
+    }
+    const state=storyProgress();
+    document.getElementById("homeStoryNote").textContent=!state.available?"Story progress unavailable. Check your save.":
+      state.current===storyChapters.length?"Main story complete • Explore the frontier":"Chapter "+(state.current+1)+" of "+storyChapters.length+" • "+storyChapters[state.current].title;
+  }
+  function renderStory(){
+    const root=document.getElementById("adventureStoryBody");
+    if(!root)return;
+    root.replaceChildren();
+    const state=storyProgress();
+    const paragraph=(text)=>{const p=document.createElement("p");p.textContent=text;return p;};
+    if(!state.available){root.append(paragraph("Story progress is unavailable. Your saved progress has not been changed."));return;}
+    const finished=state.current===storyChapters.length;
+    const progress=document.createElement("progress");progress.max=storyChapters.length;progress.value=state.done.filter(Boolean).length;progress.setAttribute("aria-label","Story chapters completed");progress.style.width="100%";
+    root.append(paragraph(progress.value+"/"+progress.max+" chapters completed • Seeker Rank "+hunterRank(hunterPoints()).rank),progress);
+    const card=document.createElement("article");card.className="inventory-card";
+    const h=document.createElement("h3");h.textContent=finished?"Epilogue: The Unseen Frontier":"Chapter "+(state.current+1)+" — "+storyChapters[state.current].title;
+    card.append(h);
+    if(finished){
+      card.append(paragraph("Astra: The world is safe for now, but the rifts hold more secrets. Discover new Scanborn, master the Battle Tower and work with other Seekers."),
+        paragraph("Highest tower floor: "+towerBest()),storyButton("Challenge the Battle Tower",()=>storyAction(storyChapters.length)));
+    }else{
+      const chapter=storyChapters[state.current];
+      card.append(paragraph(chapter.speaker+" — "+chapter.brief),paragraph("Objective: "+chapter.goal));
+      if(state.current===1)card.append(paragraph(Math.min(3,uniqueDiscoveryCount())+"/3 unique discoveries"));
+      if(state.current>=2&&state.current<=5)card.append(paragraph("Recommended: level 25+ and a squad of three. Train or play Standard Arena if needed."));
+      card.append(storyButton(chapter.action,()=>storyAction(state.current)));
+    }
+    root.append(card);
+    const journal=document.createElement("details");journal.className="inventory-card";
+    const summary=document.createElement("summary");summary.textContent="Chapter journal";journal.append(summary);
+    storyChapters.forEach((chapter,i)=>{
+      const row=document.createElement("section");const heading=document.createElement("h4");
+      heading.textContent=(state.done[i]?"✓ ":i===state.current?"◆ ":"🔒 ")+(i+1)+". "+chapter.title;row.append(heading);
+      if(state.done[i])row.append(paragraph(chapter.clear));else if(i===state.current)row.append(paragraph(chapter.goal));
+      journal.append(row);
+    });root.append(journal);
+    const side=document.createElement("details");side.className="inventory-card";
+    const sideTitle=document.createElement("summary");sideTitle.textContent="Seeker fieldwork • optional side activities";side.append(sideTitle);
+    const activities=[
+      ["Scanner and wild encounters","Investigate rift signals and secure discoveries. Resolve any mandatory wild encounter.","scannerSection"],
+      ["Standard Arena","Earn squad EXP and prepare for the regional trials.","battleSection"],
+      ["Rival Trainers","Practice team tactics against stronger opponents.","rival"],
+      ["Training and equipment","Improve your squad with training, gear and supplies.","trainingSection"],
+      ["Genesis Lab","Study species, genetics and relic fragments to understand the anchors.","researchSection"],
+      ["Expeditions","Send your companions on field research.","expeditions"],
+      ["Elemental habitats","Build safe homes for your collected Scanborn.","habitats"],
+      ["Breeding Centre","Research inherited traits and incubate new companions.","breedingSection"],
+      ["Missions and achievements","Earn existing mission rewards while exploring.","missionsSection"],
+      ["Seeker ranks","Claim your personal rank rewards.","profileSection"],
+      ["Market and supplies","Use earned Honour Coins to prepare for the next trial.","marketplaceSection"],
+      ["Hunter Clubs","Join other Seekers to investigate the club boss and weekly goals.","hunterClubsSection"],
+      ["Community Hunt","Contribute discoveries to the wider Seeker network.","communityHuntSection"],
+      ["Live Seeker Arena","Test your squad against other Seekers; online play is never required for the main story.","live"]
+    ];
+    for(const [label,description,target] of activities){
+      const item=document.createElement("div");item.append(paragraph(description),storyButton(label,()=>{
+        if(target==="rival"||target==="battleSection")selectBattleMode(target==="rival"?"rival":"standard");
+        else if(target==="expeditions"||target==="habitats")renderAdventure(target,true);
+        else if(target==="live"){window.showSection("battleSection");if(currentSection==="battleSection")document.getElementById("liveSeekerArenaButton")?.click();}
+        else window.showSection(target);
+      }));side.append(item);
+    }
+    root.append(side);
+  }
+
   function renderAdventure(view = "menu", focus = false) {
+    const storySection=ensureStoryUI();
+    if(storySection)storySection.hidden=view!=="story";
     document.getElementById("adventureMenu").hidden = view !== "menu";
     document.getElementById("adventureRegions").hidden = view !== "regions";
     document.getElementById("adventureExpeditions").hidden = view !== "expeditions";
     document.getElementById("adventureHabitats").hidden = view !== "habitats";
     document.getElementById("adventureBack").hidden = view === "menu";
-    if (view === "regions") renderAdventureRegions();
+    if (view === "story") renderStory();
+    else if (view === "regions") renderAdventureRegions();
     else if (view === "expeditions") renderExpeditions();
     else if (view === "habitats") renderHabitats();
     else {
+      const state=storyProgress();
+      const storyNote=document.getElementById("adventureStoryNote");
+      if(storyNote)storyNote.textContent=!state.available?"Progress unavailable":state.current===storyChapters.length?"Story complete • Epilogue":"Chapter "+(state.current+1)+"/"+storyChapters.length+" · "+storyChapters[state.current].title;
       document.getElementById("adventureRegionsNote").textContent = regionWritable
         ? regionClears + "/4 regions cleared · Challenge regional bosses" : "Region progress unavailable";
       const active = expeditionActive();
@@ -4989,7 +5132,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     if(typeof applyRewardNotificationBadges==="function")applyRewardNotificationBadges();
     if (focus) {
-      const heading = {menu:"adventureHeading",regions:"adventureRegionsHeading",
+      const heading = {menu:"adventureHeading",story:"adventureStoryHeading",regions:"adventureRegionsHeading",
         expeditions:"adventureExpeditionsHeading",habitats:"adventureHabitatsHeading"}[view];
       document.getElementById(heading).focus?.({preventScroll:true});
       document.getElementById("adventureSection").scrollIntoView?.({block:"start"});
