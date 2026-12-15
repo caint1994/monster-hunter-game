@@ -5286,6 +5286,24 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.getElementById("homeStoryNote").textContent=!state.available?"Story progress unavailable. Check your save.":
       state.current===storyChapters.length?"Main story complete • Explore the frontier":"Chapter "+(state.current+1)+" of "+storyChapters.length+" • "+storyChapters[state.current].title;
   }
+  function renderMythicalStory(){
+    const card=document.createElement("section");card.className="inventory-card";
+    const title=document.createElement("h3");title.textContent="Post-game • The Mythical Awakening";card.append(title);
+    const claims=Object.values(expansion.claims);
+    const relics=claims.filter(r=>r.kind==="fragment"||r.kind==="key").length;
+    const expeditions=expansion.expeditionHistory?.total||0;
+    const awakened=mythicalFamilies.filter(f=>barcodeClaimed("MYTHICAL-"+f.id)||[...collection,...donatedMonsters].some(m=>m.familyId===f.id&&m.rarity==="Mythical")).length;
+    const stages=[
+      {title:"8 — The ancient message",done:relics>=3,goal:"Discover three ancient relic fragments or keys",progress:Math.min(3,relics)+"/3",action:"Investigate the signals",go:()=>window.showSection("scannerSection"),lines:[["Dr. Lyra","Veyr's control signal has revealed a much older transmission. Three relic readings should help us decode it."],["Riven","Let's find out who sent it."]]},
+      {title:"9 — Beyond the mapped world",done:expeditions>=3,goal:"Complete three expeditions",progress:Math.min(3,expeditions)+"/3",action:"Open expeditions",go:()=>renderAdventure("expeditions",true),lines:[["Dr. Lyra","Four ancient guardians are mentioned in the relics. Send your companions to investigate the frontier."]]},
+      {title:"10 — The four guardians",done:awakened===mythicalFamilies.length,goal:"Awaken all four Mythical Scanborn",progress:awakened+"/"+mythicalFamilies.length,action:"Open inventory",go:()=>window.showSection("inventorySection"),lines:[["Champion Astra","Lavathan, Krakenor, Oaklord and Thundoraptor are the original guardians. Their essence can restore their connection to our world."]]},
+      {title:"11 — The eternal signal",done:towerBest()>=25,goal:"Clear Battle Tower floor 25",progress:Math.min(25,towerBest())+"/25",action:"Challenge the Battle Tower",go:()=>selectBattleMode("tower"),lines:[["Riven","The guardians have returned. Now let's prove we can protect the frontier together."]]}
+    ];
+    const next=stages.findIndex(s=>!s.done);
+    stages.forEach((s,i)=>{const row=document.createElement("div");const h=document.createElement("h4");h.textContent=(s.done?"✓ ":i===next?"◆ ":"🔒 ")+s.title;row.append(h);if(i===next){const p=document.createElement("p");p.textContent=s.goal+" • "+s.progress;row.append(storyDialogue(s.lines,"Frontier transmission"),p,storyButton(s.action,s.go));if(i===2)mythicalFamilies.forEach(f=>{const p=document.createElement("p");const n=claims.filter(r=>r.kind==="essence"&&r.family===f.id).length;p.textContent=f.forms[0].name+" • "+Math.min(50,n)+"/50 essence";row.append(p);});}card.append(row);});
+    if(next<0)card.append(storyDialogue([["Dr. Lyra","All four guardians have returned and the frontier is secure. The eternal signal is yours to protect."]],"Final transmission"));
+    return card;
+  }
   function renderStory(){
     const root=document.getElementById("adventureStoryBody");
     if(!root)return;
@@ -5315,6 +5333,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       card.append(storyButton(trial!==null?"Challenge "+storyTrials[trial].title:chapter.action,()=>storyAction(state.current)));
     }
     root.append(card);
+    if(finished)root.append(renderMythicalStory());
     const trials=document.createElement("details");trials.className="inventory-card";
     const trialHeading=document.createElement("summary");trialHeading.textContent="Story encounters • "+storyTrials.filter((_,i)=>barcodeClaimed(storyTrialCode(i))).length+"/"+storyTrials.length;trials.append(trialHeading);
     storyTrials.forEach((trial,i)=>{const done=barcodeClaimed(storyTrialCode(i));const row=document.createElement("div");row.append(paragraph(trial.title+" • Level "+trial.level+" • "+(done?"Completed":storyTrialUnlocked(i)?"Available":"Locked")));const button=storyButton(done?"Reward collected":"Challenge",()=>selectStoryTrial(i));button.disabled=done||!storyTrialUnlocked(i);row.append(button);trials.append(row);});root.append(trials);
