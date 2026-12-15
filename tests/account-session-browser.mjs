@@ -103,10 +103,20 @@ export function createClient(url,key,options){
  record('createClient',{anonymous:!!options?.accessToken});
  return{auth,
   functions:{async invoke(name,{body}={}){
-   record('invoke',{functionName:name,operation:body?.operation,encounterId:body?.encounterId});
+   record('invoke',{functionName:name,operation:body?.operation,encounterId:body?.encounterId,turn:body?.turn,action:body?.action,key:body?.key});
    if(name==='scanborn-wild-battle'&&body?.operation==='status'){
-    if(config.wildEncounter)return{data:{allowed:true,encounter:config.wildEncounter,battle:null},error:null};
+    if(config.wildEncounter){
+     const battle=JSON.parse(localStorage.getItem('__fixture_wild_battle')||'null')||config.wildBattle||null;
+     return{data:{allowed:true,encounter:config.wildEncounter,battle},error:null};
+    }
     return{data:{allowed:false,reason:'rollout_disabled'},error:null};
+   }
+   if(name==='scanborn-wild-battle'&&body?.operation==='action'&&config.wildBattle){
+    const battle=JSON.parse(localStorage.getItem('__fixture_wild_battle')||'null')||config.wildBattle;
+    if(body.encounterId!==config.wildEncounter.id||body.turn!==battle.turn_number||body.action!=='core'||body.key!=='guard')return{data:{allowed:false,reason:'battle_unavailable'},error:null};
+    const next={...battle,turn_number:battle.turn_number+1,state:{...battle.state,playerSignal:Math.min(100,battle.state.playerSignal+30),playerHP:battle.state.playerHP-7}};
+    localStorage.setItem('__fixture_wild_battle',JSON.stringify(next));
+    return{data:{allowed:true,status:next.status,turn:next.turn_number,state:next.state},error:null};
    }
    throw Error('Unexpected function invocation: '+name);
   }},
@@ -526,5 +536,35 @@ test('a pending secure wild encounter resumes on reopening and blocks scanner na
     await page.locator('#secureWildBattlePanel').waitFor({state:'visible'});
     assert.ok((await calls(page)).filter(c=>c.name==='invoke'&&c.operation==='status').length>=3);
     await assertNoGuestWrites(page);
+  } finally {await context.close();}
+});
+
+
+test('an active secure wild battle restores the server turn and applies the next server snapshot', async () => {
+  const encounter={id:'22222222-aaaa-4222-8222-222222222222',barcode:'5901234123458',status:'pending'};
+  const battle={status:'active',turn_number:4,state:{
+    phase:'player_action',playerSpecies:'Emberfang',enemySpecies:'Tideclaw',
+    playerCombat:{species:'Emberfang',familyId:'fire',level:9,rarity:'Common',moves:[],role:'attacker'},
+    enemyCombat:{species:'Tideclaw',familyId:'water',level:9,rarity:'Common'},
+    playerHP:80,playerMaxHP:100,enemyHP:65,enemyMaxHP:100,playerSignal:10,enemySignal:20,
+    activeSquadIndex:0,squad:[{species:'Emberfang',hp:80,maxHP:100}],battleItemStock:{},overload:{charge:0,used:false}
+  }};
+  const {context,newPage}=await fixtureContext({wildEncounter:encounter,wildBattle:battle});
+  try {
+    const page=await newPage();await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(page);
+    const panel=page.locator('#secureWildBattlePanel');
+    await panel.getByText('Turn 4',{exact:true}).waitFor();
+    assert.equal(await page.locator('#battleArena').isVisible(),false);
+    await panel.getByRole('button',{name:'Guard • +30 Signal'}).click();
+    await panel.getByText('Turn 5',{exact:true}).waitFor();
+    assert.ok(await panel.getByText('HP 73 / 100',{exact:true}).isVisible());
+    assert.ok(await panel.getByText('Signal 40 / 100',{exact:true}).isVisible());
+    const actions=(await calls(page)).filter(c=>c.name==='invoke'&&c.operation==='action');
+    assert.equal(actions.length,1);assert.equal(actions[0].turn,4);assert.equal(actions[0].encounterId,encounter.id);assert.equal(actions[0].key,'guard');
+    await assertNoGuestWrites(page);await page.close();
+    const reopened=await newPage();await reopened.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(reopened);
+    await reopened.locator('#secureWildBattlePanel').getByText('Turn 5',{exact:true}).waitFor();
+    assert.equal((await calls(reopened)).filter(c=>c.name==='invoke'&&c.operation==='action').length,1);
+    await assertNoGuestWrites(reopened);
   } finally {await context.close();}
 });
