@@ -41,12 +41,10 @@ function fromProfile(profile){
     wrist:a.accessory==="scanner"?"scanner":"none"
   });
 }
-function isEnabled(profile){return profile?.avatarV4?.version===1&&profile.avatarV4.enabled===true;}
-function updateProfile(profile,choices,enabled){
-  if(!enabled&&!profile.avatarV4)return {...profile};
-  // Unknown future schemas are never overwritten by an older client.
+function updateProfile(profile,choices){
+  // Preserve unknown future schemas. V4 is now the sole active appearance for every profile.
   if(profile.avatarV4&&profile.avatarV4.version!==1)return {...profile};
-  return {...profile,avatarV4:{version:1,enabled:enabled===true,choices:normalize(choices)}};
+  return {...profile,avatarV4:{version:1,enabled:true,choices:normalize(choices)}};
 }
 let loading=null;
 function loadAssets(){
@@ -113,18 +111,18 @@ if(state.waist==="pouch")addAccessory("pouch",f?110:101,387,77,48);
 
   render();return canvas;
 }
-function createAvatar(choices,fallback){
+function createAvatar(choices){
   const wrapper=document.createElement("div");
   wrapper.className="seeker-avatar seeker-raster-avatar";
   wrapper.setAttribute("role","img");wrapper.setAttribute("aria-label","Custom Seeker character");
-  if(fallback)wrapper.append(fallback);
+  const placeholder=document.createElement("span");placeholder.className="seeker-avatar-placeholder";placeholder.textContent="Loading character…";wrapper.append(placeholder);
   const state=normalize(choices);
   loadAssets().then(()=>{
     if(!wrapper.isConnected)return;
     const canvas=document.createElement("canvas");
     renderAvatar(canvas,state);canvas.setAttribute("aria-hidden","true");
     wrapper.replaceChildren(canvas);
-  }).catch(()=>{wrapper.setAttribute("aria-label","Classic Seeker character (detailed artwork unavailable)");});
+  }).catch(()=>{placeholder.textContent="Character artwork unavailable";wrapper.setAttribute("aria-label","Seeker character artwork unavailable");});
   return wrapper;
 }
 let editorSerial=0;
@@ -181,7 +179,7 @@ function mountEditor(container,choices,onChange,{grouped=false}={}){
   const reset=document.createElement("button");reset.type="button";reset.textContent="Reset look";reset.onclick=()=>{state={...stateDefault};sync();changed();};
   actions.append(random,reset);container.append(actions);sync();
 }
-const api=Object.freeze({normalize,fromProfile,isEnabled,updateProfile,loadAssets,renderAvatar,createAvatar,mountEditor});
+const api=Object.freeze({normalize,fromProfile,updateProfile,loadAssets,renderAvatar,createAvatar,mountEditor});
 if(typeof module==="object"&&module.exports)module.exports=api;
 else root.ScanbornSeekerAvatar=api;
 })(typeof window==="object"?window:globalThis);

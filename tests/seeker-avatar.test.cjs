@@ -1,6 +1,6 @@
 const test=require("node:test");
 const assert=require("node:assert/strict");
-const {normalize,fromProfile,isEnabled,updateProfile}=require("../seeker-avatar.js");
+const {normalize,fromProfile,updateProfile}=require("../seeker-avatar.js");
 const fs=require("node:fs");
 const path=require("node:path");
 test("all V4 choices have strict safe defaults",()=>{
@@ -10,16 +10,14 @@ test("all V4 choices have strict safe defaults",()=>{
   assert.deepEqual(normalize(hostile),normalize(null));
   assert.deepEqual(normalize([]),normalize(null));
 });
-test("legacy profile migrates only in preview and has no implicit opt-in",()=>{
+test("legacy profile is mapped to V4 automatically without modifying saved data until save",()=>{
   const profile={name:"Seeker",favourite:"123",appearance:{hair:"#171923",skin:"#a96848",eyes:"#3279a8",style:"short",body:"athletic",outfit:"#b74c48",outfitStyle:"trail vest",trousers:"#82715a",boots:"#e0e4e9",accessory:"scanner"},cosmetic:"Arena Hunter"};
   const before=JSON.stringify(profile);
   const choices=fromProfile(profile);
   assert.deepEqual({hair:choices.hair,hairColor:choices.hairColor,skinColor:choices.skinColor,eyeColor:choices.eyeColor,jacket:choices.jacket,trousers:choices.trousers,boots:choices.boots,wrist:choices.wrist},{hair:2,hairColor:1,skinColor:4,eyeColor:3,jacket:1,trousers:4,boots:3,wrist:"scanner"});
-  assert.equal(isEnabled(profile),false);
-  assert.deepEqual(updateProfile(profile,choices,false),profile);
   assert.equal(JSON.stringify(profile),before);
   const next=updateProfile(profile,choices,true);
-  assert.equal(isEnabled(next),true);
+  assert.equal(next.avatarV4.enabled,true);
   assert.deepEqual(next.appearance,profile.appearance);
   assert.equal(next.cosmetic,profile.cosmetic);
   assert.equal(next.favourite,profile.favourite);
@@ -27,14 +25,13 @@ test("legacy profile migrates only in preview and has no implicit opt-in",()=>{
   assert.deepEqual(fromProfile(next),choices);
   assert.equal(JSON.stringify(profile),before);
 });
-test("classic switch preserves V4 selections and future formats survive",()=>{
+test("previously disabled V4 choices are used and saved as active; future formats survive",()=>{
   const profile={name:"Test",appearance:{style:"spiky"},cosmetic:"Champion Hunter"};
   const state=normalize({sex:1,hair:2,gloves:"fingerless",boots:5});
   const opted=updateProfile(profile,state,true);
-  const disabled=updateProfile(opted,state,false);
-  assert.equal(isEnabled(disabled),false);
+  const disabled={...opted,avatarV4:{...opted.avatarV4,enabled:false}};
   assert.deepEqual(fromProfile(disabled),state);
-  assert.deepEqual(updateProfile(disabled,fromProfile(disabled),true),opted);
+  assert.deepEqual(updateProfile(disabled,fromProfile(disabled),false),opted);
   const future={...profile,avatarV4:{version:2,enabled:true,options:{a:123}}};
   assert.deepEqual(updateProfile(future,state,true),future);
 });
@@ -61,7 +58,7 @@ test("six real assets and module load before the existing game",()=>{
     assert.equal(bytes.toString("ascii",8,12),"WEBP");
   }
 });
-test("profile editor opt-in, independent wardrobe choices, saving and switching back",()=>{
+test("V4-only creator migrates existing users, preserves wardrobe choices and removes all classic options",()=>{
   const vm=require("node:vm");
   const realSource=fs.readFileSync(path.join(__dirname,"../script.js"),"utf8");
   const moduleSource=fs.readFileSync(path.join(__dirname,"../seeker-avatar.js"),"utf8");
@@ -92,17 +89,19 @@ test("profile editor opt-in, independent wardrobe choices, saving and switching 
   });
   sandbox.saveExpansion=next=>{saves++;sandbox.expansion=next;return true;};
   vm.runInContext(moduleSource,sandbox);
-  vm.runInContext(section("  const hunterAppearanceOptions =","  function hunterAvatar(")+section("  function renderHunterIdentity(","  // Premium ownership")+section("  function renderHunterProfile(){","  async function renderClubBossBadge("),sandbox);
+  vm.runInContext(section("  const hunterAppearanceOptions =","  // Premium ownership")+section("  function renderHunterProfile(){","  async function renderClubBossBadge("),sandbox);
   const all=e=>[e,...e.children.flatMap(all)];
   const byText=(e,t)=>all(e).find(x=>x.textContent===t);
   sandbox.renderHunterProfile();
   assert.equal(saves,0);
   assert.equal(sandbox.expansion.profile,original);
-  const classic=all(root).find(x=>x.className==="seeker-appearance-controls");
   const detailed=all(root).find(x=>x.className.includes("seeker-layered-controls"));
-  assert.equal(detailed.hidden,true);
-  byText(root,"Use detailed anime avatar").onclick();
-  assert.equal(detailed.hidden,false);assert.equal(classic.hidden,true);
+  assert.ok(detailed);
+  assert.equal(byText(root,"Use detailed anime avatar"),undefined);
+  assert.equal(byText(root,"Switch to classic avatar"),undefined);
+  assert.equal(byText(root,"UNLOCKABLE SEEKER OUTFITS"),undefined);
+  assert.equal(all(root).some(x=>x.tag==="svg"),false);
+  assert.ok(all(root).some(x=>x.className.includes("seeker-raster-avatar")));
   const choose=(label,value)=>{const select=byText(detailed,label).children[0];select.value=value;select.onchange();};
   const panels=all(detailed).filter(x=>x.attrs.role==="tabpanel");
   assert.equal(panels.length,3);
@@ -127,8 +126,15 @@ test("profile editor opt-in, independent wardrobe choices, saving and switching 
     sandbox.renderHunterIdentity(el,id);
     assert.ok(all(el).some(x=>x.className.includes("seeker-raster-avatar")));
   }
-  byText(root,"Switch to classic avatar").onclick();
+  assert.deepEqual(sandbox.expansion.profile.appearance,original.appearance);
+  // A user who previously turned V4 off still sees their last V4 choices immediately.
+  sandbox.expansion.profile.avatarV4.enabled=false;
+  sandbox.renderHunterProfile();
+  const migrated=all(root).find(x=>x.className.includes("seeker-layered-controls"));
+  assert.equal(byText(migrated,"Jacket").children[0].value,"2");
+  assert.equal(byText(root,"Switch to classic avatar"),undefined);
+  assert.equal(saves,1);
   byText(root,"SAVE PROFILE").onclick();
-  assert.equal(saves,2);assert.equal(sandbox.expansion.profile.avatarV4.enabled,false);
+  assert.equal(saves,2);assert.equal(sandbox.expansion.profile.avatarV4.enabled,true);
   assert.deepEqual(JSON.parse(JSON.stringify(sandbox.expansion.profile.avatarV4.choices)),opts);
 });
