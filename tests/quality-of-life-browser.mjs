@@ -141,3 +141,29 @@ test("EXP quantity shortcuts preview exact progress, keep unused items at maximu
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
+test("bulk EXP rollback restores inventory if the monster save fails",async()=>{
+ const {context,page,errors}=await fixture({highLevel:true});
+ try{
+  await openCollection(page);
+  await page.locator("#collectionList .monster-card").filter({hasText:"Fixture-0"}).getByRole("button",{name:"View details"}).click();
+  await page.locator("#collectionProfile").getByRole("button",{name:/CHARGED ESSENCE \(/}).click();
+  const picker=page.locator("#trainingTarget");await picker.waitFor({state:"visible"});
+  await picker.getByRole("button",{name:"Max useful"}).click();
+  const before=await saved(page);
+  await page.evaluate(()=>{
+    const original=Storage.prototype.setItem;
+    let fail=true;
+    Storage.prototype.setItem=function(key,value){
+      if(fail&&key==="monsterCollection"){fail=false;throw Error("Synthetic collection write failure");}
+      return original.call(this,key,value);
+    };
+  });
+  await picker.getByRole("button",{name:"Use selected items"}).click();
+  assert.match(await picker.textContent(),/Your items were returned/);
+  const after=await saved(page);
+  const balances=text=>Object.fromEntries(Object.entries(JSON.parse(text)).filter(([,count])=>count!==0));
+  assert.deepEqual(balances(after.inventory),balances(before.inventory),"failed collection save must return spent EXP items");
+  assert.equal(after.collection,before.collection,"failed collection save must leave monster data unchanged");
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});

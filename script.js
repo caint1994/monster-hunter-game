@@ -4640,9 +4640,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         const multi=planNextLevelEssence(monster,availableEssenceChoices(monster));
         if(multi){
           const note=document.createElement("p");
-          note.textContent="Training assistant: "+multi.count+" items to reach Level "+estimateEssenceUse(monster,multi.total).level+
-            " · "+multi.total+" EXP"+(multi.wasted?
-              " · "+multi.wasted+(monster.level===99?" EXP unused at Level 100":" EXP toward next level"):"");
+          const projection=estimateEssenceUse(monster,multi.total);
+          const surplus=projection.level===100?projection.wasted:multi.wasted;
+          note.textContent="Training assistant: "+multi.count+" items to reach Level "+projection.level+
+            " · "+multi.total+" EXP"+(surplus?
+              " · "+surplus+(projection.level===100?" EXP unused at Level 100":" EXP beyond current level"):"");
           quickActions.append(note);
           const planButton=document.createElement("button");planButton.type="button";
           planButton.textContent="✨ Plan next level";
