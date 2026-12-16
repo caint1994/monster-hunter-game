@@ -167,3 +167,34 @@ test("V4-only creator migrates existing users, preserves wardrobe choices and re
   assert.equal(saves,2);assert.equal(sandbox.expansion.profile.avatarV4.enabled,true);
   assert.deepEqual(JSON.parse(JSON.stringify(sandbox.expansion.profile.avatarV4.choices)),opts);
 });
+
+
+test("artwork loading is selective, shared, sequential, and retryable",async()=>{
+  const vm=require("node:vm");
+  const source=fs.readFileSync(path.join(__dirname,"../seeker-avatar.js"),"utf8");
+  const requests=[];let active=0,peak=0,failAccess=true;
+  const sandbox=vm.createContext({
+    window:{},URL,document:{baseURI:"https://example.invalid/game/",createElement:()=>({
+      width:0,height:0,getContext:()=>({drawImage(){},getImageData:()=>({data:new Uint8ClampedArray([0,0,0,255])}),putImageData(){}})
+    })},
+    Image:class{
+      constructor(){this.width=1;this.height=1;}
+      set src(value){
+        const key=value.split("/").at(-1);requests.push(key);active++;peak=Math.max(peak,active);
+        queueMicrotask(()=>{active--;if(key==="access.webp"&&failAccess){failAccess=false;this.onerror();}else this.onload();});
+      }
+    }
+  });
+  vm.runInContext(source,sandbox);
+  const api=sandbox.window.ScanbornSeekerAvatar;
+  await Promise.all([api.loadAssets({}),api.loadAssets({}),api.loadAssets({hairColor:3})]);
+  assert.deepEqual(requests,["pieces1.webp","faces.webp","wigs.webp"]);
+  assert.equal(peak,1,"Only one full sheet is decoded and cleaned at any time");
+  await assert.rejects(api.loadAssets({headgear:"cap"}),/asset unavailable/);
+  await api.loadAssets({}); // A failed optional sheet must not discard good core artwork.
+  assert.deepEqual(requests,["pieces1.webp","faces.webp","wigs.webp","access.webp"]);
+  await api.loadAssets({jacket:5,headgear:"cap",gloves:"fingerless"});
+  assert.deepEqual(requests,["pieces1.webp","faces.webp","wigs.webp","access.webp","pieces2.webp","access.webp","gloves.webp"]);
+  await api.loadAssets(); // Existing callers may still preload all sheets.
+  assert.equal(requests.length,7);
+});
