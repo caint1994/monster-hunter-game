@@ -271,17 +271,27 @@ test("scan streak requires three discoveries per day, increments once and resets
 test("expedition reward requires sufficient discoveries, refunds failed saves and cannot be claimed twice",()=>{
  let count=14,celebrations=0;
  const active={barcode:"a",baseline:10,route:0};
- const c=vm.createContext({active,expansion:{expedition:active},route:{scans:5,item:"potion",amount:2,name:"Coastal Search"},inventory:{potion:0},inventoryWritable:true,expansionWritable:true,inventoryKey:"inventory",gameStorage:{setItem(){}},uniqueDiscoveryCount:()=>count,alert:()=>{},root:{},renderExpeditions:()=>{},rewardCelebration:()=>{celebrations++;},itemCatalog:{potion:{name:"Potion",emoji:"P"}}});
- vm.runInContext(fn("expeditionRequired","function renderExpeditions"),c);
+ const assigned={barcode:"a",name:"Tideclaw",nickname:"Scout"};
+ const c=vm.createContext({active,assigned,expansion:{expedition:active},inventory:{potion:0},inventoryWritable:true,expansionWritable:true,inventoryKey:"inventory",gameStorage:{setItem(){}},uniqueDiscoveryCount:()=>count,alert:()=>{},root:{},renderExpeditions:()=>{},rewardCelebration:()=>{celebrations++;},itemCatalog:{potion:{name:"Potion",emoji:"P"}}});
+ const routesStart=source.indexOf("const expeditionRoutes="),routesEnd=source.indexOf("function expeditionRequired",routesStart);
+ assert.ok(routesStart>=0&&routesEnd>routesStart);
+ vm.runInContext(source.slice(routesStart,routesEnd)+fn("expeditionRequired","function renderExpeditions"),c);
+ c.route=vm.runInContext("expeditionRoutes[active.route]",c);
  c.required=c.expeditionRequired(c.route,active);
  assert.equal(c.required,5);assert.equal(c.expeditionRequired(c.route,{specialised:true}),4);
+ assert.equal(c.expeditionProgressSummary().remaining,1);assert.equal(c.expeditionProgressSummary().claimable,false);
  const start=source.indexOf("claim.onclick=()=>{",source.indexOf("function renderExpeditions")),end=source.indexOf("};card.append(claim);",start);
  assert.ok(start>=0&&end>start);
  const claim=vm.runInContext("("+source.slice(start+"claim.onclick=".length,end+1)+")",c);
  c.saveExpansion=()=>false;claim();assert.equal(c.inventory.potion,0);
- count=15;claim();assert.equal(c.inventory.potion,0);assert.equal(celebrations,0);
- c.saveExpansion=next=>{c.expansion=next;return true;};claim();claim();
+ count=15;assert.equal(c.expeditionProgressSummary().claimable,true);claim();assert.equal(c.inventory.potion,0);assert.equal(celebrations,0);
+ assert.match(vm.runInContext("expeditionNotice",c),/progress was retained/);
+ c.saveExpansion=next=>{c.expansion=next;return true;};
+ c.inventory.potion=9998;assert.equal(c.expeditionProgressSummary().claimable,false);claim();assert.equal(c.inventory.potion,9998);
+ c.inventory.potion=0;claim();claim();
  assert.equal(c.inventory.potion,2);assert.equal(c.expeditionActive(),null);assert.equal(celebrations,1);
+ assert.equal(c.expansion.expeditionHistory.rewards.potion,2);
+ assert.match(vm.runInContext("expeditionNotice",c),/Scout returned/);
 });
 
 test("sound is silent when disabled or suspended and releases audio nodes after playback",()=>{
