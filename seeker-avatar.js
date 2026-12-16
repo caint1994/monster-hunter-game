@@ -12,7 +12,21 @@ const GARMENTS=[{"sheet":0,"top":[24,41,271,353],"pants":[48,384,253,763],"boots
 const accessoryRects={headband:[25,122,385,300],goggles:[448,151,438,188],headset:[909,29,386,402],cap:[1342,73,420,310],scarf:[23,478,383,386],scanner:[944,529,320,255],pouch:[1342,532,420,262]};
 
 const W=380,H=900,C=190;
-const clean=Object.create(null),topCache={},faceCache={},wigCache={};
+const clean=Object.create(null),topCache=new Map(),faceCache=new Map(),wigCache=new Map();
+const CACHE_LIMIT=6;
+// Canvas backing stores are explicitly released on eviction for mobile Safari.
+function cacheGet(cache,key){
+  if(!cache.has(key))return null;
+  const value=cache.get(key);cache.delete(key);cache.set(key,value);return value;
+}
+function cachePut(cache,key,value){
+  cache.set(key,value);
+  if(cache.size>CACHE_LIMIT){
+    const oldest=cache.keys().next().value,entry=cache.get(oldest),canvas=entry.canvas||entry;
+    cache.delete(oldest);canvas.width=0;canvas.height=0;
+  }
+  return value;
+}
 const assetNames=["pieces1","pieces2","faces","wigs","access","gloves"];
 const accessoryValues={headgear:["none","headband","goggles","cap","headset"],neck:["none","scarf"],wrist:["none","scanner"],waist:["none","pouch"],gloves:["none","fingerless"]};
 const numericKeys=["hair","hairColor","skinColor","eyeColor","jacket","trousers","boots"];
@@ -46,20 +60,58 @@ function updateProfile(profile,choices){
   if(profile.avatarV4&&profile.avatarV4.version!==1)return {...profile};
   return {...profile,avatarV4:{version:1,enabled:true,choices:normalize(choices)}};
 }
-let loading=null;
-function loadAssets(){
-  if(loading)return loading;
-  loading=(async()=>{
-    for(const key of assetNames){
-      const im=new Image();
-      await new Promise((resolve,reject)=>{im.onload=resolve;im.onerror=()=>reject(new Error("Seeker asset unavailable: "+key));im.src=new URL("assets/seeker/"+key+".webp",document.baseURI).href;});
-      const c=document.createElement("canvas");c.width=im.width;c.height=im.height;const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(im,0,0);const d=g.getImageData(0,0,c.width,c.height);for(let i=3;i<d.data.length;i+=4){const alpha=d.data[i];d.data[i]=key==="access"?Math.max(0,Math.min(255,(alpha-230)*17)):Math.max(0,Math.min(255,(alpha-183)*4.1));}g.putImageData(d,0,0);clean[key]=c;}
-  })().catch(error=>{loading=null;for(const key of Object.keys(clean))delete clean[key];throw error;});
-  return loading;
+// Load only the sheets needed for the current look. Explicit no-argument
+// loadAssets() still prepares every sheet for callers doing synchronous renders.
+const pendingAssets=Object.create(null);
+const sheetQueue=[];
+const SHEET_CONCURRENCY=2;
+let activeSheets=0;
+function pumpSheets(){
+  while(activeSheets<SHEET_CONCURRENCY&&sheetQueue.length){
+    const {task,resolve,reject}=sheetQueue.shift();
+    activeSheets++;
+    Promise.resolve().then(task).then(resolve,reject).finally(()=>{
+      activeSheets--;pumpSheets();
+    });
+  }
+}
+function queueSheet(task){
+  return new Promise((resolve,reject)=>{sheetQueue.push({task,resolve,reject});pumpSheets();});
+}
+function requiredAssets(raw){
+  const state=normalize(raw),needed=new Set(["faces","wigs"]);
+  for(const n of [state.jacket,state.trousers,state.boots]){
+    needed.add(GARMENTS[n*2+state.sex].sheet?"pieces2":"pieces1");
+  }
+  if([state.headgear,state.neck,state.wrist,state.waist].some(value=>value!=="none"))needed.add("access");
+  if(state.gloves!=="none")needed.add("gloves");
+  return assetNames.filter(key=>needed.has(key));
+}
+function loadSheet(key){
+  if(clean[key])return Promise.resolve();
+  if(pendingAssets[key])return pendingAssets[key];
+  // Two downloads can overlap on a mobile connection. Alpha preprocessing
+  // is synchronous and runs one sheet at a time; never start all six decodes.
+  const job=queueSheet(async()=>{
+    const im=new Image();
+    await new Promise((resolve,reject)=>{im.onload=resolve;im.onerror=()=>reject(new Error("Seeker asset unavailable: "+key));im.src=new URL("assets/seeker/"+key+".webp",document.baseURI).href;});
+    const c=document.createElement("canvas");c.width=im.width;c.height=im.height;
+    try{
+      const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(im,0,0);
+      const d=g.getImageData(0,0,c.width,c.height);
+      for(let i=3;i<d.data.length;i+=4){const alpha=d.data[i];d.data[i]=key==="access"?Math.max(0,Math.min(255,(alpha-230)*17)):Math.max(0,Math.min(255,(alpha-183)*4.1));}
+      g.putImageData(d,0,0);clean[key]=c;
+    }catch(error){c.width=0;c.height=0;throw error;}
+  });
+  pendingAssets[key]=job.finally(()=>{delete pendingAssets[key];});
+  return pendingAssets[key];
+}
+function loadAssets(raw){
+  return Promise.all((raw===undefined?assetNames:requiredAssets(raw)).map(loadSheet));
 }
 function renderAvatar(canvas,raw){
-  if(!assetNames.every(key=>clean[key]))throw new Error("Seeker artwork not loaded");
   const state=normalize(raw);
+  if(!requiredAssets(state).every(key=>clean[key]))throw new Error("Seeker artwork not loaded");
   if(canvas.width!==W)canvas.width=W;if(canvas.height!==H)canvas.height=H;
   const ctx=canvas.getContext("2d");
 
@@ -70,12 +122,12 @@ function topTransform(){const m=gm(state.jacket),[l,t,r,b]=m.top,h=492-m.topY,sc
 function drawPantsAndBoots(){const p=gm(state.trousers),b=gm(state.boots),[l,t,r,bb]=p.pants,sex=state.sex;const sx=sex?1.045:1.055,px=C-(r-l)*sx/2,py=sex?359:355;const bs=sex?1.045:1.06;
 const boots=b.boots,bootY=872-Math.max(...boots.map(q=>(q[3]-q[1])*bs)),pantEnd=bootY+15;rectDraw(cloth(p),p.pants,px,py,(r-l)*sx,pantEnd-py);
 for(let i=0;i<2;i++){const q=boots[i],center=px+(p.cuffs[i]-l)*sx,w=(q[2]-q[0])*bs,h=(q[3]-q[1])*bs,dx=center-(b.bootAnchors[i]-q[0])*bs;rectDraw(cloth(b),q,dx,872-h,w,h);}}
-function topImage(tr){const {m,l,t,r,b}=tr,n=state.skinColor,key=[state.sex,state.jacket,n].join(":");if(topCache[key])return topCache[key];const c=document.createElement("canvas");c.width=r-l;c.height=b-t;const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(cloth(m),l,t,r-l,b-t,0,0,r-l,b-t);
+function topImage(tr){const {m,l,t,r,b}=tr,n=state.skinColor,key=[state.sex,state.jacket,n].join(":");const cached=cacheGet(topCache,key);if(cached)return cached;const c=document.createElement("canvas");c.width=r-l;c.height=b-t;const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(cloth(m),l,t,r-l,b-t,0,0,r-l,b-t);
 if(n){const d=g.getImageData(0,0,c.width,c.height),a=d.data,st=skinTargets[n],w=c.width,h=c.height,N=w*h,start=Math.max(0,m.skinStart-t-32),candidate=new Uint8Array(N),seen=new Uint8Array(N),queue=new Int32Array(N);let head=0,tail=0;
 for(let y=start;y<h;y++)for(let x=0;x<w;x++){if(x>w*.32&&x<w*.68)continue;const j=y*w+x,i=j*4,R=a[i],G=a[i+1],B=a[i+2];if(a[i+3]<20||R<90||R-G<19||R-B<27||G-B<5||G-B>68||G/R<.53)continue;candidate[j]=1;if(y>=h-42){seen[j]=1;queue[tail++]=j;}}
 while(head<tail){const j=queue[head++],x=j%w,y=Math.floor(j/w);for(const k of [x>0?j-1:-1,x<w-1?j+1:-1,y>start?j-w:-1,y<h-1?j+w:-1]){if(k>=0&&!seen[k]&&candidate[k]){seen[k]=1;queue[tail++]=k;}}}
 for(let j=0;j<N;j++){if(!seen[j])continue;const i=j*4,R=a[i],q=Math.min(1,Math.max(.52,(R-75)/45));for(let k=0;k<3;k++)a[i+k]=Math.round(a[i+k]*(1-q+q*st[k]/[251,194,163][k]));}g.putImageData(d,0,0);}
-if(Object.keys(topCache).length>=12)delete topCache[Object.keys(topCache)[0]];return topCache[key]=c;}
+return cachePut(topCache,key,c);}
 function drawTop(tr){ctx.drawImage(topImage(tr),tr.x,tr.y,tr.w,tr.h);}
 function handAnchor(tr,i){return tr.x+(tr.m.hands[i]-tr.l)*tr.scale;}
 const gloveRects=[[106,92,462,636],[629,92,988,636],[1203,125,1530,624],[1722,125,2050,624]];
@@ -88,19 +140,19 @@ const wigMeta=[
 [[19,331,175],[330,600,476],[598,902,749],[903,1198,1044],[1199,1461,1330],[1480,1752,1620]]];
 
 const irisTargets=[null,[159,106,41],[83,142,74],[62,113,185],[120,75,165],[112,128,143]];
-function headImage(sex,tone,eye){const key=[sex,tone,eye].join(":");if(faceCache[key])return faceCache[key];const [l,r,c]=faceMeta[sex][tone],top=sex?451:20,hh=sex?420:405,cy=sex?621:187;const c1=document.createElement("canvas");c1.width=r-l;c1.height=hh;const g=c1.getContext("2d",{willReadFrequently:true});g.drawImage(clean.faces,l,top,r-l,hh,0,0,r-l,hh);
+function headImage(sex,tone,eye){const key=[sex,tone,eye].join(":");const cached=cacheGet(faceCache,key);if(cached)return cached;const [l,r,c]=faceMeta[sex][tone],top=sex?451:20,hh=sex?420:405,cy=sex?621:187;const c1=document.createElement("canvas");c1.width=r-l;c1.height=hh;const g=c1.getContext("2d",{willReadFrequently:true});g.drawImage(clean.faces,l,top,r-l,hh,0,0,r-l,hh);
 if(eye){const d=g.getImageData(0,0,c1.width,c1.height),a=d.data,t=irisTargets[eye];for(let y=0;y<c1.height;y++)for(let x=0;x<c1.width;x++){const dx=x-(c-l),dy=y-(cy-top),ix=Math.min(Math.abs(dx-45),Math.abs(dx+45));if((ix/14)**2+(dy/13)**2>1)continue;const i=(y*c1.width+x)*4,R=a[i],G=a[i+1],B=a[i+2],lum=.2126*R+.7152*G+.0722*B;if(a[i+3]<50||R<G+7||G<B+2||lum<35||lum>175||R-G>65)continue;for(let j=0;j<3;j++)a[i+j]=Math.min(255,t[j]*lum/96);}g.putImageData(d,0,0);}
-if(Object.keys(faceCache).length>=12)delete faceCache[Object.keys(faceCache)[0]];return faceCache[key]={canvas:c1,l,c,top,cy};}
+return cachePut(faceCache,key,{canvas:c1,l,c,top,cy});}
 function drawFace(){const sx=state.sex,q=headImage(sx,state.skinColor,state.eyeColor),scale=sx?.355:.385,eyeY=sx?113:85;ctx.drawImage(q.canvas,C+(q.l-q.c)*scale,eyeY+(q.top-q.cy)*scale,q.canvas.width*scale,q.canvas.height*scale);}
 function drawHair(){const sx=state.sex,n=state.hairColor,[l,r,center]=wigMeta[sx][state.hair],row=sx?410:0,sh=sx?477:410,scale=sx?.405:.44,eyeY=sx?605:197,targetY=sx?113:85,dx=C+(l-center)*scale,dy=targetY+(row-eyeY)*scale;
 if(n===0){ctx.drawImage(clean.wigs,l,row,r-l,sh,dx,dy,(r-l)*scale,sh*scale);return;}
-const key=[sx,state.hair,n].join(":");if(!wigCache[key]){const c=document.createElement("canvas");c.width=r-l;c.height=sh;const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(clean.wigs,l,row,r-l,sh,0,0,r-l,sh);const d=g.getImageData(0,0,c.width,c.height),a=d.data,t=hairTargets[n];for(let i=0;i<a.length;i+=4){if(a[i+3]<5)continue;const lum=.2126*a[i]+.7152*a[i+1]+.0722*a[i+2];if(lum<18)continue;const k=lum/104,h=Math.min(.26,Math.max(0,(lum-165)/190));for(let j=0;j<3;j++)a[i+j]=Math.min(255,t[j]*k+(255-t[j])*h);}g.putImageData(d,0,0);if(Object.keys(wigCache).length>=12)delete wigCache[Object.keys(wigCache)[0]];wigCache[key]=c;}
-ctx.drawImage(wigCache[key],dx,dy,(r-l)*scale,sh*scale);}
+const key=[sx,state.hair,n].join(":");let wig=cacheGet(wigCache,key);if(!wig){const c=document.createElement("canvas");c.width=r-l;c.height=sh;const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(clean.wigs,l,row,r-l,sh,0,0,r-l,sh);const d=g.getImageData(0,0,c.width,c.height),a=d.data,t=hairTargets[n];for(let i=0;i<a.length;i+=4){if(a[i+3]<5)continue;const lum=.2126*a[i]+.7152*a[i+1]+.0722*a[i+2];if(lum<18)continue;const k=lum/104,h=Math.min(.26,Math.max(0,(lum-165)/190));for(let j=0;j<3;j++)a[i+j]=Math.min(255,t[j]*k+(255-t[j])*h);}g.putImageData(d,0,0);wig=cachePut(wigCache,key,c);}
+ctx.drawImage(wig,dx,dy,(r-l)*scale,sh*scale);}
 function drawHeadset(y){ctx.drawImage(clean.access,941,35,336,200,C-65,y,130,72);ctx.drawImage(clean.access,915,185,148,202,C-67,y+53,34,65);ctx.drawImage(clean.access,1150,185,142,201,C+34,y+53,33,65);ctx.drawImage(clean.access,1078,382,143,39,C+9,y+110,42,12);}
 function addAccessory(name,x,y,w,h){if(name==="none")return;const r=accessoryRects[name];if(!r)return;ctx.drawImage(clean.access,...r,x,y,w,h);}
 const hairTargets=[null,[46,49,58],[187,149,78],[167,86,55],[151,158,174],[62,77,124]];
 const skinTargets=[null,[253,199,169],[247,188,141],[237,168,127],[220,151,114],[184,125,98]];
-function render(){if(!clean.pieces1)return;ctx.clearRect(0,0,W,H);drawFace();const tr=topTransform();drawPantsAndBoots();drawTop(tr);drawHair();drawGloves(tr);
+function render(){ctx.clearRect(0,0,W,H);drawFace();const tr=topTransform();drawPantsAndBoots();drawTop(tr);drawHair();drawGloves(tr);
 const f=state.sex,hy=f?43:6;
 switch(state.headgear){case "goggles":addAccessory("goggles",C-51,hy+29,102,44);break;case "headband":addAccessory("headband",C-57,hy+22,114,89);break;case "cap":addAccessory("cap",C-69,hy-7,138,102);break;case "headset":drawHeadset(hy+3);break;}
 if(state.neck==="scarf")addAccessory("scarf",C-62,f?153:122,124,108);
@@ -119,33 +171,46 @@ function createAvatar(choices){
   wrapper.className="seeker-avatar seeker-raster-avatar";
   wrapper.setAttribute("role","img");wrapper.setAttribute("aria-label","Custom Seeker character");
   const placeholder=document.createElement("span");placeholder.className="seeker-avatar-placeholder";placeholder.textContent="Loading character…";wrapper.append(placeholder);
-  const view={state:normalize(choices),canvas:null,pending:false,loading:false};
+  const view={state:normalize(choices),canvas:null,pending:false,loading:false,paintedKey:null};
+  function unavailable(){
+    if(view.canvas){view.canvas.width=0;view.canvas.height=0;}
+    view.canvas=null;view.paintedKey=null;
+    wrapper.replaceChildren(placeholder);placeholder.textContent="Character artwork unavailable";
+    wrapper.setAttribute("aria-label","Seeker character artwork unavailable");
+  }
   function paint(){
     view.pending=false;
-    if(!wrapper.isConnected||!view.canvas)return;
-    try{renderAvatar(view.canvas,view.state);}
-    catch{wrapper.replaceChildren(placeholder);placeholder.textContent="Character artwork unavailable";wrapper.setAttribute("aria-label","Seeker character artwork unavailable");view.canvas=null;}
-  }
-  function schedule(){
-    if(view.pending)return;
-    if(!view.canvas){
-      if(view.loading)return;
+    if(!wrapper.isConnected)return;
+    const key=JSON.stringify(view.state);
+    if(view.canvas&&view.paintedKey===key)return;
+    if(!requiredAssets(view.state).every(name=>clean[name])){
       view.loading=true;
-      placeholder.textContent="Loading character…";
-      loadAssets().then(()=>{
+      if(!view.canvas){placeholder.textContent="Loading character…";wrapper.setAttribute("aria-label","Loading Seeker character");}
+      // Capture the requested look for error handling; the next paint always
+      // uses the latest choices, including changes during a pending download.
+      loadAssets(view.state).then(()=>{
+        view.loading=false;schedule();
+      }).catch(()=>{
         view.loading=false;
         if(!wrapper.isConnected)return;
-        view.canvas=document.createElement("canvas");view.canvas.setAttribute("aria-hidden","true");
-        paint();
-        if(!view.canvas)return;
-        wrapper.replaceChildren(view.canvas);
-        wrapper.setAttribute("aria-label","Custom Seeker character");
-      }).catch(()=>{view.loading=false;placeholder.textContent="Character artwork unavailable";wrapper.setAttribute("aria-label","Seeker character artwork unavailable");});
+        if(JSON.stringify(view.state)!==key)schedule();
+        else unavailable();
+      });
       return;
     }
+    try{
+      const canvas=view.canvas||document.createElement("canvas");
+      view.canvas=canvas;
+      renderAvatar(canvas,view.state);
+      if(view.paintedKey===null){canvas.setAttribute("aria-hidden","true");wrapper.replaceChildren(canvas);}
+      view.paintedKey=key;wrapper.setAttribute("aria-label","Custom Seeker character");
+    }catch{unavailable();}
+  }
+  function schedule(){
+    if(view.pending||view.loading)return;
     view.pending=true;
     if(typeof root.requestAnimationFrame==="function")root.requestAnimationFrame(paint);
-    else paint();
+    else Promise.resolve().then(paint);
   }
   avatarViews.set(wrapper,{set(next){view.state=normalize(next);schedule();}});
   schedule();

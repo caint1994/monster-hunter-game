@@ -2154,6 +2154,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const placeholder=document.createElement("div");placeholder.className="seeker-avatar seeker-raster-avatar seeker-avatar-placeholder";
     placeholder.setAttribute("role","img");placeholder.setAttribute("aria-label","Seeker character artwork unavailable");placeholder.textContent="Character artwork unavailable";return placeholder;
   }
+  const seekerIdentityLooks=new WeakMap();
   function renderHunterIdentity(root,id,mood="idle"){
     if(!root)return;
     const profile=expansion.profile||{};
@@ -2166,9 +2167,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     card.hidden=false;
     const avatarApi=typeof window==="object"?window.ScanbornSeekerAvatar:null;
-    // Identity tiles are rebuilt from the committed profile. The interactive
-    // editor still reuses its canvas, but hidden tiles must never retain an old frame.
-    const avatar=createSeekerAvatar(avatarApi?.fromProfile(profile));
+    // Rank, rewards and name refreshes keep the same backing store. A newly
+    // committed look gets a fresh canvas so a hidden tile cannot retain stale pixels.
+    const choices=avatarApi?.fromProfile(profile),look=JSON.stringify(choices??null);
+    let avatar=card.querySelector(".seeker-raster-avatar");
+    if(!avatar||seekerIdentityLooks.get(avatar)!==look||!avatarApi?.updateAvatar?.(avatar,choices)){
+      avatar=createSeekerAvatar(choices);
+      seekerIdentityLooks.set(avatar,look);
+    }
     const name=document.createElement("strong");name.textContent=profile.name||"Seeker";
     const points=hunterPoints(),progress=hunterRank(points);
     const title=rivalCleared()>=400?"Rival Champion":standardCleared()>=400?"Arena Champion":rivalCleared()>=350?"Rival Elite":standardCleared()>=350?"Arena Elite":progress.title;
@@ -3946,7 +3952,22 @@ document.addEventListener("DOMContentLoaded", async () => {
   // Artwork reset (December 2026): presentation only. All existing monster
   // names, types, levels, battle stats, saves and progression remain untouched.
   // No legacy image URL or motion renderer is loaded by this component.
-  function createArtwork(monster, large = false, battle = false) {
+  function reusableArtwork(root) {
+    const pool=new Map();
+    for(const art of root.querySelectorAll("[data-roster-artwork]")){
+      const key=art.dataset.rosterArtwork;
+      if(!key)continue;
+      if(!pool.has(key))pool.set(key,[]);
+      pool.get(key).push(art);
+    }
+    return pool;
+  }
+
+  function createArtwork(monster, large = false, battle = false, pool = null) {
+    const full=large||battle;
+    const key=monster.name+"|"+getBattleType(monster)+"|"+(full?"full":"thumb");
+    const cached=!battle&&pool?.get(key)?.shift();
+    if(cached)return cached;
     const art = document.createElement("div");
     art.className = "creature-artwork scanborn-art-placeholder type-" + getBattleType(monster);
     art.dataset.artworkReset = "true";
@@ -3957,19 +3978,32 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (Object.prototype.hasOwnProperty.call(speciesProfiles, monster.name)) {
       const image = document.createElement("img");
       image.alt = monster.name;
-      image.loading = large || battle ? "eager" : "lazy";
+      image.loading = full ? "eager" : "lazy";
       image.decoding = "async";
+      if(battle)image.fetchPriority="high";
+      const portrait=window.ScanbornArtwork?.portrait(monster.name,full);
+      if(portrait){image.width=portrait.width;image.height=portrait.height;}
+      if(!battle)art.dataset.rosterArtwork=key;
       Object.assign(image.style, {
         display: "block", width: "100%", maxWidth: large ? "260px" : "140px",
         height: "auto", objectFit: "contain", animation: "none"
       });
+      let thumbnailPending=Boolean(portrait&&!full);
       image.onerror = () => {
+        // A missing thumbnail never hides the original artwork.
+        if(thumbnailPending){
+          thumbnailPending=false;
+          image.width=portrait.originalWidth;image.height=portrait.originalHeight;
+          image.src=portrait.original;
+          return;
+        }
+        delete art.dataset.rosterArtwork;
         const label = document.createElement("div");
         label.className = "scanborn-placeholder-tile";
         label.textContent = monster.name;
         image.replaceWith(label);
       };
-      image.src = "artwork/roster-v2/" + monster.name + ".webp" + ((monster.name === "Terravex" || monster.name === "Zephyris") ? "?v=upright1" : monster.name === "Solmystra" ? "?v=weaver1" : monster.name === "Tempestalon" ? "?v=swoop3" : "");
+      image.src = portrait?.src ?? ("artwork/roster-v2/" + monster.name + ".webp" + ((monster.name === "Terravex" || monster.name === "Zephyris") ? "?v=upright1" : monster.name === "Solmystra" ? "?v=weaver1" : monster.name === "Tempestalon" ? "?v=swoop3" : ""));
       art.append(image);
       return art;
     }
@@ -5697,6 +5731,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function updateSquadSummary() {
     selectedBattleMonster = selectedSquad[0] || null;
+    if(selectedBattleMonster&&currentSection==="battleSection")
+      void window.ScanbornArtwork?.loadMotion(selectedBattleMonster.name);
     startBattleButton.disabled = selectedSquad.length === 0 || ((championshipSelected||towerSelected) && !pendingWildEncounter && selectedSquad.length !== 3);
     squadSummary.textContent = "SQUAD " + selectedSquad.length + " / " +
       MAX_SQUAD_SIZE + ": " + (selectedSquad.length
@@ -6421,6 +6457,7 @@ function selectBattleMode(mode) {
   document.getElementById("quickSquadClear")?.addEventListener("click",()=>quickBuildSquad("clear"));
   function renderBattleSelection() {
     renderHunterIdentity(document.getElementById("battleSetupIdentity"),"battleHunterIdentity");
+    const artworkPool=reusableArtwork(battleMonsterSelect);
     battleMonsterSelect.replaceChildren();
     // Reselecting the battle tab retains squad composition until changed;
     // never store extra squad data inside a monster or its barcode.
@@ -6463,7 +6500,7 @@ function selectBattleMode(mode) {
     available.forEach(monster => {
       const card = document.createElement("div");
       card.className = "battle-select-card rarity-"+monster.rarity.toLowerCase()+" type-"+getBattleType(monster);
-      const art = createArtwork(monster);
+      const art = createArtwork(monster,false,false,artworkPool);
       const name = document.createElement("h3");
       name.textContent = monster.name;
       const level = document.createElement("p");
@@ -6577,6 +6614,7 @@ function selectBattleMode(mode) {
     bestiaryCount.textContent = seen.size + " / " + total + " SPECIES";
     bestiaryPercent.textContent = percentage + "% COMPLETE";
     bestiaryProgress.style.width = percentage + "%";
+    const artworkPool=reusableArtwork(bestiaryList);
     bestiaryList.replaceChildren();
 
     const missingOnly = bestiaryFilter.value === "missing";
@@ -6608,7 +6646,7 @@ function selectBattleMode(mode) {
 
         if (revealed) {
           // Use the exact artwork function as collection and battle screens.
-          card.appendChild(createArtwork(form));
+          card.appendChild(createArtwork(form,false,false,artworkPool));
         } else {
           const silhouette = document.createElement("div");
           silhouette.className = "bestiary-silhouette";
@@ -6765,6 +6803,7 @@ function selectBattleMode(mode) {
     renderPrestigeHall();
     renderShowcase();
     collectionCount.textContent = collection.length;
+    const artworkPool=reusableArtwork(collectionList);
     collectionList.replaceChildren();
     const claimAll=document.getElementById("collectionQuestRewardsButton");
     if(claimAll){
@@ -6836,7 +6875,7 @@ function selectBattleMode(mode) {
       if(prestigeAchievements(monster).every(a=>a[1]))card.classList.add("prestige-perfect");
       if(isMasterTrained(monster)){card.classList.add("master-trained");const emblem=document.createElement("p");emblem.className="master-trained-emblem";emblem.textContent="🏅 MASTER TRAINED";card.append(emblem);}
 
-      const art = createArtwork(monster);
+      const art = createArtwork(monster,false,false,artworkPool);
 
       const name = document.createElement("strong");
       name.textContent = monster.nickname ? monster.nickname + " (" + monster.name + ")" : monster.name;
@@ -8554,6 +8593,7 @@ function renderArenaMonster(container, monster) {
   info.textContent = monster.name + " • Level " + monster.level;
   const art = createBattleArtwork(monster, container === playerBattleMonster ? "player" : "enemy");
   container.replaceChildren(art, info, createTypeIdentity(monster));
+  void window.ScanbornArtwork?.loadMotion(monster.name);
   mountCreatureAnimation(container,monster,art);
   container.classList.remove("arena-boss","arena-boss-awakened");
   if(container===enemyBattleMonster&&currentBattle){

@@ -23,3 +23,6 @@ jobs:
         run: node --test tests/gifting-game.test.mjs tests/gifting-ui-browser.mjs
       - name: Run persistent account login browser checks
         run: node --test tests/account-session-browser.mjs
+
+      - name: Run artwork integrity, lazy-loading and Seeker rendering checks
+        run: node --test tests/artwork-performance.test.cjs tests/seeker-avatar.test.cjs tests/seeker-avatar-performance-browser.mjs tests/artwork-performance-browser.mjs
