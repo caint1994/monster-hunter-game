@@ -18,7 +18,7 @@ function fixture({account=false,claimed=false,owned=null,outcomes=[]}={}){
     document:{getElementById:()=>null},firstHuntBarcode:"0200000000035",firstHuntCamera:false,
     statusText:{textContent:""},barcodeNumber:{textContent:""},monsterPanel:{replaceChildren(){}},
     window:{showSection(){}},showScannerResult(){},showClaimedBarcode(){feedback.push("Reward already claimed");},
-    scannerFeedback:(kind,title)=>feedback.push(title),refreshScannerEnergy(){},refreshWeeklyScannerChallenge(){},
+    scannerFeedback:(kind,title)=>feedback.push(title),refreshScannerEnergy(){},refreshScannerPanelBatch(){},
     barcodeClaimed:()=>claimed,awardSeekerXP:n=>{awards.push(n);return true;},showSeekerScanXP(){},
     discoverMonster:(code,day)=>discovered.push({code,day}),
     registerAccountScan:account?async(code,request,localClaimed)=>{

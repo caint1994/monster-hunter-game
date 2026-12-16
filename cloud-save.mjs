@@ -57,6 +57,23 @@ export function cloudTransport(client, bindToken) {
     return bindToken(token);
   }
 
+  async function readBattleProgress(request) {
+    const {data, error} = await request.rpc("verified_battle_weekly_progress");
+    if (error) throw error;
+    return data;
+  }
+  async function readWeeklyChallenge(request, claim = false) {
+    const {data, error} = await request.rpc("scanner_weekly_challenge", {p_claim: claim});
+    if (error) throw error;
+    return data;
+  }
+  async function readEnergy(request) {
+    const {data, error} = await request.rpc("get_scanner_energy");
+    if (error) throw error;
+    if (!data || !Number.isInteger(data.energy)) throw Error("Scanner energy unavailable");
+    return data;
+  }
+
   return {
     async giftAccess(userId) {
       const request = await verify(userId);
@@ -220,24 +237,24 @@ export function cloudTransport(client, bindToken) {
       if (testError) throw testError;
       return {...result,session_cleaned:true};
     },
+    // One fresh, token-bound verification for a single read-only scanner refresh.
+    // Each panel settles independently; no session or permission is cached.
+    scannerPanelReads(userId, includeBattleProgress = false) {
+      const request = verify(userId);
+      return {
+        energy: request.then(readEnergy),
+        weekly: request.then(client => readWeeklyChallenge(client, false)),
+        battle: includeBattleProgress ? request.then(readBattleProgress) : null
+      };
+    },
     async verifiedBattleWeeklyProgress(userId) {
-      const request = await verify(userId);
-      const {data, error} = await request.rpc("verified_battle_weekly_progress");
-      if (error) throw error;
-      return data;
+      return readBattleProgress(await verify(userId));
     },
     async scannerWeeklyChallenge(userId, claim = false) {
-      const request = await verify(userId);
-      const {data, error} = await request.rpc("scanner_weekly_challenge", {p_claim: claim});
-      if (error) throw error;
-      return data;
+      return readWeeklyChallenge(await verify(userId), claim);
     },
     async scannerEnergy(userId) {
-      const request = await verify(userId);
-      const {data, error} = await request.rpc("get_scanner_energy");
-      if (error) throw error;
-      if (!data || !Number.isInteger(data.energy)) throw Error("Scanner energy unavailable");
-      return data;
+      return readEnergy(await verify(userId));
     },
     async registerDailyScan(userId, barcode, requestId) {
       const request = await verify(userId);

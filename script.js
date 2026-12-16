@@ -87,6 +87,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   let readBossBadge = null;
   let registerAccountScan = null;
   let readScannerEnergy = null;
+  let readScannerPanels = null;
   let scannerWeeklyChallenge = null;
   let verifiedBattleWeeklyProgress = null;
   let scheduleAccountSave = null;
@@ -99,7 +100,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         {accountStorage, seedAccount, replaceAccountSave}, {autosave, openAccountSave}
       ] = await Promise.all([
         import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
-        import("./cloud-save.mjs?v=20261216-scan-results"),
+        import("./cloud-save.mjs?v=20261216-network-refresh"),
         import("./account-session.mjs?v=137.8.37"),
         import("./account-storage.mjs?v=137.8.8"),
         import("./cloud-autosave.mjs?v=138.10.1")
@@ -118,6 +119,10 @@ document.addEventListener("DOMContentLoaded", async () => {
           accountBossRequest = null;
           readBossBadge = null;
           registerAccountScan = null;
+          readScannerEnergy = null;
+          readScannerPanels = null;
+          scannerWeeklyChallenge = null;
+          verifiedBattleWeeklyProgress = null;
           secureWild?.reset();
           accountAutosave?.stop();
           location.replace(accountPage());
@@ -235,6 +240,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       readBossBadge = () => transport.readClubBossBadge(userId);
       registerAccountScan = (barcode, requestId, locallyClaimed) => transport.registerDailyScanResult(userId, barcode, requestId, locallyClaimed);
       readScannerEnergy = () => transport.scannerEnergy(userId);
+      readScannerPanels = includeBattleProgress => transport.scannerPanelReads(userId, includeBattleProgress);
       scannerWeeklyChallenge = (claim) => transport.scannerWeeklyChallenge(userId, claim);
       verifiedBattleWeeklyProgress = () => transport.verifiedBattleWeeklyProgress(userId);
       document.dispatchEvent(new Event("scanborn-scanner-account-ready"));
@@ -7498,32 +7504,42 @@ function selectBattleMode(mode) {
   energyDisplay.style.cssText = "padding:10px 14px;margin:10px 0;border:1px solid currentColor;border-radius:12px;font-weight:600;text-align:center";
   energyDisplay.textContent = "⚡ Scanner Energy: checking…";
   scannerSection.insertBefore(energyDisplay, document.getElementById("scannerActivity"));
-  async function refreshScannerEnergy() {
-    if (!readScannerEnergy) {
+  let scannerEnergyReadId = 0;
+  async function refreshScannerEnergy(read = readScannerEnergy) {
+    const id = ++scannerEnergyReadId, accountRead = readScannerEnergy;
+    if (!accountRead) {
       energyDisplay.textContent = "⚡ Scanner Energy: sign in to sync charges";
       return;
     }
     try {
-      const state = await readScannerEnergy();
+      const state = await read();
+      if (id !== scannerEnergyReadId || accountRead !== readScannerEnergy) return;
       energyDisplay.textContent = state.developer
         ? "⚡ Scanner Energy: unlimited developer scans"
         : "⚡ Scanner Energy: " + state.energy + "/" + state.capacity +
           (state.next_at ? " • +1 in " + Math.max(1,Math.ceil((Date.parse(state.next_at)-Date.now())/60000)) + " min" : " • fully charged");
     } catch {
-      energyDisplay.textContent = "⚡ Scanner Energy: unavailable while offline";
+      if (id === scannerEnergyReadId && accountRead === readScannerEnergy)
+        energyDisplay.textContent = "⚡ Scanner Energy: unavailable while offline";
     }
   }
   const verifiedBattleProgressBox = document.createElement("div");
   verifiedBattleProgressBox.style.cssText = "padding:8px 12px;margin:6px 0;border:1px solid #667;border-radius:10px;text-align:center";
   verifiedBattleProgressBox.textContent = "Battle Energy challenges: verification coming soon";
   scannerSection.insertBefore(verifiedBattleProgressBox,document.getElementById("scannerActivity"));
-  async function refreshVerifiedBattleProgress() {
-    if (!verifiedBattleWeeklyProgress) return;
+  let scannerBattleReadId = 0;
+  async function refreshVerifiedBattleProgress(read = verifiedBattleWeeklyProgress) {
+    const id = ++scannerBattleReadId, accountRead = verifiedBattleWeeklyProgress;
+    if (!accountRead) return;
     try {
-      const result = await verifiedBattleWeeklyProgress();
+      const result = await read();
+      if (id !== scannerBattleReadId || accountRead !== verifiedBattleWeeklyProgress) return;
       verifiedBattleProgressBox.textContent = "Battle Energy challenges (not yet claimable): " +
         "Standard " + result.standard_wins + "/10 • Rival " + result.rival_wins + "/5";
-    } catch { verifiedBattleProgressBox.textContent = "Battle Energy challenges: progress unavailable"; }
+    } catch {
+      if (id === scannerBattleReadId && accountRead === verifiedBattleWeeklyProgress)
+        verifiedBattleProgressBox.textContent = "Battle Energy challenges: progress unavailable";
+    }
   }
   const weeklyChallengeBox = document.createElement("div");
   weeklyChallengeBox.style.cssText = "padding:8px 12px;margin:6px 0;border:1px solid #667;border-radius:10px;text-align:center";
@@ -7536,40 +7552,64 @@ function selectBattleMode(mode) {
   weeklyClaimButton.style.marginLeft = "10px";
   weeklyChallengeBox.append(weeklyChallengeLabel,weeklyClaimButton);
   scannerSection.insertBefore(weeklyChallengeBox,document.getElementById("scannerActivity"));
-  async function refreshWeeklyScannerChallenge() {
-    if (!scannerWeeklyChallenge) {
+  let scannerWeeklyReadId = 0, weeklyClaimInProgress = false, weeklyClaimBlocked = false;
+  async function refreshWeeklyScannerChallenge(read = scannerWeeklyChallenge && (() => scannerWeeklyChallenge(false))) {
+    const id = ++scannerWeeklyReadId, accountRead = scannerWeeklyChallenge;
+    if (!accountRead) {
       weeklyChallengeLabel.textContent = "Weekly challenge: sign in to participate";
       return;
     }
     try {
-      const state = await scannerWeeklyChallenge(false);
+      const state = await read();
+      if (id !== scannerWeeklyReadId || accountRead !== scannerWeeklyChallenge) return;
       weeklyChallengeLabel.textContent = "Weekly challenge: " + Math.min(state.scans,state.target) + "/" + state.target +
         " different daily barcode scans • +3 Energy" + (state.claimed ? " • Claimed" : "");
       weeklyClaimButton.hidden = state.claimed || state.scans < state.target;
-      weeklyClaimButton.disabled = !state.claimed && state.scans >= state.target && state.energy > 47;
-      if (weeklyClaimButton.disabled) weeklyChallengeLabel.textContent += " • Spend energy to claim (47 or fewer)";
+      weeklyClaimBlocked = !state.claimed && state.scans >= state.target && state.energy > 47;
+      weeklyClaimButton.disabled = weeklyClaimBlocked || weeklyClaimInProgress;
+      if (weeklyClaimBlocked) weeklyChallengeLabel.textContent += " • Spend energy to claim (47 or fewer)";
     } catch {
+      if (id !== scannerWeeklyReadId || accountRead !== scannerWeeklyChallenge) return;
       weeklyChallengeLabel.textContent = "Weekly challenge unavailable offline";
       weeklyClaimButton.hidden = true;
     }
   }
   weeklyClaimButton.onclick = async () => {
+    if (weeklyClaimInProgress || weeklyClaimBlocked || !scannerWeeklyChallenge) return;
+    weeklyClaimInProgress = true;
     weeklyClaimButton.disabled = true;
+    ++scannerWeeklyReadId;
+    ++scannerEnergyReadId;
     try {
       const result = await scannerWeeklyChallenge(true);
       if (result.need_space) weeklyChallengeLabel.textContent = "Use some energy first (47 or fewer) to claim all 3 charges.";
-      await refreshScannerEnergy();
-      await refreshWeeklyScannerChallenge();
+      await refreshScannerPanelBatch();
     } catch { weeklyChallengeLabel.textContent = "Could not claim energy. Please try again."; }
-    finally { if (!weeklyClaimButton.hidden && !weeklyClaimButton.disabled) weeklyClaimButton.disabled = false; }
+    finally {
+      weeklyClaimInProgress = false;
+      weeklyClaimButton.disabled = weeklyClaimBlocked;
+    }
   };
-  // These read-only panels are only visible on the scanner. Refresh on entry
-  // and foreground return; keep explicit post-scan and claim refreshes intact.
+  function refreshScannerPanelBatch(includeBattleProgress = false) {
+    const reads = readScannerPanels?.(includeBattleProgress);
+    const energy = refreshScannerEnergy(reads ? () => reads.energy : undefined);
+    const weekly = refreshWeeklyScannerChallenge(reads ? () => reads.weekly : undefined);
+    const battle = includeBattleProgress
+      ? refreshVerifiedBattleProgress(reads ? () => reads.battle : undefined) : null;
+    return Promise.all([energy, weekly, battle]);
+  }
+  // Visible polling/entry can share a still-running refresh. An explicit scan or
+  // claim always starts a fresh read, whose result supersedes older requests.
+  let visibleScannerRefresh = null;
   function refreshVisibleScannerPanels(includeBattleProgress = false){
-    if(document.hidden||currentSection!=="scannerSection")return;
-    void refreshScannerEnergy();
-    void refreshWeeklyScannerChallenge();
-    if(includeBattleProgress)void refreshVerifiedBattleProgress();
+    if(document.hidden||currentSection!=="scannerSection"||weeklyClaimInProgress)return;
+    if (visibleScannerRefresh && Date.now() - visibleScannerRefresh.started < 15000 &&
+      (!includeBattleProgress || visibleScannerRefresh.includesBattle)) return;
+    const refresh = {started: Date.now(), includesBattle: includeBattleProgress};
+    visibleScannerRefresh = refresh;
+    void refreshScannerPanelBatch(includeBattleProgress).finally(() => {
+      if (visibleScannerRefresh === refresh) visibleScannerRefresh = null;
+    });
   }
   setInterval(refreshVisibleScannerPanels,60000);
   document.addEventListener("scanborn-scanner-account-ready",()=>refreshVisibleScannerPanels(true));
@@ -7697,8 +7737,7 @@ function selectBattleMode(mode) {
     // Only an eligible previously owned Scanborn gets repeat training EXP.
     discoverMonster(barcode,result.day);
     if(owned&&awardSeekerXP(5))showSeekerScanXP(5);
-    void refreshScannerEnergy();
-    void refreshWeeklyScannerChallenge();
+    void refreshScannerPanelBatch();
   }
 
   function makeScanner(){

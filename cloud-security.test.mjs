@@ -328,3 +328,70 @@ test("conflicting distinct pending encounters retain both saves instead of disca
  assert.equal(JSON.parse(other.getItem("monsterDiscoveryExpansion")).pendingWildBarcode,"9900000000066");
  assert.equal(JSON.parse(remote().payload.data.monsterDiscoveryExpansion).pendingWildBarcode,"9900000000004");
 });
+
+test("scanner panel batch verifies once for three independent reads, with no persisted authorization", async () => {
+ const calls=[],tokens=[];
+ let sessions=0,users=0;
+ const client={auth:{
+  getSession:async()=>{sessions++;return {data:{session:{access_token:"scanner-token"}}};},
+  getUser:async token=>{users++;assert.equal(token,"scanner-token");return {data:{user:{id:userId,email_confirmed_at:"yes"}}};}
+ }};
+ const transport=cloudTransport(client,token=>{
+  tokens.push(token);
+  return {rpc:async(name,args)=>{
+   calls.push([name,args]);
+   if(name==="get_scanner_energy")return {data:{energy:10,capacity:50}};
+   if(name==="scanner_weekly_challenge")return {data:{scans:2,target:5,claimed:false}};
+   if(name==="verified_battle_weekly_progress")return {data:{standard_wins:1,rival_wins:0}};
+   throw Error("Unexpected RPC "+name);
+  }};
+ });
+ const batch=transport.scannerPanelReads(userId,true);
+ assert.deepEqual(await Promise.all([batch.energy,batch.weekly,batch.battle]),[
+  {energy:10,capacity:50},{scans:2,target:5,claimed:false},{standard_wins:1,rival_wins:0}
+ ]);
+ assert.equal(sessions,1);assert.equal(users,1);assert.deepEqual(tokens,["scanner-token"]);
+ assert.deepEqual(calls,[["get_scanner_energy",undefined],["scanner_weekly_challenge",{p_claim:false}],["verified_battle_weekly_progress",undefined]]);
+ const next=transport.scannerPanelReads(userId);
+ assert.equal(next.battle,null);
+ await Promise.all([next.energy,next.weekly]);
+ assert.equal(sessions,2);assert.equal(users,2);
+ await transport.scannerWeeklyChallenge(userId,true);
+ assert.equal(sessions,3);assert.equal(users,3);
+ assert.deepEqual(calls.at(-1),["scanner_weekly_challenge",{p_claim:true}]);
+});
+
+test("scanner read batch rejects unverified accounts before any RPC and never shares authorization with a later claim", async () => {
+ let user={id:"other",email_confirmed_at:"yes"},bindings=0;
+ const client={auth:{getSession:async()=>({data:{session:{access_token:"scanner-token"}}}),getUser:async()=>({data:{user}})}};
+ const transport=cloudTransport(client,()=>{bindings++;return {rpc:async()=>({data:{energy:9}})};});
+ const denied=transport.scannerPanelReads(userId,true);
+ for(const result of await Promise.allSettled([denied.energy,denied.weekly,denied.battle])){
+  assert.equal(result.status,"rejected");assert.match(result.reason.message,/Verified account required/);
+ }
+ assert.equal(bindings,0);
+ user={id:userId,email_confirmed_at:"yes"};
+ const allowed=transport.scannerPanelReads(userId);
+ await Promise.all([allowed.energy,allowed.weekly]);
+ assert.equal(bindings,1);
+ user={id:userId};
+ await assert.rejects(transport.scannerWeeklyChallenge(userId,true),/Verified account required/);
+ assert.equal(bindings,1);
+});
+
+test("slow or failed scanner panel does not block successful reads in its batch", async () => {
+ let release;
+ const slow=new Promise(resolve=>{release=resolve;});
+ const client={auth:{getSession:async()=>({data:{session:{access_token:"scanner-token"}}}),getUser:async()=>({data:{user:{id:userId,email_confirmed_at:"yes"}}})}};
+ const transport=cloudTransport(client,()=>({rpc:async name=>{
+  if(name==="get_scanner_energy")return {data:{energy:10}};
+  if(name==="verified_battle_weekly_progress")return {error:Error("Unavailable")};
+  await slow;return {data:{scans:1}};
+ }}));
+ const batch=transport.scannerPanelReads(userId,true);
+ const failed=assert.rejects(batch.battle,/Unavailable/);
+ assert.equal((await batch.energy).energy,10);
+ await failed;
+ release();
+ assert.deepEqual(await batch.weekly,{scans:1});
+});
