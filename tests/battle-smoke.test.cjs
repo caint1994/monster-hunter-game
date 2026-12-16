@@ -2587,8 +2587,8 @@ test("V100 sprite frame offsets and strip positions are deterministic",()=>{cons
 test("V120.6 shared upgrade limits, practice persistence and crystal refunds",()=>{
  const p=script.indexOf("function statPracticeRequired("),q=script.indexOf("function startStatChallenge(",p);
  const a=script.indexOf("function trainingAllocation("),b=script.indexOf("function monsterStats(",a);
- const monster={level:90},inventory={stat_attack:2};let fail=false;
- const ctx=vm.createContext({collection:[monster],collectionWritable:true,inventoryWritable:true,statCrystalKeys:["hp","attack","defence","specialAttack","specialDefence","speed"],inventory,inventoryKey:"items",gameStorage:{setItem(){}},saveCollection:()=>!fail,useInventoryItem:id=>{if(!inventory[id])return false;inventory[id]--;return true;},alert(){}});
+ const monster={level:90},inventory={stat_attack:2};let fail=false,busy=false;
+ const ctx=vm.createContext({collection:[monster],monsterBusy:()=>busy,collectionWritable:true,inventoryWritable:true,statCrystalKeys:["hp","attack","defence","specialAttack","specialDefence","speed"],inventory,inventoryKey:"items",gameStorage:{setItem(){}},saveCollection:()=>!fail,useInventoryItem:id=>{if(!inventory[id])return false;inventory[id]--;return true;},alert(){}});
  vm.runInContext(script.slice(a,b)+script.slice(p,q),ctx);
  for(let i=0;i<9;i++)assert.equal(ctx.completeStatPractice(monster,"attack"),true);
  assert.equal(monster.statPractice.attack,9);assert.equal(ctx.trainingAllocation(monster).attack,0);
@@ -2597,6 +2597,8 @@ test("V120.6 shared upgrade limits, practice persistence and crystal refunds",()
  fail=false;assert.equal(ctx.applyStatUpgrade(monster,"attack","stat_attack"),true);assert.equal(inventory.stat_attack,1);
  monster.statTraining={attack:10,hp:10,defence:10};assert.equal(ctx.applyStatUpgrade(monster,"attack","stat_attack"),false);assert.equal(ctx.applyStatUpgrade(monster,"speed"),false);assert.equal(inventory.stat_attack,1);
  monster.statTraining={};monster.level=2;assert.equal(ctx.applyStatUpgrade(monster,"attack","stat_attack"),false);assert.equal(inventory.stat_attack,1);
+ monster.level=90;busy=true;assert.equal(ctx.applyStatUpgrade(monster,"attack","stat_attack"),false);assert.equal(ctx.completeStatPractice(monster,"attack"),false);assert.equal(inventory.stat_attack,1);
+ busy=false;monster.reserved=true;assert.equal(ctx.applyStatUpgrade(monster,"attack","stat_attack"),false);assert.equal(ctx.completeStatPractice(monster,"attack"),false);assert.equal(inventory.stat_attack,1);
  assert.deepEqual([0,3,6,9].map(ctx.statPracticeRequired),[10,15,25,50]);
 });
 

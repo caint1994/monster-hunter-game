@@ -1084,3 +1084,128 @@ test("unrecognised photo gives a no-energy message; leaving during decode cancel
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
+
+test("equipment transfer previews previous holder and replacement; cancel and failed saves preserve ownership",async()=>{
+ const {context,page,errors}=await fixture({width:320});
+ try{
+  await page.evaluate(()=>{
+    const monsters=JSON.parse(localStorage.getItem("monsterCollection"));
+    const data=JSON.parse(localStorage.getItem("monsterDiscoveryExpansion"));
+    data.claims={g1:{kind:"equipment",gear:"fang",tier:0},g2:{kind:"equipment",gear:"armour",tier:1}};
+    data.equipped={[monsters[0].barcode]:"g1",[monsters[1].barcode]:"g2"};
+    localStorage.setItem("monsterDiscoveryExpansion",JSON.stringify(data));
+    localStorage.setItem("monsterInventory",JSON.stringify({crystal:5}));
+  });
+  await page.reload({waitUntil:"domcontentloaded"});await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
+  const codes=await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterCollection")).map(m=>m.barcode));
+  const expansion=()=>page.evaluate(()=>JSON.parse(localStorage.getItem("monsterDiscoveryExpansion")));
+  const before=await expansion();
+  await page.evaluate(()=>showSection("inventorySection"));
+  await page.locator('[data-inventory-category="equipment"]').click();
+  const card=page.locator("#expansionInventory .inventory-card").filter({hasText:"Common Power Fang"});
+  assert.match(await card.locator(".equipment-owner").textContent(),/Fixture-0/);
+  assert.match(await card.locator(".equipment-upgrade-preview").textContent(),/4% → 6%.*3 Rare Crystals.*2 remaining/);
+  const assign=card.getByRole("combobox");
+  await assign.selectOption(codes[1]);
+  assert.match(await card.locator(".equipment-preview").textContent(),/Transfer from Fixture-0 to Fixture-1.*Replaces Guardian Armour.*previous item stays in Inventory/);
+  assert.deepEqual(await expansion(),before);
+  await card.getByRole("button",{name:"Cancel",exact:true}).click();
+  assert.equal(await assign.inputValue(),codes[0]);
+  assert.deepEqual(await expansion(),before);
+  await assign.selectOption(codes[1]);
+  await page.evaluate(()=>{
+    const write=Storage.prototype.setItem;
+    window.__restoreEquip=()=>Storage.prototype.setItem=write;
+    Storage.prototype.setItem=function(key,value){if(key==="monsterDiscoveryExpansion")throw Error("mock blocked expansion");return write.call(this,key,value);};
+  });
+  await card.getByRole("button",{name:"Confirm assignment"}).click();
+  assert.match(await card.locator(".equipment-preview").textContent(),/No assignment was changed/);
+  assert.deepEqual(await expansion(),before);
+  await page.evaluate(()=>window.__restoreEquip());
+  await card.getByRole("button",{name:"Confirm assignment"}).click();
+  const after=await expansion();
+  assert.deepEqual(after.equipped,{[codes[1]]:"g1"});
+  assert.deepEqual(after.claims,before.claims);
+  assert.match(await page.locator("#inventoryStatus").textContent(),/assigned to Fixture-1/);
+  await card.getByRole("combobox").selectOption("");
+  await card.getByRole("button",{name:"Confirm assignment"}).click();
+  assert.deepEqual((await expansion()).equipped,{});
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterInventory")).crystal),5);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test("training centre shows real EXP and mastery progress and previews permanent crystal use before confirmation",async()=>{
+ const {context,page,errors}=await fixture({count:3,width:320});
+ try{
+  await page.evaluate(()=>{
+    const monsters=JSON.parse(localStorage.getItem("monsterCollection"));
+    monsters[0].level=12;monsters[0].xp=10;monsters[0].masteryWins=3;
+    localStorage.setItem("monsterCollection",JSON.stringify(monsters));
+    const items=JSON.parse(localStorage.getItem("monsterInventory"));items.stat_attack=2;
+    localStorage.setItem("monsterInventory",JSON.stringify(items));
+  });
+  await page.reload({waitUntil:"domcontentloaded"});await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
+  await page.evaluate(()=>showSection("trainingSection"));
+  await page.locator(".training-roster").getByRole("button",{name:/Fixture-0/}).click();
+  const panel=page.locator("#trainingCentreContent");
+  assert.match(await panel.locator(".training-progress-summary").textContent(),/10 \/ \d+ EXP toward Level 13.*Mastery: Unranked · 2 victories to Bronze.*38 levels remaining/);
+  const plan=panel.getByRole("button",{name:/Plan next level/});
+  await plan.click();
+  const picker=page.locator("#trainingTarget");await picker.waitFor({state:"visible"});
+  assert.match(await picker.textContent(),/EXP Training Assistant/);
+  await picker.getByRole("button",{name:"Cancel",exact:true}).click();
+  await page.evaluate(()=>showSection("trainingSection"));
+  const row=panel.locator(".stat-training-card").filter({hasText:"Strength"});
+  const before=await saved(page);
+  assert.match(await row.locator(".stat-training-preview").textContent(),/Attack \d+ → \d+ · next allocation \+1%/);
+  const crystal=row.getByRole("button",{name:/USE.*OWNED 2/});
+  page.once("dialog",d=>d.dismiss());await crystal.click();
+  assert.deepEqual(await saved(page),before);
+  page.once("dialog",d=>d.accept());await crystal.click();
+  const state=await page.evaluate(()=>({monster:JSON.parse(localStorage.getItem("monsterCollection"))[0],inventory:JSON.parse(localStorage.getItem("monsterInventory"))}));
+  assert.equal(state.monster.statTraining.attack,1);
+  assert.equal(state.inventory.stat_attack,1);
+  assert.match(await panel.textContent(),/Attack training saved/);
+  assert.match(await row.locator(".stat-training-preview").textContent(),/next allocation \+2%/);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test("expedition Scanborn and its equipped gear cannot be changed from the training or equipment screens",async()=>{
+ const {context,page,errors}=await fixture({count:3});
+ try{
+  const busyCode=await page.evaluate(()=>{
+    const monsters=JSON.parse(localStorage.getItem("monsterCollection"));monsters[0].level=12;
+    localStorage.setItem("monsterCollection",JSON.stringify(monsters));
+    const data=JSON.parse(localStorage.getItem("monsterDiscoveryExpansion"));
+    data.claims={g1:{kind:"equipment",gear:"fang",tier:0},g2:{kind:"equipment",gear:"core",tier:0}};
+    data.equipped={[monsters[0].barcode]:"g1"};
+    data.expedition={route:0,barcode:monsters[0].barcode,baseline:0,specialised:false};
+    localStorage.setItem("monsterDiscoveryExpansion",JSON.stringify(data));
+    localStorage.setItem("monsterInventory",JSON.stringify({crystal:5,stat_attack:2}));
+    return monsters[0].barcode;
+  });
+  await page.reload({waitUntil:"domcontentloaded"});await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
+  const before=await saved(page);
+  await page.evaluate(()=>showSection("inventorySection"));
+  await page.locator('[data-inventory-category="equipment"]').click();
+  const locked=page.locator("#expansionInventory .inventory-card").filter({hasText:"Common Power Fang"});
+  assert.ok(await locked.getByRole("combobox").isDisabled());
+  assert.ok(await locked.getByRole("button",{name:/UPGRADE/}).isDisabled());
+  assert.match(await locked.locator(".equipment-preview").textContent(),/Locked while its holder/);
+  const available=page.locator("#expansionInventory .inventory-card").filter({hasText:"Common Vitality Core"});
+  assert.ok(await available.locator('option[value="'+busyCode+'"]').isDisabled());
+  await page.evaluate(()=>showSection("trainingSection"));
+  await page.locator(".training-roster").getByRole("button",{name:/Fixture-0/}).click();
+  const training=page.locator("#trainingCentreContent");
+  assert.match(await training.textContent(),/Finish the battle or expedition before training/);
+  const row=training.locator(".stat-training-card").filter({hasText:"Strength"});
+  assert.ok(await row.getByRole("button",{name:/Strength/}).isDisabled());
+  assert.ok(await row.getByRole("button",{name:/USE.*OWNED 2/}).isDisabled());
+  assert.deepEqual(await saved(page),before);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
