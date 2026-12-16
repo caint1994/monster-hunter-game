@@ -165,6 +165,7 @@ export function createClient(url,key,options){
    record('rpc',{rpc:name,args});
    const promise=(async()=>{
     if(name==='get_scanner_energy'&&(config.wildScan||config.scannerPanels)){
+     if(localStorage.getItem('__fixture_energy_fail'))return{data:null,error:unavailable()};
      const energy=localStorage.getItem('__fixture_scan_accepted')?9:localStorage.getItem('__fixture_weekly_claimed')?13:10;
      if(config.holdScannerEnergy&&!localStorage.getItem('__fixture_energy_held')){
       localStorage.setItem('__fixture_energy_held','1');
@@ -1341,6 +1342,43 @@ test("interrupted cloud sync can retry from Save & Recovery without modifying gu
   await page.locator("#retryCloudSave").click();
   await page.waitForFunction(()=>document.getElementById("accountSyncStatus").textContent==="Cloud saved");
   assert.equal(await page.evaluate(()=>JSON.parse(JSON.parse(localStorage.getItem("__fixture_remote")).payload.data.monsterCollection)[0].nickname),"Saved on device");
+  await assertNoGuestWrites(page);
+ }finally{await context.close();}
+});
+
+test("Home energy check is explicit, coalesced, and reuses last confirmed scanner balance without background reads",async()=>{
+ const {context,newPage}=await fixtureContext({scannerPanels:true,energyCountdown:true,holdScannerEnergy:true});
+ try{
+  const page=await newPage();await page.goto(origin+"/",{waitUntil:"domcontentloaded"});await waitForAccountGame(page);
+  const button=page.locator("#homeEnergyRefresh"),status=page.locator("#homeEnergyStatus");
+  await button.waitFor({state:"visible"});
+  const countEnergy=async()=>(await calls(page)).filter(c=>c.name==="rpc"&&c.rpc==="get_scanner_energy").length;
+  assert.equal(await countEnergy(),0);
+  await button.click();
+  await page.waitForFunction(()=>typeof window.__fixtureRelease_holdScannerEnergy==="function");
+  assert.equal(await button.isDisabled(),true);
+  await page.evaluate(()=>{document.getElementById("homeEnergyRefresh").click();document.dispatchEvent(new Event("visibilitychange"));});
+  assert.equal(await countEnergy(),1);
+  await page.evaluate(()=>window.__fixtureRelease_holdScannerEnergy());
+  await page.waitForFunction(()=>document.getElementById("homeEnergyStatus").textContent.includes("3/10 at last check"));
+  assert.match(await status.innerText(),/Next charge expected.*Verified/);
+  await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+  assert.equal(await countEnergy(),1);
+  await page.evaluate(()=>showSection("scannerSection"));
+  await page.waitForFunction(()=>document.getElementById("scannerEnergyStatus").textContent.includes("3/10"));
+  assert.equal(await countEnergy(),2);
+  await page.evaluate(()=>showSection("homeSection"));
+  assert.match(await status.innerText(),/3\/10 at last check/);
+  assert.equal(await countEnergy(),2);
+  await page.evaluate(()=>localStorage.setItem("__fixture_energy_fail","1"));
+  await button.click();
+  await page.waitForFunction(()=>document.getElementById("homeEnergyStatus").textContent.includes("Energy check failed"));
+  assert.doesNotMatch(await status.innerText(),/3\/10/,"A failed read must not present the previous balance as current");
+  assert.equal(await countEnergy(),3);
+  await page.evaluate(()=>localStorage.removeItem("__fixture_energy_fail"));
+  await button.click();
+  await page.waitForFunction(()=>document.getElementById("homeEnergyStatus").textContent.includes("3/10 at last check"));
+  assert.equal(await countEnergy(),4);
   await assertNoGuestWrites(page);
  }finally{await context.close();}
 });

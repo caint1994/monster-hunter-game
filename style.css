@@ -2766,3 +2766,11 @@ html:has(.seeker-focus-dialog[open]) {overflow:hidden;overscroll-behavior:none;}
 #hunterClubDetails :is(#clubActivityFilter,#hunterClubMemberSort){min-height:44px;font-size:16px;width:100%}
 #hunterClubRoster{padding-inline-start:1.35rem;text-align:left;overflow-wrap:anywhere}
 #hunterClubRoster li{padding:5px 0}
+
+/* Daily play: display-only energy and separate mission / barcode reset information. */
+.home-energy-check{margin:12px auto 0;width:min(95%,420px);display:grid;gap:8px}
+.home-energy-check p{margin:0;font-size:.9rem;line-height:1.45}
+.home-energy-check button,#homeDailyAction,#homeDailyMissionsButton{min-height:44px}
+.home-energy-check button{width:100%}
+.daily-reset-info{font-size:.9rem;line-height:1.5;color:inherit}
+#homeDailyAction,#homeDailyMissionsButton{width:100%;margin-top:8px}

@@ -871,6 +871,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (changedSection) window.scrollTo?.(0, 0);
     const previousSection=currentSection;
     currentSection = sectionId;
+    if(sectionId==="homeSection"){renderHomeEnergy();renderVisibleDailyPlay();}
     if(changedSection&&sectionId==="collectionSection")restoreCollectionScroll();
     if(sectionId==="scannerSection"){
       refreshVisibleScannerPanels(true);
@@ -2589,11 +2590,42 @@ document.addEventListener("DOMContentLoaded", async () => {
     badge.hidden = false;
     if (empty) empty.hidden = true;
   }
+  let dailyPlayRenderedDay="";
+  function dailyResetSummary(now=new Date()){
+    const local=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1);
+    const utc=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()+1));
+    const minutes=deadline=>{
+      const total=Math.max(0,Math.ceil((deadline-now)/60000));
+      return Math.floor(total/60)+"h "+String(total%60).padStart(2,"0")+"m";
+    };
+    return {local:"Mission reset in "+minutes(local)+" · local midnight",
+      utc:"Barcode reset in "+minutes(utc)+" · 00:00 UTC ("+utc.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})+" local time)"};
+  }
+  function renderDailyResetInfo(){
+    const reset=dailyResetSummary();
+    const home=document.getElementById("homeDailyResetInfo"),scanner=document.getElementById("scannerDailyResetInfo");
+    const value=reset.local+" • "+reset.utc;
+    if(home&&home.textContent!==value)home.textContent=value;
+    if(scanner&&scanner.textContent!==reset.utc)scanner.textContent=reset.utc;
+  }
+  function openDailyMissionClaim(id){
+    window.showSection("missionsSection");
+    if(currentSection!=="missionsSection")return;
+    const card=document.querySelector('#missionsList [data-mission-id="'+id+'"]');
+    if(!card)return;
+    if(card.hidden){missionsViewFilter="all";applyMissionsViewFilter();}
+    card.scrollIntoView?.({block:"center",behavior:"auto"});
+    const button=card.querySelector("button");
+    if(button&&!button.disabled)button.focus?.({preventScroll:true});
+  }
   function renderHomeDailyDashboard(){
     const root=document.getElementById("homeDailyObjectives");
     if(!root)return;
     refreshMissionDay();
-    const sameDay=missionState.day===missionDate();
+    const today=missionDate(),sameDay=missionState.day===today;
+    dailyPlayRenderedDay=today;
+    renderDailyResetInfo();
+    const canClaim=missionsWritable&&economyWritable&&!missionState.seekerPendingRank&&sameDay;
     const tasks=[
       {label:"Discover 5 new barcodes",key:"scans",target:5,reward:40,id:"dailyScan",section:"scannerSection"},
       {label:"Win 3 battles",key:"wins",target:3,reward:50,id:"dailyWin",section:"battleSection"},
@@ -2601,13 +2633,24 @@ document.addEventListener("DOMContentLoaded", async () => {
     ];
     root.replaceChildren();
     const completed=tasks.filter(task=>sameDay&&missionState[task.key]>=task.target);
-    const claimable=tasks.filter(task=>completed.includes(task)&&!missionState.claimed.includes(task.id));
+    const awaiting=tasks.filter(task=>completed.includes(task)&&!missionState.claimed.includes(task.id));
+    const claimable=canClaim?awaiting:[];
     const summary=document.getElementById("homeDailySummary");
     if(summary)summary.textContent=completed.length+"/3 complete"+(claimable.length?" · "+claimable.length+" to claim":"");
     const status=document.getElementById("homeDailyStatus");
-    if(status)status.textContent=missionsWritable
-      ?"Today's missions • daily progress resets at local midnight."
-      :"Mission storage unavailable. Progress and claims may not be saved.";
+    if(status)status.textContent=!missionsWritable||!economyWritable
+      ?"Mission storage unavailable. Check Save & Recovery."
+      :missionState.seekerPendingRank?"Finish the pending Seeker rank reward before claiming missions."
+      :!sameDay?"Daily progress unavailable for this date. Check your device clock."
+      :"Complete objectives and claim rewards before the mission reset.";
+    const streak=document.getElementById("homeDailyStreak");
+    if(streak){
+      const previous=new Date(today+"T12:00:00");previous.setDate(previous.getDate()-1);
+      const yesterday=previous.getFullYear()+"-"+String(previous.getMonth()+1).padStart(2,"0")+"-"+String(previous.getDate()).padStart(2,"0");
+      const active=missionState.streakDay===today||missionState.streakDay===yesterday?missionState.scanStreak||0:0;
+      const scanned=sameDay?Math.min(3,missionState.scans):0;
+      streak.textContent="Scan streak: "+active+" day"+(active===1?"":"s")+" · Today's discoveries: "+scanned+"/3"+(scanned===3?" · goal complete":"");
+    }
     const remaining=[];
     for(const task of tasks){
       const progress=sameDay?Math.max(0,Number(missionState[task.key])||0):0;
@@ -2621,22 +2664,25 @@ document.addEventListener("DOMContentLoaded", async () => {
       bar.max=task.target;bar.value=Math.min(progress,task.target);
       bar.setAttribute("aria-label",task.label+" progress");
       const info=document.createElement("small");
-      info.textContent=claimed?"Reward claimed":done?"Reward ready to claim: "+task.reward+" HC":
+      info.textContent=claimed?"Reward claimed":done?(canClaim?"Reward ready to claim: ":"Reward complete — claim blocked: ")+task.reward+" HC":
         "Reward: "+task.reward+" HC • "+(task.target-progress)+" remaining";
       row.append(label,bar,info);
       root.append(row);
       if(!done)remaining.push({task,progress});
     }
-    const nextTip=document.getElementById("homeDailyNextTip");
-    if(nextTip){
-      if(!missionsWritable)nextTip.textContent="Please check your saved progress before claiming rewards.";
-      else if(claimable.length)nextTip.textContent=claimable.length+" daily reward"+(claimable.length===1?" is":"s are")+" ready. Open Missions to claim.";
-      else if(remaining.length){
-        remaining.sort((a,b)=>(b.progress/b.task.target)-(a.progress/a.task.target));
-        const next=remaining[0];
-        nextTip.textContent="Closest objective: "+next.task.label+" • "+(next.task.target-next.progress)+" more to go.";
-      }else nextTip.textContent="All three daily objectives complete. Come back after the daily reset.";
-    }
+    remaining.sort((a,b)=>(b.progress/b.task.target)-(a.progress/a.task.target)||(a.task.target-a.progress)-(b.task.target-b.progress));
+    const next=remaining[0],nextTip=document.getElementById("homeDailyNextTip"),action=document.getElementById("homeDailyAction");
+    if(action){action.hidden=true;action.onclick=null;}
+    if(!canClaim){
+      if(nextTip)nextTip.textContent="Check the status above before claiming daily rewards.";
+    }else if(claimable.length){
+      if(nextTip)nextTip.textContent=claimable.length+" daily reward"+(claimable.length===1?" is":"s are")+" ready to claim.";
+      if(action){action.hidden=false;action.textContent="View daily reward";action.onclick=()=>openDailyMissionClaim(claimable[0].id);}
+    }else if(next){
+      if(nextTip)nextTip.textContent="Closest objective: "+next.task.label+" • "+(next.task.target-next.progress)+" more to go.";
+      if(action){action.hidden=false;action.textContent=next.task.section==="scannerSection"?"Continue scanning":"Continue battling";action.onclick=()=>window.showSection(next.task.section);}
+    }else if(nextTip)nextTip.textContent="All three daily objectives complete and claimed. Come back after the mission reset.";
+    if(typeof applyRewardNotificationBadges==="function")applyRewardNotificationBadges();
   }
   const homeDailyMissionsButton=typeof document==="undefined"?null:document.getElementById("homeDailyMissionsButton");
   if(homeDailyMissionsButton)homeDailyMissionsButton.onclick=()=>window.showSection("missionsSection");
@@ -2660,6 +2706,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   function renderMissions(message="") {
     refreshMissionDay();
+    dailyPlayRenderedDay=missionDate();
     const root=document.getElementById("missionsList");
     if(!root) return;
     root.replaceChildren();
@@ -6677,7 +6724,7 @@ function selectBattleMode(mode) {
     // The gift notice does not contain an authoritative gift count. Show a dot, never a guessed number.
     const notice=document.getElementById("giftNotice");
     const quests=knownQuestCount??collection.reduce((sum,monster)=>sum+monsterQuestRewardNotificationCount(monster,claimed),0);
-    return {missions:missionsWritable&&economyWritable?lifetime+daily:0,standard,rival,quests,rank:seekerRewardsReady(),expeditions:expeditionRewardNotificationCount(discoveries),gifts:Boolean(notice&&!notice.hidden)};
+    return {missions:missionsWritable&&economyWritable&&!missionState.seekerPendingRank?lifetime+daily:0,standard,rival,quests,rank:seekerRewardsReady(),expeditions:expeditionRewardNotificationCount(discoveries),gifts:Boolean(notice&&!notice.hidden)};
   }
   function markClaimableReward(button,ready,count=1){
     if(!button || !ready || !button.classList || typeof button.append!=="function")return;
@@ -6693,6 +6740,7 @@ function selectBattleMode(mode) {
     counts??=rewardNotificationCounts();
     const targets=[
       ["#homeMissionRewardsButton",counts.missions],
+      ["#homeDailyMissionsButton",counts.missions],
       ["#homeSeekerRewardsButton",counts.rank],
       ["#homeQuestRewardsButton",counts.quests],
       ['[data-section="profileSection"]',counts.rank],
@@ -8276,13 +8324,60 @@ function selectBattleMode(mode) {
   energyDisplay.textContent = "⚡ Scanner Energy: checking…";
   scannerSection.insertBefore(energyDisplay, document.getElementById("scannerEnergyProgress"));
   let scannerEnergyReadId = 0;
-  let scannerEnergySnapshot=null,scannerResetAt=null;
+  let scannerEnergySnapshot=null,scannerResetAt=null,scannerEnergyVerifiedAt=null;
+  let homeEnergyReading=false,homeEnergyFailed=false,scannerEnergyReadPending=false;
+  const homeEnergyRefresh=document.getElementById("homeEnergyRefresh");
+  function renderHomeEnergy(){
+    const status=document.getElementById("homeEnergyStatus");
+    if(!status||!homeEnergyRefresh)return;
+    const state=readScannerEnergy?scannerEnergySnapshot:null;
+    homeEnergyRefresh.hidden=!readScannerEnergy;
+    homeEnergyRefresh.disabled=homeEnergyReading||scannerEnergyReadPending||navigator.onLine===false;
+    let label;
+    if(!readScannerEnergy)label="Guest scanning · Sign in to sync scanner energy.";
+    else if(navigator.onLine===false)label="Scanner energy unavailable offline.";
+    else if(homeEnergyReading||scannerEnergyReadPending)label="Checking scanner energy…";
+    else if(!state)label=homeEnergyFailed?"Energy check failed. Tap Check energy to retry.":"Tap Check energy to view your current charges.";
+    else if(state.developer)label="Unlimited developer scans · verified.";
+    else{
+      const deadline=Date.parse(state.next_at||"");
+      const next=state.energy>=state.capacity?"Full at check":Number.isFinite(deadline)?deadline>Date.now()?"Next charge expected in "+Math.ceil((deadline-Date.now())/60000)+" min":"Charge due · check energy for the latest balance":"Next charge time unavailable";
+      label="Energy: "+state.energy+"/"+state.capacity+" at last check · "+next+
+        " · Verified "+new Date(scannerEnergyVerifiedAt).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
+    }
+    if(status.textContent!==label)status.textContent=label;
+  }
+  if(homeEnergyRefresh)homeEnergyRefresh.onclick=async()=>{
+    if(homeEnergyReading||scannerEnergyReadPending||!readScannerEnergy||navigator.onLine===false)return;
+    homeEnergyReading=true;renderHomeEnergy();
+    try{await refreshScannerEnergy();}finally{homeEnergyReading=false;renderHomeEnergy();}
+  };
+  let dailyPlayClockMinute=-1,dailyPlayClockSection="";
+  function renderVisibleDailyPlay(){
+    if(document.hidden)return;
+    const section=currentSection;
+    if(section==="homeSection"||section==="missionsSection"){
+      if(dailyPlayRenderedDay&&dailyPlayRenderedDay!==missionDate()){
+        if(section==="homeSection"){renderHomeDailyDashboard();renderHomeRewardCentre();}
+        else renderMissions("Daily mission reset checked. Review current objectives.");
+      }
+    }
+    if(section==="homeSection"||section==="scannerSection"){
+      const minute=Math.floor(Date.now()/60000);
+      if(minute!==dailyPlayClockMinute||section!==dailyPlayClockSection){
+        dailyPlayClockMinute=minute;dailyPlayClockSection=section;
+        renderDailyResetInfo();
+        if(section==="homeSection")renderHomeEnergy();
+      }
+    }
+  }
   function countdownText(milliseconds){
     const seconds=Math.max(0,Math.ceil(milliseconds/1000));
     const h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),sec=seconds%60;
     return (h?h+"h ":"")+m+"m "+String(sec).padStart(2,"0")+"s";
   }
   function renderScannerCountdowns(){
+    renderVisibleDailyPlay();
     if(document.hidden||currentSection!=="scannerSection"||scannerSection.classList.contains("scanner-fullscreen"))return;
     const state=scannerEnergySnapshot;
     if(state){
@@ -8307,22 +8402,25 @@ function selectBattleMode(mode) {
   async function refreshScannerEnergy(read = readScannerEnergy) {
     const id = ++scannerEnergyReadId, accountRead = readScannerEnergy;
     if (!accountRead) {
-      scannerEnergySnapshot=null;
+      scannerEnergySnapshot=null;scannerEnergyVerifiedAt=null;homeEnergyFailed=false;scannerEnergyReadPending=false;
       document.getElementById("scannerEnergyProgress").hidden=true;
       energyDisplay.textContent = "⚡ Scanner Energy: sign in to sync charges";
-      return;
+      renderHomeEnergy();return;
     }
+    scannerEnergyReadPending=true;homeEnergyFailed=false;renderHomeEnergy();
     try {
       const state = await read();
       if (id !== scannerEnergyReadId || accountRead !== readScannerEnergy) return;
-      scannerEnergySnapshot=state;
+      scannerEnergySnapshot=state;scannerEnergyVerifiedAt=Date.now();
       renderScannerCountdowns();
     } catch {
       if (id === scannerEnergyReadId && accountRead === readScannerEnergy){
-        scannerEnergySnapshot=null;
+        scannerEnergySnapshot=null;scannerEnergyVerifiedAt=null;homeEnergyFailed=true;
         document.getElementById("scannerEnergyProgress").hidden=true;
         energyDisplay.textContent = "⚡ Scanner Energy: unavailable while offline";
       }
+    }finally{
+      if(id===scannerEnergyReadId&&accountRead===readScannerEnergy){scannerEnergyReadPending=false;renderHomeEnergy();}
     }
   }
   const verifiedBattleProgressBox = document.createElement("div");
@@ -8382,7 +8480,8 @@ function selectBattleMode(mode) {
     weeklyClaimButton.disabled = true;
     ++scannerWeeklyReadId;
     ++scannerEnergyReadId;
-    scannerEnergySnapshot=null;
+    scannerEnergySnapshot=null;scannerEnergyVerifiedAt=null;scannerEnergyReadPending=false;
+    renderHomeEnergy();
     energyDisplay.textContent="⚡ Scanner Energy: checking…";
     document.getElementById("scannerEnergyProgress").hidden=true;
     try {
@@ -8417,8 +8516,13 @@ function selectBattleMode(mode) {
     });
   }
   setInterval(refreshVisibleScannerPanels,60000);
-  document.addEventListener("scanborn-scanner-account-ready",()=>refreshVisibleScannerPanels(true));
-  document.addEventListener("visibilitychange",()=>refreshVisibleScannerPanels(true));
+  document.addEventListener("scanborn-scanner-account-ready",()=>{refreshVisibleScannerPanels(true);renderHomeEnergy();});
+  document.addEventListener("visibilitychange",()=>{
+    refreshVisibleScannerPanels(true);
+    if(!document.hidden){dailyPlayClockMinute=-1;renderVisibleDailyPlay();if(currentSection==="homeSection")renderHomeEnergy();}
+  });
+  window.addEventListener("online",renderHomeEnergy);
+  window.addEventListener("offline",renderHomeEnergy);
   const dailyScanKey = "monsterHunterDailyScans";
   const pendingAccountScans = new Map();
 
