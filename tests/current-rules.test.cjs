@@ -849,6 +849,7 @@ test("Phase 10C loadout editor previews, saves, restores and dispatches offline 
   getRole:m=>engine.profile(m).role,monsterStats:m=>m.stats,geneBonus:()=>0,offlineBalancedPower:()=>75,speciesMove:(_m,energy)=>energy?"Energy":"Physical",
   moveElement:(m,energy)=>engine.profile(m).types[energy?1:0]||engine.profile(m).types[0],battleTypeNames:types,battleTypeSymbols:types,
   moveConditions:{fire:"burn"},conditionRules:{burn:[.2]},combatCondition:()=>null,
+  elementMultiplier:(a,d,energy)=>{assert.equal(a,m);assert.equal(d,other);return energy?.5:2;},
   gearFor:(mon,kind)=>{const item=c.expansion.claims[c.expansion.equipped[mon.barcode]];return item?.gear===kind?c.gearBonus(kind,item.tier)/100:0;},
   attackButton:buttons[0],surgeButton:buttons[1],elementalButton:buttons[2],breakerButton:buttons[3],currentBattle:null,active:true,useCoreMove:key=>used.push(key)});
  vm.runInContext(source.slice(source.indexOf("const gearBonuses="),source.indexOf("let expansion=",source.indexOf("const gearBonuses=")))+
@@ -883,9 +884,10 @@ test("Phase 10C loadout editor previews, saves, restores and dispatches offline 
  const renderEnd=source.indexOf("  defendButton.disabled = !active;",render);
  assert.ok(dispatch>=0&&dispatchEnd>dispatch&&render>=0&&renderEnd>render);
  vm.runInContext(source.slice(dispatch,dispatchEnd),c);
- c.currentBattle={player:m,playerSignal:100};vm.runInContext("{"+source.slice(render,renderEnd)+"}",c);
+ c.currentBattle={player:m,enemy:other,playerSignal:100};vm.runInContext("{"+source.slice(render,renderEnd)+"}",c);
  for(const [i,key] of preset.entries()){
   assert.ok(buttons[i].textContent.includes(c.moveTitle(m,key).toUpperCase()));assert.ok(buttons[i].textContent.includes(c.moveSignal(c.moveDefinition(m,key))));
+  assert.match(buttons[i].textContent,c.moveDefinition(m,key).pierce?/Guard pierce/:c.moveDefinition(m,key).energy?/Resisted ×0.5/:/Advantage ×2/);
   assert.equal(buttons[i].disabled,false);buttons[i].click();
  }
  assert.deepEqual(used,preset);
