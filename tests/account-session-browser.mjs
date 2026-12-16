@@ -1234,3 +1234,63 @@ test("slow scanner entry reads are coalesced; a fresh weekly claim wins over a s
     await assertNoGuestWrites(page);
   }finally{await context.close();}
 });
+
+test("account startup uses one cloud module URL and one account-storage module URL",async()=>{
+  const {context,newPage}=await fixtureContext();
+  try{
+    const page=await newPage(),requests=[];
+    page.on("request",r=>requests.push(r.url()));
+    await page.goto(origin+"/?account=1",{waitUntil:"domcontentloaded"});
+    await waitForAccountGame(page);
+    await page.waitForFunction(()=>document.querySelector("#homeSection").style.display==="block");
+    for(const name of ["cloud-save.mjs","account-storage.mjs"]){
+      const matches=requests.filter(url=>new URL(url).pathname==="/"+name);
+      assert.equal(matches.length,1,name+" must be shared by the game, Arena and save dependencies");
+    }
+    assert.equal(requests.filter(url=>url.includes("html5-qrcode@")).length,0,"Decoder is not downloaded for account Home");
+    await assertNoGuestWrites(page);
+  }finally{await context.close();}
+});
+
+test("scanner decoder loads only on entry, retries after failure, and never starts a camera after leaving during download",async()=>{
+  const {context,newPage}=await fixtureContext();
+  let requests=0,release;
+  const gate=new Promise(resolve=>{release=resolve;});
+  await context.route("**/html5-qrcode@*/html5-qrcode.min.js",async route=>{
+    requests++;
+    if(requests===1)return route.abort();
+    await gate;
+    return route.fulfill({status:200,contentType:"text/javascript",body:
+      "window.Html5QrcodeSupportedFormats={EAN_13:0};window.Html5Qrcode=class{getState(){return 1;}clear(){}async stop(){window.__fixtureCameraStopped=true;}async start(camera,config,onScan){window.__fixtureCameraStarts=(window.__fixtureCameraStarts||0)+1;window.__fixtureCameraStopped=false;window.__fixtureScan=onScan;}};"});
+  });
+  try{
+    const page=await newPage();
+    await page.goto(origin+"/?account=1",{waitUntil:"domcontentloaded"});
+    await waitForAccountGame(page);
+    await page.waitForFunction(()=>document.querySelector("#homeSection").style.display==="block");
+    assert.equal(requests,0);
+    const failure=page.waitForEvent("requestfailed",{predicate:req=>req.url().includes("html5-qrcode@")});
+    await page.evaluate(()=>showSection("scannerSection"));
+    await failure;
+    // Wait for the script's onerror handler to remove the failed element.
+    await page.waitForFunction(()=>![...document.scripts].some(s=>s.src.includes("html5-qrcode@")));
+    assert.equal(requests,1);
+    const second=page.waitForRequest(req=>req.url().includes("html5-qrcode@"));
+    await page.locator("#startButton").click();
+    await second;
+    assert.equal(requests,2);
+    await page.evaluate(()=>showSection("homeSection"));
+    assert.equal(await page.locator("#homeSection").isVisible(),true);
+    assert.equal(await page.evaluate(()=>window.__fixtureCameraStarts||0),0);
+    release();
+    await page.waitForFunction(()=>typeof Html5Qrcode!=="undefined");
+    await page.evaluate(()=>showSection("scannerSection"));
+    await page.waitForFunction(()=>!document.querySelector("#startButton").disabled);
+    await page.locator("#startButton").click();
+    await page.waitForFunction(()=>window.__fixtureCameraStarts===1);
+    assert.equal(requests,2,"First successful decoder load is reused");
+    await page.evaluate(()=>showSection("homeSection"));
+    await page.waitForFunction(()=>window.__fixtureCameraStopped===true);
+    await assertNoGuestWrites(page);
+  }finally{release();await context.close();}
+});

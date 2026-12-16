@@ -46,3 +46,10 @@ The `dual_arena` migration bootstraps a fresh Arena installation or upgrades exi
 The server derives combat stats from the caller's saved monster and supported game rules, ignoring combat values supplied in RPC arguments. **Cloud progression is still client-originated:** validating its bounds and freezing it for a battle does not prove that a legal level, genetic trait or equipment item was earned. Unlimited is therefore suitable for the current prototype; prize-bearing competition would need server-authoritative progression records.
 
 See [isolated Arena tests](tests/arena/README.md) for the PostgreSQL, browser and game-stat parity checks. The tests use synthetic accounts and local databases.
+
+
+## Mobile performance benchmark
+
+Install the pinned isolated browser dependencies once with `npm ci --prefix tests/gifting`. Run `node tests/mobile-performance-benchmark.mjs` for three cold synthetic guest sessions with a 300-monster BornDex, a 390×844 mobile viewport, 3× device pixel ratio and 4× Chromium CPU throttle. Add `--slow-network` for simulated 100 ms latency and 1.6 Mbps downloads, or pass another checked-out game directory to compare a previous release.
+
+The output reports startup to Home avatar readiness, initial scanner SDK requests, collection entry and sort JavaScript duration, reused card count, duplicate collection writes and browser errors. The external decoder is mocked, and all fixtures are synthetic; this is not a Safari/iPhone or live Supabase timing measurement. Browser regressions assert request counts, card reuse, camera cancellation and data integrity instead of brittle absolute timing thresholds.

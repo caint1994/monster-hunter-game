@@ -1048,6 +1048,7 @@ test("duplicate scan includes existing relic bonuses without over-reporting",asy
 
 test("camera and photo scans share the daily limit across normalized barcode formats", async () => {
   const app = createGame("[]");
+  app.browserWindow.showSection("scannerSection");
   await scanPhotoFixture(app, "036000291452", "UPC_A");
   assert.equal(app.el("barcodeNumber").textContent, "0036000291452");
   await scanFixture(app, "0036000291452");
