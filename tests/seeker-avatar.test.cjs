@@ -148,12 +148,17 @@ test("V4-only creator migrates existing users, preserves wardrobe choices and re
   assert.equal(byText(home,"2 rank rewards ready").className,"seeker-home-rewards");
   assert.equal(all(home).find(x=>x.tag==="progress").value,50);
   byText(home,"View Seeker profile").onclick();assert.equal(navigation,"profileSection");
+  const homeAvatar=all(home).find(x=>x.className.includes("seeker-raster-avatar"));
   rewards=0;sandbox.renderHunterIdentity(home,"homeHunterIdentity");
+  assert.equal(all(home).find(x=>x.className.includes("seeker-raster-avatar")),homeAvatar,"Rank refresh reuses the identity avatar");
   assert.equal(byText(home,"2 rank rewards ready"),undefined);
   assert.equal(all(home).filter(x=>x.className.includes("seeker-raster-avatar")).length,1);
   for(const [el,id] of [[home,"homeHunterIdentity"],[battle,"battleHunterIdentity"],[result,"resultHunterIdentity"]]){
     sandbox.renderHunterIdentity(el,id);
-    assert.ok(all(el).some(x=>x.className.includes("seeker-raster-avatar")));
+    const avatar=all(el).find(x=>x.className.includes("seeker-raster-avatar"));
+    assert.ok(avatar);
+    sandbox.renderHunterIdentity(el,id);
+    assert.equal(all(el).find(x=>x.className.includes("seeker-raster-avatar")),avatar,"Repeated identity refresh keeps the existing avatar");
   }
   assert.deepEqual(sandbox.expansion.profile.appearance,original.appearance);
   // A user who previously turned V4 off still sees their last V4 choices immediately.

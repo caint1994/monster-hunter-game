@@ -2166,9 +2166,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     card.hidden=false;
     const avatarApi=typeof window==="object"?window.ScanbornSeekerAvatar:null;
-    // Identity tiles are rebuilt from the committed profile. The interactive
-    // editor still reuses its canvas, but hidden tiles must never retain an old frame.
-    const avatar=createSeekerAvatar(avatarApi?.fromProfile(profile));
+    // Keep the same avatar backing store through rank, reward and name refreshes.
+    // Always pass committed V4 choices so hidden identity tiles stay up to date.
+    const choices=avatarApi?.fromProfile(profile);
+    let avatar=card.querySelector(".seeker-raster-avatar");
+    if(!avatar||!avatarApi?.updateAvatar(avatar,choices))avatar=createSeekerAvatar(choices);
     const name=document.createElement("strong");name.textContent=profile.name||"Seeker";
     const points=hunterPoints(),progress=hunterRank(points);
     const title=rivalCleared()>=400?"Rival Champion":standardCleared()>=400?"Arena Champion":rivalCleared()>=350?"Rival Elite":standardCleared()>=350?"Arena Elite":progress.title;
