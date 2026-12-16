@@ -769,3 +769,105 @@ test("Training Centre searches the owned roster and opens an explicit EXP previe
   assert.deepEqual(await saved(page),initial);assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
+
+test("expedition preview, Home progress, and completed reward remain tied to saved unique discoveries",async()=>{
+ const {context,page,errors}=await fixture({count:10,width:320});
+ try{
+  await page.evaluate(()=>window.showSection("adventureSection"));
+  await page.locator("#adventureExpeditionsButton").click();
+  const route=page.locator("#expeditionPanel article").filter({has:page.getByText("Coastal Search",{exact:true})});
+  const chooser=route.getByLabel("Choose a Scanborn for Coastal Search");
+  await chooser.selectOption({label:await chooser.locator("option").filter({hasText:"Fixture-1"}).textContent()});
+  assert.match(await route.locator(".expedition-preview").textContent(),/Requires 4 new discoveries.*Specialisation saves 1/);
+  await route.getByRole("button",{name:"START EXPEDITION"}).click();
+  const active=page.locator(".adventure-active-route");
+  assert.match(await active.textContent(),/0\/4 discoveries · 4 more needed/);
+  assert.ok(await active.getByRole("button",{name:"CLAIM EXPEDITION REWARD"}).isDisabled());
+  await page.locator('#mainGameNav [data-section="homeSection"]').click();
+  await page.locator("#homeExpeditionTracker").waitFor({state:"visible"});
+  assert.match(await page.locator("#homeExpeditionProgressText").textContent(),/0\/4 discoveries · 4 to go/);
+  // Simulate restoring a valid collection containing four additional unique discoveries.
+  await page.evaluate(()=>{
+    const owned=JSON.parse(localStorage.getItem("monsterCollection"));
+    for(let i=10;i<14;i++){
+      const body="98"+String(i).padStart(10,"0");
+      const check=(10-[...body].reduce((sum,d,j)=>sum+Number(d)*(j%2?3:1),0)%10)%10;
+      owned.push({...owned[0],barcode:body+check,nickname:"New-"+i});
+    }
+    localStorage.setItem("monsterCollection",JSON.stringify(owned));
+  });
+  await page.reload({waitUntil:"domcontentloaded"});
+  await page.locator("#homeExpeditionTracker").waitFor({state:"visible"});
+  assert.match(await page.locator("#homeExpeditionProgressText").textContent(),/4\/4 discoveries · Reward ready/);
+  const before=JSON.parse((await saved(page)).inventory);
+  await page.locator("#homeExpeditionOpen").click();
+  await active.getByRole("button",{name:"CLAIM EXPEDITION REWARD"}).click();
+  await page.locator(".expedition-notice").filter({hasText:"Coastal Search completed"}).waitFor({state:"visible"});
+  const after=JSON.parse((await saved(page)).inventory);
+  assert.equal(after.potion,(before.potion||0)+2);
+  const expansion=await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterDiscoveryExpansion")));
+  assert.equal(expansion.expedition,null);assert.equal(expansion.expeditionHistory.total,1);
+  assert.equal(await page.locator(".adventure-active-route").count(),0);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+test("club activity filtering and member order use only the last server snapshot and display stale status after failure",async()=>{
+ const {context,page,errors}=await fixture({width:320});
+ try{
+  const initial=await saved(page);
+  await page.evaluate(async()=>{
+    const {createHunterClubs}=await import("/hunter-clubs.mjs");
+    window.showSection("hunterClubsSection");
+    document.getElementById("hunterClubPanel").hidden=false;
+    document.getElementById("hunterClubSignIn").hidden=true;
+    const find=id=>document.getElementById(id);
+    const state=window.__clubFixture={reads:0,fail:false};
+    const now=new Date();
+    const club={name:"Test Scouts",inviteCode:"TEST123",count:9,goal:20,endsAt:new Date(now.getTime()+90000000).toISOString(),
+      members:[{name:"Leader",leader:true,you:true,count:2},{name:"Scout",leader:false,you:false,count:7}],
+      activity:[{kind:"member_joined",actor:"Scout",occurredAt:now.toISOString()},{kind:"scan_goal_completed",actor:null,occurredAt:now.toISOString()},{kind:"boss_defeated",actor:null,occurredAt:now.toISOString()}]};
+    state.api=createHunterClubs({find,request:async(action)=>{if(action!=="read")throw Error("Unexpected mutation");state.reads++;if(state.fail)throw Error("Mock network failure");return club;},copy:async()=>{},pageUrl:location.href,confirmLeave:()=>false,defaultName:()=>"Test Seeker",onMembership:()=>{},onJoin:()=>{}});
+    await state.api.refresh();
+  });
+  assert.match(await page.locator("#hunterClubRemaining").textContent(),/11 distinct discoveries remaining/);
+  assert.match(await page.locator("#hunterClubPersonal").textContent(),/Your contributions: 2 · 2 current club members/);
+  await page.locator("#clubActivityFilter").selectOption("boss_defeated");
+  assert.equal(await page.locator("#clubActivityList li").count(),1);
+  assert.match(await page.locator("#clubActivityList").textContent(),/Abyssalord/);
+  await page.locator("#hunterClubMemberSort").selectOption("discoveries");
+  assert.match(await page.locator("#hunterClubRoster li").first().textContent(),/Scout/);
+  assert.equal(await page.evaluate(()=>window.__clubFixture.reads),1);
+  await page.evaluate(()=>{window.__clubFixture.fail=true;});
+  await page.locator("#hunterClubRefresh").click();
+  assert.match(await page.locator("#hunterClubStatus").textContent(),/Showing last verified club details/);
+  assert.match(await page.locator("#hunterClubSnapshot").textContent(),/May be out of date/);
+  assert.equal(await page.locator("#hunterClubDetails").isVisible(),true);
+  assert.equal(await page.evaluate(()=>window.__clubFixture.reads),2);
+  assert.deepEqual(await saved(page),initial);assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+test("community hunt reports remaining discoveries, verified reset information and a recoverable refresh failure",async()=>{
+ const {context,page,errors}=await fixture({width:320});
+ try{
+  const initial=await saved(page);
+  await page.evaluate(async()=>{
+    const {createCommunityHunt}=await import("/community-hunt.mjs");
+    document.getElementById("homeSection").style.display="none";
+    document.getElementById("communityHuntSection").style.display="block";
+    const state=window.__huntFixture={reads:0,fail:false};
+    const now=Date.now();
+    state.api=createCommunityHunt({find:id=>document.getElementById(id),read:async()=>{state.reads++;if(state.fail)throw Error("Mock network failure");return{type:"fire",count:12,goal:25,personalCount:3,endsAt:new Date(now+7200000).toISOString(),badges:[]};},contribute:async()=>{throw Error("Unexpected mutation");},share:{},huntLink:location.href});
+    await state.api.refresh();
+  });
+  assert.match(await page.locator("#communityHuntRemaining").textContent(),/13 more distinct Fire discoveries needed/);
+  assert.match(await page.locator("#communityHuntPersonal").textContent(),/3/);
+  assert.match(await page.locator("#communityHuntSnapshot").textContent(),/Last verified:.*hours until reset at verification/);
+  assert.equal(await page.evaluate(()=>window.__huntFixture.reads),1);
+  await page.evaluate(()=>{window.__huntFixture.fail=true;});
+  await page.locator("#communityHuntRefresh").click();
+  assert.match(await page.locator("#communityHuntStatus").textContent(),/unavailable/);
+  assert.equal(await page.locator("#communityHuntDetails").isVisible(),false);
+  assert.equal(await page.locator("#communityHuntRefresh").isEnabled(),true);
+  assert.deepEqual(await saved(page),initial);assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});

@@ -2938,6 +2938,7 @@ test("V133.1 expedition routes preserve legacy indices and enforce eligibility a
  const ctx=vm.createContext({document:{createElement:make,getElementById:()=>panel},expansion:{},collection:[m,low],selectedSquad:[],uniqueDiscoveryCount:()=>count,inventory:{potion:0,battery:0,training:0,crystal:0},itemCatalog:Object.fromEntries(["potion","battery","training","crystal"].map(k=>[k,{name:k,emoji:""}])),inventoryWritable:true,expansionWritable:true,gameStorage:{setItem(){}},inventoryKey:"inventory",rewardCelebration:()=>{},alert:()=>{}});
  ctx.saveExpansion=n=>{ctx.expansion=n;return true};
  ctx.activeMonsters = () => ctx.collection.filter(monster => !monster.reserved);
+ ctx.getBattleType=()=> "water";
  vm.runInContext(script.slice(p,q),ctx);
  assert.equal(vm.runInContext("expeditionRoutes.length",ctx),7);
  assert.equal(vm.runInContext("expeditionRoutes[3].name",ctx),"Storm Expedition");
@@ -2951,7 +2952,15 @@ test("V133.1 expedition routes preserve legacy indices and enforce eligibility a
  assert.equal(activeCard().children[0].textContent,"Mythical Frontier");
  const claim=activeCard().children[4];
  assert.equal(claim.disabled,true);claim.onclick();assert.equal(ctx.inventory.crystal,0);
- count=575;ctx.renderExpeditions();
+ count=575;ctx.inventory.crystal=9998;ctx.renderExpeditions();
+ assert.equal(activeCard().children[4].disabled,true);
+ assert.match(activeCard().children[3].textContent,/Inventory full/);
+ ctx.inventory.crystal=0;ctx.renderExpeditions();
+ const save=ctx.saveExpansion;ctx.saveExpansion=()=>false;
+ activeCard().children[4].onclick();
+ assert.equal(ctx.inventory.crystal,0,"A failed expedition save rolls back its loot");
+ assert.ok(ctx.expeditionActive());
+ ctx.saveExpansion=save;ctx.renderExpeditions();
  const ready=activeCard().children[4];assert.equal(ready.disabled,false);
  ready.onclick();ready.onclick();assert.equal(ctx.inventory.crystal,5);assert.equal(ctx.expeditionActive(),null);
 });

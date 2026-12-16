@@ -10,7 +10,7 @@
   <meta property="og:description" content="Scan everyday barcodes, discover creatures and battle in your browser.">
   <meta property="og:image" content="https://caint1994.github.io/monster-hunter-game/assets/beta/cover.jpg">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="style.css?v=20261216-team">
+  <link rel="stylesheet" href="style.css?v=20261216-community">
   <style>
 #inventorySupplyFilters[hidden]{display:none!important}#inventorySupplyFilters button{min-height:44px;flex:1 1 auto}#inventorySupplyFilters button[aria-pressed="true"]{outline:2px solid #22c55e;outline-offset:1px}
 
@@ -181,6 +181,12 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <summary>🎯 Long-term objectives <span id="homeObjectiveSummary">View goals</span></summary>
     <div id="homeObjectiveList" class="home-objective-list"></div>
   </details>
+  <section id="homeExpeditionTracker" class="inventory-card expedition-tracker" aria-labelledby="homeExpeditionTitle" hidden>
+    <h3 id="homeExpeditionTitle">Active expedition</h3>
+    <progress id="homeExpeditionProgress" aria-label="Active expedition discoveries"></progress>
+    <p id="homeExpeditionProgressText" role="status"></p>
+    <button id="homeExpeditionOpen" type="button">View expedition</button>
+  </section>
   <details id="homeRewardCentre" class="inventory-card" aria-labelledby="homeRewardsHeading">
     <summary id="homeRewardsHeading">🎁 Reward Centre <span id="homeRewardsSummary">View rewards</span></summary>
     <p id="homeRewardsStatus" role="status">Check your earned rewards and gifts.</p>
@@ -206,6 +212,8 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <button type="button" onclick="showSection('adventureSection')">🗺️ Adventure</button>
     <button type="button" onclick="showSection('settingsSection')">⚙️ Settings</button>
     <button type="button" onclick="showSection('helpSection')">❔ Help &amp; tips</button>
+    <button type="button" data-section="hunterClubsSection" onclick="showSection('hunterClubsSection')">Seeker Clubs</button>
+    <button type="button" data-section="communityHuntSection" onclick="showSection('communityHuntSection')">Community Hunt</button>
   </nav>
   <section class="inventory-card" aria-labelledby="betaMenuHeading">
     <h3 id="betaMenuHeading">Browser beta</h3>
@@ -233,13 +241,6 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
         <button type="button" data-section="researchSection" onclick="showSection('researchSection')">Genesis Lab</button>
       </div>
     </section>
-    <section aria-labelledby="menuCommunity">
-      <h3 id="menuCommunity">Community</h3>
-      <div class="main-navigation secondary-navigation">
-        <button type="button" data-section="hunterClubsSection" onclick="showSection('hunterClubsSection')">Seeker Clubs</button>
-        <button type="button" data-section="communityHuntSection" onclick="showSection('communityHuntSection')">Community Hunt</button>
-      </div>
-    </section>
     <section aria-labelledby="menuHunter">
       <h3 id="menuHunter">Seeker</h3>
       <div class="main-navigation secondary-navigation">
@@ -252,6 +253,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 
 <section id="hunterClubsSection" class="scanner-panel" style="display:none" aria-labelledby="hunterClubsHeading">
   <h2 id="hunterClubsHeading">Seeker Clubs</h2>
+  <button type="button" class="secondary community-link" onclick="showSection('communityHuntSection')">Open Weekly Community Hunt</button>
   <p id="hunterClubSignIn" hidden><a href="account.html?clubs=1">Sign in to create or join a club</a></p>
   <div id="hunterClubPanel" class="inventory-card" hidden>
     <p id="hunterClubStatus" role="status"></p>
@@ -287,15 +289,25 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
       <input id="hunterClubShareLink" type="url" aria-label="Club invite link" readonly hidden>
       <section class="inventory-card" aria-labelledby="clubActivityHeading">
         <h3 id="clubActivityHeading">Club Activity</h3>
+        <label for="clubActivityFilter">Recent activity
+          <select id="clubActivityFilter"><option value="all">All events</option><option value="member_joined">Member joins</option><option value="scan_goal_completed">Weekly goals</option><option value="boss_defeated">Boss victories</option></select>
+        </label>
+        <p id="clubActivityCount" role="status"></p>
         <p id="clubActivityEmpty">No club activity yet.</p>
         <ul id="clubActivityList" hidden></ul>
       </section>
       <h3>Weekly club goal</h3>
       <p id="hunterClubGoalText"></p>
       <progress id="hunterClubProgress" aria-label="Weekly club discovery progress"></progress>
+      <p id="hunterClubRemaining"></p>
+      <p id="hunterClubPersonal"></p>
       <p id="hunterClubEnd"></p>
+      <p id="hunterClubSnapshot" class="community-snapshot"></p>
       <button type="button" onclick="showSection('scannerSection')">Scan for your club</button>
       <h3>Members</h3>
+      <label for="hunterClubMemberSort">Member order
+        <select id="hunterClubMemberSort"><option value="member">Member order</option><option value="discoveries">Most discoveries first</option></select>
+      </label>
       <ul id="hunterClubRoster"></ul>
       <section id="clubBossArena" class="inventory-card" aria-labelledby="clubBossHeading" hidden>
         <h3 id="clubBossHeading">Co-op Boss Hunt</h3>
@@ -333,12 +345,15 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 </section>
 <section id="communityHuntSection" class="scanner-panel" style="display:none" aria-labelledby="communityHuntHeading">
   <h2 id="communityHuntHeading">Weekly Community Hunt</h2>
+  <button type="button" class="secondary community-link" onclick="showSection('hunterClubsSection')">Open Seeker Clubs</button>
   <section class="inventory-card">
     <h3 id="communityHuntType">This week’s hunt</h3>
     <p id="communityHuntStatus" role="status">Loading community progress…</p>
     <div id="communityHuntDetails" hidden>
       <progress id="communityHuntProgress" aria-label="Shared discoveries towards the weekly goal"></progress>
+      <p id="communityHuntRemaining"></p>
       <p id="communityHuntDeadline"></p>
+      <p id="communityHuntSnapshot" class="community-snapshot"></p>
       <p id="communityHuntPersonal"></p>
       <p>Each barcode counts once across the community. Contributors earn a profile badge when the goal is reached.</p>
       <button id="communityHuntScan" type="button" hidden onclick="showSection('scannerSection')">Scan for the hunt</button>
@@ -985,7 +1000,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="artwork-portraits.js?v=20261216-retina1-gears1"></script>
 <script src="artwork-loading.js?v=20261216-retina1-virofang1"></script>
 <script src="seeker-avatar.js?v=20261216-seeker-v4-memory"></script>
-<script src="script.js?v=20261216-team"></script>
+<script src="script.js?v=20261216-community"></script>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
 <p>Two free Arena modes, each with its own ranking. Keep this lobby open while searching or battling.</p>
