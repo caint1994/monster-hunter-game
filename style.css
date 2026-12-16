@@ -2451,3 +2451,18 @@ html {
 .game .story-dialogue[data-speaker="astra"]{--story-accent:#d8b4fe;--story-glow:#432b65}
 #storyBattleIntro,#storyBattleVictory{margin:10px 0;text-align:left}
 #storyBattleIntro[hidden],#storyBattleVictory[hidden]{display:none!important}
+
+/* Optional modular anime Seeker avatar. Classic profiles keep their original layout. */
+.seeker-raster-avatar {width:min(100%,96px);aspect-ratio:380/900;display:grid;place-items:center;}
+.seeker-raster-avatar canvas,.seeker-raster-avatar svg {display:block;width:100%;height:auto;max-width:100%;margin:0;}
+#homeHunterIdentity .seeker-raster-avatar {grid-row:span 3;width:58px;}
+#homeHunterIdentity .seeker-raster-avatar svg {grid-row:auto;width:100%;}
+.seeker-avatar-stage .seeker-raster-avatar {width:min(100%,144px);}
+.seeker-appearance-controls[hidden],.seeker-creator [hidden] {display:none!important;}
+.seeker-avatar-mode {width:100%;min-height:44px;margin-bottom:12px;}
+.seeker-layered-actions {grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+.seeker-layered-actions button {min-height:44px;white-space:normal;}
+@media (max-width:550px) {
+  .seeker-layered-active {grid-template-columns:minmax(0,1fr);}
+  .seeker-layered-active .seeker-avatar-stage .seeker-raster-avatar {width:min(100%,112px);}
+}

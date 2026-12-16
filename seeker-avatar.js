@@ -1,0 +1,165 @@
+/* Scanborn Seeker V4 — original modular character artwork.
+   The game owns profile persistence; this renderer does not write storage. */
+(function(root){
+"use strict";
+const styles=["Signal Explorer","Trail Scout","Urban Tracker","Frost Expedition","Dune Ranger","Night Signal"];
+const hairNames=[["Original spikes","Side sweep","Textured crop","Messy curtains","Slicked undercut","Tied-back"],["Original layers","Short bob","Long straight","High ponytail","Side braid","Pixie cut"]];
+const hairColors=["Chestnut","Jet black","Golden blonde","Copper","Silver","Midnight blue"];
+const skinColors=["Light neutral","Fair peach","Golden medium","Warm tan","Rich brown","Deep brown"];
+const eyeColors=["Brown","Amber","Green","Blue","Violet","Grey"];
+const stateDefault={sex:0,hair:0,hairColor:0,skinColor:0,eyeColor:0,jacket:0,trousers:0,boots:0,headgear:"none",neck:"none",wrist:"none",waist:"none",gloves:"none"};
+const GARMENTS=[{"sheet":0,"top":[24,41,271,353],"pants":[48,384,253,763],"boots":[[44,822,127,970],[172,822,256,970]],"cuffs":[85.59,212.91],"hands":[43.03,251.06],"bootAnchors":[92.63,205.95],"skinStart":218,"topY":128},{"sheet":0,"top":[296,60,508,353],"pants":[312,387,492,763],"boots":[[318,830,384,969],[423,830,493,969]],"cuffs":[348.1,454.85],"hands":[314.23,488.72],"bootAnchors":[355.39,452.41],"skinStart":229,"topY":159},{"sheet":0,"top":[528,38,773,353],"pants":[552,384,755,764],"boots":[[553,832,631,967],[670,832,749,968]],"cuffs":[589.06,716.1],"hands":[547.39,753.72],"bootAnchors":[599.79,700.36],"skinStart":211,"topY":134},{"sheet":0,"top":[791,64,1010,353],"pants":[814,388,988,764],"boots":[[806,835,874,966],[917,835,989,967]],"cuffs":[848.75,952.2],"hands":[806.62,992.91],"bootAnchors":[846.93,944.75],"skinStart":222,"topY":165},{"sheet":0,"top":[1030,46,1273,351],"pants":[1056,385,1251,763],"boots":[[1047,832,1132,969],[1172,833,1261,969]],"cuffs":[1091.8,1213.3],"hands":[1050.43,1252.56],"bootAnchors":[1099.22,1204.46],"skinStart":245,"topY":142},{"sheet":0,"top":[1294,67,1516,352],"pants":[1321,389,1487,764],"boots":[[1313,833,1385,967],[1421,834,1495,967]],"cuffs":[1352.65,1453.05],"hands":[1309.79,1498.83],"bootAnchors":[1355.96,1448.18],"skinStart":280,"topY":168},{"sheet":1,"top":[17,37,273,349],"pants":[46,384,247,763],"boots":[[43,820,130,969],[162,820,249,969]],"cuffs":[84.15,207.45],"hands":[40.95,250.45],"bootAnchors":[93.13,198.6],"skinStart":282,"topY":125},{"sheet":1,"top":[295,58,509,346],"pants":[314,389,484,762],"boots":[[309,830,384,968],[415,830,491,968]],"cuffs":[348.75,450.7],"hands":[311.55,490.57],"bootAnchors":[352.13,445.66],"skinStart":285,"topY":157},{"sheet":1,"top":[527,45,768,349],"pants":[550,384,749,764],"boots":[[544,833,631,969],[667,833,754,968]],"cuffs":[587.51,707.0],"hands":[544.57,749.98],"bootAnchors":[594.8,701.32],"skinStart":207,"topY":138},{"sheet":1,"top":[787,69,1003,347],"pants":[809,389,981,764],"boots":[[801,836,875,968],[911,837,984,968]],"cuffs":[844.71,944.15],"hands":[802.01,987.25],"bootAnchors":[844.08,940.99],"skinStart":215,"topY":165},{"sheet":1,"top":[1024,40,1267,348],"pants":[1051,384,1245,763],"boots":[[1044,833,1130,968],[1167,834,1252,968]],"cuffs":[1088.57,1206.03],"hands":[1046.4,1247.53],"bootAnchors":[1095.22,1200.92],"skinStart":282,"topY":133},{"sheet":1,"top":[1291,64,1509,348],"pants":[1314,388,1482,764],"boots":[[1307,840,1384,967],[1415,840,1494,967]],"cuffs":[1349.3,1446.36],"hands":[1305.38,1493.62],"bootAnchors":[1352.17,1445.85],"skinStart":284,"topY":160}];
+const accessoryRects={headband:[25,122,385,300],goggles:[448,151,438,188],headset:[909,29,386,402],cap:[1342,73,420,310],scarf:[23,478,383,386],scanner:[944,529,320,255],pouch:[1342,532,420,262]};
+
+const W=380,H=900,C=190;
+const clean=Object.create(null),topCache={},faceCache={},wigCache={};
+const assetNames=["pieces1","pieces2","faces","wigs","access","gloves"];
+const accessoryValues={headgear:["none","headband","goggles","cap","headset"],neck:["none","scarf"],wrist:["none","scanner"],waist:["none","pouch"],gloves:["none","fingerless"]};
+const numericKeys=["hair","hairColor","skinColor","eyeColor","jacket","trousers","boots"];
+function normalize(raw){
+  const state={...stateDefault};
+  if(!raw||typeof raw!=="object"||Array.isArray(raw))return state;
+  state.sex=raw.sex===1?1:0;
+  for(const k of numericKeys)if(Number.isInteger(raw[k])&&raw[k]>=0&&raw[k]<6)state[k]=raw[k];
+  for(const [k,values] of Object.entries(accessoryValues))if(values.includes(raw[k]))state[k]=raw[k];
+  return state;
+}
+function mapValue(value,choices,indices){const i=choices.indexOf(value);return i<0?0:indices[i];}
+function fromProfile(profile){
+  if(profile?.avatarV4?.version===1)return normalize(profile.avatarV4.choices);
+  const a=profile?.appearance||{};
+  return normalize({
+    hair:mapValue(a.style,["short","spiky","long","side sweep","layered bob","side braid"],[2,0,5,1,3,5]),
+    hairColor:mapValue(a.hair,["#38251e","#171923","#d6a64c","#a84b36","#e2e5ef"],[0,1,2,3,4]),
+    skinColor:mapValue(a.skin,["#f5c9a5","#d99a70","#a96848","#75452f","#513125"],[0,3,4,5,5]),
+    eyeColor:mapValue(a.eyes,["#513125","#3279a8","#43834c","#777080"],[0,3,2,5]),
+    jacket:mapValue(a.outfitStyle,["field jacket","trail vest","signal hoodie","expedition coat"],[0,1,2,3]),
+    trousers:mapValue(a.trousers,["#34435a","#24252d","#82715a","#52644c"],[0,2,4,1]),
+    boots:mapValue(a.boots,["#252d3b","#694a36","#e0e4e9"],[0,4,3]),
+    headgear:a.accessory==="headband"?"headband":"none",
+    neck:a.accessory==="scarf"?"scarf":"none",
+    wrist:a.accessory==="scanner"?"scanner":"none"
+  });
+}
+function isEnabled(profile){return profile?.avatarV4?.version===1&&profile.avatarV4.enabled===true;}
+function updateProfile(profile,choices,enabled){
+  if(!enabled&&!profile.avatarV4)return {...profile};
+  // Unknown future schemas are never overwritten by an older client.
+  if(profile.avatarV4&&profile.avatarV4.version!==1)return {...profile};
+  return {...profile,avatarV4:{version:1,enabled:enabled===true,choices:normalize(choices)}};
+}
+let loading=null;
+function loadAssets(){
+  if(loading)return loading;
+  loading=(async()=>{
+    for(const key of assetNames){
+      const im=new Image();
+      await new Promise((resolve,reject)=>{im.onload=resolve;im.onerror=()=>reject(new Error("Seeker asset unavailable: "+key));im.src=new URL("assets/seeker/"+key+".webp",document.baseURI).href;});
+      const c=document.createElement("canvas");c.width=im.width;c.height=im.height;const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(im,0,0);const d=g.getImageData(0,0,c.width,c.height);for(let i=3;i<d.data.length;i+=4){const alpha=d.data[i];d.data[i]=key==="access"?Math.max(0,Math.min(255,(alpha-230)*17)):Math.max(0,Math.min(255,(alpha-183)*4.1));}g.putImageData(d,0,0);clean[key]=c;}
+  })().catch(error=>{loading=null;for(const key of Object.keys(clean))delete clean[key];throw error;});
+  return loading;
+}
+function renderAvatar(canvas,raw){
+  if(!assetNames.every(key=>clean[key]))throw new Error("Seeker artwork not loaded");
+  const state=normalize(raw);
+  canvas.width=W;canvas.height=H;
+  const ctx=canvas.getContext("2d");
+
+function gm(n){return GARMENTS[n*2+state.sex]}
+function cloth(m){return clean[m.sheet?"pieces2":"pieces1"]}
+function rectDraw(im,r,dx,dy,dw,dh){const [l,t,rr,bb]=r;ctx.drawImage(im,l,t,rr-l,bb-t,dx,dy,dw,dh);}
+function topTransform(){const m=gm(state.jacket),[l,t,r,b]=m.top,h=492-m.topY,scale=h/(b-t),w=(r-l)*scale;return {m,l,t,r,b,h,w,scale,x:C-w/2,y:m.topY};}
+function drawPantsAndBoots(){const p=gm(state.trousers),b=gm(state.boots),[l,t,r,bb]=p.pants,sex=state.sex;const sx=sex?1.045:1.055,px=C-(r-l)*sx/2,py=sex?359:355;const bs=sex?1.045:1.06;
+const boots=b.boots,bootY=872-Math.max(...boots.map(q=>(q[3]-q[1])*bs)),pantEnd=bootY+15;rectDraw(cloth(p),p.pants,px,py,(r-l)*sx,pantEnd-py);
+for(let i=0;i<2;i++){const q=boots[i],center=px+(p.cuffs[i]-l)*sx,w=(q[2]-q[0])*bs,h=(q[3]-q[1])*bs,dx=center-(b.bootAnchors[i]-q[0])*bs;rectDraw(cloth(b),q,dx,872-h,w,h);}}
+function topImage(tr){const {m,l,t,r,b}=tr,n=state.skinColor,key=[state.sex,state.jacket,n].join(":");if(topCache[key])return topCache[key];const c=document.createElement("canvas");c.width=r-l;c.height=b-t;const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(cloth(m),l,t,r-l,b-t,0,0,r-l,b-t);
+if(n){const d=g.getImageData(0,0,c.width,c.height),a=d.data,st=skinTargets[n],w=c.width,h=c.height,N=w*h,start=Math.max(0,m.skinStart-t-32),candidate=new Uint8Array(N),seen=new Uint8Array(N),queue=new Int32Array(N);let head=0,tail=0;
+for(let y=start;y<h;y++)for(let x=0;x<w;x++){if(x>w*.32&&x<w*.68)continue;const j=y*w+x,i=j*4,R=a[i],G=a[i+1],B=a[i+2];if(a[i+3]<20||R<90||R-G<19||R-B<27||G-B<5||G-B>68||G/R<.53)continue;candidate[j]=1;if(y>=h-42){seen[j]=1;queue[tail++]=j;}}
+while(head<tail){const j=queue[head++],x=j%w,y=Math.floor(j/w);for(const k of [x>0?j-1:-1,x<w-1?j+1:-1,y>start?j-w:-1,y<h-1?j+w:-1]){if(k>=0&&!seen[k]&&candidate[k]){seen[k]=1;queue[tail++]=k;}}}
+for(let j=0;j<N;j++){if(!seen[j])continue;const i=j*4,R=a[i],q=Math.min(1,Math.max(.52,(R-75)/45));for(let k=0;k<3;k++)a[i+k]=Math.round(a[i+k]*(1-q+q*st[k]/[251,194,163][k]));}g.putImageData(d,0,0);}
+if(Object.keys(topCache).length>=12)delete topCache[Object.keys(topCache)[0]];return topCache[key]=c;}
+function drawTop(tr){ctx.drawImage(topImage(tr),tr.x,tr.y,tr.w,tr.h);}
+function handAnchor(tr,i){return tr.x+(tr.m.hands[i]-tr.l)*tr.scale;}
+const gloveRects=[[106,92,462,636],[629,92,988,636],[1203,125,1530,624],[1722,125,2050,624]];
+function drawGloves(tr){if(state.gloves!=="fingerless")return;for(let i=0;i<2;i++){const q=gloveRects[state.sex*2+i],w=state.sex?37:43,h=state.sex?59:67,cx=handAnchor(tr,i);rectDraw(clean.gloves,q,cx-w/2,492-h-12,w,h);}}
+const faceMeta=[
+[[61,289,175],[350,578,464],[638,866,752],[921,1150,1035],[1205,1435,1320],[1491,1722,1606]],
+[[62,286,174],[348,571,460],[632,856,744],[917,1141,1030],[1203,1428,1315],[1490,1715,1603]]];
+const wigMeta=[
+[[22,338,175],[345,603,474],[626,884,753],[888,1185,1035],[1197,1450,1328],[1480,1764,1621]],
+[[19,331,175],[330,600,476],[598,902,749],[903,1198,1044],[1199,1461,1330],[1480,1752,1620]]];
+
+const irisTargets=[null,[159,106,41],[83,142,74],[62,113,185],[120,75,165],[112,128,143]];
+function headImage(sex,tone,eye){const key=[sex,tone,eye].join(":");if(faceCache[key])return faceCache[key];const [l,r,c]=faceMeta[sex][tone],top=sex?451:20,hh=sex?420:405,cy=sex?621:187;const c1=document.createElement("canvas");c1.width=r-l;c1.height=hh;const g=c1.getContext("2d",{willReadFrequently:true});g.drawImage(clean.faces,l,top,r-l,hh,0,0,r-l,hh);
+if(eye){const d=g.getImageData(0,0,c1.width,c1.height),a=d.data,t=irisTargets[eye];for(let y=0;y<c1.height;y++)for(let x=0;x<c1.width;x++){const dx=x-(c-l),dy=y-(cy-top),ix=Math.min(Math.abs(dx-45),Math.abs(dx+45));if((ix/14)**2+(dy/13)**2>1)continue;const i=(y*c1.width+x)*4,R=a[i],G=a[i+1],B=a[i+2],lum=.2126*R+.7152*G+.0722*B;if(a[i+3]<50||R<G+7||G<B+2||lum<35||lum>175||R-G>65)continue;for(let j=0;j<3;j++)a[i+j]=Math.min(255,t[j]*lum/96);}g.putImageData(d,0,0);}
+if(Object.keys(faceCache).length>=12)delete faceCache[Object.keys(faceCache)[0]];return faceCache[key]={canvas:c1,l,c,top,cy};}
+function drawFace(){const sx=state.sex,q=headImage(sx,state.skinColor,state.eyeColor),scale=sx?.355:.385,eyeY=sx?113:85;ctx.drawImage(q.canvas,C+(q.l-q.c)*scale,eyeY+(q.top-q.cy)*scale,q.canvas.width*scale,q.canvas.height*scale);}
+function drawHair(){const sx=state.sex,n=state.hairColor,[l,r,center]=wigMeta[sx][state.hair],row=sx?410:0,sh=sx?477:410,scale=sx?.405:.44,eyeY=sx?605:197,targetY=sx?113:85,dx=C+(l-center)*scale,dy=targetY+(row-eyeY)*scale;
+if(n===0){ctx.drawImage(clean.wigs,l,row,r-l,sh,dx,dy,(r-l)*scale,sh*scale);return;}
+const key=[sx,state.hair,n].join(":");if(!wigCache[key]){const c=document.createElement("canvas");c.width=r-l;c.height=sh;const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(clean.wigs,l,row,r-l,sh,0,0,r-l,sh);const d=g.getImageData(0,0,c.width,c.height),a=d.data,t=hairTargets[n];for(let i=0;i<a.length;i+=4){if(a[i+3]<5)continue;const lum=.2126*a[i]+.7152*a[i+1]+.0722*a[i+2];if(lum<18)continue;const k=lum/104,h=Math.min(.26,Math.max(0,(lum-165)/190));for(let j=0;j<3;j++)a[i+j]=Math.min(255,t[j]*k+(255-t[j])*h);}g.putImageData(d,0,0);if(Object.keys(wigCache).length>=12)delete wigCache[Object.keys(wigCache)[0]];wigCache[key]=c;}
+ctx.drawImage(wigCache[key],dx,dy,(r-l)*scale,sh*scale);}
+function drawHeadset(y){ctx.drawImage(clean.access,941,35,336,200,C-65,y,130,72);ctx.drawImage(clean.access,915,185,148,202,C-67,y+53,34,65);ctx.drawImage(clean.access,1150,185,142,201,C+34,y+53,33,65);ctx.drawImage(clean.access,1078,382,143,39,C+9,y+110,42,12);}
+function addAccessory(name,x,y,w,h){if(name==="none")return;const r=accessoryRects[name];if(!r)return;ctx.drawImage(clean.access,...r,x,y,w,h);}
+const hairTargets=[null,[46,49,58],[187,149,78],[167,86,55],[151,158,174],[62,77,124]];
+const skinTargets=[null,[253,199,169],[247,188,141],[237,168,127],[220,151,114],[184,125,98]];
+function render(){if(!clean.pieces1)return;ctx.clearRect(0,0,W,H);drawFace();const tr=topTransform();drawPantsAndBoots();drawTop(tr);drawHair();drawGloves(tr);
+const f=state.sex,hy=f?43:6;
+switch(state.headgear){case "goggles":addAccessory("goggles",C-51,hy+29,102,44);break;case "headband":addAccessory("headband",C-57,hy+22,114,89);break;case "cap":addAccessory("cap",C-69,hy-7,138,102);break;case "headset":drawHeadset(hy+3);break;}
+if(state.neck==="scarf")addAccessory("scarf",C-62,f?153:122,124,108);
+if(state.wrist==="scanner"){const hx=handAnchor(tr,1);addAccessory("scanner",hx-22,410,45,36);}
+if(state.waist==="pouch")addAccessory("pouch",f?110:101,387,77,48);
+
+}
+
+  render();return canvas;
+}
+function createAvatar(choices,fallback){
+  const wrapper=document.createElement("div");
+  wrapper.className="seeker-avatar seeker-raster-avatar";
+  wrapper.setAttribute("role","img");wrapper.setAttribute("aria-label","Custom Seeker character");
+  if(fallback)wrapper.append(fallback);
+  const state=normalize(choices);
+  loadAssets().then(()=>{
+    if(!wrapper.isConnected)return;
+    const canvas=document.createElement("canvas");
+    renderAvatar(canvas,state);canvas.setAttribute("aria-hidden","true");
+    wrapper.replaceChildren(canvas);
+  }).catch(()=>{wrapper.setAttribute("aria-label","Classic Seeker character (detailed artwork unavailable)");});
+  return wrapper;
+}
+function mountEditor(container,choices,onChange){
+  let state=normalize(choices);
+  const fields=[
+    ["sex","Character base",["Masculine","Feminine"]],
+    ["hair","Hairstyle",()=>hairNames[state.sex]],["hairColor","Hair colour",hairColors],
+    ["skinColor","Skin tone",skinColors],["eyeColor","Eye colour",eyeColors],
+    ["jacket","Jacket",styles],["trousers","Trousers",styles],["boots","Boots",styles],
+    ["headgear","Headwear",accessoryValues.headgear],["neck","Neckwear",accessoryValues.neck],
+    ["wrist","Wrist accessory",accessoryValues.wrist],["waist","Waist accessory",accessoryValues.waist],
+    ["gloves","Gloves",accessoryValues.gloves]
+  ];
+  const controls={};
+  function fill(key,items){
+    const c=controls[key];c.replaceChildren();
+    items.forEach((name,i)=>{const o=document.createElement("option");
+      o.value=String(accessoryValues[key]?name:i);o.textContent=accessoryValues[key]?(name==="fingerless"?"Fingerless gloves":name==="scanner"?"Rift Scanner":name[0].toUpperCase()+name.slice(1)):name;c.append(o);
+    });c.value=String(state[key]);
+  }
+  function sync(){for(const [key,,items] of fields)fill(key,typeof items==="function"?items():items);}
+  function changed(){state=normalize(state);onChange({...state});}
+  for(const [key,labelText] of fields){
+    const label=document.createElement("label");label.textContent=labelText;
+    const choice=document.createElement("select");controls[key]=choice;
+    choice.onchange=()=>{state[key]=accessoryValues[key]?choice.value:Number(choice.value);if(key==="sex")fill("hair",hairNames[state.sex]);changed();};
+    label.append(choice);container.append(label);
+  }
+  const actions=document.createElement("div");actions.className="seeker-layered-actions";
+  const random=document.createElement("button");random.type="button";random.textContent="Randomise";
+  random.onclick=()=>{state={...stateDefault,sex:Math.floor(Math.random()*2)};for(const key of numericKeys)state[key]=Math.floor(Math.random()*6);for(const [key,items] of Object.entries(accessoryValues))state[key]=items[Math.floor(Math.random()*items.length)];sync();changed();};
+  const reset=document.createElement("button");reset.type="button";reset.textContent="Reset look";reset.onclick=()=>{state={...stateDefault};sync();changed();};
+  actions.append(random,reset);container.append(actions);sync();
+}
+const api=Object.freeze({normalize,fromProfile,isEnabled,updateProfile,loadAssets,renderAvatar,createAvatar,mountEditor});
+if(typeof module==="object"&&module.exports)module.exports=api;
+else root.ScanbornSeekerAvatar=api;
+})(typeof window==="object"?window:globalThis);

@@ -1,0 +1,123 @@
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const {normalize,fromProfile,isEnabled,updateProfile}=require("../seeker-avatar.js");
+const fs=require("node:fs");
+const path=require("node:path");
+test("all V4 choices have strict safe defaults",()=>{
+  const raw={sex:1,hair:5,hairColor:2,skinColor:4,eyeColor:3,jacket:2,trousers:1,boots:5,headgear:"cap",neck:"scarf",wrist:"scanner",waist:"pouch",gloves:"fingerless"};
+  assert.deepEqual(normalize(raw),raw);
+  const hostile=JSON.parse('{"sex":3,"hair":999,"hairColor":"4","jacket":-1,"headgear":"<script>","gloves":"all","__proto__":{"bad":1}}');
+  assert.deepEqual(normalize(hostile),normalize(null));
+  assert.deepEqual(normalize([]),normalize(null));
+});
+test("legacy profile migrates only in preview and has no implicit opt-in",()=>{
+  const profile={name:"Seeker",favourite:"123",appearance:{hair:"#171923",skin:"#a96848",eyes:"#3279a8",style:"short",body:"athletic",outfit:"#b74c48",outfitStyle:"trail vest",trousers:"#82715a",boots:"#e0e4e9",accessory:"scanner"},cosmetic:"Arena Hunter"};
+  const before=JSON.stringify(profile);
+  const choices=fromProfile(profile);
+  assert.deepEqual({hair:choices.hair,hairColor:choices.hairColor,skinColor:choices.skinColor,eyeColor:choices.eyeColor,jacket:choices.jacket,trousers:choices.trousers,boots:choices.boots,wrist:choices.wrist},{hair:2,hairColor:1,skinColor:4,eyeColor:3,jacket:1,trousers:4,boots:3,wrist:"scanner"});
+  assert.equal(isEnabled(profile),false);
+  assert.deepEqual(updateProfile(profile,choices,false),profile);
+  assert.equal(JSON.stringify(profile),before);
+  const next=updateProfile(profile,choices,true);
+  assert.equal(isEnabled(next),true);
+  assert.deepEqual(next.appearance,profile.appearance);
+  assert.equal(next.cosmetic,profile.cosmetic);
+  assert.equal(next.favourite,profile.favourite);
+  assert.equal(next.name,profile.name);
+  assert.deepEqual(fromProfile(next),choices);
+  assert.equal(JSON.stringify(profile),before);
+});
+test("classic switch preserves V4 selections and future formats survive",()=>{
+  const profile={name:"Test",appearance:{style:"spiky"},cosmetic:"Champion Hunter"};
+  const state=normalize({sex:1,hair:2,gloves:"fingerless",boots:5});
+  const opted=updateProfile(profile,state,true);
+  const disabled=updateProfile(opted,state,false);
+  assert.equal(isEnabled(disabled),false);
+  assert.deepEqual(fromProfile(disabled),state);
+  assert.deepEqual(updateProfile(disabled,fromProfile(disabled),true),opted);
+  const future={...profile,avatarV4:{version:2,enabled:true,options:{a:123}}};
+  assert.deepEqual(updateProfile(future,state,true),future);
+});
+test("existing account snapshot accepts new avatar with no new key or rank changes",async()=>{
+  const {snapshot,validateSnapshot,SAVE_KEYS}=await import("../cloud-save.mjs");
+  const profile={name:"Test",appearance:{style:"spiky"},cosmetic:"Rookie Hunter"};
+  const avatar=updateProfile(profile,{sex:1,jacket:4,trousers:3,boots:2,headgear:"goggles"},true);
+  const before={monsterCollection:JSON.stringify([{barcode:"1",level:12}]),monsterHunterMissions:JSON.stringify({seekerXP:4444,lifetimeWins:23}),monsterDiscoveryExpansion:JSON.stringify({profile,claims:{a:true}})};
+  const after={...before,monsterDiscoveryExpansion:JSON.stringify({profile:avatar,claims:{a:true}})};
+  const saved=snapshot({getItem:key=>after[key]??null});
+  const restored=validateSnapshot(JSON.parse(JSON.stringify(saved)));
+  assert.equal(Object.keys(restored.data).length,SAVE_KEYS.length);
+  assert.deepEqual(JSON.parse(restored.data.monsterDiscoveryExpansion),{profile:avatar,claims:{a:true}});
+  assert.equal(restored.data.monsterHunterMissions,before.monsterHunterMissions);
+  assert.equal(restored.data.monsterCollection,before.monsterCollection);
+});
+test("six real assets and module load before the existing game",()=>{
+  const source=fs.readFileSync(path.join(__dirname,"../index.html"),"utf8");
+  assert.ok(source.indexOf('src="seeker-avatar.js?')>=0);
+  assert.ok(source.indexOf('src="seeker-avatar.js?')<source.indexOf('src="script.js?'));
+  for(const file of ["pieces1","pieces2","faces","wigs","access","gloves"]){
+    const bytes=fs.readFileSync(path.join(__dirname,"../assets/seeker",file+".webp"));
+    assert.equal(bytes.toString("ascii",0,4),"RIFF");
+    assert.equal(bytes.toString("ascii",8,12),"WEBP");
+  }
+});
+test("profile editor opt-in, independent wardrobe choices, saving and switching back",()=>{
+  const vm=require("node:vm");
+  const realSource=fs.readFileSync(path.join(__dirname,"../script.js"),"utf8");
+  const moduleSource=fs.readFileSync(path.join(__dirname,"../seeker-avatar.js"),"utf8");
+  const section=(a,b)=>realSource.slice(realSource.indexOf(a),realSource.indexOf(b,realSource.indexOf(a)+1));
+  class Elem{
+    constructor(tag){this.tag=tag;this.children=[];this.value="";this.textContent="";this.className="";this.attrs={};this.classList={toggle:(name,flag)=>{this.className=this.className.split(" ").filter(x=>x!==name).concat(flag?[name]:[]).join(" ")}};}
+    append(...els){this.children.push(...els);}
+    prepend(...els){this.children.unshift(...els);}
+    replaceChildren(...els){this.children=[...els];}
+    insertBefore(el,before){this.children.splice(this.children.indexOf(before),0,el);}
+    setAttribute(k,v){this.attrs[k]=v;}
+    querySelector(){return null;}
+    get isConnected(){return false;}
+  }
+  const root=new Elem("main"),home=new Elem("section"),battle=new Elem("div"),result=new Elem("div");
+  const nodes={hunterProfileList:root,homeSection:home,battleSetupIdentity:battle};
+  const original={name:"Cain",favourite:"",appearance:{style:"spiky",outfit:"#287eab"},cosmetic:"Arena Hunter"};
+  const expansion={profile:original,claims:{x:{kind:"equipment"}},rivalCleared:12};
+  let saves=0;
+  const sandbox=vm.createContext({
+    window:{},document:{createElement:t=>new Elem(t),getElementById:id=>nodes[id]},
+    Image:class{set src(_){this.onerror()}},URL,console,
+    expansion,expansionWritable:true,collection:[],missionState:{lifetimeWins:12,achievements:[]},bossMedals:new Set(),championshipWins:0,regions:[],
+    renderSeekerProgress:()=>{},hunterRank:()=>({rank:18,title:"Seeker"}),hunterPoints:()=>500,uniqueDiscoveryCount:()=>5,towerBest:()=>1,
+    hunterCosmetics:()=>[["Rookie Hunter","#287eab",true,"Default"],["Arena Hunter","#000",true,"Rank"]],
+    hunterAvatar:()=>new Elem("svg"),rivalCleared:()=>12,standardCleared:()=>20,animateHunter:()=>{},
+    researchTitle:()=>null,accountHuntRequest:null,readBossBadge:null
+  });
+  sandbox.saveExpansion=next=>{saves++;sandbox.expansion=next;return true;};
+  vm.runInContext(moduleSource,sandbox);
+  vm.runInContext(section("  const hunterAppearanceOptions =","  function hunterAvatar(")+section("  function renderHunterIdentity(","  // Premium ownership")+section("  function renderHunterProfile(){","  async function renderClubBossBadge("),sandbox);
+  const all=e=>[e,...e.children.flatMap(all)];
+  const byText=(e,t)=>all(e).find(x=>x.textContent===t);
+  sandbox.renderHunterProfile();
+  assert.equal(saves,0);
+  assert.equal(sandbox.expansion.profile,original);
+  const classic=all(root).find(x=>x.className==="seeker-appearance-controls");
+  const detailed=all(root).find(x=>x.className.includes("seeker-layered-controls"));
+  assert.equal(detailed.hidden,true);
+  byText(root,"Use detailed anime avatar").onclick();
+  assert.equal(detailed.hidden,false);assert.equal(classic.hidden,true);
+  const choose=(label,value)=>{const select=byText(detailed,label).children[0];select.value=value;select.onchange();};
+  choose("Character base","1");choose("Hairstyle","4");choose("Jacket","2");choose("Trousers","5");choose("Boots","3");choose("Gloves","fingerless");
+  assert.equal(saves,0);
+  byText(root,"SAVE PROFILE").onclick();
+  assert.equal(saves,1);assert.equal(sandbox.expansion.profile.avatarV4.enabled,true);
+  const opts=JSON.parse(JSON.stringify(sandbox.expansion.profile.avatarV4.choices));
+  assert.deepEqual([opts.sex,opts.hair,opts.jacket,opts.trousers,opts.boots,opts.gloves],[1,4,2,5,3,"fingerless"]);
+  assert.equal(sandbox.expansion.profile.cosmetic,"Arena Hunter");
+  assert.equal(sandbox.expansion.rivalCleared,12);
+  for(const [el,id] of [[home,"homeHunterIdentity"],[battle,"battleHunterIdentity"],[result,"resultHunterIdentity"]]){
+    sandbox.renderHunterIdentity(el,id);
+    assert.ok(all(el).some(x=>x.className.includes("seeker-raster-avatar")));
+  }
+  byText(root,"Switch to classic avatar").onclick();
+  byText(root,"SAVE PROFILE").onclick();
+  assert.equal(saves,2);assert.equal(sandbox.expansion.profile.avatarV4.enabled,false);
+  assert.deepEqual(JSON.parse(JSON.stringify(sandbox.expansion.profile.avatarV4.choices)),opts);
+});
