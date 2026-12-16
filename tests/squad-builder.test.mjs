@@ -208,3 +208,29 @@ test("story trials do not advertise the unrelated next Standard Arena counter sq
  assert.equal(h.run("nextCounterStage()"),null);
  h.run("quickBuildSquad('counter')");assert.deepEqual(Array.from(h.squad()),[]);
 });
+
+test("exact dual-element readiness does not count cancelled single-element advantages",()=>{
+ const h=harness();
+ h.run("selectedSquad=[{barcode:'b',name:'Tide',level:30,type:'water',role:'tank'}];renderBattleAssessment({rival:false,level:30,types:['fire'],opponents:[{name:'Dual foe',types:['fire','electric']}]})");
+ assert.match(h.nodes.get("nextBattleStrengths").textContent,/0\/1 opponents/);
+ assert.match(h.nodes.get("nextBattleRisks").textContent,/lead is vulnerable/);
+ assert.match(h.nodes.get("nextBattleReadiness").textContent,/Needs preparation/);
+});
+
+test("condition guide reports actions and effects without consuming or modifying the condition",()=>{
+ const player={name:"Player"},enemy={name:"Enemy"};
+ const condition={kind:"rooted",remaining:2,lastTurn:-1};
+ const battle={player,enemy,playerHP:30,enemyHP:40,turn:3,conditions:new Map([[player,condition]])};
+ const nodes=new Map(["battleConditionGuide","playerConditionDetail","enemyConditionDetail"].map(id=>[id,{hidden:true,textContent:""}]));
+ const ctx=vm.createContext({currentBattle:battle,battleFinished:false,document:{getElementById:id=>nodes.get(id)}});
+ vm.runInContext(["combatCondition","battleConditionDetail","renderBattleConditionGuide"].map(extract).join("\n"),ctx);
+ ctx.renderBattleConditionGuide(battle);
+ assert.match(nodes.get("playerConditionDetail").textContent,/rooted · 2 actions remaining · Cannot voluntarily switch/);
+ assert.equal(condition.remaining,2);
+ assert.equal(nodes.get("enemyConditionDetail").hidden,true);
+ condition.remaining=0;condition.expiresOn=3;ctx.renderBattleConditionGuide(battle);
+ assert.match(nodes.get("playerConditionDetail").textContent,/Ends after current action/);
+ battle.turn=4;ctx.renderBattleConditionGuide(battle);
+ assert.equal(nodes.get("battleConditionGuide").hidden,true);
+ assert.equal(battle.conditions.get(player),condition);
+});

@@ -6015,7 +6015,21 @@ document.addEventListener("DOMContentLoaded", async () => {
         if(selectedSquad.length>1&&value===best[key])cell.classList.add("squad-stat-best");
         statGrid.append(cell);
       }
-      card.append(title,detail,statGrid);
+      const kit=document.createElement("details");kit.className="squad-kit-details";
+      const kitTitle=document.createElement("summary");kitTitle.textContent="Equipped moves & held item";kit.append(kitTitle);
+      const keys=equippedMoves(monster),held=expansion.equipped?.[monster.barcode];
+      const item=document.createElement("p");item.textContent=gearText(held);kit.append(item);
+      if(held){const note=document.createElement("small");note.textContent=gearTacticalNote(monster,held,keys);kit.append(note);}
+      for(const key of keys){
+        const move=moveDefinition(monster,key),line=document.createElement("p");
+        const accuracy=Math.min(100,move.accuracy+Math.round(100*gearFor(monster,"lens")));
+        const crit=Math.min(100,move.crit+Math.round(100*gearFor(monster,"scope")));
+        const type=move.pierce?"Neutral pierce":(battleTypeNames[moveElement(monster,!!move.energy)]||"Element")+(move.energy?" · Energy":" · Physical");
+        line.textContent=moveTitle(monster,key)+" · "+type+" · "+moveSignal(move)+" · "+accuracy+"% hit / "+crit+"% crit"+(move.tactical?" · "+tacticalMoveDescription(move.tactical):"");
+        kit.append(line);
+      }
+      const note=document.createElement("small");note.textContent="Before battle conditions. Held items and moves are unchanged.";kit.append(note);
+      card.append(title,detail,statGrid,kit);
       list.append(card);
     }
     const types=new Set(selectedSquad.map(getBattleType));
@@ -6196,37 +6210,40 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
     const team=selectedSquad;
-    const enemyTypes=[...new Set(target.types)];
+    const exact=Array.isArray(target.opponents)&&target.opponents.length>0;
+    const foes=exact?target.opponents.map(battleElements):[...new Set(target.types)].map(type=>[type]);
+    const enemyTypes=[...new Set(foes.flat())];
     const ownTypes=team.map(getBattleType);
     const ownRoles=team.map(getRole);
-    const actualCounters=new Set(team.flatMap(squadCounterTypes));
-    const counters=enemyTypes.filter(type=>actualCounters.has(type));
+    const counters=foes.filter(types=>team.some(monster=>squadAttackTypes(monster).some(type=>typeFactor(type,types)>1)));
     const vulnerable=team.filter(monster=>enemyTypes.some(enemy=>typeFactor(enemy,battleElements(monster))>1));
     const avg=Math.round(team.reduce((sum,monster)=>sum+monster.level,0)/team.length);
     const gap=avg-target.level;
-    const leadCounter=squadCounterTypes(team[0]).includes(target.types[0]);
-    const coverage=counters.length+"/"+enemyTypes.length;
+    const leadCounter=squadAttackTypes(team[0]).some(type=>typeFactor(type,foes[0])>1);
+    const coverage=counters.length+"/"+foes.length;
+    const leadVulnerable=foes[0].some(type=>typeFactor(type,battleElements(team[0]))>1);
     const typeCount=new Set(ownTypes).size;
     const roleCount=new Set(ownRoles).size;
     const underlevelled=team.filter(monster=>monster.level<target.level).length;
     const full=team.length===MAX_SQUAD_SIZE;
-    const ready=gap>=0&&counters.length===enemyTypes.length&&(!target.rival||full);
+    const ready=gap>=0&&counters.length===foes.length&&leadCounter&&!leadVulnerable&&(!target.rival||full);
     label.textContent=ready?"Readiness: Well matched":gap>=-5&&counters.length?"Readiness: Mixed matchup":"Readiness: Needs preparation";
-    strengths.textContent="Strengths: "+coverage+" enemy elements covered by direct counters; "+
+    strengths.textContent="Strengths: "+coverage+(exact?" opponents":" enemy elements")+" covered by equipped attack counters; "+
       typeCount+" allied elements and "+roleCount+" battle roles."+
       (leadCounter?" Your lead counters the opening enemy.":"");
     const warnings=[];
     if(gap<0)warnings.push("average level "+Math.abs(gap)+" below opponent");
     if(underlevelled)warnings.push(underlevelled+" squad member"+(underlevelled===1?"":"s")+" below opponent level");
     if(vulnerable.length)warnings.push(vulnerable.length+" member"+(vulnerable.length===1?" is":"s are")+" elementally vulnerable");
-    if(counters.length<enemyTypes.length)warnings.push("missing counters for "+(enemyTypes.length-counters.length)+" enemy element"+(enemyTypes.length-counters.length===1?"":"s"));
+    if(leadVulnerable)warnings.push("your lead is vulnerable to an opening opponent element");
+    if(counters.length<foes.length)warnings.push("missing counters for "+(foes.length-counters.length)+(exact?" opponent":" enemy element")+(foes.length-counters.length===1?"":"s"));
     if(target.rival&&!full)warnings.push("rival fights favour a full three-member squad");
     risks.textContent="Risks: "+(warnings.join("; ")||"No obvious level or elemental disadvantage detected.")+".";
     const suggestions=[];
     if(target.rival&&!full)suggestions.push("Add available members");
-    if(counters.length<enemyTypes.length)suggestions.push("try Counter next opponent");
+    if(counters.length<foes.length)suggestions.push(exact?"review the opponent and counter list":"try Counter next opponent");
     if(gap<0)suggestions.push("train your squad before battling");
-    if(!leadCounter&&counters.includes(target.types[0]))suggestions.push("move an opening counter into the first slot");
+    if(!leadCounter&&team.some(monster=>squadAttackTypes(monster).some(type=>typeFactor(type,foes[0])>1)))suggestions.push("move an opening counter into the first slot");
     advice.textContent="Suggestion: "+(suggestions.length?suggestions.join("; "):"Your squad looks promising. Consider enemy moves and stats before starting.")+".";
   }
   // Reward preview only: reads the existing ladders without granting or changing rewards.
@@ -6236,6 +6253,37 @@ document.addEventListener("DOMContentLoaded", async () => {
       arenaMilestones.map(([number,label])=>({number,label}));
     const next=milestones.find(reward=>reward.number>cleared);
     return next?{...next,remaining:next.number-cleared}:null;
+  }
+  function previewLadderOpponents(stage,number,rival,storyIndex=null){
+    const types=rival?stage.types:[stage.type];
+    return types.map((type,index)=>{
+      const monster={level:stage.level,attack:0,defence:0};
+      setLadderSpecies(monster,type,storyIndex!==null?storyIndex+index:rival?number-1+index*5:Math.floor((number-1)/standardTypes.length));
+      return monster;
+    });
+  }
+  function renderUpcomingOpponents(opponents=[]){
+    const panel=document.getElementById("nextBattleMatchups"),list=document.getElementById("nextBattleMatchupList");
+    if(!panel||!list)return;
+    panel.hidden=!opponents.length;list.replaceChildren();
+    if(!opponents.length)return;
+    const names=types=>types.map(type=>battleTypeNames[type]||type).join(" / ");
+    for(const [index,enemy] of opponents.entries()){
+      const types=battleElements(enemy),card=document.createElement("article");
+      card.className="battle-matchup-row";
+      const title=document.createElement("strong");
+      title.textContent=(index===0?"Opening opponent":"Opponent "+(index+1))+": "+enemy.name+" · Lv "+enemy.level+" · "+names(types);
+      const counter=document.createElement("p"),resist=document.createElement("p");
+      const attackers=selectedSquad.filter(member=>squadAttackTypes(member).some(type=>typeFactor(type,types)>1));
+      const safer=selectedSquad.filter(member=>types.every(type=>typeFactor(type,battleElements(member))<=1));
+      const name=member=>member.nickname||member.name;
+      counter.textContent="Equipped attack counters: "+(attackers.map(name).join(", ")||(selectedSquad.length?"None":"Select squad"));
+      resist.textContent="No weakness to these elements: "+(safer.map(name).join(", ")||(selectedSquad.length?"None":"Select squad"));
+      card.append(title,counter,resist);list.append(card);
+    }
+    const note=document.createElement("small");
+    note.textContent="Uses known species and their actual dual elements. Coverage does not predict enemy moves, damage, weather or victory.";
+    list.append(note);
   }
   function renderNextBattleBriefing(){
     const panel=document.getElementById("nextBattleBriefing");
@@ -6248,6 +6296,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const replayControl=document.getElementById("ladderReplayControl");
     const replayInput=document.getElementById("ladderReplayStage");
     if(replayControl)replayControl.hidden=true;
+    renderUpcomingOpponents();
     if(pendingWildEncounter||championshipSelected||towerSelected||selectedRegion!==null){
       renderBattleAssessment(null);
       panel.hidden=true;
@@ -6260,6 +6309,18 @@ document.addEventListener("DOMContentLoaded", async () => {
       difficulty.textContent="Full-strength opponents with advanced AI; normal species strengths and weaknesses apply.";
       rewards.textContent="Practice only · No EXP, coins, mastery or ladder progress.";
       if(milestone)milestone.textContent="No milestone rewards.";
+      return;
+    }
+    if(selectedStoryTrial!==null){
+      const trial=storyTrials[selectedStoryTrial];
+      if(!trial){panel.hidden=true;return;}
+      const opponents=previewLadderOpponents(trial,0,true,selectedStoryTrial);
+      renderUpcomingOpponents(opponents);
+      renderBattleAssessment({rival:opponents.length>1,level:trial.level,types:trial.types,opponents});
+      opponent.textContent="Story trial: "+trial.title+" · "+opponents.length+" opponent"+(opponents.length===1?"":"s")+" · Level "+trial.level;
+      difficulty.textContent="Compare the selected squad with the story opponents below. Boss phases and combat stats affect difficulty.";
+      rewards.textContent="First successful completion unlocks "+(gearNames[trial.gear]||trial.gear)+" · tier "+trial.tier+".";
+      if(milestone)milestone.textContent="Story challenge · No Standard or Rival ladder milestone.";
       return;
     }
     const rival=rivalModeSelected;
@@ -6281,8 +6342,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     const stage=rival?rivalStage(stageNumber):standardStage(stageNumber);
     const opponentTypes=rival?stage.types:[stage.type];
-    renderBattleAssessment({rival,level:stage.level,types:opponentTypes});
-    const typeNames=opponentTypes.map(type=>battleTypeNames[type]||type);
+    const opponents=previewLadderOpponents(stage,stageNumber,rival);
+    renderUpcomingOpponents(opponents);
+    renderBattleAssessment({rival,level:stage.level,types:opponentTypes,opponents});
+    const typeNames=opponents.map(enemy=>battleElements(enemy).map(type=>battleTypeNames[type]||type).join("/"));
     opponent.textContent=(rival?"Rival Trainer ":"Standard Battle ")+stageNumber+"/400"+
       (cleared>=400?" • Replay / practice":"")+" • Opponent level "+stage.level+
       " • "+(rival?"3 opponents: ":"Opponent: ")+typeNames.join(", ")+".";
@@ -6292,13 +6355,13 @@ document.addEventListener("DOMContentLoaded", async () => {
       const levels=selectedSquad.map(monster=>monster.level);
       const average=Math.round(levels.reduce((total,n)=>total+n,0)/levels.length);
       const gap=average-stage.level;
-      const covered=opponentTypes.filter(type=>selectedSquad.some(monster=>
-        battleElements(monster).some(t=>battleTypeBeats[t].includes(type))));
-      const coverageCount=new Set(covered).size;
-      const difficultyLabel=gap>=10?"Likely easier":gap>=0?"Moderate":gap>=-8?"Challenging":"Very challenging";
-      difficulty.textContent="Estimated difficulty: "+difficultyLabel+" • Team average level "+average+
-        " vs. opponent level "+stage.level+" • Direct counters for "+coverageCount+
-        "/"+opponentTypes.length+" enemy positions."+
+      const coverageCount=opponents.filter(enemy=>selectedSquad.some(monster=>
+        squadAttackTypes(monster).some(type=>typeFactor(type,battleElements(enemy))>1))).length;
+      const leadGap=levels[0]-stage.level;
+      const difficultyLabel=gap>=10&&leadGap>=0?"Likely easier":gap>=0&&leadGap>=0?"Moderate":gap>=-8&&leadGap>=-8?"Challenging":"Very challenging";
+      difficulty.textContent="Level-based difficulty: "+difficultyLabel+" • Team average level "+average+
+        " vs. opponent level "+stage.level+" • Lead level "+levels[0]+" • Equipped counters for "+coverageCount+
+        "/"+opponents.length+" enemy positions."+
         (rival&&selectedSquad.length<3?" A full three-member team is recommended.":"");
     }
     const previewBattle={regionIndex:null,rivalSquad:rival?[{}]:null,rivalLadder:rival,rivalNumber:rival&&cleared<400?stageNumber:0,replayStage:cleared>=400?stageNumber:0};
@@ -9536,6 +9599,36 @@ function celebrationArt() {
   return glitter;
 }
 
+function battleConditionDetail(monster){
+  const c=combatCondition(monster);
+  if(!c)return "";
+  const descriptions={
+    burn:"Physical damage reduced by 20%; takes nonlethal damage on actions.",
+    poison:"Takes nonlethal damage on actions.",
+    paralysis:"Speed halved.",
+    rooted:"Cannot voluntarily switch.",
+    blindness:"Core move hit chance reduced by 20 percentage points.",
+    confusion:"May lose an action and take nonlethal self-damage.",
+    sleep:"Misses an action.",
+    freeze:"Misses an action.",
+    bleeding:"Takes nonlethal damage when using a physical action.",
+    "signal jam":"Level-50 special ability blocked.",
+    "armour break":"Physical defence reduced by 20%.",
+    disruption:"Energy damage reduced by 20%."
+  };
+  return c.kind+" · "+(c.remaining>0?c.remaining+" action"+(c.remaining===1?"":"s")+" remaining":"Ends after current action")+
+    " · "+(descriptions[c.kind]||"Battle condition active.");
+}
+function renderBattleConditionGuide(battle){
+  const panel=document.getElementById("battleConditionGuide"),player=document.getElementById("playerConditionDetail"),enemy=document.getElementById("enemyConditionDetail");
+  if(!panel||!player||!enemy)return;
+  const own=!battleFinished&&battle.playerHP>0?battleConditionDetail(battle.player):"";
+  const other=!battleFinished&&battle.enemyHP>0?battleConditionDetail(battle.enemy):"";
+  panel.hidden=!own&&!other;
+  player.hidden=!own;enemy.hidden=!other;
+  player.textContent=own?"You ("+(battle.player.nickname||battle.player.name)+"): "+own:"";
+  enemy.textContent=other?"Opponent ("+battle.enemy.name+"): "+other:"";
+}
 function updateBattleHealth() {
   const playerHP = Math.max(0, currentBattle.playerHP);
   const enemyHP = Math.max(0, currentBattle.enemyHP);
@@ -9547,6 +9640,7 @@ function updateBattleHealth() {
   playerHealthBar.style.width = Math.min(100, playerHP / playerMax * 100) + "%";
   enemyHealthBar.style.width = Math.min(100, enemyHP / enemyMax * 100) + "%";
 
+  renderBattleConditionGuide(currentBattle);
   const conditionLabel=effectLabel;
   playerHealthText.textContent = playerHP + " / " + playerMax + " HP"+conditionLabel(currentBattle.player)+(playerIsDefending?" · Guarding":"")+(shieldCapsuleActive?" · Shield":"");
   enemyHealthText.textContent = enemyHP + " / " + enemyMax + " HP"+conditionLabel(currentBattle.enemy)+(currentBattle.enemyGuard?" · Guarding":"");
@@ -9851,6 +9945,19 @@ function renderBattleNextSteps(won){
     return;
   }
   if(battle.storyTrial!=null||won&&(battle.tutorial||battle.regionIndex!=null||battle.championship))addAction("Continue story",openStory);
+  if(isLadder){
+    addAction(battle.replayStage?"Replay with same squad":won?"Prepare next with same squad":"Retry with same squad",()=>{
+      const codes=(battle.squad||[]).map(member=>member.monster.barcode);
+      battleAgainButton.click();
+      if(secureWildPending()||pendingWildEncounter)return;
+      selectedSquad=eligiblePresetTeam(codes);
+      const replay=document.getElementById("ladderReplayStage");
+      if(replay&&battle.replayStage)replay.value=String(battle.replayStage);
+      selectBattleMode(mode);
+      const status=document.getElementById("squadPresetStatus");
+      if(status)status.textContent=selectedSquad.length===codes.length?"Previous squad restored in battle order. Review the briefing before starting.":"Unavailable members were skipped. Review your remaining squad.";
+    });
+  }
   if(won&&isLadder){
     const cleared=isRival?rivalCleared():standardCleared();
     if(cleared===400)addAction("Train again",()=>{
@@ -9885,6 +9992,7 @@ function finishBattle(won, message) {
   if(!won&&currentBattle?.mandatoryWildBarcode&&!settleWildEncounter(currentBattle))message+=" Encounter resolution could not be saved; retry after checking storage.";
   const chainSpeed=won&&currentBattle?.autoEnabled&&currentBattle.standardNumber>0&&!currentBattle.replayStage?(currentBattle.easySpeed||1):0;
   battleFinished = true;
+  renderBattleConditionGuide(currentBattle);
   stopEasyBattle(currentBattle,"");
   document.getElementById("firstBattleTip").hidden = true;
   const winnerArt = (won?playerBattleMonster:enemyBattleMonster).querySelector(".creature-artwork");

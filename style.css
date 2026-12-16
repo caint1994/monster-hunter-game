@@ -2774,3 +2774,12 @@ html:has(.seeker-focus-dialog[open]) {overflow:hidden;overscroll-behavior:none;}
 .home-energy-check button{width:100%}
 .daily-reset-info{font-size:.9rem;line-height:1.5;color:inherit}
 #homeDailyAction,#homeDailyMissionsButton{width:100%;margin-top:8px}
+
+/* Combat preparation and live condition explanations. */
+.battle-matchup-details,.squad-kit-details{margin:10px 0;text-align:left}
+.battle-matchup-details summary,.squad-kit-details summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:650}
+.battle-matchup-row{border:1px solid #526078;border-radius:10px;padding:10px;margin:8px 0}
+.battle-matchup-row p,.squad-kit-details p{margin:6px 0;font-size:.9rem;line-height:1.45}
+.battle-condition-guide{text-align:left;margin:10px 0}
+.battle-condition-guide h4{margin:0 0 6px}
+.battle-condition-guide p{font-size:.9rem;line-height:1.45;margin:6px 0}
