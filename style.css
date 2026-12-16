@@ -2785,3 +2785,16 @@ html:has(.seeker-focus-dialog[open]) {overflow:hidden;overscroll-behavior:none;}
 .battle-condition-guide{text-align:left;margin:10px 0}
 .battle-condition-guide h4{margin:0 0 6px}
 .battle-condition-guide p{font-size:.9rem;line-height:1.45;margin:6px 0}
+
+
+/* Equipment assignment and training: contained phone-friendly previews. */
+.equipment-owner,.equipment-preview,.equipment-upgrade-preview{display:block;margin:6px 0;line-height:1.45;overflow-wrap:anywhere}
+.equipment-preview{color:#bae6fd;font-size:.9em}
+.equipment-assignment-actions:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:8px;margin:8px 0}
+.equipment-assignment-actions button{min-height:44px;margin:0;white-space:normal}
+.equipment-assignment-actions[hidden]{display:none!important}
+.training-progress-summary,.stat-training-card{margin:10px 0;padding:10px;border:1px solid #4a637b;border-radius:12px;text-align:left;background:#142438;overflow-wrap:anywhere}
+.stat-training-card progress{display:block;width:100%;margin:8px 0;height:10px}
+.stat-training-card button{min-height:44px;white-space:normal;overflow-wrap:anywhere}
+.stat-training-preview{font-weight:600;color:#bae6fd}
+.stat-training-notice:empty{display:none}
