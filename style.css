@@ -2698,3 +2698,12 @@ html:has(.seeker-focus-dialog[open]) {overflow:hidden;overscroll-behavior:none;}
 .adventure-quick-nav[hidden],.adventure-resume[hidden]{display:none!important}
 .adventure-quick-nav button{min-height:44px;font-size:.85rem;padding:8px 4px;white-space:normal}
 .adventure-quick-nav button[aria-current="page"]{outline:2px solid #22c55e;outline-offset:1px}
+
+/* Recovery controls: separate the device copy from verified cloud status. */
+#connectionStatus:not([hidden]){padding:8px 10px;border:1px solid #b45309;border-radius:10px;background:rgba(180,83,9,.12);font-size:.84rem}
+.recovery-status-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.recovery-status-grid>div{border:1px solid rgba(148,163,184,.35);border-radius:10px;padding:10px;min-width:0;text-align:left}
+.recovery-status-grid>div>p{font-size:.85rem;overflow-wrap:anywhere;margin:8px 0}
+.recovery-status-grid button,#createRecoveryCheckpoint{width:100%;min-height:44px;font-size:.86rem;white-space:normal}
+#retryCloudSave[hidden],#connectionStatus[hidden]{display:none!important}
+@media(max-width:350px){.recovery-status-grid{grid-template-columns:1fr}}

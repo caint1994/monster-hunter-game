@@ -544,3 +544,43 @@ test("victory quick overview reflects saved coin and Seeker EXP rewards with exp
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
+
+test("guest progress creates an automatic checkpoint while offline, with separate latest and previous recovery exports",async()=>{
+ const {context,page,errors}=await fixture({width:320});
+ try{
+  const prior=await page.evaluate(()=>localStorage.getItem("monsterHunterRecovery"));
+  assert.ok(prior);
+  await context.setOffline(true);
+  await page.locator("#connectionStatus").waitFor({state:"visible"});
+  assert.match(await page.locator("#connectionStatus").textContent(),/Offline/);
+  await openCollection(page);
+  await page.locator("#collectionList .monster-card").filter({hasText:"Fixture-0"}).getByRole("button",{name:"View details"}).click();
+  await page.locator("#collectionProfile").getByRole("textbox",{name:"Scanborn nickname"}).fill("Offline rename");
+  await page.locator("#collectionProfile").getByRole("button",{name:"SAVE NICKNAME"}).click();
+  await page.waitForFunction(()=>JSON.parse(JSON.parse(localStorage.getItem("monsterHunterRecovery")).data.monsterCollection).some(m=>m.nickname==="Offline rename"),null,{timeout:5000});
+  const current=await page.evaluate(()=>localStorage.getItem("monsterHunterRecovery"));
+  assert.equal(await page.evaluate(()=>localStorage.getItem("monsterHunterRecoveryPrevious")),prior);
+  await page.evaluate(()=>window.showSection("settingsSection"));
+  assert.match(await page.locator("#latestRecoveryInfo").textContent(),/3 Scanborn.*available/);
+  assert.match(await page.locator("#previousRecoveryInfo").textContent(),/3 Scanborn.*available/);
+  assert.equal(await page.locator("#retryCloudSave").isVisible(),false);
+  assert.match(await page.locator("#recoveryCloudStatus").textContent(),/Guest progress/);
+  await page.evaluate(()=>Object.defineProperty(navigator,"share",{value:undefined,configurable:true}));
+  for(const [id,raw,filename] of [["exportLatestRecoveryButton",current,"scanborn-recovery-latest.json"],["exportRecoveryButton",prior,"scanborn-recovery-previous.json"]]){
+    const event=page.waitForEvent("download");
+    await page.locator("#"+id).click();
+    const download=await event;assert.equal(download.suggestedFilename(),filename);
+    assert.equal(await readFile(await download.path(),"utf8"),raw);
+  }
+  await page.evaluate(()=>localStorage.setItem("monsterHunterRecovery","{corrupt"));
+  await page.locator("#createRecoveryCheckpoint").click();
+  assert.equal(await page.evaluate(()=>localStorage.getItem("monsterHunterRecovery")),current);
+  assert.equal(await page.evaluate(()=>localStorage.getItem("monsterHunterRecoveryPrevious")),prior);
+  const before=await saved(page);
+  await context.setOffline(false);
+  await page.locator("#connectionStatus").waitFor({state:"hidden"});
+  assert.deepEqual(await saved(page),before);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
