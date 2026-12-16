@@ -2242,34 +2242,80 @@ document.addEventListener("DOMContentLoaded", async () => {
     const empty=document.createElement("option");empty.value="";empty.textContent="No favourite selected";select.append(empty);
     collection.forEach(m=>{const option=document.createElement("option");option.value=m.barcode;option.textContent=m.name+" • Lv "+m.level;select.append(option);});
     select.value=collection.some(m=>m.barcode===profile.favourite)?profile.favourite:"";
-    const creator=document.createElement("div");
+    card.className+=" seeker-profile-card";
+    const creator=document.createElement("div");creator.className="seeker-profile-creator";
+    const creatorHeader=document.createElement("div");creatorHeader.className="seeker-creator-header";
     const creatorTitle=document.createElement("h3");creatorTitle.textContent="CHARACTER CREATOR";
     const editor=document.createElement("div");editor.className="seeker-creator seeker-layered-active";
     const preview=document.createElement("div");preview.className="seeker-avatar-stage";
     const controls=document.createElement("div");controls.className="seeker-appearance-controls seeker-layered-controls";
-    editor.append(preview,controls);creator.append(creatorTitle,editor);
+    editor.append(preview,controls);creatorHeader.append(creatorTitle);creator.append(creatorHeader,editor);
     const avatarApi=typeof window==="object"?window.ScanbornSeekerAvatar:null;
     const currentVersion=!profile.avatarV4||profile.avatarV4.version===1;
-    let choices=avatarApi?.fromProfile(profile);
-    const refreshAvatar=()=>preview.replaceChildren(createSeekerAvatar(choices));
+    let choices=avatarApi?.fromProfile(profile),previewAvatar=null;
+    const refreshAvatar=()=>{
+      if(previewAvatar&&avatarApi?.updateAvatar(previewAvatar,choices))return;
+      previewAvatar=createSeekerAvatar(choices);preview.replaceChildren(previewAvatar);
+    };
     if(avatarApi&&currentVersion){
       avatarApi.mountEditor(controls,choices,next=>{choices=next;refreshAvatar();},{grouped:true});
     }else{
       const notice=document.createElement("p");notice.textContent=avatarApi?"This saved appearance uses a newer version. Its data is protected.":"Character options could not load. Refresh to try again.";controls.append(notice);
     }
     refreshAvatar();
-    const save=document.createElement("button");save.textContent="SAVE PROFILE";save.disabled=!expansionWritable;
+    const save=document.createElement("button");save.type="button";save.textContent="SAVE PROFILE";save.disabled=!expansionWritable;
     const status=document.createElement("p");status.setAttribute("role","status");
+    const saveArea=document.createElement("div");saveArea.className="seeker-save-area";saveArea.append(status,save);
+    // Move the same editor, name and save controls into a native modal. No duplicate
+    // avatar state, no implicit save, and no competing game navigation behind it.
+    const dialog=document.createElement("dialog");
+    let closeCreator=()=>{};
+    if(avatarApi&&currentVersion&&typeof dialog.showModal==="function"){
+      dialog.className="seeker-focus-dialog";dialog.setAttribute("aria-label","Full-screen character creator");
+      const open=document.createElement("button");open.type="button";open.className="seeker-focus-open";open.textContent="Full-screen editor";open.setAttribute("aria-haspopup","dialog");
+      const header=document.createElement("div");header.className="seeker-focus-header";
+      const heading=document.createElement("h2");heading.textContent="Character creator";
+      const back=document.createElement("button");back.type="button";back.className="seeker-focus-back";back.textContent="Back";
+      const nameSlot=document.createElement("div");nameSlot.className="seeker-focus-name";
+      const body=document.createElement("div");body.className="seeker-focus-body";
+      const footer=document.createElement("div");footer.className="seeker-focus-footer";
+      header.append(heading,back);dialog.append(header,nameSlot,body,footer);
+      creatorHeader.append(open);creator.append(dialog);
+      let movedName=false;
+      const restore=()=>{
+        if(dialog.open)return;
+        if(movedName){card.insertBefore(name,select);movedName=false;}
+        if(editor.parentNode===body)creator.insertBefore(editor,dialog);
+        if(saveArea.parentNode===footer)card.insertBefore(saveArea,dialogSaveAnchor);
+      };
+      // Restore before the original position marker, even when other profile content exists.
+      const dialogSaveAnchor=document.createElement("span");dialogSaveAnchor.hidden=true;
+      closeCreator=()=>{if(dialog.open)dialog.close();restore();};
+      open.onclick=()=>{
+        if(dialog.open)return;
+        status.textContent="";
+        movedName=!name.value.trim();
+        if(movedName)nameSlot.append(name);
+        nameSlot.hidden=!movedName;
+        body.append(editor);footer.append(saveArea);
+        try{dialog.showModal();back.focus({preventScroll:true});}
+        catch{restore();}
+      };
+      back.onclick=()=>{closeCreator();open.focus({preventScroll:true});};
+      dialog.addEventListener("close",()=>{if(!dialog.open){restore();if(open.isConnected)open.focus({preventScroll:true});}});
+      // Marker is placed immediately after the save controls on the ordinary profile.
+      card.append(title,rankText,name,select,creator,saveArea,dialogSaveAnchor);
+    }else card.append(title,rankText,name,select,creator,saveArea);
     save.onclick=()=>{
-      const value=name.value.trim().slice(0,24);if(!value){status.textContent="Enter a seeker name.";return;}
+      const value=name.value.trim().slice(0,24);if(!value){status.textContent="Enter a seeker name.";name.focus();return;}
       const favourite=collection.some(m=>m.barcode===select.value)?select.value:"";
       // Keep original appearance/cosmetic metadata for old backups and clients; never offer it as a choice.
       let nextProfile={...profile,name:value,favourite,appearance:profile.appearance||hunterAppearance(),cosmetic:profile.cosmetic||"Rookie Hunter"};
       if(avatarApi&&currentVersion)nextProfile=avatarApi.updateProfile(nextProfile,choices);
-      if(saveExpansion({...expansion,profile:nextProfile})){document.getElementById("hunterWelcome")?.remove();renderHunterProfile();}
+      if(saveExpansion({...expansion,profile:nextProfile})){closeCreator();document.getElementById("hunterWelcome")?.remove();renderHunterProfile();}
       else status.textContent="Profile could not be saved.";
     };
-    card.append(title,rankText,name,select,creator,save,status);const scienceTitle=researchTitle();if(scienceTitle){const p=document.createElement("p");p.textContent="🔬 "+scienceTitle;card.append(p);}root.append(card);
+    const scienceTitle=researchTitle();if(scienceTitle){const p=document.createElement("p");p.textContent="🔬 "+scienceTitle;card.append(p);}root.append(card);
     const favourite=collection.find(m=>m.barcode===profile.favourite);
     if(favourite){const f=document.createElement("article");f.className="inventory-card";const label=document.createElement("h3");label.textContent="FAVOURITE • "+favourite.name;f.append(label,createArtwork(favourite,true));root.append(f);}
     const stats=document.createElement("article");stats.className="inventory-card";

@@ -781,6 +781,7 @@ test("Seeker V4 is the only creator, fits phone widths and persists through acco
     await select(page,'Wrist accessory','Rift Scanner');
     await select(page,'Waist accessory','Pouch');
     await select(page,'Gloves','Fingerless gloves');
+    await page.waitForFunction(({selector,first})=>document.querySelector(selector)?.toDataURL()!==first,{selector:canvasSelector,first});
     assert.notEqual(await rendered(page),first,"Real artwork pixels change");
     for(const width of [320,390,430]){
       await page.setViewportSize({width,height:844});
@@ -847,6 +848,112 @@ test("A previously disabled V4 profile reopens its existing V4 character without
     assert.deepEqual(stored.avatarV4.choices,choices);
     assert.deepEqual(stored.appearance,appearance);
     assert.equal(stored.cosmetic,original.cosmetic);
+    await assertNoGuestWrites(page);
+  }finally{await context.close();}
+});
+
+test("Full-screen V4 creator fits compact and modern iPhones, preserves its canvas and saves without duplicate controls", {timeout:90000}, async()=>{
+  const original={name:"iPhone Seeker",favourite:monster.barcode,appearance:{style:"spiky"},cosmetic:"Rookie Hunter"};
+  const {context,newPage}=await fixtureContext({seekerProfile:original});
+  const openProfile=async(page)=>{
+    await page.locator('#mainGameNav [data-section="moreSection"]').click();
+    const all=page.locator('#moreSection details.more-all-features');
+    if(await all.getAttribute('open')===null)await all.locator('summary').click();
+    await page.locator('#moreSection [data-section="profileSection"]').click();
+  };
+  const dialogSelector='.seeker-focus-dialog[open]';
+  const canvasSelector='#profileSection .seeker-avatar-stage canvas';
+  try{
+    const page=await newPage();await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(page);await openProfile(page);
+    await page.waitForFunction(sel=>document.querySelector(sel)?.getContext('2d').getImageData(190,300,1,1).data[3]>40,canvasSelector,{timeout:15000});
+    await page.evaluate(sel=>{window.__originalSeekerCanvas=document.querySelector(sel);},canvasSelector);
+    await page.getByRole('button',{name:'Full-screen editor',exact:true}).click();
+    const dialog=page.locator(dialogSelector);await dialog.waitFor();
+    assert.equal(await dialog.getByRole('button',{name:'SAVE PROFILE',exact:true}).count(),1);
+    assert.equal(await page.locator('#profileSection .seeker-layered-controls').count(),1);
+    assert.equal(await page.locator(canvasSelector).count(),1);
+    assert.equal(await dialog.locator(".seeker-avatar-stage canvas").evaluate(c=>c===window.__originalSeekerCanvas),true);
+    const choice=(name)=>dialog.getByRole('combobox',{name,exact:true});
+    await choice('Character base').selectOption({label:'Feminine'});
+    await choice('Hairstyle').selectOption({label:'High ponytail'});
+    await choice('Hair colour').selectOption({label:'Silver'});
+    await dialog.getByRole('tab',{name:'Clothing',exact:true}).click();
+    await choice('Jacket').selectOption({label:'Dune Ranger'});
+    await choice('Trousers').selectOption({label:'Urban Tracker'});
+    await choice('Boots').selectOption({label:'Trail Scout'});
+    await dialog.getByRole('tab',{name:'Accessories',exact:true}).click();
+    await choice('Gloves').selectOption({label:'Fingerless gloves'});
+    await choice('Headwear').selectOption({label:'Goggles'});
+    await page.waitForFunction(sel=>document.querySelector(sel)===window.__originalSeekerCanvas,canvasSelector);
+    // The header, full-body preview and save action never scroll out of the visible
+    // dialog; only the option panel scrolls at compact screen heights.
+    for(const [width,height] of [[320,568],[375,667],[390,844],[430,932],[844,390]]){
+      await page.setViewportSize({width,height});
+      for(const category of ['Appearance','Clothing','Accessories']){
+        await dialog.getByRole('tab',{name:category,exact:true}).click();
+        const dimensions=await dialog.evaluate(d=>{
+          const box=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height};};
+          const panel=d.querySelector('[role="tabpanel"]:not([hidden])');
+          return {viewport:{w:innerWidth,h:innerHeight},dialog:box(d),header:box(d.querySelector('.seeker-focus-header')),stage:box(d.querySelector('.seeker-avatar-stage')),
+            canvas:box(d.querySelector('canvas')),tabs:box(d.querySelector('.seeker-editor-tabs')),panel:box(panel),panelScroll:panel.scrollHeight,panelClient:panel.clientHeight,
+            save:box(d.querySelector('.seeker-save-area button')),controls:[...panel.querySelectorAll('select')].map(s=>({...box(s),font:parseFloat(getComputedStyle(s).fontSize)}))};
+        });
+        const {viewport,stage,canvas,tabs,panel,save,header,controls}=dimensions;
+        const within=(b)=>b.x>=-1&&b.y>=-1&&b.right<=viewport.w+1&&b.bottom<=viewport.h+1;
+        assert.ok([dimensions.dialog,stage,canvas,tabs,panel,save,header].every(within),JSON.stringify({width,height,category,dimensions}));
+        assert.ok(stage.height>=100&&canvas.height>=90&&panel.height>=40&&save.height>=44,JSON.stringify({width,height,category,dimensions}));
+        assert.ok(controls.length>=3&&controls.every(c=>c.x>=-1&&c.right<=viewport.w+1&&c.height>=44&&c.font>=16),JSON.stringify({width,height,category,dimensions}));
+        assert.ok(canvas.y>=stage.y-1&&canvas.bottom<=stage.bottom+1,"Avatar must be fully visible");
+        assert.ok(panel.bottom<=save.y+1,"Options cannot overlap Save");
+        if(dimensions.panelScroll>dimensions.panelClient+1){
+          await dialog.locator('[role="tabpanel"]:not([hidden]) select').last().scrollIntoViewIfNeeded();
+          const visible=await dialog.locator('[role="tabpanel"]:not([hidden]) select').last().evaluate(s=>{
+            const r=s.getBoundingClientRect(),p=s.closest('[role="tabpanel"]').getBoundingClientRect();return r.bottom<=p.bottom+1&&r.top>=p.top-1;
+          });
+          assert.ok(visible,"Last option can be scrolled completely into view");
+        }
+      }
+    }
+    await page.setViewportSize({width:390,height:844});
+    await dialog.getByRole('button',{name:'Back',exact:true}).click();
+    await dialog.waitFor({state:'hidden'});
+    assert.equal(await page.locator(canvasSelector).evaluate(c=>c===window.__originalSeekerCanvas),true);
+    assert.equal(await page.locator('#profileSection .seeker-layered-controls').count(),1);
+    assert.equal(JSON.parse((await saved(page,[prefix+'monsterDiscoveryExpansion']))[prefix+'monsterDiscoveryExpansion']).profile.avatarV4,undefined,"Back does not save automatically");
+    await page.getByRole('button',{name:'Full-screen editor',exact:true}).click();
+    await dialog.waitFor();await dialog.getByRole('tab',{name:'Clothing',exact:true}).click();
+    assert.equal(await choice('Jacket').inputValue(),'4');
+    await dialog.getByRole('button',{name:'SAVE PROFILE',exact:true}).click();
+    await dialog.waitFor({state:'hidden'});
+    await page.waitForFunction(()=>{const row=JSON.parse(localStorage.getItem('__fixture_remote')||'null');return JSON.parse(row?.payload?.data?.monsterDiscoveryExpansion||'{}').profile?.avatarV4?.choices?.jacket===4;},null,{timeout:20000});
+    const stored=JSON.parse((await saved(page,[prefix+'monsterDiscoveryExpansion']))[prefix+'monsterDiscoveryExpansion']).profile;
+    assert.deepEqual([stored.avatarV4.choices.sex,stored.avatarV4.choices.hair,stored.avatarV4.choices.jacket,stored.avatarV4.choices.trousers,stored.avatarV4.choices.boots,stored.avatarV4.choices.gloves],[1,3,4,2,1,"fingerless"]);
+    assert.equal(stored.name,original.name);assert.equal(stored.favourite,original.favourite);assert.deepEqual(stored.appearance,original.appearance);
+    assert.ok(JSON.parse((await saved(page))[prefix+'monsterCollection']).some(m=>m.barcode===monster.barcode&&m.level===monster.level));
+    await assertNoGuestWrites(page);
+  }finally{await context.close();}
+});
+
+test("A new Seeker can enter their name and save directly from full-screen mode", {timeout:45000}, async()=>{
+  const {context,newPage}=await fixtureContext({seekerProfile:{name:"",favourite:""}});
+  try{
+    const page=await newPage();await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(page);
+    await page.locator('#mainGameNav [data-section="moreSection"]').click();
+    const all=page.locator('#moreSection details.more-all-features');if(await all.getAttribute('open')===null)await all.locator('summary').click();
+    await page.locator('#moreSection [data-section="profileSection"]').click();
+    await page.getByRole('button',{name:'Full-screen editor',exact:true}).click();
+    const dialog=page.locator('.seeker-focus-dialog[open]');await dialog.waitFor();
+    const name=dialog.getByRole('textbox',{name:'Seeker name',exact:true});
+    await name.waitFor();
+    await dialog.getByRole('button',{name:'SAVE PROFILE',exact:true}).click();
+    await dialog.getByText('Enter a seeker name.',{exact:true}).waitFor();
+    await name.fill('First iPhone Seeker');
+    await dialog.getByRole('combobox',{name:'Character base',exact:true}).selectOption({label:'Feminine'});
+    await dialog.getByRole('button',{name:'SAVE PROFILE',exact:true}).click();
+    await dialog.waitFor({state:'hidden'});
+    await page.waitForFunction(()=>{const row=JSON.parse(localStorage.getItem('__fixture_remote')||'null');return JSON.parse(row?.payload?.data?.monsterDiscoveryExpansion||'{}').profile?.name==="First iPhone Seeker";},null,{timeout:20000});
+    const stored=JSON.parse((await saved(page,[prefix+'monsterDiscoveryExpansion']))[prefix+'monsterDiscoveryExpansion']).profile;
+    assert.equal(stored.name,"First iPhone Seeker");assert.equal(stored.avatarV4.choices.sex,1);
     await assertNoGuestWrites(page);
   }finally{await context.close();}
 });

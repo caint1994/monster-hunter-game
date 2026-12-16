@@ -60,7 +60,7 @@ function loadAssets(){
 function renderAvatar(canvas,raw){
   if(!assetNames.every(key=>clean[key]))throw new Error("Seeker artwork not loaded");
   const state=normalize(raw);
-  canvas.width=W;canvas.height=H;
+  if(canvas.width!==W)canvas.width=W;if(canvas.height!==H)canvas.height=H;
   const ctx=canvas.getContext("2d");
 
 function gm(n){return GARMENTS[n*2+state.sex]}
@@ -111,19 +111,50 @@ if(state.waist==="pouch")addAccessory("pouch",f?110:101,387,77,48);
 
   render();return canvas;
 }
+// A single canvas per avatar keeps edits smooth and avoids replacing a large backing
+// store on every native picker change. A burst of edits renders only the latest state.
+const avatarViews=new WeakMap();
 function createAvatar(choices){
   const wrapper=document.createElement("div");
   wrapper.className="seeker-avatar seeker-raster-avatar";
   wrapper.setAttribute("role","img");wrapper.setAttribute("aria-label","Custom Seeker character");
   const placeholder=document.createElement("span");placeholder.className="seeker-avatar-placeholder";placeholder.textContent="Loading character…";wrapper.append(placeholder);
-  const state=normalize(choices);
-  loadAssets().then(()=>{
-    if(!wrapper.isConnected)return;
-    const canvas=document.createElement("canvas");
-    renderAvatar(canvas,state);canvas.setAttribute("aria-hidden","true");
-    wrapper.replaceChildren(canvas);
-  }).catch(()=>{placeholder.textContent="Character artwork unavailable";wrapper.setAttribute("aria-label","Seeker character artwork unavailable");});
+  const view={state:normalize(choices),canvas:null,pending:false,loading:false};
+  function paint(){
+    view.pending=false;
+    if(!wrapper.isConnected||!view.canvas)return;
+    try{renderAvatar(view.canvas,view.state);}
+    catch{wrapper.replaceChildren(placeholder);placeholder.textContent="Character artwork unavailable";wrapper.setAttribute("aria-label","Seeker character artwork unavailable");view.canvas=null;}
+  }
+  function schedule(){
+    if(view.pending)return;
+    if(!view.canvas){
+      if(view.loading)return;
+      view.loading=true;
+      placeholder.textContent="Loading character…";
+      loadAssets().then(()=>{
+        view.loading=false;
+        if(!wrapper.isConnected)return;
+        view.canvas=document.createElement("canvas");view.canvas.setAttribute("aria-hidden","true");
+        paint();
+        if(!view.canvas)return;
+        wrapper.replaceChildren(view.canvas);
+        wrapper.setAttribute("aria-label","Custom Seeker character");
+      }).catch(()=>{view.loading=false;placeholder.textContent="Character artwork unavailable";wrapper.setAttribute("aria-label","Seeker character artwork unavailable");});
+      return;
+    }
+    view.pending=true;
+    if(typeof root.requestAnimationFrame==="function")root.requestAnimationFrame(paint);
+    else paint();
+  }
+  avatarViews.set(wrapper,{set(next){view.state=normalize(next);schedule();}});
+  schedule();
   return wrapper;
+}
+function updateAvatar(wrapper,choices){
+  const view=avatarViews.get(wrapper);
+  if(!view)return false;
+  view.set(choices);return true;
 }
 let editorSerial=0;
 function mountEditor(container,choices,onChange,{grouped=false}={}){
@@ -179,7 +210,7 @@ function mountEditor(container,choices,onChange,{grouped=false}={}){
   const reset=document.createElement("button");reset.type="button";reset.textContent="Reset look";reset.onclick=()=>{state={...stateDefault};sync();changed();};
   actions.append(random,reset);container.append(actions);sync();
 }
-const api=Object.freeze({normalize,fromProfile,updateProfile,loadAssets,renderAvatar,createAvatar,mountEditor});
+const api=Object.freeze({normalize,fromProfile,updateProfile,loadAssets,renderAvatar,createAvatar,updateAvatar,mountEditor});
 if(typeof module==="object"&&module.exports)module.exports=api;
 else root.ScanbornSeekerAvatar=api;
 })(typeof window==="object"?window:globalThis);
