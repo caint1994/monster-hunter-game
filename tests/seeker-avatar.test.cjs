@@ -73,19 +73,20 @@ test("V4-only creator migrates existing users, preserves wardrobe choices and re
     addEventListener(k,fn){this.events[k]=fn;}
     focus(){}
     setAttribute(k,v){this.attrs[k]=v;}
-    querySelector(){return null;}
+    querySelector(selector){const all=e=>[e,...e.children.flatMap(all)];return all(this).slice(1).find(e=>selector.startsWith(".")?e.className.split(" ").includes(selector.slice(1)):selector.startsWith("#")&&e.id===selector.slice(1))||null;}
     get isConnected(){return false;}
   }
   const root=new Elem("main"),home=new Elem("section"),battle=new Elem("div"),result=new Elem("div");
   const nodes={hunterProfileList:root,homeSection:home,battleSetupIdentity:battle};
   const original={name:"Cain",favourite:"",appearance:{style:"spiky",outfit:"#287eab"},cosmetic:"Arena Hunter"};
   const expansion={profile:original,claims:{x:{kind:"equipment"}},rivalCleared:12};
-  let saves=0;
+  let saves=0,navigation=null,rewards=2;
+  const all=e=>[e,...e.children.flatMap(all)];
   const sandbox=vm.createContext({
-    window:{},document:{createElement:t=>new Elem(t),getElementById:id=>nodes[id]},
+    window:{showSection:id=>{navigation=id}},document:{createElement:t=>new Elem(t),getElementById:id=>nodes[id]||[root,home,battle,result].flatMap(all).find(e=>e.id===id)},
     Image:class{set src(_){this.onerror()}},URL,console,
     expansion,expansionWritable:true,collection:[],missionState:{lifetimeWins:12,achievements:[]},bossMedals:new Set(),championshipWins:0,regions:[],
-    renderSeekerProgress:()=>{},hunterRank:()=>({rank:18,title:"Seeker"}),hunterPoints:()=>500,uniqueDiscoveryCount:()=>5,towerBest:()=>1,
+    renderSeekerProgress:()=>{},hunterRank:()=>({rank:18,title:"Seeker",minimum:450,next:950}),hunterPoints:()=>500,seekerRewardsReady:()=>rewards,uniqueDiscoveryCount:()=>5,towerBest:()=>1,
     hunterCosmetics:()=>[["Rookie Hunter","#287eab",true,"Default"],["Arena Hunter","#000",true,"Rank"]],
     hunterAvatar:()=>new Elem("svg"),rivalCleared:()=>12,standardCleared:()=>20,animateHunter:()=>{},
     researchTitle:()=>null,accountHuntRequest:null,readBossBadge:null
@@ -93,7 +94,6 @@ test("V4-only creator migrates existing users, preserves wardrobe choices and re
   sandbox.saveExpansion=next=>{saves++;sandbox.expansion=next;return true;};
   vm.runInContext(moduleSource,sandbox);
   vm.runInContext(section("  const hunterAppearanceOptions =","  // Premium ownership")+section("  function renderHunterProfile(){","  async function renderClubBossBadge("),sandbox);
-  const all=e=>[e,...e.children.flatMap(all)];
   const byText=(e,t)=>all(e).find(x=>x.textContent===t);
   sandbox.renderHunterProfile();
   assert.equal(saves,0);
@@ -142,6 +142,16 @@ test("V4-only creator migrates existing users, preserves wardrobe choices and re
   assert.deepEqual([opts.sex,opts.hair,opts.jacket,opts.trousers,opts.boots,opts.gloves],[1,4,2,5,3,"fingerless"]);
   assert.equal(sandbox.expansion.profile.cosmetic,"Arena Hunter");
   assert.equal(sandbox.expansion.rivalCleared,12);
+  assert.equal(byText(root,"Profile saved.").attrs["data-state"],"success");
+  assert.ok(byText(home,"Rank 18 · Seeker"));
+  assert.ok(byText(home,"50 / 500 EXP"));
+  assert.equal(byText(home,"2 rank rewards ready").className,"seeker-home-rewards");
+  assert.equal(all(home).find(x=>x.tag==="progress").value,50);
+  byText(home,"View Seeker profile").onclick();assert.equal(navigation,"profileSection");
+  const firstHomeAvatar=all(home).find(x=>x.className.includes("seeker-raster-avatar"));
+  rewards=0;sandbox.renderHunterIdentity(home,"homeHunterIdentity");
+  assert.equal(byText(home,"2 rank rewards ready"),undefined);
+  assert.equal(all(home).find(x=>x.className.includes("seeker-raster-avatar")),firstHomeAvatar);
   for(const [el,id] of [[home,"homeHunterIdentity"],[battle,"battleHunterIdentity"],[result,"resultHunterIdentity"]]){
     sandbox.renderHunterIdentity(el,id);
     assert.ok(all(el).some(x=>x.className.includes("seeker-raster-avatar")));

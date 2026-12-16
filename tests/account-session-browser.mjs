@@ -227,6 +227,7 @@ async function fixtureContext(options = {}) {
     expires_at:options.expired?1:Math.floor(Date.now()/1000)+3600};
   const payload=structuredClone(remotePayload);
   if(options.seekerProfile)payload.data.monsterDiscoveryExpansion=JSON.stringify({claims:{},equipped:{},eggs:{},skins:{},profile:options.seekerProfile});
+  if(options.seekerProgress)payload.data.monsterHunterMissions=JSON.stringify(options.seekerProgress);
   const initial = {
     monsterCollection:guestCollection,
     [authKey]:JSON.stringify(session), [resumeKey]:accountId,
@@ -732,8 +733,6 @@ test("Seeker V4 is the only creator, fits phone widths and persists through acco
   const {context,newPage}=await fixtureContext({seekerProfile:original});
   const openProfile=async(page)=>{
     await page.locator('#mainGameNav [data-section="moreSection"]').click();
-    const all=page.locator('#moreSection details.more-all-features');
-    if(await all.getAttribute('open')===null)await all.locator('summary').click();
     await page.locator('#moreSection [data-section="profileSection"]').click();
     await page.locator('#profileSection .seeker-avatar-stage').waitFor();
   };
@@ -832,8 +831,6 @@ test("A previously disabled V4 profile reopens its existing V4 character without
     await page.locator('#mainGameNav [data-section="homeSection"]').click();
     await page.locator('#homeHunterIdentity .seeker-raster-avatar canvas').waitFor({timeout:15000});
     await page.locator('#mainGameNav [data-section="moreSection"]').click();
-    const all=page.locator('#moreSection details.more-all-features');
-    if(await all.getAttribute('open')===null)await all.locator('summary').click();
     await page.locator('#moreSection [data-section="profileSection"]').click();
     const detail=page.locator('#profileSection .seeker-layered-controls');
     await page.locator('#profileSection .seeker-raster-avatar canvas').waitFor({timeout:15000});
@@ -857,8 +854,6 @@ test("Full-screen V4 creator fits compact and modern iPhones, preserves its canv
   const {context,newPage}=await fixtureContext({seekerProfile:original});
   const openProfile=async(page)=>{
     await page.locator('#mainGameNav [data-section="moreSection"]').click();
-    const all=page.locator('#moreSection details.more-all-features');
-    if(await all.getAttribute('open')===null)await all.locator('summary').click();
     await page.locator('#moreSection [data-section="profileSection"]').click();
   };
   const dialogSelector='.seeker-focus-dialog[open]';
@@ -939,7 +934,6 @@ test("A new Seeker can enter their name and save directly from full-screen mode"
   try{
     const page=await newPage();await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(page);
     await page.locator('#mainGameNav [data-section="moreSection"]').click();
-    const all=page.locator('#moreSection details.more-all-features');if(await all.getAttribute('open')===null)await all.locator('summary').click();
     await page.locator('#moreSection [data-section="profileSection"]').click();
     await page.getByRole('button',{name:'Full-screen editor',exact:true}).click();
     const dialog=page.locator('.seeker-focus-dialog[open]');await dialog.waitFor();
@@ -954,6 +948,97 @@ test("A new Seeker can enter their name and save directly from full-screen mode"
     await page.waitForFunction(()=>{const row=JSON.parse(localStorage.getItem('__fixture_remote')||'null');return JSON.parse(row?.payload?.data?.monsterDiscoveryExpansion||'{}').profile?.name==="First iPhone Seeker";},null,{timeout:20000});
     const stored=JSON.parse((await saved(page,[prefix+'monsterDiscoveryExpansion']))[prefix+'monsterDiscoveryExpansion']).profile;
     assert.equal(stored.name,"First iPhone Seeker");assert.equal(stored.avatarV4.choices.sex,1);
+    await assertNoGuestWrites(page);
+  }finally{await context.close();}
+});
+
+test("Home Seeker card gives one-tap access, accurate rank rewards and current V4 artwork on phone screens", {timeout:90000}, async()=>{
+  const original={name:"Returning Mobile Seeker",favourite:monster.barcode,appearance:{style:"spiky"},cosmetic:"Rookie Hunter",avatarV4:{version:1,enabled:true,choices:{sex:0,jacket:0}}};
+  const progress={day:new Date().toISOString().slice(0,10),scans:0,wins:0,evolutions:0,claimed:[],lifetimeWins:1,achievements:[],seekerXP:150,seekerClaimedRank:1};
+  const {context,newPage}=await fixtureContext({seekerProfile:original,seekerProgress:progress});
+  const homeCanvas='#homeHunterIdentity canvas';
+  const home=page=>page.locator('#homeHunterIdentity');
+  try{
+    const page=await newPage();await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(page);
+    await home(page).waitFor();
+    await home(page).getByText(original.name,{exact:true}).waitFor();
+    await home(page).getByText('Rank 2 · Rookie Seeker',{exact:true}).waitFor();
+    await home(page).getByText('50 / 125 EXP',{exact:true}).waitFor();
+    await home(page).getByText('1 rank reward ready',{exact:true}).waitFor();
+    assert.equal(await home(page).locator('progress').evaluate(p=>p.value),50);
+    assert.equal(await home(page).locator('progress').evaluate(p=>p.max),125);
+    assert.equal(await home(page).evaluate(e=>!!(e.compareDocumentPosition(document.getElementById('homeScanner'))&Node.DOCUMENT_POSITION_FOLLOWING)),true);
+    await page.waitForFunction(sel=>document.querySelector(sel)?.getContext('2d').getImageData(190,300,1,1).data[3]>40,homeCanvas,{timeout:15000});
+    const first=await page.locator(homeCanvas).evaluate(c=>c.toDataURL());
+    for(const width of [320,390,430]){
+      await page.setViewportSize({width,height:844});
+      const layout=await home(page).evaluate(e=>{
+        const box=x=>{const r=x.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,height:r.height};};
+        return {viewport:innerWidth,card:box(e),canvas:box(e.querySelector('canvas')),button:box(e.querySelector('button'))};
+      });
+      assert.ok([layout.card,layout.canvas,layout.button].every(b=>b.left>=-1&&b.right<=layout.viewport+1),JSON.stringify(layout));
+      assert.ok(layout.button.height>=44&&layout.button.bottom<=layout.card.bottom+1,"Profile shortcut remains large and inside the card");
+    }
+    await page.setViewportSize({width:390,height:844});
+    await home(page).getByRole('button',{name:'View Seeker profile',exact:true}).click();
+    await page.locator('#profileSection').waitFor();
+    await page.getByRole('button',{name:'‹ Back to Home',exact:true}).waitFor();
+    // Navigation must not claim a rank or modify the saved character.
+    const key=prefix+'monsterDiscoveryExpansion';
+    assert.equal(JSON.parse((await saved(page,[key]))[key]).profile.name,original.name);
+    await page.locator('#profileSection').getByRole('button',{name:/^Claim Rank 2/}).click();
+    const missionKey=prefix+'monsterHunterMissions';
+    assert.equal(JSON.parse((await saved(page,[missionKey]))[missionKey]).seekerClaimedRank,2);
+    await page.locator('#secondaryBackButton').click();
+    await home(page).waitFor();
+    assert.equal(await home(page).locator('.seeker-home-rewards').count(),0);
+    await home(page).getByRole('button',{name:'View Seeker profile',exact:true}).click();
+    await page.locator('#profileSection').getByRole('textbox',{name:'Seeker name',exact:true}).fill('Updated Seeker');
+    await page.locator('#profileSection').getByRole('button',{name:'Full-screen editor',exact:true}).click();
+    const dialog=page.locator('.seeker-focus-dialog[open]');await dialog.waitFor();
+    await dialog.getByRole('combobox',{name:'Character base',exact:true}).selectOption({label:'Feminine'});
+    await dialog.getByRole('tab',{name:'Clothing',exact:true}).click();
+    await dialog.getByRole('combobox',{name:'Jacket',exact:true}).selectOption({label:'Frost Expedition'});
+    await dialog.getByRole('button',{name:'SAVE PROFILE',exact:true}).click();
+    await page.getByText('Profile saved.',{exact:true}).waitFor();
+    await page.locator('#secondaryBackButton').click();
+    await home(page).getByText('Updated Seeker',{exact:true}).waitFor();
+    await page.waitForFunction(({sel,first})=>{const c=document.querySelector(sel);return !!c&&c.toDataURL()!==first&&c.getContext('2d').getImageData(190,300,1,1).data[3]>40;},{sel:homeCanvas,first});
+    const updated=await page.locator(homeCanvas).evaluate(c=>c.toDataURL());
+    await page.locator('#mainGameNav [data-section="battleSection"]').click();
+    await page.locator('#arenaModeButton').click();
+    const battle=page.locator('#battleHunterIdentity');await battle.waitFor();
+    await battle.getByText('Updated Seeker',{exact:true}).waitFor();
+    await page.waitForFunction(expected=>document.querySelector('#battleHunterIdentity canvas')?.toDataURL()===expected,updated,{timeout:15000});
+    await page.locator('#mainGameNav [data-section="moreSection"]').click();
+    assert.equal(await page.locator('#moreSection details.more-all-features').getAttribute('open'),null,"More profile shortcut does not require expanding the menu");
+    await page.locator('#moreSection [data-section="profileSection"]').click();
+    await page.getByRole('button',{name:'‹ Back to menu',exact:true}).waitFor();
+    assert.equal(await page.locator('#profileSection').getByRole('textbox',{name:'Seeker name',exact:true}).inputValue(),'Updated Seeker');
+    await page.waitForFunction(()=>{const r=JSON.parse(localStorage.getItem('__fixture_remote')||'null');return JSON.parse(r?.payload?.data?.monsterDiscoveryExpansion||'{}').profile?.name==='Updated Seeker';},null,{timeout:20000});
+    const stored=JSON.parse((await saved(page,[key]))[key]).profile;
+    assert.deepEqual([stored.name,stored.avatarV4.choices.sex,stored.avatarV4.choices.jacket],['Updated Seeker',1,3]);
+    assert.equal(stored.favourite,original.favourite);
+    assert.equal(JSON.parse((await saved(page,[missionKey]))[missionKey]).seekerClaimedRank,2);
+    await assertNoGuestWrites(page);
+  }finally{await context.close();}
+});
+
+test("Seeker onboarding remains optional and the profile is available directly from More after dismissal", {timeout:45000}, async()=>{
+  const {context,newPage}=await fixtureContext({seekerProfile:{name:"",favourite:""}});
+  try{
+    const page=await newPage();await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(page);
+    const welcome=page.locator('#hunterWelcome');await welcome.waitFor();
+    assert.equal(await welcome.evaluate(e=>!!(e.compareDocumentPosition(document.getElementById('homeScanner'))&Node.DOCUMENT_POSITION_FOLLOWING)),true);
+    assert.equal(await page.locator('#homeHunterIdentity').isVisible(),false);
+    await welcome.getByRole('button',{name:'MAYBE LATER',exact:true}).click();
+    await welcome.waitFor({state:'detached'});
+    await page.reload({waitUntil:'domcontentloaded'});await waitForAccountGame(page);
+    assert.equal(await page.locator('#hunterWelcome').count(),0);
+    await page.locator('#mainGameNav [data-section="moreSection"]').click();
+    await page.locator('#moreSection [data-section="profileSection"]').click();
+    await page.locator('#profileSection').getByRole('button',{name:'Full-screen editor',exact:true}).waitFor();
+    assert.equal(await page.locator('#profileSection').getByRole('textbox',{name:'Seeker name',exact:true}).inputValue(),'');
     await assertNoGuestWrites(page);
   }finally{await context.close();}
 });

@@ -591,6 +591,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   const primarySections = ["homeSection", "collectionSection", "scannerSection", "battleSection", "moreSection"];
   let currentSection;
+  let profileBackSection="moreSection";
   let firstHuntCamera = false;
   function renderNewSeekerGuide(){
     const guide=document.getElementById("newSeekerGuide");
@@ -668,6 +669,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (document.getElementById("hunterClubsSection")) sections.push("hunterClubsSection");
     const secondary = !primarySections.includes(sectionId);
     document.getElementById("secondaryPageNav").hidden = firstHuntOpen || !secondary;
+    if(sectionId==="profileSection"&&currentSection!==sectionId)profileBackSection=currentSection==="homeSection"?"homeSection":"moreSection";
+    const secondaryBack=document.getElementById("secondaryBackButton");
+    if(secondaryBack){
+      const destination=sectionId==="profileSection"?profileBackSection:"moreSection";
+      secondaryBack.textContent=destination==="homeSection"?"‹ Back to Home":"‹ Back to menu";
+      secondaryBack.onclick=()=>window.showSection(destination);
+    }
     document.querySelectorAll(".main-navigation button[data-section]").forEach(button => {
       const active = button.dataset.section === sectionId || (button.dataset.section === "moreSection" && secondary);
       button.setAttribute("aria-current", active ? "page" : "false");
@@ -2147,23 +2155,47 @@ document.addEventListener("DOMContentLoaded", async () => {
     placeholder.setAttribute("role","img");placeholder.setAttribute("aria-label","Seeker character artwork unavailable");placeholder.textContent="Character artwork unavailable";return placeholder;
   }
   function renderHunterIdentity(root,id,mood="idle"){
-    if(!root||!expansion.profile?.name)return;
-    const profile=expansion.profile;
+    if(!root)return;
+    const profile=expansion.profile||{};
     let card=document.getElementById(id);
-    if (!card) {
-      card = document.createElement("article");
-      card.id = id;
-      card.className = "inventory-card";
-      if (id === "homeHunterIdentity") root.append(card);
-      else root.prepend(card);
+    // Recovery and account reload can replace profile metadata. Never leave stale identity visible.
+    if(!profile.name){if(card){card.hidden=true;card.replaceChildren();}return;}
+    if(!card){
+      card=document.createElement("article");card.id=id;card.className="inventory-card";
+      root.prepend(card);
     }
+    card.hidden=false;
     const avatarApi=typeof window==="object"?window.ScanbornSeekerAvatar:null;
-    const avatar=createSeekerAvatar(avatarApi?.fromProfile(profile));
+    const choices=avatarApi?.fromProfile(profile);
+    // Reuse the small V4 preview across view changes, avoiding needless canvas allocation.
+    let avatar=card.querySelector(".seeker-raster-avatar");
+    if(!avatar||!avatarApi?.updateAvatar?.(avatar,choices))avatar=createSeekerAvatar(choices);
     const name=document.createElement("strong");name.textContent=profile.name||"Seeker";
-    const rank=document.createElement("p");rank.textContent=rivalCleared()>=400?"Rival Champion":standardCleared()>=400?"Arena Champion":rivalCleared()>=350?"Rival Elite":standardCleared()>=350?"Arena Elite":hunterRank(hunterPoints()).title;
-    const level=hunterRank(hunterPoints()).rank;
-    const levelText=document.createElement("p");levelText.textContent="Rank "+(level||1);
-    card.replaceChildren(avatar,name,rank,levelText);
+    const points=hunterPoints(),progress=hunterRank(points);
+    const title=rivalCleared()>=400?"Rival Champion":standardCleared()>=400?"Arena Champion":rivalCleared()>=350?"Rival Elite":standardCleared()>=350?"Arena Elite":progress.title;
+    const rank=document.createElement("p");rank.textContent=title;
+    const levelText=document.createElement("p");levelText.textContent="Rank "+(progress.rank||1);
+    if(id==="homeHunterIdentity"){
+      card.className="inventory-card seeker-home-identity";
+      const details=document.createElement("div");details.className="seeker-home-details";
+      const rankLine=document.createElement("p");rankLine.className="seeker-home-rank";rankLine.textContent=levelText.textContent+" · "+title;
+      const bar=document.createElement("progress");bar.max=Math.max(1,progress.next-progress.minimum);bar.value=Math.max(0,points-progress.minimum);bar.setAttribute("aria-label","Seeker EXP to Rank "+(progress.rank+1));
+      const exp=document.createElement("p");exp.className="seeker-home-exp";exp.textContent=bar.value.toLocaleString()+" / "+bar.max.toLocaleString()+" EXP";
+      const open=document.createElement("button");open.type="button";open.className="seeker-home-open";open.textContent="View Seeker profile";open.onclick=()=>window.showSection("profileSection");
+      details.append(name,rankLine,bar,exp);
+      const ready=seekerRewardsReady();
+      if(ready){
+        const badge=document.createElement("p");badge.className="seeker-home-rewards";badge.textContent=ready+" rank reward"+(ready===1?"":"s")+" ready";details.append(badge);
+      }
+      details.append(open);card.replaceChildren(avatar,details);
+    }else card.replaceChildren(avatar,name,rank,levelText);
+  }
+  function refreshSeekerIdentityCards(){
+    renderHunterIdentity(document.getElementById("homeSection"),"homeHunterIdentity");
+    for(const id of ["battleHunterIdentity","resultHunterIdentity"]){
+      const existing=document.getElementById(id);
+      if(existing?.parentNode)renderHunterIdentity(existing.parentNode,id);
+    }
   }
   // Premium ownership is fail-closed until a verified purchase service exists.
   var hunterSelection={},monsterSelections=new Map();
@@ -2264,7 +2296,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     refreshAvatar();
     const save=document.createElement("button");save.type="button";save.textContent="SAVE PROFILE";save.disabled=!expansionWritable;
-    const status=document.createElement("p");status.setAttribute("role","status");
+    const status=document.createElement("p");status.id="seekerProfileStatus";status.setAttribute("role","status");
     const saveArea=document.createElement("div");saveArea.className="seeker-save-area";saveArea.append(status,save);
     // Move the same editor, name and save controls into a native modal. No duplicate
     // avatar state, no implicit save, and no competing game navigation behind it.
@@ -2307,13 +2339,16 @@ document.addEventListener("DOMContentLoaded", async () => {
       card.append(title,rankText,name,select,creator,saveArea,dialogSaveAnchor);
     }else card.append(title,rankText,name,select,creator,saveArea);
     save.onclick=()=>{
-      const value=name.value.trim().slice(0,24);if(!value){status.textContent="Enter a seeker name.";name.focus();return;}
+      const value=name.value.trim().slice(0,24);if(!value){status.setAttribute("data-state","error");status.textContent="Enter a seeker name.";name.focus();return;}
       const favourite=collection.some(m=>m.barcode===select.value)?select.value:"";
       // Keep original appearance/cosmetic metadata for old backups and clients; never offer it as a choice.
       let nextProfile={...profile,name:value,favourite,appearance:profile.appearance||hunterAppearance(),cosmetic:profile.cosmetic||"Rookie Hunter"};
       if(avatarApi&&currentVersion)nextProfile=avatarApi.updateProfile(nextProfile,choices);
-      if(saveExpansion({...expansion,profile:nextProfile})){closeCreator();document.getElementById("hunterWelcome")?.remove();renderHunterProfile();}
-      else status.textContent="Profile could not be saved.";
+      if(saveExpansion({...expansion,profile:nextProfile})){
+        closeCreator();document.getElementById("hunterWelcome")?.remove();refreshSeekerIdentityCards();renderHunterProfile();
+        const saved=document.getElementById("seekerProfileStatus");if(saved){saved.setAttribute("data-state","success");saved.textContent="Profile saved.";}
+      }
+      else {status.setAttribute("data-state","error");status.textContent="Profile could not be saved.";}
     };
     const scienceTitle=researchTitle();if(scienceTitle){const p=document.createElement("p");p.textContent="🔬 "+scienceTitle;card.append(p);}root.append(card);
     const favourite=collection.find(m=>m.barcode===profile.favourite);
@@ -10962,13 +10997,13 @@ if(secureWild){
   try{await refreshSecureWild();}catch{secureWildError="Unable to verify server encounter status. Reconnect before scanning.";}
 }
 openGameStart();
-if(!testMode&&expansionWritable&&!expansion.profile?.appearance&&!expansion.profile?.welcomeDismissed&&document.getElementById("homeSection")){
+if(!testMode&&expansionWritable&&!expansion.profile?.name&&!expansion.profile?.welcomeDismissed&&document.getElementById("homeSection")){
   const home=document.getElementById("homeSection"),welcome=document.createElement("article");welcome.className="inventory-card";welcome.id="hunterWelcome";
   const title=document.createElement("h2");title.textContent=collection.length?"CUSTOMISE YOUR SEEKER":"WELCOME, SEEKER!";
   const intro=document.createElement("p");intro.textContent="Choose your name and customise your character. Your adventure awaits!";
   const create=document.createElement("button");create.textContent="CREATE YOUR SEEKER";create.onclick=()=>{window.showSection("profileSection");};
   const later=document.createElement("button");later.textContent="MAYBE LATER";later.onclick=()=>{if(saveExpansion({...expansion,profile:{...expansion.profile,welcomeDismissed:true}}))welcome.remove();};
-  welcome.append(title,intro,create,later);home.append(welcome);
+  welcome.append(title,intro,create,later);home.insertBefore(welcome,document.getElementById("newSeekerGuide"));
 }
 accountCheckpoint();
 void refreshGiftNotice();

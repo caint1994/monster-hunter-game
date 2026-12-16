@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Scanborn</title>
   <meta name="description" content="Discover the unseen. Scan everyday barcodes to find, train and evolve Scanborn.">
-  <link rel="stylesheet" href="style.css?v=20261216-seeker-v4-iphone">
+  <link rel="stylesheet" href="style.css?v=20261216-seeker-profile-access">
   <style>
 #inventorySupplyFilters[hidden]{display:none!important}#inventorySupplyFilters button{min-height:44px;flex:1 1 auto}#inventorySupplyFilters button[aria-pressed="true"]{outline:2px solid #22c55e;outline-offset:1px}
 
@@ -126,7 +126,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
       </div>
     </header>
     <div id="secondaryPageNav" hidden>
-      <button class="secondary" type="button" onclick="showSection('moreSection')">‹ Back to menu</button>
+      <button id="secondaryBackButton" class="secondary" type="button" onclick="showSection('moreSection')">‹ Back to menu</button>
     </div>
 
 <section id="testBanner" hidden style="border:2px solid #f59e0b;padding:12px;margin:12px 0;border-radius:12px"><strong>DEVELOPER TEST MODE — temporary progress only</strong><p>Reload resets all test progress. Real saves are not used.</p><label for="testReward">Simulate discovery</label><select id="testReward"></select><button id="testDiscover">GENERATE TEST SCAN</button><a href="./">EXIT TEST MODE</a></section>
@@ -136,6 +136,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <p>Take your Scanborn into the arena and try your first battle.</p>
     <button id="battleFirstHunt" class="home-scan" type="button">Start your first battle</button>
   </section>
+  <article id="homeHunterIdentity" class="inventory-card seeker-home-identity" hidden></article>
   <section id="newSeekerGuide" class="inventory-card" aria-labelledby="newSeekerHeading" hidden>
     <h2 id="newSeekerHeading">Your first steps</h2>
     <p id="newSeekerHelp" role="status">Start by discovering your first Scanborn.</p>
@@ -188,6 +189,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
   <h2>Game menu</h2>
   <p>Quickly open the tools you use most. Expand All features for everything else.</p>
   <nav class="main-navigation secondary-navigation" aria-label="Popular game tools" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0 18px">
+    <button type="button" class="seeker-menu-shortcut" data-section="profileSection" onclick="showSection('profileSection')">Seeker Profile</button>
     <button type="button" onclick="showSection('inventorySection')">🎒 Inventory</button>
     <button type="button" onclick="showSection('trainingSection')">💪 Training</button>
     <button type="button" onclick="showSection('adventureSection')">🗺️ Adventure</button>
@@ -225,7 +227,6 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <section aria-labelledby="menuHunter">
       <h3 id="menuHunter">Seeker</h3>
       <div class="main-navigation secondary-navigation">
-        <button type="button" data-section="profileSection" onclick="showSection('profileSection')">Seeker Profile</button>
         <button type="button" data-section="settingsSection" onclick="showSection('settingsSection')">Settings</button>
       </div>
     </section>
@@ -886,7 +887,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="prismwing.js?v=1"></script>
 <script src="solmystra.js?v=1"></script>
 <script src="seeker-avatar.js?v=20261216-seeker-v4-iphone"></script>
-<script src="script.js?v=20261216-seeker-v4-iphone"></script>
+<script src="script.js?v=20261216-seeker-profile-access"></script>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
 <p>Two free Arena modes, each with its own ranking. Keep this lobby open while searching or battling.</p>
