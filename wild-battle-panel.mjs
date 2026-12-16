@@ -32,7 +32,7 @@ export function renderWildBattlePanel({root, client, execute, moveLabel, artwork
     add("p","HP "+state[side+"HP"]+" / "+state[side+"MaxHP"],card);
     const hp=add("progress","",card);hp.max=state[side+"MaxHP"];hp.value=state[side+"HP"];hp.style.width="100%";
     add("p","Signal "+state[side+"Signal"]+" / 100",card);
-    const condition=state[side+"Condition"];if(condition?.remaining>0)add("p",condition.kind,card);
+    const condition=state[side+"Condition"];if(condition?.remaining>0)add("p",condition.kind+" · "+condition.remaining+" action"+(condition.remaining===1?"":"s")+" remaining",card);
   }
   if(["won","lost"].includes(battle.status)){
     add("p","Battle complete. Secure reward settlement is pending.");
@@ -43,7 +43,10 @@ export function renderWildBattlePanel({root, client, execute, moveLabel, artwork
   if(uncertain)add("p","Connection interrupted. Refresh before taking another action.");
   const actions=add("div","");actions.style.display="grid";actions.style.gridTemplateColumns="repeat(2,minmax(0,1fr))";actions.style.gap="8px";
   const costs={energy:35,breaker:55,cleave:15,dash:20,breach:25,rush:40,burst:55,crash:65};
-  for(const key of state.playerCombat.moves||[])button(moveLabel(state.playerCombat,key),()=>client.action("core",key),locked||state.playerSignal<(costs[key]||0),actions);
+  for(const key of state.playerCombat.moves||[]){
+    const cost=costs[key]||0,need=Math.max(0,cost-state.playerSignal);
+    button(moveLabel(state.playerCombat,key)+(cost?" • "+cost+" Signal"+(need?" · Need "+need:""):""),()=>client.action("core",key),locked||need>0,actions);
+  }
   button("Guard • +30 Signal",()=>client.action("core","guard"),locked,actions);
   const roles={attacker:"Power Strike",tank:"Fortify",support:"Team Heal",disruptor:"Signal Jam"};
   if(roles[state.playerCombat.role])button(roles[state.playerCombat.role]+" • 40 Signal",()=>client.action("role"),locked||state.playerSignal<40,actions);

@@ -48,6 +48,7 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
       this.files = [];
       this.classes = new Set();
       this.classList = {
+        contains: name => this.classes.has(name),
         add: (...names) => names.forEach(n => this.classes.add(n)),
         remove: (...names) => names.forEach(n => this.classes.delete(n)),
         toggle: (name, force) => { const on=force===undefined?!this.classes.has(name):!!force; if(on)this.classes.add(name);else this.classes.delete(name);return on; }

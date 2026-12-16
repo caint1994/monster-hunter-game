@@ -203,7 +203,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (!testMode) {
         const [{createWildBattleClient}, {renderWildBattlePanel}] = await Promise.all([
           import("./wild-battle-client.mjs?v=1"),
-          import("./wild-battle-panel.mjs?v=1")
+          import("./wild-battle-panel.mjs?v=2")
         ]);
         if (accountEnded) return;
         secureWildPanelRenderer = renderWildBattlePanel;
@@ -317,6 +317,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (noticeLink) noticeLink.textContent = count === 1
         ? "A gift is waiting! Open your gift inbox."
         : count + " gifts are waiting! Open your gift inbox.";
+      if(currentSection==="homeSection")renderHomeRewardCentre();
+      else applyRewardNotificationBadges();
     } catch {
       // Gifting is optional; a failed notification check never blocks play or saving.
     } finally {
@@ -749,6 +751,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(changedSection&&sectionId==="collectionSection")restoreCollectionScroll();
     if(sectionId==="scannerSection"){
       refreshVisibleScannerPanels(true);
+      renderDiscoveryHistory();
+      renderScannerCountdowns();
       // Warm the decoder only on the scanner screen, never on Home or BornDex.
       void loadScannerLibrary().catch(()=>{});
     }
@@ -1490,7 +1494,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   function effectLabel(monster){
     const c=combatCondition(monster);
     const entries=Object.entries(currentBattle.stages?.get(monster)||{}).filter(([,v])=>v);
-    return [c?.remaining>0?c.kind+" ("+c.remaining+")":"",
+    return [c?.remaining>0?c.kind+" ("+c.remaining+" action"+(c.remaining===1?"":"s")+")":"",
       ...entries.map(([k,v])=>({attack:"ATK",defence:"DEF",speed:"SPD"})[k]+(v>0?" +":" ")+v)]
       .filter(Boolean).map(x=>" · "+x).join("");
   }
@@ -3407,6 +3411,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if(!inventoryWritable||barcodeClaimed(code))return;
       if(!saveExpansion({...expansion,claims:{...expansion.claims,[code]:reward.kind==="egg"?{...reward,baseline:uniqueDiscoveryCount()+1}:reward}})){statusText.textContent="Unable to save equipment.";return;}
       claim.disabled=true;missionEvent("scans",25);
+      recordDiscovery("item",title.textContent,description.textContent);
     }
     if(reward.rareEvent){const notice=document.createElement("p");notice.textContent="✦ EXCEPTIONAL DISCOVERY • "+reward.rareEvent.toUpperCase();monsterPanel.append(notice);}
     monsterPanel.append(title,description,claim);
@@ -3983,6 +3988,41 @@ document.addEventListener("DOMContentLoaded", async () => {
     heading.scrollIntoView({block:"nearest"});
   }
 
+  // Device/account-local journal. It is deliberately outside the cloud save
+  // allowlist; never record a barcode, request ID, email or tracking event.
+  const discoveryHistoryKey="scanbornRecentDiscoveriesV1";
+  function recentDiscoveries(){
+    try{
+      const entries=JSON.parse(gameStorage.getItem(discoveryHistoryKey)||"[]");
+      return Array.isArray(entries)?entries.filter(e=>e&&["monster","item","encounter"].includes(e.kind)&&
+        typeof e.title==="string"&&e.title.length<=100&&typeof e.detail==="string"&&e.detail.length<=300&&
+        Number.isFinite(e.at)&&e.at>0&&e.at<=Date.now()+60000).slice(0,30):[];
+    }catch{return [];}
+  }
+  function recordDiscovery(kind,title,detail){
+    try{
+      const entry={kind,title:String(title).slice(0,100),detail:String(detail).slice(0,300),at:Date.now()};
+      gameStorage.setItem(discoveryHistoryKey,JSON.stringify([entry,...recentDiscoveries()].slice(0,30)));
+      renderDiscoveryHistory();
+    }catch{/* The discovery is already saved; optional journal failure cannot reverse it. */}
+  }
+  function renderDiscoveryHistory(){
+    const list=document.getElementById("discoveryHistoryList"),filter=document.getElementById("discoveryHistoryFilter");
+    if(!list||!filter)return;
+    const entries=recentDiscoveries(),visible=entries.filter(e=>filter.value==="all"||e.kind===filter.value);
+    const summary=document.getElementById("discoveryHistoryCount");
+    if(summary)summary.textContent=entries.length?entries.length+" recent":"No discoveries yet";
+    list.replaceChildren();
+    if(!visible.length){const empty=document.createElement("p");empty.textContent=entries.length?"No matching discoveries.":"New successful scans will appear here.";list.append(empty);return;}
+    for(const entry of visible){
+      const row=document.createElement("div");row.className="discovery-history-row";
+      const title=document.createElement("strong");title.textContent=entry.title;
+      const detail=document.createElement("span");detail.textContent=entry.detail;
+      const time=document.createElement("time");time.dateTime=new Date(entry.at).toISOString();time.textContent=new Date(entry.at).toLocaleString(undefined,{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+      row.append(title,time,detail);list.append(row);
+    }
+  }
+  document.getElementById("discoveryHistoryFilter")?.addEventListener("change",renderDiscoveryHistory);
   function scannerFeedback(kind,title,details,next){
     const card=document.getElementById("scannerRewardFeedback");
     if(!card)return;
@@ -3995,6 +4035,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   function clearScannerFeedback(){
     const card=document.getElementById("scannerRewardFeedback");
     if(card)card.hidden=true;
+    const reset=document.getElementById("scannerResetCountdown");if(reset)reset.hidden=true;
   }
   function showLootDiscovery(barcode, reward) {
     monsterPanel.replaceChildren();
@@ -4016,6 +4057,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       claim.textContent = "REWARD COLLECTED!";
       statusText.textContent = "Loot stored in your Inventory!";
       scannerFeedback("success","Items added to Inventory",description.textContent,"Open Inventory to use your items.");
+      recordDiscovery("item",heading.textContent,description.textContent);
     }
     monsterPanel.append(heading, description, claim);
     return true;
@@ -6171,7 +6213,7 @@ function selectBattleMode(mode) {
     // The gift notice does not contain an authoritative gift count. Show a dot, never a guessed number.
     const notice=document.getElementById("giftNotice");
     const quests=knownQuestCount??collection.reduce((sum,monster)=>sum+monsterQuestRewardNotificationCount(monster,claimed),0);
-    return {missions:lifetime+daily,standard,rival,quests,rank:seekerRewardsReady(),expeditions:expeditionRewardNotificationCount(discoveries),gifts:Boolean(notice&&!notice.hidden)};
+    return {missions:missionsWritable&&economyWritable?lifetime+daily:0,standard,rival,quests,rank:seekerRewardsReady(),expeditions:expeditionRewardNotificationCount(discoveries),gifts:Boolean(notice&&!notice.hidden)};
   }
   function markClaimableReward(button,ready,count=1){
     if(!button || !ready || !button.classList || typeof button.append!=="function")return;
@@ -6188,6 +6230,7 @@ function selectBattleMode(mode) {
     const targets=[
       ["#homeMissionRewardsButton",counts.missions],
       ["#homeSeekerRewardsButton",counts.rank],
+      ["#homeQuestRewardsButton",counts.quests],
       ['[data-section="profileSection"]',counts.rank],
       ["#homeDailyMissionsButton",counts.missions],
       ['[data-section="collectionSection"]',counts.quests],
@@ -6205,7 +6248,8 @@ function selectBattleMode(mode) {
       ['.bottom-navigation [data-section="moreSection"]',counts.missions+counts.expeditions+counts.rank],
       ['.bottom-navigation [data-section="battleSection"]',counts.standard+counts.rival],
       ['.bottom-nav [data-section="battleSection"]',counts.standard+counts.rival],
-      ['#homeRewardCentre > summary',counts.missions+counts.standard+counts.rival+counts.expeditions+counts.rank+(counts.gifts?1:0)],
+      ['#homeRewardCentre > summary',counts.missions+counts.standard+counts.rival+counts.expeditions+counts.rank+counts.quests+(counts.gifts?1:0)],
+      ['.bottom-navigation [data-section="homeSection"]',counts.missions+counts.standard+counts.rival+counts.expeditions+counts.rank+counts.quests+(counts.gifts?1:0)],
       ['#homeRewardCentre a[href="gifts.html"]',counts.gifts?"":0],
       ['#accountGiftLink',counts.gifts?"":0]
     ];
@@ -6215,6 +6259,8 @@ function selectBattleMode(mode) {
         let badge=target.querySelector(".reward-notification-badge");
         if(!count && count!==""){
           if(badge)badge.remove();
+          target.classList.remove("has-reward-notification");
+          target.removeAttribute?.("data-reward-ready");
           continue;
         }
         if(!badge){badge=document.createElement("span");badge.className="reward-notification-badge";badge.setAttribute("aria-hidden","true");target.append(badge);}
@@ -6222,6 +6268,7 @@ function selectBattleMode(mode) {
         if(badge.textContent!==label)badge.textContent=label;
         badge.classList.toggle("reward-notification-dot",count==="");
         target.classList.add("has-reward-notification");
+        target.setAttribute("data-reward-ready",count===""?"Gift waiting":String(count)+" reward alerts");
       }
     }
   }
@@ -6242,14 +6289,19 @@ function selectBattleMode(mode) {
     if(rival)rival.textContent=rivalReady?rivalReady+" reward"+(rivalReady===1?"":"s")+" ready to claim":"No unclaimed milestones";
     const expeditionReady=total.expeditions;
     if(expedition)expedition.textContent=expeditionReady?"Expedition reward ready to claim":expeditionActive()?"Expedition in progress":"No expedition reward waiting";
+    const outstanding=total.missions+total.standard+total.rival+total.expeditions+total.rank+total.quests;
     const rewardSummary=document.getElementById("homeRewardsSummary");
-    if(rewardSummary){
-      const outstanding=total.missions+total.standard+total.rival+total.expeditions+total.rank+(total.gifts?1:0);
-      rewardSummary.textContent=outstanding?outstanding+" reward alert"+(outstanding===1?"":"s")+" ready":"Check rewards";
+    if(rewardSummary)rewardSummary.textContent=outstanding||total.gifts?
+      (outstanding?outstanding+" ready":"")+(total.gifts?(outstanding?" · ":"")+"Gift waiting":""):"No rewards waiting";
+    if(status)status.textContent=outstanding||total.gifts?"Choose a highlighted category to claim earned rewards.":"You're caught up on known rewards.";
+    const quest=document.getElementById("homeQuestRewards");
+    if(quest)quest.textContent=total.quests?total.quests+" monster quest reward"+(total.quests===1?"":"s")+" ready to claim":"No unclaimed monster quests";
+    for(const [id,count] of [["homeStandardRewardsButton",total.standard],["homeRivalRewardsButton",total.rival],
+      ["homeSeekerRewardsButton",total.rank],["homeMissionRewardsButton",total.missions],["homeQuestRewardsButton",total.quests],
+      ["homeExpeditionRewardsButton",total.expeditions]]){
+      document.getElementById(id)?.closest?.(".home-reward-row")?.classList.toggle("reward-ready",count>0);
     }
-    if(status)status.textContent=standardReady+rivalReady?
-      (standardReady+rivalReady)+" arena milestone reward"+(standardReady+rivalReady===1?" is":"s are")+" ready to claim.":
-      "No unclaimed Arena milestones. Check missions and your gift inbox for more rewards.";
+    home.querySelector?.('a[href="gifts.html"]')?.closest?.(".home-reward-row")?.classList.toggle("reward-ready",total.gifts);
     const discoveryNode=document.getElementById("homeDiscoveryMilestone");
     if(discoveryNode){
       discoveryNode.textContent=(discovery.ready?discovery.ready+" discovery reward"+(discovery.ready===1?"":"s")+" ready to claim. ":"")+
@@ -6299,6 +6351,12 @@ function selectBattleMode(mode) {
     window.showSection("missionsSection");
     focusClaimableMission(preferDiscovery);
   }
+  const homeQuestRewardsButton=document.getElementById("homeQuestRewardsButton");
+  if(homeQuestRewardsButton)homeQuestRewardsButton.onclick=()=>{
+    window.showSection("collectionSection");
+    const next=collection.find(monster=>monsterQuestRewardNotificationCount(monster)>0);
+    if(next&&currentSection==="collectionSection")showMonsterDetails(next,true);
+  };
   const homeMissionRewardsButton=document.getElementById("homeMissionRewardsButton");
   if(homeMissionRewardsButton)homeMissionRewardsButton.onclick=()=>{
     const ready=discoveryMilestoneSummary(uniqueDiscoveryCount(),missionState.achievements).ready;
@@ -7487,6 +7545,7 @@ function selectBattleMode(mode) {
 
       collectButton.textContent = "SCANBORN COLLECTED!";
       collectButton.disabled = true;
+      recordDiscovery("monster",monster.name,monster.rarity+(firstHunt?" · Starter collected":" · Added to BornDex"));
 
       if (firstHunt) {
         const seekerAwarded=awardSeekerXP(25);
@@ -7569,6 +7628,7 @@ function selectBattleMode(mode) {
       monsterPanel.replaceChildren(heading, art, message);
       statusText.textContent=result;
       scannerFeedback("success","Duplicate Scanborn",result,"Scan a different barcode to discover something new.");
+      recordDiscovery("monster",existing.name,maxed?"Duplicate · 1 Lesser Essence":"Duplicate · +"+receipt.applied+" monster EXP");
       countSharedDiscovery(barcode, sharedScan);
       return;
     }
@@ -7590,6 +7650,7 @@ function selectBattleMode(mode) {
       discoveryReveal("rare");
       statusText.textContent = "A wild enemy appeared!";
       scannerFeedback("warning","Wild encounter","This barcode revealed an enemy.","Resolve the encounter before scanning again.");
+      recordDiscovery("encounter","Wild encounter discovered","Encounter must be resolved in Battle.");
       return;
     }
     if (reward.kind === "skin") {showExpansionReward(barcode,reward);return;}
@@ -7673,24 +7734,55 @@ function selectBattleMode(mode) {
   energyDisplay.setAttribute("role", "status");
   energyDisplay.style.cssText = "padding:10px 14px;margin:10px 0;border:1px solid currentColor;border-radius:12px;font-weight:600;text-align:center";
   energyDisplay.textContent = "⚡ Scanner Energy: checking…";
-  scannerSection.insertBefore(energyDisplay, document.getElementById("scannerActivity"));
+  scannerSection.insertBefore(energyDisplay, document.getElementById("scannerEnergyProgress"));
   let scannerEnergyReadId = 0;
+  let scannerEnergySnapshot=null,scannerResetAt=null;
+  function countdownText(milliseconds){
+    const seconds=Math.max(0,Math.ceil(milliseconds/1000));
+    const h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),sec=seconds%60;
+    return (h?h+"h ":"")+m+"m "+String(sec).padStart(2,"0")+"s";
+  }
+  function renderScannerCountdowns(){
+    if(document.hidden||currentSection!=="scannerSection"||scannerSection.classList.contains("scanner-fullscreen"))return;
+    const state=scannerEnergySnapshot;
+    if(state){
+      const deadline=Date.parse(state.next_at||"");
+      const label=state.developer?"⚡ Scanner Energy: unlimited developer scans":
+        "⚡ Scanner Energy: "+state.energy+"/"+state.capacity+
+        (Number.isFinite(deadline)?deadline>Date.now()?" • +1 in "+countdownText(deadline-Date.now()):" • Charge due; checking at next refresh":
+          state.energy>=state.capacity?" • fully charged":" • Next charge time unavailable");
+      if(energyDisplay.textContent!==label)energyDisplay.textContent=label;
+      const progress=document.getElementById("scannerEnergyProgress");
+      if(progress){progress.hidden=state.developer===true;progress.max=Math.max(1,state.capacity||1);progress.value=state.energy;}
+    }
+    const reset=document.getElementById("scannerResetCountdown");
+    if(reset&&!reset.hidden&&scannerResetAt){
+      const remaining=scannerResetAt-Date.now();
+      const label=remaining>0?"Daily reset in "+countdownText(remaining)+" · 00:00 UTC":"Daily reset reached — scan again to verify eligibility.";
+      if(reset.textContent!==label)reset.textContent=label;
+    }
+  }
+  // Display-only timer. Existing visible panel polling is the sole periodic RPC.
+  setInterval(renderScannerCountdowns,1000);
   async function refreshScannerEnergy(read = readScannerEnergy) {
     const id = ++scannerEnergyReadId, accountRead = readScannerEnergy;
     if (!accountRead) {
+      scannerEnergySnapshot=null;
+      document.getElementById("scannerEnergyProgress").hidden=true;
       energyDisplay.textContent = "⚡ Scanner Energy: sign in to sync charges";
       return;
     }
     try {
       const state = await read();
       if (id !== scannerEnergyReadId || accountRead !== readScannerEnergy) return;
-      energyDisplay.textContent = state.developer
-        ? "⚡ Scanner Energy: unlimited developer scans"
-        : "⚡ Scanner Energy: " + state.energy + "/" + state.capacity +
-          (state.next_at ? " • +1 in " + Math.max(1,Math.ceil((Date.parse(state.next_at)-Date.now())/60000)) + " min" : " • fully charged");
+      scannerEnergySnapshot=state;
+      renderScannerCountdowns();
     } catch {
-      if (id === scannerEnergyReadId && accountRead === readScannerEnergy)
+      if (id === scannerEnergyReadId && accountRead === readScannerEnergy){
+        scannerEnergySnapshot=null;
+        document.getElementById("scannerEnergyProgress").hidden=true;
         energyDisplay.textContent = "⚡ Scanner Energy: unavailable while offline";
+      }
     }
   }
   const verifiedBattleProgressBox = document.createElement("div");
@@ -7750,6 +7842,9 @@ function selectBattleMode(mode) {
     weeklyClaimButton.disabled = true;
     ++scannerWeeklyReadId;
     ++scannerEnergyReadId;
+    scannerEnergySnapshot=null;
+    energyDisplay.textContent="⚡ Scanner Energy: checking…";
+    document.getElementById("scannerEnergyProgress").hidden=true;
     try {
       const result = await scannerWeeklyChallenge(true);
       if (result.need_space) weeklyChallengeLabel.textContent = "Use some energy first (47 or fewer) to claim all 3 charges.";
@@ -7797,12 +7892,19 @@ function selectBattleMode(mode) {
     return {status:"accepted",day:today};
   }
 
-  function showScanRejection(barcode, status) {
+  function showScanRejection(barcode, status, day) {
     showScannerResult(true);
     barcodeNumber.textContent=barcode;
     monsterPanel.replaceChildren();
     if(status==="already_claimed"){showClaimedBarcode(barcode);return;}
     if(status==="already_scanned_today"){
+      const reset=document.getElementById("scannerResetCountdown");
+      if(reset){
+        const midnight=Date.parse(day+"T00:00:00Z");
+        scannerResetAt=Number.isFinite(midnight)?midnight+86400000:Date.parse(new Date().toISOString().slice(0,10)+"T00:00:00Z")+86400000;
+        reset.hidden=false;
+        renderScannerCountdowns();
+      }
       statusText.textContent="Already scanned today — no energy used.";
       scannerFeedback("info","Already scanned today","You can scan this barcode again after the daily reset. No energy was used.","Try a different barcode.");
     }else if(status==="insufficient_energy"){
@@ -7866,6 +7968,7 @@ function selectBattleMode(mode) {
         monsterPanel.style.display = "block";
         barcodeNumber.textContent = barcode;
         statusText.textContent = "Epic invite reward collected!";
+        recordDiscovery("monster",monster.name,"Epic · Invite reward");
         discoveryReveal("Epic");
       } catch {
         statusText.textContent = "Could not check your invite reward. Reconnect and scan again.";
@@ -7885,7 +7988,7 @@ function selectBattleMode(mode) {
         result = await registerAccountScan(barcode, requestId, locallyClaimed);
         if(result.status==="accepted"&&secureWild&&secureWildMode==="enabled"){
           await refreshSecureWild();
-          if(secureWildPending()){pendingAccountScans.delete(barcode);window.showSection("battleSection");void refreshScannerEnergy();return;}
+          if(secureWildPending()){pendingAccountScans.delete(barcode);recordDiscovery("encounter","Wild encounter discovered","Server-verified encounter must be resolved in Battle.");window.showSection("battleSection");void refreshScannerEnergy();return;}
         }
       } else {
         result = await (navigator.locks && !testMode
@@ -7900,7 +8003,7 @@ function selectBattleMode(mode) {
     }
     pendingAccountScans.delete(barcode);
     if (result.status!=="accepted") {
-      showScanRejection(barcode,result.status);
+      showScanRejection(barcode,result.status,result.day);
       void refreshScannerEnergy();
       return;
     }
@@ -8669,8 +8772,14 @@ function updateBattleSignals() {
     const accuracy=moveAccuracy(key,player),crit=moveCrit(key,player);
     button.classList.add("core-move");
     const icon=move.pierce?"":battleTypeSymbols[moveElement(player,move.energy)]+" ";
-    button.textContent=icon+moveTitle(player,key).toUpperCase()+"\n"+moveSignal(move)+"\n"+accuracy+"% hit · "+crit+"% crit";
-    button.title=move.tactical?tacticalMoveDescription(move.tactical):"";
+    const multiplier=move.pierce?1:elementMultiplier(player,currentBattle.enemy,!!move.energy,currentBattle);
+    const affinity=move.pierce?"Guard pierce":(multiplier>1?"Advantage":multiplier<1?"Resisted":"Neutral")+" ×"+Math.round(multiplier*100)/100;
+    const missing=Math.max(0,(move.cost||0)-ready);
+    button.textContent=icon+moveTitle(player,key).toUpperCase()+"\n"+moveSignal(move)+(missing?" · Need "+missing:"")+"\n"+accuracy+"% hit · "+crit+"% crit\n"+affinity;
+    const condition=move.effect?moveConditions[player.familyId]:null;
+    button.title=[move.energy?"Special attack":"Physical attack",affinity,move.priority===1?"High priority":move.priority===-1?"Low priority":"",
+      condition?Math.round(conditionRules[condition][0]*100)+"% chance of "+condition:"",
+      tacticalMoveDescription(move.tactical)].filter(Boolean).join(" · ");
     button.disabled=!active||ready<(move.cost||0);
   });
   defendButton.disabled = !active;
@@ -8778,8 +8887,8 @@ function updateBattleHealth() {
   enemyHealthBar.style.width = Math.min(100, enemyHP / enemyMax * 100) + "%";
 
   const conditionLabel=effectLabel;
-  playerHealthText.textContent = playerHP + " / " + playerMax + " HP"+conditionLabel(currentBattle.player);
-  enemyHealthText.textContent = enemyHP + " / " + enemyMax + " HP"+conditionLabel(currentBattle.enemy);
+  playerHealthText.textContent = playerHP + " / " + playerMax + " HP"+conditionLabel(currentBattle.player)+(playerIsDefending?" · Guarding":"")+(shieldCapsuleActive?" · Shield":"");
+  enemyHealthText.textContent = enemyHP + " / " + enemyMax + " HP"+conditionLabel(currentBattle.enemy)+(currentBattle.enemyGuard?" · Guarding":"");
 
   playerHealthBar.style.background =
     playerHP <= playerMax * 0.25 ? "#ef4444" : "#22c55e";

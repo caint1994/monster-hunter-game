@@ -2610,3 +2610,22 @@ html:has(.seeker-focus-dialog[open]) {overflow:hidden;overscroll-behavior:none;}
 .squad-preset-buttons button{font-size:13px;}
 .xp-quantity-shortcuts{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;}
 .xp-quantity-shortcuts button{flex:1 1 56px;min-height:44px;min-width:0;width:auto;margin:0;white-space:normal;font-size:14px;}
+
+/* Phase 8E–H: lightweight, device-local scanner journal and clearer feedback. */
+#scannerEnergyProgress{display:block;width:100%;height:9px;accent-color:#4ade80;margin:0 0 12px;}
+#scannerEnergyProgress[hidden],#scannerResetCountdown[hidden]{display:none!important}
+#scannerResetCountdown{font-weight:650;font-variant-numeric:tabular-nums;color:#fcd34d}
+#scannerEnergyStatus{font-variant-numeric:tabular-nums}
+.discovery-history{text-align:left;margin:12px 0}
+.discovery-history summary{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:700}
+.discovery-history summary span{font-size:12px;font-weight:500;color:#cbd5e1}
+.discovery-history p,.discovery-history-row span{font-size:13px;line-height:1.5;color:#cbd5e1}
+.discovery-history select{min-height:44px;width:100%;margin:8px 0}
+.discovery-history-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;padding:10px 0;border-top:1px solid #45617a;overflow-wrap:anywhere}
+.discovery-history-row time{font-size:12px;color:#b8d0e4;align-self:center}
+.discovery-history-row span{grid-column:1/-1}
+.home-reward-row.reward-ready{border-color:#fbbf24;background:#21314a}
+.home-reward-row.reward-ready strong::after{content:" · Ready";color:#fcd34d;font-size:12px}
+.battle-info-guide{text-align:left;line-height:1.5;font-size:13px;margin:10px 0}
+.battle-info-guide summary{min-height:44px;cursor:pointer;font-weight:700;display:flex;align-items:center}
+.battle-info-guide ul{padding-left:18px}
