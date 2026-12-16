@@ -8411,10 +8411,11 @@ function selectBattleMode(mode) {
       level: 1, xp: 0, attack: 18, defence: 17
     };
     updateMonsterForm(monster);
-    document.getElementById("firstHuntSignal").hidden = true;
     monsterPanel.style.display = "block";
     status.textContent = "First Hunt signal found!";
-    showDiscovery(monster, null, true);
+    // Keep the starter controls available until the collection write succeeds.
+    const collected = showDiscovery(monster, null, true);
+    document.getElementById("firstHuntSignal").hidden = collected === true;
   }
 
   function showDiscovery(monster, sharedScan, firstHunt = false) {

@@ -1305,3 +1305,111 @@ test("failed quest board coin save rolls back every claimed quest and prevents c
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
+
+test("First Hunt can be retried after a temporary collection save failure without changing starter or duplicating rewards",async()=>{
+ const {context,page,errors}=await fixture({count:0,beginner:true,width:320});
+ try{
+  await page.evaluate(()=>{
+   const set=Storage.prototype.setItem;
+   Storage.prototype.setItem=function(k,v){
+    if(k==="monsterCollection"){Storage.prototype.setItem=set;throw Error("temporary storage failure");}
+    return set.call(this,k,v);
+   };
+  });
+  await page.locator("#scanFirstHunt").click();
+  assert.match(await page.locator("#firstHuntStatus").textContent(),/Collection could not be saved/);
+  assert.deepEqual(JSON.parse((await saved(page)).collection),[]);
+  const family=await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterDiscoveryExpansion")).firstHuntFamily);
+  assert.ok(family);
+  assert.equal(await page.locator("#scanFirstHunt").isVisible(),true,"starter retry must remain accessible");
+  await page.locator("#scanFirstHunt").click();
+  const owned=JSON.parse((await saved(page)).collection);
+  assert.equal(owned.length,1);assert.equal(owned[0].familyId,family);
+  assert.equal(owned[0].barcode,"FIRST-HUNT");
+  assert.equal(await page.locator("#scanFirstHunt").isVisible(),false);
+  assert.equal((await missionBalances(page)).missions.seekerXP,25);
+  await page.locator("#monsterPanel").getByRole("button",{name:"Continue",exact:true}).click();
+  await page.reload({waitUntil:"domcontentloaded"});
+  await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
+  assert.deepEqual(JSON.parse((await saved(page)).collection),owned.map(m=>({...m,masteryWins:m.masteryWins??0})));
+  assert.equal((await missionBalances(page)).missions.seekerXP,25);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test("blank guest completes First Hunt, tutorial battle, barcode discovery, daily reward and backup restore at 320px",async()=>{
+ const context=await browser.newContext({viewport:{width:320,height:844},isMobile:true,hasTouch:true,reducedMotion:"reduce",timezoneId:"Europe/London"});
+ const errors=[];
+ try{
+  await context.route("**/*",route=>route.request().url().startsWith(origin+"/")?route.continue():route.abort());
+  await context.addInitScript(()=>{
+   window.Html5QrcodeSupportedFormats={EAN_13:0};
+   window.Html5Qrcode=class{getState(){return 1;}clear(){}async stop(){}async start(camera,config,onScan){window.__qolScan=onScan;}};
+   let seed=617;
+   Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+   Object.defineProperty(navigator,"share",{value:undefined,configurable:true});
+  });
+  const page=await context.newPage();page.on("pageerror",e=>errors.push(e.message));
+  const nav=section=>page.locator('#mainGameNav [data-section="'+section+'"]');
+  const more=async section=>{await nav("moreSection").click();const details=page.locator("#moreSection .more-all-features");if(!await details.evaluate(el=>el.open))await details.locator("summary").click();await details.locator('[data-section="'+section+'"]').click();};
+  const fits=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),"mobile page must not overflow");
+  await page.goto(origin+"/?guest=1",{waitUntil:"domcontentloaded"});
+  await page.locator("#firstHuntSection").waitFor({state:"visible"});await fits();
+  await page.locator("#scanFirstHunt").click();
+  const starter=JSON.parse((await saved(page)).collection)[0];
+  assert.equal(starter.barcode,"FIRST-HUNT");assert.equal(starter.level,1);
+  await page.locator("#monsterPanel").getByRole("button",{name:"Start your first battle"}).click();
+  await page.locator("#battleArena").waitFor({state:"visible"});await fits();
+  const attack=page.locator("#attackButton"),result=page.locator("#battleResult");
+  for(let i=0;i<24&&!await result.isVisible();i++){
+   await attack.click({timeout:10000});await page.waitForTimeout(1100);
+  }
+  await result.waitFor({state:"visible"});
+  assert.match(await page.locator("#battleResultTitle").textContent(),/VICTORY/);
+  const won=await missionBalances(page);assert.equal(won.missions.lifetimeWins,1);
+  assert.ok(won.missions.seekerXP>25);await fits();
+  await page.locator("#battleNextStepsActions").getByRole("button",{name:"Continue story",exact:true}).click();
+  await nav("homeSection").click();await page.reload({waitUntil:"domcontentloaded"});
+  await page.locator("#homeSection").waitFor({state:"visible"});
+  assert.deepEqual(await missionBalances(page),won);
+  async function scan(){
+   await nav("scannerSection").click();
+   await page.locator("#startButton").click();
+   await page.waitForFunction(()=>typeof window.__qolScan==="function"&&!document.getElementById("stopButton").hidden);
+   await page.evaluate(async()=>{await window.__qolScan("9900000000141",{result:{format:{formatName:"EAN_13"}}});window.__qolScan=null;});
+  }
+  await scan();await page.locator("#scannerRewardTitle").getByText("Items added to Inventory",{exact:true}).waitFor();await fits();
+  const found=await saved(page);assert.equal(JSON.parse(found.inventory).crystal,1);
+  await more("missionsSection");await fits();
+  const before=await missionBalances(page);
+  const daily=page.locator('#missionsList [data-mission-id="dailyEvolve"]');
+  await daily.locator("button").click();await page.locator(".reward-dialog button").click();
+  const claimed=await missionBalances(page);
+  assert.equal(claimed.coins,(before.coins||0)+60);
+  assert.ok(claimed.missions.claimed.includes("dailyEvolve"));
+  await more("settingsSection");
+  await page.locator("#createRecoveryCheckpoint").click();
+  assert.match(await page.locator("#latestRecoveryInfo").textContent(),/1 Scanborn.*available/);
+  const downloaded=page.waitForEvent("download");
+  await page.locator("#exportLatestRecoveryButton").click();
+  const download=await downloaded,raw=await readFile(await download.path());
+  assert.equal(download.suggestedFilename(),"scanborn-recovery-latest.json");
+  const checkpoint=JSON.parse(raw);
+  assert.equal(JSON.parse(checkpoint.data.monsterCollection)[0].barcode,"FIRST-HUNT");
+  assert.equal(JSON.parse(checkpoint.data.monsterInventory).crystal,1);
+  // Restore the exported checkpoint via the actual file input and confirmation.
+  const dialogs=[];
+  page.on("dialog",async d=>{dialogs.push(d.message());await d.accept();});
+  const reloaded=page.waitForEvent("domcontentloaded");
+  await page.locator("#restoreCollectionInput").setInputFiles({name:download.suggestedFilename(),mimeType:"application/json",buffer:raw});
+  await reloaded;await page.locator("#homeSection").waitFor({state:"visible"});
+  assert.ok(dialogs.some(message=>message.includes("Full game restored")),JSON.stringify(dialogs));
+  assert.deepEqual(await missionBalances(page),claimed);
+  assert.deepEqual(await saved(page),found);
+  await more("missionsSection");
+  assert.equal(await daily.locator("button:not([disabled])").count(),0);
+  await scan();await page.locator("#scannerRewardTitle").getByText("Already scanned today",{exact:true}).waitFor();
+  assert.deepEqual(await saved(page),found);assert.deepEqual(await missionBalances(page),claimed);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
