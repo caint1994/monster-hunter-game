@@ -969,7 +969,7 @@ test("Home Seeker card gives one-tap access, accurate rank rewards and current V
     assert.equal(await home(page).locator('progress').evaluate(p=>p.max),125);
     assert.equal(await home(page).evaluate(e=>!!(e.compareDocumentPosition(document.getElementById('homeScanner'))&Node.DOCUMENT_POSITION_FOLLOWING)),true);
     await page.waitForFunction(sel=>document.querySelector(sel)?.getContext('2d').getImageData(190,300,1,1).data[3]>40,homeCanvas,{timeout:15000});
-    const first=await page.locator(homeCanvas).evaluate(c=>c.toDataURL());
+    const first=await page.locator(homeCanvas).evaluate(c=>Array.from(c.getContext('2d').getImageData(190,300,1,1).data));
     for(const width of [320,390,430]){
       await page.setViewportSize({width,height:844});
       const layout=await home(page).evaluate(e=>{
@@ -1001,9 +1001,16 @@ test("Home Seeker card gives one-tap access, accurate rank rewards and current V
     await dialog.getByRole('combobox',{name:'Jacket',exact:true}).selectOption({label:'Frost Expedition'});
     await dialog.getByRole('button',{name:'SAVE PROFILE',exact:true}).click();
     await page.getByText('Profile saved.',{exact:true}).waitFor();
+    const committed=JSON.parse((await saved(page,[key]))[key]).profile;
+    assert.deepEqual([committed.avatarV4.choices.sex,committed.avatarV4.choices.jacket],[1,3]);
+    const expected=await page.evaluate(async choices=>{
+      const api=window.ScanbornSeekerAvatar;await api.loadAssets();const c=document.createElement('canvas');api.renderAvatar(c,choices);
+      return Array.from(c.getContext('2d').getImageData(190,300,1,1).data);
+    },committed.avatarV4.choices);
+    assert.notDeepEqual(expected,first,"The committed appearance has different torso artwork");
     await page.locator('#secondaryBackButton').click();
     await home(page).getByText('Updated Seeker',{exact:true}).waitFor();
-    await page.waitForFunction(({sel,first})=>{const c=document.querySelector(sel);return !!c&&c.toDataURL()!==first&&c.getContext('2d').getImageData(190,300,1,1).data[3]>40;},{sel:homeCanvas,first});
+    await page.waitForFunction(({sel,expected})=>{const c=document.querySelector(sel);return !!c&&Array.from(c.getContext('2d').getImageData(190,300,1,1).data).every((channel,i)=>channel===expected[i]);},{sel:homeCanvas,expected},{timeout:15000});
     const updated=await page.locator(homeCanvas).evaluate(c=>c.toDataURL());
     await page.locator('#mainGameNav [data-section="battleSection"]').click();
     await page.locator('#arenaModeButton').click();

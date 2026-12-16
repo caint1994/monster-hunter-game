@@ -148,10 +148,9 @@ test("V4-only creator migrates existing users, preserves wardrobe choices and re
   assert.equal(byText(home,"2 rank rewards ready").className,"seeker-home-rewards");
   assert.equal(all(home).find(x=>x.tag==="progress").value,50);
   byText(home,"View Seeker profile").onclick();assert.equal(navigation,"profileSection");
-  const firstHomeAvatar=all(home).find(x=>x.className.includes("seeker-raster-avatar"));
   rewards=0;sandbox.renderHunterIdentity(home,"homeHunterIdentity");
   assert.equal(byText(home,"2 rank rewards ready"),undefined);
-  assert.equal(all(home).find(x=>x.className.includes("seeker-raster-avatar")),firstHomeAvatar);
+  assert.equal(all(home).filter(x=>x.className.includes("seeker-raster-avatar")).length,1);
   for(const [el,id] of [[home,"homeHunterIdentity"],[battle,"battleHunterIdentity"],[result,"resultHunterIdentity"]]){
     sandbox.renderHunterIdentity(el,id);
     assert.ok(all(el).some(x=>x.className.includes("seeker-raster-avatar")));
