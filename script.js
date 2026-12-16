@@ -531,17 +531,33 @@ document.addEventListener("DOMContentLoaded", async () => {
    const textSizeSelect=document.getElementById("accessibilityTextSize");
    const reduceMotionCheckbox=document.getElementById("accessibilityReduceMotion");
    const accessibilityStatus=document.getElementById("accessibilitySettingsStatus");
+   const battleLayoutSelect=document.getElementById("accessibilityBattleLayout");
+   const battleControlGroup=document.getElementById("battleControls");
+   const compactControlParent=battleControlGroup?.parentElement;
+   const comfortableControlParent=document.getElementById("comfortableBattleControls");
+   function reducedMotionRequested(){
+     return Boolean(document.documentElement?.classList?.contains?.("scanborn-reduced-motion")||
+       window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
+   }
    function applyAccessibilitySettings(){
      const root=document.documentElement || document.body;
      if(!root?.classList || !textSizeSelect || !reduceMotionCheckbox)return;
      for(const [name,enabled] of [["scanborn-large-text",textSizeSelect.value==="large"],["scanborn-reduced-motion",reduceMotionCheckbox.checked]]){
        if(enabled)root.classList.add(name);else root.classList.remove(name);
      }
-     window.ScanbornMotion?.setReducedMotion?.(reduceMotionCheckbox.checked);
+     window.ScanbornMotion?.setReducedMotion?.(reducedMotionRequested());
+     const comfortable=battleLayoutSelect?.value==="comfortable";
+     root.classList.toggle("scanborn-comfortable-controls",comfortable);
+     if(compactControlParent&&comfortableControlParent&&battleControlGroup){
+       const destination=comfortable?comfortableControlParent:compactControlParent;
+       if(battleControlGroup.parentElement!==destination)destination.append(battleControlGroup);
+       comfortableControlParent.hidden=!comfortable;
+     }
    }
    try{
      textSizeSelect.value=gameStorage.getItem("scanbornTextSize")==="large"?"large":"normal";
      reduceMotionCheckbox.checked=gameStorage.getItem("scanbornReducedMotion")==="on";
+     if(battleLayoutSelect)battleLayoutSelect.value=gameStorage.getItem("scanbornBattleButtonLayout")==="comfortable"?"comfortable":"compact";
    }catch(error){}
    applyAccessibilitySettings();
    textSizeSelect.addEventListener("change",()=>{
@@ -549,8 +565,14 @@ document.addEventListener("DOMContentLoaded", async () => {
      try{gameStorage.setItem("scanbornTextSize",textSizeSelect.value);accessibilityStatus.textContent="Text size saved on this device.";}
      catch(error){accessibilityStatus.textContent="Text size changed for this session; storage unavailable.";}
    });
+   battleLayoutSelect?.addEventListener("change",()=>{
+     applyAccessibilitySettings();
+     try{gameStorage.setItem("scanbornBattleButtonLayout",battleLayoutSelect.value);accessibilityStatus.textContent="Battle button layout saved on this device.";}
+     catch(error){accessibilityStatus.textContent="Battle layout changed for this session; storage unavailable.";}
+   });
    reduceMotionCheckbox.addEventListener("change",()=>{
      applyAccessibilitySettings();
+     updateNativeMotionPreference();
      try{gameStorage.setItem("scanbornReducedMotion",reduceMotionCheckbox.checked?"on":"off");accessibilityStatus.textContent="Movement preference saved on this device.";}
      catch(error){accessibilityStatus.textContent="Movement setting changed for this session; storage unavailable.";}
    });
@@ -758,7 +780,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     pauseCreatureAnimations();
     const section=document.getElementById(sectionId);
-    if(section&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches&&typeof section.animate==="function"){section.getAnimations?.().forEach(a=>a.cancel());section.animate([{opacity:.65,transform:"translateY(5px)"},{opacity:1,transform:"translateY(0)"}],{duration:180,easing:"ease-out"});}
+    if(section&&!reducedMotionRequested()&&typeof section.animate==="function"){section.getAnimations?.().forEach(a=>a.cancel());section.animate([{opacity:.65,transform:"translateY(5px)"},{opacity:1,transform:"translateY(0)"}],{duration:180,easing:"ease-out"});}
   };
   const startButton = document.getElementById("startButton");
   const stopButton = document.getElementById("stopButton");
@@ -1597,12 +1619,23 @@ document.addEventListener("DOMContentLoaded", async () => {
   function championshipUnlocked() {
     return regionWritable && bossMedalsWritable && regionClears === 4 && bossMedals.size === 4;
   }
+  function championshipLockReason(){
+    if(pendingWildEncounter)return "Resolve the wild encounter first.";
+    if(!championshipWritable||!regionWritable||!bossMedalsWritable)return "Progress storage unavailable. Check Save & Recovery.";
+    if(!championshipUnlocked())return "Locked · Clear all four regions ("+regionClears+"/4) and earn all four medals ("+bossMedals.size+"/4).";
+    return "";
+  }
+  function towerLockReason(){
+    if(pendingWildEncounter)return "Resolve the wild encounter first.";
+    if(!expansionWritable||(!championshipWins&&!championshipWritable))return "Progress storage unavailable. Check Save & Recovery.";
+    if(!championshipWins)return "Locked · Win the Grand Championship first.";
+    return "";
+  }
   function renderChampionship() {
     document.querySelectorAll(".championship-status").forEach(el => {
-      el.textContent = !championshipWritable ? "Trophy storage unavailable" :
-        !championshipUnlocked() ? "LOCKED • Collect all four regional medals" :
-        championshipWins ? "🏆 GRAND CHAMPION • " + championshipWins + " victories" :
-        "UNLOCKED • Defeat four elite opponents";
+      el.textContent = championshipLockReason() ||
+        (championshipWins ? "🏆 GRAND CHAMPION • " + championshipWins + " victories" :
+        "UNLOCKED • Defeat four elite opponents");
     });
     document.querySelectorAll(".championship-button").forEach(button => {
       button.disabled = !championshipUnlocked() || !!pendingWildEncounter || !championshipWritable;
@@ -4290,6 +4323,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     const trainingTitle=document.createElement("p");
     trainingTitle.textContent="SPECIALISED TRAINING • "+spent+" / "+budget+" points used";
     trainingPanel.append(trainingTitle);
+    const trainingHelp=document.createElement("p");trainingHelp.className="unlock-requirement";
+    trainingHelp.textContent=!collectionWritable?"Collection storage unavailable.":spent>=30?"All 30 lifetime training points used.":spent>=budget?"Next training point unlocks at Level "+((spent+1)*3)+".":"You have "+(budget-spent)+" training point"+(budget-spent===1?"":"s")+" available. Each stat is capped at 10%.";
+    trainingPanel.append(trainingHelp);
     if(spent===30){const medal=document.createElement("strong");medal.textContent="🏅 MASTER TRAINED";trainingPanel.append(medal);}
     for(const [key,label] of Object.entries({hp:"Endurance",attack:"Strength",defence:"Resistance",specialAttack:"Elemental mastery",specialDefence:"Mental resilience",speed:"Agility"})){
       const button=document.createElement("button");
@@ -4302,6 +4338,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       const crystal=document.createElement("button");
       crystal.textContent="USE "+itemCatalog[id].name+" • OWNED "+inventory[id];
       crystal.disabled=button.disabled||!inventoryWritable||inventory[id]<=0;
+      if(allocation[key]>=10){button.textContent+=" · STAT MAX";crystal.textContent+=" · STAT MAX";}
+      else if(!inventory[id])crystal.textContent+=" · Scan for crystals";
       crystal.addEventListener("click",()=>{if(applyStatUpgrade(monster,key,id)){renderCollection();renderTrainingCentre();}});
       trainingPanel.append(button,crystal);
 
@@ -4746,7 +4784,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const ability = document.createElement("p");
     ability.textContent = monster.abilityUnlocked
       ? "⭐ SPECIAL ABILITY UNLOCKED"
-      : "Special ability unlocks at Level 50";
+      : "Special ability unlocks at Level 50 · "+(50-monster.level)+" levels remaining";
 
     const closeButton = document.createElement("button");
     closeButton.textContent = "CLOSE DETAILS";
@@ -4775,7 +4813,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       claimTarget.scrollIntoView({block:"center",behavior:"auto"});
       claimTarget.focus?.({preventScroll:true});
     }else{
-      profile.scrollIntoView({block:"start",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
+      profile.scrollIntoView({block:"start",behavior:reducedMotionRequested()?"auto":"smooth"});
     }
   }
 
@@ -4848,8 +4886,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         const eligible=activeMonsters().filter(m=>m.level>=route.level&&!selectedSquad.some(x=>x.barcode===m.barcode));
         eligible.forEach(m=>{const o=document.createElement("option");o.value=m.barcode;o.textContent=m.name+" • Lv "+m.level;select.append(o);});
         const start=document.createElement("button");start.textContent=eligible.length?"START EXPEDITION":"NO ELIGIBLE SCANBORN";start.disabled=!eligible.length||!expansionWritable;
+        if(start.disabled){
+          const why=document.createElement("p");why.className="unlock-requirement";why.textContent=!expansionWritable?"Progress storage unavailable.":"Requires an active Level "+route.level+"+ Scanborn not currently selected in your battle squad.";card.append(why);
+        }
         start.onclick=()=>{if(expeditionActive()||uniqueDiscoveryCount()<route.unlock||!activeMonsters().some(m=>m.barcode===select.value&&m.level>=route.level)||selectedSquad.some(m=>m.barcode===select.value))return;if(saveExpansion({...expansion,expedition:{route:index,barcode:select.value,baseline:uniqueDiscoveryCount(),specialised:Boolean(preferred&&getBattleType(collection.find(m=>m.barcode===select.value))===preferred)}}))renderExpeditions();};card.append(select,start);
-      }else{const p=document.createElement("p");p.textContent=count<route.unlock?"LOCKED":"Another expedition is active.";card.append(p);}
+      }else{const p=document.createElement("p");p.textContent=count<route.unlock?"LOCKED · "+count+"/"+route.unlock+" discoveries · "+(route.unlock-count)+" more needed.":"Another expedition is active. Claim its reward or recall the assigned Scanborn first.";card.append(p);}
       if (active?.route === index) {
         card.classList.add("adventure-active-route");
         available.prepend(card);
@@ -5204,6 +5245,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     return expansionWritable&&Number.isInteger(i)&&i>=0&&i<storyTrials.length&&
       (i===0?missionState.lifetimeWins>0||regionClears>0||championshipWins>0:i===1?uniqueDiscoveryCount()>=3||regionClears>0||championshipWins>0:i===5?championshipWins>0:regionClears>=i-1);
   }
+  function storyTrialLockReason(i){
+    if(!expansionWritable)return "Progress storage unavailable.";
+    if(storyTrialUnlocked(i))return "";
+    if(i===0)return "Win your first battle (or clear a region).";
+    if(i===1)return "Discover 3 unique barcodes ("+Math.min(3,uniqueDiscoveryCount())+"/3) or clear a region.";
+    if(i===5)return "Win the Grand Championship first.";
+    return "Clear "+(i-1)+" regions ("+regionClears+"/"+(i-1)+"). Next: "+regions[Math.min(regionClears,regions.length-1)].name+".";
+  }
   function selectStoryTrial(i){
     if(!storyTrialUnlocked(i)||barcodeClaimed(storyTrialCode(i))||pendingWildEncounter||secureWildPending())return;
     selectBattleMode("arena");if(currentSection!=="battleSection")return;
@@ -5332,7 +5381,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(finished)root.append(renderMythicalStory());
     const trials=document.createElement("details");trials.className="inventory-card";
     const trialHeading=document.createElement("summary");trialHeading.textContent="Story encounters • "+storyTrials.filter((_,i)=>barcodeClaimed(storyTrialCode(i))).length+"/"+storyTrials.length;trials.append(trialHeading);
-    storyTrials.forEach((trial,i)=>{const done=barcodeClaimed(storyTrialCode(i));const row=document.createElement("div");row.append(paragraph(trial.title+" • Level "+trial.level+" • "+(done?"Completed":storyTrialUnlocked(i)?"Available":"Locked")));const button=storyButton(done?"Reward collected":"Challenge",()=>selectStoryTrial(i));button.disabled=done||!storyTrialUnlocked(i);row.append(button);trials.append(row);});root.append(trials);
+    storyTrials.forEach((trial,i)=>{const done=barcodeClaimed(storyTrialCode(i));const row=document.createElement("div");row.append(paragraph(trial.title+" • Level "+trial.level+" • "+(done?"Completed":storyTrialUnlocked(i)?"Available":"Locked · "+storyTrialLockReason(i))));const button=storyButton(done?"Reward collected":"Challenge",()=>selectStoryTrial(i));button.disabled=done||!storyTrialUnlocked(i);row.append(button);trials.append(row);});root.append(trials);
     const journal=document.createElement("details");journal.className="inventory-card";
     const summary=document.createElement("summary");summary.textContent="Chapter journal";journal.append(summary);
     storyChapters.forEach((chapter,i)=>{
@@ -5425,9 +5474,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function renderAdventureRegions() {
     renderChampionship();
-    document.getElementById("adventureTowerInfo").textContent = championshipWins
-      ? "Highest floor " + towerBest() + " · Next floor " + (towerBest() + 1) + " · Boss every five floors"
-      : "Win the Championship to unlock.";
+    document.getElementById("adventureTowerInfo").textContent = towerLockReason() ||
+      "Highest floor " + towerBest() + " · Next floor " + (towerBest() + 1) + " · Boss every five floors";
     document.getElementById("adventureTowerButton").disabled = !championshipWins || !expansionWritable || Boolean(pendingWildEncounter);
     const list = document.getElementById("adventureRegionCards");
     list.replaceChildren();
@@ -5458,7 +5506,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       add("p", region.trainer + " • " + region.bossTitle);
       add("p", "Boss move: " + region.bossMove.toUpperCase());
       add("p", "🏅 " + region.medal + " — " + (!bossMedalsWritable ? "UNKNOWN" : bossMedals.has(index) ? "EARNED" : "NOT EARNED"));
-      add("p", locked ? "Clear " + regions[index - 1].name + " to unlock." : "Defeat three rivals and the boss • Level 25+ recommended");
+      add("p", pendingWildEncounter?"Resolve the wild encounter first.":!regionWritable?"Region progress unavailable. Check Save & Recovery.":locked ? "Clear " + regions[index - 1].name + " to unlock." : "Defeat three rivals and the boss • Level 25+ recommended");
       const button = document.createElement("button");
       button.type = "button";
       button.textContent = locked ? "LOCKED" : index < regionClears ? "REPLAY REGION" : "CHALLENGE REGION";
@@ -5508,7 +5556,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       button.textContent = region.symbol + " " + region.name.toUpperCase() +
         " • " + (index < regionClears ? "CLEARED ✓" :
           locked ? "LOCKED" : index === selectedRegion ? "SELECTED" : "CHALLENGE") +
-        (bossMedals.has(index) ? " 🏅" : "");
+        (bossMedals.has(index) ? " 🏅" : "") + (locked?" · Clear "+regions[index-1].name+" first":"");
       button.disabled = !!pendingWildEncounter || !regionWritable || locked;
       button.addEventListener("click", () => selectRegion(index));
       regionButtons.appendChild(button);
@@ -5865,6 +5913,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(preloadMotion&&selectedBattleMonster&&currentSection==="battleSection")
       void window.ScanbornArtwork?.loadMotion(selectedBattleMonster.name);
     startBattleButton.disabled = selectedSquad.length === 0 || ((championshipSelected||towerSelected) && !pendingWildEncounter && selectedSquad.length !== 3);
+    const startHint=document.getElementById("startBattleRequirement");
+    if(startHint){
+      const needsFull=(championshipSelected||towerSelected)&&!pendingWildEncounter;
+      startHint.hidden=!startBattleButton.disabled;
+      startHint.textContent=needsFull?"Select 3 available Scanborn ("+selectedSquad.length+"/3).":collection.length?"Select at least 1 active Scanborn. Return one from Sanctuary if needed.":"Discover your first Scanborn in the Rift Scanner to start battling.";
+    }
     squadSummary.textContent = "SQUAD " + selectedSquad.length + " / " +
       MAX_SQUAD_SIZE + ": " + (selectedSquad.length
         ? selectedSquad.map(m => m.name).join(" • ") : "Choose your first Scanborn");
@@ -6261,6 +6315,7 @@ function selectBattleMode(mode) {
           if(badge)badge.remove();
           target.classList.remove("has-reward-notification");
           target.removeAttribute?.("data-reward-ready");
+          target.removeAttribute?.("aria-description");
           continue;
         }
         if(!badge){badge=document.createElement("span");badge.className="reward-notification-badge";badge.setAttribute("aria-hidden","true");target.append(badge);}
@@ -6269,6 +6324,7 @@ function selectBattleMode(mode) {
         badge.classList.toggle("reward-notification-dot",count==="");
         target.classList.add("has-reward-notification");
         target.setAttribute("data-reward-ready",count===""?"Gift waiting":String(count)+" reward alerts");
+        target.setAttribute("aria-description",count===""?"Gift waiting":String(count)+" reward alert"+(count===1?"":"s"));
       }
     }
   }
@@ -6387,12 +6443,8 @@ function selectBattleMode(mode) {
     tower.disabled = Boolean(pendingWildEncounter) || !expansionWritable || !championshipWins;
     document.getElementById("battleRegionModeNote").textContent = regionWritable
       ? regionClears + "/4 cleared · Variable XP" : "Region progress unavailable";
-    document.getElementById("battleChampionshipNote").textContent = !championshipWritable
-      ? "Trophy storage unavailable"
-      : championshipUnlocked() ? "Three Scanborn required · Variable XP" : "Collect four regional medals to unlock";
-    document.getElementById("battleTowerNote").textContent = !expansionWritable
-      ? "Tower progress unavailable"
-      : championshipWins ? "Floor " + (towerBest() + 1) + " · Three Scanborn required" : "Win the Championship to unlock";
+    document.getElementById("battleChampionshipNote").textContent = championshipLockReason() || "Three Scanborn required · Variable XP";
+    document.getElementById("battleTowerNote").textContent = towerLockReason() || "Floor " + (towerBest() + 1) + " · Three Scanborn required";
   }
 
   // Squad presets store only barcode references, never a copy of monster stats or saves.
@@ -6733,6 +6785,7 @@ function selectBattleMode(mode) {
       rarity.className="rarity-label";
       const identity = createTypeIdentity(monster);
       const selectButton = document.createElement("button");
+      const selectHint=document.createElement("small");selectHint.className="unlock-requirement";selectHint.hidden=true;
 
       let renderedSelected=false;
       function refresh(state) {
@@ -6743,6 +6796,9 @@ function selectBattleMode(mode) {
         if(renderedSelected!==selected){card.classList.toggle("selected",selected);renderedSelected=selected;}
         if(selectButton.textContent!==label)selectButton.textContent=label;
         if(selectButton.disabled!==disabled)selectButton.disabled=disabled;
+        const reason=away?"Recall from the expedition before battling.":!selected&&state.full?"Squad is full. Remove one to select this Scanborn.":!selected&&monster.rarity==="Mythical"&&state.mythical?"Only one Mythical per squad. Remove the selected Mythical first.":"";
+        if(selectHint.textContent!==reason)selectHint.textContent=reason;
+        selectHint.hidden=!reason;
       }
       selectButton.addEventListener("click", () => {
         if(onExpedition(monster))return;
@@ -6767,7 +6823,7 @@ function selectBattleMode(mode) {
         dialog.addEventListener("close",()=>dialog.remove(),{once:true});
         dialog.showModal();
       };
-      card.append(art, name, identity, level, rarity, selectButton,edit);
+      card.append(art, name, identity, level, rarity, selectButton,selectHint,edit);
       battleMonsterSelect.appendChild(card);
       refresh(cardState);
     });
@@ -7442,7 +7498,7 @@ function selectBattleMode(mode) {
   function discoveryReveal(rarity){
     playGameSound(String(rarity).toLowerCase());
     monsterPanel.querySelectorAll(".discovery-fx").forEach(node=>node.remove());
-    if(window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+    if(reducedMotionRequested())return;
     const tier=["common","uncommon","rare","epic","legendary","mythical"].includes(String(rarity).toLowerCase())?String(rarity).toLowerCase():"common";
     const duration={common:350,uncommon:450,rare:650,epic:850,legendary:1100,mythical:1250}[tier];
     const fx=document.createElement("div");fx.className="discovery-fx reveal-"+tier;fx.setAttribute("aria-hidden","true");fx.style.setProperty("--reveal-time",duration+"ms");
@@ -7731,7 +7787,7 @@ function selectBattleMode(mode) {
   }
   const energyDisplay = document.createElement("div");
   energyDisplay.id = "scannerEnergyStatus";
-  energyDisplay.setAttribute("role", "status");
+  energyDisplay.setAttribute("aria-live", "off");
   energyDisplay.style.cssText = "padding:10px 14px;margin:10px 0;border:1px solid currentColor;border-radius:12px;font-weight:600;text-align:center";
   energyDisplay.textContent = "⚡ Scanner Energy: checking…";
   scannerSection.insertBefore(energyDisplay, document.getElementById("scannerEnergyProgress"));
@@ -8648,7 +8704,8 @@ function syncActiveSquadUi() {
   renderArenaMonster(playerBattleMonster, monster);
   const activeAbility = specialAbilities[monster.familyId];
   specialButton.hidden = monster.level < 50;
-  specialHelp.hidden = monster.level < 50;
+  specialHelp.hidden = false;
+  if(monster.level<50)specialHelp.textContent="Special ability locked · Reach Level 50 ("+(50-monster.level)+" levels remaining).";
   if (monster.level >= 50) {
     specialButton.textContent = "SPECIAL: " + activeAbility.name.toUpperCase();
     specialHelp.textContent = "⭐ " + activeAbility.description + " (once per Scanborn)";
@@ -8944,7 +9001,7 @@ function playNativeCreatureState(art,state,delay=0){
   resetNativeCreatureState(art);
   const record={state,terminal:state==="victory"||state==="defeat",animation:null};
   nativeCreatureStates.set(art,record);art.dataset.nativeMotionState=state;
-  if(nativeMotionPreference.matches||typeof art.animate!=="function"){
+  if(reducedMotionRequested()||typeof art.animate!=="function"){
     settleNativeCreatureState(art,record);return true;
   }
   const direction=art.dataset.battleSide==="enemy"?-1:1;
@@ -8976,7 +9033,7 @@ function playNativeCreatureState(art,state,delay=0){
 function finishNativeBattleMotion(winnerArt,loserArt){
   if(![winnerArt,loserArt].every(art=>art?.classList?.contains?.("motion-native-idle")))return false;
   let delay=0;
-  if(!nativeMotionPreference.matches){
+  if(!reducedMotionRequested()){
     // Both result poses follow the same final lunge/impact, including a lethal
     // counterattack. Infinite breathing must never postpone the result.
     for(const art of [winnerArt,loserArt])for(const animation of art.getAnimations?.({subtree:true})||[]){
@@ -8991,7 +9048,7 @@ function finishNativeBattleMotion(winnerArt,loserArt){
   return true;
 }
 function updateNativeMotionPreference(){
-  if(!nativeMotionPreference.matches)return;
+  if(!reducedMotionRequested())return;
   for(const art of [...activeNativeCreatures]){
     const record=nativeCreatureStates.get(art);
     if(record)settleNativeCreatureState(art,record);
@@ -9015,7 +9072,7 @@ function spriteFrames(count,columns=count,rows=1){
 function mountCreatureAnimation(container,monster,art){
   const old=creaturePlayers.get(container);if(old){old.animation?.cancel();creaturePlayers.delete(container);}
   const asset=creatureAnimationAssets[monster.name];
-  if(!asset||typeof Image!=="function"||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  if(!asset||typeof Image!=="function"||reducedMotionRequested())return;
   const sprite=document.createElement("div");sprite.className="creature-frame-strip";sprite.setAttribute("aria-hidden","true");
   creaturePlayers.set(container,{sprite,art,asset,animation:null,token:0});
   playCreatureState(container,"idle");
@@ -9918,7 +9975,8 @@ function startArenaBattle(tutorial = false) {
 
   const specialUnlocked = selectedBattleMonster.level >= 50;
   specialButton.hidden = !specialUnlocked;
-  specialHelp.hidden = !specialUnlocked;
+  specialHelp.hidden = false;
+  if(!specialUnlocked)specialHelp.textContent="Special ability locked · Reach Level 50 ("+(50-selectedBattleMonster.level)+" levels remaining).";
   if (specialUnlocked) {
     const ability = specialAbilities[selectedBattleMonster.familyId];
     specialButton.textContent = "SPECIAL: " + ability.name.toUpperCase();

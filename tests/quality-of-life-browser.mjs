@@ -29,10 +29,10 @@ before(async()=>{
   }
 });
 after(async()=>{await browser?.close();await new Promise(r=>server?server.close(r):r());});
-async function fixture({count=3,highLevel=false}={}){
-  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:"reduce"});
+async function fixture({count=3,highLevel=false,width=390,regions=0,medals=[],championship=0,reducedMotion="reduce"}={}){
+  const context=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true,reducedMotion});
   await context.route("**/*",route=>route.request().url().startsWith(origin+"/")?route.continue():route.abort());
-  await context.addInitScript(({count,highLevel})=>{
+  await context.addInitScript(({count,highLevel,regions,medals,championship})=>{
     window.Html5QrcodeSupportedFormats={EAN_13:0};
     window.Html5Qrcode=class{getState(){return 1;}clear(){}async stop(){}async start(camera,config,onScan){window.__qolScan=onScan;}};
     if(sessionStorage.getItem("__qol_init"))return;
@@ -45,9 +45,12 @@ async function fixture({count=3,highLevel=false}={}){
     localStorage.setItem("monsterCollection",JSON.stringify(owned));
     localStorage.setItem("monsterDiscoveryExpansion",JSON.stringify({claims:{},equipped:{},eggs:{},skins:{},profile:{name:"Test Seeker",favourite:""}}));
     localStorage.setItem("scanbornBeginnerTipsHidden","yes");
+    localStorage.setItem("monsterRegionProgress",JSON.stringify(regions));
+    localStorage.setItem("monsterRegionBossMedals",JSON.stringify(medals));
+    localStorage.setItem("monsterChampionshipWins",JSON.stringify(championship));
     localStorage.setItem("monsterInventory",JSON.stringify({xp_charged:20,xp_lesser:20}));
     localStorage.setItem("scanbornBattleSquadPresets",JSON.stringify([[owned[0].barcode],[owned[1].barcode],[]]));
-  },{count,highLevel});
+  },{count,highLevel,regions,medals,championship});
   const page=await context.newPage();
   const errors=[]; page.on("pageerror",e=>errors.push(e.message));
   await page.goto(origin+"/?guest=1",{waitUntil:"domcontentloaded"});
@@ -220,6 +223,88 @@ test("battle move buttons show affinity and missing Signal without enabling unav
   assert.match(await page.locator("#breakerButton").textContent(),/Need [0-9]+/);
   assert.match(await page.locator("#breakerButton").textContent(),/Guard pierce/);
   assert.equal(await page.locator("#breakerButton").isDisabled(),true);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test("compact iPhone layout can opt into larger full-width battle controls, text and reduced motion",async()=>{
+ const {context,page,errors}=await fixture({width:320,reducedMotion:"no-preference"});
+ try{
+  const before=await saved(page);
+  await page.evaluate(()=>window.showSection("settingsSection"));
+  await page.locator("#accessibilityTextSize").selectOption("large");
+  await page.locator("#accessibilityBattleLayout").selectOption("comfortable");
+  await page.locator("#accessibilityReduceMotion").check();
+  assert.equal(await page.locator("#battleControls").evaluate(b=>b.parentElement.id),"comfortableBattleControls");
+  await page.reload({waitUntil:"domcontentloaded"});await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
+  await page.evaluate(()=>window.showSection("settingsSection"));
+  assert.equal(await page.locator("#accessibilityTextSize").inputValue(),"large");
+  assert.equal(await page.locator("#accessibilityBattleLayout").inputValue(),"comfortable");
+  assert.equal(await page.locator("#accessibilityReduceMotion").isChecked(),true);
+  assert.equal(await page.evaluate(()=>document.documentElement.classList.contains("scanborn-reduced-motion")),true);
+  await page.evaluate(()=>{
+    const original=Element.prototype.animate;
+    window.__sectionAnimationCount=0;
+    Element.prototype.animate=function(...args){if(this.tagName==="SECTION")window.__sectionAnimationCount++;return original.apply(this,args);};
+  });
+  await openBattle(page);
+  assert.equal(await page.evaluate(()=>window.__sectionAnimationCount),0);
+  assert.deepEqual(await saved(page),before);
+  await page.locator("#battleMonsterSelect").getByRole("button",{name:"SELECT SCANBORN",exact:true}).first().click();
+  await page.locator("#startBattleButton").click();
+  await page.locator("#battleArena").waitFor({state:"visible"});
+  const controls=page.locator("#battleControls");
+  assert.equal(await controls.evaluate(b=>b.parentElement.id),"comfortableBattleControls");
+  for(const button of await controls.locator("button:visible").all()){
+    const b=await button.boundingBox();assert.ok(b.height>=60);assert.ok(b.x>=0&&b.x+b.width<=321);
+    assert.ok(await button.evaluate(b=>parseFloat(getComputedStyle(b).fontSize)>=16));
+  }
+  assert.equal(await page.locator("#breakerButton").isDisabled(),true);
+  assert.match(await page.locator("#specialHelp").textContent(),/Reach Level 50/);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"no horizontal page overflow");
+  await page.evaluate(()=>window.showSection("settingsSection"));
+  await page.locator("#accessibilityBattleLayout").selectOption("compact");
+  assert.equal(await controls.evaluate(b=>b.parentElement.classList.contains("arena-player")),true);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+test("locked game mode, region and expedition explain real remaining requirements",async()=>{
+ const {context,page,errors}=await fixture({regions:1,medals:[0]});
+ try{
+  await page.evaluate(()=>window.showSection("battleSection"));
+  assert.equal(await page.locator("#battleChampionshipButton").isDisabled(),true);
+  assert.match(await page.locator("#battleChampionshipNote").textContent(),/regions \(1\/4\).*medals \(1\/4\)/);
+  assert.equal(await page.locator("#battleTowerButton").isDisabled(),true);
+  assert.match(await page.locator("#battleTowerNote").textContent(),/Win the Grand Championship/);
+  await page.locator("#regionModeButton").click();
+  const blocked=page.locator("#regionButtons .type-earth");
+  assert.equal(await blocked.isDisabled(),true);assert.match(await blocked.textContent(),/Clear Ember Crater first/);
+  await page.evaluate(()=>window.showSection("adventureSection"));
+  await page.locator("#adventureExpeditionsButton").click();
+  assert.match(await page.locator("#expeditionPanel").textContent(),/3\/10 discoveries · 7 more needed/);
+  await page.evaluate(()=>window.showSection("trainingSection"));
+  await page.locator("#trainingCentreContent button").first().click();
+  assert.match(await page.locator("#trainingCentreContent").textContent(),/Next training point unlocks at Level 3/);
+  await page.evaluate(()=>window.showSection("bestiarySection"));
+  assert.match(await page.locator(".bestiary-intro").textContent(),/52 standalone Scanborn/);
+  assert.doesNotMatch(await page.locator(".bestiary-intro").textContent(),/evolv|baby/);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+test("unlocked Championship retains its three-member requirement and explains missing squad members",async()=>{
+ const {context,page,errors}=await fixture({regions:4,medals:[0,1,2,3]});
+ try{
+  await page.evaluate(()=>window.showSection("battleSection"));
+  assert.equal(await page.locator("#battleChampionshipButton").isEnabled(),true);
+  await page.locator("#battleChampionshipButton").click();
+  const select=page.locator("#battleMonsterSelect").getByRole("button",{name:"SELECT SCANBORN",exact:true});
+  assert.match(await page.locator("#startBattleRequirement").textContent(),/0\/3/);
+  await select.first().click();
+  assert.match(await page.locator("#startBattleRequirement").textContent(),/1\/3/);
+  assert.equal(await page.locator("#startBattleButton").isDisabled(),true);
+  await select.first().click();await select.first().click();
+  assert.equal(await page.locator("#startBattleButton").isEnabled(),true);
+  assert.equal(await page.locator("#startBattleRequirement").isVisible(),false);
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });

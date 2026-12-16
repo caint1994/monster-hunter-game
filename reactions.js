@@ -2,7 +2,7 @@
 (() => {
   const bars = new WeakMap();
   const impacts = new WeakMap();
-  const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const reduced = () => (document.documentElement?.classList?.contains?.('scanborn-reduced-motion')||window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
   const safe = fn => (...args) => { try { fn(...args); } catch { /* Static UI remains usable. */ } };
   function animate(node, frames, duration, delay=0, fill='none') {
     if (!node?.animate || reduced()) return;
