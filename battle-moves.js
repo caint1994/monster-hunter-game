@@ -401,7 +401,7 @@
   }
   const active=new WeakMap();
   function play(target,source,title,element){
-    if(!target||!title||document.hidden||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+    if(!target||!title||document.hidden||(document.documentElement?.classList?.contains?.('scanborn-reduced-motion')||window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches))return;
     try{
       const anchor=target.querySelector?.('.creature-artwork')||target;
       const box=anchor.getBoundingClientRect();

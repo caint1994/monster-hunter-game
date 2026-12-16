@@ -10,7 +10,7 @@
   <meta property="og:description" content="Scan everyday barcodes, discover creatures and battle in your browser.">
   <meta property="og:image" content="https://caint1994.github.io/monster-hunter-game/assets/beta/cover.jpg">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="style.css?v=20261216-phase8-discovery">
+  <link rel="stylesheet" href="style.css?v=20261216-phase8-accessibility">
   <style>
 #inventorySupplyFilters[hidden]{display:none!important}#inventorySupplyFilters button{min-height:44px;flex:1 1 auto}#inventorySupplyFilters button[aria-pressed="true"]{outline:2px solid #22c55e;outline-offset:1px}
 
@@ -359,6 +359,12 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
         <option value="normal">Standard</option><option value="large">Larger text</option>
       </select>
     </label>
+    <label for="accessibilityBattleLayout">Battle button layout
+      <select id="accessibilityBattleLayout" style="display:block;width:100%;min-height:44px;margin:8px 0;font-size:16px">
+        <option value="compact">Compact — under your Scanborn</option>
+        <option value="comfortable">Larger — full-width below the arena</option>
+      </select>
+    </label>
     <label for="accessibilityReduceMotion" style="display:flex;gap:10px;align-items:center;justify-content:center;min-height:44px">
       <input id="accessibilityReduceMotion" type="checkbox" style="width:22px;height:22px"> Reduce visual movement
     </label>
@@ -496,10 +502,10 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <section id="bestiarySection" class="bestiary-panel" style="display: none;">
   <p class="eyebrow">SCANBORN DISCOVERY DATABASE</p>
   <h2>BornDex Species Guide</h2>
-  <p class="bestiary-intro">Explore 20 elemental families and unlock all 60 Scanborn forms. Scan new barcodes to find baby Scanborn, then level them up to reveal their evolved forms. Every discovery stays recorded.</p>
+  <p class="bestiary-intro">Discover all 52 standalone Scanborn across 13 battle elements. Scan new barcodes to find creatures and supplies. Mythical Scanborn can be awakened with matching essence. Every species discovery stays recorded.</p>
 
   <div class="bestiary-overview">
-    <strong id="bestiaryCount">0 / 60 FORMS</strong>
+    <strong id="bestiaryCount">0 / 52 SPECIES</strong>
     <span id="bestiaryPercent">0% COMPLETE</span>
   </div>
   <div class="bestiary-progress-track" role="presentation">
@@ -614,10 +620,10 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
         <button id="regionModeButton" class="battle-mode-card" type="button">
           <strong>Elemental Regions</strong><span id="battleRegionModeNote">Boss gauntlets · Variable XP</span>
         </button>
-        <button id="battleChampionshipButton" class="battle-mode-card" type="button" disabled>
+        <button id="battleChampionshipButton" class="battle-mode-card" type="button" aria-describedby="battleChampionshipNote" disabled>
           <strong>Grand Championship</strong><span id="battleChampionshipNote">Collect four regional medals to unlock</span>
         </button>
-        <button id="battleTowerButton" class="battle-mode-card" type="button" disabled>
+        <button id="battleTowerButton" class="battle-mode-card" type="button" aria-describedby="battleTowerNote" disabled>
           <strong>Endless Battle Tower</strong><span id="battleTowerNote">Win the Championship to unlock</span>
         </button>
         <button id="battleClubBossButton" class="battle-mode-card" type="button" onclick="showSection('hunterClubsSection')">
@@ -671,7 +677,8 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
           <p id="squadComparisonHint">Select a Scanborn to compare roles, types and stats.</p>
           <div id="squadComparisonList" class="squad-comparison-list"></div>
         </details>
-        <button id="startBattleButton" type="button" disabled>START BATTLE</button>
+        <button id="startBattleButton" type="button" aria-describedby="startBattleRequirement" disabled>START BATTLE</button>
+        <p id="startBattleRequirement" class="unlock-requirement" role="status">Select at least one Scanborn to begin.</p>
       </div>
       <section id="squadPresets" class="inventory-card" aria-labelledby="squadPresetsHeading" style="margin:12px 0;text-align:left">
         <h4 id="squadPresetsHeading">Saved battle teams</h4>
@@ -724,7 +731,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
       <p id="playerHealthText">100 / 100 HP</p>
       <div class="signal-label">SIGNAL CHARGE <span id="playerSignalText">20 / 100</span></div>
       <div class="signal-track"><div id="playerSignalBar"></div></div>
-    <div id="battleControls">
+    <div id="battleControls" role="group" aria-label="Battle moves">
       <button id="attackButton">PHYSICAL ATTACK • +20 SIGNAL</button>
       <button type="button" id="surgeButton">SURGE SLAM</button>
       <button id="elementalButton" disabled>ELEMENTAL MOVE • 35 SIGNAL</button>
@@ -756,6 +763,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     </div>
 
 
+    <div id="comfortableBattleControls" hidden></div>
     <details id="overloadPanel">
       <summary><span>⚡ Signal Overload</span><span id="overloadValue" aria-live="polite">0 / 100</span>
         <progress id="overloadBar" aria-label="Squad Overload" max="100" value="0"></progress>
@@ -876,13 +884,13 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
   </section>
   <button id="drillStart">Start practice</button>
 </dialog>
-<script src="battle-moves.js?v=28"></script>
+<script src="battle-moves.js?v=29"></script>
 <script src="signatures.js?v=1-luminala2"></script>
-<script src="reactions.js?v=1"></script>
+<script src="reactions.js?v=2"></script>
 <script src="artwork-portraits.js?v=20261216-retina1-gears1"></script>
 <script src="artwork-loading.js?v=20261216-retina1-virofang1"></script>
 <script src="seeker-avatar.js?v=20261216-seeker-v4-memory"></script>
-<script src="script.js?v=20261216-phase8-discovery"></script>
+<script src="script.js?v=20261216-phase8-accessibility"></script>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
 <p>Two free Arena modes, each with its own ranking. Keep this lobby open while searching or battling.</p>

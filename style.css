@@ -2629,3 +2629,35 @@ html:has(.seeker-focus-dialog[open]) {overflow:hidden;overscroll-behavior:none;}
 .battle-info-guide{text-align:left;line-height:1.5;font-size:13px;margin:10px 0}
 .battle-info-guide summary{min-height:44px;cursor:pointer;font-weight:700;display:flex;align-items:center}
 .battle-info-guide ul{padding-left:18px}
+
+/* Phase 8I–J: readable touch controls; the compact layout is still the default. */
+.game button:focus-visible,.game input:focus-visible,.game select:focus-visible,.game a:focus-visible,.game summary:focus-visible{
+  outline:3px solid #fde68a;outline-offset:2px;
+}
+.game .unlock-requirement{font-size:13px;line-height:1.45;color:#fde68a;display:block;overflow-wrap:anywhere;margin:6px 0;}
+.game .unlock-requirement[hidden]{display:none!important}
+.game .battle-mode-card:disabled{opacity:1;background:#172336;border-color:#586779;box-shadow:none;color:#dbe5ef;cursor:not-allowed}
+.game .battle-mode-card:disabled strong{color:#e4edf5}
+.game .battle-mode-card:disabled span{color:#fde68a}
+#battleArena #battleControls button:disabled{opacity:1;color:#b8c5d4;background:#253246;border:1px solid #566477;box-shadow:none;cursor:not-allowed}
+#battleArena #comfortableBattleControls{width:100%;margin-top:8px;min-width:0}
+#battleArena #comfortableBattleControls #battleControls{position:static;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%;padding:8px;margin:0;border-radius:12px;box-sizing:border-box;background:#12243a;border:1px solid #54718c;box-shadow:none}
+#battleArena #comfortableBattleControls button{min-height:60px;width:100%;min-width:0;font-size:14px;line-height:1.35;padding:8px 5px;white-space:normal;overflow-wrap:anywhere;margin:0;grid-column:auto}
+#battleArena #comfortableBattleControls button.core-move{white-space:pre-line}
+.scanborn-large-text #battleArena #comfortableBattleControls button{font-size:17px;line-height:1.4}
+@media(max-width:600px){
+  .game input:not([type=checkbox]):not([type=radio]):not([type=file]),.game select,.game textarea{font-size:16px}
+  .game .bottom-navigation button{font-size:clamp(10px,2.8vw,13px);min-height:54px}
+  #battleArena .arena-player #battleControls button{font-size:clamp(11px,3vw,13px);line-height:1.25;min-height:48px}
+  #battleArena .arena-player #battleControls button.core-move{white-space:pre-line}
+  .scanborn-large-text #battleArena .arena-player #battleControls button{font-size:14px;line-height:1.35}
+  .game .battle-mode-card span,.game .home-reward-row span:not(.reward-notification-badge){font-size:13px;line-height:1.45}
+  .scanborn-large-text .game .battle-mode-card span,.scanborn-large-text .game .home-reward-row span:not(.reward-notification-badge),
+  .scanborn-large-text .game .discovery-history-row span,.scanborn-large-text .game .unlock-requirement{font-size:16px;line-height:1.5}
+  .scanborn-large-text .game .discovery-history-row time{font-size:14px}
+}
+@media(max-width:360px){
+  .game .bottom-navigation{gap:2px;padding-inline:4px}
+  .game .bottom-navigation button{padding-inline:1px;overflow-wrap:anywhere}
+  .game .battle-mode-grid{grid-template-columns:minmax(0,1fr)}
+}
