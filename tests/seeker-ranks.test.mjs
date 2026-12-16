@@ -120,7 +120,7 @@ test("eligible repeat scans award 5 Seeker EXP only once per day; denied scans a
     firstHuntBarcode:"0200000000035",firstHuntCamera:false,
     secureWild:null,secureWildPending:()=>false,
     registerAccountScan:register,showScanRejection:(_barcode,status)=>rejections.push(status),
-    pendingAccountScans:new Map(),crypto:{randomUUID:()=>"request"},
+    pendingAccountScans:new Map(),pendingLootScans:new Map(),developerScannerSandbox:()=>false,rewardForBarcode:()=>({kind:"monster"}),crypto:{randomUUID:()=>"request"},
     barcodeClaimed:barcode=>known.has(barcode),
     discoverMonster:barcode=>reveals.push(barcode),
     document:{getElementById:()=>null},statusText:{},scannerFeedback:()=>{},
