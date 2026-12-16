@@ -15,7 +15,8 @@
     Frosthorn:"frosthorn.js?v=1", Glacierfang:"glacierfang.js?v=1", Frosttitan:"frosttitan.js?v=1",
     Gravolith:"gravolith.js?v=1", Bouldrake:"bouldrake.js?v=1", Monolithorn:"monolithorn.js?v=1",
     Zephyris:"zephyris.js?v=1", Gustrel:"gustrel.js?v=1", Tempestalon:"tempestalon.js?v=3",
-    Luminala:"luminala.js?v=1", Prismwing:"prismwing.js?v=1", Solmystra:"solmystra.js?v=1"
+    Luminala:"luminala.js?v=1", Prismwing:"prismwing.js?v=1", Solmystra:"solmystra.js?v=1",
+    Ferravex:"ferravex.js?v=1", Gearmantis:"gearmantis.js?v=1"
   });
   function portrait(name, full) {
     if (!Object.hasOwn(roster, name)) return null;
@@ -23,6 +24,7 @@
     // Preserve the original art URLs used by the rig scripts. The thumbnail URL
     // is content-versioned so a replacement cannot keep displaying old artwork.
     const version = name==="Terravex" || name==="Zephyris" ? "?v=upright1"
+      : name==="Gearmantis" ? "?v=twins1" : name==="Ferravex" ? "?v=horn1"
       : name==="Solmystra" ? "?v=weaver1" : name==="Tempestalon" ? "?v=swoop3" : "";
     const original = "artwork/roster-v2/"+name+".webp"+version;
     return {

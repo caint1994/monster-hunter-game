@@ -121,12 +121,12 @@ window.ScanbornMonsterPortraits = Object.freeze({
     "9b878df870c60951cb331d17c3f4008372c8f1ef7a9c4b55d4ef273b9140e06f"
   ],
   "Gearmantis": [
-    768,
-    768,
+    1254,
+    1254,
     420,
     420,
-    "ff441989995bf6c1e77d2c859a4807f3ca6b9fb4b52218f7217cbc57031435f8",
-    "09dc56dafb8c12708a176e169a72714c9d751433a16e2734114a6899e64ebde2"
+    "e89363508c57616b621514608507178cc13e58aa2eb9f9ca61ae32751ae5c597",
+    "499f434df4bd07a318141ad2349a1a0bdc091def8ccdef2310b0aa30a30e9e74"
   ],
   "Glacierfang": [
     768,

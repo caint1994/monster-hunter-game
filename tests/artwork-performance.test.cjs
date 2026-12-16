@@ -49,7 +49,7 @@ test("individual monster rig scripts are omitted from startup; core effects prec
   const scripts=[...html.matchAll(/<script src="([^"]+)"/g)].map(m=>m[1]);
   assert.ok(scripts.findIndex(x=>x.startsWith("battle-moves.js"))<scripts.findIndex(x=>x.startsWith("artwork-loading.js")));
   assert.ok(scripts.findIndex(x=>x.startsWith("reactions.js"))<scripts.findIndex(x=>x.startsWith("artwork-loading.js")));
-  assert.ok(!scripts.some(x=>/^(emberfang|blazetail|prismwing|tempestalon|solmystra)\.js/.test(x)));
+  assert.ok(!scripts.some(x=>/^(emberfang|blazetail|prismwing|tempestalon|solmystra|ferravex|gearmantis)\.js/.test(x)));
 });
 
 test("motion loader deduplicates per species, rejects unsafe requests, and retries failed files",async()=>{
@@ -70,4 +70,20 @@ test("motion loader deduplicates per species, rejects unsafe requests, and retri
   assert.equal(await fail,false);assert.ok(appended[1].removed);
   const retry=api.loadMotion("Prismwing");appended[2].onload();
   assert.equal(await retry,true);assert.equal(appended.length,3);
+});
+
+test("Ferravex and Gearmantis request their battle renderers once on demand",async()=>{
+  const loaded=[];
+  const sb={window:{ScanbornMonsterPortraits:portraits},document:{
+    createElement:()=>({}),head:{append(node){loaded.push(node.src);node.onload();}}
+  }};
+  vm.runInNewContext(read("artwork-loading.js").toString(),sb);
+  const api=sb.window.ScanbornArtwork;
+  assert.equal(loaded.length,0);
+  for(const name of ["Ferravex","Gearmantis"]){
+    assert.equal(await api.loadMotion(name),true);
+    assert.equal(await api.loadMotion(name),true);
+    assert.match(api.portrait(name,true).src,/\.webp\?v=/);
+  }
+  assert.deepEqual(loaded,["ferravex.js?v=1","gearmantis.js?v=1"]);
 });

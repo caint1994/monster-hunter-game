@@ -29,7 +29,7 @@ before(async()=>{
   }
 });
 after(async()=>{await browser?.close();await new Promise(r=>server?server.close(r):r());});
-const rigs=/\/(?:emberfang|blazetail|infernodrake|cindercub|lavabastion|volcanox|tideclaw|riptalon|abyssalord|voltrix|stormvex|thundermaw|mossback|briarhorn|elderbloom|terravex|cragclaw|tremormaw|frosthorn|glacierfang|frosttitan|gravolith|bouldrake|monolithorn|zephyris|gustrel|tempestalon|luminala|prismwing|solmystra)\.js(?:\?|$)/;
+const rigs=/\/(?:emberfang|blazetail|infernodrake|cindercub|lavabastion|volcanox|tideclaw|riptalon|abyssalord|voltrix|stormvex|thundermaw|mossback|briarhorn|elderbloom|terravex|cragclaw|tremormaw|frosthorn|glacierfang|frosttitan|gravolith|bouldrake|monolithorn|zephyris|gustrel|tempestalon|luminala|prismwing|solmystra|ferravex|gearmantis)\.js(?:\?|$)/;
 async function fixture({failThumb=false}={}){
   const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true});
   await context.route("**/*",route=>route.request().url().startsWith(origin+"/")?route.continue():route.abort());
