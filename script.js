@@ -2435,13 +2435,16 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (id === "homeHunterIdentity") root.append(card);
       else root.prepend(card);
     }
-    const avatar=hunterAvatar({...profile.appearance,...(selected&&profile.cosmetic!=="Rookie Hunter"?{outfit:selected[1],uniform:profile.cosmetic}:{})});
-    avatar.setAttribute("width","96");avatar.setAttribute("height","140");
+    const legacyAvatar=hunterAvatar({...profile.appearance,...(selected&&profile.cosmetic!=="Rookie Hunter"?{outfit:selected[1],uniform:profile.cosmetic}:{})});
+    const avatarApi=typeof window==="object"?window.ScanbornSeekerAvatar:null;
+    const layered=!!avatarApi?.isEnabled(profile);
+    const avatar=layered?avatarApi.createAvatar(avatarApi.fromProfile(profile),legacyAvatar):legacyAvatar;
+    if(!layered){avatar.setAttribute("width","96");avatar.setAttribute("height","140");}
     const name=document.createElement("strong");name.textContent=profile.name||"Seeker";
     const rank=document.createElement("p");rank.textContent=rivalCleared()>=400?"Rival Champion":standardCleared()>=400?"Arena Champion":rivalCleared()>=350?"Rival Elite":standardCleared()>=350?"Arena Elite":hunterRank(hunterPoints()).title;
     const level=hunterRank(hunterPoints()).rank;
     const levelText=document.createElement("p");levelText.textContent="Rank "+(level||1);
-    card.replaceChildren(avatar,name,rank,levelText);animateHunter(avatar,mood);
+    card.replaceChildren(avatar,name,rank,levelText);if(!layered)animateHunter(avatar,mood);
   }
   // Premium ownership is fail-closed until a verified purchase service exists.
   var hunterSelection={},monsterSelections=new Map();
@@ -2533,12 +2536,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     editor.append(preview, controls);
     creator.append(creatorTitle, editor);
     let cosmetic = profile.cosmetic || "Rookie Hunter";
+    const avatarApi=typeof window==="object"?window.ScanbornSeekerAvatar:null;
+    const layeredAvailable=!!avatarApi&&(!profile.avatarV4||profile.avatarV4.version===1);
+    let layeredState=layeredAvailable?avatarApi.fromProfile(profile):null;
+    let useLayered=layeredAvailable&&(avatarApi.isEnabled(profile)||(!profile.appearance&&!profile.avatarV4));
     let accessoryColourChoice;
     const refreshAvatar = () => {
       const selected = hunterCosmetics().find(([title, , unlocked]) => title === cosmetic && unlocked);
       const uniform = selected && cosmetic !== "Rookie Hunter" ? {outfit: selected[1], uniform: cosmetic} : {};
-      preview.replaceChildren(hunterAvatar({...appearance, ...uniform}));
-      accessoryColourChoice.disabled = !["scarf", "headband"].includes(appearance.accessory);
+      const legacyAvatar=hunterAvatar({...appearance, ...uniform});
+      preview.replaceChildren(useLayered?avatarApi.createAvatar(layeredState,legacyAvatar):legacyAvatar);
+      if(accessoryColourChoice)accessoryColourChoice.disabled = !["scarf", "headband"].includes(appearance.accessory);
     };
     const fieldNames = {skin: "Skin tone", hair: "Hair colour", eyes: "Eye colour", outfit: "Outfit colour",
       style: "Hairstyle", body: "Build", outfitStyle: "Outfit style", trousers: "Trousers", boots: "Boots",
@@ -2564,9 +2572,22 @@ document.addEventListener("DOMContentLoaded", async () => {
     const wardrobe=document.createElement("div"),wardrobeTitle=document.createElement("h3");wardrobeTitle.textContent="UNLOCKABLE SEEKER OUTFITS";wardrobe.append(wardrobeTitle);
     hunterCosmetics().forEach(([title,color,unlocked,requirement])=>{const button=document.createElement("button");button.textContent=(unlocked?"":"🔒 ")+title.replace(/ Hunter$/, " Seeker")+" • "+requirement;button.disabled=!unlocked;button.onclick=()=>{cosmetic=title;refreshAvatar();};wardrobe.append(button);});
     creator.append(wardrobe);
+    if(layeredAvailable){
+      const mode=document.createElement("button");mode.type="button";mode.className="seeker-avatar-mode";
+      const detailedControls=document.createElement("div");detailedControls.className="seeker-appearance-controls seeker-layered-controls";
+      editor.append(detailedControls);creator.insertBefore(mode,editor);
+      avatarApi.mountEditor(detailedControls,layeredState,(next)=>{layeredState=next;refreshAvatar();},{grouped:true});
+      const syncMode=()=>{
+        mode.textContent=useLayered?"Switch to classic avatar":"Use detailed anime avatar";
+        controls.hidden=useLayered;wardrobe.hidden=useLayered;detailedControls.hidden=!useLayered;
+        editor.classList.toggle("seeker-layered-active",useLayered);
+      };
+      mode.onclick=()=>{useLayered=!useLayered;syncMode();refreshAvatar();};
+      syncMode();
+    }
         const save=document.createElement("button");save.textContent="SAVE PROFILE";save.disabled=!expansionWritable;
     const status=document.createElement("p");status.setAttribute("role","status");
-    save.onclick=()=>{const value=name.value.trim().slice(0,24);if(!value){status.textContent="Enter a seeker name.";return;}const favourite=collection.some(m=>m.barcode===select.value)?select.value:"";if(saveExpansion({...expansion,profile:{...profile,name:value,favourite,appearance:hunterAppearance(appearance),cosmetic}})){document.getElementById("hunterWelcome")?.remove();renderHunterProfile();}else status.textContent="Profile could not be saved.";};
+    save.onclick=()=>{const value=name.value.trim().slice(0,24);if(!value){status.textContent="Enter a seeker name.";return;}const favourite=collection.some(m=>m.barcode===select.value)?select.value:"";let nextProfile={...profile,name:value,favourite,appearance:hunterAppearance(appearance),cosmetic};if(layeredAvailable)nextProfile=avatarApi.updateProfile(nextProfile,layeredState,useLayered);if(saveExpansion({...expansion,profile:nextProfile})){document.getElementById("hunterWelcome")?.remove();renderHunterProfile();}else status.textContent="Profile could not be saved.";};
     card.append(title,rankText,name,select,creator,save,status);const scienceTitle=researchTitle();if(scienceTitle){const p=document.createElement("p");p.textContent="🔬 "+scienceTitle;card.append(p);}root.append(card);
     const favourite=collection.find(m=>m.barcode===profile.favourite);
     if(favourite){const f=document.createElement("article");f.className="inventory-card";const label=document.createElement("h3");label.textContent="FAVOURITE • "+favourite.name;f.append(label,createArtwork(favourite,true));root.append(f);}

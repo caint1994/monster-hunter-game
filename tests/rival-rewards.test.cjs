@@ -21,7 +21,7 @@ function rewardsHarness({cleared = 0, standard = 0, storage: existing} = {}) {
   const events = [], writes = [];
   let failureKey = null;
   class Element {
-    constructor() {this.children = []; this.style = {}; this.disabled = false; this.hidden = false; this.textContent = "";}
+    constructor() {this.children = []; this.style = {}; this.dataset = {}; this.disabled = false; this.hidden = false; this.textContent = "";}
     append(...children) {this.children.push(...children);}
     appendChild(child) {this.append(child); return child;}
     replaceChildren(...children) {this.children = children;}
@@ -309,7 +309,7 @@ test("the result identity observes newly saved Rival title progress and duplicat
   for (const n of [350, 400]) {
     const h = rewardsHarness({cleared: n - 1}), seen = [];
     Object.assign(h.c, {
-      window: {}, battleFinished: false, pendingClubCode: null,
+      window: {}, regions: [], battleFinished: false, pendingClubCode: null,
       currentBattle: {rivalNumber: n, rivalLadder: true, rivalSquad: [{}, {}, {}], regionIndex: null, player: {name: "Winner"}, enemy: {name: "Opponent"}},
       playCreatureState() {}, playGameSound() {}, gameVibrate() {}, missionEvent() {}, awardMastery: () => "",
       createArtwork: () => h.node("art"), celebrationArt: () => h.node("celebration"),
@@ -318,12 +318,14 @@ test("the result identity observes newly saved Rival title progress and duplicat
     for (const key of ["playerBattleMonster", "enemyBattleMonster", "attackButton", "surgeButton", "defendButton", "elementalButton",
       "breakerButton", "specialButton", "battleItemsButton", "battleItemsPanel", "squadSwitchPanel", "squadSwitchButton",
       "battleControls", "battleResult", "battleResultTitle", "battleResultMessage", "battleResultArtwork"]) h.c[key] = h.node(key);
-    vm.runInContext(section("function rivalVictoryCoins(", "function rivalStatus(") +
+    vm.runInContext(section("const storyBattleGreetings =", "// Optional story trials") +
+      section("function rivalVictoryCoins(", "function rivalStatus(") +
       section("function squadBattleShareRate(", "function recordSquadBattleXP(") +
       section("function battleEXPReason(", "function battleCoinReward(") +
       section("function battleCoinReward(", "// Separate the two combat actions"), h.c);
     h.c.finishBattle(true, "Won.");
     assert.deepEqual(seen, [n]);
+    assert.equal(h.node("storyBattleVictory").hidden, true, "A Rival battle has no regional story portrait");
     assert.equal(h.c.rivalCleared(), n); assert.equal(h.c.hunterCoins, 80);
     assert.match(h.c.battleResultMessage.textContent, /Milestone reward unlocked/);
     assert.equal(h.c.squadBattleShareRate(h.c.currentBattle), .5);
@@ -331,3 +333,4 @@ test("the result identity observes newly saved Rival title progress and duplicat
     assert.deepEqual(seen, [n]); assert.equal(h.c.hunterCoins, 80);
   }
 });
+

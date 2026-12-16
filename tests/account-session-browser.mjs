@@ -194,14 +194,14 @@ export function createClient(url,key,options){
 `;
 
 before(async () => {
-  const allowed = new Set(['index.html','account.html','account-session.mjs','script.js','style.css',
+  const allowed = new Set(['index.html','account.html','account-session.mjs','script.js','style.css','seeker-avatar.js',
     'creature-motion.js','creature-motion.css','creature-motion-profiles.js',
     'cloud-save.mjs','cloud-autosave.mjs','account-storage.mjs','cloud-migration.mjs','club-invite.mjs',
     'community-hunt.mjs','hunter-clubs.mjs','club-boss-hunt.mjs','invite-barcode.mjs','wild-battle-client.mjs','wild-battle-panel.mjs']);
   server = createServer(async (request, response) => {
     const pathname = new URL(request.url, 'http://localhost').pathname;
     const file = pathname === '/' ? 'index.html' : pathname.slice(1);
-    if (!allowed.has(file) && !/^artwork\/[a-zA-Z0-9_./-]+\.(?:png|webp|avif|svg)$/.test(file)) {
+    if (!allowed.has(file) && !/^artwork\/[a-zA-Z0-9_./-]+\.(?:png|webp|avif|svg)$/.test(file) && !/^assets\/seeker\/(?:pieces1|pieces2|faces|wigs|access|gloves)\.webp$/.test(file)) {
       response.writeHead(404);response.end();return;
     }
     try {
@@ -225,11 +225,13 @@ async function fixtureContext(options = {}) {
   const user = {id:accountId,email:'returning@example.invalid',email_confirmed_at:'2026-12-01T10:00:00Z'};
   const session = {access_token:'test-token',refresh_token:'test-refresh-token',user,
     expires_at:options.expired?1:Math.floor(Date.now()/1000)+3600};
+  const payload=structuredClone(remotePayload);
+  if(options.seekerProfile)payload.data.monsterDiscoveryExpansion=JSON.stringify({claims:{},equipped:{},eggs:{},skins:{},profile:options.seekerProfile});
   const initial = {
     monsterCollection:guestCollection,
     [authKey]:JSON.stringify(session), [resumeKey]:accountId,
-    [prefix+'initialized']:'1', [prefix+'cloudBase']:JSON.stringify({payload:remotePayload,revision:7}),
-    ...Object.fromEntries(Object.entries(remotePayload.data).filter(([,value]) => value !== null).map(([key,value]) => [prefix+key,value]))
+    [prefix+'initialized']:'1', [prefix+'cloudBase']:JSON.stringify({payload,revision:7}),
+    ...Object.fromEntries(Object.entries(payload.data).filter(([,value]) => value !== null).map(([key,value]) => [prefix+key,value]))
   };
   if (options.fresh) {
     delete initial[resumeKey];
@@ -237,7 +239,7 @@ async function fixtureContext(options = {}) {
   }
   if (options.noSession) delete initial[authKey];
   if (options.noPreference) delete initial[resumeKey];
-  const context = await browser.newContext({viewport:{width:390,height:844}});
+  const context = await browser.newContext({viewport:{width:390,height:844},...(options.seekerProfile?{isMobile:true,hasTouch:true,deviceScaleFactor:3}:{})});
   context.setDefaultTimeout(5000);
   context.setDefaultNavigationTimeout(10000);
   await context.addInitScript(({initial, config, remote}) => {
@@ -265,7 +267,7 @@ async function fixtureContext(options = {}) {
     Storage.prototype.setItem=function(key,value){if(this===localStorage)write('set',key);return originalSet.call(this,key,value);};
     Storage.prototype.removeItem=function(key){if(this===localStorage)write('remove',key);return originalRemove.call(this,key);};
     window.__sessionFixture={...config,record};
-  }, {initial,config:{accountId,secondId,...options},remote:options.noCloud?null:{payload:remotePayload,revision:7,schema_version:45,updated_at:'2026-12-01T10:00:00Z'}});
+  }, {initial,config:{accountId,secondId,...options},remote:options.noCloud?null:{payload,revision:7,schema_version:45,updated_at:'2026-12-01T10:00:00Z'}});
   await context.route('**/*', route => {
     const url = route.request().url();
     if (url.startsWith(origin + '/')) return route.continue();
@@ -720,4 +722,103 @@ test('an accepted camera barcode opens the mandatory server encounter and starts
     assert.equal((await calls(reopened)).filter(c=>c.name==='invoke'&&c.operation==='start').length,1);
     await assertNoGuestWrites(reopened);
   } finally {await context.close();}
+});
+
+
+
+test("Seeker V4 fits phone widths, renders real sprite assets and persists through account reopen", {timeout:60000}, async()=>{
+  const appearance={skin:"#d99a70",hair:"#171923",eyes:"#3279a8",style:"side sweep",body:"athletic",outfitStyle:"trail vest",outfit:"#43865c",trousers:"#34435a",boots:"#694a36",accessory:"headband",accessoryColour:"teal"};
+  const original={name:"Mobile Seeker",favourite:monster.barcode,appearance,cosmetic:"Rookie Hunter"};
+  const {context,newPage}=await fixtureContext({seekerProfile:original});
+  const openProfile=async(page)=>{
+    await page.locator('#mainGameNav [data-section="moreSection"]').click();
+    const all=page.locator('#moreSection details.more-all-features');
+    if(await all.getAttribute('open')===null)await all.locator('summary').click();
+    await page.locator('#moreSection [data-section="profileSection"]').click();
+    await page.locator('#profileSection .seeker-avatar-stage').waitFor();
+  };
+  const canvasSelector='#profileSection .seeker-avatar-stage .seeker-raster-avatar canvas';
+  async function rendered(page,selector=canvasSelector){
+    await page.waitForFunction(sel=>{
+      const c=document.querySelector(sel);return !!c&&c.width===380&&c.height===900&&c.getContext("2d").getImageData(190,300,1,1).data[3]>40;
+    },selector,{timeout:15000});
+    return page.locator(selector).evaluate(c=>c.toDataURL());
+  }
+  const detail=page=>page.locator('#profileSection .seeker-layered-controls');
+  const tab=async(page,name)=>detail(page).getByRole('tab',{name,exact:true}).click();
+  const choice=(page,name)=>detail(page).getByRole('combobox',{name,exact:true});
+  const select=async(page,name,label)=>choice(page,name).selectOption({label});
+  const profile=async(page)=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)).profile,prefix+'monsterDiscoveryExpansion');
+  const remoteProfile=async(page,enabled)=>{
+    await page.waitForFunction(enabled=>{
+      const row=JSON.parse(localStorage.getItem('__fixture_remote')||'null');
+      const ext=JSON.parse(row?.payload?.data?.monsterDiscoveryExpansion||'{}');
+      return ext.profile?.avatarV4?.enabled===enabled;
+    },enabled,{timeout:20000});
+    return page.evaluate(()=>JSON.parse(JSON.parse(localStorage.getItem('__fixture_remote')).payload.data.monsterDiscoveryExpansion).profile);
+  };
+  try{
+    const page=await newPage();await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(page);
+    await openProfile(page);
+    assert.equal(await page.locator('#profileSection .seeker-avatar-stage svg').count(),1);
+    assert.equal((await profile(page)).avatarV4,undefined,"Existing profiles are not silently migrated");
+    await page.getByRole('button',{name:'Use detailed anime avatar'}).click();
+    const first=await rendered(page);
+    await select(page,'Character base','Feminine');
+    await select(page,'Hairstyle','High ponytail');
+    await select(page,'Hair colour','Silver');
+    await select(page,'Skin tone','Warm tan');
+    await select(page,'Eye colour','Green');
+    await tab(page,'Clothing');
+    await select(page,'Jacket','Dune Ranger');
+    await select(page,'Trousers','Urban Tracker');
+    await select(page,'Boots','Trail Scout');
+    await tab(page,'Accessories');
+    await select(page,'Headwear','Goggles');
+    await select(page,'Neckwear','Scarf');
+    await select(page,'Wrist accessory','Rift Scanner');
+    await select(page,'Waist accessory','Pouch');
+    await select(page,'Gloves','Fingerless gloves');
+    assert.notEqual(await rendered(page),first,"Real artwork pixels change");
+    for(const width of [320,390,430]){
+      await page.setViewportSize({width,height:844});
+      for(const category of ['Appearance','Clothing','Accessories']){
+        await tab(page,category);
+        const layout=await detail(page).evaluate(el=>{
+          const box=el.getBoundingClientRect(),panel=el.querySelector('[role="tabpanel"]:not([hidden])');
+          return {width:window.innerWidth,left:box.left,right:box.right,controls:[...panel.querySelectorAll('select')].map(s=>{const r=s.getBoundingClientRect();return {l:r.left,r:r.right,h:r.height,font:Number.parseFloat(getComputedStyle(s).fontSize)};})};
+        });
+        assert.ok(layout.left>=-1&&layout.right<=layout.width+1,"Creator must fit "+width+"px");
+        assert.ok(layout.controls.length>=3&&layout.controls.every(x=>x.l>=-1&&x.r<=layout.width+1&&x.h>=44&&x.font>=16),"All selects fit and have touch-sized controls at "+width+"px");
+      }
+    }
+    const expected={sex:1,hair:3,hairColor:4,skinColor:3,eyeColor:2,jacket:4,trousers:2,boots:1,headgear:"goggles",neck:"scarf",wrist:"scanner",waist:"pouch",gloves:"fingerless"};
+    await page.locator('#profileSection').getByRole('button',{name:'SAVE PROFILE',exact:true}).click();
+    const stored=await remoteProfile(page,true);
+    assert.deepEqual(stored.avatarV4.choices,expected);
+    assert.deepEqual(stored.appearance,appearance);
+    assert.equal(stored.cosmetic,original.cosmetic);
+    assert.equal(stored.favourite,original.favourite);
+    await assertNoGuestWrites(page);
+    const collection=JSON.parse((await saved(page))[prefix+'monsterCollection']);
+    assert.ok(collection.some(m=>m.barcode===monster.barcode&&m.level===monster.level));
+    await page.close();
+    const reopened=await newPage();await reopened.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(reopened);
+    await reopened.locator('#mainGameNav [data-section="homeSection"]').click();
+    await rendered(reopened,'#homeHunterIdentity .seeker-raster-avatar canvas');
+    await openProfile(reopened);
+    assert.deepEqual((await profile(reopened)).avatarV4.choices,expected);
+    assert.equal(await choice(reopened,'Character base').inputValue(),'1');
+    await tab(reopened,'Clothing');assert.equal(await choice(reopened,'Jacket').inputValue(),'4');
+    await reopened.getByRole('button',{name:'Switch to classic avatar'}).click();
+    assert.equal(await reopened.locator('#profileSection .seeker-avatar-stage svg').count(),1);
+    await reopened.locator('#profileSection').getByRole('button',{name:'SAVE PROFILE',exact:true}).click();
+    const classic=await remoteProfile(reopened,false);
+    assert.deepEqual(classic.appearance,appearance);
+    assert.deepEqual(classic.avatarV4.choices,expected,"Switching back retains the detailed outfit");
+    await reopened.getByRole('button',{name:'Use detailed anime avatar'}).click();
+    await rendered(reopened);
+    assert.equal(await choice(reopened,'Character base').inputValue(),'1');
+    await assertNoGuestWrites(reopened);
+  }finally{await context.close();}
 });
