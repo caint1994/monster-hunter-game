@@ -2707,3 +2707,17 @@ html:has(.seeker-focus-dialog[open]) {overflow:hidden;overscroll-behavior:none;}
 .recovery-status-grid button,#createRecoveryCheckpoint{width:100%;min-height:44px;font-size:.86rem;white-space:normal}
 #retryCloudSave[hidden],#connectionStatus[hidden]{display:none!important}
 @media(max-width:350px){.recovery-status-grid{grid-template-columns:1fr}}
+
+/* Beginner checklist and searchable in-game help */
+.beginner-checklist{padding-inline-start:1.35rem;text-align:left;line-height:1.6}
+.beginner-checklist li{margin-block:.35rem}
+.game-help{text-align:left}
+.game-help>label{display:block;margin-top:1rem;font-weight:700}
+.game-help-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;margin:6px 0}
+.game-help-search input{width:100%;min-width:0;box-sizing:border-box;min-height:44px;font-size:16px;padding:10px;border-radius:8px}
+.game-help button,.beginner-checklist~button{min-height:44px;white-space:normal}
+.game-help #gameHelpTopics details{margin-block:10px;text-align:left}
+.game-help #gameHelpTopics details[hidden]{display:none!important}
+.game-help summary{cursor:pointer;min-height:44px;display:list-item;align-content:center;line-height:1.4;font-weight:700}
+.game-help details p{line-height:1.55}
+#newSeekerProgress{font-weight:700}
