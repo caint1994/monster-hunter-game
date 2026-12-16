@@ -2929,6 +2929,19 @@ test("V131.1 individual quests respect progress, identity and single claims",()=
  assert.equal(ctx.missionState.achievements.length,3);
  assert.equal(refreshes,3);
  assert.equal(ctx.monsterQuestSummary(a).textContent,"Quests: 2/6");
+ // The board uses the same claim transaction; unowned, incomplete and duplicate IDs are never trusted.
+ const c={barcode:"c",level:10,wins:5};ctx.collection.push(c);
+ ctx.missionState.seekerPendingRank={rank:2};
+ assert.equal(ctx.claimMonsterQuestRewards(["monsterQuest:c:level10"]).ok,false);
+ assert.equal(coins,75);
+ delete ctx.missionState.seekerPendingRank;
+ const result=ctx.claimMonsterQuestRewards(["monsterQuest:c:level10","monsterQuest:c:level10","monsterQuest:c:wins5","monsterQuest:b:level50","monsterQuest:missing:level10"]);
+ assert.equal(result.ok,true);assert.equal(result.count,2);assert.equal(result.reward,50);assert.equal(coins,125);
+ assert.equal(ctx.claimMonsterQuestRewards(["monsterQuest:c:level10"]).ok,false);
+ assert.equal(coins,125);
+ const d={barcode:"d",level:10,wins:0};ctx.collection.push(d);
+ const batch=ctx.readyMonsterQuests();ctx.collection.pop();
+ assert.equal(ctx.claimMonsterQuestRewards(batch.map(q=>q.key)).ok,false);assert.equal(coins,125);
 });
 
 test("V133.1 expedition routes preserve legacy indices and enforce eligibility and single reward claims",()=>{

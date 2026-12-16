@@ -2688,7 +2688,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const homeDailyMissionsButton=typeof document==="undefined"?null:document.getElementById("homeDailyMissionsButton");
   if(homeDailyMissionsButton)homeDailyMissionsButton.onclick=()=>window.showSection("missionsSection");
 
-  let missionsViewFilter="all";
+  let missionsViewFilter="all",missionsCategoryFilter="all";
   function applyMissionsViewFilter(){
     const controls=document.getElementById("missionsFilters");
     if(!controls || typeof controls.querySelectorAll!=="function" || typeof document.querySelectorAll!=="function")return;
@@ -2697,13 +2697,21 @@ document.addEventListener("DOMContentLoaded", async () => {
     for(const button of controls.querySelectorAll("button[data-missions-filter]")){
       button.setAttribute("aria-pressed",String(button.dataset.missionsFilter===selected));
     }
-    let visible=0;
+    const categories=["all","daily","weekly","season","lifetime"];
+    const category=categories.includes(missionsCategoryFilter)?missionsCategoryFilter:"all";
+    const categoryControl=document.getElementById("missionsCategoryFilter");
+    if(categoryControl)categoryControl.value=category;
+    let visible=0,total=0,ready=0,claimed=0;
     for(const card of document.querySelectorAll("#missionsList [data-mission-status]")){
-      card.hidden=selected!=="all"&&card.dataset.missionStatus!==selected;
+      const matchesCategory=category==="all"||card.dataset.missionCategory===category;
+      card.hidden=!matchesCategory||(selected!=="all"&&card.dataset.missionStatus!==selected);
+      if(matchesCategory){total++;if(card.dataset.missionStatus==="ready")ready++;if(card.dataset.missionStatus==="claimed")claimed++;}
       if(!card.hidden)visible++;
     }
     const count=document.getElementById("missionsFilterCount");
-    if(count)count.textContent=visible+" objectives shown";
+    if(count)count.textContent=visible+" of "+total+" objectives shown · "+ready+" earned, "+claimed+" claimed";
+    const empty=document.getElementById("missionsFilterEmpty");
+    if(empty)empty.hidden=visible!==0;
   }
   function renderMissions(message="") {
     refreshMissionDay();
@@ -2790,7 +2798,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         button.onclick=()=>{
           const card=[...root.children].find(node=>node.dataset?.missionId===id);
           if(!card)return;
-          if(card.hidden){missionsViewFilter="all";applyMissionsViewFilter();}
+          if(card.hidden){missionsViewFilter="all";missionsCategoryFilter="all";applyMissionsViewFilter();}
           card.scrollIntoView?.({block:"center",behavior:"auto"});
           const claim=card.querySelector?.("button");
           if(claim&&!claim.disabled)claim.focus?.({preventScroll:true});
@@ -2810,6 +2818,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         button.onclick=()=>{missionsViewFilter=button.dataset.missionsFilter;applyMissionsViewFilter();};
       }
     }
+    const categoryControl=document.getElementById("missionsCategoryFilter");
+    if(categoryControl?.id==="missionsCategoryFilter")categoryControl.onchange=()=>{missionsCategoryFilter=categoryControl.value;applyMissionsViewFilter();};
+    const resetFilters=document.getElementById("missionsResetFilters");
+    if(resetFilters?.id==="missionsResetFilters")resetFilters.onclick=()=>{missionsViewFilter=missionsCategoryFilter="all";applyMissionsViewFilter();};
     const renderedDay=missionState.day;
     const canClaim=([id,,count,target,,daily])=>count>=target&&
       !missionState[daily?"claimed":"achievements"].includes(id);
@@ -2845,8 +2857,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     for(const task of tasks) {
       const [id,label,count,target,reward,daily]=task;
       const card=document.createElement("article");card.className="inventory-card";
-      if(card.dataset){card.dataset.missionId=id;if(/^discover(?:25|100|250|500|1000)$/.test(id))card.dataset.discoveryAchievement=id;}
-      const heading=document.createElement("strong");heading.textContent=(id.startsWith("week-")?"WEEKLY • ":daily?"DAILY • ":"ACHIEVEMENT • ")+label;
+      const category=daily?"daily":id.startsWith("week-")?"weekly":id.startsWith("season-")?"season":"lifetime";
+      if(card.dataset){card.dataset.missionId=id;card.dataset.missionCategory=category;if(/^discover(?:25|100|250|500|1000)$/.test(id))card.dataset.discoveryAchievement=id;}
+      const heading=document.createElement("strong");heading.textContent=(category==="weekly"?"WEEKLY • ":daily?"DAILY • ":category==="season"?"SEASON • ":"ACHIEVEMENT • ")+label;
       const progress=document.createElement("progress");progress.max=target;progress.value=Math.min(count,target);progress.style.width="100%";
       const detail=document.createElement("p");detail.textContent=Math.min(count,target)+"/"+target+" • "+reward+" HC";
       const field=daily?"claimed":"achievements";
@@ -2874,6 +2887,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       claimAll.onclick=()=>{if(!claimAll.disabled)claimTasks(readyTasks);};
     }
     if(typeof applyMissionsViewFilter==="function")applyMissionsViewFilter();
+    if(typeof renderMonsterQuestBoard==="function")renderMonsterQuestBoard();
     if(typeof applyRewardNotificationBadges==="function")applyRewardNotificationBadges();
   }
   function renderMarketplace(message = "") {
@@ -4833,6 +4847,79 @@ document.addEventListener("DOMContentLoaded", async () => {
       ["level100","Gold: Reach level 100",monster.level,100,150],
       ["training","Gold: Complete targeted training",Object.values(trainingAllocation(monster)).reduce((a,b)=>a+b,0),30,200]];
   }
+  function readyMonsterQuests(){
+    const claimed=new Set(missionState.achievements),seen=new Set(),ready=[];
+    for(const monster of collection){
+      for(const [id,label,count,target,reward] of monsterQuestTasks(monster)){
+        const key="monsterQuest:"+monster.barcode+":"+id;
+        if(count>=target&&!claimed.has(key)&&!seen.has(key)){seen.add(key);ready.push({key,monster,label,reward});}
+      }
+    }
+    return ready;
+  }
+  function claimMonsterQuestRewards(keys){
+    if(!missionsWritable||!economyWritable||missionState.seekerPendingRank)
+      return {ok:false,message:"Rewards blocked. Finish any pending rank claim or check Save & Recovery."};
+    const selected=new Set(keys);
+    // Rebuild from real owned monsters and current saved achievements, not
+    // the caller's reward values, counts or an earlier rendered board.
+    const eligible=readyMonsterQuests().filter(quest=>selected.has(quest.key));
+    if(!eligible.length)return {ok:false,message:"No selected quests are still ready to claim."};
+    const reward=eligible.reduce((sum,quest)=>sum+quest.reward,0);
+    const previous=missionState;
+    if(!saveMissions({...previous,achievements:[...previous.achievements,...eligible.map(quest=>quest.key)]}))
+      return {ok:false,message:"Unable to save quest claims. No coins awarded."};
+    if(!earnCoins(reward)){
+      const restored=saveMissions(previous);
+      return {ok:false,message:restored?"Unable to save reward. Your quest claims remain available.":"Reward save and quest rollback failed. Check Save & Recovery before retrying."};
+    }
+    return {ok:true,reward,count:eligible.length};
+  }
+  let monsterQuestBoardPage=0; 
+  function renderMonsterQuestBoard(message=""){
+    const board=document.getElementById("monsterQuestBoard");
+    if(!board||board.id!=="monsterQuestBoard")return;
+    const ready=readyMonsterQuests(),total=ready.reduce((sum,quest)=>sum+quest.reward,0);
+    const blocked=!missionsWritable||!economyWritable||Boolean(missionState.seekerPendingRank);
+    const summary=document.getElementById("monsterQuestBoardSummary");
+    summary.textContent=ready.length?ready.length+" unclaimed · "+total+" HC":"No unclaimed quests";
+    const status=document.getElementById("monsterQuestBoardStatus");
+    status.textContent=message||(blocked?"Claims blocked. "+(missionState.seekerPendingRank?"Resume your pending Seeker rank reward.":"Check Save & Recovery."):ready.length?"All earned quests in your active collection and Sanctuary.":"No quests ready. Train and battle with your Scanborn to unlock rewards.");
+    const rank=document.getElementById("monsterQuestRankResume");rank.hidden=!missionState.seekerPendingRank;
+    const all=document.getElementById("monsterQuestClaimAll");
+    all.hidden=!ready.length;all.disabled=blocked||!ready.length;
+    all.textContent="Claim all "+ready.length+" ready quest"+(ready.length===1?"":"s")+" · "+total+" HC";
+    const claim=quests=>{
+      const result=claimMonsterQuestRewards(quests.map(quest=>quest.key));
+      if(!result.ok){renderMonsterQuestBoard(result.message);if(typeof applyRewardNotificationBadges==="function")applyRewardNotificationBadges();return;}
+      renderCollection();renderMonsterQuestBoard(result.count+" quest reward"+(result.count===1?"":"s")+" claimed · +"+result.reward+" HC.");
+      rewardCelebration("QUEST REWARDS CLAIMED!","+"+result.reward+" Honour Coins",3,"🪙",result.count+" quest reward"+(result.count===1?"":"s")+" collected");
+    };
+    all.onclick=()=>{if(!all.disabled)claim(ready);};
+    const groups=new Map();
+    for(const quest of ready){let group=groups.get(quest.monster.barcode);if(!group){group={monster:quest.monster,quests:[]};groups.set(quest.monster.barcode,group);}group.quests.push(quest);}
+    const entries=[...groups.values()],perPage=10,pages=Math.max(1,Math.ceil(entries.length/perPage));
+    monsterQuestBoardPage=Math.max(0,Math.min(pages-1,monsterQuestBoardPage));
+    const list=document.getElementById("monsterQuestBoardList");list.replaceChildren();
+    for(const {monster,quests} of entries.slice(monsterQuestBoardPage*perPage,(monsterQuestBoardPage+1)*perPage)){
+      const row=document.createElement("article");row.className="quest-board-row";
+      const heading=document.createElement("strong");heading.textContent=(monster.nickname||monster.name)+" · Lv "+monster.level+(monster.reserved?" · Sanctuary":"")+" · ID "+monster.barcode.slice(-6);
+      const goals=document.createElement("ul");
+      for(const quest of quests){const li=document.createElement("li");li.textContent=quest.label+" · "+quest.reward+" HC";goals.append(li);}
+      const button=document.createElement("button");button.type="button";button.textContent="Claim "+quests.length+" · "+quests.reduce((sum,quest)=>sum+quest.reward,0)+" HC";button.disabled=blocked;
+      button.onclick=()=>{if(!button.disabled)claim(quests);};
+      const view=document.createElement("button");view.type="button";view.className="secondary";view.textContent="View Scanborn";
+      view.onclick=()=>{window.showSection("collectionSection");if(currentSection==="collectionSection"&&collection.includes(monster))showMonsterDetails(monster,true);};
+      const actions=document.createElement("div");actions.className="quest-board-actions";actions.append(button,view);
+      row.append(heading,goals,actions);list.append(row);
+    }
+    const pager=document.getElementById("monsterQuestBoardPager");pager.hidden=pages<=1;
+    const prev=document.getElementById("monsterQuestBoardPrev"),next=document.getElementById("monsterQuestBoardNext");
+    prev.disabled=monsterQuestBoardPage<=0;next.disabled=monsterQuestBoardPage>=pages-1;
+    document.getElementById("monsterQuestBoardPage").textContent="Page "+(monsterQuestBoardPage+1)+" of "+pages;
+    prev.onclick=()=>{monsterQuestBoardPage--;renderMonsterQuestBoard();};
+    next.onclick=()=>{monsterQuestBoardPage++;renderMonsterQuestBoard();};
+  }
   function monsterQuestSummary(monster){
     const tasks=monsterQuestTasks(monster);
     const complete=tasks.filter(t=>t[2]>=t[3]).length;
@@ -4844,6 +4931,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   function monsterQuestPanel(monster){
     const panel=document.createElement("div");
     const title=document.createElement("h3");title.textContent="SCANBORN QUESTS";panel.append(title);
+    const notice=document.createElement("p");notice.setAttribute?.("role","status");
     for(const [id,label,count,target,reward] of monsterQuestTasks(monster)){
       const key="monsterQuest:"+monster.barcode+":"+id;
       const line=document.createElement("p");line.textContent=label+" • "+Math.min(count,target)+"/"+target+" • "+reward+" HC";
@@ -4851,21 +4939,19 @@ document.addEventListener("DOMContentLoaded", async () => {
       const claimed=missionState.achievements.includes(key);
       button.textContent=claimed?"CLAIMED":count>=target?"CLAIM QUEST REWARD":"IN PROGRESS";
       button.className="monster-quest-claim";
-      button.disabled=claimed||count<target||!missionsWritable||!economyWritable;
+      button.disabled=claimed||count<target||!missionsWritable||!economyWritable||Boolean(missionState.seekerPendingRank);
       if(typeof markClaimableReward==="function")markClaimableReward(button,!button.disabled);
       button.addEventListener("click",()=>{
-        if(!collection.includes(monster)||missionState.achievements.includes(key)||!missionsWritable||!economyWritable)return;
-        const task=monsterQuestTasks(monster).find(t=>t[0]===id);
-        if(!task||task[2]<task[3])return;
-        const previous=missionState;
-        if(!saveMissions({...missionState,achievements:[...missionState.achievements,key]}))return;
-        if(!earnCoins(reward)){saveMissions(previous);return;}
-        button.disabled=true;button.textContent="CLAIMED";
+        if(button.disabled||!collection.includes(monster))return;
+        const result=claimMonsterQuestRewards([key]);
+        if(!result.ok){notice.textContent=result.message;return;}
+        button.disabled=true;button.textContent="CLAIMED";notice.textContent="";
         renderCollection();
-        rewardCelebration("QUEST COMPLETE!","+"+reward+" Honour Coins",1,"🪙",label);
+        rewardCelebration("QUEST COMPLETE!","+"+result.reward+" Honour Coins",1,"🪙",label);
       });
       panel.append(line,button);
     }
+    panel.append(notice);
     return panel;
   }
   function duplicateMonsterComparison(monster) {
@@ -6911,7 +6997,7 @@ function selectBattleMode(mode) {
   }
   // Reward indicators are derived from existing claim state; they never write saves.
   function monsterQuestRewardNotificationCount(monster,claimed=null){
-    if(!missionsWritable || !economyWritable || !monster)return 0;
+    if(!missionsWritable || !economyWritable || missionState.seekerPendingRank || !monster)return 0;
     return monsterQuestTasks(monster).filter(([id,,progress,target])=>
       progress>=target&&!(claimed?claimed.has("monsterQuest:"+monster.barcode+":"+id):missionState.achievements.includes("monsterQuest:"+monster.barcode+":"+id))
     ).length;
@@ -7136,8 +7222,9 @@ function selectBattleMode(mode) {
     const target=(preferDiscovery?root.querySelector('[data-discovery-achievement] button.mission-reward-claim:not(:disabled)'):null)||
       root.querySelector('button.mission-reward-claim:not(:disabled)');
     if(!target)return false;
-    if(missionsViewFilter!=="all"){
+    if(missionsViewFilter!=="all"||target.closest?.("[data-mission-status]")?.hidden){
       missionsViewFilter="all";
+      if(typeof missionsCategoryFilter!=="undefined")missionsCategoryFilter="all";
       if(typeof applyMissionsViewFilter==="function")applyMissionsViewFilter();
     }
     target.scrollIntoView?.({block:"center",behavior:"auto"});
@@ -7153,6 +7240,12 @@ function selectBattleMode(mode) {
     window.showSection("collectionSection");
     const next=collection.find(monster=>monsterQuestRewardNotificationCount(monster)>0);
     if(next&&currentSection==="collectionSection")showMonsterDetails(next,true);
+  };
+  const homeQuestBoardButton=document.getElementById("homeQuestBoardButton");
+  if(homeQuestBoardButton)homeQuestBoardButton.onclick=()=>{
+    window.showSection("missionsSection");
+    if(currentSection!=="missionsSection")return;
+    const board=document.getElementById("monsterQuestBoard");if(board){board.open=true;board.scrollIntoView?.({block:"start",behavior:"auto"});board.querySelector?.("summary")?.focus?.({preventScroll:true});}
   };
   const homeMissionRewardsButton=document.getElementById("homeMissionRewardsButton");
   if(homeMissionRewardsButton)homeMissionRewardsButton.onclick=()=>{
