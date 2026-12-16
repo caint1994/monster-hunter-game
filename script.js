@@ -711,6 +711,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     if (currentSection !== sectionId) window.scrollTo?.(0, 0);
     currentSection = sectionId;
+    if(sectionId==="scannerSection")refreshVisibleScannerPanels(true);
     pauseCreatureAnimations();
     const section=document.getElementById(sectionId);
     if(section&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches&&typeof section.animate==="function"){section.getAnimations?.().forEach(a=>a.cancel());section.animate([{opacity:.65,transform:"translateY(5px)"},{opacity:1,transform:"translateY(0)"}],{duration:180,easing:"ease-out"});}
@@ -7440,11 +7441,6 @@ function selectBattleMode(mode) {
       energyDisplay.textContent = "⚡ Scanner Energy: unavailable while offline";
     }
   }
-  void refreshScannerEnergy();
-  setInterval(() => { if (document.visibilityState === "visible") void refreshScannerEnergy(); }, 60000);
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") void refreshScannerEnergy();
-  });
   const verifiedBattleProgressBox = document.createElement("div");
   verifiedBattleProgressBox.style.cssText = "padding:8px 12px;margin:6px 0;border:1px solid #667;border-radius:10px;text-align:center";
   verifiedBattleProgressBox.textContent = "Battle Energy challenges: verification coming soon";
@@ -7495,20 +7491,17 @@ function selectBattleMode(mode) {
     } catch { weeklyChallengeLabel.textContent = "Could not claim energy. Please try again."; }
     finally { if (!weeklyClaimButton.hidden && !weeklyClaimButton.disabled) weeklyClaimButton.disabled = false; }
   };
-  void refreshWeeklyScannerChallenge();
-  // Account initialization can complete before this listener is registered.
-  // Periodic refresh also handles background sign-in and UTC week rollover.
-  setInterval(() => {
-    if (document.visibilityState === "visible") void refreshWeeklyScannerChallenge();
-  }, 60000);
-  document.addEventListener("scanborn-scanner-account-ready", () => {
+  // These read-only panels are only visible on the scanner. Refresh on entry
+  // and foreground return; keep explicit post-scan and claim refreshes intact.
+  function refreshVisibleScannerPanels(includeBattleProgress = false){
+    if(document.hidden||currentSection!=="scannerSection")return;
     void refreshScannerEnergy();
     void refreshWeeklyScannerChallenge();
-    void refreshVerifiedBattleProgress();
-  });
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") void refreshWeeklyScannerChallenge();
-  });
+    if(includeBattleProgress)void refreshVerifiedBattleProgress();
+  }
+  setInterval(refreshVisibleScannerPanels,60000);
+  document.addEventListener("scanborn-scanner-account-ready",()=>refreshVisibleScannerPanels(true));
+  document.addEventListener("visibilitychange",()=>refreshVisibleScannerPanels(true));
   const dailyScanKey = "monsterHunterDailyScans";
   const pendingAccountScans = new Map();
 
@@ -8596,7 +8589,7 @@ function playCreatureState(container,state){
 }
 
 function pauseCreatureAnimations(){
-  const hidden=document.hidden||document.getElementById("battleSection").style.display==="none";
+  const hidden=document.hidden||document.getElementById("battleSection").style.display==="none"||battleArena.style.display==="none";
   for(const container of [playerBattleMonster,enemyBattleMonster]){
     const p=creaturePlayers.get(container);if(!p)continue;
     if(hidden)p.animation?.pause();else p.animation?.play();
@@ -10718,28 +10711,30 @@ battleAgainButton.addEventListener("click", () => {
   selectedSquad = [];
   battleResult.style.display = "none";
   battleArena.style.display = "none";
+  pauseCreatureAnimations();
   battleSetup.style.display = "block";
   renderBattleSelection(Boolean(pendingWildEncounter));
   showBattleSetupStep(pendingWildEncounter ? "squad" : "modes", true);
 });
 
 const fullSaveKeys=["monsterCollection",bestiaryKey,inventoryKey,rewardLedgerKey,regionProgressKey,bossMedalsKey,championshipKey,economyKey,missionKey,expansionKey];
-let lastCheckpoint="";
+let lastCheckpoint=null;
 function checkpointSave(){
   if(testMode){saveNotice("");return;}
   if(!collectionWritable||!bestiaryWritable||!inventoryWritable||!regionWritable||!bossMedalsWritable||!championshipWritable||!economyWritable||!missionsWritable||!expansionWritable){saveNotice("Save warning • check storage or restore backup");return;}
   try{
     const data=Object.fromEntries(fullSaveKeys.map(k=>[k,gameStorage.getItem(k)]));
+    // Compare raw storage values first. Only a changed checkpoint needs full
+    // JSON validation and serialization; unchanged data was already validated.
+    if(lastCheckpoint&&fullSaveKeys.every(k=>data[k]===lastCheckpoint[k]))return;
     for(const k of fullSaveKeys)if(data[k]!==null)JSON.parse(data[k]);
     if(data.monsterCollection!==null)readableCollection(data.monsterCollection);
-    const fingerprint=JSON.stringify(data);
-    if(fingerprint===lastCheckpoint)return;
     const snapshot=JSON.stringify({format:"monster-hunter",version:45,data});
     const previous=gameStorage.getItem("monsterHunterRecovery");
-    if(previous===snapshot){lastCheckpoint=fingerprint;saveNotice("Local checkpoint available");return;}
+    if(previous===snapshot){lastCheckpoint=data;saveNotice("Local checkpoint available");return;}
     if(previous&&previous!==snapshot)gameStorage.setItem("monsterHunterRecoveryPrevious",previous);
     gameStorage.setItem("monsterHunterRecovery",snapshot);
-    lastCheckpoint=fingerprint;
+    lastCheckpoint=data;
     saveNotice("Local checkpoint saved • "+new Date().toLocaleTimeString());
   }catch(e){saveNotice("Recovery checkpoint failed • export a backup");}
 }
@@ -10750,7 +10745,8 @@ function accountCheckpoint(){
    void accountAutosave.flush();
  }
 }
-window.setInterval?.(accountCheckpoint,30000);
+// Keep explicit saves, visibility-hide, pagehide and reconnect checkpoints.
+window.setInterval?.(()=>{if(!document.hidden)accountCheckpoint();},30000);
 window.setInterval?.(() => void refreshGiftNotice(),60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) void refreshGiftNotice(); });
 window.setInterval?.(() => {

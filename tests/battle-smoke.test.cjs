@@ -28,6 +28,7 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
   const shares = [];
   const elements = new Map();
   const battleTimers = [];
+  const intervalTimers = [];
 
   class Element {
     constructor(id = "") {
@@ -100,6 +101,7 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
   };
   const browserWindow = {
     location: { search },
+    setInterval(callback,delay){intervalTimers.push({callback,delay});return intervalTimers.length;},
     matchMedia: () => ({matches:true}),
     listeners: {},
     addEventListener(type, callback) {
@@ -192,7 +194,7 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
   };
   return {
     el, doc, browserWindow, localStorage, storage, writes,
-    messages, scanners, shares, restore, advanceBattle: () => battleTimers.shift()?.()
+    messages, scanners, shares, restore, intervalTimers, advanceBattle: () => battleTimers.shift()?.()
   };
 }
 
@@ -3186,4 +3188,45 @@ test("large BornDex builds traits only when expanded and retains controls", asyn
   assert.equal(app.el("battleMonsterSelect").children.length,0);
   await app.el("arenaModeButton").click();
   assert.equal(app.el("battleMonsterSelect").children.length,60);
+});
+
+test("hidden game skips periodic checkpoint but still saves on hide and page exit",()=>{
+  const app=createGame();
+  const periodic=app.intervalTimers.find(timer=>timer.delay===30000);
+  assert.ok(periodic);
+  app.doc.hidden=true;
+  const initial=app.storage.get("monsterHunterRecovery");
+  app.storage.set("monsterCollection",JSON.stringify([{...monster,xp:24}]));
+  periodic.callback();
+  assert.equal(app.storage.get("monsterHunterRecovery"),initial);
+  for(const callback of app.doc.listeners.visibilitychange||[])callback();
+  const hiddenSave=app.storage.get("monsterHunterRecovery");
+  assert.equal(JSON.parse(JSON.parse(hiddenSave).data.monsterCollection)[0].xp,24);
+  assert.equal(app.storage.get("monsterHunterRecoveryPrevious"),initial);
+  app.storage.set("monsterCollection",JSON.stringify([{...monster,xp:25}]));
+  for(const callback of app.browserWindow.listeners.pagehide||[])callback();
+  assert.equal(JSON.parse(JSON.parse(app.storage.get("monsterHunterRecovery")).data.monsterCollection)[0].xp,25);
+  app.doc.hidden=false;
+  app.storage.set("monsterCollection",JSON.stringify([{...monster,xp:26}]));
+  periodic.callback();
+  assert.equal(JSON.parse(JSON.parse(app.storage.get("monsterHunterRecovery")).data.monsterCollection)[0].xp,26);
+});
+
+test("unchanged recovery checkpoint skips validation, changed or corrupt data still validates",()=>{
+  const start=script.indexOf("const fullSaveKeys="),end=script.indexOf("function accountCheckpoint()",start);
+  const data=new Map([["monsterCollection",JSON.stringify([monster])]]);
+  let parses=0,validations=0;
+  const json={stringify:JSON.stringify,parse:value=>{parses++;return JSON.parse(value)}};
+  const ctx=vm.createContext({JSON:json,testMode:false,saveNotice:()=>{},gameStorage:{getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)},readableCollection:raw=>{validations++;return JSON.parse(raw)}});
+  for(const key of ["bestiaryKey","inventoryKey","rewardLedgerKey","regionProgressKey","bossMedalsKey","championshipKey","economyKey","missionKey","expansionKey"])ctx[key]=key;
+  for(const key of ["collectionWritable","bestiaryWritable","inventoryWritable","regionWritable","bossMedalsWritable","championshipWritable","economyWritable","missionsWritable","expansionWritable"])ctx[key]=true;
+  vm.runInContext(script.slice(start,end),ctx);
+  ctx.checkpointSave();assert.equal(parses,1);assert.equal(validations,1);
+  const initial=data.get("monsterHunterRecovery");
+  ctx.checkpointSave();assert.equal(parses,1);assert.equal(validations,1);
+  data.set("monsterCollection","{bad");ctx.checkpointSave();
+  assert.equal(parses,2);assert.equal(data.get("monsterHunterRecovery"),initial);
+  data.set("monsterCollection",JSON.stringify([{...monster,xp:50}]));ctx.checkpointSave();
+  assert.equal(parses,3);assert.equal(validations,2);
+  assert.equal(data.get("monsterHunterRecoveryPrevious"),initial);
 });

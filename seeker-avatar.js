@@ -19,13 +19,26 @@ function cacheGet(cache,key){
   if(!cache.has(key))return null;
   const value=cache.get(key);cache.delete(key);cache.set(key,value);return value;
 }
-function cachePut(cache,key,value){
-  cache.set(key,value);
-  if(cache.size>CACHE_LIMIT){
+function trimCache(cache,limit){
+  while(cache.size>limit){
     const oldest=cache.keys().next().value,entry=cache.get(oldest),canvas=entry.canvas||entry;
     cache.delete(oldest);canvas.width=0;canvas.height=0;
   }
+}
+function cachePut(cache,key,value){
+  cache.set(key,value);
+  trimCache(cache,CACHE_LIMIT);
   return value;
+}
+// Derived recolour layers are reproducible from the original sheets. Keep the
+// newest layer of each kind when hidden, but leave painted avatars and source
+// sheets intact, so resuming never blanks a character or downloads artwork.
+function trimHiddenAvatarCaches(){
+  for(const cache of [topCache,faceCache,wigCache])trimCache(cache,1);
+}
+if(typeof document!=="undefined"){
+  document.addEventListener?.("visibilitychange",()=>{if(document.hidden)trimHiddenAvatarCaches();});
+  root.addEventListener?.("pagehide",trimHiddenAvatarCaches);
 }
 const assetNames=["pieces1","pieces2","faces","wigs","access","gloves"];
 const accessoryValues={headgear:["none","headband","goggles","cap","headset"],neck:["none","scarf"],wrist:["none","scanner"],waist:["none","pouch"],gloves:["none","fingerless"]};
