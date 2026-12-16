@@ -103,7 +103,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         import("./cloud-save.mjs?v=20261216-network-refresh"),
         import("./account-session.mjs?v=137.8.37"),
         import("./account-storage.mjs?v=20261216-final-performance"),
-        import("./cloud-autosave.mjs?v=20261216-final-performance")
+        import("./cloud-autosave.mjs?v=20261216-save-recovery")
       ]);
       const {client, transport} = connectCloud(createClient);
       let userId = null;
@@ -255,6 +255,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         storage: selectedStorage, transport, userId,
         status(message, choices) {
           banner.textContent = message;
+          const recoveryCloud=document.getElementById("recoveryCloudStatus");
+          if(recoveryCloud)recoveryCloud.textContent=message;
           useCloud.hidden = !choices?.cloud;
           useDevice.hidden = !choices?.local;
           downloadBackup.hidden = !selectedStorage.getItem("cloudConflictBackup");
@@ -285,7 +287,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       let saveTimer;
       scheduleAccountSave = (key, previous, current) => {
         if (previous === current || !SAVE_KEYS.includes(key) || secureWildPending()) return;
-        if (useCloud.hidden && useDevice.hidden) banner.textContent = "Progress waiting to sync";
+        if (useCloud.hidden && useDevice.hidden) {
+          const message=navigator.onLine===false?"Offline • cloud sync paused":"Progress waiting to sync";
+          banner.textContent=message;
+          const recoveryCloud=document.getElementById("recoveryCloudStatus");
+          if(recoveryCloud)recoveryCloud.textContent=message;
+        }
         clearTimeout(saveTimer);
         saveTimer = setTimeout(accountCheckpoint, 1500);
       };
@@ -514,17 +521,31 @@ document.addEventListener("DOMContentLoaded", async () => {
   const baseStorage = testMode
     ? {getItem: key => sandbox.get(key) ?? null, setItem: (key, value) => sandbox.set(key, String(value)), removeItem: key => sandbox.delete(key)}
     : selectedStorage;
-  const gameStorage = !testMode && scheduleAccountSave ? {
-    getItem: baseStorage.getItem,
+  const recoveryProgressKeys=new Set(["monsterCollection","monsterBestiary","monsterInventory","monsterRewardBarcodes",
+    "monsterRegionProgress","monsterRegionBossMedals","monsterChampionshipWins","monsterHunterEconomy","monsterHunterMissions","monsterDiscoveryExpansion"]);
+  let recoveryReady=false,localCheckpointTimer;
+  function progressChanged(key,previous,current){
+    if(previous===current||!recoveryProgressKeys.has(key))return;
+    if(scheduleAccountSave)scheduleAccountSave(key,previous,current);
+    else if(recoveryReady){
+      clearTimeout(localCheckpointTimer);
+      localCheckpointTimer=setTimeout(()=>{
+        checkpointSave();
+        if(currentSection==="settingsSection")renderRecoveryPanel();
+      },1500);
+    }
+  }
+  const gameStorage = !testMode ? {
+    getItem: key => baseStorage.getItem(key),
     setItem(key, value) {
       const previous = baseStorage.getItem(key);
       baseStorage.setItem(key, value);
-      scheduleAccountSave(key, previous, String(value));
+      progressChanged(key, previous, String(value));
     },
     removeItem(key) {
       const previous = baseStorage.getItem(key);
       baseStorage.removeItem(key);
-      scheduleAccountSave(key, previous, null);
+      progressChanged(key, previous, null);
     }
   } : baseStorage;
   // Device-local display settings: no changes to collection or battle saves.
@@ -754,6 +775,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (sectionId === "breedingSection") renderBreeding();
     if (sectionId === "trainingSection") renderTrainingCentre();
     if (sectionId === "marketplaceSection") renderMarketplace();
+    if (sectionId === "settingsSection") renderRecoveryPanel();
     if (sectionId === "adventureSection") renderAdventure();
     if (sectionId === "collectionSection" && collectionViewDirty) renderCollection(true);
     if (sectionId === "bestiarySection") renderBestiary();
@@ -1680,7 +1702,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   let battleFinished = false;
   // V97: never overwrite unreadable collection data during startup.
   let collectionWritable=true;
-  function saveNotice(message){const el=document.getElementById("saveStatus");if(el)el.textContent=testMode?"Test mode • temporary progress":message;}
+  function saveNotice(message){
+    const text=testMode?"Test mode • temporary progress":message;
+    for(const id of ["saveStatus","recoveryLocalStatus"]){const el=document.getElementById(id);if(el&&el.textContent!==text)el.textContent=text;}
+  }
   function readableCollection(raw){const data=JSON.parse(raw);if(!Array.isArray(data)||data.some(m=>!m||typeof m!=="object"||typeof m.barcode!=="string"||typeof m.familyId!=="string"))throw Error("Invalid collection");return data;}
   try {
     const saved=gameStorage.getItem("monsterCollection");
@@ -11462,31 +11487,54 @@ battleAgainButton.addEventListener("click", () => {
 });
 
 const fullSaveKeys=["monsterCollection",bestiaryKey,inventoryKey,rewardLedgerKey,regionProgressKey,bossMedalsKey,championshipKey,economyKey,missionKey,expansionKey];
-let lastCheckpoint=null;
+let lastCheckpoint=null,lastCheckpointRaw=null;
+function checkedRecovery(raw){
+  if(!raw)return null;
+  try{
+    const payload=JSON.parse(raw);
+    if(payload?.format!=="monster-hunter"||payload.version!==45||!payload.data||
+      !fullSaveKeys.every(k=>Object.hasOwn(payload.data,k)&&(payload.data[k]===null||typeof payload.data[k]==="string")))return null;
+    for(const k of fullSaveKeys)if(payload.data[k]!==null)JSON.parse(payload.data[k]);
+    if(payload.data.monsterCollection!==null)readableCollection(payload.data.monsterCollection);
+    return payload;
+  }catch{return null;}
+}
 function checkpointSave(){
-  if(testMode){saveNotice("");return;}
-  if(!collectionWritable||!bestiaryWritable||!inventoryWritable||!regionWritable||!bossMedalsWritable||!championshipWritable||!economyWritable||!missionsWritable||!expansionWritable){saveNotice("Save warning • check storage or restore backup");return;}
+  if(testMode){saveNotice("");return false;}
+  if(!collectionWritable||!bestiaryWritable||!inventoryWritable||!regionWritable||!bossMedalsWritable||!championshipWritable||!economyWritable||!missionsWritable||!expansionWritable){saveNotice("Save warning • check storage or restore backup");return false;}
   try{
     const data=Object.fromEntries(fullSaveKeys.map(k=>[k,gameStorage.getItem(k)]));
-    // Compare raw storage values first. Only a changed checkpoint needs full
-    // JSON validation and serialization; unchanged data was already validated.
-    if(lastCheckpoint&&fullSaveKeys.every(k=>data[k]===lastCheckpoint[k]))return;
+    const previous=gameStorage.getItem("monsterHunterRecovery");
+    // Verify the cached generation still exists before skipping unchanged work.
+    if(lastCheckpoint&&previous===lastCheckpointRaw&&fullSaveKeys.every(k=>data[k]===lastCheckpoint[k])){
+      saveNotice("Local checkpoint available");return true;
+    }
     for(const k of fullSaveKeys)if(data[k]!==null)JSON.parse(data[k]);
     if(data.monsterCollection!==null)readableCollection(data.monsterCollection);
     const snapshot=JSON.stringify({format:"monster-hunter",version:45,data});
-    const previous=gameStorage.getItem("monsterHunterRecovery");
-    if(previous===snapshot){lastCheckpoint=data;saveNotice("Local checkpoint available");return;}
-    if(previous&&previous!==snapshot)gameStorage.setItem("monsterHunterRecoveryPrevious",previous);
-    gameStorage.setItem("monsterHunterRecovery",snapshot);
-    lastCheckpoint=data;
+    if(previous===snapshot){lastCheckpoint=data;lastCheckpointRaw=snapshot;saveNotice("Local checkpoint available");return true;}
+    // A corrupt latest generation must never displace a valid previous one.
+    const rotate=previous&&(previous===lastCheckpointRaw||checkedRecovery(previous));
+    const previousBackup=rotate?gameStorage.getItem("monsterHunterRecoveryPrevious"):null;
+    if(rotate)gameStorage.setItem("monsterHunterRecoveryPrevious",previous);
+    try{gameStorage.setItem("monsterHunterRecovery",snapshot);}
+    catch(error){
+      if(rotate){
+        try{if(previousBackup===null)gameStorage.removeItem("monsterHunterRecoveryPrevious");else gameStorage.setItem("monsterHunterRecoveryPrevious",previousBackup);}catch{}
+      }
+      throw error;
+    }
+    lastCheckpoint=data;lastCheckpointRaw=snapshot;
     saveNotice("Local checkpoint saved • "+new Date().toLocaleTimeString());
-  }catch(e){saveNotice("Recovery checkpoint failed • export a backup");}
+    return true;
+  }catch(e){saveNotice("Recovery checkpoint failed • export a backup");return false;}
 }
 function accountCheckpoint(){
  if(secureWildPending())return;
  checkpointSave();
+ if(currentSection==="settingsSection")renderRecoveryPanel();
  if(accountAutosave&&collectionWritable&&bestiaryWritable&&inventoryWritable&&regionWritable&&bossMedalsWritable&&championshipWritable&&economyWritable&&missionsWritable&&expansionWritable){
-   void accountAutosave.flush();
+   return accountAutosave.flush();
  }
 }
 // Keep explicit saves, visibility-hide, pagehide and reconnect checkpoints.
@@ -11502,13 +11550,71 @@ window.setInterval?.(() => {
   }
 }, 30000);
 window.addEventListener("pagehide",checkpointSave);
-window.addEventListener("online", accountCheckpoint);
-document.addEventListener("visibilitychange", () => { if (document.hidden) accountCheckpoint(); });
-const recoveryButton=document.getElementById("exportRecoveryButton");
-if(recoveryButton)recoveryButton.onclick=()=>{
- if(testMode)return;
- try{const raw=gameStorage.getItem("monsterHunterRecoveryPrevious")||gameStorage.getItem("monsterHunterRecovery");if(!raw){alert("No recovery checkpoint available.");return;}const file=new File([raw],"monster-hunter-recovery.json",{type:"application/json"});if(navigator.share&&navigator.canShare?.({files:[file]})){navigator.share({files:[file]}).catch(()=>{});return;}const url=URL.createObjectURL(file),link=document.createElement("a");link.href=url;link.download=file.name;document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}catch(e){alert("Recovery export unavailable.");}
+function renderConnectionNotice(){
+ const banner=document.getElementById("connectionStatus");
+ if(banner){
+   banner.hidden=navigator.onLine!==false;
+   banner.textContent="Offline • online features need a connection. Keep this tab open; local progress is saved on this device when storage is available.";
+ }
+ const retry=document.getElementById("retryCloudSave");
+ if(retry&&!retry.dataset.retrying)retry.disabled=navigator.onLine===false||secureWildPending();
+}
+window.addEventListener("online",()=>{renderConnectionNotice();accountCheckpoint();});
+window.addEventListener("offline",()=>{
+ renderConnectionNotice();
+ if(accountAutosave&&!secureWildPending())void accountAutosave.flush();
+});
+document.addEventListener("visibilitychange", () => { if (document.hidden) accountCheckpoint();else renderConnectionNotice(); });
+function renderRecoveryPanel(){
+ const local=document.getElementById("recoveryLocalStatus");
+ if(local)local.textContent=document.getElementById("saveStatus")?.textContent||"Local save status unavailable.";
+ const cloud=document.getElementById("recoveryCloudStatus");
+ if(cloud)cloud.textContent=testMode?"Test mode does not sync progress.":accountAutosave?
+   document.getElementById("accountSyncStatus")?.textContent||"Cloud status unavailable":
+   "Guest progress is stored on this device only.";
+ const retry=document.getElementById("retryCloudSave");
+ if(retry)retry.hidden=!accountAutosave||testMode;
+ const create=document.getElementById("createRecoveryCheckpoint");
+ if(create)create.disabled=testMode;
+ for(const [key,infoId,buttonId] of [["monsterHunterRecovery","latestRecoveryInfo","exportLatestRecoveryButton"],
+   ["monsterHunterRecoveryPrevious","previousRecoveryInfo","exportRecoveryButton"]]){
+   const info=document.getElementById(infoId),button=document.getElementById(buttonId);
+   let raw=null,payload=null;
+   if(!testMode){try{raw=gameStorage.getItem(key);payload=checkedRecovery(raw);}catch{}}
+   if(info){
+     const count=payload?JSON.parse(payload.data.monsterCollection||"[]").filter(m=>m.donated!==true).length:0;
+     info.textContent=testMode?"Unavailable in test mode":payload?count+" Scanborn • checkpoint available":raw?"Invalid checkpoint • not exported":"No checkpoint available";
+   }
+   if(button)button.disabled=!payload;
+ }
+ renderConnectionNotice();
+}
+document.getElementById("createRecoveryCheckpoint")?.addEventListener("click",()=>{
+ if(testMode)return;checkpointSave();renderRecoveryPanel();
+});
+const cloudRetry=document.getElementById("retryCloudSave");
+if(cloudRetry)cloudRetry.onclick=async()=>{
+ if(!accountAutosave||testMode||navigator.onLine===false||secureWildPending()||cloudRetry.dataset.retrying)return;
+ cloudRetry.dataset.retrying="true";cloudRetry.disabled=true;
+ try{await accountCheckpoint();}finally{delete cloudRetry.dataset.retrying;renderRecoveryPanel();}
 };
+async function exportRecovery(key,filename){
+ if(testMode)return;
+ try{
+   const raw=gameStorage.getItem(key);
+   if(!checkedRecovery(raw)){alert("This recovery checkpoint is unavailable or invalid. Export the current save or keep your other backup.");return;}
+   const file=new File([raw],filename,{type:"application/json"});
+   if(navigator.share&&navigator.canShare?.({files:[file]})){
+     try{await navigator.share({files:[file]});return;}catch(error){if(error.name==="AbortError")return;}
+   }
+   const url=URL.createObjectURL(file),link=document.createElement("a");link.href=url;link.download=file.name;document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+ }catch(e){alert("Recovery export unavailable.");}
+}
+const recoveryButton=document.getElementById("exportRecoveryButton");
+if(recoveryButton)recoveryButton.onclick=()=>exportRecovery("monsterHunterRecoveryPrevious","scanborn-recovery-previous.json");
+const latestRecoveryButton=document.getElementById("exportLatestRecoveryButton");
+if(latestRecoveryButton)latestRecoveryButton.onclick=()=>exportRecovery("monsterHunterRecovery","scanborn-recovery-latest.json");
+renderConnectionNotice();
 document.getElementById("backupCollectionButton")
   .addEventListener("click", async () => {
     if(testMode)return;
@@ -11561,7 +11667,7 @@ restoreInput.addEventListener("change", async () => {
   if (!file) return;
 
   const saveTarget = accountAutosave ? "your signed-in account save" : "your guest save on this device";
-  const syncNotice = accountAutosave ? " The restored progress will sync to the cloud." : "";
+  const syncNotice = accountAutosave ? " Cloud sync checks the latest revision and may require a conflict choice before uploading." : "";
 
   try {
     const text = await file.text();
@@ -11826,6 +11932,7 @@ if(!testMode&&expansionWritable&&!expansion.profile?.name&&!expansion.profile?.w
   const later=document.createElement("button");later.textContent="MAYBE LATER";later.onclick=()=>{if(saveExpansion({...expansion,profile:{...expansion.profile,welcomeDismissed:true}}))welcome.remove();};
   welcome.append(title,intro,create,later);home.insertBefore(welcome,document.getElementById("newSeekerGuide"));
 }
+recoveryReady=true;
 accountCheckpoint();
 void refreshGiftNotice();
 });

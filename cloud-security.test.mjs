@@ -395,3 +395,83 @@ test("slow or failed scanner panel does not block successful reads in its batch"
  release();
  assert.deepEqual(await batch.weekly,{scans:1});
 });
+
+test("overlapping flush calls wait for the trailing revision-checked save of new progress",async()=>{
+ const {raw,state,open,transport,remote}=accountFixture();await open(raw);
+ let release,started,writeCount=0;
+ const writing=new Promise(resolve=>{started=resolve;});
+ const syncing=autosave({storage:state,userId,online:()=>true,transport:{
+   read:transport.read,
+   async write(id,payload,revision,signal){
+     writeCount++;
+     if(writeCount===1){started();await new Promise(resolve=>{release=resolve;});}
+     return transport.write(id,payload,revision,signal);
+   }
+ }});
+ state.setItem("monsterHunterEconomy","15");
+ const first=syncing.flush();await writing;
+ state.setItem("monsterHunterEconomy","40");
+ const second=syncing.flush();const third=syncing.flush();
+ assert.equal(first,second);assert.equal(second,third);
+ release();await Promise.all([first,second,third]);
+ assert.equal(writeCount,2);
+ assert.equal(remote().revision,2);
+ assert.equal(remote().payload.data.monsterHunterEconomy,"40");
+ assert.equal(readCloudBase(state).payload.data.monsterHunterEconomy,"40");
+});
+
+test("queued sync detects a newer remote revision rather than overwriting it",async()=>{
+ const {raw,state,open,transport,remote}=accountFixture();await open(raw);
+ const initial=autosave({storage:state,transport,userId,online:()=>true});
+ state.setItem("monsterHunterEconomy","10");await initial.flush();
+ let release,started,choices,reads=0;
+ const reading=new Promise(resolve=>{started=resolve;});
+ const syncing=autosave({storage:state,userId,online:()=>true,status:(_,value)=>{choices=value;},transport:{
+   async read(id){
+     const fetched=await transport.read(id);reads++;
+     if(reads===1){started();await new Promise(resolve=>{release=resolve;});}
+     return fetched;
+   },
+   write:transport.write
+ }});
+ state.setItem("monsterHunterEconomy","35");
+ const first=syncing.flush();await reading;
+ const second=syncing.flush();
+ const newer=snapshot(state);newer.data.monsterHunterEconomy="80";
+ await transport.write(userId,newer,1);
+ release();await Promise.all([first,second]);
+ assert.equal(remote().revision,2);
+ assert.equal(remote().payload.data.monsterHunterEconomy,"80");
+ assert.equal(state.getItem("monsterHunterEconomy"),"35");
+ assert.deepEqual(choices,{cloud:true,local:true});
+});
+
+test("offline and stopped queued saves make no additional network writes",async()=>{
+ const {raw,state,open,transport,remote}=accountFixture();await open(raw);
+ let online=true,release,started,writes=0,reads=0;
+ const reading=new Promise(resolve=>{started=resolve;});
+ const syncing=autosave({storage:state,userId,online:()=>online,transport:{
+   async read(id){reads++;started();await new Promise(resolve=>{release=resolve;});return transport.read(id);},
+   write(...args){writes++;return transport.write(...args);}
+ }});
+ state.setItem("monsterHunterEconomy","15");
+ const first=syncing.flush();await reading;online=false;
+ const second=syncing.flush();syncing.stop();release();await Promise.all([first,second]);
+ assert.equal(writes,0);assert.equal(reads,1);assert.equal(remote(),null);
+ online=true;await syncing.flush();assert.equal(reads,1);
+ assert.equal(state.getItem("monsterHunterEconomy"),"15");
+});
+
+test("connection lost after read pauses without starting a write, then reconnect saves safely",async()=>{
+ const {raw,state,open,transport,remote}=accountFixture();await open(raw);
+ let online=true,interrupt=true,writes=0,latest;
+ const syncing=autosave({storage:state,userId,online:()=>online,status:message=>{latest=message;},transport:{
+   async read(id){const result=await transport.read(id);if(interrupt){interrupt=false;online=false;}return result;},
+   write(...args){writes++;return transport.write(...args);}
+ }});
+ state.setItem("monsterHunterEconomy","25");
+ await syncing.flush();
+ assert.equal(writes,0);assert.equal(remote(),null);assert.match(latest,/Offline/);
+ online=true;await syncing.flush();
+ assert.equal(writes,1);assert.equal(remote().payload.data.monsterHunterEconomy,"25");assert.equal(latest,"Cloud saved");
+});

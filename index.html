@@ -10,7 +10,7 @@
   <meta property="og:description" content="Scan everyday barcodes, discover creatures and battle in your browser.">
   <meta property="og:image" content="https://caint1994.github.io/monster-hunter-game/assets/beta/cover.jpg">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="style.css?v=20261216-phase8-accessibility">
+  <link rel="stylesheet" href="style.css?v=20261216-save-recovery">
   <style>
 #inventorySupplyFilters[hidden]{display:none!important}#inventorySupplyFilters button{min-height:44px;flex:1 1 auto}#inventorySupplyFilters button[aria-pressed="true"]{outline:2px solid #22c55e;outline-offset:1px}
 
@@ -120,6 +120,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
       </div>
       <div class="hunter-save-status">
         <p id="saveStatus" role="status">Checking local save…</p>
+        <p id="connectionStatus" role="status" hidden></p>
         <div id="accountSync" hidden>
           <p id="accountSyncStatus" role="status">Checking cloud save…</p>
           <button id="useCloudSave" type="button" hidden>Load cloud progress</button>
@@ -377,9 +378,18 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
   </section>
   <section class="inventory-card" aria-labelledby="saveRecoveryHeading">
     <h3 id="saveRecoveryHeading">Save &amp; Recovery</h3>
-    <button id="backupCollectionButton" type="button">Export backup</button>
+    <div class="recovery-status-grid">
+      <div><strong>On this device</strong><p id="recoveryLocalStatus">Checking local save…</p></div>
+      <div><strong>Cloud sync</strong><p id="recoveryCloudStatus">Guest progress is stored on this device.</p><button id="retryCloudSave" type="button" hidden>Retry cloud sync</button></div>
+    </div>
+    <button id="createRecoveryCheckpoint" type="button">Create checkpoint now</button>
+    <div class="recovery-status-grid">
+      <div><strong>Latest checkpoint</strong><p id="latestRecoveryInfo">Checking…</p><button id="exportLatestRecoveryButton" type="button" disabled>Export latest checkpoint</button></div>
+      <div><strong>Previous checkpoint</strong><p id="previousRecoveryInfo">Checking…</p><button id="exportRecoveryButton" type="button" disabled>Export previous checkpoint</button></div>
+    </div>
+    <p>Checkpoints are stored on this device. Export a copy before clearing browser data. Restoring a backup is always your choice.</p>
+    <button id="backupCollectionButton" type="button">Export current save</button>
     <button id="restoreCollectionButton" type="button">Restore from backup</button>
-    <button id="exportRecoveryButton" type="button">Export recovery checkpoint</button>
     <input type="file" id="restoreCollectionInput" accept=".json" hidden>
   </section>
 </section>
@@ -910,7 +920,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="artwork-portraits.js?v=20261216-retina1-gears1"></script>
 <script src="artwork-loading.js?v=20261216-retina1-virofang1"></script>
 <script src="seeker-avatar.js?v=20261216-seeker-v4-memory"></script>
-<script src="script.js?v=20261216-phase8-accessibility"></script>
+<script src="script.js?v=20261216-save-recovery"></script>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
 <p>Two free Arena modes, each with its own ranking. Keep this lobby open while searching or battling.</p>

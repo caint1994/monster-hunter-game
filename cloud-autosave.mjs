@@ -40,7 +40,8 @@ export function autosave({
   storage, transport, userId, online = () => navigator.onLine,
   status = () => {}, reload = () => location.reload()
 }) {
-  let busy = false;
+  let active = null;
+  let flushRequested = false;
   let stopped = false;
   let pending = null;
   const controller = new AbortController();
@@ -50,28 +51,43 @@ export function autosave({
   }
 
   async function run(operation) {
-    if (busy || stopped) return;
+    if (stopped) return;
     if (!online()) {
-      report("Offline • progress saved on this device");
+      report("Offline • cloud sync paused");
       return;
     }
-    busy = true;
     try {
       await operation();
     } catch (error) {
-      const message = error?.code === "40001" ? "Cloud save changed • checking again soon" : "Cloud unavailable";
-      report(message + " • progress saved on this device");
-    } finally {
-      busy = false;
+      const message = error?.code === "40001" ? "Cloud save changed • checking again soon" : "Cloud sync unavailable • retry when connected";
+      report(message);
     }
   }
 
+  // One active operation at a time. Calls arriving during an upload wait for
+  // a trailing fresh read, instead of dropping newer progress or rushing a write.
+  function start(operation) {
+    active = Promise.resolve().then(async () => {
+      try {
+        await run(operation);
+        while (flushRequested && !stopped) {
+          flushRequested = false;
+          await run(syncOnce);
+        }
+      } finally { active = null; }
+    });
+    return active;
+  }
+
   async function upload(local, revision) {
+    if(stopped||!online()){report("Offline • cloud sync paused");return;}
     report("Saving to cloud…");
     const savedRevision = await transport.write(userId, local, revision, controller.signal);
     if (stopped) return;
     saveCloudBase(storage, local, savedRevision);
-    report(sameSnapshot(snapshot(storage), local) ? "Cloud saved" : "New progress waiting to sync");
+    const unchanged = sameSnapshot(snapshot(storage), local);
+    report(unchanged ? "Cloud saved" : "New progress waiting to sync");
+    if(!unchanged) flushRequested = true;
   }
 
   function showChoices(local, remote, conflict) {
@@ -84,37 +100,46 @@ export function autosave({
       {cloud,local:device});
   }
 
+  async function syncOnce() {
+    const remote = await transport.read(userId);
+    if (stopped || !online()) {report("Offline • cloud sync paused");return;}
+    const local = snapshot(storage);
+    const base = readCloudBase(storage);
+    const revision = remote?.revision ?? 0;
+    pending = null;
+    if (remote && sameSnapshot(local, remote.payload)) {
+      if(base.revision!==revision||!sameSnapshot(local,base.payload))saveCloudBase(storage, local, revision);
+      report("Cloud saved");
+    } else if (base.revision === revision) {
+      if (sameSnapshot(local, base.payload)) report(remote ? "Cloud saved" : "Ready to autosave");
+      else if(preservesEncounterHistory(local,remote?.payload)&&preservesEncounterHistory(local,base.payload)) await upload(local, revision);
+      else showChoices(local,remote,true);
+    } else {
+      showChoices(local, remote, !remote || !sameSnapshot(local, base.payload));
+    }
+  }
+
   return {
     stop() {
       stopped = true;
+      flushRequested = false;
       controller.abort();
     },
     flush() {
-      return run(async () => {
-        const remote = await transport.read(userId);
-        if (stopped) return;
-        const local = snapshot(storage);
-        const base = readCloudBase(storage);
-        const revision = remote?.revision ?? 0;
-        pending = null;
-        if (remote && sameSnapshot(local, remote.payload)) {
-          saveCloudBase(storage, local, revision);
-          report("Cloud saved");
-        } else if (base.revision === revision) {
-          if (sameSnapshot(local, base.payload)) report(remote ? "Cloud saved" : "Ready to autosave");
-          else if(preservesEncounterHistory(local,remote?.payload)&&preservesEncounterHistory(local,base.payload)) await upload(local, revision);
-          else showChoices(local,remote,true);
-        } else {
-          showChoices(local, remote, !remote || !sameSnapshot(local, base.payload));
-        }
-      });
+      if (stopped) return Promise.resolve();
+      if (active) {
+        flushRequested = true;
+        return active;
+      }
+      return start(syncOnce);
     },
     resolve(choice) {
-      if (!pending) return;
+      // Never queue a destructive choice behind a read that could invalidate it.
+      if (!pending || active || stopped) return Promise.resolve();
       const shown = pending;
-      return run(async () => {
+      return start(async () => {
         const remote = await transport.read(userId);
-        if (stopped) return;
+        if (stopped || !online()) {report("Offline • cloud sync paused");return;}
         const local = snapshot(storage);
         const revision = remote?.revision ?? 0;
         if (revision !== (shown.remote?.revision ?? 0) || !sameSnapshot(local, shown.local)) {
@@ -125,6 +150,9 @@ export function autosave({
         if (choice === "cloud" && remote && preservesEncounterHistory(remote.payload,local)&&preservesEncounterHistory(remote.payload,base)) {
           replaceAccountSave(storage, remote.payload, revision, true);
           pending = null;
+          stopped = true;
+          flushRequested = false;
+          controller.abort();
           reload();
         } else if (choice === "local" && preservesEncounterHistory(local,remote?.payload)&&preservesEncounterHistory(local,base)) {
           if (remote) storage.setItem("cloudConflictBackup", JSON.stringify(remote.payload));

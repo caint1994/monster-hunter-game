@@ -1313,3 +1313,34 @@ test("energy countdown is display-only, updates visibly and makes no extra RPCs"
     await assertNoGuestWrites(page);
   }finally{await context.close();}
 });
+
+test("interrupted cloud sync can retry from Save & Recovery without modifying guest progress", {timeout:45000}, async()=>{
+ const {context,newPage}=await fixtureContext();
+ try{
+  const page=await newPage();await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(page);
+  await page.waitForFunction(()=>document.getElementById("accountSyncStatus").textContent==="Cloud saved");
+  await page.evaluate(()=>localStorage.setItem("__fixture_mode","offline"));
+  await page.evaluate(()=>window.showSection("collectionSection"));
+  await page.locator("#collectionList .monster-card").first().getByRole("button",{name:"View details"}).click();
+  await page.locator("#collectionProfile").getByRole("textbox",{name:"Scanborn nickname"}).fill("Saved on device");
+  await page.locator("#collectionProfile").getByRole("button",{name:"SAVE NICKNAME"}).click();
+  await page.waitForFunction(()=>document.getElementById("accountSyncStatus").textContent.includes("Cloud sync unavailable"));
+  const state=await page.evaluate(prefix=>({
+    local:JSON.parse(localStorage.getItem(prefix+"monsterCollection")),
+    remote:JSON.parse(JSON.parse(localStorage.getItem("__fixture_remote")).payload.data.monsterCollection),
+    checkpoint:JSON.parse(localStorage.getItem(prefix+"monsterHunterRecovery")),
+    guestCheckpoint:localStorage.getItem("monsterHunterRecovery")
+  }),prefix);
+  assert.equal(state.local[0].nickname,"Saved on device");
+  assert.notEqual(state.remote[0].nickname,"Saved on device");
+  assert.equal(JSON.parse(state.checkpoint.data.monsterCollection)[0].nickname,"Saved on device");
+  assert.equal(state.guestCheckpoint,null);
+  await page.evaluate(()=>window.showSection("settingsSection"));
+  assert.match(await page.locator("#recoveryCloudStatus").textContent(),/Cloud sync unavailable/);
+  await page.evaluate(()=>localStorage.setItem("__fixture_mode","online"));
+  await page.locator("#retryCloudSave").click();
+  await page.waitForFunction(()=>document.getElementById("accountSyncStatus").textContent==="Cloud saved");
+  assert.equal(await page.evaluate(()=>JSON.parse(JSON.parse(localStorage.getItem("__fixture_remote")).payload.data.monsterCollection)[0].nickname),"Saved on device");
+  await assertNoGuestWrites(page);
+ }finally{await context.close();}
+});
