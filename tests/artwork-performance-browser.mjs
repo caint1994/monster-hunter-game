@@ -229,3 +229,52 @@ test("large mobile squad keeps existing cards through quick selections",{timeout
     assert.deepEqual(errors,[]);
   }finally{await context.close();}
 });
+
+test("sorting a large BornDex preserves cards, artwork and opened details without rewriting saved progress",{timeout:60000},async()=>{
+  const {context,page,requests,errors}=await fixture({collectionSize:300});
+  try{
+    assert.equal(requests.filter(url=>url.includes("html5-qrcode@")).length,0);
+    await page.evaluate(()=>showSection("collectionSection"));
+    const before=await page.evaluate(()=>{
+      const cards=[...document.querySelectorAll("#collectionList .monster-card")];
+      window.__perfCards=cards;
+      window.__perfCardImages=cards.map(c=>c.querySelector("img"));
+      window.__perfDetails=cards[0].querySelector(".collection-card-extras");
+      window.__perfDetails.open=true;
+      const set=Storage.prototype.setItem;
+      window.__perfCollectionWrites=0;
+      Storage.prototype.setItem=function(key,value){
+        if(key==="monsterCollection")window.__perfCollectionWrites++;
+        return set.call(this,key,value);
+      };
+      return {saved:localStorage.getItem("monsterCollection"),cards:cards.length};
+    });
+    assert.equal(before.cards,300);
+    await page.waitForFunction(()=>window.__perfDetails.querySelector(".prestige-stat-grid"));
+    await page.evaluate(()=>{
+      const select=document.getElementById("collectionSort");
+      select.value="level";select.dispatchEvent(new Event("change"));
+    });
+    assert.deepEqual(await page.evaluate(()=>{
+      const cards=[...document.querySelectorAll("#collectionList .monster-card")];
+      return {count:cards.length,reused:cards.filter(c=>window.__perfCards.includes(c)).length,
+        images:cards.filter(c=>window.__perfCardImages.includes(c.querySelector("img"))).length,
+        writes:window.__perfCollectionWrites,open:window.__perfDetails.isConnected&&window.__perfDetails.open,
+        saved:localStorage.getItem("monsterCollection")};
+    }),{count:300,reused:300,images:300,writes:0,open:true,saved:before.saved});
+    await page.evaluate(()=>{
+      const search=document.getElementById("collectionSearch");
+      search.value="Fixture-042";search.dispatchEvent(new Event("input"));
+    });
+    assert.equal(await page.locator("#collectionList .monster-card").count(),1);
+    assert.equal(await page.evaluate(()=>window.__perfCards.includes(document.querySelector("#collectionList .monster-card"))),true);
+    await page.evaluate(()=>{
+      const search=document.getElementById("collectionSearch");
+      search.value="";search.dispatchEvent(new Event("input"));
+    });
+    assert.equal(await page.locator("#collectionList .monster-card").count(),300);
+    assert.equal(await page.evaluate(()=>window.__perfCollectionWrites),0);
+    assert.equal(await page.evaluate(()=>localStorage.getItem("monsterCollection")),before.saved);
+    assert.deepEqual(errors,[]);
+  }finally{await context.close();}
+});

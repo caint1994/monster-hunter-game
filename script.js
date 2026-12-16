@@ -43,7 +43,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         const [{createClient}, {connectCloud}] = await Promise.all([
           import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
-          import("./cloud-save.mjs?v=138.1.14")
+          import("./cloud-save.mjs?v=20261216-network-refresh")
         ]);
         const {client} = connectCloud(createClient);
         const session = await readAccountSession(client);
@@ -102,8 +102,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
         import("./cloud-save.mjs?v=20261216-network-refresh"),
         import("./account-session.mjs?v=137.8.37"),
-        import("./account-storage.mjs?v=137.8.8"),
-        import("./cloud-autosave.mjs?v=138.10.1")
+        import("./account-storage.mjs?v=20261216-final-performance"),
+        import("./cloud-autosave.mjs?v=20261216-final-performance")
       ]);
       const {client, transport} = connectCloud(createClient);
       let userId = null;
@@ -332,7 +332,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         : async () => {
           if (!publicClient) {
             const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-            const {connectCloud} = await import("./cloud-save.mjs?v=137.8.11");
+            const {connectCloud} = await import("./cloud-save.mjs?v=20261216-network-refresh");
             publicClient = connectCloud(createClient, {anonymous: true}).client;
           }
           const {data, error} = await publicClient.rpc("get_community_hunt");
@@ -655,7 +655,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     window.showSection = function(sectionId) {
     if(secureWildPending())sectionId="battleSection";
     if(sectionId==="scannerSection"&&expansion.pendingWildBarcode){restoreWildEncounter();sectionId="battleSection";}
-    if (currentSection === "scannerSection" && scannerStarting) {
+    if (currentSection === "scannerSection" && scannerStarting && scanner) {
       pendingScannerSection = sectionId === "scannerSection" ? null : sectionId;
       return;
     }
@@ -740,7 +740,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     if (currentSection !== sectionId) window.scrollTo?.(0, 0);
     currentSection = sectionId;
-    if(sectionId==="scannerSection")refreshVisibleScannerPanels(true);
+    if(sectionId==="scannerSection"){
+      refreshVisibleScannerPanels(true);
+      // Warm the decoder only on the scanner screen, never on Home or BornDex.
+      void loadScannerLibrary().catch(()=>{});
+    }
     pauseCreatureAnimations();
     const section=document.getElementById(sectionId);
     if(section&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches&&typeof section.animate==="function"){section.getAnimations?.().forEach(a=>a.cancel());section.animate([{opacity:.65,transform:"translateY(5px)"},{opacity:1,transform:"translateY(0)"}],{duration:180,easing:"ease-out"});}
@@ -753,6 +757,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const collectionCount = document.getElementById("collectionCount");
   const collectionList = document.getElementById("collectionList");
   let collectionViewDirty=true;
+  const collectionCardRecords=new WeakMap();
   const bestiaryList = document.getElementById("bestiaryList");
   const bestiaryCount = document.getElementById("bestiaryCount");
   const bestiaryPercent = document.getElementById("bestiaryPercent");
@@ -1838,10 +1843,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   function saveCollection(monsters = collection, donated = donatedMonsters) {
     if(!collectionWritable){saveNotice("Save blocked • restore a backup");return false;}
     try {
-      gameStorage.setItem(
-        "monsterCollection",
-        JSON.stringify([...monsters, ...donated].map(savedMonster))
-      );
+      const serialized=JSON.stringify([...monsters, ...donated].map(savedMonster));
+      // A view-only refresh should never rewrite identical saved progress.
+      if(gameStorage.getItem("monsterCollection")!==serialized)
+        gameStorage.setItem("monsterCollection",serialized);
       return true;
     } catch (error) {
       saveNotice("Save failed • check browser storage");
@@ -6072,39 +6077,39 @@ function selectBattleMode(mode) {
     return {ready:ready.length,next:next?{target:next[0],coins:next[1],remaining:next[0]-discoveries}:null};
   }
   // Reward indicators are derived from existing claim state; they never write saves.
-  function monsterQuestRewardNotificationCount(monster){
+  function monsterQuestRewardNotificationCount(monster,claimed=null){
     if(!missionsWritable || !economyWritable || !monster)return 0;
     return monsterQuestTasks(monster).filter(([id,,progress,target])=>
-      progress>=target&&!missionState.achievements.includes("monsterQuest:"+monster.barcode+":"+id)
+      progress>=target&&!(claimed?claimed.has("monsterQuest:"+monster.barcode+":"+id):missionState.achievements.includes("monsterQuest:"+monster.barcode+":"+id))
     ).length;
   }
-  function expeditionRewardNotificationCount(){
+  function expeditionRewardNotificationCount(discoveries){
     const active=expeditionActive();
     if(!active || !inventoryWritable || !expansionWritable)return 0;
     const route=expeditionRoutes[active.route];
     if(!route || !Number.isFinite(active.baseline))return 0;
-    const earned=Math.max(0,uniqueDiscoveryCount()-active.baseline);
+    const earned=Math.max(0,(discoveries??uniqueDiscoveryCount())-active.baseline);
     return earned>=expeditionRequired(route,active) &&
       Number(inventory[route.item]||0)+route.amount<=9999 ? 1 : 0;
   }
-  function rewardNotificationCounts(){
+  function rewardNotificationCounts({discoveries=uniqueDiscoveryCount(),quests:knownQuestCount}={}){
+    const claimed=new Set(missionState.achievements);
     const today=missionDate();
     const dayValid=missionState.day===today;
     const week=missionWeek(today), weekly=weeklyProgress(missionState,week);
     const month=today.slice(0,7), season=seasonProgress(missionState,month);
     const prefix="season-"+month+"-", wp="week-"+week+"-";
-    const discoveries=uniqueDiscoveryCount();
     const checks=[
       [wp+"scan",weekly.scans,20],[wp+"win",weekly.wins,12],[wp+"evolve",weekly.scans,25],
       [prefix+"scan",season.scans,50],[prefix+"win",season.wins,25],[prefix+"evolve",season.scans,60],
-      [prefix+"badge",["scan","win","evolve"].filter(k=>missionState.achievements.includes(prefix+k)).length,3],
+      [prefix+"badge",["scan","win","evolve"].filter(k=>claimed.has(prefix+k)).length,3],
       ...[[3,3],[7,7],[14,14],[30,30]].map(([n,target])=>["streak"+n,missionState.bestScanStreak||0,target]),
       ...[25,100,250,500,1000].map(n=>["discover"+n,discoveries,n]),
       ["legend",collection.filter(m=>m.rarity==="Legendary").length,1],
       ["collector",collection.length,100],["veteran",missionState.lifetimeWins,25],
       ["medals",bossMedals.size,4],["champion",championshipWins,1]
     ];
-    const lifetime=checks.filter(([id,value,target])=>value>=target&&!missionState.achievements.includes(id)).length;
+    const lifetime=checks.filter(([id,value,target])=>value>=target&&!claimed.has(id)).length;
     const daily=dayValid?[
       ["dailyScan",missionState.scans,5],["dailyWin",missionState.wins,3],
       ["dailyEvolve",missionState.scans,1]
@@ -6113,8 +6118,8 @@ function selectBattleMode(mode) {
     const rival=rivalMilestones.filter(({number,kind})=>kind!=="title"&&kind!=="outfit"&&number<=rivalCleared()&&!rivalMilestoneClaimed(number)).length;
     // The gift notice does not contain an authoritative gift count. Show a dot, never a guessed number.
     const notice=document.getElementById("giftNotice");
-    const quests=collection.reduce((sum,monster)=>sum+monsterQuestRewardNotificationCount(monster),0);
-    return {missions:lifetime+daily,standard,rival,quests,rank:seekerRewardsReady(),expeditions:expeditionRewardNotificationCount(),gifts:Boolean(notice&&!notice.hidden)};
+    const quests=knownQuestCount??collection.reduce((sum,monster)=>sum+monsterQuestRewardNotificationCount(monster,claimed),0);
+    return {missions:lifetime+daily,standard,rival,quests,rank:seekerRewardsReady(),expeditions:expeditionRewardNotificationCount(discoveries),gifts:Boolean(notice&&!notice.hidden)};
   }
   function markClaimableReward(button,ready,count=1){
     if(!button || !ready || !button.classList || typeof button.append!=="function")return;
@@ -6125,9 +6130,9 @@ function selectBattleMode(mode) {
     badge.setAttribute("aria-hidden","true");
     button.append(badge);
   }
-  function applyRewardNotificationBadges(){
+  function applyRewardNotificationBadges(counts){
     if(typeof document.querySelectorAll!=="function")return;
-    const counts=rewardNotificationCounts();
+    counts??=rewardNotificationCounts();
     const targets=[
       ["#homeMissionRewardsButton",counts.missions],
       ["#homeSeekerRewardsButton",counts.rank],
@@ -6161,7 +6166,8 @@ function selectBattleMode(mode) {
           continue;
         }
         if(!badge){badge=document.createElement("span");badge.className="reward-notification-badge";badge.setAttribute("aria-hidden","true");target.append(badge);}
-        badge.textContent=count===""?"":count>99?"99+":String(count);
+        const label=count===""?"":count>99?"99+":String(count);
+        if(badge.textContent!==label)badge.textContent=label;
         badge.classList.toggle("reward-notification-dot",count==="");
         target.classList.add("has-reward-notification");
       }
@@ -6170,21 +6176,22 @@ function selectBattleMode(mode) {
   function renderHomeRewardCentre(){
     const home=document.getElementById("homeRewardCentre");
     if(!home)return;
-    const standardReady=arenaMilestones.filter(([n])=>n!==250&&n!==350&&n<=standardCleared()&&!arenaMilestoneClaimed(n)).length;
-    const rivalReady=rivalMilestones.filter(({number,kind})=>kind!=="title"&&kind!=="outfit"&&number<=rivalCleared()&&!rivalMilestoneClaimed(number)).length;
+    const discoveries=uniqueDiscoveryCount();
+    const total=rewardNotificationCounts({discoveries});
+    const standardReady=total.standard,rivalReady=total.rival;
+    const discovery=discoveryMilestoneSummary(discoveries,missionState.achievements);
     const seeker=document.getElementById("homeSeekerRewards");
-    if(seeker){const rank=hunterRank(hunterPoints());const count=seekerRewardsReady();seeker.textContent="Rank "+rank.rank+" • "+(hunterPoints()-rank.minimum)+"/"+(rank.next-rank.minimum)+" Seeker EXP • "+(count?count+" rewards ready":"Next: "+seekerRewardLabel(rank.rank+1));}
+    if(seeker){const rank=hunterRank(hunterPoints());const count=total.rank;seeker.textContent="Rank "+rank.rank+" • "+(hunterPoints()-rank.minimum)+"/"+(rank.next-rank.minimum)+" Seeker EXP • "+(count?count+" rewards ready":"Next: "+seekerRewardLabel(rank.rank+1));}
     const standard=document.getElementById("homeStandardRewards");
     const rival=document.getElementById("homeRivalRewards");
     const expedition=document.getElementById("homeExpeditionRewards");
     const status=document.getElementById("homeRewardsStatus");
     if(standard)standard.textContent=standardReady?standardReady+" reward"+(standardReady===1?"":"s")+" ready to claim":"No unclaimed milestones";
     if(rival)rival.textContent=rivalReady?rivalReady+" reward"+(rivalReady===1?"":"s")+" ready to claim":"No unclaimed milestones";
-    const expeditionReady=expeditionRewardNotificationCount();
+    const expeditionReady=total.expeditions;
     if(expedition)expedition.textContent=expeditionReady?"Expedition reward ready to claim":expeditionActive()?"Expedition in progress":"No expedition reward waiting";
     const rewardSummary=document.getElementById("homeRewardsSummary");
     if(rewardSummary){
-      const total=rewardNotificationCounts();
       const outstanding=total.missions+total.standard+total.rival+total.expeditions+total.rank+(total.gifts?1:0);
       rewardSummary.textContent=outstanding?outstanding+" reward alert"+(outstanding===1?"":"s")+" ready":"Check rewards";
     }
@@ -6193,14 +6200,13 @@ function selectBattleMode(mode) {
       "No unclaimed Arena milestones. Check missions and your gift inbox for more rewards.";
     const discoveryNode=document.getElementById("homeDiscoveryMilestone");
     if(discoveryNode){
-      const discovery=discoveryMilestoneSummary(uniqueDiscoveryCount(),missionState.achievements);
       discoveryNode.textContent=(discovery.ready?discovery.ready+" discovery reward"+(discovery.ready===1?"":"s")+" ready to claim. ":"")+
         (discovery.next?"Next discovery reward: "+discovery.next.target+" unique barcodes · "+
           discovery.next.remaining+" to go · "+discovery.next.coins+" HC.":
           "All lifetime discovery milestones reached.");
     }
     const missionButton=document.getElementById("homeMissionRewardsButton");
-    const pendingDiscovery=discoveryMilestoneSummary(uniqueDiscoveryCount(),missionState.achievements).ready;
+    const pendingDiscovery=discovery.ready;
     if(missionButton){
       missionButton.textContent=pendingDiscovery?"Claim discovery rewards ("+pendingDiscovery+")":"View mission rewards";
       missionButton.setAttribute("aria-label",pendingDiscovery?
@@ -6212,7 +6218,7 @@ function selectBattleMode(mode) {
     const noticeLink=document.getElementById("giftNoticeLink");
     if(gifts)gifts.textContent=notice&&!notice.hidden&&noticeLink?.textContent?
       noticeLink.textContent:"Open your inbox to check available gifts.";
-    if(typeof applyRewardNotificationBadges==="function")applyRewardNotificationBadges();
+    if(typeof applyRewardNotificationBadges==="function")applyRewardNotificationBadges(total);
   }
   for(const [id,kind] of [["homeStandardRewardsButton","standard"],["homeRivalRewardsButton","rival"]]){
     const button=document.getElementById(id);
@@ -6862,7 +6868,7 @@ function selectBattleMode(mode) {
   const pinnedFilterButton=document.getElementById("collectionPinnedFilter");
   if(pinnedFilterButton)pinnedFilterButton.onclick=()=>{
     pinnedOnly=!pinnedOnly;
-    renderCollection();
+    renderCollection(false,true);
   };
   // Pure filtering rule shared by desktop, iPhone and automated tests.
   function filterVisibleCollection(visible, filters={}){
@@ -6877,7 +6883,7 @@ function selectBattleMode(mode) {
       (!query||[monster.name,monster.nickname,monster.barcode].some(value=>String(value||"").toLocaleLowerCase().includes(query)))
     );
   }
-  function renderCollection(forceVisible = false) {
+  function renderCollection(forceVisible = false, viewOnly = false) {
     collectionCount.textContent = collection.length;
     document.getElementById("commonCount").textContent =
       collection.filter(m => m.rarity === "Common").length;
@@ -6905,18 +6911,25 @@ function selectBattleMode(mode) {
 
     renderPrestigeHall();
     renderShowcase();
-    const artworkPool=reusableArtwork(collectionList);
-    collectionList.replaceChildren();
-    // Snapshot reward counts once for this render. Click handlers still check
-    // the live claim state, and global indicators still use their own refresh.
-    const readyQuestCounts=new Map();
+    // Filter/sort reuse only currently mounted cards, never a detached cache.
+    // Full refreshes still rebuild cards after gameplay mutations.
+    const reuse=viewOnly&&!collectionViewDirty;
+    const previousCards=new Map();
+    if(reuse)for(const child of Array.from(collectionList.children)){
+      const record=collectionCardRecords.get(child);
+      if(record)previousCards.set(record.monster,child);
+    }
+    // Do not pull artwork out of cards that are about to be reused.
+    const artworkPool=reuse?undefined:reusableArtwork(collectionList);
+    const nextChildren=[];
+    const readyQuestCounts=new Map(),claimed=new Set(missionState.achievements);
+    let ready=0;
+    for(const monster of collection){
+      const count=typeof monsterQuestRewardNotificationCount==="function"?monsterQuestRewardNotificationCount(monster,claimed):0;
+      readyQuestCounts.set(monster,count);ready+=count;
+    }
     const claimAll=document.getElementById("collectionQuestRewardsButton");
     if(claimAll){
-      let ready=0;
-      for(const monster of collection){
-        const count=typeof monsterQuestRewardNotificationCount==="function"?monsterQuestRewardNotificationCount(monster):0;
-        readyQuestCounts.set(monster,count);ready+=count;
-      }
       claimAll.hidden=ready===0;
       claimAll.textContent=ready+" monster quest reward"+(ready===1?"":"s")+" ready · View first";
       claimAll.onclick=()=>{
@@ -6936,7 +6949,7 @@ function selectBattleMode(mode) {
       if (showingReserve) hint.textContent = "The Sanctuary is empty. Use Move to Sanctuary on an active Scanborn.";
       else if (reserved.length) hint.textContent = "No active Scanborn. Open the Sanctuary to bring one back.";
       else hint.textContent = "Scan a barcode to collect your first Scanborn.";
-      collectionList.append(hint);
+      nextChildren.push(hint);
     }
     const pinned=pinnedMonsters();
     const pinnedCount=collection.filter(monster=>pinned.has(monster.barcode)).length;
@@ -6952,12 +6965,22 @@ function selectBattleMode(mode) {
     if (visible.length && !filtered.length) {
       const hint = document.createElement("p");
       hint.textContent = pinnedOnly ? "No pinned Scanborn match these filters. Unpin the filter or pin a Scanborn to find it here." : searchTerm ? "No Scanborn match your search or selected filters." : "No Scanborn match the selected filters.";
-      collectionList.append(hint);
+      nextChildren.push(hint);
     }
     const sorted=sortPrestigeCollection(filtered,sortMode);
     if(sortMode!=="original")sorted.sort((left,right)=>Number(pinned.has(right.barcode))-Number(pinned.has(left.barcode)));
+    const showcased=new Set(showcaseCodes());
     sorted.forEach(monster => {
       updateMonsterForm(monster);
+      const readyQuests=readyQuestCounts.get(monster)??0;
+      const reserveDisabled=!collectionWritable||monsterBusy(monster);
+      const isPinned=pinned.has(monster.barcode);
+      const key=JSON.stringify([monster,readyQuests,reserveDisabled,isPinned,showcased.has(monster.barcode)]);
+      const existing=previousCards.get(monster);
+      if(existing&&collectionCardRecords.get(existing)?.key===key){
+        nextChildren.push(existing);
+        return;
+      }
 
       const card = document.createElement("div");
       card.className = "monster-card";
@@ -6997,18 +7020,16 @@ function selectBattleMode(mode) {
       viewButton.type = "button";
       viewButton.textContent = "View details";
       viewButton.onclick = () => showMonsterDetails(monster,typeof monsterQuestRewardNotificationCount==="function"&&monsterQuestRewardNotificationCount(monster)>0);
-      const readyQuests=readyQuestCounts.get(monster)??(typeof monsterQuestRewardNotificationCount==="function"?monsterQuestRewardNotificationCount(monster):0);
       if(readyQuests && typeof markClaimableReward==="function")markClaimableReward(viewButton,true,readyQuests);
       const reserveButton = document.createElement("button");
       reserveButton.type = "button";
       reserveButton.className = "secondary";
       reserveButton.textContent = monster.reserved ? "Return to BornDex" : "Move to Sanctuary";
-      reserveButton.disabled = !collectionWritable || monsterBusy(monster);
+      reserveButton.disabled = reserveDisabled;
       reserveButton.onclick = () => moveMonsterToReserve(monster, {stayInView: true});
       const pinButton=document.createElement("button");
       pinButton.type="button";
       pinButton.className="secondary monster-pin-button";
-      const isPinned=pinned.has(monster.barcode);
       pinButton.textContent=isPinned?"★ Unpin":"☆ Pin";
       pinButton.setAttribute("aria-pressed",String(isPinned));
       pinButton.setAttribute("aria-label",(isPinned?"Unpin ":"Pin ")+(monster.nickname||monster.name));
@@ -7051,12 +7072,14 @@ function selectBattleMode(mode) {
         }
       });
       card.append(extras);
-      collectionList.appendChild(card);
+      collectionCardRecords.set(card,{monster,key});
+      nextChildren.push(card);
     });
 
+    collectionList.replaceChildren(...nextChildren);
     collectionViewDirty=false;
     saveCollection();
-    if(typeof applyRewardNotificationBadges==="function")applyRewardNotificationBadges();
+    if(typeof applyRewardNotificationBadges==="function")applyRewardNotificationBadges(rewardNotificationCounts({quests:ready}));
   }
 
   const evolutionQueue=[];
@@ -7743,6 +7766,33 @@ function selectBattleMode(mode) {
   function makeScanner(){
     return new Html5Qrcode("reader",{formatsToSupport:[Html5QrcodeSupportedFormats.EAN_13,Html5QrcodeSupportedFormats.EAN_8,Html5QrcodeSupportedFormats.UPC_A,Html5QrcodeSupportedFormats.UPC_E],useBarCodeDetectorIfSupported:true});
   }
+  let scannerLibraryPromise=null;
+  function scannerLibraryReady(){
+    return typeof Html5Qrcode!=="undefined"&&typeof Html5QrcodeSupportedFormats!=="undefined";
+  }
+  function loadScannerLibrary(){
+    if(scannerLibraryReady())return Promise.resolve();
+    if(scannerLibraryPromise)return scannerLibraryPromise;
+    const job=new Promise((resolve,reject)=>{
+      const script=document.createElement("script");
+      script.src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js";
+      script.async=true;
+      let timer,settled=false;
+      const finish=ok=>{
+        if(settled)return;
+        settled=true;clearTimeout(timer);
+        script.onload=script.onerror=null;
+        if(ok&&scannerLibraryReady())resolve();
+        else{script.remove();reject(Error("Rift Scanner library unavailable. Reconnect and try again"));}
+      };
+      script.onload=()=>finish(true);script.onerror=()=>finish(false);
+      timer=setTimeout(()=>finish(false),15000);
+      try{document.head.append(script);}catch{finish(false);}
+    });
+    scannerLibraryPromise=job;
+    void job.catch(()=>{if(scannerLibraryPromise===job)scannerLibraryPromise=null;});
+    return job;
+  }
   function decodedBarcode(text,result){
     return normalizeBarcode(text,result?.result?.format?.formatName);
   }
@@ -7854,8 +7904,13 @@ function selectBattleMode(mode) {
   }
 
   function suspendScannerCamera() {
-    if (!scanner) return;
+    if (!scanner && !scannerStarting) return;
     scannerSuspended = true;
+    if (!scanner) {
+      scannerControls();
+      if(currentSection==="scannerSection")statusText.textContent="Camera off. Tap Start camera to scan.";
+      return;
+    }
     // Release hardware even if the browser is about to suspend page scripts.
     if (scannerBusy) releaseCameraTracks();
     else void stopScanner(true);
@@ -7871,7 +7926,11 @@ function selectBattleMode(mode) {
     scannerStarting = true;
     scannerBusy=true;scannerControls();
     try{
-      if(typeof Html5Qrcode==="undefined")throw Error("Rift Scanner library failed to load.");
+      if(!scannerLibraryReady()){
+        statusText.textContent="Loading Rift Scanner…";
+        await loadScannerLibrary();
+        if(scannerSuspended||document.hidden||currentSection!=="scannerSection")return;
+      }
       scanner=makeScanner();
       statusText.textContent="Starting rear camera...";
       let accepted=false;
@@ -7936,7 +7995,7 @@ function selectBattleMode(mode) {
     } finally {
       releaseScannerPlayback = null;
       scannerStarting = false;
-      if (!scanner) scannerControls();
+      if (!scanner) {scannerBusy=false;scannerControls();}
       if (pendingScannerSection) {
         const destination = pendingScannerSection;
         pendingScannerSection = null;
@@ -7973,6 +8032,12 @@ function selectBattleMode(mode) {
     scannerControls();
     let decoder;
     try {
+      if(!scannerLibraryReady()){
+        statusText.textContent = "Loading Rift Scanner…";
+        await loadScannerLibrary();
+      }
+      // The system photo picker can briefly hide the page, even after selection.
+      if(currentSection!=="scannerSection")return;
       statusText.textContent = "Reading barcode photo...";
       decoder = makeScanner();
       const result = await decoder.scanFileV2(file, false);
@@ -7980,7 +8045,7 @@ function selectBattleMode(mode) {
       if (!code) throw Error("Invalid or unsupported barcode");
       await processDailyScan(code);
     } catch {
-      statusText.textContent = "No valid barcode found. Try a sharp, well-lit close-up.";
+      statusText.textContent = scannerLibraryReady()?"No valid barcode found. Try a sharp, well-lit close-up.":"Rift Scanner library unavailable. Reconnect and try again.";
     } finally {
       if (decoder) {
         try { await decoder.clear(); } catch {}
@@ -10004,9 +10069,9 @@ if(roleMoveButton) roleMoveButton.addEventListener("click",()=>{
   applyPlayerAttack(getMoveDamage(currentBattle.player,currentBattle.enemy,0.85),"uses Signal Jam",false,"Enemy loses up to "+(35+Math.round(100*gearFor(currentBattle.player,"orb")))+" Signal."+jamSpecial(currentBattle.enemy));
 });
 const collectionRoleFilter=document.getElementById("collectionRoleFilter");
-if(collectionRoleFilter)collectionRoleFilter.addEventListener("change",renderCollection);
+if(collectionRoleFilter)collectionRoleFilter.addEventListener("change",()=>renderCollection(false,true));
 for(const id of ["collectionTypeFilter","collectionRarityFilter"]){
-  document.getElementById(id)?.addEventListener("change",renderCollection);
+  document.getElementById(id)?.addEventListener("change",()=>renderCollection(false,true));
 }
 document.getElementById("collectionClearFilters")?.addEventListener("click",()=>{
   for(const id of ["collectionRoleFilter","collectionTypeFilter","collectionRarityFilter"]){
@@ -10016,12 +10081,12 @@ document.getElementById("collectionClearFilters")?.addEventListener("click",()=>
   const search=document.getElementById("collectionSearch");
   if(search)search.value="";
   pinnedOnly=false;
-  renderCollection();
+  renderCollection(false,true);
 });
 const collectionSort=document.getElementById("collectionSort");
-if(collectionSort)collectionSort.addEventListener("change",renderCollection);
+if(collectionSort)collectionSort.addEventListener("change",()=>renderCollection(false,true));
 const collectionSearch=document.getElementById("collectionSearch");
-if(collectionSearch)collectionSearch.addEventListener("input",renderCollection);
+if(collectionSearch)collectionSearch.addEventListener("input",()=>renderCollection(false,true));
 // V115: resolve enemy initiative before standard offensive moves.
 function enemyHasInitiative(player,enemy,key){
   if(key&&coreMoves[key]?.priority)return coreMoves[key].priority<0;
