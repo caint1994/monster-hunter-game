@@ -980,3 +980,30 @@ test("repeat training retains its chosen opponent level and squad on the prepara
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
+
+test("full normal inventory blocks a material scan before daily reservation; making space permits the same barcode once",async()=>{
+ const {context,page,errors}=await fixture({count:3});
+ const barcode="9900000000141"; // deterministic rare crystal reward
+ try{
+  await page.evaluate(()=>localStorage.setItem("monsterInventory",JSON.stringify({crystal:9999})));
+  await page.reload({waitUntil:"domcontentloaded"});await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
+  async function scan(){
+    await page.evaluate(()=>showSection("scannerSection"));
+    await page.locator("#startButton").click();
+    await page.waitForFunction(()=>typeof window.__qolScan==="function"&&document.getElementById("stopButton").hidden===false);
+    await page.evaluate(async code=>{await window.__qolScan(code,{result:{format:{formatName:"EAN_13"}}});window.__qolScan=null;},barcode);
+  }
+  await scan();await page.locator("#scannerRewardTitle").getByText("Inventory full",{exact:true}).waitFor();
+  assert.match(await page.locator("#scannerRewardDetails").innerText(),/No energy used/);
+  assert.equal(await page.evaluate(()=>localStorage.getItem("monsterHunterDailyScans")),null);
+  assert.equal(await page.evaluate(()=>localStorage.getItem("monsterRewardBarcodes")),null);
+  await page.evaluate(()=>localStorage.setItem("monsterInventory",JSON.stringify({crystal:9998})));
+  await page.reload({waitUntil:"domcontentloaded"});await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
+  await scan();await page.locator("#scannerRewardTitle").getByText("Items added to Inventory",{exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterInventory")).crystal),9999);
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterRewardBarcodes"))),[barcode]);
+  await scan();await page.locator("#scannerRewardTitle").getByText("Already scanned today",{exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterInventory")).crystal),9999);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});

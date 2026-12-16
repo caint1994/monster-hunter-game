@@ -503,6 +503,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function startSharedScan() {
+    if(developerScannerSandbox())return {community:null,club:null};
     return {
       community: accountHuntRequest
         ? getCommunityHunt().then(hunt => hunt.newScan()).catch(() => null) : null,
@@ -2910,30 +2911,49 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
   document.querySelectorAll(".hunter-balance").forEach(el => el.textContent = economyWritable ? hunterCoins + " HC" : "Unavailable");
-  function saveInventoryReward(code, added) {
-    if (!inventoryWritable || !expansionWritable || barcodeClaimed(code)) return false;
-    const future = {...inventory};
-    for (const [id, count] of Object.entries(added)) {
-      if (!itemCatalog[id] || !Number.isInteger(count) ||
-          count <= 0 || future[id] + count > 9999) return false;
-      future[id] += count;
+  // The authenticated developer test uses an isolated, fully stocked inventory.
+  // Normal accounts (including developer accounts outside test mode) retain the cap.
+  function developerScannerSandbox(){return testMode&&authorizedDeveloperTest;}
+  function inventoryRewardPlan(added,allowCap=developerScannerSandbox()){
+    if(!inventoryWritable||!expansionWritable)return {ok:false,reason:"storage"};
+    if(!added||typeof added!=="object"||!Object.keys(added).length)return {ok:false,reason:"invalid"};
+    const future={...inventory},granted={},capped=[];
+    for(const [id,count] of Object.entries(added)){
+      if(!Object.hasOwn(itemCatalog,id)||!Number.isSafeInteger(count)||count<=0||
+         !Number.isSafeInteger(future[id])||future[id]<0||future[id]>9999)return {ok:false,reason:"invalid"};
+      const actual=Math.min(count,9999-future[id]);
+      if(actual<count){capped.push(id);if(!allowCap)continue;}
+      if(actual>0){future[id]+=actual;granted[id]=actual;}
     }
-    try {
-      // Save reward contents first, then mark the barcode claimed. If the
-      // ledger write fails, revert inventory so the claim can be retried.
-      gameStorage.setItem(inventoryKey, JSON.stringify(future));
-      gameStorage.setItem(rewardLedgerKey, JSON.stringify([...rewardLedger, code]));
-      Object.assign(inventory, future);
-      rewardLedger.add(code);
-      earnCoins(10);
-      missionEvent("scans",25);
-      return true;
-    } catch (error) {
-      console.error("Could not save discovery reward:", error);
-      try { gameStorage.setItem(inventoryKey, JSON.stringify(inventory)); }
-      catch (rollbackError) { console.error(rollbackError); }
+    if(capped.length&&!allowCap)return {ok:false,reason:"full",capped};
+    return {ok:true,future,granted,capped};
+  }
+  function saveInventoryReward(code,added,receipt={}){
+    if(barcodeClaimed(code)){receipt.reason="claimed";return false;}
+    const plan=inventoryRewardPlan(added);
+    if(!plan.ok){Object.assign(receipt,plan);return false;}
+    let inventorySaved=false;
+    try{
+      // Commit contents and the one-time ledger together, reverting contents
+      // if the ledger fails; never grant twice after a rollback failure.
+      gameStorage.setItem(inventoryKey,JSON.stringify(plan.future));
+      inventorySaved=true;
+      gameStorage.setItem(rewardLedgerKey,JSON.stringify([...rewardLedger,code]));
+    }catch(error){
+      console.error("Could not save discovery reward:",error);
+      receipt.reason="storage";
+      if(inventorySaved){
+        try{gameStorage.setItem(inventoryKey,JSON.stringify(inventory));}
+        catch(rollbackError){inventoryWritable=false;receipt.reason="recovery";console.error(rollbackError);}
+      }
       return false;
     }
+    Object.assign(inventory,plan.future);
+    rewardLedger.add(code);Object.assign(receipt,plan);
+    // Ancillary progress must never roll back inventory after the ledger commits.
+    earnCoins(10);
+    missionEvent("scans",25);
+    return true;
   }
 
   function useInventoryItem(id) {
@@ -4356,29 +4376,51 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(card)card.hidden=true;
     const reset=document.getElementById("scannerResetCountdown");if(reset)reset.hidden=true;
   }
-  function showLootDiscovery(barcode, reward) {
+  function inventoryRewardDescription(items){
+    return Object.entries(items).map(([id,count])=>count+" × "+itemCatalog[id].name).join(" + ");
+  }
+  function showInventoryRewardBlocked(barcode,plan,accepted=false){
+    showScannerResult(true);
+    barcodeNumber.textContent=barcode;
     monsterPanel.replaceChildren();
-    const heading = document.createElement("h2");
-    heading.textContent = reward.rareEvent ? "✦ "+reward.rareEvent.toUpperCase()+" FOUND" : reward.kind === "mystery" ? "🎁 MYSTERY CACHE FOUND" :
-      reward.kind === "material" ? "🔮 RARE MATERIAL FOUND" : "🎒 ITEM DISCOVERED";
-    const description = document.createElement("p");
-    description.textContent = Object.entries(reward.items)
-      .map(([id, count]) => count + " × " + itemCatalog[id].name).join(" + ");
-    const claim = document.createElement("button");
-    claim.textContent = "REWARD COLLECTED!";
-    claim.disabled = true;
-    {
-      if (!saveInventoryReward(barcode, reward.items)) {
-        statusText.textContent = "Could not save this reward. Check device storage and try again.";
-        return;
-      }
-      claim.disabled = true;
-      claim.textContent = "REWARD COLLECTED!";
-      statusText.textContent = "Loot stored in your Inventory!";
-      scannerFeedback("success","Items added to Inventory",description.textContent,"Open Inventory to use your items.");
-      recordDiscovery("item",heading.textContent,description.textContent);
+    clearScannerFeedback();
+    if(plan.reason==="full"){
+      const capped=(plan.capped||[]).map(id=>itemCatalog[id].name).join(", ");
+      statusText.textContent="Inventory limit reached — "+capped+".";
+      scannerFeedback("warning","Inventory full",
+        "Make room for the full reward (maximum 9,999 of each item). "+
+        (accepted?"This scan was already accepted.":"No energy used for this scan."),
+        "Use some supplies in Inventory, then scan this barcode again.");
+      const open=document.createElement("button");open.type="button";open.textContent="Open Inventory";
+      open.onclick=()=>window.showSection("inventorySection");monsterPanel.append(open);
+    }else{
+      statusText.textContent="Could not save this reward — check Save & Recovery.";
+      scannerFeedback("warning","Reward not saved",plan.reason==="recovery"?
+        "Inventory rollback failed. Do not retry until progress storage is repaired.":
+        accepted?"Your scan was accepted, but the reward could not be saved.":"Progress storage is not available. No energy used for this scan.",
+        plan.reason==="recovery"?"Open Save & Recovery before retrying.":accepted?"Check storage, then retry the same barcode in this tab today.":"Check storage before scanning again.");
+      const open=document.createElement("button");open.type="button";open.textContent="Save & Recovery";
+      open.onclick=()=>window.showSection("settingsSection");monsterPanel.append(open);
     }
-    monsterPanel.append(heading, description, claim);
+    return false;
+  }
+  function showLootDiscovery(barcode,reward){
+    monsterPanel.replaceChildren();
+    const heading=document.createElement("h2");
+    heading.textContent=reward.rareEvent?"✦ "+reward.rareEvent.toUpperCase()+" FOUND":reward.kind==="mystery"?"🎁 MYSTERY CACHE FOUND":
+      reward.kind==="material"?"🔮 RARE MATERIAL FOUND":"🎒 ITEM DISCOVERED";
+    const receipt={};
+    if(!saveInventoryReward(barcode,reward.items,receipt))return showInventoryRewardBlocked(barcode,receipt,true);
+    const description=document.createElement("p"),claim=document.createElement("button");
+    const awarded=inventoryRewardDescription(receipt.granted);
+    const stocked=receipt.capped.map(id=>itemCatalog[id].name).join(", ");
+    description.textContent=(awarded?"Added: "+awarded:"")+(stocked?(awarded?" · ":"")+"Already at test inventory cap: "+stocked:"");
+    claim.textContent=stocked?"TEST DISCOVERY RECORDED":"REWARD COLLECTED!";claim.disabled=true;
+    statusText.textContent=stocked?"Developer test discovery recorded — capped supplies remain at 9,999.":"Loot stored in your Inventory!";
+    scannerFeedback("success",stocked?"Test discovery recorded":"Items added to Inventory",description.textContent,
+      stocked?"Your real account inventory is unchanged.":"Open Inventory to use your items.");
+    recordDiscovery("item",heading.textContent,description.textContent);
+    monsterPanel.append(heading,description,claim);
     return true;
   }
 
@@ -8311,8 +8353,9 @@ function selectBattleMode(mode) {
     if (reward.kind === "essence") {showExpansionReward(barcode,reward);return;}
     if (reward.kind === "equipment") {showExpansionReward(barcode,reward);return;}
     if (reward.kind !== "monster") {
-      if(showLootDiscovery(barcode, reward)) discoveryReveal(reward.rareEvent||reward.kind==="material"?"rare":"common");
-      return;
+      const saved=showLootDiscovery(barcode,reward);
+      if(saved)discoveryReveal(reward.rareEvent||reward.kind==="material"?"rare":"common");
+      return saved;
     }
 
     const digits = barcode.split("").map(Number);
@@ -8588,6 +8631,9 @@ function selectBattleMode(mode) {
   window.addEventListener("offline",renderHomeEnergy);
   const dailyScanKey = "monsterHunterDailyScans";
   const pendingAccountScans = new Map();
+  // An accepted loot retry stays in this tab for the same UTC day only.
+  // Account retries reuse the server request ID; guest retries reuse the local receipt.
+  const pendingLootScans=new Map();
 
   function registerGuestScan(barcode, locallyClaimed) {
     const today = new Date().toISOString().slice(0, 10);
@@ -8687,8 +8733,21 @@ function selectBattleMode(mode) {
     const today=new Date().toISOString().slice(0,10);
     const locallyClaimed=(!owned&&barcodeClaimed(barcode)) ||
       (owned?.level===100&&barcodeClaimed("DAILY-ESSENCE-"+today+"-"+barcode));
+    const testScan=developerScannerSandbox();
+    // Reward type is deterministic. Refuse a full normal inventory before
+    // reserving the daily barcode or charging energy, but never restrict already-claimed checks.
+    const scanReward=!owned&&!locallyClaimed?rewardForBarcode(barcode):null;
+    const loot=Boolean(scanReward?.items);
+    let pending=pendingLootScans.get(barcode);
+    if(pending&&(pending.day!==today||locallyClaimed)){
+      pendingLootScans.delete(barcode);pendingAccountScans.delete(barcode);pending=null;
+    }
+    if(loot){
+      const plan=inventoryRewardPlan(scanReward.items,testScan);
+      if(!plan.ok){showInventoryRewardBlocked(barcode,plan,Boolean(pending));return;}
+    }
     try {
-      if (registerAccountScan) {
+      if (registerAccountScan&&!testScan) {
         statusText.textContent = "Checking today’s scans…";
         const requestId = pendingAccountScans.get(barcode) ?? crypto.randomUUID();
         pendingAccountScans.set(barcode, requestId);
@@ -8698,24 +8757,30 @@ function selectBattleMode(mode) {
           if(secureWildPending()){pendingAccountScans.delete(barcode);recordDiscovery("encounter","Wild encounter discovered","Server-verified encounter must be resolved in Battle.");window.showSection("battleSection");void refreshScannerEnergy();return;}
         }
       } else {
-        result = await (navigator.locks && !testMode
-          ? navigator.locks.request(dailyScanKey, () => registerGuestScan(barcode,locallyClaimed))
-          : registerGuestScan(barcode,locallyClaimed));
+        result=pending&&loot?{status:"accepted",day:pending.day,replayed:true}:
+          await (navigator.locks && !testMode
+            ? navigator.locks.request(dailyScanKey,()=>registerGuestScan(barcode,locallyClaimed))
+            : registerGuestScan(barcode,locallyClaimed));
       }
     } catch {
-      statusText.textContent = registerAccountScan
+      statusText.textContent = registerAccountScan&&!testScan
         ? "Could not check today’s scans. Reconnect and scan this barcode again."
         : "Could not save today’s scans on this device. Check browser storage and try again.";
       return;
     }
-    pendingAccountScans.delete(barcode);
     if (result.status!=="accepted") {
+      pendingAccountScans.delete(barcode);pendingLootScans.delete(barcode);
       showScanRejection(barcode,result.status,result.day);
       void refreshScannerEnergy();
       return;
     }
-    // Only an eligible previously owned Scanborn gets repeat training EXP.
-    discoverMonster(barcode,result.day);
+    // Keep only accepted, unsaved item discoveries eligible for same-tab retry.
+    // Existing one-time claims and repeat training rules still govern all other rewards.
+    if(loot)pendingLootScans.set(barcode,{day:result.day});
+    const saved=discoverMonster(barcode,result.day);
+    if(!loot||saved!==false){
+      pendingLootScans.delete(barcode);pendingAccountScans.delete(barcode);
+    }
     if(owned&&awardSeekerXP(5))showSeekerScanXP(5);
     void refreshScannerPanelBatch();
   }

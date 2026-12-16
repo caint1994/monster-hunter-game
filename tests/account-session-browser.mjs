@@ -1382,3 +1382,26 @@ test("Home energy check is explicit, coalesced, and reuses last confirmed scanne
   await assertNoGuestWrites(page);
  }finally{await context.close();}
 });
+
+test("authenticated developer camera scan acknowledges capped material without real account writes or repeat rewards",async()=>{
+ const {context,newPage}=await fixtureContext({developerAccess:true,scannerPanels:true});
+ const barcode="9900000000141";
+ try{
+  const page=await newPage();await page.goto(origin+"/?account=1&devtest=1",{waitUntil:"domcontentloaded"});await waitForAccountGame(page);
+  await page.getByRole("link",{name:"EXIT DEVELOPER TEST",exact:true}).waitFor({state:"attached"});
+  const before=await page.evaluate(()=>localStorage.getItem("__fixture_remote"));
+  async function scan(){
+    await page.evaluate(()=>showSection("scannerSection"));
+    await page.locator("#startButton").click();
+    await page.waitForFunction(()=>typeof window.__fixtureScan==="function"&&document.getElementById("stopButton").hidden===false);
+    await page.evaluate(async code=>{await window.__fixtureScan(code,{result:{format:{formatName:"EAN_13"}}});window.__fixtureScan=null;},barcode);
+  }
+  await scan();await page.locator("#scannerRewardTitle").getByText("Test discovery recorded",{exact:true}).waitFor();
+  assert.match(await page.locator("#status").innerText(),/capped supplies remain at 9,999/);
+  assert.match(await page.locator("#scannerRewardDetails").innerText(),/Already at test inventory cap: RARE CRYSTAL/);
+  await scan();await page.locator("#scannerRewardTitle").getByText("Already scanned today",{exact:true}).waitFor();
+  const rows=await calls(page);assert.equal(rows.filter(c=>c.name==="rpc"&&c.rpc==="register_daily_barcode_scan_v2").length,0);
+  assert.equal(await page.evaluate(()=>localStorage.getItem("__fixture_remote")),before);
+  await assertNoGuestWrites(page);
+ }finally{await context.close();}
+});
