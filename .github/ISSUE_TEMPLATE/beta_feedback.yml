@@ -1,0 +1,21 @@
+name: Scanborn beta feedback
+description: Report a gameplay bug or suggestion (public, no personal data)
+title: "[Beta]: "
+body:
+  - type: markdown
+    attributes:
+      value: This is a public issue. Do not post account details, personal information, save files, real barcodes or screenshots containing private information.
+  - type: textarea
+    id: report
+    attributes:
+      label: Feedback
+      description: Paste the optional report from the Scanborn feedback page, or describe the problem and steps to reproduce it here.
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Before posting
+      options:
+        - label: I checked that the report contains no private information, account details, save data or real barcodes.
+          required: true

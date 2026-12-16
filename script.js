@@ -633,11 +633,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(guide.hidden)return;
     const help=document.getElementById("newSeekerHelp");
     const next=document.getElementById("newSeekerNext");
-    help.textContent=!hasMonster?"Step 1: Scan any barcode or use your starter barcode to discover a Scanborn.":
-      "Your Scanborn is ready. Open Monsters to inspect it, then try your first battle.";
+    help.textContent=!hasMonster?"Step 1: Use your starter barcode or scan an everyday product to discover a Scanborn.":
+      "Your Scanborn is ready. Open Monsters to meet it, then try the Standard Arena and earn EXP.";
     next.textContent=hasMonster?"View my Scanborn":"Start scanning";
     next.onclick=()=>window.showSection(hasMonster?"collectionSection":"scannerSection");
-    document.getElementById("newSeekerScan").textContent=(hasMonster?"✓ ":"○ ")+"Discover a Scanborn by scanning a barcode.";
+    document.getElementById("newSeekerScan").textContent=(hasMonster?"✓ ":"○ ")+"Discover a Scanborn using the starter or a retail barcode.";
     document.getElementById("newSeekerCollection").textContent=(hasMonster?"Next: ":"○ ")+"Open Monsters to see your collection.";
     document.getElementById("newSeekerBattle").textContent="○ Win your first battle to earn EXP.";
     document.getElementById("newSeekerTrain").textContent="○ Use EXP items from a monster profile when you find them.";
