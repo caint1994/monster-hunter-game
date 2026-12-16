@@ -1,0 +1,169 @@
+import test,{before,after} from "node:test";
+import assert from "node:assert/strict";
+import {createServer} from "node:http";
+import {readFile} from "node:fs/promises";
+import {createRequire} from "node:module";
+const require=createRequire(new URL("./gifting/package.json",import.meta.url));
+const {chromium:playwright}=require("playwright");
+const root=new URL("../",import.meta.url);
+let server,browser,origin;
+before(async()=>{
+  server=createServer(async(req,res)=>{
+    const path=new URL(req.url,"http://localhost").pathname.slice(1)||"index.html";
+    if(!/^(?:[a-zA-Z0-9_.-]+\.(?:html|js|mjs|css)|(?:artwork|assets)\/[a-zA-Z0-9_./-]+\.(?:webp|png))$/.test(path)||path.includes("..")){
+      res.writeHead(404);res.end();return;
+    }
+    try{
+      const file=await readFile(new URL(path,root));
+      const type=({html:"text/html",js:"text/javascript",mjs:"text/javascript",css:"text/css",webp:"image/webp",png:"image/png"})[path.split(".").at(-1)];
+      res.writeHead(200,{"Content-Type":type});res.end(file);
+    }catch{res.writeHead(404);res.end();}
+  });
+  await new Promise(r=>server.listen(0,"127.0.0.1",r));
+  origin="http://127.0.0.1:"+server.address().port;
+  const local=process.env.SCANBORN_CHROMIUM_EXECUTABLE;
+  if(local)browser=await playwright.launch({headless:true,executablePath:local,args:["--no-sandbox"]});
+  else{
+    const chromium=require("@sparticuz/chromium").default;
+    browser=await playwright.launch({headless:true,executablePath:await chromium.executablePath(),args:chromium.args});
+  }
+});
+after(async()=>{await browser?.close();await new Promise(r=>server?server.close(r):r());});
+async function fixture({count=3,highLevel=false}={}){
+  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:"reduce"});
+  await context.route("**/*",route=>route.request().url().startsWith(origin+"/")?route.continue():route.abort());
+  await context.addInitScript(({count,highLevel})=>{
+    if(sessionStorage.getItem("__qol_init"))return;
+    sessionStorage.setItem("__qol_init","1");
+    const owned=Array.from({length:count},(_,i)=>{
+      const body="98"+String(i).padStart(10,"0");
+      const check=(10-[...body].reduce((s,d,j)=>s+Number(d)*(j%2?3:1),0)%10)%10;
+      return {barcode:body+check,familyId:i%2?"water":"fire",nickname:"Fixture-"+i,level:highLevel&&i===0?99:i+1,xp:highLevel&&i===0?1064:0,attack:26,defence:18,rarity:"Common"};
+    });
+    localStorage.setItem("monsterCollection",JSON.stringify(owned));
+    localStorage.setItem("monsterDiscoveryExpansion",JSON.stringify({claims:{},equipped:{},eggs:{},skins:{},profile:{name:"Test Seeker",favourite:""}}));
+    localStorage.setItem("scanbornBeginnerTipsHidden","yes");
+    localStorage.setItem("monsterInventory",JSON.stringify({xp_charged:20,xp_lesser:20}));
+    localStorage.setItem("scanbornBattleSquadPresets",JSON.stringify([[owned[0].barcode],[owned[1].barcode],[]]));
+  },{count,highLevel});
+  const page=await context.newPage();
+  const errors=[]; page.on("pageerror",e=>errors.push(e.message));
+  await page.goto(origin+"/?guest=1",{waitUntil:"domcontentloaded"});
+  await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
+  return {context,page,errors};
+}
+const openCollection=page=>page.evaluate(()=>window.showSection("collectionSection"));
+const openBattle=async page=>{await page.evaluate(()=>window.showSection("battleSection"));await page.locator("#arenaModeButton").click();};
+const saved=page=>page.evaluate(()=>({collection:localStorage.getItem("monsterCollection"),inventory:localStorage.getItem("monsterInventory")}));
+test("collection restores sort, filters, search and scroll after leaving and reloading; clearing filters works",async()=>{
+ const {context,page,errors}=await fixture({count:18});
+ try{
+  await openCollection(page);
+  await page.locator(".collection-foldout").first().locator("summary").click();
+  await page.locator("#collectionSort").selectOption("level");
+  await page.locator("#collectionRarityFilter").selectOption("Common");
+  await page.locator("#collectionSearch").fill("Fixture");
+  assert.equal(await page.locator("#collectionList .monster-card").count(),18);
+  await page.evaluate(()=>window.scrollTo(0,1400));const scroll=await page.evaluate(()=>window.scrollY);assert.ok(scroll>800);
+  await page.evaluate(()=>window.showSection("homeSection"));await openCollection(page);
+  assert.ok(Math.abs(await page.evaluate(()=>window.scrollY)-scroll)<40);
+  await page.reload({waitUntil:"domcontentloaded"});await page.locator("#homeHunterIdentity").waitFor({state:"visible"});await openCollection(page);
+  assert.equal(await page.locator("#collectionSort").inputValue(),"level");
+  assert.equal(await page.locator("#collectionRarityFilter").inputValue(),"Common");
+  assert.equal(await page.locator("#collectionSearch").inputValue(),"Fixture");
+  assert.equal(await page.locator("#collectionFilterFoldout").evaluate(el=>el.open),true);
+  assert.ok(Math.abs(await page.evaluate(()=>window.scrollY)-scroll)<40);
+  await page.locator("#collectionClearFilters").click();
+  assert.equal(await page.locator("#collectionSearch").inputValue(),"");
+  assert.equal(await page.locator("#collectionRarityFilter").inputValue(),"all");
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+test("pinned monsters are protected from extraction; unpin requires confirmation in Sanctuary",async()=>{
+ const {context,page,errors}=await fixture();
+ try{
+  await openCollection(page);const card=page.locator("#collectionList .monster-card").first();
+  await card.locator(".monster-pin-button").click();
+  await card.getByRole("button",{name:"Move to Sanctuary"}).click();
+  await page.locator("#reserveMonstersButton").click();
+  await page.locator("#collectionList .monster-card").first().getByRole("button",{name:"View details"}).click();
+  const profile=page.locator("#collectionProfile");assert.match(await profile.textContent(),/Pinned Scanborn are protected/);
+  assert.equal(await profile.getByRole("button",{name:"EXTRACT ESSENCE"}).count(),0);
+  const before=await saved(page);
+  page.once("dialog",d=>d.dismiss());await profile.getByRole("button",{name:/Unpin \(remove pin protection\)/}).click();
+  assert.match(await profile.textContent(),/Pinned Scanborn are protected/);
+  page.once("dialog",d=>d.accept());await profile.getByRole("button",{name:/Unpin \(remove pin protection\)/}).click();
+  assert.equal(await profile.getByRole("button",{name:"EXTRACT ESSENCE"}).count(),1);
+  assert.deepEqual(await saved(page),before,"pin changes never consume or dismiss a monster");
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+test("six named squads migrate legacy slots, save and reload without changing collection",async()=>{
+ const {context,page,errors}=await fixture();
+ try{
+  await openBattle(page);const box=page.locator("#squadPresetActions");
+  const selector=box.getByLabel("Choose saved squad");assert.equal(await selector.locator("option").count(),6);
+  await box.getByRole("button",{name:"Load team"}).click();
+  assert.match(await page.locator("#squadSummary").textContent(),/1 \/ 3/);
+  await selector.selectOption("5");
+  await box.getByLabel("Saved team name").fill("Rift hunters");await box.getByRole("button",{name:"Rename",exact:true}).click();
+  await box.getByRole("button",{name:"Save current squad"}).click();
+  const before=await saved(page);
+  await page.reload({waitUntil:"domcontentloaded"});await page.locator("#homeHunterIdentity").waitFor({state:"visible"});await openBattle(page);
+  await box.getByLabel("Choose saved squad").selectOption("5");
+  assert.equal(await box.getByLabel("Saved team name").inputValue(),"Rift hunters");
+  await box.getByRole("button",{name:"Load team"}).click();assert.match(await page.locator("#squadSummary").textContent(),/1 \/ 3/);
+  assert.deepEqual(await saved(page),before);
+  for(const button of await box.locator("button").all()){const b=await button.boundingBox();assert.ok(b.height>=44);assert.ok(b.x>=0&&b.x+b.width<=392);}
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+test("EXP quantity shortcuts preview exact progress, keep unused items at maximum level, and require explicit use",async()=>{
+ const {context,page,errors}=await fixture({highLevel:true});
+ try{
+  await openCollection(page);
+  await page.locator("#collectionList .monster-card").filter({hasText:"Fixture-0"}).getByRole("button",{name:"View details"}).click();
+  await page.locator("#collectionProfile").getByRole("button",{name:/CHARGED ESSENCE \(/}).click();
+  const picker=page.locator("#trainingTarget");
+  await picker.waitFor({state:"visible"});
+  const before=await saved(page);
+  await picker.getByRole("button",{name:"10",exact:true}).click();
+  assert.match(await picker.textContent(),/Level 99 → 100/);
+  assert.match(await picker.textContent(),/unused item\(s\) kept/);
+  assert.deepEqual(await saved(page),before,"preview never spends");
+  await picker.getByRole("button",{name:"Max useful"}).click();
+  assert.equal(await picker.locator('input[type="number"]').inputValue(),"1");
+  assert.match(await picker.textContent(),/Level 100 · Max level/);
+  for(const button of await picker.locator(".xp-quantity-shortcuts button").all()){const b=await button.boundingBox();assert.ok(b.height>=44);assert.ok(b.x>=0&&b.x+b.width<=392);}
+  await picker.getByRole("button",{name:"Use selected items"}).click();
+  const after=await saved(page);assert.equal(JSON.parse(after.inventory).xp_charged,JSON.parse(before.inventory).xp_charged-1);
+  assert.equal(JSON.parse(after.collection).find(m=>m.nickname==="Fixture-0").level,100);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+test("bulk EXP rollback restores inventory if the monster save fails",async()=>{
+ const {context,page,errors}=await fixture({highLevel:true});
+ try{
+  await openCollection(page);
+  await page.locator("#collectionList .monster-card").filter({hasText:"Fixture-0"}).getByRole("button",{name:"View details"}).click();
+  await page.locator("#collectionProfile").getByRole("button",{name:/CHARGED ESSENCE \(/}).click();
+  const picker=page.locator("#trainingTarget");await picker.waitFor({state:"visible"});
+  await picker.getByRole("button",{name:"Max useful"}).click();
+  const before=await saved(page);
+  await page.evaluate(()=>{
+    const original=Storage.prototype.setItem;
+    let fail=true;
+    Storage.prototype.setItem=function(key,value){
+      if(fail&&key==="monsterCollection"){fail=false;throw Error("Synthetic collection write failure");}
+      return original.call(this,key,value);
+    };
+  });
+  await picker.getByRole("button",{name:"Use selected items"}).click();
+  assert.match(await picker.textContent(),/Your items were returned/);
+  const after=await saved(page);
+  const balances=text=>Object.fromEntries(Object.entries(JSON.parse(text)).filter(([,count])=>count!==0));
+  assert.deepEqual(balances(after.inventory),balances(before.inventory),"failed collection save must return spent EXP items");
+  assert.equal(after.collection,before.collection,"failed collection save must leave monster data unchanged");
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});

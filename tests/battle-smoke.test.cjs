@@ -1345,7 +1345,7 @@ test("XP Capsule keeps unused XP when a monster reaches level 100", async () => 
   app.browserWindow.showSection("inventorySection");
   await findText(app.el("inventoryList"),"Choose an Essence Crystal").click();
   const chooser = app.el("trainingTarget");
-  assert.ok(findText(chooser, "+2 XP for Keeper • Level 99 → 100 • 98 unused XP retained in crystals"));
+  assert.ok(findText(chooser, "+2 XP for Keeper • Level 99 → 100 • Level 100 · Max level • 98 unused XP retained in crystals"));
   await findText(chooser, "Use selected crystals").click();
   const trained = savedMonsters(app).find(m=>m.barcode===recipient.barcode);
   assert.equal(trained.level,100);

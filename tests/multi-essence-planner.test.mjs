@@ -47,6 +47,13 @@ test("confirmation uses established inventory-first and collection save rollback
 });
 
 test("level-100 preview distinguishes unusable surplus EXP from carried EXP",()=>{
-  assert.match(script,/monster\.level===99\?"EXP unused at Level 100":"EXP carried forward"/);
-  assert.match(script,/monster\.level===99\?" EXP unused at Level 100":" EXP toward next level"/);
+  const start=script.indexOf("function estimateEssenceUse("),end=script.indexOf("function recommendEssence(",start);
+  const scope=vm.createContext({rarityXP:{Common:100},getXPRequired:m=>100+(m.level-1)*10});
+  vm.runInContext(script.slice(start,end),scope);
+  const nearCap={level:98,xp:1050,rarity:"Common"};
+  const preview=scope.estimateEssenceUse(nearCap,1500);
+  assert.equal(preview.level,100);
+  assert.equal(preview.wasted,400);
+  assert.match(script,/estimate\.level===100\?"EXP unused at Level 100":"EXP carried forward"/);
+  assert.match(script,/projection\.level===100\?" EXP unused at Level 100":" EXP beyond current level"/);
 });
