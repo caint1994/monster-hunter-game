@@ -72,5 +72,21 @@ test("Seeker artwork is loaded on demand and rapid edits reuse the canvas", {tim
     await page.evaluate(()=>window.ScanbornSeekerAvatar.updateAvatar(window.testAvatars[0],{}));
     await page.waitForFunction(first=>window.testCanvas.toDataURL()===first,first);
     assert.equal(requests.length,6,"Returning to previous clothing uses already loaded artwork");
+    // The natural hair colour draws the original sheet directly. Populate a
+    // second recoloured wig to exercise eviction of all three layer caches.
+    await page.evaluate(choices=>window.ScanbornSeekerAvatar.renderAvatar(document.createElement("canvas"),{...choices,hairColor:3}),finalChoices);
+    const freed=await page.evaluate(()=>{
+      const desc=Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype,"width");
+      let released=0;
+      Object.defineProperty(HTMLCanvasElement.prototype,"width",{...desc,set(w){if(w===0&&this.width>0)released++;desc.set.call(this,w);}});
+      try{window.dispatchEvent(new Event("pagehide"));}finally{Object.defineProperty(HTMLCanvasElement.prototype,"width",desc);}
+      return released;
+    });
+    assert.ok(freed>=3,"Background cleanup releases older recoloured layers");
+    assert.equal(await page.evaluate(()=>window.testCanvas.toDataURL()),first,"Painted avatar stays unchanged");
+    await page.evaluate(choices=>window.ScanbornSeekerAvatar.updateAvatar(window.testAvatars[0],choices),finalChoices);
+    await page.waitForFunction(expected=>window.testCanvas.toDataURL()===expected,expected);
+    assert.equal(requests.length,6,"Evicted layers rebuild from already loaded original sheets");
+
   }finally{await context.close();}
 });

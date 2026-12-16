@@ -164,7 +164,9 @@ export function createClient(url,key,options){
   rpc(name,args){
    record('rpc',{rpc:name,args});
    const promise=(async()=>{
-    if(name==='get_scanner_energy'&&config.wildScan)return{data:{energy:localStorage.getItem('__fixture_scan_accepted')?9:10,capacity:10},error:null};
+    if(name==='get_scanner_energy'&&(config.wildScan||config.scannerPanels))return{data:{energy:localStorage.getItem('__fixture_scan_accepted')?9:10,capacity:10},error:null};
+    if(name==='scanner_weekly_challenge'&&config.scannerPanels)return{data:{scans:2,target:5,energy:10,claimed:false},error:null};
+    if(name==='verified_battle_weekly_progress'&&config.scannerPanels)return{data:{standard_wins:1,rival_wins:0},error:null};
     if(name==='register_daily_barcode_scan_v2'&&config.wildScan){
      const day=new Date().toISOString().slice(0,10);
      if(args.p_barcode!==config.wildEncounter.barcode||!args.p_request_id||localStorage.getItem('__fixture_scan_accepted'))return{data:{status:"already_scanned_today",day,replayed:false},error:null};
@@ -1048,6 +1050,52 @@ test("Seeker onboarding remains optional and the profile is available directly f
     await page.locator('#moreSection [data-section="profileSection"]').click();
     await page.locator('#profileSection').getByRole('button',{name:'Full-screen editor',exact:true}).waitFor();
     assert.equal(await page.locator('#profileSection').getByRole('textbox',{name:'Seeker name',exact:true}).inputValue(),'');
+    await assertNoGuestWrites(page);
+  }finally{await context.close();}
+});
+
+test("scanner panel polling only runs on the visible scanner and refreshes on foreground return",async()=>{
+  const {context,newPage}=await fixtureContext({scannerPanels:true});
+  await context.addInitScript(()=>{
+    const original=window.setInterval;
+    window.setInterval=function(callback,delay,...args){
+      if(callback.name==="refreshVisibleScannerPanels")window.__scannerPanelPoll=callback;
+      return original.call(this,callback,delay,...args);
+    };
+  });
+  try{
+    const page=await newPage();await page.goto(origin+"/",{waitUntil:"domcontentloaded"});await waitForAccountGame(page);
+    await page.waitForFunction(()=>typeof window.__scannerPanelPoll==="function"&&document.querySelector("#homeSection").style.display==="block");
+    const rpcNames=["get_scanner_energy","scanner_weekly_challenge","verified_battle_weekly_progress"];
+    const counts=async()=>{const rows=await calls(page);return rpcNames.map(rpc=>rows.filter(c=>c.name==="rpc"&&c.rpc===rpc).length);};
+    const waitForCounts=expected=>page.waitForFunction(({rpcNames,expected})=>{
+      const rows=JSON.parse(localStorage.getItem("__fixture_calls")||"[]");
+      return rpcNames.every((rpc,i)=>rows.filter(c=>c.name==="rpc"&&c.rpc===rpc).length>=expected[i]);
+    },{rpcNames,expected});
+    assert.deepEqual(await counts(),[0,0,0]);
+    await page.evaluate(()=>window.__scannerPanelPoll());
+    assert.deepEqual(await counts(),[0,0,0]);
+    await page.evaluate(()=>showSection("scannerSection"));
+    await page.waitForFunction(()=>document.querySelector("#scannerEnergyStatus").textContent.includes("10/10"));
+    await waitForCounts([1,1,1]);
+    assert.deepEqual(await counts(),[1,1,1]);
+    await page.evaluate(()=>window.__scannerPanelPoll());
+    await waitForCounts([2,2,1]);
+    assert.deepEqual(await counts(),[2,2,1]);
+    await page.evaluate(()=>{
+      Object.defineProperty(document,"hidden",{configurable:true,value:true});
+      document.dispatchEvent(new Event("visibilitychange"));
+      window.__scannerPanelPoll();
+    });
+    assert.deepEqual(await counts(),[2,2,1]);
+    await page.evaluate(()=>{
+      delete document.hidden;
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await waitForCounts([3,3,2]);
+    assert.deepEqual(await counts(),[3,3,2]);
+    await page.evaluate(()=>{showSection("homeSection");window.__scannerPanelPoll();});
+    assert.deepEqual(await counts(),[3,3,2]);
     await assertNoGuestWrites(page);
   }finally{await context.close();}
 });
