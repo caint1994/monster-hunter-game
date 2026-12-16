@@ -127,7 +127,8 @@ function createAvatar(choices,fallback){
   }).catch(()=>{wrapper.setAttribute("aria-label","Classic Seeker character (detailed artwork unavailable)");});
   return wrapper;
 }
-function mountEditor(container,choices,onChange){
+let editorSerial=0;
+function mountEditor(container,choices,onChange,{grouped=false}={}){
   let state=normalize(choices);
   const fields=[
     ["sex","Character base",["Masculine","Feminine"]],
@@ -139,6 +140,27 @@ function mountEditor(container,choices,onChange){
     ["gloves","Gloves",accessoryValues.gloves]
   ];
   const controls={};
+  let panels=null;
+  if(grouped){
+    const names=["Appearance","Clothing","Accessories"], serial=++editorSerial;
+    const tabs=document.createElement("div");
+    tabs.className="seeker-editor-tabs";tabs.setAttribute("role","tablist");tabs.setAttribute("aria-label","Seeker customisation category");
+    container.className+=" seeker-grouped-controls";
+    const buttons=[];
+    panels=names.map((name,i)=>{
+      const panel=document.createElement("div"),tab=document.createElement("button");
+      panel.className="seeker-editor-panel";
+      panel.id="seeker-editor-"+serial+"-panel-"+i;panel.setAttribute("role","tabpanel");
+      tab.type="button";tab.textContent=name;tab.id="seeker-editor-"+serial+"-tab-"+i;
+      tab.setAttribute("role","tab");panel.setAttribute("aria-labelledby",tab.id);
+      tab.setAttribute("aria-controls",panel.id);
+      tab.onclick=()=>activate(i);buttons.push(tab);tabs.append(tab);
+      return panel;
+    });
+    function activate(i){panels.forEach((panel,j)=>{panel.hidden=i!==j;buttons[j].setAttribute("aria-selected",String(i===j));buttons[j].tabIndex=i===j?0:-1;});}
+    buttons.forEach((button,i)=>{button.onkeydown=event=>{if(event.key==="ArrowLeft"||event.key==="ArrowRight"||event.key==="Home"||event.key==="End"){event.preventDefault();const j=event.key==="Home"?0:event.key==="End"?2:(i+(event.key==="ArrowRight"?1:2))%3;activate(j);buttons[j].focus();}};});
+    container.append(tabs,...panels);activate(0);
+  }
   function fill(key,items){
     const c=controls[key];c.replaceChildren();
     items.forEach((name,i)=>{const o=document.createElement("option");
@@ -147,11 +169,11 @@ function mountEditor(container,choices,onChange){
   }
   function sync(){for(const [key,,items] of fields)fill(key,typeof items==="function"?items():items);}
   function changed(){state=normalize(state);onChange({...state});}
-  for(const [key,labelText] of fields){
+  for(const [index,[key,labelText]] of fields.entries()){
     const label=document.createElement("label");label.textContent=labelText;
     const choice=document.createElement("select");controls[key]=choice;
     choice.onchange=()=>{state[key]=accessoryValues[key]?choice.value:Number(choice.value);if(key==="sex")fill("hair",hairNames[state.sex]);changed();};
-    label.append(choice);container.append(label);
+    label.append(choice);(panels?panels[index<5?0:index<8?1:2]:container).append(label);
   }
   const actions=document.createElement("div");actions.className="seeker-layered-actions";
   const random=document.createElement("button");random.type="button";random.textContent="Randomise";

@@ -2576,7 +2576,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const mode=document.createElement("button");mode.type="button";mode.className="seeker-avatar-mode";
       const detailedControls=document.createElement("div");detailedControls.className="seeker-appearance-controls seeker-layered-controls";
       editor.append(detailedControls);creator.insertBefore(mode,editor);
-      avatarApi.mountEditor(detailedControls,layeredState,(next)=>{layeredState=next;refreshAvatar();});
+      avatarApi.mountEditor(detailedControls,layeredState,(next)=>{layeredState=next;refreshAvatar();},{grouped:true});
       const syncMode=()=>{
         mode.textContent=useLayered?"Switch to classic avatar":"Use detailed anime avatar";
         controls.hidden=useLayered;wardrobe.hidden=useLayered;detailedControls.hidden=!useLayered;
