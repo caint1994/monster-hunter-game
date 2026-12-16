@@ -2679,3 +2679,22 @@ html:has(.seeker-focus-dialog[open]) {overflow:hidden;overscroll-behavior:none;}
 .home-objective-row>button{min-height:44px;font-size:.85rem}
 #homeObjectiveSummary{font-size:.82rem;font-weight:400;display:inline-block}
 @media(max-width:350px){.inventory-tools{grid-template-columns:1fr}.home-objective-row>strong{font-size:.9rem}}
+
+/* Battle result, mission and Adventure navigation on small screens. */
+.battle-result-overview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0;text-align:left}
+.battle-result-overview>p{grid-column:1/-1;margin:0;text-align:center}
+.battle-result-metric{display:grid;gap:5px;padding:10px;border:1px solid rgba(148,163,184,.45);border-radius:10px;min-width:0}
+.battle-result-metric small{font-size:.75rem}
+.battle-result-metric strong{font-size:1.1rem;overflow-wrap:anywhere}
+#battleResultContext{font-size:.9rem;margin:8px 0}
+#battleRewardSummary[hidden]{display:none!important}
+#battleRewardSummary summary{cursor:pointer;min-height:44px;display:list-item;padding:10px 0;box-sizing:border-box;font-weight:700}
+#battleRewardSummary[open] summary{margin-bottom:8px}
+.mission-claim-actions{display:grid;gap:8px}
+.mission-claim-actions>button{min-height:44px;white-space:normal}
+.mission-claim-actions>button[hidden]{display:none!important}
+.adventure-resume{width:100%;min-height:44px;margin-bottom:10px}
+.adventure-quick-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0 16px}
+.adventure-quick-nav[hidden],.adventure-resume[hidden]{display:none!important}
+.adventure-quick-nav button{min-height:44px;font-size:.85rem;padding:8px 4px;white-space:normal}
+.adventure-quick-nav button[aria-current="page"]{outline:2px solid #22c55e;outline-offset:1px}

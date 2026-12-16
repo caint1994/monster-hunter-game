@@ -308,10 +308,11 @@ test("Rival XP remains variable with a 20 percent per-opponent bonus and three o
 test("the result identity observes newly saved Rival title progress and duplicate finish calls pay once", () => {
   for (const n of [350, 400]) {
     const h = rewardsHarness({cleared: n - 1}), seen = [];
+    let seekerXP=0;
     Object.assign(h.c, {
       window: {}, regions: [], battleFinished: false, pendingClubCode: null,
       currentBattle: {rivalNumber: n, rivalLadder: true, rivalSquad: [{}, {}, {}], regionIndex: null, player: {name: "Winner"}, enemy: {name: "Opponent"}},
-      playCreatureState() {}, playGameSound() {}, gameVibrate() {}, missionEvent() {}, awardMastery: () => "",
+      playCreatureState() {}, playGameSound() {}, gameVibrate() {}, hunterPoints:()=>seekerXP, missionEvent(key,award){seekerXP+=award;return true;}, awardMastery: () => "",
       createArtwork: () => h.node("art"), celebrationArt: () => h.node("celebration"),
       renderHunterIdentity: () => seen.push(h.c.rivalCleared())
     });
