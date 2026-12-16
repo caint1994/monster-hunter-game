@@ -1,0 +1,107 @@
+import test,{before,after} from "node:test";
+import assert from "node:assert/strict";
+import {createServer} from "node:http";
+import {readFile} from "node:fs/promises";
+import {createRequire} from "node:module";
+const require=createRequire(new URL("./gifting/package.json",import.meta.url));
+const {chromium:playwright}=require("playwright");
+const root=new URL("../",import.meta.url);
+let server,browser,origin;
+before(async()=>{
+  server=createServer(async(req,res)=>{
+    const path=new URL(req.url,"http://localhost").pathname.slice(1)||"index.html";
+    if(!/^(?:[a-zA-Z0-9_.-]+\.(?:html|js|mjs|css)|(?:artwork|assets)\/[a-zA-Z0-9_./-]+\.(?:webp|png))$/.test(path)||path.includes("..")){
+      res.writeHead(404);res.end();return;
+    }
+    try{
+      const file=await readFile(new URL(path,root));
+      const type=({html:"text/html",js:"text/javascript",mjs:"text/javascript",css:"text/css",webp:"image/webp",png:"image/png"})[path.split(".").at(-1)];
+      res.writeHead(200,{"Content-Type":type});res.end(file);
+    }catch{res.writeHead(404);res.end();}
+  });
+  await new Promise(r=>server.listen(0,"127.0.0.1",r));
+  origin="http://127.0.0.1:"+server.address().port;
+  const local=process.env.SCANBORN_CHROMIUM_EXECUTABLE;
+  if(local)browser=await playwright.launch({headless:true,executablePath:local,args:["--no-sandbox"]});
+  else{
+    const chromium=require("@sparticuz/chromium").default;
+    browser=await playwright.launch({headless:true,executablePath:await chromium.executablePath(),args:chromium.args});
+  }
+});
+after(async()=>{await browser?.close();await new Promise(r=>server?server.close(r):r());});
+const rigs=/\/(?:emberfang|blazetail|infernodrake|cindercub|lavabastion|volcanox|tideclaw|riptalon|abyssalord|voltrix|stormvex|thundermaw|mossback|briarhorn|elderbloom|terravex|cragclaw|tremormaw|frosthorn|glacierfang|frosttitan|gravolith|bouldrake|monolithorn|zephyris|gustrel|tempestalon|luminala|prismwing|solmystra)\.js(?:\?|$)/;
+async function fixture({failThumb=false}={}){
+  const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true});
+  await context.route("**/*",route=>route.request().url().startsWith(origin+"/")?route.continue():route.abort());
+  if(failThumb)await context.route("**/artwork/roster-thumbs/Tideclaw.webp*",r=>r.abort());
+  await context.addInitScript(()=>{
+    const owned=[
+      {barcode:"5901234123457",familyId:"fire",name:"Emberfang",level:9,xp:4,attack:26,defence:18,rarity:"Common"},
+      {barcode:"9900000000097",familyId:"fire",name:"Emberfang",level:10,xp:4,attack:26,defence:18,rarity:"Common"},
+      {barcode:"0036000291452",familyId:"water",name:"Tideclaw",level:8,xp:4,attack:26,defence:18,rarity:"Common"}
+    ];
+    localStorage.setItem("monsterCollection",JSON.stringify(owned));
+    localStorage.setItem("monsterBestiary",'["Emberfang","Tideclaw"]');
+    localStorage.setItem("monsterDiscoveryExpansion",JSON.stringify({claims:{},equipped:{},eggs:{},skins:{},profile:{name:"Test Seeker",favourite:""}}));
+    localStorage.setItem("scanbornBeginnerTipsHidden","yes");
+  });
+  const page=await context.newPage();
+  const requests=[],errors=[];
+  page.on("request",r=>requests.push(r.url()));
+  page.on("pageerror",e=>errors.push(e.message));
+  await page.goto(origin+"/?guest=1",{waitUntil:"domcontentloaded"});
+  await page.waitForFunction(()=>typeof window.showSection==="function"&&document.querySelector("#homeHunterIdentity canvas"));
+  return {context,page,requests,errors};
+}
+test("mobile collection, bestiary and squad use reusable Retina thumbnails; only active combat uses full art and rigs",{timeout:60000},async()=>{
+  const {context,page,requests,errors}=await fixture();
+  try{
+    assert.equal(requests.filter(x=>rigs.test(x)).length,0,"No per-monster scripts at home");
+    assert.deepEqual(requests.filter(x=>x.includes("/assets/seeker/")).map(x=>x.split("/").at(-1)).sort(),["faces.webp","pieces1.webp","wigs.webp"]);
+    await page.evaluate(()=>showSection("collectionSection"));
+    const art=page.locator('#collectionList img[alt="Emberfang"]').first();
+    await art.scrollIntoViewIfNeeded();
+    await page.waitForFunction(()=>[...document.querySelectorAll('#collectionList img[alt="Emberfang"]')].some(i=>i.complete&&i.naturalWidth===420));
+    assert.match(await art.getAttribute("src"),/roster-thumbs\/Emberfang\.webp/);
+    assert.equal(await art.getAttribute("loading"),"lazy");
+    await page.evaluate(()=>{window.initialArtwork=[...document.querySelectorAll('#collectionList img[alt="Emberfang"]')];});
+    await page.locator(".collection-foldout > summary").click();
+    await page.locator("#collectionSort").selectOption("level");
+    assert.equal(await page.evaluate(()=>[...document.querySelectorAll('#collectionList img[alt="Emberfang"]')].every(i=>window.initialArtwork.includes(i))),true);
+    assert.equal(await page.locator('#collectionList img[alt="Emberfang"]').count(),2,"Duplicate creatures have independent reusable nodes");
+    await page.evaluate(()=>showSection("bestiarySection"));
+    assert.match(await page.locator('#bestiaryList img[alt="Emberfang"]').getAttribute("src"),/roster-thumbs/);
+    await page.evaluate(()=>showSection("battleSection"));
+    await page.locator("#arenaModeButton").click();
+    assert.match(await page.locator('#battleMonsterSelect img[alt="Emberfang"]').first().getAttribute("src"),/roster-thumbs/);
+    assert.equal(requests.filter(x=>rigs.test(x)).length,0,"Browsing lists does not load individual rigs");
+    const card=page.locator(".battle-select-card").filter({has:page.locator('img[alt="Emberfang"]')}).first();
+    await card.getByRole("button",{name:"SELECT SCANBORN",exact:true}).click();
+    await page.waitForFunction(()=>[...document.scripts].some(s=>s.src.includes("/emberfang.js")));
+    assert.equal(await page.evaluate(()=>window.ScanbornArtwork.loadMotion("Emberfang")),true);
+    assert.equal(requests.filter(x=>x.includes("/emberfang.js")).length,1);
+    await page.locator("#startBattleButton").click();
+    const player=page.locator('#playerBattleMonster .battle-artwork img');
+    await player.waitFor({state:"attached"});
+    assert.match(await player.getAttribute("src"),/roster-v2\/Emberfang\.webp/);
+    assert.equal(await player.getAttribute("loading"),"eager");
+    assert.equal(await player.evaluate(img=>img.fetchPriority),"high");
+    await page.waitForFunction(()=>document.querySelector('#playerBattleMonster img')?.naturalWidth===1536);
+    const enemy=page.locator('#enemyBattleMonster .battle-artwork img');
+    assert.match(await enemy.getAttribute("src"),/roster-v2\//);
+    await page.waitForFunction(()=>document.querySelector('#playerBattleMonster .battle-artwork canvas'));
+    assert.equal(requests.filter(x=>x.includes("/emberfang.js")).length,1,"No second rig download on entry");
+    assert.ok(new Set(requests.filter(x=>rigs.test(x))).size<=2,"Only lead and actual opponent rigs requested");
+    assert.deepEqual(errors,[]);
+  }finally{await context.close();}
+});
+test("an unavailable thumbnail falls back to original portrait, not a blank card",{timeout:45000},async()=>{
+  const {context,page}=await fixture({failThumb:true});
+  try{
+    await page.evaluate(()=>showSection("collectionSection"));
+    const img=page.locator('#collectionList img[alt="Tideclaw"]').first();
+    await img.scrollIntoViewIfNeeded();
+    await page.waitForFunction(()=>[...document.querySelectorAll('#collectionList img[alt="Tideclaw"]')].some(i=>i.src.includes("/roster-v2/")&&i.complete&&i.naturalWidth>420));
+    assert.match(await img.getAttribute("src"),/roster-v2\/Tideclaw\.webp/);
+  }finally{await context.close();}
+});

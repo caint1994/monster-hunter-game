@@ -1,0 +1,57 @@
+// Scanborn artwork loading. Cosmetic only: never blocks scan rewards or combat.
+(() => {
+  "use strict";
+  const roster = window.ScanbornMonsterPortraits || {};
+  // These are exactly the individual renderers previously loaded by index.html.
+  // Use a fixed allowlist, not a player-supplied filename.
+  const rigs = Object.freeze({
+    Emberfang:"emberfang.js?v=1", Blazetail:"blazetail.js?v=1",
+    Infernodrake:"infernodrake.js?v=1", Cindercub:"cindercub.js?v=1",
+    Lavabastion:"lavabastion.js?v=1", Volcanox:"volcanox.js?v=1",
+    Tideclaw:"tideclaw.js?v=1", Riptalon:"riptalon.js?v=1", Abyssalord:"abyssalord.js?v=1",
+    Voltrix:"voltrix.js?v=1", Stormvex:"stormvex.js?v=1", Thundermaw:"thundermaw.js?v=1",
+    Mossback:"mossback.js?v=1", Briarhorn:"briarhorn.js?v=1", Elderbloom:"elderbloom.js?v=1",
+    Terravex:"terravex.js?v=1", Cragclaw:"cragclaw.js?v=1", Tremormaw:"tremormaw.js?v=1",
+    Frosthorn:"frosthorn.js?v=1", Glacierfang:"glacierfang.js?v=1", Frosttitan:"frosttitan.js?v=1",
+    Gravolith:"gravolith.js?v=1", Bouldrake:"bouldrake.js?v=1", Monolithorn:"monolithorn.js?v=1",
+    Zephyris:"zephyris.js?v=1", Gustrel:"gustrel.js?v=1", Tempestalon:"tempestalon.js?v=3",
+    Luminala:"luminala.js?v=1", Prismwing:"prismwing.js?v=1", Solmystra:"solmystra.js?v=1"
+  });
+  function portrait(name, full) {
+    if (!Object.hasOwn(roster, name)) return null;
+    const [width,height,thumbWidth,thumbHeight,sourceHash,thumbHash] = roster[name];
+    // Preserve the original art URLs used by the rig scripts. The thumbnail URL
+    // is content-versioned so a replacement cannot keep displaying old artwork.
+    const version = name==="Terravex" || name==="Zephyris" ? "?v=upright1"
+      : name==="Solmystra" ? "?v=weaver1" : name==="Tempestalon" ? "?v=swoop3" : "";
+    const original = "artwork/roster-v2/"+name+".webp"+version;
+    return {
+      src: full ? original : "artwork/roster-thumbs/"+name+".webp?v="+thumbHash.slice(0,12),
+      original, width:full?width:thumbWidth, height:full?height:thumbHeight,
+      originalWidth:width, originalHeight:height
+    };
+  }
+  const requests = new Map();
+  function loadMotion(name) {
+    if (!Object.hasOwn(rigs,name) || !document.head) return Promise.resolve(false);
+    if (requests.has(name)) return requests.get(name);
+    const script = document.createElement("script");
+    script.async = true;
+    // Core move and reaction scripts are resident; each rig wraps those APIs and
+    // mounts existing arena nodes immediately when its network request finishes.
+    script.src = rigs[name];
+    let resolve;
+    const job = new Promise(done => { resolve = done; });
+    requests.set(name, job);
+    script.onload = () => resolve(true);
+    script.onerror = () => {
+      requests.delete(name);
+      script.remove();
+      resolve(false);
+    };
+    try { document.head.append(script); }
+    catch { requests.delete(name); resolve(false); }
+    return job;
+  }
+  window.ScanbornArtwork = Object.freeze({portrait, loadMotion});
+})();
