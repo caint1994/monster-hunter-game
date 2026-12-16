@@ -2739,3 +2739,18 @@ html:has(.seeker-focus-dialog[open]) {overflow:hidden;overscroll-behavior:none;}
 .scanborn-high-contrast .game button:disabled{background:#263448;color:#e3ebf4;border-color:#9cb1c7;opacity:1}
 .scanborn-high-contrast .game a{color:#a4f3ff;text-decoration:underline}
 .scanborn-high-contrast .game :is(button,a,input,select,textarea,summary,section[tabindex="-1"]):focus-visible{outline:3px solid #fff48a;outline-offset:3px}
+
+/* BornDex comparisons and explicit in-squad ordering. */
+.monster-duplicate-comparison .comparison-note{font-size:.82rem;line-height:1.5}
+.monster-duplicate-comparison table :is(td,th){overflow-wrap:anywhere}
+.monster-duplicate-comparison table button{width:100%;min-height:44px;white-space:normal;font-size:12px;line-height:1.4;padding:5px}
+.squad-order-panel{text-align:left;margin:12px 0;padding:10px}
+.squad-order-panel summary{min-height:44px;display:list-item;align-content:center;font-weight:700;cursor:pointer;overflow-wrap:anywhere}
+.squad-order-sort,.squad-order-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.squad-order-row{border-top:1px solid #52687f;margin-top:8px;padding-top:8px;min-width:0}
+.squad-order-row strong{grid-column:1/-1;overflow-wrap:anywhere}
+.squad-order-panel button{min-height:44px;min-width:0;white-space:normal;font-size:13px;padding:6px;margin:0}
+.training-roster{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.training-roster button{white-space:normal;overflow-wrap:anywhere;min-height:44px;margin:0}
+#trainingCentreContent label{display:grid;gap:6px;text-align:left}
+#trainingCentreContent input[type=search]{width:100%;min-width:0;min-height:44px;font-size:16px}

@@ -51,8 +51,8 @@ function harness(options={}){
     msg:()=>nodes.get("quickSquadStatus").textContent};
 }
 
-test("all five quick-team buttons exist",()=>{
-  for(const id of ["quickSquadStrongest","quickSquadBalanced","quickSquadPinned","quickSquadCounter","quickSquadClear"])
+test("all quick-team buttons exist",()=>{
+  for(const id of ["quickSquadStrongest","quickSquadBalanced","quickSquadPinned","quickSquadCounter","quickSquadClear","quickSquadFill"])
     assert.match(html,new RegExp('id="'+id+'"'));
 });
 test("strongest picks top stats, no save mutations",()=>{
@@ -185,4 +185,26 @@ test("strongest calculates each eligible creature once, with unchanged tie-break
   assert.equal(calls,3);
   assert.deepEqual(Array.from(h.squad()),["a","z","b"]);
   assert.equal(JSON.stringify(h.monsters),before);
+});
+
+test("fill preserves manual lead and existing order, excludes reserved, expedition, and additional Mythical members",()=>{
+  const h=harness({monsters:[
+    {barcode:"a",name:"A",level:40,rarity:"Mythical",type:"fire",role:"attacker",power:80},
+    {barcode:"b",name:"B",level:40,rarity:"Common",type:"water",role:"tank",power:70},
+    {barcode:"c",name:"C",level:50,rarity:"Mythical",type:"electric",role:"support",power:120},
+    {barcode:"d",name:"D",level:50,rarity:"Epic",type:"earth",role:"disruptor",power:100,reserved:true},
+    {barcode:"e",name:"E",level:50,rarity:"Epic",type:"earth",role:"disruptor",power:100,expedition:true},
+    {barcode:"f",name:"F",level:38,rarity:"Rare",type:"earth",role:"disruptor",power:60}
+  ]});
+  const before=JSON.stringify(h.monsters);
+  h.run("selectedSquad=[activeMonsters()[1],activeMonsters()[0]];quickBuildSquad('fill')");
+  assert.deepEqual(Array.from(h.squad()),["b","a","f"]);
+  assert.match(h.msg(),/Filled 1 open slot/);
+  h.run("quickBuildSquad('fill')");assert.deepEqual(Array.from(h.squad()),["b","a","f"]);
+  assert.equal(JSON.stringify(h.monsters),before);
+});
+test("story trials do not advertise the unrelated next Standard Arena counter squad",()=>{
+ const h=harness();h.run("var selectedStoryTrial=0");
+ assert.equal(h.run("nextCounterStage()"),null);
+ h.run("quickBuildSquad('counter')");assert.deepEqual(Array.from(h.squad()),[]);
 });
