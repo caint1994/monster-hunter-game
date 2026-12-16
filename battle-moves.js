@@ -416,7 +416,8 @@
       const canvas=document.createElement('canvas'),g=canvas.getContext('2d');
       if(!g)return;
       const actor=source!==target && origin.querySelector?.('img')?.alt;
-      const custom=actor==="Steelarchon" ? window.scanbornMoves?.steelarchon :
+      const custom=actor==="Scorpionyx" ? window.scanbornMoves?.scorpionyx :
+                   actor==="Steelarchon" ? window.scanbornMoves?.steelarchon :
                    actor==="Gearmantis" ? window.scanbornMoves?.gearmantis :
                    actor==="Ferravex" ? window.scanbornMoves?.ferravex :
                    actor==="Solmystra" ? window.scanbornMoves?.solmystra :
