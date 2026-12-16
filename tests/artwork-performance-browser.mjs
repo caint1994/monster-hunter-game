@@ -61,6 +61,13 @@ test("mobile collection, bestiary and squad use reusable Retina thumbnails; only
     assert.equal(requests.filter(x=>rigs.test(x)).length,0,"No per-monster scripts at home");
     assert.deepEqual(requests.filter(x=>x.includes("/assets/seeker/")).map(x=>x.split("/").at(-1)).sort(),["faces.webp","pieces1.webp","wigs.webp"]);
     await page.evaluate(()=>showSection("collectionSection"));
+    const panels=page.locator("#collectionList .collection-card-extras");
+    assert.equal(await panels.count(),3);
+    assert.equal(await page.locator("#collectionList .collection-card-extras .prestige-stat-grid").count(),0);
+    await panels.first().locator("summary").click();
+    await panels.first().locator(".prestige-stat-grid").waitFor({state:"visible"});
+    assert.equal(await page.locator("#collectionList .collection-card-extras .prestige-stat-grid").count(),1);
+    await panels.first().locator("summary").click();
     const art=page.locator('#collectionList img[alt="Emberfang"]').first();
     await art.scrollIntoViewIfNeeded();
     await page.waitForFunction(()=>[...document.querySelectorAll('#collectionList img[alt="Emberfang"]')].some(i=>i.complete&&i.naturalWidth===420));
@@ -74,6 +81,7 @@ test("mobile collection, bestiary and squad use reusable Retina thumbnails; only
     await page.evaluate(()=>showSection("bestiarySection"));
     assert.match(await page.locator('#bestiaryList img[alt="Emberfang"]').getAttribute("src"),/roster-thumbs/);
     await page.evaluate(()=>showSection("battleSection"));
+    assert.equal(await page.locator("#battleMonsterSelect .battle-select-card").count(),0);
     await page.locator("#arenaModeButton").click();
     assert.match(await page.locator('#battleMonsterSelect img[alt="Emberfang"]').first().getAttribute("src"),/roster-thumbs/);
     assert.equal(requests.filter(x=>rigs.test(x)).length,0,"Browsing lists does not load individual rigs");
