@@ -165,8 +165,10 @@ export function createClient(url,key,options){
    record('rpc',{rpc:name,args});
    const promise=(async()=>{
     if(name==='get_scanner_energy'&&config.wildScan)return{data:{energy:localStorage.getItem('__fixture_scan_accepted')?9:10,capacity:10},error:null};
-    if(name==='register_daily_barcode_scan'&&config.wildScan){
-     if(args.p_barcode!==config.wildEncounter.barcode||!args.p_request_id||localStorage.getItem('__fixture_scan_accepted'))return{data:false,error:null};
+    if(name==='register_daily_barcode_scan_v2'&&config.wildScan){
+     const day=new Date().toISOString().slice(0,10);
+     if(args.p_barcode!==config.wildEncounter.barcode||!args.p_request_id||localStorage.getItem('__fixture_scan_accepted'))return{data:{status:"already_scanned_today",day,replayed:false},error:null};
+     if(args.p_local_claimed)return{data:{status:"already_claimed",day,replayed:false},error:null};
      const row=JSON.parse(localStorage.getItem('__fixture_remote'));
      const expansion=JSON.parse(row.payload.data.monsterDiscoveryExpansion||'{}');
      expansion.pendingWildBarcode=args.p_barcode;
@@ -174,7 +176,7 @@ export function createClient(url,key,options){
      row.revision++;
      localStorage.setItem('__fixture_remote',JSON.stringify(row));
      localStorage.setItem('__fixture_scan_accepted','1');
-     return{data:true,error:null};
+     return{data:{status:"accepted",day,replayed:false},error:null};
     }
     if(name==='write_player_save'){
      const previous=JSON.parse(localStorage.getItem('__fixture_remote')||'null');
@@ -703,7 +705,7 @@ test('an accepted camera barcode opens the mandatory server encounter and starts
     await panel.getByText('Choose your squad before starting.',{exact:true}).waitFor();
     assert.equal(await page.locator('#scannerSection').isVisible(),false);
     assert.equal(await page.evaluate(()=>window.__fixtureCameraStopped),true);
-    const scans=(await calls(page)).filter(c=>c.name==='rpc'&&c.rpc==='register_daily_barcode_scan');
+    const scans=(await calls(page)).filter(c=>c.name==='rpc'&&c.rpc==='register_daily_barcode_scan_v2');
     assert.equal(scans.length,1);assert.equal(scans[0].args.p_barcode,encounter.barcode);
     await page.evaluate(()=>window.showSection('scannerSection'));
     assert.equal(await page.locator('#scannerSection').isVisible(),false);
@@ -719,7 +721,7 @@ test('an accepted camera barcode opens the mandatory server encounter and starts
     await page.close();
     const reopened=await newPage();await reopened.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(reopened);
     await reopened.locator('#secureWildBattlePanel').getByText('Turn 1',{exact:true}).waitFor();
-    assert.equal((await calls(reopened)).filter(c=>c.name==='rpc'&&c.rpc==='register_daily_barcode_scan').length,1);
+    assert.equal((await calls(reopened)).filter(c=>c.name==='rpc'&&c.rpc==='register_daily_barcode_scan_v2').length,1);
     assert.equal((await calls(reopened)).filter(c=>c.name==='invoke'&&c.operation==='start').length,1);
     await assertNoGuestWrites(reopened);
   } finally {await context.close();}

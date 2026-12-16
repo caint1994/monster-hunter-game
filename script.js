@@ -91,7 +91,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   if ((!testMode || developerTestRequested) && !guestMode && launchParams.get("account") === "1") {
     try {
       const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-      const {connectCloud, SAVE_KEYS, snapshot, sameSnapshot} = await import("./cloud-save.mjs?v=138.10.2-wild-client");
+      const {connectCloud, SAVE_KEYS, snapshot, sameSnapshot} = await import("./cloud-save.mjs?v=20261216-scan-results");
       const {readAccountSession, rememberAccount, forgetAccount} = await import("./account-session.mjs?v=137.8.37");
       const {accountStorage, seedAccount, replaceAccountSave} = await import("./account-storage.mjs?v=137.8.8");
       const {autosave, openAccountSave} = await import("./cloud-autosave.mjs?v=138.10.1");
@@ -216,7 +216,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       accountClubRequest = (action, value, name) => transport.hunterClub(userId, action, value, name);
       accountBossRequest = (action, move, attempt) => transport.clubBossHunt(userId, action, move, attempt);
       readBossBadge = () => transport.readClubBossBadge(userId);
-      registerAccountScan = (barcode, requestId) => transport.registerDailyScan(userId, barcode, requestId);
+      registerAccountScan = (barcode, requestId, locallyClaimed) => transport.registerDailyScanResult(userId, barcode, requestId, locallyClaimed);
       readScannerEnergy = () => transport.scannerEnergy(userId);
       scannerWeeklyChallenge = (claim) => transport.scannerWeeklyChallenge(userId, claim);
       verifiedBattleWeeklyProgress = () => transport.verifiedBattleWeeklyProgress(userId);
@@ -3937,10 +3937,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     const heading = document.createElement("h2");
     heading.textContent = "BARCODE ALREADY CLAIMED";
     const message = document.createElement("p");
-    message.textContent = "You already collected this barcode's reward. Scan a different product to discover something new.";
+    message.textContent = "You already collected this barcode's one-time reward. No energy was used.";
     monsterPanel.append(heading, message);
-    statusText.textContent = "This barcode has already been claimed.";
-    scannerFeedback("info","Reward already claimed","This barcode has already awarded its one-time reward.","Try a different barcode.");
+    statusText.textContent = "Reward already claimed — no energy used.";
+    scannerFeedback("info","Reward already claimed","This barcode has already awarded its one-time reward. No energy was used.","Try a different barcode.");
   }
 
   // Artwork reset (December 2026): presentation only. All existing monster
@@ -7450,13 +7450,30 @@ function selectBattleMode(mode) {
   const dailyScanKey = "monsterHunterDailyScans";
   const pendingAccountScans = new Map();
 
-  function registerGuestScan(barcode) {
+  function registerGuestScan(barcode, locallyClaimed) {
     const today = new Date().toISOString().slice(0, 10);
     const previous = JSON.parse(gameStorage.getItem(dailyScanKey) ?? "null");
     const codes = previous?.day === today ? previous.codes : [];
-    if (codes.includes(barcode)) return false;
+    if (codes.includes(barcode)) return {status:"already_scanned_today",day:today};
+    if (locallyClaimed) return {status:"already_claimed",day:today};
     gameStorage.setItem(dailyScanKey, JSON.stringify({day: today, codes: [...codes, barcode]}));
-    return true;
+    return {status:"accepted",day:today};
+  }
+
+  function showScanRejection(barcode, status) {
+    showScannerResult(true);
+    barcodeNumber.textContent=barcode;
+    monsterPanel.replaceChildren();
+    if(status==="already_claimed"){showClaimedBarcode(barcode);return;}
+    if(status==="already_scanned_today"){
+      statusText.textContent="Already scanned today — no energy used.";
+      scannerFeedback("info","Already scanned today","You can scan this barcode again after the daily reset. No energy was used.","Try a different barcode.");
+    }else if(status==="insufficient_energy"){
+      statusText.textContent="Insufficient energy — no energy used.";
+      scannerFeedback("info","Insufficient energy","You need at least 1 Scanner Energy to scan this barcode.","Wait for energy to regenerate.");
+    }else{
+      throw Error("Unknown scan result");
+    }
   }
 
   async function processDailyScan(barcode) {
@@ -7518,23 +7535,25 @@ function selectBattleMode(mode) {
       }
       return;
     }
-    let allowed;
-    const acceptedDay=new Date().toISOString().slice(0,10);
+    let result;
+    const owned=collection.find(monster=>monster.barcode===barcode);
+    const today=new Date().toISOString().slice(0,10);
+    const locallyClaimed=(!owned&&barcodeClaimed(barcode)) ||
+      (owned?.level===100&&barcodeClaimed("DAILY-ESSENCE-"+today+"-"+barcode));
     try {
       if (registerAccountScan) {
         statusText.textContent = "Checking today’s scans…";
         const requestId = pendingAccountScans.get(barcode) ?? crypto.randomUUID();
         pendingAccountScans.set(barcode, requestId);
-        allowed = await registerAccountScan(barcode, requestId);
-        pendingAccountScans.delete(barcode);
-        if(secureWild&&secureWildMode==="enabled"){
+        result = await registerAccountScan(barcode, requestId, locallyClaimed);
+        if(result.status==="accepted"&&secureWild&&secureWildMode==="enabled"){
           await refreshSecureWild();
-          if(secureWildPending()){window.showSection("battleSection");void refreshScannerEnergy();return;}
+          if(secureWildPending()){pendingAccountScans.delete(barcode);window.showSection("battleSection");void refreshScannerEnergy();return;}
         }
       } else {
-        allowed = await (navigator.locks && !testMode
-          ? navigator.locks.request(dailyScanKey, () => registerGuestScan(barcode))
-          : registerGuestScan(barcode));
+        result = await (navigator.locks && !testMode
+          ? navigator.locks.request(dailyScanKey, () => registerGuestScan(barcode,locallyClaimed))
+          : registerGuestScan(barcode,locallyClaimed));
       }
     } catch {
       statusText.textContent = registerAccountScan
@@ -7542,15 +7561,15 @@ function selectBattleMode(mode) {
         : "Could not save today’s scans on this device. Check browser storage and try again.";
       return;
     }
-    if (!allowed) {
-      statusText.textContent = "No scan reward: barcode already used today or scanner energy empty.";
-      scannerFeedback("info","Scan unavailable","This barcode was already used today, or scanner energy is empty.","Try another barcode or wait for energy to regenerate.");
+    pendingAccountScans.delete(barcode);
+    if (result.status!=="accepted") {
+      showScanRejection(barcode,result.status);
       void refreshScannerEnergy();
       return;
     }
-    const repeat=barcodeClaimed(barcode);
-    discoverMonster(barcode,acceptedDay);
-    if(repeat&&awardSeekerXP(5))showSeekerScanXP(5);
+    // Only an eligible previously owned Scanborn gets repeat training EXP.
+    discoverMonster(barcode,result.day);
+    if(owned&&awardSeekerXP(5))showSeekerScanXP(5);
     void refreshScannerEnergy();
     void refreshWeeklyScannerChallenge();
   }
