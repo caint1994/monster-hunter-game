@@ -56,6 +56,8 @@ async function fixture({failThumb=false}={}){
 test("mobile collection, bestiary and squad use reusable Retina thumbnails; only active combat uses full art and rigs",{timeout:60000},async()=>{
   const {context,page,requests,errors}=await fixture();
   try{
+    assert.equal(await page.locator("#collectionList .monster-card").count(),0,"No BornDex cards are constructed on Home");
+    assert.equal(await page.locator("#collectionCount").textContent(),"3");
     assert.equal(requests.filter(x=>rigs.test(x)).length,0,"No per-monster scripts at home");
     assert.deepEqual(requests.filter(x=>x.includes("/assets/seeker/")).map(x=>x.split("/").at(-1)).sort(),["faces.webp","pieces1.webp","wigs.webp"]);
     await page.evaluate(()=>showSection("collectionSection"));
