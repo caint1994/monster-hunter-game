@@ -323,10 +323,12 @@ test("the result identity observes newly saved Rival title progress and duplicat
       section("function rivalVictoryCoins(", "function rivalStatus(") +
       section("function squadBattleShareRate(", "function recordSquadBattleXP(") +
       section("function battleEXPReason(", "function battleCoinReward(") +
+      section("function battleConditionDetail(", "function updateBattleHealth(") +
       section("function battleCoinReward(", "// Separate the two combat actions"), h.c);
     h.c.finishBattle(true, "Won.");
     assert.deepEqual(seen, [n]);
     assert.equal(h.node("storyBattleVictory").hidden, true, "A Rival battle has no regional story portrait");
+    assert.equal(h.node("battleConditionGuide").hidden, true,"Finished battles hide active conditions");
     assert.equal(h.c.rivalCleared(), n); assert.equal(h.c.hunterCoins, 80);
     assert.match(h.c.battleResultMessage.textContent, /Milestone reward unlocked/);
     assert.equal(h.c.squadBattleShareRate(h.c.currentBattle), .5);

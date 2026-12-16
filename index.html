@@ -10,7 +10,7 @@
   <meta property="og:description" content="Scan everyday barcodes, discover creatures and battle in your browser.">
   <meta property="og:image" content="https://caint1994.github.io/monster-hunter-game/assets/beta/cover.jpg">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="style.css?v=20261216-daily-play">
+  <link rel="stylesheet" href="style.css?v=20261216-combat-qol">
   <style>
 #inventorySupplyFilters[hidden]{display:none!important}#inventorySupplyFilters button{min-height:44px;flex:1 1 auto}#inventorySupplyFilters button[aria-pressed="true"]{outline:2px solid #22c55e;outline-offset:1px}
 
@@ -764,6 +764,10 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
         </div>
         <p id="nextBattleOpponent">Select a battle mode to review your next challenge.</p>
         <p id="nextBattleDifficulty">Difficulty estimate appears when you select a squad.</p>
+        <details id="nextBattleMatchups" class="battle-matchup-details" hidden>
+          <summary>Upcoming opponents &amp; counters</summary>
+          <div id="nextBattleMatchupList"></div>
+        </details>
         <section id="nextBattleAssessment" aria-label="Team assessment" aria-live="polite">
           <strong id="nextBattleReadiness">Select your squad to see its readiness.</strong>
           <p id="nextBattleStrengths"></p>
@@ -896,6 +900,11 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
       <p id="surgeDescription"></p>
       <p>Land a hit +10 · Type advantage +5 · Take damage +8 · Guard a hit +12 extra · Knockout +15</p>
     </details>
+    <section id="battleConditionGuide" class="battle-condition-guide inventory-card" aria-labelledby="battleConditionHeading" hidden>
+      <h4 id="battleConditionHeading">Active conditions</h4>
+      <p id="playerConditionDetail" hidden></p>
+      <p id="enemyConditionDetail" hidden></p>
+    </section>
     <p id="fieldStatus" role="status" hidden></p>
     <details id="fieldMenu">
       <summary>FIELD · Weather &amp; traps</summary>
@@ -1008,7 +1017,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="artwork-portraits.js?v=20261216-retina1-gears1"></script>
 <script src="artwork-loading.js?v=20261216-retina1-virofang1"></script>
 <script src="seeker-avatar.js?v=20261216-seeker-v4-memory"></script>
-<script src="script.js?v=20261216-daily-play"></script>
+<script src="script.js?v=20261216-combat-qol"></script>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
 <p>Two free Arena modes, each with its own ranking. Keep this lobby open while searching or battling.</p>

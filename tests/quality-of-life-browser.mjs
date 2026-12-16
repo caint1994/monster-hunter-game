@@ -906,3 +906,77 @@ test("daily play distinguishes UTC barcode reset and local mission reset and ref
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
+
+test("exact opponent preview and kit comparison match battle, and next battle restores the same squad without starting",async()=>{
+ const {context,page,errors}=await fixture({count:3,highLevel:true,width:390});
+ try{
+  await openBattle(page);
+  const cards=page.locator("#battleMonsterSelect .battle-select-card");
+  await cards.filter({hasText:"Level 99"}).getByRole("button",{name:"SELECT SCANBORN",exact:true}).click();
+  await cards.filter({hasText:"Level 2"}).getByRole("button",{name:"SELECT SCANBORN",exact:true}).click();
+  const order=page.locator("#squadOrderList .squad-order-row strong"),beforeOrder=await order.allTextContents();
+  assert.equal(beforeOrder.length,2);
+  await page.locator("#nextBattleMatchups summary").click();
+  const opponent=await page.locator("#nextBattleMatchupList article strong").first().innerText();
+  const name=opponent.match(/Opening opponent: (.+?) · Lv /)[1];
+  assert.match(await page.locator("#nextBattleMatchupList").innerText(),/Equipped attack counters/);
+  await page.locator("#squadComparison summary").first().click();
+  await page.locator(".squad-kit-details summary").first().click();
+  assert.match(await page.locator(".squad-kit-details").first().innerText(),/No held item.*Signal.*% hit/s);
+  const prefs=await page.evaluate(()=>localStorage.getItem("scanbornBattleSquadPresets"));
+  await page.locator("#startBattleButton").click();
+  await page.locator("#battleArena").waitFor({state:"visible"});
+  assert.ok((await page.locator("#enemyBattleMonster").innerText()).includes(name));
+  const result=page.locator("#battleResult");
+  for(let i=0;i<6&&!await result.isVisible();i++){await page.locator("#attackButton").click();await page.waitForTimeout(1100);}
+  await result.waitFor({state:"visible"});
+  assert.match(await page.locator("#battleResultTitle").innerText(),/VICTORY/);
+  const rewardState=await missionBalances(page),save=await saved(page);
+  await page.locator("#battleNextStepsActions").getByRole("button",{name:"Prepare next with same squad"}).click();
+  assert.equal(await page.locator("#battleArena").isVisible(),false);
+  assert.equal(await page.locator("#battleSquadPicker").isVisible(),true);
+  assert.deepEqual(await order.allTextContents(),beforeOrder);
+  assert.match(await page.locator("#nextBattleOpponent").innerText(),/Standard Battle 2\/400/);
+  assert.deepEqual(await missionBalances(page),rewardState);assert.deepEqual(await saved(page),save);
+  assert.equal(await page.evaluate(()=>localStorage.getItem("scanbornBattleSquadPresets")),prefs);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test("story trial briefing shows the real story roster and reward rather than Standard ladder",async()=>{
+ const {context,page,errors}=await fixture({lifetimeWins:1,count:3});
+ try{
+  await page.locator("#homeStory").getByRole("button",{name:"Continue story"}).click();
+  await page.locator("#adventureStoryBody").getByRole("button",{name:"Challenge Riven's first challenge",exact:true}).first().click();
+  assert.match(await page.locator("#nextBattleOpponent").innerText(),/Story trial: Riven's first challenge.*Level 5/);
+  assert.match(await page.locator("#nextBattleMilestone").innerText(),/No Standard or Rival ladder milestone/);
+  assert.match(await page.locator("#nextBattleRewards").innerText(),/First successful completion unlocks/);
+  await page.locator("#nextBattleMatchups summary").click();
+  assert.match(await page.locator("#nextBattleMatchupList").innerText(),/Opening opponent:.*Lv 5/);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test("repeat training retains its chosen opponent level and squad on the preparation screen",async()=>{
+ const {context,page,errors}=await fixture({count:2,highLevel:true});
+ try{
+  await page.evaluate(()=>{
+    const key="monsterDiscoveryExpansion",data=JSON.parse(localStorage.getItem(key));data.standardCleared=400;localStorage.setItem(key,JSON.stringify(data));
+  });
+  await page.reload({waitUntil:"domcontentloaded"});await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
+  await openBattle(page);
+  await page.locator("#ladderReplayStage").selectOption("4");
+  await page.locator("#battleMonsterSelect .battle-select-card").filter({hasText:"Level 99"}).getByRole("button",{name:"SELECT SCANBORN",exact:true}).click();
+  await page.locator("#startBattleButton").click();
+  const result=page.locator("#battleResult");
+  for(let i=0;i<6&&!await result.isVisible();i++){await page.locator("#attackButton").click();await page.waitForTimeout(1100);}
+  await result.waitFor({state:"visible"});
+  assert.match(await page.locator("#battleResultTitle").innerText(),/VICTORY/);
+  await page.locator("#battleNextStepsActions").getByRole("button",{name:"Replay with same squad"}).click();
+  assert.equal(await page.locator("#ladderReplayStage").inputValue(),"4");
+  assert.match(await page.locator("#nextBattleOpponent").innerText(),/Replay \/ practice.*Opponent level 1/);
+  assert.equal(await page.locator("#squadOrderList .squad-order-row").count(),1);
+  assert.equal(await page.locator("#battleArena").isVisible(),false);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
