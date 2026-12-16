@@ -726,7 +726,7 @@ test('an accepted camera barcode opens the mandatory server encounter and starts
 
 
 
-test("Seeker V4 fits phone widths, renders real sprite assets and persists through account reopen", {timeout:60000}, async()=>{
+test("Seeker V4 is the only creator, fits phone widths and persists through account reopen", {timeout:60000}, async()=>{
   const appearance={skin:"#d99a70",hair:"#171923",eyes:"#3279a8",style:"side sweep",body:"athletic",outfitStyle:"trail vest",outfit:"#43865c",trousers:"#34435a",boots:"#694a36",accessory:"headband",accessoryColour:"teal"};
   const original={name:"Mobile Seeker",favourite:monster.barcode,appearance,cosmetic:"Rookie Hunter"};
   const {context,newPage}=await fixtureContext({seekerProfile:original});
@@ -760,10 +760,12 @@ test("Seeker V4 fits phone widths, renders real sprite assets and persists throu
   try{
     const page=await newPage();await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(page);
     await openProfile(page);
-    assert.equal(await page.locator('#profileSection .seeker-avatar-stage svg').count(),1);
-    assert.equal((await profile(page)).avatarV4,undefined,"Existing profiles are not silently migrated");
-    await page.getByRole('button',{name:'Use detailed anime avatar'}).click();
     const first=await rendered(page);
+    assert.equal(await page.locator('#profileSection .seeker-avatar-stage svg').count(),0);
+    assert.equal(await page.getByRole('button',{name:'Use detailed anime avatar'}).count(),0);
+    assert.equal(await page.getByRole('button',{name:'Switch to classic avatar'}).count(),0);
+    assert.equal(await page.getByText('UNLOCKABLE SEEKER OUTFITS',{exact:true}).count(),0);
+    assert.equal((await profile(page)).avatarV4,undefined,"Existing profiles are displayed in V4 without a silent save");
     await select(page,'Character base','Feminine');
     await select(page,'Hairstyle','High ponytail');
     await select(page,'Hair colour','Silver');
@@ -810,15 +812,41 @@ test("Seeker V4 fits phone widths, renders real sprite assets and persists throu
     assert.deepEqual((await profile(reopened)).avatarV4.choices,expected);
     assert.equal(await choice(reopened,'Character base').inputValue(),'1');
     await tab(reopened,'Clothing');assert.equal(await choice(reopened,'Jacket').inputValue(),'4');
-    await reopened.getByRole('button',{name:'Switch to classic avatar'}).click();
-    assert.equal(await reopened.locator('#profileSection .seeker-avatar-stage svg').count(),1);
-    await reopened.locator('#profileSection').getByRole('button',{name:'SAVE PROFILE',exact:true}).click();
-    const classic=await remoteProfile(reopened,false);
-    assert.deepEqual(classic.appearance,appearance);
-    assert.deepEqual(classic.avatarV4.choices,expected,"Switching back retains the detailed outfit");
-    await reopened.getByRole('button',{name:'Use detailed anime avatar'}).click();
-    await rendered(reopened);
-    assert.equal(await choice(reopened,'Character base').inputValue(),'1');
+    assert.equal(await reopened.getByRole('button',{name:'Switch to classic avatar'}).count(),0);
+    assert.equal(await reopened.locator('#profileSection .seeker-avatar-stage svg').count(),0);
+    assert.deepEqual((await profile(reopened)).appearance,appearance);
+    assert.deepEqual((await profile(reopened)).avatarV4.choices,expected);
     await assertNoGuestWrites(reopened);
+  }finally{await context.close();}
+});
+
+
+test("A previously disabled V4 profile reopens its existing V4 character without a classic choice", {timeout:45000}, async()=>{
+  const appearance={skin:"#d99a70",hair:"#171923",eyes:"#3279a8",style:"side sweep",body:"athletic",outfitStyle:"trail vest",outfit:"#43865c",trousers:"#34435a",boots:"#694a36",accessory:"headband",accessoryColour:"teal"};
+  const choices={sex:1,hair:4,hairColor:5,skinColor:3,eyeColor:2,jacket:3,trousers:5,boots:1,headgear:"goggles",neck:"scarf",wrist:"scanner",waist:"pouch",gloves:"fingerless"};
+  const original={name:"Existing Seeker",favourite:monster.barcode,appearance,cosmetic:"Rival Vanguard",avatarV4:{version:1,enabled:false,choices}};
+  const {context,newPage}=await fixtureContext({seekerProfile:original});
+  try{
+    const page=await newPage();await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(page);
+    await page.locator('#mainGameNav [data-section="homeSection"]').click();
+    await page.locator('#homeHunterIdentity .seeker-raster-avatar canvas').waitFor({timeout:15000});
+    await page.locator('#mainGameNav [data-section="moreSection"]').click();
+    const all=page.locator('#moreSection details.more-all-features');
+    if(await all.getAttribute('open')===null)await all.locator('summary').click();
+    await page.locator('#moreSection [data-section="profileSection"]').click();
+    const detail=page.locator('#profileSection .seeker-layered-controls');
+    await page.locator('#profileSection .seeker-raster-avatar canvas').waitFor({timeout:15000});
+    assert.equal(await detail.getByRole('combobox',{name:'Character base',exact:true}).inputValue(),'1');
+    assert.equal(await detail.getByRole('combobox',{name:'Hairstyle',exact:true}).inputValue(),'4');
+    await detail.getByRole('tab',{name:'Clothing'}).click();
+    assert.equal(await detail.getByRole('combobox',{name:'Jacket',exact:true}).inputValue(),'3');
+    assert.equal(await page.getByRole('button',{name:'Switch to classic avatar'}).count(),0);
+    await page.locator('#profileSection').getByRole('button',{name:'SAVE PROFILE',exact:true}).click();
+    await page.waitForFunction(()=>{const row=JSON.parse(localStorage.getItem('__fixture_remote')||'null');return JSON.parse(row?.payload?.data?.monsterDiscoveryExpansion||'{}').profile?.avatarV4?.enabled===true;},null,{timeout:20000});
+    const stored=await page.evaluate(()=>JSON.parse(JSON.parse(localStorage.getItem('__fixture_remote')).payload.data.monsterDiscoveryExpansion).profile);
+    assert.deepEqual(stored.avatarV4.choices,choices);
+    assert.deepEqual(stored.appearance,appearance);
+    assert.equal(stored.cosmetic,original.cosmetic);
+    await assertNoGuestWrites(page);
   }finally{await context.close();}
 });

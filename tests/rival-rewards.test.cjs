@@ -235,7 +235,7 @@ test("Rival cosmetic milestones unlock precisely at their saved thresholds", () 
   }
 });
 
-test("earned Rival outfits and titles actually appear in the Seeker profile", () => {
+test("retired Rival outfit milestones retain unlock records and rank titles still appear in the Seeker profile", () => {
   const h = rewardsHarness();
   Object.assign(h.c, {
     uniqueDiscoveryCount: () => 0, missionState: {lifetimeWins: 0}, bossMedals: new Set(), championshipWins: 0,
@@ -243,7 +243,7 @@ test("earned Rival outfits and titles actually appear in the Seeker profile", ()
     hunterAvatar: () => h.node("avatar"), animateHunter() {}
   });
   vm.runInContext(section("function hunterCosmetics(", "function hunterAppearance(") +
-    section("function renderHunterIdentity(", "// Premium ownership is fail-closed"), h.c);
+    section("function createSeekerAvatar(", "// Premium ownership is fail-closed"), h.c);
   h.c.expansion.profile = {name: "Seeker", appearance: {}, cosmetic: "Rival Vanguard"};
   h.c.expansion.rivalCleared = 249;
   assert.equal(h.c.hunterCosmetics().find(([name]) => name === "Rival Vanguard")[2], false);
