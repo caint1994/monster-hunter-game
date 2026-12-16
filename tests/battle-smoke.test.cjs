@@ -981,7 +981,7 @@ test("scan loot is automatically saved once and repeat scans cannot re-roll or f
   assert.deepEqual(JSON.parse(app.storage.get("monsterRewardBarcodes")),
     ["9900000000097"]);
   await scanFixture(app, "9900000000097");
-  assert.match(app.el("status").textContent, /barcode already used today/);
+  assert.match(app.el("status").textContent, /Already scanned today — no energy used\./);
   simulatePreviousScanDay(app);
   await scanFixture(app, "9900000000097");
   assert.equal(app.el("monsterPanel").children[0].textContent, "BARCODE ALREADY CLAIMED");
@@ -997,7 +997,7 @@ test("owned monster earns scan XP at most once per UTC day, including across rel
   const reopened = createGame(app.storage.get("monsterCollection"));
   reopened.storage.set(dailyScanKey, app.storage.get(dailyScanKey));
   await scanFixture(reopened, barcode);
-  assert.match(reopened.el("status").textContent, /barcode already used today/);
+  assert.match(reopened.el("status").textContent, /Already scanned today — no energy used\./);
   assert.equal(JSON.parse(reopened.storage.get("monsterCollection"))[0].xp, firstXP);
 
   simulatePreviousScanDay(reopened);
@@ -1048,7 +1048,7 @@ test("camera and photo scans share the daily limit across normalized barcode for
   await scanPhotoFixture(app, "036000291452", "UPC_A");
   assert.equal(app.el("barcodeNumber").textContent, "0036000291452");
   await scanFixture(app, "0036000291452");
-  assert.match(app.el("status").textContent, /barcode already used today/);
+  assert.match(app.el("status").textContent, /Already scanned today — no energy used\./);
   assert.deepEqual(JSON.parse(app.storage.get(dailyScanKey)).codes, ["0036000291452"]);
   await scanFixture(app, "9900000000011");
   assert.equal(app.el("monsterPanel").children[0].textContent, "SCANBORN DISCOVERED");
