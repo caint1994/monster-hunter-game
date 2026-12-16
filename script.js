@@ -552,6 +552,7 @@ document.addEventListener("DOMContentLoaded", async () => {
    const textSizeSelect=document.getElementById("accessibilityTextSize");
    const reduceMotionCheckbox=document.getElementById("accessibilityReduceMotion");
    const accessibilityStatus=document.getElementById("accessibilitySettingsStatus");
+   const contrastCheckbox=document.getElementById("accessibilityHighContrast");
    const battleLayoutSelect=document.getElementById("accessibilityBattleLayout");
    const battleControlGroup=document.getElementById("battleControls");
    const compactControlParent=battleControlGroup?.parentElement;
@@ -566,6 +567,7 @@ document.addEventListener("DOMContentLoaded", async () => {
      for(const [name,enabled] of [["scanborn-large-text",textSizeSelect.value==="large"],["scanborn-reduced-motion",reduceMotionCheckbox.checked]]){
        if(enabled)root.classList.add(name);else root.classList.remove(name);
      }
+     root.classList.toggle("scanborn-high-contrast",Boolean(contrastCheckbox?.checked));
      window.ScanbornMotion?.setReducedMotion?.(reducedMotionRequested());
      const comfortable=battleLayoutSelect?.value==="comfortable";
      root.classList.toggle("scanborn-comfortable-controls",comfortable);
@@ -578,6 +580,7 @@ document.addEventListener("DOMContentLoaded", async () => {
    try{
      textSizeSelect.value=gameStorage.getItem("scanbornTextSize")==="large"?"large":"normal";
      reduceMotionCheckbox.checked=gameStorage.getItem("scanbornReducedMotion")==="on";
+     if(contrastCheckbox)contrastCheckbox.checked=gameStorage.getItem("scanbornHighContrast")==="on";
      if(battleLayoutSelect)battleLayoutSelect.value=gameStorage.getItem("scanbornBattleButtonLayout")==="comfortable"?"comfortable":"compact";
    }catch(error){}
    applyAccessibilitySettings();
@@ -596,6 +599,11 @@ document.addEventListener("DOMContentLoaded", async () => {
      updateNativeMotionPreference();
      try{gameStorage.setItem("scanbornReducedMotion",reduceMotionCheckbox.checked?"on":"off");accessibilityStatus.textContent="Movement preference saved on this device.";}
      catch(error){accessibilityStatus.textContent="Movement setting changed for this session; storage unavailable.";}
+   });
+   contrastCheckbox?.addEventListener("change",()=>{
+     applyAccessibilitySettings();
+     try{gameStorage.setItem("scanbornHighContrast",contrastCheckbox.checked?"on":"off");accessibilityStatus.textContent="Contrast preference saved on this device.";}
+     catch(error){accessibilityStatus.textContent="Contrast changed for this session; storage unavailable.";}
    });
    const vibrationButton=document.getElementById("vibrationToggle");
   let vibrationEnabled=false;
@@ -665,7 +673,15 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   const primarySections = ["homeSection", "collectionSection", "scannerSection", "battleSection", "moreSection"];
   let currentSection;
-  let profileBackSection="moreSection";
+  const sectionNames={homeSection:"Home",collectionSection:"Monsters",scannerSection:"Rift Scanner",battleSection:"Battle",moreSection:"menu",firstHuntSection:"First Hunt",bestiarySection:"Species guide",inventorySection:"Inventory",adventureSection:"Adventure",marketplaceSection:"Market",missionsSection:"Missions",profileSection:"Seeker Profile",researchSection:"Genesis Lab",breedingSection:"Breeding Centre",trainingSection:"Training Centre",settingsSection:"Settings",helpSection:"Help & tips",communityHuntSection:"Community Hunt",hunterClubsSection:"Seeker Clubs"};
+  let returnTrail=[];
+  let returningToSection=false;
+  function emptyGameState(message,label,action){
+    const panel=document.createElement("div");panel.className="game-empty-state";
+    const hint=document.createElement("p");hint.textContent=message;
+    const button=document.createElement("button");button.type="button";button.textContent=label;
+    button.onclick=action;panel.append(hint,button);return panel;
+  }
   let firstHuntCamera = false;
   function renderNewSeekerGuide(){
     const guide=document.getElementById("newSeekerGuide");
@@ -796,12 +812,22 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (document.getElementById("hunterClubsSection")) sections.push("hunterClubsSection");
     const secondary = !primarySections.includes(sectionId);
     document.getElementById("secondaryPageNav").hidden = firstHuntOpen || !secondary;
-    if(sectionId==="profileSection"&&currentSection!==sectionId)profileBackSection=currentSection==="homeSection"?"homeSection":"moreSection";
+    if(!secondary||firstHuntOpen)returnTrail=[];
+    else if(currentSection!==sectionId&&!returningToSection){
+      if(!currentSection||currentSection==="firstHuntSection")returnTrail=["moreSection"];
+      else if(primarySections.includes(currentSection))returnTrail=[currentSection];
+      else if(returnTrail.includes(sectionId))returnTrail=returnTrail.slice(0,returnTrail.indexOf(sectionId));
+      else returnTrail=[...returnTrail,currentSection].slice(-12);
+    }
     const secondaryBack=document.getElementById("secondaryBackButton");
     if(secondaryBack){
-      const destination=sectionId==="profileSection"?profileBackSection:"moreSection";
-      secondaryBack.textContent=destination==="homeSection"?"‹ Back to Home":"‹ Back to menu";
-      secondaryBack.onclick=()=>window.showSection(destination);
+      const destination=returnTrail.at(-1)||"moreSection";
+      secondaryBack.textContent="‹ Back to "+(sectionNames[destination]||"menu");
+      secondaryBack.onclick=()=>{
+        const target=returnTrail.pop()||"moreSection";
+        returningToSection=true;
+        try{window.showSection(target);}finally{returningToSection=false;}
+      };
     }
     document.querySelectorAll(".main-navigation button[data-section]").forEach(button => {
       const active = button.dataset.section === sectionId || (button.dataset.section === "moreSection" && secondary);
@@ -841,6 +867,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const changedSection=currentSection!==sectionId;
     if(changedSection&&currentSection==="inventorySection")document.getElementById("trainingTarget").hidden=true;
     if (changedSection) window.scrollTo?.(0, 0);
+    const previousSection=currentSection;
     currentSection = sectionId;
     if(changedSection&&sectionId==="collectionSection")restoreCollectionScroll();
     if(sectionId==="scannerSection"){
@@ -852,6 +879,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     pauseCreatureAnimations();
     const section=document.getElementById(sectionId);
+    if(section&&changedSection){
+      section.setAttribute("tabindex","-1");
+      section.setAttribute("aria-label",sectionNames[sectionId]||"Game");
+      // Do not steal focus at boot or scroll away from a remembered collection position.
+      if(previousSection)section.focus?.({preventScroll:true});
+    }
     if(section&&!reducedMotionRequested()&&typeof section.animate==="function"){section.getAnimations?.().forEach(a=>a.cancel());section.animate([{opacity:.65,transform:"translateY(5px)"},{opacity:1,transform:"translateY(0)"}],{duration:180,easing:"ease-out"});}
   };
   const startButton = document.getElementById("startButton");
@@ -3643,7 +3676,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const tabs=document.getElementById("inventoryTabs");
     tabs.replaceChildren();
     const categories=[["supplies","🧪 Supplies",itemIDs.reduce((n,id)=>n+inventory[id],0)+availableXPCapsules().length],["equipment","⚔️ Equipment",claims.filter(r=>r.kind==="equipment").length],["essence","✨ Mythical Awakening",claims.filter(r=>r.kind==="essence").length],["egg","🥚 Hatchery",claims.filter(r=>r.kind==="egg").length],["relic","🏺 Relics",claims.filter(r=>["fragment","key"].includes(r.kind)&&!r.used).length],["secret","👑 Bosses",claims.filter(r=>r.kind==="secret").length],["skin","🎨 Cosmetics",claims.filter(r=>r.kind==="skin").length]];
-    categories.forEach(([id,label,count])=>{const button=document.createElement("button");button.type="button";button.textContent=label+" ("+count+")";button.setAttribute("aria-pressed",String(inventoryCategory===id));button.onclick=()=>{inventoryView.category=inventoryCategory=id;document.getElementById("trainingTarget").hidden=true;saveInventoryView();renderInventory();};tabs.append(button);});
+    categories.forEach(([id,label,count])=>{const button=document.createElement("button");button.type="button";button.dataset.inventoryCategory=id;button.textContent=label+" ("+count+")";button.setAttribute("aria-pressed",String(inventoryCategory===id));button.onclick=()=>{inventoryView.category=inventoryCategory=id;document.getElementById("trainingTarget").hidden=true;saveInventoryView();renderInventory();tabs.querySelector?.('[data-inventory-category="'+id+'"]')?.focus?.({preventScroll:true});};tabs.append(button);});
     inventoryList.hidden=inventoryCategory!=="supplies";root.hidden=inventoryCategory==="supplies";
     const supplyFilters=document.getElementById("inventorySupplyFilters");
     if(supplyFilters){
@@ -3653,7 +3686,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     syncInventoryTools();
     if(inventoryCategory==="supplies")return;
-    const emptyMessage=message=>{const p=document.createElement("p");p.textContent=message;root.append(p);};
+    const emptyMessage=message=>root.append(emptyGameState(message,"Open Rift Scanner",()=>window.showSection("scannerSection")));
     if(inventoryCategory==="essence"){
     const sanctuary=document.createElement("h2");sanctuary.textContent="MYTHICAL AWAKENING";root.append(sanctuary);
     mythicalFamilies.forEach(f=>{
@@ -3765,7 +3798,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     }).sort((a,b)=>view.sort==="name"?gearNames[a[1].gear].localeCompare(gearNames[b[1].gear])||b[1].tier-a[1].tier:
       (view.sort==="low"?a[1].tier-b[1].tier:b[1].tier-a[1].tier)||a[1].gear.localeCompare(b[1].gear));
     setInventoryFilterStatus(entries.length,allGear.length,"equipment pieces");
-    if(!entries.length){const p=document.createElement("p");p.textContent=allGear.length?"No equipment matches these filters. Reset filters to see all gear.":"Scan new barcodes to discover equipment.";root.append(p);}
+    if(!entries.length)root.append(allGear.length
+      ?emptyGameState("No equipment matches these filters.","Reset equipment filters",()=>{updateInventoryFilters(true);document.getElementById("inventorySearch").focus?.({preventScroll:true});})
+      :emptyGameState("Scan new barcodes to discover equipment.","Open Rift Scanner",()=>window.showSection("scannerSection")));
     entries.forEach(([code,r])=>{
       const card=document.createElement("div");card.className="inventory-card";
       const title=document.createElement("strong");title.textContent=gearRarities[r.tier]+" "+gearNames[r.gear];
@@ -3943,9 +3978,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       inventoryList.appendChild(card);
     });
     if(!inventoryList.children.length){
-      const empty=document.createElement("p");
-      empty.textContent="No supplies match these filters. Reset filters or discover more items by scanning.";
-      inventoryList.append(empty);
+      inventoryList.append(emptyGameState("No supplies match these filters. Reset filters to see available supply types.","Reset supply filters",()=>{updateInventoryFilters(true);document.getElementById("inventorySearch").focus?.({preventScroll:true});}));
     }
   }
 
@@ -7223,7 +7256,8 @@ function selectBattleMode(mode) {
       const message = document.createElement("p");
       message.className = "bestiary-complete-message";
       message.textContent = "All forms discovered! Switch to All Forms to view your complete Species guide.";
-      bestiaryList.appendChild(message);
+      const viewAll=document.createElement("button");viewAll.type="button";viewAll.textContent="View all species";viewAll.onclick=()=>{bestiaryFilter.value="all";renderBestiary();bestiaryFilter.focus?.({preventScroll:true});};
+      bestiaryList.appendChild(message);bestiaryList.appendChild(viewAll);
     }
   }
 
@@ -7472,11 +7506,9 @@ function selectBattleMode(mode) {
     const sortMode=document.getElementById("collectionSort")?.value||"prestige";
     const visible = showingReserve ? reserved : activeMonsters();
     if (!visible.length) {
-      const hint = document.createElement("p");
-      if (showingReserve) hint.textContent = "The Sanctuary is empty. Use Move to Sanctuary on an active Scanborn.";
-      else if (reserved.length) hint.textContent = "No active Scanborn. Open the Sanctuary to bring one back.";
-      else hint.textContent = "Scan a barcode to collect your first Scanborn.";
-      nextChildren.push(hint);
+      if(showingReserve) nextChildren.push(emptyGameState("The Sanctuary is empty. Use Move to Sanctuary on an active Scanborn.","View active Scanborn",()=>{showReserveTab(false);document.getElementById("activeMonstersButton").focus?.({preventScroll:true});}));
+      else if(reserved.length)nextChildren.push(emptyGameState("No active Scanborn. Open the Sanctuary to bring one back.","Open Sanctuary",()=>{showReserveTab(true);document.getElementById("reserveMonstersButton").focus?.({preventScroll:true});}));
+      else nextChildren.push(emptyGameState("Scan a barcode to collect your first Scanborn.",firstHuntAvailable()?"Open First Hunt":"Open Rift Scanner",()=>window.showSection(firstHuntAvailable()?"firstHuntSection":"scannerSection")));
     }
     const pinned=pinnedMonsters();
     const pinnedCount=collection.filter(monster=>pinned.has(monster.barcode)).length;
@@ -7489,10 +7521,17 @@ function selectBattleMode(mode) {
       pinnedOnly, pinned, role:roleFilter?.value||"all", type:typeFilter,
       rarity:rarityFilter, stage:stageFilter, search:searchTerm
     });
+    const collectionResults=document.getElementById("collectionFilterStatus");
+    if(collectionResults){
+      const description=filtered.length+" of "+visible.length+" "+(showingReserve?"Sanctuary":"active")+" Scanborn shown";
+      if(collectionResults.textContent!==description)collectionResults.textContent=description;
+    }
     if (visible.length && !filtered.length) {
-      const hint = document.createElement("p");
-      hint.textContent = pinnedOnly ? "No pinned Scanborn match these filters. Unpin the filter or pin a Scanborn to find it here." : searchTerm ? "No Scanborn match your search or selected filters." : "No Scanborn match the selected filters.";
-      nextChildren.push(hint);
+      const hint=pinnedOnly?"No pinned Scanborn match these filters.":searchTerm?"No Scanborn match your search or selected filters.":"No Scanborn match the selected filters.";
+      nextChildren.push(emptyGameState(hint,"Clear collection filters",()=>{
+        document.getElementById("collectionClearFilters").click();
+        document.getElementById("collectionSearch").focus?.({preventScroll:true});
+      }));
     }
     const sorted=sortPrestigeCollection(filtered,sortMode);
     if(sortMode!=="original")sorted.sort((left,right)=>Number(pinned.has(right.barcode))-Number(pinned.has(left.barcode)));
@@ -8448,7 +8487,7 @@ function selectBattleMode(mode) {
     startButton.disabled=scannerBusy||!!scanner;
     startButton.hidden = fullscreen;
     document.getElementById("scannerActivity").dataset.state=scannerBusy?"busy":scanner?"active":"idle";
-    document.getElementById("scannerActivity").textContent=scannerBusy?"PROCESSING":scanner?"SCANNING":"RIFT SCANNER STANDBY";
+    document.getElementById("scannerActivity").textContent=scannerBusy?(scannerStarting?"STARTING CAMERA":"PROCESSING BARCODE"):scanner?"SCANNING":"RIFT SCANNER STANDBY";
     photoInput.disabled=scannerBusy;
     photoButton.disabled=scannerBusy;
     cameraPhotoInput.disabled = scannerBusy;
@@ -8563,7 +8602,16 @@ function selectBattleMode(mode) {
       }catch(e){console.debug("Optional camera controls unavailable",e);}
       if(scanner===active){try{torchButton.hidden=!active.getRunningTrackCapabilities().torch;}catch(e){}}
     }catch(error){
-      if (!scannerSuspended) statusText.textContent="Camera error: "+(error.message||error)+". Try uploading a photo.";
+      if(!scannerSuspended){
+        const kind=String(error?.name||"")+" "+String(error?.message||error||"");
+        statusText.textContent=/NotAllowed|PermissionDenied|permission|denied/i.test(kind)
+          ?"Camera access was denied. Allow camera access in browser settings, then try again or upload a photo."
+          :/NotFound|DevicesNotFound|no camera|not found/i.test(kind)
+          ?"No camera was found. Use Take photo or Upload photo instead."
+          :/NotReadable|TrackStart|already in use|could not start/i.test(kind)
+          ?"The camera could not start. Close other camera apps, retry, or upload a photo."
+          :"Camera could not start. Retry, check camera permissions or upload a photo.";
+      }
       scannerBusy = false;
       await stopScanner(true);
       scannerControls();
