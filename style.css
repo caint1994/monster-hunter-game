@@ -2798,3 +2798,18 @@ html:has(.seeker-focus-dialog[open]) {overflow:hidden;overscroll-behavior:none;}
 .stat-training-card button{min-height:44px;white-space:normal;overflow-wrap:anywhere}
 .stat-training-preview{font-weight:600;color:#bae6fd}
 .stat-training-notice:empty{display:none}
+
+
+/* Mission categories and compact quest reward board. */
+.missions-category-label{display:grid;gap:6px;text-align:left;margin:12px 0}
+#missionsCategoryFilter{width:100%;min-height:44px;font-size:16px}
+#missionsFilterEmpty[hidden],#monsterQuestBoardPager[hidden],#monsterQuestClaimAll[hidden],#monsterQuestRankResume[hidden]{display:none!important}
+.quest-board{text-align:left;overflow-wrap:anywhere}
+.quest-board summary{min-height:44px;cursor:pointer;font-weight:700;line-height:1.5}
+#monsterQuestBoardSummary{display:block;font-size:.85em;color:#bae6fd;font-weight:500}
+.quest-board-row{padding:12px;margin:9px 0;border-radius:10px;background:#13283d;border:1px solid #455f77}
+.quest-board-row ul{margin:8px 0;padding-left:20px;font-size:.9em;line-height:1.5}
+.quest-board-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.quest-board-actions button,#monsterQuestClaimAll,#monsterQuestRankResume{min-height:44px;white-space:normal;overflow-wrap:anywhere;margin:4px 0}
+.quest-board-actions button{flex:1 1 108px;min-width:0}
+#monsterQuestClaimAll{width:100%}

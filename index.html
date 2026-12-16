@@ -10,7 +10,7 @@
   <meta property="og:description" content="Scan everyday barcodes, discover creatures and battle in your browser.">
   <meta property="og:image" content="https://caint1994.github.io/monster-hunter-game/assets/beta/cover.jpg">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="style.css?v=20261216-training-equipment-qol">
+  <link rel="stylesheet" href="style.css?v=20261216-achievements-qol">
   <style>
 #inventorySupplyFilters[hidden]{display:none!important}#inventorySupplyFilters button{min-height:44px;flex:1 1 auto}#inventorySupplyFilters button[aria-pressed="true"]{outline:2px solid #22c55e;outline-offset:1px}
 
@@ -202,7 +202,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
       <div class="home-reward-row"><strong>⚔️ Rival Trainers</strong><span id="homeRivalRewards">Checking milestones…</span><button id="homeRivalRewardsButton" type="button">View Rival rewards</button></div>
       <div class="home-reward-row"><strong>Seeker rank</strong><span id="homeSeekerRewards">Rank rewards</span><button id="homeSeekerRewardsButton" type="button" onclick="showSection('profileSection')">View Seeker rewards</button></div>
       <div class="home-reward-row"><strong>✅ Missions</strong><span id="homeDiscoveryMilestone">Discover barcodes to unlock achievements.</span><button id="homeMissionRewardsButton" type="button">View mission rewards</button></div>
-      <div class="home-reward-row"><strong>Monster quests</strong><span id="homeQuestRewards">Check your Scanborn quests</span><button id="homeQuestRewardsButton" type="button">View quest rewards</button></div>
+      <div class="home-reward-row"><strong>Monster quests</strong><span id="homeQuestRewards">Check your Scanborn quests</span><button id="homeQuestRewardsButton" type="button">View first quest</button><button id="homeQuestBoardButton" type="button">All quest rewards</button></div>
       <div class="home-reward-row"><strong>🧭 Expeditions</strong><span id="homeExpeditionRewards">Check expedition progress</span><button id="homeExpeditionRewardsButton" type="button">View expedition reward</button></div>
       <div class="home-reward-row"><strong>🎁 Gift Inbox</strong><span id="homeGiftRewards">Check for gifts from your inbox</span><a href="gifts.html" class="home-reward-link">Open gift inbox</a></div>
     </div>
@@ -700,7 +700,14 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <section id="breedingSection" class="inventory-panel" style="display:none"><h2>SCANBORN BREEDING CENTRE</h2><p>Pair two non-mythical adult Scanborn of the same battle type. Discover 25 new barcodes to incubate their egg.</p><div id="breedingList"></div></section>
 <section id="researchSection" class="inventory-panel" style="display:none"><p class="eyebrow">SEEKER SCIENCE DIVISION</p><h2>GENESIS LAB</h2><p>Complete research milestones to earn permanent research points and ranks. Existing discoveries count.</p><p id="researchStatus" role="status"></p><div id="researchRewards"></div><div id="researchList" class="adventure-regions"></div></section>
 <section id="profileSection" class="inventory-panel" style="display:none"><p class="eyebrow">YOUR SEEKER IDENTITY</p><h2>SEEKER PROFILE</h2><div id="hunterProfileList"></div></section>
-<section id="missionsSection" class="inventory-panel" style="display:none"><p class="eyebrow">SEEKER OBJECTIVES</p><h2>MISSIONS &amp; ACHIEVEMENTS</h2><p>🪙 <strong class="hunter-balance">0 HC</strong></p><p id="missionsStatus" aria-live="polite"></p><section id="missionsClosest" class="inventory-card" aria-label="Closest achievements"></section><nav id="missionsFilters" class="missions-filters" aria-label="Filter missions"><button type="button" data-missions-filter="all" aria-pressed="true">All</button><button type="button" data-missions-filter="ready" aria-pressed="false">Ready to claim</button><button type="button" data-missions-filter="progress" aria-pressed="false">In progress</button><button type="button" data-missions-filter="claimed" aria-pressed="false">Claimed</button></nav><p id="missionsFilterCount" aria-live="polite">Showing all objectives</p><div id="missionClaimActions" class="mission-claim-actions"><button id="missionsClaimAll" type="button" hidden>Claim ready rewards</button><button id="missionsClaimShortcut" type="button" class="secondary" hidden>Jump to claimable mission</button></div><div id="missionsList" class="inventory-grid"></div></section>
+<section id="missionsSection" class="inventory-panel" style="display:none"><p class="eyebrow">SEEKER OBJECTIVES</p><h2>MISSIONS &amp; ACHIEVEMENTS</h2><p>🪙 <strong class="hunter-balance">0 HC</strong></p><p id="missionsStatus" aria-live="polite"></p><details id="monsterQuestBoard" class="inventory-card quest-board">
+  <summary>Scanborn quest rewards <span id="monsterQuestBoardSummary"></span></summary>
+  <p id="monsterQuestBoardStatus" role="status"></p>
+  <button id="monsterQuestRankResume" type="button" hidden onclick="showSection('profileSection')">Resume Seeker rank reward</button>
+  <button id="monsterQuestClaimAll" type="button" hidden>Claim all ready quests</button>
+  <div id="monsterQuestBoardList"></div>
+  <div id="monsterQuestBoardPager" hidden class="quest-board-actions"><button id="monsterQuestBoardPrev" type="button" class="secondary">Previous</button><span id="monsterQuestBoardPage"></span><button id="monsterQuestBoardNext" type="button" class="secondary">Next</button></div>
+</details><section id="missionsClosest" class="inventory-card" aria-label="Closest achievements"></section><label class="missions-category-label" for="missionsCategoryFilter">Objective category<select id="missionsCategoryFilter"><option value="all">All objectives</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="season">Season</option><option value="lifetime">Lifetime achievements</option></select></label><nav id="missionsFilters" class="missions-filters" aria-label="Filter missions"><button type="button" data-missions-filter="all" aria-pressed="true">All</button><button type="button" data-missions-filter="ready" aria-pressed="false">Ready to claim</button><button type="button" data-missions-filter="progress" aria-pressed="false">In progress</button><button type="button" data-missions-filter="claimed" aria-pressed="false">Claimed</button></nav><p id="missionsFilterCount" aria-live="polite">Showing all objectives</p><div id="missionsFilterEmpty" hidden><p>No objectives match these filters.</p><button id="missionsResetFilters" class="secondary" type="button">Reset filters</button></div><div id="missionClaimActions" class="mission-claim-actions"><button id="missionsClaimAll" type="button" hidden>Claim ready rewards</button><button id="missionsClaimShortcut" type="button" class="secondary" hidden>Jump to claimable mission</button></div><div id="missionsList" class="inventory-grid"></div></section>
 <section id="battleSection" class="battle-panel" style="display: none;">
   <h2>SCANBORN BATTLES</h2>
   <div id="battleSetup">
@@ -1020,7 +1027,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="artwork-portraits.js?v=20261216-retina1-gears1"></script>
 <script src="artwork-loading.js?v=20261216-retina1-virofang1"></script>
 <script src="seeker-avatar.js?v=20261216-seeker-v4-memory"></script>
-<script src="script.js?v=20261216-training-equipment-qol"></script>
+<script src="script.js?v=20261216-achievements-qol"></script>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
 <p>Two free Arena modes, each with its own ranking. Keep this lobby open while searching or battling.</p>

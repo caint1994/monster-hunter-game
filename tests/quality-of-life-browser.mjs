@@ -1209,3 +1209,99 @@ test("expedition Scanborn and its equipped gear cannot be changed from the train
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
+
+test("mission category and claim-state filters combine, while reward shortcut reveals hidden ready objectives",async()=>{
+ const {context,page,errors}=await fixture({width:320});
+ try{
+  await seedReadyMissions(page);
+  const before=await missionBalances(page);
+  const category=page.locator("#missionsCategoryFilter");
+  await category.selectOption("daily");
+  const visible=page.locator('#missionsList [data-mission-status]:visible');
+  assert.equal(await visible.count(),3);
+  assert.match(await page.locator("#missionsFilterCount").textContent(),/3 of 3 objectives shown · 3 earned, 0 claimed/);
+  await category.selectOption("weekly");
+  await page.locator('#missionsFilters [data-missions-filter="ready"]').click();
+  assert.equal(await visible.count(),0);
+  assert.ok(await page.locator("#missionsFilterEmpty").isVisible());
+  assert.match(await page.locator("#missionsClaimAll").textContent(),/3 ready rewards · 150 HC/);
+  await page.locator("#missionsClaimShortcut").click();
+  assert.equal(await category.inputValue(),"all");
+  assert.equal(await visible.filter({hasText:"DAILY"}).count(),3);
+  assert.deepEqual(await missionBalances(page),before);
+  await category.selectOption("lifetime");
+  assert.equal(await page.locator('#missionsList [data-mission-category="weekly"]:visible').count(),0);
+  await page.locator('#missionsFilters [data-missions-filter="claimed"]').click();
+  await page.locator("#missionsResetFilters").click();
+  assert.equal(await category.inputValue(),"all");
+  assert.equal(await page.locator('#missionsFilters [data-missions-filter="all"]').getAttribute("aria-pressed"),"true");
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test("quest board groups all earned Scanborn quests including Sanctuary and claims group then all exactly once",async()=>{
+ const {context,page,errors}=await fixture({highLevel:true,width:320});
+ try{
+  const codes=await page.evaluate(()=>{
+    const monsters=JSON.parse(localStorage.getItem("monsterCollection"));
+    monsters[1].level=10;monsters[1].masteryWins=5;monsters[1].reserved=true;
+    monsters[2].level=10;
+    localStorage.setItem("monsterCollection",JSON.stringify(monsters));return monsters.map(m=>m.barcode);
+  });
+  await page.reload({waitUntil:"domcontentloaded"});await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
+  const before=await missionBalances(page),initialSave=await saved(page);
+  await page.locator("#homeRewardCentre summary").click();
+  await page.locator("#homeQuestBoardButton").click();
+  const board=page.locator("#monsterQuestBoard");
+  assert.ok(await board.evaluate(el=>el.open));
+  assert.match(await board.locator("#monsterQuestBoardSummary").textContent(),/5 unclaimed · 175 HC/);
+  const rows=board.locator(".quest-board-row");
+  assert.equal(await rows.count(),3);
+  assert.match(await rows.filter({hasText:"Fixture-1"}).textContent(),/Sanctuary.*Bronze: Participate in 5 victories/);
+  assert.deepEqual(await missionBalances(page),before);
+  await rows.filter({hasText:"Fixture-0"}).getByRole("button",{name:"Claim 2 · 100 HC"}).click();
+  await page.locator(".reward-dialog button").click();
+  assert.match(await board.locator("#monsterQuestBoardSummary").textContent(),/3 unclaimed · 75 HC/);
+  await board.locator("#monsterQuestClaimAll").click();
+  await page.locator(".reward-dialog button").click();
+  assert.match(await board.locator("#monsterQuestBoardSummary").textContent(),/No unclaimed quests/);
+  assert.equal(await rows.count(),0);
+  assert.equal(await board.locator("#monsterQuestClaimAll").isVisible(),false);
+  const after=await missionBalances(page);
+  assert.equal(after.coins,(before.coins||0)+175);
+  assert.deepEqual([...after.missions.achievements].sort(),[...before.missions.achievements,...[
+    "monsterQuest:"+codes[0]+":level10","monsterQuest:"+codes[0]+":level50","monsterQuest:"+codes[1]+":level10","monsterQuest:"+codes[1]+":wins5","monsterQuest:"+codes[2]+":level10"
+  ]].sort());
+  assert.deepEqual(await saved(page),initialSave);
+  await page.reload({waitUntil:"domcontentloaded"});await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
+  await page.evaluate(()=>showSection("missionsSection"));
+  assert.match(await page.locator("#monsterQuestBoardSummary").textContent(),/No unclaimed quests/);
+  assert.deepEqual(await missionBalances(page),after);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test("failed quest board coin save rolls back every claimed quest and prevents celebration",async()=>{
+ const {context,page,errors}=await fixture({highLevel:true});
+ try{
+  const before=await missionBalances(page);
+  await page.evaluate(()=>showSection("missionsSection"));
+  await page.locator("#monsterQuestBoard summary").click();
+  await page.evaluate(()=>{
+    const original=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(key,value){if(key==="monsterHunterEconomy")throw Error("Synthetic quest coin failure");return original.call(this,key,value);};
+  });
+  await page.locator("#monsterQuestClaimAll").click();
+  assert.match(await page.locator("#monsterQuestBoardStatus").textContent(),/quest claims remain available/);
+  assert.equal(await page.locator(".reward-dialog").count(),0);
+  assert.deepEqual(await missionBalances(page),before);
+  assert.equal(await page.locator("#monsterQuestClaimAll").isDisabled(),true);
+  await page.reload({waitUntil:"domcontentloaded"});await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
+  await page.evaluate(()=>showSection("missionsSection"));
+  await page.locator("#monsterQuestBoard summary").click();
+  assert.match(await page.locator("#monsterQuestClaimAll").textContent(),/2 ready quests · 100 HC/);
+  assert.equal(await page.locator("#monsterQuestClaimAll").isEnabled(),true);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
