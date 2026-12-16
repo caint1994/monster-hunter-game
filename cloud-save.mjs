@@ -248,6 +248,17 @@ export function cloudTransport(client, bindToken) {
       if (typeof data !== "boolean") throw Error("Daily scan could not be checked");
       return data;
     },
+    async registerDailyScanResult(userId, barcode, requestId, locallyClaimed = false) {
+      const request = await verify(userId);
+      const {data, error} = await request.rpc("register_daily_barcode_scan_v2", {
+        p_barcode: barcode, p_request_id: requestId, p_local_claimed: locallyClaimed === true
+      });
+      if (error) throw error;
+      if (!data || !["accepted","already_scanned_today","already_claimed","insufficient_energy"].includes(data.status) ||
+          !/^\d{4}-\d{2}-\d{2}$/.test(data.day) || typeof data.replayed !== "boolean" ||
+          (data.replayed && data.status !== "accepted")) throw Error("Daily scan could not be checked");
+      return data;
+    },
     async read(userId) {
       const request = await verify(userId);
       const {data, error} = await request.from("player_saves")

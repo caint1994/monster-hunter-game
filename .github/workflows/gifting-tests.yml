@@ -18,7 +18,7 @@ jobs:
       - name: Run verified transport and save synchronization checks
         run: node --test tests/gifting-client.test.mjs tests/gifting-transport.test.mjs
       - name: Run database permission, transaction and concurrency checks
-        run: node --test tests/developer-gifting-db.test.mjs
+        run: node --test tests/developer-gifting-db.test.mjs tests/scanner-energy-db.test.mjs
       - name: Run gift game and browser interaction checks
         run: node --test tests/gifting-game.test.mjs tests/gifting-ui-browser.mjs
       - name: Run persistent account login browser checks
