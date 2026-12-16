@@ -29,10 +29,10 @@ before(async()=>{
   }
 });
 after(async()=>{await browser?.close();await new Promise(r=>server?server.close(r):r());});
-async function fixture({count=3,highLevel=false,width=390,regions=0,medals=[],championship=0,reducedMotion="reduce"}={}){
+async function fixture({count=3,highLevel=false,width=390,regions=0,medals=[],championship=0,reducedMotion="reduce",beginner=false,lifetimeWins=0}={}){
   const context=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true,reducedMotion});
   await context.route("**/*",route=>route.request().url().startsWith(origin+"/")?route.continue():route.abort());
-  await context.addInitScript(({count,highLevel,regions,medals,championship})=>{
+  await context.addInitScript(({count,highLevel,regions,medals,championship,beginner,lifetimeWins})=>{
     window.Html5QrcodeSupportedFormats={EAN_13:0};
     window.Html5Qrcode=class{getState(){return 1;}clear(){}async stop(){}async start(camera,config,onScan){window.__qolScan=onScan;}};
     if(sessionStorage.getItem("__qol_init"))return;
@@ -44,17 +44,18 @@ async function fixture({count=3,highLevel=false,width=390,regions=0,medals=[],ch
     });
     localStorage.setItem("monsterCollection",JSON.stringify(owned));
     localStorage.setItem("monsterDiscoveryExpansion",JSON.stringify({claims:{},equipped:{},eggs:{},skins:{},profile:{name:"Test Seeker",favourite:""}}));
-    localStorage.setItem("scanbornBeginnerTipsHidden","yes");
+    if(!beginner)localStorage.setItem("scanbornBeginnerTipsHidden","yes");
+    if(lifetimeWins)localStorage.setItem("monsterHunterMissions",JSON.stringify({day:"2020-01-01",scans:0,wins:0,evolutions:0,claimed:[],achievements:[],lifetimeWins}));
     localStorage.setItem("monsterRegionProgress",JSON.stringify(regions));
     localStorage.setItem("monsterRegionBossMedals",JSON.stringify(medals));
     localStorage.setItem("monsterChampionshipWins",JSON.stringify(championship));
     localStorage.setItem("monsterInventory",JSON.stringify({xp_charged:20,xp_lesser:20}));
-    localStorage.setItem("scanbornBattleSquadPresets",JSON.stringify([[owned[0].barcode],[owned[1].barcode],[]]));
-  },{count,highLevel,regions,medals,championship});
+    localStorage.setItem("scanbornBattleSquadPresets",JSON.stringify([owned[0]?[owned[0].barcode]:[],owned[1]?[owned[1].barcode]:[],[]]));
+  },{count,highLevel,regions,medals,championship,beginner,lifetimeWins});
   const page=await context.newPage();
   const errors=[]; page.on("pageerror",e=>errors.push(e.message));
   await page.goto(origin+"/?guest=1",{waitUntil:"domcontentloaded"});
-  await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
+  await page.locator(count===0?"#firstHuntSection":"#homeHunterIdentity").waitFor({state:"visible"});
   return {context,page,errors};
 }
 const openCollection=page=>page.evaluate(()=>window.showSection("collectionSection"));
@@ -581,6 +582,54 @@ test("guest progress creates an automatic checkpoint while offline, with separat
   await page.locator("#connectionStatus").waitFor({state:"hidden"});
   assert.deepEqual(await saved(page),before);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test("First Hunt checklist tracks the real starter and tutorial without granting repeat rewards",async()=>{
+ const {context,page,errors}=await fixture({count:0,beginner:true,width:320});
+ try{
+  await page.locator("#scanFirstHunt").click();
+  await page.locator("#monsterPanel").getByRole("button",{name:"Continue",exact:true}).click();
+  const guide=page.locator("#newSeekerGuide");
+  await guide.waitFor({state:"visible"});
+  assert.equal(await page.locator("#newSeekerProgress").textContent(),"1 of 3 steps complete");
+  assert.match(await page.locator("#newSeekerRetail").textContent(),/starter does not count/);
+  const initial=await saved(page);
+  assert.equal(JSON.parse(initial.collection).length,1);
+  await guide.getByRole("button",{name:"Start first battle"}).click();
+  await page.locator("#firstBattleTip").waitFor({state:"visible"});
+  assert.match(await page.locator("#firstBattleTip").textContent(),/Signal/);
+  assert.deepEqual(await saved(page),initial);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+test("experienced players can search help and reopen or dismiss the checklist without modifying saves",async()=>{
+ const {context,page,errors}=await fixture({beginner:true,lifetimeWins:2,width:320});
+ try{
+  assert.equal(await page.locator("#newSeekerGuide").isVisible(),false);
+  const initial=await saved(page);
+  await page.locator('#mainGameNav [data-section="moreSection"]').click();
+  await page.getByRole("button",{name:"Help & tips"}).click();
+  const help=page.locator("#helpSection");
+  await help.waitFor({state:"visible"});
+  const field=help.getByRole("searchbox",{name:"Search help"});
+  await field.fill("camera permission");
+  assert.equal(await help.locator("details:visible").count(),1);
+  assert.match(await help.locator("details:visible").textContent(),/Scanning & energy/);
+  await field.fill("not-a-topic");
+  assert.match(await help.locator("#gameHelpStatus").textContent(),/No matching topics/);
+  await help.getByRole("button",{name:"Clear",exact:true}).click();
+  assert.equal(await help.locator("details:visible").count(),7);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+  await help.getByRole("button",{name:"Show my beginner checklist"}).click();
+  await page.locator("#newSeekerGuide").waitFor({state:"visible"});
+  assert.equal(await page.locator("#newSeekerProgress").textContent(),"3 of 3 steps complete");
+  await page.locator("#newSeekerDismiss").click();
+  await page.reload({waitUntil:"domcontentloaded"});
+  await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
+  assert.equal(await page.locator("#newSeekerGuide").isVisible(),false);
+  assert.deepEqual(await saved(page),initial);
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });

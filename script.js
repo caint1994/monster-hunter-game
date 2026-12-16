@@ -670,27 +670,74 @@ document.addEventListener("DOMContentLoaded", async () => {
   function renderNewSeekerGuide(){
     const guide=document.getElementById("newSeekerGuide");
     if(!guide)return;
-    let dismissed=false;
-    try{dismissed=gameStorage.getItem("scanbornBeginnerTipsHidden")==="yes";}catch(error){}
-    const hasMonster=activeMonsters().length>0;
+    let preference="";
+    try{preference=gameStorage.getItem("scanbornBeginnerTipsHidden")||"";}catch(error){}
+    const hasMonster=collection.length+donatedMonsters.length>0;
     const hasWon=Number(missionState.lifetimeWins||0)>0;
-    guide.hidden=testMode||dismissed||hasWon;
+    guide.hidden=testMode||preference==="yes"||(hasWon&&preference!=="show");
     if(guide.hidden)return;
+    const hasScanned=uniqueDiscoveryCount()>0;
     const help=document.getElementById("newSeekerHelp");
     const next=document.getElementById("newSeekerNext");
-    help.textContent=!hasMonster?"Step 1: Use your starter barcode or scan an everyday product to discover a Scanborn.":
-      "Your Scanborn is ready. Open Monsters to meet it, then try the Standard Arena and earn EXP.";
-    next.textContent=hasMonster?"View my Scanborn":"Start scanning";
-    next.onclick=()=>window.showSection(hasMonster?"collectionSection":"scannerSection");
-    document.getElementById("newSeekerScan").textContent=(hasMonster?"✓ ":"○ ")+"Discover a Scanborn using the starter or a retail barcode.";
-    document.getElementById("newSeekerCollection").textContent=(hasMonster?"Next: ":"○ ")+"Open Monsters to see your collection.";
-    document.getElementById("newSeekerBattle").textContent="○ Win your first battle to earn EXP.";
-    document.getElementById("newSeekerTrain").textContent="○ Use EXP items from a monster profile when you find them.";
+    const steps=[
+      ["newSeekerScan",hasMonster||hasWon,"Discover your first Scanborn."],
+      ["newSeekerBattle",hasWon,"Win your first battle to earn EXP."],
+      ["newSeekerRetail",hasScanned,"Discover a retail barcode (the starter does not count)."]
+    ];
+    for(const [id,done,label] of steps)document.getElementById(id).textContent=(done?"✓ Complete: ":"○ ")+label;
+    document.getElementById("newSeekerProgress").textContent=steps.filter(step=>step[1]).length+" of "+steps.length+" steps complete";
+    if(!hasMonster&&!hasWon){
+      const starter=firstHuntAvailable();
+      help.textContent=starter?"Use your free starter barcode — no camera needed.":"Scan a product to find a Scanborn.";
+      next.textContent=starter?"Open First Hunt":"Open Rift Scanner";
+      next.onclick=()=>window.showSection(starter?"firstHuntSection":"scannerSection");
+    }else if(!hasWon){
+      const ready=Boolean(firstBattleMonster());
+      help.textContent=ready?"Try your first battle. Check the Scanborn’s moves and build Signal to use charged attacks.":"Move a Scanborn into your active collection to prepare for battle.";
+      next.textContent=ready?"Start first battle":"View my Scanborn";
+      next.onclick=()=>{
+        if(secureWildPending()||pendingWildEncounter||expansion.pendingWildBarcode){window.showSection("battleSection");return;}
+        if(firstBattleMonster()&&!missionState.lifetimeWins)startFirstBattle();
+        else window.showSection("collectionSection");
+      };
+    }else if(!hasScanned){
+      help.textContent="Your first win is complete. Try scanning a barcode from an everyday product.";
+      next.textContent="Open Rift Scanner";
+      next.onclick=()=>window.showSection("scannerSection");
+    }else{
+      help.textContent="You're ready to explore! Check missions and train your Scanborn as you find EXP items.";
+      next.textContent="View missions";
+      next.onclick=()=>window.showSection("missionsSection");
+    }
   }
   const dismissBeginnerTips=document.getElementById("newSeekerDismiss");
   if(dismissBeginnerTips)dismissBeginnerTips.onclick=()=>{
     document.getElementById("newSeekerGuide").hidden=true;
     try{gameStorage.setItem("scanbornBeginnerTipsHidden","yes");}catch(error){}
+  };
+  document.getElementById("helpReopenGuide").onclick=()=>{
+    if(testMode)return;
+    try{gameStorage.setItem("scanbornBeginnerTipsHidden","show");}catch(error){}
+    window.showSection("homeSection");
+  };
+  function filterGameHelp(){
+    const query=document.getElementById("gameHelpSearch").value.trim().toLowerCase();
+    const words=query.split(/\s+/).filter(Boolean);
+    let visible=0;
+    document.querySelectorAll("#gameHelpTopics details").forEach(topic=>{
+      const content=((topic.dataset.keywords||"")+" "+topic.textContent).toLowerCase();
+      const matches=words.every(word=>content.includes(word));
+      topic.hidden=!matches;
+      if(matches){visible++;if(words.length)topic.open=true;}
+    });
+    document.getElementById("gameHelpStatus").textContent=visible?visible+" help topic"+(visible===1?"":"s"):"No matching topics. Try scanner, EXP, battle or save.";
+  }
+  document.getElementById("gameHelpSearch").addEventListener("input",filterGameHelp);
+  document.getElementById("gameHelpClear").onclick=()=>{
+    const field=document.getElementById("gameHelpSearch");
+    field.value="";
+    filterGameHelp();
+    field.focus();
   };
   window.openMonsterReserve = function() {
     window.showSection("collectionSection");
@@ -744,6 +791,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (document.getElementById("breedingSection")) sections.push("breedingSection");
     if (document.getElementById("trainingSection")) sections.push("trainingSection");
     if (document.getElementById("settingsSection")) sections.push("settingsSection");
+    if (document.getElementById("helpSection")) sections.push("helpSection");
     if (document.getElementById("communityHuntSection")) sections.push("communityHuntSection");
     if (document.getElementById("hunterClubsSection")) sections.push("hunterClubsSection");
     const secondary = !primarySections.includes(sectionId);
@@ -776,6 +824,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (sectionId === "trainingSection") renderTrainingCentre();
     if (sectionId === "marketplaceSection") renderMarketplace();
     if (sectionId === "settingsSection") renderRecoveryPanel();
+    if (sectionId === "helpSection") {document.getElementById("helpReopenGuide").hidden=testMode;filterGameHelp();}
     if (sectionId === "adventureSection") renderAdventure();
     if (sectionId === "collectionSection" && collectionViewDirty) renderCollection(true);
     if (sectionId === "bestiarySection") renderBestiary();
@@ -9044,6 +9093,13 @@ function updateBattleSignals() {
   const player=currentBattle.player;
   const ready=currentBattle.playerSignal;
   const moves=equippedMoves(player);
+  if(currentBattle.tutorial&&!battleFinished){
+    const charged=moves.filter(key=>moveDefinition(player,key).cost>0);
+    const affordable=charged.filter(key=>ready>=moveDefinition(player,key).cost);
+    document.getElementById("firstBattleTip").textContent=affordable.length
+      ?"You have enough Signal for "+affordable.map(key=>moveTitle(player,key)).join(" or ")+". Check affinity and hit chance before choosing."
+      :"Build Signal with a move that shows +Signal, or Guard (+30 Signal) to reduce the next hit. Charged moves show how much Signal you still need.";
+  }
   [attackButton,surgeButton,elementalButton,breakerButton].forEach((button,i)=>{
     const key=moves[i],move=moveDefinition(player,key);
     const accuracy=moveAccuracy(key,player),crit=moveCrit(key,player);
