@@ -1790,7 +1790,9 @@ test("switching to a second squad monster costs one turn and preserves first mem
     await card.children.find(x=>x.textContent==="SELECT SCANBORN").click();
   }
   await app.el("startBattleButton").click();
+  const rosterRows=[...app.el("squadRoster").children];
   await app.el("attackButton").click();
+  assert.ok(app.el("squadRoster").children.every((row,i)=>row===rosterRows[i]),"Roster rows survive an ordinary turn");
   const firstHP=Number(app.el("playerHealthText").textContent.split(" / ")[0]);
   await app.el("squadSwitchButton").click();
   const choices=app.el("squadSwitchPanel").children;
@@ -1801,6 +1803,9 @@ test("switching to a second squad monster costs one turn and preserves first mem
   assert.match(switchChoice.textContent,/Available moves:/);
   await switchChoice.click();
   assert.equal(app.el("battleTurnText").textContent,"TURN 3");
+  assert.ok(app.el("squadRoster").children.every((row,i)=>row===rosterRows[i]),"Switching updates the existing roster rows");
+  assert.match(rosterRows[1].className,/squad-member-active/);
+  assert.doesNotMatch(rosterRows[0].className,/squad-member-active/);
   assert.ok(app.el("playerBattleMonster").children[1].textContent.includes("Tideclaw"));
   assert.equal(app.el("squadRoster").children[0].children[1].textContent.includes(firstHP+"/"),true);
   assert.equal(app.el("squadSwitchPanel").hidden,true);
@@ -1982,9 +1987,12 @@ test("rival trainer has three distinct monsters, each with tracked HP", async ()
   const startingHP = app.el("enemyHealthText").textContent.split(" HP")[0].replace(" / ", "/");
   assert.ok(app.el("rivalRoster").children[0].children[1].textContent.includes(startingHP),
     "Active rival HP must match the enemy HP bar");
+  const rosterRows=[...app.el("rivalRoster").children];
   const before=app.el("enemyHealthText").textContent;
   await app.el("attackButton").click();
   assert.notEqual(app.el("enemyHealthText").textContent,before);
+  assert.ok(app.el("rivalRoster").children.every((row,i)=>row===rosterRows[i]),"Rival HP updates without replacing roster rows");
+  assert.ok(rosterRows[0].children[1].textContent.includes(app.el("enemyHealthText").textContent.split(" HP")[0].replace(" / ","/")));
   assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp,4);
 });
 

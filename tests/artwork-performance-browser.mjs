@@ -175,3 +175,57 @@ test("large mobile BornDex builds prestige requirements only when opened",{timeo
     assert.deepEqual(errors,[]);
   }finally{await context.close();}
 });
+
+test("large mobile squad keeps existing cards through quick selections",{timeout:90000},async()=>{
+  const count=300;
+  const {context,page,errors}=await fixture({collectionSize:count});
+  try{
+    const before=await page.evaluate(()=>localStorage.getItem("monsterCollection"));
+    await page.evaluate(()=>{
+      const members=JSON.parse(localStorage.getItem("monsterCollection"));
+      localStorage.setItem("scanbornPinnedMonsters",JSON.stringify(members.slice(0,3).map(m=>m.barcode)));
+      showSection("battleSection");
+      document.getElementById("arenaModeButton").click();
+    });
+    const cdp=await context.newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate",{rate:4});
+    const results=await page.evaluate(()=>{
+      const root=document.getElementById("battleMonsterSelect");
+      const original=[...root.children];
+      const steps=[
+        ["quickSquadStrongest",3],["quickSquadClear",0],
+        ["quickSquadBalanced",3],["quickSquadCounter",3],
+        ["quickSquadPinned",3],["quickSquadClear",0]
+      ];
+      return steps.map(([id,expected])=>{
+        const started=performance.now();
+        document.getElementById(id).click();
+        void root.scrollHeight;
+        const cards=[...root.children],selected=cards.filter(c=>c.classList.contains("selected"));
+        const result={id,ms:performance.now()-started,cards:cards.length,
+          retained:cards.filter((card,i)=>card===original[i]).length,
+          selected:selected.length,expected,
+          selectedLabels:selected.map(c=>c.querySelector("button").textContent).sort(),
+          disabledUnselected:cards.filter(c=>!c.classList.contains("selected")&&c.querySelector("button").disabled).length};
+        return result;
+      });
+    });
+    console.log("Squad 300-card benchmark:",JSON.stringify(results));
+    for(const step of results){
+      assert.equal(step.cards,count);
+      assert.equal(step.retained,count,"A selection-only action does not rebuild cards");
+      assert.equal(step.selected,step.expected);
+      assert.equal(step.disabledUnselected,step.expected===3?count-3:0);
+      if(step.expected)assert.deepEqual(step.selectedLabels,["REMOVE FROM SQUAD • 1","REMOVE FROM SQUAD • 2","REMOVE FROM SQUAD • 3"]);
+    }
+    // Manual selection, removal and the held-item dialog remain functional.
+    const first=page.locator("#battleMonsterSelect .battle-select-card").first();
+    await first.getByRole("button",{name:"SELECT SCANBORN",exact:true}).click();
+    await first.getByRole("button",{name:"REMOVE FROM SQUAD • 1"}).click();
+    await first.getByRole("button",{name:"Moves & held item"}).click();
+    await page.locator(".kit-dialog").waitFor({state:"visible"});
+    await page.locator(".kit-dialog").getByRole("button",{name:"Close",exact:true}).click();
+    assert.equal(await page.evaluate(()=>localStorage.getItem("monsterCollection")),before);
+    assert.deepEqual(errors,[]);
+  }finally{await context.close();}
+});
