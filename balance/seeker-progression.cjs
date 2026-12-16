@@ -27,7 +27,7 @@ vm.runInContext([
 ].join("\n"),rules);
 const scanAward=amount(source,/missionEvent\("scans",(\d+)\)/);
 if([...source.matchAll(/missionEvent\("scans",(\d+)\)/g)].some(m=>Number(m[1])!==scanAward))throw Error("Discovery XP differs by claim path");
-const repeatAward=amount(section("async function processDailyScan(","function makeScanner("),/repeat&&awardSeekerXP\((\d+)\)/);
+const repeatAward=amount(section("async function processDailyScan(","function makeScanner("),/owned&&awardSeekerXP\((\d+)\)/);
 const captureXP=amount(section("function showDiscovery(","function discoverMonster("),/addXP\(monster,(\d+)\)/);
 const duplicateXP=level=>rules.duplicateScanXP(level);
 const repeatMonsterXP=duplicateXP(1);
