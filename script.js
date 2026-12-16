@@ -672,6 +672,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       firstHuntCamera = false;
       if (currentSection === "scannerSection") suspendScannerCamera();
     }
+    if(currentSection==="collectionSection"&&sectionId!==currentSection){
+      rememberCollectionScroll();
+      const profile=document.getElementById("collectionProfile");
+      if(profile){profile.hidden=true;profile.replaceChildren();}
+    }
     const firstHuntOpen = sectionId === "firstHuntSection";
     document.getElementById("mainGameNav").hidden = firstHuntOpen || firstHuntCamera;
     document.getElementById("firstHuntCameraGuide").hidden = !firstHuntCamera;
@@ -738,8 +743,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       showBattleSetupStep(pendingWildEncounter ? "squad" : "modes");
       if(secureWildPending())renderSecureWild();
     }
-    if (currentSection !== sectionId) window.scrollTo?.(0, 0);
+    const changedSection=currentSection!==sectionId;
+    if (changedSection) window.scrollTo?.(0, 0);
     currentSection = sectionId;
+    if(changedSection&&sectionId==="collectionSection")restoreCollectionScroll();
     if(sectionId==="scannerSection"){
       refreshVisibleScannerPanels(true);
       // Warm the decoder only on the scanner screen, never on Home or BornDex.
@@ -3732,6 +3739,34 @@ document.addEventListener("DOMContentLoaded", async () => {
     return card;
   }
 
+  function usefulXPQuantity(monster,perItem,stock,mode){
+    if(!monster||monster.level>=100||!Number.isFinite(perItem)||perItem<=0||!Number.isSafeInteger(stock)||stock<1)return 0;
+    const next=Math.max(1,getXPRequired(monster)-monster.xp);
+    let wanted=1;
+    if(mode==="next")wanted=Math.ceil(next/perItem);
+    else if(mode==="max"){
+      let remaining=next;
+      for(let level=monster.level+1;level<100;level++)remaining+=getXPRequired({...monster,level});
+      wanted=Math.ceil(remaining/perItem);
+    }else wanted=Number(mode);
+    return Number.isFinite(wanted)&&wanted>=1?Math.max(1,Math.min(stock,Math.floor(wanted))):0;
+  }
+  function xpQuantityButtons(quantity,selection,update){
+    const row=document.createElement("div");row.className="xp-quantity-shortcuts";
+    row.setAttribute("role","group");row.setAttribute("aria-label","EXP quantity shortcuts");
+    const shortcuts=[["1","1"],["5","5"],["10","10"],["Next level","next"],["Max useful","max"]];
+    const buttons=shortcuts.map(([label,mode])=>{
+      const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent=label;
+      button.onclick=()=>{const {monster,perItem,stock}=selection();const count=usefulXPQuantity(monster,perItem,stock,mode);
+        if(count){quantity.value=String(count);update();}};
+      row.append(button);return button;
+    });
+    row.refresh=()=>{const {monster,perItem,stock}=selection();for(const button of buttons)button.disabled=!usefulXPQuantity(monster,perItem,stock,"1");};
+    return row;
+  }
+  function xpProgressSummary(monster){
+    return monster.level>=100?"Level 100 · Max level":monster.xp+" / "+getXPRequired(monster)+" EXP toward Level "+(monster.level+1);
+  }
   function renderXPCapsulePicker(id=null, preferredBarcode=null) {
     const eligible=()=>id?availableXPCapsules().filter(r=>r.extractedEssence===id&&r.capsuleXP===itemCatalog[id].xp):legacyCapsules();
     const chooser = document.getElementById("trainingTarget");
@@ -3785,6 +3820,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const apply = document.createElement("button");
     apply.type = "button";
     apply.textContent = "Use selected crystals";
+    const shortcuts=xpQuantityButtons(quantity,()=>({monster:xpCapsuleRecipients().find(m=>m.barcode===recipient.value),perItem:Number(amount.value),stock:eligible().filter(r=>r.capsuleXP===Number(amount.value)).length}),renderPreview);
 
     function plan() {
       if (!collectionWritable || chooser.hidden) return null;
@@ -3797,16 +3833,18 @@ document.addEventListener("DOMContentLoaded", async () => {
       let earned = 0;
       const changes = [];
       for (const capsule of available.slice(0, count)) {
+        if(after.level>=100)break;
         const gained = applyMonsterXP(after, capsule.capsuleXP);
         earned += gained;
         changes.push({capsule, left: capsule.capsuleXP - gained});
       }
-      return {target, after, earned, changes};
+      return {target, after, earned, changes,count};
     }
 
     function renderPreview() {
       const available = eligible().filter(record => record.capsuleXP === Number(amount.value)).length;
       quantity.max = String(available);
+      shortcuts.refresh();
       const choice = plan();
       apply.disabled = !choice || choice.earned <= 0;
       if (!choice) {
@@ -3817,7 +3855,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       const remaining = choice.changes.reduce((sum, entry) => sum + entry.left, 0);
       preview.textContent = "+" + choice.earned + " XP for " + name +
         " • Level " + choice.target.level + " → " + choice.after.level +
-        (remaining ? " • " + remaining + " unused XP retained in crystals" : "");
+        " • "+xpProgressSummary(choice.after)+
+        (remaining ? " • " + remaining + " unused XP retained in crystals" : "")+
+        (choice.count>choice.changes.length?" • "+(choice.count-choice.changes.length)+" untouched crystal(s) kept":"");
     }
 
     amount.onchange = recipient.onchange = quantity.oninput = renderPreview;
@@ -3848,7 +3888,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     close.className = "secondary";
     close.textContent = "Close Essence Crystal picker";
     close.onclick = () => { chooser.hidden = true; };
-    chooser.replaceChildren(heading, amountLabel, quantityLabel, recipientLabel, preview, apply, close);
+    chooser.replaceChildren(heading, amountLabel, quantityLabel, recipientLabel, shortcuts, preview, apply, close);
     chooser.hidden = false;
     renderPreview();
     heading.scrollIntoView({block:"nearest"});
@@ -3884,10 +3924,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     const apply=document.createElement("button");apply.type="button";apply.textContent="Use selected items";
     const cancel=document.createElement("button");cancel.type="button";cancel.className="secondary";cancel.textContent="Close item picker";
     cancel.onclick=()=>{chooser.hidden=true;};
+    const shortcuts=xpQuantityButtons(quantity,()=>{
+      const monster=monsters.find(m=>m.barcode===targetSelect.value&&!m.reserved&&collection.includes(m)&&!monsterBusy(m));
+      const perItem=monster?Math.ceil((item.xp||trainingCrystalXP(monster))*(1+gearFor(monster,"relic")+geneBonus(monster,"Adaptive"))):0;
+      return {monster,perItem,stock:inventory[id]||0};
+    },update);
     function plan(){
       const monster=monsters.find(m=>m.barcode===targetSelect.value);
       const count=Number(quantity.value);
-      if(chooser.hidden||!monster||!collection.includes(monster)||monsterBusy(monster)||!Number.isSafeInteger(count)||count<1||count>inventory[id]||!inventoryWritable||!collectionWritable)return null;
+      if(chooser.hidden||!monster||monster.reserved||monster.level>=100||!collection.includes(monster)||monsterBusy(monster)||!Number.isSafeInteger(count)||count<1||count>inventory[id]||!inventoryWritable||!collectionWritable)return null;
       const after={...monster};
       const perItem=item.xp||trainingCrystalXP(monster);
       const boosted=Math.ceil(perItem*(1+gearFor(monster,"relic")+geneBonus(monster,"Adaptive")));
@@ -3901,11 +3946,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     function update(){
       quantity.max=String(Math.max(1,inventory[id]||0));
+      shortcuts.refresh();
       const chosen=plan();
       apply.disabled=!chosen||chosen.used===0;
       if(!chosen){preview.textContent="Choose an eligible Scanborn and a quantity between 1 and "+inventory[id]+".";return;}
       preview.textContent=(chosen.monster.nickname||chosen.monster.name)+": Level "+chosen.monster.level+" → "+chosen.after.level+
-        " • +"+chosen.applied+" EXP • "+chosen.used+" item"+(chosen.used===1?"":"s")+" consumed"+
+        " • +"+chosen.applied+" EXP • "+xpProgressSummary(chosen.after)+" • "+chosen.used+" item"+(chosen.used===1?"":"s")+" consumed"+
         (chosen.count>chosen.used?" • "+(chosen.count-chosen.used)+" unused item(s) kept":"");
     }
     targetSelect.onchange=quantity.oninput=update;
@@ -3932,7 +3978,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       renderInventory();
       inventoryStatus.textContent=(chosen.monster.nickname||chosen.monster.name)+" gained "+chosen.applied+" EXP using "+chosen.used+" "+item.name+".";
     };
-    chooser.append(heading,targetLabel,quantityLabel,preview,apply,cancel);
+    chooser.append(heading,targetLabel,quantityLabel,shortcuts,preview,apply,cancel);
     update();
     heading.scrollIntoView({block:"nearest"});
   }
@@ -4455,11 +4501,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     heading.textContent="EXP Training Assistant";
     const progress=document.createElement("p");
     progress.className="smart-essence-level";
-    progress.textContent=(monster.nickname||monster.name)+" · Level "+monster.level+" → "+estimateEssenceUse(monster,plan.total).level;
+    const projected={...monster};applyMonsterXP(projected,plan.total);
+    progress.textContent=(monster.nickname||monster.name)+" · Level "+monster.level+" → "+projected.level+" · "+xpProgressSummary(projected);
     const summary=document.createElement("div");
     summary.className="smart-essence-summary";
+    const estimate=estimateEssenceUse(monster,plan.total);
     for(const [label,value] of [["EXP needed",plan.needed],["EXP supplied",plan.total],
-      [monster.level===99?"EXP unused at Level 100":"EXP carried forward",plan.wasted]]){
+      [estimate.level===100?"EXP unused at Level 100":"EXP carried forward",estimate.level===100?estimate.wasted:plan.wasted]]){
       const line=document.createElement("div");line.className="smart-essence-stat";
       const name=document.createElement("span");name.textContent=label;
       const amount=document.createElement("strong");amount.textContent=String(value);
@@ -4535,6 +4583,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   function showMonsterDetails(monster, focusClaimableQuest = false) {
     updateMonsterForm(monster);
     const profile = document.getElementById("collectionProfile");
+    if(profile.hidden)rememberCollectionScroll();
     profile.hidden = false;
     profile.className="inventory-card rarity-"+monster.rarity.toLowerCase()+" type-"+getBattleType(monster);
     profile.replaceChildren();
@@ -4591,7 +4640,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const multi=planNextLevelEssence(monster,availableEssenceChoices(monster));
         if(multi){
           const note=document.createElement("p");
-          note.textContent="Training assistant: "+multi.count+" items to reach Level "+(monster.level+1)+
+          note.textContent="Training assistant: "+multi.count+" items to reach Level "+estimateEssenceUse(monster,multi.total).level+
             " · "+multi.total+" EXP"+(multi.wasted?
               " · "+multi.wasted+(monster.level===99?" EXP unused at Level 100":" EXP toward next level"):"");
           quickActions.append(note);
@@ -4635,7 +4684,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const pinProfile=document.createElement("button");
     pinProfile.type="button";
     const profilePinned=pinnedMonsters().has(monster.barcode);
-    pinProfile.textContent=profilePinned?"★ Unpin from quick access":"☆ Pin for quick access";
+    pinProfile.textContent=profilePinned?"★ Unpin (remove pin protection)":"☆ Pin & protect";
     pinProfile.setAttribute("aria-pressed",String(profilePinned));
     pinProfile.onclick=()=>{togglePinnedMonster(monster);showMonsterDetails(monster);};
     quickActions.append(pinProfile);
@@ -4660,6 +4709,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     closeButton.addEventListener("click", () => {
       profile.hidden = true;
       profile.replaceChildren();
+      restoreCollectionScroll();
     });
 
     profile.append(
@@ -6287,71 +6337,110 @@ function selectBattleMode(mode) {
 
   // Squad presets store only barcode references, never a copy of monster stats or saves.
   const squadPresetKey="scanbornBattleSquadPresets";
-  const squadPresetSlots=3;
+  const squadPresetNameKey="scanbornBattleSquadPresetNamesV1";
+  const squadPresetSlots=6;
+  const defaultSquadNames=["Standard Arena","Rival Trainers","Adventure","Tower","Championship","Custom"];
   function readSquadPresets(){
     try{
       const saved=JSON.parse(gameStorage.getItem(squadPresetKey)||"[]");
-      if(!Array.isArray(saved)||saved.length>squadPresetSlots)return [];
+      if(!Array.isArray(saved))return Array.from({length:squadPresetSlots},()=>[]);
       return Array.from({length:squadPresetSlots},(_,i)=>{
         const codes=saved[i];
         return Array.isArray(codes)&&codes.length>=1&&codes.length<=MAX_SQUAD_SIZE&&
-          codes.every(c=>typeof c==="string"&&c.length<=80)&&new Set(codes).size===codes.length?codes:[];
+          codes.every(c=>typeof c==="string"&&c.length>0&&c.length<=80)&&new Set(codes).size===codes.length?codes:[];
       });
     }catch(error){return Array.from({length:squadPresetSlots},()=>[]);}
   }
+  function readSquadPresetNames(){
+    const names=defaultSquadNames.slice();
+    try{
+      const values=JSON.parse(gameStorage.getItem(squadPresetNameKey)||"[]");
+      if(Array.isArray(values))for(let i=0;i<squadPresetSlots;i++){
+        if(typeof values[i]==="string"&&values[i].trim())names[i]=values[i].trim().slice(0,32);
+      }
+    }catch(error){}
+    return names;
+  }
+  function eligiblePresetTeam(codes){
+    const team=[];
+    for(const code of codes){
+      const member=collection.find(m=>m.barcode===code&&!m.reserved&&!m.donated&&!monsterBusy(m));
+      if(!member||team.includes(member)||team.length>=MAX_SQUAD_SIZE)continue;
+      if(member.rarity==="Mythical"&&team.some(m=>m.rarity==="Mythical"))continue;
+      team.push(member);
+    }
+    return team;
+  }
+  let chosenPresetSlot=0;
   function renderSquadPresets(message=""){
     const actions=document.getElementById("squadPresetActions");
     if(!actions)return;
     actions.replaceChildren();
     const status=document.getElementById("squadPresetStatus");
     if(status)status.textContent=message;
-    const saved=readSquadPresets();
-    for(let slot=0;slot<squadPresetSlots;slot++){
-      const codes=saved[slot]||[];
-      const group=document.createElement("div");
-      group.className="squad-preset-slot";
-      const name=document.createElement("strong");
-      const members=codes.map(code=>collection.find(m=>m.barcode===code)).filter(Boolean);
-      name.textContent="Team "+(slot+1)+" · "+(codes.length?members.map(m=>m.nickname||m.name).join(", ")||"Unavailable members":"Empty");
-      const load=document.createElement("button");
-      load.type="button";load.textContent="Load team";load.disabled=!codes.length;
-      load.onclick=()=>{
-        const eligible=codes.map(code=>collection.find(m=>m.barcode===code&& !m.reserved&&!m.donated&&!onExpedition(m))).filter(Boolean);
-        const team=[];
-        for(const member of eligible){
-          if(team.length===MAX_SQUAD_SIZE)break;
-          if(member.rarity==="Mythical"&&team.some(m=>m.rarity==="Mythical"))continue;
-          team.push(member);
-        }
-        if(!team.length){renderSquadPresets("Team "+(slot+1)+" has no available Scanborn. Check Sanctuary and expeditions.");return;}
-        selectedSquad=team;
-        updateSquadSummary();
-        refreshSquadCards();
-        renderSquadPresets("Loaded Team "+(slot+1)+(team.length<codes.length?" — unavailable members were skipped.":"."));
-      };
-      const save=document.createElement("button");
-      save.type="button";save.textContent="Save current squad";
-      save.disabled=!selectedSquad.length;
-      save.onclick=()=>{
-        if(!selectedSquad.length)return;
-        const current=readSquadPresets();
-        current[slot]=selectedSquad.map(m=>m.barcode);
-        try{
-          gameStorage.setItem(squadPresetKey,JSON.stringify(current));
-          renderSquadPresets("Team "+(slot+1)+" saved on this device.");
-        }catch(error){renderSquadPresets("Unable to save the team. Check device storage.");}
-      };
-      const clear=document.createElement("button");
-      clear.type="button";clear.textContent="Clear saved team";clear.disabled=!codes.length;
-      clear.onclick=()=>{
-        const current=readSquadPresets();
-        current[slot]=[];
-        try{gameStorage.setItem(squadPresetKey,JSON.stringify(current));renderSquadPresets("Team "+(slot+1)+" cleared.");}
-        catch(error){renderSquadPresets("Unable to clear team. Check device storage.");}
-      };
-      group.append(name,load,save,clear);
-      actions.append(group);
+    const saved=readSquadPresets(),names=readSquadPresetNames();
+    const slot=chosenPresetSlot;
+    const codes=saved[slot]||[];
+    const selectorLabel=document.createElement("label");
+    selectorLabel.textContent="Saved team";
+    const selector=document.createElement("select");
+    selector.setAttribute("aria-label","Choose saved squad");
+    for(let i=0;i<squadPresetSlots;i++){
+      const option=document.createElement("option");
+      option.value=String(i);option.textContent=(i+1)+". "+names[i]+(saved[i].length?" · "+saved[i].length+"/3":" · Empty");
+      selector.append(option);
     }
+    selector.value=String(slot);
+    selector.onchange=()=>{
+      const next=Number(selector.value);
+      if(Number.isInteger(next)&&next>=0&&next<squadPresetSlots)chosenPresetSlot=next;
+      renderSquadPresets();
+    };
+    selectorLabel.append(selector);actions.append(selectorLabel);
+    const group=document.createElement("div");group.className="squad-preset-slot";
+    const name=document.createElement("strong");
+    name.textContent=codes.length?codes.map(code=>collection.find(m=>m.barcode===code)).map(m=>m?(m.nickname||m.name):"Unavailable member").join(" · "):"No squad saved in this slot.";
+    const available=eligiblePresetTeam(codes);
+    const readiness=document.createElement("small");
+    readiness.textContent=codes.length?available.length+" of "+codes.length+" saved members available":"Select monsters, then save your current squad.";
+    const nameLabel=document.createElement("label");nameLabel.textContent="Team name";
+    const input=document.createElement("input");input.type="text";input.maxLength=32;input.value=names[slot];input.setAttribute("aria-label","Saved team name");nameLabel.append(input);
+    const rename=document.createElement("button");rename.type="button";rename.textContent="Rename";
+    rename.onclick=()=>{
+      const next=input.value.trim().slice(0,32);
+      if(!next){renderSquadPresets("Enter a team name.");return;}
+      const current=readSquadPresetNames();current[slot]=next;
+      try{gameStorage.setItem(squadPresetNameKey,JSON.stringify(current));renderSquadPresets("Team renamed.");}
+      catch(error){renderSquadPresets("Could not save the name. Check storage.");}
+    };
+    const load=document.createElement("button");load.type="button";load.textContent="Load team";load.disabled=!available.length;
+    load.onclick=()=>{
+      const fresh=readSquadPresets()[slot]||[],team=eligiblePresetTeam(fresh);
+      if(!team.length){renderSquadPresets("No available Scanborn in this team.");return;}
+      selectedSquad=team;
+      updateSquadSummary();refreshSquadCards();
+      renderSquadPresets("Loaded "+readSquadPresetNames()[slot]+(team.length<fresh.length?" — unavailable members were skipped.":"."));
+    };
+    const save=document.createElement("button");save.type="button";save.textContent=codes.length?"Replace saved squad":"Save current squad";
+    save.disabled=!selectedSquad.length;
+    save.onclick=()=>{
+      const team=eligiblePresetTeam(selectedSquad.map(m=>m.barcode));
+      if(!team.length){renderSquadPresets("Choose an available squad first.");return;}
+      const current=readSquadPresets();
+      if(current[slot].length&&!confirm("Replace the saved squad in "+names[slot]+"?"))return;
+      current[slot]=team.map(m=>m.barcode);
+      try{gameStorage.setItem(squadPresetKey,JSON.stringify(current));renderSquadPresets(names[slot]+" saved on this device.");}
+      catch(error){renderSquadPresets("Unable to save the team. Check device storage.");}
+    };
+    const clear=document.createElement("button");clear.type="button";clear.textContent="Clear saved team";clear.disabled=!codes.length;
+    clear.onclick=()=>{
+      if(!confirm("Clear the saved squad in "+names[slot]+"? Your Scanborn will remain in your collection."))return;
+      const current=readSquadPresets();current[slot]=[];
+      try{gameStorage.setItem(squadPresetKey,JSON.stringify(current));renderSquadPresets(names[slot]+" cleared.");}
+      catch(error){renderSquadPresets("Unable to clear team. Check device storage.");}
+    };
+    const buttons=document.createElement("div");buttons.className="squad-preset-buttons";buttons.append(load,save,rename,clear);
+    group.append(name,readiness,nameLabel,buttons);actions.append(group);
   }
   function chooseBalancedSquad(eligible){
     // Deterministic selection, valuing actual attack and defensive coverage
@@ -6849,6 +6938,53 @@ function selectBattleMode(mode) {
   // Store barcode references only; never mutate collection data for UI preferences.
   const pinnedMonsterKey="scanbornPinnedMonsters";
   let pinnedOnly=false;
+  const collectionViewKey="scanbornCollectionViewV1";
+  const collectionFilterDefaults={collectionSort:"prestige",collectionRoleFilter:"all",collectionTypeFilter:"all",collectionRarityFilter:"all"};
+  let collectionScroll={active:0,reserve:0};
+  function collectionTabKey(){return showingReserve?"reserve":"active";}
+  function validCollectionScroll(value){return Number.isFinite(value)&&value>=0?Math.min(1000000,Math.round(value)):0;}
+  function restoreCollectionPreferences(){
+    try{
+      const saved=JSON.parse(gameStorage.getItem(collectionViewKey)||"null");
+      if(!saved||typeof saved!=="object"||Array.isArray(saved))return;
+      for(const [id,fallback] of Object.entries(collectionFilterDefaults)){
+        const select=document.getElementById(id);
+        if(select)select.value=Array.from(select.options||[]).some(option=>option.value===saved.filters?.[id])?saved.filters[id]:fallback;
+      }
+      const search=document.getElementById("collectionSearch");
+      if(search&&typeof saved.search==="string")search.value=saved.search.slice(0,80);
+      const foldout=document.getElementById("collectionFilterFoldout");
+      if(foldout)foldout.open=saved.foldoutOpen===true;
+      pinnedOnly=saved.pinnedOnly===true;
+      showingReserve=saved.reserve===true;
+      collectionScroll={active:validCollectionScroll(saved.scroll?.active),reserve:validCollectionScroll(saved.scroll?.reserve)};
+    }catch(error){/* Preference corruption must never block gameplay. */}
+  }
+  function persistCollectionPreferences(){
+    try{
+      const filters=Object.fromEntries(Object.entries(collectionFilterDefaults).map(([id,fallback])=>[id,document.getElementById(id)?.value||fallback]));
+      const next=JSON.stringify({filters,search:(document.getElementById("collectionSearch")?.value||"").slice(0,80),foldoutOpen:document.getElementById("collectionFilterFoldout")?.open===true,pinnedOnly,reserve:showingReserve,scroll:collectionScroll});
+      if(gameStorage.getItem(collectionViewKey)!==next)gameStorage.setItem(collectionViewKey,next);
+    }catch(error){/* Nonessential UI preferences must never block saves. */}
+  }
+  function rememberCollectionScroll(){
+    const profile=document.getElementById("collectionProfile");
+    if(currentSection!=="collectionSection"||profile&&!profile.hidden)return;
+    collectionScroll[collectionTabKey()]=validCollectionScroll(window.scrollY);
+    persistCollectionPreferences();
+  }
+  function restoreCollectionScroll(){
+    if(currentSection==="collectionSection")window.scrollTo?.(0,collectionScroll[collectionTabKey()]);
+  }
+  function collectionFiltersChanged(){
+    collectionScroll={active:0,reserve:0};
+    persistCollectionPreferences();
+    renderCollection(false,true);
+  }
+  restoreCollectionPreferences();
+  document.getElementById("collectionFilterFoldout")?.addEventListener("toggle",persistCollectionPreferences);
+  window.addEventListener("pagehide",rememberCollectionScroll);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)rememberCollectionScroll();});
   function pinnedMonsters(){
     try{
       const value=JSON.parse(gameStorage.getItem(pinnedMonsterKey)||"[]");
@@ -6859,7 +6995,13 @@ function selectBattleMode(mode) {
   function togglePinnedMonster(monster){
     if(!collection.some(m=>m.barcode===monster.barcode))return;
     const pinned=pinnedMonsters();
-    if(pinned.has(monster.barcode))pinned.delete(monster.barcode);else pinned.add(monster.barcode);
+    if(pinned.has(monster.barcode)){
+      if(monster.reserved&&!confirm("Unpin this Scanborn? It will no longer have pin protection from Essence Extraction on this device."))return;
+      pinned.delete(monster.barcode);
+    }else{
+      if(pinned.size>=500){reserveNotice("You have reached the 500-pin limit. Unpin an existing Scanborn first.");return;}
+      pinned.add(monster.barcode);
+    }
     try{
       gameStorage.setItem(pinnedMonsterKey,JSON.stringify([...pinned]));
       renderCollection();
@@ -6868,7 +7010,7 @@ function selectBattleMode(mode) {
   const pinnedFilterButton=document.getElementById("collectionPinnedFilter");
   if(pinnedFilterButton)pinnedFilterButton.onclick=()=>{
     pinnedOnly=!pinnedOnly;
-    renderCollection(false,true);
+    collectionFiltersChanged();
   };
   // Pure filtering rule shared by desktop, iPhone and automated tests.
   function filterVisibleCollection(visible, filters={}){
@@ -7030,7 +7172,7 @@ function selectBattleMode(mode) {
       const pinButton=document.createElement("button");
       pinButton.type="button";
       pinButton.className="secondary monster-pin-button";
-      pinButton.textContent=isPinned?"★ Unpin":"☆ Pin";
+      pinButton.textContent=isPinned?"★ Pinned":"☆ Pin";
       pinButton.setAttribute("aria-pressed",String(isPinned));
       pinButton.setAttribute("aria-label",(isPinned?"Unpin ":"Pin ")+(monster.nickname||monster.name));
       pinButton.onclick=()=>togglePinnedMonster(monster);
@@ -7154,13 +7296,15 @@ function selectBattleMode(mode) {
   }
 
   function showReserveTab(reserve) {
-    if (showingReserve !== reserve) document.getElementById("collectionRoleFilter").value = "all";
+    rememberCollectionScroll();
     showingReserve = reserve;
+    persistCollectionPreferences();
     const profile = document.getElementById("collectionProfile");
     profile.hidden = true;
     profile.replaceChildren();
     reserveNotice("");
     renderCollection();
+    restoreCollectionScroll();
   }
 
   function moveMonsterToReserve(monster, {reviewReserve = false, stayInView = false} = {}) {
@@ -7190,6 +7334,7 @@ function selectBattleMode(mode) {
 
     function protectionMessage() {
       if (expansion.profile?.favourite === monster.barcode) return "Your favourite is protected from dismissal.";
+      if (pinnedMonsters().has(monster.barcode)) return "Pinned Scanborn are protected from Essence Extraction on this device. Unpin it first if you really intend to dismiss it.";
       if (monsterBusy(monster)) return "Finish this Scanborn’s battle or expedition before dismissing it.";
       if (!collectionWritable || !expansionWritable) return "Storage is unavailable for dismissal.";
       return "";
@@ -10069,9 +10214,9 @@ if(roleMoveButton) roleMoveButton.addEventListener("click",()=>{
   applyPlayerAttack(getMoveDamage(currentBattle.player,currentBattle.enemy,0.85),"uses Signal Jam",false,"Enemy loses up to "+(35+Math.round(100*gearFor(currentBattle.player,"orb")))+" Signal."+jamSpecial(currentBattle.enemy));
 });
 const collectionRoleFilter=document.getElementById("collectionRoleFilter");
-if(collectionRoleFilter)collectionRoleFilter.addEventListener("change",()=>renderCollection(false,true));
+if(collectionRoleFilter)collectionRoleFilter.addEventListener("change",collectionFiltersChanged);
 for(const id of ["collectionTypeFilter","collectionRarityFilter"]){
-  document.getElementById(id)?.addEventListener("change",()=>renderCollection(false,true));
+  document.getElementById(id)?.addEventListener("change",collectionFiltersChanged);
 }
 document.getElementById("collectionClearFilters")?.addEventListener("click",()=>{
   for(const id of ["collectionRoleFilter","collectionTypeFilter","collectionRarityFilter"]){
@@ -10081,12 +10226,12 @@ document.getElementById("collectionClearFilters")?.addEventListener("click",()=>
   const search=document.getElementById("collectionSearch");
   if(search)search.value="";
   pinnedOnly=false;
-  renderCollection(false,true);
+  collectionFiltersChanged();
 });
 const collectionSort=document.getElementById("collectionSort");
-if(collectionSort)collectionSort.addEventListener("change",()=>renderCollection(false,true));
+if(collectionSort)collectionSort.addEventListener("change",collectionFiltersChanged);
 const collectionSearch=document.getElementById("collectionSearch");
-if(collectionSearch)collectionSearch.addEventListener("input",()=>renderCollection(false,true));
+if(collectionSearch)collectionSearch.addEventListener("input",collectionFiltersChanged);
 // V115: resolve enemy initiative before standard offensive moves.
 function enemyHasInitiative(player,enemy,key){
   if(key&&coreMoves[key]?.priority)return coreMoves[key].priority<0;

@@ -92,8 +92,8 @@ test("malformed pinned preferences fall back safely without overwriting collecti
 test("clear filters and live search are wired to re-render the collection",()=>{
   assert.match(js,/getElementById\("collectionClearFilters"\)\?\.addEventListener\("click"/);
   assert.match(js,/if\(search\)search\.value=""/);
-  assert.match(js,/pinnedOnly=false;\s*renderCollection\(false,true\)/);
-  assert.match(js,/collectionSearch\.addEventListener\("input",\(\)=>renderCollection\(false,true\)\)/);
+  assert.match(js,/pinnedOnly=false;\s*collectionFiltersChanged\(\)/);
+  assert.match(js,/collectionSearch\.addEventListener\("input",collectionFiltersChanged\)/);
 });
 test("iPhone-sized controls meet minimum 44px touch height and avoid small input text",()=>{
   assert.match(html,/id="collectionSearch"[^>]*min-height:44px;font-size:16px/);

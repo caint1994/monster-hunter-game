@@ -2601,3 +2601,12 @@ html:has(.seeker-focus-dialog[open]) {overflow:hidden;overscroll-behavior:none;}
   .game #homeHunterIdentity.seeker-home-identity {padding:9px;gap:9px;grid-template-columns:50px minmax(0,1fr);}
   #homeHunterIdentity.seeker-home-identity .seeker-raster-avatar {max-width:50px;}
 }
+
+/* Phase 8 collection and squad quality of life. */
+.squad-preset-actions{display:grid;gap:10px;min-width:0;}
+.squad-preset-actions label{display:grid;gap:5px;text-align:left;font-size:14px;}
+.squad-preset-actions select,.squad-preset-actions input{width:100%;min-height:44px;min-width:0;font-size:16px;}
+.squad-preset-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+.squad-preset-buttons button{font-size:13px;}
+.xp-quantity-shortcuts{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;}
+.xp-quantity-shortcuts button{flex:1 1 56px;min-height:44px;min-width:0;width:auto;margin:0;white-space:normal;font-size:14px;}

@@ -10,7 +10,7 @@
   <meta property="og:description" content="Scan everyday barcodes, discover creatures and battle in your browser.">
   <meta property="og:image" content="https://caint1994.github.io/monster-hunter-game/assets/beta/cover.jpg">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="style.css?v=20261216-seeker-profile-access">
+  <link rel="stylesheet" href="style.css?v=20261216-phase8-collection">
   <style>
 #inventorySupplyFilters[hidden]{display:none!important}#inventorySupplyFilters button{min-height:44px;flex:1 1 auto}#inventorySupplyFilters button[aria-pressed="true"]{outline:2px solid #22c55e;outline-offset:1px}
 
@@ -443,13 +443,13 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
   </div>
   <p id="monsterReserveStatus" role="status"></p>
   <label for="collectionSearch" style="display:block;margin:12px 0">Find a Scanborn
-    <input id="collectionSearch" type="search" placeholder="Search name, nickname or barcode" autocomplete="off" style="width:100%;min-height:44px;font-size:16px;margin-top:6px" aria-controls="collectionList">
+    <input id="collectionSearch" type="search" maxlength="80" placeholder="Search name, nickname or barcode" autocomplete="off" style="width:100%;min-height:44px;font-size:16px;margin-top:6px" aria-controls="collectionList">
   </label>
   <div class="collection-favourite-toolbar" role="group" aria-label="Pinned Scanborn filter">
     <button id="collectionPinnedFilter" type="button" aria-pressed="false">☆ Pinned only (0)</button>
-    <span id="collectionPinnedHint">Pin your most-used Scanborn for quick access.</span>
+    <span id="collectionPinnedHint">Pin favourites for quick access and protection from Essence Extraction on this device.</span>
   </div>
-  <details class="collection-foldout">
+  <details id="collectionFilterFoldout" class="collection-foldout">
     <summary>Sort &amp; filter</summary>
     <div class="collection-filters">
       <label>Sort by
@@ -462,7 +462,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
         <select id="collectionTypeFilter"><option value="all">All elements</option><option value="fire">Pyro</option><option value="water">Aqua</option><option value="earth">Earth</option><option value="electric">Thunder</option><option value="frost">Frost</option><option value="leaf">Leaf</option><option value="shadow">Shadow</option><option value="light">Light</option><option value="wind">Wind</option><option value="toxic">Toxic</option><option value="metal">Metal</option><option value="psychic">Psychic</option><option value="undead">Undead</option></select>
       </label>
       <label>Rarity
-        <select id="collectionRarityFilter"><option value="all">All rarities</option><option value="Common">Common</option><option value="Uncommon">Uncommon</option><option value="Rare">Rare</option><option value="Epic">Epic</option><option value="Legendary">Legendary</option></select>
+        <select id="collectionRarityFilter"><option value="all">All rarities</option><option value="Common">Common</option><option value="Uncommon">Uncommon</option><option value="Rare">Rare</option><option value="Epic">Epic</option><option value="Legendary">Legendary</option><option value="Mythical">Mythical</option></select>
       </label>
       
       <button id="collectionClearFilters" type="button">Clear filters</button>
@@ -665,8 +665,8 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
       </div>
       <section id="squadPresets" class="inventory-card" aria-labelledby="squadPresetsHeading" style="margin:12px 0;text-align:left">
         <h4 id="squadPresetsHeading">Saved battle teams</h4>
-        <p>Save up to three squads. Unavailable Scanborn will never be added automatically.</p>
-        <div id="squadPresetActions" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+        <p>Save up to six named squads on this device. Unavailable Scanborn are skipped when loading a team.</p>
+        <div id="squadPresetActions" class="squad-preset-actions"></div>
         <p id="squadPresetStatus" role="status" aria-live="polite"></p>
       </section>
       <div class="inventory-card" style="margin:12px 0;text-align:left" aria-label="Quick squad builder">
@@ -866,7 +866,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="artwork-portraits.js?v=20261216-retina1-gears1"></script>
 <script src="artwork-loading.js?v=20261216-retina1-virofang1"></script>
 <script src="seeker-avatar.js?v=20261216-seeker-v4-memory"></script>
-<script src="script.js?v=20261216-phase7f-beta"></script>
+<script src="script.js?v=20261216-phase8-collection"></script>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
 <p>Two free Arena modes, each with its own ranking. Keep this lobby open while searching or battling.</p>
