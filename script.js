@@ -6291,7 +6291,7 @@ function selectBattleMode(mode) {
         if(!team.length){renderSquadPresets("Team "+(slot+1)+" has no available Scanborn. Check Sanctuary and expeditions.");return;}
         selectedSquad=team;
         updateSquadSummary();
-        for(const choice of battleMonsterSelect.children)choice.__squadRefresh?.();
+        refreshSquadCards();
         renderSquadPresets("Loaded Team "+(slot+1)+(team.length<codes.length?" — unavailable members were skipped.":"."));
       };
       const save=document.createElement("button");
@@ -6340,8 +6340,11 @@ function selectBattleMode(mode) {
         // Preserve the strongest opening monster; complement it with the remaining slots.
         return strength*100+(team.length?synergy*Math.min(1,strength*2):0);
       };
-      candidates.sort((a,b)=>score(b)-score(a)||b.power-a.power||String(a.monster.barcode).localeCompare(String(b.monster.barcode)));
-      const chosen=candidates[0];team.push(chosen.monster);
+      // A round's score is stable until the next member is selected. Compute
+      // it once per candidate rather than rebuilding coverage in every comparison.
+      const chosen=candidates.map(entry=>({entry,value:score(entry)}))
+        .sort((a,b)=>b.value-a.value||b.entry.power-a.entry.power||String(a.entry.monster.barcode).localeCompare(String(b.entry.monster.barcode)))[0].entry;
+      team.push(chosen.monster);
       chosen.counters.forEach(t=>covered.add(t));chosen.resists.forEach(t=>resisted.add(t));
       ranked.splice(ranked.indexOf(chosen),1);
     }
@@ -6375,8 +6378,9 @@ function selectBattleMode(mode) {
         return fresh*85+hits.length*25+safe*12+levelValue(m)+powers.get(m.barcode)/maxPower*55+
           (!types.has(getBattleType(m))&&team.length?15:0)+(!roles.has(getRole(m))&&team.length?12:0);
       };
-      choices.sort((a,b)=>score(b)-score(a)||b.level-a.level||String(a.barcode).localeCompare(String(b.barcode)));
-      const pick=choices[0];team.push(pick);
+      const pick=choices.map(monster=>({monster,value:score(monster)}))
+        .sort((a,b)=>b.value-a.value||b.monster.level-a.monster.level||String(a.monster.barcode).localeCompare(String(b.monster.barcode)))[0].monster;
+      team.push(pick);
       counters.get(pick.barcode).forEach(t=>covered.add(t));
       remaining.splice(remaining.indexOf(pick),1);
     }
@@ -6407,7 +6411,7 @@ function selectBattleMode(mode) {
     if(mode==="clear"){
       selectedSquad=[];
       if(status)status.textContent="Squad cleared. Your saved teams are untouched.";
-      renderBattleSelection();
+      renderBattleSelection(true,true);
       return;
     }
     let eligible=activeMonsters().filter(monster=>!onExpedition(monster)&&!monster.donated);
@@ -6421,7 +6425,7 @@ function selectBattleMode(mode) {
       const team=counterSquadCandidates(eligible,target);
       if(!team.length){if(status)status.textContent="No Scanborn are available for this battle.";return;}
       selectedSquad=team;
-      renderBattleSelection();
+      renderBattleSelection(true,true);
       const covered=new Set(team.flatMap(squadCounterTypes));
       const matchCount=target.types.filter(type=>covered.has(type)).length;
       if(status)status.textContent="Suggested team: "+team.map(m=>m.nickname||m.name).join(", ")+". Counters for "+matchCount+"/"+target.types.length+" opponent positions. Recommendation only; victory is not guaranteed.";
@@ -6431,7 +6435,7 @@ function selectBattleMode(mode) {
       const team=chooseBalancedSquad(eligible);
       if(!team.length){if(status)status.textContent="No Scanborn are currently available for battle.";return;}
       selectedSquad=team;
-      renderBattleSelection();
+      renderBattleSelection(true,true);
       if(status)status.textContent="Balanced squad: "+team.map(m=>m.nickname||m.name).join(", ")+". "+new Set(team.map(getBattleType)).size+" elements, "+new Set(team.map(getRole)).size+" battle roles, "+new Set(team.flatMap(squadCounterTypes)).size+"/"+standardTypes.length+" enemy elements countered by equipped moves.";
       return;
     }
@@ -6452,7 +6456,7 @@ function selectBattleMode(mode) {
       return;
     }
     selectedSquad=team;
-    renderBattleSelection();
+    renderBattleSelection(true,true);
     if(status)status.textContent=(mode==="pinned"?"Pinned favourites":"Strongest available")+" selected: "+team.map(m=>m.nickname||m.name).join(", ")+(team.length<MAX_SQUAD_SIZE?" ("+team.length+" available).":".");
   }
   document.getElementById("quickSquadStrongest")?.addEventListener("click",()=>quickBuildSquad("strongest"));
@@ -6460,7 +6464,20 @@ function selectBattleMode(mode) {
   document.getElementById("quickSquadBalanced")?.addEventListener("click",()=>quickBuildSquad("balanced"));
   document.getElementById("quickSquadCounter")?.addEventListener("click",()=>quickBuildSquad("counter"));
   document.getElementById("quickSquadClear")?.addEventListener("click",()=>quickBuildSquad("clear"));
-  function renderBattleSelection(includeRoster = true) {
+  function squadCardState(){
+    const slots=new Map();
+    selectedSquad.forEach((monster,index)=>{if(!slots.has(monster.barcode))slots.set(monster.barcode,index);});
+    return {slots,full:selectedSquad.length>=MAX_SQUAD_SIZE,mythical:selectedSquad.some(m=>m.rarity==="Mythical")};
+  }
+  function refreshSquadCards(){
+    const state=squadCardState();
+    for(const choice of battleMonsterSelect.children)choice.__squadRefresh?.(state);
+  }
+  function squadCardKey(monster){
+    // These are the values used by the card portrait, identity and level text.
+    return JSON.stringify([monster.barcode,monster.familyId,monster.name,monster.level,monster.rarity,monster.geneticTrait]);
+  }
+  function renderBattleSelection(includeRoster = true, reuseRoster = false) {
     renderHunterIdentity(document.getElementById("battleSetupIdentity"),"battleHunterIdentity");
     // Reselecting the battle tab retains squad composition until changed;
     // never store extra squad data inside a monster or its barcode.
@@ -6495,9 +6512,20 @@ function selectBattleMode(mode) {
     // Mode selection needs progress and unlock state, not a card for every creature.
     // Keep previously built artwork available for reuse when the squad opens.
     if(!includeRoster)return;
+    const available = activeMonsters();
+    // Quick picks only change the chosen squad. Keep card nodes, focus and
+    // decoded art if the underlying collection and displayed values still match.
+    // Full entry or a changed roster still follows the original rebuild path.
+    if(reuseRoster&&available.length&&available.length===battleMonsterSelect.children.length&&
+      available.every((monster,index)=>{
+        const card=battleMonsterSelect.children[index];
+        return card.__squadMonster===monster&&card.__squadKey===squadCardKey(monster);
+      })){
+      refreshSquadCards();
+      return;
+    }
     const artworkPool=reusableArtwork(battleMonsterSelect);
     battleMonsterSelect.replaceChildren();
-    const available = activeMonsters();
     if (!available.length) {
       const message = document.createElement("p");
       message.textContent = collection.length ? "Return a Scanborn from the Sanctuary to battle." : "You need to collect a Scanborn before battling!";
@@ -6505,9 +6533,12 @@ function selectBattleMode(mode) {
       return;
     }
 
+    const cardState=squadCardState();
     available.forEach(monster => {
       const card = document.createElement("div");
       card.className = "battle-select-card rarity-"+monster.rarity.toLowerCase()+" type-"+getBattleType(monster);
+      card.__squadMonster=monster;
+      card.__squadKey=squadCardKey(monster);
       const art = createArtwork(monster,false,false,artworkPool);
       const name = document.createElement("h3");
       name.textContent = monster.name;
@@ -6519,15 +6550,15 @@ function selectBattleMode(mode) {
       const identity = createTypeIdentity(monster);
       const selectButton = document.createElement("button");
 
-      function refresh() {
-        const slot = selectedSquad.findIndex(m => m.barcode === monster.barcode);
-        card.classList.remove("selected");
-        if (slot >= 0) card.classList.add("selected");
-        selectButton.textContent = slot >= 0
-          ? "REMOVE FROM SQUAD • " + (slot + 1)
-          : "SELECT SCANBORN";
-        if(onExpedition(monster)){selectButton.textContent="ON EXPEDITION";selectButton.disabled=true;return;}
-        selectButton.disabled = slot < 0 && (selectedSquad.length >= MAX_SQUAD_SIZE || (monster.rarity==="Mythical"&&selectedSquad.some(m=>m.rarity==="Mythical")));
+      let renderedSelected=false;
+      function refresh(state) {
+        const slot=state.slots.get(monster.barcode),selected=slot!==undefined;
+        const away=onExpedition(monster);
+        const label=away?"ON EXPEDITION":selected?"REMOVE FROM SQUAD • "+(slot+1):"SELECT SCANBORN";
+        const disabled=away||(!selected&&(state.full||(monster.rarity==="Mythical"&&state.mythical)));
+        if(renderedSelected!==selected){card.classList.toggle("selected",selected);renderedSelected=selected;}
+        if(selectButton.textContent!==label)selectButton.textContent=label;
+        if(selectButton.disabled!==disabled)selectButton.disabled=disabled;
       }
       selectButton.addEventListener("click", () => {
         if(onExpedition(monster))return;
@@ -6536,7 +6567,7 @@ function selectBattleMode(mode) {
         else if (selectedSquad.length < MAX_SQUAD_SIZE && (monster.rarity!=="Mythical"||!selectedSquad.some(m=>m.rarity==="Mythical"))) selectedSquad.push(monster);
         updateSquadSummary();
         renderSquadPresets();
-        for (const choice of battleMonsterSelect.children) choice.__squadRefresh?.();
+        refreshSquadCards();
       });
       card.__squadRefresh = refresh;
       const edit=document.createElement("button");
@@ -6554,7 +6585,7 @@ function selectBattleMode(mode) {
       };
       card.append(art, name, identity, level, rarity, selectButton,edit);
       battleMonsterSelect.appendChild(card);
-      refresh();
+      refresh(cardState);
     });
   }
 
@@ -8063,31 +8094,46 @@ function livingRivals() {
   return currentBattle.rivalSquad.filter(entry => entry.hp > 0);
 }
 
+// These roster rows show current state rather than running combat. Preserve
+// their identity until the squad itself changes, updating HP and classes only.
+function renderBattleRosterRows(root,members,activeIndex,rival=false){
+  const typeKey=entry=>entry.monster.familyId+"|"+entry.monster.name;
+  if(root.children.length!==members.length||members.some((entry,index)=>{
+    const line=root.children[index];
+    return line.__rosterEntry!==entry||line.__rosterType!==typeKey(entry);
+  })){
+    root.replaceChildren();
+    for(const entry of members){
+      const line=document.createElement("div");
+      line.__rosterEntry=entry;line.__rosterType=typeKey(entry);
+      line.append(createBattleTypeBadge(entry.monster),document.createElement("span"));
+      root.appendChild(line);
+    }
+  }
+  members.forEach((entry,index)=>{
+    const line=root.children[index];
+    const className="squad-member"+(index===activeIndex?" squad-member-active":"")+(entry.hp<=0?" squad-member-fainted":"");
+    const label=(rival&&entry.boss?"👑 "+entry.bossTitle+" • ":"")+entry.monster.name+" • "+entry.hp+"/"+entry.maxHP+" HP";
+    if(line.className!==className)line.className=className;
+    if(line.children[1].textContent!==label)line.children[1].textContent=label;
+  });
+}
+
 function renderRivalRoster() {
-  rivalRoster.replaceChildren();
   if (!currentBattle || !currentBattle.rivalSquad) {
+    if(rivalRoster.children.length)rivalRoster.replaceChildren();
     rivalRoster.hidden = true;
     rivalTrainerName.hidden = true;
     return;
   }
   rivalRoster.hidden = false;
   rivalTrainerName.hidden = false;
-  rivalTrainerName.textContent = (currentBattle.regionIndex !== null
+  const title=(currentBattle.regionIndex !== null
     ? "REGIONAL GAUNTLET: " : "RIVAL TRAINER: ") + currentBattle.rivalName +
     " • " + livingRivals().length + "/" +
       currentBattle.rivalSquad.length + " REMAINING";
-  currentBattle.rivalSquad.forEach((entry, index) => {
-    const line = document.createElement("div");
-    line.className = index === currentBattle.activeRivalIndex
-      ? "squad-member squad-member-active" : "squad-member";
-    if (entry.hp <= 0) line.className += " squad-member-fainted";
-    const name = document.createElement("span");
-    name.textContent = (entry.boss ? "👑 " + entry.bossTitle + " • " : "") +
-      entry.monster.name + " • " + entry.hp +
-      "/" + entry.maxHP + " HP";
-    line.append(createBattleTypeBadge(entry.monster), name);
-    rivalRoster.appendChild(line);
-  });
+  if(rivalTrainerName.textContent!==title)rivalTrainerName.textContent=title;
+  renderBattleRosterRows(rivalRoster,currentBattle.rivalSquad,currentBattle.activeRivalIndex,true);
 }
 
 function activateRivalMember(index) {
@@ -8209,20 +8255,11 @@ function livingSquadMembers() {
 }
 
 function renderSquadRoster() {
-  squadRoster.replaceChildren();
-  if (!currentBattle || !currentBattle.squad) return;
-  currentBattle.squad.forEach((member, index) => {
-    const line = document.createElement("div");
-    line.className = index === currentBattle.activeSquadIndex
-      ? "squad-member squad-member-active" : "squad-member";
-    if (member.hp <= 0) line.className += " squad-member-fainted";
-    const identity = createBattleTypeBadge(member.monster);
-    const label = document.createElement("span");
-    label.textContent = member.monster.name + " • " +
-      member.hp + "/" + member.maxHP + " HP";
-    line.append(identity, label);
-    squadRoster.appendChild(line);
-  });
+  if (!currentBattle || !currentBattle.squad){
+    if(squadRoster.children.length)squadRoster.replaceChildren();
+    return;
+  }
+  renderBattleRosterRows(squadRoster,currentBattle.squad,currentBattle.activeSquadIndex);
   squadSwitchButton.disabled = battleFinished || combatCondition(currentBattle.player)?.kind==="rooted" ||
     livingSquadMembers().length < 2;
 }
