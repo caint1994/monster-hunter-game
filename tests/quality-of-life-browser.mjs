@@ -29,8 +29,8 @@ before(async()=>{
   }
 });
 after(async()=>{await browser?.close();await new Promise(r=>server?server.close(r):r());});
-async function fixture({count=3,highLevel=false,width=390,regions=0,medals=[],championship=0,reducedMotion="reduce",beginner=false,lifetimeWins=0}={}){
-  const context=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true,reducedMotion});
+async function fixture({count=3,highLevel=false,width=390,regions=0,medals=[],championship=0,reducedMotion="reduce",beginner=false,lifetimeWins=0,timezoneId="UTC"}={}){
+  const context=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true,reducedMotion,timezoneId});
   await context.route("**/*",route=>route.request().url().startsWith(origin+"/")?route.continue():route.abort());
   await context.addInitScript(({count,highLevel,regions,medals,championship,beginner,lifetimeWins})=>{
     window.Html5QrcodeSupportedFormats={EAN_13:0};
@@ -869,5 +869,40 @@ test("community hunt reports remaining discoveries, verified reset information a
   assert.equal(await page.locator("#communityHuntDetails").isVisible(),false);
   assert.equal(await page.locator("#communityHuntRefresh").isEnabled(),true);
   assert.deepEqual(await saved(page),initial);assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test("daily play distinguishes UTC barcode reset and local mission reset and refreshes after midnight",async()=>{
+ const {context,page,errors}=await fixture({count:3,timezoneId:"America/New_York"});
+ try{
+  // Set the browser date without altering any game rule or grant.
+  await page.clock.setFixedTime(new Date("2026-12-16T23:55:00Z"));
+  await page.evaluate(()=>{
+   const d=new Date(),day=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+   localStorage.setItem("monsterHunterMissions",JSON.stringify({day,scans:1,wins:0,evolutions:0,claimed:[],achievements:[],lifetimeWins:0}));
+  });
+  await page.reload({waitUntil:"domcontentloaded"});
+  await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
+  await page.locator("#homeDailyDashboard summary").click();
+  assert.match(await page.locator("#homeDailyResetInfo").innerText(),/Mission reset in 5h 05m.*local midnight.*Barcode reset in 0h 05m.*00:00 UTC/);
+  assert.match(await page.locator("#homeDailySummary").innerText(),/1\/3 complete.*1 to claim/);
+  assert.match(await page.locator("#homeDailyStreak").innerText(),/1\/3/);
+  await page.locator("#homeDailyAction").click();
+  assert.equal(await page.locator("#missionsSection").isVisible(),true);
+  assert.equal(await page.locator('[data-mission-id="dailyEvolve"] button').evaluate(el=>document.activeElement===el),true);
+  await page.evaluate(()=>showSection("homeSection"));
+  await page.clock.setFixedTime(new Date("2026-12-17T00:05:00Z"));
+  await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+  assert.match(await page.locator("#homeDailySummary").innerText(),/1\/3 complete/,"UTC midnight must not reset local missions");
+  assert.match(await page.locator("#homeDailyResetInfo").innerText(),/Mission reset in 4h 55m.*Barcode reset in 23h 55m/);
+  await page.clock.setFixedTime(new Date("2026-12-17T05:05:00Z"));
+  await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+  assert.match(await page.locator("#homeDailySummary").innerText(),/0\/3 complete/);
+  assert.match(await page.locator("#homeDailyAction").innerText(),/Continue scanning/);
+  assert.equal(await page.locator("#homeDailyMissionsButton").getAttribute("data-reward-ready"),null);
+  await page.locator("#homeDailyAction").click();
+  assert.equal(await page.locator("#scannerSection").isVisible(),true);
+  assert.match(await page.locator("#scannerDailyResetInfo").innerText(),/00:00 UTC/);
+  assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
