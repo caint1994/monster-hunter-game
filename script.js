@@ -697,6 +697,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (sectionId === "trainingSection") renderTrainingCentre();
     if (sectionId === "marketplaceSection") renderMarketplace();
     if (sectionId === "adventureSection") renderAdventure();
+    if (sectionId === "collectionSection" && collectionViewDirty) renderCollection(true);
     if (sectionId === "bestiarySection") renderBestiary();
     if (sectionId === "inventorySection") renderInventory();
     if(typeof currentBattle!=="undefined"&&(currentBattle?.autoEnabled||currentBattle?.autoChainTimer!=null))stopEasyBattle(currentBattle,"Auto paused — left battle.");
@@ -721,6 +722,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const monsterPanel = document.getElementById("monsterPanel");
   const collectionCount = document.getElementById("collectionCount");
   const collectionList = document.getElementById("collectionList");
+  let collectionViewDirty=true;
   const bestiaryList = document.getElementById("bestiaryList");
   const bestiaryCount = document.getElementById("bestiaryCount");
   const bestiaryPercent = document.getElementById("bestiaryPercent");
@@ -6799,10 +6801,34 @@ function selectBattleMode(mode) {
       (!query||[monster.name,monster.nickname,monster.barcode].some(value=>String(value||"").toLocaleLowerCase().includes(query)))
     );
   }
-  function renderCollection() {
+  function renderCollection(forceVisible = false) {
+    collectionCount.textContent = collection.length;
+    document.getElementById("commonCount").textContent =
+      collection.filter(m => m.rarity === "Common").length;
+    document.getElementById("rareCount").textContent =
+      collection.filter(m => ["Rare", "Epic", "Legendary"].includes(m.rarity)).length;
+    document.getElementById("legendaryCount").textContent =
+      collection.filter(m => m.rarity === "Legendary").length;
+
+    const reserved = collection.filter(monster => monster.reserved);
+    const activeTab = document.getElementById("activeMonstersButton");
+    const reserveTab = document.getElementById("reserveMonstersButton");
+    activeTab.setAttribute("aria-pressed", String(!showingReserve));
+    reserveTab.setAttribute("aria-pressed", String(showingReserve));
+    reserveTab.textContent = "Sanctuary (" + reserved.length + ")";
+
+    // Saving progression and navigation notifications must never depend on
+    // opening BornDex. Defer only expensive, hidden visual work.
+    if(forceVisible!==true && currentSection!=="collectionSection"){
+      collectionViewDirty=true;
+      collection.forEach(updateMonsterForm);
+      saveCollection();
+      if(typeof applyRewardNotificationBadges==="function")applyRewardNotificationBadges();
+      return;
+    }
+
     renderPrestigeHall();
     renderShowcase();
-    collectionCount.textContent = collection.length;
     const artworkPool=reusableArtwork(collectionList);
     collectionList.replaceChildren();
     const claimAll=document.getElementById("collectionQuestRewardsButton");
@@ -6816,28 +6842,11 @@ function selectBattleMode(mode) {
       };
     }
 
-    document.getElementById("commonCount").textContent =
-      collection.filter(m => m.rarity === "Common").length;
-
-    document.getElementById("rareCount").textContent =
-      collection.filter(m =>
-        ["Rare", "Epic", "Legendary"].includes(m.rarity)
-      ).length;
-
-    document.getElementById("legendaryCount").textContent =
-      collection.filter(m => m.rarity === "Legendary").length;
-
     const roleFilter=document.getElementById("collectionRoleFilter");
     const typeFilter=document.getElementById("collectionTypeFilter")?.value||"all";
     const rarityFilter=document.getElementById("collectionRarityFilter")?.value||"all";
     const stageFilter="all";
     const sortMode=document.getElementById("collectionSort")?.value||"prestige";
-    const activeTab = document.getElementById("activeMonstersButton");
-    const reserveTab = document.getElementById("reserveMonstersButton");
-    const reserved = collection.filter(monster => monster.reserved);
-    activeTab.setAttribute("aria-pressed", String(!showingReserve));
-    reserveTab.setAttribute("aria-pressed", String(showingReserve));
-    reserveTab.textContent = "Sanctuary (" + reserved.length + ")";
     const visible = showingReserve ? reserved : activeMonsters();
     if (!visible.length) {
       const hint = document.createElement("p");
@@ -6953,6 +6962,7 @@ function selectBattleMode(mode) {
       collectionList.appendChild(card);
     });
 
+    collectionViewDirty=false;
     saveCollection();
     if(typeof applyRewardNotificationBadges==="function")applyRewardNotificationBadges();
   }

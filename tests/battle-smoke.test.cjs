@@ -1192,6 +1192,7 @@ function savedMonsters(app) {
 }
 
 async function openFirstMonster(app) {
+  app.browserWindow.showSection("collectionSection");
   const details = findText(app.el("collectionList"), "View details");
   assert.ok(details);
   await details.click();
@@ -1242,6 +1243,7 @@ test("choosing a duplicate from the comparison opens its dismissal reward", asyn
 });
 test("collection cards move and return monsters through the Reserve shortcut", async () => {
   const app = reserveFixture([monster]);
+  app.browserWindow.showSection("collectionSection");
   const card = app.el("collectionList").children[0];
   await findText(card, "Move to Sanctuary").click();
   assert.equal(app.el("activeMonstersButton")["aria-pressed"], "true");
@@ -2433,7 +2435,7 @@ test("V96 navigation markup retains all destinations and scanner reader",()=>{
  assert.match(html,/<input[^>]*id="barcodeCameraPhoto"[^>]*\bcapture="environment"/);
 });
 test("collection shows details and progression without a free XP button",()=>{
- const app=createGame();const card=app.el("collectionList").children[0];
+ const app=createGame();app.browserWindow.showSection("collectionSection");const card=app.el("collectionList").children[0];
  assert.ok(findText(card,"View details"));
  assert.ok(!card.children.some(x=>x.textContent.startsWith("TRAIN (+")));
  assert.ok(card.children.some(x=>x.className==="collection-card-extras"));
@@ -3124,4 +3126,30 @@ test("leaving the battle result cancels automatic progression",async()=>{
   for(let i=0;i<30;i++)app.advanceBattle();
   assert.equal(JSON.parse(app.storage.get("monsterDiscoveryExpansion")).standardCleared,1);
   assert.equal(app.el("collectionSection").style.display,"block");
+});
+
+
+test("BornDex builds cards on demand while saved progress and counts stay current", async()=>{
+  const app=createGame();
+  assert.equal(app.el("collectionList").children.length,0,"No hidden cards on startup");
+  assert.equal(app.el("collectionCount").textContent,1);
+  const before=savedMonsters(app)[0].xp;
+  await scanFixture(app,barcode);
+  const after=savedMonsters(app)[0].xp;
+  assert.ok(after>before,"The scan still saves EXP immediately");
+  assert.equal(app.el("collectionList").children.length,0,"Scanning does not build hidden cards");
+  app.browserWindow.showSection("collectionSection");
+  assert.equal(app.el("collectionList").children.length,1);
+  const card=app.el("collectionList").children[0];
+  assert.ok(findText(card,"View details"));
+  app.browserWindow.showSection("homeSection");
+  app.browserWindow.showSection("collectionSection");
+  assert.equal(app.el("collectionList").children[0],card,"Clean view is not rebuilt when reopened");
+  app.browserWindow.showSection("homeSection");
+  simulatePreviousScanDay(app);
+  await scanFixture(app,barcode);
+  assert.ok(savedMonsters(app)[0].xp>after,"Later scan saves even while a stale view is hidden");
+  assert.equal(app.el("collectionList").children[0],card,"Existing hidden cards are not rebuilt");
+  app.browserWindow.showSection("collectionSection");
+  assert.notEqual(app.el("collectionList").children[0],card,"The dirty view refreshes when reopened");
 });
