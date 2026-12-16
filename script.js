@@ -781,7 +781,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     if (sectionId !== "scannerSection") {
       firstHuntCamera = false;
-      if (currentSection === "scannerSection") suspendScannerCamera();
+      if (currentSection === "scannerSection"){scannerPhotoGeneration++;suspendScannerCamera();}
     }
     if(currentSection==="collectionSection"&&sectionId!==currentSection){
       rememberCollectionScroll();
@@ -3650,6 +3650,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       if(!saveExpansion({...expansion,claims:{...expansion.claims,[code]:reward.kind==="egg"?{...reward,baseline:uniqueDiscoveryCount()+1}:reward}})){statusText.textContent="Unable to save equipment.";return;}
       claim.disabled=true;missionEvent("scans",25);
       recordDiscovery("item",title.textContent,description.textContent);
+      const category={skin:"skin",fragment:"relic",key:"relic",secret:"secret",egg:"egg",essence:"essence",equipment:"equipment"}[reward.kind];
+      scannerFeedback("success","Discovery collected",title.textContent,description.textContent,[scanInventoryAction(category)]);
     }
     if(reward.rareEvent){const notice=document.createElement("p");notice.textContent="✦ EXCEPTIONAL DISCOVERY • "+reward.rareEvent.toUpperCase();monsterPanel.append(notice);}
     monsterPanel.append(title,description,claim);
@@ -4362,7 +4364,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
   document.getElementById("discoveryHistoryFilter")?.addEventListener("change",renderDiscoveryHistory);
-  function scannerFeedback(kind,title,details,next){
+  function scannerFeedback(kind,title,details,next,actions=[]){
     const card=document.getElementById("scannerRewardFeedback");
     if(!card)return;
     card.hidden=false;
@@ -4370,10 +4372,55 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.getElementById("scannerRewardTitle").textContent=title;
     document.getElementById("scannerRewardDetails").textContent=details;
     document.getElementById("scannerRewardNext").textContent=next;
+    const controls=document.getElementById("scannerRewardActions");
+    if(controls){
+      controls.replaceChildren();
+      for(const action of actions){
+        if(!action)continue;
+        const button=document.createElement("button");button.type="button";
+        button.textContent=action.label;
+        button.className="secondary";
+        button.disabled=scannerBusy;
+        button.onclick=action.go;
+        controls.append(button);
+      }
+      controls.hidden=!controls.children.length;
+    }
+  }
+  function scanInventoryAction(category="supplies"){
+    return {label:"Open Inventory",go:()=>{
+      inventoryView.category=inventoryCategory=category;
+      saveInventoryView();window.showSection("inventorySection");
+    }};
+  }
+  function scanBornDexAction(){
+    return {label:"Open BornDex",go:()=>window.showSection("collectionSection")};
+  }
+  // Retry only a physically decoded barcode held by this page. No persisted
+  // barcode, manual entry, automatic resubmission, or cross-day retry.
+  function scanLootRetryAction(barcode,accepted){
+    const day=accepted?pendingLootScans.get(barcode)?.day:new Date().toISOString().slice(0,10);
+    if(!day)return null;
+    const register=registerAccountScan,sandbox=developerScannerSandbox();
+    return {label:"Retry this reward",go:async()=>{
+      if(scannerBusy||scanner||document.hidden||currentSection!=="scannerSection")return;
+      if(day!==new Date().toISOString().slice(0,10)||register!==registerAccountScan||sandbox!==developerScannerSandbox()||
+        (accepted&&pendingLootScans.get(barcode)?.day!==day)){
+        scannerFeedback("info","Retry expired","This retry is no longer available.","Scan the physical barcode again to check eligibility.");
+        return;
+      }
+      showScannerResult(false);
+      statusText.textContent="Retrying barcode reward…";
+      scannerBusy=true;scannerControls();
+      try{await completeDecodedScan(barcode);}
+      finally{scannerBusy=false;scannerControls();}
+    }};
   }
   function clearScannerFeedback(){
     const card=document.getElementById("scannerRewardFeedback");
     if(card)card.hidden=true;
+    const actions=document.getElementById("scannerRewardActions");
+    if(actions){actions.replaceChildren();actions.hidden=true;}
     const reset=document.getElementById("scannerResetCountdown");if(reset)reset.hidden=true;
   }
   function inventoryRewardDescription(items){
@@ -4383,6 +4430,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     showScannerResult(true);
     barcodeNumber.textContent=barcode;
     monsterPanel.replaceChildren();
+    monsterPanel.style.display="none";
     clearScannerFeedback();
     if(plan.reason==="full"){
       const capped=(plan.capped||[]).map(id=>itemCatalog[id].name).join(", ");
@@ -4390,17 +4438,16 @@ document.addEventListener("DOMContentLoaded", async () => {
       scannerFeedback("warning","Inventory full",
         "Make room for the full reward (maximum 9,999 of each item). "+
         (accepted?"This scan was already accepted.":"No energy used for this scan."),
-        "Use some supplies in Inventory, then scan this barcode again.");
-      const open=document.createElement("button");open.type="button";open.textContent="Open Inventory";
-      open.onclick=()=>window.showSection("inventorySection");monsterPanel.append(open);
+        "Make space in Inventory, then retry this reward in this tab.",
+        [scanInventoryAction(),scanLootRetryAction(barcode,accepted)]);
     }else{
       statusText.textContent="Could not save this reward — check Save & Recovery.";
       scannerFeedback("warning","Reward not saved",plan.reason==="recovery"?
         "Inventory rollback failed. Do not retry until progress storage is repaired.":
         accepted?"Your scan was accepted, but the reward could not be saved.":"Progress storage is not available. No energy used for this scan.",
-        plan.reason==="recovery"?"Open Save & Recovery before retrying.":accepted?"Check storage, then retry the same barcode in this tab today.":"Check storage before scanning again.");
-      const open=document.createElement("button");open.type="button";open.textContent="Save & Recovery";
-      open.onclick=()=>window.showSection("settingsSection");monsterPanel.append(open);
+        plan.reason==="recovery"?"Open Save & Recovery before retrying.":accepted?"Check storage, then retry this reward in this tab today.":"Check storage before scanning again.",
+        [{label:"Save & Recovery",go:()=>window.showSection("settingsSection")},
+         accepted&&plan.reason==="storage"?scanLootRetryAction(barcode,true):null]);
     }
     return false;
   }
@@ -4418,7 +4465,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     claim.textContent=stocked?"TEST DISCOVERY RECORDED":"REWARD COLLECTED!";claim.disabled=true;
     statusText.textContent=stocked?"Developer test discovery recorded — capped supplies remain at 9,999.":"Loot stored in your Inventory!";
     scannerFeedback("success",stocked?"Test discovery recorded":"Items added to Inventory",description.textContent,
-      stocked?"Your real account inventory is unchanged.":"Open Inventory to use your items.");
+      stocked?"Your real account inventory is unchanged.":"Open Inventory to use your items.",[scanInventoryAction()]);
     recordDiscovery("item",heading.textContent,description.textContent);
     monsterPanel.append(heading,description,claim);
     return true;
@@ -8320,7 +8367,7 @@ function selectBattleMode(mode) {
       message.textContent="Already collected! "+result;
       monsterPanel.replaceChildren(heading, art, message);
       statusText.textContent=result;
-      scannerFeedback("success","Duplicate Scanborn",result,"Scan a different barcode to discover something new.");
+      scannerFeedback("success","Duplicate Scanborn",result,"Scan a different barcode to discover something new.",[scanBornDexAction()]);
       recordDiscovery("monster",existing.name,maxed?"Duplicate · 1 Lesser Essence":"Duplicate · +"+receipt.applied+" monster EXP");
       countSharedDiscovery(barcode, sharedScan);
       return;
@@ -8378,7 +8425,7 @@ function selectBattleMode(mode) {
     };
 
     updateMonsterForm(monster);
-    if(showDiscovery(monster, sharedScan)) scannerFeedback("success","New Scanborn collected",monster.name+" • "+monster.rarity+" • Level 1","Added to your BornDex.");
+    if(showDiscovery(monster, sharedScan)) scannerFeedback("success","New Scanborn collected",monster.name+" • "+monster.rarity+" • Level 1","Added to your BornDex.",[scanBornDexAction()]);
   }
 
   let scannerBusy=false;
@@ -8387,6 +8434,7 @@ function selectBattleMode(mode) {
   let releaseScannerPlayback = null;
   let pendingScannerSection = null;
   let scannerHasResult = false;
+  let scannerPhotoGeneration=0;
   let torchOn=false;
   const scannerViewport = document.getElementById("scannerViewport");
   const scannerReader = document.getElementById("reader");
@@ -8722,6 +8770,7 @@ function selectBattleMode(mode) {
         barcodeNumber.textContent = barcode;
         statusText.textContent = "Epic invite reward collected!";
         recordDiscovery("monster",monster.name,"Epic · Invite reward");
+        scannerFeedback("success","Epic invite reward collected",monster.name+" • Epic • Level 1","Added to your BornDex.",[scanBornDexAction()]);
         discoveryReveal("Epic");
       } catch {
         statusText.textContent = "Could not check your invite reward. Reconnect and scan again.";
@@ -8894,6 +8943,7 @@ function selectBattleMode(mode) {
     else scannerSection.classList.remove("scanner-fullscreen");
     startButton.disabled=scannerBusy||!!scanner;
     startButton.hidden = fullscreen;
+    document.getElementById("scannerRewardActions")?.querySelectorAll("button").forEach(button=>button.disabled=scannerBusy||!!scanner);
     document.getElementById("scannerActivity").dataset.state=scannerBusy?"busy":scanner?"active":"idle";
     document.getElementById("scannerActivity").textContent=scannerBusy?(scannerStarting?"STARTING CAMERA":"PROCESSING BARCODE"):scanner?"SCANNING":"RIFT SCANNER STANDBY";
     photoInput.disabled=scannerBusy;
@@ -8983,7 +9033,7 @@ function selectBattleMode(mode) {
         scannerBusy = true;
         scannerControls();
         try {
-          await processDailyScan(code);
+          await completeDecodedScan(code);
         } finally {
           scannerBusy = false;
           scannerControls();
@@ -9051,8 +9101,19 @@ function selectBattleMode(mode) {
     if(!scanner||scannerBusy)return;
     try{await scanner.applyVideoConstraints({advanced:[{torch:!torchOn,...(zoomButton.hidden?{}:{zoom:parseInt(zoomButton.textContent,10)})}]});torchOn=!torchOn;torchButton.textContent=torchOn?"TORCH OFF":"TORCH ON";}catch(e){statusText.textContent="Torch unavailable on this browser.";}
   });
+  // Decoder errors and reward-processing errors are different. Never tell a
+  // player a readable barcode was invalid because a subsequent save/RPC failed.
+  async function completeDecodedScan(code){
+    try{await processDailyScan(code);}
+    catch(error){
+      console.error("Barcode processing failed",error);
+      statusText.textContent="Barcode read, but processing could not finish.";
+      scannerFeedback("warning","Scan processing interrupted","The barcode was read, but its result could not be confirmed.","Check Save & Recovery or reconnect before scanning again.",[{label:"Save & Recovery",go:()=>window.showSection("settingsSection")}]);
+    }
+  }
   async function scanPhoto(input) {
     const file = input.files?.[0];
+    const generation=scannerPhotoGeneration;
     input.value = "";
     if (!file || scannerBusy) return;
     if(expansion.pendingWildBarcode){window.showSection("battleSection");return;}
@@ -9061,26 +9122,34 @@ function selectBattleMode(mode) {
     showScannerResult(false);
     scannerBusy = true;
     scannerControls();
-    let decoder;
+    let decoder,submitted=false;
     try {
       if(!scannerLibraryReady()){
         statusText.textContent = "Loading Rift Scanner…";
         await loadScannerLibrary();
       }
       // The system photo picker can briefly hide the page, even after selection.
-      if(currentSection!=="scannerSection")return;
+      if(currentSection!=="scannerSection"||generation!==scannerPhotoGeneration)return;
       statusText.textContent = "Reading barcode photo...";
       decoder = makeScanner();
       const result = await decoder.scanFileV2(file, false);
+      // Leaving before decoding finishes cancels the attempt. Once a valid
+      // barcode begins processing, the ordinary reward/encounter rules apply.
+      if(currentSection!=="scannerSection"||generation!==scannerPhotoGeneration)return;
       const code = decodedBarcode(result.decodedText, result);
       if (!code) throw Error("Invalid or unsupported barcode");
-      await processDailyScan(code);
+      submitted=true;
+      await completeDecodedScan(code);
     } catch {
-      statusText.textContent = scannerLibraryReady()?"No valid barcode found. Try a sharp, well-lit close-up.":"Rift Scanner library unavailable. Reconnect and try again.";
+      if(currentSection==="scannerSection"&&generation===scannerPhotoGeneration){
+        statusText.textContent = scannerLibraryReady()?"No valid barcode found. Try a sharp, well-lit close-up.":"Rift Scanner library unavailable. Reconnect and try again.";
+        scannerFeedback("info",scannerLibraryReady()?"Barcode not recognised":"Scanner unavailable",statusText.textContent,"No scanner energy was used. Try another photo or the live camera.");
+      }
     } finally {
       if (decoder) {
         try { await decoder.clear(); } catch {}
       }
+      if(!submitted&&generation!==scannerPhotoGeneration)statusText.textContent="Photo scan cancelled. No scanner energy was used.";
       scannerBusy = false;
       scannerControls();
     }

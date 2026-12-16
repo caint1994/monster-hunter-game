@@ -2280,7 +2280,9 @@ html {
 .scanner-reward-feedback[hidden]{display:none!important;}
 .scanner-reward-feedback strong{display:block;font-size:16px;line-height:1.4;}
 .scanner-reward-feedback p{margin:6px 0 0;font-size:14px;line-height:1.5;overflow-wrap:anywhere;}
-.scanner-reward-feedback p:last-child{color:#cbd5e1;}
+#scannerRewardNext{color:#cbd5e1;}
+#scannerRewardActions:not([hidden]){display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
+#scannerRewardActions button{flex:1 1 140px;min-width:0;min-height:44px;margin:0;white-space:normal;overflow-wrap:anywhere;}
 .scanner-reward-feedback[data-kind="success"]{border-color:#34d399;}
 .scanner-reward-feedback[data-kind="pending"]{border-color:#67e8f9;}
 .scanner-reward-feedback[data-kind="warning"]{border-color:#fbbf24;}

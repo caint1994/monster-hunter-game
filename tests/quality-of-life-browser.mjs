@@ -34,7 +34,7 @@ async function fixture({count=3,highLevel=false,width=390,regions=0,medals=[],ch
   await context.route("**/*",route=>route.request().url().startsWith(origin+"/")?route.continue():route.abort());
   await context.addInitScript(({count,highLevel,regions,medals,championship,beginner,lifetimeWins})=>{
     window.Html5QrcodeSupportedFormats={EAN_13:0};
-    window.Html5Qrcode=class{getState(){return 1;}clear(){}async stop(){}async start(camera,config,onScan){window.__qolScan=onScan;}};
+    window.Html5Qrcode=class{getState(){return 1;}clear(){}async stop(){}async start(camera,config,onScan){window.__qolScan=onScan;}async scanFileV2(){return window.__qolPhoto();}};
     if(sessionStorage.getItem("__qol_init"))return;
     sessionStorage.setItem("__qol_init","1");
     const owned=Array.from({length:count},(_,i)=>{
@@ -188,6 +188,9 @@ test("successful duplicate scan becomes a device-local discovery; rejection is n
     await page.locator("#scannerRewardTitle").getByText("Duplicate Scanborn").waitFor();
     const history=await page.evaluate(()=>JSON.parse(localStorage.getItem("scanbornRecentDiscoveriesV1")));
     assert.equal(history.length,1);assert.equal(history[0].kind,"monster");assert.match(history[0].detail,/Duplicate · \+/);assert.ok(!JSON.stringify(history).includes(code));
+    await page.locator("#scannerRewardActions").getByRole("button",{name:"Open BornDex"}).click();
+    await page.locator("#collectionSection").waitFor({state:"visible"});
+    await page.evaluate(()=>window.showSection("scannerSection"));
     await scan();
     await page.getByText("Already scanned today",{exact:true}).waitFor();
     assert.match(await page.locator("#scannerResetCountdown").textContent(),/Daily reset in .*00:00 UTC/);
@@ -997,13 +1000,87 @@ test("full normal inventory blocks a material scan before daily reservation; mak
   assert.match(await page.locator("#scannerRewardDetails").innerText(),/No energy used/);
   assert.equal(await page.evaluate(()=>localStorage.getItem("monsterHunterDailyScans")),null);
   assert.equal(await page.evaluate(()=>localStorage.getItem("monsterRewardBarcodes")),null);
-  await page.evaluate(()=>localStorage.setItem("monsterInventory",JSON.stringify({crystal:9998})));
+  const retry=page.locator("#scannerRewardActions").getByRole("button",{name:"Retry this reward"});
+  await retry.click();
+  await page.locator("#scannerRewardTitle").getByText("Inventory full",{exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>localStorage.getItem("monsterHunterDailyScans")),null);
+  // A retry is tied to the physical scan's UTC day even if the clock changes.
+  await page.evaluate(()=>{
+    const RealDate=Date,future=Date.now()+86400000;
+    window.__restoreDate=()=>window.Date=RealDate;
+    window.Date=class extends RealDate{constructor(...args){super(...(args.length?args:[future]));}static now(){return future;}};
+  });
+  await retry.click();await page.locator("#scannerRewardTitle").getByText("Retry expired",{exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>localStorage.getItem("monsterHunterDailyScans")),null);
+  await page.evaluate(()=>{window.__restoreDate();localStorage.setItem("monsterInventory",JSON.stringify({crystal:9998}));});
   await page.reload({waitUntil:"domcontentloaded"});await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
   await scan();await page.locator("#scannerRewardTitle").getByText("Items added to Inventory",{exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterInventory")).crystal),9999);
   assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterRewardBarcodes"))),[barcode]);
   await scan();await page.locator("#scannerRewardTitle").getByText("Already scanned today",{exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterInventory")).crystal),9999);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test("accepted item save failure can be retried exactly once without the camera or a second daily registration",async()=>{
+ const {context,page,errors}=await fixture();
+ const barcode="9900000000141";
+ try{
+  await page.evaluate(()=>{
+    window.showSection("scannerSection");
+    const set=Storage.prototype.setItem;
+    window.__restoreLedger=()=>Storage.prototype.setItem=set;
+    Storage.prototype.setItem=function(key,value){
+      if(key==="monsterRewardBarcodes")throw Error("mock ledger write failure");
+      return set.call(this,key,value);
+    };
+  });
+  await page.locator("#startButton").click();
+  await page.waitForFunction(()=>typeof window.__qolScan==="function"&&!document.getElementById("stopButton").hidden);
+  await page.evaluate(async code=>{await window.__qolScan(code,{result:{format:{formatName:"EAN_13"}}});window.__qolScan=null;},barcode);
+  await page.locator("#scannerRewardTitle").getByText("Reward not saved",{exact:true}).waitFor();
+  const action=page.locator("#scannerRewardActions");
+  assert.ok(await action.getByRole("button",{name:"Save & Recovery"}).isVisible());
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterInventory")).crystal||0),0);
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterHunterDailyScans")).codes),[barcode]);
+  await action.getByRole("button",{name:"Save & Recovery"}).click();
+  await page.locator("#settingsSection").waitFor({state:"visible"});
+  await page.evaluate(()=>{window.__restoreLedger();showSection("scannerSection");});
+  await action.getByRole("button",{name:"Retry this reward"}).click();
+  await page.locator("#scannerRewardTitle").getByText("Items added to Inventory",{exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterInventory")).crystal),1);
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterHunterDailyScans")).codes),[barcode]);
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterRewardBarcodes"))),[barcode]);
+  assert.equal(await action.getByRole("button",{name:"Retry this reward"}).count(),0);
+  await action.getByRole("button",{name:"Open Inventory"}).click();
+  await page.locator("#inventorySection").waitFor({state:"visible"});
+  assert.equal(await page.locator('[data-inventory-category="supplies"]').getAttribute("aria-pressed"),"true");
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test("unrecognised photo gives a no-energy message; leaving during decode cancels a readable photo",async()=>{
+ const {context,page,errors}=await fixture();
+ try{
+  await page.evaluate(()=>{showSection("scannerSection");window.__qolPhoto=()=>Promise.reject(Error("mock bad photo"));});
+  const photo=page.locator("#barcodePhoto");
+  const file={name:"barcode.png",mimeType:"image/png",buffer:Buffer.from([1,2,3])};
+  await photo.setInputFiles(file);
+  await page.locator("#scannerRewardTitle").getByText("Barcode not recognised",{exact:true}).waitFor();
+  assert.match(await page.locator("#scannerRewardNext").textContent(),/No scanner energy was used/);
+  assert.equal(await page.evaluate(()=>localStorage.getItem("monsterHunterDailyScans")),null);
+  await page.evaluate(()=>{window.__qolPhoto=()=>new Promise(resolve=>window.__finishPhoto=resolve);});
+  await photo.setInputFiles(file);
+  await page.waitForFunction(()=>typeof window.__finishPhoto==="function");
+  await page.evaluate(()=>{showSection("homeSection");showSection("scannerSection");window.__finishPhoto({decodedText:"9900000000141",result:{format:{formatName:"EAN_13"}}});});
+  await page.evaluate(()=>showSection("scannerSection"));
+  // Wait until decoding cleanup finishes; no barcode was submitted while away.
+  await page.locator("#startButton").waitFor({state:"visible"});
+  await page.waitForFunction(()=>!document.getElementById("startButton").disabled);
+  assert.equal(await page.evaluate(()=>localStorage.getItem("monsterHunterDailyScans")),null);
+  assert.equal(await page.evaluate(()=>localStorage.getItem("monsterRewardBarcodes")),null);
+  assert.match(await page.locator("#status").textContent(),/Photo scan cancelled/);
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
