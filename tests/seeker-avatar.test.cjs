@@ -151,6 +151,15 @@ test("V4-only creator migrates existing users, preserves wardrobe choices and re
   const homeAvatar=all(home).find(x=>x.className.includes("seeker-raster-avatar"));
   rewards=0;sandbox.renderHunterIdentity(home,"homeHunterIdentity");
   assert.equal(all(home).find(x=>x.className.includes("seeker-raster-avatar")),homeAvatar,"Rank refresh reuses the identity avatar");
+  const committedProfile=sandbox.expansion.profile;
+  sandbox.expansion.profile={...committedProfile,avatarV4:{...committedProfile.avatarV4,choices:{...opts,jacket:(opts.jacket+1)%6}}};
+  sandbox.renderHunterIdentity(home,"homeHunterIdentity");
+  const newLook=all(home).find(x=>x.className.includes("seeker-raster-avatar"));
+  assert.notEqual(newLook,homeAvatar,"A newly committed look replaces the old backing store");
+  sandbox.renderHunterIdentity(home,"homeHunterIdentity");
+  assert.equal(all(home).find(x=>x.className.includes("seeker-raster-avatar")),newLook,"A second refresh of that look reuses it");
+  sandbox.expansion.profile=committedProfile;
+  sandbox.renderHunterIdentity(home,"homeHunterIdentity");
   assert.equal(byText(home,"2 rank rewards ready"),undefined);
   assert.equal(all(home).filter(x=>x.className.includes("seeker-raster-avatar")).length,1);
   for(const [el,id] of [[home,"homeHunterIdentity"],[battle,"battleHunterIdentity"],[result,"resultHunterIdentity"]]){

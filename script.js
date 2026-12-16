@@ -2154,6 +2154,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const placeholder=document.createElement("div");placeholder.className="seeker-avatar seeker-raster-avatar seeker-avatar-placeholder";
     placeholder.setAttribute("role","img");placeholder.setAttribute("aria-label","Seeker character artwork unavailable");placeholder.textContent="Character artwork unavailable";return placeholder;
   }
+  const seekerIdentityLooks=new WeakMap();
   function renderHunterIdentity(root,id,mood="idle"){
     if(!root)return;
     const profile=expansion.profile||{};
@@ -2166,11 +2167,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     card.hidden=false;
     const avatarApi=typeof window==="object"?window.ScanbornSeekerAvatar:null;
-    // Keep the same avatar backing store through rank, reward and name refreshes.
-    // Always pass committed V4 choices so hidden identity tiles stay up to date.
-    const choices=avatarApi?.fromProfile(profile);
+    // Rank, rewards and name refreshes keep the same backing store. A newly
+    // committed look gets a fresh canvas so a hidden tile cannot retain stale pixels.
+    const choices=avatarApi?.fromProfile(profile),look=JSON.stringify(choices??null);
     let avatar=card.querySelector(".seeker-raster-avatar");
-    if(!avatar||!avatarApi?.updateAvatar(avatar,choices))avatar=createSeekerAvatar(choices);
+    if(!avatar||seekerIdentityLooks.get(avatar)!==look||!avatarApi?.updateAvatar?.(avatar,choices)){
+      avatar=createSeekerAvatar(choices);
+      seekerIdentityLooks.set(avatar,look);
+    }
     const name=document.createElement("strong");name.textContent=profile.name||"Seeker";
     const points=hunterPoints(),progress=hunterRank(points);
     const title=rivalCleared()>=400?"Rival Champion":standardCleared()>=400?"Arena Champion":rivalCleared()>=350?"Rival Elite":standardCleared()>=350?"Arena Elite":progress.title;
