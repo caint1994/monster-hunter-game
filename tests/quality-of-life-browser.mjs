@@ -633,3 +633,77 @@ test("experienced players can search help and reopen or dismiss the checklist wi
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
+
+test("secondary screens return to their actual origin, keep nested history, and focus a labelled section",async()=>{
+ const {context,page,errors}=await fixture({width:320});
+ try{
+  const initial=await saved(page);
+  await page.getByRole("button",{name:"Explore Adventure",exact:true}).click();
+  assert.equal(await page.locator("#secondaryBackButton").textContent(),"‹ Back to Home");
+  assert.equal(await page.evaluate(()=>document.activeElement.id),"adventureSection");
+  assert.equal(await page.locator("#adventureSection").getAttribute("aria-label"),"Adventure");
+  await page.locator("#secondaryBackButton").click();
+  await page.locator("#homeSection").waitFor({state:"visible"});
+  await page.locator('#mainGameNav [data-section="moreSection"]').click();
+  await page.getByRole("button",{name:"Help & tips"}).click();
+  await page.locator("#gameHelpSearch").fill("training");
+  await page.locator("#helpSection").getByRole("button",{name:"Open Training Centre"}).click();
+  assert.equal(await page.locator("#secondaryBackButton").textContent(),"‹ Back to Help & tips");
+  await page.locator("#secondaryBackButton").click();
+  await page.locator("#helpSection").waitFor({state:"visible"});
+  assert.equal(await page.locator("#secondaryBackButton").textContent(),"‹ Back to menu");
+  await page.locator("#secondaryBackButton").click();
+  await page.locator("#moreSection").waitFor({state:"visible"});
+  assert.deepEqual(await saved(page),initial);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+test("high contrast persists and empty collection/inventory states provide usable recovery actions",async()=>{
+ const {context,page,errors}=await fixture({width:320});
+ try{
+  const initial=await saved(page);
+  await page.evaluate(()=>window.showSection("settingsSection"));
+  await page.locator("#accessibilityHighContrast").check();
+  assert.ok(await page.locator("html").evaluate(el=>el.classList.contains("scanborn-high-contrast")));
+  await page.reload({waitUntil:"domcontentloaded"});
+  await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
+  assert.ok(await page.locator("html").evaluate(el=>el.classList.contains("scanborn-high-contrast")));
+  await openCollection(page);
+  await page.locator("#collectionSearch").fill("no-such-monster");
+  assert.equal(await page.locator("#collectionFilterStatus").textContent(),"0 of 3 active Scanborn shown");
+  await page.getByRole("button",{name:"Clear collection filters"}).click();
+  assert.equal(await page.locator("#collectionFilterStatus").textContent(),"3 of 3 active Scanborn shown");
+  assert.equal(await page.evaluate(()=>document.activeElement.id),"collectionSearch");
+  await page.locator("#reserveMonstersButton").click();
+  await page.getByRole("button",{name:"View active Scanborn"}).click();
+  assert.equal(await page.locator("#collectionList .monster-card").count(),3);
+  await page.evaluate(()=>window.showSection("inventorySection"));
+  await page.locator("#inventorySearch").fill("no-such-item");
+  await page.getByRole("button",{name:"Reset supply filters"}).click();
+  assert.equal(await page.locator("#inventorySearch").inputValue(),"");
+  await page.locator('#inventoryTabs [data-inventory-category="equipment"]').click();
+  assert.equal(await page.evaluate(()=>document.activeElement.dataset.inventoryCategory),"equipment");
+  await page.locator("#expansionInventory .game-empty-state").getByRole("button",{name:"Open Rift Scanner"}).click();
+  await page.locator("#scannerSection").waitFor({state:"visible"});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+  assert.deepEqual(await saved(page),initial);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+test("camera permission failure offers clear recovery without leaving fullscreen camera or modifying progress",async()=>{
+ const {context,page,errors}=await fixture({width:320});
+ try{
+  const initial=await saved(page);
+  await page.evaluate(()=>{
+    window.Html5Qrcode=class{getState(){return 1;}clear(){}async stop(){}async start(){throw new DOMException("Permission denied","NotAllowedError");}};
+    window.showSection("scannerSection");
+  });
+  await page.locator("#startButton").click();
+  await page.locator("#status").filter({hasText:"Camera access was denied"}).waitFor({state:"visible"});
+  assert.match(await page.locator("#status").textContent(),/browser settings.*upload a photo/);
+  assert.equal(await page.locator("#scannerSection").evaluate(el=>el.classList.contains("scanner-fullscreen")),false);
+  assert.ok(await page.locator("#scannerPhotoButton").isVisible());
+  assert.deepEqual(await saved(page),initial);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});

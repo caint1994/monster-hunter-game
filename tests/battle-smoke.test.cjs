@@ -706,11 +706,12 @@ test("undiscovered filter shows only locked species and an empty state at 100%",
   assert.equal(app.el("bestiaryProgress").style.width, "100%");
   app.el("bestiaryFilter").value = "missing";
   for (const event of app.el("bestiaryFilter").listeners.change || []) event();
-  assert.equal(app.el("bestiaryList").children.length, 1);
+  assert.equal(app.el("bestiaryList").children.length, 2);
   assert.match(app.el("bestiaryList").children[0].textContent,
     /All forms discovered/);
-  app.el("bestiaryFilter").value = "all";
-  for (const event of app.el("bestiaryFilter").listeners.change || []) event();
+  assert.equal(app.el("bestiaryList").children[1].textContent,"View all species");
+  app.el("bestiaryList").children[1].onclick();
+  assert.equal(app.el("bestiaryFilter").value,"all");
   assert.equal(app.el("bestiaryList").children.length, 20);
 });
 

@@ -2721,3 +2721,21 @@ html:has(.seeker-focus-dialog[open]) {overflow:hidden;overscroll-behavior:none;}
 .game-help summary{cursor:pointer;min-height:44px;display:list-item;align-content:center;line-height:1.4;font-weight:700}
 .game-help details p{line-height:1.55}
 #newSeekerProgress{font-weight:700}
+
+/* Interface polish: meaningful empty states and optional high-contrast controls. */
+.game-empty-state{grid-column:1/-1;min-width:0;display:grid;gap:8px;text-align:center;background:#122238;border:1px solid #61758b;border-radius:12px;padding:14px;overflow-wrap:anywhere}
+.game-empty-state p{margin:0;line-height:1.55}
+.game-empty-state button{min-height:44px;width:100%;white-space:normal;margin:0}
+#collectionFilterStatus{font-size:.9rem;line-height:1.45;margin:12px 0 8px}
+.game section[tabindex="-1"]:focus:not(:focus-visible){outline:none}
+.game section[tabindex="-1"]:focus-visible{outline:2px solid #67e8f9;outline-offset:2px}
+.game :is(button,a,input,select,textarea,summary){scroll-margin-bottom:calc(100px + env(safe-area-inset-bottom,0px))}
+.contrast-setting{display:flex;gap:10px;align-items:center;justify-content:center;min-height:44px;text-align:left}
+.contrast-setting input{width:22px;height:22px;flex:none;accent-color:#67e8f9}
+.scanborn-high-contrast .game :is(.scanner-panel:not(.scanner-fullscreen),.collection-panel,.bestiary-panel,.inventory-panel,.battle-panel,.inventory-card,.game-empty-state,.home-hero,.battle-mode-card,.game-header){background:#081321;border-color:#b8c8db;color:#fff}
+.scanborn-high-contrast .game :is(p,li,label,summary,small,#collectionFilterStatus,#inventoryFilterStatus,#gameHelpStatus){color:#f5f9ff}
+.scanborn-high-contrast .game :is(button,input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]),select,textarea){background:#0b2035;color:#fff;border-color:#bccfe3}
+.scanborn-high-contrast .game button:not(:disabled):is([aria-current="page"],[aria-pressed="true"]){background:#07526b;color:#fff;border-color:#b7f6ff;box-shadow:inset 0 -3px #b7f6ff}
+.scanborn-high-contrast .game button:disabled{background:#263448;color:#e3ebf4;border-color:#9cb1c7;opacity:1}
+.scanborn-high-contrast .game a{color:#a4f3ff;text-decoration:underline}
+.scanborn-high-contrast .game :is(button,a,input,select,textarea,summary,section[tabindex="-1"]):focus-visible{outline:3px solid #fff48a;outline-offset:3px}
