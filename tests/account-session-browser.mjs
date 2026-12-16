@@ -164,8 +164,18 @@ export function createClient(url,key,options){
   rpc(name,args){
    record('rpc',{rpc:name,args});
    const promise=(async()=>{
-    if(name==='get_scanner_energy'&&(config.wildScan||config.scannerPanels))return{data:{energy:localStorage.getItem('__fixture_scan_accepted')?9:10,capacity:10},error:null};
-    if(name==='scanner_weekly_challenge'&&config.scannerPanels)return{data:{scans:2,target:5,energy:10,claimed:false},error:null};
+    if(name==='get_scanner_energy'&&(config.wildScan||config.scannerPanels)){
+     const energy=localStorage.getItem('__fixture_scan_accepted')?9:localStorage.getItem('__fixture_weekly_claimed')?13:10;
+     if(config.holdScannerEnergy&&!localStorage.getItem('__fixture_energy_held')){
+      localStorage.setItem('__fixture_energy_held','1');
+      await gate('holdScannerEnergy');
+     }
+     return{data:{energy,capacity:config.claimableWeekly?50:10},error:null};
+    }
+    if(name==='scanner_weekly_challenge'&&config.scannerPanels){
+     if(args.p_claim&&config.claimableWeekly)localStorage.setItem('__fixture_weekly_claimed','1');
+     return{data:{scans:config.claimableWeekly?5:2,target:5,energy:localStorage.getItem('__fixture_weekly_claimed')?13:10,claimed:!!localStorage.getItem('__fixture_weekly_claimed')},error:null};
+    }
     if(name==='verified_battle_weekly_progress'&&config.scannerPanels)return{data:{standard_wins:1,rival_wins:0},error:null};
     if(name==='register_daily_barcode_scan_v2'&&config.wildScan){
      const day=new Date().toISOString().slice(0,10);
@@ -1190,6 +1200,37 @@ test("scanner panel polling only runs on the visible scanner and refreshes on fo
     assert.deepEqual(await counts(),[3,3,2]);
     await page.evaluate(()=>{showSection("homeSection");window.__scannerPanelPoll();});
     assert.deepEqual(await counts(),[3,3,2]);
+    await assertNoGuestWrites(page);
+  }finally{await context.close();}
+});
+
+test("slow scanner entry reads are coalesced; a fresh weekly claim wins over a stale energy response",async()=>{
+  const {context,newPage}=await fixtureContext({scannerPanels:true,claimableWeekly:true,holdScannerEnergy:true});
+  await context.addInitScript(()=>{
+    const original=window.setInterval;
+    window.setInterval=function(callback,delay,...args){
+      if(callback.name==="refreshVisibleScannerPanels")window.__scannerPanelPoll=callback;
+      return original.call(this,callback,delay,...args);
+    };
+  });
+  try {
+    const page=await newPage();await page.goto(origin+"/?account=1",{waitUntil:"domcontentloaded"});await waitForAccountGame(page);
+    await page.waitForFunction(()=>typeof window.__scannerPanelPoll==="function"&&document.querySelector("#homeSection").style.display==="block");
+    await page.evaluate(()=>showSection("scannerSection"));
+    await page.waitForFunction(()=>typeof window.__fixtureRelease_holdScannerEnergy==="function");
+    const claim=page.getByRole("button",{name:"Claim +3 Energy",exact:true});
+    await claim.waitFor({state:"visible"});
+    const countEnergy=async()=>(await calls(page)).filter(c=>c.name==="rpc"&&c.rpc==="get_scanner_energy").length;
+    assert.equal(await countEnergy(),1);
+    await page.evaluate(()=>{for(let i=0;i<5;i++)window.__scannerPanelPoll();showSection("homeSection");showSection("scannerSection");});
+    assert.equal(await countEnergy(),1);
+    await claim.click();
+    await page.waitForFunction(()=>document.getElementById("scannerEnergyStatus").textContent.includes("13/50"));
+    assert.equal(await countEnergy(),2);
+    assert.equal((await calls(page)).filter(c=>c.name==="rpc"&&c.rpc==="scanner_weekly_challenge"&&c.args.p_claim).length,1);
+    await page.evaluate(async()=>{window.__fixtureRelease_holdScannerEnergy();await new Promise(resolve=>setTimeout(resolve,150));});
+    assert.match(await page.locator("#scannerEnergyStatus").innerText(),/13\/50/);
+    assert.equal(await claim.isVisible(),false);
     await assertNoGuestWrites(page);
   }finally{await context.close();}
 });

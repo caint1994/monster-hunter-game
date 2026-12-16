@@ -124,7 +124,7 @@ test("eligible repeat scans award 5 Seeker EXP only once per day; denied scans a
     barcodeClaimed:barcode=>known.has(barcode),
     discoverMonster:barcode=>reveals.push(barcode),
     document:{getElementById:()=>null},statusText:{},scannerFeedback:()=>{},
-    refreshScannerEnergy:()=>{},refreshWeeklyScannerChallenge:()=>{},showFirstHuntDiscovery:()=>{}
+    refreshScannerEnergy:()=>{},refreshScannerPanelBatch:()=>{},showFirstHuntDiscovery:()=>{}
   });
   c.showSeekerScanXP=amount=>notices.push(amount);
   vm.runInContext(section("async function processDailyScan(","function makeScanner("),c);

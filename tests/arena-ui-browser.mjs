@@ -32,6 +32,11 @@ const arenaFixture={
 const fixtureParams=new URLSearchParams(location.search);
 if(fixtureParams.has('resume'))arenaFixture.match=arenaFixture.createMatch('unlimited');
 window.arenaTest=arenaFixture;
+const interval=window.setInterval;
+window.setInterval=function(callback,delay,...args){
+ if(callback.name==='pollArenaStatus')arenaFixture.poll=callback;
+ return interval.call(this,callback,delay,...args);
+};
 arenaFixture.connection={
  client:{auth:{getUser:async()=>({data:{user:arenaFixture.user},error:null})},
   rpc:async(name,args)=>{
@@ -210,6 +215,29 @@ test('desktop private invite and result dismissal retain the selected mode',asyn
   await page.selectOption('#arenaMode','balanced');
   await page.waitForFunction(()=>document.querySelector('#arenaRating').textContent.startsWith('Balanced Arena'));
   assert.equal(await page.locator('#arenaMatch').isVisible(),false);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test("Arena stops hidden polling and immediately reconciles the server turn on foreground return",async()=>{
+ const{page,context,errors}=await visit('?account=1&resume=1');
+ try{
+  const initial=await page.evaluate(()=>arenaTest.calls.length);
+  await page.evaluate(async()=>{
+   Object.defineProperty(document,'hidden',{configurable:true,value:true});
+   document.dispatchEvent(new Event('visibilitychange'));
+   for(let i=0;i<5;i++)await arenaTest.poll();
+  });
+  assert.equal(await page.evaluate(()=>arenaTest.calls.length),initial);
+  await page.evaluate(()=>{
+   arenaTest.match.turn=2;arenaTest.match.hp=250;arenaTest.match.locked=true;
+   delete document.hidden;
+   document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await page.waitForFunction(()=>document.getElementById('arenaOwnHPText').textContent==='250 / 500 HP');
+  assert.match(await page.locator('#arenaTurn').innerText(),/Turn 2/);
+  assert.ok(await page.getByRole('button',{name:'Quick Strike',exact:true}).isDisabled());
+  assert.equal(await page.evaluate(()=>arenaTest.calls.at(-1).args.p_action),'read');
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });

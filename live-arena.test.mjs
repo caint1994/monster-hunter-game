@@ -16,7 +16,7 @@ function harness(){
  const moves=['Quick Strike','Guard','Elemental Strike'].map(move=>({...make(),dataset:{arenaMove:move}}));
  const mock={user:{id:'seeker-a',email_confirmed_at:'2026-12-11'},response:{mode:'balanced',rating:1000,rank:null,leaders:[],match:null},save:{payload:{data:{monsterCollection:'[]'}}}};
  const client={auth:{getUser:async()=>({data:{user:mock.user},error:null})},rpc:async(name,args)=>{calls.push({name,args});if(mock.failure)throw mock.failure;return {data:mock.response,error:null};}};
- const context=vm.createContext({document:{getElementById(id){if(!elements.has(id))elements.set(id,make());return elements.get(id)},querySelectorAll(){return moves},createElement:make},
+ const context=vm.createContext({document:{addEventListener(){},getElementById(id){if(!elements.has(id))elements.set(id,make());return elements.get(id)},querySelectorAll(){return moves},createElement:make},
   setInterval(){},Date,Math,Number,Option:function(text,value){return{textContent:text,value};},confirm:()=>true,
   mockConnection:{client,transport:{read:async()=>mock.save}}});
  vm.runInContext(source,context);
