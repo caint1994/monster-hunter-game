@@ -5,7 +5,11 @@
   <meta charset="UTF-8"><meta name="theme-color" content="#080e1b">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Scanborn</title>
-  <meta name="description" content="Discover the unseen. Scan everyday barcodes to find, train and evolve Scanborn.">
+  <meta name="description" content="Discover the unseen. Scan everyday barcodes to find, collect, train and battle Scanborn.">
+  <meta property="og:title" content="Scanborn — Discover the unseen">
+  <meta property="og:description" content="Scan everyday barcodes, discover creatures and battle in your browser.">
+  <meta property="og:image" content="https://caint1994.github.io/monster-hunter-game/assets/beta/cover.jpg">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="style.css?v=20261216-seeker-profile-access">
   <style>
 #inventorySupplyFilters[hidden]{display:none!important}#inventorySupplyFilters button{min-height:44px;flex:1 1 auto}#inventorySupplyFilters button[aria-pressed="true"]{outline:2px solid #22c55e;outline-offset:1px}
@@ -133,7 +137,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <section id="homeSection" class="scanner-panel" style="display:none">
   <section id="firstHuntBattle" class="home-hero" aria-labelledby="firstBattleHeading" hidden>
     <h2 id="firstBattleHeading">First battle</h2>
-    <p>Take your Scanborn into the arena and try your first battle.</p>
+    <p>Your first arena battle introduces the combat system. Win to earn EXP for your Scanborn.</p>
     <button id="battleFirstHunt" class="home-scan" type="button">Start your first battle</button>
   </section>
   <article id="homeHunterIdentity" class="inventory-card seeker-home-identity" hidden></article>
@@ -195,6 +199,10 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <button type="button" onclick="showSection('adventureSection')">🗺️ Adventure</button>
     <button type="button" onclick="showSection('settingsSection')">⚙️ Settings</button>
   </nav>
+  <section class="inventory-card" aria-labelledby="betaMenuHeading">
+    <h3 id="betaMenuHeading">Browser beta</h3>
+    <p><a href="beta.html">Beta guide &amp; trailer</a> · <a href="beta-feedback.html">Report an issue</a> · <a href="privacy.html">Privacy &amp; support</a></p>
+  </section>
   <details class="more-all-features">
     <summary style="cursor:pointer;min-height:44px;padding:12px;border:1px solid #64748b;border-radius:10px;font-weight:bold">All features</summary>
   <nav class="hunter-menu" aria-label="More game features">
@@ -369,7 +377,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <section id="firstHuntSection" class="home-hero" aria-labelledby="firstHuntHeading" style="display:none">
   <h2 id="firstHuntHeading">First Hunt</h2>
   <div id="firstHuntSignal">
-    <p>Here’s your starter barcode. Scan it to discover your first Scanborn.</p>
+    <p>Discover your first Scanborn with the starter barcode. Tap the button below — no camera or second device needed.</p>
     <img id="firstHuntBarcode" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAsoAAAEIAQAAAABuJe/PAAAAqUlEQVR42u3cMQ1DMRADUF8VAIF01APpAETtUAxflarn0cMbDMD1zkM5rzwWNBqNRqPR/0Wv6btTO7d6JbVPctZ0pu63nF5TK+dWZbqq7z61s6aTc3eqek3bGo1Go9FoNBqNRqPRaDQajUaj0Wg0Go1Go9FoNBqNRqPRaDQajUaj0Wg0Go1Go9FoNBqNRqPRaDQajUaj0Wg0Go3+d7r8qaLRaDQajf4R/QFHwBrk4L8qxQAAAABJRU5ErkJggg==" alt="Starter barcode 0200000000035" width="714" height="264" style="width:100%;max-width:320px;height:auto;display:block;margin:12px auto;border-radius:8px">
     <button id="scanFirstHunt" class="home-scan" type="button">Scan my starter barcode</button>
     <button id="firstHuntCamera" class="secondary" type="button">Use camera or photo</button>
@@ -858,7 +866,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="artwork-portraits.js?v=20261216-retina1-gears1"></script>
 <script src="artwork-loading.js?v=20261216-retina1-virofang1"></script>
 <script src="seeker-avatar.js?v=20261216-seeker-v4-memory"></script>
-<script src="script.js?v=20261216-final-performance"></script>
+<script src="script.js?v=20261216-phase7f-beta"></script>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
 <p>Two free Arena modes, each with its own ranking. Keep this lobby open while searching or battling.</p>
