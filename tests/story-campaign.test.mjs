@@ -128,10 +128,36 @@ test('story portraits follow named speakers without revealing unknown transmissi
  portrait.children[0].error();assert.equal(portrait.hidden,true);assert.equal(speaker.textContent,'Director Veyr');
  previous.go();verify('Unknown transmission','neutral',undefined);
  next.go();verify('Director Veyr','veyr','assets/story/veyr.webp');
- next.go();verify('Keeper Marina','neutral',undefined);
+ next.go();verify('Keeper Marina','marina','assets/story/marina.webp');
  next.go();verify('Transmission complete','neutral',undefined);
  assert.equal(next.hidden,true);assert.equal(skip.textContent,'Replay dialogue');
  skip.go();verify('Dr. Lyra','lyra','assets/story/lyra.webp');
  skip.go();verify('Transmission complete','neutral',undefined);
  assert.equal(count.textContent,'5/5');
+});
+
+test('all five campaign leaders have their own artwork and battle introductions and victory dialogue',()=>{
+ const start=source.indexOf('const storyPortraits ='),end=source.indexOf('// Optional story trials',start);
+ const node=tag=>({tag,children:[],dataset:{},attrs:{},hidden:false,setAttribute(k,v){this.attrs[k]=v;},append(...items){this.children.push(...items);},replaceChildren(...items){this.children=items;},addEventListener(n,fn){this[n]=fn;}});
+ const names=['Keeper Marina','Warden Cinder','Guardian Terra','Master Volt','Champion Astra'];
+ const themes=['marina','cinder','terra','volt','astra'];
+ const ctx=vm.createContext({regions:names.slice(0,4).map(trainer=>({trainer})),document:{createElement:node},storyButton:(label,go)=>({...node('button'),textContent:label,go})});
+ vm.runInContext(source.slice(start,end),ctx);
+ const host=node('div');
+ for(let i=0;i<names.length;i++){
+  ctx.host=host;ctx.region=i===4?null:i;ctx.champion=i===4;
+  vm.runInContext('renderStoryBattlePortrait(host,region,champion)',ctx);
+  assert.equal(host.hidden,false);
+  const intro=host.children[0],layout=intro.children[1],copy=layout.children[1],image=layout.children[0].children[0];
+  assert.equal(copy.children[0].textContent,names[i]);assert.equal(intro.dataset.speaker,themes[i]);
+  assert.equal(image.src,'assets/story/'+themes[i]+'.webp');
+  const bytes=readFileSync(new URL('../'+image.src,import.meta.url));
+  assert.equal(bytes.toString('ascii',0,4),'RIFF');assert.equal(bytes.toString('ascii',8,12),'WEBP');
+  vm.runInContext('renderStoryBattlePortrait(host,region,champion)',ctx);assert.equal(host.children[0],intro);
+  vm.runInContext('renderStoryBattlePortrait(host,region,champion,true)',ctx);
+  assert.equal(host.children[0].children[0].textContent,"Opponent's response");
+  assert.notEqual(host.children[0].children[1].children[1].children[1].textContent,copy.children[1].textContent);
+ }
+ vm.runInContext('renderStoryBattlePortrait(host,null,false)',ctx);assert.equal(host.hidden,true);assert.equal(host.children.length,0);
+ for(const id of [-1,4,1.5,'0',undefined]){ctx.region=id;assert.equal(vm.runInContext('storyBattleCharacter(region,false)',ctx),null);}
 });

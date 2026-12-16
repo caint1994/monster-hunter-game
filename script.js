@@ -5174,7 +5174,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   const storyPortraits = Object.freeze({
     "Riven": {src:"assets/story/riven.webp",theme:"riven"},
     "Dr. Lyra": {src:"assets/story/lyra.webp",theme:"lyra"},
-    "Director Veyr": {src:"assets/story/veyr.webp",theme:"veyr"}
+    "Director Veyr": {src:"assets/story/veyr.webp",theme:"veyr"},
+    "Keeper Marina": {src:"assets/story/marina.webp",theme:"marina"},
+    "Warden Cinder": {src:"assets/story/cinder.webp",theme:"cinder"},
+    "Guardian Terra": {src:"assets/story/terra.webp",theme:"terra"},
+    "Master Volt": {src:"assets/story/volt.webp",theme:"volt"},
+    "Champion Astra": {src:"assets/story/astra.webp",theme:"astra"}
   });
   function storyDialogue(lines,label){
     const scene=document.createElement("section");scene.className="inventory-card story-dialogue";scene.setAttribute("aria-label",label);
@@ -5215,6 +5220,27 @@ document.addEventListener("DOMContentLoaded", async () => {
     const skip=storyButton("Skip dialogue",()=>{index=index<0?0:-1;draw();});
     copy.append(speaker,line);layout.append(portrait,copy);
     controls.append(previous,next,skip);scene.append(title,layout,count,controls);draw();return scene;
+  }
+  const storyBattleGreetings = Object.freeze({
+    "Keeper Marina":["Stay calm, Seeker. The tide rewards patience and a well-prepared squad.","You have earned the Tidal Coast's respect."],
+    "Warden Cinder":["Let me see the strength of your bond. Even the hottest flame needs discipline.","Well fought! Your squad has proven its resolve."],
+    "Guardian Terra":["Stand firm, but know when to adapt. The earth teaches us both.","The Ancient Sentinel acknowledges your strength."],
+    "Master Volt":["Think ahead. A single well-timed move can turn a whole battle.","Excellent work, Seeker. You read the rhythm of the battle."],
+    "Champion Astra":["Bring your best. A champion is measured by the trust of their companions.","A worthy victory. Carry that strength into your next challenge."]
+  });
+  function storyBattleCharacter(regionIndex,championship){
+    return championship===true?"Champion Astra":Number.isInteger(regionIndex)&&regionIndex>=0&&regionIndex<regions.length?regions[regionIndex].trainer:null;
+  }
+  function renderStoryBattlePortrait(host,regionIndex,championship,victory=false){
+    if(!host)return;
+    const speaker=storyBattleCharacter(regionIndex,championship);
+    const greeting=speaker&&Object.hasOwn(storyBattleGreetings,speaker)?storyBattleGreetings[speaker]:null;
+    const key=greeting?speaker+(victory?":victory":":intro"):"";
+    host.hidden=!greeting;
+    if(host.dataset.character===key)return;
+    host.dataset.character=key;
+    host.replaceChildren();
+    if(greeting)host.append(storyDialogue([[speaker,greeting[victory?1:0]]],victory?"Opponent's response":"Meet your challenger"));
   }
   // Optional story trials reuse the existing battle engine and atomic equipment claim ledger.
   const storyTrials=[
@@ -6624,6 +6650,8 @@ function selectBattleMode(mode) {
     renderRegions();
     renderChampionship();
     renderBattleModeCards();
+    const storyIntro=document.getElementById("storyBattleIntro");
+    if(storyIntro)renderStoryBattlePortrait(storyIntro,pendingWildEncounter?null:selectedRegion,!pendingWildEncounter&&championshipSelected);
     if (pendingWildEncounter) {
       squadBonus.textContent = "⚔️ WILD ENCOUNTER: " +
         pendingWildEncounter.enemy.name + " is waiting! " +
@@ -8804,6 +8832,8 @@ function renderBattleNextSteps(won){
   panel.hidden=false;
   actions.replaceChildren();
   const battle=currentBattle;
+  const storyVictory=document.getElementById("storyBattleVictory");
+  if(storyVictory)renderStoryBattlePortrait(storyVictory,won?battle.regionIndex:null,!!(won&&battle.championship),true);
   const isRival=Boolean(battle.rivalLadder);
   const isStandard=Boolean(battle.standardNumber||(!isRival&&battle.replayStage));
   const isLadder=isRival||isStandard;

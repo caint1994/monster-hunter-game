@@ -2442,3 +2442,12 @@ html {
 .game .story-dialogue-controls button{flex:1 1 80px;width:auto;min-width:0;min-height:44px;margin:0;padding:8px 5px;white-space:normal}
 @media(prefers-reduced-motion:reduce){.story-dialogue-portrait img{animation:none}}
 .scanborn-reduced-motion .story-dialogue-portrait img{animation:none!important}
+
+/* Story campaign regional character themes */
+.game .story-dialogue[data-speaker="marina"]{--story-accent:#7dd3fc;--story-glow:#123c63}
+.game .story-dialogue[data-speaker="cinder"]{--story-accent:#fdba74;--story-glow:#552b1b}
+.game .story-dialogue[data-speaker="terra"]{--story-accent:#a3e635;--story-glow:#2e472b}
+.game .story-dialogue[data-speaker="volt"]{--story-accent:#fde047;--story-glow:#4e431b}
+.game .story-dialogue[data-speaker="astra"]{--story-accent:#d8b4fe;--story-glow:#432b65}
+#storyBattleIntro,#storyBattleVictory{margin:10px 0;text-align:left}
+#storyBattleIntro[hidden],#storyBattleVictory[hidden]{display:none!important}

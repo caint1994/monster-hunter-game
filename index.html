@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Scanborn</title>
   <meta name="description" content="Discover the unseen. Scan everyday barcodes to find, train and evolve Scanborn.">
-  <link rel="stylesheet" href="style.css?v=138.9.6.2-storyart">
+  <link rel="stylesheet" href="style.css?v=20261216-regional-portraits">
   <style>
 #inventorySupplyFilters[hidden]{display:none!important}#inventorySupplyFilters button{min-height:44px;flex:1 1 auto}#inventorySupplyFilters button[aria-pressed="true"]{outline:2px solid #22c55e;outline-offset:1px}
 
@@ -616,6 +616,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 
     <section id="battleSquadPicker" aria-labelledby="battleSquadHeading" hidden>
       <h3 id="battleSquadHeading" tabindex="-1">Build your squad</h3>
+      <div id="storyBattleIntro" hidden></div>
       <p id="rivalModeStatus" aria-live="polite">STANDARD ARENA: Fight one enemy for Variable XP.</p>
       <section id="nextBattleBriefing" class="inventory-card" aria-labelledby="nextBattleBriefingHeading">
         <h4 id="nextBattleBriefingHeading">Next battle briefing</h4>
@@ -795,6 +796,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
         <p id="battleRewardCoins"></p>
         <p id="battleRewardMilestone"></p>
       </section>
+      <div id="storyBattleVictory" hidden></div>
       <section id="battleNextSteps" class="battle-next-steps" aria-labelledby="battleNextStepsHeading" hidden>
         <h3 id="battleNextStepsHeading">What next?</h3>
         <p id="battleNextStepsHint">Choose your next step.</p>
@@ -883,7 +885,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="luminala.js?v=1"></script>
 <script src="prismwing.js?v=1"></script>
 <script src="solmystra.js?v=1"></script>
-<script src="script.js?v=20261215-story-portraits1"></script>
+<script src="script.js?v=20261216-regional-portraits"></script>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
 <p>Two free Arena modes, each with its own ranking. Keep this lobby open while searching or battling.</p>
