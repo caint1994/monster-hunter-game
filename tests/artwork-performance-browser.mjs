@@ -30,21 +30,31 @@ before(async()=>{
 });
 after(async()=>{await browser?.close();await new Promise(r=>server?server.close(r):r());});
 const rigs=/\/(?:emberfang|blazetail|infernodrake|cindercub|lavabastion|volcanox|tideclaw|riptalon|abyssalord|voltrix|stormvex|thundermaw|mossback|briarhorn|elderbloom|terravex|cragclaw|tremormaw|frosthorn|glacierfang|frosttitan|gravolith|bouldrake|monolithorn|zephyris|gustrel|tempestalon|luminala|prismwing|solmystra|ferravex|gearmantis)\.js(?:\?|$)/;
-async function fixture({failThumb=false}={}){
+async function fixture({failThumb=false,collectionSize=0}={}){
   const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true});
   await context.route("**/*",route=>route.request().url().startsWith(origin+"/")?route.continue():route.abort());
   if(failThumb)await context.route("**/artwork/roster-thumbs/Tideclaw.webp*",r=>r.abort());
-  await context.addInitScript(()=>{
+  await context.addInitScript(collectionSize=>{
     const owned=[
       {barcode:"5901234123457",familyId:"fire",name:"Emberfang",level:9,xp:4,attack:26,defence:18,rarity:"Common"},
       {barcode:"9900000000097",familyId:"fire",name:"Emberfang",level:10,xp:4,attack:26,defence:18,rarity:"Common"},
       {barcode:"0036000291452",familyId:"water",name:"Tideclaw",level:8,xp:4,attack:26,defence:18,rarity:"Common"}
     ];
+    if(collectionSize){
+      const species=[["fire","Emberfang"],["water","Tideclaw"],["electric","Voltrix"]];
+      owned.splice(0,owned.length,...Array.from({length:collectionSize},(_,i)=>{
+        const body="98"+String(i).padStart(10,"0");
+        const check=(10-[...body].reduce((sum,d,j)=>sum+Number(d)*(j%2?3:1),0)%10)%10;
+        const [familyId,name]=species[i%species.length];
+        return {barcode:body+check,familyId,name,nickname:"Fixture-"+String(i).padStart(3,"0"),
+          level:i%100+1,xp:4,attack:26,defence:18,rarity:i%7===0?"Legendary":"Common"};
+      }));
+    }
     localStorage.setItem("monsterCollection",JSON.stringify(owned));
     localStorage.setItem("monsterBestiary",'["Emberfang","Tideclaw"]');
     localStorage.setItem("monsterDiscoveryExpansion",JSON.stringify({claims:{},equipped:{},eggs:{},skins:{},profile:{name:"Test Seeker",favourite:""}}));
     localStorage.setItem("scanbornBeginnerTipsHidden","yes");
-  });
+  },collectionSize);
   const page=await context.newPage();
   const requests=[],errors=[];
   page.on("request",r=>requests.push(r.url()));
@@ -113,5 +123,55 @@ test("an unavailable thumbnail falls back to original portrait, not a blank card
     await img.scrollIntoViewIfNeeded();
     await page.waitForFunction(()=>[...document.querySelectorAll('#collectionList img[alt="Tideclaw"]')].some(i=>i.src.includes("/roster-v2/")&&i.complete&&i.naturalWidth>420));
     assert.match(await img.getAttribute("src"),/roster-v2\/Tideclaw\.webp/);
+  }finally{await context.close();}
+});
+
+test("large mobile BornDex builds prestige requirements only when opened",{timeout:90000},async()=>{
+  const count=300;
+  const {context,page,requests,errors}=await fixture({collectionSize:count});
+  try{
+    const before=await page.evaluate(()=>localStorage.getItem("monsterCollection"));
+    const cdp=await context.newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate",{rate:4});
+    const result=await page.evaluate(()=>{
+      const start=performance.now();
+      showSection("collectionSection");
+      const list=document.querySelector("#collectionList");
+      // Force layout so the measurement includes card creation and layout, not
+      // just the JavaScript handler. This is a diagnostic, not a CI timing gate.
+      const height=list.scrollHeight;
+      return {ms:performance.now()-start,elementCount:list.querySelectorAll("*").length,
+        cards:list.querySelectorAll(".monster-card").length,
+        requirementRows:list.querySelectorAll(".prestige-legend small").length,height};
+    });
+    console.log("BornDex 300-card benchmark:",JSON.stringify(result));
+    assert.equal(result.cards,count);
+    assert.ok(result.height>0);
+    assert.equal(result.requirementRows,0,"No collapsed prestige requirements are constructed");
+    const legend=page.locator("#collectionList .prestige-legend").first();
+    await legend.locator("summary").click();
+    await legend.locator("small").first().waitFor({state:"visible"});
+    assert.equal(await legend.locator("small").count(),6);
+    assert.match(await legend.locator("small").first().textContent(),/Max level — Level 100/);
+    await legend.locator("summary").click();
+    await legend.locator("summary").click();
+    assert.equal(await legend.locator("small").count(),6,"Repeated openings do not duplicate text");
+    const timings=await page.evaluate(()=>{
+      const search=document.getElementById("collectionSearch"),list=document.getElementById("collectionList");
+      const runs=[];
+      for(let i=0;i<3;i++){
+        search.value="Fixture-299";search.dispatchEvent(new Event("input"));
+        if(list.querySelectorAll(".monster-card").length!==1)throw Error("Search lost a collection member");
+        const start=performance.now();
+        search.value="";search.dispatchEvent(new Event("input"));
+        void list.scrollHeight;runs.push(performance.now()-start);
+      }
+      return runs;
+    });
+    console.log("BornDex 300-card clear-search benchmark (ms):",JSON.stringify(timings));
+    assert.equal(await page.locator("#collectionList .monster-card").count(),count);
+    assert.equal(await page.evaluate(()=>localStorage.getItem("monsterCollection")),before,"Browsing does not alter saved monsters");
+    assert.equal(requests.filter(x=>rigs.test(x)).length,0);
+    assert.deepEqual(errors,[]);
   }finally{await context.close();}
 });

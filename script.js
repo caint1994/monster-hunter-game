@@ -6694,16 +6694,26 @@ function selectBattleMode(mode) {
     achievements.push(["Perfection",achievements.every(a=>a[1])]);
     return achievements;
   }
-  function prestigeDisplay(monster){
-    const achievements=prestigeAchievements(monster),count=achievements.filter(a=>a[1]).length;
+  function prestigeDisplay(monster,achievements=prestigeAchievements(monster),deferLegend=false){
+    const count=achievements.filter(a=>a[1]).length;
     const box=document.createElement("div");box.className="prestige-stars";
     const colors=["level","training","rarity","mastery","bond","perfection"];
     box.setAttribute("aria-label",count+" prestige stars: "+achievements.filter(a=>a[1]).map(a=>a[0]).join(", "));
     achievements.forEach(([label,earned],i)=>{if(!earned)return;const star=document.createElement("span");star.className="prestige-earned prestige-"+colors[i];star.textContent="★";star.title=label+" — +1% all stats";star.setAttribute("aria-label",star.title);box.append(star);});
     if(count){const note=document.createElement("small");note.textContent=(count===6?"PERFECTED • ":"")+"+"+count+"% ALL STATS";box.append(note);}
     const legend=document.createElement("details");legend.className="prestige-legend";const summary=document.createElement("summary");summary.textContent="Prestige achievements";legend.append(summary);
-    const requirements=["Level 100","30/30 stat upgrades","Legendary or Mythical","150 battle victories","500 bond points","All five other achievements"];
-    achievements.forEach(([label,earned],i)=>{const line=document.createElement("small");line.textContent=label+" — "+requirements[i]+" ("+(earned?"earned":"not earned")+")";line.className="prestige-"+colors[i];legend.append(line);});box.append(legend);return box;
+    // The six requirements are identical in every view. In the large BornDex
+    // list they are not visible until expanded, so defer their DOM allocation.
+    let populated=false;
+    const populate=()=>{
+      if(populated)return;
+      populated=true;
+      const requirements=["Level 100","30/30 stat upgrades","Legendary or Mythical","150 battle victories","500 bond points","All five other achievements"];
+      achievements.forEach(([label,earned],i)=>{const line=document.createElement("small");line.textContent=label+" — "+requirements[i]+" ("+(earned?"earned":"not earned")+")";line.className="prestige-"+colors[i];legend.append(line);});
+    };
+    if(deferLegend)legend.addEventListener("toggle",()=>{if(legend.open)populate();});
+    else populate();
+    box.append(legend);return box;
   }
   function sortPrestigeCollection(monsters,mode){
     const stars=m=>prestigeAchievements(m).filter(a=>a[1]).length;
@@ -6746,7 +6756,7 @@ function selectBattleMode(mode) {
   function prestigeSummary(monsters){
     let stars=0,perfected=0,strongest=null,highestPower=-1,rarest=null,highestRarity=-1;
     const rarities=["Common","Uncommon","Rare","Epic","Legendary","Mythical"];
-    for(const m of monsters){const count=prestigeAchievements(m).filter(a=>a[1]).length;stars+=count;if(count===6)perfected++;const power=Object.values(monsterStats(m)).reduce((a,b)=>a+b,0);if(power>highestPower){strongest=m;highestPower=power;}const rarity=rarities.indexOf(m.rarity);if(rarity>highestRarity){rarest=m;highestRarity=rarity;}}
+    for(const m of monsters){const count=prestigeAchievements(m).filter(a=>a[1]).length;stars+=count;if(count===6)perfected++;const power=Object.values(monsterStats(m,count)).reduce((a,b)=>a+b,0);if(power>highestPower){strongest=m;highestPower=power;}const rarity=rarities.indexOf(m.rarity);if(rarity>highestRarity){rarest=m;highestRarity=rarity;}}
     const rank=[[0,"Novice"],[10,"Collector"],[30,"Veteran"],[75,"Elite"],[150,"Master"],[300,"Legend"]].filter(r=>stars>=r[0]).at(-1)[1];
     return {stars,perfected,strongest,highestPower,rarest,rank};
   }
@@ -6837,9 +6847,16 @@ function selectBattleMode(mode) {
     renderShowcase();
     const artworkPool=reusableArtwork(collectionList);
     collectionList.replaceChildren();
+    // Snapshot reward counts once for this render. Click handlers still check
+    // the live claim state, and global indicators still use their own refresh.
+    const readyQuestCounts=new Map();
     const claimAll=document.getElementById("collectionQuestRewardsButton");
     if(claimAll){
-      const ready=collection.reduce((sum,monster)=>sum+(typeof monsterQuestRewardNotificationCount==="function"?monsterQuestRewardNotificationCount(monster):0),0);
+      let ready=0;
+      for(const monster of collection){
+        const count=typeof monsterQuestRewardNotificationCount==="function"?monsterQuestRewardNotificationCount(monster):0;
+        readyQuestCounts.set(monster,count);ready+=count;
+      }
       claimAll.hidden=ready===0;
       claimAll.textContent=ready+" monster quest reward"+(ready===1?"":"s")+" ready · View first";
       claimAll.onclick=()=>{
@@ -6887,8 +6904,9 @@ function selectBattleMode(mode) {
       card.classList.add("rarity-" + monster.rarity.toLowerCase(),"type-"+getBattleType(monster));
       card.dataset.mastery=masteryRank(monster).name;
       card.classList.add("prestige-card");
-      if(prestigeAchievements(monster).every(a=>a[1]))card.classList.add("prestige-perfect");
-      if(isMasterTrained(monster)){card.classList.add("master-trained");const emblem=document.createElement("p");emblem.className="master-trained-emblem";emblem.textContent="🏅 MASTER TRAINED";card.append(emblem);}
+      const achievements=prestigeAchievements(monster);
+      if(achievements.every(a=>a[1]))card.classList.add("prestige-perfect");
+      if(achievements[1][1]){card.classList.add("master-trained");const emblem=document.createElement("p");emblem.className="master-trained-emblem";emblem.textContent="🏅 MASTER TRAINED";card.append(emblem);}
 
       const art = createArtwork(monster,false,false,artworkPool);
 
@@ -6919,7 +6937,7 @@ function selectBattleMode(mode) {
       viewButton.type = "button";
       viewButton.textContent = "View details";
       viewButton.onclick = () => showMonsterDetails(monster,typeof monsterQuestRewardNotificationCount==="function"&&monsterQuestRewardNotificationCount(monster)>0);
-      const readyQuests=typeof monsterQuestRewardNotificationCount==="function"?monsterQuestRewardNotificationCount(monster):0;
+      const readyQuests=readyQuestCounts.get(monster)??(typeof monsterQuestRewardNotificationCount==="function"?monsterQuestRewardNotificationCount(monster):0);
       if(readyQuests && typeof markClaimableReward==="function")markClaimableReward(viewButton,true,readyQuests);
       const reserveButton = document.createElement("button");
       reserveButton.type = "button";
@@ -6936,7 +6954,7 @@ function selectBattleMode(mode) {
       pinButton.setAttribute("aria-label",(isPinned?"Unpin ":"Pin ")+(monster.nickname||monster.name));
       pinButton.onclick=()=>togglePinnedMonster(monster);
       actions.append(viewButton,pinButton,reserveButton);
-      card.append(name, art, actions, prestigeDisplay(monster), identity, rarity, level, progress, xpText);
+      card.append(name, art, actions, prestigeDisplay(monster,achievements,true), identity, rarity, level, progress, xpText);
 
       const extras = document.createElement("details");
       extras.className = "collection-card-extras";
