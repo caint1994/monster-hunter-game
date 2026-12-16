@@ -768,6 +768,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if(secureWildPending())renderSecureWild();
     }
     const changedSection=currentSection!==sectionId;
+    if(changedSection&&currentSection==="inventorySection")document.getElementById("trainingTarget").hidden=true;
     if (changedSection) window.scrollTo?.(0, 0);
     currentSection = sectionId;
     if(changedSection&&sectionId==="collectionSection")restoreCollectionScroll();
@@ -3450,8 +3451,74 @@ document.addEventListener("DOMContentLoaded", async () => {
     monsterPanel.append(title,description,claim);
     discoveryReveal(reward.kind==="equipment"?gearRarities[reward.tier]:reward.kind==="essence"?"mythical":reward.kind==="secret"||reward.kind==="key"?"legendary":reward.kind==="egg"||reward.kind==="skin"?"epic":"rare");
   }
-  let inventoryCategory="supplies";
-  let inventorySupplyFilter="all";
+  // Local UI preferences, independent of inventory contents and cloud saves.
+  const inventoryViewKey="scanbornInventoryViewV1";
+  const inventoryCategories=["supplies","equipment","essence","egg","relic","secret","skin"];
+  const supplyFilters=["all","xp","battle","training","material"];
+  const inventorySorts={supplies:[["default","Item category"],["quantity","Quantity (most first)"],["name","Name (A–Z)"]],equipment:[["default","Rarity (highest first)"],["name","Name (A–Z)"],["low","Rarity (lowest first)"]]};
+  function cleanInventoryView(category,raw){
+    return {search:typeof raw?.search==="string"?raw.search.slice(0,80):"",
+      sort:inventorySorts[category].some(([id])=>id===raw?.sort)?raw.sort:"default",
+      only:raw?.only===true};
+  }
+  function loadInventoryView(){
+    let raw;
+    try{raw=JSON.parse(gameStorage.getItem(inventoryViewKey)||"null");}catch{}
+    return {category:inventoryCategories.includes(raw?.category)?raw.category:"supplies",
+      supplyFilter:supplyFilters.includes(raw?.supplyFilter)?raw.supplyFilter:"all",
+      supplies:cleanInventoryView("supplies",raw?.supplies),
+      equipment:cleanInventoryView("equipment",raw?.equipment),
+      lastRecipient:typeof raw?.lastRecipient==="string"&&raw.lastRecipient.length<=100?raw.lastRecipient:""};
+  }
+  const inventoryView=loadInventoryView();
+  let inventoryCategory=inventoryView.category;
+  let inventorySupplyFilter=inventoryView.supplyFilter;
+  function saveInventoryView(){
+    try{gameStorage.setItem(inventoryViewKey,JSON.stringify(inventoryView));}catch{/* Optional UI state. */}
+  }
+  function rememberXPRecipient(monster){
+    inventoryView.lastRecipient=monster.barcode;saveInventoryView();
+  }
+  function inventorySearchMatches(value,query){
+    return String(value).toLowerCase().includes(query.trim().toLowerCase());
+  }
+  function syncInventoryTools(){
+    const tools=document.getElementById("inventoryTools");
+    if(!tools)return;
+    const view=inventorySorts[inventoryCategory]&&inventoryView[inventoryCategory];
+    tools.hidden=!view;
+    if(!view)return;
+    const search=document.getElementById("inventorySearch"),sort=document.getElementById("inventorySort");
+    if(search.value!==view.search)search.value=view.search;
+    if(sort.dataset.category!==inventoryCategory){
+      sort.replaceChildren(...inventorySorts[inventoryCategory].map(([id,label])=>{
+        const option=document.createElement("option");option.value=id;option.textContent=label;return option;
+      }));sort.dataset.category=inventoryCategory;
+    }
+    sort.value=view.sort;
+    document.getElementById("inventoryOnly").checked=view.only;
+    document.getElementById("inventoryOnlyLabel").textContent=inventoryCategory==="equipment"?"Unequipped only":"Owned only";
+    search.placeholder=inventoryCategory==="equipment"?"Gear name or assigned Scanborn":"Find a supply";
+  }
+  function updateInventoryFilters(reset=false){
+    if(!inventorySorts[inventoryCategory])return;
+    inventoryView[inventoryCategory]=cleanInventoryView(inventoryCategory,reset?null:{
+      search:document.getElementById("inventorySearch").value,
+      sort:document.getElementById("inventorySort").value,
+      only:document.getElementById("inventoryOnly").checked});
+    if(reset&&inventoryCategory==="supplies")inventoryView.supplyFilter=inventorySupplyFilter="all";
+    document.getElementById("trainingTarget").hidden=true;
+    saveInventoryView();renderInventory();
+  }
+  document.getElementById("inventorySearch")?.addEventListener("input",()=>updateInventoryFilters());
+  document.getElementById("inventorySort")?.addEventListener("change",()=>updateInventoryFilters());
+  document.getElementById("inventoryOnly")?.addEventListener("change",()=>updateInventoryFilters());
+  document.getElementById("inventoryClearFilters")?.addEventListener("click",()=>updateInventoryFilters(true));
+  function setInventoryFilterStatus(shown,total,kind){
+    const status=document.getElementById("inventoryFilterStatus");
+    if(status)status.textContent=shown+" of "+total+" "+kind+" shown";
+  }
+  function ownedSupplyCount(id){return inventory[id]+(itemCatalog[id].xp?extractedTierCount(id):0);}
   function matchesSupplyFilter(id){
     const item=itemCatalog[id];
     if(inventorySupplyFilter==="xp")return Boolean(item.xp)||id==="training";
@@ -3462,8 +3529,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   document.querySelectorAll("#inventorySupplyFilters [data-supply-filter]").forEach(button=>{
     button.addEventListener("click",()=>{
-      inventorySupplyFilter=button.dataset.supplyFilter;
-      renderInventory();
+      inventoryView.supplyFilter=inventorySupplyFilter=button.dataset.supplyFilter;
+      document.getElementById("trainingTarget").hidden=true;
+      saveInventoryView();renderInventory();
     });
   });
   function renderExpansionInventory(){
@@ -3473,7 +3541,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const tabs=document.getElementById("inventoryTabs");
     tabs.replaceChildren();
     const categories=[["supplies","🧪 Supplies",itemIDs.reduce((n,id)=>n+inventory[id],0)+availableXPCapsules().length],["equipment","⚔️ Equipment",claims.filter(r=>r.kind==="equipment").length],["essence","✨ Mythical Awakening",claims.filter(r=>r.kind==="essence").length],["egg","🥚 Hatchery",claims.filter(r=>r.kind==="egg").length],["relic","🏺 Relics",claims.filter(r=>["fragment","key"].includes(r.kind)&&!r.used).length],["secret","👑 Bosses",claims.filter(r=>r.kind==="secret").length],["skin","🎨 Cosmetics",claims.filter(r=>r.kind==="skin").length]];
-    categories.forEach(([id,label,count])=>{const button=document.createElement("button");button.type="button";button.textContent=label+" ("+count+")";button.setAttribute("aria-pressed",String(inventoryCategory===id));button.onclick=()=>{inventoryCategory=id;document.getElementById("trainingTarget").hidden=true;renderInventory();};tabs.append(button);});
+    categories.forEach(([id,label,count])=>{const button=document.createElement("button");button.type="button";button.textContent=label+" ("+count+")";button.setAttribute("aria-pressed",String(inventoryCategory===id));button.onclick=()=>{inventoryView.category=inventoryCategory=id;document.getElementById("trainingTarget").hidden=true;saveInventoryView();renderInventory();};tabs.append(button);});
     inventoryList.hidden=inventoryCategory!=="supplies";root.hidden=inventoryCategory==="supplies";
     const supplyFilters=document.getElementById("inventorySupplyFilters");
     if(supplyFilters){
@@ -3481,6 +3549,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       supplyFilters.querySelectorAll("[data-supply-filter]").forEach(button=>
         button.setAttribute("aria-pressed",String(button.dataset.supplyFilter===inventorySupplyFilter)));
     }
+    syncInventoryTools();
     if(inventoryCategory==="supplies")return;
     const emptyMessage=message=>{const p=document.createElement("p");p.textContent=message;root.append(p);};
     if(inventoryCategory==="essence"){
@@ -3583,15 +3652,25 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(inventoryCategory==="equipment"){
     const heading=document.createElement("h2");heading.textContent="SCAN EQUIPMENT";root.append(heading);
     const craftingInfo=document.createElement("p");craftingInfo.textContent="🔮 Rare Crystals: "+inventory.crystal+" • Upgrade scanned gear to improve its bonus.";root.append(craftingInfo);
-    const entries=Object.entries(expansion.claims).filter(([code,r])=>r.kind==="equipment").sort((a,b)=>b[1].tier-a[1].tier||a[1].gear.localeCompare(b[1].gear));
-    if(!entries.length){const p=document.createElement("p");p.textContent="Scan new barcodes to discover equipment.";root.append(p);}
+    const allGear=Object.entries(expansion.claims).filter(([code,r])=>r.kind==="equipment");
+    const view=inventoryView.equipment;
+    const owners=new Map(Object.entries(expansion.equipped).map(([barcode,code])=>[code,barcode]));
+    const monstersByCode=new Map(collection.map(m=>[m.barcode,m]));
+    const entries=allGear.filter(([code,r])=>{
+      const owner=monstersByCode.get(owners.get(code));
+      return (!view.only||!owners.has(code))&&inventorySearchMatches(
+        gearRarities[r.tier]+" "+gearNames[r.gear]+" "+gearText(code)+" "+(owner?(owner.nickname||owner.name)+" "+owner.name:""),view.search);
+    }).sort((a,b)=>view.sort==="name"?gearNames[a[1].gear].localeCompare(gearNames[b[1].gear])||b[1].tier-a[1].tier:
+      (view.sort==="low"?a[1].tier-b[1].tier:b[1].tier-a[1].tier)||a[1].gear.localeCompare(b[1].gear));
+    setInventoryFilterStatus(entries.length,allGear.length,"equipment pieces");
+    if(!entries.length){const p=document.createElement("p");p.textContent=allGear.length?"No equipment matches these filters. Reset filters to see all gear.":"Scan new barcodes to discover equipment.";root.append(p);}
     entries.forEach(([code,r])=>{
       const card=document.createElement("div");card.className="inventory-card";
       const title=document.createElement("strong");title.textContent=gearRarities[r.tier]+" "+gearNames[r.gear];
       const detail=document.createElement("small");detail.textContent=gearText(code).split(" · ")[1];
       const select=document.createElement("select");
       const empty=document.createElement("option");empty.value="";empty.textContent="Unequipped";select.append(empty);
-      collection.forEach(m=>{const o=document.createElement("option");o.value=m.barcode;o.textContent=m.name+" • Lv "+m.level;select.append(o);});
+      collection.forEach(m=>{const o=document.createElement("option");o.value=m.barcode;o.textContent=(m.nickname||m.name)+" • Lv "+m.level;select.append(o);});
       select.value=Object.keys(expansion.equipped).find(k=>expansion.equipped[k]===code)||"";
       select.disabled=!expansionWritable||gearLocked(code);
       select.onchange=()=>{
@@ -3711,8 +3790,18 @@ document.addEventListener("DOMContentLoaded", async () => {
     const capsules = availableXPCapsules();
     const total = itemIDs.reduce((sum, id) => sum + inventory[id], 0) + capsules.length;
     inventoryStatus.textContent = total + " SUPPLIES • " + Object.values(expansion.claims).filter(r=>r.kind==="equipment").length + " EQUIPMENT";
-    if (legacyCapsules().length && (inventorySupplyFilter==="all"||inventorySupplyFilter==="xp")) inventoryList.appendChild(createXPCapsuleCard(legacyCapsules().length));
-    itemIDs.filter(matchesSupplyFilter).forEach(id => {
+    if(inventoryCategory!=="supplies")return;
+    const view=inventoryView.supplies;
+    const legacyCount=legacyCapsules().length;
+    const entries=itemIDs.filter(matchesSupplyFilter).map(id=>({id,name:itemCatalog[id].name,count:ownedSupplyCount(id),description:itemCatalog[id].description}));
+    if(legacyCount&&(inventorySupplyFilter==="all"||inventorySupplyFilter==="xp"))
+      entries.unshift({id:"legacy_capsule",name:"Legacy / remaining Essence",count:legacyCount,description:"EXP crystals"});
+    const visible=entries.filter(entry=>(!view.only||entry.count>0)&&inventorySearchMatches(entry.name+" "+entry.description,view.search));
+    if(view.sort==="quantity")visible.sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name));
+    if(view.sort==="name")visible.sort((a,b)=>a.name.localeCompare(b.name));
+    setInventoryFilterStatus(visible.length,entries.length,"supply types");
+    visible.forEach(({id,count:ownedCount}) => {
+      if(id==="legacy_capsule"){inventoryList.appendChild(createXPCapsuleCard(ownedCount));return;}
       const item = itemCatalog[id];
       const card = document.createElement("div");
       card.className = "inventory-card";
@@ -3724,18 +3813,28 @@ document.addEventListener("DOMContentLoaded", async () => {
       const description = document.createElement("small");
       description.textContent = item.description + (item.xp?" · EXP for levelling up":item.battle?" · Use during battles":item.stat?" · Permanent stat training":item.material?" · Used for crafting":id==="training"?" · EXP for levelling up":"");
       const count = document.createElement("b");
-      count.textContent = "OWNED: " + (inventory[id]+(item.xp?extractedTierCount(id):0));
+      count.textContent = "OWNED: " + ownedCount;
       card.append(symbol, name, description, count);
       if(item.stat){const use=document.createElement("button");use.textContent="OPEN TRAINING CENTRE";use.disabled=!inventory[id];use.addEventListener("click",()=>window.showSection("trainingSection"));card.append(use);}
       if (id === "training" || item.xp) {
         const use = document.createElement("button");
         use.textContent = "USE ON SCANBORN";
-        use.disabled = (inventory[id]+(item.xp?extractedTierCount(id):0)) === 0 || activeMonsters().every(m => m.level >= 100) ||
-          !inventoryWritable;
+        use.disabled = (inventory[id]+(item.xp?extractedTierCount(id):0)) === 0 || activeMonsters().every(m => m.level >= 100 || monsterBusy(m)) ||
+          !inventoryWritable || !collectionWritable;
         use.addEventListener("click", () => {
           const chooser = document.getElementById("trainingTarget");
           chooser.hidden = false;
-          if(item.xp&&extractedTierCount(id))renderXPCapsulePicker(id);else renderTrainingTargets(id);
+          if(item.xp&&extractedTierCount(id)&&inventory[id]>0){
+            const heading=document.createElement("h3");heading.textContent="Choose "+item.name+" source";
+            const regular=document.createElement("button");regular.type="button";regular.textContent="Use inventory items ("+inventory[id]+")";
+            regular.onclick=()=>renderTrainingTargets(id);
+            const extracted=document.createElement("button");extracted.type="button";extracted.textContent="Use extracted crystals ("+extractedTierCount(id)+")";
+            extracted.onclick=()=>renderXPCapsulePicker(id);
+            const close=document.createElement("button");close.type="button";close.className="secondary";close.textContent="Cancel";
+            close.onclick=()=>{chooser.hidden=true;};
+            chooser.classList.remove("smart-essence-chooser");chooser.replaceChildren(heading,regular,extracted,close);
+            heading.scrollIntoView({block:"nearest"});
+          }else if(item.xp&&extractedTierCount(id))renderXPCapsulePicker(id);else renderTrainingTargets(id);
         });
         card.appendChild(use);
       }
@@ -3743,7 +3842,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
     if(!inventoryList.children.length){
       const empty=document.createElement("p");
-      empty.textContent="No supplies in this category. Try All supplies or discover more items by scanning.";
+      empty.textContent="No supplies match these filters. Reset filters or discover more items by scanning.";
       inventoryList.append(empty);
     }
   }
@@ -3850,6 +3949,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       recipient.append(option);
     }
     recipient.value = recipients.find(monster => monster.barcode === preferredBarcode)?.barcode ??
+      recipients.find(monster => monster.barcode === inventoryView.lastRecipient)?.barcode ??
       recipients.find(monster => monster.barcode === expansion.profile?.favourite)?.barcode ?? recipients[0].barcode;
     recipientLabel.append(recipient);
 
@@ -3914,6 +4014,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const before = {...choice.target};
       Object.assign(choice.target, choice.after);
       donatedMonsters = capsules;
+      rememberXPRecipient(choice.target);
       chooser.hidden = true;
       finishMonsterXP(before, choice.target);
       renderInventory();
@@ -3949,7 +4050,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       option.textContent=(monster.nickname||monster.name)+" • Level "+monster.level;
       targetSelect.append(option);
     }
-    targetSelect.value=monsters[0]?.barcode||"";
+    targetSelect.value=monsters.find(m=>m.barcode===inventoryView.lastRecipient)?.barcode||monsters[0]?.barcode||"";
     targetLabel.append(targetSelect);
     const quantityLabel=document.createElement("label");
     quantityLabel.textContent="How many items?";
@@ -4011,6 +4112,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const before={...chosen.monster};
       Object.assign(chosen.monster,chosen.after);
       inventory[id]=nextInventory[id];
+      rememberXPRecipient(chosen.monster);
       chooser.hidden=true;
       finishMonsterXP(before,chosen.monster);
       renderInventory();
@@ -4635,6 +4737,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
       Object.assign(inventory,nextInventory);
       Object.assign(monster,after);
+      rememberXPRecipient(monster);
       chooser.hidden=true;
       chooser.classList.remove("smart-essence-chooser");
       finishMonsterXP(before,monster);
@@ -6328,10 +6431,49 @@ function selectBattleMode(mode) {
       }
     }
   }
+  function renderHomeObjectives(discoveries){
+    const root=document.getElementById("homeObjectiveList");
+    if(!root)return;
+    const discovery=discoveryMilestoneSummary(discoveries,missionState.achievements);
+    const standard=standardCleared(),rival=rivalCleared();
+    const nextStandard=nextLadderMilestone("standard",standard),nextRival=nextLadderMilestone("rival",rival);
+    const seen=visibleBestiaryForms().size,total=knownForms.size;
+    const rank=hunterRank(hunterPoints());
+    const awakened=mythicalFamilies.filter(f=>barcodeClaimed("MYTHICAL-"+f.id)||
+      [...collection,...donatedMonsters].some(m=>m.familyId===f.id&&m.rarity==="Mythical")).length;
+    const goals=[
+      ["Lifetime discoveries",Math.min(discoveries,discovery.next?.target||1000),discovery.next?.target||1000,
+        discovery.next?"Next reward: "+discovery.next.coins+" HC · "+discovery.next.remaining+" more barcodes":"All discovery milestones reached",
+        "Scan a barcode",()=>window.showSection("scannerSection")],
+      ["BornDex completion",seen,total,seen>=total?"All species discovered":(total-seen)+" species left",
+        "Open BornDex",()=>window.showSection("bestiarySection")],
+      ["Standard Arena",standard,nextStandard?.number||400,nextStandard?"Next milestone: "+nextStandard.label:"Ladder completed",
+        "View milestones",()=>openHomeRewardMilestones("standard")],
+      ["Rival Trainers",rival,nextRival?.number||400,nextRival?"Next milestone: "+nextRival.label:"Ladder completed",
+        "View milestones",()=>openHomeRewardMilestones("rival")],
+      ["Seeker Rank "+rank.rank,Math.max(0,hunterPoints()-rank.minimum),rank.next-rank.minimum,
+        "Next: Rank "+(rank.rank+1)+" · "+seekerRewardLabel(rank.rank+1),"View Seeker profile",()=>window.showSection("profileSection")],
+      ["Mythical guardians",awakened,mythicalFamilies.length,awakened===mythicalFamilies.length?"All guardians discovered":"Awaken the four guardians",
+        "View Awakening",()=>{inventoryCategory="essence";window.showSection("inventorySection");}]
+    ];
+    root.replaceChildren();
+    for(const [label,value,target,detail,action,go] of goals){
+      const row=document.createElement("div");row.className="home-objective-row";
+      const title=document.createElement("strong");title.textContent=label;
+      const progress=document.createElement("progress");progress.max=Math.max(1,target);progress.value=Math.min(target,value);progress.setAttribute("aria-label",label);
+      const count=document.createElement("span");count.textContent=Math.min(value,target)+" / "+target+(label.startsWith("Seeker Rank")?" EXP":"");
+      const note=document.createElement("small");note.textContent=detail;
+      const button=document.createElement("button");button.type="button";button.textContent=action;button.onclick=go;
+      row.append(title,count,progress,note,button);root.append(row);
+    }
+    const summary=document.getElementById("homeObjectiveSummary");
+    if(summary)summary.textContent=seen+"/"+total+" species · Rank "+rank.rank;
+  }
   function renderHomeRewardCentre(){
     const home=document.getElementById("homeRewardCentre");
     if(!home)return;
     const discoveries=uniqueDiscoveryCount();
+    renderHomeObjectives(discoveries);
     const total=rewardNotificationCounts({discoveries});
     const standardReady=total.standard,rivalReady=total.rival;
     const discovery=discoveryMilestoneSummary(discoveries,missionState.achievements);

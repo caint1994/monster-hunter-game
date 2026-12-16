@@ -175,6 +175,10 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <p id="homeDailyNextTip"></p>
     <button id="homeDailyMissionsButton" type="button">View and claim mission rewards</button>
   </details>
+  <details id="homeLongTermObjectives" class="inventory-card">
+    <summary>🎯 Long-term objectives <span id="homeObjectiveSummary">View goals</span></summary>
+    <div id="homeObjectiveList" class="home-objective-list"></div>
+  </details>
   <details id="homeRewardCentre" class="inventory-card" aria-labelledby="homeRewardsHeading">
     <summary id="homeRewardsHeading">🎁 Reward Centre <span id="homeRewardsSummary">View rewards</span></summary>
     <p id="homeRewardsStatus" role="status">Check your earned rewards and gifts.</p>
@@ -532,6 +536,13 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <button type="button" data-supply-filter="battle" aria-pressed="false">Battle items</button>
     <button type="button" data-supply-filter="training" aria-pressed="false">Stat training</button>
     <button type="button" data-supply-filter="material" aria-pressed="false">Materials</button>
+  </div>
+  <div id="inventoryTools" class="inventory-tools" hidden>
+    <label>Search <input id="inventorySearch" type="search" maxlength="80" placeholder="Find an item"></label>
+    <label>Sort <select id="inventorySort"></select></label>
+    <label class="inventory-tool-check"><input id="inventoryOnly" type="checkbox"> <span id="inventoryOnlyLabel">Owned only</span></label>
+    <button id="inventoryClearFilters" type="button" class="secondary">Reset filters</button>
+    <p id="inventoryFilterStatus" role="status"></p>
   </div>
   <div id="inventoryList" class="inventory-grid"></div><div id="expansionInventory"></div>
   <div id="trainingTarget" class="inventory-training-target" hidden></div>
