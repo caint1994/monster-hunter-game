@@ -98,20 +98,28 @@ test("victory EXP distinguishes battle modes and excludes practice",()=>{
 });
 test("scan EXP uses the daily authorization gate, one-time discovery claims and a reduced repeat award",()=>{
   const scan=section("async function processDailyScan(","function makeScanner(");
-  assert.ok(scan.indexOf("if (!allowed)")<scan.indexOf("awardSeekerXP(5)"));
-  assert.match(scan,/const repeat=barcodeClaimed\(barcode\)/);
-  assert.match(scan,/if\(repeat&&awardSeekerXP\(5\)\)/);
+  const denied=scan.indexOf('if (result.status!=="accepted")');
+  assert.ok(denied>=0&&denied<scan.indexOf("awardSeekerXP(5)"));
+  assert.match(scan,/const owned=collection.find\(monster=>monster.barcode===barcode\)/);
+  assert.match(scan,/if\(owned&&awardSeekerXP\(5\)\)/);
   assert.equal([...source.matchAll(/missionEvent\("scans",25\)/g)].length,4);
 });
 
 
 test("eligible repeat scans award 5 Seeker EXP only once per day; denied scans award nothing",async()=>{
-  const {c}=harness({state:{seekerXP:0,seekerClaimedRank:1}});
-  const seen=new Set(),known=new Set(["5901234123457"]),reveals=[],notices=[];
+  const {c}=harness({state:{seekerXP:0,seekerClaimedRank:1},collection:[{barcode:"5901234123457",level:25}]});
+  const seen=new Set(),known=new Set(["5901234123457","5901234123459"]),reveals=[],notices=[],rejections=[];
+  const day=new Date().toISOString().slice(0,10);
+  const outcome=status=>({status,day,replayed:false});
+  const register=async(barcode,request,locallyClaimed)=>{
+    if(seen.has(barcode))return outcome("already_scanned_today");
+    if(locallyClaimed)return outcome("already_claimed");
+    seen.add(barcode);return outcome("accepted");
+  };
   Object.assign(c,{
     firstHuntBarcode:"0200000000035",firstHuntCamera:false,
     secureWild:null,secureWildPending:()=>false,
-    registerAccountScan:async barcode=>{if(seen.has(barcode))return false;seen.add(barcode);return true;},
+    registerAccountScan:register,showScanRejection:(_barcode,status)=>rejections.push(status),
     pendingAccountScans:new Map(),crypto:{randomUUID:()=>"request"},
     barcodeClaimed:barcode=>known.has(barcode),
     discoverMonster:barcode=>reveals.push(barcode),
@@ -127,11 +135,14 @@ test("eligible repeat scans award 5 Seeker EXP only once per day; denied scans a
   await c.processDailyScan("5901234123458");
   assert.equal(c.hunterPoints(),5,"A new scan is credited only after discovery claim");
   assert.equal(reveals.length,2);
-  c.registerAccountScan=async()=>false;
   await c.processDailyScan("5901234123459");assert.equal(c.hunterPoints(),5);
+  assert.deepEqual(rejections,["already_scanned_today","already_claimed"]);
+  c.registerAccountScan=async()=>outcome("insufficient_energy");
+  await c.processDailyScan("5901234123451");assert.equal(c.hunterPoints(),5);
+  assert.equal(rejections.at(-1),"insufficient_energy");
   c.registerAccountScan=async()=>{throw Error("offline");};
   await c.processDailyScan("5901234123450");assert.equal(c.hunterPoints(),5);
-  seen.clear();c.registerAccountScan=async barcode=>{if(seen.has(barcode))return false;seen.add(barcode);return true;};
+  seen.clear();c.registerAccountScan=register;
   await c.processDailyScan("5901234123457");assert.equal(c.hunterPoints(),10);
 });
 
