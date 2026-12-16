@@ -186,6 +186,12 @@ export function createClient(url,key,options){
      const row={payload:args.p_payload,revision:args.p_expected_revision+1,schema_version:45,updated_at:new Date().toISOString()};
      localStorage.setItem('__fixture_remote',JSON.stringify(row));return{data:row.revision,error:null};
     }
+    if(name==='scanborn_gift_access'){
+     await gate('holdDeveloperAccess');
+     record('developerAccessResult');
+     if(config.developerAccessError)return{data:null,error:unavailable()};
+     return{data:config.developerAccess===true,error:null};
+    }
     if(name==='scanborn_pending_gifts')return{data:[],error:null};
     if(name==='seeker_arena')return{data:{match:null},error:null};
     if(name==='hunter_club')return{data:null,error:null};
@@ -554,6 +560,94 @@ test('signout while the cloud save is loading prevents late account initializati
   } finally {await context.close();}
 });
 
+
+test('ordinary account play is ready while developer permission is still pending', async () => {
+  const {context,newPage}=await fixtureContext({fresh:true,holdDeveloperAccess:true,developerAccess:true});
+  try {
+    const page=await newPage();
+    await page.goto(origin+'/?account=1',{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(()=>typeof window.__fixtureRelease_holdDeveloperAccess==='function');
+    await waitForAccountGame(page);
+    assert.equal((await saved(page))[prefix+'initialized'],'1');
+    assert.ok((await calls(page)).some(call=>call.name==='readSave'&&call.userId===accountId));
+    assert.equal(await page.getByRole('link',{name:'DEVELOPER TEST',exact:true}).count(),0);
+    await assertNoGuestWrites(page);
+    await page.evaluate(()=>window.__fixtureRelease_holdDeveloperAccess());
+    await page.getByRole('link',{name:'DEVELOPER TEST',exact:true}).waitFor({state:'attached'});
+    assert.equal(await page.getByRole('link',{name:'DEVELOPER TEST',exact:true}).getAttribute('href'),'index.html?account=1&devtest=1');
+    await assertNoGuestWrites(page);
+  } finally {await context.close();}
+});
+
+test('developer permission failure leaves normal account play ready and developer controls absent', async () => {
+  const {context,newPage}=await fixtureContext({fresh:true,holdDeveloperAccess:true,developerAccessError:true});
+  try {
+    const page=await newPage();
+    await page.goto(origin+'/?account=1',{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(()=>typeof window.__fixtureRelease_holdDeveloperAccess==='function');
+    await waitForAccountGame(page);
+    await page.evaluate(()=>window.__fixtureRelease_holdDeveloperAccess());
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('__fixture_calls')||'[]').some(call=>call.name==='developerAccessResult'));
+    assert.equal(await page.getByRole('link',{name:'DEVELOPER TEST',exact:true}).count(),0);
+    assert.equal(await page.getByRole('button',{name:'Run developer battle security test'}).count(),0);
+    await assertNoGuestWrites(page);
+  } finally {await context.close();}
+});
+
+test('signout during deferred developer permission never exposes late developer controls', async () => {
+  const {context,newPage}=await fixtureContext({fresh:true,holdDeveloperAccess:true,developerAccess:true});
+  try {
+    const page=await newPage();
+    await page.goto(origin+'/?account=1',{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(()=>typeof window.__fixtureRelease_holdDeveloperAccess==='function');
+    await waitForAccountGame(page);
+    await page.evaluate(async()=>{
+      await window.__fixtureAuth.signOut({scope:'local'});
+      window.__fixtureRelease_holdDeveloperAccess();
+    });
+    await page.waitForURL(url=>url.pathname==='/account.html');
+    await page.locator('#accountForm:not([hidden])').waitFor();
+    assert.equal(await page.getByRole('link',{name:'DEVELOPER TEST',exact:true}).count(),0);
+    assert.equal((await saved(page))[resumeKey],null);
+    await assertNoGuestWrites(page);
+  } finally {await context.close();}
+});
+
+test('explicit developer mode waits for verified permission before opening a save and rejects denial', async () => {
+  const {context,newPage}=await fixtureContext({fresh:true,holdDeveloperAccess:true});
+  try {
+    const page=await newPage();
+    await page.goto(origin+'/?account=1&devtest=1',{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(()=>typeof window.__fixtureRelease_holdDeveloperAccess==='function');
+    assert.equal((await saved(page))[prefix+'initialized'],null);
+    assert.equal(await page.evaluate(()=>typeof window.showSection),'undefined');
+    assert.equal((await calls(page)).filter(call=>call.name==='readSave').length,0);
+    await assertNoGuestWrites(page);
+    await page.evaluate(()=>window.__fixtureRelease_holdDeveloperAccess());
+    await page.waitForURL(url=>url.pathname==='/index.html'&&url.searchParams.get('account')==='1'&&!url.searchParams.has('devtest'));
+    await page.locator('#accountSync:not([hidden])').waitFor();
+    await page.waitForFunction(()=>typeof window.showSection==='function');
+    assert.equal(await page.getByRole('link',{name:'EXIT DEVELOPER TEST',exact:true}).count(),0);
+    await assertNoGuestWrites(page);
+  } finally {await context.close();}
+});
+
+test('authorized developer mode becomes available only once verified permission arrives', async () => {
+  const {context,newPage}=await fixtureContext({fresh:true,holdDeveloperAccess:true,developerAccess:true});
+  try {
+    const page=await newPage();
+    await page.goto(origin+'/?account=1&devtest=1',{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(()=>typeof window.__fixtureRelease_holdDeveloperAccess==='function');
+    assert.equal((await saved(page))[prefix+'initialized'],null);
+    assert.equal(await page.evaluate(()=>typeof window.showSection),'undefined');
+    assert.equal(await page.getByRole('link',{name:'EXIT DEVELOPER TEST',exact:true}).count(),0);
+    await page.evaluate(()=>window.__fixtureRelease_holdDeveloperAccess());
+    await waitForAccountGame(page);
+    await page.getByRole('link',{name:'EXIT DEVELOPER TEST',exact:true}).waitFor({state:'attached'});
+    assert.equal((await saved(page))[prefix+'initialized'],'1');
+    await assertNoGuestWrites(page);
+  } finally {await context.close();}
+});
 
 test('a pending secure wild encounter resumes on reopening and blocks scanner navigation', async () => {
   const encounter={id:'11111111-aaaa-4111-8111-111111111111',barcode:'5901234123458',status:'pending'};

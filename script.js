@@ -41,8 +41,10 @@ document.addEventListener("DOMContentLoaded", async () => {
           location.replace(accountPageUrl(new URL(location.href)).href);
           return;
         }
-        const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-        const {connectCloud} = await import("./cloud-save.mjs?v=138.1.14");
+        const [{createClient}, {connectCloud}] = await Promise.all([
+          import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
+          import("./cloud-save.mjs?v=138.1.14")
+        ]);
         const {client} = connectCloud(createClient);
         const session = await readAccountSession(client);
         const destination = session.status === "signed_in" && canResumeAccount(localStorage, session.user.id)
@@ -90,11 +92,18 @@ document.addEventListener("DOMContentLoaded", async () => {
   let scheduleAccountSave = null;
   if ((!testMode || developerTestRequested) && !guestMode && launchParams.get("account") === "1") {
     try {
-      const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-      const {connectCloud, SAVE_KEYS, snapshot, sameSnapshot} = await import("./cloud-save.mjs?v=20261216-scan-results");
-      const {readAccountSession, rememberAccount, forgetAccount} = await import("./account-session.mjs?v=137.8.37");
-      const {accountStorage, seedAccount, replaceAccountSave} = await import("./account-storage.mjs?v=137.8.8");
-      const {autosave, openAccountSave} = await import("./cloud-autosave.mjs?v=138.10.1");
+      // Independent modules can download together. Identity and save checks still run in order.
+      const [
+        {createClient}, {connectCloud, SAVE_KEYS, snapshot, sameSnapshot},
+        {readAccountSession, rememberAccount, forgetAccount},
+        {accountStorage, seedAccount, replaceAccountSave}, {autosave, openAccountSave}
+      ] = await Promise.all([
+        import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
+        import("./cloud-save.mjs?v=20261216-scan-results"),
+        import("./account-session.mjs?v=137.8.37"),
+        import("./account-storage.mjs?v=137.8.8"),
+        import("./cloud-autosave.mjs?v=138.10.1")
+      ]);
       const {client, transport} = connectCloud(createClient);
       let userId = null;
       let accountEnded = false;
@@ -121,14 +130,19 @@ document.addEventListener("DOMContentLoaded", async () => {
         return;
       }
       userId = session.user.id;
-      const developerAccess = await transport.giftAccess(userId).catch(() => false);
-      if (developerTestRequested && !developerAccess) {
-        alert("Developer testing is not enabled for this account.");
-        location.replace("index.html?account=1");
-        return;
+      // Explicit developer mode remains fail-closed before opening any account save.
+      if (developerTestRequested) {
+        const developerAccess = await transport.giftAccess(userId).catch(() => false);
+        if (accountEnded) return;
+        if (!developerAccess) {
+          alert("Developer testing is not enabled for this account.");
+          location.replace("index.html?account=1");
+          return;
+        }
+        authorizedDeveloperTest = true;
       }
-      authorizedDeveloperTest = developerTestRequested && Boolean(developerAccess);
-      if (developerAccess) {
+      function renderDeveloperControls() {
+        if (accountEnded) return;
         const toggle = document.createElement("a");
         toggle.href = developerTestRequested ? "index.html?account=1" : "index.html?account=1&devtest=1";
         toggle.textContent = developerTestRequested ? "EXIT DEVELOPER TEST" : "DEVELOPER TEST";
@@ -182,8 +196,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (accountEnded) return;
       rememberAccount(localStorage, userId);
       if (!testMode) {
-        const {createWildBattleClient} = await import("./wild-battle-client.mjs?v=1");
-        const {renderWildBattlePanel} = await import("./wild-battle-panel.mjs?v=1");
+        const [{createWildBattleClient}, {renderWildBattlePanel}] = await Promise.all([
+          import("./wild-battle-client.mjs?v=1"),
+          import("./wild-battle-panel.mjs?v=1")
+        ]);
+        if (accountEnded) return;
         secureWildPanelRenderer = renderWildBattlePanel;
         secureWild = createWildBattleClient({
           request: body => {
@@ -266,6 +283,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         clearTimeout(saveTimer);
         saveTimer = setTimeout(accountCheckpoint, 1500);
       };
+      // Normal players do not need to wait for an optional developer UI permission.
+      // No cached permission is trusted, and the server still authorizes every action.
+      if (authorizedDeveloperTest) renderDeveloperControls();
+      else void transport.giftAccess(userId).then(allowed => {
+        if (allowed && !accountEnded) renderDeveloperControls();
+      }).catch(() => {});
     } catch (error) {
       alert("Account mode unavailable. " + error.message);
       location.replace(accountPage());
