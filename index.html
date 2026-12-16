@@ -10,7 +10,7 @@
   <meta property="og:description" content="Scan everyday barcodes, discover creatures and battle in your browser.">
   <meta property="og:image" content="https://caint1994.github.io/monster-hunter-game/assets/beta/cover.jpg">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="style.css?v=20261216-phase8-collection">
+  <link rel="stylesheet" href="style.css?v=20261216-phase8-discovery">
   <style>
 #inventorySupplyFilters[hidden]{display:none!important}#inventorySupplyFilters button{min-height:44px;flex:1 1 auto}#inventorySupplyFilters button[aria-pressed="true"]{outline:2px solid #22c55e;outline-offset:1px}
 
@@ -183,6 +183,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
       <div class="home-reward-row"><strong>⚔️ Rival Trainers</strong><span id="homeRivalRewards">Checking milestones…</span><button id="homeRivalRewardsButton" type="button">View Rival rewards</button></div>
       <div class="home-reward-row"><strong>Seeker rank</strong><span id="homeSeekerRewards">Rank rewards</span><button id="homeSeekerRewardsButton" type="button" onclick="showSection('profileSection')">View Seeker rewards</button></div>
       <div class="home-reward-row"><strong>✅ Missions</strong><span id="homeDiscoveryMilestone">Discover barcodes to unlock achievements.</span><button id="homeMissionRewardsButton" type="button">View mission rewards</button></div>
+      <div class="home-reward-row"><strong>Monster quests</strong><span id="homeQuestRewards">Check your Scanborn quests</span><button id="homeQuestRewardsButton" type="button">View quest rewards</button></div>
       <div class="home-reward-row"><strong>🧭 Expeditions</strong><span id="homeExpeditionRewards">Check expedition progress</span><button id="homeExpeditionRewardsButton" type="button">View expedition reward</button></div>
       <div class="home-reward-row"><strong>🎁 Gift Inbox</strong><span id="homeGiftRewards">Check for gifts from your inbox</span><a href="gifts.html" class="home-reward-link">Open gift inbox</a></div>
     </div>
@@ -390,6 +391,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <p>Scan the starter barcode from another screen or upload a picture of it.</p>
     <button id="firstHuntBack" class="secondary" type="button">Back to starter barcode</button>
   </div>
+  <progress id="scannerEnergyProgress" aria-label="Available scanner energy" hidden max="50" value="0"></progress>
   <div id="scannerActivity" data-state="idle" role="status">RIFT SCANNER STANDBY</div>
   <div id="scannerViewport" class="scanner-viewport">
     <div id="reader"></div><span id="scanFocus" hidden aria-hidden="true"></span>
@@ -413,8 +415,16 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <p id="scannerRewardDetails"></p>
     <p id="scannerRewardNext"></p>
   </section>
+  <p id="scannerResetCountdown" hidden></p>
   <p id="communityScanStatus" role="status" hidden></p>
   <p id="clubScanStatus" role="status" hidden></p>
+  <details id="discoveryHistory" class="inventory-card discovery-history">
+    <summary>Recent discoveries <span id="discoveryHistoryCount">No discoveries yet</span></summary>
+    <p>Last 30 successful scans on this device. No barcode numbers are stored in this journal.</p>
+    <label for="discoveryHistoryFilter">Show</label>
+    <select id="discoveryHistoryFilter"><option value="all">All discoveries</option><option value="monster">Scanborn and training</option><option value="item">Items and equipment</option><option value="encounter">Wild encounters</option></select>
+    <div id="discoveryHistoryList"></div>
+  </details>
   <details class="scanner-help">
     <summary>Scan help</summary>
     <p>Hold the whole barcode in the frame and avoid glare. Supports EAN-13, EAN-8, UPC-A and UPC-E.</p>
@@ -792,6 +802,12 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <div id="battleLog" aria-live="polite">
       <p>Your battle is about to begin!</p>
     </div>
+    <details class="inventory-card battle-info-guide">
+      <summary>Move and status guide</summary>
+      <p>Advantage and resistance include the current field weather. Guard-piercing moves bypass part of Guard and ignore elemental matchups. “Need” shows how much more Signal a move requires.</p>
+      <p>Status numbers show remaining affected actions. ATK, DEF and SPD indicate temporary stat stages. Guarding and Shield indicate active protection.</p>
+      <ul><li>Burn / poison: residual HP loss (burn also reduces physical damage).</li><li>Bleeding: HP loss on physical actions.</li><li>Paralysis: reduced Speed.</li><li>Freeze / sleep: miss an action.</li><li>Blindness: reduced accuracy.</li><li>Confusion: may lose an action and HP.</li><li>Rooted: switching restricted.</li><li>Armour break: reduced physical Defence; disruption: reduced special damage.</li><li>Signal jam: special ability restricted.</li></ul>
+    </details>
     <p id="moveHint" class="move-hint">Build Signal with Quick Jab or Guard to unlock stronger moves.</p>
     <p id="specialHelp" class="special-help" hidden></p>
 
@@ -866,7 +882,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="artwork-portraits.js?v=20261216-retina1-gears1"></script>
 <script src="artwork-loading.js?v=20261216-retina1-virofang1"></script>
 <script src="seeker-avatar.js?v=20261216-seeker-v4-memory"></script>
-<script src="script.js?v=20261216-phase8-collection"></script>
+<script src="script.js?v=20261216-phase8-discovery"></script>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
 <p>Two free Arena modes, each with its own ranking. Keep this lobby open while searching or battling.</p>

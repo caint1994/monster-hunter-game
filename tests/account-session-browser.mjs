@@ -170,7 +170,7 @@ export function createClient(url,key,options){
       localStorage.setItem('__fixture_energy_held','1');
       await gate('holdScannerEnergy');
      }
-     return{data:{energy,capacity:config.claimableWeekly?50:10},error:null};
+     return{data:{energy:config.energyCountdown?3:energy,capacity:config.claimableWeekly?50:10,...(config.energyCountdown?{next_at:new Date(Date.now()+30000).toISOString()}: {})},error:null};
     }
     if(name==='scanner_weekly_challenge'&&config.scannerPanels){
      if(args.p_claim&&config.claimableWeekly)localStorage.setItem('__fixture_weekly_claimed','1');
@@ -813,6 +813,8 @@ test('an accepted camera barcode opens the mandatory server encounter and starts
     assert.equal(await page.evaluate(()=>window.__fixtureCameraStopped),true);
     const scans=(await calls(page)).filter(c=>c.name==='rpc'&&c.rpc==='register_daily_barcode_scan_v2');
     assert.equal(scans.length,1);assert.equal(scans[0].args.p_barcode,encounter.barcode);
+    const journal=await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.endsWith("scanbornRecentDiscoveriesV1")).map(k=>[k,localStorage.getItem(k)]));
+    assert.equal(journal.length,1);assert.match(journal[0][0],/^mh-account:/);assert.equal(JSON.parse(journal[0][1])[0].kind,"encounter");assert.ok(!journal[0][1].includes(encounter.barcode));
     await page.evaluate(()=>window.showSection('scannerSection'));
     assert.equal(await page.locator('#scannerSection').isVisible(),false);
     await page.locator('#battleMonsterSelect').getByRole('button',{name:'SELECT SCANBORN',exact:true}).click();
@@ -1293,4 +1295,21 @@ test("scanner decoder loads only on entry, retries after failure, and never star
     await page.waitForFunction(()=>window.__fixtureCameraStopped===true);
     await assertNoGuestWrites(page);
   }finally{release();await context.close();}
+});
+
+test("energy countdown is display-only, updates visibly and makes no extra RPCs",async()=>{
+  const {context,newPage}=await fixtureContext({scannerPanels:true,energyCountdown:true});
+  try{
+    const page=await newPage();await page.goto(origin+"/",{waitUntil:"domcontentloaded"});await waitForAccountGame(page);
+    await page.evaluate(()=>showSection("scannerSection"));
+    const status=page.locator("#scannerEnergyStatus");
+    await page.waitForFunction(()=>document.getElementById("scannerEnergyStatus").textContent.includes("3/10"));
+    const first=await status.textContent();assert.match(first,/3\/10.*\+1 in 0m \d+s/);
+    assert.equal(await page.locator("#scannerEnergyProgress").evaluate(el=>el.value),3);
+    const energyCalls=async()=>(await calls(page)).filter(c=>c.name==="rpc"&&c.rpc==="get_scanner_energy").length;
+    const count=await energyCalls();
+    await page.waitForFunction(first=>document.getElementById("scannerEnergyStatus").textContent!==first,first);
+    assert.match(await status.textContent(),/3\/10/);assert.equal(await energyCalls(),count);
+    await assertNoGuestWrites(page);
+  }finally{await context.close();}
 });

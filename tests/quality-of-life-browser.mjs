@@ -33,6 +33,8 @@ async function fixture({count=3,highLevel=false}={}){
   const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:"reduce"});
   await context.route("**/*",route=>route.request().url().startsWith(origin+"/")?route.continue():route.abort());
   await context.addInitScript(({count,highLevel})=>{
+    window.Html5QrcodeSupportedFormats={EAN_13:0};
+    window.Html5Qrcode=class{getState(){return 1;}clear(){}async stop(){}async start(camera,config,onScan){window.__qolScan=onScan;}};
     if(sessionStorage.getItem("__qol_init"))return;
     sessionStorage.setItem("__qol_init","1");
     const owned=Array.from({length:count},(_,i)=>{
@@ -164,6 +166,60 @@ test("bulk EXP rollback restores inventory if the monster save fails",async()=>{
   const balances=text=>Object.fromEntries(Object.entries(JSON.parse(text)).filter(([,count])=>count!==0));
   assert.deepEqual(balances(after.inventory),balances(before.inventory),"failed collection save must return spent EXP items");
   assert.equal(after.collection,before.collection,"failed collection save must leave monster data unchanged");
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test("successful duplicate scan becomes a device-local discovery; rejection is not logged and UTC reset is shown",async()=>{
+  const {context,page,errors}=await fixture();
+  try{
+    await page.evaluate(()=>window.showSection("scannerSection"));
+    const code=await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterCollection"))[0].barcode);
+    async function scan(){
+      await page.locator("#startButton").click();
+      await page.waitForFunction(()=>typeof window.__qolScan==="function"&&document.getElementById("stopButton").hidden===false);
+      await page.evaluate(async code=>{await window.__qolScan(code,{result:{format:{formatName:"EAN_13"}}});window.__qolScan=null;},code);
+    }
+    await scan();
+    await page.locator("#scannerRewardTitle").getByText("Duplicate Scanborn").waitFor();
+    const history=await page.evaluate(()=>JSON.parse(localStorage.getItem("scanbornRecentDiscoveriesV1")));
+    assert.equal(history.length,1);assert.equal(history[0].kind,"monster");assert.match(history[0].detail,/Duplicate · \+/);assert.ok(!JSON.stringify(history).includes(code));
+    await scan();
+    await page.getByText("Already scanned today",{exact:true}).waitFor();
+    assert.match(await page.locator("#scannerResetCountdown").textContent(),/Daily reset in .*00:00 UTC/);
+    assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem("scanbornRecentDiscoveriesV1"))),history);
+    await page.locator("#discoveryHistory summary").click();
+    assert.equal(await page.locator(".discovery-history-row").count(),1);
+    await page.locator("#discoveryHistoryFilter").selectOption("item");assert.equal(await page.locator(".discovery-history-row").count(),0);
+    await page.reload({waitUntil:"domcontentloaded"});await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
+    await page.evaluate(()=>window.showSection("scannerSection"));
+    await page.locator("#discoveryHistory summary").click();assert.equal(await page.locator(".discovery-history-row").count(),1);
+    assert.deepEqual(errors,[]);
+  }finally{await context.close();}
+});
+test("home shows monster quest rewards and opens the first claimable quest",async()=>{
+ const {context,page,errors}=await fixture({highLevel:true});
+ try{
+  assert.match(await page.locator("#homeRewardsSummary").textContent(),/ready/);
+  await page.locator("#homeRewardCentre summary").click();
+  assert.match(await page.locator("#homeQuestRewards").textContent(),/2 monster quest rewards ready/);
+  assert.equal(await page.locator("#homeQuestRewardsButton").evaluate(b=>b.closest(".home-reward-row").classList.contains("reward-ready")),true);
+  await page.locator("#homeQuestRewardsButton").click();
+  assert.match(await page.locator("#collectionProfile").textContent(),/Bronze: Reach level 10/);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+test("battle move buttons show affinity and missing Signal without enabling unavailable moves",async()=>{
+ const {context,page,errors}=await fixture();
+ try{
+  await openBattle(page);
+  await page.locator("#battleMonsterSelect").getByRole("button",{name:"SELECT SCANBORN",exact:true}).first().click();
+  await page.locator("#startBattleButton").click();
+  await page.locator("#battleArena").waitFor({state:"visible"});
+  assert.match(await page.locator("#attackButton").textContent(),/(Advantage|Resisted|Neutral) ×/);
+  assert.match(await page.locator("#breakerButton").textContent(),/Need [0-9]+/);
+  assert.match(await page.locator("#breakerButton").textContent(),/Guard pierce/);
+  assert.equal(await page.locator("#breakerButton").isDisabled(),true);
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
