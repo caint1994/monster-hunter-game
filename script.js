@@ -703,7 +703,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(typeof currentBattle!=="undefined"&&(currentBattle?.autoEnabled||currentBattle?.autoChainTimer!=null))stopEasyBattle(currentBattle,"Auto paused — left battle.");
     if (sectionId === "battleSection") {
       document.getElementById("firstBattleTip").hidden = true;
-      renderBattleSelection();
+      renderBattleSelection(Boolean(pendingWildEncounter));
       battleSetup.style.display = "block";
       battleArena.style.display = "none";
       showBattleSetupStep(pendingWildEncounter ? "squad" : "modes");
@@ -5731,9 +5731,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       (cleared>=400?" • Repeat training; no new ladder milestone.":" • Milestone rewards at specified ladder checkpoints.");
   }
 
-  function updateSquadSummary() {
+  function updateSquadSummary(preloadMotion = true) {
     selectedBattleMonster = selectedSquad[0] || null;
-    if(selectedBattleMonster&&currentSection==="battleSection")
+    if(preloadMotion&&selectedBattleMonster&&currentSection==="battleSection")
       void window.ScanbornArtwork?.loadMotion(selectedBattleMonster.name);
     startBattleButton.disabled = selectedSquad.length === 0 || ((championshipSelected||towerSelected) && !pendingWildEncounter && selectedSquad.length !== 3);
     squadSummary.textContent = "SQUAD " + selectedSquad.length + " / " +
@@ -5873,7 +5873,7 @@ function selectBattleMode(mode) {
     championshipSelected = mode === "championship";
     towerSelected = mode === "tower";
     if (currentSection !== "battleSection") window.showSection("battleSection");
-    else renderBattleSelection();
+    renderBattleSelection();
     showBattleSetupStep("squad", true);
     renderNextBattleBriefing();
   }
@@ -6434,10 +6434,12 @@ function selectBattleMode(mode) {
       if(status)status.textContent="Balanced squad: "+team.map(m=>m.nickname||m.name).join(", ")+". "+new Set(team.map(getBattleType)).size+" elements, "+new Set(team.map(getRole)).size+" battle roles, "+new Set(team.flatMap(squadCounterTypes)).size+"/"+standardTypes.length+" enemy elements countered by equipped moves.";
       return;
     }
-    eligible.sort((a,b)=>{
-      const power=m=>{const stats=monsterStats(m);return Object.values(stats).reduce((sum,value)=>sum+(Number.isFinite(value)?value:0),0);};
-      return power(b)-power(a) || b.level-a.level || String(a.barcode).localeCompare(String(b.barcode));
-    });
+    // Score each candidate once, rather than recalculating six stats in every
+    // sort comparison. Preserve the exact existing tie-break and team rules.
+    const power=m=>Object.values(monsterStats(m)).reduce((sum,value)=>sum+(Number.isFinite(value)?value:0),0);
+    eligible=eligible.map(monster=>({monster,power:power(monster)}))
+      .sort((a,b)=>b.power-a.power || b.monster.level-a.monster.level || String(a.monster.barcode).localeCompare(String(b.monster.barcode)))
+      .map(entry=>entry.monster);
     const team=[];
     for(const monster of eligible){
       if(team.length>=MAX_SQUAD_SIZE)break;
@@ -6457,15 +6459,13 @@ function selectBattleMode(mode) {
   document.getElementById("quickSquadBalanced")?.addEventListener("click",()=>quickBuildSquad("balanced"));
   document.getElementById("quickSquadCounter")?.addEventListener("click",()=>quickBuildSquad("counter"));
   document.getElementById("quickSquadClear")?.addEventListener("click",()=>quickBuildSquad("clear"));
-  function renderBattleSelection() {
+  function renderBattleSelection(includeRoster = true) {
     renderHunterIdentity(document.getElementById("battleSetupIdentity"),"battleHunterIdentity");
-    const artworkPool=reusableArtwork(battleMonsterSelect);
-    battleMonsterSelect.replaceChildren();
     // Reselecting the battle tab retains squad composition until changed;
     // never store extra squad data inside a monster or its barcode.
     selectedSquad = selectedSquad.filter(m =>
       collection.some(owned => owned.barcode === m.barcode && !owned.reserved)&&!onExpedition(m)).slice(0, MAX_SQUAD_SIZE);
-    updateSquadSummary();
+    updateSquadSummary(includeRoster);
     renderSquadPresets();
     renderCounterSquadHint();
     renderRegions();
@@ -6491,6 +6491,11 @@ function selectBattleMode(mode) {
           : standardStatus();
     }
 
+    // Mode selection needs progress and unlock state, not a card for every creature.
+    // Keep previously built artwork available for reuse when the squad opens.
+    if(!includeRoster)return;
+    const artworkPool=reusableArtwork(battleMonsterSelect);
+    battleMonsterSelect.replaceChildren();
     const available = activeMonsters();
     if (!available.length) {
       const message = document.createElement("p");
@@ -6900,20 +6905,12 @@ function selectBattleMode(mode) {
       level.className="collection-level";
       level.textContent = `Level ${monster.level} / 100`;
 
-      const stage = document.createElement("p");
-      stage.textContent = getStageName(monster.level);
-
       const progress = createProgressBar(monster);
 
       const xpText = document.createElement("small");
       xpText.textContent = monster.level >= 100
         ? "MAX LEVEL"
         : `${monster.xp} / ${getXPRequired(monster)} XP`;
-
-      const stats = document.createElement("p");
-      stats.className="prestige-stat-grid";
-      const values=monsterStats(monster);
-      for(const [label,key] of [["HP","hp"],["ATK","attack"],["DEF","defence"],["SP.ATK","specialAttack"],["SP.DEF","specialDefence"],["SPD","speed"]]){const cell=document.createElement("span");cell.textContent=label+" "+values[key];stats.append(cell);}
 
       const actions = document.createElement("div");
       actions.className = "monster-card-actions";
@@ -6945,19 +6942,35 @@ function selectBattleMode(mode) {
       const summary = document.createElement("summary");
       summary.textContent = "Traits & progression";
       if(readyQuests && typeof markClaimableReward==="function")markClaimableReward(summary,true,readyQuests);
-      const bond = document.createElement("small");
-      bond.textContent = "Bond: " + bondRank(monster);
-      const showcaseButton = document.createElement("button");
-      showcaseButton.type = "button";
-      showcaseButton.textContent = showcaseCodes().includes(monster.barcode) ? "Remove from showcase" : "Add to showcase";
-      showcaseButton.onclick = () => toggleShowcase(monster);
-      extras.append(summary, stage, geneticDisplay(monster), stats, masteryDisplay(monster), bond,
-        monsterQuestSummary(monster), showcaseButton, collectibleInspectButton(monster));
-      if (monster.abilityUnlocked) {
-        const ability = document.createElement("p");
-        ability.textContent = "⭐ SPECIAL ABILITY UNLOCKED";
-        extras.append(ability);
-      }
+      extras.append(summary);
+      // The collapsed panel is not visible. Calculate its stats and controls
+      // only when opened, once per card render (native mouse/keyboard toggle).
+      let populated=false;
+      extras.addEventListener("toggle",()=>{
+        if(!extras.open||populated)return;
+        populated=true;
+        const stage = document.createElement("p");
+        stage.textContent = getStageName(monster.level);
+
+        const stats = document.createElement("p");
+        stats.className="prestige-stat-grid";
+        const values=monsterStats(monster);
+        for(const [label,key] of [["HP","hp"],["ATK","attack"],["DEF","defence"],["SP.ATK","specialAttack"],["SP.DEF","specialDefence"],["SPD","speed"]]){const cell=document.createElement("span");cell.textContent=label+" "+values[key];stats.append(cell);}
+
+        const bond = document.createElement("small");
+        bond.textContent = "Bond: " + bondRank(monster);
+        const showcaseButton = document.createElement("button");
+        showcaseButton.type = "button";
+        showcaseButton.textContent = showcaseCodes().includes(monster.barcode) ? "Remove from showcase" : "Add to showcase";
+        showcaseButton.onclick = () => toggleShowcase(monster);
+        extras.append(stage, geneticDisplay(monster), stats, masteryDisplay(monster), bond,
+          monsterQuestSummary(monster), showcaseButton, collectibleInspectButton(monster));
+        if (monster.abilityUnlocked) {
+          const ability = document.createElement("p");
+          ability.textContent = "⭐ SPECIAL ABILITY UNLOCKED";
+          extras.append(ability);
+        }
+      });
       card.append(extras);
       collectionList.appendChild(card);
     });
@@ -10706,7 +10719,7 @@ battleAgainButton.addEventListener("click", () => {
   battleResult.style.display = "none";
   battleArena.style.display = "none";
   battleSetup.style.display = "block";
-  renderBattleSelection();
+  renderBattleSelection(Boolean(pendingWildEncounter));
   showBattleSetupStep(pendingWildEncounter ? "squad" : "modes", true);
 });
 

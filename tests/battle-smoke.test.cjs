@@ -211,6 +211,7 @@ test("battle setup opens on the modes and keeps the squad when switching modes",
   app.browserWindow.showSection("battleSection");
   assert.equal(app.el("battleModePicker").hidden, false);
   assert.equal(app.el("battleSquadPicker").hidden, true);
+  assert.equal(app.el("battleMonsterSelect").children.length,0,"No hidden roster cards on mode selection");
   assert.equal(app.el("battleChampionshipButton").disabled, true);
   assert.equal(app.el("battleTowerButton").disabled, true);
 
@@ -1267,6 +1268,7 @@ test("reserve persists through reload, hides monsters from squad selection and c
 
   const reopened = reserveFixture(savedMonsters(app));
   reopened.browserWindow.showSection("battleSection");
+  await reopened.el("arenaModeButton").click();
   assert.ok(findText(reopened.el("battleMonsterSelect"), "Return a Scanborn from the Sanctuary to battle."));
   reopened.browserWindow.showSection("collectionSection");
   await reopened.el("reserveMonstersButton").click();
@@ -1274,6 +1276,7 @@ test("reserve persists through reload, hides monsters from squad selection and c
   await findText(reserve, "Return to BornDex").click();
   assert.equal(savedMonsters(reopened)[0].reserved, false);
   reopened.browserWindow.showSection("battleSection");
+  await reopened.el("arenaModeButton").click();
   assert.ok(findText(reopened.el("battleMonsterSelect"), "SELECT SCANBORN"));
 });
 
@@ -1656,6 +1659,7 @@ test("battle and collection screens show distinct battle type and family labels"
   assert.equal(identity.children[1].textContent, "LIGHT FAMILY");
 
   app.browserWindow.showSection("battleSection");
+  await app.el("arenaModeButton").click();
   const battleCard = app.el("battleMonsterSelect").children[0];
   const battleIdentity = battleCard.children.find(x => x.className === "type-identity-row");
   assert.equal(battleIdentity.children[0].textContent, "☀️ LIGHT");
@@ -1736,6 +1740,7 @@ test("squad builder accepts up to three monsters and previews Elemental Balance"
     ({...monster, barcode:"1234567890"+String(i).padStart(3,"0"),familyId}));
   const app = createGame(JSON.stringify(saved));
   app.browserWindow.showSection("battleSection");
+  await app.el("arenaModeButton").click();
   const cards=app.el("battleMonsterSelect").children;
   for (let i=0;i<3;i++) {
     const btn=cards[i].children.find(x=>x.textContent==="SELECT SCANBORN");
@@ -1763,6 +1768,7 @@ test("a mixed three-type squad starts with default Signal without changing saved
     ({...monster, familyId,barcode:"1234567890"+String(i).padStart(3,"0")}));
   const app=createGame(JSON.stringify(saved));
   app.browserWindow.showSection("battleSection");
+  await app.el("arenaModeButton").click();
   for (const card of app.el("battleMonsterSelect").children) {
     await card.children.find(x=>x.textContent==="SELECT SCANBORN").click();
   }
@@ -1777,6 +1783,7 @@ test("switching to a second squad monster costs one turn and preserves first mem
     ({...monster, familyId,barcode:"1234567890"+String(i).padStart(3,"0")}));
   const app=createGame(JSON.stringify(saved),"",()=>0.6);
   app.browserWindow.showSection("battleSection");
+  await app.el("arenaModeButton").click();
   for (const card of app.el("battleMonsterSelect").children) {
     await card.children.find(x=>x.textContent==="SELECT SCANBORN").click();
   }
@@ -1803,6 +1810,7 @@ test("first teammate fainting sends next living member into battle without immed
     ({...monster, familyId,barcode:"1234567890"+String(i).padStart(3,"0")}));
   const app=createGame(JSON.stringify(saved),"",()=>0.6);
   app.browserWindow.showSection("battleSection");
+  await app.el("arenaModeButton").click();
   for (const card of app.el("battleMonsterSelect").children) {
     await card.children.find(x=>x.textContent==="SELECT SCANBORN").click();
   }
@@ -1821,6 +1829,7 @@ test("the squad loses only when all available members have fainted", async () =>
     ({...monster, familyId,barcode:"1234567890"+String(i).padStart(3,"0")}));
   const app=createGame(JSON.stringify(saved),"",()=>0.6);
   app.browserWindow.showSection("battleSection");
+  await app.el("arenaModeButton").click();
   for (const card of app.el("battleMonsterSelect").children) {
     await card.children.find(x=>x.textContent==="SELECT SCANBORN").click();
   }
@@ -3152,4 +3161,29 @@ test("BornDex builds cards on demand while saved progress and counts stay curren
   assert.equal(app.el("collectionList").children[0],card,"Existing hidden cards are not rebuilt");
   app.browserWindow.showSection("collectionSection");
   assert.notEqual(app.el("collectionList").children[0],card,"The dirty view refreshes when reopened");
+});
+
+test("large BornDex builds traits only when expanded and retains controls", async()=>{
+  const owned=Array.from({length:60},(_,i)=>({...monster,barcode:"1234567890"+String(i).padStart(3,"0")}));
+  const app=createGame(JSON.stringify(owned));
+  app.browserWindow.showSection("collectionSection");
+  const cards=app.el("collectionList").children;
+  assert.equal(cards.length,60);
+  const panels=cards.map(card=>card.children.find(x=>x.className==="collection-card-extras"));
+  assert.ok(panels.every(p=>p.children.length===1));
+  const first=panels[0];
+  first.open=true;
+  for(const toggle of first.listeners.toggle)toggle();
+  assert.ok(findText(first,"Add to showcase"));
+  assert.ok(findText(first,"INSPECT CARD"));
+  assert.ok(first.children.some(x=>x.className==="prestige-stat-grid"));
+  const count=first.children.length;
+  first.open=false;for(const toggle of first.listeners.toggle)toggle();
+  first.open=true;for(const toggle of first.listeners.toggle)toggle();
+  assert.equal(first.children.length,count);
+  assert.ok(panels.slice(1).every(p=>p.children.length===1));
+  app.browserWindow.showSection("battleSection");
+  assert.equal(app.el("battleMonsterSelect").children.length,0);
+  await app.el("arenaModeButton").click();
+  assert.equal(app.el("battleMonsterSelect").children.length,60);
 });

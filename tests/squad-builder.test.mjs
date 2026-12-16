@@ -170,3 +170,19 @@ test("completed ladders use validated replay selection for counter recommendatio
   const locked=harness({standardCleared:10,replayStage:100});
   assert.equal(locked.run("nextCounterStage().number"),11);
 });
+
+test("strongest calculates each eligible creature once, with unchanged tie-breaks",()=>{
+  const h=harness({monsters:[
+    {barcode:"z",name:"Z",level:31,rarity:"Common",power:90},
+    {barcode:"a",name:"A",level:31,rarity:"Common",power:90},
+    {barcode:"b",name:"B",level:30,rarity:"Common",power:90},
+    {barcode:"c",name:"C",level:100,rarity:"Rare",power:100,expedition:true}
+  ]});
+  let calls=0;
+  h.context.monsterStats=m=>{calls++;return {attack:m.power};};
+  const before=JSON.stringify(h.monsters);
+  h.run('quickBuildSquad("strongest")');
+  assert.equal(calls,3);
+  assert.deepEqual(Array.from(h.squad()),["a","z","b"]);
+  assert.equal(JSON.stringify(h.monsters),before);
+});
