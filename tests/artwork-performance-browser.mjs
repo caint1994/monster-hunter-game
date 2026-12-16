@@ -65,7 +65,7 @@ test("mobile collection, bestiary and squad use reusable Retina thumbnails; only
     assert.match(await art.getAttribute("src"),/roster-thumbs\/Emberfang\.webp/);
     assert.equal(await art.getAttribute("loading"),"lazy");
     await page.evaluate(()=>{window.initialArtwork=[...document.querySelectorAll('#collectionList img[alt="Emberfang"]')];});
-    await page.locator(".collection-foldout > summary").click();
+    await page.getByText("Sort & filter",{exact:true}).click();
     await page.locator("#collectionSort").selectOption("level");
     assert.equal(await page.evaluate(()=>[...document.querySelectorAll('#collectionList img[alt="Emberfang"]')].every(i=>window.initialArtwork.includes(i))),true);
     assert.equal(await page.locator('#collectionList img[alt="Emberfang"]').count(),2,"Duplicate creatures have independent reusable nodes");
