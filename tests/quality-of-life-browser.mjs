@@ -707,3 +707,65 @@ test("camera permission failure offers clear recovery without leaving fullscreen
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
+
+test("BornDex compares different owned families, actual stats and training progress without save changes",async()=>{
+ const {context,page,errors}=await fixture({width:320});
+ try{
+  await openCollection(page);
+  const initial=await saved(page);
+  await page.locator("#collectionList .monster-card").filter({hasText:"Fixture-0"}).getByRole("button",{name:"View details"}).click();
+  const compare=page.locator(".monster-duplicate-comparison");
+  await compare.locator("summary").click();
+  assert.equal(await compare.getByLabel("Comparison group").inputValue(),"family");
+  await compare.getByLabel("Comparison group").selectOption("all");
+  await compare.getByLabel("Compare with Scanborn").selectOption({label:await compare.getByLabel("Compare with Scanborn").locator("option").filter({hasText:"Fixture-1"}).textContent()});
+  assert.match(await compare.locator("table").textContent(),/Fixture-1/);
+  assert.match(await compare.locator("table").textContent(),/Special Attack/);
+  assert.match(await compare.locator("table").textContent(),/Training points/);
+  assert.match(await compare.locator("table").textContent(),/EXP to next level/);
+  assert.ok((await compare.locator("table tbody tr").filter({has:page.getByRole("rowheader",{name:"Speed",exact:true})}).textContent()).includes("("));
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+  assert.deepEqual(await saved(page),initial);assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+test("fill squad keeps manual lead, sorting and manual swaps only reorder the selected team",async()=>{
+ const {context,page,errors}=await fixture({count:6,width:320});
+ try{
+  await openBattle(page);
+  const initial=await saved(page);
+  const presets=await page.evaluate(()=>localStorage.getItem("scanbornBattleSquadPresets"));
+  await page.locator("#battleMonsterSelect .battle-select-card").first().getByRole("button",{name:"SELECT SCANBORN"}).click();
+  await page.locator("#squadOrderHeading").click();
+  const order=page.locator("#squadOrderList .squad-order-row strong");
+  const lead=await order.first().textContent();
+  await page.locator("#quickSquadFill").click();
+  assert.equal(await order.count(),3);
+  assert.equal(await order.first().textContent(),lead);
+  const members=(await order.allTextContents()).map(t=>t.split(": ")[1]).sort();
+  await page.locator("#squadOrderSpeed").click();
+  assert.deepEqual((await order.allTextContents()).map(t=>t.split(": ")[1]).sort(),members);
+  const beforeSwap=await order.allTextContents();
+  await page.locator("#squadOrderList .squad-order-row").nth(1).getByRole("button",{name:/Move earlier/}).click();
+  assert.equal((await order.first().textContent()).split(": ")[1],beforeSwap[1].split(": ")[1]);
+  assert.match(await page.locator("#squadOrderStatus").textContent(),/Only battle order changed/);
+  await page.locator("#squadOrderStrength").click();
+  assert.deepEqual((await order.allTextContents()).map(t=>t.split(": ")[1]).sort(),members);
+  assert.ok(await page.locator("#quickSquadFill").isDisabled());
+  assert.equal(await page.evaluate(()=>localStorage.getItem("scanbornBattleSquadPresets")),presets);
+  assert.deepEqual(await saved(page),initial);assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+test("Training Centre searches the owned roster and opens an explicit EXP preview without spending items",async()=>{
+ const {context,page,errors}=await fixture({count:5,width:320});
+ try{
+  const initial=await saved(page);
+  await page.evaluate(()=>window.showSection("trainingSection"));
+  await page.getByRole("searchbox",{name:"Find a Scanborn to train"}).fill("Fixture-3");
+  assert.equal(await page.locator(".training-roster button:visible").count(),1);
+  await page.locator(".training-roster button:visible").click();
+  await page.getByRole("button",{name:/Preview EXP —/}).click();
+  await page.locator("#trainingTarget").waitFor({state:"visible"});
+  assert.match(await page.locator("#trainingTarget").textContent(),/Fixture-3|Level 4/);
+  assert.deepEqual(await saved(page),initial);assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});

@@ -10,7 +10,7 @@
   <meta property="og:description" content="Scan everyday barcodes, discover creatures and battle in your browser.">
   <meta property="og:image" content="https://caint1994.github.io/monster-hunter-game/assets/beta/cover.jpg">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="style.css?v=20261216-polish">
+  <link rel="stylesheet" href="style.css?v=20261216-team">
   <style>
 #inventorySupplyFilters[hidden]{display:none!important}#inventorySupplyFilters button{min-height:44px;flex:1 1 auto}#inventorySupplyFilters button[aria-pressed="true"]{outline:2px solid #22c55e;outline-offset:1px}
 
@@ -754,6 +754,16 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
       <div class="battle-squad-actions">
         <p id="squadSummary" aria-live="polite">SQUAD 0 / 3: Choose your first Scanborn</p>
         <p id="squadBonus">Choose up to 3 Scanborn. Build a full squad for a bonus.</p>
+        <details id="squadOrderPanel" class="inventory-card squad-order-panel" aria-labelledby="squadOrderHeading" hidden>
+          <summary id="squadOrderHeading">Battle order</summary>
+          <p>The lead enters first. Rearrange selected members without changing the team.</p>
+          <div class="squad-order-sort">
+            <button id="squadOrderStrength" type="button">Strongest first</button>
+            <button id="squadOrderSpeed" type="button">Fastest first</button>
+          </div>
+          <div id="squadOrderList"></div>
+          <p id="squadOrderStatus" role="status"></p>
+        </details>
         <details id="squadComparison" class="squad-comparison">
           <summary>Compare selected Scanborn</summary>
           <p id="squadComparisonHint">Select a Scanborn to compare roles, types and stats.</p>
@@ -773,6 +783,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
         <p>Choose a battle-ready squad in one tap. Your saved teams stay unchanged.</p>
         <div style="display:flex;flex-wrap:wrap;gap:8px">
           <button id="quickSquadStrongest" type="button">⚔️ Strongest available</button>
+          <button id="quickSquadFill" type="button">Fill empty slots</button>
           <button id="quickSquadBalanced" type="button">🛡️ Balanced team</button>
           <button id="quickSquadCounter" type="button">🎯 Counter next opponent</button>
           <button id="quickSquadPinned" type="button">★ Pinned favourites</button>
@@ -974,7 +985,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="artwork-portraits.js?v=20261216-retina1-gears1"></script>
 <script src="artwork-loading.js?v=20261216-retina1-virofang1"></script>
 <script src="seeker-avatar.js?v=20261216-seeker-v4-memory"></script>
-<script src="script.js?v=20261216-polish"></script>
+<script src="script.js?v=20261216-team"></script>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
 <p>Two free Arena modes, each with its own ranking. Keep this lobby open while searching or battling.</p>

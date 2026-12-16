@@ -1214,8 +1214,8 @@ test("duplicate comparison shows both monsters and can switch between owned memb
   const before = app.storage.get("monsterCollection");
   const detail = await openFirstMonster(app);
   const comparison = detail.children.find(node => node.className === "monster-duplicate-comparison");
-  const chooser = comparison.children[1].children[0];
-  const table = comparison.children[2];
+  const chooser = comparison.children[2].children[0];
+  const table = comparison.children[3];
   assert.deepEqual(chooser.children.map(option => option.value), [spare.barcode, other.barcode]);
   assert.deepEqual(table.children[1].children.slice(0,3).map(row => row.children.map(cell => cell.textContent)), [
     ["Level", "9", "10"],
@@ -1240,7 +1240,7 @@ test("choosing a duplicate from the comparison opens its dismissal reward", asyn
   await app.el("activeMonstersButton").click();
   const detail = await openFirstMonster(app);
   const comparison = detail.children.find(node => node.className === "monster-duplicate-comparison");
-  const actions = comparison.children[2].children[1].children.at(-1).children;
+  const actions = comparison.children[3].children[1].children.at(-1).children;
   await actions[2].children[0].click();
   assert.ok(findText(detail, "Essence Extraction reward: LESSER ESSENCE (25 XP)."));
   assert.equal(savedMonsters(app).find(monster => monster.barcode === spare.barcode).reserved, true);

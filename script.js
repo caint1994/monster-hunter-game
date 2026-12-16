@@ -4548,11 +4548,39 @@ document.addEventListener("DOMContentLoaded", async () => {
     const monster=available.find(m=>m.barcode===trainingMonsterCode);
     if(!monster){
       const hint=document.createElement("p");hint.textContent=available.length?"Choose a Scanborn to train.":"Add a Scanborn to your active collection first.";panel.append(hint);
-      for(const m of available){const b=document.createElement("button");b.textContent=m.name+" • LV "+m.level+" • "+m.rarity+" • "+m.barcode;b.addEventListener("click",()=>{trainingMonsterCode=m.barcode;renderTrainingCentre();});panel.append(b);}return;
+      if(!available.length)return;
+      const searchLabel=document.createElement("label");searchLabel.textContent="Find a Scanborn to train";
+      const search=document.createElement("input");search.type="search";search.placeholder="Name, nickname or barcode";search.maxLength=80;searchLabel.append(search);panel.append(searchLabel);
+      const count=document.createElement("p");count.setAttribute("role","status");panel.append(count);
+      const roster=document.createElement("div");roster.className="training-roster";
+      const entries=available.map(m=>{
+        const b=document.createElement("button");b.type="button";
+        const left=Math.max(0,Math.min(30,Math.floor(m.level/3))-Object.values(trainingAllocation(m)).reduce((sum,x)=>sum+x,0));
+        b.textContent=(m.nickname?m.nickname+" ("+m.name+")":m.name)+" • LV "+m.level+" • "+m.rarity+" • "+left+" training points available • ID "+m.barcode.slice(-6);
+        b.addEventListener("click",()=>{trainingMonsterCode=m.barcode;renderTrainingCentre();});
+        return {button:b,text:[m.name,m.nickname,m.barcode,m.rarity].filter(Boolean).join(" ").toLowerCase()};
+      });
+      roster.append(...entries.map(e=>e.button));panel.append(roster);
+      function filterRoster(){
+        const query=search.value.trim().toLowerCase();let shown=0;
+        for(const entry of entries){entry.button.hidden=!entry.text.includes(query);if(!entry.button.hidden)shown++;}
+        count.textContent=shown?shown+" of "+entries.length+" Scanborn shown":"No matching Scanborn. Clear the search to see your roster.";
+      }
+      search.addEventListener("input",filterRoster);filterRoster();return;
     }
     const title=document.createElement("h3");title.textContent=monster.name+" • LV "+monster.level;
     const back=document.createElement("button");back.textContent="CHANGE SCANBORN";back.addEventListener("click",()=>{trainingMonsterCode=null;renderTrainingCentre();});
     panel.append(title,createArtwork(monster,true),back);
+    if(monster.level<100&&!monsterBusy(monster)){
+      const recommended=recommendEssence(monster,availableEssenceChoices(monster));
+      if(recommended){
+        const preview=document.createElement("button");preview.type="button";
+        preview.textContent="Preview EXP — "+recommended.label;
+        preview.disabled=!collectionWritable||!inventoryWritable;
+        preview.onclick=()=>openMonsterXPFromProfile(monster,recommended.id,recommended.source);
+        panel.append(preview);
+      }
+    }
     const trainingPanel=document.createElement("div");
     const allocation=trainingAllocation(monster);
     const spent=Object.values(allocation).reduce((a,b)=>a+b,0);
@@ -4629,37 +4657,54 @@ document.addEventListener("DOMContentLoaded", async () => {
     return panel;
   }
   function duplicateMonsterComparison(monster) {
-    const matches = collection.filter(other =>
-      other.barcode !== monster.barcode && other.familyId === monster.familyId);
-    if (!matches.length) return null;
-
-    const details = document.createElement("details");
-    details.className = "monster-duplicate-comparison";
-    const summary = document.createElement("summary");
-    summary.textContent = "Compare duplicates";
+    const all=collection.filter(other=>other.barcode!==monster.barcode&&!other.donated);
+    if(!all.length)return null;
+    const matches=all.filter(other=>other.familyId===monster.familyId);
+    const details=document.createElement("details");
+    details.className="monster-duplicate-comparison";
+    const summary=document.createElement("summary");
+    summary.textContent="Compare Scanborn";
     details.append(summary);
 
-    const label = document.createElement("label");
-    label.textContent = "Compare with ";
-    const select = document.createElement("select");
-    for (const match of matches) {
-      const option = document.createElement("option");
-      option.value = match.barcode;
-      option.textContent = (match.nickname || match.name) + " • Level " + match.level +
-        " • " + match.rarity + " • " + match.barcode;
-      select.append(option);
+    const scopeLabel=document.createElement("label");scopeLabel.textContent="Comparison group";
+    const scope=document.createElement("select");scope.setAttribute("aria-label","Comparison group");
+    for(const [value,name] of [["family","Same elemental group ("+matches.length+")"],["all","All owned Scanborn ("+all.length+")"]]){
+      const option=document.createElement("option");option.value=value;option.textContent=name;
+      option.disabled=value==="family"&&!matches.length;scope.append(option);
     }
-    select.value = matches[0].barcode;
-    label.append(select);
-    label.hidden = matches.length === 1;
-    details.append(label);
+    scope.value=matches.length?"family":"all";
+    scopeLabel.append(scope);
+    scopeLabel.hidden=!matches.length||matches.length===all.length;
+    details.append(scopeLabel);
 
-    const table = document.createElement("table");
-    table.setAttribute("aria-label", "Side-by-side comparison of Scanborn in the same elemental group");
+    const label=document.createElement("label");label.textContent="Compare with ";
+    const select=document.createElement("select");select.setAttribute("aria-label","Compare with Scanborn");
+    label.append(select);details.append(label);
+    const table=document.createElement("table");
+    table.setAttribute("aria-label","Side-by-side comparison of owned Scanborn");
     details.append(table);
+    const note=document.createElement("p");note.className="comparison-note";
+    note.textContent="Current stats include level, Potential, training and prestige. Differences are relative to the profile Scanborn; battle modifiers and matchup are not included.";
+    details.append(note);
+    let candidates=[];
+    function populate(){
+      const previous=select.value;
+      candidates=scope.value==="family"?matches:all;
+      select.replaceChildren();
+      for(const match of candidates){
+        const option=document.createElement("option");
+        option.value=match.barcode;
+        option.textContent=(match.nickname||match.name)+" • Level "+match.level+" • "+match.rarity+" • "+(match.reserved?"Sanctuary":"Active")+" • "+match.barcode;
+        select.append(option);
+      }
+      select.value=candidates.some(m=>m.barcode===previous)?previous:candidates[0]?.barcode||"";
+      label.hidden=candidates.length===1;
+      renderComparison();
+    }
+    scope.onchange=populate;
 
     function renderComparison() {
-      const match = matches.find(candidate => candidate.barcode === select.value);
+      const match = candidates.find(candidate => candidate.barcode === select.value);
       if (!match) return;
       const head = document.createElement("thead");
       const heading = document.createElement("tr");
@@ -4678,10 +4723,21 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
       head.append(heading);
       const body = document.createElement("tbody");
+      const values=[monsterStats(monster),monsterStats(match)];
+      const stats=[["HP","hp"],["Attack","attack"],["Defence","defence"],["Special Attack","specialAttack"],["Special Defence","specialDefence"],["Speed","speed"]];
       for (const [name, value] of [
         ["Level", candidate => String(candidate.level)],
         ["Rarity", candidate => candidate.rarity],
         ["Personality", candidate => monsterPersonality(candidate)?.name||"—"],
+        ["Elements",candidate=>battleElements(candidate).map(type=>battleTypeNames[type]).join(" / ")],
+        ["Battle role",candidate=>roleInfo[getRole(candidate)][1]],
+        ...stats.map(([name,key])=>[name,candidate=>{
+          const index=candidate===monster?0:1;
+          const delta=values[1][key]-values[0][key];
+          return String(values[index][key])+(index?" ("+(delta>0?"+":"")+delta+")":"");
+        }]),
+        ["Training points",candidate=>Object.values(trainingAllocation(candidate)).reduce((sum,x)=>sum+x,0)+" / "+Math.min(30,Math.floor(candidate.level/3))],
+        ["EXP to next level",candidate=>candidate.level>=100?"Max level":String(Math.max(0,getXPRequired(candidate)-candidate.xp))],
         ["Passive", candidate => passiveLabel(candidate)||"—"],
         ["Potential", candidate => candidate.rarity==="Mythical"?"—":potentialSummary(candidate)],
         ["Gene Signature", candidate => geneticTraitLabel(candidate) || "None"],
@@ -4726,7 +4782,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     select.onchange = renderComparison;
-    renderComparison();
+    populate();
     return details;
   }
 
@@ -6171,6 +6227,61 @@ document.addEventListener("DOMContentLoaded", async () => {
       (cleared>=400?" • Repeat training; no new ladder milestone.":" • Milestone rewards at specified ladder checkpoints.");
   }
 
+  function renderSquadOrder(){
+    const root=document.getElementById("squadOrderList");
+    const strength=document.getElementById("squadOrderStrength"),speed=document.getElementById("squadOrderSpeed");
+    const fill=document.getElementById("quickSquadFill");
+    if(fill)fill.disabled=selectedSquad.length>=MAX_SQUAD_SIZE;
+    if(!root||!strength||!speed)return;
+    root.replaceChildren();
+    document.getElementById("squadOrderStatus").textContent="";
+    strength.disabled=speed.disabled=selectedSquad.length<2;
+    document.getElementById("squadOrderPanel").hidden=!selectedSquad.length;
+    document.getElementById("squadOrderHeading").textContent="Battle order"+(selectedSquad.length?" · Lead: "+(selectedSquad[0].nickname||selectedSquad[0].name):"");
+    selectedSquad.forEach((monster,index)=>{
+      const row=document.createElement("div");row.className="squad-order-row";
+      const title=document.createElement("strong");title.textContent=(index===0?"Lead":"Slot "+(index+1))+": "+(monster.nickname||monster.name);
+      row.append(title);
+      for(const [direction,label] of [[-1,"Move earlier"],[1,"Move later"]]){
+        const button=document.createElement("button");button.type="button";button.textContent=label;
+        button.setAttribute("aria-label",label+" — "+(monster.nickname||monster.name));
+        button.dataset.orderSlot=String(index);button.dataset.orderDirection=String(direction);
+        button.disabled=index+direction<0||index+direction>=selectedSquad.length;
+        button.onclick=()=>changeSquadOrder("swap",index,direction);
+        row.append(button);
+      }
+      root.append(row);
+    });
+  }
+  function changeSquadOrder(mode,index=0,direction=0){
+    if(currentSection!=="battleSection"||battleSetupStep!=="squad"||battleSetup.style.display==="none"||selectedSquad.length<2)return;
+    const status=document.getElementById("squadOrderStatus");
+    const fresh=selectedSquad.map(member=>collection.find(m=>m.barcode===member.barcode&&!m.reserved&&!m.donated&&!onExpedition(m)));
+    if(fresh.some(m=>!m)){status.textContent="A selected Scanborn is no longer available. Review the squad first.";return;}
+    if(mode==="swap"){
+      const next=index+direction;
+      if(!Number.isInteger(index)||![-1,1].includes(direction)||index<0||next<0||next>=fresh.length)return;
+      [fresh[index],fresh[next]]=[fresh[next],fresh[index]];
+    }else if(mode==="strength"||mode==="speed"){
+      const scores=fresh.map((monster,position)=>{
+        const stats=monsterStats(monster);
+        return {monster,position,score:mode==="speed"?stats.speed:Object.values(stats).reduce((sum,x)=>sum+x,0)};
+      });
+      fresh.splice(0,fresh.length,...scores.sort((a,b)=>b.score-a.score||a.position-b.position).map(entry=>entry.monster));
+    }else return;
+    selectedSquad=fresh;
+    updateSquadSummary();refreshSquadCards();
+    status.textContent=(selectedSquad[0].nickname||selectedSquad[0].name)+" leads. Only battle order changed; saved teams are untouched.";
+    if(mode==="swap"){
+      const slot=index+direction;
+      const root=document.getElementById("squadOrderList");
+      const moved=root.querySelector?.('[data-order-slot="'+slot+'"][data-order-direction="'+direction+'"]:not(:disabled)')||
+        root.querySelector?.('[data-order-slot="'+slot+'"]:not(:disabled)');
+      moved?.focus?.({preventScroll:true});
+    }
+  }
+  document.getElementById("squadOrderStrength")?.addEventListener("click",()=>changeSquadOrder("strength"));
+  document.getElementById("squadOrderSpeed")?.addEventListener("click",()=>changeSquadOrder("speed"));
   function updateSquadSummary(preloadMotion = true) {
     selectedBattleMonster = selectedSquad[0] || null;
     if(preloadMotion&&selectedBattleMonster&&currentSection==="battleSection")
@@ -6187,6 +6298,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         ? selectedSquad.map(m => m.name).join(" • ") : "Choose your first Scanborn");
     squadBonus.textContent = describeSquadBonus(selectedSquad);
     renderSquadComparison();
+    renderSquadOrder();
     renderNextBattleBriefing();
     startBattleButton.textContent = selectedBattleMonster
       ? "START BATTLE WITH " + selectedBattleMonster.name.toUpperCase()
@@ -6856,12 +6968,13 @@ function selectBattleMode(mode) {
     const buttons=document.createElement("div");buttons.className="squad-preset-buttons";buttons.append(load,save,rename,clear);
     group.append(name,readiness,nameLabel,buttons);actions.append(group);
   }
-  function chooseBalancedSquad(eligible){
+  function chooseBalancedSquad(eligible,initialTeam=[]){
     // Deterministic selection, valuing actual attack and defensive coverage
     // alongside stats and roles. No moves, equipment or saves are edited.
-    const team=[],covered=new Set(),resisted=new Set();
+    const team=[...initialTeam],covered=new Set(team.flatMap(squadCounterTypes)),resisted=new Set(team.flatMap(squadResistTypes));
+    const chosenCodes=new Set(team.map(m=>m.barcode));
     const power=monster=>Object.values(monsterStats(monster)).reduce((sum,value)=>sum+(Number.isFinite(value)?Math.max(0,value):0),0);
-    const ranked=eligible.map(monster=>({monster,power:power(monster),
+    const ranked=eligible.filter(monster=>!chosenCodes.has(monster.barcode)).map(monster=>({monster,power:power(monster),
       counters:squadCounterTypes(monster),resists:squadResistTypes(monster),
       free:equippedMoves(monster).some(key=>!(moveDefinition(monster,key).cost||0))}));
     const maxPower=Math.max(1,...ranked.map(entry=>entry.power));
@@ -6890,7 +7003,7 @@ function selectBattleMode(mode) {
   }
   // Recommend against the NEXT advertised ladder stage, not future hidden encounters.
   function nextCounterStage(){
-    if(developerPracticeSelected)return null;
+    if(developerPracticeSelected||(typeof selectedStoryTrial!=="undefined"&&selectedStoryTrial!==null))return null;
     if(pendingWildEncounter||championshipSelected||towerSelected||selectedRegion!==null)return null;
     const rival=rivalModeSelected;
     const cleared=rival?rivalCleared():standardCleared();
@@ -6969,6 +7082,17 @@ function selectBattleMode(mode) {
       if(status)status.textContent="Suggested team: "+team.map(m=>m.nickname||m.name).join(", ")+". Counters for "+matchCount+"/"+target.types.length+" opponent positions. Recommendation only; victory is not guaranteed.";
       return;
     }
+    if(mode==="fill"){
+      if(selectedSquad.length>=MAX_SQUAD_SIZE){if(status)status.textContent="Your squad is already full. Remove a member to fill a different slot.";return;}
+      const initial=selectedSquad.map(m=>eligible.find(candidate=>candidate.barcode===m.barcode));
+      if(initial.some(m=>!m)){if(status)status.textContent="A selected member is no longer available. Review your current squad first.";return;}
+      const team=chooseBalancedSquad(eligible,initial);
+      if(team.length===initial.length){if(status)status.textContent="No additional eligible Scanborn. Your current picks are unchanged.";return;}
+      selectedSquad=team;
+      renderBattleSelection(true,true);
+      if(status)status.textContent="Filled "+(team.length-initial.length)+" open slot(s). "+new Set(team.flatMap(squadCounterTypes)).size+"/"+standardTypes.length+" enemy elements countered by equipped moves. Your selected members and opening order are unchanged; saved teams are untouched.";
+      return;
+    }
     if(mode==="balanced"){
       const team=chooseBalancedSquad(eligible);
       if(!team.length){if(status)status.textContent="No Scanborn are currently available for battle.";return;}
@@ -6999,6 +7123,7 @@ function selectBattleMode(mode) {
   }
   document.getElementById("quickSquadStrongest")?.addEventListener("click",()=>quickBuildSquad("strongest"));
   document.getElementById("quickSquadPinned")?.addEventListener("click",()=>quickBuildSquad("pinned"));
+  document.getElementById("quickSquadFill")?.addEventListener("click",()=>quickBuildSquad("fill"));
   document.getElementById("quickSquadBalanced")?.addEventListener("click",()=>quickBuildSquad("balanced"));
   document.getElementById("quickSquadCounter")?.addEventListener("click",()=>quickBuildSquad("counter"));
   document.getElementById("quickSquadClear")?.addEventListener("click",()=>quickBuildSquad("clear"));
