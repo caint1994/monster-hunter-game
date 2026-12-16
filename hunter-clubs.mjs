@@ -14,12 +14,14 @@ const activityLabels = {
 };
 const activityDate = new Intl.DateTimeFormat(undefined, {dateStyle: "medium", timeStyle: "short"});
 
-function renderActivity(events, list, empty) {
-  const rows = [];
+function renderActivity(events, list, empty, filter, count) {
+  const rows = [];let total=0;
   for (const event of events) {
     const label = Object.hasOwn(activityLabels, event.kind) && activityLabels[event.kind];
     const date = new Date(event.occurredAt);
     if (!label || !Number.isFinite(date.getTime())) continue;
+    total++;
+    if(filter!=="all"&&event.kind!==filter)continue;
     const row = document.createElement("li");
     const title = document.createElement("span");
     title.textContent = label(event.actor);
@@ -32,6 +34,8 @@ function renderActivity(events, list, empty) {
   list.replaceChildren(...rows);
   list.hidden = !rows.length;
   empty.hidden = !!rows.length;
+  empty.textContent=total?"No recent activity of this type.":"No club activity yet.";
+  count.textContent=rows.length+" of "+total+" recent events shown";
 }
 
 export function createHunterClubs({request, find, copy, share, pageUrl, confirmLeave, defaultName, onMembership, onJoin}) {
@@ -45,6 +49,23 @@ export function createHunterClubs({request, find, copy, share, pageUrl, confirmL
   let knownMember = false;
   let pending = false;
   let scanNumber = 0;
+  let lastVerifiedAt=null;
+
+  function renderActivityView(){
+    renderActivity(current?.activity??[],find("clubActivityList"),find("clubActivityEmpty"),find("clubActivityFilter").value,find("clubActivityCount"));
+  }
+  function renderRoster(){
+    const roster=find("hunterClubRoster");roster.replaceChildren();
+    const members=[...(current?.members??[])];
+    if(find("hunterClubMemberSort").value==="discoveries")members.sort((a,b)=>b.count-a.count);
+    for(const member of members){
+      const row=document.createElement("li");
+      const label=member.name+(member.you?" (you)":"")+(member.leader?" • Leader":"");
+      row.textContent=label+" • "+member.count+" this week";roster.append(row);
+    }
+  }
+  find("clubActivityFilter").addEventListener("change",renderActivityView);
+  find("hunterClubMemberSort").addEventListener("change",renderRoster);
 
   function render(club) {
     current = club;
@@ -60,7 +81,7 @@ export function createHunterClubs({request, find, copy, share, pageUrl, confirmL
 
     find("hunterClubName").textContent = club.name;
     find("hunterClubCode").value = club.inviteCode;
-    renderActivity(club.activity ?? [], find("clubActivityList"), find("clubActivityEmpty"));
+    renderActivityView();
     find("hunterClubGoalText").textContent = club.count >= club.goal
       ? "Weekly goal complete • " + club.count + " distinct Scanborn barcodes"
       : club.count + " / " + club.goal + " distinct Scanborn barcodes this week";
@@ -71,19 +92,22 @@ export function createHunterClubs({request, find, copy, share, pageUrl, confirmL
     find("hunterClubEnd").textContent = "Resets " +
       new Intl.DateTimeFormat(undefined, {dateStyle: "medium", timeStyle: "short"}).format(new Date(club.endsAt));
 
-    const roster = find("hunterClubRoster");
-    roster.replaceChildren();
-    for (const member of club.members) {
-      const row = document.createElement("li");
-      const label = member.name + (member.you ? " (you)" : "") + (member.leader ? " • Leader" : "");
-      row.textContent = label + " • " + member.count + " this week";
-      roster.append(row);
-    }
+    const remaining=Math.max(0,club.goal-club.count);
+    find("hunterClubRemaining").textContent=remaining?remaining+" distinct discoveries remaining":"Weekly goal complete";
+    const personal=club.members.find(member=>member.you);
+    find("hunterClubPersonal").textContent=(personal?"Your contributions: "+personal.count+" · ":"")+club.members.length+" current club member"+(club.members.length===1?"":"s");
+    lastVerifiedAt=new Date();
+    const hours=Math.ceil((new Date(club.endsAt).getTime()-lastVerifiedAt.getTime())/3600000);
+    find("hunterClubSnapshot").textContent="Last verified: "+activityDate.format(lastVerifiedAt)+
+      (Number.isFinite(hours)?(hours>0?" · About "+(hours>=24?Math.floor(hours/24)+" days "+hours%24:hours)+" hours until reset at verification":" · Reset due, refresh for the next goal"):"");
+    renderRoster();
   }
 
   async function update(action, value) {
     if (pending) return;
     pending = true;
+    const refresh=find("hunterClubRefresh");refresh.disabled=true;leave.disabled=true;
+    status.textContent=action==="read"?"Refreshing club progress…":"Updating club membership…";
     panel.setAttribute("aria-busy", "true");
     try {
       const club = await request(action, value, name.value);
@@ -96,9 +120,13 @@ export function createHunterClubs({request, find, copy, share, pageUrl, confirmL
         read: ""
       }[action];
     } catch (error) {
-      status.textContent = expectedErrors.get(error?.message) ?? "Seeker Clubs are unavailable. Try again.";
+      if(current&&lastVerifiedAt)find("hunterClubSnapshot").textContent="Last verified: "+activityDate.format(lastVerifiedAt)+" · May be out of date";
+      status.textContent=expectedErrors.get(error?.message)??(current
+        ?"Unable to confirm "+(action==="read"?"club progress":"the membership change")+". Showing last verified club details; refresh before retrying."
+        :"Seeker Clubs are unavailable. Try refreshing.");
     } finally {
       pending = false;
+      refresh.disabled=false;leave.disabled=false;
       panel.setAttribute("aria-busy", "false");
     }
   }

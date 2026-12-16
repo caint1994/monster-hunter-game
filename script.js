@@ -334,7 +334,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   let communityHunt;
   function getCommunityHunt() {
-    return communityHunt ??= import("./community-hunt.mjs?v=137.8.24").then(({createCommunityHunt}) => {
+    return communityHunt ??= import("./community-hunt.mjs?v=20261216-community").then(({createCommunityHunt}) => {
       let publicClient;
       const read = accountHuntRequest
         ? () => accountHuntRequest()
@@ -370,7 +370,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       const hunt = await getCommunityHunt();
       await hunt.refresh();
     } catch {
-      status.textContent = "Community progress unavailable. Open the hunt again to retry.";
+      status.textContent = "Community progress unavailable. Use Refresh progress to retry.";
+      document.getElementById("communityHuntRefresh").onclick=()=>void refreshCommunityHunt();
     }
   }
 
@@ -418,7 +419,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function getHunterClubs() {
-    return hunterClubs ??= import("./hunter-clubs.mjs?v=137.8.34").then(({createHunterClubs}) =>
+    return hunterClubs ??= import("./hunter-clubs.mjs?v=20261216-community").then(({createHunterClubs}) =>
       createHunterClubs({
         request: accountClubRequest,
         find: id => document.getElementById(id),
@@ -466,7 +467,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       const clubs = await getHunterClubs();
       await clubs.refresh();
     } catch {
-      document.getElementById("hunterClubStatus").textContent = "Seeker Clubs are unavailable. Open the page again to retry.";
+      document.getElementById("hunterClubStatus").textContent = "Seeker Clubs are unavailable. Use Refresh club to retry.";
+      document.getElementById("hunterClubRefresh").onclick=()=>void openHunterClubs();
     }
   }
 
@@ -5134,11 +5136,23 @@ document.addEventListener("DOMContentLoaded", async () => {
   function expeditionRequired(route,active){return active?.specialised===true?Math.ceil(route.scans*0.8):route.scans;}
   function expeditionActive(){return expansion.expedition||null;}
   function onExpedition(m){return expeditionActive()?.barcode===m.barcode;}
+  function expeditionProgressSummary(discoveries=uniqueDiscoveryCount()){
+    const active=expeditionActive(),route=active&&expeditionRoutes[active.route];
+    if(!route||!Number.isFinite(active.baseline))return null;
+    const required=expeditionRequired(route,active);
+    const done=Math.min(required,Math.max(0,discoveries-active.baseline));
+    const remaining=required-done;
+    const blocked=!inventoryWritable||!expansionWritable?"Progress storage unavailable.":inventory[route.item]+route.amount>9999?"Inventory full for this reward. Make room before claiming.":"";
+    return {active,route,required,done,remaining,blocked,claimable:remaining===0&&!blocked};
+  }
+  let expeditionNotice="";
   function renderExpeditions(){
     const panel = document.getElementById("expeditionPanel");
     panel.replaceChildren();
-    const count=uniqueDiscoveryCount(),active=expeditionActive();
-    const intro=document.createElement("p");intro.textContent=count+" unique discoveries · New barcode discoveries advance your expedition.";panel.append(intro);
+    const count=uniqueDiscoveryCount(),active=expeditionActive(),activeProgress=expeditionProgressSummary(count);
+    const intro=document.createElement("p");intro.textContent=count+" unique discoveries · Expeditions advance through new barcode discoveries, not elapsed time.";
+    if(expeditionNotice||(active&&!activeProgress)){const notice=document.createElement("span");notice.className="expedition-notice";notice.setAttribute("role","status");notice.textContent=active&&!activeProgress?"Expedition data unavailable. Check Save & Recovery.":expeditionNotice;intro.append(notice);}
+    panel.append(intro);
     const available = document.createElement("div");
     available.className = "adventure-card-grid";
     const locked = document.createElement("div");
@@ -5150,41 +5164,61 @@ document.addEventListener("DOMContentLoaded", async () => {
       const title=document.createElement("strong");title.textContent=route.name;card.append(title);
       const info=document.createElement("p");info.textContent="Unlock: "+route.unlock+" discoveries • Level "+route.level+" • "+route.scans+" new scans • Reward: "+route.amount+" "+itemCatalog[route.item].name;card.append(info);
       const preferred=["water","fire","earth","electric","earth","fire"][index];
-      if(preferred){const hint=document.createElement("small");hint.textContent="Preferred type: "+preferred.toUpperCase()+" • 20% fewer discoveries";card.append(hint);}
-      if(active&&active.route===index){
-        const required=expeditionRequired(route,active);
-        const done=Math.max(0,count-active.baseline);
-        const bar=document.createElement("progress");bar.max=required;bar.value=Math.min(done,required);card.append(bar);
-        const status=document.createElement("p");status.textContent=(collection.find(m=>m.barcode===active.barcode)?.name||"Scanborn")+" • "+Math.min(done,required)+"/"+required+" discoveries";card.append(status);
-        const claim=document.createElement("button");claim.textContent="CLAIM EXPEDITION REWARD";claim.disabled=done<required||!inventoryWritable||!expansionWritable||inventory[route.item]+route.amount>9999;
+      if(preferred){const hint=document.createElement("small");hint.textContent="Preferred type: "+({water:"Aqua",fire:"Pyro",earth:"Earth",electric:"Thunder"}[preferred])+" • 20% fewer discoveries";card.append(hint);}
+      if(active&&active.route===index&&activeProgress){
+        const progress=activeProgress,required=progress.required,done=progress.done;
+        const bar=document.createElement("progress");bar.max=required;bar.value=done;bar.setAttribute("aria-label",route.name+" discovery progress");card.append(bar);
+        const assigned=collection.find(m=>m.barcode===active.barcode);
+        const status=document.createElement("p");status.textContent=(assigned?.nickname||assigned?.name||"Scanborn")+" • "+done+"/"+required+" discoveries · "+(progress.remaining?progress.remaining+" more needed":progress.claimable?"Reward ready to claim":"Complete — reward blocked")+(active.specialised?" · Specialised route":"")+(progress.blocked?" · "+progress.blocked:"");card.append(status);
+        const claim=document.createElement("button");claim.type="button";claim.textContent="CLAIM EXPEDITION REWARD";claim.disabled=!progress.claimable;
         if(typeof markClaimableReward==="function")markClaimableReward(claim,!claim.disabled);
         claim.onclick=()=>{
           if(expeditionActive()!==active||uniqueDiscoveryCount()-active.baseline<required||!inventoryWritable||!expansionWritable||inventory[route.item]+route.amount>9999)return;
           const before=inventory[route.item];
-          try{gameStorage.setItem(inventoryKey,JSON.stringify({...inventory,[route.item]:before+route.amount}));}catch(e){alert("Reward could not be saved.");return;}
+          try{gameStorage.setItem(inventoryKey,JSON.stringify({...inventory,[route.item]:before+route.amount}));}catch(e){expeditionNotice="Reward could not be saved. Your expedition is still ready; check storage and retry.";renderExpeditions();return;}
           inventory[route.item]=before+route.amount;
           const history=expansion.expeditionHistory||{},routes=history.routes||{},monsters=history.monsters||{},rewards=history.rewards||{};
           const expeditionHistory={total:(history.total||0)+1,specialised:(history.specialised||0)+(active.specialised===true?1:0),routes:{...routes,[active.route]:(routes[active.route]||0)+1},monsters:{...monsters,[active.barcode]:(monsters[active.barcode]||0)+1},rewards:{...rewards,[route.item]:(rewards[route.item]||0)+route.amount}};
           if(!saveExpansion({...expansion,expedition:null,expeditionHistory})){
-            try{gameStorage.setItem(inventoryKey,JSON.stringify({...inventory,[route.item]:before}));inventory[route.item]=before;}catch(e){inventoryWritable=false;alert("Reward recovery failed. Keep your backup.");}
-          }
+            try{gameStorage.setItem(inventoryKey,JSON.stringify({...inventory,[route.item]:before}));inventory[route.item]=before;expeditionNotice="Reward could not be saved. Your expedition progress was retained; retry after checking storage.";}catch(e){inventoryWritable=false;expeditionNotice="Reward recovery failed. Keep your backup and check Save & Recovery.";alert("Reward recovery failed. Keep your backup.");}
+          }else expeditionNotice=route.name+" completed! Collected "+route.amount+" "+itemCatalog[route.item].name+"; "+(assigned?.nickname||assigned?.name||"your Scanborn")+" returned to your active collection.";
           renderExpeditions();
           if(typeof applyRewardNotificationBadges==="function")applyRewardNotificationBadges();
 
           if(!expeditionActive())rewardCelebration("EXPEDITION COMPLETE!", "+"+route.amount+" "+itemCatalog[route.item].name,2,itemCatalog[route.item].emoji,route.name);
         };card.append(claim);
-        const cancel=document.createElement("button");cancel.textContent="RECALL WITHOUT REWARD";cancel.onclick=()=>{if(expeditionActive()===active&&confirm("Recall Scanborn and lose expedition progress?")){saveExpansion({...expansion,expedition:null});renderExpeditions();}};card.append(cancel);
+        const cancel=document.createElement("button");cancel.type="button";cancel.textContent="RECALL WITHOUT REWARD";cancel.onclick=()=>{if(expeditionActive()===active&&confirm("Recall Scanborn and lose expedition progress?")){expeditionNotice=saveExpansion({...expansion,expedition:null})?"Scanborn recalled without reward.":"Recall could not be saved; your expedition is unchanged.";renderExpeditions();}};card.append(cancel);
+        if(progress.remaining){
+          const scan=document.createElement("button");scan.type="button";scan.textContent="Scan for expedition";scan.onclick=()=>window.showSection("scannerSection");card.append(scan);
+        }
       }else if(!active&&count>=route.unlock){
         const select=document.createElement("select");
         select.setAttribute("aria-label", "Choose a Scanborn for " + route.name);
         const eligible=activeMonsters().filter(m=>m.level>=route.level&&!selectedSquad.some(x=>x.barcode===m.barcode));
-        eligible.forEach(m=>{const o=document.createElement("option");o.value=m.barcode;o.textContent=m.name+" • Lv "+m.level;select.append(o);});
+        eligible.forEach(m=>{const o=document.createElement("option");o.value=m.barcode;o.textContent=(m.nickname||m.name)+" • Lv "+m.level+(preferred&&getBattleType(m)===preferred?" • Specialised":"");select.append(o);});
         const start=document.createElement("button");start.textContent=eligible.length?"START EXPEDITION":"NO ELIGIBLE SCANBORN";start.disabled=!eligible.length||!expansionWritable;
         if(start.disabled){
           const why=document.createElement("p");why.className="unlock-requirement";why.textContent=!expansionWritable?"Progress storage unavailable.":"Requires an active Level "+route.level+"+ Scanborn not currently selected in your battle squad.";card.append(why);
         }
-        start.onclick=()=>{if(expeditionActive()||uniqueDiscoveryCount()<route.unlock||!activeMonsters().some(m=>m.barcode===select.value&&m.level>=route.level)||selectedSquad.some(m=>m.barcode===select.value))return;if(saveExpansion({...expansion,expedition:{route:index,barcode:select.value,baseline:uniqueDiscoveryCount(),specialised:Boolean(preferred&&getBattleType(collection.find(m=>m.barcode===select.value))===preferred)}}))renderExpeditions();};card.append(select,start);
+        start.onclick=()=>{if(expeditionActive()||uniqueDiscoveryCount()<route.unlock||!activeMonsters().some(m=>m.barcode===select.value&&m.level>=route.level)||selectedSquad.some(m=>m.barcode===select.value))return;
+          const specialised=Boolean(preferred&&getBattleType(collection.find(m=>m.barcode===select.value))===preferred);
+          expeditionNotice=saveExpansion({...expansion,expedition:{route:index,barcode:select.value,baseline:uniqueDiscoveryCount(),specialised}})
+            ?route.name+" started. Discover "+expeditionRequired(route,{specialised})+" new barcodes to finish."
+            :"Expedition could not be started. Check progress storage and retry.";
+          renderExpeditions();
+        };card.append(select,start);
+        if(eligible.length){
+          const preview=document.createElement("p");preview.className="expedition-preview";
+          const updatePreview=()=>{
+            const member=eligible.find(m=>m.barcode===select.value)||eligible[0];
+            const specialised=Boolean(preferred&&getBattleType(member)===preferred);
+            preview.textContent="Requires "+expeditionRequired(route,{specialised})+" new discoveries"+(specialised?" · Specialisation saves "+(route.scans-expeditionRequired(route,{specialised})):"")+" · Assigned Scanborn unavailable for battle until claimed or recalled.";
+          };
+          select.onchange=updatePreview;updatePreview();card.append(preview);
+        }
       }else{const p=document.createElement("p");p.textContent=count<route.unlock?"LOCKED · "+count+"/"+route.unlock+" discoveries · "+(route.unlock-count)+" more needed.":"Another expedition is active. Claim its reward or recall the assigned Scanborn first.";card.append(p);}
+      const completions=history.routes?.[index]||0;
+      if(completions){const previous=document.createElement("small");previous.textContent="Previously completed: "+completions+" time"+(completions===1?"":"s");card.append(previous);}
       if (active?.route === index) {
         card.classList.add("adventure-active-route");
         available.prepend(card);
@@ -5208,6 +5242,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     recordsHeading.textContent = "Expedition records and achievements";
     records.append(recordsHeading, record);
     achievements.forEach(([name,value,target])=>{const line=document.createElement("p");line.textContent=(value>=target?"🏆 ":"🔒 ")+name+" • "+Math.min(value,target)+"/"+target;records.append(line);});
+    const rewards=Object.entries(history.rewards||{}).filter(([id,n])=>Object.hasOwn(itemCatalog,id)&&Number.isSafeInteger(n)&&n>0);
+    if(rewards.length){const earned=document.createElement("p");earned.textContent="Lifetime expedition loot: "+rewards.map(([id,n])=>n+" "+itemCatalog[id].name).join(" · ");records.append(earned);}
     panel.append(records);
     if(typeof applyRewardNotificationBadges==="function")applyRewardNotificationBadges();
   }
@@ -5768,9 +5804,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         ? available + "/" + expeditionRoutes.length + " routes unlocked"
         : "First route unlocks at " + expeditionRoutes[0].unlock + " unique discoveries";
       if (route) {
-        const required = expeditionRequired(route, active);
-        const progress = Math.max(0, discoveries - active.baseline);
-        expeditionNote = route.name + " · " + (progress >= required ? "Reward ready" : progress + "/" + required + " discoveries");
+        const progress=expeditionProgressSummary(discoveries);
+        if(progress)expeditionNote=route.name+" · "+(progress.claimable?"Reward ready":progress.remaining?progress.remaining+" discoveries remaining":"Reward blocked");
       }
       document.getElementById("adventureExpeditionsNote").textContent = expeditionNote;
       document.getElementById("adventureHabitatsNote").textContent = (inventoryWritable
@@ -6758,7 +6793,20 @@ function selectBattleMode(mode) {
     if(standard)standard.textContent=standardReady?standardReady+" reward"+(standardReady===1?"":"s")+" ready to claim":"No unclaimed milestones";
     if(rival)rival.textContent=rivalReady?rivalReady+" reward"+(rivalReady===1?"":"s")+" ready to claim":"No unclaimed milestones";
     const expeditionReady=total.expeditions;
-    if(expedition)expedition.textContent=expeditionReady?"Expedition reward ready to claim":expeditionActive()?"Expedition in progress":"No expedition reward waiting";
+    const expeditionProgress=expeditionProgressSummary(discoveries);
+    if(expedition)expedition.textContent=expeditionProgress?
+      expeditionProgress.route.name+" · "+(expeditionReady?"Reward ready to claim":expeditionProgress.remaining?expeditionProgress.remaining+" discoveries remaining":"Reward blocked — check expedition"):"No expedition reward waiting";
+    const tracker=document.getElementById("homeExpeditionTracker");
+    if(tracker){
+      tracker.hidden=!expeditionProgress;
+      if(expeditionProgress){
+        const {route,done,required,remaining,claimable,blocked}=expeditionProgress;
+        document.getElementById("homeExpeditionTitle").textContent=route.name;
+        const progress=document.getElementById("homeExpeditionProgress");progress.max=required;progress.value=done;
+        document.getElementById("homeExpeditionProgressText").textContent=done+"/"+required+" discoveries · "+(remaining?remaining+" to go":claimable?"Reward ready":blocked);
+        document.getElementById("homeExpeditionOpen").textContent=claimable?"View and claim reward":"View expedition";
+      }
+    }
     const outstanding=total.missions+total.standard+total.rival+total.expeditions+total.rank+total.quests;
     const rewardSummary=document.getElementById("homeRewardsSummary");
     if(rewardSummary)rewardSummary.textContent=outstanding||total.gifts?
@@ -6799,10 +6847,13 @@ function selectBattleMode(mode) {
     if(button)button.onclick=()=>openHomeRewardMilestones(kind);
   }
   const homeExpeditionRewardsButton=document.getElementById("homeExpeditionRewardsButton");
-  if(homeExpeditionRewardsButton)homeExpeditionRewardsButton.onclick=()=>{
+  function openHomeExpedition(){
     window.showSection("adventureSection");
-    renderAdventure("expeditions",true);
-  };
+    if(currentSection==="adventureSection")renderAdventure("expeditions",true);
+  }
+  if(homeExpeditionRewardsButton)homeExpeditionRewardsButton.onclick=openHomeExpedition;
+  const homeExpeditionOpen=document.getElementById("homeExpeditionOpen");
+  if(homeExpeditionOpen)homeExpeditionOpen.onclick=openHomeExpedition;
   function focusClaimableMission(preferDiscovery=false){
     const root=document.getElementById("missionsList");
     if(!root || typeof root.querySelector!=="function")return false;

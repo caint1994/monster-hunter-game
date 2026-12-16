@@ -20,6 +20,8 @@ export function createCommunityHunt({read, contribute, find, share, huntLink}) {
   async function refresh() {
     const request = ++requestNumber;
     const status = find("communityHuntStatus");
+    const refreshButton=find("communityHuntRefresh");refreshButton.disabled=true;
+    status.textContent="Refreshing community progress…";
     try {
       const hunt = await read();
       if (request !== requestNumber) return;
@@ -34,6 +36,12 @@ export function createCommunityHunt({read, contribute, find, share, huntLink}) {
       progress.value = Math.min(hunt.count, hunt.goal);
       find("communityHuntDeadline").textContent = "Ends " +
         formatDate(hunt.endsAt, {dateStyle: "medium", timeStyle: "short"});
+      const remaining=Math.max(0,hunt.goal-hunt.count);
+      find("communityHuntRemaining").textContent=remaining?remaining+" more distinct "+type+" discoveries needed":"Weekly goal complete";
+      const verifiedAt=new Date();
+      const hours=Math.ceil((new Date(hunt.endsAt).getTime()-verifiedAt.getTime())/3600000);
+      find("communityHuntSnapshot").textContent="Last verified: "+formatDate(verifiedAt,{dateStyle:"medium",timeStyle:"short"})+
+        (Number.isFinite(hours)?(hours>0?" · About "+(hours>=24?Math.floor(hours/24)+" days "+hours%24:hours)+" hours until reset at verification":" · Reset due, refresh for the next hunt"):"");
       const personal = find("communityHuntPersonal");
       personal.hidden = !contribute;
       personal.textContent = "Your contributions this week: " + hunt.personalCount;
@@ -46,6 +54,8 @@ export function createCommunityHunt({read, contribute, find, share, huntLink}) {
         status.textContent = "Community progress unavailable. Try refreshing.";
         find("communityHuntDetails").hidden = true;
       }
+    } finally {
+      if(request===requestNumber)refreshButton.disabled=false;
     }
   }
 
