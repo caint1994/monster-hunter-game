@@ -148,12 +148,26 @@ test("V4-only creator migrates existing users, preserves wardrobe choices and re
   assert.equal(byText(home,"2 rank rewards ready").className,"seeker-home-rewards");
   assert.equal(all(home).find(x=>x.tag==="progress").value,50);
   byText(home,"View Seeker profile").onclick();assert.equal(navigation,"profileSection");
+  const homeAvatar=all(home).find(x=>x.className.includes("seeker-raster-avatar"));
   rewards=0;sandbox.renderHunterIdentity(home,"homeHunterIdentity");
+  assert.equal(all(home).find(x=>x.className.includes("seeker-raster-avatar")),homeAvatar,"Rank refresh reuses the identity avatar");
+  const committedProfile=sandbox.expansion.profile;
+  sandbox.expansion.profile={...committedProfile,avatarV4:{...committedProfile.avatarV4,choices:{...opts,jacket:(opts.jacket+1)%6}}};
+  sandbox.renderHunterIdentity(home,"homeHunterIdentity");
+  const newLook=all(home).find(x=>x.className.includes("seeker-raster-avatar"));
+  assert.notEqual(newLook,homeAvatar,"A newly committed look replaces the old backing store");
+  sandbox.renderHunterIdentity(home,"homeHunterIdentity");
+  assert.equal(all(home).find(x=>x.className.includes("seeker-raster-avatar")),newLook,"A second refresh of that look reuses it");
+  sandbox.expansion.profile=committedProfile;
+  sandbox.renderHunterIdentity(home,"homeHunterIdentity");
   assert.equal(byText(home,"2 rank rewards ready"),undefined);
   assert.equal(all(home).filter(x=>x.className.includes("seeker-raster-avatar")).length,1);
   for(const [el,id] of [[home,"homeHunterIdentity"],[battle,"battleHunterIdentity"],[result,"resultHunterIdentity"]]){
     sandbox.renderHunterIdentity(el,id);
-    assert.ok(all(el).some(x=>x.className.includes("seeker-raster-avatar")));
+    const avatar=all(el).find(x=>x.className.includes("seeker-raster-avatar"));
+    assert.ok(avatar);
+    sandbox.renderHunterIdentity(el,id);
+    assert.equal(all(el).find(x=>x.className.includes("seeker-raster-avatar")),avatar,"Repeated identity refresh keeps the existing avatar");
   }
   assert.deepEqual(sandbox.expansion.profile.appearance,original.appearance);
   // A user who previously turned V4 off still sees their last V4 choices immediately.
@@ -166,4 +180,35 @@ test("V4-only creator migrates existing users, preserves wardrobe choices and re
   byText(root,"SAVE PROFILE").onclick();
   assert.equal(saves,2);assert.equal(sandbox.expansion.profile.avatarV4.enabled,true);
   assert.deepEqual(JSON.parse(JSON.stringify(sandbox.expansion.profile.avatarV4.choices)),opts);
+});
+
+
+test("artwork loading is selective, shared, sequential, and retryable",async()=>{
+  const vm=require("node:vm");
+  const source=fs.readFileSync(path.join(__dirname,"../seeker-avatar.js"),"utf8");
+  const requests=[];let active=0,peak=0,failAccess=true;
+  const sandbox=vm.createContext({
+    window:{},URL,document:{baseURI:"https://example.invalid/game/",createElement:()=>({
+      width:0,height:0,getContext:()=>({drawImage(){},getImageData:()=>({data:new Uint8ClampedArray([0,0,0,255])}),putImageData(){}})
+    })},
+    Image:class{
+      constructor(){this.width=1;this.height=1;}
+      set src(value){
+        const key=value.split("/").at(-1);requests.push(key);active++;peak=Math.max(peak,active);
+        queueMicrotask(()=>{active--;if(key==="access.webp"&&failAccess){failAccess=false;this.onerror();}else this.onload();});
+      }
+    }
+  });
+  vm.runInContext(source,sandbox);
+  const api=sandbox.window.ScanbornSeekerAvatar;
+  await Promise.all([api.loadAssets({}),api.loadAssets({}),api.loadAssets({hairColor:3})]);
+  assert.deepEqual(requests,["pieces1.webp","faces.webp","wigs.webp"]);
+  assert.equal(peak,1,"Only one full sheet is decoded and cleaned at any time");
+  await assert.rejects(api.loadAssets({headgear:"cap"}),/asset unavailable/);
+  await api.loadAssets({}); // A failed optional sheet must not discard good core artwork.
+  assert.deepEqual(requests,["pieces1.webp","faces.webp","wigs.webp","access.webp"]);
+  await api.loadAssets({jacket:5,headgear:"cap",gloves:"fingerless"});
+  assert.deepEqual(requests,["pieces1.webp","faces.webp","wigs.webp","access.webp","pieces2.webp","access.webp","gloves.webp"]);
+  await api.loadAssets(); // Existing callers may still preload all sheets.
+  assert.equal(requests.length,7);
 });
