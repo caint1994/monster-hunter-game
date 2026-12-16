@@ -428,3 +428,119 @@ test("equipment search, unequipped visibility and XP source selection preserve a
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
+
+async function seedReadyMissions(page){
+ await page.evaluate(()=>{
+   const d=new Date(),day=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+   localStorage.setItem("monsterHunterMissions",JSON.stringify({day,scans:5,wins:3,evolutions:0,lifetimeWins:3,claimed:[],achievements:[],seekerXP:0,seekerClaimedRank:1}));
+   localStorage.setItem("monsterHunterEconomy","50");
+ });
+ await page.reload({waitUntil:"domcontentloaded"});await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
+ await page.evaluate(()=>window.showSection("missionsSection"));
+}
+const missionBalances=page=>page.evaluate(()=>({missions:JSON.parse(localStorage.getItem("monsterHunterMissions")),coins:JSON.parse(localStorage.getItem("monsterHunterEconomy"))}));
+
+test("claim all collects only ready mission rewards once and restores hidden closest achievements",async()=>{
+ const {context,page,errors}=await fixture({width:320});
+ try{
+  await seedReadyMissions(page);const before=await missionBalances(page);
+  const claim=page.locator("#missionsClaimAll");
+  assert.match(await claim.textContent(),/Claim all 3 ready rewards · 150 HC/);
+  // Closest achievements can be used even when the selected filter hides their cards.
+  await page.locator('#missionsFilters [data-missions-filter="claimed"]').click();
+  assert.equal(await page.locator('#missionsList [data-mission-status="ready"]:visible').count(),0);
+  await page.locator("#missionsClosest button").first().click();
+  assert.equal(await page.locator('#missionsFilters [data-missions-filter="all"]').getAttribute("aria-pressed"),"true");
+  assert.equal(await page.locator('#missionsList [data-mission-status="ready"]:visible').count(),3);
+  assert.deepEqual(await missionBalances(page),before);
+  const bounds=await claim.boundingBox();assert.ok(bounds.height>=44&&bounds.x>=0&&bounds.x+bounds.width<=321);
+  await claim.click();
+  assert.match(await page.locator(".reward-dialog").textContent(),/150 Honour Coins.*3 mission rewards collected/s);
+  await page.locator(".reward-dialog button").click();
+  const after=await missionBalances(page);
+  assert.equal(after.coins,before.coins+150);
+  assert.deepEqual([...after.missions.claimed].sort(),["dailyEvolve","dailyScan","dailyWin"]);
+  assert.deepEqual(after.missions.achievements,before.missions.achievements);
+  assert.equal(await claim.isVisible(),false);
+  await page.reload({waitUntil:"domcontentloaded"});await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
+  await page.evaluate(()=>window.showSection("missionsSection"));assert.equal(await claim.isVisible(),false);
+  assert.deepEqual(await missionBalances(page),after);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+test("failed bulk mission coin save restores every claim and does not show a success celebration",async()=>{
+ const {context,page,errors}=await fixture();
+ try{
+  await seedReadyMissions(page);const before=await missionBalances(page);
+  await page.evaluate(()=>{
+    const original=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(key,value){if(key==="monsterHunterEconomy")throw Error("Synthetic coin write failure");return original.call(this,key,value);};
+  });
+  await page.locator("#missionsClaimAll").click();
+  assert.match(await page.locator("#missionsStatus").textContent(),/claims remain available/);
+  assert.equal(await page.locator(".reward-dialog").count(),0);
+  assert.deepEqual(await missionBalances(page),before);
+  await page.reload({waitUntil:"domcontentloaded"});await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
+  await page.evaluate(()=>window.showSection("missionsSection"));
+  assert.match(await page.locator("#missionsClaimAll").textContent(),/150 HC/);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+test("Adventure quick destinations and remembered return link keep the original progression gates",async()=>{
+ const {context,page,errors}=await fixture({width:320,regions:1,medals:[0]});
+ try{
+  const before=await saved(page),progress=await page.evaluate(()=>({region:localStorage.getItem("monsterRegionProgress"),expansion:localStorage.getItem("monsterDiscoveryExpansion")}));
+  await page.evaluate(()=>window.showSection("adventureSection"));
+  assert.equal(await page.locator("#adventureQuickNav").isVisible(),false);
+  await page.locator("#adventureExpeditionsButton").click();
+  const nav=page.locator("#adventureQuickNav");assert.equal(await nav.isVisible(),true);
+  assert.equal(await nav.locator('[aria-current="page"]').textContent(),"Expeditions");
+  for(const button of await nav.locator("button").all()){const box=await button.boundingBox();assert.ok(box.height>=44&&box.x>=0&&box.x+box.width<=321);}
+  await nav.getByRole("button",{name:"Regions",exact:true}).click();
+  assert.equal(await page.locator("#adventureRegions").isVisible(),true);
+  assert.equal(await page.locator("#adventureRegionCards .region-locked button").first().isDisabled(),true);
+  await nav.getByRole("button",{name:"Habitats",exact:true}).click();
+  await page.evaluate(()=>window.showSection("homeSection"));
+  await page.reload({waitUntil:"domcontentloaded"});await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
+  await page.evaluate(()=>window.showSection("adventureSection"));
+  assert.equal(await page.locator("#adventureMenu").isVisible(),true);
+  await page.getByRole("button",{name:"Return to Elemental Habitats"}).click();
+  assert.equal(await page.locator("#adventureHabitats").isVisible(),true);
+  await nav.getByRole("button",{name:"Story",exact:true}).click();
+  assert.equal(await page.locator("#adventureStory").isVisible(),true);
+  assert.deepEqual(await saved(page),before);
+  assert.deepEqual(await page.evaluate(()=>({region:localStorage.getItem("monsterRegionProgress"),expansion:localStorage.getItem("monsterDiscoveryExpansion")})),progress);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+test("victory quick overview reflects saved coin and Seeker EXP rewards with expandable detail",async()=>{
+ const {context,page,errors}=await fixture({highLevel:true,width:320});
+ try{
+  await page.evaluate(()=>localStorage.setItem("monsterHunterEconomy","50"));
+  await page.reload({waitUntil:"domcontentloaded"});await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
+  const before=await missionBalances(page);
+  await openBattle(page);
+  await page.locator("#battleMonsterSelect .battle-select-card").filter({hasText:"Level 99"}).getByRole("button",{name:"SELECT SCANBORN",exact:true}).click();
+  await page.locator("#startBattleButton").click();
+  await page.locator("#battleArena").waitFor({state:"visible"});
+  const attack=page.locator("#attackButton"),result=page.locator("#battleResult");
+  for(let i=0;i<6&&!await result.isVisible();i++){
+    await attack.click();await page.waitForTimeout(1100);
+  }
+  await result.waitFor({state:"visible"});
+  assert.match(await page.locator("#battleResultTitle").textContent(),/VICTORY/);
+  assert.match(await page.locator("#battleResultContext").textContent(),/Standard Arena · Battle 1\/400/);
+  const overview=page.locator("#battleResultOverview"),after=await missionBalances(page);
+  assert.equal(await overview.locator(".battle-result-metric").count(),4);
+  assert.match(await overview.locator(".battle-result-metric").filter({hasText:"Honour Coins"}).textContent(),new RegExp("\\+"+(after.coins-before.coins)+" HC"));
+  assert.match(await overview.locator(".battle-result-metric").filter({hasText:"Seeker EXP"}).textContent(),new RegExp("\\+"+(after.missions.seekerXP-before.missions.seekerXP)));
+  assert.match(await overview.locator(".battle-result-metric").filter({hasText:"Squad EXP"}).textContent(),/\+\d+/);
+  const detail=page.locator("#battleRewardSummary");assert.equal(await detail.evaluate(el=>el.open),false);
+  await detail.locator("summary").click();assert.match(await detail.textContent(),/Total EXP awarded|MAX LEVEL/);
+  const savedResult=await missionBalances(page);
+  await page.locator("#battleNextStepsActions").getByRole("button",{name:"View mission rewards"}).click();
+  assert.equal(await page.locator("#missionsSection").isVisible(),true);
+  assert.deepEqual(await missionBalances(page),savedResult);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});

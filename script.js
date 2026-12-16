@@ -2633,6 +2633,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         button.onclick=()=>{
           const card=[...root.children].find(node=>node.dataset?.missionId===id);
           if(!card)return;
+          if(card.hidden){missionsViewFilter="all";applyMissionsViewFilter();}
           card.scrollIntoView?.({block:"center",behavior:"auto"});
           const claim=card.querySelector?.("button");
           if(claim&&!claim.disabled)claim.focus?.({preventScroll:true});
@@ -2652,7 +2653,40 @@ document.addEventListener("DOMContentLoaded", async () => {
         button.onclick=()=>{missionsViewFilter=button.dataset.missionsFilter;applyMissionsViewFilter();};
       }
     }
-    for(const [id,label,count,target,reward,daily] of tasks) {
+    const renderedDay=missionState.day;
+    const canClaim=([id,,count,target,,daily])=>count>=target&&
+      !missionState[daily?"claimed":"achievements"].includes(id);
+    const claimTasks=selected=>{
+      refreshMissionDay();
+      // Reject stale selections after rollover (including a previously refreshed day).
+      // A fresh screen is also required for newly unlocked season completion awards.
+      if(missionState.day!==renderedDay||missionDate()!==today||
+        !missionsWritable||!economyWritable||missionState.seekerPendingRank){
+        renderMissions("Reward availability changed. Review the current missions before claiming.");return;
+      }
+      const eligible=selected.filter(task=>tasks.includes(task)&&canClaim(task));
+      if(!eligible.length){renderMissions();return;}
+      const reward=eligible.reduce((sum,task)=>sum+task[4],0);
+      const previous=missionState;
+      const next={...missionState,claimed:[...missionState.claimed],achievements:[...missionState.achievements]};
+      for(const [id,,,,,daily] of eligible)next[daily?"claimed":"achievements"].push(id);
+      if(!saveMissions(next)){renderMissions("Unable to save claim. No coins awarded.");return;}
+      if(!earnCoins(reward)){
+        const restored=saveMissions(previous);
+        renderMissions(restored?"Unable to save reward. Your claims remain available.":
+          "Reward save and claim rollback failed. Check Save & Recovery before retrying.");
+        return;
+      }
+      renderMissions((eligible.length===1?"Reward claimed: ":"Claimed "+eligible.length+" rewards: ")+"+"+reward+" HC!");
+      if(eligible.length===1){
+        const [id,label,,,,daily]=eligible[0];
+        if(/^discover(?:25|100|250|500|1000)$/.test(id)){
+          rewardCelebration("DISCOVERY MILESTONE!", "+"+reward+" Honour Coins",3,"🏆",label+" · Achievement unlocked");
+        }else rewardCelebration("REWARD CLAIMED!", "+"+reward+" Honour Coins",daily?1:3,"🪙",label);
+      }else rewardCelebration("REWARDS CLAIMED!", "+"+reward+" Honour Coins",3,"🪙",eligible.length+" mission rewards collected");
+    };
+    for(const task of tasks) {
+      const [id,label,count,target,reward,daily]=task;
       const card=document.createElement("article");card.className="inventory-card";
       if(card.dataset){card.dataset.missionId=id;if(/^discover(?:25|100|250|500|1000)$/.test(id))card.dataset.discoveryAchievement=id;}
       const heading=document.createElement("strong");heading.textContent=(id.startsWith("week-")?"WEEKLY • ":daily?"DAILY • ":"ACHIEVEMENT • ")+label;
@@ -2663,30 +2697,24 @@ document.addEventListener("DOMContentLoaded", async () => {
       if(card.dataset)card.dataset.missionStatus=claimed?"claimed":count>=target?"ready":"progress";
       const button=document.createElement("button");button.textContent=claimed?"CLAIMED":count>=target?"CLAIM REWARD":"IN PROGRESS";
       if(count>=target&&!claimed)button.className="mission-reward-claim";
-      button.disabled=claimed||count<target||!missionsWritable||!economyWritable;
+      button.disabled=claimed||count<target||!missionsWritable||!economyWritable||Boolean(missionState.seekerPendingRank);
       if(typeof markClaimableReward==="function")markClaimableReward(button,!button.disabled);
-      button.addEventListener("click",()=>{
-        const day=missionState.day;refreshMissionDay();
-        if((id.startsWith("week-")&&missionWeek(missionDate())!==week)||(id.startsWith("season-")&&missionDate().slice(0,7)!==month)||(daily&&day!==missionState.day)||count<target||missionState[field].includes(id)||!missionsWritable||!economyWritable){renderMissions();return;}
-        const previous=missionState;
-        if(!saveMissions({...missionState,[field]:[...missionState[field],id]})){renderMissions("Unable to save claim.");return;}
-        if(!earnCoins(reward)){saveMissions(previous);renderMissions("Unable to save reward.");return;}
-        renderMissions("Reward claimed: +"+reward+" HC!");
-        if(/^discover(?:25|100|250|500|1000)$/.test(id)){
-          rewardCelebration("DISCOVERY MILESTONE!", "+"+reward+" Honour Coins",3,"🏆",
-            label+" · Achievement unlocked");
-        }else{
-          rewardCelebration("REWARD CLAIMED!", "+"+reward+" Honour Coins",daily?1:3,"🪙",label);
-        }
-      });
+      button.addEventListener("click",()=>claimTasks([task]));
       card.append(heading,progress,detail,button);root.appendChild(card);
     }
+    const readyTasks=tasks.filter(canClaim);
+    const claimsBlocked=!missionsWritable||!economyWritable||Boolean(missionState.seekerPendingRank);
     const shortcut=document.getElementById("missionsClaimShortcut");
     if(shortcut){
-      const ready=tasks.filter(([id,,count,target,,daily])=>count>=target&&
-        !(daily?missionState.claimed:missionState.achievements).includes(id)).length;
-      shortcut.hidden=!ready||!missionsWritable||!economyWritable;
-      shortcut.textContent=ready+" reward"+(ready===1?"":"s")+" ready · Jump to claim";
+      shortcut.hidden=!readyTasks.length||claimsBlocked;
+      shortcut.textContent=readyTasks.length+" reward"+(readyTasks.length===1?"":"s")+" ready · Jump to claim";
+    }
+    const claimAll=document.getElementById("missionsClaimAll");
+    if(claimAll){
+      claimAll.hidden=readyTasks.length<2||claimsBlocked;
+      claimAll.disabled=claimAll.hidden;
+      claimAll.textContent="Claim all "+readyTasks.length+" ready rewards · "+readyTasks.reduce((sum,task)=>sum+task[4],0)+" HC";
+      claimAll.onclick=()=>{if(!claimAll.disabled)claimTasks(readyTasks);};
     }
     if(typeof applyMissionsViewFilter==="function")applyMissionsViewFilter();
     if(typeof applyRewardNotificationBadges==="function")applyRewardNotificationBadges();
@@ -5526,7 +5554,32 @@ document.addEventListener("DOMContentLoaded", async () => {
     root.append(side);
   }
 
+  const adventureViewKey="scanbornAdventureViewV1";
+  const adventureViews={story:"Story",regions:"Elemental Regions",expeditions:"Expeditions",habitats:"Elemental Habitats"};
+  function lastAdventureView(){
+    try{const view=gameStorage.getItem(adventureViewKey);return Object.hasOwn(adventureViews,view)?view:null;}catch{return null;}
+  }
   function renderAdventure(view = "menu", focus = false) {
+    if(view!=="menu"&&!Object.hasOwn(adventureViews,view))view="menu";
+    const resume=document.getElementById("adventureResume");
+    const quickNav=document.getElementById("adventureQuickNav");
+    if(view!=="menu"){
+      try{if(lastAdventureView()!==view)gameStorage.setItem(adventureViewKey,view);}catch{}
+    }
+    const last=lastAdventureView();
+    if(resume){
+      resume.hidden=view!=="menu"||!last;
+      resume.textContent=last?"Return to "+adventureViews[last]:"";
+      resume.onclick=()=>{if(last&&currentSection==="adventureSection")renderAdventure(last,true);};
+    }
+    if(quickNav){
+      quickNav.hidden=view==="menu";
+      for(const button of quickNav.querySelectorAll?.("[data-adventure-view]")||[]){
+        const active=button.dataset.adventureView===view;
+        button.setAttribute("aria-current",active?"page":"false");
+        button.onclick=()=>{if(currentSection==="adventureSection"&&!active)renderAdventure(button.dataset.adventureView,true);};
+      }
+    }
     const storySection=ensureStoryUI();
     if(storySection)storySection.hidden=view!=="story";
     document.getElementById("adventureMenu").hidden = view !== "menu";
@@ -9318,6 +9371,47 @@ function battleSeekerXP(battle){
   if(battle.rivalSquad)return 25;
   return battle.wildEncounter||battle.secretCode?15:10;
 }
+function battleResultContext(battle){
+  if(battle.developerPractice)return "Developer practice";
+  if(battle.tutorial)return "First hunt";
+  if(battle.storyTrial!=null)return "Story trial "+(battle.storyTrial+1);
+  if(battle.secretCode)return "Hidden boss";
+  if(battle.towerFloor)return "Battle Tower · Floor "+battle.towerFloor;
+  if(battle.championship)return "Grand Championship";
+  if(battle.regionIndex!=null)return (regions[battle.regionIndex]?.name||"Elemental region");
+  if(battle.wildEncounter)return "Wild encounter";
+  if(battle.rivalNumber)return "Rival Trainer · Battle "+battle.rivalNumber+"/400";
+  if(battle.standardNumber)return "Standard Arena · Battle "+battle.standardNumber+"/400";
+  if(battle.replayStage)return (battle.rivalLadder?"Rival Trainer":"Standard Arena")+" · Replay "+battle.replayStage+"/400";
+  return battle.rivalSquad?"Rival battle":"Signal battle";
+}
+function renderBattleResultOverview(battle,won,coins,paid,seekerEarned){
+  const context=document.getElementById("battleResultContext");
+  if(context)context.textContent=battleResultContext(battle);
+  const root=document.getElementById("battleResultOverview");
+  if(!root)return;
+  root.replaceChildren();
+  if(battle.developerPractice||!won){
+    const line=document.createElement("p");
+    line.textContent=battle.developerPractice?"Practice only · No rewards or ladder progress":"No victory rewards awarded";
+    root.append(line);return;
+  }
+  const xp=battle.rewardXP;
+  const entries=xp?.saved===true?xp.entries||[]:[];
+  const total=entries.reduce((sum,entry)=>sum+entry.amount,0);
+  const levels=entries.reduce((sum,entry)=>sum+Math.max(0,entry.levelAfter-entry.levelBefore),0);
+  for(const [label,value] of [
+    ["Squad EXP",xp?.saved===true?"+"+total:xp?.saved===false?"Not saved":"Unavailable"],
+    ["Honour Coins",paid?"+"+coins+" HC":"Not saved"],
+    ["Seeker EXP",seekerEarned===null?"Not saved":"+"+seekerEarned],
+    ["Levels gained",xp?.saved===true?String(levels):"—"]
+  ]){
+    const item=document.createElement("div");item.className="battle-result-metric";
+    const heading=document.createElement("small");heading.textContent=label;
+    const detail=document.createElement("strong");detail.textContent=value;
+    item.append(heading,detail);root.append(item);
+  }
+}
 function renderBattleNextSteps(won){
   const panel=document.getElementById("battleNextSteps");
   const actions=document.getElementById("battleNextStepsActions");
@@ -9332,7 +9426,7 @@ function renderBattleNextSteps(won){
   const isStandard=Boolean(battle.standardNumber||(!isRival&&battle.replayStage));
   const isLadder=isRival||isStandard;
   const mode=isRival?"rival":"arena";
-  hint.textContent=won?"Your rewards are recorded. Choose what to do next.":
+  hint.textContent=won?"Review your reward breakdown and choose what to do next.":
     "You can retry with a different squad or improve your Scanborn before returning.";
   const addAction=(label,handler)=>{
     const button=document.createElement("button");
@@ -9366,6 +9460,11 @@ function renderBattleNextSteps(won){
       openHomeRewardMilestones(isRival?"rival":"standard");
     });
   }
+  if(won)addAction("View mission rewards",()=>openClaimableMissions());
+  if(battle.regionIndex!=null||battle.championship||battle.towerFloor)addAction("Return to regions",()=>{
+    window.showSection("adventureSection");
+    if(currentSection==="adventureSection")renderAdventure("regions",true);
+  });
   addAction(won?"Review your Scanborn":"Train your Scanborn",()=>{
     window.showSection(won?"collectionSection":"trainingSection");
   });
@@ -9424,19 +9523,26 @@ function finishBattle(won, message) {
   if(won&&currentBattle.towerFloor){const floor=currentBattle.towerFloor;if(floor===towerBest()+1&&saveExpansion({...expansion,towerBest:floor}))message+=" Tower floor "+floor+" cleared!";else message+=" Tower record could not be saved.";}
   if(won&&currentBattle.rivalNumber){const n=currentBattle.rivalNumber;if(n===rivalCleared()+1&&saveExpansion({...expansion,rivalCleared:n}))message+=" Rival trainer "+n+"/400 defeated!"+(rivalMilestones.some(m=>m.number===n)?" Milestone reward unlocked — claim in Rival Trainer rewards.":"")+(n===400?" Rival ladder complete! Rival Champion title unlocked!":"");else message+=" Rival progress could not be saved.";}
   if(won&&currentBattle.standardNumber){const n=currentBattle.standardNumber;if(n===standardCleared()+1&&saveExpansion({...expansion,standardCleared:n}))message+=" Standard battle "+n+"/400 cleared!"+(arenaMilestones.some(m=>m[0]===n)?" Milestone reward unlocked — claim in Standard Arena.":"")+(n===400?" Ladder complete!":"");else message+=" Standard progress could not be saved.";}
+  let seekerEarned=null;
   if (won && !currentBattle.developerPractice) {
     const seekerAward=battleSeekerXP(currentBattle);
-    if(missionEvent("wins",seekerAward))message+=" +"+seekerAward+" Seeker EXP.";
+    const beforeSeeker=hunterPoints();
+    if(missionEvent("wins",seekerAward)){
+      seekerEarned=Math.max(0,hunterPoints()-beforeSeeker);
+      message+=" +"+seekerEarned+" Seeker EXP.";
+    }else message+=" Seeker EXP could not be saved.";
     message+=awardMastery();
   }
   renderHunterIdentity(battleResult,"resultHunterIdentity",won?"victory":"defeat");
   const paid = won && !currentBattle.developerPractice && earnCoins(coins);
+  renderBattleResultOverview(currentBattle,won,coins,paid,seekerEarned);
   const summary=document.getElementById("battleRewardSummary");
   const xpSummary=document.getElementById("battleRewardXP");
   const coinSummary=document.getElementById("battleRewardCoins");
   const milestoneSummary=document.getElementById("battleRewardMilestone");
   if(summary&&xpSummary&&coinSummary&&milestoneSummary){
     summary.hidden=!won||currentBattle.developerPractice;
+    summary.open=false;
     xpSummary.replaceChildren();
     if(won&&!currentBattle.developerPractice){
       const rewardXP=currentBattle.rewardXP;

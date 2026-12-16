@@ -42,3 +42,26 @@ test("victory explanation states that selected teammates earn shared, level-adju
   assert.match(source,/Each knockout grants full EXP to the active Scanborn and "\+Math\.round\(squadBattleShareRate\(currentBattle\)\*100\)\+"% of their own level-adjusted EXP to every other selected teammate/);
   assert.match(source,/recordSquadBattleXP\(currentBattle,recipient,Boolean\(activeRival\?\.boss\)\)/);
 });
+
+test("result overview reports only saved rewards and labels no-award cases",()=>{
+  const elements=new Map();
+  const node=()=>({children:[],textContent:"",append(...children){this.children.push(...children);},replaceChildren(){this.children=[];}});
+  const c=vm.createContext({regions:[{name:"Ember Crater"}],document:{
+    getElementById(id){if(!elements.has(id))elements.set(id,node());return elements.get(id);},
+    createElement:node
+  }});
+  vm.runInContext(source.slice(source.indexOf("function battleResultContext("),source.indexOf("function renderBattleNextSteps(")),c);
+  const metrics=()=>Object.fromEntries(elements.get("battleResultOverview").children.map(item=>item.children.map(child=>child.textContent)));
+  const battle={standardNumber:10,rewardXP:{saved:true,entries:[{amount:50,levelBefore:5,levelAfter:6},{amount:20,levelBefore:3,levelAfter:3}]}};
+  c.renderBattleResultOverview(battle,true,20,true,10);
+  assert.equal(elements.get("battleResultContext").textContent,"Standard Arena · Battle 10/400");
+  assert.deepEqual(metrics(),{"Squad EXP":"+70","Honour Coins":"+20 HC","Seeker EXP":"+10","Levels gained":"1"});
+  c.renderBattleResultOverview({...battle,rewardXP:{saved:false,entries:[]}},true,20,false,null);
+  assert.deepEqual(metrics(),{"Squad EXP":"Not saved","Honour Coins":"Not saved","Seeker EXP":"Not saved","Levels gained":"—"});
+  c.renderBattleResultOverview(battle,false,20,false,null);
+  assert.equal(elements.get("battleResultOverview").children[0].textContent,"No victory rewards awarded");
+  c.renderBattleResultOverview({...battle,developerPractice:true},true,20,false,null);
+  assert.match(elements.get("battleResultOverview").children[0].textContent,/Practice only/);
+  assert.equal(c.battleResultContext({rivalLadder:true,replayStage:32}),"Rival Trainer · Replay 32/400");
+  assert.equal(c.battleResultContext({regionIndex:0}),"Ember Crater");
+});
