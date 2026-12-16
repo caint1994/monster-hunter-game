@@ -64,11 +64,14 @@ test("V4-only creator migrates existing users, preserves wardrobe choices and re
   const moduleSource=fs.readFileSync(path.join(__dirname,"../seeker-avatar.js"),"utf8");
   const section=(a,b)=>realSource.slice(realSource.indexOf(a),realSource.indexOf(b,realSource.indexOf(a)+1));
   class Elem{
-    constructor(tag){this.tag=tag;this.children=[];this.value="";this.textContent="";this.className="";this.attrs={};this.classList={toggle:(name,flag)=>{this.className=this.className.split(" ").filter(x=>x!==name).concat(flag?[name]:[]).join(" ")}};}
-    append(...els){this.children.push(...els);}
-    prepend(...els){this.children.unshift(...els);}
-    replaceChildren(...els){this.children=[...els];}
-    insertBefore(el,before){this.children.splice(this.children.indexOf(before),0,el);}
+    constructor(tag){this.tag=tag;this.children=[];this.value="";this.textContent="";this.className="";this.attrs={};this.events={};this.parentNode=null;this.classList={toggle:(name,flag)=>{this.className=this.className.split(" ").filter(x=>x!==name).concat(flag?[name]:[]).join(" ")}};if(tag==="dialog"){this.open=false;this.showModal=()=>{this.open=true};this.close=()=>{this.open=false;this.events.close?.()};}}
+    detach(el){if(el.parentNode){el.parentNode.children=el.parentNode.children.filter(x=>x!==el);el.parentNode=null;}}
+    append(...els){for(const el of els){this.detach(el);this.children.push(el);el.parentNode=this;}}
+    prepend(...els){for(const el of els)this.detach(el);this.children.unshift(...els);for(const el of els)el.parentNode=this;}
+    replaceChildren(...els){for(const child of this.children)child.parentNode=null;this.children=[];this.append(...els);}
+    insertBefore(el,before){this.detach(el);this.children.splice(this.children.indexOf(before),0,el);el.parentNode=this;}
+    addEventListener(k,fn){this.events[k]=fn;}
+    focus(){}
     setAttribute(k,v){this.attrs[k]=v;}
     querySelector(){return null;}
     get isConnected(){return false;}
@@ -103,6 +106,15 @@ test("V4-only creator migrates existing users, preserves wardrobe choices and re
   assert.equal(all(root).some(x=>x.tag==="svg"),false);
   assert.ok(all(root).some(x=>x.className.includes("seeker-raster-avatar")));
   const choose=(label,value)=>{const select=byText(detailed,label).children[0];select.value=value;select.onchange();};
+  const open=byText(root,"Full-screen editor");
+  const dialog=all(root).find(x=>x.tag==="dialog");
+  const preview=all(root).find(x=>x.className.includes("seeker-raster-avatar"));
+  assert.ok(open&&dialog&&preview);
+  open.onclick();
+  assert.equal(dialog.open,true);
+  assert.ok(all(dialog).includes(detailed));
+  assert.ok(all(dialog).includes(byText(root,"SAVE PROFILE")));
+  assert.equal(all(root).filter(x=>x.className.includes("seeker-raster-avatar")).length,1);
   const panels=all(detailed).filter(x=>x.attrs.role==="tabpanel");
   assert.equal(panels.length,3);
   assert.deepEqual(panels.map(x=>x.hidden),[false,true,true]);
@@ -113,11 +125,19 @@ test("V4-only creator migrates existing users, preserves wardrobe choices and re
   byText(detailed,"Accessories").onclick();
   assert.deepEqual(panels.map(x=>x.hidden),[true,true,false]);
   choose("Gloves","fingerless");
+  assert.ok(all(dialog).includes(preview),"Changes reuse the original canvas wrapper");
+  byText(dialog,"Back").onclick();
+  assert.equal(dialog.open,false);
+  assert.ok(!all(dialog).includes(detailed));
+  assert.equal(saves,0);
+  open.onclick();
+  assert.equal(dialog.open,true);
+  assert.ok(all(dialog).includes(preview));
   byText(detailed,"Appearance").onclick();
   assert.equal(byText(detailed,"Character base").children[0].value,"1");
   assert.equal(saves,0);
   byText(root,"SAVE PROFILE").onclick();
-  assert.equal(saves,1);assert.equal(sandbox.expansion.profile.avatarV4.enabled,true);
+  assert.equal(saves,1);assert.equal(dialog.open,false);assert.equal(sandbox.expansion.profile.avatarV4.enabled,true);
   const opts=JSON.parse(JSON.stringify(sandbox.expansion.profile.avatarV4.choices));
   assert.deepEqual([opts.sex,opts.hair,opts.jacket,opts.trousers,opts.boots,opts.gloves],[1,4,2,5,3,"fingerless"]);
   assert.equal(sandbox.expansion.profile.cosmetic,"Arena Hunter");

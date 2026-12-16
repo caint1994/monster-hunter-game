@@ -2480,3 +2480,99 @@ html {
 }
 
 .seeker-avatar-placeholder {font-size:12px;text-align:center;overflow-wrap:anywhere;color:#9aafc0;display:grid;place-items:center;min-height:45px;}
+
+/* Seeker V4 phone editor. The same controls and canvas move into a native modal. */
+.seeker-profile-card .seeker-profile-creator,
+.seeker-profile-card .seeker-save-area {width:100%;min-width:0;}
+.seeker-creator-header {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:4px 0 10px;}
+.seeker-creator-header h3 {margin:0;}
+.game .seeker-focus-open,.game .seeker-focus-back {width:auto;min-height:44px;margin:0;padding:8px 12px;font-size:14px;background:#18354a;border:1px solid #54778e;}
+.seeker-profile-card input[aria-label="Seeker name"],.seeker-profile-card select[aria-label="Favourite Scanborn"],
+.seeker-focus-name input {width:100%;min-height:44px;font-size:16px;}
+.seeker-save-area {display:grid;gap:4px;}
+.seeker-save-area p {margin:0;font-size:14px;color:#fde68a;}
+.seeker-save-area p:empty {display:none;}
+.game .seeker-save-area button {width:100%;min-height:48px;font-size:14px;margin:0;}
+.seeker-layered-controls label select {margin:0;}
+.game .seeker-layered-actions button {margin:0;font-size:13px;}
+@media (max-width:550px) {
+  .game #profileSection {padding:10px;}
+  .seeker-profile-card {padding:10px;}
+  .seeker-creator-header {gap:6px;}
+  .game .seeker-focus-open {flex:1;min-width:134px;}
+  .seeker-layered-active .seeker-avatar-stage {position:relative;top:auto;z-index:auto;padding:5px;}
+  .seeker-layered-active .seeker-avatar-stage .seeker-raster-avatar {width:min(100%,130px);}
+  .seeker-appearance-controls {gap:8px;}
+}
+/* Use the dynamic viewport, not the screen height: Safari's address bar can change
+   the usable height mid-edit. The panel scrolls independently of the preview. */
+.seeker-focus-dialog {
+  position:fixed;inset:0;margin:0;width:100%;height:100%;height:100dvh;
+  max-width:none;max-height:none;min-width:0;min-height:0;
+  border:0;background:#0c1726;color:#e2e8f0;overflow:hidden;
+  padding:max(8px, env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px))
+    max(8px, env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
+}
+.seeker-focus-dialog:not([open]) {display:none;}
+.seeker-focus-dialog[open] {
+  display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:8px;
+  grid-template-columns:minmax(0,1fr);overscroll-behavior:contain;
+}
+.seeker-focus-dialog::backdrop {background:#070d19;}
+html:has(.seeker-focus-dialog[open]) {overflow:hidden;overscroll-behavior:none;}
+.seeker-focus-header {display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;}
+.game .seeker-focus-header h2 {margin:0;font-size:clamp(18px,5vw,24px);letter-spacing:0;}
+.seeker-focus-name[hidden] {display:none!important;}
+.seeker-focus-name input {margin:0;}
+.seeker-focus-body {min-height:0;min-width:0;overflow:hidden;}
+.seeker-focus-dialog .seeker-creator {
+  display:grid;grid-template-columns:minmax(0,1fr);
+  grid-template-rows:minmax(100px, min(38vh, 340px)) minmax(0,1fr);
+  grid-template-rows:minmax(100px, min(38dvh, 340px)) minmax(0,1fr);
+  height:100%;gap:8px;min-width:0;
+}
+.seeker-focus-dialog .seeker-avatar-stage {
+  position:relative;top:auto;z-index:auto;display:grid;place-items:center;
+  height:100%;min-width:0;min-height:0;align-self:stretch;padding:4px;overflow:hidden;
+}
+.seeker-focus-dialog .seeker-avatar-stage .seeker-raster-avatar {
+  height:100%;width:auto;max-height:100%;max-width:100%;aspect-ratio:380/900;min-width:0;min-height:0;
+}
+.seeker-focus-dialog .seeker-raster-avatar canvas {
+  display:block;width:auto;height:100%;max-width:100%;max-height:100%;object-fit:contain;
+}
+.seeker-focus-dialog .seeker-layered-controls {
+  min-width:0;min-height:0;grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto minmax(0,1fr) auto;align-content:stretch;gap:8px;
+}
+.seeker-focus-dialog .seeker-editor-panel {
+  min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden;
+  overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+  grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:2px 3px 6px;
+}
+.seeker-focus-dialog .seeker-editor-panel label {font-size:13px;line-height:1.25;}
+.seeker-focus-dialog .seeker-editor-panel select {min-height:44px;font-size:16px;margin:0;padding-inline:8px;}
+.seeker-focus-dialog .seeker-editor-tabs {padding:3px;}
+.game .seeker-focus-dialog .seeker-editor-tabs button {font-size:13px;margin:0;min-height:44px;}
+.seeker-focus-dialog .seeker-layered-actions button {min-height:44px;}
+.seeker-focus-footer {min-width:0;border-top:1px solid #39586e;padding-top:7px;}
+/* Short phones and a visible keyboard: reserve more space for scrollable controls. */
+@media (max-height:670px) and (orientation:portrait) {
+  .seeker-focus-dialog .seeker-creator {
+    grid-template-rows:minmax(100px, min(30vh, 225px)) minmax(0,1fr);
+    grid-template-rows:minmax(100px, min(30dvh, 225px)) minmax(0,1fr);
+  }
+}
+/* A landscape phone or wide screen has room for the character beside its controls. */
+@media (orientation:landscape), (min-width:720px) {
+  .seeker-focus-dialog .seeker-creator {
+    grid-template-columns:minmax(110px, 38%) minmax(0,1fr);
+    grid-template-rows:minmax(0,1fr);
+  }
+  .seeker-focus-dialog .seeker-editor-panel {grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+/* Explicit tracks keep the body flexible when the optional name field is hidden. */
+.seeker-focus-header {grid-row:1;}
+.seeker-focus-name {grid-row:2;}
+.seeker-focus-body {grid-row:3;}
+.seeker-focus-footer {grid-row:4;}
