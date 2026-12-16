@@ -14,6 +14,7 @@ const combat=[
   part("const families = [","if (testMode)"),
   "globalThis.roster=families.flatMap(f=>f.forms.map(m=>m.name));",
   part("function gainSignal(","\n}"),"}",
+  part("function moveVisual(","function battleEffect("),
   part("function endPlayerTurn(","function renderBattleItems("),
   part("function applyPlayerAttack(","const roleMoveButton="),
   part("function stageFactor(","function effectLabel("),
@@ -23,7 +24,12 @@ function fixture(roll=.5,fast=false,enemySignal=0,playerSignal=60){
   const b={player:{name:"A",speed:2},enemy:{name:"B",speed:fast?3:1},
     turn:1,overload:{charge:0,used:null},playerSignal,enemySignal,playerHP:100,enemyHP:100,playerMaxHP:100,enemyMaxHP:100};
   const noop=()=>{};
-  const ctx={gearFor:()=>0,currentBattle:b,battleLog:{},battleFinished:false,pacedBattle:null,
+  // Exercise the production animation bridge without depending on real DOM or artwork.
+  // Only the renderer is doubled; combat, status effects and move selection remain real.
+  const visuals=[];
+  const playerBattleMonster={dataset:{element:"Pyro"}},enemyBattleMonster={dataset:{element:"Aqua"}};
+  const ctx={visuals,playerBattleMonster,enemyBattleMonster,
+    window:{scanbornMoves:{play:(target,origin,title,element)=>{visuals.push({target,origin,title,element});return true;}}},gearFor:()=>0,currentBattle:b,battleLog:{},battleFinished:false,pacedBattle:null,
     playerIsDefending:false,shieldCapsuleActive:false,battleActionDelay:0,
     MAX_SIGNAL:100,ELEMENTAL_COST:35,BREAKER_COST:55,moveConditions:{},
     Math:Object.assign(Object.create(Math),{random:()=>roll}),
@@ -92,6 +98,37 @@ test("Overload charges on hits, caps and cannot be reused after switching",()=>{
   assert.equal(b.overload.used,"heal");
   assert.equal(b.overload.charge,0);
   assert.equal(b.turn,1);
+});
+test("Overload feedback reaches the correct creature once and never consumes an extra turn",()=>{
+  for(const [key,title,target] of [
+    ["amplify","amplify","playerBattleMonster"],["firewall","firewall","playerBattleMonster"],
+    ["heal","Reconstruct","playerBattleMonster"],["reboot","reboot","playerBattleMonster"],
+    ["disrupt","disrupt","enemyBattleMonster"]
+  ]){
+    const c=fixture(),b=c.currentBattle;
+    b.playerHP=75;b.stages=new Map([[b.player,{speed:-1}]]);
+    c.monsterPassive=()=>({id:"hunt"});
+    c.chargeOverload(b,100);c.spendOverload(b,key);
+    c.spendOverload(b,key);c.chargeOverload(b,100);
+    assert.equal(b.turn,1,key);assert.equal(b.overload.used,key);
+    assert.equal(b.overload.charge,0,key);assert.equal(c.visuals.length,1,key);
+    assert.deepEqual(c.visuals[0],{target:c[target],origin:c.playerBattleMonster,title,element:"Pyro"});
+    assert.match(c.battleLog.textContent,/Choose your action/);
+  }
+});
+test("optional animations and fast combat never prevent Overload effects or pending attacks",()=>{
+  for(const mode of ["normal","no renderer","fast"]){
+    const c=fixture(),b=c.currentBattle;
+    if(mode==="no renderer")delete c.window.scanbornMoves;
+    if(mode==="fast")b.easySpeed=2;
+    c.chargeOverload(b,100);c.spendOverload(b,"amplify");
+    assert.equal(b.overload.amplify,true);
+    assert.equal(c.visuals.length,mode==="normal"?1:0);
+    assert.equal(b.turn,1);
+    c.useCoreMove("physical");
+    assert.equal(b.enemyHP,85);assert.equal(b.turn,2);
+    assert.ok(!b.overload.amplify);
+  }
 });
 test("all 52 species have distinct Surges that consume one turn",()=>{
   const names=new Set();
