@@ -2661,3 +2661,21 @@ html:has(.seeker-focus-dialog[open]) {overflow:hidden;overscroll-behavior:none;}
   .game .bottom-navigation button{padding-inline:1px;overflow-wrap:anywhere}
   .game .battle-mode-grid{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Mobile-friendly inventory and long-term goal controls. */
+.inventory-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0 16px;align-items:end}
+.inventory-tools[hidden]{display:none}
+.inventory-tools>label{display:grid;gap:5px;min-width:0;font-size:.86rem;font-weight:600}
+.inventory-tools>label>input:not([type=checkbox]),.inventory-tools>label>select{width:100%;min-width:0;box-sizing:border-box;min-height:44px;font-size:16px}
+.inventory-tools .inventory-tool-check{display:flex;align-items:center;gap:8px;min-height:44px}
+.inventory-tools .inventory-tool-check input{width:20px;height:20px}
+.inventory-tools>button{min-height:44px;font-size:.85rem}
+.inventory-tools>p{grid-column:1/-1;font-size:.8rem;margin:0}
+.home-objective-list{display:grid;gap:10px;margin-top:12px}
+.home-objective-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;border:1px solid rgba(148,163,184,.3);border-radius:12px;padding:12px}
+.home-objective-row>span{text-align:right;font-size:.82rem}
+.home-objective-row>progress,.home-objective-row>small,.home-objective-row>button{grid-column:1/-1}
+.home-objective-row>progress{width:100%;height:8px}
+.home-objective-row>button{min-height:44px;font-size:.85rem}
+#homeObjectiveSummary{font-size:.82rem;font-weight:400;display:inline-block}
+@media(max-width:350px){.inventory-tools{grid-template-columns:1fr}.home-objective-row>strong{font-size:.9rem}}

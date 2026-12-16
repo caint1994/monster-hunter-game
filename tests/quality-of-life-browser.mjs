@@ -308,3 +308,123 @@ test("unlocked Championship retains its three-member requirement and explains mi
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
+
+test("inventory filters, sorting and category preference survive navigation and reload without changing balances",async()=>{
+ const {context,page,errors}=await fixture({width:320});
+ try{
+  const before=await saved(page);
+  await page.evaluate(()=>window.showSection("inventorySection"));
+  const search=page.locator("#inventorySearch"),only=page.locator("#inventoryOnly"),sort=page.locator("#inventorySort");
+  await only.check();assert.equal(await page.locator("#inventoryList .inventory-card").count(),2);
+  await sort.selectOption("quantity");
+  await search.fill("charged");assert.equal(await page.locator("#inventoryList .inventory-card").count(),1);
+  assert.match(await page.locator("#inventoryList").textContent(),/CHARGED ESSENCE/);
+  assert.match(await page.locator("#inventoryFilterStatus").textContent(),/1 of 17/);
+  await search.fill("made-up");assert.match(await page.locator("#inventoryList").textContent(),/No supplies match/);
+  await search.fill("charged");
+  await page.locator("#inventoryTabs button").filter({hasText:"Equipment"}).click();
+  assert.equal(await search.inputValue(),"");await only.check();
+  await search.fill("fang");
+  await page.reload({waitUntil:"domcontentloaded"});await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
+  await page.evaluate(()=>window.showSection("inventorySection"));
+  assert.equal(await page.locator("#inventoryTabs button[aria-pressed=true]").textContent(),"⚔️ Equipment (0)");
+  assert.equal(await search.inputValue(),"fang");assert.equal(await only.isChecked(),true);
+  await page.locator("#inventoryTabs button").filter({hasText:"Supplies"}).click();
+  assert.equal(await search.inputValue(),"charged");assert.equal(await sort.inputValue(),"quantity");
+  assert.equal(await only.isChecked(),true);
+  await page.locator("#inventoryClearFilters").click();assert.equal(await search.inputValue(),"");assert.equal(await only.isChecked(),false);
+  assert.equal(await page.locator("#inventoryList .inventory-card").count(),17);
+  assert.deepEqual(await saved(page),before);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),true);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test("successful EXP use remembers recipient; reopening previews without spending; maxed recipients are excluded",async()=>{
+ const {context,page,errors}=await fixture();
+ try{
+  const inventory=()=>page.evaluate(()=>window.showSection("inventorySection"));
+  await inventory();
+  const use=name=>page.locator("#inventoryList .inventory-card").filter({hasText:name}).getByRole("button",{name:"USE ON SCANBORN"});
+  const chooser=page.locator("#trainingTarget");
+  await use("CHARGED ESSENCE").click();
+  const target=chooser.locator("select");
+  const code=await target.locator("option").filter({hasText:"Fixture-1"}).getAttribute("value");
+  await target.selectOption(code);await chooser.getByRole("button",{name:"Use selected items"}).click();
+  const after=await saved(page);
+  assert.equal(JSON.parse(after.inventory).xp_charged,19);
+  await use("LESSER ESSENCE").click();assert.equal(await target.inputValue(),code);
+  assert.equal(await chooser.locator("input[type=number]").inputValue(),"1");
+  await page.evaluate(()=>window.showSection("homeSection"));await inventory();
+  assert.equal(await chooser.isVisible(),false);
+  await page.reload({waitUntil:"domcontentloaded"});await page.locator("#homeHunterIdentity").waitFor({state:"visible"});await inventory();
+  await use("LESSER ESSENCE").click();assert.equal(await target.inputValue(),code);
+  assert.deepEqual(await saved(page),after);
+  await page.evaluate(code=>{const monsters=JSON.parse(localStorage.getItem("monsterCollection"));monsters.find(m=>m.barcode===code).level=100;localStorage.setItem("monsterCollection",JSON.stringify(monsters));},code);
+  await page.reload({waitUntil:"domcontentloaded"});await page.locator("#homeHunterIdentity").waitFor({state:"visible"});await inventory();
+  const before=await saved(page);await use("LESSER ESSENCE").click();
+  assert.notEqual(await target.inputValue(),code);assert.deepEqual(await saved(page),before);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test("home long-term objectives show actual discovery, species, ladders, rank and guardian goals with direct navigation",async()=>{
+ const {context,page,errors}=await fixture({width:320});
+ try{
+  const before=await saved(page);
+  const dashboard=page.locator("#homeLongTermObjectives");
+  await dashboard.locator("summary").click();
+  const rows=dashboard.locator(".home-objective-row");
+  assert.equal(await rows.count(),6);
+  assert.match(await rows.filter({hasText:"Lifetime discoveries"}).textContent(),/3 \/ 25/);
+  assert.match(await rows.filter({hasText:"BornDex completion"}).textContent(),/\d+ \/ 52/);
+  assert.match(await rows.filter({hasText:"Mythical guardians"}).textContent(),/0 \/ 4/);
+  for(const bar of await rows.locator("progress").all())assert.ok(await bar.evaluate(el=>el.max>0&&el.value<=el.max));
+  await rows.filter({hasText:"Mythical guardians"}).getByRole("button").click();
+  assert.match(await page.locator("#inventoryTabs button[aria-pressed=true]").textContent(),/Mythical Awakening/);
+  await page.evaluate(()=>window.showSection("homeSection"));
+  await rows.filter({hasText:"BornDex completion"}).getByRole("button").click();assert.equal(await page.locator("#bestiarySection").isVisible(),true);
+  assert.deepEqual(await saved(page),before);assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test("equipment search, unequipped visibility and XP source selection preserve actual ownership and balances",async()=>{
+ const {context,page,errors}=await fixture();
+ try{
+  await page.evaluate(()=>{
+    const monsters=JSON.parse(localStorage.getItem("monsterCollection"));
+    const data=JSON.parse(localStorage.getItem("monsterDiscoveryExpansion"));
+    data.claims={g1:{kind:"equipment",gear:"fang",tier:4},g2:{kind:"equipment",gear:"armour",tier:0}};
+    data.equipped={[monsters[0].barcode]:"g1"};
+    localStorage.setItem("monsterDiscoveryExpansion",JSON.stringify(data));
+    monsters.push({...monsters[1],barcode:"TEST-EXTRACTED-CRYSTAL",donated:true,capsuleXP:100,extractedEssence:"xp_charged"});
+    localStorage.setItem("monsterCollection",JSON.stringify(monsters));
+  });
+  await page.reload({waitUntil:"domcontentloaded"});await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
+  const before=await saved(page),gearBefore=await page.evaluate(()=>localStorage.getItem("monsterDiscoveryExpansion"));
+  await page.evaluate(()=>window.showSection("inventorySection"));
+  await page.locator("#inventoryTabs button").filter({hasText:"Equipment"}).click();
+  const cards=page.locator("#expansionInventory .inventory-card");
+  assert.equal(await cards.count(),2);
+  assert.match(await cards.first().textContent(),/Legendary Power Fang/);
+  await page.locator("#inventorySort").selectOption("low");assert.match(await cards.first().textContent(),/Common Guardian Armour/);
+  await page.locator("#inventorySearch").fill("fixture-0");assert.equal(await cards.count(),1);
+  assert.match(await cards.first().textContent(),/Legendary Power Fang/);
+  await page.locator("#inventoryOnly").check();assert.equal(await cards.count(),0);
+  await page.locator("#inventorySearch").fill("");assert.equal(await cards.count(),1);
+  assert.match(await cards.first().textContent(),/Common Guardian Armour/);
+  await page.locator("#inventoryTabs button").filter({hasText:"Supplies"}).click();
+  const charged=page.locator("#inventoryList .inventory-card").filter({hasText:"CHARGED ESSENCE"});
+  assert.match(await charged.textContent(),/OWNED: 21/);
+  await charged.getByRole("button",{name:"USE ON SCANBORN"}).click();
+  const picker=page.locator("#trainingTarget");
+  await picker.getByRole("button",{name:"Use inventory items (20)"}).click();
+  await picker.getByRole("button",{name:"Close item picker"}).click();
+  await charged.getByRole("button",{name:"USE ON SCANBORN"}).click();
+  await picker.getByRole("button",{name:"Use extracted crystals (1)"}).click();
+  assert.match(await picker.textContent(),/100 XP \(1 owned\)/);
+  assert.deepEqual(await saved(page),before);
+  assert.equal(await page.evaluate(()=>localStorage.getItem("monsterDiscoveryExpansion")),gearBefore);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
