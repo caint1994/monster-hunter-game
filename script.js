@@ -321,6 +321,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const noticeLink = document.getElementById("giftNoticeLink");
       if (link) link.textContent = count ? "Gifts (" + count + ")" : "Gifts";
       if (notice) notice.hidden = count === 0;
+      globalThis.window?.ScanbornInterfaceFX?.gift(count);
       if (noticeLink) noticeLink.textContent = count === 1
         ? "A gift is waiting! Open your gift inbox."
         : count + " gifts are waiting! Open your gift inbox.";
@@ -895,6 +896,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     if(globalThis.window?.ScanbornWorldFX)globalThis.window.ScanbornWorldFX.section(section,previousSection,sectionId,Boolean(scannerStarting||firstHuntCamera));
     else if(section&&!reducedMotionRequested()&&typeof section.animate==="function"){section.getAnimations?.().forEach(a=>a.cancel());section.animate([{opacity:.65,transform:"translateY(5px)"},{opacity:1,transform:"translateY(0)"}],{duration:180,easing:"ease-out"});}
+    globalThis.window?.ScanbornInterfaceFX?.section();
   };
   const startButton = document.getElementById("startButton");
   const stopButton = document.getElementById("stopButton");
@@ -1985,6 +1987,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const label=document.createElement("strong");label.textContent="Mastery: "+rank.name;box.append(label);
     if(full){const info=document.createElement("p");info.textContent=wins+" battle victories"+(next?" • Next: "+next.name+" at "+next.wins:" • Maximum rank");box.append(info);}
     if(next){const bar=document.createElement("progress");bar.max=next.wins-rank.wins;bar.value=wins-rank.wins;bar.setAttribute("aria-label","Mastery progress to "+next.name);box.append(bar);}
+    globalThis.window?.ScanbornInterfaceFX?.masteryCard(box,m);
     return box;
   }
   function awardMastery(){
@@ -1997,6 +2000,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       updates.forEach(({m,before})=>{if(before===undefined)delete m.masteryWins;else m.masteryWins=before;});
       return " Mastery could not be saved.";
     }
+    globalThis.window?.ScanbornInterfaceFX?.masterySaved(updates.map(({m})=>m));
     if(globalThis.window?.ScanbornProgressionFX)updates.forEach(({m,before})=>progressionMonster({...m,masteryWins:before},m));
     const promotions=updates.filter(({m,rank})=>masteryRank(m).name!==rank).map(({m})=>m.name+" reached "+masteryRank(m).name);
     return " +1 Mastery victory for "+updates.length+" participating Scanborn"+"."+(promotions.length?" "+promotions.join(" • ")+"!":"");
@@ -3114,6 +3118,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const text = document.createElement("p");
     text.textContent = label ? "🧬 Gene Signature • " + label : "";
     text.hidden = !label;
+    globalThis.window?.ScanbornInterfaceFX?.gene(text,geneticTrait(monster));
     return text;
   }
   function inheritedTrait(a,b,id){
@@ -3987,6 +3992,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         Object.keys(equipped).forEach(k=>{if(equipped[k]===code)delete equipped[k];});
         if(target)equipped[target.barcode]=code;
         if(!saveExpansion({...expansion,equipped})){preview.textContent="Could not save equipment. No assignment was changed.";return;}
+        globalThis.window?.ScanbornInterfaceFX?.equipmentSaved(code,target?(original?"transfer":"equip"):"remove");
         renderExpansionInventory();
         inventoryStatus.textContent=target?title.textContent+" assigned to "+nameOf(target.barcode)+".":title.textContent+" unequipped.";
       };
@@ -4000,6 +4006,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       upgradePreview.textContent=r.tier>=4?"Maximum equipment rarity reached.":gearBonus(r.gear,r.tier)+gearBonusUnit(r.gear)+" → "+gearBonus(r.gear,r.tier+1)+gearBonusUnit(r.gear)+
         " · "+cost+" Rare Crystals · "+(locked?"Locked while the holder is busy.":!inventoryWritable||!expansionWritable?"Storage unavailable.":inventory.crystal<cost?"Need "+(cost-inventory.crystal)+" more.":(inventory.crystal-cost)+" remaining after upgrade.");
       card.append(title,detail,held,select,preview,actions,upgradePreview,upgrade);root.append(card);
+      globalThis.window?.ScanbornInterfaceFX?.equipmentCard(card,code);
     });
     }
   }
@@ -4100,6 +4107,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     renderExpansionInventory();
     inventoryList.replaceChildren();
     const capsules = availableXPCapsules();
+    globalThis.window?.ScanbornInterfaceFX?.inventorySnapshot(Object.fromEntries([...itemIDs.map(id=>[id,ownedSupplyCount(id)]),["legacy_capsule",legacyCapsules().length]]));
     const total = itemIDs.reduce((sum, id) => sum + inventory[id], 0) + capsules.length;
     inventoryStatus.textContent = total + " SUPPLIES • " + Object.values(expansion.claims).filter(r=>r.kind==="equipment").length + " EQUIPMENT";
     if(inventoryCategory!=="supplies")return;
@@ -4113,7 +4121,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(view.sort==="name")visible.sort((a,b)=>a.name.localeCompare(b.name));
     setInventoryFilterStatus(visible.length,entries.length,"supply types");
     visible.forEach(({id,count:ownedCount}) => {
-      if(id==="legacy_capsule"){inventoryList.appendChild(createXPCapsuleCard(ownedCount));return;}
+      if(id==="legacy_capsule"){const card=createXPCapsuleCard(ownedCount);inventoryList.appendChild(card);globalThis.window?.ScanbornInterfaceFX?.inventoryCard(card,id);return;}
       const item = itemCatalog[id];
       const card = document.createElement("div");
       card.className = "inventory-card";
@@ -4134,6 +4142,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         use.disabled = (inventory[id]+(item.xp?extractedTierCount(id):0)) === 0 || activeMonsters().every(m => m.level >= 100 || monsterBusy(m)) ||
           !inventoryWritable || !collectionWritable;
         use.addEventListener("click", () => {
+          globalThis.window?.ScanbornInterfaceFX?.inventorySelection(card);
           const chooser = document.getElementById("trainingTarget");
           chooser.hidden = false;
           if(item.xp&&extractedTierCount(id)&&inventory[id]>0){
@@ -4151,6 +4160,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         card.appendChild(use);
       }
       inventoryList.appendChild(card);
+      globalThis.window?.ScanbornInterfaceFX?.inventoryCard(card,id);
     });
     if(!inventoryList.children.length){
       inventoryList.append(emptyGameState("No supplies match these filters. Reset filters to see available supply types.","Reset supply filters",()=>{updateInventoryFilters(true);document.getElementById("inventorySearch").focus?.({preventScroll:true});}));
@@ -4490,6 +4500,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
       controls.hidden=!controls.children.length;
     }
+    globalThis.window?.ScanbornInterfaceFX?.scanner(kind);
   }
   function scanInventoryAction(category="supplies"){
     return {label:"Open Inventory",go:()=>{
@@ -4824,6 +4835,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const mastery=document.createElement("p");mastery.textContent="Mastery: "+masteryRank(monster).name+(nextMastery?" · "+(nextMastery.wins-masteryWins(monster))+" victories to "+nextMastery.name:" · Maximum rank");
     const ability=document.createElement("p");ability.textContent=monster.level>=50?"Special ability unlocked":"Special ability unlocks at Level 50 · "+(50-monster.level)+" levels remaining";
     progressBox.append(mastery,ability);panel.append(progressBox);
+    globalThis.window?.ScanbornInterfaceFX?.masteryCard(progressBox,monster);
     const busy=monsterBusy(monster);
     if(monster.level<100&&!busy){
       const plan=planNextLevelEssence(monster,availableEssenceChoices(monster));
@@ -4885,6 +4897,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         if(!confirm("Use 1 "+itemCatalog[id].name+" on "+(monster.nickname||monster.name)+"? "+statPreview.textContent))return;
         if(applyStatUpgrade(monster,key,id)){
           renderCollection();renderTrainingCentre();
+          globalThis.window?.ScanbornInterfaceFX?.trainingSaved(monster,key);
           const success=document.createElement("p");success.setAttribute("role","status");success.textContent=name+" training saved. "+inventory[id]+" matching crystals remain.";panel.prepend(success);
         }else notice.textContent="Training could not be saved. Check available points and Save & Recovery.";
       });
@@ -6710,6 +6723,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
       root.append(row);
     });
+    globalThis.window?.ScanbornInterfaceFX?.squad(root,selectedSquad);
   }
   function changeSquadOrder(mode,index=0,direction=0){
     if(currentSection!=="battleSection"||battleSetupStep!=="squad"||battleSetup.style.display==="none"||selectedSquad.length<2)return;
@@ -7148,6 +7162,7 @@ function selectBattleMode(mode) {
         let badge=target.querySelector(".reward-notification-badge");
         if(!count && count!==""){
           if(badge)badge.remove();
+          globalThis.window?.ScanbornInterfaceFX?.notification(target,null,null);
           target.classList.remove("has-reward-notification");
           target.removeAttribute?.("data-reward-ready");
           target.removeAttribute?.("aria-description");
@@ -7160,6 +7175,7 @@ function selectBattleMode(mode) {
         target.classList.add("has-reward-notification");
         target.setAttribute("data-reward-ready",count===""?"Gift waiting":String(count)+" reward alerts");
         target.setAttribute("aria-description",count===""?"Gift waiting":String(count)+" reward alert"+(count===1?"":"s"));
+        globalThis.window?.ScanbornInterfaceFX?.notification(target,badge,label);
       }
     }
   }
@@ -7791,6 +7807,7 @@ function selectBattleMode(mode) {
         [...seen].every(name => bestiarySeen.has(name))) return;
     try {
       gameStorage.setItem(bestiaryKey, JSON.stringify([...seen]));
+      globalThis.window?.ScanbornInterfaceFX?.registeredSpecies([...seen].filter(name=>!bestiarySeen.has(name)));
       bestiarySeen = seen;
     } catch (error) {
       console.warn("Species guide progress could not be saved:", error);
@@ -7857,6 +7874,7 @@ function selectBattleMode(mode) {
         card.append(stageText, formName, description);
         if(revealed){const entry=journalEntry(family,stage);if(entry){const journal=document.createElement("details");journal.style.width="100%";const summary=document.createElement("summary");summary.textContent="Journal";const habitat=document.createElement("p");habitat.textContent="Habitat: "+entry.habitat;const story=document.createElement("p");story.textContent=entry.story;journal.append(summary,habitat,story);card.append(journal);}}
         grid.appendChild(card);
+        globalThis.window?.ScanbornInterfaceFX?.bestiary(card,form.name,revealed);
       });
 
       panel.append(heading, identity, grid);
@@ -8328,6 +8346,7 @@ function selectBattleMode(mode) {
     if(globalThis.window?.ScanbornProgressionFX)progressionMonster(before,monster,extra);
     rememberBestiaryProgress();
     renderCollection();
+    if(extra.crystal)globalThis.window?.ScanbornInterfaceFX?.xpSaved(document.getElementById("inventoryStatus"));
   }
 
   function addXP(monster, amount, receipt=null) {
@@ -8810,6 +8829,7 @@ function selectBattleMode(mode) {
       if(energyDisplay.textContent!==label)energyDisplay.textContent=label;
       const progress=document.getElementById("scannerEnergyProgress");
       if(progress){progress.hidden=state.developer===true;progress.max=Math.max(1,state.capacity||1);progress.value=state.energy;}
+      globalThis.window?.ScanbornInterfaceFX?.energy(state);
     }
     const reset=document.getElementById("scannerResetCountdown");
     if(reset&&!reset.hidden&&scannerResetAt){
@@ -9213,6 +9233,8 @@ function selectBattleMode(mode) {
     document.getElementById("scannerRewardActions")?.querySelectorAll("button").forEach(button=>button.disabled=scannerBusy||!!scanner);
     document.getElementById("scannerActivity").dataset.state=scannerBusy?"busy":scanner?"active":"idle";
     document.getElementById("scannerActivity").textContent=scannerBusy?(scannerStarting?"STARTING CAMERA":"PROCESSING BARCODE"):scanner?"SCANNING":"RIFT SCANNER STANDBY";
+    globalThis.window?.ScanbornInterfaceFX?.activity(document.getElementById("scannerActivity"),scannerBusy?"busy":scanner?"active":"idle");
+    globalThis.window?.ScanbornInterfaceFX?.section();
     photoInput.disabled=scannerBusy;
     photoButton.disabled=scannerBusy;
     cameraPhotoInput.disabled = scannerBusy;
@@ -9610,6 +9632,7 @@ function renderBattleRosterRows(root,members,activeIndex,rival=false){
     const label=(rival&&entry.boss?"👑 "+entry.bossTitle+" • ":"")+entry.monster.name+" • "+entry.hp+"/"+entry.maxHP+" HP";
     if(line.className!==className)line.className=className;
     if(line.children[1].textContent!==label)line.children[1].textContent=label;
+    globalThis.window?.ScanbornInterfaceFX?.heal(line.children[1],entry.monster,currentBattle,entry.hp,entry.maxHP,index===activeIndex?null:line);
   });
 }
 
@@ -10046,6 +10069,8 @@ function updateBattleHealth() {
   globalThis.window?.scanbornReactions?.health(enemyHealthBar,currentBattle.enemy,enemyHP/enemyMax*100);
   playerHealthBar.style.width = Math.min(100, playerHP / playerMax * 100) + "%";
   enemyHealthBar.style.width = Math.min(100, enemyHP / enemyMax * 100) + "%";
+  globalThis.window?.ScanbornInterfaceFX?.heal(playerHealthBar,currentBattle.player,currentBattle,playerHP,playerMax,playerBattleMonster);
+  globalThis.window?.ScanbornInterfaceFX?.heal(enemyHealthBar,currentBattle.enemy,currentBattle,enemyHP,enemyMax,enemyBattleMonster);
 
   renderBattleConditionGuide(currentBattle);
   if(!battleFinished) globalThis.window?.ScanbornBattleFX?.sync(currentBattle,["player","enemy"].map(side=>({identity:currentBattle[side],kind:combatCondition(currentBattle[side])?.kind,alive:currentBattle[side+"HP"]>0})));
@@ -12781,6 +12806,7 @@ if(testMode){
     statusText.textContent="No unused matching test barcode found.";
   };
 }
+globalThis.window?.ScanbornInterfaceFX?.inventorySnapshot(Object.fromEntries([...itemIDs.map(id=>[id,ownedSupplyCount(id)]),["legacy_capsule",legacyCapsules().length]]));
 initializeSeekerProgress();
 loadPremiumSelections();
 renderCollection();
@@ -12794,6 +12820,7 @@ if (pendingClubCode) {
   invite.value = pendingClubCode;
   const joinForm = document.getElementById("hunterClubJoinForm");
   document.getElementById("hunterClubCreateForm").before(joinForm);
+  globalThis.window?.ScanbornInterfaceFX?.invitation(joinForm);
   document.getElementById("continueClubInvite").onclick = openGameStart;
 }
 async function refreshSecureWild(){

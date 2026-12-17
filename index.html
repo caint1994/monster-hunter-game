@@ -107,6 +107,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <link rel="stylesheet" href="progression-effects.css?v=1">
 <link rel="stylesheet" href="battle-transitions.css?v=1">
 <link rel="stylesheet" href="world-effects.css?v=1">
+<link rel="stylesheet" href="interface-effects.css?v=1">
 </head>
 <body>
   <main class="game">
@@ -1040,7 +1041,8 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="progression-effects.js?v=1"></script>
 <script src="battle-transitions.js?v=1"></script>
 <script src="world-effects.js?v=1"></script>
-<script src="script.js?v=20261217-worldfx1"></script>
+<script src="interface-effects.js?v=1"></script>
+<script src="script.js?v=20261217-interfacefx1"></script>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
 <p>Two free Arena modes, each with its own ranking. Keep this lobby open while searching or battling.</p>
@@ -1158,6 +1160,7 @@ function renderArenaMatch(match){
   arenaSpeciesName(match.enemyName||match.enemy||'Opponent')+(arenaMode==='unlimited'&&match.enemyLevel?' · Lv. '+match.enemyLevel:'')+(match.opponent?' · '+match.opponent:'');
  renderArenaHP('arenaOwnHP',match.hp,match.maxHp);
  renderArenaHP('arenaEnemyHP',match.enemyHp,match.enemyMaxHp);
+ if(match.id){window.ScanbornInterfaceFX?.heal(el('arenaOwnHP'),match.name||match.family||'own',match.id,Number(match.hp),Number(match.maxHp),el('arenaOwnHP').parentElement);window.ScanbornInterfaceFX?.heal(el('arenaEnemyHP'),match.enemyName||match.enemy||'enemy',match.id,Number(match.enemyHp),Number(match.enemyMaxHp),el('arenaEnemyHP').parentElement);}
  el('arenaEnemyHP').hidden=match.phase==='waiting';
  el('arenaEnemyHPText').hidden=match.phase==='waiting';
  el('arenaBattleNote').textContent=match.note||'';
@@ -1184,6 +1187,7 @@ function renderArenaResponse(data){
   const li=document.createElement('li');li.textContent=leader.name+' — '+leader.rating;list.append(li);
  }
  if(!list.children.length){const li=document.createElement('li');li.textContent='No ranked results yet.';list.append(li);}
+ window.ScanbornInterfaceFX?.rank(responseMode,Number(data.rank),Number(data.rating),list,data.leaders);
 }
 function updateArenaClock(){
  const m=currentArenaMatch;
@@ -1244,9 +1248,9 @@ async function run(action,move,resume=false){
   if(!result.data)throw Error('Arena unavailable. Please try again.');
   arenaInterrupted=false;
   if(requestedAction==='move' && currentArenaMatch)pendingArenaFX={id:currentArenaMatch.id,move};
+  if(requestedAction==='leaderboard')el('arenaLeaderboardPanel').hidden=false;
   renderArenaResponse(result.data);
   const match=currentArenaMatch;
-  if(requestedAction==='leaderboard')el('arenaLeaderboardPanel').hidden=false;
   if(resume&&['waiting','active','done','closed'].includes(match?.phase)&&!el('liveSeekerLobby').open)el('liveSeekerLobby').showModal();
   status.textContent=match?.code?'Invitation code: '+match.code+' · '+arenaModes[arenaMode].name:
    match?.phase==='waiting'?'Searching for a '+arenaModes[arenaMode].short+' opponent…':
