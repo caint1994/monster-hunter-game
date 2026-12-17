@@ -2184,7 +2184,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
     }
     if(seekerAward>0){next.seekerXP=Math.min(Number.MAX_SAFE_INTEGER,hunterPoints()+seekerAward);if(next.seekerClaimedRank===undefined)next.seekerClaimedRank=1;}
+    const fx=globalThis.window?.ScanbornDiscoveryFX;
+    const oldRank=fx&&seekerAward>0?hunterRank(hunterPoints()).rank:null;
     const saved=saveMissions(next);
+    if(saved&&oldRank!==null){const current=hunterRank(hunterPoints());if(current.rank>oldRank)fx.rank(oldRank,current.rank,current.title,seekerRewardLabel(current.rank));}
     if(saved&&key==="scans"&&seekerAward>0)showSeekerScanXP(seekerAward);
     return saved;
   }
@@ -2227,7 +2230,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   function awardSeekerXP(amount){
     if(!Number.isSafeInteger(amount)||amount<=0||!initializeSeekerProgress())return false;
-    return saveMissions({...missionState,seekerXP:Math.min(Number.MAX_SAFE_INTEGER,missionState.seekerXP+amount)});
+    const fx=globalThis.window?.ScanbornDiscoveryFX;
+    const oldRank=fx?hunterRank(hunterPoints()).rank:null;
+    const saved=saveMissions({...missionState,seekerXP:Math.min(Number.MAX_SAFE_INTEGER,missionState.seekerXP+amount)});
+    if(saved&&oldRank!==null){const current=hunterRank(hunterPoints());if(current.rank>oldRank)fx.rank(oldRank,current.rank,current.title,seekerRewardLabel(current.rank));}
+    return saved;
   }
   function showSeekerScanXP(amount){
     const node=document.getElementById("scannerSeekerXP");
@@ -3229,6 +3236,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     dialog.append(heading,stage,description,change,button);document.body.append(dialog);
     button.onclick=()=>dialog.remove();dialog.addEventListener("cancel",e=>{e.preventDefault();dialog.remove();});
     if(typeof dialog.showModal==="function"){try{dialog.showModal();}catch(e){dialog.setAttribute("open","");}}else dialog.setAttribute("open","");
+    globalThis.window?.ScanbornDiscoveryFX?.reward(stage,tier,symbol,detail);
     button.focus();
   }
   function upgradeGear(code){
@@ -3704,7 +3712,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     if(reward.rareEvent){const notice=document.createElement("p");notice.textContent="✦ EXCEPTIONAL DISCOVERY • "+reward.rareEvent.toUpperCase();monsterPanel.append(notice);}
     monsterPanel.append(title,description,claim);
-    discoveryReveal(reward.kind==="equipment"?gearRarities[reward.tier]:reward.kind==="essence"?"mythical":reward.kind==="secret"||reward.kind==="key"?"legendary":reward.kind==="egg"||reward.kind==="skin"?"epic":"rare");
+    discoveryReveal(reward.kind==="equipment"?gearRarities[reward.tier]:reward.kind==="essence"?"mythical":reward.kind==="secret"||reward.kind==="key"?"legendary":reward.kind==="egg"||reward.kind==="skin"?"epic":"rare",reward);
   }
   // Local UI preferences, independent of inventory contents and cloud saves.
   const inventoryViewKey="scanbornInventoryViewV1";
@@ -4556,6 +4564,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       stocked?"Your real account inventory is unchanged.":"Open Inventory to use your items.",[scanInventoryAction()]);
     recordDiscovery("item",heading.textContent,description.textContent);
     monsterPanel.append(heading,description,claim);
+    // Receipt.granted is authoritative, including partial or capped test inventory.
+    globalThis.window?.ScanbornDiscoveryFX?.loot(monsterPanel,receipt.granted,reward.rareEvent||reward.kind==="material"?"rare":"common");
     return true;
   }
 
@@ -8252,6 +8262,7 @@ function selectBattleMode(mode) {
     const close=()=>{if(!dialog.isConnected)return;dialog.remove();evolutionShowing=false;showNextEvolution();};
     button.onclick=close;dialog.addEventListener("cancel",e=>{e.preventDefault();close();});
     if(typeof dialog.showModal==="function"){try{dialog.showModal();}catch(e){dialog.setAttribute("open","");}}else dialog.setAttribute("open","");
+    globalThis.window?.ScanbornDiscoveryFX?.awakening(stage,after,kind);
     button.focus();
   }
   function applyMonsterXP(monster, amount) {
@@ -8383,8 +8394,14 @@ function selectBattleMode(mode) {
     return panel;
   }
 
-  function discoveryReveal(rarity){
+  function discoveryReveal(rarity,visual=null){
     playGameSound(String(rarity).toLowerCase());
+    const visuals=globalThis.window?.ScanbornDiscoveryFX;
+    if(visuals){
+      if(visual?.kind&&visuals.expansion(monsterPanel,visual,rarity))return;
+      if(monsterPanel.querySelector(".scanborn-discovery-icon"))return;
+      if(visuals.art(monsterPanel,rarity,visual?.theme))return;
+    }
     monsterPanel.querySelectorAll(".discovery-fx").forEach(node=>node.remove());
     if(reducedMotionRequested())return;
     const tier=["common","uncommon","rare","epic","legendary","mythical"].includes(String(rarity).toLowerCase())?String(rarity).toLowerCase():"common";
@@ -8574,6 +8591,7 @@ function selectBattleMode(mode) {
       statusText.textContent=result;
       scannerFeedback("success","Duplicate Scanborn",result,"Scan a different barcode to discover something new.",[scanBornDexAction()]);
       recordDiscovery("monster",existing.name,maxed?"Duplicate · 1 Lesser Essence":"Duplicate · +"+receipt.applied+" monster EXP");
+      globalThis.window?.ScanbornDiscoveryFX?.art(monsterPanel,existing.rarity,"duplicate");
       countSharedDiscovery(barcode, sharedScan);
       return;
     }
@@ -8592,7 +8610,7 @@ function selectBattleMode(mode) {
       missionEvent("scans",25);
       accountCheckpoint();
       showWildEncounter(barcode);
-      discoveryReveal("rare");
+      discoveryReveal("rare",{theme:"wild"});
       statusText.textContent = "A wild enemy appeared!";
       scannerFeedback("warning","Wild encounter","This barcode revealed an enemy.","Resolve the encounter before scanning again.");
       recordDiscovery("encounter","Wild encounter discovered","Encounter must be resolved in Battle.");
@@ -9008,7 +9026,7 @@ function selectBattleMode(mode) {
         result = await registerAccountScan(barcode, requestId, locallyClaimed);
         if(result.status==="accepted"&&secureWild&&secureWildMode==="enabled"){
           await refreshSecureWild();
-          if(secureWildPending()){pendingAccountScans.delete(barcode);recordDiscovery("encounter","Wild encounter discovered","Server-verified encounter must be resolved in Battle.");window.showSection("battleSection");void refreshScannerEnergy();return;}
+          if(secureWildPending()){pendingAccountScans.delete(barcode);recordDiscovery("encounter","Wild encounter discovered","Server-verified encounter must be resolved in Battle.");window.showSection("battleSection");globalThis.window?.ScanbornDiscoveryFX?.warning();void refreshScannerEnergy();return;}
         }
       } else {
         result=pending&&loot?{status:"accepted",day:pending.day,replayed:true}:

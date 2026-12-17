@@ -1,0 +1,23 @@
+/* Discovery animation surfaces are presentation only; input and camera rules are unchanged. */
+.scanborn-discovery-art{position:relative;isolation:isolate}
+.scanborn-discovery-canvas{display:block;pointer-events:none;max-width:100%;box-sizing:border-box;user-select:none}
+.scanborn-discovery-overlay{position:absolute;inset:0;width:100%;height:100%;z-index:0;object-fit:contain}
+.scanborn-discovery-art>img,.scanborn-discovery-art>.monster-sprite-crop{position:relative;z-index:1}
+.scanborn-discovery-icon{width:min(100%,310px);height:auto;aspect-ratio:6/5;margin:0 auto;object-fit:contain}
+#monsterPanel>.scanborn-discovery-icon{width:min(100%,230px);max-height:185px}
+.reward-stage.scanborn-reward-custom>.reward-core,.reward-stage.scanborn-reward-custom>i{display:none}
+.reward-stage.scanborn-reward-custom>.scanborn-discovery-icon{width:min(100%,190px);height:100%;position:absolute;inset:0}
+.evolution-stage>.scanborn-discovery-overlay{z-index:0}
+.evolution-stage:has(>.scanborn-discovery-overlay)>.evolution-ring,.evolution-stage:has(>.scanborn-discovery-overlay)>.awakening-sparks{visibility:hidden}
+.scanborn-rank-notice{position:fixed;z-index:1000;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(90vw,340px);padding:12px;box-sizing:border-box;border:1px solid var(--discovery-accent,#75dfff);border-radius:15px;background:#0d1a2eee;box-shadow:0 5px 32px #08101dde;color:#f5faff;text-align:center;pointer-events:none;display:flex;align-items:center;flex-direction:column;gap:4px}
+.scanborn-rank-notice strong{font-size:12px;color:var(--discovery-accent,#75dfff)}
+.scanborn-rank-notice span{font-size:18px;font-weight:bold}
+.scanborn-rank-notice small{font-size:11px;color:#b3c9de}
+.scanborn-rank-notice .scanborn-discovery-icon{height:105px;width:126px;order:-1}
+.scanborn-wild-notice{border-color:#f16c81;color:#fecdd3}
+#scannerSection.scanner-fullscreen .scanner-reticle b{display:block!important;opacity:.8;animation:scanborn-live-sweep 2.4s ease-in-out infinite;background:#70daff;box-shadow:0 0 8px #70daff}
+#scannerSection.scanner-fullscreen .read-ok .scanner-reticle b{background:#69f3af;box-shadow:0 0 10px #69f3af;animation:none;opacity:1}
+#scannerSection.scanner-fullscreen .read-ok .scanner-reticle i{animation:scanborn-read-pulse .24s ease-out both}
+@keyframes scanborn-live-sweep{0%{top:5%;opacity:.25}50%{opacity:.85}100%{top:95%;opacity:.25}}
+@keyframes scanborn-read-pulse{0%{filter:drop-shadow(0 0 0 #69f3af)}100%{filter:drop-shadow(0 0 7px #69f3af)}}
+@media(prefers-reduced-motion:reduce){#scannerSection.scanner-fullscreen .scanner-reticle b,#scannerSection.scanner-fullscreen .read-ok .scanner-reticle i{animation:none!important}.scanborn-discovery-overlay{display:none!important}}
