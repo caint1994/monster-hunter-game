@@ -9,17 +9,17 @@
     Infernodrake:"infernodrake.js?v=1", Cindercub:"cindercub.js?v=1",
     Lavabastion:"lavabastion.js?v=1", Volcanox:"volcanox.js?v=1",
     Tideclaw:"tideclaw.js?v=1", Riptalon:"riptalon.js?v=1", Abyssalord:"abyssalord.js?v=1",
-    Voltrix:"voltrix.js?v=1", Stormvex:"stormvex.js?v=1", Thundermaw:"thundermaw.js?v=1",
+    Voltrix:"voltrix.js?v=2", Stormvex:"stormvex.js?v=2", Thundermaw:"thundermaw.js?v=2",
     Mossback:"mossback.js?v=1", Briarhorn:"briarhorn.js?v=1", Elderbloom:"elderbloom.js?v=1",
     Terravex:"terravex.js?v=1", Cragclaw:"cragclaw.js?v=1", Tremormaw:"tremormaw.js?v=1",
     Frosthorn:"frosthorn.js?v=1", Glacierfang:"glacierfang.js?v=1", Frosttitan:"frosttitan.js?v=1",
     Gravolith:"gravolith.js?v=1", Bouldrake:"bouldrake.js?v=1", Monolithorn:"monolithorn.js?v=1",
-    Zephyris:"zephyris.js?v=1", Gustrel:"gustrel.js?v=1", Tempestalon:"tempestalon.js?v=3",
+    Zephyris:"zephyris.js?v=1", Gustrel:"gustrel.js?v=1", Tempestalon:"tempestalon.js?v=4",
     Luminala:"luminala.js?v=1", Prismwing:"prismwing.js?v=1", Solmystra:"solmystra.js?v=1",
-    Ferravex:"ferravex.js?v=1", Gearmantis:"gearmantis.js?v=1", Steelarchon:"steelarchon.js?v=1",
+    Ferravex:"ferravex.js?v=1", Gearmantis:"gearmantis.js?v=1", Steelarchon:"steelarchon.js?v=2",
     Scorpionyx:"scorpionyx.js?v=1", Virofang:"virofang.js?v=1",
     Venomcoil:"venomcoil.js?v=1", Psionyx:"psionyx.js?v=1", Nebuloom:"nebuloom.js?v=1",
-    Astralume:"astralume.js?v=2", Cindergeist:"cindergeist.js?v=1", Mourveil:"mourveil.js?v=1", Smokewraith:"smokewraith.js?v=1", Razorfinn:"razorfinn.js?v=1", Coralith:"coralith.js?v=1", Reefrazor:"reefrazor.js?v=1", Aquavelle:"aquavelle.js?v=1", Pearlora:"pearlora.js?v=1", Tidalume:"tidalume.js?v=1", Lavathan:"lavathan.js?v=1", Krakenor:"krakenor.js?v=1", Oaklord:"oaklord.js?v=1"
+    Astralume:"astralume.js?v=2", Cindergeist:"cindergeist.js?v=1", Mourveil:"mourveil.js?v=1", Smokewraith:"smokewraith.js?v=1", Razorfinn:"razorfinn.js?v=1", Coralith:"coralith.js?v=1", Reefrazor:"reefrazor.js?v=1", Aquavelle:"aquavelle.js?v=1", Pearlora:"pearlora.js?v=1", Tidalume:"tidalume.js?v=1", Lavathan:"lavathan.js?v=1", Krakenor:"krakenor.js?v=1", Oaklord:"oaklord.js?v=1", Thundoraptor:"thundoraptor.js?v=2"
   });
   function portrait(name, full) {
     if (!Object.hasOwn(roster, name)) return null;

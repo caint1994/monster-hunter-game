@@ -39,6 +39,17 @@
     [/prism|light |sun|solar|dawn|radiant/,'light'],[/cyclone|wind|gust|gale/,'wind'],
     [/nebula|cosmic|gravity|rift|dream|astral|star/,'psychic'],[/ash |wraith|smoke|ghost|phantom|soul|eclipse/,'undead']
   ];
+function thunderChannel(g,x,y,X,Y,seed,w,color='#ffdc45',alpha=1){
+ if(alpha<.02)return;
+ g.save();g.globalAlpha*=Math.min(1,alpha);g.lineCap='butt';g.lineJoin='miter';
+ const random=k=>{const v=Math.sin(k*127.1+seed*71.73)*43758.5453;return v-Math.floor(v)};
+ const route=(x,y,X,Y,k)=>{const dx=X-x,dy=Y-y,l=Math.hypot(dx,dy)||1,n=Math.max(3,Math.min(13,Math.ceil(l/17))),ps=[[x,y]];
+ for(let j=1;j<n;j++){const p=(j+(random(k+j)-.5)*.55)/n,z=(random(k+j*31)-.5)*Math.min(l*.38,55)*Math.sin(p*Math.PI);ps.push([x+dx*p-dy/l*z,y+dy*p+dx/l*z])}ps.push([X,Y]);return ps};
+ const draw=(ps,q)=>{g.beginPath();ps.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));for(const [width,c] of [[q*5,'#237bff44'],[q*2.7,color],[q*.8,'#fffdeb']]){g.lineWidth=width;g.strokeStyle=c;g.stroke()}};
+ const ps=route(x,y,X,Y,1),dx=X-x,dy=Y-y,l=Math.hypot(dx,dy)||1;draw(ps,w);
+ for(let j=2;j<ps.length-1;j+=3){const [sx,sy]=ps[j],sign=j%4===0?1:-1,r=(.10+random(j+201)*.16)*l;draw(route(sx,sy,sx+dx/l*r*.5-dy/l*r*sign,sy+dy/l*r*.5+dx/l*r*sign,j*43),w*.43)}
+ g.restore();
+}
   function recipe(title,element){
     const name=title.toLowerCase();
     const specific={
@@ -57,7 +68,7 @@
     const type=specific[name]||Object.keys(styles).find(k=>styles[k].test(name))||'impact';
     const hue=type==='eclipse'?'shadow':palettes.find(([re])=>re.test(name))?.[1]||element;
     const color=type==='heal'?'#63ffb6':type==='shield'?'#76dcff':type==='debuff'?'#ff78cb':colors[hue]||'#80dcff';
-    return {type,color,name};
+    return {type,color,name,thunder: /^(electric|thunder)$/i.test(element||'')||/thunder|lightning|volt|static|arc flash|arc pursuit|storm arc|spark talon|spark pounce/i.test(name)};
   }
 
   function paint(g,fx,t,dx,dy){
@@ -116,6 +127,18 @@
     fade(.52,()=>halo(0,0,86,C));
     // Keep the contact frame aligned with the game's damage label.
     fade(1-a*1.85,()=>{
+      if(fx.thunder){
+        const physical=['slash','dash','slam','bite','clamp','lance'].includes(type), support=['heal','buff','debuff','shield'].includes(type);
+        const pow=unit((p-.18)*2.2), hit=unit((p-.55)*3.1), phase=Math.floor(t*12);
+        if(support){for(let j=0;j<3;j++){const ang=j*tau/3+t*2;thunderChannel(g,cos(ang)*47,sin(ang)*47,cos(ang+1)*47,sin(ang+1)*47,phase+j,1.3,'#ffdc45',pow*.7)}}
+        else if(physical){thunderChannel(g,-28,-65,0,0,phase,2,'#ffdc45',hit*.85)}
+        else {
+          if(name.includes('barrage')||name.includes('nova')) {
+            for(let j=-1;j<=1;j++)thunderChannel(g,j*34,-95,j*19,10,phase+j,2.3,'#ffdc45',hit);
+          }else{thunderChannel(g,dx,dy-14,dx*(1-rise),dy*(1-rise),phase,2.8,'#ffdc45',pow);thunderChannel(g,-27,-78,0,0,phase+7,2.1,'#ffdc45',hit);}
+          return;
+        }
+      }
       switch(type){
         case 'bubbles':{
           for(let i=0;i<25;i++){
@@ -416,7 +439,8 @@
       const canvas=document.createElement('canvas'),g=canvas.getContext('2d');
       if(!g)return;
       const actor=source!==target && origin.querySelector?.('img')?.alt;
-      const custom=actor==="Oaklord" ? window.scanbornMoves?.oaklord :
+      const custom=actor==="Thundoraptor" ? window.scanbornMoves?.thundoraptor :
+                   actor==="Oaklord" ? window.scanbornMoves?.oaklord :
                    actor==="Krakenor" ? window.scanbornMoves?.krakenor :
                    actor==="Lavathan" ? window.scanbornMoves?.lavathan :
                    actor==="Tidalume" ? window.scanbornMoves?.tidalume :

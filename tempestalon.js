@@ -98,13 +98,18 @@ function hinge(g,key,angle,nod){
  ctx.putImageData(image,0,0)
  g.drawImage(canvas,left,top,w*2.5,h*2.5)
 }
-function bolt(g,x,y,u,v,t,f,size){
- if(f<.02)return
- g.save();g.globalAlpha*=Math.min(1,f)
- const pts=Array.from({length:13},(_,i)=>[x+(u-x)*i/12+(i%12?size*4*sin(i*32+t*83):0),y+(v-y)*i/12+(i%12?size*4*sin(i*53+t*95):0)])
- for(const [color,width] of [['#a04fff',5],['#ffda38',2.5],['#ffffdf',1]])line(g,pts,color,width*size)
- g.restore()
+function thunderChannel(g,x,y,X,Y,seed,w,color='#ffdc45',alpha=1){
+ if(alpha<.02)return;
+ g.save();g.globalAlpha*=Math.min(1,alpha);g.lineCap='butt';g.lineJoin='miter';
+ const random=k=>{const v=Math.sin(k*127.1+seed*71.73)*43758.5453;return v-Math.floor(v)};
+ const route=(x,y,X,Y,k)=>{const dx=X-x,dy=Y-y,l=Math.hypot(dx,dy)||1,n=Math.max(3,Math.min(13,Math.ceil(l/17))),ps=[[x,y]];
+ for(let j=1;j<n;j++){const p=(j+(random(k+j)-.5)*.55)/n,z=(random(k+j*31)-.5)*Math.min(l*.38,55)*Math.sin(p*Math.PI);ps.push([x+dx*p-dy/l*z,y+dy*p+dx/l*z])}ps.push([X,Y]);return ps};
+ const draw=(ps,q)=>{g.beginPath();ps.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));for(const [width,c] of [[q*5,'#237bff44'],[q*2.7,color],[q*.8,'#fffdeb']]){g.lineWidth=width;g.strokeStyle=c;g.stroke()}};
+ const ps=route(x,y,X,Y,1),dx=X-x,dy=Y-y,l=Math.hypot(dx,dy)||1;draw(ps,w);
+ for(let j=2;j<ps.length-1;j+=3){const [sx,sy]=ps[j],sign=j%4===0?1:-1,r=(.10+random(j+201)*.16)*l;draw(route(sx,sy,sx+dx/l*r*.5-dy/l*r*sign,sy+dy/l*r*.5+dx/l*r*sign,j*43),w*.43)}
+ g.restore();
 }
+function bolt(g,x,y,u,v,t,f,size){thunderChannel(g,x,y,u,v,Math.floor(t*13),size*1.2,'#ffda38',f)}
 const titles=['tempest dive','surge slam','sky vortex','rift breaker','stormfront rush','tempest pursuit','thunderhead dive']
 const impacts=[1.12,1.41,1.31,1.24,1.16,1.33,1.58]
 function moveIndex(title){

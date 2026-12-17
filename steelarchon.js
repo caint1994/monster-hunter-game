@@ -39,11 +39,18 @@ legs=[
 }
 function armor(d,color){fill(d,color);line(d,ink,3)}
 function hinge(x,y,r){disc(x,y,r,ink);disc(x,y,r-3,'#393948');disc(x-2,y-4,r*.58,'#555465')}
-function arc(x,y,X,Y,t,col){
- let d='M'+x+' '+y
- for(let j=1;j<=12;j++)d+='L'+(x+(X-x)*j/12+8*sin(11*j+t*37)*sin(pi*j/12))+' '+(y+(Y-y)*j/12+11*cos(17*j+t*52)*sin(pi*j/12))
- line(d,col,6);line(d,white,2)
+function thunderChannel(g,x,y,X,Y,seed,w,color='#ffdc45',alpha=1){
+ if(alpha<.02)return;
+ g.save();g.globalAlpha*=Math.min(1,alpha);g.lineCap='butt';g.lineJoin='miter';
+ const random=k=>{const v=Math.sin(k*127.1+seed*71.73)*43758.5453;return v-Math.floor(v)};
+ const route=(x,y,X,Y,k)=>{const dx=X-x,dy=Y-y,l=Math.hypot(dx,dy)||1,n=Math.max(3,Math.min(13,Math.ceil(l/17))),ps=[[x,y]];
+ for(let j=1;j<n;j++){const p=(j+(random(k+j)-.5)*.55)/n,z=(random(k+j*31)-.5)*Math.min(l*.38,55)*Math.sin(p*Math.PI);ps.push([x+dx*p-dy/l*z,y+dy*p+dx/l*z])}ps.push([X,Y]);return ps};
+ const draw=(ps,q)=>{g.beginPath();ps.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));for(const [width,c] of [[q*5,'#237bff44'],[q*2.7,color],[q*.8,'#fffdeb']]){g.lineWidth=width;g.strokeStyle=c;g.stroke()}};
+ const ps=route(x,y,X,Y,1),dx=X-x,dy=Y-y,l=Math.hypot(dx,dy)||1;draw(ps,w);
+ for(let j=2;j<ps.length-1;j+=3){const [sx,sy]=ps[j],sign=j%4===0?1:-1,r=(.10+random(j+201)*.16)*l;draw(route(sx,sy,sx+dx/l*r*.5-dy/l*r*sign,sy+dy/l*r*.5+dx/l*r*sign,j*43),w*.43)}
+ g.restore();
 }
+function arc(x,y,X,Y,t,col){thunderChannel(g,x,y,X,Y,Math.floor(t*13),2.6,col)}
 function moveIndex(title){
  const index=names.slice(1,8).findIndex(name=>String(title).toLowerCase().includes(name.toLowerCase()))
  return index<0?0:index
