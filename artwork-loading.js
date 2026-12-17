@@ -6,11 +6,11 @@
   // Use a fixed allowlist, not a player-supplied filename.
   const rigs = Object.freeze({
     Emberfang:"emberfang.js?v=1", Blazetail:"blazetail.js?v=1",
-    Infernodrake:"infernodrake.js?v=1", Cindercub:"cindercub.js?v=1",
+    Infernodrake:"infernodrake.js?v=2", Cindercub:"cindercub.js?v=1",
     Lavabastion:"lavabastion.js?v=1", Volcanox:"volcanox.js?v=1",
     Tideclaw:"tideclaw.js?v=1", Riptalon:"riptalon.js?v=1", Abyssalord:"abyssalord.js?v=1",
     Voltrix:"voltrix.js?v=2", Stormvex:"stormvex.js?v=2", Thundermaw:"thundermaw.js?v=2",
-    Mossback:"mossback.js?v=1", Briarhorn:"briarhorn.js?v=1", Elderbloom:"elderbloom.js?v=1",
+    Mossback:"mossback.js?v=2", Briarhorn:"briarhorn.js?v=1", Elderbloom:"elderbloom.js?v=1",
     Terravex:"terravex.js?v=1", Cragclaw:"cragclaw.js?v=1", Tremormaw:"tremormaw.js?v=1",
     Frosthorn:"frosthorn.js?v=1", Glacierfang:"glacierfang.js?v=1", Frosttitan:"frosttitan.js?v=1",
     Gravolith:"gravolith.js?v=1", Bouldrake:"bouldrake.js?v=1", Monolithorn:"monolithorn.js?v=1",

@@ -42,8 +42,8 @@ function setup(img){
  base.globalCompositeOperation='destination-out'
  poly(base,attack,'black');base.lineWidth=2;base.stroke()
  poly(base,[[66,373],[69,381],[87,362],[91,349],[81,363],[72,371]],'black')
- base.clearRect(63,375,15,27)
  base.globalCompositeOperation='source-over'
+ base.clearRect(63,375,15,27)
  base.save()
  poly(base,defend,'#342328');base.lineWidth=4;base.strokeStyle='#342328';base.stroke()
  base.clip()

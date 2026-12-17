@@ -15,6 +15,8 @@ function setup(){
  k.save();k.translate(48,32);k.scale(.64,.64);k.drawImage(dragon,0,0,600,600)
  k.globalCompositeOperation=k===h?'destination-out':'destination-in';k.fill(outline)
  if(k===h){
+ // Clear only the intended wing seam, independently of compositing mode.
+ k.globalCompositeOperation='source-over'
  k.clearRect(490,285,22,88);k.clearRect(484,325,10,44)
  k.globalCompositeOperation='destination-over'
  function fill(d,col){k.fillStyle=col;k.fill(new Path2D(d))}

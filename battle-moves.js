@@ -328,7 +328,7 @@ function thunderChannel(g,x,y,X,Y,seed,w,color='#ffdc45',alpha=1){
           }break;
         case 'roots':
           for(let i=-2;i<=2;i++)local(i*19,45,i*.09,()=>{
-            const d='M0 0 C-34 -35 29 -64 0 -98 Q41 -72 0 -21 11 0Z';
+            const d='M0 0 C-34 -35 29 -64 0 -98 Q41 -72 0 -21 L11 0Z';
             path(d,grad(12,0,ink,'#196341',C),ink,2);
             for(let j=0;j<5;j++)local(7+10*sin(j*1.4-2),-12-j*16,j*.16,()=>{
               path('M0 0 Q0 -16 20 -17 Q14 -1 0 0',grad(10,0,ink,C),ink);
