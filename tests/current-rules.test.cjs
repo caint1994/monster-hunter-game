@@ -1037,7 +1037,7 @@ test("advanced finishing moves account for guard, shield, affordable Signal and 
  assert.equal(c.enemyFinishingMove({...b,playerHP:0},100,100,100,false,false),null);
 });
 test("advanced enemies commit an affordable finishing breaker rather than spending the turn on field setup",()=>{
- const calls=[];
+ const calls=[],passiveFX=[];
  const enemy={name:"Rival",familyId:"fire"},player={name:"Lead",level:20};
  const b={enemy,player,enemyHP:90,enemyMaxHP:100,playerHP:24,playerMaxHP:100,enemySignal:55,playerSignal:0,turn:5,
   rivalSquad:[{boss:false}],activeRivalIndex:0};
@@ -1048,11 +1048,13 @@ test("advanced enemies commit an affordable finishing breaker rather than spendi
   updateBattleSignals:()=>{},updateBattleHealth:()=>{},moveConditions:{},selectEnemySpecialty:()=>{calls.push("specialty");return null;},
   rollCoreHit:(_key,damage)=>({damage,critical:false}),surviveHit:(_b,_side,damage)=>({damage,note:""}),
   chargeOverload:()=>{},battleEffect:()=>{},knockoutBonus:()=>"",storeActiveSquadState:()=>{},
+  damagePassiveVisuals:(_b,a,d,typed,elemental)=>passiveFX.push([a,d,typed,elemental]),
   finishBattle:()=>{calls.push("finished");c.battleFinished=true;},Math,window:{}});
  vm.runInContext(fn("enemyProjectedDamage","function renderBattleItems("),c);
  c.enemyAttack();
  assert.deepEqual(calls,["finished"]);assert.equal(b.enemySignal,0);assert.equal(b.playerHP,0);
  assert.match(c.battleLog.textContent,/RIFT BREAKER/);
+ assert.deepEqual(passiveFX,[[enemy,player,false,false]]);
  // If the same charged attack cannot finish, retain existing setup opportunities.
  Object.assign(b,{playerHP:35,enemySignal:55});c.battleFinished=false;c.playerIsDefending=true;calls.length=0;
  c.enemyAttack();assert.deepEqual(calls,["field"]);assert.equal(b.enemySignal,55);assert.equal(b.playerHP,35);
@@ -1104,6 +1106,7 @@ test("advanced tank uses one emergency Guard while ordinary Fortify remains avai
 });
 
 test("advanced healer skips negligible recovery and heals living allies when useful",()=>{
+ const passiveFX=[];
  const c=vm.createContext({ELEMENTAL_COST:35,BREAKER_COST:55,Math:Object.assign(Object.create(Math),{random:()=>.9}),battleFinished:false,
   playerIsDefending:false,shieldCapsuleActive:false,conditionTurn:()=>({note:"",skip:false}),
   standardMoveDamage:()=>10,combatCondition:()=>null,getRole:()=>"support",speciesMove:()=>"Physical",
@@ -1111,6 +1114,7 @@ test("advanced healer skips negligible recovery and heals living allies when use
   gainSignal:(side,n)=>{c.currentBattle[side+"Signal"]=Math.min(100,c.currentBattle[side+"Signal"]+n);},
   rivalFieldAction:()=>"",rivalSwitchCandidate:()=>-1,selectEnemySpecialty:()=>null,moveConditions:{},
   rollCoreHit:(_key,damage)=>({damage,critical:false}),surviveHit:(_b,_side,damage)=>({damage,note:""}),chargeOverload:()=>{},
+  damagePassiveVisuals:(_b,a,d,typed,elemental)=>passiveFX.push([a,d,typed,elemental]),
   saveActiveRivalState:()=>{const b=c.currentBattle;b.rivalSquad[b.activeRivalIndex].hp=b.enemyHP;}});
  vm.runInContext(fn("enemyProjectedDamage","function renderBattleItems("),c);
  const setup=hp=>({enemy:{name:"Support",familyId:"nature"},player:{name:"Lead",level:20},
@@ -1126,6 +1130,7 @@ test("advanced healer skips negligible recovery and heals living allies when use
  assert.equal(c.currentBattle.enemySignal,0);
  assert.equal(c.currentBattle.rivalSquad[1].hp,0);
  assert.equal(c.currentBattle.rivalSquad[2].hp,50);
+ assert.equal(passiveFX.length,1); // Healing must not trigger an offensive passive.
 });
 
 test("rival switches account for entry hazards, live active HP and reserve survival",()=>{
