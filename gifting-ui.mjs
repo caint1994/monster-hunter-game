@@ -7,8 +7,16 @@ export function rewardDescription(reward, catalog) {
     return `${reward.quantity} × ${item?.name ?? reward.itemId}`;
   }
   const family = catalog.families.find(entry => entry.id === reward.familyId);
-  const form = family?.forms?.[reward.level >= 25 ? 2 : reward.level >= 10 ? 1 : 0];
+  const stage = reward.level >= 25 ? 2 : reward.level >= 10 ? 1 : 0;
+  const form = reward.species ?? (family?.mythical ? family?.species?.[0] : family?.species?.[stage]) ?? family?.forms?.[stage];
   return `${form ? form + " · " : ""}${family?.name ?? reward.familyId} family · ${reward.rarity} · level ${reward.level}`;
+}
+
+// The verified server catalogue supplies the canonical standalone species IDs.
+export function giftSpeciesOptions(catalog) {
+  return catalog.families.flatMap(family => (family.species ?? []).map(species => ({
+    id: species, name: species, familyId: family.id, mythical: family.mythical
+  }))).sort((a,b) => a.name.localeCompare(b.name));
 }
 
 function readableError(error) {
@@ -31,6 +39,7 @@ export function mountGiftPage({document, connect, draftStorage, randomUUID = () 
   let alive = true;
   let busy = false;
   let customRewards = [];
+  let speciesOptions = [];
   let draft = null;
   let historyCursor = null;
   let historyLoaded = false;
@@ -179,7 +188,7 @@ export function mountGiftPage({document, connect, draftStorage, randomUUID = () 
   }
 
   function updateRarities() {
-    const mythical = session.catalog.families.find(family => family.id === find("giftFamily").value)?.mythical;
+    const mythical = speciesOptions.find(species => species.id === find("giftSpecies").value)?.mythical;
     const previous = find("giftRarity").value;
     const rarities = mythical ? ["Mythical"] : session.catalog.rarities;
     options(find("giftRarity"), rarities.map(rarity => ({id: rarity, name: rarity})), previous || "Epic");
@@ -192,7 +201,7 @@ export function mountGiftPage({document, connect, draftStorage, randomUUID = () 
     const isItem = find("giftRewardType").value === "item";
     find("giftMonsterFields").hidden = isItem;
     find("giftItemFields").hidden = !isItem;
-    for (const id of ["giftFamily", "giftRarity", "giftLevel"]) find(id).disabled = isItem;
+    for (const id of ["giftSpecies", "giftRarity", "giftLevel"]) find(id).disabled = isItem;
     for (const id of ["giftItem", "giftQuantity"]) find(id).disabled = !isItem;
   }
 
@@ -253,7 +262,7 @@ export function mountGiftPage({document, connect, draftStorage, randomUUID = () 
 
   for (const radio of document.querySelectorAll('input[name="giftMode"]')) radio.addEventListener("change", updateEditor);
   find("giftRewardType").addEventListener("change", updateEditor);
-  find("giftFamily").addEventListener("change", updateRarities);
+  find("giftSpecies").addEventListener("change", updateRarities);
   find("giftAddReward").addEventListener("click", () => {
     if (busy || draft || !session?.access) return;
     if (customRewards.length >= 50) { report("A gift can contain up to 50 reward entries.", "error"); return; }
@@ -263,7 +272,9 @@ export function mountGiftPage({document, connect, draftStorage, randomUUID = () 
       reward = {type: "item", itemId: find("giftItem").value, quantity: Number(find("giftQuantity").value)};
     } else {
       if (!find("giftLevel").reportValidity()) return;
-      reward = {type: "monster", familyId: find("giftFamily").value, rarity: find("giftRarity").value, level: Number(find("giftLevel").value)};
+      const selected = speciesOptions.find(species => species.id === find("giftSpecies").value);
+      if (!selected) { report("Choose a monster from the species list.", "error"); return; }
+      reward = {type: "monster", familyId: selected.familyId, species: selected.id, rarity: find("giftRarity").value, level: Number(find("giftLevel").value)};
     }
     customRewards.push(reward);
     renderCustomRewards();
@@ -359,7 +370,8 @@ export function mountGiftPage({document, connect, draftStorage, randomUUID = () 
       find("giftDeveloperTab").hidden = !session.access;
       if (session.access) {
         find("giftHistoryHelp").textContent = "Gift deliveries and player claims, including the gifts you send.";
-        options(find("giftFamily"), session.catalog.families);
+        speciesOptions = giftSpeciesOptions(session.catalog);
+        options(find("giftSpecies"), [{id:"",name:"Choose a monster"}, ...speciesOptions]);
         options(find("giftItem"), session.catalog.items);
         updateRarities();
         updateEditor();
@@ -377,6 +389,9 @@ export function mountGiftPage({document, connect, draftStorage, randomUUID = () 
               customRewards = saved.rewards.map(reward => ({...reward}));
               updateEditor();
               renderCustomRewards();
+            } else {
+              document.querySelector('input[name="giftMode"][value="bundle"]').checked = true;
+              updateEditor();
             }
             renderPreview();
             showPage("Developer");

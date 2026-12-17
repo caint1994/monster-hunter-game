@@ -12,12 +12,16 @@ let server;
 let browser;
 let origin;
 
+const migration = await readFile(new URL("supabase/migrations/20261217144500_gift_exact_species.sql", root), "utf8");
+const catalog = JSON.parse(migration.match(/select '(\{[\s\S]*?\})'::jsonb/)[1]);
+const game = await readFile(new URL("script.js",root), "utf8");
+const expectedSpecies = Object.keys(JSON.parse(game.match(/const speciesProfiles=Object.freeze\((\{[^\n]+\})\);/)[1])).sort();
 const fixture = `
 import {mountGiftPage} from './gifting-ui.mjs';
 const params = new URLSearchParams(location.search);
 const admin = params.get('actor') !== 'recipient';
 const user = {id:'11111111-1111-4111-8111-111111111111',email:admin?'developer@example.test':'player@example.test'};
-const catalog = {bundleId:'epic_legendary_trio',rarities:['Common','Uncommon','Rare','Epic','Legendary'],families:[{id:'fire',name:'Emberfang',mythical:false},{id:'water',name:'Tideclaw',mythical:false},{id:'mythfire',name:'Lavabud',mythical:true}],items:[{id:'potion',name:'Healing potion'},{id:'stat_speed',name:'Velocity crystal'}]};
+const catalog = ${JSON.stringify(catalog)};
 const pending = [{id:'22222222-2222-4222-8222-222222222222',created_at:'2026-12-10T21:00:00Z',claimed_at:null,rewards:[{type:'monster',familyId:'fire',rarity:'Epic',level:1}],message:'<img src=x onerror="window.injected=true"> Have fun!'}];
 window.giftTest = {sends:[],claims:[],stops:0};
 const state = window.giftTest;
@@ -94,6 +98,7 @@ test("developer must review before sending the three-family bundle", async () =>
   const {page,context} = await visit();
   try {
     await page.click("#giftDeveloperTab");
+    await page.check('input[name="giftMode"][value="bundle"]');
     await page.fill("#giftRecipient", "player@example.test");
     await page.fill("#giftMessage", "Thanks for testing Scanborn!");
     await page.click("#giftReview");
@@ -114,6 +119,7 @@ test("uncertain send is frozen and reload retry keeps the same request ID", asyn
   const {page,context} = await visit("?networkFailure=1");
   try {
     await page.click("#giftDeveloperTab");
+    await page.check('input[name="giftMode"][value="bundle"]');
     await page.fill("#giftRecipient","player@example.test");
     await page.click("#giftReview");
     await page.click("#giftConfirmSend");
@@ -134,6 +140,7 @@ test("definite server rejection can be edited before a new send", async () => {
   const {page,context} = await visit("?rejected=1");
   try {
     await page.click("#giftDeveloperTab");
+    await page.check('input[name="giftMode"][value="bundle"]');
     await page.fill("#giftRecipient","unverified@example.test");
     await page.click("#giftReview");
     await page.click("#giftConfirmSend");
@@ -154,13 +161,14 @@ test("custom gifts compose ordinary monsters, mythical monsters and items", asyn
   const {page,context} = await visit();
   try {
     await page.click("#giftDeveloperTab");
+    await page.check('input[name="giftMode"][value="bundle"]');
     await page.fill("#giftRecipient","player@example.test");
     await page.check('input[name="giftMode"][value="custom"]');
-    await page.selectOption("#giftFamily","water");
+    await page.selectOption("#giftSpecies","Abyssalord");
     await page.selectOption("#giftRarity","Legendary");
     await page.fill("#giftLevel","25");
     await page.click("#giftAddReward");
-    await page.selectOption("#giftFamily","mythfire");
+    await page.selectOption("#giftSpecies","Lavathan");
     assert.equal(await page.locator("#giftRarity").inputValue(),"Mythical");
     await page.fill("#giftLevel","1");
     await page.click("#giftAddReward");
@@ -172,8 +180,8 @@ test("custom gifts compose ordinary monsters, mythical monsters and items", asyn
     await page.click("#giftConfirmSend");
     await page.waitForFunction(() => !document.querySelector("#giftSentReceipt").hidden);
     assert.deepEqual(await page.evaluate(()=>giftTest.sends[0].rewards),[
-      {type:"monster",familyId:"water",rarity:"Legendary",level:25},
-      {type:"monster",familyId:"mythfire",rarity:"Mythical",level:1},
+      {type:"monster",familyId:"water",species:"Abyssalord",rarity:"Legendary",level:25},
+      {type:"monster",familyId:"mythfire",species:"Lavathan",rarity:"Mythical",level:1},
       {type:"item",itemId:"stat_speed",quantity:3}
     ]);
   } finally { await context.close(); }
@@ -226,6 +234,7 @@ test("mobile inbox and developer preview fit without horizontal scrolling", asyn
   try {
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     await page.click("#giftDeveloperTab");
+    await page.check('input[name="giftMode"][value="bundle"]');
     await page.fill("#giftRecipient","player@example.test");
     await page.fill("#giftMessage","A".repeat(1000));
     await page.click("#giftReview");
@@ -237,4 +246,36 @@ test("mobile inbox and developer preview fit without horizontal scrolling", asyn
       await page.screenshot({path:process.env.GIFT_SCREENSHOT_DIR+"/gifting-mobile.png",fullPage:true});
     }
   } finally { await context.close(); }
+});
+
+
+test("all 52 canonical species appear by name on mobile and choice survives review", async () => {
+  const {page,context} = await visit("", true);
+  try {
+    await page.click("#giftDeveloperTab");
+    assert.equal(await page.locator("#giftSpecies").isVisible(), true);
+    const names = await page.locator("#giftSpecies option").evaluateAll(options => options.map(o=>o.value).filter(Boolean));
+    assert.equal(names.length, 52);
+    assert.deepEqual([...names].sort(), expectedSpecies);
+    await page.fill("#giftRecipient","player@example.test");
+    await page.selectOption("#giftSpecies","Thundoraptor");
+    assert.deepEqual(await page.locator("#giftRarity option").evaluateAll(options=>options.map(o=>o.value)),["Mythical"]);
+    await page.fill("#giftLevel","1");
+    await page.click("#giftAddReward");
+    await page.selectOption("#giftSpecies","Voltrix");
+    await page.selectOption("#giftRarity","Legendary");
+    await page.fill("#giftLevel","100");
+    await page.click("#giftAddReward");
+    await page.click("#giftReview");
+    assert.match(await page.locator("#giftPreviewRewards").innerText(),/Thundoraptor.*Mythical.*level 1/);
+    assert.match(await page.locator("#giftPreviewRewards").innerText(),/Voltrix.*Legendary.*level 100/);
+    assert.equal(await page.evaluate(()=>giftTest.sends.length),0);
+    if (process.env.GIFT_SCREENSHOT_DIR) await page.screenshot({path:process.env.GIFT_SCREENSHOT_DIR+"/gifting-species-mobile.png",fullPage:true});
+    await page.click("#giftConfirmSend");
+    await page.waitForFunction(()=>!document.querySelector("#giftSentReceipt").hidden);
+    assert.deepEqual(await page.evaluate(()=>giftTest.sends[0].rewards),[
+      {type:"monster", familyId:"mythelectric",species:"Thundoraptor",rarity:"Mythical",level:1},
+      {type:"monster", familyId:"electric",species:"Voltrix",rarity:"Legendary",level:100}
+    ]);
+  } finally {await context.close();}
 });

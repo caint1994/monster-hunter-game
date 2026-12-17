@@ -290,6 +290,57 @@ test('developer gifting on isolated PostgreSQL 17.6', {timeout: 120000}, async t
       assert.equal((await rpc('alice', 'scanborn_pending_gifts')).length, 1);
     });
 
+    await check('all 52 exact species can be granted at both level boundaries without evolution', async () => {
+      const catalogue = await rpc('developer', 'scanborn_gift_catalog');
+      const choices = catalogue.families.flatMap(f => f.species.map(species => ({type:'monster',familyId:f.id,species,rarity:f.mythical?'Mythical':'Epic'})));
+      const source = await readFile(new URL('script.js',root), 'utf8');
+      const gameNames = Object.keys(JSON.parse(source.match(/const speciesProfiles=Object.freeze\((\{[^\n]+\})\);/)[1])).sort();
+      assert.equal(choices.length,52);
+      assert.deepEqual(choices.map(r=>r.species).sort(),gameNames);
+      let revision=7;
+      for (const level of [1,100]) {
+        for(let i=0;i<choices.length;i+=26){
+          const batch=choices.slice(i,i+26).map(r=>({...r,level}));
+          const requestId=randomUUID();
+          const gift=await send(batch,{requestId});
+          assert.equal(await send(batch,{requestId}),gift);
+          assert.deepEqual((await giftRow(gift)).rewards.map(r=>r.species),batch.map(r=>r.species));
+          const result=await claim(gift,revision++);
+          const added=JSON.parse(result.payload.data.monsterCollection).slice(-batch.length);
+          assert.deepEqual(added.map(m=>m.name),batch.map(r=>r.species));
+          assert.ok(added.every(m=>m.level===level&&!Object.hasOwn(m,'species')));
+          assert.ok(batch.every(r=>JSON.parse(result.payload.data.monsterBestiary).includes(r.species)));
+          assert.equal((await claim(gift,revision-1)).already_claimed,true);
+        }
+      }
+      const result=await row();
+      assert.equal(JSON.parse(result.payload.data.monsterCollection).length,105);
+    });
+
+    await check('exact species validation rejects spoofed names, wrong families and retired forms', async () => {
+      for(const [familyId,species,rarity] of [
+        ['fire','Tideclaw','Epic'],['electric','Voltbit','Epic'],['mythelectric','Voltclaw','Mythical'],
+        ['fire','Emberfang','Mythical'],['mythfire','Lavathan','Epic'],['fire','emberfang','Epic'],
+        ['fire',null,'Epic'],['fire',42,'Epic'],['fire','Unknown','Epic']
+      ]) await assert.rejects(send([{type:'monster',familyId,species,rarity,level:1}]),e=>e.code==='22023');
+      await assert.rejects(send([{type:'monster',familyId:'fire',species:'Emberfang',rarity:'Epic',level:1}],{user:'alice'}),permissionDenied);
+      const id=await send([{type:'monster',familyId:'fire',species:'Infernodrake',rarity:'Epic',level:1}]);
+      const result=await claim(id);
+      assert.equal(JSON.parse(result.payload.data.monsterCollection).at(-1).name,'Infernodrake');
+      assert.equal(JSON.parse(result.payload.data.monsterBestiary).includes('Emberfang'),false);
+    });
+
+    await check('installed wild-encounter guard still blocks exact species claims without changing saves', async () => {
+      await owner.query("create function private.scanborn_assert_no_pending_wild(uuid) returns void language plpgsql as $$ begin raise exception 'Pending wild encounter' using errcode='40001'; end; $$");
+      try {
+        const gift=await send([{type:'monster',familyId:'fire',species:'Infernodrake',rarity:'Epic',level:1}]);
+        const before=await row();
+        await assert.rejects(claim(gift),conflict);
+        assert.deepEqual(await row(),before);
+        assert.equal((await giftRow(gift)).claimed_at,null);
+      } finally {await owner.query('drop function private.scanborn_assert_no_pending_wild(uuid)');}
+    });
+
     await check('claiming items and monsters atomically preserves all unrelated saved progress', async () => {
       const before = await row();
       const gift = await send([
@@ -528,3 +579,4 @@ test('developer gifting on isolated PostgreSQL 17.6', {timeout: 120000}, async t
     await rm(directory, {recursive: true, force: true});
   }
 });
+

@@ -63,8 +63,8 @@
 
             <fieldset class="gift-choice">
               <legend>Gift contents</legend>
-              <label class="choice-card"><input type="radio" name="giftMode" value="bundle" checked><span><strong>Epic &amp; Legendary trio</strong><small>Two random Epic Scanborn and one Legendary. Three different families, all at level 1.</small></span></label>
-              <label class="choice-card"><input type="radio" name="giftMode" value="custom"><span><strong>Choose monsters and items</strong><small>Build a gift with specific monsters, levels and supplies.</small></span></label>
+              <label class="choice-card"><input type="radio" name="giftMode" value="bundle"><span><strong>Epic &amp; Legendary trio</strong><small>Two random Epic Scanborn and one Legendary. Three different families, all at level 1.</small></span></label>
+              <label class="choice-card"><input type="radio" name="giftMode" value="custom" checked><span><strong>Choose monsters and items</strong><small>Build a gift with specific monsters, levels and supplies.</small></span></label>
             </fieldset>
 
             <fieldset id="giftCustomEditor" class="custom-editor" hidden disabled>
@@ -72,7 +72,7 @@
               <label for="giftRewardType">Reward type</label>
               <select id="giftRewardType"><option value="monster">Monster</option><option value="item">Item</option></select>
               <div id="giftMonsterFields" class="field-grid">
-                <div><label for="giftFamily">Monster family</label><select id="giftFamily"></select></div>
+                <div><label for="giftSpecies">Monster species</label><select id="giftSpecies"><option value="">Choose a monster</option></select></div>
                 <div><label for="giftRarity">Rarity</label><select id="giftRarity"></select></div>
                 <div><label for="giftLevel">Level</label><input id="giftLevel" type="number" min="1" max="100" step="1" value="1" required></div>
               </div>
@@ -107,7 +107,7 @@
     </div>
   </main>
   <script type="module">
-    import {mountGiftPage} from "./gifting-ui.mjs?v=137.8.36";
+    import {mountGiftPage} from "./gifting-ui.mjs?v=20261217-exact-species1";
     import {createGiftSession} from "./gifting-client.mjs?v=20261216-final-performance";
     let draftStorage;
     try { draftStorage = sessionStorage; } catch { /* The composer reports unavailable storage. */ }

@@ -20,7 +20,7 @@ only after `scanborn_gift_access()` confirms membership of the database-owned
 The trio is generated on the server: two Epic monsters and one Legendary,
 level 1, from three different ordinary families. Retrying delivery uses the
 original request ID and preserves the original random draw. Individual monster
-gifts support levels 1–100; Mythical families require Mythical rarity. Item
+gifts support selecting any of the 52 canonical standalone species directly, at levels 1–100. The server validates the species against its family, preserves the selected name on claim regardless of level, and adds only that species to the bestiary. The four Mythicals require Mythical rarity. Existing family-only gifts and interrupted requests keep their original semantics. Item
 entries accept quantities 1–999. A gift supports up to 50 entries, and a player
 can have up to 100 pending gifts. A claim exceeding the existing 9,999-item
 inventory limit fails in full and leaves the gift waiting.
@@ -105,3 +105,4 @@ migration and publishing the site do not deliver any gifts.
 
 Reference: [Supabase database functions](https://supabase.com/docs/guides/database/functions)
 and [row-level security](https://supabase.com/docs/guides/database/postgres/row-level-security).
+
