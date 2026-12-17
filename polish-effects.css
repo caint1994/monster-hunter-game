@@ -1,0 +1,24 @@
+/* Visual-only, pointer-transparent layers. Keep HUD, hitboxes, art and layout unchanged. */
+.polish-host:not(.world-expedition-runner){position:relative;isolation:isolate}
+.polish-layer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;display:block}
+.polish-layer[hidden]{display:none!important}
+.polish-aura{opacity:.8}
+.battle-stage-3d.polish-host{overflow:hidden}
+.battle-stage-3d>.polish-arena{z-index:-1;opacity:.58;transform-origin:50% 65%}
+.polish-transient{position:absolute!important;inset:0;pointer-events:none;z-index:5}
+.polish-contact{z-index:2;opacity:.85}
+.polish-inspection-motion{position:absolute!important;inset:0;width:100%!important;height:100%!important;max-width:100%!important;object-fit:contain;opacity:0;pointer-events:none}
+.polish-profile-ready>.polish-inspection-motion{opacity:1}
+.polish-profile-ready>img:not(.polish-inspection-motion){opacity:0}
+.polish-profile-idle>img:not(.polish-inspection-motion){animation:polish-inspection 3.8s ease-in-out infinite!important;transform-origin:50% 85%}
+.polish-story{animation:polish-story-in .7s ease-out both!important}
+.polish-camera{animation:polish-camera .55s ease-out both}
+.polish-start>img{animation:polish-start-in .65s ease-out both}
+@keyframes polish-camera{0%,100%{transform:scale(1)}30%{transform:scale(1.07) translateX(-1%)}}
+@keyframes polish-inspection{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+@keyframes polish-story-in{from{opacity:.6;transform:translateX(-5px)}to{opacity:1;transform:translateX(0)}}
+@keyframes polish-start-in{from{opacity:.65}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.polish-layer,.polish-inspection-motion{display:none!important}.polish-profile-ready>img:not(.polish-inspection-motion){opacity:1!important}.polish-profile-idle>img,.polish-story,.polish-camera,.polish-start>img{animation:none!important}}
+.scanborn-reduced-motion :is(.polish-layer,.polish-inspection-motion){display:none!important}
+.scanborn-reduced-motion .polish-profile-ready>img:not(.polish-inspection-motion){opacity:1!important}
+.scanborn-reduced-motion :is(.polish-profile-idle>img,.polish-story,.polish-camera,.polish-start>img){animation:none!important}
