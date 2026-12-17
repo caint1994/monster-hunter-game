@@ -11,6 +11,7 @@
   <meta property="og:image" content="https://caint1994.github.io/monster-hunter-game/assets/beta/cover.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="style.css?v=20261216-mobile-journey-fix">
+  <link rel="stylesheet" href="weather-effects.css?v=1">
   <style>
 #inventorySupplyFilters[hidden]{display:none!important}#inventorySupplyFilters button{min-height:44px;flex:1 1 auto}#inventorySupplyFilters button[aria-pressed="true"]{outline:2px solid #22c55e;outline-offset:1px}
 
@@ -852,6 +853,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
       </div>
     </div>
     <div class="battle-stage-3d">
+    <canvas id="battleWeatherFX" aria-hidden="true" width="1" height="1" hidden></canvas>
     <div class="battle-monster arena-player">
       <h3>YOUR SCANBORN</h3>
       <div id="playerBattleMonster"></div>
@@ -1027,7 +1029,8 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="artwork-portraits.js?v=20261217-retina1-astralume2"></script>
 <script src="artwork-loading.js?v=20261217-retina1-battleaudit1"></script>
 <script src="seeker-avatar.js?v=20261216-seeker-v4-memory"></script>
-<script src="script.js?v=20261216-mobile-journey-fix"></script>
+<script src="weather-effects.js?v=1"></script>
+<script src="script.js?v=20261217-weather1"></script>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
 <p>Two free Arena modes, each with its own ranking. Keep this lobby open while searching or battling.</p>

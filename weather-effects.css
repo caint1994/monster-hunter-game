@@ -1,0 +1,15 @@
+/* Persistent arena weather: purely decorative and independent of creature rigs. */
+#battleWeatherFX {
+  position:absolute; left:0; width:100%; z-index:3;
+  pointer-events:none; user-select:none; -webkit-user-select:none;
+  display:block; opacity:1;
+}
+#battleWeatherFX[hidden] { display:none !important; }
+#battleArena .battle-stage-3d[data-weather="heat"] { background:radial-gradient(ellipse at 50% 0%,#98542988,transparent 80%),linear-gradient(160deg,#36261c,#10131c); }
+#battleArena .battle-stage-3d[data-weather="rain"] { background:radial-gradient(ellipse at 50% 0%,#447c9e88,transparent 80%),linear-gradient(160deg,#193650,#090e1b); }
+#battleArena .battle-stage-3d[data-weather="snow"] { background:radial-gradient(ellipse at 50% 0%,#a1d9f777,transparent 80%),linear-gradient(160deg,#29445d,#111d2c); }
+#battleArena .battle-stage-3d[data-weather="sand"] { background:radial-gradient(ellipse at 50% 0%,#ac875f88,transparent 80%),linear-gradient(160deg,#413925,#171721); }
+#battleArena .battle-stage-3d[data-weather="storm"] { background:radial-gradient(ellipse at 50% 0%,#5662a899,transparent 80%),linear-gradient(160deg,#232d4b,#0a1221); }
+#battleArena .battle-stage-3d[data-weather="growth"] { background:radial-gradient(ellipse at 50% 85%,#4e934a88,transparent 80%),linear-gradient(160deg,#193c32,#101c24); }
+#battleArena .battle-stage-3d[data-weather="eclipse"] { background:radial-gradient(ellipse at 50% 0%,#75438988,transparent 80%),linear-gradient(160deg,#241e42,#0b0a16); }
+#battleArena .battle-stage-3d[data-weather="dawn"] { background:radial-gradient(ellipse at 50% 0%,#e3ab6177,transparent 80%),linear-gradient(160deg,#4b3a2e,#131b28); }

@@ -859,6 +859,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (sectionId === "bestiarySection") renderBestiary();
     if (sectionId === "inventorySection") renderInventory();
     if(typeof currentBattle!=="undefined"&&(currentBattle?.autoEnabled||currentBattle?.autoChainTimer!=null))stopEasyBattle(currentBattle,"Auto paused — left battle.");
+    globalThis.window?.ScanbornWeather?.sync(null);
     if (sectionId === "battleSection") {
       document.getElementById("firstBattleTip").hidden = true;
       renderBattleSelection(Boolean(pendingWildEncounter));
@@ -1220,6 +1221,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const name=b[side].name;
     if(action==="weather"){
       b.weather={key,until:b.turn+4};
+      if(globalThis.window?.ScanbornWeather && b===currentBattle)window.ScanbornWeather.sync(key);
       return name+" calls "+weatherRules[key][0]+"!";
     }
     if(action==="trap"){
@@ -1228,6 +1230,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       return name+" sets "+hazardRules[key][0]+"!";
     }
     delete b.weather;
+    if(globalThis.window?.ScanbornWeather && b===currentBattle)window.ScanbornWeather.sync(null);
     if(b.hazards)delete b.hazards[side];
     return name+" clears the weather and its own side of the field.";
   }
@@ -10296,6 +10299,7 @@ function finishBattle(won, message) {
   if(!won&&currentBattle?.mandatoryWildBarcode&&!settleWildEncounter(currentBattle))message+=" Encounter resolution could not be saved; retry after checking storage.";
   const chainSpeed=won&&currentBattle?.autoEnabled&&currentBattle.standardNumber>0&&!currentBattle.replayStage?(currentBattle.easySpeed||1):0;
   battleFinished = true;
+  globalThis.window?.ScanbornWeather?.sync(null);
   renderBattleConditionGuide(currentBattle);
   stopEasyBattle(currentBattle,"");
   document.getElementById("firstBattleTip").hidden = true;
@@ -11982,6 +11986,7 @@ function renderField(b,active){
   if(!panel||!status)return;
   panel.hidden=battleFinished;
   const weather=activeWeather(b);
+  globalThis.window?.ScanbornWeather?.sync(!battleFinished&&weather?b.weather.key:null);
   const messages=[];
   if(weather)messages.push(weatherText(weather)+" · "+(b.weather.until-b.turn+1)+" turns");
   for(const side of ["player","enemy"]){
@@ -12261,6 +12266,7 @@ battleAgainButton.addEventListener("click", () => {
   if (!currentBattle?.tutorial) {pendingWildEncounter = null;restoreWildEncounter();}
   stopEasyBattle(currentBattle,"");
   currentBattle = null;
+  globalThis.window?.ScanbornWeather?.sync(null);
   developerPracticeSelected = false;
   championshipSelected = false; towerSelected=false;
   rivalModeSelected = false;
@@ -12669,6 +12675,7 @@ function renderSecureWild(){
   let panel=document.getElementById("secureWildBattlePanel");
   if(!panel){panel=document.createElement("div");panel.id="secureWildBattlePanel";battleArena.after(panel);}
   const view=secureWild.view();
+  globalThis.window?.ScanbornWeather?.sync(null);
   battleArena.style.display="none";
   battleSetup.style.display=view.battle?"none":"block";
   panel.hidden=false;
