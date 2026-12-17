@@ -57,3 +57,6 @@
 .world-home-ambient::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(circle at 13% 20%,#b8f7ff99 0 1px,transparent 2px),radial-gradient(circle at 65% 52%,#7be6ff77 0 1px,transparent 2px),radial-gradient(circle at 85% 14%,#bdfaff66 0 1px,transparent 2px),radial-gradient(circle at 40% 85%,#c4f4ff88 0 1px,transparent 2px);animation:world-home-glow 6s ease-in-out infinite}
 @media(prefers-reduced-motion:reduce){.world-home-ambient::after{animation:none}}
 .world-expedition-runner .creature-artwork img,.world-encounter .creature-artwork img{max-height:100%;max-width:100%;object-fit:contain}
+
+.scanborn-reduced-motion :is(.world-map-marker,.world-expedition-runner,.world-rift-ring,.world-encounter-art,.world-boss-fx,.world-club-complete,.world-seeker-idle,.world-victory-sparks i),.scanborn-reduced-motion .world-home-ambient::before,.scanborn-reduced-motion .world-home-ambient::after{animation:none!important}
+.scanborn-reduced-motion :is(.world-boss-fx,.world-victory-sparks){display:none!important}
