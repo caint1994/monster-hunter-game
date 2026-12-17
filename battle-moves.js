@@ -416,7 +416,8 @@
       const canvas=document.createElement('canvas'),g=canvas.getContext('2d');
       if(!g)return;
       const actor=source!==target && origin.querySelector?.('img')?.alt;
-      const custom=actor==="Reefrazor" ? window.scanbornMoves?.reefrazor :
+      const custom=actor==="Aquavelle" ? window.scanbornMoves?.aquavelle :
+                   actor==="Reefrazor" ? window.scanbornMoves?.reefrazor :
                    actor==="Coralith" ? window.scanbornMoves?.coralith :
                    actor==="Razorfinn" ? window.scanbornMoves?.razorfinn :
                    actor==="Smokewraith" ? window.scanbornMoves?.smokewraith :
