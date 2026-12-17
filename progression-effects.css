@@ -1,0 +1,12 @@
+.scanborn-progression-notice{position:fixed;z-index:1001;left:50%;transform:translateX(-50%);bottom:max(72px,calc(env(safe-area-inset-bottom) + 62px));width:min(82vw,300px);box-sizing:border-box;padding:9px 12px;display:flex;flex-direction:column;align-items:center;gap:3px;color:#eef7ff;text-align:center;background:#0b192bee;border:1px solid var(--progression-accent,#80caff);border-radius:14px;box-shadow:0 6px 26px #07111bba;pointer-events:none}
+dialog>.scanborn-progression-notice{position:fixed;bottom:max(12px,env(safe-area-inset-bottom));z-index:1001}
+.scanborn-progression-title{color:var(--progression-accent,#80caff);font-size:12px;letter-spacing:.04em;line-height:1.2}
+.scanborn-progression-label{font-size:16px;font-weight:700;line-height:1.15}
+.scanborn-progression-detail{font-size:11px;color:#c4d8e7;line-height:1.3}
+.scanborn-progression-stage{position:relative;isolation:isolate;width:100%;height:138px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.scanborn-progression-stage>.scanborn-progression-art{height:100%;width:100%!important;position:relative;z-index:0;min-height:0!important;background:none!important}
+.scanborn-progression-stage>.scanborn-progression-art img{height:100%!important;width:auto!important;max-width:100%!important;object-fit:contain}
+.scanborn-progression-canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;z-index:1}
+.reward-stage.scanborn-progression-custom>.reward-core,.reward-stage.scanborn-progression-custom>i{display:none}
+.reward-stage.scanborn-progression-custom{height:155px}
+@media(prefers-reduced-motion:reduce){.scanborn-progression-notice{transition:none;animation:none}}

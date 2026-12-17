@@ -104,6 +104,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 @media(max-height:500px){#scannerSection.scanner-fullscreen #status{bottom:8px;max-width:55%}#scannerSection.scanner-fullscreen #scanZoom{left:auto;right:10px;transform:none;bottom:8px}}
 </style>
 <link rel="stylesheet" href="discovery-effects.css?v=1">
+<link rel="stylesheet" href="progression-effects.css?v=1">
 </head>
 <body>
   <main class="game">
@@ -1034,7 +1035,8 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="weather-effects.js?v=1"></script>
 <script src="battle-effects.js?v=3-passives"></script>
 <script src="discovery-effects.js?v=1"></script>
-<script src="script.js?v=20261217-discoveryfx1"></script>
+<script src="progression-effects.js?v=1"></script>
+<script src="script.js?v=20261217-progressionfx1"></script>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
 <p>Two free Arena modes, each with its own ranking. Keep this lobby open while searching or battling.</p>
@@ -1157,7 +1159,17 @@ function renderArenaMatch(match){
  el('arenaBattleNote').textContent=match.note||'';
  updateArenaClock();
 }
+const arenaProgressRanks=new Map();
 function renderArenaResponse(data){
+ const oldMatch=currentArenaMatch;
+ const responseMode=data.match?.mode||data.mode||arenaMode;
+ const oldRank=arenaProgressRanks.get(responseMode);
+ const newRank=Number(data.rank);
+ if(Number.isSafeInteger(newRank)&&newRank>0)arenaProgressRanks.set(responseMode,newRank);
+ else arenaProgressRanks.delete(responseMode);
+ if(oldMatch?.id&&oldMatch.id===data.match?.id&&oldMatch.phase==='active'&&data.match.phase==='done'&&Number.isSafeInteger(oldRank)&&Number.isSafeInteger(newRank)&&newRank>0&&newRank<oldRank){
+   window.ScanbornProgressionFX?.notify({kind:'rank',type:'metal',color:'#80caff',title:'RANKED ARENA',label:'Rank #'+oldRank+' → #'+newRank,detail:arenaModes[responseMode]?.name||'Arena',host:el('liveSeekerLobby'),duration:3.2});
+ }
  const nextMode=data.match?.mode||data.mode;
  if(arenaModes[nextMode])arenaMode=nextMode;
  renderArenaMatch(data.match);

@@ -1994,6 +1994,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       updates.forEach(({m,before})=>{if(before===undefined)delete m.masteryWins;else m.masteryWins=before;});
       return " Mastery could not be saved.";
     }
+    if(globalThis.window?.ScanbornProgressionFX)updates.forEach(({m,before})=>progressionMonster({...m,masteryWins:before},m));
     const promotions=updates.filter(({m,rank})=>masteryRank(m).name!==rank).map(({m})=>m.name+" reached "+masteryRank(m).name);
     return " +1 Mastery victory for "+updates.length+" participating Scanborn"+"."+(promotions.length?" "+promotions.join(" • ")+"!":"");
   }
@@ -2296,6 +2297,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const nextCollection=[...collection,...additions],nextDonated=[...donatedMonsters,...essences];
       if(!saveCollection(nextCollection,nextDonated))return false;
       collection.push(...additions);donatedMonsters=nextDonated;
+      if(globalThis.window?.ScanbornProgressionFX)additions.forEach(m=>progressionMonster(null,m));
     }
     if(reward.gear!==null&&!barcodeClaimed(prefix+"GEAR")){
       const kinds=Object.keys(gearNames);
@@ -3132,7 +3134,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         if(expansion.breeding?.id!==egg.id||collection.some(m=>m.barcode===egg.id)||uniqueDiscoveryCount()-egg.baseline<25)return;
         const m={barcode:egg.id,familyId:egg.family,rarity:egg.rarity,level:1,xp:0,attack:egg.attack,defence:egg.defence,masteryWins:0,geneticTrait:geneticTrait({barcode:egg.id,geneticTrait:egg.geneticTrait})};
         updateMonsterForm(m);collection.push(m);if(!saveCollection()){collection.pop();status.textContent="Could not save hatch. Try again.";return;}
-        rememberBestiaryProgress();renderCollection();renderBreeding();rewardCelebration("BREEDING EGG HATCHED!",m.name,2,"🥚");
+        if(globalThis.window?.ScanbornProgressionFX)progressionMonster(null,m);rememberBestiaryProgress();renderCollection();renderBreeding();rewardCelebration("BREEDING EGG HATCHED!",m.name,2,"🥚");
       };card.append(label,bar,hatch,status);return;
     }
     const eligible=collection.filter(breedingEligible);
@@ -3223,7 +3225,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   const gearUpgradeCosts=[3,6,12,24];
-  function rewardCelebration(title,detail,tier=2,symbol="✦",previous=""){
+  function rewardCelebration(title,detail,tier=2,symbol="✦",previous="",progression=null){
     playGameSound(tier===4?"legendary":"reward");
     const dialog=document.createElement("dialog");dialog.className="reward-dialog reward-tier-"+tier;dialog.setAttribute("aria-label",title);
     const heading=document.createElement("h2");heading.textContent=title;
@@ -3236,7 +3238,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     dialog.append(heading,stage,description,change,button);document.body.append(dialog);
     button.onclick=()=>dialog.remove();dialog.addEventListener("cancel",e=>{e.preventDefault();dialog.remove();});
     if(typeof dialog.showModal==="function"){try{dialog.showModal();}catch(e){dialog.setAttribute("open","");}}else dialog.setAttribute("open","");
-    globalThis.window?.ScanbornDiscoveryFX?.reward(stage,tier,symbol,detail);
+    if(!progression||!globalThis.window?.ScanbornProgressionFX?.modal(stage,progression))globalThis.window?.ScanbornDiscoveryFX?.reward(stage,tier,symbol,detail);
     button.focus();
   }
   function upgradeGear(code){
@@ -3253,7 +3255,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(!saveExpansion({...expansion,claims:{...expansion.claims,[code]:{...gear,tier:gear.tier+1}}})){
       try{gameStorage.setItem(inventoryKey,JSON.stringify({...inventory,crystal:before}));inventory.crystal=before;alert("Upgrade failed. Crystals refunded.");}
       catch(e){inventoryWritable=false;alert("Upgrade interrupted. Crystal refund could not be saved. Keep your backup.");}
-    }else{rewardCelebration("EQUIPMENT UPGRADED!",gearRarities[gear.tier+1]+" "+gearNames[gear.gear],gear.tier+1,"⚒️",gearBonus(gear.gear,gear.tier)+gearBonusUnit(gear.gear)+" → "+gearBonus(gear.gear,gear.tier+1)+gearBonusUnit(gear.gear)+" bonus");}
+    }else{rewardCelebration("EQUIPMENT UPGRADED!",gearRarities[gear.tier+1]+" "+gearNames[gear.gear],gear.tier+1,"⚒️",gearBonus(gear.gear,gear.tier)+gearBonusUnit(gear.gear)+" → "+gearBonus(gear.gear,gear.tier+1)+gearBonusUnit(gear.gear)+" bonus",{kind:"gear",type:"metal",previousColor:["#94a3b8","#4ade80","#60a5fa","#c084fc","#fbbf24"][gear.tier],color:["#94a3b8","#4ade80","#60a5fa","#c084fc","#fbbf24"][gear.tier+1]});}
     renderInventory();
   }
   function geneBonus(monster,name){
@@ -3830,7 +3832,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const m={barcode:code,familyId:f.id,rarity:"Mythical",level:1,xp:0,attack:25,defence:25};
         updateMonsterForm(m);
         if(!saveCollection([...collection,m])){alert("Unable to save mythical creature.");return;}
-        collection.push(m);rememberBestiaryProgress();renderCollection();renderExpansionInventory();evolutionQueue.push({after:{...m},kind:"mythical"});showNextEvolution();
+        collection.push(m);if(globalThis.window?.ScanbornProgressionFX)progressionMonster(null,m);rememberBestiaryProgress();renderCollection();renderExpansionInventory();evolutionQueue.push({after:{...m},kind:"mythical"});showNextEvolution();
       };
       card.append(label,progress,unlock);root.append(card);
     });
@@ -3907,7 +3909,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const roll=Math.floor(hash/100)%100,rarity=roll<60?"Rare":roll<90?"Epic":"Legendary";
         const m={barcode:id,familyId:family.id,rarity,level:1,xp:0,attack:20,defence:20};updateMonsterForm(m);
         if(!saveCollection([...collection,m])){alert("Unable to save hatch.");return;}
-        collection.push(m);rememberBestiaryProgress();renderCollection();renderExpansionInventory();evolutionQueue.push({after:{...m},kind:"egg"});showNextEvolution();
+        collection.push(m);if(globalThis.window?.ScanbornProgressionFX)progressionMonster(null,m);rememberBestiaryProgress();renderCollection();renderExpansionInventory();evolutionQueue.push({after:{...m},kind:"egg"});showNextEvolution();
       };
       card.append(label,bar,hatch);root.append(card);
     });
@@ -4318,7 +4320,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       donatedMonsters = capsules;
       rememberXPRecipient(choice.target);
       chooser.hidden = true;
-      finishMonsterXP(before, choice.target);
+      finishMonsterXP(before, choice.target,{crystal:choice.earned});
       renderInventory();
       inventoryStatus.textContent = (choice.target.nickname || choice.target.name) +
         " received " + choice.earned + " XP from " + choice.changes.length + " crystals.";
@@ -4416,7 +4418,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       inventory[id]=nextInventory[id];
       rememberXPRecipient(chosen.monster);
       chooser.hidden=true;
-      finishMonsterXP(before,chosen.monster);
+      finishMonsterXP(before,chosen.monster,{crystal:chosen.applied});
       renderInventory();
       inventoryStatus.textContent=(chosen.monster.nickname||chosen.monster.name)+" gained "+chosen.applied+" EXP using "+chosen.used+" "+item.name+".";
     };
@@ -4708,7 +4710,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(item&&(item!=="stat_"+key||!useInventoryItem(item)))return false;
     const previous=monster.statTraining;
     monster.statTraining={...current,[key]:current[key]+1};
-    if(saveCollection())return true;
+    if(saveCollection()){
+      if(globalThis.window?.ScanbornProgressionFX)progressionMonster({...monster,statTraining:previous},monster,{stat:key,from:current[key],to:current[key]+1});
+      return true;
+    }
     if(previous===undefined)delete monster.statTraining;else monster.statTraining=previous;
     if(item){try{gameStorage.setItem(inventoryKey,JSON.stringify({...inventory,[item]:inventory[item]+1}));inventory[item]++;}catch(e){inventoryWritable=false;alert("Crystal refund failed. Keep your backup.");}}
     return false;
@@ -5528,7 +5533,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           renderExpeditions();
           if(typeof applyRewardNotificationBadges==="function")applyRewardNotificationBadges();
 
-          if(!expeditionActive())rewardCelebration("EXPEDITION COMPLETE!", "+"+route.amount+" "+itemCatalog[route.item].name,2,itemCatalog[route.item].emoji,route.name);
+          if(!expeditionActive())rewardCelebration("EXPEDITION COMPLETE!", "+"+route.amount+" "+itemCatalog[route.item].name,2,itemCatalog[route.item].emoji,route.name,{kind:"expedition",type:assigned?getBattleType(assigned):"water",art:assigned?()=>createArtwork(assigned,false):null});
         };card.append(claim);
         const cancel=document.createElement("button");cancel.type="button";cancel.textContent="RECALL WITHOUT REWARD";cancel.onclick=()=>{if(expeditionActive()===active&&confirm("Recall Scanborn and lose expedition progress?")){expeditionNotice=saveExpansion({...expansion,expedition:null})?"Scanborn recalled without reward.":"Recall could not be saved; your expedition is unchanged.";renderExpeditions();}};card.append(cancel);
         if(progress.remaining){
@@ -6908,7 +6913,7 @@ function selectBattleMode(mode) {
       donatedMonsters=next;
     }else{
       if(!saveCollection([...collection,m]))return false;
-      collection.push(m);rememberBestiaryProgress();
+      collection.push(m);if(globalThis.window?.ScanbornProgressionFX)progressionMonster(null,m);rememberBestiaryProgress();
     }
     return true;
   }
@@ -6988,6 +6993,7 @@ function selectBattleMode(mode) {
     const rewards=Array.from({length:reward.count},(_,index)=>makeMonster(index,reward.level,reward.rarity));
     if(!saveCollection([...collection,...rewards]))return false;
     collection.push(...rewards);
+    if(globalThis.window?.ScanbornProgressionFX)rewards.forEach(m=>progressionMonster(null,m));
     rememberBestiaryProgress();
     return true;
   }
@@ -8281,8 +8287,30 @@ function selectBattleMode(mode) {
     return applied;
   }
 
-  function finishMonsterXP(before, monster) {
+  function progressionMonster(before, monster, extra={}){
+    const fx=globalThis.window?.ScanbornProgressionFX;
+    if(!fx||!monster)return false;
+    try{
+      const prior=before?prestigeAchievements(before):[];
+      const earned=prestigeAchievements(monster).flatMap(([name,yes],i)=>yes&&!prior[i]?.[1]?[i]:[]);
+      const level=!!before&&monster.level>before.level;
+      const ability=level&&before.level<50&&monster.level>=50;
+      const max=level&&before.level<100&&monster.level>=100;
+      if(!level&&!extra.crystal&&!extra.stat&&!earned.length)return false;
+      const title=max?"MAXIMUM LEVEL":ability?"ABILITY UNLOCKED":extra.stat?"STAT UPGRADED":level?"LEVEL UP":extra.crystal?"ESSENCE ABSORBED":"PRESTIGE STAR EARNED";
+      const labels=[];
+      if(level)labels.push("Level "+before.level+" → "+monster.level);
+      if(ability&&max)labels.push("Level 50 ability unlocked");
+      if(extra.crystal)labels.push("+"+extra.crystal+" EXP from crystals/items");
+      if(extra.stat)labels.push((fx.stats[extra.stat]?.[0]||extra.stat)+" "+extra.from+" → "+extra.to+" / 10");
+      if(earned.length)labels.push(earned.map(i=>fx.stars[i][0]).join(" · ")+" · +"+earned.length+"% all stats");
+      const snapshot={...monster};
+      return fx.notify({kind:"monster",type:getBattleType(monster),title,label:monster.nickname||monster.name,detail:labels.join(" • "),ability,max,crystal:!!extra.crystal,stat:extra.stat,stars:earned,color:max?"#ffc964":extra.stat?fx.stats[extra.stat]?.[1]:undefined,art:()=>createArtwork(snapshot,false),duration:max||ability||earned.length?3.5:2.6});
+    }catch(error){console.warn("Progression visual unavailable",error);return false;}
+  }
+  function finishMonsterXP(before, monster, extra={}) {
     // Levels still increase stats, but species never evolves.
+    if(globalThis.window?.ScanbornProgressionFX)progressionMonster(before,monster,extra);
     rememberBestiaryProgress();
     renderCollection();
   }
@@ -8505,6 +8533,7 @@ function selectBattleMode(mode) {
       collection.push(monster);
       if(!addXP(monster,50)){collection.pop();status.textContent="Collection could not be saved. Try again.";return;}
 
+      if(globalThis.window?.ScanbornProgressionFX)progressionMonster(null,monster);
       collectButton.textContent = "SCANBORN COLLECTED!";
       collectButton.disabled = true;
       recordDiscovery("monster",monster.name,monster.rarity+(firstHunt?" · Starter collected":" · Added to BornDex"));
@@ -11475,6 +11504,7 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
       try {
         gameStorage.setItem(championshipKey, JSON.stringify(championshipWins + 1));
         championshipWins++;
+        if(championshipWins===1)globalThis.window?.ScanbornProgressionFX?.notify({kind:"champion",type:"light",color:"#ffc863",title:"GRAND CHAMPIONSHIP",label:"Champion trophy earned",duration:3.8});
         regionMessage = "🏆 GRAND CHAMPION! Trophy earned. ";
       } catch (error) { championshipWritable = false; regionMessage = "Championship won, but trophy could not be saved. "; }
     }
@@ -11482,6 +11512,7 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
       const region = regions[currentBattle.regionIndex];
       saveRegionVictory(currentBattle.regionIndex);
       const earnedMedal = saveBossMedal(currentBattle.regionIndex);
+      if(earnedMedal)globalThis.window?.ScanbornProgressionFX?.notify({kind:"medal",type:region.id,title:"BOSS MEDAL EARNED",label:region.medal,detail:region.name,duration:3.4});
       regionMessage = region.name + " cleared! " +
         (earnedMedal ? "🏅 " + region.medal + " earned! " :
           bossMedals.has(currentBattle.regionIndex) ?
