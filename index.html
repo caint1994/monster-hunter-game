@@ -854,6 +854,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     </div>
     <div class="battle-stage-3d">
     <canvas id="battleWeatherFX" aria-hidden="true" width="1" height="1" hidden></canvas>
+    <canvas id="battleConditionFX" aria-hidden="true" width="1" height="1" hidden style="position:absolute;left:0;width:100%;z-index:4;pointer-events:none"></canvas>
     <div class="battle-monster arena-player">
       <h3>YOUR SCANBORN</h3>
       <div id="playerBattleMonster"></div>
@@ -1030,7 +1031,8 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="artwork-loading.js?v=20261217-retina1-battleaudit1"></script>
 <script src="seeker-avatar.js?v=20261216-seeker-v4-memory"></script>
 <script src="weather-effects.js?v=1"></script>
-<script src="script.js?v=20261217-weather1"></script>
+<script src="battle-effects.js?v=1"></script>
+<script src="script.js?v=20261217-battlefx1"></script>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
 <p>Two free Arena modes, each with its own ranking. Keep this lobby open while searching or battling.</p>

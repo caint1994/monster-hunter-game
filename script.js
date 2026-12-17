@@ -859,6 +859,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (sectionId === "bestiarySection") renderBestiary();
     if (sectionId === "inventorySection") renderInventory();
     if(typeof currentBattle!=="undefined"&&(currentBattle?.autoEnabled||currentBattle?.autoChainTimer!=null))stopEasyBattle(currentBattle,"Auto paused — left battle.");
+    globalThis.window?.ScanbornBattleFX?.reset();
     globalThis.window?.ScanbornWeather?.sync(null);
     if (sectionId === "battleSection") {
       document.getElementById("firstBattleTip").hidden = true;
@@ -1561,6 +1562,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(!rule||damage<=0||b[other+"HP"]<=0||Math.random()>=rule[0])return "";
     if(kind==="life drain"){
       const before=b[side+"HP"];
+      globalThis.window?.ScanbornBattleFX?.event(side,"drain");
       b[side+"HP"]=Math.min(b[side+"MaxHP"],before+Math.floor(damage*rule[2]));
       if (b[side+"HP"] > before && typeof battleEffect === "function") battleEffect(side,b[side+"HP"]-before,"heal");
       return " Life drain restores "+(b[side+"HP"]-before)+" HP.";
@@ -1618,6 +1620,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const before=stats[key]||0;
     stats[key]=Math.max(-3,Math.min(3,before+delta));
     b.stages.set(monster,stats);
+    if(stats[key]!==before) globalThis.window?.ScanbornBattleFX?.event(monster===b.player?"player":"enemy",stats[key]>before?"up":"down");
     return stats[key]-before;
   }
   function battleSpeed(monster){
@@ -9948,6 +9951,7 @@ function updateBattleHealth() {
   enemyHealthBar.style.width = Math.min(100, enemyHP / enemyMax * 100) + "%";
 
   renderBattleConditionGuide(currentBattle);
+  if(!battleFinished) globalThis.window?.ScanbornBattleFX?.sync(currentBattle,["player","enemy"].map(side=>({identity:currentBattle[side],kind:combatCondition(currentBattle[side])?.kind,alive:currentBattle[side+"HP"]>0})));
   const conditionLabel=effectLabel;
   playerHealthText.textContent = playerHP + " / " + playerMax + " HP"+conditionLabel(currentBattle.player)+(playerIsDefending?" · Guarding":"")+(shieldCapsuleActive?" · Shield":"");
   enemyHealthText.textContent = enemyHP + " / " + enemyMax + " HP"+conditionLabel(currentBattle.enemy)+(currentBattle.enemyGuard?" · Guarding":"");
@@ -9959,6 +9963,7 @@ function updateBattleHealth() {
 }
 
 function bossVisual(title,phase=false){
+  if(phase) globalThis.window?.ScanbornBattleFX?.event("enemy","boss");
   playGameSound("boss");
   const arena=enemyBattleMonster;
   if(!arena)return;
@@ -10300,6 +10305,7 @@ function finishBattle(won, message) {
   const chainSpeed=won&&currentBattle?.autoEnabled&&currentBattle.standardNumber>0&&!currentBattle.replayStage?(currentBattle.easySpeed||1):0;
   battleFinished = true;
   globalThis.window?.ScanbornWeather?.sync(null);
+  globalThis.window?.ScanbornBattleFX?.finish();
   renderBattleConditionGuide(currentBattle);
   stopEasyBattle(currentBattle,"");
   document.getElementById("firstBattleTip").hidden = true;
@@ -10871,6 +10877,7 @@ function enemyAttack(previousAction = "") {
   if(enemyCore){
     const hit=rollCoreHit(enemyCore,damage,Math.random,enemy);
     if(!hit.damage){
+      globalThis.window?.ScanbornBattleFX?.event("player","miss");
       battleLog.textContent="TURN "+currentBattle.turn+": "+previousAction+" "+enemy.name+
         " missed with "+(usedSpecialty?usedSpecialty.name:breakingGuard?"RIFT BREAKER":speciesMove(enemy,true))+"!";
       updateBattleSignals();
@@ -11395,6 +11402,7 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
     currentBattle.rewardXP={saved:xpSaved, entries:xpSaved?xpResults.map(({monster,applied,base,boosted,levelBefore,levelAfter})=>({name:monster.nickname||monster.name,amount:applied,base,boosted,levelBefore,levelAfter})):[] ,maxLevel:!xpResults.length};
     if(xpSaved)xpResults.forEach(({monster,before})=>finishMonsterXP(before,monster));else xpResults.forEach(({monster,before})=>Object.assign(monster,before));
     renderArenaMonster(playerBattleMonster, currentBattle.player);
+    if(xpSaved&&xpResults.some(x=>x.monster.level>x.before.level)) globalThis.window?.ScanbornBattleFX?.event("player","level");
 
     battleLog.textContent = actionMessage + " " +
       currentBattle.enemy.name + " has been defeated!";
@@ -11785,7 +11793,7 @@ function useCoreMove(key){
     const base=move.pierce?getMoveDamage(player,enemy,move.power,false,true):
       standardMoveDamage(player,enemy,!!move.energy)*move.power;
     const hit=rollCoreHit(key,Math.round(base));
-    if(!hit.damage){endPlayerTurn(player.name+" missed with "+name+"!");return;}
+    if(!hit.damage){globalThis.window?.ScanbornBattleFX?.event("enemy","miss");endPlayerTurn(player.name+" missed with "+name+"!");return;}
     const multiplier=elementMultiplier(player,enemy,!!move.energy);
     const note=move.pierce?"Piercing attack!":multiplier>1?"Elemental advantage!":multiplier<1?"Element resisted!":"";
     applyPlayerAttack(hit.damage,"uses "+name,false,(hit.critical?"Critical hit! ":"")+note,
@@ -11897,6 +11905,7 @@ function overloadHeal(b,points){
   return "Restored "+amount+" HP.";
 }
 function applySurgeEffect(b,effect,dealt){
+  if(effect==="drain") globalThis.window?.ScanbornBattleFX?.event("player","drain");
   if(effect==="drain"||effect==="heal")return overloadHeal(b,effect==="drain"?dealt*.35:b.playerMaxHP*.2);
   if(effect==="pierce")return "";
   if(effect==="guard"){playerIsDefending=true;return "Guard ready.";}
@@ -11928,6 +11937,7 @@ function spendOverload(b,key){
   if(key==="firewall"){meter.firewall=true;message="Firewall · Next incoming hit blocked.";}
   if(key==="heal")message="Reconstruct · "+overloadHeal(b,b.playerMaxHP*.4);
   if(key==="reboot"){
+    if(combatCondition(b.player)||Object.values(b.stages?.get(b.player)||{}).some(v=>v<0)) globalThis.window?.ScanbornBattleFX?.event("player","cleanse");
     b.conditions?.delete(b.player);
     const stats=b.stages?.get(b.player)||{};
     for(const stat of Object.keys(stats))if(stats[stat]<0)stats[stat]=0;
@@ -12267,6 +12277,7 @@ battleAgainButton.addEventListener("click", () => {
   stopEasyBattle(currentBattle,"");
   currentBattle = null;
   globalThis.window?.ScanbornWeather?.sync(null);
+  globalThis.window?.ScanbornBattleFX?.reset();
   developerPracticeSelected = false;
   championshipSelected = false; towerSelected=false;
   rivalModeSelected = false;
@@ -12675,6 +12686,7 @@ function renderSecureWild(){
   let panel=document.getElementById("secureWildBattlePanel");
   if(!panel){panel=document.createElement("div");panel.id="secureWildBattlePanel";battleArena.after(panel);}
   const view=secureWild.view();
+  globalThis.window?.ScanbornBattleFX?.reset();
   globalThis.window?.ScanbornWeather?.sync(null);
   battleArena.style.display="none";
   battleSetup.style.display=view.battle?"none":"block";
