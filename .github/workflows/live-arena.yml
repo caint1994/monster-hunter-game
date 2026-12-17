@@ -17,6 +17,8 @@ jobs:
         run: npm ci --prefix tests/gifting
       - name: Check Arena controls and mode selection
         run: node --test live-arena.test.mjs
+      - name: Check final animation polish and mobile performance safeguards
+        run: node tests/polish-effects.test.cjs
       - name: Check Arena desktop and mobile browser flows
         run: node --test tests/arena-ui-browser.mjs
       - name: Check mode isolation, ratings and concurrent requests

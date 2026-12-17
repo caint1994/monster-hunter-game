@@ -897,6 +897,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(globalThis.window?.ScanbornWorldFX)globalThis.window.ScanbornWorldFX.section(section,previousSection,sectionId,Boolean(scannerStarting||firstHuntCamera));
     else if(section&&!reducedMotionRequested()&&typeof section.animate==="function"){section.getAnimations?.().forEach(a=>a.cancel());section.animate([{opacity:.65,transform:"translateY(5px)"},{opacity:1,transform:"translateY(0)"}],{duration:180,easing:"ease-out"});}
     globalThis.window?.ScanbornInterfaceFX?.section();
+    globalThis.window?.ScanbornPolishFX?.section();
   };
   const startButton = document.getElementById("startButton");
   const stopButton = document.getElementById("stopButton");
@@ -5339,6 +5340,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     title.textContent = monster.name;
 
     const art = createArtwork(monster, true);
+    globalThis.window?.ScanbornPolishFX?.creature(art,monster,battleElements(monster),true);
 
     const details = document.createElement("p");
     details.textContent =
@@ -5904,6 +5906,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       next.hidden=complete;
       skip.textContent=complete?"Replay dialogue":"Skip dialogue";
       globalThis.window?.ScanbornTransitions?.dialogue(scene,portrait,line);
+      globalThis.window?.ScanbornPolishFX?.story(scene,portrait);
     }
     const skip=storyButton("Skip dialogue",()=>{index=index<0?0:-1;draw();});
     copy.append(speaker,line);layout.append(portrait,copy);
@@ -7935,7 +7938,8 @@ function selectBattleMode(mode) {
     for(const [label,key] of [["HP","hp"],["ATK","attack"],["DEF","defence"],["SP.ATK","specialAttack"],["SP.DEF","specialDefence"],["SPD","speed"]]){const cell=document.createElement("span");cell.textContent=label+" "+values[key];stats.append(cell);}
     const moves=document.createElement("p");moves.textContent=equippedMoves(monster).map(key=>moveTitle(monster,key)).join(" • ")+" · "+gearText(expansion.equipped[monster.barcode]);
     const close=document.createElement("button");close.textContent="CLOSE CARD";const dismiss=()=>dialog.remove();close.onclick=dismiss;dialog.addEventListener("cancel",e=>{e.preventDefault();dismiss();});
-    card.append(name,prestigeDisplay(monster),createArtwork(monster,true),createTypeIdentity(monster),info,stats,moves);dialog.append(card,close);document.body.append(dialog);
+    const art=createArtwork(monster,true);globalThis.window?.ScanbornPolishFX?.creature(art,monster,battleElements(monster),true);
+    card.append(name,prestigeDisplay(monster),art,createTypeIdentity(monster),info,stats,moves);dialog.append(card,close);document.body.append(dialog);
     if(typeof dialog.showModal==="function"){try{dialog.showModal();}catch(e){dialog.setAttribute("open","");}}else dialog.setAttribute("open","");close.focus();
   }
   function collectibleInspectButton(monster){const button=document.createElement("button");button.textContent="INSPECT CARD";button.onclick=()=>inspectCollectibleCard(monster);return button;}
@@ -9235,6 +9239,7 @@ function selectBattleMode(mode) {
     document.getElementById("scannerActivity").textContent=scannerBusy?(scannerStarting?"STARTING CAMERA":"PROCESSING BARCODE"):scanner?"SCANNING":"RIFT SCANNER STANDBY";
     globalThis.window?.ScanbornInterfaceFX?.activity(document.getElementById("scannerActivity"),scannerBusy?"busy":scanner?"active":"idle");
     globalThis.window?.ScanbornInterfaceFX?.section();
+    globalThis.window?.ScanbornPolishFX?.section();
     photoInput.disabled=scannerBusy;
     photoButton.disabled=scannerBusy;
     cameraPhotoInput.disabled = scannerBusy;
@@ -10013,6 +10018,7 @@ function battleEffect(side, amount, kind = "hit", typed=false, move="", critical
   }
   if(kind==="hit" && amount>0)globalThis.window?.scanbornReactions?.hit(container,
     side==="player"?playerHealthBar:enemyHealthBar,side,animated?340:0,critical,strong,number);
+  if(kind==="hit"&&amount>0)globalThis.window?.ScanbornPolishFX?.impact(container,{type,move:title,critical,strong,delay:animated?340:0});
   container.append(number);
   setTimeout(()=>number.remove(),animated?1200:850);
 }
@@ -10072,6 +10078,11 @@ function updateBattleHealth() {
   globalThis.window?.ScanbornInterfaceFX?.heal(playerHealthBar,currentBattle.player,currentBattle,playerHP,playerMax,playerBattleMonster);
   globalThis.window?.ScanbornInterfaceFX?.heal(enemyHealthBar,currentBattle.enemy,currentBattle,enemyHP,enemyMax,enemyBattleMonster);
 
+  const stage=enemyBattleMonster.closest?.(".battle-stage-3d");
+  if(stage)stage.dataset.polishFast=String((currentBattle.easySpeed||1)>1);
+  globalThis.window?.ScanbornPolishFX?.hp(playerBattleMonster,currentBattle,currentBattle.player,playerHP,currentBattle.easySpeed>1);
+  globalThis.window?.ScanbornPolishFX?.hp(enemyBattleMonster,currentBattle,currentBattle.enemy,enemyHP,currentBattle.easySpeed>1);
+  globalThis.window?.ScanbornPolishFX?.section();
   renderBattleConditionGuide(currentBattle);
   if(!battleFinished) globalThis.window?.ScanbornBattleFX?.sync(currentBattle,["player","enemy"].map(side=>({identity:currentBattle[side],kind:combatCondition(currentBattle[side])?.kind,alive:currentBattle[side+"HP"]>0})));
   if(!battleFinished&&currentBattle.passiveEntryFX){
@@ -10242,6 +10253,8 @@ function renderArenaMonster(container, monster) {
   info.textContent = monster.name + " • Level " + monster.level;
   const art = createBattleArtwork(monster, container === playerBattleMonster ? "player" : "enemy");
   container.replaceChildren(art, info, createTypeIdentity(monster));
+  globalThis.window?.ScanbornPolishFX?.creature(art,monster,battleElements(monster));
+  if(container===enemyBattleMonster)globalThis.window?.ScanbornPolishFX?.arena(container.closest?.(".battle-stage-3d"),getBattleType(monster));
   void window.ScanbornArtwork?.loadMotion(monster.name);
   mountCreatureAnimation(container,monster,art);
   container.classList.remove("arena-boss","arena-boss-awakened");
