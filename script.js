@@ -5533,7 +5533,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           renderExpeditions();
           if(typeof applyRewardNotificationBadges==="function")applyRewardNotificationBadges();
 
-          if(!expeditionActive())rewardCelebration("EXPEDITION COMPLETE!", "+"+route.amount+" "+itemCatalog[route.item].name,2,itemCatalog[route.item].emoji,route.name,{kind:"expedition",type:assigned?getBattleType(assigned):"water",art:assigned?()=>createArtwork(assigned,false):null});
+          if(!expeditionActive())rewardCelebration("EXPEDITION COMPLETE!", "+"+route.amount+" "+itemCatalog[route.item].name,2,itemCatalog[route.item].emoji,route.name,globalThis.window?.ScanbornProgressionFX?{kind:"expedition",type:assigned?getBattleType(assigned):"water",art:assigned?()=>createArtwork(assigned,false):null}:null);
         };card.append(claim);
         const cancel=document.createElement("button");cancel.type="button";cancel.textContent="RECALL WITHOUT REWARD";cancel.onclick=()=>{if(expeditionActive()===active&&confirm("Recall Scanborn and lose expedition progress?")){expeditionNotice=saveExpansion({...expansion,expedition:null})?"Scanborn recalled without reward.":"Recall could not be saved; your expedition is unchanged.";renderExpeditions();}};card.append(cancel);
         if(progress.remaining){
