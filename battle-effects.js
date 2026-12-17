@@ -163,7 +163,108 @@ function fieldSync(id,state){
 }
 function art(i){return nodes[i]?.querySelector('.battle-artwork');}
 function visible(){return !document.hidden&&stage.getBoundingClientRect().width>0&&stage.getBoundingClientRect().height>0;}
+const passiveData={
+ fang:['Sharp Instinct','#ffbb8b','Physical attack +10%','PHYSICAL HIT',1],
+ shell:['Iron Hide','#bbd8e8','Physical defence +12%','PHYSICAL HIT RECEIVED',0],
+ tide:['Rising Tide','#6edaff','Energy attack +20% below half HP','ENERGY HIT • LOW HP',0],
+ clear:['Clear Mind','#a7f6df','Immune to sleep and confusion','CONDITION BLOCKED',0],
+ hunt:['Fierce Instinct','#ffb05c','Attack rises one stage after a knockout','KNOCKOUT • ATTACK +1',1],
+ fleet:['Fleet Foot','#a2e8d0','Speed +12%','SPEED BOOST',0],
+ charge:['Live Wire','#ffe276','Speed +20% at full HP','FULL HP • SPEED BOOST',0],
+ surge:['Overdrive','#c6a2ff','Energy attack +15%','ENERGY HIT',0],
+ steady:['Last Stand','#ffc581','Physical defence +25% below half HP','LOW HP • DEFENCE BOOST',1],
+ veil:['Energy Veil','#b2c7ff','Energy defence +12%','ENERGY HIT RECEIVED',1],
+ blaze:['Burning Spirit','#ff9b50','Pyro core moves +30% damage below 30% HP','LOW HP • PYRO ATTACK',0],
+ phoenix:['Phoenix Blood','#ffb366','Survive lethal hit from full HP at 1 HP','LETHAL HIT • SURVIVED',0],
+ pulse:['Deep Resonance','#dca5ff','Energy attack +10%','ENERGY HIT',1],
+ sturdy:['Unbroken','#e6d38b','Survive lethal hit from full HP at 1 HP','LETHAL HIT • SURVIVED',1],
+ cold:['Permafrost','#a9f2ff','Immune to freeze','FREEZE BLOCKED',0],
+ fortress:['Frozen Fortress','#a8d8ff','15% less physical move damage','PHYSICAL HIT RECEIVED',0],
+ chill:['Glacial Presence','#81e3ff','Opponent Speed −1 stage on first entry','FIRST ENTRY • SPEED −1',0]
+};
+function passiveStrike(x,y,dir,t,c){let q=clamp(t/.65),a=Math.sin(Math.PI*q);g.save();g.globalAlpha*=a;for(let j=0;j<3;j++){let xx=x+dir*(q*65+(j-1)*8),yy=y-35+j*25;g.beginPath();g.moveTo(xx-dir*23,yy-16);g.quadraticCurveTo(xx+dir*17,yy-13,xx+dir*26,yy+17);g.quadraticCurveTo(xx+dir*6,yy+1,xx-dir*23,yy-16);g.fillStyle=c+'ce';g.fill();path([[xx-dir*19,yy-12],[xx+dir*5,yy-6],[xx+dir*23,yy+15]],'#fff0cf',1.5,.9);}g.restore();}
+function passiveWave(x0,y0,x1,y1,t,c,sz=1){let q=clamp(t);if(q<=0||q>=1)return;let x=x0+(x1-x0)*q,y=y0+(y1-y0)*q-18*Math.sin(q*Math.PI),dir=x1>x0?1:-1;g.save();g.globalAlpha*=Math.sin(q*Math.PI);glow(x,y,35*sz,c+'50');for(let j=0;j<5;j++){let xx=x-dir*j*10,yy=y+Math.sin(j+q*7)*12;lineArc(xx,yy,12*sz+j*2,21*sz+j*2,dir>0?-1.15:Math.PI-1.15,dir>0?1.15:Math.PI+1.15,c,2.6-j*.34,1-j*.14);}g.restore();}
+function passivePlates(x,y,t,c,q,ice=false){let a=Math.sin(Math.PI*clamp(q));if(a<=0)return;g.save();g.globalAlpha*=a;glow(x,y,68,c+'2b');for(let i=0;i<7;i++){let an=i*TAU/7;let xx=x+Math.cos(an)*52,yy=y+Math.sin(an)*51;g.save();g.translate(xx,yy);g.rotate(an+.5);if(ice)crystal(0,0,12,0);else poly([[-13,-7],[-6,-13],[10,-9],[14,5],[5,13],[-10,7]],'#617b90b8',c,1.2);g.restore();}ring(x,y,63,60,c,1.5,.7);g.restore();}
+function passiveShield(x,y,t,c,q){let a=Math.sin(Math.PI*clamp(q));g.save();g.globalAlpha*=a;glow(x,y,74,c+'2b');ring(x,y,61,69,c,2.5,.85);ring(x,y,65,74,'#e8f7ff',.8,.65);for(let j=0;j<4;j++)lineArc(x,y,58,66,t*1.8+j*TAU/4,t*1.8+j*TAU/4+.7,c,2.5,.9);g.restore();}
+function passivePhoenix(x,y,t,c){
+ let q=clamp(t/1.5),a=Math.sin(q*Math.PI);g.save();g.globalAlpha*=a;
+ glow(x,y,77,'#ff692c36');
+ for(let dir of [-1,1]){
+   for(let i=0;i<9;i++){
+     let f=i/8,rootX=x+dir*(22+f*5),rootY=y+27-f*13,tx=x+dir*(35+f*39),ty=y-10-f*65+Math.sin(t*9+i)*3;
+     let gr=g.createLinearGradient(rootX,rootY,tx,ty);gr.addColorStop(0,'#ff5e2320');gr.addColorStop(.32,'#ff7c35a0');gr.addColorStop(.72,'#ffd36ac8');gr.addColorStop(1,'#fff3afb0');
+     g.beginPath();g.moveTo(rootX,rootY);g.bezierCurveTo(rootX+dir*16,rootY-19,tx-dir*12,ty+6,tx,ty);g.bezierCurveTo(tx-dir*4,ty+22,tx-dir*15,ty+32,rootX+dir*7,rootY+8);g.closePath();g.fillStyle=gr;g.fill();
+     g.beginPath();g.moveTo(rootX+dir*5,rootY);g.quadraticCurveTo(tx-dir*11,ty+15,tx,ty);g.strokeStyle='#fff0a6b0';g.lineWidth=.9;g.stroke();
+   }
+ }
+ for(let i=0;i<24;i++){let an=i*TAU/24,px=x+Math.cos(an)*(20+q*54),py=y+Math.sin(an)*(23+q*60);spark(px,py,3,c,a);}
+ ring(x,y+65,45+q*24,9,'#ffcc69',2.2,a);g.restore();
+}
+
+function paintPassive(e,t,points){
+ const key=e.key.slice(8),d=passiveData[key],p=points[e.i],other=points[1-e.i];
+ if(!d||!p)return;
+ const c=d[1],q=clamp(t/e.duration),a=Math.sin(q*Math.PI),dir=e.i?-1:1;
+ // Position on the real artwork bounds. Retain approved battle rigs and attack movement.
+ g.save();g.translate(p.x,p.y);g.scale(p.s,p.s);g.globalAlpha*=a;
+ const xx=other?(other.x-p.x)/p.s:dir*150,yy=other?(other.y-p.y)/p.s:0;
+ switch(key){
+ case 'fang':
+  glow(dir*28,-5,34,c+'66');passiveStrike(dir*27,0,dir,q*.65,c);
+  break;
+ case 'shell':passivePlates(0,0,t,c,q);break;
+ case 'tide':
+  for(let i=0;i<3;i++){let z=(t*.75+i/3)%1;lineArc(0,54-z*105,47+z*9,12,Math.PI*.1,Math.PI*1.9,c,2.2,Math.sin(z*Math.PI));}
+  for(let i=0;i<17;i++){let z=(t*.85+rand(i))%1;ring((rand(i+11)-.5)*108,56-z*115,3,3,'#c7faff',1,.75*Math.sin(z*Math.PI));}
+  passiveWave(0,0,xx,yy,q,c,1.1);break;
+ case 'clear':
+  passiveShield(0,0,t,c,q);
+  for(let i=0;i<5;i++){let z=i*TAU/5+t*.8;ring(Math.cos(z)*38,-49+Math.sin(z)*12,5,5,'#d4fffd',1.4,1-q);}
+  path([[-14,-62],[-4,-52],[13,-71]],'#baffdf',3,1-q);break;
+ case 'hunt':bursts(0,0,t,c);aura(0,0,t,c);break;
+ case 'fleet':
+  for(let i=0;i<10;i++){let z=(t*.9+i*.1)%1;path([[-dir*(20+z*66),-49+i*11],[-dir*(55+z*66),-46+i*11]],'#c1fae9',1.5,1-z);}
+  ring(0,58,48,9,c,1.7);break;
+ case 'charge':
+ case 'surge':
+  if(key==='surge')aura(0,0,t,c);
+  for(let i=0;i<4;i++){let z=i*TAU/4+t*.7;bolt(Math.cos(z)*53,Math.sin(z)*53,Math.cos(z+1.5)*48,Math.sin(z+1.5)*49,Math.floor(t*7)+i*12,key==='charge'?'#ffe279':'#e4cbff');}
+  if(key==='surge'&&other){bolt(dir*25,-16,xx-dir*15,yy+11,Math.floor(t*9)*5,'#dcb6ff');bolt(dir*12,15,xx-dir*25,yy-14,Math.floor(t*7)*11,'#fff2b1');}
+  else for(let i=0;i<8;i++){let z=i*TAU/8+t;spark(Math.cos(z)*62,Math.sin(z)*61,2.5,'#fdf5b5');}
+  break;
+ case 'steady':
+  passiveShield(0,0,t,c,q);
+  for(let i=0;i<5;i++){let px=(i-2)*20;poly([[px-8,55],[px-6,38],[px+7,38],[px+9,55]],'#c68d548f','#ffe0a0',.8);}
+  ring(0,57,62,12,c,2);break;
+ case 'veil':
+  passiveShield(0,0,t,c,q);for(let i=0;i<5;i++){let z=t+i*TAU/5;lineArc(0,0,62,67,z,z+1.4,'#ccdeff',2);}
+  glow(0,0,69,'#b2c7ff30');break;
+ case 'blaze':conditionFx('burn',0,0,t,1);passiveWave(0,0,xx,yy,q,'#ff9d4d',1.4);break;
+ case 'phoenix':passivePhoenix(0,0,q*1.5,c);break;
+ case 'pulse':
+  for(let i=0;i<4;i++){let z=(t*.8+i/4)%1;ring(0,0,14+z*52,13+z*52,c,2.4,1-z);}
+  glow(0,0,43,c+'55');passiveWave(0,0,xx,yy,q,c,1.2);break;
+ case 'sturdy':
+  passiveShield(0,0,t,c,q);
+  for(let i=0;i<10;i++){let z=i*TAU/10,px=Math.cos(z)*(42+q*27),py=Math.sin(z)*(40+q*27);poly([[px-5,py-6],[px+5,py-1],[px+1,py+7]],'#e4d2a383','#fff0c4',.8);}
+  ring(0,62,45+q*23,11,c,2);break;
+ case 'cold':
+  passiveShield(0,0,t,c,q);
+  for(let i=0;i<12;i++){let z=i*TAU/12;crystal(Math.cos(z)*(33+q*37),Math.sin(z)*(28+q*37),4+rand(i)*3,z);}break;
+ case 'fortress':passivePlates(0,0,t,c,q,true);passiveShield(0,0,t,'#c0f7ff',q);break;
+ case 'chill':
+  for(let i=0;i<3;i++)ring(0,56,16+q*80,6+q*22,c,2,1-q);
+  passiveWave(0,0,xx,yy,q,c,1.2);
+  if(other){for(let i=0;i<9;i++){let z=(t*.45+rand(i))%1;spark(xx+(rand(i+40)-.5)*100,yy-60+z*115,2,c);}bursts(xx,yy,t,c,'down');}break;
+ }
+ g.restore();
+ // Keep the activation caption within the artwork area at phone sizes.
+ g.save();g.globalAlpha*=a;g.font='bold '+Math.max(9,Math.min(12,p.s*12))+'px sans-serif';
+ const w=g.measureText(d[0]).width+12, y=Math.max(3,p.y-70*p.s);
+ g.fillStyle='#091524e6';g.fillRect(p.x-w/2,y,w,17);txt(d[0],p.x,y+12,Math.max(9,Math.min(12,p.s*12)),c,true,'center');g.restore();
+}
 function paintEvent(e,t,points){
+ if(e.key.startsWith("passive-")){paintPassive(e,t,points);return;}
  if(['hazard-trigger','hazard-clear','amplify-hit','firewall-block','reconstruct','reboot','surge-charge','disrupt-pulse'].includes(e.key)){paintFieldEvent(e,t,points);return;}
  const i=e.i,p=points[i];if(!p)return;
  const {x,y,s}=p,q=clamp(t/e.duration),a=1-q;
@@ -222,7 +323,7 @@ function motion(i,key){
  else a.animate([{translate:(dir*24)+'px 0',opacity:.35},{translate:'0 0',opacity:1}],{duration:420,easing:'ease-out'});}catch{}
 }
 function event(side,key,old){let i=ids.indexOf(side);if(i<0)return;
- const duration=({drain:1.35,up:.8,down:.8,intro:.65,switch:.65,miss:.55,cleanse:.85,release:.35,level:1.5,boss:1.5,'hazard-trigger':.9,'hazard-clear':.65,'amplify-hit':.85,'firewall-block':.9,reconstruct:1.45,reboot:1.1,'surge-charge':1.35,'disrupt-pulse':.85})[key];if(!duration)return;
+ const duration=key.startsWith("passive-")&&Object.hasOwn(passiveData,key.slice(8))?(["phoenix","sturdy","chill","hunt"].includes(key.slice(8))?1.5:1.05):({drain:1.35,up:.8,down:.8,intro:.65,switch:.65,miss:.55,cleanse:.85,release:.35,level:1.5,boss:1.5,'hazard-trigger':.9,'hazard-clear':.65,'amplify-hit':.85,'firewall-block':.9,reconstruct:1.45,reboot:1.1,'surge-charge':1.35,'disrupt-pulse':.85})[key];if(!duration)return;
  events=events.filter(e=>e.i!==i||e.key!==key);events.push({i,key,old,start:now(),duration});if(events.length>12)events.shift();
  if(['intro','switch','miss'].includes(key))motion(i,key);refresh();
 }
@@ -238,7 +339,7 @@ function sync(id,states){
  }
  if(!hasPersistent()&&!events.length)stop();else refresh();
 }
-function finish(){fieldState={hazards:[null,null],amplify:false,firewall:false,disrupt:[false,false]};active=[null,null];battle=null;events=events.filter(e=>e.key==='level'||e.key==='amplify-hit');if(events.length)refresh();else stop();}
+function finish(){fieldState={hazards:[null,null],amplify:false,firewall:false,disrupt:[false,false]};active=[null,null];battle=null;events=events.filter(e=>e.key==='level'||e.key==='amplify-hit'||e.key.startsWith('passive-'));if(events.length)refresh();else stop();}
 function reset(){fieldState={hazards:[null,null],amplify:false,firewall:false,disrupt:[false,false]};clearTimeout(reducedTimer);reducedTimer=null;battle=null;active=[null,null];events=[];stop();}
 document.addEventListener('visibilitychange',refresh);window.addEventListener('resize',refresh);
 media.addEventListener?.('change',refresh);

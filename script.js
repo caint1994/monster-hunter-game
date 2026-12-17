@@ -1415,16 +1415,35 @@ document.addEventListener("DOMContentLoaded", async () => {
     const values=["hp","attack","defence","specialAttack","specialDefence","speed"].map(k=>individualPotential(m,k));
     return values.reduce((a,b)=>a+b,0)+" / 48";
   }
+  // Cosmetic activation hooks are separate from read-only damage/speed projections.
+  function statPassive(m,key,battle){
+    const passive=activePassive(m,battle);
+    if(passive?.stat!==key)return null;
+    const side=battle?.player===m?"player":"enemy";
+    const hp=battle?.[side+"HP"],max=battle?.[side+"MaxHP"];
+    if(passive.condition==="full"&&(!max||hp!==max))return null;
+    if(passive.condition==="half"&&(!max||hp*2>=max))return null;
+    return passive;
+  }
+  function passiveVisual(b,m,id){
+    if(!id||!b||b!==currentBattle||b.easySpeed>1)return;
+    const side=b.player===m?"player":b.enemy===m?"enemy":null;
+    if(side)globalThis.window?.ScanbornBattleFX?.event(side,"passive-"+id);
+  }
+  function damagePassiveVisuals(b,a,d,typed,elemental){
+    const side=b.player===a?"player":"enemy";
+    const offensive=statPassive(a,typed?"specialAttack":"attack",b);
+    const defensive=statPassive(d,typed?"specialDefence":"defence",b);
+    if(offensive)passiveVisual(b,a,offensive.id);
+    if(defensive)passiveVisual(b,d,defensive.id);
+    if(elemental&&activePassive(a,b)?.id==="blaze"&&b[side+"HP"]<b[side+"MaxHP"]*.3)passiveVisual(b,a,"blaze");
+    if(!typed&&activePassive(d,b)?.id==="fortress")passiveVisual(b,d,"fortress");
+  }
   function soloFactor(m,key,battle){
     const nature=monsterPersonality(m);
     let factor=nature?.up===key?1.1:nature?.down===key ? 1-nature.penalty/100 : 1;
-    const passive=activePassive(m,battle);
-    if(passive?.stat!==key)return factor;
-    const side=battle?.player===m?"player":"enemy";
-    const hp=battle?.[side+"HP"],max=battle?.[side+"MaxHP"];
-    if(passive.condition==="full"&&(!max||hp!==max))return factor;
-    if(passive.condition==="half"&&(!max||hp*2>=max))return factor;
-    return factor*passive.factor;
+    const passive=statPassive(m,key,battle);
+    return passive?factor*passive.factor:factor;
   }
   function soloDamageFactor(a,d,typed,elemental,b){
     let scale=soloFactor(a,typed?"specialAttack":"attack",b)/soloFactor(d,typed?"specialDefence":"defence",b);
@@ -1439,10 +1458,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       return {damage,note:""};
     b.savedByPassive??=new Set();
     b.savedByPassive.add(m);
+    passiveVisual(b,m,p.id);
     return {damage:hp-1,note:" "+p.name+" saved "+m.name+" at 1 HP!"};
   }
   function knockoutBonus(m){
     if(activePassive(m,currentBattle)?.id!=="hunt"||!shiftStage(m,"attack",1))return "";
+    passiveVisual(currentBattle,m,"hunt");
     return " Fierce Instinct raised "+m.name+"’s attack!";
   }
   function entryPassive(b,side){
@@ -1450,7 +1471,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(activePassive(m,b)?.id!=="chill"||b.entered?.has(m))return;
     b.entered??=new Set();
     b.entered.add(m);
-    shiftStage(b[side==="player"?"enemy":"player"],"speed",-1);
+    if(shiftStage(b[side==="player"?"enemy":"player"],"speed",-1)){
+      // Entry may precede artwork rendering or the initial FX sync.
+      b.passiveEntryFX??=new Set();
+      b.passiveEntryFX.add(m);
+    }
   }
   function individualityPanel(m){
     const box=document.createElement("section");
@@ -1570,8 +1595,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       return " Life drain restores "+(b[side+"HP"]-before)+" HP.";
     }
     const passive=activePassive(b[other],b);
-    if((passive?.id==="cold"&&kind==="freeze")||(passive?.id==="clear"&&["sleep","confusion"].includes(kind)))
+    if((passive?.id==="cold"&&kind==="freeze")||(passive?.id==="clear"&&["sleep","confusion"].includes(kind))){
+      passiveVisual(b,b[other],passive.id);
       return " "+passive.name+" blocked "+kind+"!";
+    }
     b.conditions??=new Map();
     if(combatCondition(b[other]))return "";
     b.conditions.set(b[other],{kind,remaining:rule[1],lastTurn:-1});
@@ -9954,6 +9981,10 @@ function updateBattleHealth() {
 
   renderBattleConditionGuide(currentBattle);
   if(!battleFinished) globalThis.window?.ScanbornBattleFX?.sync(currentBattle,["player","enemy"].map(side=>({identity:currentBattle[side],kind:combatCondition(currentBattle[side])?.kind,alive:currentBattle[side+"HP"]>0})));
+  if(!battleFinished&&currentBattle.passiveEntryFX){
+    for(const m of currentBattle.passiveEntryFX)passiveVisual(currentBattle,m,"chill");
+    currentBattle.passiveEntryFX.clear();
+  }
   if(!battleFinished) globalThis.window?.ScanbornBattleFX?.fieldSync?.(currentBattle,{hazards:currentBattle.hazards,amplify:currentBattle.overload?.amplify,firewall:currentBattle.overload?.firewall,disrupt:Object.fromEntries(["player","enemy"].map(side=>[side,currentBattle[side+"HP"]>0&&currentBattle.overload?.target===currentBattle[side]&&currentBattle.overload?.until>currentBattle.turn]))});
   const conditionLabel=effectLabel;
   playerHealthText.textContent = playerHP + " / " + playerMax + " HP"+conditionLabel(currentBattle.player)+(playerIsDefending?" · Guarding":"")+(shieldCapsuleActive?" · Shield":"");
@@ -10926,6 +10957,9 @@ function enemyAttack(previousAction = "") {
     shieldCapsuleActive = false;
     action += "("+shieldText+") ";
   }
+  const typedHit=usedSpecialty?!!usedSpecialty.energy:enemyCore==="energy"||(!enemyCore&&specialMotion&&!breakingGuard);
+  const elementalHit=usedSpecialty?!usedSpecialty.pierce:enemyCore?enemyCore!=="breaker":typedHit;
+  damagePassiveVisuals(currentBattle,enemy,player,typedHit,elementalHit);
   const survival=surviveHit(currentBattle,"player",damage);
   const actual = Math.min(currentBattle.playerHP,survival.damage);
   if(actual>0)chargeOverload(currentBattle,8+(guarded?12:0));
@@ -11288,7 +11322,7 @@ function startArenaBattle(tutorial = false) {
 function applyPlayerAttack(damage, action, skipCounterattack = false,
                            bonus = "", charge = 0, breaker = false, secondaryMove = false,
                            motionStyle = secondaryMove || breaker ? "special" : "attack",
-                           advantage=false,surgeEffect=null,critical=false,extraStrong=false,visualTitle=null,tacticalEffect=null) {
+                           advantage=false,surgeEffect=null,critical=false,extraStrong=false,visualTitle=null,tacticalEffect=null,passiveTyped=false,passiveElemental=false,passiveApplied=true) {
   if (!currentBattle || battleFinished ||
       currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
 
@@ -11308,6 +11342,7 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
       : " Enemy Guard absorbed part of the hit!";
   }
 
+  if(passiveApplied)damagePassiveVisuals(currentBattle,currentBattle.player,currentBattle.enemy,passiveTyped,passiveElemental);
   const survival=surviveHit(currentBattle,"enemy",effective);
   const actualDamage = Math.min(currentBattle.enemyHP, survival.damage);
   currentBattle.enemyHP = Math.max(0, currentBattle.enemyHP - actualDamage);
@@ -11497,6 +11532,12 @@ function resolveOffensiveTurn(action,key){
   if(!battle || pacedBattle===battle)return;
   const player=battle.player;
   const act=()=>{const c=conditionTurn("player",!coreMoves[key]?.energy);if(c.skip){endPlayerTurn(c.note);return;}action();if(c.note)battleLog.textContent=c.note+battleLog.textContent;};
+  if(!coreMoves[key]?.priority){
+    for(const m of [player,battle.enemy]){
+      const p=statPassive(m,"speed",battle);
+      if(p)passiveVisual(battle,m,p.id);
+    }
+  }
   if(!enemyHasInitiative(player,battle.enemy,key)){act();return;}
   lockBattleTurn(battle);
   enemyAttack(battle.enemy.name+(coreMoves[key]?.priority<0?" acts first (heavy move charges).":" acts first (Speed)."));
@@ -11803,7 +11844,7 @@ function useCoreMove(key){
     const note=move.pierce?"Piercing attack!":multiplier>1?"Elemental advantage!":multiplier<1?"Element resisted!":"";
     applyPlayerAttack(hit.damage,"uses "+name,false,(hit.critical?"Critical hit! ":"")+note,
       move.gain||0,!!move.pierce,!!move.effect,move.pierce||move.energy?"special":"attack",!move.pierce&&multiplier>1,null,hit.critical,false,
-      move!==coreMoves[key]?coreMoves[key].name:null,move.tactical||null);
+      move!==coreMoves[key]?coreMoves[key].name:null,move.tactical||null,!!move.energy,!move.pierce);
   },key);
 }
 const plans={
@@ -11934,7 +11975,7 @@ function spendOverload(b,key){
     const move=surgeFor(b.player);
     const damage=getMoveDamage(b.player,b.enemy,move.power,move.energy,false,true);
     applyPlayerAttack(damage,"unleashes "+move.name,false,"",0,move.effect==="pierce",false,"special",false,move.effect,false,
-      Boolean(globalThis.window?.scanbornReactions && elementMultiplier(b.player,b.enemy,move.energy,b)>1));
+      Boolean(globalThis.window?.scanbornReactions && elementMultiplier(b.player,b.enemy,move.energy,b)>1),null,null,!!move.energy,true);
     return;
   }
   let message="";
@@ -12082,6 +12123,8 @@ defendButton.addEventListener("click", performBattleGuard);
 function applySignatureAttack(...args) {
   // Presentation metadata is independent of move text and damage calculations.
   args[7] = "special";
+  // Lightning Surge uses its own fixed formula, not the shared passive damage multiplier.
+  if(currentBattle.player.familyId==="electric")args[16]=false;
   if(globalThis.window?.scanbornReactions && currentBattle.player.familyId==="mythfire")
     args[11]=elementMultiplier(currentBattle.player,currentBattle.enemy,false,currentBattle)>1;
   return applyPlayerAttack(...args);
