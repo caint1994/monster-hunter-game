@@ -416,7 +416,8 @@
       const canvas=document.createElement('canvas'),g=canvas.getContext('2d');
       if(!g)return;
       const actor=source!==target && origin.querySelector?.('img')?.alt;
-      const custom=actor==="Razorfinn" ? window.scanbornMoves?.razorfinn :
+      const custom=actor==="Coralith" ? window.scanbornMoves?.coralith :
+                   actor==="Razorfinn" ? window.scanbornMoves?.razorfinn :
                    actor==="Smokewraith" ? window.scanbornMoves?.smokewraith :
                    actor==="Mourveil" ? window.scanbornMoves?.mourveil :
                    actor==="Cindergeist" ? window.scanbornMoves?.cindergeist :
