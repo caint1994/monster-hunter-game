@@ -18,7 +18,7 @@
     Luminala:"luminala.js?v=1", Prismwing:"prismwing.js?v=1", Solmystra:"solmystra.js?v=1",
     Ferravex:"ferravex.js?v=1", Gearmantis:"gearmantis.js?v=1", Steelarchon:"steelarchon.js?v=1",
     Scorpionyx:"scorpionyx.js?v=1", Virofang:"virofang.js?v=1",
-    Venomcoil:"venomcoil.js?v=1", Psionyx:"psionyx.js?v=1"
+    Venomcoil:"venomcoil.js?v=1", Psionyx:"psionyx.js?v=1", Nebuloom:"nebuloom.js?v=1"
   });
   function portrait(name, full) {
     if (!Object.hasOwn(roster, name)) return null;
