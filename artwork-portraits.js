@@ -17,12 +17,12 @@ window.ScanbornMonsterPortraits = Object.freeze({
     "ac15996f31720ef6896b0d8cab059fc20cbdca729ca90a13b44049c96f53f9e9"
   ],
   "Astralume": [
-    768,
-    768,
+    1254,
+    1254,
     420,
     420,
-    "057c8b16514326126a7a9dbbfde6ff26070285f0602f10082a76fa00c3e6df72",
-    "369dafb51c1f41532e7f6f2816c3be39201727decc0ee2f40727ecfe7b672d2c"
+    "70fbe8f306ad3dd8f5d08cf0b3a6506ffb008baaff241406e3dc318e77ba5a94",
+    "5d529d20c481883168fb6530aaad56c165c6363fec428a64fce28ba42ac5c075"
   ],
   "Blazetail": [
     768,

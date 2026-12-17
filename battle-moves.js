@@ -416,7 +416,8 @@
       const canvas=document.createElement('canvas'),g=canvas.getContext('2d');
       if(!g)return;
       const actor=source!==target && origin.querySelector?.('img')?.alt;
-      const custom=actor==="Nebuloom" ? window.scanbornMoves?.nebuloom :
+      const custom=actor==="Astralume" ? window.scanbornMoves?.astralume :
+                   actor==="Nebuloom" ? window.scanbornMoves?.nebuloom :
                    actor==="Psionyx" ? window.scanbornMoves?.psionyx :
                    actor==="Venomcoil" ? window.scanbornMoves?.venomcoil :
                    actor==="Virofang" ? window.scanbornMoves?.virofang :
