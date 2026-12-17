@@ -1,4 +1,4 @@
-export function createClubBossHunt({request, find}) {
+export function createClubBossHunt({request, find, onVisual}) {
   const arena = find("clubBossArena");
   const status = find("clubBossStatus");
   const start = find("clubBossStart");
@@ -34,6 +34,7 @@ export function createClubBossHunt({request, find}) {
     current = state;
     if (!state) {
       arena.hidden = true;
+      try{onVisual?.(null);}catch{}
       return;
     }
 
@@ -73,6 +74,7 @@ export function createClubBossHunt({request, find}) {
       status.textContent = attempt?.turns ? "Your last move dealt " + attempt.lastDamage + " damage." : "";
     }
     controls();
+    try{onVisual?.(state);}catch{}
   }
 
   async function act(action, move) {

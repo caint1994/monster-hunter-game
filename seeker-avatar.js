@@ -123,6 +123,7 @@ function loadAssets(raw){
   return Promise.all((raw===undefined?assetNames:requiredAssets(raw)).map(loadSheet));
 }
 function renderAvatar(canvas,raw){
+  const blinking=arguments[2]===true;
   const state=normalize(raw);
   if(!requiredAssets(state).every(key=>clean[key]))throw new Error("Seeker artwork not loaded");
   if(canvas.width!==W)canvas.width=W;if(canvas.height!==H)canvas.height=H;
@@ -157,6 +158,7 @@ function headImage(sex,tone,eye){const key=[sex,tone,eye].join(":");const cached
 if(eye){const d=g.getImageData(0,0,c1.width,c1.height),a=d.data,t=irisTargets[eye];for(let y=0;y<c1.height;y++)for(let x=0;x<c1.width;x++){const dx=x-(c-l),dy=y-(cy-top),ix=Math.min(Math.abs(dx-45),Math.abs(dx+45));if((ix/14)**2+(dy/13)**2>1)continue;const i=(y*c1.width+x)*4,R=a[i],G=a[i+1],B=a[i+2],lum=.2126*R+.7152*G+.0722*B;if(a[i+3]<50||R<G+7||G<B+2||lum<35||lum>175||R-G>65)continue;for(let j=0;j<3;j++)a[i+j]=Math.min(255,t[j]*lum/96);}g.putImageData(d,0,0);}
 return cachePut(faceCache,key,{canvas:c1,l,c,top,cy});}
 function drawFace(){const sx=state.sex,q=headImage(sx,state.skinColor,state.eyeColor),scale=sx?.355:.385,eyeY=sx?113:85;ctx.drawImage(q.canvas,C+(q.l-q.c)*scale,eyeY+(q.top-q.cy)*scale,q.canvas.width*scale,q.canvas.height*scale);}
+function drawBlink(){if(!blinking)return;const y=state.sex?113:85;for(const x of state.sex?[172,208]:[172,209]){const pix=ctx.getImageData(x,y+10,1,1).data;if(pix[3]<200)continue;const tone="rgb("+pix[0]+","+pix[1]+","+pix[2]+")",dark="rgb("+Math.round(pix[0]*.79)+","+Math.round(pix[1]*.79)+","+Math.round(pix[2]*.79)+")";const lid=ctx.createLinearGradient(x,y-6,x,y+7);lid.addColorStop(0,dark);lid.addColorStop(.48,tone);lid.addColorStop(1,tone);ctx.fillStyle=lid;ctx.beginPath();for(const [i,q] of [[-11,-3],[-8,-6],[6,-6],[11,-3],[11,3],[6,6],[-6,6],[-11,3]].entries()){if(i)ctx.lineTo(x+q[0],y+q[1]);else ctx.moveTo(x+q[0],y+q[1]);}ctx.closePath();ctx.fill();ctx.beginPath();ctx.moveTo(x-11,y+1);ctx.quadraticCurveTo(x,y+5,x+11,y+1);ctx.strokeStyle="rgb("+Math.round(pix[0]*.31)+","+Math.round(pix[1]*.28)+","+Math.round(pix[2]*.25)+")";ctx.lineWidth=1.6;ctx.stroke();}}
 function drawHair(){const sx=state.sex,n=state.hairColor,[l,r,center]=wigMeta[sx][state.hair],row=sx?410:0,sh=sx?477:410,scale=sx?.405:.44,eyeY=sx?605:197,targetY=sx?113:85,dx=C+(l-center)*scale,dy=targetY+(row-eyeY)*scale;
 if(n===0){ctx.drawImage(clean.wigs,l,row,r-l,sh,dx,dy,(r-l)*scale,sh*scale);return;}
 const key=[sx,state.hair,n].join(":");let wig=cacheGet(wigCache,key);if(!wig){const c=document.createElement("canvas");c.width=r-l;c.height=sh;const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(clean.wigs,l,row,r-l,sh,0,0,r-l,sh);const d=g.getImageData(0,0,c.width,c.height),a=d.data,t=hairTargets[n];for(let i=0;i<a.length;i+=4){if(a[i+3]<5)continue;const lum=.2126*a[i]+.7152*a[i+1]+.0722*a[i+2];if(lum<18)continue;const k=lum/104,h=Math.min(.26,Math.max(0,(lum-165)/190));for(let j=0;j<3;j++)a[i+j]=Math.min(255,t[j]*k+(255-t[j])*h);}g.putImageData(d,0,0);wig=cachePut(wigCache,key,c);}
@@ -165,7 +167,7 @@ function drawHeadset(y){ctx.drawImage(clean.access,941,35,336,200,C-65,y,130,72)
 function addAccessory(name,x,y,w,h){if(name==="none")return;const r=accessoryRects[name];if(!r)return;ctx.drawImage(clean.access,...r,x,y,w,h);}
 const hairTargets=[null,[46,49,58],[187,149,78],[167,86,55],[151,158,174],[62,77,124]];
 const skinTargets=[null,[253,199,169],[247,188,141],[237,168,127],[220,151,114],[184,125,98]];
-function render(){ctx.clearRect(0,0,W,H);drawFace();const tr=topTransform();drawPantsAndBoots();drawTop(tr);drawHair();drawGloves(tr);
+function render(){ctx.clearRect(0,0,W,H);drawFace();drawBlink();const tr=topTransform();drawPantsAndBoots();drawTop(tr);drawHair();drawGloves(tr);
 const f=state.sex,hy=f?43:6;
 switch(state.headgear){case "goggles":addAccessory("goggles",C-51,hy+29,102,44);break;case "headband":addAccessory("headband",C-57,hy+22,114,89);break;case "cap":addAccessory("cap",C-69,hy-7,138,102);break;case "headset":drawHeadset(hy+3);break;}
 if(state.neck==="scarf")addAccessory("scarf",C-62,f?153:122,124,108);
@@ -225,7 +227,12 @@ function createAvatar(choices){
     if(typeof root.requestAnimationFrame==="function")root.requestAnimationFrame(paint);
     else Promise.resolve().then(paint);
   }
-  avatarViews.set(wrapper,{set(next){view.state=normalize(next);schedule();}});
+  avatarViews.set(wrapper,{set(next){view.state=normalize(next);schedule();},blink(){
+    if(view.blinking||!view.canvas||view.loading||view.pending||!wrapper.isConnected||view.paintedKey!==JSON.stringify(view.state))return;
+    const key=view.paintedKey;view.blinking=true;
+    try{renderAvatar(view.canvas,view.state,true);}catch{view.blinking=false;return;}
+    setTimeout(()=>{view.blinking=false;if(view.canvas&&view.paintedKey===key){try{renderAvatar(view.canvas,view.state);}catch{view.paintedKey=null;schedule();}}},120);
+  }});
   schedule();
   return wrapper;
 }
@@ -234,6 +241,7 @@ function updateAvatar(wrapper,choices){
   if(!view)return false;
   view.set(choices);return true;
 }
+function blinkAvatar(wrapper){avatarViews.get(wrapper)?.blink();}
 let editorSerial=0;
 function mountEditor(container,choices,onChange,{grouped=false}={}){
   let state=normalize(choices);
@@ -288,7 +296,7 @@ function mountEditor(container,choices,onChange,{grouped=false}={}){
   const reset=document.createElement("button");reset.type="button";reset.textContent="Reset look";reset.onclick=()=>{state={...stateDefault};sync();changed();};
   actions.append(random,reset);container.append(actions);sync();
 }
-const api=Object.freeze({normalize,fromProfile,updateProfile,loadAssets,renderAvatar,createAvatar,updateAvatar,mountEditor});
+const api=Object.freeze({normalize,fromProfile,updateProfile,loadAssets,renderAvatar,createAvatar,updateAvatar,blinkAvatar,mountEditor});
 if(typeof module==="object"&&module.exports)module.exports=api;
 else root.ScanbornSeekerAvatar=api;
 })(typeof window==="object"?window:globalThis);

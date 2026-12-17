@@ -38,7 +38,7 @@ function renderActivity(events, list, empty, filter, count) {
   count.textContent=rows.length+" of "+total+" recent events shown";
 }
 
-export function createHunterClubs({request, find, copy, share, pageUrl, confirmLeave, defaultName, onMembership, onJoin}) {
+export function createHunterClubs({request, find, copy, share, pageUrl, confirmLeave, defaultName, onMembership, onJoin, onVisual}) {
   const panel = find("hunterClubPanel");
   const status = find("hunterClubStatus");
   const setup = find("hunterClubSetup");
@@ -75,6 +75,7 @@ export function createHunterClubs({request, find, copy, share, pageUrl, confirmL
     setup.hidden = !!club;
     details.hidden = !club;
     if (!club) {
+      try{onVisual?.(null);}catch{}
       if (!name.value) name.value = defaultName();
       return;
     }
@@ -101,6 +102,7 @@ export function createHunterClubs({request, find, copy, share, pageUrl, confirmL
     find("hunterClubSnapshot").textContent="Last verified: "+activityDate.format(lastVerifiedAt)+
       (Number.isFinite(hours)?(hours>0?" · About "+(hours>=24?Math.floor(hours/24)+" days "+hours%24:hours)+" hours until reset at verification":" · Reset due, refresh for the next goal"):"");
     renderRoster();
+    try{onVisual?.(club);}catch{}
   }
 
   async function update(action, value) {
