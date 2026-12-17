@@ -388,7 +388,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     bossClubMember = member;
     if (!member && !bossHunt) return;
     try {
-      bossHunt ??= import("./club-boss-hunt.mjs?v=137.8.23").then(({createClubBossHunt}) => {
+      bossHunt ??= import("./club-boss-hunt.mjs?v=20261217-worldfx").then(({createClubBossHunt}) => {
         const boss = {...getFamily({familyId: "water"}).forms[2], familyId: "water"};
         const hunter = {...getFamily({familyId: "fire"}).forms[1], familyId: "fire"};
         document.getElementById("clubBossArtwork").replaceChildren(createBattleArtwork(boss, "enemy", false));
@@ -404,7 +404,8 @@ document.addEventListener("DOMContentLoaded", async () => {
             }
             return result;
           },
-          find: id => document.getElementById(id)
+          find: id => document.getElementById(id),
+          onVisual: state=>globalThis.window?.ScanbornWorldFX?.clubBoss(state)
         });
       });
       const hunt = await bossHunt;
@@ -419,7 +420,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function getHunterClubs() {
-    return hunterClubs ??= import("./hunter-clubs.mjs?v=20261216-community").then(({createHunterClubs}) =>
+    return hunterClubs ??= import("./hunter-clubs.mjs?v=20261217-worldfx").then(({createHunterClubs}) =>
       createHunterClubs({
         request: accountClubRequest,
         find: id => document.getElementById(id),
@@ -429,6 +430,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         onJoin: completeClubInvite,
         defaultName: () => expansion.profile?.name || "",
         onMembership: member => void updateBossHunt(member),
+        onVisual: club=>globalThis.window?.ScanbornWorldFX?.club(club),
         confirmLeave: lastMember => confirm(lastMember
           ? "Leave this club? The club will close because you are its last member."
           : "Leave this club?")
@@ -891,7 +893,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       // Do not steal focus at boot or scroll away from a remembered collection position.
       if(previousSection)section.focus?.({preventScroll:true});
     }
-    if(section&&!reducedMotionRequested()&&typeof section.animate==="function"){section.getAnimations?.().forEach(a=>a.cancel());section.animate([{opacity:.65,transform:"translateY(5px)"},{opacity:1,transform:"translateY(0)"}],{duration:180,easing:"ease-out"});}
+    if(globalThis.window?.ScanbornWorldFX)globalThis.window.ScanbornWorldFX.section(section,previousSection,sectionId,Boolean(scannerStarting||firstHuntCamera));
+    else if(section&&!reducedMotionRequested()&&typeof section.animate==="function"){section.getAnimations?.().forEach(a=>a.cancel());section.animate([{opacity:.65,transform:"translateY(5px)"},{opacity:1,transform:"translateY(0)"}],{duration:180,easing:"ease-out"});}
   };
   const startButton = document.getElementById("startButton");
   const stopButton = document.getElementById("stopButton");
@@ -2431,6 +2434,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
       details.append(open);card.replaceChildren(avatar,details);
     }else card.replaceChildren(avatar,name,rank,levelText);
+    globalThis.window?.ScanbornWorldFX?.avatar(avatar,mood);
   }
   function refreshSeekerIdentityCards(){
     renderHunterIdentity(document.getElementById("homeSection"),"homeHunterIdentity");
@@ -3239,6 +3243,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     button.onclick=()=>dialog.remove();dialog.addEventListener("cancel",e=>{e.preventDefault();dialog.remove();});
     if(typeof dialog.showModal==="function"){try{dialog.showModal();}catch(e){dialog.setAttribute("open","");}}else dialog.setAttribute("open","");
     if(!progression||!globalThis.window?.ScanbornProgressionFX?.modal(stage,progression))globalThis.window?.ScanbornDiscoveryFX?.reward(stage,tier,symbol,detail);
+    if(progression?.worldReturn){const x=progression.worldReturn;const strip=document.createElement("div");dialog.insertBefore(strip,description);globalThis.window?.ScanbornWorldFX?.expedition(strip,x.monster,x.type,x.route,true,symbol,progression.art);}
     button.focus();
   }
   function upgradeGear(code){
@@ -4083,6 +4088,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
     monsterPanel.append(label, createArtwork(enemy, true), heading,
       createTypeIdentity(enemy), intro, fight);
+    if(globalThis.window?.ScanbornWorldFX){const art=monsterPanel.querySelector(".creature-artwork");globalThis.window.ScanbornWorldFX.encounter(monsterPanel,{name:enemy.name,type:getBattleType(enemy)},barcode,false,()=>art);}
     if (!collection.length) {
       const notice = document.createElement("p");
       notice.textContent = "Collect at least one Scanborn before challenging a wild enemy.";
@@ -5533,7 +5539,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           renderExpeditions();
           if(typeof applyRewardNotificationBadges==="function")applyRewardNotificationBadges();
 
-          if(!expeditionActive())rewardCelebration("EXPEDITION COMPLETE!", "+"+route.amount+" "+itemCatalog[route.item].name,2,itemCatalog[route.item].emoji,route.name,globalThis.window?.ScanbornProgressionFX?{kind:"expedition",type:assigned?getBattleType(assigned):"water",art:assigned?()=>createArtwork(assigned,false):null}:null);
+          if(!expeditionActive())rewardCelebration("EXPEDITION COMPLETE!", "+"+route.amount+" "+itemCatalog[route.item].name,2,itemCatalog[route.item].emoji,route.name,globalThis.window?.ScanbornProgressionFX?{kind:"expedition",type:assigned?getBattleType(assigned):"water",art:assigned?()=>createArtwork(assigned,false):null,worldReturn:assigned?{monster:assigned,type:getBattleType(assigned),route:route.name}:null}:null);
         };card.append(claim);
         const cancel=document.createElement("button");cancel.type="button";cancel.textContent="RECALL WITHOUT REWARD";cancel.onclick=()=>{if(expeditionActive()===active&&confirm("Recall Scanborn and lose expedition progress?")){expeditionNotice=saveExpansion({...expansion,expedition:null})?"Scanborn recalled without reward.":"Recall could not be saved; your expedition is unchanged.";renderExpeditions();}};card.append(cancel);
         if(progress.remaining){
@@ -5549,11 +5555,13 @@ document.addEventListener("DOMContentLoaded", async () => {
           const why=document.createElement("p");why.className="unlock-requirement";why.textContent=!expansionWritable?"Progress storage unavailable.":"Requires an active Level "+route.level+"+ Scanborn not currently selected in your battle squad.";card.append(why);
         }
         start.onclick=()=>{if(expeditionActive()||uniqueDiscoveryCount()<route.unlock||!activeMonsters().some(m=>m.barcode===select.value&&m.level>=route.level)||selectedSquad.some(m=>m.barcode===select.value))return;
-          const specialised=Boolean(preferred&&getBattleType(collection.find(m=>m.barcode===select.value))===preferred);
+          const assigned=collection.find(m=>m.barcode===select.value);
+          const specialised=Boolean(preferred&&getBattleType(assigned)===preferred);
           expeditionNotice=saveExpansion({...expansion,expedition:{route:index,barcode:select.value,baseline:uniqueDiscoveryCount(),specialised}})
             ?route.name+" started. Discover "+expeditionRequired(route,{specialised})+" new barcodes to finish."
             :"Expedition could not be started. Check progress storage and retry.";
           renderExpeditions();
+          if(assigned&&expeditionActive()?.barcode===assigned.barcode&&expeditionActive()?.route===index)globalThis.window?.ScanbornWorldFX?.expedition(panel,assigned,getBattleType(assigned),route.name,false,null,()=>createArtwork(assigned,false));
         };card.append(select,start);
         if(eligible.length){
           const preview=document.createElement("p");preview.className="expedition-preview";
@@ -6203,6 +6211,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const icon=document.createElement("span");icon.className="region-landmark";icon.textContent=({fire:"🌋",water:"🌊",earth:"🌲",electric:"⚡"})[region.id]||region.symbol;
       const boss=document.createElement("span");boss.className="region-boss-marker";boss.textContent=locked?"🔒":index<regionClears?"🏅":"👑";
       island.append(icon,boss);terrain.append(island);card.append(terrain);
+      globalThis.window?.ScanbornWorldFX?.region(terrain,region.id);
       const waypoint=document.createElement("span");waypoint.className="region-waypoint";waypoint.textContent=String(index+1).padStart(2,"0");card.append(waypoint);
       add("h3", region.symbol + " " + region.name);
       add("strong", !regionWritable ? "UNAVAILABLE" : index < regionClears ? "CLEARED ✓" : locked ? "LOCKED" : "AVAILABLE");
@@ -6222,6 +6231,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       card.appendChild(button);
       list.appendChild(card);
     });
+    globalThis.window?.ScanbornWorldFX?.map(list,regionClears,regionWritable);
+    globalThis.window?.ScanbornWorldFX?.wake();
   }
 
   function selectRegion(index) {
@@ -7627,12 +7638,15 @@ function selectBattleMode(mode) {
     const storyIntro=document.getElementById("storyBattleIntro");
     if(storyIntro)renderStoryBattlePortrait(storyIntro,pendingWildEncounter?null:selectedRegion,!pendingWildEncounter&&championshipSelected);
     if (pendingWildEncounter) {
+      if(globalThis.window?.ScanbornWorldFX&&!(typeof secureWildPending==="function"&&secureWildPending()))globalThis.window.ScanbornWorldFX.encounter(battleSetup,{name:pendingWildEncounter.enemy.name,type:getBattleType(pendingWildEncounter.enemy)},pendingWildEncounter.barcode,!!pendingWildEncounter.secret,()=>createArtwork(pendingWildEncounter.enemy,true));
+      else globalThis.window?.ScanbornWorldFX?.endEncounter(battleSetup,false);
       squadBonus.textContent = "⚔️ WILD ENCOUNTER: " +
         pendingWildEncounter.enemy.name + " is waiting! " +
         describeSquadBonus(selectedSquad);
       rivalModeButton.disabled = true;
       rivalModeStatus.textContent = "Wild encounter — one enemy. Trainer challenge unavailable.";
     } else {
+      globalThis.window?.ScanbornWorldFX?.endEncounter(battleSetup);
       rivalModeButton.disabled = false;
       rivalModeStatus.textContent = selectedStoryTrial!==null ? "STORY TRIAL: "+storyTrials[selectedStoryTrial].title+" • Level "+storyTrials[selectedStoryTrial].level : towerSelected ? "TOWER FLOOR "+(towerBest()+1)+" • Select three Scanborn" : championshipSelected ? "GRAND CHAMPIONSHIP: Select three Scanborn • Variable XP" : selectedRegion !== null
         ? "REGION CHALLENGE: " + regions[selectedRegion].name +
@@ -10060,6 +10074,7 @@ function bossVisual(title,phase=false){
   banner.setAttribute("role","status");
   banner.textContent=phase?"⚡ "+title+" • AWAKENED":"👑 "+title;
   arena.append(banner);
+  globalThis.window?.ScanbornWorldFX?.boss(arena,arena.dataset.element);
   setTimeout(()=>banner.remove(),1800);
 }
 // V100: optional frame-strip animations; static art remains visible until decoded.
@@ -12817,6 +12832,7 @@ function renderSecureWild(){
     artwork:combat=>createArtwork({...combat,name:combat.species==="Luminox"?"Luminala":combat.species},true,true),
     onReload:receipt=>secureWildReload(receipt)
   });
+  if(!view.battle&&!view.receipt&&view.encounter&&pendingWildEncounter?.enemy)globalThis.window?.ScanbornWorldFX?.encounter(panel,{name:pendingWildEncounter.enemy.name,type:getBattleType(pendingWildEncounter.enemy)},view.encounter.barcode,false,()=>createArtwork(pendingWildEncounter.enemy,true));
   if(secureWildError){const message=document.createElement("p");message.setAttribute("role","alert");message.textContent=secureWildError;panel.append(message);}
 }
 async function startSecureWild(){

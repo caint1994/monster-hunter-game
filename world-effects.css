@@ -1,0 +1,59 @@
+/* Scanborn World FX — no hit targets, scanner or storage rules are changed. */
+.world-fx-scene,.world-region-map{position:relative;overflow:hidden;isolation:isolate;background:#142b3e}
+.world-fx-canvas{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+.world-region-live{min-height:112px}
+.world-region-live .region-island{background:none!important;box-shadow:none!important;border:0!important;position:relative;z-index:1}
+.world-region-live .region-landmark{visibility:hidden}
+.world-region-live .region-boss-marker{visibility:visible}
+.world-region-map{aspect-ratio:334/384;margin:12px auto;max-width:440px;border:1px solid #527488;border-radius:14px}
+.world-map-pin{position:absolute;z-index:1;transform:translate(-50%,-15%);width:max-content!important;max-width:42%;min-width:44px!important;min-height:44px;padding:3px 6px!important;margin:0!important;background:#0d2033e8!important;border:1px solid var(--pin)!important;border-radius:8px!important;display:grid!important;justify-items:center;gap:2px;font-size:clamp(10px,2.9vw,13px)!important;line-height:1.2!important;color:#eef7ff!important}
+.world-map-marker{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;border:1px solid var(--pin);color:var(--pin);font-size:15px}
+.world-map-pin[data-state="available"] .world-map-marker{animation:world-pin 1.8s ease-out infinite}
+.world-map-pin:disabled{opacity:.65;filter:saturate(.55)}
+@keyframes world-pin{0%{box-shadow:0 0 0 0 var(--pin)}80%,100%{box-shadow:0 0 0 8px transparent}}
+.world-expedition,.world-encounter{position:relative;isolation:isolate;overflow:hidden;min-height:142px;height:clamp(142px,43vw,180px);border:1px solid var(--world-color,#6c9eb2);border-radius:11px;margin:6px 0 11px;background:#10273d;pointer-events:none}
+.world-expedition-runner{position:absolute;left:21%;top:8%;width:42%;height:84%;display:grid;place-items:center;animation:world-depart 1.85s ease-in both;z-index:1}
+.world-expedition-runner>.creature-artwork{width:100%!important;height:100%!important;min-height:0!important;margin:0!important;transform:scaleX(-1)}
+.world-expedition-runner .world-gait{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transform:scaleX(-1);opacity:0}
+.world-expedition-runner.world-gait-ready>.creature-artwork{opacity:0}
+.world-expedition-runner.world-gait-ready>.world-gait{opacity:1}
+.world-expedition-runner[data-motion="flight"]{animation-name:world-fly}
+.world-expedition-runner[data-motion="swim"]{animation-name:world-swim}
+.world-expedition[data-returning="yes"] .world-expedition-runner{animation:world-return 1.7s ease-out both}
+.world-expedition-caption,.world-encounter-label{position:absolute;left:6px;right:6px;bottom:6px;z-index:2;background:#071423d9;color:#e2f6ff;padding:5px 7px;border-radius:6px;text-align:center;font-size:11px;font-weight:700}
+.world-expedition-loot{position:absolute;left:-16%;bottom:9%;background:#12253c;color:#ffefb2;font-size:16px;border:1px solid #e6cc7a;border-radius:50%;padding:4px;box-shadow:0 0 12px #ffeaa77a}
+@keyframes world-depart{0%{transform:translateX(0)}100%{transform:translateX(235%);opacity:0}}
+@keyframes world-fly{0%{transform:translate(0,9%)}100%{transform:translate(225%,-75%);opacity:0}}
+@keyframes world-swim{0%{transform:translate(0,4%)}40%{transform:translate(90%,-4%)}100%{transform:translate(235%,6%);opacity:0}}
+@keyframes world-return{0%{transform:translateX(-130%);opacity:0}100%{transform:translateX(42%);opacity:1}}
+.world-encounter{background:radial-gradient(ellipse at center,#30465d,#0a1325 72%);display:grid;place-items:center;min-height:165px}
+.world-encounter .world-encounter-art{z-index:1;width:min(70%,210px)!important;height:145px!important;margin:0!important;min-height:0!important}
+.world-rift-ring{position:absolute;left:50%;top:42%;width:38%;height:86%;transform:translate(-50%,-50%);border:2px solid var(--world-color);border-radius:50%;box-shadow:0 0 25px var(--world-color),inset 0 0 20px var(--world-color);opacity:.65}
+.world-rift-ring:after{content:"";position:absolute;inset:8%;border:1px dashed var(--world-color);border-radius:50%}
+.world-rift-enter .world-rift-ring{animation:world-rift 1.35s ease-out both}
+.world-rift-enter .world-encounter-art{animation:world-emerge 1.25s ease-out both}
+@keyframes world-rift{0%{transform:translate(-50%,-50%) scale(.12);opacity:0}45%{transform:translate(-50%,-50%) scale(1.15);opacity:1}100%{transform:translate(-50%,-50%) scale(1);opacity:.65}}
+@keyframes world-emerge{0%{filter:brightness(.05);opacity:.1;scale:.82}35%{filter:brightness(.1);opacity:1}100%{filter:none;opacity:1;scale:1}}
+.world-boss-fx{position:absolute;inset:0;z-index:6;pointer-events:none;overflow:hidden;background:radial-gradient(ellipse at center,transparent 28%,color-mix(in srgb,var(--world-color),transparent 72%) 100%);animation:world-boss-fade 1.2s ease-out both}
+.world-boss-fx i{position:absolute;left:50%;top:50%;width:32%;height:2px;background:var(--world-color);transform-origin:left center;transform:rotate(var(--angle));box-shadow:0 0 7px var(--world-color);animation:world-boss-ray .78s var(--delay) ease-out both}
+@keyframes world-boss-ray{0%{opacity:0;scale:.3 1}40%{opacity:.85}100%{opacity:0;scale:1.3 1}}
+@keyframes world-boss-fade{0%,100%{opacity:0}30%{opacity:1}}
+.world-club-complete{color:#9ef6bd!important;animation:world-club-goal 1.3s ease-out}
+@keyframes world-club-goal{0%,100%{text-shadow:none}35%{text-shadow:0 0 12px #8debb1}}
+.world-seeker-idle{animation:world-breathe 3.1s ease-in-out infinite;transform-origin:center bottom}
+@keyframes world-breathe{0%,100%{translate:0 0}50%{translate:0 -1px}}
+.world-victory-sparks{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:3}
+.world-victory-sparks i{position:absolute;left:calc(8% + var(--i) * 7%);top:72%;color:#ffd784;font-size:12px;animation:world-victory-spark 1.5s calc(var(--i) * 14ms) ease-out both}
+@keyframes world-victory-spark{0%{opacity:0;translate:0 15px}25%{opacity:1}100%{opacity:0;translate:0 -70px}}
+.world-home-ambient{position:relative;isolation:isolate;overflow:hidden}
+.world-home-ambient::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(circle at 18% 28%,#4ccee52e,transparent 40%),radial-gradient(circle at 82% 72%,#63a6ff23,transparent 45%);animation:world-home-glow 4.5s ease-in-out infinite}
+@keyframes world-home-glow{0%,100%{opacity:.55;transform:translateX(-4%)}50%{opacity:1;transform:translateX(4%)}}
+#enemyBattleMonster,#clubBossArtwork,#resultHunterIdentity{position:relative}
+@media(prefers-reduced-motion:reduce){.world-map-marker,.world-expedition-runner,.world-rift-ring,.world-encounter-art,.world-boss-fx,.world-club-complete,.world-seeker-idle,.world-victory-sparks i,.world-home-ambient::before{animation:none!important}.world-boss-fx,.world-victory-sparks{display:none!important}}
+.world-region-live .world-fx-canvas{object-fit:cover}
+.world-boss-fx[data-element="electric"] i{height:12px;background:#e6f5ff;clip-path:polygon(0 47%,30% 38%,23% 0,60% 45%,72% 25%,100% 53%,68% 51%,60% 88%,23% 58%,0 65%)}
+.world-boss-fx[data-element="water"] i{left:15%;top:45%;width:70%;height:34%;border:1px solid #9df1ff;border-radius:50%;background:transparent;transform:rotate(0);transform-origin:center;box-shadow:0 0 9px #67d7ef}
+.world-boss-fx[data-element="fire"] i{width:7px;height:18px;border-radius:80% 20%;background:#ffd47a;transform-origin:-35px center}
+.world-home-ambient::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(circle at 13% 20%,#b8f7ff99 0 1px,transparent 2px),radial-gradient(circle at 65% 52%,#7be6ff77 0 1px,transparent 2px),radial-gradient(circle at 85% 14%,#bdfaff66 0 1px,transparent 2px),radial-gradient(circle at 40% 85%,#c4f4ff88 0 1px,transparent 2px);animation:world-home-glow 6s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){.world-home-ambient::after{animation:none}}
+.world-expedition-runner .creature-artwork img,.world-encounter .creature-artwork img{max-height:100%;max-width:100%;object-fit:contain}
