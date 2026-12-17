@@ -18,14 +18,14 @@
     Luminala:"luminala.js?v=1", Prismwing:"prismwing.js?v=1", Solmystra:"solmystra.js?v=1",
     Ferravex:"ferravex.js?v=1", Gearmantis:"gearmantis.js?v=1", Steelarchon:"steelarchon.js?v=1",
     Scorpionyx:"scorpionyx.js?v=1", Virofang:"virofang.js?v=1",
-    Venomcoil:"venomcoil.js?v=1"
+    Venomcoil:"venomcoil.js?v=1", Psionyx:"psionyx.js?v=1"
   });
   function portrait(name, full) {
     if (!Object.hasOwn(roster, name)) return null;
     const [width,height,thumbWidth,thumbHeight,sourceHash,thumbHash] = roster[name];
     // Preserve the original art URLs used by the rig scripts. The thumbnail URL
     // is content-versioned so a replacement cannot keep displaying old artwork.
-    const version = name==="Terravex" || name==="Zephyris" ? "?v=upright1"
+    const version = name==="Psionyx" ? "?v=sentinel1" : name==="Terravex" || name==="Zephyris" ? "?v=upright1"
       : name==="Gearmantis" ? "?v=twins1" : name==="Ferravex" ? "?v=horn1"
       : name==="Solmystra" ? "?v=weaver1" : name==="Tempestalon" ? "?v=swoop3" : "";
     const original = "artwork/roster-v2/"+name+".webp"+version;
