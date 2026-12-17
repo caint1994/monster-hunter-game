@@ -416,7 +416,8 @@
       const canvas=document.createElement('canvas'),g=canvas.getContext('2d');
       if(!g)return;
       const actor=source!==target && origin.querySelector?.('img')?.alt;
-      const custom=actor==="Lavathan" ? window.scanbornMoves?.lavathan :
+      const custom=actor==="Krakenor" ? window.scanbornMoves?.krakenor :
+                   actor==="Lavathan" ? window.scanbornMoves?.lavathan :
                    actor==="Tidalume" ? window.scanbornMoves?.tidalume :
                    actor==="Pearlora" ? window.scanbornMoves?.pearlora :
                    actor==="Aquavelle" ? window.scanbornMoves?.aquavelle :

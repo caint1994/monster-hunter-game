@@ -19,7 +19,7 @@
     Ferravex:"ferravex.js?v=1", Gearmantis:"gearmantis.js?v=1", Steelarchon:"steelarchon.js?v=1",
     Scorpionyx:"scorpionyx.js?v=1", Virofang:"virofang.js?v=1",
     Venomcoil:"venomcoil.js?v=1", Psionyx:"psionyx.js?v=1", Nebuloom:"nebuloom.js?v=1",
-    Astralume:"astralume.js?v=2", Cindergeist:"cindergeist.js?v=1", Mourveil:"mourveil.js?v=1", Smokewraith:"smokewraith.js?v=1", Razorfinn:"razorfinn.js?v=1", Coralith:"coralith.js?v=1", Reefrazor:"reefrazor.js?v=1", Aquavelle:"aquavelle.js?v=1", Pearlora:"pearlora.js?v=1", Tidalume:"tidalume.js?v=1", Lavathan:"lavathan.js?v=1"
+    Astralume:"astralume.js?v=2", Cindergeist:"cindergeist.js?v=1", Mourveil:"mourveil.js?v=1", Smokewraith:"smokewraith.js?v=1", Razorfinn:"razorfinn.js?v=1", Coralith:"coralith.js?v=1", Reefrazor:"reefrazor.js?v=1", Aquavelle:"aquavelle.js?v=1", Pearlora:"pearlora.js?v=1", Tidalume:"tidalume.js?v=1", Lavathan:"lavathan.js?v=1", Krakenor:"krakenor.js?v=1"
   });
   function portrait(name, full) {
     if (!Object.hasOwn(roster, name)) return null;
