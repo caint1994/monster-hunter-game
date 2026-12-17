@@ -1232,6 +1232,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     delete b.weather;
     if(globalThis.window?.ScanbornWeather && b===currentBattle)window.ScanbornWeather.sync(null);
+    if(b.hazards?.[side]&&globalThis.window?.ScanbornBattleFX&&b===currentBattle) globalThis.window?.ScanbornBattleFX.event(side,"hazard-clear",b.hazards[side]);
     if(b.hazards)delete b.hazards[side];
     return name+" clears the weather and its own side of the field.";
   }
@@ -1239,6 +1240,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const key=b.hazards?.[side];
     if(!key)return "";
     if(globalThis.window?.scanbornMoves && b===currentBattle)moveVisual(side,hazardRules[key][0]);
+    if(globalThis.window?.ScanbornBattleFX&&b===currentBattle) globalThis.window?.ScanbornBattleFX.event(side,"hazard-trigger",key);
     delete b.hazards[side];
     const m=b[side];
     let result;
@@ -9952,6 +9954,7 @@ function updateBattleHealth() {
 
   renderBattleConditionGuide(currentBattle);
   if(!battleFinished) globalThis.window?.ScanbornBattleFX?.sync(currentBattle,["player","enemy"].map(side=>({identity:currentBattle[side],kind:combatCondition(currentBattle[side])?.kind,alive:currentBattle[side+"HP"]>0})));
+  if(!battleFinished) globalThis.window?.ScanbornBattleFX?.fieldSync?.(currentBattle,{hazards:currentBattle.hazards,amplify:currentBattle.overload?.amplify,firewall:currentBattle.overload?.firewall,disrupt:Object.fromEntries(["player","enemy"].map(side=>[side,currentBattle[side+"HP"]>0&&currentBattle.overload?.target===currentBattle[side]&&currentBattle.overload?.until>currentBattle.turn]))});
   const conditionLabel=effectLabel;
   playerHealthText.textContent = playerHP + " / " + playerMax + " HP"+conditionLabel(currentBattle.player)+(playerIsDefending?" · Guarding":"")+(shieldCapsuleActive?" · Shield":"");
   enemyHealthText.textContent = enemyHP + " / " + enemyMax + " HP"+conditionLabel(currentBattle.enemy)+(currentBattle.enemyGuard?" · Guarding":"");
@@ -10891,6 +10894,7 @@ function enemyAttack(previousAction = "") {
   }
 
   if(currentBattle.overload?.firewall){
+    globalThis.window?.ScanbornBattleFX?.event("player","firewall-block");
     currentBattle.overload.firewall=false;
     battleLog.textContent="TURN "+currentBattle.turn+": "+previousAction+" Firewall blocked "+enemy.name+"’s attack!";
     battleEffect("player",null,"guard",false,"Firewall");
@@ -11290,6 +11294,7 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
 
   let blockedMessage = "";
   if(currentBattle.overload?.amplify){
+    globalThis.window?.ScanbornBattleFX?.event("player","amplify-hit");
     currentBattle.overload.amplify=false;
     damage=Math.round(damage*1.5);
     bonus="Amplified! "+bonus;
@@ -11935,8 +11940,9 @@ function spendOverload(b,key){
   let message="";
   if(key==="amplify"){meter.amplify=true;message="Amplify · Next hit deals 50% extra damage.";}
   if(key==="firewall"){meter.firewall=true;message="Firewall · Next incoming hit blocked.";}
-  if(key==="heal")message="Reconstruct · "+overloadHeal(b,b.playerMaxHP*.4);
+  if(key==="heal"){globalThis.window?.ScanbornBattleFX?.event("player","reconstruct");message="Reconstruct · "+overloadHeal(b,b.playerMaxHP*.4);}
   if(key==="reboot"){
+    globalThis.window?.ScanbornBattleFX?.event("player","reboot");
     if(combatCondition(b.player)||Object.values(b.stages?.get(b.player)||{}).some(v=>v<0)) globalThis.window?.ScanbornBattleFX?.event("player","cleanse");
     b.conditions?.delete(b.player);
     const stats=b.stages?.get(b.player)||{};
@@ -11945,6 +11951,7 @@ function spendOverload(b,key){
   }
   if(key==="disrupt"){
     meter.target=b.enemy;meter.until=b.turn+3;
+    globalThis.window?.ScanbornBattleFX?.event("enemy","disrupt-pulse");
     message="Disrupt · "+b.enemy.name+" loses its passive for three turns.";
   }
   moveVisual(key==="disrupt"?"enemy":"player",key==="heal"?"Reconstruct":key,"player");
@@ -11974,6 +11981,7 @@ document.getElementById("overloadPanel")?.addEventListener("click",event=>{
   if(!key||battleFinished||pacedBattle===b||!overloadAvailable(b,key))return;
   event.currentTarget.open=false;
   if(key==="surge"&&!playerConditionAllowsAction(!surgeFor(b.player).energy))return;
+  if(key==="surge") globalThis.window?.ScanbornBattleFX?.event("player","surge-charge",moveElement(b.player,surgeFor(b.player).energy));
   if(key==="surge" && window.scanbornSurges){
     const player=b.player, enemy=b.enemy;
     const finish=()=>{
