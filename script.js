@@ -5882,6 +5882,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       previous.disabled=complete||index===0;
       next.hidden=complete;
       skip.textContent=complete?"Replay dialogue":"Skip dialogue";
+      globalThis.window?.ScanbornTransitions?.dialogue(scene,portrait,line);
     }
     const skip=storyButton("Skip dialogue",()=>{index=index<0?0:-1;draw();});
     copy.append(speaker,line);layout.append(portrait,copy);
@@ -9620,6 +9621,7 @@ function activateRivalMember(index) {
       index === currentBattle.activeRivalIndex ||
       !currentBattle.rivalSquad[index] ||
       currentBattle.rivalSquad[index].hp <= 0) return false;
+  const transition=globalThis.window?.ScanbornTransitions?.capture(currentBattle,"enemy",currentBattle.enemyHP<=0);
   saveActiveRivalState();
   currentBattle.stages?.delete(currentBattle.enemy);
   const member = currentBattle.rivalSquad[index];
@@ -9632,6 +9634,7 @@ function activateRivalMember(index) {
   currentBattle.enemyEntry=triggerHazard(currentBattle,"enemy");
   entryPassive(currentBattle,"enemy");
   renderArenaMonster(enemyBattleMonster, currentBattle.enemy);
+  globalThis.window?.ScanbornTransitions?.switched(currentBattle,"enemy",transition);
   const activeRival = currentBattle.rivalSquad[index];
   if (activeRival.boss) {
     battleMatchup.textContent = "👑 " + activeRival.bossTitle + " has entered!";
@@ -9765,6 +9768,7 @@ function activateSquadMember(index) {
   if (!currentBattle || !currentBattle.squad ||
       index === currentBattle.activeSquadIndex ||
       !currentBattle.squad[index] || currentBattle.squad[index].hp <= 0) return false;
+  const transition=globalThis.window?.ScanbornTransitions?.capture(currentBattle,"player",currentBattle.playerHP<=0);
   storeActiveSquadState();
   currentBattle.stages?.delete(currentBattle.player);
   const incoming = currentBattle.squad[index];
@@ -9782,7 +9786,9 @@ function activateSquadMember(index) {
   shieldCapsuleActive = false;
   squadSwitchPanel.hidden = true;
   battleItemsPanel.hidden = true;
+  globalThis.window?.ScanbornTransitions?.switched(currentBattle,"player",null);
   syncActiveSquadUi();
+  globalThis.window?.ScanbornTransitions?.switched(currentBattle,"player",transition);
   return true;
 }
 
@@ -9859,6 +9865,7 @@ function updateBattleSignals() {
       ?"Turn in progress — actions temporarily locked"
       :"Your turn — choose a move";
   }
+  globalThis.window?.ScanbornTransitions?.sync(currentBattle,MAX_SIGNAL,battleFinished?"finished":pacedBattle===currentBattle?"locked":"player");
   battleMatchup.textContent="You · "+matchupPreview(currentBattle.player,currentBattle.enemy,currentBattle)+
     " | Rival · "+matchupPreview(currentBattle.enemy,currentBattle.player,currentBattle);
   const active = !battleFinished && pacedBattle !== currentBattle &&
@@ -10501,6 +10508,7 @@ function finishBattle(won, message) {
   const finalTurnStatus=document.getElementById("battleTurnStatus");
   if(finalTurnStatus)finalTurnStatus.textContent=currentBattle.developerPractice?"Test battle complete":won?"Victory — view your rewards below":"Defeat — view the battle result below";
   battleResult.style.display = "block";
+  globalThis.window?.ScanbornTransitions?.result(currentBattle,won,chainSpeed);
   renderBattleNextSteps(won);
   if(chainSpeed&&paid&&currentBattle.rewardXP?.saved!==false&&standardCleared()===currentBattle.standardNumber&&standardCleared()<400)
     scheduleNextEasyBattle(currentBattle,chainSpeed);
@@ -10615,6 +10623,7 @@ function lockBattleTurn(battle) {
   battleArena.setAttribute("aria-busy", "true");
   const status=document.getElementById("battleTurnStatus");
   if(status)status.textContent="Turn in progress — actions temporarily locked";
+  globalThis.window?.ScanbornTransitions?.turn(battle,"locked");
 }
 function unlockBattleTurn(battle) {
   if (pacedBattle !== battle) return;
@@ -10758,6 +10767,7 @@ function tryRivalVoluntarySwitch(random=Math.random){
 
 function enemyAttack(previousAction = "") {
   if (!currentBattle || battleFinished || currentBattle.enemyHP <= 0) return;
+  globalThis.window?.ScanbornTransitions?.turn(currentBattle,"enemy");
 
   const condition=conditionTurn("enemy");
   previousAction+=" "+condition.note;
@@ -11358,6 +11368,7 @@ function startArenaBattle(tutorial = false) {
   entryPassive(currentBattle,"enemy");
   renderArenaMonster(enemyBattleMonster, currentBattle.enemy);
   syncActiveSquadUi();
+  globalThis.window?.ScanbornTransitions?.begin(currentBattle,storyPortraits[currentBattle.rivalName]?.src);
   updateBattleSignals();
   battleLog.textContent = selectedBattleMonster.name + " enters the Signal Arena with a " +
     squad.length + "‑member squad against " + (trainerBattle
@@ -12377,6 +12388,7 @@ battleAgainButton.addEventListener("click", () => {
   stopEasyBattle(currentBattle,"");
   currentBattle = null;
   globalThis.window?.ScanbornWeather?.sync(null);
+  globalThis.window?.ScanbornTransitions?.reset();
   globalThis.window?.ScanbornBattleFX?.reset();
   developerPracticeSelected = false;
   championshipSelected = false; towerSelected=false;
