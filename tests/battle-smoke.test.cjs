@@ -561,6 +561,24 @@ test("Enemy attacks show damage on the player without blocking subsequent turns"
   assert.equal(app.el("battleTurnText").textContent, "TURN 3");
 });
 
+test("HP warning colors track actual remaining HP and do not affect damage or turn state", async () => {
+  const app=createGame(undefined,"",()=>0.6);
+  await startGame(app);
+  const seen=new Set();
+  const inspect=()=>{
+    const [hp,max]=app.el("playerHealthText").textContent.match(/\d+/g).map(Number);
+    const color=hp<=max*.25?"#ef4444":hp<=max*.5?"#fbbf24":"#22c55e";
+    assert.equal(app.el("playerHealthBar").style.background,color);
+    seen.add(color);
+  };
+  inspect();
+  for(let i=0;i<40&&app.el("battleResult").style.display!=="block";i++){
+    await app.el("defendButton").click();
+    inspect();
+  }
+  assert.deepEqual([...seen],["#22c55e","#fbbf24","#ef4444"]);
+});
+
 test("Guard has a distinct visible feedback state", async () => {
   const app = createGame(undefined, "", () => 0.6);
   await startGame(app);

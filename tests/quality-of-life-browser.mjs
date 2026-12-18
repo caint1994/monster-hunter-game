@@ -1590,7 +1590,30 @@ test("focused combat fits both fighters and every move above the fold at small i
    await page.locator("#overloadPanel summary").tap();
    await page.locator("#squadSwitchButton").tap();
    assert.ok(await page.locator("#squadSwitchPanel").isVisible());
+   const choice=page.locator("#squadSwitchPanel .battle-switch-card").first();
+   assert.ok(await choice.isVisible());
+   assert.match(await choice.locator(".battle-switch-summary").textContent(),/Entry HP .*Signal /);
+   assert.ok((await choice.locator(".battle-switch-type").textContent()).trim().length>0);
+   assert.ok(await choice.locator(".battle-switch-hp-fill").isVisible());
+   assert.match(await choice.locator(".battle-switch-detail").textContent(),/Available moves:/);
+   await choice.locator("img").waitFor({state:"visible"});
    await page.getByRole("button",{name:"Close switch menu",exact:true}).tap();
+   if(width===390){
+    const feedback=await page.evaluate(()=>{
+      const target=document.getElementById("enemyBattleMonster"),bar=document.getElementById("enemyHealthBar");
+      const number=document.createElement("span");number.className="battle-floating-number damage";number.textContent="-42";target.append(number);
+      window.scanbornReactions.hit(target,bar,"enemy",0,true,true,number);
+      window.scanbornReactions.hit(target,bar,"enemy",0,false,false,number,true);
+      window.scanbornReactions.notice(target,"MISS");
+      const badges=[...target.querySelectorAll(".battle-feedback-badge")];
+      const stage=target.closest(".battle-stage-3d").getBoundingClientRect();
+      const result={critical:number.textContent,labels:badges.map(e=>e.textContent),fit:[number,...badges].every(e=>{const r=e.getBoundingClientRect();return r.top>=stage.top&&r.bottom<=stage.bottom&&r.left>=stage.left&&r.right<=stage.right;})};
+      number.remove();badges.forEach(e=>e.remove());return result;
+    });
+    assert.match(feedback.critical,/CRIT -42/);
+    assert.deepEqual(feedback.labels,["SUPER EFFECTIVE","RESISTED","MISS"]);
+    assert.ok(feedback.fit,JSON.stringify(feedback));
+   }
    await page.locator(mode==="rivalModeButton"?"#attackButton":"#defendButton").tap();
    await page.waitForFunction(()=>document.getElementById("battleTurnText").textContent!=="TURN 1");
    assert.ok(await page.evaluate(()=>scrollY<2),String(await page.evaluate(()=>scrollY)));

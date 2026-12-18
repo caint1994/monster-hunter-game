@@ -11,7 +11,7 @@
   <meta property="og:image" content="https://caint1994.github.io/monster-hunter-game/assets/beta/cover.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="style.css?v=20261218-battle-no-aura1">
-  <link rel="stylesheet" href="battle-focus.css?v=20261218-battle-focus1">
+  <link rel="stylesheet" href="battle-focus.css?v=20261218-feedback1">
   <link rel="stylesheet" href="weather-effects.css?v=1">
   <style>
 #musicToggle{font-size:12px;min-height:44px;padding:8px 14px;border-radius:12px;margin:4px auto;background:#15263d;color:#e2e8f0;border:1px solid #64748b}#musicToggle[aria-pressed="true"]{border-color:#4ade80;color:#86efac}
@@ -1065,7 +1065,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 </dialog>
 <script src="battle-moves.js?v=47"></script>
 <script src="signatures.js?v=1-luminala2"></script>
-<script src="reactions.js?v=2"></script>
+<script src="reactions.js?v=20261218-feedback1"></script>
 <script src="artwork-portraits.js?v=20261217-retina1-astralume2"></script>
 <script src="artwork-loading.js?v=20261217-retina1-battleaudit1"></script>
 <script src="seeker-avatar.js?v=20261217-worldfx"></script>
@@ -1078,7 +1078,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="interface-effects.js?v=2"></script>
 <script src="polish-effects.js?v=20261218-battle-no-aura1"></script>
 <script src="game-music.js?v=20261218-music2"></script>
-<script src="script.js?v=20261218-battle-focus1"></script>
+<script src="script.js?v=20261218-feedback1"></script>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
 <p>Two free Arena modes, each with its own ranking. Keep this lobby open while searching or battling.</p>
@@ -1153,6 +1153,7 @@ function renderArenaHP(id,hp,maxHp){
  const parsed=Number(maxHp), maximum=Number.isFinite(parsed)&&parsed>0?Math.max(1,Math.floor(parsed)):100;
  const value=Math.max(0,Math.min(maximum,Math.floor(Number(hp)||0)));
  el(id).max=maximum;el(id).value=value;
+ if(el(id).style)el(id).style.accentColor=value<=maximum*.25?'#ef4444':value<=maximum*.5?'#fbbf24':'#22c55e';
  el(id+'Text').textContent=value+' / '+maximum+' HP';
 }
 let pendingArenaFX=null;

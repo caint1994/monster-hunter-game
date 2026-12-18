@@ -122,7 +122,7 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,artw
       // The server's current snapshot is always the value displayed.
       cosmetic(()=>win.scanbornReactions?.health(health[side],current[side].key,pct));
       health[side].style.width=pct+"%";
-      health[side].style.background=pct<=25?"#ef4444":"#22c55e";
+      health[side].style.background=pct<=25?"#ef4444":pct<=50?"#fbbf24":"#22c55e";
       doc.getElementById(side+"HealthText").textContent="HP "+hp+" / "+max;
       doc.getElementById(side+"SignalText").textContent="Signal "+signal+" / 100";
       doc.getElementById(side+"SignalBar").style.width=signal+"%";
@@ -148,12 +148,12 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,artw
     if(!reduced())cosmetic(()=>win.scanbornReactions?.finish(current[winner]?.art,current[other(winner)]?.art));
   }
   function draw(event){
-    if(!attached||!stage.isConnected||reduced())return;
+    if(!attached||!stage.isConnected||doc.hidden)return;
     const side=event.side,targetSide=event.self?side:other(side),source=hosts[side],target=hosts[targetSide];
     const actor=current[side]?.monster;
     if(!actor||!target)return;
     const move=event.signature?signatureLabel?.(actor)||"Signature Surge":namedMoves[event.key]||(coreMoves.has(event.key)?moveLabel(actor,event.key):event.key==="attack"?"Attack":event.key.replaceAll("_"," "));
-    const active=cosmetic(()=>win.scanbornMoves?.play(target,source,move,source.dataset.element));
+    const active=!reduced()&&cosmetic(()=>win.scanbornMoves?.play(target,source,move,source.dataset.element));
     const delay=active?340:0;
     if(event.damage>0||event.healed>0||event.self||event.miss||event.blocked){
       const number=doc.createElement("span");
@@ -162,7 +162,7 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,artw
       number.textContent=event.damage>0?"-"+event.damage:event.healed>0?"+"+event.healed:event.blocked?"BLOCKED":event.miss?"MISS":move.toUpperCase();
       number.setAttribute("aria-hidden","true");
       if(active){number.style.animationDelay=delay+"ms";number.style.animationFillMode="both";}
-      target.append(number);win.setTimeout(()=>number.remove(),delay+850);
+      target.append(number);win.setTimeout(()=>number.remove(),delay+980);
       if(event.damage>0){
         cosmetic(()=>win.scanbornReactions?.hit(target,health[targetSide],targetSide,delay,event.critical,false,number));
         cosmetic(()=>win.ScanbornPolishFX?.impact(target,{type:source.dataset.element,move,critical:event.critical,strong:false,delay}));
@@ -174,7 +174,7 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,artw
   function play(before,after,result,requested,view){
     clear();
     const events=wildVisualEvents(before,after,result,requested);
-    if(reduced()||!events.length){finish(view);return;}
+    if(!events.length){finish(view);return;}
     events.forEach((event,index)=>later(()=>draw(event),index*620));
     // The final result animation follows the last confirmed hit.
     later(()=>finish(view),Math.max(0,(events.length-1)*620));

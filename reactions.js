@@ -42,10 +42,13 @@
   function badge(container, text, color, delay) {
     const tag = document.createElement('span');
     tag.textContent = text;
-    tag.style.cssText = 'position:absolute;top:-22px;left:50%;transform:translateX(-50%);white-space:nowrap;z-index:12;pointer-events:none;background:#071126;border:1px solid currentColor;border-radius:5px;padding:3px 5px;font:italic 900 clamp(9px,2.45vw,13px)/1.2 system-ui;color:'+color;
+    tag.className='battle-feedback-badge';
+    tag.setAttribute('aria-hidden','true');
+    tag.style.color=color;
+    tag.style.top=(2+Math.min(1,container.querySelectorAll('.battle-feedback-badge').length)*19)+'px';
     container.append(tag);
-    animate(tag,[{opacity:0,translate:'0 7px'},{opacity:1,translate:'0 0',offset:.12},{opacity:1,offset:.8},{opacity:0,translate:'0 -8px'}],690,delay,'both');
-    setTimeout(()=>tag.remove(),delay+780);
+    animate(tag,[{opacity:0,translate:'0 7px'},{opacity:1,translate:'0 0',offset:.12},{opacity:1,offset:.8},{opacity:0,translate:'0 -8px'}],840,delay,'both');
+    setTimeout(()=>tag.remove(),delay+900);
   }
 
   function rays(art,color,delay,win=false) {
@@ -62,17 +65,16 @@
     }
   }
 
-  function hit(container, bar, side, delay, critical, strong, number) {
+  function hit(container, bar, side, delay, critical, strong, number, resisted=false) {
     const art = container.querySelector('.creature-artwork');
     if (!art) return;
     impacts.set(bar,performance.now()+delay);
     if(critical) {
-      number.style.color='#ffdb75';number.style.fontSize='clamp(15px,4vw,21px)';number.style.whiteSpace='nowrap';
-      number.style.fontWeight='1000';
+      number.classList.add('critical');
       number.textContent='CRIT '+number.textContent;
     }
-    if(strong || critical){number.style.top="36px";number.style.right="10%";number.style.zIndex="15";}
     if(strong) badge(container,'SUPER EFFECTIVE','#6df8ff',delay);
+    else if(resisted) badge(container,'RESISTED','#f9cd83',delay);
     if(reduced()) return;
     const dir = side==='player'?-1:1;
     const kick = dir*(critical?14:strong?10:6);
@@ -105,5 +107,30 @@
       {translate:'0 4px',filter:'grayscale(.89) brightness(.63)'}
     ],530,delay,'forwards');
   }
-  window.scanbornReactions={hit:safe(hit),health:safe(health),finish:safe(finish)};
+
+  // A text-only switch button remains functional if artwork is unavailable.
+  // Only paint a static thumbnail; no rig or collection aura is loaded.
+  function switchCard(button,{title,species,type,summary,detail='',hp,maxHP}) {
+    const doc=button.ownerDocument,copy=doc.createElement('span');
+    copy.className='battle-switch-copy';
+    const add=(parent,tag,text,cls)=>{const node=doc.createElement(tag);node.className=cls;node.textContent=text;parent.append(node);return node;};
+    add(copy,'strong',title,'battle-switch-name');
+    if(type)add(copy,'span',type,'battle-switch-type');
+    add(copy,'span',summary,'battle-switch-summary');
+    const pct=maxHP>0?Math.max(0,Math.min(100,hp/maxHP*100)):0;
+    const track=add(copy,'span','','battle-switch-hp');track.setAttribute('aria-hidden','true');
+    const fill=add(track,'span','','battle-switch-hp-fill');
+    fill.style.width=pct+'%';fill.style.background=pct<=25?'#ef4444':pct<=50?'#fbbf24':'#22c55e';
+    if(detail)add(copy,'span',detail,'battle-switch-detail');
+    const portrait=window.ScanbornArtwork?.portrait(species==="Luminox"?"Luminala":species,false);
+    const thumb=doc.createElement('span');thumb.className='battle-switch-thumb';thumb.setAttribute('aria-hidden','true');
+    if(portrait?.src){
+      const img=doc.createElement('img');img.alt='';img.loading='lazy';img.decoding='async';img.width=portrait.width;img.height=portrait.height;
+      img.onerror=()=>{if(portrait.original&&img.src!==new URL(portrait.original,doc.baseURI).href){img.src=portrait.original;}else{img.remove();thumb.hidden=true;}};
+      img.src=portrait.src;thumb.append(img);
+    }else thumb.hidden=true;
+    button.classList.add('battle-switch-card');
+    button.replaceChildren(copy,thumb);
+  }
+  window.scanbornReactions={hit:safe(hit),health:safe(health),finish:safe(finish),notice:safe((container,text,delay=0)=>badge(container,text,'#e2e8f0',delay)),switchCard:safe(switchCard)};
 })();
