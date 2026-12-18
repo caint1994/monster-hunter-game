@@ -157,7 +157,7 @@ export function createClient(url,key,options){
      record('readSave',{userId});
      const row=JSON.parse(localStorage.getItem('__fixture_remote')||'null');
      await gate('holdRead');
-     if(mode()==='offline')return{data:null,error:unavailable()};
+     if(mode()==='offline'||localStorage.getItem('__fixture_save_fail'))return{data:null,error:unavailable()};
      return{data:userId===config.accountId?row:null,error:null};
     }};
    return request;
@@ -1475,6 +1475,34 @@ test("authenticated developer camera scan acknowledges capped material without r
   assert.equal(await reveal.isVisible(),false,"rejected scans do not open a discovery reveal");
   const rows=await calls(page);assert.equal(rows.filter(c=>c.name==="rpc"&&c.rpc==="register_daily_barcode_scan_v3").length,0);
   assert.equal(await page.evaluate(()=>localStorage.getItem("__fixture_remote")),before);
+  await assertNoGuestWrites(page);
+ }finally{await context.close();}
+});
+
+
+test("scanner retry after cloud sync fails does not spend energy and still shows the full-screen encounter",async()=>{
+ const physicalBarcode='5901234123464';
+ const encounter={id:'55555555-aaaa-4555-8555-555555555555',barcode:'0299770000147',status:'pending'};
+ const {context,newPage}=await fixtureContext({wildScan:true,wildPhysicalBarcode:physicalBarcode,wildEncounter:encounter});
+ try{
+  const page=await newPage();await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(page);
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('__fixture_calls')||'[]').some(c=>c.name==='invoke'&&c.operation==='status'));
+  await page.evaluate(()=>window.showSection('scannerSection'));
+  await page.locator('#startButton').click();
+  await page.waitForFunction(()=>typeof window.__fixtureScan==='function');
+  await page.evaluate(()=>localStorage.setItem('__fixture_save_fail','1'));
+  await page.evaluate(async barcode=>{await window.__fixtureScan(barcode,{result:{format:{formatName:'EAN_13'}}});},physicalBarcode);
+  await page.locator('#scannerRewardTitle').getByText('Cloud sync not ready',{exact:true}).waitFor();
+  assert.match(await page.locator('#scannerRewardDetails').innerText(),/No Scanner Energy was used/);
+  assert.equal(await page.locator('#scannerRevealDialog').isVisible(),false);
+  assert.equal((await calls(page)).filter(c=>c.name==='rpc'&&c.rpc==='register_daily_barcode_scan_v3').length,0);
+  assert.equal(await page.evaluate(()=>window.__fixtureCameraStopped),true);
+  await page.evaluate(()=>localStorage.removeItem('__fixture_save_fail'));
+  await page.getByRole('button',{name:'Retry sync and scan',exact:true}).click();
+  const reveal=page.locator('#scannerRevealDialog');await reveal.waitFor({state:'visible'});
+  assert.equal((await calls(page)).filter(c=>c.name==='rpc'&&c.rpc==='register_daily_barcode_scan_v3').length,1);
+  await reveal.getByRole('button',{name:'Next',exact:true}).click();
+  await page.locator('#secureWildBattlePanel').getByText('Choose your squad before starting.',{exact:true}).waitFor();
   await assertNoGuestWrites(page);
  }finally{await context.close();}
 });

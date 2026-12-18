@@ -95,7 +95,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     try {
       // Independent modules can download together. Identity and save checks still run in order.
       const [
-        {createClient}, {connectCloud, SAVE_KEYS, snapshot, sameSnapshot},
+        {createClient}, {connectCloud, SAVE_KEYS},
         {readAccountSession, rememberAccount, forgetAccount},
         {accountStorage, seedAccount, replaceAccountSave}, {autosave, openAccountSave}
       ] = await Promise.all([
@@ -103,7 +103,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         import("./cloud-save.mjs?v=20261218-random-scans"),
         import("./account-session.mjs?v=137.8.37"),
         import("./account-storage.mjs?v=20261218-random-scans"),
-        import("./cloud-autosave.mjs?v=20261218-random-scans")
+        import("./cloud-autosave.mjs?v=20261218-scan-sync1")
       ]);
       const {client, transport} = connectCloud(createClient);
       let userId = null;
@@ -217,10 +217,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         });
         secureWildRead = () => transport.read(userId);
         secureWildSync = async () => {
-          await accountAutosave?.flush();
-          const remote = await secureWildRead();
-          if (accountEnded || !remote || !sameSnapshot(snapshot(selectedStorage),remote.payload)) throw Error("Save must be synchronised before scanning");
-          return remote;
+          if(accountEnded||!accountAutosave)return {status:"stopped"};
+          const result=await accountAutosave.prepareForScan();
+          return accountEnded?{status:"stopped"}:result;
         };
         secureWildReload = async receipt => {
           const remote = await secureWildRead();
@@ -9123,11 +9122,33 @@ function selectBattleMode(mode) {
     if(scannerRevealActive)return;
     if(secureWildPending()||expansion.pendingWildBarcode){window.showSection("battleSection");return;}
     if(secureWild){
+      const recovery={label:"Save & Recovery",go:()=>window.showSection("settingsSection")};
+      const retry=()=>{const action=scanLootRetryAction(barcode,false);return action&&{...action,label:"Retry sync and scan"};};
+      const blocked=(title,details,next,actions)=>{statusText.textContent=title+" — no energy used.";scannerFeedback("warning",title,details+" No Scanner Energy was used.",next,actions);};
       try{
         await refreshSecureWild();
+      }catch{
+        blocked("Encounter status unavailable","The server could not confirm whether a wild encounter is pending.","Retry when connected.",[retry(),recovery]);
+        return;
+      }
+      if(secureWildPending()){window.showSection("battleSection");return;}
+      if(secureWildMode==="enabled"){
+        let result;
+        try{result=await secureWildSync();}catch{result={status:"unavailable"};}
         if(secureWildPending()){window.showSection("battleSection");return;}
-        if(secureWildMode==="enabled")await secureWildSync();
-      }catch{statusText.textContent="Unable to verify encounter status or sync progress. Reconnect before scanning.";return;}
+        if(result.status!=="ready"){
+          if(result.status==="refreshing"){
+            statusText.textContent="Refreshing newer cloud progress — no energy used. Scan again once the game reloads.";
+            return;
+          }
+          if(result.status==="conflict"){
+            blocked("Cloud save needs attention","Device and cloud progress could not be safely reconciled.","Open Save & Recovery to review your saves before scanning.",[recovery,retry()]);
+          }else{
+            blocked(result.status==="offline"?"You are offline":"Cloud sync not ready","Your progress has not yet been confirmed in the cloud.","Retry when connected or check Save & Recovery.",[retry(),recovery]);
+          }
+          return;
+        }
+      }
     }
     const seekerNotice=document.getElementById("scannerSeekerXP");if(seekerNotice)seekerNotice.hidden=true;
     // The training barcode grants one monster per save and is separate from discovery tracking.

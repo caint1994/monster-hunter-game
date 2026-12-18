@@ -110,13 +110,71 @@ export function autosave({
     if (remote && sameSnapshot(local, remote.payload)) {
       if(base.revision!==revision||!sameSnapshot(local,base.payload))saveCloudBase(storage, local, revision);
       report("Cloud saved");
-    } else if (base.revision === revision) {
-      if (sameSnapshot(local, base.payload)) report(remote ? "Cloud saved" : "Ready to autosave");
-      else if(preservesEncounterHistory(local,remote?.payload)&&preservesEncounterHistory(local,base.payload)) await upload(local, revision);
+    } else if (!remote && base.revision === 0) {
+      // A newly initialized account needs a real server row before secure scans,
+      // even if its first snapshot has not changed since initialization.
+      if(preservesEncounterHistory(local,base.payload)) await upload(local,0);
       else showChoices(local,remote,true);
+    } else if (remote && base.revision === revision && sameSnapshot(remote.payload,base.payload)) {
+      if(preservesEncounterHistory(local,remote.payload)&&preservesEncounterHistory(local,base.payload)) await upload(local,revision);
+      else showChoices(local,remote,true);
+    } else if (remote && base.revision === revision) {
+      // Never report "Cloud saved" for different data at the same revision or
+      // overwrite an unexpected server snapshot without a deliberate choice.
+      showChoices(local,remote,!sameSnapshot(local,base.payload));
     } else {
       showChoices(local, remote, !remote || !sameSnapshot(local, base.payload));
     }
+  }
+
+  function flush() {
+    if (stopped) return Promise.resolve();
+    if (active) {
+      flushRequested = true;
+      return active;
+    }
+    return start(syncOnce);
+  }
+
+  // The scanner must see the authoritative snapshot, not merely a status label.
+  // Retry a transient/read-after-write race once. Never register a scan while
+  // offline, while another write is running, or with genuinely divergent saves.
+  async function prepareForScan() {
+    for (let attempt=0;attempt<2;attempt++) {
+      if(stopped)return {status:"stopped"};
+      if(!online())return {status:"offline"};
+      await flush();
+      if(stopped)return {status:"stopped"};
+      try {
+        const remote=await transport.read(userId);
+        if(stopped)return {status:"stopped"};
+        if(!online())return {status:"offline"};
+        if(active)continue;
+        const local=snapshot(storage),base=readCloudBase(storage);
+        if(remote&&sameSnapshot(local,remote.payload)){
+          if(base.revision!==remote.revision||!sameSnapshot(local,base.payload))saveCloudBase(storage,local,remote.revision);
+          pending=null;report("Cloud saved");
+          return {status:"ready",remote};
+        }
+        // Exactly the same safe fast-forward rule used on account startup.
+        // Preserve a device backup and reload the in-memory game before scanning.
+        if(remote&&remote.revision>base.revision&&sameSnapshot(local,base.payload)&&
+          preservesEncounterHistory(remote.payload,local)&&preservesEncounterHistory(remote.payload,base.payload)){
+          replaceAccountSave(storage,remote.payload,remote.revision,true);
+          pending=null;stopped=true;flushRequested=false;controller.abort();
+          reload();
+          return {status:"refreshing"};
+        }
+        if(pending){
+          showChoices(local,remote,!remote||!sameSnapshot(local,base.payload));
+          return {status:"conflict"};
+        }
+      }catch(error){
+        if(stopped)return {status:"stopped"};
+        if(!online())return {status:"offline"};
+      }
+    }
+    return {status:"unavailable"};
   }
 
   return {
@@ -125,14 +183,8 @@ export function autosave({
       flushRequested = false;
       controller.abort();
     },
-    flush() {
-      if (stopped) return Promise.resolve();
-      if (active) {
-        flushRequested = true;
-        return active;
-      }
-      return start(syncOnce);
-    },
+    flush,
+    prepareForScan,
     resolve(choice) {
       // Never queue a destructive choice behind a read that could invalidate it.
       if (!pending || active || stopped) return Promise.resolve();
