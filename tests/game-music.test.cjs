@@ -26,15 +26,24 @@ function fixture(initial={},manual=false){
  const player=createMusic({win,doc,storage,fetcher});
  return {player,doc,win,els,values,calls,sources,pending};
 }
-test("music defaults off, saves only device preferences and lazily starts the current loop",async()=>{
+test("music defaults on, starts on first gesture and saves only device preferences",async()=>{
  const {player,doc,values,calls,sources,els}=fixture();
- player.scene("scanner");doc.dispatchEvent(new Event("pointerdown"));await tick();
- assert.equal(calls.length,0);assert.equal(els.musicToggle["aria-pressed"],"false");
- player.setEnabled(true);await tick();assert.equal(player.status().playing,"scanner");
+ player.scene("scanner");await tick();
+ assert.equal(calls.length,0);assert.equal(els.musicToggle["aria-pressed"],"true");
+ assert.match(els.musicStatus.textContent,/first tap/);
+ doc.dispatchEvent(new Event("touchend"));await tick();assert.equal(player.status().playing,"scanner");
  assert.match(calls[1],/V2-02-Scanner/);assert.equal(sources[0].loop,true);
  player.setVolume(70);assert.equal(values.get(keys.volume),"70");assert.equal(values.get(keys.enabled),"on");
  assert.deepEqual([...values.keys()].sort(),Object.values(keys).sort());
  player.setEnabled(false);await tick();assert.equal(player.status().playing,null);assert.ok(sources.every(s=>s.stopped));player.destroy();
+});
+test("explicit off remains off across refresh and all gestures; enabling starts current track",async()=>{
+ const {player,doc,values,calls,els}=fixture({[keys.enabled]:"off",[keys.volume]:"45"});
+ assert.equal(els.musicToggle["aria-pressed"],"false");
+ for(const type of ["pointerdown","touchend","keydown","click"])doc.dispatchEvent(new Event(type));await tick();
+ assert.deepEqual(calls,[]);assert.equal(player.status().enabled,false);
+ player.scene("scanner");els.musicToggle.dispatchEvent(new Event("click"));await tick();
+ assert.equal(player.status().playing,"scanner");assert.equal(player.status().volume,45);assert.equal(values.get(keys.enabled),"on");player.destroy();
 });
 test("remembered music still requires a user gesture and changes tracks without overlap",async()=>{
  const {player,doc,calls,sources}=fixture({[keys.enabled]:"on",[keys.volume]:"50"});

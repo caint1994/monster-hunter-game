@@ -8,4 +8,4 @@ SoundFont, GPL audio asset, or externally sourced music is included.
 Reproducible scores and instrument renderer: ../../music-source/compose.py and
 ../../music-source/render_original.py (Python, NumPy, SciPy and ffmpeg).
 MP3 files are stereo 44.1 kHz, 128 kb/s, approximately 2.8 MiB combined.
-Tracks load only after a music opt-in and user interaction.
+Music is enabled by default unless the player switches it off. Tracks load only after a user interaction (required by mobile browser autoplay rules).
