@@ -124,3 +124,31 @@ test("known started or settled battles cannot send duplicate mutation requests",
   assert.equal(calls.filter(c=>c.operation==="start").length,1);
   assert.equal(calls.filter(c=>c.operation==="settle").length,1);
 });
+
+import {wildVisualEvents} from "../wild-battle-visuals.mjs";
+const visualBefore={playerHP:80,enemyHP:65,playerSpecies:"Emberfang",enemySpecies:"Tideclaw",activeSquadIndex:0,playerCombat:{role:"attacker"}};
+test("wild motion follows the server's order and confirmed damage",()=>{
+  const next={...visualBefore,playerHP:73,enemyHP:57};
+  const events=wildVisualEvents(visualBefore,next,{allowed:true,action:{enemyFirst:true,playerAction:{move:"physical",damage:8},enemyAction:{move:"energy",damage:7,critical:true}}},{kind:"core",key:"physical"});
+  assert.deepEqual(events.map(e=>[e.side,e.key,e.damage,e.critical,e.self]),[["enemy","energy",7,true,false],["player","physical",8,false,false]]);
+});
+test("wild defence, missed attacks and skipped actions don't invent damage",()=>{
+  const events=wildVisualEvents(visualBefore,visualBefore,{allowed:true,action:{playerAction:{allowed:true,move:"guard"},enemyAction:{move:"physical",damage:0,blocked:true}}},{kind:"core",key:"guard"});
+  assert.equal(events[0].self,true);assert.equal(events[1].blocked,true);assert.equal(events[1].miss,false);
+  assert.deepEqual(wildVisualEvents(visualBefore,visualBefore,{allowed:true,action:{playerAction:{skipped:true},enemyAction:{allowed:false}}},{kind:"core",key:"physical"}),[]);
+  assert.deepEqual(wildVisualEvents(visualBefore,visualBefore,{allowed:false},{kind:"core",key:"physical"}),[]);
+});
+test("wild item, role and surge animations use authoritative outcomes",()=>{
+  const next={...visualBefore,playerHP:90,enemyHP:45};
+  const item=wildVisualEvents(visualBefore,next,{allowed:true,action:{item:"potion",consumed:true,healed:10,enemyAction:{move:"physical",damage:4}}},{kind:"item",key:"potion"});
+  assert.equal(item[0].self,true);assert.equal(item[0].healed,10);assert.equal(item[1].side,"enemy");
+  const surge=wildVisualEvents(visualBefore,next,{allowed:true,action:{damage:20},surgeCounterattack:{move:"physical",damage:6}},{kind:"surge"});
+  assert.equal(surge[0].signature,true);assert.equal(surge[0].damage,20);assert.equal(surge[1].damage,6);
+  const role=wildVisualEvents(visualBefore,next,{allowed:true,action:{move:"power_strike",damage:20}},{kind:"role"});
+  assert.equal(role[0].key,"power_strike");
+});
+test("no animation on refresh or for the wrong monster after forced replacement",()=>{
+  const result={allowed:true,action:{playerAction:{move:"physical",damage:8},enemyAction:{move:"physical",damage:80}}};
+  assert.deepEqual(wildVisualEvents(visualBefore,visualBefore,result,null),[]);
+  assert.deepEqual(wildVisualEvents(visualBefore,{...visualBefore,activeSquadIndex:1,playerSpecies:"Blazetail"},result,{kind:"core",key:"physical"}),[]);
+});
