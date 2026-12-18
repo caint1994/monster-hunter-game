@@ -23,11 +23,17 @@ export function sameSnapshotContent(a,b) {
 // Keep *all* gameplay data as one transaction group. Coins, inventory, XP,
 // claims, collections, favourites, battle receipts and even unknown fields
 // can be coupled. Only explicitly independent Seeker presentation fields may
-// be merged across otherwise different branches.
+// be merged across otherwise different branches. One narrow exception is a
+// stale device's append-only wild origins already confirmed by cloud settlement.
 const presentationKeys=["name","appearance","avatarV4","welcomeDismissed"];
 function isRecord(value){return value!==null&&typeof value==="object"&&!Array.isArray(value);}
 function splitSnapshot(payload){
   const gameplay=parsedSnapshot(payload),presentation=Object.create(null);
+  // Monster loading normalizes an absent mastery counter to zero. This is a
+  // comparison-only default, never a change to a saved monster's actual data.
+  if(Array.isArray(gameplay.monsterCollection))for(const m of gameplay.monsterCollection){
+    if(isRecord(m)&&!Object.hasOwn(m,"masteryWins"))m.masteryWins=0;
+  }
   const expansion=gameplay.monsterDiscoveryExpansion;
   if(isRecord(expansion)&&isRecord(expansion.profile)){
     for(const key of presentationKeys)if(Object.hasOwn(expansion.profile,key)){
@@ -37,6 +43,25 @@ function splitSnapshot(payload){
   }
   return {gameplay,presentation};
 }
+// An older browser could write a generated reward's origin locally before
+// autosave was stopped by the server encounter. Only discard that local delta
+// for comparison if the settled cloud already contains *every* device mapping
+// unchanged, each extra mapping is a resolved v3 wild reward, and the rest of
+// the device gameplay exactly matches the shared baseline.
+function deviceOnlyHasConfirmedWildOrigins(base,local,cloud){
+  const b=base.monsterDiscoveryExpansion,l=local.monsterDiscoveryExpansion,c=cloud.monsterDiscoveryExpansion;
+  if(![b,l,c].every(isRecord)||!Array.isArray(c.resolvedWildEncounters))return false;
+  const prior=b.scanOrigins??{},device=l.scanOrigins,server=c.scanOrigins;
+  if(![prior,device,server].every(isRecord))return false;
+  if(!Object.keys(prior).every(k=>Object.hasOwn(device,k)&&equalValue(device[k],prior[k])))return false;
+  if(!Object.keys(device).every(k=>Object.hasOwn(server,k)&&equalValue(device[k],server[k])))return false;
+  const additions=Object.keys(device).filter(k=>!Object.hasOwn(prior,k));
+  if(!additions.length||!additions.every(k=>/^029977[0-9]{7}$/.test(k)&&typeof device[k]==="string"&&/^[0-9]{13}$/.test(device[k])&&c.resolvedWildEncounters.includes(k)))return false;
+  const reverted={...l};
+  if(Object.hasOwn(b,"scanOrigins"))reverted.scanOrigins=b.scanOrigins;
+  else delete reverted.scanOrigins;
+  return equalValue({...local,monsterDiscoveryExpansion:reverted},base);
+}
 export function reconcileSaveContents(base,local,cloud){
   if(!base||!local||!cloud)return null;
   if(sameSnapshotContent(local,cloud)||sameSnapshotContent(cloud,base))return local;
@@ -44,7 +69,7 @@ export function reconcileSaveContents(base,local,cloud){
   const b=splitSnapshot(base),l=splitSnapshot(local),c=splitSnapshot(cloud);
   let source;
   if(equalValue(l.gameplay,c.gameplay)||equalValue(c.gameplay,b.gameplay))source=local;
-  else if(equalValue(l.gameplay,b.gameplay))source=cloud;
+  else if(equalValue(l.gameplay,b.gameplay)||deviceOnlyHasConfirmedWildOrigins(b.gameplay,l.gameplay,c.gameplay))source=cloud;
   else return null;
   const selected=Object.create(null);
   for(const key of presentationKeys){

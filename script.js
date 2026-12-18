@@ -103,7 +103,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         import("./cloud-save.mjs?v=20261218-random-scans"),
         import("./account-session.mjs?v=137.8.37"),
         import("./account-storage.mjs?v=20261218-auto-reconcile1"),
-        import("./cloud-autosave.mjs?v=20261218-auto-reconcile1")
+        import("./cloud-autosave.mjs?v=20261218-wild-save-origin1")
       ]);
       const {client, transport} = connectCloud(createClient);
       let userId = null;
@@ -9269,9 +9269,6 @@ function selectBattleMode(mode) {
       pendingLootScans.delete(barcode);pendingAccountScans.delete(barcode);
       showScanRejection(barcode,"already_scanned_today",result.day);return;
     }
-    if(!saveExpansion({...expansion,scanOrigins:{...expansion.scanOrigins,[rewardCode]:barcode}})){
-      showInventoryRewardBlocked(barcode,{reason:"storage"},true);return;
-    }
     if(registerAccountScan&&!testScan&&secureWild&&secureWildMode==="enabled"){
       try{
         await refreshSecureWild();
@@ -9289,6 +9286,12 @@ function selectBattleMode(mode) {
           void refreshScannerEnergy();return;
         }
       }catch{statusText.textContent="Your accepted scan is awaiting verification. Reconnect and retry.";return;}
+    }
+    // Secure wild encounters are written by the server at settlement. The
+    // browser owns ordinary loot only, so it must not create a divergent
+    // gameplay snapshot while a server encounter has paused account autosave.
+    if(!saveExpansion({...expansion,scanOrigins:{...expansion.scanOrigins,[rewardCode]:barcode}})){
+      showInventoryRewardBlocked(barcode,{reason:"storage"},true);return;
     }
     const scanReward=rewardForBarcode(rewardCode);
     if(scanReward.items){
