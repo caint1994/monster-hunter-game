@@ -720,6 +720,8 @@ test('an active secure wild battle restores the server turn and applies the next
     assert.equal(await enemyArt.getAttribute('data-battle-side'),'enemy');
     assert.equal(await playerArt.getAttribute('data-pose'),'left');
     assert.equal(await enemyArt.getAttribute('data-pose'),'left');
+    assert.equal(await panel.locator('.polish-aura').count(),0);
+    assert.equal(await panel.locator('.polish-arena').count(),1);
     assert.equal(await panel.locator('#battleControls').isVisible(),false);
     assert.equal(await panel.locator('#battleControls').evaluate(el=>el.inert),true);
     const compact=await page.evaluate(()=>{

@@ -21,15 +21,15 @@ if(executablePath){({chromium}=require('playwright'))}else{
   await page.goto('http://127.0.0.1:'+server.address().port);
   await page.evaluate(()=>{window.fx=ScanbornPolishFX;window.target=document.querySelector('#target');window.art=target.querySelector('.creature-artwork');window.stage=document.querySelector('.battle-stage-3d');window.battle={};window.monster={name:'Reefrazor',rarity:'Legendary'}});
   assert.equal(await page.locator('.polish-startup').count(),1);
-  // Each element has working particles and its own arena, with no render exceptions.
+  // Every elemental arena still renders, but fighters no longer create idle aura canvases.
   for(const element of ['fire','water','earth','electric','frost','leaf','shadow','light','wind','toxic','metal','psychic','undead']){
    await page.evaluate(element=>{fx.creature(art,monster,element);fx.arena(stage,element)},element);
    await page.waitForTimeout(115);
    assert.equal(await page.locator('.polish-arena').count(),1,element);
-   assert.equal(await page.locator('#target .polish-aura').count(),1,element);
+   assert.equal(await page.locator('#target .polish-aura').count(),0,element);
    assert.ok(await page.locator('.polish-arena').evaluate(c=>c.getContext('2d').getImageData(10,10,1,1).data[3]>0),element);
   }
-  for(const rarity of ['Epic','Legendary','Mythical']){await page.evaluate(r=>fx.creature(art,{...monster,rarity:r},['water','metal']),rarity);assert.equal(await page.locator('#target .creature-artwork').getAttribute('data-polish-rarity'),rarity)}
+  for(const rarity of ['Epic','Legendary','Mythical']){await page.evaluate(r=>fx.creature(art,{...monster,rarity:r},['water','metal']),rarity);assert.equal(await page.locator('#target .creature-artwork').getAttribute('data-polish-rarity'),rarity);assert.equal(await page.locator('#target .polish-aura').count(),0,rarity)}
   assert.equal(await page.locator('#target .creature-artwork').getAttribute('data-polish-secondary'),'metal');
   // Camera animation is restricted to background, never controls; actual HP transitions only.
   await page.evaluate(()=>{fx.impact(target,{type:'electric',move:'Thunder Strike',critical:true});fx.hp(target,battle,monster,100);fx.hp(target,battle,monster,0)});
@@ -45,6 +45,7 @@ if(executablePath){({chromium}=require('playwright'))}else{
   assert.equal(await page.locator('.polish-knockout').count(),0);
   await page.evaluate(()=>{fx.creature(document.querySelector('#inspect'),monster,'water',true);fx.expedition(document.querySelector('#runner'),'water');fx.story(document.querySelector('#story'),document.querySelector('#story'))});
   await page.waitForFunction(()=>document.querySelector('#inspect').classList.contains('polish-profile-ready'));
+  assert.equal(await page.locator('#inspect .polish-aura').count(),1,'collection inspection retains rarity and elemental aura');
   assert.equal(await page.locator('.polish-contact').count(),1);
   assert.equal(await page.locator('.polish-story').count(),1);
   await page.evaluate(()=>{stage.dataset.polishFast='true';fx.section()});
@@ -65,6 +66,6 @@ if(executablePath){({chromium}=require('playwright'))}else{
   for(const method of ['creature','arena','impact','hp','story','section'])assert.ok(source.includes('ScanbornPolishFX?.'+method),method);
   assert.ok(fs.readFileSync(path.join(root,'world-effects.js'),'utf8').includes('ScanbornPolishFX?.expedition'));
   assert.ok(fs.readFileSync(path.join(root,'index.html'),'utf8').includes('polish-effects.js'));
-  console.log('PASS: 10 polish groups, 13 elemental canvases, actual rarity/HP, inspection, scanner safety, fast forward and both reduced-motion settings.');
+  console.log('PASS: 13 elemental arenas, no battle auras, preserved rarity metadata, hit and knockout effects, inspection aura, scanner safety, fast forward and reduced motion.');
  }finally{await browser.close();server.close()}
 })().catch(e=>{console.error(e);process.exit(1)});

@@ -153,6 +153,8 @@ function creature(art,monster,type,profile=false){
  const types=(Array.isArray(type)?type:[type]).filter(k=>Object.hasOwn(palette,k));
  const k=valid(types[0]),secondary=types[1],r=monster.rarity;
  art.dataset.polishElement=k;art.dataset.polishSecondary=secondary||'';art.dataset.polishRarity=r||'';
+ // Battle artwork keeps its native motion and event effects, but no passive rarity/element aura.
+ if(art.classList.contains('battle-artwork')||art.closest('.battle-stage-3d')){const old=records.get(art);if(old)clean(art,old);return;}
  layer(art,'aura',t=>{auraFx(k,color(k),120,111,t,90,95,false);auraFx(secondary||k,color(secondary||k),120,111,t,90,95,true);rarityFx(r,t)},profile?{profile:monster.name}:{battle:art.classList.contains('battle-artwork')});
 }
 function arena(stage,type){if(!stage)return;let k=valid(type);if(stage.dataset.polishArena===k&&records.has(stage)){wake();return;}stage.dataset.polishArena=k;layer(stage,'arena',t=>arenaLand(k,t,color(k)),{width:334,height:365,battle:true})}
