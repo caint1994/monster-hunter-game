@@ -63,13 +63,13 @@ test("scanner energy is charged only for newly accepted eligible scans in Postgr
   const pg=new EmbeddedPostgres({databaseDir:join(temp,"data"),port,user:"postgres",password,persistent:false,postgresFlags:["-h","127.0.0.1","-c","unix_socket_directories="],onLog:v=>logs.push(String(v)),onError:v=>logs.push(String(v))});
   const config={host:"127.0.0.1",port,user:"postgres",password,database:"postgres"};
   let owner;
-  async function rpc(barcode,{user=ids.player,request=randomUUID(),local=false,legacy=false,role="authenticated"}={}){
+  async function rpc(barcode,{user=ids.player,request=randomUUID(),local=false,legacy=false,random=false,role="authenticated"}={}){
     const c=new Client(config);await c.connect();
     try{
       await c.query("begin");
       await c.query("select set_config('request.jwt.claim.sub',$1,true)",[user??""]);
       assert.ok(["authenticated","anon"].includes(role));await c.query("set local role "+role);
-      const r=legacy?await c.query("select public.register_daily_barcode_scan($1,$2) as result",[barcode,request]):await c.query("select public.register_daily_barcode_scan_v2($1,$2,$3) as result",[barcode,request,local]);
+      const r=legacy?await c.query("select public.register_daily_barcode_scan($1,$2) as result",[barcode,request]):await c.query("select public.register_daily_barcode_scan_"+(random?"v3":"v2")+"($1,$2,$3) as result",[barcode,request,local]);
       await c.query("commit");return r.rows[0].result;
     }catch(e){await c.query("rollback");throw e;}finally{await c.end();}
   }
@@ -82,6 +82,7 @@ test("scanner energy is charged only for newly accepted eligible scans in Postgr
     await owner.query(initialSchema);
     await owner.query(await readFile(new URL("../supabase/patches/scanner_reward_eligibility.sql",import.meta.url),"utf8"));
     await owner.query("create function public.register_daily_barcode_scan(p_barcode text,p_request_id uuid) returns boolean language sql security invoker set search_path='' as $$select private.register_daily_barcode_scan(p_barcode,p_request_id)$$;revoke all on function public.register_daily_barcode_scan(text,uuid) from public,anon;grant execute on function public.register_daily_barcode_scan(text,uuid) to authenticated;");
+    await owner.query(await readFile(new URL("../supabase/patches/scanner_randomisation.sql",import.meta.url),"utf8"));
     for(const [name,id] of Object.entries(ids))await owner.query("insert into auth.users(id,email,email_confirmed_at) values($1,$2,$3)",[id,name+"@example.invalid",name==="unverified"?null:new Date()]);
     const day=(await owner.query("select ((now() at time zone 'UTC')::date)::text as day")).rows[0].day;
     const payload={data:{monsterCollection:JSON.stringify([{barcode:code.owned,level:25},{barcode:code.dismissed,donated:true},{barcode:code.maxed,level:100},{barcode:"DAILY-ESSENCE-"+day+"-"+code.maxed,donated:true}]),monsterRewardBarcodes:JSON.stringify([code.claimed]),monsterDiscoveryExpansion:JSON.stringify({claims:{[code.equipment]:{kind:"equipment"}},resolvedWildEncounters:[code.resolved]})}};
@@ -129,6 +130,39 @@ test("scanner energy is charged only for newly accepted eligible scans in Postgr
       const bad=code.local.slice(0,12)+((Number(code.local.at(-1))+1)%10);
       await assert.rejects(rpc(bad),e=>e.code==="22023");
       assert.equal(await energy(),1);
+    });
+    await t.test("v3 permits previously claimed physical barcodes, creates server receipts and charges only once",async()=>{
+      await setEnergy(5);
+      const request=randomUUID();
+      const first=await rpc(code.claimed,{random:true,request});
+      assert.equal(first.status,"accepted");assert.match(first.rewardCode,/^029977\d{7}$/);assert.equal(await energy(),4);
+      const retry=await rpc(code.claimed,{random:true,request});
+      assert.equal(retry.replayed,true);assert.equal(retry.rewardCode,first.rewardCode);assert.equal(await energy(),4);
+      const same=await rpc(code.claimed,{random:true});assert.equal(same.status,"already_scanned_today");assert.equal(await energy(),4);
+      // Move both simulated records back a day, not the player's real data.
+      await owner.query("update private.daily_barcode_scans set scan_day=scan_day-1 where user_id=$1 and barcode=$2",[ids.player,code.claimed]);
+      await owner.query("update private.scanner_random_receipts set scan_day=scan_day-1 where user_id=$1 and barcode=$2",[ids.player,code.claimed]);
+      const tomorrow=await rpc(code.claimed,{random:true});
+      assert.equal(tomorrow.status,"accepted");assert.notEqual(tomorrow.rewardCode,first.rewardCode);assert.equal(await energy(),3);
+      assert.equal((await rpc(code.dismissed,{random:true})).status,"accepted");assert.equal(await energy(),2);
+      assert.equal((await rpc(code.equipment,{random:true})).status,"accepted");assert.equal(await energy(),1);
+      const race=await Promise.all([rpc(code.resolved,{random:true}),rpc(code.local,{random:true})]);
+      assert.deepEqual(race.map(x=>x.status).sort(),["accepted","insufficient_energy"]);assert.equal(await energy(),0);
+      const unavailable=await rpc(code.maxed,{random:true});
+      assert.equal(unavailable.status,"insufficient_energy");assert.equal(unavailable.rewardCode,undefined);
+      assert.equal((await rpc("0200000000035",{random:true})).status,"already_claimed");assert.equal(await energy(),0);
+    });
+    await t.test("secure wild trigger uses the random receipt identity and pending fights roll back new scans",async()=>{
+      await owner.query("create table private.wild_encounters(user_id uuid,barcode text,scan_request_id uuid,status text default 'pending');create function private.scanborn_wild_rollout_allowed(uuid) returns boolean language sql as 'select true';create function private.scanborn_wild_eligible(jsonb,text) returns boolean language sql as 'select true';create trigger scanborn_capture_wild_scan after insert or update of scan_day,request_id on private.daily_barcode_scans for each row execute function private.scanborn_capture_wild_scan()");
+      await setEnergy(3);
+      const physical=ean(30),request=randomUUID();
+      const accepted=await rpc(physical,{random:true,request});
+      const encounter=(await owner.query("select barcode,scan_request_id from private.wild_encounters where user_id=$1",[ids.player])).rows[0];
+      assert.equal(encounter.barcode,accepted.rewardCode);assert.equal(encounter.scan_request_id,request);assert.notEqual(encounter.barcode,physical);
+      assert.equal(await energy(),2);
+      await assert.rejects(rpc(ean(31),{random:true}),/Resolve pending wild encounter/);
+      assert.equal(await energy(),2);assert.equal(await scans(ean(31)),0);
+      assert.equal((await owner.query("select count(*)::int as n from private.scanner_random_receipts where user_id=$1 and barcode=$2",[ids.player,ean(31)])).rows[0].n,0);
     });
   }finally{
     if(owner)await owner.end().catch(()=>{});

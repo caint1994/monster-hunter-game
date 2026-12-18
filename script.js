@@ -43,7 +43,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         const [{createClient}, {connectCloud}] = await Promise.all([
           import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
-          import("./cloud-save.mjs?v=20261216-network-refresh")
+          import("./cloud-save.mjs?v=20261218-random-scans")
         ]);
         const {client} = connectCloud(createClient);
         const session = await readAccountSession(client);
@@ -100,7 +100,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         {accountStorage, seedAccount, replaceAccountSave}, {autosave, openAccountSave}
       ] = await Promise.all([
         import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
-        import("./cloud-save.mjs?v=20261216-network-refresh"),
+        import("./cloud-save.mjs?v=20261218-random-scans"),
         import("./account-session.mjs?v=137.8.37"),
         import("./account-storage.mjs?v=20261216-final-performance"),
         import("./cloud-autosave.mjs?v=20261216-save-recovery")
@@ -238,7 +238,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       accountClubRequest = (action, value, name) => transport.hunterClub(userId, action, value, name);
       accountBossRequest = (action, move, attempt) => transport.clubBossHunt(userId, action, move, attempt);
       readBossBadge = () => transport.readClubBossBadge(userId);
-      registerAccountScan = (barcode, requestId, locallyClaimed) => transport.registerDailyScanResult(userId, barcode, requestId, locallyClaimed);
+      registerAccountScan = (barcode, requestId, locallyClaimed) => transport.registerRandomScanResult(userId, barcode, requestId, locallyClaimed);
       readScannerEnergy = () => transport.scannerEnergy(userId);
       readScannerPanels = includeBattleProgress => transport.scannerPanelReads(userId, includeBattleProgress);
       scannerWeeklyChallenge = (claim) => transport.scannerWeeklyChallenge(userId, claim);
@@ -342,7 +342,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         : async () => {
           if (!publicClient) {
             const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-            const {connectCloud} = await import("./cloud-save.mjs?v=20261216-network-refresh");
+            const {connectCloud} = await import("./cloud-save.mjs?v=20261218-random-scans");
             publicClient = connectCloud(createClient, {anonymous: true}).client;
           }
           const {data, error} = await publicClient.rpc("get_community_hunt");
@@ -2056,7 +2056,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
-  // Scan rewards are deterministic for each EAN-13: no random re-rolls.
+  // Every accepted scan has a fresh, server-issued reward code, fixed for retries.
   // The original monsterCollection and Bestiary formats are unchanged.
   const inventoryKey = "monsterInventory";
   const rewardLedgerKey = "monsterRewardBarcodes";
@@ -3053,7 +3053,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     return (h^(h>>>16))>>>0;
   }
   function barcodeClaimed(code){
-    return rewardLedger.has(code)||expansion.resolvedWildEncounters?.includes(code)||expansion.pendingWildBarcode===code||Object.prototype.hasOwnProperty.call(expansion.claims,code)||collection.some(m=>m.barcode===code)||donatedMonsters.some(m=>m.barcode===code);
+    return rewardLedger.has(code)||expansion.resolvedWildEncounters?.includes(code)||expansion.pendingWildBarcode===code||Object.prototype.hasOwnProperty.call(expansion.claims,code)||collection.some(m=>m.barcode===code||m.scannerReceipts?.includes(code))||donatedMonsters.some(m=>m.barcode===code||m.scannerReceipts?.includes(code));
   }
   // Discovery expansion: a single independent save holds rewards and assignments.
   const expansionKey="monsterDiscoveryExpansion";
@@ -3703,10 +3703,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     const tierRoll=Math.floor(hash/100)%100;
     return {kind:"equipment",gear:Object.keys(gearNames)[Math.floor(hash/10000)%Object.keys(gearNames).length],tier:tierRoll<50?0:tierRoll<80?1:tierRoll<94?2:tierRoll<99?3:4};
   }
-  function uniqueDiscoveryCount(){
-    const monsterCodes = [...collection, ...donatedMonsters].map(monster => monster.barcode);
-    return new Set([...rewardLedger, ...(expansion.resolvedWildEncounters||[]), ...(expansion.pendingWildBarcode?[expansion.pendingWildBarcode]:[]), ...Object.keys(expansion.claims), ...monsterCodes]
-      .filter(code => /^\d{13}$/.test(code))).size;
+  function uniqueDiscoveryCount(extraCode=null){
+    const monsterCodes = [...collection, ...donatedMonsters].flatMap(monster => [monster.barcode,...(monster.scannerReceipts||[])]);
+    return new Set([...rewardLedger, ...(expansion.resolvedWildEncounters||[]), ...(expansion.pendingWildBarcode?[expansion.pendingWildBarcode]:[]), ...Object.keys(expansion.claims), ...monsterCodes, ...(extraCode?[extraCode]:[])]
+      .filter(code => /^\d{13}$/.test(code)).map(code=>expansion.scanOrigins?.[code]||code)).size;
   }
   function showExpansionReward(code,reward){
     monsterPanel.replaceChildren();
@@ -3717,7 +3717,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const claim=document.createElement("button");claim.textContent="DISCOVERY COLLECTED";
     {
       if(!inventoryWritable||barcodeClaimed(code))return;
-      if(!saveExpansion({...expansion,claims:{...expansion.claims,[code]:reward.kind==="egg"?{...reward,baseline:uniqueDiscoveryCount()+1}:reward}})){statusText.textContent="Unable to save equipment.";return;}
+      if(!saveExpansion({...expansion,claims:{...expansion.claims,[code]:reward.kind==="egg"?{...reward,baseline:uniqueDiscoveryCount(code)}:reward}})){statusText.textContent="Unable to save equipment.";return false;}
       claim.disabled=true;missionEvent("scans",25);
       recordDiscovery("item",title.textContent,description.textContent);
       const category={skin:"skin",fragment:"relic",key:"relic",secret:"secret",egg:"egg",essence:"essence",equipment:"equipment"}[reward.kind];
@@ -3726,6 +3726,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(reward.rareEvent){const notice=document.createElement("p");notice.textContent="✦ EXCEPTIONAL DISCOVERY • "+reward.rareEvent.toUpperCase();monsterPanel.append(notice);}
     monsterPanel.append(title,description,claim);
     discoveryReveal(reward.kind==="equipment"?gearRarities[reward.tier]:reward.kind==="essence"?"mythical":reward.kind==="secret"||reward.kind==="key"?"legendary":reward.kind==="egg"||reward.kind==="skin"?"epic":"rare",reward);
+    return true;
   }
   // Local UI preferences, independent of inventory contents and cloud saves.
   const inventoryViewKey="scanbornInventoryViewV1";
@@ -4013,7 +4014,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   function rareDiscoveryReward(barcode){
     const roll=discoveryHash(barcode+"|rare-event-v132")%10000;
-    if(roll<2)return {kind:"essence",rareEvent:"Mythical discovery",family:mythicalFamilies[discoveryHash(barcode+"|rare-family")%4].id};
+    if(roll<2)return {kind:"key",rareEvent:"Ancient signal",element:discoveryHash(barcode+"|rare-element")%4};
     if(roll<6)return {kind:"secret",rareEvent:"Anomaly encounter",family:ordinaryFamilies[discoveryHash(barcode+"|rare-family")%ordinaryFamilies.length].id};
     if(roll<16)return {kind:"item",items:{["stat_"+statCrystalKeys[discoveryHash(barcode+"|rare-stat")%6]]:1},rareEvent:"Rare training cache"};
     if(roll<36)return {kind:"key",rareEvent:"Ancient signal",element:discoveryHash(barcode+"|rare-element")%4};
@@ -4040,7 +4041,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (roll < 87) return {kind:"material",items:{crystal:1}}; // Cosmetic skins are reserved for the shop.
     if (roll < 92) return {kind:"fragment",element:Math.floor(hash/100)%4};
     if (roll < 93) return {kind:"key",element:Math.floor(hash/100)%4};
-    if (roll < 95) return {kind:"essence",family:mythicalFamilies[Math.floor(hash/100)%4].id};
+    if (roll < 95) return {kind:"fragment",element:Math.floor(hash/100)%4};
     if (roll < 98) return {kind:"egg",baseline:uniqueDiscoveryCount()};
     return {kind:"secret",family:ordinaryFamilies[Math.floor(hash/100)%ordinaryFamilies.length].id};
   }
@@ -4567,13 +4568,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     return false;
   }
-  function showLootDiscovery(barcode,reward){
+  function showLootDiscovery(barcode,reward,physicalBarcode=barcode){
     monsterPanel.replaceChildren();
     const heading=document.createElement("h2");
     heading.textContent=reward.rareEvent?"✦ "+reward.rareEvent.toUpperCase()+" FOUND":reward.kind==="mystery"?"🎁 MYSTERY CACHE FOUND":
       reward.kind==="material"?"🔮 RARE MATERIAL FOUND":"🎒 ITEM DISCOVERED";
     const receipt={};
-    if(!saveInventoryReward(barcode,reward.items,receipt))return showInventoryRewardBlocked(barcode,receipt,true);
+    if(!saveInventoryReward(barcode,reward.items,receipt))return showInventoryRewardBlocked(physicalBarcode,receipt,true);
     const description=document.createElement("p"),claim=document.createElement("button");
     const awarded=inventoryRewardDescription(receipt.granted);
     const stocked=receipt.capped.map(id=>itemCatalog[id].name).join(", ");
@@ -8536,7 +8537,7 @@ function selectBattleMode(mode) {
     document.getElementById("firstHuntSignal").hidden = collected === true;
   }
 
-  function showDiscovery(monster, sharedScan, firstHunt = false) {
+  function showDiscovery(monster, sharedScan, firstHunt = false, physicalBarcode = monster.barcode) {
     monsterPanel.replaceChildren();
     const status = firstHunt ? document.getElementById("firstHuntStatus") : statusText;
 
@@ -8593,7 +8594,7 @@ function selectBattleMode(mode) {
       missionEvent("scans",25);
       const coinReward = earnCoins(15);
       statusText.textContent = `${monster.name} joined your BornDex!` + (coinReward ? " +15 HC" : "");
-      countSharedDiscovery(monster.barcode, sharedScan);
+      countSharedDiscovery(physicalBarcode, sharedScan);
       return true;
     };
 
@@ -8623,19 +8624,19 @@ function selectBattleMode(mode) {
     donatedMonsters=next;
     return true;
   }
-  function discoverMonster(barcode,acceptedDay=null) {
+  function discoverMonster(barcode,acceptedDay=null,physicalBarcode=barcode) {
     showScannerResult(true);
     const sharedScan = startSharedScan();
     playGameSound("scan");
     gameVibrate(25);
-    barcodeNumber.textContent = barcode;
+    barcodeNumber.textContent = physicalBarcode;
     clearScannerFeedback();
 
     const existing = collection.find(
       monster => monster.barcode === barcode
     );
 
-    if (existing) {
+    if (existing && physicalBarcode===barcode) {
       const receipt={applied:0};
       const maxed=existing.level===100;
       if(maxed ? !acceptedDay||!claimMaxDuplicateEssence(existing,acceptedDay) : !addXP(existing,duplicateScanXP(existing.level),receipt)){
@@ -8664,15 +8665,15 @@ function selectBattleMode(mode) {
     }
 
     if (barcodeClaimed(barcode)) {
-      showClaimedBarcode(barcode);
-      return;
+      showClaimedBarcode(physicalBarcode);
+      return true;
     }
 
     const reward = rewardForBarcode(barcode);
-    if(researchPoints()>=1200){const labels={encounter:"Wild encounter",monster:"Scanborn",item:"Supply",material:"Material",equipment:"Equipment",fragment:"Relic fragment",key:"Relic key",essence:"Mythical essence",egg:"Mystery egg",secret:"Secret encounter",skin:"Cosmetic",mystery:"Mystery cache"};barcodeNumber.textContent=barcode+" • Intelligence: "+(labels[reward.kind]||"Unknown signal");}
+    if(researchPoints()>=1200){const labels={encounter:"Wild encounter",monster:"Scanborn",item:"Supply",material:"Material",equipment:"Equipment",fragment:"Relic fragment",key:"Relic key",essence:"Mythical essence",egg:"Mystery egg",secret:"Secret encounter",skin:"Cosmetic",mystery:"Mystery cache"};barcodeNumber.textContent=physicalBarcode+" • Intelligence: "+(labels[reward.kind]||"Unknown signal");}
     if (reward.kind === "encounter") {
-      if(!collection.length){statusText.textContent="Collect your starter before facing wild encounters.";return;}
-      if(!inventoryWritable||!saveExpansion({...expansion,pendingWildBarcode:barcode})){statusText.textContent="Could not save encounter. Check device storage.";return;}
+      if(!collection.length){return showLootDiscovery(barcode,{kind:"item",items:{potion:1}},physicalBarcode);}
+      if(!inventoryWritable||!saveExpansion({...expansion,pendingWildBarcode:barcode})){statusText.textContent="Could not save encounter. Check device storage.";return false;}
       restoreWildEncounter();
       missionEvent("scans",25);
       accountCheckpoint();
@@ -8681,16 +8682,16 @@ function selectBattleMode(mode) {
       statusText.textContent = "A wild enemy appeared!";
       scannerFeedback("warning","Wild encounter","This barcode revealed an enemy.","Resolve the encounter before scanning again.");
       recordDiscovery("encounter","Wild encounter discovered","Encounter must be resolved in Battle.");
-      return;
+      return true;
     }
-    if (reward.kind === "skin") {showExpansionReward(barcode,reward);return;}
-    if (reward.kind === "fragment" || reward.kind === "key") {showExpansionReward(barcode,reward);return;}
-    if (reward.kind === "secret") {showExpansionReward(barcode,reward);return;}
-    if (reward.kind === "egg") {showExpansionReward(barcode,reward);return;}
-    if (reward.kind === "essence") {showExpansionReward(barcode,reward);return;}
-    if (reward.kind === "equipment") {showExpansionReward(barcode,reward);return;}
+    if (reward.kind === "skin") return showExpansionReward(barcode,reward);
+    if (reward.kind === "fragment" || reward.kind === "key") return showExpansionReward(barcode,reward);
+    if (reward.kind === "secret") return showExpansionReward(barcode,reward);
+    if (reward.kind === "egg") return showExpansionReward(barcode,reward);
+    if (reward.kind === "essence") return showExpansionReward(barcode,reward);
+    if (reward.kind === "equipment") return showExpansionReward(barcode,reward);
     if (reward.kind !== "monster") {
-      const saved=showLootDiscovery(barcode,reward);
+      const saved=showLootDiscovery(barcode,reward,physicalBarcode);
       if(saved)discoveryReveal(reward.rareEvent||reward.kind==="material"?"rare":"common");
       return saved;
     }
@@ -8715,7 +8716,34 @@ function selectBattleMode(mode) {
     };
 
     updateMonsterForm(monster);
-    if(showDiscovery(monster, sharedScan)) scannerFeedback("success","New Scanborn collected",monster.name+" • "+monster.rarity+" • Level 1","Added to your BornDex.",[scanBornDexAction()]);
+    // Matching the same physical barcode's earlier species and rarity trains it.
+    // Different species or rarity rolls still allow unique individuals.
+    const duplicate=physicalBarcode!==barcode&&collection.find(m=>(expansion.scanOrigins?.[m.barcode]||m.barcode)===physicalBarcode&&m.name===monster.name&&m.rarity===monster.rarity);
+    if(duplicate){
+      const maxed=duplicate.level===100,receipt={applied:0};
+      if(maxed){
+        const capsule={...monster,donated:true,capsuleXP:25,extractedEssence:"xp_lesser"};
+        if(!saveCollection(collection,[...donatedMonsters,capsule]))return false;
+        donatedMonsters.push(capsule);
+      }else{
+        const previous=duplicate.scannerReceipts;
+        duplicate.scannerReceipts=[...(previous||[]),barcode];
+        if(!addXP(duplicate,duplicateScanXP(duplicate.level),receipt)){
+          if(previous===undefined)delete duplicate.scannerReceipts;else duplicate.scannerReceipts=previous;
+          return false;
+        }
+      }
+      const detail=maxed?duplicate.name+" awarded 1 Lesser Essence (25 transferable EXP).":duplicate.name+" received +"+receipt.applied+" monster EXP!";
+      monsterPanel.replaceChildren(createArtwork(duplicate,true));
+      statusText.textContent=detail;
+      scannerFeedback("success","Duplicate Scanborn",detail,"Your duplicate reward has been added.",[scanBornDexAction()]);
+      recordDiscovery("monster",duplicate.name,detail);
+      awardSeekerXP(5);countSharedDiscovery(physicalBarcode,sharedScan);
+      return true;
+    }
+    const saved=showDiscovery(monster, sharedScan,false,physicalBarcode);
+    if(saved) scannerFeedback("success","New Scanborn collected",monster.name+" • "+monster.rarity+" • Level 1","Added to your BornDex.",[scanBornDexAction()]);
+    return saved;
   }
 
   let scannerBusy=false;
@@ -8970,18 +8998,29 @@ function selectBattleMode(mode) {
   window.addEventListener("offline",renderHomeEnergy);
   const dailyScanKey = "monsterHunterDailyScans";
   const pendingAccountScans = new Map();
-  // An accepted loot retry stays in this tab for the same UTC day only.
+  // An accepted discovery retry stays in this tab for the same UTC day only.
   // Account retries reuse the server request ID; guest retries reuse the local receipt.
   const pendingLootScans=new Map();
 
-  function registerGuestScan(barcode, locallyClaimed) {
+  // 029977 is an internal Scanborn reward-code namespace (never retail input).
+  function randomGuestRewardCode(){
+    for(let attempt=0;attempt<100;attempt++){
+      const numbers=new Uint32Array(1);crypto.getRandomValues(numbers);
+      const body="029977"+String(numbers[0]%1000000).padStart(6,"0");
+      const checksum=(10-[...body].reduce((sum,d,i)=>sum+Number(d)*(i%2?3:1),0)%10)%10;
+      const code=body+checksum;
+      if(!barcodeClaimed(code)&&!expansion.scanOrigins?.[code])return code;
+    }
+    throw Error("Unable to allocate a reward code");
+  }
+  function registerGuestScan(barcode) {
     const today = new Date().toISOString().slice(0, 10);
     const previous = JSON.parse(gameStorage.getItem(dailyScanKey) ?? "null");
     const codes = previous?.day === today ? previous.codes : [];
     if (codes.includes(barcode)) return {status:"already_scanned_today",day:today};
-    if (locallyClaimed) return {status:"already_claimed",day:today};
+    const rewardCode=randomGuestRewardCode();
     gameStorage.setItem(dailyScanKey, JSON.stringify({day: today, codes: [...codes, barcode]}));
-    return {status:"accepted",day:today};
+    return {status:"accepted",day:today,replayed:false,rewardCode};
   }
 
   function showScanRejection(barcode, status, day) {
@@ -9026,6 +9065,7 @@ function selectBattleMode(mode) {
       statusText.textContent = "Scan the starter barcode to discover your first Scanborn.";
       return;
     }
+    if(barcode.startsWith("029977")){statusText.textContent="Internal Scanborn reward codes cannot be scanned.";return;}
     if (barcode.startsWith("029978")) {
       if (!requestInviteReward) {
         statusText.textContent = "Sign in to the Seeker account that received this reward barcode.";
@@ -9069,38 +9109,31 @@ function selectBattleMode(mode) {
       return;
     }
     let result;
-    const owned=collection.find(monster=>monster.barcode===barcode);
     const today=new Date().toISOString().slice(0,10);
-    const locallyClaimed=(!owned&&barcodeClaimed(barcode)) ||
-      (owned?.level===100&&barcodeClaimed("DAILY-ESSENCE-"+today+"-"+barcode));
     const testScan=developerScannerSandbox();
-    // Reward type is deterministic. Refuse a full normal inventory before
-    // reserving the daily barcode or charging energy, but never restrict already-claimed checks.
-    const scanReward=!owned&&!locallyClaimed?rewardForBarcode(barcode):null;
-    const loot=Boolean(scanReward?.items);
     let pending=pendingLootScans.get(barcode);
-    if(pending&&(pending.day!==today||locallyClaimed)){
+    if(pending&&pending.day!==today){
       pendingLootScans.delete(barcode);pendingAccountScans.delete(barcode);pending=null;
     }
-    if(loot){
-      const plan=inventoryRewardPlan(scanReward.items,testScan);
-      if(!plan.ok){showInventoryRewardBlocked(barcode,plan,Boolean(pending));return;}
+    if(pending&&barcodeClaimed(pending.rewardCode)){
+      pendingLootScans.delete(barcode);pendingAccountScans.delete(barcode);
+      showScanRejection(barcode,"already_scanned_today",today);return;
+    }
+    if(!inventoryWritable||!expansionWritable||!collectionWritable){
+      statusText.textContent="Progress storage is unavailable — no energy used.";
+      return;
     }
     try {
       if (registerAccountScan&&!testScan) {
         statusText.textContent = "Checking today’s scans…";
         const requestId = pendingAccountScans.get(barcode) ?? crypto.randomUUID();
         pendingAccountScans.set(barcode, requestId);
-        result = await registerAccountScan(barcode, requestId, locallyClaimed);
-        if(result.status==="accepted"&&secureWild&&secureWildMode==="enabled"){
-          await refreshSecureWild();
-          if(secureWildPending()){pendingAccountScans.delete(barcode);recordDiscovery("encounter","Wild encounter discovered","Server-verified encounter must be resolved in Battle.");window.showSection("battleSection");globalThis.window?.ScanbornDiscoveryFX?.warning();void refreshScannerEnergy();return;}
-        }
+        result = await registerAccountScan(barcode, requestId, false);
       } else {
-        result=pending&&loot?{status:"accepted",day:pending.day,replayed:true}:
+        result=pending?{status:"accepted",day:pending.day,replayed:true,rewardCode:pending.rewardCode}:
           await (navigator.locks && !testMode
-            ? navigator.locks.request(dailyScanKey,()=>registerGuestScan(barcode,locallyClaimed))
-            : registerGuestScan(barcode,locallyClaimed));
+            ? navigator.locks.request(dailyScanKey,()=>registerGuestScan(barcode))
+            : registerGuestScan(barcode));
       }
     } catch {
       statusText.textContent = registerAccountScan&&!testScan
@@ -9114,14 +9147,38 @@ function selectBattleMode(mode) {
       void refreshScannerEnergy();
       return;
     }
-    // Keep only accepted, unsaved item discoveries eligible for same-tab retry.
-    // Existing one-time claims and repeat training rules still govern all other rewards.
-    if(loot)pendingLootScans.set(barcode,{day:result.day});
-    const saved=discoverMonster(barcode,result.day);
-    if(!loot||saved!==false){
+    // Store the accepted result before any local reward handling. Retries
+    // recover the exact same code instead of rolling again or spending twice.
+    const rewardCode=result.rewardCode;
+    pendingLootScans.set(barcode,{day:result.day,rewardCode});
+    if(barcodeClaimed(rewardCode)){
       pendingLootScans.delete(barcode);pendingAccountScans.delete(barcode);
+      showScanRejection(barcode,"already_scanned_today",result.day);return;
     }
-    if(owned&&awardSeekerXP(5))showSeekerScanXP(5);
+    if(!saveExpansion({...expansion,scanOrigins:{...expansion.scanOrigins,[rewardCode]:barcode}})){
+      showInventoryRewardBlocked(barcode,{reason:"storage"},true);return;
+    }
+    if(registerAccountScan&&!testScan&&secureWild&&secureWildMode==="enabled"){
+      try{
+        await refreshSecureWild();
+        if(secureWildPending()){
+          pendingLootScans.delete(barcode);pendingAccountScans.delete(barcode);
+          recordDiscovery("encounter","Wild encounter discovered","Server-verified encounter must be resolved in Battle.");
+          accountCheckpoint();window.showSection("battleSection");globalThis.window?.ScanbornDiscoveryFX?.warning();void refreshScannerEnergy();return;
+        }
+      }catch{statusText.textContent="Your accepted scan is awaiting verification. Reconnect and retry.";return;}
+    }
+    const scanReward=rewardForBarcode(rewardCode);
+    if(scanReward.items){
+      const plan=inventoryRewardPlan(scanReward.items,testScan);
+      if(!plan.ok){showInventoryRewardBlocked(barcode,plan,true);return;}
+    }
+    const saved=discoverMonster(rewardCode,result.day,barcode);
+    if(saved===true){
+      pendingLootScans.delete(barcode);pendingAccountScans.delete(barcode);
+    }else if(saved===false&&!scanReward.items){
+      showInventoryRewardBlocked(barcode,{reason:"storage"},true);
+    }
     void refreshScannerPanelBatch();
   }
 
