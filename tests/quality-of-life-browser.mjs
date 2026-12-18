@@ -29,8 +29,8 @@ before(async()=>{
   }
 });
 after(async()=>{await browser?.close();await new Promise(r=>server?server.close(r):r());});
-async function fixture({count=3,highLevel=false,width=390,regions=0,medals=[],championship=0,reducedMotion="reduce",beginner=false,lifetimeWins=0,timezoneId="UTC"}={}){
-  const context=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true,reducedMotion,timezoneId});
+async function fixture({count=3,highLevel=false,width=390,height=844,regions=0,medals=[],championship=0,reducedMotion="reduce",beginner=false,lifetimeWins=0,timezoneId="UTC"}={}){
+  const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,reducedMotion,timezoneId});
   await context.route("**/*",route=>route.request().url().startsWith(origin+"/")?route.continue():route.abort());
   await context.addInitScript(({count,highLevel,regions,medals,championship,beginner,lifetimeWins})=>{
     // Pin scanner-only randomness for reproducible UI scenarios; other crypto calls remain real.
@@ -256,6 +256,7 @@ test("compact iPhone layout can opt into larger full-width battle controls, text
   await page.evaluate(()=>window.showSection("settingsSection"));
   await page.locator("#accessibilityTextSize").selectOption("large");
   await page.locator("#accessibilityBattleLayout").selectOption("comfortable");
+  await page.locator("#accessibilityReduceMotion").scrollIntoViewIfNeeded();
   await page.locator("#accessibilityReduceMotion").check();
   assert.equal(await page.locator("#battleControls").evaluate(b=>b.parentElement.id),"comfortableBattleControls");
   await page.reload({waitUntil:"domcontentloaded"});await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
@@ -286,7 +287,7 @@ test("compact iPhone layout can opt into larger full-width battle controls, text
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"no horizontal page overflow");
   await page.evaluate(()=>window.showSection("settingsSection"));
   await page.locator("#accessibilityBattleLayout").selectOption("compact");
-  assert.equal(await controls.evaluate(b=>b.parentElement.classList.contains("arena-player")),true);
+  assert.equal(await controls.evaluate(b=>b.parentElement.id),"compactBattleControls");
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
@@ -1540,4 +1541,49 @@ test("music defaults on and plays real MP3s after a mobile tap, changes on disco
   assert.equal(await page.evaluate(()=>window.ScanbornMusic.status().playing),null);
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
+});
+
+test("focused combat fits both fighters and every move above the fold at small iPhone sizes",async()=>{
+ for(const [width,height,mode] of [[390,660,"rivalModeButton"],[320,568,"arenaModeButton"],[430,740,"arenaModeButton"]]){
+  const {context,page,errors}=await fixture({width,height,highLevel:true});
+  try{
+   await page.evaluate(()=>window.showSection("battleSection"));
+   await page.locator("#"+mode).click();
+   await page.locator("#battleMonsterSelect").getByRole("button",{name:"SELECT SCANBORN",exact:true}).first().click();
+   await page.locator("#battleMonsterSelect").getByRole("button",{name:"SELECT SCANBORN",exact:true}).first().click();
+   await page.locator("#startBattleButton").click();
+   await page.locator("#battleArena").waitFor({state:"visible"});
+   await page.waitForFunction(()=>window.scrollY<2);
+   const layout=await page.evaluate(()=>{
+    const rect=e=>{const r=e.getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,height:r.height};};
+    return {viewport:{width:innerWidth,height:innerHeight},tools:["overloadPanel","fieldMenu","turnTactics"].map(id=>rect(document.getElementById(id))),
+      arms:["playerBattleMonster","enemyBattleMonster"].map(id=>rect(document.getElementById(id))),
+      controls:[...document.querySelectorAll("#battleControls button")].filter(e=>!e.hidden).map(rect),scroll:scrollY};
+   });
+   assert.ok(layout.tools.every(t=>t.height>=44&&t.bottom<=Math.min(...layout.arms.map(a=>a.top))),JSON.stringify(layout));
+   assert.ok([...layout.arms,...layout.controls].every(b=>b.top>=0&&b.bottom<=height+1&&b.left>=0&&b.right<=width+1),JSON.stringify(layout));
+   assert.ok(layout.controls.every(b=>b.height>=44));
+   assert.equal(await page.locator("#rivalRoster").isVisible(),false);
+   assert.equal(await page.locator("#rivalTrainerName").isVisible(),false);
+   assert.equal(await page.locator("#battleSection > h2").isVisible(),false);
+   assert.ok(await page.evaluate(()=>document.querySelector(".battle-assistive").getBoundingClientRect().height<=1));
+   await page.locator("#turnTactics summary").tap();
+   assert.equal(await page.locator("#turnTactics").evaluate(e=>e.open),true);
+   await page.locator("#fieldMenu summary").tap();
+   assert.equal(await page.locator("#turnTactics").evaluate(e=>e.open),false);
+   await page.locator("#fieldMenu summary").tap();
+   await page.locator("#overloadPanel summary").tap();
+   assert.ok(await page.locator("#overloadPanel button[data-overload=heal]").isVisible());
+   await page.locator("#overloadPanel summary").tap();
+   await page.locator("#squadSwitchButton").tap();
+   assert.ok(await page.locator("#squadSwitchPanel").isVisible());
+   await page.getByRole("button",{name:"Close switch menu",exact:true}).tap();
+   await page.locator(mode==="rivalModeButton"?"#attackButton":"#defendButton").tap();
+   await page.waitForFunction(()=>document.getElementById("battleTurnText").textContent!=="TURN 1");
+   assert.ok(await page.evaluate(()=>scrollY<2),String(await page.evaluate(()=>scrollY)));
+   assert.ok(await page.locator("#playerBattleMonster").isVisible());
+   assert.ok(await page.locator("#enemyBattleMonster").isVisible());
+   assert.deepEqual(errors,[]);
+  }finally{await context.close();}
+ }
 });
