@@ -89,6 +89,11 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,artw
     const state=view.battle?.state;
     if(!state||!state.playerCombat||!state.enemyCombat){restore();return false;}
     if(encounterId!==view.encounter?.id){clear();encounterId=view.encounter?.id;finished=null;for(const side of sides)delete current[side];}
+    const historicalOutcome=view.receipt?.outcome||view.battle.status;
+    const historicalResult=!attached&&["won","lost"].includes(historicalOutcome);
+    // Opening a completed encounter for settlement should not replay effects or
+    // load two motion engines. A victory reached in this session still animates.
+    if(historicalResult)finished=historicalOutcome;
     attached=true;stage.classList.add("secure-wild-stage");
     stage.dataset.polishFast="false";
     for(const node of controls){node.hidden=true;node.style.display="none";node.inert=true;}
@@ -106,9 +111,11 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,artw
         host.dataset.element=types(monster)[0];
         host.replaceChildren(...nodes);
         current[side]={key,monster,art,condition};
-        cosmetic(()=>win.ScanbornPolishFX?.creature(art,monster,types(monster)));
-        if(side==="enemy")cosmetic(()=>win.ScanbornPolishFX?.arena(stage,host.dataset.element));
-        cosmetic(()=>{void Promise.resolve(loadMotion?.(monster.name)).catch(()=>{});});
+        if(!historicalResult){
+          cosmetic(()=>win.ScanbornPolishFX?.creature(art,monster,types(monster)));
+          if(side==="enemy")cosmetic(()=>win.ScanbornPolishFX?.arena(stage,host.dataset.element));
+          cosmetic(()=>{void Promise.resolve(loadMotion?.(monster.name)).catch(()=>{});});
+        }
       }
       const hp=safeNumber(state[side+"HP"]),max=Math.max(1,safeNumber(state[side+"MaxHP"]));
       const pct=Math.min(100,hp/max*100),signal=Math.min(100,safeNumber(state[side+"Signal"]));

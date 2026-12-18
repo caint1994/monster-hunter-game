@@ -777,6 +777,8 @@ test('lost victory settlement response recovers the receipt and loads awarded pr
   try {
     const page=await newPage();await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(page);
     const panel=page.locator('#secureWildBattlePanel');
+    await panel.getByText('Battle complete. Secure reward settlement is pending.',{exact:true}).waitFor();
+    assert.equal(await page.locator('script[src^="emberfang.js"],script[src^="tideclaw.js"]').count(),0,'settlement recovery does not reload old battle rigs');
     await panel.getByRole('button',{name:'Retry settlement'}).click();
     await panel.getByText('Connection interrupted. Refresh battle before retrying.',{exact:true}).waitFor();
     assert.equal(await panel.getByRole('button',{name:'Retry settlement'}).isDisabled(),true);
