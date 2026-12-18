@@ -5,16 +5,16 @@ const path=require("node:path");
 const {createMusic,battleTrack,paths,keys}=require("../game-music.js");
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 function fixture(initial={},manual=false){
- const values=new Map(Object.entries(initial)),calls=[],sources=[],pending=[];
+ const values=new Map(Object.entries(initial)),calls=[],sources=[],pending=[],gains=[],contexts=[];
  const element=()=>Object.assign(new EventTarget(),{value:"",textContent:"",setAttribute(k,v){this[k]=v;}});
  const els=Object.fromEntries(["musicToggle","musicVolume","musicStatus","musicVolumeValue"].map(k=>[k,element()]));
  const doc=Object.assign(new EventTarget(),{hidden:false,getElementById:k=>els[k]});
  const param=()=>({value:1,setValueAtTime(v){this.value=v;},linearRampToValueAtTime(v){this.value=v;},setTargetAtTime(v){this.value=v;},cancelScheduledValues(){}});
  class Audio{
-  constructor(){this.state="suspended";this.currentTime=0;this.destination={};calls.push("context");}
-  createGain(){return {gain:param(),connect(){},disconnect(){}};}
-  createBufferSource(){const source={loop:false,started:false,stopped:false,connect(){},disconnect(){},start(){this.started=true;},stop(){this.stopped=true;this.onended?.();}};sources.push(source);return source;}
-  async decodeAudioData(data){return {data};}
+  constructor(){this.state="suspended";this.currentTime=0;this.destination={};calls.push("context");contexts.push(this);}
+  createGain(){const node={gain:param(),connect(){},disconnect(){}};gains.push(node);return node;}
+  createBufferSource(){const source={loop:false,started:false,stopped:false,connect(){},disconnect(){},start(at,offset){this.started=true;this.startAt=at;this.offset=offset;},stop(at){this.stopped=true;this.stopAt=at;if(at===undefined)this.onended?.();}};sources.push(source);return source;}
+  async decodeAudioData(data){return {data,duration:60};}
   async resume(){this.state="running";this.onstatechange?.();}
   async suspend(){this.state="suspended";}
   async close(){this.state="closed";}
@@ -24,7 +24,7 @@ function fixture(initial={},manual=false){
  const fetcher=(url,{signal})=>{calls.push(url);if(!manual)return Promise.resolve({ok:true,arrayBuffer:async()=>new ArrayBuffer(8)});
   return new Promise((resolve,reject)=>{const p={url,resolve:()=>resolve({ok:true,arrayBuffer:async()=>new ArrayBuffer(8)}),reject,signal};pending.push(p);signal.addEventListener("abort",()=>reject(Error("aborted")));});};
  const player=createMusic({win,doc,storage,fetcher});
- return {player,doc,win,els,values,calls,sources,pending};
+ return {player,doc,win,els,values,calls,sources,pending,gains,contexts};
 }
 test("music defaults on, starts on first gesture and saves only device preferences",async()=>{
  const {player,doc,values,calls,sources,els}=fixture();
@@ -45,7 +45,7 @@ test("explicit off remains off across refresh and all gestures; enabling starts 
  player.scene("scanner");els.musicToggle.dispatchEvent(new Event("click"));await tick();
  assert.equal(player.status().playing,"scanner");assert.equal(player.status().volume,45);assert.equal(values.get(keys.enabled),"on");player.destroy();
 });
-test("remembered music still requires a user gesture and changes tracks without overlap",async()=>{
+test("remembered music requires a gesture and retires the previous loop on transition",async()=>{
  const {player,doc,calls,sources}=fixture({[keys.enabled]:"on",[keys.volume]:"50"});
  player.scene("home");await tick();assert.deepEqual(calls,[]);
  doc.dispatchEvent(new Event("pointerdown"));await tick();assert.equal(player.status().playing,"home");
@@ -58,7 +58,7 @@ test("discovery/result cues interrupt the loop once and return to the correct sc
  player.scene("scanner");await tick();player.cue("discovery","scan-a","scanner");await tick();
  assert.equal(player.status().playing,"discovery");assert.equal(sources.at(-1).loop,false);
  const count=calls.length;player.cue("discovery","scan-a","scanner");await tick();assert.equal(calls.length,count);
- sources.at(-1).onended();await tick();assert.equal(player.status().playing,"scanner");
+ sources.at(-1).onended();await tick();assert.equal(player.status().playing,"scanner");assert.equal(calls.length,count,"return to decoded loop without a new download");
  player.scene("wild");await tick();player.cue("victory","secure-1","home");await tick();assert.equal(player.status().playing,"victory");
  player.scene("arena",true);await tick();assert.equal(player.status().playing,"arena");
  player.destroy();
@@ -81,4 +81,34 @@ test("failed audio is isolated, retries on next gesture, and battle routing is d
  assert.equal(battleTrack({wildEncounter:true,regionIndex:null,storyTrial:null}),"wild");
  assert.equal(battleTrack({standardNumber:1,regionIndex:null,storyTrial:null}),"arena");
  for(const file of Object.values(paths)){const p=path.join(__dirname,"../assets/music",file);assert.ok(fs.statSync(p).size>10000);}
+});
+
+test("slow downloads keep the current loop playing, then schedule a bounded crossfade",async()=>{
+ const {player,pending,sources,contexts,doc}=fixture({},true);
+ player.setEnabled(true);await tick();pending[0].resolve();await tick();
+ assert.equal(player.status().playing,"home");
+ contexts[0].currentTime=4;
+ player.scene("scanner");await tick();
+ assert.equal(player.status().playing,"home");assert.equal(player.status().loading,true);assert.equal(sources[0].stopped,false);
+ pending[1].resolve();await tick();assert.equal(player.status().playing,"scanner");
+ assert.ok(sources[0].stopAt>4&&sources[0].stopAt<5);assert.equal(sources[1].started,true);
+ player.scene("wild");await tick();const stale=pending.at(-1);
+ player.scene("scanner");await tick();assert.equal(stale.signal.aborted,true);
+ assert.equal(player.status().playing,"scanner");assert.equal(sources.length,2);
+ player.scene("arena");await tick();pending.at(-1).reject(Error("network"));await tick();
+ assert.equal(player.status().playing,"scanner");assert.equal(player.status().failed,true);
+ doc.dispatchEvent(new Event("pointerdown"));await tick();pending.at(-1).resolve();await tick();
+ assert.equal(player.status().playing,"arena");assert.equal(sources[0].stopAt,undefined,"older fading voice is stopped immediately");
+ player.setEnabled(false);assert.ok(sources.every(source=>source.stopped));assert.equal(player.status().playing,null);
+ player.destroy();
+});
+test("discovery cue returns to the same decoded loop at its previous playback position",async()=>{
+ const {player,sources,contexts,calls}=fixture();player.setEnabled(true);await tick();
+ player.scene("scanner");await tick();contexts[0].currentTime=13;
+ player.cue("discovery","new-barcode","scanner");await tick();const downloads=calls.length;
+ assert.equal(player.status().playing,"discovery");
+ contexts[0].currentTime=16;sources.at(-1).onended();await tick();
+ assert.equal(player.status().playing,"scanner");assert.equal(calls.length,downloads);
+ assert.equal(sources.at(-1).offset,13);
+ player.destroy();
 });

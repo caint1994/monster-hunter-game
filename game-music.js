@@ -18,7 +18,7 @@
  const level=n=>Number.isFinite(n)?Math.max(0,Math.min(100,Math.round(n))):35;
  function createMusic({win,doc,storage,fetcher=win.fetch?.bind(win)}){
   let enabled=true,volume=35,scene="home",cue=null,serial=0,ctx=null,master=null,active=null,request=null;
-  let unlocked=false,closed=false,failed=false,loading=false;
+  let unlocked=false,closed=false,failed=false,loading=false,returnLoop=null;
   const heard=new Set(),retired=new Set();
   try{enabled=storage.getItem(keys.enabled)!=="off";const saved=storage.getItem(keys.volume);if(saved!==null)volume=level(Number(saved));}catch{}
   const button=doc.getElementById("musicToggle"),slider=doc.getElementById("musicVolume"),status=doc.getElementById("musicStatus"),volText=doc.getElementById("musicVolumeValue");
@@ -27,7 +27,7 @@
    if(button){button.textContent=enabled?"♫ MUSIC ON":"♫ MUSIC OFF";button.setAttribute("aria-pressed",String(enabled));button.disabled=!supported;}
    if(slider){slider.value=String(volume);slider.disabled=!supported;}
    if(volText)volText.textContent=volume+"%";
-   if(status)status.textContent=!supported?"Music is unavailable in this browser.":failed&&enabled?"Music couldn't play. Tap a game control to retry.":enabled&&!unlocked?"Music starts when you first tap the game.":"";
+   if(status)status.textContent=!supported?"Music is unavailable in this browser.":failed&&enabled?(active?"New music couldn't load. Tap a game control to retry.":"Music couldn't play. Tap a game control to retry."):enabled&&!unlocked?"Music starts when you first tap the game.":"";
   }
   function persist(){
    try{storage.setItem(keys.enabled,enabled?"on":"off");storage.setItem(keys.volume,String(volume));}catch{}
@@ -41,31 +41,63 @@
    retired.delete(record);
    try{record.source.disconnect();record.gain.disconnect();}catch{}
   }
-  function stop(immediate=false){
-   if(!active)return;
-   const record=active;active=null;record.source.onended=()=>clean(record);
+  function halt(record,immediate=false,fade=.42){
+   if(!record)return;
+   record.source.onended=()=>clean(record);
    try{
     if(!immediate&&ctx?.state==="running"){
-     retired.add(record);const now=ctx.currentTime;record.gain.gain.cancelScheduledValues(now);
-     record.gain.gain.setValueAtTime(record.gain.gain.value,now);record.gain.gain.linearRampToValueAtTime(0,now+.14);
-     record.source.stop(now+.15);return;
+     retired.add(record);const now=ctx.currentTime,param=record.gain.gain;
+     if(typeof param.cancelAndHoldAtTime==="function")param.cancelAndHoldAtTime(now);
+     else{const value=param.value;param.cancelScheduledValues(now);param.setValueAtTime(value,now);}
+     param.linearRampToValueAtTime(0,now+fade);
+     record.source.stop(now+fade+.02);return;
     }
     record.source.stop();
    }catch{}
    clean(record);
   }
+  function stop(immediate=false){const record=active;active=null;halt(record,immediate);}
+  function cancelFetch(){serial++;request?.abort();request=null;loading=false;}
   function cancel(immediate=false){
-   serial++;request?.abort();request=null;loading=false;stop(immediate);
-   if(immediate)for(const record of [...retired]){try{record.source.stop();}catch{}clean(record);}
+   cancelFetch();stop(immediate);returnLoop=null;
+   if(immediate)for(const record of [...retired])halt(record,true);
   }
   function desired(){return cue?.track||scene;}
+  function matches(record){return record?.track===desired()&&record?.cue===cue;}
+  function begin(track,buffer,requestedCue,offset=0){
+   const previous=active,source=ctx.createBufferSource(),gain=ctx.createGain(),now=ctx.currentTime;
+   const fade=requestedCue||previous?.cue?.track ? .22:.42;
+   source.buffer=buffer;source.loop=loops.has(track);
+   gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(1,now+(previous?fade:.18));
+   source.connect(gain);gain.connect(master);
+   const position=loops.has(track)&&Number.isFinite(buffer.duration)&&buffer.duration>0?offset%buffer.duration:0;
+   const record={track,source,gain,buffer,cue:requestedCue,startedAt:now,offset:position};
+   source.onended=()=>{
+    clean(record);if(active!==record)return;active=null;
+    if(cue===record.cue&&record.cue)cue=null;
+    reconcile();
+   };
+   try{source.start(now,position);}catch(error){clean(record);throw error;}
+   // At most one outgoing voice, even after rapidly changing areas.
+   for(const stale of [...retired])halt(stale,true);
+   active=record;
+   // Keep only the loop needed to return immediately after a short discovery cue.
+   if(requestedCue&&previous&&!previous.cue&&previous.track===scene)returnLoop={track:previous.track,buffer:previous.buffer,offset:previous.offset+Math.max(0,now-previous.startedAt)};
+   else if(!requestedCue||returnLoop?.track!==scene)returnLoop=null;
+   halt(previous,false,fade);
+  }
   function reconcile(){
    if(closed||!enabled||!supported||!unlocked||doc.hidden||ctx?.state!=="running")return;
-   const track=desired();
-   if(active?.track===track||request?.track===track)return;
-   cancel();
-   const token=serial,controller=new AbortController();controller.track=track;request=controller;loading=true;failed=false;render();
-   // Only the active track is decoded. Rapid navigation cancels stale fetches.
+   const track=desired(),requestedCue=cue;
+   if(matches(active)){if(request&&!matches(request))cancelFetch();failed=false;render();return;}
+   if(matches(request))return;
+   cancelFetch();
+   failed=false;
+   if(!requestedCue&&returnLoop?.track===track){
+    try{begin(track,returnLoop.buffer,requestedCue,returnLoop.offset);render();return;}catch{ returnLoop=null; }
+   }
+   const token=serial,controller=new AbortController();controller.track=track;controller.cue=requestedCue;request=controller;loading=true;render();
+   // Continue the old track during network/decode; crossfade only when the new source is ready.
    (async()=>{
     try{
      const response=await fetcher("assets/music/"+paths[track]+"?v="+version,{signal:controller.signal});
@@ -75,16 +107,8 @@
      const owner=ctx;
      const buffer=await owner.decodeAudioData(bytes);
      if(token!==serial||closed||!enabled||doc.hidden||owner!==ctx||ctx.state!=="running")return;
-     const source=ctx.createBufferSource(),gain=ctx.createGain(),now=ctx.currentTime;
-     source.buffer=buffer;source.loop=loops.has(track);gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(1,now+.12);
-     source.connect(gain);gain.connect(master);
-     const record={track,source,gain};
-     source.onended=()=>{
-      clean(record);if(active!==record)return;active=null;
-      if(cue?.track===track){cue=null;reconcile();}
-     };
-     active=record;source.start();
-    }catch(e){if(token===serial&&!controller.signal.aborted){failed=true;stop(true);render();}}
+     begin(track,buffer,requestedCue);
+    }catch(e){if(token===serial&&!controller.signal.aborted){failed=true;render();}}
     finally{if(token===serial){request=null;loading=false;render();}}
    })();
   }
@@ -112,8 +136,10 @@
   function setScene(track,interrupt=false){
    if(!loops.has(track))return;
    if(scene===track&&(!interrupt||!cue))return;
-   const previous=desired();scene=track;cue=null;
-   if(previous!==track||interrupt){cancel();reconcile();}
+   scene=track;cue=null;
+   if(returnLoop?.track!==track)returnLoop=null;
+   if(request&&!matches(request))cancelFetch();
+   reconcile();
   }
   function playCue(track,id,after=scene){
    if(!cues.has(track)||!loops.has(after))return;
@@ -122,7 +148,7 @@
    if(key){heard.add(key);if(heard.size>128)heard.delete(heard.values().next().value);}
    scene=after;
    if(!enabled||!unlocked||doc.hidden){cue=null;return;}
-   cue={track};cancel();reconcile();
+   cue={track};if(request&&!matches(request))cancelFetch();reconcile();
   }
   function background(){
    cue=null;cancel(true);try{ctx?.suspend()?.catch(()=>{});}catch{}

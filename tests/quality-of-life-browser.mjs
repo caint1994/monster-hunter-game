@@ -1517,6 +1517,18 @@ test("music defaults on and plays real MP3s after a mobile tap, changes on disco
   assert.equal(await page.locator("#musicVolumeValue").textContent(),"55%");
   assert.deepEqual(await saved(page),before);
   assert.equal(await page.locator("#soundToggle").getAttribute("aria-pressed"),"false");
+  await page.locator("#soundVolume").fill("25");
+  assert.equal(await page.locator("#soundVolumeValue").textContent(),"25%");
+  assert.equal(await page.evaluate(()=>window.ScanbornMusic.status().volume),55);
+  await page.locator("#soundToggle").tap();
+  await page.waitForFunction(()=>{const audio=window.ScanbornSound.context();const output=audio&&window.ScanbornSound.output(audio);return audio?.state==="running"&&Math.abs(output.gain.value-.25)<.03;});
+  await page.locator("#soundVolume").fill("0");
+  await page.waitForFunction(()=>{const audio=window.ScanbornSound.context();return audio&&window.ScanbornSound.output(audio).gain.value<.01;});
+  assert.equal(await page.evaluate(()=>window.ScanbornMusic.status().playing),"home");
+  await page.locator("#soundVolume").fill("25");
+  await page.locator("#soundToggle").tap();
+  assert.equal(await page.evaluate(()=>window.ScanbornSound.context()),null);
+  assert.deepEqual(await saved(page),before);
   await page.evaluate(()=>window.showSection("scannerSection"));await waitTrack("scanner");
   const barcode=await page.evaluate(()=>{window.__qolRewardSeeds=[62,176,257];return JSON.parse(localStorage.getItem("monsterCollection"))[0].barcode;});
   await page.locator("#startButton").click();
@@ -1537,6 +1549,8 @@ test("music defaults on and plays real MP3s after a mobile tap, changes on disco
   await page.evaluate(()=>window.showSection("settingsSection"));
   assert.equal(await page.locator("#musicToggle").getAttribute("aria-pressed"),"false");
   assert.equal(await page.locator("#musicVolumeValue").textContent(),"55%");
+  assert.equal(await page.locator("#soundVolumeValue").textContent(),"25%");
+  assert.equal(await page.locator("#soundToggle").getAttribute("aria-pressed"),"false");
   await page.locator("#mainGameNav").getByRole("button",{name:"HOME",exact:true}).tap();
   assert.equal(await page.evaluate(()=>window.ScanbornMusic.status().playing),null);
   assert.deepEqual(errors,[]);

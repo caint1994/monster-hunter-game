@@ -398,12 +398,14 @@ function play(id,title,actor,rival,audio,resolve){
  timer=setTimeout(end,3200);
  frame=requestAnimationFrame(tick);
  if(audio?.state==='running')try{
+   const output=window.ScanbornSound?window.ScanbornSound.output(audio):audio.destination;
+   if(!output)return true;
    const pitch=1+portraits[id][2]/540;
    for(const [delay,from,to,len,volume] of [[.27,320,1450,.33,.045],[.94,88,342,.97,.068],[1.918,159,37,.61,.16]]){
      const o=audio.createOscillator(),gain=audio.createGain(),at=audio.currentTime+delay;
      o.type='triangle';o.frequency.setValueAtTime(from*pitch,at);o.frequency.exponentialRampToValueAtTime(to*pitch,at+len);
      gain.gain.setValueAtTime(.0001,at);gain.gain.linearRampToValueAtTime(volume,at+.035);gain.gain.exponentialRampToValueAtTime(.0001,at+len);
-     o.connect(gain);gain.connect(audio.destination);o.start(at);o.stop(at+len);sounds.push(o)
+     o.connect(gain);gain.connect(output);o.start(at);o.stop(at+len);sounds.push(o)
    }
  }catch{}
  return true;
