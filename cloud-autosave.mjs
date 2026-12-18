@@ -1,5 +1,69 @@
-import {snapshot, sameSnapshot} from "./cloud-save.mjs?v=20261218-random-scans";
-import {readCloudBase, replaceAccountSave, saveCloudBase} from "./account-storage.mjs?v=20261218-random-scans";
+import {SAVE_KEYS, snapshot, sameSnapshot, validateSnapshot} from "./cloud-save.mjs?v=20261218-random-scans";
+import {readCloudBase, replaceAccountSave, saveCloudBase} from "./account-storage.mjs?v=20261218-auto-reconcile1";
+
+// Treat JSON formatting and object key ordering as irrelevant, but preserve
+// array order, value types, missing fields and absent storage keys.
+function equalValue(a,b) {
+  if(Object.is(a,b))return true;
+  if(a===null||b===null||typeof a!=="object"||typeof b!=="object"||Array.isArray(a)!==Array.isArray(b))return false;
+  const keys=Object.keys(a);
+  return keys.length===Object.keys(b).length&&keys.every(k=>Object.hasOwn(b,k)&&equalValue(a[k],b[k]));
+}
+const ABSENT=Symbol("absent storage key");
+function parsedSnapshot(payload) {
+  validateSnapshot(payload);
+  return Object.fromEntries(SAVE_KEYS.map(k=>[k,payload.data[k]===null?ABSENT:JSON.parse(payload.data[k])]));
+}
+export function sameSnapshotContent(a,b) {
+  if(!a||!b)return false;
+  if(sameSnapshot(a,b))return true;
+  return equalValue(parsedSnapshot(a),parsedSnapshot(b));
+}
+
+// Keep *all* gameplay data as one transaction group. Coins, inventory, XP,
+// claims, collections, favourites, battle receipts and even unknown fields
+// can be coupled. Only explicitly independent Seeker presentation fields may
+// be merged across otherwise different branches.
+const presentationKeys=["name","appearance","avatarV4","welcomeDismissed"];
+function isRecord(value){return value!==null&&typeof value==="object"&&!Array.isArray(value);}
+function splitSnapshot(payload){
+  const gameplay=parsedSnapshot(payload),presentation=Object.create(null);
+  const expansion=gameplay.monsterDiscoveryExpansion;
+  if(isRecord(expansion)&&isRecord(expansion.profile)){
+    for(const key of presentationKeys)if(Object.hasOwn(expansion.profile,key)){
+      presentation[key]=expansion.profile[key];delete expansion.profile[key];
+    }
+    if(!Object.keys(expansion.profile).length)delete expansion.profile;
+  }
+  return {gameplay,presentation};
+}
+export function reconcileSaveContents(base,local,cloud){
+  if(!base||!local||!cloud)return null;
+  if(sameSnapshotContent(local,cloud)||sameSnapshotContent(cloud,base))return local;
+  if(sameSnapshotContent(local,base))return cloud;
+  const b=splitSnapshot(base),l=splitSnapshot(local),c=splitSnapshot(cloud);
+  let source;
+  if(equalValue(l.gameplay,c.gameplay)||equalValue(c.gameplay,b.gameplay))source=local;
+  else if(equalValue(l.gameplay,b.gameplay))source=cloud;
+  else return null;
+  const selected=Object.create(null);
+  for(const key of presentationKeys){
+    const [before,device,remote]=[b,l,c].map(v=>Object.hasOwn(v.presentation,key)?v.presentation[key]:ABSENT);
+    let value;
+    if(equalValue(device,remote)||equalValue(remote,before))value=device;
+    else if(equalValue(device,before))value=remote;
+    else return null; // the same setting was changed differently
+    if(value!==ABSENT)selected[key]=value;
+  }
+  const chosen=splitSnapshot(source);
+  if(equalValue(chosen.presentation,selected))return source;
+  const expansion=chosen.gameplay.monsterDiscoveryExpansion;
+  if(!isRecord(expansion)||Object.hasOwn(expansion,"profile")&&!isRecord(expansion.profile))return null;
+  const profile={...expansion.profile,...selected};
+  if(Object.keys(profile).length)expansion.profile=profile;
+  else delete expansion.profile;
+  return validateSnapshot({...source,data:{...source.data,monsterDiscoveryExpansion:JSON.stringify(expansion)}});
+}
 
 // Do not let an older snapshot erase known encounter obligations or receipts.
 function encounterHistory(payload) {
@@ -26,10 +90,14 @@ export async function openAccountSave({storage, transport, userId, initialize, i
   const local = snapshot(storage);
   const base = readCloudBase(storage);
   if (!remote) return;
-  if (sameSnapshot(local, remote.payload)) {
-    saveCloudBase(storage, local, remote.revision);
-  } else if (remote.revision > base.revision && sameSnapshot(local, base.payload) && preservesEncounterHistory(remote.payload,local)) {
-    replaceAccountSave(storage, remote.payload, remote.revision);
+  if (sameSnapshotContent(local, remote.payload)) {
+    saveCloudBase(storage, remote.payload, remote.revision);
+  } else if (remote.revision > base.revision && base.payload) {
+    const merged=reconcileSaveContents(base.payload,local,remote.payload);
+    if(merged&&[local,remote.payload,base.payload].every(known=>preservesEncounterHistory(merged,known))){
+      if(sameSnapshotContent(merged,local))saveCloudBase(storage,remote.payload,remote.revision);
+      else replaceAccountSave(storage,merged,remote.revision,true,remote.payload);
+    }
   } else if (!base.payload && base.revision === remote.revision) {
     // Older installs saved only a revision. Recover its baseline before retrying writes.
     saveCloudBase(storage, remote.payload, remote.revision);
@@ -38,16 +106,17 @@ export async function openAccountSave({storage, transport, userId, initialize, i
 
 export function autosave({
   storage, transport, userId, online = () => navigator.onLine,
-  status = () => {}, reload = () => location.reload()
+  status = () => {}, reload = () => location.reload(), canReload = () => false
 }) {
   let active = null;
   let flushRequested = false;
   let stopped = false;
   let pending = null;
+  let refreshed = false;
   const controller = new AbortController();
 
-  function report(message, choices = null) {
-    if (!stopped) status(message, choices);
+  function report(message, choices = null, comparison = null) {
+    if (!stopped) status(message, choices, comparison);
   }
 
   async function run(operation) {
@@ -85,9 +154,19 @@ export function autosave({
     const savedRevision = await transport.write(userId, local, revision, controller.signal);
     if (stopped) return;
     saveCloudBase(storage, local, savedRevision);
-    const unchanged = sameSnapshot(snapshot(storage), local);
+    const unchanged = sameSnapshotContent(snapshot(storage), local);
     report(unchanged ? "Cloud saved" : "New progress waiting to sync");
     if(!unchanged) flushRequested = true;
+  }
+
+  function describe(payload){
+    if(!payload)return null;
+    const monsters=JSON.parse(payload.data.monsterCollection||"[]");
+    const balance=JSON.parse(payload.data.monsterHunterEconomy||"0");
+    const missions=JSON.parse(payload.data.monsterHunterMissions||"{}");
+    return {monsters:monsters.filter(m=>m&&m.donated!==true).length,
+      coins:Number.isSafeInteger(balance)&&balance>=0?balance:null,
+      wins:Number.isSafeInteger(missions?.lifetimeWins)&&missions.lifetimeWins>=0?missions.lifetimeWins:null};
   }
 
   function showChoices(local, remote, conflict) {
@@ -97,7 +176,22 @@ export function autosave({
     const device=conflict&&preservesEncounterHistory(local,remote?.payload)&&preservesEncounterHistory(local,base);
     report(!cloud&&!device?"Encounter history conflict • retain both saves and contact support":
       conflict?"Save conflict • choose which progress to keep":"Newer cloud progress available",
-      {cloud,local:device});
+      {cloud,local:device},{device:describe(local),cloud:describe(remote?.payload),cloudUpdatedAt:remote?.updated_at||null});
+  }
+
+  function reconciliation(local,remote,base){
+    if(!remote||!base.payload||remote.revision<=base.revision)return null;
+    const merged=reconcileSaveContents(base.payload,local,remote.payload);
+    return merged&&[local,remote.payload,base.payload].every(known=>preservesEncounterHistory(merged,known))?merged:null;
+  }
+
+  function applyRefresh(merged,remote){
+    // Keep the actual remote snapshot as the baseline until the reconciled
+    // device snapshot is uploaded by the next boot. Never claim it was saved
+    // before a revision-checked write, and retain this device's prior save.
+    replaceAccountSave(storage,merged,remote.revision,true,remote.payload);
+    pending=null;refreshed=true;stopped=true;flushRequested=false;controller.abort();
+    reload();
   }
 
   async function syncOnce() {
@@ -107,23 +201,24 @@ export function autosave({
     const base = readCloudBase(storage);
     const revision = remote?.revision ?? 0;
     pending = null;
-    if (remote && sameSnapshot(local, remote.payload)) {
-      if(base.revision!==revision||!sameSnapshot(local,base.payload))saveCloudBase(storage, local, revision);
+    if (remote && sameSnapshotContent(local, remote.payload)) {
+      if(base.revision!==revision||!sameSnapshot(remote.payload,base.payload))saveCloudBase(storage, remote.payload, revision);
       report("Cloud saved");
     } else if (!remote && base.revision === 0) {
-      // A newly initialized account needs a real server row before secure scans,
-      // even if its first snapshot has not changed since initialization.
       if(preservesEncounterHistory(local,base.payload)) await upload(local,0);
       else showChoices(local,remote,true);
-    } else if (remote && base.revision === revision && sameSnapshot(remote.payload,base.payload)) {
+    } else if (remote && base.revision === revision && sameSnapshotContent(remote.payload,base.payload)) {
       if(preservesEncounterHistory(local,remote.payload)&&preservesEncounterHistory(local,base.payload)) await upload(local,revision);
       else showChoices(local,remote,true);
-    } else if (remote && base.revision === revision) {
-      // Never report "Cloud saved" for different data at the same revision or
-      // overwrite an unexpected server snapshot without a deliberate choice.
-      showChoices(local,remote,!sameSnapshot(local,base.payload));
     } else {
-      showChoices(local, remote, !remote || !sameSnapshot(local, base.payload));
+      // Only a strictly newer revision with a known baseline can be reconciled
+      // automatically. Unexpected same-revision changes remain protected.
+      const merged=reconciliation(local,remote,base);
+      if(merged){
+        if(sameSnapshotContent(merged,local))await upload(local,revision);
+        else if(canReload())applyRefresh(merged,remote);
+        else report("Newer progress ready • syncing automatically at a safe moment");
+      }else showChoices(local,remote,!remote||!sameSnapshotContent(local,base.payload));
     }
   }
 
@@ -140,37 +235,36 @@ export function autosave({
   // Retry a transient/read-after-write race once. Never register a scan while
   // offline, while another write is running, or with genuinely divergent saves.
   async function prepareForScan() {
+    if(stopped)return {status:"stopped"};
     for (let attempt=0;attempt<2;attempt++) {
-      if(stopped)return {status:"stopped"};
+      if(stopped)return {status:refreshed?"refreshing":"stopped"};
       if(!online())return {status:"offline"};
       await flush();
-      if(stopped)return {status:"stopped"};
+      if(stopped)return {status:refreshed?"refreshing":"stopped"};
       try {
         const remote=await transport.read(userId);
-        if(stopped)return {status:"stopped"};
+        if(stopped)return {status:refreshed?"refreshing":"stopped"};
         if(!online())return {status:"offline"};
         if(active)continue;
         const local=snapshot(storage),base=readCloudBase(storage);
-        if(remote&&sameSnapshot(local,remote.payload)){
-          if(base.revision!==remote.revision||!sameSnapshot(local,base.payload))saveCloudBase(storage,local,remote.revision);
+        if(remote&&sameSnapshotContent(local,remote.payload)){
+          if(base.revision!==remote.revision||!sameSnapshot(remote.payload,base.payload))saveCloudBase(storage,remote.payload,remote.revision);
           pending=null;report("Cloud saved");
           return {status:"ready",remote};
         }
         // Exactly the same safe fast-forward rule used on account startup.
         // Preserve a device backup and reload the in-memory game before scanning.
-        if(remote&&remote.revision>base.revision&&sameSnapshot(local,base.payload)&&
-          preservesEncounterHistory(remote.payload,local)&&preservesEncounterHistory(remote.payload,base.payload)){
-          replaceAccountSave(storage,remote.payload,remote.revision,true);
-          pending=null;stopped=true;flushRequested=false;controller.abort();
-          reload();
+        const merged=reconciliation(local,remote,base);
+        if(merged&&!sameSnapshotContent(merged,local)){
+          applyRefresh(merged,remote);
           return {status:"refreshing"};
         }
         if(pending){
-          showChoices(local,remote,!remote||!sameSnapshot(local,base.payload));
+          showChoices(local,remote,!remote||!sameSnapshotContent(local,base.payload));
           return {status:"conflict"};
         }
       }catch(error){
-        if(stopped)return {status:"stopped"};
+        if(stopped)return {status:refreshed?"refreshing":"stopped"};
         if(!online())return {status:"offline"};
       }
     }

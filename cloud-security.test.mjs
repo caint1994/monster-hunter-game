@@ -558,3 +558,104 @@ test("scanner cannot auto-reload a newer cloud save that would remove a resolved
  assert.match(state.getItem("monsterDiscoveryExpansion"),/0299770000147/);
  assert.equal(remote().revision,2);
 });
+
+test("equivalent JSON formatting and object order do not create a save conflict or needless write",async()=>{
+ const {raw,state,transport,open,remote}=accountFixture();
+ await open(raw);
+ const sync=autosave({storage:state,transport,userId,online:()=>true});
+ state.setItem("monsterInventory",'{"potion":2,"shield":1}');
+ await sync.flush();
+ const cloud=snapshot(state);cloud.data.monsterInventory='{ "shield": 1, "potion": 2 }';
+ await transport.write(userId,cloud,1);
+ const result=await sync.prepareForScan();
+ assert.equal(result.status,"ready");
+ assert.equal(remote().revision,2);
+ assert.equal(state.getItem("monsterInventory"),'{"potion":2,"shield":1}');
+ assert.equal(readCloudBase(state).payload.data.monsterInventory,cloud.data.monsterInventory);
+});
+
+test("an advanced cloud revision with the same baseline automatically uploads local progress once",async()=>{
+ const {raw,state,transport,open,remote}=accountFixture();await open(raw);
+ const sync=autosave({storage:state,transport,userId,online:()=>true});
+ state.setItem("monsterInventory",'{"potion":2,"shield":1}');await sync.flush();
+ const cloud=snapshot(state);cloud.data.monsterInventory='{"shield":1,"potion":2}';
+ await transport.write(userId,cloud,1);
+ state.setItem("monsterHunterEconomy","25");
+ assert.equal((await sync.prepareForScan()).status,"ready");
+ assert.equal(remote().revision,3);
+ assert.equal(remote().payload.data.monsterHunterEconomy,"25");
+ assert.equal(remote().payload.data.monsterInventory,'{"potion":2,"shield":1}');
+});
+
+test("startup combines independent Seeker display changes with cloud gameplay and uploads from the true cloud baseline",async()=>{
+ const {raw,state,transport,open,remote}=accountFixture();await open(raw);
+ const expansion={claims:{},equipped:{},eggs:{},skins:{},profile:{name:"Before",favourite:"M1"}};
+ state.setItem("monsterDiscoveryExpansion",JSON.stringify(expansion));
+ state.setItem("monsterHunterEconomy","10");
+ await autosave({storage:state,transport,userId,online:()=>true}).flush();
+ const cloud=snapshot(state);cloud.data.monsterHunterEconomy="40";
+ await transport.write(userId,cloud,1);
+ state.setItem("monsterDiscoveryExpansion",JSON.stringify({...expansion,profile:{...expansion.profile,name:"After",avatarV4:{version:1,enabled:true,choices:{jacket:4}}}}));
+ await open(raw);
+ const restored=JSON.parse(state.getItem("monsterDiscoveryExpansion"));
+ assert.equal(restored.profile.name,"After");
+ assert.equal(restored.profile.favourite,"M1");
+ assert.equal(restored.profile.avatarV4.choices.jacket,4);
+ assert.equal(state.getItem("monsterHunterEconomy"),"40");
+ assert.equal(readCloudBase(state).payload.data.monsterDiscoveryExpansion,cloud.data.monsterDiscoveryExpansion);
+ assert.equal(JSON.parse(state.getItem("cloudConflictBackup")).data.monsterHunterEconomy,"10");
+ assert.equal((await autosave({storage:state,transport,userId,online:()=>true}).prepareForScan()).status,"ready");
+ assert.equal(remote().revision,3);
+ assert.equal(JSON.parse(remote().payload.data.monsterDiscoveryExpansion).profile.name,"After");
+});
+
+test("automatic background reconciliation waits for an idle screen then backs up and reloads exactly once",async()=>{
+ const {raw,state,transport,open,remote}=accountFixture();await open(raw);
+ let idle=false,reloads=0;
+ const sync=autosave({storage:state,transport,userId,online:()=>true,canReload:()=>idle,reload:()=>reloads++});
+ const expansion={claims:{},equipped:{},eggs:{},skins:{},profile:{name:"Before"}};
+ state.setItem("monsterDiscoveryExpansion",JSON.stringify(expansion));await sync.flush();
+ const cloud=snapshot(state);cloud.data.monsterHunterEconomy="70";
+ await transport.write(userId,cloud,1);
+ state.setItem("monsterDiscoveryExpansion",JSON.stringify({...expansion,profile:{name:"After"}}));
+ await sync.flush();
+ assert.equal(reloads,0);
+ assert.equal(state.getItem("monsterHunterEconomy"),null);
+ assert.equal(remote().revision,2);
+ idle=true;await sync.flush();await sync.flush();
+ assert.equal(reloads,1);
+ assert.equal(state.getItem("monsterHunterEconomy"),"70");
+ assert.equal(JSON.parse(state.getItem("monsterDiscoveryExpansion")).profile.name,"After");
+ assert.equal(remote().revision,2);
+ assert.equal(readCloudBase(state).payload.data.monsterHunterEconomy,"70");
+});
+
+test("even disjoint gameplay keys are never blindly combined across competing saves",async()=>{
+ const {raw,state,transport,open,remote}=accountFixture();await open(raw);
+ const sync=autosave({storage:state,transport,userId,online:()=>true,canReload:()=>true,reload:()=>assert.fail("Unsafe reload")});
+ state.setItem("monsterHunterEconomy","100");state.setItem("monsterInventory",'{"potion":2}');await sync.flush();
+ const cloud=snapshot(state);cloud.data.monsterInventory='{"potion":3}';
+ await transport.write(userId,cloud,1);
+ state.setItem("monsterHunterEconomy","70");
+ assert.equal((await sync.prepareForScan()).status,"conflict");
+ assert.equal(state.getItem("monsterHunterEconomy"),"70");
+ assert.equal(remote().payload.data.monsterInventory,'{"potion":3}');
+ assert.equal(remote().revision,2);
+});
+
+test("array order, type changes, absent keys and unknown profile fields cannot be treated as harmless formatting",async()=>{
+ const {sameSnapshotContent,reconcileSaveContents}=await import("./cloud-autosave.mjs");
+ const base=snapshot(storage());base.data.monsterCollection='[{"barcode":"A"},{"barcode":"B"}]';
+ base.data.monsterHunterEconomy="20";
+ const reversed=structuredClone(base);reversed.data.monsterCollection='[{"barcode":"B"},{"barcode":"A"}]';
+ const other=structuredClone(base);other.data.monsterHunterEconomy='"20"';
+ assert.equal(sameSnapshotContent(base,reversed),false);
+ assert.equal(sameSnapshotContent(base,other),false);
+ const absent=structuredClone(base);absent.data.monsterHunterMissions="null";
+ assert.equal(sameSnapshotContent(base,absent),false);
+ const withProfile=structuredClone(base);
+ withProfile.data.monsterDiscoveryExpansion='{"claims":{},"equipped":{},"eggs":{},"skins":{},"profile":{"name":"A","favourite":"1","futureReward":0}}';
+ const local=structuredClone(withProfile);local.data.monsterDiscoveryExpansion=local.data.monsterDiscoveryExpansion.replace('"futureReward":0','"futureReward":1');
+ const cloud=structuredClone(withProfile);cloud.data.monsterHunterEconomy="30";
+ assert.equal(reconcileSaveContents(withProfile,local,cloud),null);
+});

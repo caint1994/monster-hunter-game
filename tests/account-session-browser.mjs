@@ -1506,3 +1506,87 @@ test("scanner retry after cloud sync fails does not spend energy and still shows
   await assertNoGuestWrites(page);
  }finally{await context.close();}
 });
+
+test("a harmless cloud revision and JSON formatting change is reconciled automatically before a secure scan",async()=>{
+ const physicalBarcode='5901234123464';
+ const encounter={id:'55555555-aaaa-4555-8555-555555555555',barcode:'0299770000147',status:'pending'};
+ const {context,newPage}=await fixtureContext({wildScan:true,wildPhysicalBarcode:physicalBarcode,wildEncounter:encounter});
+ try{
+  const page=await newPage();await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(page);
+  await page.waitForFunction(()=>document.getElementById('accountSyncStatus')?.textContent==='Cloud saved');
+  await page.evaluate(()=>window.showSection('scannerSection'));
+  await page.locator('#startButton').click();
+  await page.waitForFunction(()=>typeof window.__fixtureScan==='function');
+  const originalRevision=await page.evaluate(key=>{
+   const remote=JSON.parse(localStorage.getItem('__fixture_remote'));
+   const base=JSON.parse(localStorage.getItem(key+'cloudBase'));
+   if(remote.revision!==base.revision)throw Error('fixture not synchronized');
+   // Revision changed, but its actual inventory/collection state stayed the same.
+   const collection=JSON.parse(remote.payload.data.monsterCollection);
+   remote.payload.data.monsterCollection=JSON.stringify(collection.map(m=>Object.fromEntries(Object.entries(m).reverse())),null,2);
+   remote.revision++;localStorage.setItem('__fixture_remote',JSON.stringify(remote));
+   // Legitimate device-side progress after the shared baseline.
+   localStorage.setItem(key+'monsterHunterEconomy','37');
+   return remote.revision;
+  },prefix);
+  await page.evaluate(async barcode=>{await window.__fixtureScan(barcode,{result:{format:{formatName:'EAN_13'}}});},physicalBarcode);
+  const reveal=page.locator('#scannerRevealDialog');await reveal.waitFor({state:'visible'});
+  assert.equal((await calls(page)).filter(c=>c.name==='rpc'&&c.rpc==='register_daily_barcode_scan_v3').length,1);
+  const remote=await page.evaluate(()=>JSON.parse(localStorage.getItem('__fixture_remote')));
+  assert.equal(remote.revision,originalRevision+1);
+  assert.equal(remote.payload.data.monsterHunterEconomy,'37');
+  assert.equal(await page.locator('#useCloudSave').isVisible(),false);
+  assert.equal(await page.locator('#useDeviceSave').isVisible(),false);
+  await reveal.getByRole('button',{name:'Next',exact:true}).click();
+  await page.locator('#secureWildBattlePanel').getByText('Choose your squad before starting.',{exact:true}).waitFor();
+  await assertNoGuestWrites(page);
+ }finally{await context.close();}
+});
+
+test("genuinely different gameplay saves are shown side by side in Save & Recovery without overwriting either",async()=>{
+ const {context,newPage}=await fixtureContext();
+ try{
+  const page=await newPage();await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(page);
+  await page.waitForFunction(()=>document.getElementById('accountSyncStatus')?.textContent==='Cloud saved');
+  const revision=await page.evaluate(key=>{
+   const remote=JSON.parse(localStorage.getItem('__fixture_remote'));
+   remote.payload.data.monsterHunterEconomy='50';remote.revision++;
+   localStorage.setItem('__fixture_remote',JSON.stringify(remote));
+   localStorage.setItem(key+'monsterHunterEconomy','37');
+   window.showSection('settingsSection');
+   return remote.revision;
+  },prefix);
+  await page.locator('#retryCloudSave').click();
+  await page.locator('#recoverySaveComparison').waitFor({state:'visible'});
+  assert.match(await page.locator('#recoveryDeviceSummary').innerText(),/37 HC/);
+  assert.match(await page.locator('#recoveryRemoteSummary').innerText(),/50 HC/);
+  assert.equal(await page.locator('#recoveryUseCloud').isVisible(),true);
+  assert.equal(await page.locator('#recoveryUseDevice').isVisible(),true);
+  assert.equal(await page.evaluate(key=>localStorage.getItem(key+'monsterHunterEconomy'),prefix),'37');
+  const remote=await page.evaluate(()=>JSON.parse(localStorage.getItem('__fixture_remote')));
+  assert.equal(remote.payload.data.monsterHunterEconomy,'50');
+  assert.equal(remote.revision,revision);
+  await assertNoGuestWrites(page);
+ }finally{await context.close();}
+});
+
+test("newer cloud-only progress refreshes automatically at an idle mobile screen on reconnect",async()=>{
+ const {context,newPage}=await fixtureContext();
+ try{
+  const page=await newPage();await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(page);
+  await page.waitForFunction(()=>document.getElementById('accountSyncStatus')?.textContent==='Cloud saved');
+  await page.evaluate(()=>{
+    window.showSection('homeSection');
+    const remote=JSON.parse(localStorage.getItem('__fixture_remote'));
+    remote.payload.data.monsterHunterEconomy='73';remote.revision++;
+    localStorage.setItem('__fixture_remote',JSON.stringify(remote));
+    window.dispatchEvent(new Event('online'));
+  });
+  await page.waitForFunction(key=>localStorage.getItem(key+'monsterHunterEconomy')==='73'&&!!localStorage.getItem(key+'cloudConflictBackup'),prefix);
+  await page.waitForFunction(()=>document.getElementById('accountSyncStatus')?.textContent==='Cloud saved');
+  assert.equal(await page.locator('#useCloudSave').isVisible(),false);
+  assert.equal(await page.locator('#useDeviceSave').isVisible(),false);
+  assert.match(await page.locator('.hunter-balance').first().innerText(),/73 HC/);
+  await assertNoGuestWrites(page);
+ }finally{await context.close();}
+});

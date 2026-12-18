@@ -102,8 +102,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
         import("./cloud-save.mjs?v=20261218-random-scans"),
         import("./account-session.mjs?v=137.8.37"),
-        import("./account-storage.mjs?v=20261218-random-scans"),
-        import("./cloud-autosave.mjs?v=20261218-scan-sync1")
+        import("./account-storage.mjs?v=20261218-auto-reconcile1"),
+        import("./cloud-autosave.mjs?v=20261218-auto-reconcile1")
       ]);
       const {client, transport} = connectCloud(createClient);
       let userId = null;
@@ -254,12 +254,28 @@ document.addEventListener("DOMContentLoaded", async () => {
       downloadBackup.hidden = !selectedStorage.getItem("cloudConflictBackup");
       accountAutosave = autosave({
         storage: selectedStorage, transport, userId,
-        status(message, choices) {
+        // Apply newer data in memory only on idle screens. A battle, active
+        // camera, discovery reveal, hidden tab or modal must not be interrupted.
+        canReload:()=>recoveryReady&&!document.hidden&&!secureWildPending()&&!currentBattle&&!scannerBusy&&!scannerStarting&&!scannerRevealActive&&
+          !document.querySelector("dialog[open]")&&["homeSection","moreSection","settingsSection"].includes(currentSection),
+        status(message, choices, comparison) {
           banner.textContent = message;
           const recoveryCloud=document.getElementById("recoveryCloudStatus");
           if(recoveryCloud)recoveryCloud.textContent=message;
           useCloud.hidden = !choices?.cloud;
           useDevice.hidden = !choices?.local;
+          const review=document.getElementById("recoverySaveComparison");
+          if(review){
+            review.hidden=!comparison;
+            const describe=value=>value?[value.monsters+" Scanborn",value.coins===null?null:value.coins+" HC",value.wins===null?null:value.wins+" lifetime wins"].filter(Boolean).join(" • "):"Save unavailable";
+            document.getElementById("recoveryDeviceSummary").textContent=describe(comparison?.device);
+            document.getElementById("recoveryRemoteSummary").textContent=describe(comparison?.cloud);
+            const updated=comparison?.cloudUpdatedAt?new Date(comparison.cloudUpdatedAt):null;
+            document.getElementById("recoveryRemoteUpdated").textContent=updated&&Number.isFinite(updated.getTime())?"Updated "+updated.toLocaleString():"";
+            document.getElementById("recoveryUseCloud").hidden=!choices?.cloud;
+            document.getElementById("recoveryUseDevice").hidden=!choices?.local;
+            document.getElementById("recoveryChoiceBlocked").hidden=!comparison||!!choices?.cloud||!!choices?.local;
+          }
           downloadBackup.hidden = !selectedStorage.getItem("cloudConflictBackup");
         }
       });
@@ -273,6 +289,8 @@ document.addEventListener("DOMContentLoaded", async () => {
           void accountAutosave.resolve("local");
         }
       };
+      document.getElementById("recoveryUseCloud").onclick=()=>useCloud.click();
+      document.getElementById("recoveryUseDevice").onclick=()=>useDevice.click();
       downloadBackup.onclick = () => {
         const backup = selectedStorage.getItem("cloudConflictBackup");
         if (!backup) return;
