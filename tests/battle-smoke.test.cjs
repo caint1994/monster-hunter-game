@@ -177,8 +177,9 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
     confirm: options.confirm ?? (() => true),
     console: { error() {}, warn() {}, log() {}, debug() {} },
     setTimeout(callback, delay) {
-      if (delay === 950 || (options.autoBattleClock && [350,175,100,475,238,1600,800,500].includes(delay))) {
+      if (delay === 1800 || (options.autoBattleClock && [350,175,100,475,238,1600,800,500].includes(delay))) {
         const timer=()=>{if(!timer.cancelled)callback();};
+        timer.delay=delay;
         battleTimers.push(timer);
         return timer;
       }
@@ -207,7 +208,7 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
   };
   return {
     el, doc, browserWindow, localStorage, storage, writes,
-    messages, scanners, shares, restore, intervalTimers, advanceBattle: () => battleTimers.shift()?.()
+    messages, scanners, shares, restore, intervalTimers, advanceBattle: () => battleTimers.shift()?.(), nextBattleDelay:()=>battleTimers[0]?.delay
   };
 }
 
@@ -3023,7 +3024,13 @@ test("V133.1 expedition routes preserve legacy indices and enforce eligibility a
   await app.el("attackButton").click();
   assert.equal(app.el("battleArena")["aria-busy"],"true");
   assert.equal(app.el("attackButton").disabled,true);
+  assert.equal(app.nextBattleDelay(),1800,"first move has a complete visual window");
+  const before=app.el("battleLog").textContent;
+  await app.el("attackButton").click();
+  assert.equal(app.el("battleLog").textContent,before,"extra taps cannot skip the action window");
   app.advanceBattle();
+  assert.equal(app.el("attackButton").disabled,true);
+  assert.equal(app.nextBattleDelay(),1800,"second move also has its own visual window");
   app.advanceBattle();
   assert.equal(app.el("battleArena")["aria-busy"],undefined);
  });

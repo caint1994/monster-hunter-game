@@ -307,10 +307,11 @@ test("Rival XP remains variable with a 20 percent per-opponent bonus and three o
 
 test("the result identity observes newly saved Rival title progress and duplicate finish calls pay once", () => {
   for (const n of [350, 400]) {
-    const h = rewardsHarness({cleared: n - 1}), seen = [];
+    const h = rewardsHarness({cleared: n - 1}), seen = [], presentation = [];
     let seekerXP=0;
     Object.assign(h.c, {
       window: {}, regions: [], battleFinished: false, pendingClubCode: null,
+      battleActionWait:()=>1800,setTimeout:(fn,delay)=>presentation.push({fn,delay}),
       currentBattle: {rivalNumber: n, rivalLadder: true, rivalSquad: [{}, {}, {}], regionIndex: null, player: {name: "Winner"}, enemy: {name: "Opponent"}},
       playCreatureState() {}, playGameSound() {}, gameVibrate() {}, hunterPoints:()=>seekerXP, missionEvent(key,award){seekerXP+=award;return true;}, awardMastery: () => "",
       createArtwork: () => h.node("art"), celebrationArt: () => h.node("celebration"),
@@ -325,15 +326,19 @@ test("the result identity observes newly saved Rival title progress and duplicat
       section("function battleEXPReason(", "function battleCoinReward(") +
       section("function battleConditionDetail(", "function updateBattleHealth(") +
       section("function battleCoinReward(", "// Separate the two combat actions"), h.c);
+    h.node("battleResult").style.display="none";
     h.c.finishBattle(true, "Won.");
     assert.deepEqual(seen, [n]);
-    assert.equal(h.node("storyBattleVictory").hidden, true, "A Rival battle has no regional story portrait");
     assert.equal(h.node("battleConditionGuide").hidden, true,"Finished battles hide active conditions");
     assert.equal(h.c.rivalCleared(), n); assert.equal(h.c.hunterCoins, 80);
     assert.match(h.c.battleResultMessage.textContent, /Milestone reward unlocked/);
     assert.equal(h.c.squadBattleShareRate(h.c.currentBattle), .5);
     h.c.finishBattle(true, "Repeated finish.");
     assert.deepEqual(seen, [n]); assert.equal(h.c.hunterCoins, 80);
+    assert.equal(h.node("battleResult").style.display,"none","rewards are saved before the visual result");
+    assert.equal(presentation.length,1);assert.equal(presentation[0].delay,1800);
+    presentation[0].fn();assert.equal(h.node("battleResult").style.display,"block");
+    assert.equal(h.node("storyBattleVictory").hidden, true, "A Rival battle has no regional story portrait");
   }
 });
 

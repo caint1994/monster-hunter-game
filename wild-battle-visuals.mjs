@@ -70,9 +70,10 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,artw
   const original=controls.map(node=>[node,node.hidden,node.style.display,node.inert]);
   const current={};
   let encounterId=null,finished=null,attached=false;
-  let timers=[];
+  const actionWindow=1800;
+  let timers=[],completeSequence=null;
   const cosmetic=(fn)=>{try{return fn();}catch{return undefined;}};
-  const clear=()=>{for(const timer of timers)win.clearTimeout(timer);timers=[];};
+  const clear=()=>{for(const timer of timers)win.clearTimeout(timer);timers=[];const done=completeSequence;completeSequence=null;done?.();};
   const later=(fn,ms)=>{if(!ms){cosmetic(fn);return;}timers.push(win.setTimeout(()=>{if(attached&&stage.isConnected&&!doc.hidden)cosmetic(fn);},ms));};
   const reduced=()=>doc.hidden||doc.documentElement?.classList?.contains("scanborn-reduced-motion")||win.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
   function restore(){
@@ -171,13 +172,17 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,artw
     const special={heal:"reconstruct",reboot:"reboot",disrupt:"disrupt-pulse",firewall:"firewall-block"}[event.key];
     if(special)cosmetic(()=>win.ScanbornBattleFX?.event(targetSide,special));
   }
-  function play(before,after,result,requested,view){
+  function play(before,after,result,requested){
     clear();
     const events=wildVisualEvents(before,after,result,requested);
-    if(!events.length){finish(view);return;}
-    events.forEach((event,index)=>later(()=>draw(event),index*620));
-    // The final result animation follows the last confirmed hit.
-    later(()=>finish(view),Math.max(0,(events.length-1)*620));
+    if(!events.length||!attached||!stage.isConnected)return Promise.resolve();
+    // The controls stay locked until every confirmed action has had its full
+    // display window, including the last hit. No server mutation is delayed.
+    return new Promise(resolve=>{
+      completeSequence=resolve;
+      events.forEach((event,index)=>later(()=>draw(event),index*actionWindow));
+      timers.push(win.setTimeout(clear,events.length*actionWindow));
+    });
   }
   return {render,play,finish,restore,cancel:clear};
 }
