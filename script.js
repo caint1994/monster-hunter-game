@@ -10126,7 +10126,7 @@ function updateBattleSignals() {
     const missing=Math.max(0,(move.cost||0)-ready);
     button.textContent=icon+moveTitle(player,key).toUpperCase()+"\n"+moveSignal(move)+(missing?" · Need "+missing:"")+"\n"+accuracy+"% hit · "+crit+"% crit\n"+affinity;
     const condition=move.effect?moveConditions[player.familyId]:null;
-    button.dataset.compactLabel=icon+moveTitle(player,key).toUpperCase()+"\n"+moveSignal(move)+(missing?" · Need "+missing:"")+"\n"+affinity;
+    if(button.dataset)button.dataset.compactLabel=icon+moveTitle(player,key).toUpperCase()+"\n"+moveSignal(move)+(missing?" · Need "+missing:"")+"\n"+affinity;
     button.title=[move.energy?"Special attack":"Physical attack",affinity,move.priority===1?"High priority":move.priority===-1?"Low priority":"",
       condition?Math.round(conditionRules[condition][0]*100)+"% chance of "+condition:"",
       tacticalMoveDescription(move.tactical)].filter(Boolean).join(" · ");

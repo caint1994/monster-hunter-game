@@ -1196,7 +1196,7 @@ function renderArenaMatch(match){
  if(arenaModes[match?.mode])arenaMode=match.mode;
  renderArenaMode();
  el('arenaMatch').hidden=!match;
- el('liveSeekerLobby').classList.toggle('arena-fighting',match?.phase==='active');
+ el('liveSeekerLobby').classList?.toggle('arena-fighting',match?.phase==='active');
  if(match?.phase==='active'&&previousArenaMatch?.phase!=='active')el('liveSeekerLobby').scrollTop=0;
  resolvedArenaFX(previousArenaMatch,match);
  arenaControls();
