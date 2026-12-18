@@ -57,6 +57,8 @@ export function wildVisualEvents(before,after,result,requested) {
   // A forced replacement is held for presentation on the pre-action snapshot.
   // Do not invent a post-knockout action for the defeated combatant.
   if(combatKey(before,"player")!==combatKey(after,"player")&&requested.kind!=="switch"){
+    const defeated=(after.squad||after.playerSquad||[])[before.activeSquadIndex];
+    if(defeated?.hp!==0)return [];
     const lastEnemy=events.findIndex(event=>event.side==="enemy");
     if(lastEnemy>=0)events.splice(lastEnemy+1);
   }
