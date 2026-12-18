@@ -178,18 +178,12 @@ export function createClient(url,key,options){
      return{data:{scans:config.claimableWeekly?5:2,target:5,energy:localStorage.getItem('__fixture_weekly_claimed')?13:10,claimed:!!localStorage.getItem('__fixture_weekly_claimed')},error:null};
     }
     if(name==='verified_battle_weekly_progress'&&config.scannerPanels)return{data:{standard_wins:1,rival_wins:0},error:null};
-    if(name==='register_daily_barcode_scan_v2'&&config.wildScan){
+    if(name==='register_daily_barcode_scan_v3'&&config.wildScan){
      const day=new Date().toISOString().slice(0,10);
-     if(args.p_barcode!==config.wildEncounter.barcode||!args.p_request_id||localStorage.getItem('__fixture_scan_accepted'))return{data:{status:"already_scanned_today",day,replayed:false},error:null};
+     if(args.p_barcode!==config.wildPhysicalBarcode||!args.p_request_id||localStorage.getItem('__fixture_scan_accepted'))return{data:{status:"already_scanned_today",day,replayed:false},error:null};
      if(args.p_local_claimed)return{data:{status:"already_claimed",day,replayed:false},error:null};
-     const row=JSON.parse(localStorage.getItem('__fixture_remote'));
-     const expansion=JSON.parse(row.payload.data.monsterDiscoveryExpansion||'{}');
-     expansion.pendingWildBarcode=args.p_barcode;
-     row.payload.data.monsterDiscoveryExpansion=JSON.stringify(expansion);
-     row.revision++;
-     localStorage.setItem('__fixture_remote',JSON.stringify(row));
      localStorage.setItem('__fixture_scan_accepted','1');
-     return{data:{status:"accepted",day,replayed:false},error:null};
+     return{data:{status:"accepted",day,replayed:false,rewardCode:config.wildEncounter.barcode},error:null};
     }
     if(name==='write_player_save'){
      const previous=JSON.parse(localStorage.getItem('__fixture_remote')||'null');
@@ -289,6 +283,10 @@ async function fixtureContext(options = {}) {
     Storage.prototype.setItem=function(key,value){if(this===localStorage)write('set',key);return originalSet.call(this,key,value);};
     Storage.prototype.removeItem=function(key){if(this===localStorage)write('remove',key);return originalRemove.call(this,key);};
     window.__sessionFixture={...config,record};
+    if(Number.isInteger(config.randomRewardSeed)){
+      const realRandom=crypto.getRandomValues.bind(crypto);
+      crypto.getRandomValues=values=>{if(values instanceof Uint32Array&&values.length===1){values[0]=config.randomRewardSeed;return values;}return realRandom(values);};
+    }
   }, {initial,config:{accountId,secondId,...options},remote:options.noCloud?null:{payload,revision:7,schema_version:45,updated_at:'2026-12-01T10:00:00Z'}});
   await context.route('**/*', route => {
     const url = route.request().url();
@@ -792,7 +790,8 @@ test('selecting a squad starts the pending encounter using owned barcodes and th
 
 
 test('an accepted camera barcode opens the mandatory server encounter and starts a secure battle', async () => {
-  const encounter={id:'55555555-aaaa-4555-8555-555555555555',barcode:'5901234123464',status:'pending'};
+  const physicalBarcode='5901234123464';
+  const encounter={id:'55555555-aaaa-4555-8555-555555555555',barcode:'0299770000147',status:'pending'};
   const battle={status:'active',turn_number:1,state:{
     phase:'player_action',playerSpecies:'Emberfang',enemySpecies:'Tideclaw',
     playerCombat:{species:'Emberfang',familyId:'fire',level:9,rarity:'Common',moves:[],role:'attacker'},
@@ -800,22 +799,22 @@ test('an accepted camera barcode opens the mandatory server encounter and starts
     playerHP:100,playerMaxHP:100,enemyHP:100,enemyMaxHP:100,playerSignal:0,enemySignal:0,
     activeSquadIndex:0,squad:[{species:'Emberfang',hp:100,maxHP:100}],battleItemStock:{},overload:{charge:0,used:false}
   }};
-  const {context,newPage}=await fixtureContext({wildScan:true,wildEncounter:encounter,wildStart:{squad:[monster.barcode],battle}});
+  const {context,newPage}=await fixtureContext({wildScan:true,wildPhysicalBarcode:physicalBarcode,wildEncounter:encounter,wildStart:{squad:[monster.barcode],battle}});
   try {
     const page=await newPage();await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(page);
     await page.waitForFunction(()=>JSON.parse(localStorage.getItem('__fixture_calls')||'[]').some(c=>c.name==='invoke'&&c.operation==='status'));
     await page.evaluate(()=>window.showSection('scannerSection'));
     await page.locator('#startButton').click();
     await page.waitForFunction(()=>typeof window.__fixtureScan==='function');
-    await page.evaluate(async barcode=>{await window.__fixtureScan(barcode,{result:{format:{formatName:'EAN_13'}}});},encounter.barcode);
+    await page.evaluate(async barcode=>{await window.__fixtureScan(barcode,{result:{format:{formatName:'EAN_13'}}});},physicalBarcode);
     const panel=page.locator('#secureWildBattlePanel');
     await panel.getByText('Choose your squad before starting.',{exact:true}).waitFor();
     assert.equal(await page.locator('#scannerSection').isVisible(),false);
     assert.equal(await page.evaluate(()=>window.__fixtureCameraStopped),true);
-    const scans=(await calls(page)).filter(c=>c.name==='rpc'&&c.rpc==='register_daily_barcode_scan_v2');
-    assert.equal(scans.length,1);assert.equal(scans[0].args.p_barcode,encounter.barcode);
+    const scans=(await calls(page)).filter(c=>c.name==='rpc'&&c.rpc==='register_daily_barcode_scan_v3');
+    assert.equal(scans.length,1);assert.equal(scans[0].args.p_barcode,physicalBarcode);
     const journal=await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.endsWith("scanbornRecentDiscoveriesV1")).map(k=>[k,localStorage.getItem(k)]));
-    assert.equal(journal.length,1);assert.match(journal[0][0],/^mh-account:/);assert.equal(JSON.parse(journal[0][1])[0].kind,"encounter");assert.ok(!journal[0][1].includes(encounter.barcode));
+    assert.equal(journal.length,1);assert.match(journal[0][0],/^mh-account:/);assert.equal(JSON.parse(journal[0][1])[0].kind,"encounter");assert.ok(!journal[0][1].includes(encounter.barcode));assert.ok(!journal[0][1].includes(physicalBarcode));
     await page.evaluate(()=>window.showSection('scannerSection'));
     assert.equal(await page.locator('#scannerSection').isVisible(),false);
     await page.locator('#battleMonsterSelect').getByRole('button',{name:'SELECT SCANBORN',exact:true}).click();
@@ -826,11 +825,12 @@ test('an accepted camera barcode opens the mandatory server encounter and starts
     const remote=await page.evaluate(()=>JSON.parse(localStorage.getItem('__fixture_remote')));
     assert.equal(starts[0].revision,remote.revision);
     assert.equal(JSON.parse(remote.payload.data.monsterCollection).length,1);
+    assert.equal(JSON.parse(remote.payload.data.monsterDiscoveryExpansion).scanOrigins[encounter.barcode],physicalBarcode);
     await assertNoGuestWrites(page);
     await page.close();
     const reopened=await newPage();await reopened.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(reopened);
     await reopened.locator('#secureWildBattlePanel').getByText('Turn 1',{exact:true}).waitFor();
-    assert.equal((await calls(reopened)).filter(c=>c.name==='rpc'&&c.rpc==='register_daily_barcode_scan_v2').length,1);
+    assert.equal((await calls(reopened)).filter(c=>c.name==='rpc'&&c.rpc==='register_daily_barcode_scan_v3').length,1);
     assert.equal((await calls(reopened)).filter(c=>c.name==='invoke'&&c.operation==='start').length,1);
     await assertNoGuestWrites(reopened);
   } finally {await context.close();}
@@ -1384,7 +1384,7 @@ test("Home energy check is explicit, coalesced, and reuses last confirmed scanne
 });
 
 test("authenticated developer camera scan acknowledges capped material without real account writes or repeat rewards",async()=>{
- const {context,newPage}=await fixtureContext({developerAccess:true,scannerPanels:true});
+ const {context,newPage}=await fixtureContext({developerAccess:true,scannerPanels:true,randomRewardSeed:37});
  const barcode="9900000000141";
  try{
   const page=await newPage();await page.goto(origin+"/?account=1&devtest=1",{waitUntil:"domcontentloaded"});await waitForAccountGame(page);
@@ -1400,7 +1400,7 @@ test("authenticated developer camera scan acknowledges capped material without r
   assert.match(await page.locator("#status").innerText(),/capped supplies remain at 9,999/);
   assert.match(await page.locator("#scannerRewardDetails").innerText(),/Already at test inventory cap: RARE CRYSTAL/);
   await scan();await page.locator("#scannerRewardTitle").getByText("Already scanned today",{exact:true}).waitFor();
-  const rows=await calls(page);assert.equal(rows.filter(c=>c.name==="rpc"&&c.rpc==="register_daily_barcode_scan_v2").length,0);
+  const rows=await calls(page);assert.equal(rows.filter(c=>c.name==="rpc"&&c.rpc==="register_daily_barcode_scan_v3").length,0);
   assert.equal(await page.evaluate(()=>localStorage.getItem("__fixture_remote")),before);
   await assertNoGuestWrites(page);
  }finally{await context.close();}

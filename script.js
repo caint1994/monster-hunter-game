@@ -102,8 +102,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
         import("./cloud-save.mjs?v=20261218-random-scans"),
         import("./account-session.mjs?v=137.8.37"),
-        import("./account-storage.mjs?v=20261216-final-performance"),
-        import("./cloud-autosave.mjs?v=20261216-save-recovery")
+        import("./account-storage.mjs?v=20261218-random-scans"),
+        import("./cloud-autosave.mjs?v=20261218-random-scans")
       ]);
       const {client, transport} = connectCloud(createClient);
       let userId = null;
@@ -8738,7 +8738,7 @@ function selectBattleMode(mode) {
       statusText.textContent=detail;
       scannerFeedback("success","Duplicate Scanborn",detail,"Your duplicate reward has been added.",[scanBornDexAction()]);
       recordDiscovery("monster",duplicate.name,detail);
-      awardSeekerXP(5);countSharedDiscovery(physicalBarcode,sharedScan);
+      if(awardSeekerXP(5))showSeekerScanXP(5);countSharedDiscovery(physicalBarcode,sharedScan);
       return true;
     }
     const saved=showDiscovery(monster, sharedScan,false,physicalBarcode);

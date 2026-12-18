@@ -1200,7 +1200,7 @@ function updateArenaClock(){
 async function connectArena(){
  if(arenaConnection)return arenaConnection;
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
- const {connectCloud}=await import('./cloud-save.mjs?v=20261216-network-refresh');
+ const {connectCloud}=await import('./cloud-save.mjs?v=20261218-random-scans');
  arenaConnection=connectCloud(createClient);
  return arenaConnection;
 }

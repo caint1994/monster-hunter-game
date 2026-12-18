@@ -1,4 +1,4 @@
-import {SAVE_KEYS, snapshot, validateSnapshot} from "./cloud-save.mjs?v=20261216-network-refresh";
+import {SAVE_KEYS, snapshot, validateSnapshot} from "./cloud-save.mjs?v=20261218-random-scans";
 
 export function accountStorage(storage, userId) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)) {
