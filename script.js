@@ -691,6 +691,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     button.onclick=action;panel.append(hint,button);return panel;
   }
   let firstHuntCamera = false;
+  let scannerRevealActive=false, scannerRevealAcknowledged=false;
   function renderNewSeekerGuide(){
     const guide=document.getElementById("newSeekerGuide");
     if(!guide)return;
@@ -769,6 +770,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   };
 
     window.showSection = function(sectionId) {
+    // The confirmed discovery owns the screen until Next.
+    if(scannerRevealActive)return;
     if(secureWildPending())sectionId="battleSection";
     if(sectionId==="scannerSection"&&expansion.pendingWildBarcode){restoreWildEncounter();sectionId="battleSection";}
     if (currentSection === "scannerSection" && scannerStarting && scanner) {
@@ -847,7 +850,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
 
     document.getElementById("monsterPanel").style.display =
-      sectionId === "scannerSection" && scannerHasResult && !firstHuntCamera ? "block" : "none";
+      sectionId === "scannerSection" && scannerHasResult && !scannerRevealAcknowledged && !firstHuntCamera ? "block" : "none";
     if (sectionId === "missionsSection") renderMissions();
     if (sectionId === "communityHuntSection") void refreshCommunityHunt();
     if (sectionId === "hunterClubsSection") void openHunterClubs();
@@ -3727,7 +3730,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     if(reward.rareEvent){const notice=document.createElement("p");notice.textContent="✦ EXCEPTIONAL DISCOVERY • "+reward.rareEvent.toUpperCase();monsterPanel.append(notice);}
     monsterPanel.append(title,description,claim);
-    discoveryReveal(reward.kind==="equipment"?gearRarities[reward.tier]:reward.kind==="essence"?"mythical":reward.kind==="secret"||reward.kind==="key"?"legendary":reward.kind==="egg"||reward.kind==="skin"?"epic":"rare",reward);
+    const rarity=reward.kind==="equipment"?gearRarities[reward.tier]:reward.kind==="essence"?"mythical":reward.kind==="secret"||reward.kind==="key"?"legendary":reward.kind==="egg"||reward.kind==="skin"?"epic":"rare";
+    openScannerReveal(rarity);
+    discoveryReveal(rarity,reward);
     return true;
   }
   // Local UI preferences, independent of inventory contents and cloud saves.
@@ -4077,9 +4082,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     return monster;
   }
 
-  function showWildEncounter(barcode) {
+  function showWildEncounter(barcode, secure=false) {
     const enemy = generateWildEncounter(barcode);
-    if(expansion.pendingWildBarcode!==barcode)return false;
+    if(secure ? secureWild.view().encounter?.barcode!==barcode : expansion.pendingWildBarcode!==barcode)return false;
     monsterPanel.replaceChildren();
     const label = document.createElement("p");
     label.className = "eyebrow";
@@ -4087,24 +4092,29 @@ document.addEventListener("DOMContentLoaded", async () => {
     const heading = document.createElement("h2");
     heading.textContent = enemy.name + " challenges you!";
     const intro = document.createElement("p");
+    intro.className="scan-reveal-secondary";
     intro.textContent = "A wild " + getFamily(enemy).element +
       " Scanborn appeared from this barcode. Its battle level scales to your squad leader. Win for the usual victory XP!";
     const fight = document.createElement("button");
     fight.textContent = "⚔️ BATTLE WILD SCANBORN";
     fight.disabled = collection.length === 0 || !inventoryWritable;
     fight.addEventListener("click", () => {
-      if (!collection.length || expansion.pendingWildBarcode!==barcode) return;
+      if (!collection.length || (secure ? secureWild.view().encounter?.barcode!==barcode : expansion.pendingWildBarcode!==barcode)) return;
       window.showSection("battleSection");
       statusText.textContent = "Wild enemy detected! Select your squad to battle.";
     });
     monsterPanel.append(label, createArtwork(enemy, true), heading,
       createTypeIdentity(enemy), intro, fight);
-    if(globalThis.window?.ScanbornWorldFX){const art=monsterPanel.querySelector(".creature-artwork");globalThis.window.ScanbornWorldFX.encounter(monsterPanel,{name:enemy.name,type:getBattleType(enemy)},barcode,false,()=>art);}
+    // Reuse the existing approved discovery artwork/FX instead of adding a
+    // second encounter strip. The result panel is the full-screen stage.
+    const immersive=openScannerReveal("wild","battleSection");
+    if(!immersive&&globalThis.window?.ScanbornWorldFX){const art=monsterPanel.querySelector(".creature-artwork");globalThis.window.ScanbornWorldFX.encounter(monsterPanel,{name:enemy.name,type:getBattleType(enemy)},barcode,false,()=>art);}
     if (!collection.length) {
       const notice = document.createElement("p");
       notice.textContent = "Collect at least one Scanborn before challenging a wild enemy.";
       monsterPanel.appendChild(notice);
     }
+    return immersive;
   }
 
   function renderInventory() {
@@ -4522,7 +4532,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(!day)return null;
     const register=registerAccountScan,sandbox=developerScannerSandbox();
     return {label:"Retry this reward",go:async()=>{
-      if(scannerBusy||scanner||document.hidden||currentSection!=="scannerSection")return;
+      if(scannerRevealActive||scannerBusy||scanner||document.hidden||currentSection!=="scannerSection")return;
       if(day!==new Date().toISOString().slice(0,10)||register!==registerAccountScan||sandbox!==developerScannerSandbox()||
         (accepted&&pendingLootScans.get(barcode)?.day!==day)){
         scannerFeedback("info","Retry expired","This retry is no longer available.","Scan the physical barcode again to check eligibility.");
@@ -4587,8 +4597,13 @@ document.addEventListener("DOMContentLoaded", async () => {
       stocked?"Your real account inventory is unchanged.":"Open Inventory to use your items.",[scanInventoryAction()]);
     recordDiscovery("item",heading.textContent,description.textContent);
     monsterPanel.append(heading,description,claim);
-    // Receipt.granted is authoritative, including partial or capped test inventory.
-    globalThis.window?.ScanbornDiscoveryFX?.loot(monsterPanel,receipt.granted,reward.rareEvent||reward.kind==="material"?"rare":"common");
+    const rarity=reward.rareEvent||reward.kind==="material"?"rare":"common";
+    openScannerReveal(rarity);
+    // If a sandbox item is capped, show the discovered item visually while
+    // keeping the actual receipt/description honest (no item was granted).
+    const shownItems={...receipt.granted};
+    for(const id of receipt.capped)shownItems[id]=reward.items[id];
+    globalThis.window?.ScanbornDiscoveryFX?.loot(monsterPanel,shownItems,rarity);
     return true;
   }
 
@@ -8558,6 +8573,7 @@ function selectBattleMode(mode) {
     const identity = createTypeIdentity(monster);
 
     const reward = document.createElement("p");
+    reward.className="scan-reveal-secondary";
     reward.textContent = "Automatically added to your BornDex • 50 monster XP and 25 Seeker EXP";
 
     const collectButton = document.createElement("button");
@@ -8605,6 +8621,7 @@ function selectBattleMode(mode) {
     monsterPanel.append(heading, identity, details, reward, collectButton);
     if (!firstHunt) monsterPanel.append(art);
     if (!collectNow()) { monsterPanel.replaceChildren(); return false; }
+    openScannerReveal(monster.rarity,firstHunt?"firstHuntSection":"scannerSection");
     discoveryReveal(monster.rarity);
     return true;
   }
@@ -8661,7 +8678,8 @@ function selectBattleMode(mode) {
       statusText.textContent=result;
       scannerFeedback("success","Duplicate Scanborn",result,"Scan a different barcode to discover something new.",[scanBornDexAction()]);
       recordDiscovery("monster",existing.name,maxed?"Duplicate · 1 Lesser Essence":"Duplicate · +"+receipt.applied+" monster EXP");
-      globalThis.window?.ScanbornDiscoveryFX?.art(monsterPanel,existing.rarity,"duplicate");
+      openScannerReveal(existing.rarity);
+      discoveryReveal(existing.rarity,{theme:"duplicate"});
       countSharedDiscovery(barcode, sharedScan);
       return;
     }
@@ -8736,10 +8754,14 @@ function selectBattleMode(mode) {
         }
       }
       const detail=maxed?duplicate.name+" awarded 1 Lesser Essence (25 transferable EXP).":duplicate.name+" received +"+receipt.applied+" monster EXP!";
-      monsterPanel.replaceChildren(createArtwork(duplicate,true));
+      const heading=document.createElement("h2");heading.textContent=duplicate.name;
+      const message=document.createElement("p");message.textContent=detail;
+      monsterPanel.replaceChildren(createArtwork(duplicate,true),heading,message);
       statusText.textContent=detail;
       scannerFeedback("success","Duplicate Scanborn",detail,"Your duplicate reward has been added.",[scanBornDexAction()]);
       recordDiscovery("monster",duplicate.name,detail);
+      openScannerReveal(duplicate.rarity);
+      discoveryReveal(duplicate.rarity,{theme:"duplicate"});
       if(awardSeekerXP(5))showSeekerScanXP(5);countSharedDiscovery(physicalBarcode,sharedScan);
       return true;
     }
@@ -8767,7 +8789,56 @@ function selectBattleMode(mode) {
   photoButton.addEventListener("click", () => photoInput.click());
   cameraPhotoButton.addEventListener("click", () => cameraPhotoInput.click());
 
+  const scannerRevealDialog=document.getElementById("scannerRevealDialog");
+  const scannerRevealBody=document.getElementById("scannerRevealBody");
+  const scannerRevealNext=document.getElementById("scannerRevealNext");
+  let revealHome=null,revealAnchor=null,revealDestination="scannerSection",revealDisplay="";
+  function openScannerReveal(rarity,destination="scannerSection"){
+    // Native modal top layer provides true background inertness and focus
+    // containment. DOM-less clients/older browsers retain the original card.
+    if(scannerRevealActive||!scannerRevealDialog?.showModal||!scannerRevealBody||!scannerRevealNext)return false;
+    revealHome=monsterPanel.parentNode;revealAnchor=monsterPanel.nextSibling;
+    revealDestination=destination;revealDisplay=monsterPanel.style.display;
+    scannerRevealDialog.dataset.rarity=String(rarity).toLowerCase();
+    const heading=monsterPanel.querySelector("h2");
+    if(heading){heading.id="scannerRevealTitle";scannerRevealDialog.setAttribute("aria-labelledby","scannerRevealTitle");}
+    else scannerRevealDialog.removeAttribute("aria-labelledby");
+    monsterPanel.style.display="block";
+    scannerRevealBody.append(monsterPanel);
+    try{
+      scannerRevealDialog.showModal();
+      scannerRevealActive=true;
+      scannerRevealNext.focus?.({preventScroll:true});
+      return true;
+    }catch{
+      revealHome.insertBefore(monsterPanel,revealAnchor?.parentNode===revealHome?revealAnchor:null);
+      monsterPanel.style.display=revealDisplay;
+      return false;
+    }
+  }
+  function finishScannerReveal(){
+    if(!scannerRevealActive)return;
+    scannerRevealActive=false;
+    const destination=revealDestination;
+    // Restoring the same panel preserves the tutorial's real action handlers;
+    // acknowledgment never repeats or grants a reward.
+    revealHome.insertBefore(monsterPanel,revealAnchor?.parentNode===revealHome?revealAnchor:null);
+    if(scannerRevealDialog.open)scannerRevealDialog.close();
+    if(destination==="firstHuntSection"){
+      monsterPanel.style.display="block";
+      return;
+    }
+    scannerRevealAcknowledged=true;
+    monsterPanel.style.display="none";
+    if(destination!==currentSection)window.showSection(destination);
+    else startButton.focus?.({preventScroll:true});
+  }
+  scannerRevealNext?.addEventListener("click",finishScannerReveal);
+  scannerRevealDialog?.addEventListener("cancel",event=>event.preventDefault());
+  scannerRevealDialog?.addEventListener("close",finishScannerReveal);
+
   function showScannerResult(ready) {
+    scannerRevealAcknowledged=false;
     scannerHasResult = ready;
     if(!ready)clearScannerFeedback();
     scannerViewport.hidden = ready;
@@ -9049,6 +9120,7 @@ function selectBattleMode(mode) {
   }
 
   async function processDailyScan(barcode) {
+    if(scannerRevealActive)return;
     if(secureWildPending()||expansion.pendingWildBarcode){window.showSection("battleSection");return;}
     if(secureWild){
       try{
@@ -9104,6 +9176,7 @@ function selectBattleMode(mode) {
         statusText.textContent = "Epic invite reward collected!";
         recordDiscovery("monster",monster.name,"Epic · Invite reward");
         scannerFeedback("success","Epic invite reward collected",monster.name+" • Epic • Level 1","Added to your BornDex.",[scanBornDexAction()]);
+        openScannerReveal("Epic");
         discoveryReveal("Epic");
       } catch {
         statusText.textContent = "Could not check your invite reward. Reconnect and scan again.";
@@ -9166,7 +9239,15 @@ function selectBattleMode(mode) {
         if(secureWildPending()){
           pendingLootScans.delete(barcode);pendingAccountScans.delete(barcode);
           recordDiscovery("encounter","Wild encounter discovered","Server-verified encounter must be resolved in Battle.");
-          accountCheckpoint();window.showSection("battleSection");globalThis.window?.ScanbornDiscoveryFX?.warning();void refreshScannerEnergy();return;
+          accountCheckpoint();
+          // The server encounter is already pending and cannot be discarded.
+          // First present the actual opponent; Next enters mandatory battle.
+          showScannerResult(true);barcodeNumber.textContent=barcode;
+          statusText.textContent="A wild enemy appeared!";
+          const revealed=showWildEncounter(secureWild.view().encounter.barcode,true);
+          if(revealed)discoveryReveal("rare",{theme:"wild"});
+          else window.showSection("battleSection");
+          void refreshScannerEnergy();return;
         }
       }catch{statusText.textContent="Your accepted scan is awaiting verification. Reconnect and retry.";return;}
     }
@@ -9345,7 +9426,7 @@ function selectBattleMode(mode) {
 
   async function startScanner(){
     if(expansion.pendingWildBarcode){window.showSection("battleSection");return;}
-    if(scanner||scannerBusy||document.hidden)return;
+    if(scannerRevealActive||scanner||scannerBusy||document.hidden)return;
     showScannerResult(false);
     scannerSuspended = false;
     scannerStarting = true;
@@ -9468,7 +9549,7 @@ function selectBattleMode(mode) {
     const file = input.files?.[0];
     const generation=scannerPhotoGeneration;
     input.value = "";
-    if (!file || scannerBusy) return;
+    if (!file || scannerBusy || scannerRevealActive) return;
     if(expansion.pendingWildBarcode){window.showSection("battleSection");return;}
     await stopScanner(true);
     if (scannerBusy || scanner) return;
