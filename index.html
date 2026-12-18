@@ -387,11 +387,13 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
   <h2 id="settingsHeading">Settings</h2>
   <section class="inventory-card" aria-labelledby="playSettingsHeading">
     <h3 id="playSettingsHeading">Sound &amp; vibration</h3>
-    <button id="soundToggle" type="button" aria-pressed="false">🔇 SOUND OFF</button>
     <button id="musicToggle" type="button" aria-pressed="true">♫ MUSIC ON</button>
     <label for="musicVolume" style="display:block;margin-top:8px">Music volume <span id="musicVolumeValue">35%</span></label>
     <input id="musicVolume" type="range" min="0" max="100" value="35" step="5" style="width:100%;min-height:44px" aria-label="Music volume">
     <p id="musicStatus" role="status" style="font-size:.9em"></p>
+    <button id="soundToggle" type="button" aria-pressed="false">🔇 SOUND OFF</button>
+    <label for="soundVolume" style="display:block;margin-top:8px">Sound effects volume <span id="soundVolumeValue">100%</span></label>
+    <input id="soundVolume" type="range" min="0" max="100" value="100" step="5" style="width:100%;min-height:44px" aria-label="Sound effects volume">
     <button id="vibrationToggle" type="button" aria-pressed="false" hidden>VIBRATION OFF</button>
   </section>
   <section class="inventory-card" aria-labelledby="accessibilityHeading">
@@ -1064,10 +1066,10 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
   <button id="drillStart">Start practice</button>
 </dialog>
 <script src="battle-moves.js?v=47"></script>
-<script src="signatures.js?v=1-luminala2"></script>
+<script src="signatures.js?v=20261218-audio-mixer1"></script>
 <script src="reactions.js?v=20261218-feedback1"></script>
 <script src="artwork-portraits.js?v=20261217-retina1-astralume2"></script>
-<script src="artwork-loading.js?v=20261217-retina1-battleaudit1"></script>
+<script src="artwork-loading.js?v=20261218-audio-mixer1"></script>
 <script src="seeker-avatar.js?v=20261217-worldfx"></script>
 <script src="weather-effects.js?v=1"></script>
 <script src="battle-effects.js?v=3-passives"></script>
@@ -1077,8 +1079,8 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="world-effects.js?v=2"></script>
 <script src="interface-effects.js?v=2"></script>
 <script src="polish-effects.js?v=20261218-battle-no-aura1"></script>
-<script src="game-music.js?v=20261218-music2"></script>
-<script src="script.js?v=20261218-feedback1"></script>
+<script src="game-music.js?v=20261218-audio-mixer1"></script>
+<script src="script.js?v=20261218-audio-mixer1"></script>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
 <p>Two free Arena modes, each with its own ranking. Keep this lobby open while searching or battling.</p>

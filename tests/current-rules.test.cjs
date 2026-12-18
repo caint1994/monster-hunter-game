@@ -302,23 +302,33 @@ test("expedition reward requires sufficient discoveries, refunds failed saves an
 });
 
 test("sound is silent when disabled or suspended and releases audio nodes after playback",()=>{
- let started=0,stopped=0,disconnected=0;const nodes=[];
+ let started=0,stopped=0,disconnected=0;const nodes=[],outputs=[],soundMaster={};
  const param={setValueAtTime(){},exponentialRampToValueAtTime(){}};
- const audioContext={state:"running",currentTime:0,destination:{},createOscillator(){const n={frequency:param,connect(){},start(){started++;},stop(){stopped++;},disconnect(){disconnected++;}};nodes.push(n);return n;},createGain(){return {gain:param,connect(){},disconnect(){disconnected++;}};}};
- const c=vm.createContext({soundEnabled:false,audioContext,soundPatterns:{scan:[[880,.07,0],[1175,.08,.08]]}});
+ const audioContext={state:"running",currentTime:0,destination:{},createOscillator(){const n={frequency:param,connect(){},start(){started++;},stop(){stopped++;},disconnect(){disconnected++;}};nodes.push(n);return n;},createGain(){return {gain:param,connect(destination){outputs.push(destination);},disconnect(){disconnected++;}};}};
+ const c=vm.createContext({soundEnabled:false,soundVolume:100,soundMaster,audioContext,soundPatterns:{scan:[[880,.07,0],[1175,.08,.08]]}});
  const start=source.indexOf("function playGameSound("),end=source.indexOf("\n  renderSoundSetting();",start);
  vm.runInContext(source.slice(start,end),c);
  c.playGameSound("scan");assert.equal(started,0);
  c.soundEnabled=true;audioContext.state="suspended";c.playGameSound("scan");assert.equal(started,0);
- audioContext.state="running";c.playGameSound("scan");assert.equal(started,2);assert.equal(stopped,2);
+ audioContext.state="running";c.soundVolume=0;c.playGameSound("scan");assert.equal(started,0);
+ c.soundVolume=50;c.playGameSound("scan");assert.equal(started,2);assert.equal(stopped,2);assert.deepEqual(outputs,[soundMaster,soundMaster]);
  nodes.forEach(n=>n.onended());assert.equal(disconnected,4);
 });
 test("sound toggle accurately exposes enabled state",()=>{
- const attrs={};const c=vm.createContext({soundEnabled:false,soundButton:{setAttribute(k,v){attrs[k]=v;}}});
+ const attrs={};const c=vm.createContext({soundEnabled:false,soundVolume:35,soundSlider:{},soundValue:{},soundButton:{setAttribute(k,v){attrs[k]=v;}}});
  vm.runInContext(fn("renderSoundSetting","function unlockAudio"),c);
- c.renderSoundSetting();assert.match(c.soundButton.textContent,/OFF/);assert.equal(attrs["aria-pressed"],"false");
+ c.renderSoundSetting();assert.match(c.soundButton.textContent,/OFF/);assert.equal(attrs["aria-pressed"],"false");assert.equal(c.soundSlider.value,"35");assert.equal(c.soundValue.textContent,"35%");
  c.soundEnabled=true;c.renderSoundSetting();assert.match(c.soundButton.textContent,/ON/);assert.equal(attrs["aria-pressed"],"true");
 });
+test("sound effects volume updates only the independent master and local preference",()=>{
+ const writes=[],targets=[],c=vm.createContext({soundVolume:100,soundVolumeKey:"scanbornSoundVolume",gameStorage:{setItem(k,v){writes.push([k,v]);}},audioContext:{currentTime:1},soundMaster:{gain:{cancelScheduledValues(){},setTargetAtTime(v){targets.push(v);}}},renderSoundSetting(){}});
+ const start=source.indexOf("function setSoundVolume("),end=source.indexOf("// One effects-only output",start);
+ vm.runInContext(source.slice(start,end),c);
+ c.setSoundVolume(25);c.setSoundVolume(0);c.setSoundVolume(200);
+ assert.deepEqual(targets,[.25,0,1]);
+ assert.deepEqual(writes,[["scanbornSoundVolume","25"],["scanbornSoundVolume","0"],["scanbornSoundVolume","100"]]);
+});
+
 test("evolution celebrations queue and dismiss exactly once",()=>{
  function node(){return {children:[],isConnected:true,style:{setProperty(){}},classList:{add(){}},append(...x){this.children.push(...x);},setAttribute(){},addEventListener(k,v){this[k]=v;},remove(){this.isConnected=false;},showModal(){},focus(){}};}
  const body=node(),sounds=[];

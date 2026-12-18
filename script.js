@@ -637,15 +637,52 @@ document.addEventListener("DOMContentLoaded", async () => {
   function renderVibration(){vibrationButton.hidden=typeof navigator.vibrate!=="function";vibrationButton.textContent=vibrationEnabled?"VIBRATION ON":"VIBRATION OFF";vibrationButton.setAttribute("aria-pressed",String(vibrationEnabled));}
   vibrationButton.onclick=()=>{vibrationEnabled=!vibrationEnabled;try{gameStorage.setItem("monsterHunterVibration",vibrationEnabled?"on":"off");}catch(e){}renderVibration();if(vibrationEnabled)gameVibrate(25);else if(typeof navigator.vibrate==="function")navigator.vibrate(0);};
   renderVibration();
-  const soundKey="monsterHunterSound";
-  let soundEnabled=false,audioContext=null;
-  try{soundEnabled=gameStorage.getItem(soundKey)==="on";}catch(e){}
-  const soundButton=document.getElementById("soundToggle");
-  function renderSoundSetting(){soundButton.textContent=soundEnabled?"🔊 SOUND ON":"🔇 SOUND OFF";soundButton.setAttribute("aria-pressed",String(soundEnabled));}
-  function unlockAudio(){
-    if(!soundEnabled)return;
-    try{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;if(!audioContext)audioContext=new Audio();if(audioContext.state==="suspended")audioContext.resume().catch(()=>{});}catch(e){}
+  const soundKey="monsterHunterSound",soundVolumeKey="scanbornSoundVolume";
+  let soundEnabled=false,audioContext=null,soundMaster=null,soundVolume=100;
+  try{
+    soundEnabled=gameStorage.getItem(soundKey)==="on";
+    const saved=gameStorage.getItem(soundVolumeKey);
+    if(saved!==null&&Number.isFinite(Number(saved)))soundVolume=Math.max(0,Math.min(100,Math.round(Number(saved))));
+  }catch(e){}
+  const soundButton=document.getElementById("soundToggle"),soundSlider=document.getElementById("soundVolume"),soundValue=document.getElementById("soundVolumeValue");
+  function renderSoundSetting(){
+    soundButton.textContent=soundEnabled?"🔊 SOUND ON":"🔇 SOUND OFF";soundButton.setAttribute("aria-pressed",String(soundEnabled));
+    if(soundSlider)soundSlider.value=String(soundVolume);
+    if(soundValue)soundValue.textContent=soundVolume+"%";
   }
+  function unlockAudio(){
+    if(!soundEnabled||document.hidden)return;
+    try{
+      const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;
+      if(!audioContext||audioContext.state==="closed"){
+        const next=new Audio();let master;
+        try{master=next.createGain();master.gain.value=soundVolume/100;master.connect(next.destination);}
+        catch(error){next.close()?.catch(()=>{});return;}
+        audioContext=next;soundMaster=master;
+      }
+      if(audioContext.state!=="running")audioContext.resume().catch(()=>{});
+    }catch(e){}
+  }
+  function closeSound(){
+    const old=audioContext;audioContext=null;soundMaster=null;
+    try{old?.close()?.catch(()=>{});}catch(e){}
+  }
+  function setSoundVolume(value){
+    if(!Number.isFinite(Number(value)))return;
+    soundVolume=Math.max(0,Math.min(100,Math.round(Number(value))));
+    try{gameStorage.setItem(soundVolumeKey,String(soundVolume));}catch(e){}
+    if(soundMaster&&audioContext)try{
+      const now=audioContext.currentTime;soundMaster.gain.cancelScheduledValues(now);soundMaster.gain.setTargetAtTime(soundVolume/100,now,.025);
+    }catch(e){}
+    renderSoundSetting();
+  }
+  // One effects-only output; the music player uses a separate AudioContext.
+  // Native creature and signature effects use this same mixer instead of bypassing it.
+  if(globalThis.window)window.ScanbornSound={
+    context:()=>soundEnabled?audioContext:null,
+    output:context=>soundEnabled&&context===audioContext?soundMaster:null,
+    status:()=>({enabled:soundEnabled,volume:soundVolume})
+  };
   const soundPatterns={
     ui:[[660,.065,0],[880,.075,.045]],
     scan:[[880,.07,0],[1175,.08,.08]],
@@ -658,20 +695,25 @@ document.addEventListener("DOMContentLoaded", async () => {
     egg:[[330,.08,0],[440,.08,.15],[660,.2,.3]],reward:[[659,.1,0],[880,.2,.1]],victory:[[523,.12,0],[659,.12,.12],[784,.12,.24],[1047,.35,.36]],defeat:[[392,.2,0],[330,.2,.2],[262,.3,.4]]
   };
   function playGameSound(name){
-    if(!soundEnabled||!audioContext||audioContext.state!=="running")return;
+    if(!soundEnabled||soundVolume<=0||!soundMaster||!audioContext||audioContext.state!=="running")return;
     try{const now=audioContext.currentTime;for(const [freq,duration,delay] of soundPatterns[name]||soundPatterns.common){
       const oscillator=audioContext.createOscillator(),gain=audioContext.createGain();
       oscillator.type=["hit","fire","earth","electric","boss"].includes(name)?"triangle":"sine";
       oscillator.frequency.setValueAtTime(freq,now+delay);
       gain.gain.setValueAtTime(.0001,now+delay);gain.gain.exponentialRampToValueAtTime(.045,now+delay+.012);gain.gain.exponentialRampToValueAtTime(.0001,now+delay+duration);
-      oscillator.connect(gain);gain.connect(audioContext.destination);oscillator.start(now+delay);oscillator.stop(now+delay+duration+.02);oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};
+      oscillator.connect(gain);gain.connect(soundMaster);oscillator.start(now+delay);oscillator.stop(now+delay+duration+.02);oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};
     }}catch(e){}
   }
   renderSoundSetting();
   globalThis.window?.ScanbornMusic?.init(gameStorage);
-  soundButton.addEventListener("click",()=>{soundEnabled=!soundEnabled;try{gameStorage.setItem(soundKey,soundEnabled?"on":"off");}catch(e){}renderSoundSetting();if(soundEnabled){unlockAudio();audioContext?.resume().then(()=>playGameSound("reward")).catch(()=>{});}else if(audioContext){audioContext.close().catch(()=>{});audioContext=null;}});
+  soundButton.addEventListener("click",()=>{soundEnabled=!soundEnabled;try{gameStorage.setItem(soundKey,soundEnabled?"on":"off");}catch(e){}renderSoundSetting();if(soundEnabled){unlockAudio();audioContext?.resume().then(()=>playGameSound("reward")).catch(()=>{});}else closeSound();});
+  soundSlider?.addEventListener("input",()=>setSoundVolume(soundSlider.value));
   document.addEventListener("pointerdown",unlockAudio,{passive:true});
+  document.addEventListener("touchend",unlockAudio,{passive:true});
   document.addEventListener("keydown",unlockAudio);
+  document.addEventListener("click",unlockAudio);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)closeSound();});
+  window.addEventListener?.("pagehide",closeSound);
   document.addEventListener("click",event=>{const button=event.target?.closest?.(".main-navigation button, .home-actions button, .home-scan");if(!button||button.disabled)return;playGameSound("ui");gameVibrate(12);});
   if(testMode){
     const put=(k,v)=>gameStorage.setItem(k,JSON.stringify(v));

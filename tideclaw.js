@@ -226,18 +226,13 @@ function mount(side){
  return p
 }
 const safe=fn=>(...args)=>{try{return fn(...args)}catch(e){console.warn('Tideclaw animation unavailable',e)}}
-// Arm the short victory call only during a user gesture with game sound enabled.
+// Reuse the gesture-unlocked effects mixer; no independent audio context.
 const sound=document.getElementById('soundToggle')
-const audible=()=>sound?.getAttribute('aria-pressed')==='true'
-let audio,voice
-document.addEventListener('click',safe(()=>{
- if(!audible()){voice?.stop();return}
- if(!players.size||audio?.state==='running')return
- const Audio=window.AudioContext||window.webkitAudioContext
- if(Audio){audio??=new Audio();audio.resume().catch(()=>{})}
-}))
+const audible=()=>sound?.getAttribute('aria-pressed')==='true'&&(window.ScanbornSound?.status().volume||0)>0
+let voice
 const call=safe(p=>{
- if(!audible()||audio?.state!=='running'||document.hidden||!p.visible)return
+ const audio=window.ScanbornSound?.context(),output=audio&&window.ScanbornSound?.output(audio)
+ if(!audible()||!output||audio?.state!=='running'||document.hidden||!p.visible)return
  const start=audio.currentTime,gain=audio.createGain(),osc=audio.createOscillator()
  voice=osc
  osc.type='triangle'
@@ -247,7 +242,7 @@ const call=safe(p=>{
  gain.gain.linearRampToValueAtTime(.055,start+.24)
  gain.gain.linearRampToValueAtTime(.036,start+.83)
  gain.gain.linearRampToValueAtTime(0,start+1.24)
- osc.connect(gain);gain.connect(audio.destination)
+ osc.connect(gain);gain.connect(output)
  osc.onended=()=>{osc.disconnect();gain.disconnect();if(voice===osc)voice=null}
  osc.start(start);osc.stop(start+1.25)
 })
