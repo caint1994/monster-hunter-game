@@ -120,7 +120,7 @@ test("random scan claims credit 5 Seeker EXP for matching duplicates and 25 for 
   };
   const noop=()=>{};
   Object.assign(c,{
-    firstHuntBarcode:"0200000000035",firstHuntCamera:false,inventoryWritable:true,
+    firstHuntBarcode:"0200000000035",firstHuntCamera:false,inventoryWritable:true,scannerRevealActive:false,
     secureWild:null,secureWildPending:()=>false,
     registerAccountScan:register,showScanRejection:(_barcode,status)=>rejections.push(status),
     pendingAccountScans:new Map(),pendingLootScans:new Map(),developerScannerSandbox:()=>false,
@@ -128,11 +128,11 @@ test("random scan claims credit 5 Seeker EXP for matching duplicates and 25 for 
     barcodeClaimed:code=>known.has(code)||c.collection.some(m=>m.barcode===code||(m.scannerReceipts||[]).includes(code)),
     showScannerResult:noop,startSharedScan:()=>({}),playGameSound:noop,gameVibrate:noop,barcodeNumber:{},
     clearScannerFeedback:noop,researchPoints:()=>0,discoveryHash:()=>0,monsterPanel:{replaceChildren:noop},
-    createArtwork:()=>({}),scanBornDexAction:noop,recordDiscovery:noop,countSharedDiscovery:noop,
+    createArtwork:()=>({}),scanBornDexAction:noop,recordDiscovery:noop,countSharedDiscovery:noop,openScannerReveal:noop,discoveryReveal:noop,
     addXP:(m,n,receipt)=>{if(saveFails)return false;m.xp=(m.xp||0)+n;receipt.applied=n;return true;},
     showDiscovery:(m)=>{c.collection.push(m);return c.awardSeekerXP(25);},
     showInventoryRewardBlocked:noop,showClaimedBarcode:noop,
-    document:{getElementById:()=>null},statusText:{},scannerFeedback:noop,
+    document:{getElementById:()=>null,createElement:()=>({textContent:""})},statusText:{},scannerFeedback:noop,
     refreshScannerEnergy:noop,refreshScannerPanelBatch:noop,showFirstHuntDiscovery:noop
   });
   c.showSeekerScanXP=amount=>notices.push(amount);
