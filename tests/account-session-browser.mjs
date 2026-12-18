@@ -813,7 +813,9 @@ test('an accepted camera barcode opens the mandatory server encounter and starts
     assert.equal(await page.evaluate(()=>window.__fixtureCameraStopped),true);
     const scans=(await calls(page)).filter(c=>c.name==='rpc'&&c.rpc==='register_daily_barcode_scan_v3');
     assert.equal(scans.length,1);assert.equal(scans[0].args.p_barcode,physicalBarcode);
-    const localExpansion=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),prefix+"monsterDiscoveryExpansion");\n    assert.equal(localExpansion.scanOrigins[encounter.barcode],physicalBarcode);\n    const journal=await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.endsWith("scanbornRecentDiscoveriesV1")).map(k=>[k,localStorage.getItem(k)]));
+    const localExpansion=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),prefix+"monsterDiscoveryExpansion");
+    assert.equal(localExpansion.scanOrigins[encounter.barcode],physicalBarcode);
+    const journal=await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.endsWith("scanbornRecentDiscoveriesV1")).map(k=>[k,localStorage.getItem(k)]));
     assert.equal(journal.length,1);assert.match(journal[0][0],/^mh-account:/);assert.equal(JSON.parse(journal[0][1])[0].kind,"encounter");assert.ok(!journal[0][1].includes(encounter.barcode));assert.ok(!journal[0][1].includes(physicalBarcode));
     await page.evaluate(()=>window.showSection('scannerSection'));
     assert.equal(await page.locator('#scannerSection').isVisible(),false);
@@ -825,7 +827,8 @@ test('an accepted camera barcode opens the mandatory server encounter and starts
     const remote=await page.evaluate(()=>JSON.parse(localStorage.getItem('__fixture_remote')));
     assert.equal(starts[0].revision,remote.revision);
     assert.equal(JSON.parse(remote.payload.data.monsterCollection).length,1);
-    // Secure encounters pause account autosave; the server owns the encounter and receipt.\n    assert.equal(remote.payload.data.monsterDiscoveryExpansion,null);
+    // Secure encounters pause account autosave; the server owns the encounter and receipt.
+    assert.equal(remote.payload.data.monsterDiscoveryExpansion,null);
     await assertNoGuestWrites(page);
     await page.close();
     const reopened=await newPage();await reopened.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(reopened);
