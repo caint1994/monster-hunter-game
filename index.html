@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="style.css?v=20261218-scan-reveal1">
   <link rel="stylesheet" href="weather-effects.css?v=1">
   <style>
+#musicToggle{font-size:12px;min-height:44px;padding:8px 14px;border-radius:12px;margin:4px auto;background:#15263d;color:#e2e8f0;border:1px solid #64748b}#musicToggle[aria-pressed="true"]{border-color:#4ade80;color:#86efac}
 #inventorySupplyFilters[hidden]{display:none!important}#inventorySupplyFilters button{min-height:44px;flex:1 1 auto}#inventorySupplyFilters button[aria-pressed="true"]{outline:2px solid #22c55e;outline-offset:1px}
 
 #battleTypeLegend { width: min(100%, 400px); margin: 8px auto; padding: 8px; text-align: center; }
@@ -386,7 +387,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
   <section class="inventory-card" aria-labelledby="playSettingsHeading">
     <h3 id="playSettingsHeading">Sound &amp; vibration</h3>
     <button id="soundToggle" type="button" aria-pressed="false">🔇 SOUND OFF</button>
-    <button id="musicToggle" type="button" aria-pressed="false">♫ MUSIC OFF</button>
+    <button id="musicToggle" type="button" aria-pressed="true">♫ MUSIC ON</button>
     <label for="musicVolume" style="display:block;margin-top:8px">Music volume <span id="musicVolumeValue">35%</span></label>
     <input id="musicVolume" type="range" min="0" max="100" value="35" step="5" style="width:100%;min-height:44px" aria-label="Music volume">
     <p id="musicStatus" role="status" style="font-size:.9em"></p>
@@ -1064,7 +1065,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="world-effects.js?v=2"></script>
 <script src="interface-effects.js?v=2"></script>
 <script src="polish-effects.js?v=1"></script>
-<script src="game-music.js?v=20261218-music1"></script>
+<script src="game-music.js?v=20261218-music2"></script>
 <script src="script.js?v=20261218-music1"></script>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>

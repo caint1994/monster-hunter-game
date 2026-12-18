@@ -1501,15 +1501,17 @@ test("full-screen discovery holds monster, item, equipment and encounter reveals
   }finally{await context.close();}
 });
 
-test("music opt-in plays real MP3s on mobile-sized game, changes on discovery and battle, and preserves progress",async()=>{
+test("music defaults on and plays real MP3s after a mobile tap, changes on discovery and battle, and preserves progress",async()=>{
  const {context,page,errors}=await fixture({highLevel:true});
  try{
   const waitTrack=name=>page.waitForFunction(n=>window.ScanbornMusic?.status()?.playing===n,name,{timeout:15000});
-  assert.equal(await page.evaluate(()=>window.ScanbornMusic.status().enabled),false);
+  assert.equal(await page.evaluate(()=>window.ScanbornMusic.status().enabled),true);
   assert.deepEqual(await page.evaluate(()=>performance.getEntriesByType("resource").filter(e=>e.name.includes("/assets/music/")).map(e=>e.name)),[]);
-  await page.evaluate(()=>window.showSection("settingsSection"));
   const before=await saved(page);
-  await page.locator("#musicToggle").click();await waitTrack("home");
+  await page.locator("#mainGameNav").getByRole("button",{name:"MORE",exact:true}).tap();await waitTrack("home");
+  await page.getByRole("button",{name:/Settings/}).tap();
+  assert.ok(await page.locator("#musicToggle").isVisible());
+  assert.equal(await page.locator("#musicToggle").getAttribute("aria-pressed"),"true");
   await page.locator("#musicVolume").fill("55");
   assert.equal(await page.locator("#musicVolumeValue").textContent(),"55%");
   assert.deepEqual(await saved(page),before);
@@ -1534,6 +1536,8 @@ test("music opt-in plays real MP3s on mobile-sized game, changes on discovery an
   await page.evaluate(()=>window.showSection("settingsSection"));
   assert.equal(await page.locator("#musicToggle").getAttribute("aria-pressed"),"false");
   assert.equal(await page.locator("#musicVolumeValue").textContent(),"55%");
+  await page.locator("#mainGameNav").getByRole("button",{name:"HOME",exact:true}).tap();
+  assert.equal(await page.evaluate(()=>window.ScanbornMusic.status().playing),null);
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });

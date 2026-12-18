@@ -1607,7 +1607,8 @@ test('secure random encounter settles once and automatically restores progress a
   const page=await newPage();page.setDefaultTimeout(15000);
   await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(page);
   await page.waitForFunction(()=>document.getElementById('accountSyncStatus')?.textContent==='Cloud saved');
-  await page.evaluate(()=>window.showSection('settingsSection'));await page.locator('#musicToggle').click();
+  assert.equal(await page.evaluate(()=>window.ScanbornMusic.status().enabled),true);
+  await page.locator('#mainGameNav').getByRole('button',{name:'MORE',exact:true}).click();
   await page.waitForFunction(()=>window.ScanbornMusic.status().playing==='home');
   await page.evaluate(()=>window.showSection('scannerSection'));await page.waitForFunction(()=>window.ScanbornMusic.status().playing==='scanner');await page.locator('#startButton').click();
   await page.waitForFunction(()=>typeof window.__fixtureScan==='function');
