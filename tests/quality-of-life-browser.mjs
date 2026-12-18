@@ -197,7 +197,7 @@ test("successful duplicate scan becomes a device-local discovery; rejection is n
     await scan();
     await page.locator("#scannerRewardTitle").getByText("Duplicate Scanborn").waitFor();
     const history=await page.evaluate(()=>JSON.parse(localStorage.getItem("scanbornRecentDiscoveriesV1")));
-    assert.equal(history.length,1);assert.equal(history[0].kind,"monster");assert.match(history[0].detail,/Duplicate · \+/);assert.ok(!JSON.stringify(history).includes(code));
+    assert.equal(history.length,1);assert.equal(history[0].kind,"monster");assert.equal(history[0].detail,"Infernodrake received +25 monster EXP!");assert.ok(!JSON.stringify(history).includes(code));
     await page.locator("#scannerRewardActions").getByRole("button",{name:"Open BornDex"}).click();
     await page.locator("#collectionSection").waitFor({state:"visible"});
     await page.evaluate(()=>window.showSection("scannerSection"));
