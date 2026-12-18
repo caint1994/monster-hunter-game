@@ -10656,7 +10656,7 @@ function finishBattle(won, message) {
   }
   if(!finishedMotion)globalThis.window?.scanbornReactions?.finish(winnerArt,loserArt);
   playGameSound(won?"victory":"defeat");
-  if(currentSection==="battleSection")globalThis.window?.ScanbornMusic?.cue(won?"victory":"defeat",null,"home");
+  if(typeof currentSection!=="undefined"&&currentSection==="battleSection")globalThis.window?.ScanbornMusic?.cue(won?"victory":"defeat",null,"home");
   if(won)gameVibrate([30,60,30]);
   surgeButton.disabled = true;
   attackButton.disabled = true;
