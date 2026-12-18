@@ -9,7 +9,7 @@ const invite = resumeAccountInvite(pageUrl);
 const status=document.querySelector('#accountStatus'), form=document.querySelector('#accountForm'), logout=document.querySelector('#logout'), password=document.querySelector('#password');
 try {
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
- const {connectCloud}=await import('./cloud-save.mjs?v=20261216-network-refresh');
+ const {connectCloud}=await import('./cloud-save.mjs?v=20261218-random-scans');
  const {client,transport}=connectCloud(createClient);
  const redirectTo="https://caint1994.github.io/monster-hunter-game/account.html";
  const forgot = document.querySelector("#forgot");
@@ -272,8 +272,8 @@ try {
  location.assign(destination);
  return;
  }
- const {prepareMigration}=await import('./cloud-migration.mjs?v=20261216-final-performance');
- const {snapshot}=await import('./cloud-save.mjs?v=20261216-network-refresh');
+ const {prepareMigration}=await import('./cloud-migration.mjs?v=20261218-random-scans');
+ const {snapshot}=await import('./cloud-save.mjs?v=20261218-random-scans');
  if(actionEpoch!==authEpoch||recovering)throw Error("Account changed");
  const local=snapshot(localStorage);
  const hasLocal=Object.values(local.data).some(value=>value!==null);
@@ -296,7 +296,7 @@ try {
  backup.addEventListener('click',async()=>{if(busy||recovering)return;const actionEpoch=authEpoch;lock(true);try{
  const {data,error}=await client.auth.getUser();if(error||!data?.user)throw Error("Sign in required");
  if(actionEpoch!==authEpoch||recovering)throw Error("Account changed");
- const {prepareMigration}=await import('./cloud-migration.mjs?v=20261216-final-performance');
+ const {prepareMigration}=await import('./cloud-migration.mjs?v=20261218-random-scans');
  const plan=await prepareMigration(transport,localStorage,data.user.id);
  if(actionEpoch!==authEpoch||recovering)throw Error("Account changed");
  if(plan.status==='existing-cloud-save'){status.textContent='Cloud backup already exists. No changes made.';return;}

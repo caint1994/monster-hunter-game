@@ -1,5 +1,5 @@
-import {connectCloud, SAVE_KEYS, snapshot, sameSnapshot, validateSnapshot} from "./cloud-save.mjs?v=20261216-network-refresh";
-import {accountStorage, seedAccount, readCloudBase, saveCloudBase, replaceAccountSave} from "./account-storage.mjs?v=20261216-final-performance";
+import {connectCloud, SAVE_KEYS, snapshot, sameSnapshot, validateSnapshot} from "./cloud-save.mjs?v=20261218-random-scans";
+import {accountStorage, seedAccount, readCloudBase, saveCloudBase, replaceAccountSave} from "./account-storage.mjs?v=20261218-random-scans";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const conflictMessage = "Your cloud save and this device have different progress. Open Play with my account and resolve the save conflict before claiming this gift.";

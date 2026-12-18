@@ -128,14 +128,20 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
       this.type = options.type;
     }
   }
+  // Pin only the scanner's random reward seed so each scenario remains reproducible.
+  // Production uses crypto.getRandomValues without this fixture.
+  const fixtureSeeds={"9900000000011":[62,176,257],"9900000000097":[1,21,45],"9900000000141":[37,43,47],"9900000000219":[51,72,81],"5901234123457":[80,142,330],"9900000000851":[88,104,119],"9900000000028":[48,69,109],"9900000000059":[182,313,445],"9900000000004":[33,105,106],"9900000010157":[66,145,149],"9900000010829":[9,29,100],"9900000010393":[103,191,349],"9900000010331":[6,113,117],"9900000010140":[4,25,95],"9900000010249":[64,111,143]};
+  let fixturePhysical="";
+  const fixtureSeedCounts=new Map();
   class Scanner {
     constructor() { scanners.push(this); }
     async start(_camera, _options, callback) {
-      this.callback = callback;
+      this.callback = (code,...args) => { fixturePhysical=String(code).padStart(13,"0"); return callback(code,...args); };
       if (options.waitForCamera) await options.waitForCamera();
       this.started = true;
     }
     async scanFileV2(file) {
+      fixturePhysical=String(file.code).padStart(13,"0");
       return {decodedText: file.code, result: {format: {formatName: file.format}}};
     }
     getRunningTrackCapabilities() { return {}; }
@@ -144,6 +150,12 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
     async clear() { this.cleared = true; }
   }
   const mock = {
+    crypto:{getRandomValues(values){
+      const index=fixtureSeedCounts.get(fixturePhysical)||0;
+      fixtureSeedCounts.set(fixturePhysical,index+1);
+      values[0]=(fixtureSeeds[fixturePhysical]||[37,43,47])[index]??(1000+index);
+      return values;
+    }},
     document: doc,
     URLSearchParams,
     location: {search,reload(){}},
@@ -977,20 +989,21 @@ test("new barcodes generate the correct item, material, mystery and monster cate
   }
 });
 
-test("scan loot is automatically saved once and repeat scans cannot re-roll or farm it", async () => {
+test("scan loot is saved once per physical barcode per day and a later day rolls a new reward", async () => {
   const app = createGame("[]");
   await scanFixture(app, "9900000000097");
   assert.equal(app.el("monsterPanel").children[0].textContent, "🎒 ITEM DISCOVERED");
   await claimFixture(app);
   assert.equal(JSON.parse(app.storage.get("monsterInventory")).battery, 1);
   assert.deepEqual(JSON.parse(app.storage.get("monsterRewardBarcodes")),
-    ["9900000000097"]);
+    ["0299770000017"]);
   await scanFixture(app, "9900000000097");
   assert.match(app.el("status").textContent, /Already scanned today — no energy used\./);
   simulatePreviousScanDay(app);
   await scanFixture(app, "9900000000097");
-  assert.equal(app.el("monsterPanel").children[0].textContent, "BARCODE ALREADY CLAIMED");
-  assert.equal(JSON.parse(app.storage.get("monsterInventory")).battery, 1);
+  await claimFixture(app);
+  assert.equal(JSON.parse(app.storage.get("monsterInventory")).battery, 2);
+  assert.deepEqual(JSON.parse(app.storage.get("monsterRewardBarcodes")),["0299770000017","0299770000215"]);
 });
 
 test("owned monster earns scan XP at most once per UTC day, including across reload", async () => {
@@ -1032,10 +1045,10 @@ test("duplicate scan EXP scales with level and reports actual saved EXP includin
     assert.equal(JSON.parse(app.storage.get("monsterHunterMissions")).seekerXP,initialXP+5);
     if(level===100){
       simulatePreviousScanDay(app);
-      // A different server day is covered by the explicit-date unit test;
-      // resetting only the guest gate must not create another daily essence.
       await scanFixture(app,barcode);
-      assert.equal(app.storage.get("monsterCollection"),after);
+      const rewards=JSON.parse(app.storage.get("monsterCollection")).filter(m=>m.donated&&m.extractedEssence==="xp_lesser");
+      assert.equal(rewards.length,2);
+      assert.equal(JSON.parse(app.storage.get("monsterHunterMissions")).seekerXP,initialXP+10);
     }
   }
 });
@@ -1077,16 +1090,17 @@ test("each usable item type can be discovered and stays in inventory", async () 
   }
 });
 
-test("mystery eggs are claimed once without rerolling", async () => {
+test("mystery eggs are saved by unique reward receipt and reset daily", async () => {
   const app=createGame("[]");
   const code="9900000000219";
   await scanFixture(app,code);
   assert.ok(findText(app.el("monsterPanel"),"DISCOVERY COLLECTED").disabled);
   const saved=JSON.parse(app.storage.get("monsterDiscoveryExpansion"));
-  assert.equal(saved.claims[code].kind,"egg");
+  assert.equal(saved.claims["0299770000512"].kind,"egg");
   simulatePreviousScanDay(app);
   await scanFixture(app,code);
-  assert.equal(app.el("monsterPanel").children[0].textContent,"BARCODE ALREADY CLAIMED");
+  assert.ok(findText(app.el("monsterPanel"),"DISCOVERY COLLECTED").disabled);
+  assert.equal(savedEncounter(app).claims["0299770000727"].kind,"egg");
 });
 
 test("restored inventory and claimed barcodes are read without loss", async () => {
@@ -1096,15 +1110,17 @@ test("restored inventory and claimed barcodes are read without loss", async () =
   app.browserWindow.showSection("inventorySection");
   assert.equal(app.el("inventoryStatus").textContent, "11 SUPPLIES • 0 EQUIPMENT");
   await scanFixture(app, "9900000000097");
-  assert.equal(app.el("monsterPanel").children[0].textContent, "BARCODE ALREADY CLAIMED");
+  await claimFixture(app);
   assert.equal(JSON.parse(app.storage.get("monsterInventory")).potion, 3);
+  assert.equal(JSON.parse(app.storage.get("monsterInventory")).battery, 3);
+  assert.deepEqual(JSON.parse(app.storage.get("monsterRewardBarcodes")),["9900000000097","0299770000017"]);
 });
 
 test("corrupt inventory is never overwritten and existing monster saves stay intact", async () => {
   const app = createGame(JSON.stringify([monster]), "", null, null, "{broken");
   await scanFixture(app, "9900000000097");
   assert.ok(!findText(app.el("monsterPanel"), "REWARD COLLECTED!"));
-  assert.match(app.el("status").textContent, /Could not save/);
+  assert.match(app.el("status").textContent, /Progress storage is unavailable/);
   assert.equal(app.storage.get("monsterInventory"), "{broken");
   assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, 4);
 });
@@ -1321,7 +1337,7 @@ test("dismissal previews the capsule reward, supports cancelling and saves the c
 
   const reopened = reserveFixture(saved);
   await scanFixture(reopened, donor.barcode);
-  assert.equal(reopened.el("monsterPanel").children[0].textContent,"BARCODE ALREADY CLAIMED");
+  await claimFixture(reopened);
   reopened.browserWindow.showSection("inventorySection");
   const essenceCard=reopened.el("inventoryList").children.find(card=>findText(card,"CHARGED ESSENCE"));
   assert.ok(essenceCard);await findText(essenceCard,"USE ON SCANBORN").click();
@@ -1438,7 +1454,7 @@ test("existing saved fire monster retains its original level, stats and barcode"
   assert.equal(app.el("bestiaryCount").textContent, "1 / 52 SPECIES");
 });
 
-test("all six new baby monsters can be scanned and added to collection", async () => {
+test("all six additional families can be randomly discovered and added to collection", async () => {
   for (const family of newFamilies) {
     const app = createGame("[]");
     await scanFixture(app, family.code);
@@ -1448,7 +1464,7 @@ test("all six new baby monsters can be scanned and added to collection", async (
     assert.equal(saved.familyId, family.id);
     assert.ok(typeof saved.name === "string" && saved.name.length > 0);
     assert.equal(saved.level, 1);
-    assert.equal(saved.barcode, family.code);
+    assert.equal(savedEncounter(app).scanOrigins[saved.barcode], family.code);
     app.browserWindow.showSection("bestiarySection");
     assert.equal(app.el("bestiaryCount").textContent, "1 / 52 SPECIES");
   }
@@ -1880,14 +1896,14 @@ test("wild enemy scans persist before reveal with no skip button", async () => {
   const panel=app.el("monsterPanel");
   assert.equal(panel.children[0].textContent,"⚔️ WILD ENEMY ENCOUNTER");
   assert.match(panel.children[2].textContent,/challenges you!/);
-  assert.equal(savedEncounter(app).pendingWildBarcode,"9900000000004");
+  assert.equal(savedEncounter(app).pendingWildBarcode,"0299770000338");
   assert.ok(!findText(panel,"LEAVE ENCOUNTER"));
   assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp,4);
 });
 test("starting a wild battle preserves the pending barcode and opponent", async () => {
   const app=createGame();
   await beginWildFixture(app);
-  assert.equal(savedEncounter(app).pendingWildBarcode,"9900000000004");
+  assert.equal(savedEncounter(app).pendingWildBarcode,"0299770000338");
   assert.equal(app.el("battleSection").style.display,"block");
   assert.match(app.el("enemyBattleMonster").children[1].textContent,/Razorfinn|Coralith|Reefrazor|Aquavelle|Pearlora|Tidalume/);
 });
@@ -1901,7 +1917,7 @@ test("navigation and photo scans cannot bypass a pending encounter", async () =>
   assert.equal(app.el("battleSection").style.display,"block");
   await scanPhotoFixture(app,"9900000000097","EAN_13");
   assert.equal(app.storage.get(dailyScanKey),daily);
-  assert.equal(savedEncounter(app).pendingWildBarcode,"9900000000004");
+  assert.equal(savedEncounter(app).pendingWildBarcode,"0299770000338");
 });
 test("reopening an interrupted wild battle restores the same encounter", async () => {
   const app=createGame();
@@ -1909,7 +1925,7 @@ test("reopening an interrupted wild battle restores the same encounter", async (
   const reopened=createGame(app.storage.get("monsterCollection"),"",null,null,null,null,null,null,null,{expansion:savedEncounter(app)});
   assert.equal(reopened.el("battleSection").style.display,"block");
   assert.match(reopened.el("squadBonus").textContent,/WILD ENCOUNTER/);
-  assert.equal(savedEncounter(reopened).pendingWildBarcode,"9900000000004");
+  assert.equal(savedEncounter(reopened).pendingWildBarcode,"0299770000338");
 });
 test("defeat settles a wild encounter without XP and prevents replay", async () => {
   const app=createGame(undefined,"",()=>0.6);
@@ -1917,11 +1933,14 @@ test("defeat settles a wild encounter without XP and prevents replay", async () 
   for(let i=0;i<200&&app.el("battleResult").style.display!=="block";i++)await app.el("defendButton").click();
   assert.equal(app.el("battleResultTitle").textContent,"BATTLE LOST");
   assert.equal(savedEncounter(app).pendingWildBarcode,null);
-  assert.deepEqual(savedEncounter(app).resolvedWildEncounters,["9900000000004"]);
+  assert.deepEqual(savedEncounter(app).resolvedWildEncounters,["0299770000338"]);
   assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp,4);
+  await scanFixture(app,"9900000000004");
+  assert.match(app.el("status").textContent,/Already scanned today/);
   simulatePreviousScanDay(app);
   await scanFixture(app,"9900000000004");
-  assert.equal(app.el("monsterPanel").children[0].textContent,"BARCODE ALREADY CLAIMED");
+  assert.equal(savedEncounter(app).pendingWildBarcode,"0299770001052");
+  assert.deepEqual(savedEncounter(app).resolvedWildEncounters,["0299770000338"]);
 });
 test("wild encounter with no owned monster cannot lock the scanner", async () => {
   const app=createGame("[]");
@@ -1937,7 +1956,7 @@ test("failed encounter save does not reveal an untracked threat", async () => {
     return original.call(this,key,value);
   };
   await scanFixture(app,"9900000000004");
-  assert.match(app.el("status").textContent,/Could not save encounter/);
+  assert.match(app.el("status").textContent,/Could not save this reward/);
   assert.ok(!savedEncounter(app).pendingWildBarcode);
   assert.ok(!findText(app.el("monsterPanel"),"⚔️ BATTLE WILD SCANBORN"));
 });
@@ -2210,7 +2229,7 @@ test("wild barcode fights remain one-enemy encounters even if rival mode was cho
   assert.equal(app.el("rivalRoster").hidden,true);
   assert.equal(app.el("rivalRoster").children.length,0);
   assert.match(app.el("enemyBattleMonster").children[1].textContent,/Razorfinn|Coralith|Reefrazor|Aquavelle|Pearlora|Tidalume/);
-  assert.equal(savedEncounter(app).pendingWildBarcode,"9900000000004");
+  assert.equal(savedEncounter(app).pendingWildBarcode,"0299770000338");
 });
 
 test("trainer battles do not add any keys or fields to saved collection or Inventory", async () => {

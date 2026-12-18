@@ -56,7 +56,7 @@ function rewardsHarness({cleared = 0, standard = 0, storage: existing} = {}) {
     section("function rewardHash(", "function discoveryHash("),
     section("function barcodeClaimed(", "// Discovery expansion:"),
     section("function savedMonster(", "families.push(...mythicalFamilies)"),
-    section("function saveCollection(", "// Scan rewards are deterministic"),
+    section("function saveCollection(", "// Every accepted scan has a fresh"),
     section("function saveExpansion(", "// V73:"),
     section("function rivalCleared(", "function rivalStage("),
     section("function standardCleared(", "function standardStage("),

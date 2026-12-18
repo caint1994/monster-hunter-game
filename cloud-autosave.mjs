@@ -1,5 +1,5 @@
-import {snapshot, sameSnapshot} from "./cloud-save.mjs?v=20261216-network-refresh";
-import {readCloudBase, replaceAccountSave, saveCloudBase} from "./account-storage.mjs?v=20261216-final-performance";
+import {snapshot, sameSnapshot} from "./cloud-save.mjs?v=20261218-random-scans";
+import {readCloudBase, replaceAccountSave, saveCloudBase} from "./account-storage.mjs?v=20261218-random-scans";
 
 // Do not let an older snapshot erase known encounter obligations or receipts.
 function encounterHistory(payload) {

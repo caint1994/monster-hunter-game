@@ -33,6 +33,16 @@ async function fixture({count=3,highLevel=false,width=390,regions=0,medals=[],ch
   const context=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true,reducedMotion,timezoneId});
   await context.route("**/*",route=>route.request().url().startsWith(origin+"/")?route.continue():route.abort());
   await context.addInitScript(({count,highLevel,regions,medals,championship,beginner,lifetimeWins})=>{
+    // Pin scanner-only randomness for reproducible UI scenarios; other crypto calls remain real.
+    const realGetRandomValues=crypto.getRandomValues.bind(crypto);
+    let scanRewardIndex=0;
+    crypto.getRandomValues=values=>{
+      if(values instanceof Uint32Array&&values.length===1){
+        const sequence=window.__qolRewardSeeds||[37,43,47];
+        values[0]=sequence[scanRewardIndex++]??(1000+scanRewardIndex);return values;
+      }
+      return realGetRandomValues(values);
+    };
     window.Html5QrcodeSupportedFormats={EAN_13:0};
     window.Html5Qrcode=class{getState(){return 1;}clear(){}async stop(){}async start(camera,config,onScan){window.__qolScan=onScan;}async scanFileV2(){return window.__qolPhoto();}};
     if(sessionStorage.getItem("__qol_init"))return;
@@ -178,7 +188,7 @@ test("successful duplicate scan becomes a device-local discovery; rejection is n
   const {context,page,errors}=await fixture();
   try{
     await page.evaluate(()=>window.showSection("scannerSection"));
-    const code=await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterCollection"))[0].barcode);
+    const code=await page.evaluate(()=>{window.__qolRewardSeeds=[62,176,257];return JSON.parse(localStorage.getItem("monsterCollection"))[0].barcode;});
     async function scan(){
       await page.locator("#startButton").click();
       await page.waitForFunction(()=>typeof window.__qolScan==="function"&&document.getElementById("stopButton").hidden===false);
@@ -187,7 +197,7 @@ test("successful duplicate scan becomes a device-local discovery; rejection is n
     await scan();
     await page.locator("#scannerRewardTitle").getByText("Duplicate Scanborn").waitFor();
     const history=await page.evaluate(()=>JSON.parse(localStorage.getItem("scanbornRecentDiscoveriesV1")));
-    assert.equal(history.length,1);assert.equal(history[0].kind,"monster");assert.match(history[0].detail,/Duplicate · \+/);assert.ok(!JSON.stringify(history).includes(code));
+    assert.equal(history.length,1);assert.equal(history[0].kind,"monster");assert.equal(history[0].detail,"Infernodrake received +25 monster EXP!");assert.ok(!JSON.stringify(history).includes(code));
     await page.locator("#scannerRewardActions").getByRole("button",{name:"Open BornDex"}).click();
     await page.locator("#collectionSection").waitFor({state:"visible"});
     await page.evaluate(()=>window.showSection("scannerSection"));
@@ -984,9 +994,9 @@ test("repeat training retains its chosen opponent level and squad on the prepara
  }finally{await context.close();}
 });
 
-test("full normal inventory blocks a material scan before daily reservation; making space permits the same barcode once",async()=>{
+test("full inventory preserves the accepted randomized receipt; retries do not reserve twice and a later day is eligible",async()=>{
  const {context,page,errors}=await fixture({count:3});
- const barcode="9900000000141"; // deterministic rare crystal reward
+ const barcode="9900000000141"; // deterministic fixture selects a randomized crystal reward
  try{
   await page.evaluate(()=>localStorage.setItem("monsterInventory",JSON.stringify({crystal:9999})));
   await page.reload({waitUntil:"domcontentloaded"});await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
@@ -997,13 +1007,13 @@ test("full normal inventory blocks a material scan before daily reservation; mak
     await page.evaluate(async code=>{await window.__qolScan(code,{result:{format:{formatName:"EAN_13"}}});window.__qolScan=null;},barcode);
   }
   await scan();await page.locator("#scannerRewardTitle").getByText("Inventory full",{exact:true}).waitFor();
-  assert.match(await page.locator("#scannerRewardDetails").innerText(),/No energy used/);
-  assert.equal(await page.evaluate(()=>localStorage.getItem("monsterHunterDailyScans")),null);
+  assert.match(await page.locator("#scannerRewardDetails").innerText(),/already accepted/);
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterHunterDailyScans")).codes),[barcode]);
   assert.equal(await page.evaluate(()=>localStorage.getItem("monsterRewardBarcodes")),null);
   const retry=page.locator("#scannerRewardActions").getByRole("button",{name:"Retry this reward"});
   await retry.click();
   await page.locator("#scannerRewardTitle").getByText("Inventory full",{exact:true}).waitFor();
-  assert.equal(await page.evaluate(()=>localStorage.getItem("monsterHunterDailyScans")),null);
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterHunterDailyScans")).codes),[barcode]);
   // A retry is tied to the physical scan's UTC day even if the clock changes.
   await page.evaluate(()=>{
     const RealDate=Date,future=Date.now()+86400000;
@@ -1011,12 +1021,12 @@ test("full normal inventory blocks a material scan before daily reservation; mak
     window.Date=class extends RealDate{constructor(...args){super(...(args.length?args:[future]));}static now(){return future;}};
   });
   await retry.click();await page.locator("#scannerRewardTitle").getByText("Retry expired",{exact:true}).waitFor();
-  assert.equal(await page.evaluate(()=>localStorage.getItem("monsterHunterDailyScans")),null);
-  await page.evaluate(()=>{window.__restoreDate();localStorage.setItem("monsterInventory",JSON.stringify({crystal:9998}));});
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterHunterDailyScans")).codes),[barcode]);
+  await page.evaluate(()=>{window.__restoreDate();const daily=JSON.parse(localStorage.getItem("monsterHunterDailyScans"));daily.day="2000-01-01";localStorage.setItem("monsterHunterDailyScans",JSON.stringify(daily));localStorage.setItem("monsterInventory",JSON.stringify({crystal:9998}));});
   await page.reload({waitUntil:"domcontentloaded"});await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
   await scan();await page.locator("#scannerRewardTitle").getByText("Items added to Inventory",{exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterInventory")).crystal),9999);
-  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterRewardBarcodes"))),[barcode]);
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterRewardBarcodes"))),["0299770000437"]);
   await scan();await page.locator("#scannerRewardTitle").getByText("Already scanned today",{exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterInventory")).crystal),9999);
   assert.deepEqual(errors,[]);
@@ -1051,7 +1061,7 @@ test("accepted item save failure can be retried exactly once without the camera 
   await page.locator("#scannerRewardTitle").getByText("Items added to Inventory",{exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterInventory")).crystal),1);
   assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterHunterDailyScans")).codes),[barcode]);
-  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterRewardBarcodes"))),[barcode]);
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterRewardBarcodes"))),["0299770000376"]);
   assert.equal(await action.getByRole("button",{name:"Retry this reward"}).count(),0);
   await action.getByRole("button",{name:"Open Inventory"}).click();
   await page.locator("#inventorySection").waitFor({state:"visible"});
@@ -1343,6 +1353,8 @@ test("blank guest completes First Hunt, tutorial battle, barcode discovery, dail
  try{
   await context.route("**/*",route=>route.request().url().startsWith(origin+"/")?route.continue():route.abort());
   await context.addInitScript(()=>{
+   const realGetRandomValues=crypto.getRandomValues.bind(crypto);
+   crypto.getRandomValues=values=>{if(values instanceof Uint32Array&&values.length===1){values[0]=37;return values;}return realGetRandomValues(values);};
    window.Html5QrcodeSupportedFormats={EAN_13:0};
    window.Html5Qrcode=class{getState(){return 1;}clear(){}async stop(){}async start(camera,config,onScan){window.__qolScan=onScan;}};
    let seed=617;

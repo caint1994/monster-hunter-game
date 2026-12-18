@@ -33,7 +33,7 @@ function validBarcode(n){
   const total=[...digits].reduce((sum,digit,i)=>sum+Number(digit)*(i%2?3:1),0);
   return digits+((10-total%10)%10);
 }
-test("scan economy stays deterministic without rerolls",()=>{
+test("accepted random reward code stays deterministic without rerolls",()=>{
   for(const n of [0,1,17,1222,98765]){
     const code=validBarcode(n);
     assert.equal(JSON.stringify(context.rewardForBarcode(code)),JSON.stringify(context.rewardForBarcode(code)));

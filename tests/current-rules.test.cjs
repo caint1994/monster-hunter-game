@@ -27,8 +27,8 @@ test("barcode formats and checksum",()=>{
  assert.equal(ctx.normalizeBarcode("96385074"),"0000096385074");
  assert.equal(ctx.normalizeBarcode("abc"),null);
 });
-test("all 10 non-cosmetic reward categories are deterministic and near intended odds",()=>{
- const expected={monster:40,equipment:15,item:15,encounter:10,material:7,fragment:5,key:1,essence:2,egg:3,secret:2},counts={};
+test("all 9 non-mythical reward categories are deterministic from a fixed reward receipt and near intended odds",()=>{
+ const expected={monster:40,equipment:15,item:15,encounter:10,material:7,fragment:7,key:1,egg:3,secret:2},counts={};
  for(let i=0;i<100000;i++){const code=barcode(i),r=ctx.rewardForBarcode(code);assert.equal(ctx.normalizeBarcode(code),code);assert.equal(JSON.stringify(r),JSON.stringify(ctx.rewardForBarcode(code)));counts[r.kind]=(counts[r.kind]||0)+1;if(r.kind==="equipment")assert.ok(r.tier>=0&&r.tier<=4);}
  assert.deepEqual(Object.keys(counts).sort(),Object.keys(expected).sort());
  for(const [kind,pct] of Object.entries(expected))assert.ok(Math.abs(counts[kind]/1000-pct)<0.8,kind+" "+counts[kind]);
@@ -36,6 +36,13 @@ test("all 10 non-cosmetic reward categories are deterministic and near intended 
 test("claimed barcode union excludes synthetic rewards and duplicates",()=>{
  const a=barcode(1),b=barcode(2),c=barcode(3);ctx.rewardLedger.add(a);ctx.expansion.claims[b]={kind:"egg"};ctx.collection.push({barcode:a},{barcode:c},{barcode:"EGG-"+b});
  assert.equal(ctx.uniqueDiscoveryCount(),3);for(const code of [a,b,c])assert.equal(ctx.barcodeClaimed(code),true);assert.equal(ctx.barcodeClaimed(barcode(4)),false);
+});
+test("repeat reward identities count as one physical barcode and duplicate receipts stay claimed",()=>{
+ const a=barcode(101),b=barcode(102),physical=barcode(100);
+ const saved={...ctx.expansion};const initial=ctx.uniqueDiscoveryCount();
+ ctx.expansion.scanOrigins={[a]:physical,[b]:physical};ctx.collection.push({barcode:a,scannerReceipts:[b]});
+ assert.equal(ctx.uniqueDiscoveryCount(),initial+1);assert.equal(ctx.barcodeClaimed(b),true);assert.equal(ctx.uniqueDiscoveryCount(b),initial+1);
+ ctx.collection.pop();delete ctx.expansion.scanOrigins;
 });
 test("standalone species and rarity XP",()=>{
  for(const level of [1,9,10,24,25,100])assert.equal(ctx.getStageName(level),"STANDALONE");
@@ -426,9 +433,9 @@ test("personalities are deterministic across evolution and cover all eight types
 test("stat crystals appear deterministically at about 0.4 percent of scans",()=>{const counts={};for(let i=0;i<100000;i++){const r=ctx.rewardForBarcode(barcode(i));for(const id of Object.keys(r.items||{}))if(id.startsWith("stat_"))counts[id]=(counts[id]||0)+1;}assert.equal(Object.keys(counts).length,6);assert.ok(Math.abs(Object.values(counts).reduce((a,b)=>a+b,0)-400)<100);});
 
 test("V132 rare discovery tiers match intended frequencies",()=>{
- const counts={essence:0,secret:0,key:0,"Rare training cache":0,"Treasure cache":0};
- for(let i=0;i<200000;i++){const code=barcode(i),r=ctx.rareDiscoveryReward(code);if(!r)continue;assert.equal(JSON.stringify(r),JSON.stringify(ctx.rareDiscoveryReward(code)));counts[({"Mythical discovery":"essence","Anomaly encounter":"secret","Ancient signal":"key"})[r.rareEvent]||r.rareEvent||r.kind]++;}
- for(const [k,n] of Object.entries({essence:40,secret:80,key:400,"Rare training cache":200,"Treasure cache":1000}))assert.ok(Math.abs(counts[k]-n)<5*Math.sqrt(n),k+" "+counts[k]);
+ const counts={secret:0,key:0,"Rare training cache":0,"Treasure cache":0};
+ for(let i=0;i<200000;i++){const code=barcode(i),r=ctx.rareDiscoveryReward(code);if(!r)continue;assert.equal(JSON.stringify(r),JSON.stringify(ctx.rareDiscoveryReward(code)));counts[({"Anomaly encounter":"secret","Ancient signal":"key"})[r.rareEvent]||r.rareEvent||r.kind]++;}
+ for(const [k,n] of Object.entries({secret:80,key:440,"Rare training cache":200,"Treasure cache":1000}))assert.ok(Math.abs(counts[k]-n)<5*Math.sqrt(n),k+" "+counts[k]);
  console.log("V132 RARE DISCOVERY COUNTS "+JSON.stringify(counts));
 });
 

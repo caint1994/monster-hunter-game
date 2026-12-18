@@ -276,6 +276,18 @@ export function cloudTransport(client, bindToken) {
           (data.replayed && data.status !== "accepted")) throw Error("Daily scan could not be checked");
       return data;
     },
+    async registerRandomScanResult(userId, barcode, requestId, locallyClaimed = false) {
+      const request=await verify(userId);
+      const {data,error}=await request.rpc("register_daily_barcode_scan_v3",{
+        p_barcode:barcode,p_request_id:requestId,p_local_claimed:locallyClaimed===true
+      });
+      if(error)throw error;
+      if(!data||!["accepted","already_scanned_today","already_claimed","insufficient_energy"].includes(data.status)||
+        !/^\d{4}-\d{2}-\d{2}$/.test(data.day)||typeof data.replayed!=="boolean"||
+        (data.status==="accepted"?!/^029977\d{7}$/.test(data.rewardCode||""):data.replayed||data.rewardCode!=null))
+        throw Error("Random scan could not be checked");
+      return data;
+    },
     async read(userId) {
       const request = await verify(userId);
       const {data, error} = await request.from("player_saves")

@@ -1,4 +1,4 @@
-import {snapshot} from "./cloud-save.mjs?v=20261216-network-refresh";
+import {snapshot} from "./cloud-save.mjs?v=20261218-random-scans";
 export async function prepareMigration(transport,storage,userId){
  const existing=await transport.read(userId);
  if(existing!==null)return {status:"existing-cloud-save"};
