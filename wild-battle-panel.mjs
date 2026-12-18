@@ -9,7 +9,7 @@ export function renderWildBattlePanel({root, client, execute, moveLabel, artwork
     const node=add("button",label,parent);node.type="button";node.disabled=busy||disabled;
     node.addEventListener("click",()=>{void execute(fn,visual);});return node;
   };
-  add("h2","Wild encounter • secure battle");
+  if(!battle?.state)add("h2","Wild encounter • secure battle");
   if(!encounter){presentation?.restore();add("p","No server encounter found.");button("Check encounter",()=>client.refresh());return;}
   const state=battle?.state;
   if(receipt){
@@ -26,7 +26,27 @@ export function renderWildBattlePanel({root, client, execute, moveLabel, artwork
     button("Refresh encounter",()=>client.refresh());
     return;
   }
-  add("p","Turn "+battle.turn_number+(busy?" • Resolving action…":""));
+  const turn=add("p","Turn "+battle.turn_number+(busy?" • Resolving action…":""));
+  turn.className="battle-assistive";turn.setAttribute("role","status");
+  const locked=uncertain||state.phase!=="player_action";
+  const finished=["won","lost"].includes(battle.status);
+  function disclosure(parent,label,className="") {
+    const details=add("details","",parent);details.className=className;details.name="secure-battle-utility";
+    const summary=add("summary",label,details);
+    const body=add("div","",details);body.className="battle-tool-body";
+    const options=add("div","",body);
+    return {details,summary,options};
+  }
+  if(!finished){
+    const utility=add("div","");utility.className="secure-battle-utility";
+    const overload=disclosure(utility,"⚡ Signal Overload","secure-overload");
+    const charge=state.overload?.charge||0;
+    add("span",state.overload?.used?"Used":charge+" / 100",overload.summary);
+    const meter=add("progress","",overload.summary);meter.max=100;meter.value=charge;meter.setAttribute("aria-label","Squad Overload");
+    const unavailable=locked||charge!==100||!!state.overload?.used;
+    button("Species Surge",()=>client.action("surge"),unavailable,overload.options,{kind:"surge"});
+    for(const key of ["heal","reboot","amplify","firewall","disrupt"])button(key[0].toUpperCase()+key.slice(1),()=>client.action("support",key),unavailable,overload.options,{kind:"support",key});
+  }
   if(!presentation?.render(root,view)){
   const cards=add("div","");cards.style.display="grid";cards.style.gridTemplateColumns="repeat(2,minmax(0,1fr))";cards.style.gap="8px";
   for(const side of ["player","enemy"]){
@@ -44,9 +64,8 @@ export function renderWildBattlePanel({root, client, execute, moveLabel, artwork
     button("Retry settlement",()=>client.settle(),uncertain);
     button("Refresh battle",()=>client.refresh());return;
   }
-  const locked=uncertain||state.phase!=="player_action";
   if(uncertain)add("p","Connection interrupted. Refresh before taking another action.");
-  const actions=add("div","");actions.style.display="grid";actions.style.gridTemplateColumns="repeat(2,minmax(0,1fr))";actions.style.gap="8px";
+  const actions=add("div","");actions.className="secure-wild-actions";
   const costs={energy:35,breaker:55,cleave:15,dash:20,breach:25,rush:40,burst:55,crash:65};
   for(const key of state.playerCombat.moves||[]){
     const cost=costs[key]||0,need=Math.max(0,cost-state.playerSignal);
@@ -55,20 +74,17 @@ export function renderWildBattlePanel({root, client, execute, moveLabel, artwork
   button("Guard • +30 Signal",()=>client.action("core","guard"),locked,actions,{kind:"core",key:"guard"});
   const roles={attacker:"Power Strike",tank:"Fortify",support:"Team Heal",disruptor:"Signal Jam"};
   if(roles[state.playerCombat.role])button(roles[state.playerCombat.role]+" • 40 Signal",()=>client.action("role"),locked||state.playerSignal<40,actions,{kind:"role"});
-  add("h3","Squad");
+  const extras=add("div","");extras.className="secure-battle-options";
+  const squadMenu=disclosure(extras,"Switch Scanborn");
   for(const [i,m] of (state.squad||state.playerSquad||[]).entries()){
     const active=i===state.activeSquadIndex;
     const hp=active?state.playerHP:m.hp;
-    button((active?"Active: ":"Switch: ")+m.species+" • "+hp+"/"+m.maxHP+" HP",()=>client.action("switch",undefined,i),locked||active||hp<=0||state.playerCondition?.kind==="rooted"&&state.playerCondition.remaining>0,root,{kind:"switch",target:i});
+    button((active?"Active: ":"Switch: ")+m.species+" • "+hp+"/"+m.maxHP+" HP",()=>client.action("switch",undefined,i),locked||active||hp<=0||state.playerCondition?.kind==="rooted"&&state.playerCondition.remaining>0,squadMenu.options,{kind:"switch",target:i});
   }
-  add("h3","Battle items");
+  const itemMenu=disclosure(extras,"Battle items");
   for(const [key,label] of [["potion","Healing Potion"],["battery","Signal Battery"],["shield","Shield Capsule"]]){
     const qty=state.battleItemStock?.[key]||0;
-    button(label+" × "+qty,()=>client.action("item",key),locked||!qty||(key==="potion"&&state.playerHP===state.playerMaxHP)||(key==="battery"&&state.playerSignal===100),root,{kind:"item",key});
+    button(label+" × "+qty,()=>client.action("item",key),locked||!qty||(key==="potion"&&state.playerHP===state.playerMaxHP)||(key==="battery"&&state.playerSignal===100),itemMenu.options,{kind:"item",key});
   }
-  add("h3","Overload • "+(state.overload?.charge||0)+" / 100");
-  const unavailable=locked||state.overload?.charge!==100||!!state.overload?.used;
-  button("Species Surge",()=>client.action("surge"),unavailable,root,{kind:"surge"});
-  for(const key of ["heal","reboot","amplify","firewall","disrupt"])button(key[0].toUpperCase()+key.slice(1),()=>client.action("support",key),unavailable,root,{kind:"support",key});
   button("Refresh battle",()=>client.refresh());
 }

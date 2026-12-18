@@ -211,7 +211,7 @@ export function createClient(url,key,options){
 `;
 
 before(async () => {
-  const allowed = new Set(['index.html','account.html','account-session.mjs','script.js','game-music.js','style.css','seeker-avatar.js','artwork-portraits.js','artwork-loading.js',
+  const allowed = new Set(['index.html','account.html','account-session.mjs','script.js','game-music.js','style.css','battle-focus.css','weather-effects.css','progression-effects.css','battle-transitions.css','world-effects.css','interface-effects.css','polish-effects.css','discovery-effects.css','seeker-avatar.js','artwork-portraits.js','artwork-loading.js',
     'creature-motion.js','creature-motion.css','creature-motion-profiles.js',
     'cloud-save.mjs','cloud-autosave.mjs','account-storage.mjs','cloud-migration.mjs','club-invite.mjs',
     'community-hunt.mjs','hunter-clubs.mjs','club-boss-hunt.mjs','invite-barcode.mjs','wild-battle-client.mjs','wild-battle-panel.mjs','wild-battle-visuals.mjs',
@@ -722,6 +722,18 @@ test('an active secure wild battle restores the server turn and applies the next
     assert.equal(await enemyArt.getAttribute('data-pose'),'left');
     assert.equal(await panel.locator('#battleControls').isVisible(),false);
     assert.equal(await panel.locator('#battleControls').evaluate(el=>el.inert),true);
+    const compact=await page.evaluate(()=>{
+      const rect=e=>e.getBoundingClientRect();
+      return {overload:rect(document.querySelector(".secure-overload")).bottom,player:rect(document.querySelector("#playerBattleMonster")).top,
+        enemy:rect(document.querySelector("#enemyBattleMonster")).top,actions:rect(document.querySelector(".secure-wild-actions")).bottom,
+        height:innerHeight,scroll:scrollY};
+    });
+    assert.ok(compact.overload<Math.min(compact.player,compact.enemy)&&compact.actions<=compact.height&&compact.scroll===0,JSON.stringify(compact));
+    await panel.locator(".secure-overload summary").click();
+    await panel.getByRole("button",{name:"Species Surge",exact:true}).waitFor({state:"visible"});
+    assert.equal(await panel.getByRole("button",{name:"Species Surge",exact:true}).isDisabled(),true);
+    await panel.locator(".secure-overload summary").click();
+
     await playerArt.scrollIntoViewIfNeeded();
     await page.waitForFunction(()=>['player','enemy'].every(side=>{
       const art=document.querySelector('#'+side+'BattleMonster .battle-artwork');

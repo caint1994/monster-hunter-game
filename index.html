@@ -11,6 +11,7 @@
   <meta property="og:image" content="https://caint1994.github.io/monster-hunter-game/assets/beta/cover.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="style.css?v=20261218-scan-reveal1">
+  <link rel="stylesheet" href="battle-focus.css?v=20261218-battle-focus1">
   <link rel="stylesheet" href="weather-effects.css?v=1">
   <style>
 #musicToggle{font-size:12px;min-height:44px;padding:8px 14px;border-radius:12px;margin:4px auto;background:#15263d;color:#e2e8f0;border:1px solid #64748b}#musicToggle[aria-pressed="true"]{border-color:#4ade80;color:#86efac}
@@ -402,7 +403,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     </label>
     <label for="accessibilityBattleLayout">Battle button layout
       <select id="accessibilityBattleLayout" style="display:block;width:100%;min-height:44px;margin:8px 0;font-size:16px">
-        <option value="compact">Compact — under your Scanborn</option>
+        <option value="compact">Compact — below both fighters</option>
         <option value="comfortable">Larger — full-width below the arena</option>
       </select>
     </label>
@@ -867,17 +868,61 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
   <div id="battleArena" style="display: none;">
     <p id="firstBattleTip" hidden>Build Signal with attacks or Guard. Charged moves show how much Signal they need.</p>
     <div id="squadRoster" style="display:none" class="squad-roster" aria-label="Your Scanborn squad"></div>
-    <div class="battle-round-header">
+    <div class="battle-assistive">
       <strong id="battleTurnText">TURN 1</strong>
       <span id="battleMatchup">Choose your next move</span>
       <p id="battleTurnStatus" role="status" aria-live="polite" style="margin:8px 0 0;font-weight:700">Your turn — choose a move</p>
-      <div id="easyBattleControls" hidden style="margin-top:10px">
-        <div style="display:flex;flex-wrap:wrap;gap:8px">
-          <button type="button" id="autoBattleToggle" aria-pressed="false" style="flex:1 1 135px;min-height:44px">Auto battle</button>
-          <button type="button" id="battleSpeedButton" style="flex:1 1 135px;min-height:44px">Fast forward: 1×</button>
-        </div>
-        <p id="easyBattleNotice" role="status" style="font-size:12px;line-height:1.4;margin:6px 0 0">Easy Standard battles only.</p>
+    </div>
+    <div id="battleUtility" class="battle-utility">
+    <details id="overloadPanel" name="battle-utility">
+      <summary><span>⚡ Signal Overload</span><span id="overloadValue" aria-live="polite">0 / 100</span>
+        <progress id="overloadBar" aria-label="Squad Overload" max="100" value="0"></progress>
+      </summary>
+      <div class="battle-tool-body">
+      <p>One use per squad per battle. Choose a boost before your move, or spend your turn on Signature Surge.</p>
+      <div>
+        <button type="button" data-overload="amplify"><strong>Amplify</strong>Next hit +50%</button>
+        <button type="button" data-overload="heal"><strong>Reconstruct</strong>Heal 40% max HP</button>
+        <button type="button" data-overload="firewall"><strong>Firewall</strong>Block the next hit</button>
+        <button type="button" data-overload="reboot"><strong>Reboot</strong>Clear conditions and negative stages</button>
+        <button type="button" data-overload="disrupt"><strong>Disrupt</strong>Suppress this rival’s passive for 3 turns</button>
+        <button type="button" data-overload="surge"><strong>Signature Surge</strong><span id="surgeName"></span></button>
       </div>
+      <p id="surgeDescription"></p>
+      <p>Land a hit +10 · Type advantage +5 · Take damage +8 · Guard a hit +12 extra · Knockout +15</p>
+          </div>
+    </details>
+    <details id="fieldMenu" name="battle-utility">
+      <summary>FIELD · Weather &amp; traps</summary>
+      <div class="battle-tool-body">
+    <p id="fieldStatus" role="status" hidden></p>
+
+      <label>Weather<select id="weatherChoice"></select></label>
+      <p id="weatherHint"></p>
+      <button type="button" data-field="weather">Call weather · 20 Signal</button>
+      <label>Entry hazard<select id="hazardChoice"></select></label>
+      <p id="hazardHint"></p>
+      <button type="button" data-field="trap">Set trap · 15 Signal</button>
+      <button type="button" data-field="clear">Clear weather &amp; your side · 10 Signal</button>
+      <p>Each action uses a turn. Weather affects both teams immediately and for four more turns. One trap per side triggers on the next switch or replacement.</p>
+          </div>
+    </details>
+    <details id="turnTactics" name="battle-utility">
+      <summary>TACTICS · Priority &amp; stats</summary>
+      <div class="battle-tool-body">
+      <div>
+        <button type="button" data-plan="jab">Quick Jab · first<br>60% damage</button>
+        <button type="button" data-plan="focus">Focus<br>Both attacks +1</button>
+        <button type="button" data-plan="brace">Brace<br>Both defences +1</button>
+        <button type="button" data-plan="haste">Accelerate<br>Speed +1</button>
+        <button type="button" data-plan="expose">Expose<br>Enemy defences −1</button>
+        <button type="button" data-plan="slow">Slow<br>Enemy speed −1</button>
+      </div>
+      <p id="moveStatsInfo" style="white-space:pre-line"></p>
+      <p id="passiveInfo"></p>
+      <p>Each tactic takes one turn. Jab earns 5 Signal. Stat moves cost 15 Signal and go before attacks. Stages range from −3 (half) to +3 (double). Switching clears stages and costs your turn. Conditions stay with the resting monster.</p>
+          </div>
+    </details>
     </div>
     <div class="battle-stage-3d">
     <canvas id="battleWeatherFX" aria-hidden="true" width="1" height="1" hidden></canvas>
@@ -891,17 +936,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
       <p id="playerHealthText">100 / 100 HP</p>
       <div class="signal-label">SIGNAL CHARGE <span id="playerSignalText">20 / 100</span></div>
       <div class="signal-track"><div id="playerSignalBar"></div></div>
-    <div id="battleControls" role="group" aria-label="Battle moves">
-      <button id="attackButton">PHYSICAL ATTACK • +20 SIGNAL</button>
-      <button type="button" id="surgeButton">SURGE SLAM</button>
-      <button id="elementalButton" disabled>ELEMENTAL MOVE • 35 SIGNAL</button>
-      <button id="breakerButton" disabled>RIFT BREAKER • 55 SIGNAL</button>
-      <button type="button" id="roleMoveButton">ROLE MOVE • 40 SIGNAL</button>
-      <button id="defendButton">GUARD • +30 SIGNAL</button>
-      <button id="battleItemsButton" disabled>🎒 USE ITEM</button>
-      <button id="squadSwitchButton" disabled>🔄 SWITCH SCANBORN</button>
-      <button id="specialButton" aria-describedby="specialHelp" hidden>SPECIAL ABILITY</button>
-    </div>
+
 
     </div>
 
@@ -919,57 +954,34 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
       <div class="signal-label">ENEMY SIGNAL <span id="enemySignalText">20 / 100</span></div>
       <div class="signal-track"><div id="enemySignalBar"></div></div>
     </div>
-
+    <div id="compactBattleControls">
+    <div id="battleControls" role="group" aria-label="Battle moves">
+      <button id="attackButton">PHYSICAL ATTACK • +20 SIGNAL</button>
+      <button type="button" id="surgeButton">SURGE SLAM</button>
+      <button id="elementalButton" disabled>ELEMENTAL MOVE • 35 SIGNAL</button>
+      <button id="breakerButton" disabled>RIFT BREAKER • 55 SIGNAL</button>
+      <button type="button" id="roleMoveButton">ROLE MOVE • 40 SIGNAL</button>
+      <button id="defendButton">GUARD • +30 SIGNAL</button>
+      <button id="battleItemsButton" disabled>🎒 USE ITEM</button>
+      <button id="squadSwitchButton" disabled>🔄 SWITCH SCANBORN</button>
+      <button id="specialButton" aria-describedby="specialHelp" hidden>SPECIAL ABILITY</button>
+    </div>
+    </div>
     </div>
 
-
-    <div id="comfortableBattleControls" hidden></div>
-    <details id="overloadPanel">
-      <summary><span>⚡ Signal Overload</span><span id="overloadValue" aria-live="polite">0 / 100</span>
-        <progress id="overloadBar" aria-label="Squad Overload" max="100" value="0"></progress>
-      </summary>
-      <p>One use per squad per battle. Choose a boost before your move, or spend your turn on Signature Surge.</p>
-      <div>
-        <button type="button" data-overload="amplify"><strong>Amplify</strong>Next hit +50%</button>
-        <button type="button" data-overload="heal"><strong>Reconstruct</strong>Heal 40% max HP</button>
-        <button type="button" data-overload="firewall"><strong>Firewall</strong>Block the next hit</button>
-        <button type="button" data-overload="reboot"><strong>Reboot</strong>Clear conditions and negative stages</button>
-        <button type="button" data-overload="disrupt"><strong>Disrupt</strong>Suppress this rival’s passive for 3 turns</button>
-        <button type="button" data-overload="surge"><strong>Signature Surge</strong><span id="surgeName"></span></button>
+    <div id="easyBattleControls" hidden style="margin-top:10px">
+        <div style="display:flex;flex-wrap:wrap;gap:8px">
+          <button type="button" id="autoBattleToggle" aria-pressed="false" style="flex:1 1 135px;min-height:44px">Auto battle</button>
+          <button type="button" id="battleSpeedButton" style="flex:1 1 135px;min-height:44px">Fast forward: 1×</button>
+        </div>
+        <p id="easyBattleNotice" role="status" style="font-size:12px;line-height:1.4;margin:6px 0 0">Easy Standard battles only.</p>
       </div>
-      <p id="surgeDescription"></p>
-      <p>Land a hit +10 · Type advantage +5 · Take damage +8 · Guard a hit +12 extra · Knockout +15</p>
-    </details>
+    <div id="comfortableBattleControls" hidden></div>
     <section id="battleConditionGuide" class="battle-condition-guide inventory-card" aria-labelledby="battleConditionHeading" hidden>
       <h4 id="battleConditionHeading">Active conditions</h4>
       <p id="playerConditionDetail" hidden></p>
       <p id="enemyConditionDetail" hidden></p>
     </section>
-    <p id="fieldStatus" role="status" hidden></p>
-    <details id="fieldMenu">
-      <summary>FIELD · Weather &amp; traps</summary>
-      <label>Weather<select id="weatherChoice"></select></label>
-      <p id="weatherHint"></p>
-      <button type="button" data-field="weather">Call weather · 20 Signal</button>
-      <label>Entry hazard<select id="hazardChoice"></select></label>
-      <p id="hazardHint"></p>
-      <button type="button" data-field="trap">Set trap · 15 Signal</button>
-      <button type="button" data-field="clear">Clear weather &amp; your side · 10 Signal</button>
-      <p>Each action uses a turn. Weather affects both teams immediately and for four more turns. One trap per side triggers on the next switch or replacement.</p>
-    </details>
-    <details id="turnTactics">
-      <summary>TACTICS · Priority &amp; stats</summary>
-      <div>
-        <button type="button" data-plan="jab">Quick Jab · first<br>60% damage</button>
-        <button type="button" data-plan="focus">Focus<br>Both attacks +1</button>
-        <button type="button" data-plan="brace">Brace<br>Both defences +1</button>
-        <button type="button" data-plan="haste">Accelerate<br>Speed +1</button>
-        <button type="button" data-plan="expose">Expose<br>Enemy defences −1</button>
-        <button type="button" data-plan="slow">Slow<br>Enemy speed −1</button>
-      </div>
-      <p id="passiveInfo"></p>
-      <p>Each tactic takes one turn. Jab earns 5 Signal. Stat moves cost 15 Signal and go before attacks. Stages range from −3 (half) to +3 (double). Switching clears stages and costs your turn. Conditions stay with the resting monster.</p>
-    </details>
     <div id="battleItemsPanel" class="battle-items-panel" hidden></div>
     <div id="squadSwitchPanel" class="battle-items-panel" hidden></div>
     <div id="battleLog" aria-live="polite">
@@ -1066,11 +1078,12 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="interface-effects.js?v=2"></script>
 <script src="polish-effects.js?v=1"></script>
 <script src="game-music.js?v=20261218-music2"></script>
-<script src="script.js?v=20261218-music1"></script>
+<script src="script.js?v=20261218-battle-focus1"></script>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
 <p>Two free Arena modes, each with its own ranking. Keep this lobby open while searching or battling.</p>
 <div style="display:grid;gap:10px">
+<div id="arenaLobbySetup">
 <label for="arenaMode">Arena mode</label>
 <select id="arenaMode" aria-describedby="arenaModeDescription"><option value="balanced">Balanced Arena</option><option value="unlimited">Unlimited Arena</option></select>
 <p id="arenaModeDescription">Standardised stats and 100 HP. Guard counters Quick Strike. Quick beats Elemental. Elemental breaks Guard. Affinity adds 4 to Elemental damage.</p>
@@ -1088,6 +1101,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <button type="button" id="arenaJoin" disabled>Join a Battle</button>
 </div></details>
 <button type="button" id="arenaLeaderboard">Balanced Leaderboard</button>
+</div>
 <section id="arenaMatch" hidden aria-label="Online battle">
 <h3 id="arenaMatchTitle">Battle</h3>
 <p id="arenaTurn"></p>
@@ -1182,6 +1196,8 @@ function renderArenaMatch(match){
  if(arenaModes[match?.mode])arenaMode=match.mode;
  renderArenaMode();
  el('arenaMatch').hidden=!match;
+ el('liveSeekerLobby').classList.toggle('arena-fighting',match?.phase==='active');
+ if(match?.phase==='active'&&previousArenaMatch?.phase!=='active')el('liveSeekerLobby').scrollTop=0;
  resolvedArenaFX(previousArenaMatch,match);
  arenaControls();
  if(!match)return;

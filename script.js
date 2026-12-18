@@ -203,7 +203,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (!testMode) {
         const [{createWildBattleClient}, {renderWildBattlePanel}, {createWildBattleVisuals}] = await Promise.all([
           import("./wild-battle-client.mjs?v=1"),
-          import("./wild-battle-panel.mjs?v=3-wild-motion"),
+          import("./wild-battle-panel.mjs?v=4-battle-focus"),
           import("./wild-battle-visuals.mjs?v=1")
         ]);
         if (accountEnded) return;
@@ -10047,6 +10047,7 @@ function renderSwitchChoices() {
   const explanation=document.createElement("p");
   explanation.textContent="Switching costs a turn. The enemy can respond before your new Scanborn attacks. Entry previews exclude the counterattack and later effects.";
   squadSwitchPanel.appendChild(explanation);
+  const close=document.createElement("button");close.type="button";close.textContent="Close switch menu";close.onclick=()=>{squadSwitchPanel.hidden=true;};squadSwitchPanel.appendChild(close);
   battle.squad.forEach((member,index)=>{
     if(index===battle.activeSquadIndex||member.hp<=0)return;
     const preview=tacticalSwitchPreview(battle,member);
@@ -10077,6 +10078,8 @@ function renderSwitchChoices() {
 
 squadSwitchButton.addEventListener("click", () => {
   if (!currentBattle || battleFinished || livingSquadMembers().length < 2) return;
+  battleItemsPanel.hidden=true;
+  for(const id of ["overloadPanel","fieldMenu","turnTactics"])document.getElementById(id).open=false;
   squadSwitchPanel.hidden = !squadSwitchPanel.hidden;
   if (!squadSwitchPanel.hidden) renderSwitchChoices();
 });
@@ -10123,6 +10126,7 @@ function updateBattleSignals() {
     const missing=Math.max(0,(move.cost||0)-ready);
     button.textContent=icon+moveTitle(player,key).toUpperCase()+"\n"+moveSignal(move)+(missing?" · Need "+missing:"")+"\n"+accuracy+"% hit · "+crit+"% crit\n"+affinity;
     const condition=move.effect?moveConditions[player.familyId]:null;
+    button.dataset.compactLabel=icon+moveTitle(player,key).toUpperCase()+"\n"+moveSignal(move)+(missing?" · Need "+missing:"")+"\n"+affinity;
     button.title=[move.energy?"Special attack":"Physical attack",affinity,move.priority===1?"High priority":move.priority===-1?"Low priority":"",
       condition?Math.round(conditionRules[condition][0]*100)+"% chance of "+condition:"",
       tacticalMoveDescription(move.tactical)].filter(Boolean).join(" · ");
@@ -10130,6 +10134,8 @@ function updateBattleSignals() {
   });
   defendButton.disabled = !active;
   specialButton.disabled = !active || currentBattle.specialUsed || player.level < 50 || combatCondition(player)?.kind==="signal jam";
+  const statsInfo=document.getElementById("moveStatsInfo");
+  if(statsInfo)statsInfo.textContent=moves.map(key=>moveTitle(player,key)+" · "+moveAccuracy(key,player)+"% hit · "+moveCrit(key,player)+"% crit").join("\n");
   const menu=document.getElementById("turnTactics");
   if(menu){
     menu.hidden=battleFinished;
@@ -10860,6 +10866,7 @@ function finishBattle(won, message) {
 // Separate the two combat actions without changing speed or damage rules.
 const battleActionDelay = 950;
 function lockBattleTurn(battle) {
+  if(typeof currentSection!=="undefined"&&currentSection==="battleSection")globalThis.window?.scrollTo?.(0,0);
   pacedBattle = battle;
   battleArena.setAttribute("aria-busy", "true");
   const status=document.getElementById("battleTurnStatus");
@@ -10873,6 +10880,7 @@ function unlockBattleTurn(battle) {
   if (currentBattle === battle) updateBattleSignals();
 }
 battleArena.addEventListener("click", event => {
+  if(event.target.closest?.("#battleControls button,#battleItemsPanel button,#squadSwitchPanel button,[data-overload],[data-field],[data-plan]"))globalThis.window?.scrollTo?.(0,0);
   if(event.target.closest?.("#autoBattleToggle,#battleSpeedButton"))return;
   if((currentBattle?.autoEnabled||currentBattle?.autoChainTimer!=null)&&event.target.closest?.("button"))stopEasyBattle(currentBattle,"Auto paused — manual control.");
   if (pacedBattle && pacedBattle === currentBattle && !battleFinished) {
@@ -11341,10 +11349,13 @@ function enemyAttack(previousAction = "") {
       msg.textContent = "No battle items available. Find more by scanning.";
       battleItemsPanel.appendChild(msg);
     }
+    const close=document.createElement("button");close.type="button";close.textContent="Close item menu";close.onclick=()=>{battleItemsPanel.hidden=true;};battleItemsPanel.appendChild(close);
   }
 
   battleItemsButton.addEventListener("click", () => {
     if (!currentBattle || battleFinished) return;
+    squadSwitchPanel.hidden=true;
+    for(const id of ["overloadPanel","fieldMenu","turnTactics"])document.getElementById(id).open=false;
     battleItemsPanel.hidden = !battleItemsPanel.hidden;
     if (!battleItemsPanel.hidden) renderBattleItems();
   });
@@ -11371,6 +11382,7 @@ function startArenaBattle(tutorial = false) {
   stopEasyBattle(currentBattle,"");
   battleSetup.style.display = "none";
   battleArena.style.display = "block";
+  globalThis.window?.scrollTo?.(0,0);
   document.getElementById("battleTypeLegend").hidden = false;
   document.getElementById("firstBattleTip").hidden = !tutorial;
   battleResult.style.display = "none";
@@ -13043,6 +13055,8 @@ function renderSecureWild({deferFinish=false}={}){
   let panel=document.getElementById("secureWildBattlePanel");
   if(!panel){panel=document.createElement("div");panel.id="secureWildBattlePanel";battleArena.after(panel);}
   const view=secureWild.view();
+  const enteringCombat=!!view.battle&&panel.dataset.combat!=="true";
+  panel.dataset.combat=String(!!view.battle);
   if(view.receipt)globalThis.window?.ScanbornMusic?.cue(view.receipt.outcome==="won"?"victory":"defeat",view.encounter?.id||view.encounter?.barcode,"home");
   else globalThis.window?.ScanbornMusic?.scene("wild");
   globalThis.window?.ScanbornWeather?.sync(null);
@@ -13062,7 +13076,7 @@ function renderSecureWild({deferFinish=false}={}){
   const execute=async (fn,visual)=>{
     secureWildError="";
     const before=secureWild.view().battle?.state;
-    if(visual)secureWildVisuals?.cancel();
+    if(visual){globalThis.window?.scrollTo?.(0,0);secureWildVisuals?.cancel();}
     const task=fn();
     renderSecureWild({deferFinish:true});
     let result;
@@ -13082,6 +13096,7 @@ function renderSecureWild({deferFinish=false}={}){
     presentation:secureWildVisuals,
     onReload:receipt=>secureWildReload(receipt)
   });
+  if(enteringCombat)globalThis.window?.scrollTo?.(0,0);
   if(!deferFinish)secureWildVisuals?.finish(view);
   if(!view.battle&&!view.receipt&&view.encounter&&pendingWildEncounter?.enemy)globalThis.window?.ScanbornWorldFX?.encounter(panel,{name:pendingWildEncounter.enemy.name,type:getBattleType(pendingWildEncounter.enemy)},view.encounter.barcode,false,()=>createArtwork(pendingWildEncounter.enemy,true));
   if(secureWildError){const message=document.createElement("p");message.setAttribute("role","alert");message.textContent=secureWildError;panel.append(message);}
