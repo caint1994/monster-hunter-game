@@ -211,7 +211,7 @@ export function createClient(url,key,options){
 `;
 
 before(async () => {
-  const allowed = new Set(['index.html','account.html','account-session.mjs','script.js','style.css','seeker-avatar.js','artwork-portraits.js','artwork-loading.js',
+  const allowed = new Set(['index.html','account.html','account-session.mjs','script.js','game-music.js','style.css','seeker-avatar.js','artwork-portraits.js','artwork-loading.js',
     'creature-motion.js','creature-motion.css','creature-motion-profiles.js',
     'cloud-save.mjs','cloud-autosave.mjs','account-storage.mjs','cloud-migration.mjs','club-invite.mjs',
     'community-hunt.mjs','hunter-clubs.mjs','club-boss-hunt.mjs','invite-barcode.mjs','wild-battle-client.mjs','wild-battle-panel.mjs','wild-battle-visuals.mjs',
@@ -219,13 +219,13 @@ before(async () => {
   server = createServer(async (request, response) => {
     const pathname = new URL(request.url, 'http://localhost').pathname;
     const file = pathname === '/' ? 'index.html' : pathname.slice(1);
-    if (!allowed.has(file) && !/^artwork\/[a-zA-Z0-9_./-]+\.(?:png|webp|avif|svg)$/.test(file) && !/^assets\/seeker\/(?:pieces1|pieces2|faces|wigs|access|gloves)\.webp$/.test(file)) {
+    if (!allowed.has(file) && !/^artwork\/[a-zA-Z0-9_./-]+\.(?:png|webp|avif|svg)$/.test(file) && !/^assets\/seeker\/(?:pieces1|pieces2|faces|wigs|access|gloves)\.webp$/.test(file) && !/^assets\/music\/V2-[a-zA-Z0-9-]+\.mp3$/.test(file)) {
       response.writeHead(404);response.end();return;
     }
     try {
       const bytes = await readFile(new URL(file, root));
       const extension = file.split('.').at(-1);
-      response.writeHead(200, {'Content-Type':({html:'text/html',js:'text/javascript',mjs:'text/javascript',css:'text/css',png:'image/png',webp:'image/webp',avif:'image/avif',svg:'image/svg+xml'})[extension]});
+      response.writeHead(200, {'Content-Type':({html:'text/html',js:'text/javascript',mjs:'text/javascript',css:'text/css',png:'image/png',webp:'image/webp',avif:'image/avif',svg:'image/svg+xml',mp3:'audio/mpeg'})[extension]});
       response.end(bytes);
     } catch { response.writeHead(404);response.end(); }
   });
@@ -1607,10 +1607,13 @@ test('secure random encounter settles once and automatically restores progress a
   const page=await newPage();page.setDefaultTimeout(15000);
   await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(page);
   await page.waitForFunction(()=>document.getElementById('accountSyncStatus')?.textContent==='Cloud saved');
-  await page.evaluate(()=>window.showSection('scannerSection'));await page.locator('#startButton').click();
+  await page.evaluate(()=>window.showSection('settingsSection'));await page.locator('#musicToggle').click();
+  await page.waitForFunction(()=>window.ScanbornMusic.status().playing==='home');
+  await page.evaluate(()=>window.showSection('scannerSection'));await page.waitForFunction(()=>window.ScanbornMusic.status().playing==='scanner');await page.locator('#startButton').click();
   await page.waitForFunction(()=>typeof window.__fixtureScan==='function');
   await page.evaluate(async barcode=>{await window.__fixtureScan(barcode,{result:{format:{formatName:'EAN_13'}}});},physicalBarcode);
   const reveal=page.locator('#scannerRevealDialog');await reveal.waitFor({state:'visible'});
+  await page.waitForFunction(()=>window.ScanbornMusic.status().playing==='wild');
   const before=JSON.parse((await saved(page,[prefix+'monsterDiscoveryExpansion']))[prefix+'monsterDiscoveryExpansion']||'{}');
   assert.equal(before.scanOrigins?.[encounter.barcode],undefined,'pending secure encounter must not diverge from the cloud baseline');
   await reveal.getByRole('button',{name:'Next',exact:true}).click();
@@ -1628,7 +1631,9 @@ test('secure random encounter settles once and automatically restores progress a
   assert.equal(expansion.scanOrigins[encounter.barcode],physicalBarcode);
   assert.deepEqual(expansion.resolvedWildEncounters,[encounter.barcode]);
   assert.equal((await calls(reopened)).filter(c=>c.name==='invoke'&&c.operation==='settle').length,1);
+  assert.equal(await reopened.evaluate(()=>window.ScanbornMusic.status().enabled),true);
   await reopened.evaluate(()=>window.showSection('scannerSection'));await reopened.locator('#startButton').click();
+  await reopened.waitForFunction(()=>window.ScanbornMusic.status().playing==='scanner');
   await reopened.waitForFunction(()=>typeof window.__fixtureScan==='function');
   await reopened.evaluate(async barcode=>{await window.__fixtureScan(barcode,{result:{format:{formatName:'EAN_13'}}});},physicalBarcode);
   await reopened.locator('#scannerRewardTitle').getByText('Already scanned today',{exact:true}).waitFor();

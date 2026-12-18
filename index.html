@@ -386,6 +386,10 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
   <section class="inventory-card" aria-labelledby="playSettingsHeading">
     <h3 id="playSettingsHeading">Sound &amp; vibration</h3>
     <button id="soundToggle" type="button" aria-pressed="false">🔇 SOUND OFF</button>
+    <button id="musicToggle" type="button" aria-pressed="false">♫ MUSIC OFF</button>
+    <label for="musicVolume" style="display:block;margin-top:8px">Music volume <span id="musicVolumeValue">35%</span></label>
+    <input id="musicVolume" type="range" min="0" max="100" value="35" step="5" style="width:100%;min-height:44px" aria-label="Music volume">
+    <p id="musicStatus" role="status" style="font-size:.9em"></p>
     <button id="vibrationToggle" type="button" aria-pressed="false" hidden>VIBRATION OFF</button>
   </section>
   <section class="inventory-card" aria-labelledby="accessibilityHeading">
@@ -1060,7 +1064,8 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="world-effects.js?v=2"></script>
 <script src="interface-effects.js?v=2"></script>
 <script src="polish-effects.js?v=1"></script>
-<script src="script.js?v=20261218-wild-save-origin1"></script>
+<script src="game-music.js?v=20261218-music1"></script>
+<script src="script.js?v=20261218-music1"></script>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
 <p>Two free Arena modes, each with its own ranking. Keep this lobby open while searching or battling.</p>
@@ -1162,9 +1167,17 @@ function resolvedArenaFX(before,match){
 function arenaSpeciesName(name){
  return name==='Luminox'||name==='Glimoth'?'Luminala':name;
 }
+function syncArenaMusic(match){
+ if(!el('liveSeekerLobby').open)return;
+ const music=window.ScanbornMusic;
+ if(match?.phase==='active')music?.scene('arena');
+ else if(match?.phase==='done'&&['Victory','Defeat'].includes(match.result))music?.cue(match.result.toLowerCase(),'live-'+match.id,'home');
+ else music?.scene('home');
+}
 function renderArenaMatch(match){
  const previousArenaMatch=currentArenaMatch;
  currentArenaMatch=match||null;
+ syncArenaMusic(match);
  if(arenaModes[match?.mode])arenaMode=match.mode;
  renderArenaMode();
  el('arenaMatch').hidden=!match;
@@ -1270,7 +1283,7 @@ async function run(action,move,resume=false){
   if(requestedAction==='leaderboard')el('arenaLeaderboardPanel').hidden=false;
   renderArenaResponse(result.data);
   const match=currentArenaMatch;
-  if(resume&&['waiting','active','done','closed'].includes(match?.phase)&&!el('liveSeekerLobby').open)el('liveSeekerLobby').showModal();
+  if(resume&&['waiting','active','done','closed'].includes(match?.phase)&&!el('liveSeekerLobby').open){el('liveSeekerLobby').showModal();syncArenaMusic(match);}
   status.textContent=match?.code?'Invitation code: '+match.code+' · '+arenaModes[arenaMode].name:
    match?.phase==='waiting'?'Searching for a '+arenaModes[arenaMode].short+' opponent…':
    match?.phase==='active'?(match.locked?'Move locked. Waiting for your opponent.':'Choose your move.'):
@@ -1299,7 +1312,8 @@ el('arenaExit').addEventListener('click',()=>{
  else if(currentArenaMatch?.phase==='waiting'||confirm('Concede this battle? A ranked concession counts as a defeat.'))run('exit');
 });
 for(const b of document.querySelectorAll('[data-arena-move]'))b.addEventListener('click',()=>run('move',b.dataset.arenaMove));
-el('liveSeekerArenaButton').addEventListener('click',()=>run('read'));
+el('liveSeekerArenaButton').addEventListener('click',()=>{syncArenaMusic(currentArenaMatch);run('read');});
+el('liveSeekerLobby').addEventListener('close',()=>window.ScanbornMusic?.scene('home',true));
 // Only resume automatically for explicit account-mode visits; guest play stays local.
 if(typeof location!=='undefined'){
  const entry=new URLSearchParams(location.search);
