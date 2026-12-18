@@ -548,7 +548,7 @@ test("victory quick overview reflects saved coin and Seeker EXP rewards with exp
   await page.locator("#battleArena").waitFor({state:"visible"});
   const attack=page.locator("#attackButton"),result=page.locator("#battleResult");
   for(let i=0;i<6&&!await result.isVisible();i++){
-    await attack.click();await page.waitForTimeout(1100);
+    await attack.click();await page.waitForFunction(()=>document.getElementById("battleResult").style.display==="block"||!document.getElementById("attackButton").disabled);
   }
   await result.waitFor({state:"visible"});
   assert.match(await page.locator("#battleResultTitle").textContent(),/VICTORY/);
@@ -951,7 +951,7 @@ test("exact opponent preview and kit comparison match battle, and next battle re
   await page.locator("#battleArena").waitFor({state:"visible"});
   assert.ok((await page.locator("#enemyBattleMonster").innerText()).includes(name));
   const result=page.locator("#battleResult");
-  for(let i=0;i<6&&!await result.isVisible();i++){await page.locator("#attackButton").click();await page.waitForTimeout(1100);}
+  for(let i=0;i<6&&!await result.isVisible();i++){await page.locator("#attackButton").click();await page.waitForFunction(()=>document.getElementById("battleResult").style.display==="block"||!document.getElementById("attackButton").disabled);}
   await result.waitFor({state:"visible"});
   assert.match(await page.locator("#battleResultTitle").innerText(),/VICTORY/);
   const rewardState=await missionBalances(page),save=await saved(page);
@@ -992,7 +992,7 @@ test("repeat training retains its chosen opponent level and squad on the prepara
   await page.locator("#battleMonsterSelect .battle-select-card").filter({hasText:"Level 99"}).getByRole("button",{name:"SELECT SCANBORN",exact:true}).click();
   await page.locator("#startBattleButton").click();
   const result=page.locator("#battleResult");
-  for(let i=0;i<6&&!await result.isVisible();i++){await page.locator("#attackButton").click();await page.waitForTimeout(1100);}
+  for(let i=0;i<6&&!await result.isVisible();i++){await page.locator("#attackButton").click();await page.waitForFunction(()=>document.getElementById("battleResult").style.display==="block"||!document.getElementById("attackButton").disabled);}
   await result.waitFor({state:"visible"});
   assert.match(await page.locator("#battleResultTitle").innerText(),/VICTORY/);
   await page.locator("#battleNextStepsActions").getByRole("button",{name:"Replay with same squad"}).click();
@@ -1387,7 +1387,7 @@ test("blank guest completes First Hunt, tutorial battle, barcode discovery, dail
   await page.locator("#battleArena").waitFor({state:"visible"});await fits();
   const attack=page.locator("#attackButton"),result=page.locator("#battleResult");
   for(let i=0;i<24&&!await result.isVisible();i++){
-   await attack.click({timeout:10000});await page.waitForTimeout(1100);
+   await attack.click({timeout:10000});await page.waitForFunction(()=>document.getElementById("battleResult").style.display==="block"||!document.getElementById("attackButton").disabled);
   }
   await result.waitFor({state:"visible"});
   assert.match(await page.locator("#battleResultTitle").textContent(),/VICTORY/);

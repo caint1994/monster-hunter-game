@@ -1,7 +1,6 @@
 // Render exclusively from server snapshots. Never call the offline combat engine.
-export function renderWildBattlePanel({root, client, execute, moveLabel, artwork, speciesType, onReload, presentation}) {
+export function renderWildBattlePanel({root, client, view=client.view(), execute, moveLabel, artwork, speciesType, onReload, presentation}) {
   root.replaceChildren();
-  const view=client.view();
   const {encounter,battle,receipt,busy,uncertain}=view;
   const doc=root.ownerDocument;
   const add=(tag,text,parent=root)=>{const node=doc.createElement(tag);node.textContent=text;parent.append(node);return node;};

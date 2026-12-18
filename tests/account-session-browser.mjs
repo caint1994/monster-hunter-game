@@ -754,10 +754,11 @@ test('an active secure wild battle restores the server turn and applies the next
     assert.ok(facings[1]>0,'enemy rig faces towards the player');
     await page.evaluate(()=>{
       window.__wildPlayerArt=document.querySelector('#playerBattleMonster .battle-artwork');
-      window.__wildVisualCalls=[];
+      window.__wildVisualCalls=[];window.__wildVisualTimes=[];
       const original=window.scanbornMoves.play;
       window.scanbornMoves.play=function(target,source,title,...rest){
         window.__wildVisualCalls.push([target.id,source.id,title]);
+        window.__wildVisualTimes.push(performance.now());
         return original.call(this,target,source,title,...rest);
       };
       const hit=window.scanbornReactions.hit;
@@ -767,7 +768,13 @@ test('an active secure wild battle restores the server turn and applies the next
       };
     });
     await panel.getByRole('button',{name:'Guard • +30 Signal'}).click();
+    await page.waitForFunction(()=>window.__wildVisualTimes.length===1);
+    assert.equal(await panel.getByRole('button',{name:'Guard • +30 Signal'}).isDisabled(),true);
+    assert.ok(await panel.getByText('HP 80 / 100',{exact:true}).isVisible(),"the previous snapshot stays visible while actions play");
     await panel.getByText('Turn 5',{exact:true}).waitFor();
+    const gaps=await page.evaluate(()=>({between:window.__wildVisualTimes[1]-window.__wildVisualTimes[0],after:performance.now()-window.__wildVisualTimes[1]}));
+    assert.ok(gaps.between>=1700,"the enemy action waits for the first animation");
+    assert.ok(gaps.after>=1700,"the last animation completes before controls unlock");
     assert.ok(await panel.getByText('HP 73 / 100',{exact:true}).isVisible());
     assert.ok(await panel.getByText('Signal 40 / 100',{exact:true}).isVisible());
     assert.equal(await page.evaluate(()=>window.__wildPlayerArt===document.querySelector('#playerBattleMonster .battle-artwork')),true);
