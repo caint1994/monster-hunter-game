@@ -72,7 +72,7 @@ function simulate(mode){
   const noop=()=>{},gearFor=(monster,kind)=>monster.simGear?.kind===kind?gearBonus(kind,monster.simGear.tier)/100:0,prestigeAchievements=()=>[];
   const updateBattleHealth=noop,updateBattleSignals=noop,renderArenaMonster=noop,renderSquadRoster=noop,syncActiveSquadUi=noop;
   const battleMatchup={},bossVisual=noop,enemyBattleMonster={classList:{add:noop}},squadSwitchPanel={},battleItemsPanel={};
-  const battleActionDelay=0,lockBattleTurn=noop,unlockBattleTurn=noop,pacedBattle=null;
+  const battleActionWait=()=>0,holdBattleAfterAction=noop,lockBattleTurn=noop,unlockBattleTurn=noop,pacedBattle=null;
   const battleLog={},setTimeout=fn=>fn();
   let currentBattle,battleFinished,playerIsDefending,shieldCapsuleActive,seed;
   const Math=Object.create(globalThis.Math);
