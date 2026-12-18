@@ -204,7 +204,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const [{createWildBattleClient}, {renderWildBattlePanel}, {createWildBattleVisuals}] = await Promise.all([
           import("./wild-battle-client.mjs?v=1"),
           import("./wild-battle-panel.mjs?v=20261218-battlepace1"),
-          import("./wild-battle-visuals.mjs?v=20261218-battlepace1")
+          import("./wild-battle-visuals.mjs?v=20261218-forcedswitch1")
         ]);
         if (accountEnded) return;
         secureWildPanelRenderer = renderWildBattlePanel;
@@ -10265,7 +10265,7 @@ function battleEffect(side, amount, kind = "hit", typed=false, move="", critical
   if(kind==="hit" && amount>0)globalThis.window?.scanbornReactions?.hit(container,
     side==="player"?playerHealthBar:enemyHealthBar,side,animated?340:0,critical,strong,number,resisted);
   if(kind==="hit"&&amount>0)globalThis.window?.ScanbornPolishFX?.impact(container,{type,move:title,critical,strong,delay:animated?340:0});
-  container.append(number);
+  (document.getElementById(side+"BattleFeedback")||container).append(number);
   setTimeout(()=>number.remove(),animated?1320:980);
 }
 
@@ -10351,13 +10351,9 @@ function bossVisual(title,phase=false){
   playGameSound("boss");
   const arena=enemyBattleMonster;
   if(!arena)return;
-  arena.querySelector(".boss-announcement")?.remove();
-  const banner=document.createElement("div");banner.className="boss-announcement"+(phase?" boss-phase":"");
-  banner.setAttribute("role","status");
-  banner.textContent=phase?"⚡ "+title+" • AWAKENED":"👑 "+title;
-  arena.append(banner);
+  const message=phase?"⚡ "+title+" • AWAKENED":"👑 "+title;
+  const line=document.getElementById("battleAnnouncement");if(line)line.textContent=message;
   globalThis.window?.ScanbornWorldFX?.boss(arena,arena.dataset.element);
-  setTimeout(()=>banner.remove(),1800);
 }
 // V100: optional frame-strip animations; static art remains visible until decoded.
 const creatureAnimationAssets=Object.freeze({});
@@ -10941,6 +10937,30 @@ function holdBattleAfterAction(battle) {
   lockBattleTurn(battle);
   setTimeout(()=>unlockBattleTurn(battle),battleActionWait(battle));
 }
+// Keep the real defeated rig mounted until the final hit and its defeat
+// animation have completed. Simulated/accelerated battles replace immediately.
+function queueForcedSwitch(battle,side,replace) {
+  const fx=globalThis.window?.ScanbornTransitions;
+  if((battle.easySpeed||1)>1||!fx?.defeat||document.hidden){replace();return;}
+  lockBattleTurn(battle);
+  battle.forcedSwitchPending=true;
+  const name=battle[side].name;
+  fx.defeat(side,name);
+  // 650 ms impact lead-in + up to ~2.7 s of creature-specific defeat motion.
+  setTimeout(()=>{
+    if(currentBattle!==battle||battleFinished)return;
+    try{
+      replace();
+      if(battle.advanceTurnAfterForcedSwitch){delete battle.advanceTurnAfterForcedSwitch;battle.turn++;updateBattleSignals();}
+    }finally{
+      setTimeout(()=>{
+        if(currentBattle!==battle)return;
+        battle.forcedSwitchPending=false;
+        unlockBattleTurn(battle);
+      },850);
+    }
+  },3600);
+}
 function lockBattleTurn(battle) {
   if(typeof currentSection!=="undefined"&&currentSection==="battleSection")globalThis.window?.scrollTo?.(0,0);
   pacedBattle = battle;
@@ -10950,7 +10970,7 @@ function lockBattleTurn(battle) {
   globalThis.window?.ScanbornTransitions?.turn(battle,"locked");
 }
 function unlockBattleTurn(battle) {
-  if (pacedBattle !== battle) return;
+  if (pacedBattle !== battle || battle.forcedSwitchPending) return;
   pacedBattle = null;
   battleArena.removeAttribute("aria-busy");
   if (currentBattle === battle) updateBattleSignals();
@@ -10999,7 +11019,10 @@ function endPlayerTurn(actionMessage, skipCounterattack = false) {
       if (currentBattle !== battle || battleFinished) { unlockBattleTurn(battle); return; }
       try {
         enemyAttack(actionMessage);
-        if (!battleFinished) battle.turn++;
+        if (!battleFinished) {
+          if (battle.forcedSwitchPending) battle.advanceTurnAfterForcedSwitch=true;
+          else battle.turn++;
+        }
         updateBattleSignals();
       } finally { setTimeout(() => unlockBattleTurn(battle), battleActionWait(battle)); }
     }, battleActionWait(battle));
@@ -11367,9 +11390,12 @@ function enemyAttack(previousAction = "") {
       ? currentBattle.squad.findIndex((member, index) =>
           index !== currentBattle.activeSquadIndex && member.hp > 0) : -1;
     if (replacement >= 0) {
-      activateSquadMember(replacement);
-      battleLog.textContent += " " + currentBattle.player.name +
-        " steps in to continue the battle!"+currentBattle.playerEntry;
+      const battle=currentBattle;
+      queueForcedSwitch(battle,"player",()=>{
+        activateSquadMember(replacement);
+        battleLog.textContent += " " + battle.player.name +
+          " steps in to continue the battle!"+battle.playerEntry;
+      });
     } else {
       finishBattle(false, "Your entire squad was defeated. Try changing your team or tactics!");
     }
@@ -11804,16 +11830,20 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
           storeActiveSquadState();
           recoveryNote=guardianRecovery(currentBattle);
         }
-        activateRivalMember(nextIndex);
-        const next = currentBattle.rivalSquad[nextIndex];
-        battleLog.textContent = actionMessage + " " + faintedName +
-          " was defeated! " + currentBattle.rivalName +
-          " sends out " + (next.boss ? "👑 BOSS " + next.bossTitle +
-          " — " : "") + currentBattle.enemy.name + "!" +
-          currentBattle.enemyEntry+recoveryNote;
-        currentBattle.turn++;
-        holdBattleAfterAction(currentBattle);
-        updateBattleSignals();
+        const battle=currentBattle;
+        battleLog.textContent=actionMessage+" "+faintedName+" was defeated!";
+        queueForcedSwitch(battle,"enemy",()=>{
+          activateRivalMember(nextIndex);
+          const next = battle.rivalSquad[nextIndex];
+          battleLog.textContent = actionMessage + " " + faintedName +
+            " was defeated! " + battle.rivalName +
+            " sends out " + (next.boss ? "👑 BOSS " + next.bossTitle +
+            " — " : "") + battle.enemy.name + "!" +
+            battle.enemyEntry+recoveryNote;
+          battle.turn++;
+          holdBattleAfterAction(battle);
+          updateBattleSignals();
+        });
         return;
       }
     }
@@ -11941,7 +11971,10 @@ function resolveOffensiveTurn(action,key){
   setTimeout(()=>{
     if(currentBattle!==battle||battleFinished){unlockBattleTurn(battle);return;}
     try{
-      if(battle.player!==player){battle.turn++;updateBattleSignals();return;}
+      if(battle.player!==player||battle.playerHP<=0){
+        if(battle.forcedSwitchPending)battle.advanceTurnAfterForcedSwitch=true;else battle.turn++;
+        updateBattleSignals();return;
+      }
       battle.initiativeLog=firstAction;
       try{act();}finally{delete battle.initiativeLog;}
     }finally{setTimeout(()=>unlockBattleTurn(battle),battleActionWait(battle));}
@@ -13171,7 +13204,12 @@ function renderSecureWild({deferFinish=false}={}){
           renderSecureWild({deferFinish:true});
         }
         // The server has already committed the action. Only its presentation is paced.
-        await secureWildVisuals?.play(before.battle?.state,after.battle?.state,result,visual);
+        const forced=await secureWildVisuals?.play(before.battle?.state,after.battle?.state,result,visual);
+        if(forced&&after.battle?.state){
+          presentation.view=after;
+          renderSecureWild({deferFinish:true});
+          await secureWildVisuals?.enter("player");
+        }
       }
     }catch{secureWildError="Connection interrupted. Refresh battle before retrying.";}
     finally{

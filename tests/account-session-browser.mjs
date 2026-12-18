@@ -146,6 +146,11 @@ export function createClient(url,key,options){
     if(body.encounterId!==config.wildEncounter.id||body.turn!==battle.turn_number||body.action!=='core'||!['guard','physical'].includes(body.key))return{data:{allowed:false,reason:'battle_unavailable'},error:null};
     const guard=body.key==='guard';
     const next={...battle,turn_number:battle.turn_number+1,state:{...battle.state,playerSignal:Math.min(100,battle.state.playerSignal+(guard?30:20)),playerHP:battle.state.playerHP-7,enemyHP:battle.state.enemyHP-(guard?0:8)}};
+    if(config.wildForceSwitch&&next.state.playerHP<=0){
+     const old=next.state.activeSquadIndex, index=next.state.squad.findIndex((member,i)=>i!==old&&member.hp>0);
+     if(index>=0){const squad=next.state.squad.map((member,i)=>i===old?{...member,hp:0}:member),replacement=squad[index];
+      Object.assign(next.state,{squad,activeSquadIndex:index,playerSpecies:replacement.species,playerCombat:replacement.combat,playerHP:replacement.hp,playerMaxHP:replacement.maxHP,playerSignal:0});}
+    }
     localStorage.setItem('__fixture_wild_battle',JSON.stringify(next));
     return{data:{allowed:true,status:next.status,turn:next.turn_number,state:next.state,action:{enemyFirst:false,playerAction:{allowed:true,move:body.key,damage:guard?0:8},enemyAction:{allowed:true,move:'physical',damage:7}}},error:null};
    }
@@ -215,7 +220,7 @@ before(async () => {
     'creature-motion.js','creature-motion.css','creature-motion-profiles.js',
     'cloud-save.mjs','cloud-autosave.mjs','account-storage.mjs','cloud-migration.mjs','club-invite.mjs',
     'community-hunt.mjs','hunter-clubs.mjs','club-boss-hunt.mjs','invite-barcode.mjs','wild-battle-client.mjs','wild-battle-panel.mjs','wild-battle-visuals.mjs',
-    'battle-moves.js','reactions.js','emberfang.js','tideclaw.js','battle-effects.js','polish-effects.js','discovery-effects.js']);
+    'battle-moves.js','reactions.js','battle-transitions.js','emberfang.js','tideclaw.js','battle-effects.js','polish-effects.js','discovery-effects.js']);
   server = createServer(async (request, response) => {
     const pathname = new URL(request.url, 'http://localhost').pathname;
     const file = pathname === '/' ? 'index.html' : pathname.slice(1);
@@ -698,6 +703,36 @@ test('a pending secure wild encounter resumes on reopening and blocks scanner na
   } finally {await context.close();}
 });
 
+
+test('secure wild forced replacement shows the defeated rig before the authoritative reserve enters', async () => {
+  const encounter={id:'33333333-aaaa-4333-8333-333333333333',barcode:'5901234123458',status:'pending'};
+  const first={species:'Emberfang',familyId:'fire',level:9,rarity:'Common',moves:['physical'],role:'attacker'};
+  const reserve={species:'Tideclaw',familyId:'water',level:9,rarity:'Common',moves:['physical'],role:'attacker'};
+  const battle={status:'active',turn_number:4,state:{phase:'player_action',playerSpecies:first.species,enemySpecies:reserve.species,
+    playerCombat:first,enemyCombat:reserve,playerHP:7,playerMaxHP:100,enemyHP:65,enemyMaxHP:100,playerSignal:10,enemySignal:20,
+    activeSquadIndex:0,squad:[{species:first.species,hp:7,maxHP:100,combat:first},{species:reserve.species,hp:80,maxHP:100,combat:reserve}],battleItemStock:{},overload:{charge:0,used:false}}};
+  const {context,newPage}=await fixtureContext({wildEncounter:encounter,wildBattle:battle,wildForceSwitch:true});
+  try {
+    const page=await newPage();page.setDefaultTimeout(20000);await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(page);
+    const panel=page.locator('#secureWildBattlePanel'), guard=panel.getByRole('button',{name:'Guard • +30 Signal'});
+    await panel.getByText('Turn 4',{exact:true}).waitFor();
+    await page.evaluate(()=>{window.__oldRig=document.querySelector('#playerBattleMonster .battle-artwork');window.__defeatAt=0;
+      const finish=window.scanbornReactions.finish;
+      window.scanbornReactions.finish=function(winner,loser){if(!winner&&loser===window.__oldRig)window.__defeatAt=performance.now();return finish.call(this,winner,loser);};});
+    await guard.click();
+    await panel.getByText('HP 0 / 100',{exact:true}).waitFor();
+    assert.equal(await guard.isDisabled(),true);
+    assert.ok(await page.evaluate(()=>window.__defeatAt>0&&window.__oldRig===document.querySelector('#playerBattleMonster .battle-artwork')));
+    await page.waitForTimeout(2000);
+    assert.ok(await page.evaluate(()=>window.__oldRig===document.querySelector('#playerBattleMonster .battle-artwork')));
+    assert.equal(await guard.isDisabled(),true);
+    await panel.getByText('HP 80 / 100',{exact:true}).waitFor();
+    assert.equal(await guard.isDisabled(),true);
+    await page.waitForFunction(()=>!document.querySelector('.secure-wild-actions button').disabled);
+    assert.ok(await page.evaluate(()=>performance.now()-window.__defeatAt>=4300&&window.__oldRig!==document.querySelector('#playerBattleMonster .battle-artwork')));
+    assert.ok(await panel.getByText('Turn 5',{exact:true}).isVisible());
+  }finally{await context.close();}
+});
 
 test('an active secure wild battle restores the server turn and applies the next server snapshot', async () => {
   const encounter={id:'22222222-aaaa-4222-8222-222222222222',barcode:'5901234123458',status:'pending'};

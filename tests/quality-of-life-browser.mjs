@@ -1619,9 +1619,9 @@ test("focused combat fits both fighters and every move above the fold at small i
       window.scanbornReactions.hit(target,bar,"enemy",0,true,true,number);
       window.scanbornReactions.hit(target,bar,"enemy",0,false,false,number,true);
       window.scanbornReactions.notice(target,"MISS");
-      const badges=[...target.querySelectorAll(".battle-feedback-badge")];
-      const stage=target.closest(".battle-stage-3d").getBoundingClientRect();
-      const result={critical:number.textContent,labels:badges.map(e=>e.textContent),fit:[number,...badges].every(e=>{const r=e.getBoundingClientRect();return r.top>=stage.top&&r.bottom<=stage.bottom&&r.left>=stage.left&&r.right<=stage.right;})};
+      const lane=document.getElementById("enemyBattleFeedback");const badges=[...lane.querySelectorAll(".battle-feedback-badge")];
+      const strip=document.getElementById("battleMessageStrip").getBoundingClientRect();
+      const result={critical:number.textContent,labels:badges.map(e=>e.textContent),fit:[number,...badges].every(e=>e.parentElement===lane)&&strip.top>=Math.max(...["player","enemy"].map(side=>document.getElementById(side+"BattleMonster").getBoundingClientRect().bottom))};
       number.remove();badges.forEach(e=>e.remove());return result;
     });
     assert.match(feedback.critical,/CRIT -42/);

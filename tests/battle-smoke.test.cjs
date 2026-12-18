@@ -177,7 +177,7 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
     confirm: options.confirm ?? (() => true),
     console: { error() {}, warn() {}, log() {}, debug() {} },
     setTimeout(callback, delay) {
-      if (delay === 1800 || (options.autoBattleClock && [350,175,100,475,238,1600,800,500].includes(delay))) {
+      if ([1800,3600,850].includes(delay) || (options.autoBattleClock && [350,175,100,475,238,1600,800,500].includes(delay))) {
         const timer=()=>{if(!timer.cancelled)callback();};
         timer.delay=delay;
         battleTimers.push(timer);
@@ -538,7 +538,7 @@ test("Quick Strike shows enemy hit number without changing the turn or combat re
   const app = createGame(undefined, "", () => 0.6);
   await startGame(app);
   await app.el("attackButton").click();
-  const enemy = app.el("enemyBattleMonster");
+  const enemy = app.el("enemyBattleFeedback");
   const number = enemy.children.find(child => child.className ===
     "battle-floating-number damage");
   assert.ok(number, "Enemy should show a visible damage number");
@@ -555,7 +555,7 @@ test("Enemy attacks show damage on the player without blocking subsequent turns"
   const app = createGame(undefined, "", () => 0.6);
   await startGame(app);
   await app.el("attackButton").click();
-  const player = app.el("playerBattleMonster");
+  const player = app.el("playerBattleFeedback");
   assert.ok(player.children.some(child =>
     child.className === "battle-floating-number damage"));
   await app.el("attackButton").click();
@@ -584,7 +584,7 @@ test("Guard has a distinct visible feedback state", async () => {
   const app = createGame(undefined, "", () => 0.6);
   await startGame(app);
   await app.el("defendButton").click();
-  assert.ok(app.el("playerBattleMonster").children.some(x=>x.className==="battle-floating-number guard"&&x.textContent==="GUARD"));
+  assert.ok(app.el("playerBattleFeedback").children.some(x=>x.className==="battle-floating-number guard"&&x.textContent==="GUARD"));
   assert.equal(app.el("playerSignalText").textContent, "50 / 100");
 });
 
@@ -2070,6 +2070,37 @@ test("rival defeated monster is replaced without prematurely awarding XP", async
   assert.ok(seenReplacement,"Expected a replacement enemy in trainer battle");
   assert.equal(app.el("battleResult").style.display,"none");
   assert.equal(app.el("rivalRoster").children.filter(x=>x.className.includes("squad-member-fainted")).length,1);
+  assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp,4);
+});
+
+test("forced replacement retains the defeated fighter and locks moves through defeat and entrance", async () => {
+  const fighters=["fire","water","electric"].map((familyId,i)=>({...monster,familyId,level:80,rarity:"Legendary",attack:230,defence:90,barcode:"1234567890"+String(i).padStart(3,"0")}));
+  const app=createGame(JSON.stringify(fighters),"",()=>0.6,null,null,null,null,null,null,{manualBattleClock:true});
+  await beginRivalBattle(app,3);
+  const defeated=[];
+  app.browserWindow.ScanbornTransitions={defeat(side,name){defeated.push([side,name]);},turn(){},sync(){},capture(){return {};},switched(){},result(){},reset(){},begin(){}};
+  while(app.nextBattleDelay())app.advanceBattle();
+  for(let i=0;i<160&&!defeated.length;i++){
+    if(app.nextBattleDelay())app.advanceBattle();
+    else if(!app.el("elementalButton").disabled)await app.el("elementalButton").click();
+    else await app.el("attackButton").click();
+  }
+  assert.equal(defeated[0]?.[0],"enemy");
+  assert.match(app.el("enemyHealthText").textContent,/^0 \/ /);
+  assert.equal(app.el("attackButton").disabled,true);
+  assert.doesNotMatch(app.el("battleLog").textContent,/sends out/);
+  const oldArt=app.el("enemyBattleMonster").children[0];
+  while(app.nextBattleDelay()&&app.nextBattleDelay()!==3600)app.advanceBattle();
+  assert.equal(app.nextBattleDelay(),3600);
+  assert.equal(app.el("enemyBattleMonster").children[0],oldArt);
+  app.advanceBattle();
+  assert.match(app.el("battleLog").textContent,/sends out/);
+  assert.notEqual(app.el("enemyBattleMonster").children[0],oldArt);
+  assert.equal(app.el("attackButton").disabled,true);
+  while(app.nextBattleDelay()&&app.nextBattleDelay()!==850)app.advanceBattle();
+  assert.equal(app.nextBattleDelay(),850);
+  app.advanceBattle();
+  assert.equal(app.el("battleArena")["aria-busy"],undefined);
   assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp,4);
 });
 

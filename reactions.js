@@ -45,8 +45,8 @@
     tag.className='battle-feedback-badge';
     tag.setAttribute('aria-hidden','true');
     tag.style.color=color;
-    tag.style.top=(2+Math.min(1,container.querySelectorAll('.battle-feedback-badge').length)*19)+'px';
-    container.append(tag);
+    const lane=document.getElementById(container.id==='playerBattleMonster'?'playerBattleFeedback':'enemyBattleFeedback');
+    (lane||container).append(tag);
     animate(tag,[{opacity:0,translate:'0 7px'},{opacity:1,translate:'0 0',offset:.12},{opacity:1,offset:.8},{opacity:0,translate:'0 -8px'}],840,delay,'both');
     setTimeout(()=>tag.remove(),delay+900);
   }
@@ -69,6 +69,7 @@
     const art = container.querySelector('.creature-artwork');
     if (!art) return;
     impacts.set(bar,performance.now()+delay);
+    const lane=document.getElementById(side+'BattleFeedback');if(lane&&number)lane.append(number);
     if(critical) {
       number.classList.add('critical');
       number.textContent='CRIT '+number.textContent;
@@ -96,12 +97,12 @@
   }
 
   function finish(winner,loser){
-    if(!winner || !loser || reduced())return;
+    if((!winner&&!loser) || reduced())return;
     // The winner can be re-rendered to show its new level after a knockout.
     const delay=650;
     animate(winner,[{translate:'0 0'},{translate:'0 -12px',offset:.34},{translate:'0 1px',offset:.68},{translate:'0 0'}],680,delay);
     animate(winner,[{filter:'brightness(1)'},{filter:'brightness(1.25) drop-shadow(0 0 4px #ffd45e)'},{filter:'brightness(1)'}],950,delay);
-    rays(winner,'#ffd43b',delay,true);
+    if(winner)rays(winner,'#ffd43b',delay,true);
     animate(loser,[
       {translate:'0 0',filter:'saturate(1)'},
       {translate:'0 4px',filter:'grayscale(.89) brightness(.63)'}

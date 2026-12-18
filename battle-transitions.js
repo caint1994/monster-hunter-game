@@ -3,8 +3,8 @@
   "use strict";
   const w=window,d=document;
   const get=id=>d.getElementById(id);
-  const reduced=()=>d.hidden||!!w.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  let active=null, signals={}, turnKey="", resultBattle=null;
+  const reduced=()=>d.hidden||d.documentElement.classList.contains("scanborn-reduced-motion")||!!w.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  let active=null, signals={}, turnKey="", resultBattle=null, lastLog="";
   const effects=new Map(), transient=new Set(), gaitCache=new Map(), gaitHidden=new Set();
   const gaitFiles={Reefrazor:["reef-walk"],Thundoraptor:["thunder-run","thunder-flight"]};
   function warm(b){for(const m of [b.player,b.enemy,...(b.squad||[]).map(x=>x.monster),...(b.rivalSquad||[]).map(x=>x.monster)])for(const key of gaitFiles[m?.name]||[]){if(gaitCache.has(key))continue;const im=new Image();im.decoding="async";im.src="assets/battle-transitions/"+key+".webp";gaitCache.set(key,im);}}
@@ -18,20 +18,27 @@
   }
   function remove(node){transient.delete(node);node?.remove();}
   function clear(){for(const a of effects.values())a.cancel();effects.clear();for(const node of transient)node.remove();transient.clear();for(const art of gaitHidden)art.classList.remove("scanborn-gait-hidden");gaitHidden.clear();}
-  function reset(){clear();active=null;signals={};turnKey="";resultBattle=null;const label=get("battleTurnStatus");if(label)delete label.dataset.transitionTurn;}
+  function reset(){clear();message("Ready to battle");active=null;signals={};turnKey="";resultBattle=null;lastLog="";const label=get("battleTurnStatus");if(label)delete label.dataset.transitionTurn;}
   function sideHost(side){return get(side+"BattleMonster");}
   function stage(){return get("battleArena")?.querySelector(".battle-stage-3d");}
   function hue(side){return color[sideHost(side)?.dataset.element]||"#82caff";}
-  function banner(title,detail,accent,portrait,squad){
-    const root=stage();if(!root||reduced())return;
-    // Single visual announcement; it never covers interactive controls.
-    for(const n of [...transient])if(n.classList.contains("scanborn-transition-banner"))remove(n);
-    const node=d.createElement("div");node.className="scanborn-transition-banner";node.setAttribute("aria-hidden","true");node.style.setProperty("--transition-accent",accent);
-    if(portrait){const img=d.createElement("img");img.src=portrait;img.alt="";img.decoding="async";img.addEventListener("error",()=>img.remove(),{once:true});node.append(img);}
-    const copy=d.createElement("div"), heading=d.createElement("strong"), sub=d.createElement("span");
-    heading.textContent=title;sub.textContent=detail||"";copy.append(heading,sub);node.append(copy);
-    if(squad?.length){const roster=d.createElement("small");roster.textContent=squad.map(m=>m.monster?.name||"").filter(Boolean).join(" · ");copy.append(roster);}
-    root.append(node);transient.add(node);w.setTimeout(()=>remove(node),portrait?1600:1050);
+  function message(text){
+    const line=get("battleAnnouncement");
+    if(line){line.textContent=String(text||"");line.title=line.textContent;}
+  }
+  function banner(title,detail){
+    message([title,detail].filter(Boolean).join(" · "));
+  }
+  function defeat(side,name){
+    message(name+" was defeated!");
+    const host=sideHost(side),art=host?.querySelector(".creature-artwork");
+    if(!art||reduced())return;
+    // Rig scripts hook finish and recognise a null winner as a loser-only result.
+    w.scanbornReactions?.finish(null,art);
+  }
+  function enter(side,name){
+    message("Replacement · "+name);
+    slide(side,650);
   }
   function slide(side,duration=650){
     const host=sideHost(side);const sign=side==="player"?-1:1;
@@ -48,6 +55,7 @@
   }
   function capture(b,side,forced){
     if(b!==active||!allowed(b))return null;
+    if(forced)return {forced,side}; // The real rig has already finished its defeat.
     const host=sideHost(side), art=host?.querySelector(".creature-artwork"), image=art?.querySelector("img");
     if(!host||!art||!image)return {forced,side};
     const root=stage(), rect=art.getBoundingClientRect(), bounds=root?.getBoundingClientRect();
@@ -114,7 +122,9 @@
     animate(portrait,[{opacity:.3,transform:"translateX(-8px)"},{opacity:1,transform:"translateX(0)"}],350,portrait);
     animate(line,[{opacity:.7,clipPath:"inset(0 100% 0 0)"},{opacity:1,clipPath:"inset(0 0 0 0)"}],Math.min(900,Math.max(300,(line.textContent||"").length*9)),line);
   }
+  const log=get("battleLog");
+  if(log&&typeof MutationObserver==="function")new MutationObserver(()=>{if(active){const full=log.textContent.trim(), prior=lastLog.replace(/ — .* acts next\.$/,"");lastLog=full;const latest=prior&&full.startsWith(prior)&&full.length>prior.length?full.slice(prior.length).trim():full;const defeated=latest.match(/([\w-]+ was defeated!)/);const replacement=latest.match(/(?:sends out |steps in to continue)[^!]*!/);message(replacement&&latest.includes(" was defeated!")?latest.slice(latest.lastIndexOf(" was defeated!")+15).trim():replacement?latest:defeated?defeated[1]:latest);const line=get("battleAnnouncement");if(line)line.title=full;}}).observe(log,{childList:true,subtree:true,characterData:true});
   d.addEventListener("visibilitychange",()=>{if(d.hidden)clear()});
   w.matchMedia?.("(prefers-reduced-motion: reduce)").addEventListener?.("change",e=>{if(e.matches)clear();});
-  w.ScanbornTransitions=Object.freeze({begin,capture,switched,sync,turn,result,dialogue,reset});
+  w.ScanbornTransitions=Object.freeze({begin,capture,switched,sync,turn,result,dialogue,reset,message,defeat,enter});
 })();

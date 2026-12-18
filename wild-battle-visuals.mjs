@@ -54,9 +54,12 @@ export function wildVisualEvents(before,after,result,requested) {
     const damage=Math.max(0,safeNumber(before.playerHP)-safeNumber(after.playerHP));
     if(damage)push("enemy",{damage},"attack");
   }
-  // A forced replacement can be included in the server's completed snapshot.
-  // Do not animate the replacement as if it were the monster just knocked out.
-  if(combatKey(before,"player")!==combatKey(after,"player")&&requested.kind!=="switch")return [];
+  // A forced replacement is held for presentation on the pre-action snapshot.
+  // Do not invent a post-knockout action for the defeated combatant.
+  if(combatKey(before,"player")!==combatKey(after,"player")&&requested.kind!=="switch"){
+    const lastEnemy=events.findIndex(event=>event.side==="enemy");
+    if(lastEnemy>=0)events.splice(lastEnemy+1);
+  }
   return events;
 }
 
@@ -89,7 +92,7 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,artw
   function render(root,view){
     const state=view.battle?.state;
     if(!state||!state.playerCombat||!state.enemyCombat){restore();return false;}
-    if(encounterId!==view.encounter?.id){clear();encounterId=view.encounter?.id;finished=null;for(const side of sides)delete current[side];}
+    if(encounterId!==view.encounter?.id){clear();encounterId=view.encounter?.id;finished=null;cosmetic(()=>win.ScanbornTransitions?.message("Wild encounter"));for(const side of sides)delete current[side];}
     const historicalOutcome=view.receipt?.outcome||view.battle.status;
     const historicalResult=!attached&&["won","lost"].includes(historicalOutcome);
     // Opening a completed encounter for settlement should not replay effects or
@@ -154,6 +157,7 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,artw
     const actor=current[side]?.monster;
     if(!actor||!target)return;
     const move=event.signature?signatureLabel?.(actor)||"Signature Surge":namedMoves[event.key]||(coreMoves.has(event.key)?moveLabel(actor,event.key):event.key==="attack"?"Attack":event.key.replaceAll("_"," "));
+    cosmetic(()=>win.ScanbornTransitions?.message(actor.name+" · "+move));
     const active=!reduced()&&cosmetic(()=>win.scanbornMoves?.play(target,source,move,source.dataset.element));
     const delay=active?340:0;
     if(event.damage>0||event.healed>0||event.self||event.miss||event.blocked){
@@ -163,7 +167,7 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,artw
       number.textContent=event.damage>0?"-"+event.damage:event.healed>0?"+"+event.healed:event.blocked?"BLOCKED":event.miss?"MISS":move.toUpperCase();
       number.setAttribute("aria-hidden","true");
       if(active){number.style.animationDelay=delay+"ms";number.style.animationFillMode="both";}
-      target.append(number);win.setTimeout(()=>number.remove(),delay+980);
+      (doc.getElementById(targetSide+"BattleFeedback")||target).append(number);win.setTimeout(()=>number.remove(),delay+980);
       if(event.damage>0){
         cosmetic(()=>win.scanbornReactions?.hit(target,health[targetSide],targetSide,delay,event.critical,false,number));
         cosmetic(()=>win.ScanbornPolishFX?.impact(target,{type:source.dataset.element,move,critical:event.critical,strong:false,delay}));
@@ -175,14 +179,36 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,artw
   function play(before,after,result,requested){
     clear();
     const events=wildVisualEvents(before,after,result,requested);
-    if(!events.length||!attached||!stage.isConnected)return Promise.resolve();
-    // The controls stay locked until every confirmed action has had its full
-    // display window, including the last hit. No server mutation is delayed.
+    const oldIndex=before?.activeSquadIndex;
+    const oldMember=(after?.squad||after?.playerSquad||[])[oldIndex];
+    const forced=Boolean(before&&after&&requested?.kind!=="switch"&&
+      combatKey(before,"player")!==combatKey(after,"player")&&oldMember?.hp===0);
+    if((!events.length&&!forced)||!attached||!stage.isConnected)return Promise.resolve(false);
+    // Only confirmed actions are animated while the previous server snapshot
+    // is on screen. A forced replacement preserves the original defeated rig.
     return new Promise(resolve=>{
-      completeSequence=resolve;
+      completeSequence=()=>resolve(forced);
       events.forEach((event,index)=>later(()=>draw(event),index*actionWindow));
-      timers.push(win.setTimeout(clear,events.length*actionWindow));
+      const lastAt=Math.max(0,events.length-1)*actionWindow;
+      if(forced)later(()=>{
+        const art=current.player?.art, name=current.player?.monster?.name;
+        cosmetic(()=>win.ScanbornTransitions?.message(name+" was defeated!"));
+        const bar=health.player,pct=0;
+        cosmetic(()=>win.scanbornReactions?.health(bar,current.player?.key,pct));
+        bar.style.width="0%";bar.style.background="#ef4444";
+        doc.getElementById("playerHealthText").textContent="HP 0 / "+before.playerMaxHP;
+        if(!reduced())cosmetic(()=>win.scanbornReactions?.finish(null,art));
+      },lastAt);
+      timers.push(win.setTimeout(clear,forced?lastAt+3600:events.length*actionWindow));
     });
   }
-  return {render,play,finish,restore,cancel:clear};
+  function enter(side){
+    if(!attached||!stage.isConnected)return Promise.resolve();
+    cosmetic(()=>win.ScanbornTransitions?.enter(side,current[side]?.monster?.name));
+    return new Promise(resolve=>{
+      completeSequence=resolve;
+      timers.push(win.setTimeout(clear,850));
+    });
+  }
+  return {render,play,finish,restore,cancel:clear,enter};
 }
