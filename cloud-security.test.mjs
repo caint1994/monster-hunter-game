@@ -659,3 +659,49 @@ test("array order, type changes, absent keys and unknown profile fields cannot b
  const cloud=structuredClone(withProfile);cloud.data.monsterHunterEconomy="30";
  assert.equal(reconcileSaveContents(withProfile,local,cloud),null);
 });
+
+test("an interrupted older wild encounter automatically adopts confirmed server rewards without losing progress",async()=>{
+ const {raw,state,transport,open,remote}=accountFixture();await open(raw);
+ const origin="5901234123464",code="0299770000147",old="0299770000246";
+ const expansion={claims:{},equipped:{},eggs:{},skins:{},scanOrigins:{[old]:"5901234123457"},resolvedWildEncounters:[old]};
+ state.setItem("monsterDiscoveryExpansion",JSON.stringify(expansion));
+ state.setItem("monsterCollection",JSON.stringify([{barcode:"A",xp:4},{barcode:"B",xp:10}]));
+ state.setItem("monsterHunterEconomy","100");
+ await autosave({storage:state,transport,userId,online:()=>true}).flush();
+ const cloud=snapshot(state);
+ cloud.data.monsterDiscoveryExpansion=JSON.stringify({...expansion,scanOrigins:{...expansion.scanOrigins,[code]:origin},resolvedWildEncounters:[old,code],pendingWildBarcode:null});
+ cloud.data.monsterCollection=JSON.stringify([{barcode:"A",xp:16,masteryWins:1},{barcode:"B",xp:10}]);
+ cloud.data.monsterHunterEconomy="120";
+ await transport.write(userId,cloud,1);
+ state.setItem("monsterDiscoveryExpansion",JSON.stringify({...expansion,scanOrigins:{...expansion.scanOrigins,[code]:origin}}));
+ state.setItem("monsterCollection",JSON.stringify([{barcode:"A",xp:4,masteryWins:0},{barcode:"B",xp:10,masteryWins:0}]));
+ await open(raw);
+ assert.equal(state.getItem("monsterHunterEconomy"),"120");
+ assert.deepEqual(JSON.parse(state.getItem("monsterDiscoveryExpansion")),JSON.parse(cloud.data.monsterDiscoveryExpansion));
+ assert.equal(JSON.parse(state.getItem("monsterCollection"))[0].xp,16);
+ assert.equal(JSON.parse(state.getItem("cloudConflictBackup")).data.monsterHunterEconomy,"100");
+ assert.equal((await autosave({storage:state,transport,userId,online:()=>true}).prepareForScan()).status,"ready");
+ assert.equal(remote().revision,2);
+});
+
+test("wild-origin recovery does not erase competing progress or trust an unresolved or mismatched barcode",async()=>{
+ const {reconcileSaveContents}=await import("./cloud-autosave.mjs");
+ const code="0299770000147",old="0299770000246",origin="5901234123464";
+ const expansion={claims:{},equipped:{},eggs:{},skins:{},scanOrigins:{[old]:"5901234123457"},resolvedWildEncounters:[old]};
+ const base=snapshot(storage());base.data.monsterDiscoveryExpansion=JSON.stringify(expansion);base.data.monsterHunterEconomy="100";
+ const local=structuredClone(base),cloud=structuredClone(base);
+ local.data.monsterDiscoveryExpansion=JSON.stringify({...expansion,scanOrigins:{...expansion.scanOrigins,[code]:origin}});
+ cloud.data.monsterDiscoveryExpansion=JSON.stringify({...expansion,scanOrigins:{...expansion.scanOrigins,[code]:origin},resolvedWildEncounters:[old,code]});
+ cloud.data.monsterHunterEconomy="120";
+ assert.deepEqual(reconcileSaveContents(base,local,cloud),cloud);
+ const variants=[
+  {...local.data,monsterHunterEconomy:"95"},
+  {...local.data,monsterDiscoveryExpansion:JSON.stringify({...expansion,scanOrigins:{[code]:origin}})},
+  {...local.data,monsterDiscoveryExpansion:JSON.stringify({...expansion,scanOrigins:{...expansion.scanOrigins,[code]:"5901234123457"}})},
+ ];
+ for(const data of variants)assert.equal(reconcileSaveContents(base,{...local,data},cloud),null);
+ for(const remoteExpansion of [
+  {...expansion,scanOrigins:{...expansion.scanOrigins,[code]:origin}},
+  {...expansion,resolvedWildEncounters:[old,code]},
+ ])assert.equal(reconcileSaveContents(base,local,{...cloud,data:{...cloud.data,monsterDiscoveryExpansion:JSON.stringify(remoteExpansion)}}),null);
+});

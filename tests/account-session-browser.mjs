@@ -129,9 +129,10 @@ export function createClient(url,key,options){
     const monsters=JSON.parse(row.payload.data.monsterCollection);
     monsters[0].xp+=config.wildSettlement.xp;
     row.payload.data.monsterCollection=JSON.stringify(monsters);
-    const expansion=JSON.parse(row.payload.data.monsterDiscoveryExpansion||'{}');
-    expansion.resolvedWildEncounters=[config.wildEncounter.barcode];
-    delete expansion.pendingWildBarcode;
+    const expansion={claims:{},equipped:{},eggs:{},skins:{},...JSON.parse(row.payload.data.monsterDiscoveryExpansion||'{}')};
+    expansion.resolvedWildEncounters=[...new Set([...(expansion.resolvedWildEncounters||[]),config.wildEncounter.barcode])];
+    if(config.wildScan)expansion.scanOrigins={...expansion.scanOrigins,[config.wildEncounter.barcode]:config.wildPhysicalBarcode};
+    expansion.pendingWildBarcode=null;
     row.payload.data.monsterDiscoveryExpansion=JSON.stringify(expansion);
     row.revision++;
     const receipt={outcome:'won',revision:row.revision,coins:20,seekerXP:15,monsterXP:[{xp:config.wildSettlement.xp,levels:0}]};
@@ -877,7 +878,7 @@ test('an accepted camera barcode opens the mandatory server encounter and starts
     const scans=(await calls(page)).filter(c=>c.name==='rpc'&&c.rpc==='register_daily_barcode_scan_v3');
     assert.equal(scans.length,1);assert.equal(scans[0].args.p_barcode,physicalBarcode);
     const localExpansion=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),prefix+"monsterDiscoveryExpansion");
-    assert.equal(localExpansion.scanOrigins[encounter.barcode],physicalBarcode);
+    assert.equal(localExpansion?.scanOrigins?.[encounter.barcode],undefined,"server-owned wild origin must wait for authoritative settlement");
     const journal=await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.endsWith("scanbornRecentDiscoveriesV1")).map(k=>[k,localStorage.getItem(k)]));
     assert.equal(journal.length,1);assert.match(journal[0][0],/^mh-account:/);assert.equal(JSON.parse(journal[0][1])[0].kind,"encounter");assert.ok(!journal[0][1].includes(encounter.barcode));assert.ok(!journal[0][1].includes(physicalBarcode));
     await page.evaluate(()=>window.showSection('scannerSection'));
@@ -1588,5 +1589,51 @@ test("newer cloud-only progress refreshes automatically at an idle mobile screen
   assert.equal(await page.locator('#useDeviceSave').isVisible(),false);
   assert.match(await page.locator('.hunter-balance').first().innerText(),/73 HC/);
   await assertNoGuestWrites(page);
+ }finally{await context.close();}
+});
+
+test('secure random encounter settles once and automatically restores progress after closing before loading rewards', async () => {
+ const physicalBarcode='5901234123464';
+ const encounter={id:'77777777-aaaa-4777-8777-777777777777',barcode:'0299770000147',status:'pending'};
+ const battle={status:'won',turn_number:7,state:{
+  phase:'complete',playerSpecies:'Emberfang',enemySpecies:'Tideclaw',
+  playerCombat:{species:'Emberfang',familyId:'fire',level:9,rarity:'Common',moves:[],role:'attacker'},
+  enemyCombat:{species:'Tideclaw',familyId:'water',level:9,rarity:'Common'},
+  playerHP:35,playerMaxHP:100,enemyHP:0,enemyMaxHP:100,playerSignal:10,enemySignal:20,
+  activeSquadIndex:0,squad:[{species:'Emberfang',hp:35,maxHP:100}],battleItemStock:{},overload:{charge:0,used:false}
+ }};
+ const {context,newPage}=await fixtureContext({wildScan:true,wildPhysicalBarcode:physicalBarcode,wildEncounter:encounter,wildBattle:battle,wildSettlement:{xp:12,loseResponse:true}});
+ try{
+  const page=await newPage();page.setDefaultTimeout(15000);
+  await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(page);
+  await page.waitForFunction(()=>document.getElementById('accountSyncStatus')?.textContent==='Cloud saved');
+  await page.evaluate(()=>window.showSection('scannerSection'));await page.locator('#startButton').click();
+  await page.waitForFunction(()=>typeof window.__fixtureScan==='function');
+  await page.evaluate(async barcode=>{await window.__fixtureScan(barcode,{result:{format:{formatName:'EAN_13'}}});},physicalBarcode);
+  const reveal=page.locator('#scannerRevealDialog');await reveal.waitFor({state:'visible'});
+  const before=JSON.parse((await saved(page,[prefix+'monsterDiscoveryExpansion']))[prefix+'monsterDiscoveryExpansion']||'{}');
+  assert.equal(before.scanOrigins?.[encounter.barcode],undefined,'pending secure encounter must not diverge from the cloud baseline');
+  await reveal.getByRole('button',{name:'Next',exact:true}).click();
+  const panel=page.locator('#secureWildBattlePanel');
+  await panel.getByText('Battle complete. Secure reward settlement is pending.',{exact:true}).waitFor();
+  await panel.getByRole('button',{name:'Retry settlement'}).click();
+  await panel.getByText('Connection interrupted. Refresh battle before retrying.',{exact:true}).waitFor();
+  await page.close();
+  const reopened=await newPage();reopened.setDefaultTimeout(15000);
+  await reopened.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(reopened);
+  await reopened.waitForFunction(()=>document.getElementById('accountSyncStatus')?.textContent==='Cloud saved');
+  const after=await saved(reopened,[prefix+'monsterCollection',prefix+'monsterDiscoveryExpansion']);
+  assert.equal(JSON.parse(after[prefix+'monsterCollection'])[0].xp,monster.xp+12);
+  const expansion=JSON.parse(after[prefix+'monsterDiscoveryExpansion']);
+  assert.equal(expansion.scanOrigins[encounter.barcode],physicalBarcode);
+  assert.deepEqual(expansion.resolvedWildEncounters,[encounter.barcode]);
+  assert.equal((await calls(reopened)).filter(c=>c.name==='invoke'&&c.operation==='settle').length,1);
+  await reopened.evaluate(()=>window.showSection('scannerSection'));await reopened.locator('#startButton').click();
+  await reopened.waitForFunction(()=>typeof window.__fixtureScan==='function');
+  await reopened.evaluate(async barcode=>{await window.__fixtureScan(barcode,{result:{format:{formatName:'EAN_13'}}});},physicalBarcode);
+  await reopened.locator('#scannerRewardTitle').getByText('Already scanned today',{exact:true}).waitFor();
+  assert.equal(await reopened.locator('#useCloudSave').isVisible(),false);
+  assert.equal(await reopened.locator('#useDeviceSave').isVisible(),false);
+  await assertNoGuestWrites(reopened);
  }finally{await context.close();}
 });
