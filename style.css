@@ -2813,3 +2813,13 @@ html:has(.seeker-focus-dialog[open]) {overflow:hidden;overscroll-behavior:none;}
 .quest-board-actions button,#monsterQuestClaimAll,#monsterQuestRankResume{min-height:44px;white-space:normal;overflow-wrap:anywhere;margin:4px 0}
 .quest-board-actions button{flex:1 1 108px;min-width:0}
 #monsterQuestClaimAll{width:100%}
+
+/* Secure encounters reuse the original arena and the same creature rigs.
+   Hide offline controls in the shared stage; only server-backed buttons remain. */
+#secureWildBattlePanel .secure-wild-stage #battleControls,
+#secureWildBattlePanel .secure-wild-stage #rivalRoster,
+#secureWildBattlePanel .secure-wild-stage #rivalTrainerName{display:none!important}
+#secureWildBattlePanel .secure-wild-stage{background:radial-gradient(ellipse at 50% 65%,#25465c66,transparent 65%),linear-gradient(160deg,#172b40,#080e1b);border:1px solid #344b63;border-radius:14px}
+#secureWildBattlePanel .secure-wild-stage .battle-monster{min-width:0}
+#secureWildBattlePanel .secure-wild-stage .secure-wild-condition{font-size:11px;color:#c7e8ff}
+@media(max-width:600px){#secureWildBattlePanel .secure-wild-stage{gap:4px;padding:4px}#secureWildBattlePanel .secure-wild-stage .battle-monster{padding:4px;margin-block:4px}}

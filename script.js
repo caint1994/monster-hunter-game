@@ -74,7 +74,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   let selectedStorage=window.localStorage;
   let accountAutosave = null;
   let secureWild = null, secureWildRead = null, secureWildReload = null, secureWildSync = null;
-  let secureWildPanelRenderer = null, secureWildMode = "unknown", secureWildError = "";
+  let secureWildPanelRenderer = null, secureWildVisualFactory = null, secureWildVisuals = null, secureWildMode = "unknown", secureWildError = "";
   const secureWildPending = () => !!secureWild?.view().encounter;
 
   let accountHuntRequest = null;
@@ -201,12 +201,14 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (accountEnded) return;
       rememberAccount(localStorage, userId);
       if (!testMode) {
-        const [{createWildBattleClient}, {renderWildBattlePanel}] = await Promise.all([
+        const [{createWildBattleClient}, {renderWildBattlePanel}, {createWildBattleVisuals}] = await Promise.all([
           import("./wild-battle-client.mjs?v=1"),
-          import("./wild-battle-panel.mjs?v=2")
+          import("./wild-battle-panel.mjs?v=3-wild-motion"),
+          import("./wild-battle-visuals.mjs?v=1")
         ]);
         if (accountEnded) return;
         secureWildPanelRenderer = renderWildBattlePanel;
+        secureWildVisualFactory = createWildBattleVisuals;
         secureWild = createWildBattleClient({
           request: body => {
             if (accountEnded) throw Error("Account changed");
@@ -12905,30 +12907,49 @@ async function refreshSecureWild(){
     accountAutosave?.stop();
   }
 }
-function renderSecureWild(){
-  if(!secureWildPending())return;
+function renderSecureWild({deferFinish=false}={}){
+  if(!secureWildPending()){secureWildVisuals?.restore();return;}
   let panel=document.getElementById("secureWildBattlePanel");
   if(!panel){panel=document.createElement("div");panel.id="secureWildBattlePanel";battleArena.after(panel);}
   const view=secureWild.view();
-  globalThis.window?.ScanbornBattleFX?.reset();
   globalThis.window?.ScanbornWeather?.sync(null);
   battleArena.style.display="none";
   battleSetup.style.display=view.battle?"none":"block";
   panel.hidden=false;
-  const execute=async fn=>{
+  const normalize=combat=>({...combat,name:(combat.name||combat.species)==="Luminox"?"Luminala":combat.name||combat.species});
+  const moveLabel=(combat,key)=>moveTitle(normalize(combat),key);
+  secureWildVisuals ||= secureWildVisualFactory?.({
+    document,win:window,
+    artwork:(combat,side)=>createBattleArtwork(normalize(combat),side),
+    identity:combat=>createTypeIdentity(normalize(combat)),
+    moveLabel,signatureLabel:combat=>surgeFor(normalize(combat)).name,
+    types:combat=>battleElements(normalize(combat)),
+    loadMotion:name=>window.ScanbornArtwork?.loadMotion(name)
+  });
+  const execute=async (fn,visual)=>{
     secureWildError="";
+    const before=secureWild.view().battle?.state;
+    if(visual)secureWildVisuals?.cancel();
     const task=fn();
-    renderSecureWild();
-    try{const result=await task;if(result?.allowed===false)secureWildError=result.reason.replaceAll("_"," ");}
+    renderSecureWild({deferFinish:true});
+    let result;
+    try{result=await task;if(result?.allowed===false)secureWildError=result.reason.replaceAll("_"," ");}
     catch{secureWildError="Connection interrupted. Refresh battle before retrying.";}
-    finally{renderSecureWild();}
+    finally{
+      renderSecureWild({deferFinish:Boolean(visual&&result?.allowed)});
+      if(visual&&result?.allowed){
+        const after=secureWild.view();
+        secureWildVisuals?.play(before,after.battle?.state,result,visual,after);
+      }
+    }
   };
   secureWildPanelRenderer({
-    root:panel,client:secureWild,execute,
-    moveLabel:(combat,key)=>moveTitle({...combat,name:combat.species==="Luminox"?"Luminala":combat.species},key),
-    artwork:combat=>createArtwork({...combat,name:combat.species==="Luminox"?"Luminala":combat.species},true,true),
+    root:panel,client:secureWild,execute,moveLabel,
+    artwork:(combat,side)=>createBattleArtwork(normalize(combat),side),
+    presentation:secureWildVisuals,
     onReload:receipt=>secureWildReload(receipt)
   });
+  if(!deferFinish)secureWildVisuals?.finish(view);
   if(!view.battle&&!view.receipt&&view.encounter&&pendingWildEncounter?.enemy)globalThis.window?.ScanbornWorldFX?.encounter(panel,{name:pendingWildEncounter.enemy.name,type:getBattleType(pendingWildEncounter.enemy)},view.encounter.barcode,false,()=>createArtwork(pendingWildEncounter.enemy,true));
   if(secureWildError){const message=document.createElement("p");message.setAttribute("role","alert");message.textContent=secureWildError;panel.append(message);}
 }

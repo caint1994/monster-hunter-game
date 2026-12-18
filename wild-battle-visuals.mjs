@@ -1,0 +1,183 @@
+// Presentation adapter only. It reuses the canonical arena/rig nodes and
+// delegates every game-state change to the secure wild battle client.
+const sides=["player","enemy"];
+const namedMoves={guard:"Guard",power_strike:"Power Strike",fortify:"Fortify",team_heal:"Team Heal",signal_jam:"Signal Jam",heal:"Reconstruct",reboot:"Reboot",amplify:"Amplify",firewall:"Firewall",disrupt:"Disrupt",potion:"Healing Potion",battery:"Signal Battery",shield:"Shield Capsule"};
+const defensive=new Set(["guard","fortify","team_heal","heal","reboot","amplify","firewall","disrupt","potion","battery","shield"]);
+const coreMoves=new Set(["jab","physical","energy","breaker","slam","spark","wave","cleave","dash","breach","rush","burst","crash"]);
+const safeNumber=value=>Number.isFinite(Number(value))?Math.max(0,Number(value)):0;
+const other=side=>side==="player"?"enemy":"player";
+const combatKey=(state,side)=>side==="player"?String(state?.activeSquadIndex??0)+":"+state?.playerSpecies:String(state?.enemySpecies);
+const hasOwn=(object,key)=>Object.prototype.hasOwnProperty.call(object||{},key);
+
+// Preserve the actual server action order and skip actions the server skipped.
+// Older responses with no action metadata may show a generic confirmed hit,
+// but never infer an unconfirmed named enemy move or modify a snapshot.
+export function wildVisualEvents(before,after,result,requested) {
+  if(!before||!after||!result?.allowed||!requested)return [];
+  const events=[];
+  const push=(side,data,key,opts={})=>{
+    if(!data||data.allowed===false||data.skipped===true)return;
+    const move=data.move||key;
+    if(typeof move!=="string"||!move)return;
+    const damage=safeNumber(data.damage);
+    const healed=safeNumber(data.healed);
+    events.push({side,key:move,damage,healed,critical:data.critical===true,blocked:data.blocked===true,
+      self:defensive.has(move)||opts.self===true,miss:damage===0&&healed===0&&coreMoves.has(move)&&!data.blocked,
+      ...opts});
+  };
+  const a=result.action;
+  if(a&&typeof a==="object"){
+    if(requested.kind==="core"){
+      const player=()=>push("player",a.playerAction,requested.key);
+      const enemy=()=>push("enemy",a.enemyAction);
+      if(a.enemyFirst){enemy();player();}else{player();enemy();}
+    }else if(requested.kind==="role"){
+      push("player",a,a.move||({attacker:"power_strike",tank:"fortify",support:"team_heal",disruptor:"signal_jam"})[before.playerCombat?.role]);
+      push("enemy",a.enemyAction);
+    }else if(requested.kind==="item"){
+      if(a.consumed!==false)push("player",a,a.item||requested.key,{self:true});
+      push("enemy",a.enemyAction);
+    }else if(requested.kind==="switch"){
+      push("enemy",a.enemyAction);
+    }else if(requested.kind==="support"){
+      push("player",a,requested.key,{self:requested.key!=="disrupt"});
+    }else if(requested.kind==="surge"){
+      const damage=hasOwn(a,"damage")?safeNumber(a.damage):Math.max(0,safeNumber(before.enemyHP)-safeNumber(after.enemyHP));
+      push("player",{...a,damage},"signature",{signature:true});
+      push("enemy",result.surgeCounterattack);
+    }
+  }else{
+    if(requested.kind==="core"){
+      const damage=Math.max(0,safeNumber(before.enemyHP)-safeNumber(after.enemyHP));
+      push("player",{damage},requested.key);
+    }
+    const damage=Math.max(0,safeNumber(before.playerHP)-safeNumber(after.playerHP));
+    if(damage)push("enemy",{damage},"attack");
+  }
+  // A forced replacement can be included in the server's completed snapshot.
+  // Do not animate the replacement as if it were the monster just knocked out.
+  if(combatKey(before,"player")!==combatKey(after,"player")&&requested.kind!=="switch")return [];
+  return events;
+}
+
+export function createWildBattleVisuals({document:doc,win=globalThis.window,artwork,identity,moveLabel,signatureLabel,types,loadMotion}) {
+  const stage=doc.getElementById("playerBattleMonster")?.closest(".battle-stage-3d");
+  if(!stage)return null;
+  const home=stage.parentNode,anchor=stage.nextSibling;
+  const hosts=Object.fromEntries(sides.map(side=>[side,doc.getElementById(side+"BattleMonster")]));
+  const health=Object.fromEntries(sides.map(side=>[side,doc.getElementById(side+"HealthBar")]));
+  const controls=["battleControls","rivalTrainerName","rivalRoster"].map(id=>doc.getElementById(id)).filter(Boolean);
+  const original=controls.map(node=>[node,node.hidden,node.style.display,node.inert]);
+  const current={};
+  let encounterId=null,finished=null,attached=false;
+  let timers=[];
+  const cosmetic=(fn)=>{try{return fn();}catch{return undefined;}};
+  const clear=()=>{for(const timer of timers)win.clearTimeout(timer);timers=[];};
+  const later=(fn,ms)=>{if(!ms){cosmetic(fn);return;}timers.push(win.setTimeout(()=>{if(attached&&stage.isConnected&&!doc.hidden)cosmetic(fn);},ms));};
+  const reduced=()=>doc.hidden||doc.documentElement?.classList?.contains("scanborn-reduced-motion")||win.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+  function restore(){
+    clear();
+    if(!attached)return;
+    for(const [node,hidden,display,inert] of original){node.hidden=hidden;node.style.display=display;node.inert=inert;}
+    stage.classList.remove("secure-wild-stage");
+    home.insertBefore(stage,anchor?.parentNode===home?anchor:null);
+    for(const side of sides){hosts[side].replaceChildren();delete current[side];}
+    cosmetic(()=>win.ScanbornBattleFX?.reset());
+    attached=false;encounterId=finished=null;
+  }
+  function render(root,view){
+    const state=view.battle?.state;
+    if(!state||!state.playerCombat||!state.enemyCombat){restore();return false;}
+    if(encounterId!==view.encounter?.id){clear();encounterId=view.encounter?.id;finished=null;for(const side of sides)delete current[side];}
+    const historicalOutcome=view.receipt?.outcome||view.battle.status;
+    const historicalResult=!attached&&["won","lost"].includes(historicalOutcome);
+    // Opening a completed encounter for settlement should not replay effects or
+    // load two motion engines. A victory reached in this session still animates.
+    if(historicalResult)finished=historicalOutcome;
+    attached=true;stage.classList.add("secure-wild-stage");
+    stage.dataset.polishFast="false";
+    for(const node of controls){node.hidden=true;node.style.display="none";node.inert=true;}
+    root.append(stage);
+    for(const side of sides){
+      const host=hosts[side],combat=state[side+"Combat"],species=state[side+"Species"]||combat.species;
+      const monster={...combat,species,name:species==="Luminox"?"Luminala":species};
+      const key=String(encounterId)+":"+combatKey(state,side);
+      if(current[side]?.key!==key||!host.querySelector(".battle-artwork")){
+        const art=artwork(monster,side);
+        const label=doc.createElement("p");label.textContent=monster.name+" · Lv "+monster.level;
+        const condition=doc.createElement("p");condition.className="secure-wild-condition";
+        condition.hidden=true;
+        const nodes=[art,label];const type=identity?.(monster);if(type)nodes.push(type);nodes.push(condition);
+        host.dataset.element=types(monster)[0];
+        host.replaceChildren(...nodes);
+        current[side]={key,monster,art,condition};
+        if(!historicalResult){
+          cosmetic(()=>win.ScanbornPolishFX?.creature(art,monster,types(monster)));
+          if(side==="enemy")cosmetic(()=>win.ScanbornPolishFX?.arena(stage,host.dataset.element));
+          cosmetic(()=>{void Promise.resolve(loadMotion?.(monster.name)).catch(()=>{});});
+        }
+      }
+      const hp=safeNumber(state[side+"HP"]),max=Math.max(1,safeNumber(state[side+"MaxHP"]));
+      const pct=Math.min(100,hp/max*100),signal=Math.min(100,safeNumber(state[side+"Signal"]));
+      // The server's current snapshot is always the value displayed.
+      cosmetic(()=>win.scanbornReactions?.health(health[side],current[side].key,pct));
+      health[side].style.width=pct+"%";
+      health[side].style.background=pct<=25?"#ef4444":"#22c55e";
+      doc.getElementById(side+"HealthText").textContent="HP "+hp+" / "+max;
+      doc.getElementById(side+"SignalText").textContent="Signal "+signal+" / 100";
+      doc.getElementById(side+"SignalBar").style.width=signal+"%";
+      const cond=state[side+"Condition"],line=current[side].condition;
+      line.hidden=!(cond?.remaining>0);
+      line.textContent=line.hidden?"":cond.kind+" · "+cond.remaining+" action"+(cond.remaining===1?"":"s")+" remaining";
+      cosmetic(()=>win.ScanbornPolishFX?.hp(host,encounterId,current[side].key,hp,false));
+    }
+    if(!["won","lost"].includes(view.battle.status)){
+      cosmetic(()=>win.ScanbornBattleFX?.sync(encounterId,sides.map(side=>({identity:current[side].key,kind:state[side+"Condition"]?.kind,alive:state[side+"HP"]>0}))));
+      cosmetic(()=>win.ScanbornBattleFX?.fieldSync?.(encounterId,{hazards:state.hazards,amplify:state.overload?.amplify,firewall:state.overload?.firewall,disrupt:state.overload?.disrupt}));
+    }
+    cosmetic(()=>win.ScanbornPolishFX?.section());
+    return true;
+  }
+  function finish(view){
+    if(!attached||!stage.isConnected)return;
+    const outcome=view.receipt?.outcome||view.battle?.status;
+    if(!["won","lost"].includes(outcome)||finished===outcome)return;
+    finished=outcome;
+    cosmetic(()=>win.ScanbornBattleFX?.finish());
+    const winner=outcome==="won"?"player":"enemy";
+    if(!reduced())cosmetic(()=>win.scanbornReactions?.finish(current[winner]?.art,current[other(winner)]?.art));
+  }
+  function draw(event){
+    if(!attached||!stage.isConnected||reduced())return;
+    const side=event.side,targetSide=event.self?side:other(side),source=hosts[side],target=hosts[targetSide];
+    const actor=current[side]?.monster;
+    if(!actor||!target)return;
+    const move=event.signature?signatureLabel?.(actor)||"Signature Surge":namedMoves[event.key]||(coreMoves.has(event.key)?moveLabel(actor,event.key):event.key==="attack"?"Attack":event.key.replaceAll("_"," "));
+    const active=cosmetic(()=>win.scanbornMoves?.play(target,source,move,source.dataset.element));
+    const delay=active?340:0;
+    if(event.damage>0||event.healed>0||event.self||event.miss||event.blocked){
+      const number=doc.createElement("span");
+      const kind=event.damage>0?"damage":event.healed>0?"heal":"guard";
+      number.className="battle-floating-number "+kind;
+      number.textContent=event.damage>0?"-"+event.damage:event.healed>0?"+"+event.healed:event.blocked?"BLOCKED":event.miss?"MISS":move.toUpperCase();
+      number.setAttribute("aria-hidden","true");
+      if(active){number.style.animationDelay=delay+"ms";number.style.animationFillMode="both";}
+      target.append(number);win.setTimeout(()=>number.remove(),delay+850);
+      if(event.damage>0){
+        cosmetic(()=>win.scanbornReactions?.hit(target,health[targetSide],targetSide,delay,event.critical,false,number));
+        cosmetic(()=>win.ScanbornPolishFX?.impact(target,{type:source.dataset.element,move,critical:event.critical,strong:false,delay}));
+      }else if(event.miss)cosmetic(()=>win.ScanbornBattleFX?.event(targetSide,"miss"));
+    }
+    const special={heal:"reconstruct",reboot:"reboot",disrupt:"disrupt-pulse",firewall:"firewall-block"}[event.key];
+    if(special)cosmetic(()=>win.ScanbornBattleFX?.event(targetSide,special));
+  }
+  function play(before,after,result,requested,view){
+    clear();
+    const events=wildVisualEvents(before,after,result,requested);
+    if(reduced()||!events.length){finish(view);return;}
+    events.forEach((event,index)=>later(()=>draw(event),index*620));
+    // The final result animation follows the last confirmed hit.
+    later(()=>finish(view),Math.max(0,(events.length-1)*620));
+  }
+  return {render,play,finish,restore,cancel:clear};
+}

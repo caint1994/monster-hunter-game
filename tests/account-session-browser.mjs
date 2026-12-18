@@ -142,10 +142,11 @@ export function createClient(url,key,options){
    }
    if(name==='scanborn-wild-battle'&&body?.operation==='action'&&config.wildBattle){
     const battle=JSON.parse(localStorage.getItem('__fixture_wild_battle')||'null')||config.wildBattle;
-    if(body.encounterId!==config.wildEncounter.id||body.turn!==battle.turn_number||body.action!=='core'||body.key!=='guard')return{data:{allowed:false,reason:'battle_unavailable'},error:null};
-    const next={...battle,turn_number:battle.turn_number+1,state:{...battle.state,playerSignal:Math.min(100,battle.state.playerSignal+30),playerHP:battle.state.playerHP-7}};
+    if(body.encounterId!==config.wildEncounter.id||body.turn!==battle.turn_number||body.action!=='core'||!['guard','physical'].includes(body.key))return{data:{allowed:false,reason:'battle_unavailable'},error:null};
+    const guard=body.key==='guard';
+    const next={...battle,turn_number:battle.turn_number+1,state:{...battle.state,playerSignal:Math.min(100,battle.state.playerSignal+(guard?30:20)),playerHP:battle.state.playerHP-7,enemyHP:battle.state.enemyHP-(guard?0:8)}};
     localStorage.setItem('__fixture_wild_battle',JSON.stringify(next));
-    return{data:{allowed:true,status:next.status,turn:next.turn_number,state:next.state},error:null};
+    return{data:{allowed:true,status:next.status,turn:next.turn_number,state:next.state,action:{enemyFirst:false,playerAction:{allowed:true,move:body.key,damage:guard?0:8},enemyAction:{allowed:true,move:'physical',damage:7}}},error:null};
    }
    throw Error('Unexpected function invocation: '+name);
   }},
@@ -212,7 +213,8 @@ before(async () => {
   const allowed = new Set(['index.html','account.html','account-session.mjs','script.js','style.css','seeker-avatar.js','artwork-portraits.js','artwork-loading.js',
     'creature-motion.js','creature-motion.css','creature-motion-profiles.js',
     'cloud-save.mjs','cloud-autosave.mjs','account-storage.mjs','cloud-migration.mjs','club-invite.mjs',
-    'community-hunt.mjs','hunter-clubs.mjs','club-boss-hunt.mjs','invite-barcode.mjs','wild-battle-client.mjs','wild-battle-panel.mjs']);
+    'community-hunt.mjs','hunter-clubs.mjs','club-boss-hunt.mjs','invite-barcode.mjs','wild-battle-client.mjs','wild-battle-panel.mjs','wild-battle-visuals.mjs',
+    'battle-moves.js','reactions.js','emberfang.js','tideclaw.js','battle-effects.js','polish-effects.js']);
   server = createServer(async (request, response) => {
     const pathname = new URL(request.url, 'http://localhost').pathname;
     const file = pathname === '/' ? 'index.html' : pathname.slice(1);
@@ -290,7 +292,12 @@ async function fixtureContext(options = {}) {
   }, {initial,config:{accountId,secondId,...options},remote:options.noCloud?null:{payload,revision:7,schema_version:45,updated_at:'2026-12-01T10:00:00Z'}});
   await context.route('**/*', route => {
     const url = route.request().url();
-    if (url.startsWith(origin + '/')) return route.continue();
+    if (url.startsWith(origin + '/')) {
+      // The real rig/effect scripts are required for the secure-wild visual
+      // regression only. Keep unrelated session fixtures lightweight.
+      if(!options.wildBattle&&/\/(?:battle-moves|reactions|emberfang|tideclaw|battle-effects|polish-effects)\.js(?:\?|$)/.test(url)) return route.abort();
+      return route.continue();
+    }
     if (url === 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm') {
       return route.fulfill({status:200,contentType:'text/javascript',body:sdk,headers:{'Access-Control-Allow-Origin':'*'}});
     }
@@ -695,27 +702,68 @@ test('an active secure wild battle restores the server turn and applies the next
   const encounter={id:'22222222-aaaa-4222-8222-222222222222',barcode:'5901234123458',status:'pending'};
   const battle={status:'active',turn_number:4,state:{
     phase:'player_action',playerSpecies:'Emberfang',enemySpecies:'Tideclaw',
-    playerCombat:{species:'Emberfang',familyId:'fire',level:9,rarity:'Common',moves:[],role:'attacker'},
+    playerCombat:{species:'Emberfang',familyId:'fire',level:9,rarity:'Common',moves:['physical'],role:'attacker'},
     enemyCombat:{species:'Tideclaw',familyId:'water',level:9,rarity:'Common'},
     playerHP:80,playerMaxHP:100,enemyHP:65,enemyMaxHP:100,playerSignal:10,enemySignal:20,
     activeSquadIndex:0,squad:[{species:'Emberfang',hp:80,maxHP:100}],battleItemStock:{},overload:{charge:0,used:false}
   }};
   const {context,newPage}=await fixtureContext({wildEncounter:encounter,wildBattle:battle});
   try {
-    const page=await newPage();await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(page);
+    const page=await newPage();page.setDefaultTimeout(15000);await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(page);
     const panel=page.locator('#secureWildBattlePanel');
     await panel.getByText('Turn 4',{exact:true}).waitFor();
     assert.equal(await page.locator('#battleArena').isVisible(),false);
+    const playerArt=panel.locator('#playerBattleMonster .battle-artwork');
+    const enemyArt=panel.locator('#enemyBattleMonster .battle-artwork');
+    assert.equal(await playerArt.getAttribute('data-battle-side'),'player');
+    assert.equal(await enemyArt.getAttribute('data-battle-side'),'enemy');
+    assert.equal(await playerArt.getAttribute('data-pose'),'left');
+    assert.equal(await enemyArt.getAttribute('data-pose'),'left');
+    assert.equal(await panel.locator('#battleControls').isVisible(),false);
+    assert.equal(await panel.locator('#battleControls').evaluate(el=>el.inert),true);
+    await playerArt.scrollIntoViewIfNeeded();
+    await page.waitForFunction(()=>['player','enemy'].every(side=>{
+      const art=document.querySelector('#'+side+'BattleMonster .battle-artwork');
+      return art?.querySelector('img')?.style.visibility==='hidden'&&[...art.querySelectorAll('canvas')].some(canvas=>canvas.style.visibility==='visible');
+    }),null,{timeout:20000});
+    const facings=await page.evaluate(()=>['player','enemy'].map(side=>{
+      const canvas=[...document.querySelectorAll('#'+side+'BattleMonster .battle-artwork canvas')].find(el=>el.style.visibility==='visible');
+      return new DOMMatrix(getComputedStyle(canvas).transform).a;
+    }));
+    assert.ok(facings[0]<0,'player rig faces towards the enemy');
+    assert.ok(facings[1]>0,'enemy rig faces towards the player');
+    await page.evaluate(()=>{
+      window.__wildPlayerArt=document.querySelector('#playerBattleMonster .battle-artwork');
+      window.__wildVisualCalls=[];
+      const original=window.scanbornMoves.play;
+      window.scanbornMoves.play=function(target,source,title,...rest){
+        window.__wildVisualCalls.push([target.id,source.id,title]);
+        return original.call(this,target,source,title,...rest);
+      };
+      const hit=window.scanbornReactions.hit;
+      window.scanbornReactions.hit=function(target,...rest){
+        window.__wildVisualCalls.push(['hit',target.id]);
+        return hit.call(this,target,...rest);
+      };
+    });
     await panel.getByRole('button',{name:'Guard • +30 Signal'}).click();
     await panel.getByText('Turn 5',{exact:true}).waitFor();
     assert.ok(await panel.getByText('HP 73 / 100',{exact:true}).isVisible());
     assert.ok(await panel.getByText('Signal 40 / 100',{exact:true}).isVisible());
+    assert.equal(await page.evaluate(()=>window.__wildPlayerArt===document.querySelector('#playerBattleMonster .battle-artwork')),true);
+    await page.waitForFunction(()=>window.__wildVisualCalls.some(c=>c[0]==='playerBattleMonster'&&c[1]==='enemyBattleMonster')&&window.__wildVisualCalls.some(c=>c[0]==='hit'&&c[1]==='playerBattleMonster'));
+    assert.ok(await page.evaluate(()=>window.__wildVisualCalls.some(c=>c[0]==='playerBattleMonster'&&c[1]==='playerBattleMonster'&&c[2]==='Guard')));
     const actions=(await calls(page)).filter(c=>c.name==='invoke'&&c.operation==='action');
     assert.equal(actions.length,1);assert.equal(actions[0].turn,4);assert.equal(actions[0].encounterId,encounter.id);assert.equal(actions[0].key,'guard');
+    await page.evaluate(()=>window.__wildVisualCalls=[]);
+    await panel.getByRole('button',{name:'EMBER BITE',exact:true}).click();
+    await panel.getByText('Turn 6',{exact:true}).waitFor();
+    assert.ok(await panel.getByText('HP 57 / 100',{exact:true}).isVisible());
+    await page.waitForFunction(()=>window.__wildVisualCalls.some(c=>c[0]==='enemyBattleMonster'&&c[1]==='playerBattleMonster')&&window.__wildVisualCalls.some(c=>c[0]==='hit'&&c[1]==='enemyBattleMonster')&&window.__wildVisualCalls.some(c=>c[0]==='playerBattleMonster'&&c[1]==='enemyBattleMonster'));
     await assertNoGuestWrites(page);await page.close();
-    const reopened=await newPage();await reopened.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(reopened);
-    await reopened.locator('#secureWildBattlePanel').getByText('Turn 5',{exact:true}).waitFor();
-    assert.equal((await calls(reopened)).filter(c=>c.name==='invoke'&&c.operation==='action').length,1);
+    const reopened=await newPage();reopened.setDefaultTimeout(15000);await reopened.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(reopened);
+    await reopened.locator('#secureWildBattlePanel').getByText('Turn 6',{exact:true}).waitFor();
+    assert.equal((await calls(reopened)).filter(c=>c.name==='invoke'&&c.operation==='action').length,2);
     await assertNoGuestWrites(reopened);
   } finally {await context.close();}
 });
@@ -732,8 +780,10 @@ test('lost victory settlement response recovers the receipt and loads awarded pr
   }};
   const {context,newPage}=await fixtureContext({wildEncounter:encounter,wildBattle:battle,wildSettlement:{xp:12,loseResponse:true}});
   try {
-    const page=await newPage();await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(page);
+    const page=await newPage();page.setDefaultTimeout(15000);await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(page);
     const panel=page.locator('#secureWildBattlePanel');
+    await panel.getByText('Battle complete. Secure reward settlement is pending.',{exact:true}).waitFor();
+    assert.equal(await page.locator('script[src^="emberfang.js"],script[src^="tideclaw.js"]').count(),0,'settlement recovery does not reload old battle rigs');
     await panel.getByRole('button',{name:'Retry settlement'}).click();
     await panel.getByText('Connection interrupted. Refresh battle before retrying.',{exact:true}).waitFor();
     assert.equal(await panel.getByRole('button',{name:'Retry settlement'}).isDisabled(),true);
@@ -751,7 +801,7 @@ test('lost victory settlement response recovers the receipt and loads awarded pr
     assert.equal((await calls(page)).filter(c=>c.name==='invoke'&&c.operation==='settle').length,1);
     await assertNoGuestWrites(page);
     await page.close();
-    const reopened=await newPage();await reopened.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(reopened);
+    const reopened=await newPage();reopened.setDefaultTimeout(15000);await reopened.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(reopened);
     assert.equal(JSON.parse((await saved(reopened))[prefix+'monsterCollection'])[0].xp,monster.xp+12);
     assert.equal((await calls(reopened)).filter(c=>c.name==='invoke'&&c.operation==='settle').length,1);
     await assertNoGuestWrites(reopened);
