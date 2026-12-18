@@ -165,7 +165,7 @@ test("shared EXP is applied only on victory and rolls back the entire squad on s
   let saves=0,finished=0,canSave=false;
   const ctx=vm.createContext({currentBattle:battle,gearFor:()=>0,geneBonus:()=>0,
     applyMonsterXP:(m,amount)=>{m.xp+=amount;return amount;},saveCollection:()=>{saves++;return canSave;},finishMonsterXP:()=>finished++});
-  const start=source.indexOf("const xpResults=[];"),end=source.indexOf("renderArenaMonster(playerBattleMonster, currentBattle.player);",start);
+  const start=source.indexOf("const xpResults=[];"),end=source.indexOf("const levelLabel=playerBattleMonster.querySelector",start);
   assert.ok(start>=0&&end>start);
   const commit=()=>vm.runInContext("{"+source.slice(start,end)+"}",ctx);
   const before=JSON.stringify([a,b,c]);commit();assert.equal(JSON.stringify([a,b,c]),before);
