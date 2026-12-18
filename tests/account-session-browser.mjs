@@ -214,7 +214,7 @@ before(async () => {
     'creature-motion.js','creature-motion.css','creature-motion-profiles.js',
     'cloud-save.mjs','cloud-autosave.mjs','account-storage.mjs','cloud-migration.mjs','club-invite.mjs',
     'community-hunt.mjs','hunter-clubs.mjs','club-boss-hunt.mjs','invite-barcode.mjs','wild-battle-client.mjs','wild-battle-panel.mjs','wild-battle-visuals.mjs',
-    'battle-moves.js','reactions.js','emberfang.js','tideclaw.js','battle-effects.js','polish-effects.js']);
+    'battle-moves.js','reactions.js','emberfang.js','tideclaw.js','battle-effects.js','polish-effects.js','discovery-effects.js']);
   server = createServer(async (request, response) => {
     const pathname = new URL(request.url, 'http://localhost').pathname;
     const file = pathname === '/' ? 'index.html' : pathname.slice(1);
@@ -857,6 +857,19 @@ test('an accepted camera barcode opens the mandatory server encounter and starts
     await page.locator('#startButton').click();
     await page.waitForFunction(()=>typeof window.__fixtureScan==='function');
     await page.evaluate(async barcode=>{await window.__fixtureScan(barcode,{result:{format:{formatName:'EAN_13'}}});},physicalBarcode);
+    const reveal=page.locator('#scannerRevealDialog');
+    await reveal.waitFor({state:'visible'});
+    assert.ok(await reveal.locator('#monsterPanel .creature-artwork img').isVisible());
+    assert.match(await reveal.locator('#monsterPanel h2').innerText(),/challenges you!/);
+    assert.equal(await page.evaluate(()=>document.getElementById('scannerRevealDialog').matches(':modal')),true);
+    assert.equal(await page.evaluate(()=>window.__fixtureCameraStopped),true);
+    assert.equal(await page.locator('#battleSection').isVisible(),false);
+    await page.keyboard.press('Escape');
+    assert.equal(await reveal.isVisible(),true,'encounter reveal requires Next');
+    await page.evaluate(()=>window.showSection('homeSection'));
+    assert.equal(await reveal.isVisible(),true,'navigation cannot interrupt a confirmed discovery');
+    await reveal.getByRole('button',{name:'Next',exact:true}).click();
+    assert.equal(await reveal.isVisible(),false);
     const panel=page.locator('#secureWildBattlePanel');
     await panel.getByText('Choose your squad before starting.',{exact:true}).waitFor();
     assert.equal(await page.locator('#scannerSection').isVisible(),false);
@@ -1449,10 +1462,17 @@ test("authenticated developer camera scan acknowledges capped material without r
     await page.waitForFunction(()=>typeof window.__fixtureScan==="function"&&document.getElementById("stopButton").hidden===false);
     await page.evaluate(async code=>{await window.__fixtureScan(code,{result:{format:{formatName:"EAN_13"}}});window.__fixtureScan=null;},barcode);
   }
-  await scan();await page.locator("#scannerRewardTitle").getByText("Test discovery recorded",{exact:true}).waitFor();
+  await scan();
+  const reveal=page.locator("#scannerRevealDialog");
+  await reveal.waitFor({state:"visible"});
+  assert.ok(await reveal.locator(".scanborn-discovery-icon").isVisible(),"show the scanned material even in capped developer mode");
+  assert.match(await reveal.locator("#monsterPanel p").first().innerText(),/RARE CRYSTAL/);
+  await reveal.getByRole("button",{name:"Next",exact:true}).click();
+  await page.locator("#scannerRewardTitle").getByText("Test discovery recorded",{exact:true}).waitFor();
   assert.match(await page.locator("#status").innerText(),/capped supplies remain at 9,999/);
   assert.match(await page.locator("#scannerRewardDetails").innerText(),/Already at test inventory cap: RARE CRYSTAL/);
   await scan();await page.locator("#scannerRewardTitle").getByText("Already scanned today",{exact:true}).waitFor();
+  assert.equal(await reveal.isVisible(),false,"rejected scans do not open a discovery reveal");
   const rows=await calls(page);assert.equal(rows.filter(c=>c.name==="rpc"&&c.rpc==="register_daily_barcode_scan_v3").length,0);
   assert.equal(await page.evaluate(()=>localStorage.getItem("__fixture_remote")),before);
   await assertNoGuestWrites(page);

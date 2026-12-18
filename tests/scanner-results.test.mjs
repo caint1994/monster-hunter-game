@@ -17,7 +17,7 @@ function fixture({account=false,claimed=false,outcomes=[],loot=false,full=false,
     inventoryWritable:true,expansionWritable:true,collectionWritable:true,
     gameStorage:{getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value)},
     collection:[],expansion:{},saveExpansion:next=>{sandbox.expansion=next;return true;},secureWild:null,secureWildPending:()=>false,
-    document:{getElementById:()=>null},firstHuntBarcode:"0200000000035",firstHuntCamera:false,
+    scannerRevealActive:false,document:{getElementById:()=>null},firstHuntBarcode:"0200000000035",firstHuntCamera:false,
     statusText:{textContent:""},barcodeNumber:{textContent:""},monsterPanel:{replaceChildren(){}},
     window:{showSection(){}},showScannerResult(){},showClaimedBarcode(){feedback.push("Reward already claimed");},
     scannerFeedback:(kind,title)=>feedback.push(title),refreshScannerEnergy(){},refreshScannerPanelBatch(){},
@@ -107,4 +107,17 @@ test("failed item ledger write restores inventory and permits a single safe retr
  assert.equal(rejected.reason,"storage");assert.equal(inventory.crystal,1);assert.equal(JSON.parse(storage.get("inventory")).crystal,1);assert.equal(rewardLedger.size,0);assert.deepEqual(awards,[]);
  fail=false;assert.equal(ctx.saveInventoryReward(code,{crystal:1},{}),true);assert.equal(inventory.crystal,2);
  assert.equal(ctx.saveInventoryReward(code,{crystal:1},{}),false);assert.deepEqual(awards,[10,25]);
+});
+
+
+test("an active discovery reveal prevents a second scan until acknowledged",async()=>{
+  const f=fixture({account:true,outcomes:[result("accepted")]});
+  f.sandbox.scannerRevealActive=true;
+  await f.scan();
+  assert.equal(f.requests.length,0);
+  assert.equal(f.discovered.length,0);
+  f.sandbox.scannerRevealActive=false;
+  await f.scan();
+  assert.equal(f.requests.length,1);
+  assert.equal(f.discovered.length,1);
 });

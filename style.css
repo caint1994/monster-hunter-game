@@ -2823,3 +2823,36 @@ html:has(.seeker-focus-dialog[open]) {overflow:hidden;overscroll-behavior:none;}
 #secureWildBattlePanel .secure-wild-stage .battle-monster{min-width:0}
 #secureWildBattlePanel .secure-wild-stage .secure-wild-condition{font-size:11px;color:#c7e8ff}
 @media(max-width:600px){#secureWildBattlePanel .secure-wild-stage{gap:4px;padding:4px}#secureWildBattlePanel .secure-wild-stage .battle-monster{padding:4px;margin-block:4px}}
+
+/* The confirmed discovery is the sole foreground screen. Native modal focus
+   containment keeps camera, navigation and reward controls inactive behind it. */
+html:has(#scannerRevealDialog[open]),body:has(#scannerRevealDialog[open]){overflow:hidden;overscroll-behavior:none}
+#scannerRevealDialog[open]{
+  --reveal-accent:#a5e8ff;position:fixed;inset:0;margin:0;border:0;border-radius:0;
+  box-sizing:border-box;width:100vw;max-width:none;height:100vh;height:100dvh;max-height:none;
+  padding:0;color:#eff7ff;overflow:hidden;display:flex;flex-direction:column;
+  background:#080e1c;background:radial-gradient(ellipse at 50% 41%,color-mix(in srgb,var(--reveal-accent) 18%,#0a1730),#080e1c 63%,#050910);
+}
+#scannerRevealDialog::backdrop{background:#050910}
+#scannerRevealDialog[data-rarity="uncommon"]{--reveal-accent:#4ade80}
+#scannerRevealDialog[data-rarity="rare"]{--reveal-accent:#60a5fa}
+#scannerRevealDialog[data-rarity="epic"]{--reveal-accent:#c084fc}
+#scannerRevealDialog[data-rarity="legendary"]{--reveal-accent:#fbbf24}
+#scannerRevealDialog[data-rarity="mythical"]{--reveal-accent:#f0abfc}
+#scannerRevealDialog[data-rarity="wild"]{--reveal-accent:#f16c81}
+#scannerRevealBody{min-height:0;flex:1;display:flex;align-items:center;justify-content:center;overflow:auto;padding:calc(16px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 12px max(16px,env(safe-area-inset-left))}
+#scannerRevealDialog #monsterPanel{
+  display:flex!important;flex-direction:column;align-items:center;justify-content:center;position:relative;
+  box-sizing:border-box;width:100%;max-width:550px;min-width:0;max-height:100%;
+  margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;text-align:center;gap:7px;overflow:auto;
+}
+#scannerRevealDialog #monsterPanel>.creature-artwork{order:-1;flex:0 0 auto;width:100%;max-width:min(100%,450px);margin:0;min-height:0}
+#scannerRevealDialog #monsterPanel>.creature-artwork>img{width:100%!important;max-width:min(100%,450px)!important;height:auto!important;max-height:48dvh;object-fit:contain;filter:drop-shadow(0 10px 20px #0008)}
+#scannerRevealDialog #monsterPanel>.scanborn-discovery-icon{order:-1;width:min(100%,400px);max-height:46dvh;min-height:0;aspect-ratio:6/5}
+#scannerRevealDialog #monsterPanel>.world-encounter{order:-1}
+#scannerRevealDialog #monsterPanel>button,#scannerRevealDialog #monsterPanel>.eyebrow,#scannerRevealDialog #monsterPanel>.scan-reveal-secondary,#scannerRevealDialog #monsterPanel>.type-identity-row{display:none!important}
+#scannerRevealDialog #monsterPanel>h2{font-size:clamp(24px,7vw,37px);line-height:1.12;color:#fff;margin:4px 0;overflow-wrap:anywhere}
+#scannerRevealDialog #monsterPanel>p{font-size:clamp(13px,3.5vw,17px);color:#dce9fa;line-height:1.35;margin:0;max-width:420px;overflow-wrap:anywhere}
+#scannerRevealDialog .scanner-reveal-footer{flex:none;padding:10px max(18px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));display:flex;justify-content:center}
+#scannerRevealNext{min-height:52px;width:min(100%,400px);margin:0;border:1px solid #b7e5ff;border-radius:13px;background:linear-gradient(135deg,#2377a4,#325dbe);color:#fff;font-size:17px;font-weight:800;text-transform:none;box-shadow:0 8px 24px #0006}
+@media(max-height:500px){#scannerRevealBody{align-items:flex-start;padding-top:8px}#scannerRevealDialog #monsterPanel>.creature-artwork>img{max-height:35dvh}#scannerRevealDialog #monsterPanel>.scanborn-discovery-icon{max-height:35dvh}}

@@ -71,6 +71,13 @@ async function fixture({count=3,highLevel=false,width=390,regions=0,medals=[],ch
 const openCollection=page=>page.evaluate(()=>window.showSection("collectionSection"));
 const openBattle=async page=>{await page.evaluate(()=>window.showSection("battleSection"));await page.locator("#arenaModeButton").click();};
 const saved=page=>page.evaluate(()=>({collection:localStorage.getItem("monsterCollection"),inventory:localStorage.getItem("monsterInventory")}));
+async function acknowledgeDiscovery(page){
+  const reveal=page.locator("#scannerRevealDialog");
+  await reveal.waitFor({state:"visible"});
+  assert.equal(await reveal.evaluate(el=>el.matches(":modal")),true);
+  await reveal.getByRole("button",{name:"Next",exact:true}).click();
+  await reveal.waitFor({state:"hidden"});
+}
 test("collection restores sort, filters, search and scroll after leaving and reloading; clearing filters works",async()=>{
  const {context,page,errors}=await fixture({count:18});
  try{
@@ -195,6 +202,7 @@ test("successful duplicate scan becomes a device-local discovery; rejection is n
       await page.evaluate(async code=>{await window.__qolScan(code,{result:{format:{formatName:"EAN_13"}}});window.__qolScan=null;},code);
     }
     await scan();
+    await acknowledgeDiscovery(page);
     await page.locator("#scannerRewardTitle").getByText("Duplicate Scanborn").waitFor();
     const history=await page.evaluate(()=>JSON.parse(localStorage.getItem("scanbornRecentDiscoveriesV1")));
     assert.equal(history.length,1);assert.equal(history[0].kind,"monster");assert.equal(history[0].detail,"Infernodrake received +25 monster EXP!");assert.ok(!JSON.stringify(history).includes(code));
@@ -603,6 +611,7 @@ test("First Hunt checklist tracks the real starter and tutorial without granting
  const {context,page,errors}=await fixture({count:0,beginner:true,width:320});
  try{
   await page.locator("#scanFirstHunt").click();
+  await acknowledgeDiscovery(page);
   await page.locator("#monsterPanel").getByRole("button",{name:"Continue",exact:true}).click();
   const guide=page.locator("#newSeekerGuide");
   await guide.waitFor({state:"visible"});
@@ -1024,7 +1033,7 @@ test("full inventory preserves the accepted randomized receipt; retries do not r
   assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterHunterDailyScans")).codes),[barcode]);
   await page.evaluate(()=>{window.__restoreDate();const daily=JSON.parse(localStorage.getItem("monsterHunterDailyScans"));daily.day="2000-01-01";localStorage.setItem("monsterHunterDailyScans",JSON.stringify(daily));localStorage.setItem("monsterInventory",JSON.stringify({crystal:9998}));});
   await page.reload({waitUntil:"domcontentloaded"});await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
-  await scan();await page.locator("#scannerRewardTitle").getByText("Items added to Inventory",{exact:true}).waitFor();
+  await scan();await acknowledgeDiscovery(page);await page.locator("#scannerRewardTitle").getByText("Items added to Inventory",{exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterInventory")).crystal),9999);
   assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterRewardBarcodes"))),["0299770000437"]);
   await scan();await page.locator("#scannerRewardTitle").getByText("Already scanned today",{exact:true}).waitFor();
@@ -1058,6 +1067,7 @@ test("accepted item save failure can be retried exactly once without the camera 
   await page.locator("#settingsSection").waitFor({state:"visible"});
   await page.evaluate(()=>{window.__restoreLedger();showSection("scannerSection");});
   await action.getByRole("button",{name:"Retry this reward"}).click();
+  await acknowledgeDiscovery(page);
   await page.locator("#scannerRewardTitle").getByText("Items added to Inventory",{exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterInventory")).crystal),1);
   assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterHunterDailyScans")).codes),[barcode]);
@@ -1338,6 +1348,7 @@ test("First Hunt can be retried after a temporary collection save failure withou
   assert.equal(owned[0].barcode,"FIRST-HUNT");
   assert.equal(await page.locator("#scanFirstHunt").isVisible(),false);
   assert.equal((await missionBalances(page)).missions.seekerXP,25);
+  await acknowledgeDiscovery(page);
   await page.locator("#monsterPanel").getByRole("button",{name:"Continue",exact:true}).click();
   await page.reload({waitUntil:"domcontentloaded"});
   await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
@@ -1370,6 +1381,7 @@ test("blank guest completes First Hunt, tutorial battle, barcode discovery, dail
   await page.locator("#scanFirstHunt").click();
   const starter=JSON.parse((await saved(page)).collection)[0];
   assert.equal(starter.barcode,"FIRST-HUNT");assert.equal(starter.level,1);
+  await acknowledgeDiscovery(page);
   await page.locator("#monsterPanel").getByRole("button",{name:"Start your first battle"}).click();
   await page.locator("#battleArena").waitFor({state:"visible"});await fits();
   const attack=page.locator("#attackButton"),result=page.locator("#battleResult");
@@ -1390,7 +1402,7 @@ test("blank guest completes First Hunt, tutorial battle, barcode discovery, dail
    await page.waitForFunction(()=>typeof window.__qolScan==="function"&&!document.getElementById("stopButton").hidden);
    await page.evaluate(async()=>{await window.__qolScan("9900000000141",{result:{format:{formatName:"EAN_13"}}});window.__qolScan=null;});
   }
-  await scan();await page.locator("#scannerRewardTitle").getByText("Items added to Inventory",{exact:true}).waitFor();await fits();
+  await scan();await acknowledgeDiscovery(page);await page.locator("#scannerRewardTitle").getByText("Items added to Inventory",{exact:true}).waitFor();await fits();
   const found=await saved(page);assert.equal(JSON.parse(found.inventory).crystal,1);
   await more("missionsSection");await fits();
   const before=await missionBalances(page);
@@ -1424,4 +1436,67 @@ test("blank guest completes First Hunt, tutorial battle, barcode discovery, dail
   assert.deepEqual(await saved(page),found);assert.deepEqual(await missionBalances(page),claimed);
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
+});
+
+
+test("full-screen discovery holds monster, item, equipment and encounter reveals until Next without granting twice",async()=>{
+  const {context,page,errors}=await fixture({width:320,reducedMotion:"no-preference"});
+  try{
+    await page.evaluate(()=>{window.__qolRewardSeeds=[62,37,2,14];showSection("scannerSection");});
+    async function camera(code){
+      await page.locator("#startButton").click();
+      await page.waitForFunction(()=>typeof window.__qolScan==="function"&&!document.getElementById("stopButton").hidden);
+      await page.evaluate(async code=>{await window.__qolScan(code,{result:{format:{formatName:"EAN_13"}}});window.__qolScan=null;},code);
+    }
+    const before=JSON.parse((await saved(page)).collection).length;
+    await camera("9900000000141");
+    const reveal=page.locator("#scannerRevealDialog");
+    await reveal.waitFor({state:"visible"});
+    assert.equal(await reveal.evaluate(el=>el.matches(":modal")),true);
+    assert.ok(await reveal.locator("#monsterPanel .creature-artwork img").isVisible());
+    assert.ok(await reveal.locator("#monsterPanel .scanborn-discovery-art").count()>=1,"the original discovery FX is attached to the artwork");
+    assert.match(await reveal.locator("#monsterPanel h2").innerText(),/Infernodrake/i);
+    const afterMonster=await saved(page);
+    assert.equal(JSON.parse(afterMonster.collection).length,before+1,"the discovery is saved before Next");
+    const layout=await reveal.evaluate(el=>{
+      const b=el.getBoundingClientRect(),next=document.getElementById("scannerRevealNext").getBoundingClientRect();
+      return {width:b.width,vw:innerWidth,height:b.height,vh:innerHeight,next:next.bottom,scroll:el.scrollWidth,client:el.clientWidth,foreground:el.contains(document.elementFromPoint(4,4))};
+    });
+    assert.ok(layout.width>=layout.vw-1&&layout.height>=layout.vh-1&&layout.next<=layout.vh+1&&layout.scroll<=layout.client+1&&layout.foreground,"reveal fills the phone screen without hiding the Next button");
+    assert.equal(await reveal.getByRole("button").count(),1);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(1800); // The finished animation stays until Next.
+    await page.evaluate(()=>showSection("inventorySection"));
+    assert.equal(await reveal.isVisible(),true);
+    await acknowledgeDiscovery(page);
+    assert.deepEqual(await saved(page),afterMonster);
+    assert.equal(await page.locator("#monsterPanel").isVisible(),false);
+    assert.equal(await page.locator("#scannerSection").isVisible(),true);
+    // Photo uploads must use the same reveal flow; the fixture supplies a
+    // verified barcode rather than relying on a real camera.
+    await page.evaluate(()=>window.__qolPhoto=()=>Promise.resolve({decodedText:"5901234123457",result:{format:{formatName:"EAN_13"}}}));
+    await page.locator("#barcodePhoto").setInputFiles({name:"barcode.png",mimeType:"image/png",buffer:Buffer.from("fixture")});
+    await reveal.waitFor({state:"visible"});
+    assert.ok(await reveal.locator(".scanborn-discovery-icon").isVisible());
+    assert.match(await reveal.locator("#monsterPanel").innerText(),/RARE CRYSTAL/i);
+    const afterItem=await saved(page);
+    assert.equal(JSON.parse(afterItem.inventory).crystal,1);
+    await acknowledgeDiscovery(page);
+    assert.deepEqual(await saved(page),afterItem);
+    await camera("5901234123464");
+    await reveal.waitFor({state:"visible"});
+    assert.ok(await reveal.locator(".scanborn-discovery-icon").isVisible(),"equipment uses its own discovery animation");
+    const equipment=await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterDiscoveryExpansion")).claims);
+    assert.equal(equipment["0299770000024"].kind,"equipment");
+    await acknowledgeDiscovery(page);
+    assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterDiscoveryExpansion")).claims),equipment);
+    await camera("5901234123471");
+    await reveal.waitFor({state:"visible"});
+    assert.match(await reveal.locator("#monsterPanel h2").innerText(),/challenges you!/);
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterDiscoveryExpansion")).pendingWildBarcode),"0299770000147");
+    assert.equal(await page.locator("#battleSection").isVisible(),false);
+    await acknowledgeDiscovery(page);
+    assert.equal(await page.locator("#battleSection").isVisible(),true);
+    assert.deepEqual(errors,[]);
+  }finally{await context.close();}
 });
