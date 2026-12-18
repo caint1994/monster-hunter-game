@@ -1430,18 +1430,15 @@ select,input[type=file]{max-width:100%;font-size:16px}
 @media(prefers-reduced-motion:reduce){.reward-core{animation:none!important}.reward-stage i{display:none}}
 
 /* V55 boss entrances and awakening */
-#enemyBattleMonster.arena-boss{--boss-glow:#fbbf24;box-shadow:inset 0 0 18px color-mix(in srgb,var(--boss-glow) 45%,transparent);border-color:var(--boss-glow)}
+#enemyBattleMonster.arena-boss{--boss-glow:#fbbf24;border-color:var(--boss-glow)}
 #enemyBattleMonster.arena-boss[data-element="fire"]{--boss-glow:#fb923c}
 #enemyBattleMonster.arena-boss[data-element="water"]{--boss-glow:#38bdf8}
 #enemyBattleMonster.arena-boss[data-element="earth"]{--boss-glow:#84cc16}
 #enemyBattleMonster.arena-boss[data-element="electric"]{--boss-glow:#fde047}
-#enemyBattleMonster.arena-boss .creature-artwork{filter:drop-shadow(0 0 8px var(--boss-glow))}
-#enemyBattleMonster.arena-boss-awakened .creature-artwork{filter:drop-shadow(0 0 16px var(--boss-glow));animation:boss-aura 1.8s ease-in-out infinite}
 .boss-announcement{position:absolute;top:5px;left:4px;right:4px;z-index:7;padding:9px 4px;border:1px solid var(--boss-glow,#fbbf24);border-radius:8px;background:#101827ed;color:var(--boss-glow,#fbbf24);font-size:12px;font-weight:800;text-align:center;pointer-events:none;animation:boss-banner 1.8s ease-out both}
 .boss-phase{background:#431407f5}
 @keyframes boss-banner{0%{opacity:0;transform:scale(.85)}15%,75%{opacity:1;transform:scale(1)}100%{opacity:0}}
-@keyframes boss-aura{0%,100%{translate:0 0;filter:drop-shadow(0 0 8px var(--boss-glow))}50%{translate:0 -3px;filter:drop-shadow(0 0 18px var(--boss-glow))}}
-@media(prefers-reduced-motion:reduce){#enemyBattleMonster.arena-boss-awakened .creature-artwork,.boss-announcement{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.boss-announcement{animation:none!important}}
 
 #soundToggle{font-size:12px;min-height:44px;padding:8px 14px;border-radius:12px;margin:4px auto;background:#15263d;color:#e2e8f0;border:1px solid #64748b}#soundToggle[aria-pressed="true"]{border-color:#4ade80;color:#86efac}
 
@@ -1551,24 +1548,16 @@ button:not(:disabled):active{transform:scale(.97);filter:brightness(1.15)}
 #adventureSection .region-locked .region-terrain{filter:saturate(.25);opacity:.7}
 #adventureSection .region-cleared .region-terrain{box-shadow:inset 0 0 0 2px #4ade80,inset 0 0 35px #0008}
 
-/* V84: bounded elemental atmosphere; no extra DOM or asset requests. */
-.battle-stage-3d #playerBattleMonster,.battle-stage-3d #enemyBattleMonster{--ambient:#94a3b8}
-.battle-stage-3d [data-element="fire"]{--ambient:#fb923c!important}
-.battle-stage-3d [data-element="water"]{--ambient:#38bdf8!important}
-.battle-stage-3d [data-element="earth"]{--ambient:#a3e635!important}
-.battle-stage-3d [data-element="electric"]{--ambient:#fde047!important}
-.battle-stage-3d #playerBattleMonster::before,.battle-stage-3d #enemyBattleMonster::before{content:"";position:absolute;inset:0 0 30%;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 50% 80%,var(--ambient),transparent 65%);opacity:.18;animation:ambient-pulse-v84 4s ease-in-out infinite}
-.battle-stage-3d #enemyBattleMonster::before{animation-delay:-2s}
+/* V84: bounded exploration atmosphere; no extra DOM or asset requests. */
 #adventureSection .region-terrain::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 18% 68%,var(--glow) 0 1px,transparent 2px),radial-gradient(circle at 78% 38%,var(--glow) 0 2px,transparent 3px),radial-gradient(circle at 65% 76%,var(--glow) 0 1px,transparent 2px),radial-gradient(circle at 32% 24%,var(--glow) 0 1px,transparent 2px);opacity:.65;animation:ambient-drift-v84 5s ease-in-out infinite}
 #adventureSection .type-water .region-terrain::after{background:radial-gradient(circle at 18% 68%,transparent 0 3px,#7dd3fc99 4px 5px,transparent 6px),radial-gradient(circle at 78% 38%,transparent 0 5px,#7dd3fc88 6px 7px,transparent 8px),radial-gradient(circle at 65% 76%,transparent 0 2px,#7dd3fc99 3px 4px,transparent 5px)}
 #adventureSection .type-earth .region-terrain::after{background:radial-gradient(ellipse at 18% 68%,#a3e635aa 0 3px,transparent 4px),radial-gradient(ellipse at 78% 38%,#84cc16aa 0 4px,transparent 5px),radial-gradient(ellipse at 65% 76%,#bef264aa 0 2px,transparent 3px)}
 #adventureSection .type-electric .region-terrain::after{animation:ambient-spark-v84 3.5s ease-in-out infinite}
 #adventureSection .region-locked .region-terrain::after{animation:none;opacity:.15}
 #collectionList .rarity-legendary>.creature-artwork,#collectionList .rarity-mythical>.creature-artwork{box-shadow:inset 0 0 22px #fbbf2444,inset 0 0 0 1px var(--rarity),0 0 8px #fbbf2422}
-@keyframes ambient-pulse-v84{0%,100%{opacity:.14}50%{opacity:.28}}
 @keyframes ambient-drift-v84{0%,100%{transform:translateY(3px);opacity:.35}50%{transform:translateY(-9px);opacity:.8}}
 @keyframes ambient-spark-v84{0%,100%{opacity:.25}40%,65%{opacity:.8}50%{opacity:.35}}
-@media(prefers-reduced-motion:reduce){.battle-stage-3d #playerBattleMonster::before,.battle-stage-3d #enemyBattleMonster::before,#adventureSection .region-terrain::after{animation:none!important}}
+@media(prefers-reduced-motion:reduce){#adventureSection .region-terrain::after{animation:none!important}}
 
 /* V85: unified dimensional interface; preserve V82 combat geometry. */
 body{background:radial-gradient(ellipse at 50% 0,#20364a 0,transparent 520px),#070d19}
@@ -1592,7 +1581,6 @@ body{background:radial-gradient(ellipse at 50% 0,#20364a 0,transparent 520px),#0
 /* V86: avoid persistent compositor hints and offscreen card painting. */
 .battle-stage-3d .creature-artwork{will-change:auto}
 @supports(content-visibility:auto){#collectionList .monster-card{content-visibility:auto;contain-intrinsic-size:auto 420px}}
-@media(max-width:600px){.battle-stage-3d #playerBattleMonster::before,.battle-stage-3d #enemyBattleMonster::before{animation:none;opacity:.2}}
 
 /* V88: mobile-first design tokens and shared surfaces. */
 :root{color-scheme:dark;--ui-bg:#080e1b;--ui-surface:#111e30;--ui-raised:#1b2d43;--ui-line:#344b63;--ui-text:#f1f6fc;--ui-muted:#a8bbcf;--ui-accent:#67e8f9;--ui-gold:#f8cc75;--ui-radius:16px;--ui-space:12px}

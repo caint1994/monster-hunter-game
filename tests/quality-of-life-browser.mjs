@@ -1563,6 +1563,19 @@ test("focused combat fits both fighters and every move above the fold at small i
    assert.ok(layout.tools.every(t=>t.height>=44&&t.bottom<=Math.min(...layout.arms.map(a=>a.top))),JSON.stringify(layout));
    assert.ok([...layout.arms,...layout.controls].every(b=>b.top>=0&&b.bottom<=height+1&&b.left>=0&&b.right<=width+1),JSON.stringify(layout));
    assert.ok(layout.controls.every(b=>b.height>=44));
+   assert.equal(await page.locator(".battle-stage-3d .polish-aura").count(),0);
+   assert.equal(await page.locator(".battle-stage-3d .polish-arena").count(),1);
+   const glow=await page.evaluate(()=>{
+     const player=document.getElementById("playerBattleMonster"),enemy=document.getElementById("enemyBattleMonster");
+     const ambient=[player,enemy].map(node=>getComputedStyle(node,"::before").content);
+     enemy.classList.add("arena-boss","arena-boss-awakened");
+     const filter=getComputedStyle(enemy.querySelector(".creature-artwork")).filter;
+     const animation=getComputedStyle(enemy.querySelector(".creature-artwork")).animationName;
+     enemy.classList.remove("arena-boss","arena-boss-awakened");
+     return {ambient,filter,animation};
+   });
+   assert.ok(glow.ambient.every(content=>content==="none"||content==="normal"),JSON.stringify(glow));
+   assert.ok(!glow.animation.includes("boss-aura")&&!glow.filter.includes("0px 0px 16px"),JSON.stringify(glow));
    assert.equal(await page.locator("#rivalRoster").isVisible(),false);
    assert.equal(await page.locator("#rivalTrainerName").isVisible(),false);
    assert.equal(await page.locator("#battleSection > h2").isVisible(),false);
