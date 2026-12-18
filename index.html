@@ -12,6 +12,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="style.css?v=20261218-battle-no-aura1">
   <link rel="stylesheet" href="battle-focus.css?v=20261218-forcedswitch1">
+  <link rel="stylesheet" href="battle-hub.css?v=20261218-hub1">
   <link rel="stylesheet" href="weather-effects.css?v=1">
   <style>
 #musicToggle{font-size:12px;min-height:44px;padding:8px 14px;border-radius:12px;margin:4px auto;background:#15263d;color:#e2e8f0;border:1px solid #64748b}#musicToggle[aria-pressed="true"]{border-color:#4ade80;color:#86efac}
@@ -744,38 +745,64 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
   <div id="battleSetup">
     <button id="battleSetupBack" class="secondary battle-setup-back" type="button" hidden>‹ Battle modes</button>
     <section id="battleModePicker" aria-labelledby="battleModeHeading">
-      <h3 id="battleModeHeading" tabindex="-1">Choose a battle</h3>
-      <section class="inventory-card" aria-labelledby="battleJourneyHeading" style="margin:12px 0">
-        <h4 id="battleJourneyHeading">Your arena progress</h4>
-        <p id="standardJourneyText">Standard Arena progress loading…</p>
-        <progress id="standardJourneyBar" value="0" max="400" aria-label="Standard Arena battles cleared" style="width:100%"></progress>
-        <p id="rivalJourneyText">Rival Trainer progress loading…</p>
-        <progress id="rivalJourneyBar" value="0" max="400" aria-label="Rival Trainers defeated" style="width:100%"></progress>
+      <h3 id="battleModeHeading" tabindex="-1">Battle Centre</h3>
+      <button id="battleHubResume" class="battle-hub-resume" type="button" hidden></button>
+      <nav id="battleHubCategories" class="battle-hub-categories" aria-label="Battle categories" hidden>
+        <button id="battleHubSoloTab" type="button" data-battle-category="solo" aria-controls="battleHubSolo" aria-pressed="true">Solo<span class="battle-hub-tab-reward" aria-hidden="true" hidden></span></button>
+        <button id="battleHubCompetitiveTab" type="button" data-battle-category="competitive" aria-controls="battleHubCompetitive" aria-pressed="false">Competitive</button>
+        <button id="battleHubSpecialTab" type="button" data-battle-category="special" aria-controls="battleHubSpecial" aria-pressed="false">Special<span class="battle-hub-tab-reward" aria-hidden="true" hidden></span></button>
+      </nav>
+
+      <section id="battleHubSolo" class="battle-hub-category" aria-label="Solo battles">
+        <div class="battle-mode-grid">
+          <button id="arenaModeButton" class="battle-mode-card battle-hub-featured" type="button">
+            <strong>Standard Arena</strong><span>Battle 1/400 · Level 1 · PYRO</span>
+            <progress id="standardJourneyBar" value="0" max="400" aria-label="Standard Arena battles cleared" aria-describedby="standardJourneyText"></progress>
+            <span id="standardJourneyText" class="battle-hub-sr-only">Standard Arena progress loading…</span>
+          </button>
+          <button id="rivalModeButton" class="battle-mode-card" type="button">
+            <strong>Rival Trainer</strong><span>Three opponents · Enhanced rewards</span>
+            <progress id="rivalJourneyBar" value="0" max="400" aria-label="Rival Trainers defeated" aria-describedby="rivalJourneyText"></progress>
+            <span id="rivalJourneyText" class="battle-hub-sr-only">Rival Trainer progress loading…</span>
+          </button>
+          <button id="openDrills" class="battle-mode-card" type="button">
+            <strong>Arena practice</strong><span>Series &amp; Gauntlet · No rating risk</span>
+          </button>
+        </div>
+        <div class="battle-hub-rewards" aria-label="Solo milestone rewards">
+          <details id="arenaMilestones" class="inventory-card"></details>
+          <details id="rivalMilestones" class="inventory-card"></details>
+        </div>
       </section>
-      <div class="battle-mode-grid">
-        <button id="liveSeekerArenaButton" class="battle-mode-card" type="button" aria-describedby="liveSeekerArenaStatus" onclick="document.getElementById('liveSeekerLobby').showModal()">
-          <strong>Live Seeker Arena</strong><span id="liveSeekerArenaStatus">Online PvP · Balanced &amp; Unlimited</span>
-        </button>
-        <button id="openDrills" class="battle-mode-card" type="button"><strong>Arena practice</strong><span>Solo · Series &amp; Gauntlet · No rating risk</span></button>
-        <button id="arenaModeButton" class="battle-mode-card" type="button">
-          <strong>Standard Arena</strong><span>Battle 1/400 · Level 1 · PYRO</span>
-        </button>
-        <button id="rivalModeButton" class="battle-mode-card" type="button">
-          <strong>Rival Trainer</strong><span>Three opponents · 50–80 HC · Enhanced milestone rewards</span>
-        </button>
-        <button id="regionModeButton" class="battle-mode-card" type="button">
-          <strong>Elemental Regions</strong><span id="battleRegionModeNote">Boss gauntlets · Variable XP</span>
-        </button>
-        <button id="battleChampionshipButton" class="battle-mode-card" type="button" aria-describedby="battleChampionshipNote" disabled>
-          <strong>Grand Championship</strong><span id="battleChampionshipNote">Collect four regional medals to unlock</span>
-        </button>
-        <button id="battleTowerButton" class="battle-mode-card" type="button" aria-describedby="battleTowerNote" disabled>
-          <strong>Endless Battle Tower</strong><span id="battleTowerNote">Win the Championship to unlock</span>
-        </button>
-        <button id="battleClubBossButton" class="battle-mode-card" type="button" onclick="showSection('hunterClubsSection')">
-          <strong>Club Boss Hunt</strong><span>Team up against Abyssalord</span>
-        </button>
-      </div>
+
+      <section id="battleHubCompetitive" class="battle-hub-category" aria-label="Competitive battles">
+        <div class="battle-mode-grid">
+          <button id="liveSeekerArenaButton" class="battle-mode-card battle-hub-featured" type="button" aria-describedby="liveSeekerArenaStatus" onclick="document.getElementById('liveSeekerLobby').showModal()">
+            <strong>Live Seeker Arena</strong><span id="liveSeekerArenaStatus">Online PvP · Balanced &amp; Unlimited</span>
+            <small>Ranked matchmaking · Leaderboards · Friend battles</small>
+          </button>
+        </div>
+      </section>
+
+      <section id="battleHubSpecial" class="battle-hub-category" aria-label="Special challenges">
+        <div class="battle-mode-grid">
+          <button id="regionModeButton" class="battle-mode-card battle-hub-featured" type="button">
+            <strong>Elemental Regions</strong><span id="battleRegionModeNote">Boss gauntlets · Variable XP</span>
+          </button>
+          <button id="battleChampionshipButton" class="battle-mode-card" type="button" aria-describedby="battleChampionshipNote" disabled>
+            <strong>Grand Championship</strong><span id="battleChampionshipNote">Collect four regional medals to unlock</span>
+          </button>
+          <button id="battleTowerButton" class="battle-mode-card" type="button" aria-describedby="battleTowerNote" disabled>
+            <strong>Endless Battle Tower</strong><span id="battleTowerNote">Win the Championship to unlock</span>
+          </button>
+          <button id="battleClubBossButton" class="battle-mode-card" type="button" onclick="showSection('hunterClubsSection')">
+            <strong>Club Boss Hunt</strong><span>Team up against Abyssalord</span>
+          </button>
+          <button id="battleExpeditionButton" class="battle-mode-card" type="button" onclick="document.getElementById('homeExpeditionRewardsButton').click()">
+            <strong>Expeditions</strong><span>Adventure routes &amp; rewards</span>
+          </button>
+        </div>
+      </section>
     </section>
 
     <section id="battleRegionPicker" class="region-selector" aria-labelledby="battleRegionHeading" hidden>
@@ -1085,7 +1112,8 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="interface-effects.js?v=2"></script>
 <script src="polish-effects.js?v=20261218-battle-no-aura1"></script>
 <script src="game-music.js?v=20261218-audio-mixer1"></script>
-<script src="script.js?v=20261218-forcedswitch1"></script>
+<script src="script.js?v=20261218-hub1"></script>
+<script src="battle-hub.js?v=20261218-hub1"></script>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
 <p>Two free Arena modes, each with its own ranking. Keep this lobby open while searching or battling.</p>
