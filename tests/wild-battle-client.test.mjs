@@ -152,3 +152,12 @@ test("no animation on refresh or for the wrong monster after forced replacement"
   assert.deepEqual(wildVisualEvents(visualBefore,visualBefore,result,null),[]);
   assert.deepEqual(wildVisualEvents(visualBefore,{...visualBefore,activeSquadIndex:1,playerSpecies:"Blazetail"},result,{kind:"core",key:"physical"}),[]);
 });
+
+test("confirmed forced replacements preserve the lethal hit and never let a defeated fighter act",()=>{
+  const result={allowed:true,action:{enemyFirst:true,playerAction:{move:"physical",damage:8},enemyAction:{move:"physical",damage:80}}};
+  const next={...visualBefore,activeSquadIndex:1,playerSpecies:"Blazetail",squad:[{hp:0},{hp:90}]};
+  assert.deepEqual(wildVisualEvents(visualBefore,next,result,{kind:"core",key:"physical"}).map(e=>[e.side,e.damage]),[["enemy",80]]);
+  const playerFirst={...result,action:{...result.action,enemyFirst:false}};
+  assert.deepEqual(wildVisualEvents(visualBefore,next,playerFirst,{kind:"core",key:"physical"}).map(e=>[e.side,e.damage]),[["player",8],["enemy",80]]);
+});
+

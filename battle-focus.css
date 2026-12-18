@@ -14,7 +14,7 @@
 #battleArena .battle-stage-3d .battle-versus,#secureWildBattlePanel .secure-wild-stage .battle-versus {
   grid-row:1;align-self:start;margin:0;margin-top:clamp(44px,13vw,85px)
 }
-#compactBattleControls {grid-column:1/-1;grid-row:2;min-width:0;width:100%;z-index:6}
+#compactBattleControls {grid-column:1/-1;grid-row:3;min-width:0;width:100%;z-index:6}
 #compactBattleControls:empty,#compactBattleControls:has(#battleControls[style*="none"]),
 #secureWildBattlePanel #compactBattleControls {display:none}
 #battleArena #compactBattleControls #battleControls {
@@ -109,12 +109,12 @@
   #battleArena #compactBattleControls #battleControls button {padding:3px 2px;line-height:1.14}
 }
 
-@media(max-width:360px) and (max-height:640px) {
+@media(max-width:650px) and (max-height:740px) {
   :root:not(.scanborn-large-text) #battleArena #compactBattleControls #battleControls button.core-move[data-compact-label] {
     font-size:0;line-height:0
   }
   :root:not(.scanborn-large-text) #battleArena #compactBattleControls #battleControls button.core-move[data-compact-label]::before {
-    content:attr(data-compact-label);font-size:10.5px;line-height:1.17;white-space:pre-line;display:block
+    content:attr(data-compact-label);font-size:10.5px;line-height:1.12;white-space:pre-line;display:block
   }
   #battleArena .battle-stage-3d .signal-label,#secureWildBattlePanel .secure-wild-stage .signal-label{font-size:8.5px}
 }
@@ -162,3 +162,40 @@
 #secureWildBattlePanel .secure-battle-options .battle-tool-body:has(.battle-switch-card)>div{grid-template-columns:minmax(0,1fr)}
 .scanborn-large-text :is(.battle-switch-name,.battle-switch-summary,.battle-switch-type){font-size:15px}
 .scanborn-large-text .battle-switch-detail{font-size:13px}
+
+/* The fixed-height feedback lane is in the grid, never over creature artwork. */
+#battleMessageStrip {grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:15px 14px;gap:0 4px;min-width:0;border:1px solid #37546c;border-radius:7px;background:#0b1524;padding:1px 4px;overflow:hidden;box-sizing:border-box;}
+#battleAnnouncement {grid-column:1/-1;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden;color:#d5efff;text-align:center;font-size:11px;font-weight:700;line-height:13px;min-width:0;overflow-wrap:anywhere}
+#battleMessageStrip .battle-side-feedback {display:flex;justify-content:center;align-items:center;gap:4px;min-width:0;overflow:hidden;white-space:nowrap}
+#battleMessageStrip .battle-floating-number,#battleMessageStrip .battle-feedback-badge {position:static!important;top:auto!important;left:auto!important;right:auto!important;translate:none!important;transform:none!important;font-size:11px!important;line-height:14px;max-width:none;white-space:nowrap;padding:0 2px;border:0;background:none;text-shadow:none;flex:none;animation:none!important;opacity:1}
+#battleMessageStrip .battle-floating-number.critical {color:#ffdb75}
+#battleMessageStrip .battle-feedback-badge {font-size:10px!important}
+@media(max-width:650px) and (max-height:640px){
+ #battleMessageStrip {grid-template-rows:13px 13px;padding:1px 3px}
+ #battleAnnouncement {font-size:10px;line-height:12px}
+ #battleMessageStrip .battle-side-feedback {gap:2px}
+ #battleMessageStrip .battle-feedback-badge {font-size:9px!important}
+}
+/* Names and HP already identify the fighters; on the smallest screen omit the
+   redundant side headings instead of shrinking the actual monster artwork. */
+@media(max-width:650px) and (max-height:740px){
+ :root:not(.scanborn-large-text) #battleArena .battle-monster>h3,
+ :root:not(.scanborn-large-text) #secureWildBattlePanel .battle-monster>h3{display:none}
+ #battleArena .battle-stage-3d,#secureWildBattlePanel .secure-wild-stage{row-gap:3px}
+}
+@media(max-width:360px) and (max-height:600px){
+ #battleArena #compactBattleControls #battleControls{gap:3px;margin-top:0}
+ #battleArena .battle-stage-3d :is(.arena-player,.arena-enemy),#secureWildBattlePanel .secure-wild-stage :is(.arena-player,.arena-enemy){padding:3px 4px}
+ #battleArena .battle-stage-3d p,#secureWildBattlePanel .secure-wild-stage p{margin:2px 0}
+ #battleArena .battle-stage-3d .signal-label,#secureWildBattlePanel .secure-wild-stage .signal-label{margin:2px 0}
+ #battleArena .battle-stage-3d .health-bar,#secureWildBattlePanel .secure-wild-stage .health-bar{margin-top:2px}
+}
+@media(max-width:360px) and (max-height:600px){
+ :root:not(.scanborn-large-text) #battleArena #compactBattleControls #battleControls {
+  grid-template-rows:62px 62px 44px;
+ }
+ :root:not(.scanborn-large-text) #battleArena #compactBattleControls #battleControls button{min-height:44px;max-height:100%;padding:2px 2px;align-self:stretch}
+ :root:not(.scanborn-large-text) #battleArena #compactBattleControls #battleControls button.core-move[data-compact-label]::before{
+  font-size:10px;line-height:1.08;overflow-wrap:normal;
+ }
+}

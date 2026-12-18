@@ -258,10 +258,7 @@ function paintPassive(e,t,points){
   if(other){for(let i=0;i<9;i++){let z=(t*.45+rand(i))%1;spark(xx+(rand(i+40)-.5)*100,yy-60+z*115,2,c);}bursts(xx,yy,t,c,'down');}break;
  }
  g.restore();
- // Keep the activation caption within the artwork area at phone sizes.
- g.save();g.globalAlpha*=a;g.font='bold '+Math.max(9,Math.min(12,p.s*12))+'px sans-serif';
- const w=g.measureText(d[0]).width+12, y=Math.max(3,p.y-70*p.s);
- g.fillStyle='#091524e6';g.fillRect(p.x-w/2,y,w,17);txt(d[0],p.x,y+12,Math.max(9,Math.min(12,p.s*12)),c,true,'center');g.restore();
+ // Activation captions are shown in the battle feedback lane, not on the canvas.
 }
 function paintEvent(e,t,points){
  if(e.key.startsWith("passive-")){paintPassive(e,t,points);return;}
@@ -279,7 +276,7 @@ function paintEvent(e,t,points){
  g.save();g.translate(x,y);g.scale(s,s);
  if(e.key==='up'||e.key==='down'){g.globalAlpha*=Math.sin(Math.PI*q);bursts(0,0,t,e.key==='up'?'#81ec8c':'#f58a9a',e.key);}
  if(e.key==='switch'||e.key==='intro'){ellipse(0,0,30+q*35,55,'#8ceeff',2,a);for(let j=0;j<13;j++){let angle=j*TAU/13+t;glow(Math.cos(angle)*42,Math.sin(angle)*55,12,'#60dfff44',a);}}
- if(e.key==='miss'){let dir=i?1:-1;for(let j=0;j<5;j++)path([[dir*(-55+q*70),-35+j*15],[dir*(-25+q*70),-40+j*15]],'#ccefff',1.5,a);txt('MISS',0,-65,13,'#fff',true,'center');}
+ if(e.key==='miss'){let dir=i?1:-1;for(let j=0;j<5;j++)path([[dir*(-55+q*70),-35+j*15],[dir*(-25+q*70),-40+j*15]],'#ccefff',1.5,a);}
  if(e.key==='cleanse'||e.key==='release'){
   if(e.old==='freeze')for(let j=0;j<10;j++){let z=j*TAU/10;g.save();g.globalAlpha*=a;crystal(Math.cos(z)*(52+q*29),Math.sin(z)*(40+q*28),5*a,z);g.restore();}
   else if(e.key==='cleanse'){ellipse(0,0,20+q*64,17+q*62,'#baffdb',2.6,a);for(let j=0;j<15;j++){let z=j*TAU/15;spark(Math.cos(z)*(25+q*48),Math.sin(z)*(25+q*53),3.5,'#e3ffea',a);}}
@@ -325,6 +322,7 @@ function motion(i,key){
 function event(side,key,old){let i=ids.indexOf(side);if(i<0)return;
  const duration=key.startsWith("passive-")&&Object.hasOwn(passiveData,key.slice(8))?(["phoenix","sturdy","chill","hunt"].includes(key.slice(8))?1.5:1.05):({drain:1.35,up:.8,down:.8,intro:.65,switch:.65,miss:.55,cleanse:.85,release:.35,level:1.5,boss:1.5,'hazard-trigger':.9,'hazard-clear':.65,'amplify-hit':.85,'firewall-block':.9,reconstruct:1.45,reboot:1.1,'surge-charge':1.35,'disrupt-pulse':.85})[key];if(!duration)return;
  events=events.filter(e=>e.i!==i||e.key!==key);events.push({i,key,old,start:now(),duration});if(events.length>12)events.shift();
+ if(key.startsWith('passive-')&&passiveData[key.slice(8)])window.scanbornReactions?.notice?.(nodes[i],passiveData[key.slice(8)][0]);
  if(['intro','switch','miss'].includes(key))motion(i,key);refresh();
 }
 function sync(id,states){

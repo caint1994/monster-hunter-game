@@ -1577,6 +1577,16 @@ test("focused combat fits both fighters and every move above the fold at small i
    assert.ok(layout.tools.every(t=>t.height>=44&&t.bottom<=Math.min(...layout.arms.map(a=>a.top))),JSON.stringify(layout));
    assert.ok([...layout.arms,...layout.controls].every(b=>b.top>=0&&b.bottom<=height+1&&b.left>=0&&b.right<=width+1),JSON.stringify(layout));
    assert.ok(layout.controls.every(b=>b.height>=44));
+   // Random move kits must not make the bottom row overflow the viewport.
+   const worst=await page.evaluate(()=>{
+    const moves=[...document.querySelectorAll("#battleControls button.core-move")];
+    const labels=moves.map(e=>e.dataset.compactLabel);
+    try{
+     for(const move of moves)move.dataset.compactLabel="CINDERSTEP STRIKE\n−55 · Need 55\n×1.44";
+     return [...document.querySelectorAll("#battleControls button:not([hidden])")].map(e=>e.getBoundingClientRect().bottom);
+    }finally{moves.forEach((move,i)=>move.dataset.compactLabel=labels[i]);}
+   });
+   assert.ok(worst.every(bottom=>bottom<=height+1),JSON.stringify({width,height,worst}));
    assert.equal(await page.locator(".battle-stage-3d .polish-aura").count(),0);
    assert.equal(await page.locator(".battle-stage-3d .polish-arena").count(),1);
    const glow=await page.evaluate(()=>{
@@ -1619,9 +1629,9 @@ test("focused combat fits both fighters and every move above the fold at small i
       window.scanbornReactions.hit(target,bar,"enemy",0,true,true,number);
       window.scanbornReactions.hit(target,bar,"enemy",0,false,false,number,true);
       window.scanbornReactions.notice(target,"MISS");
-      const badges=[...target.querySelectorAll(".battle-feedback-badge")];
-      const stage=target.closest(".battle-stage-3d").getBoundingClientRect();
-      const result={critical:number.textContent,labels:badges.map(e=>e.textContent),fit:[number,...badges].every(e=>{const r=e.getBoundingClientRect();return r.top>=stage.top&&r.bottom<=stage.bottom&&r.left>=stage.left&&r.right<=stage.right;})};
+      const lane=document.getElementById("enemyBattleFeedback");const badges=[...lane.querySelectorAll(".battle-feedback-badge")];
+      const strip=document.getElementById("battleMessageStrip").getBoundingClientRect();
+      const result={critical:number.textContent,labels:badges.map(e=>e.textContent),fit:[number,...badges].every(e=>e.parentElement===lane)&&strip.top>=Math.max(...["player","enemy"].map(side=>document.getElementById(side+"BattleMonster").getBoundingClientRect().bottom))};
       number.remove();badges.forEach(e=>e.remove());return result;
     });
     assert.match(feedback.critical,/CRIT -42/);
