@@ -475,3 +475,86 @@ test("connection lost after read pauses without starting a write, then reconnect
  online=true;await syncing.flush();
  assert.equal(writes,1);assert.equal(remote().payload.data.monsterHunterEconomy,"25");assert.equal(latest,"Cloud saved");
 });
+
+test("scanner initializes an unchanged new account save before accepting a scan",async()=>{
+ const {raw,state,transport,open,remote}=accountFixture();
+ await open(raw);
+ const sync=autosave({storage:state,transport,userId,online:()=>true});
+ const result=await sync.prepareForScan();
+ assert.equal(result.status,"ready");
+ assert.equal(remote().revision,1);
+ assert.deepEqual(result.remote.payload,snapshot(state));
+});
+
+test("scanner safely refreshes a newer cloud save only when this device has no unsynced edits",async()=>{
+ const {raw,state,transport,open,remote}=accountFixture();
+ await open(raw);let reloads=0;
+ const sync=autosave({storage:state,transport,userId,online:()=>true,reload:()=>reloads++});
+ state.setItem("monsterHunterEconomy","15");await sync.flush();
+ const newer=snapshot(state);newer.data.monsterHunterEconomy="25";
+ await transport.write(userId,newer,1);
+ const result=await sync.prepareForScan();
+ assert.equal(result.status,"refreshing");
+ assert.equal(reloads,1);
+ assert.equal(state.getItem("monsterHunterEconomy"),"25");
+ assert.equal(JSON.parse(state.getItem("cloudConflictBackup")).data.monsterHunterEconomy,"15");
+ assert.equal(remote().revision,2);
+ assert.equal((await sync.prepareForScan()).status,"stopped");
+});
+
+test("scanner blocks a real save conflict without writing either save or reloading",async()=>{
+ const {raw,state,transport,open,remote}=accountFixture();
+ await open(raw);let choices;
+ const sync=autosave({storage:state,transport,userId,online:()=>true,reload:()=>assert.fail("Unsafe reload"),status:(_,value)=>{choices=value;}});
+ state.setItem("monsterHunterEconomy","15");await sync.flush();
+ const newer=snapshot(state);newer.data.monsterHunterEconomy="25";
+ await transport.write(userId,newer,1);
+ state.setItem("monsterHunterEconomy","40");
+ assert.equal((await sync.prepareForScan()).status,"conflict");
+ assert.deepEqual(choices,{cloud:true,local:true});
+ assert.equal(state.getItem("monsterHunterEconomy"),"40");
+ assert.equal(remote().payload.data.monsterHunterEconomy,"25");
+ assert.equal(remote().revision,2);
+});
+
+test("same revision with different content never reports Cloud saved or overwrites a server snapshot",async()=>{
+ const {raw,state,transport,open,remote}=accountFixture();
+ await open(raw);
+ const sync=autosave({storage:state,transport,userId,online:()=>true});
+ state.setItem("monsterHunterEconomy","15");await sync.flush();
+ const inconsistent=snapshot(state);inconsistent.data.monsterHunterEconomy="99";
+ let message;
+ const check=autosave({storage:state,userId,online:()=>true,status:value=>{message=value;},transport:{
+   read:async()=>({revision:remote().revision,payload:inconsistent}),
+   write:async()=>assert.fail("Unexpected overwrite")
+ }});
+ assert.equal((await check.prepareForScan()).status,"conflict");
+ assert.notEqual(message,"Cloud saved");
+ assert.equal(state.getItem("monsterHunterEconomy"),"15");
+});
+
+test("scanner retries a transient save read and never proceeds offline or after stop",async()=>{
+ const {raw,state,transport,open}=accountFixture();
+ await open(raw);let reads=0,online=true;
+ const sync=autosave({storage:state,userId,online:()=>online,transport:{
+   read:async()=>{reads++;if(reads<=2)throw Error("temporary network interruption");return transport.read(userId);},
+   write:transport.write
+ }});
+ assert.equal((await sync.prepareForScan()).status,"ready");
+ assert.ok(reads>=3);
+ online=false;assert.equal((await sync.prepareForScan()).status,"offline");
+ sync.stop();assert.equal((await sync.prepareForScan()).status,"stopped");
+});
+
+test("scanner cannot auto-reload a newer cloud save that would remove a resolved encounter",async()=>{
+ const {raw,state,transport,open,remote}=accountFixture();
+ await open(raw);
+ const sync=autosave({storage:state,transport,userId,online:()=>true,reload:()=>assert.fail("Unsafe history loss")});
+ state.setItem("monsterDiscoveryExpansion",JSON.stringify({resolvedWildEncounters:["0299770000147"]}));
+ await sync.flush();
+ const stale=snapshot(state);stale.data.monsterDiscoveryExpansion=null;
+ await transport.write(userId,stale,1);
+ assert.equal((await sync.prepareForScan()).status,"conflict");
+ assert.match(state.getItem("monsterDiscoveryExpansion"),/0299770000147/);
+ assert.equal(remote().revision,2);
+});
