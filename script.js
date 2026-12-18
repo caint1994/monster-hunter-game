@@ -10690,7 +10690,7 @@ function finishBattle(won, message) {
   if (battleFinished) return;
   if(!won&&currentBattle?.mandatoryWildBarcode&&!settleWildEncounter(currentBattle))message+=" Encounter resolution could not be saved; retry after checking storage.";
   const chainSpeed=won&&currentBattle?.autoEnabled&&currentBattle.standardNumber>0&&!currentBattle.replayStage?(currentBattle.easySpeed||1):0;
-  const completedBattle=currentBattle;
+  const completedBattle=currentBattle, completedSpeed=currentBattle.easySpeed||1;
   battleFinished = true;
   globalThis.window?.ScanbornWeather?.sync(null);
   renderBattleConditionGuide(currentBattle);
@@ -10820,7 +10820,7 @@ function finishBattle(won, message) {
       scheduleNextEasyBattle(completedBattle,chainSpeed);
   };
   // Progress is already saved; the final hit gets its own presentation window.
-  if((completedBattle.easySpeed||1)>1)presentResult();
+  if(completedSpeed>1)presentResult();
   else{
     if(finalTurnStatus)finalTurnStatus.textContent="Final action — showing battle result shortly";
     setTimeout(presentResult,battleActionWait(completedBattle));
