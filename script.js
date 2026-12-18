@@ -7045,7 +7045,7 @@ function selectBattleMode(mode) {
       button.disabled=claimed||cleared<n||!expansionWritable||!collectionWritable;
       if(!button.disabled)button.className="arena-milestone-claim";
       if(typeof markClaimableReward==="function")markClaimableReward(button,!button.disabled);
-      button.onclick=()=>{if(claimArenaMilestone(n)){renderArenaMilestones();}else status.textContent="Reward could not be saved. Try again.";};
+      button.onclick=()=>{if(claimArenaMilestone(n)){renderArenaMilestones();if(typeof applyRewardNotificationBadges==="function")applyRewardNotificationBadges();}else status.textContent="Reward could not be saved. Try again.";};
       row.append(button);panel.append(row);
     }
   }
