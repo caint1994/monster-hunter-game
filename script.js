@@ -668,6 +668,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }}catch(e){}
   }
   renderSoundSetting();
+  globalThis.window?.ScanbornMusic?.init(gameStorage);
   soundButton.addEventListener("click",()=>{soundEnabled=!soundEnabled;try{gameStorage.setItem(soundKey,soundEnabled?"on":"off");}catch(e){}renderSoundSetting();if(soundEnabled){unlockAudio();audioContext?.resume().then(()=>playGameSound("reward")).catch(()=>{});}else if(audioContext){audioContext.close().catch(()=>{});audioContext=null;}});
   document.addEventListener("pointerdown",unlockAudio,{passive:true});
   document.addEventListener("keydown",unlockAudio);
@@ -899,6 +900,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (changedSection) window.scrollTo?.(0, 0);
     const previousSection=currentSection;
     currentSection = sectionId;
+    if(sectionId!=="battleSection"||!secureWildPending())globalThis.window?.ScanbornMusic?.scene(sectionId==="scannerSection"?"scanner":sectionId==="battleSection"&&pendingWildEncounter?"wild":"home",changedSection);
     if(sectionId==="homeSection"){renderHomeEnergy();renderVisibleDailyPlay();}
     if(changedSection&&sectionId==="collectionSection")restoreCollectionScroll();
     if(sectionId==="scannerSection"){
@@ -8825,6 +8827,8 @@ function selectBattleMode(mode) {
     try{
       scannerRevealDialog.showModal();
       scannerRevealActive=true;
+      if(destination==="battleSection")globalThis.window?.ScanbornMusic?.scene("wild",true);
+      else globalThis.window?.ScanbornMusic?.cue("discovery",null,destination==="firstHuntSection"?"home":"scanner");
       scannerRevealNext.focus?.({preventScroll:true});
       return true;
     }catch{
@@ -8837,6 +8841,7 @@ function selectBattleMode(mode) {
     if(!scannerRevealActive)return;
     scannerRevealActive=false;
     const destination=revealDestination;
+    globalThis.window?.ScanbornMusic?.scene(destination==="battleSection"?"wild":destination==="firstHuntSection"?"home":"scanner",true);
     // Restoring the same panel preserves the tutorial's real action handlers;
     // acknowledgment never repeats or grants a reward.
     revealHome.insertBefore(monsterPanel,revealAnchor?.parentNode===revealHome?revealAnchor:null);
@@ -10651,6 +10656,7 @@ function finishBattle(won, message) {
   }
   if(!finishedMotion)globalThis.window?.scanbornReactions?.finish(winnerArt,loserArt);
   playGameSound(won?"victory":"defeat");
+  if(currentSection==="battleSection")globalThis.window?.ScanbornMusic?.cue(won?"victory":"defeat",null,"home");
   if(won)gameVibrate([30,60,30]);
   surgeButton.disabled = true;
   attackButton.disabled = true;
@@ -11599,6 +11605,7 @@ function startArenaBattle(tutorial = false) {
     turn: 1
   };
 
+  globalThis.window?.ScanbornMusic?.scene(globalThis.window?.ScanbornMusic?.battleTrack(currentBattle)||"arena",true);
   entryPassive(currentBattle,"player");
   entryPassive(currentBattle,"enemy");
   renderArenaMonster(enemyBattleMonster, currentBattle.enemy);
@@ -12622,6 +12629,7 @@ battleAgainButton.addEventListener("click", () => {
   if (!currentBattle?.tutorial) {pendingWildEncounter = null;restoreWildEncounter();}
   stopEasyBattle(currentBattle,"");
   currentBattle = null;
+  globalThis.window?.ScanbornMusic?.scene(pendingWildEncounter?"wild":"home",true);
   globalThis.window?.ScanbornWeather?.sync(null);
   globalThis.window?.ScanbornTransitions?.reset();
   globalThis.window?.ScanbornBattleFX?.reset();
@@ -13035,6 +13043,8 @@ function renderSecureWild({deferFinish=false}={}){
   let panel=document.getElementById("secureWildBattlePanel");
   if(!panel){panel=document.createElement("div");panel.id="secureWildBattlePanel";battleArena.after(panel);}
   const view=secureWild.view();
+  if(view.receipt)globalThis.window?.ScanbornMusic?.cue(view.receipt.outcome==="won"?"victory":"defeat",view.encounter?.id||view.encounter?.barcode,"home");
+  else globalThis.window?.ScanbornMusic?.scene("wild");
   globalThis.window?.ScanbornWeather?.sync(null);
   battleArena.style.display="none";
   battleSetup.style.display=view.battle?"none":"block";

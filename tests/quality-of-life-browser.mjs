@@ -10,12 +10,12 @@ let server,browser,origin;
 before(async()=>{
   server=createServer(async(req,res)=>{
     const path=new URL(req.url,"http://localhost").pathname.slice(1)||"index.html";
-    if(!/^(?:[a-zA-Z0-9_.-]+\.(?:html|js|mjs|css)|(?:artwork|assets)\/[a-zA-Z0-9_./-]+\.(?:webp|png))$/.test(path)||path.includes("..")){
+    if(!/^(?:[a-zA-Z0-9_.-]+\.(?:html|js|mjs|css)|(?:artwork|assets)\/[a-zA-Z0-9_./-]+\.(?:webp|png|mp3))$/.test(path)||path.includes("..")){
       res.writeHead(404);res.end();return;
     }
     try{
       const file=await readFile(new URL(path,root));
-      const type=({html:"text/html",js:"text/javascript",mjs:"text/javascript",css:"text/css",webp:"image/webp",png:"image/png"})[path.split(".").at(-1)];
+      const type=({html:"text/html",js:"text/javascript",mjs:"text/javascript",css:"text/css",webp:"image/webp",png:"image/png",mp3:"audio/mpeg"})[path.split(".").at(-1)];
       res.writeHead(200,{"Content-Type":type});res.end(file);
     }catch{res.writeHead(404);res.end();}
   });
@@ -1499,4 +1499,41 @@ test("full-screen discovery holds monster, item, equipment and encounter reveals
     assert.equal(await page.locator("#battleSection").isVisible(),true);
     assert.deepEqual(errors,[]);
   }finally{await context.close();}
+});
+
+test("music opt-in plays real MP3s on mobile-sized game, changes on discovery and battle, and preserves progress",async()=>{
+ const {context,page,errors}=await fixture({highLevel:true});
+ try{
+  const waitTrack=name=>page.waitForFunction(n=>window.ScanbornMusic?.status()?.playing===n,name,{timeout:15000});
+  assert.equal(await page.evaluate(()=>window.ScanbornMusic.status().enabled),false);
+  assert.deepEqual(await page.evaluate(()=>performance.getEntriesByType("resource").filter(e=>e.name.includes("/assets/music/")).map(e=>e.name)),[]);
+  await page.evaluate(()=>window.showSection("settingsSection"));
+  const before=await saved(page);
+  await page.locator("#musicToggle").click();await waitTrack("home");
+  await page.locator("#musicVolume").fill("55");
+  assert.equal(await page.locator("#musicVolumeValue").textContent(),"55%");
+  assert.deepEqual(await saved(page),before);
+  assert.equal(await page.locator("#soundToggle").getAttribute("aria-pressed"),"false");
+  await page.evaluate(()=>window.showSection("scannerSection"));await waitTrack("scanner");
+  const barcode=await page.evaluate(()=>{window.__qolRewardSeeds=[62,176,257];return JSON.parse(localStorage.getItem("monsterCollection"))[0].barcode;});
+  await page.locator("#startButton").click();
+  await page.waitForFunction(()=>typeof window.__qolScan==="function"&&!document.getElementById("stopButton").hidden);
+  await page.evaluate(async code=>{await window.__qolScan(code,{result:{format:{formatName:"EAN_13"}}});window.__qolScan=null;},barcode);
+  await page.locator("#scannerRevealDialog").waitFor({state:"visible"});
+  await waitTrack("discovery");await acknowledgeDiscovery(page);await waitTrack("scanner");
+  await openBattle(page);
+  await page.locator("#battleMonsterSelect").getByRole("button",{name:"SELECT SCANBORN",exact:true}).first().click();
+  await page.locator("#startBattleButton").click();await waitTrack("arena");
+  await page.evaluate(()=>window.showSection("settingsSection"));await waitTrack("home");
+  await page.locator("#musicToggle").click();
+  assert.equal(await page.evaluate(()=>window.ScanbornMusic.status().playing),null);
+  const requests=await page.evaluate(()=>performance.getEntriesByType("resource").filter(e=>e.name.includes("/assets/music/")).map(e=>e.name));
+  assert.ok(requests.some(x=>x.includes("V2-06-Discovery")));assert.ok(requests.some(x=>x.includes("V2-04-Standard")));
+  assert.ok(!requests.some(x=>x.includes("V2-05-Rival")||x.includes("V2-08-Defeat")));
+  await page.reload({waitUntil:"domcontentloaded"});await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
+  await page.evaluate(()=>window.showSection("settingsSection"));
+  assert.equal(await page.locator("#musicToggle").getAttribute("aria-pressed"),"false");
+  assert.equal(await page.locator("#musicVolumeValue").textContent(),"55%");
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
 });

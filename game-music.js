@@ -1,0 +1,153 @@
+/* Independent local soundtrack player. Never writes gameplay/save keys. */
+(function(root){
+ "use strict";
+ const paths=Object.freeze({
+  home:"V2-01-Home-Dawn-of-the-Seeker.mp3",
+  scanner:"V2-02-Scanner-Beneath-the-Signal.mp3",
+  wild:"V2-03-Wild-Encounter-Predators-Pulse.mp3",
+  arena:"V2-04-Standard-Arena-Break-the-Limit.mp3",
+  rival:"V2-05-Rival-Boss-Cathedral-of-the-Rift.mp3",
+  discovery:"V2-06-Discovery-A-Spark-of-Wonder.mp3",
+  victory:"V2-07-Victory-Seekers-Triumph.mp3",
+  defeat:"V2-08-Defeat-The-Quiet-After.mp3"
+ });
+ const loops=new Set(["home","scanner","wild","arena","rival"]);
+ const cues=new Set(["discovery","victory","defeat"]);
+ const version="20261218-music1";
+ const keys={enabled:"scanbornMusicEnabled",volume:"scanbornMusicVolume"};
+ const level=n=>Number.isFinite(n)?Math.max(0,Math.min(100,Math.round(n))):35;
+ function createMusic({win,doc,storage,fetcher=win.fetch?.bind(win)}){
+  let enabled=false,volume=35,scene="home",cue=null,serial=0,ctx=null,master=null,active=null,request=null;
+  let unlocked=false,closed=false,failed=false,loading=false;
+  const heard=new Set(),retired=new Set();
+  try{enabled=storage.getItem(keys.enabled)==="on";const saved=storage.getItem(keys.volume);if(saved!==null)volume=level(Number(saved));}catch{}
+  const button=doc.getElementById("musicToggle"),slider=doc.getElementById("musicVolume"),status=doc.getElementById("musicStatus"),volText=doc.getElementById("musicVolumeValue");
+  const supported=Boolean((win.AudioContext||win.webkitAudioContext)&&fetcher);
+  function render(){
+   if(button){button.textContent=enabled?"♫ MUSIC ON":"♫ MUSIC OFF";button.setAttribute("aria-pressed",String(enabled));button.disabled=!supported;}
+   if(slider){slider.value=String(volume);slider.disabled=!supported;}
+   if(volText)volText.textContent=volume+"%";
+   if(status)status.textContent=!supported?"Music is unavailable in this browser.":failed&&enabled?"Music couldn't play. Tap a game control to retry.":"";
+  }
+  function persist(){
+   try{storage.setItem(keys.enabled,enabled?"on":"off");storage.setItem(keys.volume,String(volume));}catch{}
+  }
+  function volumeNow(){
+   if(!ctx||!master)return;
+   try{const t=ctx.currentTime;master.gain.cancelScheduledValues(t);master.gain.setTargetAtTime(enabled?volume/100:0,t,.025);}catch{}
+  }
+  function clean(record){
+   if(!record)return;
+   retired.delete(record);
+   try{record.source.disconnect();record.gain.disconnect();}catch{}
+  }
+  function stop(immediate=false){
+   if(!active)return;
+   const record=active;active=null;record.source.onended=()=>clean(record);
+   try{
+    if(!immediate&&ctx?.state==="running"){
+     retired.add(record);const now=ctx.currentTime;record.gain.gain.cancelScheduledValues(now);
+     record.gain.gain.setValueAtTime(record.gain.gain.value,now);record.gain.gain.linearRampToValueAtTime(0,now+.14);
+     record.source.stop(now+.15);return;
+    }
+    record.source.stop();
+   }catch{}
+   clean(record);
+  }
+  function cancel(immediate=false){
+   serial++;request?.abort();request=null;loading=false;stop(immediate);
+   if(immediate)for(const record of [...retired]){try{record.source.stop();}catch{}clean(record);}
+  }
+  function desired(){return cue?.track||scene;}
+  function reconcile(){
+   if(closed||!enabled||!supported||!unlocked||doc.hidden||ctx?.state!=="running")return;
+   const track=desired();
+   if(active?.track===track||request?.track===track)return;
+   cancel();
+   const token=serial,controller=new AbortController();controller.track=track;request=controller;loading=true;failed=false;render();
+   // Only the active track is decoded. Rapid navigation cancels stale fetches.
+   (async()=>{
+    try{
+     const response=await fetcher("assets/music/"+paths[track]+"?v="+version,{signal:controller.signal});
+     if(!response.ok)throw Error("music download failed");
+     const bytes=await response.arrayBuffer();
+     if(token!==serial||closed||!enabled||doc.hidden)return;
+     const owner=ctx;
+     const buffer=await owner.decodeAudioData(bytes);
+     if(token!==serial||closed||!enabled||doc.hidden||owner!==ctx||ctx.state!=="running")return;
+     const source=ctx.createBufferSource(),gain=ctx.createGain(),now=ctx.currentTime;
+     source.buffer=buffer;source.loop=loops.has(track);gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(1,now+.12);
+     source.connect(gain);gain.connect(master);
+     const record={track,source,gain};
+     source.onended=()=>{
+      clean(record);if(active!==record)return;active=null;
+      if(cue?.track===track){cue=null;reconcile();}
+     };
+     active=record;source.start();
+    }catch(e){if(token===serial&&!controller.signal.aborted){failed=true;stop(true);render();}}
+    finally{if(token===serial){request=null;loading=false;render();}}
+   })();
+  }
+  function unlock(){
+   if(closed||!enabled||!supported||doc.hidden)return;
+   try{
+    if(!ctx||ctx.state==="closed"){
+     const Audio=win.AudioContext||win.webkitAudioContext;
+     ctx=new Audio();master=ctx.createGain();master.gain.value=volume/100;master.connect(ctx.destination);
+     ctx.onstatechange=()=>{if(ctx?.state==="running")reconcile();};
+    }
+    unlocked=true;volumeNow();
+    if(ctx.state==="running")reconcile();
+    else Promise.resolve(ctx.resume()).then(()=>{if(enabled&&!doc.hidden)reconcile();}).catch(()=>{if(enabled){failed=true;render();}});
+   }catch{failed=true;render();}
+  }
+  function setEnabled(value){
+   enabled=Boolean(value)&&supported;persist();failed=false;render();
+   if(enabled){unlock();return;}
+   cue=null;unlocked=false;cancel(true);volumeNow();
+   const old=ctx;ctx=null;master=null;
+   try{old?.close()?.catch(()=>{});}catch{}
+  }
+  function setVolume(value){volume=level(Number(value));persist();volumeNow();render();}
+  function setScene(track,interrupt=false){
+   if(!loops.has(track))return;
+   if(scene===track&&(!interrupt||!cue))return;
+   const previous=desired();scene=track;cue=null;
+   if(previous!==track||interrupt){cancel();reconcile();}
+  }
+  function playCue(track,id,after=scene){
+   if(!cues.has(track)||!loops.has(after))return;
+   const key=id==null?null:track+":"+String(id);
+   if(key&&heard.has(key))return;
+   if(key){heard.add(key);if(heard.size>128)heard.delete(heard.values().next().value);}
+   scene=after;
+   if(!enabled||!unlocked||doc.hidden){cue=null;return;}
+   cue={track};cancel();reconcile();
+  }
+  function background(){
+   cue=null;cancel(true);try{ctx?.suspend()?.catch(()=>{});}catch{}
+  }
+  function visibility(){if(doc.hidden)background();else if(unlocked)unlock();}
+  function pageHide(){background();}
+  function pageShow(){if(unlocked&&!doc.hidden)unlock();}
+  button?.addEventListener("click",()=>setEnabled(!enabled));
+  slider?.addEventListener("input",()=>setVolume(slider.value));
+  // Do not attempt autoplay until a trusted user gesture. AudioContext.resume()
+  // is initiated synchronously by pointer/keyboard/touch or the music button.
+  doc.addEventListener("pointerdown",unlock,{passive:true});
+  doc.addEventListener("touchend",unlock,{passive:true});
+  doc.addEventListener("keydown",unlock);
+  doc.addEventListener("visibilitychange",visibility);
+  win.addEventListener("pagehide",pageHide);win.addEventListener("pageshow",pageShow);
+  render();
+  return {scene:setScene,cue:playCue,setEnabled,setVolume,unlock,status:()=>({enabled,volume,scene,playing:active?.track||null,loading,failed}),destroy(){
+   closed=true;cancel(true);try{ctx?.close()?.catch(()=>{});}catch{}
+   doc.removeEventListener("pointerdown",unlock);doc.removeEventListener("touchend",unlock);doc.removeEventListener("keydown",unlock);
+   doc.removeEventListener("visibilitychange",visibility);win.removeEventListener("pagehide",pageHide);win.removeEventListener("pageshow",pageShow);
+  }};
+ }
+ // Separate pure routing, used by the offline battle and its regression checks.
+ function battleTrack(b){if(!b)return "home";if(b.secretCode||b.championship||b.towerFloor||b.rivalLadder||b.rivalNumber>0||b.regionIndex!=null||b.storyTrial!=null)return "rival";if(b.wildEncounter)return "wild";return "arena";}
+ if(typeof module==="object"&&module.exports)module.exports={createMusic,battleTrack,paths,keys};
+ if(root){let player;root.ScanbornMusic={init(storage){if(!player)player=createMusic({win:root,doc:root.document,storage});return player;},scene:(...a)=>player?.scene(...a),cue:(...a)=>player?.cue(...a),battleTrack,status:()=>player?.status()};}
+})(typeof window!=="undefined"?window:null);
