@@ -23,8 +23,9 @@ export function readCloudBase(storage) {
   return {revision: revision === null ? null : Number(revision), payload: null};
 }
 
-export function replaceAccountSave(storage, payload, revision, backup = false) {
+export function replaceAccountSave(storage, payload, revision, backup = false, baseline = payload) {
   validateSnapshot(payload);
+  validateSnapshot(baseline);
   const previous = snapshot(storage);
   function apply(data) {
     for (const key of SAVE_KEYS) {
@@ -35,7 +36,7 @@ export function replaceAccountSave(storage, payload, revision, backup = false) {
   if (backup) storage.setItem("cloudConflictBackup", JSON.stringify(previous));
   try {
     apply(payload.data);
-    saveCloudBase(storage, payload, revision);
+    saveCloudBase(storage, baseline, revision);
   } catch (error) {
     apply(previous.data);
     throw error;

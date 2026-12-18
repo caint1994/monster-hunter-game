@@ -416,6 +416,17 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
       <div><strong>On this device</strong><p id="recoveryLocalStatus">Checking local save…</p></div>
       <div><strong>Cloud sync</strong><p id="recoveryCloudStatus">Guest progress is stored on this device.</p><button id="retryCloudSave" type="button" hidden>Retry cloud sync</button></div>
     </div>
+    <div id="recoverySaveComparison" hidden>
+      <h4>Review different saves</h4>
+      <div class="recovery-status-grid">
+        <div><strong>This device</strong><p id="recoveryDeviceSummary"></p></div>
+        <div><strong>Cloud save</strong><p id="recoveryRemoteSummary"></p><p id="recoveryRemoteUpdated"></p></div>
+      </div>
+      <p>Both saves are retained until you choose. Export your current save first. Compare your progress before replacing either version.</p>
+      <button id="recoveryUseCloud" type="button" hidden>Load cloud progress</button>
+      <button id="recoveryUseDevice" type="button" hidden>Keep this device’s progress</button>
+      <p id="recoveryChoiceBlocked" hidden>Neither save can be safely selected because encounter history differs. Keep your backup and contact support.</p>
+    </div>
     <button id="createRecoveryCheckpoint" type="button">Create checkpoint now</button>
     <div class="recovery-status-grid">
       <div><strong>Latest checkpoint</strong><p id="latestRecoveryInfo">Checking…</p><button id="exportLatestRecoveryButton" type="button" disabled>Export latest checkpoint</button></div>
@@ -1049,7 +1060,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="world-effects.js?v=2"></script>
 <script src="interface-effects.js?v=2"></script>
 <script src="polish-effects.js?v=1"></script>
-<script src="script.js?v=20261218-scan-sync1"></script>
+<script src="script.js?v=20261218-auto-reconcile1"></script>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
 <p>Two free Arena modes, each with its own ranking. Keep this lobby open while searching or battling.</p>
