@@ -722,6 +722,11 @@ test('an active secure wild battle restores the server turn and applies the next
     assert.equal(await enemyArt.getAttribute('data-pose'),'left');
     assert.equal(await panel.locator('.polish-aura').count(),0);
     assert.equal(await panel.locator('.polish-arena').count(),1);
+    await panel.getByText("Switch Scanborn",{exact:true}).click();
+    const activeChoice=panel.locator(".battle-switch-card").first();
+    assert.match(await activeChoice.locator(".battle-switch-summary").textContent(),/80\/100 HP/);
+    assert.equal(await activeChoice.isDisabled(),true);
+    await panel.getByText("Switch Scanborn",{exact:true}).click();
     assert.equal(await panel.locator('#battleControls').isVisible(),false);
     assert.equal(await panel.locator('#battleControls').evaluate(el=>el.inert),true);
     const compact=await page.evaluate(()=>{
@@ -774,6 +779,9 @@ test('an active secure wild battle restores the server turn and applies the next
     await panel.getByRole('button',{name:'EMBER BITE',exact:true}).click();
     await panel.getByText('Turn 6',{exact:true}).waitFor();
     assert.ok(await panel.getByText('HP 57 / 100',{exact:true}).isVisible());
+    const hpColor=await panel.locator("#enemyHealthBar").evaluate(e=>e.style.background);
+    const enemyPercent=await panel.locator("#enemyHealthBar").evaluate(e=>parseFloat(e.style.width));
+    assert.equal(hpColor,enemyPercent<=25?"rgb(239, 68, 68)":enemyPercent<=50?"rgb(251, 191, 36)":"rgb(34, 197, 94)");
     await page.waitForFunction(()=>window.__wildVisualCalls.some(c=>c[0]==='enemyBattleMonster'&&c[1]==='playerBattleMonster')&&window.__wildVisualCalls.some(c=>c[0]==='hit'&&c[1]==='enemyBattleMonster')&&window.__wildVisualCalls.some(c=>c[0]==='playerBattleMonster'&&c[1]==='enemyBattleMonster'));
     await assertNoGuestWrites(page);await page.close();
     const reopened=await newPage();reopened.setDefaultTimeout(15000);await reopened.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(reopened);

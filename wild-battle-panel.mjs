@@ -1,5 +1,5 @@
 // Render exclusively from server snapshots. Never call the offline combat engine.
-export function renderWildBattlePanel({root, client, execute, moveLabel, artwork, onReload, presentation}) {
+export function renderWildBattlePanel({root, client, execute, moveLabel, artwork, speciesType, onReload, presentation}) {
   root.replaceChildren();
   const view=client.view();
   const {encounter,battle,receipt,busy,uncertain}=view;
@@ -54,7 +54,7 @@ export function renderWildBattlePanel({root, client, execute, moveLabel, artwork
     add("h3",state[side+"Species"]+" · Lv "+combat.level,card);
     if(artwork){const art=artwork(combat,side);if(art)card.append(art);}
     add("p","HP "+state[side+"HP"]+" / "+state[side+"MaxHP"],card);
-    const hp=add("progress","",card);hp.max=state[side+"MaxHP"];hp.value=state[side+"HP"];hp.style.width="100%";
+    const hp=add("progress","",card);hp.max=state[side+"MaxHP"];hp.value=state[side+"HP"];hp.style.width="100%";hp.style.accentColor=hp.value<=hp.max*.25?"#ef4444":hp.value<=hp.max*.5?"#fbbf24":"#22c55e";
     add("p","Signal "+state[side+"Signal"]+" / 100",card);
     const condition=state[side+"Condition"];if(condition?.remaining>0)add("p",condition.kind+" · "+condition.remaining+" action"+(condition.remaining===1?"":"s")+" remaining",card);
   }
@@ -79,7 +79,9 @@ export function renderWildBattlePanel({root, client, execute, moveLabel, artwork
   for(const [i,m] of (state.squad||state.playerSquad||[]).entries()){
     const active=i===state.activeSquadIndex;
     const hp=active?state.playerHP:m.hp;
-    button((active?"Active: ":"Switch: ")+m.species+" • "+hp+"/"+m.maxHP+" HP",()=>client.action("switch",undefined,i),locked||active||hp<=0||state.playerCondition?.kind==="rooted"&&state.playerCondition.remaining>0,squadMenu.options,{kind:"switch",target:i});
+    const title=(active?"Active: ":"Switch: ")+m.species;
+    const choice=button(title+" • "+hp+"/"+m.maxHP+" HP",()=>client.action("switch",undefined,i),locked||active||hp<=0||state.playerCondition?.kind==="rooted"&&state.playerCondition.remaining>0,squadMenu.options,{kind:"switch",target:i});
+    doc.defaultView?.scanbornReactions?.switchCard?.(choice,{title,species:m.species,type:speciesType?.(m.species),summary:hp+"/"+m.maxHP+" HP"+(hp<=0?" · Fainted":""),hp,maxHP:m.maxHP});
   }
   const itemMenu=disclosure(extras,"Battle items");
   for(const [key,label] of [["potion","Healing Potion"],["battery","Signal Battery"],["shield","Shield Capsule"]]){

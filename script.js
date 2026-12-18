@@ -203,8 +203,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (!testMode) {
         const [{createWildBattleClient}, {renderWildBattlePanel}, {createWildBattleVisuals}] = await Promise.all([
           import("./wild-battle-client.mjs?v=1"),
-          import("./wild-battle-panel.mjs?v=4-battle-focus"),
-          import("./wild-battle-visuals.mjs?v=1")
+          import("./wild-battle-panel.mjs?v=20261218-feedback1"),
+          import("./wild-battle-visuals.mjs?v=20261218-feedback1")
         ]);
         if (accountEnded) return;
         secureWildPanelRenderer = renderWildBattlePanel;
@@ -1632,6 +1632,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     b.conditions??=new Map();
     if(combatCondition(b[other]))return "";
     b.conditions.set(b[other],{kind,remaining:rule[1],lastTurn:-1});
+    if(!b.easySpeed||b.easySpeed<=1)globalThis.window?.scanbornReactions?.notice?.(other==="player"?playerBattleMonster:enemyBattleMonster,kind.toUpperCase(),340);
     return " "+b[other].name+" suffers "+kind+"!";
   }
   function conditionTurn(side,physical=false){
@@ -10045,7 +10046,7 @@ function renderSwitchChoices() {
   if (!currentBattle || battleFinished) return;
   const battle=currentBattle;
   const explanation=document.createElement("p");
-  explanation.textContent="Switching costs a turn. The enemy can respond before your new Scanborn attacks. Entry previews exclude the counterattack and later effects.";
+  explanation.textContent="Switching costs a turn. Entry HP and Signal exclude the enemy counterattack.";
   squadSwitchPanel.appendChild(explanation);
   const close=document.createElement("button");close.type="button";close.textContent="Close switch menu";close.onclick=()=>{squadSwitchPanel.hidden=true;};squadSwitchPanel.appendChild(close);
   battle.squad.forEach((member,index)=>{
@@ -10064,6 +10065,16 @@ function renderSwitchChoices() {
       "\nEnemy elements: "+preview.enemyFactors.map(move=>battleTypeNames[move.type]+" ×"+move.factor).join(" / ")+
       (preview.exposed?" · Elemental risk":preview.resistant?" · Resists enemy elements":"")+
       (preview.counters.length?" · Elemental counter available":"");
+    globalThis.window?.scanbornReactions?.switchCard?.(button,{
+      title:"SWITCH TO "+name.toUpperCase()+" · "+role,species:member.monster.name,
+      type:battleElements(member.monster).map(t=>battleTypeSymbols[t]+" "+battleTypeNames[t]).join(" / "),
+      summary:"Entry HP "+preview.hp+"/"+member.maxHP+" · Signal "+preview.signal+effectLabel(member.monster),
+      detail:(preview.hazard?preview.hazard+" — "+preview.hazardDetail+"\n":"")+
+        "Available moves: "+available+"\nEnemy elements: "+preview.enemyFactors.map(move=>battleTypeNames[move.type]+" ×"+move.factor).join(" / ")+
+        (preview.exposed?" · Elemental risk":preview.resistant?" · Resists enemy elements":"")+
+        (preview.counters.length?" · Elemental counter available":""),
+      hp:preview.hp,maxHP:member.maxHP
+    });
     button.style.whiteSpace="pre-line";
     button.style.textAlign="left";
     button.disabled=pacedBattle===battle||combatCondition(battle.player)?.kind==="rooted";
@@ -10187,7 +10198,7 @@ function moveVisual(side,title,from=side){
   const origin=from==="player"?playerBattleMonster:enemyBattleMonster;
   return window.scanbornMoves.play(target,origin,title,origin?.dataset.element);
 }
-function battleEffect(side, amount, kind = "hit", typed=false, move="", critical=false, strong=false) {
+function battleEffect(side, amount, kind = "hit", typed=false, move="", critical=false, strong=false, resisted=false) {
   if(typeof currentBattle!=="undefined"&&currentBattle?.easySpeed>1)return;
   const container=side==="player"?playerBattleMonster:enemyBattleMonster;
   // Retain audible combat feedback; combat math and text logs run elsewhere.
@@ -10207,13 +10218,13 @@ function battleEffect(side, amount, kind = "hit", typed=false, move="", critical
   if(animated&&number.style){
     number.style.animationDelay="340ms";
     number.style.animationFillMode="both";
-    number.style.top="-8px";
+    // Keep number inside the fighter card, above the artwork.
   }
   if(kind==="hit" && amount>0)globalThis.window?.scanbornReactions?.hit(container,
-    side==="player"?playerHealthBar:enemyHealthBar,side,animated?340:0,critical,strong,number);
+    side==="player"?playerHealthBar:enemyHealthBar,side,animated?340:0,critical,strong,number,resisted);
   if(kind==="hit"&&amount>0)globalThis.window?.ScanbornPolishFX?.impact(container,{type,move:title,critical,strong,delay:animated?340:0});
   container.append(number);
-  setTimeout(()=>number.remove(),animated?1200:850);
+  setTimeout(()=>number.remove(),animated?1320:980);
 }
 
 function celebrationArt() {
@@ -10288,9 +10299,9 @@ function updateBattleHealth() {
   enemyHealthText.textContent = enemyHP + " / " + enemyMax + " HP"+conditionLabel(currentBattle.enemy)+(currentBattle.enemyGuard?" · Guarding":"");
 
   playerHealthBar.style.background =
-    playerHP <= playerMax * 0.25 ? "#ef4444" : "#22c55e";
+    playerHP <= playerMax * 0.25 ? "#ef4444" : playerHP <= playerMax * 0.5 ? "#fbbf24" : "#22c55e";
   enemyHealthBar.style.background =
-    enemyHP <= enemyMax * 0.25 ? "#ef4444" : "#22c55e";
+    enemyHP <= enemyMax * 0.25 ? "#ef4444" : enemyHP <= enemyMax * 0.5 ? "#fbbf24" : "#22c55e";
 }
 
 function bossVisual(title,phase=false){
@@ -11218,6 +11229,7 @@ function enemyAttack(previousAction = "") {
     const hit=rollCoreHit(enemyCore,damage,Math.random,enemy);
     if(!hit.damage){
       globalThis.window?.ScanbornBattleFX?.event("player","miss");
+      if(currentBattle.easySpeed<=1||!currentBattle.easySpeed)globalThis.window?.scanbornReactions?.notice?.(playerBattleMonster,"MISS");
       battleLog.textContent="TURN "+currentBattle.turn+": "+previousAction+" "+enemy.name+
         " missed with "+(usedSpecialty?usedSpecialty.name:breakingGuard?"RIFT BREAKER":speciesMove(enemy,true))+"!";
       updateBattleSignals();
@@ -11273,9 +11285,10 @@ function enemyAttack(previousAction = "") {
   currentBattle.playerHP = Math.max(0, currentBattle.playerHP - actual);
   const enemyMove=usedSpecialty?coreMoves[enemyCore].name:enemyCore==="breaker"?"Rift Breaker":enemyCore?speciesMove(enemy,secondaryMove):
     jamHit?"Signal Jam":specialMotion?bossMember?.bossMove:"Power Strike";
+  const feedbackAffinity=!breakingGuard&&(enemyCore||specialMotion)&&globalThis.window?.scanbornReactions
+    ?elementMultiplier(enemy,player,secondaryMove||specialMotion,currentBattle):1;
   battleEffect("player", actual, "hit", secondaryMove || specialMotion,enemyMove,criticalHit,
-    Boolean(!breakingGuard && (enemyCore || specialMotion) && globalThis.window?.scanbornReactions &&
-      elementMultiplier(enemy,player,secondaryMove||specialMotion,currentBattle)>1));
+    feedbackAffinity>1,feedbackAffinity<1);
   if(secondaryMove)action+=inflictMoveCondition("enemy",actual);
   if(usedSpecialty?.tactical){const note=applyTacticalMoveEffect(currentBattle,usedSpecialty.tactical,actual,"enemy");if(note)action+=" "+note;}
   updateBattleHealth();
@@ -11699,7 +11712,7 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
     }
   }
   battleEffect("enemy", actualDamage, "hit", motionStyle === "special",
-    visualTitle||action.replace(/^(uses|unleashes) /i,""),critical,advantage||extraStrong);
+    visualTitle||action.replace(/^(uses|unleashes) /i,""),critical,advantage||extraStrong,typeof bonus==="string"&&bonus.includes("Element resisted!"));
   gainSignal("player", charge);
   updateBattleHealth();
   updateBattleSignals();
@@ -12153,7 +12166,7 @@ function useCoreMove(key){
     const base=move.pierce?getMoveDamage(player,enemy,move.power,false,true):
       standardMoveDamage(player,enemy,!!move.energy)*move.power;
     const hit=rollCoreHit(key,Math.round(base));
-    if(!hit.damage){globalThis.window?.ScanbornBattleFX?.event("enemy","miss");endPlayerTurn(player.name+" missed with "+name+"!");return;}
+    if(!hit.damage){globalThis.window?.ScanbornBattleFX?.event("enemy","miss");if(!battle.easySpeed||battle.easySpeed<=1)globalThis.window?.scanbornReactions?.notice?.(enemyBattleMonster,"MISS");endPlayerTurn(player.name+" missed with "+name+"!");return;}
     const multiplier=elementMultiplier(player,enemy,!!move.energy);
     const note=move.pierce?"Piercing attack!":multiplier>1?"Elemental advantage!":multiplier<1?"Element resisted!":"";
     applyPlayerAttack(hit.damage,"uses "+name,false,(hit.critical?"Critical hit! ":"")+note,
@@ -13092,6 +13105,7 @@ function renderSecureWild({deferFinish=false}={}){
   };
   secureWildPanelRenderer({
     root:panel,client:secureWild,execute,moveLabel,
+    speciesType:species=>speciesProfiles[normalize({species}).name]?.type||"",
     artwork:(combat,side)=>createBattleArtwork(normalize(combat),side),
     presentation:secureWildVisuals,
     onReload:receipt=>secureWildReload(receipt)
