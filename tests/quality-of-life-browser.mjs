@@ -1577,6 +1577,16 @@ test("focused combat fits both fighters and every move above the fold at small i
    assert.ok(layout.tools.every(t=>t.height>=44&&t.bottom<=Math.min(...layout.arms.map(a=>a.top))),JSON.stringify(layout));
    assert.ok([...layout.arms,...layout.controls].every(b=>b.top>=0&&b.bottom<=height+1&&b.left>=0&&b.right<=width+1),JSON.stringify(layout));
    assert.ok(layout.controls.every(b=>b.height>=44));
+   // Random move kits must not make the bottom row overflow the viewport.
+   const worst=await page.evaluate(()=>{
+    const moves=[...document.querySelectorAll("#battleControls button.core-move")];
+    const labels=moves.map(e=>e.dataset.compactLabel);
+    try{
+     for(const move of moves)move.dataset.compactLabel="⚡ THUNDER STRIKE\n55 Signal · Need 55\nAdvantage ×1.44";
+     return [...document.querySelectorAll("#battleControls button:not([hidden])")].map(e=>e.getBoundingClientRect().bottom);
+    }finally{moves.forEach((move,i)=>move.dataset.compactLabel=labels[i]);}
+   });
+   assert.ok(worst.every(bottom=>bottom<=height+1),JSON.stringify({width,height,worst}));
    assert.equal(await page.locator(".battle-stage-3d .polish-aura").count(),0);
    assert.equal(await page.locator(".battle-stage-3d .polish-arena").count(),1);
    const glow=await page.evaluate(()=>{
