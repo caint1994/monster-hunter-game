@@ -292,7 +292,12 @@ async function fixtureContext(options = {}) {
   }, {initial,config:{accountId,secondId,...options},remote:options.noCloud?null:{payload,revision:7,schema_version:45,updated_at:'2026-12-01T10:00:00Z'}});
   await context.route('**/*', route => {
     const url = route.request().url();
-    if (url.startsWith(origin + '/')) return route.continue();
+    if (url.startsWith(origin + '/')) {
+      // The real rig/effect scripts are required for the secure-wild visual
+      // regression only. Keep unrelated session fixtures lightweight.
+      if(!options.wildBattle&&/\/(?:battle-moves|reactions|emberfang|tideclaw|battle-effects|polish-effects)\.js(?:\?|$)/.test(url)) return route.abort();
+      return route.continue();
+    }
     if (url === 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm') {
       return route.fulfill({status:200,contentType:'text/javascript',body:sdk,headers:{'Access-Control-Allow-Origin':'*'}});
     }
@@ -704,7 +709,7 @@ test('an active secure wild battle restores the server turn and applies the next
   }};
   const {context,newPage}=await fixtureContext({wildEncounter:encounter,wildBattle:battle});
   try {
-    const page=await newPage();await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(page);
+    const page=await newPage();page.setDefaultTimeout(15000);await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(page);
     const panel=page.locator('#secureWildBattlePanel');
     await panel.getByText('Turn 4',{exact:true}).waitFor();
     assert.equal(await page.locator('#battleArena').isVisible(),false);
@@ -756,7 +761,7 @@ test('an active secure wild battle restores the server turn and applies the next
     assert.ok(await panel.getByText('HP 57 / 100',{exact:true}).isVisible());
     await page.waitForFunction(()=>window.__wildVisualCalls.some(c=>c[0]==='enemyBattleMonster'&&c[1]==='playerBattleMonster')&&window.__wildVisualCalls.some(c=>c[0]==='hit'&&c[1]==='enemyBattleMonster')&&window.__wildVisualCalls.some(c=>c[0]==='playerBattleMonster'&&c[1]==='enemyBattleMonster'));
     await assertNoGuestWrites(page);await page.close();
-    const reopened=await newPage();await reopened.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(reopened);
+    const reopened=await newPage();reopened.setDefaultTimeout(15000);await reopened.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(reopened);
     await reopened.locator('#secureWildBattlePanel').getByText('Turn 6',{exact:true}).waitFor();
     assert.equal((await calls(reopened)).filter(c=>c.name==='invoke'&&c.operation==='action').length,2);
     await assertNoGuestWrites(reopened);
@@ -775,7 +780,7 @@ test('lost victory settlement response recovers the receipt and loads awarded pr
   }};
   const {context,newPage}=await fixtureContext({wildEncounter:encounter,wildBattle:battle,wildSettlement:{xp:12,loseResponse:true}});
   try {
-    const page=await newPage();await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(page);
+    const page=await newPage();page.setDefaultTimeout(15000);await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(page);
     const panel=page.locator('#secureWildBattlePanel');
     await panel.getByText('Battle complete. Secure reward settlement is pending.',{exact:true}).waitFor();
     assert.equal(await page.locator('script[src^="emberfang.js"],script[src^="tideclaw.js"]').count(),0,'settlement recovery does not reload old battle rigs');
@@ -796,7 +801,7 @@ test('lost victory settlement response recovers the receipt and loads awarded pr
     assert.equal((await calls(page)).filter(c=>c.name==='invoke'&&c.operation==='settle').length,1);
     await assertNoGuestWrites(page);
     await page.close();
-    const reopened=await newPage();await reopened.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(reopened);
+    const reopened=await newPage();reopened.setDefaultTimeout(15000);await reopened.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(reopened);
     assert.equal(JSON.parse((await saved(reopened))[prefix+'monsterCollection'])[0].xp,monster.xp+12);
     assert.equal((await calls(reopened)).filter(c=>c.name==='invoke'&&c.operation==='settle').length,1);
     await assertNoGuestWrites(reopened);
