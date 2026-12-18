@@ -190,3 +190,12 @@
  #battleArena .battle-stage-3d .signal-label,#secureWildBattlePanel .secure-wild-stage .signal-label{margin:2px 0}
  #battleArena .battle-stage-3d .health-bar,#secureWildBattlePanel .secure-wild-stage .health-bar{margin-top:2px}
 }
+@media(max-width:360px) and (max-height:600px){
+ :root:not(.scanborn-large-text) #battleArena #compactBattleControls #battleControls {
+  grid-template-rows:62px 62px 44px;
+ }
+ :root:not(.scanborn-large-text) #battleArena #compactBattleControls #battleControls button{min-height:44px;max-height:100%;padding:2px 2px;align-self:stretch}
+ :root:not(.scanborn-large-text) #battleArena #compactBattleControls #battleControls button.core-move[data-compact-label]::before{
+  font-size:10px;line-height:1.08;overflow-wrap:normal;
+ }
+}

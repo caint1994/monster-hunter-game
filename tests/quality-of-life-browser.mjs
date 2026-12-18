@@ -1582,7 +1582,7 @@ test("focused combat fits both fighters and every move above the fold at small i
     const moves=[...document.querySelectorAll("#battleControls button.core-move")];
     const labels=moves.map(e=>e.dataset.compactLabel);
     try{
-     for(const move of moves)move.dataset.compactLabel="⚡ THUNDER STRIKE\n55 Signal · Need 55\nAdvantage ×1.44";
+     for(const move of moves)move.dataset.compactLabel="CINDERSTEP STRIKE\n−55 · Need 55\n×1.44";
      return [...document.querySelectorAll("#battleControls button:not([hidden])")].map(e=>e.getBoundingClientRect().bottom);
     }finally{moves.forEach((move,i)=>move.dataset.compactLabel=labels[i]);}
    });
