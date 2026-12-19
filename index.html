@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="battle-focus.css?v=20261218-forcedswitch1">
   <link rel="stylesheet" href="battle-hub.css?v=20261218-hub1">
   <link rel="stylesheet" href="battle-squad.css?v=20261219-squad1">
+  <link rel="stylesheet" href="collection-ui.css?v=20261219-collection1">
   <link rel="stylesheet" href="weather-effects.css?v=1">
   <style>
 #musicToggle{font-size:12px;min-height:44px;padding:8px 14px;border-radius:12px;margin:4px auto;background:#15263d;color:#e2e8f0;border:1px solid #64748b}#musicToggle[aria-pressed="true"]{border-color:#4ade80;color:#86efac}
@@ -573,7 +574,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 
 <section id="collectionSection" class="collection-panel">
   <div class="collection-heading">
-    <h2>BornDex</h2>
+    <h2 id="collectionHeading" tabindex="-1">Your Scanborn</h2>
     <div class="collection-total">
       <strong id="collectionCount">0</strong>
       <span>Collected</span>
@@ -584,19 +585,14 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <button id="reserveMonstersButton" type="button" aria-pressed="false">Sanctuary (0)</button>
   </div>
   <p id="monsterReserveStatus" role="status"></p>
-  <label for="collectionSearch" style="display:block;margin:12px 0">Find a Scanborn
-    <input id="collectionSearch" type="search" maxlength="80" placeholder="Search name, nickname or barcode" autocomplete="off" style="width:100%;min-height:44px;font-size:16px;margin-top:6px" aria-controls="collectionList">
-  </label>
+  <input id="collectionSearch" type="search" maxlength="80" placeholder="Search monsters" autocomplete="off" aria-label="Find a Scanborn by name, nickname or barcode" aria-controls="collectionList">
   <div class="collection-favourite-toolbar" role="group" aria-label="Pinned Scanborn filter">
     <button id="collectionPinnedFilter" type="button" aria-pressed="false">☆ Pinned only (0)</button>
-    <span id="collectionPinnedHint">Pin favourites for quick access and protection from Essence Extraction on this device.</span>
+    <label class="collection-sort-label"><span class="collection-sr-only">Sort by</span><select id="collectionSort"><option value="prestige">Highest prestige</option><option value="level">Highest level</option><option value="rarity">Highest rarity</option><option value="power">Highest power</option><option value="speed">Fastest</option><option value="name">Name A–Z</option><option value="original">Collection order</option></select></label>
   </div>
   <details id="collectionFilterFoldout" class="collection-foldout">
-    <summary>Sort &amp; filter</summary>
+    <summary>Filters</summary>
     <div class="collection-filters">
-      <label>Sort by
-        <select id="collectionSort"><option value="prestige">Highest prestige</option><option value="level">Highest level</option><option value="rarity">Highest rarity</option><option value="power">Highest power</option><option value="original">Collection order</option></select>
-      </label>
       <label>Battle role
         <select id="collectionRoleFilter"><option value="all">All roles</option><option value="tank">Tank</option><option value="attacker">Attacker</option><option value="support">Support</option><option value="disruptor">Disruptor</option></select>
       </label>
@@ -606,12 +602,22 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
       <label>Rarity
         <select id="collectionRarityFilter"><option value="all">All rarities</option><option value="Common">Common</option><option value="Uncommon">Uncommon</option><option value="Rare">Rare</option><option value="Epic">Epic</option><option value="Legendary">Legendary</option><option value="Mythical">Mythical</option></select>
       </label>
-      
+      <label>Level<select id="collectionLevelFilter"><option value="all">All levels</option><option value="1-25">1–25</option><option value="26-50">26–50</option><option value="51-75">51–75</option><option value="76-100">76–100</option></select></label>
       <button id="collectionClearFilters" type="button">Clear filters</button>
     </div>
   </details>
+  <button id="collectionQuestRewardsButton" class="secondary" type="button" hidden>View claimable monster quests</button>
+  <div id="collectionProfile" class="inventory-card" hidden></div>
+  <p id="collectionFilterStatus" role="status" aria-live="polite"></p>
+  <div id="collectionList" class="monster-grid"></div>
+  <nav id="collectionPager" class="collection-pager" aria-label="Collection pages" hidden>
+    <button id="collectionPrevPage" type="button" aria-label="Previous collection page">‹ Previous</button>
+    <span id="collectionPageLabel" aria-live="polite"></span>
+    <button id="collectionNextPage" type="button" aria-label="Next collection page">Next ›</button>
+  </nav>
   <details class="collection-foldout">
     <summary>Collection stats &amp; showcase</summary>
+    <p id="collectionPinnedHint">Pin favourites for quick access and protection from Essence Extraction on this device.</p>
     <div class="collection-stats">
       <div><strong id="commonCount">0</strong><span>Common</span></div>
       <div><strong id="rareCount">0</strong><span>Rare+</span></div>
@@ -620,10 +626,6 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <section id="prestigeHall" aria-label="Prestige hall of fame"></section>
     <section id="monsterShowcase" aria-label="Scanborn showcase"></section>
   </details>
-  <button id="collectionQuestRewardsButton" class="secondary" type="button" hidden>View claimable monster quests</button>
-  <div id="collectionProfile" class="inventory-card" hidden></div>
-  <p id="collectionFilterStatus" role="status" aria-live="polite"></p>
-  <div id="collectionList" class="monster-grid"></div>
 </section>
 
 <section id="bestiarySection" class="bestiary-panel" style="display: none;">
@@ -1158,9 +1160,10 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="interface-effects.js?v=2"></script>
 <script src="polish-effects.js?v=20261218-battle-no-aura1"></script>
 <script src="game-music.js?v=20261218-audio-mixer1"></script>
-<script src="script.js?v=20261219-squad1"></script>
+<script src="script.js?v=20261219-collection1"></script>
 <script src="battle-hub.js?v=20261218-hub1"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>
+<script src="collection-ui.js?v=20261219-collection1"></script>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
 <p>Two free Arena modes, each with its own ranking. Keep this lobby open while searching or battling.</p>
