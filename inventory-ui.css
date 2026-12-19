@@ -1,0 +1,71 @@
+/* Collection-style inventory navigation. Scoped to Inventory: no battle or account rules. */
+#inventorySection{min-width:0;padding:12px}
+#inventorySection [hidden]{display:none!important}
+#inventorySection .inventory-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px}
+#inventorySection .inventory-heading h2{margin:0;font-size:1.4rem;line-height:1.2;text-align:left}
+#inventorySection #inventoryStatus{font-size:11px;line-height:1.4;text-align:right;margin:0;max-width:58%;overflow-wrap:anywhere;color:#b5e3ed}
+#inventorySection #inventoryTabs{display:grid;grid-template-columns:minmax(0,2.25fr) minmax(0,1fr);gap:6px;margin:0 0 9px}
+#inventorySection .inventory-primary-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#inventorySection #inventoryMoreTabs{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:8px;border:1px solid #435b71;border-radius:9px;background:#15283c}
+.game #inventorySection #inventoryTabs button,.game #inventorySection #inventoryFilterToggle,.game #inventorySection #inventoryClearFilters,.game #inventorySection #inventorySupplyFilters button{min-height:44px;min-width:0;margin:0;padding:6px 4px;font-size:12px;line-height:1.2;text-transform:none;letter-spacing:0;white-space:normal;overflow-wrap:anywhere;border-radius:8px}
+.game #inventorySection #inventoryTabs button[aria-pressed="true"],.game #inventorySection #inventoryMoreToggle.inventory-more-active,.game #inventorySection #inventorySupplyFilters button[aria-pressed="true"]{background:#24536a;color:#f0faff;border-color:#80d4e2;box-shadow:inset 0 -2px #67e8f9;outline:none}
+#inventorySection #inventoryTools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;align-items:center;margin:0 0 9px}
+#inventorySection .inventory-sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+#inventorySection #inventoryTools .inventory-search-label{display:block;min-width:0}
+.game #inventorySection input:not([type=checkbox]),.game #inventorySection select{box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:44px;margin:0;padding:8px;border:1px solid #587187;border-radius:8px;background:#112439;color:#eaf6ff;font-size:16px}
+.game #inventorySection #inventoryFilterToggle{min-width:86px;padding-inline:8px;background:#263e51}
+#inventorySection #inventoryFilterPanel{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:8px;padding:9px;border:1px solid #435b71;border-radius:9px;background:#15283c}
+#inventorySection #inventoryFilterPanel>label{display:grid;gap:4px;min-width:0;font-size:12px;color:#d7e8f4}
+#inventorySection #inventoryFilterPanel>.inventory-tool-check{display:flex;align-items:center;min-height:44px}
+#inventorySection #inventorySupplyFilters{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#inventorySection #inventoryFilterPanel>.inventory-sort-label{grid-column:1/-1}
+#inventorySection #inventoryClearFilters{grid-column:auto}
+#inventorySection #inventoryFilterStatus{grid-column:1/-1;margin:0;font-size:12px;color:#bcd2e1;text-align:left}
+#inventorySection #inventoryList{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}
+#inventorySection #inventoryList>:not(.inventory-card){grid-column:1/-1}
+.game #inventorySection #inventoryList .inventory-card{display:flex;align-items:flex-start;gap:5px;min-width:0;padding:9px;border:1px solid #435b71;border-radius:11px;background:linear-gradient(160deg,#20364b,#142338);box-shadow:none;overflow-wrap:anywhere;content-visibility:visible;contain-intrinsic-size:none}
+#inventorySection #inventoryList .inventory-symbol{font-size:24px;line-height:1.25}
+#inventorySection #inventoryList .inventory-card strong{font-size:13px;line-height:1.25;color:#eff7ff}
+#inventorySection #inventoryList .inventory-card b{font-size:12px;color:#f7dfa0;line-height:1.2}
+#inventorySection #inventoryList .inventory-card small{font-size:11px;line-height:1.35;color:#bed0df}
+#inventorySection #inventoryList .inventory-unowned{border-color:#354a5d;background:#142338}
+#inventorySection #inventoryList .inventory-unowned b{color:#b6c8d9}
+.game #inventorySection #inventoryList .inventory-card button{min-height:44px;margin-top:auto;padding:6px 4px;white-space:normal;overflow-wrap:anywhere;text-transform:none;letter-spacing:0;font-size:12px;line-height:1.25}
+#inventorySection #expansionInventory{display:grid;gap:8px;min-width:0}
+#inventorySection #expansionInventory>h2{margin:2px 0;font-size:1rem;line-height:1.3;text-align:left}
+#inventorySection #expansionInventory>p{margin:0;font-size:12px;line-height:1.4}
+.game #inventorySection #expansionInventory .inventory-card{gap:6px;margin:0;padding:10px;min-width:0;overflow-wrap:anywhere}
+#inventorySection .inventory-equipment-card strong{font-size:15px;color:#eef7ff}
+#inventorySection .inventory-equipment-card>small,#inventorySection .inventory-equipment-card>p{font-size:12px;line-height:1.4;margin:0}
+#inventorySection .equipment-assignment-actions{width:100%;margin:0}
+.game #inventorySection #expansionInventory button,.game #inventorySection #trainingTarget button{min-height:44px;white-space:normal;overflow-wrap:anywhere;line-height:1.25;font-size:12px;letter-spacing:0}
+#inventorySection #trainingTarget{margin:0 0 8px;padding:10px;scroll-margin-block:8px 88px}
+#inventorySection #trainingTarget h3{margin:0 0 8px;line-height:1.25}
+#inventorySection #trainingTarget label{display:grid;gap:4px;margin:7px 0;min-width:0}
+#inventorySection .inventory-help{margin:8px 0 0;border:1px solid #435b71;border-radius:8px;background:#15283c}
+#inventorySection .inventory-help summary{padding:10px;min-height:44px;box-sizing:border-box;cursor:pointer;color:#cfe1ed;font-size:12px}
+#inventorySection .inventory-help p{margin:0;padding:0 10px 10px;font-size:12px;line-height:1.4}
+.scanborn-high-contrast .game #inventorySection :is(#inventoryMoreTabs,#inventoryFilterPanel,.inventory-help,#inventoryList .inventory-card){background:#081321;border-color:#b8c8db;color:#fff}
+.scanborn-high-contrast .game #inventorySection :is(input,select){background:#081321;color:#fff;border-color:#b8c8db}
+.scanborn-high-contrast .game #inventorySection #inventoryList .inventory-card :is(strong,small,b){color:#fff}
+@media(max-width:350px){#inventorySection #inventoryTabs{grid-template-columns:minmax(0,2.3fr) minmax(0,1fr)}#inventorySection #inventorySupplyFilters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:700px){#inventorySection #inventoryList{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* Use a quieter inactive navigation style and a distinct outline for keyboard focus. */
+.game #inventorySection :is(#inventoryTabs,#inventorySupplyFilters) button:not([aria-pressed="true"]):not(.inventory-more-active){background:#20364a;border-color:#526c80;color:#e1eff8;box-shadow:none}
+.game #inventorySection :is(#inventoryTabs,#inventorySupplyFilters) button:focus-visible,.game #inventorySection #inventoryFilterToggle:focus-visible{outline:3px solid #fde68a;outline-offset:2px}
+#inventorySection :is(#inventoryMoreToggle,#inventoryFilterToggle)::after{content:" ▾"}
+#inventorySection :is(#inventoryMoreToggle,#inventoryFilterToggle)[aria-expanded="true"]::after{content:" ▴"}
+.game #inventorySection #inventoryList .inventory-supply-card{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto 1fr auto;align-items:start;gap:5px 4px}
+#inventorySection .inventory-supply-card>.inventory-symbol{grid-row:1;grid-column:1}
+#inventorySection .inventory-supply-card>b{grid-row:1;grid-column:2;align-self:center;justify-self:end;text-align:right}
+#inventorySection .inventory-supply-card>strong{grid-row:2;grid-column:1/-1;align-self:start}
+#inventorySection .inventory-supply-card>small{grid-row:3;grid-column:1/-1}
+.game #inventorySection #inventoryList .inventory-supply-card>button{grid-row:4;grid-column:1/-1;width:100%;margin:0}
+.scanborn-large-text .game #inventorySection :is(#inventoryTabs,#inventorySupplyFilters,#inventoryTools,#inventoryFilterPanel) button,.scanborn-large-text .game #inventorySection #inventoryList .inventory-card :is(small,b,button,strong),.scanborn-large-text .game #inventorySection #expansionInventory .inventory-card :is(small,p,button,strong){font-size:17px;line-height:1.4}
+.scanborn-large-text .game #inventorySection #inventoryList{grid-template-columns:1fr}
+.scanborn-large-text .game #inventorySection #inventoryTabs{grid-template-columns:1fr}
+.scanborn-high-contrast .game #inventorySection :is(#inventoryTabs,#inventorySupplyFilters) button:not([aria-pressed="true"]):not(.inventory-more-active){background:#081321;color:#fff;border-color:#b8c8db}
+.scanborn-high-contrast .game #inventorySection #inventoryStatus,.scanborn-high-contrast .game #inventorySection #inventoryFilterStatus{color:#fff}
+
+.game #inventorySection #expansionInventory .inventory-card>button{margin:0;width:100%}
+.scanborn-large-text .game #inventorySection #inventoryFilterPanel{grid-template-columns:1fr}
