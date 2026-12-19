@@ -556,6 +556,27 @@ document.addEventListener("DOMContentLoaded", async () => {
     try{return scanProgressBaseline.size===recoveryProgressKeys.size&&
       [...recoveryProgressKeys].every(key=>baseStorage.getItem(key)===scanProgressBaseline.get(key));}catch{return false;}
   }
+  // The verified account preflight may confirm an independent coin-only
+  // update. Never adopt collection, inventory, mission or other stale state.
+  function scanCoinChange(){
+    try{
+      if(!economyWritable||missionState.seekerPendingRank||scanProgressBaseline.size!==recoveryProgressKeys.size)return null;
+      if([...recoveryProgressKeys].some(key=>key!==economyKey&&baseStorage.getItem(key)!==scanProgressBaseline.get(key)))return null;
+      const raw=baseStorage.getItem(economyKey),balance=JSON.parse(raw);
+      if(raw===null||!Number.isSafeInteger(balance)||balance<0)return null;
+      return {raw,balance};
+    }catch{return null;}
+  }
+  function reconcileScanCoins(change,remote){
+    try{
+      const current=scanCoinChange();
+      if(!change||!current||current.raw!==change.raw||JSON.parse(remote?.payload?.data?.[economyKey])!==change.balance)return false;
+      hunterCoins=change.balance;
+      scanProgressBaseline.set(economyKey,change.raw);
+      document.querySelectorAll(".hunter-balance").forEach(el=>el.textContent=hunterCoins+" HC");
+      return scanProgressCurrent();
+    }catch{return false;}
+  }
   let recoveryReady=false,localCheckpointTimer;
   function progressChanged(key,previous,current){
     if(previous===current||!recoveryProgressKeys.has(key))return;
@@ -9379,8 +9400,10 @@ function selectBattleMode(mode) {
   }
   async function processDailyScanLocked(barcode) {
     if(scannerRevealActive)return;
+    let coinChange=null;
     if(!testMode&&!scanProgressCurrent()){
-      statusText.textContent="Newer device progress detected — refresh before scanning. No additional energy used.";return;
+      coinChange=secureWild&&secureWildMode!=="disabled"?scanCoinChange():null;
+      if(!coinChange){statusText.textContent="Newer device progress detected — refresh before scanning. No additional energy used.";return;}
     }
     if(secureWildPending()||expansion.pendingWildBarcode){window.showSection("battleSection");return;}
     if(secureWild){
@@ -9410,7 +9433,13 @@ function selectBattleMode(mode) {
           }
           return;
         }
+        if(coinChange&&!reconcileScanCoins(coinChange,result.remote)){
+          statusText.textContent="Newer device progress detected — refresh before scanning. No additional energy used.";return;
+        }
       }
+    }
+    if(!testMode&&!scanProgressCurrent()){
+      statusText.textContent="Newer device progress detected — refresh before scanning. No additional energy used.";return;
     }
     const seekerNotice=document.getElementById("scannerSeekerXP");if(seekerNotice)seekerNotice.hidden=true;
     // The training barcode grants one monster per save and is separate from discovery tracking.
