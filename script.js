@@ -829,7 +829,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     showReserveTab(true);
   };
 
-    window.showSection = function(sectionId) {
+    let onlineNativeActive=false;
+  window.showSection = function(sectionId) {
+    if(onlineNativeActive)return; // Online screen owns its controls until the server match is left.
     // The confirmed discovery owns the screen until Next.
     if(scannerRevealActive)return;
     if(secureWildPending())sectionId="battleSection";
@@ -1405,14 +1407,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     return roles.size===3?"versatile":roles.size===1?"mastery":"";
   }
   function monsterPersonality(monster){
-    if(!monster?.barcode||/^(BATTLE OPPONENT|HIDDEN BOSS|WILD ENCOUNTER)/.test(monster.barcode))return null;
+    const online=monster?.onlineIdentity; 
+    if(!online&&(!monster?.barcode||/^(BATTLE OPPONENT|HIDDEN BOSS|WILD ENCOUNTER)/.test(monster.barcode)))return null;
     const personalities=[
       ["Brave","attack","speed"],["Loyal","defence","specialAttack"],
       ["Curious","specialAttack","defence"],["Fierce","attack","specialDefence"],
       ["Calm","specialDefence","attack"],["Mischievous","speed","specialAttack"],
       ["Wise","specialAttack","attack"],["Wild","speed","defence"]
     ];
-    const [name,up,down]=personalities[discoveryHash(monster.barcode+"personality")%personalities.length];
+    const [name,up,down]=personalities[online&&Number.isInteger(online.personalityIndex)?online.personalityIndex:discoveryHash(monster.barcode+"personality")%personalities.length];
     const labels={attack:"Attack",defence:"Defence",speed:"Speed",specialAttack:"Energy attack",specialDefence:"Energy defence"};
     const penalty=monster.rarity==="Mythical"?0:monster.rarity==="Legendary"?5:10;
     return {name,up,down,penalty,description:labels[up]+" +10%"+(penalty?", "+labels[down]+" −"+penalty+"%.":", no personality penalty.")};
@@ -1467,6 +1470,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
   function monsterPassive(m){
+    if(m?.onlineIdentity)return passiveOptions(m).find(p=>p.id===m.onlineIdentity.passive)||null;
     if(!m?.barcode)return null;
     const options=passiveOptions(m);
     if(!options.length)return null;
@@ -3166,6 +3170,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   ];
   const researchIDs=researchBranches.flatMap((b,i)=>b[2].map((_,j)=>i+":"+j));
   function geneticTrait(m){
+    if(m?.onlineIdentity)return m.onlineIdentity.trait||null;
     if(!m||typeof m!=="object"||!m.barcode||m.rarity==="Mythical"||/^(MYTHICAL|BATTLE OPPONENT|WILD ENCOUNTER|HIDDEN BOSS)/.test(m.barcode))return null;
     const traits=["Fierce","Resilient","Gifted","Adaptable","Energetic","Mutated"];
     if(traits.includes(m.geneticTrait))return m.geneticTrait;
@@ -13342,6 +13347,161 @@ async function startSecureWild(){
   }catch{secureWildError="Could not start battle. Refresh encounter before retrying.";}
   finally{startBattleButton.disabled=false;renderSecureWild();}
 }
+// The online arena uses the actual solo battle nodes and the same artwork/FX
+// functions. Only presentation is shared; the server owns all combat state.
+const onlineVisualMembers=new Map();
+let onlineVisualBattle=null,onlineVisualSeat='a',onlineResultShown=false;
+function onlineWithVisual(fn){
+  // No local attack, AI, inventory, reward or progression function is called.
+  const prior=currentBattle,guard=playerIsDefending,shield=shieldCapsuleActive;
+  currentBattle=onlineVisualBattle;
+  playerIsDefending=Boolean(onlineVisualBattle?.playerGuard);
+  shieldCapsuleActive=Boolean(onlineVisualBattle?.playerShield);
+  try{return fn();}finally{currentBattle=prior;playerIsDefending=guard;shieldCapsuleActive=shield;}
+}
+function onlineVisualMonster(row,side,index){
+  const key=side+':'+index;
+  let m=onlineVisualMembers.get(key);
+  if(!m||m.name!==row.name||m.familyId!==row.familyId){
+    m={name:row.name,familyId:row.familyId,level:row.level,rarity:row.rarity||'Common',barcode:'BATTLE OPPONENT ONLINE '+key,onlineIdentity:row};
+    onlineVisualMembers.set(key,m);
+  }
+  m.level=row.level;m.onlineIdentity=row;return m;
+}
+function onlineNativeFrame(frame,match){
+  if(!onlineNativeActive||onlineResultShown||!frame?.a?.name||!frame?.b?.name)return;
+  const own=onlineVisualSeat==='a',left=own?frame.a:frame.b,right=own?frame.b:frame.a;
+  const li=own?frame.ia:frame.ib,ri=own?frame.ib:frame.ia;
+  const old=onlineVisualBattle,beforeHazards=old?.hazards||{},player=onlineVisualMonster(left,'player',li),enemy=onlineVisualMonster(right,'enemy',ri);
+  const b=old||{online:true,turn:match.turn,easySpeed:1,conditions:new Map(),stages:new Map(),passiveEntryFX:new Set()};
+  const changedPlayer=b.player!==player,changedEnemy=b.enemy!==enemy;
+  const transitions=globalThis.window?.ScanbornTransitions;
+  const playerToken=old&&changedPlayer?transitions?.capture(b,'player',b.playerHP<=0):null;
+  const enemyToken=old&&changedEnemy?transitions?.capture(b,'enemy',b.enemyHP<=0):null;
+  Object.assign(b,{player,enemy,playerHP:left.hp,enemyHP:right.hp,playerMaxHP:left.maxHp,enemyMaxHP:right.maxHp,playerSignal:left.signal||0,enemySignal:right.signal||0,playerGuard:left.guard,playerShield:left.shield,enemyGuard:right.guard,turn:frame.turn||match.turn,
+    weather:frame.field?.weather,hazards:{player:frame.field?.hazards?.[onlineVisualSeat],enemy:frame.field?.hazards?.[own?'b':'a']},overload:(own?frame.oa:frame.ob)||{charge:0,used:false}});
+  b.conditions.clear();b.stages.clear();
+  for(const [m,row] of [[player,left],[enemy,right]]){
+    if(row.condition?.kind)b.conditions.set(m,row.condition);
+    b.stages.set(m,row.stages||{});
+  }
+  onlineVisualBattle=b;
+  onlineWithVisual(()=>{
+    if(changedPlayer)renderArenaMonster(playerBattleMonster,player);
+    if(changedEnemy)renderArenaMonster(enemyBattleMonster,enemy);
+    if(!old){
+      globalThis.window?.ScanbornTransitions?.begin(b);
+    }else{
+      if(changedPlayer)transitions?.switched(b,'player',playerToken);
+      if(changedEnemy)transitions?.switched(b,'enemy',enemyToken);
+    }
+    updateBattleHealth();
+    // PvE's aura API defaults to the player; online has two independent meters.
+    const opponentMeter=(own?frame.ob:frame.oa)||{},fx=window.ScanbornBattleFX;
+    fx?.fieldSync(b,{hazards:b.hazards,amplify:b.overload?.amplify,firewall:b.overload?.firewall,
+      enemyAmplify:opponentMeter.amplify,enemyFirewall:opponentMeter.firewall,
+      disrupt:{player:left.hp>0&&Number(left.disruptedUntil)>b.turn,enemy:right.hp>0&&Number(right.disruptedUntil)>b.turn}});
+    for(const [side,changed] of [['player',changedPlayer],['enemy',changedEnemy]]){
+      if(old&&beforeHazards[side]&&!b.hazards[side])fx?.event(side,changed?'hazard-trigger':'hazard-clear',beforeHazards[side]);
+    }
+    playerSignalText.textContent=b.playerSignal+' / 100';enemySignalText.textContent=b.enemySignal+' / 100';
+    playerSignalBar.style.width=b.playerSignal+'%';enemySignalBar.style.width=b.enemySignal+'%';
+    battleTurnText.textContent='TURN '+b.turn;
+    battleMatchup.textContent='You · '+matchupPreview(player,enemy,b)+' | Rival · '+matchupPreview(enemy,player,b);
+    globalThis.window?.ScanbornWeather?.sync(activeWeather(b)?b.weather.key:null);
+    transitions?.sync(b,MAX_SIGNAL,'locked');
+  });
+}
+function onlineNativeAnimate(event,next,match){
+  if(!onlineNativeActive||!onlineVisualBattle)return Promise.resolve();
+  const own=event.side===match.seat,side=own?'player':'enemy',target=own?'enemy':'player';
+  const b=onlineVisualBattle;
+  const source=own?playerBattleMonster:enemyBattleMonster,dest=own?enemyBattleMonster:playerBattleMonster;
+  const record=event.frame?.[event.side],newHp=Number(record?.hp)||0;
+  const priorHp=b[side+'HP'];
+  const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  const visual=()=>onlineWithVisual(()=>{
+    const fx=window.ScanbornBattleFX;
+    if(event.switched||event.move==='Replacement'||event.performed===false)return;
+    if(event.amplified)fx?.event(side,'amplify-hit');
+    if(event.firewallBlocked)fx?.event(target,'firewall-block');
+    if(event.hit===false)fx?.event(target,'miss');
+    if(event.move==='Overload:heal')fx?.event(side,'reconstruct');
+    if(event.move==='Overload:reboot'){fx?.event(side,'reboot');fx?.event(side,'cleanse');}
+    if(event.move==='Overload:disrupt')fx?.event(target,'disrupt-pulse');
+    if(event.damage>0)battleEffect(target,event.damage,'hit',event.typed,event.name,event.critical);
+    else if(newHp>priorHp)battleEffect(side,newHp-priorHp,'heal',false,event.name);
+    else if(event.move==='Guard'||event.move==='Item:shield'||event.name==='Fortify')battleEffect(side,null,'guard',false,event.name);
+    else moveVisual(event.targeted||event.hit===false||event.move==='Overload:disrupt'||event.move?.startsWith('Field:trap:')?target:side,event.name,side);
+  });
+  const announce=document.getElementById('battleAnnouncement');
+  if(announce)announce.textContent=event.note||event.name;
+  battleLog.textContent=event.note||event.name;
+  if(event.move==='Surge'&&event.performed!==false&&globalThis.window?.scanbornSurges?.play){
+    return new Promise(resolve=>{
+      let done=false;const finish=()=>{if(done)return;done=true;clearTimeout(timeout);resolve();};
+      const timeout=setTimeout(finish,8500);
+      try{globalThis.window?.ScanbornBattleFX?.event(side,'surge-charge',source.dataset.element);
+        if(!window.scanbornSurges.play(b[side].name,event.name,source,dest,soundEnabled?audioContext:null,finish))finish();
+      }catch{finish();}
+    }).then(()=>{if(onlineNativeActive)visual();return delay(480);});
+  }
+  visual();return delay(event.switched||event.move==='Replacement'?80:500);
+}
+window.ScanbornNativePvP={
+  mount(match){
+    if(onlineNativeActive)return true;
+    // A confirmed wild encounter owns its own battle screen.
+    if(secureWildPending()||pendingWildEncounter||scannerRevealActive)return false;
+    if(currentSection==='battleSection'&&battleArena.style.display==='block'&&!battleFinished)return false;
+    stopEasyBattle(currentBattle,'');window.showSection('battleSection');
+    currentBattle=null; // abandoned/finished local encounters never become online state
+    onlineNativeActive=true;onlineVisualSeat=match.seat;onlineVisualBattle=null;onlineResultShown=false;onlineVisualMembers.clear();
+    battleFinished=false;playerIsDefending=false;shieldCapsuleActive=false;
+    battleSetup.style.display='none';battleArena.style.display='block';battleArena.dataset.onlinePvp='true';
+    battleControls.style.display='grid';battleResult.style.display='none';battleResultArtwork.replaceChildren();
+    document.getElementById('firstBattleTip').hidden=true;document.getElementById('battleTypeLegend').hidden=false;
+    document.getElementById('easyBattleControls').hidden=true;document.getElementById('specialHelp').hidden=true;
+    document.getElementById('rivalRoster').hidden=true;document.getElementById('rivalTrainerName').hidden=true;
+    for(const id of ['fieldMenu','turnTactics','overloadPanel']){const panel=document.getElementById(id);panel.hidden=false;panel.open=false;}
+    battleItemsPanel.hidden=true;squadSwitchPanel.hidden=true;squadRoster.replaceChildren();
+    document.getElementById('battleRewardSummary').hidden=true;document.getElementById('battleNextSteps').hidden=true;
+    globalThis.window?.ScanbornBattleFX?.reset();globalThis.window?.ScanbornWeather?.sync(null);
+    globalThis.window?.ScanbornMusic?.scene('arena',true);window.scrollTo?.(0,0);return true;
+  },
+  frame:onlineNativeFrame,
+  animate:onlineNativeAnimate,
+  defeat(side,name){if(onlineNativeActive)window.ScanbornTransitions?.defeat(side,name);},
+  result(match){
+    if(!onlineNativeActive||onlineResultShown)return;onlineResultShown=true;
+    const won=match.result==='Victory',draw=match.result==='Draw';
+    window.ScanbornWeather?.sync(null);window.ScanbornBattleFX?.finish();
+    if(!draw&&onlineVisualBattle){
+      const winner=(won?playerBattleMonster:enemyBattleMonster).querySelector('.creature-artwork'),loser=(won?enemyBattleMonster:playerBattleMonster).querySelector('.creature-artwork');
+      let finished=false;try{if(!window.EmberfangRig?.active(winner)&&!window.EmberfangRig?.active(loser))finished=window.ScanbornMotion?.finish(winner,loser)===true;}catch{}
+      if(!finished)try{finished=finishNativeBattleMotion(winner,loser);}catch{}
+      if(!finished)window.scanbornReactions?.finish(winner,loser);
+      battleResultArtwork.replaceChildren(createArtwork(won?onlineVisualBattle.player:onlineVisualBattle.enemy,true));
+      if(won)battleResultArtwork.appendChild(celebrationArt());
+      playGameSound(won?'victory':'defeat');window.ScanbornMusic?.cue(won?'victory':'defeat','pvp-'+match.id,'home');
+      window.ScanbornTransitions?.result(onlineVisualBattle,won,0);
+    }
+    document.getElementById('battleResultTitle').textContent=match.result;
+    document.getElementById('battleResultContext').textContent=(match.mode==='casual'?'Casual':'Competitive')+' · '+(match.channel==='friend'?'Friend battle':'Online battle');
+    document.getElementById('battleResultOverview').replaceChildren();
+    document.getElementById('battleResultMessage').textContent=match.note||'Battle complete.';
+    document.getElementById('storyBattleVictory').hidden=true;document.getElementById('continueClubInvite').hidden=true;
+    battleAgainButton.textContent='RETURN TO ONLINE ARENA';battleResult.style.display='block';
+  },
+  unmount(){
+    if(!onlineNativeActive)return;
+    onlineNativeActive=false;onlineVisualBattle=null;onlineVisualMembers.clear();
+    window.ScanbornBattleFX?.reset();window.ScanbornWeather?.sync(null);window.ScanbornTransitions?.reset?.();
+    delete battleArena.dataset.onlinePvp;currentBattle=null;battleFinished=false;
+    battleAgainButton.textContent='CHOOSE ANOTHER SCANBORN';window.showSection('battleSection');
+  }
+};
+
 function openGameStart() {
   restoreWildEncounter();
   if(secureWildPending()||pendingWildEncounter){window.showSection("battleSection");return;}

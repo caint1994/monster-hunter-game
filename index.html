@@ -115,6 +115,13 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <link rel="stylesheet" href="world-effects.css?v=1">
 <link rel="stylesheet" href="interface-effects.css?v=1">
 <link rel="stylesheet" href="polish-effects.css?v=1">
+<style>
+#pvpBattleHeader:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 5px;padding:5px 8px;background:#111e31;border:1px solid #344b63;border-radius:8px}
+#pvpBattleHeader strong,#pvpBattleHeader small{display:block;font-size:11px;color:#e0eaff}
+#pvpBattleHeader button{width:auto;min-height:36px;font-size:11px;padding:3px 9px;margin:0;background:#502c3a}
+#pvpBattleHeader[hidden]{display:none!important}
+#battleArena[data-online-pvp="true"] #battleTurnStatus{font-size:11px}
+</style>
 </head>
 <body>
   <main class="game">
@@ -794,8 +801,8 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
       <section id="battleHubCompetitive" class="battle-hub-category" aria-label="Competitive battles">
         <div class="battle-mode-grid">
           <button id="liveSeekerArenaButton" class="battle-mode-card battle-hub-featured" type="button" aria-describedby="liveSeekerArenaStatus" onclick="document.getElementById('liveSeekerLobby').showModal()">
-            <strong>Live Seeker Arena</strong><span id="liveSeekerArenaStatus">Online PvP · Balanced &amp; Unlimited</span>
-            <small>Ranked matchmaking · Leaderboards · Friend battles</small>
+            <strong>Live Seeker Arena</strong><span id="liveSeekerArenaStatus">Friend &amp; Online Battles</span>
+            <small>Casual Lv. 50 · Competitive squads</small>
           </button>
         </div>
       </section>
@@ -956,6 +963,8 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 
 
   <div id="battleArena" style="display: none;">
+    <header id="pvpBattleHeader" hidden aria-label="Online battle status"><div><strong id="pvpLiveInfo"></strong><small id="pvpTimer" aria-live="off"></small></div><button id="pvpExitBattle" type="button">Concede</button></header>
+
     <p id="firstBattleTip" hidden>Build Signal with attacks or Guard. Charged moves show how much Signal they need.</p>
     <div id="squadRoster" style="display:none" class="squad-roster" aria-label="Your Scanborn squad"></div>
     <div class="battle-assistive">
@@ -1165,45 +1174,61 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="artwork-loading.js?v=20261218-audio-mixer1"></script>
 <script src="seeker-avatar.js?v=20261217-worldfx"></script>
 <script src="weather-effects.js?v=1"></script>
-<script src="battle-effects.js?v=20261218-forcedswitch1"></script>
+<script src="battle-effects.js?v=20261219-pvp-beta2"></script>
 <script src="discovery-effects.js?v=1"></script>
 <script src="progression-effects.js?v=1"></script>
-<script src="battle-transitions.js?v=20261218-forcedswitch1"></script>
+<script src="battle-transitions.js?v=20261219-pvp-beta2"></script>
 <script src="world-effects.js?v=2"></script>
 <script src="interface-effects.js?v=2"></script>
 <script src="polish-effects.js?v=20261218-battle-no-aura1"></script>
 <script src="game-music.js?v=20261218-audio-mixer1"></script>
-<script src="script.js?v=20261219-inventory1"></script>
+<script src="script.js?v=20261219-pvp-beta2"></script>
+<script src="online-battle-view.js?v=20261219-pvp-beta2"></script>
 <script src="battle-hub.js?v=20261218-hub1"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>
 <script src="collection-ui.js?v=20261219-collection1"></script>
+<style>#liveSeekerLobby .arena-art-pair{display:flex;justify-content:space-around;align-items:center;gap:8px;min-height:100px} #liveSeekerLobby .arena-art-pair img{width:42%;max-height:160px;object-fit:contain} #liveSeekerLobby #arenaDynamicActions{display:grid;gap:8px} #liveSeekerLobby .arena-action-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px} #liveSeekerLobby .arena-action-grid button{font-size:.88rem;min-height:44px;padding:6px;white-space:normal} #liveSeekerLobby [hidden]{display:none!important} #liveSeekerLobby select,#liveSeekerLobby input{width:100%;min-width:0;box-sizing:border-box} #liveSeekerLobby button{margin:4px 0} #liveSeekerLobby #arenaInvitePanel{display:grid;gap:8px}</style>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
-<p>Two free Arena modes, each with its own ranking. Keep this lobby open while searching or battling.</p>
+<p>Choose your format and squad, then battle a friend or find an online opponent.</p>
 <div style="display:grid;gap:10px">
 <div id="arenaLobbySetup">
-<label for="arenaMode">Arena mode</label>
-<select id="arenaMode" aria-describedby="arenaModeDescription"><option value="balanced">Balanced Arena</option><option value="unlimited">Unlimited Arena</option></select>
-<p id="arenaModeDescription">Standardised stats and 100 HP. Guard counters Quick Strike. Quick beats Elemental. Elemental breaks Guard. Affinity adds 4 to Elemental damage.</p>
-<p id="arenaRating" aria-live="polite">Balanced Arena · Sign in to see your rating.</p>
-<label for="arenaMonster">Choose a cloud-saved monster</label>
-<select id="arenaMonster"><option value="">Load your collection first</option></select>
-<button type="button" id="arenaLoad">Load collection</button>
-<button type="button" id="arenaRanked" disabled>Find Balanced Ranked Battle</button>
-<details id="arenaFriendOptions"><summary>Challenge a friend</summary>
-<div style="display:grid;gap:10px;margin-top:10px">
+<label for="arenaMode">Battle format</label>
+<select id="arenaMode" aria-describedby="arenaModeDescription"><option value="casual">Casual · Level 50</option><option value="competitive">Competitive · Your build</option></select>
+<p id="arenaModeDescription">Every Scanborn battles at Level 50. No equipment or battle items.</p>
+<fieldset id="arenaSquad" style="display:grid;gap:8px;border:1px solid #52647e;border-radius:12px;padding:10px;min-width:0">
+<legend>Choose your squad (1–3)</legend>
+<label for="arenaMonster">Lead</label>
+<select id="arenaMonster"><option value="">Loading cloud collection…</option></select>
+<label for="arenaMonster2">Reserve 1 (optional)</label>
+<select id="arenaMonster2"><option value="">None</option></select>
+<label for="arenaMonster3">Reserve 2 (optional)</label>
+<select id="arenaMonster3"><option value="">None</option></select>
+<button type="button" id="arenaLoad">Refresh collection</button>
+<p id="arenaCollectionStatus" role="status">Loading your cloud collection…</p>
+</fieldset>
+<button type="button" id="arenaRanked" disabled>Find Casual Online Battle</button>
+<details id="arenaFriendOptions" open><summary>Friend battle</summary>
+<div style="display:grid;gap:8px;margin-top:8px">
 <button type="button" id="arenaFriend" disabled>Create invitation</button>
-<label for="arenaCode">Invitation code</label>
-<input id="arenaCode" maxlength="64" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="arenaCodeHelp">
-<p id="arenaCodeHelp">Choose the same Arena mode as your friend.</p>
-<button type="button" id="arenaJoin" disabled>Join a Battle</button>
+<label for="arenaCode">Or join with a friend's code</label>
+<input id="arenaCode" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="arenaCodeHelp" placeholder="12-character invitation">
+<small id="arenaCodeHelp">Choose the same format as your friend.</small>
+<button type="button" id="arenaJoin" disabled>Join friend battle</button>
 </div></details>
-<button type="button" id="arenaLeaderboard">Balanced Leaderboard</button>
+<p id="arenaRating" aria-live="polite" hidden>Competitive rating</p>
+<button type="button" id="arenaLeaderboard" hidden>Competitive leaderboard</button>
 </div>
 <section id="arenaMatch" hidden aria-label="Online battle">
 <h3 id="arenaMatchTitle">Battle</h3>
 <p id="arenaTurn"></p>
-<label for="arenaOwnHP">Your monster <span id="arenaOwnName"></span></label>
+<div id="arenaInvitePanel" hidden>
+<label for="arenaInviteCode">Share this invitation code</label>
+<input id="arenaInviteCode" readonly aria-label="Your invitation code">
+<button id="arenaCopyInvite" type="button">Copy invitation code</button>
+</div>
+<p id="arenaOwnSquad"></p><p id="arenaEnemySquad"></p>
+<div class="arena-art-pair"><img id="arenaOwnArt" alt="" hidden><img id="arenaEnemyArt" alt="" hidden></div><p id="arenaSignalLine" hidden></p><label for="arenaOwnHP">Your monster <span id="arenaOwnName"></span></label>
 <progress id="arenaOwnHP" max="100" value="100" style="width:100%"></progress>
 <p id="arenaOwnHPText">100 / 100 HP</p>
 <label for="arenaEnemyHP">Opponent <span id="arenaEnemyName"></span></label>
@@ -1211,259 +1236,272 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <p id="arenaEnemyHPText">100 / 100 HP</p>
 <p id="arenaBattleNote" role="status"></p>
 <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">
-<button type="button" data-arena-move="Quick Strike" disabled>Quick Strike</button>
+<div id="arenaLegacyActions"><button type="button" data-arena-move="Quick Strike" disabled>Quick Strike</button>
 <button type="button" data-arena-move="Guard" disabled>Guard</button>
-<button type="button" data-arena-move="Elemental Strike" disabled>Elemental Strike</button>
-</div><button type="button" id="arenaExit" disabled>Leave battle</button>
-</section>
-<div id="arenaShareInvite" hidden>
-<label for="arenaInviteValue">Your invitation code</label>
-<input id="arenaInviteValue" readonly autocomplete="off">
-<button type="button" id="arenaCopyCode">Copy invitation code</button>
+<button type="button" data-arena-move="Elemental Strike" disabled>Elemental Strike</button></div>
 </div>
+<div id="arenaDynamicActions" hidden></div><div id="arenaSwitches" style="display:grid;gap:6px"></div>
+<button type="button" id="arenaExit" disabled>Leave battle</button>
+</section>
 <p id="arenaOnlineStatus" role="status" aria-live="polite"></p>
-<section id="arenaLeaderboardPanel" hidden aria-labelledby="arenaLeadersTitle"><h3 id="arenaLeadersTitle">Balanced Leaderboard</h3><ol id="arenaLeaders"></ol></section>
+<section id="arenaLeaderboardPanel" hidden aria-labelledby="arenaLeadersTitle"><h3 id="arenaLeadersTitle">Competitive leaderboard</h3><ol id="arenaLeaders"></ol></section>
 <a href="account.html" style="color:inherit">Manage Seeker account</a>
 <form method="dialog"><button type="submit">Back to Battles</button></form>
 </div></dialog>
 <script type="module">
 const el=id=>document.getElementById(id);
 const arenaModes={
- balanced:{name:'Balanced Arena',short:'Balanced',description:'Standardised stats and 100 HP. Guard counters Quick Strike. Quick beats Elemental. Elemental breaks Guard. Affinity adds 4 to Elemental damage.'},
- unlimited:{name:'Unlimited Arena',short:'Unlimited',description:'Each species has its own stats and Arena move power. Level, training and equipment count. Your cloud-saved build is fixed when you enter; opponents may be stronger. Separate Unlimited ranking.'}
+ casual:{name:'Casual',description:'All squad members battle at Lv. 50. No equipment or battle items. Online matchmaking pairs squads of the same size.'},
+ competitive:{name:'Competitive',description:'Bring your owned monsters at their real levels, with training, equipment and battle-item stock.'}
 };
-let busy=false, pendingArenaOpen=false;
-let currentArenaMatch=null, arenaConnection=null, arenaUser=null;
-let arenaInterrupted=false, arenaMode='balanced';
+const picks=['arenaMonster','arenaMonster2','arenaMonster3'];
+let nativeOnlineView=null;
+function presentNativeOnline(m){
+ const api=globalThis.window?.ScanbornOnlineBattleView,native=globalThis.window?.ScanbornNativePvP;
+ if(!m||!['active','done'].includes(m.phase)){
+  if(nativeOnlineView?.isActive()){
+   nativeOnlineView.stop();if(!el('liveSeekerLobby').open)el('liveSeekerLobby').showModal();
+  }
+  return false;
+ }
+ if(!api)return false; // Existing isolated UI tests may omit the native scripts.
+ if(!native){el('arenaDynamicActions').hidden=true;el('arenaLegacyActions').hidden=true;el('arenaOnlineStatus').textContent='Preparing the full battle screen…';return false;}
+ if(!el('liveSeekerLobby').open&&!nativeOnlineView?.isActive())return false;
+ nativeOnlineView??=api.create(native,(action,move)=>run(action,move));
+ const ok=nativeOnlineView.present(m);
+ if(ok&&el('liveSeekerLobby').open)el('liveSeekerLobby').close();
+ else if(!ok){el('arenaDynamicActions').hidden=true;el('arenaLegacyActions').hidden=true;el('arenaOnlineStatus').textContent='Finish your current encounter before entering the online battle.';}
+ return ok;
+}
+
+const rename={Voltbit:'Voltrix',Sparkstrike:'Stormvex',Thornhorn:'Briarhorn',Burrowbit:'Terravex',Pebblit:'Gravolith',Cragroller:'Bouldrake',Zephylet:'Zephyris',Glimoth:'Luminala',Luminox:'Luminala',Sunweaver:'Solmystra',Rivetick:'Ferravex',Nibblisk:'Virofang',Orblet:'Psionyx',Sootling:'Cindergeist',Ashveil:'Mourveil',Finbit:'Razorfinn',Coralblade:'Coralith',Bubblefin:'Aquavelle',Pearlfin:'Pearlora'};
+const arenaSpeciesName=name=>rename[name]||name;
+let pendingOpen=false,busy=false,currentArenaMatch=null,arenaConnection=null,arenaUser=null,arenaInterrupted=false,arenaMode='casual',collection=[],rankingEnabled=false;
+const teamIds=()=>picks.map(id=>el(id).value).filter(Boolean);
+const validTeam=()=>Boolean(el(picks[0]).value)&&new Set(teamIds()).size===teamIds().length;
 function renderArenaMode(){
  const mode=arenaModes[arenaMode];
  el('arenaMode').value=arenaMode;
- el('arenaModeDescription').textContent=mode.description;
- el('arenaRanked').textContent='Find '+mode.short+' Ranked Battle';
- el('arenaLeaderboard').textContent=mode.short+' Leaderboard';
- el('arenaLeadersTitle').textContent=mode.short+' Leaderboard';
+ el('arenaModeDescription').textContent=mode.description+(arenaMode==='competitive'?(rankingEnabled?' Online wins affect rating; friend battles do not.':' Beta: Competitive battles are unranked — no rating or rewards.'):'');
+ el('arenaRanked').textContent='Find '+mode.name+' Online Battle';
+ el('arenaLeaderboard').hidden=el('arenaRating').hidden=arenaMode!=='competitive'||!rankingEnabled;
+ if(arenaMode!=='competitive'||!rankingEnabled)el('arenaLeaderboardPanel').hidden=true;
+}
+function renderCollection(chooseDefault=false){
+ const selected=picks.map(id=>el(id).value);
+ for(let i=0;i<picks.length;i++){
+  const select=el(picks[i]);select.replaceChildren(new Option(i===0?'Choose your lead':'None',''));
+  for(const m of collection)select.add(new Option(arenaSpeciesName(m.name||m.familyId)+' · Lv. '+(arenaMode==='casual'?50:m.level)+(m.rarity?' · '+m.rarity:''),String(m.barcode)));
+  select.value=collection.some(m=>String(m.barcode)===selected[i])?selected[i]:i===0&&chooseDefault&&collection.length?String(collection[0].barcode):'';
+ }
 }
 function arenaControls(){
  const m=currentArenaMatch;
- for(const id of ['arenaFriend','arenaJoin','arenaRanked'])el(id).disabled=busy||arenaInterrupted||!!m||!el('arenaMonster').value;
- for(const id of ['arenaMode','arenaMonster','arenaLoad','arenaCode'])el(id).disabled=busy||arenaInterrupted||!!m;
+ const blocked=busy||arenaInterrupted||!!m;
+ for(const id of ['arenaFriend','arenaRanked'])el(id).disabled=blocked||!validTeam();
+ el('arenaJoin').disabled=blocked||!validTeam()||!el('arenaCode').value.trim();
+ for(const id of ['arenaMode',...picks,'arenaLoad','arenaCode'])el(id).disabled=blocked;
  for(const b of document.querySelectorAll('[data-arena-move]'))b.disabled=busy||arenaInterrupted||m?.phase!=='active'||!!m.locked;
+ for(const b of Array.from(el('arenaSwitches').children))b.disabled=busy||arenaInterrupted||m?.phase!=='active'||!!m.locked;
+ for(const b of el('arenaDynamicActions').querySelectorAll?.('button')||[])b.disabled=busy||arenaInterrupted||m?.phase!=='active'||!!m.locked||!b.arenaAvailable;
  el('arenaLeaderboard').disabled=busy;
  el('arenaExit').disabled=busy||arenaInterrupted||!m;
- el('arenaExit').textContent=['done','closed'].includes(m?.phase)?'Dismiss result':m?.phase==='waiting'?'Cancel search':'Concede battle';
+ nativeOnlineView?.setBusy(busy,arenaInterrupted);
+ el('arenaExit').textContent=['done','closed'].includes(m?.phase)?'Dismiss result':m?.phase==='waiting'?'Cancel '+(m.channel==='friend'?'invitation':'search'):'Concede battle';
 }
 function renderArenaHP(id,hp,maxHp){
- const parsed=Number(maxHp), maximum=Number.isFinite(parsed)&&parsed>0?Math.max(1,Math.floor(parsed)):100;
- const value=Math.max(0,Math.min(maximum,Math.floor(Number(hp)||0)));
+ const maximum=Math.max(1,Math.floor(Number(maxHp)||100)),value=Math.max(0,Math.min(maximum,Math.floor(Number(hp)||0)));
  el(id).max=maximum;el(id).value=value;
  if(el(id).style)el(id).style.accentColor=value<=maximum*.25?'#ef4444':value<=maximum*.5?'#fbbf24':'#22c55e';
  el(id+'Text').textContent=value+' / '+maximum+' HP';
 }
-let pendingArenaFX=null;
-function resolvedArenaFX(before,match){
- if(!before||!match||before.id!==match.id){pendingArenaFX=null;return;}
- if(!match.note||before.note===match.note)return;
- const moves=[...match.note.matchAll(/(Quick Strike|Guard|Elemental Strike) dealt (\d+)/gi)];
- if(moves.length!==2)return;
- const chosen=pendingArenaFX?.id===match.id?pendingArenaFX.move:null;
- pendingArenaFX=null;
- const own=el('arenaOwnHP'),foe=el('arenaEnemyHP');
- // The server lists seat A first, which need not be the local player.
- const mine=moves.findIndex(m=>m[1]===chosen);
- const first=mine>=0?mine:moves.findIndex(m=>Number(m[2])===before.enemyHp-match.enemyHp);
- if(first<0||(!chosen&&moves[0][2]===moves[1][2]&&moves[0][1]!==moves[1][1]))return;
- const replyStopped=match.note.includes('knockout stopped');
- const actions=[[moves[first][1],own,foe],[moves[1-first][1],foe,own]];
- if(match.first==='opponent')actions.reverse();
- actions.forEach(([title,source,target],i)=>{
-   if(i&&replyStopped)return;
-   setTimeout(()=>{
-     if(currentArenaMatch?.id===match.id&&currentArenaMatch.note===match.note)
-       window.scanbornMoves?.play(title==='Guard'?source:target,source,title);
-   },i*790);
- });
-}
-function arenaSpeciesName(name){
- return name==='Luminox'||name==='Glimoth'?'Luminala':name;
-}
 function syncArenaMusic(match){
  if(!el('liveSeekerLobby').open)return;
- const music=window.ScanbornMusic;
+ const music=globalThis.window?.ScanbornMusic;
  if(match?.phase==='active')music?.scene('arena');
  else if(match?.phase==='done'&&['Victory','Defeat'].includes(match.result))music?.cue(match.result.toLowerCase(),'live-'+match.id,'home');
  else music?.scene('home');
 }
+function squadSummary(team,active){
+ return (team||[]).map((m,i)=>(i===active?'▶ ':'')+m.name+' '+(m.hp>0?m.hp+'/'+m.maxHp:'KO')).join(' · ');
+}
+function arenaArt(id,name,visible,mirrored=false){
+ const img=el(id);const species=arenaSpeciesName(name||'');
+ img.hidden=!visible||!/^[-A-Za-z0-9]+$/.test(species);
+ if(img.hidden)return;
+ const src='artwork/roster-v2/'+species+'.webp';
+ if(img.arenaSrc!==src){img.arenaSrc=src;img.src=src;img.alt=species;}
+ img.style.transform=mirrored?'scaleX(-1)':'none';
+}
+function renderArenaActions(match){
+ const groups=el('arenaDynamicActions'),actions=match?.actions;
+ groups.hidden=!Array.isArray(actions)||match?.phase!=='active';
+ el('arenaLegacyActions').hidden=Array.isArray(actions)||match?.phase!=='active';
+ const openGroups=new Set(Array.from(groups.children).filter(p=>p.open).map(p=>p.arenaGroup));
+ groups.replaceChildren();
+ if(groups.hidden)return;
+ for(const [id,label] of [['moves','Battle moves'],['switch','Switch monster'],['tactics','Tactics'],['overload','Overload · '+(match.overload?.used?'used':(match.overload?.charge||0)+'%')],['items','Battle items']]){
+  const list=actions.filter(a=>a.group===id);
+  if(!list.length||id==='items'&&match.mode!=='competitive')continue;
+  const panel=document.createElement(id==='moves'||id==='switch'?'div':'details');
+  panel.arenaGroup=id;if(id!=='moves'&&id!=='switch')panel.open=openGroups.has(id);
+  const heading=document.createElement(id==='moves'||id==='switch'?'strong':'summary');
+  heading.textContent=label;panel.append(heading);
+  const body=document.createElement('div');body.className='arena-action-grid';
+  for(const a of list){
+   const btn=document.createElement('button');btn.type='button';btn.arenaAvailable=a.available===true;btn.disabled=!btn.arenaAvailable;
+   btn.textContent=a.name+(a.count!=null?' · ×'+a.count:a.cost?' · '+a.cost+' SP':a.gain?' · +'+a.gain+' SP':'');
+   btn.setAttribute?.('data-arena-action',a.id);btn.addEventListener('click',()=>run('move',a.id));body.append(btn);
+  }
+  panel.append(body);groups.append(panel);
+ }
+}
 function renderArenaMatch(match){
- const previousArenaMatch=currentArenaMatch;
- currentArenaMatch=match||null;
- syncArenaMusic(match);
+ const previous=currentArenaMatch;currentArenaMatch=match||null;
  if(arenaModes[match?.mode])arenaMode=match.mode;
- renderArenaMode();
+ renderArenaMode();syncArenaMusic(match);
  el('arenaMatch').hidden=!match;
- el('arenaShareInvite').hidden=!match?.code;
- el('arenaInviteValue').value=match?.code||'';
+ el('arenaLobbySetup').hidden=!!match;
  el('liveSeekerLobby').classList?.toggle('arena-fighting',match?.phase==='active');
- if(match?.phase==='active'&&previousArenaMatch?.phase!=='active')el('liveSeekerLobby').scrollTop=0;
- resolvedArenaFX(previousArenaMatch,match);
- arenaControls();
- if(!match)return;
- const mode=arenaModes[arenaMode];
- el('arenaMatchTitle').textContent=mode.name+' · '+(match.result||match.phase);
- el('arenaOwnName').textContent=arenaSpeciesName(match.name||match.family||'')+(arenaMode==='unlimited'&&match.level?' · Lv. '+match.level:'');
- el('arenaEnemyName').textContent=match.phase==='waiting'?'Waiting for opponent':
-  arenaSpeciesName(match.enemyName||match.enemy||'Opponent')+(arenaMode==='unlimited'&&match.enemyLevel?' · Lv. '+match.enemyLevel:'')+(match.opponent?' · '+match.opponent:'');
+ if(match&&previous?.phase!==match.phase)el('liveSeekerLobby').scrollTop=0;
+ el('arenaSwitches').replaceChildren();
+ renderArenaActions(match);
+ el('arenaInvitePanel').hidden=!match?.code;
+ el('arenaInviteCode').value=match?.code||'';
+ if(!match){presentNativeOnline(null);renderCollection();arenaControls();return;}
+ el('arenaMatchTitle').textContent=arenaModes[arenaMode].name+' · '+(match.channel==='friend'?'Friend battle':'Online battle')+' · '+(match.result||match.phase);
+ el('arenaOwnName').textContent=arenaSpeciesName(match.name||'')+(match.level?' · Lv. '+match.level:'');
+ el('arenaEnemyName').textContent=match.phase==='waiting'?'Waiting for opponent':arenaSpeciesName(match.enemyName||'Opponent')+(match.enemyLevel?' · Lv. '+match.enemyLevel:'')+(match.opponent?' · '+match.opponent:'');
  renderArenaHP('arenaOwnHP',match.hp,match.maxHp);
  renderArenaHP('arenaEnemyHP',match.enemyHp,match.enemyMaxHp);
- if(match.id){globalThis.window?.ScanbornInterfaceFX?.heal(el('arenaOwnHP'),match.name||match.family||'own',match.id,Number(match.hp),Number(match.maxHp),el('arenaOwnHP').parentElement);globalThis.window?.ScanbornInterfaceFX?.heal(el('arenaEnemyHP'),match.enemyName||match.enemy||'enemy',match.id,Number(match.enemyHp),Number(match.enemyMaxHp),el('arenaEnemyHP').parentElement);}
- el('arenaEnemyHP').hidden=match.phase==='waiting';
- el('arenaEnemyHPText').hidden=match.phase==='waiting';
+ el('arenaEnemyHP').hidden=el('arenaEnemyHPText').hidden=match.phase==='waiting';
+ el('arenaSignalLine').hidden=match.phase==='waiting'||match.signal==null;
+ el('arenaSignalLine').textContent='Signal: '+(match.signal??0)+' / 100'+(match.condition?' · '+match.condition:'')+' | Opponent: '+(match.enemySignal??0)+' / 100'+(match.enemyCondition?' · '+match.enemyCondition:'');
+ arenaArt('arenaOwnArt',match.name,true,true);arenaArt('arenaEnemyArt',match.enemyName,match.phase!=='waiting');
+ el('arenaOwnSquad').textContent='Your squad: '+squadSummary(match.team,match.active);
+ el('arenaEnemySquad').textContent=match.phase==='waiting'?'':'Opponent: '+squadSummary(match.enemyTeam,match.enemyActive);
  el('arenaBattleNote').textContent=match.note||'';
- updateArenaClock();
+ if(match.phase==='active'&&!Array.isArray(match.actions))for(const [i,m] of (match.team||[]).entries()){
+  if(i===match.active||m.hp<=0)continue;
+  const btn=document.createElement('button');btn.type='button';btn.textContent='Switch to '+m.name;btn.addEventListener('click',()=>run('move','Switch:'+i));el('arenaSwitches').append(btn);
+ }
+ if(!globalThis.window?.ScanbornOnlineBattleView&&previous?.id===match.id&&previous?.note!==match.note&&match.note&&previous.phase==='active'&&Array.isArray(match.events)){
+  match.events.forEach((event,i)=>setTimeout(()=>{
+   if(currentArenaMatch?.id!==match.id||currentArenaMatch.note!==match.note)return;
+   const own=event.side===match.seat,source=el(own?'arenaOwnArt':'arenaEnemyArt'),target=el(own?'arenaEnemyArt':'arenaOwnArt');
+   if(!source.hidden&&!target.hidden)globalThis.window?.scanbornMoves?.play(event.damage>0?target:source,source,event.name);
+  },i*790));
+ }
+ presentNativeOnline(match);updateArenaClock();arenaControls();
 }
-const arenaProgressRanks=new Map();
 function renderArenaResponse(data){
- const oldMatch=currentArenaMatch;
- const responseMode=data.match?.mode||data.mode||arenaMode;
- const oldRank=arenaProgressRanks.get(responseMode);
- const newRank=Number(data.rank);
- if(Number.isSafeInteger(newRank)&&newRank>0)arenaProgressRanks.set(responseMode,newRank);
- else arenaProgressRanks.delete(responseMode);
- if(oldMatch?.id&&oldMatch.id===data.match?.id&&oldMatch.phase==='active'&&data.match.phase==='done'&&Number.isSafeInteger(oldRank)&&Number.isSafeInteger(newRank)&&newRank>0&&newRank<oldRank){
-   window.ScanbornProgressionFX?.notify({kind:'rank',type:'metal',color:'#80caff',title:'RANKED ARENA',label:'Rank #'+oldRank+' → #'+newRank,detail:arenaModes[responseMode]?.name||'Arena',host:el('liveSeekerLobby'),duration:3.2});
- }
- const nextMode=data.match?.mode||data.mode;
- if(arenaModes[nextMode])arenaMode=nextMode;
+ rankingEnabled=data.rankingEnabled===true;
+ if(arenaModes[data.match?.mode||data.mode])arenaMode=data.match?.mode||data.mode;
  renderArenaMatch(data.match);
- const rating=Number.isFinite(Number(data.rating))?Number(data.rating):1000;
- el('arenaRating').textContent=arenaModes[arenaMode].name+' · Rating '+rating+(data.rank?' · Rank '+data.rank:' · Unranked');
+ el('arenaRating').textContent='Competitive · Rating '+(Number(data.rating)||1000)+(data.rank?' · Rank '+data.rank:' · Unranked');
  const list=el('arenaLeaders');list.replaceChildren();
- for(const leader of (Array.isArray(data.leaders)?data.leaders:[])){
-  const li=document.createElement('li');li.textContent=leader.name+' — '+leader.rating;list.append(li);
- }
+ for(const leader of (Array.isArray(data.leaders)?data.leaders:[])){const li=document.createElement('li');li.textContent=leader.name+' — '+leader.rating;list.append(li);}
  if(!list.children.length){const li=document.createElement('li');li.textContent='No ranked results yet.';list.append(li);}
- globalThis.window?.ScanbornInterfaceFX?.rank(responseMode,Number(data.rank),Number(data.rating),list,data.leaders);
 }
 function updateArenaClock(){
- const m=currentArenaMatch;
- if(!m)return;
- const seconds=Math.ceil((Date.parse(m.deadline)-Date.now())/1000),remaining=Number.isFinite(seconds)?Math.max(0,seconds):0;
- el('arenaTurn').textContent=m.phase==='active'?'Turn '+m.turn+' · '+remaining+'s'+(m.locked?' · Move locked':''):m.phase==='waiting'?'Waiting · '+remaining+'s':m.phase;
+ const m=currentArenaMatch;if(!m)return;
+ const seconds=Math.max(0,Math.ceil((Date.parse(m.deadline)-Date.now())/1000)||0);
+ nativeOnlineView?.tick();
+ el('arenaTurn').textContent=m.phase==='active'?'Turn '+m.turn+' · '+seconds+'s'+(m.locked?' · Action locked':''):m.phase==='waiting'?'Waiting · '+seconds+'s':m.phase;
 }
 async function connectArena(){
  if(arenaConnection)return arenaConnection;
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
  const {connectCloud}=await import('./cloud-save.mjs?v=20261218-random-scans');
- arenaConnection=connectCloud(createClient);
- return arenaConnection;
+ arenaConnection=connectCloud(createClient);return arenaConnection;
+}
+async function loadArenaCollection(transport,userId){
+ const status=el('arenaCollectionStatus');
+ status.textContent='Loading cloud collection…';
+ try{
+  const row=await transport.read(userId);
+  const saved=row?.payload?.data?.monsterCollection;
+  const monsters=typeof saved==='string'?JSON.parse(saved):(saved||[]);
+  const raw=row?.payload?.data?.monsterDiscoveryExpansion;
+  const expansion=typeof raw==='string'?JSON.parse(raw||'{}'):(raw||{});
+  if(!Array.isArray(monsters))throw Error('Invalid cloud collection.');
+  collection=monsters.filter(m=>m?.barcode&&m.familyId&&!m.reserved&&!m.donated&&expansion.expedition?.barcode!==m.barcode)
+    .map(m=>({...m,level:Math.max(1,Math.min(100,Math.floor(Number(m.level)||1)))}));
+  renderCollection(true);
+  status.textContent=collection.length?'Choose your lead and optional reserves.':'No eligible cloud-saved monsters. Save your collection first, then refresh.';
+ }catch(e){collection=[];renderCollection();status.textContent='Collection could not load. Refresh or check your Seeker account.';throw e;}
 }
 async function run(action,move,resume=false){
- if(busy){if(action==='open')pendingArenaOpen=true;return;}
- const reading=action==='read'||action==='leaderboard'||action==='open';
+ if(busy){if(action==='open'||action==='load')pendingOpen=true;return;}
+ const reading=['read','leaderboard','open','load'].includes(action);
  if(arenaInterrupted&&!reading)return;
  busy=true;arenaControls();
  const status=el('arenaOnlineStatus');if(action!=='read')status.textContent='Connecting…';
  try{
   const {client,transport}=await connectArena();
   const {data,error}=await client.auth.getUser();
-  if(error||!data.user?.email_confirmed_at){
-   const authError=Error('Sign in with a verified Seeker account first.');authError.code='AUTH_REQUIRED';throw authError;
-  }
-  let requestedAction=action;
+  if(error||!data?.user?.email_confirmed_at){const err=Error('Sign in with a verified Seeker account first.');err.code='AUTH_REQUIRED';throw err;}
   if(arenaUser&&arenaUser!==data.user.id){
-   arenaProgressRanks.clear();globalThis.window?.ScanbornInterfaceFX?.arenaReset();
-   renderArenaMatch(null);el('arenaMonster').replaceChildren(new Option('Reload collection',''));
-   el('arenaLeaders').replaceChildren();el('arenaLeaderboardPanel').hidden=true;
-   el('arenaRating').textContent=arenaModes[arenaMode].name+' · Loading your rating…';
-   arenaInterrupted=false;
-   if(['move','exit','dismiss'].includes(action))requestedAction='read';
+   collection=[];for(const id of picks)el(id).value='';renderCollection();renderArenaMatch(null);
+   arenaInterrupted=false;if(!reading)action='open';
   }
   arenaUser=data.user.id;
-  if(requestedAction==='load'||(requestedAction==='open'&&!currentArenaMatch)){
-   const previous=el('arenaMonster').value;
-   const row=await transport.read(data.user.id);
-   const saved=row?.payload?.data?.monsterCollection;
-   const monsters=typeof saved==='string'?JSON.parse(saved||'[]'):(saved||[]);
-   if(!Array.isArray(monsters))throw Error('Your cloud collection could not be loaded. Save your collection and try again.');
-   const select=el('arenaMonster');select.replaceChildren(new Option('Choose a monster',''));
-   for(const m of monsters){
-    if(m?.barcode&&m.familyId&&!m.reserved&&!m.donated){
-     const level=Math.max(1,Math.min(100,Math.floor(Number(m.level)||1)));
-     select.add(new Option(arenaSpeciesName(m.name||m.familyId)+' · Lv. '+level+(m.rarity?' · '+m.rarity:''),String(m.barcode)));
-    }
-   }
-   if(Array.from(select.options).some(o=>o.value===previous&&previous))select.value=previous;
-   else if(select.options.length>1)select.value=select.options[1].value;
-   status.textContent=select.options.length>1?'Choose a cloud-saved monster.':'No eligible cloud-saved monsters. Save your collection to the cloud first.';
-   if(requestedAction==='load')return;
-   requestedAction='read';
-  }
-  if(requestedAction==='open')requestedAction='read';
-  const barcode=el('arenaMonster').value,code=el('arenaCode').value.trim();
-  if(['friend','join','ranked'].includes(requestedAction)&&!barcode)throw Error('Choose a monster first.');
-  if(requestedAction==='join'&&!code)throw Error('Enter an invitation code.');
-  const result=await client.rpc('seeker_arena',{p_action:requestedAction==='leaderboard'?'read':requestedAction,p_arg:{
-   mode:arenaMode,barcode,code,id:currentArenaMatch?.id,phase:currentArenaMatch?.phase,turn:currentArenaMatch?.turn,move
-  }});
-  if(result.error)throw result.error;
-  if(!result.data)throw Error('Arena unavailable. Please try again.');
+  if(['open','load'].includes(action)&&!currentArenaMatch)await loadArenaCollection(transport,arenaUser);
+  const team=teamIds(),code=el('arenaCode').value.trim().toUpperCase();
+  if(['friend','join','online'].includes(action)&&!validTeam())throw Error('Choose distinct squad members first.');
+  if(action==='join'&&!/^[0-9A-F]{12}$/.test(code))throw Error('Enter the 12-character invitation code.');
+  const result=await client.rpc('seeker_squad_arena',{p_action:['read','leaderboard','open','load'].includes(action)?'read':action,p_arg:{mode:arenaMode,team,code,id:currentArenaMatch?.id,phase:currentArenaMatch?.phase,turn:currentArenaMatch?.turn,move}});
+  if(result.error)throw result.error;if(!result.data)throw Error('PvP unavailable. Please retry.');
   arenaInterrupted=false;
-  if(requestedAction==='move' && currentArenaMatch)pendingArenaFX={id:currentArenaMatch.id,move};
-  if(requestedAction==='leaderboard')el('arenaLeaderboardPanel').hidden=false;
+  if(action==='leaderboard'&&result.data.rankingEnabled===true)el('arenaLeaderboardPanel').hidden=false;
   renderArenaResponse(result.data);
-  const match=currentArenaMatch;
-  if(resume&&['waiting','active','done','closed'].includes(match?.phase)&&!el('liveSeekerLobby').open){el('liveSeekerLobby').showModal();syncArenaMusic(match);}
-  status.textContent=match?.code?'Invitation code: '+match.code+' · '+arenaModes[arenaMode].name:
-   match?.phase==='waiting'?'Searching for a '+arenaModes[arenaMode].short+' opponent…':
-   match?.phase==='active'?(match.locked?'Move locked. Waiting for your opponent.':'Choose your move.'):
-   match?'Dismiss the result to start another battle or change Arena mode.':el('arenaMonster').value?'Ready for '+arenaModes[arenaMode].name+'.':'Load your cloud collection and choose a monster.';
+  if(action==='dismiss'&&!currentArenaMatch&&!collection.length)await loadArenaCollection(transport,arenaUser);
+  const m=currentArenaMatch;
+  if(resume&&m&&!el('liveSeekerLobby').open&&!nativeOnlineView?.isActive()){el('liveSeekerLobby').showModal();syncArenaMusic(m);presentNativeOnline(m);}
+  status.textContent=m?.code?'Invitation ready · Share the code and format with your friend.':m?.phase==='waiting'?'Searching for an online '+arenaModes[arenaMode].name.toLowerCase()+' opponent…':
+   m?.phase==='active'?(m.locked?'Action locked. Waiting for opponent.':'Choose your action.'):
+   m?'Dismiss the result to play again.':collection.length?'Ready to battle.':'Load your cloud collection to begin.';
  }catch(e){
-  if(currentArenaMatch||((action==='read'||action==='leaderboard')&&e.code!=='AUTH_REQUIRED')){
-   arenaInterrupted=true;status.textContent='Connection or session interrupted. Rechecking battle; the server turn timer continues.';
-  }else status.textContent=e.message||'Arena unavailable.';
- }finally{busy=false;arenaControls();if(pendingArenaOpen){pendingArenaOpen=false;void run('open');}}
+  if(currentArenaMatch){arenaInterrupted=true;status.textContent='Connection interrupted. Reconnecting; the server timer continues.';}
+  else if(e.code==='AUTH_REQUIRED'){collection=[];renderCollection();el('arenaCollectionStatus').textContent=e.message;status.textContent=e.message;arenaInterrupted=false;}
+  else{status.textContent=e.message||'PvP unavailable.';arenaInterrupted=false;}
+ }finally{busy=false;arenaControls();if(pendingOpen){pendingOpen=false;void run('open');}}
 }
 el('arenaMode').addEventListener('change',()=>{
- if(busy||arenaInterrupted||currentArenaMatch){renderArenaMode();return;}
- arenaMode=arenaModes[el('arenaMode').value]?el('arenaMode').value:'balanced';
- renderArenaMode();el('arenaLeaders').replaceChildren();el('arenaLeaderboardPanel').hidden=true;
- el('arenaRating').textContent=arenaModes[arenaMode].name+' · Loading your rating…';
- run('read');
+ if(busy||currentArenaMatch){renderArenaMode();return;}
+ arenaMode=arenaModes[el('arenaMode').value]?el('arenaMode').value:'casual';
+ renderArenaMode();renderCollection();arenaControls();run('read');
 });
 el('arenaLoad').addEventListener('click',()=>run('load'));
-el('arenaMonster').addEventListener('change',arenaControls);
-el('arenaRanked').addEventListener('click',()=>run('ranked'));
+for(const id of picks)el(id).addEventListener('change',arenaControls);
+el('arenaCode').addEventListener('input',arenaControls);
+el('arenaRanked').addEventListener('click',()=>run('online'));
 el('arenaFriend').addEventListener('click',()=>run('friend'));
 el('arenaJoin').addEventListener('click',()=>run('join'));
-el('arenaCopyCode').addEventListener('click',async()=>{
- const input=el('arenaInviteValue');
- try{await navigator.clipboard.writeText(input.value);el('arenaOnlineStatus').textContent='Invitation code copied.';}
- catch{input.focus();input.select();el('arenaOnlineStatus').textContent='Select and copy the invitation code.';}
-});
 el('arenaLeaderboard').addEventListener('click',()=>run('leaderboard'));
+el('arenaCopyInvite').addEventListener('click',async()=>{
+ const field=el('arenaInviteCode');
+ try{await navigator.clipboard.writeText(field.value);el('arenaOnlineStatus').textContent='Invitation code copied.';}
+ catch{field.focus();field.select();el('arenaOnlineStatus').textContent='Select and copy the invitation code.';}
+});
 el('arenaExit').addEventListener('click',()=>{
  if(['done','closed'].includes(currentArenaMatch?.phase))run('dismiss');
- else if(currentArenaMatch?.phase==='waiting'||confirm('Concede this battle? A ranked concession counts as a defeat.'))run('exit');
+ else if(currentArenaMatch?.phase==='waiting'||confirm(currentArenaMatch?.ranked?'Concede this ranked battle? This counts as a defeat.':'Concede this battle?'))run('exit');
 });
 for(const b of document.querySelectorAll('[data-arena-move]'))b.addEventListener('click',()=>run('move',b.dataset.arenaMove));
 el('liveSeekerArenaButton').addEventListener('click',()=>{syncArenaMusic(currentArenaMatch);run('open');});
-el('liveSeekerLobby').addEventListener('close',()=>window.ScanbornMusic?.scene('home',true));
-// Only resume automatically for explicit account-mode visits; guest play stays local.
+el('liveSeekerLobby').addEventListener('close',()=>{if(!nativeOnlineView?.isActive())globalThis.window?.ScanbornMusic?.scene('home',true);});
 if(typeof location!=='undefined'){
  const entry=new URLSearchParams(location.search);
  if(entry.get('account')==='1'&&entry.get('guest')!=='1'&&entry.get('test')!=='1')run('read',undefined,true);
 }
 function pollArenaStatus(){
- if(document.hidden||!el('liveSeekerLobby').open)return;
+ if(document.hidden||!el('liveSeekerLobby').open&&!nativeOnlineView?.isActive())return;
  if(arenaInterrupted||['waiting','active'].includes(currentArenaMatch?.phase))return run('read');
 }
-setInterval(()=>{if(!document.hidden&&el('liveSeekerLobby').open)updateArenaClock();},1000);
+setInterval(()=>{if(!document.hidden&&(el('liveSeekerLobby').open||nativeOnlineView?.isActive()))updateArenaClock();},1000);
 setInterval(pollArenaStatus,3000);
-document.addEventListener('visibilitychange',()=>{
- if(document.hidden||!el('liveSeekerLobby').open)return;
- updateArenaClock();
- void pollArenaStatus();
-});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(el('liveSeekerLobby').open||nativeOnlineView?.isActive())){updateArenaClock();void pollArenaStatus();}});
 renderArenaMode();arenaControls();
 </script></body>
 </html>
-

@@ -133,6 +133,15 @@ test('developer gifting on isolated PostgreSQL 17.6', {timeout: 120000}, async t
   async function check(name, fn) {
     await t.test(name, async () => {await reset(); await fn();});
   }
+  async function applyMigration(client, filename) {
+    // The deployed combat catalogue is a prerequisite to the PvP migration.
+    // Reproduce it in each disposable database, including the legacy upgrade.
+    if (filename === '20261219163000_squad_pvp_combat.sql') {
+      const prerequisite = await client.query("select to_regprocedure('private.scanborn_gear_bonus(text,integer)') is not null as ready");
+      if (!prerequisite.rows[0].ready) await client.query(await readFile(new URL('./pvp/combat-rules-fixture.sql', import.meta.url), 'utf8'));
+    }
+    await client.query(await readFile(new URL('supabase/migrations/' + filename, root), 'utf8'));
+  }
   try {
     await postgres.initialise();
     await postgres.start();
@@ -140,7 +149,7 @@ test('developer gifting on isolated PostgreSQL 17.6', {timeout: 120000}, async t
     await owner.query(await readFile(fixture, 'utf8'));
     const migrations = (await readdir(new URL('supabase/migrations/', root))).filter(name => name.endsWith('.sql')).sort();
     assert.ok(migrations.some(name => /gift/.test(name)), 'A gifting migration must be committed');
-    for (const filename of migrations) await owner.query(await readFile(new URL('supabase/migrations/' + filename, root), 'utf8'));
+    for (const filename of migrations) await applyMigration(owner, filename);
     for (const [name, id] of Object.entries(ids)) await owner.query(
       'insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data) values($1,$2,now(),$3)',
       [id, emails[name], {developer: true, is_admin: true, role: 'service_role'}]
@@ -539,7 +548,7 @@ test('developer gifting on isolated PostgreSQL 17.6', {timeout: 120000}, async t
         const authSql = (await readFile(fixture, 'utf8')).replace(/^create role .*;\n/gm, '');
         await upgrade.query(authSql);
         for (const filename of migrations.filter(name => !/gift/.test(name))) {
-          await upgrade.query(await readFile(new URL('supabase/migrations/' + filename, root), 'utf8'));
+          await applyMigration(upgrade, filename);
         }
         await upgrade.query(await readFile(new URL('./gifting/legacy-schema.sql', import.meta.url), 'utf8'));
         for (const name of ['developer', 'alice']) await upgrade.query(
@@ -553,7 +562,7 @@ test('developer gifting on isolated PostgreSQL 17.6', {timeout: 120000}, async t
         const originalSave = (await upgrade.query('select * from public.player_saves')).rows;
         const originalGift = (await upgrade.query('select * from scanborn_gifting.gifts')).rows[0];
         for (const filename of migrations.filter(name => /gift/.test(name))) {
-          await upgrade.query(await readFile(new URL('supabase/migrations/' + filename, root), 'utf8'));
+          await applyMigration(upgrade, filename);
         }
         assert.deepEqual((await upgrade.query('select * from public.player_saves')).rows, originalSave);
         assert.deepEqual((await upgrade.query('select user_id from scanborn_gifting.developers')).rows, [{user_id: ids.developer}]);

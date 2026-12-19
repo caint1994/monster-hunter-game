@@ -1,0 +1,193 @@
+/* Online presentation uses the native battle arena, never solo damage,
+ * AI, item deduction or rewards. All actions and frames come from RPC. */
+(function(w,d){
+'use strict';
+const byId=id=>d.getElementById(id);
+const coreIds=['attackButton','surgeButton','elementalButton','breakerButton'];
+const fixed={roleMoveButton:'Role',defendButton:'Guard',specialButton:'Signature'};
+const wait=ms=>new Promise(resolve=>w.setTimeout(resolve,ms));
+const modeName=m=>m==='casual'?'Casual':'Competitive';
+function create(native,submit){
+ let active=false,match=null,shownSeq=0,shownFrame=null,playing=false,busy=false,interrupted=false,token=0;
+ const root=byId('battleArena');
+ function frameFrom(m){
+  const own=m.team?.[m.active],enemy=m.enemyTeam?.[m.enemyActive];
+  if(!own?.familyId||!enemy?.familyId)return null;
+  return m.seat==='a'?{a:own,b:enemy,ia:m.active,ib:m.enemyActive,field:m.field,oa:m.overload,ob:m.enemyOverload,turn:m.turn}:
+    {a:enemy,b:own,ia:m.enemyActive,ib:m.active,field:m.field,oa:m.enemyOverload,ob:m.overload,turn:m.turn};
+ }
+ function option(id){return match?.actions?.find(a=>a.id===id);}
+ function blocked(){return !active||busy||interrupted||playing||match?.locked||match?.phase!=='active';}
+ function action(id){if(!blocked()&&option(id)?.available)submit(option(id)?.replacement?'replace':id.startsWith('Overload:')?'boost':'move',id);}
+ function label(a){return (a.name||a.id).toUpperCase()+(a.cost?' · −'+a.cost+' SIGNAL':a.gain?' · +'+a.gain+' SIGNAL':'');}
+ function assign(btn,a,format=false){
+  btn.dataset.pvpAction=a?.id||'';btn.disabled=blocked()||!a?.available;
+  if(!a){if(format&&!btn.dataset.lastPvpLabel)btn.textContent='Unavailable';return;}
+  if(format){
+    const need=Math.max(0,(a.cost||0)-(match.signal||0));
+    let affinity='';
+    if(a.pierce)affinity='Guard pierce';
+    else if(a.accuracy!=null&&a.factor!=null)affinity=(a.factor>1?'Advantage':a.factor<1?'Resisted':'Neutral')+' ×'+a.factor;
+    btn.textContent=(a.name||a.id).toUpperCase()+'\n'+(a.cost?'−'+a.cost+' Signal':a.gain?'+'+a.gain+' Signal':'')+(need?' · Need '+need:'')+
+      (a.accuracy!=null?'\n'+a.accuracy+'% hit · '+a.crit+'% crit':'')+(affinity?'\n'+affinity:'');
+    btn.dataset.lastPvpLabel=btn.textContent;btn.dataset.compactLabel=btn.textContent;btn.classList.add('core-move');
+  }
+ }
+ function populate(select,opts){
+  const value=select.value;
+  if(Array.from(select.options).map(o=>o.value).join('|')!==opts.map(a=>a.id).join('|')){
+    select.replaceChildren(...opts.map(a=>new Option(a.name,a.id)));
+    if(opts.some(a=>a.id===value))select.value=value;
+  }
+  select.disabled=blocked()||!opts.length;
+ }
+ function refreshField(){
+  const a=option(byId('weatherChoice').value),h=option(byId('hazardChoice').value);
+  assign(root.querySelector('[data-field="weather"]'),a);
+  assign(root.querySelector('[data-field="trap"]'),h);
+  assign(root.querySelector('[data-field="clear"]'),option('Field:clear'));
+  byId('weatherHint').textContent=a?.name?a.name+' · +25% boosted elements · −25% weakened elements':'Current monster has no eligible weather.';
+  byId('hazardHint').textContent=h?.id?({shards:'Lose 12% max HP on entry.',mist:'Poison on entry.',gravity:'Speed falls one stage on entry.',mine:'Lose up to 25 Signal on entry.'})[h.id.split(':').at(-1)]:'No eligible hazard.';
+ }
+ function drawControls(){
+  if(!active||!match)return;
+  const actions=match.actions||[],moves=actions.filter(a=>a.group==='moves'&&!['Guard','Role','Signature'].includes(a.id));
+  coreIds.forEach((id,i)=>assign(byId(id),moves[i],true));
+  for(const [id,key] of Object.entries(fixed)){
+    const btn=byId(id),a=option(key);assign(btn,a);if(a)btn.textContent=(key==='Signature'?'SPECIAL: ':'')+label(a);
+    btn.hidden=key==='Signature'&&!a;
+  }
+  const item=byId('battleItemsButton'),sw=byId('squadSwitchButton');
+  item.hidden=match.mode==='casual';item.disabled=blocked()||!actions.some(a=>a.group==='items'&&a.available);
+  sw.disabled=blocked()||!actions.some(a=>a.group==='switch'&&a.available);
+  if(playing||interrupted||match.locked||match.phase!=='active'){byId('battleItemsPanel').hidden=true;byId('squadSwitchPanel').hidden=true;}
+  // A periodic server read must also disable the open panel buttons, otherwise
+  // a tap during that brief request appears enabled but is silently dropped.
+  for(const panelId of ['battleItemsPanel','squadSwitchPanel'])for(const b of byId(panelId).querySelectorAll('[data-pvp-action]'))b.disabled=blocked()||!option(b.dataset.pvpAction)?.available;
+  for(const b of root.querySelectorAll('[data-plan]'))assign(b,option(b.dataset.plan==='jab'?'jab':'Plan:'+b.dataset.plan));
+  for(const b of root.querySelectorAll('[data-overload]'))assign(b,option(b.dataset.overload==='surge'?'Surge':'Overload:'+b.dataset.overload));
+  const meter=match.overload||{};byId('overloadBar').value=meter.charge||0;
+  byId('overloadValue').textContent=meter.used?'Used':meter.charge===100?'Ready':(meter.charge||0)+' / 100';
+  byId('overloadPanel').classList.toggle('ready',meter.charge===100);
+  byId('surgeName').textContent=option('Surge')?.name||'';
+  byId('surgeDescription').textContent='One Signature Surge or Overload boost per squad.';
+  const weather=actions.filter(a=>a.id.startsWith('Field:weather:')),traps=actions.filter(a=>a.id.startsWith('Field:trap:'));
+  populate(byId('weatherChoice'),weather);populate(byId('hazardChoice'),traps);refreshField();
+  const field=match.field||{},statuses=[];
+  if(field.weather?.until>=match.turn)statuses.push('Weather: '+({heat:'Intense Heat',rain:'Heavy Rain',snow:'Blizzard',sand:'Sandstorm',storm:'Thunderstorm',growth:'Overgrowth',eclipse:'Eclipse',dawn:'Radiant Dawn'})[field.weather.key]+' · '+(field.weather.until-match.turn+1)+' turns');
+  for(const [seat,key] of Object.entries(field.hazards||{}))statuses.push((seat===match.seat?'Your':'Opponent')+' side: '+({shards:'Shard Field',mist:'Toxic Mist',gravity:'Gravity Trap',mine:'Signal Mine'})[key]);
+  byId('fieldStatus').hidden=!statuses.length;byId('fieldStatus').textContent=statuses.join(' · ');
+  byId('moveStatsInfo').textContent=moves.map(a=>a.name+' · '+a.accuracy+'% hit · '+a.crit+'% crit').join('\n');
+  byId('passiveInfo').textContent='Actions, stats and conditions are enforced by the battle server.';
+  byId('moveHint').textContent=match.mode==='casual'?'Level 50 · no equipment or battle items.':'Competitive · your saved build and match-local items.';
+  root.setAttribute('aria-busy',String(playing||busy||interrupted||match.locked));
+  byId('battleTurnStatus').textContent=playing?'Resolving turn — watch the battle':interrupted?'Reconnecting — turn timer continues':match.phase==='done'?match.result:match.locked?'Action locked — waiting for opponent':match.replacement?'Choose your replacement':match.enemyReplacement?'Opponent is choosing a replacement':busy?'Connecting…':'Your turn — choose a move';
+  byId('pvpLiveInfo').textContent=modeName(match.mode)+(match.mode==='competitive'&&!match.ranked?' · Unranked':'')+' · '+(match.channel==='friend'?'Friend':'Online')+' · '+(match.opponent||'Opponent');
+  byId('pvpExitBattle').disabled=busy||playing||interrupted;
+  byId('pvpExitBattle').textContent=match.phase==='done'?'Return to Arena':'Concede';
+  if(match.phase==='done'){for(const menu of ['overloadPanel','turnTactics','fieldMenu'])byId(menu).open=false;}
+  if(match.replacement&&!blocked()&&byId('squadSwitchPanel').hidden)panel('switch');
+  tick();
+ }
+ function tick(){
+  if(!active||!match)return;
+  const remaining=match.phase==='active'?Math.max(0,Math.ceil((Date.parse(match.deadline)-Date.now())/1000)||0):0;
+  byId('pvpTimer').textContent=match.phase==='active'?'Turn '+match.turn+' · '+remaining+'s':match.result||'Complete';
+ }
+ function panel(group){
+  const id=group==='items'?'battleItemsPanel':'squadSwitchPanel',box=byId(id),other=byId(group==='items'?'squadSwitchPanel':'battleItemsPanel');
+  if(!box.hidden){box.hidden=true;return;}
+  other.hidden=true;for(const menu of ['overloadPanel','fieldMenu','turnTactics'])byId(menu).open=false;
+  box.replaceChildren();const h=d.createElement('p');h.textContent=group==='items'?'Battle item stock (this match only)':match.replacement?'Your Scanborn was defeated. Choose a replacement.':'Choose a healthy reserve. Switching costs a turn.';box.append(h);
+  for(const a of match.actions.filter(a=>a.group===group)){
+    const btn=d.createElement('button');btn.type='button';btn.dataset.pvpAction=a.id;btn.disabled=!a.available;
+    btn.textContent=a.name+(a.count!=null?' × '+a.count:'');
+    if(group==='switch'){const member=match.team[Number(a.id.split(':')[1])];if(member)btn.textContent+=' · '+member.hp+'/'+member.maxHp+' HP · '+member.signal+' Signal';}
+    box.append(btn);
+  }
+  const close=d.createElement('button');close.type='button';close.dataset.pvpClose=id;close.textContent='Close';box.append(close);box.hidden=false;
+ }
+ function exit(){
+  if(!active||busy||playing||interrupted)return;
+  if(match.phase==='done')submit('dismiss');
+  else if(w.confirm(match.ranked?'Concede this ranked battle? This counts as a defeat.':'Concede this battle?'))submit('exit');
+ }
+ function capture(e){
+  if(!active)return;
+  const btn=e.target.closest?.('button');if(!btn||!root.contains(btn))return;
+  // Even unexpected native buttons cannot change local progression during PvP.
+  e.preventDefault();e.stopImmediatePropagation();
+  if(btn.id==='pvpExitBattle'||btn.id==='battleAgainButton'){exit();return;}
+  if(btn.dataset.pvpClose){byId(btn.dataset.pvpClose).hidden=true;return;}
+  if(blocked())return;
+  if(btn.id==='battleItemsButton'){panel('items');return;}
+  if(btn.id==='squadSwitchButton'){panel('switch');return;}
+  if(btn.dataset.pvpAction){
+    for(const menu of ['overloadPanel','fieldMenu','turnTactics'])byId(menu).open=false;
+    action(btn.dataset.pvpAction);
+  }
+ }
+ root.addEventListener('click',capture,true);
+ root.addEventListener('change',e=>{if(active&&(e.target.id==='weatherChoice'||e.target.id==='hazardChoice')){e.stopImmediatePropagation();refreshField();}},true);
+ async function playEvents(generation){
+  if(playing||!active)return;
+  playing=true;drawControls();
+  try{
+    while(active&&generation===token){
+      const next=(match.events||[]).find(e=>e.seq===shownSeq+1);
+      if(!next)break;
+      const previous=shownFrame;
+      try{await native.animate(next,previous,match);}catch{/* visual failure never changes results */}
+      if(!active||generation!==token)return;
+      shownSeq=next.seq;shownFrame=next.frame;
+      try{native.frame(shownFrame,match);}catch{}
+      const defeated=['a','b'].filter(s=>previous?.[s]?.hp>0&&shownFrame?.[s]?.hp===0);
+      if(defeated.length){
+        await wait(150);
+        if(!active||generation!==token)return;
+        for(const seat of defeated)native.defeat?.(seat===match.seat?'player':'enemy',shownFrame[seat].name);
+      }
+      await wait(defeated.length?3450:next.move==='Replacement'||next.switched?650:550);
+    }
+  }finally{
+    if(active&&generation===token){
+      playing=false;
+      // Reconcile from the authoritative snapshot if bounded history was missed.
+      shownSeq=match.eventSeq||shownSeq;shownFrame=frameFrom(match);
+      if(shownFrame)native.frame(shownFrame,match);
+      if(match.phase==='done')native.result(match);
+      drawControls();
+    }
+  }
+ }
+ function present(m){
+  if(!m||!['active','done'].includes(m.phase)||!frameFrom(m)){if(active)stop();return false;}
+  if(!active){
+    if(!native.mount(m))return false;
+    active=true;token++;match=m;shownSeq=m.eventSeq||0;shownFrame=frameFrom(m);
+    byId('pvpBattleHeader').hidden=false;native.frame(shownFrame,m);
+    byId('battleLog').textContent=m.note||'Choose your move.';
+    if(m.phase==='done')native.result(m);
+    drawControls();return true;
+  }
+  if(match.id!==m.id){stop();return present(m);}
+  match=m;
+  if(!playing){
+    if((m.eventSeq||0)>shownSeq&&(m.events||[]).some(e=>e.seq===shownSeq+1))void playEvents(token);
+    else{shownSeq=m.eventSeq||shownSeq;shownFrame=frameFrom(m);native.frame(shownFrame,m);if(m.phase==='done')native.result(m);}
+  }
+  drawControls();return true;
+ }
+ function stop(){
+  if(!active)return;
+  active=false;token++;playing=false;match=null;shownSeq=0;shownFrame=null;
+  byId('pvpBattleHeader').hidden=true;
+  for(const btn of root.querySelectorAll('[data-pvp-action]')){delete btn.dataset.pvpAction;delete btn.dataset.lastPvpLabel;}
+  byId('weatherChoice').replaceChildren();byId('hazardChoice').replaceChildren();
+  byId('battleItemsButton').hidden=false;
+  native.unmount();
+ }
+ return {present,stop,tick,isActive:()=>active,setBusy:(b,i)=>{busy=b;interrupted=i;drawControls();}};
+}
+w.ScanbornOnlineBattleView={create};
+})(window,document);
