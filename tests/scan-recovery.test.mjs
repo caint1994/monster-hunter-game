@@ -72,3 +72,22 @@ test('a crash during inventory settlement never grants an additional reward',asy
  const next=fixture({storage:f.storage});await next.api.processDailyScanLocked(barcode);
  assert.equal(next.claims.length,0);assert.equal(f.storage.get('monsterInventory'),'{"potion":3}');
 });
+
+test('coin-only device progress is adopted only after exact cloud confirmation; other state stays fail-closed',()=>{
+ const storage=new Map([['monsterHunterEconomy','20'],['monsterCollection','[]'],['monsterInventory','{}']]);
+ const ctx={baseStorage:{getItem:k=>storage.get(k)??null},economyWritable:true,missionState:{},economyKey:'monsterHunterEconomy',hunterCoins:20,document:{querySelectorAll:()=>[]}};
+ const rules=extract('const recoveryProgressKeys','  let recoveryReady=');
+ runInNewContext(rules+';globalThis.api={scanProgressCurrent,scanCoinChange,reconcileScanCoins}',ctx);
+ storage.set('monsterHunterEconomy','37');
+ assert.equal(ctx.api.scanProgressCurrent(),false);
+ const change=ctx.api.scanCoinChange();
+ assert.equal(change.balance,37);
+ assert.equal(ctx.api.reconcileScanCoins(change,{payload:{data:{monsterHunterEconomy:'36'}}}),false);
+ assert.equal(ctx.hunterCoins,20);
+ assert.equal(ctx.api.reconcileScanCoins(change,{payload:{data:{monsterHunterEconomy:'37'}}}),true);
+ assert.equal(ctx.hunterCoins,37);assert.equal(ctx.api.scanProgressCurrent(),true);
+ storage.set('monsterHunterEconomy','38');storage.set('monsterInventory','{"potion":1}');
+ assert.equal(ctx.api.scanCoinChange(),null);
+ storage.set('monsterInventory','{}');ctx.missionState.seekerPendingRank={rank:2};
+ assert.equal(ctx.api.scanCoinChange(),null);
+});
