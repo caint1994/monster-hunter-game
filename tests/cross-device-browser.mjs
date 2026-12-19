@@ -66,6 +66,22 @@ try {
      const b=page.locator('#'+id);if(!(await b.isVisible()))issues.push(id+' hidden');
      else {const box=await b.boundingBox();if(box.x<0||box.x+box.width>width+2||box.y<0||box.y+box.height>height+2)issues.push(id+' not fully in initial viewport '+JSON.stringify(box));}
     }
+    if(width>=651){
+     const layoutBoxes=await page.evaluate(()=>{
+      const bounds=e=>{const r=e.getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom};};
+      const fighters=[...document.querySelectorAll('#battleArena .battle-stage-3d .battle-monster')].map(bounds);
+      const controls=[...document.querySelectorAll('#battleArena #battleControls button')].filter(e=>!e.hidden&&e.getClientRects().length>0).map(e=>({id:e.id,box:bounds(e)}));
+      return {fighters,controls};
+     });
+     const within=b=>b.left>=-2&&b.top>=-2&&b.right<=width+2&&b.bottom<=height+2;
+     const intersects=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>2&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>2;
+     assert.equal(layoutBoxes.fighters.length,2);
+     for(const [i,box] of layoutBoxes.fighters.entries())if(!within(box))issues.push('fighter '+i+' not fully visible '+JSON.stringify(box));
+     for(const {id,box} of layoutBoxes.controls){
+      if(!within(box))issues.push(id+' wide control not visible '+JSON.stringify(box));
+      if(layoutBoxes.fighters.some(f=>intersects(f,box)))issues.push(id+' overlaps a fighter');
+     }
+    }
     await page.locator('#attackButton').click();
     await page.reload();await page.locator('#homeSection').waitFor({state:'visible'});
     assert.equal((await collection(page)).length,1);
