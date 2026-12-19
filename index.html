@@ -1384,7 +1384,7 @@ async function run(action,move,resume=false){
   const team=teamIds(),code=el('arenaCode').value.trim().toUpperCase();
   if(['friend','join','online'].includes(action)&&!validTeam())throw Error('Choose distinct squad members first.');
   if(action==='join'&&!/^[0-9A-F]{12}$/.test(code))throw Error('Enter the 12-character invitation code.');
-  const result=await client.rpc('seeker_squad_arena',{p_action:reading?'read':action,p_arg:{mode:arenaMode,team,code,id:currentArenaMatch?.id,phase:currentArenaMatch?.phase,turn:currentArenaMatch?.turn,move}});
+  const result=await client.rpc('seeker_squad_arena',{p_action:['read','leaderboard','open','load'].includes(action)?'read':action,p_arg:{mode:arenaMode,team,code,id:currentArenaMatch?.id,phase:currentArenaMatch?.phase,turn:currentArenaMatch?.turn,move}});
   if(result.error)throw result.error;if(!result.data)throw Error('PvP unavailable. Please retry.');
   arenaInterrupted=false;
   if(action==='leaderboard')el('arenaLeaderboardPanel').hidden=false;
