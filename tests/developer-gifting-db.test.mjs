@@ -140,7 +140,16 @@ test('developer gifting on isolated PostgreSQL 17.6', {timeout: 120000}, async t
     await owner.query(await readFile(fixture, 'utf8'));
     const migrations = (await readdir(new URL('supabase/migrations/', root))).filter(name => name.endsWith('.sql')).sort();
     assert.ok(migrations.some(name => /gift/.test(name)), 'A gifting migration must be committed');
-    for (const filename of migrations) await owner.query(await readFile(new URL('supabase/migrations/' + filename, root), 'utf8'));
+    for (const filename of migrations) {
+       // Some deployed wild-combat catalogue functions predate their source
+       // being represented in this disposable migration fixture. Seed only the
+       // public gameplay catalogue, never real player data or test credentials.
+       if (filename === '20261219163000_squad_pvp_combat.sql') {
+         const prerequisite = await owner.query("select to_regprocedure('private.scanborn_gear_bonus(text,integer)') is not null as ready");
+         if (!prerequisite.rows[0].ready) await owner.query(await readFile(new URL('./pvp/combat-rules-fixture.sql', import.meta.url), 'utf8'));
+       }
+       await owner.query(await readFile(new URL('supabase/migrations/' + filename, root), 'utf8'));
+     }
     for (const [name, id] of Object.entries(ids)) await owner.query(
       'insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data) values($1,$2,now(),$3)',
       [id, emails[name], {developer: true, is_admin: true, role: 'service_role'}]
