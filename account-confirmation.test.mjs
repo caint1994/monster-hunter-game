@@ -1,0 +1,90 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+const page = fs.readFileSync(new URL('./account.html', import.meta.url), 'utf8');
+const moduleSource = page.match(/<script type="module">([\s\S]*?)<\/script>/)[1]
+  .replace(/^import .*;$/gm, '')
+  .replace(/await import\('https:\/\/cdn\.jsdelivr\.net[^']+'\)/, 'await Promise.resolve({createClient: () => {}})')
+  .replace(/await import\('\.\/cloud-save\.mjs[^']+'\)/, 'await Promise.resolve({connectCloud: () => ({client:mockClient,transport:mockTransport})})');
+// Replace await expressions with resolved mocks, keeping the actual page handlers.
+const script = new vm.Script('(async()=>{' + moduleSource + '})()');
+const redirectTo = 'https://caint1994.github.io/monster-hunter-game/account.html';
+async function setup(result={status:'signed_out'}, overrides={}) {
+  const calls=[], timers=new Map(), events={}; let now=1000,timerId=0, auth;
+  class El {
+    constructor(id) { this.id=id; this.value=''; this.hidden=page.includes('id="'+id+'" hidden') || /confirmationHelp|accountForm|resetForm|downloadCloud|backup|logout|forgot|retryConnection|returnGuest|playAccount|openGifts/.test(id); this.disabled=false; this.textContent=''; this.events={}; this.children={a:new Object(),p:new Object()}; }
+    querySelector(tag) { return this.children[tag] ??= new El(tag); }
+    addEventListener(name,handler) { this.events[name]=handler; }
+    reportValidity() { return /^\S+@\S+\.\S+$/.test(this.value); }
+  }
+  const ids=[...page.matchAll(/id="([^"]+)"/g)].map(x=>x[1]);
+  const el=Object.fromEntries(ids.map(id=>[id,new El(id)]));
+  el.playAccount.children.a=new El('playLink');
+  el.confirmationHelp.children.p=new El('hint');
+  const storage={getItem:()=>null,setItem:()=>{throw Error('Unexpected save write')},removeItem:()=>{throw Error('Unexpected save deletion')}};
+  const client={auth:{
+    onAuthStateChange(fn){auth=fn;return {data:{subscription:{unsubscribe(){}}}};},
+    async resend(input){calls.push(['resend',input]);return overrides.resend?.() ?? {error:null};},
+    async signUp(input){calls.push(['signup',input]);return {data:{session:null}};},
+    async signInWithPassword(input){calls.push(['login',input]);return {error:{code:'email_not_confirmed'}};},
+    async resetPasswordForEmail(...input){calls.push(['recovery',...input]);return {error:null};}
+  }};
+  const context=vm.createContext({
+    document:{querySelector:s=>el[s.slice(1)],querySelectorAll:()=>Object.values(el)},
+    window:{addEventListener:(name,fn)=>events[name]=fn},
+    mockClient:client,mockTransport:{},location:{href:redirectTo},localStorage:storage,URL,
+    Date:{now:()=>now},setTimeout:(fn,ms)=>{const id=++timerId;timers.set(id,[fn,now+ms]);return id;},
+    clearTimeout:id=>timers.delete(id),
+    rememberAccountInvite(){},resumeAccountInvite:()=>null,
+    readAccountSession:async()=>result,forgetAccount(){},hasStoredAccount:()=>false,
+    hasAuthCallback:()=>false,accountGameUrl:u=>new URL('./?account=1',u),canResumeAccount:()=>false
+  });
+  await script.runInContext(context);
+  assert.notEqual(el.accountStatus.textContent,'Account service unavailable. Your saved sign-in and progress are still on this device.');
+  const click=()=>el.resendConfirmation.events.click();
+  return {el,calls,click,auth:(...args)=>auth(...args),events,advance(ms){now+=ms;for(const [id,[fn,at]] of [...timers])if(at<=now){timers.delete(id);fn();}}};
+}
+test('signed-out player can resend without a password; invalid input and double clicks make no request',async()=>{
+ const {el,calls,click,advance}=await setup();
+ assert.equal(el.confirmationHelp.hidden,false);
+ await click(); assert.equal(calls.length,0);
+ el.email.value='player@example.com';await click();
+ assert.equal(calls.length,1);assert.equal(calls[0][1].type,'signup');assert.equal(calls[0][1].email,'player@example.com');assert.equal(calls[0][1].options.emailRedirectTo,redirectTo);
+ assert.equal(el.resendConfirmation.disabled,true);await click();assert.equal(calls.length,1);
+ advance(60_000);assert.equal(el.resendConfirmation.disabled,false);
+});
+test('signup starts cooldown, clears password, and preserves resend help',async()=>{
+ const {el,calls,click,advance}=await setup();el.email.value='player@example.com';el.password.value='long-password';
+ await el.accountForm.events.submit({preventDefault(){},submitter:{value:'register'}});
+ assert.equal(el.password.value,'');assert.equal(calls[0][0],'signup');assert.match(el.accountStatus.textContent,/inbox/);
+ assert.equal(el.resendConfirmation.disabled,true);await click();assert.equal(calls.length,1);
+ advance(60_000);await click();assert.equal(calls[1][0],'resend');
+});
+test('confirmation request never exposes account-specific errors',async()=>{
+ const success=await setup(), failed=await setup(undefined,{resend:()=>({error:{code:'user_not_found',message:'secret internal error'}})});
+ for (const scene of [success,failed]) {scene.el.email.value='player@example.com';await scene.click();}
+ assert.equal(success.el.confirmationStatus.textContent,failed.el.confirmationStatus.textContent);
+});
+test('rate limits and network errors unlock only after cooldown',async()=>{
+ for (const [resend, expected] of [[()=>({error:{status:429}}),/Too many requests/],[()=>{throw Error('network')},/Connection failed/]]) {
+ const scene=await setup(undefined,{resend});scene.el.email.value='player@example.com';await scene.click();
+ assert.match(scene.el.confirmationStatus.textContent,expected);assert.equal(scene.el.resendConfirmation.disabled,true);
+ scene.advance(60_000);assert.equal(scene.el.resendConfirmation.disabled,false);
+ }
+});
+test('verified, unavailable and recovery sessions cannot resend',async()=>{
+ for(const state of [{status:'signed_in',user:{id:'one',email_confirmed_at:'now'}},{status:'unavailable'},{status:'recovery'},{status:'unverified',user:{is_anonymous:true}}]){
+ const scene=await setup(state);assert.equal(scene.el.confirmationHelp.hidden,true);await scene.click();assert.equal(scene.calls.length,0);
+ }
+});
+test('unverified session uses only its own email and cannot open account play',async()=>{
+ const scene=await setup({status:'unverified',user:{id:'one',email:'owner@example.com'}});
+ scene.el.email.value='other@example.com';await scene.click();assert.equal(scene.calls[0][1].email,'owner@example.com');assert.equal(scene.el.playAccount.hidden,true);assert.equal(scene.el.backup.hidden,true);
+});
+test('password recovery event hides resend and ignores stale request response',async()=>{
+ let finish;const scene=await setup(undefined,{resend:()=>new Promise(resolve=>{finish=resolve})});scene.el.email.value='player@example.com';
+ const request=scene.click();scene.auth('PASSWORD_RECOVERY',{user:{id:'one'}});finish({error:null});await request;
+ assert.equal(scene.el.confirmationHelp.hidden,true);assert.equal(scene.el.confirmationStatus.textContent,'');assert.equal(scene.el.resetForm.hidden,false);
+});
