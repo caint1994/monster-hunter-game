@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="battle-hub.css?v=20261218-hub1">
   <link rel="stylesheet" href="battle-squad.css?v=20261219-squad1">
   <link rel="stylesheet" href="collection-ui.css?v=20261219-collection1">
+  <link rel="stylesheet" href="inventory-ui.css?v=20261219-inventory1">
   <link rel="stylesheet" href="weather-effects.css?v=1">
   <style>
 #musicToggle{font-size:12px;min-height:44px;padding:8px 14px;border-radius:12px;margin:4px auto;background:#15263d;color:#e2e8f0;border:1px solid #64748b}#musicToggle[aria-pressed="true"]{border-color:#4ade80;color:#86efac}
@@ -650,27 +651,39 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
   <div id="bestiaryList" aria-live="polite"></div>
 </section>
 
-<section id="inventorySection" class="inventory-panel" style="display: none;">
-  <p class="eyebrow">SCAN REWARDS</p>
-  <h2>YOUR INVENTORY</h2>
-  <p>Scan different product barcodes to find battle supplies, Training Essence Crystals and materials. A barcode's loot reward can only be claimed once.</p>
-  <strong id="inventoryStatus" aria-live="polite">0 ITEMS OWNED</strong>
-  <div id="inventoryTabs" aria-label="Inventory categories" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0"></div><div id="inventorySupplyFilters" role="group" aria-label="Filter supplies" style="display:flex;flex-wrap:wrap;gap:8px;margin:10px 0">
-    <button type="button" data-supply-filter="all" aria-pressed="true">All supplies</button>
-    <button type="button" data-supply-filter="xp" aria-pressed="false">EXP items</button>
-    <button type="button" data-supply-filter="battle" aria-pressed="false">Battle items</button>
-    <button type="button" data-supply-filter="training" aria-pressed="false">Stat training</button>
-    <button type="button" data-supply-filter="material" aria-pressed="false">Materials</button>
+<section id="inventorySection" class="inventory-panel" style="display: none;" aria-labelledby="inventoryHeading">
+  <header class="inventory-heading">
+    <h2 id="inventoryHeading">Inventory</h2>
+    <strong id="inventoryStatus" aria-live="polite">0 ITEMS OWNED</strong>
+  </header>
+  <div id="inventoryTabs" role="group" aria-label="Inventory categories">
+    <div id="inventoryPrimaryTabs" class="inventory-primary-tabs"></div>
+    <button id="inventoryMoreToggle" type="button" class="secondary" aria-expanded="false" aria-controls="inventoryMoreTabs">More</button>
+    <div id="inventoryMoreTabs" role="group" aria-label="Other inventory categories" hidden></div>
   </div>
   <div id="inventoryTools" class="inventory-tools" hidden>
-    <label>Search <input id="inventorySearch" type="search" maxlength="80" placeholder="Find an item"></label>
-    <label>Sort <select id="inventorySort"></select></label>
-    <label class="inventory-tool-check"><input id="inventoryOnly" type="checkbox"> <span id="inventoryOnlyLabel">Owned only</span></label>
-    <button id="inventoryClearFilters" type="button" class="secondary">Reset filters</button>
+    <label class="inventory-search-label"><span class="inventory-sr-only">Search inventory</span><input id="inventorySearch" type="search" maxlength="80" placeholder="Find an item"></label>
+    <button id="inventoryFilterToggle" class="secondary" type="button" aria-expanded="false" aria-controls="inventoryFilterPanel">Filters</button>
+    <div id="inventoryFilterPanel" hidden>
+      <div id="inventorySupplyFilters" role="group" aria-label="Filter supplies">
+        <button type="button" data-supply-filter="all" aria-pressed="true">All supplies</button>
+        <button type="button" data-supply-filter="xp" aria-pressed="false">EXP items</button>
+        <button type="button" data-supply-filter="battle" aria-pressed="false">Battle items</button>
+        <button type="button" data-supply-filter="training" aria-pressed="false">Stat training</button>
+        <button type="button" data-supply-filter="material" aria-pressed="false">Materials</button>
+      </div>
+      <label class="inventory-sort-label">Sort <select id="inventorySort"></select></label>
+      <label class="inventory-tool-check"><input id="inventoryOnly" type="checkbox"> <span id="inventoryOnlyLabel">Owned only</span></label>
+      <button id="inventoryClearFilters" type="button" class="secondary">Reset filters</button>
+    </div>
     <p id="inventoryFilterStatus" role="status"></p>
   </div>
-  <div id="inventoryList" class="inventory-grid"></div><div id="expansionInventory"></div>
   <div id="trainingTarget" class="inventory-training-target" hidden></div>
+  <div id="inventoryList" class="inventory-grid"></div><div id="expansionInventory"></div>
+  <details class="inventory-help">
+    <summary>How to find items</summary>
+    <p>Scan product barcodes to discover battle supplies, Training Essence Crystals and materials. A barcode’s loot reward can only be claimed once.</p>
+  </details>
 </section>
 
 <section id="adventureSection" class="battle-panel" style="display:none" aria-labelledby="adventureHeading">
@@ -1160,7 +1173,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="interface-effects.js?v=2"></script>
 <script src="polish-effects.js?v=20261218-battle-no-aura1"></script>
 <script src="game-music.js?v=20261218-audio-mixer1"></script>
-<script src="script.js?v=20261219-collection1"></script>
+<script src="script.js?v=20261219-inventory1"></script>
 <script src="battle-hub.js?v=20261218-hub1"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>
 <script src="collection-ui.js?v=20261219-collection1"></script>
