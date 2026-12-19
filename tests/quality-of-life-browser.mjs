@@ -112,7 +112,7 @@ test("pinned monsters are protected from extraction; unpin requires confirmation
  try{
   await openCollection(page);const card=page.locator("#collectionList .monster-card").first();
   await card.locator(".monster-pin-button").click();
-  await card.locator(".collection-card-extras summary").click();
+  await card.locator(".collection-card-extras > summary").click();
   await card.getByRole("button",{name:"Move to Sanctuary"}).click();
   await page.locator("#reserveMonstersButton").click();
   await page.locator("#collectionList .monster-card").first().getByRole("button",{name:"View details"}).click();
