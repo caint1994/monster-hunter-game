@@ -216,7 +216,7 @@ export function createClient(url,key,options){
 `;
 
 before(async () => {
-  const allowed = new Set(['index.html','account.html','account-session.mjs','script.js','game-music.js','style.css','battle-focus.css','weather-effects.css','progression-effects.css','battle-transitions.css','world-effects.css','interface-effects.css','polish-effects.css','discovery-effects.css','seeker-avatar.js','artwork-portraits.js','artwork-loading.js',
+  const allowed = new Set(['index.html','account.html','account-session.mjs','script.js','game-music.js','style.css','battle-hub.css','battle-hub.js','battle-squad.css','battle-squad.js','battle-focus.css','weather-effects.css','progression-effects.css','battle-transitions.css','world-effects.css','interface-effects.css','polish-effects.css','discovery-effects.css','seeker-avatar.js','artwork-portraits.js','artwork-loading.js',
     'creature-motion.js','creature-motion.css','creature-motion-profiles.js',
     'cloud-save.mjs','cloud-autosave.mjs','account-storage.mjs','cloud-migration.mjs','club-invite.mjs',
     'community-hunt.mjs','hunter-clubs.mjs','club-boss-hunt.mjs','invite-barcode.mjs','wild-battle-client.mjs','wild-battle-panel.mjs','wild-battle-visuals.mjs',
@@ -1256,6 +1256,7 @@ test("Home Seeker card gives one-tap access, accurate rank rewards and current V
     const updated=await page.locator(homeCanvas).evaluate(c=>c.toDataURL());
     await page.locator('#mainGameNav [data-section="battleSection"]').click();
     await page.locator('#arenaModeButton').click();
+    await page.locator('.squad-seeker-details summary').click();
     const battle=page.locator('#battleHunterIdentity');await battle.waitFor();
     await battle.getByText('Updated Seeker',{exact:true}).waitFor();
     await page.waitForFunction(expected=>document.querySelector('#battleHunterIdentity canvas')?.toDataURL()===expected,updated,{timeout:15000});

@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="style.css?v=20261218-battle-no-aura1">
   <link rel="stylesheet" href="battle-focus.css?v=20261218-forcedswitch1">
   <link rel="stylesheet" href="battle-hub.css?v=20261218-hub1">
+  <link rel="stylesheet" href="battle-squad.css?v=20261219-squad1">
   <link rel="stylesheet" href="weather-effects.css?v=1">
   <style>
 #musicToggle{font-size:12px;min-height:44px;padding:8px 14px;border-radius:12px;margin:4px auto;background:#15263d;color:#e2e8f0;border:1px solid #64748b}#musicToggle[aria-pressed="true"]{border-color:#4ade80;color:#86efac}
@@ -814,10 +815,90 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 
     <section id="battleSquadPicker" aria-labelledby="battleSquadHeading" hidden>
       <h3 id="battleSquadHeading" tabindex="-1">Build your squad</h3>
-      <div id="storyBattleIntro" hidden></div>
       <p id="rivalModeStatus" aria-live="polite">STANDARD ARENA: Fight one enemy for Variable XP.</p>
+      <section class="squad-selection-panel" aria-labelledby="squadSelectedHeading">
+        <div class="squad-heading-row">
+          <h4 id="squadSelectedHeading">Your squad</h4><strong id="squadSlotCount" aria-hidden="true">0 / 3</strong>
+        </div>
+        <p id="squadSummary" class="squad-sr-only" aria-live="polite">SQUAD 0 / 3: Choose your first Scanborn</p>
+        <div id="squadSlotPreview" class="squad-slot-preview" aria-label="Selected squad in battle order"></div>
+        <p id="squadBonus">Choose up to 3 Scanborn. Build a full squad for a bonus.</p>
+        <nav class="squad-tools" aria-label="Squad building tools">
+          <button id="squadQuickToggle" type="button" aria-controls="squadQuickPanel" aria-expanded="false">Quick build</button>
+          <button id="squadSavedToggle" type="button" aria-controls="squadPresets" aria-expanded="false">Saved teams</button>
+          <button id="squadOrderToggle" type="button" aria-controls="squadOrderTools" aria-expanded="false" disabled>Order &amp; compare</button>
+        </nav>
+      <section id="squadQuickPanel" class="inventory-card squad-tool-panel" aria-label="Quick squad builder" hidden>
+        <h4>Quick team builder</h4>
+        <p>Choose a battle-ready squad in one tap. Your saved teams stay unchanged.</p>
+        <div class="squad-quick-buttons">
+          <button id="quickSquadStrongest" type="button">⚔️ Strongest available</button>
+          <button id="quickSquadFill" type="button">Fill empty slots</button>
+          <button id="quickSquadBalanced" type="button">🛡️ Balanced team</button>
+          <button id="quickSquadCounter" type="button">🎯 Counter next opponent</button>
+          <button id="quickSquadPinned" type="button">★ Pinned favourites</button>
+          <button id="quickSquadClear" type="button">Clear squad</button>
+        </div>
+        <p id="quickSquadTarget" style="margin:8px 0">Select Standard Arena or Rival Trainer to see a recommended counter squad.</p>
+        <p id="quickSquadStatus" role="status" aria-live="polite"></p>
+      </section>
+      <section id="squadPresets" class="inventory-card squad-tool-panel" hidden aria-labelledby="squadPresetsHeading">
+        <h4 id="squadPresetsHeading">Saved battle teams</h4>
+        <p>Save up to six named squads on this device. Unavailable Scanborn are skipped when loading a team.</p>
+        <div id="squadPresetActions" class="squad-preset-actions"></div>
+        <p id="squadPresetStatus" role="status" aria-live="polite"></p>
+      </section>
+        <div id="squadOrderTools" class="squad-tool-panel" hidden>
+        <section id="squadOrderPanel" class="inventory-card squad-order-panel" aria-labelledby="squadOrderHeading" hidden>
+          <h4 id="squadOrderHeading">Battle order</h4>
+          <p>The lead enters first. Rearrange selected members without changing the team.</p>
+          <div class="squad-order-sort">
+            <button id="squadOrderStrength" type="button">Strongest first</button>
+            <button id="squadOrderSpeed" type="button">Fastest first</button>
+          </div>
+          <div id="squadOrderList"></div>
+          <p id="squadOrderStatus" role="status"></p>
+        </section>
+        <details id="squadComparison" class="squad-comparison">
+          <summary>Compare selected Scanborn</summary>
+          <p id="squadComparisonHint">Select a Scanborn to compare roles, types and stats.</p>
+          <div id="squadComparisonList" class="squad-comparison-list"></div>
+        </details>
+        </div>
+      </section>
+
+      <section class="squad-roster-panel" aria-labelledby="squadRosterHeading">
+        <div class="squad-heading-row">
+          <h4 id="squadRosterHeading" tabindex="-1">Available Scanborn</h4><span id="squadRosterCount" role="status"></span>
+        </div>
+        <div class="squad-roster-controls">
+          <input id="squadSearch" type="search" placeholder="Search monsters" aria-label="Search monsters by name or nickname" autocomplete="off">
+          <button id="squadFilterToggle" type="button" aria-controls="squadFilters" aria-expanded="false">Filters</button>
+        </div>
+        <label class="squad-sort-label" for="squadSort"><span>Sort by</span>
+          <select id="squadSort">
+            <option value="collection">Collection order</option><option value="level">Highest level</option><option value="strength">Strongest</option><option value="speed">Fastest</option><option value="name">Name A–Z</option>
+          </select>
+        </label>
+        <div id="squadFilters" class="squad-filter-panel" hidden>
+          <label>Element<select id="squadElementFilter"><option value="">All elements</option></select></label>
+          <label>Rarity<select id="squadRarityFilter"><option value="">All rarities</option><option>Common</option><option>Uncommon</option><option>Rare</option><option>Epic</option><option>Legendary</option><option>Mythical</option></select></label>
+          <label>Level<select id="squadLevelFilter"><option value="">All levels</option><option value="1-25">1–25</option><option value="26-50">26–50</option><option value="51-75">51–75</option><option value="76-100">76–100</option></select></label>
+          <label class="squad-pinned-filter"><input id="squadPinnedFilter" type="checkbox"> Pinned favourites</label>
+          <button id="squadClearFilters" type="button" class="secondary">Reset filters</button>
+        </div>
+        <div id="battleMonsterSelect"></div>
+        <div id="squadNoMatches" class="squad-no-matches" hidden><p>No Scanborn match these filters.</p><button id="squadResetSearch" type="button" class="secondary">Clear search &amp; filters</button></div>
+        <nav id="squadRosterPager" class="squad-roster-pager" aria-label="Monster roster pages" hidden>
+          <button id="squadPrevPage" type="button" aria-label="Previous monster page">‹ Previous</button>
+          <span id="squadPageLabel" aria-live="polite"></span>
+          <button id="squadNextPage" type="button" aria-label="Next monster page">Next ›</button>
+        </nav>
+      </section>
+
+      <div id="storyBattleIntro" hidden></div>
       <section id="nextBattleBriefing" class="inventory-card" aria-labelledby="nextBattleBriefingHeading">
-        <h4 id="nextBattleBriefingHeading">Next battle briefing</h4>
+        <h4 id="nextBattleBriefingHeading">Battle briefing</h4>
         <div id="ladderReplayControl" hidden>
           <label for="ladderReplayStage">Repeat training — opponent level</label>
           <select id="ladderReplayStage" style="width:100%;min-height:44px;font-size:16px;margin:6px 0">
@@ -838,57 +919,22 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
         </details>
         <section id="nextBattleAssessment" aria-label="Team assessment" aria-live="polite">
           <strong id="nextBattleReadiness">Select your squad to see its readiness.</strong>
+        </section>
+        <details id="squadBriefingMore" class="squad-briefing-more">
+          <summary>Team advice &amp; rewards</summary>
           <p id="nextBattleStrengths"></p>
           <p id="nextBattleRisks"></p>
           <p id="nextBattleAdvice"></p>
-        </section>
         <p id="nextBattleRewards">Rewards depend on the selected battle.</p>
         <p id="nextBattleMilestone" aria-live="polite">Next milestone reward appears here.</p>
-        <small>Difficulty is an estimate, not a guaranteed result. EXP depends on the opponents and participating Scanborn.</small>
+          <small>Difficulty is an estimate, not a guaranteed result. EXP depends on the opponents and participating Scanborn.</small>
+        </details>
       </section>
-      <div class="battle-squad-actions">
-        <p id="squadSummary" aria-live="polite">SQUAD 0 / 3: Choose your first Scanborn</p>
-        <p id="squadBonus">Choose up to 3 Scanborn. Build a full squad for a bonus.</p>
-        <details id="squadOrderPanel" class="inventory-card squad-order-panel" aria-labelledby="squadOrderHeading" hidden>
-          <summary id="squadOrderHeading">Battle order</summary>
-          <p>The lead enters first. Rearrange selected members without changing the team.</p>
-          <div class="squad-order-sort">
-            <button id="squadOrderStrength" type="button">Strongest first</button>
-            <button id="squadOrderSpeed" type="button">Fastest first</button>
-          </div>
-          <div id="squadOrderList"></div>
-          <p id="squadOrderStatus" role="status"></p>
-        </details>
-        <details id="squadComparison" class="squad-comparison">
-          <summary>Compare selected Scanborn</summary>
-          <p id="squadComparisonHint">Select a Scanborn to compare roles, types and stats.</p>
-          <div id="squadComparisonList" class="squad-comparison-list"></div>
-        </details>
+      <details class="squad-seeker-details"><summary>Seeker details</summary><div id="battleSetupIdentity"></div></details>
+      <div id="squadBattleActions" class="battle-squad-actions squad-battle-actions">
         <button id="startBattleButton" type="button" aria-describedby="startBattleRequirement" disabled>START BATTLE</button>
         <p id="startBattleRequirement" class="unlock-requirement" role="status">Select at least one Scanborn to begin.</p>
       </div>
-      <section id="squadPresets" class="inventory-card" aria-labelledby="squadPresetsHeading" style="margin:12px 0;text-align:left">
-        <h4 id="squadPresetsHeading">Saved battle teams</h4>
-        <p>Save up to six named squads on this device. Unavailable Scanborn are skipped when loading a team.</p>
-        <div id="squadPresetActions" class="squad-preset-actions"></div>
-        <p id="squadPresetStatus" role="status" aria-live="polite"></p>
-      </section>
-      <div class="inventory-card" style="margin:12px 0;text-align:left" aria-label="Quick squad builder">
-        <strong>Quick team builder</strong>
-        <p>Choose a battle-ready squad in one tap. Your saved teams stay unchanged.</p>
-        <div style="display:flex;flex-wrap:wrap;gap:8px">
-          <button id="quickSquadStrongest" type="button">⚔️ Strongest available</button>
-          <button id="quickSquadFill" type="button">Fill empty slots</button>
-          <button id="quickSquadBalanced" type="button">🛡️ Balanced team</button>
-          <button id="quickSquadCounter" type="button">🎯 Counter next opponent</button>
-          <button id="quickSquadPinned" type="button">★ Pinned favourites</button>
-          <button id="quickSquadClear" type="button">Clear squad</button>
-        </div>
-        <p id="quickSquadTarget" style="margin:8px 0">Select Standard Arena or Rival Trainer to see a recommended counter squad.</p>
-        <p id="quickSquadStatus" role="status" aria-live="polite"></p>
-      </div>
-      <div id="battleMonsterSelect"></div>
-      <div id="battleSetupIdentity"></div>
     </section>
   </div>
 
@@ -1112,8 +1158,9 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="interface-effects.js?v=2"></script>
 <script src="polish-effects.js?v=20261218-battle-no-aura1"></script>
 <script src="game-music.js?v=20261218-audio-mixer1"></script>
-<script src="script.js?v=20261218-hub1"></script>
+<script src="script.js?v=20261219-squad1"></script>
 <script src="battle-hub.js?v=20261218-hub1"></script>
+<script src="battle-squad.js?v=20261219-squad1"></script>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
 <p>Two free Arena modes, each with its own ranking. Keep this lobby open while searching or battling.</p>

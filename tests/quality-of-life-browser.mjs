@@ -124,7 +124,7 @@ test("pinned monsters are protected from extraction; unpin requires confirmation
 test("six named squads migrate legacy slots, save and reload without changing collection",async()=>{
  const {context,page,errors}=await fixture();
  try{
-  await openBattle(page);const box=page.locator("#squadPresetActions");
+  await openBattle(page);await page.locator("#squadSavedToggle").click();const box=page.locator("#squadPresetActions");
   const selector=box.getByLabel("Choose saved squad");assert.equal(await selector.locator("option").count(),6);
   await box.getByRole("button",{name:"Load team"}).click();
   assert.match(await page.locator("#squadSummary").textContent(),/1 \/ 3/);
@@ -132,7 +132,7 @@ test("six named squads migrate legacy slots, save and reload without changing co
   await box.getByLabel("Saved team name").fill("Rift hunters");await box.getByRole("button",{name:"Rename",exact:true}).click();
   await box.getByRole("button",{name:"Save current squad"}).click();
   const before=await saved(page);
-  await page.reload({waitUntil:"domcontentloaded"});await page.locator("#homeHunterIdentity").waitFor({state:"visible"});await openBattle(page);
+  await page.reload({waitUntil:"domcontentloaded"});await page.locator("#homeHunterIdentity").waitFor({state:"visible"});await openBattle(page);await page.locator("#squadSavedToggle").click();
   await box.getByLabel("Choose saved squad").selectOption("5");
   assert.equal(await box.getByLabel("Saved team name").inputValue(),"Rift hunters");
   await box.getByRole("button",{name:"Load team"}).click();assert.match(await page.locator("#squadSummary").textContent(),/1 \/ 3/);
@@ -760,13 +760,15 @@ test("fill squad keeps manual lead, sorting and manual swaps only reorder the se
   const initial=await saved(page);
   const presets=await page.evaluate(()=>localStorage.getItem("scanbornBattleSquadPresets"));
   await page.locator("#battleMonsterSelect .battle-select-card").first().getByRole("button",{name:"SELECT SCANBORN"}).click();
-  await page.locator("#squadOrderHeading").click();
+  await page.locator("#squadOrderToggle").click();
   const order=page.locator("#squadOrderList .squad-order-row strong");
   const lead=await order.first().textContent();
+  await page.locator("#squadQuickToggle").click();
   await page.locator("#quickSquadFill").click();
   assert.equal(await order.count(),3);
   assert.equal(await order.first().textContent(),lead);
   const members=(await order.allTextContents()).map(t=>t.split(": ")[1]).sort();
+  await page.locator("#squadOrderToggle").click();
   await page.locator("#squadOrderSpeed").click();
   assert.deepEqual((await order.allTextContents()).map(t=>t.split(": ")[1]).sort(),members);
   const beforeSwap=await order.allTextContents();
@@ -945,6 +947,7 @@ test("exact opponent preview and kit comparison match battle, and next battle re
   const opponent=await page.locator("#nextBattleMatchupList article strong").first().innerText();
   const name=opponent.match(/Opening opponent: (.+?) · Lv /)[1];
   assert.match(await page.locator("#nextBattleMatchupList").innerText(),/Equipped attack counters/);
+  await page.locator("#squadOrderToggle").click();
   await page.locator("#squadComparison summary").first().click();
   await page.locator(".squad-kit-details summary").first().click();
   assert.match(await page.locator(".squad-kit-details").first().innerText(),/No held item.*Signal.*% hit/s);
@@ -974,6 +977,7 @@ test("story trial briefing shows the real story roster and reward rather than St
   await page.locator("#homeStory").getByRole("button",{name:"Continue story"}).click();
   await page.locator("#adventureStoryBody").getByRole("button",{name:"Challenge Riven's first challenge",exact:true}).first().click();
   assert.match(await page.locator("#nextBattleOpponent").innerText(),/Story trial: Riven's first challenge.*Level 5/);
+  await page.locator("#squadBriefingMore summary").click();
   assert.match(await page.locator("#nextBattleMilestone").innerText(),/No Standard or Rival ladder milestone/);
   assert.match(await page.locator("#nextBattleRewards").innerText(),/First successful completion unlocks/);
   await page.locator("#nextBattleMatchups summary").click();
@@ -1745,4 +1749,94 @@ test("Battle Centre shows earned reward counts even from another category and re
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
+});
+
+test("Squad-first preparation pages a large collection, supports search/filter/sort and keeps original squad rules",async()=>{
+ for(const width of [320,390,430]){
+  const {context,page,errors}=await fixture({count:13,width,height:width===320?568:844});
+  try{
+   const before=await saved(page);
+   await openBattle(page);
+   const roster=page.locator("#battleMonsterSelect");
+   const visible=roster.locator(".battle-select-card:visible");
+   const slots=page.locator("#squadSlotPreview .squad-slot");
+   assert.equal(await slots.count(),3);
+   assert.equal(await page.locator("#squadSlotCount").innerText(),"0 / 3");
+   assert.equal(await visible.count(),4);
+   assert.equal(await page.locator("#squadPageLabel").innerText(),"Page 1 of 4");
+   assert.equal(await page.locator("#squadQuickPanel").isVisible(),false);
+   assert.equal(await page.locator("#squadPresets").isVisible(),false);
+   assert.ok(await page.evaluate(()=>Boolean(document.getElementById("battleMonsterSelect").compareDocumentPosition(document.getElementById("nextBattleBriefing"))&Node.DOCUMENT_POSITION_FOLLOWING)));
+   // The original action is fixed above, not over, the game's primary navigation.
+   const start=page.locator("#startBattleButton");
+   let button=await start.boundingBox(),nav=await page.locator("#mainGameNav").boundingBox();
+   assert.ok(button.y+button.height<=nav.y+1 && button.y>=0);
+   assert.equal(await start.isDisabled(),true);
+   await page.locator("#squadNextPage").click();
+   assert.equal(await page.locator("#squadPageLabel").innerText(),"Page 2 of 4");
+   await visible.first().getByRole("button",{name:"SELECT SCANBORN",exact:true}).click();
+   assert.equal(await page.locator("#squadSlotCount").innerText(),"1 / 3");
+   assert.match(await slots.first().innerText(),/Lead.*Fixture-4/is);
+   assert.ok(await page.locator("#squadSlotPreview .squad-slot-filled img").count());
+   await page.locator("#squadSearch").fill("Fixture-12");
+   assert.equal(await visible.count(),1);
+   await visible.first().getByRole("button",{name:"SELECT SCANBORN",exact:true}).click();
+   assert.equal(await page.locator("#squadSlotCount").innerText(),"2 / 3");
+   await slots.first().click();
+   assert.equal(await page.locator("#squadSlotCount").innerText(),"1 / 3");
+   assert.match(await slots.first().innerText(),/Lead.*Fixture-12/is);
+   await page.locator("#squadSearch").fill("nonexistent");
+   assert.equal(await page.locator("#squadNoMatches").isVisible(),true);
+   await page.locator("#squadResetSearch").click();
+   await page.locator("#squadSort").selectOption("level");
+   assert.match(await visible.first().innerText(),/Level 13/);
+   await page.locator("#squadSort").selectOption("strength");
+   assert.equal(await visible.count(),4);
+   await page.locator("#squadSort").selectOption("speed");
+   assert.equal(await visible.count(),4);
+   await page.locator("#squadSort").selectOption("name");
+   assert.match(await visible.first().innerText(),/Fixture-0/);
+   await page.locator("#squadSort").selectOption("collection");
+   assert.match(await visible.first().innerText(),/Fixture-0/);
+   await page.locator("#squadFilterToggle").click();
+   await page.locator("#squadElementFilter").selectOption("water");
+   assert.equal(await page.locator("#squadRosterCount").innerText(),"6 of 13");
+   await page.locator("#squadRarityFilter").selectOption("Legendary");
+   assert.equal(await page.locator("#squadNoMatches").isVisible(),true);
+   await page.locator("#squadRarityFilter").selectOption("");
+   await page.locator("#squadLevelFilter").selectOption("76-100");
+   assert.equal(await visible.count(),0);
+   await page.locator("#squadClearFilters").click();
+   await page.locator("#squadPinnedFilter").check();
+   assert.equal(await visible.count(),0);
+   await page.locator("#squadClearFilters").click();
+   await page.locator("#squadFilterToggle").click();
+   await page.locator("#squadQuickToggle").click();
+   await page.locator("#quickSquadFill").click();
+   assert.equal(await page.locator("#squadSlotCount").innerText(),"3 / 3");
+   assert.match(await slots.first().innerText(),/Fixture-12/);
+   await page.locator("#squadOrderToggle").click();
+   assert.equal(await page.locator("#squadQuickPanel").isVisible(),false);
+   await page.locator("#squadOrderSpeed").click();
+   const order=await page.locator("#squadOrderList .squad-order-row strong").allTextContents();
+   for(let i=0;i<3;i++)assert.ok((await slots.nth(i).innerText()).includes(order[i].split(": ")[1]));
+   await page.locator("#squadOrderToggle").click();
+   await slots.nth(2).click();
+   assert.equal(await page.locator("#squadSlotCount").innerText(),"2 / 3");
+   assert.equal(await start.isEnabled(),true);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   if(process.env.SCANBORN_SQUAD_SCREENSHOTS){
+    await page.evaluate(()=>window.scrollTo(0,0));
+    await page.screenshot({path:process.env.SCANBORN_SQUAD_SCREENSHOTS+"/squad-"+width+".png",fullPage:true});
+   }
+   // Scroll down to the briefing, without losing access to the action.
+   await page.locator("#nextBattleBriefingHeading").scrollIntoViewIfNeeded();
+   button=await start.boundingBox();nav=await page.locator("#mainGameNav").boundingBox();
+   assert.ok(button.y+button.height<=nav.y+1 && button.y>=0);
+   await page.locator("#squadBriefingMore summary").click();
+   assert.match(await page.locator("#nextBattleRewards").innerText(),/Honour Coins/);
+   assert.deepEqual(await saved(page),before,"squad navigation and picks never modify collection or inventory");
+   assert.deepEqual(errors,[]);
+  }finally{await context.close();}
+ }
 });

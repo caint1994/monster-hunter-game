@@ -6858,6 +6858,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     startBattleButton.textContent = selectedBattleMonster
       ? "START BATTLE WITH " + selectedBattleMonster.name.toUpperCase()
       : "START BATTLE";
+    globalThis.window?.ScanbornSquadUI?.selection?.(selectedSquad, removeSquadMember, createArtwork);
   }
 
   function showBattleSetupStep(step, focus = false) {
@@ -7709,6 +7710,19 @@ function selectBattleMode(mode) {
   document.getElementById("quickSquadBalanced")?.addEventListener("click",()=>quickBuildSquad("balanced"));
   document.getElementById("quickSquadCounter")?.addEventListener("click",()=>quickBuildSquad("counter"));
   document.getElementById("quickSquadClear")?.addEventListener("click",()=>quickBuildSquad("clear"));
+  function removeSquadMember(barcode){
+    const slot=selectedSquad.findIndex(m=>m.barcode===barcode);
+    if(slot<0)return;
+    selectedSquad.splice(slot,1);
+    updateSquadSummary();
+    renderSquadPresets();
+    refreshSquadCards();
+  }
+  function renderSquadRosterView(){
+    globalThis.window?.ScanbornSquadUI?.roster?.(Array.from(battleMonsterSelect.children).filter(card=>card.__squadMonster),{
+      elements:battleElements,typeNames:battleTypeNames,stats:monsterStats,pins:pinnedMonsters()
+    });
+  }
   function squadCardState(){
     const slots=new Map();
     selectedSquad.forEach((monster,index)=>{if(!slots.has(monster.barcode))slots.set(monster.barcode,index);});
@@ -7720,7 +7734,7 @@ function selectBattleMode(mode) {
   }
   function squadCardKey(monster){
     // These are the values used by the card portrait, identity and level text.
-    return JSON.stringify([monster.barcode,monster.familyId,monster.name,monster.level,monster.rarity,monster.geneticTrait]);
+    return JSON.stringify([monster.barcode,monster.familyId,monster.name,monster.nickname,monster.level,monster.rarity,monster.geneticTrait]);
   }
   function renderBattleSelection(includeRoster = true, reuseRoster = false) {
     renderHunterIdentity(document.getElementById("battleSetupIdentity"),"battleHunterIdentity");
@@ -7764,12 +7778,15 @@ function selectBattleMode(mode) {
     // Quick picks only change the chosen squad. Keep card nodes, focus and
     // decoded art if the underlying collection and displayed values still match.
     // Full entry or a changed roster still follows the original rebuild path.
+    const existingCards=new Map(Array.from(battleMonsterSelect.children).filter(card=>card.__squadMonster)
+      .map(card=>[card.__squadMonster.barcode,card]));
     if(reuseRoster&&available.length&&available.length===battleMonsterSelect.children.length&&
-      available.every((monster,index)=>{
-        const card=battleMonsterSelect.children[index];
-        return card.__squadMonster===monster&&card.__squadKey===squadCardKey(monster);
+      available.every(monster=>{
+        const card=existingCards.get(monster.barcode);
+        return card?.__squadMonster===monster&&card.__squadKey===squadCardKey(monster);
       })){
       refreshSquadCards();
+      renderSquadRosterView();
       return;
     }
     const artworkPool=reusableArtwork(battleMonsterSelect);
@@ -7778,18 +7795,23 @@ function selectBattleMode(mode) {
       const message = document.createElement("p");
       message.textContent = collection.length ? "Return a Scanborn from the Sanctuary to battle." : "You need to collect a Scanborn before battling!";
       battleMonsterSelect.appendChild(message);
+      renderSquadRosterView();
       return;
     }
 
     const cardState=squadCardState();
-    available.forEach(monster => {
+    available.forEach((monster,index) => {
       const card = document.createElement("div");
       card.className = "battle-select-card rarity-"+monster.rarity.toLowerCase()+" type-"+getBattleType(monster);
       card.__squadMonster=monster;
+      card.__squadIndex=index;
       card.__squadKey=squadCardKey(monster);
       const art = createArtwork(monster,false,false,artworkPool);
       const name = document.createElement("h3");
-      name.textContent = monster.name;
+      name.textContent = monster.nickname||monster.name;
+      const species=document.createElement("small");species.className="squad-species-name";
+      species.textContent=monster.nickname&&monster.nickname!==monster.name?monster.name:"";
+      species.hidden=!species.textContent;
       const level = document.createElement("p");
       level.textContent = "Level " + monster.level;
       const rarity = document.createElement("p");
@@ -7798,6 +7820,8 @@ function selectBattleMode(mode) {
       const identity = createTypeIdentity(monster);
       const selectButton = document.createElement("button");
       const selectHint=document.createElement("small");selectHint.className="unlock-requirement";selectHint.hidden=true;
+      selectHint.id="squadCardRequirement"+index;
+      selectButton.setAttribute("aria-describedby",selectHint.id);
 
       let renderedSelected=false;
       function refresh(state) {
@@ -7807,7 +7831,11 @@ function selectBattleMode(mode) {
         const disabled=away||(!selected&&(state.full||(monster.rarity==="Mythical"&&state.mythical)));
         if(renderedSelected!==selected){card.classList.toggle("selected",selected);renderedSelected=selected;}
         if(selectButton.textContent!==label)selectButton.textContent=label;
+        selectButton.setAttribute("aria-label",label);
+        selectButton.dataset.squadAction=away?"Away":selected?"Remove":"Select";
         if(selectButton.disabled!==disabled)selectButton.disabled=disabled;
+        selectButton.setAttribute("aria-pressed",String(selected));
+        card.dataset.squadBlocked=away?"away":!selected&&state.full?"full":!selected&&monster.rarity==="Mythical"&&state.mythical?"mythical":"";
         const reason=away?"Recall from the expedition before battling.":!selected&&state.full?"Squad is full. Remove one to select this Scanborn.":!selected&&monster.rarity==="Mythical"&&state.mythical?"Only one Mythical per squad. Remove the selected Mythical first.":"";
         if(selectHint.textContent!==reason)selectHint.textContent=reason;
         selectHint.hidden=!reason;
@@ -7815,7 +7843,7 @@ function selectBattleMode(mode) {
       selectButton.addEventListener("click", () => {
         if(onExpedition(monster))return;
         const slot = selectedSquad.findIndex(m => m.barcode === monster.barcode);
-        if (slot >= 0) selectedSquad.splice(slot, 1);
+        if (slot >= 0) {removeSquadMember(monster.barcode);return;}
         else if (selectedSquad.length < MAX_SQUAD_SIZE && (monster.rarity!=="Mythical"||!selectedSquad.some(m=>m.rarity==="Mythical"))) selectedSquad.push(monster);
         updateSquadSummary();
         renderSquadPresets();
@@ -7823,7 +7851,7 @@ function selectBattleMode(mode) {
       });
       card.__squadRefresh = refresh;
       const edit=document.createElement("button");
-      edit.type="button";edit.className="secondary";edit.textContent="Moves & held item";
+      edit.type="button";edit.className="secondary";edit.textContent="Moves & held item";edit.setAttribute("aria-label","Moves & held item — "+(monster.nickname||monster.name));edit.title="Moves & held item";
       edit.onclick=()=>{
         const dialog=document.createElement("dialog");
         dialog.className="kit-dialog";
@@ -7835,10 +7863,11 @@ function selectBattleMode(mode) {
         dialog.addEventListener("close",()=>dialog.remove(),{once:true});
         dialog.showModal();
       };
-      card.append(art, name, identity, level, rarity, selectButton,selectHint,edit);
+      card.append(art, name, species, identity, level, rarity, selectButton,selectHint,edit);
       battleMonsterSelect.appendChild(card);
       refresh(cardState);
     });
+    renderSquadRosterView();
   }
 
   // Track distinct discovered species; preserve the historical storage key.
