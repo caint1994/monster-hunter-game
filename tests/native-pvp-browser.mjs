@@ -1,0 +1,124 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {readFile} from 'node:fs/promises';
+import {createRequire} from 'node:module';
+import {extname} from 'node:path';
+const require=createRequire(new URL('./gifting/package.json',import.meta.url));
+const {chromium:pw}=require('playwright');
+const chromium=require('@sparticuz/chromium').default;
+const root=new URL('../',import.meta.url);
+const markup=await readFile(new URL('index.html',root),'utf8');
+const source=[...markup.matchAll(/<script type="module">([\s\S]*?)<\/script>/g)].map(m=>m[1]).find(s=>s.includes('function renderArenaMatch'));
+assert.ok(source);
+const controller=source.replace('arenaConnection=null,arenaUser=null','arenaConnection=window.fakePvP.connection,arenaUser=null');
+const fixture=`
+const mon=(name,familyId,types,hp,maxHp,passive)=>({name,familyId,elements:types,level:100,rarity:'Epic',hp,maxHp,signal:100,passive,trait:'Adaptable',personalityIndex:0,stages:{},guard:false,shield:false});
+const player=mon('Cindergeist','smoke',['undead'],383,383,'fleet');
+const enemy=mon('Tidalume','tide',['water','light'],393,393,'last-stand');
+const reserve=mon('Mourveil','smoke',['undead'],379,379,'fleet');
+const a=(id,name,group='moves',cost=0,extra={})=>({id,name,group,cost,available:true,...extra});
+const actions=[a('physical','Soot Swipe','moves',0,{gain:20,accuracy:100,crit:5,factor:.5}),a('slam','Surge Slam','moves',0,{gain:10,accuracy:80,crit:12}),a('energy','Smoke Puff','moves',35,{accuracy:95,crit:5,energy:true}),a('breaker','Rift Breaker','moves',55,{accuracy:90,crit:5,pierce:true}),a('Guard','Guard','moves',0,{gain:30}),a('Role','Signal Jam','moves',40),a('Signature','Ash Lock'),a('Surge','Ghost Lantern','overload'),...['amplify','heal','firewall','reboot','disrupt'].map(k=>a('Overload:'+k,k,'overload')),...['focus','brace','haste','expose','slow'].map(k=>a('Plan:'+k,k,'tactics',15)),a('jab','Quick Jab','tactics'),a('Field:weather:eclipse','Eclipse','field',20),a('Field:trap:mine','Signal Mine','field',15),a('Field:clear','Clear field','field',10),a('Item:battery','Signal Battery','items',0,{count:2}),a('Switch:1','Switch to Mourveil','switch')];
+const m={id:'fixture-room',phase:'active',mode:'competitive',channel:'friend',seat:'a',turn:1,deadline:new Date(Date.now()+900000).toISOString(),name:player.name,enemyName:enemy.name,level:100,enemyLevel:100,hp:player.hp,maxHp:player.maxHp,enemyHp:enemy.hp,enemyMaxHp:enemy.maxHp,signal:100,enemySignal:100,team:[player,reserve],enemyTeam:[enemy],active:0,enemyActive:0,locked:false,actions,field:{hazards:{}},overload:{charge:100,used:false},enemyOverload:{charge:80,used:false},eventSeq:0,events:[],opponent:'Test rival'};
+window.fakePvP={m,calls:[],frames:[],original:structuredClone(m),localCalls:0};
+const oldInterval=window.setInterval;
+window.setInterval=(fn,ms,...args)=>{if(fn.name==='pollArenaStatus')fakePvP.poll=fn;return oldInterval(fn,ms,...args)};
+fakePvP.connection={client:{auth:{getUser:async()=>({data:{user:{id:'test-user',email_confirmed_at:'2026-12-19T00:00:00Z'}}})},rpc:async(name,args)=>{
+ fakePvP.calls.push(structuredClone(args));
+ if(args.p_action==='dismiss')fakePvP.m=null;
+ else if(['move','replace','boost'].includes(args.p_action))fakePvP.m.locked=true;
+ return {data:{mode:'competitive',match:structuredClone(fakePvP.m),rating:1000,leaders:[]}};
+}},transport:{read:async()=>({payload:{data:{monsterCollection:JSON.stringify([{barcode:'fixture1',familyId:'smoke',name:'Cindergeist',level:100,rarity:'Epic'}])}}})}};
+`;
+const scripts=['battle-moves.js','signatures.js','reactions.js','artwork-portraits.js','artwork-loading.js','weather-effects.js','battle-effects.js','battle-transitions.js','interface-effects.js','polish-effects.js','script.js','online-battle-view.js'];
+const html=markup.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,'').replace('</body>',scripts.map(f=>'<script src="'+f+'"></script>').join('')+'<script type="module">'+fixture+'\n'+controller+'\nwindow.fakePvP.ready=true;</script></body>');
+const types={'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg'};
+test('real native game and combat screen route every online control, replay attacks, switch and Surge with no local rewards', {timeout:120000},async()=>{
+ const server=createServer(async(req,res)=>{
+  const path=new URL(req.url,'http://localhost').pathname;
+  if(path==='/'){res.writeHead(200,{'Content-Type':'text/html'});res.end(html);return;}
+  // Serve only the repository frontend's static files; absolutely no external requests.
+  if(!/^\/[a-zA-Z0-9_./-]+$/.test(path)||path.includes('..')||!types[extname(path)]){res.writeHead(404);res.end();return;}
+  try{const data=await readFile(new URL(path.slice(1),root));res.writeHead(200,{'Content-Type':types[extname(path)]});res.end(data);}catch{res.writeHead(404);res.end();}
+ });
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
+ const browser=await pw.launch({headless:true,executablePath:await chromium.executablePath(),args:chromium.args});
+ try{
+ const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true});
+ await context.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
+ const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.addInitScript(()=>{
+  localStorage.setItem('monsterCollection',JSON.stringify([{barcode:'fixture1',name:'Cindergeist',familyId:'smoke',level:100,rarity:'Epic',xp:0}]));
+  localStorage.setItem('monsterInventory',JSON.stringify({potion:8,battery:5,shield:2}));
+ });
+ await page.goto(origin+'/?guest=1');
+ await page.waitForFunction(()=>window.fakePvP?.ready&&window.ScanbornNativePvP,{timeout:15000});
+ await page.evaluate(()=>{window.showSection('battleSection');document.getElementById('liveSeekerArenaButton').click();});
+ await page.waitForFunction(()=>document.querySelector('#battleArena').dataset.onlinePvp==='true'&&!document.querySelector('#liveSeekerLobby').open);
+ await page.waitForFunction(()=>[...document.querySelectorAll('#playerBattleMonster img,#enemyBattleMonster img')].length>=2&&[...document.querySelectorAll('#playerBattleMonster img,#enemyBattleMonster img')].every(i=>i.naturalWidth>0));
+ assert.equal(await page.locator('#playerHealthText').innerText(),'383 / 383 HP');
+ assert.match(await page.locator('#attackButton').innerText(),/SOOT SWIPE/);
+ assert.equal(await page.locator('#pvpBattleHeader').isVisible(),true);
+ assert.equal(await page.locator('#easyBattleControls').isVisible(),false);
+ if(process.env.NATIVE_PVP_SCREENSHOT)await page.screenshot({path:process.env.NATIVE_PVP_SCREENSHOT});
+ const storage=await page.evaluate(()=>['monsterCollection','monsterInventory','monsterDiscoveryExpansion'].map(k=>localStorage.getItem(k)));
+ // Click each actual battle control, and ensure the native solo listener cannot
+ // execute. Each request locks immediately, as a real server would.
+ await page.evaluate(()=>{for(const b of document.querySelectorAll('#battleControls button'))b.addEventListener('click',()=>fakePvP.localCalls++);});
+ const cases=[
+  ['#attackButton','move','physical'],['#surgeButton','move','slam'],['#elementalButton','move','energy'],['#breakerButton','move','breaker'],
+  ['#roleMoveButton','move','Role'],['#defendButton','move','Guard'],['#specialButton','move','Signature'],
+  ['[data-plan="jab"]','move','jab','#turnTactics'],['[data-plan="focus"]','move','Plan:focus','#turnTactics'],
+  ['[data-plan="brace"]','move','Plan:brace','#turnTactics'],['[data-plan="haste"]','move','Plan:haste','#turnTactics'],
+  ['[data-plan="expose"]','move','Plan:expose','#turnTactics'],['[data-plan="slow"]','move','Plan:slow','#turnTactics'],
+  ['[data-field="weather"]','move','Field:weather:eclipse','#fieldMenu'],['[data-field="trap"]','move','Field:trap:mine','#fieldMenu'],
+  ['[data-field="clear"]','move','Field:clear','#fieldMenu'],['[data-overload="amplify"]','boost','Overload:amplify','#overloadPanel'],
+  ['[data-overload="heal"]','boost','Overload:heal','#overloadPanel'],['[data-overload="firewall"]','boost','Overload:firewall','#overloadPanel'],
+  ['[data-overload="reboot"]','boost','Overload:reboot','#overloadPanel'],['[data-overload="disrupt"]','boost','Overload:disrupt','#overloadPanel'],
+  ['[data-pvp-action="Item:battery"]','move','Item:battery','#battleItemsButton'],['[data-pvp-action="Switch:1"]','move','Switch:1','#squadSwitchButton'],
+  ['[data-overload="surge"]','move','Surge','#overloadPanel']
+ ];
+ for(const [selector,action,id,menu] of cases){
+  if(menu){
+   if(menu.endsWith('Button'))await page.locator(menu).click();
+   else await page.locator(menu+' summary').click();
+  }
+  await page.locator(selector).click();
+  await page.waitForFunction(id=>fakePvP.calls.some(c=>c.p_arg.move===id)&&fakePvP.m.locked,id);
+  const call=await page.evaluate(()=>fakePvP.calls.filter(c=>c.p_arg.move).at(-1));
+  assert.equal(call.p_action,action);assert.equal(call.p_arg.move,id);
+  assert.ok(await page.locator('#attackButton').isDisabled());
+  await page.evaluate(()=>{fakePvP.m.locked=false;void fakePvP.poll()});
+  await page.waitForFunction(()=>!document.getElementById('attackButton').disabled);
+ }
+ assert.equal(await page.evaluate(()=>fakePvP.localCalls),0);
+ // Count actual animation engine calls without replacing their behavior.
+ await page.evaluate(()=>{
+  const original=window.scanbornMoves.play, surge=window.scanbornSurges.play;fakePvP.visualCalls=[];
+  window.scanbornMoves.play=function(...args){fakePvP.visualCalls.push(['move',args[2]]);return original.apply(this,args);};
+  window.scanbornSurges.play=function(...args){fakePvP.visualCalls.push(['surge',args[1]]);return surge.apply(this,args);};
+  const m=fakePvP.m,frame={a:structuredClone(m.team[0]),b:{...m.enemyTeam[0],hp:300},ia:0,ib:0,field:{weather:{key:'eclipse',until:5},hazards:{}},oa:{used:true,charge:0},ob:m.enemyOverload,turn:1};
+  m.turn=2;m.enemyHp=300;m.enemyTeam[0].hp=300;m.field=frame.field;m.events=[{seq:1,side:'a',move:'Surge',name:'Ghost Lantern',note:'Cindergeist used Ghost Lantern.',damage:93,typed:true,frame}];m.eventSeq=1;m.locked=false;void fakePvP.poll();
+ });
+ await page.waitForFunction(()=>fakePvP.visualCalls.some(x=>x[0]==='surge'));
+ const cutscene=page.getByRole('dialog',{name:'Cindergeist — Ghost Lantern'});
+ await cutscene.waitFor({state:'visible',timeout:10000});await cutscene.getByRole('button',{name:'Skip ›'}).click();
+ await page.waitForFunction(()=>document.getElementById('enemyHealthText').textContent.startsWith('300 / 393 HP')&&!document.getElementById('attackButton').disabled);
+ assert.ok((await page.evaluate(()=>fakePvP.visualCalls)).some(x=>x[0]==='move'&&x[1]==='Ghost Lantern'));
+ // Real ordered frames show defeat before the forced replacement and prevent
+ // stale turns from being submitted while animation is playing.
+ await page.evaluate(()=>{
+  const m=fakePvP.m,frame={a:{...m.team[0],hp:0},b:m.enemyTeam[0],ia:0,ib:0,field:m.field,oa:m.overload,ob:m.enemyOverload,turn:2};
+  m.turn=3;m.hp=0;m.team[0].hp=0;m.replacement=true;m.actions=[{id:'Switch:1',group:'switch',name:'Send out Mourveil',available:true,replacement:true}];
+  m.events.push({seq:2,side:'b',move:'physical',name:'Tidal Spin',damage:383,note:'Cindergeist was defeated!',frame});m.eventSeq=2;void fakePvP.poll();
+ });
+ await page.waitForFunction(()=>document.getElementById('playerHealthText').textContent.startsWith('0 / 383 HP'));
+ await page.waitForFunction(()=>!document.getElementById('squadSwitchPanel').hidden);
+ await page.locator('#squadSwitchPanel [data-pvp-action="Switch:1"]').click();
+ await page.waitForFunction(()=>fakePvP.calls.some(c=>c.p_action==='replace'));
+ assert.equal(await page.evaluate(()=>fakePvP.calls.filter(c=>c.p_action==='replace').at(-1).p_arg.turn),3);
+ assert.deepEqual(await page.evaluate(()=>['monsterCollection','monsterInventory','monsterDiscoveryExpansion'].map(k=>localStorage.getItem(k))),storage);
+ assert.deepEqual(errors,[]);
+ await context.close();
+ }finally{await browser.close();await new Promise(r=>server.close(r));}
+});

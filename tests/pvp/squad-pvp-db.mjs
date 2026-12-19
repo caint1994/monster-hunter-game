@@ -95,6 +95,48 @@ try {
  const snaps=await c.query("select seeker_arena.squad_build($1,$2,'casual') as casual,seeker_arena.squad_build($1,$2,'competitive') as competitive",[users[0],JSON.stringify(ids)]);
  assert.equal(snaps.rows[0].casual[0].gear,null);assert.equal(snaps.rows[0].competitive[0].gear,'core');
  console.log('ownership, duplicate rejection, level, equipment and anonymous restrictions PASS');
+ // Field parity and forced replacements: use real RPC turns with controlled
+ // synthetic HP/charge state to make the KO and one-use boost deterministic.
+ let f=await rpc(users[0],'friend',{mode:'competitive',team:['m2','m3']});
+ let g=await rpc(users[1],'join',{mode:'competitive',team:['m1','m3'],code:f.match.code});
+ const room=f.match.id;f=await rpc(users[0],'read',{mode:'competitive'});
+ assert.ok(f.match.actions.some(a=>a.id==='Field:weather:heat'&&a.available));
+ assert.ok(!f.match.actions.some(a=>a.id==='Field:weather:rain'));
+ await assert.rejects(rpc(users[0],'move',{mode:'competitive',id:room,turn:1,move:'Field:weather:rain'}));
+ await rpc(users[0],'move',{mode:'competitive',id:room,turn:1,move:'Field:weather:heat'});
+ g=await rpc(users[1],'move',{mode:'competitive',id:room,turn:1,move:'Field:trap:mine'});
+ assert.equal(g.match.field.weather.key,'heat');assert.equal(g.match.field.hazards.a,'mine');
+ assert.ok(g.match.events.every(e=>e.seq&&e.frame.a.name&&e.frame.b.name));
+ assert.ok(!JSON.stringify(g.match).includes('"barcode"'));
+ f=await rpc(users[0],'read',{mode:'competitive'});
+ await rpc(users[0],'move',{mode:'competitive',id:room,turn:2,move:'Switch:1'});
+ g=await rpc(users[1],'move',{mode:'competitive',id:room,turn:2,move:'Guard'});
+ f=await rpc(users[0],'read',{mode:'competitive'});
+ assert.equal(f.match.active,1);assert.equal(f.match.signal,0);assert.equal(f.match.field.hazards.a,undefined);
+ assert.equal(f.match.field.weather.until,5);
+ await c.query("update seeker_arena.squad_rooms set oa=jsonb_set(oa,'{charge}','100'),tb=jsonb_set(tb,'{0,hp}','1') where id=$1",[room]);
+ f=await rpc(users[0],'read',{mode:'competitive'});
+ const turn=f.match.turn;
+ let boosted=await rpc(users[0],'boost',{mode:'competitive',id:room,turn,move:'Overload:amplify'});
+ assert.equal(boosted.match.turn,turn);assert.equal(boosted.match.overload.used,true);assert.equal(boosted.match.overload.amplify,true);
+ const seq=boosted.match.eventSeq;
+ boosted=await rpc(users[0],'boost',{mode:'competitive',id:room,turn,move:'Overload:amplify'});
+ assert.equal(boosted.match.eventSeq,seq);
+ await rpc(users[0],'move',{mode:'competitive',id:room,turn,move:'physical'});
+ g=await rpc(users[1],'move',{mode:'competitive',id:room,turn,move:'Guard'});
+ assert.equal(g.match.replacement,true);assert.equal(g.match.active,0);assert.equal(g.match.hp,0);
+ assert.ok(g.match.actions.every(a=>a.replacement));
+ f=await rpc(users[0],'read',{mode:'competitive'});assert.equal(f.match.enemyReplacement,true);assert.equal(f.match.actions.length,0);
+ await assert.rejects(rpc(users[0],'move',{mode:'competitive',id:room,turn:turn+1,move:'physical'}));
+ let replaced=await rpc(users[1],'replace',{mode:'competitive',id:room,turn:turn+1,move:'Switch:1'});
+ assert.equal(replaced.match.active,1);assert.equal(replaced.match.replacement,false);assert.equal(replaced.match.turn,turn+1);
+ assert.equal(replaced.match.events.at(-1).move,'Replacement');
+ const replacementSeq=replaced.match.eventSeq;
+ replaced=await rpc(users[1],'replace',{mode:'competitive',id:room,turn:turn+1,move:'Switch:1'});
+ assert.equal(replaced.match.eventSeq,replacementSeq);
+ await rpc(users[0],'exit',{mode:'competitive',id:room,phase:'active'});
+ await rpc(users[0],'dismiss',{mode:'competitive',id:room});await rpc(users[1],'dismiss',{mode:'competitive',id:room});
+ console.log('weather, hazard entry, boost without turn cost, ordered private-safe event replay, forced replacement PASS');
  // All species, including Mythicals and the renamed Luminala, must produce
  // valid battle snapshots and be able to execute their core and surge attacks.
  const catalog=(await c.query("select species,family from private.wild_species_identity where rules_version='138.10.1' order by species")).rows;

@@ -28,3 +28,4 @@ jobs:
       - run: node tests/pvp/squad-pvp-db.mjs
         env:
           SCANBORN_DISPOSABLE_PG_URL: postgresql://postgres:local-test-only@127.0.0.1:55439/postgres
+      - run: node --test tests/native-pvp-browser.mjs

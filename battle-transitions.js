@@ -49,7 +49,7 @@
     reset();active=b;signals={player:b.playerSignal,enemy:b.enemySignal};
     if(!allowed(b))return;
     warm(b);
-    const title=b.secretCode?"HIDDEN BOSS":b.championship?"GRAND CHAMPIONSHIP":b.rivalSquad?"RIVAL CHALLENGE":b.wildEncounter?"WILD ENCOUNTER":"STANDARD ARENA";
+    const title=b.online?"LIVE SEEKER ARENA":b.secretCode?"HIDDEN BOSS":b.championship?"GRAND CHAMPIONSHIP":b.rivalSquad?"RIVAL CHALLENGE":b.wildEncounter?"WILD ENCOUNTER":"STANDARD ARENA";
     banner(title,b.rivalName||b.player.name+"  VS  "+b.enemy.name,b.championship?"#ffd77a":b.secretCode?"#d1a7ff":"#7fdfff",portrait,b.rivalSquad);
     slide("player");slide("enemy",780);
   }
