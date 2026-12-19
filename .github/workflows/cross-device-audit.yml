@@ -1,0 +1,27 @@
+name: Cross-device beta audit
+on:
+  push:
+    branches: [beta/cross-device-audit]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cross-device:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit, firefox]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --prefix tests/gifting
+      - run: npx --prefix tests/gifting playwright install --with-deps ${{ matrix.browser }}
+      - run: node --test tests/cross-device-browser.mjs
+        env:
+          PLAYWRIGHT_BROWSER: ${{ matrix.browser }}
