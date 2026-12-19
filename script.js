@@ -938,7 +938,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if(secureWildPending())renderSecureWild();
     }
     const changedSection=currentSection!==sectionId;
-    if(changedSection&&currentSection==="inventorySection")document.getElementById("trainingTarget").hidden=true;
+    if(changedSection&&currentSection==="inventorySection"){document.getElementById("trainingTarget").hidden=true;closeInventoryDisclosures();}
     if (changedSection) window.scrollTo?.(0, 0);
     const previousSection=currentSection;
     currentSection = sectionId;
@@ -3829,12 +3829,29 @@ document.addEventListener("DOMContentLoaded", async () => {
   function inventorySearchMatches(value,query){
     return String(value).toLowerCase().includes(query.trim().toLowerCase());
   }
+  // Disclosure state is transient UI only. The existing account-local filter
+  // preferences and all reward, equipment and item-use transactions are unchanged.
+  function setInventoryDisclosure(buttonId,panelId,open){
+    const button=document.getElementById(buttonId),panel=document.getElementById(panelId);
+    if(!button||!panel)return;
+    panel.hidden=!open;button.setAttribute("aria-expanded",String(open));
+  }
+  const inventoryMoreToggle=document.getElementById("inventoryMoreToggle");
+  const inventoryFilterToggle=document.getElementById("inventoryFilterToggle");
+  inventoryMoreToggle?.addEventListener("click",()=>setInventoryDisclosure("inventoryMoreToggle","inventoryMoreTabs",document.getElementById("inventoryMoreTabs").hidden));
+  inventoryFilterToggle?.addEventListener("click",()=>setInventoryDisclosure("inventoryFilterToggle","inventoryFilterPanel",document.getElementById("inventoryFilterPanel").hidden));
+  function closeInventoryDisclosures(){
+    setInventoryDisclosure("inventoryMoreToggle","inventoryMoreTabs",false);
+    setInventoryDisclosure("inventoryFilterToggle","inventoryFilterPanel",false);
+  }
   function syncInventoryTools(){
     const tools=document.getElementById("inventoryTools");
     if(!tools)return;
     const view=inventorySorts[inventoryCategory]&&inventoryView[inventoryCategory];
     tools.hidden=!view;
-    if(!view)return;
+    if(!view){setInventoryDisclosure("inventoryFilterToggle","inventoryFilterPanel",false);return;}
+    const active=Number(view.sort!=="default")+Number(view.only)+Number(inventoryCategory==="supplies"&&inventorySupplyFilter!=="all");
+    if(inventoryFilterToggle)inventoryFilterToggle.textContent="Filters"+(active?" ("+active+")":"");
     const search=document.getElementById("inventorySearch"),sort=document.getElementById("inventorySort");
     if(search.value!==view.search)search.value=view.search;
     if(sort.dataset.category!==inventoryCategory){
@@ -3845,7 +3862,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     sort.value=view.sort;
     document.getElementById("inventoryOnly").checked=view.only;
     document.getElementById("inventoryOnlyLabel").textContent=inventoryCategory==="equipment"?"Unequipped only":"Owned only";
-    search.placeholder=inventoryCategory==="equipment"?"Gear name or assigned Scanborn":"Find a supply";
+    search.placeholder=inventoryCategory==="equipment"?"Find gear or holder":"Find a supply";
   }
   function updateInventoryFilters(reset=false){
     if(!inventorySorts[inventoryCategory])return;
@@ -3886,9 +3903,29 @@ document.addEventListener("DOMContentLoaded", async () => {
     root.replaceChildren();
     const claims=Object.values(expansion.claims);
     const tabs=document.getElementById("inventoryTabs");
-    tabs.replaceChildren();
+    const primaryTabs=document.getElementById("inventoryPrimaryTabs"),moreTabs=document.getElementById("inventoryMoreTabs");
+    primaryTabs.replaceChildren();moreTabs.replaceChildren();
     const categories=[["supplies","🧪 Supplies",itemIDs.reduce((n,id)=>n+inventory[id],0)+availableXPCapsules().length],["equipment","⚔️ Equipment",claims.filter(r=>r.kind==="equipment").length],["essence","✨ Mythical Awakening",claims.filter(r=>r.kind==="essence").length],["egg","🥚 Hatchery",claims.filter(r=>r.kind==="egg").length],["relic","🏺 Relics",claims.filter(r=>["fragment","key"].includes(r.kind)&&!r.used).length],["secret","👑 Bosses",claims.filter(r=>r.kind==="secret").length],["skin","🎨 Cosmetics",claims.filter(r=>r.kind==="skin").length]];
-    categories.forEach(([id,label,count])=>{const button=document.createElement("button");button.type="button";button.dataset.inventoryCategory=id;button.textContent=label+" ("+count+")";button.setAttribute("aria-pressed",String(inventoryCategory===id));button.onclick=()=>{inventoryView.category=inventoryCategory=id;document.getElementById("trainingTarget").hidden=true;saveInventoryView();renderInventory();tabs.querySelector?.('[data-inventory-category="'+id+'"]')?.focus?.({preventScroll:true});};tabs.append(button);});
+    const shortcut=categories.find(([id])=>id===inventoryCategory);
+    const insideMore=inventoryCategory!=="supplies"&&inventoryCategory!=="equipment";
+    if(inventoryMoreToggle){
+      inventoryMoreToggle.textContent=insideMore&&shortcut?shortcut[1].replace(/^\S+ /,""):"More";
+      inventoryMoreToggle.classList.toggle("inventory-more-active",insideMore);
+      inventoryMoreToggle.setAttribute("aria-label",insideMore&&shortcut?"More inventory categories. Current: "+shortcut[1]+" ("+shortcut[2]+")":"More inventory categories");
+    }
+    categories.forEach(([id,label,count],index)=>{
+      const button=document.createElement("button");button.type="button";
+      button.dataset.inventoryCategory=id;button.textContent=label+" ("+count+")";
+      button.setAttribute("aria-pressed",String(inventoryCategory===id));
+      button.onclick=()=>{
+        inventoryView.category=inventoryCategory=id;
+        document.getElementById("trainingTarget").hidden=true;
+        closeInventoryDisclosures();
+        saveInventoryView();renderInventory();
+        (index<2?tabs.querySelector?.('[data-inventory-category="'+id+'"]'):inventoryMoreToggle)?.focus?.({preventScroll:true});
+      };
+      (index<2?primaryTabs:moreTabs).append(button);
+    });
     inventoryList.hidden=inventoryCategory!=="supplies";root.hidden=inventoryCategory==="supplies";
     const supplyFilters=document.getElementById("inventorySupplyFilters");
     if(supplyFilters){
@@ -3997,8 +4034,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
     }
     if(inventoryCategory==="equipment"){
-    const heading=document.createElement("h2");heading.textContent="SCAN EQUIPMENT";root.append(heading);
-    const craftingInfo=document.createElement("p");craftingInfo.textContent="🔮 Rare Crystals: "+inventory.crystal+" • Upgrade scanned gear to improve its bonus.";root.append(craftingInfo);
+    const craftingInfo=document.createElement("p");craftingInfo.className="inventory-crafting-info";craftingInfo.textContent="🔮 Rare Crystals: "+inventory.crystal+" • Upgrade scanned gear to improve its bonus.";root.append(craftingInfo);
     const allGear=Object.entries(expansion.claims).filter(([code,r])=>r.kind==="equipment");
     const view=inventoryView.equipment;
     const owners=new Map(Object.entries(expansion.equipped).map(([barcode,code])=>[code,barcode]));
@@ -4014,7 +4050,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       ?emptyGameState("No equipment matches these filters.","Reset equipment filters",()=>{updateInventoryFilters(true);document.getElementById("inventorySearch").focus?.({preventScroll:true});})
       :emptyGameState("Scan new barcodes to discover equipment.","Open Rift Scanner",()=>window.showSection("scannerSection")));
     entries.forEach(([code,r])=>{
-      const card=document.createElement("div");card.className="inventory-card";
+      const card=document.createElement("div");card.className="inventory-card inventory-equipment-card";
       const title=document.createElement("strong");title.textContent=gearRarities[r.tier]+" "+gearNames[r.gear];
       const detail=document.createElement("small");detail.textContent=gearText(code).split(" · ")[1];
       const select=document.createElement("select");
@@ -4201,17 +4237,18 @@ document.addEventListener("DOMContentLoaded", async () => {
       if(id==="legacy_capsule"){const card=createXPCapsuleCard(ownedCount);inventoryList.appendChild(card);globalThis.window?.ScanbornInterfaceFX?.inventoryCard(card,id);return;}
       const item = itemCatalog[id];
       const card = document.createElement("div");
-      card.className = "inventory-card";
+      card.className = "inventory-card inventory-supply-card";
+      if(!ownedCount)card.classList.add("inventory-unowned");
       const symbol = document.createElement("span");
       symbol.className = "inventory-symbol";
       symbol.textContent = item.emoji;
       const name = document.createElement("strong");
       name.textContent = item.name;
       const description = document.createElement("small");
-      description.textContent = item.description + (item.xp?" · EXP for levelling up":item.battle?" · Use during battles":item.stat?" · Permanent stat training":item.material?" · Used for crafting":id==="training"?" · EXP for levelling up":"");
+      description.textContent = item.description;
       const count = document.createElement("b");
       count.textContent = "OWNED: " + ownedCount;
-      card.append(symbol, name, description, count);
+      card.append(symbol, name, count, description);
       if(item.stat){const use=document.createElement("button");use.textContent="OPEN TRAINING CENTRE";use.disabled=!inventory[id];use.addEventListener("click",()=>window.showSection("trainingSection"));card.append(use);}
       if (id === "training" || item.xp) {
         const use = document.createElement("button");

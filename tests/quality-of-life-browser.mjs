@@ -348,6 +348,7 @@ test("inventory filters, sorting and category preference survive navigation and 
   const before=await saved(page);
   await page.evaluate(()=>window.showSection("inventorySection"));
   const search=page.locator("#inventorySearch"),only=page.locator("#inventoryOnly"),sort=page.locator("#inventorySort");
+  await page.locator("#inventoryFilterToggle").click();
   await only.check();assert.equal(await page.locator("#inventoryList .inventory-card").count(),2);
   await sort.selectOption("quantity");
   await search.fill("charged");assert.equal(await page.locator("#inventoryList .inventory-card").count(),1);
@@ -356,7 +357,7 @@ test("inventory filters, sorting and category preference survive navigation and 
   await search.fill("made-up");assert.match(await page.locator("#inventoryList").textContent(),/No supplies match/);
   await search.fill("charged");
   await page.locator("#inventoryTabs button").filter({hasText:"Equipment"}).click();
-  assert.equal(await search.inputValue(),"");await only.check();
+  assert.equal(await search.inputValue(),"");await page.locator("#inventoryFilterToggle").click();await only.check();
   await search.fill("fang");
   await page.reload({waitUntil:"domcontentloaded"});await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
   await page.evaluate(()=>window.showSection("inventorySection"));
@@ -365,6 +366,7 @@ test("inventory filters, sorting and category preference survive navigation and 
   await page.locator("#inventoryTabs button").filter({hasText:"Supplies"}).click();
   assert.equal(await search.inputValue(),"charged");assert.equal(await sort.inputValue(),"quantity");
   assert.equal(await only.isChecked(),true);
+  await page.locator("#inventoryFilterToggle").click();
   await page.locator("#inventoryClearFilters").click();assert.equal(await search.inputValue(),"");assert.equal(await only.isChecked(),false);
   assert.equal(await page.locator("#inventoryList .inventory-card").count(),17);
   assert.deepEqual(await saved(page),before);
@@ -440,6 +442,7 @@ test("equipment search, unequipped visibility and XP source selection preserve a
   const cards=page.locator("#expansionInventory .inventory-card");
   assert.equal(await cards.count(),2);
   assert.match(await cards.first().textContent(),/Legendary Power Fang/);
+  await page.locator("#inventoryFilterToggle").click();
   await page.locator("#inventorySort").selectOption("low");assert.match(await cards.first().textContent(),/Common Guardian Armour/);
   await page.locator("#inventorySearch").fill("fixture-0");assert.equal(await cards.count(),1);
   assert.match(await cards.first().textContent(),/Legendary Power Fang/);
@@ -460,6 +463,52 @@ test("equipment search, unequipped visibility and XP source selection preserve a
   assert.equal(await page.evaluate(()=>localStorage.getItem("monsterDiscoveryExpansion")),gearBefore);
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
+});
+
+test("compact inventory navigation keeps all categories accessible and never changes saved progress",async()=>{
+ for(const width of [320,390,430]){
+  const {context,page,errors}=await fixture({width});
+  try{
+   const snapshot=()=>page.evaluate(()=>Object.fromEntries(["monsterCollection","monsterInventory","monsterDiscoveryExpansion","monsterHunterMissions","monsterRewardBarcodes"].map(key=>[key,localStorage.getItem(key)])));
+   const before=await snapshot();
+   await page.evaluate(()=>window.showSection("inventorySection"));
+   const more=page.locator("#inventoryMoreToggle"),filters=page.locator("#inventoryFilterToggle");
+   const card=page.locator("#inventoryList .inventory-card").first();
+   assert.equal(await page.locator("#inventoryMoreTabs").isVisible(),false);
+   assert.equal(await page.locator("#inventoryFilterPanel").isVisible(),false);
+   const start=await page.locator("#inventorySection").boundingBox(),first=await card.boundingBox();
+   assert.ok(first.y-start.y<220,"first item should appear within 220 CSS pixels of inventory heading");
+   for(const button of [more,filters,page.locator('[data-inventory-category="supplies"]'),page.locator('[data-inventory-category="equipment"]')]){
+    assert.ok((await button.boundingBox()).height>=44,"tap target must be at least 44px");
+   }
+   await filters.click();assert.equal(await filters.getAttribute("aria-expanded"),"true");
+   await page.locator('[data-supply-filter="xp"]').click();
+   await page.locator("#inventoryOnly").check();
+   assert.equal(await page.locator("#inventoryList .inventory-card").count(),2);
+   await filters.click();assert.equal(await filters.getAttribute("aria-expanded"),"false");
+   assert.match(await filters.textContent(),/Filters \(2\)/);
+   assert.match(await page.locator("#inventoryFilterStatus").textContent(),/2 of 7 supply types/);
+   await more.click();
+   assert.equal(await page.locator("#inventoryMoreTabs button").count(),5);
+   for(const category of ["essence","egg","relic","secret","skin"]){
+    if(await more.getAttribute("aria-expanded")==="false")await more.click();
+    await page.locator('[data-inventory-category="'+category+'"]').click();
+    assert.equal(await more.getAttribute("aria-expanded"),"false");
+    assert.equal(await page.locator('[data-inventory-category="'+category+'"]').getAttribute("aria-pressed"),"true");
+    assert.equal(await page.locator("#inventoryTools").isVisible(),false);
+    assert.equal(await page.locator("#expansionInventory").isVisible(),true);
+    assert.equal(await page.evaluate(()=>document.activeElement.id),"inventoryMoreToggle");
+   }
+   await page.locator('[data-inventory-category="supplies"]').click();
+   assert.equal(await page.locator("#inventoryList .inventory-card").count(),2);
+   assert.match(await filters.textContent(),/Filters \(2\)/);
+   await filters.click();await page.locator("#inventoryClearFilters").click();await filters.click();
+   assert.equal(await page.locator("#inventoryList .inventory-card").count(),17);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+   assert.deepEqual(await snapshot(),before);
+   assert.deepEqual(errors,[]);
+  }finally{await context.close();}
+ }
 });
 
 async function seedReadyMissions(page){
