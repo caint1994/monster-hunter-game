@@ -36,6 +36,37 @@ try {
    await rpc(users[0],'dismiss',{mode,id:h.match.id});await rpc(users[1],'dismiss',{mode,id:h.match.id});
    console.log(mode,'friend + public match, switching, concession, rating and replay PASS');
  }
+ // Friend rooms must never be consumed by the public queue.
+ let privateRoom=await rpc(users[0],'friend',{mode:'casual',team:['m1']});
+ let publicRoom=await rpc(users[1],'online',{mode:'casual',team:['m1']});
+ assert.notEqual(privateRoom.match.id,publicRoom.match.id);
+ let publicJoin=await rpc(users[2],'online',{mode:'casual',team:['m1']});
+ assert.equal(publicRoom.match.id,publicJoin.match.id);
+ await rpc(users[1],'exit',{mode:'casual',id:publicRoom.match.id,phase:'active'});
+ await rpc(users[1],'dismiss',{mode:'casual',id:publicRoom.match.id});
+ await rpc(users[2],'dismiss',{mode:'casual',id:publicRoom.match.id});
+ await rpc(users[0],'exit',{mode:'casual',id:privateRoom.match.id,phase:'waiting'});
+ await rpc(users[0],'dismiss',{mode:'casual',id:privateRoom.match.id});
+ // Play through a real battle; use high-level three-monster squad versus a lower-level opponent.
+ let host=await rpc(users[0],'friend',{mode:'competitive',team:['m2','m3','m1']});
+ let guest=await rpc(users[1],'join',{mode:'competitive',team:['m1'],code:host.match.code});
+ let ended=false;
+ for(let i=0;i<61;i++){
+   host=await rpc(users[0],'read',{mode:'competitive'});
+   if(host.match.phase==='done'){ended=true;break;}
+   const turn=host.match.turn;
+   await rpc(users[0],'move',{mode:'competitive',id:host.match.id,turn,move:'Quick Strike'});
+   const duplicate=await rpc(users[0],'move',{mode:'competitive',id:host.match.id,turn,move:'Guard'});
+   assert.equal(duplicate.match.locked,true);
+   guest=await rpc(users[1],'move',{mode:'competitive',id:host.match.id,turn,move:'Elemental Strike'});
+   if(guest.match.phase==='done'){ended=true;break;}
+ }
+ assert.equal(ended,true);
+ assert.equal(guest.match.result,'Defeat');
+ assert.ok(guest.match.team.some(m=>m.hp===0));
+ await rpc(users[0],'dismiss',{mode:'competitive',id:host.match.id});
+ await rpc(users[1],'dismiss',{mode:'competitive',id:host.match.id});
+ console.log('queue isolation, full battle, knockout and duplicate action lock PASS');
  await assert.rejects(rpc(users[0],'friend',{mode:'casual',team:['m1','m1']}));
  await assert.rejects(rpc(users[0],'friend',{mode:'casual',team:['not-owned']}));
  await c.query('set role anon');await assert.rejects(c.query("select public.seeker_squad_arena('read','{}')"));await c.query('reset role');
