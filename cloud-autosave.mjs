@@ -131,13 +131,14 @@ export async function openAccountSave({storage, transport, userId, initialize, i
 
 export function autosave({
   storage, transport, userId, online = () => navigator.onLine,
-  status = () => {}, reload = () => location.reload(), canReload = () => false
+  status = () => {}, reload = () => location.reload(), canReload = () => false, now = () => Date.now()
 }) {
   let active = null;
   let flushRequested = false;
   let stopped = false;
   let pending = null;
   let refreshed = false;
+  let lastSyncAt = -Infinity, backgroundFailures = 0, backgroundRetryAt = 0;
   const controller = new AbortController();
 
   function report(message, choices = null, comparison = null) {
@@ -152,7 +153,16 @@ export function autosave({
     }
     try {
       await operation();
+      if (!stopped && online()) {
+        lastSyncAt = now();
+        backgroundFailures = 0;
+        backgroundRetryAt = 0;
+      }
     } catch (error) {
+      // Only automatic background reads back off. Explicit checkpoints, scan
+      // preflights, reconnects and user-initiated recovery remain immediate.
+      backgroundFailures = Math.min(backgroundFailures + 1, 3);
+      backgroundRetryAt = now() + Math.min(60000, 15000 * 2 ** (backgroundFailures - 1));
       const message = error?.code === "40001" ? "Cloud save changed • checking again soon" : "Cloud sync unavailable • retry when connected";
       report(message);
     }
@@ -256,6 +266,22 @@ export function autosave({
     return start(syncOnce);
   }
 
+  // A clean visible account needs a periodic remote revision check, not a
+  // full snapshot read every 30 seconds. A dirty save always takes the normal
+  // revision-checked path; no write, scan, conflict or explicit save is skipped.
+  function backgroundFlush() {
+    if (stopped) return Promise.resolve();
+    if (active) return active;
+    if (!online()) return flush();
+    if (now() < backgroundRetryAt) return Promise.resolve();
+    try {
+      const base = readCloudBase(storage);
+      const clean = !!base.payload && SAVE_KEYS.every(key => storage.getItem(key) === base.payload.data[key]);
+      if (clean && !pending && now() - lastSyncAt < 90000) return Promise.resolve();
+    } catch { /* Fail safely: the normal sync may diagnose an unreadable baseline. */ }
+    return flush();
+  }
+
   // The scanner must see the authoritative snapshot, not merely a status label.
   // Retry a transient/read-after-write race once. Never register a scan while
   // offline, while another write is running, or with genuinely divergent saves.
@@ -303,6 +329,7 @@ export function autosave({
       controller.abort();
     },
     flush,
+    backgroundFlush,
     prepareForScan,
     resolve(choice) {
       // Never queue a destructive choice behind a read that could invalidate it.

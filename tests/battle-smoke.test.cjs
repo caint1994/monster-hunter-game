@@ -3323,7 +3323,8 @@ test("hidden game skips periodic checkpoint but still saves on hide and page exi
 });
 
 test("unchanged recovery checkpoint skips validation, changed or corrupt data still validates",()=>{
-  const start=script.indexOf("const fullSaveKeys="),end=script.indexOf("function accountCheckpoint()",start);
+  const start=script.indexOf("const fullSaveKeys="),end=script.indexOf("function accountCheckpoint(",start);
+  assert.ok(start>=0&&end>start);
   const data=new Map([["monsterCollection",JSON.stringify([monster])]]);
   let parses=0,validations=0;
   const json={stringify:JSON.stringify,parse:value=>{parses++;return JSON.parse(value)}};

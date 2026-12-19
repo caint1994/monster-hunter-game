@@ -1183,7 +1183,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="interface-effects.js?v=2"></script>
 <script src="polish-effects.js?v=20261218-battle-no-aura1"></script>
 <script src="game-music.js?v=20261218-audio-mixer1"></script>
-<script src="script.js?v=20261219-pvp-beta2"></script>
+<script src="script.js?v=20261219-adaptive-performance"></script>
 <script src="online-battle-view.js?v=20261219-pvp-beta4"></script>
 <script src="battle-hub.js?v=20261218-hub1"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>
@@ -1278,6 +1278,17 @@ function presentNativeOnline(m){
 const rename={Voltbit:'Voltrix',Sparkstrike:'Stormvex',Thornhorn:'Briarhorn',Burrowbit:'Terravex',Pebblit:'Gravolith',Cragroller:'Bouldrake',Zephylet:'Zephyris',Glimoth:'Luminala',Luminox:'Luminala',Sunweaver:'Solmystra',Rivetick:'Ferravex',Nibblisk:'Virofang',Orblet:'Psionyx',Sootling:'Cindergeist',Ashveil:'Mourveil',Finbit:'Razorfinn',Coralblade:'Coralith',Bubblefin:'Aquavelle',Pearlfin:'Pearlora'};
 const arenaSpeciesName=name=>rename[name]||name;
 let pendingOpen=false,busy=false,busyRead=false,queuedAction=null,currentArenaMatch=null,arenaConnection=null,arenaUser=null,arenaInterrupted=false,arenaMode='casual',collection=[],rankingEnabled=false,failedAction=null;
+// Active turns keep the 3-second cadence. Waiting rooms need fewer reads;
+ // reconnects back off only after an error and recover immediately on resume.
+let arenaPollFailures=0, arenaNextPoll=0;
+function arenaPollDelay(phase,failures) {
+ if(failures>0)return Math.min(12000,3000*2**(Math.min(failures,3)-1));
+ return phase==='waiting'?5000:3000;
+}
+function settleArenaPoll(started,failed) {
+ arenaPollFailures=failed?Math.min(3,arenaPollFailures+1):0;
+ arenaNextPoll=(failed?Date.now():started)+arenaPollDelay(currentArenaMatch?.phase,arenaPollFailures);
+}
 const teamIds=()=>picks.map(id=>el(id).value).filter(Boolean);
 const validTeam=()=>Boolean(el(picks[0]).value)&&new Set(teamIds()).size===teamIds().length;
 function renderArenaMode(){
@@ -1446,6 +1457,7 @@ async function run(action,move,resume=false){
  }
  if(arenaInterrupted&&!reading)return;
  busy=true;busyRead=reading;arenaControls();
+ const pollStarted=Date.now();let pollFailed=false;
  const status=el('arenaOnlineStatus');if(action!=='read')status.textContent='Connecting…';
  try{
   const {client,transport}=await connectArena();
@@ -1473,10 +1485,12 @@ async function run(action,move,resume=false){
    m?.phase==='active'?(m.locked?'Action locked. Waiting for opponent.':'Choose your action.'):
    m?'Dismiss the result to play again.':collection.length?'Ready to battle.':'Load your cloud collection to begin.';
  }catch(e){
+  pollFailed=true;
   if(currentArenaMatch){if(['move','boost','replace'].includes(action))failedAction={id:currentArenaMatch.id,turn:currentArenaMatch.turn,eventSeq:currentArenaMatch.eventSeq||0,action,move};arenaInterrupted=true;status.textContent='Connection interrupted. Reconnecting; the server timer continues.';}
   else if(e.code==='AUTH_REQUIRED'){collection=[];renderCollection();el('arenaCollectionStatus').textContent=e.message;status.textContent=e.message;arenaInterrupted=false;}
   else{status.textContent=e.message||'PvP unavailable.';arenaInterrupted=false;}
  }finally{
+  settleArenaPoll(pollStarted,pollFailed);
   busy=false;busyRead=false;
   const queued=queuedAction;queuedAction=null;
   const m=currentArenaMatch;
@@ -1516,13 +1530,15 @@ if(typeof location!=='undefined'){
  const entry=new URLSearchParams(location.search);
  if(entry.get('account')==='1'&&entry.get('guest')!=='1'&&entry.get('test')!=='1')run('read',undefined,true);
 }
-function pollArenaStatus(){
- if(document.hidden||!el('liveSeekerLobby').open&&!nativeOnlineView?.isActive())return;
+function pollArenaStatus(scheduled=false){
+ if(document.hidden||busy||globalThis.navigator?.onLine===false||!el('liveSeekerLobby').open&&!nativeOnlineView?.isActive())return;
+ if(scheduled&&Date.now()<arenaNextPoll)return;
  if(arenaInterrupted||['waiting','active'].includes(currentArenaMatch?.phase))return run('read');
 }
 setInterval(()=>{if(!document.hidden&&(el('liveSeekerLobby').open||nativeOnlineView?.isActive()))updateArenaClock();},1000);
-setInterval(pollArenaStatus,3000);
+setInterval(pollArenaStatus,500,true);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(el('liveSeekerLobby').open||nativeOnlineView?.isActive())){updateArenaClock();void pollArenaStatus();}});
+globalThis.window?.addEventListener?.('online',()=>void pollArenaStatus());
 renderArenaMode();arenaControls();
 </script></body>
 </html>
