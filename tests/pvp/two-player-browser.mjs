@@ -136,14 +136,26 @@ window.testOnline={last:null,calls:[],connection:{client:{
     // Reload one complete game session, then recover the same active match.
     await open(a,0);await waitNative(a);await waitTurn(a,3);await checkHealth(a);
    }
+   // Chromium headless pages share a foreground tab on some CI runners.
+   // In production a backgrounded phone intentionally pauses polling until
+   // its visibilitychange event. Exercise that recovery instead of requiring
+   // a backgrounded test tab to poll while the other client is foregrounded.
+   await a.bringToFront();
    await a.locator('#pvpExitBattle').click();
-   await Promise.all([a.waitForFunction(()=>testOnline.last.match?.result==='Defeat'),b.waitForFunction(()=>testOnline.last.match?.result==='Victory')]);
+   const waitResult=async(page,result)=>{
+    try{await page.waitForFunction(result=>testOnline.last.match?.result===result,result);}
+    catch(e){console.log('Result synchronization diagnostic',await page.evaluate(()=>({seat:new URLSearchParams(location.search).get('seat'),phase:testOnline.last?.match?.phase,result:testOnline.last?.match?.result,hidden:document.hidden,visibility:document.visibilityState,arena:document.querySelector('#battleArena').dataset.onlinePvp,status:document.getElementById('battleTurnStatus').textContent,requests:testOnline.calls.slice(-6).map(c=>({action:c.p_action,turn:c.p_arg?.turn}))})));throw e;}
+   };
+   await waitResult(a,'Defeat');
+   await b.bringToFront();
+   await waitResult(b,'Victory');
    await Promise.all([a.locator('#battleResultTitle').waitFor({state:'visible'}),b.locator('#battleResultTitle').waitFor({state:'visible'})]);
    assert.equal(await a.locator('#battleResultTitle').innerText(),'Defeat');assert.equal(await b.locator('#battleResultTitle').innerText(),'Victory');
    assert.equal((await state(a)).rankingEnabled,false);assert.equal((await state(b)).rankingEnabled,false);
    assert.equal((await state(a)).rating,null);assert.equal((await state(b)).rating,null);
    assert.equal((await state(a)).match.ranked,false);assert.equal((await state(b)).match.ranked,false);
-   await Promise.all([a.locator('#pvpExitBattle').click(),b.locator('#pvpExitBattle').click()]);
+   await a.bringToFront();await a.locator('#pvpExitBattle').click();
+   await b.bringToFront();await b.locator('#pvpExitBattle').click();
    await Promise.all([a.waitForFunction(()=>testOnline.last.match===null),b.waitForFunction(()=>testOnline.last.match===null)]);
    console.log('Two independent mobile game clients:',mode,channel,'invitation/queue, synchronized actions, switching, result and rating PASS');
   }
