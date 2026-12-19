@@ -6,7 +6,19 @@ alter table seeker_arena.squad_rooms add column items_a jsonb not null default '
   add column ob jsonb not null default '{"charge":0,"used":false}',
   add column events jsonb not null default '[]',
   add column field jsonb not null default '{"hazards":{}}',
-  add column event_seq integer not null default 0;
+  add column event_seq integer not null default 0,
+  add column rated boolean not null default false;
+
+-- Beta launch safeguard: full-build Competitive is playable without trusted
+-- Elo or rewards. Only a reviewed server-side migration/admin may enable
+-- ranking after authoritative progression and inventory are available.
+create table seeker_arena.squad_ranked_rollout (
+  singleton boolean primary key default true check(singleton),
+  enabled boolean not null default false
+);
+insert into seeker_arena.squad_ranked_rollout(singleton,enabled) values(true,false);
+alter table seeker_arena.squad_ranked_rollout enable row level security;
+revoke all on seeker_arena.squad_ranked_rollout from public,anon,authenticated;
 
 create function seeker_arena.pvp_gear(m jsonb, kind text)
 returns double precision language sql immutable set search_path='' as $$
@@ -226,7 +238,7 @@ create function seeker_arena.pvp_act(team jsonb,idx integer,enemy jsonb,ei integ
 returns jsonb language plpgsql volatile set search_path='' as $$
 declare m jsonb:=team->idx; e jsonb:=enemy->ei; v jsonb:=seeker_arena.pvp_move(m,k); note text:=''; dmg integer:=0;
  c jsonb; hit boolean:=true; crit boolean:=false; pierce boolean:=false; physical boolean:=true; standard boolean:=false; elemental boolean:=false;
- cost integer; gain integer:=0; raw integer:=0; action_allowed boolean; sig boolean:=false; surge boolean:=false; effect text; f text:=m->>'familyId';
+ cost integer; gain integer:=0; raw integer:=0; action_allowed boolean; performed boolean:=false; targeted boolean:=false; amplified boolean:=false; firewall_blocked boolean:=false; sig boolean:=false; surge boolean:=false; effect text; f text:=m->>'familyId';
  name text:=v->>'name'; plan text; other text:=case when seat='a' then 'b' else 'a' end; trap text; original_idx integer:=idx; target integer; i integer; cond text; survive jsonb; type_effect text;
 begin
  -- A slower action can become invalid (Signal drained, rooted, or a status
@@ -241,7 +253,7 @@ begin
   if (c->>'skip')::boolean then note:=(m->>'name')||' could not act ('||coalesce(c#>>'{condition,kind}','condition')||').';
   elsif not action_allowed then note:=(m->>'name')||' could not use '||coalesce(name,k)||'.';
   else
-   cost:=coalesce((v->>'cost')::integer,0);
+   performed:=true;cost:=coalesce((v->>'cost')::integer,0);
    m:=seeker_arena.pvp_signal(m,-cost);
    note:=(m->>'name')||' used '||name||'.';
    if k like 'Switch:%' then
@@ -333,9 +345,10 @@ begin
      gain:=coalesce((v->>'gain')::integer,0);
     else note:=(m->>'name')||' missed with '||name||'.';end if;
    end if;
+   targeted:=standard or surge or raw>0;
    if raw>0 then
-    if coalesce((meter->>'amplify')::boolean,false) then raw:=floor(raw*1.5+.5);meter:=meter-'amplify';end if;
-    if coalesce((enemy_meter->>'firewall')::boolean,false) then raw:=0;enemy_meter:=enemy_meter-'firewall';
+    if coalesce((meter->>'amplify')::boolean,false) then raw:=floor(raw*1.5+.5);meter:=meter-'amplify';amplified:=true;end if;
+    if coalesce((enemy_meter->>'firewall')::boolean,false) then raw:=0;enemy_meter:=enemy_meter-'firewall';firewall_blocked:=true;
     elsif coalesce((e->>'guard')::boolean,false) then raw:=greatest(1,ceil(raw*case when (e->>'shield')::boolean then .25 when pierce then .8 else .5 end));e:=e||'{"guard":false,"shield":false}';meter:=meter;enemy_meter:=seeker_arena.pvp_charge(enemy_meter,12);end if;
     survive:=private.scanborn_passive_survival(seeker_arena.pvp_passive(e,t),(e->>'hp')::integer,(e->>'maxHp')::integer,raw,coalesce((e->>'survivalUsed')::boolean,false));
     dmg:=least((e->>'hp')::integer,(survive->>'damage')::integer);
@@ -372,12 +385,12 @@ begin
  end if;
  team:=jsonb_set(team,array[idx::text],m);enemy:=jsonb_set(enemy,array[ei::text],e);
  return jsonb_build_object('team',team,'enemy',enemy,'idx',idx,'items',items,'meter',meter,'enemyMeter',enemy_meter,'field',field,
-   'event',jsonb_build_object('move',k,'name',name,'actor',m->>'name','target',e->>'name','damage',dmg,'note',note,'critical',crit,'hit',hit,'typed',coalesce((v->>'energy')::boolean,false),'switched',idx<>original_idx));
+   'event',jsonb_build_object('move',k,'name',name,'actor',m->>'name','target',e->>'name','damage',dmg,'note',note,'critical',crit,'hit',hit,'performed',performed,'targeted',targeted,'amplified',amplified,'firewallBlocked',firewall_blocked,'typed',coalesce((v->>'energy')::boolean,false),'switched',idx<>original_idx));
 end $$;
 
 create function seeker_arena.pvp_visible(m jsonb)
 returns jsonb language sql immutable set search_path='' as $$
- select jsonb_build_object('name',m->'name','level',m->'level','hp',m->'hp','maxHp',m->'maxHp','elements',m->'elements','familyId',m->'familyId','rarity',m->'rarity','role',m->'role','signal',m->'signal','trait',m->'trait','passive',m->'passive','condition',m->'condition','stages',m->'stages','guard',m->'guard','shield',m->'shield','personalityIndex',case when m->>'barcode' is not null then private.scanborn_discovery_hash((m->>'barcode')||'personality')%8 end)
+ select jsonb_build_object('name',m->'name','level',m->'level','hp',m->'hp','maxHp',m->'maxHp','elements',m->'elements','familyId',m->'familyId','rarity',m->'rarity','role',m->'role','signal',m->'signal','trait',m->'trait','passive',m->'passive','condition',m->'condition','stages',m->'stages','disruptedUntil',m->'disruptedUntil','guard',m->'guard','shield',m->'shield','personalityIndex',case when m->>'barcode' is not null then private.scanborn_discovery_hash((m->>'barcode')||'personality')%8 end)
 $$;
 create function seeker_arena.pvp_frame(d seeker_arena.squad_rooms)
 returns jsonb language sql immutable set search_path='' as $$
@@ -455,7 +468,7 @@ declare
   ha integer; hb integer; next_a integer; next_b integer; switch_a boolean; switch_b boolean;
   first_a boolean; finish boolean:=false; da_rating integer; db_rating integer; delta integer;
   rank bigint; board jsonb; score_a numeric; score_b numeric; my_team jsonb; enemy_team jsonb;
-  my_idx integer; enemy_idx integer; opponent_alias text; requested text;
+  my_idx integer; enemy_idx integer; opponent_alias text; requested text; ranking_enabled boolean;
 begin
   if u is null or not exists(select 1 from auth.users where id=u and email_confirmed_at is not null
       and not coalesce(is_anonymous,false) and deleted_at is null and (banned_until is null or banned_until<=now())) then
@@ -463,6 +476,7 @@ begin
   end if;
   if action is null or action not in ('read','friend','join','online','move','boost','replace','exit','dismiss') then raise exception 'Unknown PvP action.'; end if;
   arg:=coalesce(arg,'{}');
+  select coalesce((select enabled from seeker_arena.squad_ranked_rollout where singleton),false) into ranking_enabled;
   mode:=coalesce(arg->>'mode','casual');
   if mode not in ('casual','competitive') then raise exception 'Unknown PvP format.'; end if;
   -- Serialize admissions, and use row locking for turn, timeout and settlement.
@@ -499,12 +513,13 @@ begin
       select r.* into d from seeker_arena.squad_rooms r join seeker_arena.squad_players h on h.uid=r.a and h.room=r.id
       where r.channel='online' and r.mode=mode and r.phase='waiting' and r.a<>u and r.deadline>clock_timestamp()
         and (mode='competitive' or jsonb_array_length(r.ta)=jsonb_array_length(team))
-        and (mode='casual' or abs(h.rating-p.rating)<=250)
+        and r.rated=(mode='competitive' and ranking_enabled)
+        and (not r.rated or abs(h.rating-p.rating)<=250)
       order by r.deadline,r.id limit 1 for update of r;
     end if;
     if d.id is null then
-      insert into seeker_arena.squad_rooms(mode,channel,a,ta,items_a,deadline)
-        values(mode,channel,u,team,stock,clock_timestamp()+case when action='online' then interval '45 seconds' else interval '10 minutes' end)
+      insert into seeker_arena.squad_rooms(mode,channel,a,ta,items_a,rated,deadline)
+        values(mode,channel,u,team,stock,(mode='competitive' and channel='online' and ranking_enabled),clock_timestamp()+case when action='online' then interval '45 seconds' else interval '10 minutes' end)
         returning * into d;
     else
       update seeker_arena.squad_rooms set b=u,tb=team,items_b=stock,phase='active',deadline=clock_timestamp()+interval '90 seconds'
@@ -576,7 +591,7 @@ begin
   end if;
   if finish and not d.settled then
     update seeker_arena.squad_rooms set phase='done',winner=d.winner,note=d.note,settled=true where id=d.id returning * into d;
-    if d.mode='competitive' and d.channel='online' and (d.winner is not null or d.note<>'Turn timed out.') then
+    if ranking_enabled and d.rated and d.mode='competitive' and d.channel='online' and (d.winner is not null or d.note<>'Turn timed out.') then
       perform uid from seeker_arena.squad_players where uid in (d.a,d.b) order by uid for update;
       select rating into da_rating from seeker_arena.squad_players where uid=d.a;
       select rating into db_rating from seeker_arena.squad_players where uid=d.b;
@@ -588,7 +603,7 @@ begin
     update seeker_arena.squad_rooms set deadline=clock_timestamp()+interval '45 seconds' where id=d.id returning * into d;
   end if;
   select * into p from seeker_arena.squad_players where uid=u;
-  if mode='competitive' then
+  if mode='competitive' and ranking_enabled then
     if p.played>0 then select 1+count(*) into rank from seeker_arena.squad_players where played>0 and rating>p.rating;end if;
     select coalesce(jsonb_agg(to_jsonb(q) order by q.rating desc,q.name),'[]') into board
       from (select alias name,rating from seeker_arena.squad_players where played>0 order by rating desc,alias limit 20) q;
@@ -598,8 +613,8 @@ begin
   my_idx:=case when own then d.ia else d.ib end;enemy_idx:=case when own then d.ib else d.ia end;
   sa:=my_team->my_idx;sb:=enemy_team->enemy_idx;
   select alias into opponent_alias from seeker_arena.squad_players where uid=case when own then d.b else d.a end;
-  return jsonb_build_object('mode',mode,'rating',p.rating,'rank',rank,'leaders',coalesce(board,'[]'),'match',case when d.id is null then null else
-    jsonb_build_object('id',d.id,'phase',d.phase,'mode',d.mode,'channel',d.channel,'ranked',d.mode='competitive' and d.channel='online',
+  return jsonb_build_object('mode',mode,'rankingEnabled',ranking_enabled,'rating',case when ranking_enabled then p.rating end,'rank',rank,'leaders',coalesce(board,'[]'),'match',case when d.id is null then null else
+    jsonb_build_object('id',d.id,'phase',d.phase,'mode',d.mode,'channel',d.channel,'ranked',ranking_enabled and d.rated and d.mode='competitive' and d.channel='online',
       'code',case when d.channel='friend' and d.phase='waiting' and own then d.code end,'turn',d.turn,'deadline',d.deadline,
       'name',sa->'name','enemyName',sb->'name','level',sa->'level','enemyLevel',sb->'level',
       'hp',sa->'hp','enemyHp',sb->'hp','maxHp',sa->'maxHp','enemyMaxHp',sb->'maxHp',
@@ -624,3 +639,6 @@ begin
     execute format('revoke all on function %I.%I(%s) from public, anon, authenticated',f.nspname,f.proname,f.args);
   end loop;
 end $$;
+
+-- Publish the complete beta RPC only after all safeguards exist.
+grant execute on function seeker_arena.play_squad(text,jsonb),public.seeker_squad_arena(text,jsonb) to authenticated;

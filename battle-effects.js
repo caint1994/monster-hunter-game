@@ -93,8 +93,8 @@ function bursts(x,y,t,c,mode='up'){let sign=mode==='down'?-1:1;for(let i=0;i<19;
 
 const fieldColors={shards:'#c4d9f3',mist:'#a5db64',gravity:'#c5a2ff',mine:'#69e5ff'};
 const surgeColors={fire:'#ff8a44',water:'#75defd',earth:'#e1bd80',electric:'#f6d76e',frost:'#b1f5ff',leaf:'#9cdb72',shadow:'#b996f9',light:'#ffe8a3',wind:'#a5e8d9',toxic:'#b5e869',metal:'#bbd6f0',psychic:'#edb7ff',undead:'#baa2e5'};
-let fieldState={hazards:[null,null],amplify:false,firewall:false,disrupt:[false,false]};
-function hasField(){return fieldState.hazards.some(Boolean)||fieldState.amplify||fieldState.firewall||fieldState.disrupt.some(Boolean);}
+let fieldState={hazards:[null,null],amplify:[false,false],firewall:[false,false],disrupt:[false,false]};
+function hasField(){return fieldState.hazards.some(Boolean)||fieldState.amplify.some(Boolean)||fieldState.firewall.some(Boolean)||fieldState.disrupt.some(Boolean);}
 function hasPersistent(){return hasField()||active.some(a=>a?.kind);}
 function ring(x,y,rx,ry,c,w=1.5,a=1){ellipse(x,y,rx,ry,c,w,a);}
 function lineArc(x,y,rx,ry,start,end,c,w,a=1){g.save();g.globalAlpha*=a;g.strokeStyle=c;g.lineWidth=w;g.lineCap='round';g.beginPath();g.ellipse(x,y,rx,ry,0,start,end);g.stroke();g.restore();}
@@ -131,8 +131,8 @@ function paintField(t,points){
  for(let i=0;i<2;i++){let p=points[i];if(!p)continue;let key=fieldState.hazards[i];
  if(key){g.save();g.translate(p.floorX,p.floorY);g.scale(p.s,p.s);field(key,0,0,t,.9);g.restore();}
  g.save();g.translate(p.x,p.y);g.scale(p.s,p.s);
- if(i===0&&fieldState.amplify)overloadAura('amplify',0,0,t,.9);
- if(i===0&&fieldState.firewall)barrier(0,0,t,.83);
+ if(fieldState.amplify[i])overloadAura('amplify',0,0,t,.9);
+ if(fieldState.firewall[i])barrier(0,0,t,.83);
  if(fieldState.disrupt[i])suppress(0,0,t,.85);
  g.restore();}
 }
@@ -158,7 +158,7 @@ function paintFieldEvent(e,t,points){
 function fieldSync(id,state){
  if(!id||battle!==id)return;
  fieldState={hazards:ids.map(side=>Object.hasOwn(fieldColors,state.hazards?.[side])?state.hazards[side]:null),
- amplify:!!state.amplify,firewall:!!state.firewall,disrupt:ids.map(side=>!!state.disrupt?.[side])};
+ amplify:[!!state.amplify,!!state.enemyAmplify],firewall:[!!state.firewall,!!state.enemyFirewall],disrupt:ids.map(side=>!!state.disrupt?.[side])};
  if(!hasPersistent()&&!events.length)stop();else refresh();
 }
 function art(i){return nodes[i]?.querySelector('.battle-artwork');}
@@ -337,8 +337,8 @@ function sync(id,states){
  }
  if(!hasPersistent()&&!events.length)stop();else refresh();
 }
-function finish(){fieldState={hazards:[null,null],amplify:false,firewall:false,disrupt:[false,false]};active=[null,null];battle=null;events=events.filter(e=>e.key==='level'||e.key==='amplify-hit'||e.key.startsWith('passive-'));if(events.length)refresh();else stop();}
-function reset(){fieldState={hazards:[null,null],amplify:false,firewall:false,disrupt:[false,false]};clearTimeout(reducedTimer);reducedTimer=null;battle=null;active=[null,null];events=[];stop();}
+function finish(){fieldState={hazards:[null,null],amplify:[false,false],firewall:[false,false],disrupt:[false,false]};active=[null,null];battle=null;events=events.filter(e=>e.key==='level'||e.key==='amplify-hit'||e.key.startsWith('passive-'));if(events.length)refresh();else stop();}
+function reset(){fieldState={hazards:[null,null],amplify:[false,false],firewall:[false,false],disrupt:[false,false]};clearTimeout(reducedTimer);reducedTimer=null;battle=null;active=[null,null];events=[];stop();}
 document.addEventListener('visibilitychange',refresh);window.addEventListener('resize',refresh);
 media.addEventListener?.('change',refresh);
 const safe=fn=>(...args)=>{try{fn(...args);}catch{reset();}};

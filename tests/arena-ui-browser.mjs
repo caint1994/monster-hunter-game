@@ -56,7 +56,7 @@ arenaFixture.connection={
    }
    if(action==='dismiss')arenaFixture.match=null;
    if(action==='move'&&arenaFixture.match){arenaFixture.match.locked=true;}
-   return{data:{mode,rating:arenaFixture.ratings[mode],rank:mode==='casual'?3:2,
+   return{data:{mode,rankingEnabled:!fixtureParams.has('unranked'),rating:arenaFixture.ratings[mode],rank:mode==='casual'?3:2,
     leaders:arenaFixture.leaders[mode],match:structuredClone(arenaFixture.match)},error:null};
   }},
  transport:{read:async()=>({payload:{data:{monsterCollection:JSON.stringify(arenaFixture.monsters)}}})}
@@ -264,6 +264,20 @@ test('new combat action list respects Signal, mode, item stock and turn lock on 
   assert.equal(await page.evaluate(()=>arenaTest.calls.filter(x=>x.args.p_action==='move').at(-1).args.p_arg.move),'Item:battery');
   await page.evaluate(()=>{arenaTest.match.mode='casual';arenaTest.match.locked=false;void arenaTest.poll()});
   await page.waitForFunction(()=>!document.querySelector('[data-arena-action="Item:battery"]'));
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test('unranked beta keeps Competitive builds available but hides ratings and leaderboard',async()=>{
+ const {page,context,errors}=await visit('?unranked=1');
+ try{
+  await page.selectOption('#arenaMode','competitive');
+  await page.waitForFunction(()=>!document.querySelector('#arenaFriend').disabled);
+  assert.equal(await page.locator('#arenaRating').isVisible(),false);
+  assert.equal(await page.locator('#arenaLeaderboard').isVisible(),false);
+  assert.match(await page.locator('#arenaModeDescription').innerText(),/no rating or rewards/);
+  assert.match(await page.locator('#arenaMonster').innerText(),/Emberfang · Lv\. 70/);
+  assert.ok(await page.locator('#arenaRanked').isEnabled());
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });

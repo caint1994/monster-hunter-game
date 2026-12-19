@@ -258,4 +258,5 @@ revoke all on function seeker_arena.squad_build(uuid,jsonb,text),seeker_arena.sq
   seeker_arena.squad_next(jsonb),seeker_arena.squad_score(jsonb),seeker_arena.squad_public(jsonb),seeker_arena.play_squad(text,jsonb),
   public.seeker_squad_arena(text,jsonb) from public,anon,authenticated;
 grant usage on schema seeker_arena to authenticated;
-grant execute on function seeker_arena.play_squad(text,jsonb),public.seeker_squad_arena(text,jsonb) to authenticated;
+-- Keep the new RPC inaccessible until the combat and unranked beta safeguards
+-- are installed by the following migration. The existing legacy RPC is untouched.

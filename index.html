@@ -1174,16 +1174,16 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="artwork-loading.js?v=20261218-audio-mixer1"></script>
 <script src="seeker-avatar.js?v=20261217-worldfx"></script>
 <script src="weather-effects.js?v=1"></script>
-<script src="battle-effects.js?v=20261218-forcedswitch1"></script>
+<script src="battle-effects.js?v=20261219-pvp-beta2"></script>
 <script src="discovery-effects.js?v=1"></script>
 <script src="progression-effects.js?v=1"></script>
-<script src="battle-transitions.js?v=20261218-forcedswitch1"></script>
+<script src="battle-transitions.js?v=20261219-pvp-beta2"></script>
 <script src="world-effects.js?v=2"></script>
 <script src="interface-effects.js?v=2"></script>
 <script src="polish-effects.js?v=20261218-battle-no-aura1"></script>
 <script src="game-music.js?v=20261218-audio-mixer1"></script>
-<script src="script.js?v=20261219-pvp-native1"></script>
-<script src="online-battle-view.js?v=20261219-pvp-native1"></script>
+<script src="script.js?v=20261219-pvp-beta2"></script>
+<script src="online-battle-view.js?v=20261219-pvp-beta2"></script>
 <script src="battle-hub.js?v=20261218-hub1"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>
 <script src="collection-ui.js?v=20261219-collection1"></script>
@@ -1252,7 +1252,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 const el=id=>document.getElementById(id);
 const arenaModes={
  casual:{name:'Casual',description:'All squad members battle at Lv. 50. No equipment or battle items. Online matchmaking pairs squads of the same size.'},
- competitive:{name:'Competitive',description:'Bring your owned monsters at their real levels with training, equipment and battle-item stock. Online wins affect your rating; friend battles do not.'}
+ competitive:{name:'Competitive',description:'Bring your owned monsters at their real levels, with training, equipment and battle-item stock.'}
 };
 const picks=['arenaMonster','arenaMonster2','arenaMonster3'];
 let nativeOnlineView=null;
@@ -1276,16 +1276,16 @@ function presentNativeOnline(m){
 
 const rename={Voltbit:'Voltrix',Sparkstrike:'Stormvex',Thornhorn:'Briarhorn',Burrowbit:'Terravex',Pebblit:'Gravolith',Cragroller:'Bouldrake',Zephylet:'Zephyris',Glimoth:'Luminala',Luminox:'Luminala',Sunweaver:'Solmystra',Rivetick:'Ferravex',Nibblisk:'Virofang',Orblet:'Psionyx',Sootling:'Cindergeist',Ashveil:'Mourveil',Finbit:'Razorfinn',Coralblade:'Coralith',Bubblefin:'Aquavelle',Pearlfin:'Pearlora'};
 const arenaSpeciesName=name=>rename[name]||name;
-let pendingOpen=false,busy=false,currentArenaMatch=null,arenaConnection=null,arenaUser=null,arenaInterrupted=false,arenaMode='casual',collection=[];
+let pendingOpen=false,busy=false,currentArenaMatch=null,arenaConnection=null,arenaUser=null,arenaInterrupted=false,arenaMode='casual',collection=[],rankingEnabled=false;
 const teamIds=()=>picks.map(id=>el(id).value).filter(Boolean);
 const validTeam=()=>Boolean(el(picks[0]).value)&&new Set(teamIds()).size===teamIds().length;
 function renderArenaMode(){
  const mode=arenaModes[arenaMode];
  el('arenaMode').value=arenaMode;
- el('arenaModeDescription').textContent=mode.description;
+ el('arenaModeDescription').textContent=mode.description+(arenaMode==='competitive'?(rankingEnabled?' Online wins affect rating; friend battles do not.':' Beta: Competitive battles are unranked — no rating or rewards.'):'');
  el('arenaRanked').textContent='Find '+mode.name+' Online Battle';
- el('arenaLeaderboard').hidden=el('arenaRating').hidden=arenaMode!=='competitive';
- if(arenaMode!=='competitive')el('arenaLeaderboardPanel').hidden=true;
+ el('arenaLeaderboard').hidden=el('arenaRating').hidden=arenaMode!=='competitive'||!rankingEnabled;
+ if(arenaMode!=='competitive'||!rankingEnabled)el('arenaLeaderboardPanel').hidden=true;
 }
 function renderCollection(chooseDefault=false){
  const selected=picks.map(id=>el(id).value);
@@ -1395,6 +1395,7 @@ function renderArenaMatch(match){
  presentNativeOnline(match);updateArenaClock();arenaControls();
 }
 function renderArenaResponse(data){
+ rankingEnabled=data.rankingEnabled===true;
  if(arenaModes[data.match?.mode||data.mode])arenaMode=data.match?.mode||data.mode;
  renderArenaMatch(data.match);
  el('arenaRating').textContent='Competitive · Rating '+(Number(data.rating)||1000)+(data.rank?' · Rank '+data.rank:' · Unranked');
@@ -1452,7 +1453,7 @@ async function run(action,move,resume=false){
   const result=await client.rpc('seeker_squad_arena',{p_action:['read','leaderboard','open','load'].includes(action)?'read':action,p_arg:{mode:arenaMode,team,code,id:currentArenaMatch?.id,phase:currentArenaMatch?.phase,turn:currentArenaMatch?.turn,move}});
   if(result.error)throw result.error;if(!result.data)throw Error('PvP unavailable. Please retry.');
   arenaInterrupted=false;
-  if(action==='leaderboard')el('arenaLeaderboardPanel').hidden=false;
+  if(action==='leaderboard'&&result.data.rankingEnabled===true)el('arenaLeaderboardPanel').hidden=false;
   renderArenaResponse(result.data);
   if(action==='dismiss'&&!currentArenaMatch&&!collection.length)await loadArenaCollection(transport,arenaUser);
   const m=currentArenaMatch;
@@ -1485,7 +1486,7 @@ el('arenaCopyInvite').addEventListener('click',async()=>{
 });
 el('arenaExit').addEventListener('click',()=>{
  if(['done','closed'].includes(currentArenaMatch?.phase))run('dismiss');
- else if(currentArenaMatch?.phase==='waiting'||confirm('Concede this battle? Competitive online concessions count as defeats.'))run('exit');
+ else if(currentArenaMatch?.phase==='waiting'||confirm(currentArenaMatch?.ranked?'Concede this ranked battle? This counts as a defeat.':'Concede this battle?'))run('exit');
 });
 for(const b of document.querySelectorAll('[data-arena-move]'))b.addEventListener('click',()=>run('move',b.dataset.arenaMove));
 el('liveSeekerArenaButton').addEventListener('click',()=>{syncArenaMusic(currentArenaMatch);run('open');});

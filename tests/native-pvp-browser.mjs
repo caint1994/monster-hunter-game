@@ -27,7 +27,7 @@ fakePvP.connection={client:{auth:{getUser:async()=>({data:{user:{id:'test-user',
  fakePvP.calls.push(structuredClone(args));
  if(args.p_action==='dismiss')fakePvP.m=null;
  else if(['move','replace','boost'].includes(args.p_action))fakePvP.m.locked=true;
- return {data:{mode:'competitive',match:structuredClone(fakePvP.m),rating:1000,leaders:[]}};
+ return {data:{mode:'competitive',rankingEnabled:false,match:structuredClone(fakePvP.m),rating:1000,leaders:[]}};
 }},transport:{read:async()=>({payload:{data:{monsterCollection:JSON.stringify([{barcode:'fixture1',familyId:'smoke',name:'Cindergeist',level:100,rarity:'Epic'}])}}})}};
 `;
 const scripts=['battle-moves.js','signatures.js','reactions.js','artwork-portraits.js','artwork-loading.js','weather-effects.js','battle-effects.js','battle-transitions.js','interface-effects.js','polish-effects.js','script.js','online-battle-view.js'];
@@ -92,6 +92,21 @@ test('real native game and combat screen route every online control, replay atta
   await page.waitForFunction(()=>!document.getElementById('attackButton').disabled);
  }
  assert.equal(await page.evaluate(()=>fakePvP.localCalls),0);
+ // A miss still animates toward the opposing artwork; skipped actions
+ // (sleep/freeze) do not animate the selected attack on either side.
+ const replayed=await page.evaluate(async()=>{
+  const m=fakePvP.m,frame={a:m.team[0],b:m.enemyTeam[0],ia:0,ib:0,turn:1};
+  const orig=window.scanbornMoves.play,calls=[];
+  window.scanbornMoves.play=function(...args){calls.push({target:args[0]?.id,source:args[1]?.id,name:args[2]});return orig.apply(this,args);};
+  try{
+   await window.ScanbornNativePvP.animate({side:'a',move:'physical',name:'Soot Swipe',damage:0,hit:false,performed:true,targeted:true,frame},null,m);
+   const count=calls.length;
+   await window.ScanbornNativePvP.animate({side:'a',move:'physical',name:'Soot Swipe',damage:0,hit:true,performed:false,frame},null,m);
+   return {calls,count};
+  }finally{window.scanbornMoves.play=orig;}
+ });
+ assert.equal(replayed.count,1);assert.equal(replayed.calls.length,1);
+ assert.equal(replayed.calls[0].source,'playerBattleMonster');assert.equal(replayed.calls[0].target,'enemyBattleMonster');
  // Count actual animation engine calls without replacing their behavior.
  await page.evaluate(()=>{
   const original=window.scanbornMoves.play, surge=window.scanbornSurges.play;fakePvP.visualCalls=[];
@@ -120,5 +135,63 @@ test('real native game and combat screen route every online control, replay atta
  assert.deepEqual(await page.evaluate(()=>['monsterCollection','monsterInventory','monsterDiscoveryExpansion'].map(k=>localStorage.getItem(k))),storage);
  assert.deepEqual(errors,[]);
  await context.close();
+ }finally{await browser.close();await new Promise(r=>server.close(r));}
+});
+
+// Mount the original 52 creature renderers in the actual online arena, using
+// small independent batches to avoid accumulating canvas textures in one page.
+// This is an integration smoke test; it does not judge the visual aesthetics
+// of each bespoke rig or substitute for a physical iPhone animation review.
+test('all 52 original creature artworks and rig scripts load on both sides of native PvP', {timeout:360000}, async()=>{
+ const catalog=await readFile(new URL('tests/pvp/combat-rules-fixture.sql',root),'utf8');
+ const roster=[...catalog.matchAll(/insert into private\.wild_species_identity values\('138\.10\.1','([^']+)','([^']+)',\d+,\d+,array\[([^\]]+)\],'([^']+)',array\[([^\]]+)\]/g)].map((m,i)=>({name:m[1]==='Luminox'?'Luminala':m[1],familyId:m[2],elements:m[3].match(/'([^']+)'/g).map(x=>x.slice(1,-1)),role:m[4],passive:m[5].match(/'([^']+)'/)[1],level:50,rarity:'Rare',hp:180,maxHp:180,signal:100,stages:{},personalityIndex:0,guard:false,shield:false,ix:i}));
+ assert.equal(roster.length,52);
+ const assetProblems=[],errors=[];
+ const server=createServer(async(req,res)=>{
+  const path=new URL(req.url,'http://localhost').pathname;
+  if(path==='/'){res.writeHead(200,{'Content-Type':'text/html'});res.end(html);return;}
+  if(!/^\/[a-zA-Z0-9_./-]+$/.test(path)||path.includes('..')||!types[extname(path)]){res.writeHead(404);res.end();return;}
+  try{const data=await readFile(new URL(path.slice(1),root));res.writeHead(200,{'Content-Type':types[extname(path)]});res.end(data);}catch{res.writeHead(404);res.end();}
+ });
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
+ const browser=await pw.launch({headless:true,executablePath:await chromium.executablePath(),args:chromium.args});
+ try{
+  // Each of the 52 appears once on each side (rotation swaps the same two
+  // fighters). Validate lazy rig mounting, then invoke the actual attack,
+  // reaction, guard and defeat API against that mounted pair.
+  for(let start=Number(process.env.NATIVE_RIG_START||0);start<Math.min(Number(process.env.NATIVE_RIG_END||roster.length),roster.length);start+=8){
+   const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+   await ctx.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
+   const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));
+   page.on('console',msg=>{if(msg.type()==='warning'&&/animation unavailable|static fallback/i.test(msg.text()))assetProblems.push(msg.text());});
+   await page.goto(origin+'/?guest=1');
+   await page.waitForFunction(()=>window.fakePvP?.ready&&window.ScanbornNativePvP&&window.ScanbornArtwork);
+   const mounted=await page.evaluate(()=>window.ScanbornNativePvP.mount(fakePvP.m));assert.equal(mounted,true);
+   for(let i=start;i<Math.min(start+8,Number(process.env.NATIVE_RIG_END||roster.length),roster.length);i+=2){
+    for(const flip of [false,true]){
+     const a=roster[i+Number(flip)],b=roster[i+Number(!flip)];
+     const loaded=await page.evaluate(async({a,b})=>{
+      const m=fakePvP.m,frame={a,b,ia:a.ix,ib:b.ix,turn:1,field:{hazards:{}},oa:m.overload,ob:m.enemyOverload};
+      window.ScanbornNativePvP.frame(frame,m);
+      return Promise.all([window.ScanbornArtwork.loadMotion(a.name),window.ScanbornArtwork.loadMotion(b.name)]);
+     },{a,b});
+     assert.deepEqual(loaded,[true,true],a.name+' vs '+b.name+' lazy renderer');
+     try{
+      await page.waitForFunction(({a,b})=>[['player',a],['enemy',b]].every(([side,m])=>{const host=document.getElementById(side+'BattleMonster'),art=host.querySelector('.battle-artwork'),img=art?.querySelector('img');return img?.alt===m.name&&img.naturalWidth>0&&art.querySelector('canvas');}),{a,b},{timeout:10000});
+     }catch(e){const details=await page.evaluate(()=>['player','enemy'].map(side=>{const h=document.getElementById(side+'BattleMonster');return {side,text:h.innerText,visible:!document.hidden,art:h.querySelector('.battle-artwork')?.outerHTML.slice(0,1800),images:[...h.querySelectorAll('img')].map(i=>({alt:i.alt,src:i.getAttribute('src'),loaded:i.naturalWidth})),canvas:h.querySelectorAll('canvas').length};}));throw Error('Original artwork or rig canvas did not mount: '+a.name+' vs '+b.name+' '+JSON.stringify(details)+' ('+e.message+')');}
+     // Existing renderer hooks perform the same transitions as an online move,
+     // and remain cosmetic: the visual snapshot is never a player save.
+     await page.evaluate(async({a,b})=>{
+      const m=fakePvP.m,frame={a,b,ia:a.ix,ib:b.ix,turn:1};
+      await window.ScanbornNativePvP.animate({side:'a',move:'physical',name:'Quick Strike',damage:10,frame},null,m);
+      await window.ScanbornNativePvP.animate({side:'b',move:'Guard',name:'Guard',damage:0,frame},null,m);
+      window.ScanbornNativePvP.defeat('enemy',b.name);
+     },{a,b});
+    }
+   }
+   await ctx.close();
+   console.log('Original creature rig pairs smoke-tested through roster member',Math.min(start+8,roster.length));
+  }
+  assert.deepEqual(errors,[]);assert.deepEqual(assetProblems,[]);
  }finally{await browser.close();await new Promise(r=>server.close(r));}
 });

@@ -13372,7 +13372,7 @@ function onlineNativeFrame(frame,match){
   if(!onlineNativeActive||onlineResultShown||!frame?.a?.name||!frame?.b?.name)return;
   const own=onlineVisualSeat==='a',left=own?frame.a:frame.b,right=own?frame.b:frame.a;
   const li=own?frame.ia:frame.ib,ri=own?frame.ib:frame.ia;
-  const old=onlineVisualBattle,player=onlineVisualMonster(left,'player',li),enemy=onlineVisualMonster(right,'enemy',ri);
+  const old=onlineVisualBattle,beforeHazards=old?.hazards||{},player=onlineVisualMonster(left,'player',li),enemy=onlineVisualMonster(right,'enemy',ri);
   const b=old||{online:true,turn:match.turn,easySpeed:1,conditions:new Map(),stages:new Map(),passiveEntryFX:new Set()};
   const changedPlayer=b.player!==player,changedEnemy=b.enemy!==enemy;
   const transitions=globalThis.window?.ScanbornTransitions;
@@ -13396,6 +13396,14 @@ function onlineNativeFrame(frame,match){
       if(changedEnemy)transitions?.switched(b,'enemy',enemyToken);
     }
     updateBattleHealth();
+    // PvE's aura API defaults to the player; online has two independent meters.
+    const opponentMeter=(own?frame.ob:frame.oa)||{},fx=window.ScanbornBattleFX;
+    fx?.fieldSync(b,{hazards:b.hazards,amplify:b.overload?.amplify,firewall:b.overload?.firewall,
+      enemyAmplify:opponentMeter.amplify,enemyFirewall:opponentMeter.firewall,
+      disrupt:{player:left.hp>0&&Number(left.disruptedUntil)>b.turn,enemy:right.hp>0&&Number(right.disruptedUntil)>b.turn}});
+    for(const [side,changed] of [['player',changedPlayer],['enemy',changedEnemy]]){
+      if(old&&beforeHazards[side]&&!b.hazards[side])fx?.event(side,changed?'hazard-trigger':'hazard-clear',beforeHazards[side]);
+    }
     playerSignalText.textContent=b.playerSignal+' / 100';enemySignalText.textContent=b.enemySignal+' / 100';
     playerSignalBar.style.width=b.playerSignal+'%';enemySignalBar.style.width=b.enemySignal+'%';
     battleTurnText.textContent='TURN '+b.turn;
@@ -13413,16 +13421,23 @@ function onlineNativeAnimate(event,next,match){
   const priorHp=b[side+'HP'];
   const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   const visual=()=>onlineWithVisual(()=>{
-    if(event.switched||event.move==='Replacement')return;
+    const fx=window.ScanbornBattleFX;
+    if(event.switched||event.move==='Replacement'||event.performed===false)return;
+    if(event.amplified)fx?.event(side,'amplify-hit');
+    if(event.firewallBlocked)fx?.event(target,'firewall-block');
+    if(event.hit===false)fx?.event(target,'miss');
+    if(event.move==='Overload:heal')fx?.event(side,'reconstruct');
+    if(event.move==='Overload:reboot'){fx?.event(side,'reboot');fx?.event(side,'cleanse');}
+    if(event.move==='Overload:disrupt')fx?.event(target,'disrupt-pulse');
     if(event.damage>0)battleEffect(target,event.damage,'hit',event.typed,event.name,event.critical);
     else if(newHp>priorHp)battleEffect(side,newHp-priorHp,'heal',false,event.name);
     else if(event.move==='Guard'||event.move==='Item:shield'||event.name==='Fortify')battleEffect(side,null,'guard',false,event.name);
-    else if(!event.switched&&event.move!=='Replacement')moveVisual(event.move?.startsWith('Field:trap:')?target:side,event.name,side);
+    else moveVisual(event.targeted||event.hit===false||event.move==='Overload:disrupt'||event.move?.startsWith('Field:trap:')?target:side,event.name,side);
   });
   const announce=document.getElementById('battleAnnouncement');
   if(announce)announce.textContent=event.note||event.name;
   battleLog.textContent=event.note||event.name;
-  if(event.move==='Surge'&&globalThis.window?.scanbornSurges?.play){
+  if(event.move==='Surge'&&event.performed!==false&&globalThis.window?.scanbornSurges?.play){
     return new Promise(resolve=>{
       let done=false;const finish=()=>{if(done)return;done=true;clearTimeout(timeout);resolve();};
       const timeout=setTimeout(finish,8500);

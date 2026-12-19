@@ -14,11 +14,26 @@ try {
  await c.query(read('./legacy-arena-fixture.sql'));
  await c.query(read('./combat-rules-fixture.sql'));
  await c.query(read('../../supabase/migrations/20261219160000_squad_pvp.sql'));
+ assert.equal((await c.query("select has_function_privilege('authenticated','public.seeker_squad_arena(text,jsonb)','EXECUTE') allowed")).rows[0].allowed,false);
  await c.query(read('../../supabase/migrations/20261219163000_squad_pvp_combat.sql'));
  const users=['aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa','bbbbbbbb-bbbb-4bbb-abbb-bbbbbbbbbbbb','cccccccc-cccc-4ccc-accc-cccccccccccc'];
  const ids=['m1','m2','m3']; const monsters=[{barcode:'m1',familyId:'electric',name:'Stormvex',level:15,rarity:'Rare'},{barcode:'m2',familyId:'fire',name:'Emberfang',level:90,rarity:'Epic'},{barcode:'m3',familyId:'water',name:'Tideclaw',level:59,rarity:'Common'}];
  for(const u of users){await c.query('insert into auth.users(id,email_confirmed_at) values($1,now())',[u]);await c.query('insert into public.player_saves values($1,$2)',[u,{data:{monsterCollection:JSON.stringify(monsters),monsterInventory:JSON.stringify({potion:3,battery:2,shield:1}),monsterDiscoveryExpansion:JSON.stringify({equipped:{m1:'e1'},claims:{e1:{kind:'equipment',gear:'core',tier:4}}})}}]);}
  const rpc=async(u,action,arg={})=>{await c.query('set role authenticated');await c.query("select set_config('request.jwt.claim.sub',$1,false)",[u]);try{return (await c.query('select public.seeker_squad_arena($1,$2) res',[action,arg])).rows[0].res}finally{await c.query('reset role')}};
+ // The deployed beta defaults to unranked. A real public Competitive match
+ // cannot award rating even if the client includes a forged ranked flag.
+ let betaHost=await rpc(users[0],'online',{mode:'competitive',team:ids,ranked:true});
+ let betaGuest=await rpc(users[1],'online',{mode:'competitive',team:ids,ranked:true});
+ assert.equal(betaHost.rankingEnabled,false);assert.equal(betaGuest.match.ranked,false);
+ assert.equal(betaGuest.rating,null);assert.deepEqual(betaGuest.leaders,[]);
+ let betaDone=await rpc(users[0],'exit',{mode:'competitive',id:betaHost.match.id,phase:'active'});
+ assert.equal(betaDone.match.result,'Defeat');assert.equal(betaDone.rating,null);
+ assert.equal((await c.query('select sum(played)::int played from seeker_arena.squad_players')).rows[0].played,0);
+ await rpc(users[0],'dismiss',{mode:'competitive',id:betaHost.match.id});await rpc(users[1],'dismiss',{mode:'competitive',id:betaHost.match.id});
+ await c.query('set role authenticated');try{await assert.rejects(c.query('update seeker_arena.squad_ranked_rollout set enabled=true'));}finally{await c.query('reset role');}
+ console.log('Beta Competitive is playable with rating, leaderboard and rating writes disabled PASS');
+ // Exercise future Elo behavior solely inside this disposable test database.
+ await c.query('update seeker_arena.squad_ranked_rollout set enabled=true');
  for (const mode of ['casual','competitive']) {
    let h=await rpc(users[0],'friend',{mode,team:ids}); assert.equal(h.match.phase,'waiting');assert.ok(h.match.code);assert.equal(h.match.team.length,3);assert.equal(h.match.level,mode==='casual'?50:15);
    await assert.rejects(rpc(users[1],'join',{mode:mode==='casual'?'competitive':'casual',team:ids,code:h.match.code}));
@@ -100,6 +115,14 @@ try {
  let f=await rpc(users[0],'friend',{mode:'competitive',team:['m2','m3']});
  let g=await rpc(users[1],'join',{mode:'competitive',team:['m1','m3'],code:f.match.code});
  const room=f.match.id;f=await rpc(users[0],'read',{mode:'competitive'});
+ // Another verified account cannot read, submit to, or concede this room.
+ const spy=await rpc(users[2],'read',{mode:'competitive',id:room});
+ assert.equal(spy.match,null);
+ const forged=await rpc(users[2],'move',{mode:'competitive',id:room,turn:1,move:'physical'});
+ assert.equal(forged.match,null);
+ await c.query('set role authenticated');
+ try{await assert.rejects(c.query("select * from seeker_arena.squad_rooms"));await assert.rejects(c.query("select * from seeker_arena.squad_players"));}finally{await c.query('reset role');}
+ 
  assert.ok(f.match.actions.some(a=>a.id==='Field:weather:heat'&&a.available));
  assert.ok(!f.match.actions.some(a=>a.id==='Field:weather:rain'));
  await assert.rejects(rpc(users[0],'move',{mode:'competitive',id:room,turn:1,move:'Field:weather:rain'}));
@@ -161,6 +184,21 @@ try {
    }
  }
  assert.equal(actionsTested,416);
+ // Presentation signals must describe a server action, not ask the client
+ // to guess: a Firewall block still targets the opponent; sleep prevents
+ // the selected move and its animation from playing at all.
+ const full={...snaps.rows[0].casual[0],signal:100};
+ const foe={...snaps.rows[0].casual[1],signal:100};
+ const args=[JSON.stringify([full]),JSON.stringify([foe]),'{}','{"charge":100,"used":true,"amplify":true}','{"charge":0,"used":true,"firewall":true}'];
+ const blocked=(await c.query("select seeker_arena.pvp_act($1,0,$2,0,$3,$4,$5,'casual',1,'Role') res",args)).rows[0].res;
+ assert.equal(blocked.event.performed,true);
+ if(blocked.event.targeted){assert.equal(blocked.event.amplified,true);assert.equal(blocked.event.firewallBlocked,true);assert.equal(blocked.event.damage,0);}
+ const sleeper={...full,condition:{kind:'sleep',remaining:1,lastTurn:-1}};
+ const skipped=(await c.query("select seeker_arena.pvp_act($1,0,$2,0,'{}','{}','{}','casual',1,'physical') res",[JSON.stringify([sleeper]),JSON.stringify([foe])])).rows[0].res;
+ assert.equal(skipped.event.performed,false);assert.equal(skipped.event.damage,0);
  await c.query('set role authenticated');await assert.rejects(c.query("select seeker_arena.pvp_item_stock('aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa','competitive')"));await c.query('reset role');
  console.log('52 species, 416 combat action executions and direct helper access rejection PASS');
+ await c.query('update seeker_arena.squad_ranked_rollout set enabled=false');
+ const {runTwoPlayerBrowser}=await import('./two-player-browser.mjs');
+ await runTwoPlayerBrowser(c,url.href);
 } finally{await c.end()}

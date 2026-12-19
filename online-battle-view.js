@@ -61,6 +61,9 @@ function create(native,submit){
   item.hidden=match.mode==='casual';item.disabled=blocked()||!actions.some(a=>a.group==='items'&&a.available);
   sw.disabled=blocked()||!actions.some(a=>a.group==='switch'&&a.available);
   if(playing||interrupted||match.locked||match.phase!=='active'){byId('battleItemsPanel').hidden=true;byId('squadSwitchPanel').hidden=true;}
+  // A periodic server read must also disable the open panel buttons, otherwise
+  // a tap during that brief request appears enabled but is silently dropped.
+  for(const panelId of ['battleItemsPanel','squadSwitchPanel'])for(const b of byId(panelId).querySelectorAll('[data-pvp-action]'))b.disabled=blocked()||!option(b.dataset.pvpAction)?.available;
   for(const b of root.querySelectorAll('[data-plan]'))assign(b,option(b.dataset.plan==='jab'?'jab':'Plan:'+b.dataset.plan));
   for(const b of root.querySelectorAll('[data-overload]'))assign(b,option(b.dataset.overload==='surge'?'Surge':'Overload:'+b.dataset.overload));
   const meter=match.overload||{};byId('overloadBar').value=meter.charge||0;
@@ -79,7 +82,7 @@ function create(native,submit){
   byId('moveHint').textContent=match.mode==='casual'?'Level 50 · no equipment or battle items.':'Competitive · your saved build and match-local items.';
   root.setAttribute('aria-busy',String(playing||busy||interrupted||match.locked));
   byId('battleTurnStatus').textContent=playing?'Resolving turn — watch the battle':interrupted?'Reconnecting — turn timer continues':match.phase==='done'?match.result:match.locked?'Action locked — waiting for opponent':match.replacement?'Choose your replacement':match.enemyReplacement?'Opponent is choosing a replacement':busy?'Connecting…':'Your turn — choose a move';
-  byId('pvpLiveInfo').textContent=modeName(match.mode)+' · '+(match.channel==='friend'?'Friend':'Online')+' · '+(match.opponent||'Opponent');
+  byId('pvpLiveInfo').textContent=modeName(match.mode)+(match.mode==='competitive'&&!match.ranked?' · Unranked':'')+' · '+(match.channel==='friend'?'Friend':'Online')+' · '+(match.opponent||'Opponent');
   byId('pvpExitBattle').disabled=busy||playing||interrupted;
   byId('pvpExitBattle').textContent=match.phase==='done'?'Return to Arena':'Concede';
   if(match.phase==='done'){for(const menu of ['overloadPanel','turnTactics','fieldMenu'])byId(menu).open=false;}
@@ -107,7 +110,7 @@ function create(native,submit){
  function exit(){
   if(!active||busy||playing||interrupted)return;
   if(match.phase==='done')submit('dismiss');
-  else if(w.confirm('Concede this battle? Online competitive concessions count as defeats.'))submit('exit');
+  else if(w.confirm(match.ranked?'Concede this ranked battle? This counts as a defeat.':'Concede this battle?'))submit('exit');
  }
  function capture(e){
   if(!active)return;
