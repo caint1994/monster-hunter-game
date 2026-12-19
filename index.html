@@ -245,7 +245,15 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
   </nav>
   <section class="inventory-card" aria-labelledby="betaMenuHeading">
     <h3 id="betaMenuHeading">Browser beta</h3>
-    <p><a href="beta.html">Beta guide &amp; trailer</a> · <a href="beta-feedback.html">Report an issue</a> · <a href="privacy.html">Privacy &amp; support</a></p>
+    <p><a href="beta.html">Beta guide &amp; trailer</a> · <a id="betaFeedbackLink" href="beta-feedback.html">Report an issue</a> · <a href="privacy.html">Privacy &amp; support</a></p>
+    <script>
+      document.addEventListener("DOMContentLoaded",()=>{
+        const link=document.getElementById("betaFeedbackLink");
+        const script=document.querySelector('script[src^="script.js?v="]');
+        const build=script?new URL(script.src,location.href).searchParams.get("v"):"";
+        if(link&&/^20\d{6}-[a-z0-9-]{1,48}$/.test(build||""))link.href="beta-feedback.html?build="+encodeURIComponent(build);
+      },{once:true});
+    </script>
   </section>
   <details class="more-all-features">
     <summary style="cursor:pointer;min-height:44px;padding:12px;border:1px solid #64748b;border-radius:10px;font-weight:bold">All features</summary>
