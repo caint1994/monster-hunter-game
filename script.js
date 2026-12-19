@@ -759,9 +759,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     try{preference=gameStorage.getItem("scanbornBeginnerTipsHidden")||"";}catch(error){}
     const hasMonster=collection.length+donatedMonsters.length>0;
     const hasWon=Number(missionState.lifetimeWins||0)>0;
-    guide.hidden=testMode||preference==="yes"||(hasWon&&preference!=="show");
-    if(guide.hidden)return;
     const hasScanned=uniqueDiscoveryCount()>0;
+    guide.hidden=testMode||preference==="yes"||(hasWon&&hasScanned&&preference!=="show");
+    if(guide.hidden)return;
     const help=document.getElementById("newSeekerHelp");
     const next=document.getElementById("newSeekerNext");
     const steps=[
