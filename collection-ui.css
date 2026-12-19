@@ -1,0 +1,125 @@
+/* Mobile BornDex and dedicated profile layout, scoped to the collection. */
+#collectionSection{min-width:0;padding:12px}
+#collectionSection .collection-heading{margin:0 0 10px;align-items:center}
+#collectionSection .collection-heading h2{font-size:1.4rem;line-height:1.2;text-align:left}
+#collectionSection .collection-total{padding:4px 9px;border-radius:8px;min-width:58px}
+#collectionSection .collection-total strong{font-size:18px}
+#collectionSection .collection-total span{font-size:10px;text-transform:none;letter-spacing:0}
+#collectionSection .collection-view{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0 0 9px}
+.game #collectionSection .collection-view button{min-height:44px;margin:0;font-size:13px;white-space:normal;padding:6px;letter-spacing:0;text-transform:none}
+.game #collectionSection #collectionSearch,.game #collectionSection select{box-sizing:border-box;min-width:0;width:100%;min-height:44px;margin:0;border:1px solid #587187;border-radius:8px;background:#112439;color:#eaf6ff;padding:8px;font-size:16px}
+#collectionSection #collectionSearch{margin:0 0 8px}
+#collectionSection .collection-sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+#collectionSection .collection-favourite-toolbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:8px;align-items:stretch;margin:0 0 9px}
+#collectionSection .collection-favourite-toolbar button{font-size:12px;min-height:44px;letter-spacing:0;white-space:normal;overflow-wrap:anywhere;padding:6px 4px}
+#collectionSection .collection-sort-label{display:grid;gap:3px;font-size:11px;color:#bdd1df}
+#collectionSection .collection-foldout{margin:0 0 8px;background:#15283c;border-color:#435b71}
+#collectionSection .collection-foldout summary{min-height:44px;padding:11px 9px;color:#dfeff7}
+#collectionSection .collection-filters{padding:0 9px 9px;gap:8px}
+#collectionSection .collection-filters label{font-size:12px}
+#collectionSection #collectionClearFilters{grid-column:1/-1;min-height:44px;margin:0}
+#collectionSection #collectionQuestRewardsButton{width:100%;min-height:44px;margin:0 0 8px;letter-spacing:0;text-transform:none}
+#collectionSection #collectionFilterStatus{margin:8px 0;font-size:12px;text-align:left;color:#bcd2e1;scroll-margin-top:8px}
+#collectionSection #collectionList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 10px}
+#collectionSection #collectionList>:not(.monster-card){grid-column:1/-1}
+.game #collectionList .monster-card{display:flex;flex-direction:column;min-width:0;gap:3px;padding:7px;border-radius:11px;background:linear-gradient(160deg,#20364b,#142338);border-width:1px;border-top-width:2px;box-shadow:none;text-align:center;content-visibility:visible;contain-intrinsic-size:none}
+.game #collectionList .monster-card[hidden]{display:none!important}
+#collectionList .monster-card>.creature-artwork{order:-2;min-height:0!important;height:clamp(93px,28vw,147px);background:radial-gradient(ellipse at 50% 60%,var(--type-bg,#263a50),transparent 76%);box-shadow:none;border:0;margin:0 auto!important}
+#collectionList .monster-card>.creature-artwork>img{height:100%!important;max-width:100%!important;width:100%!important;object-fit:contain}
+#collectionList .monster-card>.collection-card-name{order:-1;margin:0;padding:2px 0;border:0;background:transparent;font-size:14px;line-height:1.2;color:#f1f8ff;overflow-wrap:anywhere}
+#collectionList .collection-species-name{order:0;font-size:10px;line-height:1.2;color:#b2c4d4;overflow-wrap:anywhere}
+#collectionList .monster-card>.type-identity-row{order:1;gap:3px;margin:1px 0;min-height:0;justify-content:center}
+#collectionList .monster-card>.type-identity-row .monster-family-label,#collectionList .monster-card>.type-identity-row small{display:none}
+#collectionList .monster-card>.type-identity-row .battle-type-badge{padding:3px 5px;font-size:10px;white-space:normal;overflow-wrap:anywhere;line-height:1.2}
+#collectionList .collection-card-meta{order:3;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px;margin:0}
+#collectionList .collection-card-meta .rarity-label{margin:0;padding:2px 4px;font-size:10px;letter-spacing:0;background:transparent}
+#collectionList .collection-card-meta .collection-level{font-size:12px;margin:0;font-weight:650}
+#collectionList .monster-card>.collection-card-xp-bar{order:4;margin:0 2px!important;height:5px!important}
+#collectionList .monster-card>.collection-card-xp{display:none}
+#collectionList .monster-card>.prestige-stars{order:6;margin:0;min-height:0;padding:0;line-height:1.1}
+#collectionList .monster-card>.prestige-stars .prestige-legend{display:none}
+#collectionList .monster-card>.prestige-stars:not(:has(.prestige-earned)){display:none}
+#collectionList .monster-card>.prestige-stars small{font-size:10px}
+#collectionList .monster-card>.master-trained-emblem{order:6;margin:0;font-size:10px}
+#collectionList .monster-card>.collection-away{order:6;color:#f7d596;font-size:11px}
+#collectionList .monster-card>.monster-card-actions{order:7;margin:auto 0 0;padding-top:5px;display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:4px;align-items:stretch}
+.game #collectionList .monster-card-actions button{min-width:0;min-height:44px;margin:0;padding:5px 3px;font-size:11px;line-height:1.2;text-transform:none;letter-spacing:0;overflow-wrap:anywhere;white-space:normal;border-radius:8px}
+.game #collectionList .monster-card-actions .collection-view-details-button{background:#24536a;color:#f0faff;border-color:#6cb3c6;font-size:0}
+.game #collectionList .monster-card-actions .collection-view-details-button::before{content:"Details";font-size:12px}
+.game #collectionList .monster-card-actions .monster-pin-button{font-size:0;padding:0}
+.game #collectionList .monster-card-actions .monster-pin-button::before{content:"☆";font-size:24px;line-height:1;color:#e1d2a4}
+.game #collectionList .monster-card-actions .monster-pin-button[aria-pressed="true"]::before{content:"★";color:#ffd166}
+.game #collectionList .collection-reserve-button{font-size:12px;min-height:44px;background:#162a3c}
+#collectionList .monster-card>.collection-card-extras{order:8;margin:0;border-top:1px solid #3b5368}
+#collectionList .collection-card-extras summary{min-height:44px;padding:10px 0;color:#bbcfde;font-size:11px;overflow-wrap:anywhere}
+#collectionSection .collection-pager{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:5px;align-items:center;margin:0 0 10px}
+.game #collectionSection .collection-pager button{min-height:44px;margin:0;padding:6px 3px;white-space:normal;font-size:12px;letter-spacing:0;text-transform:none}
+#collectionPageLabel{font-size:12px;color:#bed3e2;text-align:center}
+#collectionSection:has(#collectionProfile:not([hidden]))>:not(#collectionProfile){display:none!important}
+.game #collectionProfile.collection-detail-view{display:block;margin:0;padding:0;border:0;box-shadow:none;background:transparent;min-width:0;text-align:left}
+#collectionProfile .collection-detail-header{width:100%;min-width:0}
+#collectionProfile .collection-detail-top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:stretch;margin:0 0 7px}
+.game #collectionProfile .collection-back,.game #collectionProfile .collection-profile-pin{margin:0;min-width:0;padding:7px 6px;min-height:44px;font-size:12px;white-space:normal;letter-spacing:0;text-transform:none;background:#263e51;border-color:#5c778b}
+.game #collectionProfile .collection-profile-pin{max-width:140px;background:#20364a;color:#f6df9c}
+#collectionProfile .collection-detail-hero{display:grid;justify-items:center;gap:4px;border:1px solid #4d6980;border-radius:12px;background:radial-gradient(ellipse at 50% 27%,var(--type-bg,#23465b),transparent 68%),#15253a;padding:8px 10px;text-align:center}
+#collectionProfile .collection-detail-hero>.creature-artwork{width:100%;height:clamp(145px,43vw,240px);min-height:0!important;margin:0 auto;background:transparent;max-width:420px}
+#collectionProfile .collection-detail-hero>.creature-artwork>img{width:100%!important;height:100%!important;max-width:100%!important;object-fit:contain}
+#collectionProfile #collectionMonsterName{margin:0;font-size:1.45rem;line-height:1.2;overflow-wrap:anywhere;color:#edf8ff}
+#collectionProfile .collection-detail-species{margin:0;color:#b9ccdc;font-size:13px}
+#collectionProfile .collection-detail-meta{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px}
+#collectionProfile .collection-detail-meta p,#collectionProfile .collection-detail-meta span{font-size:12px;margin:0;padding:4px 8px;border-radius:7px;background:#203b50;color:#dceef9}
+#collectionProfile .collection-detail-hero .type-identity-row{justify-content:center;gap:4px;margin:2px 0}
+#collectionProfile .collection-detail-hero .type-identity-row small,#collectionProfile .collection-detail-hero .monster-family-label{display:none}
+#collectionProfile .collection-detail-hero>.collection-detail-xp-bar{width:100%;margin:0!important}
+#collectionProfile .collection-detail-hero>p{font-size:12px;margin:1px 0}
+#collectionProfile .collection-detail-top.has-battle{grid-template-columns:minmax(0,1fr) 65px 44px}
+.game #collectionProfile .collection-detail-battle{width:100%;min-width:0;margin:0;min-height:44px;padding:5px 2px;white-space:normal;letter-spacing:0;text-transform:none;font-size:11px;background:#24556b;border-color:#79b8c7}
+#collectionProfile .collection-detail-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:9px 0 10px;position:sticky;top:0;z-index:5;background:#132236;padding:5px 0}
+.game #collectionProfile .collection-detail-tab{margin:0;padding:6px 2px;min-width:0;min-height:44px;font-size:12px;white-space:normal;overflow-wrap:anywhere;text-transform:none;letter-spacing:0;border:1px solid #506b80;background:#1a3046;box-shadow:none;color:#c8dae8;border-radius:8px}
+.game #collectionProfile .collection-detail-tab[aria-selected="true"]{background:#28576c;border-color:#86d9e0;color:white}
+#collectionProfile .collection-detail-pane{min-width:0;outline:none}
+#collectionProfile .collection-detail-pane[hidden]{display:none!important}
+#collectionProfile .collection-detail-group,#collectionProfile .collection-detail-foldout,#collectionProfile .monster-duplicate-comparison,#collectionProfile .collection-detail-pane>.prestige-stars{min-width:0;border:1px solid #415c72;background:#15283c;border-radius:10px;padding:10px;margin:0 0 8px;text-align:left}
+#collectionProfile .collection-detail-group h3{font-size:1rem;margin:0 0 8px;color:#e4f2fb}
+#collectionProfile .collection-detail-group p,#collectionProfile .collection-detail-pane>div p{font-size:13px;line-height:1.45}
+#collectionProfile .collection-detail-foldout summary,#collectionProfile .monster-duplicate-comparison summary{min-height:44px;padding:9px 0;font-size:13px;font-weight:700;color:#d0e8f6}
+#collectionProfile .monster-six-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#collectionProfile .monster-six-stats>p:nth-child(-n+6){margin:0;padding:9px 6px;border-radius:8px;background:#1f3a50;color:#eff8ff;font-size:13px;line-height:1.35}
+#collectionProfile .monster-six-stats>:nth-child(n+7){grid-column:1/-1;margin:3px 0;font-size:12px;color:#b9ccdc}
+#collectionProfile .collection-nickname-row{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin:0 0 8px}
+#collectionProfile .collection-nickname-row input{width:100%;box-sizing:border-box}
+#collectionProfile .collection-nickname-row button{width:100%;margin:0}
+#collectionProfile .monster-profile-quick-actions{display:flex;flex-direction:column;gap:6px}
+#collectionProfile .monster-profile-quick-actions button,#collectionProfile .collection-detail-group>button{width:100%;margin:0 0 5px;white-space:normal;letter-spacing:0;overflow-wrap:anywhere}
+#collectionProfile .monster-profile-quick-actions p{margin:4px 0;font-size:13px;line-height:1.4}
+#collectionProfile .collection-tabbed-kit{margin:0 0 10px;max-width:none;padding:10px;border-color:#506e83;text-align:left}
+#collectionProfile .collection-tabbed-kit>summary{display:none}
+#collectionProfile .collection-tabbed-kit[data-kit-view="moves"] .kit-equipment,#collectionProfile .collection-tabbed-kit[data-kit-view="equipment"] .kit-moves{display:none!important}
+#collectionProfile .collection-tabbed-kit[data-kit-view="equipment"] .collection-kit-actions{grid-template-columns:1fr}
+#collectionProfile .collection-tabbed-kit>label{margin:0 0 7px}
+#collectionProfile .collection-tabbed-kit>small{margin:0 0 10px}
+#collectionProfile .collection-tabbed-kit details{margin:8px 0}
+#collectionProfile .collection-tabbed-kit .collection-kit-actions button{min-height:44px;white-space:normal}
+#collectionProfile [role="tabpanel"] button{min-height:44px}
+#collectionProfile :is(input,select,button,summary){scroll-margin-top:62px;scroll-margin-bottom:100px}
+@media(min-width:700px){#collectionSection #collectionList{grid-template-columns:repeat(4,minmax(0,1fr))}#collectionProfile .collection-nickname-row{grid-template-columns:minmax(0,1fr) auto}}
+.scanborn-large-text .game #collectionList .monster-card>.collection-card-name{font-size:1rem}
+.scanborn-large-text .game #collectionList .monster-card-actions .collection-view-details-button::before{font-size:.95rem}
+.scanborn-large-text .game #collectionProfile .collection-detail-tab{font-size:.92rem}
+.scanborn-large-text .game #collectionSection .collection-view button{font-size:.95rem}
+.scanborn-high-contrast .game #collectionList .monster-card,.scanborn-high-contrast .game #collectionProfile :is(.collection-detail-group,.collection-detail-hero,.collection-detail-foldout,.collection-detail-tabs,.collection-detail-pane>.prestige-stars){background:#081321;border-color:#bbcede;color:white}
+@media(max-width:360px){.scanborn-large-text .game #collectionSection #collectionList{grid-template-columns:minmax(0,1fr)}.scanborn-large-text .game #collectionProfile .collection-detail-tab{font-size:.82rem}}
+
+.game #collectionProfile .collection-profile-pin{font-size:0;width:44px;min-width:44px}.game #collectionProfile .collection-profile-pin::before{content:"☆";font-size:24px;line-height:1}.game #collectionProfile .collection-profile-pin[aria-pressed="true"]::before{content:"★";color:#ffd166}
+
+@media(max-width:360px){.game #collectionProfile .collection-detail-tab{font-size:10.5px}.scanborn-large-text .game #collectionProfile .collection-detail-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.scanborn-large-text .game #collectionProfile .collection-detail-tab{font-size:.95rem}}
+
+/* Eight visible cards have predictable geometry, so saved scroll positions stay accurate. */
+.game:has(#collectionSection[style*="block"] #collectionProfile:not([hidden]))>.game-header{display:none}
+#collectionProfile .collection-detail-tab{position:relative}
+#collectionProfile .collection-detail-tab[data-quest-count]::after{content:attr(data-quest-count);position:absolute;top:-5px;right:-2px;border:1px solid #ffc1b9;border-radius:999px;background:#ba273a;color:#fff;min-width:18px;height:18px;font-size:10px;display:grid;place-items:center;padding:0 2px;line-height:1}
+
+#collectionProfile .monster-six-stats>p:nth-child(-n+6){display:grid;gap:2px;align-content:start;padding:8px 9px}
+#collectionProfile .collection-stat-label{font-size:11px;font-weight:700;letter-spacing:.04em;color:#b7d1e2}
+#collectionProfile .collection-stat-value{font-size:20px;line-height:1.1;color:#f3faff}
+#collectionProfile .collection-stat-potential{font-size:11px;color:#b5d3dc}

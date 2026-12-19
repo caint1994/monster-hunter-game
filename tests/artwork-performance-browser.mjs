@@ -74,17 +74,17 @@ test("mobile collection, bestiary and squad use reusable Retina thumbnails; only
     const panels=page.locator("#collectionList .collection-card-extras");
     assert.equal(await panels.count(),3);
     assert.equal(await page.locator("#collectionList .collection-card-extras .prestige-stat-grid").count(),0);
-    await panels.first().locator("summary").click();
+    await panels.first().locator(":scope > summary").click();
     await panels.first().locator(".prestige-stat-grid").waitFor({state:"visible"});
     assert.equal(await page.locator("#collectionList .collection-card-extras .prestige-stat-grid").count(),1);
-    await panels.first().locator("summary").click();
+    await panels.first().locator(":scope > summary").click();
     const art=page.locator('#collectionList img[alt="Emberfang"]').first();
     await art.scrollIntoViewIfNeeded();
     await page.waitForFunction(()=>[...document.querySelectorAll('#collectionList img[alt="Emberfang"]')].some(i=>i.complete&&i.naturalWidth===420));
     assert.match(await art.getAttribute("src"),/roster-thumbs\/Emberfang\.webp/);
     assert.equal(await art.getAttribute("loading"),"lazy");
     await page.evaluate(()=>{window.initialArtwork=[...document.querySelectorAll('#collectionList img[alt="Emberfang"]')];});
-    await page.getByText("Sort & filter",{exact:true}).click();
+    await page.locator("#collectionFilterFoldout > summary").click();
     await page.locator("#collectionSort").selectOption("level");
     assert.equal(await page.evaluate(()=>[...document.querySelectorAll('#collectionList img[alt="Emberfang"]')].every(i=>window.initialArtwork.includes(i))),true);
     assert.equal(await page.locator('#collectionList img[alt="Emberfang"]').count(),2,"Duplicate creatures have independent reusable nodes");
@@ -148,7 +148,10 @@ test("large mobile BornDex builds prestige requirements only when opened",{timeo
     assert.equal(result.cards,count);
     assert.ok(result.height>0);
     assert.equal(result.requirementRows,0,"No collapsed prestige requirements are constructed");
-    const legend=page.locator("#collectionList .prestige-legend").first();
+    assert.equal(await page.locator("#collectionList .monster-card:visible").count(),8,"Only eight cards are visible on a mobile page");
+    const first=page.locator("#collectionList .monster-card:visible").first();
+    await first.locator(".collection-card-extras > summary").click();
+    const legend=first.locator(".prestige-legend");
     await legend.locator("summary").click();
     await legend.locator("small").first().waitFor({state:"visible"});
     assert.equal(await legend.locator("small").count(),6);
@@ -278,3 +281,4 @@ test("sorting a large BornDex preserves cards, artwork and opened details withou
     assert.deepEqual(errors,[]);
   }finally{await context.close();}
 });
+

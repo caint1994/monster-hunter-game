@@ -3567,7 +3567,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       ["Species specialties",list(a.specialties),list(b.specialties)]
     ];
   }
-  function battleKitPanel(m){
+  function battleKitPanel(m,tabbed=false){
     const box=document.createElement("details");
     box.className="battle-kit";
     const add=(tag,text,parent=box)=>{
@@ -3579,7 +3579,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     refresh();
     const editable=expansionWritable&&collection.includes(m)&&!monsterBusy(m);
-    add("p",editable?"Choose four moves for offline battles. Online Arena has its own move rules. Selecting a move already in another slot swaps them. Changes are free.":"Finish the battle or expedition and check save access to edit.");
+    const intro=add("p",editable?"Choose four moves for offline battles. Online Arena has its own move rules. Selecting a move already in another slot swaps them. Changes are free.":"Finish the battle or expedition and check save access to edit.");
     const gear=add("select","");
     gear.setAttribute("aria-label","Held item");
     gear.disabled=!editable;
@@ -3763,6 +3763,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       feedback.textContent="Saved for "+m.name+".";
     };
     draw();
+    if(tabbed)globalThis.window?.ScanbornCollectionUI?.kit(box,{gear,gearNote,tacticalNote,intro,actions,reset,save,feedback,comparisonBox});
     return box;
   }
   function expansionReward(code){
@@ -5096,6 +5097,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const result=claimMonsterQuestRewards([key]);
         if(!result.ok){notice.textContent=result.message;return;}
         button.disabled=true;button.textContent="CLAIMED";notice.textContent="";
+        globalThis.window?.ScanbornCollectionUI?.questBadge(monster.barcode,monsterQuestRewardNotificationCount(monster));
         renderCollection();
         rewardCelebration("QUEST COMPLETE!","+"+result.reward+" Honour Coins",1,"🪙",label);
       });
@@ -5405,12 +5407,14 @@ document.addEventListener("DOMContentLoaded", async () => {
   function showMonsterDetails(monster, focusClaimableQuest = false) {
     updateMonsterForm(monster);
     const profile = document.getElementById("collectionProfile");
-    if(profile.hidden)rememberCollectionScroll();
+    const freshProfile=profile.hidden;
+    if(freshProfile)rememberCollectionScroll();
     profile.hidden = false;
     profile.className="inventory-card rarity-"+monster.rarity.toLowerCase()+" type-"+getBattleType(monster);
     profile.replaceChildren();
-    profile.append(geneticDisplay(monster));
-    if(isMasterTrained(monster)){profile.classList.add("master-trained");const emblem=document.createElement("p");emblem.className="master-trained-emblem";emblem.textContent="🏅 MASTER TRAINED • 30/30";profile.append(emblem);}
+    const gene=geneticDisplay(monster);profile.append(gene);
+    let emblem=null;
+    if(isMasterTrained(monster)){profile.classList.add("master-trained");emblem=document.createElement("p");emblem.className="master-trained-emblem";emblem.textContent="🏅 MASTER TRAINED • 30/30";profile.append(emblem);}
 
     const eyebrow = document.createElement("p");
     eyebrow.className = "eyebrow";
@@ -5451,8 +5455,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       button.type="button";
       button.textContent=label;
       button.addEventListener("click",()=>window.showSection(section));
-      quickActions.append(button);
+      quickActions.append(button);return button;
     };
+    let battleLink=null;
     if(!monster.reserved){
       const availableXP=itemIDs.filter(id=>itemCatalog[id].xp>0&&(inventory[id]>0||extractedTierCount(id)>0));
       if(legacyCapsules().length)availableXP.push("legacy_capsule");
@@ -5504,7 +5509,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         button.addEventListener("click",()=>openMonsterXPFromProfile(monster,id));
         quickActions.append(button);
       }
-      quickAction("⚔️ Battle","battleSection");
+      battleLink=quickAction("⚔️ Battle","battleSection");
     }
     const pinProfile=document.createElement("button");
     pinProfile.type="button";
@@ -5537,13 +5542,16 @@ document.addEventListener("DOMContentLoaded", async () => {
       profile.hidden = true;
       profile.replaceChildren();
       restoreCollectionScroll();
+      globalThis.window?.ScanbornCollectionUI?.restoreCardFocus(monster.barcode);
     });
 
+    const prestige=prestigeDisplay(monster),kit=battleKitPanel(monster,true),traits=individualityPanel(monster);
+    const mastery=masteryDisplay(monster,true),quests=monsterQuestPanel(monster);
     profile.append(
-      eyebrow, title, prestigeDisplay(monster), art, identity, details, stats, battleKitPanel(monster), quickActions, individualityPanel(monster), statPanel,
-      barcode, progress, xp, ability, masteryDisplay(monster,true), monsterQuestPanel(monster), closeButton
+      eyebrow, title, prestige, art, identity, details, stats, kit, quickActions, traits, statPanel,
+      barcode, progress, xp, ability, mastery, quests, closeButton
     );
-    const entry=journalEntry(getFamily(monster),speciesIndex(monster));if(entry){const journal=document.createElement("p");journal.textContent="Habitat: "+entry.habitat+" • "+entry.story;profile.insertBefore(journal,closeButton);}
+    let journal=null;const entry=journalEntry(getFamily(monster),speciesIndex(monster));if(entry){journal=document.createElement("p");journal.textContent="Habitat: "+entry.habitat+" • "+entry.story;profile.insertBefore(journal,closeButton);}
     const bond=document.createElement("p");bond.textContent="Bond: "+bondRank(monster)+" • "+bondPoints(monster)+" points";profile.insertBefore(bond,closeButton);
     const nickname=document.createElement("input");nickname.type="text";nickname.maxLength=20;nickname.placeholder="Optional nickname";nickname.value=monster.nickname||"";nickname.setAttribute("aria-label","Scanborn nickname");
     const saveName=document.createElement("button");saveName.textContent="SAVE NICKNAME";
@@ -5551,7 +5559,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     profile.insertBefore(nickname,closeButton);profile.insertBefore(saveName,closeButton);
     const comparison = duplicateMonsterComparison(monster);
     if (comparison) profile.insertBefore(comparison, statPanel);
-    profile.insertBefore(monsterReserveControls(monster), statPanel);
+    const reserveControls=monsterReserveControls(monster);profile.insertBefore(reserveControls, statPanel);
+    globalThis.window?.ScanbornCollectionUI?.profile(profile,{monster,freshProfile,focusClaimableQuest,questReady:monsterQuestRewardNotificationCount(monster),eyebrow,title,art,identity,details,stats,progress,xp,prestige,gene,emblem,kit,traits,statPanel,trainingLink,quickActions,battleLink,pinProfile,gearLink,ability,mastery,quests,journal,bond,barcode,nickname,saveName,comparison,reserveControls,closeButton});
     const claimTarget=focusClaimableQuest && typeof profile.querySelector==="function"
       ?profile.querySelector(".monster-quest-claim:not(:disabled)"):null;
     if(claimTarget && typeof claimTarget.scrollIntoView==="function"){
@@ -8034,7 +8043,8 @@ function selectBattleMode(mode) {
     const stars=m=>prestigeAchievements(m).filter(a=>a[1]).length;
     const rarity=m=>["Common","Uncommon","Rare","Epic","Legendary","Mythical"].indexOf(m.rarity);
     const power=m=>Object.values(monsterStats(m)).reduce((a,b)=>a+b,0);
-    const score={prestige:stars,level:m=>m.level,rarity,power};
+    if(mode==="name")return [...monsters].sort((a,b)=>(a.nickname||a.name).localeCompare(b.nickname||b.name));
+    const score={prestige:stars,level:m=>m.level,rarity,power,speed:m=>monsterStats(m).speed};
     return score[mode]?[...monsters].map(m=>({m,score:score[mode](m)})).sort((a,b)=>b.score-a.score).map(x=>x.m):[...monsters];
   }
   function inspectCollectibleCard(monster){
@@ -8100,8 +8110,8 @@ function selectBattleMode(mode) {
   const pinnedMonsterKey="scanbornPinnedMonsters";
   let pinnedOnly=false;
   const collectionViewKey="scanbornCollectionViewV1";
-  const collectionFilterDefaults={collectionSort:"prestige",collectionRoleFilter:"all",collectionTypeFilter:"all",collectionRarityFilter:"all"};
-  let collectionScroll={active:0,reserve:0};
+  const collectionFilterDefaults={collectionSort:"prestige",collectionRoleFilter:"all",collectionTypeFilter:"all",collectionRarityFilter:"all",collectionLevelFilter:"all"};
+  let collectionScroll={active:0,reserve:0},collectionPages={active:0,reserve:0};
   function collectionTabKey(){return showingReserve?"reserve":"active";}
   function validCollectionScroll(value){return Number.isFinite(value)&&value>=0?Math.min(1000000,Math.round(value)):0;}
   function restoreCollectionPreferences(){
@@ -8119,12 +8129,13 @@ function selectBattleMode(mode) {
       pinnedOnly=saved.pinnedOnly===true;
       showingReserve=saved.reserve===true;
       collectionScroll={active:validCollectionScroll(saved.scroll?.active),reserve:validCollectionScroll(saved.scroll?.reserve)};
+      collectionPages={active:validCollectionScroll(saved.pages?.active),reserve:validCollectionScroll(saved.pages?.reserve)};
     }catch(error){/* Preference corruption must never block gameplay. */}
   }
   function persistCollectionPreferences(){
     try{
       const filters=Object.fromEntries(Object.entries(collectionFilterDefaults).map(([id,fallback])=>[id,document.getElementById(id)?.value||fallback]));
-      const next=JSON.stringify({filters,search:(document.getElementById("collectionSearch")?.value||"").slice(0,80),foldoutOpen:document.getElementById("collectionFilterFoldout")?.open===true,pinnedOnly,reserve:showingReserve,scroll:collectionScroll});
+      const next=JSON.stringify({filters,search:(document.getElementById("collectionSearch")?.value||"").slice(0,80),foldoutOpen:document.getElementById("collectionFilterFoldout")?.open===true,pinnedOnly,reserve:showingReserve,scroll:collectionScroll,pages:collectionPages});
       if(gameStorage.getItem(collectionViewKey)!==next)gameStorage.setItem(collectionViewKey,next);
     }catch(error){/* Nonessential UI preferences must never block saves. */}
   }
@@ -8138,7 +8149,7 @@ function selectBattleMode(mode) {
     if(currentSection==="collectionSection")window.scrollTo?.(0,collectionScroll[collectionTabKey()]);
   }
   function collectionFiltersChanged(){
-    collectionScroll={active:0,reserve:0};
+    collectionScroll={active:0,reserve:0};collectionPages={active:0,reserve:0};
     persistCollectionPreferences();
     renderCollection(false,true);
   }
@@ -8175,7 +8186,8 @@ function selectBattleMode(mode) {
   };
   // Pure filtering rule shared by desktop, iPhone and automated tests.
   function filterVisibleCollection(visible, filters={}){
-    const {pinnedOnly=false,pinned=new Set(),role="all",type="all",rarity="all",stage="all",search=""}=filters;
+    const {pinnedOnly=false,pinned=new Set(),role="all",type="all",rarity="all",stage="all",level="all",search=""}=filters;
+    const range=level==="all"?null:level.split("-").map(Number);
     const query=String(search).trim().toLocaleLowerCase();
     return visible.filter(monster=>
       (!pinnedOnly||pinned.has(monster.barcode)) &&
@@ -8183,6 +8195,7 @@ function selectBattleMode(mode) {
       (type==="all"||battleElements(monster).includes(type)) &&
       (rarity==="all"||monster.rarity===rarity) &&
       (stage==="all"||getStageName(monster.level)===stage) &&
+      (!range||monster.level>=range[0]&&monster.level<=range[1]) &&
       (!query||[monster.name,monster.nickname,monster.barcode].some(value=>String(value||"").toLocaleLowerCase().includes(query)))
     );
   }
@@ -8234,7 +8247,7 @@ function selectBattleMode(mode) {
     const claimAll=document.getElementById("collectionQuestRewardsButton");
     if(claimAll){
       claimAll.hidden=ready===0;
-      claimAll.textContent=ready+" monster quest reward"+(ready===1?"":"s")+" ready · View first";
+      claimAll.textContent=ready+" quest reward"+(ready===1?"":"s")+" ready";
       claimAll.onclick=()=>{
         const next=collection.find(monster=>monsterQuestRewardNotificationCount(monster)>0);
         if(next)showMonsterDetails(next,true);
@@ -8245,6 +8258,7 @@ function selectBattleMode(mode) {
     const typeFilter=document.getElementById("collectionTypeFilter")?.value||"all";
     const rarityFilter=document.getElementById("collectionRarityFilter")?.value||"all";
     const stageFilter="all";
+    const levelFilter=document.getElementById("collectionLevelFilter")?.value||"all";
     const sortMode=document.getElementById("collectionSort")?.value||"prestige";
     const visible = showingReserve ? reserved : activeMonsters();
     if (!visible.length) {
@@ -8261,11 +8275,11 @@ function selectBattleMode(mode) {
     const searchTerm=(document.getElementById("collectionSearch")?.value||"").trim().toLocaleLowerCase();
     const filtered = filterVisibleCollection(visible, {
       pinnedOnly, pinned, role:roleFilter?.value||"all", type:typeFilter,
-      rarity:rarityFilter, stage:stageFilter, search:searchTerm
+      rarity:rarityFilter, stage:stageFilter, level:levelFilter, search:searchTerm
     });
     const collectionResults=document.getElementById("collectionFilterStatus");
     if(collectionResults){
-      const description=filtered.length+" of "+visible.length+" "+(showingReserve?"Sanctuary":"active")+" Scanborn shown";
+      const description=filtered.length+" of "+visible.length+" "+(showingReserve?"Sanctuary":"active")+" Scanborn match";
       if(collectionResults.textContent!==description)collectionResults.textContent=description;
     }
     if (visible.length && !filtered.length) {
@@ -8294,6 +8308,7 @@ function selectBattleMode(mode) {
       card.className = "monster-card";
       card.classList.add("rarity-" + monster.rarity.toLowerCase(),"type-"+getBattleType(monster));
       card.dataset.mastery=masteryRank(monster).name;
+      card.dataset.collectionCode=monster.barcode;
       card.classList.add("prestige-card");
       const achievements=prestigeAchievements(monster);
       if(achievements.every(a=>a[1]))card.classList.add("prestige-perfect");
@@ -8303,8 +8318,9 @@ function selectBattleMode(mode) {
 
       const name = document.createElement("strong");
       name.textContent = monster.nickname ? monster.nickname + " (" + monster.name + ")" : monster.name;
+      if(globalThis.window?.ScanbornCollectionUI)name.textContent=monster.nickname||monster.name;
       card.setAttribute("role", "group");
-      card.setAttribute("aria-label", name.textContent);
+      card.setAttribute("aria-label", monster.nickname?monster.nickname+" ("+monster.name+")":monster.name);
 
       const rarity = document.createElement("p");
       rarity.textContent = monster.rarity;
@@ -8327,7 +8343,8 @@ function selectBattleMode(mode) {
       const viewButton = document.createElement("button");
       viewButton.type = "button";
       viewButton.textContent = "View details";
-      viewButton.onclick = () => showMonsterDetails(monster,typeof monsterQuestRewardNotificationCount==="function"&&monsterQuestRewardNotificationCount(monster)>0);
+      viewButton.onclick = () => showMonsterDetails(monster);
+      viewButton.className="collection-view-details-button";viewButton.setAttribute("aria-label","View details");
       if(readyQuests && typeof markClaimableReward==="function")markClaimableReward(viewButton,true,readyQuests);
       const reserveButton = document.createElement("button");
       reserveButton.type = "button";
@@ -8344,6 +8361,16 @@ function selectBattleMode(mode) {
       pinButton.onclick=()=>togglePinnedMonster(monster);
       actions.append(viewButton,pinButton,reserveButton);
       card.append(name, art, actions, prestigeDisplay(monster,achievements,true), identity, rarity, level, progress, xpText);
+      if(globalThis.window?.ScanbornCollectionUI){
+        name.classList.add("collection-card-name");
+        if(monster.nickname&&monster.nickname!==monster.name){const species=document.createElement("small");species.className="collection-species-name";species.textContent=monster.name;card.append(species);}
+        progress.classList.add("collection-card-xp-bar");xpText.className="collection-card-xp";
+        reserveButton.classList.add("collection-reserve-button");
+        level.textContent="Level "+monster.level;
+        const meta=document.createElement("div");meta.className="collection-card-meta";meta.append(level,rarity);card.append(meta);
+        progress.setAttribute("role","progressbar");progress.setAttribute("aria-label",xpText.textContent);progress.setAttribute("aria-valuemin","0");progress.setAttribute("aria-valuemax",String(getXPRequired(monster)));progress.setAttribute("aria-valuenow",String(monster.level>=100?getXPRequired(monster):Math.min(monster.xp,getXPRequired(monster))));
+        if(onExpedition(monster)){const away=document.createElement("small");away.className="collection-away";away.textContent="On expedition";card.append(away);}
+      }
 
       const extras = document.createElement("details");
       extras.className = "collection-card-extras";
@@ -8351,6 +8378,7 @@ function selectBattleMode(mode) {
       summary.textContent = "Traits & progression";
       if(readyQuests && typeof markClaimableReward==="function")markClaimableReward(summary,true,readyQuests);
       extras.append(summary);
+      if(globalThis.window?.ScanbornCollectionUI){summary.textContent="Manage & traits";extras.append(reserveButton);const legend=card.querySelector(":scope > .prestige-stars > .prestige-legend");if(legend){const wrap=document.createElement("div");wrap.className="prestige-stars";wrap.append(legend);extras.append(wrap);}}
       // The collapsed panel is not visible. Calculate its stats and controls
       // only when opened, once per card render (native mouse/keyboard toggle).
       let populated=false;
@@ -8385,6 +8413,11 @@ function selectBattleMode(mode) {
     });
 
     collectionList.replaceChildren(...nextChildren);
+    globalThis.window?.ScanbornCollectionUI?.roster(collectionList,collectionPages[collectionTabKey()],(page,changed)=>{
+      collectionPages[collectionTabKey()]=page;
+      if(changed)collectionScroll[collectionTabKey()]=validCollectionScroll(window.scrollY);
+      persistCollectionPreferences();
+    });
     collectionViewDirty=false;
     saveCollection();
     if(typeof applyRewardNotificationBadges==="function")applyRewardNotificationBadges(rewardNotificationCounts({quests:ready}));
@@ -11959,11 +11992,11 @@ if(roleMoveButton) roleMoveButton.addEventListener("click",()=>{
 });
 const collectionRoleFilter=document.getElementById("collectionRoleFilter");
 if(collectionRoleFilter)collectionRoleFilter.addEventListener("change",collectionFiltersChanged);
-for(const id of ["collectionTypeFilter","collectionRarityFilter"]){
+for(const id of ["collectionTypeFilter","collectionRarityFilter","collectionLevelFilter"]){
   document.getElementById(id)?.addEventListener("change",collectionFiltersChanged);
 }
 document.getElementById("collectionClearFilters")?.addEventListener("click",()=>{
-  for(const id of ["collectionRoleFilter","collectionTypeFilter","collectionRarityFilter"]){
+  for(const id of ["collectionRoleFilter","collectionTypeFilter","collectionRarityFilter","collectionLevelFilter"]){
     const select=document.getElementById(id);
     if(select)select.value="all";
   }

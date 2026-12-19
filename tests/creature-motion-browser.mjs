@@ -20,7 +20,7 @@ const fixtureHtml = `<!doctype html><html><head><meta charset="utf-8">
 </body></html>`;
 
 before(async () => {
-  const allowed = new Set(["index.html", "script.js", "style.css", "battle-squad.css", "battle-squad.js", "battle-hub.css", "battle-hub.js", "creature-motion.js", "creature-motion.css", "creature-motion-profiles.js",
+  const allowed = new Set(["index.html", "script.js", "style.css", "battle-squad.css", "battle-squad.js", "collection-ui.css", "collection-ui.js", "battle-hub.css", "battle-hub.js", "creature-motion.js", "creature-motion.css", "creature-motion-profiles.js",
     "club-invite.mjs", "community-hunt.mjs", "hunter-clubs.mjs", "club-boss-hunt.mjs", "invite-barcode.mjs"]);
   server = createServer(async (request, response) => {
     const pathname = new URL(request.url, "http://localhost").pathname;
@@ -810,7 +810,7 @@ test("iPhone-width collection and battle shortcuts stay usable without changing 
     await page.evaluate(()=>window.showSection("collectionSection"));
     const original=await page.evaluate(()=>localStorage.getItem("monsterCollection"));
     await page.locator("#collectionTypeFilter").evaluate(node=>node.closest("details").open=true);
-    const controls=["collectionSearch","collectionPinnedFilter","collectionTypeFilter","collectionRarityFilter","collectionStageFilter","collectionClearFilters"];
+    const controls=["collectionSearch","collectionPinnedFilter","collectionTypeFilter","collectionRarityFilter","collectionLevelFilter","collectionClearFilters"];
     for(const id of controls){
       const node=page.locator("#"+id);
       await node.scrollIntoViewIfNeeded();
@@ -857,6 +857,7 @@ test("EXP assistant fits small iPhones and cancellation preserves inventory and 
     await page.waitForFunction(()=>typeof window.showSection==="function");
     await page.evaluate(()=>window.showSection("collectionSection"));
     await page.locator("#collectionList .monster-card button").filter({hasText:"View details"}).first().click();
+    await page.getByRole("tab",{name:"Training",exact:true}).click();
     const assistant=page.locator("#collectionProfile button").filter({hasText:"Plan next level"});
     await assistant.click();
     const picker=page.locator("#trainingTarget.smart-essence-chooser");
@@ -903,6 +904,7 @@ test("EXP training transaction survives storage failures and duplicate confirmat
     await page.waitForFunction(()=>typeof window.showSection==="function");
     await page.evaluate(()=>window.showSection("collectionSection"));
     await page.locator("#collectionList .monster-card button").filter({hasText:"View details"}).first().click();
+    await page.getByRole("tab",{name:"Training",exact:true}).click();
     await page.locator("#collectionProfile button").filter({hasText:"Plan next level"}).click();
     const chooser=page.locator("#trainingTarget.smart-essence-chooser");
     await chooser.waitFor({state:"visible"});

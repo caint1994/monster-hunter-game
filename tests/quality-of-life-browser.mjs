@@ -87,7 +87,10 @@ test("collection restores sort, filters, search and scroll after leaving and rel
   await page.locator("#collectionRarityFilter").selectOption("Common");
   await page.locator("#collectionSearch").fill("Fixture");
   assert.equal(await page.locator("#collectionList .monster-card").count(),18);
-  await page.evaluate(()=>window.scrollTo(0,1400));const scroll=await page.evaluate(()=>window.scrollY);assert.ok(scroll>800);
+  assert.equal(await page.locator("#collectionList .monster-card:visible").count(),8);
+  await page.locator("#collectionNextPage").click();
+  assert.equal(await page.locator("#collectionPageLabel").textContent(),"Page 2 of 3");
+  await page.evaluate(()=>window.scrollTo(0,1400));const scroll=await page.evaluate(()=>window.scrollY);assert.ok(scroll>200);
   await page.evaluate(()=>window.showSection("homeSection"));await openCollection(page);
   assert.ok(Math.abs(await page.evaluate(()=>window.scrollY)-scroll)<40);
   await page.reload({waitUntil:"domcontentloaded"});await page.locator("#homeHunterIdentity").waitFor({state:"visible"});await openCollection(page);
@@ -95,7 +98,9 @@ test("collection restores sort, filters, search and scroll after leaving and rel
   assert.equal(await page.locator("#collectionRarityFilter").inputValue(),"Common");
   assert.equal(await page.locator("#collectionSearch").inputValue(),"Fixture");
   assert.equal(await page.locator("#collectionFilterFoldout").evaluate(el=>el.open),true);
-  assert.ok(Math.abs(await page.evaluate(()=>window.scrollY)-scroll)<40);
+  assert.equal(await page.locator("#collectionPageLabel").textContent(),"Page 2 of 3");
+  const restored=await page.evaluate(()=>({scroll:window.scrollY,prefs:localStorage.getItem("scanbornCollectionViewV1")}));
+  assert.ok(Math.abs(restored.scroll-scroll)<40,JSON.stringify({scroll,restored}));
   await page.locator("#collectionClearFilters").click();
   assert.equal(await page.locator("#collectionSearch").inputValue(),"");
   assert.equal(await page.locator("#collectionRarityFilter").inputValue(),"all");
@@ -107,6 +112,7 @@ test("pinned monsters are protected from extraction; unpin requires confirmation
  try{
   await openCollection(page);const card=page.locator("#collectionList .monster-card").first();
   await card.locator(".monster-pin-button").click();
+  await card.locator(".collection-card-extras > summary").click();
   await card.getByRole("button",{name:"Move to Sanctuary"}).click();
   await page.locator("#reserveMonstersButton").click();
   await page.locator("#collectionList .monster-card").first().getByRole("button",{name:"View details"}).click();
@@ -146,6 +152,7 @@ test("EXP quantity shortcuts preview exact progress, keep unused items at maximu
  try{
   await openCollection(page);
   await page.locator("#collectionList .monster-card").filter({hasText:"Fixture-0"}).getByRole("button",{name:"View details"}).click();
+  await page.getByRole("tab",{name:"Training",exact:true}).click();
   await page.locator("#collectionProfile").getByRole("button",{name:/CHARGED ESSENCE \(/}).click();
   const picker=page.locator("#trainingTarget");
   await picker.waitFor({state:"visible"});
@@ -169,6 +176,7 @@ test("bulk EXP rollback restores inventory if the monster save fails",async()=>{
  try{
   await openCollection(page);
   await page.locator("#collectionList .monster-card").filter({hasText:"Fixture-0"}).getByRole("button",{name:"View details"}).click();
+  await page.getByRole("tab",{name:"Training",exact:true}).click();
   await page.locator("#collectionProfile").getByRole("button",{name:/CHARGED ESSENCE \(/}).click();
   const picker=page.locator("#trainingTarget");await picker.waitFor({state:"visible"});
   await picker.getByRole("button",{name:"Max useful"}).click();
@@ -695,9 +703,9 @@ test("high contrast persists and empty collection/inventory states provide usabl
   assert.ok(await page.locator("html").evaluate(el=>el.classList.contains("scanborn-high-contrast")));
   await openCollection(page);
   await page.locator("#collectionSearch").fill("no-such-monster");
-  assert.equal(await page.locator("#collectionFilterStatus").textContent(),"0 of 3 active Scanborn shown");
+  assert.equal(await page.locator("#collectionFilterStatus").textContent(),"0 of 3 active Scanborn match");
   await page.getByRole("button",{name:"Clear collection filters"}).click();
-  assert.equal(await page.locator("#collectionFilterStatus").textContent(),"3 of 3 active Scanborn shown");
+  assert.equal(await page.locator("#collectionFilterStatus").textContent(),"3 of 3 active Scanborn match");
   assert.equal(await page.evaluate(()=>document.activeElement.id),"collectionSearch");
   await page.locator("#reserveMonstersButton").click();
   await page.getByRole("button",{name:"View active Scanborn"}).click();
@@ -1836,6 +1844,103 @@ test("Squad-first preparation pages a large collection, supports search/filter/s
    await page.locator("#squadBriefingMore summary").click();
    assert.match(await page.locator("#nextBattleRewards").innerText(),/Honour Coins/);
    assert.deepEqual(await saved(page),before,"squad navigation and picks never modify collection or inventory");
+   assert.deepEqual(errors,[]);
+  }finally{await context.close();}
+ }
+});
+
+test("Mobile BornDex pages large collections and opens dedicated tabbed profiles without changing saves",async()=>{
+ for(const width of [320,390,430]){
+  const {context,page,errors}=await fixture({count:25,width,height:width===320?568:844});
+  try{
+   const gearCode="4006381333931";
+   await page.evaluate(code=>{
+    const state=JSON.parse(localStorage.getItem("monsterDiscoveryExpansion"));
+    state.claims[code]={kind:"equipment",gear:"lens",tier:0};
+    localStorage.setItem("monsterDiscoveryExpansion",JSON.stringify(state));
+   },gearCode);
+   await page.reload({waitUntil:"domcontentloaded"});
+   await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
+   await openCollection(page);
+   const initial=await saved(page);
+   const expansion=await page.evaluate(()=>localStorage.getItem("monsterDiscoveryExpansion"));
+   const cards=page.locator("#collectionList .monster-card:visible");
+   assert.equal(await cards.count(),8);
+   assert.equal(await page.locator("#collectionPageLabel").textContent(),"Page 1 of 4");
+   await page.locator("#collectionSort").selectOption("level");
+   assert.match(await cards.first().textContent(),/Fixture-24/);
+   await page.locator("#collectionNextPage").click();
+   assert.equal(await page.locator("#collectionPageLabel").textContent(),"Page 2 of 4");
+   const card=cards.first(),code=await card.getAttribute("data-collection-code");
+   const name=await card.locator(".collection-card-name").textContent();
+
+   if(process.env.SCANBORN_COLLECTION_SCREENSHOTS){
+    await page.evaluate(()=>window.scrollTo(0,0));
+    await page.screenshot({path:process.env.SCANBORN_COLLECTION_SCREENSHOTS+"/collection-"+width+".png",fullPage:true});
+   }
+   await card.getByRole("button",{name:"View details",exact:true}).scrollIntoViewIfNeeded();
+   const priorScroll=await page.evaluate(()=>window.scrollY);
+   await card.getByRole("button",{name:"View details",exact:true}).click();
+   const profile=page.locator("#collectionProfile");
+   assert.equal(await page.locator("#collectionList").isVisible(),false);
+   assert.equal(await profile.locator("#collectionMonsterName").textContent(),name);
+   assert.equal(await profile.locator(".collection-detail-hero img").count()>0,true);
+   assert.equal(await profile.locator(".monster-six-stats").isVisible(),true);
+   assert.equal(await page.getByRole("tab",{name:"Stats",exact:true}).getAttribute("aria-selected"),"true");
+   assert.equal(await page.getByRole("tabpanel").count(),1);
+   for(const tab of await profile.getByRole("tab").all()){
+    const b=await tab.boundingBox();assert.ok(b.height>=44&&b.x>=-1&&b.x+b.width<=width+1);
+   }
+   if(process.env.SCANBORN_COLLECTION_SCREENSHOTS){
+    await page.evaluate(()=>window.scrollTo(0,0));
+    await page.screenshot({path:process.env.SCANBORN_COLLECTION_SCREENSHOTS+"/detail-"+width+".png",fullPage:true});
+   }
+   await page.getByRole("tab",{name:"Equipment",exact:true}).click();
+   const gear=profile.getByLabel("Held item",{exact:true});
+   assert.equal(await gear.isVisible(),true);
+   await gear.selectOption(gearCode);
+   await page.getByRole("tab",{name:"Moves",exact:true}).click();
+   const moves=profile.locator(".collection-tabbed-kit > label.kit-moves select");
+   assert.equal(await moves.count(),4);
+   const former=await moves.first().inputValue();
+   const other=await moves.nth(1).inputValue();
+   await moves.first().selectOption(other);
+   assert.equal(await moves.nth(1).inputValue(),former,"swapping existing unlocked moves preserves the four-slot draft");
+   await page.getByRole("tab",{name:"Training",exact:true}).click();
+   assert.equal(await profile.getByRole("button",{name:"OPEN TRAINING CENTRE"}).isVisible(),true);
+   assert.equal(await profile.getByRole("button",{name:/Plan next level/}).isVisible(),true);
+   assert.equal(await profile.locator(".monster-six-stats").isVisible(),false);
+   await page.getByRole("tab",{name:"Moves",exact:true}).click();
+   assert.equal(await moves.first().inputValue(),other);
+   await page.getByRole("tab",{name:"Equipment",exact:true}).click();
+   assert.equal(await gear.inputValue(),gearCode,"equipment draft survives tab switches");
+   assert.equal(await page.evaluate(()=>localStorage.getItem("monsterDiscoveryExpansion")),expansion,"previewing and switching never equips or consumes anything");
+   assert.deepEqual(await saved(page),initial);
+   await profile.getByRole("button",{name:"Save changes",exact:true}).click();
+   const committed=await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterDiscoveryExpansion")));
+   assert.equal(committed.equipped[code],gearCode);
+   assert.equal(committed.moves[code][0],other);
+   assert.equal(committed.moves[code][1],former);
+   assert.deepEqual(await saved(page),initial);
+   await profile.getByRole("button",{name:"‹ Back to collection",exact:true}).click();
+   assert.equal(await page.locator("#collectionPageLabel").textContent(),"Page 2 of 4");
+   assert.equal(await page.evaluate(()=>document.activeElement?.closest(".monster-card")?.dataset.collectionCode),code);
+   assert.ok(Math.abs(await page.evaluate(()=>window.scrollY)-priorScroll)<80,"return preserves roster scroll");
+   await page.locator("#collectionSearch").fill(name);
+   assert.equal(await page.locator("#collectionPager").isVisible(),false);
+   assert.equal(await cards.count(),1);
+   await page.locator("#collectionSearch").fill("");
+   await page.locator("#collectionFilterFoldout summary").click();
+   await page.locator("#collectionLevelFilter").selectOption("26-50");
+   assert.equal(await cards.count(),0);
+   await page.locator("#collectionClearFilters").click();
+   assert.equal(await cards.count(),8);
+   await cards.first().locator(".monster-pin-button").click();
+   await page.locator("#collectionPinnedFilter").click();
+   assert.equal(await cards.count(),1);
+   assert.equal(await page.locator("#collectionPager").isVisible(),false);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   assert.deepEqual(await saved(page),initial);
    assert.deepEqual(errors,[]);
   }finally{await context.close();}
  }
