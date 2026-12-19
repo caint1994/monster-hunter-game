@@ -1,0 +1,23 @@
+name: Private save protection database checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test transaction against disposable PostgreSQL fixtures
+        run: |
+          cat tests/save-protection-before.sql supabase/save-protection.sql tests/save-protection-after.sql | docker exec -i -e PGPASSWORD=postgres ${{ job.services.postgres.id }} psql -U postgres -d postgres -v ON_ERROR_STOP=1 -1
