@@ -45,9 +45,9 @@ const post=async(action,arg)=>{
  const response=await fetch('/rpc/'+seat,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,arg})});
  return await response.json();
 };
-window.testOnline={last:null,calls:[],failNextMove:false,connection:{client:{
+window.testOnline={last:null,calls:[],failNextMove:false,delayNextRead:false,readPending:false,connection:{client:{
  auth:{getUser:async()=>({data:{user:{id:${JSON.stringify(users)}[seat],email_confirmed_at:'2026-12-19T00:00:00Z'}}})},
- rpc:async(name,args)=>{testOnline.calls.push(args);if(testOnline.failNextMove&&args.p_action==='move'){testOnline.failNextMove=false;return {error:{message:'Synthetic request failure',code:'XX000'}};}const result=await post(args.p_action,args.p_arg);if(result.data)testOnline.last=result.data;return result;}
+ rpc:async(name,args)=>{testOnline.calls.push(args);if(testOnline.delayNextRead&&args.p_action==='read'){testOnline.delayNextRead=false;testOnline.readPending=true;await new Promise(r=>setTimeout(r,1400));testOnline.readPending=false;}if(testOnline.failNextMove&&args.p_action==='move'){testOnline.failNextMove=false;return {error:{message:'Synthetic request failure',code:'XX000'}};}const result=await post(args.p_action,args.p_arg);if(result.data)testOnline.last=result.data;return result;}
 },transport:{read:async()=>({payload:await (await fetch('/save/'+seat)).json()})}}};
 `;
  const html=markup.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,'').replace('</body>',scripts.map(f=>'<script src="'+f+'"></script>').join('')+'<script type="module">'+fixture+'\n'+controller+'\nwindow.testOnline.ready=true;</script></body>');
@@ -116,11 +116,19 @@ window.testOnline={last:null,calls:[],failNextMove:false,connection:{client:{
    assert.equal(await a.locator('#battleItemsButton').isVisible(),mode==='competitive');
    assert.match(await a.locator('#playerBattleMonster').innerText(),/Cindergeist/);
    assert.match(await b.locator('#enemyBattleMonster').innerText(),/Cindergeist/);
-   await a.locator('#defendButton').click();
+   await a.bringToFront();await a.locator('#defendButton').click();
    await a.waitForFunction(()=>testOnline.last.match?.locked);
    assert.ok(await a.locator('#attackButton').isDisabled());
+   await b.bringToFront();
+   // Intentionally tap during a delayed status read, instead of relying on
+   // a lucky gap between polls. The client must retain that action exactly once.
+   await b.evaluate(()=>testOnline.delayNextRead=true);
+   await b.waitForFunction(()=>testOnline.readPending&&!document.getElementById('attackButton').disabled);
    await b.locator('#attackButton').click();
-   await Promise.all([waitTurn(a,2),waitTurn(b,2)]);console.log(mode,channel,'turn 2 synchronized');
+   await b.waitForFunction(id=>testOnline.calls.some(c=>c.p_action==='move'&&c.p_arg.turn===1&&c.p_arg.id===id),mB.id);
+   assert.equal(await b.evaluate(id=>testOnline.calls.filter(c=>c.p_action==='move'&&c.p_arg.turn===1&&c.p_arg.id===id).length,mB.id),1);
+   await waitTurn(b,2);
+   await a.bringToFront();await waitTurn(a,2);console.log(mode,channel,'turn 2 synchronized (tap during poll recovered)');
    await Promise.all([checkHealth(a),checkHealth(b)]);
    let aa=(await state(a)).match,bb=(await state(b)).match;
    assert.equal(aa.hp,bb.enemyHp);assert.equal(aa.enemyHp,bb.hp);
@@ -129,7 +137,7 @@ window.testOnline={last:null,calls:[],failNextMove:false,connection:{client:{
    // switch frame. Send both moves simultaneously to exercise SQL row locking.
    await a.locator('#squadSwitchButton').click();
    await Promise.all([a.locator('#squadSwitchPanel [data-pvp-action="Switch:1"]').click(),b.locator('#defendButton').click()]);
-   await Promise.all([waitTurn(a,3),waitTurn(b,3)]);
+   await b.bringToFront();await waitTurn(b,3);await a.bringToFront();await waitTurn(a,3);
    assert.match(await a.locator('#playerBattleMonster').innerText(),/Mourveil/);
    assert.match(await b.locator('#enemyBattleMonster').innerText(),/Mourveil/);
    if(mode==='competitive'&&channel==='friend'){
