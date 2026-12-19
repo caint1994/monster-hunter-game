@@ -3159,6 +3159,27 @@ document.addEventListener("DOMContentLoaded", async () => {
     try{gameStorage.setItem(expansionKey,JSON.stringify(next));expansion=next;return true;}catch(e){console.error(e);return false;}
   }
 
+  // Guardian essence uses the existing expansion claim format. Each completed
+  // source is durable and deterministic; existing claims are never replaced.
+  const guardianExpeditionFamilies=["mythwater","mythfire","mythearth","mythelectric","mythearth","mythfire","mythelectric"];
+  function guardianBossFamily(code){
+    return mythicalFamilies[rewardHash(String(code)+"|guardian-essence")%mythicalFamilies.length].id;
+  }
+  function guardianName(family){return mythicalFamilies.find(f=>f.id===family)?.forms[0].name||"Guardian";}
+  function guardianEssenceCount(claims,family){
+    return Object.values(claims).filter(r=>r?.kind==="essence"&&r.family===family).length;
+  }
+  function addGuardianEssence(claims,family,source,amount){
+    if(!mythicalFamilies.some(f=>f.id===family)||typeof source!=="string"||!source||![5,10].includes(amount))return {claims,added:0};
+    const prefix="GUARDIAN-ESSENCE-"+source+"-";
+    if(Object.keys(claims).some(key=>key.startsWith(prefix)))return {claims,added:0};
+    const added=Math.max(0,Math.min(amount,50-guardianEssenceCount(claims,family)));
+    if(!added)return {claims,added:0};
+    const next={...claims};
+    for(let i=1;i<=added;i++)next[prefix+i]={kind:"essence",family};
+    return {claims:next,added};
+  }
+
   // V73: research is stored in the existing expansion backup and test sandbox.
   const researchBranches=[
     ["Exploration","🧭",[["Discover 10 unique barcodes",10,"scans"],["Clear all four regions",4,"regions"],["upgrade habitats 4 times",4,"habitats"]]],
@@ -3943,9 +3964,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     const emptyMessage=message=>root.append(emptyGameState(message,"Open Rift Scanner",()=>window.showSection("scannerSection")));
     if(inventoryCategory==="essence"){
     const sanctuary=document.createElement("h2");sanctuary.textContent="MYTHICAL AWAKENING";root.append(sanctuary);
+    const guide=document.createElement("p");guide.textContent="Earn 50 matching guardian essence to awaken each Mythical. Expeditions award up to 5 essence for their named guardian; each hidden boss awards up to 10 once. Mythicals never drop directly from scans.";root.append(guide);
     mythicalFamilies.forEach(f=>{
       const card=document.createElement("div");card.className="inventory-card";
-      const count=Object.values(expansion.claims).filter(r=>r.kind==="essence"&&r.family===f.id).length;
+      const count=guardianEssenceCount(expansion.claims,f.id);
       const code="MYTHICAL-"+f.id;
       const owned=barcodeClaimed(code);
       const label=document.createElement("strong");label.textContent=f.forms.at(-1).name+" • "+Math.min(50,count)+"/50 essence";
@@ -3958,7 +3980,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         if(!saveCollection([...collection,m])){alert("Unable to save mythical creature.");return;}
         collection.push(m);if(globalThis.window?.ScanbornProgressionFX)progressionMonster(null,m);rememberBestiaryProgress();renderCollection();renderExpansionInventory();evolutionQueue.push({after:{...m},kind:"mythical"});showNextEvolution();
       };
-      card.append(label,progress,unlock);root.append(card);
+      const route=document.createElement("small");route.textContent="Expeditions: "+expeditionRoutes.filter((_,i)=>guardianExpeditionFamilies[i]===f.id).map(r=>r.name).join(", ");
+      card.append(label,progress,route,unlock);root.append(card);
     });
     }
     if(inventoryCategory==="skin"){
@@ -4014,7 +4037,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         const enemy={familyId:f.id,rarity:"Legendary",level:25,attack:25,defence:25,barcode:"HIDDEN BOSS"};
         if(expansion.pendingWildBarcode){window.showSection("battleSection");return;}updateMonsterForm(enemy);pendingWildEncounter={barcode:code,enemy,secret:true};window.showSection("battleSection");
       };
-      card.append(label,fight);root.append(card);
+      const family=guardianBossFamily(code),essence=document.createElement("small");
+      const claimed=Object.keys(expansion.claims).some(key=>key.startsWith("GUARDIAN-ESSENCE-BOSS-"+code+"-"));
+      essence.textContent=claimed?"Guardian essence already claimed.":"First guardian reward: up to 10 "+guardianName(family)+" essence"+(guardianEssenceCount(expansion.claims,family)>=50?" (guardian complete)":"");
+      card.append(label,essence,fight);root.append(card);
     });
     }
     if(inventoryCategory==="egg"){
@@ -5662,7 +5688,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     expeditionRoutes.forEach((route,index)=>{
       const card=document.createElement("article");card.className="inventory-card";
       const title=document.createElement("strong");title.textContent=route.name;card.append(title);
-      const info=document.createElement("p");info.textContent="Unlock: "+route.unlock+" discoveries • Level "+route.level+" • "+route.scans+" new scans • Reward: "+route.amount+" "+itemCatalog[route.item].name;card.append(info);
+      const info=document.createElement("p");info.textContent="Unlock: "+route.unlock+" discoveries • Level "+route.level+" • "+route.scans+" new scans • Reward: "+route.amount+" "+itemCatalog[route.item].name+" · Up to 5 "+guardianName(guardianExpeditionFamilies[index])+" essence";card.append(info);
       const preferred=["water","fire","earth","electric","earth","fire"][index];
       if(preferred){const hint=document.createElement("small");hint.textContent="Preferred type: "+({water:"Aqua",fire:"Pyro",earth:"Earth",electric:"Thunder"}[preferred])+" • 20% fewer discoveries";card.append(hint);}
       if(active&&active.route===index&&activeProgress){
@@ -5679,9 +5705,10 @@ document.addEventListener("DOMContentLoaded", async () => {
           inventory[route.item]=before+route.amount;
           const history=expansion.expeditionHistory||{},routes=history.routes||{},monsters=history.monsters||{},rewards=history.rewards||{};
           const expeditionHistory={total:(history.total||0)+1,specialised:(history.specialised||0)+(active.specialised===true?1:0),routes:{...routes,[active.route]:(routes[active.route]||0)+1},monsters:{...monsters,[active.barcode]:(monsters[active.barcode]||0)+1},rewards:{...rewards,[route.item]:(rewards[route.item]||0)+route.amount}};
-          if(!saveExpansion({...expansion,expedition:null,expeditionHistory})){
+          const essence=addGuardianEssence(expansion.claims,guardianExpeditionFamilies[index],"EXP-"+index+"-"+expeditionHistory.routes[index],5);
+          if(!saveExpansion({...expansion,claims:essence.claims,expedition:null,expeditionHistory})){
             try{gameStorage.setItem(inventoryKey,JSON.stringify({...inventory,[route.item]:before}));inventory[route.item]=before;expeditionNotice="Reward could not be saved. Your expedition progress was retained; retry after checking storage.";}catch(e){inventoryWritable=false;expeditionNotice="Reward recovery failed. Keep your backup and check Save & Recovery.";alert("Reward recovery failed. Keep your backup.");}
-          }else expeditionNotice=route.name+" completed! Collected "+route.amount+" "+itemCatalog[route.item].name+"; "+(assigned?.nickname||assigned?.name||"your Scanborn")+" returned to your active collection.";
+          }else expeditionNotice=route.name+" completed! Collected "+route.amount+" "+itemCatalog[route.item].name+(essence.added?" and "+essence.added+" "+guardianName(guardianExpeditionFamilies[index])+" essence":"")+"; "+(assigned?.nickname||assigned?.name||"your Scanborn")+" returned to your active collection.";
           renderExpeditions();
           if(typeof applyRewardNotificationBadges==="function")applyRewardNotificationBadges();
 
@@ -10714,6 +10741,16 @@ function renderBattleResultOverview(battle,won,coins,paid,seekerEarned){
     item.append(heading,detail);root.append(item);
   }
 }
+// Session-only assistance: repeated early Standard defeats never change combat
+// stats, give rewards, affect advanced modes, or write to player progress.
+let beginnerLossStage=0,beginnerLossCount=0;
+function beginnerHelpState(stage,count,battle,won){
+  const n=battle?.standardNumber;
+  if(!Number.isInteger(n)||n<1||n>4||battle.tutorial||battle.replayStage||battle.developerPractice||battle.wildEncounter||battle.rivalSquad||battle.regionIndex!=null||battle.towerFloor||battle.championship||battle.secretCode)return {stage,count,show:false};
+  if(won)return {stage:0,count:0,show:false};
+  const next=stage===n?Math.min(2,count+1):1;
+  return {stage:n,count:next,show:next>=2};
+}
 function renderBattleNextSteps(won){
   const panel=document.getElementById("battleNextSteps");
   const actions=document.getElementById("battleNextStepsActions");
@@ -10775,6 +10812,11 @@ function renderBattleNextSteps(won){
       openHomeRewardMilestones(isRival?"rival":"standard");
     });
   }
+  if(!won&&battle.beginnerHelp){
+    hint.textContent="Need a little help? Use a charged move when Signal is ready, Guard before strong attacks, and try an elemental advantage. Your starter can gain EXP from discoveries and training items.";
+    addAction("Find another Scanborn",()=>window.showSection("scannerSection"));
+    addAction("Open elemental guide",()=>{battleAgainButton.click();const legend=document.getElementById("battleTypeLegend");const details=legend?.closest("details");if(details)details.open=true;legend?.scrollIntoView({block:"nearest"});});
+  }
   if(won)addAction("View mission rewards",()=>openClaimableMissions());
   if(battle.regionIndex!=null||battle.championship||battle.towerFloor)addAction("Return to regions",()=>{
     window.showSection("adventureSection");
@@ -10792,6 +10834,9 @@ function finishBattle(won, message) {
   const chainSpeed=won&&currentBattle?.autoEnabled&&currentBattle.standardNumber>0&&!currentBattle.replayStage?(currentBattle.easySpeed||1):0;
   const completedBattle=currentBattle, completedSpeed=currentBattle.easySpeed||1;
   battleFinished = true;
+  const help=beginnerHelpState(beginnerLossStage,beginnerLossCount,currentBattle,won);
+  beginnerLossStage=help.stage;beginnerLossCount=help.count;
+  currentBattle.beginnerHelp=help.show;
   globalThis.window?.ScanbornWeather?.sync(null);
   renderBattleConditionGuide(currentBattle);
   stopEasyBattle(currentBattle,"");
@@ -10841,7 +10886,20 @@ function finishBattle(won, message) {
   battleResultTitle.textContent = won ? "🏆 VICTORY!" : "BATTLE LOST";
   const coins = battleCoinReward(currentBattle);
   if(won&&currentBattle.storyTrial!=null){const i=currentBattle.storyTrial,trial=storyTrials[i],code=storyTrialCode(i);if(storyTrialUnlocked(i)&&!barcodeClaimed(code)&&saveExpansion({...expansion,claims:{...expansion.claims,[code]:{kind:"equipment",gear:trial.gear,tier:trial.tier}}}))message+=" Story trial complete! Exclusive equipment unlocked.";else message+=" Story reward not saved; return to the story journal to check.";selectedStoryTrial=null;}
-  if(won&&currentBattle.secretCode){const code=currentBattle.secretCode,r=expansion.claims[code];if(r&&!r.defeated&&saveExpansion({...expansion,claims:{...expansion.claims,[code]:{...r,defeated:true},["BOSS-"+code]:{kind:"equipment",gear:Object.keys(gearNames)[rewardHash(code)%8],tier:3}}}))message+=" First hidden boss victory: Epic equipment unlocked!";}
+  if(won&&currentBattle.secretCode&&!currentBattle.developerPractice){
+    const code=currentBattle.secretCode,r=expansion.claims[code];
+    if(r?.kind==="secret"){
+      const family=guardianBossFamily(code);
+      const essence=addGuardianEssence(expansion.claims,family,"BOSS-"+code,10);
+      const claims=r.defeated?essence.claims:{...essence.claims,[code]:{...r,defeated:true},["BOSS-"+code]:{kind:"equipment",gear:Object.keys(gearNames)[rewardHash(code)%8],tier:3}};
+      if(claims!==expansion.claims){
+        if(saveExpansion({...expansion,claims})){
+          if(!r.defeated)message+=" First hidden boss victory: Epic equipment unlocked!";
+          if(essence.added)message+=" +"+essence.added+" "+guardianName(family)+" guardian essence!";
+        }else message+=" Boss reward could not be saved; retry after checking Save & Recovery.";
+      }
+    }
+  }
   if(won&&currentBattle.towerFloor){const floor=currentBattle.towerFloor;if(floor===towerBest()+1&&saveExpansion({...expansion,towerBest:floor}))message+=" Tower floor "+floor+" cleared!";else message+=" Tower record could not be saved.";}
   if(won&&currentBattle.rivalNumber){const n=currentBattle.rivalNumber;if(n===rivalCleared()+1&&saveExpansion({...expansion,rivalCleared:n}))message+=" Rival trainer "+n+"/400 defeated!"+(rivalMilestones.some(m=>m.number===n)?" Milestone reward unlocked — claim in Rival Trainer rewards.":"")+(n===400?" Rival ladder complete! Rival Champion title unlocked!":"");else message+=" Rival progress could not be saved.";}
   if(won&&currentBattle.standardNumber){const n=currentBattle.standardNumber;if(n===standardCleared()+1&&saveExpansion({...expansion,standardCleared:n}))message+=" Standard battle "+n+"/400 cleared!"+(arenaMilestones.some(m=>m[0]===n)?" Milestone reward unlocked — claim in Standard Arena.":"")+(n===400?" Ladder complete!":"");else message+=" Standard progress could not be saved.";}
