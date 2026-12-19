@@ -279,10 +279,11 @@ test("expedition reward requires sufficient discoveries, refunds failed saves an
  let count=14,celebrations=0;
  const active={barcode:"a",baseline:10,route:0};
  const assigned={barcode:"a",name:"Tideclaw",nickname:"Scout"};
- const c=vm.createContext({active,assigned,expansion:{expedition:active},inventory:{potion:0},inventoryWritable:true,expansionWritable:true,inventoryKey:"inventory",gameStorage:{setItem(){}},uniqueDiscoveryCount:()=>count,alert:()=>{},root:{},renderExpeditions:()=>{},rewardCelebration:()=>{celebrations++;},itemCatalog:{potion:{name:"Potion",emoji:"P"}}});
+ const c=vm.createContext({active,assigned,index:0,guardianExpeditionFamilies:["guardian"],mythicalFamilies:[{id:"guardian"}],guardianName:()=>"Guardian",expansion:{expedition:active,claims:{}},inventory:{potion:0},inventoryWritable:true,expansionWritable:true,inventoryKey:"inventory",gameStorage:{setItem(){}},uniqueDiscoveryCount:()=>count,alert:()=>{},root:{},renderExpeditions:()=>{},rewardCelebration:()=>{celebrations++;},itemCatalog:{potion:{name:"Potion",emoji:"P"}}});
  const routesStart=source.indexOf("const expeditionRoutes="),routesEnd=source.indexOf("function expeditionRequired",routesStart);
  assert.ok(routesStart>=0&&routesEnd>routesStart);
  vm.runInContext(source.slice(routesStart,routesEnd)+fn("expeditionRequired","function renderExpeditions"),c);
+ vm.runInContext(fn("guardianEssenceCount","// V73: research"),c);
  c.route=vm.runInContext("expeditionRoutes[active.route]",c);
  c.required=c.expeditionRequired(c.route,active);
  assert.equal(c.required,5);assert.equal(c.expeditionRequired(c.route,{specialised:true}),4);
@@ -298,6 +299,7 @@ test("expedition reward requires sufficient discoveries, refunds failed saves an
  c.inventory.potion=0;claim();claim();
  assert.equal(c.inventory.potion,2);assert.equal(c.expeditionActive(),null);assert.equal(celebrations,1);
  assert.equal(c.expansion.expeditionHistory.rewards.potion,2);
+ assert.equal(Object.keys(c.expansion.claims).length,5);
  assert.match(vm.runInContext("expeditionNotice",c),/Scout returned/);
 });
 
