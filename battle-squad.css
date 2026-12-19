@@ -54,7 +54,8 @@
 #battleSquadPicker .battle-select-card .type-identity-row .monster-family-label,#battleSquadPicker .battle-select-card .type-identity-row small{display:none}
 #battleSquadPicker .battle-select-card .battle-type-badge{font-size:10px;padding:3px 5px;line-height:1.25;white-space:normal;overflow-wrap:anywhere}
 .game #battleSquadPicker .battle-select-card button{width:100%;min-width:0;min-height:44px;margin:2px 0 0;padding:6px 4px;font-size:11px;line-height:1.2;white-space:normal;overflow-wrap:anywhere;letter-spacing:0;border-radius:8px}
-.game #battleSquadPicker .battle-select-card button:not(.secondary){grid-column:1;grid-row:7;margin-top:2px;align-self:stretch;background:#245067;border:1px solid #5d9cae;color:#f0faff}
+.game #battleSquadPicker .battle-select-card button:not(.secondary){grid-column:1;grid-row:7;margin-top:2px;align-self:stretch;font-size:0;background:#245067;border:1px solid #5d9cae;color:#f0faff}
+.game #battleSquadPicker .battle-select-card button:not(.secondary)::after{content:attr(data-squad-action);font-size:12px;line-height:1.2}
 .game #battleSquadPicker .battle-select-card button[aria-pressed="true"]{background:#1d6259;border-color:#8ddbd3;color:white}
 .game #battleSquadPicker .battle-select-card button:disabled{background:#1b2a3d;color:#b9c8d2;border-color:#526273;opacity:1}
 .game #battleSquadPicker .battle-select-card button.secondary{grid-column:2;grid-row:7;align-self:stretch;font-size:0;background:#162739;border:1px solid #40586e;color:#c5dae7;text-transform:none}
@@ -82,8 +83,9 @@
 html:has(#battleSection[style*="block"] #battleSetup:not([style*="display: none"]) #battleSquadPicker:not([hidden])){scroll-padding-bottom:calc(190px + env(safe-area-inset-bottom,0px))}
 #battleSquadPicker :is(button,input,select,summary){scroll-margin-bottom:calc(var(--squad-nav-height) + var(--squad-footer-height) + 8px)}
 @media(min-width:700px){#battleSquadPicker #battleMonsterSelect{grid-template-columns:repeat(4,minmax(0,1fr))}#battleSquadPicker .squad-slot .creature-artwork,#battleSquadPicker .squad-slot-plus{height:68px}}
-.scanborn-large-text .game #battleSquadPicker :is(.squad-slot-name,.squad-tools button,.battle-select-card button:not(.secondary),.squad-quick-buttons button,.squad-roster-pager button){font-size:.95rem}
+.scanborn-large-text .game #battleSquadPicker :is(.squad-slot-name,.squad-tools button,.squad-quick-buttons button,.squad-roster-pager button){font-size:.95rem}
 .scanborn-large-text .game #battleSquadPicker :is(.squad-slot-level,.squad-slot-role,.squad-slot-remove,.battle-select-card p,.battle-type-badge,.squad-species-name,#squadBonus,#startBattleRequirement){font-size:.85rem}
+.scanborn-large-text .game #battleSquadPicker .battle-select-card button:not(.secondary)::after{font-size:.95rem}
 .scanborn-large-text .game #battleSquadPicker #startBattleButton{font-size:1rem}
 .scanborn-high-contrast .game #battleSquadPicker :is(.squad-selection-panel,.squad-roster-panel,.squad-slot,.battle-select-card,#squadBattleActions){background:#081321;color:white;border-color:#bccfe3}
 .scanborn-high-contrast .game #battleSquadPicker .battle-select-card.selected{outline:2px solid #b7f6ff;border-color:#b7f6ff}
