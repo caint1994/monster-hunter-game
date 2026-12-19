@@ -1,0 +1,91 @@
+/* Scoped squad-first preparation layout; no changes to the active combat screen. */
+#battleSection:has(#battleSetup:not([style*="display: none"]) #battleSquadPicker:not([hidden]))>h2{display:none}
+#battleSquadPicker{--squad-nav-height:72px;--squad-footer-height:82px;text-align:left;min-width:0;padding-bottom:calc(var(--squad-footer-height) + 8px)}
+#battleSquadHeading{font-size:1.4rem;line-height:1.2;color:#edfaff;margin:7px 0 5px;text-align:left}
+#battleSquadPicker #rivalModeStatus{font-size:13px;color:#bacfe0;line-height:1.4;margin:0 0 12px}
+#battleSquadPicker .squad-selection-panel,#battleSquadPicker .squad-roster-panel{min-width:0;border:1px solid #3d566d;background:#14253a;border-radius:12px;padding:10px;margin:0 0 12px}
+#battleSquadPicker .squad-heading-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
+#battleSquadPicker .squad-heading-row h4{margin:0;line-height:1.25;font-size:1.05rem;color:#e9f7ff}
+#squadSlotCount{color:#8ee6c8;white-space:nowrap;font-size:14px}
+#squadRosterCount{color:#b0c6d7;font-size:12px;text-align:right}
+#battleSquadPicker .squad-sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+#battleSquadPicker .squad-slot-preview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.game #battleSquadPicker .squad-slot{display:flex;flex-direction:column;justify-content:flex-start;align-items:center;gap:3px;min-width:0;min-height:121px;margin:0;padding:6px 3px;border-radius:10px;text-align:center;text-transform:none;letter-spacing:0;white-space:normal;overflow-wrap:anywhere;line-height:1.25;box-shadow:none;background:#192e43;border:1px solid #4b7487}
+.game #battleSquadPicker .squad-slot-filled{border-color:#69b9b9;background:linear-gradient(160deg,#223e50,#13263c)}
+.game #battleSquadPicker .squad-slot-empty{border-style:dashed;border-color:#52677b;color:#b8cbdc;background:#152336}
+#battleSquadPicker .squad-slot-role{font-size:10px;font-weight:750;text-transform:uppercase;letter-spacing:.03em;color:#a6cad8}
+#battleSquadPicker .squad-slot-name{font-size:12px;font-weight:800;color:#f0f7ff;line-height:1.25;overflow-wrap:anywhere}
+#battleSquadPicker .squad-slot-level,#battleSquadPicker .squad-slot-remove{font-size:11px;color:#b6cadd;font-weight:500}
+#battleSquadPicker .squad-slot-remove{color:#f4b6b6;text-decoration:underline}
+#battleSquadPicker .squad-slot-plus{display:flex;align-items:center;justify-content:center;height:50px;color:#7ea5bb;font-size:29px;font-weight:500}
+#battleSquadPicker .squad-slot .creature-artwork{min-height:0!important;height:50px;background:transparent}
+#battleSquadPicker .squad-slot .creature-artwork img{width:100%!important;height:100%!important;max-width:100%!important;object-fit:contain}
+#battleSquadPicker #squadBonus{margin:8px 0 10px;padding:0;min-height:0;color:#ead89c;font-size:12px;line-height:1.35}
+#battleSquadPicker .squad-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.game #battleSquadPicker .squad-tools button,.game #battleSquadPicker #squadFilterToggle{margin:0;min-width:0;min-height:44px;padding:7px 3px;font-size:12px;letter-spacing:0;text-transform:none;white-space:normal;overflow-wrap:anywhere;border-radius:8px;box-shadow:none;background:#20384d;border:1px solid #4e6b81;color:#e7f5ff}
+.game #battleSquadPicker .squad-tools button[aria-expanded="true"],.game #battleSquadPicker #squadFilterToggle[aria-expanded="true"]{background:#285369;border-color:#86d8dd;color:#fff}
+.game #battleSquadPicker .squad-tools button:disabled{opacity:.65}
+#battleSquadPicker .squad-tool-panel{margin:10px 0 0;min-width:0;text-align:left}
+#battleSquadPicker .squad-tool-panel h4{margin:0 0 7px;color:#dcecf8}
+#battleSquadPicker .squad-tool-panel p{font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+#battleSquadPicker .squad-quick-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.game #battleSquadPicker .squad-quick-buttons button{width:100%;margin:0;min-width:0;min-height:44px;padding:8px 4px;font-size:12px;overflow-wrap:anywhere;white-space:normal;text-transform:none;letter-spacing:0}
+#battleSquadPicker #squadOrderPanel,#battleSquadPicker #squadComparison{margin:0 0 8px}
+#battleSquadPicker .squad-roster-controls{display:grid;grid-template-columns:minmax(0,1fr) 77px;gap:7px}
+.game #battleSquadPicker input[type="search"],.game #battleSquadPicker select{box-sizing:border-box;width:100%;min-width:0;min-height:44px;margin:0;border:1px solid #526c80;border-radius:8px;background:#102035;color:#eaf4ff;padding:8px;font-size:16px}
+#battleSquadPicker .squad-sort-label{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:center;margin:8px 0 0;font-size:12px;color:#c3d3df}
+#battleSquadPicker .squad-filter-panel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px;padding:8px;border-radius:8px;background:#102035;border:1px solid #3b536b}
+#battleSquadPicker .squad-filter-panel label{display:flex;flex-direction:column;gap:3px;font-size:12px}
+#battleSquadPicker .squad-filter-panel label.squad-pinned-filter{flex-direction:row;align-items:center;gap:6px;min-height:44px;overflow-wrap:anywhere}
+#battleSquadPicker .squad-pinned-filter input{width:20px;height:20px;flex:none;accent-color:#67e8f9}
+#battleSquadPicker #squadClearFilters{grid-column:1/-1;margin:0;min-height:44px}
+#battleSquadPicker #battleMonsterSelect{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+#battleSquadPicker #battleMonsterSelect>p{grid-column:1/-1;color:#dce8f2;line-height:1.5}
+.game #battleSquadPicker .battle-select-card{display:grid;grid-template-columns:minmax(0,1fr) 44px;grid-template-rows:repeat(5,auto) 1fr auto auto;justify-items:center;align-items:center;min-width:0;gap:3px;cursor:default;padding:7px;border-radius:11px;border-width:1px;border-top-width:2px;background:linear-gradient(160deg,#20374c,#142336);box-shadow:none;text-align:center}
+.game #battleSquadPicker .battle-select-card.selected{border-color:#7ce4d9;outline:1px solid #7ce4d9;outline-offset:0;background:linear-gradient(160deg,#234c51,#15313e)}
+#battleSquadPicker .battle-select-card>*{grid-column:1/-1}
+#battleSquadPicker .battle-select-card .creature-artwork{width:100%;min-height:0;height:clamp(91px,27vw,131px);background:radial-gradient(ellipse at 50% 60%,var(--type-bg,#21374d),transparent 76%);margin:0}
+#battleSquadPicker .battle-select-card .creature-artwork img{height:100%!important;width:100%!important;max-width:100%!important;object-fit:contain}
+#battleSquadPicker .battle-select-card h3{font-size:.91rem;font-weight:800;line-height:1.2;margin:1px 0;overflow-wrap:anywhere;color:#edf8ff}
+#battleSquadPicker .battle-select-card .squad-species-name{font-size:10px;color:#adc1d2;line-height:1.2}
+#battleSquadPicker .battle-select-card p{margin:1px 0;font-size:12px;line-height:1.25;color:#d5e3ef}
+#battleSquadPicker .battle-select-card .rarity-label{padding:2px 5px;font-size:10px;letter-spacing:0;background:transparent;color:var(--rarity)}
+#battleSquadPicker .battle-select-card .type-identity-row{margin:1px 0;gap:3px;min-height:0;justify-content:center}
+#battleSquadPicker .battle-select-card .type-identity-row .monster-family-label,#battleSquadPicker .battle-select-card .type-identity-row small{display:none}
+#battleSquadPicker .battle-select-card .battle-type-badge{font-size:10px;padding:3px 5px;line-height:1.25;white-space:normal;overflow-wrap:anywhere}
+.game #battleSquadPicker .battle-select-card button{width:100%;min-width:0;min-height:44px;margin:2px 0 0;padding:6px 4px;font-size:11px;line-height:1.2;white-space:normal;overflow-wrap:anywhere;letter-spacing:0;border-radius:8px}
+.game #battleSquadPicker .battle-select-card button:not(.secondary){grid-column:1;grid-row:7;margin-top:2px;align-self:stretch;background:#245067;border:1px solid #5d9cae;color:#f0faff}
+.game #battleSquadPicker .battle-select-card button[aria-pressed="true"]{background:#1d6259;border-color:#8ddbd3;color:white}
+.game #battleSquadPicker .battle-select-card button:disabled{background:#1b2a3d;color:#b9c8d2;border-color:#526273;opacity:1}
+.game #battleSquadPicker .battle-select-card button.secondary{grid-column:2;grid-row:7;align-self:stretch;font-size:0;background:#162739;border:1px solid #40586e;color:#c5dae7;text-transform:none}
+.game #battleSquadPicker .battle-select-card button.secondary::before{content:"⚙";font-size:23px;line-height:1}
+#battleSquadPicker .battle-select-card[data-squad-pinned="true"]::before{content:"★";position:absolute;top:7px;right:8px;color:#ffe090;font-size:19px;pointer-events:none}
+#battleSquadPicker .battle-select-card .unlock-requirement{grid-row:8;font-size:10px;line-height:1.25;color:#e8ce92}
+#battleSquadPicker .battle-select-card[data-squad-blocked="full"] .unlock-requirement{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0)}
+#battleSquadPicker .squad-roster-pager{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:5px}
+.game #battleSquadPicker .squad-roster-pager button{min-height:44px;margin:0;padding:5px 3px;font-size:12px;letter-spacing:0;text-transform:none;white-space:normal}
+#battleSquadPicker #squadPageLabel{font-size:12px;text-align:center;color:#bcd2df}
+#battleSquadPicker .squad-no-matches{text-align:center;margin:12px 0;line-height:1.5}
+#battleSquadPicker #nextBattleBriefing{margin:0 0 10px;padding:12px}
+#battleSquadPicker #nextBattleBriefing h4{font-size:1.05rem;margin-bottom:7px}
+#battleSquadPicker #nextBattleBriefing p{font-size:13px;line-height:1.4}
+#battleSquadPicker #nextBattleBriefing p:empty{display:none}
+#battleSquadPicker #nextBattleAssessment{padding:9px;border:1px solid #3c687b;border-radius:8px;margin:8px 0;background:#162e41}
+#battleSquadPicker #nextBattleReadiness{font-size:13px;color:#b3e5dc;line-height:1.35}
+#battleSquadPicker .squad-briefing-more,#battleSquadPicker .squad-seeker-details{border:1px solid #385469;border-radius:8px;padding:0 9px;margin-top:7px;background:#132438}
+#battleSquadPicker .squad-briefing-more summary,#battleSquadPicker .squad-seeker-details summary{min-height:44px;padding:11px 0;font-weight:650;font-size:13px;cursor:pointer;color:#d4e6f2}
+#battleSquadPicker #squadBattleActions{position:fixed;bottom:var(--squad-nav-height);left:50%;transform:translateX(-50%);width:min(100%,700px);box-sizing:border-box;z-index:13;display:flex;flex-direction:column;gap:3px;margin:0;padding:7px 10px;border:1px solid #4b6b80;border-radius:12px 12px 0 0;background:#102337;box-shadow:0 -5px 18px #0007;text-align:center}
+.game #battleSquadPicker #startBattleButton{min-height:46px;width:100%;margin:0;padding:8px;white-space:normal;overflow-wrap:anywhere;font-size:14px;line-height:1.2;background:linear-gradient(145deg,#238274,#15564c);border-color:#91e3c7;color:#f0fff7}
+.game #battleSquadPicker #startBattleButton:disabled{background:#243649;border-color:#566b7c;color:#b9c8d2}
+#battleSquadPicker #startBattleRequirement{font-size:11px;line-height:1.3;color:#e8d8ab;margin:1px 0 0}
+#battleSquadPicker:has(#squadSearch:focus) #squadBattleActions{position:static;transform:none;width:100%;margin-top:12px}
+html:has(#battleSection[style*="block"] #battleSetup:not([style*="display: none"]) #battleSquadPicker:not([hidden])){scroll-padding-bottom:calc(190px + env(safe-area-inset-bottom,0px))}
+#battleSquadPicker :is(button,input,select,summary){scroll-margin-bottom:calc(var(--squad-nav-height) + var(--squad-footer-height) + 8px)}
+@media(min-width:700px){#battleSquadPicker #battleMonsterSelect{grid-template-columns:repeat(4,minmax(0,1fr))}#battleSquadPicker .squad-slot .creature-artwork,#battleSquadPicker .squad-slot-plus{height:68px}}
+.scanborn-large-text .game #battleSquadPicker :is(.squad-slot-name,.squad-tools button,.battle-select-card button:not(.secondary),.squad-quick-buttons button,.squad-roster-pager button){font-size:.95rem}
+.scanborn-large-text .game #battleSquadPicker :is(.squad-slot-level,.squad-slot-role,.squad-slot-remove,.battle-select-card p,.battle-type-badge,.squad-species-name,#squadBonus,#startBattleRequirement){font-size:.85rem}
+.scanborn-large-text .game #battleSquadPicker #startBattleButton{font-size:1rem}
+.scanborn-high-contrast .game #battleSquadPicker :is(.squad-selection-panel,.squad-roster-panel,.squad-slot,.battle-select-card,#squadBattleActions){background:#081321;color:white;border-color:#bccfe3}
+.scanborn-high-contrast .game #battleSquadPicker .battle-select-card.selected{outline:2px solid #b7f6ff;border-color:#b7f6ff}
+@media(max-width:360px){.scanborn-large-text .game #battleSquadPicker #battleMonsterSelect{grid-template-columns:minmax(0,1fr)}}
+@media(max-height:460px){#battleSquadPicker #squadBattleActions{position:static;transform:none;width:100%;margin-top:12px}#battleSquadPicker{padding-bottom:0}}
