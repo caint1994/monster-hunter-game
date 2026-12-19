@@ -41,7 +41,7 @@ create table seeker_arena.duels(
  rating_settled boolean default false,
  first_actor uuid
 );
-create function private.scanborn_assert_no_pending_wild(uuid) returns void language plpgsql as $ begin return; end $;
+create function private.scanborn_assert_no_pending_wild(uuid) returns void language plpgsql as $$ begin return; end $$;
 create function private.register_daily_barcode_scan(text,uuid) returns boolean language sql as $$ select true $$;
 create function private.register_daily_barcode_scan_v2(text,uuid,boolean) returns jsonb language sql as $$ select '{}'::jsonb $$;
 create function private.register_daily_barcode_scan_v3(text,uuid,boolean) returns jsonb language sql as $$ select '{"status":"accepted"}'::jsonb $$;
