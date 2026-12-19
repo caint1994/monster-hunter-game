@@ -829,6 +829,7 @@ test("iPhone-width collection and battle shortcuts stay usable without changing 
       "filtering and pinning do not mutate collection saves");
     await page.evaluate(()=>window.showSection("battleSection"));
     await page.locator("#arenaModeButton").click();
+    await page.locator("#squadQuickToggle").click();
     for(const id of ["quickSquadStrongest","quickSquadBalanced","quickSquadCounter",
       "quickSquadPinned","quickSquadClear","startBattleButton"]){
       const node=page.locator("#"+id);
