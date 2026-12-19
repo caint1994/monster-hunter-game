@@ -20,7 +20,7 @@ const fixtureHtml = `<!doctype html><html><head><meta charset="utf-8">
 </body></html>`;
 
 before(async () => {
-  const allowed = new Set(["index.html", "script.js", "style.css", "creature-motion.js", "creature-motion.css", "creature-motion-profiles.js",
+  const allowed = new Set(["index.html", "script.js", "style.css", "battle-squad.css", "battle-squad.js", "battle-hub.css", "battle-hub.js", "creature-motion.js", "creature-motion.css", "creature-motion-profiles.js",
     "club-invite.mjs", "community-hunt.mjs", "hunter-clubs.mjs", "club-boss-hunt.mjs", "invite-barcode.mjs"]);
   server = createServer(async (request, response) => {
     const pathname = new URL(request.url, "http://localhost").pathname;
