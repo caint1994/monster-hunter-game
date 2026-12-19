@@ -8,7 +8,7 @@ const fixed={roleMoveButton:'Role',defendButton:'Guard',specialButton:'Signature
 const wait=ms=>new Promise(resolve=>w.setTimeout(resolve,ms));
 const modeName=m=>m==='casual'?'Casual':'Competitive';
 function create(native,submit){
- let active=false,match=null,shownSeq=0,shownFrame=null,playing=false,busy=false,interrupted=false,token=0;
+ let active=false,match=null,shownSeq=0,shownFrame=null,playing=false,busy=false,interrupted=false,failedAction=false,token=0;
  const root=byId('battleArena');
  function frameFrom(m){
   const own=m.team?.[m.active],enemy=m.enemyTeam?.[m.enemyActive];
@@ -82,6 +82,8 @@ function create(native,submit){
   byId('moveHint').textContent=match.mode==='casual'?'Level 50 · no equipment or battle items.':'Competitive · your saved build and match-local items.';
   root.setAttribute('aria-busy',String(playing||busy||interrupted||match.locked));
   byId('battleTurnStatus').textContent=playing?'Resolving turn — watch the battle':interrupted?'Reconnecting — turn timer continues':match.phase==='done'?match.result:match.locked?'Action locked — waiting for opponent':match.replacement?'Choose your replacement':match.enemyReplacement?'Opponent is choosing a replacement':busy?'Connecting…':'Your turn — choose a move';
+  const visibleStatus=byId('pvpActionStatus');
+  if(visibleStatus)visibleStatus.textContent=interrupted?'Reconnecting — please wait':playing?'Resolving turn':match.phase==='done'?match.result:match.locked?'Move locked — waiting for opponent':match.replacement?'Choose a replacement':match.enemyReplacement?'Opponent choosing replacement':busy?'Connecting…':failedAction?'Action not received — choose again':'Your turn — choose a move';
   byId('pvpLiveInfo').textContent=modeName(match.mode)+(match.mode==='competitive'&&!match.ranked?' · Unranked':'')+' · '+(match.channel==='friend'?'Friend':'Online')+' · '+(match.opponent||'Opponent');
   byId('pvpExitBattle').disabled=busy||playing||interrupted;
   byId('pvpExitBattle').textContent=match.phase==='done'?'Return to Arena':'Concede';
@@ -187,7 +189,7 @@ function create(native,submit){
   byId('battleItemsButton').hidden=false;
   native.unmount();
  }
- return {present,stop,tick,isActive:()=>active,setBusy:(b,i)=>{busy=b;interrupted=i;drawControls();}};
+ return {present,stop,tick,isActive:()=>active,setBusy:(b,i,f=false)=>{busy=b;interrupted=i;failedAction=f;drawControls();}};
 }
 w.ScanbornOnlineBattleView={create};
 })(window,document);

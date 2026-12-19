@@ -45,9 +45,9 @@ const post=async(action,arg)=>{
  const response=await fetch('/rpc/'+seat,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,arg})});
  return await response.json();
 };
-window.testOnline={last:null,calls:[],connection:{client:{
+window.testOnline={last:null,calls:[],failNextMove:false,delayNextRead:false,readPending:false,connection:{client:{
  auth:{getUser:async()=>({data:{user:{id:${JSON.stringify(users)}[seat],email_confirmed_at:'2026-12-19T00:00:00Z'}}})},
- rpc:async(name,args)=>{const result=await post(args.p_action,args.p_arg);testOnline.calls.push(args);if(result.data)testOnline.last=result.data;return result;}
+ rpc:async(name,args)=>{testOnline.calls.push(args);if(testOnline.delayNextRead&&args.p_action==='read'){testOnline.delayNextRead=false;testOnline.readPending=true;await new Promise(r=>setTimeout(r,1400));testOnline.readPending=false;}if(testOnline.failNextMove&&args.p_action==='move'){testOnline.failNextMove=false;return {error:{message:'Synthetic request failure',code:'XX000'}};}const result=await post(args.p_action,args.p_arg);if(result.data)testOnline.last=result.data;return result;}
 },transport:{read:async()=>({payload:await (await fetch('/save/'+seat)).json()})}}};
 `;
  const html=markup.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,'').replace('</body>',scripts.map(f=>'<script src="'+f+'"></script>').join('')+'<script type="module">'+fixture+'\n'+controller+'\nwindow.testOnline.ready=true;</script></body>');
@@ -116,11 +116,19 @@ window.testOnline={last:null,calls:[],connection:{client:{
    assert.equal(await a.locator('#battleItemsButton').isVisible(),mode==='competitive');
    assert.match(await a.locator('#playerBattleMonster').innerText(),/Cindergeist/);
    assert.match(await b.locator('#enemyBattleMonster').innerText(),/Cindergeist/);
-   await a.locator('#defendButton').click();
+   await a.bringToFront();await a.locator('#defendButton').click();
    await a.waitForFunction(()=>testOnline.last.match?.locked);
    assert.ok(await a.locator('#attackButton').isDisabled());
+   await b.bringToFront();
+   // Intentionally tap during a delayed status read, instead of relying on
+   // a lucky gap between polls. The client must retain that action exactly once.
+   await b.evaluate(()=>testOnline.delayNextRead=true);
+   await b.waitForFunction(()=>testOnline.readPending&&!document.getElementById('attackButton').disabled);
    await b.locator('#attackButton').click();
-   await Promise.all([waitTurn(a,2),waitTurn(b,2)]);console.log(mode,channel,'turn 2 synchronized');
+   await b.waitForFunction(id=>testOnline.calls.some(c=>c.p_action==='move'&&c.p_arg.turn===1&&c.p_arg.id===id),mB.id);
+   assert.equal(await b.evaluate(id=>testOnline.calls.filter(c=>c.p_action==='move'&&c.p_arg.turn===1&&c.p_arg.id===id).length,mB.id),1);
+   await waitTurn(b,2);
+   await a.bringToFront();await waitTurn(a,2);console.log(mode,channel,'turn 2 synchronized (tap during poll recovered)');
    await Promise.all([checkHealth(a),checkHealth(b)]);
    let aa=(await state(a)).match,bb=(await state(b)).match;
    assert.equal(aa.hp,bb.enemyHp);assert.equal(aa.enemyHp,bb.hp);
@@ -129,12 +137,46 @@ window.testOnline={last:null,calls:[],connection:{client:{
    // switch frame. Send both moves simultaneously to exercise SQL row locking.
    await a.locator('#squadSwitchButton').click();
    await Promise.all([a.locator('#squadSwitchPanel [data-pvp-action="Switch:1"]').click(),b.locator('#defendButton').click()]);
-   await Promise.all([waitTurn(a,3),waitTurn(b,3)]);
+   await b.bringToFront();await waitTurn(b,3);await a.bringToFront();await waitTurn(a,3);
    assert.match(await a.locator('#playerBattleMonster').innerText(),/Mourveil/);
    assert.match(await b.locator('#enemyBattleMonster').innerText(),/Mourveil/);
    if(mode==='competitive'&&channel==='friend'){
     // Reload one complete game session, then recover the same active match.
     await open(a,0);await waitNative(a);await waitTurn(a,3);await checkHealth(a);
+   }
+   // Reproduce the reported third-turn sequence on two independent mobile
+   // clients: one locked action, a rejected second request, then recovery.
+   // A local fixture controls HP only to exercise actual KO and replacement.
+   if(mode==='casual'&&channel==='friend'){
+    await admin.query("update seeker_arena.squad_rooms set tb=jsonb_set(jsonb_set(tb,'{0,hp}','1'),'{1,hp}','1') where id=$1",[mA.id]);
+    await a.waitForFunction(()=>testOnline.last.match.enemyHp===1);
+    await b.waitForFunction(()=>testOnline.last.match.hp===1);
+    await a.bringToFront();await a.locator('#attackButton').click();
+    await a.waitForFunction(()=>testOnline.last.match.locked&&document.getElementById('pvpActionStatus').textContent.includes('waiting for opponent'));
+    assert.ok(await a.locator('#pvpActionStatus').isVisible());
+    await b.bringToFront();await b.evaluate(()=>testOnline.failNextMove=true);
+    await b.locator('#defendButton').click();
+    await b.waitForFunction(()=>document.getElementById('pvpActionStatus').textContent.includes('choose again')&&!document.getElementById('defendButton').disabled);
+    await b.locator('#defendButton').click();
+    await b.waitForFunction(()=>testOnline.last.match.replacement===true);
+    await b.locator('#squadSwitchPanel [data-pvp-action="Switch:1"]').waitFor({state:'visible'});
+    await b.locator('#squadSwitchPanel [data-pvp-action="Switch:1"]').click();
+    await b.waitForFunction(()=>testOnline.last.match.active===1&&!testOnline.last.match.replacement);
+    await a.bringToFront();
+    await a.waitForFunction(()=>testOnline.last.match.enemyActive===1&&!document.getElementById('attackButton').disabled);
+    await a.locator('#attackButton').click();
+    await b.bringToFront();await b.locator('#defendButton').click();
+    await b.waitForFunction(()=>testOnline.last.match?.result==='Defeat');
+    await a.bringToFront();await a.waitForFunction(()=>testOnline.last.match?.result==='Victory');
+    await a.locator('#battleResultTitle').waitFor({state:'visible'});
+    await b.locator('#battleResultTitle').waitFor({state:'visible'});
+    assert.equal(await a.locator('#battleResultTitle').innerText(),'Victory');
+    assert.equal(await b.locator('#battleResultTitle').innerText(),'Defeat');
+    await a.bringToFront();await a.locator('#pvpExitBattle').click();
+    await b.bringToFront();await b.locator('#pvpExitBattle').click();
+    await Promise.all([a.waitForFunction(()=>testOnline.last.match===null),b.waitForFunction(()=>testOnline.last.match===null)]);
+    console.log('Two mobile clients: third-turn failed request recovery, knockout, forced replacement, final victory PASS');
+    continue;
    }
    // Chromium headless pages share a foreground tab on some CI runners.
    // In production a backgrounded phone intentionally pauses polling until
