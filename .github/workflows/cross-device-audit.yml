@@ -2,6 +2,8 @@ name: Cross-device beta audit
 on:
   push:
     branches: [beta/cross-device-audit]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
