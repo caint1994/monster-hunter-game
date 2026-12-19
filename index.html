@@ -14,6 +14,21 @@
   <link rel="stylesheet" href="battle-focus.css?v=20261218-forcedswitch1">
   <link rel="stylesheet" href="battle-hub.css?v=20261218-hub1">
   <link rel="stylesheet" href="battle-squad.css?v=20261219-squad1">
+  <link rel="stylesheet" href="weather-effects.css?v=1">
+  <style>
+#musicToggle{font-size:12px;min-height:44px;padding:8px 14px;border-radius:12px;margin:4px auto;background:#15263d;color:#e2e8f0;border:1px solid #64748b}#musicToggle[aria-pressed="true"]{border-color:#4ade80;color:#86efac}
+#inventorySupplyFilters[hidden]{display:none!important}#inventorySupplyFilters button{min-height:44px;flex:1 1 auto}#inventorySupplyFilters button[aria-pressed="true"]{outline:2px solid #22c55e;outline-offset:1px}
+
+#battleTypeLegend { width: min(100%, 400px); margin: 8px auto; padding: 8px; text-align: center; }
+#battleTypeLegend > strong { margin-bottom: 5px; }
+.element-cycle { display:grid; grid-template-columns: minmax(0,1fr) 30px minmax(0,1fr); grid-template-rows: 1fr 1fr 1fr; align-items:center; justify-items:center; aspect-ratio: 1; max-width: 190px; margin:auto; gap: 2px; }
+.element-cycle .battle-type-badge { font-size: 10px; padding: 5px 4px; white-space:nowrap; }
+.cycle-arrow { font-size: 25px; line-height:1; color:#a8e5f5; }
+.cycle-key { font-size: 9px; line-height:1.15; color:#bfdbfe; }
+#battleArena #squadRoster { display:none !important; }
+
+.adventure-regions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.adventure-card{border:1px solid currentColor;border-radius:14px;padding:14px;min-width:0;overflow-wrap:anywhere}
 .adventure-card h3{margin-top:0}.adventure-card p{font-size:.85rem}.adventure-card button{width:100%;white-space:normal}
 @media(max-width:480px){.adventure-regions{grid-template-columns:1fr}}
 #inventoryTabs button{font-size:.82rem;white-space:normal;padding:10px 6px}#inventoryTabs button[aria-pressed="true"]{outline:2px solid #22c55e;outline-offset:1px}#inventoryList[hidden],#expansionInventory[hidden]{display:none!important}
@@ -880,3 +895,542 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
           <button id="squadNextPage" type="button" aria-label="Next monster page">Next ›</button>
         </nav>
       </section>
+
+      <div id="storyBattleIntro" hidden></div>
+      <section id="nextBattleBriefing" class="inventory-card" aria-labelledby="nextBattleBriefingHeading">
+        <h4 id="nextBattleBriefingHeading">Battle briefing</h4>
+        <div id="ladderReplayControl" hidden>
+          <label for="ladderReplayStage">Repeat training — opponent level</label>
+          <select id="ladderReplayStage" style="width:100%;min-height:44px;font-size:16px;margin:6px 0">
+            <option value="4">Level 1</option>
+            <option value="40">Level 10</option>
+            <option value="100">Level 25</option>
+            <option value="200">Level 50</option>
+            <option value="300">Level 75</option>
+            <option value="400" selected>Level 100</option>
+          </select>
+          <small>All selected Scanborn share EXP on victory. Level 50–100 Standard replays award teammates 75% of their own level-adjusted EXP instead of 50%. Lower-level replays award fewer Honour Coins and Seeker EXP.</small>
+        </div>
+        <p id="nextBattleOpponent">Select a battle mode to review your next challenge.</p>
+        <p id="nextBattleDifficulty">Difficulty estimate appears when you select a squad.</p>
+        <details id="nextBattleMatchups" class="battle-matchup-details" hidden>
+          <summary>Upcoming opponents &amp; counters</summary>
+          <div id="nextBattleMatchupList"></div>
+        </details>
+        <section id="nextBattleAssessment" aria-label="Team assessment" aria-live="polite">
+          <strong id="nextBattleReadiness">Select your squad to see its readiness.</strong>
+        </section>
+        <details id="squadBriefingMore" class="squad-briefing-more">
+          <summary>Team advice &amp; rewards</summary>
+          <p id="nextBattleStrengths"></p>
+          <p id="nextBattleRisks"></p>
+          <p id="nextBattleAdvice"></p>
+        <p id="nextBattleRewards">Rewards depend on the selected battle.</p>
+        <p id="nextBattleMilestone" aria-live="polite">Next milestone reward appears here.</p>
+          <small>Difficulty is an estimate, not a guaranteed result. EXP depends on the opponents and participating Scanborn.</small>
+        </details>
+      </section>
+      <details class="squad-seeker-details"><summary>Seeker details</summary><div id="battleSetupIdentity"></div></details>
+      <div id="squadBattleActions" class="battle-squad-actions squad-battle-actions">
+        <button id="startBattleButton" type="button" aria-describedby="startBattleRequirement" disabled>START BATTLE</button>
+        <p id="startBattleRequirement" class="unlock-requirement" role="status">Select at least one Scanborn to begin.</p>
+      </div>
+    </section>
+  </div>
+
+
+
+  <div id="battleArena" style="display: none;">
+    <p id="firstBattleTip" hidden>Build Signal with attacks or Guard. Charged moves show how much Signal they need.</p>
+    <div id="squadRoster" style="display:none" class="squad-roster" aria-label="Your Scanborn squad"></div>
+    <div class="battle-assistive">
+      <strong id="battleTurnText">TURN 1</strong>
+      <span id="battleMatchup">Choose your next move</span>
+      <p id="battleTurnStatus" role="status" aria-live="polite" style="margin:8px 0 0;font-weight:700">Your turn — choose a move</p>
+    </div>
+    <div id="battleUtility" class="battle-utility">
+    <details id="overloadPanel" name="battle-utility">
+      <summary><span>⚡ Signal Overload</span><span id="overloadValue" aria-live="polite">0 / 100</span>
+        <progress id="overloadBar" aria-label="Squad Overload" max="100" value="0"></progress>
+      </summary>
+      <div class="battle-tool-body">
+      <p>One use per squad per battle. Choose a boost before your move, or spend your turn on Signature Surge.</p>
+      <div>
+        <button type="button" data-overload="amplify"><strong>Amplify</strong>Next hit +50%</button>
+        <button type="button" data-overload="heal"><strong>Reconstruct</strong>Heal 40% max HP</button>
+        <button type="button" data-overload="firewall"><strong>Firewall</strong>Block the next hit</button>
+        <button type="button" data-overload="reboot"><strong>Reboot</strong>Clear conditions and negative stages</button>
+        <button type="button" data-overload="disrupt"><strong>Disrupt</strong>Suppress this rival’s passive for 3 turns</button>
+        <button type="button" data-overload="surge"><strong>Signature Surge</strong><span id="surgeName"></span></button>
+      </div>
+      <p id="surgeDescription"></p>
+      <p>Land a hit +10 · Type advantage +5 · Take damage +8 · Guard a hit +12 extra · Knockout +15</p>
+          </div>
+    </details>
+    <details id="fieldMenu" name="battle-utility">
+      <summary>FIELD · Weather &amp; traps</summary>
+      <div class="battle-tool-body">
+    <p id="fieldStatus" role="status" hidden></p>
+
+      <label>Weather<select id="weatherChoice"></select></label>
+      <p id="weatherHint"></p>
+      <button type="button" data-field="weather">Call weather · 20 Signal</button>
+      <label>Entry hazard<select id="hazardChoice"></select></label>
+      <p id="hazardHint"></p>
+      <button type="button" data-field="trap">Set trap · 15 Signal</button>
+      <button type="button" data-field="clear">Clear weather &amp; your side · 10 Signal</button>
+      <p>Each action uses a turn. Weather affects both teams immediately and for four more turns. One trap per side triggers on the next switch or replacement.</p>
+          </div>
+    </details>
+    <details id="turnTactics" name="battle-utility">
+      <summary>TACTICS · Priority &amp; stats</summary>
+      <div class="battle-tool-body">
+      <div>
+        <button type="button" data-plan="jab">Quick Jab · first<br>60% damage</button>
+        <button type="button" data-plan="focus">Focus<br>Both attacks +1</button>
+        <button type="button" data-plan="brace">Brace<br>Both defences +1</button>
+        <button type="button" data-plan="haste">Accelerate<br>Speed +1</button>
+        <button type="button" data-plan="expose">Expose<br>Enemy defences −1</button>
+        <button type="button" data-plan="slow">Slow<br>Enemy speed −1</button>
+      </div>
+      <p id="moveStatsInfo" style="white-space:pre-line"></p>
+      <p id="passiveInfo"></p>
+      <p>Each tactic takes one turn. Jab earns 5 Signal. Stat moves cost 15 Signal and go before attacks. Stages range from −3 (half) to +3 (double). Switching clears stages and costs your turn. Conditions stay with the resting monster.</p>
+          </div>
+    </details>
+    </div>
+    <div class="battle-stage-3d">
+    <canvas id="battleWeatherFX" aria-hidden="true" width="1" height="1" hidden></canvas>
+    <canvas id="battleConditionFX" aria-hidden="true" width="1" height="1" hidden style="position:absolute;left:0;width:100%;z-index:4;pointer-events:none"></canvas>
+    <div class="battle-monster arena-player">
+      <h3>YOUR SCANBORN</h3>
+      <div id="playerBattleMonster"></div>
+      <div class="health-bar">
+        <div id="playerHealthBar"></div>
+      </div>
+      <p id="playerHealthText">100 / 100 HP</p>
+      <div class="signal-label">SIGNAL CHARGE <span id="playerSignalText">20 / 100</span></div>
+      <div class="signal-track"><div id="playerSignalBar"></div></div>
+
+
+    </div>
+
+    <div class="battle-versus">VS</div>
+    <div class="rival-trainer-header" id="rivalTrainerName" hidden></div>
+    <div class="squad-roster rival-roster" id="rivalRoster" aria-label="Rival trainer's Scanborn squad" hidden></div>
+
+    <div class="battle-monster arena-enemy">
+      <h3>OPPONENT</h3>
+      <div id="enemyBattleMonster"></div>
+      <div class="health-bar">
+        <div id="enemyHealthBar"></div>
+      </div>
+      <p id="enemyHealthText">100 / 100 HP</p>
+      <div class="signal-label">ENEMY SIGNAL <span id="enemySignalText">20 / 100</span></div>
+      <div class="signal-track"><div id="enemySignalBar"></div></div>
+    </div>
+    <div id="battleMessageStrip" aria-label="Battle feedback">
+      <div id="battleAnnouncement" role="status" aria-live="polite">Ready to battle</div>
+      <div id="playerBattleFeedback" class="battle-side-feedback" aria-label="Your Scanborn feedback"></div>
+      <div id="enemyBattleFeedback" class="battle-side-feedback" aria-label="Opponent feedback"></div>
+    </div>
+    <div id="compactBattleControls">
+    <div id="battleControls" role="group" aria-label="Battle moves">
+      <button id="attackButton">PHYSICAL ATTACK • +20 SIGNAL</button>
+      <button type="button" id="surgeButton">SURGE SLAM</button>
+      <button id="elementalButton" disabled>ELEMENTAL MOVE • 35 SIGNAL</button>
+      <button id="breakerButton" disabled>RIFT BREAKER • 55 SIGNAL</button>
+      <button type="button" id="roleMoveButton">ROLE MOVE • 40 SIGNAL</button>
+      <button id="defendButton">GUARD • +30 SIGNAL</button>
+      <button id="battleItemsButton" disabled>🎒 USE ITEM</button>
+      <button id="squadSwitchButton" disabled>🔄 SWITCH SCANBORN</button>
+      <button id="specialButton" aria-describedby="specialHelp" hidden>SPECIAL ABILITY</button>
+    </div>
+    </div>
+    </div>
+
+    <div id="easyBattleControls" hidden style="margin-top:10px">
+        <div style="display:flex;flex-wrap:wrap;gap:8px">
+          <button type="button" id="autoBattleToggle" aria-pressed="false" style="flex:1 1 135px;min-height:44px">Auto battle</button>
+          <button type="button" id="battleSpeedButton" style="flex:1 1 135px;min-height:44px">Fast forward: 1×</button>
+        </div>
+        <p id="easyBattleNotice" role="status" style="font-size:12px;line-height:1.4;margin:6px 0 0">Easy Standard battles only.</p>
+      </div>
+    <div id="comfortableBattleControls" hidden></div>
+    <section id="battleConditionGuide" class="battle-condition-guide inventory-card" aria-labelledby="battleConditionHeading" hidden>
+      <h4 id="battleConditionHeading">Active conditions</h4>
+      <p id="playerConditionDetail" hidden></p>
+      <p id="enemyConditionDetail" hidden></p>
+    </section>
+    <div id="battleItemsPanel" class="battle-items-panel" hidden></div>
+    <div id="squadSwitchPanel" class="battle-items-panel" hidden></div>
+    <div id="battleLog" aria-live="polite">
+      <p>Your battle is about to begin!</p>
+    </div>
+    <details class="inventory-card battle-info-guide">
+      <summary>Move and status guide</summary>
+      <p>Advantage and resistance include the current field weather. Guard-piercing moves bypass part of Guard and ignore elemental matchups. “Need” shows how much more Signal a move requires.</p>
+      <p>Status numbers show remaining affected actions. ATK, DEF and SPD indicate temporary stat stages. Guarding and Shield indicate active protection.</p>
+      <ul><li>Burn / poison: residual HP loss (burn also reduces physical damage).</li><li>Bleeding: HP loss on physical actions.</li><li>Paralysis: reduced Speed.</li><li>Freeze / sleep: miss an action.</li><li>Blindness: reduced accuracy.</li><li>Confusion: may lose an action and HP.</li><li>Rooted: switching restricted.</li><li>Armour break: reduced physical Defence; disruption: reduced special damage.</li><li>Signal jam: special ability restricted.</li></ul>
+    </details>
+    <p id="moveHint" class="move-hint">Build Signal with Quick Jab or Guard to unlock stronger moves.</p>
+    <p id="specialHelp" class="special-help" hidden></p>
+
+    <div id="battleResult" class="battle-result" style="display: none;" aria-live="polite">
+      <h2 id="battleResultTitle"></h2>
+      <div id="battleResultArtwork"></div>
+      <p id="battleResultContext"></p>
+      <div id="battleResultOverview" class="battle-result-overview" aria-label="Battle rewards at a glance"></div>
+      <p id="battleResultMessage"></p>
+      <details id="battleRewardSummary" aria-label="Battle reward breakdown" hidden style="margin:12px 0;text-align:left;border:1px solid #64748b;border-radius:12px;padding:12px">
+        <summary>Detailed EXP and reward breakdown</summary>
+        <div id="battleRewardXP" aria-label="EXP earned by each selected squad member"></div>
+        <p id="battleRewardCoins"></p>
+        <p id="battleRewardMilestone"></p>
+      </details>
+      <div id="storyBattleVictory" hidden></div>
+      <section id="battleNextSteps" class="battle-next-steps" aria-labelledby="battleNextStepsHeading" hidden>
+        <h3 id="battleNextStepsHeading">What next?</h3>
+        <p id="battleNextStepsHint">Choose your next step.</p>
+        <div id="battleNextStepsActions"></div>
+      </section>
+      <button id="continueClubInvite" type="button" hidden>Continue to club invite</button>
+      <button id="battleAgainButton">CHOOSE ANOTHER SCANBORN</button>
+    </div>
+  </div>
+
+  <details class="affinity-guide">
+    <summary>HOW SIGNAL BATTLES WORK</summary>
+    <p>Signal Overload is shared across your squad. Switching keeps the charge. At 100, choose one boost or your active Scanborn’s Signature Surge. Regular Signal and level 50 specials stay separate.</p>
+    <p>Dual elements · Physical moves use the first element, energy moves use the second. Both defend. Opposing strengths cancel and type damage ranges from ×0.5 to ×2 before weather. Piercing moves stay neutral. The matchup display includes weather.</p>
+    <p>Open Collection → View Details → Moves &amp; held item to choose four attacks and one item. Moves unlock automatically through level 80. Swapping is free outside battles and expeditions.</p>
+    <p>Gain Signal with basic moves or Guard (+30). Guard halves the next incoming hit. Choose Quick Jab in Tactics if you need an attack without Signal.</p>
+    <p>Fast moves act first and heavy moves act last. Speed breaks normal ties, with equal Speed favouring you. Medicines, swaps, role moves and specials go before enemy attacks.</p>
+    <p>Your species energy move and Resonance Burst can cause one condition at a time. Burn weakens physical attacks and deals damage. Poison deals damage. Paralysis halves Speed. Sleep and freeze skip actions. Roots prevent voluntary switching. Blindness reduces accuracy. Confusion can cause self-damage. Bleeding hurts physical attackers. Signal Jam blocks special abilities. Armour break lowers physical defence and disruption reduces energy damage.</p>
+    <p>Every Scanborn has one passive from level 1. Check Tactics for both passives. A hidden passive is a rarer alternative. Your level 50 special remains separate.</p>
+    <p>Your Scanborn keeps its original family and signature abilities.</p>
+    <p>Rivals build Signal too, use charged elemental attacks, and can pierce repeated Guards with Rift Breaker. At level 50, your Scanborn also unlocks a unique special ability usable once per battle.</p>
+  <div id="battleTypeLegend" class="battle-type-legend">
+    <label for="typeGuidePicker">13 ELEMENTS · MATCHUPS</label>
+    <select id="typeGuidePicker"></select>
+    <p id="typeGuideResult" aria-live="polite"></p>
+    <small>You deal half damage to types you’re weak to. Other matchups are neutral. Energy moves gain 25% affinity.</small>
+  </div>
+  </details>
+</section>
+
+
+  </main>
+
+<dialog id="drills" aria-labelledby="drillTitle">
+  <form method="dialog"><button style="float:right;margin:0">Exit</button></form>
+  <h2 id="drillTitle">Arena practice</h2>
+  <p>Balanced rules · No XP or rating changes</p>
+  <label>Format<select id="drillFormat"><option value="series">Series · Best of three</option><option value="run">Gauntlet · Three wins in a row</option></select></label>
+  <label>Practice as<select id="drillPick"></select></label>
+  <p>Series resets HP each round. In Gauntlet, recover 35 HP between wins. Most HP after 12 turns wins the round.</p>
+  <p>Guard counters Quick. Quick beats Elemental. Elemental breaks Guard.</p>
+  <section id="drillFight" hidden>
+    <strong id="drillScore"></strong>
+    <label for="drillHP" id="drillHPLabel"></label><progress id="drillHP" max="100"></progress>
+    <label for="drillFoe" id="drillFoeLabel"></label><progress id="drillFoe" max="100"></progress>
+    <small id="drillBonus"></small>
+    <p id="drillLog" role="status"></p>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">
+      <button data-drill="0">Quick Strike</button><button data-drill="1">Guard</button><button data-drill="2">Elemental Strike</button>
+    </div>
+    <button id="drillNext">Next round</button>
+  </section>
+  <button id="drillStart">Start practice</button>
+</dialog>
+<script src="battle-moves.js?v=47"></script>
+<script src="signatures.js?v=20261218-audio-mixer1"></script>
+<script src="reactions.js?v=20261218-forcedswitch1"></script>
+<script src="artwork-portraits.js?v=20261217-retina1-astralume2"></script>
+<script src="artwork-loading.js?v=20261218-audio-mixer1"></script>
+<script src="seeker-avatar.js?v=20261217-worldfx"></script>
+<script src="weather-effects.js?v=1"></script>
+<script src="battle-effects.js?v=20261218-forcedswitch1"></script>
+<script src="discovery-effects.js?v=1"></script>
+<script src="progression-effects.js?v=1"></script>
+<script src="battle-transitions.js?v=20261218-forcedswitch1"></script>
+<script src="world-effects.js?v=2"></script>
+<script src="interface-effects.js?v=2"></script>
+<script src="polish-effects.js?v=20261218-battle-no-aura1"></script>
+<script src="game-music.js?v=20261218-audio-mixer1"></script>
+<script src="script.js?v=20261219-squad1"></script>
+<script src="battle-hub.js?v=20261218-hub1"></script>
+<script src="battle-squad.js?v=20261219-squad1"></script>
+<dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
+<h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
+<p>Two free Arena modes, each with its own ranking. Keep this lobby open while searching or battling.</p>
+<div style="display:grid;gap:10px">
+<div id="arenaLobbySetup">
+<label for="arenaMode">Arena mode</label>
+<select id="arenaMode" aria-describedby="arenaModeDescription"><option value="balanced">Balanced Arena</option><option value="unlimited">Unlimited Arena</option></select>
+<p id="arenaModeDescription">Standardised stats and 100 HP. Guard counters Quick Strike. Quick beats Elemental. Elemental breaks Guard. Affinity adds 4 to Elemental damage.</p>
+<p id="arenaRating" aria-live="polite">Balanced Arena · Sign in to see your rating.</p>
+<label for="arenaMonster">Choose a cloud-saved monster</label>
+<select id="arenaMonster"><option value="">Load your collection first</option></select>
+<button type="button" id="arenaLoad">Load collection</button>
+<button type="button" id="arenaRanked" disabled>Find Balanced Ranked Battle</button>
+<details id="arenaFriendOptions"><summary>Challenge a friend</summary>
+<div style="display:grid;gap:10px;margin-top:10px">
+<button type="button" id="arenaFriend" disabled>Create invitation</button>
+<label for="arenaCode">Invitation code</label>
+<input id="arenaCode" maxlength="64" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="arenaCodeHelp">
+<p id="arenaCodeHelp">Choose the same Arena mode as your friend.</p>
+<button type="button" id="arenaJoin" disabled>Join a Battle</button>
+</div></details>
+<button type="button" id="arenaLeaderboard">Balanced Leaderboard</button>
+</div>
+<section id="arenaMatch" hidden aria-label="Online battle">
+<h3 id="arenaMatchTitle">Battle</h3>
+<p id="arenaTurn"></p>
+<label for="arenaOwnHP">Your monster <span id="arenaOwnName"></span></label>
+<progress id="arenaOwnHP" max="100" value="100" style="width:100%"></progress>
+<p id="arenaOwnHPText">100 / 100 HP</p>
+<label for="arenaEnemyHP">Opponent <span id="arenaEnemyName"></span></label>
+<progress id="arenaEnemyHP" max="100" value="100" style="width:100%"></progress>
+<p id="arenaEnemyHPText">100 / 100 HP</p>
+<p id="arenaBattleNote" role="status"></p>
+<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">
+<button type="button" data-arena-move="Quick Strike" disabled>Quick Strike</button>
+<button type="button" data-arena-move="Guard" disabled>Guard</button>
+<button type="button" data-arena-move="Elemental Strike" disabled>Elemental Strike</button>
+</div><button type="button" id="arenaExit" disabled>Leave battle</button>
+</section>
+<p id="arenaOnlineStatus" role="status" aria-live="polite"></p>
+<section id="arenaLeaderboardPanel" hidden aria-labelledby="arenaLeadersTitle"><h3 id="arenaLeadersTitle">Balanced Leaderboard</h3><ol id="arenaLeaders"></ol></section>
+<a href="account.html" style="color:inherit">Manage Seeker account</a>
+<form method="dialog"><button type="submit">Back to Battles</button></form>
+</div></dialog>
+<script type="module">
+const el=id=>document.getElementById(id);
+const arenaModes={
+ balanced:{name:'Balanced Arena',short:'Balanced',description:'Standardised stats and 100 HP. Guard counters Quick Strike. Quick beats Elemental. Elemental breaks Guard. Affinity adds 4 to Elemental damage.'},
+ unlimited:{name:'Unlimited Arena',short:'Unlimited',description:'Each species has its own stats and Arena move power. Level, training and equipment count. Your cloud-saved build is fixed when you enter; opponents may be stronger. Separate Unlimited ranking.'}
+};
+let busy=false;
+let currentArenaMatch=null, arenaConnection=null, arenaUser=null;
+let arenaInterrupted=false, arenaMode='balanced';
+function renderArenaMode(){
+ const mode=arenaModes[arenaMode];
+ el('arenaMode').value=arenaMode;
+ el('arenaModeDescription').textContent=mode.description;
+ el('arenaRanked').textContent='Find '+mode.short+' Ranked Battle';
+ el('arenaLeaderboard').textContent=mode.short+' Leaderboard';
+ el('arenaLeadersTitle').textContent=mode.short+' Leaderboard';
+}
+function arenaControls(){
+ const m=currentArenaMatch;
+ for(const id of ['arenaFriend','arenaJoin','arenaRanked'])el(id).disabled=busy||arenaInterrupted||!!m||!el('arenaMonster').value;
+ for(const id of ['arenaMode','arenaMonster','arenaLoad','arenaCode'])el(id).disabled=busy||arenaInterrupted||!!m;
+ for(const b of document.querySelectorAll('[data-arena-move]'))b.disabled=busy||arenaInterrupted||m?.phase!=='active'||!!m.locked;
+ el('arenaLeaderboard').disabled=busy;
+ el('arenaExit').disabled=busy||arenaInterrupted||!m;
+ el('arenaExit').textContent=['done','closed'].includes(m?.phase)?'Dismiss result':m?.phase==='waiting'?'Cancel search':'Concede battle';
+}
+function renderArenaHP(id,hp,maxHp){
+ const parsed=Number(maxHp), maximum=Number.isFinite(parsed)&&parsed>0?Math.max(1,Math.floor(parsed)):100;
+ const value=Math.max(0,Math.min(maximum,Math.floor(Number(hp)||0)));
+ el(id).max=maximum;el(id).value=value;
+ if(el(id).style)el(id).style.accentColor=value<=maximum*.25?'#ef4444':value<=maximum*.5?'#fbbf24':'#22c55e';
+ el(id+'Text').textContent=value+' / '+maximum+' HP';
+}
+let pendingArenaFX=null;
+function resolvedArenaFX(before,match){
+ if(!before||!match||before.id!==match.id){pendingArenaFX=null;return;}
+ if(!match.note||before.note===match.note)return;
+ const moves=[...match.note.matchAll(/(Quick Strike|Guard|Elemental Strike) dealt (\d+)/gi)];
+ if(moves.length!==2)return;
+ const chosen=pendingArenaFX?.id===match.id?pendingArenaFX.move:null;
+ pendingArenaFX=null;
+ const own=el('arenaOwnHP'),foe=el('arenaEnemyHP');
+ // The server lists seat A first, which need not be the local player.
+ const mine=moves.findIndex(m=>m[1]===chosen);
+ const first=mine>=0?mine:moves.findIndex(m=>Number(m[2])===before.enemyHp-match.enemyHp);
+ if(first<0||(!chosen&&moves[0][2]===moves[1][2]&&moves[0][1]!==moves[1][1]))return;
+ const replyStopped=match.note.includes('knockout stopped');
+ const actions=[[moves[first][1],own,foe],[moves[1-first][1],foe,own]];
+ if(match.first==='opponent')actions.reverse();
+ actions.forEach(([title,source,target],i)=>{
+   if(i&&replyStopped)return;
+   setTimeout(()=>{
+     if(currentArenaMatch?.id===match.id&&currentArenaMatch.note===match.note)
+       window.scanbornMoves?.play(title==='Guard'?source:target,source,title);
+   },i*790);
+ });
+}
+function arenaSpeciesName(name){
+ return name==='Luminox'||name==='Glimoth'?'Luminala':name;
+}
+function syncArenaMusic(match){
+ if(!el('liveSeekerLobby').open)return;
+ const music=window.ScanbornMusic;
+ if(match?.phase==='active')music?.scene('arena');
+ else if(match?.phase==='done'&&['Victory','Defeat'].includes(match.result))music?.cue(match.result.toLowerCase(),'live-'+match.id,'home');
+ else music?.scene('home');
+}
+function renderArenaMatch(match){
+ const previousArenaMatch=currentArenaMatch;
+ currentArenaMatch=match||null;
+ syncArenaMusic(match);
+ if(arenaModes[match?.mode])arenaMode=match.mode;
+ renderArenaMode();
+ el('arenaMatch').hidden=!match;
+ el('liveSeekerLobby').classList?.toggle('arena-fighting',match?.phase==='active');
+ if(match?.phase==='active'&&previousArenaMatch?.phase!=='active')el('liveSeekerLobby').scrollTop=0;
+ resolvedArenaFX(previousArenaMatch,match);
+ arenaControls();
+ if(!match)return;
+ const mode=arenaModes[arenaMode];
+ el('arenaMatchTitle').textContent=mode.name+' · '+(match.result||match.phase);
+ el('arenaOwnName').textContent=arenaSpeciesName(match.name||match.family||'')+(arenaMode==='unlimited'&&match.level?' · Lv. '+match.level:'');
+ el('arenaEnemyName').textContent=match.phase==='waiting'?'Waiting for opponent':
+  arenaSpeciesName(match.enemyName||match.enemy||'Opponent')+(arenaMode==='unlimited'&&match.enemyLevel?' · Lv. '+match.enemyLevel:'')+(match.opponent?' · '+match.opponent:'');
+ renderArenaHP('arenaOwnHP',match.hp,match.maxHp);
+ renderArenaHP('arenaEnemyHP',match.enemyHp,match.enemyMaxHp);
+ if(match.id){globalThis.window?.ScanbornInterfaceFX?.heal(el('arenaOwnHP'),match.name||match.family||'own',match.id,Number(match.hp),Number(match.maxHp),el('arenaOwnHP').parentElement);globalThis.window?.ScanbornInterfaceFX?.heal(el('arenaEnemyHP'),match.enemyName||match.enemy||'enemy',match.id,Number(match.enemyHp),Number(match.enemyMaxHp),el('arenaEnemyHP').parentElement);}
+ el('arenaEnemyHP').hidden=match.phase==='waiting';
+ el('arenaEnemyHPText').hidden=match.phase==='waiting';
+ el('arenaBattleNote').textContent=match.note||'';
+ updateArenaClock();
+}
+const arenaProgressRanks=new Map();
+function renderArenaResponse(data){
+ const oldMatch=currentArenaMatch;
+ const responseMode=data.match?.mode||data.mode||arenaMode;
+ const oldRank=arenaProgressRanks.get(responseMode);
+ const newRank=Number(data.rank);
+ if(Number.isSafeInteger(newRank)&&newRank>0)arenaProgressRanks.set(responseMode,newRank);
+ else arenaProgressRanks.delete(responseMode);
+ if(oldMatch?.id&&oldMatch.id===data.match?.id&&oldMatch.phase==='active'&&data.match.phase==='done'&&Number.isSafeInteger(oldRank)&&Number.isSafeInteger(newRank)&&newRank>0&&newRank<oldRank){
+   window.ScanbornProgressionFX?.notify({kind:'rank',type:'metal',color:'#80caff',title:'RANKED ARENA',label:'Rank #'+oldRank+' → #'+newRank,detail:arenaModes[responseMode]?.name||'Arena',host:el('liveSeekerLobby'),duration:3.2});
+ }
+ const nextMode=data.match?.mode||data.mode;
+ if(arenaModes[nextMode])arenaMode=nextMode;
+ renderArenaMatch(data.match);
+ const rating=Number.isFinite(Number(data.rating))?Number(data.rating):1000;
+ el('arenaRating').textContent=arenaModes[arenaMode].name+' · Rating '+rating+(data.rank?' · Rank '+data.rank:' · Unranked');
+ const list=el('arenaLeaders');list.replaceChildren();
+ for(const leader of (Array.isArray(data.leaders)?data.leaders:[])){
+  const li=document.createElement('li');li.textContent=leader.name+' — '+leader.rating;list.append(li);
+ }
+ if(!list.children.length){const li=document.createElement('li');li.textContent='No ranked results yet.';list.append(li);}
+ globalThis.window?.ScanbornInterfaceFX?.rank(responseMode,Number(data.rank),Number(data.rating),list,data.leaders);
+}
+function updateArenaClock(){
+ const m=currentArenaMatch;
+ if(!m)return;
+ const seconds=Math.ceil((Date.parse(m.deadline)-Date.now())/1000),remaining=Number.isFinite(seconds)?Math.max(0,seconds):0;
+ el('arenaTurn').textContent=m.phase==='active'?'Turn '+m.turn+' · '+remaining+'s'+(m.locked?' · Move locked':''):m.phase==='waiting'?'Waiting · '+remaining+'s':m.phase;
+}
+async function connectArena(){
+ if(arenaConnection)return arenaConnection;
+ const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
+ const {connectCloud}=await import('./cloud-save.mjs?v=20261218-random-scans');
+ arenaConnection=connectCloud(createClient);
+ return arenaConnection;
+}
+async function run(action,move,resume=false){
+ if(busy)return;
+ const reading=action==='read'||action==='leaderboard';
+ if(arenaInterrupted&&!reading)return;
+ busy=true;arenaControls();
+ const status=el('arenaOnlineStatus');if(action!=='read')status.textContent='Connecting…';
+ try{
+  const {client,transport}=await connectArena();
+  const {data,error}=await client.auth.getUser();
+  if(error||!data.user?.email_confirmed_at){
+   const authError=Error('Sign in with a verified Seeker account first.');authError.code='AUTH_REQUIRED';throw authError;
+  }
+  let requestedAction=action;
+  if(arenaUser&&arenaUser!==data.user.id){
+   arenaProgressRanks.clear();globalThis.window?.ScanbornInterfaceFX?.arenaReset();
+   renderArenaMatch(null);el('arenaMonster').replaceChildren(new Option('Reload collection',''));
+   el('arenaLeaders').replaceChildren();el('arenaLeaderboardPanel').hidden=true;
+   el('arenaRating').textContent=arenaModes[arenaMode].name+' · Loading your rating…';
+   arenaInterrupted=false;
+   if(['move','exit','dismiss'].includes(action))requestedAction='read';
+  }
+  arenaUser=data.user.id;
+  if(requestedAction==='load'){
+   const row=await transport.read(data.user.id);
+   const saved=row?.payload?.data?.monsterCollection;
+   const monsters=typeof saved==='string'?JSON.parse(saved||'[]'):(saved||[]);
+   if(!Array.isArray(monsters))throw Error('Your cloud collection could not be loaded. Save your collection and try again.');
+   const select=el('arenaMonster');select.replaceChildren(new Option('Choose a monster',''));
+   for(const m of monsters){
+    if(m?.barcode&&m.familyId&&!m.reserved&&!m.donated){
+     const level=Math.max(1,Math.min(100,Math.floor(Number(m.level)||1)));
+     select.add(new Option(arenaSpeciesName(m.name||m.familyId)+' · Lv. '+level+(m.rarity?' · '+m.rarity:''),String(m.barcode)));
+    }
+   }
+   status.textContent=select.options.length>1?'Choose a cloud-saved monster.':'No eligible cloud-saved monsters. Save your collection to the cloud first.';
+   return;
+  }
+  const barcode=el('arenaMonster').value,code=el('arenaCode').value.trim();
+  if(['friend','join','ranked'].includes(requestedAction)&&!barcode)throw Error('Choose a monster first.');
+  if(requestedAction==='join'&&!code)throw Error('Enter an invitation code.');
+  const result=await client.rpc('seeker_arena',{p_action:requestedAction==='leaderboard'?'read':requestedAction,p_arg:{
+   mode:arenaMode,barcode,code,id:currentArenaMatch?.id,phase:currentArenaMatch?.phase,turn:currentArenaMatch?.turn,move
+  }});
+  if(result.error)throw result.error;
+  if(!result.data)throw Error('Arena unavailable. Please try again.');
+  arenaInterrupted=false;
+  if(requestedAction==='move' && currentArenaMatch)pendingArenaFX={id:currentArenaMatch.id,move};
+  if(requestedAction==='leaderboard')el('arenaLeaderboardPanel').hidden=false;
+  renderArenaResponse(result.data);
+  const match=currentArenaMatch;
+  if(resume&&['waiting','active','done','closed'].includes(match?.phase)&&!el('liveSeekerLobby').open){el('liveSeekerLobby').showModal();syncArenaMusic(match);}
+  status.textContent=match?.code?'Invitation code: '+match.code+' · '+arenaModes[arenaMode].name:
+   match?.phase==='waiting'?'Searching for a '+arenaModes[arenaMode].short+' opponent…':
+   match?.phase==='active'?(match.locked?'Move locked. Waiting for your opponent.':'Choose your move.'):
+   match?'Dismiss the result to start another battle or change Arena mode.':'Ready for '+arenaModes[arenaMode].name+'.';
+ }catch(e){
+  if(currentArenaMatch||(reading&&e.code!=='AUTH_REQUIRED')){
+   arenaInterrupted=true;status.textContent='Connection or session interrupted. Rechecking battle; the server turn timer continues.';
+  }else status.textContent=e.message||'Arena unavailable.';
+ }finally{busy=false;arenaControls();}
+}
+el('arenaMode').addEventListener('change',()=>{
+ if(busy||arenaInterrupted||currentArenaMatch){renderArenaMode();return;}
+ arenaMode=arenaModes[el('arenaMode').value]?el('arenaMode').value:'balanced';
+ renderArenaMode();el('arenaLeaders').replaceChildren();el('arenaLeaderboardPanel').hidden=true;
+ el('arenaRating').textContent=arenaModes[arenaMode].name+' · Loading your rating…';
+ run('read');
+});
+el('arenaLoad').addEventListener('click',()=>run('load'));
+el('arenaMonster').addEventListener('change',arenaControls);
+el('arenaRanked').addEventListener('click',()=>run('ranked'));
+el('arenaFriend').addEventListener('click',()=>run('friend'));
+el('arenaJoin').addEventListener('click',()=>run('join'));
+el('arenaLeaderboard').addEventListener('click',()=>run('leaderboard'));
+el('arenaExit').addEventListener('click',()=>{
+ if(['done','closed'].includes(currentArenaMatch?.phase))run('dismiss');
+ else if(currentArenaMatch?.phase==='waiting'||confirm('Concede this battle? A ranked concession counts as a defeat.'))run('exit');
+});
+for(const b of document.querySelectorAll('[data-arena-move]'))b.addEventListener('click',()=>run('move',b.dataset.arenaMove));
+el('liveSeekerArenaButton').addEventListener('click',()=>{syncArenaMusic(currentArenaMatch);run('read');});
+el('liveSeekerLobby').addEventListener('close',()=>window.ScanbornMusic?.scene('home',true));
+// Only resume automatically for explicit account-mode visits; guest play stays local.
+if(typeof location!=='undefined'){
+ const entry=new URLSearchParams(location.search);
+ if(entry.get('account')==='1'&&entry.get('guest')!=='1'&&entry.get('test')!=='1')run('read',undefined,true);
+}
+function pollArenaStatus(){
+ if(document.hidden||!el('liveSeekerLobby').open)return;
+ if(arenaInterrupted||['waiting','active'].includes(currentArenaMatch?.phase))return run('read');
+}
+setInterval(()=>{if(!document.hidden&&el('liveSeekerLobby').open)updateArenaClock();},1000);
+setInterval(pollArenaStatus,3000);
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden||!el('liveSeekerLobby').open)return;
+ updateArenaClock();
+ void pollArenaStatus();
+});
+renderArenaMode();arenaControls();
+</script></body>
+</html>
+
