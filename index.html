@@ -520,6 +520,10 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 </section>
 <section id="scannerSection" class="scanner-panel" style="display:none">
   <h2>Rift Scanner</h2>
+  <div id="scanRecoveryPanel" class="inventory-card" hidden>
+    <p id="scanRecoveryMessage" role="status"></p>
+    <button id="resumePendingScan" type="button" class="secondary">Resume interrupted scan</button>
+  </div>
   <div id="firstHuntCameraGuide" hidden>
     <p>Scan the starter barcode from another screen or upload a picture of it.</p>
     <button id="firstHuntBack" class="secondary" type="button">Back to starter barcode</button>
@@ -1183,7 +1187,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="interface-effects.js?v=2"></script>
 <script src="polish-effects.js?v=20261218-battle-no-aura1"></script>
 <script src="game-music.js?v=20261218-audio-mixer1"></script>
-<script src="script.js?v=20261219-pvp-beta2"></script>
+<script src="script.js?v=20261219-scan-recovery1"></script>
 <script src="online-battle-view.js?v=20261219-pvp-beta4"></script>
 <script src="battle-hub.js?v=20261218-hub1"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>
