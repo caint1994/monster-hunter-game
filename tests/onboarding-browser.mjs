@@ -43,7 +43,11 @@ test('new guest starter, camera back, persisted collection and real tutorial bat
   // exists and the player must be able to continue without collecting twice.
   await page.reload();
   await page.locator('#homeSection').waitFor({state:'visible'});
-  assert.deepEqual(await readCollection(page),starter);
+  const restored=await readCollection(page);
+  assert.equal(restored.length,1);
+  // The normal load migration initializes missing masteryWins to zero.
+  const normalized=m=>({...m,masteryWins:m.masteryWins??0});
+  assert.deepEqual(normalized(restored[0]),normalized(starter[0]));
   assert.equal(await page.locator('#firstHuntSection').isVisible(),false);
   assert.equal(await page.locator('#firstHuntBattle').isVisible(),true);
   assert.match(await page.locator('#newSeekerProgress').innerText(),/1 of 3/);
@@ -66,10 +70,11 @@ test('new guest starter, camera back, persisted collection and real tutorial bat
   const missions=await readMissions(page);
   console.log('Tutorial completed:',result,'lifetime wins:',missions.lifetimeWins||0);
   await page.evaluate(()=>window.showSection('homeSection'));
-  // Known issue audit: record whether the guide remains accessible after win.
+  // A winning player still needs the first retail scan.
   if(/VICTORY/.test(result)){
    assert.equal(missions.lifetimeWins,1);
    assert.equal(await page.locator('#newSeekerGuide').isVisible(),true,'first retail scan is still incomplete; guide should remain visible');
+   assert.match(await page.locator('#newSeekerProgress').innerText(),/2 of 3/);
   }else{
    assert.equal(await page.locator('#firstHuntBattle').isVisible(),true,'lost tutorial must be retryable');
   }
