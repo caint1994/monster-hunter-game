@@ -103,7 +103,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         import("./cloud-save.mjs?v=20261218-random-scans"),
         import("./account-session.mjs?v=137.8.37"),
         import("./account-storage.mjs?v=20261218-auto-reconcile1"),
-        import("./cloud-autosave.mjs?v=20261218-wild-save-origin1")
+        import("./cloud-autosave.mjs?v=20261219-adaptive-background")
       ]);
       const {client, transport} = connectCloud(createClient);
       let userId = null;
@@ -12921,16 +12921,16 @@ function checkpointSave(){
     return true;
   }catch(e){saveNotice("Recovery checkpoint failed • export a backup");return false;}
 }
-function accountCheckpoint(){
+function accountCheckpoint(background=false){
  if(secureWildPending())return;
  checkpointSave();
  if(currentSection==="settingsSection")renderRecoveryPanel();
  if(accountAutosave&&collectionWritable&&bestiaryWritable&&inventoryWritable&&regionWritable&&bossMedalsWritable&&championshipWritable&&economyWritable&&missionsWritable&&expansionWritable){
-   return accountAutosave.flush();
+   return background===true && typeof accountAutosave.backgroundFlush==="function" ? accountAutosave.backgroundFlush() : accountAutosave.flush();
  }
 }
 // Keep explicit saves, visibility-hide, pagehide and reconnect checkpoints.
-window.setInterval?.(()=>{if(!document.hidden)accountCheckpoint();},30000);
+window.setInterval?.(()=>{if(!document.hidden)accountCheckpoint(true);},30000);
 window.setInterval?.(() => void refreshGiftNotice(),60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) void refreshGiftNotice(); });
 window.setInterval?.(() => {
