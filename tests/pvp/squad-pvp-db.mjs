@@ -12,19 +12,41 @@ try {
  await c.query(read('./auth-fixture.sql'));
  await c.query("create schema seeker_arena; create table public.player_saves(user_id uuid primary key,payload jsonb); create table seeker_arena.players(uid uuid,alias text,unlimited_rating int,unlimited_played int);");
  await c.query(read('./legacy-arena-fixture.sql'));
+ await c.query(read('./combat-rules-fixture.sql'));
  await c.query(read('../../supabase/migrations/20261219160000_squad_pvp.sql'));
+ await c.query(read('../../supabase/migrations/20261219163000_squad_pvp_combat.sql'));
  const users=['aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa','bbbbbbbb-bbbb-4bbb-abbb-bbbbbbbbbbbb','cccccccc-cccc-4ccc-accc-cccccccccccc'];
  const ids=['m1','m2','m3']; const monsters=[{barcode:'m1',familyId:'electric',name:'Stormvex',level:15,rarity:'Rare'},{barcode:'m2',familyId:'fire',name:'Emberfang',level:90,rarity:'Epic'},{barcode:'m3',familyId:'water',name:'Tideclaw',level:59,rarity:'Common'}];
- for(const u of users){await c.query('insert into auth.users(id,email_confirmed_at) values($1,now())',[u]);await c.query('insert into public.player_saves values($1,$2)',[u,{data:{monsterCollection:JSON.stringify(monsters),monsterDiscoveryExpansion:JSON.stringify({equipped:{m1:'e1'},claims:{e1:{kind:'equipment',gear:'core',tier:4}}})}}]);}
+ for(const u of users){await c.query('insert into auth.users(id,email_confirmed_at) values($1,now())',[u]);await c.query('insert into public.player_saves values($1,$2)',[u,{data:{monsterCollection:JSON.stringify(monsters),monsterInventory:JSON.stringify({potion:3,battery:2,shield:1}),monsterDiscoveryExpansion:JSON.stringify({equipped:{m1:'e1'},claims:{e1:{kind:'equipment',gear:'core',tier:4}}})}}]);}
  const rpc=async(u,action,arg={})=>{await c.query('set role authenticated');await c.query("select set_config('request.jwt.claim.sub',$1,false)",[u]);try{return (await c.query('select public.seeker_squad_arena($1,$2) res',[action,arg])).rows[0].res}finally{await c.query('reset role')}};
  for (const mode of ['casual','competitive']) {
    let h=await rpc(users[0],'friend',{mode,team:ids}); assert.equal(h.match.phase,'waiting');assert.ok(h.match.code);assert.equal(h.match.team.length,3);assert.equal(h.match.level,mode==='casual'?50:15);
    await assert.rejects(rpc(users[1],'join',{mode:mode==='casual'?'competitive':'casual',team:ids,code:h.match.code}));
    let g=await rpc(users[1],'join',{mode,team:ids,code:h.match.code.toLowerCase()});assert.equal(g.match.phase,'active');
    h=await rpc(users[0],'read',{mode});assert.equal(h.match.enemyTeam.length,3);assert.equal(h.match.team[0].name,'Stormvex');
+   assert.ok(h.match.actions.some(a=>a.id==='physical'&&a.available));
+   assert.ok(h.match.signal>=0);
+   if(mode==='casual'){
+     assert.ok(h.match.team.every(m=>m.level===50));
+     assert.ok(!h.match.actions.some(a=>a.group==='items'));
+     await assert.rejects(rpc(users[0],'move',{mode,id:h.match.id,turn:1,move:'Item:battery'}));
+   }else{
+     assert.equal(h.match.actions.find(a=>a.id==='Item:battery').count,2);
+   }
    let a=await rpc(users[0],'move',{mode,id:h.match.id,turn:1,move:'Switch:1'});assert.ok(a.match.locked);
-   let b=await rpc(users[1],'move',{mode,id:g.match.id,turn:1,move:'Elemental Strike'});assert.equal(b.match.turn,2);assert.equal(b.match.locked,false);
+   let b=await rpc(users[1],'move',{mode,id:g.match.id,turn:1,move:'physical'});assert.equal(b.match.turn,2);assert.equal(b.match.locked,false);
    h=await rpc(users[0],'read',{mode});assert.equal(h.match.active,1);assert.equal(h.match.name,'Emberfang');
+   assert.ok(h.match.events.length>=1);
+   if(mode==='competitive'){
+     const turn=h.match.turn;
+     await rpc(users[0],'move',{mode,id:h.match.id,turn,move:'Item:battery'});
+     await rpc(users[0],'move',{mode,id:h.match.id,turn,move:'Item:battery'});
+     await rpc(users[1],'move',{mode,id:h.match.id,turn,move:'physical'});
+     h=await rpc(users[0],'read',{mode});
+     assert.equal(h.match.actions.find(a=>a.id==='Item:battery').count,1);
+     const saved=(await c.query('select payload from public.player_saves where user_id=$1',[users[0]])).rows[0].payload;
+     assert.equal(JSON.parse(saved.data.monsterInventory).battery,2);
+   }
    let fin=await rpc(users[0],'exit',{mode,id:h.match.id,phase:'active'});assert.equal(fin.match.result,'Defeat');
    await rpc(users[0],'dismiss',{mode,id:h.match.id});await rpc(users[1],'dismiss',{mode,id:h.match.id});
    // Public queue cannot consume a friend invitation or mismatched mode.
@@ -55,10 +77,10 @@ try {
    host=await rpc(users[0],'read',{mode:'competitive'});
    if(host.match.phase==='done'){ended=true;break;}
    const turn=host.match.turn;
-   await rpc(users[0],'move',{mode:'competitive',id:host.match.id,turn,move:'Quick Strike'});
+   await rpc(users[0],'move',{mode:'competitive',id:host.match.id,turn,move:'physical'});
    const duplicate=await rpc(users[0],'move',{mode:'competitive',id:host.match.id,turn,move:'Guard'});
    assert.equal(duplicate.match.locked,true);
-   guest=await rpc(users[1],'move',{mode:'competitive',id:host.match.id,turn,move:'Elemental Strike'});
+   guest=await rpc(users[1],'move',{mode:'competitive',id:host.match.id,turn,move:'physical'});
    if(guest.match.phase==='done'){ended=true;break;}
  }
  assert.equal(ended,true);
@@ -71,6 +93,32 @@ try {
  await assert.rejects(rpc(users[0],'friend',{mode:'casual',team:['not-owned']}));
  await c.query('set role anon');await assert.rejects(c.query("select public.seeker_squad_arena('read','{}')"));await c.query('reset role');
  const snaps=await c.query("select seeker_arena.squad_build($1,$2,'casual') as casual,seeker_arena.squad_build($1,$2,'competitive') as competitive",[users[0],JSON.stringify(ids)]);
- assert.equal(snaps.rows[0].casual[0].gear,null);assert.equal(snaps.rows[0].competitive[0].gear.kind,'core');
+ assert.equal(snaps.rows[0].casual[0].gear,null);assert.equal(snaps.rows[0].competitive[0].gear,'core');
  console.log('ownership, duplicate rejection, level, equipment and anonymous restrictions PASS');
+ // All species, including Mythicals and the renamed Luminala, must produce
+ // valid battle snapshots and be able to execute their core and surge attacks.
+ const catalog=(await c.query("select species,family from private.wild_species_identity where rules_version='138.10.1' order by species")).rows;
+ assert.equal(catalog.length,52);
+ let actionsTested=0;
+ for(const [i,species] of catalog.entries()){
+   const monster={name:species.species==='Luminox'?'Luminala':species.species,familyId:species.family,level:100,barcode:'catalog-'+i,rarity:i%5===0?'Mythical':'Rare'};
+   const snap=(await c.query("select seeker_arena.squad_snapshot($1,'{}','casual') as m",[monster])).rows[0].m;
+   assert.equal(snap.level,50);assert.equal(snap.gear,null);assert.ok(snap.maxHp>0);
+   const full={...snap,signal:100,hp:Math.max(1,snap.maxHp-10)};
+   const target={...snaps.rows[0].casual[0],signal:100};
+   const team=[full],foe=[target],stock={potion:1,battery:1,shield:1},meter={charge:100,used:false};
+   const args=[JSON.stringify(team),JSON.stringify(foe),JSON.stringify(stock),JSON.stringify(meter)];
+   const options=(await c.query("select seeker_arena.pvp_actions($1,0,$2,0,$3,$4,'competitive',1) as actions",args)).rows[0].actions;
+   assert.ok(options.some(a=>a.id==='Surge'&&a.available),monster.name);
+   assert.ok(options.some(a=>a.id==='Signature'&&a.available),monster.name);
+   for(const id of ['physical','energy','Guard','Signature','Surge','Plan:focus','Overload:amplify','Item:shield']){
+     const result=(await c.query("select seeker_arena.pvp_act($1,0,$2,0,$3,$4,$4,'competitive',1,$5) as result",[...args,id])).rows[0].result;
+     assert.ok(result.team[0].hp>=0 && result.team[0].hp<=result.team[0].maxHp,monster.name+' '+id);
+     assert.ok(result.enemy[0].hp>=0 && result.enemy[0].hp<=result.enemy[0].maxHp,monster.name+' '+id);
+     assert.ok(result.event.note,monster.name+' '+id);actionsTested++;
+   }
+ }
+ assert.equal(actionsTested,416);
+ await c.query('set role authenticated');await assert.rejects(c.query("select seeker_arena.pvp_item_stock('aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa','competitive')"));await c.query('reset role');
+ console.log('52 species, 416 combat action executions and direct helper access rejection PASS');
 } finally{await c.end()}

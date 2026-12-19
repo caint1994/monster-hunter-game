@@ -239,3 +239,31 @@ test("Arena stops hidden polling and immediately reconciles the server turn on f
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
+
+test('new combat action list respects Signal, mode, item stock and turn lock on iPhone viewport',async()=>{
+ const{page,context,errors}=await visit('?account=1&resume=1');
+ try{
+  await page.evaluate(()=>{
+   Object.assign(arenaTest.match,{signal:20,enemySignal:35,overload:{charge:40,used:false},condition:'burn',actions:[
+    {id:'physical',name:'Fang Strike',group:'moves',gain:20,available:true},
+    {id:'energy',name:'Energy Burst',group:'moves',cost:35,available:false},
+    {id:'Item:battery',name:'Signal Battery',group:'items',count:2,available:true},
+    {id:'Surge',name:'Cinderheart Rush',group:'overload',available:false}
+   ]}); void arenaTest.poll();
+  });
+  await page.waitForFunction(()=>!document.getElementById('arenaDynamicActions').hidden);
+  assert.equal(await page.locator('#arenaLegacyActions').isVisible(),false);
+  assert.match(await page.locator('#arenaSignalLine').innerText(),/20 \/ 100.*burn/);
+  assert.ok(await page.locator('[data-arena-action="energy"]').isDisabled());
+  assert.equal(await page.locator('[data-arena-action="physical"]').isDisabled(),false);
+  await page.locator('#arenaDynamicActions summary').filter({hasText:'Battle items'}).click();
+  assert.match(await page.locator('[data-arena-action="Item:battery"]').innerText(),/×2/);
+  await page.locator('[data-arena-action="Item:battery"]').click();
+  await page.waitForFunction(()=>arenaTest.match.locked);
+  assert.ok(await page.locator('[data-arena-action="physical"]').isDisabled());
+  assert.equal(await page.evaluate(()=>arenaTest.calls.filter(x=>x.args.p_action==='move').at(-1).args.p_arg.move),'Item:battery');
+  await page.evaluate(()=>{arenaTest.match.mode='casual';arenaTest.match.locked=false;void arenaTest.poll()});
+  await page.waitForFunction(()=>!document.querySelector('[data-arena-action="Item:battery"]'));
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
