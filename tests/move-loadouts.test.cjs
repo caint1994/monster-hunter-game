@@ -66,11 +66,13 @@ test("invalid, duplicate and locked moves and unowned items cannot replace the c
 });
 test("both new items affect actual hit rolls and are available in scanned drops",()=>{
  const {a,b,c}=setup();
- assert.equal(c.moveAccuracy("slam",a),100);
- assert.equal(c.moveCrit("physical",b),17);
- assert.equal(c.rollCoreHit("physical",10,()=>.16,b).damage,15);
- assert.equal(c.rollCoreHit("slam",10,()=>.95,a).damage,10);
- assert.equal(c.rollCoreHit("slam",10,()=>.95,b).damage,0);
+ assert.equal(c.moveAccuracy("slam",a),92);
+ assert.equal(c.moveCrit("physical",b),11);
+ assert.equal(c.rollCoreHit("physical",10,()=>.109,b).damage,15);
+ assert.equal(c.rollCoreHit("slam",10,()=>.919,a).damage,10);
+ assert.equal(c.rollCoreHit("slam",10,()=>.92,a).damage,0);
+ assert.equal(c.rollCoreHit("physical",10,()=>.11,b).damage,10);
+ assert.equal(c.rollCoreHit("slam",10,()=>.919,b).damage,0);
  const gear=new Set(Array.from({length:500},(_,i)=>c.expansionReward(String(1000000000000+i)).gear));
  assert.equal(gear.size,10);
  assert.ok(gear.has("scope")&&gear.has("lens"));
