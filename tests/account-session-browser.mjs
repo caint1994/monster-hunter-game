@@ -1256,6 +1256,7 @@ test("Home Seeker card gives one-tap access, accurate rank rewards and current V
     const updated=await page.locator(homeCanvas).evaluate(c=>c.toDataURL());
     await page.locator('#mainGameNav [data-section="battleSection"]').click();
     await page.locator('#arenaModeButton').click();
+    await page.locator('.squad-seeker-details summary').click();
     const battle=page.locator('#battleHunterIdentity');await battle.waitFor();
     await battle.getByText('Updated Seeker',{exact:true}).waitFor();
     await page.waitForFunction(expected=>document.querySelector('#battleHunterIdentity canvas')?.toDataURL()===expected,updated,{timeout:15000});
