@@ -45,9 +45,9 @@ const post=async(action,arg)=>{
  const response=await fetch('/rpc/'+seat,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,arg})});
  return await response.json();
 };
-window.testOnline={last:null,calls:[],connection:{client:{
+window.testOnline={last:null,calls:[],failNextMove:false,connection:{client:{
  auth:{getUser:async()=>({data:{user:{id:${JSON.stringify(users)}[seat],email_confirmed_at:'2026-12-19T00:00:00Z'}}})},
- rpc:async(name,args)=>{const result=await post(args.p_action,args.p_arg);testOnline.calls.push(args);if(result.data)testOnline.last=result.data;return result;}
+ rpc:async(name,args)=>{testOnline.calls.push(args);if(testOnline.failNextMove&&args.p_action==='move'){testOnline.failNextMove=false;return {error:{message:'Synthetic request failure',code:'XX000'}};}const result=await post(args.p_action,args.p_arg);if(result.data)testOnline.last=result.data;return result;}
 },transport:{read:async()=>({payload:await (await fetch('/save/'+seat)).json()})}}};
 `;
  const html=markup.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,'').replace('</body>',scripts.map(f=>'<script src="'+f+'"></script>').join('')+'<script type="module">'+fixture+'\n'+controller+'\nwindow.testOnline.ready=true;</script></body>');
@@ -135,6 +135,40 @@ window.testOnline={last:null,calls:[],connection:{client:{
    if(mode==='competitive'&&channel==='friend'){
     // Reload one complete game session, then recover the same active match.
     await open(a,0);await waitNative(a);await waitTurn(a,3);await checkHealth(a);
+   }
+   // Reproduce the reported third-turn sequence on two independent mobile
+   // clients: one locked action, a rejected second request, then recovery.
+   // A local fixture controls HP only to exercise actual KO and replacement.
+   if(mode==='casual'&&channel==='friend'){
+    await admin.query("update seeker_arena.squad_rooms set tb=jsonb_set(jsonb_set(tb,'{0,hp}','1'),'{1,hp}','1') where id=$1",[mA.id]);
+    await a.waitForFunction(()=>testOnline.last.match.enemyHp===1);
+    await b.waitForFunction(()=>testOnline.last.match.hp===1);
+    await a.bringToFront();await a.locator('#attackButton').click();
+    await a.waitForFunction(()=>testOnline.last.match.locked&&document.getElementById('pvpActionStatus').textContent.includes('waiting for opponent'));
+    assert.ok(await a.locator('#pvpActionStatus').isVisible());
+    await b.bringToFront();await b.evaluate(()=>testOnline.failNextMove=true);
+    await b.locator('#defendButton').click();
+    await b.waitForFunction(()=>document.getElementById('pvpActionStatus').textContent.includes('choose again')&&!document.getElementById('defendButton').disabled);
+    await b.locator('#defendButton').click();
+    await b.waitForFunction(()=>testOnline.last.match.replacement===true);
+    await b.locator('#squadSwitchPanel [data-pvp-action="Switch:1"]').waitFor({state:'visible'});
+    await b.locator('#squadSwitchPanel [data-pvp-action="Switch:1"]').click();
+    await b.waitForFunction(()=>testOnline.last.match.active===1&&!testOnline.last.match.replacement);
+    await a.bringToFront();
+    await a.waitForFunction(()=>testOnline.last.match.enemyActive===1&&!document.getElementById('attackButton').disabled);
+    await a.locator('#attackButton').click();
+    await b.bringToFront();await b.locator('#defendButton').click();
+    await b.waitForFunction(()=>testOnline.last.match?.result==='Defeat');
+    await a.bringToFront();await a.waitForFunction(()=>testOnline.last.match?.result==='Victory');
+    await a.locator('#battleResultTitle').waitFor({state:'visible'});
+    await b.locator('#battleResultTitle').waitFor({state:'visible'});
+    assert.equal(await a.locator('#battleResultTitle').innerText(),'Victory');
+    assert.equal(await b.locator('#battleResultTitle').innerText(),'Defeat');
+    await a.bringToFront();await a.locator('#pvpExitBattle').click();
+    await b.bringToFront();await b.locator('#pvpExitBattle').click();
+    await Promise.all([a.waitForFunction(()=>testOnline.last.match===null),b.waitForFunction(()=>testOnline.last.match===null)]);
+    console.log('Two mobile clients: third-turn failed request recovery, knockout, forced replacement, final victory PASS');
+    continue;
    }
    // Chromium headless pages share a foreground tab on some CI runners.
    // In production a backgrounded phone intentionally pauses polling until

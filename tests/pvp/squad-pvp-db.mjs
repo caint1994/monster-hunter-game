@@ -16,6 +16,7 @@ try {
  await c.query(read('../../supabase/migrations/20261219160000_squad_pvp.sql'));
  assert.equal((await c.query("select has_function_privilege('authenticated','public.seeker_squad_arena(text,jsonb)','EXECUTE') allowed")).rows[0].allowed,false);
  await c.query(read('../../supabase/migrations/20261219163000_squad_pvp_combat.sql'));
+ await c.query(read('../../supabase/migrations/20261219174500_squad_pvp_event_history.sql'));
  const users=['aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa','bbbbbbbb-bbbb-4bbb-abbb-bbbbbbbbbbbb','cccccccc-cccc-4ccc-accc-cccccccccccc'];
  const ids=['m1','m2','m3']; const monsters=[{barcode:'m1',familyId:'electric',name:'Stormvex',level:15,rarity:'Rare'},{barcode:'m2',familyId:'fire',name:'Emberfang',level:90,rarity:'Epic'},{barcode:'m3',familyId:'water',name:'Tideclaw',level:59,rarity:'Common'}];
  for(const u of users){await c.query('insert into auth.users(id,email_confirmed_at) values($1,now())',[u]);await c.query('insert into public.player_saves values($1,$2)',[u,{data:{monsterCollection:JSON.stringify(monsters),monsterInventory:JSON.stringify({potion:3,battery:2,shield:1}),monsterDiscoveryExpansion:JSON.stringify({equipped:{m1:'e1'},claims:{e1:{kind:'equipment',gear:'core',tier:4}}})}}]);}
@@ -199,6 +200,8 @@ try {
  await c.query('set role authenticated');await assert.rejects(c.query("select seeker_arena.pvp_item_stock('aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa','competitive')"));await c.query('reset role');
  console.log('52 species, 416 combat action executions and direct helper access rejection PASS');
  await c.query('update seeker_arena.squad_ranked_rollout set enabled=false');
+ const {runLongMatches}=await import('./long-match.mjs');
+ await runLongMatches(c,rpc);
  const {runTwoPlayerBrowser}=await import('./two-player-browser.mjs');
  await runTwoPlayerBrowser(c,url.href);
 } finally{await c.end()}
