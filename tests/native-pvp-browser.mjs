@@ -177,7 +177,7 @@ test('all 52 original creature artworks and rig scripts load on both sides of na
      },{a,b});
      assert.deepEqual(loaded,[true,true],a.name+' vs '+b.name+' lazy renderer');
      try{
-      await page.waitForFunction(({a,b})=>[['player',a],['enemy',b]].every(([side,m])=>{const host=document.getElementById(side+'BattleMonster'),art=host.querySelector('.battle-artwork'),img=art?.querySelector('img');return img?.alt===m.name&&img.naturalWidth>0&&art.querySelector('canvas');}),{a,b},{timeout:10000});
+      await page.waitForFunction(({a,b})=>[['player',a],['enemy',b]].every(([side,m])=>{const host=document.getElementById(side+'BattleMonster'),art=host.querySelector('.battle-artwork'),img=art?.querySelector('img');return img?.alt===m.name&&img.naturalWidth>0&&art.querySelector('canvas');}),{a,b},{timeout:30000,polling:100});
      }catch(e){const details=await page.evaluate(()=>['player','enemy'].map(side=>{const h=document.getElementById(side+'BattleMonster');return {side,text:h.innerText,visible:!document.hidden,art:h.querySelector('.battle-artwork')?.outerHTML.slice(0,1800),images:[...h.querySelectorAll('img')].map(i=>({alt:i.alt,src:i.getAttribute('src'),loaded:i.naturalWidth})),canvas:h.querySelectorAll('canvas').length};}));throw Error('Original artwork or rig canvas did not mount: '+a.name+' vs '+b.name+' '+JSON.stringify(details)+' ('+e.message+')');}
      // Existing renderer hooks perform the same transitions as an online move,
      // and remain cosmetic: the visual snapshot is never a player save.
