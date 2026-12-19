@@ -1216,6 +1216,11 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <button type="button" data-arena-move="Elemental Strike" disabled>Elemental Strike</button>
 </div><button type="button" id="arenaExit" disabled>Leave battle</button>
 </section>
+<div id="arenaShareInvite" hidden>
+<label for="arenaInviteValue">Your invitation code</label>
+<input id="arenaInviteValue" readonly autocomplete="off">
+<button type="button" id="arenaCopyCode">Copy invitation code</button>
+</div>
 <p id="arenaOnlineStatus" role="status" aria-live="polite"></p>
 <section id="arenaLeaderboardPanel" hidden aria-labelledby="arenaLeadersTitle"><h3 id="arenaLeadersTitle">Balanced Leaderboard</h3><ol id="arenaLeaders"></ol></section>
 <a href="account.html" style="color:inherit">Manage Seeker account</a>
@@ -1227,7 +1232,7 @@ const arenaModes={
  balanced:{name:'Balanced Arena',short:'Balanced',description:'Standardised stats and 100 HP. Guard counters Quick Strike. Quick beats Elemental. Elemental breaks Guard. Affinity adds 4 to Elemental damage.'},
  unlimited:{name:'Unlimited Arena',short:'Unlimited',description:'Each species has its own stats and Arena move power. Level, training and equipment count. Your cloud-saved build is fixed when you enter; opponents may be stronger. Separate Unlimited ranking.'}
 };
-let busy=false;
+let busy=false, pendingArenaOpen=false;
 let currentArenaMatch=null, arenaConnection=null, arenaUser=null;
 let arenaInterrupted=false, arenaMode='balanced';
 function renderArenaMode(){
@@ -1295,6 +1300,8 @@ function renderArenaMatch(match){
  if(arenaModes[match?.mode])arenaMode=match.mode;
  renderArenaMode();
  el('arenaMatch').hidden=!match;
+ el('arenaShareInvite').hidden=!match?.code;
+ el('arenaInviteValue').value=match?.code||'';
  el('liveSeekerLobby').classList?.toggle('arena-fighting',match?.phase==='active');
  if(match?.phase==='active'&&previousArenaMatch?.phase!=='active')el('liveSeekerLobby').scrollTop=0;
  resolvedArenaFX(previousArenaMatch,match);
@@ -1350,8 +1357,8 @@ async function connectArena(){
  return arenaConnection;
 }
 async function run(action,move,resume=false){
- if(busy)return;
- const reading=action==='read'||action==='leaderboard';
+ if(busy){if(action==='open')pendingArenaOpen=true;return;}
+ const reading=action==='read'||action==='leaderboard'||action==='open';
  if(arenaInterrupted&&!reading)return;
  busy=true;arenaControls();
  const status=el('arenaOnlineStatus');if(action!=='read')status.textContent='Connecting…';
@@ -1371,7 +1378,8 @@ async function run(action,move,resume=false){
    if(['move','exit','dismiss'].includes(action))requestedAction='read';
   }
   arenaUser=data.user.id;
-  if(requestedAction==='load'){
+  if(requestedAction==='load'||(requestedAction==='open'&&!currentArenaMatch)){
+   const previous=el('arenaMonster').value;
    const row=await transport.read(data.user.id);
    const saved=row?.payload?.data?.monsterCollection;
    const monsters=typeof saved==='string'?JSON.parse(saved||'[]'):(saved||[]);
@@ -1383,9 +1391,13 @@ async function run(action,move,resume=false){
      select.add(new Option(arenaSpeciesName(m.name||m.familyId)+' · Lv. '+level+(m.rarity?' · '+m.rarity:''),String(m.barcode)));
     }
    }
+   if(Array.from(select.options).some(o=>o.value===previous&&previous))select.value=previous;
+   else if(select.options.length>1)select.value=select.options[1].value;
    status.textContent=select.options.length>1?'Choose a cloud-saved monster.':'No eligible cloud-saved monsters. Save your collection to the cloud first.';
-   return;
+   if(requestedAction==='load')return;
+   requestedAction='read';
   }
+  if(requestedAction==='open')requestedAction='read';
   const barcode=el('arenaMonster').value,code=el('arenaCode').value.trim();
   if(['friend','join','ranked'].includes(requestedAction)&&!barcode)throw Error('Choose a monster first.');
   if(requestedAction==='join'&&!code)throw Error('Enter an invitation code.');
@@ -1403,12 +1415,12 @@ async function run(action,move,resume=false){
   status.textContent=match?.code?'Invitation code: '+match.code+' · '+arenaModes[arenaMode].name:
    match?.phase==='waiting'?'Searching for a '+arenaModes[arenaMode].short+' opponent…':
    match?.phase==='active'?(match.locked?'Move locked. Waiting for your opponent.':'Choose your move.'):
-   match?'Dismiss the result to start another battle or change Arena mode.':'Ready for '+arenaModes[arenaMode].name+'.';
+   match?'Dismiss the result to start another battle or change Arena mode.':el('arenaMonster').value?'Ready for '+arenaModes[arenaMode].name+'.':'Load your cloud collection and choose a monster.';
  }catch(e){
-  if(currentArenaMatch||(reading&&e.code!=='AUTH_REQUIRED')){
+  if(currentArenaMatch||((action==='read'||action==='leaderboard')&&e.code!=='AUTH_REQUIRED')){
    arenaInterrupted=true;status.textContent='Connection or session interrupted. Rechecking battle; the server turn timer continues.';
   }else status.textContent=e.message||'Arena unavailable.';
- }finally{busy=false;arenaControls();}
+ }finally{busy=false;arenaControls();if(pendingArenaOpen){pendingArenaOpen=false;void run('open');}}
 }
 el('arenaMode').addEventListener('change',()=>{
  if(busy||arenaInterrupted||currentArenaMatch){renderArenaMode();return;}
@@ -1422,13 +1434,18 @@ el('arenaMonster').addEventListener('change',arenaControls);
 el('arenaRanked').addEventListener('click',()=>run('ranked'));
 el('arenaFriend').addEventListener('click',()=>run('friend'));
 el('arenaJoin').addEventListener('click',()=>run('join'));
+el('arenaCopyCode').addEventListener('click',async()=>{
+ const input=el('arenaInviteValue');
+ try{await navigator.clipboard.writeText(input.value);el('arenaOnlineStatus').textContent='Invitation code copied.';}
+ catch{input.focus();input.select();el('arenaOnlineStatus').textContent='Select and copy the invitation code.';}
+});
 el('arenaLeaderboard').addEventListener('click',()=>run('leaderboard'));
 el('arenaExit').addEventListener('click',()=>{
  if(['done','closed'].includes(currentArenaMatch?.phase))run('dismiss');
  else if(currentArenaMatch?.phase==='waiting'||confirm('Concede this battle? A ranked concession counts as a defeat.'))run('exit');
 });
 for(const b of document.querySelectorAll('[data-arena-move]'))b.addEventListener('click',()=>run('move',b.dataset.arenaMove));
-el('liveSeekerArenaButton').addEventListener('click',()=>{syncArenaMusic(currentArenaMatch);run('read');});
+el('liveSeekerArenaButton').addEventListener('click',()=>{syncArenaMusic(currentArenaMatch);run('open');});
 el('liveSeekerLobby').addEventListener('close',()=>window.ScanbornMusic?.scene('home',true));
 // Only resume automatically for explicit account-mode visits; guest play stays local.
 if(typeof location!=='undefined'){
