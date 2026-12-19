@@ -7831,6 +7831,8 @@ function selectBattleMode(mode) {
         const disabled=away||(!selected&&(state.full||(monster.rarity==="Mythical"&&state.mythical)));
         if(renderedSelected!==selected){card.classList.toggle("selected",selected);renderedSelected=selected;}
         if(selectButton.textContent!==label)selectButton.textContent=label;
+        selectButton.setAttribute("aria-label",label);
+        selectButton.dataset.squadAction=away?"Away":selected?"Remove":"Select";
         if(selectButton.disabled!==disabled)selectButton.disabled=disabled;
         selectButton.setAttribute("aria-pressed",String(selected));
         card.dataset.squadBlocked=away?"away":!selected&&state.full?"full":!selected&&monster.rarity==="Mythical"&&state.mythical?"mythical":"";
