@@ -10,7 +10,7 @@
   <meta property="og:description" content="Scan everyday barcodes, discover creatures and battle in your browser.">
   <meta property="og:image" content="https://caint1994.github.io/monster-hunter-game/assets/beta/cover.jpg">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="style.css?v=20261220-missions1">
+  <link rel="stylesheet" href="style.css?v=20261220-adventure1">
   <link rel="stylesheet" href="battle-focus.css?v=20261218-forcedswitch1">
   <link rel="stylesheet" href="battle-hub.css?v=20261218-hub1">
   <link rel="stylesheet" href="battle-squad.css?v=20261219-squad1">
@@ -712,7 +712,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
   </details>
 </section>
 
-<section id="adventureSection" class="battle-panel" style="display:none" aria-labelledby="adventureHeading">
+<section id="adventureSection" class="battle-panel adventure-dashboard" style="display:none" aria-labelledby="adventureHeading">
   <h2 id="adventureHeading" tabindex="-1">Adventure</h2>
   <button id="adventureBack" class="secondary battle-setup-back" type="button" hidden>‹ Adventure</button>
   <button id="adventureResume" class="secondary adventure-resume" type="button" hidden></button>
@@ -724,13 +724,13 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
   </nav>
   <div id="adventureMenu" class="adventure-menu-grid">
     <button id="adventureRegionsButton" class="adventure-menu-card" type="button">
-      <strong>Elemental Regions</strong><span id="adventureRegionsNote"></span>
+      <strong>Elemental Regions</strong><span id="adventureRegionsNote"></span><progress id="adventureRegionsMenuProgress" aria-label="Regions cleared" hidden></progress>
     </button>
     <button id="adventureExpeditionsButton" class="adventure-menu-card" type="button">
-      <strong>Expeditions</strong><span id="adventureExpeditionsNote"></span>
+      <strong>Expeditions</strong><span id="adventureExpeditionsNote"></span><progress id="adventureExpeditionsMenuProgress" aria-label="Expedition progress" hidden></progress>
     </button>
     <button id="adventureHabitatsButton" class="adventure-menu-card" type="button">
-      <strong>Elemental Habitats</strong><span id="adventureHabitatsNote"></span>
+      <strong>Elemental Habitats</strong><span id="adventureHabitatsNote"></span><progress id="adventureHabitatsMenuProgress" aria-label="Habitats fully upgraded" hidden></progress>
     </button>
   </div>
   <section id="adventureRegions" aria-labelledby="adventureRegionsHeading" hidden>
@@ -1223,7 +1223,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="interface-effects.js?v=2"></script>
 <script src="polish-effects.js?v=20261218-battle-no-aura1"></script>
 <script src="game-music.js?v=20261218-audio-mixer1"></script>
-<script src="script.js?v=20261220-missions1"></script>
+<script src="script.js?v=20261220-adventure1"></script>
 <script src="online-battle-view.js?v=20261219-pvp-warm1"></script>
 <script src="battle-hub.js?v=20261218-hub1"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>
