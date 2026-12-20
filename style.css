@@ -2936,3 +2936,63 @@ html:has(#scannerRevealDialog[open]),body:has(#scannerRevealDialog[open]){overfl
 @media(max-width:350px){.game #homeSection.home-dashboard{padding:8px}#homeSection #homeScanner,#homeSection #homeStory{padding:11px}#homeSection .home-energy-check{grid-template-columns:minmax(0,1fr)}#homeSection #homeEnergyRefresh{width:100%}#homeSection .home-actions button{padding:8px 6px;gap:5px}#homeSection .home-actions button>span:first-child{width:18px;font-size:17px}#homeSection #homeHunterIdentity.seeker-home-identity{grid-template-columns:56px minmax(0,1fr);padding:9px}}
 .scanborn-high-contrast .game #homeSection :is(#homeScanner,#homeStory,#homeExpeditionTracker,.home-actions button,#homeHunterIdentity){background:#081321;border-color:#b8c8db;color:#fff}
 .scanborn-large-text .game #homeSection :is(.home-actions button,#homeEnergyStatus,#homeStoryNote,#homeStoryProgressText,#homeDailySummary,#homeRewardsSummary,#homeObjectiveSummary){font-size:1rem}
+
+
+/* Seeker Profile: the player's record comes before the optional character controls.
+   Existing V4 canvas moves into the established full-screen editor without duplication. */
+.game #profileSection.seeker-profile-dashboard {padding:12px;text-align:left}
+#profileSection > h2{margin:0 0 12px;text-transform:none;font-size:22px}
+#hunterProfileList{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+#hunterProfileList > .inventory-card{margin:0;padding:14px;box-sizing:border-box;min-width:0;width:100%;text-align:left;align-items:stretch;gap:8px;border-radius:15px;background:linear-gradient(150deg,#172e44,#111e32);border:1px solid #3d5870}
+#hunterProfileList > .inventory-card :is(h2,h3,p){margin:0;overflow-wrap:anywhere}
+#hunterProfileList > .inventory-card h3{font-size:17px;line-height:1.35;color:#d7eef8}
+#hunterProfileList > .inventory-card button:not(.seeker-focus-back){min-height:44px;white-space:normal;overflow-wrap:anywhere}
+#hunterProfileList > .inventory-card > button{margin:0;width:100%}
+#hunterProfileList > #seekerProfileHero{display:grid;grid-template-columns:minmax(0,38%) minmax(0,1fr);gap:12px;align-items:center;background:radial-gradient(ellipse at 5% 50%,#28607988,transparent 75%),linear-gradient(145deg,#20384d,#111c32);border-color:#4c92a3}
+#seekerProfileHero .seeker-avatar-stage{width:100%;min-width:0;box-sizing:border-box;padding:5px;border:0;background:radial-gradient(ellipse at 50% 94%,#78c1d152,transparent 65%),radial-gradient(ellipse at 50% 38%,#183a54,transparent 72%);align-self:center}
+#seekerProfileHero .seeker-raster-avatar{width:min(100%,126px)}
+#seekerProfileHero .seeker-profile-identity{display:grid;gap:8px;min-width:0;align-content:center}
+#seekerProfileHero h2{font-size:clamp(18px,5.4vw,25px);line-height:1.15;color:#f0faff;text-transform:none}
+#seekerProfileHero .seeker-profile-rank{color:#b5e8f2;font-size:14px;line-height:1.4;font-weight:700}
+#seekerProfileHero button{width:100%;min-width:0;margin:0;padding:9px 6px;font-size:13px;line-height:1.3}
+#seekerProfileHero .seeker-focus-open{background:linear-gradient(145deg,#227b8b,#15556e);border-color:#66c6d0;color:#f0fcff}
+#seekerRankCard h2{font-size:17px;line-height:1.2;color:#bcecf6}
+#seekerRankCard p{font-size:13px;line-height:1.5;color:#c9dbea}
+#seekerRankCard progress{height:10px;accent-color:#64d1de;margin:3px 0}
+#seekerRankCard .seeker-next-reward,#seekerRankCard .seeker-rank-milestone{padding:9px 10px;background:#0d2135;border:1px solid #3d5870;border-radius:9px}
+#seekerRankCard .seeker-rank-status{font-weight:700;color:#d7f3f7}
+#seekerRankCard #seekerBatchNotice:empty{display:none}
+#hunterProfileList > #seekerFavouriteCard{display:grid;grid-template-columns:minmax(0,1fr);align-items:center}
+#hunterProfileList > #seekerFavouriteCard:has(.creature-artwork){grid-template-columns:minmax(0,38%) minmax(0,1fr)}
+#seekerFavouriteCard .creature-artwork{min-width:0;align-self:center}
+#seekerFavouriteCard .seeker-favourite-details{display:grid;gap:6px;min-width:0}
+#seekerFavouriteCard strong{font-size:18px;color:#f0faff;overflow-wrap:anywhere}
+#seekerFavouriteCard p{font-size:13px;color:#b9d4e5}
+#seekerFavouriteCard button{width:100%;margin:0}
+#seekerLifetimeRecord .seeker-stat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%}
+#seekerLifetimeRecord .seeker-stat-tile{display:flex;flex-direction:column;gap:4px;min-width:0;padding:10px;background:#0f2135;border:1px solid #385770;border-radius:10px}
+#seekerLifetimeRecord .seeker-stat-tile strong{font-size:clamp(20px,5vw,25px);color:#8cdeed;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#seekerLifetimeRecord .seeker-stat-tile span{font-size:12px;line-height:1.4;color:#d4e4ee;overflow-wrap:anywhere}
+#seekerMedalsCard .seeker-earned-badge,#seekerMedalsCard #communityHuntBadges:not([hidden]),#seekerMedalsCard #clubBossBadge:not([hidden]){padding:10px;background:#223244;border:1px solid #82805c;border-radius:10px;color:#f4e7b6}
+#seekerMedalsCard #noHunterBadges{color:#bdd0df;font-size:14px}
+#seekerProfileEdit{scroll-margin-top:12px;scroll-margin-bottom:100px}
+#seekerProfileEdit > label{font-size:14px;font-weight:700;color:#d6e7f1}
+#seekerProfileEdit > input,#seekerProfileEdit > select{box-sizing:border-box;margin:0 0 4px;min-width:0}
+#seekerProfileEdit .seeker-profile-creator > .seeker-creator{grid-template-columns:minmax(0,1fr)}
+#seekerProfileEdit .seeker-creator-header{margin:8px 0}
+#seekerProfileEdit .seeker-editor-preview{min-width:0;width:auto;margin:0;font-size:13px}
+#seekerProfileEdit #seekerProfileStatus[data-state="success"]{color:#9ce7bd}
+#seekerProfileEdit #seekerProfileStatus[data-state="error"]{color:#ffb5ac}
+#hunterProfileList [hidden]{display:none!important}
+@media(max-width:350px){
+  .game #profileSection.seeker-profile-dashboard{padding:8px}
+  #hunterProfileList > .inventory-card{padding:10px}
+  #hunterProfileList > #seekerProfileHero{gap:8px}
+  #seekerProfileHero button{padding:8px 5px}
+}
+@media(min-width:650px){
+  #seekerLifetimeRecord .seeker-stat-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #hunterProfileList > #seekerProfileHero{grid-template-columns:minmax(0,32%) minmax(0,1fr)}
+}
+.scanborn-high-contrast #hunterProfileList > .inventory-card,.scanborn-high-contrast #hunterProfileList .seeker-stat-tile{background:#081421;border-color:#b8c8db;color:#fff}
+.scanborn-large-text #hunterProfileList :is(.seeker-stat-tile span,.seeker-profile-rank,#seekerRankCard p,#seekerProfileHero button,#seekerProfileEdit label){font-size:1rem}
