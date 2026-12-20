@@ -3217,3 +3217,5 @@ html:has(#scannerRevealDialog[open]),body:has(#scannerRevealDialog[open]){overfl
  .game #moreSection .secondary-menu-grid button{min-height:62px}
  .game .secondary-page .secondary-control-grid{grid-template-columns:1fr}
 }
+
+.game #collectionList .monster-card-actions .collection-return-button{grid-column:1/-1;min-height:44px;color:#cbf7f0;border-color:#519e9f;background:#173c45;text-transform:none;overflow-wrap:anywhere;white-space:normal}
