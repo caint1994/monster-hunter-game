@@ -2844,3 +2844,41 @@ html:has(#scannerRevealDialog[open]),body:has(#scannerRevealDialog[open]){overfl
 #scannerRevealDialog .scanner-reveal-footer{flex:none;padding:10px max(18px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));display:flex;justify-content:center}
 #scannerRevealNext{min-height:52px;width:min(100%,400px);margin:0;border:1px solid #b7e5ff;border-radius:13px;background:linear-gradient(135deg,#2377a4,#325dbe);color:#fff;font-size:17px;font-weight:800;text-transform:none;box-shadow:0 8px 24px #0006}
 @media(max-height:500px){#scannerRevealBody{align-items:flex-start;padding-top:8px}#scannerRevealDialog #monsterPanel>.creature-artwork>img{max-height:35dvh}#scannerRevealDialog #monsterPanel>.scanborn-discovery-icon{max-height:35dvh}}
+
+/* BornDex: type-based browse and accessible, artwork-first journals. */
+#bestiarySection .bestiary-toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:end;margin:14px 0 8px}
+#bestiarySection .bestiary-toolbar label{display:grid;gap:4px;min-width:0;color:#cbd5e1;font-size:12px}
+#bestiarySection .bestiary-toolbar input,#bestiarySection .bestiary-toolbar select{box-sizing:border-box;margin:0;width:100%;min-width:0;min-height:44px;font-size:16px;background:#101e35;color:#f8fafc;border:1px solid #47738c;border-radius:9px;padding:8px}
+#bestiarySection .bestiary-search-label{grid-column:1/-1}
+#bestiarySection .bestiary-missing,#bestiarySection .bestiary-note{font-size:12px;color:#b9c9dd;margin:7px 0;line-height:1.4}
+.dex-type-section{background:#0b1529;border:1px solid #28405c;border-radius:14px;margin:12px 0;padding:9px;min-width:0}
+.dex-type-heading{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:6px;list-style:none;color:#cbd5e1;font-size:12px;font-weight:600}
+.dex-type-heading::-webkit-details-marker{display:none}
+.dex-type-heading>span:nth-child(2){margin-left:auto;text-align:right}
+.dex-type-heading::after{content:"+";font-size:20px;margin-left:5px}
+.dex-type-section[open] > .dex-type-heading::after{content:"−"}
+.dex-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:8px}
+.dex-card,#bestiarySection button.dex-card{appearance:none;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:7px;min-width:0;width:100%;height:100%;margin:0;padding:10px 7px;background:linear-gradient(160deg,#1b3352,#14233b);border:1px solid #28798b;border-radius:12px;text-align:center;color:#f8fafc;font:inherit;text-transform:none;letter-spacing:normal;box-shadow:none}
+.dex-card.locked{background:#111d30;border-color:#344257;color:#a6b7ca}
+.dex-card>strong{font-size:15px;overflow-wrap:anywhere}
+.dex-card .creature-artwork{height:clamp(110px,39vw,195px);min-height:0;overflow:hidden}
+.dex-card .creature-artwork img{max-width:100%!important;width:100%!important;height:100%!important;object-fit:contain}
+.dex-silhouette img{filter:brightness(0);opacity:.75}
+.dex-silhouette{color:#9daec2;font-size:48px}
+.dex-badges{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;min-width:0}
+.dex-badges .battle-type-badge,.dex-type-heading .battle-type-badge{font-size:11px;white-space:normal;line-height:1.3;padding:4px 7px}
+.dex-role{font-size:12px;line-height:1.4;color:#bbd4e5;overflow-wrap:anywhere}
+.dex-card-action{font-size:12px;color:#85e7ef;margin-top:auto;padding-top:5px}
+.dex-card:focus-visible,.dex-type-heading:focus-visible{outline:2px solid #67e8f9;outline-offset:2px}
+.dex-journal{box-sizing:border-box;max-width:min(480px,calc(100% - 24px));width:100%;max-height:calc(100dvh - 32px);overflow:auto;background:#122239;color:#f8fafc;border:1px solid #47738c;border-radius:16px;padding:16px;overscroll-behavior:contain}
+.dex-journal::backdrop{background:#020713c9}
+.dex-journal-header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.dex-journal-header h2{margin:0;font-size:22px}
+.dex-journal-header button{width:auto;min-height:44px;margin:0}
+.dex-journal .creature-artwork{min-height:160px;margin:12px 0}
+.dex-journal .creature-artwork img{max-height:260px;object-fit:contain}
+.dex-journal h3{font-size:16px;color:#a5f3fc;margin:17px 0 6px}
+.dex-journal p{font-size:14px;line-height:1.5;margin:5px 0}
+.dex-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.dex-stats>div{background:#0b1529;border:1px solid #344c66;border-radius:8px;padding:8px;display:flex;justify-content:space-between;gap:5px;font-size:13px}
+@media(min-width:720px){.dex-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
