@@ -108,3 +108,16 @@ test("iPhone-sized controls meet minimum 44px touch height and avoid small input
   assert.match(css,/\.collection-filters select,[\s\S]*?min-height:\s*44px;[\s\S]*?font-size:\s*16px;/);
   assert.match(css,/\.collection-favourite-toolbar button\{[^}]*min-height:44px/);
 });
+
+test("bulk release rows use non-shrinking intrinsic heights and visibly wrap all metadata",()=>{
+ const list=css.match(/#bulkReleaseList\{([^}]+)\}/)?.[1];
+ const row=css.match(/\.bulk-release-row\{([^}]+)\}/)?.[1];
+ const contents=css.match(/\.bulk-release-row>div\{([^}]+)\}/)?.[1];
+ const labels=css.match(/\.bulk-release-row strong,\.bulk-release-row small\{([^}]+)\}/)?.[1];
+ assert.match(list,/display:flex;flex-direction:column/);
+ assert.match(list,/overflow:auto/);
+ assert.match(row,/flex:0 0 auto/);
+ assert.match(row,/height:auto;max-height:none/);
+ assert.match(contents,/flex:1 1 0%;min-width:0/);
+ assert.match(labels,/white-space:normal;overflow-wrap:anywhere/);
+});
