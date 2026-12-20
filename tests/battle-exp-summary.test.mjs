@@ -50,7 +50,9 @@ test("result overview reports only saved rewards and labels no-award cases",()=>
     getElementById(id){if(!elements.has(id))elements.set(id,node());return elements.get(id);},
     createElement:node
   }});
-  vm.runInContext(source.slice(source.indexOf("function battleResultContext("),source.indexOf("function renderBattleNextSteps(")),c);
+  const ladderLimit=source.match(/const campaignLadderLimit=[^;]+;/)?.[0];
+  assert.ok(ladderLimit,"production ladder limit available");
+  vm.runInContext("const PUBLIC_BETA_CONTENT_LIMITS=false;"+ladderLimit+source.slice(source.indexOf("function battleResultContext("),source.indexOf("function renderBattleNextSteps(")),c);
   const metrics=()=>Object.fromEntries(elements.get("battleResultOverview").children.map(item=>item.children.map(child=>child.textContent)));
   const battle={standardNumber:10,rewardXP:{saved:true,entries:[{amount:50,levelBefore:5,levelAfter:6},{amount:20,levelBefore:3,levelAfter:3}]}};
   c.renderBattleResultOverview(battle,true,20,true,10);
@@ -64,4 +66,13 @@ test("result overview reports only saved rewards and labels no-award cases",()=>
   assert.match(elements.get("battleResultOverview").children[0].textContent,/Practice only/);
   assert.equal(c.battleResultContext({rivalLadder:true,replayStage:32}),"Rival Trainer · Replay 32/400");
   assert.equal(c.battleResultContext({regionIndex:0}),"Ember Crater");
+});
+
+test("beta result context uses the capped ladder but retains saved victory numbers",()=>{
+  const ladderLimit=source.match(/const campaignLadderLimit=[^;]+;/)?.[0];
+  assert.ok(ladderLimit);
+  const c=vm.createContext({regions:[]});
+  vm.runInContext("const PUBLIC_BETA_CONTENT_LIMITS=true;"+ladderLimit+source.slice(source.indexOf("function battleResultContext("),source.indexOf("function renderBattleNextSteps(")),c);
+  const b={standardNumber:50};assert.equal(c.battleResultContext(b),"Standard Arena · Battle 50/50");assert.equal(b.standardNumber,50);
+  assert.equal(c.battleResultContext({rivalLadder:true,replayStage:40}),"Rival Trainer · Replay 40/50");
 });

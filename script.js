@@ -1841,6 +1841,34 @@ document.addEventListener("DOMContentLoaded", async () => {
   ]);
   let towerSelected=false;
 
+  // Release switch: keep the existing tester build unrestricted until the
+  // public beta is deliberately activated. Never persist or truncate a save.
+  const PUBLIC_BETA_CONTENT_LIMITS = false;
+  const campaignLadderLimit=PUBLIC_BETA_CONTENT_LIMITS?50:400;
+  const campaignRegionLimit=PUBLIC_BETA_CONTENT_LIMITS?1:regions.length;
+  function ladderDisplayCount(cleared){return Math.min(cleared,campaignLadderLimit);}
+  function regionDisplayCount(cleared){return Math.min(cleared,campaignRegionLimit);}
+  function campaignRegionAvailable(index){return Number.isInteger(index)&&index>=0&&index<campaignRegionLimit;}
+  function ladderCompletionLabel(){return PUBLIC_BETA_CONTENT_LIMITS?"Beta campaign complete":"Ladder completed";}
+  function savedLadderNote(cleared){return cleared>campaignLadderLimit?" · "+cleared+" total victories saved":"";}
+  function allowedReplayStages(){return PUBLIC_BETA_CONTENT_LIMITS?[4,40,50]:[4,40,100,200,300,400];}
+  function refreshReplayOptions(input){
+    if(!input)return;
+    if(!PUBLIC_BETA_CONTENT_LIMITS)return;
+    const help=document.getElementById("ladderReplayHelp");
+    if(help)help.textContent="All selected Scanborn share EXP on victory. Repeat training retains the existing lower-level reward scaling and never unlocks another ladder milestone.";
+    const allowed=allowedReplayStages();
+    if(!Array.from(input.options||[]).some(option=>Number(option.value)===50)){
+      const option=document.createElement("option");
+      option.value="50";option.textContent="Level 13 (beta)";input.append(option);
+    }
+    for(const option of Array.from(input.options||[])){
+      const enabled=allowed.includes(Number(option.value));
+      option.hidden=option.disabled=!enabled;
+    }
+    if(!allowed.includes(Number(input.value)))input.value=String(campaignLadderLimit);
+  }
+
   function rivalCleared(){return Number.isSafeInteger(expansion.rivalCleared)&&expansion.rivalCleared>=0&&expansion.rivalCleared<=400?expansion.rivalCleared:0;}
   // Exactly 150 of 399 transitions counter the previous lead.
   function rivalStage(n){
@@ -1859,19 +1887,19 @@ document.addEventListener("DOMContentLoaded", async () => {
     return 50+10*Math.floor((n-1)/100);
   }
   function rivalStatus(){
-    const cleared=rivalCleared(),number=cleared===400?selectedReplayStage():cleared+1;
-    return (cleared===400?"TRAINER CHALLENGE: 400/400 cleared · Level "+rivalStage(number).level+" practice":
-      "TRAINER CHALLENGE: Trainer "+number+"/400 · Level "+rivalStage(number).level)+
-      " · Three opponents · Variable XP · "+(cleared===400?battleCoinReward({regionIndex:null,rivalSquad:[{}],rivalLadder:true,replayStage:number}):rivalVictoryCoins(number))+" HC per win";
+    const cleared=rivalCleared(),complete=cleared>=campaignLadderLimit,number=complete?selectedReplayStage():cleared+1;
+    return (complete?"TRAINER CHALLENGE: "+campaignLadderLimit+"/"+campaignLadderLimit+" cleared · Level "+rivalStage(number).level+" practice"+savedLadderNote(cleared):
+      "TRAINER CHALLENGE: Trainer "+number+"/"+campaignLadderLimit+" · Level "+rivalStage(number).level)+
+      " · Three opponents · Variable XP · "+(complete?battleCoinReward({regionIndex:null,rivalSquad:[{}],rivalLadder:true,replayStage:number}):rivalVictoryCoins(number))+" HC per win";
   }
   function standardCleared(){return Number.isSafeInteger(expansion.standardCleared)&&expansion.standardCleared>=0&&expansion.standardCleared<=400?expansion.standardCleared:0;}
   function standardStage(n){return {number:n,level:Math.ceil(n/4),type:standardTypes[(n-1)%standardTypes.length]};}
   // Replay selection is session-only; invalid or unavailable choices preserve the old level-100 encounter.
   function selectedReplayStage(){
     const stage=Number(document.getElementById("ladderReplayStage")?.value);
-    return [4,40,100,200,300,400].includes(stage)?stage:400;
+    return allowedReplayStages().includes(stage)?stage:campaignLadderLimit;
   }
-  function standardStatus(){if(standardCleared()===400)return "STANDARD ARENA: 400/400 cleared · Level "+standardStage(selectedReplayStage()).level+" practice";const stage=standardStage(standardCleared()+1);return "STANDARD ARENA: Battle "+stage.number+"/400 · Level "+stage.level+" · "+battleTypeNames[stage.type].toUpperCase()+" · Variable XP";}
+  function standardStatus(){const cleared=standardCleared();if(cleared>=campaignLadderLimit)return "STANDARD ARENA: "+campaignLadderLimit+"/"+campaignLadderLimit+" cleared · Level "+standardStage(selectedReplayStage()).level+" practice"+savedLadderNote(cleared);const stage=standardStage(cleared+1);return "STANDARD ARENA: Battle "+stage.number+"/"+campaignLadderLimit+" · Level "+stage.level+" · "+battleTypeNames[stage.type].toUpperCase()+" · Variable XP";}
   function towerBest(){return Number.isSafeInteger(expansion.towerBest)&&expansion.towerBest>=0?expansion.towerBest:0;}
   let championshipSelected = false;
   let championshipWins = 0;
@@ -1886,16 +1914,18 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   } catch (error) { championshipWritable = false; }
   function championshipUnlocked() {
-    return regionWritable && bossMedalsWritable && regionClears === 4 && bossMedals.size === 4;
+    return !PUBLIC_BETA_CONTENT_LIMITS && regionWritable && bossMedalsWritable && regionClears === 4 && bossMedals.size === 4;
   }
   function championshipLockReason(){
     if(pendingWildEncounter)return "Resolve the wild encounter first.";
+    if(PUBLIC_BETA_CONTENT_LIMITS)return "Available in the full release. Your saved progress is retained.";
     if(!championshipWritable||!regionWritable||!bossMedalsWritable)return "Progress storage unavailable. Check Save & Recovery.";
     if(!championshipUnlocked())return "Locked · Clear all four regions ("+regionClears+"/4) and earn all four medals ("+bossMedals.size+"/4).";
     return "";
   }
   function towerLockReason(){
     if(pendingWildEncounter)return "Resolve the wild encounter first.";
+    if(PUBLIC_BETA_CONTENT_LIMITS)return "Available in the full release. Your saved progress is retained.";
     if(!expansionWritable||(!championshipWins&&!championshipWritable))return "Progress storage unavailable. Check Save & Recovery.";
     if(!championshipWins)return "Locked · Win the Grand Championship first.";
     return "";
@@ -6227,14 +6257,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     {name:"Veyr's elite squad",title:"Elite squad",level:50,types:["earth","electric","water"],gear:"fang",tier:3},
     {name:"Director Veyr",title:"The final confrontation",level:65,types:["water","fire","electric"],gear:"armour",tier:4}
   ];
+  const campaignChapterLimit=PUBLIC_BETA_CONTENT_LIMITS?3:storyChapters.length;
+  const campaignTrialLimit=PUBLIC_BETA_CONTENT_LIMITS?3:storyTrials.length;
   let selectedStoryTrial=null;
   function storyTrialCode(i){return "STORY-TRIAL-"+i;}
   function storyTrialUnlocked(i){
-    return expansionWritable&&Number.isInteger(i)&&i>=0&&i<storyTrials.length&&
+    return expansionWritable&&Number.isInteger(i)&&i>=0&&i<campaignTrialLimit&&
       (i===0?missionState.lifetimeWins>0||regionClears>0||championshipWins>0:i===1?uniqueDiscoveryCount()>=3||regionClears>0||championshipWins>0:i===5?championshipWins>0:regionClears>=i-1);
   }
   function storyTrialLockReason(i){
     if(!expansionWritable)return "Progress storage unavailable.";
+    if(i>=campaignTrialLimit)return "Available in the full release.";
     if(storyTrialUnlocked(i))return "";
     if(i===0)return "Win your first battle (or clear a region).";
     if(i===1)return "Discover 3 unique barcodes ("+Math.min(3,uniqueDiscoveryCount())+"/3) or clear a region.";
@@ -6252,9 +6285,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     const veteran=regionClears>0||championshipWins>0;
     const trialDone=i=>barcodeClaimed(storyTrialCode(i));
     const done=[(veteran||missionState.lifetimeWins>0)&&trialDone(0),(veteran||uniqueDiscoveryCount()>=3)&&trialDone(1),
-      ...regions.map((_,i)=>regionClears>i&&bossMedals.has(i)&&(i===0?trialDone(2):i===1?trialDone(3):i===3?trialDone(4):true)),championshipWins>0&&trialDone(5)];
+      ...regions.map((_,i)=>regionClears>i&&bossMedals.has(i)&&(i===0?trialDone(2):i===1?trialDone(3):i===3?trialDone(4):true)),championshipWins>0&&trialDone(5)].slice(0,campaignChapterLimit);
     const next=done.indexOf(false);
-    return {available:true,done,current:next<0?storyChapters.length:next};
+    return {available:true,done,current:next<0?campaignChapterLimit:next};
   }
   function storyButton(label,action){
     const button=document.createElement("button");button.type="button";button.textContent=label;
@@ -6273,6 +6306,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     return i!==undefined&&storyTrialUnlocked(i)&&!barcodeClaimed(storyTrialCode(i))?i:null;
   }
   function storyAction(index){
+    if(PUBLIC_BETA_CONTENT_LIMITS&&(!Number.isInteger(index)||index<0||index>=campaignChapterLimit))return;
     const trial=nextStoryTrial(index);
     if(trial!==null){selectStoryTrial(trial);return;}
     if(index===0){
@@ -6320,11 +6354,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     const state=storyProgress();
     document.getElementById("homeStoryNote").textContent=!state.available?"Story progress unavailable. Check your save.":
-      state.current===storyChapters.length?"Main story complete • Explore the frontier":"Chapter "+(state.current+1)+" of "+storyChapters.length+" • "+storyChapters[state.current].title;
+      state.current===campaignChapterLimit?(PUBLIC_BETA_CONTENT_LIMITS?"Beta story complete • More chapters in the full release":"Main story complete • Explore the frontier"):"Chapter "+(state.current+1)+" of "+campaignChapterLimit+" • "+storyChapters[state.current].title;
     const bar=document.getElementById("homeStoryProgress"),label=document.getElementById("homeStoryProgressText");
     if(bar&&label){
       bar.hidden=label.hidden=!state.available;
-      if(state.available){const complete=state.done.filter(Boolean).length;bar.max=storyChapters.length;bar.value=complete;label.textContent=complete+" / "+storyChapters.length+" chapters completed";}
+      if(state.available){const complete=state.done.filter(Boolean).length;bar.max=campaignChapterLimit;bar.value=complete;label.textContent=complete+" / "+campaignChapterLimit+" chapters completed";}
     }
   }
   function renderMythicalStory(){
@@ -6352,17 +6386,19 @@ document.addEventListener("DOMContentLoaded", async () => {
     const state=storyProgress();
     const paragraph=(text)=>{const p=document.createElement("p");p.textContent=text;return p;};
     if(!state.available){root.append(paragraph("Story progress is unavailable. Your saved progress has not been changed."));return;}
-    const finished=state.current===storyChapters.length;
-    const progress=document.createElement("progress");progress.max=storyChapters.length;progress.value=state.done.filter(Boolean).length;progress.setAttribute("aria-label","Story chapters completed");progress.style.width="100%";
+    const finished=state.current===campaignChapterLimit;
+    const progress=document.createElement("progress");progress.max=campaignChapterLimit;progress.value=state.done.filter(Boolean).length;progress.setAttribute("aria-label","Story chapters completed");progress.style.width="100%";
     root.append(paragraph(progress.value+"/"+progress.max+" chapters completed • Seeker Rank "+hunterRank(hunterPoints()).rank),progress);
     const card=document.createElement("article");card.className="inventory-card adventure-current-chapter";
-    const h=document.createElement("h3");h.textContent=finished?"Epilogue: The Unseen Frontier":"Chapter "+(state.current+1)+" — "+storyChapters[state.current].title;
+    const h=document.createElement("h3");h.textContent=finished?(PUBLIC_BETA_CONTENT_LIMITS?"Beta story complete":"Epilogue: The Unseen Frontier"):"Chapter "+(state.current+1)+" — "+storyChapters[state.current].title;
     card.append(h);
     let recap=null;
     if(state.current>0&&state.done[state.current-1]){
       recap=document.createElement("details");recap.className="inventory-card";const title=document.createElement("summary");title.textContent="Previous chapter • conclusion";recap.append(title,storyDialogue(storyScenes[state.current-1].outro,"After the trial"));
     }
-    if(finished){
+    if(finished&&PUBLIC_BETA_CONTENT_LIMITS){
+      card.append(paragraph("You have completed all three beta chapters. The United Signal continues in the full release. Your progress and Scanborn are saved."),storyButton("Continue exploring",()=>renderAdventure("menu",true)));
+    }else if(finished){
       card.append(storyDialogue(storyEpilogue,"Frontier transmission"),paragraph("The world is safe for now, but the rifts hold more secrets. Discover new Scanborn, master the Battle Tower and work with other Seekers."),
         paragraph("Highest tower floor: "+towerBest()),storyButton("Challenge the Battle Tower",()=>storyAction(storyChapters.length)));
     }else{
@@ -6377,13 +6413,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     root.append(card);
     if(recap)root.append(recap);
-    if(finished)root.append(renderMythicalStory());
+    if(finished&&!PUBLIC_BETA_CONTENT_LIMITS)root.append(renderMythicalStory());
     const trials=document.createElement("details");trials.className="inventory-card";
-    const trialHeading=document.createElement("summary");trialHeading.textContent="Story encounters • "+storyTrials.filter((_,i)=>barcodeClaimed(storyTrialCode(i))).length+"/"+storyTrials.length;trials.append(trialHeading);
-    storyTrials.forEach((trial,i)=>{const done=barcodeClaimed(storyTrialCode(i));const row=document.createElement("div");row.append(paragraph(trial.title+" • Level "+trial.level+" • "+(done?"Completed":storyTrialUnlocked(i)?"Available":"Locked · "+storyTrialLockReason(i))));const button=storyButton(done?"Reward collected":"Challenge",()=>selectStoryTrial(i));button.disabled=done||!storyTrialUnlocked(i);row.append(button);trials.append(row);});root.append(trials);
+    const trialHeading=document.createElement("summary");trialHeading.textContent="Story encounters • "+storyTrials.slice(0,campaignTrialLimit).filter((_,i)=>barcodeClaimed(storyTrialCode(i))).length+"/"+campaignTrialLimit;trials.append(trialHeading);
+    storyTrials.slice(0,campaignTrialLimit).forEach((trial,i)=>{const done=barcodeClaimed(storyTrialCode(i));const row=document.createElement("div");row.append(paragraph(trial.title+" • Level "+trial.level+" • "+(done?"Completed":storyTrialUnlocked(i)?"Available":"Locked · "+storyTrialLockReason(i))));const button=storyButton(done?"Reward collected":"Challenge",()=>selectStoryTrial(i));button.disabled=done||!storyTrialUnlocked(i);row.append(button);trials.append(row);});root.append(trials);
     const journal=document.createElement("details");journal.className="inventory-card adventure-chapter-journal";
     const summary=document.createElement("summary");summary.textContent="Chapter journal";journal.append(summary);
-    storyChapters.forEach((chapter,i)=>{
+    storyChapters.slice(0,campaignChapterLimit).forEach((chapter,i)=>{
       const row=document.createElement("section");row.className=state.done[i]?"chapter-complete":i===state.current?"chapter-current":"chapter-locked";const heading=document.createElement("h4");
       heading.textContent=(state.done[i]?"✓ ":i===state.current?"◆ ":"🔒 ")+(i+1)+". "+chapter.title;row.append(heading);
       if(state.done[i]&&i<=state.current){
@@ -6468,11 +6504,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     else {
       const state=storyProgress();
       const storyNote=document.getElementById("adventureStoryNote");
-      if(storyNote)storyNote.textContent=!state.available?"Progress unavailable":state.current===storyChapters.length?"Story complete • Epilogue":"Chapter "+(state.current+1)+"/"+storyChapters.length+" · "+storyChapters[state.current].title;
-      adventureMenuProgress("adventureStoryMenuProgress",state.available?state.done.filter(Boolean).length:null,storyChapters.length);
+      if(storyNote)storyNote.textContent=!state.available?"Progress unavailable":state.current===campaignChapterLimit?(PUBLIC_BETA_CONTENT_LIMITS?"Beta story complete":"Story complete • Epilogue"):"Chapter "+(state.current+1)+"/"+campaignChapterLimit+" · "+storyChapters[state.current].title;
+      adventureMenuProgress("adventureStoryMenuProgress",state.available?state.done.filter(Boolean).length:null,campaignChapterLimit);
       document.getElementById("adventureRegionsNote").textContent = regionWritable
-        ? regionClears + "/" + regions.length + " regions cleared · " + (regionClears<regions.length?regions[regionClears].name+" available":"Grand Championship & Tower") : "Region progress unavailable";
-      adventureMenuProgress("adventureRegionsMenuProgress",regionWritable?regionClears:null,regions.length);
+        ? regionDisplayCount(regionClears) + "/" + campaignRegionLimit + " regions cleared · " + (regionClears<campaignRegionLimit?regions[regionClears].name+" available":PUBLIC_BETA_CONTENT_LIMITS?"Beta region complete":"Grand Championship & Tower") : "Region progress unavailable";
+      adventureMenuProgress("adventureRegionsMenuProgress",regionWritable?regionDisplayCount(regionClears):null,campaignRegionLimit);
       const active = expeditionActive();
       const route = expeditionRoutes[active?.route];
       const discoveries = uniqueDiscoveryCount();
@@ -6513,16 +6549,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     renderChampionship();
     document.getElementById("adventureTowerInfo").textContent = towerLockReason() ||
       "Highest floor " + towerBest() + " · Next floor " + (towerBest() + 1) + " · Boss every five floors";
-    document.getElementById("adventureTowerButton").disabled = !championshipWins || !expansionWritable || Boolean(pendingWildEncounter);
+    document.getElementById("adventureTowerButton").disabled = PUBLIC_BETA_CONTENT_LIMITS || !championshipWins || !expansionWritable || Boolean(pendingWildEncounter);
     const list = document.getElementById("adventureRegionCards");
     list.replaceChildren();
     document.getElementById("adventureProgressLabel").textContent = regionWritable
-      ? regionClears + "/4 regions cleared"
+      ? regionDisplayCount(regionClears) + "/" + campaignRegionLimit + " regions cleared"
       : "Region progress unavailable";
-    document.getElementById("adventureProgress").value = regionWritable ? regionClears : 0;
+    document.getElementById("adventureProgress").max=campaignRegionLimit;
+    document.getElementById("adventureProgress").value = regionWritable ? regionDisplayCount(regionClears) : 0;
     document.getElementById("adventureMedals").textContent = bossMedalsWritable
-      ? bossMedals.size + "/4 medals earned" : "Medal storage unavailable";
-    regions.forEach((region, index) => {
+      ? (PUBLIC_BETA_CONTENT_LIMITS?Number(bossMedals.has(0)):bossMedals.size) + "/" + campaignRegionLimit + " medals earned" : "Medal storage unavailable";
+    regions.slice(0,campaignRegionLimit).forEach((region, index) => {
       const card = document.createElement("article");
       card.className = "adventure-card type-" + region.id;
       const add = (tag, value) => {
@@ -6557,13 +6594,13 @@ document.addEventListener("DOMContentLoaded", async () => {
       card.appendChild(button);
       list.appendChild(card);
     });
-    globalThis.window?.ScanbornWorldFX?.map(list,regionClears,regionWritable);
+    globalThis.window?.ScanbornWorldFX?.map(list,regionDisplayCount(regionClears),regionWritable);
     globalThis.window?.ScanbornWorldFX?.wake();
   }
 
   function selectRegion(index) {
     if (pendingWildEncounter || !regionWritable || index > regionClears ||
-        index < 0 || index >= regions.length) return;
+        !campaignRegionAvailable(index)) return;
     selectedStoryTrial=null;
     championshipSelected = false; towerSelected=false;
     selectedRegion = index;
@@ -6574,7 +6611,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function saveBossMedal(index) {
-    if (!bossMedalsWritable || bossMedals.has(index)) return false;
+    if (!bossMedalsWritable || bossMedals.has(index) || !campaignRegionAvailable(index)) return false;
     try {
       const next = [...bossMedals, index].sort((a,b) => a-b);
       gameStorage.setItem(bossMedalsKey, JSON.stringify(next));
@@ -6588,7 +6625,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function renderRegions() {
     regionButtons.replaceChildren();
-    regions.forEach((region, index) => {
+    regions.slice(0,campaignRegionLimit).forEach((region, index) => {
       const button = document.createElement("button");
       button.className = "region-choice type-" + region.id +
         (selectedRegion === index ? " region-selected" : "");
@@ -6604,9 +6641,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     regionStatus.textContent = !regionWritable
       ? "Region progress is unavailable: check browser storage."
       : selectedRegion !== null && !pendingWildEncounter
-        ? "REGION " + (selectedRegion + 1) + "/4: " +
+        ? "REGION " + (selectedRegion + 1) + "/"+campaignRegionLimit+": " +
           regions[selectedRegion].name + " — defeat three rivals and the region boss to advance!"
-        : "REGION PROGRESS: " + regionClears + "/4 CLEARED. " +
+        :  "REGION PROGRESS: " + regionDisplayCount(regionClears) + "/"+campaignRegionLimit+" CLEARED. " +
           (pendingWildEncounter ? "Finish the wild encounter first." :
           "Challenge four-enemy regional gauntlets and earn unique boss medals.");
   }
@@ -6614,7 +6651,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   function saveRegionVictory(regionIndex) {
     // Only clearing the next unbeaten region unlocks progress. Repeat
     // challenges are welcome, but cannot farm new region unlocks.
-    if (!regionWritable || regionIndex !== regionClears) return;
+    if (!regionWritable || regionIndex !== regionClears || !campaignRegionAvailable(regionIndex)) return;
     try {
       gameStorage.setItem(regionProgressKey, JSON.stringify(regionClears + 1));
       regionClears++;
@@ -6731,7 +6768,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if(types.size===3)addTip("Type bonus:","Three different elements provide Elemental Balance (+5% HP, or +7% total with Role Balance).");
       else if(types.size===1)addTip("Type bonus:","Matching elements provide Type Unity (+10 starting Signal).");
     }
-    if(!developerPracticeSelected&&!pendingWildEncounter&&!rivalModeSelected&&!championshipSelected&&!towerSelected&&selectedRegion===null&&standardCleared()<400){
+    if(!developerPracticeSelected&&!pendingWildEncounter&&!rivalModeSelected&&!championshipSelected&&!towerSelected&&selectedRegion===null&&standardCleared()<campaignLadderLimit){
       const next=standardStage(standardCleared()+1);
       addTip("Next Standard battle:","Battle "+next.number+" features a Level "+next.level+" "+
         battleTypeNames[next.type]+" opponent. "+
@@ -6890,7 +6927,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const milestones=kind==="rival"?
       rivalMilestones.map(reward=>({number:reward.number,label:reward.label})):
       arenaMilestones.map(([number,label])=>({number,label}));
-    const next=milestones.find(reward=>reward.number>cleared);
+    const next=milestones.find(reward=>reward.number>cleared&&reward.number<=campaignLadderLimit);
     return next?{...next,remaining:next.number-cleared}:null;
   }
   function previewLadderOpponents(stage,number,rival,storyIndex=null){
@@ -6964,10 +7001,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     const rival=rivalModeSelected;
     const cleared=rival?rivalCleared():standardCleared();
-    const stageNumber=cleared>=400?selectedReplayStage():cleared+1;
-    if(replayControl)replayControl.hidden=cleared<400;
+    refreshReplayOptions(replayInput);
+    const stageNumber=cleared>=campaignLadderLimit?selectedReplayStage():cleared+1;
+    if(replayControl)replayControl.hidden=cleared<campaignLadderLimit;
     if(replayInput)replayInput.onchange=()=>{
-      if(cleared<400)return;
+      if(cleared<campaignLadderLimit)return;
       rivalModeStatus.textContent=rival?rivalStatus():standardStatus();
       renderNextBattleBriefing();
     };
@@ -6977,7 +7015,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         "Next guaranteed milestone: "+upcoming.label+" at "+upcoming.number+
         " wins · "+upcoming.remaining+" more win"+(upcoming.remaining===1?"":"s")+
         ". Claim it from "+(rival?"Rival Trainer":"Standard Arena")+" rewards.":
-        "All 400 ladder victories complete. Review any unclaimed milestone rewards in the Battle modes screen.";
+        "All "+campaignLadderLimit+" ladder victories complete. Review any unclaimed milestone rewards in the Battle modes screen.";
     }
     const stage=rival?rivalStage(stageNumber):standardStage(stageNumber);
     const opponentTypes=rival?stage.types:[stage.type];
@@ -6985,8 +7023,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     renderUpcomingOpponents(opponents);
     renderBattleAssessment({rival,level:stage.level,types:opponentTypes,opponents});
     const typeNames=opponents.map(enemy=>battleElements(enemy).map(type=>battleTypeNames[type]||type).join("/"));
-    opponent.textContent=(rival?"Rival Trainer ":"Standard Battle ")+stageNumber+"/400"+
-      (cleared>=400?" • Replay / practice":"")+" • Opponent level "+stage.level+
+    opponent.textContent=(rival?"Rival Trainer ":"Standard Battle ")+stageNumber+"/"+campaignLadderLimit+
+      (cleared>=campaignLadderLimit?" • Replay / practice":"")+" • Opponent level "+stage.level+
       " • "+(rival?"3 opponents: ":"Opponent: ")+typeNames.join(", ")+".";
     if(!selectedSquad.length){
       difficulty.textContent="Select your squad to estimate the level gap and elemental coverage.";
@@ -7003,12 +7041,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         "/"+opponents.length+" enemy positions."+
         (rival&&selectedSquad.length<3?" A full three-member team is recommended.":"");
     }
-    const previewBattle={regionIndex:null,rivalSquad:rival?[{}]:null,rivalLadder:rival,rivalNumber:rival&&cleared<400?stageNumber:0,replayStage:cleared>=400?stageNumber:0};
+    const previewBattle={regionIndex:null,rivalSquad:rival?[{}]:null,rivalLadder:rival,rivalNumber:rival&&cleared<campaignLadderLimit?stageNumber:0,replayStage:cleared>=campaignLadderLimit?stageNumber:0};
     rewards.textContent="Potential rewards: "+battleCoinReward(previewBattle)+
       " Honour Coins on a win • "+battleSeekerXP(previewBattle)+" Seeker EXP • Variable monster EXP"+
       (rival?" across three opponents":"")+
       " • "+Math.round(squadBattleShareRate(previewBattle)*100)+"% shared EXP for teammates"+
-      (cleared>=400?" • Repeat training; no new ladder milestone.":" • Milestone rewards at specified ladder checkpoints.");
+      (cleared>=campaignLadderLimit?" • Repeat training; no new ladder milestone.":" • Milestone rewards at specified ladder checkpoints.");
   }
 
   function renderSquadOrder(){
@@ -7209,7 +7247,7 @@ function selectBattleMode(mode) {
     if (pendingWildEncounter) return;
     if (mode === "developer-practice" && !authorizedDeveloperTest) return;
     if (mode === "championship" && (!championshipWritable || !championshipUnlocked())) return;
-    if (mode === "tower" && (!championshipWins || !expansionWritable)) return;
+    if (mode === "tower" && (PUBLIC_BETA_CONTENT_LIMITS || !championshipWins || !expansionWritable)) return;
     selectedStoryTrial=null;
     selectedRegion = null;
     developerPracticeSelected = mode === "developer-practice";
@@ -7262,13 +7300,13 @@ function selectBattleMode(mode) {
     let panel=document.getElementById("arenaMilestones");
     if(!panel){panel=document.createElement("details");panel.id="arenaMilestones";panel.className="inventory-card";picker.after(panel);}
     panel.hidden=battleSetupStep!=="modes";
-    const cleared=standardCleared(),next=arenaMilestones.find(m=>m[0]>cleared);
-    const summary=document.createElement("summary");summary.textContent="Standard Arena rewards · "+cleared+"/400";
-    const bar=document.createElement("progress");bar.max=400;bar.value=cleared;bar.style.width="100%";bar.setAttribute("aria-label","Standard Arena progress");
-    const note=document.createElement("p");note.textContent=next?"Next reward: battle "+next[0]+" · "+next[1]:"Champion · all milestones reached";
+    const cleared=standardCleared(),next=arenaMilestones.find(m=>m[0]>cleared&&m[0]<=campaignLadderLimit);
+    const summary=document.createElement("summary");summary.textContent="Standard Arena rewards · "+ladderDisplayCount(cleared)+"/"+campaignLadderLimit+savedLadderNote(cleared);
+    const bar=document.createElement("progress");bar.max=campaignLadderLimit;bar.value=ladderDisplayCount(cleared);bar.style.width="100%";bar.setAttribute("aria-label","Standard Arena progress");
+    const note=document.createElement("p");note.textContent=next?"Next reward: battle "+next[0]+" · "+next[1]:PUBLIC_BETA_CONTENT_LIMITS?"Beta milestones complete":"Champion · all milestones reached";
     const status=document.createElement("p");status.setAttribute("role","status");
     panel.replaceChildren(summary,bar,note,status);
-    for(const [n,label] of arenaMilestones){
+    for(const [n,label] of arenaMilestones.filter(m=>m[0]<=campaignLadderLimit||m[0]<=cleared)){
       const row=document.createElement("p"),button=document.createElement("button");button.type="button";
       const claimed=arenaMilestoneClaimed(n);
       row.textContent="Battle "+n+" · "+label+" ";
@@ -7342,15 +7380,15 @@ function selectBattleMode(mode) {
     let panel=document.getElementById("rivalMilestones");
     if(!panel){panel=document.createElement("details");panel.id="rivalMilestones";panel.className="inventory-card";(document.getElementById("arenaMilestones")||picker).after(panel);}
     panel.hidden=battleSetupStep!=="modes";
-    const cleared=rivalCleared(),next=rivalMilestones.find(m=>m.number>cleared);
+    const cleared=rivalCleared(),next=rivalMilestones.find(m=>m.number>cleared&&m.number<=campaignLadderLimit);
     const ready=rivalMilestones.filter(m=>m.number<=cleared&&!rivalMilestoneClaimed(m.number)).length;
-    const summary=document.createElement("summary");summary.textContent="Rival Trainer rewards · "+cleared+"/400"+(ready?" · "+ready+" to claim":"");
-    const bar=document.createElement("progress");bar.max=400;bar.value=cleared;bar.style.width="100%";bar.setAttribute("aria-label","Rival Trainer progress");
-    const note=document.createElement("p");note.textContent=next?"Next reward: trainer "+next.number+" · "+next.label:"Rival Champion · all milestones reached";
+    const summary=document.createElement("summary");summary.textContent="Rival Trainer rewards · "+ladderDisplayCount(cleared)+"/"+campaignLadderLimit+savedLadderNote(cleared)+(ready?" · "+ready+" to claim":"");
+    const bar=document.createElement("progress");bar.max=campaignLadderLimit;bar.value=ladderDisplayCount(cleared);bar.style.width="100%";bar.setAttribute("aria-label","Rival Trainer progress");
+    const note=document.createElement("p");note.textContent=next?"Next reward: trainer "+next.number+" · "+next.label:PUBLIC_BETA_CONTENT_LIMITS?"Beta milestones complete":"Rival Champion · all milestones reached";
     const help=document.createElement("p");help.textContent="50–80 HC per victory, plus experience from all three opponents with the existing 20% trainer bonus. Milestones are earned once. Vanguard milestones and titles unlock automatically.";
     const status=document.createElement("p");status.setAttribute("role","status");
     panel.replaceChildren(summary,bar,note,help,status);
-    for(const reward of rivalMilestones){
+    for(const reward of rivalMilestones.filter(m=>m.number<=campaignLadderLimit||m.number<=cleared)){
       const row=document.createElement("p"),button=document.createElement("button");button.type="button";
       const claimed=rivalMilestoneClaimed(reward.number),automatic=reward.kind==="outfit"||reward.kind==="title";
       row.textContent="Trainer "+reward.number+" · "+reward.label+" ";
@@ -7509,9 +7547,9 @@ function selectBattleMode(mode) {
         "Scan a barcode",()=>window.showSection("scannerSection")],
       ["BornDex completion",seen,total,seen>=total?"All species discovered":(total-seen)+" species left",
         "Open BornDex",()=>window.showSection("bestiarySection")],
-      ["Standard Arena",standard,nextStandard?.number||400,nextStandard?"Next milestone: "+nextStandard.label:"Ladder completed",
+      ["Standard Arena",standard,nextStandard?.number||campaignLadderLimit,nextStandard?"Next milestone: "+nextStandard.label:ladderCompletionLabel(),
         "View milestones",()=>openHomeRewardMilestones("standard")],
-      ["Rival Trainers",rival,nextRival?.number||400,nextRival?"Next milestone: "+nextRival.label:"Ladder completed",
+      ["Rival Trainers",rival,nextRival?.number||campaignLadderLimit,nextRival?"Next milestone: "+nextRival.label:ladderCompletionLabel(),
         "View milestones",()=>openHomeRewardMilestones("rival")],
       ["Seeker Rank "+rank.rank,Math.max(0,hunterPoints()-rank.minimum),rank.next-rank.minimum,
         "Next: Rank "+(rank.rank+1)+" · "+seekerRewardLabel(rank.rank+1),"View Seeker profile",()=>window.showSection("profileSection")],
@@ -7654,10 +7692,11 @@ function selectBattleMode(mode) {
     const rivalJourney=document.getElementById("rivalJourneyText");
     if(standardProgress&&rivalProgress&&standardJourney&&rivalJourney){
       const completedStandard=standardCleared(),completedRival=rivalCleared();
-      standardProgress.value=completedStandard;
-      rivalProgress.value=completedRival;
-      standardJourney.textContent="Standard Arena: "+completedStandard+"/400 cleared. "+(completedStandard===400?"All stages complete — Level 1–100 repeat training available.":"Next: Battle "+(completedStandard+1)+" · Level "+standardStage(completedStandard+1).level+" · "+battleTypeNames[standardStage(completedStandard+1).type].toUpperCase()+".");
-      rivalJourney.textContent="Rival Trainers: "+completedRival+"/400 defeated. "+(completedRival===400?"All trainers complete — Level 1–100 repeat training available.":"Next: Trainer "+(completedRival+1)+" · Level "+rivalStage(completedRival+1).level+".");
+      standardProgress.max=rivalProgress.max=campaignLadderLimit;
+      standardProgress.value=ladderDisplayCount(completedStandard);
+      rivalProgress.value=ladderDisplayCount(completedRival);
+      standardJourney.textContent="Standard Arena: "+ladderDisplayCount(completedStandard)+"/"+campaignLadderLimit+" cleared. "+(completedStandard>=campaignLadderLimit?(PUBLIC_BETA_CONTENT_LIMITS?"Beta campaign complete — Level 1–13 repeat training available."+savedLadderNote(completedStandard):"All stages complete — Level 1–100 repeat training available."):"Next: Battle "+(completedStandard+1)+" · Level "+standardStage(completedStandard+1).level+" · "+battleTypeNames[standardStage(completedStandard+1).type].toUpperCase()+".");
+      rivalJourney.textContent="Rival Trainers: "+ladderDisplayCount(completedRival)+"/"+campaignLadderLimit+" defeated. "+(completedRival>=campaignLadderLimit?(PUBLIC_BETA_CONTENT_LIMITS?"Beta campaign complete — Level 1–13 repeat training available."+savedLadderNote(completedRival):"All trainers complete — Level 1–100 repeat training available."):"Next: Trainer "+(completedRival+1)+" · Level "+rivalStage(completedRival+1).level+".");
     }
     renderArenaMilestones();
     renderRivalMilestones();
@@ -7667,9 +7706,9 @@ function selectBattleMode(mode) {
     const championship = document.getElementById("battleChampionshipButton");
     const tower = document.getElementById("battleTowerButton");
     championship.disabled = Boolean(pendingWildEncounter) || !championshipWritable || !championshipUnlocked();
-    tower.disabled = Boolean(pendingWildEncounter) || !expansionWritable || !championshipWins;
+    tower.disabled = PUBLIC_BETA_CONTENT_LIMITS || Boolean(pendingWildEncounter) || !expansionWritable || !championshipWins;
     document.getElementById("battleRegionModeNote").textContent = regionWritable
-      ? regionClears + "/4 cleared · Variable XP" : "Region progress unavailable";
+      ? regionDisplayCount(regionClears) + "/"+campaignRegionLimit+" cleared · Variable XP" : "Region progress unavailable";
     document.getElementById("battleChampionshipNote").textContent = championshipLockReason() || "Three Scanborn required · Variable XP";
     document.getElementById("battleTowerNote").textContent = towerLockReason() || "Floor " + (towerBest() + 1) + " · Three Scanborn required";
   }
@@ -7820,7 +7859,7 @@ function selectBattleMode(mode) {
     if(pendingWildEncounter||championshipSelected||towerSelected||selectedRegion!==null)return null;
     const rival=rivalModeSelected;
     const cleared=rival?rivalCleared():standardCleared();
-    const number=cleared>=400?selectedReplayStage():cleared+1;
+    const number=cleared>=campaignLadderLimit?selectedReplayStage():cleared+1;
     const stage=rival?rivalStage(number):standardStage(number);
     return {rival,number,level:stage.level,types:rival?stage.types:[stage.type]};
   }
@@ -11191,9 +11230,9 @@ function battleResultContext(battle){
   if(battle.championship)return "Grand Championship";
   if(battle.regionIndex!=null)return (regions[battle.regionIndex]?.name||"Elemental region");
   if(battle.wildEncounter)return "Wild encounter";
-  if(battle.rivalNumber)return "Rival Trainer · Battle "+battle.rivalNumber+"/400";
-  if(battle.standardNumber)return "Standard Arena · Battle "+battle.standardNumber+"/400";
-  if(battle.replayStage)return (battle.rivalLadder?"Rival Trainer":"Standard Arena")+" · Replay "+battle.replayStage+"/400";
+  if(battle.rivalNumber)return "Rival Trainer · Battle "+battle.rivalNumber+"/"+campaignLadderLimit;
+  if(battle.standardNumber)return "Standard Arena · Battle "+battle.standardNumber+"/"+campaignLadderLimit;
+  if(battle.replayStage)return (battle.rivalLadder?"Rival Trainer":"Standard Arena")+" · Replay "+battle.replayStage+"/"+campaignLadderLimit;
   return battle.rivalSquad?"Rival battle":"Signal battle";
 }
 function renderBattleResultOverview(battle,won,coins,paid,seekerEarned){
@@ -11264,7 +11303,7 @@ function renderBattleNextSteps(won){
   }
   if(battle.storyTrial!=null||won&&(battle.tutorial||battle.regionIndex!=null||battle.championship))addAction("Continue story",openStory);
   if(isLadder){
-    addAction(battle.replayStage?"Replay with same squad":won?"Prepare next with same squad":"Retry with same squad",()=>{
+    addAction(battle.replayStage||(won&&PUBLIC_BETA_CONTENT_LIMITS&&(isRival?rivalCleared():standardCleared())>=campaignLadderLimit)?"Replay with same squad":won?"Prepare next with same squad":"Retry with same squad",()=>{
       const codes=(battle.squad||[]).map(member=>member.monster.barcode);
       battleAgainButton.click();
       if(secureWildPending()||pendingWildEncounter)return;
@@ -11278,11 +11317,11 @@ function renderBattleNextSteps(won){
   }
   if(won&&isLadder){
     const cleared=isRival?rivalCleared():standardCleared();
-    if(cleared===400)addAction("Train again",()=>{
+    if(cleared>=campaignLadderLimit)addAction("Train again",()=>{
       battleAgainButton.click();
       selectBattleMode(mode);
     });
-    if(cleared<400)addAction("Continue "+(isRival?"Rival Trainer":"Standard Arena"),()=>{
+    if(cleared<campaignLadderLimit)addAction("Continue "+(isRival?"Rival Trainer":"Standard Arena"),()=>{
       battleAgainButton.click();
       selectBattleMode(mode);
     });
@@ -11383,8 +11422,8 @@ function finishBattle(won, message) {
     }
   }
   if(won&&currentBattle.towerFloor){const floor=currentBattle.towerFloor;if(floor===towerBest()+1&&saveExpansion({...expansion,towerBest:floor}))message+=" Tower floor "+floor+" cleared!";else message+=" Tower record could not be saved.";}
-  if(won&&currentBattle.rivalNumber){const n=currentBattle.rivalNumber;if(n===rivalCleared()+1&&saveExpansion({...expansion,rivalCleared:n}))message+=" Rival trainer "+n+"/400 defeated!"+(rivalMilestones.some(m=>m.number===n)?" Milestone reward unlocked — claim in Rival Trainer rewards.":"")+(n===400?" Rival ladder complete! Rival Champion title unlocked!":"");else message+=" Rival progress could not be saved.";}
-  if(won&&currentBattle.standardNumber){const n=currentBattle.standardNumber;if(n===standardCleared()+1&&saveExpansion({...expansion,standardCleared:n}))message+=" Standard battle "+n+"/400 cleared!"+(arenaMilestones.some(m=>m[0]===n)?" Milestone reward unlocked — claim in Standard Arena.":"")+(n===400?" Ladder complete!":"");else message+=" Standard progress could not be saved.";}
+  if(won&&currentBattle.rivalNumber){const n=currentBattle.rivalNumber;if(n<=campaignLadderLimit&&n===rivalCleared()+1&&saveExpansion({...expansion,rivalCleared:n}))message+=" Rival trainer "+n+"/"+campaignLadderLimit+" defeated!"+(rivalMilestones.some(m=>m.number===n)?" Milestone reward unlocked — claim in Rival Trainer rewards.":"")+(n===campaignLadderLimit?(PUBLIC_BETA_CONTENT_LIMITS?" Beta Rival campaign complete!":" Rival ladder complete! Rival Champion title unlocked!"):"");else message+=" Rival progress could not be saved.";}
+  if(won&&currentBattle.standardNumber){const n=currentBattle.standardNumber;if(n<=campaignLadderLimit&&n===standardCleared()+1&&saveExpansion({...expansion,standardCleared:n}))message+=" Standard battle "+n+"/"+campaignLadderLimit+" cleared!"+(arenaMilestones.some(m=>m[0]===n)?" Milestone reward unlocked — claim in Standard Arena.":"")+(n===campaignLadderLimit?(PUBLIC_BETA_CONTENT_LIMITS?" Beta Standard campaign complete!":" Ladder complete!"):"");else message+=" Standard progress could not be saved.";}
   let seekerEarned=null;
   if (won && !currentBattle.developerPractice) {
     const seekerAward=battleSeekerXP(currentBattle);
@@ -11456,7 +11495,7 @@ function finishBattle(won, message) {
     battleResult.style.display = "block";
     globalThis.window?.ScanbornTransitions?.result(completedBattle,won,chainSpeed);
     renderBattleNextSteps(won);
-    if(chainSpeed&&paid&&completedBattle.rewardXP?.saved!==false&&standardCleared()===completedBattle.standardNumber&&standardCleared()<400)
+    if(chainSpeed&&paid&&completedBattle.rewardXP?.saved!==false&&standardCleared()===completedBattle.standardNumber&&standardCleared()<campaignLadderLimit)
       scheduleNextEasyBattle(completedBattle,chainSpeed);
   };
   // Progress is already saved; the final hit gets its own presentation window.
@@ -11539,7 +11578,7 @@ function finishBattle(won, message) {
    if(hint)hint.textContent="Auto battle — preparing the next Standard battle.";
    b.autoChainTimer=setTimeout(()=>{
      b.autoChainTimer=null;
-     if(currentBattle!==b||!battleFinished||currentSection!=="battleSection"||document.hidden||pendingWildEncounter||standardCleared()!==b.standardNumber)return;
+     if(currentBattle!==b||!battleFinished||currentSection!=="battleSection"||document.hidden||pendingWildEncounter||standardCleared()!==b.standardNumber||standardCleared()>=campaignLadderLimit)return;
      const team=b.squad.map(member=>member.monster);
      if(!team.length||team.some(m=>!collection.includes(m)||m.reserved||onExpedition(m)))return;
      selectedSquad=team;selectedBattleMonster=team[0];
@@ -12123,7 +12162,8 @@ function startArenaBattle(tutorial = false) {
   }
   const wildEncounter = tutorial ? null : pendingWildEncounter;
   const developerPractice = !tutorial && !wildEncounter && authorizedDeveloperTest && developerPracticeSelected;
-  if(towerSelected&&!pendingWildEncounter&&(!championshipWins||!expansionWritable||selectedSquad.length!==3))return;
+  if(towerSelected&&!pendingWildEncounter&&(PUBLIC_BETA_CONTENT_LIMITS||!championshipWins||!expansionWritable||selectedSquad.length!==3))return;
+  if(!tutorial&&!wildEncounter&&selectedRegion!==null&&!campaignRegionAvailable(selectedRegion)){battleLog.textContent="This region is reserved for the full release.";return;}
   if(selectedSquad.some(monster => monster.reserved || onExpedition(monster))){renderBattleSelection();return;}
   if (championshipSelected && !pendingWildEncounter && (!championshipUnlocked() || selectedSquad.length !== 3)) return;
   if (!selectedBattleMonster) {
@@ -12190,10 +12230,10 @@ function startArenaBattle(tutorial = false) {
     updateMonsterForm(enemy);
   }
   const standardBattle = !tutorial && !wildEncounter && !trainerBattle;
-  const standardNumber = standardBattle && standardCleared()<400 ? standardCleared()+1 : 0;
-  const standardReplay=standardBattle&&standardCleared()===400?selectedReplayStage():0;
+  const standardNumber = standardBattle && standardCleared()<campaignLadderLimit ? standardCleared()+1 : 0;
+  const standardReplay=standardBattle&&standardCleared()>=campaignLadderLimit?selectedReplayStage():0;
   if(standardBattle){
-    const stage=standardStage(standardNumber||standardReplay||400);
+    const stage=standardStage(standardNumber||standardReplay||campaignLadderLimit);
     setLadderSpecies(enemy,stage.type,Math.floor((stage.number-1)/standardTypes.length));
     enemy.level=stage.level;
     enemy.rarity=standardNumber&&standardNumber%25===0?(standardNumber>=300?"Epic":standardNumber>=100?"Rare":"Uncommon"):"Common";
@@ -12207,10 +12247,10 @@ function startArenaBattle(tutorial = false) {
     rivalSquad.forEach((member,i)=>{const m=member.monster;m.level=trial.level;m.rarity=storyTrial>=4?"Rare":"Common";setLadderSpecies(m,trial.types[i],storyTrial+i);const stats=monsterStats(m,0);m.attack=stats.attack;m.defence=stats.defence;member.hp=member.maxHP=Math.ceil(getMaxHP(m)*[.85,.85,.70,.84,.90,1.25][storyTrial]);if(storyTrial===5&&i===2){member.boss=true;member.bossTitle="VEYR’S FINAL GUARDIAN";member.bossMove="CONTROL NOVA";member.awakened=false;}});
   }
   const rivalLadder=!tutorial&&!wildEncounter&&rivalModeSelected&&!championship&&!towerFloor&&regionIndex===null;
-  const rivalNumber=rivalLadder&&rivalCleared()<400?rivalCleared()+1:0;
-  const rivalReplay=rivalLadder&&rivalCleared()===400?selectedReplayStage():0;
+  const rivalNumber=rivalLadder&&rivalCleared()<campaignLadderLimit?rivalCleared()+1:0;
+  const rivalReplay=rivalLadder&&rivalCleared()>=campaignLadderLimit?selectedReplayStage():0;
   if(rivalLadder&&rivalSquad){
-    const number=rivalNumber||rivalReplay||400;
+    const number=rivalNumber||rivalReplay||campaignLadderLimit;
     const stage=rivalStage(number);
     // Modest ladder-only relief retains the existing rising difficulty curve.
     // Encounter-specific relief for trainers 233 and 277: preserve their species,
@@ -12541,7 +12581,7 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
         (earnedMedal ? "🏅 " + region.medal + " earned! " :
           bossMedals.has(currentBattle.regionIndex) ?
             region.medal + " already earned. " : "Could not save boss medal. ") +
-        (regionWritable ? "Region progress: " + regionClears + "/4. " :
+        (regionWritable ?  "Region progress: " + regionDisplayCount(regionClears) + "/"+campaignRegionLimit+". " :
         "Unable to save region progress. ");
     }
     finishBattle(true, (currentBattle.rivalSquad
