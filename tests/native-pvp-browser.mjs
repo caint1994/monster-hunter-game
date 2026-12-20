@@ -142,7 +142,7 @@ test('real native game and combat screen route every online control, replay atta
 // small independent batches to avoid accumulating canvas textures in one page.
 // This is an integration smoke test; it does not judge the visual aesthetics
 // of each bespoke rig or substitute for a physical iPhone animation review.
-test('all 52 original creature artworks and rig scripts load on both sides of native PvP', {timeout:360000}, async()=>{
+test('all 52 original creature artworks and rig scripts load on both sides of native PvP', {timeout:480000}, async()=>{
  const catalog=await readFile(new URL('tests/pvp/combat-rules-fixture.sql',root),'utf8');
  const roster=[...catalog.matchAll(/insert into private\.wild_species_identity values\('138\.10\.1','([^']+)','([^']+)',\d+,\d+,array\[([^\]]+)\],'([^']+)',array\[([^\]]+)\]/g)].map((m,i)=>({name:m[1]==='Luminox'?'Luminala':m[1],familyId:m[2],elements:m[3].match(/'([^']+)'/g).map(x=>x.slice(1,-1)),role:m[4],passive:m[5].match(/'([^']+)'/)[1],level:50,rarity:'Rare',hp:180,maxHp:180,signal:100,stages:{},personalityIndex:0,guard:false,shield:false,ix:i}));
  assert.equal(roster.length,52);
@@ -176,8 +176,20 @@ test('all 52 original creature artworks and rig scripts load on both sides of na
       return Promise.all([window.ScanbornArtwork.loadMotion(a.name),window.ScanbornArtwork.loadMotion(b.name)]);
      },{a,b});
      assert.deepEqual(loaded,[true,true],a.name+' vs '+b.name+' lazy renderer');
+     const mountStarted=Date.now();
      try{
-      await page.waitForFunction(({a,b})=>[['player',a],['enemy',b]].every(([side,m])=>{const host=document.getElementById(side+'BattleMonster'),art=host.querySelector('.battle-artwork'),img=art?.querySelector('img');return img?.alt===m.name&&img.naturalWidth>0&&art.querySelector('canvas');}),{a,b},{timeout:10000});
+      // This full-roster check stresses a headless CI renderer, not an iPhone
+      // startup benchmark. Timer polling avoids relying on animation frames
+      // when several canvas renderers are competing for the same worker.
+      // Every original image AND a visible, nonzero canvas must still mount.
+      await page.waitForFunction(({a,b})=>[['player',a],['enemy',b]].every(([side,m])=>{
+       const host=document.getElementById(side+'BattleMonster'),art=host?.querySelector('.battle-artwork'),img=art?.querySelector('img'),canvas=art?.querySelector('canvas');
+       if(img?.alt!==m.name||!img.naturalWidth||!canvas||!canvas.width||!canvas.height)return false;
+       const bounds=canvas.getBoundingClientRect(),style=getComputedStyle(canvas);
+       return bounds.width>0&&bounds.height>0&&style.visibility==='visible'&&style.display!=='none';
+      }),{a,b},{polling:200,timeout:20000});
+      const mountMs=Date.now()-mountStarted;
+      if(mountMs>10000)console.log('CI rig mount exceeded 10s:',a.name,'vs',b.name,mountMs+'ms');
      }catch(e){const details=await page.evaluate(()=>['player','enemy'].map(side=>{const h=document.getElementById(side+'BattleMonster');return {side,text:h.innerText,visible:!document.hidden,art:h.querySelector('.battle-artwork')?.outerHTML.slice(0,1800),images:[...h.querySelectorAll('img')].map(i=>({alt:i.alt,src:i.getAttribute('src'),loaded:i.naturalWidth})),canvas:h.querySelectorAll('canvas').length};}));throw Error('Original artwork or rig canvas did not mount: '+a.name+' vs '+b.name+' '+JSON.stringify(details)+' ('+e.message+')');}
      // Existing renderer hooks perform the same transitions as an online move,
      // and remain cosmetic: the visual snapshot is never a player save.
