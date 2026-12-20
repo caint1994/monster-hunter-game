@@ -20,6 +20,7 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
   if (claimed !== null) storage.set("monsterRewardBarcodes", claimed);
   if (regionProgress !== null) storage.set("monsterRegionProgress", regionProgress);
   if (medals !== null) storage.set("monsterRegionBossMedals", medals);
+  if (options.championship !== undefined) storage.set("monsterChampionshipWins", JSON.stringify(options.championship));
   if (options.expansion) storage.set("monsterDiscoveryExpansion", JSON.stringify(options.expansion));
   if (options.missions) storage.set("monsterHunterMissions", JSON.stringify(options.missions));
   const writes = [];
@@ -197,7 +198,13 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
   const aiScript=simulationOpponent?.simulationAdvancedAI?simulationScript.replace("const advancedAI=Boolean(currentBattle.towerFloor||currentBattle.championship||currentBattle.regionIndex!=null||currentBattle.secretCode);","const advancedAI=true;"):simulationScript;
   if(simulationOpponent)mock.simulationOpponent=simulationOpponent;
   // Legacy matched-opponent combat fixtures exercise combat independently of ladder generation.
-  const fixtureScript=options.realLadder?aiScript:aiScript.replace("if(standardBattle){","if(false && standardBattle){");
+  let fixtureScript=options.realLadder?aiScript:aiScript.replace("if(standardBattle){","if(false && standardBattle){");
+  if(options.betaScope!==undefined){
+    const marker="const PUBLIC_BETA_CONTENT_LIMITS = false;";
+    assert.ok(fixtureScript.includes(marker));
+    fixtureScript=fixtureScript.replace(marker,"const PUBLIC_BETA_CONTENT_LIMITS = "+Boolean(options.betaScope)+";");
+    fixtureScript=fixtureScript.replace("recoveryReady=true;",`window.__betaScopeTest={storyProgress,storyAction,storyTrialUnlocked,selectStoryTrial,selectRegion,selectBattleMode,renderAdventure,renderStory,standardCleared,rivalCleared,selectedReplayStage,allowedReplayStages,saveRegionVictory,saveBossMedal,championshipUnlocked,towerLockReason,state:()=>({selectedRegion,selectedStoryTrial,championshipSelected,towerSelected,currentBattle,battleFinished})};recoveryReady=true;`);
+  }
   vm.runInNewContext(fixtureScript, mock, { filename: "script.js" });
   for (const callback of doc.listeners.DOMContentLoaded || []) callback();
   const restore = async data => {
@@ -3489,4 +3496,124 @@ test("unchanged recovery checkpoint skips validation, changed or corrupt data st
   data.set("monsterCollection",JSON.stringify([{...monster,xp:50}]));ctx.checkpointSave();
   assert.equal(parses,3);assert.equal(validations,2);
   assert.equal(data.get("monsterHunterRecoveryPrevious"),initial);
+});
+
+test("beta scope: Standard battle 50 ends auto progression but allows repeat training",async()=>{
+  const fighter={...monster,level:70,xp:0,rarity:"Legendary"};
+  const app=createGame(JSON.stringify([fighter]),"",()=>0.6,null,null,null,null,null,null,
+    {betaScope:true,expansion:{claims:{},equipped:{},eggs:{},skins:{},standardCleared:49},
+      realLadder:true,manualBattleClock:true,autoBattleClock:true});
+  await startGame(app);
+  const scope=app.browserWindow.__betaScopeTest;
+  assert.equal(scope.state().currentBattle.standardNumber,50);
+  assert.equal(app.el("easyBattleControls").hidden,false);
+  await app.el("battleSpeedButton").click();
+  await app.el("battleSpeedButton").click();
+  await app.el("autoBattleToggle").click();
+  for(let i=0;i<350;i++)app.advanceBattle();
+  assert.equal(scope.standardCleared(),50);
+  assert.equal(app.el("battleResult").style.display,"block");
+  assert.equal(findText(app.el("battleNextStepsActions"),"Stop auto progression"),undefined);
+  assert.ok(findText(app.el("battleNextStepsActions"),"Replay with same squad"));
+  assert.match(app.el("battleResultMessage").textContent,/Beta Standard campaign complete/);
+  assert.equal(JSON.parse(app.storage.get("monsterDiscoveryExpansion")).standardCleared,50);
+  await findText(app.el("battleNextStepsActions"),"Replay with same squad").click();
+  app.el("ladderReplayStage").value="400";
+  assert.equal(scope.selectedReplayStage(),50);
+  await app.el("startBattleButton").click();
+  assert.equal(scope.state().currentBattle.replayStage,50);
+  assert.equal(scope.state().currentBattle.standardNumber,0);
+  await app.el("autoBattleToggle").click();
+  for(let i=0;i<350;i++)app.advanceBattle();
+  assert.equal(scope.standardCleared(),50);
+  assert.equal(app.el("battleResult").style.display,"block");
+});
+
+test("beta scope: Rival Trainer 50 unlocks practice rather than Trainer 51",async()=>{
+  const fighter={...monster,level:100,xp:0,rarity:"Legendary"};
+  const app=createGame(JSON.stringify([fighter]),"",()=>0.6,null,null,null,null,null,null,
+    {betaScope:true,expansion:{claims:{},equipped:{},eggs:{},skins:{},rivalCleared:49},realLadder:true});
+  const scope=app.browserWindow.__betaScopeTest;
+  await beginRivalBattle(app,1);
+  assert.equal(scope.state().currentBattle.rivalNumber,50);
+  for(let i=0;i<100&&app.el("battleResult").style.display!=="block";i++)
+    await app.el(app.el("elementalButton").disabled?"attackButton":"elementalButton").click();
+  assert.equal(scope.rivalCleared(),50);
+  assert.match(app.el("battleResultMessage").textContent,/Beta Rival campaign complete/);
+  await findText(app.el("battleNextStepsActions"),"Replay with same squad").click();
+  app.el("ladderReplayStage").value="400";
+  assert.equal(scope.selectedReplayStage(),50);
+  await app.el("startBattleButton").click();
+  assert.equal(scope.state().currentBattle.rivalNumber,0);
+  assert.equal(scope.state().currentBattle.replayStage,50);
+  for(let i=0;i<100&&app.el("battleResult").style.display!=="block";i++)
+    await app.el(app.el("elementalButton").disabled?"attackButton":"elementalButton").click();
+  assert.equal(scope.rivalCleared(),50);
+  assert.match(app.el("battleResultTitle").textContent,/VICTORY/);
+});
+
+test("beta scope: three chapters, one region and no later story trials or postgame access",()=>{
+  const claims=Object.fromEntries([0,1,2].map(i=>["STORY-TRIAL-"+i,{kind:"equipment",gear:"fang",tier:1}]));
+  const app=createGame(undefined,"",null,null,null,null,"1","[0]",null,
+    {betaScope:true,expansion:{claims,equipped:{},eggs:{},skins:{}}});
+  const scope=app.browserWindow.__betaScopeTest;
+  assert.equal(scope.storyProgress().current,3);
+  assert.deepEqual(Array.from(scope.storyProgress().done),[true,true,true]);
+  scope.renderStory();
+  assert.ok(findText(app.el("adventureStoryBody"),"Beta story complete"));
+  assert.equal(app.el("adventureStoryBody").children[1].max,3);
+  assert.equal(scope.storyTrialUnlocked(3),false);
+  scope.storyAction(3);
+  scope.selectStoryTrial(3);
+  scope.selectRegion(1);
+  scope.saveRegionVictory(1);
+  assert.equal(scope.saveBossMedal(1),false);
+  assert.equal(scope.state().selectedRegion,null);
+  assert.equal(scope.state().selectedStoryTrial,null);
+  assert.equal(app.storage.get("monsterRegionProgress"),"1");
+  assert.equal(app.storage.get("monsterRegionBossMedals"),"[0]");
+  scope.selectRegion(0);
+  assert.equal(scope.state().selectedRegion,0);
+});
+
+test("beta scope: veteran progress, title eligibility and earned claims survive switching release modes",()=>{
+  const claims=Object.fromEntries([0,1,2].map(i=>["STORY-TRIAL-"+i,{kind:"equipment",gear:"fang",tier:1}]));
+  const saved={claims,equipped:{},eggs:{},skins:{},standardCleared:350,rivalCleared:200,towerBest:27};
+  const app=createGame(undefined,"",null,null,null,null,"4","[0,1,2,3]",null,
+    {betaScope:true,championship:2,expansion:saved});
+  const scope=app.browserWindow.__betaScopeTest;
+  assert.equal(scope.standardCleared(),350);
+  assert.equal(scope.rivalCleared(),200);
+  assert.equal(scope.championshipUnlocked(),false);
+  assert.match(scope.towerLockReason(),/full release/);
+  scope.selectBattleMode("championship");
+  scope.selectBattleMode("tower");
+  assert.equal(scope.state().championshipSelected,false);
+  assert.equal(scope.state().towerSelected,false);
+  scope.selectRegion(3);
+  assert.equal(scope.state().selectedRegion,null);
+  assert.deepEqual(Array.from(scope.allowedReplayStages()),[4,40,50]);
+  app.browserWindow.showSection("battleSection");
+  const arenaRows=app.el("arenaMilestones").children;
+  const past=arenaRows.find(row=>row.textContent.startsWith("Battle 300 "));
+  assert.equal(past.children[0].textContent,"CLAIM");
+  assert.equal(arenaRows.some(row=>row.textContent.startsWith("Battle 400 ")),false);
+  assert.equal(JSON.parse(app.storage.get("monsterDiscoveryExpansion")).towerBest,27);
+  assert.equal(app.storage.get("monsterChampionshipWins"),"2");
+  assert.equal(app.storage.get("monsterRegionProgress"),"4");
+  assert.equal(app.storage.get("monsterRegionBossMedals"),"[0,1,2,3]");
+  const full=createGame(app.storage.get("monsterCollection"),"",null,null,null,null,
+    app.storage.get("monsterRegionProgress"),app.storage.get("monsterRegionBossMedals"),null,
+    {betaScope:false,championship:2,expansion:JSON.parse(app.storage.get("monsterDiscoveryExpansion"))});
+  const restored=full.browserWindow.__betaScopeTest;
+  assert.equal(restored.storyProgress().current,3);
+  assert.equal(restored.storyProgress().done.length,7);
+  assert.equal(restored.standardCleared(),350);
+  assert.equal(restored.rivalCleared(),200);
+  assert.equal(restored.championshipUnlocked(),true);
+  assert.equal(restored.towerLockReason(),"");
+  assert.equal(restored.storyTrialUnlocked(3),true);
+  assert.deepEqual(Array.from(restored.allowedReplayStages()),[4,40,100,200,300,400]);
+  restored.selectRegion(3);
+  assert.equal(restored.state().selectedRegion,3);
 });

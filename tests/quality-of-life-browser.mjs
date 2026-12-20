@@ -29,10 +29,20 @@ before(async()=>{
   }
 });
 after(async()=>{await browser?.close();await new Promise(r=>server?server.close(r):r());});
-async function fixture({count=3,highLevel=false,width=390,height=844,regions=0,medals=[],championship=0,reducedMotion="reduce",beginner=false,lifetimeWins=0,timezoneId="UTC"}={}){
+async function fixture({count=3,highLevel=false,width=390,height=844,regions=0,medals=[],championship=0,reducedMotion="reduce",beginner=false,lifetimeWins=0,timezoneId="UTC",betaScope=false,ladderProgress=null}={}){
   const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,reducedMotion,timezoneId});
-  await context.route("**/*",route=>route.request().url().startsWith(origin+"/")?route.continue():route.abort());
-  await context.addInitScript(({count,highLevel,regions,medals,championship,beginner,lifetimeWins})=>{
+  await context.route("**/*",async route=>{
+    const url=route.request().url();
+    if(!url.startsWith(origin+"/"))return route.abort();
+    if(betaScope&&new URL(url).pathname==="/script.js"){
+      const source=await readFile(new URL("script.js",root),"utf8");
+      const marker="const PUBLIC_BETA_CONTENT_LIMITS = false;";
+      assert.ok(source.includes(marker),"Beta fixture must exercise the real release switch");
+      return route.fulfill({status:200,contentType:"text/javascript",body:source.replace(marker,"const PUBLIC_BETA_CONTENT_LIMITS = true;")});
+    }
+    return route.continue();
+  });
+  await context.addInitScript(({count,highLevel,regions,medals,championship,beginner,lifetimeWins,ladderProgress})=>{
     // Pin scanner-only randomness for reproducible UI scenarios; other crypto calls remain real.
     const realGetRandomValues=crypto.getRandomValues.bind(crypto);
     let scanRewardIndex=0;
@@ -53,7 +63,7 @@ async function fixture({count=3,highLevel=false,width=390,height=844,regions=0,m
       return {barcode:body+check,familyId:i%2?"water":"fire",nickname:"Fixture-"+i,level:highLevel&&i===0?99:i+1,xp:highLevel&&i===0?1064:0,attack:26,defence:18,rarity:"Common"};
     });
     localStorage.setItem("monsterCollection",JSON.stringify(owned));
-    localStorage.setItem("monsterDiscoveryExpansion",JSON.stringify({claims:{},equipped:{},eggs:{},skins:{},profile:{name:"Test Seeker",favourite:""}}));
+    localStorage.setItem("monsterDiscoveryExpansion",JSON.stringify({claims:{},equipped:{},eggs:{},skins:{},profile:{name:"Test Seeker",favourite:""},...ladderProgress}));
     if(!beginner)localStorage.setItem("scanbornBeginnerTipsHidden","yes");
     if(lifetimeWins)localStorage.setItem("monsterHunterMissions",JSON.stringify({day:"2020-01-01",scans:0,wins:0,evolutions:0,claimed:[],achievements:[],lifetimeWins}));
     localStorage.setItem("monsterRegionProgress",JSON.stringify(regions));
@@ -61,7 +71,7 @@ async function fixture({count=3,highLevel=false,width=390,height=844,regions=0,m
     localStorage.setItem("monsterChampionshipWins",JSON.stringify(championship));
     localStorage.setItem("monsterInventory",JSON.stringify({xp_charged:20,xp_lesser:20}));
     localStorage.setItem("scanbornBattleSquadPresets",JSON.stringify([owned[0]?[owned[0].barcode]:[],owned[1]?[owned[1].barcode]:[],[]]));
-  },{count,highLevel,regions,medals,championship,beginner,lifetimeWins});
+  },{count,highLevel,regions,medals,championship,beginner,lifetimeWins,ladderProgress});
   const page=await context.newPage();
   const errors=[]; page.on("pageerror",e=>errors.push(e.message));
   await page.goto(origin+"/?guest=1",{waitUntil:"domcontentloaded"});
@@ -2370,6 +2380,38 @@ test("Secondary pages mobile regression: grouped navigation and ten polished scr
   assert.deepEqual(await saved(page),before);
   assert.equal(await page.evaluate(()=>localStorage.getItem("monsterHunterEconomy")),economy);
   assert.equal(await page.evaluate(()=>localStorage.getItem("monsterDiscoveryExpansion")),expansion);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test("public beta scope displays only three chapters and 50 victories per ladder on mobile, without truncating saves",async()=>{
+ const {context,page,errors}=await fixture({width:320,regions:4,medals:[0,1,2,3],championship:2,betaScope:true,
+   ladderProgress:{standardCleared:350,rivalCleared:200,towerBest:27,claims:Object.fromEntries([0,1,2].map(i=>["STORY-TRIAL-"+i,{kind:"equipment",gear:"fang",tier:1}]))}});
+ try{
+  const original=await page.evaluate(()=>Object.fromEntries(["monsterCollection","monsterInventory","monsterDiscoveryExpansion","monsterRegionProgress","monsterRegionBossMedals","monsterChampionshipWins"].map(k=>[k,localStorage.getItem(k)])));
+  await page.evaluate(()=>window.showSection("adventureSection"));
+  assert.match(await page.locator("#adventureStoryNote").textContent(),/Beta story complete/);
+  await page.locator("#adventureStoryButton").click();
+  assert.equal(await page.locator("#adventureStoryBody progress").evaluate(el=>el.max),3);
+  assert.equal(await page.locator(".adventure-chapter-journal > section").count(),3);
+  assert.match(await page.locator(".adventure-current-chapter").textContent(),/Beta story complete/);
+  await page.locator("#adventureQuickNav").getByRole("button",{name:"Regions",exact:true}).click();
+  assert.equal(await page.locator("#adventureRegionCards > article").count(),1);
+  assert.match(await page.locator("#adventureProgressLabel").textContent(),/1\/1/);
+  await page.evaluate(()=>window.showSection("battleSection"));
+  await page.locator("#battleHubSpecialTab").click();
+  assert.equal(await page.locator("#battleChampionshipButton").isDisabled(),true);
+  assert.equal(await page.locator("#battleTowerButton").isDisabled(),true);
+  await page.locator("#battleHubSoloTab").click();
+  for(const id of ["standardJourneyBar","rivalJourneyBar"]){
+   assert.deepEqual(await page.locator("#"+id).evaluate(el=>[el.value,el.max]),[50,50]);
+  }
+  await page.locator("#arenaModeButton").click();
+  const replay=page.locator("#ladderReplayStage");
+  assert.deepEqual(await replay.evaluate(el=>[...el.options].filter(o=>!o.disabled).map(o=>o.value)),["4","40","50"]);
+  await replay.selectOption("50");
+  assert.match(await page.locator("#nextBattleOpponent").textContent(),/50\/50.*Replay \/ practice.*level 13/i);
+  assert.deepEqual(await page.evaluate(keys=>Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)])),Object.keys(original)),original);
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
