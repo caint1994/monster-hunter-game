@@ -2435,12 +2435,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   function renderSeekerProgress(root){
     const points=hunterPoints(),rank=hunterRank(points),ready=seekerRewardsReady();
-    const card=document.createElement("article");card.className="inventory-card";
+    const card=document.createElement("article");card.id="seekerRankCard";card.className="inventory-card seeker-rank-card";
     const heading=document.createElement("h2");heading.textContent="SEEKER RANK "+rank.rank+" • "+rank.title;
     const info=document.createElement("p");info.textContent=(points-rank.minimum)+" / "+(rank.next-rank.minimum)+" EXP to Rank "+(rank.rank+1)+" • "+points.toLocaleString()+" lifetime EXP";
     const bar=document.createElement("progress");bar.max=rank.next-rank.minimum;bar.value=points-rank.minimum;bar.style.width="100%";bar.setAttribute("aria-label","Seeker rank progress");
-    const preview=document.createElement("p");preview.textContent="Next rank reward: "+seekerRewardLabel(rank.rank+1);
-    const status=document.createElement("p");status.setAttribute("role","status");
+    const preview=document.createElement("p");preview.className="seeker-next-reward";preview.textContent="Next rank reward: "+seekerRewardLabel(rank.rank+1);
+    const status=document.createElement("p");status.className="seeker-rank-status";status.setAttribute("role","status");
     status.textContent=missionState.seekerPendingRank?"An interrupted rank claim is waiting. Resume it before spending coins.":
       ready?ready+" rank reward"+(ready===1?"":"s")+" ready to claim.":"All earned rank rewards claimed.";
     const claim=document.createElement("button");claim.type="button";
@@ -2452,7 +2452,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if(claimSeekerRank(next)){renderCollection();renderHunterProfile();}
       else{status.textContent="Could not finish the rank package. Reload if storage is unavailable, then resume this claim.";claim.disabled=!missionsWritable||!economyWritable;}
     };
-    const milestone=document.createElement("p");
+    const milestone=document.createElement("p");milestone.className="seeker-rank-milestone";
     const milestoneRank=(Math.floor(rank.rank/5)+1)*5;
     milestone.textContent="Next milestone: Rank "+milestoneRank+" • "+seekerRewardLabel(milestoneRank);
     card.append(heading,info,bar,preview,milestone,status);if(ready)card.append(claim);
@@ -2621,13 +2621,20 @@ document.addEventListener("DOMContentLoaded", async () => {
     const root=document.getElementById("hunterProfileList");if(!root)return;
     root.replaceChildren();
 
-    renderSeekerProgress(root);
     const profile=expansion.profile||{},rank=hunterRank(hunterPoints());
-    const card=document.createElement("article");card.className="inventory-card";
+    const card=document.createElement("article");card.id="seekerProfileEdit";card.className="inventory-card";
+    const hero=document.createElement("article");hero.id="seekerProfileHero";hero.className="inventory-card seeker-profile-hero";
+    const heroDetails=document.createElement("div");heroDetails.className="seeker-profile-identity";
     const title=document.createElement("h2");title.textContent=profile.name||"Unnamed Seeker";
-    const rankText=document.createElement("p");rankText.textContent="Rank "+rank.rank+" • "+rank.title;
-    const name=document.createElement("input");name.type="text";name.maxLength=24;name.value=profile.name||"";name.placeholder="Choose your seeker name";name.setAttribute("aria-label","Seeker name");
-    const select=document.createElement("select");select.setAttribute("aria-label","Favourite Scanborn");
+    const rankText=document.createElement("p");rankText.className="seeker-profile-rank";rankText.textContent="Rank "+rank.rank+" • "+rank.title;
+    const scienceTitle=researchTitle();
+    heroDetails.append(title,rankText);
+    if(scienceTitle){const p=document.createElement("p");p.textContent="🔬 "+scienceTitle;heroDetails.append(p);}
+    const editDetails=document.createElement("button");editDetails.type="button";editDetails.className="secondary seeker-edit-details";editDetails.textContent="Edit name & favourite";editDetails.onclick=()=>{card.scrollIntoView?.({block:"start",behavior:"auto"});name.focus({preventScroll:true});};
+    const name=document.createElement("input");name.type="text";name.maxLength=24;name.value=profile.name||"";name.placeholder="Choose your seeker name";name.id="seekerProfileName";name.setAttribute("aria-label","Seeker name");
+    const nameLabel=document.createElement("label");nameLabel.htmlFor=name.id;nameLabel.textContent="Seeker name";
+    const select=document.createElement("select");select.id="seekerProfileFavourite";select.setAttribute("aria-label","Favourite Scanborn");
+    const favouriteLabel=document.createElement("label");favouriteLabel.htmlFor=select.id;favouriteLabel.textContent="Favourite Scanborn";
     const empty=document.createElement("option");empty.value="";empty.textContent="No favourite selected";select.append(empty);
     collection.forEach(m=>{const option=document.createElement("option");option.value=m.barcode;option.textContent=m.name+" • Lv "+m.level;select.append(option);});
     select.value=collection.some(m=>m.barcode===profile.favourite)?profile.favourite:"";
@@ -2638,7 +2645,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const editor=document.createElement("div");editor.className="seeker-creator seeker-layered-active";
     const preview=document.createElement("div");preview.className="seeker-avatar-stage";
     const controls=document.createElement("div");controls.className="seeker-appearance-controls seeker-layered-controls";
-    editor.append(preview,controls);creatorHeader.append(creatorTitle);creator.append(creatorHeader,editor);
+    hero.append(preview,heroDetails);editor.append(controls);creatorHeader.append(creatorTitle);creator.append(creatorHeader,editor);
     const avatarApi=typeof window==="object"?window.ScanbornSeekerAvatar:null;
     const currentVersion=!profile.avatarV4||profile.avatarV4.version===1;
     let choices=avatarApi?.fromProfile(profile),previewAvatar=null;
@@ -2669,32 +2676,39 @@ document.addEventListener("DOMContentLoaded", async () => {
       const body=document.createElement("div");body.className="seeker-focus-body";
       const footer=document.createElement("div");footer.className="seeker-focus-footer";
       header.append(heading,back);dialog.append(header,nameSlot,body,footer);
-      creatorHeader.append(open);creator.append(dialog);
-      let movedName=false;
+      heroDetails.append(open);
+      const previewButton=document.createElement("button");previewButton.type="button";previewButton.className="secondary seeker-editor-preview";previewButton.textContent="Preview changes full-screen";previewButton.onclick=()=>openCreator(previewButton);
+      creatorHeader.append(previewButton);creator.append(dialog);
+      let movedName=false,opener=open;
       const restore=()=>{
         if(dialog.open)return;
-        if(movedName){card.insertBefore(name,select);movedName=false;}
+        if(movedName){card.insertBefore(name,favouriteLabel);movedName=false;}
+        if(preview.parentNode===editor)hero.insertBefore(preview,heroDetails);
         if(editor.parentNode===body)creator.insertBefore(editor,dialog);
         if(saveArea.parentNode===footer)card.insertBefore(saveArea,dialogSaveAnchor);
       };
       // Restore before the original position marker, even when other profile content exists.
       const dialogSaveAnchor=document.createElement("span");dialogSaveAnchor.hidden=true;
       closeCreator=()=>{if(dialog.open)dialog.close();restore();};
-      open.onclick=()=>{
+      const openCreator=source=>{
         if(dialog.open)return;
+        opener=source;
         status.textContent="";
         movedName=!name.value.trim();
         if(movedName)nameSlot.append(name);
         nameSlot.hidden=!movedName;
-        body.append(editor);footer.append(saveArea);
+        editor.prepend(preview);body.append(editor);footer.append(saveArea);
         try{dialog.showModal();back.focus({preventScroll:true});}
         catch{restore();}
       };
-      back.onclick=()=>{closeCreator();open.focus({preventScroll:true});};
-      dialog.addEventListener("close",()=>{if(!dialog.open){restore();if(open.isConnected)open.focus({preventScroll:true});}});
+      open.onclick=()=>openCreator(open);
+      back.onclick=()=>{closeCreator();opener.focus({preventScroll:true});};
+      dialog.addEventListener("close",()=>{if(!dialog.open){restore();if(opener.isConnected)opener.focus({preventScroll:true});}});
       // Marker is placed immediately after the save controls on the ordinary profile.
-      card.append(title,rankText,name,select,creator,saveArea,dialogSaveAnchor);
-    }else card.append(title,rankText,name,select,creator,saveArea);
+      card.append(nameLabel,name,favouriteLabel,select,creator,saveArea,dialogSaveAnchor);
+    }else card.append(nameLabel,name,favouriteLabel,select,creator,saveArea);
+    heroDetails.append(editDetails);
+    const editHeading=document.createElement("h3");editHeading.textContent="Edit profile";card.prepend(editHeading);
     save.onclick=()=>{
       const value=name.value.trim().slice(0,24);if(!value){status.setAttribute("data-state","error");status.textContent="Enter a seeker name.";name.focus();return;}
       const favourite=collection.some(m=>m.barcode===select.value)?select.value:"";
@@ -2707,14 +2721,22 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
       else {status.setAttribute("data-state","error");status.textContent="Profile could not be saved.";}
     };
-    const scienceTitle=researchTitle();if(scienceTitle){const p=document.createElement("p");p.textContent="🔬 "+scienceTitle;card.append(p);}root.append(card);
+    root.append(hero);renderSeekerProgress(root);
     const favourite=collection.find(m=>m.barcode===profile.favourite);
-    if(favourite){const f=document.createElement("article");f.className="inventory-card";const label=document.createElement("h3");label.textContent="FAVOURITE • "+favourite.name;f.append(label,createArtwork(favourite,true));root.append(f);}
-    const stats=document.createElement("article");stats.className="inventory-card";
-    const heading=document.createElement("h3");heading.textContent="LIFETIME RECORD";stats.append(heading);
-    for(const [label,value] of [["Unique discoveries",uniqueDiscoveryCount()],["Scanborn collected",collection.length],["Recorded battle wins",missionState.lifetimeWins||0],["Regional medals",bossMedals.size+"/4"],["Championship trophies",championshipWins],["Highest Tower floor",towerBest()]]){const line=document.createElement("p");line.textContent=label+": "+value;stats.append(line);}
-    root.append(stats);
-    const badges=document.createElement("article");badges.className="inventory-card";const badgeTitle=document.createElement("h3");badgeTitle.textContent="MEDALS & BADGES";badges.append(badgeTitle);
+    const f=document.createElement("article");f.id="seekerFavouriteCard";f.className="inventory-card seeker-favourite-card";
+    const favDetails=document.createElement("div");favDetails.className="seeker-favourite-details";
+    const label=document.createElement("h3");label.textContent="Favourite Scanborn";favDetails.append(label);
+    const favName=document.createElement("strong");favName.textContent=favourite?favourite.name:"No favourite selected";favDetails.append(favName);
+    if(favourite){const level=document.createElement("p");level.textContent="Level "+favourite.level;favDetails.append(level);f.append(createArtwork(favourite,true));}
+    const favAction=document.createElement("button");favAction.type="button";favAction.className="secondary";favAction.textContent=favourite?"Change favourite":"Choose favourite";favAction.onclick=()=>{card.scrollIntoView?.({block:"start",behavior:"auto"});select.focus({preventScroll:true});};favDetails.append(favAction);f.append(favDetails);root.append(f);
+    const stats=document.createElement("article");stats.id="seekerLifetimeRecord";stats.className="inventory-card seeker-lifetime-card";
+    const heading=document.createElement("h3");heading.textContent="Lifetime record";stats.append(heading);
+    const metrics=document.createElement("div");metrics.className="seeker-stat-grid";
+    for(const [label,value] of [["Unique discoveries",uniqueDiscoveryCount()],["Scanborn collected",collection.length],["Recorded battle wins",missionState.lifetimeWins||0],["Regional medals",bossMedals.size+"/4"],["Championship trophies",championshipWins],["Highest Tower floor",towerBest()],["Standard Arena cleared",standardCleared()],["Rival Trainers defeated",rivalCleared()]]){
+      const tile=document.createElement("div");tile.className="seeker-stat-tile";const number=document.createElement("strong");number.textContent=typeof value==="number"?value.toLocaleString():String(value);const caption=document.createElement("span");caption.textContent=label;tile.append(number,caption);metrics.append(tile);
+    }
+    stats.append(metrics);root.append(stats);
+    const badges=document.createElement("article");badges.id="seekerMedalsCard";badges.className="inventory-card seeker-medals-card";const badgeTitle=document.createElement("h3");badgeTitle.textContent="Medals & badges";badges.append(badgeTitle);
     const earned=[...bossMedals].map(i=>regions[i]?.medal).filter(Boolean).concat(missionState.achievements.filter(id=>/^season-\d{4}-\d{2}-badge$/.test(id)).map(id=>"Season "+id.slice(7,14)));
     if (!earned.length) {
       const emptyBadges = document.createElement("p");
@@ -2722,7 +2744,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       emptyBadges.textContent = "No badges earned yet.";
       badges.append(emptyBadges);
     }
-    earned.forEach(label=>{const line=document.createElement("p");line.textContent=label;badges.append(line);});root.append(badges);
+    earned.forEach(label=>{const line=document.createElement("p");line.className="seeker-earned-badge";line.textContent=label;badges.append(line);});root.append(badges);
     if (accountHuntRequest) {
       const communityBadges = document.createElement("p");
       communityBadges.id = "communityHuntBadges";
@@ -2737,6 +2759,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       badges.append(bossBadge);
       void renderClubBossBadge(bossBadge, badges.querySelector("#noHunterBadges"));
     }
+    const achievements=document.createElement("button");achievements.type="button";achievements.className="secondary";achievements.textContent="View missions & achievements";achievements.onclick=()=>window.showSection("missionsSection");badges.append(achievements);
+    root.append(card);
   }
   async function renderClubBossBadge(badge, empty) {
     try {
