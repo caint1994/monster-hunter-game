@@ -34,12 +34,26 @@ test("beta landing is responsive, self-contained and does not preload trailer or
     await page.setViewportSize({width,height:844});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,"no horizontal overflow at "+width);
     assert.equal(await page.getByRole("link",{name:"Play Scanborn"}).isVisible(),true);
+    assert.equal(await page.getByText("The public beta has not launched.",{exact:true}).isVisible(),true);
+    assert.equal(await page.getByRole("heading",{name:"Planned public beta"}).isVisible(),true);
+    assert.equal(await page.getByRole("heading",{name:"Standard Arena battles"}).isVisible(),true);
+    assert.equal(await page.getByRole("heading",{name:"Rival Trainer battles"}).isVisible(),true);
+    assert.deepEqual(await page.locator(".scope-grid article strong").allTextContents(),["3","50","50"]);
+    assert.equal(await page.locator(".scope-grid article").evaluateAll(cards=>cards.every(card=>card.scrollWidth<=card.clientWidth+1)),true);
+
   }
   assert.equal(await page.locator("video").getAttribute("preload"),"none");
   assert.equal(await page.locator("video").getAttribute("playsinline"),"");
   assert.equal(requested.some(u=>u.endsWith(".mp4") || !u.startsWith(origin+"/")),false);
   assert.equal(await page.getByRole("link",{name:"Play Scanborn"}).getAttribute("href"),"./");
   assert.equal(await page.locator(".hero-art img").evaluate(img=>img.complete&&img.naturalWidth>0),true);
+  await page.getByText("How can I keep my progress safe?",{exact:true}).click();
+  assert.equal(await page.getByText(/Export a backup before changing browsers/).isVisible(),true);
+  await page.getByText("Where can I report an issue?",{exact:true}).click();
+  assert.equal(await page.getByRole("link",{name:"feedback tool"}).isVisible(),true);
+  assert.equal(await page.getByRole("link",{name:"scanbornmonsters@gmail.com"}).getAttribute("href"),"mailto:scanbornmonsters@gmail.com");
+
+
   await page.close();
 });
 test("feedback generates reviewed text locally without accessing storage, secrets, or network",async()=>{
@@ -56,6 +70,8 @@ test("feedback generates reviewed text locally without accessing storage, secret
   });
   await page.goto(origin+"/beta-feedback.html");
   const initialCount=requests.length;
+  assert.equal(await page.getByRole("link",{name:"private support",exact:true}).getAttribute("href"),"privacy.html#privateSupportEmail");
+
   await page.locator("#description").fill("Camera did not open.");
   await page.locator("#safeToShare").check();
   await page.getByRole("button",{name:"Build report"}).click();
@@ -82,6 +98,9 @@ test("privacy is readable on small phones and available before account login",as
   await page.goto(origin+"/privacy.html");
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   assert.equal(await page.getByRole("heading",{name:"Privacy & support"}).isVisible(),true);
+  assert.equal(await page.getByRole("link",{name:"scanbornmonsters@gmail.com"}).getAttribute("href"),"mailto:scanbornmonsters@gmail.com");
+  assert.equal(await page.locator("#privateSupportEmail").isVisible(),true);
+
   const account=await readFile(new URL("account.html",root),"utf8");
   assert.match(account,/href="privacy.html">Privacy &amp; account support<\/a>/);
   const game=await readFile(new URL("index.html",root),"utf8");

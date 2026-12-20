@@ -55,3 +55,31 @@ test('game link carries only the exact loaded public script build',()=>{
   assert.equal(link.href,expected);
  }
 });
+
+test("beta guide distinguishes the tester preview from the future public beta and explains recovery",()=>{
+ const guide=readFileSync(new URL('../beta.html',import.meta.url),'utf8');
+ assert.match(guide,/The public beta has not launched/);
+ assert.match(guide,/limits are not active in the current tester preview/);
+ assert.match(guide,/<strong>3<\/strong><h3>Story chapters<\/h3>/);
+ assert.match(guide,/<strong>50<\/strong><h3>Standard Arena battles<\/h3>/);
+ assert.match(guide,/<strong>50<\/strong><h3>Rival Trainer battles<\/h3>/);
+ assert.match(guide,/100 ladder battles in total/);
+ assert.match(guide,/Existing testers can continue playing/);
+ assert.match(guide,/Save &amp; Recovery/);
+ assert.match(guide,/href="privacy.html">Privacy &amp; support/);
+ assert.match(guide,/Do not include email addresses, save exports, account details, passwords or real barcodes/);
+ assert.doesNotMatch(guide,/<script\b/);
+});
+
+test("support uses a clear private email route without auto-submitting player information",()=>{
+ const support=readFileSync(new URL('../privacy.html',import.meta.url),'utf8');
+ const guide=readFileSync(new URL('../beta.html',import.meta.url),'utf8');
+ assert.match(support,/id="privateSupportEmail" href="mailto:scanbornmonsters@gmail\.com">scanbornmonsters@gmail\.com<\/a>/);
+ assert.match(guide,/href="mailto:scanbornmonsters@gmail\.com"/);
+ assert.match(html,/href="privacy\.html#privateSupportEmail">private support<\/a>/);
+ assert.doesNotMatch(support,/Dedicated private email support is not active yet/);
+ assert.match(support,/Never send passwords, sign-in links or recovery tokens/);
+ assert.match(support,/complete operator privacy notice is still being prepared/);
+ assert.doesNotMatch(support,/<script\b|<form\b/);
+ assert.doesNotMatch(js,/scanbornmonsters@gmail\.com|mailto:/);
+});
