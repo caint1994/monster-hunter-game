@@ -21,3 +21,7 @@ jobs:
       - name: Test transaction against disposable PostgreSQL fixtures
         run: |
           cat tests/save-protection-before.sql supabase/save-protection.sql tests/save-protection-after.sql | docker exec -i -e PGPASSWORD=postgres ${{ job.services.postgres.id }} psql -U postgres -d postgres -v ON_ERROR_STOP=1 -1
+      - name: Rehearse save backup and restore using synthetic accounts
+        env:
+          POSTGRES_TEST_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash tests/save-backup-restore.sh
