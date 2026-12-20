@@ -1261,8 +1261,10 @@ test("Home Seeker card gives one-tap access, accurate rank rewards and current V
     await battle.getByText('Updated Seeker',{exact:true}).waitFor();
     await page.waitForFunction(expected=>document.querySelector('#battleHunterIdentity canvas')?.toDataURL()===expected,updated,{timeout:15000});
     await page.locator('#mainGameNav [data-section="moreSection"]').click();
-    assert.equal(await page.locator('#moreSection details.more-all-features').getAttribute('open'),null,"More profile shortcut does not require expanding the menu");
-    await page.locator('#moreSection [data-section="profileSection"]').click();
+    const profileShortcut=page.locator('#moreSection [data-section="profileSection"]');
+    assert.equal(await profileShortcut.count(),1,"More has one unambiguous profile shortcut");
+    assert.equal(await profileShortcut.isVisible(),true,"More profile shortcut does not require expanding the menu");
+    await profileShortcut.click();
     await page.getByRole('button',{name:'‹ Back to menu',exact:true}).waitFor();
     assert.equal(await page.locator('#profileSection').getByRole('textbox',{name:'Seeker name',exact:true}).inputValue(),'Updated Seeker');
     await page.waitForFunction(()=>{const r=JSON.parse(localStorage.getItem('__fixture_remote')||'null');return JSON.parse(r?.payload?.data?.monsterDiscoveryExpansion||'{}').profile?.name==='Updated Seeker';},null,{timeout:20000});

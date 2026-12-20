@@ -110,12 +110,13 @@ test("random scan claims credit 5 Seeker EXP for matching duplicates and 25 for 
   const physical="5901234123457",previouslyClaimed="5901234123459",fresh="5901234123458";
   const {c}=harness({state:{seekerXP:0,seekerClaimedRank:1},collection:[{barcode:physical,level:25,name:"fire",rarity:"Common",familyId:"fire",xp:0}]});
   const seen=new Map(),known=new Set([physical,previouslyClaimed]),notices=[],rejections=[];
-  const day=new Date().toISOString().slice(0,10);let id=0,saveFails=false;
+  let day=new Date().toISOString().slice(0,10);let id=0,saveFails=false;const storage=new Map();
   const outcome=status=>({status,day,replayed:false});
+  const rewardCode=n=>{const body="029977"+String(n).padStart(6,"0");return body+(10-[...body].reduce((sum,d,i)=>sum+Number(d)*(i%2?3:1),0)%10)%10;};
   const register=async(barcode,request,locallyClaimed)=>{
     assert.equal(locallyClaimed,false);
     if(seen.has(barcode)){const prior=seen.get(barcode);return prior.request===request?{...prior.result,replayed:true}:outcome("already_scanned_today");}
-    const result={...outcome("accepted"),rewardCode:"029977"+String(++id).padStart(7,"0")};
+    const result={...outcome("accepted"),rewardCode:rewardCode(++id)};
     seen.set(barcode,{request,result});return result;
   };
   const noop=()=>{};
@@ -123,8 +124,10 @@ test("random scan claims credit 5 Seeker EXP for matching duplicates and 25 for 
     firstHuntBarcode:"0200000000035",firstHuntCamera:false,inventoryWritable:true,scannerRevealActive:false,
     secureWild:null,secureWildPending:()=>false,
     registerAccountScan:register,showScanRejection:(_barcode,status)=>rejections.push(status),
-    pendingAccountScans:new Map(),pendingLootScans:new Map(),developerScannerSandbox:()=>false,
-    rewardForBarcode:()=>({kind:"monster"}),crypto:{randomUUID:()=>String(++id)},
+    developerScannerSandbox:()=>false,
+    Date:class extends Date{constructor(){super(day+"T12:00:00Z");}},navigator:{locks:null},testMode:true,
+    gameStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},
+    rewardForBarcode:()=>({kind:"monster"}),crypto:{randomUUID:()=>"01234567-0123-4123-8123-"+String(++id).padStart(12,"0")},
     barcodeClaimed:code=>known.has(code)||c.collection.some(m=>m.barcode===code||(m.scannerReceipts||[]).includes(code)),
     showScannerResult:noop,startSharedScan:()=>({}),playGameSound:noop,gameVibrate:noop,barcodeNumber:{},
     clearScannerFeedback:noop,researchPoints:()=>0,discoveryHash:()=>0,monsterPanel:{replaceChildren:noop},
@@ -136,7 +139,7 @@ test("random scan claims credit 5 Seeker EXP for matching duplicates and 25 for 
     refreshScannerEnergy:noop,refreshScannerPanelBatch:noop,showFirstHuntDiscovery:noop
   });
   c.showSeekerScanXP=amount=>notices.push(amount);
-  vm.runInContext(section("function duplicateScanXP(","let scannerBusy")+section("async function processDailyScan(","function makeScanner("),c);
+  vm.runInContext(section("function duplicateScanXP(","let scannerBusy")+section("function normalizeBarcode","  const energyDisplay")+section('const dailyScanKey',"  function showScanRejection")+section("async function processDailyScan(","function makeScanner("),c);
   saveFails=true;await c.processDailyScan(physical);
   assert.equal(c.hunterPoints(),0);assert.equal(c.collection[0].scannerReceipts,undefined);
   saveFails=false;await c.processDailyScan(physical);
@@ -148,7 +151,7 @@ test("random scan claims credit 5 Seeker EXP for matching duplicates and 25 for 
   c.registerAccountScan=async()=>outcome("insufficient_energy");
   await c.processDailyScan("5901234123451");assert.equal(c.hunterPoints(),55);assert.equal(rejections.at(-1),"insufficient_energy");
   c.registerAccountScan=async()=>{throw Error("offline");};await c.processDailyScan("5901234123450");assert.equal(c.hunterPoints(),55);
-  seen.clear();c.registerAccountScan=register;
+  seen.clear();day=new Date(Date.parse(day+"T00:00:00Z")+86400000).toISOString().slice(0,10);c.registerAccountScan=register;
   await c.processDailyScan(physical);assert.equal(c.hunterPoints(),60);
 });
 
@@ -188,3 +191,4 @@ test("batch claims are sequential, bounded, and resume after failure",()=>{
  assert.equal(recovered.c.claimSeekerRankBatch().claimed,20);assert.equal(recovered.c.claimSeekerRankBatch().claimed,9);assert.equal(recovered.c.claimSeekerRankBatch().claimed,0);
  assert.equal(recovered.c.hunterCoins,100+Array.from({length:49},(_,i)=>rules.seekerRankReward(i+2).coins).reduce((a,b)=>a+b,0));
 });
+

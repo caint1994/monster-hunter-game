@@ -41,5 +41,29 @@ test('beginner help appears on second loss at the same stage, resets on win and 
  r=a.beginnerHelpState(r.stage,r.count,b,false);assert.equal(r.show,true);assert.equal(r.count,2);
  assert.equal(a.beginnerHelpState(r.stage,r.count,{...b,standardNumber:2},false).show,false);
  assert.equal(a.beginnerHelpState(r.stage,r.count,b,true).count,0);
- for(const x of [{standardNumber:0},{standardNumber:5},{tutorial:true},{replayStage:4},{developerPractice:true},{wildEncounter:true},{rivalSquad:[{}]},{regionIndex:0},{towerFloor:1},{championship:true},{secretCode:'x'}])assert.equal(a.beginnerHelpState(1,2,{...b,...x},false).show,false);
+ for(const x of [{standardNumber:0},{standardNumber:5},{tutorial:true},{replayStage:4},{developerPractice:true},{wildEncounter:true},{mandatoryWildBarcode:"x"},{rivalSquad:[{}]},{rivalLadder:true},{rivalNumber:1},{storyTrial:0},{regionIndex:0},{towerFloor:1},{championship:true},{secretCode:'x'}])assert.equal(a.beginnerHelpState(1,2,{...b,...x},false).show,false);
+});
+
+test('beginner result exposes concrete actions only after help is earned',()=>{
+ const a=fixture(),nodes={};
+ const node=()=>({children:[],hidden:true,replaceChildren(){this.children=[]},append(n){this.children.push(n)}});
+ for(const id of ['battleNextSteps','battleNextStepsActions','battleNextStepsHint','battleTypeLegend'])nodes[id]=node();
+ let section='',retries=0,scrolled=0;
+ const details={open:false};
+ nodes.battleTypeLegend.closest=tag=>tag==='details'?details:null;
+ nodes.battleTypeLegend.scrollIntoView=()=>scrolled++;
+ const battle={standardNumber:1,squad:[],beginnerHelp:false};
+ const c={currentBattle:battle,document:{getElementById:id=>nodes[id]||null,createElement:node},window:{showSection:s=>section=s},battleAgainButton:{click(){retries++}}};
+ vm.runInNewContext(part('function renderBattleNextSteps(','function finishBattle('),c);
+ c.renderBattleNextSteps(false);
+ const labels=()=>nodes.battleNextStepsActions.children.map(x=>x.textContent);
+ assert.ok(!labels().includes('Find another Scanborn'));
+ battle.beginnerHelp=a.beginnerHelpState(1,1,battle,false).show;
+ c.renderBattleNextSteps(false);
+ assert.match(nodes.battleNextStepsHint.textContent,/Need a little help/);
+ assert.ok(labels().includes('Find another Scanborn'));assert.ok(labels().includes('Open elemental guide'));
+ nodes.battleNextStepsActions.children.find(x=>x.textContent==='Find another Scanborn').onclick();
+ assert.equal(section,'scannerSection');
+ nodes.battleNextStepsActions.children.find(x=>x.textContent==='Open elemental guide').onclick();
+ assert.equal(retries,1);assert.equal(details.open,true);assert.equal(scrolled,1);
 });

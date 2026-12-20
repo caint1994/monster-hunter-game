@@ -1,0 +1,24 @@
+name: Secondary pages mobile regression
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'script.js'
+      - 'style.css'
+      - 'tests/quality-of-life-browser.mjs'
+      - 'tests/battle-smoke.test.cjs'
+      - '.github/workflows/secondary-pages.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  dashboard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --prefix tests/gifting
+      - run: node --test --test-name-pattern="Secondary pages mobile regression|club activity filtering|community hunt reports|Training Centre searches|experienced players can search help|secondary screens return" tests/quality-of-life-browser.mjs

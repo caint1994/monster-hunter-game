@@ -361,6 +361,20 @@ function restoreFixture(){
 test("full backup restores supported versions and progression",async()=>{
  for(const version of [38,45]){const f=restoreFixture();await f.run(version);assert.equal(f.reloads(),1);assert.equal(f.storage.get("coins"),"250");assert.equal(f.storage.get("medals"),"[0,1]");assert.equal(f.storage.get("expansion"),f.data.expansion);}
 });
+test("guardian essence receipts round-trip through the existing full backup format",async()=>{
+ const f=restoreFixture();
+ f.c.families.push({id:"mythwater"});
+ const ex=JSON.parse(f.data.expansion);
+ ex.claims.legacyEssence={kind:"essence",family:"mythwater"};
+ for(let i=1;i<=5;i++)ex.claims["GUARDIAN-ESSENCE-EXP-0-1-"+i]={kind:"essence",family:"mythwater"};
+ for(let i=1;i<=10;i++)ex.claims["GUARDIAN-ESSENCE-BOSS-5901234123457-"+i]={kind:"essence",family:"mythwater"};
+ ex.expeditionHistory={total:1,specialised:0,routes:{0:1},monsters:{[f.m.barcode]:1},rewards:{potion:2}};
+ f.data.expansion=JSON.stringify(ex);
+ await f.run();assert.equal(f.reloads(),1);
+ assert.deepEqual(JSON.parse(f.storage.get("expansion")),ex);
+ assert.equal(JSON.parse(f.storage.get("expansion")).equipped[f.m.barcode],"g");
+});
+
 test("full backup restores a dismissed hunter setup", async () => {
  const fixture = restoreFixture();
  const progress = JSON.parse(fixture.data.expansion);

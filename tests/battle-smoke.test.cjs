@@ -88,6 +88,9 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
     return elements.get(id);
   };
   el("collectionRoleFilter").value="all";
+  el("bestiaryFilter").value="all";
+  el("bestiaryType").value="all";
+  el("bestiarySort").value="dex";
   const doc = {
     hidden: false,
     listeners: {},
@@ -619,19 +622,20 @@ test("battle effects support reduced motion and do not require external artwork"
 
 
 function bestiaryCards(app, familyIndex = 0) {
-  return app.el("bestiaryList").children[familyIndex].children[2].children;
+  return app.el("bestiaryList").children[familyIndex].children[1].children;
 }
 
-test("Bestiary counts standalone species and keeps uncollected species hidden", () => {
+test("BornDex counts unique discoveries and groups cards by battle type", () => {
   const app=createGame();
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryCount").textContent,"1 / 52 SPECIES");
-  assert.equal(app.el("bestiaryPercent").textContent,"2% COMPLETE");
-  assert.equal(app.el("bestiaryList").children.length,20);
-  const cards=app.el("bestiaryList").children.flatMap(group=>group.children[2].children);
-  assert.equal(cards.length,52);
-  assert.equal(cards.filter(card=>card.className==="bestiary-form discovered").length,1);
-  assert.equal(cards.filter(card=>card.className==="bestiary-form locked").length,51);
+  assert.equal(app.el("bestiaryCount").textContent,"1 / 52 discovered");
+  assert.equal(app.el("bestiaryPercent").textContent,"2% complete");
+  assert.equal(app.el("bestiaryList").children.length,13);
+  const cards=app.el("bestiaryList").children.flatMap(group=>group.children[1].children);
+  assert.equal(cards.length,76);
+  const revealed=cards.filter(card=>card.className==="dex-card discovered");
+  assert.equal(new Set(revealed.map(card=>card.children[1].textContent)).size,1);
+  assert.equal(cards.filter(card=>card.className==="dex-card locked").length,76-revealed.length);
   assert.equal(app.storage.get("monsterBestiary"),undefined);
 });
 
@@ -641,10 +645,10 @@ test("level changes never unlock independent species or edit collection XP", () 
   const before = JSON.parse(app.storage.get("monsterCollection"))[0].xp;
   app.browserWindow.showSection("bestiarySection");
   const fire = bestiaryCards(app);
-  assert.equal(app.el("bestiaryCount").textContent, "1 / 52 SPECIES");
-  assert.equal(fire.filter(card => card.className === "bestiary-form discovered").length, 1);
-  assert.equal(fire.filter(card => card.className === "bestiary-form locked").length, fire.length - 1);
-  assert.equal(app.el("bestiaryCount").textContent, "1 / 52 SPECIES");
+  assert.equal(app.el("bestiaryCount").textContent, "1 / 52 discovered");
+  assert.equal(fire.filter(card => card.className === "dex-card discovered").length, 1);
+  assert.equal(fire.filter(card => card.className === "dex-card locked").length, fire.length - 1);
+  assert.equal(app.el("bestiaryCount").textContent, "1 / 52 discovered");
   assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, before);
 });
 
@@ -657,15 +661,15 @@ test("training does not unlock other standalone species", async () => {
   const savedName=JSON.parse(app.storage.get("monsterCollection"))[0].name;
   assert.deepEqual(JSON.parse(app.storage.get("monsterBestiary")),[savedName]);
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryCount").textContent, "1 / 52 SPECIES");
-  assert.equal(bestiaryCards(app).filter(card=>card.className==="bestiary-form discovered").length,1);
+  assert.equal(app.el("bestiaryCount").textContent, "1 / 52 discovered");
+  assert.equal(bestiaryCards(app).filter(card=>card.className==="dex-card discovered").length,1);
 });
 
 test("previously discovered independent species remain recorded after a collection restore", async () => {
   const app = createGame(JSON.stringify([monster]), "", null,
     JSON.stringify(["Smokewraith", "Mourveil"]));
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryCount").textContent, "3 / 52 SPECIES");
+  assert.equal(app.el("bestiaryCount").textContent, "3 / 52 discovered");
   await app.restore([{ ...monster, name: "Tideclaw", familyId: "water", barcode: "5012340000133", level: 26 }]);
   app.browserWindow.showSection("bestiarySection");
   const seen = JSON.parse(app.storage.get("monsterBestiary"));
@@ -673,7 +677,7 @@ test("previously discovered independent species remain recorded after a collecti
   assert.ok(seen.includes("Mourveil"));
   assert.ok(seen.includes(JSON.parse(createGame(JSON.stringify([monster])).storage.get("monsterCollection"))[0].name));
   assert.ok(seen.some(name => ["Tideclaw","Riptalon","Abyssalord","Razorfinn","Coralith","Reefrazor","Aquavelle","Pearlora","Tidalume"].includes(name)));
-  assert.equal(app.el("bestiaryCount").textContent, "4 / 52 SPECIES");
+  assert.equal(app.el("bestiaryCount").textContent, "4 / 52 discovered");
 });
 
 test("undiscovered filter shows only locked species and an empty state at 100%", () => {
@@ -733,23 +737,23 @@ test("undiscovered filter shows only locked species and an empty state at 100%",
   ];
   const app = createGame(undefined, "", null, JSON.stringify(allForms));
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryCount").textContent, "52 / 52 SPECIES");
+  assert.equal(app.el("bestiaryCount").textContent, "52 / 52 discovered");
   assert.equal(app.el("bestiaryProgress").style.width, "100%");
   app.el("bestiaryFilter").value = "missing";
   for (const event of app.el("bestiaryFilter").listeners.change || []) event();
   assert.equal(app.el("bestiaryList").children.length, 2);
   assert.match(app.el("bestiaryList").children[0].textContent,
-    /All forms discovered/);
-  assert.equal(app.el("bestiaryList").children[1].textContent,"View all species");
+    /All monsters discovered/);
+  assert.equal(app.el("bestiaryList").children[1].textContent,"Clear filters");
   app.el("bestiaryList").children[1].onclick();
   assert.equal(app.el("bestiaryFilter").value,"all");
-  assert.equal(app.el("bestiaryList").children.length, 20);
+  assert.equal(app.el("bestiaryList").children.length, 13);
 });
 
 test("a corrupt Bestiary history does not overwrite the saved collection or history", () => {
   const app = createGame(JSON.stringify([monster]), "", null, "{broken");
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryCount").textContent, "1 / 52 SPECIES");
+  assert.equal(app.el("bestiaryCount").textContent, "1 / 52 discovered");
   assert.equal(app.storage.get("monsterBestiary"), "{broken");
   assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].barcode, barcode);
 });
@@ -766,14 +770,14 @@ test("Bestiary tab and accessible form filter are present in HTML", () => {
 });
 
 
-test("a completely new player sees 52 hidden species and no collection is created by Bestiary", () => {
+test("a completely new player sees 52 hidden identities across 13 types without creating a collection", () => {
   const app = createGame("[]");
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryCount").textContent, "0 / 52 SPECIES");
+  assert.equal(app.el("bestiaryCount").textContent, "0 / 52 discovered");
   assert.equal(app.el("bestiaryProgress").style.width, "0%");
-  assert.equal(app.el("bestiaryList").children.length, 20);
+  assert.equal(app.el("bestiaryList").children.length, 13);
   assert.ok(bestiaryCards(app).every(card =>
-    card.className === "bestiary-form locked"));
+    card.className === "dex-card locked"));
   assert.equal(app.storage.get("monsterBestiary"), undefined);
   assert.equal(JSON.parse(app.storage.get("monsterCollection")).length, 0);
 });
@@ -788,10 +792,10 @@ test("new barcode collection records the discovered form without exposing evolut
   assert.equal(learned.length, 1);
   assert.equal(learned[0], "Infernodrake");
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryCount").textContent, "1 / 52 SPECIES");
-  const cards=app.el("bestiaryList").children.flatMap(group=>group.children[2].children);
-  assert.equal(cards.filter(card=>card.className==="bestiary-form discovered").length,1);
-  assert.ok(cards.some(card=>card.children[2]?.textContent==="Infernodrake"));
+  assert.equal(app.el("bestiaryCount").textContent, "1 / 52 discovered");
+  const cards=app.el("bestiaryList").children.flatMap(group=>group.children[1].children);
+  assert.equal(cards.filter(card=>card.className==="dex-card discovered").length,2);
+  assert.ok(cards.some(card=>card.children[1]?.textContent==="Infernodrake"));
   assert.equal(JSON.parse(app.storage.get("monsterCollection")).length, 1);
 });
 
@@ -1263,7 +1267,7 @@ test("duplicate comparison shows both monsters and can switch between owned memb
   assert.equal(app.storage.get("monsterCollection"), before);
 });
 
-test("choosing a duplicate from the comparison opens its dismissal reward", async () => {
+test("reviewing a duplicate opens its release reward without moving to Sanctuary", async () => {
   const keeper = {...monster, nickname:"Keeper"};
   const spare = {...monster, barcode:"5012340000133", nickname:"Spare", level:4};
   const favorite = {...monster, barcode:"9900000000011", nickname:"Favourite", familyId:"ice"};
@@ -1277,8 +1281,8 @@ test("choosing a duplicate from the comparison opens its dismissal reward", asyn
   const comparison = detail.children.find(node => node.className === "monster-duplicate-comparison");
   const actions = comparison.children[3].children[1].children.at(-1).children;
   await actions[2].children[0].click();
-  assert.ok(findText(detail, "Essence Extraction reward: LESSER ESSENCE (25 XP)."));
-  assert.equal(savedMonsters(app).find(monster => monster.barcode === spare.barcode).reserved, true);
+  assert.ok(findText(detail, "Release reward: LESSER ESSENCE (25 XP)."));
+  assert.equal(Boolean(savedMonsters(app).find(monster => monster.barcode === spare.barcode).reserved), false);
   assert.equal(savedMonsters(app).find(monster => monster.barcode === keeper.barcode).xp, keeper.xp);
   assert.ok(!savedMonsters(app).some(monster => monster.donated));
 });
@@ -1295,7 +1299,7 @@ test("collection cards move and return monsters through the Reserve shortcut", a
   app.browserWindow.openMonsterReserve();
   assert.equal(app.el("collectionSection").style.display, "block");
   assert.equal(app.el("reserveMonstersButton")["aria-pressed"], "true");
-  await findText(app.el("collectionList").children[0], "Return to BornDex").click();
+  await findText(app.el("collectionList").children[0], "Return to active collection").click();
   assert.equal(savedMonsters(app)[0].reserved, false);
   assert.equal(app.el("reserveMonstersButton").textContent, "Sanctuary (0)");
 });
@@ -1313,7 +1317,7 @@ test("reserve persists through reload, hides monsters from squad selection and c
   reopened.browserWindow.showSection("collectionSection");
   await reopened.el("reserveMonstersButton").click();
   const reserve = await openFirstMonster(reopened);
-  await findText(reserve, "Return to BornDex").click();
+  await findText(reserve, "Return to active collection").click();
   assert.equal(savedMonsters(reopened)[0].reserved, false);
   reopened.browserWindow.showSection("battleSection");
   await reopened.el("arenaModeButton").click();
@@ -1333,16 +1337,16 @@ test("dismissal previews the capsule reward, supports cancelling and saves the c
   });
   await app.el("reserveMonstersButton").click();
   const detail = await openFirstMonster(app);
-  assert.ok(findText(detail, "Essence Extraction reward: CHARGED ESSENCE (100 XP)."));
-  const dismiss = findText(detail, "EXTRACT ESSENCE");
+  assert.ok(findText(detail, "Release reward: CHARGED ESSENCE (100 XP)."));
+  const dismiss = findText(detail, "Release Scanborn");
   await dismiss.click();
-  assert.match(prompt,/Permanently extract Spare .*CHARGED ESSENCE \(100 XP\)/);
+  assert.match(prompt,/Permanently release Spare .*CHARGED ESSENCE \(100 XP\)/);
   assert.ok(!savedMonsters(app).some(m=>m.donated));
 
   confirmed = true;
   app.localStorage.failWrites = true;
   await dismiss.click();
-  assert.ok(findText(detail, "Could not save the dismissal. Your Scanborn is still in the Sanctuary."));
+  assert.ok(findText(detail, "Could not save the release. All selected Scanborn are still in your collection."));
   assert.ok(!savedMonsters(app).some(m=>m.donated));
   app.localStorage.failWrites = false;
   await dismiss.click();
@@ -1375,6 +1379,96 @@ test("dismissal previews the capsule reward, supports cancelling and saves the c
   assert.equal(savedMonsters(reopened).find(m=>m.barcode===donor.barcode).capsuleXP,0);
 });
 
+test("active Scanborn can be released directly, with no Sanctuary move and no change on cancel",async()=>{
+  const donor={...monster,name:"Emberfang",nickname:"Spare",level:10,rarity:"Uncommon"};
+  const keeper={...monster,barcode:"5012340000133",name:"Blazetail",nickname:"Keeper",level:50};
+  let confirmed=false,prompt="";
+  const app=reserveFixture([donor,keeper],{confirm:message=>{prompt=message;return confirmed;}});
+  app.browserWindow.showSection("collectionSection");
+  app.el("collectionSort").value="original";await app.el("activeMonstersButton").click();
+  const detail=await openFirstMonster(app);
+  const action=findText(detail,"Release Scanborn");assert.ok(action);
+  const before=app.storage.get("monsterCollection");
+  await action.click();assert.equal(app.storage.get("monsterCollection"),before);
+  assert.match(prompt,/Permanently release Spare .*CHARGED ESSENCE \(100 XP\)/);
+  confirmed=true;await action.click();
+  const records=savedMonsters(app);
+  assert.equal(records.find(m=>m.barcode===donor.barcode).reserved,false);
+  assert.equal(records.find(m=>m.barcode===donor.barcode).donated,true);
+  assert.equal(records.find(m=>m.barcode===donor.barcode).capsuleXP,100);
+  assert.equal(records.find(m=>m.barcode===keeper.barcode).level,50);
+  assert.equal(app.el("activeMonstersButton")["aria-pressed"],"true");
+  assert.equal(app.el("reserveMonstersButton").textContent,"Sanctuary (0)");
+});
+
+test("bulk release uses one collection write and protects favourite, pins, expeditions and high rarities",async()=>{
+  const spare={...monster,name:"Emberfang",nickname:"Spare",level:3};
+  const stored={...monster,barcode:"5012340000133",name:"Emberfang",nickname:"Stored",reserved:true,rarity:"Uncommon",level:10};
+  const favourite={...monster,barcode:"9900000000011",name:"Emberfang",nickname:"Favourite"};
+  const pinned={...monster,barcode:"9900000000097",name:"Blazetail",nickname:"Pinned"};
+  const busy={...monster,barcode:"9900000000141",name:"Blazetail",nickname:"Away"};
+  const legendary={...monster,barcode:"9900000000196",name:"Infernodrake",rarity:"Legendary"};
+  const mythical={...monster,barcode:"9900000000219",familyId:"mythfire",name:"Lavathan",rarity:"Mythical"};
+  let approved=false,prompt="";
+  const gear="9900000000851";
+  const app=reserveFixture([spare,stored,favourite,pinned,busy,legendary,mythical],{confirm:m=>{prompt=m;return approved;},
+    expansion:{claims:{[gear]:{kind:"equipment",gear:"fang",tier:0}},equipped:{[stored.barcode]:gear},eggs:{},skins:{},
+      profile:{name:"River",favourite:favourite.barcode},expedition:{barcode:busy.barcode,route:0,baseline:0}}});
+  app.storage.set("scanbornPinnedMonsters",JSON.stringify([pinned.barcode]));
+  app.browserWindow.showSection("collectionSection");await app.el("collectionReleaseMode").click();
+  const rows=()=>app.el("bulkReleaseList").children;
+  const row=monster=>rows().find(r=>r.dataset.releaseCode===monster.barcode);
+  for(const protectedMonster of [favourite,pinned,busy,legendary,mythical]){assert.equal(row(protectedMonster).disabled,true);}
+  assert.equal(row(spare).disabled,false);
+  await row(spare).click();
+  app.el("bulkReleaseScope").value="all";for(const cb of app.el("bulkReleaseScope").listeners.change)cb();
+  assert.equal(row(stored).disabled,false);await row(stored).click();
+  assert.equal(app.el("bulkReleaseCount").textContent,"2 selected · maximum 50");
+  assert.match(app.el("bulkReleaseRewards").textContent,/1 × LESSER ESSENCE \(25 XP\).*1 × CHARGED ESSENCE \(100 XP\)/);
+  // Different species in the same historic family are not duplicates.
+  await app.el("bulkReleaseDuplicates").click();
+  assert.ok(row(spare)&&row(stored)&&row(favourite));assert.equal(row(legendary),undefined);
+  const before=app.storage.get("monsterCollection");await app.el("bulkReleaseConfirm").click();
+  assert.match(prompt,/Permanently release 2 selected Scanborn/);assert.equal(app.storage.get("monsterCollection"),before);
+  approved=true;app.localStorage.failWrites=true;
+  await app.el("bulkReleaseConfirm").click();assert.equal(app.storage.get("monsterCollection"),before);
+  assert.match(app.el("bulkReleaseStatus").textContent,/Could not save the release/);
+  app.localStorage.failWrites=false;
+  const writesBefore=app.writes.filter(k=>k==="monsterCollection").length;
+  await app.el("bulkReleaseConfirm").click();
+  assert.equal(app.writes.filter(k=>k==="monsterCollection").length,writesBefore+1);
+  const result=savedMonsters(app);
+  assert.equal(result.length,7,"claimed barcode receipts are retained");
+  assert.deepEqual(result.filter(m=>m.donated).map(m=>[m.barcode,m.capsuleXP,m.extractedEssence]).sort(),[
+    [spare.barcode,25,"xp_lesser"],[stored.barcode,100,"xp_charged"]].sort());
+  assert.equal(result.filter(m=>!m.donated).length,5);
+  assert.deepEqual(JSON.parse(app.storage.get("monsterDiscoveryExpansion")).equipped,{});
+  assert.ok(JSON.parse(app.storage.get("monsterBestiary")).includes("Emberfang"));
+  // A second click cannot grant the two capsules again.
+  await app.el("bulkReleaseConfirm").click();assert.equal(result.length,savedMonsters(app).length);
+  const reloaded=reserveFixture(result);
+  reloaded.browserWindow.showSection("inventorySection");
+  assert.ok(findText(reloaded.el("inventoryList"),"LESSER ESSENCE"));
+  assert.ok(findText(reloaded.el("inventoryList"),"CHARGED ESSENCE"));
+});
+
+test("bulk release blocks the last active Scanborn and does not persist selection",async()=>{
+  const active={...monster,name:"Emberfang"};
+  const stored={...monster,barcode:"5012340000133",name:"Emberfang",reserved:true};
+  const app=reserveFixture([active,stored],{confirm:()=>assert.fail("Unsafe release must not be confirmed")});
+  app.browserWindow.showSection("collectionSection");
+  const before=app.storage.get("monsterCollection");
+  await app.el("collectionReleaseMode").click();
+  await app.el("bulkReleaseList").children[0].click();
+  assert.equal(app.el("bulkReleaseConfirm").disabled,true);
+  assert.match(app.el("bulkReleaseStatus").textContent,/Keep at least one active Scanborn/);
+  await app.el("bulkReleaseConfirm").click();
+  await app.el("bulkReleaseCancel").click();
+  assert.equal(app.storage.get("monsterCollection"),before);
+  await app.el("collectionReleaseMode").click();
+  assert.match(app.el("bulkReleaseCount").textContent,/0 selected/);
+});
+
 test("XP Capsule keeps unused XP when a monster reaches level 100", async () => {
   const donor = {...monster, barcode:"5012340000133", level:50, donated:true, capsuleXP:100};
   const recipient = {...monster, nickname:"Keeper", level:99, xp:1078};
@@ -1405,8 +1499,8 @@ test("a favourited monster in reserve is protected from dismissal", async () => 
   });
   await app.el("reserveMonstersButton").click();
   const detail = await openFirstMonster(app);
-  assert.ok(findText(detail, "Your favourite is protected from dismissal."));
-  assert.equal(findText(detail, "Dismiss for Essence Crystal"),undefined);
+  assert.ok(findText(detail, "Your favourite is protected from release."));
+  assert.equal(findText(detail, "Release Scanborn"),undefined);
 });
 test("inventory and item controls are available in the iPhone UI", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
@@ -1470,7 +1564,7 @@ test("existing saved fire monster retains its original level, stats and barcode"
   assert.equal(saved.defence, 18);
   assert.equal(saved.barcode, barcode);
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryCount").textContent, "1 / 52 SPECIES");
+  assert.equal(app.el("bestiaryCount").textContent, "1 / 52 discovered");
 });
 
 test("all six additional families can be randomly discovered and added to collection", async () => {
@@ -1485,7 +1579,7 @@ test("all six additional families can be randomly discovered and added to collec
     assert.equal(saved.level, 1);
     assert.equal(savedEncounter(app).scanOrigins[saved.barcode], family.code);
     app.browserWindow.showSection("bestiarySection");
-    assert.equal(app.el("bestiaryCount").textContent, "1 / 52 SPECIES");
+    assert.equal(app.el("bestiaryCount").textContent, "1 / 52 discovered");
   }
 });
 
@@ -1498,7 +1592,7 @@ test("levelling independent species never triggers an evolution", () => {
       assert.equal(saved.name,JSON.parse(createGame(JSON.stringify([{...fighter,level:1}])).storage.get("monsterCollection"))[0].name);
       assert.equal(saved.familyId,family.id);
       app.browserWindow.showSection("bestiarySection");
-      assert.equal(app.el("bestiaryCount").textContent,"1 / 52 SPECIES");
+      assert.equal(app.el("bestiaryCount").textContent,"1 / 52 discovered");
     }
   }
 });
@@ -1527,13 +1621,13 @@ test("standalone families display current combat types without altering saved fa
   }
 });
 
-test("Cosmic Bestiary lists independent species without evolution stages", () => {
+test("Psychic BornDex lists independent monsters without evolution stages", () => {
   const fighter={...monster,familyId:"cosmic",name:"Nebuloom",level:30};
   const app=createGame(JSON.stringify([fighter]),"",null,JSON.stringify(["Nebuloom"]));
   app.browserWindow.showSection("bestiarySection");
-  const cards=app.el("bestiaryList").children.flatMap(group=>group.children[2].children);
-  assert.equal(cards.length,52);
-  assert.equal(app.el("bestiaryCount").textContent,"1 / 52 SPECIES");
+  const cards=app.el("bestiaryList").children.flatMap(group=>group.children[1].children);
+  assert.equal(cards.length,76);
+  assert.equal(app.el("bestiaryCount").textContent,"1 / 52 discovered");
 });
 
 test("all 52 standalone species can fill the complete Bestiary", () => {
@@ -1594,9 +1688,9 @@ test("all 52 standalone species can fill the complete Bestiary", () => {
   assert.equal(new Set(allForms).size,52);
   const app=createGame("[]","",null,JSON.stringify(allForms));
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryCount").textContent,"52 / 52 SPECIES");
-  assert.equal(app.el("bestiaryPercent").textContent,"100% COMPLETE");
-  assert.equal(app.el("bestiaryList").children.length,20);
+  assert.equal(app.el("bestiaryCount").textContent,"52 / 52 discovered");
+  assert.equal(app.el("bestiaryPercent").textContent,"100% complete");
+  assert.equal(app.el("bestiaryList").children.length,13);
 });
 
 test("items, artwork and saves are compatible with the expanded family list", () => {
@@ -1724,16 +1818,16 @@ test("thirteen elemental identities retain their original family labels", () => 
   }
 });
 
-test("bestiary labels keep their families without revealing undiscovered monsters", () => {
+test("BornDex labels use battle types without revealing undiscovered monster names", () => {
   const app = createGame("[]");
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryList").children.length, 20);
-  const light = app.el("bestiaryList").children[8];
-  assert.equal(light.children[1].children[0].textContent, "☀️ LIGHT");
-  assert.equal(light.children[1].children[1].textContent, "LIGHT FAMILY");
-  assert.equal(light.children[2].children.length, 3);
-  assert.equal(light.children[2].children[0].children[2].textContent, "UNDISCOVERED");
-  assert.equal(app.el("bestiaryCount").textContent, "0 / 52 SPECIES");
+  assert.equal(app.el("bestiaryList").children.length, 13);
+  const light = app.el("bestiaryList").children.find(group=>group.dataset.dexType==="light");
+  assert.equal(light.children[0].children[0].textContent, "☀️ Light");
+  assert.equal(light.children[0].children[1].textContent, "0 / 7 discovered");
+  assert.equal(light.children[1].children.length, 7);
+  assert.ok(light.children[1].children.every(card=>card.children[1].textContent==="Undiscovered"));
+  assert.equal(app.el("bestiaryCount").textContent, "0 / 52 discovered");
 });
 
 test("battle arena shows both combat type and original family", async () => {
@@ -2963,14 +3057,14 @@ test("V130.2 weekly reward claim is single-use and expires at rollover",()=>{
  const p=script.indexOf("function renderMissions("),q=script.indexOf("function renderMarketplace(",p);
  assert.ok(p>=0&&q>p);
  let today="2026-12-13",coins=0;
- const make=()=>({children:[],style:{},append(...x){this.children.push(...x)},appendChild(x){this.children.push(x)},replaceChildren(){this.children=[]},addEventListener(e,fn){this.click=fn}});
+ const make=()=>({children:[],style:{},dataset:{},append(...x){this.children.push(...x)},appendChild(x){this.children.push(x)},replaceChildren(){this.children=[]},addEventListener(e,fn){this.click=fn}});
  const root=make(),status=make();
  const ctx=vm.createContext({document:{getElementById:id=>id==="missionsList"?root:status,createElement:make},refreshMissionDay:()=>{},missionDate:()=>today,missionWeek:d=>d==="2026-12-13"?"2026-12-07":"2026-12-14",weeklyProgress:(s,w)=>s.weekly.week===w?s.weekly:{scans:0,wins:0,evolutions:0},missionState:{day:today,scans:0,wins:0,evolutions:0,lifetimeWins:0,claimed:[],achievements:[],weekly:{week:"2026-12-07",scans:20,wins:12,evolutions:3}},missionsWritable:true,economyWritable:true,hunterPoints:()=>0,hunterRank:()=>({index:0,title:"Rookie",minimum:0,next:null}),uniqueDiscoveryCount:()=>0,seasonProgress:()=>({scans:0,wins:0,evolutions:0}),collection:[],bossMedals:new Set(),championshipWins:0,earnCoins:n=>{coins+=n;return true},rewardCelebration:()=>{}});
  ctx.saveMissions=n=>{ctx.missionState=n;return true};
  vm.runInContext(script.slice(p,q),ctx);
  ctx.renderMissions();
- const scan=root.children.find(c=>c.children[0]?.textContent==="WEEKLY • Discover 20 new barcodes").children[3];
- const win=root.children.find(c=>c.children[0]?.textContent==="WEEKLY • Win 12 battles").children[3];
+ const scan=root.children.find(c=>c.dataset?.missionId==="week-2026-12-07-scan").children[3];
+ const win=root.children.find(c=>c.dataset?.missionId==="week-2026-12-07-win").children[3];
  assert.equal(scan.disabled,false);scan.click();scan.click();assert.equal(coins,100);
  today="2026-12-14";win.click();assert.equal(coins,100);
  assert.equal(ctx.missionState.achievements.length,1);
@@ -3029,12 +3123,12 @@ test("V133.1 expedition routes preserve legacy indices and enforce eligibility a
  assert.equal(vm.runInContext("expeditionRoutes.length",ctx),7);
  assert.equal(vm.runInContext("expeditionRoutes[3].name",ctx),"Storm Expedition");
  ctx.renderExpeditions();
- const frontier=panel.children[1].children.find(card=>card.children[0].textContent==="Mythical Frontier");
+ const frontier=panel.children.find(group=>group.className==="adventure-card-grid adventure-route-grid").children.find(card=>card.children[0].textContent==="Mythical Frontier");
  const select=frontier.children[2],start=frontier.children[3];
  assert.equal(select.children.length,1);
  select.value="b";start.onclick();assert.equal(ctx.expeditionActive(),null);
  select.value="a";start.onclick();assert.equal(ctx.expeditionActive().route,6);
- const activeCard=()=>panel.children[1].children[0];
+ const activeCard=()=>panel.children.find(group=>group.className==="adventure-active-group").children[0];
  assert.equal(activeCard().children[0].textContent,"Mythical Frontier");
  const claim=activeCard().children[4];
  assert.equal(claim.disabled,true);claim.onclick();assert.equal(ctx.inventory.crystal,0);
@@ -3242,6 +3336,59 @@ test("automatic Standard victories chain without squad selection and retain spee
   for(let i=0;i<30;i++)app.advanceBattle();
   assert.equal(JSON.parse(app.storage.get("monsterDiscoveryExpansion")).standardCleared,2);
 });
+test("auto Standard progression survives player-first final hits across consecutive stages",async()=>{
+  for(const speed of [1,2,4]){
+    const fighter={...monster,level:70,xp:0,rarity:"Legendary"};
+    const app=createGame(JSON.stringify([fighter]),"",()=>0.6,null,null,null,null,null,null,
+      {expansion:{claims:{},equipped:{},eggs:{},skins:{},standardCleared:0,
+        moves:{[fighter.barcode]:["dash","physical","energy","breaker"]}},
+        realLadder:true,manualBattleClock:true,autoBattleClock:true});
+    await startGame(app);
+    assert.equal(app.el("easyBattleControls").hidden,false);
+    for(let n=1;n<speed;n*=2)await app.el("battleSpeedButton").click();
+    await app.el("autoBattleToggle").click();
+    const cleared=()=>JSON.parse(app.storage.get("monsterDiscoveryExpansion")).standardCleared;
+    for(let i=0;i<1800&&cleared()<20;i++)app.advanceBattle();
+    assert.equal(cleared(),20, "Auto chain at "+speed+"x must not stop after a player-first knockout");
+    assert.equal(savedMonsters(app)[0].masteryWins,20);
+    assert.equal(app.el("squadRoster").children.length,1);
+    // The delayed 1x result must be presented before the stop button exists.
+    for(let i=0;i<10&&app.el("battleResult").style.display!=="block";i++)app.advanceBattle();
+    const stop=findText(app.el("battleNextStepsActions"),"Stop auto progression");
+    assert.ok(stop,"Cancellation remains available between battles");
+    await stop.click();
+    for(let i=0;i<50;i++)app.advanceBattle();
+    assert.equal(cleared(),20);
+  }
+});
+
+test("automatic Standard progression stops when the next opponent exceeds the safe level gap",async()=>{
+  const fighter={...monster,level:11,xp:0,rarity:"Legendary"};
+  const app=createGame(JSON.stringify([fighter]),"",()=>0.6,null,null,null,null,null,null,
+    {expansion:{claims:{},equipped:{},eggs:{},skins:{},standardCleared:23},
+      realLadder:true,manualBattleClock:true,autoBattleClock:true});
+  await startGame(app);
+  assert.equal(app.el("easyBattleControls").hidden,false);
+  await app.el("battleSpeedButton").click();
+  await app.el("battleSpeedButton").click();
+  await app.el("autoBattleToggle").click();
+  for(let i=0;i<250;i++)app.advanceBattle();
+  assert.equal(JSON.parse(app.storage.get("monsterDiscoveryExpansion")).standardCleared,24);
+  assert.equal(app.el("easyBattleControls").hidden,true);
+  assert.match(app.el("battleTurnStatus").textContent,/Auto stopped/);
+  assert.equal(app.el("battleResult").style.display,"none");
+});
+
+test("automatic Standard progression never chains a victory that could not be saved",async()=>{
+  const app=await autoProgressionFixture();
+  app.localStorage.failWrites=true;
+  for(let i=0;i<150;i++)app.advanceBattle();
+  assert.equal(JSON.parse(app.storage.get("monsterDiscoveryExpansion")).standardCleared,0);
+  assert.equal(app.el("battleResult").style.display,"block");
+  assert.match(app.el("battleResultMessage").textContent,/could not be saved/i);
+  assert.equal(findText(app.el("battleNextStepsActions"),"Stop auto progression"),undefined);
+});
+
 test("leaving the battle result cancels automatic progression",async()=>{
   const app=await autoProgressionFixture();
   for(let i=0;i<200&&app.el("battleResult").style.display!=="block";i++)app.advanceBattle();

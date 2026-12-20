@@ -1,0 +1,19 @@
+name: Beta feedback privacy and usability checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  feedback:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check beta-report.js
+      - run: node --test tests/beta-feedback.test.mjs
+      - run: npm ci --prefix tests/gifting
+      - run: node --test tests/beta-feedback-browser.mjs

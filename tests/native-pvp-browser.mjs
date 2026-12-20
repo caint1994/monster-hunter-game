@@ -4,6 +4,7 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 import {extname} from 'node:path';
+import {runInNewContext} from 'node:vm';
 const require=createRequire(new URL('./gifting/package.json',import.meta.url));
 const {chromium:pw}=require('playwright');
 const chromium=require('@sparticuz/chromium').default;
@@ -33,6 +34,25 @@ fakePvP.connection={client:{auth:{getUser:async()=>({data:{user:{id:'test-user',
 const scripts=['battle-moves.js','signatures.js','reactions.js','artwork-portraits.js','artwork-loading.js','weather-effects.js','battle-effects.js','battle-transitions.js','interface-effects.js','polish-effects.js','script.js','online-battle-view.js'];
 const html=markup.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,'').replace('</body>',scripts.map(f=>'<script src="'+f+'"></script>').join('')+'<script type="module">'+fixture+'\n'+controller+'\nwindow.fakePvP.ready=true;</script></body>');
 const types={'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg'};
+test('online warmup reuses exact original portraits, deduplicates requests and never awaits asset loading',async()=>{
+ const images=[],rigs=[];
+ class FakeImage{constructor(){images.push(this);}}
+ const window={ScanbornMonsterPortraits:Object.fromEntries(['Astralume','Emberfang','Cindergeist','Tidalume','Mourveil'].map(name=>[name,[768,768,420,420,'full','thumb']]))};
+ const document={createElement:()=>({remove(){}}),head:{append:s=>rigs.push(s)}};
+ runInNewContext(await readFile(new URL('artwork-loading.js',root),'utf8'),{window,document,Image:FakeImage});
+ const api=window.ScanbornArtwork;
+ assert.equal(api.warmBattle('Astralume'),undefined);
+ assert.equal(images[0].src,api.portrait('Astralume',true).src);
+ assert.match(images[0].src,/roster-v2\/Astralume\.webp\?v=paddles2$/);
+ api.warmBattle('Astralume');assert.equal(images.length,1);assert.equal(rigs.length,1);
+ api.warmBattle('../invalid');assert.equal(images.length,1);assert.equal(rigs.length,1);
+ images[0].onerror();api.warmBattle('Astralume');assert.equal(images.length,2);
+ for(const name of ['Emberfang','Cindergeist','Tidalume','Mourveil'])api.warmBattle(name);
+ assert.equal(images.length,6);
+ api.warmBattle('Astralume');assert.equal(images.length,7);
+ assert.equal(rigs.length,5,'existing lazy renderer request is reused');
+});
+
 test('real native game and combat screen route every online control, replay attacks, switch and Surge with no local rewards', {timeout:120000},async()=>{
  const server=createServer(async(req,res)=>{
   const path=new URL(req.url,'http://localhost').pathname;
@@ -56,6 +76,8 @@ test('real native game and combat screen route every online control, replay atta
  await page.evaluate(()=>{window.showSection('battleSection');document.getElementById('liveSeekerArenaButton').click();});
  await page.waitForFunction(()=>document.querySelector('#battleArena').dataset.onlinePvp==='true'&&!document.querySelector('#liveSeekerLobby').open);
  await page.waitForFunction(()=>[...document.querySelectorAll('#playerBattleMonster img,#enemyBattleMonster img')].length>=2&&[...document.querySelectorAll('#playerBattleMonster img,#enemyBattleMonster img')].every(i=>i.naturalWidth>0));
+ assert.equal(await page.locator('#arenaOwnArt').getAttribute('src'),null,'native mount does not fetch duplicate legacy art');
+ assert.equal(await page.locator('#arenaEnemyArt').getAttribute('src'),null);
  assert.equal(await page.locator('#playerHealthText').innerText(),'383 / 383 HP');
  assert.match(await page.locator('#attackButton').innerText(),/SOOT SWIPE/);
  assert.equal(await page.locator('#pvpBattleHeader').isVisible(),true);
