@@ -2,12 +2,13 @@
 // No local damage, rewards, or retries of ambiguous mutating requests.
 export function createWildBattleClient({request, onState = () => {}}) {
   let encounter = null, battle = null, receipt = null, busy = false, uncertain = false;
-  let generation = 0;
-  const view = () => ({encounter, battle, receipt, busy, uncertain});
+  let generation = 0, capabilities=[];
+  const view = () => ({encounter, battle, receipt, busy, uncertain, capabilities});
   const emit = () => onState(view());
   function accept(result) {
     if (!result || typeof result.allowed !== "boolean") throw Error("Invalid battle response");
     if (!result.allowed) return result;
+    if(Array.isArray(result.capabilities))capabilities=result.capabilities;
     if (Object.hasOwn(result, "encounter")) {
       if (result.encounter?.id !== encounter?.id) { battle = null; receipt = null; }
       encounter = result.encounter;
@@ -43,7 +44,7 @@ export function createWildBattleClient({request, onState = () => {}}) {
   }
   return {
     view,
-    reset() { generation++; encounter = battle = receipt = null; busy = uncertain = false; emit(); },
+    reset() { generation++; encounter = battle = receipt = null; busy = uncertain = false; capabilities=[]; emit(); },
     refresh() { return run({operation:"status", ...(encounter ? {encounterId:encounter.id} : {})}); },
     start(squad, revision) {
       if (!encounter || encounter.status !== "pending") return Promise.resolve({allowed:false,reason:"no_encounter"});
@@ -61,3 +62,4 @@ export function createWildBattleClient({request, onState = () => {}}) {
     }
   };
 }
+

@@ -720,13 +720,13 @@ test('secure wild forced replacement shows the defeated rig before the authorita
       const finish=window.scanbornReactions.finish;
       window.scanbornReactions.finish=function(winner,loser){if(!winner&&loser===window.__oldRig)window.__defeatAt=performance.now();return finish.call(this,winner,loser);};});
     await guard.click();
-    await panel.getByText('HP 0 / 100',{exact:true}).waitFor();
+    await panel.getByText('0 / 100 HP',{exact:true}).waitFor();
     assert.equal(await guard.isDisabled(),true);
     assert.ok(await page.evaluate(()=>window.__defeatAt>0&&window.__oldRig===document.querySelector('#playerBattleMonster .battle-artwork')));
     await page.waitForTimeout(2000);
     assert.ok(await page.evaluate(()=>window.__oldRig===document.querySelector('#playerBattleMonster .battle-artwork')));
     assert.equal(await guard.isDisabled(),true);
-    await panel.getByText('HP 80 / 100',{exact:true}).waitFor();
+    await panel.getByText('80 / 100 HP',{exact:true}).waitFor();
     assert.equal(await guard.isDisabled(),true);
     await page.waitForFunction(()=>!document.querySelector('.secure-wild-actions button').disabled);
     assert.ok(await page.evaluate(()=>performance.now()-window.__defeatAt>=4300&&window.__oldRig!==document.querySelector('#playerBattleMonster .battle-artwork')));
@@ -761,11 +761,11 @@ test('an active secure wild battle restores the server turn and applies the next
     assert.equal(await enemyArt.getAttribute('data-pose'),'left');
     assert.equal(await panel.locator('.polish-aura').count(),0);
     assert.equal(await panel.locator('.polish-arena').count(),1);
-    await panel.getByText("Switch Scanborn",{exact:true}).click();
+    await panel.locator('[data-battle-control="switch"]').click();
     const activeChoice=panel.locator(".battle-switch-card").first();
     assert.match(await activeChoice.locator(".battle-switch-summary").textContent(),/80\/100 HP/);
     assert.equal(await activeChoice.isDisabled(),true);
-    await panel.getByText("Switch Scanborn",{exact:true}).click();
+    await panel.locator('[data-battle-control="switch"]').click();
     assert.equal(await panel.locator('#battleControls').isVisible(),false);
     assert.equal(await panel.locator('#battleControls').evaluate(el=>el.inert),true);
     const compact=await page.evaluate(()=>{
@@ -809,13 +809,13 @@ test('an active secure wild battle restores the server turn and applies the next
     await panel.getByRole('button',{name:'Guard • +30 Signal'}).click();
     await page.waitForFunction(()=>window.__wildVisualTimes.length===1);
     assert.equal(await panel.getByRole('button',{name:'Guard • +30 Signal'}).isDisabled(),true);
-    assert.ok(await panel.getByText('HP 80 / 100',{exact:true}).isVisible(),"the previous snapshot stays visible while actions play");
+    assert.ok(await panel.getByText('80 / 100 HP',{exact:true}).isVisible(),"the previous snapshot stays visible while actions play");
     await panel.getByText('Turn 5',{exact:true}).waitFor();
     const gaps=await page.evaluate(()=>({between:window.__wildVisualTimes[1]-window.__wildVisualTimes[0],after:performance.now()-window.__wildVisualTimes[1]}));
     assert.ok(gaps.between>=1700,"the enemy action waits for the first animation");
     assert.ok(gaps.after>=1700,"the last animation completes before controls unlock");
-    assert.ok(await panel.getByText('HP 73 / 100',{exact:true}).isVisible());
-    assert.ok(await panel.getByText('Signal 40 / 100',{exact:true}).isVisible());
+    assert.ok(await panel.getByText('73 / 100 HP',{exact:true}).isVisible());
+    assert.ok(await panel.getByText('40 / 100',{exact:true}).isVisible());
     assert.equal(await page.evaluate(()=>window.__wildPlayerArt===document.querySelector('#playerBattleMonster .battle-artwork')),true);
     await page.waitForFunction(()=>window.__wildVisualCalls.some(c=>c[0]==='playerBattleMonster'&&c[1]==='enemyBattleMonster')&&window.__wildVisualCalls.some(c=>c[0]==='hit'&&c[1]==='playerBattleMonster'));
     assert.ok(await page.evaluate(()=>window.__wildVisualCalls.some(c=>c[0]==='playerBattleMonster'&&c[1]==='playerBattleMonster'&&c[2]==='Guard')));
@@ -824,7 +824,7 @@ test('an active secure wild battle restores the server turn and applies the next
     await page.evaluate(()=>window.__wildVisualCalls=[]);
     await panel.getByRole('button',{name:'EMBER BITE',exact:true}).click();
     await panel.getByText('Turn 6',{exact:true}).waitFor();
-    assert.ok(await panel.getByText('HP 57 / 100',{exact:true}).isVisible());
+    assert.ok(await panel.getByText('57 / 100 HP',{exact:true}).isVisible());
     const hpColor=await panel.locator("#enemyHealthBar").evaluate(e=>e.style.background);
     const enemyPercent=await panel.locator("#enemyHealthBar").evaluate(e=>parseFloat(e.style.width));
     assert.equal(hpColor,enemyPercent<=25?"rgb(239, 68, 68)":enemyPercent<=50?"rgb(251, 191, 36)":"rgb(34, 197, 94)");
@@ -1718,3 +1718,4 @@ test('secure random encounter settles once and automatically restores progress a
   await assertNoGuestWrites(reopened);
  }finally{await context.close();}
 });
+

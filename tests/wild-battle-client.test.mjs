@@ -161,3 +161,23 @@ test("confirmed forced replacements preserve the lethal hit and never let a defe
   assert.deepEqual(wildVisualEvents(visualBefore,next,playerFirst,{kind:"core",key:"physical"}).map(e=>[e.side,e.damage]),[["player",8],["enemy",80]]);
 });
 
+
+
+test("only advertised server capabilities enable extended wild actions",async()=>{
+  const {client,calls}=setup(body=>body.operation==="status"?{allowed:true,encounter,battle,capabilities:["field","tactic","special"]}:{allowed:true,status:"active",turn:2,state:{}});
+  await client.refresh();
+  assert.deepEqual(client.view().capabilities,["field","tactic","special"]);
+  await client.action("field","eclipse");
+  assert.deepEqual(calls.at(-1),{operation:"action",encounterId:encounter.id,turn:1,action:"field",key:"eclipse"});
+  client.reset();
+  assert.deepEqual(client.view().capabilities,[]);
+});
+test("new tactic and special animations are driven by server confirmation",()=>{
+  const jab=wildVisualEvents(visualBefore,visualBefore,{allowed:true,action:{playerAction:{move:"jab",damage:8},enemyAction:{move:"guard"}}},{kind:"tactic",key:"jab"});
+  assert.deepEqual(jab.map(e=>[e.side,e.key]),[["player","jab"],["enemy","guard"]]);
+  const special=wildVisualEvents(visualBefore,visualBefore,{allowed:true,action:{move:"Ash Lock",damage:30,enemyAction:{move:"guard"}}},{kind:"special"});
+  assert.equal(special[0].key,"Ash Lock");
+  assert.equal(special[0].damage,30);
+  assert.equal(special[0].self,false);
+  assert.deepEqual(wildVisualEvents(visualBefore,visualBefore,{allowed:false},{kind:"special"}),[]);
+});

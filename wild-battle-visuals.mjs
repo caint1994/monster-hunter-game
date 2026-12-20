@@ -27,7 +27,7 @@ export function wildVisualEvents(before,after,result,requested) {
   };
   const a=result.action;
   if(a&&typeof a==="object"){
-    if(requested.kind==="core"){
+    if(requested.kind==="core"||requested.kind==="tactic"&&requested.key==="jab"){
       const player=()=>push("player",a.playerAction,requested.key);
       const enemy=()=>push("enemy",a.enemyAction);
       if(a.enemyFirst){enemy();player();}else{player();enemy();}
@@ -41,13 +41,16 @@ export function wildVisualEvents(before,after,result,requested) {
       push("enemy",a.enemyAction);
     }else if(requested.kind==="support"){
       push("player",a,requested.key,{self:requested.key!=="disrupt"});
+    }else if(["field","tactic","special"].includes(requested.kind)){
+      push("player",a,a.move||requested.key,{self:requested.kind!=="special"||!a.damage});
+      push("enemy",a.enemyAction);
     }else if(requested.kind==="surge"){
       const damage=hasOwn(a,"damage")?safeNumber(a.damage):Math.max(0,safeNumber(before.enemyHP)-safeNumber(after.enemyHP));
       push("player",{...a,damage},"signature",{signature:true});
       push("enemy",result.surgeCounterattack);
     }
   }else{
-    if(requested.kind==="core"){
+    if(requested.kind==="core"||requested.kind==="tactic"&&requested.key==="jab"){
       const damage=Math.max(0,safeNumber(before.enemyHP)-safeNumber(after.enemyHP));
       push("player",{damage},requested.key);
     }
@@ -65,7 +68,7 @@ export function wildVisualEvents(before,after,result,requested) {
   return events;
 }
 
-export function createWildBattleVisuals({document:doc,win=globalThis.window,artwork,identity,moveLabel,signatureLabel,types,loadMotion,finishMotion,sound,surge}) {
+export function createWildBattleVisuals({document:doc,win=globalThis.window,artwork,identity,moveLabel,signatureLabel,types,loadMotion,mountMotion,finishMotion,sound,surge}) {
   const stage=doc.getElementById("playerBattleMonster")?.closest(".battle-stage-3d");
   if(!stage)return null;
   const home=stage.parentNode,anchor=stage.nextSibling;
@@ -113,14 +116,14 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,artw
     attached=true;stage.classList.add("secure-wild-stage");
     stage.dataset.polishFast="false";
     for(const node of controls){node.hidden=true;node.style.display="none";node.inert=true;}
-    root.append(stage);
+    if(stage.parentNode!==root)root.append(stage);
     for(const side of sides){
       const host=hosts[side],combat=state[side+"Combat"],species=state[side+"Species"]||combat.species;
       const monster={...combat,species,name:species==="Luminox"?"Luminala":species};
       const key=String(encounterId)+":"+combatKey(state,side);
       if(current[side]?.key!==key||!host.querySelector(".battle-artwork")){
         const art=artwork(monster,side);
-        const label=doc.createElement("p");label.textContent=monster.name+" · Lv "+monster.level;
+        const label=doc.createElement("p");label.textContent=monster.name+" • Level "+monster.level;
         const condition=doc.createElement("p");condition.className="secure-wild-condition";
         condition.hidden=true;
         const nodes=[art,label];const type=identity?.(monster);if(type)nodes.push(type);nodes.push(condition);
@@ -131,6 +134,7 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,artw
           cosmetic(()=>win.ScanbornPolishFX?.creature(art,monster,types(monster)));
           if(side==="enemy")cosmetic(()=>win.ScanbornPolishFX?.arena(stage,host.dataset.element));
           cosmetic(()=>{void Promise.resolve(loadMotion?.(monster.name)).catch(()=>{});});
+          cosmetic(()=>mountMotion?.(host,monster,art));
         }
       }
       const hp=safeNumber(state[side+"HP"]),max=Math.max(1,safeNumber(state[side+"MaxHP"]));
@@ -139,8 +143,8 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,artw
       cosmetic(()=>win.scanbornReactions?.health(health[side],current[side].key,pct));
       health[side].style.width=pct+"%";
       health[side].style.background=pct<=25?"#ef4444":pct<=50?"#fbbf24":"#22c55e";
-      doc.getElementById(side+"HealthText").textContent="HP "+hp+" / "+max;
-      doc.getElementById(side+"SignalText").textContent="Signal "+signal+" / 100";
+      doc.getElementById(side+"HealthText").textContent=hp+" / "+max+" HP";
+      doc.getElementById(side+"SignalText").textContent=signal+" / 100";
       doc.getElementById(side+"SignalBar").style.width=signal+"%";
       const cond=state[side+"Condition"],line=current[side].condition;
       line.hidden=!(cond?.remaining>0);
@@ -176,6 +180,7 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,artw
     if(!actor||!target)return;
     const move=event.signature?signatureLabel?.(actor)||"Signature Surge":namedMoves[event.key]||(coreMoves.has(event.key)?moveLabel(actor,event.key):event.key==="attack"?"Attack":event.key.replaceAll("_"," "));
     cosmetic(()=>win.ScanbornTransitions?.message(actor.name+" · "+move));
+    const log=doc.getElementById("battleLog");if(log)log.textContent=actor.name+" · "+move+(event.damage?" · "+event.damage+" damage":event.healed?" · "+event.healed+" HP restored":"");
     cosmetic(()=>sound?.(event.damage>0?source.dataset.element||"hit":event.healed>0?"heal":event.self?"guard":"hit"));
     const signature=event.signature&&!reduced()&&cosmetic(()=>surge?.(actor.name,move,source,target,()=>{}));
     const active=!signature&&!reduced()&&cosmetic(()=>win.scanbornMoves?.play(target,source,move,source.dataset.element));
@@ -220,7 +225,7 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,artw
         const bar=health.player,pct=0;
         cosmetic(()=>win.scanbornReactions?.health(bar,current.player?.key,pct));
         bar.style.width="0%";bar.style.background="#ef4444";
-        doc.getElementById("playerHealthText").textContent="HP 0 / "+before.playerMaxHP;
+        doc.getElementById("playerHealthText").textContent="0 / "+before.playerMaxHP+" HP";
         if(!reduced())cosmetic(()=>win.scanbornReactions?.finish(null,art));
       },lastAt);
       timers.push(win.setTimeout(clear,forced?lastAt+3600:lastAt));
@@ -234,5 +239,11 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,artw
       timers.push(win.setTimeout(clear,850));
     });
   }
-  return {render,play,finish,restore,cancel:clear,enter,mountActions};
+  function prepare(root){
+    removeActions();
+    if(stage.parentNode!==root){root.replaceChildren();return;}
+    for(const child of Array.from(root.children))if(child!==stage)child.remove();
+  }
+  return {render,play,finish,restore,cancel:clear,enter,mountActions,prepare};
 }
+
