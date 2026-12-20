@@ -6,6 +6,9 @@ on:
       - 'tests/wild-battle-*.mjs'
       - 'cloud-save.mjs'
       - 'script.js'
+      - 'index.html'
+      - 'battle-focus.css'
+      - 'style.css'
       - '.github/workflows/wild-battle-browser.yml'
   pull_request:
 permissions:
@@ -18,5 +21,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --check script.js && node --check cloud-save.mjs && node --check wild-battle-client.mjs && node --check wild-battle-panel.mjs
+      - run: node --check script.js && node --check cloud-save.mjs && node --check wild-battle-client.mjs && node --check wild-battle-panel.mjs && node --check wild-battle-visuals.mjs
       - run: node --test tests/wild-battle-client.test.mjs
+      - run: npm ci --prefix tests/gifting
+      - run: node tests/wild-battle-layout-browser.mjs

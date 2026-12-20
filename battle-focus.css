@@ -199,3 +199,24 @@
   font-size:10px;line-height:1.08;overflow-wrap:normal;
  }
 }
+
+/* Server-authoritative wild encounters are mounted inside the actual native
+   arena. Native solo controls are never visible or actionable in this mode. */
+#battleArena[data-secure-wild="true"] > :not(#secureWildBattlePanel){display:none!important}
+#battleArena[data-secure-wild="true"] #secureWildBattlePanel .secure-wild-actions{
+  grid-column:1/-1;grid-row:3;min-width:0;margin:2px 0 0;
+}
+#battleArena[data-secure-wild="true"] #secureWildBattlePanel .secure-battle-options{margin-top:5px;min-width:0;z-index:12}
+#battleArena[data-secure-wild="true"] .secure-wild-actions button:disabled{opacity:1;color:#b8c5d4;background:#253246;border:1px solid #566477;box-shadow:none}
+#battleArena[data-secure-wild="true"] .secure-wild-stage .battle-monster{margin:0}
+#battleSection:has(#battleArena[data-secure-wild="true"]) > .affinity-guide{display:none}
+#secureWildBattlePanel .secure-wild-recovery{margin:5px 0;font-size:11px;color:#a8bbcf}
+#secureWildBattlePanel .secure-wild-recovery summary{cursor:pointer;padding:7px}
+.scanborn-large-text #secureWildBattlePanel .secure-wild-actions button{font-size:15px}
+.scanborn-comfortable-controls #secureWildBattlePanel .secure-wild-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+.scanborn-comfortable-controls #secureWildBattlePanel .secure-wild-actions button{min-height:60px;font-size:14px}
+@media(max-width:650px){
+ #battleArena[data-secure-wild="true"] .type-identity-row>*{font-size:9px}
+ #battleArena[data-secure-wild="true"] .secure-wild-stage .battle-monster>h3{display:none}
+ .scanborn-large-text #battleArena[data-secure-wild="true"] .secure-wild-stage .battle-monster>h3{display:block}
+}
