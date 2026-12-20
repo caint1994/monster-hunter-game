@@ -11,7 +11,12 @@ try {
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
  const {connectCloud}=await import('./cloud-save.mjs?v=20261218-random-scans');
  const {client,transport}=connectCloud(createClient);
- const redirectTo="https://caint1994.github.io/monster-hunter-game/account.html";
+ // Keep confirmation and recovery links on the approved site where the player started.
+ // The public domain must be verified and allowlisted in Supabase before it is served.
+ // Never copy arbitrary query parameters, fragments or untrusted origins into auth callbacks.
+ const redirectTo = pageUrl.origin === "https://playscanborn.com"
+  ? "https://playscanborn.com/account.html"
+  : "https://caint1994.github.io/monster-hunter-game/account.html";
  const forgot = document.querySelector("#forgot");
  const confirmationHelp = document.querySelector("#confirmationHelp");
  const resendConfirmation = document.querySelector("#resendConfirmation");

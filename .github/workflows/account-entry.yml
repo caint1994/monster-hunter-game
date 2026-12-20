@@ -11,4 +11,4 @@ jobs:
         with:
           node-version: '22'
       - name: Run account migration and session safety checks
-        run: node --test account-entry.test.mjs tests/account-session.test.mjs
+        run: node --test account-entry.test.mjs tests/account-session.test.mjs account-confirmation.test.mjs
