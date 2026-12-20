@@ -3119,3 +3119,103 @@ html:has(#scannerRevealDialog[open]),body:has(#scannerRevealDialog[open]){overfl
   #adventureSection #adventureMenu .adventure-menu-card { min-height:96px; }
   #adventureSection .adventure-card-grid { grid-template-columns:1fr; }
 }
+
+/* Secondary pages: compact, readable iPhone layouts. Progress, inventory and account logic is unchanged. */
+.game .secondary-page{--secondary-edge:#35576d;--secondary-card:#162b40;--secondary-aqua:#83e2e6;text-align:left;min-width:0}
+.game .secondary-page h2{color:#e0f5ff;font-size:1.4rem;text-transform:none;margin:0 0 12px;overflow-wrap:anywhere}
+.game .secondary-page h3{color:#d5eff5;font-size:1.08rem;line-height:1.3;margin:0 0 9px;text-transform:none;overflow-wrap:anywhere}
+.game .secondary-page p{line-height:1.45;overflow-wrap:anywhere}
+.game .secondary-page :is(button,select,input:not([type=checkbox]),textarea){max-width:100%;min-width:0;box-sizing:border-box}
+.game .secondary-page :is(button,select,input:not([type=checkbox]),textarea){min-height:44px}
+.game .secondary-page button{white-space:normal;overflow-wrap:anywhere;line-height:1.3}
+.game .secondary-page :is(select,input:not([type=checkbox]),textarea){font-size:16px;width:100%}
+.game .secondary-page :is(button,a,input,select,textarea,summary):focus-visible{outline:2px solid #9cf7f4;outline-offset:3px}
+.game .secondary-page [hidden],#sanctuaryOverview[hidden]{display:none!important}
+.game .secondary-page progress{display:block;width:100%;max-width:100%;height:10px;margin:8px 0;accent-color:#54d5d9}
+.game .secondary-page .inventory-card,.game .secondary-page .secondary-feature-card{padding:13px;border:1px solid var(--secondary-edge);border-radius:14px;background:var(--secondary-card);min-width:0;margin:0 0 12px;box-sizing:border-box}
+.game .secondary-page .inventory-card > :last-child,.game .secondary-page .secondary-feature-card > :last-child{margin-bottom:0}
+.game .secondary-page .secondary-control-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
+.game .secondary-page .secondary-control-grid > *{margin:0;min-width:0}
+.game .secondary-page .secondary-control-grid a,.game .secondary-menu-links a{display:flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:44px;padding:9px;border:1px solid #45657a;border-radius:10px;color:#c6eff2;background:#13263a;text-decoration:none;text-align:center;font-weight:650;overflow-wrap:anywhere}
+.game .secondary-page .secondary-page-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.game .secondary-page-heading .hunter-balance{padding:7px 10px;border-radius:9px;border:1px solid #a4874f;color:#ffe1a1;background:#302a27;white-space:nowrap}
+#moreSection .hunter-menu{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin:0;text-align:left}
+#moreSection .secondary-menu-group{margin:0;padding:0;min-width:0;background:none;border:0}
+#moreSection .secondary-menu-group h3{color:#83e2e6;padding:0 2px;margin:0 0 7px}
+#moreSection .main-navigation.secondary-menu-grid,#moreSection .secondary-menu-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0;min-width:0}
+.game #moreSection .secondary-menu-grid button{position:relative;display:grid;align-content:center;text-align:left;min-height:82px;min-width:0;padding:10px 22px 10px 10px;gap:4px;margin:0;border:1px solid #3b5f74;border-radius:12px;background:linear-gradient(145deg,#1b344b,#142638);text-transform:none;letter-spacing:normal;box-shadow:none}
+#moreSection .secondary-menu-grid button::after{content:"›";position:absolute;right:8px;top:50%;transform:translateY(-50%);color:#83e2e6;font-size:1.4rem;line-height:1}
+#moreSection .secondary-menu-grid button strong{font-size:.98rem;line-height:1.22;color:#e3f7fc}
+#moreSection .secondary-menu-grid button small{font-size:.77rem;font-weight:500;line-height:1.32;color:#bad1df}
+#moreSection .secondary-menu-grid button.has-reward-notification{padding-right:28px}
+#moreSection .secondary-menu-group:last-child{margin-top:16px}
+#trainingSection #trainingCentreContent{min-width:0}
+#trainingSection .training-roster{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:8px}
+#trainingSection .training-roster button{text-align:left;background:#1a3046;border:1px solid #426780;border-radius:12px;padding:13px;min-height:58px;text-transform:none;letter-spacing:normal}
+#trainingSection .training-selected-hero{text-align:center;display:grid;justify-items:center;gap:5px;border-radius:14px;background:linear-gradient(140deg,#224152,#182b40);padding:12px;border:1px solid #42677f}
+#trainingSection .training-selected-hero > button{width:100%;max-width:340px}
+#trainingSection .training-selected-hero > :is(img,canvas){max-width:100%;object-fit:contain}
+#trainingSection .training-stat-panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:8px;margin:12px 0}
+#trainingSection .training-stat-panel > :not(.stat-training-card){grid-column:1/-1;margin:0}
+#trainingSection .stat-training-card{margin:0;background:#152c40;padding:12px;border-radius:12px;min-width:0}
+#trainingSection .stat-training-card button{width:100%;margin:4px 0}
+#trainingSection .stat-training-preview{color:#c8f2ed;font-weight:650}
+#researchSection .research-overview{border-color:#479ca4;background:linear-gradient(135deg,#173c49,#172b40)}
+#researchSection #researchStatus{color:#e0f9fb;font-weight:750;font-size:1rem}
+#researchSection #researchRewards .inventory-card p{padding:8px;margin:5px 0;border-radius:7px;background:#102234}
+#researchSection #researchList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px}
+#researchSection #researchList article{margin:0;padding:13px;border-radius:13px;min-width:0}
+#researchSection .research-branch-summary{color:#96e8e3;font-size:.88rem}
+#researchSection #researchList article p{margin:12px 0 4px}
+#hunterClubsSection #hunterClubPanel{padding:0;background:transparent;border:0}
+#hunterClubsSection #hunterClubSetup form{border:1px solid #3a5a72;border-radius:12px;padding:12px;margin:10px 0}
+#hunterClubsSection .club-goal-card,#communityHuntSection .hunt-goal-card{border-color:#4aacae;background:linear-gradient(135deg,#173b49,#152c40)}
+#hunterClubsSection #hunterClubRemaining,#communityHuntSection #communityHuntRemaining{color:#bff8f4;font-size:1.05rem;font-weight:750}
+#hunterClubsSection #hunterClubPersonal,#communityHuntSection #communityHuntPersonal{background:#0e2235;border-radius:8px;padding:10px;color:#cfeaf3}
+#hunterClubsSection :is(#hunterClubRoster,#clubActivityList){list-style:none;margin:8px 0;padding:0}
+#hunterClubsSection :is(#hunterClubRoster,#clubActivityList) li{margin:5px 0;padding:9px 10px;border:1px solid #314d63;border-radius:9px;background:#112537;overflow-wrap:anywhere}
+#hunterClubsSection #hunterClubLeave{border-color:#94636c;color:#f8c8ce}
+#hunterClubsSection .club-boss-lineup{max-width:100%}
+#communityHuntSection .hunt-share-card{margin-top:12px}
+#communityHuntSection #communityHuntShareText{resize:vertical}
+#breedingSection .breeding-workspace{border-color:#42677f}
+#breedingSection .breeding-parents{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:10px;margin:10px 0}
+#breedingSection .breeding-parents label{display:grid;gap:7px;text-align:left;color:#bce7ed}
+#breedingSection .breeding-gene-preview{background:#10293a;border-color:#45888b;margin-top:12px}
+#breedingSection .breeding-incubation{border-color:#58b7b9;background:linear-gradient(145deg,#183c4a,#162a3c)}
+#breedingSection .breeding-availability{color:#b6e8eb;font-weight:650}
+#marketplaceSection #marketplaceList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px}
+#marketplaceSection #marketplaceList article{display:grid;align-content:start;gap:8px;margin:0;text-align:left}
+#marketplaceSection #marketplaceList article > strong{color:#dff9ff;overflow-wrap:anywhere}
+#marketplaceSection #marketplaceList article p{margin:0}
+#marketplaceSection .market-owned{color:#ade4ee;font-weight:650}
+#marketplaceSection .market-requirement{color:#b9d3df;text-align:center}
+#marketplaceSection #marketCategoryCount{color:#b6cddd;font-size:.86rem}
+#sanctuaryOverview{margin:9px 0 12px;padding:12px;border-radius:12px;border:1px solid #477c85;background:linear-gradient(145deg,#183846,#15293c);text-align:left}
+#sanctuaryOverview h3{margin:0 0 5px;color:#a8eeed;font-size:1rem}
+#sanctuaryOverview p{font-size:.87rem;margin:6px 0;line-height:1.4;color:#c1dbe5}
+#sanctuaryOverview #sanctuaryCounts{font-weight:750;font-size:1rem;color:#d8f8f6}
+#settingsSection .settings-quick-navigation{margin:0 0 14px}
+#settingsSection .settings-quick-navigation > button{font-size:.86rem;background:#1a324a;text-transform:none}
+#settingsSection h3[tabindex]{scroll-margin-top:90px}
+#settingsSection .inventory-card label{font-weight:600}
+#settingsSection .recovery-status-grid > div{min-width:0;overflow-wrap:anywhere}
+#helpSection .help-quick-topics button{font-size:.84rem;text-transform:none;background:#1b344b}
+#helpSection #gameHelpTopics details{padding:12px;border-radius:12px}
+#helpSection #gameHelpTopics summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;font-weight:750;color:#c9eef1;overflow-wrap:anywhere}
+#helpSection #gameHelpTopics summary::before{content:"›";color:#80dcd9;font-size:1.25rem}
+#helpSection #gameHelpTopics details[open] summary::before{content:"⌄"}
+#helpSection #gameHelpTopics details p{font-size:.93rem}
+.scanborn-high-contrast .game .secondary-page :is(.inventory-card,.secondary-feature-card,.secondary-menu-grid button,.training-stat-panel .stat-training-card),.scanborn-high-contrast #sanctuaryOverview{background:#081421;border-color:#b7c8dd;color:#fff}
+.scanborn-large-text .game #moreSection .secondary-menu-grid button small,.scanborn-large-text #sanctuaryOverview p{font-size:1rem}
+@media(max-width:440px){
+ .game .secondary-page{padding:10px}
+ #trainingSection .training-stat-panel,#researchSection #researchList,#marketplaceSection #marketplaceList{grid-template-columns:1fr}
+}
+@media(max-width:350px){
+ #moreSection .main-navigation.secondary-menu-grid{grid-template-columns:1fr}
+ .game #moreSection .secondary-menu-grid button{min-height:62px}
+ .game .secondary-page .secondary-control-grid{grid-template-columns:1fr}
+}
+
+.game #collectionList .monster-card-actions .collection-return-button{grid-column:1/-1;min-height:44px;color:#cbf7f0;border-color:#519e9f;background:#173c45;text-transform:none;overflow-wrap:anywhere;white-space:normal}

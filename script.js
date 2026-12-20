@@ -855,6 +855,18 @@ document.addEventListener("DOMContentLoaded", async () => {
     filterGameHelp();
     field.focus();
   };
+  for(const button of document.querySelectorAll?.("[data-settings-target]")||[]){
+    button.onclick=()=>{
+      const heading=document.getElementById(button.dataset.settingsTarget);
+      heading?.scrollIntoView?.({block:"start"});heading?.focus?.({preventScroll:true});
+    };
+  }
+  for(const button of document.querySelectorAll?.("[data-help-query]")||[]){
+    button.onclick=()=>{
+      const field=document.getElementById("gameHelpSearch");
+      if(field){field.value=button.dataset.helpQuery;filterGameHelp();field.focus?.();}
+    };
+  }
   window.openMonsterReserve = function() {
     window.showSection("collectionSection");
     showReserveTab(true);
@@ -3104,6 +3116,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!root) return;
     root.replaceChildren();
     document.getElementById("marketplaceStatus").textContent = message || (!economyWritable || !inventoryWritable ? "Storage unavailable. Purchases disabled." : "Spend earned Honour Coins on supplies.");
+    const filter=document.getElementById("marketCategoryFilter"),count=document.getElementById("marketCategoryCount");
+    const marketCards=[];
     Object.entries(shopPrices).forEach(([id, price]) => {
       const item = itemCatalog[id];
       const card = document.createElement("article");
@@ -3111,7 +3125,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       const title = document.createElement("strong");
       title.textContent = item.emoji + " " + item.name;
       const desc = document.createElement("p");
-      desc.textContent = item.description + " • Owned: " + inventory[id];
+      desc.textContent = item.description;
+      const owned=document.createElement("span");owned.className="market-owned";owned.textContent="Owned: "+inventory[id];
       const buy = document.createElement("button");
       buy.textContent = "BUY • " + price + " HC";
       buy.disabled = !economyWritable || !inventoryWritable || hunterCoins < price || inventory[id] >= 9999;
@@ -3128,9 +3143,17 @@ document.addEventListener("DOMContentLoaded", async () => {
           renderMarketplace(refunded ? "Purchase failed. Coins refunded." : "Purchase failed and refund could not be saved.");
         }
       });
-      card.append(title, desc, buy);
-      root.appendChild(card);
+      const reason=document.createElement("small");reason.className="market-requirement";
+      reason.textContent=!economyWritable||!inventoryWritable?"Storage unavailable":inventory[id]>=9999?"Inventory full":hunterCoins<price?(price-hunterCoins)+" more HC needed":"Available";
+      card.append(title,desc,owned,buy,reason);
+      root.appendChild(card);marketCards.push({card,category:item.battle?"battle":"training"});
     });
+    function filterMarket(){
+      const category=filter?.value||"all";let shown=0;
+      for(const entry of marketCards){entry.card.hidden=category!=="all"&&category!==entry.category;if(!entry.card.hidden)shown++;}
+      if(count)count.textContent=shown+" of "+marketCards.length+" supplies shown";
+    }
+    if(filter)filter.onchange=filterMarket;filterMarket();
   }
   document.querySelectorAll(".hunter-balance").forEach(el => el.textContent = economyWritable ? hunterCoins + " HC" : "Unavailable");
   // The authenticated developer test uses an isolated, fully stocked inventory.
@@ -3246,10 +3269,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   // V73: research is stored in the existing expansion backup and test sandbox.
   const researchBranches=[
     ["Exploration","🧭",[["Discover 10 unique barcodes",10,"scans"],["Clear all four regions",4,"regions"],["upgrade habitats 4 times",4,"habitats"]]],
-    ["Evolution","🧬",[["Discover 15 forms",15,"forms"],["Raise a Scanborn to level 25",25,"level"],["Raise a Scanborn to level 50",50,"level"]]],
-    ["Genetics","🔬",[["Collect 5 families",5,"families"],["Collect 4 battle types",4,"types"],["Collect 15 families",15,"families"]]],
+    ["Growth","🧬",[["Discover 15 species",15,"forms"],["Raise a Scanborn to level 25",25,"level"],["Raise a Scanborn to level 50",50,"level"]]],
+    ["Genetics","🔬",[["Collect from 5 genetic groups",5,"families"],["Collect 4 battle types",4,"types"],["Collect from 15 genetic groups",15,"families"]]],
     ["Equipment","⚙️",[["Discover 3 equipment pieces",3,"gear"],["Discover 8 equipment pieces",8,"gear"],["Obtain tier 3 equipment",3,"gearTier"]]],
-    ["Mythology","✨",[["Collect a Legendary Scanborn",1,"legendary"],["Collect 3 Legendary Scanborn",3,"legendary"],["Collect a mythical family",1,"mythical"]]],
+    ["Mythology","✨",[["Collect a Legendary Scanborn",1,"legendary"],["Collect 3 Legendary Scanborn",3,"legendary"],["Collect a Mythical Scanborn",1,"mythical"]]],
     ["Ancient History","🏺",[["Discover 3 relic fragments or keys",3,"relics"],["Discover 8 relic fragments or keys",8,"relics"],["Win the Grand Championship",1,"champion"]]]
   ];
   const researchIDs=researchBranches.flatMap((b,i)=>b[2].map((_,j)=>i+":"+j));
@@ -3288,7 +3311,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   function breedingEligible(m){return !m.reserved&&m.level>=25&&ordinaryFamilies.some(f=>f.id===m.familyId);}
   function renderBreeding(){
     const root=document.getElementById("breedingList");if(!root)return;root.replaceChildren();
-    const card=document.createElement("article");card.className="inventory-card";root.append(card);
+    const card=document.createElement("article");card.className="inventory-card breeding-workspace";root.append(card);
     const egg=expansion.breeding;
     const status=document.createElement("p");status.setAttribute("role","status");
     if(egg&&!collection.some(m=>m.barcode===egg.id)){
@@ -3301,20 +3324,25 @@ document.addEventListener("DOMContentLoaded", async () => {
         const m={barcode:egg.id,familyId:egg.family,rarity:egg.rarity,level:1,xp:0,attack:egg.attack,defence:egg.defence,masteryWins:0,geneticTrait:geneticTrait({barcode:egg.id,geneticTrait:egg.geneticTrait})};
         updateMonsterForm(m);collection.push(m);if(!saveCollection()){collection.pop();status.textContent="Could not save hatch. Try again.";return;}
         if(globalThis.window?.ScanbornProgressionFX)progressionMonster(null,m);rememberBestiaryProgress();renderCollection();renderBreeding();rewardCelebration("BREEDING EGG HATCHED!",m.name,2,"🥚");
-      };card.append(label,bar,hatch,status);return;
+      };card.className+=" breeding-incubation";card.append(label,bar);
+      const remaining=document.createElement("p");remaining.textContent=progress>=25?"Ready to hatch":(25-progress)+" new barcode discoveries remaining";card.append(remaining,hatch,status);
+      if(progress<25){const scan=document.createElement("button");scan.type="button";scan.textContent="Scan to incubate";scan.onclick=()=>window.showSection("scannerSection");card.append(scan);}
+      return;
     }
     const eligible=collection.filter(breedingEligible);
-    const first=document.createElement("select"),second=document.createElement("select");
+    const heading=document.createElement("h3");heading.textContent="Choose parents";
+    const availability=document.createElement("p");availability.className="breeding-availability";availability.textContent=eligible.length+" eligible Scanborn · "+eligible.filter(a=>eligible.some(b=>a!==b&&getBattleType(a)===getBattleType(b))).length+" with a compatible partner";card.append(heading,availability);
+    const first=document.createElement("select"),second=document.createElement("select");first.id="breedingFirstParent";second.id="breedingSecondParent";
     first.setAttribute("aria-label","First parent");second.setAttribute("aria-label","Second parent");
     function fill(select,list){select.replaceChildren();const blank=document.createElement("option");blank.value="";blank.textContent="Select parent";select.append(blank);list.forEach(m=>{const o=document.createElement("option");o.value=m.barcode;o.textContent=m.name+" • Lv "+m.level+" • "+m.rarity;select.append(o);});}
     fill(first,eligible);fill(second,[]);
     const start=document.createElement("button");start.textContent="CREATE BREEDING EGG";start.disabled=true;
     first.onchange=()=>{const a=eligible.find(m=>m.barcode===first.value);fill(second,a?eligible.filter(m=>m!==a&&getBattleType(m)===getBattleType(a)):[]);start.disabled=true;};
-    const preview=document.createElement("div");preview.className="inventory-card";preview.setAttribute("aria-live","polite");
+    const preview=document.createElement("div");preview.className="inventory-card breeding-gene-preview";preview.setAttribute("aria-live","polite");
     function updatePreview(){
       preview.replaceChildren();
       const a=eligible.find(m=>m.barcode===first.value),b=eligible.find(m=>m.barcode===second.value);
-      const heading=document.createElement("h3");heading.textContent="GENE SIGNATURE ANALYSIS";preview.append(heading);
+      const heading=document.createElement("h3");heading.textContent="Genetic preview";preview.append(heading);
       function line(value){const p=document.createElement("p");p.textContent=value;preview.append(p);}
       if(!a||!b){line("Choose two compatible adults to analyse offspring potential.");return;}
       const rarities=["Common","Uncommon","Rare","Epic","Legendary"];
@@ -3341,7 +3369,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       const next={id,baseline,family:(hash%2?a:b).familyId,rarity:rarities[Math.min(ceiling,rank)],attack:10+hash%15,defence:10+Math.floor(hash/15)%15,geneticTrait:inheritedTrait(a,b,id)};
       if(!saveExpansion({...expansion,breeding:next})){status.textContent="Could not save egg.";return;}renderBreeding();
     };
-    card.append(first,second,preview,start,status);if(eligible.length<2)status.textContent="Raise at least two non-mythical Scanborn to level 25.";
+    const parents=document.createElement("div");parents.className="breeding-parents";
+    const firstLabel=document.createElement("label");firstLabel.textContent="First parent";firstLabel.append(first);
+    const secondLabel=document.createElement("label");secondLabel.textContent="Second parent";secondLabel.append(second);
+    parents.append(firstLabel,secondLabel);card.append(parents,preview,start,status);if(eligible.length<2)status.textContent="Raise at least two non-mythical Scanborn to level 25.";
+    else if(!eligible.some(a=>eligible.some(b=>a!==b&&getBattleType(a)===getBattleType(b))))status.textContent="No eligible pair shares a battle type.";
   }
   function researchMetrics(){
     const claims=Object.values(expansion.claims);
@@ -3362,7 +3394,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   function researchTitle(){return researchPoints()>=1800?"Master Researcher":researchPoints()>=300?"Junior Scientist":"";}
   function renderResearchRewards(){
     const root=document.getElementById("researchRewards");if(!root)return;root.replaceChildren();
-    const card=document.createElement("article");card.className="inventory-card";const heading=document.createElement("h3");heading.textContent="TECHNOLOGY UNLOCKS";card.append(heading);
+    const card=document.createElement("article");card.className="inventory-card";const heading=document.createElement("h3");heading.textContent="Technology unlocks";card.append(heading);
     for(const [cost,label] of [[300,"Junior Scientist profile title"],[600,"Advanced Training: +5 XP per Training Essence Crystal"],[1200,"Rift Scanner Intelligence: discovery category readout"],[1800,"Master Researcher profile title"]]){const p=document.createElement("p");p.textContent=(researchPoints()>=cost?"✓ UNLOCKED":"🔒 "+cost+" RP")+" • "+label;card.append(p);}root.append(card);
   }
   function renderResearch(){
@@ -3377,10 +3409,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     renderResearchRewards();
     const rank=points>=1800?"Master Researcher":points>=1200?"Senior Researcher":points>=600?"Field Researcher":"Research Cadet";
     status.textContent=rank+" • "+points+" RP • "+completed.size+"/18 milestones"+(saved?"":" • Progress could not be saved");
+    const overall=document.getElementById("researchOverallProgress");if(overall){overall.hidden=false;overall.max=researchIDs.length;overall.value=completed.size;}
     root.replaceChildren();
     researchBranches.forEach((b,i)=>{
       const card=document.createElement("article");card.className="adventure-card";
       const title=document.createElement("h3");title.textContent=b[1]+" "+b[0];card.append(title);
+      const branchSummary=document.createElement("strong");branchSummary.className="research-branch-summary";branchSummary.textContent=b[2].filter((_,j)=>completed.has(i+":"+j)).length+"/"+b[2].length+" completed";card.append(branchSummary);
       b[2].forEach((m,j)=>{
         const done=completed.has(i+":"+j),value=done?m[1]:Math.min(m[1],metrics[m[2]]);
         const label=document.createElement("p");label.textContent=(done?"✓ ":"")+m[0]+" • "+value+"/"+m[1]+" • "+(done?"100 RP earned":"100 RP");
@@ -5036,7 +5070,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     const title=document.createElement("h3");title.textContent=(monster.nickname||monster.name)+" • LV "+monster.level;
     const back=document.createElement("button");back.textContent="CHANGE SCANBORN";back.addEventListener("click",()=>{trainingMonsterCode=null;renderTrainingCentre();});
-    panel.append(title,createArtwork(monster,true),back);
+    const hero=document.createElement("div");hero.className="training-selected-hero";hero.append(title,createArtwork(monster,true),back);panel.append(hero);
     const progressBox=document.createElement("div");progressBox.className="training-progress-summary";
     const xpLine=document.createElement("p");xpLine.textContent=xpProgressSummary(monster);progressBox.append(xpLine,createProgressBar(monster));
     const nextMastery=masteryRanks.find(rank=>rank.wins>masteryWins(monster));
@@ -5063,13 +5097,14 @@ document.addEventListener("DOMContentLoaded", async () => {
         panel.append(preview);
       }
     }
-    const trainingPanel=document.createElement("div");
+    const trainingPanel=document.createElement("div");trainingPanel.className="training-stat-panel";
     const allocation=trainingAllocation(monster);
     const spent=Object.values(allocation).reduce((a,b)=>a+b,0);
     const budget=Math.min(30,Math.floor(monster.level/3));
     const trainingTitle=document.createElement("p");
     trainingTitle.textContent="SPECIALISED TRAINING • "+spent+" / "+budget+" points used";
-    trainingPanel.append(trainingTitle);
+    const allowance=document.createElement("progress");allowance.className="training-allowance";allowance.max=Math.max(1,budget);allowance.value=spent;allowance.setAttribute("aria-label","Training points used");
+    trainingPanel.append(trainingTitle,allowance);
     const trainingHelp=document.createElement("p");trainingHelp.className="unlock-requirement";
     trainingHelp.textContent=busy?"Finish the battle or expedition before training this Scanborn.":!collectionWritable?"Collection storage unavailable.":spent>=30?"All 30 lifetime training points used.":spent>=budget?"Next training point unlocks at Level "+((spent+1)*3)+".":"You have "+(budget-spent)+" training point"+(budget-spent===1?"":"s")+" available. Each stat is capped at 10%.";
     trainingPanel.append(trainingHelp);
@@ -8425,6 +8460,9 @@ function selectBattleMode(mode) {
     const reserved = collection.filter(monster => monster.reserved);
     const activeTab = document.getElementById("activeMonstersButton");
     const reserveTab = document.getElementById("reserveMonstersButton");
+    const sanctuaryOverview=document.getElementById("sanctuaryOverview"),sanctuaryCounts=document.getElementById("sanctuaryCounts");
+    if(sanctuaryOverview)sanctuaryOverview.hidden=!showingReserve;
+    if(sanctuaryCounts)sanctuaryCounts.textContent=reserved.length+" stored · "+activeMonsters().length+" active";
     activeTab.setAttribute("aria-pressed", String(!showingReserve));
     reserveTab.setAttribute("aria-pressed", String(showingReserve));
     reserveTab.textContent = "Sanctuary (" + reserved.length + ")";
@@ -8563,7 +8601,7 @@ function selectBattleMode(mode) {
       const reserveButton = document.createElement("button");
       reserveButton.type = "button";
       reserveButton.className = "secondary";
-      reserveButton.textContent = monster.reserved ? "Return to BornDex" : "Move to Sanctuary";
+      reserveButton.textContent = monster.reserved ? "Return to active collection" : "Move to Sanctuary";
       reserveButton.disabled = reserveDisabled;
       reserveButton.onclick = () => moveMonsterToReserve(monster, {stayInView: true});
       const pinButton=document.createElement("button");
@@ -8592,7 +8630,7 @@ function selectBattleMode(mode) {
       summary.textContent = "Traits & progression";
       if(readyQuests && typeof markClaimableReward==="function")markClaimableReward(summary,true,readyQuests);
       extras.append(summary);
-      if(globalThis.window?.ScanbornCollectionUI){summary.textContent="Manage & traits";extras.append(reserveButton);const legend=card.querySelector(":scope > .prestige-stars > .prestige-legend");if(legend){const wrap=document.createElement("div");wrap.className="prestige-stars";wrap.append(legend);extras.append(wrap);}}
+      if(globalThis.window?.ScanbornCollectionUI){summary.textContent="Manage & traits";if(monster.reserved)reserveButton.classList.add("collection-return-button");else extras.append(reserveButton);const legend=card.querySelector(":scope > .prestige-stars > .prestige-legend");if(legend){const wrap=document.createElement("div");wrap.className="prestige-stars";wrap.append(legend);extras.append(wrap);}}
       // The collapsed panel is not visible. Calculate its stats and controls
       // only when opened, once per card render (native mouse/keyboard toggle).
       let populated=false;
@@ -8754,7 +8792,7 @@ function selectBattleMode(mode) {
     }
     monster.reserved = reserved;
     showReserveTab(stayInView ? showingReserve : reserved);
-    reserveNotice((monster.nickname || monster.name) + (reserved ? " moved to the Sanctuary." : " returned to your BornDex."));
+    reserveNotice((monster.nickname || monster.name) + (reserved ? " moved to the Sanctuary." : " returned to your active collection."));
     if (reserved && reviewReserve) showMonsterDetails(monster);
   }
 
@@ -8763,7 +8801,7 @@ function selectBattleMode(mode) {
     panel.className = "monster-reserve-controls";
     const move = document.createElement("button");
     move.type = "button";
-    move.textContent = monster.reserved ? "Return to BornDex" : "Move to Sanctuary";
+    move.textContent = monster.reserved ? "Return to active collection" : "Move to Sanctuary";
     move.disabled = !collectionWritable || monsterBusy(monster);
     move.onclick = () => moveMonsterToReserve(monster);
     panel.append(move);
