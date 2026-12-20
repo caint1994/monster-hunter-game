@@ -914,6 +914,10 @@ test("club activity filtering and member order use only the last server snapshot
     await state.api.refresh();
   });
   assert.match(await page.locator("#hunterClubRemaining").textContent(),/11 distinct discoveries remaining/);
+  assert.equal(await page.locator(".club-goal-card").isVisible(),true);
+  assert.equal(await page.locator(".club-member-card").isVisible(),true);
+  assert.equal(await page.locator(".club-goal-card").evaluate(el=>Boolean(el.compareDocumentPosition(document.getElementById("clubActivityHeading"))&Node.DOCUMENT_POSITION_FOLLOWING)),true);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   assert.match(await page.locator("#hunterClubPersonal").textContent(),/Your contributions: 2 · 2 current club members/);
   await page.locator("#clubActivityFilter").selectOption("boss_defeated");
   assert.equal(await page.locator("#clubActivityList li").count(),1);
@@ -944,6 +948,9 @@ test("community hunt reports remaining discoveries, verified reset information a
     await state.api.refresh();
   });
   assert.match(await page.locator("#communityHuntRemaining").textContent(),/13 more distinct Fire discoveries needed/);
+  assert.equal(await page.locator(".hunt-goal-card").isVisible(),true);
+  assert.equal(await page.locator(".hunt-share-card").isVisible(),true);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   assert.match(await page.locator("#communityHuntPersonal").textContent(),/3/);
   assert.match(await page.locator("#communityHuntSnapshot").textContent(),/Last verified:.*hours until reset at verification/);
   assert.equal(await page.evaluate(()=>window.__huntFixture.reads),1);
@@ -1440,7 +1447,7 @@ test("blank guest completes First Hunt, tutorial battle, barcode discovery, dail
   });
   const page=await context.newPage();page.on("pageerror",e=>errors.push(e.message));
   const nav=section=>page.locator('#mainGameNav [data-section="'+section+'"]');
-  const more=async section=>{await nav("moreSection").click();const details=page.locator("#moreSection .more-all-features");if(!await details.evaluate(el=>el.open))await details.locator("summary").click();await details.locator('[data-section="'+section+'"]').click();};
+  const more=async section=>{await nav("moreSection").click();await page.locator('#moreSection [data-section="'+section+'"]').click();};
   const fits=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),"mobile page must not overflow");
   await page.goto(origin+"/?guest=1",{waitUntil:"domcontentloaded"});
   await page.locator("#firstHuntSection").waitFor({state:"visible"});await fits();
@@ -2218,6 +2225,86 @@ test("Adventure dashboard mobile regression shows real progress first without ch
   await page.locator("#adventureBack").click();
   assert.equal(await page.getByRole("button",{name:"Return to Elemental Habitats"}).isVisible(),true);
   assert.deepEqual(await progress(),before);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test("Secondary pages mobile regression: grouped navigation and ten polished screens preserve existing saves",async()=>{
+ const {context,page,errors}=await fixture({count:3,width:320,lifetimeWins:2});
+ try{
+  await page.evaluate(()=>{
+   const roster=JSON.parse(localStorage.getItem("monsterCollection"));roster[0].level=25;roster[2].level=25;roster[1].reserved=true;localStorage.setItem("monsterCollection",JSON.stringify(roster));
+   localStorage.setItem("monsterHunterEconomy","40");
+  });
+  await page.reload({waitUntil:"domcontentloaded"});await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
+  const menu=page.locator("#moreSection"),openMenu=()=>page.locator('#mainGameNav [data-section="moreSection"]').click();
+  const open=async id=>{await openMenu();await menu.locator('[data-section="'+id+'"]').click();await page.locator("#"+id).waitFor({state:"visible"});};
+  const fit=async id=>{
+    for(const width of [320,390,430]){
+      await page.setViewportSize({width,height:844});
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),id+" no overflow at "+width);
+      const heights=await page.locator("#"+id+" button:visible,#"+id+" select:visible").evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().height));
+      assert.ok(heights.every(h=>h>=44),id+" touch targets at "+width);
+    }
+  };
+  // Genesis Lab already awards unlocked milestones on entry. Preserve that behaviour, then snapshot.
+  await open("researchSection");
+  assert.equal(await page.locator("#researchOverallProgress").evaluate(el=>el.max),18);
+  assert.equal(await page.locator("#researchList article").count(),6);
+  assert.equal(await page.locator(".research-branch-summary").count(),6);
+  await fit("researchSection");
+  const before=await saved(page),economy=await page.evaluate(()=>localStorage.getItem("monsterHunterEconomy")),expansion=await page.evaluate(()=>localStorage.getItem("monsterDiscoveryExpansion"));
+  await openMenu();
+  const destinations=await menu.locator("button[data-section]").evaluateAll(nodes=>nodes.map(node=>node.dataset.section));
+  assert.equal(destinations.length,13);assert.equal(new Set(destinations).size,destinations.length);
+  assert.equal(await menu.locator("[data-menu-destination=reserve]").count(),1);
+  await fit("moreSection");
+  await open("trainingSection");
+  await page.locator(".training-roster").getByRole("button",{name:/Fixture-0/}).click();
+  assert.equal(await page.locator(".training-selected-hero").isVisible(),true);
+  assert.equal(await page.locator(".training-allowance").evaluate(el=>el.max),8);
+  assert.equal(await page.locator(".stat-training-card").count(),6);
+  await fit("trainingSection");
+  await open("breedingSection");
+  assert.match(await page.locator(".breeding-availability").textContent(),/2 eligible Scanborn/);
+  const first=page.getByRole("combobox",{name:"First parent"}),second=page.getByRole("combobox",{name:"Second parent"});
+  await first.selectOption({index:1});await second.selectOption({index:1});
+  assert.match(await page.locator(".breeding-gene-preview").textContent(),/Compatible/);
+  assert.equal(await page.getByRole("button",{name:"CREATE BREEDING EGG"}).isEnabled(),true);
+  await fit("breedingSection");
+  await open("marketplaceSection");
+  assert.equal(await page.locator("#marketplaceList article:visible").count(),4);
+  await page.locator("#marketCategoryFilter").selectOption("training");
+  assert.equal(await page.locator("#marketplaceList article:visible").count(),1);
+  assert.equal(await page.locator("#marketplaceList article:visible button").isDisabled(),true);
+  assert.match(await page.locator("#marketplaceList article:visible").textContent(),/20 more HC needed/);
+  await page.locator("#marketCategoryFilter").selectOption("battle");
+  assert.equal(await page.locator("#marketplaceList article:visible").count(),3);
+  await fit("marketplaceSection");
+  await openMenu();await menu.locator("[data-menu-destination=reserve]").click();
+  assert.equal(await page.locator("#sanctuaryOverview").isVisible(),true);
+  assert.match(await page.locator("#sanctuaryCounts").textContent(),/1 stored · 2 active/);
+  assert.equal(await page.locator("#collectionList").getByRole("button",{name:"Return to active collection"}).count(),1);
+  await fit("collectionSection");
+  await page.locator("#activeMonstersButton").click();
+  assert.equal(await page.locator("#sanctuaryOverview").isVisible(),false);
+  await open("hunterClubsSection");await fit("hunterClubsSection");
+  await open("communityHuntSection");await fit("communityHuntSection");
+  await open("settingsSection");
+  await page.locator('[data-settings-target="saveRecoveryHeading"]').click();
+  assert.equal(await page.evaluate(()=>document.activeElement.id),"saveRecoveryHeading");
+  assert.equal(await page.locator("#backupCollectionButton").isVisible(),true);
+  await fit("settingsSection");
+  await open("helpSection");
+  await page.locator('[data-help-query="camera permission"]').click();
+  assert.equal(await page.locator("#gameHelpTopics details:visible").count(),1);
+  assert.match(await page.locator("#gameHelpTopics details:visible").textContent(),/Scanning & energy/);
+  await page.locator("#gameHelpClear").click();
+  assert.equal(await page.locator("#gameHelpTopics details:visible").count(),7);
+  await fit("helpSection");
+  assert.deepEqual(await saved(page),before);
+  assert.equal(await page.evaluate(()=>localStorage.getItem("monsterHunterEconomy")),economy);
+  assert.equal(await page.evaluate(()=>localStorage.getItem("monsterDiscoveryExpansion")),expansion);
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
