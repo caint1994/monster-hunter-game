@@ -1,5 +1,10 @@
 \set ON_ERROR_STOP on
 begin;
+do $$ begin
+  assert not has_function_privilege('authenticated','public.scanborn_wild_gateway(uuid,text,uuid,text[],bigint,integer,text,text,integer)','EXECUTE'),'gateway must remain server only';
+  assert not has_function_privilege('anon','private.scanborn_execute_wild_extension(uuid,uuid,integer,text,text)','EXECUTE'),'extension must remain server only';
+  assert has_function_privilege('service_role','public.scanborn_wild_gateway(uuid,text,uuid,text[],bigint,integer,text,text,integer)','EXECUTE'),'service role can call gateway';
+end;$$;
 insert into private.wild_encounters values ('11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222','pending','5901234123458');
 insert into private.wild_battle_sessions values ('11111111-1111-4111-8111-111111111111','fixture',
 '{"phase":"player_action","playerSpecies":"Smokewraith","enemySpecies":"Aquavelle",

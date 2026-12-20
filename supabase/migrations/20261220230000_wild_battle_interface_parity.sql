@@ -331,3 +331,15 @@ return result;
 end if;
 end;$function$
 ;
+
+-- Preserve explicit trust boundary even on a fresh schema.
+revoke all on function private.scanborn_execute_wild_player_core(uuid,uuid,integer,text),
+ private.scanborn_execute_wild_basic_turn(uuid,uuid,integer,text),
+ private.scanborn_dispatch_wild_action(uuid,uuid,integer,text,text,integer),
+ public.scanborn_wild_gateway(uuid,text,uuid,text[],bigint,integer,text,text,integer)
+ from public,anon,authenticated;
+grant execute on function private.scanborn_execute_wild_player_core(uuid,uuid,integer,text),
+ private.scanborn_execute_wild_basic_turn(uuid,uuid,integer,text),
+ private.scanborn_dispatch_wild_action(uuid,uuid,integer,text,text,integer),
+ public.scanborn_wild_gateway(uuid,text,uuid,text[],bigint,integer,text,text,integer)
+ to service_role;
