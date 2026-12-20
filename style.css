@@ -2844,3 +2844,411 @@ html:has(#scannerRevealDialog[open]),body:has(#scannerRevealDialog[open]){overfl
 #scannerRevealDialog .scanner-reveal-footer{flex:none;padding:10px max(18px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));display:flex;justify-content:center}
 #scannerRevealNext{min-height:52px;width:min(100%,400px);margin:0;border:1px solid #b7e5ff;border-radius:13px;background:linear-gradient(135deg,#2377a4,#325dbe);color:#fff;font-size:17px;font-weight:800;text-transform:none;box-shadow:0 8px 24px #0006}
 @media(max-height:500px){#scannerRevealBody{align-items:flex-start;padding-top:8px}#scannerRevealDialog #monsterPanel>.creature-artwork>img{max-height:35dvh}#scannerRevealDialog #monsterPanel>.scanborn-discovery-icon{max-height:35dvh}}
+
+/* BornDex: type-based browse and accessible, artwork-first journals. */
+#bestiarySection .bestiary-toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:end;margin:14px 0 8px}
+#bestiarySection .bestiary-toolbar label{display:grid;gap:4px;min-width:0;color:#cbd5e1;font-size:12px}
+#bestiarySection .bestiary-toolbar input,#bestiarySection .bestiary-toolbar select{box-sizing:border-box;margin:0;width:100%;min-width:0;min-height:44px;font-size:16px;background:#101e35;color:#f8fafc;border:1px solid #47738c;border-radius:9px;padding:8px}
+#bestiarySection .bestiary-search-label{grid-column:1/-1}
+#bestiarySection .bestiary-missing,#bestiarySection .bestiary-note{font-size:12px;color:#b9c9dd;margin:7px 0;line-height:1.4}
+.dex-type-section{background:#0b1529;border:1px solid #28405c;border-radius:14px;margin:12px 0;padding:9px;min-width:0}
+.dex-type-heading{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:6px;list-style:none;color:#cbd5e1;font-size:12px;font-weight:600}
+.dex-type-heading::-webkit-details-marker{display:none}
+.dex-type-heading>span:nth-child(2){margin-left:auto;text-align:right}
+.dex-type-heading::after{content:"+";font-size:20px;margin-left:5px}
+.dex-type-section[open] > .dex-type-heading::after{content:"−"}
+.dex-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:8px}
+.dex-card,#bestiarySection button.dex-card{appearance:none;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:7px;min-width:0;width:100%;height:100%;margin:0;padding:10px 7px;background:linear-gradient(160deg,#1b3352,#14233b);border:1px solid #28798b;border-radius:12px;text-align:center;color:#f8fafc;font:inherit;text-transform:none;letter-spacing:normal;box-shadow:none}
+.dex-card.locked{background:#111d30;border-color:#344257;color:#a6b7ca}
+.dex-card>strong{font-size:15px;overflow-wrap:anywhere}
+.dex-card .creature-artwork{height:clamp(110px,39vw,195px);min-height:0;overflow:hidden}
+.dex-card .creature-artwork img{max-width:100%!important;width:100%!important;height:100%!important;object-fit:contain}
+.dex-silhouette img{filter:brightness(0);opacity:.75}
+.dex-silhouette{color:#9daec2;font-size:48px}
+.dex-badges{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;min-width:0}
+.dex-badges .battle-type-badge,.dex-type-heading .battle-type-badge{font-size:11px;white-space:normal;line-height:1.3;padding:4px 7px}
+.dex-role{font-size:12px;line-height:1.4;color:#bbd4e5;overflow-wrap:anywhere}
+.dex-card-action{font-size:12px;color:#85e7ef;margin-top:auto;padding-top:5px}
+.dex-card:focus-visible,.dex-type-heading:focus-visible{outline:2px solid #67e8f9;outline-offset:2px}
+.dex-journal{box-sizing:border-box;max-width:min(480px,calc(100% - 24px));width:100%;max-height:calc(100dvh - 32px);overflow:auto;background:#122239;color:#f8fafc;border:1px solid #47738c;border-radius:16px;padding:16px;overscroll-behavior:contain}
+.dex-journal::backdrop{background:#020713c9}
+.dex-journal-header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.dex-journal-header h2{margin:0;font-size:22px}
+.dex-journal-header button{width:auto;min-height:44px;margin:0}
+.dex-journal .creature-artwork{min-height:160px;margin:12px 0}
+.dex-journal .creature-artwork img{max-height:260px;object-fit:contain}
+.dex-journal h3{font-size:16px;color:#a5f3fc;margin:17px 0 6px}
+.dex-journal p{font-size:14px;line-height:1.5;margin:5px 0}
+.dex-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.dex-stats>div{background:#0b1529;border:1px solid #344c66;border-radius:8px;padding:8px;display:flex;justify-content:space-between;gap:5px;font-size:13px}
+@media(min-width:720px){.dex-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* Mobile Home dashboard — preserves the existing game routes and live status controls. */
+.game #homeSection.home-dashboard{padding:12px;text-align:left}
+#homeSection .home-primary-grid,#homeSection .home-progress-grid{display:grid;gap:10px;grid-template-columns:minmax(0,1fr);align-items:start}
+#homeSection .home-primary-grid>*{min-width:0;margin:0;box-sizing:border-box}
+#homeSection #homeScanner{padding:14px;background:radial-gradient(ellipse at 15% 0,#22748a7a,transparent 75%),linear-gradient(145deg,#17384c,#10243a);border:1px solid #408d9e;border-radius:15px}
+#homeSection .home-scan-heading{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+#homeSection .home-scan-heading>div{min-width:0}
+#homeSection .home-scan-heading h2{margin:0;font-size:clamp(18px,5vw,23px);line-height:1.2}
+#homeSection .home-scan-heading p{margin:4px 0 0;font-size:13px;line-height:1.35}
+#homeSection .home-scanner-emblem{display:grid;place-items:center;width:52px;height:52px;flex:none;border-radius:14px;border:1px solid #6ac8d4;background:#154c61;color:#b1f8fc}
+#homeSection .home-scanner-emblem svg{width:32px;height:32px}
+#homeSection #homeScanner .home-scan{margin:0;width:100%;min-height:48px;border-color:#5fc6d5;background:linear-gradient(145deg,#197c8e,#15586f);font-size:16px}
+#homeSection .home-energy-check{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;margin-top:10px;padding:8px 0 0;border-top:1px solid #74bac944}
+#homeSection #homeEnergyStatus{font-size:12px;line-height:1.4;margin:0;overflow-wrap:anywhere;color:#c5dce9}
+#homeSection #homeEnergyRefresh{min-width:0;min-height:44px;width:auto;margin:0;padding:7px 9px;font-size:12px}
+#homeSection #homeEnergyRefresh[hidden]{display:none}
+#homeSection #homeStory{padding:14px;display:grid;gap:7px;background:radial-gradient(ellipse at 100% 0,#785aa64a,transparent 70%),linear-gradient(145deg,#26324b,#111c31);border:1px solid #5a618b;border-radius:15px}
+#homeSection #homeStory h2{margin:0;font-size:18px}
+#homeSection #homeStoryNote{margin:0;color:#e5e7f5;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+#homeSection #homeStoryProgress{width:100%;height:8px;accent-color:#b8a6f4;margin:3px 0 0}
+#homeSection #homeStoryProgressText{color:#c3cce4;font-size:12px}
+#homeSection #homeStory button{min-height:44px;width:100%;margin:4px 0 0;background:#3d3c6b;border-color:#8484c4}
+#homeSection #homeHunterIdentity.seeker-home-identity{grid-template-columns:clamp(62px,23%,96px) minmax(0,1fr);padding:12px;gap:12px;border-radius:15px}
+#homeSection #homeHunterIdentity .seeker-raster-avatar{max-width:90px;width:100%;height:auto}
+#homeSection .seeker-home-details{gap:5px}
+#homeSection .seeker-home-open{min-height:44px;margin:2px 0 0;text-align:center;max-width:none}
+#homeSection .home-next-steps{margin:16px 0 12px}
+#homeSection .home-actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}
+#homeSection .home-actions h3{grid-column:1/-1;margin:0 0 2px;font-size:15px}
+#homeSection .home-actions button{position:relative;display:flex;align-items:center;justify-content:flex-start;text-align:left;gap:8px;min-width:0;min-height:54px;margin:0;padding:9px 10px;line-height:1.3;letter-spacing:0;background:linear-gradient(150deg,#23394e,#142338);border:1px solid #405d72;color:#eff9ff}
+#homeSection .home-actions button>span:first-child{font-size:20px;color:#94dce8;flex:none;width:23px;text-align:center}
+#homeSection .home-actions button>span:nth-child(2){font-weight:700;min-width:0;overflow-wrap:anywhere}
+#homeSection .home-progress-grid{margin:0 0 10px}
+#homeSection .home-progress-grid>details{margin:0;min-width:0;box-sizing:border-box}
+#homeSection .home-progress-grid>details>summary,#homeSection #homeLongTermObjectives>summary{min-height:44px;display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;padding:8px 2px;list-style:none;color:#e6f5fc;cursor:pointer}
+#homeSection .home-progress-grid>details>summary::-webkit-details-marker,#homeSection #homeLongTermObjectives>summary::-webkit-details-marker{display:none}
+#homeSection .home-progress-grid>details>summary::after,#homeSection #homeLongTermObjectives>summary::after{content:"+";margin-left:auto;font-size:19px;color:#9ddce7}
+#homeSection .home-progress-grid>details[open]>summary::after,#homeSection #homeLongTermObjectives[open]>summary::after{content:"−"}
+#homeSection #homeRewardsSummary,#homeSection #homeDailySummary,#homeSection #homeObjectiveSummary{margin:0;color:#b9daea;font-size:12px;font-weight:600;overflow-wrap:anywhere}
+#homeSection #homeExpeditionTracker{margin:0 0 10px;padding:12px;border:1px solid #418b87;border-radius:14px;background:linear-gradient(145deg,#173a43,#12233a)}
+#homeSection #homeExpeditionTracker h3{margin:0 0 8px;font-size:16px}
+#homeSection #homeExpeditionTracker progress{width:100%;height:8px;accent-color:#73d8c4}
+#homeSection #homeExpeditionProgressText{font-size:13px;line-height:1.4;margin:6px 0}
+#homeSection #homeExpeditionOpen{width:100%;min-height:44px;margin:4px 0 0}
+#homeSection #homeLongTermObjectives{margin:0;padding:12px;text-align:left}
+#homeSection #newSeekerGuide,#homeSection #firstHuntBattle{margin:0 0 10px;padding:14px;text-align:left}
+#homeSection #firstHuntBattle .home-scan{width:100%;margin:0;min-height:44px}
+#homeSection #newSeekerGuide .beginner-checklist{padding-left:21px}
+#homeSection [hidden]{display:none!important}
+@media(min-width:640px){#homeSection .home-primary-grid,#homeSection .home-progress-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#homeSection .home-actions{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:350px){.game #homeSection.home-dashboard{padding:8px}#homeSection #homeScanner,#homeSection #homeStory{padding:11px}#homeSection .home-energy-check{grid-template-columns:minmax(0,1fr)}#homeSection #homeEnergyRefresh{width:100%}#homeSection .home-actions button{padding:8px 6px;gap:5px}#homeSection .home-actions button>span:first-child{width:18px;font-size:17px}#homeSection #homeHunterIdentity.seeker-home-identity{grid-template-columns:56px minmax(0,1fr);padding:9px}}
+.scanborn-high-contrast .game #homeSection :is(#homeScanner,#homeStory,#homeExpeditionTracker,.home-actions button,#homeHunterIdentity){background:#081321;border-color:#b8c8db;color:#fff}
+.scanborn-large-text .game #homeSection :is(.home-actions button,#homeEnergyStatus,#homeStoryNote,#homeStoryProgressText,#homeDailySummary,#homeRewardsSummary,#homeObjectiveSummary){font-size:1rem}
+
+
+/* Seeker Profile: the player's record comes before the optional character controls.
+   Existing V4 canvas moves into the established full-screen editor without duplication. */
+.game #profileSection.seeker-profile-dashboard {padding:12px;text-align:left}
+#profileSection > h2{margin:0 0 12px;text-transform:none;font-size:22px}
+#hunterProfileList{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+#hunterProfileList > .inventory-card{margin:0;padding:14px;box-sizing:border-box;min-width:0;width:100%;text-align:left;align-items:stretch;gap:8px;border-radius:15px;background:linear-gradient(150deg,#172e44,#111e32);border:1px solid #3d5870}
+#hunterProfileList > .inventory-card :is(h2,h3,p){margin:0;overflow-wrap:anywhere}
+#hunterProfileList > .inventory-card h3{font-size:17px;line-height:1.35;color:#d7eef8}
+#hunterProfileList > .inventory-card button:not(.seeker-focus-back){min-height:44px;white-space:normal;overflow-wrap:anywhere}
+#hunterProfileList > .inventory-card > button{margin:0;width:100%}
+#hunterProfileList > #seekerProfileHero{display:grid;grid-template-columns:minmax(0,38%) minmax(0,1fr);gap:12px;align-items:center;background:radial-gradient(ellipse at 5% 50%,#28607988,transparent 75%),linear-gradient(145deg,#20384d,#111c32);border-color:#4c92a3}
+#seekerProfileHero .seeker-avatar-stage{width:100%;min-width:0;box-sizing:border-box;padding:5px;border:0;background:radial-gradient(ellipse at 50% 94%,#78c1d152,transparent 65%),radial-gradient(ellipse at 50% 38%,#183a54,transparent 72%);align-self:center}
+#seekerProfileHero .seeker-raster-avatar{width:min(100%,126px)}
+#seekerProfileHero .seeker-profile-identity{display:grid;gap:8px;min-width:0;align-content:center}
+#seekerProfileHero h2{font-size:clamp(18px,5.4vw,25px);line-height:1.15;color:#f0faff;text-transform:none}
+#seekerProfileHero .seeker-profile-rank{color:#b5e8f2;font-size:14px;line-height:1.4;font-weight:700}
+#seekerProfileHero button{width:100%;min-width:0;margin:0;padding:9px 6px;font-size:13px;line-height:1.3}
+#seekerProfileHero .seeker-focus-open{background:linear-gradient(145deg,#227b8b,#15556e);border-color:#66c6d0;color:#f0fcff}
+#seekerRankCard h2{font-size:17px;line-height:1.2;color:#bcecf6}
+#seekerRankCard p{font-size:13px;line-height:1.5;color:#c9dbea}
+#seekerRankCard progress{height:10px;accent-color:#64d1de;margin:3px 0}
+#seekerRankCard .seeker-next-reward,#seekerRankCard .seeker-rank-milestone{padding:9px 10px;background:#0d2135;border:1px solid #3d5870;border-radius:9px}
+#seekerRankCard .seeker-rank-status{font-weight:700;color:#d7f3f7}
+#seekerRankCard #seekerBatchNotice:empty{display:none}
+#hunterProfileList > #seekerFavouriteCard{display:grid;grid-template-columns:minmax(0,1fr);align-items:center}
+#hunterProfileList > #seekerFavouriteCard:has(.creature-artwork){grid-template-columns:minmax(0,38%) minmax(0,1fr)}
+#seekerFavouriteCard .creature-artwork{min-width:0;align-self:center}
+#seekerFavouriteCard .seeker-favourite-details{display:grid;gap:6px;min-width:0}
+#seekerFavouriteCard strong{font-size:18px;color:#f0faff;overflow-wrap:anywhere}
+#seekerFavouriteCard p{font-size:13px;color:#b9d4e5}
+#seekerFavouriteCard button{width:100%;margin:0}
+#seekerLifetimeRecord .seeker-stat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%}
+#seekerLifetimeRecord .seeker-stat-tile{display:flex;flex-direction:column;gap:4px;min-width:0;padding:10px;background:#0f2135;border:1px solid #385770;border-radius:10px}
+#seekerLifetimeRecord .seeker-stat-tile strong{font-size:clamp(20px,5vw,25px);color:#8cdeed;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#seekerLifetimeRecord .seeker-stat-tile span{font-size:12px;line-height:1.4;color:#d4e4ee;overflow-wrap:anywhere}
+#seekerMedalsCard .seeker-earned-badge,#seekerMedalsCard #communityHuntBadges:not([hidden]),#seekerMedalsCard #clubBossBadge:not([hidden]){padding:10px;background:#223244;border:1px solid #82805c;border-radius:10px;color:#f4e7b6}
+#seekerMedalsCard #noHunterBadges{color:#bdd0df;font-size:14px}
+#seekerProfileEdit{scroll-margin-top:12px;scroll-margin-bottom:100px}
+#seekerProfileEdit > label{font-size:14px;font-weight:700;color:#d6e7f1}
+#seekerProfileEdit > input,#seekerProfileEdit > select{box-sizing:border-box;margin:0 0 4px;min-width:0}
+#seekerProfileEdit .seeker-profile-creator > .seeker-creator{grid-template-columns:minmax(0,1fr)}
+#seekerProfileEdit .seeker-creator-header{margin:8px 0}
+#seekerProfileEdit .seeker-editor-preview{min-width:0;width:auto;margin:0;font-size:13px}
+#seekerProfileEdit #seekerProfileStatus[data-state="success"]{color:#9ce7bd}
+#seekerProfileEdit #seekerProfileStatus[data-state="error"]{color:#ffb5ac}
+#hunterProfileList [hidden]{display:none!important}
+@media(max-width:350px){
+  .game #profileSection.seeker-profile-dashboard{padding:8px}
+  #hunterProfileList > .inventory-card{padding:10px}
+  #hunterProfileList > #seekerProfileHero{gap:8px}
+  #seekerProfileHero button{padding:8px 5px}
+}
+@media(min-width:650px){
+  #seekerLifetimeRecord .seeker-stat-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #hunterProfileList > #seekerProfileHero{grid-template-columns:minmax(0,32%) minmax(0,1fr)}
+}
+.scanborn-high-contrast #hunterProfileList > .inventory-card,.scanborn-high-contrast #hunterProfileList .seeker-stat-tile{background:#081421;border-color:#b8c8db;color:#fff}
+.scanborn-large-text #hunterProfileList :is(.seeker-stat-tile span,.seeker-profile-rank,#seekerRankCard p,#seekerProfileHero button,#seekerProfileEdit label){font-size:1rem}
+
+
+/* Missions & Achievements: a compact, reward-first dashboard with real category groups. */
+.game #missionsSection.missions-dashboard{padding:12px;text-align:left}
+#missionsSection .missions-page-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+#missionsSection .missions-page-heading h2{margin:0;font-size:clamp(19px,5.3vw,24px);line-height:1.2;text-transform:none;flex:1;min-width:0}
+#missionsSection .missions-balance{margin:0;padding:7px 9px;background:#213348;border:1px solid #6b694d;border-radius:10px;font-size:13px;white-space:nowrap;color:#f8e4a1}
+#missionsSection .inventory-card{box-sizing:border-box;min-width:0;max-width:100%;text-align:left;gap:7px}
+#missionsSection > :is(#missionsClaimPanel,#monsterQuestBoard,#missionsClosest){margin:0 0 10px;width:100%;padding:12px;border-radius:14px;background:linear-gradient(145deg,#1b3045,#111d30);border-color:#45647b;align-items:stretch}
+#missionsSection #missionsClaimPanel{border-color:#5296a5;background:radial-gradient(ellipse at 100% 0,#27677a66,transparent 75%),linear-gradient(145deg,#143347,#101d30)}
+#missionsSection #missionsClaimHeading,#missionsSection #missionsClosest h3{margin:0;font-size:17px;color:#c6f2fa}
+#missionsSection #missionsClaimOverview{margin:0;font-size:18px;line-height:1.3;font-weight:700;color:#f0fcff;overflow-wrap:anywhere}
+#missionsSection #missionsStatus{margin:0;font-size:13px;line-height:1.45;color:#c7dce7;overflow-wrap:anywhere}
+#missionsSection #missionClaimActions:has(button:not([hidden])){margin-top:5px}
+#missionsSection button{min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+#missionsSection #missionClaimActions button{width:100%;margin:0;min-height:46px}
+#missionsSection #missionsClaimAll{background:linear-gradient(145deg,#1c788a,#14526e);border-color:#65cfdb;color:#f2fcff}
+#missionsSection #monsterQuestBoard{display:block}
+#missionsSection #monsterQuestBoard summary{display:flex;align-items:center;flex-wrap:wrap;gap:6px;list-style:none;color:#e6f3fc;padding:5px 0}
+#missionsSection #monsterQuestBoard summary::-webkit-details-marker{display:none}
+#missionsSection #monsterQuestBoard summary::after{content:"+";margin-left:auto;font-size:19px;color:#9edeea}
+#missionsSection #monsterQuestBoard[open] summary::after{content:"−"}
+#missionsSection #monsterQuestBoardSummary{font-size:12px;color:#bae1eb}
+#missionsSection #missionsOverview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 10px}
+#missionsSection #missionsOverview article{margin:0;padding:10px;align-items:stretch;gap:6px;background:#14273b;border-color:#3c586f;border-radius:12px}
+#missionsSection #missionsOverview h2{margin:0;font-size:15px;line-height:1.3;color:#d9eff7;overflow-wrap:anywhere;text-transform:none}
+#missionsSection #missionsOverview p{margin:0;font-size:12px;line-height:1.45;color:#c5d8e4;overflow-wrap:anywhere}
+#missionsSection #missionsOverview progress{width:100%;height:8px;accent-color:#69cfdc}
+#missionsSection #missionsOverview button{margin:2px 0 0;width:100%;padding:7px;font-size:12px}
+#missionsSection #missionsClosest .missions-closest-row{grid-template-columns:minmax(0,1fr) auto;padding:8px;gap:8px;background:#102438;border-color:#385771}
+#missionsSection #missionsClosest .missions-closest-row button{min-width:0;max-width:114px;width:auto;margin:0;padding:8px;font-size:12px}
+#missionsSection #missionsClosest .missions-closest-row small{line-height:1.35;color:#bed6e4}
+#missionsSection .missions-browse{min-width:0}
+#missionsSection .missions-browse>h3{margin:14px 0 8px;font-size:18px;color:#e6f6fd}
+#missionsSection .missions-category-label{margin:0 0 8px;font-size:13px;font-weight:700}
+#missionsSection #missionsCategoryFilter{margin:0;box-sizing:border-box;width:100%;font-size:16px;min-width:0;min-height:44px}
+#missionsSection #missionsFilters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0 0 8px}
+#missionsSection #missionsFilters button{position:relative;margin:0;padding:8px 7px;line-height:1.3;width:100%;min-width:0;min-height:44px;font-size:13px;background:#1a3045;border:1px solid #465e75;color:#d4e4ef}
+#missionsSection #missionsFilters button[aria-pressed="true"]{background:#17596b;border-color:#84e1e7;color:#f1fdff}
+#missionsSection #missionsFilterCount{margin:2px 0 8px;font-size:12px;line-height:1.45;color:#c7dae8}
+#missionsSection #missionsFilterEmpty{padding:12px;background:#13263b;border:1px solid #38536a;border-radius:12px}
+#missionsSection #missionsFilterEmpty p{margin:0 0 8px}
+#missionsSection #missionsFilterEmpty button{width:100%;margin:0}
+#missionsSection #missionsList{grid-template-columns:minmax(0,1fr);gap:8px}
+#missionsSection .missions-group-heading{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 8px;margin:8px 0 0;padding:10px 2px 6px;border-bottom:1px solid #416780}
+#missionsSection .missions-group-heading h3{margin:0;font-size:17px;line-height:1.3;color:#8de4ef}
+#missionsSection .missions-group-count{font-size:12px;font-weight:700;color:#c8e4f1;overflow-wrap:anywhere}
+#missionsSection .missions-group-heading p{flex:0 0 100%;margin:0;font-size:12px;line-height:1.4;color:#b3cadb}
+#missionsSection .missions-objective-card{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto auto;align-items:center;gap:7px;padding:11px;background:#14263b;border-color:#3c5971}
+#missionsSection .missions-objective-card strong{grid-column:1/-1;font-size:15px;line-height:1.35;color:#e5f6fc;overflow-wrap:anywhere}
+#missionsSection .missions-objective-card progress{grid-column:1/-1;height:8px;margin:0;accent-color:#6bc8d9;max-width:100%}
+#missionsSection .missions-objective-card p{margin:0;font-size:13px;line-height:1.35;color:#d1e3ed;overflow-wrap:anywhere}
+#missionsSection .missions-objective-card button{min-width:0;width:auto;margin:0;padding:7px 10px;font-size:12px}
+#missionsSection .missions-objective-card[data-mission-status="ready"]{border-color:#4da8ae;background:#152f40}
+#missionsSection .missions-objective-card[data-mission-status="ready"] button:not(:disabled){background:#176d78;border-color:#74d3da;color:#f0fcff}
+#missionsSection .missions-objective-card[data-mission-status="claimed"]{border-color:#486459}
+#missionsSection .missions-objective-card[data-mission-status="claimed"] progress{accent-color:#85bd9c}
+#missionsSection .missions-objective-card button:disabled{background:#23384a;color:#bdcbd7;border-color:#43586b;opacity:1}
+#missionsSection [hidden]{display:none!important}
+@media(max-width:350px){
+  .game #missionsSection.missions-dashboard{padding:8px}
+  #missionsSection #missionsOverview{grid-template-columns:minmax(0,1fr)}
+  #missionsSection #missionsClosest .missions-closest-row{gap:6px}
+  #missionsSection #missionsClosest .missions-closest-row button{max-width:92px;padding:7px 5px}
+}
+@media(min-width:640px){
+  #missionsSection #missionsList{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #missionsSection #missionsFilters{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+.scanborn-high-contrast #missionsSection :is(.inventory-card,.missions-closest-row,.missions-balance,#missionsFilters button){background:#081421;border-color:#b7c8dd;color:#fff}
+.scanborn-large-text #missionsSection :is(.missions-group-count,.missions-group-heading p,.missions-objective-card p,#missionsStatus,#missionsFilterCount,.missions-balance){font-size:1rem}
+
+/* Adventure dashboard: presentation only; all progression is derived from existing saves. */
+#adventureSection.adventure-dashboard { --adventure-accent:#79e2e6; }
+#adventureSection.adventure-dashboard #adventureHeading { margin:0 0 12px; color:#e3f6ff; text-transform:none; }
+#adventureSection #adventureMenu { gap:10px; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); }
+#adventureSection #adventureMenu .adventure-menu-card { position:relative; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:7px; padding:14px; border-radius:14px; min-height:104px; background:linear-gradient(135deg,#192f45,#132336); border:1px solid #35566d; box-shadow:none; }
+#adventureSection #adventureMenu .adventure-menu-card strong { font-size:1.05rem; }
+#adventureSection #adventureMenu .adventure-menu-card span { grid-column:1/-1; color:#bed6e1; font-size:.84rem; overflow-wrap:anywhere; }
+#adventureSection #adventureMenu .adventure-menu-card::after { content:"›"; grid-column:2; grid-row:1; color:var(--adventure-accent); font-size:1.5rem; line-height:1; }
+#adventureSection #adventureMenu #adventureStoryButton { border-color:#3b9da6; background:linear-gradient(135deg,#163d4c,#172a3f); }
+#adventureSection #adventureMenu #adventureStoryButton strong { color:var(--adventure-accent); }
+#adventureSection #adventureMenu progress { grid-column:1/-1; width:100%; height:8px; margin:1px 0 0; }
+#adventureSection progress { accent-color:#55d4d6; border-radius:8px; max-width:100%; }
+#adventureSection progress[hidden],#adventureSection [hidden] { display:none!important; }
+#adventureSection button,#adventureSection select { min-height:44px; max-width:100%; overflow-wrap:anywhere; white-space:normal; }
+#adventureSection button:focus-visible,#adventureSection summary:focus-visible { outline:2px solid #9bf5f4; outline-offset:3px; }
+#adventureSection :is(#adventureStoryBody,#expeditionPanel,#habitatPanel) { min-width:0; }
+#adventureSection :is(#adventureStoryHeading,#adventureRegionsHeading,#adventureExpeditionsHeading,#adventureHabitatsHeading) { font-size:1.23rem; color:#dffaff; margin:15px 0 10px; }
+#adventureSection #adventureStoryBody > p { color:#bce7ee; margin:6px 0; }
+#adventureSection #adventureStoryBody > progress { display:block; margin:0 0 12px; height:10px; }
+#adventureSection .adventure-current-chapter { border:1px solid #3a9da5; padding:14px; border-radius:14px; background:#162d40; }
+#adventureSection .adventure-current-chapter h3 { color:var(--adventure-accent); margin:0 0 8px; }
+#adventureSection .adventure-objective { padding:10px; border-radius:9px; background:#0f2031; border-left:3px solid #62dadc; color:#e1f8fa; font-weight:650; }
+#adventureSection #adventureStoryBody details > summary { min-height:44px; display:flex; align-items:center; gap:8px; color:#bfeaf0; cursor:pointer; overflow-wrap:anywhere; }
+#adventureSection #adventureStoryBody details > summary::before { content:"›"; color:var(--adventure-accent); }
+#adventureSection #adventureStoryBody details[open] > summary::before { content:"⌄"; }
+#adventureSection .adventure-chapter-journal > section { margin:8px 0; padding:10px; border:1px solid #354c60; border-radius:10px; }
+#adventureSection .adventure-chapter-journal > section h4 { margin:0; font-size:.95rem; }
+#adventureSection .adventure-chapter-journal .chapter-current { border-color:#58c7c8; background:#153849; }
+#adventureSection .adventure-chapter-journal .chapter-locked { color:#b7c8d6; }
+#adventureSection .adventure-chapter-journal .chapter-complete h4 { color:#8fe2af; }
+#adventureSection .region-landscape > strong { display:block; margin:6px 0; color:#c3d0dd; font-size:.8rem; letter-spacing:.04em; }
+#adventureSection .region-current > strong { color:var(--adventure-accent); }
+#adventureSection .region-cleared > strong { color:#8fe2af; }
+#adventureSection #expeditionPanel > h4 { margin:14px 0 8px; color:#cfeaf2; }
+#adventureSection .adventure-active-group { min-width:0; }
+#adventureSection .adventure-active-route { margin:0; padding:14px; border:1px solid #58bbbf; border-radius:14px; background:#163647; }
+#adventureSection .adventure-active-route > strong { color:#adf5f2; font-size:1.1rem; }
+#adventureSection .adventure-active-route > progress { display:block; margin:10px 0; }
+#adventureSection .adventure-active-route > button { width:100%; }
+#adventureSection .adventure-route-grid article > strong { color:#e0f6ff; font-size:1rem; }
+#adventureSection #habitatPanel .adventure-card { padding:13px; border-radius:13px; }
+#adventureSection #habitatPanel .adventure-card > h3 { font-size:1.02rem; margin:0 0 8px; }
+#adventureSection #habitatPanel .adventure-card > progress { height:9px; }
+#adventureSection #habitatPanel [data-habitat-state="ready"] { border-color:#5abfc0; }
+#adventureSection #habitatPanel [data-habitat-state="max"] { border-color:#5aa87c; }
+@media (max-width:440px) {
+  #adventureSection.adventure-dashboard { padding:10px; }
+  #adventureSection #adventureMenu { grid-template-columns:1fr; }
+  #adventureSection #adventureMenu .adventure-menu-card { min-height:96px; }
+  #adventureSection .adventure-card-grid { grid-template-columns:1fr; }
+}
+
+/* Secondary pages: compact, readable iPhone layouts. Progress, inventory and account logic is unchanged. */
+.game .secondary-page{--secondary-edge:#35576d;--secondary-card:#162b40;--secondary-aqua:#83e2e6;text-align:left;min-width:0}
+.game .secondary-page h2{color:#e0f5ff;font-size:1.4rem;text-transform:none;margin:0 0 12px;overflow-wrap:anywhere}
+.game .secondary-page h3{color:#d5eff5;font-size:1.08rem;line-height:1.3;margin:0 0 9px;text-transform:none;overflow-wrap:anywhere}
+.game .secondary-page p{line-height:1.45;overflow-wrap:anywhere}
+.game .secondary-page :is(button,select,input:not([type=checkbox]),textarea){max-width:100%;min-width:0;box-sizing:border-box}
+.game .secondary-page :is(button,select,input:not([type=checkbox]),textarea){min-height:44px}
+.game .secondary-page button{white-space:normal;overflow-wrap:anywhere;line-height:1.3}
+.game .secondary-page :is(select,input:not([type=checkbox]),textarea){font-size:16px;width:100%}
+.game .secondary-page :is(button,a,input,select,textarea,summary):focus-visible{outline:2px solid #9cf7f4;outline-offset:3px}
+.game .secondary-page [hidden],#sanctuaryOverview[hidden]{display:none!important}
+.game .secondary-page progress{display:block;width:100%;max-width:100%;height:10px;margin:8px 0;accent-color:#54d5d9}
+.game .secondary-page .inventory-card,.game .secondary-page .secondary-feature-card{padding:13px;border:1px solid var(--secondary-edge);border-radius:14px;background:var(--secondary-card);min-width:0;margin:0 0 12px;box-sizing:border-box}
+.game .secondary-page .inventory-card > :last-child,.game .secondary-page .secondary-feature-card > :last-child{margin-bottom:0}
+.game .secondary-page .secondary-control-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
+.game .secondary-page .secondary-control-grid > *{margin:0;min-width:0}
+.game .secondary-page .secondary-control-grid a,.game .secondary-menu-links a{display:flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:44px;padding:9px;border:1px solid #45657a;border-radius:10px;color:#c6eff2;background:#13263a;text-decoration:none;text-align:center;font-weight:650;overflow-wrap:anywhere}
+.game .secondary-page .secondary-page-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.game .secondary-page-heading .hunter-balance{padding:7px 10px;border-radius:9px;border:1px solid #a4874f;color:#ffe1a1;background:#302a27;white-space:nowrap}
+#moreSection .hunter-menu{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin:0;text-align:left}
+#moreSection .secondary-menu-group{margin:0;padding:0;min-width:0;background:none;border:0}
+#moreSection .secondary-menu-group h3{color:#83e2e6;padding:0 2px;margin:0 0 7px}
+#moreSection .main-navigation.secondary-menu-grid,#moreSection .secondary-menu-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0;min-width:0}
+.game #moreSection .secondary-menu-grid button{position:relative;display:grid;align-content:center;text-align:left;min-height:82px;min-width:0;padding:10px 22px 10px 10px;gap:4px;margin:0;border:1px solid #3b5f74;border-radius:12px;background:linear-gradient(145deg,#1b344b,#142638);text-transform:none;letter-spacing:normal;box-shadow:none}
+#moreSection .secondary-menu-grid button::after{content:"›";position:absolute;right:8px;top:50%;transform:translateY(-50%);color:#83e2e6;font-size:1.4rem;line-height:1}
+#moreSection .secondary-menu-grid button strong{font-size:.98rem;line-height:1.22;color:#e3f7fc}
+#moreSection .secondary-menu-grid button small{font-size:.77rem;font-weight:500;line-height:1.32;color:#bad1df}
+#moreSection .secondary-menu-grid button.has-reward-notification{padding-right:28px}
+#moreSection .secondary-menu-group:last-child{margin-top:16px}
+#trainingSection #trainingCentreContent{min-width:0}
+#trainingSection .training-roster{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:8px}
+#trainingSection .training-roster button{text-align:left;background:#1a3046;border:1px solid #426780;border-radius:12px;padding:13px;min-height:58px;text-transform:none;letter-spacing:normal}
+#trainingSection .training-selected-hero{text-align:center;display:grid;justify-items:center;gap:5px;border-radius:14px;background:linear-gradient(140deg,#224152,#182b40);padding:12px;border:1px solid #42677f}
+#trainingSection .training-selected-hero > button{width:100%;max-width:340px}
+#trainingSection .training-selected-hero > :is(img,canvas){max-width:100%;object-fit:contain}
+#trainingSection .training-stat-panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:8px;margin:12px 0}
+#trainingSection .training-stat-panel > :not(.stat-training-card){grid-column:1/-1;margin:0}
+#trainingSection .stat-training-card{margin:0;background:#152c40;padding:12px;border-radius:12px;min-width:0}
+#trainingSection .stat-training-card button{width:100%;margin:4px 0}
+#trainingSection .stat-training-preview{color:#c8f2ed;font-weight:650}
+#researchSection .research-overview{border-color:#479ca4;background:linear-gradient(135deg,#173c49,#172b40)}
+#researchSection #researchStatus{color:#e0f9fb;font-weight:750;font-size:1rem}
+#researchSection #researchRewards .inventory-card p{padding:8px;margin:5px 0;border-radius:7px;background:#102234}
+#researchSection #researchList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px}
+#researchSection #researchList article{margin:0;padding:13px;border-radius:13px;min-width:0}
+#researchSection .research-branch-summary{color:#96e8e3;font-size:.88rem}
+#researchSection #researchList article p{margin:12px 0 4px}
+#hunterClubsSection #hunterClubPanel{padding:0;background:transparent;border:0}
+#hunterClubsSection #hunterClubSetup form{border:1px solid #3a5a72;border-radius:12px;padding:12px;margin:10px 0}
+#hunterClubsSection .club-goal-card,#communityHuntSection .hunt-goal-card{border-color:#4aacae;background:linear-gradient(135deg,#173b49,#152c40)}
+#hunterClubsSection #hunterClubRemaining,#communityHuntSection #communityHuntRemaining{color:#bff8f4;font-size:1.05rem;font-weight:750}
+#hunterClubsSection #hunterClubPersonal,#communityHuntSection #communityHuntPersonal{background:#0e2235;border-radius:8px;padding:10px;color:#cfeaf3}
+#hunterClubsSection :is(#hunterClubRoster,#clubActivityList){list-style:none;margin:8px 0;padding:0}
+#hunterClubsSection :is(#hunterClubRoster,#clubActivityList) li{margin:5px 0;padding:9px 10px;border:1px solid #314d63;border-radius:9px;background:#112537;overflow-wrap:anywhere}
+#hunterClubsSection #hunterClubLeave{border-color:#94636c;color:#f8c8ce}
+#hunterClubsSection .club-boss-lineup{max-width:100%}
+#communityHuntSection .hunt-share-card{margin-top:12px}
+#communityHuntSection #communityHuntShareText{resize:vertical}
+#breedingSection .breeding-workspace{border-color:#42677f}
+#breedingSection .breeding-parents{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:10px;margin:10px 0}
+#breedingSection .breeding-parents label{display:grid;gap:7px;text-align:left;color:#bce7ed}
+#breedingSection .breeding-gene-preview{background:#10293a;border-color:#45888b;margin-top:12px}
+#breedingSection .breeding-incubation{border-color:#58b7b9;background:linear-gradient(145deg,#183c4a,#162a3c)}
+#breedingSection .breeding-availability{color:#b6e8eb;font-weight:650}
+#marketplaceSection #marketplaceList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px}
+#marketplaceSection #marketplaceList article{display:grid;align-content:start;gap:8px;margin:0;text-align:left}
+#marketplaceSection #marketplaceList article > strong{color:#dff9ff;overflow-wrap:anywhere}
+#marketplaceSection #marketplaceList article p{margin:0}
+#marketplaceSection .market-owned{color:#ade4ee;font-weight:650}
+#marketplaceSection .market-requirement{color:#b9d3df;text-align:center}
+#marketplaceSection #marketCategoryCount{color:#b6cddd;font-size:.86rem}
+#sanctuaryOverview{margin:9px 0 12px;padding:12px;border-radius:12px;border:1px solid #477c85;background:linear-gradient(145deg,#183846,#15293c);text-align:left}
+#sanctuaryOverview h3{margin:0 0 5px;color:#a8eeed;font-size:1rem}
+#sanctuaryOverview p{font-size:.87rem;margin:6px 0;line-height:1.4;color:#c1dbe5}
+#sanctuaryOverview #sanctuaryCounts{font-weight:750;font-size:1rem;color:#d8f8f6}
+#settingsSection .settings-quick-navigation{margin:0 0 14px}
+#settingsSection .settings-quick-navigation > button{font-size:.86rem;background:#1a324a;text-transform:none}
+#settingsSection h3[tabindex]{scroll-margin-top:90px}
+#settingsSection .inventory-card label{font-weight:600}
+#settingsSection .recovery-status-grid > div{min-width:0;overflow-wrap:anywhere}
+#helpSection .help-quick-topics button{font-size:.84rem;text-transform:none;background:#1b344b}
+#helpSection #gameHelpTopics details{padding:12px;border-radius:12px}
+#helpSection #gameHelpTopics summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;font-weight:750;color:#c9eef1;overflow-wrap:anywhere}
+#helpSection #gameHelpTopics summary::before{content:"›";color:#80dcd9;font-size:1.25rem}
+#helpSection #gameHelpTopics details[open] summary::before{content:"⌄"}
+#helpSection #gameHelpTopics details p{font-size:.93rem}
+.scanborn-high-contrast .game .secondary-page :is(.inventory-card,.secondary-feature-card,.secondary-menu-grid button,.training-stat-panel .stat-training-card),.scanborn-high-contrast #sanctuaryOverview{background:#081421;border-color:#b7c8dd;color:#fff}
+.scanborn-large-text .game #moreSection .secondary-menu-grid button small,.scanborn-large-text #sanctuaryOverview p{font-size:1rem}
+@media(max-width:440px){
+ .game .secondary-page{padding:10px}
+ #trainingSection .training-stat-panel,#researchSection #researchList,#marketplaceSection #marketplaceList{grid-template-columns:1fr}
+}
+@media(max-width:350px){
+ #moreSection .main-navigation.secondary-menu-grid{grid-template-columns:1fr}
+ .game #moreSection .secondary-menu-grid button{min-height:62px}
+ .game .secondary-page .secondary-control-grid{grid-template-columns:1fr}
+}
+
+.game #collectionList .monster-card-actions .collection-return-button{grid-column:1/-1;min-height:44px;color:#cbf7f0;border-color:#519e9f;background:#173c45;text-transform:none;overflow-wrap:anywhere;white-space:normal}
+
+/* Compact mobile release chooser: text rows retain original monster artwork
+   on collection cards; no new artwork or animations are loaded by the chooser. */
+.collection-release-open{min-height:44px;margin:6px 0;width:100%;border:1px solid #718aa3;background:#172a3e;color:#eaf4ff;}
+.bulk-release-dialog{box-sizing:border-box;width:min(94vw,540px);max-width:540px;max-height:calc(100dvh - 24px);padding:14px;border:1px solid #3c6985;border-radius:18px;background:#101d2e;color:#eaf5ff;overflow:auto;overscroll-behavior:contain;}
+.bulk-release-dialog[open]{display:flex;flex-direction:column;gap:8px;}
+.bulk-release-dialog::backdrop{background:#040a14c9;}
+.bulk-release-header,.bulk-release-count{display:flex;justify-content:space-between;align-items:center;gap:8px;}
+.bulk-release-header h2{font-size:1.25rem;margin:0;line-height:1.2;}
+.bulk-release-dialog p{font-size:13px;margin:0;line-height:1.4;}
+.bulk-release-dialog button,.bulk-release-dialog input,.bulk-release-dialog select{min-height:44px;box-sizing:border-box;margin:0;font-size:16px;}
+.bulk-release-header button,.bulk-release-count button{width:auto;flex:0 0 auto;}
+.bulk-release-dialog input,.bulk-release-dialog select{width:100%;max-width:100%;border-radius:9px;padding:8px;background:#0c1826;border:1px solid #55728c;color:#eaf5ff;}
+.bulk-release-filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end;}
+.bulk-release-filters label{font-size:12px;text-align:left;min-width:0;}
+.bulk-release-filters button{grid-column:1/-1;}
+.bulk-release-filters button[aria-pressed="true"]{outline:2px solid #72dfe7;outline-offset:-3px;}
+#bulkReleaseList{display:grid;gap:6px;min-height:76px;overflow:auto;overscroll-behavior:contain;flex:1 1 250px;}
+.bulk-release-row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:9px;border:1px solid #405b73;background:#172b40;color:#eaf5ff;border-radius:10px;}
+.bulk-release-row>div{min-width:0;display:grid;gap:2px;}
+.bulk-release-row strong,.bulk-release-row small{display:block;overflow-wrap:anywhere;}
+.bulk-release-row strong{font-size:14px;}
+.bulk-release-row small{font-size:11px;line-height:1.35;color:#c5d7e6;}
+.bulk-release-check{font-size:20px;flex:0 0 28px;text-align:center;}
+.bulk-release-row[aria-pressed="true"]{border-color:#72dfe7;background:#163d48;}
+.bulk-release-row:disabled{opacity:.75;}
+.bulk-release-row:disabled .bulk-release-check{font-size:15px;}
+.bulk-release-footer{display:grid;gap:8px;background:#101d2e;padding-top:8px;border-top:1px solid #3c6985;}
+.bulk-release-footer details{max-height:100px;overflow:auto;font-size:12px;}
+.bulk-release-footer ul{padding-left:20px;margin:4px 0;}
+.scanborn-release-danger{min-height:44px;border:1px solid #d88995!important;background:#7d263b!important;color:#fff!important;}
+.scanborn-release-danger:disabled{opacity:.50;}
+@media(max-width:350px){.bulk-release-dialog{padding:10px;gap:6px;}.bulk-release-intro{font-size:12px!important;}.bulk-release-row{padding:7px;}}

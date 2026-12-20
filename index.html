@@ -10,7 +10,7 @@
   <meta property="og:description" content="Scan everyday barcodes, discover creatures and battle in your browser.">
   <meta property="og:image" content="https://caint1994.github.io/monster-hunter-game/assets/beta/cover.jpg">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="style.css?v=20261218-battle-no-aura1">
+  <link rel="stylesheet" href="style.css?v=20261220-release2">
   <link rel="stylesheet" href="battle-focus.css?v=20261218-forcedswitch1">
   <link rel="stylesheet" href="battle-hub.css?v=20261218-hub1">
   <link rel="stylesheet" href="battle-squad.css?v=20261219-squad1">
@@ -157,7 +157,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     </nav>
 
 <section id="testBanner" hidden style="border:2px solid #f59e0b;padding:12px;margin:12px 0;border-radius:12px"><strong>DEVELOPER TEST MODE — temporary progress only</strong><p>Reload resets all test progress. Real saves are not used.</p><label for="testReward">Simulate discovery</label><select id="testReward"></select><button id="testDiscover">GENERATE TEST SCAN</button><a href="./">EXIT TEST MODE</a></section>
-<section id="homeSection" class="scanner-panel" style="display:none">
+<section id="homeSection" class="scanner-panel home-dashboard" style="display:none" aria-label="Home dashboard">
   <section id="firstHuntBattle" class="home-hero" aria-labelledby="firstBattleHeading" hidden>
     <h2 id="firstBattleHeading">First battle</h2>
     <p>Your first arena battle introduces the combat system. Win to earn EXP for your Scanborn.</p>
@@ -177,45 +177,37 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <button id="newSeekerDismiss" type="button" class="secondary">Hide beginner tips</button>
     <button type="button" class="secondary" onclick="showSection('helpSection')">In-game help</button>
   </section>
-  <div id="homeScanner" class="home-hero">
-    <h2>Scan a barcode</h2>
-    <p>Everyday barcodes hide Scanborn, supplies and wild encounters.</p>
-    <button class="home-scan" type="button" onclick="showSection('scannerSection')">Open Rift Scanner</button>
-    <div class="home-energy-check">
-      <p id="homeEnergyStatus" aria-live="off">Scanner energy is available in the Rift Scanner.</p>
-      <button id="homeEnergyRefresh" class="secondary" type="button" hidden>Check energy</button>
+  <div class="home-primary-grid">
+    <div id="homeScanner" class="home-hero">
+      <div class="home-scan-heading">
+        <span class="home-scanner-emblem" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M7 7v10m3-10v10m4-10v10m3-10v10"/></svg></span>
+        <div><h2>Rift Scanner</h2><p>Discover Scanborn, supplies and encounters.</p></div>
+      </div>
+      <button class="home-scan" type="button" onclick="showSection('scannerSection')">Open Rift Scanner</button>
+      <div class="home-energy-check">
+        <p id="homeEnergyStatus" aria-live="off">Scanner energy is available in the Rift Scanner.</p>
+        <button id="homeEnergyRefresh" class="secondary" type="button" hidden>Check energy</button>
+      </div>
     </div>
   </div>
   <section class="home-next-steps" aria-labelledby="homeNextHeading">
-    <h3 id="homeNextHeading">What would you like to do?</h3>
-    <p class="home-next-help">Choose an activity below. Your other features are under More.</p>
     <nav class="home-actions" aria-label="Quick game actions">
-      <button type="button" onclick="showSection('collectionSection')">View my Scanborn</button>
-      <button type="button" onclick="showSection('battleSection');document.getElementById('arenaModeButton').click()">Continue Standard Arena</button>
-      <button type="button" onclick="showSection('adventureSection')">Explore Adventure</button>
-      <button type="button" onclick="showSection('missionsSection')">Check missions</button>
+      <h3 id="homeNextHeading">Quick access</h3>
+      <button type="button" onclick="showSection('collectionSection')"><span aria-hidden="true">◈</span><span>View my Scanborn</span></button>
+      <button type="button" onclick="showSection('battleSection');document.getElementById('arenaModeButton').click()"><span aria-hidden="true">⚔</span><span>Continue Standard Arena</span></button>
+      <button type="button" onclick="showSection('adventureSection')"><span aria-hidden="true">🧭</span><span>Explore Adventure</span></button>
+      <button type="button" onclick="showSection('missionsSection')"><span aria-hidden="true">✓</span><span>Check missions</span></button>
+      <button type="button" onclick="showSection('bestiarySection')"><span aria-hidden="true">▤</span><span>BornDex</span></button>
+      <button type="button" onclick="showSection('trainingSection')"><span aria-hidden="true">↗</span><span>Training Centre</span></button>
     </nav>
   </section>
-  <details id="homeDailyDashboard" class="inventory-card home-daily-dashboard">
-    <summary>📋 Today's objectives <span id="homeDailySummary">View progress</span></summary>
-    <p id="homeDailyStatus" role="status">Your daily mission progress appears here.</p>
-    <p id="homeDailyResetInfo" class="daily-reset-info"></p>
-    <p id="homeDailyStreak" class="daily-reset-info"></p>
-    <div id="homeDailyObjectives"></div>
-    <p id="homeDailyNextTip"></p>
-    <button id="homeDailyAction" type="button" hidden>Continue objective</button>
-    <button id="homeDailyMissionsButton" class="secondary" type="button">View all missions</button>
-  </details>
-  <details id="homeLongTermObjectives" class="inventory-card">
-    <summary>🎯 Long-term objectives <span id="homeObjectiveSummary">View goals</span></summary>
-    <div id="homeObjectiveList" class="home-objective-list"></div>
-  </details>
   <section id="homeExpeditionTracker" class="inventory-card expedition-tracker" aria-labelledby="homeExpeditionTitle" hidden>
     <h3 id="homeExpeditionTitle">Active expedition</h3>
     <progress id="homeExpeditionProgress" aria-label="Active expedition discoveries"></progress>
     <p id="homeExpeditionProgressText" role="status"></p>
     <button id="homeExpeditionOpen" type="button">View expedition</button>
   </section>
+  <div class="home-progress-grid">
   <details id="homeRewardCentre" class="inventory-card" aria-labelledby="homeRewardsHeading">
     <summary id="homeRewardsHeading">🎁 Reward Centre <span id="homeRewardsSummary">View rewards</span></summary>
     <p id="homeRewardsStatus" role="status">Check your earned rewards and gifts.</p>
@@ -229,24 +221,69 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
       <div class="home-reward-row"><strong>🎁 Gift Inbox</strong><span id="homeGiftRewards">Check for gifts from your inbox</span><a href="gifts.html" class="home-reward-link">Open gift inbox</a></div>
     </div>
   </details>
+  <details id="homeDailyDashboard" class="inventory-card home-daily-dashboard">
+    <summary>📋 Today's objectives <span id="homeDailySummary">View progress</span></summary>
+    <p id="homeDailyStatus" role="status">Your daily mission progress appears here.</p>
+    <p id="homeDailyResetInfo" class="daily-reset-info"></p>
+    <p id="homeDailyStreak" class="daily-reset-info"></p>
+    <div id="homeDailyObjectives"></div>
+    <p id="homeDailyNextTip"></p>
+    <button id="homeDailyAction" type="button" hidden>Continue objective</button>
+    <button id="homeDailyMissionsButton" class="secondary" type="button">View all missions</button>
+  </details>
+  </div>
+  <details id="homeLongTermObjectives" class="inventory-card">
+    <summary>🎯 Long-term objectives <span id="homeObjectiveSummary">View goals</span></summary>
+    <div id="homeObjectiveList" class="home-objective-list"></div>
+  </details>
 </section>
 
-<section id="moreSection" class="scanner-panel" style="display:none">
-  <h2>Game menu</h2>
-  <p>Quickly open the tools you use most. Expand All features for everything else.</p>
-  <nav class="main-navigation secondary-navigation" aria-label="Popular game tools" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0 18px">
-    <button type="button" class="seeker-menu-shortcut" data-section="profileSection" onclick="showSection('profileSection')">Seeker Profile</button>
-    <button type="button" onclick="showSection('inventorySection')">🎒 Inventory</button>
-    <button type="button" onclick="showSection('trainingSection')">💪 Training</button>
-    <button type="button" onclick="showSection('adventureSection')">🗺️ Adventure</button>
-    <button type="button" onclick="showSection('settingsSection')">⚙️ Settings</button>
-    <button type="button" onclick="showSection('helpSection')">❔ Help &amp; tips</button>
-    <button type="button" data-section="hunterClubsSection" onclick="showSection('hunterClubsSection')">Seeker Clubs</button>
-    <button type="button" data-section="communityHuntSection" onclick="showSection('communityHuntSection')">Community Hunt</button>
+<section id="moreSection" class="scanner-panel secondary-page more-dashboard" style="display:none" aria-labelledby="moreHeading">
+  <h2 id="moreHeading">Game menu</h2>
+  <nav class="hunter-menu" aria-label="Game features">
+    <section class="secondary-menu-group" aria-labelledby="menuAdventure">
+      <h3 id="menuAdventure">Progression</h3>
+      <div class="main-navigation secondary-navigation secondary-menu-grid">
+        <button type="button" data-section="adventureSection" onclick="showSection('adventureSection')" aria-label="Adventure"><strong>Adventure</strong><small>Story, regions and expeditions</small></button>
+        <button type="button" data-section="missionsSection" onclick="showSection('missionsSection')" aria-label="Missions"><strong>Missions</strong><small>Objectives and earned rewards</small></button>
+        <button type="button" data-section="researchSection" onclick="showSection('researchSection')" aria-label="Genesis Lab"><strong>Genesis Lab</strong><small>Research and technology</small></button>
+      </div>
+    </section>
+    <section class="secondary-menu-group" aria-labelledby="menuMonsterTools">
+      <h3 id="menuMonsterTools">Scanborn & supplies</h3>
+      <div class="main-navigation secondary-navigation secondary-menu-grid">
+        <button type="button" data-section="bestiarySection" onclick="showSection('bestiarySection')" aria-label="BornDex"><strong>BornDex</strong><small>Species and discoveries</small></button>
+        <button type="button" data-section="inventorySection" onclick="showSection('inventorySection')" aria-label="Inventory"><strong>Inventory</strong><small>Supplies and equipment</small></button>
+        <button type="button" data-section="trainingSection" onclick="showSection('trainingSection')" aria-label="Training Centre"><strong>Training Centre</strong><small>EXP and specialised stats</small></button>
+        <button type="button" data-menu-destination="reserve" onclick="openMonsterReserve()" aria-label="Sanctuary"><strong>Sanctuary</strong><small>Manage stored Scanborn</small></button>
+        <button type="button" data-section="breedingSection" onclick="showSection('breedingSection')" aria-label="Breeding Centre"><strong>Breeding Centre</strong><small>Parents and incubation</small></button>
+        <button type="button" data-section="marketplaceSection" onclick="showSection('marketplaceSection')" aria-label="Market"><strong>Market</strong><small>Spend Honour Coins</small></button>
+      </div>
+    </section>
+    <section class="secondary-menu-group" aria-labelledby="menuCommunity">
+      <h3 id="menuCommunity">Community</h3>
+      <div class="main-navigation secondary-navigation secondary-menu-grid">
+        <button type="button" data-section="hunterClubsSection" onclick="showSection('hunterClubsSection')" aria-label="Seeker Clubs"><strong>Seeker Clubs</strong><small>Members and club goals</small></button>
+        <button type="button" data-section="communityHuntSection" onclick="showSection('communityHuntSection')" aria-label="Community Hunt"><strong>Community Hunt</strong><small>Weekly shared discoveries</small></button>
+      </div>
+    </section>
+    <section class="secondary-menu-group" aria-labelledby="menuHunter">
+      <h3 id="menuHunter">Account & support</h3>
+      <div class="main-navigation secondary-navigation secondary-menu-grid">
+        <button type="button" data-section="profileSection" onclick="showSection('profileSection')" aria-label="Seeker Profile"><strong>Seeker Profile</strong><small>Rank and achievements</small></button>
+        <button type="button" data-section="settingsSection" onclick="showSection('settingsSection')" aria-label="Settings"><strong>Settings</strong><small>Audio, accessibility and saves</small></button>
+        <button type="button" data-section="helpSection" onclick="showSection('helpSection')" aria-label="Help &amp; tips"><strong>Help &amp; tips</strong><small>Find answers and guides</small></button>
+      </div>
+    </section>
   </nav>
-  <section class="inventory-card" aria-labelledby="betaMenuHeading">
-    <h3 id="betaMenuHeading">Browser beta</h3>
-    <p><a href="beta.html">Beta guide &amp; trailer</a> · <a id="betaFeedbackLink" href="beta-feedback.html">Report an issue</a> · <a href="privacy.html">Privacy &amp; support</a></p>
+  <section class="secondary-menu-group" aria-labelledby="betaMenuHeading">
+    <h3 id="betaMenuHeading">Beta &amp; account</h3>
+    <div class="secondary-menu-links">
+      <a href="account.html">Seeker Account</a>
+      <a href="beta.html">Beta guide &amp; trailer</a>
+      <a id="betaFeedbackLink" href="beta-feedback.html">Report an issue</a>
+      <a href="privacy.html">Privacy &amp; support</a>
+    </div>
     <script>
       document.addEventListener("DOMContentLoaded",()=>{
         const link=document.getElementById("betaFeedbackLink");
@@ -256,39 +293,9 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
       },{once:true});
     </script>
   </section>
-  <details class="more-all-features">
-    <summary style="cursor:pointer;min-height:44px;padding:12px;border:1px solid #64748b;border-radius:10px;font-weight:bold">All features</summary>
-  <nav class="hunter-menu" aria-label="More game features">
-    <section aria-labelledby="menuMonsterTools">
-      <h3 id="menuMonsterTools">Scanborn &amp; gear</h3>
-      <div class="main-navigation secondary-navigation">
-        <button type="button" onclick="openMonsterReserve()">Sanctuary</button>
-        <button type="button" data-section="bestiarySection" onclick="showSection('bestiarySection')">Species guide</button>
-        <button type="button" data-section="trainingSection" onclick="showSection('trainingSection')">Training Centre</button>
-        <button type="button" data-section="breedingSection" onclick="showSection('breedingSection')">Breeding Centre</button>
-        <button type="button" data-section="inventorySection" onclick="showSection('inventorySection')">Inventory</button>
-        <button type="button" data-section="marketplaceSection" onclick="showSection('marketplaceSection')">Market</button>
-      </div>
-    </section>
-    <section aria-labelledby="menuAdventure">
-      <h3 id="menuAdventure">Adventure &amp; progress</h3>
-      <div class="main-navigation secondary-navigation">
-        <button type="button" data-section="adventureSection" onclick="showSection('adventureSection')">Adventure map</button>
-        <button type="button" data-section="missionsSection" onclick="showSection('missionsSection')">Missions</button>
-        <button type="button" data-section="researchSection" onclick="showSection('researchSection')">Genesis Lab</button>
-      </div>
-    </section>
-    <section aria-labelledby="menuHunter">
-      <h3 id="menuHunter">Seeker</h3>
-      <div class="main-navigation secondary-navigation">
-        <button type="button" data-section="settingsSection" onclick="showSection('settingsSection')">Settings</button>
-      </div>
-    </section>
-  </nav>
-  </details>
 </section>
 
-<section id="hunterClubsSection" class="scanner-panel" style="display:none" aria-labelledby="hunterClubsHeading">
+<section id="hunterClubsSection" class="scanner-panel secondary-page" style="display:none" aria-labelledby="hunterClubsHeading">
   <h2 id="hunterClubsHeading">Seeker Clubs</h2>
   <button type="button" class="secondary community-link" onclick="showSection('communityHuntSection')">Open Weekly Community Hunt</button>
   <p id="hunterClubSignIn" hidden><a href="account.html?clubs=1">Sign in to create or join a club</a></p>
@@ -319,11 +326,23 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     </div>
     <div id="hunterClubDetails" hidden>
       <h3 id="hunterClubName"></h3>
-      <label for="hunterClubCode">Invite code</label>
-      <input id="hunterClubCode" type="text" readonly>
-      <button id="hunterClubShare" type="button">Share invite link</button>
-      <button id="hunterClubCopy" type="button">Copy invite code</button>
-      <input id="hunterClubShareLink" type="url" aria-label="Club invite link" readonly hidden>
+      <section class="secondary-feature-card club-goal-card" aria-labelledby="clubGoalHeading">
+      <h3 id="clubGoalHeading">Weekly club goal</h3>
+      <p id="hunterClubGoalText"></p>
+      <progress id="hunterClubProgress" aria-label="Weekly club discovery progress"></progress>
+      <p id="hunterClubRemaining"></p>
+      <p id="hunterClubPersonal"></p>
+      <p id="hunterClubEnd"></p>
+      <p id="hunterClubSnapshot" class="community-snapshot"></p>
+      <button type="button" onclick="showSection('scannerSection')">Scan for your club</button>
+      </section>
+      <section class="secondary-feature-card club-member-card" aria-labelledby="clubMembersHeading">
+      <h3 id="clubMembersHeading">Members</h3>
+      <label for="hunterClubMemberSort">Member order
+        <select id="hunterClubMemberSort"><option value="member">Member order</option><option value="discoveries">Most discoveries first</option></select>
+      </label>
+      <ul id="hunterClubRoster"></ul>
+      </section>
       <section class="inventory-card" aria-labelledby="clubActivityHeading">
         <h3 id="clubActivityHeading">Club Activity</h3>
         <label for="clubActivityFilter">Recent activity
@@ -333,19 +352,6 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
         <p id="clubActivityEmpty">No club activity yet.</p>
         <ul id="clubActivityList" hidden></ul>
       </section>
-      <h3>Weekly club goal</h3>
-      <p id="hunterClubGoalText"></p>
-      <progress id="hunterClubProgress" aria-label="Weekly club discovery progress"></progress>
-      <p id="hunterClubRemaining"></p>
-      <p id="hunterClubPersonal"></p>
-      <p id="hunterClubEnd"></p>
-      <p id="hunterClubSnapshot" class="community-snapshot"></p>
-      <button type="button" onclick="showSection('scannerSection')">Scan for your club</button>
-      <h3>Members</h3>
-      <label for="hunterClubMemberSort">Member order
-        <select id="hunterClubMemberSort"><option value="member">Member order</option><option value="discoveries">Most discoveries first</option></select>
-      </label>
-      <ul id="hunterClubRoster"></ul>
       <section id="clubBossArena" class="inventory-card" aria-labelledby="clubBossHeading" hidden>
         <h3 id="clubBossHeading">Co-op Boss Hunt</h3>
         <strong>Abyssalord</strong>
@@ -375,39 +381,57 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
         </div>
         <button id="clubBossRefresh" class="secondary" type="button">Refresh boss hunt</button>
       </section>
+      <section class="secondary-feature-card club-invite-card" aria-labelledby="clubInviteHeading">
+        <h3 id="clubInviteHeading">Invite members</h3>
+        <label for="hunterClubCode">Invite code</label>
+        <input id="hunterClubCode" type="text" readonly>
+        <div class="secondary-control-grid"><button id="hunterClubShare" type="button">Share invite link</button><button id="hunterClubCopy" type="button">Copy invite code</button></div>
+        <input id="hunterClubShareLink" type="url" aria-label="Club invite link" readonly hidden>
+      </section>
       <button id="hunterClubLeave" class="secondary" type="button">Leave club</button>
     </div>
     <button id="hunterClubRefresh" type="button">Refresh club</button>
   </div>
 </section>
-<section id="communityHuntSection" class="scanner-panel" style="display:none" aria-labelledby="communityHuntHeading">
+<section id="communityHuntSection" class="scanner-panel secondary-page" style="display:none" aria-labelledby="communityHuntHeading">
   <h2 id="communityHuntHeading">Weekly Community Hunt</h2>
   <button type="button" class="secondary community-link" onclick="showSection('hunterClubsSection')">Open Seeker Clubs</button>
   <section class="inventory-card">
     <h3 id="communityHuntType">This week’s hunt</h3>
     <p id="communityHuntStatus" role="status">Loading community progress…</p>
     <div id="communityHuntDetails" hidden>
-      <progress id="communityHuntProgress" aria-label="Shared discoveries towards the weekly goal"></progress>
-      <p id="communityHuntRemaining"></p>
-      <p id="communityHuntDeadline"></p>
-      <p id="communityHuntSnapshot" class="community-snapshot"></p>
-      <p id="communityHuntPersonal"></p>
+      <div class="secondary-feature-card hunt-goal-card">
+        <progress id="communityHuntProgress" aria-label="Shared discoveries towards the weekly goal"></progress>
+        <p id="communityHuntRemaining"></p>
+        <p id="communityHuntPersonal"></p>
+        <p id="communityHuntDeadline"></p>
+        <p id="communityHuntSnapshot" class="community-snapshot"></p>
+      </div>
       <p>Each barcode counts once across the community. Contributors earn a profile badge when the goal is reached.</p>
       <button id="communityHuntScan" type="button" hidden onclick="showSection('scannerSection')">Scan for the hunt</button>
       <p id="communityHuntSignIn" hidden><a href="account.html">Sign in to contribute</a></p>
+      <div class="secondary-feature-card hunt-share-card">
+      <h3>Share a discovery clue</h3>
       <label for="communityHuntClue">Where did you find a barcode? (optional)</label>
       <input id="communityHuntClue" type="text" maxlength="120">
       <button id="communityHuntShare" type="button">Share hunt or clue</button>
       <textarea id="communityHuntShareText" aria-label="Hunt message to copy" rows="4" readonly hidden></textarea>
       <p id="communityHuntShareStatus" role="status"></p>
+      </div>
     </div>
     <button id="communityHuntRefresh" type="button">Refresh progress</button>
   </section>
 </section>
-<section id="settingsSection" class="scanner-panel" style="display:none" aria-labelledby="settingsHeading">
+<section id="settingsSection" class="scanner-panel secondary-page" style="display:none" aria-labelledby="settingsHeading">
   <h2 id="settingsHeading">Settings</h2>
+  <nav class="secondary-control-grid settings-quick-navigation" aria-label="Settings categories">
+    <button type="button" data-settings-target="playSettingsHeading">Sound &amp; vibration</button>
+    <button type="button" data-settings-target="accessibilityHeading">Accessibility</button>
+    <button type="button" data-settings-target="saveRecoveryHeading">Save &amp; Recovery</button>
+    <a href="account.html">Seeker Account</a>
+  </nav>
   <section class="inventory-card" aria-labelledby="playSettingsHeading">
-    <h3 id="playSettingsHeading">Sound &amp; vibration</h3>
+    <h3 id="playSettingsHeading" tabindex="-1">Sound &amp; vibration</h3>
     <button id="musicToggle" type="button" aria-pressed="true">♫ MUSIC ON</button>
     <label for="musicVolume" style="display:block;margin-top:8px">Music volume <span id="musicVolumeValue">35%</span></label>
     <input id="musicVolume" type="range" min="0" max="100" value="35" step="5" style="width:100%;min-height:44px" aria-label="Music volume">
@@ -418,7 +442,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <button id="vibrationToggle" type="button" aria-pressed="false" hidden>VIBRATION OFF</button>
   </section>
   <section class="inventory-card" aria-labelledby="accessibilityHeading">
-    <h3 id="accessibilityHeading">Accessibility</h3>
+    <h3 id="accessibilityHeading" tabindex="-1">Accessibility</h3>
     <label for="accessibilityTextSize">Text size
       <select id="accessibilityTextSize" style="display:block;width:100%;min-height:44px;margin:8px 0;font-size:16px">
         <option value="normal">Standard</option><option value="large">Larger text</option>
@@ -440,7 +464,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <p id="accessibilitySettingsStatus" role="status" aria-live="polite"></p>
   </section>
   <section class="inventory-card" aria-labelledby="saveRecoveryHeading">
-    <h3 id="saveRecoveryHeading">Save &amp; Recovery</h3>
+    <h3 id="saveRecoveryHeading" tabindex="-1">Save &amp; Recovery</h3>
     <div class="recovery-status-grid">
       <div><strong>On this device</strong><p id="recoveryLocalStatus">Checking local save…</p></div>
       <div><strong>Cloud sync</strong><p id="recoveryCloudStatus">Guest progress is stored on this device.</p><button id="retryCloudSave" type="button" hidden>Retry cloud sync</button></div>
@@ -467,13 +491,19 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <input type="file" id="restoreCollectionInput" accept=".json" hidden>
   </section>
 </section>
-<section id="helpSection" class="scanner-panel game-help" style="display:none" aria-labelledby="gameHelpHeading">
+<section id="helpSection" class="scanner-panel game-help secondary-page" style="display:none" aria-labelledby="gameHelpHeading">
   <h2 id="gameHelpHeading">Help &amp; tips</h2>
   <button id="helpReopenGuide" type="button">Show my beginner checklist</button>
   <label for="gameHelpSearch">Search help</label>
   <div class="game-help-search">
     <input id="gameHelpSearch" type="search" placeholder="e.g. barcode, EXP, save" autocomplete="off">
     <button id="gameHelpClear" type="button" class="secondary">Clear</button>
+  </div>
+  <div class="secondary-control-grid help-quick-topics" aria-label="Popular help searches">
+    <button type="button" data-help-query="camera permission">Scanning</button>
+    <button type="button" data-help-query="signal guard">Battles</button>
+    <button type="button" data-help-query="EXP training">Training</button>
+    <button type="button" data-help-query="saving recovery">Saves</button>
   </div>
   <p id="gameHelpStatus" role="status" aria-live="polite">7 help topics</p>
   <div id="gameHelpTopics">
@@ -490,7 +520,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     </details>
     <details class="inventory-card" data-keywords="monster borndex reserve sanctuary duplicate compare pin">
       <summary>Collection &amp; Sanctuary</summary>
-      <p>View a Scanborn's details, stats, moves and EXP in Monsters. Pin favourites to protect them from extraction. Move unused Scanborn into Sanctuary; return them to your active collection when needed.</p>
+      <p>View a Scanborn's details, stats, moves and EXP in Monsters. Pin favourites to protect them from release. Use Release Scanborn in Monsters to select unwanted Scanborn and preview their EXP Essences. Move unused Scanborn into Sanctuary to keep them safely stored.</p>
       <button type="button" onclick="showSection('collectionSection')">Open Monsters</button>
     </details>
     <details class="inventory-card" data-keywords="fight arena signal guard elemental type affinity auto battle squad defeat">
@@ -515,7 +545,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     </details>
   </div>
 </section>
-<section id="trainingSection" class="scanner-panel" style="display:none"><h2>TRAINING CENTRE</h2><p>Develop specific stats within your permanent upgrade allowance.</p><div id="trainingCentreContent"></div></section>
+<section id="trainingSection" class="scanner-panel secondary-page" style="display:none" aria-labelledby="trainingHeading"><h2 id="trainingHeading">Training Centre</h2><p>Develop specific stats within your permanent upgrade allowance.</p><div id="trainingCentreContent"></div></section>
 <nav id="mainGameNav" class="main-navigation bottom-navigation" aria-label="Main game navigation" hidden><button data-section="homeSection" onclick="showSection('homeSection')"><svg class="game-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 3l9 8v10h-6v-7H9v7H3z"/></svg>HOME</button><button data-section="collectionSection" onclick="showSection('collectionSection')"><svg class="game-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="m12 7 4 5-4 5-4-5z"/></svg>MONSTERS</button><button class="nav-scan" data-section="scannerSection" onclick="showSection('scannerSection')"><svg class="game-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M7 7v10m3-10v10m4-10v10m3-10v10"/></svg>SCAN</button><button data-section="battleSection" onclick="showSection('battleSection')"><svg class="game-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4 3 6 2 10 10-5 5L5 10zM3 21l5-5m-5 0 5 5M20 3l-6 2-3 3m5 8 5 5m0-5-5 5"/></svg>BATTLE</button><button data-section="moreSection" onclick="showSection('moreSection')"><svg class="game-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>MORE</button></nav>
 <section id="firstHuntSection" class="home-hero" aria-labelledby="firstHuntHeading" style="display:none">
   <h2 id="firstHuntHeading">First Hunt</h2>
@@ -606,7 +636,34 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <button id="activeMonstersButton" type="button" aria-pressed="true">Active Scanborn</button>
     <button id="reserveMonstersButton" type="button" aria-pressed="false">Sanctuary (0)</button>
   </div>
+  <section id="sanctuaryOverview" class="sanctuary-overview" aria-labelledby="sanctuaryHeading" hidden>
+    <h3 id="sanctuaryHeading">Sanctuary</h3>
+    <p id="sanctuaryCounts"></p>
+    <p>Stored Scanborn are excluded from battle selection. Return one to your active collection when needed.</p>
+    <p>Release is permanent; pinned and favourite Scanborn remain protected.</p>
+  </section>
   <p id="monsterReserveStatus" role="status"></p>
+  <button id="collectionReleaseMode" class="secondary collection-release-open" type="button">Release Scanborn</button>
+  <dialog id="bulkReleaseDialog" class="bulk-release-dialog" aria-labelledby="bulkReleaseHeading">
+    <header class="bulk-release-header"><h2 id="bulkReleaseHeading">Release Scanborn</h2><button id="bulkReleaseCancel" class="secondary" type="button">Cancel</button></header>
+    <p class="bulk-release-intro">Select unwanted Scanborn. Favourites, pinned Scanborn, busy Scanborn, Legendaries and Mythicals are protected from bulk release.</p>
+    <input id="bulkReleaseSearch" type="search" maxlength="80" placeholder="Search Scanborn" aria-label="Search Scanborn to release" autocomplete="off">
+    <div class="bulk-release-filters">
+      <label>Collection<select id="bulkReleaseScope"><option value="active">Active</option><option value="reserve">Sanctuary</option><option value="all">All owned</option></select></label>
+      <label>Rarity<select id="bulkReleaseRarity"><option value="all">All rarities</option><option>Common</option><option>Uncommon</option><option>Rare</option><option>Epic</option><option>Legendary</option><option>Mythical</option></select></label>
+      <button id="bulkReleaseDuplicates" class="secondary" type="button" aria-pressed="false">Duplicate species only</button>
+    </div>
+    <p id="bulkReleaseMatches" aria-live="polite"></p>
+    <div id="bulkReleaseList" role="group" aria-label="Scanborn available to release"></div>
+    <footer class="bulk-release-footer">
+      <div class="bulk-release-count"><strong id="bulkReleaseCount">0 selected</strong><button id="bulkReleaseClear" class="secondary" type="button">Clear</button></div>
+      <p id="bulkReleaseRewards" role="status"></p>
+      <details id="bulkReleaseReview" hidden><summary>Review selected Scanborn</summary><ul id="bulkReleaseReviewList"></ul></details>
+      <p id="bulkReleaseStatus" role="status"></p>
+      <button id="bulkReleaseConfirm" class="scanborn-release-danger" type="button" disabled>Release selected (0)</button>
+    </footer>
+  </dialog>
+
   <input id="collectionSearch" type="search" maxlength="80" placeholder="Search monsters" autocomplete="off" style="min-height:44px;font-size:16px" aria-label="Find a Scanborn by name, nickname or barcode" aria-controls="collectionList">
   <div class="collection-favourite-toolbar" role="group" aria-label="Pinned Scanborn filter">
     <button id="collectionPinnedFilter" type="button" aria-pressed="false">☆ Pinned only (0)</button>
@@ -639,7 +696,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
   </nav>
   <details class="collection-foldout">
     <summary>Collection stats &amp; showcase</summary>
-    <p id="collectionPinnedHint">Pin favourites for quick access and protection from Essence Extraction on this device.</p>
+    <p id="collectionPinnedHint">Pin favourites for quick access and protection from release on this device.</p>
     <div class="collection-stats">
       <div><strong id="commonCount">0</strong><span>Common</span></div>
       <div><strong id="rareCount">0</strong><span>Rare+</span></div>
@@ -650,26 +707,32 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
   </details>
 </section>
 
-<section id="bestiarySection" class="bestiary-panel" style="display: none;">
-  <p class="eyebrow">SCANBORN DISCOVERY DATABASE</p>
-  <h2>BornDex Species Guide</h2>
-  <p class="bestiary-intro">Discover all 52 standalone Scanborn across 13 battle elements. Scan barcodes for a fresh random discovery once per barcode per UTC day. Mythical Scanborn never drop from the scanner. Every species discovery stays recorded.</p>
-
+<section id="bestiarySection" class="bestiary-panel" style="display: none;" aria-labelledby="bestiaryHeading">
+  <h2 id="bestiaryHeading">BornDex</h2>
+  <p class="bestiary-intro">Discover all 52 Scanborn across 13 types. Your discoveries stay recorded.</p>
   <div class="bestiary-overview">
-    <strong id="bestiaryCount">0 / 52 SPECIES</strong>
-    <span id="bestiaryPercent">0% COMPLETE</span>
+    <strong id="bestiaryCount">0 / 52 discovered</strong>
+    <span id="bestiaryPercent">0% complete</span>
   </div>
-  <div class="bestiary-progress-track" role="presentation">
-    <div id="bestiaryProgress"></div>
-  </div>
+  <div class="bestiary-progress-track" role="presentation"><div id="bestiaryProgress"></div></div>
+  <p id="bestiaryMissing" class="bestiary-missing">52 undiscovered</p>
   <div class="bestiary-toolbar">
-    <label for="bestiaryFilter">SHOW</label>
-    <select id="bestiaryFilter">
-      <option value="all">All species</option>
-      <option value="missing">Undiscovered only</option>
-    </select>
+    <label class="bestiary-search-label">Search discovered monsters
+      <input id="bestiarySearch" type="search" maxlength="80" placeholder="Search monsters" autocomplete="off">
+    </label>
+    <label>Discovery status
+      <select id="bestiaryFilter">
+        <option value="all">All monsters</option>
+        <option value="discovered">Discovered</option>
+        <option value="missing">Undiscovered</option>
+      </select>
+    </label>
+    <label>Type<select id="bestiaryType"><option value="all">All types</option></select></label>
+    <label>Sort by<select id="bestiarySort"><option value="dex">BornDex order</option><option value="name">Name A–Z</option><option value="role">Combat role</option></select></label>
   </div>
-  <div id="bestiaryList" aria-live="polite"></div>
+  <p class="bestiary-note">Dual-type monsters appear in both relevant types but count once overall.</p>
+  <p id="bestiaryResult" class="bestiary-note" role="status"></p>
+  <div id="bestiaryList"></div>
 </section>
 
 <section id="inventorySection" class="inventory-panel" style="display: none;" aria-labelledby="inventoryHeading">
@@ -707,7 +770,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
   </details>
 </section>
 
-<section id="adventureSection" class="battle-panel" style="display:none" aria-labelledby="adventureHeading">
+<section id="adventureSection" class="battle-panel adventure-dashboard" style="display:none" aria-labelledby="adventureHeading">
   <h2 id="adventureHeading" tabindex="-1">Adventure</h2>
   <button id="adventureBack" class="secondary battle-setup-back" type="button" hidden>‹ Adventure</button>
   <button id="adventureResume" class="secondary adventure-resume" type="button" hidden></button>
@@ -719,13 +782,13 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
   </nav>
   <div id="adventureMenu" class="adventure-menu-grid">
     <button id="adventureRegionsButton" class="adventure-menu-card" type="button">
-      <strong>Elemental Regions</strong><span id="adventureRegionsNote"></span>
+      <strong>Elemental Regions</strong><span id="adventureRegionsNote"></span><progress id="adventureRegionsMenuProgress" aria-label="Regions cleared" hidden></progress>
     </button>
     <button id="adventureExpeditionsButton" class="adventure-menu-card" type="button">
-      <strong>Expeditions</strong><span id="adventureExpeditionsNote"></span>
+      <strong>Expeditions</strong><span id="adventureExpeditionsNote"></span><progress id="adventureExpeditionsMenuProgress" aria-label="Expedition progress" hidden></progress>
     </button>
     <button id="adventureHabitatsButton" class="adventure-menu-card" type="button">
-      <strong>Elemental Habitats</strong><span id="adventureHabitatsNote"></span>
+      <strong>Elemental Habitats</strong><span id="adventureHabitatsNote"></span><progress id="adventureHabitatsMenuProgress" aria-label="Habitats fully upgraded" hidden></progress>
     </button>
   </div>
   <section id="adventureRegions" aria-labelledby="adventureRegionsHeading" hidden>
@@ -761,22 +824,53 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <div id="habitatPanel"></div>
   </section>
 </section>
-<section id="marketplaceSection" class="inventory-panel" style="display:none">
-<p class="eyebrow">SEEKER ECONOMY</p><h2>MARKETPLACE</h2><strong class="hunter-balance">0 HC</strong>
-<p id="marketplaceStatus" aria-live="polite"></p><div id="marketplaceList" class="inventory-grid"></div>
-<p>Earn Honour Coins by discovering Scanborn, claiming loot and winning battles. No real-money purchases.</p>
+<section id="marketplaceSection" class="inventory-panel secondary-page" style="display:none" aria-labelledby="marketHeading">
+  <header class="secondary-page-heading"><h2 id="marketHeading">Market</h2><strong class="hunter-balance">0 HC</strong></header>
+  <p id="marketplaceStatus" aria-live="polite"></p>
+  <label for="marketCategoryFilter">Supplies</label>
+  <select id="marketCategoryFilter"><option value="all">All supplies</option><option value="battle">Battle supplies</option><option value="training">Training supplies</option></select>
+  <p id="marketCategoryCount" role="status"></p><div id="marketplaceList" class="inventory-grid"></div>
+  <p>Earn Honour Coins by discovering Scanborn, claiming loot and winning battles. No real-money purchases.</p>
 </section>
-<section id="breedingSection" class="inventory-panel" style="display:none"><h2>SCANBORN BREEDING CENTRE</h2><p>Pair two non-mythical adult Scanborn of the same battle type. Discover 25 new barcodes to incubate their egg.</p><div id="breedingList"></div></section>
-<section id="researchSection" class="inventory-panel" style="display:none"><p class="eyebrow">SEEKER SCIENCE DIVISION</p><h2>GENESIS LAB</h2><p>Complete research milestones to earn permanent research points and ranks. Existing discoveries count.</p><p id="researchStatus" role="status"></p><div id="researchRewards"></div><div id="researchList" class="adventure-regions"></div></section>
-<section id="profileSection" class="inventory-panel" style="display:none"><p class="eyebrow">YOUR SEEKER IDENTITY</p><h2>SEEKER PROFILE</h2><div id="hunterProfileList"></div></section>
-<section id="missionsSection" class="inventory-panel" style="display:none"><p class="eyebrow">SEEKER OBJECTIVES</p><h2>MISSIONS &amp; ACHIEVEMENTS</h2><p>🪙 <strong class="hunter-balance">0 HC</strong></p><p id="missionsStatus" aria-live="polite"></p><details id="monsterQuestBoard" class="inventory-card quest-board">
+<section id="breedingSection" class="inventory-panel secondary-page" style="display:none" aria-labelledby="breedingHeading">
+  <h2 id="breedingHeading">Breeding Centre</h2><p>Pair two non-mythical Scanborn of level 25+ with the same battle type. Incubation requires 25 new barcode discoveries.</p><div id="breedingList"></div>
+</section>
+<section id="researchSection" class="inventory-panel secondary-page" style="display:none" aria-labelledby="researchHeading">
+  <h2 id="researchHeading">Genesis Lab</h2><p>Complete research milestones to earn permanent research points and ranks. Existing discoveries count.</p>
+  <div class="secondary-feature-card research-overview"><p id="researchStatus" role="status"></p><progress id="researchOverallProgress" aria-label="Research milestones completed" hidden></progress></div>
+  <div id="researchRewards"></div><h3>Research branches</h3><div id="researchList" class="adventure-regions"></div>
+</section>
+<section id="profileSection" class="inventory-panel seeker-profile-dashboard" style="display:none"><h2>Seeker Profile</h2><div id="hunterProfileList"></div></section>
+<section id="missionsSection" class="inventory-panel missions-dashboard" style="display:none">
+  <header class="missions-page-heading"><h2>Missions &amp; Achievements</h2><p class="missions-balance"><span aria-hidden="true">🪙</span> <strong class="hunter-balance">0 HC</strong></p></header>
+  <section id="missionsClaimPanel" class="inventory-card" aria-labelledby="missionsClaimHeading">
+    <h3 id="missionsClaimHeading">Mission rewards</h3><p id="missionsClaimOverview"></p>
+    <p id="missionsStatus" aria-live="polite"></p>
+    <div id="missionClaimActions" class="mission-claim-actions">
+      <button id="missionsClaimAll" type="button" hidden>Claim ready rewards</button>
+      <button id="missionsClaimShortcut" type="button" class="secondary" hidden>Jump to claimable mission</button>
+      <button id="missionsResumeRank" type="button" class="secondary" hidden onclick="showSection('profileSection')">Resume Seeker rank reward</button>
+    </div>
+  </section>
+  <details id="monsterQuestBoard" class="inventory-card quest-board">
   <summary>Scanborn quest rewards <span id="monsterQuestBoardSummary"></span></summary>
   <p id="monsterQuestBoardStatus" role="status"></p>
   <button id="monsterQuestRankResume" type="button" hidden onclick="showSection('profileSection')">Resume Seeker rank reward</button>
   <button id="monsterQuestClaimAll" type="button" hidden>Claim all ready quests</button>
   <div id="monsterQuestBoardList"></div>
   <div id="monsterQuestBoardPager" hidden class="quest-board-actions"><button id="monsterQuestBoardPrev" type="button" class="secondary">Previous</button><span id="monsterQuestBoardPage"></span><button id="monsterQuestBoardNext" type="button" class="secondary">Next</button></div>
-</details><section id="missionsClosest" class="inventory-card" aria-label="Closest achievements"></section><label class="missions-category-label" for="missionsCategoryFilter">Objective category<select id="missionsCategoryFilter"><option value="all">All objectives</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="season">Season</option><option value="lifetime">Lifetime achievements</option></select></label><nav id="missionsFilters" class="missions-filters" aria-label="Filter missions"><button type="button" data-missions-filter="all" aria-pressed="true">All</button><button type="button" data-missions-filter="ready" aria-pressed="false">Ready to claim</button><button type="button" data-missions-filter="progress" aria-pressed="false">In progress</button><button type="button" data-missions-filter="claimed" aria-pressed="false">Claimed</button></nav><p id="missionsFilterCount" aria-live="polite">Showing all objectives</p><div id="missionsFilterEmpty" hidden><p>No objectives match these filters.</p><button id="missionsResetFilters" class="secondary" type="button">Reset filters</button></div><div id="missionClaimActions" class="mission-claim-actions"><button id="missionsClaimAll" type="button" hidden>Claim ready rewards</button><button id="missionsClaimShortcut" type="button" class="secondary" hidden>Jump to claimable mission</button></div><div id="missionsList" class="inventory-grid"></div></section>
+</details>
+  <section id="missionsOverview" aria-label="Progress overview"></section>
+  <section id="missionsClosest" class="inventory-card" aria-label="Closest achievements"></section>
+  <section class="missions-browse" aria-label="Browse objectives">
+    <h3>Objectives</h3>
+    <label class="missions-category-label" for="missionsCategoryFilter">Objective category<select id="missionsCategoryFilter"><option value="all">All objectives</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="season">Seasonal</option><option value="lifetime">Lifetime achievements</option></select></label>
+    <nav id="missionsFilters" class="missions-filters" aria-label="Filter missions"><button type="button" data-missions-filter="all" aria-pressed="true">All</button><button type="button" data-missions-filter="ready" aria-pressed="false">Ready to claim</button><button type="button" data-missions-filter="progress" aria-pressed="false">In progress</button><button type="button" data-missions-filter="claimed" aria-pressed="false">Claimed</button></nav>
+    <p id="missionsFilterCount" aria-live="polite">Showing all objectives</p>
+    <div id="missionsFilterEmpty" hidden><p>No objectives match these filters.</p><button id="missionsResetFilters" class="secondary" type="button">Reset filters</button></div>
+    <div id="missionsList" class="inventory-grid"></div>
+  </section>
+</section>
 <section id="battleSection" class="battle-panel" style="display: none;">
   <h2>SCANBORN BATTLES</h2>
   <div id="battleSetup">
@@ -1196,11 +1290,11 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="interface-effects.js?v=2"></script>
 <script src="polish-effects.js?v=20261218-battle-no-aura1"></script>
 <script src="game-music.js?v=20261218-audio-mixer1"></script>
-<script src="script.js?v=20261220-scan-onboarding1"></script>
+<script src="script.js?v=20261220-release2"></script>
 <script src="online-battle-view.js?v=20261219-pvp-warm1"></script>
 <script src="battle-hub.js?v=20261218-hub1"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>
-<script src="collection-ui.js?v=20261219-collection1"></script>
+<script src="collection-ui.js?v=20261220-release2"></script>
 <style>#liveSeekerLobby .arena-art-pair{display:flex;justify-content:space-around;align-items:center;gap:8px;min-height:100px} #liveSeekerLobby .arena-art-pair img{width:42%;max-height:160px;object-fit:contain} #liveSeekerLobby #arenaDynamicActions{display:grid;gap:8px} #liveSeekerLobby .arena-action-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px} #liveSeekerLobby .arena-action-grid button{font-size:.88rem;min-height:44px;padding:6px;white-space:normal} #liveSeekerLobby [hidden]{display:none!important} #liveSeekerLobby select,#liveSeekerLobby input{width:100%;min-width:0;box-sizing:border-box} #liveSeekerLobby button{margin:4px 0} #liveSeekerLobby #arenaInvitePanel{display:grid;gap:8px}</style>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>

@@ -15,3 +15,5 @@ jobs:
           node-version: '22'
       - run: node --check beta-report.js
       - run: node --test tests/beta-feedback.test.mjs
+      - run: npm ci --prefix tests/gifting
+      - run: node --test tests/beta-feedback-browser.mjs
