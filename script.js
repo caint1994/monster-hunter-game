@@ -548,6 +548,35 @@ document.addEventListener("DOMContentLoaded", async () => {
     : selectedStorage;
   const recoveryProgressKeys=new Set(["monsterCollection","monsterBestiary","monsterInventory","monsterRewardBarcodes",
     "monsterRegionProgress","monsterRegionBossMedals","monsterChampionshipWins","monsterHunterEconomy","monsterHunterMissions","monsterDiscoveryExpansion"]);
+  // Detect other-tab progress writes before settling a receipt. Never let a
+  // stale in-memory collection overwrite a newer device save.
+  const scanProgressBaseline=new Map();
+  try{for(const key of recoveryProgressKeys)scanProgressBaseline.set(key,baseStorage.getItem(key));}catch{}
+  function scanProgressCurrent(){
+    try{return scanProgressBaseline.size===recoveryProgressKeys.size&&
+      [...recoveryProgressKeys].every(key=>baseStorage.getItem(key)===scanProgressBaseline.get(key));}catch{return false;}
+  }
+  // The verified account preflight may confirm an independent coin-only
+  // update. Never adopt collection, inventory, mission or other stale state.
+  function scanCoinChange(){
+    try{
+      if(!economyWritable||missionState.seekerPendingRank||scanProgressBaseline.size!==recoveryProgressKeys.size)return null;
+      if([...recoveryProgressKeys].some(key=>key!==economyKey&&baseStorage.getItem(key)!==scanProgressBaseline.get(key)))return null;
+      const raw=baseStorage.getItem(economyKey),balance=JSON.parse(raw);
+      if(raw===null||!Number.isSafeInteger(balance)||balance<0)return null;
+      return {raw,balance};
+    }catch{return null;}
+  }
+  function reconcileScanCoins(change,remote){
+    try{
+      const current=scanCoinChange();
+      if(!change||!current||current.raw!==change.raw||JSON.parse(remote?.payload?.data?.[economyKey])!==change.balance)return false;
+      hunterCoins=change.balance;
+      scanProgressBaseline.set(economyKey,change.raw);
+      document.querySelectorAll(".hunter-balance").forEach(el=>el.textContent=hunterCoins+" HC");
+      return scanProgressCurrent();
+    }catch{return false;}
+  }
   let recoveryReady=false,localCheckpointTimer;
   function progressChanged(key,previous,current){
     if(previous===current||!recoveryProgressKeys.has(key))return;
@@ -565,11 +594,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     setItem(key, value) {
       const previous = baseStorage.getItem(key);
       baseStorage.setItem(key, value);
+      if(recoveryProgressKeys.has(key))scanProgressBaseline.set(key,String(value));
       progressChanged(key, previous, String(value));
     },
     removeItem(key) {
       const previous = baseStorage.getItem(key);
       baseStorage.removeItem(key);
+      if(recoveryProgressKeys.has(key))scanProgressBaseline.set(key,null);
       progressChanged(key, previous, null);
     }
   } : baseStorage;
@@ -949,6 +980,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(changedSection&&sectionId==="collectionSection")restoreCollectionScroll();
     if(sectionId==="scannerSection"){
       refreshVisibleScannerPanels(true);
+      renderPendingScanRecovery();
       renderDiscoveryHistory();
       renderScannerCountdowns();
       // Warm the decoder only on the scanner screen, never on Home or BornDex.
@@ -4630,8 +4662,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   function scanBornDexAction(){
     return {label:"Open BornDex",go:()=>window.showSection("collectionSection")};
   }
-  // Retry only a physically decoded barcode held by this page. No persisted
-  // barcode, manual entry, automatic resubmission, or cross-day retry.
+  // A retry is only for a physically decoded, same-day scan. Persisted
+  // receipts resume that exact scan, never a manual code or a new reward roll.
   function scanLootRetryAction(barcode,accepted){
     const day=accepted?pendingLootScans.get(barcode)?.day:new Date().toISOString().slice(0,10);
     if(!day)return null;
@@ -4672,7 +4704,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       scannerFeedback("warning","Inventory full",
         "Make room for the full reward (maximum 9,999 of each item). "+
         (accepted?"This scan was already accepted.":"No energy used for this scan."),
-        "Make space in Inventory, then retry this reward in this tab.",
+        "Make space in Inventory, then resume this reward before the daily reset.",
         [scanInventoryAction(),scanLootRetryAction(barcode,accepted)]);
     }else{
       statusText.textContent="Could not save this reward — check Save & Recovery.";
@@ -9240,9 +9272,72 @@ function selectBattleMode(mode) {
   window.addEventListener("offline",renderHomeEnergy);
   const dailyScanKey = "monsterHunterDailyScans";
   const pendingAccountScans = new Map();
-  // An accepted discovery retry stays in this tab for the same UTC day only.
-  // Account retries reuse the server request ID; guest retries reuse the local receipt.
+  // Device-local journal, scoped by gameStorage (guest or verified account).
+  // This is deliberately outside the ten cloud-save keys.
   const pendingLootScans=new Map();
+  const scanDay=()=>new Date().toISOString().slice(0,10);
+  function readScanJournal(day=scanDay()){
+    const record=JSON.parse(gameStorage.getItem(dailyScanKey)??"null");
+    if(record?.day!==day)return {day,codes:[],receipts:{}};
+    if(!Array.isArray(record.codes)||record.codes.some(code=>typeof code!=="string"))throw Error("Invalid scan journal");
+    const receipts=record.receipts??{};
+    if(!receipts||typeof receipts!=="object"||Array.isArray(receipts))throw Error("Invalid scan receipts");
+    return {day,codes:record.codes,receipts};
+  }
+  function validScanReceipt(receipt){
+    return !!receipt&&["request","accepted","settling"].includes(receipt.phase)&&
+      (receipt.requestId==null||/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(receipt.requestId))&&
+      (receipt.phase==="request"?!!receipt.requestId&&receipt.rewardCode==null:
+       /^029977\d{7}$/.test(receipt.rewardCode)&&normalizeBarcode(receipt.rewardCode)===receipt.rewardCode);
+  }
+  function readScanReceipt(barcode,day=scanDay()){
+    const receipt=readScanJournal(day).receipts[barcode];
+    if(receipt!==undefined&&!validScanReceipt(receipt))throw Error("Invalid pending scan");
+    return receipt;
+  }
+  function writeScanReceipt(barcode,receipt,day=scanDay()){
+    if(day!==scanDay())throw Error("Scan day changed");
+    if(receipt&&!validScanReceipt(receipt))throw Error("Invalid pending scan");
+    const record=readScanJournal(day);
+    if(receipt)record.receipts[barcode]=receipt;else delete record.receipts[barcode];
+    gameStorage.setItem(dailyScanKey,JSON.stringify(record));
+  }
+  // Check durable saved claims, not just this tab's in-memory collection.
+  function storedScanClaimed(code){
+    const monsters=JSON.parse(gameStorage.getItem("monsterCollection")??"[]");
+    const ledger=JSON.parse(gameStorage.getItem("monsterRewardBarcodes")??"[]");
+    const ex=JSON.parse(gameStorage.getItem("monsterDiscoveryExpansion")??"{}");
+    if(!Array.isArray(monsters)||!Array.isArray(ledger)||!ex||typeof ex!=="object")throw Error("Invalid reward storage");
+    return ledger.includes(code)||ex.pendingWildBarcode===code||ex.resolvedWildEncounters?.includes(code)||
+      Object.hasOwn(ex.claims||{},code)||monsters.some(m=>m?.barcode===code||m?.scannerReceipts?.includes(code))||false;
+  }
+  function renderPendingScanRecovery(){
+    const panel=document.getElementById("scanRecoveryPanel"),button=document.getElementById("resumePendingScan");
+    if(!panel||!button)return;
+    panel.hidden=true;button.onclick=null;
+    if(firstHuntCamera||developerScannerSandbox()||scannerRevealActive)return;
+    try{
+      const journal=readScanJournal();
+      const pending=Object.entries(journal.receipts).find(([code,receipt])=>
+        normalizeBarcode(code)===code&&validScanReceipt(receipt)&&(!receipt.rewardCode||!storedScanClaimed(receipt.rewardCode)));
+      if(!pending)return;
+      const [barcode,receipt]=pending;
+      panel.hidden=false;
+      document.getElementById("scanRecoveryMessage").textContent=receipt.phase==="settling"?
+        "An interrupted reward needs a save review. No additional scan energy will be used.":
+        "Resume the original scan. If already accepted, no additional energy is charged and its reward will not reroll.";
+      button.textContent=receipt.phase==="settling"?"Open Save & Recovery":"Resume interrupted scan";
+      button.disabled=scannerBusy||!!scanner;
+      button.onclick=async()=>{
+        if(scannerBusy||scanner||scannerRevealActive||currentSection!=="scannerSection"||document.hidden)return;
+        if(receipt.phase==="settling"){window.showSection("settingsSection");return;}
+        if(journal.day!==scanDay()){renderPendingScanRecovery();return;}
+        scannerBusy=true;scannerControls();
+        try{await completeDecodedScan(barcode);}
+        finally{scannerBusy=false;scannerControls();renderPendingScanRecovery();}
+      };
+    }catch{panel.hidden=false;document.getElementById("scanRecoveryMessage").textContent="Scan recovery data is unavailable. Check Save & Recovery before scanning.";button.textContent="Open Save & Recovery";button.disabled=false;button.onclick=()=>window.showSection("settingsSection");}
+  }
 
   // 029977 is an internal Scanborn reward-code namespace (never retail input).
   function randomGuestRewardCode(){
@@ -9251,17 +9346,23 @@ function selectBattleMode(mode) {
       const body="029977"+String(numbers[0]%1000000).padStart(6,"0");
       const checksum=(10-[...body].reduce((sum,d,i)=>sum+Number(d)*(i%2?3:1),0)%10)%10;
       const code=body+checksum;
-      if(!barcodeClaimed(code)&&!expansion.scanOrigins?.[code])return code;
+      if(!barcodeClaimed(code)&&!expansion.scanOrigins?.[code]&&!Object.values(readScanJournal().receipts).some(r=>r?.rewardCode===code))return code;
     }
     throw Error("Unable to allocate a reward code");
   }
   function registerGuestScan(barcode) {
-    const today = new Date().toISOString().slice(0, 10);
-    const previous = JSON.parse(gameStorage.getItem(dailyScanKey) ?? "null");
-    const codes = previous?.day === today ? previous.codes : [];
-    if (codes.includes(barcode)) return {status:"already_scanned_today",day:today};
+    const today=scanDay(),journal=readScanJournal(today);
+    if(journal.codes.includes(barcode)){
+      const prior=readScanReceipt(barcode,today);
+      if(prior?.phase==="accepted"&&!prior.requestId&&!storedScanClaimed(prior.rewardCode)&&!barcodeClaimed(prior.rewardCode))
+        return {status:"accepted",day:today,replayed:true,rewardCode:prior.rewardCode};
+      return {status:"already_scanned_today",day:today};
+    }
     const rewardCode=randomGuestRewardCode();
-    gameStorage.setItem(dailyScanKey, JSON.stringify({day: today, codes: [...codes, barcode]}));
+    journal.codes.push(barcode);
+    journal.receipts[barcode]={phase:"accepted",rewardCode};
+    // Acceptance and its random code are persisted together in one write.
+    gameStorage.setItem(dailyScanKey,JSON.stringify(journal));
     return {status:"accepted",day:today,replayed:false,rewardCode};
   }
 
@@ -9289,7 +9390,21 @@ function selectBattleMode(mode) {
   }
 
   async function processDailyScan(barcode) {
+    // Serialise receipt registration AND local reward settlement across tabs.
+    // Existing browsers without Web Locks keep normal scans; restored receipts
+    // are not automatically replayed on those browsers.
+    try{
+      if(navigator.locks&&!testMode)return await navigator.locks.request(dailyScanKey,()=>processDailyScanLocked(barcode));
+      return await processDailyScanLocked(barcode);
+    }finally{renderPendingScanRecovery();}
+  }
+  async function processDailyScanLocked(barcode) {
     if(scannerRevealActive)return;
+    let coinChange=null;
+    if(!testMode&&!scanProgressCurrent()){
+      coinChange=secureWild&&secureWildMode!=="disabled"?scanCoinChange():null;
+      if(!coinChange){statusText.textContent="Newer device progress detected — refresh before scanning. No additional energy used.";return;}
+    }
     if(secureWildPending()||expansion.pendingWildBarcode){window.showSection("battleSection");return;}
     if(secureWild){
       const recovery={label:"Save & Recovery",go:()=>window.showSection("settingsSection")};
@@ -9318,7 +9433,13 @@ function selectBattleMode(mode) {
           }
           return;
         }
+        if(coinChange&&!reconcileScanCoins(coinChange,result.remote)){
+          statusText.textContent="Newer device progress detected — refresh before scanning. No additional energy used.";return;
+        }
       }
+    }
+    if(!testMode&&!scanProgressCurrent()){
+      statusText.textContent="Newer device progress detected — refresh before scanning. No additional energy used.";return;
     }
     const seekerNotice=document.getElementById("scannerSeekerXP");if(seekerNotice)seekerNotice.hidden=true;
     // The training barcode grants one monster per save and is separate from discovery tracking.
@@ -9378,12 +9499,36 @@ function selectBattleMode(mode) {
     const today=new Date().toISOString().slice(0,10);
     const testScan=developerScannerSandbox();
     let pending=pendingLootScans.get(barcode);
+    const receipt=readScanReceipt(barcode,today);
+    if(receipt){
+      if(receipt.requestId&&(!registerAccountScan||testScan)){
+        statusText.textContent="Sign in to the original account before recovering this scan.";return;
+      }
+      if(receipt.rewardCode&&(storedScanClaimed(receipt.rewardCode)||barcodeClaimed(receipt.rewardCode))){
+        pendingLootScans.delete(barcode);pendingAccountScans.delete(barcode);
+        showScanRejection(barcode,"already_scanned_today",today);return;
+      }
+      if(receipt.phase==="settling"){
+        statusText.textContent="Interrupted reward requires save review — no additional energy used.";
+        scannerFeedback("warning","Reward recovery paused","A previous save may have been partially written.","Check Save & Recovery before continuing.",[{label:"Save & Recovery",go:()=>window.showSection("settingsSection")}]);
+        return;
+      }
+      if(!navigator.locks&&!testMode&&!pending&&!pendingAccountScans.has(barcode)){
+        statusText.textContent="Use a browser with safe multi-tab locking to resume this scan.";return;
+      }
+      if(receipt.phase==="accepted")pending={day:today,rewardCode:receipt.rewardCode};
+      if(receipt.requestId)pendingAccountScans.set(barcode,receipt.requestId);
+    }
     if(pending&&pending.day!==today){
       pendingLootScans.delete(barcode);pendingAccountScans.delete(barcode);pending=null;
     }
     if(pending&&barcodeClaimed(pending.rewardCode)){
       pendingLootScans.delete(barcode);pendingAccountScans.delete(barcode);
       showScanRejection(barcode,"already_scanned_today",today);return;
+    }
+    if(!testMode&&!scanProgressCurrent()){
+      statusText.textContent="Newer device progress detected — refresh before scanning. No additional energy used.";
+      return;
     }
     if(!inventoryWritable||!expansionWritable||!collectionWritable){
       statusText.textContent="Progress storage is unavailable — no energy used.";
@@ -9393,13 +9538,12 @@ function selectBattleMode(mode) {
       if (registerAccountScan&&!testScan) {
         statusText.textContent = "Checking today’s scans…";
         const requestId = pendingAccountScans.get(barcode) ?? crypto.randomUUID();
+        // Persist before the network call; a lost response reuses this ID.
+        writeScanReceipt(barcode,{phase:receipt?.phase==="accepted"?"accepted":"request",requestId,...(receipt?.rewardCode?{rewardCode:receipt.rewardCode}:{})},today);
         pendingAccountScans.set(barcode, requestId);
         result = await registerAccountScan(barcode, requestId, false);
       } else {
-        result=pending?{status:"accepted",day:pending.day,replayed:true,rewardCode:pending.rewardCode}:
-          await (navigator.locks && !testMode
-            ? navigator.locks.request(dailyScanKey,()=>registerGuestScan(barcode))
-            : registerGuestScan(barcode));
+        result=pending?{status:"accepted",day:pending.day,replayed:true,rewardCode:pending.rewardCode}:registerGuestScan(barcode);
       }
     } catch {
       statusText.textContent = registerAccountScan&&!testScan
@@ -9408,6 +9552,7 @@ function selectBattleMode(mode) {
       return;
     }
     if (result.status!=="accepted") {
+      writeScanReceipt(barcode,null,today);
       pendingAccountScans.delete(barcode);pendingLootScans.delete(barcode);
       showScanRejection(barcode,result.status,result.day);
       void refreshScannerEnergy();
@@ -9416,8 +9561,12 @@ function selectBattleMode(mode) {
     // Store the accepted result before any local reward handling. Retries
     // recover the exact same code instead of rolling again or spending twice.
     const rewardCode=result.rewardCode;
+    // Do not settle until the accepted code has been durably recorded.
+    if(result.day!==today||receipt?.rewardCode&&receipt.rewardCode!==rewardCode)throw Error("Scan receipt changed");
+    const acceptedReceipt={phase:"accepted",rewardCode,...(pendingAccountScans.has(barcode)?{requestId:pendingAccountScans.get(barcode)}:{})};
+    writeScanReceipt(barcode,acceptedReceipt,today);
     pendingLootScans.set(barcode,{day:result.day,rewardCode});
-    if(barcodeClaimed(rewardCode)){
+    if(barcodeClaimed(rewardCode)||storedScanClaimed(rewardCode)){
       pendingLootScans.delete(barcode);pendingAccountScans.delete(barcode);
       showScanRejection(barcode,"already_scanned_today",result.day);return;
     }
@@ -9439,6 +9588,10 @@ function selectBattleMode(mode) {
         }
       }catch{statusText.textContent="Your accepted scan is awaiting verification. Reconnect and retry.";return;}
     }
+    if(!testMode&&!scanProgressCurrent()){
+      statusText.textContent="Newer device progress detected. Refresh to recover the accepted scan without rerolling.";
+      return;
+    }
     // Secure wild encounters are written by the server at settlement. The
     // browser owns ordinary loot only, so it must not create a divergent
     // gameplay snapshot while a server encounter has paused account autosave.
@@ -9450,11 +9603,16 @@ function selectBattleMode(mode) {
       const plan=inventoryRewardPlan(scanReward.items,testScan);
       if(!plan.ok){showInventoryRewardBlocked(barcode,plan,true);return;}
     }
+    // An interrupted inventory write can be ambiguous because contents and
+    // ledger are separate storage keys. Never replay an uncertain settlement.
+    writeScanReceipt(barcode,{...acceptedReceipt,phase:"settling"},today);
     const saved=discoverMonster(rewardCode,result.day,barcode);
     if(saved===true){
       pendingLootScans.delete(barcode);pendingAccountScans.delete(barcode);
-    }else if(saved===false&&!scanReward.items){
-      showInventoryRewardBlocked(barcode,{reason:"storage"},true);
+    }else if(saved===false){
+      if(inventoryWritable&&collectionWritable&&expansionWritable&&!storedScanClaimed(rewardCode)&&!barcodeClaimed(rewardCode))
+        writeScanReceipt(barcode,acceptedReceipt,today);
+      if(!scanReward.items)showInventoryRewardBlocked(barcode,{reason:"storage"},true);
     }
     void refreshScannerPanelBatch();
   }
@@ -9581,6 +9739,7 @@ function selectBattleMode(mode) {
     photoButton.hidden = fullscreen;
     cameraPhotoButton.hidden = fullscreen;
     document.getElementById("firstHuntBack").disabled = scannerBusy;
+    const resume=document.getElementById("resumePendingScan");if(resume)resume.disabled=scannerBusy||!!scanner;
     stopButton.disabled = !fullscreen;
     stopButton.hidden = !fullscreen;
     stopButton.textContent = "Close camera";

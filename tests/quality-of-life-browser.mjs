@@ -1401,12 +1401,14 @@ test("First Hunt can be retried after a temporary collection save failure withou
    };
   });
   await page.locator("#scanFirstHunt").click();
+  await page.waitForFunction(()=>document.getElementById("firstHuntStatus").textContent.includes("Collection could not be saved"));
   assert.match(await page.locator("#firstHuntStatus").textContent(),/Collection could not be saved/);
   assert.deepEqual(JSON.parse((await saved(page)).collection),[]);
   const family=await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterDiscoveryExpansion")).firstHuntFamily);
   assert.ok(family);
   assert.equal(await page.locator("#scanFirstHunt").isVisible(),true,"starter retry must remain accessible");
   await page.locator("#scanFirstHunt").click();
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem("monsterCollection")||"[]").length===1);
   const owned=JSON.parse((await saved(page)).collection);
   assert.equal(owned.length,1);assert.equal(owned[0].familyId,family);
   assert.equal(owned[0].barcode,"FIRST-HUNT");
@@ -1443,6 +1445,7 @@ test("blank guest completes First Hunt, tutorial battle, barcode discovery, dail
   await page.goto(origin+"/?guest=1",{waitUntil:"domcontentloaded"});
   await page.locator("#firstHuntSection").waitFor({state:"visible"});await fits();
   await page.locator("#scanFirstHunt").click();
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem("monsterCollection")||"[]").length===1);
   const starter=JSON.parse((await saved(page)).collection)[0];
   assert.equal(starter.barcode,"FIRST-HUNT");assert.equal(starter.level,1);
   await acknowledgeDiscovery(page);

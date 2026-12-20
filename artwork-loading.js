@@ -58,6 +58,24 @@
     catch { requests.delete(name); resolve(false); }
     return job;
   }
-  window.ScanbornArtwork = Object.freeze({portrait, loadMotion});
+  // Warm only the current online lead(s), using the identical full-quality URL.
+  // Retain at most four image references; no waiting on network or decoding.
+  const warmImages = new Map();
+  function warmBattle(name) {
+    const asset = portrait(name, true);
+    if (!asset || typeof Image !== "function") return;
+    if (!warmImages.has(asset.src)) {
+      const image = new Image();
+      image.decoding = "async";
+      image.onerror = () => {
+        if (warmImages.get(asset.src) === image) warmImages.delete(asset.src);
+      };
+      warmImages.set(asset.src, image);
+      if (warmImages.size > 4) warmImages.delete(warmImages.keys().next().value);
+      image.src = asset.src;
+    }
+    void loadMotion(name);
+  }
+  window.ScanbornArtwork = Object.freeze({portrait, loadMotion, warmBattle});
 })();
 

@@ -94,6 +94,11 @@ function create(native,submit){
  function tick(){
   if(!active||!match)return;
   const remaining=match.phase==='active'?Math.max(0,Math.ceil((Date.parse(match.deadline)-Date.now())/1000)||0):0;
+  const status=byId('pvpArtStatus');
+  if(status){
+    const images=root.querySelectorAll('#playerBattleMonster img,#enemyBattleMonster img');
+    status.hidden=match.phase!=='active'||!Array.from(images).some(img=>!img.complete);
+  }
   byId('pvpTimer').textContent=match.phase==='active'?'Turn '+match.turn+' · '+remaining+'s':match.result||'Complete';
  }
  function panel(group){
@@ -165,6 +170,11 @@ function create(native,submit){
  function present(m){
   if(!m||!['active','done'].includes(m.phase)||!frameFrom(m)){if(active)stop();return false;}
   if(!active){
+    // The opponent is first known from the server snapshot. Warm both leads
+    // immediately, but always mount and enable controls independently of art.
+    for(const name of [m.team?.[m.active]?.name,m.enemyTeam?.[m.enemyActive]?.name]){
+      try{w.ScanbornArtwork?.warmBattle(name);}catch{}
+    }
     if(!native.mount(m))return false;
     active=true;token++;match=m;shownSeq=m.eventSeq||0;shownFrame=frameFrom(m);
     byId('pvpBattleHeader').hidden=false;native.frame(shownFrame,m);
@@ -184,6 +194,7 @@ function create(native,submit){
   if(!active)return;
   active=false;token++;playing=false;match=null;shownSeq=0;shownFrame=null;
   byId('pvpBattleHeader').hidden=true;
+  if(byId('pvpArtStatus'))byId('pvpArtStatus').hidden=true;
   for(const btn of root.querySelectorAll('[data-pvp-action]')){delete btn.dataset.pvpAction;delete btn.dataset.lastPvpLabel;}
   byId('weatherChoice').replaceChildren();byId('hazardChoice').replaceChildren();
   byId('battleItemsButton').hidden=false;
