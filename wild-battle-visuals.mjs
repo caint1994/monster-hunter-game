@@ -95,6 +95,7 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,artw
   function restore(){
     clear();
     removeActions();
+    delete stage.dataset.wildFinalMotion;
     if(!attached)return;
     for(const [node,hidden,display,inert] of original){node.hidden=hidden;node.style.display=display;node.inert=inert;}
     stage.classList.remove("secure-wild-stage");
@@ -112,7 +113,12 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,artw
     // Opening a completed encounter for settlement should not replay effects or
     // load two motion engines. A victory reached in this session still animates.
     if(historicalResult)finished=historicalOutcome;
-    removeActions();
+    const terminal=[ "won","lost" ].includes(historicalOutcome);
+    if(!terminal||!attached)removeActions();
+    else if(actionHost){
+      actionHost.inert=true;
+      for(const button of actionHost.querySelectorAll("button"))button.disabled=true;
+    }
     attached=true;stage.classList.add("secure-wild-stage");
     stage.dataset.polishFast="false";
     for(const node of controls){node.hidden=true;node.style.display="none";node.inert=true;}
@@ -166,12 +172,20 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,artw
     cosmetic(()=>win.ScanbornBattleFX?.finish());
     const winner=outcome==="won"?"player":"enemy";
     if(!reduced()){
+      stage.dataset.wildFinalMotion="true";
+      const id=encounterId;
+      win.setTimeout(()=>{
+        if(attached&&encounterId===id&&finished===outcome){
+          delete stage.dataset.wildFinalMotion;
+          removeActions();
+        }
+      },3600);
       const winnerArt=current[winner]?.art,loserArt=current[other(winner)]?.art;
       // Individual rig scripts wrap the shared reactions API.
       const custom=!win.EmberfangRig?.active(winnerArt)&&!win.EmberfangRig?.active(loserArt)&&cosmetic(()=>win.ScanbornMotion?.finish(winnerArt,loserArt))===true;
       if(!custom&&cosmetic(()=>finishMotion?.(winnerArt,loserArt))!==true)
         cosmetic(()=>win.scanbornReactions?.finish(winnerArt,loserArt));
-    }
+    }else removeActions();
   }
   function draw(event){
     if(!attached||!stage.isConnected||doc.hidden)return;
@@ -239,10 +253,21 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,artw
       timers.push(win.setTimeout(clear,850));
     });
   }
-  function prepare(root){
-    removeActions();
+  function prepare(root,view){
+    const terminal=[ "won","lost" ].includes(view?.receipt?.outcome||view?.battle?.status);
+    const retain=terminal&&attached&&encounterId===view?.encounter?.id&&stage.parentNode===root;
+    if(!retain)removeActions();
     if(stage.parentNode!==root){root.replaceChildren();return;}
-    for(const child of Array.from(root.children))if(child!==stage)child.remove();
+    // The last committed server state may be rendered multiple times during
+    // settlement. Keep its previous utility height and original stage/rigs.
+    for(const child of Array.from(root.children)){
+      if(child===stage)continue;
+      if(retain&&child.classList.contains("secure-battle-utility")){
+        child.inert=true;
+        for(const details of child.querySelectorAll("details"))details.open=false;
+        for(const button of child.querySelectorAll("button"))button.disabled=true;
+      }else child.remove();
+    }
   }
   return {render,play,finish,restore,cancel:clear,enter,mountActions,prepare};
 }

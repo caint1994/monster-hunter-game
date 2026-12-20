@@ -39,13 +39,62 @@ try {
    const menuClosed=switchControl.getAttribute('aria-expanded')==='false'&&root.querySelector('.secure-battle-options').hidden;
    const first=moves.querySelector('button');first.click();
    const before={menuOpen,menuClosed,stableStage,nativeLook,nativeInArena:stage.closest('#battleArena')!==null,actionInStage:moves.parentNode===stage,oneActionGroup:root.querySelectorAll('.secure-wild-actions').length===1,offlineHidden:getComputedStyle(document.getElementById('battleControls')).display==='none'&&getComputedStyle(document.getElementById('nativeExtra')).display==='none',movesBottom:moves.getBoundingClientRect().bottom,scrollWidth:document.documentElement.scrollWidth,viewport:innerWidth,calls,motions};
+   // A confirmed final action must not remove Field/Tactics or move the
+   // original stage before its terminal animation completes.
+   const stageTop=stage.getBoundingClientRect().top;
+   const enemyRig=stage.querySelector('#enemyBattleMonster .battle-artwork');
+   const utility=root.querySelector('.secure-battle-utility');
+   state.enemyHP=0;view.battle.status='won';
+   view.receipt={outcome:'won',coins:20,seekerXP:10};
+   draw();presentation.finish(view);
+   const terminalStable=stage.getBoundingClientRect().top===stageTop&&
+     root.querySelector('.secure-battle-utility')===utility&&utility.inert&&
+     enemyRig===stage.querySelector('#enemyBattleMonster .battle-artwork')&&
+     stage.querySelector('.secure-wild-actions').inert&&
+     getComputedStyle(root.querySelector('.secure-wild-result')).visibility==='hidden';
+   draw();
+   const repeatStable=stage.getBoundingClientRect().top===stageTop&&
+     enemyRig===stage.querySelector('#enemyBattleMonster .battle-artwork')&&
+     getComputedStyle(root.querySelector('.secure-wild-result')).visibility==='hidden';
+   await new Promise(resolve=>setTimeout(resolve,3700));
+   const resultVisible=getComputedStyle(root.querySelector('.secure-wild-result')).visibility==='visible'&&
+     stage.getBoundingClientRect().top===stageTop&&!stage.querySelector('.secure-wild-actions');
    presentation.restore();
-   return {...before,restored:stage.parentNode.id==='battleArena',removedActions:!stage.querySelector('.secure-wild-actions')};
+   return {...before,terminalStable,repeatStable,resultVisible,restored:stage.parentNode.id==='battleArena',removedActions:!stage.querySelector('.secure-wild-actions')};
  },{visuals:asModule('wild-battle-visuals.mjs'),panel:asModule('wild-battle-panel.mjs')});
- assert.ok(result.menuOpen&&result.menuClosed&&result.stableStage&&result.nativeLook&&result.nativeInArena&&result.actionInStage&&result.oneActionGroup&&result.offlineHidden&&result.restored&&result.removedActions,JSON.stringify(result));
+ assert.ok(result.menuOpen&&result.menuClosed&&result.stableStage&&result.nativeLook&&result.nativeInArena&&result.actionInStage&&result.oneActionGroup&&result.offlineHidden&&result.terminalStable&&result.repeatStable&&result.resultVisible&&result.restored&&result.removedActions,JSON.stringify(result));
  assert.deepEqual(result.calls,[['core','physical']]);
  assert.deepEqual(result.motions,['Smokewraith','Aquavelle']);
  assert.ok(result.scrollWidth<=result.viewport,JSON.stringify(result));
  assert.ok(result.movesBottom<=650,JSON.stringify(result));
  console.log('Wild battle mobile layout, server-only controls, motion loading and restoration passed:',result);
+ // PvP shares the native stage, but a completed RPC snapshot must not
+ // remove the top panels or reflow the live header while effects play.
+ await page.setContent('<meta name="viewport" content="width=device-width,initial-scale=1"><main class="game"><section id="battleSection" style="display:block"></section></main>');
+ await page.evaluate(html=>{
+   const source=new DOMParser().parseFromString(html,'text/html');
+   document.getElementById('battleSection').append(source.querySelector('#battleArena'));
+   document.getElementById('battleArena').style.display='block';
+   for(const style of source.querySelectorAll('style'))document.head.append(style);
+ },html);
+ for(const file of ['style.css','battle-focus.css'])await page.addStyleTag({content:readFileSync(new URL('../'+file,import.meta.url),'utf8')});
+ await page.addScriptTag({content:readFileSync(new URL('../online-battle-view.js',import.meta.url),'utf8')});
+ const online=await page.evaluate(()=>{
+   const stage=document.querySelector('.battle-stage-3d'),utility=document.getElementById('battleUtility');
+   const row={name:'Emberfang',familyId:'fire',hp:100,maxHp:100};
+   const match={id:'test-pvp',phase:'active',seat:'a',mode:'competitive',channel:'friend',opponent:'Fixture Opponent',turn:3,eventSeq:0,team:[row],enemyTeam:[row],active:0,enemyActive:0,actions:[],field:{},overload:{}};
+   const controller=window.ScanbornOnlineBattleView.create({mount:()=>true,frame(){},result(){},unmount(){}},()=>{});
+   controller.present(match);
+   const top=stage.getBoundingClientRect().top;
+   const headerHeight=document.getElementById('pvpBattleHeader').getBoundingClientRect().height;
+   controller.present({...match,phase:'done',result:'Victory',actions:[]});
+   controller.setBusy(false,false);
+   const stable=Math.abs(stage.getBoundingClientRect().top-top)<1&&utility.inert&&
+     Math.abs(document.getElementById('pvpBattleHeader').getBoundingClientRect().height-headerHeight)<1&&
+     !document.getElementById('overloadPanel').hidden&&!document.getElementById('fieldMenu').hidden&&!document.getElementById('turnTactics').hidden;
+   controller.stop();
+   return {stable,headerReset:!document.getElementById('pvpBattleHeader').style.height};
+ });
+ assert.ok(online.stable&&online.headerReset,JSON.stringify(online));
+ console.log('Online terminal snapshot retained the battlefield and header:',online);
 }finally{await browser.close();}

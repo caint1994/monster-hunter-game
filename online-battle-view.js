@@ -51,6 +51,25 @@ function create(native,submit){
  }
  function drawControls(){
   if(!active||!match)return;
+  if(match.phase==='done'){
+    const header=byId('pvpBattleHeader');
+    // Preserve the status header's occupied height when the timer/concede
+    // labels become result labels; their text can wrap differently on iPhone.
+    if(!header.style.height){
+      header.style.height=header.getBoundingClientRect().height+'px';
+      header.style.boxSizing='border-box';
+    }
+    for(const menu of byId('battleUtility').querySelectorAll('details'))menu.open=false;
+    for(const button of root.querySelectorAll('#battleControls button,#battleUtility button,#battleItemsPanel button,#squadSwitchPanel button'))button.disabled=true;
+    byId('battleItemsPanel').hidden=true;byId('squadSwitchPanel').hidden=true;
+    byId('battleUtility').inert=true;
+    byId('battleTurnStatus').textContent=playing?'Resolving turn — watch the battle':match.result;
+    byId('pvpActionStatus').textContent=playing?'Resolving turn':match.result;
+    byId('pvpExitBattle').disabled=busy||playing||interrupted;
+    byId('pvpExitBattle').textContent='Return to Arena';
+    root.setAttribute('aria-busy',String(playing||busy||interrupted));
+    tick();return;
+  }
   const actions=match.actions||[],moves=actions.filter(a=>a.group==='moves'&&!['Guard','Role','Signature'].includes(a.id));
   coreIds.forEach((id,i)=>assign(byId(id),moves[i],true));
   for(const [id,key] of Object.entries(fixed)){
@@ -87,7 +106,6 @@ function create(native,submit){
   byId('pvpLiveInfo').textContent=modeName(match.mode)+(match.mode==='competitive'&&!match.ranked?' · Unranked':'')+' · '+(match.channel==='friend'?'Friend':'Online')+' · '+(match.opponent||'Opponent');
   byId('pvpExitBattle').disabled=busy||playing||interrupted;
   byId('pvpExitBattle').textContent=match.phase==='done'?'Return to Arena':'Concede';
-  if(match.phase==='done'){for(const menu of ['overloadPanel','turnTactics','fieldMenu'])byId(menu).open=false;}
   if(match.replacement&&!blocked()&&byId('squadSwitchPanel').hidden)panel('switch');
   tick();
  }
@@ -97,7 +115,7 @@ function create(native,submit){
   const status=byId('pvpArtStatus');
   if(status){
     const images=root.querySelectorAll('#playerBattleMonster img,#enemyBattleMonster img');
-    status.hidden=match.phase!=='active'||!Array.from(images).some(img=>!img.complete);
+    if(match.phase==='active')status.hidden=!Array.from(images).some(img=>!img.complete);
   }
   byId('pvpTimer').textContent=match.phase==='active'?'Turn '+match.turn+' · '+remaining+'s':match.result||'Complete';
  }
@@ -194,6 +212,8 @@ function create(native,submit){
   if(!active)return;
   active=false;token++;playing=false;match=null;shownSeq=0;shownFrame=null;
   byId('pvpBattleHeader').hidden=true;
+  byId('pvpBattleHeader').style.removeProperty('height');
+  byId('pvpBattleHeader').style.removeProperty('box-sizing');
   if(byId('pvpArtStatus'))byId('pvpArtStatus').hidden=true;
   for(const btn of root.querySelectorAll('[data-pvp-action]')){delete btn.dataset.pvpAction;delete btn.dataset.lastPvpLabel;}
   byId('weatherChoice').replaceChildren();byId('hazardChoice').replaceChildren();

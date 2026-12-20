@@ -202,9 +202,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       rememberAccount(localStorage, userId);
       if (!testMode) {
         const [{createWildBattleClient}, {renderWildBattlePanel}, {createWildBattleVisuals}] = await Promise.all([
-          import("./wild-battle-client.mjs?v=20261220-wildparity2"),
-          import("./wild-battle-panel.mjs?v=20261220-wildparity2"),
-          import("./wild-battle-visuals.mjs?v=20261220-wildparity2")
+          import("./wild-battle-client.mjs?v=20261220-finalmotion1"),
+          import("./wild-battle-panel.mjs?v=20261220-finalmotion1"),
+          import("./wild-battle-visuals.mjs?v=20261220-finalmotion1")
         ]);
         if (accountEnded) return;
         secureWildPanelRenderer = renderWildBattlePanel;
@@ -10796,6 +10796,9 @@ function updateBattleSignals() {
   playerSignalBar.style.width = currentBattle.playerSignal + "%";
   enemySignalBar.style.width = currentBattle.enemySignal + "%";
   battleTurnText.textContent = "TURN " + currentBattle.turn;
+  if(battleFinished){
+    updateBattleHealth();storeActiveSquadState();saveActiveRivalState();return;
+  }
   const turnStatus=document.getElementById("battleTurnStatus");
   if(turnStatus){
     turnStatus.textContent=battleFinished?"Battle finished — review your results":pacedBattle===currentBattle
@@ -11349,20 +11352,31 @@ function renderBattleNextSteps(won){
   addAction("Edit team / choose battle",()=>battleAgainButton.click());
 }
 
+function resetBattleEndPresentation(){
+  delete battleArena.dataset.finalPresentation;
+  document.getElementById("battleUtility").inert=false;
+  document.getElementById("easyBattleControls").inert=false;
+  battleControls.inert=false;
+}
 function finishBattle(won, message) {
   if (battleFinished) return;
   if(!won&&currentBattle?.mandatoryWildBarcode&&!settleWildEncounter(currentBattle))message+=" Encounter resolution could not be saved; retry after checking storage.";
   const chainSpeed=won&&currentBattle?.autoEnabled&&currentBattle.standardNumber>0&&!currentBattle.replayStage?(currentBattle.easySpeed||1):0;
   const completedBattle=currentBattle, completedSpeed=currentBattle.easySpeed||1;
   battleFinished = true;
+  // The combat outcome is committed now, but the live stage must not reflow
+  // while the final move, impact and both terminal creature poses are playing.
+  const utility=document.getElementById("battleUtility");
+  utility.inert=true;
+  for(const details of utility.querySelectorAll("details"))details.open=false;
+  battleArena.dataset.finalPresentation="true";
+  document.getElementById("easyBattleControls").inert=true;
   const help=beginnerHelpState(beginnerLossStage,beginnerLossCount,currentBattle,won);
   beginnerLossStage=help.stage;beginnerLossCount=help.count;
   currentBattle.beginnerHelp=help.show;
-  globalThis.window?.ScanbornWeather?.sync(null);
-  renderBattleConditionGuide(currentBattle);
   stopEasyBattle(currentBattle,"");
-  document.getElementById("firstBattleTip").hidden = true;
   const presentMotion=()=>{
+  globalThis.window?.ScanbornWeather?.sync(null);
   globalThis.window?.ScanbornBattleFX?.finish();
   const winnerArt = (won?playerBattleMonster:enemyBattleMonster).querySelector(".creature-artwork");
   const loserArt = (won?enemyBattleMonster:playerBattleMonster).querySelector(".creature-artwork");
@@ -11397,11 +11411,8 @@ function finishBattle(won, message) {
   battleItemsPanel.hidden = true;
   squadSwitchPanel.hidden = true;
   squadSwitchButton.disabled = true;
-  battleControls.style.display = "none";
-  document.getElementById("turnTactics").hidden=true;
-  document.getElementById("overloadPanel").hidden=true;
-  document.getElementById("fieldMenu").hidden=true;
-  document.getElementById("fieldStatus").hidden=true;
+  // Leave the upper utility panels and the move grid in their existing positions.
+  battleControls.inert=true;
 
   battleResult.className = won ? "battle-result victory" : "battle-result defeat";
   battleResultTitle.textContent = won ? "🏆 VICTORY!" : "BATTLE LOST";
@@ -11490,7 +11501,9 @@ function finishBattle(won, message) {
   const finalTurnStatus=document.getElementById("battleTurnStatus");
   const presentResult=()=>{
     if(currentBattle!==completedBattle||!battleFinished)return;
-    if(typeof currentSection==="undefined"||currentSection==="battleSection"&&battleArena.style.display!=="none")presentMotion();
+    delete battleArena.dataset.finalPresentation;
+    battleControls.style.display="none";
+    document.getElementById("easyBattleControls").hidden=true;
     if(finalTurnStatus)finalTurnStatus.textContent=completedBattle.developerPractice?"Test battle complete":won?"Victory — view your rewards below":"Defeat — view the battle result below";
     battleResult.style.display = "block";
     globalThis.window?.ScanbornTransitions?.result(completedBattle,won,chainSpeed);
@@ -11499,10 +11512,19 @@ function finishBattle(won, message) {
       scheduleNextEasyBattle(completedBattle,chainSpeed);
   };
   // Progress is already saved; the final hit gets its own presentation window.
-  if(completedSpeed>1)presentResult();
-  else{
+  const visible=()=>currentBattle===completedBattle&&battleFinished&&currentSection==="battleSection"&&battleArena.style.display!=="none";
+  if(completedSpeed>1||reducedMotionRequested()||document.hidden){
+    if(visible())presentMotion();
+    presentResult();
+  }else{
     if(finalTurnStatus)finalTurnStatus.textContent="Final action — showing battle result shortly";
-    setTimeout(presentResult,battleActionWait(completedBattle));
+    setTimeout(()=>{
+      if(!visible()){presentResult();return;}
+      presentMotion();
+      // The longest creature-specific result animations take about 2.7 s.
+      // Keep the original battlefield mounted until they have settled.
+      setTimeout(presentResult,3600);
+    },battleActionWait(completedBattle));
   }
 }
 
@@ -11547,6 +11569,7 @@ function finishBattle(won, message) {
  function renderEasyBattleControls(b){
    const panel=document.getElementById("easyBattleControls");
    if(!panel)return;
+   if(battleArena.dataset.finalPresentation==="true")return;
    const visible=!battleFinished&&easyBattleEligible(b);
    panel.hidden=!visible;
    if(!visible){
@@ -11649,7 +11672,6 @@ function queueForcedSwitch(battle,side,replace) {
   },3600);
 }
 function lockBattleTurn(battle) {
-  if(typeof currentSection!=="undefined"&&currentSection==="battleSection")globalThis.window?.scrollTo?.(0,0);
   pacedBattle = battle;
   battleArena.setAttribute("aria-busy", "true");
   const status=document.getElementById("battleTurnStatus");
@@ -11663,7 +11685,6 @@ function unlockBattleTurn(battle) {
   if (currentBattle === battle) updateBattleSignals();
 }
 battleArena.addEventListener("click", event => {
-  if(event.target.closest?.("#battleControls button,#battleItemsPanel button,#squadSwitchPanel button,[data-overload],[data-field],[data-plan]"))globalThis.window?.scrollTo?.(0,0);
   if(event.target.closest?.("#autoBattleToggle,#battleSpeedButton"))return;
   if((currentBattle?.autoEnabled||currentBattle?.autoChainTimer!=null)&&event.target.closest?.("button"))stopEasyBattle(currentBattle,"Auto paused — manual control.");
   if (pacedBattle && pacedBattle === currentBattle && !battleFinished) {
@@ -12185,6 +12206,7 @@ function startArenaBattle(tutorial = false) {
   document.getElementById("overloadPanel").open=false;
   document.getElementById("fieldMenu").open=false;
   battleFinished = false;
+  resetBattleEndPresentation();
   const startingTurnStatus=document.getElementById("battleTurnStatus");
   if(startingTurnStatus)startingTurnStatus.textContent="Your turn — choose a move";
   playerIsDefending = false;
@@ -13446,6 +13468,7 @@ battleAgainButton.addEventListener("click", () => {
   rivalModeSelected = false;
   selectedRegion = null;
   battleFinished = false;
+  resetBattleEndPresentation();
   playerIsDefending = false;
   shieldCapsuleActive = false;
   specialButton.hidden = true;
@@ -13896,7 +13919,6 @@ function renderSecureWild({deferFinish=false}={}){
     const presentation=visual?{view:before}:null;
     if(presentation){
       secureWildPresentation=presentation;
-      globalThis.window?.scrollTo?.(0,0);
       secureWildVisuals?.cancel();
     }
     try{
@@ -14087,7 +14109,7 @@ window.ScanbornNativePvP={
     stopEasyBattle(currentBattle,'');window.showSection('battleSection');
     currentBattle=null; // abandoned/finished local encounters never become online state
     onlineNativeActive=true;onlineVisualSeat=match.seat;onlineVisualBattle=null;onlineResultShown=false;onlineVisualMembers.clear();
-    battleFinished=false;playerIsDefending=false;shieldCapsuleActive=false;
+    battleFinished=false;resetBattleEndPresentation();playerIsDefending=false;shieldCapsuleActive=false;
     battleSetup.style.display='none';battleArena.style.display='block';battleArena.dataset.onlinePvp='true';
     battleControls.style.display='grid';battleResult.style.display='none';battleResultArtwork.replaceChildren();
     document.getElementById('firstBattleTip').hidden=true;document.getElementById('battleTypeLegend').hidden=false;
@@ -14105,6 +14127,8 @@ window.ScanbornNativePvP={
   result(match){
     if(!onlineNativeActive||onlineResultShown)return;onlineResultShown=true;
     const won=match.result==='Victory',draw=match.result==='Draw';
+    document.getElementById('battleUtility').inert=true;
+    battleControls.inert=true;
     window.ScanbornWeather?.sync(null);window.ScanbornBattleFX?.finish();
     if(!draw&&onlineVisualBattle){
       const winner=(won?playerBattleMonster:enemyBattleMonster).querySelector('.creature-artwork'),loser=(won?enemyBattleMonster:playerBattleMonster).querySelector('.creature-artwork');
@@ -14121,13 +14145,16 @@ window.ScanbornNativePvP={
     document.getElementById('battleResultOverview').replaceChildren();
     document.getElementById('battleResultMessage').textContent=match.note||'Battle complete.';
     document.getElementById('storyBattleVictory').hidden=true;document.getElementById('continueClubInvite').hidden=true;
-    battleAgainButton.textContent='RETURN TO ONLINE ARENA';battleResult.style.display='block';
+    battleAgainButton.textContent='RETURN TO ONLINE ARENA';
+    const finishedBattle=onlineVisualBattle;
+    const reveal=()=>{if(onlineNativeActive&&onlineResultShown&&onlineVisualBattle===finishedBattle)battleResult.style.display='block';};
+    if(draw||reducedMotionRequested()||document.hidden)reveal();else setTimeout(reveal,3600);
   },
   unmount(){
     if(!onlineNativeActive)return;
     onlineNativeActive=false;onlineVisualBattle=null;onlineVisualMembers.clear();
     window.ScanbornBattleFX?.reset();window.ScanbornWeather?.sync(null);window.ScanbornTransitions?.reset?.();
-    delete battleArena.dataset.onlinePvp;currentBattle=null;battleFinished=false;
+    delete battleArena.dataset.onlinePvp;currentBattle=null;battleFinished=false;resetBattleEndPresentation();
     battleAgainButton.textContent='CHOOSE ANOTHER SCANBORN';window.showSection('battleSection');
   }
 };

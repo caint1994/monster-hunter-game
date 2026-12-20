@@ -242,3 +242,9 @@
 }
 
 #secureWildBattlePanel .secure-menu-close{grid-column:1/-1;background:#33485d;color:#f2f6fb;min-height:44px}
+
+/* Keep the result below the original battlefield until the terminal poses settle. */
+#secureWildBattlePanel:has(.secure-wild-stage[data-wild-final-motion="true"]) .secure-wild-result {
+  visibility:hidden;
+}
+#battleUtility[inert],#secureWildBattlePanel .secure-battle-utility[inert] {pointer-events:none}

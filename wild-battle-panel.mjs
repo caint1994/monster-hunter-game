@@ -1,6 +1,6 @@
 // Render exclusively from server snapshots. Never call the offline combat engine.
 export function renderWildBattlePanel({root, client, view=client.view(), execute, moveLabel, movePreview, specialLabel, rolePreview, artwork, speciesType, onReload, presentation}) {
-  if(view.battle?.state&&presentation?.prepare)presentation.prepare(root);else root.replaceChildren();
+  if(view.battle?.state&&presentation?.prepare)presentation.prepare(root,view);else root.replaceChildren();
   const {encounter,battle,receipt,busy,uncertain}=view;
   const doc=root.ownerDocument;
   const add=(tag,text,parent=root)=>{const node=doc.createElement(tag);node.textContent=text;parent.append(node);return node;};
@@ -13,10 +13,11 @@ export function renderWildBattlePanel({root, client, view=client.view(), execute
   const state=battle?.state;
   if(receipt){
     if(state)presentation?.render(root,view);else presentation?.restore();
-    add("h3",receipt.outcome==="won"?"Victory!":"Defeated");
-    add("p",receipt.coins+" Honour Coins • "+receipt.seekerXP+" Seeker XP");
-    for(const award of receipt.monsterXP||[])add("p","Monster XP: +"+award.xp+" • Levels gained: "+award.levels);
-    button("Load settled account progress",()=>onReload(receipt));
+    const result=add("div","");result.className="secure-wild-result";
+    add("h3",receipt.outcome==="won"?"Victory!":"Defeated",result);
+    add("p",receipt.coins+" Honour Coins • "+receipt.seekerXP+" Seeker XP",result);
+    for(const award of receipt.monsterXP||[])add("p","Monster XP: +"+award.xp+" • Levels gained: "+award.levels,result);
+    button("Load settled account progress",()=>onReload(receipt),false,result);
     return;
   }
   if(!state){
@@ -78,9 +79,10 @@ export function renderWildBattlePanel({root, client, view=client.view(), execute
   }
   }
   if(["won","lost"].includes(battle.status)){
-    add("p","Battle complete. Secure reward settlement is pending.");
-    button("Retry settlement",()=>client.settle(),uncertain);
-    button("Refresh battle",()=>client.refresh());return;
+    const result=add("div","");result.className="secure-wild-result";
+    add("p","Battle complete. Secure reward settlement is pending.",result);
+    button("Retry settlement",()=>client.settle(),uncertain,result);
+    button("Refresh battle",()=>client.refresh(),false,result);return;
   }
   if(uncertain)add("p","Connection interrupted. Refresh before taking another action.");
   const actions=add("div","");actions.className="secure-wild-actions";actions.setAttribute("role","group");actions.setAttribute("aria-label","Battle moves");
