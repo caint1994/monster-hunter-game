@@ -1299,7 +1299,7 @@ test("collection cards move and return monsters through the Reserve shortcut", a
   app.browserWindow.openMonsterReserve();
   assert.equal(app.el("collectionSection").style.display, "block");
   assert.equal(app.el("reserveMonstersButton")["aria-pressed"], "true");
-  await findText(app.el("collectionList").children[0], "Return to BornDex").click();
+  await findText(app.el("collectionList").children[0], "Return to active collection").click();
   assert.equal(savedMonsters(app)[0].reserved, false);
   assert.equal(app.el("reserveMonstersButton").textContent, "Sanctuary (0)");
 });
@@ -1317,7 +1317,7 @@ test("reserve persists through reload, hides monsters from squad selection and c
   reopened.browserWindow.showSection("collectionSection");
   await reopened.el("reserveMonstersButton").click();
   const reserve = await openFirstMonster(reopened);
-  await findText(reserve, "Return to BornDex").click();
+  await findText(reserve, "Return to active collection").click();
   assert.equal(savedMonsters(reopened)[0].reserved, false);
   reopened.browserWindow.showSection("battleSection");
   await reopened.el("arenaModeButton").click();
