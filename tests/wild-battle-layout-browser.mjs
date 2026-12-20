@@ -31,12 +31,18 @@ try {
    const nativeLook=!!root.querySelector(".secure-field")&&!!root.querySelector(".secure-tactics")&&!!root.querySelector('[data-battle-control="special"]')&&getComputedStyle(root.querySelector('[data-battle-control="attack"]')).backgroundImage.includes('163, 59, 66');
 
    const moves=root.querySelector('.secure-wild-actions');
+   const switchControl=moves.querySelector('[data-battle-control="switch"]');switchControl.click();
+   const menuOpen=switchControl.getAttribute('aria-expanded')==='true'&&!root.querySelector('.secure-battle-options').hidden;
+   // Close through the visible switch menu rather than the underlying grid.
+   const closeButton=Array.from(root.querySelectorAll('.secure-menu-close')).find(b=>b.textContent==='Close switch menu');
+   closeButton.click();
+   const menuClosed=switchControl.getAttribute('aria-expanded')==='false'&&root.querySelector('.secure-battle-options').hidden;
    const first=moves.querySelector('button');first.click();
-   const before={stableStage,nativeLook,nativeInArena:stage.closest('#battleArena')!==null,actionInStage:moves.parentNode===stage,oneActionGroup:root.querySelectorAll('.secure-wild-actions').length===1,offlineHidden:getComputedStyle(document.getElementById('battleControls')).display==='none'&&getComputedStyle(document.getElementById('nativeExtra')).display==='none',movesBottom:moves.getBoundingClientRect().bottom,scrollWidth:document.documentElement.scrollWidth,viewport:innerWidth,calls,motions};
+   const before={menuOpen,menuClosed,stableStage,nativeLook,nativeInArena:stage.closest('#battleArena')!==null,actionInStage:moves.parentNode===stage,oneActionGroup:root.querySelectorAll('.secure-wild-actions').length===1,offlineHidden:getComputedStyle(document.getElementById('battleControls')).display==='none'&&getComputedStyle(document.getElementById('nativeExtra')).display==='none',movesBottom:moves.getBoundingClientRect().bottom,scrollWidth:document.documentElement.scrollWidth,viewport:innerWidth,calls,motions};
    presentation.restore();
    return {...before,restored:stage.parentNode.id==='battleArena',removedActions:!stage.querySelector('.secure-wild-actions')};
  },{visuals:asModule('wild-battle-visuals.mjs'),panel:asModule('wild-battle-panel.mjs')});
- assert.ok(result.stableStage&&result.nativeLook&&result.nativeInArena&&result.actionInStage&&result.oneActionGroup&&result.offlineHidden&&result.restored&&result.removedActions,JSON.stringify(result));
+ assert.ok(result.menuOpen&&result.menuClosed&&result.stableStage&&result.nativeLook&&result.nativeInArena&&result.actionInStage&&result.oneActionGroup&&result.offlineHidden&&result.restored&&result.removedActions,JSON.stringify(result));
  assert.deepEqual(result.calls,[['core','physical']]);
  assert.deepEqual(result.motions,['Smokewraith','Aquavelle']);
  assert.ok(result.scrollWidth<=result.viewport,JSON.stringify(result));

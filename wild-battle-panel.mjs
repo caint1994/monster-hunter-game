@@ -117,10 +117,23 @@ export function renderWildBattlePanel({root, client, view=client.view(), execute
     button(label+" × "+qty,()=>client.action("item",key),locked||!qty||(key==="potion"&&state.playerHP===state.playerMaxHP)||(key==="battery"&&state.playerSignal===100),itemMenu.options,{kind:"item",key});
   }
   extras.hidden=true;
-  const toggle=(menu,other)=>{extras.hidden=false;other.details.open=false;menu.details.open=!menu.details.open;extras.hidden=!menu.details.open;};
-  for(const [title,menu,other,kind] of [["🎒 USE ITEM",itemMenu,squadMenu,"item"],["🔄 SWITCH SCANBORN",squadMenu,itemMenu,"switch"]]){
+  const menuControls=new Map();
+  function closeMenus(){
+    for(const [menu,control] of menuControls){menu.details.open=false;control.setAttribute("aria-expanded","false");}
+    extras.hidden=true;
+  }
+  for(const [title,menu,kind] of [["🎒 USE ITEM",itemMenu,"item"],["🔄 SWITCH SCANBORN",squadMenu,"switch"]]){
     const control=add("button",title,actions);control.type="button";control.dataset.battleControl=kind;control.disabled=busy||locked;
-    control.addEventListener("click",()=>toggle(menu,other));
+    control.setAttribute("aria-expanded","false");
+    menuControls.set(menu,control);
+    const close=add("button",kind==="switch"?"Close switch menu":"Close item menu",menu.options);
+    close.type="button";close.className="secure-menu-close";
+    menu.options.prepend(close);
+    close.addEventListener("click",()=>{closeMenus();control.focus({preventScroll:true});});
+    control.addEventListener("click",()=>{
+      const wasOpen=menu.details.open;closeMenus();
+      if(!wasOpen){extras.hidden=false;menu.details.open=true;control.setAttribute("aria-expanded","true");close.focus({preventScroll:true});}
+    });
   }
   if(view.capabilities?.includes("special")&&state.playerCombat.level>=50&&specialLabel){
     const special=button("SPECIAL: "+specialLabel(state.playerCombat).toUpperCase(),()=>client.action("special"),locked||state.specialUsed||(state.playerCombat.familyId==="water"&&state.playerHP===state.playerMaxHP)||state.playerCondition?.kind==="signal jam"&&state.playerCondition.remaining>0,actions,{kind:"special"});

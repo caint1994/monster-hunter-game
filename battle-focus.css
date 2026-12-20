@@ -240,3 +240,5 @@
  :root:not(.scanborn-large-text) #battleArena .secure-wild-actions .core-move[data-compact-label]{font-size:0;line-height:0}
  :root:not(.scanborn-large-text) #battleArena .secure-wild-actions .core-move[data-compact-label]::before{content:attr(data-compact-label);font-size:10.5px;line-height:1.12;white-space:pre-line;display:block}
 }
+
+#secureWildBattlePanel .secure-menu-close{grid-column:1/-1;background:#33485d;color:#f2f6fb;min-height:44px}

@@ -765,7 +765,7 @@ test('an active secure wild battle restores the server turn and applies the next
     const activeChoice=panel.locator(".battle-switch-card").first();
     assert.match(await activeChoice.locator(".battle-switch-summary").textContent(),/80\/100 HP/);
     assert.equal(await activeChoice.isDisabled(),true);
-    await panel.locator('[data-battle-control="switch"]').click();
+    await panel.getByRole("button",{name:"Close switch menu"}).click();
     assert.equal(await panel.locator('#battleControls').isVisible(),false);
     assert.equal(await panel.locator('#battleControls').evaluate(el=>el.inert),true);
     const compact=await page.evaluate(()=>{
