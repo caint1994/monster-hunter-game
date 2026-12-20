@@ -3113,11 +3113,13 @@ test("V133.1 expedition routes preserve legacy indices and enforce eligibility a
  let count=500;
  const make=()=>({children:[],classList:{add(){}},setAttribute(){},append(...x){this.children.push(...x)},prepend(...x){this.children.unshift(...x)},replaceChildren(){this.children=[]}});
  const panel=make(),m={barcode:"a",level:100,name:"Seeker"},low={barcode:"b",level:1,name:"Rookie"};
- const ctx=vm.createContext({document:{createElement:make,getElementById:()=>panel},expansion:{},collection:[m,low],selectedSquad:[],uniqueDiscoveryCount:()=>count,inventory:{potion:0,battery:0,training:0,crystal:0},itemCatalog:Object.fromEntries(["potion","battery","training","crystal"].map(k=>[k,{name:k,emoji:""}])),inventoryWritable:true,expansionWritable:true,gameStorage:{setItem(){}},inventoryKey:"inventory",rewardCelebration:()=>{},alert:()=>{}});
+ const ctx=vm.createContext({document:{createElement:make,getElementById:()=>panel},expansion:{claims:{}},mythicalFamilies:[{id:"mythwater",forms:[{name:"Krakenor"}]},{id:"mythfire",forms:[{name:"Lavathan"}]},{id:"mythearth",forms:[{name:"Oaklord"}]},{id:"mythelectric",forms:[{name:"Thundoraptor"}]}],collection:[m,low],selectedSquad:[],uniqueDiscoveryCount:()=>count,inventory:{potion:0,battery:0,training:0,crystal:0},itemCatalog:Object.fromEntries(["potion","battery","training","crystal"].map(k=>[k,{name:k,emoji:""}])),inventoryWritable:true,expansionWritable:true,gameStorage:{setItem(){}},inventoryKey:"inventory",rewardCelebration:()=>{},alert:()=>{}});
  ctx.saveExpansion=n=>{ctx.expansion=n;return true};
  ctx.activeMonsters = () => ctx.collection.filter(monster => !monster.reserved);
  ctx.getBattleType=()=> "water";
- vm.runInContext(script.slice(p,q),ctx);
+ const guardianStart=script.indexOf("const guardianExpeditionFamilies="),guardianEnd=script.indexOf("// V73: research",guardianStart);
+ assert.ok(guardianStart>=0&&guardianEnd>guardianStart);
+ vm.runInContext(script.slice(guardianStart,guardianEnd)+script.slice(p,q),ctx);
  assert.equal(vm.runInContext("expeditionRoutes.length",ctx),7);
  assert.equal(vm.runInContext("expeditionRoutes[3].name",ctx),"Storm Expedition");
  ctx.renderExpeditions();
@@ -3141,6 +3143,7 @@ test("V133.1 expedition routes preserve legacy indices and enforce eligibility a
  ctx.saveExpansion=save;ctx.renderExpeditions();
  const ready=activeCard().children[4];assert.equal(ready.disabled,false);
  ready.onclick();ready.onclick();assert.equal(ctx.inventory.crystal,5);assert.equal(ctx.expeditionActive(),null);
+ assert.equal(Object.values(ctx.expansion.claims).filter(x=>x.kind==="essence"&&x.family==="mythelectric").length,5);
 });
 
  test("paced battle separates actions and unlocks after both timers", async () => {

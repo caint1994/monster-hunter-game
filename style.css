@@ -3223,7 +3223,10 @@ html:has(#scannerRevealDialog[open]),body:has(#scannerRevealDialog[open]){overfl
 /* Compact mobile release chooser: text rows retain original monster artwork
    on collection cards; no new artwork or animations are loaded by the chooser. */
 .collection-release-open{min-height:44px;margin:6px 0;width:100%;border:1px solid #718aa3;background:#172a3e;color:#eaf4ff;}
-.bulk-release-dialog{box-sizing:border-box;width:min(94vw,540px);max-width:540px;max-height:calc(100dvh - 24px);padding:14px;border:1px solid #3c6985;border-radius:18px;background:#101d2e;color:#eaf5ff;overflow:auto;overscroll-behavior:contain;}
+/* Fixed-position percentage bounds update with the layout viewport, even while
+   mobile viewport units are settling after an orientation or viewport change. */
+.bulk-release-dialog{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:calc(100% - 24px);max-width:540px;min-width:0;height:fit-content;min-height:0;max-height:calc(100% - 24px);max-height:min(calc(100% - 24px),calc(100dvh - 24px));padding:14px;border:1px solid #3c6985;border-radius:18px;background:#101d2e;color:#eaf5ff;overflow:auto;overscroll-behavior:contain;}
+.bulk-release-dialog>*{min-width:0;max-width:100%;}
 .bulk-release-dialog[open]{display:flex;flex-direction:column;gap:8px;}
 .bulk-release-dialog::backdrop{background:#040a14c9;}
 .bulk-release-header,.bulk-release-count{display:flex;justify-content:space-between;align-items:center;gap:8px;}
@@ -3232,11 +3235,11 @@ html:has(#scannerRevealDialog[open]),body:has(#scannerRevealDialog[open]){overfl
 .bulk-release-dialog button,.bulk-release-dialog input,.bulk-release-dialog select{min-height:44px;box-sizing:border-box;margin:0;font-size:16px;}
 .bulk-release-header button,.bulk-release-count button{width:auto;flex:0 0 auto;}
 .bulk-release-dialog input,.bulk-release-dialog select{width:100%;max-width:100%;border-radius:9px;padding:8px;background:#0c1826;border:1px solid #55728c;color:#eaf5ff;}
-.bulk-release-filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end;}
+.bulk-release-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:end;}
 .bulk-release-filters label{font-size:12px;text-align:left;min-width:0;}
 .bulk-release-filters button{grid-column:1/-1;}
 .bulk-release-filters button[aria-pressed="true"]{outline:2px solid #72dfe7;outline-offset:-3px;}
-#bulkReleaseList{display:grid;gap:6px;min-height:76px;overflow:auto;overscroll-behavior:contain;flex:1 1 250px;}
+#bulkReleaseList{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;min-height:76px;min-width:0;overflow:auto;overscroll-behavior:contain;flex:1 1 250px;}
 .bulk-release-row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:9px;border:1px solid #405b73;background:#172b40;color:#eaf5ff;border-radius:10px;}
 .bulk-release-row>div{min-width:0;display:grid;gap:2px;}
 .bulk-release-row strong,.bulk-release-row small{display:block;overflow-wrap:anywhere;}

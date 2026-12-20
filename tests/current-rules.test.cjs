@@ -279,10 +279,11 @@ test("expedition reward requires sufficient discoveries, refunds failed saves an
  let count=14,celebrations=0;
  const active={barcode:"a",baseline:10,route:0};
  const assigned={barcode:"a",name:"Tideclaw",nickname:"Scout"};
- const c=vm.createContext({active,assigned,expansion:{expedition:active},inventory:{potion:0},inventoryWritable:true,expansionWritable:true,inventoryKey:"inventory",gameStorage:{setItem(){}},uniqueDiscoveryCount:()=>count,alert:()=>{},root:{},renderExpeditions:()=>{},rewardCelebration:()=>{celebrations++;},itemCatalog:{potion:{name:"Potion",emoji:"P"}}});
+ const c=vm.createContext({active,assigned,index:0,guardianExpeditionFamilies:["guardian"],mythicalFamilies:[{id:"guardian"}],guardianName:()=>"Guardian",expansion:{expedition:active,claims:{}},inventory:{potion:0},inventoryWritable:true,expansionWritable:true,inventoryKey:"inventory",gameStorage:{setItem(){}},uniqueDiscoveryCount:()=>count,alert:()=>{},root:{},renderExpeditions:()=>{},rewardCelebration:()=>{celebrations++;},itemCatalog:{potion:{name:"Potion",emoji:"P"}}});
  const routesStart=source.indexOf("const expeditionRoutes="),routesEnd=source.indexOf("function expeditionRequired",routesStart);
  assert.ok(routesStart>=0&&routesEnd>routesStart);
  vm.runInContext(source.slice(routesStart,routesEnd)+fn("expeditionRequired","function renderExpeditions"),c);
+ vm.runInContext(fn("guardianEssenceCount","// V73: research"),c);
  c.route=vm.runInContext("expeditionRoutes[active.route]",c);
  c.required=c.expeditionRequired(c.route,active);
  assert.equal(c.required,5);assert.equal(c.expeditionRequired(c.route,{specialised:true}),4);
@@ -298,6 +299,7 @@ test("expedition reward requires sufficient discoveries, refunds failed saves an
  c.inventory.potion=0;claim();claim();
  assert.equal(c.inventory.potion,2);assert.equal(c.expeditionActive(),null);assert.equal(celebrations,1);
  assert.equal(c.expansion.expeditionHistory.rewards.potion,2);
+ assert.equal(Object.keys(c.expansion.claims).length,5);
  assert.match(vm.runInContext("expeditionNotice",c),/Scout returned/);
 });
 
@@ -359,6 +361,20 @@ function restoreFixture(){
 test("full backup restores supported versions and progression",async()=>{
  for(const version of [38,45]){const f=restoreFixture();await f.run(version);assert.equal(f.reloads(),1);assert.equal(f.storage.get("coins"),"250");assert.equal(f.storage.get("medals"),"[0,1]");assert.equal(f.storage.get("expansion"),f.data.expansion);}
 });
+test("guardian essence receipts round-trip through the existing full backup format",async()=>{
+ const f=restoreFixture();
+ f.c.families.push({id:"mythwater"});
+ const ex=JSON.parse(f.data.expansion);
+ ex.claims.legacyEssence={kind:"essence",family:"mythwater"};
+ for(let i=1;i<=5;i++)ex.claims["GUARDIAN-ESSENCE-EXP-0-1-"+i]={kind:"essence",family:"mythwater"};
+ for(let i=1;i<=10;i++)ex.claims["GUARDIAN-ESSENCE-BOSS-5901234123457-"+i]={kind:"essence",family:"mythwater"};
+ ex.expeditionHistory={total:1,specialised:0,routes:{0:1},monsters:{[f.m.barcode]:1},rewards:{potion:2}};
+ f.data.expansion=JSON.stringify(ex);
+ await f.run();assert.equal(f.reloads(),1);
+ assert.deepEqual(JSON.parse(f.storage.get("expansion")),ex);
+ assert.equal(JSON.parse(f.storage.get("expansion")).equipped[f.m.barcode],"g");
+});
+
 test("full backup restores a dismissed hunter setup", async () => {
  const fixture = restoreFixture();
  const progress = JSON.parse(fixture.data.expansion);

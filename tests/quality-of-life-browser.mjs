@@ -128,7 +128,9 @@ test("pinned monsters are protected from extraction; unpin requires confirmation
  }finally{await context.close();}
 });
 test("release chooser supports mobile multi-select, protection, preview, cancel and persisted Essence",async()=>{
- const {context,page,errors}=await fixture({count:6});
+ // Start narrow, not just after a resize: the complete chooser must fit a
+ // small phone even on its first opening.
+ const {context,page,errors}=await fixture({count:6,width:320,height:740});
  try{
   await page.evaluate(()=>{
     const owned=JSON.parse(localStorage.getItem("monsterCollection"));
@@ -148,10 +150,19 @@ test("release chooser supports mobile multi-select, protection, preview, cancel 
   await page.locator("#collectionReleaseMode").click();
   const dialog=page.locator("#bulkReleaseDialog");await dialog.waitFor({state:"visible"});
   assert.equal(await dialog.evaluate(e=>e.matches(":modal")),true);
-  for(const width of [320,390,430]){
-   await page.setViewportSize({width,height:740});
-   const bounds=await dialog.evaluate(e=>{const b=e.getBoundingClientRect(),confirm=e.querySelector("#bulkReleaseConfirm").getBoundingClientRect();return {left:b.left,right:b.right,height:b.height,viewport:innerWidth,vertical:innerHeight,confirmHeight:confirm.height,overflow:e.scrollWidth-e.clientWidth};});
+  const assertBounds=async width=>{
+   const bounds=await dialog.evaluate(e=>{const b=e.getBoundingClientRect(),confirm=e.querySelector("#bulkReleaseConfirm").getBoundingClientRect();return {left:b.left,right:b.right,top:b.top,bottom:b.bottom,height:b.height,viewport:innerWidth,vertical:innerHeight,confirmHeight:confirm.height,overflow:e.scrollWidth-e.clientWidth};});
+   assert.equal(bounds.viewport,width,JSON.stringify(bounds));
    assert.ok(bounds.left>=0&&bounds.right<=bounds.viewport+1&&bounds.height<=bounds.vertical&&bounds.confirmHeight>=44&&bounds.overflow<2,JSON.stringify(bounds));
+   assert.ok(bounds.top>=0&&bounds.bottom<=bounds.vertical+1,JSON.stringify(bounds));
+  };
+  await assertBounds(320);
+  for(const width of [390,320,390,430]){
+   await page.setViewportSize({width,height:740});
+   // Mobile emulation updates innerWidth before the next rendered frame.
+   // Measure the completed layout, without polling for a passing assertion.
+   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+   await assertBounds(width);
   }
   await page.setViewportSize({width:390,height:844});
   for(const label of ["Keeper","Pinned","Legend","Myth"]){assert.equal(await dialog.getByRole("button",{name:new RegExp("^"+label+" ")}).isEnabled(),false);}
