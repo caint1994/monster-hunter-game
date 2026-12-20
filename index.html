@@ -281,9 +281,17 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <div class="secondary-menu-links">
       <a href="account.html">Seeker Account</a>
       <a href="beta.html">Beta guide &amp; trailer</a>
-      <a href="beta-feedback.html">Report an issue</a>
+      <a id="betaFeedbackLink" href="beta-feedback.html">Report an issue</a>
       <a href="privacy.html">Privacy &amp; support</a>
     </div>
+    <script>
+      document.addEventListener("DOMContentLoaded",()=>{
+        const link=document.getElementById("betaFeedbackLink");
+        const script=document.querySelector('script[src^="script.js?v="]');
+        const build=script?new URL(script.src,location.href).searchParams.get("v"):"";
+        if(link&&/^20\d{6}-[a-z0-9-]{1,48}$/.test(build||""))link.href="beta-feedback.html?build="+encodeURIComponent(build);
+      },{once:true});
+    </script>
   </section>
 </section>
 

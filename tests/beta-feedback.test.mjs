@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+const js=readFileSync(new URL('../beta-report.js',import.meta.url),'utf8');
+const html=readFileSync(new URL('../beta-feedback.html',import.meta.url),'utf8');
+function fixture(search='?build=20261219-scan-recovery1'){
+ const nodes={};for(const id of ['reportForm','reportResult','reportText','reportStatus','category','description','loading','diagnostics','safeToShare','copyReport','steps','severity','frequency','gameBuild']){
+  assert.match(html,new RegExp('id="'+id+'"'));
+  nodes[id]={value:'',checked:false,hidden:true,handlers:{},addEventListener(k,v){this.handlers[k]=v},reportValidity(){return true},focus(){this.focused=true},select(){this.selected=true}};
+ }
+ let copied=null,prevented=false;
+ const navigator={userAgent:'Mozilla/5.0 iPhone Version/18.0 Safari/604.1',clipboard:{writeText:async v=>{copied=v}}};
+ vm.runInNewContext(js,{document:{getElementById:k=>nodes[k]},navigator,innerWidth:390,location:{search},URLSearchParams});
+ const submit=()=>nodes.reportForm.handlers.submit({preventDefault(){prevented=true}});
+ Object.assign(nodes.category,{value:'Scanner'});nodes.description.value='Synthetic scan issue';
+ return {nodes,navigator,submit,copied:()=>copied,prevented:()=>prevented};
+}
+test('consent required, no submission and no optional device info by default',()=>{
+ const f=fixture();f.submit();assert.ok(f.prevented());assert.equal(f.nodes.reportResult.hidden,true);
+ f.nodes.safeToShare.checked=true;f.submit();assert.equal(f.nodes.reportResult.hidden,false);
+ assert.match(f.nodes.reportText.value,/Game build: 20261219-scan-recovery1/);assert.doesNotMatch(f.nodes.reportText.value,/Safari|Compact|Mozilla/);
+});
+test('impact, frequency, reproduction and optional broad diagnostics',()=>{
+ const f=fixture();Object.assign(f.nodes.safeToShare,{checked:true});f.nodes.severity.value='Major problem';f.nodes.frequency.value='Sometimes';f.nodes.steps.value='Open scanner\nScan sample';f.nodes.diagnostics.checked=true;f.nodes.loading.value='3–10 seconds';f.submit();
+ for(const value of ['Impact: Major problem','Frequency: Sometimes','Steps to reproduce','Open scanner','Browser family: Safari','Screen category: Compact','3–10 seconds'])assert.ok(f.nodes.reportText.value.includes(value));
+ assert.doesNotMatch(f.nodes.reportText.value,/Mozilla|604.1/);
+});
+test('unknown build and enumerations do not echo arbitrary query values or form options',()=>{
+ const f=fixture('?build=private%40example.com');f.nodes.safeToShare.checked=true;f.nodes.severity.value='tampered';f.nodes.category.value='tampered';f.nodes.frequency.value='tampered';f.nodes.gameBuild.value='also tampered';f.nodes.loading.value='tampered';f.nodes.description.value='x'.repeat(2000);f.nodes.steps.value='y'.repeat(1200);f.submit();
+ const t=f.nodes.reportText.value;assert.match(t,/Game build: Not available/);assert.match(t,/Category: Other/);assert.doesNotMatch(t,/private|tampered/);assert.ok(!t.includes('x'.repeat(1801)));assert.ok(!t.includes('y'.repeat(1001)));
+});
+test('copy only on explicit action and manual selection fallback',async()=>{
+ const f=fixture();f.nodes.safeToShare.checked=true;f.submit();assert.equal(f.copied(),null);await f.nodes.copyReport.handlers.click();assert.equal(f.copied(),f.nodes.reportText.value);assert.match(f.nodes.reportStatus.textContent,/Nothing has been sent/);
+ f.navigator.clipboard=null;await f.nodes.copyReport.handlers.click();assert.ok(f.nodes.reportText.selected);
+});
+test('editing invalidates preview; blank report cannot be built',()=>{
+ const f=fixture();f.nodes.safeToShare.checked=true;f.submit();f.nodes.reportForm.handlers.input();assert.equal(f.nodes.reportResult.hidden,true);assert.equal(f.nodes.reportText.value,'');
+ f.nodes.description.value=' ';f.submit();assert.equal(f.nodes.reportResult.hidden,true);assert.ok(f.nodes.description.focused);
+});
+test('no automatic network, browser storage, account APIs or form action',()=>{
+ assert.doesNotMatch(js,/\b(fetch|XMLHttpRequest|sendBeacon|localStorage|sessionStorage|indexedDB|supabase)\b/);
+ assert.match(html,/<form id="reportForm" class="report-form">/);
+ // Prevent native form submission from exposing player report text if JS fails:
+ assert.doesNotMatch(html,/<(?:textarea|input|select)\b[^>]*\bname=/i);
+ assert.match(html,/Public gameplay reports only/);
+ assert.match(html,/Do not clear browser storage/);
+});
+test('game link carries only the exact loaded public script build',()=>{
+ const index=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ const hook=[...index.matchAll(/<script>([\s\S]*?)<\/script>/g)].find(m=>m[1].includes('betaFeedbackLink'))[1];
+ for(const [src,expected] of [['https://example.test/script.js?v=20261219-onboarding1','beta-feedback.html?build=20261219-onboarding1'],['https://example.test/script.js?v=private%40example.com','beta-feedback.html']]){
+  const link={href:'beta-feedback.html'};
+  vm.runInNewContext(hook,{document:{addEventListener:(_,fn)=>fn(),getElementById:()=>link,querySelector:()=>({src})},location:{href:'https://example.test/'},URL,encodeURIComponent});
+  assert.equal(link.href,expected);
+ }
+});
