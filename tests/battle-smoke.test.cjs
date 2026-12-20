@@ -88,6 +88,9 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
     return elements.get(id);
   };
   el("collectionRoleFilter").value="all";
+  el("bestiaryFilter").value="all";
+  el("bestiaryType").value="all";
+  el("bestiarySort").value="dex";
   const doc = {
     hidden: false,
     listeners: {},
@@ -619,19 +622,20 @@ test("battle effects support reduced motion and do not require external artwork"
 
 
 function bestiaryCards(app, familyIndex = 0) {
-  return app.el("bestiaryList").children[familyIndex].children[2].children;
+  return app.el("bestiaryList").children[familyIndex].children[1].children;
 }
 
-test("Bestiary counts standalone species and keeps uncollected species hidden", () => {
+test("BornDex counts unique discoveries and groups cards by battle type", () => {
   const app=createGame();
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryCount").textContent,"1 / 52 SPECIES");
-  assert.equal(app.el("bestiaryPercent").textContent,"2% COMPLETE");
-  assert.equal(app.el("bestiaryList").children.length,20);
-  const cards=app.el("bestiaryList").children.flatMap(group=>group.children[2].children);
-  assert.equal(cards.length,52);
-  assert.equal(cards.filter(card=>card.className==="bestiary-form discovered").length,1);
-  assert.equal(cards.filter(card=>card.className==="bestiary-form locked").length,51);
+  assert.equal(app.el("bestiaryCount").textContent,"1 / 52 discovered");
+  assert.equal(app.el("bestiaryPercent").textContent,"2% complete");
+  assert.equal(app.el("bestiaryList").children.length,13);
+  const cards=app.el("bestiaryList").children.flatMap(group=>group.children[1].children);
+  assert.equal(cards.length,76);
+  const revealed=cards.filter(card=>card.className==="dex-card discovered");
+  assert.equal(new Set(revealed.map(card=>card.children[1].textContent)).size,1);
+  assert.equal(cards.filter(card=>card.className==="dex-card locked").length,76-revealed.length);
   assert.equal(app.storage.get("monsterBestiary"),undefined);
 });
 
@@ -641,10 +645,10 @@ test("level changes never unlock independent species or edit collection XP", () 
   const before = JSON.parse(app.storage.get("monsterCollection"))[0].xp;
   app.browserWindow.showSection("bestiarySection");
   const fire = bestiaryCards(app);
-  assert.equal(app.el("bestiaryCount").textContent, "1 / 52 SPECIES");
-  assert.equal(fire.filter(card => card.className === "bestiary-form discovered").length, 1);
-  assert.equal(fire.filter(card => card.className === "bestiary-form locked").length, fire.length - 1);
-  assert.equal(app.el("bestiaryCount").textContent, "1 / 52 SPECIES");
+  assert.equal(app.el("bestiaryCount").textContent, "1 / 52 discovered");
+  assert.equal(fire.filter(card => card.className === "dex-card discovered").length, 1);
+  assert.equal(fire.filter(card => card.className === "dex-card locked").length, fire.length - 1);
+  assert.equal(app.el("bestiaryCount").textContent, "1 / 52 discovered");
   assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, before);
 });
 
@@ -657,15 +661,15 @@ test("training does not unlock other standalone species", async () => {
   const savedName=JSON.parse(app.storage.get("monsterCollection"))[0].name;
   assert.deepEqual(JSON.parse(app.storage.get("monsterBestiary")),[savedName]);
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryCount").textContent, "1 / 52 SPECIES");
-  assert.equal(bestiaryCards(app).filter(card=>card.className==="bestiary-form discovered").length,1);
+  assert.equal(app.el("bestiaryCount").textContent, "1 / 52 discovered");
+  assert.equal(bestiaryCards(app).filter(card=>card.className==="dex-card discovered").length,1);
 });
 
 test("previously discovered independent species remain recorded after a collection restore", async () => {
   const app = createGame(JSON.stringify([monster]), "", null,
     JSON.stringify(["Smokewraith", "Mourveil"]));
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryCount").textContent, "3 / 52 SPECIES");
+  assert.equal(app.el("bestiaryCount").textContent, "3 / 52 discovered");
   await app.restore([{ ...monster, name: "Tideclaw", familyId: "water", barcode: "5012340000133", level: 26 }]);
   app.browserWindow.showSection("bestiarySection");
   const seen = JSON.parse(app.storage.get("monsterBestiary"));
@@ -673,7 +677,7 @@ test("previously discovered independent species remain recorded after a collecti
   assert.ok(seen.includes("Mourveil"));
   assert.ok(seen.includes(JSON.parse(createGame(JSON.stringify([monster])).storage.get("monsterCollection"))[0].name));
   assert.ok(seen.some(name => ["Tideclaw","Riptalon","Abyssalord","Razorfinn","Coralith","Reefrazor","Aquavelle","Pearlora","Tidalume"].includes(name)));
-  assert.equal(app.el("bestiaryCount").textContent, "4 / 52 SPECIES");
+  assert.equal(app.el("bestiaryCount").textContent, "4 / 52 discovered");
 });
 
 test("undiscovered filter shows only locked species and an empty state at 100%", () => {
@@ -733,23 +737,23 @@ test("undiscovered filter shows only locked species and an empty state at 100%",
   ];
   const app = createGame(undefined, "", null, JSON.stringify(allForms));
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryCount").textContent, "52 / 52 SPECIES");
+  assert.equal(app.el("bestiaryCount").textContent, "52 / 52 discovered");
   assert.equal(app.el("bestiaryProgress").style.width, "100%");
   app.el("bestiaryFilter").value = "missing";
   for (const event of app.el("bestiaryFilter").listeners.change || []) event();
   assert.equal(app.el("bestiaryList").children.length, 2);
   assert.match(app.el("bestiaryList").children[0].textContent,
-    /All forms discovered/);
-  assert.equal(app.el("bestiaryList").children[1].textContent,"View all species");
+    /All monsters discovered/);
+  assert.equal(app.el("bestiaryList").children[1].textContent,"Clear filters");
   app.el("bestiaryList").children[1].onclick();
   assert.equal(app.el("bestiaryFilter").value,"all");
-  assert.equal(app.el("bestiaryList").children.length, 20);
+  assert.equal(app.el("bestiaryList").children.length, 13);
 });
 
 test("a corrupt Bestiary history does not overwrite the saved collection or history", () => {
   const app = createGame(JSON.stringify([monster]), "", null, "{broken");
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryCount").textContent, "1 / 52 SPECIES");
+  assert.equal(app.el("bestiaryCount").textContent, "1 / 52 discovered");
   assert.equal(app.storage.get("monsterBestiary"), "{broken");
   assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].barcode, barcode);
 });
@@ -766,14 +770,14 @@ test("Bestiary tab and accessible form filter are present in HTML", () => {
 });
 
 
-test("a completely new player sees 52 hidden species and no collection is created by Bestiary", () => {
+test("a completely new player sees 52 hidden identities across 13 types without creating a collection", () => {
   const app = createGame("[]");
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryCount").textContent, "0 / 52 SPECIES");
+  assert.equal(app.el("bestiaryCount").textContent, "0 / 52 discovered");
   assert.equal(app.el("bestiaryProgress").style.width, "0%");
-  assert.equal(app.el("bestiaryList").children.length, 20);
+  assert.equal(app.el("bestiaryList").children.length, 13);
   assert.ok(bestiaryCards(app).every(card =>
-    card.className === "bestiary-form locked"));
+    card.className === "dex-card locked"));
   assert.equal(app.storage.get("monsterBestiary"), undefined);
   assert.equal(JSON.parse(app.storage.get("monsterCollection")).length, 0);
 });
@@ -788,10 +792,10 @@ test("new barcode collection records the discovered form without exposing evolut
   assert.equal(learned.length, 1);
   assert.equal(learned[0], "Infernodrake");
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryCount").textContent, "1 / 52 SPECIES");
-  const cards=app.el("bestiaryList").children.flatMap(group=>group.children[2].children);
-  assert.equal(cards.filter(card=>card.className==="bestiary-form discovered").length,1);
-  assert.ok(cards.some(card=>card.children[2]?.textContent==="Infernodrake"));
+  assert.equal(app.el("bestiaryCount").textContent, "1 / 52 discovered");
+  const cards=app.el("bestiaryList").children.flatMap(group=>group.children[1].children);
+  assert.equal(cards.filter(card=>card.className==="dex-card discovered").length,2);
+  assert.ok(cards.some(card=>card.children[1]?.textContent==="Infernodrake"));
   assert.equal(JSON.parse(app.storage.get("monsterCollection")).length, 1);
 });
 
@@ -1470,7 +1474,7 @@ test("existing saved fire monster retains its original level, stats and barcode"
   assert.equal(saved.defence, 18);
   assert.equal(saved.barcode, barcode);
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryCount").textContent, "1 / 52 SPECIES");
+  assert.equal(app.el("bestiaryCount").textContent, "1 / 52 discovered");
 });
 
 test("all six additional families can be randomly discovered and added to collection", async () => {
@@ -1485,7 +1489,7 @@ test("all six additional families can be randomly discovered and added to collec
     assert.equal(saved.level, 1);
     assert.equal(savedEncounter(app).scanOrigins[saved.barcode], family.code);
     app.browserWindow.showSection("bestiarySection");
-    assert.equal(app.el("bestiaryCount").textContent, "1 / 52 SPECIES");
+    assert.equal(app.el("bestiaryCount").textContent, "1 / 52 discovered");
   }
 });
 
@@ -1498,7 +1502,7 @@ test("levelling independent species never triggers an evolution", () => {
       assert.equal(saved.name,JSON.parse(createGame(JSON.stringify([{...fighter,level:1}])).storage.get("monsterCollection"))[0].name);
       assert.equal(saved.familyId,family.id);
       app.browserWindow.showSection("bestiarySection");
-      assert.equal(app.el("bestiaryCount").textContent,"1 / 52 SPECIES");
+      assert.equal(app.el("bestiaryCount").textContent,"1 / 52 discovered");
     }
   }
 });
@@ -1527,13 +1531,13 @@ test("standalone families display current combat types without altering saved fa
   }
 });
 
-test("Cosmic Bestiary lists independent species without evolution stages", () => {
+test("Psychic BornDex lists independent monsters without evolution stages", () => {
   const fighter={...monster,familyId:"cosmic",name:"Nebuloom",level:30};
   const app=createGame(JSON.stringify([fighter]),"",null,JSON.stringify(["Nebuloom"]));
   app.browserWindow.showSection("bestiarySection");
-  const cards=app.el("bestiaryList").children.flatMap(group=>group.children[2].children);
-  assert.equal(cards.length,52);
-  assert.equal(app.el("bestiaryCount").textContent,"1 / 52 SPECIES");
+  const cards=app.el("bestiaryList").children.flatMap(group=>group.children[1].children);
+  assert.equal(cards.length,76);
+  assert.equal(app.el("bestiaryCount").textContent,"1 / 52 discovered");
 });
 
 test("all 52 standalone species can fill the complete Bestiary", () => {
@@ -1594,9 +1598,9 @@ test("all 52 standalone species can fill the complete Bestiary", () => {
   assert.equal(new Set(allForms).size,52);
   const app=createGame("[]","",null,JSON.stringify(allForms));
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryCount").textContent,"52 / 52 SPECIES");
-  assert.equal(app.el("bestiaryPercent").textContent,"100% COMPLETE");
-  assert.equal(app.el("bestiaryList").children.length,20);
+  assert.equal(app.el("bestiaryCount").textContent,"52 / 52 discovered");
+  assert.equal(app.el("bestiaryPercent").textContent,"100% complete");
+  assert.equal(app.el("bestiaryList").children.length,13);
 });
 
 test("items, artwork and saves are compatible with the expanded family list", () => {
@@ -1724,16 +1728,16 @@ test("thirteen elemental identities retain their original family labels", () => 
   }
 });
 
-test("bestiary labels keep their families without revealing undiscovered monsters", () => {
+test("BornDex labels use battle types without revealing undiscovered monster names", () => {
   const app = createGame("[]");
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryList").children.length, 20);
-  const light = app.el("bestiaryList").children[8];
-  assert.equal(light.children[1].children[0].textContent, "☀️ LIGHT");
-  assert.equal(light.children[1].children[1].textContent, "LIGHT FAMILY");
-  assert.equal(light.children[2].children.length, 3);
-  assert.equal(light.children[2].children[0].children[2].textContent, "UNDISCOVERED");
-  assert.equal(app.el("bestiaryCount").textContent, "0 / 52 SPECIES");
+  assert.equal(app.el("bestiaryList").children.length, 13);
+  const light = app.el("bestiaryList").children.find(group=>group.dataset.dexType==="light");
+  assert.equal(light.children[0].children[0].textContent, "☀️ Light");
+  assert.equal(light.children[0].children[1].textContent, "0 / 7 discovered");
+  assert.equal(light.children[1].children.length, 7);
+  assert.ok(light.children[1].children.every(card=>card.children[1].textContent==="Undiscovered"));
+  assert.equal(app.el("bestiaryCount").textContent, "0 / 52 discovered");
 });
 
 test("battle arena shows both combat type and original family", async () => {

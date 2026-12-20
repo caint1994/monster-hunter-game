@@ -772,7 +772,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   const primarySections = ["homeSection", "collectionSection", "scannerSection", "battleSection", "moreSection"];
   let currentSection;
-  const sectionNames={homeSection:"Home",collectionSection:"Monsters",scannerSection:"Rift Scanner",battleSection:"Battle",moreSection:"menu",firstHuntSection:"First Hunt",bestiarySection:"Species guide",inventorySection:"Inventory",adventureSection:"Adventure",marketplaceSection:"Market",missionsSection:"Missions",profileSection:"Seeker Profile",researchSection:"Genesis Lab",breedingSection:"Breeding Centre",trainingSection:"Training Centre",settingsSection:"Settings",helpSection:"Help & tips",communityHuntSection:"Community Hunt",hunterClubsSection:"Seeker Clubs"};
+  const sectionNames={homeSection:"Home",collectionSection:"Monsters",scannerSection:"Rift Scanner",battleSection:"Battle",moreSection:"menu",firstHuntSection:"First Hunt",bestiarySection:"BornDex",inventorySection:"Inventory",adventureSection:"Adventure",marketplaceSection:"Market",missionsSection:"Missions",profileSection:"Seeker Profile",researchSection:"Genesis Lab",breedingSection:"Breeding Centre",trainingSection:"Training Centre",settingsSection:"Settings",helpSection:"Help & tips",communityHuntSection:"Community Hunt",hunterClubsSection:"Seeker Clubs"};
   let returnTrail=[];
   let returningToSection=false;
   function emptyGameState(message,label,action){
@@ -884,6 +884,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       firstHuntCamera = false;
       if (currentSection === "scannerSection"){scannerPhotoGeneration++;suspendScannerCamera();}
     }
+    if(currentSection==="bestiarySection"&&sectionId!==currentSection) bestiaryScroll=window.scrollY||0;
     if(currentSection==="collectionSection"&&sectionId!==currentSection){
       rememberCollectionScroll();
       const profile=document.getElementById("collectionProfile");
@@ -978,6 +979,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(sectionId!=="battleSection"||!secureWildPending())globalThis.window?.ScanbornMusic?.scene(sectionId==="scannerSection"?"scanner":sectionId==="battleSection"&&pendingWildEncounter?"wild":"home",changedSection);
     if(sectionId==="homeSection"){renderHomeEnergy();renderVisibleDailyPlay();}
     if(changedSection&&sectionId==="collectionSection")restoreCollectionScroll();
+    if(changedSection&&sectionId==="bestiarySection")window.scrollTo?.(0,bestiaryScroll);
     if(sectionId==="scannerSection"){
       refreshVisibleScannerPanels(true);
       renderPendingScanRecovery();
@@ -1013,6 +1015,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const bestiaryPercent = document.getElementById("bestiaryPercent");
   const bestiaryProgress = document.getElementById("bestiaryProgress");
   const bestiaryFilter = document.getElementById("bestiaryFilter");
+  let bestiaryScroll=0;
   const inventoryList = document.getElementById("inventoryList");
   const inventoryStatus = document.getElementById("inventoryStatus");
   const battleItemsButton = document.getElementById("battleItemsButton");
@@ -8009,83 +8012,138 @@ function selectBattleMode(mode) {
     }
   }
 
-  const monsterJournal={"fire":["Volcanic ridges","Emberfang collects warm stones to line its nest.","Blazetail leaves glowing trails to warn its companions of danger.","Infernodrake patrols volcanic skies, guiding lost creatures away from eruptions."],"magma":["Lava caverns","Cindercub sleeps beside cooling lava.","Lavabastion grows protective plates from molten minerals.","Volcanox shelters smaller creatures behind its enormous volcanic armour."],"light":["Sunlit meadows","Luminala follows the first rays of dawn.","Prismwing scatters light into dazzling patterns to communicate.","Sunweaver stores sunlight in its wings and illuminates dark valleys."],"smoke":["Ash fields","Sootling hides inside harmless clouds of soot.","Ashveil forms decoy shapes from drifting smoke.","Smokewraith guards abandoned volcanic passages with shifting ash illusions."],"water":["Deep coastal reefs","Tideclaw gathers shells to protect its burrow.","Riptalon uses powerful claws to carve underwater shelters.","Abyssalord protects entire reef colonies from deep-sea predators."],"reef":["Coral labyrinths","Finbit darts between coral branches.","Coralblade develops sharp fins and hunts in swift bursts.","Reefrazor navigates turbulent currents with extraordinary precision."],"tide":["Luminous lagoons","Bubblefin makes floating bubbles when curious.","Pearlfin gathers energy in its luminous pearl core.","Tidalume releases gentle pulses that soothe injured reef creatures."],"ice":["Frozen mountain passes","Frosthorn leaves tiny frost patterns wherever it rests.","Glacierfang follows snowstorms to conceal its movements.","Frosttitan stands watch over ancient glaciers and disrupts approaching threats."],"stone":["Rocky ravines","Pebblit rolls downhill for fun.","Cragroller collects mineral fragments to reinforce its shell.","Monolithorn becomes a living fortress that protects mountain trails."],"shadow":["Underground caverns","Burrowbit digs cosy tunnels beneath soft soil.","Cragclaw breaks through rock with reinforced claws.","Tremormaw sends tremors through the ground to defend its territory."],"nature":["Ancient woodlands","Mossback carries seedlings on its back.","Thornhorn clears paths through tangled undergrowth.","Elderbloom nurtures entire groves with energy stored in its roots."],"venom":["Desert burrows","Nibblisk digs small tunnels beneath warm sand.","Venomcoil uses warning colours to discourage predators.","Scorpionyx patrols desert canyons, weakening threats with its venom."],"wind":["Stormy cliffs","Zephylet practises flying in gentle updrafts.","Gustrel shelters smaller birds beneath its wings.","Tempestalon rides thunderstorms and shields its flock from violent winds."],"electric":["Magnetic highlands","Voltbit attracts tiny metallic objects when excited.","Sparkstrike channels stored charge into quick bursts of movement.","Thundermaw releases tremendous electrical energy through its charged jaws."],"metal":["Abandoned machinery","Rivetick gathers discarded metal fragments.","Gearmantis rearranges its armour to adapt to obstacles.","Steelarchon disrupts nearby energy signals with precisely tuned mechanical limbs."],"cosmic":["Meteorite craters","Orblet gathers sparkling dust around its core.","Nebuloom develops orbiting fragments that share stored energy.","Astralume guides wandering creatures using patterns resembling distant stars."],"mythfire":["Ancient magma chambers","Lavabud shelters a glowing ember within its rocky shell.","Lavarok reforges its armour in molten rock.","Lavathan commands rivers of magma with its colossal fists."],"mythwater":["Abyssal ocean trenches","Kraklet explores deep pools with curious tentacles.","Krakthul summons currents with its powerful arms.","Krakenor guards the ocean depths with immense tidal power."],"mythearth":["Sacred oak groves","Oakling nurtures tiny seedlings.","Oakent walks on living roots and channels ancient runes.","Oaklord shelters entire forests beneath its enchanted canopy."],"mythelectric":["Thunderstorm plateaus","Voltclaw stores static charge in its scales.","Sparkraptor races across stormy plains.","Thundoraptor channels lightning through its razor-sharp claws."]};
+  const monsterJournal={"fire":["Volcanic ridges","Emberfang collects warm stones to line its nest.","Blazetail leaves glowing trails to warn its companions of danger.","Infernodrake patrols volcanic skies, guiding lost creatures away from eruptions."],"magma":["Lava caverns","Cindercub sleeps beside cooling lava.","Lavabastion grows protective plates from molten minerals.","Volcanox shelters smaller creatures behind its enormous volcanic armour."],"light":["Sunlit meadows","Luminala follows the first rays of dawn.","Prismwing scatters light into dazzling patterns to communicate.","Solmystra stores sunlight in its wings and illuminates dark valleys."],"smoke":["Ash fields","Cindergeist hides inside harmless clouds of soot.","Mourveil forms decoy shapes from drifting smoke.","Smokewraith guards abandoned volcanic passages with shifting ash illusions."],"water":["Deep coastal reefs","Tideclaw gathers shells to protect its burrow.","Riptalon uses powerful claws to carve underwater shelters.","Abyssalord protects entire reef colonies from deep-sea predators."],"reef":["Coral labyrinths","Razorfinn darts between coral branches.","Coralith uses its sharp fins to hunt in swift bursts.","Reefrazor navigates turbulent currents with extraordinary precision."],"tide":["Luminous lagoons","Aquavelle makes floating bubbles when curious.","Pearlora gathers energy in its luminous pearl core.","Tidalume releases gentle pulses that soothe injured reef creatures."],"ice":["Frozen mountain passes","Frosthorn leaves tiny frost patterns wherever it rests.","Glacierfang follows snowstorms to conceal its movements.","Frosttitan stands watch over ancient glaciers and disrupts approaching threats."],"stone":["Rocky ravines","Gravolith rolls downhill for fun.","Bouldrake collects mineral fragments to reinforce its shell.","Monolithorn is a living fortress that protects mountain trails."],"shadow":["Underground caverns","Terravex digs cosy tunnels beneath soft soil.","Cragclaw breaks through rock with reinforced claws.","Tremormaw sends tremors through the ground to defend its territory."],"nature":["Ancient woodlands","Mossback carries seedlings on its back.","Briarhorn clears paths through tangled undergrowth.","Elderbloom nurtures entire groves with energy stored in its roots."],"venom":["Desert burrows","Virofang digs small tunnels beneath warm sand.","Venomcoil uses warning colours to discourage predators.","Scorpionyx patrols desert canyons, weakening threats with its venom."],"wind":["Stormy cliffs","Zephyris practises flying in gentle updrafts.","Gustrel shelters smaller birds beneath its wings.","Tempestalon rides thunderstorms and shields its flock from violent winds."],"electric":["Magnetic highlands","Voltrix attracts tiny metallic objects when excited.","Stormvex channels stored charge into quick bursts of movement.","Thundermaw releases tremendous electrical energy through its charged jaws."],"metal":["Abandoned machinery","Ferravex gathers discarded metal fragments.","Gearmantis rearranges its armour to adapt to obstacles.","Steelarchon disrupts nearby energy signals with precisely tuned mechanical limbs."],"cosmic":["Meteorite craters","Psionyx gathers sparkling dust around its core.","Nebuloom’s orbiting fragments share stored energy.","Astralume guides wandering creatures using patterns resembling distant stars."],"mythfire":["Ancient magma chambers","Lavabud shelters a glowing ember within its rocky shell.","Lavarok reforges its armour in molten rock.","Lavathan commands rivers of magma with its colossal fists."],"mythwater":["Abyssal ocean trenches","Kraklet explores deep pools with curious tentacles.","Krakthul summons currents with its powerful arms.","Krakenor guards the ocean depths with immense tidal power."],"mythearth":["Sacred oak groves","Oakling nurtures tiny seedlings.","Oakent walks on living roots and channels ancient runes.","Oaklord shelters entire forests beneath its enchanted canopy."],"mythelectric":["Thunderstorm plateaus","Voltclaw stores static charge in its scales.","Sparkraptor races across stormy plains.","Thundoraptor channels lightning through its razor-sharp claws."]};
   function journalEntry(family,stage){const entry=monsterJournal[family.id]||monsterJournal[family.forms.at(-1).name.toLowerCase()];return entry?{habitat:entry[0],story:family.id.startsWith("myth")?entry[3]:entry[stage+1]}:null;}
+  // Read-only presentation model: historical roster/save keys are unchanged.
+  const bestiarySearch=document.getElementById("bestiarySearch");
+  const bestiaryType=document.getElementById("bestiaryType");
+  const bestiarySort=document.getElementById("bestiarySort");
+  const bestiaryClosed=new Set();
+  function dexNode(tag,text,className){
+    const el=document.createElement(tag);
+    if(text!==undefined)el.textContent=text;
+    if(className)el.className=className;
+    return el;
+  }
+  function dexTypes(monster){
+    return battleElements(monster);
+  }
+  const dexRoster=families.flatMap(family=>family.forms.map((form,stage)=>({
+    family,stage,monster:{...form,familyId:family.id},role:speciesProfiles[form.name].role
+  })));
+  for(const type of standardTypes){
+    const option=dexNode("option",battleTypeSymbols[type]+" "+battleTypeNames[type]);
+    option.value=type;bestiaryType.append(option);
+  }
+  function dexBadges(monster){
+    const row=dexNode("div",undefined,"dex-badges");
+    for(const type of dexTypes(monster)){
+      row.append(dexNode("span",battleTypeSymbols[type]+" "+battleTypeNames[type],"battle-type-badge type-"+type));
+    }
+    return row;
+  }
+  function openDexJournal(record,trigger){
+    const {monster,family,stage,role}=record;
+    const dialog=dexNode("dialog",undefined,"dex-journal");
+    dialog.setAttribute("aria-label",monster.name+" journal");
+    const top=dexNode("header",undefined,"dex-journal-header");
+    const close=dexNode("button","Close","secondary");close.type="button";
+    close.onclick=()=>dialog.close();
+    top.append(dexNode("h2",monster.name),close);
+    dialog.append(top,createArtwork(monster,true),dexBadges(monster),dexNode("p",role+" · Discovered","dex-role"));
+    const add=(label,body)=>{dialog.append(dexNode("h3",label),dexNode("p",body));};
+    const entry=journalEntry(family,stage);
+    if(entry){add("Habitat",entry.habitat);add("Journal",entry.story);}
+    dialog.append(dexNode("h3","Base stats"));
+    const statGrid=dexNode("div",undefined,"dex-stats"),stats=getSpeciesBaseStats(monster);
+    for(const [label,key] of [["HP","hp"],["Attack","attack"],["Defence","defence"],["Sp. Attack","specialAttack"],["Sp. Defence","specialDefence"],["Speed","speed"]]){
+      const cell=dexNode("div");cell.append(dexNode("span",label),dexNode("strong",String(stats[key])));statGrid.append(cell);
+    }
+    dialog.append(statGrid);
+    add("Signature Surge",surgeFor(monster).name+" — "+surgeDescription(monster));
+    dialog.append(dexNode("h3","Possible passives"));
+    for(const passive of passiveOptions(monster))dialog.append(dexNode("p",(passive.hidden?"Hidden · ":"")+passive.name+" — "+passive.description));
+    const types=dexTypes(monster);
+    const label=type=>battleTypeNames[type];
+    const strong=standardTypes.filter(t=>types.some(a=>typeFactor(a,[t])>1)).map(label);
+    const weak=standardTypes.filter(t=>typeFactor(t,types)>1).map(label);
+    const resist=standardTypes.filter(t=>typeFactor(t,types)<1).map(label);
+    add("Strong attacks against",strong.join(", ")||"None");
+    add("Weak against",weak.join(", ")||"None");
+    add("Resists",resist.join(", ")||"None");
+    document.body.append(dialog);
+    dialog.addEventListener("close",()=>{dialog.remove();trigger.focus?.({preventScroll:true});},{once:true});
+    dialog.showModal();
+  }
   function renderBestiary() {
-    const seen = visibleBestiaryForms();
-    const total = families.reduce((count, family) => count + family.forms.length, 0);
-    const percentage = Math.round(seen.size / total * 100);
-    bestiaryCount.textContent = seen.size + " / " + total + " SPECIES";
-    bestiaryPercent.textContent = percentage + "% COMPLETE";
-    bestiaryProgress.style.width = percentage + "%";
+    const seen=visibleBestiaryForms();
+    const total=dexRoster.length,percentage=Math.round(seen.size/total*100);
+    bestiaryCount.textContent=seen.size+" / "+total+" discovered";
+    bestiaryPercent.textContent=percentage+"% complete";
+    bestiaryProgress.style.width=percentage+"%";
+    document.getElementById("bestiaryMissing").textContent=(total-seen.size)+" undiscovered";
     const artworkPool=reusableArtwork(bestiaryList);
     bestiaryList.replaceChildren();
-
-    const missingOnly = bestiaryFilter.value === "missing";
-    families.forEach(family => {
-      const matchingForms = family.forms.map((form, stage) => ({form, stage}))
-        .filter(({form}) => !missingOnly || !seen.has(form.name));
-      if (!matchingForms.length) return;
-
-      const panel = document.createElement("section");
-      panel.className = "bestiary-family";
-      const heading = document.createElement("div");
-      heading.className = "bestiary-family-heading";
-      const name = document.createElement("h3");
-      name.textContent = family.element.toUpperCase() + " FAMILY";
-      const found = document.createElement("span");
-      found.textContent = family.forms.filter(form => seen.has(form.name)).length +
-        " / " + family.forms.length + " SPECIES";
-      const identity = createTypeIdentity(family.id);
-      heading.append(name, found);
-
-      const grid = document.createElement("div");
-      grid.className = "bestiary-forms";
-      matchingForms.forEach(({form, stage}) => {
-        const revealed = seen.has(form.name);
-        const card = document.createElement("div");
-        card.className = revealed ? "bestiary-form discovered" : "bestiary-form locked";
-        const stageText = document.createElement("small");
-        stageText.textContent = "STANDALONE SPECIES";
-
-        if (revealed) {
-          // Use the exact artwork function as collection and battle screens.
-          card.appendChild(createArtwork(form,false,false,artworkPool));
-        } else {
-          const silhouette = document.createElement("div");
-          silhouette.className = "bestiary-silhouette";
-          silhouette.textContent = "?";
-          silhouette.setAttribute("aria-hidden", "true");
-          card.appendChild(silhouette);
-        }
-
-        const formName = document.createElement("strong");
-        formName.textContent = revealed ? form.name : "UNDISCOVERED";
-        const description = document.createElement("span");
-        description.className = "bestiary-form-status";
-        description.textContent = revealed
-          ? (speciesProfiles[form.name]?.description||"DISCOVERED ✓")
-          : "Discover this species by scanning or rewards";
-        card.append(stageText, formName, description);
-        if(revealed){const entry=journalEntry(family,stage);if(entry){const journal=document.createElement("details");journal.style.width="100%";const summary=document.createElement("summary");summary.textContent="Journal";const habitat=document.createElement("p");habitat.textContent="Habitat: "+entry.habitat;const story=document.createElement("p");story.textContent=entry.story;journal.append(summary,habitat,story);card.append(journal);}}
-        grid.appendChild(card);
-        globalThis.window?.ScanbornInterfaceFX?.bestiary(card,form.name,revealed);
-      });
-
-      panel.append(heading, identity, grid);
-      bestiaryList.appendChild(panel);
+    const query=bestiarySearch.value.trim().toLowerCase();
+    const status=bestiaryFilter.value,typeFilter=bestiaryType.value,sort=bestiarySort.value;
+    const matching=dexRoster.filter(({monster})=>{
+      const revealed=seen.has(monster.name);
+      return (status==="all"||(status==="discovered"?revealed:!revealed))&&
+        (typeFilter==="all"||dexTypes(monster).includes(typeFilter))&&
+        (!query||(revealed&&monster.name.toLowerCase().includes(query)));
     });
-
-    if (!bestiaryList.children.length) {
-      const message = document.createElement("p");
-      message.className = "bestiary-complete-message";
-      message.textContent = "All forms discovered! Switch to All Forms to view your complete Species guide.";
-      const viewAll=document.createElement("button");viewAll.type="button";viewAll.textContent="View all species";viewAll.onclick=()=>{bestiaryFilter.value="all";renderBestiary();bestiaryFilter.focus?.({preventScroll:true});};
-      bestiaryList.appendChild(message);bestiaryList.appendChild(viewAll);
+    document.getElementById("bestiaryResult").textContent=matching.length+" matching monsters";
+    const compare=(a,b)=>{
+      // Undiscovered identities remain hidden even when sorting.
+      const av=seen.has(a.monster.name),bv=seen.has(b.monster.name);
+      if(av!==bv)return av?-1:1;
+      if(!av)return 0;
+      return (sort==="role"?a.role.localeCompare(b.role):0)||a.monster.name.localeCompare(b.monster.name);
+    };
+    if(sort!=="dex")matching.sort(compare);
+    for(const type of standardTypes){
+      if(typeFilter!=="all"&&typeFilter!==type)continue;
+      const records=matching.filter(r=>dexTypes(r.monster).includes(type));
+      if(!records.length)continue;
+      const members=dexRoster.filter(r=>dexTypes(r.monster).includes(type));
+      const panel=dexNode("details",undefined,"dex-type-section");
+      panel.dataset.dexType=type;
+      panel.open=Boolean(query)||typeFilter!=="all"||!bestiaryClosed.has(type);
+      const heading=dexNode("summary",undefined,"dex-type-heading");
+      heading.append(dexNode("span",battleTypeSymbols[type]+" "+battleTypeNames[type],"battle-type-badge type-"+type),
+        dexNode("span",members.filter(r=>seen.has(r.monster.name)).length+" / "+members.length+" discovered"));
+      panel.append(heading);
+      panel.addEventListener("toggle",()=>{if(query||typeFilter!=="all")return;if(panel.open)bestiaryClosed.delete(type);else bestiaryClosed.add(type);});
+      const grid=dexNode("div",undefined,"dex-grid");
+      for(const record of records){
+        const {monster,role}=record,revealed=seen.has(monster.name);
+        const card=dexNode(revealed?"button":"article",undefined,"dex-card "+(revealed?"discovered":"locked"));
+        if(revealed){
+          card.type="button";card.setAttribute("aria-label","Open "+monster.name+" journal");
+          card.append(createArtwork(monster,false,false,artworkPool),dexNode("strong",monster.name),dexBadges(monster),dexNode("span",role,"dex-role"),dexNode("span","View journal ›","dex-card-action"));
+          card.onclick=()=>openDexJournal(record,card);
+        }else{
+          const art=createArtwork(monster,false,false);
+          art.classList.add("dex-silhouette","bestiary-silhouette");art.setAttribute("aria-hidden","true");
+          const image=art.querySelector("img");
+          if(image){image.alt="";const retry=image.onerror;image.onerror=()=>{retry?.();if(!art.querySelector("img"))art.replaceChildren(dexNode("span","?"));};}
+          art.removeAttribute("data-roster-artwork");
+          card.append(art,dexNode("strong","Undiscovered"),dexNode("span","Not yet recorded","dex-role"));
+        }
+        grid.append(card);
+        globalThis.window?.ScanbornInterfaceFX?.bestiary(card,monster.name,revealed);
+      }
+      panel.append(grid);bestiaryList.append(panel);
+    }
+    if(!matching.length){
+      const message=dexNode("p",!query&&status==="missing"&&typeFilter==="all"?"All monsters discovered!":"No monsters match these filters.","bestiary-complete-message");
+      const reset=dexNode("button","Clear filters","secondary");reset.type="button";
+      reset.onclick=()=>{bestiarySearch.value="";bestiaryFilter.value="all";bestiaryType.value="all";bestiarySort.value="dex";renderBestiary();bestiarySearch.focus?.({preventScroll:true});};
+      bestiaryList.append(message,reset);
     }
   }
-
-  bestiaryFilter.addEventListener("change", renderBestiary);
+  bestiarySearch.addEventListener("input",renderBestiary);
+  for(const control of [bestiaryFilter,bestiaryType,bestiarySort])control.addEventListener("change",renderBestiary);
 
   function prestigeAchievements(monster){
     const achievements=[["Max level",monster.level>=100],["Max training",isMasterTrained(monster)],["Legendary rarity",["Legendary","Mythical"].includes(monster.rarity)],["Battle mastery",masteryRank(monster).name==="Master"],["Maximum bond",bondRank(monster)==="Inseparable"]];

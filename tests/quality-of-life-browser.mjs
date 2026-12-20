@@ -318,8 +318,8 @@ test("locked game mode, region and expedition explain real remaining requirement
   await page.locator("#trainingCentreContent button").first().click();
   assert.match(await page.locator("#trainingCentreContent").textContent(),/Next training point unlocks at Level 3/);
   await page.evaluate(()=>window.showSection("bestiarySection"));
-  assert.match(await page.locator(".bestiary-intro").textContent(),/52 standalone Scanborn/);
-  assert.doesNotMatch(await page.locator(".bestiary-intro").textContent(),/evolv|baby/);
+  assert.match(await page.locator(".bestiary-intro").textContent(),/52 Scanborn across 13 types/);
+  assert.doesNotMatch(await page.locator(".bestiary-intro").textContent(),/evolv|baby|standalone species|standalone Scanborn/i);
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
