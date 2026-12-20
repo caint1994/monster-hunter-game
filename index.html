@@ -10,7 +10,7 @@
   <meta property="og:description" content="Scan everyday barcodes, discover creatures and battle in your browser.">
   <meta property="og:image" content="https://caint1994.github.io/monster-hunter-game/assets/beta/cover.jpg">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="style.css?v=20261220-seeker1">
+  <link rel="stylesheet" href="style.css?v=20261220-missions1">
   <link rel="stylesheet" href="battle-focus.css?v=20261218-forcedswitch1">
   <link rel="stylesheet" href="battle-hub.css?v=20261218-hub1">
   <link rel="stylesheet" href="battle-squad.css?v=20261219-squad1">
@@ -774,14 +774,36 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <section id="breedingSection" class="inventory-panel" style="display:none"><h2>SCANBORN BREEDING CENTRE</h2><p>Pair two non-mythical adult Scanborn of the same battle type. Discover 25 new barcodes to incubate their egg.</p><div id="breedingList"></div></section>
 <section id="researchSection" class="inventory-panel" style="display:none"><p class="eyebrow">SEEKER SCIENCE DIVISION</p><h2>GENESIS LAB</h2><p>Complete research milestones to earn permanent research points and ranks. Existing discoveries count.</p><p id="researchStatus" role="status"></p><div id="researchRewards"></div><div id="researchList" class="adventure-regions"></div></section>
 <section id="profileSection" class="inventory-panel seeker-profile-dashboard" style="display:none"><h2>Seeker Profile</h2><div id="hunterProfileList"></div></section>
-<section id="missionsSection" class="inventory-panel" style="display:none"><p class="eyebrow">SEEKER OBJECTIVES</p><h2>MISSIONS &amp; ACHIEVEMENTS</h2><p>🪙 <strong class="hunter-balance">0 HC</strong></p><p id="missionsStatus" aria-live="polite"></p><details id="monsterQuestBoard" class="inventory-card quest-board">
+<section id="missionsSection" class="inventory-panel missions-dashboard" style="display:none">
+  <header class="missions-page-heading"><h2>Missions &amp; Achievements</h2><p class="missions-balance"><span aria-hidden="true">🪙</span> <strong class="hunter-balance">0 HC</strong></p></header>
+  <section id="missionsClaimPanel" class="inventory-card" aria-labelledby="missionsClaimHeading">
+    <h3 id="missionsClaimHeading">Mission rewards</h3><p id="missionsClaimOverview"></p>
+    <p id="missionsStatus" aria-live="polite"></p>
+    <div id="missionClaimActions" class="mission-claim-actions">
+      <button id="missionsClaimAll" type="button" hidden>Claim ready rewards</button>
+      <button id="missionsClaimShortcut" type="button" class="secondary" hidden>Jump to claimable mission</button>
+      <button id="missionsResumeRank" type="button" class="secondary" hidden onclick="showSection('profileSection')">Resume Seeker rank reward</button>
+    </div>
+  </section>
+  <details id="monsterQuestBoard" class="inventory-card quest-board">
   <summary>Scanborn quest rewards <span id="monsterQuestBoardSummary"></span></summary>
   <p id="monsterQuestBoardStatus" role="status"></p>
   <button id="monsterQuestRankResume" type="button" hidden onclick="showSection('profileSection')">Resume Seeker rank reward</button>
   <button id="monsterQuestClaimAll" type="button" hidden>Claim all ready quests</button>
   <div id="monsterQuestBoardList"></div>
   <div id="monsterQuestBoardPager" hidden class="quest-board-actions"><button id="monsterQuestBoardPrev" type="button" class="secondary">Previous</button><span id="monsterQuestBoardPage"></span><button id="monsterQuestBoardNext" type="button" class="secondary">Next</button></div>
-</details><section id="missionsClosest" class="inventory-card" aria-label="Closest achievements"></section><label class="missions-category-label" for="missionsCategoryFilter">Objective category<select id="missionsCategoryFilter"><option value="all">All objectives</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="season">Season</option><option value="lifetime">Lifetime achievements</option></select></label><nav id="missionsFilters" class="missions-filters" aria-label="Filter missions"><button type="button" data-missions-filter="all" aria-pressed="true">All</button><button type="button" data-missions-filter="ready" aria-pressed="false">Ready to claim</button><button type="button" data-missions-filter="progress" aria-pressed="false">In progress</button><button type="button" data-missions-filter="claimed" aria-pressed="false">Claimed</button></nav><p id="missionsFilterCount" aria-live="polite">Showing all objectives</p><div id="missionsFilterEmpty" hidden><p>No objectives match these filters.</p><button id="missionsResetFilters" class="secondary" type="button">Reset filters</button></div><div id="missionClaimActions" class="mission-claim-actions"><button id="missionsClaimAll" type="button" hidden>Claim ready rewards</button><button id="missionsClaimShortcut" type="button" class="secondary" hidden>Jump to claimable mission</button></div><div id="missionsList" class="inventory-grid"></div></section>
+</details>
+  <section id="missionsOverview" aria-label="Progress overview"></section>
+  <section id="missionsClosest" class="inventory-card" aria-label="Closest achievements"></section>
+  <section class="missions-browse" aria-label="Browse objectives">
+    <h3>Objectives</h3>
+    <label class="missions-category-label" for="missionsCategoryFilter">Objective category<select id="missionsCategoryFilter"><option value="all">All objectives</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="season">Seasonal</option><option value="lifetime">Lifetime achievements</option></select></label>
+    <nav id="missionsFilters" class="missions-filters" aria-label="Filter missions"><button type="button" data-missions-filter="all" aria-pressed="true">All</button><button type="button" data-missions-filter="ready" aria-pressed="false">Ready to claim</button><button type="button" data-missions-filter="progress" aria-pressed="false">In progress</button><button type="button" data-missions-filter="claimed" aria-pressed="false">Claimed</button></nav>
+    <p id="missionsFilterCount" aria-live="polite">Showing all objectives</p>
+    <div id="missionsFilterEmpty" hidden><p>No objectives match these filters.</p><button id="missionsResetFilters" class="secondary" type="button">Reset filters</button></div>
+    <div id="missionsList" class="inventory-grid"></div>
+  </section>
+</section>
 <section id="battleSection" class="battle-panel" style="display: none;">
   <h2>SCANBORN BATTLES</h2>
   <div id="battleSetup">
@@ -1201,7 +1223,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="interface-effects.js?v=2"></script>
 <script src="polish-effects.js?v=20261218-battle-no-aura1"></script>
 <script src="game-music.js?v=20261218-audio-mixer1"></script>
-<script src="script.js?v=20261220-seeker1"></script>
+<script src="script.js?v=20261220-missions1"></script>
 <script src="online-battle-view.js?v=20261219-pvp-warm1"></script>
 <script src="battle-hub.js?v=20261218-hub1"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>
