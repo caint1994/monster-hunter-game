@@ -4,14 +4,14 @@ import fs from "node:fs";
 import vm from "node:vm";
 import {cloudTransport} from "../cloud-save.mjs";
 const source=fs.readFileSync(new URL("../script.js",import.meta.url),"utf8");
-const extract=source.slice(source.indexOf('  const dailyScanKey = "monsterHunterDailyScans";'),source.indexOf("  function makeScanner(){"));
-const day=new Date().toISOString().slice(0,10),code="5901234123457",rewardCode="0299771234567";
+const extract=source.slice(source.indexOf("function normalizeBarcode"),source.indexOf("  const energyDisplay"))+source.slice(source.indexOf('  const dailyScanKey = "monsterHunterDailyScans";'),source.indexOf("  function makeScanner(){"));
+const day=new Date().toISOString().slice(0,10),code="5901234123457",rewardCode="0299771234565";
 const result=(status,replayed=false)=>({status,day,replayed,...(status==="accepted"?{rewardCode}:{})});
 function fixture({account=false,claimed=false,outcomes=[],loot=false,full=false,developer=false,saveOutcomes=[]}={}){
   const storage=new Map(),feedback=[],requests=[],discovered=[],used=new Set();
   let id=0,random=100,inventoryFull=full;
   const sandbox=vm.createContext({
-    Date,crypto:{randomUUID:()=>String(++id),getRandomValues:a=>{a[0]=random++;return a;}},navigator:{locks:null},testMode:true,developerScannerSandbox:()=>developer,
+    Date,crypto:{randomUUID:()=>"01234567-0123-4123-8123-"+String(++id).padStart(12,"0"),getRandomValues:a=>{a[0]=random++;return a;}},navigator:{locks:null},testMode:true,developerScannerSandbox:()=>developer,
     rewardForBarcode:()=>loot?{kind:"material",items:{crystal:1}}:{kind:"monster"},
     inventoryRewardPlan:()=>inventoryFull?{ok:false,reason:"full"}:{ok:true},showInventoryRewardBlocked:()=>feedback.push("Inventory blocked"),
     inventoryWritable:true,expansionWritable:true,collectionWritable:true,
@@ -48,10 +48,10 @@ test("server determines random reward identity even for previously claimed physi
   const f=fixture({account:true,claimed:true,outcomes:[result("accepted")]});await f.scan();
   assert.deepEqual(f.discovered,[{reward:rewardCode,day,physical:code}]);assert.equal(f.sandbox.expansion.scanOrigins[rewardCode],code);
 });
-test("lost response retries same request; deliberate later scan gets a fresh request",async()=>{
+test("lost response retries same request; completed same-day scan needs no new RPC",async()=>{
   const f=fixture({account:true,outcomes:[new Error("offline"),result("accepted",true),result("already_scanned_today")]});
   await f.scan();await f.scan();await f.scan();
-  assert.equal(f.requests[0].request,f.requests[1].request);assert.notEqual(f.requests[1].request,f.requests[2].request);
+  assert.equal(f.requests[0].request,f.requests[1].request);assert.equal(f.requests.length,2);
   assert.equal(f.discovered.length,1);assert.deepEqual(f.feedback,["Already scanned today"]);
 });
 test("random cloud RPC validates result and keeps verified account binding",async()=>{
@@ -121,3 +121,4 @@ test("an active discovery reveal prevents a second scan until acknowledged",asyn
   assert.equal(f.requests.length,1);
   assert.equal(f.discovered.length,1);
 });
+
