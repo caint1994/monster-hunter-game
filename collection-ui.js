@@ -146,9 +146,9 @@
     nameRow.append(nickname,saveName);
     if(!monster.reserved)trainingLink.remove();
     const management=section("Manage Scanborn",nameRow,reserveControls);
-    panels.stats.append(section("Combat stats",statPanel),prestige);
+    panels.stats.append(section("Combat stats",statPanel),management,prestige);
     if(comparison)panels.stats.append(comparison);
-    panels.stats.append(foldout("Traits & abilities",gene,traits,ability,bond),foldout("Discovery details",journal,barcode),management);
+    panels.stats.append(foldout("Traits & abilities",gene,traits,ability,bond),foldout("Discovery details",journal,barcode));
     panels.equipment.append(gearLink);
     panels.training.append(section("Training",!monster.reserved?trainingLink:null,quickActions),section("Progression",mastery),quests);
     function setTab(tab){
