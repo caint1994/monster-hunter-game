@@ -117,16 +117,70 @@ test("pinned monsters are protected from extraction; unpin requires confirmation
   await page.locator("#reserveMonstersButton").click();
   await page.locator("#collectionList .monster-card").first().getByRole("button",{name:"View details"}).click();
   const profile=page.locator("#collectionProfile");assert.match(await profile.textContent(),/Pinned Scanborn are protected/);
-  assert.equal(await profile.getByRole("button",{name:"EXTRACT ESSENCE"}).count(),0);
+  assert.equal(await profile.getByRole("button",{name:"Release Scanborn"}).count(),0);
   const before=await saved(page);
   page.once("dialog",d=>d.dismiss());await profile.getByRole("button",{name:/Unpin \(remove pin protection\)/}).click();
   assert.match(await profile.textContent(),/Pinned Scanborn are protected/);
   page.once("dialog",d=>d.accept());await profile.getByRole("button",{name:/Unpin \(remove pin protection\)/}).click();
-  assert.equal(await profile.getByRole("button",{name:"EXTRACT ESSENCE"}).count(),1);
+  assert.equal(await profile.getByRole("button",{name:"Release Scanborn"}).count(),1);
   assert.deepEqual(await saved(page),before,"pin changes never consume or dismiss a monster");
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
+test("release chooser supports mobile multi-select, protection, preview, cancel and persisted Essence",async()=>{
+ const {context,page,errors}=await fixture({count:6});
+ try{
+  await page.evaluate(()=>{
+    const owned=JSON.parse(localStorage.getItem("monsterCollection"));
+    owned[0]={...owned[0],familyId:"fire",name:"Emberfang",nickname:"Spare A",level:3,rarity:"Common"};
+    owned[1]={...owned[1],familyId:"fire",name:"Emberfang",nickname:"Spare B",level:10,rarity:"Uncommon",reserved:true};
+    owned[2]={...owned[2],familyId:"fire",name:"Emberfang",nickname:"Keeper"};
+    owned[3]={...owned[3],familyId:"water",name:"Tideclaw",nickname:"Pinned"};
+    owned[4]={...owned[4],familyId:"electric",name:"Thundermaw",nickname:"Legend",rarity:"Legendary"};
+    owned[5]={...owned[5],familyId:"mythfire",name:"Lavathan",nickname:"Myth",rarity:"Mythical"};
+    const ex=JSON.parse(localStorage.getItem("monsterDiscoveryExpansion"));ex.profile.favourite=owned[2].barcode;
+    localStorage.setItem("monsterCollection",JSON.stringify(owned));
+    localStorage.setItem("monsterDiscoveryExpansion",JSON.stringify(ex));
+    localStorage.setItem("scanbornPinnedMonsters",JSON.stringify([owned[3].barcode]));
+  });
+  await page.reload({waitUntil:"domcontentloaded"});await page.locator("#homeHunterIdentity").waitFor({state:"visible"});await openCollection(page);
+  const before=await saved(page);
+  await page.locator("#collectionReleaseMode").click();
+  const dialog=page.locator("#bulkReleaseDialog");await dialog.waitFor({state:"visible"});
+  assert.equal(await dialog.evaluate(e=>e.matches(":modal")),true);
+  for(const width of [320,390,430]){
+   await page.setViewportSize({width,height:740});
+   const bounds=await dialog.evaluate(e=>{const b=e.getBoundingClientRect(),confirm=e.querySelector("#bulkReleaseConfirm").getBoundingClientRect();return {left:b.left,right:b.right,height:b.height,viewport:innerWidth,vertical:innerHeight,confirmHeight:confirm.height,overflow:e.scrollWidth-e.clientWidth};});
+   assert.ok(bounds.left>=0&&bounds.right<=bounds.viewport+1&&bounds.height<=bounds.vertical&&bounds.confirmHeight>=44&&bounds.overflow<2,JSON.stringify(bounds));
+  }
+  await page.setViewportSize({width:390,height:844});
+  for(const label of ["Keeper","Pinned","Legend","Myth"]){assert.equal(await dialog.getByRole("button",{name:new RegExp("^"+label+" ")}).isEnabled(),false);}
+  await dialog.getByRole("button",{name:/^Spare A /}).click();
+  await dialog.locator("#bulkReleaseScope").selectOption("all");
+  await dialog.getByRole("button",{name:/^Spare B /}).click();
+  await dialog.locator("#bulkReleaseDuplicates").click();
+  assert.equal(await dialog.locator(".bulk-release-row").count(),3,"duplicates are exact species, including keeper");
+  assert.match(await dialog.locator("#bulkReleaseRewards").textContent(),/1 × LESSER ESSENCE \(25 XP\).*1 × CHARGED ESSENCE \(100 XP\)/);
+  assert.match(await dialog.locator("#bulkReleaseCount").textContent(),/2 selected/);
+  await dialog.locator("#bulkReleaseReview summary").click();
+  assert.match(await dialog.locator("#bulkReleaseReviewList").textContent(),/Spare A.*Spare B/);
+  await dialog.locator("#bulkReleaseReview summary").click();
+  page.once("dialog",d=>d.dismiss());await dialog.locator("#bulkReleaseConfirm").click();
+  assert.deepEqual(await saved(page),before);
+  page.once("dialog",d=>d.accept());await dialog.locator("#bulkReleaseConfirm").click();
+  await dialog.waitFor({state:"hidden"});
+  const released=JSON.parse((await saved(page)).collection).filter(m=>m.donated);
+  assert.deepEqual(released.map(m=>[m.nickname,m.capsuleXP,m.extractedEssence]).sort(),[["Spare A",25,"xp_lesser"],["Spare B",100,"xp_charged"]]);
+  assert.equal((await saved(page)).inventory,before.inventory,"Essence receipts are held in the existing collection format");
+  await page.reload({waitUntil:"domcontentloaded"});await page.locator("#homeHunterIdentity").waitFor({state:"visible"});await openCollection(page);
+  assert.equal(await page.locator("#collectionCount").textContent(),"4");
+  assert.equal(JSON.parse((await saved(page)).collection).filter(m=>m.donated).length,2);
+  await page.locator("#collectionReleaseMode").click();assert.match(await dialog.locator("#bulkReleaseCount").textContent(),/0 selected/);
+  await dialog.locator("#bulkReleaseCancel").click();await dialog.waitFor({state:"hidden"});
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
 test("six named squads migrate legacy slots, save and reload without changing collection",async()=>{
  const {context,page,errors}=await fixture();
  try{

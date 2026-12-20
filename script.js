@@ -898,6 +898,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     if(currentSection==="bestiarySection"&&sectionId!==currentSection) bestiaryScroll=window.scrollY||0;
     if(currentSection==="collectionSection"&&sectionId!==currentSection){
+      if(document.getElementById("bulkReleaseDialog")?.open)closeBulkRelease();
       rememberCollectionScroll();
       const profile=document.getElementById("collectionProfile");
       if(profile){profile.hidden=true;profile.replaceChildren();}
@@ -5377,13 +5378,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         const cell = document.createElement("td");
         const review = document.createElement("button");
         review.type = "button";
-        review.textContent = candidate.reserved ? "Review Sanctuary options" : "Move to Sanctuary";
+        review.textContent = "Review release options";
         review.setAttribute("aria-label", review.textContent + " for " +
           (candidate.nickname || candidate.name) + " (" + candidate.barcode + ")");
-        review.disabled = !candidate.reserved && (!collectionWritable || monsterBusy(candidate));
+        review.disabled = !collection.includes(candidate);
         review.onclick = () => {
-          if (candidate.reserved) showMonsterDetails(candidate);
-          else moveMonsterToReserve(candidate, {reviewReserve: true});
+          if(collection.includes(candidate))showMonsterDetails(candidate);
         };
         cell.append(review);
         actions.append(cell);
@@ -8417,7 +8417,7 @@ function selectBattleMode(mode) {
     if(!collection.some(m=>m.barcode===monster.barcode))return;
     const pinned=pinnedMonsters();
     if(pinned.has(monster.barcode)){
-      if(monster.reserved&&!confirm("Unpin this Scanborn? It will no longer have pin protection from Essence Extraction on this device."))return;
+      if(!confirm("Unpin this Scanborn? It will no longer have pin protection from release on this device."))return;
       pinned.delete(monster.barcode);
     }else{
       if(pinned.size>=500){reserveNotice("You have reached the 500-pin limit. Unpin an existing Scanborn first.");return;}
@@ -8450,6 +8450,8 @@ function selectBattleMode(mode) {
   }
   function renderCollection(forceVisible = false, viewOnly = false) {
     collectionCount.textContent = collection.length;
+    const releaseMode=document.getElementById("collectionReleaseMode");
+    if(releaseMode)releaseMode.disabled=!collection.length||!collectionWritable||!expansionWritable;
     document.getElementById("commonCount").textContent =
       collection.filter(m => m.rarity === "Common").length;
     document.getElementById("rareCount").textContent =
@@ -8796,63 +8798,206 @@ function selectBattleMode(mode) {
     if (reserved && reviewReserve) showMonsterDetails(monster);
   }
 
+  // Release uses the original donated record as both the claimed-barcode
+  // receipt and the Essence reward. All selected Scanborn commit in one write.
+  function releaseProtection(monster, bulk=false, pins=pinnedMonsters(), identities=null) {
+    const unavailable=identities?identities.owned.get(monster.barcode)!==1||identities.donated.has(monster.barcode):
+      !collection.includes(monster)||collection.filter(m=>m.barcode===monster.barcode).length!==1||donatedMonsters.some(m=>m.barcode===monster.barcode);
+    if(unavailable||monster.donated)
+      return "This Scanborn is no longer available for release.";
+    if(expansion.profile?.favourite===monster.barcode)return "Your favourite is protected from release.";
+    if(pins.has(monster.barcode))return "Pinned Scanborn are protected from release on this device. Unpin it first if you really intend to release it.";
+    if(onlineNativeActive||secureWildPending()||monsterBusy(monster))return "Finish this Scanborn’s battle or expedition before releasing it.";
+    if(!collectionWritable||!expansionWritable)return "Storage is unavailable for release.";
+    if(bulk&&["Legendary","Mythical"].includes(monster.rarity))return monster.rarity+" — protected from bulk release.";
+    return "";
+  }
+
+  function releasePlan(monsters, bulk=false) {
+    if(!monsters.length)return {reason:"Select Scanborn to release."};
+    if(new Set(monsters.map(m=>m.barcode)).size!==monsters.length)return {reason:"Duplicate selection. Review your Scanborn."};
+    if(bulk&&monsters.length>50)return {reason:"Release up to 50 Scanborn at a time."};
+    const pins=pinnedMonsters();
+    for(const monster of monsters){
+      const reason=releaseProtection(monster,bulk,pins);
+      if(reason)return {reason};
+    }
+    if(bulk&&monsters.length>=collection.length)return {reason:"Keep at least one Scanborn in your collection."};
+    if(bulk&&activeMonsters().length&&monsters.filter(m=>!m.reserved).length>=activeMonsters().length)
+      return {reason:"Keep at least one active Scanborn for battling."};
+    return {items:monsters.map(monster=>({monster,id:extractionReward(monster)}))};
+  }
+
+  function releaseRewardSummary(items) {
+    const counts=new Map();
+    for(const {id} of items)counts.set(id,(counts.get(id)||0)+1);
+    return extractionTiers.filter(id=>counts.has(id)).map(id=>counts.get(id)+" × "+itemCatalog[id].name+" ("+(counts.get(id)*itemCatalog[id].xp)+" XP)").join(" · ");
+  }
+
+  function releaseIdentity(monster) {
+    return (monster.nickname?monster.nickname+" ("+monster.name+")":monster.name)+" · Lv. "+monster.level+" · "+monster.rarity+" · "+monster.barcode;
+  }
+
+  function commitScanbornRelease(monsters, bulk=false) {
+    const plan=releasePlan(monsters,bulk);
+    if(plan.reason)return {ok:false,message:plan.reason};
+    const selected=new Set(monsters);
+    const records=plan.items.map(({monster,id})=>({...monster,donated:true,reserved:false,capsuleXP:itemCatalog[id].xp,extractedEssence:id}));
+    const remaining=collection.filter(m=>!selected.has(m));
+    const returnedGear=records.filter(record=>Object.hasOwn(expansion.equipped,record.barcode)).length;
+    if(!saveCollection(remaining,[...donatedMonsters,...records]))
+      return {ok:false,message:"Could not save the release. All selected Scanborn are still in your collection."};
+    collection=remaining;
+    donatedMonsters.push(...records);
+    const codes=new Set(records.map(r=>r.barcode));
+    selectedSquad=selectedSquad.filter(m=>!codes.has(m.barcode));
+    if(selectedBattleMonster&&codes.has(selectedBattleMonster.barcode))selectedBattleMonster=selectedSquad[0]||null;
+    const assignmentsSaved=!clearDonatedAssignments(records)||saveExpansion(expansion);
+    rememberBestiaryProgress();
+    showReserveTab(showingReserve);
+    const message=records.length+" Scanborn released. "+releaseRewardSummary(plan.items)+" added to Inventory."+
+      (assignmentsSaved?(returnedGear?" Equipped gear returned to inventory.":""):" Equipment cleanup could not be saved. Check Save & Recovery; the release and Essence rewards have been saved.");
+    reserveNotice(message);
+    return {ok:true,message};
+  }
+
   function monsterReserveControls(monster) {
-    const panel = document.createElement("section");
-    panel.className = "monster-reserve-controls";
-    const move = document.createElement("button");
-    move.type = "button";
-    move.textContent = monster.reserved ? "Return to active collection" : "Move to Sanctuary";
-    move.disabled = !collectionWritable || monsterBusy(monster);
-    move.onclick = () => moveMonsterToReserve(monster);
+    const panel=document.createElement("section");
+    panel.className="monster-reserve-controls";
+    const move=document.createElement("button");
+    move.type="button";
+    move.textContent=monster.reserved?"Return to active collection":"Move to Sanctuary";
+    move.disabled=!collectionWritable||monsterBusy(monster);
+    move.onclick=()=>moveMonsterToReserve(monster);
     panel.append(move);
-    if (!monster.reserved) return panel;
 
-    function protectionMessage() {
-      if (expansion.profile?.favourite === monster.barcode) return "Your favourite is protected from dismissal.";
-      if (pinnedMonsters().has(monster.barcode)) return "Pinned Scanborn are protected from Essence Extraction on this device. Unpin it first if you really intend to dismiss it.";
-      if (monsterBusy(monster)) return "Finish this Scanborn’s battle or expedition before dismissing it.";
-      if (!collectionWritable || !expansionWritable) return "Storage is unavailable for dismissal.";
-      return "";
-    }
-
-    const notice = document.createElement("p");
-    const protectedReason = protectionMessage();
-    if (protectedReason) {
-      notice.textContent = protectedReason;
-      panel.append(notice);
-      return panel;
-    }
-
-    const essenceId=extractionReward(monster), essence=itemCatalog[essenceId], xp=essence.xp;
-    notice.textContent = "Essence Extraction reward: "+essence.name+" ("+xp+" XP).";
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = "EXTRACT ESSENCE";
-    panel.append(notice, button);
-
-    button.onclick = () => {
-      if (!collection.includes(monster) || !monster.reserved || protectionMessage()) return;
-      const name = (monster.nickname || monster.name) + " (" + monster.barcode + ")";
-      if (!confirm("Permanently extract "+name+" for "+essence.name+" ("+xp+" XP)? This cannot be undone.")) return;
-
-      const donated = {...monster, donated: true, reserved: false, capsuleXP: xp, extractedEssence:essenceId};
-      const remaining = collection.filter(owned => owned !== monster);
-      // The claimed barcode and its capsule are stored in the same collection write.
-      if (!saveCollection(remaining, [...donatedMonsters, donated])) {
-        notice.textContent = "Could not save the dismissal. Your Scanborn is still in the Sanctuary.";
-        return;
-      }
-      collection = remaining;
-      donatedMonsters.push(donated);
-      const returnedGear = Object.hasOwn(expansion.equipped, donated.barcode);
-      if (clearDonatedAssignments([donated])) saveExpansion(expansion);
-      rememberBestiaryProgress();
-      showReserveTab(true);
-      reserveNotice(essence.name+" ("+xp+" XP) added to Inventory." +
-        (returnedGear ? " Equipped gear returned to inventory." : ""));
+    const notice=document.createElement("p");
+    notice.setAttribute("role","status");
+    const protectedReason=releaseProtection(monster);
+    if(protectedReason){notice.textContent=protectedReason;panel.append(notice);return panel;}
+    const essence=itemCatalog[extractionReward(monster)];
+    notice.textContent="Release reward: "+essence.name+" ("+essence.xp+" XP).";
+    const button=document.createElement("button");
+    button.type="button";
+    button.className="scanborn-release-danger";
+    button.textContent="Release Scanborn";
+    panel.append(notice,button);
+    button.onclick=()=>{
+      const plan=releasePlan([monster]);
+      if(plan.reason){notice.textContent=plan.reason;return;}
+      const reward=itemCatalog[plan.items[0].id];
+      const rarityWarning=["Legendary","Mythical"].includes(monster.rarity)?" This is a "+monster.rarity+" Scanborn.":"";
+      if(!confirm("Permanently release "+releaseIdentity(monster)+" for "+reward.name+" ("+reward.xp+" XP)?"+rarityWarning+" This cannot be undone."))return;
+      const result=commitScanbornRelease([monster]);
+      if(!result.ok)notice.textContent=result.message;
     };
     return panel;
   }
+
+  const releaseDialog=document.getElementById("bulkReleaseDialog");
+  const releaseSearch=document.getElementById("bulkReleaseSearch");
+  const releaseScope=document.getElementById("bulkReleaseScope");
+  const releaseRarity=document.getElementById("bulkReleaseRarity");
+  const releaseDuplicates=document.getElementById("bulkReleaseDuplicates");
+  const releaseRows=document.getElementById("bulkReleaseList");
+  const releaseConfirm=document.getElementById("bulkReleaseConfirm");
+  const releaseSelected=new Set();
+  let releaseDuplicateOnly=false,releaseDialogOpen=false;
+  function bulkReleaseMonsters(){return [...releaseSelected].map(code=>collection.find(m=>m.barcode===code)).filter(Boolean);}
+  function updateBulkReleaseSummary(){
+    const selected=bulkReleaseMonsters();
+    const plan=selected.length===releaseSelected.size?releasePlan(selected,true):{reason:"Your collection changed. Clear the selection and review again."};
+    document.getElementById("bulkReleaseCount").textContent=releaseSelected.size+" selected · maximum 50";
+    document.getElementById("bulkReleaseRewards").textContent=selected.length?releaseRewardSummary(selected.map(monster=>({monster,id:extractionReward(monster)}))):"Choose Scanborn to preview your Essence rewards.";
+    const review=document.getElementById("bulkReleaseReviewList");
+    review.replaceChildren();
+    for(const monster of selected){const li=document.createElement("li");li.textContent=releaseIdentity(monster);review.append(li);}
+    document.getElementById("bulkReleaseReview").hidden=!selected.length;
+    document.getElementById("bulkReleaseStatus").textContent=selected.length?(plan.reason||"Release is permanent. Review your selection before confirming."):"";
+    releaseConfirm.disabled=!!plan.reason;
+    releaseConfirm.textContent="Release selected ("+releaseSelected.size+")";
+    document.getElementById("bulkReleaseClear").disabled=!releaseSelected.size;
+  }
+  function renderBulkRelease(){
+    if(!releaseDialogOpen)return;
+    releaseRows.replaceChildren();
+    const search=releaseSearch.value.trim().toLocaleLowerCase();
+    const scope=releaseScope.value,rarity=releaseRarity.value;
+    const bySpecies=new Map(),ownedCodes=new Map();
+    for(const m of collection){const species=canonicalForm(m.name);bySpecies.set(species,(bySpecies.get(species)||0)+1);ownedCodes.set(m.barcode,(ownedCodes.get(m.barcode)||0)+1);}
+    const identities={owned:ownedCodes,donated:new Set(donatedMonsters.map(m=>m.barcode))};
+    const matches=collection.filter(m=>(scope==="all"||(scope==="reserve"?m.reserved:!m.reserved))&&
+      (rarity==="all"||m.rarity===rarity)&&(!releaseDuplicateOnly||bySpecies.get(canonicalForm(m.name))>1)&&
+      (!search||[m.name,m.nickname,m.barcode].some(value=>String(value||"").toLocaleLowerCase().includes(search))))
+      .sort((a,b)=>rarityXP[a.rarity]-rarityXP[b.rarity]||a.level-b.level||a.name.localeCompare(b.name)||a.barcode.localeCompare(b.barcode));
+    const pins=pinnedMonsters();
+    for(const monster of matches){
+      const protectedReason=releaseProtection(monster,true,pins,identities);
+      const reward=itemCatalog[extractionReward(monster)];
+      const row=document.createElement("button");row.type="button";row.className="bulk-release-row";
+      row.dataset.releaseCode=monster.barcode;
+      row.disabled=!!protectedReason;
+      const selected=releaseSelected.has(monster.barcode);
+      row.setAttribute("aria-pressed",String(selected));
+      const name=document.createElement("strong");name.textContent=monster.nickname?monster.nickname+" ("+monster.name+")":monster.name;
+      const trait=geneticTrait(monster);
+      const meta=document.createElement("small");meta.textContent="Lv. "+monster.level+" · "+monster.rarity+(trait?" · "+trait:"")+" · "+(monster.reserved?"Sanctuary":"Active")+" · "+monster.barcode;
+      const detail=document.createElement("small");detail.textContent=protectedReason||reward.name+" · "+reward.xp+" XP"+((bySpecies.get(canonicalForm(monster.name))||0)>1?" · "+bySpecies.get(canonicalForm(monster.name))+" owned":"");
+      const check=document.createElement("span");check.className="bulk-release-check";check.setAttribute("aria-hidden","true");check.textContent=protectedReason?"🔒":selected?"✓":"□";
+      const info=document.createElement("div");info.append(name,meta,detail);row.append(check,info);
+      row.setAttribute("aria-label",releaseIdentity(monster)+" · "+(protectedReason||reward.name+" "+reward.xp+" XP"));
+      row.onclick=()=>{
+        if(releaseProtection(monster,true))return;
+        if(releaseSelected.has(monster.barcode))releaseSelected.delete(monster.barcode);
+        else if(releaseSelected.size<50)releaseSelected.add(monster.barcode);
+        else{document.getElementById("bulkReleaseStatus").textContent="Maximum 50 selected. Clear or release your current selection first.";return;}
+        row.setAttribute("aria-pressed",String(releaseSelected.has(monster.barcode)));
+        check.textContent=releaseSelected.has(monster.barcode)?"✓":"□";
+        updateBulkReleaseSummary();
+      };
+      releaseRows.append(row);
+    }
+    document.getElementById("bulkReleaseMatches").textContent=matches.length+" matching Scanborn";
+    if(!matches.length){const hint=document.createElement("p");hint.textContent="No matching Scanborn. Try another filter.";releaseRows.append(hint);}
+    updateBulkReleaseSummary();
+  }
+  function closeBulkRelease(){
+    releaseDialogOpen=false;
+    releaseSelected.clear();
+    if(typeof releaseDialog.close==="function"&&releaseDialog.open)releaseDialog.close();
+    else releaseDialog.removeAttribute("open");
+    releaseRows.replaceChildren();
+    document.getElementById("collectionReleaseMode")?.focus?.();
+  }
+  document.getElementById("collectionReleaseMode").onclick=()=>{
+    if(!collection.length||currentSection!=="collectionSection"||releaseDialogOpen)return;
+    releaseSelected.clear();releaseDuplicateOnly=false;
+    releaseSearch.value="";releaseScope.value=showingReserve?"reserve":"active";releaseRarity.value="all";
+    releaseDuplicates.setAttribute("aria-pressed","false");
+    releaseDialogOpen=true;renderBulkRelease();
+    if(typeof releaseDialog.showModal==="function"){try{releaseDialog.showModal();}catch(e){releaseDialog.setAttribute("open","");}}
+    else releaseDialog.setAttribute("open","");
+    document.getElementById("bulkReleaseCancel").focus?.();
+  };
+  releaseSearch.addEventListener("input",renderBulkRelease);
+  releaseScope.addEventListener("change",renderBulkRelease);
+  releaseRarity.addEventListener("change",renderBulkRelease);
+  releaseDuplicates.onclick=()=>{releaseDuplicateOnly=!releaseDuplicateOnly;releaseDuplicates.setAttribute("aria-pressed",String(releaseDuplicateOnly));renderBulkRelease();};
+  document.getElementById("bulkReleaseClear").onclick=()=>{releaseSelected.clear();renderBulkRelease();};
+  document.getElementById("bulkReleaseCancel").onclick=closeBulkRelease;
+  releaseDialog.addEventListener("cancel",event=>{event.preventDefault();closeBulkRelease();});
+  releaseDialog.addEventListener("close",()=>{if(releaseDialog.open)return;releaseDialogOpen=false;releaseSelected.clear();releaseRows.replaceChildren();});
+  releaseConfirm.onclick=()=>{
+    if(!releaseDialogOpen)return;
+    const selected=bulkReleaseMonsters();
+    if(selected.length!==releaseSelected.size){updateBulkReleaseSummary();return;}
+    const plan=releasePlan(selected,true);
+    if(plan.reason){updateBulkReleaseSummary();return;}
+    if(!confirm("Permanently release "+selected.length+" selected Scanborn for "+releaseRewardSummary(plan.items)+"? This cannot be undone. Review selected Scanborn before confirming."))return;
+    const result=commitScanbornRelease(selected,true);
+    if(result.ok)closeBulkRelease();
+    else document.getElementById("bulkReleaseStatus").textContent=result.message;
+  };
 
   function discoveryReveal(rarity,visual=null){
     playGameSound(String(rarity).toLowerCase());

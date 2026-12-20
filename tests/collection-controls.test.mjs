@@ -31,7 +31,7 @@ function harness(){
     getRole:m=>m.role,getBattleType:m=>m.type,battleElements:m=>[m.type],
     getStageName:level=>level<10?"BABY":level<25?"TEEN":"ADULT",
     renderCollection:()=>ctx.renderCount++,renderCount:0,
-    reserveNotice:message=>ctx.notice=message,Set,JSON,String});
+    reserveNotice:message=>ctx.notice=message,confirm:message=>{ctx.confirmMessages.push(message);return ctx.confirmChoice;},confirmMessages:[],confirmChoice:true,Set,JSON,String});
   vm.runInContext(code,ctx);
   const filter=options=>Array.from(ctx.filterVisibleCollection(monsters,options),m=>m.barcode);
   return {ctx,monsters,storage,filter};
@@ -70,7 +70,15 @@ test("pin toggle persists only barcodes and toggling does not change monster sav
   h.ctx.togglePinnedMonster(h.monsters[0]);
   assert.equal(h.storage.get("scanbornPinnedMonsters"),'["100"]');
   assert.deepEqual(h.filter({pinnedOnly:true,pinned:h.ctx.pinnedMonsters()}),["100"]);
+  assert.equal(h.ctx.confirmMessages.length,0,"pinning does not require confirmation");
+  h.ctx.confirmChoice=false;
   h.ctx.togglePinnedMonster(h.monsters[0]);
+  assert.match(h.ctx.confirmMessages[0],/remove|no longer have pin protection/i);
+  assert.equal(h.storage.get("scanbornPinnedMonsters"),'["100"]',"cancel preserves pin protection");
+  assert.equal(h.ctx.renderCount,1,"cancel leaves collection unchanged");
+  h.ctx.confirmChoice=true;
+  h.ctx.togglePinnedMonster(h.monsters[0]);
+  assert.equal(h.ctx.confirmMessages.length,2);
   assert.equal(h.storage.get("scanbornPinnedMonsters"),"[]");
   assert.equal(JSON.stringify(h.monsters),before);
   assert.equal(h.ctx.renderCount,2);
