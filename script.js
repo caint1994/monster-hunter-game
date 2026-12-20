@@ -5737,8 +5737,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     const intro=document.createElement("p");intro.textContent=count+" unique discoveries · Expeditions advance through new barcode discoveries, not elapsed time.";
     if(expeditionNotice||(active&&!activeProgress)){const notice=document.createElement("span");notice.className="expedition-notice";notice.setAttribute("role","status");notice.textContent=active&&!activeProgress?"Expedition data unavailable. Check Save & Recovery.":expeditionNotice;intro.append(notice);}
     panel.append(intro);
+    const activeGroup=document.createElement("div");activeGroup.className="adventure-active-group";
     const available = document.createElement("div");
-    available.className = "adventure-card-grid";
+    available.className = "adventure-card-grid adventure-route-grid";
     const locked = document.createElement("div");
     locked.className = "adventure-card-grid";
     const history=expansion.expeditionHistory||{};
@@ -5807,17 +5808,22 @@ document.addEventListener("DOMContentLoaded", async () => {
       if(completions){const previous=document.createElement("small");previous.textContent="Previously completed: "+completions+" time"+(completions===1?"":"s");card.append(previous);}
       if (active?.route === index) {
         card.classList.add("adventure-active-route");
-        available.prepend(card);
+        activeGroup.append(card);
       } else if (count < route.unlock) locked.append(card);
       else available.append(card);
     });
-    if (available.children.length) panel.append(available);
+    if(activeGroup.children.length){
+      const heading=document.createElement("h4");heading.textContent="Active expedition";panel.append(heading,activeGroup);
+    }
+    if (available.children.length){
+      const heading=document.createElement("h4");heading.textContent="Unlocked routes";panel.append(heading,available);
+    }
     if (locked.children.length) {
       const details = document.createElement("details");
       details.className = "adventure-details";
       const summary = document.createElement("summary");
       summary.textContent = "Locked routes (" + locked.children.length + ")";
-      details.open = available.children.length === 0;
+      details.open = available.children.length === 0 && activeGroup.children.length === 0;
       details.append(summary, locked);
       panel.append(details);
     }
@@ -5850,6 +5856,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       const info=document.createElement("p");info.textContent=residents.length+" matching Scanborn • "+(level===5?"Fully upgraded":"Next level: "+cost+" Rare Crystals and "+(level*3)+" matching Scanborn");
       const roster=document.createElement("p");roster.textContent=residents.slice(0,6).map(m=>m.nickname||m.name).join(" • ")+(residents.length>6?" • +"+(residents.length-6)+" more":"");
       const button=document.createElement("button");button.textContent=level===5?"MAX LEVEL":"UPGRADE HABITAT";button.disabled=level===5||residents.length<level*3||inventory.crystal<cost||!inventoryWritable||!expansionWritable;
+      card.dataset.habitatState=level===5?"max":button.disabled?"locked":"ready";
+      const progress=document.createElement("progress");progress.max=5;progress.value=level;progress.setAttribute("aria-label",label+" level");
       button.onclick=()=>{
         if(habitatLevel(type)!==level||level>=5||!inventoryWritable||!expansionWritable||inventory.crystal<cost||collection.filter(m=>getBattleType(m)===type).length<level*3)return;
         if(!confirm("Upgrade "+label+" for "+cost+" Rare Crystals?"))return;
@@ -5861,7 +5869,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }else rewardCelebration("HABITAT UPGRADED!",label+" • Level "+(level+1),2,"✦");
         renderHabitats();
       };
-      card.append(title,info,roster,button);cards.append(card);
+      card.append(title,progress,info,roster,button);cards.append(card);
     }
   }
   // Story progression is derived from the existing save, not a second reward or unlock ledger.
@@ -6227,7 +6235,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     button.replaceChildren();
     const title=document.createElement("strong");title.textContent="Story mode";
     const note=document.createElement("span");note.id="adventureStoryNote";
-    button.append(title,note);menu.prepend(button);
+    const progress=document.createElement("progress");progress.id="adventureStoryMenuProgress";progress.setAttribute("aria-label","Story chapters completed");progress.hidden=true;
+    button.append(title,note,progress);menu.prepend(button);
     section=document.createElement("section");section.id="adventureStory";section.hidden=true;
     section.setAttribute("aria-labelledby","adventureStoryHeading");
     const heading=document.createElement("h3");heading.id="adventureStoryHeading";heading.tabIndex=-1;heading.textContent="Story • The United Signal";
@@ -6284,33 +6293,36 @@ document.addEventListener("DOMContentLoaded", async () => {
     const finished=state.current===storyChapters.length;
     const progress=document.createElement("progress");progress.max=storyChapters.length;progress.value=state.done.filter(Boolean).length;progress.setAttribute("aria-label","Story chapters completed");progress.style.width="100%";
     root.append(paragraph(progress.value+"/"+progress.max+" chapters completed • Seeker Rank "+hunterRank(hunterPoints()).rank),progress);
-    const card=document.createElement("article");card.className="inventory-card";
+    const card=document.createElement("article");card.className="inventory-card adventure-current-chapter";
     const h=document.createElement("h3");h.textContent=finished?"Epilogue: The Unseen Frontier":"Chapter "+(state.current+1)+" — "+storyChapters[state.current].title;
     card.append(h);
+    let recap=null;
     if(state.current>0&&state.done[state.current-1]){
-      const recap=document.createElement("details");recap.className="inventory-card";const title=document.createElement("summary");title.textContent="Previous chapter • conclusion";recap.append(title,storyDialogue(storyScenes[state.current-1].outro,"After the trial"));root.append(recap);
+      recap=document.createElement("details");recap.className="inventory-card";const title=document.createElement("summary");title.textContent="Previous chapter • conclusion";recap.append(title,storyDialogue(storyScenes[state.current-1].outro,"After the trial"));
     }
     if(finished){
       card.append(storyDialogue(storyEpilogue,"Frontier transmission"),paragraph("The world is safe for now, but the rifts hold more secrets. Discover new Scanborn, master the Battle Tower and work with other Seekers."),
         paragraph("Highest tower floor: "+towerBest()),storyButton("Challenge the Battle Tower",()=>storyAction(storyChapters.length)));
     }else{
       const chapter=storyChapters[state.current];
-      card.append(storyDialogue(storyScenes[state.current].intro,"Incoming transmission"),paragraph(chapter.speaker+" — "+chapter.brief),paragraph("Objective: "+chapter.goal));
+      const objective=paragraph("Objective: "+chapter.goal);objective.className="adventure-objective";card.append(objective);
       if(state.current===1)card.append(paragraph(Math.min(3,uniqueDiscoveryCount())+"/3 unique discoveries"));
       if(state.current>=2&&state.current<=5)card.append(paragraph("Recommended: level 25+ and a squad of three. Train or play Standard Arena if needed."));
       const trial=nextStoryTrial(state.current);
       if(trial!==null)card.append(paragraph("Next story objective: "+storyTrials[trial].title+" • Level "+storyTrials[trial].level));
       card.append(storyButton(trial!==null?"Challenge "+storyTrials[trial].title:chapter.action,()=>storyAction(state.current)));
+      card.append(paragraph(chapter.speaker+" — "+chapter.brief),storyDialogue(storyScenes[state.current].intro,"Incoming transmission"));
     }
     root.append(card);
+    if(recap)root.append(recap);
     if(finished)root.append(renderMythicalStory());
     const trials=document.createElement("details");trials.className="inventory-card";
     const trialHeading=document.createElement("summary");trialHeading.textContent="Story encounters • "+storyTrials.filter((_,i)=>barcodeClaimed(storyTrialCode(i))).length+"/"+storyTrials.length;trials.append(trialHeading);
     storyTrials.forEach((trial,i)=>{const done=barcodeClaimed(storyTrialCode(i));const row=document.createElement("div");row.append(paragraph(trial.title+" • Level "+trial.level+" • "+(done?"Completed":storyTrialUnlocked(i)?"Available":"Locked · "+storyTrialLockReason(i))));const button=storyButton(done?"Reward collected":"Challenge",()=>selectStoryTrial(i));button.disabled=done||!storyTrialUnlocked(i);row.append(button);trials.append(row);});root.append(trials);
-    const journal=document.createElement("details");journal.className="inventory-card";
+    const journal=document.createElement("details");journal.className="inventory-card adventure-chapter-journal";
     const summary=document.createElement("summary");summary.textContent="Chapter journal";journal.append(summary);
     storyChapters.forEach((chapter,i)=>{
-      const row=document.createElement("section");const heading=document.createElement("h4");
+      const row=document.createElement("section");row.className=state.done[i]?"chapter-complete":i===state.current?"chapter-current":"chapter-locked";const heading=document.createElement("h4");
       heading.textContent=(state.done[i]?"✓ ":i===state.current?"◆ ":"🔒 ")+(i+1)+". "+chapter.title;row.append(heading);
       if(state.done[i]&&i<=state.current){
         row.append(paragraph(chapter.clear));
@@ -6353,6 +6365,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   function lastAdventureView(){
     try{const view=gameStorage.getItem(adventureViewKey);return Object.hasOwn(adventureViews,view)?view:null;}catch{return null;}
   }
+  function adventureMenuProgress(id,value,max,label){
+    const bar=document.getElementById(id);
+    if(!bar)return;
+    bar.hidden=!Number.isFinite(value)||!Number.isFinite(max)||max<=0;
+    if(!bar.hidden){bar.max=max;bar.value=Math.max(0,Math.min(value,max));if(label)bar.setAttribute("aria-label",label);}
+  }
   function renderAdventure(view = "menu", focus = false) {
     if(view!=="menu"&&!Object.hasOwn(adventureViews,view))view="menu";
     const resume=document.getElementById("adventureResume");
@@ -6389,8 +6407,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       const state=storyProgress();
       const storyNote=document.getElementById("adventureStoryNote");
       if(storyNote)storyNote.textContent=!state.available?"Progress unavailable":state.current===storyChapters.length?"Story complete • Epilogue":"Chapter "+(state.current+1)+"/"+storyChapters.length+" · "+storyChapters[state.current].title;
+      adventureMenuProgress("adventureStoryMenuProgress",state.available?state.done.filter(Boolean).length:null,storyChapters.length);
       document.getElementById("adventureRegionsNote").textContent = regionWritable
-        ? regionClears + "/4 regions cleared · Challenge regional bosses" : "Region progress unavailable";
+        ? regionClears + "/" + regions.length + " regions cleared · " + (regionClears<regions.length?regions[regionClears].name+" available":"Grand Championship & Tower") : "Region progress unavailable";
+      adventureMenuProgress("adventureRegionsMenuProgress",regionWritable?regionClears:null,regions.length);
       const active = expeditionActive();
       const route = expeditionRoutes[active?.route];
       const discoveries = uniqueDiscoveryCount();
@@ -6398,13 +6418,19 @@ document.addEventListener("DOMContentLoaded", async () => {
       let expeditionNote = available
         ? available + "/" + expeditionRoutes.length + " routes unlocked"
         : "First route unlocks at " + expeditionRoutes[0].unlock + " unique discoveries";
-      if (route) {
-        const progress=expeditionProgressSummary(discoveries);
-        if(progress)expeditionNote=route.name+" · "+(progress.claimable?"Reward ready":progress.remaining?progress.remaining+" discoveries remaining":"Reward blocked");
+      const progress=active?expeditionProgressSummary(discoveries):null;
+      if(active){
+        expeditionNote=route&&progress?route.name+" · "+(progress.claimable?"Reward ready":progress.remaining?progress.remaining+" discoveries remaining":"Reward blocked"):"Expedition data unavailable";
       }
       document.getElementById("adventureExpeditionsNote").textContent = expeditionNote;
-      document.getElementById("adventureHabitatsNote").textContent = (inventoryWritable
-        ? inventory.crystal + " Rare Crystals · " : "") + "Upgrade 13 habitats";
+      adventureMenuProgress("adventureExpeditionsMenuProgress",active?(progress?.done??null):expansionWritable?available:null,active?(progress?.required??0):expeditionRoutes.length,active?"Active expedition discoveries":"Routes unlocked");
+      const maxHabitats=standardTypes.filter(type=>habitatLevel(type)===5).length;
+      const readyHabitats=inventoryWritable&&expansionWritable?standardTypes.filter(type=>{
+        const level=habitatLevel(type);
+        return level<5&&inventory.crystal>=habitatCost(level)&&collection.filter(m=>getBattleType(m)===type).length>=level*3;
+      }).length:0;
+      document.getElementById("adventureHabitatsNote").textContent = !expansionWritable?"Habitat progress unavailable":(inventoryWritable?inventory.crystal+" Rare Crystals · ":"Materials unavailable · ")+(readyHabitats?readyHabitats+" upgrades available":maxHabitats+"/"+standardTypes.length+" fully upgraded");
+      adventureMenuProgress("adventureHabitatsMenuProgress",expansionWritable?maxHabitats:null,standardTypes.length);
     }
     if(typeof applyRewardNotificationBadges==="function")applyRewardNotificationBadges();
     if (focus) {
