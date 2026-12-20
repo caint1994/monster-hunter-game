@@ -1,6 +1,6 @@
 // Render exclusively from server snapshots. Never call the offline combat engine.
-export function renderWildBattlePanel({root, client, view=client.view(), execute, moveLabel, artwork, speciesType, onReload, presentation}) {
-  root.replaceChildren();
+export function renderWildBattlePanel({root, client, view=client.view(), execute, moveLabel, movePreview, specialLabel, rolePreview, artwork, speciesType, onReload, presentation}) {
+  if(view.battle?.state&&presentation?.prepare)presentation.prepare(root);else root.replaceChildren();
   const {encounter,battle,receipt,busy,uncertain}=view;
   const doc=root.ownerDocument;
   const add=(tag,text,parent=root)=>{const node=doc.createElement(tag);node.textContent=text;parent.append(node);return node;};
@@ -26,6 +26,7 @@ export function renderWildBattlePanel({root, client, view=client.view(), execute
     return;
   }
   const turn=add("p","Turn "+battle.turn_number+(busy?" • Resolving action…":""));
+  if(root.querySelector?.(".secure-wild-stage"))root.prepend(turn);
   turn.className="battle-assistive";turn.setAttribute("role","status");
   const locked=uncertain||state.phase!=="player_action";
   const finished=["won","lost"].includes(battle.status);
@@ -38,6 +39,7 @@ export function renderWildBattlePanel({root, client, view=client.view(), execute
   }
   if(!finished){
     const utility=add("div","");utility.className="secure-battle-utility";
+    const stage=root.querySelector?.(".secure-wild-stage");if(stage)root.insertBefore(utility,stage);
     const overload=disclosure(utility,"⚡ Signal Overload","secure-overload");
     const charge=state.overload?.charge||0;
     add("span",state.overload?.used?"Used":charge+" / 100",overload.summary);
@@ -45,6 +47,23 @@ export function renderWildBattlePanel({root, client, view=client.view(), execute
     const unavailable=locked||charge!==100||!!state.overload?.used;
     button("Species Surge",()=>client.action("surge"),unavailable,overload.options,{kind:"surge"});
     for(const key of ["heal","reboot","amplify","firewall","disrupt"])button(key[0].toUpperCase()+key.slice(1),()=>client.action("support",key),unavailable,overload.options,{kind:"support",key});
+    if(view.capabilities?.includes("field")){
+      const field=disclosure(utility,"FIELD · Weather & traps","secure-field");
+      const weather={heat:["Intense Heat",["fire"]],rain:["Heavy Rain",["water"]],snow:["Blizzard",["frost","wind"]],sand:["Sandstorm",["earth","metal"]],storm:["Thunderstorm",["electric"]],growth:["Overgrowth",["leaf","toxic"]],eclipse:["Eclipse",["shadow","undead"]],dawn:["Radiant Dawn",["light","psychic"]]};
+      const active=state.weather?.until>=battle.turn_number;
+      if(active)add("p",weather[state.weather.key]?.[0]+" · "+(state.weather.until-battle.turn_number+1)+" turns",field.options);
+      for(const [key,[label,types]] of Object.entries(weather))if(types.some(t=>state.playerCombat.elements?.includes(t)))button(label+" · 20 Signal",()=>client.action("field",key),locked||state.playerSignal<20||active&&state.weather.key===key,field.options,{kind:"field",key});
+      button("Clear weather & your side · 10 Signal",()=>client.action("field","clear"),locked||state.playerSignal<10||(!active&&!state.hazards?.player),field.options,{kind:"field",key:"clear"});
+      button("Set trap · 15 Signal",()=>{},true,field.options);
+      add("p","Traps require an opponent with a living reserve.",field.options);
+    }
+    if(view.capabilities?.includes("tactic")){
+      const tactics=disclosure(utility,"TACTICS · Priority & stats","secure-tactics");
+      for(const [key,label,side,stat,delta] of [["jab","Quick Jab · first / 60% damage"],["focus","Focus · Both attacks +1","player","attack",1],["brace","Brace · Both defences +1","player","defence",1],["haste","Accelerate · Speed +1","player","speed",1],["expose","Expose · Enemy defences −1","enemy","defence",-1],["slow","Slow · Enemy speed −1","enemy","speed",-1]]){
+        button(label,()=>client.action("tactic",key),locked||!!side&&(state.playerSignal<15||state[side+"Stages"]?.[stat]===3*delta),tactics.options,{kind:"tactic",key});
+      }
+      add("p","Jab earns 5 Signal. Stat moves cost 15 Signal and take a turn.",tactics.options);
+    }
   }
   if(!presentation?.render(root,view)){
   const cards=add("div","");cards.style.display="grid";cards.style.gridTemplateColumns="repeat(2,minmax(0,1fr))";cards.style.gap="8px";
@@ -66,13 +85,23 @@ export function renderWildBattlePanel({root, client, view=client.view(), execute
   if(uncertain)add("p","Connection interrupted. Refresh before taking another action.");
   const actions=add("div","");actions.className="secure-wild-actions";actions.setAttribute("role","group");actions.setAttribute("aria-label","Battle moves");
   const costs={energy:35,breaker:55,cleave:15,dash:20,breach:25,rush:40,burst:55,crash:65};
-  for(const key of state.playerCombat.moves||[]){
-    const cost=costs[key]||0,need=Math.max(0,cost-state.playerSignal);
-    button(moveLabel(state.playerCombat,key)+(cost?" • "+cost+" Signal"+(need?" · Need "+need:""):""),()=>client.action("core",key),locked||need>0,actions,{kind:"core",key});
+  for(const [slot,key] of (state.playerCombat.moves||[]).entries()){
+    const preview=movePreview?.(state,key,battle.turn_number);
+    const cost=preview?.cost??costs[key]??0,need=Math.max(0,cost-state.playerSignal);
+    const label=moveLabel(state.playerCombat,key);
+    const move=button(preview?.label??(label+(cost?" • "+cost+" Signal"+(need?" · Need "+need:""):"")),()=>client.action("core",key),locked||need>0,actions,{kind:"core",key});
+    move.dataset.battleControl=["attack","surge","elemental","breaker"][slot];move.className="core-move";
+    move.setAttribute("aria-label",label.toUpperCase());
+    if(preview?.compact)move.dataset.compactLabel=preview.compact;
   }
-  button("Guard • +30 Signal",()=>client.action("core","guard"),locked,actions,{kind:"core",key:"guard"});
+
   const roles={attacker:"Power Strike",tank:"Fortify",support:"Team Heal",disruptor:"Signal Jam"};
-  if(roles[state.playerCombat.role])button(roles[state.playerCombat.role]+" • 40 Signal",()=>client.action("role"),locked||state.playerSignal<40,actions,{kind:"role"});
+  if(roles[state.playerCombat.role]){
+    const role=state.playerCombat.role;
+    const full=state.playerHP===state.playerMaxHP&&(state.squad||state.playerSquad||[]).every((m,i)=>i===state.activeSquadIndex||m.hp===0||m.hp===m.maxHP);
+    button(rolePreview?.(state)??roles[role]+" • 40 Signal",()=>client.action("role"),locked||state.playerSignal<40||(role==="support"&&full),actions,{kind:"role"}).dataset.battleControl="role";
+  }
+  button("Guard • +30 Signal",()=>client.action("core","guard"),locked,actions,{kind:"core",key:"guard"}).dataset.battleControl="guard";
   const extras=add("div","");extras.className="secure-battle-options";
   const squadMenu=disclosure(extras,"Switch Scanborn");
   for(const [i,m] of (state.squad||state.playerSquad||[]).entries()){
@@ -87,6 +116,29 @@ export function renderWildBattlePanel({root, client, view=client.view(), execute
     const qty=state.battleItemStock?.[key]||0;
     button(label+" × "+qty,()=>client.action("item",key),locked||!qty||(key==="potion"&&state.playerHP===state.playerMaxHP)||(key==="battery"&&state.playerSignal===100),itemMenu.options,{kind:"item",key});
   }
+  extras.hidden=true;
+  const menuControls=new Map();
+  function closeMenus(){
+    for(const [menu,control] of menuControls){menu.details.open=false;control.setAttribute("aria-expanded","false");}
+    extras.hidden=true;
+  }
+  for(const [title,menu,kind] of [["🎒 USE ITEM",itemMenu,"item"],["🔄 SWITCH SCANBORN",squadMenu,"switch"]]){
+    const control=add("button",title,actions);control.type="button";control.dataset.battleControl=kind;control.disabled=busy||locked;
+    control.setAttribute("aria-expanded","false");
+    menuControls.set(menu,control);
+    const close=add("button",kind==="switch"?"Close switch menu":"Close item menu",menu.options);
+    close.type="button";close.className="secure-menu-close";
+    menu.options.prepend(close);
+    close.addEventListener("click",()=>{closeMenus();control.focus({preventScroll:true});});
+    control.addEventListener("click",()=>{
+      const wasOpen=menu.details.open;closeMenus();
+      if(!wasOpen){extras.hidden=false;menu.details.open=true;control.setAttribute("aria-expanded","true");close.focus({preventScroll:true});}
+    });
+  }
+  if(view.capabilities?.includes("special")&&state.playerCombat.level>=50&&specialLabel){
+    const special=button("SPECIAL: "+specialLabel(state.playerCombat).toUpperCase(),()=>client.action("special"),locked||state.specialUsed||(state.playerCombat.familyId==="water"&&state.playerHP===state.playerMaxHP)||state.playerCondition?.kind==="signal jam"&&state.playerCondition.remaining>0,actions,{kind:"special"});
+    special.dataset.battleControl="special";
+  }
   // Draw actions in the same stage grid as the standard battle controls.
   // The generated buttons are exclusively bound to the server client.
   presentation?.mountActions?.(actions);
@@ -96,3 +148,4 @@ export function renderWildBattlePanel({root, client, view=client.view(), execute
     button("Refresh battle",()=>client.refresh(),false,refresh.options);
   }
 }
+

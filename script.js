@@ -202,9 +202,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       rememberAccount(localStorage, userId);
       if (!testMode) {
         const [{createWildBattleClient}, {renderWildBattlePanel}, {createWildBattleVisuals}] = await Promise.all([
-          import("./wild-battle-client.mjs?v=1"),
-          import("./wild-battle-panel.mjs?v=20261220-nativewild1"),
-          import("./wild-battle-visuals.mjs?v=20261220-nativewild1")
+          import("./wild-battle-client.mjs?v=20261220-wildparity2"),
+          import("./wild-battle-panel.mjs?v=20261220-wildparity2"),
+          import("./wild-battle-visuals.mjs?v=20261220-wildparity2")
         ]);
         if (accountEnded) return;
         secureWildPanelRenderer = renderWildBattlePanel;
@@ -13860,7 +13860,7 @@ function renderSecureWild({deferFinish=false}={}){
   panel.dataset.combat=String(!!view.battle);
   if(view.receipt)globalThis.window?.ScanbornMusic?.cue(view.receipt.outcome==="won"?"victory":"defeat",view.encounter?.id||view.encounter?.barcode,"home");
   else globalThis.window?.ScanbornMusic?.scene("wild");
-  globalThis.window?.ScanbornWeather?.sync(null);
+  globalThis.window?.ScanbornWeather?.sync(view.battle?.state?.weather?.until>=view.battle?.turn_number?view.battle.state.weather.key:null);
   // Keep the real stage inside the native arena so animation and layout
   // selectors behave identically to Standard, Rival and online battles.
   if(view.battle?.state){
@@ -13885,6 +13885,7 @@ function renderSecureWild({deferFinish=false}={}){
     types:combat=>battleElements(normalize(combat)),
     loadMotion:name=>window.ScanbornArtwork?.loadMotion(name),
     finishMotion:(winner,loser)=>finishNativeBattleMotion(winner,loser),
+    mountMotion:(host,monster,art)=>mountCreatureAnimation(host,normalize(monster),art),
     sound:kind=>playGameSound(kind),
     surge:(name,title,source,target,done)=>window.scanbornSurges?.play(name,title,source,target,soundEnabled?audioContext:null,done)
   });
@@ -13926,6 +13927,32 @@ function renderSecureWild({deferFinish=false}={}){
   };
   secureWildPanelRenderer({
     root:panel,client:secureWild,view,execute,moveLabel,
+    specialLabel:combat=>specialAbilities[combat.familyId]?.name||"Ability",
+    rolePreview:state=>{
+      const a=state.playerCombat;
+      if(a.role==="disruptor")return "SIGNAL JAM −"+Math.min(state.enemySignal,35+(a.gear==="orb"?gearBonus("orb",a.gearTier):0))+" • 40 SIGNAL";
+      if(a.role==="support"){
+        const healed=(state.squad||state.playerSquad||[]).reduce((total,m,i)=>{
+          const hp=i===state.activeSquadIndex?state.playerHP:m.hp,max=i===state.activeSquadIndex?state.playerMaxHP:m.maxHP;
+          return total+(hp>0?Math.min(max-hp,Math.ceil(max*(.15+(a.gear==="amulet"?gearBonus("amulet",a.gearTier)/100:0)))):0);
+        },0);
+        return healed?"TEAM HEAL +"+healed+" HP • 40 SIGNAL":"TEAM HEAL · FULL HP";
+      }
+      return a.role==="tank"?"FORTIFY • 40 SIGNAL":"POWER STRIKE • 40 SIGNAL";
+    },
+    movePreview:(state,key,turn)=>{
+      const a=normalize(state.playerCombat),d=normalize(state.enemyCombat);
+      const move=moveDefinition(a,key),cost=move.cost||0,missing=Math.max(0,cost-state.playerSignal);
+      const blind=state.playerCondition?.kind==="blindness"&&(state.playerCondition.remaining>0||state.playerCondition.expiresOn===turn);
+      const accuracy=Math.min(100,move.accuracy+(a.gear==="lens"?gearBonus("lens",a.gearTier):0)-(blind?20:0));
+      const crit=Math.min(100,move.crit+(a.gear==="scope"?gearBonus("scope",a.gearTier):0));
+      const element=moveElement(a,move.energy);
+      const factor=move.pierce?1:typeFactor(element,d.elements||battleElements(d))*weatherFactor(element,{weather:state.weather,turn});
+      const affinity=move.pierce?"Guard pierce":(factor>1?"Advantage":factor<1?"Resisted":"Neutral")+" ×"+Math.round(factor*100)/100;
+      const title=moveLabel(a,key).toUpperCase();
+      const label=(move.pierce?"":battleTypeSymbols[element]+" ")+title+"\n"+moveSignal(move)+(missing?" · Need "+missing:"")+"\n"+accuracy+"% hit · "+crit+"% crit\n"+affinity;
+      return {cost,label,compact:title+"\n"+(cost?"−"+cost:"+"+move.gain)+(missing?" · Need "+missing:" Sig")+"\n"+(move.pierce?"Pierce guard":"×"+Math.round(factor*100)/100)};
+    },
     speciesType:species=>speciesProfiles[normalize({species}).name]?.type||"",
     artwork:(combat,side)=>createBattleArtwork(normalize(combat),side),
     presentation:secureWildVisuals,

@@ -140,6 +140,16 @@ test('developer gifting on isolated PostgreSQL 17.6', {timeout: 120000}, async t
       const prerequisite = await client.query("select to_regprocedure('private.scanborn_gear_bonus(text,integer)') is not null as ready");
       if (!prerequisite.rows[0].ready) await client.query(await readFile(new URL('./pvp/combat-rules-fixture.sql', import.meta.url), 'utf8'));
     }
+    if (filename === '20261220230000_wild_battle_interface_parity.sql') {
+      // Wild encounter tables predate the versioned repository migrations.
+      // Reproduce their schema in this disposable gifting-only database;
+      // the independent wild parity suite exercises the actual combat RPC.
+      await client.query(`create schema if not exists private;
+        create table if not exists private.wild_encounters(
+          id uuid primary key,user_id uuid not null references auth.users(id),status text not null,barcode text not null);
+        create table if not exists private.wild_battle_sessions(
+          encounter_id uuid primary key references private.wild_encounters(id),rules_version text,state jsonb,turn_number integer,status text,updated_at timestamptz);`);
+    }
     await client.query(await readFile(new URL('supabase/migrations/' + filename, root), 'utf8'));
   }
   try {
@@ -588,4 +598,5 @@ test('developer gifting on isolated PostgreSQL 17.6', {timeout: 120000}, async t
     await rm(directory, {recursive: true, force: true});
   }
 });
+
 
