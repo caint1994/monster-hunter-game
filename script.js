@@ -6194,11 +6194,18 @@ document.addEventListener("DOMContentLoaded", async () => {
       card=document.createElement("section");card.id="homeStory";card.className="inventory-card";
       const title=document.createElement("h2");title.textContent="The United Signal";
       const text=document.createElement("p");text.id="homeStoryNote";
-      card.append(title,text,storyButton("Continue story",openStory));anchor.before(card);
+      const progress=document.createElement("progress");progress.id="homeStoryProgress";progress.setAttribute("aria-label","Story chapters completed");
+      const count=document.createElement("small");count.id="homeStoryProgressText";
+      card.append(title,text,progress,count,storyButton("Continue story",openStory));anchor.after(card);
     }
     const state=storyProgress();
     document.getElementById("homeStoryNote").textContent=!state.available?"Story progress unavailable. Check your save.":
       state.current===storyChapters.length?"Main story complete • Explore the frontier":"Chapter "+(state.current+1)+" of "+storyChapters.length+" • "+storyChapters[state.current].title;
+    const bar=document.getElementById("homeStoryProgress"),label=document.getElementById("homeStoryProgressText");
+    if(bar&&label){
+      bar.hidden=label.hidden=!state.available;
+      if(state.available){const complete=state.done.filter(Boolean).length;bar.max=storyChapters.length;bar.value=complete;label.textContent=complete+" / "+storyChapters.length+" chapters completed";}
+    }
   }
   function renderMythicalStory(){
     const card=document.createElement("section");card.className="inventory-card";
