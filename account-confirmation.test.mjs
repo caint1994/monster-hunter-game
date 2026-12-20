@@ -34,7 +34,7 @@ async function setup(result={status:'signed_out'}, overrides={}) {
   const context=vm.createContext({
     document:{querySelector:s=>el[s.slice(1)],querySelectorAll:()=>Object.values(el)},
     window:{addEventListener:(name,fn)=>events[name]=fn},
-    mockClient:client,mockTransport:{},location:{href:redirectTo},localStorage:storage,URL,
+    mockClient:client,mockTransport:{},location:{href:overrides.pageUrl ?? redirectTo},localStorage:storage,URL,
     Date:{now:()=>now},setTimeout:(fn,ms)=>{const id=++timerId;timers.set(id,[fn,now+ms]);return id;},
     clearTimeout:id=>timers.delete(id),
     rememberAccountInvite(){},resumeAccountInvite:()=>null,
@@ -88,3 +88,37 @@ test('password recovery event hides resend and ignores stale request response',a
  const request=scene.click();scene.auth('PASSWORD_RECOVERY',{user:{id:'one'}});finish({error:null});await request;
  assert.equal(scene.el.confirmationHelp.hidden,true);assert.equal(scene.el.confirmationStatus.textContent,'');assert.equal(scene.el.resetForm.hidden,false);
 });
+
+const publicRedirectTo = 'https://playscanborn.com/account.html';
+for (const [label, pageUrl, expected] of [
+ ['existing tester URL', redirectTo, redirectTo],
+ ['public beta URL', publicRedirectTo, publicRedirectTo],
+ ['public beta query and fragment', publicRedirectTo + '?next=https://example.invalid/#untrusted', publicRedirectTo],
+ ['legacy query and fragment', redirectTo + '?next=https://playscanborn.com/#untrusted', redirectTo],
+ ['unapproved lookalike host', 'https://playscanborn.com.example.invalid/account.html', redirectTo],
+ ['insecure public URL', 'http://playscanborn.com/account.html', redirectTo],
+ ['nonstandard port', 'https://playscanborn.com:8443/account.html', redirectTo],
+ ['unapproved subdomain', 'https://www.playscanborn.com/account.html', redirectTo],
+ ['local preview', 'http://localhost:5173/account.html', redirectTo],
+]) {
+ test('confirmation, resend and recovery use a fixed callback: ' + label, async () => {
+  const signup = await setup(undefined, {pageUrl});
+  signup.el.email.value='test@example.com';signup.el.password.value='long-password';
+  await signup.el.accountForm.events.submit({preventDefault(){},submitter:{value:'register'}});
+  assert.equal(signup.calls.length,1);
+  assert.equal(signup.calls[0][0],'signup');
+  assert.equal(signup.calls[0][1].options.emailRedirectTo,expected);
+
+  const resend = await setup(undefined, {pageUrl});
+  resend.el.email.value='test@example.com';await resend.click();
+  assert.equal(resend.calls.length,1);
+  assert.equal(resend.calls[0][0],'resend');
+  assert.equal(resend.calls[0][1].options.emailRedirectTo,expected);
+
+  const recovery = await setup(undefined, {pageUrl});
+  recovery.el.email.value='test@example.com';await recovery.el.forgot.events.click();
+  assert.equal(recovery.calls.length,1);
+  assert.equal(recovery.calls[0][0],'recovery');
+  assert.equal(recovery.calls[0][2].redirectTo,expected);
+ });
+}
