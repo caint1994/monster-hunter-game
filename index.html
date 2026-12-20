@@ -10,7 +10,7 @@
   <meta property="og:description" content="Scan everyday barcodes, discover creatures and battle in your browser.">
   <meta property="og:image" content="https://caint1994.github.io/monster-hunter-game/assets/beta/cover.jpg">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="style.css?v=20261220-secondary1">
+  <link rel="stylesheet" href="style.css?v=20261220-release1">
   <link rel="stylesheet" href="battle-focus.css?v=20261218-forcedswitch1">
   <link rel="stylesheet" href="battle-hub.css?v=20261218-hub1">
   <link rel="stylesheet" href="battle-squad.css?v=20261219-squad1">
@@ -512,7 +512,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     </details>
     <details class="inventory-card" data-keywords="monster borndex reserve sanctuary duplicate compare pin">
       <summary>Collection &amp; Sanctuary</summary>
-      <p>View a Scanborn's details, stats, moves and EXP in Monsters. Pin favourites to protect them from extraction. Move unused Scanborn into Sanctuary; return them to your active collection when needed.</p>
+      <p>View a Scanborn's details, stats, moves and EXP in Monsters. Pin favourites to protect them from release. Use Release Scanborn in Monsters to select unwanted Scanborn and preview their EXP Essences. Move unused Scanborn into Sanctuary to keep them safely stored.</p>
       <button type="button" onclick="showSection('collectionSection')">Open Monsters</button>
     </details>
     <details class="inventory-card" data-keywords="fight arena signal guard elemental type affinity auto battle squad defeat">
@@ -632,9 +632,30 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <h3 id="sanctuaryHeading">Sanctuary</h3>
     <p id="sanctuaryCounts"></p>
     <p>Stored Scanborn are excluded from battle selection. Return one to your active collection when needed.</p>
-    <p>Essence Extraction is permanent; pinned and favourite Scanborn remain protected.</p>
+    <p>Release is permanent; pinned and favourite Scanborn remain protected.</p>
   </section>
   <p id="monsterReserveStatus" role="status"></p>
+  <button id="collectionReleaseMode" class="secondary collection-release-open" type="button">Release Scanborn</button>
+  <dialog id="bulkReleaseDialog" class="bulk-release-dialog" aria-labelledby="bulkReleaseHeading">
+    <header class="bulk-release-header"><h2 id="bulkReleaseHeading">Release Scanborn</h2><button id="bulkReleaseCancel" class="secondary" type="button">Cancel</button></header>
+    <p class="bulk-release-intro">Select unwanted Scanborn. Favourites, pinned Scanborn, busy Scanborn, Legendaries and Mythicals are protected from bulk release.</p>
+    <input id="bulkReleaseSearch" type="search" maxlength="80" placeholder="Search Scanborn" aria-label="Search Scanborn to release" autocomplete="off">
+    <div class="bulk-release-filters">
+      <label>Collection<select id="bulkReleaseScope"><option value="active">Active</option><option value="reserve">Sanctuary</option><option value="all">All owned</option></select></label>
+      <label>Rarity<select id="bulkReleaseRarity"><option value="all">All rarities</option><option>Common</option><option>Uncommon</option><option>Rare</option><option>Epic</option><option>Legendary</option><option>Mythical</option></select></label>
+      <button id="bulkReleaseDuplicates" class="secondary" type="button" aria-pressed="false">Duplicate species only</button>
+    </div>
+    <p id="bulkReleaseMatches" aria-live="polite"></p>
+    <div id="bulkReleaseList" role="group" aria-label="Scanborn available to release"></div>
+    <footer class="bulk-release-footer">
+      <div class="bulk-release-count"><strong id="bulkReleaseCount">0 selected</strong><button id="bulkReleaseClear" class="secondary" type="button">Clear</button></div>
+      <p id="bulkReleaseRewards" role="status"></p>
+      <details id="bulkReleaseReview" hidden><summary>Review selected Scanborn</summary><ul id="bulkReleaseReviewList"></ul></details>
+      <p id="bulkReleaseStatus" role="status"></p>
+      <button id="bulkReleaseConfirm" class="scanborn-release-danger" type="button" disabled>Release selected (0)</button>
+    </footer>
+  </dialog>
+
   <input id="collectionSearch" type="search" maxlength="80" placeholder="Search monsters" autocomplete="off" style="min-height:44px;font-size:16px" aria-label="Find a Scanborn by name, nickname or barcode" aria-controls="collectionList">
   <div class="collection-favourite-toolbar" role="group" aria-label="Pinned Scanborn filter">
     <button id="collectionPinnedFilter" type="button" aria-pressed="false">☆ Pinned only (0)</button>
@@ -667,7 +688,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
   </nav>
   <details class="collection-foldout">
     <summary>Collection stats &amp; showcase</summary>
-    <p id="collectionPinnedHint">Pin favourites for quick access and protection from Essence Extraction on this device.</p>
+    <p id="collectionPinnedHint">Pin favourites for quick access and protection from release on this device.</p>
     <div class="collection-stats">
       <div><strong id="commonCount">0</strong><span>Common</span></div>
       <div><strong id="rareCount">0</strong><span>Rare+</span></div>
@@ -1261,11 +1282,11 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="interface-effects.js?v=2"></script>
 <script src="polish-effects.js?v=20261218-battle-no-aura1"></script>
 <script src="game-music.js?v=20261218-audio-mixer1"></script>
-<script src="script.js?v=20261220-secondary1"></script>
+<script src="script.js?v=20261220-release1"></script>
 <script src="online-battle-view.js?v=20261219-pvp-warm1"></script>
 <script src="battle-hub.js?v=20261218-hub1"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>
-<script src="collection-ui.js?v=20261219-collection1"></script>
+<script src="collection-ui.js?v=20261220-release1"></script>
 <style>#liveSeekerLobby .arena-art-pair{display:flex;justify-content:space-around;align-items:center;gap:8px;min-height:100px} #liveSeekerLobby .arena-art-pair img{width:42%;max-height:160px;object-fit:contain} #liveSeekerLobby #arenaDynamicActions{display:grid;gap:8px} #liveSeekerLobby .arena-action-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px} #liveSeekerLobby .arena-action-grid button{font-size:.88rem;min-height:44px;padding:6px;white-space:normal} #liveSeekerLobby [hidden]{display:none!important} #liveSeekerLobby select,#liveSeekerLobby input{width:100%;min-width:0;box-sizing:border-box} #liveSeekerLobby button{margin:4px 0} #liveSeekerLobby #arenaInvitePanel{display:grid;gap:8px}</style>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
