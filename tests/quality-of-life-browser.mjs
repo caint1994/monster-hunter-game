@@ -1311,7 +1311,7 @@ test("mission category and claim-state filters combine, while reward shortcut re
   assert.match(await page.locator("#missionsClaimAll").textContent(),/3 ready rewards · 150 HC/);
   await page.locator("#missionsClaimShortcut").click();
   assert.equal(await category.inputValue(),"all");
-  assert.equal(await visible.filter({hasText:"DAILY"}).count(),3);
+  assert.equal(await page.locator('#missionsList [data-mission-category="daily"]:visible').count(),3);
   assert.deepEqual(await missionBalances(page),before);
   await category.selectOption("lifetime");
   assert.equal(await page.locator('#missionsList [data-mission-category="weekly"]:visible').count(),0);
@@ -2111,6 +2111,63 @@ test("Seeker Profile dashboard keeps rank, records and V4 editor accessible on i
   assert.ok(chosen);
   assert.ok((await page.locator("#seekerFavouriteCard").textContent()).includes("Level "+chosen.level));
   assert.deepEqual(await saved(page),before);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+
+test("Missions dashboard groups objectives and prioritises ready rewards without changing saves on iPhone",async()=>{
+ const {context,page,errors}=await fixture({width:320,height:700});
+ try{
+  await seedReadyMissions(page);
+  const before=await missionBalances(page),beforeRoster=await saved(page);
+  const panel=page.locator("#missionsClaimPanel"),list=page.locator("#missionsList");
+  assert.match(await panel.locator("#missionsClaimOverview").textContent(),/3 rewards ready to claim · 150 HC/);
+  assert.ok(await page.evaluate(()=>document.querySelector("#missionsClaimPanel").getBoundingClientRect().top<document.querySelector("#missionsList").getBoundingClientRect().top));
+  const groups=list.locator("[data-mission-group]");
+  assert.deepEqual(await groups.evaluateAll(nodes=>nodes.map(n=>n.dataset.missionGroup)),["daily","weekly","season","lifetime"]);
+  assert.equal(await list.locator('[data-mission-category="daily"]').count(),3);
+  assert.equal(await list.locator('[data-mission-category="weekly"]').count(),3);
+  assert.equal(await list.locator('[data-mission-category="season"]').count(),4);
+  assert.equal(await list.locator('[data-mission-category="lifetime"]').count(),14);
+  assert.match(await groups.first().textContent(),/0\/3 claimed · 3 ready/);
+  assert.equal(await list.locator('[data-mission-category="daily"] strong').first().textContent(),"Discover 5 new barcodes");
+  for(const width of [320,390,430]){
+   await page.setViewportSize({width,height:844});
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"No horizontal overflow at "+width);
+   const heights=await page.locator("#missionsSection button:visible,#missionsCategoryFilter").evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().height));
+   assert.ok(heights.length>10&&heights.every(h=>h>=44),"Touch-sized targets at "+width);
+  }
+  const category=page.locator("#missionsCategoryFilter");
+  await category.selectOption("weekly");
+  assert.deepEqual(await list.locator("[data-mission-group]:visible").evaluateAll(nodes=>nodes.map(n=>n.dataset.missionGroup)),["weekly"]);
+  await page.locator('#missionsFilters [data-missions-filter="ready"]').click();
+  assert.equal(await list.locator("[data-mission-group]:visible").count(),0);
+  assert.equal(await page.locator("#missionsFilterEmpty").isVisible(),true);
+  await panel.locator("#missionsClaimShortcut").click();
+  assert.equal(await category.inputValue(),"all");
+  assert.equal(await list.locator("[data-mission-group]:visible").count(),4);
+  assert.equal(await list.locator("[data-mission-status=ready]:visible").count(),3);
+  await category.selectOption("lifetime");
+  await page.locator('#missionsFilters [data-missions-filter="claimed"]').click();
+  await page.locator('#mainGameNav button[data-section="homeSection"]').click();
+  await page.locator("#homeDailyDashboard summary").click();
+  await page.locator("#homeDailyAction").click();
+  await page.locator("#missionsSection").waitFor({state:"visible"});
+  assert.equal(await category.inputValue(),"all","Home daily shortcut restores a hidden category");
+  assert.equal(await page.locator('#missionsFilters [data-missions-filter="all"]').getAttribute("aria-pressed"),"true");
+  assert.equal(await list.locator('[data-mission-id="dailyScan"] button').evaluate(el=>document.activeElement===el),true);
+  assert.deepEqual(await missionBalances(page),before);
+  assert.deepEqual(await saved(page),beforeRoster);
+  await panel.locator("#missionsClaimAll").click();
+  await page.locator(".reward-dialog button").click();
+  const after=await missionBalances(page);
+  assert.equal(after.coins,before.coins+150);
+  assert.deepEqual([...after.missions.claimed].sort(),["dailyEvolve","dailyScan","dailyWin"]);
+  assert.match(await panel.locator("#missionsClaimOverview").textContent(),/No mission rewards ready/);
+  assert.match(await groups.first().textContent(),/3\/3 claimed/);
+  assert.equal(await panel.locator("#missionsClaimAll").isVisible(),false);
+  assert.deepEqual(await saved(page),beforeRoster);
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
