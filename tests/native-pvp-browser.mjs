@@ -139,10 +139,10 @@ test('real native game and combat screen route every online control, replay atta
 });
 
 // Mount the original 52 creature renderers in the actual online arena, using
-// small independent batches to avoid accumulating canvas textures in one page.
+// a fresh browser process for each pair, avoiding retained renderer resources.
 // This is an integration smoke test; it does not judge the visual aesthetics
 // of each bespoke rig or substitute for a physical iPhone animation review.
-test('all 52 original creature artworks and rig scripts load on both sides of native PvP', {timeout:360000}, async()=>{
+test('all 52 original creature artworks and rig scripts load on both sides of native PvP', {timeout:480000}, async()=>{
  const catalog=await readFile(new URL('tests/pvp/combat-rules-fixture.sql',root),'utf8');
  const roster=[...catalog.matchAll(/insert into private\.wild_species_identity values\('138\.10\.1','([^']+)','([^']+)',\d+,\d+,array\[([^\]]+)\],'([^']+)',array\[([^\]]+)\]/g)].map((m,i)=>({name:m[1]==='Luminox'?'Luminala':m[1],familyId:m[2],elements:m[3].match(/'([^']+)'/g).map(x=>x.slice(1,-1)),role:m[4],passive:m[5].match(/'([^']+)'/)[1],level:50,rarity:'Rare',hp:180,maxHp:180,signal:100,stages:{},personalityIndex:0,guard:false,shield:false,ix:i}));
  assert.equal(roster.length,52);
@@ -154,12 +154,17 @@ test('all 52 original creature artworks and rig scripts load on both sides of na
   try{const data=await readFile(new URL(path.slice(1),root));res.writeHead(200,{'Content-Type':types[extname(path)]});res.end(data);}catch{res.writeHead(404);res.end();}
  });
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
- const browser=await pw.launch({headless:true,executablePath:await chromium.executablePath(),args:chromium.args});
+ const executablePath=await chromium.executablePath();
+ const first=Number(process.env.NATIVE_RIG_START||0),last=Math.min(Number(process.env.NATIVE_RIG_END||roster.length),roster.length);
+ assert.ok(Number.isInteger(first)&&Number.isInteger(last)&&first>=0&&last>first&&first%2===0&&last%2===0,'rig range must contain complete pairs');
+ const mountedSides=new Set();
  try{
   // Each of the 52 appears once on each side (rotation swaps the same two
   // fighters). Validate lazy rig mounting, then invoke the actual attack,
   // reaction, guard and defeat API against that mounted pair.
-  for(let start=Number(process.env.NATIVE_RIG_START||0);start<Math.min(Number(process.env.NATIVE_RIG_END||roster.length),roster.length);start+=8){
+  for(let i=first;i<last;i+=2){
+   const browser=await pw.launch({headless:true,executablePath,args:chromium.args});
+   try{
    const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
    await ctx.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
    const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));
@@ -167,7 +172,6 @@ test('all 52 original creature artworks and rig scripts load on both sides of na
    await page.goto(origin+'/?guest=1');
    await page.waitForFunction(()=>window.fakePvP?.ready&&window.ScanbornNativePvP&&window.ScanbornArtwork);
    const mounted=await page.evaluate(()=>window.ScanbornNativePvP.mount(fakePvP.m));assert.equal(mounted,true);
-   for(let i=start;i<Math.min(start+8,Number(process.env.NATIVE_RIG_END||roster.length),roster.length);i+=2){
     for(const flip of [false,true]){
      const a=roster[i+Number(flip)],b=roster[i+Number(!flip)];
      const loaded=await page.evaluate(async({a,b})=>{
@@ -176,8 +180,20 @@ test('all 52 original creature artworks and rig scripts load on both sides of na
       return Promise.all([window.ScanbornArtwork.loadMotion(a.name),window.ScanbornArtwork.loadMotion(b.name)]);
      },{a,b});
      assert.deepEqual(loaded,[true,true],a.name+' vs '+b.name+' lazy renderer');
+     const mountStarted=Date.now();
      try{
-      await page.waitForFunction(({a,b})=>[['player',a],['enemy',b]].every(([side,m])=>{const host=document.getElementById(side+'BattleMonster'),art=host.querySelector('.battle-artwork'),img=art?.querySelector('img');return img?.alt===m.name&&img.naturalWidth>0&&art.querySelector('canvas');}),{a,b},{timeout:10000});
+      // This full-roster check stresses a headless CI renderer, not an iPhone
+      // startup benchmark. Timer polling avoids relying on animation frames
+      // when several canvas renderers are competing for the same worker.
+      // Every original image AND a visible, nonzero canvas must still mount.
+      await page.waitForFunction(({a,b})=>[['player',a],['enemy',b]].every(([side,m])=>{
+       const host=document.getElementById(side+'BattleMonster'),art=host?.querySelector('.battle-artwork'),img=art?.querySelector('img'),canvas=art?.querySelector('canvas');
+       if(img?.alt!==m.name||!img.naturalWidth||!canvas||!canvas.width||!canvas.height)return false;
+       const bounds=canvas.getBoundingClientRect(),style=getComputedStyle(canvas);
+       return bounds.width>0&&bounds.height>0&&style.visibility==='visible'&&style.display!=='none';
+      }),{a,b},{polling:100,timeout:30000});
+      const mountMs=Date.now()-mountStarted;
+      if(mountMs>10000)console.log('CI rig mount exceeded 10s:',a.name,'vs',b.name,mountMs+'ms');
      }catch(e){const details=await page.evaluate(()=>['player','enemy'].map(side=>{const h=document.getElementById(side+'BattleMonster');return {side,text:h.innerText,visible:!document.hidden,art:h.querySelector('.battle-artwork')?.outerHTML.slice(0,1800),images:[...h.querySelectorAll('img')].map(i=>({alt:i.alt,src:i.getAttribute('src'),loaded:i.naturalWidth})),canvas:h.querySelectorAll('canvas').length};}));throw Error('Original artwork or rig canvas did not mount: '+a.name+' vs '+b.name+' '+JSON.stringify(details)+' ('+e.message+')');}
      // Existing renderer hooks perform the same transitions as an online move,
      // and remain cosmetic: the visual snapshot is never a player save.
@@ -187,11 +203,13 @@ test('all 52 original creature artworks and rig scripts load on both sides of na
       await window.ScanbornNativePvP.animate({side:'b',move:'Guard',name:'Guard',damage:0,frame},null,m);
       window.ScanbornNativePvP.defeat('enemy',b.name);
      },{a,b});
+     mountedSides.add(a.name+':player');mountedSides.add(b.name+':enemy');
     }
-   }
    await ctx.close();
-   console.log('Original creature rig pairs smoke-tested through roster member',Math.min(start+8,roster.length));
+   }finally{await browser.close();}
+   console.log('Original creature rig pair verified on both sides:',roster[i].name,'vs',roster[i+1].name);
   }
+  assert.equal(mountedSides.size,(last-first)*2,'every roster member exercised on both sides');
   assert.deepEqual(errors,[]);assert.deepEqual(assetProblems,[]);
- }finally{await browser.close();await new Promise(r=>server.close(r));}
+ }finally{await new Promise(r=>server.close(r));}
 });
