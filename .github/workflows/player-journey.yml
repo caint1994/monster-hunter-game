@@ -1,0 +1,23 @@
+name: End-to-end guest player journey
+on:
+  pull_request:
+    paths:
+      - 'tests/player-journey.mjs'
+      - '.github/workflows/player-journey.yml'
+      - 'script.js'
+      - 'index.html'
+      - 'account.html'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  journey:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --prefix tests/gifting
+      - run: node tests/player-journey.mjs
