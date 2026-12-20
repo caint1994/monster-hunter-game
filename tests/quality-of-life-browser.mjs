@@ -1997,3 +1997,46 @@ test("Mobile BornDex pages large collections and opens dedicated tabbed profiles
   }finally{await context.close();}
  }
 });
+
+test("Home dashboard keeps play actions, Seeker progress, rewards and discovery routes usable on iPhone without changing saves",async()=>{
+ const {context,page,errors}=await fixture({width:320,height:700,lifetimeWins:2});
+ try{
+  const home=page.locator("#homeSection");
+  const before=await saved(page);
+  await home.waitFor({state:"visible"});
+  await page.locator("#homeStoryProgress").waitFor({state:"visible"});
+  assert.match(await page.locator("#homeStoryProgressText").textContent(),/chapters completed/);
+  assert.match(await page.locator("#homeHunterIdentity").textContent(),/Test Seeker/);
+  assert.equal(await page.locator("#homeHunterIdentity progress").count(),1);
+  assert.match(await page.locator("#homeEnergyStatus").textContent(),/Guest scanning/);
+  assert.equal(await page.locator("#homeEnergyRefresh").isVisible(),false);
+  for(const width of [320,390,430]){
+   await page.setViewportSize({width,height:844});
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"No horizontal overflow at "+width);
+   for(const selector of ["#homeScanner .home-scan","#homeStory button","#homeSection .home-actions button"]){
+    for(const box of await page.locator(selector).evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().height)))assert.ok(box>=44,"Touch target is at least 44px");
+   }
+  }
+  const homeNav=page.locator('#mainGameNav button[data-section="homeSection"]');
+  await page.locator("#homeRewardCentre summary").click();
+  assert.equal(await page.locator("#homeStandardRewardsButton").isVisible(),true);
+  await page.locator("#homeDailyDashboard summary").click();
+  assert.equal(await page.locator("#homeDailyObjectives .home-daily-objective").count(),3);
+  await page.locator("#homeDailyDashboard summary").click();
+  await page.locator("#homeRewardCentre summary").click();
+  await page.locator("#homeSection .home-actions").getByRole("button",{name:"BornDex",exact:true}).click();
+  await page.locator("#bestiarySection").waitFor({state:"visible"});
+  await homeNav.click();await home.waitFor({state:"visible"});
+  await page.locator("#homeSection .home-actions").getByRole("button",{name:"Training Centre",exact:true}).click();
+  await page.locator("#trainingSection").waitFor({state:"visible"});
+  await homeNav.click();await home.waitFor({state:"visible"});
+  await page.locator("#homeStory").getByRole("button",{name:"Continue story"}).click();
+  await page.locator("#adventureStory").waitFor({state:"visible"});
+  await homeNav.click();await home.waitFor({state:"visible"});
+  await page.locator("#homeScanner .home-scan").click();
+  await page.locator("#scannerSection").waitFor({state:"visible"});
+  await homeNav.click();await home.waitFor({state:"visible"});
+  assert.deepEqual(await saved(page),before);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
