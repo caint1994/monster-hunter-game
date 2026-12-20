@@ -3243,6 +3243,59 @@ test("automatic Standard victories chain without squad selection and retain spee
   for(let i=0;i<30;i++)app.advanceBattle();
   assert.equal(JSON.parse(app.storage.get("monsterDiscoveryExpansion")).standardCleared,2);
 });
+test("auto Standard progression survives player-first final hits across consecutive stages",async()=>{
+  for(const speed of [1,2,4]){
+    const fighter={...monster,level:70,xp:0,rarity:"Legendary"};
+    const app=createGame(JSON.stringify([fighter]),"",()=>0.6,null,null,null,null,null,null,
+      {expansion:{claims:{},equipped:{},eggs:{},skins:{},standardCleared:0,
+        moves:{[fighter.barcode]:["dash","physical","energy","breaker"]}},
+        realLadder:true,manualBattleClock:true,autoBattleClock:true});
+    await startGame(app);
+    assert.equal(app.el("easyBattleControls").hidden,false);
+    for(let n=1;n<speed;n*=2)await app.el("battleSpeedButton").click();
+    await app.el("autoBattleToggle").click();
+    const cleared=()=>JSON.parse(app.storage.get("monsterDiscoveryExpansion")).standardCleared;
+    for(let i=0;i<1800&&cleared()<20;i++)app.advanceBattle();
+    assert.equal(cleared(),20, "Auto chain at "+speed+"x must not stop after a player-first knockout");
+    assert.equal(savedMonsters(app)[0].masteryWins,20);
+    assert.equal(app.el("squadRoster").children.length,1);
+    // The delayed 1x result must be presented before the stop button exists.
+    for(let i=0;i<10&&app.el("battleResult").style.display!=="block";i++)app.advanceBattle();
+    const stop=findText(app.el("battleNextStepsActions"),"Stop auto progression");
+    assert.ok(stop,"Cancellation remains available between battles");
+    await stop.click();
+    for(let i=0;i<50;i++)app.advanceBattle();
+    assert.equal(cleared(),20);
+  }
+});
+
+test("automatic Standard progression stops when the next opponent exceeds the safe level gap",async()=>{
+  const fighter={...monster,level:11,xp:0,rarity:"Legendary"};
+  const app=createGame(JSON.stringify([fighter]),"",()=>0.6,null,null,null,null,null,null,
+    {expansion:{claims:{},equipped:{},eggs:{},skins:{},standardCleared:23},
+      realLadder:true,manualBattleClock:true,autoBattleClock:true});
+  await startGame(app);
+  assert.equal(app.el("easyBattleControls").hidden,false);
+  await app.el("battleSpeedButton").click();
+  await app.el("battleSpeedButton").click();
+  await app.el("autoBattleToggle").click();
+  for(let i=0;i<250;i++)app.advanceBattle();
+  assert.equal(JSON.parse(app.storage.get("monsterDiscoveryExpansion")).standardCleared,24);
+  assert.equal(app.el("easyBattleControls").hidden,true);
+  assert.match(app.el("battleTurnStatus").textContent,/Auto stopped/);
+  assert.equal(app.el("battleResult").style.display,"none");
+});
+
+test("automatic Standard progression never chains a victory that could not be saved",async()=>{
+  const app=await autoProgressionFixture();
+  app.localStorage.failWrites=true;
+  for(let i=0;i<150;i++)app.advanceBattle();
+  assert.equal(JSON.parse(app.storage.get("monsterDiscoveryExpansion")).standardCleared,0);
+  assert.equal(app.el("battleResult").style.display,"block");
+  assert.match(app.el("battleResultMessage").textContent,/could not be saved/i);
+  assert.equal(findText(app.el("battleNextStepsActions"),"Stop auto progression"),undefined);
+});
+
 test("leaving the battle result cancels automatic progression",async()=>{
   const app=await autoProgressionFixture();
   for(let i=0;i<200&&app.el("battleResult").style.display!=="block";i++)app.advanceBattle();
