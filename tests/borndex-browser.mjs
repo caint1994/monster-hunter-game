@@ -25,7 +25,7 @@ try{
  await p.goto(origin+'/index.html?guest=1');
  await p.waitForFunction(()=>typeof window.showSection==='function');
  await p.evaluate(()=>window.showSection('bestiarySection'));
- await p.locator('#bestiaryList .dex-card').first.waitFor();
+ await p.locator('#bestiaryList .dex-card').first().waitFor();
  assert.equal(await p.locator('#bestiaryCount').innerText(),'5 / 52 discovered');
  assert.equal(await p.locator('.dex-type-section').count(),13);
  assert.equal(await p.locator('button[aria-label="Open Riptalon journal"]').count(),2);
