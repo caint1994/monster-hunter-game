@@ -44,6 +44,7 @@ try{
  assert.match(await journal.innerText(),/Possible passives/);
  assert.match(await journal.innerText(),/Signature Surge/);
  await journal.locator('button').click();
+ await journal.waitFor({state:'detached'});
  assert.equal(await journal.count(),0);
  await p.locator('#bestiarySearch').fill('not-a-monster');
  assert.match(await p.locator('#bestiaryList').innerText(),/No monsters match/);
