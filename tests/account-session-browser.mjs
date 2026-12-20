@@ -748,7 +748,11 @@ test('an active secure wild battle restores the server turn and applies the next
     const page=await newPage();page.setDefaultTimeout(15000);await page.goto(origin+'/',{waitUntil:'domcontentloaded'});await waitForAccountGame(page);
     const panel=page.locator('#secureWildBattlePanel');
     await panel.getByText('Turn 4',{exact:true}).waitFor();
-    assert.equal(await page.locator('#battleArena').isVisible(),false);
+    assert.equal(await page.locator('#battleArena').isVisible(),true);
+    assert.equal(await page.locator('#battleArena').getAttribute('data-secure-wild'),'true');
+    assert.equal(await page.locator('#battleArena #secureWildBattlePanel .battle-stage-3d').count(),1);
+    assert.equal(await page.locator('#battleControls').isVisible(),false);
+    assert.equal(await page.locator('#battleControls').evaluate(el=>el.inert),true);
     const playerArt=panel.locator('#playerBattleMonster .battle-artwork');
     const enemyArt=panel.locator('#enemyBattleMonster .battle-artwork');
     assert.equal(await playerArt.getAttribute('data-battle-side'),'player');
@@ -891,7 +895,11 @@ test('selecting a squad starts the pending encounter using owned barcodes and th
     await page.locator('#battleMonsterSelect').getByRole('button',{name:'SELECT SCANBORN',exact:true}).click();
     await page.getByRole('button',{name:/^START BATTLE WITH /}).click();
     await panel.getByText('Turn 1',{exact:true}).waitFor();
-    assert.equal(await page.locator('#battleArena').isVisible(),false);
+    assert.equal(await page.locator('#battleArena').isVisible(),true);
+    assert.equal(await page.locator('#battleArena').getAttribute('data-secure-wild'),'true');
+    assert.equal(await page.locator('#battleArena #secureWildBattlePanel .battle-stage-3d').count(),1);
+    assert.equal(await page.locator('#battleControls').isVisible(),false);
+    assert.equal(await page.locator('#battleControls').evaluate(el=>el.inert),true);
     const requests=(await calls(page)).filter(c=>c.name==='invoke'&&c.operation==='start');
     assert.equal(requests.length,1);assert.equal(requests[0].encounterId,encounter.id);
     assert.deepEqual(requests[0].squad,[monster.barcode]);assert.equal(requests[0].revision,7);

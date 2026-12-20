@@ -64,7 +64,7 @@ export function renderWildBattlePanel({root, client, view=client.view(), execute
     button("Refresh battle",()=>client.refresh());return;
   }
   if(uncertain)add("p","Connection interrupted. Refresh before taking another action.");
-  const actions=add("div","");actions.className="secure-wild-actions";
+  const actions=add("div","");actions.className="secure-wild-actions";actions.setAttribute("role","group");actions.setAttribute("aria-label","Battle moves");
   const costs={energy:35,breaker:55,cleave:15,dash:20,breach:25,rush:40,burst:55,crash:65};
   for(const key of state.playerCombat.moves||[]){
     const cost=costs[key]||0,need=Math.max(0,cost-state.playerSignal);
@@ -87,5 +87,12 @@ export function renderWildBattlePanel({root, client, view=client.view(), execute
     const qty=state.battleItemStock?.[key]||0;
     button(label+" × "+qty,()=>client.action("item",key),locked||!qty||(key==="potion"&&state.playerHP===state.playerMaxHP)||(key==="battery"&&state.playerSignal===100),itemMenu.options,{kind:"item",key});
   }
-  button("Refresh battle",()=>client.refresh());
+  // Draw actions in the same stage grid as the standard battle controls.
+  // The generated buttons are exclusively bound to the server client.
+  presentation?.mountActions?.(actions);
+  if(uncertain)button("Refresh battle",()=>client.refresh());
+  else{
+    const refresh=disclosure(root,"Connection & recovery","secure-wild-recovery");
+    button("Refresh battle",()=>client.refresh(),false,refresh.options);
+  }
 }

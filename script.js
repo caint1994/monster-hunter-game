@@ -203,8 +203,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (!testMode) {
         const [{createWildBattleClient}, {renderWildBattlePanel}, {createWildBattleVisuals}] = await Promise.all([
           import("./wild-battle-client.mjs?v=1"),
-          import("./wild-battle-panel.mjs?v=20261218-battlepace1"),
-          import("./wild-battle-visuals.mjs?v=20261218-forcedswitch1")
+          import("./wild-battle-panel.mjs?v=20261220-nativewild1"),
+          import("./wild-battle-visuals.mjs?v=20261220-nativewild1")
         ]);
         if (accountEnded) return;
         secureWildPanelRenderer = renderWildBattlePanel;
@@ -13847,8 +13847,13 @@ async function refreshSecureWild(){
   }
 }
 function renderSecureWild({deferFinish=false}={}){
-  if(!secureWildPending()){secureWildVisuals?.restore();return;}
   let panel=document.getElementById("secureWildBattlePanel");
+  if(!secureWildPending()){
+    secureWildVisuals?.restore();
+    delete battleArena.dataset.secureWild;
+    if(panel){panel.hidden=true;battleArena.after(panel);}
+    return;
+  }
   if(!panel){panel=document.createElement("div");panel.id="secureWildBattlePanel";battleArena.after(panel);}
   const view=secureWildPresentation?{...secureWildPresentation.view,busy:true}:secureWild.view();
   const enteringCombat=!!view.battle&&panel.dataset.combat!=="true";
@@ -13856,7 +13861,18 @@ function renderSecureWild({deferFinish=false}={}){
   if(view.receipt)globalThis.window?.ScanbornMusic?.cue(view.receipt.outcome==="won"?"victory":"defeat",view.encounter?.id||view.encounter?.barcode,"home");
   else globalThis.window?.ScanbornMusic?.scene("wild");
   globalThis.window?.ScanbornWeather?.sync(null);
-  battleArena.style.display="none";
+  // Keep the real stage inside the native arena so animation and layout
+  // selectors behave identically to Standard, Rival and online battles.
+  if(view.battle?.state){
+    battleArena.dataset.secureWild="true";
+    if(panel.parentNode!==battleArena)battleArena.append(panel);
+    battleArena.style.display="block";
+  }else{
+    secureWildVisuals?.restore();
+    delete battleArena.dataset.secureWild;
+    if(panel.parentNode===battleArena)battleArena.after(panel);
+    battleArena.style.display="none";
+  }
   battleSetup.style.display=view.battle?"none":"block";
   panel.hidden=false;
   const normalize=combat=>({...combat,name:(combat.name||combat.species)==="Luminox"?"Luminala":combat.name||combat.species});
@@ -13867,7 +13883,10 @@ function renderSecureWild({deferFinish=false}={}){
     identity:combat=>createTypeIdentity(normalize(combat)),
     moveLabel,signatureLabel:combat=>surgeFor(normalize(combat)).name,
     types:combat=>battleElements(normalize(combat)),
-    loadMotion:name=>window.ScanbornArtwork?.loadMotion(name)
+    loadMotion:name=>window.ScanbornArtwork?.loadMotion(name),
+    finishMotion:(winner,loser)=>finishNativeBattleMotion(winner,loser),
+    sound:kind=>playGameSound(kind),
+    surge:(name,title,source,target,done)=>window.scanbornSurges?.play(name,title,source,target,soundEnabled?audioContext:null,done)
   });
   const execute=async (fn,visual)=>{
     if(secureWildPresentation||secureWild.view().busy)return;

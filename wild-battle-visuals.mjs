@@ -65,7 +65,7 @@ export function wildVisualEvents(before,after,result,requested) {
   return events;
 }
 
-export function createWildBattleVisuals({document:doc,win=globalThis.window,artwork,identity,moveLabel,signatureLabel,types,loadMotion}) {
+export function createWildBattleVisuals({document:doc,win=globalThis.window,artwork,identity,moveLabel,signatureLabel,types,loadMotion,finishMotion,sound,surge}) {
   const stage=doc.getElementById("playerBattleMonster")?.closest(".battle-stage-3d");
   if(!stage)return null;
   const home=stage.parentNode,anchor=stage.nextSibling;
@@ -74,6 +74,14 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,artw
   const controls=["battleControls","rivalTrainerName","rivalRoster"].map(id=>doc.getElementById(id)).filter(Boolean);
   const original=controls.map(node=>[node,node.hidden,node.style.display,node.inert]);
   const current={};
+  let actionHost=null;
+  function removeActions(){actionHost?.remove();actionHost=null;}
+  function mountActions(actions){
+    removeActions();
+    if(!attached)return;
+    actionHost=actions;
+    stage.append(actions);
+  }
   let encounterId=null,finished=null,attached=false;
   const actionWindow=1800;
   let timers=[],completeSequence=null;
@@ -83,6 +91,7 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,artw
   const reduced=()=>doc.hidden||doc.documentElement?.classList?.contains("scanborn-reduced-motion")||win.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
   function restore(){
     clear();
+    removeActions();
     if(!attached)return;
     for(const [node,hidden,display,inert] of original){node.hidden=hidden;node.style.display=display;node.inert=inert;}
     stage.classList.remove("secure-wild-stage");
@@ -100,6 +109,7 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,artw
     // Opening a completed encounter for settlement should not replay effects or
     // load two motion engines. A victory reached in this session still animates.
     if(historicalResult)finished=historicalOutcome;
+    removeActions();
     attached=true;stage.classList.add("secure-wild-stage");
     stage.dataset.polishFast="false";
     for(const node of controls){node.hidden=true;node.style.display="none";node.inert=true;}
@@ -151,7 +161,13 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,artw
     finished=outcome;
     cosmetic(()=>win.ScanbornBattleFX?.finish());
     const winner=outcome==="won"?"player":"enemy";
-    if(!reduced())cosmetic(()=>win.scanbornReactions?.finish(current[winner]?.art,current[other(winner)]?.art));
+    if(!reduced()){
+      const winnerArt=current[winner]?.art,loserArt=current[other(winner)]?.art;
+      // Individual rig scripts wrap the shared reactions API.
+      const custom=!win.EmberfangRig?.active(winnerArt)&&!win.EmberfangRig?.active(loserArt)&&cosmetic(()=>win.ScanbornMotion?.finish(winnerArt,loserArt))===true;
+      if(!custom&&cosmetic(()=>finishMotion?.(winnerArt,loserArt))!==true)
+        cosmetic(()=>win.scanbornReactions?.finish(winnerArt,loserArt));
+    }
   }
   function draw(event){
     if(!attached||!stage.isConnected||doc.hidden)return;
@@ -160,15 +176,17 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,artw
     if(!actor||!target)return;
     const move=event.signature?signatureLabel?.(actor)||"Signature Surge":namedMoves[event.key]||(coreMoves.has(event.key)?moveLabel(actor,event.key):event.key==="attack"?"Attack":event.key.replaceAll("_"," "));
     cosmetic(()=>win.ScanbornTransitions?.message(actor.name+" · "+move));
-    const active=!reduced()&&cosmetic(()=>win.scanbornMoves?.play(target,source,move,source.dataset.element));
-    const delay=active?340:0;
+    cosmetic(()=>sound?.(event.damage>0?source.dataset.element||"hit":event.healed>0?"heal":event.self?"guard":"hit"));
+    const signature=event.signature&&!reduced()&&cosmetic(()=>surge?.(actor.name,move,source,target,()=>{}));
+    const active=!signature&&!reduced()&&cosmetic(()=>win.scanbornMoves?.play(target,source,move,source.dataset.element));
+    const delay=signature?2700:active?340:0;
     if(event.damage>0||event.healed>0||event.self||event.miss||event.blocked){
       const number=doc.createElement("span");
       const kind=event.damage>0?"damage":event.healed>0?"heal":"guard";
       number.className="battle-floating-number "+kind;
       number.textContent=event.damage>0?"-"+event.damage:event.healed>0?"+"+event.healed:event.blocked?"BLOCKED":event.miss?"MISS":move.toUpperCase();
       number.setAttribute("aria-hidden","true");
-      if(active){number.style.animationDelay=delay+"ms";number.style.animationFillMode="both";}
+      if(active||signature){number.style.animationDelay=delay+"ms";number.style.animationFillMode="both";}
       (doc.getElementById(targetSide+"BattleFeedback")||target).append(number);win.setTimeout(()=>number.remove(),delay+980);
       if(event.damage>0){
         cosmetic(()=>win.scanbornReactions?.hit(target,health[targetSide],targetSide,delay,event.critical,false,number));
@@ -190,8 +208,12 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,artw
     // is on screen. A forced replacement preserves the original defeated rig.
     return new Promise(resolve=>{
       completeSequence=()=>resolve(forced);
-      events.forEach((event,index)=>later(()=>draw(event),index*actionWindow));
-      const lastAt=Math.max(0,events.length-1)*actionWindow;
+      let elapsed=0;
+      for(const event of events){
+        later(()=>draw(event),elapsed);
+        elapsed+=event.signature&&!reduced()?3800:actionWindow;
+      }
+      const lastAt=elapsed;
       if(forced)later(()=>{
         const art=current.player?.art, name=current.player?.monster?.name;
         cosmetic(()=>win.ScanbornTransitions?.message(name+" was defeated!"));
@@ -201,7 +223,7 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,artw
         doc.getElementById("playerHealthText").textContent="HP 0 / "+before.playerMaxHP;
         if(!reduced())cosmetic(()=>win.scanbornReactions?.finish(null,art));
       },lastAt);
-      timers.push(win.setTimeout(clear,forced?lastAt+3600:events.length*actionWindow));
+      timers.push(win.setTimeout(clear,forced?lastAt+3600:lastAt));
     });
   }
   function enter(side){
@@ -212,5 +234,5 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,artw
       timers.push(win.setTimeout(clear,850));
     });
   }
-  return {render,play,finish,restore,cancel:clear,enter};
+  return {render,play,finish,restore,cancel:clear,enter,mountActions};
 }
