@@ -8630,7 +8630,7 @@ function selectBattleMode(mode) {
       summary.textContent = "Traits & progression";
       if(readyQuests && typeof markClaimableReward==="function")markClaimableReward(summary,true,readyQuests);
       extras.append(summary);
-      if(globalThis.window?.ScanbornCollectionUI){summary.textContent="Manage & traits";extras.append(reserveButton);const legend=card.querySelector(":scope > .prestige-stars > .prestige-legend");if(legend){const wrap=document.createElement("div");wrap.className="prestige-stars";wrap.append(legend);extras.append(wrap);}}
+      if(globalThis.window?.ScanbornCollectionUI){summary.textContent="Manage & traits";if(monster.reserved)reserveButton.classList.add("collection-return-button");else extras.append(reserveButton);const legend=card.querySelector(":scope > .prestige-stars > .prestige-legend");if(legend){const wrap=document.createElement("div");wrap.className="prestige-stars";wrap.append(legend);extras.append(wrap);}}
       // The collapsed panel is not visible. Calculate its stats and controls
       // only when opened, once per card render (native mouse/keyboard toggle).
       let populated=false;
