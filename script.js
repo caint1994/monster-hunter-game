@@ -11350,6 +11350,10 @@ function finishBattle(won, message) {
  }
  function scheduleEasyBattle(b){
    if(!b?.autoEnabled||b.autoTimer!=null||pacedBattle===b||battleFinished)return;
+   // The final-hit UI refresh runs before finishBattle records the victory.
+   // Don't schedule another move OR clear auto intent during that transition.
+   // finishBattle owns the saved-reward checks and next-stage scheduling.
+   if(b.enemyHP<=0)return;
    if(!easyBattleSafe(b)){stopEasyBattle(b,"Auto paused — review your Scanborn's HP or battle conditions.");return;}
    if(currentSection!=="battleSection"||document.hidden||battleArena.style.display==="none"){
      stopEasyBattle(b,"Auto paused — battle is not visible.");return;
