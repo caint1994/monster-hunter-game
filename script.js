@@ -2797,7 +2797,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(currentSection!=="missionsSection")return;
     const card=document.querySelector('#missionsList [data-mission-id="'+id+'"]');
     if(!card)return;
-    if(card.hidden){missionsViewFilter="all";applyMissionsViewFilter();}
+    if(card.hidden){missionsViewFilter=missionsCategoryFilter="all";applyMissionsViewFilter();}
     card.scrollIntoView?.({block:"center",behavior:"auto"});
     const button=card.querySelector("button");
     if(button&&!button.disabled)button.focus?.({preventScroll:true});
@@ -2885,12 +2885,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     const categoryControl=document.getElementById("missionsCategoryFilter");
     if(categoryControl)categoryControl.value=category;
     let visible=0,total=0,ready=0,claimed=0;
+    const visibleGroups=new Set();
     for(const card of document.querySelectorAll("#missionsList [data-mission-status]")){
       const matchesCategory=category==="all"||card.dataset.missionCategory===category;
       card.hidden=!matchesCategory||(selected!=="all"&&card.dataset.missionStatus!==selected);
       if(matchesCategory){total++;if(card.dataset.missionStatus==="ready")ready++;if(card.dataset.missionStatus==="claimed")claimed++;}
-      if(!card.hidden)visible++;
+      if(!card.hidden){visible++;visibleGroups.add(card.dataset.missionCategory);}
     }
+    for(const group of document.querySelectorAll("#missionsList [data-mission-group]"))group.hidden=!visibleGroups.has(group.dataset.missionGroup);
     const count=document.getElementById("missionsFilterCount");
     if(count)count.textContent=visible+" of "+total+" objectives shown · "+ready+" earned, "+claimed+" claimed";
     const empty=document.getElementById("missionsFilterEmpty");
@@ -2902,29 +2904,31 @@ document.addEventListener("DOMContentLoaded", async () => {
     const root=document.getElementById("missionsList");
     if(!root) return;
     root.replaceChildren();
-    document.getElementById("missionsStatus").textContent=message || (!missionsWritable ? "Mission storage unavailable." : "Daily missions reset at local midnight; weekly missions reset Monday. Claim rewards before reset.");
+    const overview=document.getElementById("missionsOverview");
+    const overviewRoot=overview?.id==="missionsOverview"?overview:root;
+    if(overviewRoot!==root)overviewRoot.replaceChildren();
+    document.getElementById("missionsStatus").textContent=message || (!missionsWritable ? "Mission storage unavailable." : "Daily and weekly rewards must be claimed before their reset.");
     const points=hunterPoints(),rank=hunterRank(points);
-    const rankCard=document.createElement("article");rankCard.className="inventory-card";
-    const rankTitle=document.createElement("h2");rankTitle.textContent="SEEKER RANK "+(rank.rank||1)+" • "+rank.title;
+    const rankCard=document.createElement("article");rankCard.className="inventory-card missions-rank-summary";
+    const rankTitle=document.createElement("h2");rankTitle.textContent="Rank "+(rank.rank||1)+" • "+rank.title;
     const rankInfo=document.createElement("p");rankInfo.textContent=points+" Seeker EXP • "+(rank.next===null?"":(rank.next-points)+" to next rank");
     rankCard.append(rankTitle,rankInfo);
-    if(rank.next!==null){const bar=document.createElement("progress");bar.max=rank.next-rank.minimum;bar.value=points-rank.minimum;bar.style.width="100%";rankCard.append(bar);}
-    root.append(rankCard);
+    if(rank.next!==null){const bar=document.createElement("progress");bar.max=rank.next-rank.minimum;bar.value=points-rank.minimum;bar.style.width="100%";bar.setAttribute?.("aria-label","Seeker rank progress");rankCard.append(bar);}
+    const profileLink=document.createElement("button");profileLink.type="button";profileLink.className="secondary";profileLink.textContent="Seeker profile";profileLink.onclick=()=>window.showSection("profileSection");rankCard.append(profileLink);
+    overviewRoot.append(rankCard);
     const today=missionDate();
     const prev=new Date(today+"T12:00:00");prev.setDate(prev.getDate()-1);
     const yesterday=prev.getFullYear()+"-"+String(prev.getMonth()+1).padStart(2,"0")+"-"+String(prev.getDate()).padStart(2,"0");
     const streak=missionState.streakDay===today||missionState.streakDay===yesterday?missionState.scanStreak||0:0;
-    const streakCard=document.createElement("article");streakCard.className="inventory-card";
-    const streakTitle=document.createElement("h2");streakTitle.textContent="🔥 "+streak+" DAY SCAN STREAK";
+    const streakCard=document.createElement("article");streakCard.className="inventory-card missions-streak-summary";
+    const streakTitle=document.createElement("h2");streakTitle.textContent="🔥 "+streak+"-day scan streak";
     const streakInfo=document.createElement("p");streakInfo.textContent="Discover 3 new barcodes per day • Today: "+Math.min(3,missionState.scans)+"/3 • Best: "+(missionState.bestScanStreak||0)+" days";
-    streakCard.append(streakTitle,streakInfo);root.append(streakCard);
+    const streakBar=document.createElement("progress");streakBar.max=3;streakBar.value=Math.min(3,missionState.scans);streakBar.setAttribute?.("aria-label","Daily scan streak progress");
+    streakCard.append(streakTitle,streakInfo,streakBar);overviewRoot.append(streakCard);
     const discoveries=uniqueDiscoveryCount();
     const month=today.slice(0,7),season=seasonProgress(missionState,month);
     const prefix="season-"+month+"-";
-    const seasonCard=document.createElement("article");seasonCard.className="inventory-card";
-    const seasonTitle=document.createElement("h2");seasonTitle.textContent="SEASON • "+month;
-    const seasonInfo=document.createElement("p");seasonInfo.textContent="New objectives every calendar month. Claim before the month ends. Badges earned: "+missionState.achievements.filter(id=>/^season-\d{4}-\d{2}-badge$/.test(id)).length;
-    seasonCard.append(seasonTitle,seasonInfo);root.append(seasonCard);
+    const seasonBadges=missionState.achievements.filter(id=>/^season-\d{4}-\d{2}-badge$/.test(id)).length;
     const week=missionWeek(today),weekly=weeklyProgress(missionState,week),wp="week-"+week+"-";
     const tasks=[
       [wp+"scan","Discover 20 new barcodes",weekly.scans,20,100,false],
@@ -2960,11 +2964,8 @@ document.addEventListener("DOMContentLoaded", async () => {
           a[3]-a[2]-(b[3]-b[2]) || a[0].localeCompare(b[0]);
       }).slice(0,3);
       const title=document.createElement("h3");
-      title.textContent="Closest achievements";
+      title.textContent="Next rewards";
       quick.append(title);
-      const description=document.createElement("p");
-      description.textContent="Your next rewards, based on existing mission progress. Tap one to jump to its claim or details.";
-      quick.append(description);
       for(const [id,label,count,target,reward] of closest){
         const row=document.createElement("div");row.className="missions-closest-row";
         const info=document.createElement("div");
@@ -2977,7 +2978,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         progress.setAttribute("aria-label",label+" progress");
         info.append(name,detail,progress);
         const button=document.createElement("button");
-        button.type="button";button.textContent=count>=target?"Claim reward":"View achievement";
+        button.type="button";button.textContent=count>=target?"Go to reward":"View objective";
         button.onclick=()=>{
           const card=[...root.children].find(node=>node.dataset?.missionId===id);
           if(!card)return;
@@ -3037,13 +3038,28 @@ document.addEventListener("DOMContentLoaded", async () => {
         }else rewardCelebration("REWARD CLAIMED!", "+"+reward+" Honour Coins",daily?1:3,"🪙",label);
       }else rewardCelebration("REWARDS CLAIMED!", "+"+reward+" Honour Coins",3,"🪙",eligible.length+" mission rewards collected");
     };
-    for(const task of tasks) {
+    const categoryFor=([id,,,,,daily])=>daily?"daily":id.startsWith("week-")?"weekly":id.startsWith("season-")?"season":"lifetime";
+    const claimedTask=([id,,,,,daily])=>missionState[daily?"claimed":"achievements"].includes(id);
+    const objectiveGroups=[
+      ["daily","Daily missions","Reset at local midnight"],
+      ["weekly","Weekly missions","Reset every Monday"],
+      ["season","Seasonal objectives",month+" · Claim before month end · "+seasonBadges+" badges earned"],
+      ["lifetime","Lifetime achievements","Permanent objectives"]
+    ];
+    for(const [category,title,note] of objectiveGroups){
+      const entries=tasks.filter(task=>categoryFor(task)===category);
+      const group=document.createElement("header");group.className="missions-group-heading";
+      if(group.dataset)group.dataset.missionGroup=category;
+      const name=document.createElement("h3");name.textContent=title;
+      const counts=document.createElement("span");counts.className="missions-group-count";counts.textContent=entries.filter(claimedTask).length+"/"+entries.length+" claimed"+(entries.some(canClaim)?" · "+entries.filter(canClaim).length+" ready":"");
+      const reset=document.createElement("p");reset.textContent=note;group.append(name,counts,reset);root.appendChild(group);
+      const priority=task=>canClaim(task)?0:claimedTask(task)?2:1;
+      for(const task of entries.sort((a,b)=>priority(a)-priority(b))) {
       const [id,label,count,target,reward,daily]=task;
-      const card=document.createElement("article");card.className="inventory-card";
-      const category=daily?"daily":id.startsWith("week-")?"weekly":id.startsWith("season-")?"season":"lifetime";
+      const card=document.createElement("article");card.className="inventory-card missions-objective-card";
       if(card.dataset){card.dataset.missionId=id;card.dataset.missionCategory=category;if(/^discover(?:25|100|250|500|1000)$/.test(id))card.dataset.discoveryAchievement=id;}
-      const heading=document.createElement("strong");heading.textContent=(category==="weekly"?"WEEKLY • ":daily?"DAILY • ":category==="season"?"SEASON • ":"ACHIEVEMENT • ")+label;
-      const progress=document.createElement("progress");progress.max=target;progress.value=Math.min(count,target);progress.style.width="100%";
+      const heading=document.createElement("strong");heading.textContent=label.replace(/^Season: /,"");
+      const progress=document.createElement("progress");progress.max=target;progress.value=Math.min(count,target);progress.style.width="100%";progress.setAttribute?.("aria-label",heading.textContent+" progress");
       const detail=document.createElement("p");detail.textContent=Math.min(count,target)+"/"+target+" • "+reward+" HC";
       const field=daily?"claimed":"achievements";
       const claimed=missionState[field].includes(id);
@@ -3054,9 +3070,18 @@ document.addEventListener("DOMContentLoaded", async () => {
       if(typeof markClaimableReward==="function")markClaimableReward(button,!button.disabled);
       button.addEventListener("click",()=>claimTasks([task]));
       card.append(heading,progress,detail,button);root.appendChild(card);
+      }
     }
     const readyTasks=tasks.filter(canClaim);
     const claimsBlocked=!missionsWritable||!economyWritable||Boolean(missionState.seekerPendingRank);
+    const overviewText=document.getElementById("missionsClaimOverview");
+    if(overviewText?.id==="missionsClaimOverview"){
+      const total=readyTasks.reduce((sum,task)=>sum+task[4],0);
+      overviewText.textContent=readyTasks.length?readyTasks.length+" "+(readyTasks.length===1?"reward":"rewards")+" "+(claimsBlocked?"earned · claims blocked":"ready to claim")+" · "+total+" HC":"No mission rewards ready to claim";
+      if(claimsBlocked)document.getElementById("missionsStatus").textContent=message||(missionState.seekerPendingRank?"Resume your pending Seeker rank reward before claiming missions.":"Mission claims unavailable. Check Save & Recovery.");
+    }
+    const resume=document.getElementById("missionsResumeRank");
+    if(resume?.id==="missionsResumeRank")resume.hidden=!missionState.seekerPendingRank;
     const shortcut=document.getElementById("missionsClaimShortcut");
     if(shortcut){
       shortcut.hidden=!readyTasks.length||claimsBlocked;
