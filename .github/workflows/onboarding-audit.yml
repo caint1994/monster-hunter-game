@@ -1,0 +1,22 @@
+name: New player onboarding audit
+on:
+  pull_request:
+    paths:
+      - 'tests/onboarding-browser.mjs'
+      - '.github/workflows/onboarding-audit.yml'
+      - 'script.js'
+      - 'index.html'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  onboarding:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --prefix tests/gifting
+      - run: node --test tests/onboarding-browser.mjs
