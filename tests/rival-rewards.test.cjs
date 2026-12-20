@@ -52,6 +52,9 @@ function rewardsHarness({cleared = 0, standard = 0, storage: existing} = {}) {
     rewardCelebration: (...args) => events.push(args), alert: value => events.push(value), confirm: () => true
   });
   vm.runInContext([
+    // Keep full-release reward and save-recovery coverage even when beta scope is active.
+    "const PUBLIC_BETA_CONTENT_LIMITS=false;",
+    section("const campaignLadderLimit=", "const campaignRegionLimit="),
     section("const itemCatalog =", "const itemIDs ="),
     section("function rewardHash(", "function discoveryHash("),
     section("function barcodeClaimed(", "// Discovery expansion:"),
