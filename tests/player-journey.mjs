@@ -31,7 +31,10 @@ const newContext=async()=>{
  return c;
 };
 const get=async(p,k,f)=>p.evaluate(([k,f])=>JSON.parse(localStorage.getItem(k)||JSON.stringify(f)),[k,f]);
-const coll=p=>get(p,'monsterCollection',[]);
+// The save loader supplies an optional zero mastery counter for older/newly generated monsters.
+// Normalize only this absent default; every earned value and all other properties still compare.
+const normalizeCollection=items=>items.map(m=>({masteryWins:0,...m}));
+const coll=async p=>normalizeCollection(await get(p,'monsterCollection',[]));
 const mission=p=>get(p,'monsterHunterMissions',{});
 const inventory=p=>get(p,'monsterInventory',{});
 const ledger=p=>get(p,'monsterRewardBarcodes',[]);
@@ -75,7 +78,7 @@ try{
  await settings(p);
  assert.match(await p.locator('#recoveryCloudStatus').innerText(),/Guest progress/);
  const downloadPromise=p.waitForEvent('download');await p.locator('#backupCollectionButton').click();const dl=await downloadPromise;assert.equal(dl.suggestedFilename(),'scanborn-backup.json');
- const bytes=await readFile(await dl.path());const backup=JSON.parse(bytes);assert.equal(backup.version,45);assert.deepEqual(JSON.parse(backup.data.monsterCollection),end.monsters);
+ const bytes=await readFile(await dl.path());const backup=JSON.parse(bytes);assert.equal(backup.version,45);assert.deepEqual(normalizeCollection(JSON.parse(backup.data.monsterCollection)),end.monsters);
  console.log('PASS full version 45 backup downloads with current collection and progression');
  const c2=await newContext(),q=await c2.newPage();q.on('pageerror',e=>errors.push(e.message));await q.goto(origin+'/index.html?guest=1');
  await q.locator('#scanFirstHunt').click();await q.locator('#scannerRevealDialog').waitFor({state:'visible'});await q.reload();await q.locator('#homeSection').waitFor({state:'visible'});
