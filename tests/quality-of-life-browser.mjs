@@ -2040,3 +2040,77 @@ test("Home dashboard keeps play actions, Seeker progress, rewards and discovery 
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
+
+
+test("Seeker Profile dashboard keeps rank, records and V4 editor accessible on iPhone without implicit saves",async()=>{
+ const {context,page,errors}=await fixture({width:320,height:700,lifetimeWins:2});
+ try{
+  const before=await saved(page);
+  const beforeProfile=await page.evaluate(()=>localStorage.getItem("monsterDiscoveryExpansion"));
+  await page.locator("#homeHunterIdentity").getByRole("button",{name:"View Seeker profile",exact:true}).click();
+  const root=page.locator("#hunterProfileList");
+  const hero=page.locator("#seekerProfileHero");
+  await hero.waitFor({state:"visible"});
+  assert.deepEqual(await root.locator(":scope > article").evaluateAll(nodes=>nodes.map(n=>n.id)),["seekerProfileHero","seekerRankCard","seekerFavouriteCard","seekerLifetimeRecord","seekerMedalsCard","seekerProfileEdit"]);
+  assert.match(await hero.textContent(),/Test Seeker/);
+  assert.equal(await page.locator("#seekerRankCard progress").count(),1);
+  assert.match(await page.locator("#seekerFavouriteCard").textContent(),/No favourite selected/);
+  assert.equal(await page.locator("#seekerLifetimeRecord .seeker-stat-tile").count(),8);
+  assert.equal(await page.locator("#seekerLifetimeRecord .seeker-stat-tile").filter({hasText:"Scanborn collected"}).locator("strong").textContent(),"3");
+  assert.equal(await page.locator("#seekerLifetimeRecord .seeker-stat-tile").filter({hasText:"Recorded battle wins"}).locator("strong").textContent(),"2");
+  assert.equal(await page.locator("#noHunterBadges").isVisible(),true);
+  const canvas=hero.locator(".seeker-avatar-stage canvas");
+  await canvas.waitFor({state:"visible"});
+  await canvas.evaluate(el=>{window.__profileDashboardCanvas=el;});
+  for(const width of [320,390,430]){
+   await page.setViewportSize({width,height:844});
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"No horizontal overflow at "+width);
+   const heights=await root.locator("button:visible,select:visible,input:visible").evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().height));
+   assert.ok(heights.length>5&&heights.every(h=>h>=44),"Touch sized profile actions at "+width);
+  }
+  await hero.getByRole("button",{name:"Full-screen editor",exact:true}).click();
+  const dialog=root.locator(".seeker-focus-dialog[open]");await dialog.waitFor({state:"visible"});
+  assert.equal(await dialog.locator("canvas").evaluate(c=>c===window.__profileDashboardCanvas),true);
+  assert.equal(await root.locator(".seeker-raster-avatar canvas").count(),1);
+  const choice=dialog.getByRole("combobox",{name:"Hairstyle",exact:true});
+  const current=await choice.inputValue();
+  const another=await choice.locator("option").evaluateAll((options,value)=>options.find(o=>o.value!==value).value,current);
+  await choice.selectOption(another);
+  await dialog.getByRole("button",{name:"Back",exact:true}).click();
+  await dialog.waitFor({state:"hidden"});
+  assert.equal(await canvas.evaluate(c=>c===window.__profileDashboardCanvas),true);
+  assert.equal(await page.evaluate(()=>localStorage.getItem("monsterDiscoveryExpansion")),beforeProfile,"Preview never saves");
+  await hero.getByRole("button",{name:"Edit name & favourite",exact:true}).click();
+  assert.equal(await page.locator("#seekerProfileName").evaluate(el=>document.activeElement===el),true);
+  await page.locator("#seekerFavouriteCard").getByRole("button",{name:"Choose favourite",exact:true}).click();
+  assert.equal(await page.locator("#seekerProfileFavourite").evaluate(el=>document.activeElement===el),true);
+  assert.deepEqual(await saved(page),before);
+  await page.locator("#seekerMedalsCard").getByRole("button",{name:"View missions & achievements",exact:true}).click();
+  await page.locator("#missionsSection").waitFor({state:"visible"});
+  await page.locator('#mainGameNav button[data-section="homeSection"]').click();
+  await page.locator("#homeHunterIdentity").getByRole("button",{name:"View Seeker profile",exact:true}).click();
+  await hero.waitFor({state:"visible"});
+  assert.equal(await root.locator(".seeker-layered-controls").count(),1);
+  assert.equal(await page.evaluate(()=>localStorage.getItem("monsterDiscoveryExpansion")),beforeProfile);
+  assert.deepEqual(await saved(page),before);
+  // Only an explicit save commits a new favourite; all other saved game data stays intact.
+  const favourite=page.locator("#seekerProfileFavourite");
+  await favourite.selectOption({index:1});
+  const code=await favourite.inputValue();
+  await root.getByRole("button",{name:"SAVE PROFILE",exact:true}).click();
+  await page.locator("#seekerProfileStatus[data-state=success]").waitFor();
+  const committed=await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterDiscoveryExpansion")));
+  assert.equal(committed.profile.name,"Test Seeker");
+  assert.equal(committed.profile.favourite,code);
+  assert.equal(committed.profile.avatarV4.enabled,true);
+  const original=JSON.parse(beforeProfile);
+  const {profile:ignored,...rest}=committed;
+  const {profile:oldProfile,...oldRest}=original;
+  assert.deepEqual(rest,oldRest,"Saving profile never changes other expansion data");
+  const chosen=JSON.parse(before.collection).find(m=>m.barcode===code);
+  assert.ok(chosen);
+  assert.ok((await page.locator("#seekerFavouriteCard").textContent()).includes("Level "+chosen.level));
+  assert.deepEqual(await saved(page),before);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
