@@ -2171,3 +2171,53 @@ test("Missions dashboard groups objectives and prioritises ready rewards without
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
+
+test("Adventure dashboard mobile regression shows real progress first without changing saves",async()=>{
+ const {context,page,errors}=await fixture({width:320,regions:1,medals:[0],lifetimeWins:2});
+ try{
+  const progress=()=>page.evaluate(()=>Object.fromEntries(["monsterCollection","monsterInventory","monsterRegionProgress","monsterRegionBossMedals","monsterDiscoveryExpansion","monsterHunterMissions"].map(key=>[key,localStorage.getItem(key)])));
+  const before=await progress();
+  await page.evaluate(()=>window.showSection("adventureSection"));
+  const menu=page.locator("#adventureMenu");
+  assert.equal(await menu.locator("button").count(),4);
+  assert.equal(await menu.locator("button").first().getAttribute("id"),"adventureStoryButton");
+  assert.match(await page.locator("#adventureRegionsNote").textContent(),/1\/4 regions cleared/);
+  assert.equal(await page.locator("#adventureRegionsMenuProgress").evaluate(el=>el.value),1);
+  assert.equal(await menu.locator("progress:visible").count(),4);
+  const checkMobile=async()=>{
+    for(const width of [320,390,430]){
+      await page.setViewportSize({width,height:844});
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"No horizontal overflow at "+width);
+      const heights=await page.locator("#adventureSection button:visible,#adventureSection select:visible").evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().height));
+      assert.ok(heights.length>0&&heights.every(h=>h>=44),"Touch targets at "+width);
+    }
+  };
+  await checkMobile();
+  await page.locator("#adventureStoryButton").click();
+  const chapter=page.locator(".adventure-current-chapter");
+  assert.equal(await chapter.isVisible(),true);
+  assert.match(await chapter.locator(".adventure-objective").textContent(),/^Objective:/);
+  assert.equal(await chapter.evaluate(el=>!!(el.querySelector("button").compareDocumentPosition(el.lastElementChild)&Node.DOCUMENT_POSITION_FOLLOWING)),true);
+  assert.equal(await page.locator(".adventure-chapter-journal > section").count(),7);
+  await checkMobile();
+  const nav=page.locator("#adventureQuickNav");
+  await nav.getByRole("button",{name:"Regions",exact:true}).click();
+  assert.equal(await page.locator("#adventureRegionCards .region-landscape").count(),4);
+  assert.equal(await page.locator("#adventureRegionCards .region-current button").isEnabled(),true);
+  assert.equal(await page.locator("#adventureRegionCards .region-locked button:disabled").count(),2);
+  await checkMobile();
+  await nav.getByRole("button",{name:"Expeditions",exact:true}).click();
+  assert.match(await page.locator("#expeditionPanel").textContent(),/not elapsed time/);
+  assert.equal(await page.locator("#expeditionPanel details summary").filter({hasText:"Locked routes"}).count(),1);
+  await checkMobile();
+  await nav.getByRole("button",{name:"Habitats",exact:true}).click();
+  assert.equal(await page.locator("#habitatPanel article").count(),13);
+  assert.equal(await page.locator("#habitatPanel article progress").count(),13);
+  assert.equal(await page.locator("#habitatPanel [data-habitat-state=ready]").count(),0);
+  await checkMobile();
+  await page.locator("#adventureBack").click();
+  assert.equal(await page.getByRole("button",{name:"Return to Elemental Habitats"}).isVisible(),true);
+  assert.deepEqual(await progress(),before);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});

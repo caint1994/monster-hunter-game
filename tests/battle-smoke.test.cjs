@@ -3031,12 +3031,12 @@ test("V133.1 expedition routes preserve legacy indices and enforce eligibility a
  assert.equal(vm.runInContext("expeditionRoutes.length",ctx),7);
  assert.equal(vm.runInContext("expeditionRoutes[3].name",ctx),"Storm Expedition");
  ctx.renderExpeditions();
- const frontier=panel.children[1].children.find(card=>card.children[0].textContent==="Mythical Frontier");
+ const frontier=panel.children.find(group=>group.className==="adventure-card-grid adventure-route-grid").children.find(card=>card.children[0].textContent==="Mythical Frontier");
  const select=frontier.children[2],start=frontier.children[3];
  assert.equal(select.children.length,1);
  select.value="b";start.onclick();assert.equal(ctx.expeditionActive(),null);
  select.value="a";start.onclick();assert.equal(ctx.expeditionActive().route,6);
- const activeCard=()=>panel.children[1].children[0];
+ const activeCard=()=>panel.children.find(group=>group.className==="adventure-active-group").children[0];
  assert.equal(activeCard().children[0].textContent,"Mythical Frontier");
  const claim=activeCard().children[4];
  assert.equal(claim.disabled,true);claim.onclick();assert.equal(ctx.inventory.crystal,0);

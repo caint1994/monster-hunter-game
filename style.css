@@ -3067,3 +3067,55 @@ html:has(#scannerRevealDialog[open]),body:has(#scannerRevealDialog[open]){overfl
 }
 .scanborn-high-contrast #missionsSection :is(.inventory-card,.missions-closest-row,.missions-balance,#missionsFilters button){background:#081421;border-color:#b7c8dd;color:#fff}
 .scanborn-large-text #missionsSection :is(.missions-group-count,.missions-group-heading p,.missions-objective-card p,#missionsStatus,#missionsFilterCount,.missions-balance){font-size:1rem}
+
+/* Adventure dashboard: presentation only; all progression is derived from existing saves. */
+#adventureSection.adventure-dashboard { --adventure-accent:#79e2e6; }
+#adventureSection.adventure-dashboard #adventureHeading { margin:0 0 12px; color:#e3f6ff; text-transform:none; }
+#adventureSection #adventureMenu { gap:10px; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); }
+#adventureSection #adventureMenu .adventure-menu-card { position:relative; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:7px; padding:14px; border-radius:14px; min-height:104px; background:linear-gradient(135deg,#192f45,#132336); border:1px solid #35566d; box-shadow:none; }
+#adventureSection #adventureMenu .adventure-menu-card strong { font-size:1.05rem; }
+#adventureSection #adventureMenu .adventure-menu-card span { grid-column:1/-1; color:#bed6e1; font-size:.84rem; overflow-wrap:anywhere; }
+#adventureSection #adventureMenu .adventure-menu-card::after { content:"›"; grid-column:2; grid-row:1; color:var(--adventure-accent); font-size:1.5rem; line-height:1; }
+#adventureSection #adventureMenu #adventureStoryButton { border-color:#3b9da6; background:linear-gradient(135deg,#163d4c,#172a3f); }
+#adventureSection #adventureMenu #adventureStoryButton strong { color:var(--adventure-accent); }
+#adventureSection #adventureMenu progress { grid-column:1/-1; width:100%; height:8px; margin:1px 0 0; }
+#adventureSection progress { accent-color:#55d4d6; border-radius:8px; max-width:100%; }
+#adventureSection progress[hidden],#adventureSection [hidden] { display:none!important; }
+#adventureSection button,#adventureSection select { min-height:44px; max-width:100%; overflow-wrap:anywhere; white-space:normal; }
+#adventureSection button:focus-visible,#adventureSection summary:focus-visible { outline:2px solid #9bf5f4; outline-offset:3px; }
+#adventureSection :is(#adventureStoryBody,#expeditionPanel,#habitatPanel) { min-width:0; }
+#adventureSection :is(#adventureStoryHeading,#adventureRegionsHeading,#adventureExpeditionsHeading,#adventureHabitatsHeading) { font-size:1.23rem; color:#dffaff; margin:15px 0 10px; }
+#adventureSection #adventureStoryBody > p { color:#bce7ee; margin:6px 0; }
+#adventureSection #adventureStoryBody > progress { display:block; margin:0 0 12px; height:10px; }
+#adventureSection .adventure-current-chapter { border:1px solid #3a9da5; padding:14px; border-radius:14px; background:#162d40; }
+#adventureSection .adventure-current-chapter h3 { color:var(--adventure-accent); margin:0 0 8px; }
+#adventureSection .adventure-objective { padding:10px; border-radius:9px; background:#0f2031; border-left:3px solid #62dadc; color:#e1f8fa; font-weight:650; }
+#adventureSection #adventureStoryBody details > summary { min-height:44px; display:flex; align-items:center; gap:8px; color:#bfeaf0; cursor:pointer; overflow-wrap:anywhere; }
+#adventureSection #adventureStoryBody details > summary::before { content:"›"; color:var(--adventure-accent); }
+#adventureSection #adventureStoryBody details[open] > summary::before { content:"⌄"; }
+#adventureSection .adventure-chapter-journal > section { margin:8px 0; padding:10px; border:1px solid #354c60; border-radius:10px; }
+#adventureSection .adventure-chapter-journal > section h4 { margin:0; font-size:.95rem; }
+#adventureSection .adventure-chapter-journal .chapter-current { border-color:#58c7c8; background:#153849; }
+#adventureSection .adventure-chapter-journal .chapter-locked { color:#b7c8d6; }
+#adventureSection .adventure-chapter-journal .chapter-complete h4 { color:#8fe2af; }
+#adventureSection .region-landscape > strong { display:block; margin:6px 0; color:#c3d0dd; font-size:.8rem; letter-spacing:.04em; }
+#adventureSection .region-current > strong { color:var(--adventure-accent); }
+#adventureSection .region-cleared > strong { color:#8fe2af; }
+#adventureSection #expeditionPanel > h4 { margin:14px 0 8px; color:#cfeaf2; }
+#adventureSection .adventure-active-group { min-width:0; }
+#adventureSection .adventure-active-route { margin:0; padding:14px; border:1px solid #58bbbf; border-radius:14px; background:#163647; }
+#adventureSection .adventure-active-route > strong { color:#adf5f2; font-size:1.1rem; }
+#adventureSection .adventure-active-route > progress { display:block; margin:10px 0; }
+#adventureSection .adventure-active-route > button { width:100%; }
+#adventureSection .adventure-route-grid article > strong { color:#e0f6ff; font-size:1rem; }
+#adventureSection #habitatPanel .adventure-card { padding:13px; border-radius:13px; }
+#adventureSection #habitatPanel .adventure-card > h3 { font-size:1.02rem; margin:0 0 8px; }
+#adventureSection #habitatPanel .adventure-card > progress { height:9px; }
+#adventureSection #habitatPanel [data-habitat-state="ready"] { border-color:#5abfc0; }
+#adventureSection #habitatPanel [data-habitat-state="max"] { border-color:#5aa87c; }
+@media (max-width:440px) {
+  #adventureSection.adventure-dashboard { padding:10px; }
+  #adventureSection #adventureMenu { grid-template-columns:1fr; }
+  #adventureSection #adventureMenu .adventure-menu-card { min-height:96px; }
+  #adventureSection .adventure-card-grid { grid-template-columns:1fr; }
+}
