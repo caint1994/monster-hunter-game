@@ -10,7 +10,7 @@
   <meta property="og:description" content="Scan everyday barcodes, discover creatures and battle in your browser.">
   <meta property="og:image" content="https://caint1994.github.io/monster-hunter-game/assets/beta/cover.jpg">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="style.css?v=20261218-battle-no-aura1">
+  <link rel="stylesheet" href="style.css?v=20261220-borndex1">
   <link rel="stylesheet" href="battle-focus.css?v=20261218-forcedswitch1">
   <link rel="stylesheet" href="battle-hub.css?v=20261218-hub1">
   <link rel="stylesheet" href="battle-squad.css?v=20261219-squad1">
@@ -255,7 +255,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
       <h3 id="menuMonsterTools">Scanborn &amp; gear</h3>
       <div class="main-navigation secondary-navigation">
         <button type="button" onclick="openMonsterReserve()">Sanctuary</button>
-        <button type="button" data-section="bestiarySection" onclick="showSection('bestiarySection')">Species guide</button>
+        <button type="button" data-section="bestiarySection" onclick="showSection('bestiarySection')">BornDex</button>
         <button type="button" data-section="trainingSection" onclick="showSection('trainingSection')">Training Centre</button>
         <button type="button" data-section="breedingSection" onclick="showSection('breedingSection')">Breeding Centre</button>
         <button type="button" data-section="inventorySection" onclick="showSection('inventorySection')">Inventory</button>
@@ -642,26 +642,32 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
   </details>
 </section>
 
-<section id="bestiarySection" class="bestiary-panel" style="display: none;">
-  <p class="eyebrow">SCANBORN DISCOVERY DATABASE</p>
-  <h2>BornDex Species Guide</h2>
-  <p class="bestiary-intro">Discover all 52 standalone Scanborn across 13 battle elements. Scan barcodes for a fresh random discovery once per barcode per UTC day. Mythical Scanborn never drop from the scanner. Every species discovery stays recorded.</p>
-
+<section id="bestiarySection" class="bestiary-panel" style="display: none;" aria-labelledby="bestiaryHeading">
+  <h2 id="bestiaryHeading">BornDex</h2>
+  <p class="bestiary-intro">Discover all 52 Scanborn across 13 types. Your discoveries stay recorded.</p>
   <div class="bestiary-overview">
-    <strong id="bestiaryCount">0 / 52 SPECIES</strong>
-    <span id="bestiaryPercent">0% COMPLETE</span>
+    <strong id="bestiaryCount">0 / 52 discovered</strong>
+    <span id="bestiaryPercent">0% complete</span>
   </div>
-  <div class="bestiary-progress-track" role="presentation">
-    <div id="bestiaryProgress"></div>
-  </div>
+  <div class="bestiary-progress-track" role="presentation"><div id="bestiaryProgress"></div></div>
+  <p id="bestiaryMissing" class="bestiary-missing">52 undiscovered</p>
   <div class="bestiary-toolbar">
-    <label for="bestiaryFilter">SHOW</label>
-    <select id="bestiaryFilter">
-      <option value="all">All species</option>
-      <option value="missing">Undiscovered only</option>
-    </select>
+    <label class="bestiary-search-label">Search discovered monsters
+      <input id="bestiarySearch" type="search" maxlength="80" placeholder="Search monsters" autocomplete="off">
+    </label>
+    <label>Discovery status
+      <select id="bestiaryFilter">
+        <option value="all">All monsters</option>
+        <option value="discovered">Discovered</option>
+        <option value="missing">Undiscovered</option>
+      </select>
+    </label>
+    <label>Type<select id="bestiaryType"><option value="all">All types</option></select></label>
+    <label>Sort by<select id="bestiarySort"><option value="dex">BornDex order</option><option value="name">Name A–Z</option><option value="role">Combat role</option></select></label>
   </div>
-  <div id="bestiaryList" aria-live="polite"></div>
+  <p class="bestiary-note">Dual-type monsters appear in both relevant types but count once overall.</p>
+  <p id="bestiaryResult" class="bestiary-note" role="status"></p>
+  <div id="bestiaryList"></div>
 </section>
 
 <section id="inventorySection" class="inventory-panel" style="display: none;" aria-labelledby="inventoryHeading">
@@ -1188,7 +1194,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="interface-effects.js?v=2"></script>
 <script src="polish-effects.js?v=20261218-battle-no-aura1"></script>
 <script src="game-music.js?v=20261218-audio-mixer1"></script>
-<script src="script.js?v=20261220-scan-onboarding1"></script>
+<script src="script.js?v=20261220-borndex1"></script>
 <script src="online-battle-view.js?v=20261219-pvp-warm1"></script>
 <script src="battle-hub.js?v=20261218-hub1"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>
