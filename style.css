@@ -2882,3 +2882,57 @@ html:has(#scannerRevealDialog[open]),body:has(#scannerRevealDialog[open]){overfl
 .dex-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 .dex-stats>div{background:#0b1529;border:1px solid #344c66;border-radius:8px;padding:8px;display:flex;justify-content:space-between;gap:5px;font-size:13px}
 @media(min-width:720px){.dex-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* Mobile Home dashboard — preserves the existing game routes and live status controls. */
+.game #homeSection.home-dashboard{padding:12px;text-align:left}
+#homeSection .home-primary-grid,#homeSection .home-progress-grid{display:grid;gap:10px;grid-template-columns:minmax(0,1fr);align-items:start}
+#homeSection .home-primary-grid>*{min-width:0;margin:0;box-sizing:border-box}
+#homeSection #homeScanner{padding:14px;background:radial-gradient(ellipse at 15% 0,#22748a7a,transparent 75%),linear-gradient(145deg,#17384c,#10243a);border:1px solid #408d9e;border-radius:15px}
+#homeSection .home-scan-heading{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+#homeSection .home-scan-heading>div{min-width:0}
+#homeSection .home-scan-heading h2{margin:0;font-size:clamp(18px,5vw,23px);line-height:1.2}
+#homeSection .home-scan-heading p{margin:4px 0 0;font-size:13px;line-height:1.35}
+#homeSection .home-scanner-emblem{display:grid;place-items:center;width:52px;height:52px;flex:none;border-radius:14px;border:1px solid #6ac8d4;background:#154c61;color:#b1f8fc}
+#homeSection .home-scanner-emblem svg{width:32px;height:32px}
+#homeSection #homeScanner .home-scan{margin:0;width:100%;min-height:48px;border-color:#5fc6d5;background:linear-gradient(145deg,#197c8e,#15586f);font-size:16px}
+#homeSection .home-energy-check{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;margin-top:10px;padding:8px 0 0;border-top:1px solid #74bac944}
+#homeSection #homeEnergyStatus{font-size:12px;line-height:1.4;margin:0;overflow-wrap:anywhere;color:#c5dce9}
+#homeSection #homeEnergyRefresh{min-width:0;min-height:44px;width:auto;margin:0;padding:7px 9px;font-size:12px}
+#homeSection #homeEnergyRefresh[hidden]{display:none}
+#homeSection #homeStory{padding:14px;display:grid;gap:7px;background:radial-gradient(ellipse at 100% 0,#785aa64a,transparent 70%),linear-gradient(145deg,#26324b,#111c31);border:1px solid #5a618b;border-radius:15px}
+#homeSection #homeStory h2{margin:0;font-size:18px}
+#homeSection #homeStoryNote{margin:0;color:#e5e7f5;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+#homeSection #homeStoryProgress{width:100%;height:8px;accent-color:#b8a6f4;margin:3px 0 0}
+#homeSection #homeStoryProgressText{color:#c3cce4;font-size:12px}
+#homeSection #homeStory button{min-height:44px;width:100%;margin:4px 0 0;background:#3d3c6b;border-color:#8484c4}
+#homeSection #homeHunterIdentity.seeker-home-identity{grid-template-columns:clamp(62px,23%,96px) minmax(0,1fr);padding:12px;gap:12px;border-radius:15px}
+#homeSection #homeHunterIdentity .seeker-raster-avatar{max-width:90px;width:100%;height:auto}
+#homeSection .seeker-home-details{gap:5px}
+#homeSection .seeker-home-open{min-height:44px;margin:2px 0 0;text-align:center;max-width:none}
+#homeSection .home-next-steps{margin:16px 0 12px}
+#homeSection .home-actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}
+#homeSection .home-actions h3{grid-column:1/-1;margin:0 0 2px;font-size:15px}
+#homeSection .home-actions button{position:relative;display:flex;align-items:center;justify-content:flex-start;text-align:left;gap:8px;min-width:0;min-height:54px;margin:0;padding:9px 10px;line-height:1.3;letter-spacing:0;background:linear-gradient(150deg,#23394e,#142338);border:1px solid #405d72;color:#eff9ff}
+#homeSection .home-actions button>span:first-child{font-size:20px;color:#94dce8;flex:none;width:23px;text-align:center}
+#homeSection .home-actions button>span:nth-child(2){font-weight:700;min-width:0;overflow-wrap:anywhere}
+#homeSection .home-progress-grid{margin:0 0 10px}
+#homeSection .home-progress-grid>details{margin:0;min-width:0;box-sizing:border-box}
+#homeSection .home-progress-grid>details>summary,#homeSection #homeLongTermObjectives>summary{min-height:44px;display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;padding:8px 2px;list-style:none;color:#e6f5fc;cursor:pointer}
+#homeSection .home-progress-grid>details>summary::-webkit-details-marker,#homeSection #homeLongTermObjectives>summary::-webkit-details-marker{display:none}
+#homeSection .home-progress-grid>details>summary::after,#homeSection #homeLongTermObjectives>summary::after{content:"+";margin-left:auto;font-size:19px;color:#9ddce7}
+#homeSection .home-progress-grid>details[open]>summary::after,#homeSection #homeLongTermObjectives[open]>summary::after{content:"−"}
+#homeSection #homeRewardsSummary,#homeSection #homeDailySummary,#homeSection #homeObjectiveSummary{margin:0;color:#b9daea;font-size:12px;font-weight:600;overflow-wrap:anywhere}
+#homeSection #homeExpeditionTracker{margin:0 0 10px;padding:12px;border:1px solid #418b87;border-radius:14px;background:linear-gradient(145deg,#173a43,#12233a)}
+#homeSection #homeExpeditionTracker h3{margin:0 0 8px;font-size:16px}
+#homeSection #homeExpeditionTracker progress{width:100%;height:8px;accent-color:#73d8c4}
+#homeSection #homeExpeditionProgressText{font-size:13px;line-height:1.4;margin:6px 0}
+#homeSection #homeExpeditionOpen{width:100%;min-height:44px;margin:4px 0 0}
+#homeSection #homeLongTermObjectives{margin:0;padding:12px;text-align:left}
+#homeSection #newSeekerGuide,#homeSection #firstHuntBattle{margin:0 0 10px;padding:14px;text-align:left}
+#homeSection #firstHuntBattle .home-scan{width:100%;margin:0;min-height:44px}
+#homeSection #newSeekerGuide .beginner-checklist{padding-left:21px}
+#homeSection [hidden]{display:none!important}
+@media(min-width:640px){#homeSection .home-primary-grid,#homeSection .home-progress-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#homeSection .home-actions{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:350px){.game #homeSection.home-dashboard{padding:8px}#homeSection #homeScanner,#homeSection #homeStory{padding:11px}#homeSection .home-energy-check{grid-template-columns:minmax(0,1fr)}#homeSection #homeEnergyRefresh{width:100%}#homeSection .home-actions button{padding:8px 6px;gap:5px}#homeSection .home-actions button>span:first-child{width:18px;font-size:17px}#homeSection #homeHunterIdentity.seeker-home-identity{grid-template-columns:56px minmax(0,1fr);padding:9px}}
+.scanborn-high-contrast .game #homeSection :is(#homeScanner,#homeStory,#homeExpeditionTracker,.home-actions button,#homeHunterIdentity){background:#081321;border-color:#b8c8db;color:#fff}
+.scanborn-large-text .game #homeSection :is(.home-actions button,#homeEnergyStatus,#homeStoryNote,#homeStoryProgressText,#homeDailySummary,#homeRewardsSummary,#homeObjectiveSummary){font-size:1rem}

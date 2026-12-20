@@ -10,7 +10,7 @@
   <meta property="og:description" content="Scan everyday barcodes, discover creatures and battle in your browser.">
   <meta property="og:image" content="https://caint1994.github.io/monster-hunter-game/assets/beta/cover.jpg">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="style.css?v=20261220-borndex1">
+  <link rel="stylesheet" href="style.css?v=20261220-home1">
   <link rel="stylesheet" href="battle-focus.css?v=20261218-forcedswitch1">
   <link rel="stylesheet" href="battle-hub.css?v=20261218-hub1">
   <link rel="stylesheet" href="battle-squad.css?v=20261219-squad1">
@@ -157,7 +157,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     </nav>
 
 <section id="testBanner" hidden style="border:2px solid #f59e0b;padding:12px;margin:12px 0;border-radius:12px"><strong>DEVELOPER TEST MODE — temporary progress only</strong><p>Reload resets all test progress. Real saves are not used.</p><label for="testReward">Simulate discovery</label><select id="testReward"></select><button id="testDiscover">GENERATE TEST SCAN</button><a href="./">EXIT TEST MODE</a></section>
-<section id="homeSection" class="scanner-panel" style="display:none">
+<section id="homeSection" class="scanner-panel home-dashboard" style="display:none" aria-label="Home dashboard">
   <section id="firstHuntBattle" class="home-hero" aria-labelledby="firstBattleHeading" hidden>
     <h2 id="firstBattleHeading">First battle</h2>
     <p>Your first arena battle introduces the combat system. Win to earn EXP for your Scanborn.</p>
@@ -177,45 +177,37 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <button id="newSeekerDismiss" type="button" class="secondary">Hide beginner tips</button>
     <button type="button" class="secondary" onclick="showSection('helpSection')">In-game help</button>
   </section>
-  <div id="homeScanner" class="home-hero">
-    <h2>Scan a barcode</h2>
-    <p>Everyday barcodes hide Scanborn, supplies and wild encounters.</p>
-    <button class="home-scan" type="button" onclick="showSection('scannerSection')">Open Rift Scanner</button>
-    <div class="home-energy-check">
-      <p id="homeEnergyStatus" aria-live="off">Scanner energy is available in the Rift Scanner.</p>
-      <button id="homeEnergyRefresh" class="secondary" type="button" hidden>Check energy</button>
+  <div class="home-primary-grid">
+    <div id="homeScanner" class="home-hero">
+      <div class="home-scan-heading">
+        <span class="home-scanner-emblem" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M7 7v10m3-10v10m4-10v10m3-10v10"/></svg></span>
+        <div><h2>Rift Scanner</h2><p>Discover Scanborn, supplies and encounters.</p></div>
+      </div>
+      <button class="home-scan" type="button" onclick="showSection('scannerSection')">Open Rift Scanner</button>
+      <div class="home-energy-check">
+        <p id="homeEnergyStatus" aria-live="off">Scanner energy is available in the Rift Scanner.</p>
+        <button id="homeEnergyRefresh" class="secondary" type="button" hidden>Check energy</button>
+      </div>
     </div>
   </div>
   <section class="home-next-steps" aria-labelledby="homeNextHeading">
-    <h3 id="homeNextHeading">What would you like to do?</h3>
-    <p class="home-next-help">Choose an activity below. Your other features are under More.</p>
     <nav class="home-actions" aria-label="Quick game actions">
-      <button type="button" onclick="showSection('collectionSection')">View my Scanborn</button>
-      <button type="button" onclick="showSection('battleSection');document.getElementById('arenaModeButton').click()">Continue Standard Arena</button>
-      <button type="button" onclick="showSection('adventureSection')">Explore Adventure</button>
-      <button type="button" onclick="showSection('missionsSection')">Check missions</button>
+      <h3 id="homeNextHeading">Quick access</h3>
+      <button type="button" onclick="showSection('collectionSection')"><span aria-hidden="true">◈</span><span>View my Scanborn</span></button>
+      <button type="button" onclick="showSection('battleSection');document.getElementById('arenaModeButton').click()"><span aria-hidden="true">⚔</span><span>Continue Standard Arena</span></button>
+      <button type="button" onclick="showSection('adventureSection')"><span aria-hidden="true">🧭</span><span>Explore Adventure</span></button>
+      <button type="button" onclick="showSection('missionsSection')"><span aria-hidden="true">✓</span><span>Check missions</span></button>
+      <button type="button" onclick="showSection('bestiarySection')"><span aria-hidden="true">▤</span><span>BornDex</span></button>
+      <button type="button" onclick="showSection('trainingSection')"><span aria-hidden="true">↗</span><span>Training Centre</span></button>
     </nav>
   </section>
-  <details id="homeDailyDashboard" class="inventory-card home-daily-dashboard">
-    <summary>📋 Today's objectives <span id="homeDailySummary">View progress</span></summary>
-    <p id="homeDailyStatus" role="status">Your daily mission progress appears here.</p>
-    <p id="homeDailyResetInfo" class="daily-reset-info"></p>
-    <p id="homeDailyStreak" class="daily-reset-info"></p>
-    <div id="homeDailyObjectives"></div>
-    <p id="homeDailyNextTip"></p>
-    <button id="homeDailyAction" type="button" hidden>Continue objective</button>
-    <button id="homeDailyMissionsButton" class="secondary" type="button">View all missions</button>
-  </details>
-  <details id="homeLongTermObjectives" class="inventory-card">
-    <summary>🎯 Long-term objectives <span id="homeObjectiveSummary">View goals</span></summary>
-    <div id="homeObjectiveList" class="home-objective-list"></div>
-  </details>
   <section id="homeExpeditionTracker" class="inventory-card expedition-tracker" aria-labelledby="homeExpeditionTitle" hidden>
     <h3 id="homeExpeditionTitle">Active expedition</h3>
     <progress id="homeExpeditionProgress" aria-label="Active expedition discoveries"></progress>
     <p id="homeExpeditionProgressText" role="status"></p>
     <button id="homeExpeditionOpen" type="button">View expedition</button>
   </section>
+  <div class="home-progress-grid">
   <details id="homeRewardCentre" class="inventory-card" aria-labelledby="homeRewardsHeading">
     <summary id="homeRewardsHeading">🎁 Reward Centre <span id="homeRewardsSummary">View rewards</span></summary>
     <p id="homeRewardsStatus" role="status">Check your earned rewards and gifts.</p>
@@ -228,6 +220,21 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
       <div class="home-reward-row"><strong>🧭 Expeditions</strong><span id="homeExpeditionRewards">Check expedition progress</span><button id="homeExpeditionRewardsButton" type="button">View expedition reward</button></div>
       <div class="home-reward-row"><strong>🎁 Gift Inbox</strong><span id="homeGiftRewards">Check for gifts from your inbox</span><a href="gifts.html" class="home-reward-link">Open gift inbox</a></div>
     </div>
+  </details>
+  <details id="homeDailyDashboard" class="inventory-card home-daily-dashboard">
+    <summary>📋 Today's objectives <span id="homeDailySummary">View progress</span></summary>
+    <p id="homeDailyStatus" role="status">Your daily mission progress appears here.</p>
+    <p id="homeDailyResetInfo" class="daily-reset-info"></p>
+    <p id="homeDailyStreak" class="daily-reset-info"></p>
+    <div id="homeDailyObjectives"></div>
+    <p id="homeDailyNextTip"></p>
+    <button id="homeDailyAction" type="button" hidden>Continue objective</button>
+    <button id="homeDailyMissionsButton" class="secondary" type="button">View all missions</button>
+  </details>
+  </div>
+  <details id="homeLongTermObjectives" class="inventory-card">
+    <summary>🎯 Long-term objectives <span id="homeObjectiveSummary">View goals</span></summary>
+    <div id="homeObjectiveList" class="home-objective-list"></div>
   </details>
 </section>
 
@@ -1194,7 +1201,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="interface-effects.js?v=2"></script>
 <script src="polish-effects.js?v=20261218-battle-no-aura1"></script>
 <script src="game-music.js?v=20261218-audio-mixer1"></script>
-<script src="script.js?v=20261220-borndex1"></script>
+<script src="script.js?v=20261220-home1"></script>
 <script src="online-battle-view.js?v=20261219-pvp-warm1"></script>
 <script src="battle-hub.js?v=20261218-hub1"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>
