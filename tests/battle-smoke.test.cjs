@@ -1267,7 +1267,7 @@ test("duplicate comparison shows both monsters and can switch between owned memb
   assert.equal(app.storage.get("monsterCollection"), before);
 });
 
-test("choosing a duplicate from the comparison opens its dismissal reward", async () => {
+test("reviewing a duplicate opens its release reward without moving to Sanctuary", async () => {
   const keeper = {...monster, nickname:"Keeper"};
   const spare = {...monster, barcode:"5012340000133", nickname:"Spare", level:4};
   const favorite = {...monster, barcode:"9900000000011", nickname:"Favourite", familyId:"ice"};
@@ -1281,8 +1281,8 @@ test("choosing a duplicate from the comparison opens its dismissal reward", asyn
   const comparison = detail.children.find(node => node.className === "monster-duplicate-comparison");
   const actions = comparison.children[3].children[1].children.at(-1).children;
   await actions[2].children[0].click();
-  assert.ok(findText(detail, "Essence Extraction reward: LESSER ESSENCE (25 XP)."));
-  assert.equal(savedMonsters(app).find(monster => monster.barcode === spare.barcode).reserved, true);
+  assert.ok(findText(detail, "Release reward: LESSER ESSENCE (25 XP)."));
+  assert.equal(Boolean(savedMonsters(app).find(monster => monster.barcode === spare.barcode).reserved), false);
   assert.equal(savedMonsters(app).find(monster => monster.barcode === keeper.barcode).xp, keeper.xp);
   assert.ok(!savedMonsters(app).some(monster => monster.donated));
 });
@@ -1337,16 +1337,16 @@ test("dismissal previews the capsule reward, supports cancelling and saves the c
   });
   await app.el("reserveMonstersButton").click();
   const detail = await openFirstMonster(app);
-  assert.ok(findText(detail, "Essence Extraction reward: CHARGED ESSENCE (100 XP)."));
-  const dismiss = findText(detail, "EXTRACT ESSENCE");
+  assert.ok(findText(detail, "Release reward: CHARGED ESSENCE (100 XP)."));
+  const dismiss = findText(detail, "Release Scanborn");
   await dismiss.click();
-  assert.match(prompt,/Permanently extract Spare .*CHARGED ESSENCE \(100 XP\)/);
+  assert.match(prompt,/Permanently release Spare .*CHARGED ESSENCE \(100 XP\)/);
   assert.ok(!savedMonsters(app).some(m=>m.donated));
 
   confirmed = true;
   app.localStorage.failWrites = true;
   await dismiss.click();
-  assert.ok(findText(detail, "Could not save the dismissal. Your Scanborn is still in the Sanctuary."));
+  assert.ok(findText(detail, "Could not save the release. All selected Scanborn are still in your collection."));
   assert.ok(!savedMonsters(app).some(m=>m.donated));
   app.localStorage.failWrites = false;
   await dismiss.click();
@@ -1379,6 +1379,96 @@ test("dismissal previews the capsule reward, supports cancelling and saves the c
   assert.equal(savedMonsters(reopened).find(m=>m.barcode===donor.barcode).capsuleXP,0);
 });
 
+test("active Scanborn can be released directly, with no Sanctuary move and no change on cancel",async()=>{
+  const donor={...monster,name:"Emberfang",nickname:"Spare",level:10,rarity:"Uncommon"};
+  const keeper={...monster,barcode:"5012340000133",name:"Blazetail",nickname:"Keeper",level:50};
+  let confirmed=false,prompt="";
+  const app=reserveFixture([donor,keeper],{confirm:message=>{prompt=message;return confirmed;}});
+  app.browserWindow.showSection("collectionSection");
+  app.el("collectionSort").value="original";await app.el("activeMonstersButton").click();
+  const detail=await openFirstMonster(app);
+  const action=findText(detail,"Release Scanborn");assert.ok(action);
+  const before=app.storage.get("monsterCollection");
+  await action.click();assert.equal(app.storage.get("monsterCollection"),before);
+  assert.match(prompt,/Permanently release Spare .*CHARGED ESSENCE \(100 XP\)/);
+  confirmed=true;await action.click();
+  const records=savedMonsters(app);
+  assert.equal(records.find(m=>m.barcode===donor.barcode).reserved,false);
+  assert.equal(records.find(m=>m.barcode===donor.barcode).donated,true);
+  assert.equal(records.find(m=>m.barcode===donor.barcode).capsuleXP,100);
+  assert.equal(records.find(m=>m.barcode===keeper.barcode).level,50);
+  assert.equal(app.el("activeMonstersButton")["aria-pressed"],"true");
+  assert.equal(app.el("reserveMonstersButton").textContent,"Sanctuary (0)");
+});
+
+test("bulk release uses one collection write and protects favourite, pins, expeditions and high rarities",async()=>{
+  const spare={...monster,name:"Emberfang",nickname:"Spare",level:3};
+  const stored={...monster,barcode:"5012340000133",name:"Emberfang",nickname:"Stored",reserved:true,rarity:"Uncommon",level:10};
+  const favourite={...monster,barcode:"9900000000011",name:"Emberfang",nickname:"Favourite"};
+  const pinned={...monster,barcode:"9900000000097",name:"Blazetail",nickname:"Pinned"};
+  const busy={...monster,barcode:"9900000000141",name:"Blazetail",nickname:"Away"};
+  const legendary={...monster,barcode:"9900000000196",name:"Infernodrake",rarity:"Legendary"};
+  const mythical={...monster,barcode:"9900000000219",familyId:"mythfire",name:"Lavathan",rarity:"Mythical"};
+  let approved=false,prompt="";
+  const gear="9900000000851";
+  const app=reserveFixture([spare,stored,favourite,pinned,busy,legendary,mythical],{confirm:m=>{prompt=m;return approved;},
+    expansion:{claims:{[gear]:{kind:"equipment",gear:"fang",tier:0}},equipped:{[stored.barcode]:gear},eggs:{},skins:{},
+      profile:{name:"River",favourite:favourite.barcode},expedition:{barcode:busy.barcode,route:0,baseline:0}}});
+  app.storage.set("scanbornPinnedMonsters",JSON.stringify([pinned.barcode]));
+  app.browserWindow.showSection("collectionSection");await app.el("collectionReleaseMode").click();
+  const rows=()=>app.el("bulkReleaseList").children;
+  const row=monster=>rows().find(r=>r.dataset.releaseCode===monster.barcode);
+  for(const protectedMonster of [favourite,pinned,busy,legendary,mythical]){assert.equal(row(protectedMonster).disabled,true);}
+  assert.equal(row(spare).disabled,false);
+  await row(spare).click();
+  app.el("bulkReleaseScope").value="all";for(const cb of app.el("bulkReleaseScope").listeners.change)cb();
+  assert.equal(row(stored).disabled,false);await row(stored).click();
+  assert.equal(app.el("bulkReleaseCount").textContent,"2 selected · maximum 50");
+  assert.match(app.el("bulkReleaseRewards").textContent,/1 × LESSER ESSENCE \(25 XP\).*1 × CHARGED ESSENCE \(100 XP\)/);
+  // Different species in the same historic family are not duplicates.
+  await app.el("bulkReleaseDuplicates").click();
+  assert.ok(row(spare)&&row(stored)&&row(favourite));assert.equal(row(legendary),undefined);
+  const before=app.storage.get("monsterCollection");await app.el("bulkReleaseConfirm").click();
+  assert.match(prompt,/Permanently release 2 selected Scanborn/);assert.equal(app.storage.get("monsterCollection"),before);
+  approved=true;app.localStorage.failWrites=true;
+  await app.el("bulkReleaseConfirm").click();assert.equal(app.storage.get("monsterCollection"),before);
+  assert.match(app.el("bulkReleaseStatus").textContent,/Could not save the release/);
+  app.localStorage.failWrites=false;
+  const writesBefore=app.writes.filter(k=>k==="monsterCollection").length;
+  await app.el("bulkReleaseConfirm").click();
+  assert.equal(app.writes.filter(k=>k==="monsterCollection").length,writesBefore+1);
+  const result=savedMonsters(app);
+  assert.equal(result.length,7,"claimed barcode receipts are retained");
+  assert.deepEqual(result.filter(m=>m.donated).map(m=>[m.barcode,m.capsuleXP,m.extractedEssence]).sort(),[
+    [spare.barcode,25,"xp_lesser"],[stored.barcode,100,"xp_charged"]].sort());
+  assert.equal(result.filter(m=>!m.donated).length,5);
+  assert.deepEqual(JSON.parse(app.storage.get("monsterDiscoveryExpansion")).equipped,{});
+  assert.ok(JSON.parse(app.storage.get("monsterBestiary")).includes("Emberfang"));
+  // A second click cannot grant the two capsules again.
+  await app.el("bulkReleaseConfirm").click();assert.equal(result.length,savedMonsters(app).length);
+  const reloaded=reserveFixture(result);
+  reloaded.browserWindow.showSection("inventorySection");
+  assert.ok(findText(reloaded.el("inventoryList"),"LESSER ESSENCE"));
+  assert.ok(findText(reloaded.el("inventoryList"),"CHARGED ESSENCE"));
+});
+
+test("bulk release blocks the last active Scanborn and does not persist selection",async()=>{
+  const active={...monster,name:"Emberfang"};
+  const stored={...monster,barcode:"5012340000133",name:"Emberfang",reserved:true};
+  const app=reserveFixture([active,stored],{confirm:()=>assert.fail("Unsafe release must not be confirmed")});
+  app.browserWindow.showSection("collectionSection");
+  const before=app.storage.get("monsterCollection");
+  await app.el("collectionReleaseMode").click();
+  await app.el("bulkReleaseList").children[0].click();
+  assert.equal(app.el("bulkReleaseConfirm").disabled,true);
+  assert.match(app.el("bulkReleaseStatus").textContent,/Keep at least one active Scanborn/);
+  await app.el("bulkReleaseConfirm").click();
+  await app.el("bulkReleaseCancel").click();
+  assert.equal(app.storage.get("monsterCollection"),before);
+  await app.el("collectionReleaseMode").click();
+  assert.match(app.el("bulkReleaseCount").textContent,/0 selected/);
+});
+
 test("XP Capsule keeps unused XP when a monster reaches level 100", async () => {
   const donor = {...monster, barcode:"5012340000133", level:50, donated:true, capsuleXP:100};
   const recipient = {...monster, nickname:"Keeper", level:99, xp:1078};
@@ -1409,8 +1499,8 @@ test("a favourited monster in reserve is protected from dismissal", async () => 
   });
   await app.el("reserveMonstersButton").click();
   const detail = await openFirstMonster(app);
-  assert.ok(findText(detail, "Your favourite is protected from dismissal."));
-  assert.equal(findText(detail, "Dismiss for Essence Crystal"),undefined);
+  assert.ok(findText(detail, "Your favourite is protected from release."));
+  assert.equal(findText(detail, "Release Scanborn"),undefined);
 });
 test("inventory and item controls are available in the iPhone UI", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
