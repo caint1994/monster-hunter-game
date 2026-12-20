@@ -16,8 +16,10 @@ function extract(name){
   }
   throw Error("Unclosed function "+name);
 }
-const functions=["selectedReplayStage","typeFactor","squadAttackTypes","squadCounterTypes","squadResistTypes","chooseBalancedSquad","nextCounterStage","counterSquadCandidates","quickBuildSquad","renderBattleAssessment"];
+const functions=["allowedReplayStages","selectedReplayStage","typeFactor","squadAttackTypes","squadCounterTypes","squadResistTypes","chooseBalancedSquad","nextCounterStage","counterSquadCandidates","quickBuildSquad","renderBattleAssessment"];
 const actual=functions.map(extract).join("\n");
+const ladderLimit=source.match(/const campaignLadderLimit=[^;]+;/)?.[0];
+assert.ok(ladderLimit,"Missing production ladder limit");
 
 function harness(options={}){
   const monsters=options.monsters||[
@@ -45,7 +47,7 @@ function harness(options={}){
     rivalStage:n=>({level:30,types:["fire","earth","electric"]}),
     MAX_SQUAD_SIZE:3,renderBattleSelection:()=>{context.renderCount++},renderCount:0
   });
-  vm.runInContext(`let selectedSquad=[];let pendingWildEncounter=null;let championshipSelected=false;let towerSelected=false;let selectedRegion=null;let rivalModeSelected=false;let developerPracticeSelected=false;`+actual,context);
+  vm.runInContext(`const PUBLIC_BETA_CONTENT_LIMITS=${Boolean(options.betaScope)};`+ladderLimit+`let selectedSquad=[];let pendingWildEncounter=null;let championshipSelected=false;let towerSelected=false;let selectedRegion=null;let rivalModeSelected=false;let developerPracticeSelected=false;`+actual,context);
   return {context,nodes,monsters,run:code=>vm.runInContext(code,context),
     squad:()=>vm.runInContext("selectedSquad.map(m=>m.barcode)",context),
     msg:()=>nodes.get("quickSquadStatus").textContent};
@@ -233,4 +235,13 @@ test("condition guide reports actions and effects without consuming or modifying
  battle.turn=4;ctx.renderBattleConditionGuide(battle);
  assert.equal(nodes.get("battleConditionGuide").hidden,true);
  assert.equal(battle.conditions.get(player),condition);
+});
+
+test("beta counter selection respects capped replay stages without changing collection",()=>{
+  const h=harness({betaScope:true,standardCleared:400,replayStage:400});
+  const before=JSON.stringify(h.monsters);
+  assert.equal(h.run("selectedReplayStage()"),50);
+  h.run('quickBuildSquad("counter")');
+  assert.equal(h.squad()[0],"b");
+  assert.equal(JSON.stringify(h.monsters),before);
 });

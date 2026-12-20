@@ -2415,3 +2415,86 @@ test("public beta scope displays only three chapters and 50 victories per ladder
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
+
+test("release chooser keeps all 61 Sanctuary rows readable with long gift IDs and large text",async()=>{
+ const {context,page,errors}=await fixture({count:62,width:390,height:844});
+ try{
+  await page.evaluate(()=>{
+    const owned=JSON.parse(localStorage.getItem("monsterCollection"));
+    for(let i=1;i<owned.length;i++){
+      owned[i]={...owned[i],barcode:"GIFT-01234567-89ab-4cde-8f01-23456789abcd-"+i,
+        nickname:i===2?"Very long Sanctuary Scanborn nickname with several words":"Sanctuary "+i,
+        name:i%2?"Tideclaw":"Emberfang",familyId:i%2?"water":"fire",
+        level:1,rarity:i===1?"Common":"Legendary",reserved:true};
+    }
+    localStorage.setItem("monsterCollection",JSON.stringify(owned));
+  });
+  await page.reload({waitUntil:"domcontentloaded"});
+  await page.locator("#homeHunterIdentity").waitFor({state:"visible"});
+  const before=await saved(page);
+  const open=async()=>{
+    await openCollection(page);
+    await page.locator("#reserveMonstersButton").click();
+    await page.locator("#collectionReleaseMode").click();
+    await page.locator("#bulkReleaseDialog").waitFor({state:"visible"});
+  };
+  await open();
+  const dialog=page.locator("#bulkReleaseDialog");
+  const list=dialog.locator("#bulkReleaseList");
+  const assertRows=async()=>{
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    const geometry=await list.evaluate(el=>{
+      const rect=e=>e.getBoundingClientRect();
+      const rows=[...el.querySelectorAll(".bulk-release-row")];
+      const failures=[];
+      for(let i=0;i<rows.length;i++){
+        const b=rect(rows[i]);
+        if(b.height<43.9)failures.push("row "+i+" below touch target");
+        if(i&&b.top<rect(rows[i-1]).bottom+4)failures.push("row "+i+" overlaps predecessor");
+        for(const content of rows[i].querySelectorAll("strong,small")){
+          const c=rect(content);
+          if(c.top<b.top-1||c.bottom>b.bottom+1||c.left<b.left-1||c.right>b.right+1)
+            failures.push("row "+i+" content exceeds row");
+          // A wrapped line must also fit inside its own element.
+          if(content.scrollWidth-content.clientWidth>1||content.scrollHeight-content.clientHeight>1)
+            failures.push("row "+i+" content overflow");
+        }
+      }
+      return {rows:rows.length,protected:rows.filter(row=>row.disabled).length,failures,
+        horizontal:el.scrollWidth-el.clientWidth,scrollable:el.scrollHeight>el.clientHeight};
+    });
+    assert.equal(geometry.rows,61);
+    assert.equal(geometry.protected,60);
+    assert.deepEqual(geometry.failures,[],JSON.stringify(geometry));
+    assert.ok(geometry.horizontal<2&&geometry.scrollable,JSON.stringify(geometry));
+    await list.evaluate(el=>{el.scrollTop=el.scrollHeight;});
+    assert.ok(await list.evaluate(el=>el.scrollTop>0),"all rows accessible by scrolling");
+    await list.evaluate(el=>{el.scrollTop=0;});
+  };
+  await assertRows();
+  for(const width of [320,430,390]){
+    await page.setViewportSize({width,height:844});
+    await assertRows();
+  }
+  // Exact full gift identifiers remain searchable, and protected rows stay disabled.
+  const code="GIFT-01234567-89ab-4cde-8f01-23456789abcd-29";
+  await dialog.locator("#bulkReleaseSearch").fill(code);
+  assert.equal(await list.locator(".bulk-release-row").count(),1);
+  assert.equal(await list.locator(".bulk-release-row").getAttribute("data-release-code"),code);
+  assert.equal(await list.locator(".bulk-release-row").isEnabled(),false);
+  await dialog.locator("#bulkReleaseSearch").fill("");
+  await dialog.locator("#bulkReleaseCancel").click();
+  await page.evaluate(()=>window.showSection("settingsSection"));
+  await page.locator("#accessibilityTextSize").selectOption("large");
+  await page.setViewportSize({width:320,height:740});
+  await open();
+  await assertRows();
+  const spare=list.getByRole("button",{name:/^Sanctuary 1 \(/});
+  assert.equal(await spare.isEnabled(),true);
+  await spare.click();
+  assert.match(await dialog.locator("#bulkReleaseCount").textContent(),/1 selected/);
+  await dialog.locator("#bulkReleaseCancel").click();
+  assert.deepEqual(await saved(page),before,"layout, filtering, selecting and cancelling must never change saves");
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});

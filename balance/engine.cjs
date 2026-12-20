@@ -14,7 +14,10 @@ function handler(prefix,name){
 const rules=[
   part("const families = [","if (testMode)"),
   part("const regions = Object.freeze([","let towerSelected=false;"),
-  part("const storyTrials=[","let selectedStoryTrial=null;"),
+  // Full-release balance coverage is independent of the public beta switch.
+  "const PUBLIC_BETA_CONTENT_LIMITS=false;",
+  part("const campaignLadderLimit=","const campaignRegionLimit="),
+  part("const storyTrials=[","const campaignChapterLimit="),
   part("function rivalStage(","function rivalVictoryCoins("),
   part("function standardStage(","function standardStatus("),
   part("function updateMonsterForm(","const masteryRanks="),

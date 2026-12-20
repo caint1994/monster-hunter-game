@@ -3,10 +3,13 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 const source=readFileSync(new URL('../script.js',import.meta.url),'utf8');
-function harness(){
+function harness(betaScope=false){
  const state={regionWritable:true,bossMedalsWritable:true,championshipWritable:true,missionsWritable:true,collectionWritable:true,expansionWritable:true,regionClears:0,championshipWins:0,missionState:{lifetimeWins:0},discoveries:0,bossMedals:new Set(),claims:new Set(),regions:Array(4).fill({}),storyTrials:Array(6).fill({}),storyChapters:Array(7).fill({})};
  state.uniqueDiscoveryCount=()=>state.discoveries;state.barcodeClaimed=code=>state.claims.has(code);
  const ctx=vm.createContext(state);
+ const limitsStart=source.indexOf("const campaignChapterLimit="),limitsEnd=source.indexOf("let selectedStoryTrial=null;",limitsStart);
+ assert.ok(limitsStart>=0&&limitsEnd>limitsStart);
+ vm.runInContext(`const PUBLIC_BETA_CONTENT_LIMITS=${betaScope};`+source.slice(limitsStart,limitsEnd),ctx);
  for(const [a,b] of [['function storyTrialCode','function selectStoryTrial'],['function storyProgress','function storyButton'],['function nextStoryTrial','function storyAction']]){
  const start=source.indexOf(a),end=source.indexOf(b,start);assert.ok(start>=0&&end>start);vm.runInContext(source.slice(start,end),ctx);
  }
@@ -160,4 +163,13 @@ test('all five campaign leaders have their own artwork and battle introductions 
  }
  vm.runInContext('renderStoryBattlePortrait(host,null,false)',ctx);assert.equal(host.hidden,true);assert.equal(host.children.length,0);
  for(const id of [-1,4,1.5,'0',undefined]){ctx.region=id;assert.equal(vm.runInContext('storyBattleCharacter(region,false)',ctx),null);}
+});
+
+test('beta story ends after chapter three while veteran progress and claims are preserved',()=>{
+ const s=harness(true);s.regionClears=4;s.championshipWins=1;
+ for(let i=0;i<4;i++)s.bossMedals.add(i);
+ for(let i=0;i<6;i++)s.claims.add('STORY-TRIAL-'+i);
+ assert.equal(s.storyProgress().current,3);assert.equal(s.storyProgress().done.length,3);
+ for(const i of [3,4,5])assert.equal(s.storyTrialUnlocked(i),false);
+ assert.equal(s.regionClears,4);assert.equal(s.championshipWins,1);assert.equal(s.bossMedals.size,4);assert.equal(s.claims.size,6);
 });
