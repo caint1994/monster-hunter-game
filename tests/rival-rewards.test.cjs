@@ -28,6 +28,7 @@ function rewardsHarness({cleared = 0, standard = 0, storage: existing} = {}) {
     setAttribute(key, value) {this[key] = String(value);}
     after() {}
     querySelector() {return null;}
+    querySelectorAll(selector) {return selector === "details" ? this.children.filter(child => child.tagName === "DETAILS") : [];}
   }
   const nodes = new Map();
   const node = key => {if (!nodes.has(key)) nodes.set(key, new Element()); return nodes.get(key);};
@@ -314,13 +315,14 @@ test("the result identity observes newly saved Rival title progress and duplicat
     let seekerXP=0;
     Object.assign(h.c, {
       window: {}, regions: [], battleFinished: false, pendingClubCode: null,
+      currentSection: "battleSection", reducedMotionRequested:()=>false,
       battleActionWait:()=>1800,setTimeout:(fn,delay)=>presentation.push({fn,delay}),
       currentBattle: {rivalNumber: n, rivalLadder: true, rivalSquad: [{}, {}, {}], regionIndex: null, player: {name: "Winner"}, enemy: {name: "Opponent"}},
       playCreatureState() {}, playGameSound() {}, gameVibrate() {}, hunterPoints:()=>seekerXP, missionEvent(key,award){seekerXP+=award;return true;}, awardMastery: () => "",
       createArtwork: () => h.node("art"), celebrationArt: () => h.node("celebration"),
       renderHunterIdentity: () => seen.push(h.c.rivalCleared())
     });
-    for (const key of ["playerBattleMonster", "enemyBattleMonster", "attackButton", "surgeButton", "defendButton", "elementalButton",
+    for (const key of ["battleArena", "playerBattleMonster", "enemyBattleMonster", "attackButton", "surgeButton", "defendButton", "elementalButton",
       "breakerButton", "specialButton", "battleItemsButton", "battleItemsPanel", "squadSwitchPanel", "squadSwitchButton",
       "battleControls", "battleResult", "battleResultTitle", "battleResultMessage", "battleResultArtwork"]) h.c[key] = h.node(key);
     vm.runInContext(section("const storyBattleGreetings =", "// Optional story trials") +
@@ -330,9 +332,15 @@ test("the result identity observes newly saved Rival title progress and duplicat
       section("function battleConditionDetail(", "function updateBattleHealth(") +
       section("function battleCoinReward(", "// Separate the two combat actions"), h.c);
     h.node("battleResult").style.display="none";
+    h.node("battleArena").style.display="block";
+    h.node("battleControls").style.display="grid";
+    const utility=h.node("battleUtility");
+    const details=h.node("openDetails"); details.tagName="DETAILS"; details.open=true; utility.append(details);
     h.c.finishBattle(true, "Won.");
     assert.deepEqual(seen, [n]);
-    assert.equal(h.node("battleConditionGuide").hidden, true,"Finished battles hide active conditions");
+    assert.equal(utility.inert,true,"Finished utility cannot receive combat input");
+    assert.equal(details.open,false,"The utility overlay closes while retaining the panel");
+    assert.equal(h.node("battleControls").style.display,"grid","Move grid retains its height during result motion");
     assert.equal(h.c.rivalCleared(), n); assert.equal(h.c.hunterCoins, 80);
     assert.match(h.c.battleResultMessage.textContent, /Milestone reward unlocked/);
     assert.equal(h.c.squadBattleShareRate(h.c.currentBattle), .5);
@@ -340,7 +348,13 @@ test("the result identity observes newly saved Rival title progress and duplicat
     assert.deepEqual(seen, [n]); assert.equal(h.c.hunterCoins, 80);
     assert.equal(h.node("battleResult").style.display,"none","rewards are saved before the visual result");
     assert.equal(presentation.length,1);assert.equal(presentation[0].delay,1800);
-    presentation[0].fn();assert.equal(h.node("battleResult").style.display,"block");
+    presentation[0].fn();
+    assert.equal(h.node("battleResult").style.display,"none","Final poses precede the reward panel");
+    assert.equal(presentation.length,2);assert.equal(presentation[1].delay,3600);
+    presentation[1].fn();assert.equal(h.node("battleResult").style.display,"block");
+    assert.equal(h.node("battleConditionGuide").hidden,true,"Completed results hide active conditions");
+    assert.equal(h.node("battleControls").style.display,"none");
+    assert.equal(h.c.hunterCoins,80,"Visual presentation cannot repay rewards");
     assert.equal(h.node("storyBattleVictory").hidden, true, "A Rival battle has no regional story portrait");
   }
 });

@@ -88,7 +88,8 @@ function paint(pose){
  layer.putImageData(output,0,0)
 }
 function draw(p,now){
- const g=p.ctx,t=(now-p.start)/1000,a=PI*t/4,n=p.move
+ // requestAnimationFrame timestamps can precede performance.now() at rig mount.
+ const g=p.ctx,t=Math.max(0,now-p.start)/1000,a=PI*t/4,n=p.move
  const result=now>=p.result,won=result&&p.win,lost=result&&!p.win
  const u=(now-p.result)*.00165,q=(l,r)=>wave(u,l,r)
  const at=(now-p.attack)/1000,hurt=(now-p.hit)/1000
@@ -143,7 +144,7 @@ function draw(p,now){
  const angle=(12*rear-[4,3,0,4,2,0][n]*charge+12*lift)*PI/180
  g.resetTransform();g.clearRect(0,0,720,512)
  g.setTransform(.57,0,0,.57,360+.57*(shift-300),409+.57*(floor-549))
- function ellipse(x,y,w,b,col){g.fillStyle=col;g.beginPath();g.ellipse(x,y,w,b,0,0,2*PI);g.fill()}
+ function ellipse(x,y,w,b,col){if(!(w>0&&b>0))return;g.fillStyle=col;g.beginPath();g.ellipse(x,y,w,b,0,0,2*PI);g.fill()}
  function glow(x,y,r,col){
   if(r<1)return
   const grad=g.createRadialGradient(x,y,0,x,y,r)

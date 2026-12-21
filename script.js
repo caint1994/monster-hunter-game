@@ -202,9 +202,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       rememberAccount(localStorage, userId);
       if (!testMode) {
         const [{createWildBattleClient}, {renderWildBattlePanel}, {createWildBattleVisuals}] = await Promise.all([
-          import("./wild-battle-client.mjs?v=20261220-finalmotion1"),
-          import("./wild-battle-panel.mjs?v=20261220-finalmotion1"),
-          import("./wild-battle-visuals.mjs?v=20261220-finalmotion1")
+          import("./wild-battle-client.mjs?v=20261221-finalmotion2"),
+          import("./wild-battle-panel.mjs?v=20261221-finalmotion2"),
+          import("./wild-battle-visuals.mjs?v=20261221-finalmotion2")
         ]);
         if (accountEnded) return;
         secureWildPanelRenderer = renderWildBattlePanel;
@@ -10797,7 +10797,8 @@ function updateBattleSignals() {
   enemySignalBar.style.width = currentBattle.enemySignal + "%";
   battleTurnText.textContent = "TURN " + currentBattle.turn;
   if(battleFinished){
-    updateBattleHealth();storeActiveSquadState();saveActiveRivalState();return;
+    updateBattleHealth();storeActiveSquadState();saveActiveRivalState();
+    renderSquadRoster();renderRivalRoster();return;
   }
   const turnStatus=document.getElementById("battleTurnStatus");
   if(turnStatus){
@@ -11504,6 +11505,7 @@ function finishBattle(won, message) {
     delete battleArena.dataset.finalPresentation;
     battleControls.style.display="none";
     document.getElementById("easyBattleControls").hidden=true;
+    renderBattleConditionGuide(completedBattle);
     if(finalTurnStatus)finalTurnStatus.textContent=completedBattle.developerPractice?"Test battle complete":won?"Victory — view your rewards below":"Defeat — view the battle result below";
     battleResult.style.display = "block";
     globalThis.window?.ScanbornTransitions?.result(completedBattle,won,chainSpeed);
@@ -11513,7 +11515,7 @@ function finishBattle(won, message) {
   };
   // Progress is already saved; the final hit gets its own presentation window.
   const visible=()=>currentBattle===completedBattle&&battleFinished&&currentSection==="battleSection"&&battleArena.style.display!=="none";
-  if(completedSpeed>1||reducedMotionRequested()||document.hidden){
+  if(completedSpeed>1||document.hidden){
     if(visible())presentMotion();
     presentResult();
   }else{
@@ -11521,6 +11523,8 @@ function finishBattle(won, message) {
     setTimeout(()=>{
       if(!visible()){presentResult();return;}
       presentMotion();
+      // Reduced motion retains the final-action message pacing, not the long pose wait.
+      if(reducedMotionRequested()){presentResult();return;}
       // The longest creature-specific result animations take about 2.7 s.
       // Keep the original battlefield mounted until they have settled.
       setTimeout(presentResult,3600);
@@ -11690,7 +11694,13 @@ battleArena.addEventListener("click", event => {
   if (pacedBattle && pacedBattle === currentBattle && !battleFinished) {
     event.preventDefault();
     event.stopImmediatePropagation();
+    return;
   }
+  // An intentional move tap restores the compact mobile battle view BEFORE
+  // the action begins, never during impact, forced switching or result motion.
+  if(currentBattle&&!battleFinished&&globalThis.window?.scrollY>1&&
+    event.target.closest?.("#battleControls button,#battleItemsPanel button,#squadSwitchPanel button,[data-overload],[data-field],[data-plan]"))
+    globalThis.window?.scrollTo?.(0,0);
 }, true);
  document.getElementById("autoBattleToggle")?.addEventListener("click",()=>{
    const b=currentBattle;

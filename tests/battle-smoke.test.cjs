@@ -3617,3 +3617,43 @@ test("beta scope: veteran progress, title eligibility and earned claims survive 
   restored.selectRegion(3);
   assert.equal(restored.state().selectedRegion,3);
 });
+
+test("Volcanox first frame can precede the rig mount without a negative canvas ellipse",()=>{
+  // Execute the actual animation renderer with a strict Canvas-like context.
+  // The compositor's first RAF timestamp may precede performance.now() at mount.
+  const source=fs.readFileSync(path.join(__dirname,"..","volcanox.js"),"utf8");
+  const math=source.slice(source.indexOf("const {sin,cos,PI,exp}=Math"),source.indexOf("let source,layer,output"));
+  const draw=source.slice(source.indexOf("function draw(p,now){"),source.indexOf("const style=document.createElement('style')"));
+  let particles=0;
+  const canvas=new Proxy({
+    ellipse(_x,_y,rx,ry){assert.ok(Number.isFinite(rx)&&Number.isFinite(ry)&&rx>=0&&ry>=0,"Canvas radii must be finite and nonnegative");particles++;},
+    createRadialGradient(){return {addColorStop(){}};}
+  },{get(target,key){return key in target?target[key]:()=>{};}});
+  const c=vm.createContext({paint(){},layer:{canvas:{}},p:{ctx:canvas,canvas:{style:{setProperty(){}}},side:{closest(){return null;}},
+    start:1000,last:-Infinity,attack:-Infinity,guard:-Infinity,hit:-Infinity,result:Infinity,move:0,force:1,fire:0}});
+  vm.runInContext(math+"\n"+draw,c);
+  for(const now of [999.2,1000,1000.1,1017,1049,1100,9000])vm.runInContext("draw(p,"+now+")",c);
+  assert.ok(particles>100,"Real particle drawing must continue, not fall back to static artwork");
+});
+
+test("intentional mobile action tap returns to battle view only before the action",async()=>{
+  const app=createGame(undefined,"",null,null,null,null,null,null,null,{manualBattleClock:true});
+  await startGame(app);
+  const arena=app.el("battleArena"),win=app.browserWindow;
+  let scrolls=0,blocked=0;
+  win.scrollY=124;win.scrollTo=(x,y)=>{assert.equal(x,0);assert.equal(y,0);win.scrollY=0;scrolls++;};
+  const event={target:{closest(selector){return selector.includes("#battleControls button")?this:null;}},preventDefault(){blocked++;},stopImmediatePropagation(){}};
+  for(const handler of arena.listeners.click||[])handler(event);
+  assert.equal(scrolls,1);
+  assert.equal(win.scrollY,0);
+  // No unnecessary re-alignment if the battlefield is already visible.
+  for(const handler of arena.listeners.click||[])handler(event);
+  assert.equal(scrolls,1);
+  await app.el("attackButton").click();
+  assert.equal(arena["aria-busy"],"true");
+  win.scrollY=80;
+  for(const handler of arena.listeners.click||[])handler(event);
+  assert.equal(blocked,1,"In-flight taps cannot bypass the action lock");
+  assert.equal(scrolls,1,"In-flight animation must not move the viewport");
+  assert.equal(win.scrollY,80);
+});
