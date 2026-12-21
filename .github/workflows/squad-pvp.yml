@@ -25,6 +25,7 @@ jobs:
           cache: npm
           cache-dependency-path: tests/gifting/package-lock.json
       - run: npm ci --prefix tests/gifting
+      - run: node --test tests/arena-sync.test.mjs
       - run: node tests/pvp/squad-pvp-db.mjs
         env:
           SCANBORN_DISPOSABLE_PG_URL: postgresql://postgres:local-test-only@127.0.0.1:55439/postgres
