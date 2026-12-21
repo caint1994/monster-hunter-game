@@ -62,7 +62,7 @@ test("motion loader deduplicates per species, rejects unsafe requests, and retri
   const api=sb.window.ScanbornArtwork;
   const a=api.loadMotion("Emberfang"),b=api.loadMotion("Emberfang");
   assert.equal(a,b);assert.equal(appended.length,1);
-  assert.equal(appended[0].src,"emberfang.js?v=1");
+  assert.equal(appended[0].src,"emberfang.js?v=20261221-stills1");
   assert.equal(await api.loadMotion("../script"),false);
   appended[0].onload();assert.equal(await a,true);
   assert.equal(await api.loadMotion("Emberfang"),true);
