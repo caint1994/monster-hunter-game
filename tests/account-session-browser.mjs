@@ -1719,3 +1719,48 @@ test('secure random encounter settles once and automatically restores progress a
  }finally{await context.close();}
 });
 
+
+test('native final action keeps battlefield position and rigs until result motion finishes', async () => {
+  // Inject a test-only knockout trigger into the real app's existing closure.
+  // No production debug API or live-account actions are introduced.
+  const {context,newPage}=await fixtureContext({seekerProfile:{name:'Final motion fixture',favourite:''}});
+  try {
+    const page=await newPage();
+    page.setDefaultTimeout(15000);
+    await page.route(/\/script\.js(?:\?|$)/,async route=>{
+      const code=await readFile(new URL('../script.js',import.meta.url),'utf8');
+      const marker='function openGameStart() {';
+      assert.ok(code.includes(marker));
+      await route.fulfill({contentType:'text/javascript',body:code.replace(marker,
+        'window.__fixtureFinalKO=()=>{currentBattle.enemyHP=0;updateBattleHealth();finishBattle(true,"Fixture victory");};\n'+marker)});
+    });
+    await page.goto(origin+'/',{waitUntil:'domcontentloaded'});
+    await waitForAccountGame(page);
+    await page.evaluate(()=>window.showSection('battleSection'));
+    await page.locator('#arenaModeButton').click();
+    await page.locator('#battleMonsterSelect').getByRole('button',{name:'SELECT SCANBORN',exact:true}).click();
+    await page.getByRole('button',{name:/^START BATTLE WITH /}).click();
+    await page.locator('#battleArena .battle-stage-3d').waitFor();
+    await page.evaluate(()=>{
+      const stage=document.querySelector('#battleArena .battle-stage-3d');
+      window.__finalStageTop=stage.getBoundingClientRect().top;
+      window.__finalEnemyRig=document.querySelector('#enemyBattleMonster .battle-artwork');
+      window.__fixtureFinalKO();
+    });
+    const check=()=>page.evaluate(()=>{
+      const stage=document.querySelector('#battleArena .battle-stage-3d');
+      return Math.abs(stage.getBoundingClientRect().top-window.__finalStageTop)<1&&
+        window.__finalEnemyRig===document.querySelector('#enemyBattleMonster .battle-artwork')&&
+        !document.getElementById('overloadPanel').hidden&&!document.getElementById('fieldMenu').hidden&&
+        !document.getElementById('turnTactics').hidden&&document.getElementById('battleUtility').inert;
+    });
+    assert.ok(await check(),'Final hit must not collapse the upper controls');
+    assert.equal(await page.locator('#battleResult').isVisible(),false);
+    await page.waitForTimeout(2300);
+    assert.ok(await check(),'Defeat motion must keep its original stage and enemy artwork');
+    assert.equal(await page.locator('#battleResult').isVisible(),false);
+    await page.locator('#battleResult').waitFor({state:'visible'});
+    assert.ok(await check(),'Completed result must retain the upper battlefield position');
+    await assertNoGuestWrites(page);
+  }finally{await context.close();}
+});

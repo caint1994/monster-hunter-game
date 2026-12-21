@@ -7,7 +7,7 @@
   const rigs = Object.freeze({
     Emberfang:"emberfang.js?v=1", Blazetail:"blazetail.js?v=1",
     Infernodrake:"infernodrake.js?v=2", Cindercub:"cindercub.js?v=1",
-    Lavabastion:"lavabastion.js?v=1", Volcanox:"volcanox.js?v=1",
+    Lavabastion:"lavabastion.js?v=1", Volcanox:"volcanox.js?v=2",
     Tideclaw:"tideclaw.js?v=20261218-audio-mixer1", Riptalon:"riptalon.js?v=1", Abyssalord:"abyssalord.js?v=1",
     Voltrix:"voltrix.js?v=2", Stormvex:"stormvex.js?v=2", Thundermaw:"thundermaw.js?v=2",
     Mossback:"mossback.js?v=2", Briarhorn:"briarhorn.js?v=1", Elderbloom:"elderbloom.js?v=1",
