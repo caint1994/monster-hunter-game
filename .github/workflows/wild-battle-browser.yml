@@ -4,6 +4,9 @@ on:
     paths:
       - 'wild-battle-*.mjs'
       - 'tests/wild-battle-*.mjs'
+      - 'tests/approved-stills-browser.cjs'
+      - 'assets/stills/**'
+      - 'battle-stills.js'
       - 'tests/emberfang-stills*'
       - 'emberfang.js'
       - 'battle-moves.js'
@@ -33,3 +36,4 @@ jobs:
       - run: node tests/wild-battle-layout-browser.mjs
       - run: node --test tests/emberfang-stills.test.cjs
       - run: node tests/emberfang-stills-browser.cjs
+      - run: node tests/approved-stills-browser.cjs

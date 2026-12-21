@@ -204,7 +204,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const [{createWildBattleClient}, {renderWildBattlePanel}, {createWildBattleVisuals}] = await Promise.all([
           import("./wild-battle-client.mjs?v=20261221-finalmotion2"),
           import("./wild-battle-panel.mjs?v=20261221-finalmotion2"),
-          import("./wild-battle-visuals.mjs?v=20261221-finalmotion2")
+          import("./wild-battle-visuals.mjs?v=20261221-poses2")
         ]);
         if (accountEnded) return;
         secureWildPanelRenderer = renderWildBattlePanel;

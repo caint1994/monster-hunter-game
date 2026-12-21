@@ -5,13 +5,13 @@
   // These are exactly the individual renderers previously loaded by index.html.
   // Use a fixed allowlist, not a player-supplied filename.
   const rigs = Object.freeze({
-    Emberfang:"emberfang.js?v=20261221-stills1", Blazetail:"blazetail.js?v=1",
-    Infernodrake:"infernodrake.js?v=2", Cindercub:"cindercub.js?v=1",
+    Emberfang:"emberfang.js?v=20261221-stills1", Blazetail:"blazetail.js?v=20261221-poses2",
+    Infernodrake:"infernodrake.js?v=20261221-poses2", Cindercub:"cindercub.js?v=1",
     Lavabastion:"lavabastion.js?v=1", Volcanox:"volcanox.js?v=2",
-    Tideclaw:"tideclaw.js?v=20261218-audio-mixer1", Riptalon:"riptalon.js?v=1", Abyssalord:"abyssalord.js?v=1",
-    Voltrix:"voltrix.js?v=2", Stormvex:"stormvex.js?v=2", Thundermaw:"thundermaw.js?v=2",
-    Mossback:"mossback.js?v=2", Briarhorn:"briarhorn.js?v=1", Elderbloom:"elderbloom.js?v=1",
-    Terravex:"terravex.js?v=1", Cragclaw:"cragclaw.js?v=1", Tremormaw:"tremormaw.js?v=1",
+    Tideclaw:"tideclaw.js?v=20261221-poses2", Riptalon:"riptalon.js?v=20261221-poses2", Abyssalord:"abyssalord.js?v=20261221-poses2",
+    Voltrix:"voltrix.js?v=20261221-poses2", Stormvex:"stormvex.js?v=20261221-poses2", Thundermaw:"thundermaw.js?v=20261221-poses2",
+    Mossback:"mossback.js?v=20261221-poses2", Briarhorn:"briarhorn.js?v=20261221-poses2", Elderbloom:"elderbloom.js?v=20261221-poses2",
+    Terravex:"terravex.js?v=20261221-poses2", Cragclaw:"cragclaw.js?v=20261221-poses2", Tremormaw:"tremormaw.js?v=1",
     Frosthorn:"frosthorn.js?v=1", Glacierfang:"glacierfang.js?v=1", Frosttitan:"frosttitan.js?v=1",
     Gravolith:"gravolith.js?v=1", Bouldrake:"bouldrake.js?v=1", Monolithorn:"monolithorn.js?v=1",
     Zephyris:"zephyris.js?v=1", Gustrel:"gustrel.js?v=1", Tempestalon:"tempestalon.js?v=4",

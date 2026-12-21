@@ -426,6 +426,7 @@ function thunderChannel(g,x,y,X,Y,seed,w,color='#ffdc45',alpha=1){
   function play(target,source,title,element){
     if(!target||!title||document.hidden||(document.documentElement?.classList?.contains?.('scanborn-reduced-motion')||window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches))return;
     try{
+      if(window.ScanbornStills?.move(target,source,title))return true;
       const anchor=target.querySelector?.('.creature-artwork')||target;
       const box=anchor.getBoundingClientRect();
       if(!box.width||!box.height)return;
