@@ -164,7 +164,7 @@ test('real native game and combat screen route every online control, replay atta
 // small independent batches to avoid accumulating canvas textures in one page.
 // This is an integration smoke test; it does not judge the visual aesthetics
 // of each bespoke rig or substitute for a physical iPhone animation review.
-test('all 52 original creature artworks and rig scripts load on both sides of native PvP', {timeout:360000}, async()=>{
+test('all 52 original creature artworks and motion renderers load on both sides of native PvP', {timeout:360000}, async()=>{
  const catalog=await readFile(new URL('tests/pvp/combat-rules-fixture.sql',root),'utf8');
  const roster=[...catalog.matchAll(/insert into private\.wild_species_identity values\('138\.10\.1','([^']+)','([^']+)',\d+,\d+,array\[([^\]]+)\],'([^']+)',array\[([^\]]+)\]/g)].map((m,i)=>({name:m[1]==='Luminox'?'Luminala':m[1],familyId:m[2],elements:m[3].match(/'([^']+)'/g).map(x=>x.slice(1,-1)),role:m[4],passive:m[5].match(/'([^']+)'/)[1],level:50,rarity:'Rare',hp:180,maxHp:180,signal:100,stages:{},personalityIndex:0,guard:false,shield:false,ix:i}));
  assert.equal(roster.length,52);
@@ -199,8 +199,8 @@ test('all 52 original creature artworks and rig scripts load on both sides of na
      },{a,b});
      assert.deepEqual(loaded,[true,true],a.name+' vs '+b.name+' lazy renderer');
      try{
-      await page.waitForFunction(({a,b})=>[['player',a],['enemy',b]].every(([side,m])=>{const host=document.getElementById(side+'BattleMonster'),art=host.querySelector('.battle-artwork'),img=art?.querySelector('img');return img?.alt===m.name&&img.naturalWidth>0&&art.querySelector('canvas');}),{a,b},{timeout:30000,polling:100});
-     }catch(e){const details=await page.evaluate(()=>['player','enemy'].map(side=>{const h=document.getElementById(side+'BattleMonster');return {side,text:h.innerText,visible:!document.hidden,art:h.querySelector('.battle-artwork')?.outerHTML.slice(0,1800),images:[...h.querySelectorAll('img')].map(i=>({alt:i.alt,src:i.getAttribute('src'),loaded:i.naturalWidth})),canvas:h.querySelectorAll('canvas').length};}));throw Error('Original artwork or rig canvas did not mount: '+a.name+' vs '+b.name+' '+JSON.stringify(details)+' ('+e.message+')');}
+      await page.waitForFunction(({a,b})=>[['player',a],['enemy',b]].every(([side,m])=>{const host=document.getElementById(side+'BattleMonster'),art=host.querySelector('.battle-artwork'),img=art?.querySelector('img');return img?.alt===m.name&&img.naturalWidth>0&&(m.name==='Emberfang'?(()=>{const pose=art.querySelector('.emberfang-still-layer[data-pose]');return !!pose&&getComputedStyle(pose).visibility==='visible'&&getComputedStyle(pose).backgroundImage!=='none';})():!!art.querySelector('canvas'));}),{a,b},{timeout:30000,polling:100});
+     }catch(e){const details=await page.evaluate(()=>['player','enemy'].map(side=>{const h=document.getElementById(side+'BattleMonster');return {side,text:h.innerText,visible:!document.hidden,art:h.querySelector('.battle-artwork')?.outerHTML.slice(0,1800),images:[...h.querySelectorAll('img')].map(i=>({alt:i.alt,src:i.getAttribute('src'),loaded:i.naturalWidth})),canvas:h.querySelectorAll('canvas').length};}));throw Error('Original artwork or motion renderer did not mount: '+a.name+' vs '+b.name+' '+JSON.stringify(details)+' ('+e.message+')');}
      // Existing renderer hooks perform the same transitions as an online move,
      // and remain cosmetic: the visual snapshot is never a player save.
      await page.evaluate(async({a,b})=>{
