@@ -4,6 +4,12 @@ on:
     paths:
       - 'wild-battle-*.mjs'
       - 'tests/wild-battle-*.mjs'
+      - 'tests/emberfang-stills*'
+      - 'emberfang.js'
+      - 'battle-moves.js'
+      - 'reactions.js'
+      - 'artwork-loading.js'
+      - 'assets/emberfang/**'
       - 'cloud-save.mjs'
       - 'script.js'
       - 'index.html'
@@ -25,3 +31,5 @@ jobs:
       - run: node --test tests/wild-battle-client.test.mjs
       - run: npm ci --prefix tests/gifting
       - run: node tests/wild-battle-layout-browser.mjs
+      - run: node --test tests/emberfang-stills.test.cjs
+      - run: node tests/emberfang-stills-browser.cjs

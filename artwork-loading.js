@@ -5,7 +5,7 @@
   // These are exactly the individual renderers previously loaded by index.html.
   // Use a fixed allowlist, not a player-supplied filename.
   const rigs = Object.freeze({
-    Emberfang:"emberfang.js?v=1", Blazetail:"blazetail.js?v=1",
+    Emberfang:"emberfang.js?v=20261221-stills1", Blazetail:"blazetail.js?v=1",
     Infernodrake:"infernodrake.js?v=2", Cindercub:"cindercub.js?v=1",
     Lavabastion:"lavabastion.js?v=1", Volcanox:"volcanox.js?v=2",
     Tideclaw:"tideclaw.js?v=20261218-audio-mixer1", Riptalon:"riptalon.js?v=1", Abyssalord:"abyssalord.js?v=1",
