@@ -72,9 +72,9 @@ const server=http.createServer((req,res)=>{
  await page.waitForFunction(()=>playerBattleMonster.querySelector('canvas').dataset.pose==='proud'&&enemyBattleMonster.querySelector('canvas').dataset.pose==='rest');
  assert.equal(await page.evaluate(()=>window.calls),1);
  await page.emulateMedia({reducedMotion:'reduce'});
- await page.waitForFunction(()=>[...document.querySelectorAll('.battle-artwork img')].every(img=>img.style.visibility!=='hidden'));
+ await page.waitForFunction(()=>[...document.querySelectorAll('.battle-artwork img')].every(img=>getComputedStyle(img).visibility==='visible'&&getComputedStyle(img.parentElement.querySelector('canvas')).display==='none'));
  await page.emulateMedia({reducedMotion:'no-preference'});
- await page.waitForFunction(()=>[...document.querySelectorAll('.battle-artwork img')].every(img=>img.style.visibility==='hidden'));
+ await page.waitForFunction(()=>[...document.querySelectorAll('.battle-artwork img')].every(img=>getComputedStyle(img).visibility==='hidden'&&getComputedStyle(img.parentElement.querySelector('canvas')).visibility==='visible'));
  assert.deepEqual(errors,[]);
  console.log('PASS mirrored slots, switching, surge completion, persistent results and reduced motion');
  }finally{await browser?.close();server.close()}

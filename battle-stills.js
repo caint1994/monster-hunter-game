@@ -8,6 +8,16 @@ const hosts=['player','enemy'].map(side=>d.getElementById(side+'BattleMonster'))
 if(!hosts.every(Boolean))return;
 const media=w.matchMedia('(prefers-reduced-motion: reduce)');
 const reduced=()=>media.matches||d.documentElement.classList.contains('scanborn-reduced-motion');
+// Let CSS reveal the portrait immediately, even between frames or on a settled result.
+const style=d.createElement('style');
+style.textContent=`
+@media (prefers-reduced-motion: reduce){
+ [data-battle-stills] > .battle-still-layer{display:none!important}
+ [data-battle-stills] > img{visibility:visible!important}
+}
+.scanborn-reduced-motion [data-battle-stills] > .battle-still-layer{display:none!important}
+.scanborn-reduced-motion [data-battle-stills] > img{visibility:visible!important}`;
+d.head.append(style);
 const registry=new Map(), slots=new Map(), sheets=new Map();
 const norm=s=>String(s||'').trim().toLowerCase().replaceAll('’',"'");
 const now=()=>performance.now();

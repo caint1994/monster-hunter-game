@@ -90,7 +90,6 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,artw
   let timers=[],completeSequence=null;
   const cosmetic=(fn)=>{try{return fn();}catch{return undefined;}};
   const clear=()=>{for(const timer of timers)win.clearTimeout(timer);timers=[];const done=completeSequence;completeSequence=null;done?.();};
-  const later=(fn,ms)=>{if(!ms){cosmetic(fn);return;}timers.push(win.setTimeout(()=>{if(attached&&stage.isConnected&&!doc.hidden)cosmetic(fn);},ms));};
   const reduced=()=>doc.hidden||doc.documentElement?.classList?.contains("scanborn-reduced-motion")||win.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
   function restore(){
     clear();
@@ -227,22 +226,28 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,artw
     // is on screen. A forced replacement preserves the original defeated rig.
     return new Promise(resolve=>{
       completeSequence=()=>resolve(forced);
-      let elapsed=0;
-      for(const event of events){
-        later(()=>draw(event),elapsed);
-        elapsed+=event.signature&&!reduced()?3800:actionWindow;
+      // Give each action its full window even when a busy frame delays a timer.
+      let index=0;
+      function advance(){
+        if(index<events.length){
+          const event=events[index++];
+          if(attached&&stage.isConnected&&!doc.hidden)cosmetic(()=>draw(event));
+          timers.push(win.setTimeout(advance,event.signature&&!reduced()?3800:actionWindow));
+          return;
+        }
+        if(!forced){clear();return;}
+        if(attached&&stage.isConnected&&!doc.hidden)cosmetic(()=>{
+          const art=current.player?.art, name=current.player?.monster?.name;
+          cosmetic(()=>win.ScanbornTransitions?.message(name+" was defeated!"));
+          const bar=health.player,pct=0;
+          cosmetic(()=>win.scanbornReactions?.health(bar,current.player?.key,pct));
+          bar.style.width="0%";bar.style.background="#ef4444";
+          doc.getElementById("playerHealthText").textContent="0 / "+before.playerMaxHP+" HP";
+          if(!reduced())cosmetic(()=>win.scanbornReactions?.finish(null,art));
+        });
+        timers.push(win.setTimeout(clear,3600));
       }
-      const lastAt=elapsed;
-      if(forced)later(()=>{
-        const art=current.player?.art, name=current.player?.monster?.name;
-        cosmetic(()=>win.ScanbornTransitions?.message(name+" was defeated!"));
-        const bar=health.player,pct=0;
-        cosmetic(()=>win.scanbornReactions?.health(bar,current.player?.key,pct));
-        bar.style.width="0%";bar.style.background="#ef4444";
-        doc.getElementById("playerHealthText").textContent="0 / "+before.playerMaxHP+" HP";
-        if(!reduced())cosmetic(()=>win.scanbornReactions?.finish(null,art));
-      },lastAt);
-      timers.push(win.setTimeout(clear,forced?lastAt+3600:lastAt));
+      advance();
     });
   }
   function enter(side){
