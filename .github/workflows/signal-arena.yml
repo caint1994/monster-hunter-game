@@ -43,3 +43,5 @@ jobs:
         run: node --test tests/rival-rewards.test.cjs
       - name: Run combat and save regression suite
         run: node --test tests/battle-smoke.test.cjs
+      - name: Verify core moves, Overload effects, animation fallback and equipment accuracy
+        run: node --test tests/core-moves.test.cjs tests/move-loadouts.test.cjs
