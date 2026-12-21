@@ -68,6 +68,7 @@
   function hit(container, bar, side, delay, critical, strong, number, resisted=false) {
     const art = container.querySelector('.creature-artwork');
     if (!art) return;
+    window.ScanbornStills?.hit(container,Number(delay)||0);
     impacts.set(bar,performance.now()+delay);
     const lane=document.getElementById(side+'BattleFeedback');if(lane&&number)lane.append(number);
     if(critical) {
@@ -77,7 +78,7 @@
     if(strong) badge(container,'SUPER EFFECTIVE','#6df8ff',delay);
     else if(resisted) badge(container,'RESISTED','#f9cd83',delay);
     if(reduced()) return;
-    const still=art.dataset?.emberfangStills==='true';
+    const still=art.dataset?.emberfangStills==='true'||art.dataset?.battleStills==='true';
     const dir = side==='player'?-1:1;
     const kick = dir*(critical?14:strong?10:6);
     if(!still)animate(art,[
@@ -100,11 +101,12 @@
   function finish(winner,loser){
     if((!winner&&!loser) || reduced())return;
     // The winner can be re-rendered to show its new level after a knockout.
+    window.ScanbornStills?.finish(winner,loser);
     const delay=650;
-    if(winner?.dataset?.emberfangStills!=='true')animate(winner,[{translate:'0 0'},{translate:'0 -12px',offset:.34},{translate:'0 1px',offset:.68},{translate:'0 0'}],680,delay);
-    if(winner?.dataset?.emberfangStills!=='true')animate(winner,[{filter:'brightness(1)'},{filter:'brightness(1.25) drop-shadow(0 0 4px #ffd45e)'},{filter:'brightness(1)'}],950,delay);
+    if(winner?.dataset?.emberfangStills!=='true'&&!winner?.dataset?.battleStills)animate(winner,[{translate:'0 0'},{translate:'0 -12px',offset:.34},{translate:'0 1px',offset:.68},{translate:'0 0'}],680,delay);
+    if(winner?.dataset?.emberfangStills!=='true'&&!winner?.dataset?.battleStills)animate(winner,[{filter:'brightness(1)'},{filter:'brightness(1.25) drop-shadow(0 0 4px #ffd45e)'},{filter:'brightness(1)'}],950,delay);
     if(winner&&winner.dataset?.emberfangStills!=='true')rays(winner,'#ffd43b',delay,true);
-    if(loser?.dataset?.emberfangStills!=='true')animate(loser,[
+    if(loser?.dataset?.emberfangStills!=='true'&&!loser?.dataset?.battleStills)animate(loser,[
       {translate:'0 0',filter:'saturate(1)'},
       {translate:'0 4px',filter:'grayscale(.89) brightness(.63)'}
     ],530,delay,'forwards');

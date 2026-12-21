@@ -1,0 +1,81 @@
+// Run from the repository root after installing the pinned gifting test dependencies.
+const {createRequire}=require('node:module'),fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
+const pinned=createRequire(path.join(__dirname,'gifting/package.json'));
+const local=process.env.LOCAL_CHROMIUM;
+const {chromium}=local?require('playwright'):pinned('playwright');
+const root=path.join(__dirname,'..');
+const roster='Blazetail Infernodrake Tideclaw Riptalon Abyssalord Voltrix Stormvex Thundermaw Mossback Briarhorn Elderbloom Terravex Cragclaw'.split(' ');
+const fighter=side=>'<div class="arena-'+side+' battle-monster" id="'+side+'BattleMonster"></div>';
+const files=['battle-moves','signatures','reactions','battle-stills','artwork-portraits','artwork-loading'];
+const html='<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="battle-focus.css">'+
+ fs.readFileSync(path.join(root,'index.html'),'utf8').match(/<style>\s*\/\* Neutral, nonanimated[\s\S]*?<\/style>/)[0]+
+ '<body><div id="battleArena" style="display:block"><div class="battle-stage-3d">'+fighter('player')+fighter('enemy')+'</div></div>'+
+ '<div id="playerBattleFeedback"></div><div id="enemyBattleFeedback"></div><div id="enemyHealthBar"></div>'+files.map(s=>'<script src="'+s+'.js"></script>').join('');
+const server=http.createServer((req,res)=>{
+ const file=req.url.split('?')[0];
+ if(file==='/'){res.setHeader('Content-Type','text/html');return res.end(html)}
+ if(!/^\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*\.(?:css|js|webp)$/.test(file)){res.statusCode=404;return res.end()}
+ try{res.setHeader('Content-Type',({'.css':'text/css','.js':'text/javascript','.webp':'image/webp'})[path.extname(file)]);res.end(fs.readFileSync(path.join(root,file)))}catch{res.statusCode=404;res.end()}
+});
+(async()=>{
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;
+ try{
+ const chrome=local?null:pinned('@sparticuz/chromium').default;
+ browser=await chromium.launch({headless:true,executablePath:local||await chrome.executablePath(),args:local?['--no-sandbox']:chrome.args});
+ const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.text().includes('Battle pose fallback'))errors.push(m.text())});
+ await page.goto('http://127.0.0.1:'+server.address().port+'/');
+ await page.evaluate(()=>{
+  window.pair=async(a,b)=>{
+   for(const [host,name] of [[playerBattleMonster,a],[enemyBattleMonster,b]]){
+    const art=document.createElement('div'),img=new Image();
+    art.className='battle-artwork creature-artwork scanborn-art-placeholder';
+    art.dataset.battleSide=host===playerBattleMonster?'player':'enemy';art.dataset.pose='left';
+    img.alt=name;img.src='artwork/roster-v2/'+name+'.webp';img.style.cssText='width:100%;height:auto;max-width:260px;object-fit:contain';
+    art.append(img);const label=document.createElement('p');label.textContent=name;
+    host.replaceChildren(art,label);
+   }
+   await Promise.all([a,b].map(n=>ScanbornArtwork.loadMotion(n)));
+  }
+ });
+ for(let i=0;i<roster.length;i++){
+  const name=roster[i],second=roster[(i+1)%roster.length];
+  const moves=JSON.parse(fs.readFileSync(path.join(root,name.toLowerCase()+'.js'),'utf8').split("register('"+name+"',")[1].split('],[')[0]+']');
+  assert.equal(moves.length,21);
+  await page.evaluate(([a,b])=>pair(a,b),[name,second]);
+  await page.waitForFunction(()=>document.querySelectorAll('canvas[data-pose]').length===2,null,{timeout:6000});
+  const report=await page.evaluate(moves=>{
+   const a=playerBattleMonster,b=enemyBattleMonster,layer=host=>host.querySelector('canvas');
+   const check=host=>{const c=layer(host);return [getComputedStyle(c).visibility,new DOMMatrix(getComputedStyle(c).transform).a,host.querySelector('img').style.visibility]};
+   const results=[check(a),check(b)];
+   for(const m of moves.slice(1,15)){
+    const self=/Healing Wave|Nature's Guard/.test(m.name);
+    if(!scanbornMoves.play(self?a:b,a,m.name,'earth'))throw Error(m.name);
+   }
+   scanbornMoves.play(b,a,moves[1].name,'earth');
+   scanbornMoves.play(b,b,'Guard','earth');
+   return results;
+  },moves);
+  assert.deepEqual(report,[['visible',-1,'hidden'],['visible',1,'hidden']]);
+  await page.waitForFunction(move=>playerBattleMonster.querySelector('canvas').dataset.move===move&&enemyBattleMonster.querySelector('canvas').dataset.pose.match(/shield|landing/),moves[1].name,{timeout:3500});
+  if(local&&[0,4,8,12].includes(i))await page.locator('.battle-stage-3d').screenshot({path:'/tmp/stills-'+i+'.png'});
+  console.log('PASS',name,second);
+ }
+ await page.evaluate(()=>pair('Cragclaw','Cragclaw'));
+ await page.waitForFunction(()=>document.querySelectorAll('canvas[data-pose]').length===2);
+ await page.evaluate(()=>{
+  window.calls=0;
+  if(!scanbornSurges.play('Cragclaw','Ravine Rend',playerBattleMonster,enemyBattleMonster,null,()=>window.calls++))throw Error('missing signature');
+ });
+ await page.waitForFunction(()=>window.calls===1);
+ await page.evaluate(()=>scanbornReactions.finish(playerBattleMonster.firstChild,enemyBattleMonster.firstChild));
+ await page.waitForFunction(()=>playerBattleMonster.querySelector('canvas').dataset.pose==='proud'&&enemyBattleMonster.querySelector('canvas').dataset.pose==='rest');
+ assert.equal(await page.evaluate(()=>window.calls),1);
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.waitForFunction(()=>[...document.querySelectorAll('.battle-artwork img')].every(img=>img.style.visibility!=='hidden'));
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ await page.waitForFunction(()=>[...document.querySelectorAll('.battle-artwork img')].every(img=>img.style.visibility==='hidden'));
+ assert.deepEqual(errors,[]);
+ console.log('PASS mirrored slots, switching, surge completion, persistent results and reduced motion');
+ }finally{await browser?.close();server.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

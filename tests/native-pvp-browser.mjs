@@ -31,7 +31,7 @@ fakePvP.connection={client:{auth:{getUser:async()=>({data:{user:{id:'test-user',
  return {data:{mode:'competitive',rankingEnabled:false,match:structuredClone(fakePvP.m),rating:1000,leaders:[]}};
 }},transport:{read:async()=>({payload:{data:{monsterCollection:JSON.stringify([{barcode:'fixture1',familyId:'smoke',name:'Cindergeist',level:100,rarity:'Epic'}])}}})}};
 `;
-const scripts=['battle-moves.js','signatures.js','reactions.js','artwork-portraits.js','artwork-loading.js','weather-effects.js','battle-effects.js','battle-transitions.js','interface-effects.js','polish-effects.js','script.js','online-battle-view.js'];
+const scripts=['battle-moves.js','signatures.js','reactions.js','battle-stills.js','artwork-portraits.js','artwork-loading.js','weather-effects.js','battle-effects.js','battle-transitions.js','interface-effects.js','polish-effects.js','script.js','online-battle-view.js'];
 const html=markup.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,'').replace('</body>',scripts.map(f=>'<script src="'+f+'"></script>').join('')+'<script type="module">'+fixture+'\n'+controller+'\nwindow.fakePvP.ready=true;</script></body>');
 const types={'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg'};
 test('online warmup reuses exact original portraits, deduplicates requests and never awaits asset loading',async()=>{

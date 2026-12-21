@@ -1,0 +1,226 @@
+// One player per battle slot. Sprite sheets are requested only for selected fighters.
+// Coordinates come from the approved 1080 by 680 previews. The battle owns all stats,
+// feedback numbers and outcomes. This renderer only paints poses and move effects.
+(() => {
+'use strict';
+const w=window, d=document;
+const hosts=['player','enemy'].map(side=>d.getElementById(side+'BattleMonster'));
+if(!hosts.every(Boolean))return;
+const media=w.matchMedia('(prefers-reduced-motion: reduce)');
+const reduced=()=>media.matches||d.documentElement.classList.contains('scanborn-reduced-motion');
+const registry=new Map(), slots=new Map(), sheets=new Map();
+const norm=s=>String(s||'').trim().toLowerCase().replaceAll('’',"'");
+const now=()=>performance.now();
+let raf=0, bite;
+const C=x=>Math.min(1,Math.max(0,x)),lerp=(a,b,f)=>a+(b-a)*f;
+function E(x){x=C(x);return x*x*(3-2*x)}
+const R=(t,a,b)=>E((t-a)/(b-a)),P=(t,a,b,c,d)=>R(t,a,b)*(1-R(t,c,d));
+const rand=i=>((Math.sin(i*36.153+4.78)*43232.2)%1+1)%1;
+function drawing(g,dims){
+ function path(data,fill,stroke,width=1){
+  const p=new Path2D(data);
+  if(fill){g.fillStyle=fill;g.fill(p)}
+  if(stroke){g.strokeStyle=stroke;g.lineWidth=width;g.stroke(p)}
+ }
+ function ellipse(x,y,rx,ry,col){g.fillStyle=col;g.beginPath();g.ellipse(x,y,rx,ry,0,0,2*Math.PI);g.fill()}
+ function ring(x,y,rx,ry,col,width=2){g.strokeStyle=col;g.lineWidth=width;g.beginPath();g.ellipse(x,y,rx,ry,0,0,2*Math.PI);g.stroke()}
+ function glow(x,y,r,col){const grad=g.createRadialGradient(x,y,0,x,y,r);grad.addColorStop(0,col);grad.addColorStop(1,'transparent');g.fillStyle=grad;g.fillRect(x-r,y-r,r*2,r*2)}
+ function line(x,y,X,Y,col,width){g.strokeStyle=col;g.lineWidth=width;g.beginPath();g.moveTo(x,y);g.lineTo(X,Y);g.stroke()}
+ function fangs(t,x,y,start=1.17,size=1){
+  const i=Math.floor((t-start)*20+1e-6);
+  if(bite?.naturalWidth&&i>=0&&i<32)g.drawImage(bite,i%8*250,(i>>3)*210,250,210,x-250*size,y-210*size,500*size,420*size);
+ }
+ return {C,E,lerp,R,P,rand,TAU:2*Math.PI,path,ellipse,ring,glow,line,fangs,dims};
+}
+function load(name){
+ if(sheets.has(name))return sheets.get(name);
+ const img=new Image();
+ img.decoding='async';
+ img.onload=wake;
+ img.onerror=()=>{sheets.delete(name);wake()};
+ sheets.set(name,img);
+ img.src='assets/stills/'+name.toLowerCase()+'.webp?v=1';
+ if(!bite&&['Blazetail','Infernodrake','Thundermaw'].includes(name)){
+  bite=new Image();bite.src='assets/emberfang/bite.webp?v=20261221-stills1';
+ }
+ return img;
+}
+function restore(p){
+ p.img.style.visibility='';p.layer.style.visibility='hidden';
+ p.host.style.zIndex=p.baseZ;
+}
+function mount(host){
+ if(!hosts.includes(host))return;
+ const art=host.querySelector('.battle-artwork'),img=art?.querySelector('img'),rig=registry.get(img?.alt),old=slots.get(host);
+ if(old&&old.img===img&&old.rig===rig&&old.layer.isConnected)return old;
+ if(old){restore(old);old.layer.remove();delete old.art.dataset.battleStills;slots.delete(host)}
+ if(!rig)return;
+ const layer=d.createElement('canvas'),g=layer.getContext('2d');
+ if(!g)return;
+ const side=host===hosts[0]?1:-1;
+ layer.className='battle-still-layer';layer.setAttribute('aria-hidden','true');
+ layer.style.cssText='display:block;position:absolute;pointer-events:none;visibility:hidden;max-width:none!important;max-height:none!important;z-index:2;top:50%;left:50%';
+ layer.style.setProperty('transform','translate(-50%,-50%) scaleX('+(-side)+')','important');
+ art.append(layer);
+ const p={host,art,img,layer,g,side,rig,baseZ:host.style.zIndex,draw:drawing(g,rig.dims),at:now(),index:0,guardUntil:0,signatureUntil:0};
+ slots.set(host,p);
+ if(!reduced())p.sheet=load(rig.name);
+ return p;
+}
+function refresh(){
+ for(const host of hosts)mount(host);
+ // Release references to decoded atlases after team changes.
+ for(const name of sheets.keys())if(!Array.from(slots.values()).some(p=>p.rig.name===name))sheets.delete(name);
+ wake();
+}
+function register(name,moves,names,dims,frame){
+ const lookup=new Map(moves.map((m,i)=>[norm(m.name),i]));
+ registry.set(name,{name,moves,names,dims,frame,lookup});
+ refresh();
+}
+function start(p,index,delay=0,from=0,cinema=false){
+ if(!p||p.terminal||reduced()||d.hidden)return false;
+ const at=now()+Math.max(0,delay),job={index,at,from,cinema};
+ if(delay)p.pending=job;
+ else {p.pending=null;Object.assign(p,job)}
+ if(index>=19)p.terminal=true;
+ p.settled=false;p.next=0;wake();return true;
+}
+// Align the first contact to the game's 340ms impact, retaining anticipation and recovery.
+function sample(p,ms){
+ const {index:i,rig:r,from}=p, spec=r.moves[i],end=spec.duration;
+ let t;
+ if(i===0)t=(ms/1000)%end;
+ else if(i===17)t=.88+ms/500;
+ else if(i===20)t=.68+ms/850;
+ else if(i===19)t=ms/800;
+ else if(i===16||i===18||/^(Healing Wave|Nature's Guard)$/.test(spec.name)){
+  t=from+ms/505;
+  if(i===12&&t>=1.98)t=end;
+ }else{
+  const contact=spec.contact,impact=p.cinema?2050:340;
+  t=ms<impact?contact*ms/impact:contact+(ms-impact)/(p.cinema?740:410);
+ }
+ if(t>=end){
+  if(i>=19){p.settled=true;t=end-.01}
+  else{p.index=0;p.at=now();p.from=0;p.cinema=false;t=0}
+ }
+ return r.frame(r.moves[p.index],t,p.g,p.draw);
+}
+function paint(p,clock){
+ if(p.pending&&clock>=p.pending.at){Object.assign(p,p.pending);p.pending=null}
+ const {layer,g,art,rig,side}=p;
+ if(!p.sheet?.naturalWidth||p.failed)return;
+ const box=art.getBoundingClientRect();
+ if(!box.width||!box.height)return;
+ const other=hosts[side===1?1:0].querySelector('.battle-artwork')?.getBoundingClientRect();
+ const scale=Math.min(box.width/339,box.height/321,.83);
+ const distance=other?.width?Math.abs(other.left+other.width/2-box.left-box.width/2):box.width;
+ const gap=Math.min(distance,scale*700),pad=Math.min(box.width*.53,scale*216);
+ const width=gap+2*pad,height=scale*494;
+ const density=Math.min(3,w.devicePixelRatio||1);
+ const cw=Math.ceil(width*density),ch=Math.ceil(height*density);
+ if(cw!==layer.width||ch!==layer.height){layer.width=cw;layer.height=ch}
+ layer.style.setProperty('width',width+'px','important');
+ layer.style.setProperty('height',height+'px','important');
+ layer.style.left='calc(50% + '+(side*gap/2)+'px)';
+ const frame=sample(p,Math.max(0,clock-p.at)),{k,x,y,ghost,fx,under}=frame;
+ const [sw,sh]=rig.dims[k],dw=frame.width,dh=dw*sh/sw;
+ g.resetTransform();g.clearRect(0,0,cw,ch);
+ // Source poses face left. Mirror the entire player canvas, including attack trails.
+ const sx=Math.max(1,gap)/517;
+ g.setTransform(-density*sx,0,0,density*scale,(width-pad+300*sx)*density,(height/2-362*scale)*density);
+ for(const f of under)f();
+ g.save();g.beginPath();g.rect(-300,-200,1800,726);g.clip();
+ const xx=p.index===19?300:x;
+ function stamp(offset,alpha){
+  g.save();g.translate(xx+offset,y+146);g.scale(-scale/sx,1);g.globalAlpha=alpha;
+  g.drawImage(p.sheet,k%5*448+3,Math.floor(k/5)*448+3,sw,sh,-dw/2,-dh,dw,dh);g.restore();
+ }
+ if(ghost>0){stamp(-54,ghost*.16);stamp(-27,ghost*.24)}
+ stamp(0,1);g.restore();
+ // Hit and defeat previews include a demonstration attacker. Live battles already have one.
+ if(p.index!==17&&p.index!==20)for(const f of fx)f();
+ p.host.style.zIndex=p.index>0&&p.index<16?'4':p.baseZ;
+ layer.dataset.pose=rig.names[k];layer.dataset.move=rig.moves[p.index].name;
+ layer.style.visibility='visible';p.img.style.visibility='hidden';art.dataset.battleStills='true';
+ p.next=clock+(p.index===0?90:32);
+}
+function tick(t){
+ raf=0;
+ if(d.hidden||reduced())return;
+ let running=false;
+ for(const p of slots.values()){
+  if(!p.art.isConnected||!p.host.offsetWidth||!p.sheet?.naturalWidth||p.failed||p.settled)continue;
+  try{if(!p.next||t>=p.next||p.pending?.at<=t)paint(p,t);running=true}
+  catch(error){p.failed=true;restore(p);delete p.art.dataset.battleStills;console.warn('Battle pose fallback',p.rig.name,error)}
+ }
+ if(running)wake();
+}
+function wake(){if(!raf&&!d.hidden&&!reduced()&&slots.size)raf=requestAnimationFrame(tick)}
+function preference(){
+ for(const p of slots.values()){
+  if(d.hidden||reduced())restore(p);
+  else{p.sheet=load(p.rig.name);p.next=0;p.settled=false}
+ }
+ wake();
+}
+function move(target,source,title){
+ const p=mount(source);
+ if(!p||reduced()||d.hidden||!p.sheet?.naturalWidth||p.failed)return false;
+ const key=norm(title),own=target===source;
+ let i=p.rig.lookup.get(key);
+ if(key==='soul drain')i=12;
+ if(own){
+  if(i===12&&/guard|healing/.test(key)){if(key.includes('guard'))p.guardUntil=now()+3100}
+  else if(/guard|block|brace|shield|fortify|firewall/.test(key)){i=16;p.guardUntil=now()+3100}
+  else if(/heal|reconstruct|renewal|reboot|focus|amplify|battery|accelerate/.test(key)){
+   if(p.index>0&&p.index<16&&now()-p.at<1250)return false;
+   i=18;
+  }else return false;
+ }else{
+  if(i===15&&now()<p.signatureUntil)return true;
+  if(i===undefined)i=/heavy attack/.test(key)?4:/attack|quick strike|physical/.test(key)?1:/energy|special/.test(key)?2:undefined;
+  if(i===undefined)return false;
+  p.guardUntil=0;
+ }
+ return start(p,i);
+}
+function hit(host,delay){
+ const p=mount(host);if(!p)return;
+ const guarded=now()+delay<p.guardUntil;
+ p.guardUntil=0;
+ start(p,guarded?16:17,delay,guarded?.99:0);
+}
+function finish(winner,loser){
+ for(const [art,i] of [[winner,19],[loser,20]]){
+  const p=mount(art?.parentElement);
+  if(p&&art===p.art)start(p,i,650);
+ }
+}
+function surge(name,source,done){
+ const p=mount(source);
+ if(!p||p.rig.name!==name||!p.sheet?.naturalWidth||p.failed||!start(p,15,0,0,true))return false;
+ p.signatureUntil=now()+3600;
+ let ended=false;
+ function end(){
+  if(ended)return;
+  ended=true;clearTimeout(timer);d.removeEventListener('visibilitychange',end);done?.();
+ }
+ const timer=setTimeout(end,2700);
+ d.addEventListener('visibilitychange',end);
+ return true;
+}
+const originalSurge=w.scanbornSurges?.play;
+if(originalSurge)w.scanbornSurges.play=function(name,title,source,target,audio,done){
+ if(!registry.has(name))return originalSurge.apply(this,arguments);
+ return surge(name,source,done);
+};
+w.ScanbornStills=Object.freeze({register,move,hit,finish,surge});
+for(const host of hosts)new MutationObserver(refresh).observe(host,{childList:true});
+new MutationObserver(preference).observe(d.documentElement,{attributes:true,attributeFilter:['class']});
+media.addEventListener?.('change',preference);
+d.addEventListener('visibilitychange',preference);
+w.addEventListener('resize',preference);
+if(w.IntersectionObserver){const io=new IntersectionObserver(wake);for(const h of hosts)io.observe(h)}
+})();

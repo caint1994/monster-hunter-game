@@ -220,7 +220,7 @@ before(async () => {
     'creature-motion.js','creature-motion.css','creature-motion-profiles.js',
     'cloud-save.mjs','cloud-autosave.mjs','account-storage.mjs','cloud-migration.mjs','club-invite.mjs',
     'community-hunt.mjs','hunter-clubs.mjs','club-boss-hunt.mjs','invite-barcode.mjs','wild-battle-client.mjs','wild-battle-panel.mjs','wild-battle-visuals.mjs',
-    'battle-moves.js','reactions.js','battle-transitions.js','emberfang.js','tideclaw.js','battle-effects.js','polish-effects.js','discovery-effects.js','assets/emberfang/poses.webp','assets/emberfang/bite.webp']);
+    'battle-moves.js','reactions.js','battle-stills.js','assets/stills/tideclaw.webp','battle-transitions.js','emberfang.js','tideclaw.js','battle-effects.js','polish-effects.js','discovery-effects.js','assets/emberfang/poses.webp','assets/emberfang/bite.webp']);
   server = createServer(async (request, response) => {
     const pathname = new URL(request.url, 'http://localhost').pathname;
     const file = pathname === '/' ? 'index.html' : pathname.slice(1);
@@ -783,7 +783,7 @@ test('an active secure wild battle restores the server turn and applies the next
     await playerArt.scrollIntoViewIfNeeded();
     await page.waitForFunction(()=>['player','enemy'].every(side=>{
       const art=document.querySelector('#'+side+'BattleMonster .battle-artwork');
-      // Emberfang now uses approved fixed-image poses, while Tideclaw retains its existing rig.
+      // Both monsters use approved poses. Tideclaw paints its atlas onto a canvas.
       const pose=side==='player'?art?.querySelector('.emberfang-still-layer[data-pose]'):[...(art?.querySelectorAll('canvas')||[])].find(canvas=>canvas.style.visibility==='visible');
       return art?.querySelector('img')?.style.visibility==='hidden'&&pose?.style.visibility==='visible';
     }),null,{timeout:20000});
