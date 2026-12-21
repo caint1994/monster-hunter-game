@@ -109,7 +109,12 @@ test("mobile collection, bestiary and squad use reusable Retina thumbnails; only
     await page.waitForFunction(()=>document.querySelector('#playerBattleMonster img')?.naturalWidth===1536);
     const enemy=page.locator('#enemyBattleMonster .battle-artwork img');
     assert.match(await enemy.getAttribute("src"),/roster-v2\//);
-    await page.waitForFunction(()=>document.querySelector('#playerBattleMonster .battle-artwork canvas'));
+    // The approved Emberfang renderer swaps decoded still images, not a canvas mesh.
+    await page.waitForFunction(()=>{
+      const layer=document.querySelector('#playerBattleMonster .emberfang-still-layer[data-pose]');
+      return layer?.style.visibility==='visible'&&document.querySelector('#playerBattleMonster .battle-artwork img')?.style.visibility==='hidden';
+    });
+    assert.ok(requests.some(x=>x.includes('/assets/emberfang/poses.webp')),"The approved still-image sheet was fetched");
     assert.equal(requests.filter(x=>x.includes("/emberfang.js")).length,1,"No second rig download on entry");
     assert.ok(new Set(requests.filter(x=>rigs.test(x))).size<=2,"Only lead and actual opponent rigs requested");
     assert.deepEqual(errors,[]);
