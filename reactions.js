@@ -77,9 +77,10 @@
     if(strong) badge(container,'SUPER EFFECTIVE','#6df8ff',delay);
     else if(resisted) badge(container,'RESISTED','#f9cd83',delay);
     if(reduced()) return;
+    const still=art.dataset?.emberfangStills==='true';
     const dir = side==='player'?-1:1;
     const kick = dir*(critical?14:strong?10:6);
-    animate(art,[
+    if(!still)animate(art,[
       {translate:'0 0',rotate:'0deg'},
       {translate:kick+'px -4px',rotate:dir*5+'deg',offset:.19},
       {translate:-kick*.24+'px 1px',rotate:-dir+'deg',offset:.62},
@@ -87,7 +88,7 @@
     ],330,delay);
     if(strong || critical) {
       rays(art,strong?'#36edff':'#ffa62c',delay);
-      animate(art,[{filter:'brightness(1)'},{filter:'brightness(1.55) drop-shadow(0 0 7px '+(strong?'#31dafa':'#ffad43')+')',offset:.23},{filter:'brightness(1)'}],270,delay);
+      if(!still)animate(art,[{filter:'brightness(1)'},{filter:'brightness(1.55) drop-shadow(0 0 7px '+(strong?'#31dafa':'#ffad43')+')',offset:.23},{filter:'brightness(1)'}],270,delay);
     }
     if(critical) {
       for(const visual of container.closest('.battle-stage-3d').querySelectorAll('#playerBattleMonster,#enemyBattleMonster,.battle-versus')){
@@ -100,10 +101,10 @@
     if((!winner&&!loser) || reduced())return;
     // The winner can be re-rendered to show its new level after a knockout.
     const delay=650;
-    animate(winner,[{translate:'0 0'},{translate:'0 -12px',offset:.34},{translate:'0 1px',offset:.68},{translate:'0 0'}],680,delay);
-    animate(winner,[{filter:'brightness(1)'},{filter:'brightness(1.25) drop-shadow(0 0 4px #ffd45e)'},{filter:'brightness(1)'}],950,delay);
-    if(winner)rays(winner,'#ffd43b',delay,true);
-    animate(loser,[
+    if(winner?.dataset?.emberfangStills!=='true')animate(winner,[{translate:'0 0'},{translate:'0 -12px',offset:.34},{translate:'0 1px',offset:.68},{translate:'0 0'}],680,delay);
+    if(winner?.dataset?.emberfangStills!=='true')animate(winner,[{filter:'brightness(1)'},{filter:'brightness(1.25) drop-shadow(0 0 4px #ffd45e)'},{filter:'brightness(1)'}],950,delay);
+    if(winner&&winner.dataset?.emberfangStills!=='true')rays(winner,'#ffd43b',delay,true);
+    if(loser?.dataset?.emberfangStills!=='true')animate(loser,[
       {translate:'0 0',filter:'saturate(1)'},
       {translate:'0 4px',filter:'grayscale(.89) brightness(.63)'}
     ],530,delay,'forwards');

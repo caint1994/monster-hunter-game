@@ -439,7 +439,8 @@ function thunderChannel(g,x,y,X,Y,seed,w,color='#ffdc45',alpha=1){
       const canvas=document.createElement('canvas'),g=canvas.getContext('2d');
       if(!g)return;
       const actor=source!==target && origin.querySelector?.('img')?.alt;
-      const custom=actor==="Thundoraptor" ? window.scanbornMoves?.thundoraptor :
+      const custom=actor==="Emberfang" ? window.EmberfangRig?.effect :
+                   actor==="Thundoraptor" ? window.scanbornMoves?.thundoraptor :
                    actor==="Oaklord" ? window.scanbornMoves?.oaklord :
                    actor==="Krakenor" ? window.scanbornMoves?.krakenor :
                    actor==="Lavathan" ? window.scanbornMoves?.lavathan :
