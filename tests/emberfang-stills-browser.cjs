@@ -28,8 +28,8 @@ const html=`<!doctype html><meta name="viewport" content="width=device-width, in
  await page.waitForFunction(()=>document.querySelector('#playerBattleMonster span[data-pose]')?.dataset.pose==='defeat-rest');
  await page.waitForFunction(()=>document.querySelector('#enemyBattleMonster span[data-pose]')?.dataset.pose==='victory-settle');
  assert.deepEqual(await page.locator('.battle-stage-3d').boundingBox(),initial);
- await page.emulateMedia({reducedMotion:'reduce'});await page.waitForFunction(()=>document.querySelector('#playerBattleMonster .battle-artwork img').style.visibility!=='hidden');
- await page.emulateMedia({reducedMotion:'no-preference'});await page.waitForFunction(()=>document.querySelector('#playerBattleMonster .battle-artwork img').style.visibility==='hidden');
+ await page.emulateMedia({reducedMotion:'reduce'});await page.waitForFunction(()=>getComputedStyle(document.querySelector('#playerBattleMonster .battle-artwork img')).visibility==='visible'&&getComputedStyle(document.querySelector('#playerBattleMonster .emberfang-still-layer')).display==='none');
+ await page.emulateMedia({reducedMotion:'no-preference'});await page.waitForFunction(()=>getComputedStyle(document.querySelector('#playerBattleMonster .battle-artwork img')).visibility==='hidden');
  await page.evaluate(()=>{for(const host of [playerBattleMonster,enemyBattleMonster]){let art=host.querySelector('.battle-artwork'),a=art.cloneNode(true);a.querySelector('span[data-pose]').remove();a.querySelector('img').style.visibility='';art.replaceWith(a);}});
  await page.waitForFunction(()=>document.querySelector('#playerBattleMonster span[data-pose]')?.dataset.pose.startsWith('idle'));
  assert.equal(await page.evaluate(()=>{window.signatureDone=0;return scanbornSurges.play('Emberfang','Cinderheart Rush',playerBattleMonster,enemyBattleMonster,null,()=>window.signatureDone++);}),true);

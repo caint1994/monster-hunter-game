@@ -6,6 +6,11 @@ const w=window,d=document;
 const names=['bite-closed','bite-open','charge','defeat-rest','defeat-sag','flinch','guard-0','guard-1','guard-2','guard-3','guard-4','idle-down','idle-mid','idle-up','launch','lunge-down','lunge-spread','ranged','recoil','return-flap','rush','settle','victory-settle','victory','wind-up'];
 const urls={poses:'assets/emberfang/poses.webp?v=20261221-stills1',bite:'assets/emberfang/bite.webp?v=20261221-stills1'};
 const media=w.matchMedia('(prefers-reduced-motion: reduce)');
+// CSS also enforces the preference when the browser throttles JS change events
+// (for example a completed battle with no active animation frame).
+const css=d.createElement('style');
+css.textContent='@media(prefers-reduced-motion:reduce){[data-emberfang-stills] > .emberfang-still-layer{visibility:hidden!important;display:none!important}[data-emberfang-stills] > img{visibility:visible!important}} .scanborn-reduced-motion [data-emberfang-stills] > .emberfang-still-layer{visibility:hidden!important;display:none!important}.scanborn-reduced-motion [data-emberfang-stills] > img{visibility:visible!important}';
+d.head?.append(css);
 const reduced=()=>media.matches||d.documentElement.classList.contains('scanborn-reduced-motion');
 const hosts=['player','enemy'].map(side=>d.getElementById(side+'BattleMonster')).filter(Boolean);
 const players=new Map(), assets={};let ready=false,raf=0;
@@ -51,7 +56,7 @@ function mount(host){
  if(old&&old.art===art&&old.img===img)return old;
  if(old)detach(old);
  if(!img)return null;
- const layer=d.createElement('span');layer.setAttribute('aria-hidden','true');
+ const layer=d.createElement('span');layer.className='emberfang-still-layer';layer.setAttribute('aria-hidden','true');
  layer.style.cssText='position:absolute;pointer-events:none;visibility:hidden;left:50%;top:50%;display:block;z-index:2;background-repeat:no-repeat;background-size:500% 500%;background-image:url("'+urls.poses+'");will-change:transform';
  art.append(layer);art.dataset.emberfangStills='true';art.style.setProperty('animation','none','important');
  const p={host,art,img,layer,side:host.id==='playerBattleMonster'?1:-1,start:now(),clip:null,at:0,guardUntil:0,terminal:false,signatureAt:-Infinity};
