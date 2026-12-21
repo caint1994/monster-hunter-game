@@ -220,7 +220,7 @@ function create(native,submit){
   byId('battleItemsButton').hidden=false;
   native.unmount();
  }
- return {present,stop,tick,isActive:()=>active,setBusy:(b,i,f=false)=>{busy=b;interrupted=i;failedAction=f;drawControls();}};
+ return {present,stop,tick,isActive:()=>active,setBusy:(b,i,f=false)=>{if(busy===b&&interrupted===i&&failedAction===f)return;busy=b;interrupted=i;failedAction=f;drawControls();}};
 }
 w.ScanbornOnlineBattleView={create};
 })(window,document);
