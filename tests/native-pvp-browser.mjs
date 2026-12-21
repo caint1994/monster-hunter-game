@@ -21,10 +21,10 @@ const reserve=mon('Mourveil','smoke',['undead'],379,379,'fleet');
 const a=(id,name,group='moves',cost=0,extra={})=>({id,name,group,cost,available:true,...extra});
 const actions=[a('physical','Soot Swipe','moves',0,{gain:20,accuracy:100,crit:5,factor:.5}),a('slam','Surge Slam','moves',0,{gain:10,accuracy:80,crit:12}),a('energy','Smoke Puff','moves',35,{accuracy:95,crit:5,energy:true}),a('breaker','Rift Breaker','moves',55,{accuracy:90,crit:5,pierce:true}),a('Guard','Guard','moves',0,{gain:30}),a('Role','Signal Jam','moves',40),a('Signature','Ash Lock'),a('Surge','Ghost Lantern','overload'),...['amplify','heal','firewall','reboot','disrupt'].map(k=>a('Overload:'+k,k,'overload')),...['focus','brace','haste','expose','slow'].map(k=>a('Plan:'+k,k,'tactics',15)),a('jab','Quick Jab','tactics'),a('Field:weather:eclipse','Eclipse','field',20),a('Field:trap:mine','Signal Mine','field',15),a('Field:clear','Clear field','field',10),a('Item:battery','Signal Battery','items',0,{count:2}),a('Switch:1','Switch to Mourveil','switch')];
 const m={id:'fixture-room',phase:'active',mode:'competitive',channel:'friend',seat:'a',turn:1,deadline:new Date(Date.now()+900000).toISOString(),name:player.name,enemyName:enemy.name,level:100,enemyLevel:100,hp:player.hp,maxHp:player.maxHp,enemyHp:enemy.hp,enemyMaxHp:enemy.maxHp,signal:100,enemySignal:100,team:[player,reserve],enemyTeam:[enemy],active:0,enemyActive:0,locked:false,actions,field:{hazards:{}},overload:{charge:100,used:false},enemyOverload:{charge:80,used:false},eventSeq:0,events:[],opponent:'Test rival'};
-window.fakePvP={m,calls:[],frames:[],original:structuredClone(m),localCalls:0};
+window.fakePvP={m,calls:[],frames:[],original:structuredClone(m),localCalls:0,authCalls:0,sessionCalls:0,presentCalls:0};
 const oldInterval=window.setInterval;
 window.setInterval=(fn,ms,...args)=>{if(fn.name==='pollArenaStatus')fakePvP.poll=fn;return oldInterval(fn,ms,...args)};
-fakePvP.connection={client:{auth:{getUser:async()=>({data:{user:{id:'test-user',email_confirmed_at:'2026-12-19T00:00:00Z'}}})},rpc:async(name,args)=>{
+fakePvP.connection={client:{auth:{getUser:async()=>{fakePvP.authCalls++;return {data:{user:{id:'test-user',email_confirmed_at:'2026-12-19T00:00:00Z'}}};},getSession:async()=>{fakePvP.sessionCalls++;return {data:{session:{user:{id:'test-user'}}}};},onAuthStateChange:cb=>{fakePvP.authChange=cb;return {data:{subscription:{unsubscribe(){}}}};}},rpc:async(name,args)=>{
  fakePvP.calls.push(structuredClone(args));
  if(args.p_action==='dismiss')fakePvP.m=null;
  else if(['move','replace','boost'].includes(args.p_action))fakePvP.m.locked=true;
@@ -73,7 +73,7 @@ test('real native game and combat screen route every online control, replay atta
  });
  await page.goto(origin+'/?guest=1');
  await page.waitForFunction(()=>window.fakePvP?.ready&&window.ScanbornNativePvP,{timeout:15000});
- await page.evaluate(()=>{window.showSection('battleSection');document.getElementById('liveSeekerArenaButton').click();});
+ await page.evaluate(()=>{const orig=window.ScanbornOnlineBattleView.create;window.ScanbornOnlineBattleView.create=(...args)=>{const view=orig(...args),present=view.present;view.present=(...params)=>{fakePvP.presentCalls++;return present(...params);};return view;};window.showSection('battleSection');document.getElementById('liveSeekerArenaButton').click();});
  await page.waitForFunction(()=>document.querySelector('#battleArena').dataset.onlinePvp==='true'&&!document.querySelector('#liveSeekerLobby').open);
  await page.waitForFunction(()=>[...document.querySelectorAll('#playerBattleMonster img,#enemyBattleMonster img')].length>=2&&[...document.querySelectorAll('#playerBattleMonster img,#enemyBattleMonster img')].every(i=>i.naturalWidth>0));
  assert.equal(await page.locator('#arenaOwnArt').getAttribute('src'),null,'native mount does not fetch duplicate legacy art');
@@ -82,6 +82,17 @@ test('real native game and combat screen route every online control, replay atta
  assert.match(await page.locator('#attackButton').innerText(),/SOOT SWIPE/);
  assert.equal(await page.locator('#pvpBattleHeader').isVisible(),true);
  assert.equal(await page.locator('#easyBattleControls').isVisible(),false);
+ // The actual scheduled read should reuse the verified identity and skip an
+ // unchanged native snapshot, but still reach the authoritative RPC.
+ const initial=await page.evaluate(()=>({auth:fakePvP.authCalls,reads:fakePvP.calls.filter(c=>c.p_action==='read').length,presents:fakePvP.presentCalls,sessions:fakePvP.sessionCalls}));
+ await page.waitForFunction(n=>fakePvP.calls.filter(c=>c.p_action==='read').length>n,initial.reads,{timeout:10000});
+ await page.waitForFunction(n=>fakePvP.sessionCalls>n,initial.sessions,{timeout:10000});
+ assert.equal(await page.evaluate(()=>fakePvP.authCalls),initial.auth);
+ assert.equal(await page.evaluate(()=>fakePvP.presentCalls),initial.presents);
+ // Foreground wake immediately re-verifies, even between scheduled polls.
+ await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+ await page.waitForFunction(n=>fakePvP.authCalls>n,initial.auth,{timeout:10000});
+
  if(process.env.NATIVE_PVP_SCREENSHOT)await page.screenshot({path:process.env.NATIVE_PVP_SCREENSHOT});
  const storage=await page.evaluate(()=>['monsterCollection','monsterInventory','monsterDiscoveryExpansion'].map(k=>localStorage.getItem(k)));
  // Click each actual battle control, and ensure the native solo listener cannot
