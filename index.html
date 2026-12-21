@@ -1291,7 +1291,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="polish-effects.js?v=20261218-battle-no-aura1"></script>
 <script src="game-music.js?v=20261218-audio-mixer1"></script>
 <script src="script.js?v=20261221-finalmotion2"></script>
-<script src="online-battle-view.js?v=20261221-finalmotion2"></script>
+<script src="online-battle-view.js?v=20261221-arena-sync1"></script>
 <script src="battle-hub.js?v=20261218-hub1"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>
 <script src="collection-ui.js?v=20261220-release2"></script>
@@ -1385,6 +1385,41 @@ function presentNativeOnline(m){
 const rename={Voltbit:'Voltrix',Sparkstrike:'Stormvex',Thornhorn:'Briarhorn',Burrowbit:'Terravex',Pebblit:'Gravolith',Cragroller:'Bouldrake',Zephylet:'Zephyris',Glimoth:'Luminala',Luminox:'Luminala',Sunweaver:'Solmystra',Rivetick:'Ferravex',Nibblisk:'Virofang',Orblet:'Psionyx',Sootling:'Cindergeist',Ashveil:'Mourveil',Finbit:'Razorfinn',Coralblade:'Coralith',Bubblefin:'Aquavelle',Pearlfin:'Pearlora'};
 const arenaSpeciesName=name=>rename[name]||name;
 let pendingOpen=false,busy=false,busyRead=false,queuedAction=null,currentArenaMatch=null,arenaConnection=null,arenaUser=null,arenaInterrupted=false,arenaMode='casual',collection=[],rankingEnabled=false,failedAction=null;
+// Account verification remains mandatory for every user action. Only routine
+// polls can reuse a recently verified identity, and the RPC still validates
+// auth.uid(), active verified account and room membership on every request.
+const ARENA_AUTH_WINDOW=30000;
+let arenaVerifiedAt=0,arenaAuthVersion=0,arenaObservedClient=null,arenaPollFailures=0,arenaNextPoll=0,lastArenaResponse=null;
+function observeArenaAuth(client){
+ if(arenaObservedClient===client)return;
+ arenaObservedClient=client;
+ client.auth.onAuthStateChange?.((event,session)=>{
+  if(event==='SIGNED_OUT'||(arenaUser&&session?.user?.id&&session.user.id!==arenaUser)){
+   arenaAuthVersion++;arenaVerifiedAt=0;
+  }else if(event==='TOKEN_REFRESHED'||event==='USER_UPDATED')arenaVerifiedAt=0;
+ });
+}
+async function verifiedArenaUser(client,automaticRead){
+ observeArenaAuth(client);
+ const version=arenaAuthVersion;
+ // getSession is only a local identity consistency hint, never authorization.
+ // No token, save, account details or permissions are cached by this helper.
+ if(automaticRead&&!arenaInterrupted&&arenaUser&&arenaVerifiedAt>0&&Date.now()-arenaVerifiedAt<ARENA_AUTH_WINDOW&&typeof client.auth.getSession==='function'){
+  const {data,error}=await client.auth.getSession();
+  if(!error&&data?.session?.user?.id===arenaUser&&version===arenaAuthVersion&&arenaVerifiedAt>0)return {id:arenaUser};
+ }
+ const {data,error}=await client.auth.getUser();
+ if(error||!data?.user?.email_confirmed_at){const err=Error('Sign in with a verified Seeker account first.');err.code='AUTH_REQUIRED';throw err;}
+ if(version===arenaAuthVersion)arenaVerifiedAt=Date.now();
+ return data.user;
+}
+function settleArenaPoll(started,failed){
+ arenaPollFailures=failed?Math.min(arenaPollFailures+1,3):0;
+ const delay=failed?[3000,6000,10000][arenaPollFailures-1]:currentArenaMatch?.phase==='waiting'?5000:3000;
+ // Keep the active cadence anchored to request start, with a small gap after
+ // slow calls and backoff measured from failures. No overlapping requests.
+ const now=Date.now();arenaNextPoll=failed?now+delay:Math.max(started+delay,now+500);
+}
 const teamIds=()=>picks.map(id=>el(id).value).filter(Boolean);
 const validTeam=()=>Boolean(el(picks[0]).value)&&new Set(teamIds()).size===teamIds().length;
 function renderArenaMode(){
@@ -1509,7 +1544,15 @@ function renderArenaMatch(match){
  if(!presented){arenaArt('arenaOwnArt',match.name,true,true);arenaArt('arenaEnemyArt',match.enemyName,match.phase!=='waiting');}
  updateArenaClock();arenaControls();
 }
-function renderArenaResponse(data){
+function renderArenaResponse(data,automaticRead=false){
+ const signature=JSON.stringify(data);
+ // Identical authoritative snapshots cannot add events or change controls.
+ // Skip re-render only in an already mounted native battle; all changed
+ // snapshots (including deadline, events and results) use the original path.
+ if(automaticRead&&nativeOnlineView?.isActive()&&currentArenaMatch?.id===data.match?.id&&signature===lastArenaResponse){
+  updateArenaClock();return;
+ }
+ lastArenaResponse=signature;
  rankingEnabled=data.rankingEnabled===true;
  if(arenaModes[data.match?.mode||data.mode])arenaMode=data.match?.mode||data.mode;
  renderArenaMatch(data.match);
@@ -1546,7 +1589,7 @@ async function loadArenaCollection(transport,userId){
   status.textContent=collection.length?'Choose your lead and optional reserves.':'No eligible cloud-saved monsters. Save your collection first, then refresh.';
  }catch(e){collection=[];renderCollection();status.textContent='Collection could not load. Refresh or check your Seeker account.';throw e;}
 }
-async function run(action,move,resume=false){
+async function run(action,move,resume=false,automaticRead=false){
  const reading=['read','leaderboard','open','load'].includes(action);
  if(busy){
   if(action==='open'||action==='load')pendingOpen=true;
@@ -1560,6 +1603,7 @@ async function run(action,move,resume=false){
  }
  if(arenaInterrupted&&!reading)return;
  busy=true;busyRead=reading;arenaControls();
+ const pollStarted=Date.now();let pollFailed=false;
  const status=el('arenaOnlineStatus');if(action!=='read')status.textContent='Connecting…';
  try{
   // Start warming the chosen lead while the existing authenticated request
@@ -1569,23 +1613,25 @@ async function run(action,move,resume=false){
    if(lead)try{globalThis.window?.ScanbornArtwork?.warmBattle(arenaSpeciesName(lead.name));}catch{}
   }
   const {client,transport}=await connectArena();
-  const {data,error}=await client.auth.getUser();
-  if(error||!data?.user?.email_confirmed_at){const err=Error('Sign in with a verified Seeker account first.');err.code='AUTH_REQUIRED';throw err;}
-  if(arenaUser&&arenaUser!==data.user.id){
-   collection=[];for(const id of picks)el(id).value='';renderCollection();renderArenaMatch(null);
+  const authVersion=arenaAuthVersion;
+  const user=await verifiedArenaUser(client,automaticRead&&action==='read');
+  if(authVersion!==arenaAuthVersion)throw Error('Account changed. Reconnecting…');
+  if(arenaUser&&arenaUser!==user.id){
+   collection=[];lastArenaResponse=null;queuedAction=null;failedAction=null;for(const id of picks)el(id).value='';renderCollection();renderArenaMatch(null);
    arenaInterrupted=false;if(!reading)action='open';
   }
-  arenaUser=data.user.id;
+  arenaUser=user.id;
   if(['open','load'].includes(action)&&!currentArenaMatch)await loadArenaCollection(transport,arenaUser);
   const team=teamIds(),code=el('arenaCode').value.trim().toUpperCase();
   if(['friend','join','online'].includes(action)&&!validTeam())throw Error('Choose distinct squad members first.');
   if(action==='join'&&!/^[0-9A-F]{12}$/.test(code))throw Error('Enter the 12-character invitation code.');
   const result=await client.rpc('seeker_squad_arena',{p_action:['read','leaderboard','open','load'].includes(action)?'read':action,p_arg:{mode:arenaMode,team,code,id:currentArenaMatch?.id,phase:currentArenaMatch?.phase,turn:currentArenaMatch?.turn,move}});
+  if(authVersion!==arenaAuthVersion)throw Error('Account changed. Reconnecting…');
   if(result.error)throw result.error;if(!result.data)throw Error('PvP unavailable. Please retry.');
   arenaInterrupted=false;
   if(action==='leaderboard'&&result.data.rankingEnabled===true)el('arenaLeaderboardPanel').hidden=false;
   if(failedAction&&(!result.data.match||failedAction.id!==result.data.match.id||failedAction.turn!==result.data.match.turn||result.data.match.locked||!reading||result.data.match.events?.some(e=>e.seq>failedAction.eventSeq&&e.side===result.data.match.seat&&e.move===(failedAction.action==='replace'?'Replacement':failedAction.move))))failedAction=null;
-  renderArenaResponse(result.data);
+  renderArenaResponse(result.data,automaticRead&&action==='read');
   if(action==='dismiss'&&!currentArenaMatch&&!collection.length)await loadArenaCollection(transport,arenaUser);
   const m=currentArenaMatch;
   if(resume&&m&&!el('liveSeekerLobby').open&&!nativeOnlineView?.isActive()){el('liveSeekerLobby').showModal();syncArenaMusic(m);presentNativeOnline(m);}
@@ -1593,10 +1639,12 @@ async function run(action,move,resume=false){
    m?.phase==='active'?(m.locked?'Action locked. Waiting for opponent.':'Choose your action.'):
    m?'Dismiss the result to play again.':collection.length?'Ready to battle.':'Load your cloud collection to begin.';
  }catch(e){
+  pollFailed=true;arenaVerifiedAt=0;
   if(currentArenaMatch){if(['move','boost','replace'].includes(action))failedAction={id:currentArenaMatch.id,turn:currentArenaMatch.turn,eventSeq:currentArenaMatch.eventSeq||0,action,move};arenaInterrupted=true;status.textContent='Connection interrupted. Reconnecting; the server timer continues.';}
   else if(e.code==='AUTH_REQUIRED'){collection=[];renderCollection();el('arenaCollectionStatus').textContent=e.message;status.textContent=e.message;arenaInterrupted=false;}
   else{status.textContent=e.message||'PvP unavailable.';arenaInterrupted=false;}
  }finally{
+  settleArenaPoll(pollStarted,pollFailed);
   busy=false;busyRead=false;
   const queued=queuedAction;queuedAction=null;
   const m=currentArenaMatch;
@@ -1636,13 +1684,15 @@ if(typeof location!=='undefined'){
  const entry=new URLSearchParams(location.search);
  if(entry.get('account')==='1'&&entry.get('guest')!=='1'&&entry.get('test')!=='1')run('read',undefined,true);
 }
-function pollArenaStatus(){
- if(document.hidden||busy||!el('liveSeekerLobby').open&&!nativeOnlineView?.isActive())return;
- if(arenaInterrupted||['waiting','active'].includes(currentArenaMatch?.phase))return run('read');
+function pollArenaStatus(scheduled=false){
+ if(document.hidden||busy||globalThis.navigator?.onLine===false||!el('liveSeekerLobby').open&&!nativeOnlineView?.isActive())return;
+ if(scheduled&&Date.now()<arenaNextPoll)return;
+ if(arenaInterrupted||['waiting','active'].includes(currentArenaMatch?.phase))return run('read',undefined,false,scheduled);
 }
 setInterval(()=>{if(!document.hidden&&(el('liveSeekerLobby').open||nativeOnlineView?.isActive()))updateArenaClock();},1000);
-setInterval(pollArenaStatus,3000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(el('liveSeekerLobby').open||nativeOnlineView?.isActive())){updateArenaClock();void pollArenaStatus();}});
+setInterval(pollArenaStatus,500,true);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(el('liveSeekerLobby').open||nativeOnlineView?.isActive())){arenaVerifiedAt=0;updateArenaClock();void pollArenaStatus();}});
+globalThis.window?.addEventListener?.('online',()=>{arenaVerifiedAt=0;void pollArenaStatus();});
 renderArenaMode();arenaControls();
 </script></body>
 </html>
