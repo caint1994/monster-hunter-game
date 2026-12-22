@@ -4,7 +4,7 @@ const pinned=createRequire(path.join(__dirname,'gifting/package.json'));
 const local=process.env.LOCAL_CHROMIUM;
 const {chromium}=local?require('playwright'):pinned('playwright');
 const root=path.join(__dirname,'..');
-const roster='Blazetail Infernodrake Tideclaw Riptalon Abyssalord Voltrix Stormvex Thundermaw Mossback Briarhorn Elderbloom Terravex Cragclaw Frosttitan Zephyris Tremormaw Frosthorn Glacierfang Gustrel Tempestalon Luminala Prismwing Solmystra Ferravex Gearmantis Steelarchon Virofang Venomcoil Scorpionyx'.split(' ');
+const roster='Blazetail Infernodrake Tideclaw Riptalon Abyssalord Voltrix Stormvex Thundermaw Mossback Briarhorn Elderbloom Terravex Cragclaw Frosttitan Zephyris Tremormaw Frosthorn Glacierfang Gustrel Tempestalon Luminala Prismwing Solmystra Ferravex Gearmantis Steelarchon Virofang Venomcoil Scorpionyx Psionyx'.split(' ');
 const fighter=side=>'<div class="arena-'+side+' battle-monster" id="'+side+'BattleMonster"></div>';
 const files=['battle-moves','signatures','reactions','battle-stills','artwork-portraits','artwork-loading'];
 const html='<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="battle-focus.css">'+
@@ -52,7 +52,7 @@ const server=http.createServer((req,res)=>{
    const check=host=>{const c=layer(host);return [getComputedStyle(c).visibility,new DOMMatrix(getComputedStyle(c).transform).a,host.querySelector('img').style.visibility]};
    const results=[check(a),check(b)];
    for(const m of moves.slice(1,15)){
-    const self=/Healing Wave|Nature's Guard/.test(m.name);
+    const self=/Healing Wave|Nature's Guard|Starfall Shift/.test(m.name);
     if(!scanbornMoves.play(self?a:b,a,m.name,'earth'))throw Error(m.name);
    }
    scanbornMoves.play(b,a,moves[1].name,'earth');
@@ -64,7 +64,13 @@ const server=http.createServer((req,res)=>{
   const pose=await page.evaluate(()=>[playerBattleMonster.querySelector('canvas').dataset.move,enemyBattleMonster.querySelector('canvas').dataset.pose]);
   assert.equal(pose[0],moves[1].name,JSON.stringify({name,pose,errors}));
   assert.match(pose[1],/shield|landing/,JSON.stringify({second,pose,errors}));
-  const title={Frosttitan:'Polar Citadel',Zephyris:'Slipstream Spiral',Tremormaw:'Continental Rupture',Frosthorn:'Hoarfrost Stampede',Glacierfang:'Whiteout Hunt',Gustrel:'Gale Talons',Tempestalon:'Thunderhead Dive',Luminala:'Dawn Dust',Prismwing:'Mirage Cascade',Solmystra:'Solar Thread',Ferravex:'Magnetic Clamp',Gearmantis:'Flywheel Slash',Steelarchon:'Iron Dominion',Virofang:'Venom Dart',Venomcoil:'Viper Spiral',Scorpionyx:'Blackthorn Sting'}[name];
+  if(name==='Psionyx'){
+   assert.equal(await page.evaluate(()=>scanbornMoves.play(playerBattleMonster,playerBattleMonster,'Starfall Shift','cosmic')),true);
+   await page.clock.runFor(320);
+   assert.equal(await page.evaluate(()=>playerBattleMonster.querySelector('canvas').dataset.move),'Starfall Shift');
+   await page.clock.runFor(1200);
+  }
+  const title={Frosttitan:'Polar Citadel',Zephyris:'Slipstream Spiral',Tremormaw:'Continental Rupture',Frosthorn:'Hoarfrost Stampede',Glacierfang:'Whiteout Hunt',Gustrel:'Gale Talons',Tempestalon:'Thunderhead Dive',Luminala:'Dawn Dust',Prismwing:'Mirage Cascade',Solmystra:'Solar Thread',Ferravex:'Magnetic Clamp',Gearmantis:'Flywheel Slash',Steelarchon:'Iron Dominion',Virofang:'Venom Dart',Venomcoil:'Viper Spiral',Scorpionyx:'Blackthorn Sting',Psionyx:'Gravity Ripple'}[name];
   if(title){
    assert.equal(await page.evaluate(([name,title])=>{
     window.surgeCalls=0;
