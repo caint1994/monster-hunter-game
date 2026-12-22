@@ -18,7 +18,7 @@
     Luminala:"luminala.js?v=20261222-poses5", Prismwing:"prismwing.js?v=20261222-poses6", Solmystra:"solmystra.js?v=20261222-poses7",
     Ferravex:"ferravex.js?v=20261222-poses8", Gearmantis:"gearmantis.js?v=20261222-poses9", Steelarchon:"steelarchon.js?v=20261222-poses10",
     Scorpionyx:"scorpionyx.js?v=20261222-poses13", Virofang:"virofang.js?v=20261222-poses11",
-    Venomcoil:"venomcoil.js?v=20261222-poses12", Psionyx:"psionyx.js?v=1", Nebuloom:"nebuloom.js?v=1",
+    Venomcoil:"venomcoil.js?v=20261222-poses12", Psionyx:"psionyx.js?v=20261222-poses14", Nebuloom:"nebuloom.js?v=1",
     Astralume:"astralume.js?v=2", Cindergeist:"cindergeist.js?v=1", Mourveil:"mourveil.js?v=2", Smokewraith:"smokewraith.js?v=1", Razorfinn:"razorfinn.js?v=1", Coralith:"coralith.js?v=1", Reefrazor:"reefrazor.js?v=1", Aquavelle:"aquavelle.js?v=1", Pearlora:"pearlora.js?v=1", Tidalume:"tidalume.js?v=1", Lavathan:"lavathan.js?v=1", Krakenor:"krakenor.js?v=1", Oaklord:"oaklord.js?v=1", Thundoraptor:"thundoraptor.js?v=2"
   });
   function portrait(name, full) {

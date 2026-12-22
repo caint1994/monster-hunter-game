@@ -104,7 +104,7 @@ function sample(p,ms){
  else if(i===17)t=.88+ms/500;
  else if(i===20)t=.68+ms/850;
  else if(i===19)t=ms/800;
- else if(i===16||i===18||/^(Healing Wave|Nature's Guard)$/.test(spec.name)){
+ else if(i===16||i===18||/^(Healing Wave|Nature's Guard|Starfall Shift)$/.test(spec.name)){
   t=from+ms/505;
   if(i===12&&t>=1.98)t=end;
  }else{
@@ -183,7 +183,7 @@ function move(target,source,title){
  let i=p.rig.lookup.get(key);
  if(key==='soul drain')i=12;
  if(own){
-  if(i===12&&/guard|healing/.test(key)){if(key.includes('guard'))p.guardUntil=now()+3100}
+  if(i===12&&/guard|healing|^starfall shift$/.test(key)){if(key.includes('guard'))p.guardUntil=now()+3100}
   else if(/guard|block|brace|shield|fortify|firewall/.test(key)){i=16;p.guardUntil=now()+3100}
   else if(/heal|reconstruct|renewal|reboot|focus|amplify|battery|accelerate/.test(key)){
    if(p.index>0&&p.index<16&&now()-p.at<1250)return false;

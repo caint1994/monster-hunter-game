@@ -23,6 +23,7 @@ on:
       - 'virofang.js'
       - 'venomcoil.js'
       - 'scorpionyx.js'
+      - 'psionyx.js'
       - 'mourveil.js'
       - 'tests/mourveil-frame-timing.test.cjs'
       - 'tests/emberfang-stills*'
