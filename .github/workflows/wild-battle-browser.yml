@@ -13,6 +13,7 @@ on:
       - 'frosthorn.js'
       - 'glacierfang.js'
       - 'gustrel.js'
+      - 'tempestalon.js'
       - 'tests/emberfang-stills*'
       - 'emberfang.js'
       - 'battle-moves.js'
