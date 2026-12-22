@@ -20,6 +20,7 @@ on:
       - 'ferravex.js'
       - 'gearmantis.js'
       - 'steelarchon.js'
+      - 'virofang.js'
       - 'mourveil.js'
       - 'tests/mourveil-frame-timing.test.cjs'
       - 'tests/emberfang-stills*'
