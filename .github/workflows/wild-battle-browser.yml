@@ -12,6 +12,7 @@ on:
       - 'tremormaw.js'
       - 'frosthorn.js'
       - 'glacierfang.js'
+      - 'gustrel.js'
       - 'tests/emberfang-stills*'
       - 'emberfang.js'
       - 'battle-moves.js'
