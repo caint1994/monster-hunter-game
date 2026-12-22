@@ -175,7 +175,23 @@ const skinTargets=[null,[253,199,169],[247,188,141],[237,168,127],[220,151,114],
 // Five held drawings. Each uses the same costume pieces, with fixed boot
 // anchors and separate shoulder, elbow and wrist positions in a 512px frame.
 function drawCommand({key,frame}){
-  const tr=topTransform(),f=state.sex,wind=frame===1,reach=frame>=2;
+  // The idle stance is also the first drawing of both result sequences.
+  // Rows give hip height, torso lean, head tilt, and the two elbow/wrist pairs.
+  const stance=[265,.13,-.04,134,221,177,261,302,222,344,180];
+  const field={
+    stance:[stance],
+    victory:[stance,
+      [281,.19,.12,141,238,166,289,313,230,268,187],
+      [254,.03,-.08,136,209,159,266,309,159,321,96],
+      [240,-.09,-.19,126,180,96,232,288,101,310,39],
+      [247,-.05,-.14,132,201,113,251,293,110,318,51]],
+    loss:[stance,
+      [269,-.08,-.09,114,209,128,275,290,212,335,218],
+      [280,.08,.15,138,240,143,308,299,246,316,292],
+      [313,.35,.37,166,272,175,335,302,274,319,326],
+      [325,.46,.46,183,282,174,344,309,286,327,338]]
+  }[key]?.[frame];
+  const tr=topTransform(),f=state.sex,wind=!field&&frame===1,reach=!field&&frame>=2;
   const poses={
     amplify:[[310,189,398,182],[332,181,447,171],[324,184,437,176]],
     heal:[[306,214,366,199],[321,210,389,166],[316,211,387,158]],
@@ -184,8 +200,8 @@ function drawCommand({key,frame}){
     disrupt:[[309,191,385,140],[334,190,438,209],[330,188,431,197]],
     surge:[[321,159,399,129],[339,147,425,116],[336,150,418,120]]
   };
-  const [ex,ey,wx,wy]=reach?poses[key][frame-2]:wind?[298,223,223,172]:[297,231,332,287];
-  const lean=[.05,-.09,.12,.22,.18][frame],hip=[211,204,211,219,217][frame],base=[260,267,266,273,271][frame];
+  const [ex,ey,wx,wy]=field?field.slice(7):reach?poses[key][frame-2]:wind?[298,223,223,172]:[297,231,332,287];
+  const lean=field?field[1]:[.05,-.09,.12,.22,.18][frame],hip=field?211:[211,204,211,219,217][frame],base=field?field[0]:[260,267,266,273,271][frame];
   ctx.save();ctx.clearRect(0,0,512,512);
   function at(x,y,angle,paint){
     ctx.save();ctx.translate(x,y);ctx.rotate(angle);paint();ctx.restore();
@@ -207,7 +223,7 @@ function drawCommand({key,frame}){
     ctx.clip();
   }
   for(const sign of [-1,1]){
-    const x=hip+sign*27,kx=sign<0?135:322+(base-260),ky=sign<0?352:335,foot=sign<0?79:340;
+    const x=hip+sign*27,kx=sign<0?135:322+Math.min(18,base-260),ky=(sign<0?352:335)+Math.max(0,base-273)*.45,foot=sign<0?79:340;
     const pants=gm(state.trousers);
     const cx=C+(pants.cuffs[sign>0?1:0]-(pants.pants[0]+pants.pants[2])/2)*(f?1.045:1.055);
     function leg(a,b){clip([[C,a],[C+sign*180,a],[C+sign*180,b],[C,b]],drawPantsAndBoots);}
@@ -267,14 +283,15 @@ function drawCommand({key,frame}){
       addAccessory('scanner',-18,-21,36,30);
     });
   }
-  arm(-1,reach?137:140,reach?208:220,reach?93:wind?119:161,reach?279:291);
+  if(field)arm(-1,...field.slice(3,7));
+  else arm(-1,reach?137:140,reach?208:220,reach?93:wind?119:161,reach?279:291);
   if(!wind)arm(1,ex,ey,wx,wy);
   at(hip,base,lean,()=>{
     ctx.scale(.54,.56);ctx.translate(-C,-386);
     ctx.save();ctx.beginPath();ctx.rect(C-18,123,36,76);ctx.clip();drawFace();ctx.restore();
     clip([[C-52,365],[C-56,226],[C-87,135],[C,100],[C+87,135],[C+56,226],[C+52,365],[C+90,442],[C-91,442]],()=>drawTop(tr));
     if(state.waist==='pouch')addAccessory('pouch',f?110:101,387,77,48);
-    at(C,162,wind?.18:-.04,()=>{
+    at(C,162,field?field[2]:wind?.18:-.04,()=>{
       ctx.translate(-C,-168);
       ctx.save();ctx.beginPath();ctx.rect(C-65,0,130,f?168:139);ctx.clip();ctx.translate(C+11,0);ctx.scale(.83,1);ctx.translate(-C,0);drawFace();ctx.restore();
       drawHair();headgear();
@@ -282,6 +299,7 @@ function drawCommand({key,frame}){
     if(state.neck==='scarf')addAccessory('scarf',C-62,f?153:122,124,108);
   });
   if(wind)arm(1,ex,ey,wx,wy);
+  if(field){ctx.restore();return;}
   // Wrist light stays attached to the scanner, including on the mirrored side.
   at(wx,wy,0,()=>{
     const radius=wind?49:reach?36:21,color=commandColors[key];

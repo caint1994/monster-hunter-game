@@ -270,3 +270,16 @@
 .seeker-command>div:last-child{width:44%;padding:10px 0;border-block:1px solid var(--pulse);color:white;font:bold clamp(16px,4.8vw,23px)/1.15 system-ui;overflow-wrap:anywhere}
 .seeker-command small{display:block;color:var(--pulse);font:bold 10px/1.3 system-ui;letter-spacing:1px;margin-bottom:5px}
 @keyframes seeker-arrive{from{opacity:0;transform:translateX(var(--start))}12%,94%{opacity:1;transform:none}to{opacity:0}}
+
+/* Leave room on the outside of each platform without moving HUD or hit targets. */
+.battle-stage-3d .field-seeker{
+  position:absolute;top:0;left:-6%;width:55%;max-width:140px;height:auto;
+  z-index:0;pointer-events:none;filter:drop-shadow(0 3px 2px #02081899);
+}
+.battle-stage-3d .arena-enemy .field-seeker{left:auto;right:-6%;transform:scaleX(-1)}
+.battle-stage-3d .battle-artwork:has(~ .field-seeker[data-stance]){
+  max-width:79%;margin-inline: auto 0;
+}
+.battle-stage-3d .arena-enemy .battle-artwork:has(~ .field-seeker[data-stance]){
+  margin-inline:0 auto;
+}
