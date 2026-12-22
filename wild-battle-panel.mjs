@@ -46,7 +46,7 @@ export function renderWildBattlePanel({root, client, view=client.view(), execute
     add("span",charge+" / 100",overload.summary);
     const meter=add("progress","",overload.summary);meter.max=100;meter.value=charge;meter.setAttribute("aria-label","Scanner Overload");
     const unavailable=locked||charge!==100;
-    const hint=add("p","At 100, use a Seeker power before your move or spend your turn on your monster’s ultimate. After a Surge, gains drop to ¼ for one refill (rounded down).",overload.options);
+    const hint=add("p","At 100, use a Seeker power before your move or spend your turn on your monster’s ultimate. After Surge, the next refill earns 30% per hit (rounded down, max +5).",overload.options);
     hint.className="scanner-hint";
     const powers={amplify:"Amplify · Next hit +50%",heal:"Reconstruct · Heal 40% max HP",firewall:"Phase Shield · Block next hit",reboot:"Reboot · Clear conditions and stat drops",disrupt:"Disrupt · Suppress passive for 3 turns"};
     const invalid={heal:state.playerHP>=state.playerMaxHP,reboot:!state.playerCondition&&!Object.values(state.playerStages||{}).some(n=>n<0),disrupt:state.enemyHasPassive===false,firewall:state.overload?.firewall,amplify:state.overload?.amplify};

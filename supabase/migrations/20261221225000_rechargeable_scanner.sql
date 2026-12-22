@@ -62,7 +62,7 @@ begin
   if prior=body then raise exception 'Missing overload clause in %',fn;end if;
   prior:=body;
   body:=replace(body,$old$amount))) end$old$,$new$case when coalesce((m->>'cooling')::boolean,false)
-    then amount/4
+    then least(5,amount*3/10)
     else amount end)))$new$);
   if prior=body then raise exception 'Missing overload clause in %',fn;end if;
   execute body;
@@ -90,10 +90,10 @@ begin
   body:=replace(body,$old$p_used is not null or coalesce$old$,$new$coalesce$new$);
   if prior=body then raise exception 'Missing overload clause in %',fn;end if;
   prior:=body;
-  body:=replace(body,$old$p_charge+10+case when p_advantage then 5 else 0 end+case when p_knockout then 15 else 0 end$old$,$new$p_charge+(10+case when p_advantage then 5 else 0 end+case when p_knockout then 15 else 0 end)*case when p_used='surge' then 1 else 4 end/4$new$);
+  body:=replace(body,$old$p_charge+10+case when p_advantage then 5 else 0 end+case when p_knockout then 15 else 0 end$old$,$new$p_charge+case when p_used='surge' then least(5,(10+case when p_advantage then 5 else 0 end+case when p_knockout then 15 else 0 end)*3/10) else 10+case when p_advantage then 5 else 0 end+case when p_knockout then 15 else 0 end end$new$);
   if prior=body then raise exception 'Missing recharge clause in %',fn;end if;
   prior:=body;
-  body:=replace(body,$old$p_charge+8+case when p_guarded then 12 else 0 end$old$,$new$p_charge+(8+case when p_guarded then 12 else 0 end)*case when p_used='surge' then 1 else 4 end/4$new$);
+  body:=replace(body,$old$p_charge+8+case when p_guarded then 12 else 0 end$old$,$new$p_charge+case when p_used='surge' then least(5,(8+case when p_guarded then 12 else 0 end)*3/10) else 8+case when p_guarded then 12 else 0 end end$new$);
   if prior=body then raise exception 'Missing recharge clause in %',fn;end if;
   execute body;
 
@@ -131,7 +131,7 @@ effect:=private.scanborn_overload_support$new$);
     or private.scanborn_overload_charge(92,'heal','received',4,false,false,false)<>100
     or seeker_arena.pvp_charge('{"charge":92,"used":true}',8)->>'charge'<>'100'
     or private.scanborn_overload_charge(0,'surge','received',4,false,false,true)<>5
-    or private.scanborn_overload_charge(0,'surge','dealt',4,true,true,false)<>7
-    or seeker_arena.pvp_charge('{"charge":0,"cooling":true}',10)->>'charge'<>'2'
+    or private.scanborn_overload_charge(0,'surge','dealt',4,true,true,false)<>5
+    or seeker_arena.pvp_charge('{"charge":0,"cooling":true}',10)->>'charge'<>'3'
   then raise exception 'Recharge regression';end if;
 end $migration$;

@@ -13077,7 +13077,7 @@ function surgeDescription(m){
 }
 function chargeOverload(b,amount){
   if(!b.overload)return;
-  const gain=b.overload.used==="surge"?Math.floor(amount/4):amount;
+  const gain=b.overload.used==="surge"?Math.min(5,Math.floor(amount*0.3)):amount;
   b.overload.charge=Math.min(100,b.overload.charge+gain);
 }
 function rebootNeeded(b){
