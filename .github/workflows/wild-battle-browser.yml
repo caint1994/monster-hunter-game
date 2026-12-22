@@ -19,6 +19,7 @@ on:
       - 'solmystra.js'
       - 'ferravex.js'
       - 'gearmantis.js'
+      - 'steelarchon.js'
       - 'mourveil.js'
       - 'tests/mourveil-frame-timing.test.cjs'
       - 'tests/emberfang-stills*'
