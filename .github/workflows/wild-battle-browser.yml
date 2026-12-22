@@ -16,6 +16,7 @@ on:
       - 'tempestalon.js'
       - 'luminala.js'
       - 'prismwing.js'
+      - 'solmystra.js'
       - 'tests/emberfang-stills*'
       - 'emberfang.js'
       - 'battle-moves.js'
