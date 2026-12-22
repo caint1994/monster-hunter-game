@@ -155,19 +155,24 @@ test('real native game and combat screen route every online control, replay atta
   for(const [move,name] of [['Overload:firewall','Phase Shield'],['Surge','Beacon of the Deep']]){
    const frame={a:m.team[0],b:m.enemyTeam[0],ia:0,ib:0,turn:1};
    const key=move==='Surge'?'surge':'firewall',poses=[];
+   const snapshots=[];
    const observer=new MutationObserver(records=>{
     for(const {target} of records){
      const banner=target.closest('.seeker-command.rival-command');
      if(!banner||!banner.textContent.includes(name))continue;
      const pose=Number(target.dataset.pose);
      if(new DOMMatrix(getComputedStyle(target).transform).a!==-1)throw Error('Rival must face left');
-     compare(target,key,pose);
+     const snapshot=document.createElement('canvas');
+     snapshot.width=snapshot.height=512;
+     snapshot.getContext('2d').drawImage(target,0,0);
+     snapshots.push(snapshot);
      poses.push(pose);
     }
    });
    observer.observe(document.body,{subtree:true,attributeFilter:['data-pose']});
    await window.ScanbornNativePvP.animate({side:'b',move,name,performed:true,frame},null,m);
    observer.disconnect();
+   snapshots.forEach((snapshot,i)=>compare(snapshot,key,poses[i]));
    results.push(poses);
    if(document.querySelector('.seeker-command'))throw Error('Command did not clear');
   }

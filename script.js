@@ -13199,18 +13199,19 @@ function seekerCommand(key,actor,source,rival=false,title="",opponentLook=null){
       const start=performance.now();
       const cues=surge?[0,520,930,1055,1290]:[0,320,645,790,990];
       api.loadAssets(look).then(()=>{
-        function paint(){
-          if(!banner.isConnected)return;
-          const elapsed=performance.now()-start;
-          if(elapsed>=duration)return;
-          const frame=cues.filter(t=>t<=elapsed).length-1;
+        function paint(frame){
+          if(!banner.isConnected||!canvas.isConnected)return;
           try{
             api.renderCommand(canvas,look,key,frame);
             canvas.dataset.pose=String(frame);
-          }catch{canvas.remove();return;}
-          if(frame<4)setTimeout(paint,Math.ceil(cues[frame+1]-elapsed));
+          }catch{canvas.remove();}
         }
-        paint();
+        // Queue each drawing once. A busy frame must not drop the wind-up
+        // or point by jumping straight to the current wall-clock pose.
+        cues.forEach((cue,frame)=>{
+          if(frame===0)paint(0);
+          else setTimeout(()=>paint(frame),Math.max(0,cue-(performance.now()-start)));
+        });
       }).catch(()=>canvas.remove());
     }
     banner.append(speech);
