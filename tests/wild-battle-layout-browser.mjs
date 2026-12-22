@@ -128,7 +128,8 @@ try {
  assert.deepEqual(await mobile.evaluate(()=>[calls,currentBattle.overload.charge,!!pacedBattle]),[['Cyclone Dive','damage'],0,false]);
  await mobile.emulateMedia({reducedMotion:'reduce'});
  assert.ok(await mobile.evaluate(()=>{
-   chargeOverload(currentBattle,99);
+   for(let i=0;i<33;i++)chargeOverload(currentBattle,15);
+   if(currentBattle.overload.charge!==99)return false;
    if(overloadAvailable(currentBattle,'amplify'))return false;
    chargeOverload(currentBattle,10);
    document.querySelector('[data-overload=amplify]').click();

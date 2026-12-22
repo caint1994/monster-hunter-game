@@ -24,6 +24,9 @@ begin
   body:=replace(body,$old$enemy_meter:=seeker_arena.pvp_charge(enemy_meter,8);$old$,$new$end if;
      enemy_meter:=seeker_arena.pvp_charge(enemy_meter,8);$new$);
   if prior=body then raise exception 'Missing overload clause in %',fn;end if;
+  prior:=body;
+  body:=replace(body,$old$surge:=true;meter:=meter||$old$,$new$surge:=true;meter:=meter||'{"cooling":true}'::jsonb||$new$);
+  if prior=body then raise exception 'Missing recharge clause in %',fn;end if;
   execute body;
 
   fn:='seeker_arena.pvp_actions(jsonb,integer,jsonb,integer,jsonb,jsonb,text,integer,jsonb,text)'::regprocedure;
@@ -44,8 +47,13 @@ begin
   prior:=body;
   body:=replace(body,$old$(m->>'name')||' activated '$old$,$new$'Seeker activated '$new$);
   if prior=body then raise exception 'Missing overload clause in %',fn;end if;
+  prior:=body;
+  body:=replace(body,$old$"used":false$old$,$new$"used":false,"cooling":false$new$);
+  if prior=body then raise exception 'Missing recharge clause in %',fn;end if;
   execute body;
 
+  -- A guarded hit arrives in two pieces (12 bonus and 8 base).
+  -- During recovery these sum to 3+2, matching the 5 awarded offline.
   fn:='seeker_arena.pvp_charge(jsonb,integer)'::regprocedure;
   if (select md5(prosrc) from pg_proc where oid=fn)<>'e55d4b2c8b973551aae77224137d643b' then raise exception 'Unexpected version of %',fn;end if;
   body:=pg_get_functiondef(fn);
@@ -53,7 +61,9 @@ begin
   body:=replace(body,$old$case when coalesce((m->>'used')::boolean,false) then m else jsonb_set(m,$old$,$new$jsonb_set(m||'{"used":false}'::jsonb,$new$);
   if prior=body then raise exception 'Missing overload clause in %',fn;end if;
   prior:=body;
-  body:=replace(body,$old$amount))) end$old$,$new$amount)))$new$);
+  body:=replace(body,$old$amount))) end$old$,$new$case when coalesce((m->>'cooling')::boolean,false)
+    then amount/4
+    else amount end)))$new$);
   if prior=body then raise exception 'Missing overload clause in %',fn;end if;
   execute body;
 
@@ -79,6 +89,12 @@ begin
   prior:=body;
   body:=replace(body,$old$p_used is not null or coalesce$old$,$new$coalesce$new$);
   if prior=body then raise exception 'Missing overload clause in %',fn;end if;
+  prior:=body;
+  body:=replace(body,$old$p_charge+10+case when p_advantage then 5 else 0 end+case when p_knockout then 15 else 0 end$old$,$new$p_charge+(10+case when p_advantage then 5 else 0 end+case when p_knockout then 15 else 0 end)*case when p_used='surge' then 1 else 4 end/4$new$);
+  if prior=body then raise exception 'Missing recharge clause in %',fn;end if;
+  prior:=body;
+  body:=replace(body,$old$p_charge+8+case when p_guarded then 12 else 0 end$old$,$new$p_charge+(8+case when p_guarded then 12 else 0 end)*case when p_used='surge' then 1 else 4 end/4$new$);
+  if prior=body then raise exception 'Missing recharge clause in %',fn;end if;
   execute body;
 
   fn:='private.scanborn_spend_wild_support(uuid,uuid,integer,text)'::regprocedure;
@@ -103,7 +119,7 @@ effect:=private.scanborn_overload_support$new$);
   if (select md5(prosrc) from pg_proc where oid=fn)<>'85d889d5df2603776ef5d89bfa9355ce' then raise exception 'Unexpected version of %',fn;end if;
   body:=pg_get_functiondef(fn);
   prior:=body;
-  body:=replace(body,$old$'used','surge'$old$,$new$'used',null,'amplify',false$new$);
+  body:=replace(body,$old$'used','surge'$old$,$new$'used','surge','amplify',false$new$);
   if prior=body then raise exception 'Missing overload clause in %',fn;end if;
   prior:=body;
   body:=replace(body,$old$damage:=p_raw_damage;$old$,$new$damage:=case when coalesce((meter->>'amplify')::boolean,false) then round(p_raw_damage*1.5)::integer else p_raw_damage end;$new$);
@@ -114,5 +130,8 @@ effect:=private.scanborn_overload_support$new$);
     or private.scanborn_overload_available(99,null,50,100,80,'surge',false,false)
     or private.scanborn_overload_charge(92,'heal','received',4,false,false,false)<>100
     or seeker_arena.pvp_charge('{"charge":92,"used":true}',8)->>'charge'<>'100'
+    or private.scanborn_overload_charge(0,'surge','received',4,false,false,true)<>5
+    or private.scanborn_overload_charge(0,'surge','dealt',4,true,true,false)<>7
+    or seeker_arena.pvp_charge('{"charge":0,"cooling":true}',10)->>'charge'<>'2'
   then raise exception 'Recharge regression';end if;
 end $migration$;

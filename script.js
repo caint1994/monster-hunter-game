@@ -13077,7 +13077,8 @@ function surgeDescription(m){
 }
 function chargeOverload(b,amount){
   if(!b.overload)return;
-  b.overload.charge=Math.min(100,b.overload.charge+amount);
+  const gain=b.overload.used==="surge"?Math.floor(amount/4):amount;
+  b.overload.charge=Math.min(100,b.overload.charge+gain);
 }
 function rebootNeeded(b){
   return !!combatCondition(b.player)||Object.values(b.stages?.get(b.player)||{}).some(n=>n<0);
@@ -13118,7 +13119,7 @@ function applySurgeEffect(b,effect,dealt){
 function spendOverload(b,key){
   if(!overloadAvailable(b,key))return;
   const meter=b.overload;
-  meter.used=key; // Last activation for battle telemetry only.
+  meter.used=key; // Only an ultimate slows the following refill.
   meter.activations=(meter.activations||0)+1;
   meter.charge=0;
   if(key==="surge"){

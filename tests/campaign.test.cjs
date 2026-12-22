@@ -176,9 +176,9 @@ for(const rechargeable of [false,true])test((rechargeable?"Rechargeable · ":"Si
   ["tower",100,3,50],["region",1,3,25],["region",2,3,25],["region",3,3,50],
   ["region",4,3,50],["championship",1,3,25],["championship",1,3,50]];
  // Same seeds with unlimited meter refills. Retain both sets of drift limits.
- const reference=rechargeable?{standard:{n:504,wins:384,turns:4398},rival:{n:336,wins:243,turns:8330},
-  tower:{n:252,wins:154,turns:7039},region:{n:336,wins:214,turns:10150},
-  championship:{n:168,wins:54,turns:5390}}:{standard:{n:504,wins:383,turns:4399},rival:{n:336,wins:225,turns:8810},
+ const reference=rechargeable?{standard:{n:504,wins:383,turns:4399},rival:{n:336,wins:218,turns:8536},
+  tower:{n:252,wins:126,turns:7298},region:{n:336,wins:198,turns:10303},
+  championship:{n:168,wins:39,turns:5362}}:{standard:{n:504,wins:383,turns:4399},rival:{n:336,wins:225,turns:8810},
   tower:{n:252,wins:124,turns:7270},region:{n:336,wins:196,turns:10473},
   championship:{n:168,wins:30,turns:5284}};
  const groups={},seen=new Set();
@@ -255,8 +255,8 @@ for(const rechargeable of [false,true])test((rechargeable?"Rechargeable · ":"Si
  }
  assert.equal(repeated>0,rechargeable);
  assert.equal(result.n,1008);
- assert.ok(Math.abs(result.wins-(rechargeable?620:500))/result.n<=.03,"Tower win rate drift: "+JSON.stringify(result));
- assert.ok(Math.abs(result.turns-(rechargeable?27976:28478))/result.n<=1,"Tower duration drift: "+JSON.stringify(result));
+ assert.ok(Math.abs(result.wins-(rechargeable?539:500))/result.n<=.03,"Tower win rate drift: "+JSON.stringify(result));
+ assert.ok(Math.abs(result.turns-(rechargeable?28770:28478))/result.n<=1,"Tower duration drift: "+JSON.stringify(result));
  assert.ok(result.switches<=1173*.75,"Enemy switches must decline at least 25%: "+JSON.stringify(result));
 });
 
