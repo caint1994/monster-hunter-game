@@ -130,6 +130,21 @@ test('real native game and combat screen route every online control, replay atta
  });
  assert.equal(replayed.count,1);assert.equal(replayed.calls.length,1);
  assert.equal(replayed.calls[0].source,'playerBattleMonster');assert.equal(replayed.calls[0].target,'enemyBattleMonster');
+ // The main stage keeps both Seekers behind the monster rigs at phone sizes.
+ await page.waitForFunction(()=>document.querySelectorAll('.field-seeker[data-stance="stance"]').length===2);
+ for(const width of [320,390,430]){
+  await page.setViewportSize({width,height:844});
+  const positions=await page.evaluate(()=>[playerBattleMonster,enemyBattleMonster].map((host,i)=>{
+   const c=host.querySelector('.field-seeker'),art=host.querySelector('.battle-artwork');
+   const rect=c.getBoundingClientRect(),monster=art.getBoundingClientRect();
+   const facing=getComputedStyle(c).transform==='none'?1:new DOMMatrix(getComputedStyle(c).transform).a;
+   const dx=(rect.left+rect.right-monster.left-monster.right)/2;
+   return rect.width>0&&rect.height>0&&(i?dx>0&&facing<0:dx<0&&facing>0)&&
+    +getComputedStyle(c).zIndex<+getComputedStyle(art).zIndex;
+  }));
+  assert.deepEqual(positions,[true,true]);
+ }
+ await page.setViewportSize({width:390,height:844});
  // Compare the actual rival cut-in pixels to the saved outfit, including accessories.
  const commands=await page.evaluate(async()=>{
   const api=window.ScanbornSeekerAvatar,m=fakePvP.m;
@@ -154,6 +169,7 @@ test('real native game and combat screen route every online control, replay atta
   const results=[];
   for(const [move,name] of [['Overload:firewall','Phase Shield'],['Surge','Beacon of the Deep']]){
    const frame={a:m.team[0],b:m.enemyTeam[0],ia:0,ib:0,turn:1};
+   compare(enemyBattleMonster.querySelector('.field-seeker'),'stance',0);
    const key=move==='Surge'?'surge':'firewall',poses=[];
    const snapshots=[];
    const observer=new MutationObserver(records=>{
@@ -205,6 +221,29 @@ test('real native game and combat screen route every online control, replay atta
  await page.waitForFunction(()=>fakePvP.calls.some(c=>c.p_action==='replace'));
  assert.equal(await page.evaluate(()=>fakePvP.calls.filter(c=>c.p_action==='replace').at(-1).p_arg.turn),3);
  assert.deepEqual(await page.evaluate(()=>['monsterCollection','monsterInventory','monsterDiscoveryExpansion'].map(k=>localStorage.getItem(k))),storage);
+ // A replacement is not a match defeat. Only the terminal result moves both trainers.
+ assert.equal(await page.locator('.field-seeker[data-stance=stance]').count(),2);
+ // A final snapshot arrives before its attack, KO and result poses have played.
+ await page.evaluate(()=>{
+  const m=fakePvP.m;
+  m.active=1;m.hp=m.team[1].hp;m.enemyHp=0;m.enemyTeam[0].hp=0;
+  Object.assign(m,{phase:'done',result:'Victory',note:'Victory',locked:false,replacement:false,actions:[]});
+  const frame={a:m.team[1],b:m.enemyTeam[0],ia:1,ib:0,turn:3,field:m.field,oa:m.overload,ob:m.enemyOverload};
+  m.events.push({seq:3,side:'a',move:'physical',name:'Quick Strike',damage:300,frame});
+  m.eventSeq=3;void fakePvP.poll();
+ });
+ const resultHidden=()=>page.evaluate(()=>!['pvpTimer','pvpActionStatus','battleTurnStatus'].some(id=>document.getElementById(id).textContent.includes('Victory'))&&
+  document.getElementById('battleResult').style.display==='none'&&document.getElementById('pvpExitBattle').disabled);
+ await page.waitForFunction(()=>document.getElementById('pvpActionStatus').textContent==='Resolving turn');
+ assert.ok(await resultHidden(),'Attack must not announce the result');
+ await page.waitForFunction(()=>document.getElementById('enemyHealthText').textContent.startsWith('0 /'));
+ await page.waitForTimeout(1100); // Let the one-second header clock refresh during the KO.
+ assert.ok(await resultHidden(),'Clock ticks must not reveal victory during defeat');
+ await page.waitForFunction(()=>document.querySelectorAll('.field-seeker[data-frame="4"]').length===2,null,{timeout:10000});
+ assert.deepEqual(await page.locator('.field-seeker').evaluateAll(nodes=>nodes.map(c=>c.dataset.stance)),['victory','loss']);
+ assert.ok(await resultHidden(),'Wait for the monster poses after the Seekers settle');
+ await page.waitForFunction(()=>document.getElementById('battleResult').style.display==='block');
+ assert.deepEqual(await page.evaluate(()=>['pvpTimer','pvpActionStatus','battleResultTitle'].map(id=>document.getElementById(id).textContent)),['Victory','Victory','Victory']);
  assert.deepEqual(errors,[]);
  await context.close();
  }finally{await browser.close();await new Promise(r=>server.close(r));}

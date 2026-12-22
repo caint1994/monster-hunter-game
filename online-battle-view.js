@@ -117,7 +117,8 @@ function create(native,submit){
     const images=root.querySelectorAll('#playerBattleMonster img,#enemyBattleMonster img');
     if(match.phase==='active')status.hidden=!Array.from(images).some(img=>!img.complete);
   }
-  byId('pvpTimer').textContent=match.phase==='active'?'Turn '+match.turn+' · '+remaining+'s':match.result||'Complete';
+  byId('pvpTimer').textContent=match.phase==='active'?'Turn '+match.turn+' · '+remaining+'s':
+    playing?'Turn '+match.turn:match.result||'Complete';
  }
  function panel(group){
   const id=group==='items'?'battleItemsPanel':'squadSwitchPanel',box=byId(id),other=byId(group==='items'?'squadSwitchPanel':'battleItemsPanel');
@@ -154,6 +155,22 @@ function create(native,submit){
  }
  root.addEventListener('click',capture,true);
  root.addEventListener('change',e=>{if(active&&(e.target.id==='weatherChoice'||e.target.id==='hazardChoice')){e.stopImmediatePropagation();refreshField();}},true);
+ // Keep the HUD in playback mode through the native result poses. Repeated
+ // snapshots and clock ticks must not disclose the outcome during this wait.
+ function finishMatch(){
+  const generation=token;
+  playing=true;
+  const complete=()=>{
+    if(!active||generation!==token)return;
+    playing=false;
+    drawControls();
+  };
+  try{
+    const presentation=native.result(match);
+    if(presentation?.then)presentation.then(complete,complete);
+    else playing=false;
+  }catch{playing=false;}
+ }
  async function playEvents(generation){
   if(playing||!active)return;
   playing=true;drawControls();
@@ -180,7 +197,7 @@ function create(native,submit){
       // Reconcile from the authoritative snapshot if bounded history was missed.
       shownSeq=match.eventSeq||shownSeq;shownFrame=frameFrom(match);
       if(shownFrame)native.frame(shownFrame,match);
-      if(match.phase==='done')native.result(match);
+      if(match.phase==='done')finishMatch();
       drawControls();
     }
   }
@@ -196,15 +213,15 @@ function create(native,submit){
     if(!native.mount(m))return false;
     active=true;token++;match=m;shownSeq=m.eventSeq||0;shownFrame=frameFrom(m);
     byId('pvpBattleHeader').hidden=false;native.frame(shownFrame,m);
-    byId('battleLog').textContent=m.note||'Choose your move.';
-    if(m.phase==='done')native.result(m);
+    byId('battleLog').textContent=m.phase==='done'?'Battle complete.':m.note||'Choose your move.';
+    if(m.phase==='done')finishMatch();
     drawControls();return true;
   }
   if(match.id!==m.id){stop();return present(m);}
   match=m;
   if(!playing){
     if((m.eventSeq||0)>shownSeq&&(m.events||[]).some(e=>e.seq===shownSeq+1))void playEvents(token);
-    else{shownSeq=m.eventSeq||shownSeq;shownFrame=frameFrom(m);native.frame(shownFrame,m);if(m.phase==='done')native.result(m);}
+    else{shownSeq=m.eventSeq||shownSeq;shownFrame=frameFrom(m);native.frame(shownFrame,m);if(m.phase==='done')finishMatch();}
   }
   drawControls();return true;
  }

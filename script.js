@@ -204,7 +204,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const [{createWildBattleClient}, {renderWildBattlePanel}, {createWildBattleVisuals}] = await Promise.all([
           import("./wild-battle-client.mjs?v=20261222-scanner1"),
           import("./wild-battle-panel.mjs?v=20261222-scanner1"),
-          import("./wild-battle-visuals.mjs?v=20261222-scanner1")
+          import("./wild-battle-visuals.mjs?v=20261222-field1")
         ]);
         if (accountEnded) return;
         secureWildPanelRenderer = renderWildBattlePanel;
@@ -11151,6 +11151,8 @@ function renderArenaMonster(container, monster) {
   info.textContent = monster.name + " • Level " + monster.level;
   const art = createBattleArtwork(monster, container === playerBattleMonster ? "player" : "enemy");
   container.replaceChildren(art, info, createTypeIdentity(monster));
+  if(container===playerBattleMonster)mountFieldSeeker(container);
+  else if(currentBattle?.online||currentBattle?.rivalSquad)mountFieldSeeker(container,true,currentBattle.opponentLook);
   globalThis.window?.ScanbornPolishFX?.creature(art,monster,battleElements(monster));
   if(container===enemyBattleMonster)globalThis.window?.ScanbornPolishFX?.arena(container.closest?.(".battle-stage-3d"),getBattleType(monster));
   void window.ScanbornArtwork?.loadMotion(monster.name);
@@ -11377,6 +11379,7 @@ function finishBattle(won, message) {
   currentBattle.beginnerHelp=help.show;
   stopEasyBattle(currentBattle,"");
   const presentMotion=()=>{
+  if(typeof finishFieldSeekers==="function")finishFieldSeekers(won);
   globalThis.window?.ScanbornWeather?.sync(null);
   globalThis.window?.ScanbornBattleFX?.finish();
   const winnerArt = (won?playerBattleMonster:enemyBattleMonster).querySelector(".creature-artwork");
@@ -13172,6 +13175,45 @@ function commandAppearance(api,rival,opponentLook){
     : api.fromProfile(expansion.profile||{});
   return {...look,wrist:"scanner"};
 }
+// Keep the trainer outside the creature rig so attacks, hit effects and
+// replacements affect only the monster. No game state depends on artwork.
+const fieldSeekers=new WeakMap();
+function mountFieldSeeker(host,rival=false,profile=null){
+  try{
+    const api=window.ScanbornSeekerAvatar;
+    if(!api?.renderCommand)return;
+    const look=commandAppearance(api,rival,profile);
+    const canvas=document.createElement("canvas");
+    canvas.className="field-seeker";
+    canvas.setAttribute("aria-hidden","true");
+    const entry={canvas,look,pose:"stance",ready:false};
+    fieldSeekers.set(host,entry);
+    host.append(canvas);
+    api.loadAssets(look).then(()=>{
+      if(!canvas.isConnected)return;
+      entry.ready=true;
+      paintFieldSeeker(entry,entry.pose==="stance"?0:4);
+    }).catch(()=>canvas.remove());
+  }catch{/* A missing outfit cannot interrupt a battle. */}
+}
+function paintFieldSeeker(entry,frame){
+  const {canvas,look,pose}=entry;
+  if(!entry.ready||!canvas.isConnected)return;
+  try{
+    window.ScanbornSeekerAvatar.renderCommand(canvas,look,pose,frame);
+    canvas.dataset.stance=pose;
+    canvas.dataset.frame=String(frame);
+  }catch{canvas.remove();}
+}
+function finishFieldSeekers(won){
+  for(const host of [playerBattleMonster,enemyBattleMonster]){
+    const entry=fieldSeekers.get(host);
+    if(!entry?.canvas.isConnected||entry.pose!=="stance")continue;
+    entry.pose=(host===playerBattleMonster)===won?"victory":"loss";
+    if(document.hidden||reducedMotionRequested())paintFieldSeeker(entry,4);
+    else [0,240,480,740,1120].forEach((ms,i)=>setTimeout(()=>paintFieldSeeker(entry,i),ms));
+  }
+}
 function seekerCommand(key,actor,source,rival=false,title="",opponentLook=null){
   let banner;
   try{
@@ -13976,7 +14018,7 @@ function renderSecureWild({deferFinish=false}={}){
   const normalize=combat=>({...combat,name:(combat.name||combat.species)==="Luminox"?"Luminala":combat.name||combat.species});
   const moveLabel=(combat,key)=>moveTitle(normalize(combat),key);
   secureWildVisuals ||= secureWildVisualFactory?.({
-    document,win:window,command:seekerCommand,
+    document,win:window,command:seekerCommand,mountFieldSeeker,finishFieldSeekers,
     artwork:(combat,side)=>createBattleArtwork(normalize(combat),side),
     identity:combat=>createTypeIdentity(normalize(combat)),
     moveLabel,signatureLabel:combat=>surgeFor(normalize(combat)).name,
@@ -14105,7 +14147,7 @@ function onlineNativeFrame(frame,match){
   const transitions=globalThis.window?.ScanbornTransitions;
   const playerToken=old&&changedPlayer?transitions?.capture(b,'player',b.playerHP<=0):null;
   const enemyToken=old&&changedEnemy?transitions?.capture(b,'enemy',b.enemyHP<=0):null;
-  Object.assign(b,{player,enemy,playerHP:left.hp,enemyHP:right.hp,playerMaxHP:left.maxHp,enemyMaxHP:right.maxHp,playerSignal:left.signal||0,enemySignal:right.signal||0,playerGuard:left.guard,playerShield:left.shield,enemyGuard:right.guard,turn:frame.turn||match.turn,
+  Object.assign(b,{player,enemy,opponentLook:match.opponentLook,playerHP:left.hp,enemyHP:right.hp,playerMaxHP:left.maxHp,enemyMaxHP:right.maxHp,playerSignal:left.signal||0,enemySignal:right.signal||0,playerGuard:left.guard,playerShield:left.shield,enemyGuard:right.guard,turn:frame.turn||match.turn,
     weather:frame.field?.weather,hazards:{player:frame.field?.hazards?.[onlineVisualSeat],enemy:frame.field?.hazards?.[own?'b':'a']},overload:(own?frame.oa:frame.ob)||{charge:0,used:false}});
   b.conditions.clear();b.stages.clear();
   for(const [m,row] of [[player,left],[enemy,right]]){
@@ -14217,24 +14259,34 @@ window.ScanbornNativePvP={
     battleControls.inert=true;
     window.ScanbornWeather?.sync(null);window.ScanbornBattleFX?.finish();
     if(!draw&&onlineVisualBattle){
+      if(typeof finishFieldSeekers==="function")finishFieldSeekers(won);
       const winner=(won?playerBattleMonster:enemyBattleMonster).querySelector('.creature-artwork'),loser=(won?enemyBattleMonster:playerBattleMonster).querySelector('.creature-artwork');
       let finished=false;try{if(!window.EmberfangRig?.active(winner)&&!window.EmberfangRig?.active(loser))finished=window.ScanbornMotion?.finish(winner,loser)===true;}catch{}
       if(!finished)try{finished=finishNativeBattleMotion(winner,loser);}catch{}
       if(!finished)window.scanbornReactions?.finish(winner,loser);
       battleResultArtwork.replaceChildren(createArtwork(won?onlineVisualBattle.player:onlineVisualBattle.enemy,true));
       if(won)battleResultArtwork.appendChild(celebrationArt());
-      playGameSound(won?'victory':'defeat');window.ScanbornMusic?.cue(won?'victory':'defeat','pvp-'+match.id,'home');
-      window.ScanbornTransitions?.result(onlineVisualBattle,won,0);
     }
-    document.getElementById('battleResultTitle').textContent=match.result;
-    document.getElementById('battleResultContext').textContent=(match.mode==='casual'?'Casual':'Competitive')+' · '+(match.channel==='friend'?'Friend battle':'Online battle');
-    document.getElementById('battleResultOverview').replaceChildren();
-    document.getElementById('battleResultMessage').textContent=match.note||'Battle complete.';
-    document.getElementById('storyBattleVictory').hidden=true;document.getElementById('continueClubInvite').hidden=true;
-    battleAgainButton.textContent='RETURN TO ONLINE ARENA';
     const finishedBattle=onlineVisualBattle;
-    const reveal=()=>{if(onlineNativeActive&&onlineResultShown&&onlineVisualBattle===finishedBattle)battleResult.style.display='block';};
-    if(draw||reducedMotionRequested()||document.hidden)reveal();else setTimeout(reveal,3600);
+    const reveal=()=>{
+      if(!onlineNativeActive||!onlineResultShown||onlineVisualBattle!==finishedBattle)return;
+      document.getElementById('battleResultTitle').textContent=match.result;
+      document.getElementById('battleResultContext').textContent=(match.mode==='casual'?'Casual':'Competitive')+' · '+(match.channel==='friend'?'Friend battle':'Online battle');
+      document.getElementById('battleResultOverview').replaceChildren();
+      document.getElementById('battleResultMessage').textContent=match.note||'Battle complete.';
+      document.getElementById('storyBattleVictory').hidden=true;document.getElementById('continueClubInvite').hidden=true;
+      battleAgainButton.textContent='RETURN TO ONLINE ARENA';
+      battleResult.style.display='block';
+      if(!draw&&finishedBattle){
+        playGameSound(won?'victory':'defeat');
+        window.ScanbornMusic?.cue(won?'victory':'defeat','pvp-'+match.id,'home');
+        window.ScanbornTransitions?.result(finishedBattle,won,0);
+      }
+    };
+    if(draw||reducedMotionRequested()||document.hidden){reveal();return;}
+    // The controller awaits the existing final pose window before updating
+    // the header, enabling dismissal or announcing the result.
+    return new Promise(resolve=>setTimeout(resolve,3600)).then(reveal);
   },
   unmount(){
     if(!onlineNativeActive)return;
