@@ -135,20 +135,50 @@ test('real native game and combat screen route every online control, replay atta
   const api=window.ScanbornSeekerAvatar,m=fakePvP.m;
   const look={...m.opponentLook.avatarV4.choices,wrist:'scanner'};
   await api.loadAssets(look);
-  const expected=api.renderAvatar(document.createElement('canvas'),look).toDataURL();
+  // Compare raster pixels instead of encoded PNG bytes. Chromium can switch
+  // between GPU and software compositing after repeated canvas reads.
+  function pixels(canvas){
+   return canvas.getContext('2d').getImageData(0,0,512,512).data;
+  }
+  function compare(canvas,key,pose){
+   const actual=pixels(canvas);
+   const reference=pixels(api.renderCommand(document.createElement('canvas'),look,key,pose));
+   let visible=0,delta=0;
+   for(let i=0;i<actual.length;i+=4){
+    if(!actual[i+3]&&!reference[i+3])continue;
+    visible++;
+    for(let c=0;c<4;c++)delta+=Math.abs(actual[i+c]-reference[i+c]);
+   }
+   if(visible<10000||delta/(4*visible)>3)throw Error(key+' pose '+pose+' outfit mismatch, pixels '+visible+' delta '+delta/(4*visible));
+  }
   const results=[];
   for(const [move,name] of [['Overload:firewall','Phase Shield'],['Surge','Beacon of the Deep']]){
    const frame={a:m.team[0],b:m.enemyTeam[0],ia:0,ib:0,turn:1};
-   const pending=window.ScanbornNativePvP.animate({side:'b',move,name,performed:true,frame},null,m);
-   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-   const banner=document.querySelector('.seeker-command.rival-command');
-   results.push(banner?.textContent.includes(name)&&banner.querySelector('canvas')?.toDataURL()===expected);
-   await pending;
+   const key=move==='Surge'?'surge':'firewall',poses=[];
+   const snapshots=[];
+   const observer=new MutationObserver(records=>{
+    for(const {target} of records){
+     const banner=target.closest('.seeker-command.rival-command');
+     if(!banner||!banner.textContent.includes(name))continue;
+     const pose=Number(target.dataset.pose);
+     if(new DOMMatrix(getComputedStyle(target).transform).a!==-1)throw Error('Rival must face left');
+     const snapshot=document.createElement('canvas');
+     snapshot.width=snapshot.height=512;
+     snapshot.getContext('2d').drawImage(target,0,0);
+     snapshots.push(snapshot);
+     poses.push(pose);
+    }
+   });
+   observer.observe(document.body,{subtree:true,attributeFilter:['data-pose']});
+   await window.ScanbornNativePvP.animate({side:'b',move,name,performed:true,frame},null,m);
+   observer.disconnect();
+   snapshots.forEach((snapshot,i)=>compare(snapshot,key,poses[i]));
+   results.push(poses);
    if(document.querySelector('.seeker-command'))throw Error('Command did not clear');
   }
   return results;
  });
- assert.deepEqual(commands,[true,true]);
+ assert.deepEqual(commands,[[0,1,2,3,4],[0,1,2,3,4]],errors.join('\n'));
  // Count actual animation engine calls without replacing their behavior.
  await page.evaluate(()=>{
   const original=window.scanbornMoves.play, surge=window.scanbornSurges.play;fakePvP.visualCalls=[];

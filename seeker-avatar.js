@@ -122,11 +122,16 @@ function loadSheet(key){
 function loadAssets(raw){
   return Promise.all((raw===undefined?assetNames:requiredAssets(raw)).map(loadSheet));
 }
-function renderAvatar(canvas,raw){
-  const blinking=arguments[2]===true;
+const commandColors={amplify:"#ff615f",heal:"#51f5aa",firewall:"#56caff",reboot:"#edfbff",disrupt:"#cf85ff",surge:"#57dcff"};
+function renderCommand(canvas,look,key,frame){
+  return renderAvatar(canvas,{...look,wrist:"scanner"},false,{key,frame});
+}
+function renderAvatar(canvas,raw,blink=false,command=null){
+  const blinking=blink===true;
   const state=normalize(raw);
   if(!requiredAssets(state).every(key=>clean[key]))throw new Error("Seeker artwork not loaded");
-  if(canvas.width!==W)canvas.width=W;if(canvas.height!==H)canvas.height=H;
+  const width=command?512:W,height=command?512:H;
+  if(canvas.width!==width)canvas.width=width;if(canvas.height!==height)canvas.height=height;
   const ctx=canvas.getContext("2d");
 
 function gm(n){return GARMENTS[n*2+state.sex]}
@@ -167,16 +172,148 @@ function drawHeadset(y){ctx.drawImage(clean.access,941,35,336,200,C-65,y,130,72)
 function addAccessory(name,x,y,w,h){if(name==="none")return;const r=accessoryRects[name];if(!r)return;ctx.drawImage(clean.access,...r,x,y,w,h);}
 const hairTargets=[null,[46,49,58],[187,149,78],[167,86,55],[151,158,174],[62,77,124]];
 const skinTargets=[null,[253,199,169],[247,188,141],[237,168,127],[220,151,114],[184,125,98]];
-function render(){ctx.clearRect(0,0,W,H);drawFace();drawBlink();const tr=topTransform();drawPantsAndBoots();drawTop(tr);drawHair();drawGloves(tr);
+// Five held drawings. Each uses the same costume pieces, with fixed boot
+// anchors and separate shoulder, elbow and wrist positions in a 512px frame.
+function drawCommand({key,frame}){
+  const tr=topTransform(),f=state.sex,wind=frame===1,reach=frame>=2;
+  const poses={
+    amplify:[[310,189,398,182],[332,181,447,171],[324,184,437,176]],
+    heal:[[306,214,366,199],[321,210,389,166],[316,211,387,158]],
+    firewall:[[313,202,350,136],[345,191,399,139],[338,197,390,142]],
+    reboot:[[306,211,321,120],[308,202,300,110],[305,208,304,118]],
+    disrupt:[[309,191,385,140],[334,190,438,209],[330,188,431,197]],
+    surge:[[321,159,399,129],[339,147,425,116],[336,150,418,120]]
+  };
+  const [ex,ey,wx,wy]=reach?poses[key][frame-2]:wind?[298,223,223,172]:[297,231,332,287];
+  const lean=[.05,-.09,.12,.22,.18][frame],hip=[211,204,211,219,217][frame],base=[260,267,266,273,271][frame];
+  ctx.save();ctx.clearRect(0,0,512,512);
+  function at(x,y,angle,paint){
+    ctx.save();ctx.translate(x,y);ctx.rotate(angle);paint();ctx.restore();
+  }
+  function clip(points,paint){
+    ctx.save();ctx.beginPath();
+    for(const [x,y] of points)ctx.lineTo(x,y);
+    ctx.closePath();ctx.clip();paint();ctx.restore();
+  }
+  // Rotate a costume piece between joints. Overlap the ends under the cuffs.
+  function bone(x,y,u,v,cx,cy,length,width,paint){
+    at(x,y,Math.atan2(x-u,v-y),()=>{
+      ctx.scale(width,Math.hypot(u-x,v-y)/length);ctx.translate(-cx,-cy);paint();
+    });
+  }
+  function capsule(cx,y,w,h){
+    ctx.beginPath();
+    ctx.roundRect(cx-w/2,y,w,h,w/2);
+    ctx.clip();
+  }
+  for(const sign of [-1,1]){
+    const x=hip+sign*27,kx=sign<0?135:322+(base-260),ky=sign<0?352:335,foot=sign<0?79:340;
+    const pants=gm(state.trousers);
+    const cx=C+(pants.cuffs[sign>0?1:0]-(pants.pants[0]+pants.pants[2])/2)*(f?1.045:1.055);
+    function leg(a,b){clip([[C,a],[C+sign*180,a],[C+sign*180,b],[C,b]],drawPantsAndBoots);}
+    at(foot,433,sign*.12,()=>{
+      ctx.scale(.59,.56);ctx.translate(-cx,-770);leg(730,885);
+    });
+    bone(kx,ky,foot,437,cx,579,191,.56,()=>leg(552,781));
+    bone(x,base,kx,ky,C+sign*47,406,173,.58,()=>{capsule(C+sign*54,326,122,275);leg(362,608);});
+  }
+  const sx=hip+Math.sin(lean)*111,sy=base-109;
+  function arm(sign,x,y,u,v){
+    const shoulder=sx+sign*(f?27:32),ax=C+sign*(f?76:84),hx=handAnchor(tr,sign>0?1:0);
+    const end=sign>0&&reach;
+    const kind=!end?'fist':frame===2?'open':({surge:'point',heal:'lift',firewall:'stop',disrupt:'open',reboot:'up'})[key]||'fist';
+    const angle=Math.atan2(v-y,u-x);
+    const skin=skinTargets[state.skinColor]||[252,196,158];
+    const tone=n=>'rgb('+skin.map(k=>Math.round(k*n)).join(',')+')';
+    const long=[2,3,5].includes(state.jacket);
+    const fabric=["#253851","#ad8666","#502634","#dacdbf","#9a4827","#382c4a"][state.jacket];
+    ctx.lineCap="round";ctx.lineWidth=f?21:26;ctx.strokeStyle=fabric;
+    ctx.beginPath();ctx.moveTo(shoulder,sy);ctx.lineTo(x,y);ctx.stroke();
+    at(x,y,angle,()=>{
+      const len=Math.hypot(u-x,v-y);
+      const gradient=ctx.createLinearGradient(0,-15,0,15);
+      [1.13,1,.66].forEach((n,i)=>gradient.addColorStop(i/2,tone(n)));
+      ctx.beginPath();ctx.moveTo(-7,-13);ctx.lineTo(len+4,-8);ctx.lineTo(len+4,8);ctx.lineTo(-7,14);ctx.closePath();
+      ctx.lineWidth=2;ctx.strokeStyle='#251b29';ctx.stroke();ctx.fillStyle=long?fabric:gradient;ctx.fill();
+    });
+    // Upper sleeve and rolled cuff taken from the selected jacket.
+    function sleeve(a,b,c,d){
+      const mid=c<200?ax:hx-sign*9;
+      const radius=f?29:33;
+      capsule(mid,c,2*radius,d-c);
+      clip([[C+sign*a,c],[C+sign*175,c],[C+sign*175,d],[C+sign*b,d]],()=>drawTop(tr));
+    }
+    bone(shoulder,sy,x,y,ax+sign*5,f?219:200,f?96:106,.67,()=>sleeve(f?49:52,f?64:72,158+(f?29:0),321));
+    bone(x,y,u,v,hx-sign*9,308,118,.68,()=>sleeve(f?68:79,f?77:87,286,418));
+    const glove=state.gloves==='fingerless';
+    const handAngle=kind==='stop'?-1.47:kind==='lift'?-.34:kind==='up'?-1.58:angle;
+    at(u,v,handAngle,()=>{
+      const palm=glove?'#293043':tone(.94);
+      function shape(points,color){
+        ctx.beginPath();for(const [a,b] of points)ctx.lineTo(a,b);
+        ctx.closePath();ctx.lineJoin='round';ctx.lineWidth=1.7;ctx.strokeStyle='#352335';ctx.stroke();ctx.fillStyle=color;ctx.fill();
+      }
+      shape([[-11,-8],[11,-12],[21,-9],[23,7],[12,12],[-11,8]],palm);
+      for(let i=3;i>=0;i--){
+        const straight=kind==='point'?i===0:kind!=='fist';
+        const len=straight?(kind==='point'?33:[19,23,21,15][i]):8-i;
+        at(16,-8+5*i,straight&&kind!=='point'?(i-1.5)*(kind==='lift'?.055:.18):0,()=>{
+          shape([[-2,-2],[len-2,-2],[len,0],[len-1,2],[1,3]],tone(1.06-i*.085));
+        });
+      }
+      shape([[5,-7],[10,-13],[kind==='fist'||kind==='point'?21:17,kind==='fist'||kind==='point'?-7:-21],[18,-5],[11,-2]],palm);
+    });
+    if(sign>0)at(u,v,angle-Math.PI/2,()=>{
+      addAccessory('scanner',-18,-21,36,30);
+    });
+  }
+  arm(-1,reach?137:140,reach?208:220,reach?93:wind?119:161,reach?279:291);
+  if(!wind)arm(1,ex,ey,wx,wy);
+  at(hip,base,lean,()=>{
+    ctx.scale(.54,.56);ctx.translate(-C,-386);
+    ctx.save();ctx.beginPath();ctx.rect(C-18,123,36,76);ctx.clip();drawFace();ctx.restore();
+    clip([[C-52,365],[C-56,226],[C-87,135],[C,100],[C+87,135],[C+56,226],[C+52,365],[C+90,442],[C-91,442]],()=>drawTop(tr));
+    if(state.waist==='pouch')addAccessory('pouch',f?110:101,387,77,48);
+    at(C,162,wind?.18:-.04,()=>{
+      ctx.translate(-C,-168);
+      ctx.save();ctx.beginPath();ctx.rect(C-65,0,130,f?168:139);ctx.clip();ctx.translate(C+11,0);ctx.scale(.83,1);ctx.translate(-C,0);drawFace();ctx.restore();
+      drawHair();headgear();
+    });
+    if(state.neck==='scarf')addAccessory('scarf',C-62,f?153:122,124,108);
+  });
+  if(wind)arm(1,ex,ey,wx,wy);
+  // Wrist light stays attached to the scanner, including on the mirrored side.
+  at(wx,wy,0,()=>{
+    const radius=wind?49:reach?36:21,color=commandColors[key];
+    const glow=ctx.createRadialGradient(0,0,1,0,0,radius);
+    glow.addColorStop(0,'white');glow.addColorStop(.23,color);glow.addColorStop(1,color+'00');
+    ctx.fillStyle=glow;ctx.fillRect(-radius,-radius,2*radius,2*radius);
+    ctx.strokeStyle=color;ctx.lineWidth=2;
+    if(wind||reach){
+      ctx.beginPath();
+      const sides=key==='firewall'?6:64,r=wind?49:frame===3?52:34;
+      for(let i=0;i<=sides;i++){
+        const a=i*Math.PI*2/sides;
+        ctx.lineTo(r*Math.cos(a),r*Math.sin(a));
+      }
+      ctx.stroke();
+    }
+  });
+  ctx.restore();
+}
+function headgear(){
 const f=state.sex,hy=f?43:6;
 switch(state.headgear){case "goggles":addAccessory("goggles",C-51,hy+29,102,44);break;case "headband":addAccessory("headband",C-57,hy+22,114,89);break;case "cap":addAccessory("cap",C-69,hy-7,138,102);break;case "headset":drawHeadset(hy+3);break;}
+}
+function render(){ctx.clearRect(0,0,W,H);drawFace();drawBlink();const tr=topTransform();drawPantsAndBoots();drawTop(tr);drawHair();drawGloves(tr);
+const f=state.sex;headgear();
 if(state.neck==="scarf")addAccessory("scarf",C-62,f?153:122,124,108);
 if(state.wrist==="scanner"){const hx=handAnchor(tr,1);addAccessory("scanner",hx-22,410,45,36);}
 if(state.waist==="pouch")addAccessory("pouch",f?110:101,387,77,48);
 
 }
 
-  render();return canvas;
+  if(command)drawCommand(command);else render();return canvas;
 }
 // A single canvas per avatar keeps edits smooth and avoids replacing a large backing
 // store on every native picker change. A burst of edits renders only the latest state.
@@ -296,7 +433,7 @@ function mountEditor(container,choices,onChange,{grouped=false}={}){
   const reset=document.createElement("button");reset.type="button";reset.textContent="Reset look";reset.onclick=()=>{state={...stateDefault};sync();changed();};
   actions.append(random,reset);container.append(actions);sync();
 }
-const api=Object.freeze({normalize,fromProfile,updateProfile,loadAssets,renderAvatar,createAvatar,updateAvatar,blinkAvatar,mountEditor});
+const api=Object.freeze({normalize,fromProfile,updateProfile,loadAssets,renderAvatar,renderCommand,createAvatar,updateAvatar,blinkAvatar,mountEditor});
 if(typeof module==="object"&&module.exports)module.exports=api;
 else root.ScanbornSeekerAvatar=api;
 })(typeof window==="object"?window:globalThis);
