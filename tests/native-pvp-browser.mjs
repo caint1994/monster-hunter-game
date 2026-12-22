@@ -21,6 +21,7 @@ const reserve=mon('Mourveil','smoke',['undead'],379,379,'fleet');
 const a=(id,name,group='moves',cost=0,extra={})=>({id,name,group,cost,available:true,...extra});
 const actions=[a('physical','Soot Swipe','moves',0,{gain:20,accuracy:100,crit:5,factor:.5}),a('slam','Surge Slam','moves',0,{gain:10,accuracy:80,crit:12}),a('energy','Smoke Puff','moves',35,{accuracy:95,crit:5,energy:true}),a('breaker','Rift Breaker','moves',55,{accuracy:90,crit:5,pierce:true}),a('Guard','Guard','moves',0,{gain:30}),a('Role','Signal Jam','moves',40),a('Signature','Ash Lock'),a('Surge','Ghost Lantern','overload'),...['amplify','heal','firewall','reboot','disrupt'].map(k=>a('Overload:'+k,k,'overload')),...['focus','brace','haste','expose','slow'].map(k=>a('Plan:'+k,k,'tactics',15)),a('jab','Quick Jab','tactics'),a('Field:weather:eclipse','Eclipse','field',20),a('Field:trap:mine','Signal Mine','field',15),a('Field:clear','Clear field','field',10),a('Item:battery','Signal Battery','items',0,{count:2}),a('Switch:1','Switch to Mourveil','switch')];
 const m={id:'fixture-room',phase:'active',mode:'competitive',channel:'friend',seat:'a',turn:1,deadline:new Date(Date.now()+900000).toISOString(),name:player.name,enemyName:enemy.name,level:100,enemyLevel:100,hp:player.hp,maxHp:player.maxHp,enemyHp:enemy.hp,enemyMaxHp:enemy.maxHp,signal:100,enemySignal:100,team:[player,reserve],enemyTeam:[enemy],active:0,enemyActive:0,locked:false,actions,field:{hazards:{}},overload:{charge:100,used:false},enemyOverload:{charge:80,used:false},eventSeq:0,events:[],opponent:'Test rival'};
+m.opponentLook={avatarV4:{version:1,choices:{sex:1,hair:4,hairColor:2,skinColor:3,eyeColor:5,jacket:2,trousers:5,boots:0,headgear:'cap',neck:'scarf',gloves:'fingerless',waist:'pouch'}}};
 window.fakePvP={m,calls:[],frames:[],original:structuredClone(m),localCalls:0};
 const oldInterval=window.setInterval;
 window.setInterval=(fn,ms,...args)=>{if(fn.name==='pollArenaStatus')fakePvP.poll=fn;return oldInterval(fn,ms,...args)};
@@ -31,7 +32,7 @@ fakePvP.connection={client:{auth:{getUser:async()=>({data:{user:{id:'test-user',
  return {data:{mode:'competitive',rankingEnabled:false,match:structuredClone(fakePvP.m),rating:1000,leaders:[]}};
 }},transport:{read:async()=>({payload:{data:{monsterCollection:JSON.stringify([{barcode:'fixture1',familyId:'smoke',name:'Cindergeist',level:100,rarity:'Epic'}])}}})}};
 `;
-const scripts=['battle-moves.js','signatures.js','reactions.js','battle-stills.js','artwork-portraits.js','artwork-loading.js','weather-effects.js','battle-effects.js','battle-transitions.js','interface-effects.js','polish-effects.js','script.js','online-battle-view.js'];
+const scripts=['seeker-avatar.js','battle-moves.js','signatures.js','reactions.js','battle-stills.js','artwork-portraits.js','artwork-loading.js','weather-effects.js','battle-effects.js','battle-transitions.js','interface-effects.js','polish-effects.js','script.js','online-battle-view.js'];
 const html=markup.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,'').replace('</body>',scripts.map(f=>'<script src="'+f+'"></script>').join('')+'<script type="module">'+fixture+'\n'+controller+'\nwindow.fakePvP.ready=true;</script></body>');
 const types={'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg'};
 test('online warmup reuses exact original portraits, deduplicates requests and never awaits asset loading',async()=>{
@@ -129,6 +130,25 @@ test('real native game and combat screen route every online control, replay atta
  });
  assert.equal(replayed.count,1);assert.equal(replayed.calls.length,1);
  assert.equal(replayed.calls[0].source,'playerBattleMonster');assert.equal(replayed.calls[0].target,'enemyBattleMonster');
+ // Compare the actual rival cut-in pixels to the saved outfit, including accessories.
+ const commands=await page.evaluate(async()=>{
+  const api=window.ScanbornSeekerAvatar,m=fakePvP.m;
+  const look={...m.opponentLook.avatarV4.choices,wrist:'scanner'};
+  await api.loadAssets(look);
+  const expected=api.renderAvatar(document.createElement('canvas'),look).toDataURL();
+  const results=[];
+  for(const [move,name] of [['Overload:firewall','Phase Shield'],['Surge','Beacon of the Deep']]){
+   const frame={a:m.team[0],b:m.enemyTeam[0],ia:0,ib:0,turn:1};
+   const pending=window.ScanbornNativePvP.animate({side:'b',move,name,performed:true,frame},null,m);
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   const banner=document.querySelector('.seeker-command.rival-command');
+   results.push(banner?.textContent.includes(name)&&banner.querySelector('canvas')?.toDataURL()===expected);
+   await pending;
+   if(document.querySelector('.seeker-command'))throw Error('Command did not clear');
+  }
+  return results;
+ });
+ assert.deepEqual(commands,[true,true]);
  // Count actual animation engine calls without replacing their behavior.
  await page.evaluate(()=>{
   const original=window.scanbornMoves.play, surge=window.scanbornSurges.play;fakePvP.visualCalls=[];

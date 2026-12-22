@@ -17,9 +17,16 @@ try {
  assert.equal((await c.query("select has_function_privilege('authenticated','public.seeker_squad_arena(text,jsonb)','EXECUTE') allowed")).rows[0].allowed,false);
  await c.query(read('../../supabase/migrations/20261219163000_squad_pvp_combat.sql'));
  await c.query(read('../../supabase/migrations/20261219174500_squad_pvp_event_history.sql'));
+ await c.query(read('../../supabase/migrations/20261222082300_opponent_seeker_appearance.sql'));
+ const lookA={avatarV4:{version:1,choices:{sex:1,hair:4,hairColor:2,skinColor:3,eyeColor:5,jacket:2,trousers:5,boots:0,headgear:'cap',neck:'scarf',gloves:'fingerless',waist:'pouch'}}};
+ const lookB={appearance:{style:'side braid',hair:'#171923',outfitStyle:'trail vest',accessory:'headband'}};
+ const profiles=[{name:'Host',...lookA,avatarV4:{...lookA.avatarV4,choices:{...lookA.avatarV4.choices,secret:'private-value',wrist:'scanner'}}},
+   {name:'Guest',appearance:{...lookB.appearance,boots:'private-value'},secret:'private-value'},{}];
+ const filtered=(await c.query("select seeker_arena.command_look($1::jsonb) as look",[{avatarV4:{version:1,choices:{sex:2,hair:8,boots:'3',headgear:['cap'],neck:'private-value'}}}])).rows[0].look;
+ assert.deepEqual(filtered,{avatarV4:{version:1,choices:{}}});
  const users=['aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa','bbbbbbbb-bbbb-4bbb-abbb-bbbbbbbbbbbb','cccccccc-cccc-4ccc-accc-cccccccccccc'];
  const ids=['m1','m2','m3']; const monsters=[{barcode:'m1',familyId:'electric',name:'Stormvex',level:15,rarity:'Rare'},{barcode:'m2',familyId:'fire',name:'Emberfang',level:90,rarity:'Epic'},{barcode:'m3',familyId:'water',name:'Tideclaw',level:59,rarity:'Common'}];
- for(const u of users){await c.query('insert into auth.users(id,email_confirmed_at) values($1,now())',[u]);await c.query('insert into public.player_saves values($1,$2)',[u,{data:{monsterCollection:JSON.stringify(monsters),monsterInventory:JSON.stringify({potion:3,battery:2,shield:1}),monsterDiscoveryExpansion:JSON.stringify({equipped:{m1:'e1'},claims:{e1:{kind:'equipment',gear:'core',tier:4}}})}}]);}
+ for(const u of users){await c.query('insert into auth.users(id,email_confirmed_at) values($1,now())',[u]);await c.query('insert into public.player_saves values($1,$2)',[u,{data:{monsterCollection:JSON.stringify(monsters),monsterInventory:JSON.stringify({potion:3,battery:2,shield:1}),monsterDiscoveryExpansion:JSON.stringify({profile:profiles[users.indexOf(u)],equipped:{m1:'e1'},claims:{e1:{kind:'equipment',gear:'core',tier:4}}})}}]);}
  const rpc=async(u,action,arg={})=>{await c.query('set role authenticated');await c.query("select set_config('request.jwt.claim.sub',$1,false)",[u]);try{return (await c.query('select public.seeker_squad_arena($1,$2) res',[action,arg])).rows[0].res}finally{await c.query('reset role')}};
  // The deployed beta defaults to unranked. A real public Competitive match
  // cannot award rating even if the client includes a forged ranked flag.
@@ -36,10 +43,13 @@ try {
  // Exercise future Elo behavior solely inside this disposable test database.
  await c.query('update seeker_arena.squad_ranked_rollout set enabled=true');
  for (const mode of ['casual','competitive']) {
-   let h=await rpc(users[0],'friend',{mode,team:ids}); assert.equal(h.match.phase,'waiting');assert.ok(h.match.code);assert.equal(h.match.team.length,3);assert.equal(h.match.level,mode==='casual'?50:15);
+   let h=await rpc(users[0],'friend',{mode,team:ids,opponentLook:lookB});assert.equal(h.match.opponentLook,null); assert.equal(h.match.phase,'waiting');assert.ok(h.match.code);assert.equal(h.match.team.length,3);assert.equal(h.match.level,mode==='casual'?50:15);
    await assert.rejects(rpc(users[1],'join',{mode:mode==='casual'?'competitive':'casual',team:ids,code:h.match.code}));
    let g=await rpc(users[1],'join',{mode,team:ids,code:h.match.code.toLowerCase()});assert.equal(g.match.phase,'active');
    h=await rpc(users[0],'read',{mode});assert.equal(h.match.enemyTeam.length,3);assert.equal(h.match.team[0].name,'Stormvex');
+   assert.deepEqual(g.match.opponentLook,lookA);
+   assert.deepEqual(h.match.opponentLook,lookB);
+   assert.ok(!JSON.stringify([h,g]).includes('private-value'));
    assert.ok(h.match.actions.some(a=>a.id==='physical'&&a.available));
    assert.ok(h.match.signal>=0);
    if(mode==='casual'){
@@ -67,6 +77,8 @@ try {
    await rpc(users[0],'dismiss',{mode,id:h.match.id});await rpc(users[1],'dismiss',{mode,id:h.match.id});
    // Public queue cannot consume a friend invitation or mismatched mode.
    h=await rpc(users[0],'online',{mode,team:ids});g=await rpc(users[1],'online',{mode,team:ids});assert.equal(g.match.phase,'active');assert.equal(g.match.id,h.match.id);
+   assert.deepEqual(g.match.opponentLook,lookA);
+   assert.deepEqual((await rpc(users[0],'read',{mode})).match.opponentLook,lookB);
    assert.equal(g.match.ranked,mode==='competitive');
    assert.equal(g.rating,1000);
    const ended=await rpc(users[0],'exit',{mode,id:h.match.id,phase:'active'});assert.equal(ended.rating,mode==='competitive'?984:1000);
