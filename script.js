@@ -14266,18 +14266,27 @@ window.ScanbornNativePvP={
       if(!finished)window.scanbornReactions?.finish(winner,loser);
       battleResultArtwork.replaceChildren(createArtwork(won?onlineVisualBattle.player:onlineVisualBattle.enemy,true));
       if(won)battleResultArtwork.appendChild(celebrationArt());
-      playGameSound(won?'victory':'defeat');window.ScanbornMusic?.cue(won?'victory':'defeat','pvp-'+match.id,'home');
-      window.ScanbornTransitions?.result(onlineVisualBattle,won,0);
     }
-    document.getElementById('battleResultTitle').textContent=match.result;
-    document.getElementById('battleResultContext').textContent=(match.mode==='casual'?'Casual':'Competitive')+' · '+(match.channel==='friend'?'Friend battle':'Online battle');
-    document.getElementById('battleResultOverview').replaceChildren();
-    document.getElementById('battleResultMessage').textContent=match.note||'Battle complete.';
-    document.getElementById('storyBattleVictory').hidden=true;document.getElementById('continueClubInvite').hidden=true;
-    battleAgainButton.textContent='RETURN TO ONLINE ARENA';
     const finishedBattle=onlineVisualBattle;
-    const reveal=()=>{if(onlineNativeActive&&onlineResultShown&&onlineVisualBattle===finishedBattle)battleResult.style.display='block';};
-    if(draw||reducedMotionRequested()||document.hidden)reveal();else setTimeout(reveal,3600);
+    const reveal=()=>{
+      if(!onlineNativeActive||!onlineResultShown||onlineVisualBattle!==finishedBattle)return;
+      document.getElementById('battleResultTitle').textContent=match.result;
+      document.getElementById('battleResultContext').textContent=(match.mode==='casual'?'Casual':'Competitive')+' · '+(match.channel==='friend'?'Friend battle':'Online battle');
+      document.getElementById('battleResultOverview').replaceChildren();
+      document.getElementById('battleResultMessage').textContent=match.note||'Battle complete.';
+      document.getElementById('storyBattleVictory').hidden=true;document.getElementById('continueClubInvite').hidden=true;
+      battleAgainButton.textContent='RETURN TO ONLINE ARENA';
+      battleResult.style.display='block';
+      if(!draw&&finishedBattle){
+        playGameSound(won?'victory':'defeat');
+        window.ScanbornMusic?.cue(won?'victory':'defeat','pvp-'+match.id,'home');
+        window.ScanbornTransitions?.result(finishedBattle,won,0);
+      }
+    };
+    if(draw||reducedMotionRequested()||document.hidden){reveal();return;}
+    // The controller awaits the existing final pose window before updating
+    // the header, enabling dismissal or announcing the result.
+    return new Promise(resolve=>setTimeout(resolve,3600)).then(reveal);
   },
   unmount(){
     if(!onlineNativeActive)return;
