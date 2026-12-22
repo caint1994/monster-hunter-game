@@ -85,5 +85,5 @@ test("Ferravex and Gearmantis request their battle renderers once on demand",asy
     assert.equal(await api.loadMotion(name),true);
     assert.match(api.portrait(name,true).src,/\.webp\?v=/);
   }
-  assert.deepEqual(loaded,["ferravex.js?v=20261222-poses8","gearmantis.js?v=1"]);
+  assert.deepEqual(loaded,["ferravex.js?v=20261222-poses8","gearmantis.js?v=20261222-poses9"]);
 });
