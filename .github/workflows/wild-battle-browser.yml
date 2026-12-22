@@ -17,6 +17,7 @@ on:
       - 'luminala.js'
       - 'prismwing.js'
       - 'solmystra.js'
+      - 'ferravex.js'
       - 'mourveil.js'
       - 'tests/mourveil-frame-timing.test.cjs'
       - 'tests/emberfang-stills*'
