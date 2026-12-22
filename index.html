@@ -11,7 +11,7 @@
   <meta property="og:image" content="https://caint1994.github.io/monster-hunter-game/assets/beta/cover.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="style.css?v=20261220-release-rows1">
-  <link rel="stylesheet" href="battle-focus.css?v=20261221-finalmotion2">
+  <link rel="stylesheet" href="battle-focus.css?v=20261222-scanner1">
   <link rel="stylesheet" href="battle-hub.css?v=20261218-hub1">
   <link rel="stylesheet" href="battle-squad.css?v=20261219-squad1">
   <link rel="stylesheet" href="collection-ui.css?v=20261219-collection1">
@@ -1082,18 +1082,18 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     </div>
     <div id="battleUtility" class="battle-utility">
     <details id="overloadPanel" name="battle-utility">
-      <summary><span>⚡ Signal Overload</span><span id="overloadValue" aria-live="polite">0 / 100</span>
-        <progress id="overloadBar" aria-label="Squad Overload" max="100" value="0"></progress>
+      <summary><span>⚡ Scanner Overload</span><span id="overloadValue" aria-live="polite">0 / 100</span>
+        <progress id="overloadBar" aria-label="Scanner Overload" max="100" value="0"></progress>
       </summary>
       <div class="battle-tool-body">
-      <p>One use per squad per battle. Choose a boost before your move, or spend your turn on Signature Surge.</p>
+      <p>At 100, use a Seeker power before your move or spend your turn on your monster’s ultimate. Recharge to use again.</p>
       <div>
         <button type="button" data-overload="amplify"><strong>Amplify</strong>Next hit +50%</button>
         <button type="button" data-overload="heal"><strong>Reconstruct</strong>Heal 40% max HP</button>
-        <button type="button" data-overload="firewall"><strong>Firewall</strong>Block the next hit</button>
+        <button type="button" data-overload="firewall"><strong>Phase Shield</strong>Block the next hit</button>
         <button type="button" data-overload="reboot"><strong>Reboot</strong>Clear conditions and negative stages</button>
         <button type="button" data-overload="disrupt"><strong>Disrupt</strong>Suppress this rival’s passive for 3 turns</button>
-        <button type="button" data-overload="surge"><strong>Signature Surge</strong><span id="surgeName"></span></button>
+        <button type="button" data-overload="surge"><strong>Monster ultimate · Signature Surge</strong><span id="surgeName"></span></button>
       </div>
       <p id="surgeDescription"></p>
       <p>Land a hit +10 · Type advantage +5 · Take damage +8 · Guard a hit +12 extra · Knockout +15</p>
@@ -1233,7 +1233,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 
   <details class="affinity-guide">
     <summary>HOW SIGNAL BATTLES WORK</summary>
-    <p>Signal Overload is shared across your squad. Switching keeps the charge. At 100, choose one boost or your active Scanborn’s Signature Surge. Regular Signal and level 50 specials stay separate.</p>
+    <p>Scanner Overload is shared across your squad. Switching keeps the charge. Each time you reach 100, choose one Seeker power or your active Scanborn’s Signature Surge. Regular Signal and level 50 specials stay separate.</p>
     <p>Dual elements · Physical moves use the first element, energy moves use the second. Both defend. Opposing strengths cancel and type damage ranges from ×0.5 to ×2 before weather. Piercing moves stay neutral. The matchup display includes weather.</p>
     <p>Open Collection → View Details → Moves &amp; held item to choose four attacks and one item. Moves unlock automatically through level 80. Swapping is free outside battles and expeditions.</p>
     <p>Gain Signal with basic moves or Guard (+30). Guard halves the next incoming hit. Choose Quick Jab in Tactics if you need an attack without Signal.</p>
@@ -1291,8 +1291,8 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="interface-effects.js?v=2"></script>
 <script src="polish-effects.js?v=20261218-battle-no-aura1"></script>
 <script src="game-music.js?v=20261218-audio-mixer1"></script>
-<script src="script.js?v=20261221-poses2"></script>
-<script src="online-battle-view.js?v=20261221-finalmotion2"></script>
+<script src="script.js?v=20261222-scanner1"></script>
+<script src="online-battle-view.js?v=20261222-scanner1"></script>
 <script src="battle-hub.js?v=20261218-hub1"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>
 <script src="collection-ui.js?v=20261220-release2"></script>
@@ -1449,7 +1449,7 @@ function renderArenaActions(match){
  const openGroups=new Set(Array.from(groups.children).filter(p=>p.open).map(p=>p.arenaGroup));
  groups.replaceChildren();
  if(groups.hidden)return;
- for(const [id,label] of [['moves','Battle moves'],['switch','Switch monster'],['tactics','Tactics'],['overload','Overload · '+(match.overload?.used?'used':(match.overload?.charge||0)+'%')],['items','Battle items']]){
+ for(const [id,label] of [['moves','Battle moves'],['switch','Switch monster'],['tactics','Tactics'],['overload','Overload · '+((match.overload?.charge||0)+'%')],['items','Battle items']]){
   const list=actions.filter(a=>a.group===id);
   if(!list.length||id==='items'&&match.mode!=='competitive')continue;
   const panel=document.createElement(id==='moves'||id==='switch'?'div':'details');

@@ -86,10 +86,10 @@ function create(native,submit){
   for(const b of root.querySelectorAll('[data-plan]'))assign(b,option(b.dataset.plan==='jab'?'jab':'Plan:'+b.dataset.plan));
   for(const b of root.querySelectorAll('[data-overload]'))assign(b,option(b.dataset.overload==='surge'?'Surge':'Overload:'+b.dataset.overload));
   const meter=match.overload||{};byId('overloadBar').value=meter.charge||0;
-  byId('overloadValue').textContent=meter.used?'Used':meter.charge===100?'Ready':(meter.charge||0)+' / 100';
+  byId('overloadValue').textContent=meter.charge===100?'Ready':(meter.charge||0)+' / 100';
   byId('overloadPanel').classList.toggle('ready',meter.charge===100);
   byId('surgeName').textContent=option('Surge')?.name||'';
-  byId('surgeDescription').textContent='One Signature Surge or Overload boost per squad.';
+  byId('surgeDescription').textContent='Signature Surge uses your turn. Scanner powers leave your move available.';
   const weather=actions.filter(a=>a.id.startsWith('Field:weather:')),traps=actions.filter(a=>a.id.startsWith('Field:trap:'));
   populate(byId('weatherChoice'),weather);populate(byId('hazardChoice'),traps);refreshField();
   const field=match.field||{},statuses=[];
