@@ -202,9 +202,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       rememberAccount(localStorage, userId);
       if (!testMode) {
         const [{createWildBattleClient}, {renderWildBattlePanel}, {createWildBattleVisuals}] = await Promise.all([
-          import("./wild-battle-client.mjs?v=20261221-finalmotion2"),
-          import("./wild-battle-panel.mjs?v=20261221-finalmotion2"),
-          import("./wild-battle-visuals.mjs?v=20261221-poses2")
+          import("./wild-battle-client.mjs?v=20261222-scanner1"),
+          import("./wild-battle-panel.mjs?v=20261222-scanner1"),
+          import("./wild-battle-visuals.mjs?v=20261222-scanner1")
         ]);
         if (accountEnded) return;
         secureWildPanelRenderer = renderWildBattlePanel;
@@ -12052,8 +12052,8 @@ function enemyAttack(previousAction = "") {
   if(currentBattle.overload?.firewall){
     globalThis.window?.ScanbornBattleFX?.event("player","firewall-block");
     currentBattle.overload.firewall=false;
-    battleLog.textContent="TURN "+currentBattle.turn+": "+previousAction+" Firewall blocked "+enemy.name+"’s attack!";
-    battleEffect("player",null,"guard",false,"Firewall");
+    battleLog.textContent="TURN "+currentBattle.turn+": "+previousAction+" Phase Shield blocked "+enemy.name+"’s attack!";
+    battleEffect("player",null,"guard",false,"Phase Shield");
     updateBattleSignals();
     return;
   }
@@ -12483,7 +12483,7 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
   const survival=surviveHit(currentBattle,"enemy",effective);
   const actualDamage = Math.min(currentBattle.enemyHP, survival.damage);
   currentBattle.enemyHP = Math.max(0, currentBattle.enemyHP - actualDamage);
-  if(actualDamage>0)chargeOverload(currentBattle,10+(advantage?5:0)+(currentBattle.enemyHP===0?15:0));
+  if(actualDamage>0&&!surgeEffect)chargeOverload(currentBattle,10+(advantage?5:0)+(currentBattle.enemyHP===0?15:0));
   if(surgeEffect)bonus=applySurgeEffect(currentBattle,surgeEffect,actualDamage);
   if(tacticalEffect){const note=applyTacticalMoveEffect(currentBattle,tacticalEffect,actualDamage);if(note)bonus=[bonus,note].filter(Boolean).join(" ");}
   const activeRival = currentBattle.rivalSquad &&
@@ -13076,19 +13076,21 @@ function surgeDescription(m){
     " ×"+move.power+" · "+surgeEffects[move.effect];
 }
 function chargeOverload(b,amount){
-  if(!b.overload||b.overload.used)return;
-  b.overload.charge=Math.min(100,b.overload.charge+amount);
+  if(!b.overload)return;
+  const gain=b.overload.used==="surge"?Math.min(5,Math.floor(amount*0.3)):amount;
+  b.overload.charge=Math.min(100,b.overload.charge+gain);
 }
 function rebootNeeded(b){
   return !!combatCondition(b.player)||Object.values(b.stages?.get(b.player)||{}).some(n=>n<0);
 }
 function overloadAvailable(b,key){
-  if(!b?.overload||b.overload.charge!==100||b.overload.used||b.playerHP<=0||b.enemyHP<=0)return false;
+  if(!b?.overload||b.overload.charge!==100||b.playerHP<=0||b.enemyHP<=0)return false;
   switch(key){
     case "heal":return b.playerHP<b.playerMaxHP;
     case "reboot":return rebootNeeded(b);
     case "disrupt":return !!monsterPassive(b.enemy);
-    case "amplify":case "firewall":case "surge":return true;
+    case "amplify":case "firewall":return !b.overload[key];
+    case "surge":return true;
     default:return false;
   }
 }
@@ -13117,7 +13119,8 @@ function applySurgeEffect(b,effect,dealt){
 function spendOverload(b,key){
   if(!overloadAvailable(b,key))return;
   const meter=b.overload;
-  meter.used=key;
+  meter.used=key; // Only an ultimate slows the following refill.
+  meter.activations=(meter.activations||0)+1;
   meter.charge=0;
   if(key==="surge"){
     const move=surgeFor(b.player);
@@ -13128,7 +13131,7 @@ function spendOverload(b,key){
   }
   let message="";
   if(key==="amplify"){meter.amplify=true;message="Amplify · Next hit deals 50% extra damage.";}
-  if(key==="firewall"){meter.firewall=true;message="Firewall · Next incoming hit blocked.";}
+  if(key==="firewall"){meter.firewall=true;message="Phase Shield · Next incoming hit blocked.";}
   if(key==="heal"){globalThis.window?.ScanbornBattleFX?.event("player","reconstruct");message="Reconstruct · "+overloadHeal(b,b.playerMaxHP*.4);}
   if(key==="reboot"){
     globalThis.window?.ScanbornBattleFX?.event("player","reboot");
@@ -13153,9 +13156,7 @@ function renderOverload(b,active){
   const meter=b.overload;
   box.hidden=battleFinished;
   box.classList.toggle("ready",meter.charge===100);
-  const status=meter.amplify?"Amplify ready":meter.firewall?"Firewall ready":
-    meter.until>b.turn?meter.target.name+" disrupted · "+(meter.until-b.turn):
-    meter.used?"Used":meter.charge===100?"Ready":meter.charge+" / 100";
+  const status=meter.charge===100?"Ready":meter.charge+" / 100";
   document.getElementById("overloadValue").textContent=status;
   document.getElementById("overloadBar").value=meter.charge;
   document.getElementById("surgeName").textContent=surgeFor(b.player).name;
@@ -13164,12 +13165,49 @@ function renderOverload(b,active){
     button.disabled=!active||!overloadAvailable(b,button.dataset.overload);
   }
 }
-document.getElementById("overloadPanel")?.addEventListener("click",event=>{
+// Presentation only. The monster's signature starts after the command exits.
+function seekerCommand(key,actor,source,rival=false,title=""){
+  let banner;
+  try{
+    const stage=source?.closest?.(".battle-stage-3d");
+    if(!stage?.isConnected||document.hidden||document.documentElement?.classList?.contains("scanborn-reduced-motion")||window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)return 0;
+    const api=window.ScanbornSeekerAvatar;
+    const powers={amplify:["Amplify","#ff615f"],heal:["Reconstruct","#51f5aa"],firewall:["Phase Shield","#56caff"],reboot:["Reboot","#edfbff"],disrupt:["Disrupt","#cf85ff"],surge:["Signature Surge","#ffd36b"]};
+    const [label,color]=powers[key];
+    const monster=actor.name||actor.species;
+    const line=key==="surge"?monster+", use "+(title||surgeFor({...actor,name:monster}).name)+"!":label+"!";
+    banner=document.createElement("div");
+    banner.className="seeker-command"+(rival?" rival-command":"");
+    banner.style.setProperty("--pulse",color);
+    const speech=document.createElement("div"),tag=document.createElement("small");
+    tag.textContent=rival?"RIVAL SEEKER":key==="surge"?"SIGNATURE SURGE":"SCANNER OVERLOAD";
+    speech.append(tag,line);
+    if(api){
+      const look=rival?{sex:1,jacket:3,hair:2}:api.fromProfile(expansion.profile||{});
+      const avatar=api.createAvatar({...look,wrist:"scanner"});
+      banner.append(avatar);
+    }
+    banner.append(speech);
+    stage.append(banner);
+    setTimeout(()=>banner.remove(),1100);
+    return 1100;
+  }catch{banner?.remove();return 0;}
+}
+
+document.getElementById("overloadPanel")?.addEventListener("click",async event=>{
   const key=event.target.closest("[data-overload]")?.dataset.overload;
   const b=currentBattle;
   if(!key||battleFinished||pacedBattle===b||!overloadAvailable(b,key))return;
   event.currentTarget.open=false;
   if(key==="surge"&&!playerConditionAllowsAction(!surgeFor(b.player).energy))return;
+  const duration=seekerCommand(key,b.player,playerBattleMonster);
+  if(duration){
+    lockBattleTurn(b);
+    await new Promise(resolve=>setTimeout(resolve,duration));
+    if(pacedBattle!==b)return;
+    unlockBattleTurn(b);
+    if(currentBattle!==b||battleFinished)return;
+  }
   if(key==="surge") globalThis.window?.ScanbornBattleFX?.event("player","surge-charge",moveElement(b.player,surgeFor(b.player).energy));
   if(key==="surge" && window.scanbornSurges){
     const player=b.player, enemy=b.enemy;
@@ -13911,7 +13949,7 @@ function renderSecureWild({deferFinish=false}={}){
   const normalize=combat=>({...combat,name:(combat.name||combat.species)==="Luminox"?"Luminala":combat.name||combat.species});
   const moveLabel=(combat,key)=>moveTitle(normalize(combat),key);
   secureWildVisuals ||= secureWildVisualFactory?.({
-    document,win:window,
+    document,win:window,command:seekerCommand,
     artwork:(combat,side)=>createBattleArtwork(normalize(combat),side),
     identity:combat=>createTypeIdentity(normalize(combat)),
     moveLabel,signatureLabel:combat=>surgeFor(normalize(combat)).name,
@@ -13958,7 +13996,7 @@ function renderSecureWild({deferFinish=false}={}){
     }
   };
   secureWildPanelRenderer({
-    root:panel,client:secureWild,view,execute,moveLabel,
+    root:panel,client:secureWild,view,execute,moveLabel,ultimateLabel:m=>surgeFor(normalize(m)).name,
     specialLabel:combat=>specialAbilities[combat.familyId]?.name||"Ability",
     rolePreview:state=>{
       const a=state.playerCombat;
@@ -14074,7 +14112,7 @@ function onlineNativeFrame(frame,match){
     transitions?.sync(b,MAX_SIGNAL,'locked');
   });
 }
-function onlineNativeAnimate(event,next,match){
+async function onlineNativeAnimate(event,next,match){
   if(!onlineNativeActive||!onlineVisualBattle)return Promise.resolve();
   const own=event.side===match.seat,side=own?'player':'enemy',target=own?'enemy':'player';
   const b=onlineVisualBattle;
@@ -14096,6 +14134,12 @@ function onlineNativeAnimate(event,next,match){
     else if(event.move==='Guard'||event.move==='Item:shield'||event.name==='Fortify')battleEffect(side,null,'guard',false,event.name);
     else moveVisual(event.targeted||event.hit===false||event.move==='Overload:disrupt'||event.move?.startsWith('Field:trap:')?target:side,event.name,side);
   });
+  if(event.performed!==false&&(event.move==="Surge"||event.move?.startsWith("Overload:"))){
+    const key=event.move==="Surge"?"surge":event.move.slice(9);
+    const duration=seekerCommand(key,b[side],source,!own,event.name);
+    if(duration)await delay(duration);
+    if(!onlineNativeActive||onlineVisualBattle!==b)return;
+  }
   const announce=document.getElementById('battleAnnouncement');
   if(announce)announce.textContent=event.note||event.name;
   battleLog.textContent=event.note||event.name;

@@ -1,7 +1,7 @@
 // Presentation adapter only. It reuses the canonical arena/rig nodes and
 // delegates every game-state change to the secure wild battle client.
 const sides=["player","enemy"];
-const namedMoves={guard:"Guard",power_strike:"Power Strike",fortify:"Fortify",team_heal:"Team Heal",signal_jam:"Signal Jam",heal:"Reconstruct",reboot:"Reboot",amplify:"Amplify",firewall:"Firewall",disrupt:"Disrupt",potion:"Healing Potion",battery:"Signal Battery",shield:"Shield Capsule"};
+const namedMoves={guard:"Guard",power_strike:"Power Strike",fortify:"Fortify",team_heal:"Team Heal",signal_jam:"Signal Jam",heal:"Reconstruct",reboot:"Reboot",amplify:"Amplify",firewall:"Phase Shield",disrupt:"Disrupt",potion:"Healing Potion",battery:"Signal Battery",shield:"Shield Capsule"};
 const defensive=new Set(["guard","fortify","team_heal","heal","reboot","amplify","firewall","disrupt","potion","battery","shield"]);
 const coreMoves=new Set(["jab","physical","energy","breaker","slam","spark","wave","cleave","dash","breach","rush","burst","crash"]);
 const safeNumber=value=>Number.isFinite(Number(value))?Math.max(0,Number(value)):0;
@@ -46,7 +46,7 @@ export function wildVisualEvents(before,after,result,requested) {
       push("enemy",a.enemyAction);
     }else if(requested.kind==="surge"){
       const damage=hasOwn(a,"damage")?safeNumber(a.damage):Math.max(0,safeNumber(before.enemyHP)-safeNumber(after.enemyHP));
-      push("player",{...a,damage},"signature",{signature:true});
+      push("player",{...a,move:"signature",damage},"signature",{signature:true});
       push("enemy",result.surgeCounterattack);
     }
   }else{
@@ -68,7 +68,7 @@ export function wildVisualEvents(before,after,result,requested) {
   return events;
 }
 
-export function createWildBattleVisuals({document:doc,win=globalThis.window,artwork,identity,moveLabel,signatureLabel,types,loadMotion,mountMotion,finishMotion,sound,surge}) {
+export function createWildBattleVisuals({document:doc,win=globalThis.window,command,artwork,identity,moveLabel,signatureLabel,types,loadMotion,mountMotion,finishMotion,sound,surge}) {
   const stage=doc.getElementById("playerBattleMonster")?.closest(".battle-stage-3d");
   if(!stage)return null;
   const home=stage.parentNode,anchor=stage.nextSibling;
@@ -231,8 +231,14 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,artw
       function advance(){
         if(index<events.length){
           const event=events[index++];
-          if(attached&&stage.isConnected&&!doc.hidden)cosmetic(()=>draw(event));
-          timers.push(win.setTimeout(advance,event.signature&&!reduced()?3800:actionWindow));
+          const perform=()=>{
+            if(attached&&stage.isConnected&&!doc.hidden)cosmetic(()=>draw(event));
+            timers.push(win.setTimeout(advance,event.signature&&!reduced()?3800:actionWindow));
+          };
+          const announce=event.side==="player"&&(event.signature||requested.kind==="support");
+          const duration=announce&&!reduced()&&cosmetic(()=>command?.(event.signature?"surge":requested.key,current.player?.monster,hosts.player));
+          if(duration)timers.push(win.setTimeout(perform,duration));
+          else perform();
           return;
         }
         if(!forced){clear();return;}

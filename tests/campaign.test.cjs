@@ -166,7 +166,8 @@ test("Tower HP scaling stays monotonic and capped while offsetting specialty AI"
  assert.deepEqual(hp(105).map(r=>r.hp),last.map(r=>r.hp));
 });
 
-test("Phase 10E paired campaign screen preserves Standard outcomes and limits overall difficulty drift",()=>{
+for(const rechargeable of [false,true])test((rechargeable?"Rechargeable · ":"Single use · ")+"Phase 10E paired campaign screen preserves Standard outcomes and limits overall difficulty drift",()=>{
+ const engine=require("../balance/engine.cjs")(rechargeable?undefined:"singleSurge");
  // Reference: production commit 3702df0c16ccc3f92825a793878a5bfc236a50b3.
  // This fixed, sampled screen supplements, not replaces, the full Phase 9H balance gate.
  const stages=[["standard",1,1,1],["standard",25,1,7],["standard",26,3,7],["standard",100,3,25],
@@ -174,7 +175,10 @@ test("Phase 10E paired campaign screen preserves Standard outcomes and limits ov
   ["rival",233,3,59],["rival",400,3,100],["tower",5,3,50],["tower",50,3,50],
   ["tower",100,3,50],["region",1,3,25],["region",2,3,25],["region",3,3,50],
   ["region",4,3,50],["championship",1,3,25],["championship",1,3,50]];
- const reference={standard:{n:504,wins:383,turns:4399},rival:{n:336,wins:225,turns:8810},
+ // Same seeds with unlimited meter refills. Retain both sets of drift limits.
+ const reference=rechargeable?{standard:{n:504,wins:383,turns:4399},rival:{n:336,wins:222,turns:8533},
+  tower:{n:252,wins:129,turns:7289},region:{n:336,wins:198,turns:10288},
+  championship:{n:168,wins:37,turns:5347}}:{standard:{n:504,wins:383,turns:4399},rival:{n:336,wins:225,turns:8810},
   tower:{n:252,wins:124,turns:7270},region:{n:336,wins:196,turns:10473},
   championship:{n:168,wins:30,turns:5284}};
  const groups={},seen=new Set();
@@ -236,19 +240,23 @@ test("Level-50 first region beginner panel stays within the original Phase 9H en
 });
 
 
-test("Phase 10E.7 Tower screen keeps challenge stable while reducing repetitive enemy switching",()=>{
+for(const rechargeable of [false,true])test((rechargeable?"Rechargeable · ":"Single use · ")+"Phase 10E.7 Tower screen keeps challenge stable while reducing repetitive enemy switching",()=>{
+ const engine=require("../balance/engine.cjs")(rechargeable?undefined:"singleSurge");
  // Independent fixed panel, production Phase 10E commit e8262e3: 500 wins,
  // 28,478 turns and 1,173 voluntary enemy switches in 1,008 battles.
+ let repeated=0;
  const picks=panel(1,20000),result={n:0,wins:0,turns:0,switches:0};
  for(const number of [1,5,10,25,50,75,100])for(const style of styles)for(const {ids,trial,seed} of picks){
   const team=ids.map(i=>engine.build(i,50,trial*3+i));
   const r=engine.squadFight(team,null,style,seed,{mode:"tower",number,size:3,level:50});
+  if(r.surges>1)repeated++;
   assert.ok(r.rivalSwitches<=3);
   result.n++;result.wins+=Number(r.winner==="player");result.turns+=r.turn;result.switches+=r.rivalSwitches;
  }
+ assert.equal(repeated>0,rechargeable);
  assert.equal(result.n,1008);
- assert.ok(Math.abs(result.wins-500)/result.n<=.03,"Tower win rate drift: "+JSON.stringify(result));
- assert.ok(Math.abs(result.turns-28478)/result.n<=1,"Tower duration drift: "+JSON.stringify(result));
+ assert.ok(Math.abs(result.wins-(rechargeable?547:500))/result.n<=.03,"Tower win rate drift: "+JSON.stringify(result));
+ assert.ok(Math.abs(result.turns-(rechargeable?28702:28478))/result.n<=1,"Tower duration drift: "+JSON.stringify(result));
  assert.ok(result.switches<=1173*.75,"Enemy switches must decline at least 25%: "+JSON.stringify(result));
 });
 

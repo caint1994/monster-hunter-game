@@ -97,4 +97,43 @@ try {
  });
  assert.ok(online.stable&&online.headerReset,JSON.stringify(online));
  console.log('Online terminal snapshot retained the battlefield and header:',online);
+
+ // Run the production overload handler with actual Seeker layers on a narrow viewport.
+ const mobile=await browser.newPage({viewport:{width:355,height:650},isMobile:true,hasTouch:true});
+ await mobile.route('https://scanborn.test/**',route=>{
+   const path=new URL(route.request().url()).pathname;
+   if(/^\/assets\/seeker\/[a-z0-9]+\.webp$/.test(path))return route.fulfill({contentType:'image/webp',body:readFileSync(new URL('..'+path,import.meta.url))});
+   return route.fulfill({contentType:'text/html',body:'<meta name="viewport" content="width=device-width,initial-scale=1"><div id="battleArena" style="display:block"><div id="battleUtility">'+html.match(/<details id="overloadPanel"[\s\S]*?<\/details>/)[0]+'</div><div class="battle-stage-3d" style="height:240px"><div id="playerBattleMonster"></div><div id="enemyBattleMonster"></div></div></div>'});
+ });
+ await mobile.goto('https://scanborn.test/');
+ for(const file of ['style.css','battle-focus.css'])await mobile.addStyleTag({content:readFileSync(new URL('../'+file,import.meta.url),'utf8')});
+ await mobile.addScriptTag({content:readFileSync(new URL('../seeker-avatar.js',import.meta.url),'utf8')});
+ const game=readFileSync(new URL('../script.js',import.meta.url),'utf8');
+ await mobile.addScriptTag({content:`
+ let currentBattle={player:{name:'Riptalon'},enemy:{name:'Emberfang'},playerHP:30,playerMaxHP:100,enemyHP:100,overload:{charge:100},turn:1},battleFinished=false,pacedBattle=null,expansion={profile:{}},battleLog={},calls=[],soundEnabled=false;
+ const lockBattleTurn=b=>pacedBattle=b,unlockBattleTurn=()=>pacedBattle=null,playerConditionAllowsAction=()=>true,moveElement=()=>'',getMoveDamage=()=>1,applyPlayerAttack=()=>calls.push('damage'),moveVisual=()=>{},updateBattleSignals=()=>{};
+ window.scanbornSurges={play:(a,m,x,y,z,done)=>{calls.push(m);done();return true}};
+ `+game.slice(game.indexOf('const surgeBook='),game.indexOf('function renderField(b,active)'))});
+ await mobile.evaluate(()=>ScanbornSeekerAvatar.loadAssets({wrist:'scanner'}));
+ await mobile.evaluate(()=>{
+   overloadPanel.open=true;
+   const btn=document.querySelector('[data-overload=surge]');
+   if(btn.offsetWidth<1.8*document.querySelector('[data-overload=heal]').offsetWidth)throw Error('Ultimate must occupy the full row');
+   btn.click();btn.click();
+ });
+ await mobile.waitForSelector('.seeker-command canvas',{timeout:3000});
+ assert.match(await mobile.locator('.seeker-command').textContent(),/Riptalon, use Cyclone Dive!/);
+ assert.equal(await mobile.evaluate(()=>calls.length),0);
+ await mobile.waitForFunction(()=>calls.length===2);
+ assert.deepEqual(await mobile.evaluate(()=>[calls,currentBattle.overload.charge,!!pacedBattle]),[['Cyclone Dive','damage'],0,false]);
+ await mobile.emulateMedia({reducedMotion:'reduce'});
+ assert.ok(await mobile.evaluate(()=>{
+   for(let i=0;i<33;i++)chargeOverload(currentBattle,10);
+   if(currentBattle.overload.charge!==99)return false;
+   if(overloadAvailable(currentBattle,'amplify'))return false;
+   chargeOverload(currentBattle,10);
+   document.querySelector('[data-overload=amplify]').click();
+   return currentBattle.overload.amplify&&currentBattle.overload.charge===0&&!document.querySelector('.seeker-command');
+ }));
+ console.log('Seeker command, double tap lock, repeated charge and reduced motion passed');
 }finally{await browser.close();}

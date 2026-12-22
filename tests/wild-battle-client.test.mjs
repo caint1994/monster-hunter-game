@@ -181,3 +181,9 @@ test("new tactic and special animations are driven by server confirmation",()=>{
   assert.equal(special[0].self,false);
   assert.deepEqual(wildVisualEvents(visualBefore,visualBefore,{allowed:false},{kind:"special"}),[]);
 });
+test("structured Surge move metadata preserves the command before the counterattack",()=>{
+  const events=wildVisualEvents(visualBefore,visualBefore,{allowed:true,action:{move:{name:"Cyclone Dive"},damage:16},surgeCounterattack:{move:"physical",damage:4}},{kind:"surge"});
+  assert.equal(events[0].signature,true);
+  assert.equal(events[1].side,"enemy");
+  assert.deepEqual(wildVisualEvents(visualBefore,visualBefore,{allowed:false},{kind:"support",key:"heal"}),[]);
+});

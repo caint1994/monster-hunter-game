@@ -1,5 +1,5 @@
 // Render exclusively from server snapshots. Never call the offline combat engine.
-export function renderWildBattlePanel({root, client, view=client.view(), execute, moveLabel, movePreview, specialLabel, rolePreview, artwork, speciesType, onReload, presentation}) {
+export function renderWildBattlePanel({root, client, view=client.view(), execute, ultimateLabel, moveLabel, movePreview, specialLabel, rolePreview, artwork, speciesType, onReload, presentation}) {
   if(view.battle?.state&&presentation?.prepare)presentation.prepare(root,view);else root.replaceChildren();
   const {encounter,battle,receipt,busy,uncertain}=view;
   const doc=root.ownerDocument;
@@ -41,13 +41,20 @@ export function renderWildBattlePanel({root, client, view=client.view(), execute
   if(!finished){
     const utility=add("div","");utility.className="secure-battle-utility";
     const stage=root.querySelector?.(".secure-wild-stage");if(stage)root.insertBefore(utility,stage);
-    const overload=disclosure(utility,"⚡ Signal Overload","secure-overload");
+    const overload=disclosure(utility,"⚡ Scanner Overload","secure-overload");
     const charge=state.overload?.charge||0;
-    add("span",state.overload?.used?"Used":charge+" / 100",overload.summary);
-    const meter=add("progress","",overload.summary);meter.max=100;meter.value=charge;meter.setAttribute("aria-label","Squad Overload");
-    const unavailable=locked||charge!==100||!!state.overload?.used;
-    button("Species Surge",()=>client.action("surge"),unavailable,overload.options,{kind:"surge"});
-    for(const key of ["heal","reboot","amplify","firewall","disrupt"])button(key[0].toUpperCase()+key.slice(1),()=>client.action("support",key),unavailable,overload.options,{kind:"support",key});
+    add("span",charge+" / 100",overload.summary);
+    const meter=add("progress","",overload.summary);meter.max=100;meter.value=charge;meter.setAttribute("aria-label","Scanner Overload");
+    const unavailable=locked||charge!==100;
+    const hint=add("p","At 100, use a Seeker power before your move or spend your turn on your monster’s ultimate. After Surge, the next refill earns 30% per hit (rounded down, max +5).",overload.options);
+    hint.className="scanner-hint";
+    const powers={amplify:"Amplify · Next hit +50%",heal:"Reconstruct · Heal 40% max HP",firewall:"Phase Shield · Block next hit",reboot:"Reboot · Clear conditions and stat drops",disrupt:"Disrupt · Suppress passive for 3 turns"};
+    const invalid={heal:state.playerHP>=state.playerMaxHP,reboot:!state.playerCondition&&!Object.values(state.playerStages||{}).some(n=>n<0),disrupt:state.enemyHasPassive===false,firewall:state.overload?.firewall,amplify:state.overload?.amplify};
+    for(const [key,title] of Object.entries(powers)){
+      button(title,()=>client.action("support",key),unavailable||!!invalid[key],overload.options,{kind:"support",key}).dataset.overload=key;
+    }
+    const title=ultimateLabel?.(state.playerCombat);
+    button("Monster ultimate · Signature Surge"+(title?" — "+title:""),()=>client.action("surge"),unavailable,overload.options,{kind:"surge"}).dataset.overload="surge";
     if(view.capabilities?.includes("field")){
       const field=disclosure(utility,"FIELD · Weather & traps","secure-field");
       const weather={heat:["Intense Heat",["fire"]],rain:["Heavy Rain",["water"]],snow:["Blizzard",["frost","wind"]],sand:["Sandstorm",["earth","metal"]],storm:["Thunderstorm",["electric"]],growth:["Overgrowth",["leaf","toxic"]],eclipse:["Eclipse",["shadow","undead"]],dawn:["Radiant Dawn",["light","psychic"]]};
