@@ -52,12 +52,20 @@ const server=http.createServer((req,res)=>{
     const self=/Healing Wave|Nature's Guard/.test(m.name);
     if(!scanbornMoves.play(self?a:b,a,m.name,'earth'))throw Error(m.name);
    }
+   // Record the short simultaneous poses in the page even if the CI driver stalls.
+   window.observedPair=false;
+   const observer=new MutationObserver(()=>{
+    if(layer(a).dataset.move===moves[1].name&&/shield|landing/.test(layer(b).dataset.pose)){
+     window.observedPair=true;observer.disconnect();
+    }
+   });
+   for(const host of [a,b])observer.observe(layer(host),{attributes:true,attributeFilter:['data-pose','data-move']});
    scanbornMoves.play(b,a,moves[1].name,'earth');
    scanbornMoves.play(b,b,'Guard','earth');
    return results;
   },moves);
   assert.deepEqual(report,[['visible',-1,'hidden'],['visible',1,'hidden']]);
-  await page.waitForFunction(move=>playerBattleMonster.querySelector('canvas').dataset.move===move&&enemyBattleMonster.querySelector('canvas').dataset.pose.match(/shield|landing/),moves[1].name,{timeout:3500});
+  await page.waitForFunction(()=>window.observedPair,null,{timeout:3500});
   if(local&&[0,4,8,12].includes(i))await page.locator('.battle-stage-3d').screenshot({path:'/tmp/stills-'+i+'.png'});
   console.log('PASS',name,second);
  }

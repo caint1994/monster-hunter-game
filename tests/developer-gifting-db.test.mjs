@@ -134,6 +134,9 @@ test('developer gifting on isolated PostgreSQL 17.6', {timeout: 120000}, async t
     await t.test(name, async () => {await reset(); await fn();});
   }
   async function applyMigration(client, filename) {
+    if (filename === '20261221225000_rechargeable_scanner.sql') {
+      await client.query(await readFile(new URL('./pvp/wild-overload-fixture.sql', import.meta.url), 'utf8'));
+    }
     // The deployed combat catalogue is a prerequisite to the PvP migration.
     // Reproduce it in each disposable database, including the legacy upgrade.
     if (filename === '20261219163000_squad_pvp_combat.sql') {

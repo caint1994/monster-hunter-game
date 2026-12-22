@@ -33,7 +33,7 @@ module.exports=function squadFight(left,right,style,initialSeed,campaign=false){
   const tactical=["tactical","adaptive","competitive"].includes(style);
   function choose(){
     const p=b.player,d=b.enemy,s=b.playerSignal,role=getRole(p);
-    if(overloadAvailable(b,"surge")&&style!=="beginner")return "surge";
+    if((mode!=="singleSurge"||!b.overload.activations)&&overloadAvailable(b,"surge")&&style!=="beginner")return "surge";
     if(style==="beginner"){
       const moves=["physical","slam","guard"];
       if(s>=35)moves.push("energy");
@@ -105,7 +105,7 @@ module.exports=function squadFight(left,right,style,initialSeed,campaign=false){
     if(battleFinished||turn===100){
       const allies=livingSquadMembers().length,rivals=rivalSquad?livingRivals().length:Number(b.enemyHP>0);
       if(battleFinished!==(!allies||!rivals))throw Error("Premature finish");
-      counts.surges=Number(!!b.overload.used);
+      counts.surges=b.overload.activations||0;
       if(stage)Object.assign(counts,{bossReached,awakened:!!boss?.hasAwakened});
       return {winner:!rivals?"player":!allies?"enemy":"draw",turn,allies,rivals,...counts};
     }

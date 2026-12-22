@@ -155,7 +155,7 @@ function simulate(mode){
         if(battleFinished!==(!b.playerHP||!b.enemyHP))throw Error("Invalid KO");
         return {turn,first,winner:!b.enemyHP?"player":!b.playerHP?"enemy":"draw",
           playerDamage:enemy.max-b.enemyHP+b.enemyHeal,enemyDamage:player.max-b.playerHP+b.playerHeal,
-          playerHeal:b.playerHeal,enemyHeal:b.enemyHeal,conditions,abilities,surge:Number(!!b.overload.used),
+          playerHeal:b.playerHeal,enemyHeal:b.enemyHeal,conditions,abilities,surge:b.overload.activations||0,
           ...(experiment?{specialtySelections}: {})};
       }
     }

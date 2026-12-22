@@ -13118,7 +13118,8 @@ function applySurgeEffect(b,effect,dealt){
 function spendOverload(b,key){
   if(!overloadAvailable(b,key))return;
   const meter=b.overload;
-  meter.used=null;
+  meter.used=key; // Last activation for battle telemetry only.
+  meter.activations=(meter.activations||0)+1;
   meter.charge=0;
   if(key==="surge"){
     const move=surgeFor(b.player);
