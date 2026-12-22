@@ -776,8 +776,8 @@ test('an active secure wild battle restores the server turn and applies the next
     });
     assert.ok(compact.overload<Math.min(compact.player,compact.enemy)&&compact.actions<=compact.height&&compact.scroll===0,JSON.stringify(compact));
     await panel.locator(".secure-overload summary").click();
-    await panel.getByRole("button",{name:"Species Surge",exact:true}).waitFor({state:"visible"});
-    assert.equal(await panel.getByRole("button",{name:"Species Surge",exact:true}).isDisabled(),true);
+    await panel.getByRole("button",{name:"Monster ultimate · Signature Surge — Cinderheart Rush",exact:true}).waitFor({state:"visible"});
+    assert.equal(await panel.getByRole("button",{name:"Monster ultimate · Signature Surge — Cinderheart Rush",exact:true}).isDisabled(),true);
     await panel.locator(".secure-overload summary").click();
 
     await playerArt.scrollIntoViewIfNeeded();
