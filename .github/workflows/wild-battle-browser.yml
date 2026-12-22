@@ -15,6 +15,7 @@ on:
       - 'gustrel.js'
       - 'tempestalon.js'
       - 'luminala.js'
+      - 'prismwing.js'
       - 'tests/emberfang-stills*'
       - 'emberfang.js'
       - 'battle-moves.js'
