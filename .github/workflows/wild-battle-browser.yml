@@ -7,6 +7,8 @@ on:
       - 'tests/approved-stills-browser.cjs'
       - 'assets/stills/**'
       - 'battle-stills.js'
+      - 'zephyris.js'
+      - 'frosttitan.js'
       - 'tests/emberfang-stills*'
       - 'emberfang.js'
       - 'battle-moves.js'
