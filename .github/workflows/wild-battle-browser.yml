@@ -14,6 +14,7 @@ on:
       - 'glacierfang.js'
       - 'gustrel.js'
       - 'tempestalon.js'
+      - 'luminala.js'
       - 'tests/emberfang-stills*'
       - 'emberfang.js'
       - 'battle-moves.js'
