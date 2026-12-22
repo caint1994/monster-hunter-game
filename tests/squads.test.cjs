@@ -25,7 +25,9 @@ test("each AI replays, handles shared species independently and ends on squad de
     assert.deepEqual(game.squadFight(a,b,style,72),r);
     assert.equal(r.winner==="player",r.rivals===0);
     assert.equal(r.winner==="enemy",r.allies===0);
-    assert.ok(r.surges<=1&&r.turn>2&&r.turn<=100);
+    const expected={beginner:0,aggressive:2,defensive:3,tactical:3,disruptor:2,adaptive:2,competitive:3};
+    assert.equal(r.surges,expected[style],style+" recharge count at seed 72");
+    assert.ok(r.turn>2&&r.turn<=100);
   }
   assert.equal(JSON.stringify([a,b]),before);
 });

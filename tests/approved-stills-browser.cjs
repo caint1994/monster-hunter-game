@@ -24,6 +24,7 @@ const server=http.createServer((req,res)=>{
  browser=await chromium.launch({headless:true,executablePath:local||await chrome.executablePath(),args:local?['--no-sandbox']:chrome.args});
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.text().includes('Battle pose fallback'))errors.push(m.text())});
+ await page.clock.install({time:new Date('2026-12-22T00:00:00Z')});
  await page.goto('http://127.0.0.1:'+server.address().port+'/');
  await page.evaluate(()=>{
   window.pair=async(a,b)=>{
@@ -44,6 +45,8 @@ const server=http.createServer((req,res)=>{
   assert.equal(moves.length,21);
   await page.evaluate(([a,b])=>pair(a,b),[name,second]);
   await page.waitForFunction(()=>document.querySelectorAll('canvas[data-pose]').length===2,null,{timeout:6000});
+  // Sample the shared impact frame even when image decoding stalls the runner.
+  await page.clock.pauseAt(new Date(Date.UTC(2026,11,22,0,i+1)));
   const report=await page.evaluate(moves=>{
    const a=playerBattleMonster,b=enemyBattleMonster,layer=host=>host.querySelector('canvas');
    const check=host=>{const c=layer(host);return [getComputedStyle(c).visibility,new DOMMatrix(getComputedStyle(c).transform).a,host.querySelector('img').style.visibility]};
@@ -52,20 +55,16 @@ const server=http.createServer((req,res)=>{
     const self=/Healing Wave|Nature's Guard/.test(m.name);
     if(!scanbornMoves.play(self?a:b,a,m.name,'earth'))throw Error(m.name);
    }
-   // Record the short simultaneous poses in the page even if the CI driver stalls.
-   window.observedPair=false;
-   const observer=new MutationObserver(()=>{
-    if(layer(a).dataset.move===moves[1].name&&/shield|landing/.test(layer(b).dataset.pose)){
-     window.observedPair=true;observer.disconnect();
-    }
-   });
-   for(const host of [a,b])observer.observe(layer(host),{attributes:true,attributeFilter:['data-pose','data-move']});
    scanbornMoves.play(b,a,moves[1].name,'earth');
    scanbornMoves.play(b,b,'Guard','earth');
    return results;
   },moves);
   assert.deepEqual(report,[['visible',-1,'hidden'],['visible',1,'hidden']]);
-  await page.waitForFunction(()=>window.observedPair,null,{timeout:3500});
+  await page.clock.runFor(480);
+  const pose=await page.evaluate(()=>[playerBattleMonster.querySelector('canvas').dataset.move,enemyBattleMonster.querySelector('canvas').dataset.pose]);
+  assert.equal(pose[0],moves[1].name,JSON.stringify({name,pose,errors}));
+  assert.match(pose[1],/shield|landing/,JSON.stringify({second,pose,errors}));
+  await page.clock.resume();
   if(local&&[0,4,8,12].includes(i))await page.locator('.battle-stage-3d').screenshot({path:'/tmp/stills-'+i+'.png'});
   console.log('PASS',name,second);
  }
