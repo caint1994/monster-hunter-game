@@ -13166,7 +13166,13 @@ function renderOverload(b,active){
   }
 }
 // Presentation only. The monster's signature starts after the command exits.
-function seekerCommand(key,actor,source,rival=false,title=""){
+function commandAppearance(api,rival,opponentLook){
+  const look=rival
+    ? (opponentLook ? api.fromProfile(opponentLook) : {sex:1,jacket:3,hair:2})
+    : api.fromProfile(expansion.profile||{});
+  return {...look,wrist:"scanner"};
+}
+function seekerCommand(key,actor,source,rival=false,title="",opponentLook=null){
   let banner;
   try{
     const stage=source?.closest?.(".battle-stage-3d");
@@ -13183,8 +13189,7 @@ function seekerCommand(key,actor,source,rival=false,title=""){
     tag.textContent=rival?"RIVAL SEEKER":key==="surge"?"SIGNATURE SURGE":"SCANNER OVERLOAD";
     speech.append(tag,line);
     if(api){
-      const look=rival?{sex:1,jacket:3,hair:2}:api.fromProfile(expansion.profile||{});
-      const avatar=api.createAvatar({...look,wrist:"scanner"});
+      const avatar=api.createAvatar(commandAppearance(api,rival,opponentLook));
       banner.append(avatar);
     }
     banner.append(speech);
@@ -14136,7 +14141,7 @@ async function onlineNativeAnimate(event,next,match){
   });
   if(event.performed!==false&&(event.move==="Surge"||event.move?.startsWith("Overload:"))){
     const key=event.move==="Surge"?"surge":event.move.slice(9);
-    const duration=seekerCommand(key,b[side],source,!own,event.name);
+    const duration=seekerCommand(key,b[side],source,!own,event.name,match.opponentLook);
     if(duration)await delay(duration);
     if(!onlineNativeActive||onlineVisualBattle!==b)return;
   }
@@ -14162,6 +14167,11 @@ window.ScanbornNativePvP={
     if(currentSection==='battleSection'&&battleArena.style.display==='block'&&!battleFinished)return false;
     stopEasyBattle(currentBattle,'');window.showSection('battleSection');
     currentBattle=null; // abandoned/finished local encounters never become online state
+    // Warm the opponent's layers without delaying controls or turn resolution.
+    const avatarApi=window.ScanbornSeekerAvatar;
+    if(avatarApi&&match.opponentLook){
+      try{void avatarApi.loadAssets(commandAppearance(avatarApi,true,match.opponentLook)).catch(()=>{});}catch{}
+    }
     onlineNativeActive=true;onlineVisualSeat=match.seat;onlineVisualBattle=null;onlineResultShown=false;onlineVisualMembers.clear();
     battleFinished=false;resetBattleEndPresentation();playerIsDefending=false;shieldCapsuleActive=false;
     battleSetup.style.display='none';battleArena.style.display='block';battleArena.dataset.onlinePvp='true';
