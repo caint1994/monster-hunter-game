@@ -21,6 +21,7 @@ on:
       - 'gearmantis.js'
       - 'steelarchon.js'
       - 'virofang.js'
+      - 'venomcoil.js'
       - 'mourveil.js'
       - 'tests/mourveil-frame-timing.test.cjs'
       - 'tests/emberfang-stills*'
