@@ -4,7 +4,7 @@ const pinned=createRequire(path.join(__dirname,'gifting/package.json'));
 const local=process.env.LOCAL_CHROMIUM;
 const {chromium}=local?require('playwright'):pinned('playwright');
 const root=path.join(__dirname,'..');
-const roster='Blazetail Infernodrake Tideclaw Riptalon Abyssalord Voltrix Stormvex Thundermaw Mossback Briarhorn Elderbloom Terravex Cragclaw Frosttitan Zephyris Tremormaw Frosthorn Glacierfang Gustrel'.split(' ');
+const roster='Blazetail Infernodrake Tideclaw Riptalon Abyssalord Voltrix Stormvex Thundermaw Mossback Briarhorn Elderbloom Terravex Cragclaw Frosttitan Zephyris Tremormaw Frosthorn Glacierfang Gustrel Tempestalon'.split(' ');
 const fighter=side=>'<div class="arena-'+side+' battle-monster" id="'+side+'BattleMonster"></div>';
 const files=['battle-moves','signatures','reactions','battle-stills','artwork-portraits','artwork-loading'];
 const html='<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="battle-focus.css">'+
@@ -64,7 +64,7 @@ const server=http.createServer((req,res)=>{
   const pose=await page.evaluate(()=>[playerBattleMonster.querySelector('canvas').dataset.move,enemyBattleMonster.querySelector('canvas').dataset.pose]);
   assert.equal(pose[0],moves[1].name,JSON.stringify({name,pose,errors}));
   assert.match(pose[1],/shield|landing/,JSON.stringify({second,pose,errors}));
-  const title={Frosttitan:'Polar Citadel',Zephyris:'Slipstream Spiral',Tremormaw:'Continental Rupture',Frosthorn:'Hoarfrost Stampede',Glacierfang:'Whiteout Hunt',Gustrel:'Gale Talons'}[name];
+  const title={Frosttitan:'Polar Citadel',Zephyris:'Slipstream Spiral',Tremormaw:'Continental Rupture',Frosthorn:'Hoarfrost Stampede',Glacierfang:'Whiteout Hunt',Gustrel:'Gale Talons',Tempestalon:'Thunderhead Dive'}[name];
   if(title){
    assert.equal(await page.evaluate(([name,title])=>{
     window.surgeCalls=0;

@@ -14,7 +14,7 @@
     Terravex:"terravex.js?v=20261221-poses2", Cragclaw:"cragclaw.js?v=20261221-poses2", Tremormaw:"tremormaw.js?v=20261222-poses2",
     Frosthorn:"frosthorn.js?v=20261222-poses2", Glacierfang:"glacierfang.js?v=20261222-poses2", Frosttitan:"frosttitan.js?v=20261222-poses1",
     Gravolith:"gravolith.js?v=1", Bouldrake:"bouldrake.js?v=1", Monolithorn:"monolithorn.js?v=1",
-    Zephyris:"zephyris.js?v=20261222-poses1", Gustrel:"gustrel.js?v=20261222-poses3", Tempestalon:"tempestalon.js?v=4",
+    Zephyris:"zephyris.js?v=20261222-poses1", Gustrel:"gustrel.js?v=20261222-poses3", Tempestalon:"tempestalon.js?v=20261222-poses4",
     Luminala:"luminala.js?v=1", Prismwing:"prismwing.js?v=1", Solmystra:"solmystra.js?v=1",
     Ferravex:"ferravex.js?v=1", Gearmantis:"gearmantis.js?v=1", Steelarchon:"steelarchon.js?v=2",
     Scorpionyx:"scorpionyx.js?v=1", Virofang:"virofang.js?v=1",
