@@ -106,7 +106,8 @@ return;
 function paintActor(p,now){
  g=p.ctx
  if(!photo)prepare(p.img)
- let n=0,t=0,T=(now-p.start)/1000
+ // RAF timestamps can precede a mount sampled later in the same browser frame.
+ let n=0,t=0,T=Math.max(0,(now-p.start)/1000)
  const last=Math.max(p.attack,p.guard,p.hit<=now?p.hit:-Infinity),age=now-last
  if(now>=p.result){
    n=p.win?12:13;t=(now-p.result)*.00165

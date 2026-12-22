@@ -50,7 +50,7 @@ function load(name){
  img.onerror=()=>{sheets.delete(name);wake()};
  sheets.set(name,img);
  img.src='assets/stills/'+name.toLowerCase()+'.webp?v=1';
- if(!bite&&['Blazetail','Infernodrake','Thundermaw'].includes(name)){
+ if(!bite&&['Blazetail','Infernodrake','Thundermaw','Frosttitan','Tremormaw','Frosthorn','Glacierfang'].includes(name)){
   bite=new Image();bite.src='assets/emberfang/bite.webp?v=20261221-stills1';
  }
  return img;
@@ -145,7 +145,8 @@ function paint(p,clock){
  const xx=p.index===19?300:x;
  function stamp(offset,alpha){
   g.save();g.translate(xx+offset,y+146);g.scale(-scale/sx,1);g.globalAlpha=alpha;
-  g.drawImage(p.sheet,k%5*448+3,Math.floor(k/5)*448+3,sw,sh,-dw/2,-dh,dw,dh);g.restore();
+  // Keep the base of Tremormaw’s coils planted as its jaw extends.
+  g.drawImage(p.sheet,k%5*448+3,Math.floor(k/5)*448+3,sw,sh,(frame.rightInset??dw/2)-dw,-dh,dw,dh);g.restore();
  }
  if(ghost>0){stamp(-54,ghost*.16);stamp(-27,ghost*.24)}
  stamp(0,1);g.restore();
