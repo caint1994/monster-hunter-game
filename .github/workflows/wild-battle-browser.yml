@@ -17,6 +17,8 @@ on:
       - 'luminala.js'
       - 'prismwing.js'
       - 'solmystra.js'
+      - 'mourveil.js'
+      - 'tests/mourveil-frame-timing.test.cjs'
       - 'tests/emberfang-stills*'
       - 'emberfang.js'
       - 'battle-moves.js'
@@ -44,6 +46,6 @@ jobs:
       - run: node --test tests/wild-battle-client.test.mjs
       - run: npm ci --prefix tests/gifting
       - run: node tests/wild-battle-layout-browser.mjs
-      - run: node --test tests/emberfang-stills.test.cjs
+      - run: node --test tests/emberfang-stills.test.cjs tests/mourveil-frame-timing.test.cjs
       - run: node tests/emberfang-stills-browser.cjs
       - run: node tests/approved-stills-browser.cjs
