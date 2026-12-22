@@ -126,6 +126,25 @@ try {
  assert.equal(await mobile.evaluate(()=>calls.length),0);
  await mobile.waitForFunction(()=>calls.length===2);
  assert.deepEqual(await mobile.evaluate(()=>[calls,currentBattle.overload.charge,!!pacedBattle]),[['Cyclone Dive','damage'],0,false]);
+ const gestures=await mobile.evaluate(async()=>{
+   const endings=new Set();
+   for(const key of ['amplify','heal','firewall','reboot','disrupt','surge']){
+     const poses=new Set();
+     const observer=new MutationObserver(records=>{
+       for(const {target} of records){
+         poses.add(target.dataset.pose);
+         if(target.dataset.pose==='4')endings.add(target.toDataURL());
+       }
+     });
+     observer.observe(playerBattleMonster.parentElement,{subtree:true,attributeFilter:['data-pose']});
+     const duration=seekerCommand(key,currentBattle.player,playerBattleMonster);
+     await new Promise(resolve=>setTimeout(resolve,duration+40));
+     observer.disconnect();
+     if(poses.size!==5||document.querySelector('.seeker-command'))throw Error('Incomplete poses for '+key);
+   }
+   return endings.size;
+ });
+ assert.equal(gestures,6);
  await mobile.emulateMedia({reducedMotion:'reduce'});
  assert.ok(await mobile.evaluate(()=>{
    for(let i=0;i<33;i++)chargeOverload(currentBattle,10);

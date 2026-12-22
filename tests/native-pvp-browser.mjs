@@ -135,14 +135,20 @@ test('real native game and combat screen route every online control, replay atta
   const api=window.ScanbornSeekerAvatar,m=fakePvP.m;
   const look={...m.opponentLook.avatarV4.choices,wrist:'scanner'};
   await api.loadAssets(look);
-  const expected=api.renderAvatar(document.createElement('canvas'),look).toDataURL();
+  const expected=(key,i)=>api.renderCommand(document.createElement('canvas'),look,key,i).toDataURL();
   const results=[];
   for(const [move,name] of [['Overload:firewall','Phase Shield'],['Surge','Beacon of the Deep']]){
    const frame={a:m.team[0],b:m.enemyTeam[0],ia:0,ib:0,turn:1};
    const pending=window.ScanbornNativePvP.animate({side:'b',move,name,performed:true,frame},null,m);
    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
    const banner=document.querySelector('.seeker-command.rival-command');
-   results.push(banner?.textContent.includes(name)&&banner.querySelector('canvas')?.toDataURL()===expected);
+   const canvas=banner.querySelector('canvas'),key=move==='Surge'?'surge':'firewall';
+   const first=canvas.toDataURL();
+   const ready=banner.textContent.includes(name)&&first===expected(key,0)&&
+     new DOMMatrix(getComputedStyle(canvas).transform).a===-1;
+   await new Promise(resolve=>setTimeout(resolve,key==='surge'?1100:850));
+   const pose=Number(canvas.dataset.pose);
+   results.push(ready&&pose>=2&&canvas.toDataURL()===expected(key,pose)&&canvas.toDataURL()!==first);
    await pending;
    if(document.querySelector('.seeker-command'))throw Error('Command did not clear');
   }

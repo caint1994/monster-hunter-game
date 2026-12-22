@@ -13188,14 +13188,35 @@ function seekerCommand(key,actor,source,rival=false,title="",opponentLook=null){
     const speech=document.createElement("div"),tag=document.createElement("small");
     tag.textContent=rival?"RIVAL SEEKER":key==="surge"?"SIGNATURE SURGE":"SCANNER OVERLOAD";
     speech.append(tag,line);
-    if(api){
-      const avatar=api.createAvatar(commandAppearance(api,rival,opponentLook));
-      banner.append(avatar);
+    const surge=key==="surge",duration=surge?1800:1350;
+    banner.style.setProperty("--command-time",duration+"ms");
+    if(api?.renderCommand){
+      const look=commandAppearance(api,rival,opponentLook);
+      const canvas=document.createElement("canvas");
+      canvas.setAttribute("aria-hidden","true");
+      banner.append(canvas);
+      // Draw only on pose changes. Never hold up a turn for network artwork.
+      const start=performance.now();
+      const cues=surge?[0,520,930,1055,1290]:[0,320,645,790,990];
+      api.loadAssets(look).then(()=>{
+        function paint(){
+          if(!banner.isConnected)return;
+          const elapsed=performance.now()-start;
+          if(elapsed>=duration)return;
+          const frame=cues.filter(t=>t<=elapsed).length-1;
+          try{
+            api.renderCommand(canvas,look,key,frame);
+            canvas.dataset.pose=String(frame);
+          }catch{canvas.remove();return;}
+          if(frame<4)setTimeout(paint,Math.ceil(cues[frame+1]-elapsed));
+        }
+        paint();
+      }).catch(()=>canvas.remove());
     }
     banner.append(speech);
     stage.append(banner);
-    setTimeout(()=>banner.remove(),1100);
-    return 1100;
+    setTimeout(()=>banner.remove(),duration);
+    return duration;
   }catch{banner?.remove();return 0;}
 }
 
