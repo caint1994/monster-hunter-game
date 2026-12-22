@@ -50,7 +50,7 @@ function load(name){
  img.onerror=()=>{sheets.delete(name);wake()};
  sheets.set(name,img);
  img.src='assets/stills/'+name.toLowerCase()+'.webp?v=1';
- if(!bite&&['Blazetail','Infernodrake','Thundermaw'].includes(name)){
+ if(!bite&&['Blazetail','Infernodrake','Thundermaw','Frosttitan'].includes(name)){
   bite=new Image();bite.src='assets/emberfang/bite.webp?v=20261221-stills1';
  }
  return img;
