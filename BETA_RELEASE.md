@@ -18,7 +18,7 @@ Regenerate the optional promotional media with `python tools/generate_beta_media
 
 ## Custom domain and transactional email — separate launch gate
 
-The intended public address is `https://playscanborn.com/`. Existing testers use
+The intended public address is `https://scanbornmonsters.com/`. Existing testers use
 `https://caint1994.github.io/monster-hunter-game/` until the following steps are
 verified. The code alone does not configure a domain, SMTP, or open the public beta.
 
@@ -28,11 +28,11 @@ verified. The code alone does not configure a domain, SMTP, or open the public b
   all tester saves are safely synced or exported and a rollback route is tested.
 - In the existing Supabase project (not a new database), retain the exact
   existing GitHub callback and add only the verified public callback,
-  `https://playscanborn.com/account.html`. Verify the site URL and any other
+  `https://scanbornmonsters.com/account.html`. Verify the site URL and any other
   legitimate existing callback paths; do not replace the existing allowlist
   or enable wildcard production redirects. Confirm the authentication email
   templates use the supplied callback correctly.
-- Verify the intended Resend sending domain `mail.playscanborn.com` using
+- Verify the intended Resend sending domain `mail.scanbornmonsters.com` using
   only the DNS records displayed in the authenticated Resend dashboard. Enable
   custom SMTP using a restricted sending credential stored in server-side
   Supabase settings, not the repository. Keep email confirmation required and
