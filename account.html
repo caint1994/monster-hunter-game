@@ -19,8 +19,8 @@ body{background:#080e1b;color:#e2e8f0} .account{max-width:440px;margin:24px auto
 <button id="retryConnection" type="button" hidden>Retry connection</button><form id="accountForm" hidden><label for="email">Email address</label><input id="email" type="email" autocomplete="email" required maxlength="254"><div id="credentials"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required><button type="submit" value="login">LOG IN</button><button type="submit" value="register" class="secondary">CREATE ACCOUNT</button>
 <p id="loginTips">New player? Use a password with at least 12 characters. Choose Create account, then open the confirmation email in this browser.</p></div>
 <div id="recoveryCodePanel" hidden>
-<label for="recoveryCode">Six-digit reset code</label>
-<input id="recoveryCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" aria-describedby="recoveryTips">
+<label for="recoveryCode">Reset code</label>
+<input id="recoveryCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" pattern="[0-9]{6,10}" aria-describedby="recoveryTips">
 <button id="verifyReset" type="submit" value="verify">Verify code</button>
 </div>
 <button id="sendReset" type="submit" value="recover" formnovalidate hidden>Send reset email</button></form>
@@ -96,7 +96,7 @@ try {
   status.textContent = message || ({
     login:"Enter your email and password to log in. You’ll stay signed in on this browser until you sign out.",
     request:"Step 1 of 3 • Enter your account email and choose Send reset email. You don’t need your old password.",
-    sent:"Step 2 of 3 • If this address is registered, a reset email will arrive. Enter its six-digit code here and choose Verify code.",
+    sent:"Step 2 of 3 • If this address is registered, a reset email will arrive. Enter the full code from the email here and choose Verify code.",
     confirm:"Enter the email you used to register. Request a new confirmation, then open the latest email in this browser.",
     badLink:"The link may have expired, already been used or opened in a different browser. Choose Forgot password to request a fresh reset email, or log in if you already confirmed your email."
   })[step];
@@ -427,8 +427,8 @@ try {
  async function verifyRecoveryCode() {
   if (busy || recovering || accountState !== "signed_out" || step !== "sent") return;
   const token = recoveryCode.value.trim();
-  if (!/^[0-9]{6}$/.test(token)) {
-   status.textContent = "Enter the six-digit reset code from your email.";
+  if (!/^[0-9]{6,10}$/.test(token)) {
+   status.textContent = "Enter the full reset code from your email (6–10 digits).";
    recoveryCode.focus?.();
    return;
   }
