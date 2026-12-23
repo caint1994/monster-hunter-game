@@ -15,7 +15,7 @@ body{background:#080e1b;color:#e2e8f0} .account{max-width:440px;margin:24px auto
 .account #loginTips,.account #recoveryTips{font-size:14px;color:#b0c6de}
 .account button:disabled{opacity:.65}
 </style></head><body><main class="account"><p class="eyebrow">SEEKER COMMAND CENTRE</p><h1 id="accountHeading">Seeker account</h1>
-<p id="accountStatus" role="status" aria-live="polite" tabindex="-1">Checking your sign-in…</p>
+<p id="accountStatus" role="status" aria-live="polite" tabindex="-1">Connecting…</p>
 <button id="retryConnection" type="button" hidden>Retry connection</button><form id="accountForm" hidden><label for="email">Email address</label><input id="email" type="email" autocomplete="email" required maxlength="254"><div id="credentials"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required><button type="submit" value="login">LOG IN</button><button type="submit" value="register" class="secondary">CREATE ACCOUNT</button>
 <p id="loginTips">New player? Use a password with at least 12 characters. Choose Create account, then open the confirmation email in this browser.</p></div>
 <button id="sendReset" type="submit" value="recover" hidden>Send reset link</button></form>
@@ -23,7 +23,7 @@ body{background:#080e1b;color:#e2e8f0} .account{max-width:440px;margin:24px auto
 <button id="showConfirm" type="button" class="soft" hidden>Need a confirmation email?</button>
 <p id="recoveryTips" hidden>Keep this tab open. Open the newest reset link on this device in the same browser. If you used a private tab, stay in that private session. Check junk mail too.</p>
 <button id="backLogin" type="button" class="secondary" hidden>Back to log in</button>
-<section id="confirmationHelp" class="account-email-help" hidden aria-label="Email confirmation"><p>Check your junk folder before requesting another confirmation email.</p><button id="resendConfirmation" type="button">RESEND CONFIRMATION EMAIL</button><p id="confirmationStatus" role="status" aria-live="polite"></p></section><form id="resetForm" hidden><label for="newPassword">New password</label><input id="newPassword" type="password" autocomplete="new-password" minlength="12" required><button type="submit">UPDATE PASSWORD</button></form><p id="playAccount" hidden><a href="./?account=1">PLAY WITH MY ACCOUNT</a></p><p id="openGifts" hidden><a href="gifts.html">GIFT INBOX &amp; HISTORY</a></p><button id="downloadCloud" type="button" hidden>DOWNLOAD CLOUD SAVE</button><button id="backup" type="button" hidden>COPY GUEST PROGRESS</button><button id="logout" hidden type="button">SIGN OUT</button><p><a id="returnGuest" href="./?guest=1" hidden>Continue as guest</a></p><footer><a href="privacy.html">Privacy &amp; account support</a></footer></main><script type="module">
+<section id="confirmationHelp" class="account-email-help" hidden aria-label="Email confirmation"><p>Check your junk folder before requesting another confirmation email.</p><button id="resendConfirmation" type="button">RESEND CONFIRMATION EMAIL</button><p id="confirmationStatus" role="status" aria-live="polite"></p></section><form id="resetForm" hidden><label for="newPassword">New password</label><p id="passwordHint">Use at least 12 characters and a different password from your old one. Tap Update password to finish.</p><input id="newPassword" aria-describedby="passwordHint" type="password" autocomplete="new-password" minlength="12" required><button type="submit">UPDATE PASSWORD</button></form><p id="playAccount" hidden><a href="./?account=1">PLAY WITH MY ACCOUNT</a></p><p id="openGifts" hidden><a href="gifts.html">GIFT INBOX &amp; HISTORY</a></p><button id="downloadCloud" type="button" hidden>DOWNLOAD CLOUD SAVE</button><button id="backup" type="button" hidden>COPY GUEST PROGRESS</button><button id="logout" hidden type="button">SIGN OUT</button><p><a id="returnGuest" href="./?guest=1" hidden>Continue as guest</a></p><footer><a href="privacy.html">Privacy &amp; account support</a></footer></main><script type="module">
 import {rememberAccountInvite, resumeAccountInvite} from "./club-invite.mjs?v=137.8.34";
 import {readAccountSession, forgetAccount, hasStoredAccount, hasAuthCallback, accountGameUrl, canResumeAccount} from "./account-session.mjs?v=137.8.37";
 const pageUrl = new URL(location.href);
@@ -160,14 +160,14 @@ try {
 
  function showRecovery() {
   resetControls();
-  heading.textContent = "Choose a new password";
+  heading.textContent = "Reset password · Step 3 of 3";
   accountState = "recovery";
   showConfirmationHelp(false);
   hideAccountActions();
   form.hidden = forgot.hidden = retryConnection.hidden = true;
   resetForm.hidden = false;
   logout.hidden = false;
-  status.textContent = "Step 3 of 3 • Choose a different password with at least 12 characters, then tap Update password.";
+  status.textContent = "Choose a new password.";
   focusMessage();
  }
 
