@@ -1,11 +1,16 @@
-const origin = "https://caint1994.github.io";
-const headers = {"Content-Type":"application/json","Cache-Control":"no-store","Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"};
-const reply=(status:number, data:unknown)=>new Response(JSON.stringify(data),{status,headers});
+const allowedOrigins = new Set(["https://caint1994.github.io", "https://scanbornmonsters.com"]);
 const uuid=(v:unknown)=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const int=(v:unknown,min:number,max:number)=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=min&&v<=max;
 const str=(v:unknown,max:number)=>typeof v==="string"&&v.length>0&&v.length<=max;
 Deno.serve(async (req:Request)=>{
-  if(req.headers.has("Origin")&&req.headers.get("Origin")!==origin)return reply(403,{allowed:false,reason:"origin_not_allowed"});
+  const origin = req.headers.get("Origin");
+  if (origin !== null && !allowedOrigins.has(origin)) {
+    return Response.json({allowed:false,reason:"origin_not_allowed"}, {
+      status:403, headers:{"Cache-Control":"no-store","Vary":"Origin"}
+    });
+  }
+  const headers = {"Content-Type":"application/json","Cache-Control":"no-store",...(origin ? {"Access-Control-Allow-Origin":origin} : {}),"Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"};
+  const reply=(status:number, data:unknown)=>new Response(JSON.stringify(data),{status,headers});
   if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
   if(req.method!=="POST")return reply(405,{allowed:false,reason:"method_not_allowed"});
   const auth=req.headers.get("Authorization");
