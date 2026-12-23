@@ -83,3 +83,15 @@ test("support uses a clear private email route without auto-submitting player in
  assert.doesNotMatch(support,/<script\b|<form\b/);
  assert.doesNotMatch(js,/scanbornmonsters@gmail\.com|mailto:/);
 });
+
+
+test('beta guide shares the verified custom domain without activating the public beta',()=>{
+ const guide=readFileSync(new URL('../beta.html',import.meta.url),'utf8');
+ const domain=readFileSync(new URL('../CNAME',import.meta.url),'utf8').trim();
+ const origin='https://'+domain;
+ assert.ok(guide.includes('<link rel="canonical" href="'+origin+'/beta.html">'));
+ assert.ok(guide.includes('<meta property="og:url" content="'+origin+'/beta.html">'));
+ assert.ok(guide.includes('<meta property="og:image" content="'+origin+'/assets/beta/cover.jpg">'));
+ assert.doesNotMatch(guide,/https:\/\/caint1994\.github\.io\/monster-hunter-game\//);
+ assert.match(guide,/The public beta has not launched/);
+});
