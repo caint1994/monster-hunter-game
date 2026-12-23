@@ -89,16 +89,16 @@ test('password recovery event hides resend and ignores stale request response',a
  assert.equal(scene.el.confirmationHelp.hidden,true);assert.equal(scene.el.confirmationStatus.textContent,'');assert.equal(scene.el.resetForm.hidden,false);
 });
 
-const publicRedirectTo = 'https://playscanborn.com/account.html';
+const publicRedirectTo = 'https://scanbornmonsters.com/account.html';
 for (const [label, pageUrl, expected] of [
  ['existing tester URL', redirectTo, redirectTo],
  ['public beta URL', publicRedirectTo, publicRedirectTo],
  ['public beta query and fragment', publicRedirectTo + '?next=https://example.invalid/#untrusted', publicRedirectTo],
- ['legacy query and fragment', redirectTo + '?next=https://playscanborn.com/#untrusted', redirectTo],
- ['unapproved lookalike host', 'https://playscanborn.com.example.invalid/account.html', redirectTo],
- ['insecure public URL', 'http://playscanborn.com/account.html', redirectTo],
- ['nonstandard port', 'https://playscanborn.com:8443/account.html', redirectTo],
- ['unapproved subdomain', 'https://www.playscanborn.com/account.html', redirectTo],
+ ['legacy query and fragment', redirectTo + '?next=https://scanbornmonsters.com/#untrusted', redirectTo],
+ ['unapproved lookalike host', 'https://scanbornmonsters.com.example.invalid/account.html', redirectTo],
+ ['insecure public URL', 'http://scanbornmonsters.com/account.html', redirectTo],
+ ['nonstandard port', 'https://scanbornmonsters.com:8443/account.html', redirectTo],
+ ['unapproved subdomain', 'https://www.scanbornmonsters.com/account.html', redirectTo],
  ['local preview', 'http://localhost:5173/account.html', redirectTo],
 ]) {
  test('confirmation, resend and recovery use a fixed callback: ' + label, async () => {
