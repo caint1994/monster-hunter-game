@@ -6,24 +6,30 @@
   // Use a fixed allowlist, not a player-supplied filename.
   const rigs = Object.freeze({
     Emberfang:"emberfang.js?v=20261221-stills1", Blazetail:"blazetail.js?v=20261221-poses2",
-    Infernodrake:"infernodrake.js?v=20261221-poses2", Cindercub:"cindercub.js?v=1",
-    Lavabastion:"lavabastion.js?v=1", Volcanox:"volcanox.js?v=2",
+    Infernodrake:"infernodrake.js?v=20261221-poses2", Cindercub:"cindercub.js?v=20261223-roster52",
+    Lavabastion:"lavabastion.js?v=20261223-roster52", Volcanox:"volcanox.js?v=20261223-roster52",
     Tideclaw:"tideclaw.js?v=20261221-poses2", Riptalon:"riptalon.js?v=20261221-poses2", Abyssalord:"abyssalord.js?v=20261221-poses2",
     Voltrix:"voltrix.js?v=20261221-poses2", Stormvex:"stormvex.js?v=20261221-poses2", Thundermaw:"thundermaw.js?v=20261221-poses2",
     Mossback:"mossback.js?v=20261221-poses2", Briarhorn:"briarhorn.js?v=20261221-poses2", Elderbloom:"elderbloom.js?v=20261221-poses2",
     Terravex:"terravex.js?v=20261221-poses2", Cragclaw:"cragclaw.js?v=20261221-poses2", Tremormaw:"tremormaw.js?v=20261222-poses2",
     Frosthorn:"frosthorn.js?v=20261222-poses2", Glacierfang:"glacierfang.js?v=20261222-poses2", Frosttitan:"frosttitan.js?v=20261222-poses1",
-    Gravolith:"gravolith.js?v=1", Bouldrake:"bouldrake.js?v=1", Monolithorn:"monolithorn.js?v=1",
+    Gravolith:"gravolith.js?v=20261223-roster52", Bouldrake:"bouldrake.js?v=20261223-roster52", Monolithorn:"monolithorn.js?v=20261223-roster52",
     Zephyris:"zephyris.js?v=20261222-poses1", Gustrel:"gustrel.js?v=20261222-poses3", Tempestalon:"tempestalon.js?v=20261222-poses4",
     Luminala:"luminala.js?v=20261222-poses5", Prismwing:"prismwing.js?v=20261222-poses6", Solmystra:"solmystra.js?v=20261222-poses7",
     Ferravex:"ferravex.js?v=20261222-poses8", Gearmantis:"gearmantis.js?v=20261222-poses9", Steelarchon:"steelarchon.js?v=20261222-poses10",
     Scorpionyx:"scorpionyx.js?v=20261222-poses13", Virofang:"virofang.js?v=20261222-poses11",
-    Venomcoil:"venomcoil.js?v=20261222-poses12", Psionyx:"psionyx.js?v=1", Nebuloom:"nebuloom.js?v=1",
-    Astralume:"astralume.js?v=2", Cindergeist:"cindergeist.js?v=1", Mourveil:"mourveil.js?v=2", Smokewraith:"smokewraith.js?v=1", Razorfinn:"razorfinn.js?v=1", Coralith:"coralith.js?v=1", Reefrazor:"reefrazor.js?v=1", Aquavelle:"aquavelle.js?v=1", Pearlora:"pearlora.js?v=1", Tidalume:"tidalume.js?v=1", Lavathan:"lavathan.js?v=1", Krakenor:"krakenor.js?v=1", Oaklord:"oaklord.js?v=1", Thundoraptor:"thundoraptor.js?v=2"
+    Venomcoil:"venomcoil.js?v=20261222-poses12", Psionyx:"psionyx.js?v=20261222-poses14", Nebuloom:"nebuloom.js?v=20261222-poses15q2",
+    Astralume:"astralume.js?v=20261222-poses16", Cindergeist:"cindergeist.js?v=20261222-poses17", Mourveil:"mourveil.js?v=20261222-poses18", Smokewraith:"smokewraith.js?v=20261222-poses19", Razorfinn:"razorfinn.js?v=20261223-poses20", Coralith:"coralith.js?v=20261223-poses21a", Reefrazor:"reefrazor.js?v=20261223-roster52", Aquavelle:"aquavelle.js?v=20261223-roster52", Pearlora:"pearlora.js?v=20261223-roster52", Tidalume:"tidalume.js?v=20261223-roster52", Lavathan:"lavathan.js?v=20261223-roster52", Krakenor:"krakenor.js?v=20261223-roster52", Oaklord:"oaklord.js?v=20261223-roster52", Thundoraptor:"thundoraptor.js?v=20261223-roster52"
   });
-  function portrait(name, full) {
+  function portrait(name, full, battle = false) {
     if (!Object.hasOwn(roster, name)) return null;
     const [width,height,thumbWidth,thumbHeight,sourceHash,thumbHash] = roster[name];
+    // Nebuloom uses four-legged battle-only fallback art, including reduced motion.
+    // The original portrait and collection thumbnail remain unchanged.
+    if (battle && full && name === "Nebuloom") {
+      const src = "assets/stills/nebuloom-neutral.webp?v=2";
+      return {src, original:src, width:768, height:768, originalWidth:768, originalHeight:768};
+    }
     // Preserve the original art URLs used by the rig scripts. The thumbnail URL
     // is content-versioned so a replacement cannot keep displaying old artwork.
     const version = name==="Astralume" ? "?v=paddles2" : name==="Psionyx" ? "?v=sentinel1" : name==="Terravex" || name==="Zephyris" ? "?v=upright1"
@@ -62,7 +68,7 @@
   // Retain at most four image references; no waiting on network or decoding.
   const warmImages = new Map();
   function warmBattle(name) {
-    const asset = portrait(name, true);
+    const asset = portrait(name, true, true);
     if (!asset || typeof Image !== "function") return;
     if (!warmImages.has(asset.src)) {
       const image = new Image();

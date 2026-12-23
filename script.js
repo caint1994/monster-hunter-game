@@ -4930,7 +4930,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       image.loading = full ? "eager" : "lazy";
       image.decoding = "async";
       if(battle)image.fetchPriority="high";
-      const portrait=window.ScanbornArtwork?.portrait(monster.name,full);
+      const portrait=window.ScanbornArtwork?.portrait(monster.name,full,battle);
       if(portrait){image.width=portrait.width;image.height=portrait.height;}
       if(!battle)art.dataset.rosterArtwork=key;
       Object.assign(image.style, {
@@ -11498,7 +11498,7 @@ function finishBattle(won, message) {
   }
   battleResultMessage.textContent = currentBattle.developerPractice ? message+" Practice only — no rewards." : message + (paid ? " +" + coins + " HC earned!" : won ? " Coin reward could not be saved." : "");
   battleResultArtwork.replaceChildren(
-    createArtwork(won ? currentBattle.player : currentBattle.enemy, true)
+    createArtwork(won ? currentBattle.player : currentBattle.enemy, true, (won ? currentBattle.player : currentBattle.enemy).name === "Nebuloom")
   );
   if (won) battleResultArtwork.appendChild(celebrationArt());
   document.getElementById("continueClubInvite").hidden = !currentBattle.tutorial || !pendingClubCode;
@@ -14264,7 +14264,7 @@ window.ScanbornNativePvP={
       let finished=false;try{if(!window.EmberfangRig?.active(winner)&&!window.EmberfangRig?.active(loser))finished=window.ScanbornMotion?.finish(winner,loser)===true;}catch{}
       if(!finished)try{finished=finishNativeBattleMotion(winner,loser);}catch{}
       if(!finished)window.scanbornReactions?.finish(winner,loser);
-      battleResultArtwork.replaceChildren(createArtwork(won?onlineVisualBattle.player:onlineVisualBattle.enemy,true));
+      battleResultArtwork.replaceChildren(createArtwork(won?onlineVisualBattle.player:onlineVisualBattle.enemy,true,(won?onlineVisualBattle.player:onlineVisualBattle.enemy).name==="Nebuloom"));
       if(won)battleResultArtwork.appendChild(celebrationArt());
     }
     const finishedBattle=onlineVisualBattle;

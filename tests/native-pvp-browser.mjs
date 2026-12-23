@@ -32,7 +32,7 @@ fakePvP.connection={client:{auth:{getUser:async()=>({data:{user:{id:'test-user',
  return {data:{mode:'competitive',rankingEnabled:false,match:structuredClone(fakePvP.m),rating:1000,leaders:[]}};
 }},transport:{read:async()=>({payload:{data:{monsterCollection:JSON.stringify([{barcode:'fixture1',familyId:'smoke',name:'Cindergeist',level:100,rarity:'Epic'}])}}})}};
 `;
-const scripts=['seeker-avatar.js','battle-moves.js','signatures.js','reactions.js','battle-stills.js','artwork-portraits.js','artwork-loading.js','weather-effects.js','battle-effects.js','battle-transitions.js','interface-effects.js','polish-effects.js','script.js','online-battle-view.js'];
+const scripts=['seeker-avatar.js','battle-moves.js','signatures.js','reactions.js','battle-stills.js','roster-still-frames.js','artwork-portraits.js','artwork-loading.js','weather-effects.js','battle-effects.js','battle-transitions.js','interface-effects.js','polish-effects.js','script.js','online-battle-view.js'];
 const html=markup.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,'').replace('</body>',scripts.map(f=>'<script src="'+f+'"></script>').join('')+'<script type="module">'+fixture+'\n'+controller+'\nwindow.fakePvP.ready=true;</script></body>');
 const types={'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg'};
 test('online warmup reuses exact original portraits, deduplicates requests and never awaits asset loading',async()=>{
@@ -204,8 +204,8 @@ test('real native game and combat screen route every online control, replay atta
   m.turn=2;m.enemyHp=300;m.enemyTeam[0].hp=300;m.field=frame.field;m.events=[{seq:1,side:'a',move:'Surge',name:'Ghost Lantern',note:'Cindergeist used Ghost Lantern.',damage:93,typed:true,frame}];m.eventSeq=1;m.locked=false;void fakePvP.poll();
  });
  await page.waitForFunction(()=>fakePvP.visualCalls.some(x=>x[0]==='surge'));
- const cutscene=page.getByRole('dialog',{name:'Cindergeist — Ghost Lantern'});
- await cutscene.waitFor({state:'visible',timeout:10000});await cutscene.getByRole('button',{name:'Skip ›'}).click();
+ // The bespoke still-pose Signature Surge plays directly in the native arena.
+ await page.waitForFunction(()=>{const c=document.querySelector('#playerBattleMonster .battle-still-layer');return c?.dataset.move==='Ghost Lantern'&&getComputedStyle(c).visibility==='visible';},null,{timeout:10000});
  await page.waitForFunction(()=>document.getElementById('enemyHealthText').textContent.startsWith('300 / 393 HP')&&!document.getElementById('attackButton').disabled);
  assert.ok((await page.evaluate(()=>fakePvP.visualCalls)).some(x=>x[0]==='move'&&x[1]==='Ghost Lantern'));
  // Real ordered frames show defeat before the forced replacement and prevent
@@ -274,7 +274,7 @@ test('all 52 original creature artworks and motion renderers load on both sides 
    const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
    await ctx.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
    const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));
-   page.on('console',msg=>{if(msg.type()==='warning'&&/animation unavailable|static fallback/i.test(msg.text()))assetProblems.push(msg.text());});
+   page.on('console',msg=>{if(msg.type()==='warning'&&/animation unavailable|static fallback|Battle pose fallback/i.test(msg.text()))assetProblems.push(msg.text());});
    await page.goto(origin+'/?guest=1');
    await page.waitForFunction(()=>window.fakePvP?.ready&&window.ScanbornNativePvP&&window.ScanbornArtwork);
    const mounted=await page.evaluate(()=>window.ScanbornNativePvP.mount(fakePvP.m));assert.equal(mounted,true);
@@ -288,7 +288,7 @@ test('all 52 original creature artworks and motion renderers load on both sides 
      },{a,b});
      assert.deepEqual(loaded,[true,true],a.name+' vs '+b.name+' lazy renderer');
      try{
-      await page.waitForFunction(({a,b})=>[['player',a],['enemy',b]].every(([side,m])=>{const host=document.getElementById(side+'BattleMonster'),art=host.querySelector('.battle-artwork'),img=art?.querySelector('img');return img?.alt===m.name&&img.naturalWidth>0&&(m.name==='Emberfang'?(()=>{const pose=art.querySelector('.emberfang-still-layer[data-pose]');return !!pose&&getComputedStyle(pose).visibility==='visible'&&getComputedStyle(pose).backgroundImage!=='none';})():!!art.querySelector('canvas'));}),{a,b},{timeout:30000,polling:100});
+      await page.waitForFunction(({a,b})=>[['player',a],['enemy',b]].every(([side,m])=>{const host=document.getElementById(side+'BattleMonster'),art=host.querySelector('.battle-artwork'),img=art?.querySelector('img');return img?.alt===m.name&&img.naturalWidth>0&&(m.name==='Emberfang'?(()=>{const pose=art.querySelector('.emberfang-still-layer[data-pose]');return !!pose&&getComputedStyle(pose).visibility==='visible'&&getComputedStyle(pose).backgroundImage!=='none';})():(()=>{const pose=art.querySelector('.battle-still-layer[data-pose]');return !!pose&&getComputedStyle(pose).visibility==='visible'&&getComputedStyle(img).visibility==='hidden'&&pose.width>0&&pose.height>0;})());}),{a,b},{timeout:30000,polling:100});
      }catch(e){const details=await page.evaluate(()=>['player','enemy'].map(side=>{const h=document.getElementById(side+'BattleMonster');return {side,text:h.innerText,visible:!document.hidden,art:h.querySelector('.battle-artwork')?.outerHTML.slice(0,1800),images:[...h.querySelectorAll('img')].map(i=>({alt:i.alt,src:i.getAttribute('src'),loaded:i.naturalWidth})),canvas:h.querySelectorAll('canvas').length};}));throw Error('Original artwork or motion renderer did not mount: '+a.name+' vs '+b.name+' '+JSON.stringify(details)+' ('+e.message+')');}
      // Existing renderer hooks perform the same transitions as an online move,
      // and remain cosmetic: the visual snapshot is never a player save.
