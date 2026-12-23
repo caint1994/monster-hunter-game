@@ -14,8 +14,8 @@ try {
  // Keep confirmation and recovery links on the approved site where the player started.
  // The public domain must be verified and allowlisted in Supabase before it is served.
  // Never copy arbitrary query parameters, fragments or untrusted origins into auth callbacks.
- const redirectTo = pageUrl.origin === "https://playscanborn.com"
-  ? "https://playscanborn.com/account.html"
+ const redirectTo = pageUrl.origin === "https://scanbornmonsters.com"
+  ? "https://scanbornmonsters.com/account.html"
   : "https://caint1994.github.io/monster-hunter-game/account.html";
  const forgot = document.querySelector("#forgot");
  const confirmationHelp = document.querySelector("#confirmationHelp");
