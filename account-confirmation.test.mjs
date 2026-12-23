@@ -29,7 +29,8 @@ async function setup(result={status:'signed_out'}, overrides={}) {
     async resend(input){calls.push(['resend',input]);return overrides.resend?.() ?? {error:null};},
     async signUp(input){calls.push(['signup',input]);return {data:{session:null}};},
     async signInWithPassword(input){calls.push(['login',input]);return {error:{code:'email_not_confirmed'}};},
-    async resetPasswordForEmail(...input){calls.push(['recovery',...input]);return {error:null};}
+    async resetPasswordForEmail(...input){calls.push(['recovery',...input]);return overrides.recover?.() ?? {error:null};},
+    async updateUser(){calls.push(['update']);return overrides.update?.() ?? {error:null};}
   }};
   const context=vm.createContext({
     document:{querySelector:s=>el[s.slice(1)],querySelectorAll:()=>Object.values(el)},
@@ -39,7 +40,7 @@ async function setup(result={status:'signed_out'}, overrides={}) {
     clearTimeout:id=>timers.delete(id),
     rememberAccountInvite(){},resumeAccountInvite:()=>null,
     readAccountSession:async()=>result,forgetAccount(){},hasStoredAccount:()=>false,
-    hasAuthCallback:()=>false,accountGameUrl:u=>new URL('./?account=1',u),canResumeAccount:()=>false
+    hasAuthCallback:()=>!!overrides.callback,accountGameUrl:u=>new URL('./?account=1',u),canResumeAccount:()=>false
   });
   await script.runInContext(context);
   assert.notEqual(el.accountStatus.textContent,'Account service unavailable. Your saved sign-in and progress are still on this device.');
@@ -48,7 +49,7 @@ async function setup(result={status:'signed_out'}, overrides={}) {
 }
 test('signed-out player can resend without a password; invalid input and double clicks make no request',async()=>{
  const {el,calls,click,advance}=await setup();
- assert.equal(el.confirmationHelp.hidden,false);
+ assert.equal(el.confirmationHelp.hidden,true);el.showConfirm.events.click();assert.equal(el.confirmationHelp.hidden,false);
  await click(); assert.equal(calls.length,0);
  el.email.value='player@example.com';await click();
  assert.equal(calls.length,1);assert.equal(calls[0][1].type,'signup');assert.equal(calls[0][1].email,'player@example.com');assert.equal(calls[0][1].options.emailRedirectTo,redirectTo);
@@ -64,12 +65,12 @@ test('signup starts cooldown, clears password, and preserves resend help',async(
 });
 test('confirmation request never exposes account-specific errors',async()=>{
  const success=await setup(), failed=await setup(undefined,{resend:()=>({error:{code:'user_not_found',message:'secret internal error'}})});
- for (const scene of [success,failed]) {scene.el.email.value='player@example.com';await scene.click();}
+ for (const scene of [success,failed]) {scene.el.showConfirm.events.click();scene.el.email.value='player@example.com';await scene.click();}
  assert.equal(success.el.confirmationStatus.textContent,failed.el.confirmationStatus.textContent);
 });
 test('rate limits and network errors unlock only after cooldown',async()=>{
  for (const [resend, expected] of [[()=>({error:{status:429}}),/Too many requests/],[()=>{throw Error('network')},/Connection failed/]]) {
- const scene=await setup(undefined,{resend});scene.el.email.value='player@example.com';await scene.click();
+ const scene=await setup(undefined,{resend});scene.el.showConfirm.events.click();scene.el.email.value='player@example.com';await scene.click();
  assert.match(scene.el.confirmationStatus.textContent,expected);assert.equal(scene.el.resendConfirmation.disabled,true);
  scene.advance(60_000);assert.equal(scene.el.resendConfirmation.disabled,false);
  }
@@ -84,7 +85,7 @@ test('unverified session uses only its own email and cannot open account play',a
  scene.el.email.value='other@example.com';await scene.click();assert.equal(scene.calls[0][1].email,'owner@example.com');assert.equal(scene.el.playAccount.hidden,true);assert.equal(scene.el.backup.hidden,true);
 });
 test('password recovery event hides resend and ignores stale request response',async()=>{
- let finish;const scene=await setup(undefined,{resend:()=>new Promise(resolve=>{finish=resolve})});scene.el.email.value='player@example.com';
+ let finish;const scene=await setup(undefined,{resend:()=>new Promise(resolve=>{finish=resolve})});scene.el.showConfirm.events.click();scene.el.email.value='player@example.com';
  const request=scene.click();scene.auth('PASSWORD_RECOVERY',{user:{id:'one'}});finish({error:null});await request;
  assert.equal(scene.el.confirmationHelp.hidden,true);assert.equal(scene.el.confirmationStatus.textContent,'');assert.equal(scene.el.resetForm.hidden,false);
 });
@@ -110,15 +111,62 @@ for (const [label, pageUrl, expected] of [
   assert.equal(signup.calls[0][1].options.emailRedirectTo,expected);
 
   const resend = await setup(undefined, {pageUrl});
-  resend.el.email.value='test@example.com';await resend.click();
+  resend.el.showConfirm.events.click();resend.el.email.value='test@example.com';await resend.click();
   assert.equal(resend.calls.length,1);
   assert.equal(resend.calls[0][0],'resend');
   assert.equal(resend.calls[0][1].options.emailRedirectTo,expected);
 
   const recovery = await setup(undefined, {pageUrl});
   recovery.el.email.value='test@example.com';await recovery.el.forgot.events.click();
+  assert.equal(recovery.calls.length,0);
+  assert.equal(recovery.el.confirmationHelp.hidden,true);
+  await recovery.el.accountForm.events.submit({preventDefault(){},submitter:{value:'recover'}});
+  assert.equal(recovery.el.confirmationHelp.hidden,true);
+  assert.match(recovery.el.accountHeading.textContent,/Check your email/);
   assert.equal(recovery.calls.length,1);
   assert.equal(recovery.calls[0][0],'recovery');
   assert.equal(recovery.calls[0][2].redirectTo,expected);
  });
 }
+
+const submit = el => el.accountForm.events.submit({preventDefault(){}});
+test('unusable callback offers a fresh reset, never opens confirmation or password entry',async()=>{
+ const {el,calls,click}=await setup(undefined,{callback:true,pageUrl:publicRedirectTo+'?error=access_denied&error_code=otp_expired'});
+ assert.match(el.accountHeading.textContent,/Link/);
+ assert.equal(el.confirmationHelp.hidden,true);
+ assert.equal(el.resetForm.hidden,true);
+ await click();assert.equal(calls.length,0);
+ el.forgot.events.click();
+ assert.equal(el.password.disabled,true);assert.equal(el.sendReset.hidden,false);
+ assert.equal(el.confirmationHelp.hidden,true);
+ el.backLogin.events.click();assert.equal(el.password.disabled,false);
+ assert.equal(el.sendReset.hidden,true);
+});
+test('reset clears the old password, protects against repeat requests and keeps signup separate',async()=>{
+ const {el,calls,advance,click}=await setup();
+ el.email.value='test@example.com';el.password.value='clear this';
+ el.forgot.events.click();assert.equal(el.password.value,'');
+ await submit(el);await submit(el);await click();
+ assert.deepEqual(calls.map(x=>x[0]),['recovery']);
+ assert.equal(el.sendReset.disabled,true);
+ advance(60000);assert.equal(el.sendReset.disabled,false);
+ await submit(el);assert.deepEqual(calls.map(x=>x[0]),['recovery','recovery']);
+});
+test('a verified recovery event wins over late email responses and permits password update',async()=>{
+ let finish;const {el,calls,auth}=await setup(undefined,{recover:()=>new Promise(resolve=>{finish=resolve})});
+ el.email.value='user@example.com';el.forgot.events.click();const pending=submit(el);
+ auth('PASSWORD_RECOVERY',{user:{id:'one'}});finish({error:null});await pending;
+ assert.equal(el.confirmationHelp.hidden,true);assert.equal(el.resetForm.hidden,false);
+ assert.equal(el.sendReset.hidden,true);assert.equal(el.backLogin.hidden,true);
+ el.newPassword.value='too short';await el.resetForm.events.submit({preventDefault(){}});
+ assert.equal(calls.length,1);
+ el.newPassword.value='a test password';await el.resetForm.events.submit({preventDefault(){}});
+ assert.equal(calls[1][0],'update');assert.equal(el.newPassword.value,'');
+});
+test('rate limits and connection errors keep recovery controls visible',async()=>{
+ for(const recover of [()=>({error:{status:429}}),()=>{throw Error('network')}]){
+  const {el}=await setup(undefined,{recover});el.forgot.events.click();el.email.value='a@b.co';await submit(el);
+  assert.match(el.accountStatus.textContent,/Too many|Connection failed/);
+  assert.equal(el.confirmationHelp.hidden,true);assert.equal(el.sendReset.hidden,false);
+ }
+});
