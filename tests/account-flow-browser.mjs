@@ -31,6 +31,11 @@ try {
         async getUser(){return {data:{user}}},
         async signUp(){window.actions.push('signup');return {data:{session:null}}},
         async resetPasswordForEmail(){window.actions.push('reset');return {error:null}},
+        async verifyOtp({type,token}){
+          window.actions.push('verify');
+          if(type!=='recovery'||token!=='123456')return {error:{status:403}};
+          window.recover();return {data:{session},error:null};
+        },
         async updateUser(){window.actions.push('update');return {error:null}}
       };
       export function connectCloud(){return {client:{auth},transport:{}}}
@@ -51,11 +56,23 @@ try {
   assert.equal(await page.isVisible('#confirmationHelp'),false);
   assert.equal(await page.isVisible('#password'),false);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-  await page.evaluate(()=>window.recover());
+  await page.fill('#recoveryCode','100000');
+  await page.tap('#verifyReset');
+  await page.waitForFunction(()=>document.querySelector('#accountStatus').textContent.includes('could not be verified'));
+  assert.equal(await page.isVisible('#resetForm'),false);
+  await page.fill('#recoveryCode','123456');
+  await page.tap('#verifyReset');
+  await page.waitForSelector('#resetForm');
   await page.fill('#newPassword','mock replacement password');
   await page.tap('#resetForm button');
   await page.waitForSelector('#playAccount');
-  assert.deepEqual(await page.evaluate(()=>window.actions),['reset','update']);
+  assert.deepEqual(await page.evaluate(()=>window.actions),['reset','verify','verify','update']);
+  await page.goto(url+'?code=mock-recovery-callback');
+  await page.waitForSelector('#forgot');
+  await page.evaluate(()=>window.recover());
+  await page.waitForSelector('#resetForm');
+  assert.equal(await page.isVisible('#recoveryCodePanel'),false);
+  assert.equal(await page.isVisible('#confirmationHelp'),false);
   await page.goto(url);
   await page.fill('#email','player@example.invalid');
   await page.fill('#password','mock registration password');
