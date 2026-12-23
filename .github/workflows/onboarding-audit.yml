@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'tests/onboarding-browser.mjs'
+      - 'tests/quality-of-life-browser.mjs'
       - '.github/workflows/onboarding-audit.yml'
       - 'script.js'
       - 'index.html'
@@ -20,3 +21,21 @@ jobs:
           node-version: '22'
       - run: npm ci --prefix tests/gifting
       - run: node --test tests/onboarding-browser.mjs
+
+  gameplay-journey:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --prefix tests/gifting
+      - name: First Hunt, tutorial victory, scan, daily reward and backup restore
+        run: node --test --test-name-pattern="blank guest completes|First Hunt can be retried" tests/quality-of-life-browser.mjs
+      - name: Scanner outcomes, retry safety and discovery handoff
+        run: node --test --test-name-pattern="full-screen discovery holds|accepted item save failure|successful duplicate scan" tests/quality-of-life-browser.mjs
+      - name: EXP use, failed save rollback and offline checkpoints
+        run: node --test --test-name-pattern="successful EXP use remembers|bulk EXP rollback|guest progress creates" tests/quality-of-life-browser.mjs
+      - name: Battle selection and beta boundaries with preserved veteran saves
+        run: node --test --test-name-pattern="exact opponent preview|public beta scope displays" tests/quality-of-life-browser.mjs
