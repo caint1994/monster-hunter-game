@@ -30,7 +30,9 @@ async function setup(result={status:'signed_out'}, overrides={}) {
     async signUp(input){calls.push(['signup',input]);return {data:{session:null}};},
     async signInWithPassword(input){calls.push(['login',input]);return {error:{code:'email_not_confirmed'}};},
     async resetPasswordForEmail(...input){calls.push(['recovery',...input]);return overrides.recover?.() ?? {error:null};},
-    async updateUser(){calls.push(['update']);return overrides.update?.() ?? {error:null};}
+    async updateUser(){calls.push(['update']);return overrides.update?.() ?? {error:null};},
+    async verifyOtp(input){calls.push(['verify',input]);return overrides.verify?.(input,auth) ?? {error:{status:403}};},
+    async getSession(){return overrides.session?.() ?? {data:{session:null}};}
   }};
   const context=vm.createContext({
     document:{querySelector:s=>el[s.slice(1)],querySelectorAll:()=>Object.values(el)},
@@ -129,7 +131,7 @@ for (const [label, pageUrl, expected] of [
  });
 }
 
-const submit = el => el.accountForm.events.submit({preventDefault(){}});
+const submit = (el,value='recover') => el.accountForm.events.submit({preventDefault(){},submitter:{value}});
 test('unusable callback offers a fresh reset, never opens confirmation or password entry',async()=>{
  const {el,calls,click}=await setup(undefined,{callback:true,pageUrl:publicRedirectTo+'?error=access_denied&error_code=otp_expired'});
  assert.match(el.accountHeading.textContent,/Link/);
@@ -169,4 +171,57 @@ test('rate limits and connection errors keep recovery controls visible',async()=
   assert.match(el.accountStatus.textContent,/Too many|Connection failed/);
   assert.equal(el.confirmationHelp.hidden,true);assert.equal(el.sendReset.hidden,false);
  }
+});
+
+test('code entry appears only after requesting a reset; invalid or failed codes never open password entry',async()=>{
+ const {el,calls}=await setup();
+ el.email.value='player@example.invalid';
+ el.forgot.events.click();
+ assert.equal(el.recoveryCodePanel.hidden,true);
+ await submit(el);
+ assert.equal(el.recoveryCodePanel.hidden,false);
+ assert.equal(el.email.readOnly,true);
+ el.recoveryCode.value='abc';await submit(el,'verify');
+ assert.deepEqual(calls.map(v=>v[0]),['recovery']);
+ el.recoveryCode.value='000001';await submit(el,'verify');
+ assert.equal(calls[1][1].email,'player@example.invalid');
+ assert.equal(calls[1][1].token,'000001');
+ assert.equal(calls[1][1].type,'recovery');
+ assert.equal(el.resetForm.hidden,true);
+ assert.equal(el.recoveryCode.value,'');
+ assert.match(el.accountStatus.textContent,/could not be verified/);
+ el.backLogin.events.click();assert.equal(el.email.readOnly,false);assert.equal(el.recoveryCodePanel.hidden,true);
+});
+test('a verified recovery code opens password entry and hides code and confirmation controls',async()=>{
+ const session={user:{id:'one'},access_token:'mock-session'};
+ const {el,calls}=await setup(undefined,{verify:(_,auth)=>{
+  auth('PASSWORD_RECOVERY',session);return {data:{session},error:null};
+ }});
+ el.email.value='player@example.invalid';el.forgot.events.click();await submit(el);
+ el.recoveryCode.value='123456';await submit(el,'verify');
+ assert.equal(el.recoveryCodePanel.hidden,true);
+ assert.equal(el.confirmationHelp.hidden,true);
+ assert.equal(el.resetForm.hidden,false);
+ el.newPassword.value='test password only';await el.resetForm.events.submit({preventDefault(){}});
+ assert.deepEqual(calls.map(v=>v[0]),['recovery','verify','update']);
+});
+test('a missing recovery event requires proof matching the active session',async()=>{
+ const session={user:{id:'one'},access_token:'mock-session'};
+ for(const active of [session,{...session,access_token:'different'},null]){
+  const {el}=await setup(undefined,{verify:()=>({data:{session},error:null}),session:()=>({data:{session:active}})});
+  el.email.value='player@example.invalid';el.forgot.events.click();await submit(el);
+  el.recoveryCode.value='123456';await submit(el,'verify');
+  assert.equal(el.resetForm.hidden,active!==session);
+ }
+});
+test('a sign-out during OTP verification prevents a late result opening the recovery form',async()=>{
+ let finish;
+ const scene=await setup(undefined,{verify:()=>new Promise(resolve=>{finish=resolve})});
+ scene.el.email.value='player@example.invalid';scene.el.forgot.events.click();await submit(scene.el);
+ scene.el.recoveryCode.value='123456';
+ const pending=submit(scene.el,'verify');
+ scene.auth('SIGNED_OUT',null);
+ finish({data:{session:{user:{id:'one'},access_token:'mock'}},error:null});await pending;
+ assert.equal(scene.el.resetForm.hidden,true);
+ assert.equal(scene.el.recoveryCodePanel.hidden,true);
 });
