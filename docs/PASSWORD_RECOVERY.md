@@ -1,6 +1,6 @@
 # Password recovery on the production domain
 
-The account page supports recovery through a six-digit email code verified by
+The account page supports recovery through a configurable-length email code verified by
 Supabase Auth. Previously sent recovery links still use the existing callback
 flow. The recovery form is only shown after authentication succeeds.
 
@@ -18,7 +18,7 @@ Paste this HTML into the reset password template:
 
 ```html
 <h2>Reset your Scanborn password</h2>
-<p>Enter this six-digit code on the Scanborn password reset screen:</p>
+<p>Enter this reset code on the Scanborn password reset screen:</p>
 <p style="font-size:28px;font-weight:bold;letter-spacing:4px">{{ .Token }}</p>
 <p>Return to the tab where you requested the reset email. Enter the code, select Verify code, then choose a new password with at least 12 characters.</p>
 <p>Use the code from your latest reset email. Keep it private. If you did not request a reset, you can ignore this email.</p>
