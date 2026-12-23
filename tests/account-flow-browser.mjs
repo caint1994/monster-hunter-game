@@ -33,7 +33,7 @@ try {
         async resetPasswordForEmail(){window.actions.push('reset');return {error:null}},
         async verifyOtp({type,token}){
           window.actions.push('verify');
-          if(type!=='recovery'||token!=='123456')return {error:{status:403}};
+          if(type!=='recovery'||token!=='00123456')return {error:{status:403}};
           window.recover();return {data:{session},error:null};
         },
         async updateUser(){window.actions.push('update');return {error:null}}
@@ -56,11 +56,12 @@ try {
   assert.equal(await page.isVisible('#confirmationHelp'),false);
   assert.equal(await page.isVisible('#password'),false);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-  await page.fill('#recoveryCode','100000');
+  await page.fill('#recoveryCode','10000000');
   await page.tap('#verifyReset');
   await page.waitForFunction(()=>document.querySelector('#accountStatus').textContent.includes('could not be verified'));
   assert.equal(await page.isVisible('#resetForm'),false);
-  await page.fill('#recoveryCode','123456');
+  await page.fill('#recoveryCode','00123456');
+  assert.equal(await page.inputValue('#recoveryCode'),'00123456');
   await page.tap('#verifyReset');
   await page.waitForSelector('#resetForm');
   await page.fill('#newPassword','mock replacement password');
