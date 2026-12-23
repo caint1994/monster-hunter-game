@@ -225,3 +225,18 @@ test('a sign-out during OTP verification prevents a late result opening the reco
  assert.equal(scene.el.resetForm.hidden,true);
  assert.equal(scene.el.recoveryCodePanel.hidden,true);
 });
+
+test('reset code preserves configured lengths and leading zeros without truncation',async()=>{
+ const {el,calls}=await setup();
+ el.email.value='player@example.invalid';el.forgot.events.click();await submit(el);
+ for(const token of ['00001234','000001','0012345678']){
+  el.recoveryCode.value=token;await submit(el,'verify');
+  assert.equal(calls.at(-1)[1].token,token);
+ }
+ const before=calls.length;
+ for(const invalid of ['12345','12345678901','1234a678','1234 5678']){
+  el.recoveryCode.value=invalid;await submit(el,'verify');
+ }
+ assert.equal(calls.length,before);
+ assert.equal(el.resetForm.hidden,true);
+});
