@@ -12,3 +12,7 @@ jobs:
           node-version: '22'
       - name: Run account migration and session safety checks
         run: node --test account-entry.test.mjs tests/account-session.test.mjs account-confirmation.test.mjs
+      - name: Test mobile account screens with mocked authentication
+        run: |
+          npm ci --prefix tests/gifting --ignore-scripts --no-audit --no-fund
+          node tests/account-flow-browser.mjs

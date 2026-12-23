@@ -1,7 +1,34 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Scanborn | Account</title><link rel="stylesheet" href="style.css?v=136.7"><style>
 body{background:#080e1b;color:#e2e8f0} .account{max-width:440px;margin:24px auto;padding:20px;background:#101d30;border:1px solid #53627b;border-radius:16px} .account label,.account input,.account button{display:block;width:100%;box-sizing:border-box;margin:10px 0}.account input{padding:12px;border-radius:8px;border:1px solid #64748b;background:#080e1b;color:#fff;font-size:16px}.account a{color:#7dd3fc}.account [hidden]{display:none!important}.account-email-help{border-top:1px solid #53627b;margin-top:16px;padding-top:8px}.account-email-help p{color:#bac9dd;font-size:14px;line-height:1.45;margin:8px 0}.account-email-help button:disabled{opacity:.65}
-</style></head><body><main class="account"><p class="eyebrow">SEEKER COMMAND CENTRE</p><h1>Seeker account</h1><p>Play with your account to save progress automatically. Existing guest progress is checked and protected before entering account mode.</p><p>Your account stays signed in on this browser until you sign out.</p><p><a href="privacy.html">Privacy &amp; account support</a></p><p id="accountStatus" role="status" aria-live="polite">Connecting…</p><button id="retryConnection" type="button" hidden>Retry connection</button><form id="accountForm" hidden><label for="email">Email address</label><input id="email" type="email" autocomplete="email" required maxlength="254"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required><button type="submit" value="login">LOG IN</button><button type="submit" value="register">CREATE ACCOUNT</button></form><section id="confirmationHelp" class="account-email-help" hidden aria-label="Email confirmation"><p>Didn’t receive your confirmation email? Check spam or junk, then request another link using your email address above.</p><button id="resendConfirmation" type="button">RESEND CONFIRMATION EMAIL</button><p id="confirmationStatus" role="status" aria-live="polite"></p></section><button id="forgot" type="button" hidden>FORGOT PASSWORD</button><form id="resetForm" hidden><label for="newPassword">New password</label><input id="newPassword" type="password" autocomplete="new-password" minlength="12" required><button type="submit">UPDATE PASSWORD</button></form><p id="playAccount" hidden><a href="./?account=1">PLAY WITH MY ACCOUNT</a></p><p id="openGifts" hidden><a href="gifts.html">GIFT INBOX &amp; HISTORY</a></p><button id="downloadCloud" type="button" hidden>DOWNLOAD CLOUD SAVE</button><button id="backup" type="button" hidden>COPY GUEST PROGRESS</button><button id="logout" hidden type="button">SIGN OUT</button><p><a id="returnGuest" href="./?guest=1" hidden>Continue as guest</a></p></main><script type="module">
+.account{box-sizing:border-box;margin:8px auto;text-align:left;padding:20px;box-shadow:0 14px 40px #0004}
+.account h1{font-size:26px;letter-spacing:-.6px;margin:6px 0 10px;color:white;text-align:left}
+.account .eyebrow{font-size:11px;letter-spacing:2px;color:#67e8f9;margin:0;text-align:left}
+.account p{font-size:15px;line-height:1.48;margin:10px 0;color:#c5d6e9}
+.account label{font-size:14px;font-weight:600;margin-bottom:6px}
+.account input{margin-top:0}.account button{margin:10px 0;min-height:46px}
+.account .soft{background:none;color:#8ce7ff;border:1px solid #435e7b;text-transform:none;letter-spacing:.1px;font-size:15px}
+.account footer{padding-top:14px;margin-top:16px;border-top:1px solid #314862;font-size:13px}
+.account #playAccount a{display:block;text-align:center;font-weight:bold;padding:13px;background:#1362be;color:white;border-radius:9px;text-decoration:none}
+.account #accountStatus{border-left:3px solid #48cfe9;padding:9px 12px;background:#172e47;border-radius:0 8px 8px 0}
+.account #accountStatus:focus{outline:none}
+.account #loginTips,.account #recoveryTips{font-size:14px;color:#b0c6de}
+.account button:disabled{opacity:.65}
+</style></head><body><main class="account"><p class="eyebrow">SEEKER COMMAND CENTRE</p><h1 id="accountHeading">Seeker account</h1>
+<p id="accountStatus" role="status" aria-live="polite" tabindex="-1">Connecting…</p>
+<button id="retryConnection" type="button" hidden>Retry connection</button><form id="accountForm" hidden><label for="email">Email address</label><input id="email" type="email" autocomplete="email" required maxlength="254"><div id="credentials"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required><button type="submit" value="login">LOG IN</button><button type="submit" value="register" class="secondary">CREATE ACCOUNT</button>
+<p id="loginTips">New player? Use a password with at least 12 characters. Choose Create account, then open the confirmation email in this browser.</p></div>
+<div id="recoveryCodePanel" hidden>
+<label for="recoveryCode">Six-digit reset code</label>
+<input id="recoveryCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" aria-describedby="recoveryTips">
+<button id="verifyReset" type="submit" value="verify">Verify code</button>
+</div>
+<button id="sendReset" type="submit" value="recover" formnovalidate hidden>Send reset email</button></form>
+<button id="forgot" type="button" class="soft" hidden>Forgot password?</button>
+<button id="showConfirm" type="button" class="soft" hidden>Need a confirmation email?</button>
+<p id="recoveryTips" hidden>Check your inbox and junk mail. Return here and enter the code from the newest reset email. If you received a reset link instead, open it in this same browser session. Keep this tab open.</p>
+<button id="backLogin" type="button" class="secondary" hidden>Back to log in</button>
+<section id="confirmationHelp" class="account-email-help" hidden aria-label="Email confirmation"><p>Check your junk folder before requesting another confirmation email.</p><button id="resendConfirmation" type="button">RESEND CONFIRMATION EMAIL</button><p id="confirmationStatus" role="status" aria-live="polite"></p></section><form id="resetForm" hidden><label for="newPassword">New password</label><p id="passwordHint">Use at least 12 characters and a different password from your old one. Tap Update password to finish.</p><input id="newPassword" aria-describedby="passwordHint" type="password" autocomplete="new-password" minlength="12" required><button type="submit">UPDATE PASSWORD</button></form><p id="playAccount" hidden><a href="./?account=1">PLAY WITH MY ACCOUNT</a></p><p id="openGifts" hidden><a href="gifts.html">GIFT INBOX &amp; HISTORY</a></p><button id="downloadCloud" type="button" hidden>DOWNLOAD CLOUD SAVE</button><button id="backup" type="button" hidden>COPY GUEST PROGRESS</button><button id="logout" hidden type="button">SIGN OUT</button><p><a id="returnGuest" href="./?guest=1" hidden>Continue as guest</a></p><footer><a href="privacy.html">Privacy &amp; account support</a></footer></main><script type="module">
 import {rememberAccountInvite, resumeAccountInvite} from "./club-invite.mjs?v=137.8.34";
 import {readAccountSession, forgetAccount, hasStoredAccount, hasAuthCallback, accountGameUrl, canResumeAccount} from "./account-session.mjs?v=137.8.37";
 const pageUrl = new URL(location.href);
@@ -18,6 +45,63 @@ try {
   ? "https://scanbornmonsters.com/account.html"
   : "https://caint1994.github.io/monster-hunter-game/account.html";
  const forgot = document.querySelector("#forgot");
+ const heading = document.querySelector("#accountHeading");
+ const credentials = document.querySelector("#credentials");
+ const sendReset = document.querySelector("#sendReset");
+ const backLogin = document.querySelector("#backLogin");
+ const showConfirm = document.querySelector("#showConfirm");
+ const recoveryTips = document.querySelector("#recoveryTips");
+ const recoveryCodePanel = document.querySelector("#recoveryCodePanel");
+ const recoveryCode = document.querySelector("#recoveryCode");
+ let step = hasAuthCallback(pageUrl) ? "badLink" : "login";
+ let stepMessage = "";
+ let resetAfter = 0;
+ let resetTimer;
+ function focusMessage() { status.focus?.(); }
+ function resetControls() {
+  sendReset.hidden = backLogin.hidden = recoveryTips.hidden = showConfirm.hidden = recoveryCodePanel.hidden = true;
+  recoveryCode.value = "";
+  emailInput.readOnly = false;
+  credentials.hidden = password.disabled = false;
+  heading.textContent = "Seeker account";
+ }
+ function updateResetButton() {
+  clearTimeout(resetTimer);
+  const seconds = Math.ceil((resetAfter - Date.now()) / 1000);
+  sendReset.disabled = busy || seconds > 0;
+  sendReset.textContent = seconds > 0 ? "Request again in " + seconds + "s" :
+    step === "sent" ? "Send another reset email" : "Send reset email";
+  if (seconds > 0 && !sendReset.hidden) resetTimer = setTimeout(updateResetButton, 1000);
+ }
+ function showStep(next, message = "") {
+  step = next;
+  stepMessage = message;
+  const reset = step === "request" || step === "sent";
+  const confirm = step === "confirm";
+  const login = step === "login";
+  password.value = "";
+  credentials.hidden = password.disabled = !login;
+  form.hidden = step === "badLink";
+  sendReset.hidden = recoveryTips.hidden = !reset;
+  recoveryCodePanel.hidden = step !== "sent";
+  recoveryCode.value = "";
+  emailInput.readOnly = step === "sent";
+  forgot.hidden = !(login || step === "badLink");
+  showConfirm.hidden = !(login || step === "badLink");
+  backLogin.hidden = login;
+  returnGuest.hidden = !login;
+  showConfirmationHelp(confirm);
+  heading.textContent = ({login:"Seeker account", request:"Reset your password", sent:"Check your email",
+    confirm:"Confirm your email", badLink:"Link could not be opened"})[step];
+  status.textContent = message || ({
+    login:"Enter your email and password to log in. You’ll stay signed in on this browser until you sign out.",
+    request:"Step 1 of 3 • Enter your account email and choose Send reset email. You don’t need your old password.",
+    sent:"Step 2 of 3 • If this address is registered, a reset email will arrive. Enter its six-digit code here and choose Verify code.",
+    confirm:"Enter the email you used to register. Request a new confirmation, then open the latest email in this browser.",
+    badLink:"The link may have expired, already been used or opened in a different browser. Choose Forgot password to request a fresh reset email, or log in if you already confirmed your email."
+  })[step];
+  updateResetButton();
+ }
  const confirmationHelp = document.querySelector("#confirmationHelp");
  const resendConfirmation = document.querySelector("#resendConfirmation");
  const confirmationStatus = document.querySelector("#confirmationStatus");
@@ -87,6 +171,8 @@ try {
  }
 
  function showRecovery() {
+  resetControls();
+  heading.textContent = "Reset password · Step 3 of 3";
   accountState = "recovery";
   showConfirmationHelp(false);
   hideAccountActions();
@@ -94,6 +180,7 @@ try {
   resetForm.hidden = false;
   logout.hidden = false;
   status.textContent = "Choose a new password.";
+  focusMessage();
  }
 
  function renderSession(result) {
@@ -102,16 +189,17 @@ try {
    showRecovery();
    return;
   }
+  resetControls();
   accountState = result.status;
-  showConfirmationHelp(result.status === "signed_out" ||
-   (result.status === "unverified" && !result.user?.is_anonymous && !!result.user?.email));
+  showConfirmationHelp((result.status === "unverified" && !result.user?.is_anonymous && !!result.user?.email));
   confirmationHelp.querySelector("p").textContent = result.status === "unverified"
    ? "Didn’t receive your confirmation email? Check spam or junk, then request another link for your signed-in email."
-   : "Didn’t receive your confirmation email? Check spam or junk, then request another link using your email address above.";
+   : "Check your junk folder before requesting another confirmation email.";
   hideAccountActions();
   resetForm.hidden = true;
   retryConnection.hidden = true;
   if (result.status === "signed_in") {
+   step = "login"; stepMessage = "";
    currentUser = result.user;
    playAccount.hidden = downloadCloud.hidden = backup.hidden = openGifts.hidden = false;
    form.hidden = forgot.hidden = true;
@@ -119,7 +207,7 @@ try {
    const returning = canResumeAccount(localStorage, result.user.id);
    playAccount.querySelector("a").textContent = invite ? "CONTINUE TO CLUB INVITE" : returning ? "RETURN TO MY GAME" : "PLAY WITH MY ACCOUNT";
    returnGuest.hidden = false;
-   status.textContent = returning ? "Signed in. Return to your game to continue where you left off." : "Signed in. Choose Play with my account to use cloud saving.";
+   status.textContent = returning ? "Signed in. Return to your game to continue where you left off." : "Signed in. Choose Play with my account to load your cloud save. New player? Open First Hunt and tap Scan my starter barcode. No camera needed.";
   } else if (result.status === "unverified") {
    currentUser = result.user;
    form.hidden = forgot.hidden = true;
@@ -131,7 +219,7 @@ try {
    form.hidden = forgot.hidden = false;
    logout.hidden = true;
    returnGuest.hidden = false;
-   status.textContent = "Log in or create your seeker account.";
+   showStep(step, stepMessage);
   } else {
    form.hidden = forgot.hidden = true;
    logout.hidden = !currentUser && !hasStoredAccount(localStorage);
@@ -165,6 +253,7 @@ try {
   busy = value;
   for (const button of document.querySelectorAll("button")) button.disabled = value;
   updateResendButton();
+  updateResetButton();
   if (!value && needsSessionCheck && !recovering) scheduleSessionCheck();
  }
 
@@ -180,6 +269,7 @@ try {
    recoveryUserId = null;
    currentUser = null;
    needsSessionCheck = false;
+   step = "login"; stepMessage = "";
    forgetAccount(localStorage);
    renderSession({status: "signed_out"});
   } else if (recovering && recoveryUserId && session?.user?.id && session.user.id !== recoveryUserId) {
@@ -232,6 +322,10 @@ try {
  form.addEventListener('submit', async event => {
   event.preventDefault();
   if (busy || recovering || accountState !== "signed_out") return;
+  if (step === "sent" && event.submitter?.value !== "recover") return verifyRecoveryCode();
+  if (step === "request" || step === "sent") return requestReset();
+  if (step === "confirm") return resendConfirmation.click();
+  if (step !== "login") return;
   const register = event.submitter?.value === "register";
   const email = document.querySelector("#email").value.trim();
   const secret = password.value;
@@ -254,14 +348,15 @@ try {
    if (result.error) {
     if (epoch === authEpoch && !recovering) status.textContent = register
      ? "Unable to register. Check your details or try again later. If you already registered, request another confirmation email."
-     : "Unable to log in. Check your details or request a confirmation email if needed.";
+     : "Check your email and password. If you forgot your password, choose Forgot password below.";
     return;
    }
    if (result.data.session) {
     needsSessionCheck = false;
     await refreshAccountSession();
    } else if (epoch === authEpoch && !recovering) {
-    status.textContent = "If registration is available for this address, check your inbox and spam folder for a confirmation link. Open it in the browser used to register, then log in if prompted.";
+    showStep("confirm", "Check your inbox for a confirmation email. Open the newest link on this device in the same browser, then log in if prompted. If you already have an account, go back to log in.");
+    focusMessage();
     confirmationStatus.textContent = "You can request another confirmation link after the short wait.";
    }
   } catch {
@@ -301,22 +396,80 @@ try {
    if (epoch === authEpoch && !recovering) confirmationStatus.textContent = "Connection failed. Please try again later.";
   } finally { lock(false); }
  });
- forgot.addEventListener('click', async () => {
+ function changeStep(next) {
   if (busy || recovering || accountState !== "signed_out") return;
-  const email = document.querySelector("#email");
-  if (!email.reportValidity()) return;
+  showStep(next);
+  focusMessage();
+ }
+ forgot.addEventListener("click", () => changeStep("request"));
+ backLogin.addEventListener("click", () => changeStep("login"));
+ showConfirm.addEventListener("click", () => changeStep("confirm"));
+ async function requestReset() {
+  if (busy || recovering || accountState !== "signed_out" || Date.now() < resetAfter) return;
+  if (!emailInput.reportValidity()) return;
   const epoch = authEpoch;
   lock(true);
+  status.textContent = "Requesting a password reset email…";
   try {
    rememberAccountInvite(invite);
-   const {error} = await client.auth.resetPasswordForEmail(email.value.trim(), {redirectTo});
-   if (epoch === authEpoch && !recovering) status.textContent = error?.status === 429
-    ? "Too many requests. Wait before trying again."
-    : "If recovery is available for this address, check your email. Open the link in this same browser. If it does not arrive, try again later.";
+   const {error} = await client.auth.resetPasswordForEmail(emailInput.value.trim(), {redirectTo});
+   if (epoch !== authEpoch || recovering) return;
+   if (!error || error.status === 429) resetAfter = Date.now() + EMAIL_COOLDOWN_MS;
+   if (error) showStep("request", error.status === 429
+     ? "Too many requests. Check your inbox for the newest reset email or wait before trying again."
+     : "We couldn’t request a reset email. Check the address and try again later.");
+   else showStep("sent");
+   focusMessage();
   } catch {
-   if (epoch === authEpoch && !recovering) status.textContent = "Connection failed. Please try again.";
+   if (epoch === authEpoch && !recovering) showStep("request","Connection failed. Reconnect and try again.");
   } finally { lock(false); }
- });
+ }
+ async function verifyRecoveryCode() {
+  if (busy || recovering || accountState !== "signed_out" || step !== "sent") return;
+  const token = recoveryCode.value.trim();
+  if (!/^[0-9]{6}$/.test(token)) {
+   status.textContent = "Enter the six-digit reset code from your email.";
+   recoveryCode.focus?.();
+   return;
+  }
+  const email = emailInput.value.trim();
+  if (!emailInput.reportValidity()) return;
+  const epoch = authEpoch;
+  recoveryCode.value = "";
+  lock(true);
+  status.textContent = "Checking your reset code…";
+  try {
+   // Recovery OTP proofs are verified by Supabase, which emits PASSWORD_RECOVERY.
+   // Never enter the reset form merely because a user supplied an email or code.
+   const {data, error} = await client.auth.verifyOtp({email, token, type:"recovery"});
+   if (recovering || epoch !== authEpoch) return;
+   if (error || !data?.session) {
+    status.textContent = error?.status === 429
+     ? "Too many attempts. Wait before checking another code."
+     : "That code could not be verified. Use the newest email or request another reset email.";
+    stepMessage = status.textContent;
+    return;
+   }
+   // A verified response can arrive without an auth event; confirm the actual
+   // session before presenting password entry, and reject concurrent account changes.
+   const session = await client.auth.getSession();
+   if (recovering || epoch !== authEpoch) return;
+   if (session.error || !data.session.user?.id || !data.session.access_token ||
+       session.data?.session?.user?.id !== data.session.user.id ||
+       session.data?.session?.access_token !== data.session.access_token) {
+    status.textContent = "Your sign-in changed. Request a fresh reset email.";
+    return;
+   }
+   recovering = true;
+   recoveryUserId = data.session.user.id;
+   showRecovery();
+  } catch {
+   if (epoch === authEpoch && !recovering) {
+    status.textContent = "Connection failed. Check your connection and try again.";
+    stepMessage = status.textContent;
+   }
+  } finally { lock(false); }
+ }
  resetForm.addEventListener('submit', async event => {
   event.preventDefault();
   if (busy || !recovering) return;
@@ -328,14 +481,14 @@ try {
   try {
    const {error} = await client.auth.updateUser({password: secret});
    if (error) {
-    if (recovering) status.textContent = "Password update failed. Request a new recovery link if needed.";
+    if (recovering) status.textContent = "Password not updated. Try a different password with at least 12 characters. If the link expired, sign out and request a fresh reset link.";
     return;
    }
    if (!recovering) return;
    recovering = false;
    needsSessionCheck = false;
    const result = await refreshAccountSession();
-   if (result.status === "signed_in") status.textContent = "Password updated. You can return to the game.";
+   if (result.status === "signed_in") status.textContent = "Password updated. Return to your game, or sign out and log in with your new password.";
   } catch {
    if (recovering) status.textContent = "Connection failed. Please try again.";
   } finally { lock(false); }
