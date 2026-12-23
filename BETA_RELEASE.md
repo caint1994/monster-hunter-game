@@ -18,9 +18,11 @@ Regenerate the optional promotional media with `python tools/generate_beta_media
 
 ## Custom domain and transactional email — separate launch gate
 
-The intended public address is `https://scanbornmonsters.com/`. Existing testers use
-`https://caint1994.github.io/monster-hunter-game/` until the following steps are
-verified. The code alone does not configure a domain, SMTP, or open the public beta.
+The tester preview now has the custom address `https://scanbornmonsters.com/`.
+The original GitHub Pages URL was `https://caint1994.github.io/monster-hunter-game/`.
+Domain connection does not open the public beta. Keep the legacy callback authorised
+and do not rely on the old Pages URL as an independent guest-save recovery route;
+GitHub Pages may redirect it to the custom domain.
 
 - Verify domain ownership, registrar activation, hosting, DNS and HTTPS before
   adding the public domain to any authentication configuration. Do not publish
@@ -48,8 +50,8 @@ verified. The code alone does not configure a domain, SMTP, or open the public b
   password recovery, persistent login and a real iPhone Safari session on both
   intended origins. Confirm links arrive at an authorised test mailbox and
   return to the originating site. Do not claim delivery from mock tests.
-- Only after explicit approval and all launch checks pass may the public domain
-  and beta content limits be activated. If the old hosting route would
+- Only after explicit approval and all launch checks pass may the public beta
+  content limits be activated and the launch announced. If the old hosting route would
   automatically redirect to the new domain, keep the rollout on hold until
   an independent recovery route is confirmed.
 
@@ -76,3 +78,23 @@ verified. The code alone does not configure a domain, SMTP, or open the public b
   recovery environment. Obtain explicit authorisation for any live recovery.
 - Treat confirmed independent backup and recovery verification as a launch
   gate; on the free tier do not assume automatic retained backups are available.
+
+
+## Final tester pass before public promotion
+
+Run these checks using authorised test accounts, synthetic gameplay where possible, and non-sensitive notes. Mark a check complete only after observing the expected result; passing CI alone is not a real-device test. Keep the public landing page in tester-preview mode until release approval.
+
+| Check | Expected result |
+| --- | --- |
+| New verified account | Confirmation arrives; starter is granted exactly once; reload preserves collection. |
+| Account recovery | Latest reset code verifies, password updates, new password signs in, and existing collection and save progress remain intact. |
+| Existing player on custom domain | Sign in and compare previously recorded collection, inventory, story/arena progress and subsequent save/reload. |
+| Guest save and recovery | Export a backup privately; test recovery using disposable guest data, without clearing a real player's browser storage. |
+| iPhone Safari scanner | Built-in starter, camera/photo paths, repeat barcode cooldown and encounters behave as intended. |
+| Beta campaign | Test three story chapters, 50 Standard and 50 Rival matches in the release configuration; locked content preserves existing progress. |
+| Online battles | Complete Casual Friend/Online and Competitive Friend/Online tests; competitive rating and rewards stay disabled for beta. |
+| Feedback and support | Build a synthetic report on mobile, verify no automatic transmission, and confirm the private support inbox is monitored. |
+| Private backup and restore | Independently verify encrypted production backup and isolated restore before release. |
+| Privacy and release | Finalise the operator notice and age/audience policy; confirm HTTPS, email and all expected CI checks; obtain explicit launch approval. |
+
+Record pass/fail, device/browser and non-sensitive observations. Do not put account emails, recovery tokens, private save exports or production diagnostics in public issues. Any loss of account access or progress blocks public launch.
