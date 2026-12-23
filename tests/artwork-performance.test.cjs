@@ -39,6 +39,9 @@ test("portrait URLs preserve full-resolution combat artwork and reject unknown n
   assert.equal(api.portrait("Emberfang",true).src,"artwork/roster-v2/Emberfang.webp");
   assert.match(api.portrait("Emberfang",false).src,/^artwork\/roster-thumbs\/Emberfang\.webp\?v=[a-f0-9]{12}$/);
   assert.equal(api.portrait("Tempestalon",true).src,"artwork/roster-v2/Tempestalon.webp?v=swoop3");
+  assert.equal(api.portrait("Nebuloom",true).src,"artwork/roster-v2/Nebuloom.webp");
+  assert.equal(api.portrait("Nebuloom",true,true).src,"assets/stills/nebuloom-neutral.webp?v=2");
+  assert.equal(api.portrait("Emberfang",true,true).src,"artwork/roster-v2/Emberfang.webp");
   assert.equal(api.portrait("../test",false),null);
   assert.equal(api.portrait("constructor",false),null);
   assert.match(game,/if\(battle\)image\.fetchPriority="high"/);

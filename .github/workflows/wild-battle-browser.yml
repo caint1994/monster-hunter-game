@@ -23,7 +23,30 @@ on:
       - 'virofang.js'
       - 'venomcoil.js'
       - 'scorpionyx.js'
+      - 'psionyx.js'
+      - 'nebuloom.js'
+      - 'astralume.js'
+      - 'cindergeist.js'
       - 'mourveil.js'
+      - 'smokewraith.js'
+      - 'razorfinn.js'
+      - 'coralith.js'
+      - 'roster-still-frames.js'
+      - 'tests/final-roster-stills.test.cjs'
+      - 'cindercub.js'
+      - 'lavabastion.js'
+      - 'volcanox.js'
+      - 'gravolith.js'
+      - 'bouldrake.js'
+      - 'monolithorn.js'
+      - 'reefrazor.js'
+      - 'aquavelle.js'
+      - 'pearlora.js'
+      - 'tidalume.js'
+      - 'lavathan.js'
+      - 'krakenor.js'
+      - 'oaklord.js'
+      - 'thundoraptor.js'
       - 'tests/mourveil-frame-timing.test.cjs'
       - 'tests/emberfang-stills*'
       - 'emberfang.js'
@@ -52,6 +75,6 @@ jobs:
       - run: node --test tests/wild-battle-client.test.mjs
       - run: npm ci --prefix tests/gifting
       - run: node tests/wild-battle-layout-browser.mjs
-      - run: node --test tests/emberfang-stills.test.cjs tests/mourveil-frame-timing.test.cjs
+      - run: node --test tests/emberfang-stills.test.cjs tests/mourveil-frame-timing.test.cjs tests/final-roster-stills.test.cjs
       - run: node tests/emberfang-stills-browser.cjs
       - run: node tests/approved-stills-browser.cjs

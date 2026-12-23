@@ -3618,23 +3618,46 @@ test("beta scope: veteran progress, title eligibility and earned claims survive 
   assert.equal(restored.state().selectedRegion,3);
 });
 
-test("Volcanox first frame can precede the rig mount without a negative canvas ellipse",()=>{
-  // Execute the actual animation renderer with a strict Canvas-like context.
-  // The compositor's first RAF timestamp may precede performance.now() at mount.
-  const source=fs.readFileSync(path.join(__dirname,"..","volcanox.js"),"utf8");
-  const math=source.slice(source.indexOf("const {sin,cos,PI,exp}=Math"),source.indexOf("let source,layer,output"));
-  const draw=source.slice(source.indexOf("function draw(p,now){"),source.indexOf("const style=document.createElement('style')"));
-  let particles=0;
-  const canvas=new Proxy({
-    ellipse(_x,_y,rx,ry){assert.ok(Number.isFinite(rx)&&Number.isFinite(ry)&&rx>=0&&ry>=0,"Canvas radii must be finite and nonnegative");particles++;},
-    createRadialGradient(){return {addColorStop(){}};}
-  },{get(target,key){return key in target?target[key]:()=>{};}});
-  const c=vm.createContext({paint(){},layer:{canvas:{}},p:{ctx:canvas,canvas:{style:{setProperty(){}}},side:{closest(){return null;}},
-    start:1000,last:-Infinity,attack:-Infinity,guard:-Infinity,hit:-Infinity,result:Infinity,move:0,force:1,fire:0}});
-  vm.runInContext(math+"\n"+draw,c);
-  for(const now of [999.2,1000,1000.1,1017,1049,1100,9000])vm.runInContext("draw(p,"+now+")",c);
-  assert.ok(particles>100,"Real particle drawing must continue, not fall back to static artwork");
+test('Volcanox first frame can precede the rig mount without a negative canvas ellipse',()=>{
+ let now=1000,raf=[],observers=[],warnings=[],draws=0,particles=0;
+ const context=()=>new Proxy({
+  globalAlpha:1,
+  ellipse(_x,_y,rx,ry){assert.ok(Number.isFinite(rx)&&Number.isFinite(ry)&&rx>=0&&ry>=0,"Canvas radii must be finite and nonnegative");particles++},
+  drawImage(source){assert.ok(source&&typeof source==='object','drawImage requires a decoded pose atlas');draws++},
+  createRadialGradient(){return {addColorStop(){}}}
+ },{get:(o,k)=>k in o?o[k]:()=>{}});
+ const style=()=>({setProperty(key,value){this[key]=value}});
+ const canvas=()=>({style:style(),dataset:{},setAttribute(){},getContext:context,remove(){this.isConnected=false},isConnected:true,width:0,height:0});
+ function host(){return {style:style(),offsetWidth:300,art:null,querySelector(){return this.art}}}
+ function mountArt(h){
+  const img={alt:'Volcanox',naturalWidth:768,style:style()};
+  const art={parentElement:h,isConnected:true,dataset:{},style:style(),querySelector(){return img},append(c){this.layer=c},getBoundingClientRect(){return {left:h===player?0:180,width:150,height:170}}};
+  h.art=art;return img;
+ }
+ const player=host(),enemy=host(),img=mountArt(player);
+ const media={matches:false,addEventListener(){}};
+ const document={hidden:false,head:{append(){}},documentElement:{classList:{contains:()=>false}},createElement:canvas,getElementById:id=>id==='playerBattleMonster'?player:enemy,addEventListener(){},removeEventListener(){}};
+ const window={matchMedia:()=>media,addEventListener(){},devicePixelRatio:1};
+ const globals={window,document,Path2D:class{},performance:{now:()=>now},Image:class{constructor(){this.naturalWidth=2240}},
+  requestAnimationFrame(cb){raf.push(cb);return raf.length},
+  MutationObserver:class{constructor(cb){observers.push(cb)}observe(){}},
+  console:{warn(...args){warnings.push(args.map(String).join(' '))}},
+ };
+ for(const file of ['battle-stills.js','roster-still-frames.js','volcanox.js'])vm.runInNewContext(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),globals);
+ assert.equal(raf.length,1);raf.shift()(1000);
+ assert.equal(img.style.visibility,'hidden');assert.equal(player.art.layer.dataset.pose,'alert');assert.ok(draws>0);
+ now=2000;player.art.isConnected=false;player.art.layer.isConnected=false;player.art=null;
+ const replacement=mountArt(enemy);observers.slice(0,2).forEach(cb=>cb());
+ assert.ok(raf.length>0);raf.shift()(1999.5);
+ assert.equal(replacement.style.visibility,'hidden','new battle artwork must remain animated');
+ assert.equal(enemy.art.layer.style.visibility,'visible');
+ assert.equal(enemy.art.layer.dataset.pose,'alert');assert.deepEqual(warnings,[]);
+ assert.equal(window.ScanbornStills.move(player,enemy,'Eruption'),true);
+ for(const clock of [2000,2100,2250,2340,2500,2700,3100,3800]){now=clock;assert.ok(raf.length>0);raf.shift()(clock)}
+ assert.ok(particles>0,'Real move effects must draw without invalid radii');
+ assert.deepEqual(warnings,[]);
 });
+
 
 test("intentional mobile action tap returns to battle view only before the action",async()=>{
   const app=createGame(undefined,"",null,null,null,null,null,null,null,{manualBattleClock:true});
