@@ -58,7 +58,7 @@ try{
  const membershipsBefore=(await c.query('select hunter_id,club_id,display_name,joined_at from hunter_clubs.members order by hunter_id')).rows;
  // A changed contract must fail transactionally; leave prior rows and schema intact.
  const source=read('../supabase/patches/club_gift_safety.sql');
- const broken=source.replace("$old$'message',message,$old$","$old$'message',missing_message,$old$");
+ const broken=source.replace("$old$'message',message,$old$",()=>"$old$'message',missing_message,$old$");
  assert.notEqual(broken,source);
  await assert.rejects(c.query(broken),/Club\/gift function contract changed/);await c.query('rollback');
  assert.equal((await c.query("select to_regprocedure('public.scanborn_club_blocks(text,uuid,uuid)') as f")).rows[0].f,null);
