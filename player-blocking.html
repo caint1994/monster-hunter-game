@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0a1421"><title>Blocked players — Scanborn</title><link rel="stylesheet" href="beta.css?v=20261220-beta-guide1"></head>
+<body><main class="document"><a class="back" href="player-safety.html">‹ Private safety reports</a>
+<h1>Blocked players</h1>
+<p>Stop future Arena matches and invitation joins with a Seeker you have battled. They will not be told who blocked them.</p>
+<div class="notice"><strong>How blocking works</strong><p>A block prevents new matches in both directions, including Casual and Competitive friend and online battles. It does not end a match already in progress, affect a saved collection, make a report, or restrict club and gifting interactions. You can leave a current match using its usual controls. If you are concerned about a player's behaviour, <a href="player-safety.html">report it privately</a>.</p></div>
+<p id="blockStatus" role="status" aria-live="polite">Checking your account…</p>
+<p id="blockSignIn" hidden><a href="account.html">Sign in to a verified Seeker account</a></p>
+<button class="secondary" id="blockRefresh" type="button" hidden>Refresh blocked players</button>
+<section id="blockContent" hidden>
+<h2>Block a recent opponent</h2>
+<p>Choose a current battle or completed battle from the last 24 hours. The battle time shown is the recorded server deadline, not necessarily the exact time it ended. Names are not displayed here.</p>
+<form id="blockAdd" class="report-form" hidden>
+<label for="blockContext">Battle</label><select id="blockContext" required></select>
+<label class="checkbox-label"><input id="blockConfirm" type="checkbox" required><span>Prevent future matches with the opponent from this battle.</span></label>
+<button class="primary" type="submit">Block opponent</button>
+</form><p id="blockEmpty" hidden>No eligible battles right now.</p>
+<h2>Your blocked opponents</h2><p>Only you can manage your list. A removed block does not remove a block the other player has set.</p>
+<p id="unblockEmpty" hidden>You have not blocked any opponents.</p>
+<form id="blockRemove" class="report-form" hidden>
+<label for="unblockContext">Blocked opponent</label><select id="unblockContext" required></select>
+<label class="checkbox-label"><input id="unblockConfirm" type="checkbox" required><span>Allow future matches with this opponent if they have not also blocked me.</span></label>
+<button class="secondary" type="submit">Unblock opponent</button>
+</form>
+</section>
+<p><a href="./">Return to game</a></p></main><script type="module" src="player-blocking-page.mjs?v=1"></script></body></html>
