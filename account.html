@@ -14,7 +14,22 @@ body{background:#080e1b;color:#e2e8f0} .account{max-width:440px;margin:24px auto
 .account #accountStatus:focus{outline:none}
 .account #loginTips,.account #recoveryTips{font-size:14px;color:#b0c6de}
 .account button:disabled{opacity:.65}
+.account :is(#returnGuest, #openGifts a, footer a) {
+ display:flex; align-items:center; justify-content:center; min-height:44px;
+ text-align:center; font-weight:650; border-radius:10px;
+}
+.account :is(#returnGuest, #openGifts a) {
+ background:#13263a; border:1px solid #45657a; color:#c6eff2; text-decoration:none;
+}
+.account a:focus-visible { outline:3px solid #9cf7f4; outline-offset:3px }
+.account a:hover { text-decoration:underline }
+@media (prefers-reduced-motion:no-preference) {
+ .account { animation:account-enter 160ms ease-out }
+ @keyframes account-enter { from { opacity:.75; transform:translateY(4px) } }
+}
 </style></head><body><main class="account"><p class="eyebrow">SEEKER COMMAND CENTRE</p><h1 id="accountHeading">Seeker account</h1>
+<p id="playAccount" hidden><a href="./?account=1">PLAY WITH MY ACCOUNT</a></p>
+<a id="returnGuest" href="./?guest=1" hidden>Continue as guest</a>
 <p id="accountStatus" role="status" aria-live="polite" tabindex="-1">Connecting…</p>
 <button id="retryConnection" type="button" hidden>Retry connection</button><form id="accountForm" hidden><label for="email">Email address</label><input id="email" type="email" autocomplete="email" required maxlength="254"><div id="credentials"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required><button type="submit" value="login">LOG IN</button><button type="submit" value="register" class="secondary">CREATE ACCOUNT</button>
 <p id="loginTips">New player? Use a password with at least 12 characters. Choose Create account, then open the confirmation email in this browser.</p><p id="familyAccountGuidance">If you are a child, use guest play while parent-assisted accounts are reviewed. You can play as a guest without an email address. Existing account holders can sign in as usual. <a href="privacy.html#familyPrivacy" target="_blank" rel="noopener noreferrer">Safety &amp; privacy for families</a>. <a href="families.html">Families &amp; safe play</a>.</p></div>
@@ -28,7 +43,7 @@ body{background:#080e1b;color:#e2e8f0} .account{max-width:440px;margin:24px auto
 <button id="showConfirm" type="button" class="soft" hidden>Need a confirmation email?</button>
 <p id="recoveryTips" hidden>Check your inbox and junk mail. Return here and enter the code from the newest reset email. If you received a reset link instead, open it in this same browser session. Keep this tab open.</p>
 <button id="backLogin" type="button" class="secondary" hidden>Back to log in</button>
-<section id="confirmationHelp" class="account-email-help" hidden aria-label="Email confirmation"><p>Check your junk folder before requesting another confirmation email.</p><button id="resendConfirmation" type="button">RESEND CONFIRMATION EMAIL</button><p id="confirmationStatus" role="status" aria-live="polite"></p></section><form id="resetForm" hidden><label for="newPassword">New password</label><p id="passwordHint">Use at least 12 characters and a different password from your old one. Tap Update password to finish.</p><input id="newPassword" aria-describedby="passwordHint" type="password" autocomplete="new-password" minlength="12" required><button type="submit">UPDATE PASSWORD</button></form><p id="playAccount" hidden><a href="./?account=1">PLAY WITH MY ACCOUNT</a></p><p id="openGifts" hidden><a href="gifts.html">GIFT INBOX &amp; HISTORY</a></p><button id="downloadCloud" type="button" hidden>DOWNLOAD CLOUD SAVE</button><button id="backup" type="button" hidden>COPY GUEST PROGRESS</button><button id="logout" hidden type="button">SIGN OUT</button><p><a id="returnGuest" href="./?guest=1" hidden>Continue as guest</a></p><footer><a href="privacy.html">Privacy &amp; account support</a></footer></main><script type="module">
+<section id="confirmationHelp" class="account-email-help" hidden aria-label="Email confirmation"><p>Check your junk folder before requesting another confirmation email.</p><button id="resendConfirmation" type="button">RESEND CONFIRMATION EMAIL</button><p id="confirmationStatus" role="status" aria-live="polite"></p></section><form id="resetForm" hidden><label for="newPassword">New password</label><p id="passwordHint">Use at least 12 characters and a different password from your old one. Tap Update password to finish.</p><input id="newPassword" aria-describedby="passwordHint" type="password" autocomplete="new-password" minlength="12" required><button type="submit">UPDATE PASSWORD</button></form><p id="openGifts" hidden><a href="gifts.html">GIFT INBOX &amp; HISTORY</a></p><button id="downloadCloud" type="button" hidden>DOWNLOAD CLOUD SAVE</button><button id="backup" type="button" hidden>COPY GUEST PROGRESS</button><button id="logout" hidden type="button">SIGN OUT</button><footer><a href="privacy.html">Privacy &amp; account support</a></footer></main><script type="module">
 import {rememberAccountInvite, resumeAccountInvite} from "./club-invite.mjs?v=137.8.34";
 import {readAccountSession, forgetAccount, hasStoredAccount, hasAuthCallback, accountGameUrl, canResumeAccount} from "./account-session.mjs?v=137.8.37";
 const pageUrl = new URL(location.href);

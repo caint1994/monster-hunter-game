@@ -112,11 +112,30 @@ function boss(host,type){if(!host||reduced())return;host.querySelector(".world-b
 function club(club){if(!club){clubKey="";pendingClub=null;return;}if(!(Number.isFinite(club.count)&&Number.isFinite(club.goal)&&club.goal>0))return;const host=get("hunterClubProgress");if(!host)return;const key=String(club.id||club.inviteCode||"club")+":"+String(club.endsAt||"");if(club.count<club.goal){pendingClub=null;if(clubKey===key)clubKey="";return;}if(clubKey===key){pendingClub=null;return;}if(!visible(host)||reduced()){pendingClub=club;return;}pendingClub=null;clubKey=key;anim(host,[{filter:"drop-shadow(0 0 0 transparent)"},{filter:"drop-shadow(0 0 10px #8debb1)"},{filter:"drop-shadow(0 0 0 transparent)"}],1100,"clubgoal");const target=get("hunterClubGoalText");if(target){target.classList.add("world-club-complete");w.setTimeout(()=>target.classList.remove("world-club-complete"),1300);}}
 function clubBoss(state){if(!state){bossKey="";pendingBoss=null;return;}const key=String(state.endsAt||"hunt");if(!(state.bossHealth>0)||bossKey===key){pendingBoss=null;return;}const host=get("clubBossArtwork");if(!visible(host)||reduced()){pendingBoss=state;return;}pendingBoss=null;bossKey=key;boss(host,"water");}
 function avatar(node,mood){if(!node)return;visibleAvatars.add(node);node.classList.add("world-seeker-idle");if(mood==="victory"&&!victorySeen.has(node)){victorySeen.add(node);let holder=node.parentNode;if(holder&&!holder.querySelector(".world-victory-sparks")){let layer=d.createElement("span");layer.className="world-victory-sparks";layer.setAttribute("aria-hidden","true");for(let i=0;i<12;i++){let p=d.createElement("i");p.textContent="✦";p.style.setProperty("--i",i);layer.append(p)}holder.append(layer);w.setTimeout(()=>layer.remove(),1600);}anim(node,[{scale:"1"},{scale:"1.025"},{scale:"1"}],530,"avatar-victory");}wake();}
-function section(node,previous,current,camera){sectionId=current;for(const [key,a] of activeAnimations){if(key==="section")a.cancel();}if(current==="homeSection")get("homeScanner")?.classList.add("world-home-ambient");if(previous!==current&&node&&!reduced()&&!camera){if(current==="scannerSection"){if(!node.classList.contains("scanner-fullscreen"))anim(node.querySelector(".scanner-standby-label")||node.querySelector("h2"),[{opacity:.45},{opacity:1}],225,"section");}else anim(node,[{opacity:.72,transform:"translateY(4px)"},{opacity:1,transform:"translateY(0)"}],225,"section");}
+// The section changes synchronously. Animate only the incoming surface and
+// cancel stale motion on rapid taps. Fixed toolbars must stay viewport-relative.
+function setup(node){
+ activeAnimations.get("section")?.cancel();
+ anim(node,[{opacity:.52},{opacity:1}],180,"section");
+}
+function section(node,previous,current,camera,back=false){
+ sectionId=current;
+ activeAnimations.get("section")?.cancel();
+ if(current==="homeSection")get("homeScanner")?.classList.add("world-home-ambient");
+ if(previous&&previous!==current&&node&&!reduced()&&!camera){
+   if(current==="scannerSection"){
+     if(!node.classList.contains("scanner-fullscreen"))anim(node.querySelector(".scanner-standby-label")||node.querySelector("h2"),[{opacity:.5},{opacity:1}],180,"section");
+   }else if(current==="battleSection"||current==="collectionSection"||current==="inventorySection"){
+     setup(node);
+   }else{
+     const offset=back?"translateX(-8px)":node.classList.contains("secondary-page")?"translateX(8px)":"translateY(5px)";
+     anim(node,[{opacity:.55,transform:offset},{opacity:1,transform:"none"}],190,"section");
+   }
+ }
  if(previous!==current){for(const el of d.querySelectorAll(".world-expedition,.world-boss-fx"))if(!visible(el))el.remove();}wake();
 }
 function resetMotion(){stop();for(const n of d.querySelectorAll(".world-expedition,.world-boss-fx,.world-victory-sparks"))n.remove();for(const a of activeAnimations.values())a.cancel();activeAnimations.clear();for(const rec of records.values())if(rec.canvas.isConnected)paint(rec,0);}
 d.addEventListener("visibilitychange",()=>{if(d.hidden)stop();else wake()});media?.addEventListener?.("change",()=>{if(reduced())resetMotion();else wake()});let wasReduced=reduced();new MutationObserver(()=>{const next=reduced();if(next===wasReduced)return;wasReduced=next;if(next)resetMotion();else wake()}).observe(d.documentElement,{attributes:true,attributeFilter:["class"]});w.addEventListener("scroll",wake,{passive:true});w.addEventListener("resize",wake,{passive:true});w.addEventListener("pagehide",resetMotion);
 const safe=fn=>(...args)=>{try{return fn(...args)}catch{ /* Presentation failure must never interrupt game logic. */ }};
-w.ScanbornWorldFX=Object.freeze(Object.fromEntries(Object.entries({region,map,expedition,encounter,endEncounter,boss,club,clubBoss,avatar,section,wake}).map(([k,fn])=>[k,safe(fn)])));
+w.ScanbornWorldFX=Object.freeze(Object.fromEntries(Object.entries({region,map,expedition,encounter,endEncounter,boss,club,clubBoss,avatar,section,setup,wake}).map(([k,fn])=>[k,safe(fn)])));
 })();

@@ -68,7 +68,7 @@ export function wildVisualEvents(before,after,result,requested) {
   return events;
 }
 
-export function createWildBattleVisuals({document:doc,win=globalThis.window,command,mountFieldSeeker,finishFieldSeekers,artwork,identity,moveLabel,signatureLabel,types,loadMotion,mountMotion,finishMotion,sound,surge}) {
+export function createWildBattleVisuals({document:doc,win=globalThis.window,command,mountFieldSeeker,finishFieldSeekers,artwork,identity,moveLabel,signatureLabel,types,loadMotion,mountMotion,finishMotion,sound,surge,revealResult}) {
   const stage=doc.getElementById("playerBattleMonster")?.closest(".battle-stage-3d");
   if(!stage)return null;
   const home=stage.parentNode,anchor=stage.nextSibling;
@@ -164,10 +164,24 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,comm
     cosmetic(()=>win.ScanbornPolishFX?.section());
     return true;
   }
-  function finish(view){
-    if(!attached||!stage.isConnected)return;
+  let lastResult=null;
+  function finish(view,panel){
     const outcome=view.receipt?.outcome||view.battle?.status;
-    if(!["won","lost"].includes(outcome)||finished===outcome)return;
+    if(!["won","lost"].includes(outcome)){lastResult=null;return;}
+    // Settlement may replace the panel contents while the final pose is playing.
+    // Resolve the current result only after the stage releases its controls.
+    const reveal=()=>{
+      if(!revealResult||doc.hidden||!panel?.isConnected||panel.hidden||stage.dataset.wildFinalMotion)return;
+      const result=panel.querySelector(".secure-wild-result");
+      if(!result||!result.getClientRects().length)return;
+      const key=view.encounter?.id+":"+outcome+":"+Boolean(result.querySelector("h3"));
+      if(lastResult===key)return;
+      lastResult=key;
+      cosmetic(()=>revealResult(result));
+    };
+    if(!attached){if(view.receipt)reveal();return;}
+    if(!stage.isConnected)return;
+    if(finished===outcome){reveal();return;}
     finished=outcome;
     cosmetic(()=>finishFieldSeekers?.(outcome==="won"));
     cosmetic(()=>win.ScanbornBattleFX?.finish());
@@ -179,6 +193,7 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,comm
         if(attached&&encounterId===id&&finished===outcome){
           delete stage.dataset.wildFinalMotion;
           removeActions();
+          reveal();
         }
       },3600);
       const winnerArt=current[winner]?.art,loserArt=current[other(winner)]?.art;
@@ -186,7 +201,7 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,comm
       const custom=!win.EmberfangRig?.active(winnerArt)&&!win.EmberfangRig?.active(loserArt)&&cosmetic(()=>win.ScanbornMotion?.finish(winnerArt,loserArt))===true;
       if(!custom&&cosmetic(()=>finishMotion?.(winnerArt,loserArt))!==true)
         cosmetic(()=>win.scanbornReactions?.finish(winnerArt,loserArt));
-    }else removeActions();
+    }else {removeActions();reveal();}
   }
   function draw(event){
     if(!attached||!stage.isConnected||doc.hidden)return;
