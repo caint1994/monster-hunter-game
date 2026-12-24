@@ -56,15 +56,20 @@ test('game link carries only the exact loaded public script build',()=>{
  }
 });
 
-test("beta guide distinguishes the tester preview from the future public beta and explains recovery",()=>{
+test("public beta guide matches the activated release limits and explains recovery",()=>{
  const guide=readFileSync(new URL('../beta.html',import.meta.url),'utf8');
- assert.match(guide,/The public beta has not launched/);
- assert.match(guide,/limits are not active in the current tester preview/);
+ assert.match(guide,/The public beta is open/);
+ assert.match(guide,/campaign limits are active during the public beta/);
+ const game=readFileSync(new URL("../script.js",import.meta.url),"utf8");
+ assert.match(game,/const PUBLIC_BETA_CONTENT_LIMITS = true;/);
+ assert.match(guide,/Existing progress beyond the beta limits remains saved/);
+ assert.match(guide,/Guest play is available without an account/);
+ assert.match(guide,/Competitive battles have no rating or competitive rewards/);
  assert.match(guide,/<strong>3<\/strong><h3>Story chapters<\/h3>/);
  assert.match(guide,/<strong>50<\/strong><h3>Standard Arena battles<\/h3>/);
  assert.match(guide,/<strong>50<\/strong><h3>Rival Trainer battles<\/h3>/);
  assert.match(guide,/100 ladder battles in total/);
- assert.match(guide,/Existing testers can continue playing/);
+ assert.match(guide,/Existing testers retain their saved progress/);
  assert.match(guide,/Save &amp; Recovery/);
  assert.match(guide,/href="privacy.html">Privacy &amp; support/);
  assert.match(guide,/Do not include email addresses, save exports, account details, passwords or real barcodes/);
@@ -85,7 +90,7 @@ test("support uses a clear private email route without auto-submitting player in
 });
 
 
-test('beta guide shares the verified custom domain without activating the public beta',()=>{
+test('public beta guide shares the verified custom domain',()=>{
  const guide=readFileSync(new URL('../beta.html',import.meta.url),'utf8');
  const domain=readFileSync(new URL('../CNAME',import.meta.url),'utf8').trim();
  const origin='https://'+domain;
@@ -93,7 +98,7 @@ test('beta guide shares the verified custom domain without activating the public
  assert.ok(guide.includes('<meta property="og:url" content="'+origin+'/beta.html">'));
  assert.ok(guide.includes('<meta property="og:image" content="'+origin+'/assets/beta/cover.jpg">'));
  assert.doesNotMatch(guide,/https:\/\/caint1994\.github\.io\/monster-hunter-game\//);
- assert.match(guide,/The public beta has not launched/);
+ assert.match(guide,/The public beta is open/);
 });
 
 test('family safety guidance and private reporting links are present without collecting extra information',()=>{
@@ -115,6 +120,6 @@ test('family safety guidance and private reporting links are present without col
  assert.match(guide,/href="privacy\.html#familyPrivacy"/);
  assert.match(guide,/href="privacy\.html#playerSafety"/);
  assert.match(html,/href="privacy\.html#playerSafety">report it privately/);
- assert.match(guide,/The public beta has not launched/);
+ assert.match(guide,/The public beta is open/);
  assert.doesNotMatch(guide,/<script\b/);
 });

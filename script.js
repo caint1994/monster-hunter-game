@@ -1843,7 +1843,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // Release switch: keep the existing tester build unrestricted until the
   // public beta is deliberately activated. Never persist or truncate a save.
-  const PUBLIC_BETA_CONTENT_LIMITS = false;
+  const PUBLIC_BETA_CONTENT_LIMITS = true;
   const campaignLadderLimit=PUBLIC_BETA_CONTENT_LIMITS?50:400;
   const campaignRegionLimit=PUBLIC_BETA_CONTENT_LIMITS?1:regions.length;
   function ladderDisplayCount(cleared){return Math.min(cleared,campaignLadderLimit);}

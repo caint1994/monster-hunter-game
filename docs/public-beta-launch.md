@@ -1,0 +1,13 @@
+# Public beta launch candidate — do not merge until approved
+This draft is the exact **guest-first** launch configuration for review. It is not authorisation to open public access. The operator has asked to avoid repeating physical gameplay testing; existing observed manual results remain recorded. Automated release regression checks are still required.
+
+- Enables the already tested three story chapters and 50 + 50 ladder limits; retains repeat training and the existing saved-progress preservation implementation. No real saved data is rewritten.
+- Landing page advertises free guest play, not unrestricted account or stranger access. Retains the custom domain. Paid features and competitive rating/rewards remain disabled; no DNS, hosting or account changes.
+- Existing account testers may continue according to reviewed eligibility. The landing copy is deliberately conditional on the production family policy being active and implemented. It is not a substitute for server enforcement, age review or a registration policy.
+
+## Exact launch gates (no automatic merge or production changes)
+1. Confirm latest main and post-merge checks; stage the approved #183 and #184 server safety files in the documented dependency order only after independent encrypted backup and isolated recovery are confirmed and the operator explicitly authorises the exact SQL. Do not alter or restore live saves. Verify role grants, actual private schemas, existing save/claim integrity and legacy ranking disabled. 
+2. Review the eligible tester cohort, appropriate parent-assisted account and registration policy, privacy/terms, private support and incident handling. Install and separately approve activation of family restrictions before the described reviewed friend and online access is announced. The family database switch does not itself prevent independent account registration. Do not represent guest-first guidance as an enforced registration gate.
+3. Password recovery remains an unresolved Supabase Auth issue. Do not instruct players to repeat a failing recovery flow indefinitely. Document the private support path and determine launch readiness after the issue is resolved or a reviewed safe alternative is in place. Do not collect credentials.
+4. Verify hosting suitability and applicable provider guidance, use the same domain, keep Resend records and Supabase redirects untouched. Do not move hosting or DNS as part of this change.
+5. Complete all checks on this exact head; obtain explicit approval of launch scope and exact merge only after the above gates are satisfied. Confirm actual Pages deployment and the new status on HTTPS. Do not invite broader public access before completion.

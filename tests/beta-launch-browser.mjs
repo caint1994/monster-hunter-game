@@ -34,8 +34,8 @@ test("beta landing is responsive, self-contained and does not preload trailer or
     await page.setViewportSize({width,height:844});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,"no horizontal overflow at "+width);
     assert.equal(await page.getByRole("link",{name:"Play Scanborn"}).isVisible(),true);
-    assert.equal(await page.getByText("The public beta has not launched.",{exact:true}).isVisible(),true);
-    assert.equal(await page.getByRole("heading",{name:"Planned public beta"}).isVisible(),true);
+    assert.equal(await page.getByText("The public beta is open.",{exact:true}).isVisible(),true);
+    assert.equal(await page.getByRole("heading",{name:"Public beta campaign"}).isVisible(),true);
     assert.equal(await page.getByRole("heading",{name:"Standard Arena battles"}).isVisible(),true);
     assert.equal(await page.getByRole("heading",{name:"Rival Trainer battles"}).isVisible(),true);
     assert.deepEqual(await page.locator(".scope-grid article strong").allTextContents(),["3","50","50"]);
