@@ -6,7 +6,7 @@ This is a launch planning record for Scanborn's independently operated, all-ages
 
 - Domain ownership verification, GitHub Pages DNS and authentication callbacks were configured previously; the user confirmed the new domain registration/login and existing saves worked.
 - The user confirmed physical phone checks and online multiplayer worked. The latest family safety guidance was published through PR #176; the Pages deployment was observed successful.
-- The reporting PR #177 is separate and must remain unpublished until all exact-head checks pass and the operator approves the database rollout and moderation procedure. Its isolated database security test passed after correcting the fixture, but CI is not a real production test.
+- The reporting PR #177 is separate and must remain unpublished until all exact-head checks pass and the operator approves the database rollout and moderation procedure. Its isolated database security test passed after correcting the fixture; all 26 checks and 24 workflow runs passed at exact head a5be6638f363b9d5038d6e950f604cc6db04a8d8. CI is not a real production test. The operator has confirmed daily monitoring and a 90-day review of resolved reports, not production rollout or public launch.
 - User describes Scanborn as independently operated (not a registered company) and intended for all ages. Do not invent a company or assume an age eligibility rule.
 
 ## Required operator decisions
@@ -16,8 +16,8 @@ This is a launch planning record for Scanborn's independently operated, all-ages
 | Publishable controller/operator identity and contact | Confirm the responsible person's legal identity and appropriate public contact information. Do not publish a home address without establishing necessity and permission. | Outstanding |
 | Child-friendly account and online access | Guest gameplay without email; apply high-privacy defaults to everyone as appropriate. Assess parental authorisation/age assurance and safe access to stranger matchmaking, clubs and public feedback. Do not collect new age data without a reviewed need. | Outstanding |
 | Launch geographic scope | UK-first promotion pending review of other countries' child-privacy requirements; technical site accessibility and planned audience must both be assessed. | Outstanding |
-| Report moderation and support coverage | Monitor queue and support inbox daily while operating public beta; no automatic punishment; private review/appeal route. Do not promise coverage the operator cannot deliver. | Outstanding |
-| Safety data retention | Proposed review of resolved cases after 90 days, erase/anonymise when no longer needed, documented exceptions and regular review for active investigations/appeals/legal duties. | Outstanding |
+| Report moderation and support coverage | Monitor queue and support inbox daily while operating public beta; no automatic punishment; private review/appeal route. Do not promise coverage the operator cannot deliver. | Operator confirmed daily monitoring (24 Dec); verify operational workflow |
+| Safety data retention | Review resolved cases after 90 days, erase/anonymise when no longer needed, documented exceptions and regular review for active investigations/appeals/legal duties. | Operator approved review period (24 Dec); verify execution |
 | Encrypted independent backup | Supabase daily backups have been observed by user. Independently encrypted export and isolated restore have not been confirmed. Do not attach exports to GitHub, chat or CI. | Outstanding |
 | Password recovery | A previous real reset attempt could not verify the received code. Repeat only with an authorised disposable test account; verify the new password and unchanged save. | Outstanding |
 | Beta monetisation | Keep planned beta free, no paid features, behavioural advertising or unnecessary tracking. Confirm actual release configuration. | Recommended / confirm |

@@ -74,7 +74,7 @@ Where necessary, information may also be disclosed to authorised recipients for 
 
 REVIEW AND APPROVE before publication. The game currently retains cloud saves for players' continued use and maintains game and security records. Confirm actual retention by data category including inactive accounts, auth/provider logs, scan and battle history, club records, feedback/support emails, backups and any reports. Do not promise indefinite storage or automatic deletion if neither is appropriate or implemented.
 
-Proposed safety-report policy: review open reports regularly and review resolved reports at 90 days after closure, erasing or anonymising information no longer needed unless a documented investigation, appeal or legal/safety obligation requires continued retention. Confirm the operator's policy and actual execution. No automated deletion is implemented. This 90-day review is a design choice, not a legal time period.
+Operator-approved safety-report policy (24 December 2026): review the safety queue and support inbox daily during the beta; review resolved reports at 90 days after closure, erasing or anonymising information no longer needed unless a documented investigation, appeal or legal/safety obligation requires continued retention. Confirm actual execution, secure review process and the final privacy notice before accepting public reports. No automated deletion is implemented. This 90-day review is an approved operating choice, not a legal time period.
 
 For account deletion and backup expiry, establish a safe identity-verified procedure that does not accidentally delete someone else's data, and describe any justified retained records and backup handling.
 
