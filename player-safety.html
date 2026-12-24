@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0a1421"><title>Private safety reports — Scanborn</title><link rel="stylesheet" href="beta.css?v=20261220-beta-guide1"></head>
+<body><main class="document"><a class="back" href="privacy.html#playerSafety">‹ Safety &amp; privacy</a>
+<h1>Report a safety concern</h1><p>Report a completed online battle from the last 24 hours or your current club. The report is private and will be reviewed by Scanborn support. It does not automatically punish anyone.</p>
+<div class="notice"><strong>Need help?</strong><p>If you are a child, tell a trusted grown-up. For anything urgent, a specific club member, or a concern not listed here, <a href="mailto:scanbornmonsters@gmail.com?subject=Scanborn%20player%20safety%20report">contact support privately</a>. Never send passwords, sign-in codes, invitation codes or private details. This is not an emergency service.</p></div>
+<p id="safetyStatus" role="status" aria-live="polite">Checking your existing account…</p>
+<p id="safetySignIn" hidden><a href="account.html">Sign in to a verified Seeker account</a></p>
+<button class="secondary" id="safetyReload" type="button" hidden>Refresh report options</button>
+<form id="safetyForm" class="report-form" hidden>
+<label for="safetyContext">Where did it happen?</label><select id="safetyContext" required></select>
+<label for="safetyCategory">What concerns you?</label><select id="safetyCategory" required><option value="">Choose a reason</option><option value="inappropriate_name">Inappropriate name</option><option value="unsafe_behaviour">Unsafe behaviour</option><option value="other_safety">Other safety concern</option></select>
+<p class="help">The server records your account, the selected encounter or club, the reason and the time. Other players cannot read your report. No screenshots, free-text message or password are requested.</p>
+<label class="checkbox-label"><input id="safetyConfirm" type="checkbox" required><span>I want Scanborn support to review this private report.</span></label>
+<button class="primary" id="safetySubmit" type="submit">Send private report</button></form>
+<p><a href="./">Return to game</a></p></main><script type="module" src="player-safety-page.mjs?v=1"></script></body></html>

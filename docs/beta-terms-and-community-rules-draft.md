@@ -18,7 +18,7 @@ Scanborn is a work-in-progress browser game featuring barcode discovery, a monst
 
 The planned public beta is free, with no required purchases. Features may be balanced, corrected, suspended for maintenance, or changed in response to feedback. We intend to preserve existing player progress through changes, maintain safeguards and provide recovery assistance where possible. Beta software can have bugs or interruptions; export a private backup where available and avoid clearing site storage before checking saves. Nothing in these draft terms removes statutory rights or the operator's applicable duties.
 
-REVIEW: confirm the actual free beta features and no purchases, any age or geographic eligibility, what constitutes account acceptance for a minor, hosting availability and support commitments. No age restriction or parental authorisation is implemented by this draft; determine the appropriate approach before launch.
+REVIEW: confirm the actual free beta features and no purchases, any age or geographic eligibility, what constitutes account acceptance for a minor, hosting availability and support commitments. No age restriction or parental authorisation is implemented by this draft; determine the appropriate approach before launch. Email confirmation is not an age check.
 
 ## Accounts and progress
 
@@ -28,11 +28,11 @@ We aim to keep monsters, levels, inventory and earned progress intact when resol
 
 ## Fair play, safety and reports
 
-Player safety includes using appropriate character names, avoiding harassment and personal-information sharing, and respecting other Seekers. The proposed private report workflow is designed for human review, not automatic punishment. A report is an allegation, not proof.
+Player safety includes using appropriate character names, avoiding harassment and personal-information sharing, and respecting other Seekers. The private in-game report workflow is live on the tester preview and designed for human review, not automatic punishment. A report is an allegation, not proof. A verified account can report its own completed online battle from the previous 24 hours or current club at https://scanbornmonsters.com/player-safety.html. Use the private email route for an older match, a specific club member, other concerns, or when the form is not applicable.
 
 The current safety concern contact is scanbornmonsters@gmail.com. Do not use public GitHub issues for safety complaints. If you are in immediate danger, seek help from a trusted adult or local emergency services, not the game inbox.
 
-REVIEW BEFORE PUBLICATION: If in-game private reports are deployed, add verified details of the reporting page and what is collected. The operator has confirmed daily monitoring of the report queue and support inbox and a 90-day review of resolved reports. Confirm operational execution, response practices, what proportionate restrictions can actually be applied, the notice and appeal procedure, and how urgent safety risks are escalated. Do not promise immediate response, 24-hour coverage, active blocking, automatic name filters, a moderation team, or any suspension capability that has not been implemented and tested.
+REVIEW BEFORE PUBLICATION: The database patch and private reporting page were deployed and synthetic permission/submission/rollback checks passed on 24 December 2026. The operator has confirmed daily monitoring of the report queue and support inbox and a 90-day review of resolved reports. Confirm operational execution, response practices, what proportionate restrictions can actually be applied, the notice and appeal procedure, and how urgent safety risks are escalated. Do not promise immediate response, 24-hour coverage, active blocking, automatic name filters, a moderation team, or any suspension capability that has not been implemented and tested.
 
 Any future restriction should be decided using a reviewed and proportionate process, communicated where appropriate, with a private opportunity to query or appeal it. Reports and reporter identity should be treated confidentially. Do not adjust monster progress or earned rewards as a moderation penalty. Account and save access must be handled lawfully and safely.
 
