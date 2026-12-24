@@ -18,7 +18,7 @@ Regenerate the optional promotional media with `python tools/generate_beta_media
 
 ## Family safety — pre-launch gate
 
-Scanborn is intended for all ages and is currently an independently operated project, not a registered company. Treat children as a likely audience. The first guidance update provides plain-language safety advice and a private email reporting route; it does not itself enforce age restrictions, parental consent, moderation, blocking or legal compliance.
+Scanborn is intended for all ages and is currently an independently operated project, not a registered company. Treat children as a likely audience. The first guidance update provides plain-language safety advice and a private email reporting route; it does not itself enforce age restrictions, parental consent, moderation, blocking or legal compliance. The proposed private report queue adds category-only reports for verified accounts, with operator review; it must not be activated until the approved database rollout, isolated test and monitoring procedure are confirmed. See `docs/player-safety.md`.
 
 - [ ] Confirm the responsible individual/operator's publishable identity and contact route, actual processing, lawful bases, service providers (including transactional email), transfer safeguards, retention and verified rights/deletion procedures. Do not put a private home address in the repository without confirming what is necessary.
 - [ ] Complete a child-focused data protection impact assessment and suitable age/privacy approach. Review UK Children's Code and applicable online safety obligations, and assess additional children's privacy rules before promoting in other countries.
