@@ -297,6 +297,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 
 <section id="hunterClubsSection" class="scanner-panel secondary-page" style="display:none" aria-labelledby="hunterClubsHeading">
   <h2 id="hunterClubsHeading">Seeker Clubs</h2>
+  <p>Use fantasy names and keep invitations private. <a href="privacy.html#playerSafety" target="_blank" rel="noopener noreferrer" style="color:#7dd3fc;text-decoration:underline">Safety &amp; private reporting</a></p>
   <button type="button" class="secondary community-link" onclick="showSection('communityHuntSection')">Open Weekly Community Hunt</button>
   <p id="hunterClubSignIn" hidden><a href="account.html?clubs=1">Sign in to create or join a club</a></p>
   <div id="hunterClubPanel" class="inventory-card" hidden>
@@ -312,7 +313,8 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     </section>
     <div id="hunterClubSetup" hidden>
       <label for="hunterClubAlias">Name shown to club members</label>
-      <input id="hunterClubAlias" type="text" minlength="2" maxlength="24" required>
+      <input id="hunterClubAlias" type="text" minlength="2" maxlength="24" required aria-describedby="clubNameSafety">
+      <small id="clubNameSafety">Use a game nickname, not your real name or contact details.</small>
       <form id="hunterClubCreateForm">
         <label for="hunterClubNewName">Club name</label>
         <input id="hunterClubNewName" type="text" minlength="3" maxlength="32" required>
@@ -840,7 +842,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
   <div class="secondary-feature-card research-overview"><p id="researchStatus" role="status"></p><progress id="researchOverallProgress" aria-label="Research milestones completed" hidden></progress></div>
   <div id="researchRewards"></div><h3>Research branches</h3><div id="researchList" class="adventure-regions"></div>
 </section>
-<section id="profileSection" class="inventory-panel seeker-profile-dashboard" style="display:none"><h2>Seeker Profile</h2><div id="hunterProfileList"></div></section>
+<section id="profileSection" class="inventory-panel seeker-profile-dashboard" style="display:none"><h2>Seeker Profile</h2><p>Choose a game nickname, not your real name or contact details.</p><div id="hunterProfileList"></div></section>
 <section id="missionsSection" class="inventory-panel missions-dashboard" style="display:none">
   <header class="missions-page-heading"><h2>Missions &amp; Achievements</h2><p class="missions-balance"><span aria-hidden="true">🪙</span> <strong class="hunter-balance">0 HC</strong></p></header>
   <section id="missionsClaimPanel" class="inventory-card" aria-labelledby="missionsClaimHeading">
@@ -1301,6 +1303,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
 <p>Choose your format and squad, then battle a friend or find an online opponent.</p>
+<p>Keep private details to yourself. <a href="privacy.html#playerSafety" target="_blank" rel="noopener noreferrer" style="color:#7dd3fc;text-decoration:underline">Safety &amp; private reporting</a></p>
 <div style="display:grid;gap:10px">
 <div id="arenaLobbySetup">
 <label for="arenaMode">Battle format</label>
