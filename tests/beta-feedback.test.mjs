@@ -95,3 +95,26 @@ test('beta guide shares the verified custom domain without activating the public
  assert.doesNotMatch(guide,/https:\/\/caint1994\.github\.io\/monster-hunter-game\//);
  assert.match(guide,/The public beta has not launched/);
 });
+
+test('family safety guidance and private reporting links are present without collecting extra information',()=>{
+ const support=readFileSync(new URL('../privacy.html',import.meta.url),'utf8');
+ const account=readFileSync(new URL('../account.html',import.meta.url),'utf8');
+ const index=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ const guide=readFileSync(new URL('../beta.html',import.meta.url),'utf8');
+ assert.match(support,/id="familyPrivacy"/);
+ assert.match(support,/id="playerSafety"/);
+ assert.match(support,/You can play as a guest without giving Scanborn an email address/);
+ assert.match(support,/href="mailto:scanbornmonsters@gmail\.com\?subject=Scanborn%20player%20safety%20report"/);
+ assert.match(support,/does not automatically send a report/);
+ assert.match(support,/Do not report safety concerns in public GitHub issues/);
+ assert.doesNotMatch(support,/<script\b|<form\b|<input\b|<iframe\b/);
+ assert.match(account,/id="familyAccountGuidance"[\s\S]*?href="privacy\.html#familyPrivacy" target="_blank" rel="noopener noreferrer"/);
+ assert.match(index,/id="hunterClubsHeading"[\s\S]*?href="privacy\.html#playerSafety" target="_blank" rel="noopener noreferrer"/);
+ assert.match(index,/id="liveSeekerLobbyTitle"[\s\S]*?href="privacy\.html#playerSafety" target="_blank" rel="noopener noreferrer"/);
+ assert.match(index,/id="clubNameSafety">Use a game nickname/);
+ assert.match(guide,/href="privacy\.html#familyPrivacy"/);
+ assert.match(guide,/href="privacy\.html#playerSafety"/);
+ assert.match(html,/href="privacy\.html#playerSafety">report it privately/);
+ assert.match(guide,/The public beta has not launched/);
+ assert.doesNotMatch(guide,/<script\b/);
+});

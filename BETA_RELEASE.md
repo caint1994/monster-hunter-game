@@ -16,6 +16,17 @@ The current website notice is intentionally provisional where operator details a
 Regenerate the optional promotional media with `python tools/generate_beta_media.py` (Pillow, DejaVu fonts, ffmpeg). Source art is reused unchanged.
 
 
+## Family safety — pre-launch gate
+
+Scanborn is intended for all ages and is currently an independently operated project, not a registered company. Treat children as a likely audience. The first guidance update provides plain-language safety advice and a private email reporting route; it does not itself enforce age restrictions, parental consent, moderation, blocking or legal compliance.
+
+- [ ] Confirm the responsible individual/operator's publishable identity and contact route, actual processing, lawful bases, service providers (including transactional email), transfer safeguards, retention and verified rights/deletion procedures. Do not put a private home address in the repository without confirming what is necessary.
+- [ ] Complete a child-focused data protection impact assessment and suitable age/privacy approach. Review UK Children's Code and applicable online safety obligations, and assess additional children's privacy rules before promoting in other countries.
+- [ ] Decide how younger players can use accounts and online features safely, including any necessary parental authorisation and age assurance. Review high-privacy defaults for all players. Do not collect date of birth or add age checks without a documented need and reviewed design.
+- [ ] Audit and implement effective safeguards for player and club names, friend invitations, online matchmaking and private reports; verify moderation, appropriate blocking/restriction and escalation with synthetic accounts. Do not claim that email guidance alone provides these controls.
+- [ ] Keep monetisation, behavioural advertising and unnecessary tracking out of the beta. Review current network/data flows and protect existing saves. Keep competitive ratings/rewards and public launch disabled until separately approved.
+- [ ] Confirm the private reporting inbox is actively monitored and define a safe acknowledgement, investigation, action and retention process. Avoid publishing any report details. Test family guidance and reporting links on phones.
+
 ## Custom domain and transactional email — separate launch gate
 
 The tester preview now has the custom address `https://scanbornmonsters.com/`.
