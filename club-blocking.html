@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0a1421"><title>Club player blocking — Scanborn</title><link rel="stylesheet" href="beta.css?v=20261220-beta-guide1"></head>
+<body><main class="document"><a class="back" href="./?account=1&amp;clubs=1">‹ Seeker Clubs</a>
+<h1>Block club members</h1><p>Prevent future Arena matches, shared club access and new developer gifts with a current club member. They will not receive a notification that you blocked them.</p>
+<div class="notice"><strong>Stay safe</strong><p>Blocking keeps your membership and personal save intact. If a blocked player is in your club, shared club access is restricted. You can leave the club or <a href="player-safety.html">report a concern privately</a>. Existing Arena battles and issued gifts are not removed. <a href="player-blocking.html">Manage Arena-origin blocks separately</a>.</p></div>
+<p id="clubBlockStatus" role="status" aria-live="polite">Checking your account…</p>
+<p id="clubBlockSignIn" hidden><a href="account.html">Sign in to a verified Seeker account</a></p>
+<button class="secondary" id="clubBlockRefresh" type="button" hidden>Refresh blocked players</button>
+<section id="clubBlockContent" hidden>
+<h2>Block a current member</h2><p>Choose a member from your verified club roster. If access is restricted, the roster will not be shown. Use private reporting or leave the club for further help.</p>
+<form id="clubBlockAdd" class="report-form" hidden>
+<label for="clubBlockContext">Club member</label><select id="clubBlockContext" required></select>
+<label class="checkbox-label"><input id="clubBlockConfirm" type="checkbox" required><span>Block this member across Arena, clubs and new gifts.</span></label>
+<button class="primary" type="submit">Block member</button>
+</form><p id="clubBlockEmpty" hidden>No eligible current club members to show.</p>
+<h2>Your club-origin blocks</h2><p>These blocks stay active if you leave the club. Removing your block does not remove a block the other player has set. Names are not retained in this list. Check the member’s joining time and when you blocked them.</p>
+<p id="clubUnblockEmpty" hidden>No club-origin blocks.</p>
+<form id="clubBlockRemove" class="report-form" hidden>
+<label for="clubUnblockContext">Blocked member</label><select id="clubUnblockContext" required></select>
+<label class="checkbox-label"><input id="clubUnblockConfirm" type="checkbox" required><span>Remove my block. Other access restrictions may still apply.</span></label>
+<button class="secondary" type="submit">Unblock member</button>
+</form></section>
+<p><a href="./?account=1&amp;clubs=1">Return to Seeker Clubs</a></p>
+</main><script type="module" src="club-blocking-page.mjs?v=1"></script></body></html>
