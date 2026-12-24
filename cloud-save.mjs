@@ -75,6 +75,20 @@ export function cloudTransport(client, bindToken) {
   }
 
   return {
+    async safetyContexts(userId) {
+      const request = await verify(userId);
+      const {data,error}=await request.rpc("scanborn_safety_contexts");
+      if(error)throw error;
+      if(!Array.isArray(data))throw Error("Safety options unavailable");
+      return data;
+    },
+    async submitSafetyReport(userId,{kind,context,category}) {
+      const request=await verify(userId);
+      const {data,error}=await request.rpc("scanborn_safety_report",{p_kind:kind,p_context:context,p_category:category});
+      if(error)throw error;
+      if(typeof data!=="string")throw Error("Report unconfirmed");
+      return data;
+    },
     async giftAccess(userId) {
       const request = await verify(userId);
       const {data, error} = await request.rpc("scanborn_gift_access");
