@@ -314,7 +314,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <div id="hunterClubSetup" hidden>
       <label for="hunterClubAlias">Name shown to club members</label>
       <input id="hunterClubAlias" type="text" minlength="2" maxlength="24" required aria-describedby="clubNameSafety">
-      <small id="clubNameSafety">Use a game nickname, not your real name or contact details.</small>
+      <small id="clubNameSafety">Use a game nickname with letters, spaces, a few numbers, apostrophes or hyphens; no real name or contact details.</small>
       <form id="hunterClubCreateForm">
         <label for="hunterClubNewName">Club name</label>
         <input id="hunterClubNewName" type="text" minlength="3" maxlength="32" required>
@@ -340,6 +340,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
       </section>
       <section class="secondary-feature-card club-member-card" aria-labelledby="clubMembersHeading">
       <h3 id="clubMembersHeading">Members</h3>
+      <p><a href="club-blocking.html">Manage club blocks</a></p>
       <label for="hunterClubMemberSort">Member order
         <select id="hunterClubMemberSort"><option value="member">Member order</option><option value="discoveries">Most discoveries first</option></select>
       </label>
@@ -392,6 +393,12 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
       </section>
       <button id="hunterClubLeave" class="secondary" type="button">Leave club</button>
     </div>
+    <section id="hunterClubRestricted" class="secondary-feature-card" aria-labelledby="hunterClubRestrictedHeading" hidden>
+      <h3 id="hunterClubRestrictedHeading">Club access unavailable</h3>
+      <p>Club access must be verified. Blocked or unreviewed members cannot use shared club features. Your own story progress and saved Scanborn are unchanged.</p>
+      <p><a href="families.html">Families &amp; safe play</a> · <a href="player-safety.html">Private safety reports</a> · <a href="club-blocking.html">Manage club blocks</a></p>
+      <button id="hunterClubRestrictedLeave" class="secondary" type="button" hidden>Leave club</button>
+    </section>
     <button id="hunterClubRefresh" type="button">Refresh club</button>
   </div>
 </section>
@@ -842,7 +849,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
   <div class="secondary-feature-card research-overview"><p id="researchStatus" role="status"></p><progress id="researchOverallProgress" aria-label="Research milestones completed" hidden></progress></div>
   <div id="researchRewards"></div><h3>Research branches</h3><div id="researchList" class="adventure-regions"></div>
 </section>
-<section id="profileSection" class="inventory-panel seeker-profile-dashboard" style="display:none"><h2>Seeker Profile</h2><p>Choose a game nickname, not your real name or contact details.</p><div id="hunterProfileList"></div></section>
+<section id="profileSection" class="inventory-panel seeker-profile-dashboard" style="display:none"><h2>Seeker Profile</h2><p>Choose a game nickname, not your real name or contact details. When online name screening is active, names that do not meet the rules are shown as “Seeker”; your saved profile is not renamed.</p><div id="hunterProfileList"></div></section>
 <section id="missionsSection" class="inventory-panel missions-dashboard" style="display:none">
   <header class="missions-page-heading"><h2>Missions &amp; Achievements</h2><p class="missions-balance"><span aria-hidden="true">🪙</span> <strong class="hunter-balance">0 HC</strong></p></header>
   <section id="missionsClaimPanel" class="inventory-card" aria-labelledby="missionsClaimHeading">
@@ -1294,7 +1301,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="interface-effects.js?v=2"></script>
 <script src="polish-effects.js?v=20261218-battle-no-aura1"></script>
 <script src="game-music.js?v=20261218-audio-mixer1"></script>
-<script src="script.js?v=20261222-reveal1-poses15q2"></script>
+<script src="script.js?v=20261224-social-safety1"></script>
 <script src="online-battle-view.js?v=20261222-reveal1"></script>
 <script src="battle-hub.js?v=20261218-hub1"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>
@@ -1651,4 +1658,5 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(el('live
 renderArenaMode();arenaControls();
 </script></body>
 </html>
+
 
