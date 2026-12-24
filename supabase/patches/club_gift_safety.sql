@@ -43,7 +43,7 @@ returns text language sql stable security invoker set search_path='' as $fn$
  select case when scanborn_family.enforced() or scanborn_safety.pair_blocked(p_sender,p_recipient)
  then '' else p_note end
 $fn$;
-revoke all on function scanborn_safety.club_access(uuid,uuid),scanborn_safety.gift_note(uuid,uuid)
+revoke all on function scanborn_safety.club_access(uuid,uuid),scanborn_safety.gift_note(uuid,uuid,text)
  from public,anon,authenticated,service_role;
 
 -- The club block manager validates the current membership both ways. It
