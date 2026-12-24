@@ -204,7 +204,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const [{createWildBattleClient}, {renderWildBattlePanel}, {createWildBattleVisuals}] = await Promise.all([
           import("./wild-battle-client.mjs?v=20261222-scanner1"),
           import("./wild-battle-panel.mjs?v=20261222-scanner1"),
-          import("./wild-battle-visuals.mjs?v=20261222-field1")
+          import("./wild-battle-visuals.mjs?v=20261224-navigation1")
         ]);
         if (accountEnded) return;
         secureWildPanelRenderer = renderWildBattlePanel;
@@ -775,6 +775,63 @@ document.addEventListener("DOMContentLoaded", async () => {
   const sectionNames={homeSection:"Home",collectionSection:"Monsters",scannerSection:"Rift Scanner",battleSection:"Battle",moreSection:"menu",firstHuntSection:"First Hunt",bestiarySection:"BornDex",inventorySection:"Inventory",adventureSection:"Adventure",marketplaceSection:"Market",missionsSection:"Missions",profileSection:"Seeker Profile",researchSection:"Genesis Lab",breedingSection:"Breeding Centre",trainingSection:"Training Centre",settingsSection:"Settings",helpSection:"Help & tips",communityHuntSection:"Community Hunt",hunterClubsSection:"Seeker Clubs"};
   let returnTrail=[];
   let returningToSection=false;
+  const returnPositions=new Map();
+
+  // Only filter the existing destinations. Their click handlers, availability
+  // and live reward badges stay attached to the same controls.
+  const menuSearch=document.getElementById("gameMenuSearch");
+  const menuClear=document.getElementById("gameMenuClear");
+  const menuAliases={
+    adventureSection:"campaign map chapters quests world",
+    missionsSection:"daily weekly achievements quests claim",
+    researchSection:"lab upgrades", bestiarySection:"bestiary dex collection types",
+    inventorySection:"bag items gear potions equip", trainingSection:"level xp train",
+    reserve:"reserve storage box", breedingSection:"eggs hatch nursery",
+    marketplaceSection:"shop buy store hc", hunterClubsSection:"guild teams invite",
+    communityHuntSection:"weekly event boss", profileSection:"avatar username name",
+    settingsSection:"save backup recovery restore cloud music volume sound vibration accessibility motion text size contrast",
+    helpSection:"tutorial controls guide instructions", "account.html":"login sign in password register",
+    "beta-feedback.html":"bug feedback contact", "privacy.html":"data safety"
+  };
+  function filterGameMenu(){
+    const words=menuSearch.value.trim().toLowerCase().split(/\s+/);
+    let count=0;
+    for(const group of document.querySelectorAll("#moreSection .secondary-menu-group")){
+      const category=group.querySelector("h3").textContent;
+      let matches=0;
+      for(const item of group.querySelectorAll("button, a")){
+        const key=item.dataset.section||item.dataset.menuDestination||item.getAttribute("href")?.split("?")[0];
+        const keywords=(category+" "+item.textContent+" "+(menuAliases[key]||"")).toLowerCase();
+        item.hidden=!words.every(word=>keywords.includes(word));
+        if(!item.hidden)matches++;
+      }
+      group.hidden=!matches;
+      group.classList.toggle('single-match',matches===1);
+      count+=matches;
+    }
+    menuClear.hidden=!menuSearch.value;
+    document.getElementById("gameMenuStatus").textContent=!words[0]?"":
+      count?count+(count===1?" match":" matches"):"No matches. Try “story”, “items” or “save”.";
+  }
+  menuSearch?.addEventListener("input",filterGameMenu);
+  menuClear?.addEventListener("click",()=>{
+    menuSearch.value="";filterGameMenu();menuSearch.focus();
+  });
+  function backToTop(){
+    document.getElementById(currentSection)?.focus?.({preventScroll:true});
+    window.scrollTo?.({top:0,behavior:reducedMotionRequested()?"instant":"smooth"});
+  }
+  document.getElementById("secondaryPageTop")?.addEventListener("click",backToTop);
+  // A second tap on the current tab returns to the top without starting the
+  // scanner again, rebuilding a squad, or throwing away a page's selections.
+  document.getElementById("mainGameNav")?.addEventListener("click",event=>{
+    const button=event.target.closest?.("button[data-section]");
+    if(!button||button.dataset.section!==currentSection||onlineNativeActive||
+       scannerRevealActive||scannerStarting||secureWildPending())return;
+    event.stopPropagation();
+    if(currentSection==="moreSection"&&menuSearch?.value){menuSearch.value="";filterGameMenu();}
+    backToTop();
+  },true);
   function emptyGameState(message,label,action){
     const panel=document.createElement("div");panel.className="game-empty-state";
     const hint=document.createElement("p");hint.textContent=message;
@@ -855,11 +912,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     filterGameHelp();
     field.focus();
   };
+  function focusSetting(id){
+    const heading=document.getElementById(id);
+    heading?.scrollIntoView?.({block:"start"});
+    heading?.focus?.({preventScroll:true});
+  }
+  function openSaveRecovery(){
+    window.showSection("settingsSection");
+    if(currentSection==="settingsSection")focusSetting("saveRecoveryHeading");
+  }
   for(const button of document.querySelectorAll?.("[data-settings-target]")||[]){
-    button.onclick=()=>{
-      const heading=document.getElementById(button.dataset.settingsTarget);
-      heading?.scrollIntoView?.({block:"start"});heading?.focus?.({preventScroll:true});
-    };
+    button.onclick=()=>focusSetting(button.dataset.settingsTarget);
   }
   for(const button of document.querySelectorAll?.("[data-help-query]")||[]){
     button.onclick=()=>{
@@ -903,6 +966,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const profile=document.getElementById("collectionProfile");
       if(profile){profile.hidden=true;profile.replaceChildren();}
     }
+    const originScroll=window.scrollY||0;
     const firstHuntOpen = sectionId === "firstHuntSection";
     document.getElementById("mainGameNav").hidden = firstHuntOpen || firstHuntCamera;
     document.getElementById("firstHuntCameraGuide").hidden = !firstHuntCamera;
@@ -930,12 +994,24 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (document.getElementById("hunterClubsSection")) sections.push("hunterClubsSection");
     const secondary = !primarySections.includes(sectionId);
     document.getElementById("secondaryPageNav").hidden = firstHuntOpen || !secondary;
-    if(!secondary||firstHuntOpen)returnTrail=[];
+    const pageName=document.getElementById("secondaryPageName");
+    if(secondary&&pageName){
+      pageName.textContent=sectionNames[sectionId];
+      document.getElementById("secondaryPageTop").setAttribute("aria-label",sectionNames[sectionId]+" · Back to top");
+    }
+    if(sectionId==="moreSection"&&!returningToSection&&menuSearch?.value){
+      menuSearch.value="";filterGameMenu();
+    }
+    const backPosition=returningToSection?returnPositions.get(sectionId):undefined;
+    if(!secondary||firstHuntOpen){returnTrail=[];returnPositions.clear();}
     else if(currentSection!==sectionId&&!returningToSection){
       if(!currentSection||currentSection==="firstHuntSection")returnTrail=["moreSection"];
       else if(primarySections.includes(currentSection))returnTrail=[currentSection];
       else if(returnTrail.includes(sectionId))returnTrail=returnTrail.slice(0,returnTrail.indexOf(sectionId));
       else returnTrail=[...returnTrail,currentSection].slice(-12);
+      if(returnTrail.includes(currentSection)&&currentSection!=="battleSection"){
+        returnPositions.set(currentSection,originScroll);
+      }
     }
     const secondaryBack=document.getElementById("secondaryBackButton");
     if(secondaryBack){
@@ -986,13 +1062,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     const changedSection=currentSection!==sectionId;
     if(changedSection&&currentSection==="inventorySection"){document.getElementById("trainingTarget").hidden=true;closeInventoryDisclosures();}
-    if (changedSection) window.scrollTo?.(0, 0);
     const previousSection=currentSection;
     currentSection = sectionId;
     if(sectionId!=="battleSection"||!secureWildPending())globalThis.window?.ScanbornMusic?.scene(sectionId==="scannerSection"?"scanner":sectionId==="battleSection"&&pendingWildEncounter?"wild":"home",changedSection);
     if(sectionId==="homeSection"){renderHomeEnergy();renderVisibleDailyPlay();}
-    if(changedSection&&sectionId==="collectionSection")restoreCollectionScroll();
-    if(changedSection&&sectionId==="bestiarySection")window.scrollTo?.(0,bestiaryScroll);
+    if(changedSection){
+      if(sectionId==="collectionSection")restoreCollectionScroll();
+      else window.scrollTo?.(0,sectionId==="bestiarySection"?bestiaryScroll:backPosition??0);
+    }
     if(sectionId==="scannerSection"){
       refreshVisibleScannerPanels(true);
       renderPendingScanRecovery();
@@ -1009,8 +1086,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       // Do not steal focus at boot or scroll away from a remembered collection position.
       if(previousSection)section.focus?.({preventScroll:true});
     }
-    if(globalThis.window?.ScanbornWorldFX)globalThis.window.ScanbornWorldFX.section(section,previousSection,sectionId,Boolean(scannerStarting||firstHuntCamera));
-    else if(section&&!reducedMotionRequested()&&typeof section.animate==="function"){section.getAnimations?.().forEach(a=>a.cancel());section.animate([{opacity:.65,transform:"translateY(5px)"},{opacity:1,transform:"translateY(0)"}],{duration:180,easing:"ease-out"});}
+    if(globalThis.window?.ScanbornWorldFX)globalThis.window.ScanbornWorldFX.section(section,previousSection,sectionId,Boolean(scannerStarting||firstHuntCamera),returningToSection);
+    else if(changedSection&&section&&!firstHuntCamera&&!scannerStarting&&!reducedMotionRequested()&&typeof section.animate==="function"){section.getAnimations?.().forEach(a=>a.cancel());section.animate([{opacity:.65,transform:"translateY(5px)"},{opacity:1,transform:"translateY(0)"}],{duration:180,easing:"ease-out"});}
     globalThis.window?.ScanbornInterfaceFX?.section();
     globalThis.window?.ScanbornPolishFX?.section();
   };
@@ -4803,7 +4880,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }};
   }
   function scanBornDexAction(){
-    return {label:"Open BornDex",go:()=>window.showSection("collectionSection")};
+    return {label:"Open BornDex",go:()=>window.showSection("bestiarySection")};
   }
   // A retry is only for a physically decoded, same-day scan. Persisted
   // receipts resume that exact scan, never a manual code or a new reward roll.
@@ -4855,7 +4932,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         "Inventory rollback failed. Do not retry until progress storage is repaired.":
         accepted?"Your scan was accepted, but the reward could not be saved.":"Progress storage is not available. No energy used for this scan.",
         plan.reason==="recovery"?"Open Save & Recovery before retrying.":accepted?"Check storage, then retry this reward in this tab today.":"Check storage before scanning again.",
-        [{label:"Save & Recovery",go:()=>window.showSection("settingsSection")},
+        [{label:"Save & Recovery",go:()=>openSaveRecovery()},
          accepted&&plan.reason==="storage"?scanLootRetryAction(barcode,true):null]);
     }
     return false;
@@ -7129,6 +7206,21 @@ document.addEventListener("DOMContentLoaded", async () => {
     globalThis.window?.ScanbornSquadUI?.selection?.(selectedSquad, removeSquadMember, createArtwork);
   }
 
+  // Called only by a completed result, after the final pose. Never schedule
+  // a second camera move that could follow the player into their next battle.
+  function revealResult(result){
+    if(currentSection!=="battleSection"||document.hidden||!result?.getClientRects?.().length)return;
+    const heading=result.querySelector("h2,h3")||result.firstElementChild;
+    if(heading){
+      heading.tabIndex=-1;
+      heading.focus({preventScroll:true});
+    }
+    const rect=result.getBoundingClientRect();
+    if(rect.top<0||rect.bottom>window.innerHeight){
+      result.scrollIntoView({block:"start",behavior:reducedMotionRequested()?"instant":"smooth"});
+    }
+  }
+
   function showBattleSetupStep(step, focus = false) {
     battleSetupStep = step;
     document.getElementById("battleModePicker").hidden = step !== "modes";
@@ -7143,7 +7235,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (focus) {
       const heading = {modes:"battleModeHeading", regions:"battleRegionHeading", squad:"battleSquadHeading"}[step];
       document.getElementById(heading).focus?.({preventScroll:true});
-      battleSetup.scrollIntoView?.({block:"start"});
+      battleSetup.scrollIntoView?.({block:"start",behavior:"instant"});
+      globalThis.window?.ScanbornWorldFX?.setup?.(battleSetup);
     }
   }
 
@@ -9719,13 +9812,13 @@ function selectBattleMode(mode) {
       button.disabled=scannerBusy||!!scanner;
       button.onclick=async()=>{
         if(scannerBusy||scanner||scannerRevealActive||currentSection!=="scannerSection"||document.hidden)return;
-        if(receipt.phase==="settling"){window.showSection("settingsSection");return;}
+        if(receipt.phase==="settling"){openSaveRecovery();return;}
         if(journal.day!==scanDay()){renderPendingScanRecovery();return;}
         scannerBusy=true;scannerControls();
         try{await completeDecodedScan(barcode);}
         finally{scannerBusy=false;scannerControls();renderPendingScanRecovery();}
       };
-    }catch{panel.hidden=false;document.getElementById("scanRecoveryMessage").textContent="Scan recovery data is unavailable. Check Save & Recovery before scanning.";button.textContent="Open Save & Recovery";button.disabled=false;button.onclick=()=>window.showSection("settingsSection");}
+    }catch{panel.hidden=false;document.getElementById("scanRecoveryMessage").textContent="Scan recovery data is unavailable. Check Save & Recovery before scanning.";button.textContent="Open Save & Recovery";button.disabled=false;button.onclick=()=>openSaveRecovery();}
   }
 
   // 029977 is an internal Scanborn reward-code namespace (never retail input).
@@ -9796,7 +9889,7 @@ function selectBattleMode(mode) {
     }
     if(secureWildPending()||expansion.pendingWildBarcode){window.showSection("battleSection");return;}
     if(secureWild){
-      const recovery={label:"Save & Recovery",go:()=>window.showSection("settingsSection")};
+      const recovery={label:"Save & Recovery",go:()=>openSaveRecovery()};
       const retry=()=>{const action=scanLootRetryAction(barcode,false);return action&&{...action,label:"Retry sync and scan"};};
       const blocked=(title,details,next,actions)=>{statusText.textContent=title+" — no energy used.";scannerFeedback("warning",title,details+" No Scanner Energy was used.",next,actions);};
       try{
@@ -9899,7 +9992,7 @@ function selectBattleMode(mode) {
       }
       if(receipt.phase==="settling"){
         statusText.textContent="Interrupted reward requires save review — no additional energy used.";
-        scannerFeedback("warning","Reward recovery paused","A previous save may have been partially written.","Check Save & Recovery before continuing.",[{label:"Save & Recovery",go:()=>window.showSection("settingsSection")}]);
+        scannerFeedback("warning","Reward recovery paused","A previous save may have been partially written.","Check Save & Recovery before continuing.",[{label:"Save & Recovery",go:()=>openSaveRecovery()}]);
         return;
       }
       if(!navigator.locks&&!testMode&&!pending&&!pendingAccountScans.has(barcode)){
@@ -10284,7 +10377,7 @@ function selectBattleMode(mode) {
     catch(error){
       console.error("Barcode processing failed",error);
       statusText.textContent="Barcode read, but processing could not finish.";
-      scannerFeedback("warning","Scan processing interrupted","The barcode was read, but its result could not be confirmed.","Check Save & Recovery or reconnect before scanning again.",[{label:"Save & Recovery",go:()=>window.showSection("settingsSection")}]);
+      scannerFeedback("warning","Scan processing interrupted","The barcode was read, but its result could not be confirmed.","Check Save & Recovery or reconnect before scanning again.",[{label:"Save & Recovery",go:()=>openSaveRecovery()}]);
     }
   }
   async function scanPhoto(input) {
@@ -11303,15 +11396,14 @@ function renderBattleNextSteps(won){
   };
   if(battle.developerPractice){
     hint.textContent="Practice complete. No rewards or ladder progress recorded.";
-    addAction("Test again",()=>{battleAgainButton.click();selectBattleMode("developer-practice");});
-    addAction("Choose another battle",()=>battleAgainButton.click());
+    addAction("Test again",()=>{resetBattleSetup(false);selectBattleMode("developer-practice");});
     return;
   }
   if(battle.storyTrial!=null||won&&(battle.tutorial||battle.regionIndex!=null||battle.championship))addAction("Continue story",openStory);
   if(isLadder){
     addAction(battle.replayStage||(won&&PUBLIC_BETA_CONTENT_LIMITS&&(isRival?rivalCleared():standardCleared())>=campaignLadderLimit)?"Replay with same squad":won?"Prepare next with same squad":"Retry with same squad",()=>{
       const codes=(battle.squad||[]).map(member=>member.monster.barcode);
-      battleAgainButton.click();
+      resetBattleSetup(false);
       if(secureWildPending()||pendingWildEncounter)return;
       selectedSquad=eligiblePresetTeam(codes);
       const replay=document.getElementById("ladderReplayStage");
@@ -11324,25 +11416,25 @@ function renderBattleNextSteps(won){
   if(won&&isLadder){
     const cleared=isRival?rivalCleared():standardCleared();
     if(cleared>=campaignLadderLimit)addAction("Train again",()=>{
-      battleAgainButton.click();
+      resetBattleSetup(false);
       selectBattleMode(mode);
     });
     if(cleared<campaignLadderLimit)addAction("Continue "+(isRival?"Rival Trainer":"Standard Arena"),()=>{
-      battleAgainButton.click();
+      resetBattleSetup(false);
       selectBattleMode(mode);
     });
     const ready=isRival?
       rivalMilestones.some(({number})=>number<=rivalCleared()&&!rivalMilestoneClaimed(number)):
       arenaMilestones.some(([number])=>number<=standardCleared()&&!arenaMilestoneClaimed(number));
     if(ready)addAction("Claim available "+(isRival?"Rival":"Standard")+" rewards",()=>{
-      battleAgainButton.click();
+      resetBattleSetup(false);
       openHomeRewardMilestones(isRival?"rival":"standard");
     });
   }
   if(!won&&battle.beginnerHelp){
     hint.textContent="Need a little help? Use a charged move when Signal is ready, Guard before strong attacks, and try an elemental advantage. Your starter can gain EXP from discoveries and training items.";
     addAction("Find another Scanborn",()=>window.showSection("scannerSection"));
-    addAction("Open elemental guide",()=>{battleAgainButton.click();const legend=document.getElementById("battleTypeLegend");const details=legend?.closest("details");if(details)details.open=true;legend?.scrollIntoView({block:"nearest"});});
+    addAction("Open elemental guide",()=>{resetBattleSetup(false);const legend=document.getElementById("battleTypeLegend");const details=legend?.closest("details");if(details)details.open=true;legend?.scrollIntoView({block:"nearest"});});
   }
   if(won)addAction("View mission rewards",()=>openClaimableMissions());
   if(battle.regionIndex!=null||battle.championship||battle.towerFloor)addAction("Return to regions",()=>{
@@ -11352,7 +11444,6 @@ function renderBattleNextSteps(won){
   addAction(won?"Review your Scanborn":"Train your Scanborn",()=>{
     window.showSection(won?"collectionSection":"trainingSection");
   });
-  addAction("Edit team / choose battle",()=>battleAgainButton.click());
 }
 
 function resetBattleEndPresentation(){
@@ -11515,6 +11606,7 @@ function finishBattle(won, message) {
     renderBattleNextSteps(won);
     if(chainSpeed&&paid&&completedBattle.rewardXP?.saved!==false&&standardCleared()===completedBattle.standardNumber&&standardCleared()<campaignLadderLimit)
       scheduleNextEasyBattle(completedBattle,chainSpeed);
+    if(completedBattle.autoChainTimer==null)revealResult(battleResult);
   };
   // Progress is already saved; the final hit gets its own presentation window.
   const visible=()=>currentBattle===completedBattle&&battleFinished&&currentSection==="battleSection"&&battleArena.style.display!=="none";
@@ -13572,7 +13664,17 @@ specialButton.addEventListener("click", () => {
   }
 });
 
-battleAgainButton.addEventListener("click", () => {
+document.getElementById("battleSkipToActions")?.addEventListener("click",()=>{
+  const next=document.getElementById("battleNextSteps");
+  if(!battleFinished||onlineNativeActive||next.hidden)return;
+  next.querySelector("button")?.focus({preventScroll:true});
+  next.scrollIntoView({block:"start",behavior:reducedMotionRequested()?"instant":"smooth"});
+});
+battleAgainButton.addEventListener("click",()=>resetBattleSetup(true));
+
+// Direct next/retry actions choose their destination immediately after reset.
+// Only the explicit Battle Centre exit should focus the mode picker first.
+function resetBattleSetup(focusModes){
   if (!currentBattle?.tutorial) {pendingWildEncounter = null;restoreWildEncounter();}
   stopEasyBattle(currentBattle,"");
   currentBattle = null;
@@ -13599,8 +13701,8 @@ battleAgainButton.addEventListener("click", () => {
   pauseCreatureAnimations();
   battleSetup.style.display = "block";
   renderBattleSelection(Boolean(pendingWildEncounter));
-  showBattleSetupStep(pendingWildEncounter ? "squad" : "modes", true);
-});
+  showBattleSetupStep(pendingWildEncounter ? "squad" : "modes", focusModes||Boolean(pendingWildEncounter));
+}
 
 const fullSaveKeys=["monsterCollection",bestiaryKey,inventoryKey,rewardLedgerKey,regionProgressKey,bossMedalsKey,championshipKey,economyKey,missionKey,expansionKey];
 let lastCheckpoint=null,lastCheckpointRaw=null;
@@ -14018,7 +14120,7 @@ function renderSecureWild({deferFinish=false}={}){
   const normalize=combat=>({...combat,name:(combat.name||combat.species)==="Luminox"?"Luminala":combat.name||combat.species});
   const moveLabel=(combat,key)=>moveTitle(normalize(combat),key);
   secureWildVisuals ||= secureWildVisualFactory?.({
-    document,win:window,command:seekerCommand,mountFieldSeeker,finishFieldSeekers,
+    document,win:window,command:seekerCommand,mountFieldSeeker,finishFieldSeekers,revealResult,
     artwork:(combat,side)=>createBattleArtwork(normalize(combat),side),
     identity:combat=>createTypeIdentity(normalize(combat)),
     moveLabel,signatureLabel:combat=>surgeFor(normalize(combat)).name,
@@ -14098,7 +14200,7 @@ function renderSecureWild({deferFinish=false}={}){
     onReload:receipt=>secureWildReload(receipt)
   });
   if(enteringCombat)globalThis.window?.scrollTo?.(0,0);
-  if(!deferFinish&&!secureWildPresentation)secureWildVisuals?.finish(view);
+  if(!deferFinish&&!secureWildPresentation)secureWildVisuals?.finish(view,panel);
   if(!view.battle&&!view.receipt&&view.encounter&&pendingWildEncounter?.enemy)globalThis.window?.ScanbornWorldFX?.encounter(panel,{name:pendingWildEncounter.enemy.name,type:getBattleType(pendingWildEncounter.enemy)},view.encounter.barcode,false,()=>createArtwork(pendingWildEncounter.enemy,true));
   if(secureWildError){const message=document.createElement("p");message.setAttribute("role","alert");message.textContent=secureWildError;panel.append(message);}
 }
@@ -14277,6 +14379,7 @@ window.ScanbornNativePvP={
       document.getElementById('storyBattleVictory').hidden=true;document.getElementById('continueClubInvite').hidden=true;
       battleAgainButton.textContent='RETURN TO ONLINE ARENA';
       battleResult.style.display='block';
+      revealResult(battleResult);
       if(!draw&&finishedBattle){
         playGameSound(won?'victory':'defeat');
         window.ScanbornMusic?.cue(won?'victory':'defeat','pvp-'+match.id,'home');
@@ -14293,7 +14396,9 @@ window.ScanbornNativePvP={
     onlineNativeActive=false;onlineVisualBattle=null;onlineVisualMembers.clear();
     window.ScanbornBattleFX?.reset();window.ScanbornWeather?.sync(null);window.ScanbornTransitions?.reset?.();
     delete battleArena.dataset.onlinePvp;currentBattle=null;battleFinished=false;resetBattleEndPresentation();
-    battleAgainButton.textContent='CHOOSE ANOTHER SCANBORN';window.showSection('battleSection');
+    battleAgainButton.textContent='Back to Battle Centre';
+    window.showSection('battleSection');
+    if(currentSection==="battleSection"&&!secureWildPending())showBattleSetupStep("modes",true);
   }
 };
 

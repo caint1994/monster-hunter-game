@@ -290,7 +290,7 @@ test("successful duplicate scan becomes a device-local discovery; rejection is n
     const history=await page.evaluate(()=>JSON.parse(localStorage.getItem("scanbornRecentDiscoveriesV1")));
     assert.equal(history.length,1);assert.equal(history[0].kind,"monster");assert.equal(history[0].detail,"Infernodrake received +25 monster EXP!");assert.ok(!JSON.stringify(history).includes(code));
     await page.locator("#scannerRewardActions").getByRole("button",{name:"Open BornDex"}).click();
-    await page.locator("#collectionSection").waitFor({state:"visible"});
+    await page.locator("#bestiarySection").waitFor({state:"visible"});
     await page.evaluate(()=>window.showSection("scannerSection"));
     await scan();
     await page.getByText("Already scanned today",{exact:true}).waitFor();
@@ -791,6 +791,55 @@ test("experienced players can search help and reopen or dismiss the checklist wi
  }finally{await context.close();}
 });
 
+test("Secondary pages mobile regression: menu search, return position and repeated tabs",async()=>{
+ const {context,page,errors}=await fixture({width:320,height:640,lifetimeWins:3});
+ try{
+  const before=await saved(page);
+  const tab=page.locator('#mainGameNav [data-section="moreSection"]');
+  const search=page.locator("#gameMenuSearch");
+  const items=page.locator("#moreSection .secondary-menu-group :is(button,a):visible");
+  await tab.click();
+  const original=await items.count();
+  assert.ok(original>=14);
+  for(const width of [320,390,430]){
+    await page.setViewportSize({width,height:640});
+    await search.fill("story");
+    assert.equal(await items.count(),1);
+    assert.equal(await items.getAttribute("data-section"),"adventureSection");
+    await search.fill("save");
+    assert.equal(await items.count(),1);
+    assert.equal(await items.getAttribute("data-section"),"settingsSection");
+    await items.click();
+    assert.equal(await page.locator("#secondaryPageName").textContent(),"Settings");
+    await page.locator('[data-settings-target="saveRecoveryHeading"]').click();
+    assert.equal(await page.evaluate(()=>document.activeElement.id),"saveRecoveryHeading");
+    const bar=await page.locator("#secondaryPageNav").boundingBox();
+    const heading=await page.locator("#saveRecoveryHeading").boundingBox();
+    assert.ok(bar.y+bar.height<=heading.y+1,"sticky navigation must not cover Save & Recovery");
+    await page.locator("#secondaryPageTop").click();
+    assert.equal(await page.evaluate(()=>scrollY),0);
+    await page.locator("#secondaryBackButton").click();
+    assert.equal(await search.inputValue(),"save");
+    await search.fill("no such destination");
+    assert.equal(await items.count(),0);
+    assert.match(await page.locator("#gameMenuStatus").textContent(),/No matches/);
+    await page.locator("#gameMenuClear").click();
+    assert.equal(await items.count(),original);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  }
+  const help=page.locator('#moreSection [data-section="helpSection"]');
+  await help.evaluate(el=>el.scrollIntoView({block:"center"}));
+  const position=await page.evaluate(()=>scrollY);
+  assert.ok(position>100);
+  await help.click();
+  await page.locator("#secondaryBackButton").click();
+  assert.ok(Math.abs(await page.evaluate(()=>scrollY)-position)<4);
+  await tab.click();
+  assert.equal(await page.evaluate(()=>scrollY),0);
+  assert.deepEqual(await saved(page),before);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
 test("secondary screens return to their actual origin, keep nested history, and focus a labelled section",async()=>{
  const {context,page,errors}=await fixture({width:320});
  try{
@@ -1111,10 +1160,22 @@ test("exact opponent preview and kit comparison match battle, and next battle re
   for(let i=0;i<6&&!await result.isVisible();i++){await page.locator("#attackButton").click();await page.waitForFunction(()=>document.getElementById("battleResult").style.display==="block"||!document.getElementById("attackButton").disabled);}
   await result.waitFor({state:"visible"});
   assert.match(await page.locator("#battleResultTitle").innerText(),/VICTORY/);
+  assert.equal(await page.evaluate(()=>document.activeElement.id),"battleResultTitle");
+  assert.ok(await page.locator("#battleResultHome").isVisible());
+  assert.ok(await page.locator("#battleAgainButton").isVisible());
+  await page.locator("#battleSkipToActions").click();
+  assert.equal(await page.evaluate(()=>document.activeElement.textContent),"Prepare next with same squad");
+  await page.evaluate(()=>{
+    window.__setupHeadings=[];
+    document.addEventListener("focusin",event=>{
+      if(event.target.matches("#battleModeHeading,#battleSquadHeading"))window.__setupHeadings.push(event.target.id);
+    });
+  });
   const rewardState=await missionBalances(page),save=await saved(page);
   await page.locator("#battleNextStepsActions").getByRole("button",{name:"Prepare next with same squad"}).click();
   assert.equal(await page.locator("#battleArena").isVisible(),false);
   assert.equal(await page.locator("#battleSquadPicker").isVisible(),true);
+  assert.deepEqual(await page.evaluate(()=>window.__setupHeadings),["battleSquadHeading"]);
   assert.deepEqual(await order.allTextContents(),beforeOrder);
   assert.match(await page.locator("#nextBattleOpponent").innerText(),/Standard Battle 2\/400/);
   assert.deepEqual(await missionBalances(page),rewardState);assert.deepEqual(await saved(page),save);

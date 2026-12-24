@@ -20,3 +20,23 @@ fieldset{min-width:0;margin:0;padding:0;border:0}legend{font-weight:700;margin-b
 .visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 @media(max-width:600px){.gifts-shell{padding:18px 14px calc(30px + env(safe-area-inset-bottom,0px))}.gifts-header{align-items:flex-start;gap:12px}.gifts-header nav{font-size:.82rem;gap:8px;display:grid}.gifts-brand{max-width:210px}.gift-panel{padding:18px 14px}.panel-heading{gap:12px}.panel-heading button{padding:10px 12px;font-size:.85rem}.gift-tabs{gap:6px}.gift-tabs button{font-size:.85rem;padding:10px 12px;flex:1}.gift-card{padding:16px 14px}.custom-editor{padding:14px}.field-grid{grid-template-columns:1fr}.button-row button{flex:1}.draft-rewards{font-size:.9rem}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+
+.gifts-header nav a {
+ display:flex; align-items:center; justify-content:center;
+ min-height:44px; padding:6px 12px; text-align:center;
+ color:#c6eff2; background:#13263a; border:1px solid #45657a;
+ border-radius:10px; text-decoration:none; font-weight:650;
+}
+.gifts-header #giftBackToGame { color:var(--accent); border-color:#569b9e; background:#16363e }
+.gifts-header nav a:hover { text-decoration:underline }
+.gifts-header nav a:focus-visible { outline:3px solid #9cf7f4; outline-offset:3px }
+.gifts-header nav a[aria-disabled="true"] { opacity:.6 }
+@media (max-width:680px) {
+ .gifts-header { flex-direction:column; align-items:center; gap:14px; padding-bottom:16px }
+ .gifts-header nav { display:flex; width:100%; gap:8px; font-size:.85rem }
+ .gifts-header nav a { flex:1; padding:6px; line-height:1.25 }
+}
+@media (prefers-reduced-motion:no-preference) {
+ .gifts-shell { animation:gifts-enter 160ms ease-out }
+ @keyframes gifts-enter { from { opacity:.75; transform:translateY(4px) } }
+}

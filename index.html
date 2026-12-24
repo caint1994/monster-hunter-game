@@ -10,7 +10,7 @@
   <meta property="og:description" content="Scan everyday barcodes, discover creatures and battle in your browser.">
   <meta property="og:image" content="https://caint1994.github.io/monster-hunter-game/assets/beta/cover.jpg">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="style.css?v=20261220-release-rows1">
+  <link rel="stylesheet" href="style.css?v=20261224-navigation1">
   <link rel="stylesheet" href="battle-focus.css?v=20261222-field1">
   <link rel="stylesheet" href="battle-hub.css?v=20261218-hub1">
   <link rel="stylesheet" href="battle-squad.css?v=20261219-squad1">
@@ -154,6 +154,10 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     </header>
     <nav id="secondaryPageNav" aria-label="Return navigation" hidden>
       <button id="secondaryBackButton" class="secondary" type="button" onclick="showSection('moreSection')">‹ Back to menu</button>
+      <button id="secondaryPageTop" type="button" title="Back to top">
+        <span id="secondaryPageName"></span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14M6 14l6-6 6 6M12 8v13"/></svg>
+      </button>
     </nav>
 
 <section id="testBanner" hidden style="border:2px solid #f59e0b;padding:12px;margin:12px 0;border-radius:12px"><strong>DEVELOPER TEST MODE — temporary progress only</strong><p>Reload resets all test progress. Real saves are not used.</p><label for="testReward">Simulate discovery</label><select id="testReward"></select><button id="testDiscover">GENERATE TEST SCAN</button><a href="./">EXIT TEST MODE</a></section>
@@ -240,6 +244,12 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 
 <section id="moreSection" class="scanner-panel secondary-page more-dashboard" style="display:none" aria-labelledby="moreHeading">
   <h2 id="moreHeading">Game menu</h2>
+  <div class="menu-finder" role="search" aria-label="Game menu">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+    <input type="search" id="gameMenuSearch" aria-label="Find a game feature" placeholder="Find a feature or setting" autocomplete="off" enterkeyhint="search" maxlength="60">
+    <button id="gameMenuClear" type="button" aria-label="Clear menu search" hidden>Clear</button>
+  </div>
+  <p id="gameMenuStatus" role="status"></p>
   <nav class="hunter-menu" aria-label="Game features">
     <section class="secondary-menu-group" aria-labelledby="menuAdventure">
       <h3 id="menuAdventure">Progression</h3>
@@ -1218,7 +1228,10 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <p id="specialHelp" class="special-help" hidden></p>
 
     <div id="battleResult" class="battle-result" style="display: none;" aria-live="polite">
-      <h2 id="battleResultTitle"></h2>
+      <div class="battle-result-header">
+        <h2 id="battleResultTitle" tabindex="-1"></h2>
+        <button type="button" id="battleSkipToActions" aria-controls="battleNextSteps">Next steps ↓</button>
+      </div>
       <div id="battleResultArtwork"></div>
       <p id="battleResultContext"></p>
       <div id="battleResultOverview" class="battle-result-overview" aria-label="Battle rewards at a glance"></div>
@@ -1236,7 +1249,10 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
         <div id="battleNextStepsActions"></div>
       </section>
       <button id="continueClubInvite" type="button" hidden>Continue to club invite</button>
-      <button id="battleAgainButton">CHOOSE ANOTHER SCANBORN</button>
+      <div class="battle-exits">
+        <button id="battleAgainButton" type="button">Back to Battle Centre</button>
+        <button id="battleResultHome" type="button" onclick="showSection('homeSection')">Home</button>
+      </div>
     </div>
   </div>
 
@@ -1297,11 +1313,11 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="discovery-effects.js?v=1"></script>
 <script src="progression-effects.js?v=1"></script>
 <script src="battle-transitions.js?v=20261219-pvp-beta2"></script>
-<script src="world-effects.js?v=2"></script>
+<script src="world-effects.js?v=20261224-navigation1"></script>
 <script src="interface-effects.js?v=2"></script>
 <script src="polish-effects.js?v=20261218-battle-no-aura1"></script>
 <script src="game-music.js?v=20261218-audio-mixer1"></script>
-<script src="script.js?v=20261224-social-safety1"></script>
+<script src="script.js?v=20261224-navigation1"></script>
 <script src="online-battle-view.js?v=20261222-reveal1"></script>
 <script src="battle-hub.js?v=20261218-hub1"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>
