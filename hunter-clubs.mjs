@@ -1,6 +1,16 @@
 import {gameClubUrl} from "./club-invite.mjs?v=137.8.34";
 
+// Browser format hint only; the server screens restricted words and shared labels.
+export function clubNameShape(value,kind){
+  const v=typeof value==="string"?value.replace(/^ +| +$/g,""):"";
+  const min=kind==="club"?3:kind==="player"?2:Infinity,max=kind==="club"?32:24;
+  return v.length>=min&&v.length<=max&&!/[^\x20-\x7e]/.test(v)&&/^[A-Za-z0-9]+(?:[ '-][A-Za-z0-9]+)*$/.test(v)
+    &&/[A-Za-z]/.test(v)&&(v.match(/[0-9]/g)||[]).length<=4;
+}
+const safeNameHelp="Choose a fantasy name using letters, spaces, a few numbers, apostrophes or hyphens. Do not include private details or inappropriate words.";
 const expectedErrors = new Map([
+  ["Choose a safe club name.",safeNameHelp],
+  ["Choose a safe Seeker name.",safeNameHelp],
   ["You already belong to a Hunter Club.", "You already belong to a Seeker Club."],
   ["Enter a hunter name between 2 and 24 characters.", "Enter a Seeker name between 2 and 24 characters."],
   ["Enter a club name between 3 and 32 characters.", "Enter a club name between 3 and 32 characters."],
@@ -76,7 +86,7 @@ export function createHunterClubs({request, find, copy, share, pageUrl, confirmL
     details.hidden = !club;
     if (!club) {
       try{onVisual?.(null);}catch{}
-      if (!name.value) name.value = defaultName();
+      if (!name.value) {const suggested=defaultName();name.value=clubNameShape(suggested,"player")?suggested:"";}
       return;
     }
 
@@ -139,7 +149,11 @@ export function createHunterClubs({request, find, copy, share, pageUrl, confirmL
   ]) {
     find(formId).addEventListener("submit", event => {
       event.preventDefault();
-      if (name.reportValidity()) void update(action, find(inputId).value);
+      if (!name.reportValidity()) return;
+      if (!clubNameShape(name.value,"player") || (action==="create"&&!clubNameShape(find(inputId).value,"club"))) {
+        status.textContent=safeNameHelp;return;
+      }
+      void update(action, find(inputId).value);
     });
   }
 
