@@ -1,0 +1,35 @@
+name: Cross-device beta compatibility
+on:
+  pull_request:
+    paths:
+      - 'tests/cross-device-browser.mjs'
+      - '.github/workflows/cross-device-audit.yml'
+      - 'index.html'
+      - 'account.html'
+      - 'beta*.html'
+      - 'privacy.html'
+      - '*.css'
+      - '*.js'
+      - '*.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compatibility:
+    name: Compatibility (${{ matrix.engine }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit, firefox]
+    env:
+      SCANBORN_TEST_ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --prefix tests/gifting
+      - run: npm exec --prefix tests/gifting -- playwright install --with-deps "$SCANBORN_TEST_ENGINE"
+      - run: node --test tests/cross-device-browser.mjs
