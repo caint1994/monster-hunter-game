@@ -14,11 +14,13 @@
 
 ## About the beta
 
+Scanborn is independently operated by **Cain Thomas**, not an incorporated company. The public support contact is scanbornmonsters@gmail.com. REVIEW: confirm any additional required contact particulars before live publication.
+
 Scanborn is a work-in-progress browser game featuring barcode discovery, a monster collection, story battles, clubs and online battles. The public beta is planned to include three story chapters, 50 Standard Arena battles and 50 Rival Trainer battles, plus the separately approved online modes. Competitive ratings and rewards are not planned for the beta until anti-cheat and launch gates are complete. The currently available tester preview is not yet the launched public beta.
 
-The planned public beta is free, with no required purchases. Features may be balanced, corrected, suspended for maintenance, or changed in response to feedback. We intend to preserve existing player progress through changes, maintain safeguards and provide recovery assistance where possible. Beta software can have bugs or interruptions; export a private backup where available and avoid clearing site storage before checking saves. Nothing in these draft terms removes statutory rights or the operator's applicable duties.
+The operator confirmed the planned public beta will be free, with no purchases, behavioural advertising or unnecessary tracking, and UK-first promotion. Confirm actual release configuration and the effects of accessibility in other countries before publication; no geographic block is implemented by this draft. Features may be balanced, corrected, suspended for maintenance, or changed in response to feedback. We intend to preserve existing player progress through changes, maintain safeguards and provide recovery assistance where possible. Beta software can have bugs or interruptions; export a private backup where available and avoid clearing site storage before checking saves. Nothing in these draft terms removes statutory rights or the operator's applicable duties.
 
-REVIEW: confirm the actual free beta features and no purchases, any age or geographic eligibility, what constitutes account acceptance for a minor, hosting availability and support commitments. No age restriction or parental authorisation is implemented by this draft; determine the appropriate approach before launch. Email confirmation is not an age check.
+REVIEW: confirm the actual free beta features and no purchases, any age or geographic eligibility, what constitutes account acceptance for a minor, hosting availability and support commitments. The operator confirmed guest play for all ages and a review of parent-assisted accounts and online restrictions before launch; no age restriction or parental authorisation is implemented by this draft. Email confirmation is not an age check.
 
 ## Accounts and progress
 
@@ -46,7 +48,7 @@ REVIEW: confirm artwork, animations, code, soundtrack and all third-party licenc
 
 Read the final Scanborn privacy notice for details about the service's use of information and your choices. Contact scanbornmonsters@gmail.com privately for account, safety and privacy help. We will aim to explain material beta changes clearly before they affect players. The game will not override applicable legal or consumer rights.
 
-REVIEW: identify the operator with approved legal/contact details; verify applicable law, contract formation for minors, consumer protections, accessibility, complaint handling, policy changes and any jurisdiction language. Obtain appropriate legal review for the final free beta and any later commercial release. Do not publish a broad disclaimer, forced waiver, or misleading claim of regulatory approval.
+REVIEW: the individual operator approved the legal name and support email for the terms draft; verify additional required contact particulars, applicable law, contract formation for minors, consumer protections, accessibility, complaint handling, policy changes and any jurisdiction language. Obtain appropriate legal review for the final free beta and any later commercial release. Do not publish a broad disclaimer, forced waiver, or misleading claim of regulatory approval.
 
 ## Approval gates
 

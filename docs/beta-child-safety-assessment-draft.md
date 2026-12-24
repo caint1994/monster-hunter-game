@@ -2,6 +2,12 @@
  
 **Not a final DPIA, Online Safety Act assessment, legal opinion or launch approval.** Last review: 24 December 2026. Intended audience is all ages; independently operated game in tester preview. Do not record identities, ages, real reports, case details or personal contact information in this repository. Keep evidence with the authorised operator in private storage. This record identifies design and verification work, not statutory compliance.
 
+## Operator-confirmed planning decisions (24 December 2026)
+
+- Individual operator (not incorporated); approved public support route is scanbornmonsters@gmail.com. The operator approved the publishable legal name for the privacy and terms drafts; any additional required contact particulars still need review. Do not include private identity/contact material in this assessment.
+- Guest gameplay for all ages; review parent-assisted account access and age-appropriate restrictions on online features (including stranger matchmaking) before launch. No restriction or new collection has been enabled. Complete the risk assessment and safe implementation plan first; preserve current player accounts and saves.
+- UK-first promotion, not a geoblock. Public beta is to be free with no purchases, behavioural advertising or unnecessary tracking. Verify actual release configuration and review other locations before wider promotion.
+
 ## Scope and decisions
 
 - Map guest, registered, scanner, profile, invitation, matchmaking, club, gift/reward, support/feedback and account-recovery interactions. Document providers, data categories and flows, lawful bases, necessity, retention, transfers and safeguards. Ascertain which surfaces expose another user's content, even when chat is absent, including user/club names and reports. Confirm whether any automated decisions have relevant effects.
@@ -23,7 +29,7 @@ These are preliminary qualitative risks, not measured incident rates or final ri
 | Safety concern goes unattended or requires urgent action | Private support email and reporting page; emergency guidance; operator confirmed daily monitoring and 90-day resolved-case review | Rehearse acknowledgment, escalation, triage, secure recordkeeping, retention/backup behavior and pauses if capacity inadequate. Clarify not an emergency service; no promise of instant responses. |
 | Loss of access/progress or disclosure of account data | Cloud saves, private save-protection regression checks, daily physical backup | Complete real password recovery with disposable test account and independently encrypted production export and isolated restore; verify access controls and rights process without exposing real player data. |
 | Third-party feedback, CDNs, email or hosting reveal data | Feedback generated locally and optional public issue posting; core service providers identified in draft notice | Verify actual network/storage behavior and vendor terms, logs, contracts, transfer safeguards and optional data; provide a child-readable private support route; no unnecessary tracking/ads/paid features proposed for beta. |
-| Excessive play or commercial pressure | Planned free beta, guidance to take breaks | Review nudges, streak/reward and scanner energy designs for child impact; verify no purchases, behavioural advertising or pressure to share personal data on release candidate. Reassess before monetisation. |
+| Excessive play or commercial pressure | Confirmed planned free beta, guidance to take breaks | Review nudges, streak/reward and scanner energy designs for child impact; verify no purchases, behavioural advertising or pressure to share personal data on release candidate. Reassess before monetisation. |
 
 ## Sign-off and verification
 

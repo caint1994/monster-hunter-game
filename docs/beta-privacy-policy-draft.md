@@ -12,11 +12,11 @@ If you are a child, ask a parent or trusted grown-up before creating an account 
 
 You can ask us what information we have about your account and ask for it to be corrected or deleted by contacting **scanbornmonsters@gmail.com**. Do not send your password or login links.
 
-REVIEW: this wording is safety guidance, not an enforced age gate or parental authorisation mechanism. An email-confirmed account does not verify age or parental authorisation. Confirm the actual younger-player account and online access policy before release. The family summary must match that policy. The recommended planning option is high-privacy guest play for everyone and a reviewed parent-assisted account route where appropriate; assess stranger matchmaking and other online sharing before launch. No account restriction, age-data collection or geographic block is implemented by this draft.
+REVIEW: this wording is safety guidance, not an enforced age gate or parental authorisation mechanism. An email-confirmed account does not verify age or parental authorisation. Confirm the actual younger-player account and online access policy before release. The family summary must match that policy. The operator confirmed on 24 December 2026 that guest play should be available for all ages and parent-assisted account access and online restrictions should be reviewed before public launch. The planned approach is high-privacy guest play for everyone and a reviewed parent-assisted account route where appropriate; review stranger matchmaking and other online sharing before launch. No account restriction, age-data collection or geographic block is implemented by this draft.
 
 ## Who operates Scanborn?
 
-Scanborn is operated by [CONFIRM RESPONSIBLE INDIVIDUAL'S PUBLISHABLE LEGAL NAME AND CONTACT DETAILS].
+Scanborn is operated independently by **Cain Thomas**, the individual responsible for handling personal information for Scanborn. Scanborn is not an incorporated company. The public contact route is the Scanborn support email below. The operator approved this name and email for the privacy notice and terms drafts on 24 December 2026. REVIEW: verify any additional required contact particulars before live publication.
 
 Website: https://scanbornmonsters.com/
 
@@ -40,7 +40,7 @@ REVIEW: identify the data controller and confirm any required representative or 
 
 **Existing private safety reporting (verified rollout on 24 December 2026):** A verified, active account can submit a private category-only report about its own completed online battle from the previous 24 hours or its current club. The service records the reporting account ID, context type and ID, battle opponent account ID where applicable, reason, submission time, unique receipt, review status, and review time and resolution where recorded. The server validates the relevant match or club membership. Other players cannot read reports. No free-text report, uploaded image or save contents are requested in the in-game report. The separate support email route may contain information a person chooses to provide. There is no automatic disciplinary decision. Where a report relates to you, information may come from another player and server-side game records; assess the appropriate rights/notification arrangements while protecting reporter safety and confidentiality. REVIEW: confirm the lawful basis and operational rights, retention and review procedures before public launch.
 
-REVIEW: do not assume one legal basis covers every purpose. Document necessity, proportionality, any legitimate interests assessment, statutory obligations, child-specific requirements and optional consent where actually used. UK parental authorisation for under-13s applies where the relevant online processing relies on consent; this is not a universal minimum age for every game feature. Confirm applicable geographic rules before promotion.
+REVIEW: do not assume one legal basis covers every purpose. Document necessity, proportionality, any legitimate interests assessment, statutory obligations, child-specific requirements and optional consent where actually used. UK parental authorisation for under-13s applies where the relevant online processing relies on consent; this is not a universal minimum age for every game feature. The operator confirmed UK-first promotion; assess other countries' rules and actual accessibility before any wider promotion. This is not an implemented geographic access restriction.
 
 ## What other players can see
 
@@ -56,7 +56,7 @@ The barcode scanner decodes in-browser and may request camera permission or a se
 
 Browser storage supports guest progress, preferences and login sessions. Guest saves can be lost if storage is cleared or you switch browser/device. Export a recovery backup privately before doing so. Sign out on a shared device if you do not want the next person to access your login. Clearing a local browser does not delete a cloud account.
 
-REVIEW: audit full storage/network behaviour, cookies, request logs and whether any non-essential technologies are present. No behavioural advertising, unnecessary tracking or purchases are planned for public beta; verify this on the launch build rather than using an unverified promise.
+REVIEW: audit full storage/network behaviour, cookies, request logs and whether any non-essential technologies are present. The operator confirmed the planned public beta will be free, with no purchases, behavioural advertising or unnecessary tracking; verify this on the launch build rather than using an unverified claim about existing code.
 
 ## Service providers and international processing
 
