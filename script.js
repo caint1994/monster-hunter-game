@@ -440,7 +440,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function getHunterClubs() {
-    return hunterClubs ??= import("./hunter-clubs.mjs?v=20261217-worldfx").then(({createHunterClubs}) =>
+    return hunterClubs ??= import("./hunter-clubs.mjs?v=20261224-social-safety1").then(({createHunterClubs}) =>
       createHunterClubs({
         request: accountClubRequest,
         find: id => document.getElementById(id),
