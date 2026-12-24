@@ -114,7 +114,7 @@ begin
    if (length(body)-length(replace(body,lock_fragment,'')))<>length(lock_fragment) then
      raise exception 'Admission lock contract changed: %',fn;
    end if;
-   for src,dst in select * from (values
+   for src,dst in select s,d from (values
      ('seeker_arena.play(text,jsonb)'::regprocedure,
        'and q.phase=''waiting'' and q.a<>u and q.deadline>clock_timestamp()',
        'and q.phase=''waiting'' and q.a<>u and q.deadline>clock_timestamp() and not scanborn_safety.pair_blocked(u,q.a)'),
