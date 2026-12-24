@@ -34,11 +34,14 @@ async function fixture({count=3,highLevel=false,width=390,height=844,regions=0,m
   await context.route("**/*",async route=>{
     const url=route.request().url();
     if(!url.startsWith(origin+"/"))return route.abort();
-    if(betaScope&&new URL(url).pathname==="/script.js"){
+    if(new URL(url).pathname==="/script.js"){
+      // Tests for the full campaign keep exercising it; beta tests use the
+      // same source with the beta release switch. No production route is changed.
       const source=await readFile(new URL("script.js",root),"utf8");
-      const marker="const PUBLIC_BETA_CONTENT_LIMITS = false;";
-      assert.ok(source.includes(marker),"Beta fixture must exercise the real release switch");
-      return route.fulfill({status:200,contentType:"text/javascript",body:source.replace(marker,"const PUBLIC_BETA_CONTENT_LIMITS = true;")});
+      const marker=/const PUBLIC_BETA_CONTENT_LIMITS = (?:true|false);/g;
+      assert.equal([...source.matchAll(marker)].length,1,"Fixture requires exactly one real release switch");
+      if(source.includes("const PUBLIC_BETA_CONTENT_LIMITS = "+betaScope+";"))return route.continue();
+      return route.fulfill({status:200,contentType:"text/javascript",body:source.replace(marker,"const PUBLIC_BETA_CONTENT_LIMITS = "+betaScope+";")});
     }
     return route.continue();
   });
@@ -2511,3 +2514,4 @@ test("release chooser keeps all 61 Sanctuary rows readable with long gift IDs an
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
+

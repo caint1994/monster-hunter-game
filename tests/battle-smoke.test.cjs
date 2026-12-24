@@ -199,10 +199,12 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
   if(simulationOpponent)mock.simulationOpponent=simulationOpponent;
   // Legacy matched-opponent combat fixtures exercise combat independently of ladder generation.
   let fixtureScript=options.realLadder?aiScript:aiScript.replace("if(standardBattle){","if(false && standardBattle){");
+  // Legacy campaign scenarios exercise the full game regardless of the deployed
+  // release setting. Dedicated beta scenarios exercise the same source in beta mode.
+  const releaseSwitch=/const PUBLIC_BETA_CONTENT_LIMITS = (?:true|false);/g;
+  assert.equal([...fixtureScript.matchAll(releaseSwitch)].length,1,"Fixture requires exactly one real release switch");
+  fixtureScript=fixtureScript.replace(releaseSwitch,"const PUBLIC_BETA_CONTENT_LIMITS = "+Boolean(options.betaScope)+";");
   if(options.betaScope!==undefined){
-    const marker="const PUBLIC_BETA_CONTENT_LIMITS = false;";
-    assert.ok(fixtureScript.includes(marker));
-    fixtureScript=fixtureScript.replace(marker,"const PUBLIC_BETA_CONTENT_LIMITS = "+Boolean(options.betaScope)+";");
     fixtureScript=fixtureScript.replace("recoveryReady=true;",`window.__betaScopeTest={storyProgress,storyAction,storyTrialUnlocked,selectStoryTrial,selectRegion,selectBattleMode,renderAdventure,renderStory,standardCleared,rivalCleared,selectedReplayStage,allowedReplayStages,saveRegionVictory,saveBossMedal,championshipUnlocked,towerLockReason,state:()=>({selectedRegion,selectedStoryTrial,championshipSelected,towerSelected,currentBattle,battleFinished})};recoveryReady=true;`);
   }
   vm.runInNewContext(fixtureScript, mock, { filename: "script.js" });
@@ -3680,3 +3682,4 @@ test("intentional mobile action tap returns to battle view only before the actio
   assert.equal(scrolls,1,"In-flight animation must not move the viewport");
   assert.equal(win.scrollY,80);
 });
+

@@ -16,8 +16,8 @@ body{background:#080e1b;color:#e2e8f0} .account{max-width:440px;margin:24px auto
 .account button:disabled{opacity:.65}
 </style></head><body><main class="account"><p class="eyebrow">SEEKER COMMAND CENTRE</p><h1 id="accountHeading">Seeker account</h1>
 <p id="accountStatus" role="status" aria-live="polite" tabindex="-1">Connecting…</p>
-<button id="retryConnection" type="button" hidden>Retry connection</button><form id="accountForm" hidden><label for="email">Email address</label><input id="email" type="email" autocomplete="email" required maxlength="254"><div id="credentials"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required><button type="submit" value="login">LOG IN</button><button type="submit" value="register" class="secondary">CREATE ACCOUNT</button>
-<p id="loginTips">New player? Use a password with at least 12 characters. Choose Create account, then open the confirmation email in this browser.</p><p id="familyAccountGuidance">If you are a child, use guest play while parent-assisted accounts are reviewed. You can play as a guest without an email address. Existing account holders can sign in as usual. <a href="privacy.html#familyPrivacy" target="_blank" rel="noopener noreferrer">Safety &amp; privacy for families</a>. <a href="families.html">Families &amp; safe play</a>.</p></div>
+<button id="retryConnection" type="button" hidden>Retry connection</button><form id="accountForm" hidden><label for="email">Email address</label><input id="email" type="email" autocomplete="email" required maxlength="254"><div id="credentials"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required><button type="submit" value="login">LOG IN</button><button id="registerAccount" type="submit" value="register" class="secondary" hidden disabled>CREATE ACCOUNT</button>
+<p id="loginTips">New players can <a href="./?guest=1">play as guests</a>. New account registration is temporarily paused during the public beta. Existing testers can log in as usual.</p><p id="familyAccountGuidance">If you are a child, use guest play while parent-assisted accounts are reviewed. You can play as a guest without an email address. Existing account holders can sign in as usual. <a href="privacy.html#familyPrivacy" target="_blank" rel="noopener noreferrer">Safety &amp; privacy for families</a>. <a href="families.html">Families &amp; safe play</a>.</p></div>
 <div id="recoveryCodePanel" hidden>
 <label for="recoveryCode">Reset code</label>
 <input id="recoveryCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" pattern="[0-9]{6,10}" aria-describedby="recoveryTips">
@@ -31,6 +31,11 @@ body{background:#080e1b;color:#e2e8f0} .account{max-width:440px;margin:24px auto
 <section id="confirmationHelp" class="account-email-help" hidden aria-label="Email confirmation"><p>Check your junk folder before requesting another confirmation email.</p><button id="resendConfirmation" type="button">RESEND CONFIRMATION EMAIL</button><p id="confirmationStatus" role="status" aria-live="polite"></p></section><form id="resetForm" hidden><label for="newPassword">New password</label><p id="passwordHint">Use at least 12 characters and a different password from your old one. Tap Update password to finish.</p><input id="newPassword" aria-describedby="passwordHint" type="password" autocomplete="new-password" minlength="12" required><button type="submit">UPDATE PASSWORD</button></form><p id="playAccount" hidden><a href="./?account=1">PLAY WITH MY ACCOUNT</a></p><p id="openGifts" hidden><a href="gifts.html">GIFT INBOX &amp; HISTORY</a></p><button id="downloadCloud" type="button" hidden>DOWNLOAD CLOUD SAVE</button><button id="backup" type="button" hidden>COPY GUEST PROGRESS</button><button id="logout" hidden type="button">SIGN OUT</button><p><a id="returnGuest" href="./?guest=1" hidden>Continue as guest</a></p><footer><a href="privacy.html">Privacy &amp; account support</a></footer></main><script type="module">
 import {rememberAccountInvite, resumeAccountInvite} from "./club-invite.mjs?v=137.8.34";
 import {readAccountSession, forgetAccount, hasStoredAccount, hasAuthCallback, accountGameUrl, canResumeAccount} from "./account-session.mjs?v=137.8.37";
+// Public guest-first beta: the server also disables new signups.
+const PUBLIC_GUEST_ONLY_BETA = true;
+const registerAccount = document.querySelector("#registerAccount");
+registerAccount.hidden = registerAccount.disabled = PUBLIC_GUEST_ONLY_BETA;
+if (!PUBLIC_GUEST_ONLY_BETA) document.querySelector("#loginTips").textContent = "New player? Use a password with at least 12 characters. Choose Create account, then open the confirmation email in this browser.";
 const pageUrl = new URL(location.href);
 const invite = resumeAccountInvite(pageUrl);
 const status=document.querySelector('#accountStatus'), form=document.querySelector('#accountForm'), logout=document.querySelector('#logout'), password=document.querySelector('#password');
@@ -251,7 +256,7 @@ try {
 
  function lock(value) {
   busy = value;
-  for (const button of document.querySelectorAll("button")) button.disabled = value;
+  for (const button of document.querySelectorAll("button")) button.disabled = value || (PUBLIC_GUEST_ONLY_BETA && button === registerAccount);
   updateResendButton();
   updateResetButton();
   if (!value && needsSessionCheck && !recovering) scheduleSessionCheck();
@@ -327,6 +332,11 @@ try {
   if (step === "confirm") return resendConfirmation.click();
   if (step !== "login") return;
   const register = event.submitter?.value === "register";
+  if (register && PUBLIC_GUEST_ONLY_BETA) {
+   password.value = "";
+   status.textContent = "New account registration is temporarily paused. Continue as a guest or log in to your existing account.";
+   return;
+  }
   const email = document.querySelector("#email").value.trim();
   const secret = password.value;
   if (register && secret.length < 12) {

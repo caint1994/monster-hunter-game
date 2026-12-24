@@ -11,6 +11,7 @@ try {
   page.on('pageerror',e=>errors.push(e.message));
   page.setDefaultTimeout(6000);
   const base = new URL('../',import.meta.url);
+  let exerciseFullRegistration = false;
   await page.route('**/*',async route=>{
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith('/+esm')) return route.fulfill({contentType:'text/javascript',body:'export function createClient(){}'});
@@ -40,6 +41,12 @@ try {
       };
       export function connectCloud(){return {client:{auth},transport:{}}}
     `});
+    if(path==='/account.html'&&exerciseFullRegistration){
+      const source=await readFile(new URL('account.html',base),'utf8');
+      const marker=/const PUBLIC_GUEST_ONLY_BETA = (?:true|false);/g;
+      assert.equal([...source.matchAll(marker)].length,1);
+      return route.fulfill({body:source.replace(marker,'const PUBLIC_GUEST_ONLY_BETA = false;'),contentType:'text/html'});
+    }
     if(['/account.html','/style.css','/account-session.mjs','/club-invite.mjs'].includes(path))
       return route.fulfill({body:await readFile(new URL(path.slice(1),base)),contentType:path.endsWith('mjs')?'text/javascript':path.endsWith('css')?'text/css':'text/html'});
     return route.abort();
@@ -75,6 +82,17 @@ try {
   assert.equal(await page.isVisible('#recoveryCodePanel'),false);
   assert.equal(await page.isVisible('#confirmationHelp'),false);
   await page.goto(url);
+  await page.waitForSelector('[value=login]');
+  assert.equal(await page.isVisible('[value=register]'),false);
+  assert.equal(await page.locator('[value=register]').isDisabled(),true);
+  assert.match(await page.innerText('#loginTips'),/registration is temporarily paused/);
+  await page.fill('#email','player@example.invalid');
+  await page.fill('#password','mock registration password');
+  await page.evaluate(()=>document.querySelector('#accountForm').dispatchEvent(new SubmitEvent('submit',{bubbles:true,cancelable:true,submitter:document.querySelector('#registerAccount')})));
+  assert.match(await page.innerText('#accountStatus'),/registration is temporarily paused/);
+  assert.deepEqual(await page.evaluate(()=>window.actions),[]);
+  exerciseFullRegistration = true;
+  await page.goto(url);
   await page.fill('#email','player@example.invalid');
   await page.fill('#password','mock registration password');
   await page.tap('[value=register]');
@@ -83,3 +101,4 @@ try {
   assert.deepEqual(await page.evaluate(()=>window.actions),['signup']);
   assert.deepEqual(errors,[]);
 } finally { await browser.close(); }
+

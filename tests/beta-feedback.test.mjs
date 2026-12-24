@@ -56,15 +56,20 @@ test('game link carries only the exact loaded public script build',()=>{
  }
 });
 
-test("beta guide distinguishes the tester preview from the future public beta and explains recovery",()=>{
+test("public beta guide matches the activated release limits and explains recovery",()=>{
  const guide=readFileSync(new URL('../beta.html',import.meta.url),'utf8');
- assert.match(guide,/The public beta has not launched/);
- assert.match(guide,/limits are not active in the current tester preview/);
+ assert.match(guide,/The public beta is open/);
+ assert.match(guide,/campaign limits are active during the public beta/);
+ const game=readFileSync(new URL("../script.js",import.meta.url),"utf8");
+ assert.match(game,/const PUBLIC_BETA_CONTENT_LIMITS = true;/);
+ assert.match(guide,/Existing progress beyond the beta limits remains saved/);
+ assert.match(guide,/Guest play is available without an account/);
+ assert.match(guide,/wider online access and Competitive rankings are not part of the public guest beta/);
  assert.match(guide,/<strong>3<\/strong><h3>Story chapters<\/h3>/);
  assert.match(guide,/<strong>50<\/strong><h3>Standard Arena battles<\/h3>/);
  assert.match(guide,/<strong>50<\/strong><h3>Rival Trainer battles<\/h3>/);
  assert.match(guide,/100 ladder battles in total/);
- assert.match(guide,/Existing testers can continue playing/);
+ assert.match(guide,/Existing testers retain their saved progress/);
  assert.match(guide,/Save &amp; Recovery/);
  assert.match(guide,/href="privacy.html">Privacy &amp; support/);
  assert.match(guide,/Do not include email addresses, save exports, account details, passwords or real barcodes/);
@@ -79,13 +84,13 @@ test("support uses a clear private email route without auto-submitting player in
  assert.match(html,/href="privacy\.html#privateSupportEmail">private support<\/a>/);
  assert.doesNotMatch(support,/Dedicated private email support is not active yet/);
  assert.match(support,/Never send passwords, sign-in links or recovery tokens/);
- assert.match(support,/complete operator privacy notice is still being prepared/);
+ assert.match(support,/Provider transfer arrangements and the wider children’s data-protection review remain under review/);
  assert.doesNotMatch(support,/<script\b|<form\b/);
  assert.doesNotMatch(js,/scanbornmonsters@gmail\.com|mailto:/);
 });
 
 
-test('beta guide shares the verified custom domain without activating the public beta',()=>{
+test('public beta guide shares the verified custom domain',()=>{
  const guide=readFileSync(new URL('../beta.html',import.meta.url),'utf8');
  const domain=readFileSync(new URL('../CNAME',import.meta.url),'utf8').trim();
  const origin='https://'+domain;
@@ -93,7 +98,7 @@ test('beta guide shares the verified custom domain without activating the public
  assert.ok(guide.includes('<meta property="og:url" content="'+origin+'/beta.html">'));
  assert.ok(guide.includes('<meta property="og:image" content="'+origin+'/assets/beta/cover.jpg">'));
  assert.doesNotMatch(guide,/https:\/\/caint1994\.github\.io\/monster-hunter-game\//);
- assert.match(guide,/The public beta has not launched/);
+ assert.match(guide,/The public beta is open/);
 });
 
 test('family safety guidance and private reporting links are present without collecting extra information',()=>{
@@ -115,6 +120,43 @@ test('family safety guidance and private reporting links are present without col
  assert.match(guide,/href="privacy\.html#familyPrivacy"/);
  assert.match(guide,/href="privacy\.html#playerSafety"/);
  assert.match(html,/href="privacy\.html#playerSafety">report it privately/);
- assert.match(guide,/The public beta has not launched/);
+ assert.match(guide,/The public beta is open/);
  assert.doesNotMatch(guide,/<script\b/);
+});
+
+test("open beta discloses the known password recovery limitation without requesting secrets",()=>{
+ const guide=readFileSync(new URL('../beta.html',import.meta.url),'utf8');
+ assert.match(guide,/Password recovery is a known beta issue/);
+ assert.match(guide,/href="privacy.html#privateSupportEmail">private account support<\/a>/);
+ assert.match(guide,/Do not share passwords, email codes or recovery links/);
+});
+
+test("guest-first release advertises only guest gameplay and preserves existing account access",()=>{
+ const guide=readFileSync(new URL('../beta.html',import.meta.url),'utf8');
+ const account=readFileSync(new URL('../account.html',import.meta.url),'utf8');
+ const families=readFileSync(new URL('../families.html',import.meta.url),'utf8');
+ assert.match(guide,/href="\.\/\?guest=1">Play Scanborn/);
+ assert.match(guide,/New account registration is temporarily paused/);
+ assert.match(guide,/href="account.html">Existing testers can log in/);
+ assert.match(families,/The public beta starts with guest play/);
+ assert.match(account,/const PUBLIC_GUEST_ONLY_BETA = true;/);
+ assert.match(account,/id="registerAccount"[^>]*hidden disabled/);
+ assert.match(account,/if \(register && PUBLIC_GUEST_ONLY_BETA\)/);
+ assert.match(account,/client.auth.signInWithPassword/);
+});
+
+test("privacy review records the approved operator, guest storage, retention and accessible rights",()=>{
+ const support=readFileSync(new URL('../privacy.html',import.meta.url),'utf8');
+ assert.match(support,/Scanborn is operated by Cain Thomas as an individual/);
+ assert.match(support,/Guest play does not use cloud account saving/);
+ assert.match(support,/id="processingPurpose"/);
+ assert.match(support,/id="dataRetention"/);
+ assert.match(support,/reviewed for deletion after 12 months/);
+ assert.match(support,/not an automatic deletion feature/);
+ assert.match(support,/no new automatic deletion of existing saves/);
+ assert.match(support,/id="privacyRights"/);
+ assert.match(support,/You may object to processing based on legitimate interests/);
+ assert.match(support,/https:\/\/ico\.org\.uk\/make-a-complaint\//);
+ assert.match(support,/review of provider arrangements is ongoing/);
+ assert.doesNotMatch(support,/<(?:form|input|script|iframe)\b/);
 });
