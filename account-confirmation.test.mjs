@@ -9,7 +9,10 @@ const moduleSource = page.match(/<script type="module">([\s\S]*?)<\/script>/)[1]
   .replace(/await import\('https:\/\/cdn\.jsdelivr\.net[^']+'\)/, 'await Promise.resolve({createClient: () => {}})')
   .replace(/await import\('\.\/cloud-save\.mjs[^']+'\)/, 'await Promise.resolve({connectCloud: () => ({client:mockClient,transport:mockTransport})})');
 // Replace await expressions with resolved mocks, keeping the actual page handlers.
+const releaseSwitch=/const PUBLIC_GUEST_ONLY_BETA = (?:true|false);/g;
+assert.equal([...moduleSource.matchAll(releaseSwitch)].length,1);
 const script = new vm.Script('(async()=>{' + moduleSource + '})()');
+const fullRegistrationScript = new vm.Script('(async()=>{' + moduleSource.replace(releaseSwitch,'const PUBLIC_GUEST_ONLY_BETA = false;') + '})()');
 const redirectTo = 'https://caint1994.github.io/monster-hunter-game/account.html';
 async function setup(result={status:'signed_out'}, overrides={}) {
   const calls=[], timers=new Map(), events={}; let now=1000,timerId=0, auth;
@@ -44,7 +47,7 @@ async function setup(result={status:'signed_out'}, overrides={}) {
     readAccountSession:async()=>result,forgetAccount(){},hasStoredAccount:()=>false,
     hasAuthCallback:()=>!!overrides.callback,accountGameUrl:u=>new URL('./?account=1',u),canResumeAccount:()=>false
   });
-  await script.runInContext(context);
+  await (overrides.fullRegistration ? fullRegistrationScript : script).runInContext(context);
   assert.notEqual(el.accountStatus.textContent,'Account service unavailable. Your saved sign-in and progress are still on this device.');
   const click=()=>el.resendConfirmation.events.click();
   return {el,calls,click,auth:(...args)=>auth(...args),events,advance(ms){now+=ms;for(const [id,[fn,at]] of [...timers])if(at<=now){timers.delete(id);fn();}}};
@@ -58,8 +61,23 @@ test('signed-out player can resend without a password; invalid input and double 
  assert.equal(el.resendConfirmation.disabled,true);await click();assert.equal(calls.length,1);
  advance(60_000);assert.equal(el.resendConfirmation.disabled,false);
 });
+test('guest-first release blocks signup submissions without blocking existing sign-in',async()=>{
+ const {el,calls}=await setup();
+ assert.equal(el.registerAccount.hidden,true);
+ assert.equal(el.registerAccount.disabled,true);
+ el.email.value='player@example.com';el.password.value='mock-password';
+ await el.accountForm.events.submit({preventDefault(){},submitter:{value:'register'}});
+ assert.match(el.accountStatus.textContent,/registration is temporarily paused/);
+ assert.equal(el.password.value,'');
+ assert.equal(calls.length,0);
+ el.password.value='mock-password';
+ await el.accountForm.events.submit({preventDefault(){},submitter:{value:'login'}});
+ assert.equal(calls[0][0],'login');
+ assert.equal(el.registerAccount.disabled,true);
+ assert.equal(el.password.value,'');
+});
 test('signup starts cooldown, clears password, and preserves resend help',async()=>{
- const {el,calls,click,advance}=await setup();el.email.value='player@example.com';el.password.value='long-password';
+ const {el,calls,click,advance}=await setup(undefined,{fullRegistration:true});el.email.value='player@example.com';el.password.value='long-password';
  await el.accountForm.events.submit({preventDefault(){},submitter:{value:'register'}});
  assert.equal(el.password.value,'');assert.equal(calls[0][0],'signup');assert.match(el.accountStatus.textContent,/inbox/);
  assert.equal(el.resendConfirmation.disabled,true);await click();assert.equal(calls.length,1);
@@ -105,7 +123,7 @@ for (const [label, pageUrl, expected] of [
  ['local preview', 'http://localhost:5173/account.html', redirectTo],
 ]) {
  test('confirmation, resend and recovery use a fixed callback: ' + label, async () => {
-  const signup = await setup(undefined, {pageUrl});
+  const signup = await setup(undefined, {pageUrl,fullRegistration:true});
   signup.el.email.value='test@example.com';signup.el.password.value='long-password';
   await signup.el.accountForm.events.submit({preventDefault(){},submitter:{value:'register'}});
   assert.equal(signup.calls.length,1);
@@ -240,3 +258,4 @@ test('reset code preserves configured lengths and leading zeros without truncati
  assert.equal(calls.length,before);
  assert.equal(el.resetForm.hidden,true);
 });
+

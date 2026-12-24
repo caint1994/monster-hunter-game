@@ -333,6 +333,7 @@ try {
   if (step !== "login") return;
   const register = event.submitter?.value === "register";
   if (register && PUBLIC_GUEST_ONLY_BETA) {
+   password.value = "";
    status.textContent = "New account registration is temporarily paused. Continue as a guest or log in to your existing account.";
    return;
   }
