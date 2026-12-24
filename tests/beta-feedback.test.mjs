@@ -64,7 +64,7 @@ test("public beta guide matches the activated release limits and explains recove
  assert.match(game,/const PUBLIC_BETA_CONTENT_LIMITS = true;/);
  assert.match(guide,/Existing progress beyond the beta limits remains saved/);
  assert.match(guide,/Guest play is available without an account/);
- assert.match(guide,/Competitive battles have no rating or competitive rewards/);
+ assert.match(guide,/wider online access and Competitive rankings are not part of the public guest beta/);
  assert.match(guide,/<strong>3<\/strong><h3>Story chapters<\/h3>/);
  assert.match(guide,/<strong>50<\/strong><h3>Standard Arena battles<\/h3>/);
  assert.match(guide,/<strong>50<\/strong><h3>Rival Trainer battles<\/h3>/);
@@ -129,4 +129,18 @@ test("open beta discloses the known password recovery limitation without request
  assert.match(guide,/Password recovery is a known beta issue/);
  assert.match(guide,/href="privacy.html#privateSupportEmail">private account support<\/a>/);
  assert.match(guide,/Do not share passwords, email codes or recovery links/);
+});
+
+test("guest-first release advertises only guest gameplay and preserves existing account access",()=>{
+ const guide=readFileSync(new URL('../beta.html',import.meta.url),'utf8');
+ const account=readFileSync(new URL('../account.html',import.meta.url),'utf8');
+ const families=readFileSync(new URL('../families.html',import.meta.url),'utf8');
+ assert.match(guide,/href="\.\/\?guest=1">Play Scanborn/);
+ assert.match(guide,/New account registration is temporarily paused/);
+ assert.match(guide,/href="account.html">Existing testers can log in/);
+ assert.match(families,/The public beta starts with guest play/);
+ assert.match(account,/const PUBLIC_GUEST_ONLY_BETA = true;/);
+ assert.match(account,/id="registerAccount"[^>]*hidden disabled/);
+ assert.match(account,/if \(register && PUBLIC_GUEST_ONLY_BETA\)/);
+ assert.match(account,/client.auth.signInWithPassword/);
 });

@@ -37,6 +37,7 @@ test("beta landing is responsive, self-contained and does not preload trailer or
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,"no horizontal overflow at "+width);
     assert.equal(await page.getByRole("link",{name:"Play Scanborn"}).isVisible(),true);
     assert.equal(await page.getByText("The public beta is open.",{exact:true}).isVisible(),true);
+    assert.equal(await page.getByText(/New account registration is temporarily paused/).first().isVisible(),true);
     assert.equal(await page.getByRole("heading",{name:"Public beta campaign"}).isVisible(),true);
     assert.equal(await page.getByRole("heading",{name:"Standard Arena battles"}).isVisible(),true);
     assert.equal(await page.getByRole("heading",{name:"Rival Trainer battles"}).isVisible(),true);
@@ -47,7 +48,7 @@ test("beta landing is responsive, self-contained and does not preload trailer or
   assert.equal(await page.locator("video").getAttribute("preload"),"none");
   assert.equal(await page.locator("video").getAttribute("playsinline"),"");
   assert.equal(requested.some(u=>u.endsWith(".mp4") || !u.startsWith(origin+"/")),false);
-  assert.equal(await page.getByRole("link",{name:"Play Scanborn"}).getAttribute("href"),"./");
+  assert.equal(await page.getByRole("link",{name:"Play Scanborn"}).getAttribute("href"),"./?guest=1");
   assert.equal(await page.locator(".hero-art img").evaluate(img=>img.complete&&img.naturalWidth>0),true);
   await page.getByText("How can I keep my progress safe?",{exact:true}).click();
   assert.equal(await page.getByText(/Export a backup before changing browsers/).isVisible(),true);
