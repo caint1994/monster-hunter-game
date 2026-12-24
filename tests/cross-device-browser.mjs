@@ -1,0 +1,134 @@
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { extname } from 'node:path';
+
+const require = createRequire(new URL('./gifting/package.json', import.meta.url));
+const { chromium, webkit, firefox, devices } = require('playwright');
+const engineName = process.env.SCANBORN_TEST_ENGINE || 'chromium';
+const engine = { chromium, webkit, firefox }[engineName];
+assert.ok(engine, 'Supported engine');
+const root = new URL('../', import.meta.url);
+const types = { '.html':'text/html', '.css':'text/css', '.js':'text/javascript', '.mjs':'text/javascript', '.webp':'image/webp', '.png':'image/png', '.jpg':'image/jpeg', '.svg':'image/svg', '.mp3':'audio/mpeg', '.ogg':'audio/ogg', '.mp4':'video/mp4' };
+let server, browser, origin;
+before(async () => {
+ server = createServer(async (req, res) => {
+  const pathname = new URL(req.url, 'http://local').pathname;
+  if (!/^\/[a-zA-Z0-9_./-]+$/.test(pathname) || pathname.includes('..') || !types[extname(pathname)]) { res.writeHead(404).end(); return; }
+  try {
+   const bytes=await readFile(new URL(pathname.slice(1), root));
+   res.writeHead(200, {'Content-Type':types[extname(pathname)]}); res.end(bytes);
+  } catch { res.writeHead(404).end(); }
+ });
+ await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
+ origin = 'http://127.0.0.1:'+server.address().port;
+ const executablePath=process.env.SCANBORN_BROWSER_BINARY;
+ browser = await engine.launch({headless:true,...(executablePath?{executablePath}:{}),...(engineName==='chromium'?{args:['--no-sandbox','--disable-dev-shm-usage']}: {})});
+});
+after(async()=>{await browser?.close(); if(server) await new Promise(resolve=>server.close(resolve));});
+
+const profiles = engineName==='webkit'
+ ? [['Small iPhone', {...devices['iPhone SE'],viewport:{width:320,height:568}}],['iPhone portrait', {...devices['iPhone 13'],viewport:{width:390,height:844}}],['iPhone landscape',{...devices['iPhone 13'],viewport:{width:844,height:390}}]]
+ : engineName==='firefox' ? [['Desktop Firefox',{viewport:{width:1366,height:768}}]]
+ : [['Compact mobile',{viewport:{width:320,height:568},isMobile:true,hasTouch:true,deviceScaleFactor:2}],
+    ['Android portrait',{...devices['Pixel 7'],viewport:{width:412,height:839}}],
+    ['Android landscape',{...devices['Pixel 7'],viewport:{width:839,height:412}}],
+    ['Desktop Chromium',{viewport:{width:1366,height:768}}]];
+const scannerMock = `window.Html5QrcodeSupportedFormats={EAN_13:0,EAN_8:1,UPC_A:2,UPC_E:3};
+ window.Html5Qrcode=class {
+ async start(){throw new DOMException('Permission denied','NotAllowedError')}
+ async stop(){} async clear(){}
+ };`;
+const cloudMock = `let session=null;
+ const auth={onAuthStateChange(){return {data:{subscription:{unsubscribe(){}}}}},async getSession(){return {data:{session}}},async getUser(){return {data:{user:null}}},async resetPasswordForEmail(){return {error:null}}};
+ export function connectCloud(){return {client:{auth},transport:{}}};`;
+async function isolate(context) {
+ await context.route('**/*',route=>{
+  const url=route.request().url();
+  if(url.includes('html5-qrcode@')) return route.fulfill({contentType:'text/javascript',body:scannerMock});
+  if(url.includes('/@supabase/supabase-js@'))return route.fulfill({contentType:'text/javascript',body:'export function createClient(){}'});
+  if(url.startsWith(origin+'/cloud-save.mjs') && route.request().frame().url().startsWith(origin+'/account.html'))return route.fulfill({contentType:'text/javascript',body:cloudMock});
+  return url.startsWith(origin+'/')?route.continue():route.abort();
+ });
+}
+const collection=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('monsterCollection')||'[]'));
+async function noOverflow(page,label) {
+ const actual=await page.evaluate(()=>({width:document.documentElement.scrollWidth,viewport:innerWidth}));
+ assert.ok(actual.width<=actual.viewport+1,label+' horizontal overflow: '+JSON.stringify(actual));
+}
+async function section(page,id) {
+ await page.evaluate(id=>window.showSection(id),id);
+ await page.locator('#'+id).waitFor({state:'visible'});
+ await noOverflow(page,id);
+}
+for (const [label,options] of profiles) {
+ test(engineName+' / '+label+': guest, responsive navigation, camera failure, reload and account pages',{timeout:120000},async()=>{
+  const context=await browser.newContext({...options,acceptDownloads:true});
+  try {
+   await isolate(context);
+   const page=await context.newPage(),errors=[];
+   page.on('pageerror',e=>errors.push(e.message));
+   page.setDefaultTimeout(12000);
+   await page.addInitScript(()=>{let seed=123456;Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);});
+   await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
+   await page.locator('#firstHuntSection').waitFor({state:'visible'});
+   await noOverflow(page,'starter');
+   await page.locator('#firstHuntCamera').click();
+   await page.locator('#firstHuntCameraGuide').waitFor({state:'visible'});
+   await page.locator('#firstHuntBack').click();
+   await page.locator('#scanFirstHunt').click();
+   await page.locator('#scannerRevealDialog').waitFor({state:'visible'});
+   const starter=await collection(page);
+   assert.equal(starter.length,1);assert.equal(starter[0].barcode,'FIRST-HUNT');
+   assert.equal(starter[0].rarity,'Common');
+   await page.reload({waitUntil:'domcontentloaded'});
+   await page.locator('#homeSection').waitFor({state:'visible'});
+   assert.equal((await collection(page)).length,1);
+   assert.equal((await collection(page))[0].barcode,starter[0].barcode);
+   await noOverflow(page,'home');
+   for (const id of ['collectionSection','scannerSection','battleSection','moreSection']) {
+    await page.locator('#mainGameNav [data-section="'+id+'"]').click();
+    await page.locator('#'+id).waitFor({state:'visible'});
+    await noOverflow(page,id);
+   }
+   for(const id of ['inventorySection','bestiarySection','profileSection','missionsSection','settingsSection','adventureSection']) await section(page,id);
+   await section(page,'scannerSection');
+   await page.locator('#startButton').click();
+   await page.waitForFunction(()=>document.getElementById('status').textContent.includes('Camera access was denied') && !document.getElementById('startButton').disabled);
+   assert.equal(await page.locator('#scannerPhotoButton').isVisible(),true);
+   assert.equal(await page.locator('#startButton').isEnabled(),true);
+   assert.equal(await page.locator('#stopButton').isVisible(),false);
+   await section(page,'settingsSection');
+   await context.setOffline(true);
+   await page.locator('#createRecoveryCheckpoint').click();
+   assert.equal((await collection(page)).length,1);
+   await section(page,'homeSection');
+   await context.setOffline(false);
+   await page.reload({waitUntil:'domcontentloaded'});
+   await page.locator('#homeSection').waitFor({state:'visible'});
+   assert.equal((await collection(page)).length,1);
+   await page.goto(origin+'/account.html',{waitUntil:'domcontentloaded'});
+   await page.locator('#forgot').waitFor({state:'visible'});
+   await noOverflow(page,'account');
+   await page.locator('#forgot').click();
+   await page.locator('#sendReset').waitFor({state:'visible'});
+   await noOverflow(page,'reset request');
+   await page.locator('#email').fill('fixture@example.invalid');
+   await page.locator('#sendReset').click();
+   await page.locator('#recoveryCodePanel').waitFor({state:'visible'});
+   await noOverflow(page,'reset code');
+   assert.equal(await page.locator('#confirmationHelp').isVisible(),false);
+   assert.equal((await collection(page)).length,1,'account flow did not alter guest save');
+   await page.goto(origin+'/beta.html',{waitUntil:'domcontentloaded'});
+   await noOverflow(page,'beta guide');
+   assert.equal(await page.getByRole('link',{name:'Play Scanborn'}).isVisible(),true);
+   await page.goto(origin+'/beta-feedback.html',{waitUntil:'domcontentloaded'});
+   await noOverflow(page,'feedback');
+   await page.goto(origin+'/privacy.html',{waitUntil:'domcontentloaded'});
+   await noOverflow(page,'privacy');
+   assert.deepEqual(errors,[]);
+  } finally {await context.close();}
+ });
+}
