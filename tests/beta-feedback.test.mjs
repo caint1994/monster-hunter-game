@@ -84,7 +84,7 @@ test("support uses a clear private email route without auto-submitting player in
  assert.match(html,/href="privacy\.html#privateSupportEmail">private support<\/a>/);
  assert.doesNotMatch(support,/Dedicated private email support is not active yet/);
  assert.match(support,/Never send passwords, sign-in links or recovery tokens/);
- assert.match(support,/complete operator privacy notice is still being prepared/);
+ assert.match(support,/Provider transfer arrangements and the wider children’s data-protection review remain under review/);
  assert.doesNotMatch(support,/<script\b|<form\b/);
  assert.doesNotMatch(js,/scanbornmonsters@gmail\.com|mailto:/);
 });
@@ -143,4 +143,20 @@ test("guest-first release advertises only guest gameplay and preserves existing 
  assert.match(account,/id="registerAccount"[^>]*hidden disabled/);
  assert.match(account,/if \(register && PUBLIC_GUEST_ONLY_BETA\)/);
  assert.match(account,/client.auth.signInWithPassword/);
+});
+
+test("privacy review records the approved operator, guest storage, retention and accessible rights",()=>{
+ const support=readFileSync(new URL('../privacy.html',import.meta.url),'utf8');
+ assert.match(support,/Scanborn is operated by Cain Thomas as an individual/);
+ assert.match(support,/Guest play does not use cloud account saving/);
+ assert.match(support,/id="processingPurpose"/);
+ assert.match(support,/id="dataRetention"/);
+ assert.match(support,/reviewed for deletion after 12 months/);
+ assert.match(support,/not an automatic deletion feature/);
+ assert.match(support,/no new automatic deletion of existing saves/);
+ assert.match(support,/id="privacyRights"/);
+ assert.match(support,/You may object to processing based on legitimate interests/);
+ assert.match(support,/https:\/\/ico\.org\.uk\/make-a-complaint\//);
+ assert.match(support,/review of provider arrangements is ongoing/);
+ assert.doesNotMatch(support,/<(?:form|input|script|iframe)\b/);
 });
