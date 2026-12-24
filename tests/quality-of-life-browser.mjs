@@ -970,7 +970,7 @@ test("expedition preview, Home progress, and completed reward remain tied to sav
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });
-test("club activity filtering and member order use only the last server snapshot and display stale status after failure",async()=>{
+test("club activity filtering and member order use the verified snapshot, then hide shared details after failure",async()=>{
  const {context,page,errors}=await fixture({width:320});
  try{
   const initial=await saved(page);
@@ -1002,10 +1002,23 @@ test("club activity filtering and member order use only the last server snapshot
   assert.equal(await page.evaluate(()=>window.__clubFixture.reads),1);
   await page.evaluate(()=>{window.__clubFixture.fail=true;});
   await page.locator("#hunterClubRefresh").click();
-  assert.match(await page.locator("#hunterClubStatus").textContent(),/Showing last verified club details/);
-  assert.match(await page.locator("#hunterClubSnapshot").textContent(),/May be out of date/);
-  assert.equal(await page.locator("#hunterClubDetails").isVisible(),true);
+  assert.match(await page.locator("#hunterClubStatus").textContent(),/Shared details are hidden until you refresh/);
+  assert.equal(await page.locator("#hunterClubDetails").isVisible(),false);
+  assert.equal(await page.locator("#hunterClubRestricted").isVisible(),true);
+  assert.equal(await page.locator("#hunterClubRestrictedLeave").isVisible(),true);
+  assert.equal(await page.locator("#hunterClubCode").inputValue(),"");
+  assert.equal(await page.locator("#hunterClubName").textContent(),"");
+  assert.equal(await page.locator("#hunterClubRoster li").count(),0);
+  assert.equal(await page.locator("#clubActivityList li").count(),0);
   assert.equal(await page.evaluate(()=>window.__clubFixture.reads),2);
+  // A successful refresh can restore the currently eligible shared state, not
+  // a retained stale snapshot. The leave escape hatch remains present if restricted.
+  await page.evaluate(()=>{window.__clubFixture.fail=false;});
+  await page.locator("#hunterClubRefresh").click();
+  assert.equal(await page.locator("#hunterClubDetails").isVisible(),true);
+  assert.equal(await page.locator("#hunterClubRestricted").isVisible(),false);
+  assert.equal(await page.locator("#hunterClubCode").inputValue(),"TEST123");
+  assert.equal(await page.evaluate(()=>window.__clubFixture.reads),3);
   assert.deepEqual(await saved(page),initial);assert.deepEqual(errors,[]);
  }finally{await context.close();}
 });

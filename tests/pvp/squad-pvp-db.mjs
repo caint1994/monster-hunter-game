@@ -18,10 +18,19 @@ try {
  await c.query(read('../../supabase/migrations/20261219163000_squad_pvp_combat.sql'));
  await c.query(read('../../supabase/migrations/20261219174500_squad_pvp_event_history.sql'));
  await c.query(read('../../supabase/migrations/20261222082300_opponent_seeker_appearance.sql'));
+ const nameSafety=process.env.SCANBORN_TEST_NAME_SAFETY==='1';
+ if(nameSafety){
+  // Test the real squad implementation with the complete name-safety patch.
+  // Other two name-bearing RPCs have representative fixtures in this job;
+  // the reporting RPC and squad combat are the actual migration versions.
+  await c.query(read('./name-safety-install-fixture.sql'));
+  await c.query(read('../../supabase/patches/player_safety.sql'));
+  await c.query(read('../../supabase/patches/shared_name_safety.sql'));
+ }
  const lookA={avatarV4:{version:1,choices:{sex:1,hair:4,hairColor:2,skinColor:3,eyeColor:5,jacket:2,trousers:5,boots:0,headgear:'cap',neck:'scarf',gloves:'fingerless',waist:'pouch'}}};
  const lookB={appearance:{style:'side braid',hair:'#171923',outfitStyle:'trail vest',accessory:'headband'}};
  const profiles=[{name:'Host',...lookA,avatarV4:{...lookA.avatarV4,choices:{...lookA.avatarV4.choices,secret:'private-value',wrist:'scanner'}}},
-   {name:'Guest',appearance:{...lookB.appearance,boots:'private-value'},secret:'private-value'},{}];
+   {name:nameSafety?'synthetic@example.invalid':'Guest',appearance:{...lookB.appearance,boots:'private-value'},secret:'private-value'},{}];
  const filtered=(await c.query("select seeker_arena.command_look($1::jsonb) as look",[{avatarV4:{version:1,choices:{sex:2,hair:8,boots:'3',headgear:['cap'],neck:'private-value'}}}])).rows[0].look;
  assert.deepEqual(filtered,{avatarV4:{version:1,choices:{}}});
  const users=['aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa','bbbbbbbb-bbbb-4bbb-abbb-bbbbbbbbbbbb','cccccccc-cccc-4ccc-accc-cccccccccccc'];
@@ -46,7 +55,13 @@ try {
    let h=await rpc(users[0],'friend',{mode,team:ids,opponentLook:lookB});assert.equal(h.match.opponentLook,null); assert.equal(h.match.phase,'waiting');assert.ok(h.match.code);assert.equal(h.match.team.length,3);assert.equal(h.match.level,mode==='casual'?50:15);
    await assert.rejects(rpc(users[1],'join',{mode:mode==='casual'?'competitive':'casual',team:ids,code:h.match.code}));
    let g=await rpc(users[1],'join',{mode,team:ids,code:h.match.code.toLowerCase()});assert.equal(g.match.phase,'active');
-   h=await rpc(users[0],'read',{mode});assert.equal(h.match.enemyTeam.length,3);assert.equal(h.match.team[0].name,'Stormvex');
+   h=await rpc(users[0],'read',{mode});
+   if(nameSafety){
+    assert.equal(h.match.opponent,'Seeker');assert.equal(g.match.opponent,'Host');
+    const stored=(await c.query("select payload from public.player_saves where user_id=$1",[users[1]])).rows[0].payload;
+    assert.equal(JSON.parse(stored.data.monsterDiscoveryExpansion).profile.name,'synthetic@example.invalid');
+   }
+   assert.equal(h.match.enemyTeam.length,3);assert.equal(h.match.team[0].name,'Stormvex');
    assert.deepEqual(g.match.opponentLook,lookA);
    assert.deepEqual(h.match.opponentLook,lookB);
    assert.ok(!JSON.stringify([h,g]).includes('private-value'));

@@ -1,10 +1,21 @@
 import {gameClubUrl} from "./club-invite.mjs?v=137.8.34";
 
+// Browser format hint only; the server screens restricted words and shared labels.
+export function clubNameShape(value,kind){
+  const v=typeof value==="string"?value.replace(/^ +| +$/g,""):"";
+  const min=kind==="club"?3:kind==="player"?2:Infinity,max=kind==="club"?32:24;
+  return v.length>=min&&v.length<=max&&!/[^\x20-\x7e]/.test(v)&&/^[A-Za-z0-9]+(?:[ '-][A-Za-z0-9]+)*$/.test(v)
+    &&/[A-Za-z]/.test(v)&&(v.match(/[0-9]/g)||[]).length<=4;
+}
+const safeNameHelp="Choose a fantasy name using letters, spaces, a few numbers, apostrophes or hyphens. Do not include private details or inappropriate words.";
 const expectedErrors = new Map([
+  ["Choose a safe club name.",safeNameHelp],
+  ["Choose a safe Seeker name.",safeNameHelp],
   ["You already belong to a Hunter Club.", "You already belong to a Seeker Club."],
   ["Enter a hunter name between 2 and 24 characters.", "Enter a Seeker name between 2 and 24 characters."],
   ["Enter a club name between 3 and 32 characters.", "Enter a club name between 3 and 32 characters."],
-  ["That invite code was not found.", "That invite code was not found."]
+  ["That invite code was not found.", "Invitation unavailable. Check the code and permitted contacts."],
+  ["Club access needs review. See Families and safe play.", "Club access needs review. See Families & safe play."]
 ]);
 
 const activityLabels = {
@@ -45,6 +56,8 @@ export function createHunterClubs({request, find, copy, share, pageUrl, confirmL
   const details = find("hunterClubDetails");
   const name = find("hunterClubAlias");
   const leave = find("hunterClubLeave");
+  const restrictedPanel = find("hunterClubRestricted");
+  const restrictedLeave = find("hunterClubRestrictedLeave");
   let current = null;
   let knownMember = false;
   let pending = false;
@@ -69,14 +82,26 @@ export function createHunterClubs({request, find, copy, share, pageUrl, confirmL
 
   function render(club) {
     current = club;
-    find("hunterClubShareLink").hidden = true;
-    knownMember = !!club;
+    const restricted = club?.restricted === true;
+    const shareLink = find("hunterClubShareLink");
+    shareLink.hidden = true;shareLink.value = "";
+    knownMember = !!club && !restricted;
     onMembership(knownMember);
+    restrictedPanel.hidden = !restricted;
+    restrictedLeave.hidden = !restricted || club.member !== true;
     setup.hidden = !!club;
-    details.hidden = !club;
-    if (!club) {
+    details.hidden = !club || restricted;
+    if (!club || restricted) {
+      lastVerifiedAt = null;
+      find("hunterClubName").textContent = "";
+      find("hunterClubCode").value = "";
+      find("hunterClubRoster").replaceChildren();
+      find("clubActivityList").replaceChildren();
+      for(const id of ["hunterClubGoalText","hunterClubEnd","hunterClubRemaining","hunterClubPersonal","hunterClubSnapshot","clubActivityCount"])find(id).textContent="";
+      find("hunterClubProgress").value=0;
       try{onVisual?.(null);}catch{}
-      if (!name.value) name.value = defaultName();
+      if (restricted) return;
+      if (!name.value) {const suggested=defaultName();name.value=clubNameShape(suggested,"player")?suggested:"";}
       return;
     }
 
@@ -108,27 +133,31 @@ export function createHunterClubs({request, find, copy, share, pageUrl, confirmL
   async function update(action, value) {
     if (pending) return;
     pending = true;
-    const refresh=find("hunterClubRefresh");refresh.disabled=true;leave.disabled=true;
+    const refresh=find("hunterClubRefresh");refresh.disabled=true;leave.disabled=true;restrictedLeave.disabled=true;
     status.textContent=action==="read"?"Refreshing club progress…":"Updating club membership…";
     panel.setAttribute("aria-busy", "true");
     try {
       const club = await request(action, value, name.value);
       render(club);
-      if (action === "join" && club) onJoin();
-      status.textContent = {
+      if (action === "join" && club && club.restricted !== true) onJoin();
+      status.textContent = club?.restricted === true ? "Club access requires review. You can refresh or leave your existing club." : {
         create: "Club created. Share the invite link to bring in friends.",
         join: "You joined " + club?.name + ".",
         leave: "You left the club.",
         read: ""
       }[action];
     } catch (error) {
-      if(current&&lastVerifiedAt)find("hunterClubSnapshot").textContent="Last verified: "+activityDate.format(lastVerifiedAt)+" · May be out of date";
-      status.textContent=expectedErrors.get(error?.message)??(current
-        ?"Unable to confirm "+(action==="read"?"club progress":"the membership change")+". Showing last verified club details; refresh before retrying."
-        :"Seeker Clubs are unavailable. Try refreshing.");
+      if (action === "read") {
+        const member = current?.restricted === true ? current.member === true : !!current;
+        render({restricted:true,member});
+        status.textContent = "Club access could not be verified. Shared details are hidden until you refresh.";
+      } else {
+        if(current && current.restricted!==true)render({restricted:true,member:true});
+        status.textContent=expectedErrors.get(error?.message)??"Unable to confirm the membership change. Refresh before retrying.";
+      }
     } finally {
       pending = false;
-      refresh.disabled=false;leave.disabled=false;
+      refresh.disabled=false;leave.disabled=false;restrictedLeave.disabled=false;
       panel.setAttribute("aria-busy", "false");
     }
   }
@@ -139,13 +168,17 @@ export function createHunterClubs({request, find, copy, share, pageUrl, confirmL
   ]) {
     find(formId).addEventListener("submit", event => {
       event.preventDefault();
-      if (name.reportValidity()) void update(action, find(inputId).value);
+      if (!name.reportValidity()) return;
+      if (!clubNameShape(name.value,"player") || (action==="create"&&!clubNameShape(find(inputId).value,"club"))) {
+        status.textContent=safeNameHelp;return;
+      }
+      void update(action, find(inputId).value);
     });
   }
 
   find("hunterClubRefresh").onclick = () => void update("read");
   find("hunterClubShare").onclick = async () => {
-    if (!current) return;
+    if (!current || current.restricted === true || !current.inviteCode) return;
     const url = gameClubUrl(pageUrl, current.inviteCode).href;
     const fallback = find("hunterClubShareLink");
     fallback.hidden = true;
@@ -170,7 +203,7 @@ export function createHunterClubs({request, find, copy, share, pageUrl, confirmL
     }
   };
   find("hunterClubCopy").onclick = async () => {
-    if (!current) return;
+    if (!current || current.restricted === true || !current.inviteCode) return;
     try {
       await copy(current.inviteCode);
       status.textContent = "Invite code copied.";
@@ -182,7 +215,11 @@ export function createHunterClubs({request, find, copy, share, pageUrl, confirmL
     }
   };
   leave.onclick = () => {
-    if (current && confirmLeave(current.members.length === 1)) void update("leave");
+    if (current && current.restricted !== true && confirmLeave(current.members.length === 1)) void update("leave");
+  };
+
+  restrictedLeave.onclick = () => {
+    if (current?.restricted === true && current.member === true && confirmLeave(false)) void update("leave");
   };
 
   return {
@@ -199,7 +236,10 @@ export function createHunterClubs({request, find, copy, share, pageUrl, confirmL
         if (result === "counted") message = "Discovery added to your club’s weekly goal.";
         if (result === "duplicate") message = "Your club has already counted this barcode this week.";
         if (result === "counted" || result === "duplicate") knownMember = true;
-        if (result === "no_club") knownMember = false;
+        if (result === "no_club") {
+          if (knownMember) { render({restricted:true,member:true}); void update("read"); }
+          knownMember = false;
+        }
       } catch {
         if (knownMember) message = "Club progress unavailable. Scan this barcode again to retry.";
       }
@@ -209,3 +249,4 @@ export function createHunterClubs({request, find, copy, share, pageUrl, confirmL
     }
   };
 }
+

@@ -1,0 +1,53 @@
+name: Seeker Club and gifting safety checks
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  club-gift-safety:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local-test-only
+        ports:
+          - 55439:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tests/gifting/package-lock.json
+      - run: |
+          node --check club-blocking-page.mjs
+          node --check hunter-clubs.mjs
+          node --test tests/club-safety.test.mjs
+      - run: npm ci --prefix tests/gifting
+      - name: Supply pinned safety review dependencies when not yet present
+        shell: bash
+        run: |
+          set -euo pipefail
+          deps="$RUNNER_TEMP/scanborn-social-deps"
+          mkdir -p "$deps"
+          while read -r sha path; do
+            if [[ ! -f "supabase/patches/$path" ]]; then
+              git fetch --no-tags --depth=1 origin "$sha"
+              git show "$sha:supabase/patches/$path" > "$deps/$path"
+            fi
+          done <<'DEPS'
+          5f15470bfd619ba96c2fd451848d55d9b6129b13 shared_name_safety.sql
+          e40a073af4833019b2449a22f4dd67847e9c8633 player_blocking.sql
+          b8edc2b1fc0484a3909d1d7b9fe0039ea9141d9d family_arena_access.sql
+          DEPS
+          echo "SCANBORN_SOCIAL_DEPS_DIR=$deps" >> "$GITHUB_ENV"
+      - run: node tests/club-gift-safety-db.mjs
+        env:
+          SCANBORN_DISPOSABLE_PG_URL: postgresql://postgres:local-test-only@127.0.0.1:55439/postgres

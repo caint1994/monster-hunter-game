@@ -17,7 +17,7 @@ body{background:#080e1b;color:#e2e8f0} .account{max-width:440px;margin:24px auto
 </style></head><body><main class="account"><p class="eyebrow">SEEKER COMMAND CENTRE</p><h1 id="accountHeading">Seeker account</h1>
 <p id="accountStatus" role="status" aria-live="polite" tabindex="-1">Connecting…</p>
 <button id="retryConnection" type="button" hidden>Retry connection</button><form id="accountForm" hidden><label for="email">Email address</label><input id="email" type="email" autocomplete="email" required maxlength="254"><div id="credentials"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required><button type="submit" value="login">LOG IN</button><button type="submit" value="register" class="secondary">CREATE ACCOUNT</button>
-<p id="loginTips">New player? Use a password with at least 12 characters. Choose Create account, then open the confirmation email in this browser.</p><p id="familyAccountGuidance">If you are a child, ask a parent or trusted grown-up for help before creating an account. You can play as a guest without an email address. <a href="privacy.html#familyPrivacy" target="_blank" rel="noopener noreferrer">Safety &amp; privacy for families</a>.</p></div>
+<p id="loginTips">New player? Use a password with at least 12 characters. Choose Create account, then open the confirmation email in this browser.</p><p id="familyAccountGuidance">If you are a child, use guest play while parent-assisted accounts are reviewed. You can play as a guest without an email address. Existing account holders can sign in as usual. <a href="privacy.html#familyPrivacy" target="_blank" rel="noopener noreferrer">Safety &amp; privacy for families</a>. <a href="families.html">Families &amp; safe play</a>.</p></div>
 <div id="recoveryCodePanel" hidden>
 <label for="recoveryCode">Reset code</label>
 <input id="recoveryCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" pattern="[0-9]{6,10}" aria-describedby="recoveryTips">
@@ -588,3 +588,4 @@ try {
  retry.onclick=()=>location.reload();
 }
 </script></body></html>
+
