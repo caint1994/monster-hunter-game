@@ -840,11 +840,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   let firstHuntCamera = false;
   let scannerRevealActive=false, scannerRevealAcknowledged=false;
+  function beginnerTipPreference(){
+    try{return gameStorage.getItem("scanbornBeginnerTipsHidden")||"";}catch{return "";}
+  }
   function renderNewSeekerGuide(){
     const guide=document.getElementById("newSeekerGuide");
     if(!guide)return;
-    let preference="";
-    try{preference=gameStorage.getItem("scanbornBeginnerTipsHidden")||"";}catch(error){}
+    const preference=beginnerTipPreference();
     const hasMonster=collection.length+donatedMonsters.length>0;
     const hasWon=Number(missionState.lifetimeWins||0)>0;
     const hasScanned=uniqueDiscoveryCount()>0;
@@ -946,14 +948,21 @@ document.addEventListener("DOMContentLoaded", async () => {
       pendingScannerSection = sectionId === "scannerSection" ? null : sectionId;
       return;
     }
+    if(tourIndex >= 0 && tourPages[tourIndex][0] !== sectionId)endTutorialTour();
+    if(sectionId === "firstHuntSection" && currentSection !== "firstHuntSection")showLabLine(labLine);
+    if(sectionId !== "scannerSection")document.getElementById("tutorialComplete").hidden = true;
     if (sectionId === "homeSection") {
+      resumeFirstWildWelcome();
       renderHunterIdentity(document.getElementById("homeSection"), "homeHunterIdentity");
       renderNewSeekerGuide();
       renderStoryHome();
       renderHomeRewardCentre();
       renderHomeDailyDashboard();
-      document.getElementById("firstHuntBattle").hidden = testMode ||
-        Boolean(expansion.firstHuntDismissed || missionState.lifetimeWins || !firstBattleMonster());
+      const firstBattle = document.getElementById("firstHuntBattle");
+      const partner = !testMode && !missionState.lifetimeWins && firstBattleMonster();
+      firstBattle.hidden = !partner || Boolean(expansion.firstHuntDismissed);
+      if(!firstBattle.hidden)document.getElementById("firstBattleReminder").textContent =
+        "Riven is ready to train with you and "+partner.name+". Win to earn EXP for your Scanborn.";
     }
     if (sectionId !== "scannerSection") {
       firstHuntCamera = false;
@@ -1071,6 +1080,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       else window.scrollTo?.(0,sectionId==="bestiarySection"?bestiaryScroll:backPosition??0);
     }
     if(sectionId==="scannerSection"){
+      renderFirstProductGuide();
       refreshVisibleScannerPanels(true);
       renderPendingScanRecovery();
       renderDiscoveryHistory();
@@ -4463,6 +4473,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       createTypeIdentity(enemy), intro, fight);
     // Reuse the existing approved discovery artwork/FX instead of adding a
     // second encounter strip. The result panel is the full-screen stage.
+    rememberFirstWild();
     const immersive=openScannerReveal("wild","battleSection");
     if(!immersive&&globalThis.window?.ScanbornWorldFX){const art=monsterPanel.querySelector(".creature-artwork");globalThis.window.ScanbornWorldFX.encounter(monsterPanel,{name:enemy.name,type:getBattleType(enemy)},barcode,false,()=>art);}
     if (!collection.length) {
@@ -7225,6 +7236,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function showBattleSetupStep(step, focus = false) {
+    if(step !== "modes" && tourIndex >= 0)endTutorialTour();
     battleSetupStep = step;
     document.getElementById("battleModePicker").hidden = step !== "modes";
     document.getElementById("battleRegionPicker").hidden = step !== "regions";
@@ -9185,6 +9197,143 @@ function selectBattleMode(mode) {
   const firstHuntBarcode = "0200000000035";
   const firstHuntMonsterId = "FIRST-HUNT";
 
+  // A tour only points at real screens. Progress still comes from the existing
+  // collection, battle and discovery records, including after an interrupted session.
+  const tourPages = [
+    ["homeSection", "Dr. Lyra", "Home", "Check your next goal here. The scanner button on the bottom bar takes you straight to a new discovery."],
+    ["collectionSection", "Riven", "Monsters", "Open a monster card to inspect its moves and stats. Check its type before choosing your next opponent."],
+    ["bestiarySection", "Dr. Lyra", "BornDex", "This is your field guide. Look through the types to see which species you’ve found and which are still out there."],
+    ["inventorySection", "Keeper Marina", "Inventory", "Look here for supplies from scans and battles. Check the item and its target before you use it."],
+    ["battleSection", "Riven", "Battle Centre", "Start in the Standard Arena. Pick a squad, then check the battle briefing. Use attacks to build Signal for charged moves."],
+    ["missionsSection", "Keeper Marina", "Missions", "Look for completed goals and claim their rewards here. Check back for new tasks each day."],
+    ["adventureSection", "Dr. Lyra", "Adventure", "Story mode follows the signals through our world. Open it to see your next objective. You can take this tour again from Help."]
+  ];
+  let tourIndex = -1;
+  function endTutorialTour(){
+    tourIndex = -1;
+    document.getElementById("tutorialTour").hidden = true;
+  }
+  function focusGuide(panel, heading){
+    heading.focus?.({preventScroll:true});
+    panel.scrollIntoView?.({block:"start",behavior:reducedMotionRequested()?"instant":"smooth"});
+  }
+  function visitTourPage(index){
+    if(index < 0 || onlineNativeActive || scannerRevealActive)return;
+    if(secureWildPending() || pendingWildEncounter || expansion.pendingWildBarcode){
+      endTutorialTour();
+      window.showSection("battleSection");
+      return;
+    }
+    if(index >= tourPages.length){
+      endTutorialTour();
+      openStory();
+      return;
+    }
+    const [section, speaker, title, line] = tourPages[index];
+    tourIndex = index;
+    window.showSection(section);
+    if(currentSection !== section || tourIndex !== index){endTutorialTour();return;}
+    const panel = document.getElementById("tutorialTour");
+    const heading = document.getElementById("tutorialTourHeading");
+    document.getElementById("tutorialTourPortrait").src = storyPortraits[speaker].src;
+    document.getElementById("tutorialTourSpeaker").textContent = speaker+" · "+(index+1)+" of "+tourPages.length;
+    heading.textContent = title;
+    document.getElementById("tutorialTourLine").textContent = line;
+    document.getElementById("tutorialTourPrevious").disabled = index === 0;
+    document.getElementById("tutorialTourNext").textContent = index+1 === tourPages.length ? "Open story" : "Next";
+    panel.hidden = false;
+    focusGuide(panel, heading);
+  }
+  document.getElementById("tutorialTourNext").onclick = () => visitTourPage(tourIndex+1);
+  document.getElementById("tutorialTourPrevious").onclick = () => visitTourPage(tourIndex-1);
+  document.getElementById("tutorialTourEnd").onclick = () => {
+    endTutorialTour();
+    document.getElementById(currentSection)?.focus?.({preventScroll:true});
+  };
+  document.getElementById("helpTourStart").onclick = () => visitTourPage(0);
+  document.getElementById("tutorialTourStart").onclick = () => visitTourPage(0);
+  document.getElementById("tutorialStoryStart").onclick = openStory;
+
+  const labIntro = [
+    ["Dr. Lyra", "Welcome to Genesis Lab, Seeker. Hear that? There’s a heartbeat inside this barcode."],
+    ["Riven", "A Scanborn is trying to reach you. Let’s find out who’s on the other side. I’ll meet you in the arena."],
+    ["Dr. Lyra", "Your scanner is ready. Scan the code below and your new companion will join you. Then Riven will teach you to battle."]
+  ];
+  let labLine = 0;
+  function showLabLine(index){
+    const [speaker, line] = labIntro[index];
+    labLine = index;
+    const portrait = document.getElementById("firstSignalPortrait");
+    portrait.src = storyPortraits[speaker].src;
+    document.getElementById("firstSignalSpeaker").textContent = speaker;
+    document.getElementById("firstSignalLine").textContent = line;
+    document.getElementById("firstSignalPage").textContent = (index+1)+" / "+labIntro.length;
+    document.getElementById("firstSignalPrevious").disabled = !index;
+    document.getElementById("firstSignalNext").textContent = index+1 === labIntro.length ? "Replay" : "Next";
+    if(!reducedMotionRequested() && typeof portrait.animate === "function"){
+      portrait.animate([{opacity:.5,transform:"translateX(-5px)"},{opacity:1,transform:"none"}],{duration:180,easing:"ease-out"});
+    }
+  }
+  document.getElementById("firstSignalNext").onclick = () => showLabLine((labLine+1)%labIntro.length);
+  document.getElementById("firstSignalPrevious").onclick = () => showLabLine(Math.max(0,labLine-1));
+
+  function renderFirstProductGuide(){
+    document.getElementById("tutorialComplete").hidden = true;
+    document.getElementById("tutorialScanGuide").hidden = testMode || firstHuntCamera ||
+      !missionState.lifetimeWins || beginnerTipPreference()==="yes" ||
+      !collection.some(monster=>monster.barcode===firstHuntMonsterId) || uniqueDiscoveryCount()>0;
+  }
+  // A verified wild encounter reloads the page on settlement. Remember only a
+  // device-local presentation preference, never the code, outcome or rewards.
+  const wildWelcomeKey = "scanbornFirstWildWelcome";
+  function rememberFirstWild(){
+    if(currentSection!=="scannerSection" || document.getElementById("tutorialScanGuide").hidden)return;
+    try{gameStorage.setItem(wildWelcomeKey,"pending");}catch{}
+  }
+  function resumeFirstWildWelcome(){
+    if(testMode || secureWildPending() || pendingWildEncounter || expansion.pendingWildBarcode)return;
+    try{
+      if(gameStorage.getItem(wildWelcomeKey)!=="pending")return;
+      if(!expansion.resolvedWildEncounters?.length)return;
+      gameStorage.removeItem(wildWelcomeKey);
+    }catch{return;}
+    if(!missionState.lifetimeWins || beginnerTipPreference()==="yes" || !collection.some(m=>m.barcode===firstHuntMonsterId))return;
+    const complete = document.getElementById("tutorialComplete");
+    document.getElementById("homeSection").prepend(complete);
+    complete.hidden = false;
+  }
+  function completeFirstProductGuide(){
+    const guide = document.getElementById("tutorialScanGuide");
+    if(guide.hidden || currentSection!=="scannerSection" || !uniqueDiscoveryCount() ||
+       secureWildPending() || pendingWildEncounter || expansion.pendingWildBarcode)return;
+    guide.hidden = true;
+    if(beginnerTipPreference()==="yes")return;
+    const complete = document.getElementById("tutorialComplete");
+    complete.hidden = false;
+    focusGuide(complete,document.getElementById("tutorialFinishTitle"));
+  }
+  function starterBriefing(monster){
+    const panel=document.createElement("aside");
+    panel.id="starterBriefing";
+    panel.className="signal-guide";
+    panel.tabIndex=-1;
+    const row=document.createElement("div");
+    row.className="signal-row";
+    const image=document.createElement("img");
+    image.src=storyPortraits.Riven.src;
+    image.alt="";
+    const copy=document.createElement("div");
+    const speaker=document.createElement("strong");
+    speaker.className="signal-kicker";
+    speaker.textContent="Riven · Training arena";
+    const line=document.createElement("p");
+    line.textContent=monster.name+" picked you! Let’s see how you two work together. I’ll point out a move each turn. You make the call.";
+    copy.append(speaker,line);
+    row.append(image,copy);
+    panel.append(row);
+    return panel;
+  }
+
   function firstHuntAvailable() {
     return !testMode && collectionWritable && expansionWritable && !missionState.lifetimeWins &&
       collection.length === 0 && donatedMonsters.length === 0;
@@ -9235,6 +9384,7 @@ function selectBattleMode(mode) {
     // Keep the starter controls available until the collection write succeeds.
     const collected = showDiscovery(monster, null, true);
     document.getElementById("firstHuntSignal").hidden = collected === true;
+    document.getElementById("firstHuntRecovery").hidden = collected === true;
   }
 
   function showDiscovery(monster, sharedScan, firstHunt = false, physicalBarcode = monster.barcode) {
@@ -9288,7 +9438,8 @@ function selectBattleMode(mode) {
         next.className = "secondary";
         next.textContent = pendingClubCode ? "Continue to club invite" : "Continue";
         next.onclick = openGameStart;
-        monsterPanel.append(battle, next);
+        if(!seekerAwarded)reward.textContent = "Automatically added to your BornDex • 50 monster XP";
+        monsterPanel.append(starterBriefing(monster), battle, next);
         return true;
       }
 
@@ -9512,12 +9663,15 @@ function selectBattleMode(mode) {
     if(scannerRevealDialog.open)scannerRevealDialog.close();
     if(destination==="firstHuntSection"){
       monsterPanel.style.display="block";
+      const briefing = document.getElementById("starterBriefing");
+      if(briefing)focusGuide(briefing,briefing);
       return;
     }
     scannerRevealAcknowledged=true;
     monsterPanel.style.display="none";
     if(destination!==currentSection)window.showSection(destination);
     else startButton.focus?.({preventScroll:true});
+    if(destination==="scannerSection")completeFirstProductGuide();
   }
   scannerRevealNext?.addEventListener("click",finishScannerReveal);
   scannerRevealDialog?.addEventListener("cancel",event=>event.preventDefault());
@@ -9526,7 +9680,10 @@ function selectBattleMode(mode) {
   function showScannerResult(ready) {
     scannerRevealAcknowledged=false;
     scannerHasResult = ready;
-    if(!ready)clearScannerFeedback();
+    if(!ready){
+      clearScannerFeedback();
+      document.getElementById("tutorialComplete").hidden = true;
+    }
     scannerViewport.hidden = ready;
     document.getElementById("scannerActivity").hidden = ready;
     startButton.textContent = ready ? "Scan another barcode" : "Start camera";
@@ -10376,7 +10533,11 @@ function selectBattleMode(mode) {
   // Decoder errors and reward-processing errors are different. Never tell a
   // player a readable barcode was invalid because a subsequent save/RPC failed.
   async function completeDecodedScan(code){
-    try{await processDailyScan(code);}
+    try{
+      await processDailyScan(code);
+      if(!scannerRevealActive && scannerHasResult && !firstHuntCamera &&
+         !secureWildPending() && !pendingWildEncounter && !expansion.pendingWildBarcode)completeFirstProductGuide();
+    }
     catch(error){
       console.error("Barcode processing failed",error);
       statusText.textContent="Barcode read, but processing could not finish.";
@@ -10429,7 +10590,28 @@ function selectBattleMode(mode) {
   photoInput.addEventListener("change", () => scanPhoto(photoInput));
   cameraPhotoInput.addEventListener("change", () => scanPhoto(cameraPhotoInput));
   // The game's starter image has a known code. The same-device button works without camera permission or the scanner library.
-  document.getElementById("scanFirstHunt").onclick = () => processDailyScan(firstHuntBarcode);
+  const starterScan = document.getElementById("scanFirstHunt");
+  const starterRecovery = document.getElementById("firstHuntRecovery");
+  starterRecovery.onclick = openSaveRecovery;
+  starterScan.onclick = async () => {
+    if(starterScan.disabled)return;
+    const camera = document.getElementById("firstHuntCamera");
+    const status = document.getElementById("firstHuntStatus");
+    const pending = "Looking for your Scanborn…";
+    status.textContent = pending;
+    statusText.textContent = "";
+    starterRecovery.hidden = true;
+    starterScan.disabled = camera.disabled = true;
+    try{
+      await processDailyScan(firstHuntBarcode);
+      if(status.textContent === pending)status.textContent = statusText.textContent || "Check your connection and try again.";
+    }catch{
+      if(status.textContent === pending)status.textContent = "Couldn’t check your starter. Check your connection and try again.";
+    }finally{
+      starterScan.disabled = camera.disabled = false;
+      starterRecovery.hidden = document.getElementById("firstHuntSignal").hidden;
+    }
+  };
   document.getElementById("firstHuntCamera").onclick = () => {
     firstHuntCamera = true;
     statusText.textContent = "Ready to scan the starter barcode.";
@@ -10885,6 +11067,35 @@ squadSwitchButton.addEventListener("click", () => {
   if (!squadSwitchPanel.hidden) renderSwitchChoices();
 });
 
+function firstBattleCue(step,advice,pick=null){
+  const label=document.getElementById("firstBattleStep");
+  const message=document.getElementById("firstBattleAdvice");
+  label.textContent="· "+step;
+  if(message.textContent!==advice)message.textContent=advice;
+  for(const button of [attackButton,surgeButton,elementalButton,breakerButton,defendButton]){
+    button.classList.toggle("tutorial-pick",button===pick);
+  }
+}
+
+function coachFirstBattle(battle,moves,buttons){
+  const {player,turn,playerSignal:signal}=battle;
+  const options=moves.map((key,i)=>({key,button:buttons[i],move:moveDefinition(player,key)}))
+    .filter(option=>!option.button.disabled);
+  const builder=options.find(({move})=>move.gain>0&&!move.cost);
+  const charged=options.find(({move})=>move.cost>0);
+  const pick=turn===1&&builder?builder:charged||builder;
+  const step="Turn "+turn+" · "+signal+" Signal";
+  if(!pick){
+    firstBattleCue(step,"Use Guard to soften the next hit and build 30 Signal.",defendButton);
+    return;
+  }
+  const name=moveTitle(player,pick.key);
+  const advice=pick.move.cost
+    ?"Spend "+pick.move.cost+" Signal on "+name+" for a charged attack."
+    :"Try "+name+" to attack and build "+pick.move.gain+" Signal.";
+  firstBattleCue(step,advice,pick.button);
+}
+
 function updateBattleSignals() {
   if (!currentBattle) return;
   playerSignalText.textContent = currentBattle.playerSignal + " / " + MAX_SIGNAL;
@@ -10914,14 +11125,8 @@ function updateBattleSignals() {
   const player=currentBattle.player;
   const ready=currentBattle.playerSignal;
   const moves=equippedMoves(player);
-  if(currentBattle.tutorial&&!battleFinished){
-    const charged=moves.filter(key=>moveDefinition(player,key).cost>0);
-    const affordable=charged.filter(key=>ready>=moveDefinition(player,key).cost);
-    document.getElementById("firstBattleTip").textContent=affordable.length
-      ?"You have enough Signal for "+affordable.map(key=>moveTitle(player,key)).join(" or ")+". Check affinity and hit chance before choosing."
-      :"Build Signal with a move that shows +Signal, or Guard (+30 Signal) to reduce the next hit. Charged moves show how much Signal you still need.";
-  }
-  [attackButton,surgeButton,elementalButton,breakerButton].forEach((button,i)=>{
+  const moveButtons=[attackButton,surgeButton,elementalButton,breakerButton];
+  moveButtons.forEach((button,i)=>{
     const key=moves[i],move=moveDefinition(player,key);
     const accuracy=moveAccuracy(key,player),crit=moveCrit(key,player);
     button.classList.add("core-move");
@@ -10938,6 +11143,7 @@ function updateBattleSignals() {
     button.disabled=!active||ready<(move.cost||0);
   });
   defendButton.disabled = !active;
+  if(currentBattle.tutorial&&active)coachFirstBattle(currentBattle,moves,moveButtons);
   specialButton.disabled = !active || currentBattle.specialUsed || player.level < 50 || combatCondition(player)?.kind==="signal jam";
   const statsInfo=document.getElementById("moveStatsInfo");
   if(statsInfo)statsInfo.textContent=moves.map(key=>moveTitle(player,key)+" · "+moveAccuracy(key,player)+"% hit · "+moveCrit(key,player)+"% crit").join("\n");
@@ -11402,6 +11608,26 @@ function renderBattleNextSteps(won){
     addAction("Test again",()=>{resetBattleSetup(false);selectBattleMode("developer-practice");});
     return;
   }
+  if(battle.tutorial){
+    const wildPending=()=>secureWildPending()||pendingWildEncounter||expansion.pendingWildBarcode;
+    if(won){
+      const firstScan=missionState.lifetimeWins===1&&uniqueDiscoveryCount()===0&&!wildPending();
+      firstBattleCue("Victory",firstScan?"Your first win! A product barcode could reveal your next ally.":"You won! Let’s see what awaits us in the story.");
+      if(firstScan){
+        hint.textContent="Find a barcode on a product nearby, or continue the story.";
+        addAction("Try your first product scan",()=>window.showSection("scannerSection"));
+      }
+    }else{
+      firstBattleCue("Battle lost","We can try again. Guard softens a hit and builds Signal.");
+      if(!missionState.lifetimeWins&&firstBattleMonster()&&!wildPending()){
+        hint.textContent="Try again with your Scanborn. Spend Signal on a charged move when it’s ready.";
+        addAction("Retry first battle",()=>{
+          if(wildPending()){window.showSection("battleSection");return;}
+          startFirstBattle();
+        });
+      }
+    }
+  }
   if(battle.storyTrial!=null||won&&(battle.tutorial||battle.regionIndex!=null||battle.championship))addAction("Continue story",openStory);
   if(isLadder){
     addAction(battle.replayStage||(won&&PUBLIC_BETA_CONTENT_LIMITS&&(isRival?rivalCleared():standardCleared())>=campaignLadderLimit)?"Replay with same squad":won?"Prepare next with same squad":"Retry with same squad",()=>{
@@ -11450,6 +11676,7 @@ function renderBattleNextSteps(won){
 }
 
 function resetBattleEndPresentation(){
+  battleControls.querySelector(".tutorial-pick")?.classList.remove("tutorial-pick");
   document.getElementById("battleResultShortcuts").hidden=true;
   delete battleArena.dataset.finalPresentation;
   document.getElementById("battleUtility").inert=false;
@@ -11777,6 +12004,7 @@ function queueForcedSwitch(battle,side,replace) {
 function lockBattleTurn(battle) {
   pacedBattle = battle;
   battleArena.setAttribute("aria-busy", "true");
+  if(battle.tutorial)firstBattleCue("Turn "+battle.turn,"Watch the HP bars while both moves play out.");
   const status=document.getElementById("battleTurnStatus");
   if(status)status.textContent="Turn in progress — actions temporarily locked";
   globalThis.window?.ScanbornTransitions?.turn(battle,"locked");

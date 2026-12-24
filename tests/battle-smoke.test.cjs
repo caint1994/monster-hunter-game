@@ -913,6 +913,76 @@ async function claimFixture(app) {
   assert.ok(claim?.disabled, "Loot must already be saved");
 }
 
+async function startGuidedBattle(){
+  const app = createGame("[]", "", () => 0.3);
+  await app.el("scanFirstHunt").click();
+  await findText(app.el("monsterPanel"), "Start your first battle").click();
+  return app;
+}
+
+async function playGuidedTurns(app){
+  const controls=["attackButton","surgeButton","elementalButton","breakerButton","defendButton"];
+  for(let turn=0; turn<24 && app.el("battleResult").style.display!=="block"; turn++){
+    const choices=controls.map(app.el).filter(button=>button.classList.contains("tutorial-pick"));
+    assert.equal(choices.length,1);
+    assert.equal(choices[0].disabled,false);
+    assert.match(app.el("firstBattleAdvice").textContent,/Signal/);
+    await choices[0].click();
+  }
+  assert.match(app.el("battleResultTitle").textContent,/VICTORY/);
+  assert.equal(app.el("firstBattleStep").textContent,"· Victory");
+  const actions=app.el("battleNextStepsActions");
+  assert.ok(findText(actions,"Continue story"));
+  await findText(actions,"Try your first product scan").click();
+}
+
+test("First Hunt coaches the equipped moves and defers the tour until a wild first discovery settles",async()=>{
+  const app=await startGuidedBattle();
+  await playGuidedTurns(app);
+  assert.equal(app.el("tutorialScanGuide").hidden,false);
+  const before=savedMonsters(app);
+  await scanFixture(app,"9900000000004");
+  assert.ok(savedEncounter(app).pendingWildBarcode);
+  app.browserWindow.showSection("homeSection");
+  assert.equal(app.el("tutorialComplete").hidden,true);
+  app.browserWindow.showSection("helpSection");
+  await app.el("helpTourStart").click();
+  assert.equal(app.el("battleSection").style.display,"block");
+  assert.equal(app.el("tutorialTour").hidden,true);
+  assert.equal(app.el("startBattleButton").disabled,false,"the tutorial partner is already in the squad");
+  await app.el("startBattleButton").click();
+  for(let i=0;i<200 && app.el("battleResult").style.display!=="block";i++)await app.el("defendButton").click();
+  assert.equal(app.el("battleResultTitle").textContent,"BATTLE LOST");
+  assert.equal(savedEncounter(app).pendingWildBarcode,null);
+  app.browserWindow.showSection("homeSection");
+  assert.equal(app.el("tutorialComplete").hidden,false);
+  await app.el("tutorialTourStart").click();
+  assert.equal(app.el("tutorialTour").hidden,false);
+  await app.el("tutorialTourEnd").click();
+  assert.equal(app.el("tutorialComplete").hidden,true);
+  assert.deepEqual(savedMonsters(app),before);
+});
+
+test("First Hunt defeat can be retried with the same partner and dismissed tips stay hidden",async()=>{
+  const app=await startGuidedBattle();
+  const before=savedMonsters(app);
+  for(let i=0;i<200 && app.el("battleResult").style.display!=="block";i++)await app.el("defendButton").click();
+  assert.equal(app.el("battleResultTitle").textContent,"BATTLE LOST");
+  await findText(app.el("battleNextStepsActions"),"Retry first battle").click();
+  assert.equal(app.el("battleResult").style.display,"none");
+  assert.deepEqual(savedMonsters(app),before);
+  await playGuidedTurns(app);
+  app.browserWindow.showSection("homeSection");
+  await app.el("newSeekerDismiss").click();
+  await scanFixture(app,"9900000000141");
+  assert.equal(app.el("tutorialScanGuide").hidden,true);
+  assert.equal(app.el("tutorialComplete").hidden,true);
+  app.browserWindow.showSection("helpSection");
+  await app.el("helpTourStart").click();
+  assert.equal(app.el("tutorialTour").hidden,false);
+  assert.equal(JSON.parse(app.storage.get("monsterHunterMissions")).lifetimeWins,1);
+});
+
 test("First Hunt awards one Common starter and 25 Seeker EXP without recording a normal discovery", async () => {
   const app = createGame("[]", "", () => 0.07);
   const barcode = "0200000000035";

@@ -779,6 +779,21 @@ test("experienced players can search help and reopen or dismiss the checklist wi
   await help.getByRole("button",{name:"Clear",exact:true}).click();
   assert.equal(await help.locator("details:visible").count(),7);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+  await page.locator("#helpTourStart").click();
+  await page.locator("#tutorialTour").waitFor({state:"visible"});
+  await page.locator("#tutorialTourNext").click();
+  await page.locator("#collectionSection").waitFor({state:"visible"});
+  await page.locator("#tutorialTourPrevious").click();
+  await page.locator("#homeSection").waitFor({state:"visible"});
+  await page.locator("#tutorialTourEnd").click();
+  assert.equal(await page.locator("#tutorialTour").isVisible(),false);
+  assert.deepEqual(await saved(page),initial);
+  await page.locator('#mainGameNav [data-section="moreSection"]').click();
+  await page.getByRole("button",{name:"Help & tips"}).click();
+  await page.locator("#helpTourStart").click();
+  await page.locator('#mainGameNav [data-section="moreSection"]').click();
+  assert.equal(await page.locator("#tutorialTour").isVisible(),false,"leaving the tour stops coaching");
+  await page.getByRole("button",{name:"Help & tips"}).click();
   await help.getByRole("button",{name:"Show my beginner checklist"}).click();
   await page.locator("#newSeekerGuide").waitFor({state:"visible"});
   assert.equal(await page.locator("#newSeekerProgress").textContent(),"3 of 3 steps complete");
@@ -1566,10 +1581,12 @@ test("First Hunt can be retried after a temporary collection save failure withou
   const family=await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterDiscoveryExpansion")).firstHuntFamily);
   assert.ok(family);
   assert.equal(await page.locator("#scanFirstHunt").isVisible(),true,"starter retry must remain accessible");
+  assert.equal(await page.locator("#firstHuntRecovery").isVisible(),true,"recovery must be reachable if saving fails");
   await page.locator("#scanFirstHunt").click();
   await page.waitForFunction(()=>JSON.parse(localStorage.getItem("monsterCollection")||"[]").length===1);
   const owned=JSON.parse((await saved(page)).collection);
   assert.equal(owned.length,1);assert.equal(owned[0].familyId,family);
+  assert.equal(await page.locator("#firstHuntRecovery").isVisible(),false);
   assert.equal(owned[0].barcode,"FIRST-HUNT");
   assert.equal(await page.locator("#scanFirstHunt").isVisible(),false);
   assert.equal((await missionBalances(page)).missions.seekerXP,25);
@@ -1608,6 +1625,11 @@ test("blank guest completes First Hunt, tutorial battle, barcode discovery, dail
   const starter=JSON.parse((await saved(page)).collection)[0];
   assert.equal(starter.barcode,"FIRST-HUNT");assert.equal(starter.level,1);
   await acknowledgeDiscovery(page);
+  const briefing=page.locator("#starterBriefing");
+  await briefing.waitFor({state:"visible"});
+  assert.match(await briefing.textContent(),/Riven/);
+  assert.ok(starter.name&&(await briefing.textContent()).includes(starter.name),"the briefing names the actual starter");
+  await fits();
   await page.locator("#monsterPanel").getByRole("button",{name:"Start your first battle"}).click();
   await page.locator("#battleArena").waitFor({state:"visible"});await fits();
   const attack=page.locator("#attackButton"),result=page.locator("#battleResult");
@@ -1622,14 +1644,35 @@ test("blank guest completes First Hunt, tutorial battle, barcode discovery, dail
   await nav("homeSection").click();await page.reload({waitUntil:"domcontentloaded"});
   await page.locator("#homeSection").waitFor({state:"visible"});
   assert.deepEqual(await missionBalances(page),won);
-  async function scan(){
+  async function scan(firstProduct=false){
    await nav("scannerSection").click();
+   await page.locator("#scannerSection").waitFor({state:"visible"});
+   if(firstProduct){
+    await page.locator("#tutorialScanGuide").waitFor({state:"visible"});
+    assert.equal(await page.locator("#tutorialComplete").isVisible(),false);
+    await fits();
+   }
    await page.locator("#startButton").click();
    await page.waitForFunction(()=>typeof window.__qolScan==="function"&&!document.getElementById("stopButton").hidden);
    await page.evaluate(async()=>{await window.__qolScan("9900000000141",{result:{format:{formatName:"EAN_13"}}});window.__qolScan=null;});
   }
-  await scan();await acknowledgeDiscovery(page);await page.locator("#scannerRewardTitle").getByText("Items added to Inventory",{exact:true}).waitFor();await fits();
+  await scan(true);await acknowledgeDiscovery(page);await page.locator("#scannerRewardTitle").getByText("Items added to Inventory",{exact:true}).waitFor();
+  await page.locator("#tutorialComplete").waitFor({state:"visible"});await fits();
   const found=await saved(page);assert.equal(JSON.parse(found.inventory).crystal,1);
+  const beforeTour=await missionBalances(page);
+  const tour=page.locator("#tutorialTour");
+  assert.equal(await tour.isVisible(),false,"the tour is opt-in");
+  await page.locator("#tutorialTourStart").click();
+  for(const section of ["homeSection","collectionSection","bestiarySection","inventorySection","battleSection","missionsSection","adventureSection"]){
+   await page.locator("#"+section).waitFor({state:"visible"});
+   await tour.waitFor({state:"visible"});
+   await fits();
+   await page.locator("#tutorialTourNext").click();
+  }
+  await tour.waitFor({state:"hidden"});
+  await fits();
+  assert.deepEqual(await saved(page),found,"the tour must leave the collection and inventory intact");
+  assert.deepEqual(await missionBalances(page),beforeTour,"the tour must not grant coins or progress");
   await more("missionsSection");await fits();
   const before=await missionBalances(page);
   const daily=page.locator('#missionsList [data-mission-id="dailyEvolve"]');

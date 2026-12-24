@@ -31,6 +31,26 @@ test('new guest starter, camera back, persisted collection and real tutorial bat
   await page.locator('#firstHuntSection').waitFor({state:'visible'});
   assert.equal(await page.locator('#mainGameNav').isVisible(),false);
   assert.equal((await readCollection(page)).length,0);
+  const scene=page.locator('#firstSignalScene');
+  await scene.waitFor({state:'visible'});
+  async function checkScene(speaker){
+   assert.equal((await scene.locator('#firstSignalSpeaker').textContent()).trim(),speaker);
+   await page.waitForFunction(()=>document.getElementById("firstSignalPortrait").naturalWidth>0);
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),true);
+   for(const id of ['scanFirstHunt','firstHuntCamera']){
+    const control=page.locator('#'+id);
+    assert.ok(await control.isVisible()&&await control.isEnabled(),id+' stays available during the introduction');
+   }
+  }
+  await checkScene('Dr. Lyra');
+  await scene.locator('#firstSignalNext').click();
+  await checkScene('Riven');
+  await scene.locator('#firstSignalPrevious').click();
+  await checkScene('Dr. Lyra');
+  await scene.locator('#firstSignalNext').click();
+  await scene.locator('#firstSignalNext').click();
+  await checkScene('Dr. Lyra');
+  assert.equal((await readCollection(page)).length,0,'reading the introduction cannot grant a starter');
   await page.locator('#firstHuntCamera').click();
   await page.locator('#firstHuntCameraGuide').waitFor({state:'visible'});
   await page.locator('#firstHuntBack').click();
@@ -54,12 +74,16 @@ test('new guest starter, camera back, persisted collection and real tutorial bat
   await page.locator('#battleFirstHunt').click();
   await page.locator('#battleArena').waitFor({state:'visible'});
   assert.equal(await page.locator('#firstBattleTip').isVisible(),true);
+  assert.match(await page.locator('#firstBattleTip').textContent(),/Signal/);
   assert.equal(await page.locator('#specialButton').isVisible(),false);
   // Exercise actual turn controls (no server data, no game-state writes).
   for(let turn=0;turn<25;turn++){
    await page.waitForFunction(()=>!document.getElementById('attackButton').disabled||getComputedStyle(document.getElementById('battleResult')).display!=='none',{},{timeout:20000});
    if(await page.locator('#battleResult').isVisible())break;
-   await page.locator('#attackButton').click();
+   const pick=page.locator('#battleControls button.tutorial-pick');
+   assert.equal(await pick.count(),1,'exactly one move is suggested on the player turn');
+   assert.ok(await pick.isVisible()&&await pick.isEnabled(),'the suggested move can be played');
+   await pick.click();
    // Allow the normal turn and animation timing rather than bypassing it.
    await page.waitForTimeout(300);
   }
@@ -69,7 +93,12 @@ test('new guest starter, camera back, persisted collection and real tutorial bat
   const after=await readCollection(page);assert.equal(after.length,1);
   const missions=await readMissions(page);
   console.log('Tutorial completed:',result,'lifetime wins:',missions.lifetimeWins||0);
-  await page.evaluate(()=>window.showSection('homeSection'));
+  await page.locator('#battleResultHome').click();
+  await page.locator('#homeSection').waitFor({state:'visible'});
+  assert.equal(await page.locator('#battleResult').isVisible(),false);
+  assert.equal(await page.locator('#mainGameNav').isVisible(),true);
+  assert.deepEqual(await readCollection(page),after,'leaving the result cannot duplicate a starter or EXP');
+  assert.deepEqual(await readMissions(page),missions,'leaving the result cannot pay rewards twice');
   // A winning player still needs the first retail scan.
   if(/VICTORY/.test(result)){
    assert.equal(missions.lifetimeWins,1);

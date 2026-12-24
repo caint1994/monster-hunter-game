@@ -3442,6 +3442,35 @@ html:has(#scannerRevealDialog[open]),body:has(#scannerRevealDialog[open]){overfl
   @keyframes result-arrival { from { opacity:.55 } }
 }
 #battleArena[data-online-pvp="true"] #battleSkipToActions { display:none }
+/* Reserve the same space for every turn, including the last pose. */
+#battleArena #firstBattleTip:not([hidden]) {
+  display:grid;
+  grid-template-columns:44px minmax(0,1fr);
+  align-items:center;
+  gap:9px;
+  padding:6px 9px;
+  margin:0 0 6px;
+  border:1px solid #486477;
+  border-radius:12px;
+  background:linear-gradient(110deg,#1d3b52,#102338);
+  color:#f2f8ff;
+  font-size:clamp(.8125rem,2vw,.9375rem);
+  line-height:1.3;
+  text-align:left;
+}
+#firstBattleTip img {
+  display:block;
+  border-radius:10px;
+  background:#0b1a2d;
+  object-fit:cover;
+  object-position:center 20%;
+}
+#firstBattleTip strong { color:#ffdc88 }
+#firstBattleStep { color:#a9e7ff }
+#firstBattleAdvice { display:block;block-size:2.7em;overflow:auto;overflow-wrap:anywhere }
+#battleArena:not([aria-busy="true"]) #battleControls button.tutorial-pick:enabled:not(:focus-visible,:active) {
+  box-shadow:inset 0 0 0 2px #ffe29a,0 0 9px #fbbf2440;
+}
 #battleNextSteps { scroll-margin-top:10px }
 #battleNextSteps { margin:12px 0 8px;padding:10px }
 #battleNextStepsHint { margin:0 0 10px }
@@ -3470,4 +3499,84 @@ html:has(#scannerRevealDialog[open]),body:has(#scannerRevealDialog[open]){overfl
 @media (min-width:360px) {
   #battleNextStepsActions { grid-template-columns:repeat(2,minmax(0,1fr)) }
   #battleNextStepsActions button:last-child:nth-child(even) { grid-column:1/-1 }
+}
+
+/* Genesis Lab and the optional game tour. Keep all tasks in normal document
+   flow so the guide never covers a scan target, command or bottom tab. */
+.game #firstHuntSection {
+  max-width:560px;margin:10px auto;padding:16px 12px;text-align:center;
+  border:1px solid #396880;border-radius:20px;
+  background:radial-gradient(ellipse at 50% 0,#204762,transparent 60%),#0b182a;
+}
+.game .signal-kicker {
+  display:block;font-size:.72rem;line-height:1.45;letter-spacing:.095em;
+  text-transform:uppercase;color:#87ebed;font-weight:800;
+}
+.game #firstHuntHeading {margin:4px 0 12px;font-size:clamp(1.45rem,6vw,2rem);color:#fff;letter-spacing:-.025em}
+.game .signal-guide {
+  --signal-accent:#8af5eb;
+  color:#eaf6ff;max-width:100%;border:1px solid #366277;border-radius:16px;
+  background:linear-gradient(130deg,#133853,#0f2036 66%);text-align:left;
+  margin:0 auto 12px;padding:10px;scroll-margin-block-start:calc(78px + env(safe-area-inset-top,0px));
+}
+.game .signal-guide[hidden],#scannerRevealDialog #starterBriefing {display:none!important}
+.game .signal-row {display:grid;align-items:center;grid-template-columns:min(26%,76px) minmax(0,1fr);gap:10px}
+.game .signal-row img {
+  display:block;margin:auto;width:100%;height:auto;aspect-ratio:5/6;
+  object-fit:contain;object-position:bottom;align-self:end;
+  background:radial-gradient(ellipse at 50% 70%,#479eae66,transparent 70%);
+}
+.game .signal-guide :is(h2,h3,strong,p) {overflow-wrap:anywhere}
+.game .signal-guide :is(h2,h3) {font-size:1.15rem;color:white;margin:3px 0;line-height:1.2}
+.game .signal-guide p,.game .signal-task {margin:5px 0 0;font-size:.91rem;line-height:1.42;color:#e2ebfc}
+.game .signal-actions {display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:9px}
+.game .signal-actions button {
+  flex:1;min-width:0;min-height:44px;max-width:none;margin:0;padding:8px 5px;
+  line-height:1.2;letter-spacing:0;font-size:.875rem;overflow-wrap:anywhere;
+}
+.game .signal-actions button.secondary {background:#18354e;border:1px solid #4b6880}
+.game #firstSignalScene {padding:0;background:#0d1c32}
+#firstSignalScene:has(img[src$="riven.webp"]),#starterBriefing {--signal-accent:#ffda88}
+.game #firstSignalScene .signal-row {
+  position:relative;isolation:isolate;grid-template-columns:min(34%,148px) minmax(0,1fr);
+  overflow:hidden;border-radius:15px 15px 0 0;gap:6px;min-height:154px;
+  background:linear-gradient(115deg,#183c59,#101f38 65%);
+}
+#firstSignalScene .signal-row::before {
+  content:"";position:absolute;z-index:-1;inset:0;opacity:.35;
+  background:repeating-radial-gradient(circle at 16% 58%,transparent 0 22px,var(--signal-accent) 23px,transparent 24px 39px);
+  mask-image:linear-gradient(90deg,black,transparent 52%);
+}
+.game #firstSignalScene img {aspect-ratio:4/5;max-height:182px}
+#firstSignalScene .signal-row>div {padding:12px 10px 12px 0}
+#firstSignalSpeaker,#starterBriefing .signal-kicker {color:var(--signal-accent)}
+.game #firstSignalScene .signal-actions {padding:6px 8px;border-top:1px solid #26445f}
+.game #firstSignalScene button {max-width:100px}
+#firstSignalPage {color:#c1d7e8;font-variant-numeric:tabular-nums;font-weight:700;font-size:.85rem}
+.game .signal-task {max-width:360px;margin:0 auto}
+#firstHuntBarcode {max-width:214px!important;margin:10px auto!important}
+.game #firstHuntSignal>button,.game > #monsterPanel:has(#starterBriefing)>button:enabled {
+  width:100%;margin:4px 0;min-height:46px;font-size:.95rem;letter-spacing:0;
+}
+.game #scanFirstHunt,.game > #monsterPanel:has(#starterBriefing)>button:enabled:not(.secondary) {
+  background:linear-gradient(112deg,#87f8de,#70d8fb);color:#09223c;font-weight:800;
+}
+.game #firstHuntCamera {background:transparent;color:#c5eafa;border:1px solid #45617e}
+#firstHuntStatus:empty {display:none}
+.game #firstHuntStatus {margin:6px auto 0;font-size:.9rem;line-height:1.4}
+.game > #monsterPanel:has(#starterBriefing)>:is(.eyebrow,button:disabled,.scan-reveal-secondary) {display:none}
+.game > #monsterPanel:has(#starterBriefing)>.creature-artwork {margin:0 auto;min-height:0;max-height:132px}
+.game > #monsterPanel:has(#starterBriefing)>.creature-artwork img {object-fit:contain;max-height:132px!important}
+.game > #monsterPanel:has(#starterBriefing)>:is(h2,p) {margin:4px 0}
+.game #starterBriefing {margin:10px 0 6px}
+.game #tutorialTour {margin-bottom:10px}
+.game .signal-guide :focus-visible,.game #firstHuntSignal button:focus-visible {outline:3px solid #fff;outline-offset:2px}
+.scanborn-large-text .game :is(.signal-guide p,.signal-task,.signal-actions button) {font-size:1rem}
+.scanborn-high-contrast .game .signal-guide {border-color:white;background:#030a13}
+@media(max-width:359px) {
+  .game #firstHuntSection {padding:12px 8px}
+  .game .signal-guide {padding:8px}
+  .game .signal-row {gap:6px;grid-template-columns:20% minmax(0,1fr)}
+  .game .signal-guide p {font-size:.875rem}
+  .game #firstSignalScene .signal-row {grid-template-columns:30% minmax(0,1fr)}
 }
