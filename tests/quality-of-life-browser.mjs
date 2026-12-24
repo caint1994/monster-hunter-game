@@ -1581,10 +1581,12 @@ test("First Hunt can be retried after a temporary collection save failure withou
   const family=await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterDiscoveryExpansion")).firstHuntFamily);
   assert.ok(family);
   assert.equal(await page.locator("#scanFirstHunt").isVisible(),true,"starter retry must remain accessible");
+  assert.equal(await page.locator("#firstHuntRecovery").isVisible(),true,"recovery must be reachable if saving fails");
   await page.locator("#scanFirstHunt").click();
   await page.waitForFunction(()=>JSON.parse(localStorage.getItem("monsterCollection")||"[]").length===1);
   const owned=JSON.parse((await saved(page)).collection);
   assert.equal(owned.length,1);assert.equal(owned[0].familyId,family);
+  assert.equal(await page.locator("#firstHuntRecovery").isVisible(),false);
   assert.equal(owned[0].barcode,"FIRST-HUNT");
   assert.equal(await page.locator("#scanFirstHunt").isVisible(),false);
   assert.equal((await missionBalances(page)).missions.seekerXP,25);

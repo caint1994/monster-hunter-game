@@ -840,11 +840,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   let firstHuntCamera = false;
   let scannerRevealActive=false, scannerRevealAcknowledged=false;
+  function beginnerTipPreference(){
+    try{return gameStorage.getItem("scanbornBeginnerTipsHidden")||"";}catch{return "";}
+  }
   function renderNewSeekerGuide(){
     const guide=document.getElementById("newSeekerGuide");
     if(!guide)return;
-    let preference="";
-    try{preference=gameStorage.getItem("scanbornBeginnerTipsHidden")||"";}catch(error){}
+    const preference=beginnerTipPreference();
     const hasMonster=collection.length+donatedMonsters.length>0;
     const hasWon=Number(missionState.lifetimeWins||0)>0;
     const hasScanned=uniqueDiscoveryCount()>0;
@@ -948,7 +950,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     if(tourIndex >= 0 && tourPages[tourIndex][0] !== sectionId)endTutorialTour();
     if(sectionId === "firstHuntSection" && currentSection !== "firstHuntSection")showLabLine(labLine);
+    if(sectionId !== "scannerSection")document.getElementById("tutorialComplete").hidden = true;
     if (sectionId === "homeSection") {
+      resumeFirstWildWelcome();
       renderHunterIdentity(document.getElementById("homeSection"), "homeHunterIdentity");
       renderNewSeekerGuide();
       renderStoryHome();
@@ -4469,6 +4473,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       createTypeIdentity(enemy), intro, fight);
     // Reuse the existing approved discovery artwork/FX instead of adding a
     // second encounter strip. The result panel is the full-screen stage.
+    rememberFirstWild();
     const immersive=openScannerReveal("wild","battleSection");
     if(!immersive&&globalThis.window?.ScanbornWorldFX){const art=monsterPanel.querySelector(".creature-artwork");globalThis.window.ScanbornWorldFX.encounter(monsterPanel,{name:enemy.name,type:getBattleType(enemy)},barcode,false,()=>art);}
     if (!collection.length) {
@@ -9213,7 +9218,12 @@ function selectBattleMode(mode) {
     panel.scrollIntoView?.({block:"start",behavior:reducedMotionRequested()?"instant":"smooth"});
   }
   function visitTourPage(index){
-    if(index < 0 || onlineNativeActive || scannerRevealActive || secureWildPending() || pendingWildEncounter || expansion.pendingWildBarcode)return;
+    if(index < 0 || onlineNativeActive || scannerRevealActive)return;
+    if(secureWildPending() || pendingWildEncounter || expansion.pendingWildBarcode){
+      endTutorialTour();
+      window.showSection("battleSection");
+      return;
+    }
     if(index >= tourPages.length){
       endTutorialTour();
       openStory();
@@ -9270,13 +9280,34 @@ function selectBattleMode(mode) {
   function renderFirstProductGuide(){
     document.getElementById("tutorialComplete").hidden = true;
     document.getElementById("tutorialScanGuide").hidden = testMode || firstHuntCamera ||
-      !missionState.lifetimeWins || !collection.some(monster=>monster.barcode===firstHuntMonsterId) ||
-      uniqueDiscoveryCount()>0;
+      !missionState.lifetimeWins || beginnerTipPreference()==="yes" ||
+      !collection.some(monster=>monster.barcode===firstHuntMonsterId) || uniqueDiscoveryCount()>0;
+  }
+  // A verified wild encounter reloads the page on settlement. Remember only a
+  // device-local presentation preference, never the code, outcome or rewards.
+  const wildWelcomeKey = "scanbornFirstWildWelcome";
+  function rememberFirstWild(){
+    if(currentSection!=="scannerSection" || document.getElementById("tutorialScanGuide").hidden)return;
+    try{gameStorage.setItem(wildWelcomeKey,"pending");}catch{}
+  }
+  function resumeFirstWildWelcome(){
+    if(testMode || secureWildPending() || pendingWildEncounter || expansion.pendingWildBarcode)return;
+    try{
+      if(gameStorage.getItem(wildWelcomeKey)!=="pending")return;
+      if(!expansion.resolvedWildEncounters?.length)return;
+      gameStorage.removeItem(wildWelcomeKey);
+    }catch{return;}
+    if(!missionState.lifetimeWins || beginnerTipPreference()==="yes" || !collection.some(m=>m.barcode===firstHuntMonsterId))return;
+    const complete = document.getElementById("tutorialComplete");
+    document.getElementById("homeSection").prepend(complete);
+    complete.hidden = false;
   }
   function completeFirstProductGuide(){
     const guide = document.getElementById("tutorialScanGuide");
-    if(guide.hidden || currentSection!=="scannerSection" || !uniqueDiscoveryCount())return;
+    if(guide.hidden || currentSection!=="scannerSection" || !uniqueDiscoveryCount() ||
+       secureWildPending() || pendingWildEncounter || expansion.pendingWildBarcode)return;
     guide.hidden = true;
+    if(beginnerTipPreference()==="yes")return;
     const complete = document.getElementById("tutorialComplete");
     complete.hidden = false;
     focusGuide(complete,document.getElementById("tutorialFinishTitle"));
@@ -9353,6 +9384,7 @@ function selectBattleMode(mode) {
     // Keep the starter controls available until the collection write succeeds.
     const collected = showDiscovery(monster, null, true);
     document.getElementById("firstHuntSignal").hidden = collected === true;
+    document.getElementById("firstHuntRecovery").hidden = collected === true;
   }
 
   function showDiscovery(monster, sharedScan, firstHunt = false, physicalBarcode = monster.barcode) {
@@ -10559,6 +10591,8 @@ function selectBattleMode(mode) {
   cameraPhotoInput.addEventListener("change", () => scanPhoto(cameraPhotoInput));
   // The game's starter image has a known code. The same-device button works without camera permission or the scanner library.
   const starterScan = document.getElementById("scanFirstHunt");
+  const starterRecovery = document.getElementById("firstHuntRecovery");
+  starterRecovery.onclick = openSaveRecovery;
   starterScan.onclick = async () => {
     if(starterScan.disabled)return;
     const camera = document.getElementById("firstHuntCamera");
@@ -10566,6 +10600,7 @@ function selectBattleMode(mode) {
     const pending = "Looking for your Scanborn…";
     status.textContent = pending;
     statusText.textContent = "";
+    starterRecovery.hidden = true;
     starterScan.disabled = camera.disabled = true;
     try{
       await processDailyScan(firstHuntBarcode);
@@ -10574,6 +10609,7 @@ function selectBattleMode(mode) {
       if(status.textContent === pending)status.textContent = "Couldn’t check your starter. Check your connection and try again.";
     }finally{
       starterScan.disabled = camera.disabled = false;
+      starterRecovery.hidden = document.getElementById("firstHuntSignal").hidden;
     }
   };
   document.getElementById("firstHuntCamera").onclick = () => {
