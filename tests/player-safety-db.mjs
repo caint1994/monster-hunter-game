@@ -28,7 +28,7 @@ try{
  create table public.player_saves(user_id uuid primary key,payload jsonb not null);
  revoke all on all tables in schema seeker_arena,hunter_clubs from public,anon,authenticated;`);
  for(const u of [A,B,C,D,E,F]){
-  await c.query('insert into auth.users(id,email_confirmed_at,is_anonymous,banned_until) values($1,case when $1=$2 then null else now() end,$1=$3,case when $1=$4 then now()+interval \'1 day\' else null end)',[u,D,E,F]);
+  await c.query('insert into auth.users(id,email_confirmed_at,is_anonymous,banned_until) values($1::uuid,case when $2::boolean then now() else null end,$3::boolean,case when $4::boolean then now()+interval \'1 day\' else null end)',[u,u!==D,u===E,u===F]);
   await c.query('insert into public.player_saves values($1,$2)',[u,{synthetic:'unchanged'}]);
   await c.query('insert into seeker_arena.squad_players values($1,$2)',[u,'Synthetic Seeker']);
  }
