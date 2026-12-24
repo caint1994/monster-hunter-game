@@ -314,7 +314,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <div id="hunterClubSetup" hidden>
       <label for="hunterClubAlias">Name shown to club members</label>
       <input id="hunterClubAlias" type="text" minlength="2" maxlength="24" required aria-describedby="clubNameSafety">
-      <small id="clubNameSafety">Use a game nickname, not your real name or contact details.</small>
+      <small id="clubNameSafety">Use a game nickname with letters, spaces, a few numbers, apostrophes or hyphens; no real name or contact details.</small>
       <form id="hunterClubCreateForm">
         <label for="hunterClubNewName">Club name</label>
         <input id="hunterClubNewName" type="text" minlength="3" maxlength="32" required>
@@ -842,7 +842,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
   <div class="secondary-feature-card research-overview"><p id="researchStatus" role="status"></p><progress id="researchOverallProgress" aria-label="Research milestones completed" hidden></progress></div>
   <div id="researchRewards"></div><h3>Research branches</h3><div id="researchList" class="adventure-regions"></div>
 </section>
-<section id="profileSection" class="inventory-panel seeker-profile-dashboard" style="display:none"><h2>Seeker Profile</h2><p>Choose a game nickname, not your real name or contact details.</p><div id="hunterProfileList"></div></section>
+<section id="profileSection" class="inventory-panel seeker-profile-dashboard" style="display:none"><h2>Seeker Profile</h2><p>Choose a game nickname, not your real name or contact details. Online names that do not meet the name rules are shown as “Seeker”; your saved profile is not renamed.</p><div id="hunterProfileList"></div></section>
 <section id="missionsSection" class="inventory-panel missions-dashboard" style="display:none">
   <header class="missions-page-heading"><h2>Missions &amp; Achievements</h2><p class="missions-balance"><span aria-hidden="true">🪙</span> <strong class="hunter-balance">0 HC</strong></p></header>
   <section id="missionsClaimPanel" class="inventory-card" aria-labelledby="missionsClaimHeading">
