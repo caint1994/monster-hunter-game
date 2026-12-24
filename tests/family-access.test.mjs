@@ -22,7 +22,13 @@ test('families page has guest path and candid guidance; never requests a child d
  assert.match(page,/href="\.\/\?guest=1"/);
  assert.match(page,/Do not create an independent child account/);
  assert.match(page,/Email confirmation does not verify age or parental responsibility/);
- assert.match(page,/Club and gifting protections are being reviewed separately/);
+ assert.match(page,/We are preparing restricted Arena access/);
+ assert.match(page,/We are also preparing club access for reviewed members who have approved known relationships with every other current member/);
+ assert.match(page,/When the family policy is active, new developer gifts are paused; previously issued gifts can still be claimed/);
+ assert.match(page,/When the blocking protections are available/);
+ assert.match(page,/Previously saved progress is not removed/);
+ assert.match(page,/href="player-blocking.html"/);
+ assert.match(page,/href="club-blocking.html"/);
  assert.doesNotMatch(page,/<(?:form|input|textarea|select)\b/i);
  for(const name of ['account.html','beta.html'])assert.match(readFileSync(new URL('../'+name,import.meta.url),'utf8'),/href="families.html"/);
 });

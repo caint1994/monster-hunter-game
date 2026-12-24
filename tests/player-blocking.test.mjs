@@ -28,11 +28,18 @@ test('request requires explicit confirmation, own account and a server-selected 
  await requestBlocks({client,userId:own,action:'unblock',id:other,options,confirmed:true});
  await assert.rejects(requestBlocks({client:{rpc:async()=>({error:Error('Unable to confirm')})},userId:own,action:'list'}));
 });
-test('page has separate explicit block and unblock confirmations and a clear limited scope',()=>{
+test('page confirms both actions and accurately describes the combined block scope',()=>{
  const page=readFileSync(new URL('../player-blocking.html',import.meta.url),'utf8');
  assert.match(page,/id="blockConfirm" type="checkbox" required/);
  assert.match(page,/id="unblockConfirm" type="checkbox" required/);
  assert.match(page,/does not end a match already in progress/);
- assert.match(page,/restrict club and gifting interactions/);
- assert.match(readFileSync(new URL('../player-safety.html',import.meta.url),'utf8'),/href="player-blocking.html"/);
+ assert.match(page,/prevents new shared club access and new developer gifts between the two accounts/);
+ assert.match(page,/affect a saved collection, make a report, or remove an issued gift/);
+ assert.match(page,/either member may leave without losing their personal progress/);
+ assert.match(page,/href="club-blocking.html"/);
+ assert.match(page,/These controls require the reviewed server protections to be available/);
+ assert.doesNotMatch(page,/or restrict club and gifting interactions/);
+ const safety=readFileSync(new URL('../player-safety.html',import.meta.url),'utf8');
+ assert.match(safety,/href="player-blocking.html"/);
+ assert.match(safety,/href="club-blocking.html"/);
 });
