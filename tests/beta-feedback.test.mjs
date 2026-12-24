@@ -123,3 +123,10 @@ test('family safety guidance and private reporting links are present without col
  assert.match(guide,/The public beta is open/);
  assert.doesNotMatch(guide,/<script\b/);
 });
+
+test("open beta discloses the known password recovery limitation without requesting secrets",()=>{
+ const guide=readFileSync(new URL('../beta.html',import.meta.url),'utf8');
+ assert.match(guide,/Password recovery is a known beta issue/);
+ assert.match(guide,/href="privacy.html#privateSupportEmail">private account support<\/a>/);
+ assert.match(guide,/Do not share passwords, email codes or recovery links/);
+});

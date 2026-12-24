@@ -26,6 +26,8 @@ before(async () => {
 });
 after(async () => {await browser?.close();await new Promise(resolve=>server?.close(resolve));});
 test("beta landing is responsive, self-contained and does not preload trailer or game", async () => {
+  const releaseSource=await readFile(new URL("script.js",root),"utf8");
+  assert.match(releaseSource,/const PUBLIC_BETA_CONTENT_LIMITS = true;/,"Open-beta landing must match the actual release setting");
   const page = await browser.newPage({viewport:{width:390,height:844}});
   const requested = [];
   await page.route("**/*",route => { const url=route.request().url();requested.push(url);return url.startsWith(origin+"/")?route.continue():route.abort();});
@@ -49,6 +51,9 @@ test("beta landing is responsive, self-contained and does not preload trailer or
   assert.equal(await page.locator(".hero-art img").evaluate(img=>img.complete&&img.naturalWidth>0),true);
   await page.getByText("How can I keep my progress safe?",{exact:true}).click();
   assert.equal(await page.getByText(/Export a backup before changing browsers/).isVisible(),true);
+  await page.getByText("What if I forget my password?",{exact:true}).click();
+  assert.equal(await page.getByText(/Password recovery is a known beta issue/).isVisible(),true);
+  assert.equal(await page.getByRole("link",{name:"private account support"}).getAttribute("href"),"privacy.html#privateSupportEmail");
   await page.getByText("Where can I report an issue?",{exact:true}).click();
   assert.equal(await page.getByRole("link",{name:"feedback tool"}).isVisible(),true);
   assert.equal(await page.getByRole("link",{name:"scanbornmonsters@gmail.com"}).getAttribute("href"),"mailto:scanbornmonsters@gmail.com");
