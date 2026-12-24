@@ -1208,6 +1208,10 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
         <p id="easyBattleNotice" role="status" style="font-size:12px;line-height:1.4;margin:6px 0 0">Easy Standard battles only.</p>
       </div>
     <div id="comfortableBattleControls" hidden></div>
+    <nav id="battleResultShortcuts" aria-label="Battle complete" hidden>
+      <a href="#battleResult" id="battleViewResult">View result ↓</a>
+      <button type="button" id="battleSkipToActions" aria-controls="battleNextSteps">Next steps ↓</button>
+    </nav>
     <section id="battleConditionGuide" class="battle-condition-guide inventory-card" aria-labelledby="battleConditionHeading" hidden>
       <h4 id="battleConditionHeading">Active conditions</h4>
       <p id="playerConditionDetail" hidden></p>
@@ -1228,10 +1232,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <p id="specialHelp" class="special-help" hidden></p>
 
     <div id="battleResult" class="battle-result" style="display: none;" aria-live="polite">
-      <div class="battle-result-header">
-        <h2 id="battleResultTitle" tabindex="-1"></h2>
-        <button type="button" id="battleSkipToActions" aria-controls="battleNextSteps">Next steps ↓</button>
-      </div>
+      <h2 id="battleResultTitle" tabindex="-1"></h2>
       <div id="battleResultArtwork"></div>
       <p id="battleResultContext"></p>
       <div id="battleResultOverview" class="battle-result-overview" aria-label="Battle rewards at a glance"></div>

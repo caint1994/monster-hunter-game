@@ -53,7 +53,10 @@ test('beginner result exposes concrete actions only after help is earned',()=>{
  nodes.battleTypeLegend.closest=tag=>tag==='details'?details:null;
  nodes.battleTypeLegend.scrollIntoView=()=>scrolled++;
  const battle={standardNumber:1,squad:[],beginnerHelp:false};
- const c={currentBattle:battle,document:{getElementById:id=>nodes[id]||null,createElement:node},window:{showSection:s=>section=s},battleAgainButton:{click(){retries++}}};
+ const c={currentBattle:battle,document:{getElementById:id=>nodes[id]||null,createElement:node},window:{showSection:s=>section=s},resetBattleSetup(focusModes){
+   assert.equal(focusModes,false,"The guide shortcut must skip the intermediate mode picker");
+   retries++;
+ }};
  vm.runInNewContext(part('function renderBattleNextSteps(','function finishBattle('),c);
  c.renderBattleNextSteps(false);
  const labels=()=>nodes.battleNextStepsActions.children.map(x=>x.textContent);

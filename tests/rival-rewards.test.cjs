@@ -311,11 +311,12 @@ test("Rival XP remains variable with a 20 percent per-opponent bonus and three o
 
 test("the result identity observes newly saved Rival title progress and duplicate finish calls pay once", () => {
   for (const n of [350, 400]) {
-    const h = rewardsHarness({cleared: n - 1}), seen = [], presentation = [];
+    const h = rewardsHarness({cleared: n - 1}), seen = [], presentation = [], revealed = [];
     let seekerXP=0;
     Object.assign(h.c, {
       window: {}, regions: [], battleFinished: false, pendingClubCode: null,
       currentSection: "battleSection", reducedMotionRequested:()=>false,
+      revealResult:panel=>revealed.push(panel),
       battleActionWait:()=>1800,setTimeout:(fn,delay)=>presentation.push({fn,delay}),
       currentBattle: {rivalNumber: n, rivalLadder: true, rivalSquad: [{}, {}, {}], regionIndex: null, player: {name: "Winner"}, enemy: {name: "Opponent"}},
       playCreatureState() {}, playGameSound() {}, gameVibrate() {}, hunterPoints:()=>seekerXP, missionEvent(key,award){seekerXP+=award;return true;}, awardMastery: () => "",
@@ -351,7 +352,10 @@ test("the result identity observes newly saved Rival title progress and duplicat
     presentation[0].fn();
     assert.equal(h.node("battleResult").style.display,"none","Final poses precede the reward panel");
     assert.equal(presentation.length,2);assert.equal(presentation[1].delay,3600);
+    assert.equal(revealed.length,0,"Focus stays on the field through the final pose");
     presentation[1].fn();assert.equal(h.node("battleResult").style.display,"block");
+    assert.equal(revealed.length,1);
+    assert.equal(revealed[0],h.node("battleResult"));
     assert.equal(h.node("battleConditionGuide").hidden,true,"Completed results hide active conditions");
     assert.equal(h.node("battleControls").style.display,"none");
     assert.equal(h.c.hunterCoins,80,"Visual presentation cannot repay rewards");

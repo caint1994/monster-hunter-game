@@ -1160,6 +1160,9 @@ test("exact opponent preview and kit comparison match battle, and next battle re
   for(let i=0;i<6&&!await result.isVisible();i++){await page.locator("#attackButton").click();await page.waitForFunction(()=>document.getElementById("battleResult").style.display==="block"||!document.getElementById("attackButton").disabled);}
   await result.waitFor({state:"visible"});
   assert.match(await page.locator("#battleResultTitle").innerText(),/VICTORY/);
+  assert.equal(await page.evaluate(()=>document.activeElement.id),"battleViewResult");
+  assert.ok(await page.evaluate(()=>scrollY<2),"The stage stays still until the player chooses a destination");
+  await page.locator("#battleViewResult").click();
   assert.equal(await page.evaluate(()=>document.activeElement.id),"battleResultTitle");
   assert.ok(await page.locator("#battleResultHome").isVisible());
   assert.ok(await page.locator("#battleAgainButton").isVisible());

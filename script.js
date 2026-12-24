@@ -7206,18 +7206,21 @@ document.addEventListener("DOMContentLoaded", async () => {
     globalThis.window?.ScanbornSquadUI?.selection?.(selectedSquad, removeSquadMember, createArtwork);
   }
 
-  // Called only by a completed result, after the final pose. Never schedule
-  // a second camera move that could follow the player into their next battle.
+  // Keep the final pose in place. Only a player's explicit choice scrolls
+  // past the field. Wild receipts appear directly beneath their own stage.
   function revealResult(result){
-    if(currentSection!=="battleSection"||document.hidden||!result?.getClientRects?.().length)return;
-    const heading=result.querySelector("h2,h3")||result.firstElementChild;
-    if(heading){
-      heading.tabIndex=-1;
-      heading.focus({preventScroll:true});
-    }
-    const rect=result.getBoundingClientRect();
-    if(rect.top<0||rect.bottom>window.innerHeight){
-      result.scrollIntoView({block:"start",behavior:reducedMotionRequested()?"instant":"smooth"});
+    if(result===battleResult){
+      const links=document.getElementById("battleResultShortcuts");
+      links.hidden=false;
+      if(currentSection==="battleSection"&&!document.hidden&&result.getClientRects?.().length){
+        document.getElementById("battleViewResult").focus({preventScroll:true});
+      }
+    }else if(currentSection==="battleSection"&&!document.hidden&&result?.getClientRects?.().length){
+      const heading=result.querySelector("h3")||result.firstElementChild;
+      if(heading){
+        heading.tabIndex=-1;
+        heading.focus({preventScroll:true});
+      }
     }
   }
 
@@ -11447,6 +11450,7 @@ function renderBattleNextSteps(won){
 }
 
 function resetBattleEndPresentation(){
+  document.getElementById("battleResultShortcuts").hidden=true;
   delete battleArena.dataset.finalPresentation;
   document.getElementById("battleUtility").inert=false;
   document.getElementById("easyBattleControls").inert=false;
@@ -13664,6 +13668,12 @@ specialButton.addEventListener("click", () => {
   }
 });
 
+document.getElementById("battleViewResult")?.addEventListener("click",event=>{
+  event.preventDefault();
+  if(currentSection!=="battleSection"||battleResult.style.display!=="block")return;
+  document.getElementById("battleResultTitle").focus({preventScroll:true});
+  battleResult.scrollIntoView({block:"start",behavior:reducedMotionRequested()?"instant":"smooth"});
+});
 document.getElementById("battleSkipToActions")?.addEventListener("click",()=>{
   const next=document.getElementById("battleNextSteps");
   if(!battleFinished||onlineNativeActive||next.hidden)return;
