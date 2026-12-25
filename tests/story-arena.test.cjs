@@ -544,3 +544,137 @@ test("all district escapes can launch, keep the collection intact and reject dup
     assert.equal(app.bridge.battle(id,()=>assert.fail("already defeated")),false);
   }
 });
+
+function moonSave(){
+  return {
+    stage:4,area:"reef",visited:true,lead:"Tideclaw",low:true,
+    wins:["rivenReef","nella"],roads:{won:[0,1],active:-1},field:{cleared:[0,1,2]},
+    moon:{
+      accepted:["fisher","crystals","nets","champion","ruins"],claimed:[],
+      nets:[0,1,2],shards:[0,1,2,3,4],seals:[0,1,2],rescued:true,
+      unlocked:true,chest:true,rivals:["aya","ivo","lux","sol"]
+    }
+  };
+}
+
+test("Moonwake quest payouts require saved objectives and survive a stale quest list, reload and repeat taps",()=>{
+  const app=world(),save=moonSave();
+  const claim=id=>app.bridge.reefReward(id);
+  assert.equal(claim("nets"),false);
+  assert.equal(claim("constructor"),false);
+  const lacking={...save,moon:{...save.moon,nets:[0],shards:[0,1,2,3],rescued:false,rivals:["lux"],seals:[0]}};
+  app.bridge.write(JSON.stringify(lacking));
+  for(const id of save.moon.accepted)assert.equal(claim(id),false,id);
+  app.bridge.write(JSON.stringify(save));
+  for(const id of save.moon.accepted){
+    assert.equal(claim(id),true,id);
+    assert.equal(claim(id),"received",id+" already awarded even before advancing the world checkpoint");
+  }
+  assert.equal(app.read("monsterHunterEconomy"),120);
+  const inv=app.read("monsterInventory");
+  assert.equal(inv.potion,5);
+  assert.equal(inv.xp_charged,2);
+  assert.equal(inv.xp_refined,1);
+  assert.equal(inv.crystal,2);
+  assert.equal(inv.shield,1);
+  const progress=app.read("monsterDiscoveryExpansion");
+  assert.deepEqual(progress.claims["MOONWAKE-CHAMPION"],{kind:"equipment",gear:"armour",tier:2});
+  assert.deepEqual(progress.moonRewards,save.moon.accepted);
+  assert.equal(app.read("monsterRewardBarcodes"),null,"no fake scan rewards");
+  const next=world([starter],{expansion:progress});
+  next.bridge.write(JSON.stringify(save));
+  const before=Array.from(next.storage);
+  for(const id of save.moon.accepted)assert.equal(next.bridge.reefReward(id),"received");
+  assert.deepEqual(Array.from(next.storage),before);
+});
+
+test("Moonwake cancels stale, full and failed quest transactions and allows a safe retry",()=>{
+  const app=world(),save=moonSave();
+  app.bridge.write(JSON.stringify(save));
+  const before=Array.from(app.storage),original=app.localStorage.setItem;
+  app.localStorage.setItem=function(key,value){
+    if(key==="monsterDiscoveryExpansion")throw new Error("Failed receipt");
+    original.call(this,key,value);
+  };
+  for(const id of save.moon.accepted)assert.equal(app.bridge.reefReward(id),false);
+  assert.deepEqual(Array.from(app.storage),before);
+  app.localStorage.setItem=original;
+  assert.equal(app.bridge.reefReward("nets"),true);
+  assert.equal(app.read("monsterInventory").potion,5);
+  app.localStorage.setItem("scanbornLostChartV1",JSON.stringify({...save,area:"cove"}));
+  assert.equal(app.bridge.reefReward("fisher"),false);
+
+  const full=createGame(JSON.stringify([starter]),"",null,null,JSON.stringify({potion:9998}));
+  const bridge=full.el("lostChartViewport").children.at(-1).scanbornChart;
+  bridge.ready();
+  bridge.write(JSON.stringify(save));
+  assert.equal(bridge.reefReward("nets"),false);
+  assert.equal(JSON.parse(full.storage.get("monsterInventory")).potion,9998);
+  assert.equal(bridge.reefReward("crystals"),true);
+  assert.deepEqual(JSON.parse(full.storage.get("monsterDiscoveryExpansion")).moonRewards,["crystals"]);
+});
+
+test("Moonwake locals and wardens use distinct three-member squads and leave the rival ladder alone",async()=>{
+  const lineups=new Set();
+  for(const id of ["aya","ivo","lux","sol"]){
+    const app=world([{...starter,level:12}]);
+    app.bridge.write(JSON.stringify(moonSave()));
+    const plan=app.bridge.plan("moon:"+id);
+    assert.equal(new Set(plan.names).size,3);
+    lineups.add(plan.names.join(" "));
+    const outcomes=open(app,plan.id);
+    assert.ok(app.el("battleLog").textContent.includes(plan.trainer));
+    assert.equal(app.el("moonBattleTide").hidden,true);
+    assert.equal(app.bridge.reefReward("fisher"),false,"the frame is parked");
+    await fight(app);
+    assert.deepEqual(outcomes,[true]);
+    assert.ok(Number(metrics(app)["Squad EXP"])>0);
+    await returnToWorld(app);
+    assert.equal(app.read("monsterDiscoveryExpansion")?.rivalCleared||0,0);
+    assert.equal(collection(app).length,1);
+  }
+  assert.equal(lineups.size,4);
+});
+
+test("Abyssalord telegraphs each tide before the player acts, rewards a timely Guard and resets after the shrine",async()=>{
+  async function challenge(guardWaves){
+    const app=world([{...starter,level:10}]);
+    app.bridge.write(JSON.stringify({...moonSave(),area:"shrine",advice:true}));
+    const outcome=open(app,"duel:sovereign");
+    const arena=app.el("battleArena").dataset,strip=app.el("moonBattleTide");
+    const phases=new Set(),damage={};
+    for(let turn=0;turn<70&&!outcome.length;turn++){
+      assert.equal(strip.hidden,false);
+      const phase=arena.moonPhase;
+      phases.add(phase);
+      const wave=arena.moonWave==="ready";
+      assert.equal(strip.textContent.includes("Guard now"),wave);
+      if(wave)assert.match(strip.textContent,phase==="2"?/Undertow/:/Abyssal Tide/);
+      const hp=()=>parseInt(app.el("playerHealthText").textContent,10),before=hp();
+      const move=guardWaves&&wave?"defendButton":app.el("elementalButton").disabled?"attackButton":"elementalButton";
+      await app.el(move).click();
+      if(wave&&!outcome.length){
+        const log=app.el("battleLog").textContent;
+        assert.match(log,phase==="2"?/calls Undertow/:/calls Abyssal Tide/);
+        assert.equal(log.includes("Timed Guard"),guardWaves);
+        damage[phase]=before-hp();
+      }
+    }
+    assert.deepEqual([...phases],["1","2","3"]);
+    assert.deepEqual(outcome,[true]);
+    assert.ok(Number(metrics(app)["Squad EXP"])>0);
+    assert.equal(collection(app).length,1);
+    await returnToWorld(app);
+    const [member]=app.bridge.party().roster;
+    assert.ok(member.hp>0&&member.hp<member.max);
+    app.bridge.write(JSON.stringify({stage:4,area:"archive"}));
+    open(app,"deep");
+    assert.equal(arena.moonPhase,undefined);
+    assert.equal(arena.moonWave,undefined);
+    assert.equal(strip.hidden,true,"the later Abyssalord encounter has its own rules");
+    return damage;
+  }
+  const direct=await challenge(false),guarded=await challenge(true);
+  assert.ok(direct[3]>direct[2]);
+  for(const phase of [2,3])assert.ok(guarded[phase]>0&&guarded[phase]<direct[phase]/2);
+});

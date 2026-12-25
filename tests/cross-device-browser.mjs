@@ -973,3 +973,125 @@ test(engineName+' / Coralith challenge tap does not leak into battle controls',{
   assert.match(await page.locator('#battleArena').innerText(),/Coralith/i)
  }finally{await context.close()}
 });
+
+test(engineName+' / Moonwake interiors, reversible tides and one-time quest rewards',{timeout:120000},async()=>{
+ const [,options]=profiles.find(([,p])=>p.viewport.width===390)||profiles[0];
+ const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ try{
+  await isolate(context);
+  await context.addInitScript(()=>{
+   if(window!==window.top||localStorage.getItem('scanbornLostChartV1'))return;
+   const lead={barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:12,xp:10,attack:23,defence:19};
+   localStorage.setItem('monsterCollection',JSON.stringify([lead]));
+   localStorage.setItem('scanbornStoryPartyV1',JSON.stringify({order:[lead.barcode],hp:[[lead.barcode,12]]}));
+   localStorage.setItem('monsterInventory',JSON.stringify({potion:1,xp_charged:1}));
+   localStorage.setItem('monsterHunterEconomy','25');
+   localStorage.setItem('scanbornLostChartV1',JSON.stringify({
+    stage:4,area:'reef',sailed:true,forged:true,rang:true,shell:true,visited:true,
+    sightings:['Gustrel','Coralith','Razorfinn'],lead:'Tideclaw',field:{cleared:[0,1,2]},
+    roads:{active:-1,won:[0,1]},wins:['rivenReef','nella'],low:false,moon:{unlocked:true}
+   }));
+  });
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  const story=async()=>{
+   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
+   return page.frames().find(f=>f.url().includes('/chart/index.html'))
+  };
+  await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
+  let frame=await story();
+  const icon=await frame.waitForFunction(()=>{
+   const b=buttons.find(b=>b.label==='Reef map');
+   return b&&{x:b.x+b.w/2,y:b.y+b.h/2}
+  });
+  const view=frame.locator('#world'),position=await icon.jsonValue();
+  if(options.hasTouch)await view.tap({position});else await view.click({position});
+  assert.equal(await frame.evaluate(()=>modal?.type),'map');
+
+  // The shop and the free clinic must be accessible from a new reef save.
+  const visit=dest=>frame.evaluate(dest=>{
+   go(dest);
+   for(let n=0;n<500&&(step||route.length||arrive);n++)moveFrame(160);
+   return scene
+  },dest);
+  assert.equal(await visit('moonClinic'),'moonClinic');
+  await visit('moonNurse');
+  await frame.locator('#townPanel[open]').getByRole('button',{name:'Heal my team'}).click();
+  assert.equal(await frame.evaluate(()=>{const lead=chartHost.party().roster[0];return lead.hp===lead.max}),true);
+  await frame.locator('#townPanel header button').click();
+  assert.equal(await visit('moonMart'),'moonMart');
+  await visit('moonVendor');
+  await page.locator('#marketplaceSection').waitFor({state:'visible',timeout:8000});
+  await page.locator('#storyReturn').click();
+  frame=await story();
+  assert.equal(await frame.evaluate(()=>scene),'moonMart');
+  assert.equal(await visit('moonExit'),'reef');
+
+  const tour=await frame.evaluate(()=>{
+   function walk(){
+    for(let i=0;i<500&&(step||route.length||arrive);i++)moveFrame(160);
+    if(step||route.length||arrive)throw Error('Stalled in '+scene);
+    draw()
+   }
+   function visit(dest,where,type){
+    go(dest);walk();
+    if(scene!==where||type&&modal?.type!==type)throw Error(dest+' opened '+modal?.type+' at '+scene+' '+player.x+','+player.y);
+   }
+   function tap(label){
+    draw();
+    const b=buttons.find(b=>b.label===label);
+    if(!b)throw Error('Missing '+label);
+    clickAt(b.x+b.w/2,b.y+b.h/2,1)
+   }
+   function accept(id){
+    if(modal?.job!==id)throw Error('Missing request '+id);
+    tap('Accept request');closePanel()
+   }
+   function claim(id){
+    if(modal?.job!==id||!moon.entry(id).ready)throw Error('Incomplete '+id);
+    tap('Claim reward');
+    if(!moon.entry(id).done||chartHost.reefReward(id)!==false)throw Error('Invalid reward settlement '+id);
+    tap('Keep exploring')
+   }
+   if(progress.low||!progress.moon.unlocked||objectFor('moon_lux'))throw Error('Expected high tide');
+   visit('moonCave','reef','dialogue');closePanel();
+   visit('moonHome','moonHome');visit('moonLog','moonHome','dialogue');advance();accept('fisher');
+   visit('moonLab','moonLab');visit('moonScope','moonLab','dialogue');advance();accept('crystals');
+   visit('moonMara','reef','moonCard');accept('nets');
+   for(let n=0;n<3;n++)visit('moonNet'+n,'reef');
+   claim('nets');
+   visit('altar','reef','dialogue');advance();
+   if(!progress.low||modal?.type!=='ebb')throw Error('Sluice did not change tide');
+   closePanel();
+   visit('moonLost','reef','dialogue');advance();claim('fisher');
+   visit('moonSeal0','reef','dialogue');
+   if(progress.moon.seals.length!==0)throw Error('Unchallenged warden unlocked a tablet');
+   visit('moon_lux','reef','moonCard');
+   if(modal.rival.id!=='lux')throw Error('Missing warden');
+   visit('moonCave','moonCave');
+   // (7,11) is a normal cave tile, even though it exits smaller buildings.
+   walkTo(loc(7,11));walk();
+   if(scene!=='moonCave'||!same(player,loc(7,11)))throw Error('Cavern path exits unexpectedly');
+   for(let n=0;n<5;n++)visit(moon.roomGoal().target,'moonCave');
+   claim('crystals');
+   visit('moonCaveChest','moonCave','dialogue');closePanel();
+   return [progress.moon.shards.length,moon.kits(),moon.roomGoal().target]
+  });
+  assert.deepEqual(tour,[5,1,'moonExit']);
+  const rewards=()=>page.evaluate(()=>{
+   const bag=JSON.parse(localStorage.getItem('monsterInventory'));
+   return [bag.potion,bag.xp_charged,Number(localStorage.getItem('monsterHunterEconomy'))]
+  });
+  assert.deepEqual(await rewards(),[4,3,145]);
+  await page.reload({waitUntil:'domcontentloaded'});frame=await story();
+  assert.deepEqual(await frame.evaluate(()=>[scene,progress.low,moon.roomGoal().target,moon.kits(),
+   ['nets','crystals','fisher'].map(k=>moon.entry(k).done)]),['moonCave',true,'moonExit',1,[true,true,true]]);
+  assert.equal(await visit('altar'),'reef');
+  await frame.evaluate(()=>advance());
+  await page.reload({waitUntil:'domcontentloaded'});frame=await story();
+  assert.deepEqual(await frame.evaluate(()=>[scene,progress.low,progress.moon.unlocked,progress.moon.shards.length,
+   progress.moon.rescued,!!objectFor('moon_lux'),chartHost.reefReward('crystals')]),['reef',false,true,5,true,false,false]);
+  assert.deepEqual(await rewards(),[4,3,145]);
+  assert.deepEqual(errors,[])
+ }finally{await context.close()}
+});

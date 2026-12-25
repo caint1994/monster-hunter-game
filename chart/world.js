@@ -4,7 +4,7 @@
 // This world owns the device checkpoint. The parent game owns combat and rewards.
 const screenEl=document.getElementById('world'),g=screenEl.getContext('2d',{alpha:false});
 const images={};
-for(let key of ['lyra','marina','riven','Tideclaw','Emberfang','Prismwing','Riptalon','Voltrix','Stormvex','Abyssalord','Lavabastion','Solmystra','Krakenor','cinder','Infernodrake','Blazetail','terra','Oaklord','Thundermaw','Thundoraptor','Frosttitan','Zephyris','Tempestalon','Steelarchon','Scorpionyx',...toxicKinds,...metalKinds,...frostKinds,...leafKinds,...species]){
+for(let key of ['Luminala','lyra','marina','riven','Tideclaw','Emberfang','Prismwing','Riptalon','Voltrix','Stormvex','Abyssalord','Lavabastion','Solmystra','Krakenor','cinder','Infernodrake','Blazetail','terra','Oaklord','Thundermaw','Thundoraptor','Frosttitan','Zephyris','Tempestalon','Steelarchon','Scorpionyx',...toxicKinds,...metalKinds,...frostKinds,...leafKinds,...species]){
  // Most regions are not visited in a single sitting. Decode artwork on first use.
  let cached;
  Object.defineProperty(images,key,{enumerable:true,get(){
@@ -16,7 +16,7 @@ for(let key of ['lyra','marina','riven','Tideclaw','Emberfang','Prismwing','Ript
   return cached
  },set(image){cached=image}});
 }
-const areaNames={awakening:'The Awakening',skyvault:'Sky Vault',wellspring:'The Wellspring',sourcehall:'Source Hall',emberdeep:'Emberdeep',crucible:'The Crucible',undersea:'The Undersea',oldtown:'Genesis  ·  11:59',archive:'Signal Archive',starfall:'Starfall Isles',orrery:'Observatory',dusk:'Duskport',beacon:'Lantern room',fen:'Glassfen',ruins:'Sunken Ruins',sanctum:'Glass Sanctum',iron:'Ironveil',tunnels:'Abandoned railway',foundry:'Old Foundry',reach:'Skyreach',aerie:'Windway',eye:'Eye of the Storm',pass:'Frostlock Pass',glacier:'Crystal Caves',icevault:'Aurora Vault',spire:'Stormspire',grid:'Power Station',summit:'High Array',wood:'Verdant Hollow',canopy:'Highbough',root:'Rootheart',ember:'Emberfall',mine:'Lava Caves',heart:'Crater Heart',lodge:'Ash Inn',smithy:'Ember Forge',reef:'Moonwake Reef',shrine:'Anchor Shrine',coast:'Tidal Coast',cove:'Brinebell Cove',inn:'Tide Inn',forge:'Bell Workshop',city:'Genesis City',lighthouse:'Beacon Point',clinic:'Healing Centre',cafe:'Sunrise Café',postoffice:'Post Office',museum:'Tide Museum',lab:'Genesis Lab',arena:'Training Arena',shop:'Harbour Market',home:'Garden Cottage'};
+const areaNames={moonClinic:'Healing Centre',moonMart:'Reef Shop',moonHome:'Netmaker’s Cottage',moonLab:'Reef Research Lab',moonCave:'Crystal Caverns',awakening:'The Awakening',skyvault:'Sky Vault',wellspring:'The Wellspring',sourcehall:'Source Hall',emberdeep:'Emberdeep',crucible:'The Crucible',undersea:'The Undersea',oldtown:'Genesis  ·  11:59',archive:'Signal Archive',starfall:'Starfall Isles',orrery:'Observatory',dusk:'Duskport',beacon:'Lantern room',fen:'Glassfen',ruins:'Sunken Ruins',sanctum:'Glass Sanctum',iron:'Ironveil',tunnels:'Abandoned railway',foundry:'Old Foundry',reach:'Skyreach',aerie:'Windway',eye:'Eye of the Storm',pass:'Frostlock Pass',glacier:'Crystal Caves',icevault:'Aurora Vault',spire:'Stormspire',grid:'Power Station',summit:'High Array',wood:'Verdant Hollow',canopy:'Highbough',root:'Rootheart',ember:'Emberfall',mine:'Lava Caves',heart:'Crater Heart',lodge:'Ash Inn',smithy:'Ember Forge',reef:'Moonwake Reef',shrine:'Anchor Shrine',coast:'Tidal Coast',cove:'Brinebell Cove',inn:'Tide Inn',forge:'Bell Workshop',city:'Genesis City',lighthouse:'Beacon Point',clinic:'Healing Centre',cafe:'Sunrise Café',postoffice:'Post Office',museum:'Tide Museum',lab:'Genesis Lab',arena:'Training Arena',shop:'Harbour Market',home:'Garden Cottage'};
 const people={clinic:'nurse',lighthouse:'lightkeeper',cafe:'baker',postoffice:'postmaster',museum:'curator',lodge:'lodgeHost',smithy:'anvil',inn:'host',forge:'smith',lab:'lyra',arena:'riven',shop:'merchant',home:'neighbour'};
 const names={nurse:'Medic Iris',lightkeeper:'Keeper Sol',postmaster:'Postmaster Nell',baker:'Chef Poppy',curator:'Curator Ash',quayKit:'Dockhand Rue',quayAda:'Courier Ada',quayTom:'Fisher Tom',quayBo:'Gardener Bo',quayMia:'Apprentice Mia',quayLin:'Scout Lin',quayFin:'Trader Fin',quayEve:'Sailor Eve',skyLyra:'Dr. Lyra',skyRiven:'Riven',springLyra:'Dr. Lyra',springRiven:'Riven',kilnRiven:'Riven',kilnCinder:'Warden Cinder',deepRiven:'Riven',deepMarina:'Keeper Marina',memoryLyra:'Dr. Lyra',starRiven:'Riven',starIona:'Pilot Iona',portMarina:'Keeper Marina',portIona:'Pilot Iona',fenTerra:'Guardian Terra',fenRiven:'Riven',fenIona:'Pilot Iona',iona:'Pilot Iona',railSora:'Captain Sora',railFlint:'Smith Flint',ironRiven:'Riven',sora:'Captain Sora',airPip:'Pip',windRiven:'Riven',eira:'Guide Eira',pippa:'Pippa',snowRiven:'Riven',juno:'Engineer Juno',finch:'Courier Finch',rivenSky:'Riven',rivenTree:'Riven',ivy:'Archivist Ivy',seedKeeper:'Seed keeper Wren',lodgeHost:'Innkeeper Rue',anvil:'Smith Flint',terra:'Guardian Terra',rivenReef:'Riven',nella:'Nella',skipper:'Angler Sol',keeper:'Keeper Marina',cinder:'Warden Cinder',host:'Innkeeper Dawn',smith:'Bellmaker Bram',warden:'Warden Nell',fisher:'Angler Sol',captain:'Captain Finn',lyra:'Dr. Lyra',riven:'Riven',marina:'Keeper Marina',merchant:'Pip',neighbour:'Fern',sailor:'Dockhand Kit',guide:'Seeker guide'};
 const outside=[
@@ -65,7 +65,7 @@ function resize(){
  if(scene==='beacon')Z=Math.min(Math.max(H/440,W/398),H/235);
  if(scene==='heart')Z=Math.min(Math.max(H/336,W/336),H/195);
  if(scene==='shrine')Z=Math.min(Math.max(H/336,W/304),H/195);
- if(scene==='coast'||scene==='cove'||onRoad()&&[0,1].includes(progress.roads.active))Z=Math.min(Math.max(W/222,H/435),H/188,2.6);
+ if(scene==='coast'||scene==='cove'||scene==='reef'||scene==='moonCave'||onRoad()&&[0,1].includes(progress.roads.active))Z=Math.min(Math.max(W/222,H/435),H/188,2.6);
  surface.width=Math.ceil(W/Z);surface.height=Math.ceil(H/Z);mainLayer=surface.getContext('2d');mainLayer.imageSmoothingEnabled=false;
  if(modal?.type==='fieldMenu')draw();
 }
@@ -84,7 +84,8 @@ function beings(){
  if(onMountain())return scene==='spire'?skyFolk:[];
  if(inWood())return scene==='wood'?woodNPC:scene==='canopy'?treeNPC:[];
  if(flameMap(scene))return scene==='ember'?fireNPC:[];
- if(thirdMap())return scene==='reef'?reefPeople:shrinePeople;
+ if(reefRooms.includes(scene))return moonRooms.people(scene);
+ if(thirdMap())return scene==='reef'?moon.people():shrinePeople;
  if(!outsideMap())return [{kind:people[scene],x:7,y:5,skin:brine.hostSkin(scene)||tidal.hostSkin(scene)||quay.hostSkin(scene)||(scene==='lodge'?'neighbour':scene==='smithy'?'merchant':undefined)}];
  return scene==='city'?[...outside,...quay.walkers]:scene==='coast'?[...beachNPC,...tidal.walkers]:[...coveNPC,...brine.walkers]
 }
@@ -94,11 +95,13 @@ function objects(){
 }
 function baseObjects(){
  if(onRoad())return roadObjects();
+ if(reefRooms.includes(scene))return moon.roomObjects();
  if(!outsideMap())return [{x:7,y:11,type:'exit',action:'Leave'},{...beings()[0],type:'person',action:'Talk'}];
  const list=[
   ...doors().map(b=>({...b,type:'building',action:'Enter'})),
   ...beings().map(p=>({...p,type:'person',action:'Talk'}))
  ];
+ if(scene==='reef')return [...list,...thirdSites(),...moon.items()];
  if(scene==='coast')return [...list,...trails(),...tidal.items()];
  if(scene!=='city')return [...list,...trails()];
  return [...list,...quay.treasures(),...towers.map((t,i)=>({...t,type:'beacon',i,action:'Scan'})),{x:22,y:16,type:'fountain',action:'Check'}]
@@ -106,6 +109,8 @@ function baseObjects(){
 function findObj(type,k){return objects().find(o=>o.type===type&&(k==null||o.kind===k||o.i===k))}
 function objective(){
  if(onRoad())return roadGoal();
+ if(reefRooms.includes(scene))return moon.roomGoal();
+ if(scene==='reef'&&moon.loose()&&progress.message&&!progress.roads.won.includes(2))return moon.trail();
  if(!outsideMap()&&region()==='city'&&progress.stage===3&&quay.burning())return {target:'escapee',title:'Fire on Sunwake Quay'};
  if(!previewMode&&progress.field&&progress.stage>=2&&!progress.field.cleared.includes(districtIndex())&&
     scene===districts[districtIndex()].areas[0]&&
@@ -137,6 +142,7 @@ function objective(){
  return coastGoal()
 }
 function objectFor(dest){
+ if(reefRooms.includes(scene))return objects().find(o=>o.kind===dest)||findObj('exit');
  if(!outsideMap())return findObj(scene===dest?'person':'exit');
  return typeof dest==='number'?findObj('beacon',dest):objects().find(o=>o.kind===dest)
 }
@@ -180,11 +186,11 @@ function walkTo(spot,object=null,after=null){
  if(object?.kind==='elevator'&&!progress.storm.power){toast('Restore power at the switchboard.');return}
  if(object?.kind==='grove'&&!progress.wood.open){toast('Open the root seal by the river first.');return}
  if(object?.kind==='sanctum'&&!progress.fire.bridge){toast('Cool the crossing first.');return}
- if(object?.kind==='vault'&&!progress.low){toast('The path is submerged. Open the sluice.');return}
+ if(scene==='reef'&&['vault','moonCave'].includes(object?.kind)&&!progress.low)return moon.submerged();
  const start=step?step.to:player;
  let ends=object&&!['exit','building','gate','bell','site'].includes(object.type)?Object.values(dirs).map(([x,y])=>loc(spot.x+x,spot.y+y)):[spot];
  // Leave room for the escaped Scanborn's larger field sprite.
- const large=object?.kind==='pierVolt'||object?.kind==='stepsBeast'||scene==='coast'&&object?.kind==='escapee';
+ const large=object?.kind==='pierVolt'||object?.kind==='stepsBeast'||(scene==='coast'||scene==='reef')&&object?.kind==='escapee';
  if(large)ends.push(...Object.values(dirs).map(([x,y])=>loc(spot.x+2*x,spot.y+2*y)));
  let path=pathTo(start,ends);
  if(!path&&!object){for(let i=1;i<=2&&!path;i++){
@@ -198,7 +204,7 @@ function walkTo(spot,object=null,after=null){
 function go(dest){
  if(modal)closePanel();
  const o=objectFor(dest);if(!o)return;
- walkTo(o,o,!outsideMap()&&scene!==dest?()=>go(dest):null)
+ walkTo(o,o,reefRooms.includes(scene)?(o.type==='exit'&&dest!==o.kind?()=>go(dest):null):!outsideMap()&&scene!==dest?()=>go(dest):null)
 }
 function changeRoom(id,after){
  const door=doors().find(b=>b.kind===scene);
@@ -216,7 +222,8 @@ function moveFrame(dt){
      (progress.roads.active!==1||!steps.surge()&&Math.abs(player.y-stepsY(player.x))<=1&&!arrive)){
    player.dir='right';meetRoad(roadRivals()[roadWins(progress.roads.active)]);return
   }
-  if(!route.length&&!arrive&&!outsideMap()&&player.x===7&&player.y===11){changeRoom(region());return}
+  if(!route.length&&!arrive&&reefRooms.includes(scene)&&same(player,findObj('exit'))){moon.leave();return}
+  if(!route.length&&!arrive&&!outsideMap()&&!reefRooms.includes(scene)&&player.x===7&&player.y===11){changeRoom(region());return}
  }
  if(!route.length&&arrive){
   let fn=arrive;arrive=null;routeTarget=null;fn();return;
@@ -246,6 +253,8 @@ function useAction(){
 }
 function interact(o,after=null){
  pause();if(o.type!=='building')player.dir=facing(player,o);
+ if(reefRooms.includes(scene))return moon.inside(o,after);
+ if(scene==='reef'&&moon.meet(o))return;
  if(o.local)return towns.meet(o);
  if(scene==='cove'&&(o.type==='treasure'||o.type==='bell'||o.walker||o.kind==='warden'||o.kind==='fisher'&&!progress.shell))return brine.meet(o);
  if(brineRooms.includes(scene)&&o.type==='person')return brine.counter(scene);

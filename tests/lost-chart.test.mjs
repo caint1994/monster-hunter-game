@@ -560,3 +560,24 @@ test('Riven result presentation saves the victory before revealing the Continue 
   await vm.runInContext('result({phase:"done",team:[{hp:63}],result:"Victory"})',ctx);
   assert.deepEqual(calls,['saved','button','shown']);assert.equal(ctx.presented,true);
 });
+
+test('the two ruin wardens require the exposed reef, while local challengers accept either tide',()=>{
+  function tryBattle(id,overrides={}){
+    let launched=false;
+    const {game,frame}=fixture(false,{battle:()=>{launched=true;return true}});
+    game.start();
+    const bridge=frame().scanbornChart;
+    bridge.ready();
+    bridge.write(JSON.stringify({stage:4,area:'reef',visited:true,low:false,roads:{active:-1,won:[0,1]},...overrides}));
+    assert.equal(bridge.battle('moon:'+id,()=>{}),launched);
+    return launched
+  }
+  for(const id of ['aya','ivo','lux','sol']){
+    assert.equal(tryBattle(id),id==='aya'||id==='ivo');
+    assert.equal(tryBattle(id,{low:true}),true);
+    for(const elsewhere of [{area:'shrine'},{visited:false},{roads:{active:2}}]){
+      assert.equal(tryBattle(id,{low:true,...elsewhere}),false);
+    }
+  }
+  assert.equal(tryBattle('unknown',{low:true}),false);
+});
