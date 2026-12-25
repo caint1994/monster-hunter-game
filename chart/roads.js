@@ -4,7 +4,7 @@
 // Stable journey IDs. Future regions append to this list without changing old saves.
 // A road is a walkable scene between its endpoints. Finishing a duel never sets a chapter flag.
 const districts=[
- ['Genesis City','city lab arena shop home','Genesis Lab · Harbour · Training Arena','Meet Dr. Lyra and restore the harbour relays.',22,18],
+ ['Genesis City','city lab arena shop home lighthouse clinic postoffice cafe museum','Genesis Lab · Harbour · Training Arena','Meet Dr. Lyra and restore the harbour relays.',22,18],
  ['Tidal Coast','coast cove inn forge','Brinebell Cove · Tide Inn · Bell Workshop','Ring the bell and visit Angler Sol.',8,19],
  ['Moonwake Reef','reef shrine','Tide sluice · Moon Gate · Anchor Shrine','Bring the Tidal Crest to Marina.',9,24],
  ['Ember Crater','ember mine heart lodge smithy','Emberfall · Lava Caves · Crater Heart','Recover the Ember Crown.',8,24],

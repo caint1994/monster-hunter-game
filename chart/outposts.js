@@ -5,7 +5,7 @@ const towns=(()=>{
  const root=document.getElementById('townPanel');
  const spots=[
   // Centre, shop (Genesis uses its existing Market), residents, escape
-  [[18,19],null,[21,22],[25,21],[28,19]],
+  [null,null,[21,22],[25,21],[56,19]],
   [[9,14],[12,19],[10,25],[15,18],[15,22]],
   [[10,21],[14,24],[10,23],[15,18],[18,25]],
   [[10,20],[13,25],[10,29],[14,21],[17,27]],
@@ -43,7 +43,7 @@ const towns=(()=>{
   ['Last ascent','The last supply flight is waiting. Help the route trainers get ready to defend it.']
  ];
  const reports=[
-  ['A parcel split open at the ferry office. Cindercub jumped out of the barcode and set the mooring ropes alight!','The dockhands save the ferry. A strip of scorched paper points out to sea.'],
+  ['Cindercub burst through a parcel’s barcode. The stalls are burning! Stop it before the fire reaches the ferry.','The fire is out! The stalls are safe and the Tide Museum has reopened. We found a scorched barcode in the ropes.'],
   ['Stormvex burst out of a crate of bell parts. Every flash sends another boat towards the rocks.','The false lights go out. The boats turn back towards the bell.'],
   ['A torn bait label let Reefrazor loose. It’s cutting the nets that protect the tide sluice.','The keeper pulls the last net tight. The sluice is safe.'],
   ['Cragclaw crawled out of an ore tag and knocked the brakes off a mine cart.','The smith catches the cart. A black star is stamped on its tag.'],
@@ -106,6 +106,10 @@ const towns=(()=>{
  }
  function seek(i,kind){
   close();
+  if(i===0&&['clinic','supplies'].includes(kind)){
+   if(area()!==0||onRoad())travelKnown(0);
+   return quay.service(kind==='clinic'?'clinic':'shop')
+  }
   if(satellites[scene]&&area()===i&&['clinic','supplies'].includes(kind))return go(kind);
   if(scene!==districts[i].areas[0])travelKnown(i);
   if(scene!==districts[i].areas[0])return;
@@ -189,6 +193,9 @@ const towns=(()=>{
   if(progress.stage>=2&&!progress.field.cleared.includes(i))action('Find escaped '+opponent(i),()=>seek(i,'escapee'),'alert',body);
   else if(progress.field.cleared.includes(i))node('p','✓  '+opponent(i)+' defeated  ·  District safe','note',body);
   if(roadOpen(i))action('Route '+crossings[i].number+'  ·  '+roadWins(i)+' / '+rivalCount(i)+' rivals',()=>{close();takeRoad(i)},'',body);
+  if(i===0){
+   action('Explore Genesis City',cityGuide,'',body)
+  }
   node('h3','Local requests','',body);
   for(const n of [0,1]){
    const q=task(i,n),b=action(q.who+'  ·  '+status(q),()=>seek(i,keys[2+n]),'request',body);
@@ -198,6 +205,22 @@ const towns=(()=>{
   node('h3','Town seals   '+badges.length+' / '+districts.length,'',body);
   node('p',badges.length?badges.map(k=>seals[k]).join('  ·  '):'Finish both requests here to earn the '+seals[i]+' seal.','note',body);
   action('My team',()=>team(),'',body)
+ }
+ function cityGuide(){
+  const body=panel('Genesis City','Walking guide');
+  const list=node('div',null,'pair',body);
+  for(const b of cityBuildings){
+   action(b.name,()=>{close();if(onRoad())travelKnown(0);go(b.kind)},'',list)
+  }
+  action('Harbour',()=>seek(0,'marina'),'',list);
+  const stamps=progress.field.stamps;
+  node('h3','Harbour stamps   '+stamps.length+' / 4','',body);
+  node('p','Each hidden stamp unlocks a permanent shortcut from this guide.','note',body);
+  for(const s of quay.stashes){
+   if(stamps.includes(s.id))action('Travel to '+s.name,()=>{close();quay.warp(s)},'primary',body);
+   else node('p',s.hint,'note',body)
+  }
+  action('Back to town directory',directory,'',body)
  }
  function escape(i){
   const name=opponent(i),body=panel(name,'Barcode escape  ·  '+districts[i].name);
@@ -210,7 +233,8 @@ const towns=(()=>{
     closePanel();
     if(!won)return toast(name+' is still loose. Return when you’re ready.');
     progress.field.cleared.push(i);remember(true);
-    talk('lyra',[reports[i][1]],'Continue')
+    if(i===0)quay.putOut(reports[0][1]);
+    else talk('lyra',[reports[i][1]],'Continue')
    })
   },'primary',body);
   action('Check team',()=>team(),'',body)
@@ -241,7 +265,7 @@ const towns=(()=>{
   },'primary',body);
   else if(!msg)node('p','Everyone is at full health.','note',body);
   action('My team',()=>team(),'',body);
-  action('Back to town',close,'',body)
+  action('Back to town',()=>{close();if(scene==='clinic')walkTo(findObj('exit'),findObj('exit'))},'',body)
  }
  function team(msg=''){
   if(previewMode)return toast('Leave preview to change your team.');
@@ -352,5 +376,5 @@ const towns=(()=>{
   text(m.hp?m.hp+' / '+m.max+' HP':'Fainted',x,y+18,11,m.hp?aqua:'#ff9477','center',800,w-6);
   hit(x-w/2,y-18,w,47,'My team',()=>team())
  }
- return {positions,meet,shop,team,directory,lead,refreshAfterBattle,beforeBattle,blockDeparture,creature,drawLocal,label,hud}
+ return {positions,meet,shop,clinic,cityGuide,team,directory,lead,refreshAfterBattle,beforeBattle,blockDeparture,creature,drawLocal,label,hud}
 })();
