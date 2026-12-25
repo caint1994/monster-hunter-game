@@ -310,8 +310,8 @@ function celebrate(found){
    box(u-4,v-1,8,2,0,gold);box(u-1,v-4,2,8,0,gold)
   }
  }
- text(found?'Aqua  ·  Level 1':'3 / 3 relays restored',cx,b-99,16,aqua,'center',800);
- text(found?'Add more by scanning real barcodes in Scanborn.':'The route to Tidal Coast is open.',cx,b-78,14,cream,'center',600,w-22);
+ text(found?'Aqua  ·  Story partner':'3 / 3 relays restored',cx,b-99,16,aqua,'center',800);
+ text(found?(modal.owned?'Tideclaw is now in your collection.':'Your existing collection is unchanged.'):'The route to Tidal Coast is open.',cx,b-78,14,cream,'center',600,w-22);
  if(found)button(x+13,b-60,w-26,43,'Walk to Riven’s arena',()=>go('arena'));
  else{
   button(x+13,b-60,(w-34)*.53,43,'Walk Route 01',()=>sail('coast'));
@@ -479,6 +479,9 @@ function overlay(d){
 // The animated rival arena owns its own canvas and controls during these fights.
 function inRivalBattle(){return modal?.type==='roadBattle'||modal?.type==='trainingBattle'}
 function draw(){
+ // Dialogue and menu actions may park this frame during the same input event.
+ // Never draw into its hidden canvas; the host redraws it on resume.
+ if(chartHost.paused)return;
  buttons=[];
  if(inRivalBattle())return;
  if(modal?.type==='title'){startScreen();return}

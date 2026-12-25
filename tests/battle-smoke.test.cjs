@@ -922,7 +922,7 @@ test("First Hunt awards one Common starter and 25 Seeker EXP without recording a
   await app.el("scanFirstHunt").click();
   assert.ok(findText(app.el("monsterPanel"), "Common | Level 1"));
 
-  // A reload and a different scan method retain the original random choice.
+  // A reload and a different scan method retain Lyra’s canonical starter.
   const expansion = JSON.parse(app.storage.get("monsterDiscoveryExpansion"));
   assert.equal(savedMonsters(app).length,1);
   const retry = createGame("[]", "", () => 0.98, null, null, null, null, null, null, {expansion});
@@ -968,20 +968,39 @@ test("First Hunt awards one Common starter and 25 Seeker EXP without recording a
   assert.equal(JSON.parse(afterDismissal.storage.get("monsterHunterMissions")).seekerXP,25,"Dismissing the starter cannot reset Seeker progression");
 });
 
-test("First Hunt varies by save and restores the opening step for empty saves that previously skipped it", async () => {
-  const expansion = {claims: {}, equipped: {}, eggs: {}, skins: {}, firstHuntDismissed: true};
-  const families = new Set();
-  for (const roll of [0, 0.26, 0.51, 0.99]) {
+test("First Hunt matches Lyra’s Tideclaw across saves and restores the opening step for empty saves that previously skipped it", async () => {
+  for (const [roll, pendingFamily] of [[0,undefined],[0.26,"fire"],[0.51,"electric"],[0.99,"water"]]) {
+    const expansion = {claims: {}, equipped: {}, eggs: {}, skins: {}, firstHuntDismissed: true, firstHuntFamily:pendingFamily};
     const app = createGame("[]", "", () => roll, null, null, null, null, null, null, {expansion});
     assert.equal(app.el("firstHuntSection").style.display, "block");
     await app.el("scanFirstHunt").click();
     assert.ok(findText(app.el("monsterPanel"), "SCANBORN COLLECTED!").disabled);
     const [starter] = savedMonsters(app);
+    assert.equal(savedMonsters(app).length, 1);
+    assert.equal(starter.barcode, "FIRST-HUNT");
+    assert.equal(starter.name, "Tideclaw");
+    assert.equal(starter.familyId, "water");
     assert.equal(starter.rarity, "Common");
     assert.equal(starter.level, 1);
-    families.add(starter.familyId);
+    assert.equal(starter.xp, 50);
+    assert.equal(JSON.parse(app.storage.get("monsterDiscoveryExpansion")).firstHuntFamily, "water");
+    assert.equal(JSON.parse(app.storage.get("monsterHunterMissions")).seekerXP, 25);
   }
-  assert.equal(families.size, 4);
+});
+
+test("First Hunt retains a previously collected non-Tideclaw starter without granting a replacement or extra XP", async () => {
+  const prior = {...monster, barcode:"FIRST-HUNT", name:"Emberfang", level:23, xp:19};
+  const app = createGame(JSON.stringify([prior]), "", null, null, null, null, null, null, null, {
+    expansion:{firstHuntFamily:"fire"},missions:{seekerXP:25}
+  });
+  const before = savedMonsters(app);
+  assert.equal(app.el("firstHuntSection").style.display, "none");
+  assert.equal(before[0].name, "Emberfang");
+  assert.equal(before[0].level, 23);
+  await scanFixture(app, "0200000000035");
+  assert.match(app.el("status").textContent, /reserved for your first Scanborn/);
+  assert.deepEqual(savedMonsters(app), before);
+  assert.equal(JSON.parse(app.storage.get("monsterHunterMissions")).seekerXP, 25);
 });
 
 test("First Hunt gives a smaller, weaker rival while regular battles keep their opening balance", async () => {
