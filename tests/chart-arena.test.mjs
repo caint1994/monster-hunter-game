@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const source=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
-const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','moonwake','moon-scenes',
+const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','moonwake','moon-scenes',
   'dusk-and-starfall','undersea-and-emberdeep','wellspring','awakening','world','rivals','duels'];
 const scripts=chapters.map(name=>[name,new vm.Script(source('chart/'+name+'.js'),{filename:name+'.js'})]);
 
@@ -53,7 +53,7 @@ function world(){
 
 test('all 90 rival battles use the advertised squads and open each road only on the final win',()=>{
   const {run,settle}=world();
-  run("scene='trail';progress.roads=newRoads()");
+  run("scene='trail';world={post:{x:12,y:24}};progress.roads=newRoads()");
   let fights=0;
   for(let i=0;i<15;i++){
     const count=run('rivalCount('+i+')');
@@ -69,6 +69,10 @@ test('all 90 rival battles use the advertised squads and open each road only on 
       if(i===1&&n===2){
         run("meetRoad(steps.people().find(o=>o.kind==='stepsBeast'));steps.engage()");
         assert.equal(settle('steps:coralith').roads.steps.clear,true);
+      }
+      if(i===2&&n===2){
+        run("meetRoad(objectFor('cutMina'));meetRoad(objectFor('cutTag'));meetRoad(objectFor('cutBeast'));cut.engage()");
+        assert.equal(settle('cut:blazetail').roads.cut.clear,true);
       }
       const id='route:'+i+(n?':'+n:'');
       const trainer=run('routeTrainer('+i+','+n+')');
@@ -399,4 +403,68 @@ test('Moonwake four extra rivals settle once and the wardens guard their tablets
   assert.equal(run("moon.entry('ruins').ready"),false);
   assert.equal(run("moon.meet(moon.items().find(o=>o.kind==='moonVault'));moon.entry('ruins').ready"),true);
   assert.equal(run("moon.items().some(o=>o.kind==='moonVault')"),false);
+});
+
+test('Cinder Cut investigations, rematches and escape victories respect the three crossing gates',()=>{
+ const {run,settle,requests}=world();
+ run("scene='trail';world={post:{x:12,y:24}};progress.roads=restoreRoads({stage:4,roads:{active:2,won:[0,1],beaten:[2,3,1]}})");
+ const meet=kind=>run("meetRoad(objectFor('"+kind+"'))");
+ const fight=kind=>{meet(kind);run("cut.engage()")};
+ const check=(gate,goal)=>assert.deepEqual([...run('[nextGate(),roadGoal().target]')],[gate,goal]);
+ check(51,'roadRival1');
+ fight('cutScout');fight('cutStoker');assert.equal(requests.length,0);
+ fight('cutMiner');settle('cut:miner',{won:false});
+ fight('cutMiner');settle('cut:miner');
+ fight('cutMiner');settle('cut:miner',{checkpoint:false});
+ check(51,'roadRival1');
+ meet('roadRival1');run('challengeRoad(2)');settle('route:2:1');
+ check(68,'cutMina');
+ run("openPanel('rivalIntro',{i:2,n:2});challengeRoad(2);openPanel('cutCard',{page:'alert'});cut.engage()");
+ assert.equal(requests.length,0);
+ assert.equal(run("!!objectFor('cutBeast')"),false);
+ meet('cutTag');check(68,'cutMina');
+ meet('cutMina');run('progress.roads=restoreRoads(progress)');check(68,'cutTag');
+ meet('cutTag');run('progress.roads=restoreRoads(progress)');check(68,'cutBeast');
+ fight('cutStoker');settle('cut:stoker');check(68,'cutBeast');
+ fight('cutBeast');settle('cut:blazetail',{won:false});check(68,'cutBeast');
+ fight('cutBeast');const save=settle('cut:blazetail');
+ assert.equal(save.roads.cut.clear,true);assert.deepEqual(save.roads.won,[0,1]);
+ assert.equal(run('modal.type'),'cutClear');
+ run('progress.roads=restoreRoads(progress)');check(83,'roadRival2');
+ assert.equal(run("!!objectFor('cutBeast')||!!objectFor('cutTag')"),false);
+ fight('cutScout');settle('cut:scout');check(83,'roadRival2');
+ meet('roadRival2');run('challengeRoad(2)');settle('route:2:2');
+ check(Infinity,'eastRoad');
+ assert.equal(run('progress.roads.cut.miner&&progress.roads.cut.stoker&&progress.roads.cut.scout'),true)
+});
+
+test('Cut mineral kits and rail pass survive reload, reject repeats and respect accessible stops',()=>{
+ const {run,writes,chartHost}=world();
+ run("scene='trail';world={post:{x:12,y:24}};progress.roads=restoreRoads({stage:4,roads:{active:2,won:[0,1,2],back:true}})");
+ assert.equal(run('roadGoal().target'),'westRoad');
+ assert.equal(run('progress.roads.cut.clear'),true);
+ run("let ore=objectFor('cutOre0');meetRoad(ore);meetRoad(ore);meetRoad(objectFor('cutVault'))");
+ assert.equal(writes.length,1);assert.equal(run('cut.kits()'),1);
+ assert.equal(run('progress.roads.cut.vault'),false);
+ chartHost.party=action=>action?false:{order:['A'],roster:[{code:'A',hp:2,max:50}]};
+ run('cut.heal()');assert.equal(run('cut.kits()'),1);
+ let healed=0;
+ chartHost.party=action=>action==='centre'?++healed:{order:['A'],roster:[{code:'A',hp:2,max:50}]};
+ run('const towns={refreshAfterBattle(){}};cut.heal();cut.heal()');
+ assert.equal(healed,1);
+ run("meetRoad(objectFor('cutWest'));cut.flip(0);cut.flip(1);cut.flip(2);cut.flip(2);meetRoad(objectFor('cutEast'));cut.flip(0);cut.flip(2)");
+ assert.deepEqual([...run('progress.roads.cut.levers')],[0,1]);
+ run("meetRoad(objectFor('cutVault'));meetRoad(objectFor('cutVault'));progress.roads=restoreRoads(progress)");
+ assert.equal(run('progress.roads.cut.vault'),true);
+ assert.equal(run('cut.kits()'),0);
+ assert.equal(writes.length,5);
+ const restore=run('restoreRoads');
+ for(const [wins,clear,count] of [[0,true,1],[1,true,4],[2,false,5],[2,true,6],[3,false,7]]){
+  const cut={found:[-1,0,1,2,3,4,5,6,6,7],used:100,trace:2,clear,miner:true,stoker:true,scout:true,levers:[1,0,1,5],vault:true};
+  const roads={won:wins===3?[0,1,2]:[0,1],active:2,beaten:[2,3,wins],cut};
+  const p=restore({stage:4,roads}).cut;
+  assert.equal(p.found.length,count);assert.equal(p.used,count);
+  assert.equal(p.vault,wins>=2);assert.equal(p.miner,wins>=1);assert.equal(p.stoker,wins>=2);
+  assert.equal(p.scout,count>=6);assert.equal(p.clear,count>=6)
+ }
 });

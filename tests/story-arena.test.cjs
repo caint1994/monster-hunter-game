@@ -378,7 +378,7 @@ test("abandoning a queued story turn restores the selected team and invalidates 
 });
 
 test("preview battles use a stand-in, disable items and leave saves untouched even on a win",async()=>{
-  for(const [id,roster=[]] of [["riven"],["riven",[starter]],["pier:voltrix"],["pier:angler"]]){
+  for(const [id,roster=[]] of [["riven"],["riven",[starter]],["pier:voltrix"],["pier:angler"],["cut:blazetail"],["cut:miner"]]){
     const app=world(roster);
     const before=Array.from(app.storage),outcomes=[];
     assert.equal(app.read("monsterInventory").potion,2);
@@ -677,4 +677,45 @@ test("Abyssalord telegraphs each tide before the player acts, rewards a timely G
   const direct=await challenge(false),guarded=await challenge(true);
   assert.ok(direct[3]>direct[2]);
   for(const phase of [2,3])assert.ok(guarded[phase]>0&&guarded[phase]<direct[phase]/2);
+});
+
+test("Cinder Cut rivals and Blazetail use the story squad, award EXP and leave the collection and ladders intact",async()=>{
+  const teams=new Set();
+  for(const [key,name,wins] of [["miner","Miner Tova",1],["stoker","Stoker Bram",2],["blazetail","Blazetail",2],["scout","Scout Lyne",2]]){
+    const app=world([{...starter,level:12}]);
+    const cut={trace:wins===2?2:0,clear:key==="scout"};
+    const slot=JSON.stringify({stage:4,roads:{active:2,won:[0,1],beaten:[0,0,wins],cut}});
+    app.bridge.write(slot);
+    const id="cut:"+key,plan=app.bridge.plan(id);
+    assert.equal(plan.maxLevel,22);
+    if(key==="blazetail")assert.deepEqual([...plan.names],["Blazetail"]);
+    else{
+      assert.equal(plan.trainer,name);
+      assert.equal(new Set(plan.names).size,3);
+      teams.add(plan.names.join(" "));
+    }
+    const outcome=open(app,id);
+    assert.ok(app.el("battleLog").textContent.includes(name));
+    await fight(app);
+    assert.deepEqual(outcome,[true],name);
+    assert.ok(Number(metrics(app)["Squad EXP"])>0);
+    await returnToWorld(app);
+    assert.equal(app.bridge.read(),slot);
+    assert.deepEqual(collection(app).map(m=>m.barcode),[starter.barcode]);
+    for(const ladder of ["standardCleared","rivalCleared"])assert.equal(app.read("monsterDiscoveryExpansion")?.[ladder]||0,0);
+  }
+  assert.equal(teams.size,3);
+});
+
+test("a lone Tideclaw can cross the final Cinder Cut gate after Blazetail",async()=>{
+  for(const level of [8,12,16]){
+    const app=world([{...starter,level}]);
+    const roads={active:2,won:[0,1],beaten:[0,0,2],cut:{trace:2,clear:true}};
+    app.bridge.write(JSON.stringify({stage:4,roads}));
+    assert.deepEqual([...app.bridge.plan("route:2:2").names],["Voltrix","Razorfinn","Zephyris"]);
+    const outcome=open(app,"route:2:2");
+    await fight(app);
+    assert.deepEqual(outcome,[true],"Level "+level);
+    await returnToWorld(app);
+  }
 });

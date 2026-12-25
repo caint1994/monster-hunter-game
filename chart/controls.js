@@ -73,7 +73,8 @@ function drawWorld(){
  const p=pos(player,step?.to||player),f=pos(follower,player);
  // Keep the Seeker in view to the left of the open menu.
  const menuOffset=modal?.type==='fieldMenu'?Math.min(surface.width*((H<=570&&W>=470) ? .305 : .215),214/Z):0;
- if(modal?.type==='stepsClear')steps.camera(p);
+ if(modal?.type==='cutClear')cut.camera(p);
+ else if(modal?.type==='stepsClear')steps.camera(p);
  else if(modal?.type==='brineFilm')brine.camera(p);
  else cameraFollow(modal?.type==='tideClear'?tidal.rescuePan(p.x):p.x+menuOffset,p.y-9);
  const c=mainLayer,time=reduced?0:now;
@@ -142,6 +143,7 @@ function drawWorld(){
   if(a.type==='fountain'){clockFountain(c,a.x,a.y-4,time);continue}
   if(a.type==='beacon'){drawBeacon(c,a.x,a.y,time,progress.lit.includes(a.i));continue}
   if(scene==='cove'&&a.kind==='fisher'&&!progress.rang)brine.mooring(c,a);
+  else if(a.kind==='cutBeast')paintCutBeast(c,a.x,a.y,time);
   else if(a.kind==='stepsBeast')paintStepsBeast(c,a.x,a.y,time);
   else if(a.kind==='pierVolt')pier.voltrix(c,a,time);
   else if(a.local)towns.drawLocal(c,a,time);
@@ -173,6 +175,7 @@ function drawLabels(){
   if(scene==='cove'&&brine.label(o,at,active))continue;
   if(scene==='coast'&&tidal.label(o,at))continue;
   if((scene==='reef'||reefRooms.includes(scene))&&moonScenes.label(o,at,active))continue;
+  if(o.cut&&cut.label(o,at,active))continue;
   if(o.steps&&steps.label(o,at,active))continue;
   if(o.pier&&pier.label(o,at,active))continue;
   if(o.type==='treasure'){hit(at.x-22,at.y-28,44,44,'Inspect',()=>walkTo(o,o));continue}
@@ -229,9 +232,9 @@ function controls(){
  text('›',sx+ww-13,ay-1,19,gold,'center');
  hit(sx,sy,ww,57,'Quest',()=>go(obj.target));
  icon(W-sx-75,sy+22,'map');icon(W-sx-22,sy+22,'menu');
- const atPier=onRoad()&&progress.roads.active===0,atSteps=onRoad()&&progress.roads.active===1;
- if(region()==='reef'||scene==='coast'||scene==='cove'||atPier||atSteps||scene==='city'&&H>=585&&!previewMode){
-  const x=W-sx-105,label=region()==='reef'?'Reef map':scene==='cove'?'Cove map':scene==='coast'?'Coast map':atPier?'Pier map':atSteps?'Steps map':'City map';
+ const atPier=onRoad()&&progress.roads.active===0,atSteps=onRoad()&&progress.roads.active===1,atCut=onRoad()&&progress.roads.active===2;
+ if(region()==='reef'||scene==='coast'||scene==='cove'||atPier||atSteps||atCut||scene==='city'&&H>=585&&!previewMode){
+  const x=W-sx-105,label=region()==='reef'?'Reef map':scene==='cove'?'Cove map':scene==='coast'?'Coast map':atPier?'Pier map':atSteps?'Steps map':atCut?'Cut map':'City map';
   box(x,sy+55,105,34,9,ink,'#72b4bb',1.5);
   text(label,x+43,sy+72,13,cream,'center',800);
   text('›',x+90,sy+71,19,gold,'center');
@@ -300,7 +303,7 @@ function dialogue(d){
  if(portrait)drawImageFit(portraitKey(d.who),x+6,Math.max(2,y-202),Math.min(width*.5,179),Math.min(208,y+4));
  panel(x,y,width,h);
  const head=names[d.who]||'Seeker';
- const coastalSkin=typeof moon!=='undefined'&&moon.portraits[d.who]||typeof steps!=='undefined'&&steps.portraits[d.who]||typeof brine!=='undefined'&&brine.portraits[d.who]||typeof tidal!=='undefined'&&tidal.portraits[d.who];
+ const coastalSkin=typeof cut!=='undefined'&&cut.portraits[d.who]||typeof moon!=='undefined'&&moon.portraits[d.who]||typeof steps!=='undefined'&&steps.portraits[d.who]||typeof brine!=='undefined'&&brine.portraits[d.who]||typeof tidal!=='undefined'&&tidal.portraits[d.who];
  const badge=coastalSkin||['iona','anvil','sora','merchant','eira','pippa','juno','finch'].includes(d.who);
  if(badge){
   disk(x+36,y+28,20,'#14273f',gold,1.7);
@@ -504,6 +507,7 @@ function overlay(d){
   case 'found':celebrate(true);break;
   case 'battle':battlePanel(d);break;
   case 'map':regionMap();break;
+  case 'cutCard':case 'cutSignal':cut.card(d);break;
   case 'stepsAlert':case 'stepsDuel':case 'stepsWin':case 'stepsFind':case 'stepsBell':steps.card(d);break;
   case 'pierAlert':case 'pierFind':case 'pierDuel':case 'pierWin':pier.card(d);break;
   case 'rivalIntro':case 'routeClear':case 'chartNote':roadPanel(d);break;
@@ -557,6 +561,7 @@ function draw(){
  drawWorld();
  if(modal?.type==='brineFilm')return brine.film(modal);
  if(modal?.type==='tideClear')return tidal.clearScene(modal);
+ if(modal?.type==='cutClear')return cut.clearScene(modal);
  if(modal?.type==='stepsClear')return steps.clearScene(modal);
  if(modal?.type==='moonFilm')return moonScenes.film(modal);
  if(modal?.type==='pierClear')return pier.clearScene(modal);
@@ -644,6 +649,7 @@ function keyHandle(e){
  if(e.metaKey||e.ctrlKey||e.altKey||inRivalBattle()||chartHost.paused)return;
  if(modal?.type==='town'||modal?.type==='quayClear'||modal?.type==='pierClear'||modal?.type==='tideClear')return;
  if(modal?.type==='moonFilm'){if(['Enter','Escape',' '].includes(e.key))moonScenes.finish(modal);return}
+ if(modal?.type==='cutClear'){if(['Enter','Escape',' '].includes(e.key))cut.finish();return}
  if(modal?.type==='stepsClear'){if(['Enter','Escape',' '].includes(e.key))steps.finish();return}
  if(modal?.type==='brineFilm'){if(['Enter','Escape',' '].includes(e.key))brine.finishFilm();return}
  if(modal?.type==='fieldMenu'){fieldMenu.keys(e);return}
@@ -703,6 +709,7 @@ function keyHandle(e){
   draw();return
  }
  if(modal?.type==='rail'){if(['escape','enter',' ','e'].includes(k)){stepOff();draw()}return}
+ if(modal?.type==='cutSignal'&&/^[1-3]$/.test(k)){cut.flip(Number(k)-1);draw();return}
  if(modal?.type==='stepsBell'&&/^[1-4]$/.test(k)){steps.turn(Number(k)-1);draw();return}
  if(['brineTune','brineHull'].includes(modal?.type)&&k!=='escape'){brine.key(k);draw();return}
  if(modal?.type==='circuits'&&k!=='escape'){

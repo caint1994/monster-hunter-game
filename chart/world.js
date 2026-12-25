@@ -4,7 +4,7 @@
 // This world owns the device checkpoint. The parent game owns combat and rewards.
 const screenEl=document.getElementById('world'),g=screenEl.getContext('2d',{alpha:false});
 const images={};
-for(let key of ['Luminala','lyra','marina','riven','Tideclaw','Emberfang','Prismwing','Riptalon','Voltrix','Stormvex','Abyssalord','Lavabastion','Solmystra','Krakenor','cinder','Infernodrake','Blazetail','terra','Oaklord','Thundermaw','Thundoraptor','Frosttitan','Zephyris','Tempestalon','Steelarchon','Scorpionyx',...toxicKinds,...metalKinds,...frostKinds,...leafKinds,...species]){
+for(let key of ['Luminala','lyra','marina','riven','Tideclaw','Emberfang','Prismwing','Riptalon','Voltrix','Stormvex','Abyssalord','Lavabastion','Solmystra','Krakenor','cinder','Infernodrake','Blazetail','Gravolith','Cragclaw','Cindercub','Bouldrake','terra','Oaklord','Thundermaw','Thundoraptor','Frosttitan','Zephyris','Tempestalon','Steelarchon','Scorpionyx',...toxicKinds,...metalKinds,...frostKinds,...leafKinds,...species]){
  // Most regions are not visited in a single sitting. Decode artwork on first use.
  let cached;
  Object.defineProperty(images,key,{enumerable:true,get(){
@@ -65,12 +65,12 @@ function resize(){
  if(scene==='beacon')Z=Math.min(Math.max(H/440,W/398),H/235);
  if(scene==='heart')Z=Math.min(Math.max(H/336,W/336),H/195);
  if(scene==='shrine')Z=Math.min(Math.max(H/336,W/304),H/195);
- if(scene==='coast'||scene==='cove'||scene==='reef'||scene==='moonCave'||onRoad()&&[0,1].includes(progress.roads.active))Z=Math.min(Math.max(W/222,H/435),H/188,2.6);
+ if(scene==='coast'||scene==='cove'||scene==='reef'||scene==='moonCave'||onRoad()&&[0,1,2].includes(progress.roads.active))Z=Math.min(Math.max(W/222,H/435),H/188,2.6);
  surface.width=Math.ceil(W/Z);surface.height=Math.ceil(H/Z);mainLayer=surface.getContext('2d');mainLayer.imageSmoothingEnabled=false;
  if(modal?.type==='fieldMenu')draw();
 }
 function beings(){
- if(onRoad())return [...roadRivals(),...(progress.roads.active===0?pier.people():progress.roads.active===1?steps.people():[])];
+ if(onRoad())return [...roadRivals(),...(progress.roads.active===0?pier.people():progress.roads.active===1?steps.people():progress.roads.active===2?cut.people():[])];
  if(inFinale())return finaleBeings();
  if(inOrigin())return originBeings();
  if(inKiln())return kilnBeings();
@@ -190,8 +190,10 @@ function walkTo(spot,object=null,after=null){
  const start=step?step.to:player;
  let ends=object&&!['exit','building','gate','bell','site'].includes(object.type)?Object.values(dirs).map(([x,y])=>loc(spot.x+x,spot.y+y)):[spot];
  // Leave room for the escaped Scanborn's larger field sprite.
- const large=object?.kind==='pierVolt'||object?.kind==='stepsBeast'||(scene==='coast'||scene==='reef')&&object?.kind==='escapee';
+ const large=object?.kind==='pierVolt'||object?.kind==='stepsBeast'||object?.kind==='cutBeast'||(scene==='coast'||scene==='reef')&&object?.kind==='escapee';
  if(large)ends.push(...Object.values(dirs).map(([x,y])=>loc(spot.x+2*x,spot.y+2*y)));
+ // Keep the Seeker beside Blazetail, clear of its tail and the bridge flames.
+ if(object?.kind==='cutBeast')ends=[loc(spot.x-3,spot.y)];
  let path=pathTo(start,ends);
  if(!path&&!object){for(let i=1;i<=2&&!path;i++){
   let group=[];for(let a=-i;a<=i;a++)for(let b=-i;b<=i;b++)if(Math.abs(a)+Math.abs(b)===i)group.push(loc(spot.x+a,spot.y+b));
@@ -199,7 +201,7 @@ function walkTo(spot,object=null,after=null){
  }}
  if(!path){toast('Try a clear path nearby.');return}
  walkTarget=object?.walker?object.kind:null;route=path;routeTarget=path.at(-1)||null;
- arrive=object?()=>{if(distance(player,object)<=(large?2:1))interact(object,after)}:null;
+ arrive=object?()=>{if(distance(player,object)<=(object.kind==='cutBeast'?3:large?2:1))interact(object,after)}:null;
 }
 function go(dest){
  if(modal)closePanel();
@@ -219,6 +221,7 @@ function moveFrame(dt){
   follower={x:player.x,y:player.y,dir:player.dir};player={...step.to,dir:player.dir};step=null;
   if(onRoad()&&player.x===nextGate()-4&&player.dir==='right'&&
      (progress.roads.active!==0||!pier.outage()&&Math.abs(player.y-27)<=1&&!arrive)&&
+     (progress.roads.active!==2||!cut.fire()&&Math.abs(player.y-roadY(2,player.x))<=1&&!arrive)&&
      (progress.roads.active!==1||!steps.surge()&&Math.abs(player.y-stepsY(player.x))<=1&&!arrive)){
    player.dir='right';meetRoad(roadRivals()[roadWins(progress.roads.active)]);return
   }
@@ -234,7 +237,7 @@ function moveFrame(dt){
   clearRoute();player.dir=dir;
   const [dx,dy]=dirs[dir];goal=loc(player.x+dx,player.y+dy);
   if(!walkable(goal.x,goal.y)){
-   if(onRoad()&&progress.roads.active===0&&dir==='right'&&goal.x===nextGate()){
+   if(onRoad()&&[0,2].includes(progress.roads.active)&&dir==='right'&&goal.x===nextGate()){
     go(roadGoal().target);return
    }
    if(outsideMap()&&dir==='up'){
@@ -261,7 +264,7 @@ function interact(o,after=null){
  if(scene==='coast'&&o.type==='treasure')return tidal.collect(o);
  if(scene==='coast'&&o.walker)return tidal.chat(o);
  if(tidalRooms.includes(scene)&&o.type==='person')return tidal.counter(scene);
- if((o.pier||o.steps)&&onRoad())return meetRoad(o);
+ if((o.pier||o.steps||o.cut)&&onRoad())return meetRoad(o);
  if(o.type==='treasure')return quay.collect(o);
  if(o.walker)return quay.chat(o);
  if(!outsideMap()&&o.type==='person'&&quay.hostSkin(scene))return quay.counter(scene);

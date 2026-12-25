@@ -12500,6 +12500,18 @@ function storyOpponentPlan(id){
     names:["Gustrel","Tideclaw","Mossback"],maxLevel:21};
   if(id==="steps:surfer")return {id,title:"Route 2 · Surfer Finnan",trainer:"Surfer Finnan",
     names:["Blazetail","Razorfinn","Voltrix"],maxLevel:21};
+  if(id.startsWith("cut:")){
+    if(PUBLIC_BETA_CONTENT_LIMITS)return null;
+    if(id==="cut:blazetail")return {id,title:"Barcode escape · Blazetail",names:["Blazetail"],maxLevel:22};
+    const rival={
+      "cut:miner":["Miner Tova","Gravolith Ferravex Cragclaw"],
+      "cut:stoker":["Stoker Bram","Cindercub Gearmantis Emberfang"],
+      "cut:scout":["Scout Lyne","Gustrel Bouldrake Zephyris"]
+    }[id];
+    if(!rival)return null;
+    const [trainer,squad]=rival;
+    return {id,title:"Route 3 · "+trainer,trainer,names:squad.split(" "),maxLevel:22};
+  }
   if(id.startsWith("moon:")){
     const rival={
       "moon:aya":["Angler Aya","Tideclaw Gustrel Blazetail",22],
@@ -12572,14 +12584,14 @@ function launchArenaEncounter(plan,team,finished,preview){
   // The original route levels and guardian level serve as ceilings.
   // A trained squad can outlevel them. Riven keeps the recorded Lv 1 foe.
   const level=id==="riven"?1:Math.min(team[0].level,plan.maxLevel??50);
-  // A lone starter gets the regular duel adjustment against Coralith.
-  const soloDuel=team.length===1&&(id.startsWith("duel:")||id==="steps:coralith");
+  // Apply the regular duel adjustment to the two later route escapes.
+  const soloDuel=team.length===1&&(id.startsWith("duel:")||id==="steps:coralith"||id==="cut:blazetail");
   // A solo Tideclaw can face both early Thunder escapes before a second scan.
   const soloEscape=team.length===1&&(id==="pier:voltrix"||id==="escape:1");
   const soloNella=soloDuel&&id==="duel:nella";
-  // Warden Lux carries a Thunder counter to Tideclaw. Preserve the three
-  // opponents and slightly soften their hits for a lone starter.
-  const soloTrainer=id==="moon:lux" ? .59 : .65;
+  // Lux and the last Cinder Cut rival bring Thunder counters. A lone
+  // Tideclaw still fights all three opponents, with gentler hits.
+  const soloTrainer=id==="route:2:2"&&team[0].name==="Tideclaw" ? .56 : id==="moon:lux" ? .59 : .65;
   const pressure=plan.trainer?[0,soloTrainer,.80,1][team.length]:soloEscape ? .40 : soloNella ? .50 : soloDuel ? .70 : 1;
   const relief=id==="riven" ? .18 : soloEscape ? .50 : soloNella ? .40 : soloDuel ? .20 : 0;
   const foes=plan.names.map((name,index)=>{

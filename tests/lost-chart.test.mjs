@@ -581,3 +581,36 @@ test('the two ruin wardens require the exposed reef, while local challengers acc
   }
   assert.equal(tryBattle('unknown',{low:true}),false);
 });
+
+test('Cinder Cut rechecks the saved crossing and investigation after a reload, including legacy rematches',()=>{
+  const ids=['cut:miner','cut:stoker','cut:blazetail','cut:scout','route:2:2','cut:unknown'];
+  function available(roads,beta=false){
+    const launched=[];
+    const {game,frame,slot}=fixture(beta,{battle:id=>{launched.push(id);return true}});
+    game.start();
+    const save=JSON.stringify({stage:4,roads});
+    frame().scanbornChart.write(save);
+    for(const id of ids){
+      game.close();game.start();
+      const bridge=frame().scanbornChart;
+      bridge.ready();
+      assert.equal(bridge.battle(id,()=>{}),launched.includes(id),id);
+      assert.equal(slot.value,save);
+    }
+    return launched;
+  }
+  const base={active:2,won:[0,1],beaten:[0,0,2]};
+  const traced={...base,cut:{trace:2,clear:false}};
+  const trainers=ids.slice(0,2),after=[...trainers,'cut:scout','route:2:2'];
+  assert.deepEqual(available({...traced,active:1}),[]);
+  assert.deepEqual(available({...traced,won:[0]}),[]);
+  for(const count of [0,3,'2',null])assert.deepEqual(available({...traced,beaten:[0,0,count]}),[]);
+  assert.deepEqual(available({...base,beaten:[0,0,1]}),['cut:miner']);
+  assert.deepEqual(available(base),trainers);
+  assert.deepEqual(available({...base,cut:{trace:1}}),trainers);
+  assert.deepEqual(available({...base,cut:{trace:1,clear:true}}),trainers);
+  assert.deepEqual(available(traced),[...trainers,'cut:blazetail']);
+  assert.deepEqual(available({...base,cut:{trace:2,clear:true}}),after);
+  assert.deepEqual(available({active:2,won:[0,1,2]}),after);
+  assert.deepEqual(available(traced,true),[]);
+});

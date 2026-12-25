@@ -974,6 +974,106 @@ test(engineName+' / Coralith challenge tap does not leak into battle controls',{
  }finally{await context.close()}
 });
 
+test(engineName+' / Cinder Cut gates, side trails, rail pass, Blazetail and both lifts',{timeout:120000},async()=>{
+ const [,options]=profiles.find(([,p])=>p.viewport.width===390)||profiles[0];
+ const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ try{
+  await isolate(context);
+  const save={stage:4,area:'reef',sailed:true,lead:'Tideclaw',forged:true,rang:true,shell:true,visited:true,
+   wins:['rivenReef','nella'],low:true,advice:true,crest:true,message:true,
+   sightings:['Gustrel','Coralith','Razorfinn'],field:{cleared:[0,1,2]},roads:{active:2,won:[0,1]}};
+  await context.addInitScript(save=>{
+   if(window!==window.top||localStorage.getItem('scanbornLostChartV1'))return;
+   const lead={barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:13,xp:10,attack:23,defence:19};
+   localStorage.setItem('monsterCollection',JSON.stringify([lead]));
+   localStorage.setItem('scanbornStoryPartyV1',JSON.stringify({order:[lead.barcode],hp:[[lead.barcode,12]]}));
+   localStorage.setItem('scanbornLostChartV1',JSON.stringify(save));
+  },save);
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  async function story(){
+   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
+   return page.frames().find(f=>f.url().includes('/chart/index.html'))
+  }
+  await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
+  let frame=await story();
+  const position=await frame.waitForFunction(()=>{
+   const b=buttons.find(o=>o.label==='Cut map');
+   return b&&{x:b.x+b.w/2,y:b.y+b.h/2}
+  });
+  const point=await position.jsonValue(),view=frame.locator('#world');
+  if(options.hasTouch)await view.tap({position:point});else await view.click({position:point});
+  assert.equal(await frame.evaluate(()=>modal?.type),'map');
+  const tour=await frame.evaluate(()=>{
+   const s=progress.roads,p=s.cut;
+   function visit(dest,type,n){
+    go(dest);
+    for(let j=0;j<400&&(step||route.length||arrive);j++)moveFrame(160);
+    if(modal?.type!==type||n!==undefined&&modal?.n!==n)throw Error(dest+' opened '+modal?.type+' at '+player.x+','+player.y);
+    draw()
+   }
+   function tap(label){
+    draw();
+    const q=buttons.find(o=>o.label===label);
+    if(!q)throw Error('Missing '+label);
+    clickAt(q.x+q.w/2,q.y+q.h/2,1)
+   }
+   function gate(x){
+    if(nextGate()!==x||Array.from({length:world.H},(_,y)=>walkable(x,y)).some(Boolean))throw Error('Gate '+x+' bypassed')
+   }
+   function beat(n){
+    openPanel('roadBattle',{i:2,n});endRouteBattle(2,true);draw();closePanel()
+   }
+   gate(18);tap('Rivals');tap('Minerals');tap('Rail');tap('Route');
+   visit('cutMiner','rivalIntro',0);visit('roadNote','chartNote');visit('cutOre0','cutCard');
+   const hp=chartHost.party().roster[0].hp;
+   closePanel();tap('Cut map');tap('Heal · Kit ×1');
+   const healed=chartHost.party().roster[0];
+   visit('roadRival','rivalIntro',0);beat(0);gate(51);
+   visit('cutMiner','cutCard');tap('Later');
+   for(const n of [1,2,3])visit('cutOre'+n,'cutCard');
+   visit('cutSpring','cutCard');tap('Rest for free');
+   if(cut.kits()!==3)throw Error('Free rest spent a field kit');
+   visit('cutWest','cutSignal',0);tap('Flip 1');tap('Flip 2');tap('Flip 3');
+   visit('cutEast','rivalIntro',1);beat(1);gate(68);
+   visit('cutStoker','cutCard');visit('cutVault','cutCard');
+   if(p.vault)throw Error('Vault opened early');
+   visit('cutOre4','cutCard');visit('cutEast','cutSignal',1);tap('Flip 1');tap('Flip 3');
+   visit('cutVault','cutCard');tap('View stops');tap('Sunstone');
+   const jumped=[scene,player.x,player.y];
+   visit('eastRoad','dialogue');visit('roadRival2','cutCard');
+   if(p.trace!==2||modal.page!=='tag')throw Error('Missing torn barcode');
+   visit('cutScout','cutCard');
+   if(modal.page!=='alert'||player.x!==61||player.y!==36)throw Error('Blazetail approach failed');
+   // The real battle, including a failed attempt, is exercised by chart-arena.
+   p.clear=true;openPanel('cutClear',{started:now});draw();cut.finish();gate(83);
+   if(objectFor('cutBeast')||objectFor('cutTag'))throw Error('Incident still active');
+   visit('cutScout','cutCard');visit('cutOre5','cutCard');
+   visit('eastRoad','rivalIntro',2);beat(2);
+   visit('cutTarn','dialogue');visit('cutOre6','cutCard');
+   return {hp,healed:healed.hp===healed.max,jumped,count:roadRivals().length}
+  });
+  assert.deepEqual(tour,{hp:12,healed:true,jumped:['trail',7,49],count:3});
+  await page.reload({waitUntil:'domcontentloaded'});frame=await story();
+  assert.deepEqual(await frame.evaluate(()=>[scene,roadGoal().target,progress.roads.cut,objects().some(o=>o.kind.startsWith('cutOre'))]),
+   ['trail','eastRoad',{clear:true,trace:2,miner:false,stoker:false,scout:false,levers:[0,1],vault:true,found:[0,1,2,3,4,5,6],used:1},false]);
+  function ride(dest){
+   go(dest);
+   for(let j=0;j<500&&(step||route.length||arrive);j++)moveFrame(160);
+   if(modal?.type!=='lift')throw Error('Cannot reach '+dest);
+   alight();return [scene,player.x,player.y]
+  }
+  assert.deepEqual(await frame.evaluate(ride,'eastRoad'),['ember',8,24]);
+  // The old route has no incident data. Keep its return journey open.
+  await page.evaluate(old=>localStorage.setItem('scanbornLostChartV1',JSON.stringify(old)),{...save,area:'ember',fire:{arrived:true},roads:{active:2,won:[0,1,2],back:true}});
+  await page.reload({waitUntil:'domcontentloaded'});frame=await story();
+  assert.deepEqual(await frame.evaluate(()=>[roadGoal().target,roadWins(2),cut.fire()]),['westRoad',3,false]);
+  assert.deepEqual(await frame.evaluate(ride,'westRoad'),['reef',72,22]);
+  assert.equal((await collection(page)).length,1);
+  assert.deepEqual(errors,[])
+ }finally{await context.close()}
+});
+
 test(engineName+' / Moonwake interiors, reversible tides and one-time quest rewards',{timeout:120000},async()=>{
  const [,options]=profiles.find(([,p])=>p.viewport.width===390)||profiles[0];
  const context=await browser.newContext({...options,reducedMotion:'reduce'});

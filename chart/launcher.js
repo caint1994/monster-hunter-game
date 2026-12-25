@@ -93,6 +93,9 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
     function launchEncounter(id,finished,preview){
       if(active!==frame||!ready||parked||(!preview&&sessionOnly)||!battle||
          typeof id!=='string'||typeof finished!=='function'||!canPlay())return false;
+      const cut=id.startsWith('cut:');
+      if(cut&&!/^cut:(miner|stoker|scout|blazetail)$/.test(id))return false;
+      if(beta&&(cut||/^route:2(?::|$)/.test(id)))return false;
       // Recheck the durable slot before starting a fight that can earn EXP.
       // A parked world cannot launch a second battle. Only its own result can resume it.
       if(!preview)try{
@@ -128,6 +131,18 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
           const clear=done||n===2&&roads.steps?.clear===true;
           if(id==='steps:coralith'&&(n!==2||clear))return false;
           if((id==='steps:surfer'||id==='route:1:2')&&!clear)return false;
+        }
+        if(cut||id==='route:2:2'){
+          const roads=p.roads;
+          if(roads?.active!==2||!Array.isArray(roads.won)||!roads.won.includes(0)||!roads.won.includes(1))return false;
+          // Older saves with the crossing completed keep every rematch.
+          const done=roads.won.includes(2),wins=done?3:roads.beaten?.[2];
+          if(!done&&wins!==1&&wins!==2)return false;
+          const traced=wins===2&&roads.cut?.trace===2;
+          const clear=done||traced&&roads.cut.clear===true;
+          if(id==='cut:stoker'&&wins<2)return false;
+          if(id==='cut:blazetail'&&(!traced||clear))return false;
+          if((id==='cut:scout'||id==='route:2:2')&&!clear)return false;
         }
         if(id.startsWith('route:')){
           const [,road,slotIndex='0']=id.split(':'),i=Number(road);
@@ -220,7 +235,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261225-moon1';
+    frame.src='chart/index.html?v=20261225-cut1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();
