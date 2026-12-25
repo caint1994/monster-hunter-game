@@ -59,7 +59,8 @@ const roadClues=[
  ['“See the moon in the pool?','It rose over Genesis a century ago.”'],
  ['“That chain is pulling the clouds down.','You’d better get up there, Seeker.”']
 ];
-const newRoads=()=>({won:[],beaten:[],notes:[],active:-1,back:false,pier:{power:false,angler:false,found:[],used:0}});
+const newSteps=()=>({clear:false,diver:false,surfer:false,bells:[],found:[],used:0});
+const newRoads=()=>({steps:newSteps(),won:[],beaten:[],notes:[],active:-1,back:false,pier:{power:false,angler:false,found:[],used:0}});
 function restoreRoads(data){
  const r=newRoads();
  // Before routes existed, reaching the coast by ferry was the first crossing.
@@ -81,6 +82,17 @@ function restoreRoads(data){
  r.pier.angler=middle&&p?.angler===true;
  if(Array.isArray(p?.found))r.pier.found=[0,1,2,3].filter(n=>p.found.includes(n)&&(n===0||n===1&&middle||r.pier.power));
  if(Number.isInteger(p?.used))r.pier.used=Math.max(0,Math.min(r.pier.found.length,p.used));
+ // Only accept discoveries reachable at this crossing's last checkpoint.
+ const v=s.steps,k=r.steps,done=r.won.includes(1),n=done?3:r.beaten[1]||0;
+ k.clear=done||n>=2&&v?.clear===true;
+ k.diver=n>=1&&v?.diver===true;
+ k.surfer=k.clear&&v?.surfer===true;
+ if(n>=2&&Array.isArray(v?.bells))k.bells=[0,1].filter(j=>v.bells.includes(j));
+ if(r.won.includes(0)&&Array.isArray(v?.found)){
+  const unlocked=[true,n>=1,n>=1,n>=2,k.clear,done];
+  k.found=unlocked.flatMap((open,j)=>open&&v.found.includes(j)?[j]:[])
+ }
+ if(Number.isInteger(v?.used))k.used=Math.max(0,Math.min(k.found.length,v.used));
  if(Number.isInteger(s.active)&&crossings[s.active]&&s.active<=r.won.length){
   r.active=s.active;r.back=!!s.back&&r.won.includes(s.active)
  }
@@ -133,9 +145,13 @@ function placeRoad(resume){
   progress.roads.pier??=restoreRoads(progress).pier;
   pier.setNames()
  }
+ if(i===1){
+  progress.roads.steps??=restoreRoads(progress).steps;
+  steps.setNames()
+ }
  areaNames.trail='R'+d.number+'  ·  '+d.name;
  for(const o of roadRivals())names[o.kind]=routeTrainer(i,o.n).name;
- const x=back?roadWidth(i)-7:won.includes(i)?(resume?roadWidth(i)-9:6):i===0&&progress.roads.pier.power?31:roadWins(i)?rivalX(i,roadWins(i)-1)+3:6;
+ const x=back?roadWidth(i)-7:won.includes(i)?(resume?roadWidth(i)-9:6):i===0&&progress.roads.pier.power?31:i===1&&progress.roads.steps.clear?67:roadWins(i)?rivalX(i,roadWins(i)-1)+3:6;
  place('trail',x,roadY(i,x),back?'left':'right');
  toast(resume?'Back on '+d.name:'Route '+d.number+'  ·  '+d.name);
  hasMoved=true
@@ -162,7 +178,8 @@ function travelKnown(i){
 }
 // IDs without a suffix keep the original route leader and seeded lineup.
 function rivalCount(i){return 2+Math.round(8*i/14)}
-function roadWidth(i){return i===0?63:57+8*i}
+// Subsequent crossings keep their original growth curve once it overtakes the Steps.
+function roadWidth(i){return i===0?63:Math.max(95+i,57+8*i)}
 function rivalX(i,n){
  return 16+Math.round(n*(roadWidth(i)-32)/(rivalCount(i)-1))
 }
@@ -172,6 +189,7 @@ function roadWins(i){
 }
 function nextGate(i=progress.roads.active){
  if(i===0&&pier.outage())return 34;
+ if(i===1&&steps.surge())return 66;
  return roadWins(i)===rivalCount(i)?Infinity:rivalX(i,roadWins(i))+2
 }
 function rivalId(i,n){return 'route:'+i+(n?':'+n:'')}
@@ -191,19 +209,23 @@ function roadObjects(){
  const {active:i,notes}=progress.roads,east=roadWidth(i)-5;
  const sign=(kind,name,x,y,action,w=50,h=33)=>({type:'site',x,y,w,h,kind,name,action});
  return [...roadRivals().map(o=>({...o,type:'person',name:names[o.kind],action:o.n<roadWins(i)?'Rematch':'Battle'})),
-  sign('westRoad',districts[i].name,4,roadY(i,4),'Travel'),
+  sign('westRoad',i===1?'Brinebell Cove':districts[i].name,4,roadY(i,4),'Travel'),
   sign('eastRoad',districts[i+1].name,east,roadY(i,east),'Travel'),
   sign('roadNote',notes.includes(i)?'Chart scrap ✓':'Chart scrap',world.post.x,world.post.y,notes.includes(i)?'Read':'Look',42,31),
-  ...(i===0?pier.objects():[])]
+  ...(i===0?pier.objects():i===1?steps.objects():[])]
 }
 function roadGoal(){
  const {active:i,won,back}=progress.roads,n=roadWins(i);
+ if(i===1&&steps.surge())return {target:'stepsBeast',title:'Stop Coralith'};
+ if(i===1&&won.includes(i)&&back)return {target:'westRoad',title:'To Brinebell Cove'};
  if(i===0&&pier.outage())return {target:'pierVolt',title:'Stop Voltrix'};
  if(!won.includes(i))return {target:n?'roadRival'+n:'roadRival',title:(n+1)+'/'+rivalCount(i)+' · '+routeTrainer(i,n).name};
  return {target:back?'westRoad':'eastRoad',title:'To '+districts[back?i:i+1].name}
 }
 function meetRoad(o){
  const s=progress.roads,i=s.active;
+ if(i===1&&o.steps)return steps.meet(o);
+ if(i===1&&o.kind==='roadRival2'&&steps.surge())return go('stepsBeast');
  if(i===0&&o.pier)return pier.meet(o);
  if(i===0&&o.kind==='roadRival1'&&pier.outage())return go('pierVolt');
  if(o.kind.startsWith('roadRival')){openPanel('rivalIntro',{i,n:o.n||0});return}
@@ -216,7 +238,7 @@ function meetRoad(o){
 function challengeRoad(i){
  if(!onRoad()||progress.roads.active!==i||!progress.stage||modal?.type!=='rivalIntro')return;
  const n=modal.n||0;
- if(n>roadWins(i)||n>=rivalCount(i)||i===0&&n===1&&pier.outage())return;
+ if(n>roadWins(i)||n>=rivalCount(i)||i===0&&n===1&&pier.outage()||i===1&&n===2&&steps.surge())return;
  openPanel('roadBattle',{i,n});
  if(useHostArena())return storyEncounter(rivalId(i,n),won=>endRouteBattle(i,won));
  beginRouteBattle(i)
@@ -258,7 +280,13 @@ const routeTones=[
  ['164574','14afa8','d1fff8','389576','9df0af','80becca','fff5e6','bc5388','27526f'],
  ['13204d','2361a7','ffefb1','3c467e','eded8c','542959','ffd686','ec6743','422758']
 ].map(p=>p.map(s=>'#'+s));
+function stepsY(x){
+ if(x<=24||x>=65)return 30;
+ if(x<=36)return 30-Math.round((x-24)/2);
+ return x<=53?24:24+Math.round((x-53)/2)
+}
 function roadY(i,x){
+ if(i===1)return stepsY(x);
  if(i===0)return 27;
  if(i===14){
   const d=(x-28)*24/(roadWidth(i)-33),s=Math.max(0,Math.abs(d)-5);
@@ -272,6 +300,7 @@ let lastTrail;
 function buildRoad(i){
  if(lastTrail?.i===i)return lastTrail;
  if(i===0)return lastTrail=buildPier();
+ if(i===1)return lastTrail=buildCoralSteps();
  const W=roadWidth(i),H=38,cv=tileCanvas(W*16,H*16),c=cv.getContext('2d'),r=pencil(c),rand=prng(48717+i*5399);
  const [deep,shallow,foam,turf,hi,edge,dust,flag,shade]=routeTones[i],mc='#24213d',light='#fff7c8';
  const path=new Set(),blocked=new Set(),surf=[],glints=[],trees=[],j=i%2?40:15;
@@ -640,6 +669,7 @@ function buildRoad(i){
 function roadDetails(c,t){
  const r=pencil(c),s=progress.roads,i=s.active;
  if(i===0)pier.paint(c,t);
+ if(i===1)steps.paint(c,t);
  if(i===9)drawStrait(c,t);
  if(i===10)drawShoals(c,t);
  if(i===11)trenchGlow(c,t);
@@ -657,7 +687,7 @@ function roadDetails(c,t){
   r(u-4,v,9,1,gold);r(u,v-4,1,9,cream)
  }
  const gate=nextGate(i);
- if(!Number.isFinite(gate)||i===0&&pier.outage())return;
+ if(!Number.isFinite(gate)||i===0&&pier.outage()||i===1&&steps.surge())return;
  const x=px(gate),y=py(roadY(i,gate));
  for(const k of [-1,1]){
   lantern(c,x,y+k*42);

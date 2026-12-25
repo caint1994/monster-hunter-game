@@ -116,6 +116,15 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
           const powered=cleared||roads.pier?.power===true;
           if((id==='pier:voltrix'&&powered)||(id==='route:0:1'&&!powered))return false;
         }
+        if(id.startsWith('steps:')||id==='route:1:2'){
+          const roads=p.roads;
+          if(roads?.active!==1||!Array.isArray(roads.won)||!roads.won.includes(0))return false;
+          const done=roads.won.includes(1),n=done?3:roads.beaten?.[1];
+          if(!Number.isInteger(n)||n<1||n>(done?3:2))return false;
+          const clear=done||n===2&&roads.steps?.clear===true;
+          if(id==='steps:coralith'&&(n!==2||clear))return false;
+          if((id==='steps:surfer'||id==='route:1:2')&&!clear)return false;
+        }
         if(id.startsWith('route:')){
           const [,road,slotIndex='0']=id.split(':'),i=Number(road);
           if(p.roads?.active!==i)return false;
@@ -189,7 +198,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261225-cove1';
+    frame.src='chart/index.html?v=20261225-steps1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();
