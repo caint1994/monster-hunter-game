@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const source=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
 const run=(path,context)=>vm.runInNewContext(source('chart/'+path+'.js'),context);
 
-function fixture(beta=false){
+function fixture(beta=false,options={}){
   const nodes=new Map();
   function make(){
     const events={};
@@ -22,9 +22,9 @@ function fixture(beta=false){
   }
   const window={},document={getElementById:get,createElement:make,documentElement:{classList:{add(){},remove(){}}}};
   run('launcher',{window,document,clearTimeout(){},setTimeout(){}});
-  const slot={value:null,allowed:true};
-  const game=window.ScanbornLostChart({beta,read:()=>slot.value,write:s=>{slot.value=s},
-    reducedMotion:()=>true,canPlay:()=>slot.allowed});
+  const slot={value:null,allowed:true,writes:0};
+  const game=window.ScanbornLostChart({beta,read:()=>slot.value,write:s=>{slot.value=s;slot.writes++},
+    reducedMotion:()=>true,canPlay:()=>slot.allowed,...options});
   const start=()=>get('lostChartLaunch').click();
   const frame=()=>get('lostChartViewport').frame;
   return {get,slot,game,start,frame};
@@ -190,4 +190,132 @@ test('all feature destinations are explicit and the narrative is never a source 
   assert.equal(visit('not-a-destination'),false);
   assert.equal(section,'reserve');
   assert.doesNotMatch(source('chart/seeker-menu.js'),/localStorage|sessionStorage|\.postMessage\(|fetch\(/);
+});
+
+test('every feature visit shows contextual return without writing or replacing the story frame',()=>{
+  const destinations=[];
+  const {game,frame,slot,get}=fixture(false,{visit:key=>{destinations.push(key);return true}});
+  game.start();
+  const world=frame(),bridge=world.scanbornChart;
+  bridge.ready();
+  bridge.write('{"stage":4}');
+  let current='Chapter 14 · Emberdeep',reads=0,resumes=0;
+  bridge.onLocation(()=>{reads++;return current});
+  bridge.onResume(()=>resumes++);
+  const keys=['scanner','monsters','dex','bag','battles','seeker','reserve','missions','lab',
+    'training','market','breeding','clubs','hunt','adventure','options','help','dashboard','more'];
+  for(const key of keys){
+    assert.ok(bridge.visit(key));
+    assert.equal(get('storyReturn').textContent,'‹  Return to story · '+current);
+    assert.equal(bridge.paused,true);
+    assert.equal(get('storyReturn').hidden,false);
+    assert.equal(bridge.visit('bag'),false);
+    assert.equal(slot.value,'{"stage":4}');
+    assert.equal(slot.writes,1);
+    get('storyReturn').click();
+    assert.equal(frame(),world);
+    assert.equal(get('storyReturn').hidden,true);
+    assert.equal(bridge.paused,false);
+  }
+  assert.deepEqual(destinations,keys);
+  assert.equal(reads,keys.length);
+  assert.equal(resumes,keys.length);
+  current='Route 13 · Cinderfall Rift';
+  game.suspend();
+  assert.match(get('storyReturn').textContent,/Route 13 · Cinderfall Rift/);
+  get('storyReturn').click();
+  current='Preview · Sky Vault';
+  game.suspend();
+  assert.match(get('storyReturn').textContent,/Preview · Sky Vault/);
+  assert.equal(slot.value,'{"stage":4}');
+  assert.equal(slot.writes,1);
+});
+
+test('context is optional, bounded, and cannot leak from a retired story frame',()=>{
+  const {game,frame,get}=fixture(false,{visit:()=>false});
+  game.start();
+  const old=frame().scanbornChart;
+  old.ready();
+  for(const callback of [undefined,()=>null,()=>{throw Error('unavailable')},()=>({chapter:1}),
+    ()=> 'Chapter 01 · '+ 'x'.repeat(81),()=> 'Chapter 01 · a\nb',()=> 'bogus']){
+    old.onLocation(callback||(()=>undefined));
+    game.suspend();
+    assert.equal(get('storyReturn').textContent,'‹  Return to story');
+    get('storyReturn').click();
+  }
+  old.onLocation(()=> 'Chapter 01 · Genesis City');
+  assert.equal(old.visit('unsupported'),false);
+  assert.equal(old.paused,false);
+  assert.equal(get('storyReturn').hidden,true);
+  game.close();
+  assert.equal(get('storyReturn').textContent,'Open story');
+  game.start();
+  frame().scanbornChart.ready();
+  old.onLocation(()=> 'Chapter 16 · Sky Vault');
+  game.suspend();
+  assert.equal(get('storyReturn').textContent,'‹  Return to story');
+});
+
+test('actual return guards block active battles, scanner work and save conflicts before resuming',()=>{
+  const gameSource=source('script.js');
+  const begin=gameSource.indexOf('if(!lostChart && window.ScanbornLostChart)');
+  const end=gameSource.indexOf('lostChart?.show(',begin);
+  const ctx={lostChart:null,PUBLIC_BETA_CONTENT_LIMITS:false,gameStorage:{},reducedMotionRequested:()=>false,
+    onlineNativeActive:false,scannerRevealActive:false,scannerStarting:false,scannerBusy:false,
+    currentSection:'homeSection',currentBattle:null,battleFinished:false,battleArena:{style:{display:'block'}},
+    pendingWildEncounter:false,expansion:{pendingWildBarcode:false},secureWildPending:()=>ctx.secure,
+    secure:false,cloudConflict:false,deviceConflict:false,nav:[],
+    document:{getElementById:id=>({hidden:id==='useCloudSave'?!ctx.cloudConflict:!ctx.deviceConflict})},
+    window:{ScanbornLostChart:o=>o,showSection:k=>{ctx.nav.push(k);ctx.currentSection=k}}};
+  vm.runInNewContext(gameSource.slice(begin,end),ctx);
+  const {game,frame,get}=fixture(false,{canPlay:ctx.lostChart.canPlay});
+  game.start();
+  const bridge=frame().scanbornChart;
+  bridge.ready();bridge.onLocation(()=> 'Chapter 01 · Genesis City');
+  game.suspend();
+  for(const key of ['onlineNativeActive','scannerRevealActive','scannerStarting','scannerBusy',
+    'cloudConflict','deviceConflict','pendingWildEncounter','secure']){
+    ctx[key]=true;
+    get('storyReturn').click();
+    assert.equal(bridge.paused,true,key);
+    assert.equal(get('storyReturn').textContent,'Finish the current action to return');
+    ctx[key]=false;
+  }
+  ctx.expansion.pendingWildBarcode=true;
+  get('storyReturn').click();assert.equal(bridge.paused,true);
+  ctx.expansion.pendingWildBarcode=false;
+  ctx.currentSection='battleSection';ctx.currentBattle={};
+  get('storyReturn').click();assert.equal(bridge.paused,true);
+  ctx.battleFinished=true;
+  ctx.currentSection='scannerSection';
+  get('storyReturn').click();
+  assert.equal(ctx.nav.at(-1),'homeSection'); // existing camera teardown navigation
+  assert.equal(bridge.paused,false);
+  game.suspend();
+  assert.match(get('storyReturn').textContent,/Chapter 01 · Genesis City/);
+});
+
+test('world reports actual current district, named route, and preview rather than quest progress',()=>{
+  let report;
+  const context=vm.createContext({
+    chartBeta:false,document:{getElementById:()=>({addEventListener(){}})},
+    chartHost:{onLocation:fn=>{report=fn},onResume(){}}
+  });
+  vm.runInContext(source('chart/roads.js'),context);
+  const world=source('chart/world.js');
+  const areaLine=world.split('\n').find(line=>line.startsWith('const areaNames='));
+  assert.ok(areaLine);
+  vm.runInContext(areaLine+';let scene="city",previewMode=false,progress={roads:{active:-1,back:false}};',context);
+  vm.runInContext(source('chart/seeker-menu.js'),context);
+  assert.equal(report(),'Chapter 01 · Genesis City');
+  vm.runInContext('scene="crucible"',context);
+  assert.equal(report(),'Chapter 14 · The Crucible');
+  vm.runInContext('scene="emberdeep"',context);
+  assert.equal(report(),'Chapter 14 · Emberdeep');
+  vm.runInContext('scene="trail";progress.roads.active=12;progress.roads.back=true',context);
+  assert.equal(report(),'Route 13 · Cinderfall Rift');
+  vm.runInContext('scene="skyvault";previewMode=true',context);
+  assert.equal(report(),'Preview · Sky Vault');
+  vm.runInContext('scene="trail";previewMode=false;progress.roads.active=-1',context);
+  assert.equal(report(),'');
 });

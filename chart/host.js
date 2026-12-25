@@ -17,7 +17,7 @@ if(!chartHost){
   for(const file of ['compat', 'genesis', 'reef-and-hollow', 'storm-and-ice', 'wind-and-iron', 'glassfen', 'roads', 'dusk-and-starfall', 'undersea-and-emberdeep', 'wellspring', 'awakening', 'world', 'guardian-poses', 'rivals', 'duels', 'glass-and-rail', 'wind-and-roots', 'coast', 'atlas', 'seeker-menu', 'controls']){
     const tag=document.createElement('script');
     tag.async=false;
-    tag.src=file+'.js?v=20261225-story2';
+    tag.src=file+'.js?v='+(file==='seeker-menu'?'20261225-story-return1':'20261225-story2');
     tag.onerror=fail;
     if(file==='controls')tag.onload=()=>{
       window.removeEventListener('error',check);
