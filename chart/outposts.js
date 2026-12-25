@@ -128,7 +128,8 @@ const towns=(()=>{
   ];
   const count=i===0?0:1+(progress.field.seed+i)%3;
   const [title,brief,goal,value,need,relative]=choices[n===0?(i%4===3?5:0):count||4];
-  const current=Math.max(0,(value||0)-(relative?(record?.start??value):0));
+  // Once handed in, keep the meter full even if the qualifying team changes.
+  const current=record?.done?need:Math.max(0,(value||0)-(relative?(record?.start??value):0));
   return {id,title,brief,goal,who,need,value,accepted:!!record,done:!!record?.done,current:Math.min(need,current),ready:!!record&&current>=need}
  }
  function status(q){return q.done?'Complete':q.ready?'Report back':q.accepted?q.current+' / '+q.need:'New'}
@@ -170,7 +171,8 @@ const towns=(()=>{
   if(!q.accepted||q.ready&&!q.done)action(q.accepted?'Complete request':'Accept request',()=>{
    const entry=task(i,n);
    if(entry.done||entry.accepted&&!entry.ready)return;
-   progress.field.jobs[q.id]={start:entry.value||0,done:entry.accepted};
+   if(entry.accepted)progress.field.jobs[q.id].done=true;
+   else progress.field.jobs[q.id]={start:entry.value||0,done:false};
    remember(true);localJob(i,n)
   },'primary',body);
   if(q.accepted&&!q.done&&!q.ready&&q.goal.startsWith('Defeat escaped')&&progress.stage>=2)action('Find '+opponent(i),()=>seek(i,'escapee'),'primary',body);

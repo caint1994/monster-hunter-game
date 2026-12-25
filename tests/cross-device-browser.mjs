@@ -162,6 +162,14 @@ test(engineName+' / Lyra First Hunt and Riven victory return to the same world',
   await dialog.waitFor({state:'visible'});
   await frame.waitForFunction(()=>progress.stage===1&&modal?.type==='found'&&modal.owned===true);
   assert.ok(await original.evaluate(node=>node.isConnected&&node===document.getElementById('world')));
+  phase='accepting First watch';
+  const visitLookout=async target=>{
+   await target.evaluate(()=>{closePanel();place('city',22,22,'left');go('residentA')});
+   await target.locator('#townPanel').waitFor({state:'visible'});
+  };
+  await visitLookout(frame);
+  await frame.getByRole('button',{name:'Accept request',exact:true}).click();
+  await frame.locator('#townPanel .cross').click();
   phase='walking to Riven';
   await frame.evaluate(()=>{closePanel();place('arena',7,10,'up');go('arena')});
   await frame.waitForFunction(()=>modal?.type==='dialogue'&&modal.who==='riven');
@@ -205,11 +213,18 @@ test(engineName+' / Lyra First Hunt and Riven victory return to the same world',
   assert.ok(await original.evaluate(node=>node.isConnected&&node===document.getElementById('world')));
   assert.equal(await frame.locator('#frame').evaluate(el=>el.inert),false);
   assert.deepEqual(await collection(page),trained);
+  phase='reporting the battle win';
+  await visitLookout(frame);
+  await frame.getByRole('button',{name:'Complete request',exact:true}).click();
+  assert.match(await frame.locator('#townPanel').textContent(),/1 \/ 1\s+·\s+Complete/);
   phase='reloading completed tutorial';
   await page.reload({waitUntil:'domcontentloaded'});
   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
   const restored=page.frames().find(f=>f.url().includes('/chart/index.html'));
   assert.equal(await restored.evaluate(()=>progress.stage),2);
+  await visitLookout(restored);
+  assert.match(await restored.locator('#townPanel').textContent(),/1 \/ 1\s+·\s+Complete/);
+  assert.equal(await restored.getByRole('button',{name:'Complete request'}).count(),0);
   assert.deepEqual(await collection(page),trained);
   assert.deepEqual(errors,[]);
  } finally {await context.close();}
