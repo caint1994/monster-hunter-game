@@ -1,11 +1,36 @@
 'use strict';
 // Host controls the lifetime and account scope. No scanner, rewards or cloud payloads cross this boundary.
-window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay}){
+window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,details}){
   const byId=id=>document.getElementById(id);
   const button=byId('lostChartLaunch'),dialog=byId('lostChartDialog');
   const viewport=byId('lostChartViewport'),status=byId('lostChartSave'),loading=byId('lostChartLoading');
   const max=beta?3:16;
-  let active=null,sessionOnly=false,slot=null,timer;
+  const back=byId('storyReturn');
+  let active=null,sessionOnly=false,slot=null,timer,parked=false,ready=false,resumeWorld;
+  function hide(){
+    if(dialog.open)dialog.close();
+    document.documentElement.classList.remove('chart-playing');
+  }
+  // Never detach the frame while a feature is open. Removing it would discard the tile,
+  // current quest, party position, and any preview that is separate from the real save.
+  function suspend(){
+    if(!active||parked)return;
+    parked=true;
+    document.documentElement.classList.add('story-away');
+    hide();
+    back.hidden=false;
+    back.textContent='‹  Return to story';
+  }
+  function showWorld(){
+    parked=false;back.hidden=true;
+    document.documentElement.classList.remove('story-away');
+    dialog.showModal();
+    document.documentElement.classList.add('chart-playing');
+    if(ready){
+      resumeWorld?.();
+      active.focus({preventScroll:true});
+    }
+  }
   function refresh(){
     if(!sessionOnly){
       try{slot=read()}catch{sessionOnly=true}
@@ -30,13 +55,22 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay}){
     active=null;
     clearTimeout(timer);
     child.remove();
-    if(dialog.open)dialog.close();
-    document.documentElement.classList.remove('chart-playing');
+    parked=false;ready=false;resumeWorld=null;
+    document.documentElement.classList.remove('story-away');
+    back.hidden=false;
+    back.textContent='Open story';
+    dialog.classList?.remove('story-ready');
+    hide();
     refresh();
     if(button.isConnected&&!button.hidden)button.focus({preventScroll:true});
   }
   function start(){
-    if(active||!canPlay())return;
+    if(active&&!parked)return;
+    if(!canPlay()){
+      if(parked)back.textContent='Finish the current action to return';
+      return;
+    }
+    if(active){showWorld();return}
     refresh();
     const frame=document.createElement('iframe');
     frame.title='Scanborn • The Lost Chart';
@@ -52,7 +86,20 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay}){
       loading.textContent='The adventure could not load. Return to Scanborn and try again.';
     }
     const bridge=Object.freeze({
-      beta,reduceMotion:reducedMotion(),
+      beta,storyFirst:true,
+      get reduceMotion(){return reducedMotion()},
+      get paused(){return active!==frame||parked},
+      get sessionOnly(){return sessionOnly},
+      details(){return active===frame?details?.():null},
+      onResume(callback){if(active===frame)resumeWorld=callback},
+      visit(key){
+        if(active!==frame||!ready||parked||!visit)return false;
+        suspend();
+        try{if(visit(key))return true}
+        catch(error){console.error('Could not open the selected screen',error)}
+        if(active===frame)showWorld();
+        return false;
+      },
       read(){if(active!==frame)throw Error('Closed');return slot},
       write(value){
         if(active!==frame||typeof value!=='string'||value.length>65536)throw Error('Invalid checkpoint');
@@ -73,21 +120,46 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay}){
       ready(){
         if(active!==frame)return;
         clearTimeout(timer);loading.hidden=true;frame.style.visibility='visible';
-        frame.focus({preventScroll:true});
+        ready=true;
+        dialog.classList?.add('story-ready');
+        if(!parked)frame.focus({preventScroll:true});
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261225-chart1';
+    frame.src='chart/index.html?v=20261225-story2';
     frame.style.visibility='hidden';
     active=frame;
-    dialog.showModal();
-    document.documentElement.classList.add('chart-playing');
+    showWorld();
     timer=setTimeout(failed,30000);
     viewport.append(frame);
   }
-  dialog.addEventListener('cancel',event=>{event.preventDefault();close()});
-  dialog.addEventListener('close',()=>{if(!dialog.open)close()});
+  dialog.addEventListener('cancel',event=>{event.preventDefault();if(!ready)close()});
+  dialog.addEventListener('close',()=>{if(!dialog.open&&!parked)close()});
   byId('lostChartExit').addEventListener('click',close);
+  back.addEventListener('click',start);
   button.addEventListener('click',start);
-  return {close,show(visible){button.hidden=!visible;if(visible)refresh();else close()}};
+  const home=document.querySelector?.('#mainGameNav button[data-section="homeSection"]');
+  if(home){
+    // Keep the original dashboard available via More without rebuilding the navigation.
+    const openDashboard=home.onclick;
+    home.onclick=event=>{
+      if(parked){start();return}
+      openDashboard?.call(home,event);
+    };
+    const oldText=home.lastChild;
+    if(oldText?.nodeType===3){
+      const base=document.createElement('span'),story=document.createElement('span');
+      base.className='chart-nav-home';base.textContent=oldText.textContent;
+      story.className='chart-nav-story';story.textContent='STORY';
+      oldText.replaceWith(base,story);
+    }
+  }
+  return {
+    close,start,suspend,playing:()=>!!active&&!parked,
+    show(visible){
+      button.hidden=!visible;
+      if(visible&&!active)refresh();
+      if(!visible&&active&&!parked)close();
+    }
+  };
 };

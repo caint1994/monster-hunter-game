@@ -27,7 +27,7 @@ test('new guest starter, camera back, persisted collection and real tutorial bat
   const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
   // Fixed random stream for reproducible guest-only smoke testing.
   await page.addInitScript(()=>{let seed=123456;Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);});
-  await page.goto(origin+'/index.html?guest=1');
+  await page.goto(origin+'/index.html?guest=1&dashboard=1');
   await page.locator('#firstHuntSection').waitFor({state:'visible'});
   assert.equal(await page.locator('#mainGameNav').isVisible(),false);
   assert.equal((await readCollection(page)).length,0);

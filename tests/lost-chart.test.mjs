@@ -134,3 +134,60 @@ test('the same device keeps guest, account and beta journeys out of cloud saves'
   assert.equal(open(first,false).read(),'tester');
   assert.deepEqual(snapshot(first),before);
 });
+
+test('story first entry and host screens reuse the exact same frame without repeating a checkpoint',()=>{
+  const {game,frame,slot,get}=fixture();
+  game.start();
+  const world=frame(),bridge=world.scanbornChart;
+  assert.equal(bridge.storyFirst,true);
+  assert.equal(bridge.paused,false);
+  let resumes=0;
+  bridge.onResume(()=>resumes++);
+  bridge.ready();
+  bridge.write('{"stage":2}');
+  game.suspend();
+  assert.equal(bridge.paused,true);
+  assert.equal(get('lostChartDialog').open,false);
+  assert.equal(get('storyReturn').hidden,false);
+  game.show(false);
+  slot.allowed=false;
+  get('storyReturn').click();
+  assert.equal(bridge.paused,true);
+  slot.allowed=true;
+  get('storyReturn').click();
+  assert.equal(frame(),world);
+  assert.equal(resumes,1);
+  assert.equal(bridge.paused,false);
+  assert.equal(slot.value,'{"stage":2}');
+  assert.equal(get('storyReturn').hidden,true);
+  game.suspend();
+  game.close();
+  assert.equal(world.removed,true);
+  assert.throws(()=>bridge.read(),/Closed/);
+});
+
+test('all feature destinations are explicit and the narrative is never a source of collection rewards',()=>{
+  const sourceText=source('script.js');
+  const start=sourceText.indexOf('if(!lostChart && window.ScanbornLostChart)');
+  const end=sourceText.indexOf('lostChart?.show(',start);
+  let section,first=true;
+  const ctx={lostChart:null,PUBLIC_BETA_CONTENT_LIMITS:false,gameStorage:{},reducedMotionRequested:()=>false,
+    currentSection:'',firstHuntAvailable:()=>first,
+    window:{ScanbornLostChart:o=>o,showSection:k=>{section=k},openMonsterReserve:()=>{section='reserve'}}};
+  vm.runInNewContext(sourceText.slice(start,end),ctx);
+  const visit=ctx.lostChart.visit;
+  for(const [key,page] of Object.entries({dex:'bestiary',monsters:'collection',bag:'inventory',scanner:'firstHunt',
+    battles:'battle',seeker:'profile',missions:'missions',lab:'research',training:'training',market:'marketplace',
+    breeding:'breeding',clubs:'hunterClubs',hunt:'communityHunt',adventure:'adventure',options:'settings',
+    help:'help',dashboard:'home',more:'more'})){
+    assert.ok(visit(key));
+    assert.equal(section,page+'Section');
+  }
+  first=false;
+  visit('scanner');assert.equal(section,'scannerSection');
+  visit('reserve');assert.equal(section,'reserve');
+  assert.equal(visit('constructor'),false);
+  assert.equal(visit('not-a-destination'),false);
+  assert.equal(section,'reserve');
+  assert.doesNotMatch(source('chart/seeker-menu.js'),/localStorage|sessionStorage|\.postMessage\(|fetch\(/);
+});

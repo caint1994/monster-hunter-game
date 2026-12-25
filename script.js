@@ -987,7 +987,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       if(secureWildPending())renderSecureWild();
     }
     const changedSection=currentSection!==sectionId;
-    if(changedSection && currentSection==="adventureSection")lostChart?.close();
+    // A foreground system event can take over from the story. The world stays mounted.
+    if(changedSection && lostChart?.playing())lostChart.suspend();
     if(changedSection&&currentSection==="inventorySection"){document.getElementById("trainingTarget").hidden=true;closeInventoryDisclosures();}
     if (changedSection) window.scrollTo?.(0, 0);
     const previousSection=currentSection;
@@ -6474,6 +6475,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   function renderAdventure(view = "menu", focus = false) {
     if(view!=="menu"&&!Object.hasOwn(adventureViews,view))view="menu";
+    prepareStory(view==="menu"||view==="story");
+    renderAdventurePage(view,focus);
+  }
+  function prepareStory(visible=false) {
     // Pass only this adventure’s local slot. Legacy chapter, economy and cloud keys stay untouched.
     if(!lostChart && window.ScanbornLostChart){
       const key=PUBLIC_BETA_CONTENT_LIMITS?"scanbornLostChartBetaV1":"scanbornLostChartV1";
@@ -6483,16 +6488,49 @@ document.addEventListener("DOMContentLoaded", async () => {
         read:()=>gameStorage.getItem(key),
         write:value=>gameStorage.setItem(key,value),
         canPlay(){
-          if(currentSection!=="adventureSection"||onlineNativeActive||scannerRevealActive)return false;
+          if(onlineNativeActive||scannerRevealActive||scannerStarting||scannerBusy)return false;
+          if(currentSection==="battleSection"&&currentBattle&&!battleFinished&&battleArena.style.display==="block")return false;
+          if(document.getElementById("useCloudSave")?.hidden===false||document.getElementById("useDeviceSave")?.hidden===false)return false;
           if(secureWildPending()||pendingWildEncounter||expansion.pendingWildBarcode){
             window.showSection("battleSection");return false;
           }
-          if(scanner||scannerBusy)suspendScannerCamera();
+          // Use the ordinary navigation path for camera teardown, animations and auto battle.
+          if(currentSection==="scannerSection"||currentSection==="battleSection"){
+            window.showSection("homeSection");
+            if(currentSection!=="homeSection")return false;
+          }
+          return true;
+        },
+        details:()=>({
+          name:expansion.profile?.name||"Seeker",firstHunt:firstHuntAvailable(),
+          owned:collection.length,seen:visibleBestiaryForms().size,total:dexRoster.length
+        }),
+        visit(key){
+          const destinations={
+            dex:"bestiarySection",monsters:"collectionSection",bag:"inventorySection",
+            scanner:firstHuntAvailable()?"firstHuntSection":"scannerSection",
+            battles:"battleSection",seeker:"profileSection",missions:"missionsSection",
+            lab:"researchSection",training:"trainingSection",market:"marketplaceSection",
+            breeding:"breedingSection",clubs:"hunterClubsSection",hunt:"communityHuntSection",
+            adventure:"adventureSection",options:"settingsSection",help:"helpSection",
+            dashboard:"homeSection",more:"moreSection"
+          };
+          if(key==="reserve"){window.openMonsterReserve();return true;}
+          if(!Object.hasOwn(destinations,key))return false;
+          window.showSection(destinations[key]);
+          // The entry screen's parent is the story, even after several different menu visits.
+          if(currentSection===destinations[key]){
+            returnTrail=[];
+            document.getElementById("secondaryPageNav").hidden=true;
+            window.scrollTo?.(0,0);
+          }
           return true;
         }
       });
     }
-    lostChart?.show(view==="menu"||view==="story");
+    lostChart?.show(visible);
+  }
+  function renderAdventurePage(view,focus){
     const resume=document.getElementById("adventureResume");
     const quickNav=document.getElementById("adventureQuickNav");
     if(view!=="menu"){
@@ -14322,6 +14360,8 @@ window.ScanbornNativePvP={
 function openGameStart() {
   restoreWildEncounter();
   if(secureWildPending()||pendingWildEncounter){window.showSection("battleSection");return;}
+  // Resolve the real guest/account and mandatory encounters before choosing the landing screen.
+  const storyEntry=!testMode&&!pendingClubCode&&!["clubs","reserve","hunt","dashboard"].some(k=>launchParams.get(k)==="1");
   if (firstHuntAvailable()) {
     window.showSection("firstHuntSection");
   } else if (pendingClubCode) {
@@ -14331,6 +14371,10 @@ function openGameStart() {
   } else {
     window.showSection(testMode ? "scannerSection" : launchParams.get("clubs") === "1" ? "hunterClubsSection" :
       launchParams.get("hunt") === "1" ? "communityHuntSection" : "homeSection");
+  }
+  if(storyEntry&&window.ScanbornLostChart){
+    prepareStory();
+    lostChart.start();
   }
 }
 if(secureWild){

@@ -899,7 +899,7 @@ function journal(){
  const m=(w-40)/2;
  button(x+16,yd+rh+8,m,rh,'World map',()=>openAtlas(),'subtle');
  button(cx+4,yd+rh+8,m,rh,'Field guide',()=>openPanel('guide'),progress.stage?'sea':'off');
- button(x+16,yd+2*(rh+8),m,rh,previewMode?'Exit preview':'Title screen',()=>{remember();openPanel('title')},'subtle');
+ button(x+16,yd+2*(rh+8),m,rh,previewMode?'Exit preview':'Title screen',()=>{remember(true);openPanel('title')},'subtle');
  button(cx+4,yd+2*(rh+8),m,rh,previewMode?'Replay':'Restart',()=>previewMode?(finalePreview?previewFinale():originPreview?previewOrigin():kilnPreview?previewKiln():deepPreview?previewDeep():starPreview?previewStar():previewDusk()):openPanel('reset'),'subtle')
 }
 function paintExtraLabels(o,at,active){

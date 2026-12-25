@@ -1,0 +1,183 @@
+'use strict';
+
+// The world keeps its own movement, journal, map and saves. Each feature uses the
+// existing signed-in or guest game rather than a second copy of the player's data.
+const fieldMenu=(()=>{
+  const byId=id=>document.getElementById(id);
+  const root=byId('seekerMenu'),list=byId('fieldList'),hint=byId('fieldHint');
+  const main=[
+    ['dex','BornDex','Look up the creatures you’ve discovered and the ones still missing.'],
+    ['monsters','Monsters','Check your Scanborn, manage your collection and review moves.'],
+    ['bag','Bag','Use items, equip gear and check your supplies.'],
+    ['scanner','Scanner','Scan a barcode or use a photo to discover more Scanborn.'],
+    ['battles','Battles','Build your squad and take on rivals, friends or online challengers.'],
+    ['journal','Journal','Check your current quest, map and story progress.'],
+    ['save','Save','Save your story checkpoint in this browser on this device.'],
+    ['options','Options','Adjust sound, music, text and motion, or open Save & Recovery.'],
+    ['extra','More','Find missions, training, the market, clubs and more.'],
+    ['close','Close','Return to the world right where you stopped.']
+  ];
+  const extra=[
+    ['missions','Missions','Track your objectives, achievements and rewards.'],
+    ['training','Training','Train a Scanborn and improve its stats.'],
+    ['reserve','Sanctuary','Organise the Scanborn in your reserve.'],
+    ['breeding','Breeding','Visit the Breeding Centre and check your eggs.'],
+    ['lab','Genesis Lab','Check research projects and discoveries.'],
+    ['market','Market','Browse the market for supplies.'],
+    ['adventure','Adventures','Open The United Signal, elemental regions, expeditions and habitats.'],
+    ['social','Community','Visit your Seeker Club or take part in the Community Hunt.'],
+    ['dashboard','Dashboard','Open the original home screen for rewards, news and quick actions.'],
+    ['back','Back','Return to the main menu.']
+  ];
+  const social=[
+    ['clubs','Seeker Clubs','Join a club or visit your club members.'],
+    ['hunt','Group hunt','Join the Community Hunt and check shared progress.'],
+    ['help','Help','Find answers about collecting, items and battles.'],
+    ['more','All features','Open the complete game menu, account links and support.'],
+    ['previous','Back','Return to more options.']
+  ];
+  const profile=['seeker','Seeker','View your profile, change your name or update your appearance.'];
+
+  // Original, 16-unit pixel symbols. Only constant paths are used in this markup.
+  const art={
+    dex:['#f56558','M3 1H13V3H15V13H13V15H3V14H1V2H3Z','M3 3H11V10H3Z M4 12H13V14H4Z','#ffe5a2','M5 4H9V5H10V8H9V9H5V8H4V5H5Z M6 6H8V7H6Z M12 4H14V6H12Z M12 7H14V9H12Z'],
+    monsters:['#52ddc0','M2 8V4H4V2H6V5H10V2H12V4H14V11H12V13H10V15H6V13H4V11H2Z','M4 6H6V7H10V6H12V10H4Z M6 12H10V14H6Z','#f9efbc','M4 7H6V10H4Z M10 7H12V10H10Z M7 10H9V12H7Z'],
+    bag:['#e9943d','M2 6H3V4H6V2H10V4H13V6H14V14H2Z','M4 5H12V8H4Z M5 10H11V13H5Z','#ffcf60','M5 9H11V10H5Z M7 7H9V10H7Z M1 9H3V13H1Z M13 9H15V13H13Z'],
+    scanner:['#91e8ff','M2 2H14V10H11V14H6V10H2Z','M3 3H13V8H3Z M7 10H10V13H7Z','#48bcda','M4 4H5V7H4Z M6 4H8V7H6Z M9 4H10V7H9Z M11 4H12V7H11Z M2 8H14V9H2Z'],
+    battles:['#ec6851','M1 1H5L14 11L11 14L1 5Z','M2 2H4L12 10L10 12L2 4Z','#ffd47e','M13 1H15V5L6 14L2 10L11 1Z M1 8L8 15 M15 8L8 15'],
+    journal:['#946352','M2 3H6L8 4L10 3H14V13H10L8 14L6 13H2Z','M3 4H6L7 5V12L6 11H3Z M9 5L10 4H13V11H10L9 12Z','#fff1bb','M4 6H6V7H4Z M10 6H12V7H10Z M4 8H6V9H4Z M10 8H12V9H10Z'],
+    save:['#5582dd','M2 1H12L15 4V15H2Z','M4 2H11V6H4Z M4 9H13V14H4Z','#e2f6fa','M8 2H10V5H8Z M6 10H11V11H6Z M6 12H10V13H6Z'],
+    options:['#98b6c5','M6 1H10V3H12V4H14V6H15V10H13V12H12V14H10V15H6V13H4V12H2V10H1V6H3V4H4V3H6Z','M5 6H6V5H10V6H11V10H10V11H6V10H5Z','#e4f6ff','M7 7H9V9H7Z'],
+    extra:['#9a82e8','M2 4H14V12H2Z','M3 5H13V10H3Z','#c4b0ff','M4 7H6V9H4Z M7 7H9V9H7Z M10 7H12V9H10Z'],
+    close:['#6bcd9a','M1 7L7 2V5H12V6H14V8H15V13H12V10H11V9H7V12Z','M4 7L6 5V6H11V7H6V8Z','#c4ffe7',''],
+    star:['#ee9a34','M8 1L10 5H15L11 9L12 14L8 12L4 14L5 9L1 5H6Z','M8 4L9 6H12L9 8L8 11L7 8L4 6H7Z','#ffe273',''],
+    lab:['#38c6aa','M5 1H11V3H10V7L14 12V14H2V12L6 7V3H5Z','M7 3H9V7H7Z M5 10H11L13 13H3Z','#9af9c9','M5 1H11V2H5Z M5 8H11V9H5Z'],
+    breeding:['#f0e9bf','M6 1H10V3H12V6H14V12H12V14H10V15H6V14H4V12H2V6H4V3H6Z','M6 4H9V7H6Z M9 9H13V12H9Z M4 10H6V12H4Z','#33b99c',''],
+    dashboard:['#f4835e','M1 7L8 1L15 7V9H13V14H3V9H1Z','M4 8L8 5L12 8V13H4Z','#ffd48c','M7 10H9V14H7Z']
+  };
+  const aliases={seeker:'star',missions:'star',training:'battles',reserve:'monsters',market:'bag',adventure:'journal',social:'monsters',clubs:'star',hunt:'battles',help:'journal',back:'close',previous:'close',more:'extra'};
+  function glyph(key){
+    const [outer,shape,inside,inner,mark]=art[aliases[key]||key];
+    return '<svg aria-hidden="true" viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="'+outer+'" stroke="#24334a" stroke-width="1.6" d="'+shape+'"/><path fill="'+inner+'" d="'+inside+'"/><path fill="#263654" d="'+mark+'"/></svg>';
+  }
+
+  let current=main,selected=0,items=[],clock,profileButton,currentDetails;
+  const active=()=>modal?.type==='fieldMenu';
+  function updateClock(){
+    const date=new Date(),two=n=>String(n).padStart(2,'0');
+    byId('fieldTime').textContent=two(date.getHours())+':'+two(date.getMinutes());
+    byId('fieldSun').classList.toggle('night',date.getHours()<6||date.getHours()>=19);
+  }
+  function describe(entry){
+    const [key,label,tip]=entry;
+    const info=currentDetails;
+    byId('fieldIcon').innerHTML=glyph(key);
+    byId('fieldLabel').textContent=label;
+    let help=tip;
+    if(key==='journal')help=objective().title+'. Follow this quest or check your map.';
+    if(key==='scanner'&&info.firstHunt)help='Collect your free starter, then scan real barcodes to find more.';
+    if(key==='monsters'&&!info.owned)help='Use Scanner to start your collection. Tideclaw travels with you in the story.';
+    if(key==='battles'&&info.firstHunt)help='Open the Battle Centre. Use Scanner for your first squad member.';
+    if(key==='dex')byId('fieldLabel').textContent='BornDex  ·  '+info.seen+' / '+info.total;
+    if(key==='save'&&previewMode)help='Your story save is protected while you preview a chapter.';
+    if(key==='save'&&chartHost.sessionOnly)help='Session only. Keep this tab open to retain your progress.';
+    hint.textContent=help;
+  }
+  function pointTo(index,focus=false){
+    selected=index;
+    for(const [i,b] of items.entries()){
+      b.classList.toggle('picked',index===i);b.tabIndex=index===i?0:-1;
+    }
+    profileButton.classList.toggle('picked',index===-1);
+    describe(index===-1?profile:current[index]);
+    if(focus){
+      const target=index===-1?profileButton:items[index];
+      target.focus({preventScroll:true});
+      if(index!==-1)target.scrollIntoView({block:'nearest'});
+    }
+  }
+  function wire(btn,index,key){
+    btn.type='button';btn.dataset.field=key;
+    btn.addEventListener('focus',()=>pointTo(index));
+    btn.addEventListener('pointerenter',event=>{if(event.pointerType==='mouse')pointTo(index)});
+    btn.addEventListener('pointerdown',()=>pointTo(index));
+    btn.addEventListener('click',()=>{if(active()){pointTo(index);choose(key)}});
+  }
+  function show(rows,first=0){
+    current=rows;list.replaceChildren();
+    items=rows.map(([key,label],index)=>{
+      const btn=document.createElement('button');
+      btn.innerHTML='<i></i>'+glyph(key)+'<span>'+label+'</span>';
+      wire(btn,index,key);list.append(btn);return btn;
+    });
+    pointTo(first,true);
+  }
+  function open(){
+    if(modal||chartHost.paused)return;
+    openPanel('fieldMenu');
+    if(!profileButton){
+      profileButton=document.createElement('button');
+      profileButton.id='fieldSeeker';
+      const sprite=document.createElement('canvas');sprite.width=20;sprite.height=26;
+      drawActor(sprite.getContext('2d'),'hero',10,24,'down');
+      profileButton.append(sprite,document.createElement('span'));
+      root.querySelector('.field-info').append(profileButton);
+      wire(profileButton,-1,'seeker');
+    }
+    currentDetails=chartHost.details();
+    profileButton.lastElementChild.textContent=currentDetails.name;
+    byId('fieldArea').textContent=areaNames[scene]||districts[districtIndex()].name;
+    byId('fieldChapter').textContent=previewMode?'Preview':onRoad()?'Route '+crossings[progress.roads.active].number:'Chapter '+String(districtIndex()+1).padStart(2,'0');
+    root.hidden=false;screenEl.blur();screenEl.setAttribute('aria-hidden','true');
+    updateClock();clock=setInterval(updateClock,15000);
+    show(main);draw();
+  }
+  function close(){
+    clearInterval(clock);root.hidden=true;screenEl.removeAttribute('aria-hidden');
+    closePanel();screenEl.focus({preventScroll:true});
+    lastTime=0;draw();
+  }
+  function choose(key){
+    if(key==='extra')return show(extra);
+    if(key==='social')return show(social);
+    if(key==='previous')return show(extra,7);
+    if(key==='back')return show(main,8);
+    if(key==='save'){
+      if(previewMode)return;
+      remember(true);
+      const ok=canSave&&!chartHost.sessionOnly;
+      byId('fieldLabel').textContent=ok?'Story saved':'Session only';
+      hint.textContent=ok?'Checkpoint saved on this device. You can pick up your journey here.':'Couldn’t write to this device. Keep this tab open to retain your progress.';
+      return;
+    }
+    close();
+    if(key==='close')return;
+    if(key==='journal'){openPanel('menu');draw();return}
+    if(!chartHost.visit(key))toast('Could not open this screen.');
+  }
+  function keys(e){
+    const k=e.key.toLowerCase();
+    if(!active())return;
+    e.preventDefault();e.stopPropagation();
+    if(e.repeat&&['escape','enter',' ','e'].includes(k))return;
+    if(k==='escape'||k==='b')return choose(current===main?'close':current===extra?'back':'previous');
+    if(k==='enter'||k===' '||k==='e')return choose(selected===-1?'seeker':current[selected][0]);
+    if(k==='tab')return pointTo(selected===-1?0:-1,true);
+    const across=items[0].offsetTop===items[1].offsetTop;
+    let i=selected;
+    if(['arrowup','w'].includes(k))i-=across?2:1;
+    else if(['arrowdown','s'].includes(k))i+=across?2:1;
+    else if(['arrowleft','a'].includes(k))i=across?i-1:-1;
+    else if(['arrowright','d'].includes(k))i=across?i+1:0;
+    else if(k==='home')i=0;
+    else if(k==='end')i=items.length-1;
+    else return;
+    pointTo(i< -1?items.length-1:i>=items.length?0:i,true);
+  }
+  root.addEventListener('click',e=>{if(e.target===root)close()});
+  chartHost.onResume(()=>{
+    reduced=!!chartHost.reduceMotion||matchMedia('(prefers-reduced-motion: reduce)').matches;
+    lastTime=0;release();resize();draw();screenEl.focus({preventScroll:true});
+  });
+  return {open,keys,active};
+})();

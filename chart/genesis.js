@@ -2194,15 +2194,22 @@ function readProgress(){
   if(origin.arrived&&(data.area==='wellspring'||data.area==='sourcehall'&&origin.bridge))area=data.area;
   const finale=restoreFinale(data,origin.done&&roads.won.includes(14));
   if(finale.arrived&&(data.area==='awakening'||data.area==='skyvault'&&finale.open))area=data.area;
-  return {roads,finale,origin,kiln,deep,star,dusk,fen,iron,wind,ice,storm,wood,fire,wins,visited,low,advice,crest,message,stage:stage===2&&lit.length===3?3:stage,lit,area,sightings,
+  // A manual bookmark is only a hint. The validated area and unlocked route
+  // always decide where a player can resume, including across older saves.
+  const bookmark=data.bookmark;
+  const safeTile=bookmark&&typeof bookmark.scene==='string'&&Number.isInteger(bookmark.x)&&Number.isInteger(bookmark.y)&&
+   ['left','right','up','down'].includes(bookmark.dir)?{scene:bookmark.scene,x:bookmark.x,y:bookmark.y,dir:bookmark.dir,road:bookmark.road}:undefined;
+  return {bookmark:safeTile,roads,finale,origin,kiln,deep,star,dusk,fen,iron,wind,ice,storm,wood,fire,wins,visited,low,advice,crest,message,stage:stage===2&&lit.length===3?3:stage,lit,area,sightings,
    lead:stage?'Tideclaw':null,forged,rang,
    sailed:stage===4&&(area!=='city'||data.sailed===true),shell,
    letter:[0,1,2,3].includes(data.letter)?data.letter:0}
  }catch{canSave=false;return blank}
 }
 const sessionSlots={};
-function remember(){
+function remember(manual=false){
  if(previewMode)return;
+ if(manual===true)progress.bookmark={scene,x:player.x,y:player.y,dir:player.dir,road:progress.roads.active};
+ else delete progress.bookmark;
  sessionSlots[slot]=progress;
  try{chartHost.write(JSON.stringify(progress))}catch{canSave=false}
 }
@@ -2214,7 +2221,16 @@ function loadSlot(which='story',reset=false){
  place(progress.area,x,y,progress.stage===4?'right':'down');
  if(reset)remember();
  resumeRoad();
-
+ const tile=progress.bookmark;
+ if(!tile||tile.road!==progress.roads.active)return;
+ // A room can only be reached through a door in the restored region.
+ const room=tile.scene!==scene&&!outsideMap(tile.scene)&&doors().some(d=>d.kind===tile.scene);
+ if(tile.scene!==scene&&!room)return;
+ const base=scene,entry=player;
+ if(room)place(tile.scene,7,10,'up');
+ if(walkable(tile.x,tile.y)&&!(onRoad()&&!progress.roads.won.includes(tile.road)&&tile.x>=26)){
+  player={x:tile.x,y:tile.y,dir:tile.dir};follower={...player};hasMoved=true
+ }else if(room)place(base,entry.x,entry.y,entry.dir)
 }
 function place(id,x,y,dir){
  if(!chartAllowsArea(id))return;

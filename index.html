@@ -11,7 +11,7 @@
   <meta property="og:image" content="https://caint1994.github.io/monster-hunter-game/assets/beta/cover.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="style.css?v=20261220-release-rows1">
-  <link rel="stylesheet" href="chart/launcher.css?v=20261225-chart1">
+  <link rel="stylesheet" href="chart/launcher.css?v=20261225-story2">
   <link rel="stylesheet" href="battle-focus.css?v=20261222-field1">
   <link rel="stylesheet" href="battle-hub.css?v=20261218-hub1">
   <link rel="stylesheet" href="battle-squad.css?v=20261219-squad1">
@@ -153,6 +153,9 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
         <p id="giftNotice" role="status" aria-live="polite" hidden><a id="giftNoticeLink" href="gifts.html">A gift is waiting in your inbox.</a></p>
       </div>
     </header>
+    <button type="button" id="storyReturn" hidden aria-controls="lostChartDialog">
+      <span aria-hidden="true">‹</span> Return to story
+    </button>
     <nav id="secondaryPageNav" aria-label="Return navigation" hidden>
       <button id="secondaryBackButton" class="secondary" type="button" onclick="showSection('moreSection')">‹ Back to menu</button>
     </nav>
@@ -791,7 +794,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <button type="button" data-adventure-view="habitats">Habitats</button>
   </nav>
   <button id="lostChartLaunch" type="button" hidden aria-haspopup="dialog" aria-controls="lostChartDialog">
-    <span class="chart-kicker">World adventure</span>
+    <span class="chart-kicker">Main story</span>
     <strong>The Lost Chart</strong>
     <span id="lostChartProgress"></span>
     <span class="chart-action">Play <span aria-hidden="true">›</span></span>
@@ -1270,9 +1273,9 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 
   </main>
 
-<dialog id="lostChartDialog" aria-label="The Lost Chart">
+<dialog id="lostChartDialog" aria-label="Scanborn story · The Lost Chart">
   <header>
-    <button type="button" id="lostChartExit"><span aria-hidden="true">‹</span> Back to Scanborn</button>
+    <button type="button" id="lostChartExit"><span aria-hidden="true">‹</span> Open dashboard</button>
     <span id="lostChartSave" role="status">Device save</span>
   </header>
   <div id="lostChartViewport">
@@ -1318,8 +1321,8 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="interface-effects.js?v=2"></script>
 <script src="polish-effects.js?v=20261218-battle-no-aura1"></script>
 <script src="game-music.js?v=20261218-audio-mixer1"></script>
-<script src="chart/launcher.js?v=20261225-chart1"></script>
-<script src="script.js?v=20261225-chart1"></script>
+<script src="chart/launcher.js?v=20261225-story2"></script>
+<script src="script.js?v=20261225-story2"></script>
 <script src="online-battle-view.js?v=20261222-reveal1"></script>
 <script src="battle-hub.js?v=20261218-hub1"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>

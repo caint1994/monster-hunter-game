@@ -22,7 +22,7 @@ try{
  await c.addInitScript(()=>localStorage.setItem('monsterBestiary',JSON.stringify(['Tideclaw','Riptalon','Luminox','Voltrix','Abyssalord'])));
  const p=await c.newPage(),errors=[];
  p.on('pageerror',e=>errors.push(e.message));
- await p.goto(origin+'/index.html?guest=1');
+ await p.goto(origin+'/index.html?guest=1&dashboard=1');
  await p.waitForFunction(()=>typeof window.showSection==='function');
  await p.evaluate(()=>window.showSection('bestiarySection'));
  await p.locator('#bestiaryList .dex-card').first().waitFor();
