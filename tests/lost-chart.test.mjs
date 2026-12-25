@@ -472,3 +472,16 @@ test('real First Hunt reward path saves once and returns through the story guard
   assert.equal(legacy.panel.children.some(el=>el.textContent==='Start your first battle'),true);
   legacy.run('finishScannerReveal()');assert.equal(legacy.grants.returns,0);
 });
+
+test('world drawing stops immediately when a dialogue parks the frame, then resumes normally',()=>{
+  const src=source('chart/controls.js');
+  let draws=0;
+  const ctx=vm.createContext({chartHost:{paused:true},buttons:['last visible controls'],modal:null,
+    inRivalBattle:()=>false,drawWorld:()=>{draws++},controls(){},stageFade:0});
+  vm.runInContext(src.slice(src.indexOf('function draw(){'),src.indexOf('function frame(ms)')),ctx);
+  vm.runInContext('draw()',ctx);
+  assert.equal(draws,0);assert.deepEqual(ctx.buttons,['last visible controls']);
+  ctx.chartHost.paused=false;
+  vm.runInContext('draw()',ctx);
+  assert.equal(draws,1);assert.equal(ctx.buttons.length,0);
+});

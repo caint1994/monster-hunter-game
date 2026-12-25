@@ -479,6 +479,9 @@ function overlay(d){
 // The animated rival arena owns its own canvas and controls during these fights.
 function inRivalBattle(){return modal?.type==='roadBattle'||modal?.type==='trainingBattle'}
 function draw(){
+ // Dialogue and menu actions may park this frame during the same input event.
+ // Never draw into its hidden canvas; the host redraws it on resume.
+ if(chartHost.paused)return;
  buttons=[];
  if(inRivalBattle())return;
  if(modal?.type==='title'){startScreen();return}
@@ -692,14 +695,9 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&modal?.typ
 window.addEventListener('keydown',keyHandle);
 window.addEventListener('keyup',e=>{const dir=arrowKeys[e.key.toLowerCase()];pressed=pressed.filter(d=>d!==dir)});
 window.addEventListener('blur',release);
-let worldResizeFrame=0;
-function queueWorldResize(){
- if(worldResizeFrame||chartHost.paused)return;
- worldResizeFrame=requestAnimationFrame(()=>{worldResizeFrame=0;resize()})
-}
-window.addEventListener('resize',queueWorldResize);
+window.addEventListener('resize',resize);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)release();lastTime=0});
-if(typeof ResizeObserver!=='undefined')new ResizeObserver(queueWorldResize).observe(screenEl);
+if(typeof ResizeObserver!=='undefined')new ResizeObserver(resize).observe(screenEl);
 if(chartHost.storyFirst)loadSlot();else openPanel('title');
 resize();draw();requestAnimationFrame(frame);
 ;
