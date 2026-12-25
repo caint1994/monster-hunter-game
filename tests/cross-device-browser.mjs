@@ -231,6 +231,36 @@ test(engineName+' / Lyra First Hunt and Riven victory return to the same world',
 });
 
 for (const [label,options] of profiles) {
+ test(engineName+' / '+label+': one Menu press opens only the Seeker menu',{timeout:90000},async()=>{
+  const context=await browser.newContext({...options,reducedMotion:'reduce'});
+  try{
+   await isolate(context);
+   const page=await context.newPage(),errors=[];
+   page.on('pageerror',e=>errors.push(e.message));
+   await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
+   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
+   const frame=page.frames().find(f=>f.url().includes('/chart/index.html'));
+   const world=frame.locator('#world'),menu=frame.locator('#seekerMenu'),panel=frame.locator('#townPanel');
+   const press=(target,position)=>options.hasTouch?target.tap({position}):target.click({position});
+   // Use real input at the drawn icon, including the compatibility click after touchend.
+   for(const [key,heading] of [['town','Genesis City'],['team','My team']]){
+    const icon=await frame.waitForFunction(()=>{
+     const b=buttons.find(b=>b.label==='menu');
+     return b&&{x:b.x+b.w/2,y:b.y+b.h/2};
+    });
+    await press(world,await icon.jsonValue());
+    await menu.waitFor({state:'visible',timeout:4000});
+    assert.equal(await panel.isVisible(),false,'Opening Menu must not select an option');
+    await press(menu.locator('[data-field="'+key+'"]'));
+    await panel.waitFor({state:'visible'});
+    assert.equal(await panel.locator('h2').textContent(),heading);
+    await press(panel.getByRole('button',{name:'Close',exact:true}));
+    await panel.waitFor({state:'hidden'});
+   }
+   assert.deepEqual(errors,[]);
+  }finally{await context.close()}
+ });
+
  test(engineName+' / '+label+': guest, responsive navigation, camera failure, reload and account pages',{timeout:120000},async()=>{
   const context=await browser.newContext({...options,acceptDownloads:true});
   try {
