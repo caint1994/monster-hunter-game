@@ -133,7 +133,8 @@ function drawWorld(){
  for(const a of actors){
   if(a.type==='fountain'){clockFountain(c,a.x,a.y-4,time);continue}
   if(a.type==='beacon'){drawBeacon(c,a.x,a.y,time,progress.lit.includes(a.i));continue}
-  if(a.local)towns.drawLocal(c,a,time);
+  if(a.kind==='pierVolt')pier.voltrix(c,a,time);
+  else if(a.local)towns.drawLocal(c,a,time);
   else if(a.partner)towns.creature(c,a,time);
   else actorStamp(c,a,time)
  }
@@ -154,6 +155,7 @@ function drawLabels(){
   const pos=o.walker?quay.pose(o):o.type==='wild'?wildPoint(o):{x:px(o.x),y:py(o.y)};
   const at=worldPoint(pos.x,pos.y);
   if(at.x<-20||at.x>W+20||at.y<0||at.y>H+140)continue;
+  if(o.pier&&pier.label(o,at,active))continue;
   if(o.type==='treasure'){hit(at.x-22,at.y-28,44,44,'Inspect',()=>walkTo(o,o));continue}
   if(o.local){towns.label(o,at,active);continue}
   if(['site','guardian'].includes(o.type))reefLabel(o,at,active);else if(['wild','gate','bell'].includes(o.type)){paintExtraLabels(o,at,active)}else if(o.type==='building'){
@@ -208,12 +210,13 @@ function controls(){
  text('›',sx+ww-13,ay-1,19,gold,'center');
  hit(sx,sy,ww,57,'Quest',()=>go(obj.target));
  icon(W-sx-75,sy+22,'map');icon(W-sx-22,sy+22,'menu');
- if(scene==='city'&&H>=585&&!previewMode){
-  const x=W-sx-105;
+ const atPier=onRoad()&&progress.roads.active===0;
+ if(atPier||scene==='city'&&H>=585&&!previewMode){
+  const x=W-sx-105,label=atPier?'Pier map':'City map';
   box(x,sy+55,105,34,9,ink,'#72b4bb',1.5);
-  text('City map',x+43,sy+72,13,cream,'center',800);
+  text(label,x+43,sy+72,13,cream,'center',800);
   text('›',x+90,sy+71,19,gold,'center');
-  hit(x,sy+50,105,44,'City map',()=>openPanel('map'))
+  hit(x,sy+50,105,44,label,()=>openPanel('map'))
  }
  const pad=padInfo(),{x,y,r}=pad;
  disk(x,y,r+2,'#101d3480','#ffffffbb',1.2);disk(x,y,r-4,'#13243e90','#11274188');
@@ -331,7 +334,7 @@ function celebrate(found){
   }
  }
  text(found?(modal.owned?'Aqua  ·  Story partner':'Choose your partner in Team'):'3 / 3 relays restored',cx,b-99,16,aqua,'center',800);
- text(found?(modal.owned?'Tideclaw is now in your collection.':'Your existing collection is unchanged.'):'The route to Tidal Coast is open.',cx,b-78,14,cream,'center',600,w-22);
+ text(found?(modal.owned?'Tideclaw is now in your collection.':'Your existing collection is unchanged.'):'Sunwake Pier awaits on Route 01.',cx,b-78,14,cream,'center',600,w-22);
  if(found)button(x+13,b-60,w-26,43,'Walk to Riven’s arena',()=>go('arena'));
  else{
   button(x+13,b-60,(w-34)*.53,43,'Walk Route 01',()=>sail('coast'));
@@ -478,6 +481,7 @@ function overlay(d){
   case 'found':celebrate(true);break;
   case 'battle':battlePanel(d);break;
   case 'map':regionMap();break;
+  case 'pierAlert':case 'pierFind':case 'pierDuel':case 'pierWin':pier.card(d);break;
   case 'rivalIntro':case 'routeClear':case 'chartNote':roadPanel(d);break;
   case 'complete':lastScreen();break;
   case 'guide':fieldGuide();break;
@@ -527,6 +531,7 @@ function draw(){
  if(modal?.type==='lift'){drawLift(modal);return}
  if(modal?.type==='ferry'){sailing(modal);return}
  drawWorld();
+ if(modal?.type==='pierClear')return pier.clearScene(modal);
  if(modal?.type==='fieldMenu'||modal?.type==='town'||modal?.type==='quayClear')return;
  if(modal)overlay(modal);
  else controls();
@@ -604,7 +609,7 @@ screenEl.addEventListener('contextmenu',e=>e.preventDefault());
 const arrowKeys={arrowup:'up',w:'up',arrowleft:'left',a:'left',arrowright:'right',d:'right',arrowdown:'down',s:'down'};
 function keyHandle(e){
  if(e.metaKey||e.ctrlKey||e.altKey||inRivalBattle()||chartHost.paused)return;
- if(modal?.type==='town'||modal?.type==='quayClear')return;
+ if(modal?.type==='town'||modal?.type==='quayClear'||modal?.type==='pierClear')return;
  if(modal?.type==='fieldMenu'){fieldMenu.keys(e);return}
  const k=e.key.toLowerCase(),dir=arrowKeys[k];
  if(!dir&&!['f','m','+','escape','e','enter',' ','q','1','2','3','4','5','6','7','8','9','0','h','r','-','=','t','p',',','.','[',']', '\\'].includes(k))return;

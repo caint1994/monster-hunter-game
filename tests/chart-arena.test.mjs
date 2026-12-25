@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const source=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
-const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads',
+const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier',
   'dusk-and-starfall','undersea-and-emberdeep','wellspring','awakening','world','rivals','duels'];
 const scripts=chapters.map(name=>[name,new vm.Script(source('chart/'+name+'.js'),{filename:name+'.js'})]);
 
@@ -53,7 +53,7 @@ function world(){
 
 test('all 90 rival battles use the advertised squads and open each road only on the final win',()=>{
   const {run,settle}=world();
-  run("scene='trail';progress.roads.won=[]");
+  run("scene='trail';progress.roads=newRoads()");
   let fights=0;
   for(let i=0;i<15;i++){
     const count=run('rivalCount('+i+')');
@@ -62,6 +62,10 @@ test('all 90 rival battles use the advertised squads and open each road only on 
     run('progress.roads.active='+i);
     const names=new Set();
     for(let n=0;n<count;n++){
+      if(i===0&&n===1){
+        run("meetRoad(pier.people().find(o=>o.kind==='pierVolt'));pier.engage()");
+        assert.equal(settle('pier:voltrix').roads.pier.power,true);
+      }
       const id='route:'+i+(n?':'+n:'');
       const trainer=run('routeTrainer('+i+','+n+')');
       assert.equal(plan(id).trainer,trainer.name);
@@ -182,4 +186,55 @@ test('chapter previews request practice only, even when the host lacks practice 
   run("scene='coast';startBattle('Gustrel')");
   assert.equal(run('modal.type'),'battle');
   assert.equal(requests.length,0);
+});
+
+test('the blackout persists on loss, clears once on victory and stays independent of Nori',()=>{
+  const {run,requests,settle}=world();
+  run("scene='trail';progress.roads=restoreRoads({stage:4,roads:{active:0,beaten:[1]}})");
+  assert.equal(run('roadGoal().target'),'pierVolt');
+  assert.equal(run('nextGate()'),34);
+  run("openPanel('rivalIntro',{i:0,n:1});challengeRoad(0)");
+  assert.equal(requests.length,0);
+  const fight=kind=>run("meetRoad(pier.people().find(o=>o.kind==='"+kind+"'));pier.engage()");
+  fight('pierAngler');
+  settle('pier:angler',{won:false});
+  assert.equal(run('progress.roads.pier.angler'),false);
+  fight('pierAngler');
+  assert.equal(settle('pier:angler').roads.pier.angler,true);
+  assert.equal(run('roadWins(0)'),1);
+  assert.equal(run('roadGoal().target'),'pierVolt');
+  fight('pierVolt');
+  settle('pier:voltrix',{won:false});
+  assert.equal(run('progress.roads.pier.power'),false);
+  assert.equal(run('nextGate()'),34);
+  fight('pierVolt');
+  const save=settle('pier:voltrix');
+  assert.equal(save.roads.pier.power,true);
+  assert.equal(run('modal.type'),'pierClear');
+  run('progress.roads=restoreRoads(progress)');
+  assert.equal(run('pier.people().some(o=>o.kind==="pierVolt")'),false);
+  assert.equal(run('roadGoal().target'),'roadRival1');
+  assert.equal(run('nextGate()'),49);
+  run("openPanel('pierAlert');pier.engage()");
+  assert.equal(requests.length,0);
+  fight('pierAngler');
+  assert.equal(settle('pier:angler').roads.won.length,0);
+});
+
+test('legacy crossings stay open, pier finds are unique, and a rejected heal costs no kit',()=>{
+  const {run,chartHost,writes}=world();
+  run("scene='trail';progress.roads=restoreRoads({stage:4,roads:{won:[0],active:0}})");
+  assert.equal(run('nextGate()'),Infinity);
+  assert.equal(run('progress.roads.pier.power'),true);
+  run("const chest=pier.objects().find(o=>o.kind==='pierChest0');meetRoad(chest);meetRoad(chest)");
+  assert.equal(writes.length,1);
+  assert.deepEqual(writes[0].roads.pier.found,[0]);
+  chartHost.party=action=>action?null:{order:['A'],roster:[{code:'A',hp:0,max:70}]};
+  run('pier.useKit()');
+  assert.equal(run('progress.roads.pier.used'),0);
+  const sanitize=code=>JSON.parse(run('JSON.stringify(restoreRoads({stage:4,roads:'+code+'}).pier)'));
+  assert.deepEqual(sanitize('{active:0,pier:{found:[0,0,3,-1,9],used:12,angler:true,power:true}}'),
+    {found:[0],used:1,angler:false,power:false});
+  assert.deepEqual(sanitize('{active:0,beaten:[1],pier:{found:[1,0,3,2],used:-1}}'),
+    {found:[0,1],used:0,angler:false,power:false});
 });

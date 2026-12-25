@@ -14,12 +14,13 @@ if(!chartHost){
   function fail(){failed=true;chartHost.failed()}
   function check(event){if(event.error||event.message)fail()}
   window.addEventListener('error',check);
+  const pierFiles=new Set(['roads','pier-art','pier','world','coast','atlas','controls']);
   const arenaFiles=new Set(['quay','wind-and-roots','outposts','coast','genesis','controls','world','duels','roads','atlas','seeker-menu','reef-and-hollow','storm-and-ice',
     'wind-and-iron','glassfen','dusk-and-starfall','undersea-and-emberdeep','wellspring','awakening']);
-  for(const file of ['compat', 'genesis', 'reef-and-hollow', 'storm-and-ice', 'wind-and-iron', 'glassfen', 'roads', 'dusk-and-starfall', 'undersea-and-emberdeep', 'wellspring', 'awakening', 'quay', 'world', 'guardian-poses', 'rivals', 'duels', 'glass-and-rail', 'wind-and-roots', 'coast', 'atlas', 'seeker-menu', 'outposts', 'controls']){
+  for(const file of ['compat', 'genesis', 'reef-and-hollow', 'storm-and-ice', 'wind-and-iron', 'glassfen', 'roads', 'pier-art', 'pier', 'dusk-and-starfall', 'undersea-and-emberdeep', 'wellspring', 'awakening', 'quay', 'world', 'guardian-poses', 'rivals', 'duels', 'glass-and-rail', 'wind-and-roots', 'coast', 'atlas', 'seeker-menu', 'outposts', 'controls']){
     const tag=document.createElement('script');
     tag.async=false;
-    tag.src=file+'.js?v='+(file==='controls'?'20261225-menu1':arenaFiles.has(file)?'20261225-quay1':'20261225-story2');
+    tag.src=file+'.js?v='+(pierFiles.has(file)?'20261225-pier1':arenaFiles.has(file)?'20261225-quay1':'20261225-story2');
     tag.onerror=fail;
     if(file==='controls')tag.onload=()=>{
       window.removeEventListener('error',check);

@@ -835,6 +835,7 @@ function lastScreen(){
  button(x+16,b-61,w-32,44,'Explore Brinebell Cove',closePanel);
 }
 function regionMap(){
+ if(onRoad()&&progress.roads.active===0)return pier.map();
  const id=region(),land=chart(id),thin=H<480,cols=id==='city'?(thin?4:W>=365?3:2):thin?((id==='wood'||id==='spire'||id==='pass'||id==='glacier'||id==='reach'||id==='aerie'||id==='iron'||id==='tunnels'||inFinale(id)||inOrigin(id)||inKiln(id)||inDeep(id)||inStar(id)||inDusk(id)||inFen(id))&&W>=530?4:3):2;
  const {x,y,w,h,cx,b}=centered(thin?630:475,610);
  text(areaNames[id],x+18,y+28,18,cream,'left',800,w-177);button(x+w-150,y+10,95,35,'World map',()=>openAtlas(),'sea');closeButton(x+w-29,y+27);
