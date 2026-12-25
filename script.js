@@ -12564,6 +12564,19 @@ function storyOpponentPlan(id){
     const [trainer,squad]=rival;
     return {id,title:"Route 3 · "+trainer,trainer,names:squad.split(" "),maxLevel:22};
   }
+  if(id.startsWith("fern:")){
+    if(PUBLIC_BETA_CONTENT_LIMITS)return null;
+    if(id==="fern:briarhorn")return {id,title:"Barcode escape · Briarhorn",names:["Briarhorn"],maxLevel:36};
+    const rival={
+      "fern:lyle":["Forager Lyle","Mossback Gustrel Cindercub",34],
+      "fern:hazel":["Ranger Hazel","Razorfinn Briarhorn Frosthorn",35],
+      "fern:syl":["Keeper Syl","Luminala Prismwing Mossback",36],
+      "fern:arlo":["Watcher Arlo","Gearmantis Zephyris Briarhorn",37]
+    }[id];
+    if(!rival)return null;
+    const [trainer,squad,maxLevel]=rival;
+    return {id,title:"Route 4 · "+trainer,trainer,names:squad.split(" "),maxLevel};
+  }
   if(id.startsWith("fall:")){
     if(PUBLIC_BETA_CONTENT_LIMITS)return null;
     const rival={
@@ -12649,14 +12662,17 @@ function launchArenaEncounter(plan,team,finished,preview){
   // The original route levels and guardian level serve as ceilings.
   // A trained squad can outlevel them. Riven keeps the recorded Lv 1 foe.
   const level=id==="riven"?1:Math.min(team[0].level,plan.maxLevel??50);
-  // Apply the regular duel adjustment to the two later route escapes.
-  const soloDuel=team.length===1&&(id.startsWith("duel:")||id==="steps:coralith"||id==="cut:blazetail");
+  // Apply the regular duel adjustment to later route escapes.
+  const soloDuel=team.length===1&&(id.startsWith("duel:")||id==="steps:coralith"||id==="cut:blazetail"||id==="fern:briarhorn");
   // A solo Tideclaw can face both early Thunder escapes before a second scan.
   const soloEscape=team.length===1&&(id==="pier:voltrix"||id==="escape:1");
   const soloNella=soloDuel&&id==="duel:nella";
-  // Lux and the last Cinder Cut rival bring Thunder counters. A lone
-  // Tideclaw still fights all three opponents, with gentler hits.
-  const soloTrainer=id==="route:2:2"&&team[0].name==="Tideclaw" ? .56 : id==="moon:lux" ? .59 : .65;
+  // A lone Tideclaw still faces all three foes on roads with Thunder counters.
+  let soloTrainer=id==="moon:lux" ? .59 : .65;
+  if(team[0].name==="Tideclaw"){
+    if(id==="route:2:2")soloTrainer=.56;
+    if(id==="route:3:1"||id==="route:3:3")soloTrainer=.53;
+  }
   const pressure=plan.trainer?[0,soloTrainer,.80,1][team.length]:soloEscape ? .40 : soloNella ? .50 : soloDuel ? .70 : 1;
   const relief=id==="riven" ? .18 : soloEscape ? .50 : soloNella ? .40 : soloDuel ? .20 : 0;
   const foes=plan.names.map((name,index)=>{

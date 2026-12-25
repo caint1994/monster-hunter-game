@@ -14,6 +14,7 @@ if(!chartHost){
   function fail(){failed=true;chartHost.failed()}
   function check(event){if(event.error||event.message)fail()}
   window.addEventListener('error',check);
+  const fernFiles=new Set(['roads','fern-land','fern-art','fernway','world','coast','controls','atlas']);
   const fallFiles=new Set(['genesis','reef-and-hollow','fall-land','crater-land','emberfall','world','coast','outposts','controls']);
   const cutFiles=new Set(['roads','cut','cut-land','cut-art','world','coast','atlas','controls']);
   const moonFiles=new Set(['genesis','reef-and-hollow','roads','controls','world','coast','outposts','moon-land','moon-rooms','moonwake','moon-scenes']);
@@ -23,10 +24,10 @@ if(!chartHost){
   const pierFiles=new Set(['roads','pier-art','pier','world','coast','atlas','controls']);
   const arenaFiles=new Set(['quay','wind-and-roots','outposts','coast','genesis','controls','world','duels','roads','atlas','seeker-menu','reef-and-hollow','storm-and-ice',
     'wind-and-iron','glassfen','dusk-and-starfall','undersea-and-emberdeep','wellspring','awakening']);
-  for(const file of ['compat', 'genesis', 'reef-and-hollow', 'storm-and-ice', 'wind-and-iron', 'glassfen', 'roads', 'pier-art', 'pier', 'steps-land', 'steps-reef', 'steps', 'cut-land', 'cut-art', 'cut', 'moon-land', 'moon-rooms', 'moonwake', 'moon-scenes', 'fall-land', 'crater-land', 'emberfall', 'dusk-and-starfall', 'undersea-and-emberdeep', 'wellspring', 'awakening', 'quay', 'tidal-houses', 'tidal-land', 'brine-houses', 'brine-land', 'brine-bell', 'world', 'tidal', 'brine', 'guardian-poses', 'rivals', 'duels', 'glass-and-rail', 'wind-and-roots', 'coast', 'atlas', 'seeker-menu', 'outposts', 'controls']){
+  for(const file of ['compat', 'genesis', 'reef-and-hollow', 'storm-and-ice', 'wind-and-iron', 'glassfen', 'roads', 'pier-art', 'pier', 'steps-land', 'steps-reef', 'steps', 'cut-land', 'cut-art', 'cut', 'fern-land', 'fern-art', 'fernway', 'moon-land', 'moon-rooms', 'moonwake', 'moon-scenes', 'fall-land', 'crater-land', 'emberfall', 'dusk-and-starfall', 'undersea-and-emberdeep', 'wellspring', 'awakening', 'quay', 'tidal-houses', 'tidal-land', 'brine-houses', 'brine-land', 'brine-bell', 'world', 'tidal', 'brine', 'guardian-poses', 'rivals', 'duels', 'glass-and-rail', 'wind-and-roots', 'coast', 'atlas', 'seeker-menu', 'outposts', 'controls']){
     const tag=document.createElement('script');
     tag.async=false;
-    tag.src=file+'.js?v='+(fallFiles.has(file)?'20261225-fall1':cutFiles.has(file)?'20261225-cut1':moonFiles.has(file)?'20261225-moon1':stepFiles.has(file)?'20261225-steps1':brineFiles.has(file)?'20261225-cove1':tideFiles.has(file)?'20261225-tide1':pierFiles.has(file)?'20261225-pier1':arenaFiles.has(file)?'20261225-quay1':'20261225-story2');
+    tag.src=file+'.js?v='+(fernFiles.has(file)?'20261225-fern1':fallFiles.has(file)?'20261225-fall1':cutFiles.has(file)?'20261225-cut1':moonFiles.has(file)?'20261225-moon1':stepFiles.has(file)?'20261225-steps1':brineFiles.has(file)?'20261225-cove1':tideFiles.has(file)?'20261225-tide1':pierFiles.has(file)?'20261225-pier1':arenaFiles.has(file)?'20261225-quay1':'20261225-story2');
     tag.onerror=fail;
     if(file==='controls')tag.onload=()=>{
       window.removeEventListener('error',check);

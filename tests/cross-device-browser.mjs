@@ -1074,6 +1074,130 @@ test(engineName+' / Cinder Cut gates, side trails, rail pass, Blazetail and both
  }finally{await context.close()}
 });
 
+for(const [device,options] of profiles.filter(([name])=>/portrait|landscape|Desktop Firefox/.test(name))){
+test(device+' / Fernway side trails, root travel, Briarhorn rescue and both crossings',{timeout:150000},async()=>{
+ const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ try{
+  await isolate(context);
+  const save={stage:4,area:'ember',sailed:true,lead:'Tideclaw',forged:true,rang:true,shell:true,visited:true,
+   wins:['rivenReef','nella'],low:true,advice:true,crest:true,message:true,sightings:['Gustrel','Coralith','Razorfinn','Emberfang'],
+   fire:{arrived:true,briefed:true,gloves:true,vents:['eastVent','westVent'],bridge:true,won:true,crown:true},
+   field:{cleared:[0,1,2,3]},roads:{active:3,won:[0,1,2]}};
+  await context.addInitScript(save=>{
+   if(window!==window.top||localStorage.getItem('scanbornLostChartV1'))return;
+   const lead={barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:50,xp:10,attack:23,defence:19};
+   localStorage.setItem('monsterCollection',JSON.stringify([lead]));
+   localStorage.setItem('scanbornStoryPartyV1',JSON.stringify({order:[lead.barcode],hp:[[lead.barcode,12]]}));
+   localStorage.setItem('scanbornLostChartV1',JSON.stringify(save));
+  },save);
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  async function story(){
+   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
+   return page.frames().find(f=>f.url().includes('/chart/index.html'))
+  }
+  await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
+  let frame=await story();
+  const press=(target,opts)=>options.hasTouch?target.tap(opts):target.click(opts);
+  async function tap(label){
+   const position=await frame.evaluate(label=>{
+    draw();
+    const b=buttons.find(o=>o.label===label);
+    if(!b)throw Error('Missing '+label+' in '+buttons.map(o=>o.label).join(', '));
+    return {x:b.x+b.w/2,y:b.y+b.h/2}
+   },label);
+   await press(frame.locator('#world'),{position})
+  }
+  async function visit(dest,expected){
+   const result=await frame.evaluate(dest=>{
+    go(dest);
+    for(let i=0;i<500&&(step||route.length||arrive);i++)moveFrame(160);
+    draw();
+    return modal?.type==='fernCard'?modal.page:modal?.type
+   },dest);
+   assert.equal(result,expected,dest)
+  }
+  async function gate(x){
+   assert.deepEqual(await frame.evaluate(x=>[nextGate(),Array.from({length:world.H},(_,y)=>walkable(x,y)).some(Boolean)],x),[x,false])
+  }
+  async function beat(n){
+   await visit('eastRoad','rivalIntro');
+   assert.equal(await frame.evaluate(()=>modal.n),n);
+   await frame.evaluate(n=>{openPanel('roadBattle',{i:3,n});endRouteBattle(3,true);closePanel()},n)
+  }
+  async function altar(n){
+   await visit('fernAltar'+n,'fernAltar');
+   assert.equal(await frame.evaluate(()=>{
+    for(let i=0;i<3;i++)for(let j=0;j<3&&modal.dials[i];j++)fern.turn(i);
+    return progress.roads.fern.lit.length
+   }),n+1)
+  }
+  async function seeds(start,end){
+   for(let i=start;i<end;i++)await visit('fernSeed'+i,'seed');
+   assert.equal(await frame.evaluate(()=>progress.roads.fern.found.length),end)
+  }
+  await gate(18);
+  await tap('Fern map');
+  assert.equal(await frame.evaluate(()=>modal?.type),'map');
+  for(const tab of ['Rivals','Seeds','Altars','Trail'])await tap(tab);
+  await visit('fernLyle','rivalIntro');await visit('roadNote','chartNote');
+  const ridge=await frame.evaluate(()=>{const o=objectFor('fernSeed0');return [o.x,o.y]});
+  await seeds(0,1);
+  await frame.evaluate(()=>closePanel());
+  await tap('Fern map');await tap('Heal · Kit ×1');
+  assert.equal(await frame.evaluate(()=>{const m=chartHost.party().roster[0];return m.hp===m.max}),true);
+  await beat(0);await gate(40);await visit('fernLyle','duel');await seeds(1,3);await altar(0);
+  await beat(1);await gate(62);await visit('fernHazel','duel');await seeds(3,5);await altar(1);
+  await visit('fernSpring','spring');await tap('Rest for free');
+  assert.equal(await frame.evaluate(()=>progress.roads.fern.used),1);
+  await beat(2);await gate(73);await visit('fernSyl','duel');await seeds(5,7);await altar(2);
+  await frame.evaluate(()=>closePanel());
+  await tap('Fern map');await tap('Seeds');await tap('Ash Ridge');
+  assert.deepEqual(await frame.evaluate(()=>[scene,player.x,player.y,fern.tangled()]),['trail',...ridge,true]);
+  await visit('eastRoad','dialogue');
+  assert.equal(await frame.evaluate(()=>progress.roads.fern.trace),1);
+  await visit('roadRival3','tag');
+  await page.reload({waitUntil:'domcontentloaded'});frame=await story();
+  assert.deepEqual(await frame.evaluate(()=>[progress.roads.fern.trace,roadGoal().target]),[2,'fernBeast']);
+  await visit('fernArlo','alert');
+  assert.deepEqual(await frame.evaluate(()=>[player.x,player.y]),[66,37]);
+  // Challenge the escapee through the real arena and check the save before returning.
+  await tap('Battle Briarhorn');
+  await page.locator('#battleArena').waitFor({state:'visible'});
+  await noOverflow(page,device+' Briarhorn');
+  const result=page.locator('#battleResult');
+  for(let i=0;i<20;i++){
+   await page.waitForFunction(()=>document.getElementById('battleResult').style.display==='block'||
+     !document.getElementById('attackButton').disabled);
+   if(await result.isVisible())break;
+   const charged=page.locator('#elementalButton');
+   await press(await charged.isEnabled()?charged:page.locator('#attackButton'))
+  }
+  await result.waitFor({state:'visible'});
+  assert.match(await result.locator('#battleResultTitle').textContent(),/VICTORY/);
+  assert.equal(await frame.evaluate(()=>JSON.parse(chartHost.read()).roads.fern.clear),true);
+  await press(result.getByRole('button',{name:'Continue story',exact:true}));
+  await page.locator('#lostChartDialog').waitFor({state:'visible'});
+  await frame.evaluate(()=>{if(modal?.type==='fernClear')fern.finish()});
+  assert.equal(await frame.evaluate(()=>!!(objectFor('fernBeast')||objectFor('fernTag'))),false);
+  await gate(84);await visit('fernArlo','duel');await seeds(7,9);await beat(3);await seeds(9,10);
+  await page.reload({waitUntil:'domcontentloaded'});frame=await story();
+  assert.deepEqual(await frame.evaluate(()=>[roadGoal().target,progress.roads.fern,objects().some(o=>o.kind.startsWith('fernSeed'))]),
+   ['eastRoad',{clear:true,trace:2,rivals:[],lit:[0,1,2],found:[0,1,2,3,4,5,6,7,8,9],used:1},false]);
+  await visit('eastRoad','pass');
+  assert.deepEqual(await frame.evaluate(()=>{passEnd();return [scene,player.x,player.y]}),['wood',25,32]);
+  const legacy={...save,area:'wood',wood:{arrived:true},roads:{active:3,won:[0,1,2,3],back:true}};
+  await page.evaluate(old=>localStorage.setItem('scanbornLostChartV1',JSON.stringify(old)),legacy);
+  await page.reload({waitUntil:'domcontentloaded'});frame=await story();
+  assert.deepEqual(await frame.evaluate(()=>[roadGoal().target,roadWins(3),fern.tangled()]),['westRoad',4,false]);
+  await visit('westRoad','pass');
+  assert.deepEqual(await frame.evaluate(()=>{passEnd();return [scene,player.x,player.y]}),['ember',20,21]);
+  assert.deepEqual((await collection(page)).map(m=>m.barcode),['FIRST-HUNT']);
+  assert.deepEqual(errors,[])
+ }finally{await context.close()}
+})
+}
+
 test(engineName+' / Moonwake interiors, reversible tides and one-time quest rewards',{timeout:120000},async()=>{
  const [,options]=profiles.find(([,p])=>p.viewport.width===390)||profiles[0];
  const context=await browser.newContext({...options,reducedMotion:'reduce'});
