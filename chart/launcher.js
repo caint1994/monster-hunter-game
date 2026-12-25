@@ -94,8 +94,10 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       if(active!==frame||!ready||parked||(!preview&&sessionOnly)||!battle||
          typeof id!=='string'||typeof finished!=='function'||!canPlay())return false;
       const cut=id.startsWith('cut:');
+      const fall=id.startsWith('fall:');
+      if(fall&&(beta||!/^fall:(nix|orin|mae|holt|iris)$/.test(id)))return false;
       if(cut&&!/^cut:(miner|stoker|scout|blazetail)$/.test(id))return false;
-      if(beta&&(cut||/^route:2(?::|$)/.test(id)))return false;
+      if(beta&&(cut||id==='escape:3'||id==='duel:tyrant'||/^route:2(?::|$)/.test(id)))return false;
       // Recheck the durable slot before starting a fight that can earn EXP.
       // A parked world cannot launch a second battle. Only its own result can resume it.
       if(!preview)try{
@@ -108,6 +110,10 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
           const areas=['city','coast','reef','ember','wood','spire','pass','reach','iron','fen','dusk','starfall','undersea','emberdeep','wellspring','awakening'];
           if(!areas[i]||p.area!==areas[i]||p.roads?.active>=0||p.field?.cleared?.includes(i))return false;
         }
+        // Rescue and guardian fights reopen from their saved checkpoints.
+        // Legacy saves with an open crossing can still rematch the guardian.
+        if(id==='escape:3'&&(!p.fire?.arrived||p.fire.fall?.warned!==true||p.fire.fall?.brake!==true))return false;
+        if(id==='duel:tyrant'&&(p.area!=='heart'||p.roads?.active>=0||!p.fire?.arrived||p.fire.bridge!==true))return false;
         if(id.startsWith('wild:')&&p.field?.wild?.includes(id.slice(5)))return false;
         if(id==='pier:angler'||id==='pier:voltrix'||id==='route:0:1'){
           const roads=p.roads;
@@ -118,6 +124,11 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
           // Saves that already cleared Route 01 keep their crossing and rematches.
           const powered=cleared||roads.pier?.power===true;
           if((id==='pier:voltrix'&&powered)||(id==='route:0:1'&&!powered))return false;
+        }
+        if(fall){
+          const caves=id==='fall:holt'||id==='fall:iris';
+          if(p.fire?.arrived!==true||p.roads?.active>=0||p.area!==(caves?'mine':'ember'))return false;
+          if(caves&&p.fire.gloves!==true)return false;
         }
         if(id.startsWith('moon:')){
           if(!p.visited||p.area!=='reef'||p.roads?.active>=0||!/^moon:(aya|ivo|lux|sol)$/.test(id))return false;
@@ -235,7 +246,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261225-cut1';
+    frame.src='chart/index.html?v=20261225-fall1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();

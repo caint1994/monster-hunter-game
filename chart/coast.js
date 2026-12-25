@@ -188,6 +188,7 @@ const {drawLavaArena,drawLift,drawLiftStation}=(()=>{
 // ── fire-ui.js ──
 'use strict';
 function fireDetails(c,t){
+ fall.paint(c,t);
  const r=pencil(c);
  for(const [x,y,phi] of world.surf){
   const s=(t/1500+phi)%1;
@@ -803,6 +804,7 @@ function fieldGuide(){
 }
 function lastScreen(){brine.complete()}
 function regionMap(){
+ if(flameMap(scene))return fall.map(modal);
  if(region()==='reef')return moonScenes.map(modal);
  if(region()==='cove')return brine.map(modal);
  if(region()==='coast')return tidal.map(modal);

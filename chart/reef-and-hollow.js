@@ -1652,8 +1652,17 @@ function wanderers(){return roamingHerd().filter(o=>!progress.field?.wild.includ
 function roamingHerd(){return scene==='fen'?fenHerd:scene==='iron'?ironHerd:scene==='reach'?windHerd:scene==='pass'?snowHerd:scene==='spire'?flashHerd:scene==='wood'?leafHerd:scene==='ember'?roamers:scene==='coast'?shoal:[]}
 function hasPyro(){return fireSpecies.some(k=>progress.sightings.includes(k))}
 function teamNames(){return progress.stage>0?['Tideclaw']:[]}
+// Keep the main chapter milestones independent of optional exploration.
+function fallRecord(v={},gloves=false,bridge=false,cleared=false){
+ const keep=(a,keys)=>Array.isArray(a)?keys.filter(k=>a.includes(k)):[];
+ const found=keep(v?.found,Array.from({length:bridge?10:gloves?8:5},(_,i)=>i));
+ const rivals=keep(v?.rivals,gloves?['nix','orin','mae','holt','iris']:['nix','orin','mae']);
+ const warned=cleared||v?.warned===true,brake=cleared||warned&&v?.brake===true;
+ const used=Number.isSafeInteger(v?.used)?Math.min(found.length,Math.max(0,v.used)):0;
+ return {warned,brake,found,used,rivals,lens:found.length>=3&&v?.lens===true}
+}
 function newExpedition(){
- return {arrived:false,briefed:false,gloves:false,vents:[],bridge:false,won:false,crown:false,helped:false}
+ return {fall:fallRecord(),arrived:false,briefed:false,gloves:false,vents:[],bridge:false,won:false,crown:false,helped:false}
 }
 function restoreExpedition(data,eligible){
  const f=newExpedition(),v=data?.fire;
@@ -1663,13 +1672,14 @@ function restoreExpedition(data,eligible){
  f.vents=['westVent','eastVent'].filter(k=>f.gloves&&Array.isArray(v.vents)&&v.vents.includes(k));
  f.bridge=f.vents.length===2&&v.bridge===true;
  f.won=f.bridge&&v.won===true;f.crown=f.won&&v.crown===true;f.helped=v.helped===true;
+ f.fall=fallRecord(v.fall,f.gloves,f.bridge,Array.isArray(data.field?.cleared)&&data.field.cleared.includes(3));
  return f
 }
 function emberChart(id){
- if(id==='ember')return maps.ember||(maps.ember=buildEmberfall());
- if(id==='heart')return maps.heart||(maps.heart=buildCaldera());
+ if(id==='ember')return maps.ember||(maps.ember=buildGreaterEmberfall());
+ if(id==='heart')return maps.heart||(maps.heart=buildGreaterHeart());
  const k=progress.fire.bridge?'cooled':'molten';
- return maps[k]||(maps[k]=buildLavaCave(progress.fire.bridge))
+ return maps[k]||(maps[k]=buildGreaterCaves(progress.fire.bridge))
 }
 function fireSites(){
  const s=(kind,name,x,y,w,h,action='Check')=>({kind,name,x,y,w,h,type:'site',action});
@@ -1681,7 +1691,7 @@ function fireSites(){
  ];
  if(scene==='heart')return [
   s('outHeart','Lava caves',10,19,50,17,'Leave'),
-  {x:10,y:8,kind:'tyrant',name:'Crater Tyrant',w:99,h:79,type:'guardian',action:'Meet'}
+  {x:10,y:8,kind:'tyrant',name:'Infernodrake',w:99,h:79,type:'guardian',action:'Meet'}
  ];
  return []
 }
@@ -1696,6 +1706,7 @@ function craterGoal(){
   if(!f.briefed)return {target:'cinder',title:'Find Warden Cinder'};
   if(!hasPyro())return {target:'Emberfang',title:'Study a Pyro signal'};
   if(!f.gloves)return {target:'smithy',title:'Visit the forge'};
+  if(fall.emergency())return fall.rescueGoal();
   if(!f.crown)return {target:'shaft',title:'Enter the caves'};
   if(!progress.wood.read)return {target:'cinder',title:'Forest trail · Cinder'};
   if(fireSpecies.some(k=>!progress.sightings.includes(k)))return {target:fireSpecies.find(k=>!progress.sightings.includes(k)),title:'Find the other Pyro'};
@@ -1710,7 +1721,7 @@ function craterGoal(){
   return {target:'sanctum',title:'Enter the caldera'}
  }
  if(f.crown)return {target:'outHeart',title:'Leave the caldera'};
- return {target:'tyrant',title:f.won?'Take Ember Crown':'Face the Tyrant'}
+ return {target:'tyrant',title:f.won?'Take Ember Crown':'Face Infernodrake'}
 }
 function craterSteps(){
  const f=progress.fire;
@@ -1741,13 +1752,14 @@ function fireMeet(o){
   case 'anvil':
    if(!f.briefed)talk('anvil',['The warden is waiting in the square. She’ll explain why the mountain is shaking.'],'Find Cinder',()=>go('cinder'));
    else if(!hasPyro())talk('anvil',['Study a Pyro signal to locate the cooler rock. Try the path below the inn, or east of my forge.'],'Look for Emberfang',()=>go('Emberfang'));
-   else if(!f.gloves)talk('anvil',['Here are my heatproof gloves. Follow the tracks in your notes to the valves.','Once both valves are open, pour exactly four units of water into the big cooling tank.'],'Take the gloves',()=>{f.gloves=true;remember();toast('Forge gloves collected.')});
+   else if(!f.gloves)talk('anvil',['These gloves can turn red-hot valves. Open both, then pour four units of water into the big cooling tank.',fall.loose()?'Hear those bells? A loaded cart is loose in the east yard! Check on Engineer Rook before you climb.':'The rail crew cleared the line. You can head straight to the caves.'],'Take the gloves',()=>{f.gloves=true;remember();toast(fall.loose()?'Gloves ready  ·  Check the rail yard':'Forge gloves collected.')});
    else talk('anvil',[f.crown?'We can finally fire up the forge again. Thank you!':'Put four units in the big tank. If you get stuck, ask for a hint on the panel.']);break;
   case 'lodgeHost':
    if(fireSpecies.every(k=>progress.sightings.includes(k))&&!f.helped)talk('lodgeHost',['You found both of them! Those two used to curl up beside the kitchen stove.','Take this little obsidian carving. It’s a thank you from everyone at the inn.'],'Take the carving',()=>{f.helped=true;remember();toast('Obsidian carving added to the guide.')});
    else talk('lodgeHost',[f.helped?'There’s always a seat by the fire for you.':'Emberfang and Blazetail fled when the mountain shook. Show me both sightings for a keepsake.']);break;
   case 'shaft':
    if(!f.gloves){const g=craterGoal();talk('cinder',['Those valves are red hot. Get the forge gloves before entering the caves.'],g.title,()=>go(g.target));break}
+   if(fall.emergency())return fall.warn();
    enterRegion('mine',19,28,'up');toast('Lava caves  ·  Lower gallery');break;
   case 'outMine':enterRegion('ember',36,9,'down');toast('Emberfall');break;
   case 'westVent':case 'eastVent':
@@ -1764,7 +1776,7 @@ function fireMeet(o){
   case 'outHeart':enterRegion('mine',19,6,'down');toast('Lava caves  ·  Upper gallery');break;
   case 'tyrant':
    if(f.won&&!f.crown){rewardCrown();break}
-   talk('cinder',f.crown?['Infernodrake wants another sparring match. Your crown is safe.']:['The Crater Tyrant has been protecting us. Show it we can share the burden.','Use the water to your advantage. Even the hottest lava cools when the tide comes in.'],f.crown?'Rematch':'Start battle',()=>lineup('tyrant'));break;
+   fall.guardian();break;
   default:return false
  }
  return true

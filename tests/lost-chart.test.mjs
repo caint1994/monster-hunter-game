@@ -614,3 +614,45 @@ test('Cinder Cut rechecks the saved crossing and investigation after a reload, i
   assert.deepEqual(available({active:2,won:[0,1,2]}),after);
   assert.deepEqual(available(traced,true),[]);
 });
+
+test('crater challengers check the durable save, floor, forge gloves and release scope',()=>{
+  function canFight(id,area,overrides={},beta=false){
+    let launched=false;
+    const {game,frame}=fixture(beta,{battle:()=>{launched=true;return true}});
+    game.start();
+    const bridge=frame().scanbornChart;
+    bridge.ready();
+    bridge.write(JSON.stringify({stage:4,area,fire:{arrived:true,gloves:true},roads:{active:-1,won:[0,1,2]},...overrides}));
+    assert.equal(bridge.battle('fall:'+id,()=>{}),launched);
+    return launched
+  }
+  for(const id of ['nix','orin','mae','holt','iris']){
+    const mine=['holt','iris'].includes(id),area=mine?'mine':'ember';
+    assert.equal(canFight(id,area),true);
+    assert.equal(canFight(id,area,{fire:{arrived:true}}),!mine);
+    assert.equal(canFight(id,area,{roads:{active:2}}),false);
+    assert.equal(canFight(id,area,{},true),false);
+    assert.equal(canFight(id,area,{fire:{}}),false);
+    assert.equal(canFight(id,mine?'ember':'mine'),false);
+    assert.equal(canFight(id,'heart'),false);
+  }
+  assert.equal(canFight('unknown','ember'),false);
+});
+
+test('the saved rail brake unlocks Cragclaw and a cooled crossing preserves legacy Infernodrake rematches',()=>{
+  function allowed(id,area,fire,cleared=[]){
+    const {game,frame}=fixture(false,{battle:()=>true});
+    game.start();
+    const bridge=frame().scanbornChart;
+    bridge.ready();
+    bridge.write(JSON.stringify({stage:4,area,fire:{arrived:true,...fire},roads:{active:-1,won:[0,1,2]},field:{cleared}}));
+    return bridge.battle(id,()=>{});
+  }
+  const fall={warned:true,brake:true};
+  assert.equal(allowed('escape:3','ember',{fall:{warned:true}}),false);
+  assert.equal(allowed('escape:3','ember',{fall}),true);
+  assert.equal(allowed('escape:3','ember',{fall},[0,1,2,3]),false);
+  assert.equal(allowed('duel:tyrant','mine',{bridge:true}),false);
+  assert.equal(allowed('duel:tyrant','heart',{}),false);
+  assert.equal(allowed('duel:tyrant','heart',{bridge:true,won:true,crown:true}),true);
+});
