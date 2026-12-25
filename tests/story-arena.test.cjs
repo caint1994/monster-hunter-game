@@ -244,6 +244,37 @@ test("a solo Tideclaw can resolve the pier escape, earn EXP and keep damage with
   assert.ok(saved.hp>0&&saved.hp<saved.max);
 });
 
+const coastSave={stage:4,area:"coast",lead:"Tideclaw",roads:{won:[0],active:-1},field:{cleared:[0]}};
+test("Stormvex can only be fought on the coast and stays gone after the saved rescue",()=>{
+  const app=world();
+  for(const changes of [{stage:3},{area:"city"},{area:"cove"},{roads:{active:0}},{field:{cleared:[0,1]}}]){
+    app.bridge.write(JSON.stringify({...coastSave,...changes}));
+    const before=Array.from(app.storage);
+    assert.equal(app.bridge.battle("escape:1",()=>assert.fail("locked rescue")),false);
+    assert.equal(app.bridge.paused,false);
+    assert.deepEqual(Array.from(app.storage),before);
+  }
+});
+
+test("a full-health solo Tideclaw can beat Stormvex using Fin Snap, keeping damage and EXP without a capture",async()=>{
+  for(const level of [1,2,3,4,5,6,7,8,9,10]){
+    const app=world([{...starter,level}]);
+    app.bridge.write(JSON.stringify(coastSave));
+    const outcome=open(app,"escape:1");
+    assert.match(app.el("battleLog").textContent,/Tideclaw.*Stormvex/);
+    assert.match(app.el("attackButton").textContent,/FIN SNAP/);
+    for(let turn=0;turn<50&&!outcome.length;turn++)await app.el("attackButton").click();
+    assert.deepEqual(outcome,[true],"Level "+level);
+    await returnToWorld(app);
+    assert.equal(collection(app).length,1);
+    const [lead]=collection(app);
+    assert.equal(lead.barcode,starter.barcode);
+    assert.ok(lead.level>level||lead.xp>starter.xp);
+    const [saved]=app.bridge.party().roster;
+    assert.ok(saved.hp>0&&saved.hp<saved.max);
+  }
+});
+
 test("Angler Nori is an optional three-foe battle with rematches and no ladder progress",async()=>{
   const app=world();
   const slot=JSON.stringify({stage:4,roads:{active:0,beaten:[1]}});

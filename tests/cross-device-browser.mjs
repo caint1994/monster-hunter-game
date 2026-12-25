@@ -527,3 +527,152 @@ test(engineName+' / Sunwake Pier gates, side paths and manual field kits',{timeo
   assert.deepEqual(errors,[]);
  }finally{await context.close()}
 });
+
+test(engineName+' / Tidal Coast buildings, errands, hidden rewards and Stormvex',{timeout:120000},async()=>{
+ const [,options]=profiles.find(([,p])=>p.viewport.width===390)||profiles[0];
+ const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ try{
+  await isolate(context);
+  await context.addInitScript(()=>{
+   if(window!==window.top||localStorage.getItem('scanbornLostChartV1'))return;
+   localStorage.setItem('monsterCollection',JSON.stringify([{barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:7,xp:10,attack:23,defence:19}]));
+   localStorage.setItem('scanbornStoryPartyV1',JSON.stringify({order:['FIRST-HUNT'],hp:[['FIRST-HUNT',12]]}));
+   localStorage.setItem('scanbornLostChartV1',JSON.stringify({stage:4,area:'coast',lead:'Tideclaw',sailed:true,field:{cleared:[0]},roads:{won:[0],active:-1}}));
+  });
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  const story=async()=>{
+   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
+   return page.frames().find(f=>f.url().includes('/chart/index.html'));
+  };
+  await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
+  let frame=await story();
+  const icon=await frame.waitForFunction(()=>{
+   const b=buttons.find(b=>b.label==='Coast map');
+   return b&&{x:b.x+b.w/2,y:b.y+b.h/2};
+  });
+  const world=frame.locator('#world'),position=await icon.jsonValue();
+  if(options.hasTouch)await world.tap({position});else await world.click({position});
+  assert.equal(await frame.evaluate(()=>modal?.type),'map');
+  const tour=await frame.evaluate(()=>{
+   function visit(dest,type){
+    go(dest);
+    for(let n=0;n<400&&(step||route.length||arrive);n++)moveFrame(160);
+    if(step||route.length||arrive||type&&modal?.type!==type)throw Error(dest+' opened '+modal?.type+' at '+scene+' '+player.x+','+player.y);
+    draw()
+   }
+   if(!species.every(name=>buttons.some(b=>b.label===name)))throw Error('Missing wild destinations');
+   closePanel();
+   previewMode=true;
+   try{
+    tidal.counter('surfClinic');tidal.counter('fishMarket');
+    if(tidal.items().length||tidal.storm()||modal||chartHost.paused)throw Error('Practice chapter exposed live services')
+   }finally{previewMode=false}
+   const t=progress.field.tide,rooms=[];
+   reduced=false;
+   for(let i=0;i<8;i++)quay.tick(200,tidal.walkers);
+   reduced=true;
+   const moved=tidal.walkers.filter(a=>!same(a,a.start)).length;
+   for(const door of tidalDoors){
+    visit(door.kind);
+    if(scene!==door.kind)throw Error('Cannot enter '+door.kind);
+    rooms.push(scene);
+    visit('coast');
+    if(scene!=='coast'||!same(player,door))throw Error('Wrong exit at '+door.kind)
+   }
+   visit('tidePip','dialogue');advance();
+   if(t.kite!==1)throw Error('Kite request not accepted');
+   visit('tideKite','dialogue');
+   if(t.kite!==2)throw Error('Missing kite');
+   visit('tidePip','dialogue');advance();
+   visit('lifeboat');visit('lifeboat','dialogue');advance();
+   if(t.watch!==1)throw Error('Watch not started');
+   if(scene==='lifeboat')visit('coast');
+   for(let i=0;i<3;i++){
+    visit('tideBuoy'+i);
+    if(!t.lit.includes(i))throw Error('Buoy still dark: '+i)
+   }
+   visit('lifeboat');visit('lifeboat','dialogue');advance();
+   if(t.watch!==2||t.kite!==3)throw Error('Missing quest reward');
+   if(scene==='lifeboat')visit('coast');
+   for(let i=0;i<5;i++){
+    visit('tideCache'+i,'tideFind');
+    if(!t.found.includes(i)||objectFor('tideCache'+i))throw Error('Cache not collected: '+i)
+   }
+   if(chartHost.party().roster[0].hp!==12)throw Error('Unrequested healing');
+   for(let attempt=0;attempt<2;attempt++){
+    openPanel('map',{tab:1});draw();
+    buttons.find(b=>String(b.label).startsWith('Use field kit')).fn();
+    const lead=chartHost.party().roster[0];
+    if(t.used!==1||lead.hp!==lead.max)throw Error('Unexpected kit usage')
+   }
+   openPanel('map',{tab:2});draw();
+   buttons.find(b=>b.label==='Travel').fn();
+   if(scene!=='coast'||player.x!==11||player.y!==33||modal)throw Error('Missing shell travel');
+   const arena=storyEncounter;
+   try{
+    for(const win of [false,true]){
+     storyEncounter=(id,done)=>{if(id!=='escape:1')throw Error(id);done(win)};
+     visit('escapee');
+     const fight=Array.from(document.querySelectorAll('#townPanel button')).find(b=>b.textContent==='Battle Stormvex');
+     if(!fight)throw Error('Missing Stormvex battle');
+     fight.click();
+     if(progress.field.cleared.includes(1)!==win||tidal.storm()===win||!!objectFor('escapee')===win||(modal?.type==='tideClear')!==win)throw Error('Incorrect Stormvex outcome');
+     draw();
+     if(win){
+      reduced=false;modal.started=now-1500;draw();
+      if(tidal.rescuePan(1048)<=1100)throw Error('No view of the rescue');
+      modal.started=now-3900;draw();reduced=true;
+      if(modal?.who!=='marina')throw Error('Rescue did not return to Marina')
+     }
+    }
+   }finally{storyEncounter=arena}
+   for(const kind of ['Gustrel','Coralith','Razorfinn']){
+    visit(kind,'wild');
+    if(modal.kind!==kind)throw Error('Wrong wild encounter: '+kind)
+   }
+   visit('east');
+   if(scene!=='cove')throw Error('Cannot reach Brinebell Cove');
+   visit('west');
+   return {rooms,moved,scene}
+  });
+  assert.deepEqual(tour,{rooms:['surfClinic','fishMarket','sailLoft','tideLab','lifeboat','stormTower'],moved:6,scene:'coast'});
+  await page.reload({waitUntil:'domcontentloaded'});
+  frame=await story();
+  assert.deepEqual(await frame.evaluate(()=>[scene,progress.field.tide,tidal.storm(),!!objectFor('escapee'),objects().some(o=>o.kind?.startsWith('tideCache'))]),
+   ['coast',{found:[0,1,2,3,4],kite:3,lit:[0,1,2],watch:2,used:1},false,false,false]);
+  assert.deepEqual(await frame.evaluate(()=>{
+   openPanel('map',{tab:2});draw();
+   buttons.filter(b=>b.label==='Travel').at(-1).fn();
+   return [scene,player.x,player.y]
+  }),['coast',60,11]);
+  // Older coast bookmarks can predate Route 01. Local travel should still work.
+  await page.evaluate(()=>localStorage.setItem('scanbornLostChartV1',JSON.stringify({
+   stage:4,area:'coast',sailed:true,lead:'Tideclaw',sightings:['Coralith'],field:{wild:['Coralith']},
+   bookmark:{scene:'sailLoft',x:7,y:10,dir:'up',road:-1}
+  })));
+  await page.reload({waitUntil:'domcontentloaded'});
+  frame=await story();
+  const legacy=await frame.evaluate(()=>{
+   const start=scene;
+   const drain=()=>{for(let n=0;n<400&&(step||route.length||arrive);n++)moveFrame(160)};
+   const directory=label=>{
+    towns.directory();
+    Array.from(document.querySelectorAll('#townPanel button')).find(b=>b.textContent===label).click();
+    drain()
+   };
+   directory('Healing Centre');
+   const clinic=scene,healing=document.querySelector('#townPanel').open;
+   document.querySelector('#townPanel header button').click();
+   go('tideRen');drain();
+   const action=modal?.action;
+   go('east');drain();
+   const cove=scene;
+   directory('Tidal Coast guide');draw();
+   return {start,clinic,healing,action,cove,scene,tab:modal?.tab,wild:buttons.some(b=>b.label==='Coralith')}
+  });
+  assert.deepEqual(legacy,{start:'sailLoft',clinic:'surfClinic',healing:true,action:'Visit Tide Lab',cove:'cove',scene:'coast',tab:1,wild:false});
+  assert.equal((await collection(page)).length,1);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close()}
+});

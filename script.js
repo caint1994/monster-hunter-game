@@ -12429,12 +12429,11 @@ function launchArenaEncounter(plan,team,finished,preview){
   // A trained squad can outlevel them. Riven keeps the recorded Lv 1 foe.
   const level=id==="riven"?1:Math.min(team[0].level,plan.maxLevel??50);
   const soloDuel=id.startsWith("duel:")&&team.length===1;
-  // Both compulsory Thunder fights can precede a player's second scan.
-  // The pier comes first, when a solo Tideclaw may still be level 1.
-  const soloPier=team.length===1&&id==="pier:voltrix";
+  // A solo Tideclaw can face both early Thunder escapes before a second scan.
+  const soloEscape=team.length===1&&(id==="pier:voltrix"||id==="escape:1");
   const soloNella=soloDuel&&id==="duel:nella";
-  const pressure=plan.trainer?[0,.65,.80,1][team.length]:soloPier ? .40 : soloNella ? .50 : soloDuel ? .70 : 1;
-  const relief=id==="riven" ? .18 : soloPier ? .50 : soloNella ? .40 : soloDuel ? .20 : 0;
+  const pressure=plan.trainer?[0,.65,.80,1][team.length]:soloEscape ? .40 : soloNella ? .50 : soloDuel ? .70 : 1;
+  const relief=id==="riven" ? .18 : soloEscape ? .50 : soloNella ? .40 : soloDuel ? .20 : 0;
   const foes=plan.names.map((name,index)=>{
     const family=families.find(f=>f.forms.some(form=>form.name===name));
     if(!family)return null;

@@ -6,7 +6,7 @@ const towns=(()=>{
  const spots=[
   // Centre, shop (Genesis uses its existing Market), residents, escape
   [null,null,[21,22],[25,21],[56,19]],
-  [[9,14],[12,19],[10,25],[15,18],[15,22]],
+  [null,null,[13,23],[27,22],[65,22]],
   [[10,21],[14,24],[10,23],[15,18],[18,25]],
   [[10,20],[13,25],[10,29],[14,21],[17,27]],
   [[22,32],[28,32],[20,31],[29,29],[24,26]],
@@ -111,7 +111,9 @@ const towns=(()=>{
    return quay.service(kind==='clinic'?'clinic':'shop')
   }
   if(satellites[scene]&&area()===i&&['clinic','supplies'].includes(kind))return go(kind);
-  if(scene!==districts[i].areas[0])travelKnown(i);
+  if(i===1&&['clinic','supplies'].includes(kind))return tidal.service(kind==='clinic'?'surfClinic':'fishMarket');
+  if(i===1)tidal.returnToCoast();
+  else if(scene!==districts[i].areas[0])travelKnown(i);
   if(scene!==districts[i].areas[0])return;
   go(kind==='supplies'&&i===0?'shop':kind)
  }
@@ -195,7 +197,7 @@ const towns=(()=>{
   if(roadOpen(i))action('Route '+crossings[i].number+'  ·  '+roadWins(i)+' / '+rivalCount(i)+' rivals',()=>{close();takeRoad(i)},'',body);
   if(i===0){
    action('Explore Genesis City',cityGuide,'',body)
-  }
+  }else if(i===1)action('Tidal Coast guide',()=>{close();if(region()!=='coast')tidal.returnToCoast();if(region()==='coast')openPanel('map',{tab:1})},'',body);
   node('h3','Local requests','',body);
   for(const n of [0,1]){
    const q=task(i,n),b=action(q.who+'  ·  '+status(q),()=>seek(i,keys[2+n]),'request',body);
@@ -223,7 +225,7 @@ const towns=(()=>{
   action('Back to town directory',directory,'',body)
  }
  function escape(i){
-  const name=opponent(i),body=panel(name,'Barcode escape  ·  '+districts[i].name);
+  const name=opponent(i),body=panel(name,i===1?'False lights  ·  Storm Tower':'Barcode escape  ·  '+districts[i].name);
   imageOf(name,body);node('p',reports[i][0],'',body);
   node('p','Win to clear the area. Only real barcode scans add new Scanborn to your collection.','note',body);
   action('Battle '+name,()=>{
@@ -233,7 +235,8 @@ const towns=(()=>{
     closePanel();
     if(!won)return toast(name+' is still loose. Return when you’re ready.');
     progress.field.cleared.push(i);remember(true);
-    if(i===0)quay.putOut(reports[0][1]);
+    if(i===1)openPanel('tideClear',{started:now});
+    else if(i===0)quay.putOut(reports[0][1]);
     else talk('lyra',[reports[i][1]],'Continue')
    })
   },'primary',body);
@@ -265,7 +268,7 @@ const towns=(()=>{
   },'primary',body);
   else if(!msg)node('p','Everyone is at full health.','note',body);
   action('My team',()=>team(),'',body);
-  action('Back to town',()=>{close();if(scene==='clinic')walkTo(findObj('exit'),findObj('exit'))},'',body)
+  action('Back to town',()=>{close();if(scene==='clinic'||scene==='surfClinic')walkTo(findObj('exit'),findObj('exit'))},'',body)
  }
  function team(msg=''){
   if(previewMode)return toast('Leave preview to change your team.');
@@ -335,6 +338,7 @@ const towns=(()=>{
  }
  function drawLocal(c,a,t){
   if(a.index===4){
+   if(scene==='coast')return tidal.drawStormvex(c,a,t);
    const r=pencil(c);
    for(let j=0;j<11;j++)r(a.x-16+j*3,a.y-4+(j%3),j%2?2:1,5,'#ff503b');
    return creature(c,{...a,kind:a.name,dir:'left'},t)

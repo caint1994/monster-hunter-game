@@ -1436,304 +1436,6 @@ function buildRoom(kind) {
 }
 ;
 
-// ── tidal-land.js ──
-'use strict';
-// The footbridges connect three islands in a loop. All trail and shore art is
-// baked once in world pixels so travelling across a long route stays inexpensive.
-function buildCoast(){
- const W=52,H=36,cv=tileCanvas(W*T,H*T),c=cv.getContext('2d'),r=pencil(c);
- const blocked=new Set(),surf=[],random=prng(875932),int=n=>Math.floor(random()*n);
- const key=(x,y)=>x+','+y;
- const island=Array.from({length:H},()=>Array(W).fill(0));
- function shore(id,edges){
-  for(let i=1;i<edges.length;i++){
-   const [a,l,b]=edges[i-1],[z,j,k]=edges[i];
-   for(let y=a;y<=z;y++){
-    const f=(y-a)/(z-a);
-    for(let x=Math.round(l+(j-l)*f);x<=Math.round(b+(k-b)*f);x++)island[y][x]=id;
-   }
-  }
- }
- shore(1,[[4,11,15],[6,7,18],[9,7,20],[12,9,20],[15,8,18],[17,8,17],[19,9,17],[22,8,19],[24,8,18],[27,11,16],[28,13,15]]);
- shore(2,[[18,25,29],[20,24,33],[23,22,34],[25,23,33],[27,23,35],[29,25,34],[31,29,32]]);
- shore(3,[[3,37,41],[5,33,45],[7,32,46],[9,30,45],[11,30,46],[13,31,47],[15,30,47],[17,30,49],[19,32,49],[20,36,48],[22,37,46],[24,39,46],[26,42,43]]);
- const land=(x,y)=>island[y]?.[x]||0;
- const cells=Array.from({length:W*H},(_,i)=>[i%W,Math.floor(i/W)]);
- const pier=(x,y)=>x>=3&&x<=9&&y>=18&&y<=20;
- const water=(x,y)=>!land(x,y);
- const paths=[
-  [[8,19],[12,19],[12,16],[14,14],[14,12],[17,11],[20,11]],
-  [[12,19],[15,19],[16,21],[16,23],[19,23]],
-  [[23,23],[27,23],[31,23],[31,20]],
-  [[31,17],[34,17],[38,18],[46,18]],
-  [[30,11],[34,11],[38,12],[41,12],[42,14],[42,18]]
- ];
- function onPath(x,y){
-  for(const points of paths)for(let i=1;i<points.length;i++){
-   const [u,v]=points[i-1],[a,b]=points[i],dx=a-u,dy=b-v;
-   const t=Math.max(0,Math.min(1,((x-u)*dx+(y-v)*dy)/(dx*dx+dy*dy)));
-   if((x-u-dx*t)**2+(y-v-dy*t)**2<1.52)return true;
-  }
-  return false;
- }
- // Chamfer distance to the surf, evaluated on a two-pixel grid.
- const sw=W*8,sh=H*8,dist=new Uint16Array(sw*sh).fill(900);
- for(let y=0;y<sh;y++)for(let x=0;x<sw;x++){
-  const i=x+y*sw,b=water(x>>3,y>>3);
-  if((x>0&&b!==water((x-1)>>3,y>>3))||(y>0&&b!==water(x>>3,(y-1)>>3)))dist[i]=0;
- }
- for(const s of [1,-1])for(let j=0;j<dist.length;j++){
-  let i=s===1?j:dist.length-1-j;
-  dist[i]=Math.min(dist[i],(dist[i-s]??900)+2,(dist[i-s*sw]??900)+2,(dist[i-s*(sw+1)]??900)+3,(dist[i-s*(sw-1)]??900)+3);
- }
- const depth=(x,y)=>dist[(x>>1)+(y>>1)*sw];
- const track=island.map((row,y)=>row.map((v,x)=>Boolean(v&&onPath(x,y))));
- const salt=['#ffffff','#fffad4','#bffce1','#80f0d8','#57dece','#3bd1cf','#2fc1cc','#26adc9','#239ac3','#2286b6','#2374a9'];
- const ax=Array.from({length:W*16},(_,x)=>Math.sin(x*.149)+Math.sin(x*.046)*1.6+.5*Math.cos(x*.43));
- for(let y=0;y<H*16;y++){
-  const ny=Math.sin(y*.195)*.88+Math.sin(y*.059)+Math.cos(y*.484)*.4;
-  let prev='',begin=0;
-  for(let x=0;x<=W*16;x++){
-   let colour='';
-   if(x<W*16){
-    const d=depth(x,y),k=ax[x]+ny,z=d+k,i=land(x>>4,y>>4);
-    if(i===0){
-     const v=d+k*Math.min(3,.45+d/8);
-     colour=salt[v<1?0:v<2?1:v<4?2:v<7?3:v<10?4:v<15?5:v<23?6:v<35?7:v<48?8:v<75?9:10];
-    }else{
-     const grass=i===2?40:23;
-     colour=z<2?'#f7ce88':z<6?'#ffdf98':z<grass?'#ffe59e':track[y>>4][x>>4]?'#f4cc8a':z<grass+2?'#c4b55b':z<grass+5?'#d4df6b':i===2?'#a6d563':'#83cf74';
-    }
-   }
-   if(colour!==prev){
-    if(prev)r(begin,y,x-begin,1,prev);
-    begin=x;prev=colour;
-   }
-  }
- }
- function star(x,y){
-  r(x-4,y+1,8,2,'#be855c');r(x-5,y-2,10,2,'#e26945');r(x-1,y-5,3,7,'#ff8b59');
-  r(x-3,y,2,3,'#f17c4d');r(x+2,y,2,3,'#ee7048');r(x-1,y-2,2,2,'#ffe498');
- }
- function shell(x,y){
-  r(x-3,y+1,7,2,'#b68a60');r(x-3,y-2,7,4,'#df8973');r(x-2,y-3,5,5,'#fcae89');
-  r(x-2,y-3,5,1,'#fff0c9');r(x-3,y-2,2,2,'#fffce4');r(x,y-2,1,3,'#ffe7c1');r(x+2,y-2,1,2,'#ffdaa8');
- }
- function ripple(x,y){
-  r(x-5,y,5,1,'#91ebf2');r(x,y+1,6,1,'#6ad4eb');r(x+4,y,5,1,'#d1ffed');
- }
- for(let [a,b] of cells){
-  const wet=water(a,b);
-  if(wet)blocked.add(key(a,b));
-  for(let t=0;t<(wet?4:10);t++){
-   const x=a*16+1+int(13),y=b*16+1+int(13),d=depth(x,y);
-   if(wet){
-    if(t===0&&random()<.62&&!pier(a,b))surf.push([x,y,random()*6]);
-    if(d<4||random()<.35)continue;
-    r(x,y,2+int(6),1,random()<.4?'#175c9766':'#98f1f477');
-    if(random()<.06)ripple(x,y);
-   }else if(track[b][a]||d<(land(a,b)===2?43:26)){
-    r(x,y,1+int(3),1,random()<.45?'#c792594e':'#fff6bd9b');
-    if(t===0&&d>6&&d<20&&random()<.13)(random()<.52?star:shell)(x,y);
-   }else{
-    r(x,y,2+int(2),1,random()<.53?'#5ab66c':'#acdd77');
-    if(!t){
-     r(x-1,y,4,2,'#51a263');r(x+2,y-2,2,2,'#48a360');r(x-2,y-2,2,2,'#5cb55f');
-     if(random()<.26)flower(c,x,y,int(3))
-    }
-   }
-  }
-  if(!wet&&track[b][a])for(let [dx,dy] of [[1,0],[0,1],[-1,0],[0,-1]]){
-   if(track[b+dy]?.[a+dx])continue;
-   for(let n=0;n<16;n+=2){
-    let x=a*16+(dx>0?14:dx<0?0:n),y=b*16+(dy>0?14:dy<0?0:n);
-    if(depth(x,y)<(land(a,b)===2?42:25))continue;
-    r(x,y,2,2,'#c19b62');r(x-dx*2,y-dy*2,2,2,'#ffe39c');
-    if(random()<.3)r(x+dx*2,y+dy*2,2,2,'#d7bf72')
-   }
-  }
- }
- function post(x,y){
-  r(x-4,y-10,8,13,'#664455');r(x-3,y-10,6,12,'#a05d44');r(x-2,y-10,2,11,'#efaa62');
-  r(x-4,y-12,8,5,'#7c4d40');r(x-3,y-11,6,3,'#ffcd79');r(x-3,y-11,5,1,'#fff2b0');
-  r(x-4,y-5,8,2,'#fce9ab');r(x-4,y-3,8,1,'#bd885c')
- }
- function flag(x,y,red){
-  r(x-1,y-33,3,34,'#604353');r(x,y-33,1,32,'#f9b878');r(x-2,y-35,5,5,'#624251');r(x-1,y-34,3,3,'#ffda68');
-  for(let j=0;j<14;j++){
-   const q=1+Math.floor(j*.31);
-   r(x+2+j,y-30+q,1,12-2*q,red?'#b4404a':'#325181');
-   r(x+2+j,y-30+q,1,10-2*q,red?'#ff7756':'#65ddd6')
-  }
-  r(x+4,y-26,4,2,'#ffefa5');post(x,y)
- }
- function pierWalk(x0,y0,x1,y1,vertical=false){
-  const X=x0*16,Y=y0*16,w=16*(x1-x0+1),h=16*(y1-y0+1);
-  r(X+3,Y+4,w,h,'#163b5e77');r(X,Y+2,w,h,'#714544');r(X,Y,w,h,'#814e42');
-  for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)blocked.delete(key(x,y));
-  const n=vertical?h:w,d=vertical?w:h;
-  for(let i=0;i<n;i+=8){
-   const pl=(a,b,l,m,col)=>vertical?r(X+b,Y+a,m,l,col):r(X+a,Y+b,l,m,col);
-   pl(i,0,7,d,random()<.38?'#c9804f':'#d99053');pl(i,0,1,d,'#ffca78');
-   for(let j=0;j<5;j++)pl(i+int(4)+1,int(d-9),1,2+int(7),'#a565426b');
-   for(let j of [4,d-6])pl(i+2,j,2,2,'#945443')
-  }
-  for(let j of [0,d-4]){
-   if(vertical){r(X+j,Y,4,h,'#935647');r(X+j,Y,1,h,'#ffcb81')}
-   else{r(X,Y+j,w,4,'#8b5040');r(X,Y+j,w,1,'#ffda82')}
-   for(let i=6;i<n;i+=26){
-    const xx=vertical?X+j+2:X+i,yy=vertical?Y+i:Y+j+2;
-    post(xx,yy);
-   }
-  }
- }
- pierWalk(3,18,9,20);pierWalk(18,11,32,12);pierWalk(17,22,24,24);pierWalk(30,16,32,21,true);
- function boulder(x,y,n,inSea){
-  const shadow=inSea?'#10527b8c':'#6859496d';
-  r(x-n-1,y-1,2*n+5,3,shadow);
-  for(let h=0;h<n;h++){
-   const width=n-Math.floor(h*h*.7/n),left=x-width,mid=x+Math.floor(n*.32-h*.36);
-   r(left,y-h,width*2+1,1,'#3e4966');
-   if(h>0&&h<n-1){
-    r(left+1,y-h,width*2-1,1,h<n*.35?'#666384':'#83799a');
-    r(left+1,y-h,mid-left,1,h<n*.45?'#9b89a0':h>=n*.8?'#ffdaaa':'#ceabb2');
-    if(h>n*.5)r(left+1,y-h,2,1,'#f5c799')
-   }
-  }
-  if(inSea){r(x-n-2,y+1,n*2+3,1,'#85f0d9');r(x-1,y+1,n,1,'#f4fff6');r(x+n,y-1,4,1,'#cafdf1')}
- }
- function palm(x,y,bend){
-  const s=bend;
-  r(x-9,y-1,20,5,'#614e5266');r(x-5,y-3,11,5,'#594956');
-  for(let i=0;i<30;i++){
-   const xx=x+s*Math.round(7*Math.sin(i*.07)),w=i<6?4:3;
-   r(xx-w,y-i,w*2+1,1,'#634450');r(xx-w+1,y-i,w*2-1,1,i%6===0?'#9f5740':'#c07643');
-   if(i%6)r(xx-w+1,y-i,2,1,i%6===1?'#f9db88':'#f5a956')
-  }
-  x+=s*6;y-=28;
-  for(const [dx,dy,b] of [[-15,-12,0],[12,-17,0],[1,-18,0],[-22,2,1],[21,3,1],[-14,14,0],[14,13,0],[1,11,1]]){
-   const pal=b?['#225457','#218361','#35b665','#a0db62']:['#224956','#19635b','#299a60','#6cc959'];
-   for(let i=0;i<=18;i++){
-    const f=i/18,a=x+dx*f,z=y+dy*f-9*Math.sin(f*Math.PI);
-    const w=1+Math.round(Math.sin(Math.PI*f)*2.4);
-    r(a-w,z-w,w*2+2,w*2+4,pal[0]);r(a-w,z-w+1,w*2+1,w*2+1,pal[1]);
-    r(a-w,z-w,w*2,w+1,pal[2]);r(a-w,z-w,w,1,pal[3]);
-    if(i===7||i===11)r(a-w,z+w+1,2,3,pal[0])
-   }
-  }
-  for(let [a,b] of [[-4,1],[1,3]]){
-   r(x+a-1,y+b,6,6,'#684445');r(x+a,y+b,4,5,'#d07942');r(x+a,y+b,3,2,'#ffc967')
-  }
- }
- // Eroded cliff faces with a flower meadow along the upper edge.
- function crag(l,b,len){
-  for(let n=0;n<len;n++){
-   const a=l+n,x=a*16,yy=b*16;
-   for(let z=b-2;z<=b;z++)blocked.add(key(a,z));
-   r(x,yy-24,16,40,'#705572');r(x,yy-24,16,37,'#a07173');
-   for(let j=0;j<16;j+=4){
-    let h=3+int(8);
-    r(x+j,yy-20,4,20+h,j===12?'#a06a6b':'#c68b72');
-    r(x+j,yy-17,2,17+h,'#e3a374');r(x+j+1,yy-12,1,7,'#ffc883');
-   }
-   r(x,yy-1,16,2,'#9e6467');r(x,yy,13,1,'#d9916d');
-   r(x,yy-32,16,20,'#49705d');r(x,yy-32,16,17,'#80c865');r(x,yy-19,16,3,'#bed767');
-   for(let i=0;i<4;i++){
-    r(x+4*i,yy-16,3,2+int(5),'#79ad50');
-    if(random()<.6)flower(c,x+4*i,yy-23-int(4),int(3));
-   }
-   if(n%2===0)leaves(c,x+9,yy-26,10,int(9999),1);
-   if(random()<.5)boulder(x+8,yy+15,6,false)
-  }
- }
- crag(8,8,12);crag(33,7,13);crag(36,16,5);
- for(let [a,b] of [[8,10],[10,11],[17,10],[18,15],[9,16],[13,18],[10,23],[12,25],[16,26],[25,21],[25,26],[32,26],[32,30],[33,14],[34,10],[43,10],[45,14],[48,16],[37,20],[42,23],[45,22]]){
-  if(!land(a,b)||track[b][a])continue;
-  blocked.add(key(a,b));palm(px(a),py(b),random()<.5?-1:1);
-  flower(c,px(a)+6,py(b)-2,int(3))
- }
- for(let [a,b] of [[5,9],[5,15],[4,24],[7,28],[16,31],[21,28],[20,18],[22,7],[25,9],[27,15],[28,6],[35,26],[39,29],[45,28],[48,24],[49,11],[48,6],[10,2],[30,32],[19,14]]){
-  if(land(a,b))continue;
-  boulder(px(a),py(b),12+int(7),true);boulder(px(a)+12,py(b)+4,5+int(4),true);
-  boulder(px(a)-10,py(b)+6,4+int(3),true)
- }
- for(let [a,b] of [[10,15],[14,16],[17,17],[9,23],[15,25],[27,20],[28,26],[32,28],[32,9],[36,14],[43,15],[44,20],[41,21],[43,22]]){
-  if(!land(a,b)||track[b][a])continue;
-  blocked.add(key(a,b));boulder(px(a)-2,py(b)-2,10,false);boulder(px(a)+6,py(b),6,false);
- }
- flag(54,291,true);flag(141,291,false);flag(298,178,true);flag(512,178,true);
- flag(286,355,false);flag(385,355,false);flag(482,263,true);flag(525,343,true);
- // Village entrance. Two whitewashed pillars and an ochre trail marker.
- for(let b of [16,20]){
-  let x=px(46),y=py(b);
-  blocked.add(key(46,b));r(x-8,y-5,17,7,'#66506a');
-  r(x-6,y-33,13,30,'#766687');r(x-5,y-32,10,28,'#cec9b8');r(x-5,y-32,6,28,'#fff0c9');
-  r(x-7,y-34,15,5,'#3c5971');r(x-6,y-34,13,3,'#61c7bf');r(x-4,y-38,9,5,'#396a80');r(x-3,y-39,7,4,'#99eae0');
-  if(b===16)flag(x,y-38,true);flower(c,x-9,y-2,1);flower(c,x+7,y-1,0)
- }
- for(let n=0;n<2;n++)for(let j=-4;j<=4;j++){
-  r(px(46)-7+n*7-Math.abs(j),py(18)-4+j,4,1,'#c48748');
-  r(px(46)-8+n*7-Math.abs(j),py(18)-5+j,3,1,'#ffffda')
- }
- // The elevated meadow above each cliff is too high to walk onto.
- for(let [a,b] of cells){
-  if(!((b<6&&land(a,b)===1)||(b<5&&land(a,b)===3)))continue;
-  blocked.add(key(a,b));leaves(c,px(a),py(b)+5,13,int(65536),int(2));
- }
- // Spring water spills from a notch in the east cliff into a tiny rock pool.
- for(let a=36;a<=39;a++)blocked.add(key(a,8));
- for(let j=-7;j<=7;j++){
-  const n=Math.round(Math.sqrt(49-j*j)*4),v=136+j;
-  r(608-n,v,2*n,1,'#31626a');
-  if(n>3)r(611-n,v,2*n-6,1,j>3?'#74ebd1':'#39bbcb');
- }
- for(let j=0;j<35;j++){
-  const y=100+j,w=12+Math.floor((j/17)**2);
-  r(608-w,y,w*2,1,'#246782');r(610-w,y,w*2-4,1,'#41cbdf');
-  r(610-w,y,4,1,'#b1f4e6');r(604+w,y,3,1,'#77e0de');
-  if(j<4)r(610-w,y,w*2-4,1,j===0?'#3baebc':'#b4ffff');
- }
- for(let j=0;j<13;j++)r(598+int(20),103+int(18),1,4+int(11),'#c9ffff');
- for(let j=0;j<17;j++)r(588+int(35),129+int(10),4+int(5),1+int(2),'#eaffee');
- for(let n of [-1,1]){boulder(608+24*n,138,8,false);boulder(608+17*n,142,5,false)}
- for(let x=592;x<630;x+=8)surf.push([x,131+int(8),int(6)]);
- // The old signal flag is tied to a beached skiff on the south island.
- for(let x=28;x<=30;x++)blocked.add(key(x,28));
- const ox=472,oy=458;
- r(ox-23,oy,47,4,'#77584277');
- for(let j=0;j<14;j++){
-  const a=19+Math.round(j*.43),y=oy-j;
-  r(ox-a,y,a*2,1,'#684357');r(ox-a+2,y,a*2-4,1,j%4?'#b76140':'#904a3e');
-  if(j>8)r(ox-a+1,y,a*2-2,1,j===9?'#ffbc66':'#ffe7a4');
- }
- r(451,444,42,3,'#8a4a37');r(452,446,39,2,'#f9c17d');r(463,445,2,3,'#794847');r(483,444,2,3,'#794847');
- r(471,411,3,36,'#67374a');r(472,411,1,35,'#fec16f');
- for(let y=0;y<24;y++){
-  const n=3+Math.round(15*y/24);
-  r(471-n,416+y,n,1,'#91535a');r(472-n,416+y,n-1,1,y%12>7?'#d84e43':'#ffebbb');
- }
- r(474,412,11,4,'#ca454b');r(474,412,8,2,'#ff8050');r(470,410,5,3,'#ffbb51');
- for(let [a,b] of [[10,17],[14,20],[12,21],[11,26],[31,14],[40,10],[39,21],[44,13],[34,16],[27,26],[29,21],[43,20],[37,15]]){
-  if(!land(a,b)||track[b][a]||blocked.has(key(a,b)))continue;
-  for(let j=0;j<4;j++)flower(c,px(a)+int(13)-7,py(b)-int(8),j%3);
- }
- // Small, sunlit pools beneath the coral shelves of the southern shore.
- for(const [x,y] of [[438,329],[398,416],[531,430]]){
-  for(let j=-4;j<=4;j++){
-   const n=Math.floor(Math.sqrt(16-j*j)*3)+2;
-   r(x-n,y+j,n*2,1,j>1?'#fff3c7':'#d59d6c');
-   r(x+1-n,y+j,n*2-1,1,j>1?'#6ce9d1':'#49c1c9')
-  }
-  ripple(x-2,y);shell(x+9,y+3);surf.push([x-5,y-2,int(6)]);
- }
- for(let i=surf.length-1;i>=0;i--){
-  const [x,y]=surf[i],a=x>>4,b=y>>4;
-  if(water(a,b)&&!blocked.has(key(a,b)))surf.splice(i,1)
- }
- return {W,H,cv,blocked,decor:[],surf}
-}
-;
-
 // ── brinebell.js ──
 'use strict';
 // Brinebell Cove. Tide marks, the quay shadow and the collision mask share a shoreline.
@@ -2107,9 +1809,9 @@ const book={
  Emberfang:{element:'Pyro',special:'Fang Strike',hint:'It flits over the trail south of the inn.'},
  Blazetail:{element:'Pyro',special:'Flame Rush',hint:'Look east of the forge in Emberfall.'},
  Tideclaw:{element:'Aqua',special:'Tidal Rush',hint:'Your partner from Genesis Lab.'},
- Gustrel:{element:'Wind',special:'Gale Dive',hint:'It circles the palms above the pier.'},
- Coralith:{element:'Aqua',special:'Reef Break',hint:'It shelters among the tide pools.'},
- Razorfinn:{element:'Aqua',special:'Fin Slash',hint:'It patrols the eastern shore.'}
+ Gustrel:{element:'Wind',special:'Gale Dive',hint:'It circles the palms north of the market.'},
+ Coralith:{element:'Aqua',special:'Reef Break',hint:'It shelters in the pools west of Rescue Station.'},
+ Razorfinn:{element:'Aqua',special:'Fin Slash',hint:'It patrols the beach south of Storm Tower.'}
 };
 const coveDoors=[
  {kind:'inn',name:'Tide Inn',x:11,y:12,w:64,h:56},
@@ -2118,12 +1820,13 @@ const coveDoors=[
 const beachNPC=[{kind:'captain',x:6,y:19,skin:'sailor'}];
 const coveNPC=[{kind:'warden',x:17,y:17,skin:'guide'},{kind:'fisher',x:27,y:22,skin:'sailor'}];
 const shoal=species.map((kind,i)=>{
- const [x,y]=[[14,13],[27,23],[38,12]][i];
+ const [x,y]=[[20,9],[33,31],[66,38]][i];
  return {x,y,kind,i,type:'wild',action:'Meet',home:{x,y},dir:'left',t:0,phase:0,next:i*350}
 });
 function outsideMap(id=scene){return ['awakening','skyvault','wellspring','sourcehall','emberdeep','crucible','undersea','archive','oldtown','starfall','orrery','dusk','beacon','trail','city','coast','cove','reef','shrine','ember','mine','heart','wood','canopy','root','spire','grid','summit','pass','glacier','icevault','reach','aerie','eye','iron','tunnels','foundry','fen','ruins','sanctum'].includes(id)}
-function region(id=scene){return outsideMap(id)?id:['lodge','smithy'].includes(id)?'ember':['inn','forge'].includes(id)?'cove':'city'}
-function doors(){return region()==='city'?cityBuildings:region()==='cove'?coveDoors:region()==='ember'?emberDoors:[]}
+const tidalRooms=['surfClinic','fishMarket','sailLoft','tideLab','lifeboat','stormTower'];
+function region(id=scene){return outsideMap(id)?id:tidalRooms.includes(id)?'coast':['lodge','smithy'].includes(id)?'ember':['inn','forge'].includes(id)?'cove':'city'}
+function doors(){return region()==='coast'?tidalDoors:region()==='city'?cityBuildings:region()==='cove'?coveDoors:region()==='ember'?emberDoors:[]}
 function chart(id=region()){
  if(id==='trail')return buildRoad(progress.roads.active);
  if(inFinale(id))return finaleChart(id);
@@ -2144,10 +1847,20 @@ function chart(id=region()){
   return maps[key]||(maps[key]=buildReef(progress.low))
  }
  if(id==='shrine')return maps.shrine||(maps.shrine=buildShrine());
- if(!maps[id])maps[id]=id==='coast'?buildCoast():id==='cove'?buildCove():buildRoom(id==='smithy'?'forge':id==='lodge'?'inn':id);
+ if(!maps[id])maps[id]=id==='coast'?buildTidalCoast():tidalRooms.includes(id)?buildTidalRoom(id):id==='cove'?buildCove():buildRoom(id==='smithy'?'forge':id==='lodge'?'inn':id);
  return maps[id]
 }
 // Sightings are permanent field notes. They are never a party or a save import.
+// Local finds and optional jobs are independent of the three original bell marks.
+function tideRecords(raw={}){
+ const t=raw||{},ids=(v,n)=>Array.from({length:n},(_,i)=>i).filter(i=>Array.isArray(v)&&v.includes(i));
+ const found=ids(t.found,5),kite=[1,2,3].includes(t.kite)?t.kite:0;
+ const lit=t.watch===1||t.watch===2?ids(t.lit,3):[];
+ const watch=t.watch===2&&lit.length===3?2:t.watch===1||lit.length?1:0;
+ const earned=Number(kite===3)+Number(watch===2);
+ const used=Number.isSafeInteger(t.used)?Math.min(Math.max(0,t.used),earned):0;
+ return {found,kite,lit,watch,used}
+}
 function fieldRecords(data={}){
  const field=data.field||{},jobs={};
  const valid=n=>Number.isSafeInteger(n)&&n>=0;
@@ -2159,7 +1872,7 @@ function fieldRecords(data={}){
  const cleared=districts.map((_,i)=>i).filter(i=>Array.isArray(field.cleared)&&field.cleared.includes(i));
  const wild=Array.isArray(field.wild)?[...new Set(field.wild.filter(k=>Array.isArray(data.sightings)&&data.sightings.includes(k)&&typeof k==='string'&&k.length<=24))].slice(0,16):[];
  const stamps=['lily','light','letter','tide'].filter(k=>Array.isArray(field.stamps)&&field.stamps.includes(k));
- return {seed,cleared,wild,jobs,stamps}
+ return {seed,cleared,wild,jobs,stamps,tide:tideRecords(data.stage===4?field.tide:null)}
 }
 function fresh(){
  return {field:fieldRecords(),roads:newRoads(),finale:newFinale(),origin:newOrigin(),kiln:newKiln(),deep:newDeep(),star:newStar(),dusk:newDusk(),fen:newFen(),iron:newIron(),wind:newWind(),ice:newIce(),storm:newStorm(),wood:newWood(),fire:newExpedition(),
@@ -2277,7 +1990,7 @@ function land(){
  const first=!progress.sailed;
  progress.sailed=true;
  enterRegion('coast',8,19,'right');
- if(first)talk('marina',['That fourth signal came from Brinebell Cove. Its warning bell has gone quiet, and fog is closing in.','Study three wild Scanborn to copy their bell marks. Defeated Scanborn disappear, but their field notes stay. Tap your goal to find the first one.'],'Explore the coast');
+ if(first)talk('marina',[tidal.storm()?'That purple beam is pointing straight at the rocks! Stormvex escaped from a crate of bell parts. Find it at the Storm Tower.':'The ferry is safe, but the bell at Brinebell Cove has fallen silent.', 'Look for three wild Scanborn along the coast. Their marks can help us repair the bell. The Coast map will guide you.'],'Explore the coast');
  else toast('Tidal Coast  ·  West pier')
 }
 function trails(){
@@ -2297,7 +2010,7 @@ function trails(){
  if(thirdMap())return thirdSites();
  if(scene==='coast')return [
   ...shoal,
-  {x:46,y:18,type:'gate',kind:'east',name:'Brinebell Cove',action:'Cross'}
+  {x:78,y:25,type:'gate',kind:'east',name:'Brinebell Cove',action:'Cross'}
  ];
  if(scene==='cove')return [
   {x:4,y:16,type:'gate',kind:'west',name:'Tidal Coast',action:'Cross'},
@@ -2315,6 +2028,7 @@ function coastGoal(){
   return {target:'marina',title:'Sail to Tidal Coast'}
  }
  if(region()==='coast'){
+  if(typeof tidal!=='undefined'&&tidal.storm()&&!progress.roads.won.includes(1))return {target:'escapee',title:'Stop Stormvex'};
   if(unresolved)return {target:unresolved,title:'Find '+unresolved+'  '+coastalBonds()+'/3'};
   return progress.fire.crown||chartBeta&&progress.message?{target:'captain',title:'Ferry to Genesis'}:{target:'east',title:'Reach Brinebell Cove'}
  }
@@ -2344,7 +2058,7 @@ function wildPoint(o){
 function meet(o){
  if(o.type==='gate'){
   if(o.kind==='east'){enterRegion('cove',6,16,'right');toast('Brinebell Cove  ·  West gate')}
-  else{enterRegion('coast',44,18,'left');toast('Tidal Coast  ·  East trail')}
+  else{enterRegion('coast',76,25,'left');toast('Tidal Coast  ·  East trail')}
   return true
  }
  if(o.type==='wild'){openPanel('wild',{kind:o.kind});return true}

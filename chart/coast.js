@@ -835,11 +835,12 @@ function lastScreen(){
  button(x+16,b-61,w-32,44,'Explore Brinebell Cove',closePanel);
 }
 function regionMap(){
+ if(region()==='coast')return tidal.map(modal);
  if(onRoad()&&progress.roads.active===0)return pier.map();
  const id=region(),land=chart(id),thin=H<480,cols=id==='city'?(thin?4:W>=365?3:2):thin?((id==='wood'||id==='spire'||id==='pass'||id==='glacier'||id==='reach'||id==='aerie'||id==='iron'||id==='tunnels'||inFinale(id)||inOrigin(id)||inKiln(id)||inDeep(id)||inStar(id)||inDusk(id)||inFen(id))&&W>=530?4:3):2;
  const {x,y,w,h,cx,b}=centered(thin?630:475,610);
  text(areaNames[id],x+18,y+28,18,cream,'left',800,w-177);button(x+w-150,y+10,95,35,'World map',()=>openAtlas(),'sea');closeButton(x+w-29,y+27);
- let places=onRoad()?roadObjects().map(o=>[o.name,o.kind,o]):(inFinale()||inOrigin()||inKiln()||inDeep()||inStar()||inDusk()||inFen())?fenPins():inIron()?ironPins():inWind()?windPins():inSnow()?snowPins():onMountain()?stormPins():inWood()?woodPins():flameMap()?emberPins():thirdMap()?reefPins():id==='coast'?[...shoal.map(o=>[o.kind,o.kind,o]),['Village gate','east',trails()[3]],['Ferry','captain',beachNPC[0]]]:
+ let places=onRoad()?roadObjects().map(o=>[o.name,o.kind,o]):(inFinale()||inOrigin()||inKiln()||inDeep()||inStar()||inDusk()||inFen())?fenPins():inIron()?ironPins():inWind()?windPins():inSnow()?snowPins():onMountain()?stormPins():inWood()?woodPins():flameMap()?emberPins():thirdMap()?reefPins():
  id==='cove'?[['Workshop','forge',coveDoors[1]],['Cove bell','bell',{x:18,y:14}],['Tide Inn','inn',coveDoors[0]],['Warden','warden',coveNPC[0]],[progress.shell?'Reef boat':'Angler','fisher',coveNPC[1]],['West gate','west',{x:4,y:16}]]:
  [...cityBuildings.map(o=>[o.name,o.kind]),['Harbour','marina']].map(([n,k])=>[n,k,cityBuildings.find(a=>a.kind===k)||outside[0]]);
  places=places.filter(([,kind])=>!progress.field?.wild.includes(kind));
@@ -938,14 +939,7 @@ function actorStamp(c,a,t){
 }
 function coastDetail(c,t){
  const r=pencil(c);
- if(scene==='coast'){
-  c.save();c.translate(713,13);c.scale(-1,1);drawFerry(c,t);c.restore();
-  for(let i=0;i<10;i++){
-   let yy=(t/41+i*13)%27;
-   r(598+i*2,102+yy,1,3,'#e6ffff');
-   r(593+3*i,131+Math.sin(t/250+i)*2,4,2,'#d5fff5')
-  }
- }
+ if(scene==='coast')return tidal.paint(c,t);
  if(scene==='cove'&&!progress.rang){
   // Thin banks of sea fog over the bay leave the village paths and people clear.
   const fog=c.createLinearGradient(0,282,0,452);
