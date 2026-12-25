@@ -343,3 +343,81 @@ test(engineName+' / town requests, lead selection and manual healing survive a r
   assert.deepEqual(errors,[]);
  }finally{await context.close()}
 });
+
+test(engineName+' / Genesis City doors, harbour stamps and the Cindercub incident',{timeout:120000},async()=>{
+ const [,options]=profiles.find(([,p])=>p.viewport.width===390)||profiles[0];
+ const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ try{
+  await isolate(context);
+  await context.addInitScript(()=>{
+   if(window!==window.top||localStorage.getItem('scanbornLostChartV1'))return;
+   localStorage.setItem('monsterCollection',JSON.stringify([{barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:7,xp:10,attack:23,defence:19}]));
+   localStorage.setItem('scanbornLostChartV1',JSON.stringify({stage:2,area:'city',lead:'Tideclaw',lit:[0,1]}));
+  });
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  const story=async()=>{
+   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
+   return page.frames().find(f=>f.url().includes('/chart/index.html'));
+  };
+  await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
+  let frame=await story();
+  const tour=await frame.evaluate(()=>{
+   // Advance the real movement loop without waiting for animations on every tile.
+   function finish(){
+    for(let n=0;n<400&&(step||route.length||arrive);n++)moveFrame(160);
+    if(step||route.length||arrive)throw Error('Stuck in '+scene)
+   }
+   function visit(dest){go(dest);finish()}
+   const rooms=[];
+   for(const door of cityBuildings){
+    visit(door.kind);
+    if(door.kind==='museum'){
+     if(scene!=='city'||modal?.who!=='curator')throw Error('Museum should be closed');
+     closePanel();continue
+    }
+    if(scene!==door.kind)throw Error('Cannot enter '+door.kind);
+    rooms.push(scene);
+    visit('exit');
+    if(scene!=='city'||!same(player,door))throw Error('Wrong exit at '+door.kind)
+   }
+   for(const item of quay.stashes){
+    visit('stamp-'+item.id);
+    if(modal?.type!=='stamp'||modal.item.id!==item.id)throw Error('Cannot collect '+item.id);
+    closePanel()
+   }
+   visit(2);
+   if(modal?.type!=='scan')throw Error('Missing final relay');
+   settleScan(2);
+   const alert=modal?.action;
+   advance();finish();
+   if(distance(player,objectFor('escapee'))>2)throw Error('Missing Cindercub');
+   // Exercise both outcomes with a synchronous arena callback in this isolated guest.
+   const arena=storyEncounter;
+   try{
+    for(const win of [false,true]){
+     storyEncounter=(id,done)=>{if(id!=='escape:0')throw Error(id);done(win)};
+     visit('escapee');
+     const fight=Array.from(document.querySelectorAll('#townPanel button')).find(b=>b.textContent==='Battle Cindercub');
+     if(!fight)throw Error('Missing battle');
+     fight.click();
+     if(quay.burning()===win||Boolean(objectFor('escapee'))===win)throw Error('Incorrect incident result')
+    }
+   }finally{storyEncounter=arena}
+   advance();finish();rooms.push(scene);
+   visit('exit');
+   return {rooms,alert,walkers:quay.walkers.length,remaining:quay.treasures().length}
+  });
+  assert.deepEqual(tour,{rooms:['lab','arena','home','shop','lighthouse','clinic','postoffice','cafe','museum'],alert:'Cross to the quay',walkers:8,remaining:0});
+  await page.reload({waitUntil:'domcontentloaded'});
+  frame=await story();
+  assert.deepEqual(await frame.evaluate(()=>[quay.burning(),!!objectFor('escapee'),quay.treasures().length,progress.field.stamps.length]),[false,false,0,4]);
+  await frame.locator('#world').press('Escape');
+  await frame.locator('[data-field=town]').click();
+  await frame.getByRole('button',{name:'Explore Genesis City'}).click();
+  await frame.getByRole('button',{name:'Travel to Beacon Point'}).click();
+  assert.deepEqual(await frame.evaluate(()=>[scene,player.x,player.y]),['city',33,15]);
+  assert.equal((await collection(page)).length,1);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close()}
+});

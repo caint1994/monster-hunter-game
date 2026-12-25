@@ -978,6 +978,10 @@ const cityBuildings=[
  {kind:'home',name:'Cottage',x:16,y:27,w:64,h:56},
  {kind:'shop',name:'Market',x:27,y:27,w:64,h:56},
  {kind:'lighthouse',name:'Lighthouse',x:33,y:14,w:48,h:80},
+ {kind:'clinic',name:'Healing Centre',x:11,y:16,w:80,h:64,quay:true},
+ {kind:'postoffice',name:'Post Office',x:51,y:13,w:80,h:64,quay:true},
+ {kind:'cafe',name:'Sunrise Café',x:62,y:13,w:80,h:64,quay:true},
+ {kind:'museum',name:'Tide Museum',x:64,y:28,w:112,h:80,quay:true},
 ];
 const towers=[{x:22,y:6,name:'North lookout'},{x:6,y:18,name:'Lily pond'},{x:32,y:28,name:'South beach'}];
 function px(x){return Math.round(x*16+8)}
@@ -1062,16 +1066,17 @@ function drawBeacon(c,x,y,t,on){
  r(x-1,y-25+b,2,5,'#ffffd7');r(x+7,y-24-b,1,5,'#fff');r(x+5,y-22-b,5,1,'#fff')
 }
 function buildTown(){
- const W=46,H=37,cv=tileCanvas(W*T,H*T),c=cv.getContext('2d'),r=pencil(c),rnd=prng(2008);
+ const W=76,H=42,cv=tileCanvas(W*T,H*T),c=cv.getContext('2d'),r=pencil(c),rnd=prng(2008);
  const blocked=new Set(),decor=[],surf=[],key=(x,y)=>x+','+y;
  function block(x,y,w=1,h=1){for(let a=x;a<x+w;a++)for(let b=y;b<y+h;b++)blocked.add(key(a,b))}
  const inside=(x,y,a,b,d,e)=>x>=a&&x<=d&&y>=b&&y<=e;
  function water(x,y){
+   if(x>=46)return !quay.land(x,y);
    return x>=[36,36,36,35,36,36,36,35,34,35,34,33,33][Math.min(12,Math.floor(Math.max(y,0)/3))]||
      y>=33+Math.floor(1.6*Math.sin(x*.43)) || ((x-6)**2*.8+(y-13)**2<13);
  }
  function road(x,y){
-   return inside(x,y,5,17,36,19)||inside(x,y,21,6,23,30)||inside(x,y,16,14,18,18)||inside(x,y,26,14,28,18)||
+   return quay.paved(x,y)||inside(x,y,5,17,36,19)||inside(x,y,21,6,23,30)||inside(x,y,16,14,18,18)||inside(x,y,26,14,28,18)||
    inside(x,y,19,14,25,20)||inside(x,y,15,26,17,29)||inside(x,y,26,26,28,29)||inside(x,y,14,28,32,29)||
    inside(x,y,32,14,33,19)||inside(x,y,11,18,12,29)||inside(x,y,11,28,16,29)
  }
@@ -1082,10 +1087,10 @@ function buildTown(){
    let edge=[[1,0],[-1,0],[0,-1],[0,1]].some(([a,b])=>!water(x+a,y+b));
    r(u,v,16,16,edge?'#57cccf':y<18&&x<16?'#379ea9':'#309fc7');
    for(let i=0;i<4;i++)r(u+rnd()*10,v+rnd()*14,Math.floor(2+rnd()*5),1,rnd()<.5?'#368eb655':'#92ebee75');
-   if(rnd()<.6)surf.push([u+rnd()*9,v+rnd()*12,rnd()*6]);continue;
+   if(rnd()<.45)surf.push([u+rnd()*9,v+rnd()*12,rnd()*6]);continue;
   }
   let beach=water(x+1,y)||water(x-1,y)||water(x,y-1)||water(x,y+1);
-  const track=road(x,y),stone=inside(x,y,19,14,25,20);
+  const track=road(x,y),stone=inside(x,y,19,14,25,20)||quay.square(x,y);
   let col=stone?'#f0d294':track?'#ebc483':beach?'#f7da94':rnd()<.55?'#8bcb65':'#8ece67';
   r(u,v,T,T,col);
   if(stone){
@@ -1113,7 +1118,7 @@ function buildTown(){
   if(y===17||y===19){let v=b+(y===17?0:12);r(a,v,16,4,'#825343');r(a,v,16,1,'#ffe2a2');if(x%2){r(a,v-7,7,12,'#6b4941');r(a+1,v-7,5,11,'#ad7550');r(a,v-7,7,4,'#ffe2a2')}}
  }
  function tree(x,y){
-  if(water(x,y)||road(x,y))return;
+  if(water(x,y)||road(x,y)||inside(x,y,9,11,13,16))return;
   block(x,y);
   leaves(c,px(x)+rnd()*4-2,py(y)+rnd()*5-3,13,Math.floor(rnd()*9999),rnd()<.2?2:rnd()<.5?1:0)
  }
@@ -1128,13 +1133,16 @@ function buildTown(){
  for(let [a,b] of [[15,15],[19,15],[25,15],[29,15],[14,22],[17,22],[27,22],[29,22],[10,20],[5,17],[30,26],[13,14],[31,15],[20,11],[24,11],[18,26],[24,28],[7,16],[19,27],[23,31],[32,20],[34,16]]){
   if(!water(a,b)&&!road(a,b)){block(a,b);leaves(c,px(a),py(b),7,b*a,1)}
  }
- for(let [a,b] of [[15,16],[29,16],[20,20],[24,20],[20,12],[24,12],[34,17],[34,19],[10,16],[14,27],[29,27],[24,8],[20,8]]){
+ for(let [a,b] of [[15,16],[29,16],[20,20],[24,20],[20,12],[24,12],[34,17],[34,19],[8,17],[14,27],[29,27],[24,8],[20,8]]){
   block(a,b);lantern(c,px(a),py(b))
  }
+ quay.paintCity(c,blocked,water,road);
  for(let b of cityBuildings){
   const u=px(b.x)-b.w/2,v=b.y*16-b.h;
-  r(u+6,v+b.h-6,b.w-3,10,'#25435755');drawBuilding(c,b.kind,u,v,b.w,b.h);
-  block(b.x-b.w/32,Math.floor(v/16),b.w/16+1,Math.ceil(b.h/16));
+  r(u+6,v+b.h-6,b.w-3,10,'#25435755');if(b.quay)quay.facade(c,b.kind,u,v,b.w,b.h);
+  else drawBuilding(c,b.kind,u,v,b.w,b.h);
+  block(b.x-Math.floor(b.w/32),Math.floor(v/16),2*Math.floor(b.w/32)+1,Math.ceil(b.h/16));
+  blocked.delete(key(b.x,b.y))
  }
  for(let [a,b] of [[22,6],[6,18],[32,28]]){block(a,b);decor.push({x:a,y:b,type:'beacon'})}
  // Leave both narrow paths around the plaza fountain open.
@@ -1159,10 +1167,10 @@ function buildRoom(kind) {
   const brown='#8a5444', wood='#bd754d', tan='#dfa564', silver='#bbd8d6';
   const jade='#236e75',teal='#3faba4',ice='#86eff0',red='#bd4850',coral='#fa7450';
   const shadow='#38234546',pine='#23634f',leaf='#42a659',lime='#9ad352';
-  const [low,mid,high,lit] = kind==='inn'?['#12566c','#1a8690','#58c0b9','#fff2b3']:kind==='forge'?['#543f5b','#9d4351','#e17b4c','#ffdf83']:lab ? [jade,'#408597','#6bbaba',ice]:
+  const [low,mid,high,lit] = quay.palette(kind) || (kind==='inn'?['#12566c','#1a8690','#58c0b9','#fff2b3']:kind==='forge'?['#543f5b','#9d4351','#e17b4c','#ffdf83']:lab ? [jade,'#408597','#6bbaba',ice]:
     arena ? ['#62344a',red,'#eb6351','#ffbe67']:
     shop ? ['#954841','#c76641','#f79c48','#fff29d']:
-    ['#563974','#82558d','#bd81b6','#ffd1bd'];
+    ['#563974','#82558d','#bd81b6','#ffd1bd']);
   function block(x,y,w=1,h=1){
     for(let i=x;i<x+w;i++)for(let j=y;j<y+h;j++)blocked.add(i+','+j);
   }
@@ -1276,7 +1284,9 @@ function buildRoom(kind) {
   }
   r(104,192,32,16,low);r(109,192,22,16,ink);
   for(const y of [193,198,203])r(110,y,20,2,slate);
-  if(lab){
+  if(quay.palette(kind)){
+    quay.interior(cv.getContext('2d'),kind,{block,station,shelves,windowBay,panel,rug,plant})
+  }else if(lab){
     // Sensor wall and twin cryogenic tanks.
     panel(78,4,84,38,slate);panel(81,6,78,31,'#173d63');
     for(let z=0;z<9;z++)r(85+8*z,8,1,26,'#205173');
@@ -2148,7 +2158,8 @@ function fieldRecords(data={}){
  const seed=valid(field.seed)?field.seed%65536:Math.floor(Math.random()*65536);
  const cleared=districts.map((_,i)=>i).filter(i=>Array.isArray(field.cleared)&&field.cleared.includes(i));
  const wild=Array.isArray(field.wild)?[...new Set(field.wild.filter(k=>Array.isArray(data.sightings)&&data.sightings.includes(k)&&typeof k==='string'&&k.length<=24))].slice(0,16):[];
- return {seed,cleared,wild,jobs}
+ const stamps=['lily','light','letter','tide'].filter(k=>Array.isArray(field.stamps)&&field.stamps.includes(k));
+ return {seed,cleared,wild,jobs,stamps}
 }
 function fresh(){
  return {field:fieldRecords(),roads:newRoads(),finale:newFinale(),origin:newOrigin(),kiln:newKiln(),deep:newDeep(),star:newStar(),dusk:newDusk(),fen:newFen(),iron:newIron(),wind:newWind(),ice:newIce(),storm:newStorm(),wood:newWood(),fire:newExpedition(),

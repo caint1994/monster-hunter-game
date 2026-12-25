@@ -76,6 +76,7 @@ function drawWorld(){
  cameraFollow(p.x+menuOffset,p.y-9);
  const c=mainLayer,time=reduced?0:now;
  c.fillStyle='#10253c';c.fillRect(0,0,surface.width,surface.height);
+ if(!outsideMap()&&region()==='city')quay.backdrop(c);
  c.save();c.translate(-cameraX,-cameraY);c.drawImage(world.cv,0,0);
  const r=pencil(c);
  if(outsideMap()){
@@ -117,10 +118,11 @@ function drawWorld(){
    r(x+s*6-1,y+u*5-1,3,3,'#cf6d3a');r(x+s*5-2,y+u*5,5,1,'#fffaca');r(x+s*7,y+u*4-2,1,5,'#fffaca')
   }
  }
+ if(scene==='city')quay.paintLive(c,time);
  if(scene==='iron'&&progress.iron.home)drawFenStop(c,time);
  if(scene==='fen'&&progress.fen.plant)straitSign(c,time);
  if(progress.fen.plant===scene)drawFenPlant(c,time);
- let actors=beings().map(v=>({...v,x:px(v.x),y:py(v.y),dir:'down',kind:v.kind==='guide'?'neighbour':v.kind}));
+ let actors=beings().map(v=>v.walker?quay.pose(v):({...v,x:px(v.x),y:py(v.y),dir:'down',kind:v.kind==='guide'?'neighbour':v.kind}));
  actors.push(...wanderers().map(wildPoint));
  for(const o of localPeople())actors.push({...o,x:px(o.x),y:py(o.y)});
  const lead=progress.stage&&towns.lead();
@@ -136,19 +138,23 @@ function drawWorld(){
   else actorStamp(c,a,time)
  }
  if(scene==='city'&&!reduced)for(let i=0;i<15;i++){
-  const x=(i*167+time/46)%738,y=(i*113+time/90+Math.sin(i+time/660)*5)%592;
+  const x=(i*167+time/46)%world.cv.width,y=(i*113+time/90+Math.sin(i+time/660)*5)%world.cv.height;
   r(x,y,3,2,'#f9e888');r(x+2,y-1,2,1,'#fff7c6')
  }
  c.restore();g.imageSmoothingEnabled=false;g.drawImage(surface,0,0,W,H);
- if(!modal)drawLabels()
+ if(!modal){
+  drawLabels();
+  if(!outsideMap()&&region()==='city')quay.roomButtons()
+ }
 }
 function drawLabels(){
  const target=objectFor(objective().target);
  for(let o of objects()){
   let active=target&&same(o,target);
-  const pos=o.type==='wild'?wildPoint(o):{x:px(o.x),y:py(o.y)};
+  const pos=o.walker?quay.pose(o):o.type==='wild'?wildPoint(o):{x:px(o.x),y:py(o.y)};
   const at=worldPoint(pos.x,pos.y);
   if(at.x<-20||at.x>W+20||at.y<0||at.y>H+140)continue;
+  if(o.type==='treasure'){hit(at.x-22,at.y-28,44,44,'Inspect',()=>walkTo(o,o));continue}
   if(o.local){towns.label(o,at,active);continue}
   if(['site','guardian'].includes(o.type))reefLabel(o,at,active);else if(['wild','gate','bell'].includes(o.type)){paintExtraLabels(o,at,active)}else if(o.type==='building'){
    let y=worldPoint(px(o.x),o.y*T-o.h-7).y;
@@ -195,13 +201,20 @@ function controls(){
  const obj=objective(),ww=Math.min(W-121,wide?244:215);
  box(sx,sy+3,ww,57,14,'#07183080');box(sx,sy,ww,57,14,'#12243bf5','#546e80',1.6);
  let lx=sx+14,ly=sy+17;
- text(areaNames[scene],lx,ly,wide?18:16,cream,'left',800,ww-30);
+ text(scene==='city'&&player.x>=46?'Sunwake Quay':areaNames[scene],lx,ly,wide?18:16,cream,'left',800,ww-30);
  let ax=lx+4,ay=sy+39;
  shape([[ax-5,ay],[ax,ay-6],[ax+5,ay],[ax,ay+6]],gold);disk(ax,ay,2,'#ad633e');
  text(obj.title,lx+17,ay,wide?14:13,aqua,'left',700,ww-54);
  text('›',sx+ww-13,ay-1,19,gold,'center');
  hit(sx,sy,ww,57,'Quest',()=>go(obj.target));
  icon(W-sx-75,sy+22,'map');icon(W-sx-22,sy+22,'menu');
+ if(scene==='city'&&H>=585&&!previewMode){
+  const x=W-sx-105;
+  box(x,sy+55,105,34,9,ink,'#72b4bb',1.5);
+  text('City map',x+43,sy+72,13,cream,'center',800);
+  text('›',x+90,sy+71,19,gold,'center');
+  hit(x,sy+50,105,44,'City map',()=>openPanel('map'))
+ }
  const pad=padInfo(),{x,y,r}=pad;
  disk(x,y,r+2,'#101d3480','#ffffffbb',1.2);disk(x,y,r-4,'#13243e90','#11274188');
  for(const [dir,[dx,dy]] of Object.entries(dirs)){
@@ -229,8 +242,9 @@ function padInfo(){let r=H<450?41:W<360?46:54;return {r,x:r+20,y:H-r-22}}
 function actionInfo(){let r=H<450?27:W<360?30:34;return {r,x:W-r-28,y:H-r-47}}
 function selectAt(x,y){
  let u=x*surface.width/W+cameraX,v=y*surface.height/H+cameraY;
- let picked=objects().find(o=>o.type==='person'&&Math.abs(px(o.x)-u)<13&&v>=py(o.y)-30&&v<=py(o.y)+4);
+ let picked=objects().find(o=>o.type==='person'&&(o.walker?quay.tapped(o,u,v):Math.abs(px(o.x)-u)<13&&v>=py(o.y)-30&&v<=py(o.y)+4));
  if(!picked)picked=objects().find(o=>{
+  if(o.type==='treasure')return false;
   if(o.type==='wild'){
    const a=wildPoint(o);return Math.abs(a.x-u)<=16&&v>=a.y-31&&v<=a.y+4
   }
@@ -419,6 +433,7 @@ function overlay(d){
  g.fillStyle=d.type==='dialogue'?'#07152f5c':'#07152fa8';g.fillRect(0,0,W,H);
  buttons=[];
  switch(d.type){
+  case 'stamp':quay.stampCard(d);break;
   case 'mirrors':mirrorScreen(d);break;
   case 'postcard':postcardPanel();break;
   case 'finaleIntro':case 'finaleChoice':case 'finaleEnd':case 'finaleNote':finalePanel(d);break;
@@ -512,7 +527,7 @@ function draw(){
  if(modal?.type==='lift'){drawLift(modal);return}
  if(modal?.type==='ferry'){sailing(modal);return}
  drawWorld();
- if(modal?.type==='fieldMenu'||modal?.type==='town')return;
+ if(modal?.type==='fieldMenu'||modal?.type==='town'||modal?.type==='quayClear')return;
  if(modal)overlay(modal);
  else controls();
  if(stageFade&&!reduced&&now-stageFade<245){g.fillStyle='rgba(15,32,58,'+(.84*(1-(now-stageFade)/245))+')';g.fillRect(0,0,W,H)}
@@ -540,7 +555,7 @@ function frame(ms){
   if(modal?.type==='lift'&&now-modal.started>(reduced?170:2700))alight();
   if(modal?.type==='ferry'&&now-modal.started>(reduced?160:2500))land();
   if(modal?.type==='duel')duelTick(modal);
-  moveWildlife();moveFrame(dt);draw()
+  moveWildlife();if(scene==='city')quay.tick(dt);moveFrame(dt);draw()
  }
  requestAnimationFrame(frame)
 }
@@ -584,7 +599,7 @@ screenEl.addEventListener('contextmenu',e=>e.preventDefault());
 const arrowKeys={arrowup:'up',w:'up',arrowleft:'left',a:'left',arrowright:'right',d:'right',arrowdown:'down',s:'down'};
 function keyHandle(e){
  if(e.metaKey||e.ctrlKey||e.altKey||inRivalBattle()||chartHost.paused)return;
- if(modal?.type==='town')return;
+ if(modal?.type==='town'||modal?.type==='quayClear')return;
  if(modal?.type==='fieldMenu'){fieldMenu.keys(e);return}
  const k=e.key.toLowerCase(),dir=arrowKeys[k];
  if(!dir&&!['f','m','+','escape','e','enter',' ','q','1','2','3','4','5','6','7','8','9','0','h','r','-','=','t','p',',','.','[',']', '\\'].includes(k))return;

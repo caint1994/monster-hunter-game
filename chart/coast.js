@@ -835,12 +835,12 @@ function lastScreen(){
  button(x+16,b-61,w-32,44,'Explore Brinebell Cove',closePanel);
 }
 function regionMap(){
- const id=region(),land=chart(id),thin=H<480,cols=thin?((id==='wood'||id==='spire'||id==='pass'||id==='glacier'||id==='reach'||id==='aerie'||id==='iron'||id==='tunnels'||inFinale(id)||inOrigin(id)||inKiln(id)||inDeep(id)||inStar(id)||inDusk(id)||inFen(id))&&W>=530?4:3):2;
+ const id=region(),land=chart(id),thin=H<480,cols=id==='city'?(thin?4:W>=365?3:2):thin?((id==='wood'||id==='spire'||id==='pass'||id==='glacier'||id==='reach'||id==='aerie'||id==='iron'||id==='tunnels'||inFinale(id)||inOrigin(id)||inKiln(id)||inDeep(id)||inStar(id)||inDusk(id)||inFen(id))&&W>=530?4:3):2;
  const {x,y,w,h,cx,b}=centered(thin?630:475,610);
  text(areaNames[id],x+18,y+28,18,cream,'left',800,w-177);button(x+w-150,y+10,95,35,'World map',()=>openAtlas(),'sea');closeButton(x+w-29,y+27);
  let places=onRoad()?roadObjects().map(o=>[o.name,o.kind,o]):(inFinale()||inOrigin()||inKiln()||inDeep()||inStar()||inDusk()||inFen())?fenPins():inIron()?ironPins():inWind()?windPins():inSnow()?snowPins():onMountain()?stormPins():inWood()?woodPins():flameMap()?emberPins():thirdMap()?reefPins():id==='coast'?[...shoal.map(o=>[o.kind,o.kind,o]),['Village gate','east',trails()[3]],['Ferry','captain',beachNPC[0]]]:
  id==='cove'?[['Workshop','forge',coveDoors[1]],['Cove bell','bell',{x:18,y:14}],['Tide Inn','inn',coveDoors[0]],['Warden','warden',coveNPC[0]],[progress.shell?'Reef boat':'Angler','fisher',coveNPC[1]],['West gate','west',{x:4,y:16}]]:
- [['Genesis Lab','lab'],['Arena','arena'],['Market','shop'],['Cottage','home'],['Lighthouse','lighthouse'],['Harbour','marina']].map(([n,k])=>[n,k,cityBuildings.find(a=>a.kind===k)||outside[0]]);
+ [...cityBuildings.map(o=>[o.name,o.kind]),['Harbour','marina']].map(([n,k])=>[n,k,cityBuildings.find(a=>a.kind===k)||outside[0]]);
  places=places.filter(([,kind])=>!progress.field?.wild.includes(kind));
  if(onRoad())places=places.filter(([,kind,o])=>o.type!=='person'||o.n<=roadWins(progress.roads.active)).map(([name,key,o])=>[o.action==='Rematch'?'✓ '+name:name,key,o]);
  else if(!previewMode&&outsideMap())places.push(...localPeople().map(o=>[o.index===4?'Escape':o.name,o.kind,o]));
@@ -863,7 +863,7 @@ function regionMap(){
   })
  }
  if(thin&&mw<=90&&rowY-y>89)text('Choose a destination below.',cx,y+69,15,dim,'center',700,w-28);
- if(!thin&&rowY-y>100)text('Tap a marker or destination to walk there.',cx,my+mh+22,14,dim,'center',600,w-25);
+ if(!thin&&mw>90&&rowY-y>100)text('Tap a marker or destination to walk there.',cx,my+mh+22,14,dim,'center',600,w-25);
  places.forEach(([n,k],i)=>{
   let tw=(w-28-7*(cols-1))/cols,tx=x+14+(tw+7)*(i%cols),ty=rowY+Math.floor(i/cols)*(rowH+7);
   button(tx,ty,tw,rowH,n,()=>go(k),objective().target===k?'gold':progress.sightings.includes(k)?'sea':'subtle')
@@ -878,7 +878,7 @@ function journal(){
  const steps=inFinale()?finaleLog():inOrigin()?originLog():inKiln()?kilnLog():inDeep()?deepLog():inStar()?starLog():inDusk()?duskLog():inFen()?fenLog():inIron()?ironLog():inWind()?windLog():inSnow()?snowLog():onMountain()?stormLog():forest?treeSteps():mountain?craterSteps():reef?reefLog():later?[
   [progress.sailed,'Cross the bay'],[coastalBonds()===3,'Wild marks  ·  '+coastalBonds()+'/3'],
   [progress.forged,'Collect the striker'],[progress.rang,'Ring the cove bell'],[progress.shell,'Angler’s keepsake']
- ]:[[progress.stage>=1,'Find Tideclaw at Genesis Lab'],[progress.stage>=2,'Win Riven’s practice battle'],[progress.stage>=3,'City relays  ·  '+progress.lit.length+'/3'],[progress.stage>=4,'Meet Marina at the harbour'],[progress.letter===3,'Return Fern’s letter']];
+ ]:[[progress.stage>=1,'Find Tideclaw at Genesis Lab'],[progress.stage>=2,'Win Riven’s practice battle'],[progress.stage>=3,'City relays  ·  '+progress.lit.length+'/3'],[progress.field?.cleared.includes(0),'Stop Cindercub at Sunwake Quay'],[progress.stage>=4,'Meet Marina at the harbour'],[progress.letter===3,'Return Fern’s letter']];
  const rh=slim?38:45,yd=b-3*(rh+8)-11;
  if(!slim){
   const gap=Math.min(31,(yd-y-(card?161:yd-y>287?154:118))/(steps.length-1));
