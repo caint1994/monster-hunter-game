@@ -485,3 +485,78 @@ test('world drawing stops immediately when a dialogue parks the frame, then resu
   vm.runInContext('draw()',ctx);
   assert.equal(draws,1);assert.equal(ctx.buttons.length,0);
 });
+
+test('Riven victory is checkpointed before Continue and acknowledged only once',()=>{
+  const {ctx,state,run}=tutorialFixture();
+  run('scene="arena";progress.stage=1;progress.lead="Tideclaw";modal={type:"trainingBattle"}');
+  assert.equal(run('checkpointRivenVictory()'),true);
+  assert.equal(ctx.progress.stage,2);assert.equal(ctx.modal.rivenFirstWin,true);assert.equal(state.writes,1);
+  assert.equal(run('checkpointRivenVictory()'),false);
+  run('endTrainingBattle(true)');
+  assert.equal(state.writes,1);assert.match(ctx.modal.lines[0],/You did it/);
+  run('endTrainingBattle(true)');assert.equal(state.writes,1);
+});
+
+test('a presented terminal result can exit despite stale HUD state and a missing visual node; active turns cannot',()=>{
+  const src=source('chart/duels.js');
+  const root={dataset:{state:'acting'},hidden:false},map={inert:true};
+  const ctx=vm.createContext({
+    game:{},ready:true,presented:true,current:{phase:'done',team:[{hp:63}]},
+    modal:{type:'trainingBattle'},sceneOpen:()=>!!ctx.game&&ctx.modal?.type==='trainingBattle',
+    surface:{root},round:0,finale:false,origin:false,kiln:false,deep:false,star:false,dusk:false,
+    detailsClose:()=>{throw Error('missing visual node')},view:{stop:()=>{ctx.stopped++}},
+    document:{getElementById:()=>map},console:{warn:()=>{ctx.warnings++}},stopped:0,warnings:0,
+    endTrainingBattle:won=>{ctx.won=won;ctx.modal=null},begin:()=>{ctx.retried++},retried:0,
+    window:{confirm:()=>{throw Error('terminal outcome must not prompt')}}
+  });
+  const settled=src.split('\n').find(line=>line.includes('const settledOutcome='));
+  vm.runInContext(settled+';'+src.slice(src.indexOf(' function leave(id){'),src.indexOf(' async function begin(){')),ctx);
+  vm.runInContext('presented=false;leave("routeContinue")',ctx);
+  assert.equal(root.hidden,false);assert.equal(map.inert,true);assert.equal(ctx.stopped,0);
+  vm.runInContext('presented=true;leave("routeRetry")',ctx);
+  assert.equal(root.hidden,false);
+  vm.runInContext('leave("routeContinue");leave("routeContinue")',ctx);
+  assert.equal(ctx.won,true);assert.equal(ctx.stopped,1);assert.equal(ctx.warnings,1);
+  assert.equal(root.hidden,true);assert.equal(map.inert,false);
+  assert.equal(ctx.game,null);assert.equal(ctx.retried,0);
+});
+
+test('the result exit rejects a fabricated DOM victory and does not retry a win',()=>{
+  const src=source('chart/duels.js');
+  const ctx=vm.createContext({game:{},modal:{type:'trainingBattle'},ready:true,presented:false,
+    current:{phase:'active',team:[{hp:63}]},sceneOpen:()=>true,surface:{root:{dataset:{state:'won'}}}});
+  vm.runInContext(src.split('\n').find(line=>line.includes('const settledOutcome='))+';'+src.slice(src.indexOf(' function leave(id){'),src.indexOf(' async function begin(){')),ctx);
+  assert.doesNotThrow(()=>vm.runInContext('leave("routeContinue");leave("routeRetry");leave("pvpExitBattle")',ctx));
+  assert.ok(ctx.game);
+});
+
+test('the practice view forwards Continue during a settled presentation without unlocking ordinary exit',()=>{
+  const nodes=new Map(),events={},calls=[];
+  for(const id of ['battleArena','pvpBattleHeader','battleUtility','battleItemsPanel','squadSwitchPanel',
+    'battleTurnStatus','pvpActionStatus','pvpExitBattle','battleLog','weatherChoice','hazardChoice']){
+    nodes.set(id,{style:{removeProperty(){}},dataset:{},addEventListener:(type,fn)=>{events[type]=fn},
+      contains:()=>true,querySelectorAll:()=>[],setAttribute(){},getBoundingClientRect:()=>({height:50}),replaceChildren(){}});
+  }
+  const window={},document={getElementById:id=>nodes.get(id)||null};
+  const src=source('chart/duels.js');
+  vm.runInNewContext(src.slice(0,src.indexOf('// ── training-match.js')),{window,document});
+  const native={mount:()=>true,frame(){},controls(){},result:()=>new Promise(()=>{}),unmount(){},leave:id=>calls.push(id)};
+  const view=window.ScanbornOnlineBattleView.create(native,()=>{});
+  view.present({phase:'done',channel:'practice',seat:'a',active:0,enemyActive:0,
+    team:[{familyId:'water',hp:63}],enemyTeam:[{familyId:'fire',hp:0}],eventSeq:0,result:'Victory'});
+  for(const id of ['pvpExitBattle','routeContinue']){
+    events.click({target:{closest:()=>({id})},preventDefault(){},stopImmediatePropagation(){}});
+  }
+  assert.deepEqual(calls,['routeContinue']);
+});
+
+test('Riven result presentation saves the victory before revealing the Continue button',async()=>{
+  const src=source('chart/duels.js'),calls=[];
+  const panel={set innerHTML(value){assert.match(value,/routeContinue/);calls.push('button')},set hidden(value){calls.push('shown')}};
+  const ctx=vm.createContext({round:1,wait:async()=>{},sceneOpen:()=>true,finale:false,origin:false,kiln:false,
+    deep:false,star:false,dusk:false,presented:false,checkpointRivenVictory:()=>calls.push('saved'),
+    get:id=>id==='routeFinish'?panel:{},message(){},stage(){}});
+  vm.runInContext(src.slice(src.indexOf(' async function result(m){'),src.indexOf(' function unmount(){')),ctx);
+  await vm.runInContext('result({phase:"done",team:[{hp:63}],result:"Victory"})',ctx);
+  assert.deepEqual(calls,['saved','button','shown']);assert.equal(ctx.presented,true);
+});

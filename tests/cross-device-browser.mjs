@@ -107,9 +107,9 @@ test(engineName+' / new guest enters the story, opens the real Bag and returns t
  } finally {await context.close();}
 });
 
-test(engineName+' / Lyra First Hunt and Riven victory return to the same world',{timeout:150000},async()=>{
+test(engineName+' / Lyra First Hunt and Riven victory return to the same world',{timeout:240000},async()=>{
  const [,options]=profiles.find(([,profile])=>profile.viewport.width===390)||profiles[0];
- const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ const context=await browser.newContext({...options,reducedMotion:engineName==='webkit'?'no-preference':'reduce'});
  try {
   await isolate(context);
   await context.addInitScript(()=>{
@@ -181,16 +181,26 @@ test(engineName+' / Lyra First Hunt and Riven victory return to the same world',
    await frame.waitForFunction(before=>{
     const {state,turn}=document.getElementById('routeBattle').dataset;
     return state==='won'||state==='lost'||(state==='ready'&&turn!==before);
-   },turn,{timeout:20000});
+   },turn,{timeout:45000});
   }
   assert.equal(await battle.getAttribute('data-state'),'won');
+  // A completed victory is already checkpointed before any exit gesture.
+  assert.equal(await frame.evaluate(()=>JSON.parse(chartHost.read()).stage),2);
   phase='Riven victory exit';
-  await frame.locator('#routeContinue').click();
+  if(options.hasTouch)await frame.locator('#routeContinue').tap();
+  else await frame.locator('#routeContinue').click();
   await battle.waitFor({state:'hidden'});
   await frame.waitForFunction(()=>progress.stage===2&&modal?.type==='dialogue'&&modal.who==='riven');
   assert.equal(await frame.locator('#frame').evaluate(el=>el.inert),false);
   assert.equal(await dialog.isVisible(),true);
   assert.deepEqual(await collection(page),starter);
+  phase='reloading completed tutorial';
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
+  const restored=page.frames().find(f=>f.url().includes('/chart/index.html'));
+  assert.equal(await restored.evaluate(()=>progress.stage),2);
+  const normalized=monsters=>monsters.map(m=>({...m,masteryWins:m.masteryWins??0}));
+  assert.deepEqual(normalized(await collection(page)),normalized(starter));
   assert.deepEqual(errors,[]);
  } finally {await context.close();}
 });

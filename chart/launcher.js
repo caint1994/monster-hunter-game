@@ -132,7 +132,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261225-story-tutorial1';
+    frame.src='chart/index.html?v=20261225-story-exit2';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();
