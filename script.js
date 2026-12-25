@@ -910,6 +910,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         battleArena.removeAttribute("aria-busy");
       }
       if(leaving.moon)clearMoonArena();
+      if(leaving.crater)clearCraterArena();
       settleArenaEncounter(leaving,false);
       battleArena.style.display="none";
       battleAgainButton.hidden=false;
@@ -10882,6 +10883,39 @@ function clearMoonArena(){
   if(strip){strip.hidden=true;strip.textContent="";}
 }
 
+// Announce the eruption before the turn starts. Crossing half HP during a
+// hit cannot change an already displayed attack or consume the counter window.
+function updateCraterHeat(b){
+  const heat=b.crater;
+  if(heat.turn===b.turn)return;
+  heat.turn=b.turn;
+  if(heat.phase===1&&b.enemyHP<=b.enemyMaxHP/2){
+    heat.phase=2;
+    heat.next=Math.min(heat.next,Math.max(b.turn,heat.last+2));
+    bossVisual("Molten core",true);
+  }
+  heat.surge=b.turn>=heat.next;
+  if(heat.surge){
+    heat.last=b.turn;
+    heat.next=b.turn+(heat.phase===1?4:3);
+  }
+  battleArena.dataset.craterPhase=String(heat.phase);
+  battleArena.dataset.craterState=heat.surge?"surge":heat.exposed?"exposed":"heating";
+  const strip=document.getElementById("craterBattleHeat");
+  if(strip){
+    strip.hidden=false;
+    const cue=heat.surge?"Magma Surge · Guard now!":heat.exposed?"Armour cooled · Next hit +50%":
+      heat.next===b.turn+1?"Magma Surge next turn":"Obsidian armour · Surge in "+(heat.next-b.turn);
+    strip.textContent="Phase "+heat.phase+"/2 · "+cue;
+  }
+}
+function clearCraterArena(){
+  delete battleArena.dataset.craterPhase;
+  delete battleArena.dataset.craterState;
+  const strip=document.getElementById("craterBattleHeat");
+  if(strip){strip.hidden=true;strip.textContent="";}
+}
+
 function updateBattleSignals() {
   if (!currentBattle) return;
   playerSignalText.textContent = currentBattle.playerSignal + " / " + MAX_SIGNAL;
@@ -10890,6 +10924,7 @@ function updateBattleSignals() {
   enemySignalBar.style.width = currentBattle.enemySignal + "%";
   battleTurnText.textContent = "TURN " + currentBattle.turn;
   if(!battleFinished&&currentBattle.moon)updateMoonTide(currentBattle);
+  if(!battleFinished&&currentBattle.crater)updateCraterHeat(currentBattle);
   if(battleFinished){
     updateBattleHealth();storeActiveSquadState();saveActiveRivalState();
     renderSquadRoster();renderRivalRoster();return;
@@ -11476,6 +11511,7 @@ function renderBattleNextSteps(won){
 function resetBattleEndPresentation(){
   delete battleArena.dataset.finalPresentation;
   if(battleArena.dataset.moonPhase)clearMoonArena();
+  if(battleArena.dataset.craterPhase)clearCraterArena();
   document.getElementById("battleUtility").inert=false;
   document.getElementById("easyBattleControls").inert=false;
   battleControls.inert=false;
@@ -11490,6 +11526,11 @@ function finishBattle(won, message) {
     battleArena.dataset.moonWave="calm";
     const strip=document.getElementById("moonBattleTide");
     if(strip)strip.textContent=won?"Anchor Shrine  ·  The sea falls still":"Anchor Shrine  ·  The tide returns";
+  }
+  if(completedBattle.crater){
+    battleArena.dataset.craterState="settled";
+    const strip=document.getElementById("craterBattleHeat");
+    if(strip)strip.textContent=won?"Crater Heart · The lava cools":"Crater Heart · The fires rise";
   }
   if(completedBattle.arenaEncounter)settleArenaEncounter(completedBattle,won);
   // The combat outcome is committed now, but the live stage must not reflow
@@ -12003,6 +12044,7 @@ function enemyAttack(previousAction = "") {
   const jammed=combatCondition(enemy)?.kind==="signal jam";
   const bossAwakened = !jammed && bossMember && bossMember.boss && bossMember.awakened;
   const tide=currentBattle.moon;
+  const heat=currentBattle.crater;
   const wave=tide?.wave?(tide.phase===3?"Abyssal Tide":"Undertow"):null;
   const canUseElemental = currentBattle.enemySignal >= ELEMENTAL_COST;
   const canBreakGuard = currentBattle.enemySignal >= BREAKER_COST &&
@@ -12016,7 +12058,7 @@ function enemyAttack(previousAction = "") {
   const roleReady=!jammed&&currentBattle.enemySignal>=40 &&
     currentBattle.turn-(currentBattle.lastEnemyRoleTurn||-3)>=3;
   const lethal=advancedAI?finishingHit:normalDamage>=currentBattle.playerHP&&!playerIsDefending;
-  if(!wave&&!clearFirewall&&roleReady&&!lethal&&!bossAwakened&&!canBreakGuard){
+  if(!wave&&!heat?.surge&&!clearFirewall&&roleReady&&!lethal&&!bossAwakened&&!canBreakGuard){
     let roleMessage="",roleCost=40;
     if(role==="tank"&&aboutToBeHit&&!currentBattle.enemyGuard&&currentBattle.enemyHP<currentBattle.enemyMaxHP*0.7){
       currentBattle.enemyGuard=true;
@@ -12061,7 +12103,7 @@ function enemyAttack(previousAction = "") {
       return;
     }
   }
-  const shouldGuard = !wave && !clearFirewall && currentBattle.turn > 1 &&
+  const shouldGuard = !wave && !heat && !clearFirewall && currentBattle.turn > 1 &&
     currentBattle.enemyHP < currentBattle.enemyMaxHP * 0.47 &&
     aboutToBeHit && !currentBattle.enemyGuard &&
     (advancedAI?!finishingHit:currentBattle.playerHP>normalDamage) &&
@@ -12103,6 +12145,12 @@ function enemyAttack(previousAction = "") {
     damage=Math.max(Math.ceil(minimum),getMoveDamage(enemy,player,strength,true));
     specialMotion=true;
     action=enemy.name+" calls "+wave+" for ";
+  } else if(heat?.surge){
+    const molten=heat.phase===2;
+    const minimum=currentBattle.playerMaxHP*(molten ? .30 : .22);
+    damage=Math.max(Math.ceil(minimum),getMoveDamage(enemy,player,molten?2.25:1.65,true));
+    specialMotion=true;
+    action=enemy.name+" unleashes Magma Surge for ";
   } else if(clearFirewall||(finishingMove==="physical"&&!bossAwakened)){
     damage=normalDamage;
     enemyCore="physical";
@@ -12215,14 +12263,17 @@ function enemyAttack(previousAction = "") {
     const factor = shieldCapsuleActive
       ? (breakingGuard ? 0.55 : 0.25)
       : (breakingGuard ? 0.8 : 0.5);
-    const guardedDamage=wave ? (shieldCapsuleActive ? .10 : .20) : factor;
+    const guardedDamage=wave||heat?.surge ? (shieldCapsuleActive ? .10 : .20) : factor;
     damage = Math.max(1, Math.ceil(damage * guardedDamage));
     const shieldText = shieldCapsuleActive
       ? "Shield Capsule absorbed the impact"
       : wave ? "Timed Guard diverted the wave" : breakingGuard ? (usedSpecialty?.name||"Rift Breaker")+" pierced your guard" : "Guard reduced the impact";
     playerIsDefending = false;
     shieldCapsuleActive = false;
-    if(wave)action=enemy.name+" calls "+wave+"! "+shieldText+". ";
+    if(heat?.surge){
+      heat.exposed=true;
+      action=enemy.name+" unleashes Magma Surge! Timed Guard cools the armour. ";
+    }else if(wave)action=enemy.name+" calls "+wave+"! "+shieldText+". ";
     else action += "("+shieldText+") ";
   }
   const typedHit=usedSpecialty?!!usedSpecialty.energy:enemyCore==="energy"||(!enemyCore&&specialMotion&&!breakingGuard);
@@ -12233,8 +12284,9 @@ function enemyAttack(previousAction = "") {
   if(actual>0)chargeOverload(currentBattle,8+(guarded?12:0));
   action+=actual+" damage!"+survival.note;
   currentBattle.playerHP = Math.max(0, currentBattle.playerHP - actual);
-  // Reuse Abyssalord's Ocean Maelstrom and Trench Eclipse motion sequences.
+  // Story guardians use their species' own battle animations.
   const enemyMove=wave?(tide.phase===3?surgeFor(enemy).name:speciesMove(enemy,true)):
+    heat?.surge?surgeFor(enemy).name:
     usedSpecialty?coreMoves[enemyCore].name:enemyCore==="breaker"?"Rift Breaker":enemyCore?speciesMove(enemy,secondaryMove):
     jamHit?"Signal Jam":specialMotion?bossMember?.bossMove:"Power Strike";
   const feedbackAffinity=!breakingGuard&&(enemyCore||specialMotion)&&globalThis.window?.scanbornReactions
@@ -12511,6 +12563,19 @@ function storyOpponentPlan(id){
     if(!rival)return null;
     const [trainer,squad]=rival;
     return {id,title:"Route 3 · "+trainer,trainer,names:squad.split(" "),maxLevel:22};
+  }
+  if(id.startsWith("fall:")){
+    if(PUBLIC_BETA_CONTENT_LIMITS)return null;
+    const rival={
+      "fall:nix":["Courier Nix","Gustrel Cindercub Zephyris",30],
+      "fall:orin":["Prospector Orin","Gravolith Terravex Cragclaw",30],
+      "fall:mae":["Glassblower Mae","Emberfang Prismwing Blazetail",30],
+      "fall:holt":["Driller Holt","Ferravex Bouldrake Gearmantis",34],
+      "fall:iris":["Ranger Iris","Frosthorn Luminala Briarhorn",34]
+    }[id];
+    if(!rival)return null;
+    const [trainer,squad,maxLevel]=rival;
+    return {id,title:"Ember Crater · "+trainer,trainer,names:squad.split(" "),maxLevel};
   }
   if(id.startsWith("moon:")){
     const rival={
@@ -12857,6 +12922,7 @@ function startArenaBattle(tutorial = false, arenaEncounter = null) {
   // Outside Standard, preserve the original encounter-specific HP multipliers.
   const enemyMaxHP = tutorial ? Math.ceil(Math.min(getMaxHP(enemy), lead.maxHP) * 0.9) :
     rivalSquad ? rivalSquad[0].maxHP :
+    arenaEncounter?.id==="duel:tyrant" ? Math.ceil(getMaxHP(enemy)*1.5*(1-starterRelief)) :
     standardBattle || arenaEncounter ? Math.max(1,Math.floor(getMaxHP(enemy)*(1-starterRelief))) :
     Math.ceil(getMaxHP(enemy)*(secretCode?1.5:1.08));
   currentBattle = {
@@ -12899,6 +12965,7 @@ function startArenaBattle(tutorial = false, arenaEncounter = null) {
   };
 
   if(arenaEncounter?.id==="duel:sovereign")currentBattle.moon={phase:1,turn:0};
+  if(arenaEncounter?.id==="duel:tyrant")currentBattle.crater={phase:1,turn:0,next:2,last:0,surge:false,exposed:false};
   globalThis.window?.ScanbornMusic?.scene(globalThis.window?.ScanbornMusic?.battleTrack(currentBattle)||"arena",true);
   entryPassive(currentBattle,"player");
   entryPassive(currentBattle,"enemy");
@@ -12928,6 +12995,16 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
     bonus="Amplified! "+bonus;
   }
   let effective = Math.max(1, Math.floor(damage));
+  const heat=currentBattle.crater;
+  if(heat?.exposed){
+    // Only the next landed attack spends the opening, even after a switch.
+    heat.exposed=false;
+    effective=Math.ceil(effective*1.5);
+    blockedMessage=" Cooled armour cracks! +50% damage.";
+  }else if(heat&&!breaker){
+    effective=Math.max(1,Math.floor(effective*.75));
+    blockedMessage=" Obsidian armour absorbs 25%.";
+  }
   if (currentBattle.enemyGuard) {
     effective = Math.max(1, Math.ceil(effective * (breaker ? 0.8 : 0.5)));
     currentBattle.enemyGuard = false;

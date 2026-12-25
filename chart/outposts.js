@@ -8,7 +8,7 @@ const towns=(()=>{
   [null,null,[21,22],[25,21],[56,19]],
   [null,null,[13,23],[27,22],[65,22]],
   [null,null,null,null,[41,37]],
-  [[10,20],[13,25],[10,29],[14,21],[17,27]],
+  [[10,20],[13,25],[10,29],[14,21],[68,27]],
   [[22,32],[28,32],[20,31],[29,29],[24,26]],
   [[20,31],[26,30],[16,34],[26,26],[15,27]],
   [[19,30],[25,30],[19,33],[25,27],[16,28]],
@@ -46,7 +46,7 @@ const towns=(()=>{
   ['Cindercub burst through a parcel’s barcode. The stalls are burning! Stop it before the fire reaches the ferry.','The fire is out! The stalls are safe and the Tide Museum has reopened. We found a scorched barcode in the ropes.'],
   ['Stormvex burst out of a crate of bell parts. Every flash sends another boat towards the rocks.','The false lights go out. The boats turn back towards the bell.'],
   ['A torn bait label let Reefrazor loose. It’s cutting the nets that protect the tide sluice.','The keeper pulls the last net tight. The sluice is safe.'],
-  ['Cragclaw crawled out of an ore tag and knocked the brakes off a mine cart.','The smith catches the cart. A black star is stamped on its tag.'],
+  ['Cragclaw tore out of a barcode on a load of ore. The safety brake is holding, but its claws are caught in the coupling. Battle to free it before the pins give way!','The cart is safe.'],
   ['The seed packets have claw marks where their barcodes were. Blazetail is burning a path to the nursery.','The gardeners stamp out the last sparks and save the seedlings.'],
   ['Gearmantis broke free of a spare parts label and is dismantling the lightning rods.','The rods hum again. A pulse travels north through the wires.'],
   ['Tremormaw escaped a freight label. One more stomp will bring the snow down on the cable cars.','The slope settles. The stranded passengers wave from the cable car.'],
@@ -229,6 +229,7 @@ const towns=(()=>{
   action('Back to town directory',directory,'',body)
  }
  function escape(i){
+  if(i===3&&!progress.fire.fall.brake)return fall.warn();
   const name=opponent(i),body=panel(name,i===1?'False lights  ·  Storm Tower':'Barcode escape  ·  '+districts[i].name);
   imageOf(name,body);node('p',reports[i][0],'',body);
   node('p','Win to clear the area. Only real barcode scans add new Scanborn to your collection.','note',body);
@@ -239,7 +240,8 @@ const towns=(()=>{
     closePanel();
     if(!won)return toast(name+' is still loose. Return when you’re ready.');
     progress.field.cleared.push(i);remember(true);
-    if(i===2)moonScenes.repair();
+    if(i===3)fall.rescued();
+    else if(i===2)moonScenes.repair();
     else if(i===1)openPanel('tideClear',{started:now});
     else if(i===0)quay.putOut(reports[0][1]);
     else talk('lyra',[reports[i][1]],'Continue')
@@ -343,6 +345,7 @@ const towns=(()=>{
  }
  function drawLocal(c,a,t){
   if(a.index===4){
+   if(scene==='ember')return fall.beast(c,a,t);
    if(scene==='reef')return moonScenes.beast(c,a,t);
    if(scene==='coast')return tidal.drawStormvex(c,a,t);
    const r=pencil(c);

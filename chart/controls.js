@@ -175,6 +175,7 @@ function drawLabels(){
   if(scene==='cove'&&brine.label(o,at,active))continue;
   if(scene==='coast'&&tidal.label(o,at))continue;
   if((scene==='reef'||reefRooms.includes(scene))&&moonScenes.label(o,at,active))continue;
+  if(o.fall&&fall.label(o,at,active))continue;
   if(o.cut&&cut.label(o,at,active))continue;
   if(o.steps&&steps.label(o,at,active))continue;
   if(o.pier&&pier.label(o,at,active))continue;
@@ -233,8 +234,8 @@ function controls(){
  hit(sx,sy,ww,57,'Quest',()=>go(obj.target));
  icon(W-sx-75,sy+22,'map');icon(W-sx-22,sy+22,'menu');
  const atPier=onRoad()&&progress.roads.active===0,atSteps=onRoad()&&progress.roads.active===1,atCut=onRoad()&&progress.roads.active===2;
- if(region()==='reef'||scene==='coast'||scene==='cove'||atPier||atSteps||atCut||scene==='city'&&H>=585&&!previewMode){
-  const x=W-sx-105,label=region()==='reef'?'Reef map':scene==='cove'?'Cove map':scene==='coast'?'Coast map':atPier?'Pier map':atSteps?'Steps map':atCut?'Cut map':'City map';
+ if(flameMap(scene)||region()==='reef'||scene==='coast'||scene==='cove'||atPier||atSteps||atCut||scene==='city'&&H>=585&&!previewMode){
+  const x=W-sx-105,label=flameMap(scene)?'Crater map':region()==='reef'?'Reef map':scene==='cove'?'Cove map':scene==='coast'?'Coast map':atPier?'Pier map':atSteps?'Steps map':atCut?'Cut map':'City map';
   box(x,sy+55,105,34,9,ink,'#72b4bb',1.5);
   text(label,x+43,sy+72,13,cream,'center',800);
   text('›',x+90,sy+71,19,gold,'center');
@@ -303,7 +304,7 @@ function dialogue(d){
  if(portrait)drawImageFit(portraitKey(d.who),x+6,Math.max(2,y-202),Math.min(width*.5,179),Math.min(208,y+4));
  panel(x,y,width,h);
  const head=names[d.who]||'Seeker';
- const coastalSkin=typeof cut!=='undefined'&&cut.portraits[d.who]||typeof moon!=='undefined'&&moon.portraits[d.who]||typeof steps!=='undefined'&&steps.portraits[d.who]||typeof brine!=='undefined'&&brine.portraits[d.who]||typeof tidal!=='undefined'&&tidal.portraits[d.who];
+ const coastalSkin=typeof fall!=='undefined'&&fall.portraits[d.who]||typeof cut!=='undefined'&&cut.portraits[d.who]||typeof moon!=='undefined'&&moon.portraits[d.who]||typeof steps!=='undefined'&&steps.portraits[d.who]||typeof brine!=='undefined'&&brine.portraits[d.who]||typeof tidal!=='undefined'&&tidal.portraits[d.who];
  const badge=coastalSkin||['iona','anvil','sora','merchant','eira','pippa','juno','finch'].includes(d.who);
  if(badge){
   disk(x+36,y+28,20,'#14273f',gold,1.7);
@@ -507,6 +508,7 @@ function overlay(d){
   case 'found':celebrate(true);break;
   case 'battle':battlePanel(d);break;
   case 'map':regionMap();break;
+  case 'fallCard':fall.card(d);break;
   case 'cutCard':case 'cutSignal':cut.card(d);break;
   case 'stepsAlert':case 'stepsDuel':case 'stepsWin':case 'stepsFind':case 'stepsBell':steps.card(d);break;
   case 'pierAlert':case 'pierFind':case 'pierDuel':case 'pierWin':pier.card(d);break;
@@ -709,6 +711,7 @@ function keyHandle(e){
   draw();return
  }
  if(modal?.type==='rail'){if(['escape','enter',' ','e'].includes(k)){stepOff();draw()}return}
+ if(modal?.type==='fallCard'&&modal.page==='brake'&&/^[1-3]$/.test(k)){fall.pull(Number(k)-1);draw();return}
  if(modal?.type==='cutSignal'&&/^[1-3]$/.test(k)){cut.flip(Number(k)-1);draw();return}
  if(modal?.type==='stepsBell'&&/^[1-4]$/.test(k)){steps.turn(Number(k)-1);draw();return}
  if(['brineTune','brineHull'].includes(modal?.type)&&k!=='escape'){brine.key(k);draw();return}

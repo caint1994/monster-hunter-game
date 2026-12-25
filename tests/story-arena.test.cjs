@@ -531,6 +531,7 @@ test("all district escapes can launch, keep the collection intact and reject dup
   for(const [i,area] of areas.entries()){
     const app=world([{...starter,level:50}]);
     const save={stage:i?4:2,area,roads:{active:-1},field:{cleared:[]}};
+    if(i===3)save.fire={arrived:true,fall:{warned:true,brake:true}};
     app.bridge.write(JSON.stringify(save));
     const id="escape:"+i;
     assert.equal(app.bridge.battle("escape:"+((i+1)%16),()=>assert.fail("wrong district")),false);
@@ -718,4 +719,104 @@ test("a lone Tideclaw can cross the final Cinder Cut gate after Blazetail",async
     assert.deepEqual(outcome,[true],"Level "+level);
     await returnToWorld(app);
   }
+});
+
+test("Emberfall and Lava Caves rivals validate location and score three-opponent battles without capture",async()=>{
+  const teams=new Set();
+  for(const [key,name] of [["nix","Courier Nix"],["orin","Prospector Orin"],["mae","Glassblower Mae"],
+                           ["holt","Driller Holt"],["iris","Ranger Iris"]]){
+    const app=world([{...starter,level:22}]);
+    const caves=key==="holt"||key==="iris",id="fall:"+key,plan=app.bridge.plan(id);
+    assert.equal(plan.trainer,name);
+    assert.equal(plan.maxLevel,caves?34:30);
+    assert.equal(new Set(plan.names).size,3);
+    teams.add(plan.names.join(" "));
+    const save={stage:4,area:caves?"mine":"ember",fire:{arrived:true,gloves:caves},roads:{active:-1,won:[0,1,2]}};
+    const invalid=[{area:caves?"ember":"mine"},{fire:{arrived:false}},{roads:{active:2}}];
+    if(caves)invalid.push({fire:{arrived:true,gloves:false}});
+    for(const patch of invalid){
+      app.bridge.write(JSON.stringify({...save,...patch}));
+      assert.equal(app.bridge.battle(id,()=>assert.fail("Invalid encounter")),false);
+      assert.equal(app.bridge.paused,false);
+    }
+    app.bridge.write(JSON.stringify(save));
+    assert.equal(app.bridge.battle("fall:other",()=>assert.fail("Unknown rival")),false);
+    const outcomes=open(app,id);
+    assert.ok(app.el("battleLog").textContent.includes(name));
+    assert.equal(app.el("battleArena").dataset.craterState,undefined);
+    await fight(app);
+    assert.deepEqual(outcomes,[true],name);
+    assert.ok(Number(metrics(app)["Squad EXP"])>0);
+    await returnToWorld(app);
+    assert.equal(app.bridge.read(),JSON.stringify(save));
+    assert.deepEqual(collection(app).map(m=>m.name),["Tideclaw"]);
+    assert.equal(app.read("monsterDiscoveryExpansion")?.rivalCleared||0,0);
+  }
+  assert.equal(teams.size,5);
+});
+
+test("Infernodrake warns before both Magma Surge phases and a timed Guard exposes its armour for one hit",async()=>{
+  async function challenge(guard){
+    const app=world([{...starter,level:14}]);
+    app.bridge.write(JSON.stringify({stage:4,area:"heart",fire:{arrived:true,bridge:true}}));
+    const outcomes=open(app,"duel:tyrant"),arena=app.el("battleArena").dataset;
+    const strip=app.el("craterBattleHeat"),hp=()=>parseInt(app.el("playerHealthText").textContent,10);
+    assert.match(strip.textContent,/Magma Surge next turn/);
+    const attacks=[],damage=[],defended=[];
+    for(let turn=0;turn<40&&!outcomes.length;turn++){
+      assert.equal(strip.hidden,false);
+      const state=arena.craterState,phase=arena.craterPhase,burst=state==="surge",before=hp();
+      assert.ok(strip.textContent.startsWith("Phase "+phase+"/2"));
+      assert.equal(strip.textContent.includes("Guard now"),burst);
+      const move=guard&&burst?"defendButton":app.el("elementalButton").disabled?"attackButton":"elementalButton";
+      await app.el(move).click();
+      const log=app.el("battleLog").textContent;
+      if(burst&&!outcomes.length){
+        assert.match(log,/unleashes Magma Surge/);
+        assert.equal(log.includes("Timed Guard"),guard);
+        assert.equal(arena.craterState==="exposed",guard);
+        if(guard)assert.match(strip.textContent,/Next hit \+50%/);
+        attacks.push(phase);damage.push(before-hp());
+      }
+      if(state==="exposed"){
+        assert.match(log,/Cooled armour cracks/);
+        assert.notEqual(arena.craterState,"exposed");
+        defended.push(turn);
+      }
+    }
+    assert.deepEqual([...new Set(attacks)],["1","2"]);
+    assert.equal(defended.length,guard?attacks.length:0);
+    assert.deepEqual(outcomes,[true]);
+    assert.equal(arena.craterState,"settled");
+    assert.ok(Number(metrics(app)["Squad EXP"])>0);
+    await returnToWorld(app);
+    assert.deepEqual(collection(app).map(m=>m.name),["Tideclaw"]);
+    app.bridge.write(JSON.stringify({stage:4,area:"ember",field:{cleared:[0,1,2]},fire:{arrived:true,fall:{warned:true,brake:true}}}));
+    open(app,"escape:3");
+    assert.equal(arena.craterState,undefined);
+    assert.equal(arena.craterPhase,undefined);
+    assert.equal(strip.hidden,true);
+    return damage;
+  }
+  const direct=await challenge(false),guarded=await challenge(true);
+  assert.ok(direct[1]>direct[0]);
+  for(const i of [0,1])assert.ok(guarded[i]>0&&guarded[i]<direct[i]/2);
+});
+
+test("Infernodrake defeat and retry start a fresh cycle without phantom rewards",async()=>{
+  const app=world([{...starter,level:28}]);
+  const save={stage:4,area:"heart",fire:{arrived:true,bridge:true}};
+  app.bridge.write(JSON.stringify(save));
+  const lost=open(app,"duel:tyrant");
+  await fight(app,true);
+  assert.deepEqual(lost,[false]);
+  await returnToWorld(app);
+  assert.equal(collection(app)[0].xp,starter.xp);
+  assert.equal(app.bridge.read(),JSON.stringify(save));
+  assert.ok(app.bridge.party("centre"));
+  const retry=open(app,"duel:tyrant");
+  assert.equal(app.el("battleArena").dataset.craterPhase,"1");
+  assert.equal(app.el("battleArena").dataset.craterState,"heating");
+  await fight(app);
+  assert.deepEqual(retry,[true]);
 });

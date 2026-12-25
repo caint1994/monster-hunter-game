@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const source=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
-const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','moonwake','moon-scenes',
+const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','moonwake','moon-scenes','emberfall',
   'dusk-and-starfall','undersea-and-emberdeep','wellspring','awakening','world','rivals','duels'];
 const scripts=chapters.map(name=>[name,new vm.Script(source('chart/'+name+'.js'),{filename:name+'.js'})]);
 
@@ -467,4 +467,62 @@ test('Cut mineral kits and rail pass survive reload, reject repeats and respect 
   assert.equal(p.vault,wins>=2);assert.equal(p.miner,wins>=1);assert.equal(p.stoker,wins>=2);
   assert.equal(p.scout,count>=6);assert.equal(p.clear,count>=6)
  }
+});
+
+test('crater rematches, losses and duplicate results cannot add rival records or advance the crown',()=>{
+  const {run,settle,requests}=world();
+  run("scene='ember';progress.fire={...newExpedition(),arrived:true,gloves:true};fall.init()");
+  const won=[];
+  for(const id of ['nix','orin','mae','holt','iris']){
+    if(id==='holt')run("scene='mine'");
+    const start="fall.meet(fall.people().find(a=>a.id==='"+id+"'));fall.challenge()";
+    run(start);
+    assert.equal(requests[0].id,'fall:'+id);
+    settle('fall:'+id,{won:false});
+    assert.equal(run('progress.fire.fall.rivals.length'),won.length);
+    run(start);
+    const save=settle('fall:'+id);
+    won.push(id);
+    assert.deepEqual(save.fire.fall.rivals,won);
+    assert.equal(save.fire.won||save.fire.crown,false);
+    run(start);
+    settle('fall:'+id,{checkpoint:false});
+    assert.equal(run('progress.fire.fall.rivals.length'),won.length);
+  }
+});
+
+test('the emergency brake resets on a wrong choice, persists on success and cannot clear Cragclaw itself',()=>{
+  const {run}=world();
+  run("scene='ember';progress.fire={...newExpedition(),arrived:true,gloves:true};progress.field=fieldRecords();fall.init()");
+  assert.equal(run('objective().target'),'fallRook');
+  run("fall.meet(objectFor('fallRook'));fall.meet(objectFor('fallBrake'));fall.pull(1);fall.pull(2)");
+  assert.equal(run('modal.locks'),0);
+  assert.equal(run('progress.fire.fall.brake'),false);
+  run('fall.pull(1);fall.pull(0);fall.pull(2)');
+  assert.equal(run('objective().target'),'escapee');
+  assert.equal(run('fall.loose()'),true);
+  run('progress.field.cleared.push(3)');
+  assert.equal(run('fall.emergency()'),false);
+  assert.equal(run('fall.items().some(o=>o.kind==="fallBrake")'),false);
+});
+
+test('fireglass caches stay unique and healing spends a kit only when the party is restored',()=>{
+  const {run,chartHost}=world();
+  run("scene='ember';progress.fire=newExpedition();progress.field=fieldRecords();fall.init()");
+  run("for(const o of fall.items().filter(a=>a.n<3)){fall.meet(o);fall.meet(o)}fall.meet(objectFor('fallLumi'))");
+  assert.equal(run('progress.fire.fall.lens'),true);
+  assert.equal(run('progress.fire.fall.found.length'),3);
+  const team={order:['A'],roster:[{code:'A',hp:50,max:50}]};
+  let heals=0,online=false;
+  chartHost.party=op=>op==='centre'?(online&&++heals):team;
+  run('towns={refreshAfterBattle(){}};fall.heal()');
+  team.roster[0].hp=1;
+  run('fall.heal()');
+  assert.equal(run('progress.fire.fall.used'),0);
+  online=true;
+  run('fall.heal()');
+  assert.equal(heals,1);
+  assert.equal(run('progress.fire.fall.used'),1);
+  const invalid=run('fallRecord({found:[9,6,-1,3,2,2,77],used:40,lens:true,rivals:["iris","nix","nix","invented"],brake:true})');
+  assert.deepEqual(JSON.parse(JSON.stringify(invalid)),{found:[2,3],used:2,lens:false,rivals:['nix'],brake:false,warned:false});
 });

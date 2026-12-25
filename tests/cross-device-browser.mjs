@@ -1195,3 +1195,104 @@ test(engineName+' / Moonwake interiors, reversible tides and one-time quest rewa
   assert.deepEqual(errors,[])
  }finally{await context.close()}
 });
+
+test(engineName+' / Emberfall rail incident, hidden caches, cooling puzzle, crown and legacy route',{timeout:120000},async()=>{
+ const [,options]=profiles.find(([,p])=>p.viewport.width===390)||profiles[0];
+ const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ try{
+  await isolate(context);
+  const save={stage:4,area:'ember',fire:{arrived:true,briefed:true,gloves:true},sailed:true,lead:'Tideclaw',forged:true,rang:true,shell:true,visited:true,
+   wins:['rivenReef','nella'],low:true,advice:true,crest:true,message:true,
+   sightings:['Emberfang','Gustrel','Coralith','Razorfinn'],field:{cleared:[0,1,2]},roads:{active:-1,won:[0,1,2]}};
+  await context.addInitScript(save=>{
+   if(window!==window.top||localStorage.getItem('scanbornLostChartV1'))return;
+   const lead={barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:26,xp:10,attack:23,defence:19};
+   localStorage.setItem('monsterCollection',JSON.stringify([lead]));
+   localStorage.setItem('scanbornStoryPartyV1',JSON.stringify({order:[lead.barcode],hp:[[lead.barcode,12]]}));
+   localStorage.setItem('scanbornLostChartV1',JSON.stringify(save));
+  },save);
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  async function story(){
+   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
+   return page.frames().find(f=>f.url().includes('/chart/index.html'))
+  }
+  await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
+  let frame=await story();
+  const position=await frame.waitForFunction(()=>{
+   const b=buttons.find(o=>o.label==='Crater map');
+   return b&&{x:b.x+b.w/2,y:b.y+b.h/2}
+  });
+  const point=await position.jsonValue(),view=frame.locator('#world');
+  if(options.hasTouch)await view.tap({position:point});else await view.click({position:point});
+  assert.equal(await frame.evaluate(()=>modal?.type),'map');
+  function walk(dest){
+   go(dest);
+   for(let i=0;i<500&&(step||route.length||arrive);i++)moveFrame(160);
+   draw();
+   return modal?.page||modal?.type||scene
+  }
+  const visit=async(dest,expected)=>assert.equal(await frame.evaluate(walk,dest),expected,dest);
+  const tap=label=>frame.evaluate(label=>{
+   draw();
+   const button=buttons.find(b=>b.label===label);
+   if(!button)throw Error('No action '+label);
+   clickAt(button.x+button.w/2,button.y+button.h/2,1);draw()
+  },label);
+  await tap('Rivals');await tap('Team');await tap('Finds');
+  for(const dest of ['fall_nix','fall_orin','fall_mae'])await visit(dest,'rival');
+  for(let i=0;i<3;i++)await visit('glass'+i,'find');
+  await visit('fallLumi','lens');await tap('Open Finds');await tap('Rail End');
+  await frame.evaluate(()=>{for(let i=0;i<500&&(step||route.length||arrive);i++)moveFrame(160)});
+  assert.equal(await frame.evaluate(()=>modal?.o?.n),3);
+  await visit('glass4','find');
+  await tap('Keep exploring');await tap('Crater map');await tap('Team');await tap('Heal · Kit ×5');
+  assert.equal(await frame.evaluate(()=>{const m=chartHost.party().roster[0];return m.hp===m.max}),true);
+  await visit('shaft','dialogue');
+  await visit('escapee','dialogue');
+  await visit('fallBrake','brake');
+  await tap('Brake 1');await tap('Brake 2');await tap('Brake 1');await tap('Brake 3');
+  assert.equal(await frame.evaluate(()=>modal?.page),'stop');
+  await page.reload({waitUntil:'domcontentloaded'});frame=await story();
+  assert.deepEqual(await frame.evaluate(()=>[objective().target,progress.fire.fall,fall.items().length]),
+   ['escapee',{warned:true,brake:true,lens:true,found:[0,1,2,3,4],used:1,rivals:[]},0]);
+  await visit('escapee','town');
+  assert.equal(await frame.getByRole('button',{name:'Battle Cragclaw'}).isVisible(),true);
+  await frame.locator('#townPanel .cross').click();
+  // Load a save after Cragclaw. The battle engine is exercised separately.
+  await page.evaluate(()=>{
+   const key='scanbornLostChartV1',s=JSON.parse(localStorage.getItem(key));
+   s.field.cleared.push(3);localStorage.setItem(key,JSON.stringify(s))
+  });
+  await page.reload({waitUntil:'domcontentloaded'});frame=await story();
+  assert.equal(await frame.evaluate(()=>!!objectFor('escapee')),false);
+  await visit('shaft','mine');
+  for(const dest of ['fall_holt','fall_iris'])await visit(dest,'rival');
+  for(let i=5;i<8;i++)await visit('glass'+i,'find');
+  await visit('sanctum','mine');
+  assert.equal(await frame.evaluate(()=>!!pathTo(player,[objectFor('sanctum')])),false);
+  await visit('eastVent','mine');await visit('westVent','mine');await visit('cooler','coolant');
+  assert.equal(await frame.evaluate(()=>{
+   for(let i=0;i<15&&modal?.type==='coolant';i++)coolant(nextPour(modal.v));
+   return modal?.type
+  }),'bridge');
+  await visit('sanctum','heart');
+  await visit('glass8','find');await visit('glass9','find');
+  await visit('fallKeeper','dialogue');await visit('fallSpring','spring');await tap('Rest for free');
+  await visit('tyrant','boss');
+  assert.equal(await frame.evaluate(()=>buttons.some(b=>b.label==='Battle Infernodrake')),true);
+  await page.reload({waitUntil:'domcontentloaded'});frame=await story();
+  assert.deepEqual(await frame.evaluate(()=>[scene,objective().target,progress.fire.fall.found.length,progress.fire.fall.used,progress.fire.won]),
+   ['heart','tyrant',10,1,false]);
+  // A player who won on the former map can pick up the crown without a refight.
+  await page.evaluate(old=>localStorage.setItem('scanbornLostChartV1',JSON.stringify(old)),
+   {...save,area:'heart',field:{cleared:[0,1,2,3]},fire:{...save.fire,vents:['westVent','eastVent'],bridge:true,won:true}});
+  await page.reload({waitUntil:'domcontentloaded'});frame=await story();
+  await visit('tyrant','crown');
+  await visit('outHeart','mine');await visit('outMine','ember');
+  await visit('cinder','dialogue');await tap('Take the forest trail');
+  assert.deepEqual(await frame.evaluate(()=>[scene,progress.roads.active,progress.fire.crown]),['trail',3,true]);
+  assert.equal((await collection(page)).length,1);
+  assert.deepEqual(errors,[])
+ }finally{await context.close()}
+});
