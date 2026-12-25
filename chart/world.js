@@ -326,12 +326,17 @@ function practiceWithRiven(){
  openPanel('trainingBattle');
  beginTrainingBattle()
 }
+// The settled, local battle result owns the checkpoint, not the button tap.
+function checkpointRivenVictory(){
+ if(modal?.type!=='trainingBattle'||scene!=='arena'||progress.stage!==1)return false;
+ progress.stage=2;modal.rivenFirstWin=true;remember();return true
+}
 function endTrainingBattle(won){
  if(modal?.type!=='trainingBattle'||scene!=='arena')return;
+ if(won===true)checkpointRivenVictory();
+ const first=modal.rivenFirstWin===true;
  closePanel();stageFade=now;
  if(won===true){
-  const first=progress.stage===1;
-  if(first){progress.stage=2;remember()}
   if(progress.stage===2){
    const line=first?'You did it! Your scanner is tuned. Restore the three orange relays around Genesis City.':'Nice work! Follow the gold marker to the next relay.';
    talk('riven',[line],'Find the next relay',()=>go(objective().target))

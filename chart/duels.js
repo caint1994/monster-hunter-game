@@ -150,7 +150,9 @@ function create(native,submit){
   e.preventDefault();e.stopImmediatePropagation();
   if(match.channel==='practice'){
     if(['routeContinue','routeRetry','practiceLeave','pvpExitBattle'].includes(btn.id)){
-      if(!busy&&!playing&&!interrupted)native.leave(btn.id);
+      // The local arena validates its settled outcome independently of the
+      // visual controller's flags, which may lag after result presentation.
+      if(btn.id!=='pvpExitBattle'||!busy&&!playing&&!interrupted)native.leave(btn.id);
       return;
     }
   }else if(btn.id==='pvpExitBattle'||btn.id==='battleAgainButton'){exit();return;}
@@ -238,6 +240,7 @@ function create(native,submit){
  function stop(){
   if(!active)return;
   active=false;token++;playing=false;match=null;shownSeq=0;shownFrame=null;
+  try{
   byId('pvpBattleHeader').hidden=true;
   byId('pvpBattleHeader').style.removeProperty('height');
   byId('pvpBattleHeader').style.removeProperty('box-sizing');
@@ -247,7 +250,7 @@ function create(native,submit){
   // The item button no longer exists at that point; still unmount the arena.
   byId('weatherChoice')?.replaceChildren();byId('hazardChoice')?.replaceChildren();
   const items=byId('battleItemsButton');if(items)items.hidden=false;
-  native.unmount();
+  }finally{native.unmount()}
  }
  return {present,stop,tick,isActive:()=>active,setBusy:(b,i,f=false)=>{busy=b;interrupted=i;failedAction=f;drawControls();}};
 }
@@ -669,6 +672,7 @@ const beginTrainingBattle=(()=>{
  const tools=['overloadPanel','fieldMenu','turnTactics'];
  const moveIds=['attackButton','surgeButton','elementalButton','breakerButton','roleMoveButton','defendButton','specialButton'];
  const sceneOpen=()=>!!game&&modal?.type==='trainingBattle';
+ const settledOutcome=()=>sceneOpen()&&ready&&presented&&current?.phase==='done'?(current.team[0].hp>0?'won':'lost'):null;
  function detailsClose(except){
   for(const id of tools)if(id!==except)get(id).open=false
  }
@@ -894,7 +898,7 @@ const beginTrainingBattle=(()=>{
   if((k==='enter'||k===' ')&&['BUTTON','SUMMARY'].includes(e.target.tagName))return;
   e.stopImmediatePropagation();e.preventDefault();
   if(e.repeat)return;
-  const state=surface.root.dataset.state;
+  const state=settledOutcome()||surface.root.dataset.state;
   if(state==='loading'||state==='acting')return;
   if(k==='escape'){
    if(tools.some(id=>get(id).open))detailsClose();else leave('pvpExitBattle');
@@ -945,6 +949,7 @@ const beginTrainingBattle=(()=>{
   await wait(260);
   if(!sceneOpen()||round!==cycle)return;
   const win=m.team[0].hp>0;
+  if(win&&!finale&&!origin&&!kiln&&!deep&&!star&&!dusk)checkpointRivenVictory();
   presented=true;
   get('battleControls').innerHTML='<div id="routeOutcome"><strong>'+m.result+'</strong><span>'+(win?(finale?'The anchors are gone':origin?'The lake falls still':kiln?'Lavabastion lowers its claws':deep?'Abyssalord releases the seal':star?'Prismwing opens the lens':dusk?'Riptalon yields the beacon':'Tideclaw beat Riven’s Emberfang'):'Tideclaw can try again at full health')+'</span></div>';
   const panel=get('routeFinish');
@@ -969,12 +974,24 @@ const beginTrainingBattle=(()=>{
  }
  function leave(id){
   if(!sceneOpen()||!ready)return;
-  const state=surface.root.dataset.state;
-  if(state==='loading'||state==='acting')return;
+  const settled=settledOutcome();
+  const state=settled||surface.root.dataset.state;
+  // Only confirmed outcomes accept result controls. Active turns must
+  // still finish playing before leaving; never infer victory from DOM labels.
+  if(id==='routeContinue'&&settled!=='won'||['routeRetry','practiceLeave'].includes(id)&&settled!=='lost')return;
+  if(!settled&&(state!=='ready'||current?.phase!=='active'))return;
   if(state==='ready'&&!window.confirm(finale?'Leave the duel? You can challenge Krakenor again.':origin?'Leave the duel? You can challenge Solmystra again.':kiln?'Leave the duel? You can challenge Lavabastion again.':deep?'Leave the duel? You can challenge Abyssalord again.':star?'Leave the duel? You can challenge Prismwing again.':dusk?'Leave the duel? You can challenge Riptalon again.':'Leave practice? You can speak to Riven to start this fight again.'))return;
   const retry=state==='lost'&&id==='routeRetry';
-  round++;detailsClose();view.stop();game=null;current=null;ready=false;
-  delete surface.root.dataset.vaultPhase;delete surface.root.dataset.anchors;
+  round++;
+  // Presentation cleanup must not strand a finished local match. Clear
+  // ownership and release the map even if a browser drops a visual node.
+  try{try{detailsClose()}finally{view.stop()}}
+  catch(error){console.warn('Story battle visual cleanup:',error)}
+  finally{
+   game=null;current=null;ready=false;presented=false;
+   surface.root.hidden=true;document.getElementById('frame').inert=false;
+   delete surface.root.dataset.vaultPhase;delete surface.root.dataset.anchors;
+  }
   if(retry)begin();else if(finale)endFinaleBattle(state==='won');else if(origin)endOriginBattle(state==='won');else if(kiln)endKilnBattle(state==='won');else if(deep)endDeepBattle(state==='won');else if(star)endStarBattle(state==='won');else if(dusk)endBeaconBattle(state==='won');else endTrainingBattle(state==='won')
  }
  async function begin(){
