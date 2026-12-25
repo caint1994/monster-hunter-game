@@ -1,6 +1,6 @@
 'use strict';
 // Host controls the lifetime and account scope. The world can request a named encounter, never an outcome or a reward.
-window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,details,battle,party,plan}){
+window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,details,battle,party,plan,coveSound}){
   const byId=id=>document.getElementById(id);
   const button=byId('lostChartLaunch'),dialog=byId('lostChartDialog');
   const viewport=byId('lostChartViewport'),status=byId('lostChartSave'),loading=byId('lostChartLoading');
@@ -137,6 +137,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
     }
     const bridge=Object.freeze({
       beta,storyFirst:true,
+      coveSound(kind){if(active===frame&&ready&&!parked)coveSound?.(kind)},
       get reduceMotion(){return reducedMotion()},
       get paused(){return active!==frame||parked},
       get sessionOnly(){return sessionOnly},
@@ -188,7 +189,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261225-tide1';
+    frame.src='chart/index.html?v=20261225-cove1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();

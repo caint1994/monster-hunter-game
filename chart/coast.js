@@ -715,11 +715,11 @@ function coastMarks(i,x,y,r){
  }
 }
 function patternScreen(d){
- const bell=d.kind==='bell';
+ if(d.kind==='bell')return brine.pattern(d);
  const {x,y,w,h,cx,b}=centered(442,400),short=h<345;
  closeButton(x+w-30,y+28);
- text(bell?'Cove bell':d.kind,x+20,y+29,20,cream);
- text(bell?'Set the seals on the striker.':'Match the wild signal.',cx,y+64,17,aqua,'center',800,w-28);
+ text(d.kind,x+20,y+29,20,cream);
+ text('Match the wild signal.',cx,y+64,17,aqua,'center',800,w-28);
  text('Tap the symbols in order, left to right.',cx,y+87,14,dim,'center',600,w-32);
  const dw=Math.min(67,(w-22)/d.seq.length),ry=y+101+(h-235)*.47;
  d.seq.forEach((m,k)=>{
@@ -816,32 +816,15 @@ function fieldGuide(){
  const rewards=inFinale()?finaleRewards():inOrigin()?originRewards():inKiln()?kilnRewards():inDeep()?['Pumps '+progress.deep.pumps.length+'/2',progress.deep.letter?'Postcard':progress.deep.found?'Brass key':'',progress.deep.done?'Heartstone':''].filter(Boolean):inStar()?['Sky dials '+progress.star.tuned.length+'/3',progress.star.medal?'North star':progress.star.found?'Compass':'',progress.star.done?'Echo glass':''].filter(Boolean):inDusk()?[progress.dusk.done?'Lyra’s ticket':'Tide clock',progress.dusk.pin?'Anchor pin':'',progress.dusk.bottle&&!progress.dusk.pin?'Bottle':''].filter(Boolean):fen.arrived?[fen.seed?(fen.plant?'Lily':'Seed'):'',fen.returned?'Pilot star':fen.compass?'Compass':'',fen.spar?'Whistle':'',fen.pin?'Lily pin':''].filter(Boolean):iron.arrived?[iron.key?'Key':'',iron.delivered?'Ticket':iron.tool?'Toolbox':'',iron.spar?'Watch':'',iron.pin?'Rail badge':''].filter(Boolean):v.arrived?[v.plume?'Sky Plume':'',v.delivered?'Postmark':v.parcel?'Parcel':'',v.spar?'Goggles':'',v.pin?'Gold Wings':''].filter(Boolean):f.arrived?[f.prism?'Ice Prism':'',f.gift?'Wool star':f.scarf?'Scarf':'',f.spar?'Skate':'',f.pin?'Snowtrack Pin':''].filter(Boolean):s.arrived?[s.lens?'Storm Lens':'',s.delivered?'Brass ticket':'',s.race?'Pennant':'',s.medal?'Conductor Pin':''].filter(Boolean):progress.wood.arrived?[progress.wood.sigil?'Verdant Sigil':'',progress.wood.spar?'Ranger Knot':'',progress.wood.pin?'Twinleaf pin':''].filter(Boolean):[progress.message?'Tidal Crest':progress.shell?'Pearl shell':'',fire.crown?'Ember Crown':'',fire.helped?'Obsidian carving':''].filter(Boolean);
  text(rewards.join('  ·  ')||(fen.arrived?'Mushroom bells  ·  '+fen.bells.length+'/2':iron.arrived?'Flywheels  ·  '+iron.wheels.length+'/2':v.arrived?'Running mills  ·  '+v.mills.length+'/2':f.arrived?'Chimes awake  ·  '+f.bells.length+'/3':s.arrived?'Charged rods  ·  '+s.rods.length+'/2':progress.wood.arrived?'Stones traced  ·  '+progress.wood.runes.length+'/3':'Coastal marks  ·  '+coastalBonds()+'/3'),cx,b-20,14,rewards.length?gold:aqua,'center',700,w-28)
 }
-function lastScreen(){
- const {x,y,w,h,cx,b}=centered(432,435);
- text('CHAPTER COMPLETE',cx,y+28,13,aqua,'center',800);
- text('The Bell of Brinebell',cx,y+61,w<340?21:24,cream,'center',900,w-28);
- const src=chart('cove').cv,fh=h-216;
- g.save();g.beginPath();g.roundRect(x+18,y+86,w-36,fh,11);g.clip();
- let v=(w-36)/fh,sw=Math.max(130*v,186);
- g.drawImage(src,296-sw/2,173-sw/v/2,sw,sw/v,x+18,y+86,w-36,fh);
- if(!reduced)for(let k=0;k<3;k++){
-  let wave=(now/1800+k/3)%1;
-  g.globalAlpha=(1-wave)*.8;g.strokeStyle='#fff4ae';g.lineWidth=2;g.beginPath();
-  g.arc(cx,y+86+fh*.5+21*(w-36)/sw,fh*(.16+wave*.54),0,Math.PI*2);g.stroke()
- }
- g.restore();
- text('The fog lifts. The boats can find home.',cx,b-106,15,gold,'center',700,w-24);
- text('Three sightings are in your field guide.',cx,b-83,14,cream,'center',600,w-28);
- button(x+16,b-61,w-32,44,'Explore Brinebell Cove',closePanel);
-}
+function lastScreen(){brine.complete()}
 function regionMap(){
+ if(region()==='cove')return brine.map(modal);
  if(region()==='coast')return tidal.map(modal);
  if(onRoad()&&progress.roads.active===0)return pier.map();
  const id=region(),land=chart(id),thin=H<480,cols=id==='city'?(thin?4:W>=365?3:2):thin?((id==='wood'||id==='spire'||id==='pass'||id==='glacier'||id==='reach'||id==='aerie'||id==='iron'||id==='tunnels'||inFinale(id)||inOrigin(id)||inKiln(id)||inDeep(id)||inStar(id)||inDusk(id)||inFen(id))&&W>=530?4:3):2;
  const {x,y,w,h,cx,b}=centered(thin?630:475,610);
  text(areaNames[id],x+18,y+28,18,cream,'left',800,w-177);button(x+w-150,y+10,95,35,'World map',()=>openAtlas(),'sea');closeButton(x+w-29,y+27);
  let places=onRoad()?roadObjects().map(o=>[o.name,o.kind,o]):(inFinale()||inOrigin()||inKiln()||inDeep()||inStar()||inDusk()||inFen())?fenPins():inIron()?ironPins():inWind()?windPins():inSnow()?snowPins():onMountain()?stormPins():inWood()?woodPins():flameMap()?emberPins():thirdMap()?reefPins():
- id==='cove'?[['Workshop','forge',coveDoors[1]],['Cove bell','bell',{x:18,y:14}],['Tide Inn','inn',coveDoors[0]],['Warden','warden',coveNPC[0]],[progress.shell?'Reef boat':'Angler','fisher',coveNPC[1]],['West gate','west',{x:4,y:16}]]:
  [...cityBuildings.map(o=>[o.name,o.kind]),['Harbour','marina']].map(([n,k])=>[n,k,cityBuildings.find(a=>a.kind===k)||outside[0]]);
  places=places.filter(([,kind])=>!progress.field?.wild.includes(kind));
  if(onRoad())places=places.filter(([,kind,o])=>o.type!=='person'||o.n<=roadWins(progress.roads.active)).map(([name,key,o])=>[o.action==='Rematch'?'✓ '+name:name,key,o]);
@@ -879,7 +862,7 @@ function journal(){
  const card=inDeep()&&progress.deep.letter;
  const steps=inFinale()?finaleLog():inOrigin()?originLog():inKiln()?kilnLog():inDeep()?deepLog():inStar()?starLog():inDusk()?duskLog():inFen()?fenLog():inIron()?ironLog():inWind()?windLog():inSnow()?snowLog():onMountain()?stormLog():forest?treeSteps():mountain?craterSteps():reef?reefLog():later?[
   [progress.sailed,'Cross the bay'],[coastalBonds()===3,'Wild marks  ·  '+coastalBonds()+'/3'],
-  [progress.forged,'Collect the striker'],[progress.rang,'Ring the cove bell'],[progress.shell,'Angler’s keepsake']
+  [progress.forged,'Collect the striker'],[progress.rang||progress.field?.brine?.lit.length===3,'Harbour chimes  ·  '+(progress.rang?3:progress.field?.brine?.lit.length||0)+'/3'],[progress.rang,'Ring the cove bell'],[progress.shell,'Angler’s keepsake']
  ]:[[progress.stage>=1,'Find Tideclaw at Genesis Lab'],[progress.stage>=2,'Win Riven’s practice battle'],[progress.stage>=3,'City relays  ·  '+progress.lit.length+'/3'],[progress.field?.cleared.includes(0),'Stop Cindercub at Sunwake Quay'],[progress.stage>=4,'Meet Marina at the harbour'],[progress.letter===3,'Return Fern’s letter']];
  const rh=slim?38:45,yd=b-3*(rh+8)-11;
  if(!slim){
@@ -938,23 +921,7 @@ function actorStamp(c,a,t){
  else drawActor(c,a.skin||a.kind,a.x,a.y,a.dir,a.walk||0,t)
 }
 function coastDetail(c,t){
- const r=pencil(c);
- if(scene==='coast')return tidal.paint(c,t);
- if(scene==='cove'&&!progress.rang){
-  // Thin banks of sea fog over the bay leave the village paths and people clear.
-  const fog=c.createLinearGradient(0,282,0,452);
-  fog.addColorStop(0,'#e2f8fd00');fog.addColorStop(.55,'#c7e6f071');fog.addColorStop(1,'#cee6f4b8');
-  c.fillStyle=fog;c.fillRect(0,282,576,200);
-  for(let i=0;i<21;i++){
-   const x=(i*127+t/(41+i*3))%744-155,y=332+(i*43)%140;
-   r(x,y,79+i%4*14,3,'#eef8ff36');r(x+12,y-3,52,3,'#eef8ff2b')
-  }
- }
- if(scene==='cove'&&progress.rang){
-  for(let i=0;i<14;i++){
-   const a=t/1700+i*6.28/14,x=296+Math.cos(a)*27,y=196+Math.sin(a)*19;
-   r(x-2,y,5,1,'#fffacc');r(x,y-2,1,5,'#fff3b7')
-  }
- }
+ if(scene==='coast')tidal.paint(c,t);
+ if(scene==='cove')brine.paint(c,t)
 }
 ;

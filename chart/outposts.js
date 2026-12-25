@@ -23,7 +23,7 @@ const towns=(()=>{
   [[33,52],[39,52],[30,52],[34,48],[41,49]]
  ];
  // Secondary town squares share the district's team and quest history.
- const satellites={cove:[[11,15],[25,15]],oldtown:[[17,19],[27,19]]};
+ const satellites={oldtown:[[17,19],[27,19]]};
  const patrols=[
   ['First watch','My little brother wants to be a Seeker. Show him how to win a battle.'],
   ['Fog patrol','The crews are too nervous to sail in this fog. Lead a practice bout on the pier.'],
@@ -111,6 +111,7 @@ const towns=(()=>{
    return quay.service(kind==='clinic'?'clinic':'shop')
   }
   if(satellites[scene]&&area()===i&&['clinic','supplies'].includes(kind))return go(kind);
+  if(i===1&&region()==='cove'&&['clinic','supplies'].includes(kind))return brine.service(kind==='clinic'?'brineMedic':'brineMart');
   if(i===1&&['clinic','supplies'].includes(kind))return tidal.service(kind==='clinic'?'surfClinic':'fishMarket');
   if(i===1)tidal.returnToCoast();
   else if(scene!==districts[i].areas[0])travelKnown(i);
@@ -187,8 +188,8 @@ const towns=(()=>{
  function directory(){
   if(previewMode)return toast('Leave preview to visit town.');
   refresh();
-  const i=area(),d=districts[i],body=panel(d.name,'Town directory');
-  if(scene!==d.areas[0]&&!satellites[scene])node('p','Choosing a destination takes you back to town. Rival victories are saved.','note',body);
+  const i=area(),d=districts[i],inCove=region()==='cove',body=panel(inCove?'Brinebell Cove':d.name,'Town directory');
+  if(!inCove&&scene!==d.areas[0]&&!satellites[scene])node('p','Choosing a destination takes you back to town. Rival victories are saved.','note',body);
   const row=node('div',null,'pair',body);
   action('Healing Centre',()=>seek(i,'clinic'),'primary',row);
   action('Shop',()=>seek(i,'supplies'),'',row);
@@ -198,7 +199,8 @@ const towns=(()=>{
   if(i===0){
    action('Explore Genesis City',cityGuide,'',body)
   }else if(i===1)action('Tidal Coast guide',()=>{close();if(region()!=='coast')tidal.returnToCoast();if(region()==='coast')openPanel('map',{tab:1})},'',body);
-  node('h3','Local requests','',body);
+  if(inCove)action('Brinebell Cove guide',()=>{close();openPanel('map',{tab:2})},'',body);
+  node('h3',inCove?'Tidal Coast requests':'Local requests','',body);
   for(const n of [0,1]){
    const q=task(i,n),b=action(q.who+'  ·  '+status(q),()=>seek(i,keys[2+n]),'request',body);
    node('span',q.goal,'',b)
@@ -258,7 +260,7 @@ const towns=(()=>{
  }
  function clinic(msg=''){
   refresh();
-  const body=panel('Healing Centre',districts[area()].name);
+  const body=panel('Healing Centre',region()==='cove'?'Brinebell Cove':districts[area()].name);
   node('p',msg||'Restore the HP of your travelling team, including fainted Scanborn. Treatment is free.','',body);
   for(const [j,m] of memberList().entries())member(m,j,body);
   if(!memberList().length)node('p','Choose a team after meeting Dr. Lyra.','note',body);
@@ -268,7 +270,7 @@ const towns=(()=>{
   },'primary',body);
   else if(!msg)node('p','Everyone is at full health.','note',body);
   action('My team',()=>team(),'',body);
-  action('Back to town',()=>{close();if(scene==='clinic'||scene==='surfClinic')walkTo(findObj('exit'),findObj('exit'))},'',body)
+  action('Back to town',()=>{close();if(scene==='clinic'||scene==='surfClinic'||scene==='brineMedic')walkTo(findObj('exit'),findObj('exit'))},'',body)
  }
  function team(msg=''){
   if(previewMode)return toast('Leave preview to change your team.');

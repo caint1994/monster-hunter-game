@@ -716,6 +716,27 @@ document.addEventListener("DOMContentLoaded", async () => {
     output:context=>soundEnabled&&context===audioContext?soundMaster:null,
     status:()=>({enabled:soundEnabled,volume:soundVolume})
   };
+  // The tower, tuning posts and underwater answer share the existing effects
+  // mixer. Inharmonic partials give each impact a short metallic decay.
+  function playCoveSound(kind){
+    if(!soundEnabled||soundVolume<=0||document.hidden)return;
+    const strike={tower:[218,3.1,.095],echo:[103,2.3,.10],small:[489,1.45,.064],glass:[762,.64,.044],forge:[308,.75,.06]}[kind];
+    if(!Array.isArray(strike))return;
+    unlockAudio();
+    if(!audioContext||!soundMaster)return;
+    try{
+      const [hz,duration,level]=strike,start=audioContext.currentTime;
+      for(const [ratio,weight,length] of [[1,1,1],[2.006,.55,.76],[2.41,.37,.45],[3.17,.26,.25],[4.19,.11,.18]]){
+        const wave=audioContext.createOscillator(),amp=audioContext.createGain();
+        wave.frequency.value=hz*ratio;
+        amp.gain.setValueAtTime(.0001,start);
+        amp.gain.exponentialRampToValueAtTime(level*weight,start+(kind==='echo'?.084:.008));
+        amp.gain.exponentialRampToValueAtTime(.0001,start+duration*length);
+        wave.connect(amp);amp.connect(soundMaster);wave.start(start);wave.stop(start+duration*length+.02);
+        wave.onended=()=>{wave.disconnect();amp.disconnect()};
+      }
+    }catch{ /* A closing audio device never blocks story progress. */ }
+  }
   const soundPatterns={
     ui:[[660,.065,0],[880,.075,.045]],
     scan:[[880,.07,0],[1175,.08,.08]],
@@ -6497,6 +6518,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(!lostChart && window.ScanbornLostChart){
       const key=PUBLIC_BETA_CONTENT_LIMITS?"scanbornLostChartBetaV1":"scanbornLostChartV1";
       lostChart=window.ScanbornLostChart({
+        coveSound:kind=>playCoveSound(kind),
         beta:PUBLIC_BETA_CONTENT_LIMITS,
         reducedMotion:reducedMotionRequested,
         read:()=>gameStorage.getItem(key),

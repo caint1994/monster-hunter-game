@@ -65,7 +65,7 @@ function resize(){
  if(scene==='beacon')Z=Math.min(Math.max(H/440,W/398),H/235);
  if(scene==='heart')Z=Math.min(Math.max(H/336,W/336),H/195);
  if(scene==='shrine')Z=Math.min(Math.max(H/336,W/304),H/195);
- if(scene==='coast'||onRoad()&&progress.roads.active===0)Z=Math.min(Math.max(W/222,H/435),H/188,2.6);
+ if(scene==='coast'||scene==='cove'||onRoad()&&progress.roads.active===0)Z=Math.min(Math.max(W/222,H/435),H/188,2.6);
  surface.width=Math.ceil(W/Z);surface.height=Math.ceil(H/Z);mainLayer=surface.getContext('2d');mainLayer.imageSmoothingEnabled=false;
  if(modal?.type==='fieldMenu')draw();
 }
@@ -85,8 +85,8 @@ function beings(){
  if(inWood())return scene==='wood'?woodNPC:scene==='canopy'?treeNPC:[];
  if(flameMap(scene))return scene==='ember'?fireNPC:[];
  if(thirdMap())return scene==='reef'?reefPeople:shrinePeople;
- if(!outsideMap())return [{kind:people[scene],x:7,y:5,skin:tidal.hostSkin(scene)||quay.hostSkin(scene)||(['inn','lodge'].includes(scene)?'neighbour':['forge','smithy'].includes(scene)?'merchant':undefined)}];
- return scene==='city'?[...outside,...quay.walkers]:scene==='coast'?[...beachNPC,...tidal.walkers]:coveNPC
+ if(!outsideMap())return [{kind:people[scene],x:7,y:5,skin:brine.hostSkin(scene)||tidal.hostSkin(scene)||quay.hostSkin(scene)||(scene==='lodge'?'neighbour':scene==='smithy'?'merchant':undefined)}];
+ return scene==='city'?[...outside,...quay.walkers]:scene==='coast'?[...beachNPC,...tidal.walkers]:[...coveNPC,...brine.walkers]
 }
 function localPeople(){return typeof towns==='undefined'?[]:towns.positions()}
 function objects(){
@@ -246,6 +246,8 @@ function useAction(){
 function interact(o,after=null){
  pause();if(o.type!=='building')player.dir=facing(player,o);
  if(o.local)return towns.meet(o);
+ if(scene==='cove'&&(o.type==='treasure'||o.type==='bell'||o.walker||o.kind==='warden'||o.kind==='fisher'&&!progress.shell))return brine.meet(o);
+ if(brineRooms.includes(scene)&&o.type==='person')return brine.counter(scene);
  if(scene==='coast'&&o.type==='treasure')return tidal.collect(o);
  if(scene==='coast'&&o.walker)return tidal.chat(o);
  if(tidalRooms.includes(scene)&&o.type==='person')return tidal.counter(scene);

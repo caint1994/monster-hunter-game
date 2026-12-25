@@ -676,3 +676,165 @@ test(engineName+' / Tidal Coast buildings, errands, hidden rewards and Stormvex'
   assert.deepEqual(errors,[]);
  }finally{await context.close()}
 });
+
+test(engineName+' / Brinebell Cove interiors, errands, tuning posts and the Great Bell',{timeout:120000},async()=>{
+ const [,options]=profiles.find(([,p])=>p.viewport.width===390)||profiles[0];
+ const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ try{
+  await isolate(context);
+  const checkpoint={stage:4,area:'cove',lead:'Tideclaw',sailed:true,roads:{won:[0],active:-1},
+   sightings:['Gustrel','Coralith','Razorfinn'],field:{cleared:[0,1]}};
+  await context.addInitScript(save=>{
+   if(window!==window.top||localStorage.getItem('scanbornLostChartV1'))return;
+   localStorage.setItem('monsterCollection',JSON.stringify([{barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:7,xp:10,attack:23,defence:19}]));
+   localStorage.setItem('scanbornStoryPartyV1',JSON.stringify({order:['FIRST-HUNT'],hp:[['FIRST-HUNT',12]]}));
+   localStorage.setItem('scanbornLostChartV1',JSON.stringify(save))
+  },checkpoint);
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  const story=async()=>{
+   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
+   return page.frames().find(f=>f.url().includes('/chart/index.html'))
+  };
+  await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
+  let frame=await story();
+  const icon=await frame.waitForFunction(()=>{
+   const b=buttons.find(b=>b.label==='Cove map');
+   return b&&{x:b.x+b.w/2,y:b.y+b.h/2}
+  });
+  const world=frame.locator('#world'),position=await icon.jsonValue();
+  if(options.hasTouch)await world.tap({position});else await world.click({position});
+  assert.equal(await frame.evaluate(()=>modal?.type),'map');
+  const tour=await frame.evaluate(()=>{
+   const visit=(dest,type)=>{
+    go(dest);
+    for(let n=0;n<400&&(step||route.length||arrive);n++)moveFrame(160);
+    if(step||route.length||arrive||type&&modal?.type!==type)throw Error(dest+' opened '+modal?.type+' at '+scene+' '+player.x+','+player.y);
+    draw()
+   };
+   const solve=()=>{
+    const d=modal;
+    for(let i=0;i<d.turns.length;i++){
+     for(let j=0;j<8&&modal===d&&d.turns[i]!==0;j++)brine.key(String(i+1))
+    }
+    if(modal===d)throw Error('Unsolved '+d.type+' with turns '+d.turns);
+    draw()
+   };
+   closePanel();
+   const p=progress.field.brine,rooms=[];
+   reduced=false;
+   for(let i=0;i<9;i++)quay.tick(200,brine.walkers);
+   reduced=true;
+   const moved=brine.walkers.filter(a=>!same(a,a.start)).length;
+   for(const door of coveDoors){
+    visit(door.kind);
+    if(scene!==door.kind)throw Error('Cannot enter '+door.kind);
+    rooms.push(scene);
+    visit('cove');
+    if(scene!=='cove'||!same(player,door))throw Error('Wrong exit at '+door.kind)
+   }
+   visit('warden','dialogue');advance();
+   if(!p.welcomed)throw Error('Missing introduction');
+   visit('forge');visit('forge','dialogue');advance();
+   if(!progress.forged)throw Error('Missing striker');
+   visit('bell');
+   if(modal?.type==='pattern'||progress.rang)throw Error('Untuned bell is playable');
+   for(let i=0;i<3;i++){
+    visit('echo'+i,'brineTune');solve();
+    if(!p.lit.includes(i)||modal?.type!=='dialogue')throw Error('Missing echo '+i);
+    advance()
+   }
+   visit('bell','pattern');
+   const seq=modal.seq.slice();
+   markChoice((seq[0]+1)%3);
+   if(!modal.issue||modal.index!==0||progress.rang)throw Error('Bad seal accepted');
+   for(const mark of seq)markChoice(mark);
+   if(!progress.rang||modal?.type!=='brineFilm')throw Error('Missing bell sequence');
+   reduced=false;modal.started=now-900;draw();reduced=true;
+   brine.finishFilm();
+   if(modal?.type!=='complete')throw Error('Missing bell completion');
+   draw();
+   visit('fisher','dialogue');advance();
+   if(!progress.shell)throw Error('Missing pearl shell');
+   for(let i=0;i<5;i++){
+    visit('brineFind'+i,'brineFind');
+    if(!p.found.includes(i)||objectFor('brineFind'+i))throw Error('Find did not clear: '+i)
+   }
+   visit('lanternHouse');visit('lanternHouse','dialogue');advance();
+   if(p.lantern!==1)throw Error('Lantern errand did not start');
+   for(let i=0;i<3;i++){
+    visit('lamp'+i);
+    if(!p.lights.includes(i))throw Error('Unlit lamp '+i)
+   }
+   visit('lanternHouse');visit('lanternHouse','dialogue');advance();
+   if(p.lantern!==2)throw Error('Lantern errand not complete');
+   visit('coveNix','dialogue');advance();
+   if(p.keel!==1)throw Error('Nix errand did not start');
+   visit('boatYard');visit('boatYard','brineHull');solve();
+   if(p.keel!==2)throw Error('Boat not repaired');
+   visit('coveNix','dialogue');advance();
+   if(p.keel!==3)throw Error('Nix errand not complete');
+   return {rooms:rooms.sort(),moved}
+  });
+  assert.deepEqual(tour,{rooms:['boatYard','brineArchive','brineMart','brineMedic','forge','inn','lanternHouse'],moved:7});
+  await page.reload({waitUntil:'domcontentloaded'});
+  frame=await story();
+  assert.deepEqual(await frame.evaluate(()=>[scene,progress.forged,progress.rang,progress.shell,progress.field.brine,
+   objects().some(o=>o.kind?.startsWith('brineFind')),chartHost.party().roster[0].hp]),
+   ['cove',true,true,true,{welcomed:true,lit:[0,1,2],found:[0,1,2,3,4],lights:[0,1,2],lantern:2,keel:3,used:0},false,12]);
+  // A discovered float stays usable after reload. A full party never consumes a kit.
+  assert.deepEqual(await frame.evaluate(()=>{
+   const press=label=>{
+    draw();
+    const b=buttons.find(b=>b.label===label);
+    if(!b)throw Error('Missing '+label);
+    b.fn()
+   };
+   press('Cove map');press('Finds');press('Travel');
+   const landing=[scene,player.x,player.y];
+   press('Cove map');press('Jobs');press('Use field kit  × 3   ·   Heal team');
+   const m=chartHost.party().roster[0];
+   press('Cove map');press('Jobs');press('Use field kit  × 2   ·   Heal team');
+   return [landing,m.hp===m.max,progress.field.brine.used,modal.note]
+  }),[['cove',8,16],true,1,'Your team is already at full health.']);
+  // Local services use the real team and market, with a return to this same room.
+  const service=kind=>frame.evaluate(dest=>{
+   closePanel();
+   brine.service(dest);
+   for(let n=0;n<400&&(step||route.length||arrive);n++)moveFrame(160);
+   return scene
+  },kind);
+  assert.equal(await service('brineMedic'),'brineMedic');
+  assert.equal(await frame.locator('#townPanel[open] h2').innerText(),'Healing Centre');
+  assert.equal(await frame.locator('#townPanel[open] small').first().innerText().then(s=>s.toLowerCase()),'brinebell cove');
+  await frame.locator('#townPanel header button').click();
+  assert.equal(await service('brineMart'),'brineMart');
+  await page.locator('#marketplaceSection').waitFor({state:'visible',timeout:6000});
+  await page.locator('#storyReturn').click();
+  await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
+  assert.equal(await frame.evaluate(()=>scene),'brineMart');
+  // Keepers from before the expansion and before Route 01 can both sail
+  // without repeating the three tuning puzzles or skipping the Coral Steps.
+  for(const roads of [checkpoint.roads,undefined]){
+   await page.evaluate(save=>localStorage.setItem('scanbornLostChartV1',JSON.stringify(save)),
+    {...checkpoint,roads,forged:true,rang:true,shell:true});
+   await page.reload({waitUntil:'domcontentloaded'});
+   frame=await story();
+   const legacy=await frame.evaluate(()=>{
+    go('bell');
+    for(let n=0;n<400&&(step||route.length||arrive);n++)moveFrame(160);
+    if(modal?.type!=='brineFilm')throw Error('Missing Great Bell replay');
+    brine.finishFilm();
+    go('fisher');
+    for(let n=0;n<400&&(step||route.length||arrive);n++)moveFrame(160);
+    if(modal?.type!=='dialogue')throw Error('Missing reef boat');
+    advance();
+    const {won,active,pier}=progress.roads;
+    return [progress.field.brine.lit,progress.rang,progress.shell,scene,active,won,pier.power]
+   });
+   assert.deepEqual(legacy,[[0,1,2],true,true,'trail',1,[0],true])
+  }
+  assert.equal((await collection(page)).length,1);
+  assert.deepEqual(errors,[])
+ }finally{await context.close()}
+});
