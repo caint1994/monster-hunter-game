@@ -1,0 +1,45 @@
+/* One independent story tile, outside the four progression buttons. */
+#adventureSection #lostChartLaunch[hidden],#lostChartDialog:not([open]),#lostChartLoading[hidden]{display:none}
+#adventureSection #lostChartLaunch{
+  position:relative;isolation:isolate;display:grid;justify-items:start;align-content:center;
+  width:100%;min-width:0;box-sizing:border-box;margin:0 0 12px;padding:15px 92px 15px 16px;
+  text-align:left;white-space:normal;text-transform:none;color:#f8f5d9;letter-spacing:normal;
+  border-radius:17px;overflow:hidden;gap:4px;min-height:124px;border:1px solid #55c6c8;
+  background:radial-gradient(ellipse at 90% 84%,#008b92 0%,transparent 57%),linear-gradient(112deg,#0d2144,#23396a 74%,#164b65);
+  box-shadow:inset 0 1px #faffff33,0 4px 14px #03111f44
+}
+#lostChartLaunch::before,#lostChartLaunch::after{content:'';position:absolute;pointer-events:none;z-index:-1}
+#lostChartLaunch::before{width:152px;aspect-ratio:1;right:-28px;top:50%;transform:translateY(-50%);border-radius:50%;
+  border:2px solid #ffe19785;box-shadow:0 0 0 4px #183864,0 0 0 5px #f2c38185,0 0 0 14px #1f458356,0 0 0 15px #76e2ea50;
+  background:repeating-conic-gradient(#ffd27955 0deg 2deg,transparent 2deg 30deg)}
+#lostChartLaunch::after{right:1%;top:0;height:100%;width:42%;max-width:170px;
+  background:url('../artwork/roster-v2/Tideclaw.webp') no-repeat center right / contain;filter:drop-shadow(0 4px 4px #09182d88)}
+#lostChartLaunch strong{font-size:clamp(1.15rem,5vw,1.42rem);letter-spacing:-.03em;line-height:1.1;text-shadow:0 1px 3px #081129}
+#lostChartLaunch .chart-kicker{color:#88efdc;letter-spacing:.13em;font-weight:800;font-size:.65rem;text-transform:uppercase}
+#lostChartProgress{color:#d7e9fc;font-weight:500;font-size:.81rem;line-height:1.35}
+#lostChartLaunch .chart-action{display:inline-flex;align-items:center;gap:12px;margin-top:5px;background:#ffd070;padding:4px 13px;
+  font-size:.85rem;font-weight:800;color:#10243b;border-radius:9px;line-height:19px}
+#lostChartLaunch .chart-action span{font-size:1.25rem;line-height:18px}
+#adventureSection #lostChartLaunch:focus-visible,#lostChartExit:focus-visible{outline:3px solid #ffed9c;outline-offset:2px}
+.chart-playing,.chart-playing body{overflow:hidden;overscroll-behavior:none}
+#lostChartDialog{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;box-sizing:border-box;margin:0;padding:0;
+  width:100%;max-width:none;height:100%;height:100dvh;max-height:none;overflow:hidden;border:0;border-radius:0;color:#e8f4ff;background:#08192f}
+#lostChartDialog::backdrop{background:#08192f}
+#lostChartDialog[open]{display:flex;flex-direction:column}
+#lostChartDialog header{display:flex;position:static;flex:none;justify-content:space-between;align-items:center;gap:4px;
+  padding:env(safe-area-inset-top,0px) max(10px,env(safe-area-inset-right,0px)) 0 max(6px,env(safe-area-inset-left,0px));
+  color:#cff3ef;background:#0b1c30;border-bottom:1px solid #52677f}
+#lostChartExit{display:inline-flex;align-items:center;justify-content:center;gap:6px;margin:0;
+  padding:0 6px;flex:none;width:auto;min-height:44px;font-size:.86rem;line-height:1.1;font-weight:700;
+  text-transform:none;letter-spacing:normal;cursor:pointer;background:none;box-shadow:none;border:0;color:white}
+#lostChartExit span{color:#79e2e6;font-size:1.6rem}
+#lostChartSave{text-align:right;color:#abddd9;font-size:12px;line-height:1.15}
+#lostChartViewport{position:relative;flex:1;min-height:0;display:grid;place-items:center}
+#lostChartViewport iframe{position:absolute;top:0;right:0;bottom:0;left:0;inset:0;width:100%;height:100%;border:0;background:#08192f}
+#lostChartLoading{padding:1rem;max-width:26em;text-align:center;color:#d4eee9;font-size:16px}
+@media(max-width:385px){
+ #lostChartLaunch::after{width:34%}
+ #adventureSection #lostChartLaunch{padding-left:12px;padding-right:34%}
+ #lostChartLaunch::before{right:-54px}
+ #lostChartProgress{font-size:.73rem}
+}
