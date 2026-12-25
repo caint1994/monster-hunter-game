@@ -662,7 +662,7 @@ const createTrainingMatch=(()=>{
 // the same two artwork hosts used by route battles.
 const beginTrainingBattle=(()=>{
  let finale=false,vault=null,origin=false,kiln=false,dusk=false,star=false,deep=false,skyLoop=0;
- let game,view,surface,current,round=0,ready=false,presented=false,shownTurn=1,shownCharge=0;
+ let game,view,surface,current,round=0,ready=false,presented=false,shownTurn=1,shownCharge=0,stageResizeFrame=0;
  const get=id=>surface.node(id),host=side=>get(side+'BattleMonster');
  const quiet=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
  const wait=ms=>new Promise(done=>setTimeout(done,quiet()?Math.min(45,ms):ms));
@@ -733,8 +733,14 @@ const beginTrainingBattle=(()=>{
   get('battleArena').addEventListener('pointerdown',e=>{if(sceneOpen()&&!e.target.closest('details'))detailsClose()});
   view=window.ScanbornOnlineBattleView.create({mount,frame,controls,animate,defeat,result,unmount,leave},submit);
   window.addEventListener('keydown',keys,true);
-  window.addEventListener('resize',()=>{if(sceneOpen())stage()});
-  if(window.ResizeObserver)new ResizeObserver(()=>{if(sceneOpen())stage()}).observe(get('routeStage'))
+  // A result changes the grid height. Batch canvas writes outside the
+  // ResizeObserver delivery so browsers cannot enter a resize feedback loop.
+  const queueStageResize=()=>{
+   if(!sceneOpen()||stageResizeFrame)return;
+   stageResizeFrame=requestAnimationFrame(()=>{stageResizeFrame=0;if(sceneOpen())stage()})
+  };
+  window.addEventListener('resize',queueStageResize);
+  if(window.ResizeObserver)new ResizeObserver(queueStageResize).observe(get('routeStage'))
  }
  function mount(m){
   if(!sceneOpen())return false;
@@ -955,6 +961,7 @@ const beginTrainingBattle=(()=>{
   stage()
  }
  function unmount(){
+  if(stageResizeFrame)cancelAnimationFrame(stageResizeFrame);stageResizeFrame=0;
   if(skyLoop)cancelAnimationFrame(skyLoop);skyLoop=0;
   const root=surface.root;
   get('practiceUI').hidden=true;get('battleUtility').inert=false;

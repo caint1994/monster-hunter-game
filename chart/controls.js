@@ -692,9 +692,14 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&modal?.typ
 window.addEventListener('keydown',keyHandle);
 window.addEventListener('keyup',e=>{const dir=arrowKeys[e.key.toLowerCase()];pressed=pressed.filter(d=>d!==dir)});
 window.addEventListener('blur',release);
-window.addEventListener('resize',resize);
+let worldResizeFrame=0;
+function queueWorldResize(){
+ if(worldResizeFrame||chartHost.paused)return;
+ worldResizeFrame=requestAnimationFrame(()=>{worldResizeFrame=0;resize()})
+}
+window.addEventListener('resize',queueWorldResize);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)release();lastTime=0});
-if(typeof ResizeObserver!=='undefined')new ResizeObserver(resize).observe(screenEl);
+if(typeof ResizeObserver!=='undefined')new ResizeObserver(queueWorldResize).observe(screenEl);
 if(chartHost.storyFirst)loadSlot();else openPanel('title');
 resize();draw();requestAnimationFrame(frame);
 ;
