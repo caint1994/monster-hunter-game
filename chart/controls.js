@@ -81,6 +81,7 @@ function drawWorld(){
  if(!outsideMap()&&region()==='city')quay.backdrop(c);
  if(brineRooms.includes(scene))quay.backdrop(c,coveDoors,maps.cove);
  if(tidalRooms.includes(scene))quay.backdrop(c,tidalDoors,maps.coast);
+ if(reefRooms.includes(scene)&&scene!=='moonCave')quay.backdrop(c,moon.doors,chart('reef'));
  c.save();c.translate(-cameraX,-cameraY);c.drawImage(world.cv,0,0);
  const r=pencil(c);
  if(outsideMap()){
@@ -122,6 +123,7 @@ function drawWorld(){
    r(x+s*6-1,y+u*5-1,3,3,'#cf6d3a');r(x+s*5-2,y+u*5,5,1,'#fffaca');r(x+s*7,y+u*4-2,1,5,'#fffaca')
   }
  }
+ if(reefRooms.includes(scene))moonRooms.paint(c,time);
  if(scene==='city')quay.paintLive(c,time);
  if(brineRooms.includes(scene))paintBrineRoom(c,time,scene,progress.rang);
  if(tidalRooms.includes(scene))paintTidalRoom(c,time,scene,!tidal.storm());
@@ -157,7 +159,8 @@ function drawWorld(){
   drawLabels();
   if(!outsideMap()&&region()==='city')quay.roomButtons();
   if(brineRooms.includes(scene))quay.roomButtons('BRINEBELL COVE');
-  if(tidalRooms.includes(scene))quay.roomButtons('TIDAL COAST')
+  if(tidalRooms.includes(scene))quay.roomButtons('TIDAL COAST');
+  if(reefRooms.includes(scene)&&scene!=='moonCave')moonScenes.interior()
  }
 }
 function drawLabels(){
@@ -169,6 +172,7 @@ function drawLabels(){
   if(at.x<-20||at.x>W+20||at.y<0||at.y>H+140)continue;
   if(scene==='cove'&&brine.label(o,at,active))continue;
   if(scene==='coast'&&tidal.label(o,at))continue;
+  if((scene==='reef'||reefRooms.includes(scene))&&moonScenes.label(o,at,active))continue;
   if(o.steps&&steps.label(o,at,active))continue;
   if(o.pier&&pier.label(o,at,active))continue;
   if(o.type==='treasure'){hit(at.x-22,at.y-28,44,44,'Inspect',()=>walkTo(o,o));continue}
@@ -226,8 +230,8 @@ function controls(){
  hit(sx,sy,ww,57,'Quest',()=>go(obj.target));
  icon(W-sx-75,sy+22,'map');icon(W-sx-22,sy+22,'menu');
  const atPier=onRoad()&&progress.roads.active===0,atSteps=onRoad()&&progress.roads.active===1;
- if(scene==='coast'||scene==='cove'||atPier||atSteps||scene==='city'&&H>=585&&!previewMode){
-  const x=W-sx-105,label=scene==='cove'?'Cove map':scene==='coast'?'Coast map':atPier?'Pier map':atSteps?'Steps map':'City map';
+ if(region()==='reef'||scene==='coast'||scene==='cove'||atPier||atSteps||scene==='city'&&H>=585&&!previewMode){
+  const x=W-sx-105,label=region()==='reef'?'Reef map':scene==='cove'?'Cove map':scene==='coast'?'Coast map':atPier?'Pier map':atSteps?'Steps map':'City map';
   box(x,sy+55,105,34,9,ink,'#72b4bb',1.5);
   text(label,x+43,sy+72,13,cream,'center',800);
   text('›',x+90,sy+71,19,gold,'center');
@@ -296,7 +300,7 @@ function dialogue(d){
  if(portrait)drawImageFit(portraitKey(d.who),x+6,Math.max(2,y-202),Math.min(width*.5,179),Math.min(208,y+4));
  panel(x,y,width,h);
  const head=names[d.who]||'Seeker';
- const coastalSkin=typeof steps!=='undefined'&&steps.portraits[d.who]||typeof brine!=='undefined'&&brine.portraits[d.who]||typeof tidal!=='undefined'&&tidal.portraits[d.who];
+ const coastalSkin=typeof moon!=='undefined'&&moon.portraits[d.who]||typeof steps!=='undefined'&&steps.portraits[d.who]||typeof brine!=='undefined'&&brine.portraits[d.who]||typeof tidal!=='undefined'&&tidal.portraits[d.who];
  const badge=coastalSkin||['iona','anvil','sora','merchant','eira','pippa','juno','finch'].includes(d.who);
  if(badge){
   disk(x+36,y+28,20,'#14273f',gold,1.7);
@@ -491,7 +495,8 @@ function overlay(d){
   case 'crown':crownScreen();break;
   case 'sluice':sluiceScreen(d);break;
   case 'medal':crestScreen();break;
-  case 'ebb':ebbScreen(d);break;
+  case 'ebb':moonScenes.ebb(d);break;
+  case 'moonCard':moonScenes.card(d);break;
   case 'lineup':lineupScreen(d);break;
   case 'duel':duelScreen(d);break;
   case 'dialogue':dialogue(d);break;
@@ -553,6 +558,7 @@ function draw(){
  if(modal?.type==='brineFilm')return brine.film(modal);
  if(modal?.type==='tideClear')return tidal.clearScene(modal);
  if(modal?.type==='stepsClear')return steps.clearScene(modal);
+ if(modal?.type==='moonFilm')return moonScenes.film(modal);
  if(modal?.type==='pierClear')return pier.clearScene(modal);
  if(modal?.type==='fieldMenu'||modal?.type==='town'||modal?.type==='quayClear')return;
  if(modal)overlay(modal);
@@ -585,6 +591,7 @@ function frame(ms){
   moveWildlife();
   if(scene==='city')quay.tick(dt);
   if(scene==='cove')quay.tick(dt,brine.walkers);
+  if(scene==='reef')quay.tick(dt,moon.walkers);
   if(scene==='coast')quay.tick(dt,tidal.walkers);
   moveFrame(dt);draw()
  }
@@ -636,6 +643,7 @@ const arrowKeys={arrowup:'up',w:'up',arrowleft:'left',a:'left',arrowright:'right
 function keyHandle(e){
  if(e.metaKey||e.ctrlKey||e.altKey||inRivalBattle()||chartHost.paused)return;
  if(modal?.type==='town'||modal?.type==='quayClear'||modal?.type==='pierClear'||modal?.type==='tideClear')return;
+ if(modal?.type==='moonFilm'){if(['Enter','Escape',' '].includes(e.key))moonScenes.finish(modal);return}
  if(modal?.type==='stepsClear'){if(['Enter','Escape',' '].includes(e.key))steps.finish();return}
  if(modal?.type==='brineFilm'){if(['Enter','Escape',' '].includes(e.key))brine.finishFilm();return}
  if(modal?.type==='fieldMenu'){fieldMenu.keys(e);return}
@@ -727,6 +735,9 @@ function keyHandle(e){
  if(modal?.type==='ferry'){if(['escape','enter',' ','e'].includes(k)){land();draw()}return}
  if(k==='f'&&progress.stage&&(!modal||modal.type==='guide')){if(modal)closePanel();else openPanel('guide');draw();return}
  if(k==='t'&&modal?.type==='menu'){remember(true);openPanel('title');draw();return}
+ if(modal?.type==='moonCard'&&['enter',' ','e'].includes(k)){
+   buttons.at(-1)?.fn();draw();return
+  }
  if(reefKeys(k)){draw();return}
  if(k==='escape'&&modal?.type==='skate'&&modal.solved){modal.until=now;landSlide(modal);draw();return}
  if(k==='escape'){if(modal)closePanel();else openSeekerMenu();draw();return}

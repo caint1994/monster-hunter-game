@@ -909,6 +909,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         pacedBattle=null;
         battleArena.removeAttribute("aria-busy");
       }
+      if(leaving.moon)clearMoonArena();
       settleArenaEncounter(leaving,false);
       battleArena.style.display="none";
       battleAgainButton.hidden=false;
@@ -6519,6 +6520,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const key=PUBLIC_BETA_CONTENT_LIMITS?"scanbornLostChartBetaV1":"scanbornLostChartV1";
       lostChart=window.ScanbornLostChart({
         coveSound:kind=>playCoveSound(kind),
+        moonReward:(id,mode)=>moonReward(id,mode),
         beta:PUBLIC_BETA_CONTENT_LIMITS,
         reducedMotion:reducedMotionRequested,
         read:()=>gameStorage.getItem(key),
@@ -10850,6 +10852,36 @@ squadSwitchButton.addEventListener("click", () => {
   if (!squadSwitchPanel.hidden) renderSwitchChoices();
 });
 
+// The sovereign commits its intent once, before the player makes a choice.
+// Mid-turn hits, speed changes and extra UI refreshes cannot spring an unseen wave.
+function updateMoonTide(b){
+  const tide=b.moon;
+  if(tide.turn!==b.turn){
+    tide.turn=b.turn;
+    const fraction=b.enemyHP/b.enemyMaxHP;
+    const phase=Math.max(tide.phase,fraction<=.35 ? 3 : fraction<=.70 ? 2 : 1);
+    const change=phase!==tide.phase;
+    tide.phase=phase;
+    tide.wave=change||(phase>1&&b.turn>=tide.nextWave);
+    if(tide.wave)tide.nextWave=b.turn+(phase===3?3:5);
+    if(change)bossVisual(phase===3?"Abyssal Tide":"Undertow",true);
+    battleArena.dataset.moonPhase=String(phase);
+    battleArena.dataset.moonWave=tide.wave?"ready":"calm";
+    const strip=document.getElementById("moonBattleTide");
+    if(strip){
+      strip.hidden=false;
+      const label=["","Moonlit shallows","Undertow","Abyssal Tide"][phase];
+      strip.textContent="Phase "+phase+"/3  ·  "+label+(tide.wave?"  ·  Guard now!":"");
+    }
+  }
+}
+function clearMoonArena(){
+  delete battleArena.dataset.moonPhase;
+  delete battleArena.dataset.moonWave;
+  const strip=document.getElementById("moonBattleTide");
+  if(strip){strip.hidden=true;strip.textContent="";}
+}
+
 function updateBattleSignals() {
   if (!currentBattle) return;
   playerSignalText.textContent = currentBattle.playerSignal + " / " + MAX_SIGNAL;
@@ -10857,6 +10889,7 @@ function updateBattleSignals() {
   playerSignalBar.style.width = currentBattle.playerSignal + "%";
   enemySignalBar.style.width = currentBattle.enemySignal + "%";
   battleTurnText.textContent = "TURN " + currentBattle.turn;
+  if(!battleFinished&&currentBattle.moon)updateMoonTide(currentBattle);
   if(battleFinished){
     updateBattleHealth();storeActiveSquadState();saveActiveRivalState();
     renderSquadRoster();renderRivalRoster();return;
@@ -11442,6 +11475,7 @@ function renderBattleNextSteps(won){
 
 function resetBattleEndPresentation(){
   delete battleArena.dataset.finalPresentation;
+  if(battleArena.dataset.moonPhase)clearMoonArena();
   document.getElementById("battleUtility").inert=false;
   document.getElementById("easyBattleControls").inert=false;
   battleControls.inert=false;
@@ -11452,6 +11486,11 @@ function finishBattle(won, message) {
   const chainSpeed=won&&currentBattle?.autoEnabled&&currentBattle.standardNumber>0&&!currentBattle.replayStage?(currentBattle.easySpeed||1):0;
   const completedBattle=currentBattle, completedSpeed=currentBattle.easySpeed||1;
   battleFinished = true;
+  if(completedBattle.moon){
+    battleArena.dataset.moonWave="calm";
+    const strip=document.getElementById("moonBattleTide");
+    if(strip)strip.textContent=won?"Anchor Shrine  ·  The sea falls still":"Anchor Shrine  ·  The tide returns";
+  }
   if(completedBattle.arenaEncounter)settleArenaEncounter(completedBattle,won);
   // The combat outcome is committed now, but the live stage must not reflow
   // while the final move, impact and both terminal creature poses are playing.
@@ -11963,6 +12002,8 @@ function enemyAttack(previousAction = "") {
     currentBattle.rivalSquad[currentBattle.activeRivalIndex];
   const jammed=combatCondition(enemy)?.kind==="signal jam";
   const bossAwakened = !jammed && bossMember && bossMember.boss && bossMember.awakened;
+  const tide=currentBattle.moon;
+  const wave=tide?.wave?(tide.phase===3?"Abyssal Tide":"Undertow"):null;
   const canUseElemental = currentBattle.enemySignal >= ELEMENTAL_COST;
   const canBreakGuard = currentBattle.enemySignal >= BREAKER_COST &&
     playerIsDefending;
@@ -11975,7 +12016,7 @@ function enemyAttack(previousAction = "") {
   const roleReady=!jammed&&currentBattle.enemySignal>=40 &&
     currentBattle.turn-(currentBattle.lastEnemyRoleTurn||-3)>=3;
   const lethal=advancedAI?finishingHit:normalDamage>=currentBattle.playerHP&&!playerIsDefending;
-  if(!clearFirewall&&roleReady&&!lethal&&!bossAwakened&&!canBreakGuard){
+  if(!wave&&!clearFirewall&&roleReady&&!lethal&&!bossAwakened&&!canBreakGuard){
     let roleMessage="",roleCost=40;
     if(role==="tank"&&aboutToBeHit&&!currentBattle.enemyGuard&&currentBattle.enemyHP<currentBattle.enemyMaxHP*0.7){
       currentBattle.enemyGuard=true;
@@ -12020,7 +12061,7 @@ function enemyAttack(previousAction = "") {
       return;
     }
   }
-  const shouldGuard = !clearFirewall && currentBattle.turn > 1 &&
+  const shouldGuard = !wave && !clearFirewall && currentBattle.turn > 1 &&
     currentBattle.enemyHP < currentBattle.enemyMaxHP * 0.47 &&
     aboutToBeHit && !currentBattle.enemyGuard &&
     (advancedAI?!finishingHit:currentBattle.playerHP>normalDamage) &&
@@ -12054,7 +12095,15 @@ function enemyAttack(previousAction = "") {
   const specialtyChoice=advancedAI&&!commitAttack&&!bossMember?.boss?
     selectEnemySpecialty(currentBattle,playerIsDefending,shieldCapsuleActive,normalDamage,elementalDamage,effectValue):null;
   let usedSpecialty=null;
-  if(clearFirewall||(finishingMove==="physical"&&!bossAwakened)){
+  if(wave){
+    // The anchor powers the wave independently of Signal. Guard at the
+    // warning to divert it. Conditions, Phase Shield and damage caps still apply.
+    const strength=tide.phase===3?2.1:1.55;
+    const minimum=currentBattle.playerMaxHP*(tide.phase===3 ? .21 : .15);
+    damage=Math.max(Math.ceil(minimum),getMoveDamage(enemy,player,strength,true));
+    specialMotion=true;
+    action=enemy.name+" calls "+wave+" for ";
+  } else if(clearFirewall||(finishingMove==="physical"&&!bossAwakened)){
     damage=normalDamage;
     enemyCore="physical";
     action=enemy.name+" uses "+speciesMove(enemy)+" for ";
@@ -12166,13 +12215,15 @@ function enemyAttack(previousAction = "") {
     const factor = shieldCapsuleActive
       ? (breakingGuard ? 0.55 : 0.25)
       : (breakingGuard ? 0.8 : 0.5);
-    damage = Math.max(1, Math.ceil(damage * factor));
+    const guardedDamage=wave ? (shieldCapsuleActive ? .10 : .20) : factor;
+    damage = Math.max(1, Math.ceil(damage * guardedDamage));
     const shieldText = shieldCapsuleActive
       ? "Shield Capsule absorbed the impact"
-      : breakingGuard ? (usedSpecialty?.name||"Rift Breaker")+" pierced your guard" : "Guard reduced the impact";
+      : wave ? "Timed Guard diverted the wave" : breakingGuard ? (usedSpecialty?.name||"Rift Breaker")+" pierced your guard" : "Guard reduced the impact";
     playerIsDefending = false;
     shieldCapsuleActive = false;
-    action += "("+shieldText+") ";
+    if(wave)action=enemy.name+" calls "+wave+"! "+shieldText+". ";
+    else action += "("+shieldText+") ";
   }
   const typedHit=usedSpecialty?!!usedSpecialty.energy:enemyCore==="energy"||(!enemyCore&&specialMotion&&!breakingGuard);
   const elementalHit=usedSpecialty?!usedSpecialty.pierce:enemyCore?enemyCore!=="breaker":typedHit;
@@ -12182,7 +12233,9 @@ function enemyAttack(previousAction = "") {
   if(actual>0)chargeOverload(currentBattle,8+(guarded?12:0));
   action+=actual+" damage!"+survival.note;
   currentBattle.playerHP = Math.max(0, currentBattle.playerHP - actual);
-  const enemyMove=usedSpecialty?coreMoves[enemyCore].name:enemyCore==="breaker"?"Rift Breaker":enemyCore?speciesMove(enemy,secondaryMove):
+  // Reuse Abyssalord's Ocean Maelstrom and Trench Eclipse motion sequences.
+  const enemyMove=wave?(tide.phase===3?surgeFor(enemy).name:speciesMove(enemy,true)):
+    usedSpecialty?coreMoves[enemyCore].name:enemyCore==="breaker"?"Rift Breaker":enemyCore?speciesMove(enemy,secondaryMove):
     jamHit?"Signal Jam":specialMotion?bossMember?.bossMove:"Power Strike";
   const feedbackAffinity=!breakingGuard&&(enemyCore||specialMotion)&&globalThis.window?.scanbornReactions
     ?elementMultiplier(enemy,player,secondaryMove||specialMotion,currentBattle):1;
@@ -12347,6 +12400,59 @@ function storyParty(action="view",input){
       })};
   }catch(error){console.warn("Story squad unavailable",error);return null}
 }
+// The launcher checks objectives against its current story slot. Keep the
+// receipt with equipment and inventory so a replay cannot re-award a quest.
+function moonReward(id,mode="claim"){
+  const grants={
+    fisher:{coins:120},crystals:{items:{xp_charged:2}},nets:{items:{potion:3}},
+    champion:{gear:"armour"},ruins:{items:{xp_refined:1,crystal:2,shield:1}}
+  };
+  if(typeof id!=="string"||!Object.hasOwn(grants,id)||!expansionWritable)return false;
+  const gearCode="MOONWAKE-CHAMPION",grant=grants[id];
+  const receipts=expansion.moonRewards??[];
+  if(!Array.isArray(receipts))return false;
+  const claimed=receipts.includes(id)||Boolean(grant.gear&&Object.hasOwn(expansion.claims,gearCode));
+  if(mode==="has")return claimed;
+  if(mode!=="claim"||claimed||!collectionWritable)return false;
+  const next={...expansion,moonRewards:[...receipts,id]};
+  try{
+    // A second tab may have collected a reward since this frame started.
+    const disk=JSON.parse(gameStorage.getItem(expansionKey)||"null");
+    if(JSON.stringify(disk?.moonRewards??[])!==JSON.stringify(receipts))return false;
+    if(grant.gear){
+      if(disk?.claims?.[gearCode])return false;
+      return saveExpansion({...next,claims:{...expansion.claims,[gearCode]:{kind:"equipment",gear:grant.gear,tier:2}}});
+    }
+    const key=grant.coins?economyKey:inventoryKey;
+    const raw=gameStorage.getItem(key);
+    let value;
+    if(grant.coins){
+      value=hunterCoins+grant.coins;
+      if(!economyWritable||missionState.seekerPendingRank||!Number.isSafeInteger(value)||
+        JSON.parse(raw??"0")!==hunterCoins)return false;
+    }else{
+      const plan=inventoryRewardPlan(grant.items,false);
+      const saved=JSON.parse(raw??"{}");
+      if(!plan.ok||itemIDs.some(key=>(saved[key]??0)!==inventory[key]))return false;
+      value=plan.future;
+    }
+    gameStorage.setItem(key,JSON.stringify(value));
+    if(!saveExpansion(next)){
+      try{if(raw===null)gameStorage.removeItem(key);else gameStorage.setItem(key,raw);}
+      catch(error){
+        if(grant.coins)economyWritable=false;else inventoryWritable=false;
+        saveNotice("Quest save interrupted. Check Save & Recovery.");
+      }
+      return false;
+    }
+    if(grant.coins){
+      hunterCoins=value;
+      document.querySelectorAll(".hunter-balance").forEach(el=>el.textContent=value+" HC");
+    }else Object.assign(inventory,value);
+    return true;
+  }catch(error){console.warn("Moonwake reward unavailable",error);return false;}
+}
+
 function storyMaxHP(m,team){
   const balanced=team.length===3&&new Set(team.map(getBattleType)).size===3;
   const versatile=roleFormation(team)==="versatile";
@@ -12394,6 +12500,17 @@ function storyOpponentPlan(id){
     names:["Gustrel","Tideclaw","Mossback"],maxLevel:21};
   if(id==="steps:surfer")return {id,title:"Route 2 · Surfer Finnan",trainer:"Surfer Finnan",
     names:["Blazetail","Razorfinn","Voltrix"],maxLevel:21};
+  if(id.startsWith("moon:")){
+    const rival={
+      "moon:aya":["Angler Aya","Tideclaw Gustrel Blazetail",22],
+      "moon:ivo":["Diver Ivo","Razorfinn Mossback Frosthorn",22],
+      "moon:lux":["Warden Lux","Luminala Voltrix Gearmantis",24],
+      "moon:sol":["Warden Solan","Ferravex Zephyris Riptalon",24]
+    }[id];
+    if(!rival)return null;
+    const [trainer,squad,maxLevel]=rival;
+    return {id,title:"Moonwake Reef · "+trainer,trainer,names:squad.split(" "),maxLevel};
+  }
   const route=/^route:([0-9]|1[0-4])(?::([1-9]))?$/.exec(id);
   if(route){
     const i=Number(route[1]),slot=Number(route[2]||0);
@@ -12460,7 +12577,10 @@ function launchArenaEncounter(plan,team,finished,preview){
   // A solo Tideclaw can face both early Thunder escapes before a second scan.
   const soloEscape=team.length===1&&(id==="pier:voltrix"||id==="escape:1");
   const soloNella=soloDuel&&id==="duel:nella";
-  const pressure=plan.trainer?[0,.65,.80,1][team.length]:soloEscape ? .40 : soloNella ? .50 : soloDuel ? .70 : 1;
+  // Warden Lux carries a Thunder counter to Tideclaw. Preserve the three
+  // opponents and slightly soften their hits for a lone starter.
+  const soloTrainer=id==="moon:lux" ? .59 : .65;
+  const pressure=plan.trainer?[0,soloTrainer,.80,1][team.length]:soloEscape ? .40 : soloNella ? .50 : soloDuel ? .70 : 1;
   const relief=id==="riven" ? .18 : soloEscape ? .50 : soloNella ? .40 : soloDuel ? .20 : 0;
   const foes=plan.names.map((name,index)=>{
     const family=families.find(f=>f.forms.some(form=>form.name===name));
@@ -12766,6 +12886,7 @@ function startArenaBattle(tutorial = false, arenaEncounter = null) {
     turn: 1
   };
 
+  if(arenaEncounter?.id==="duel:sovereign")currentBattle.moon={phase:1,turn:0};
   globalThis.window?.ScanbornMusic?.scene(globalThis.window?.ScanbornMusic?.battleTrack(currentBattle)||"arena",true);
   entryPassive(currentBattle,"player");
   entryPassive(currentBattle,"enemy");

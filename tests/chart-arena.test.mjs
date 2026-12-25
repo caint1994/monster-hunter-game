@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const source=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
-const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps',
+const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','moonwake','moon-scenes',
   'dusk-and-starfall','undersea-and-emberdeep','wellspring','awakening','world','rivals','duels'];
 const scripts=chapters.map(name=>[name,new vm.Script(source('chart/'+name+'.js'),{filename:name+'.js'})]);
 
@@ -341,4 +341,62 @@ test('legacy crossings, discovery gates and one-use field kits survive Coral Ste
     assert.equal(saved.surfer,count>=5);
     assert.deepEqual([...saved.bells],wins>=2?[0,1]:[]);
   }
+});
+
+test('Moonwake keeps legacy keys and crest across rising tides, and preserves subsequent chapters',()=>{
+  const {chartHost,run}=world();
+  const base={stage:4,area:'reef',sailed:true,forged:true,rang:true,shell:true,visited:true,
+    sightings:['Gustrel','Coralith','Razorfinn'],field:{cleared:[0,1,2]},roads:{active:-1,won:[0,1,2]},
+    wins:['rivenReef','nella'],low:true,advice:true,crest:true,message:true,fire:{arrived:true}};
+  function load(data){
+    chartHost.read=()=>JSON.stringify(data);
+    return run('progress=readProgress()');
+  }
+  assert.equal(load(base).moon.unlocked,true);
+  const toggled=load({...base,low:false,moon:{unlocked:true,rescued:true,found:['moonCaveChest'],used:2}});
+  assert.equal(toggled.message,true);
+  assert.equal(toggled.fire.arrived,true);
+  assert.equal(toggled.low,false);
+  assert.equal(toggled.moon.rescued,true);
+  assert.equal(toggled.moon.used,1);
+  assert.equal(run("scene='reef';nextReef().target"),'upLift');
+  const partial=load({...base,wins:['rivenReef'],moon:{unlocked:true,shards:[2],rivals:['aya','lux'],chest:true}});
+  assert.equal(partial.low,false);
+  assert.equal(partial.crest,false);
+  assert.equal(partial.moon.chest,false);
+  assert.equal(partial.moon.shards.length,0);
+  assert.deepEqual([...partial.moon.rivals],['aya']);
+});
+
+test('Moonwake investigation and two keys are required to open the sluice on a new journey',()=>{
+  const {run}=world();
+  run("scene='reef';progress.field=fieldRecords();progress.moon=moonRecords();progress.wins=[];progress.low=false;progress.crest=false;progress.message=false");
+  assert.equal(run('nextReef().target'),'rivenReef');
+  assert.equal(run("progress.wins.push('rivenReef');nextReef().target"),'nella');
+  assert.equal(run("progress.wins.push('nella');nextReef().target"),'moonMara');
+  assert.equal(run("reefMeet({kind:'altar'});modal.type"),'dialogue');
+  assert.equal(run("moon.meet(moon.walkers[1]);nextReef().target"),'moonLab');
+  assert.equal(run("moon.inside({kind:'moonDoctor'});nextReef().target"),'escapee');
+  assert.equal(run("openSluice();moon.changeTide(true);progress.low"),false);
+  assert.equal(run("progress.field.cleared.push(2);nextReef().target"),'altar');
+  assert.equal(run("reefMeet({kind:'altar'});modal.type"),'sluice');
+  assert.equal(run("moon.changeTide(true);progress.low"),false);
+});
+
+test('Moonwake four extra rivals settle once and the wardens guard their tablets',()=>{
+  const {run,settle}=world();
+  run("scene='reef';progress.field=fieldRecords();progress.moon=moonRecords(null,true);progress.low=true");
+  assert.equal(run("moon.meet(moon.items().find(o=>o.kind==='moonSeal0'));progress.moon.seals.length"),0);
+  for(const [i,id] of ['aya','ivo','lux','sol'].entries()){
+    const start=()=>run('closePanel();moon.meet(moon.rivals['+i+']);moon.fight(moon.rivals['+i+'])');
+    start();settle('moon:'+id,{won:false,checkpoint:false});
+    assert.equal(run('moon.victories()'),i+2);
+    start();settle('moon:'+id);
+    assert.equal(run('moon.victories()'),i+3);
+  }
+  assert.equal(run("moon.entry('champion').ready"),true);
+  for(const n of [1,0,2])run("moon.meet(moon.items().find(o=>o.kind==='moonSeal"+n+"'))");
+  assert.equal(run("moon.entry('ruins').ready"),false);
+  assert.equal(run("moon.meet(moon.items().find(o=>o.kind==='moonVault'));moon.entry('ruins').ready"),true);
+  assert.equal(run("moon.items().some(o=>o.kind==='moonVault')"),false);
 });

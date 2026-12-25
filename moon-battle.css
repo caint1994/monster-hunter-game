@@ -1,0 +1,116 @@
+/* Anchor Shrine. The stage is layered behind the existing rig and controls. */
+#battleArena[data-moon-phase] {
+  --shallows:#1386a5;
+  --depths:#0a2342;
+  --tide:#95f5ff;
+  --plankton:#42e8f5;
+  --water-height:clamp(132px, 28vw + 50px, 190px)
+}
+#battleArena[data-moon-phase="2"] {
+  --shallows:#5362b9;
+  --depths:#161a47;
+  --tide:#d8cbff;
+  --plankton:#bd8cff
+}
+#battleArena[data-moon-phase="3"] {
+  --shallows:#875093;
+  --depths:#2b143b;
+  --tide:#ffceef;
+  --plankton:#fb91cf
+}
+#battleArena[data-moon-phase] #moonBattleTide:not([hidden]) {
+  display:flex;align-items:center;justify-content:center;gap:8px;margin:0 0 4px;
+  background:linear-gradient(110deg,var(--depths),#112032 50%,var(--depths));
+  color:var(--tide);border-block:1px solid var(--shallows);
+  font-size:clamp(11px,3.2vw,14px);font-weight:800;line-height:1.2;text-align:center;padding:5px 0;min-height:27px;
+}
+#battleArena[data-moon-phase] #moonBattleTide::before {
+  content:"";width:12px;height:12px;border-radius:50%;box-shadow:inset 4px -2px var(--tide);flex:none
+}
+#battleArena[data-moon-phase="2"] #moonBattleTide::before {box-shadow:inset 7px 0 var(--tide)}
+#battleArena[data-moon-phase="3"] #moonBattleTide::before {background:var(--tide);box-shadow:0 0 7px var(--tide)}
+#battleArena[data-moon-wave="ready"] #moonBattleTide:not([hidden]) {
+  color:#ffe9a5;background:#4e2a31;border-color:#ffb850;--tide:#ffc252
+}
+#battleArena[data-moon-wave="ready"] #battleControls #defendButton {
+  color:#fff6d5;background:#784117;border-color:#ffe19b;box-shadow:inset 0 0 0 2px #ffbd56,0 0 7px #ffae4a77
+}
+#battleArena[data-moon-phase] .battle-stage-3d {
+  background:linear-gradient(180deg,#04243b 0,var(--shallows) 8%,var(--depths) 31%,#081627 66%);
+  border-color:var(--shallows)
+}
+#battleArena[data-moon-phase] .battle-stage-3d .battle-monster {
+  background:linear-gradient(180deg,#020f2166,transparent 18%,transparent 39%,#08162ccc 60%,#0a1426);
+  border:1px solid #b1eaff38;text-shadow:0 1px 3px #000
+}
+#battleArena[data-moon-phase] .battle-monster h3 {color:#ebfaff}
+#battleArena[data-moon-phase] .battle-stage-3d::before {
+  content:"";position:absolute;z-index:-1;pointer-events:none;
+  inset:0 0 auto;width:100%;height:var(--water-height);transform:none;opacity:1;
+  background:
+   linear-gradient(transparent 77%,var(--depths)),
+   url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 148' preserveAspectRatio='none'>\
+   <defs>\
+    <path id='fan' d='M0 0L-1 -14L6 -22L6 -35 M-1 -14L-7 -20L-7 -27 M6 -28L12 -35L12 -42 M-7 -22L-14 -26L-14 -34 M-1 -8L9 -15L14 -15L19 -21L19 -26' stroke-linejoin='round' stroke-linecap='round' stroke-width='3' fill='none'/>\
+    <path id='fish' d='M0 0Q5 -4 10 0L14 -2V2L10 0Q5 4 0 0'/>\
+    <path id='pillar' d='M0 0H16V4H13V6H12V51H16V56H-1V51H3V6H2V4H0Z'/>\
+    <g id='ruin'>\
+     <use href='%23pillar' x='-8' y='-18'/><use href='%23pillar' x='34' y='-18'/>\
+     <path d='M-8 -18A29 27 0 0 1 50 -18H39A18 19 0 0 0 3 -18Z'/>\
+     <path d='M31 -4H34V23H31ZM8 -11H10V15H8Z'/>\
+     <path d='M17 -49H25L23 -36H19Z' fill='%2365cddc' opacity='.65'/>\
+    </g>\
+   </defs>\
+   <g fill='%23a9f4ff' opacity='.34'>\
+    <path d='M0 2L53 5L100 2L157 6L230 3L249 8L298 3L343 5L360 2V10L319 7L278 9L225 6L152 11L87 5L34 10L0 7Z'/>\
+    <path d='M0 15L30 11H48L11 16ZM74 12L150 14L128 17ZM202 14L271 11L223 16ZM312 13L357 12L340 15Z'/>\
+   </g>\
+   <g fill='%23d4ffff' opacity='.13'>\
+    <path d='M57 6L10 98L94 7ZM107 3L15 135L59 112L114 5ZM160 9L139 100L176 8ZM184 8L166 112L188 7ZM232 4L311 130L273 6ZM325 6L350 109L337 5Z'/>\
+   </g>\
+   <g fill='%2307294d' opacity='.64'>\
+    <use href='%23ruin' transform='translate(133 89) scale(.84)'/><use href='%23ruin' transform='translate(194 75) scale(.72)'/>\
+    <use href='%23ruin' transform='translate(-26 67) rotate(-9)'/><use href='%23ruin' transform='translate(320 71) rotate(8)'/>\
+    <use href='%23fish' x='202' y='21'/><use href='%23fish' x='219' y='27'/><use href='%23fish' x='199' y='31'/>\
+    <use href='%23fish' x='38' y='44'/><use href='%23fish' x='49' y='51'/><use href='%23fish' x='62' y='42'/>\
+   </g>\
+   <path d='M0 63L8 79L16 83L28 103L82 119L109 117L126 111L135 98L168 107L187 122L209 111L222 105L255 120L307 107L324 92L334 94L350 78L360 71V148H0Z' fill='%230b2342'/>\
+   <g stroke='%2330bbbd'>\
+    <use href='%23fan' x='9' y='104'/><use href='%23fan' transform='translate(156 117) scale(.7)'/><use href='%23fan' transform='translate(328 112) scale(.65)'/>\
+   </g>\
+   <g stroke='%23d481b7'>\
+    <use href='%23fan' transform='translate(29 116) scale(.55)'/><use href='%23fan' transform='translate(204 115) scale(.64)'/><use href='%23fan' transform='translate(351 103) scale(-1 1)'/>\
+   </g>\
+   <path d='M0 81L21 116L48 108L70 120L143 125L155 115L184 109L201 114L221 125L313 115L346 106L360 90V148H0Z' fill='%23071425'/>\
+   </svg>") center / 100% 100% no-repeat,
+   radial-gradient(ellipse at 50% 1%, var(--plankton),transparent 70%);
+}
+#battleArena[data-moon-phase] .battle-stage-3d::after {
+  content:"";position:absolute;pointer-events:none;z-index:-1;top:7px;left:0;width:100%;
+  height:calc(var(--water-height) - 18px);opacity:.85;
+  background:
+    radial-gradient(circle at 12% 38%,#c8ffff 1px,transparent 2px),
+    radial-gradient(circle at 16% 27%,transparent 2px,#aaffffae 2.5px,transparent 3px),
+    radial-gradient(circle at 38% 71%,var(--plankton) 1px,transparent 2px),
+    radial-gradient(circle at 53% 65%,transparent 1px,#c8ffffa6 2px,transparent 2.5px),
+    radial-gradient(circle at 49% 32%,#e3ffffaf 1px,transparent 1.5px),
+    radial-gradient(circle at 89% 73%,var(--plankton) 1px,transparent 2px),
+    radial-gradient(circle at 92% 31%,#acffffa8 1px,transparent 3px);
+  background-size:48% 60%;
+}
+@media (prefers-reduced-motion:no-preference){
+  :root:not(.scanborn-reduced-motion) #battleArena[data-moon-phase] .battle-stage-3d::after{
+    animation:moon-rise 5s linear infinite
+  }
+}
+@keyframes moon-rise {to{background-position:0 -150%}}
+@media (max-width:650px) and (max-height:740px) {
+  #battleArena[data-moon-phase] {--water-height:clamp(108px, 25vw + 30px, 146px)}
+  #battleArena[data-moon-phase] #moonBattleTide:not([hidden]){min-height:20px;font-size:11px;padding-block:2px}
+}
+.scanborn-large-text #battleArena[data-moon-phase] #moonBattleTide:not([hidden]){font-size:16px}
+@media (max-width:360px) and (max-height:600px){
+  #battleArena[data-moon-phase] #battleUtility{margin-bottom:2px}
+  #battleArena[data-moon-phase] #moonBattleTide:not([hidden]){margin-bottom:2px}
+  :root:not(.scanborn-large-text) #battleArena[data-moon-phase] #compactBattleControls #battleControls{grid-template-rows:56px 56px 44px}
+}

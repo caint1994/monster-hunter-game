@@ -1,265 +1,3 @@
-
-// ── reef-land.js ──
-'use strict';
-// Crescent Reef. The moon road has the same footprint at both tides.
-function buildReef(low=false){
- const W=46,H=35,cv=tileCanvas(W*T,H*T),ctx=cv.getContext('2d'),r=pencil(ctx);
- const seed=prng(8576),n=k=>Math.floor(seed()*k),key=(x,y)=>x+','+y,blocked=new Set(),surf=[];
- const grid=Array.from({length:H},()=>new Uint8Array(W));
- const at=(x,y)=>grid[y]?.[x]||0;
- function terrace(a,b,x,y,id=1){for(let j=b;j<=y;j++)for(let i=a;i<=x;i++)grid[j][i]=id}
- // Raised sanctuary, landing, western ring, eastern ring and connecting walls.
- terrace(18,5,28,9);terrace(20,4,26,10);terrace(17,6,29,8);
- terrace(10,14,16,19);terrace(12,13,15,13);terrace(9,15,17,18);
- terrace(10,19,13,26);terrace(9,22,15,26);terrace(10,27,13,27);
- terrace(16,17,30,20);terrace(20,15,26,22);terrace(19,16,27,21);
- terrace(28,16,34,19);terrace(31,17,35,25);terrace(29,21,37,27);terrace(30,20,36,28);terrace(28,23,38,25);
- terrace(23,23,26,26);terrace(23,25,29,27);terrace(14,24,23,26);
- terrace(22,11,24,14,2);terrace(5,23,9,25,3);
- const ink='#1c2450',sea='#13648c',indigo='#4a578f',shadow='#344770',blue='#667bb0',ice='#bce6fc',white='#edfff7',teal='#4dece7',moss='#178d99',sun='#fbbe77',lemon='#fff3c3',slate='#99b8d9';
- const norm=(x,y)=>at(x,y)===1;
- // Offshore light falloff, sampled every four pixels.
- const A=W*4,B=H*4,d=new Uint16Array(A*B).fill(300);
- for(let y=0;y<B;y++)for(let x=0;x<A;x++)if(norm(x>>2,y>>2))d[x+y*A]=0;
- for(const s of [1,-1])for(let i=0;i<d.length;i++){
-   const k=s===1?i:d.length-1-i;
-   d[k]=Math.min(d[k],(d[k-s]??300)+4,(d[k-s*A]??300)+4,(d[k-s*(A+1)]??300)+6,(d[k-s*(A-1)]??300)+6)
- }
- const lagoon=['#a7fff4','#5ae6e9','#32c9d6','#23a7be','#1887ad','#19689e','#1a548b','#25447e','#22386d','#1b2d5a','#17254c'];
- const delta=Array.from({length:A},(_,x)=>2*Math.sin(x*.64)+Math.sin(x*1.81));
- for(let j=0;j<B;j++){
-  let vy=Math.sin(j*.76)*1.6+Math.cos(j*2.73)*1.1;
-  for(let i=0;i<A;i++){
-   const k=d[i+j*A]+(delta[i]+vy)*(1+d[i+j*A]*.027),v=k<4?0:k<8?1:k<12?2:k<18?3:k<24?4:k<33?5:k<45?6:k<59?7:k<75?8:k<92?9:10;
-   const x=i*4,y=j*4;
-   r(x,y,4,4,lagoon[v]);
-   if(v<6&&n(5)===1)r(x-2,y+1,6,1,lagoon[v+1]);
-   if(n(11)===1)r(x,y+n(3),n(6)+2,1,lagoon[Math.max(v-1,0)])
-  }
- }
- function oval(x,y,w,h,col){
-  for(let j=-h;j<=h;j++){const sz=Math.round(w*Math.sqrt(1-(j/(h+.16))**2));r(x-sz,y+j,sz*2+1,1,col)}
- }
- function glow(x,y,s){
-  for(let i=4;i>=1;i--)oval(x,y,Math.floor(s*i/4),Math.floor(s*i/4),i===1?'#7affff59':'#59faff23')
- }
- function sparkle(x,y,k){
-  r(x-k,y,2*k+1,1,'#a4faff');r(x,y-k,1,2*k+1,white);r(x-1,y-1,3,3,'#ebffffba')
- }
- function ripple(x,y){
-  r(x-6,y,6,1,'#9ef0fa');r(x,y+1,8,1,'#5ddaea');r(x+5,y,5,1,'#e0ffff')
- }
- function bar(x,y,w,h,face,shine){
-  r(x,y,w,h,ink);r(x+1,y+1,w-2,h-2,face);r(x+1,y+1,w-3,1,shine);r(x+1,y+1,1,h-2,shine);
-  r(x+w-3,y+2,2,h-3,'#242f6250')
- }
- function diamond(x,y,s,a,b=a){
-  for(let j=-s;j<=s;j++){
-   const t=s-Math.abs(j);
-   r(x-t,y+j,t+1,1,a);if(t)r(x+1,y+j,t,1,b)
-  }
- }
- function coral(x,y,col){
-  const [a,b,e]=[['#683a72','#f27486','#ffc5a9'],['#432f79','#9d87ea','#efd1ff'],['#266990','#25d5b2','#beffcf']][col];
-  oval(x,y+1,10,3,'#1524548c');
-  for(let i=-2;i<=2;i++){
-   const h=n(10)+7,x1=x+i*5;
-   let u=x,y1=y;
-   for(let j=0;j<h;j++){
-    const dx=Math.round((x1-x)*Math.min(1,j/7));
-    u=x+dx;y1=y-j;
-    r(u-2,y1-1,5,4,a);r(u-1,y1-1,3,3,b);r(u-1,y1,1,2,e);
-    if(j===h-3){r(u+i-1,y1-2,4,3,a);r(u+i,y1-2,2,3,b)}
-   }
-   r(u-1,y1-2,2,2,e)
-  }
-  for(let i=0;i<6;i++){
-   let ax=x+n(17)-8,ay=y+n(3)-1;
-   oval(ax,ay,3,2,shadow);oval(ax,ay-1,2,1,n(2)?moss:blue);r(ax-1,ay-2,2,1,teal)
-  }
- }
- for(let b=0;b<H;b++)for(let a=0;a<W;a++){
-  let x=a*T,y=b*T,id=at(a,b);
-  if(!id||id===2&&!low)blocked.add(key(a,b));
-  if(!id){
-   if(n(9)===1)ripple(x+7,y+n(10)+3);
-   if(n(18)===0)sparkle(x+n(10)+3,y+n(10)+3,1+n(3));
-   if(n(3)!==1)surf.push([x+n(13),y+n(13),seed()*7]);
-   continue
-  }
-  if(id===3)continue;
-  const trail=id===2||a===23||b===18||b===25||(a===11&&b>15)||(a===33&&b>17);
-  const bg=trail?['#acd0dc','#bad6d9','#b3cedd']:['#83a1c9','#8aa8d1','#8fafd4'];
-  r(x,y,16,16,'#627fae');r(x+1,y+1,15,15,bg[n(3)]);
-  r(x+1,y+1,15,1,trail?'#e9faec':'#bed7e9');r(x+1,y+1,1,15,'#dcf2fc77');
-  if(!n(3)){r(x+1,y+1,2,2,'#708fbe');r(x+2,y+3,3,1,ice)}
-  for(let i=0;i<4;i++)r(x+n(11)+2,y+n(12)+2,n(4)+1,1,n(2)?'#a9aedd93':'#c9e3f699');
-  if(id===2){
-   if(a===23){diamond(x+8,y+8,6,indigo);diamond(x+8,y+8,4,teal);diamond(x+8,y+8,2,white)}
-   else r(x+(a===22?3:11),y,2,16,sun);
-   if(!low){r(x,y,16,16,'#146797ad');r(x,y,16,16,'#27a8bf66');ripple(x+4,y+n(13));surf.push([x+2,y+6,seed()*7])}
-   if(a!==23){r(x+(a===22?0:15),y,1,16,ink)}
-   continue
-  }
-  const ledge=(i,j)=>!at(a+i,b+j);
-  if(ledge(0,-1)){r(x,y,16,5,shadow);r(x,y,16,2,white);r(x,y+3,16,1,slate)}
-  for(let side of [-1,1])if(ledge(side,0)){
-   const u=x+(side===-1?0:12);r(u,y,4,16,shadow);r(u+(side===-1?1:0),y,2,16,ice);
-   r(u+1,y+1,2,3,white);if(n(2))r(u+1,y+9,2,1,teal)
-  }
-  if(ledge(0,1)){
-   let yt=y+16;
-   r(x,yt-4,16,15,ink);r(x+1,yt,15,8,indigo);r(x+1,yt,2,8,slate);
-   r(x+4,yt+2,8,5,shadow);r(x+5,yt+3,6,3,blue);
-   r(x,yt-4,16,1,white);r(x,yt-3,16,2,slate);r(x,yt-1,16,1,blue);
-   r(x,yt+9,16,2,'#13638a');r(x,yt+11,16,1,'#28b9cd');
-   if(n(4)!==0)ripple(x+3,yt+12)
-  }
- }
- // Slivers of moonlight over the southeast tide pool.
- const reefRandom=prng(777),pick=k=>Math.floor(reefRandom()*k);
- for(let i=0;i<160;i++){
-  const y=45+pick(160),span=Math.floor(12+Math.abs(125-y)*.3);
-  const x=575+pick(2*span)-span;
-  const w=3+pick(10);
-  r(x,y,w,1,i%4?'#6498d057':'#a8ebf684')
- }
- for(let [a,b] of [[7,12],[8,12],[7,13],[15,11],[12,28],[14,28],[27,11],[35,11],[36,11],[36,12],[25,31],[26,31],[27,31],[40,21],[41,21],[40,22],[21,29],[18,13],[8,20],[8,21]]){
-  const x=px(a),y=py(b);
-  oval(x,y,17,6,'#20508799');
-  for(let i=0;i<14;i++){
-   const u=x+pick(25)-12,v=y+pick(7)-3;
-   r(u,v,4,2,'#4aaabb');r(u,v-2,2,2,'#6adacc')
-  }
-  coral(x-3,y-4,pick(3));
-  for(let j=0;j<4;j++){
-   const t=x+pick(16)-8;
-   r(t,y+2-j*4,11,1,'#7feaec95')
-  }
-  if(a%2===1)sparkle(x+5,y-10,2)
- }
- // Broken joints, inlaid trim and barnacles on the exposed stone.
- for(let b=0;b<H;b++)for(let a=0;a<W;a++){
-   if(!norm(a,b))continue;
-   const x=a*16,y=b*16;
-   if(!at(a,b+1)&&pick(3)!==0){
-    let m=x+3+pick(8),hh=pick(6)+5;
-    for(let k=0;k<hh;k++){
-     r(m,y+12+k,3,2,'#155b7e');r(m,y+11+k,2,2,moss);
-     if(k%2)r(m-1,y+12+k,1,1,teal);
-     m+=pick(3)-1
-    }
-    r(m,y+12+hh,2,1,ice)
-   }
-   if(!at(a,b-1)&&!at(a,b+1))continue;
-   if(!pick(8)){
-    const j=pick(6);
-    for(let k=0;k<7;k++){
-     const u=x+2+k+j,v=y+1+Math.round(k/2)+Math.round(Math.sin(k*1.5));
-     r(u,v,1,2,'#6c83af');r(u,v+2,1,1,ice)
-    }
-   }else if((b===18&&a%2===0)||(b===25&&a%2===0)||(a===11&&b===22)){
-    diamond(x+8,y+8,5,'#768ebe');diamond(x+8,y+8,4,'#e2eff1');
-    diamond(x+8,y+8,2,moss);
-   }
- }
- // Concentric compass inlays.
- function rose(a,b){
-  const x=px(a),y=b*T+8;
-  for(const [s,col] of [[29,indigo],[27,lemon],[25,'#566eaa'],[21,'#9abed1'],[17,'#668eb9']])oval(x,y,s,Math.round(s*.83),col);
-  for(let j=-21;j<=21;j++){
-   const h=Math.floor((21-Math.abs(j))*.37);
-   r(x-h,y+j,h*2+1,1,ice);r(x,y+j,h+1,1,teal);r(x+j,y-h,1,h*2+1,white)
-  }
-  diamond(x,y,8,indigo);diamond(x,y,6,sun);diamond(x,y,3,lemon)
- }
- rose(14,16);rose(32,24);rose(23,19);
- function post(x,y,h,broken=false){
-  oval(x+2,y,13,3,'#15245477');
-  bar(x-11,y-6,23,7,blue,white);bar(x-9,y-10,19,6,slate,ice);
-  const top=y-h;
-  bar(x-7,top,15,h-8,slate,white);
-  for(const u of [-4,0,4]){r(x+u,top+3,1,h-14,blue);r(x+u+1,top+3,1,h-14,ice)}
-  r(x+5,top,2,h-10,blue);
-  if(broken){
-   r(x-6,top+2,13,2,ice);r(x-6,top-3,4,5,ink);r(x-5,top-2,3,4,white);r(x+1,top,4,5,blue)
-  }else{
-   bar(x-9,top,19,6,blue,sun);bar(x-11,top-4,23,6,slate,white);
-   r(x-8,top+2,16,2,indigo);r(x-5,top+2,10,1,lemon)
-  }
- }
- function lamp(x,y){
-  post(x,y,21);
-  glow(x,y-34,19);diamond(x,y-33,8,ink);diamond(x,y-33,7,teal,sea);diamond(x,y-34,5,white,teal);
-  sparkle(x-2,y-36,3);
- }
- // Partially drowned columns offshore.
- for(const [a,b,h] of [[5,9,25],[8,10,41],[15,7,23],[15,9,31],[31,8,34],[33,9,21],[39,17,31],[41,18,21],[4,28,26],[18,30,32],[20,30,17],[31,32,34],[40,26,29],[2,18,19],[38,6,34]]){
-  let x=px(a),y=py(b);oval(x,y,20,5,'#15336699');post(x,y+9,h+9,true);
-  oval(x,y+7,17,5,'#2069a4');r(x-11,y+1,25,2,'#36bbc7');ripple(x-3,y);ripple(x+3,y+4);
-  if(n(2))coral(x+8,y+4,n(3))
- }
- for(let [a,b] of [[10,14],[12,13],[16,14],[11,21],[9,22],[15,26],[20,16],[26,16],[26,22],[31,17],[36,20],[36,28],[30,28],[17,6],[29,6],[18,9],[28,9]]){
-  blocked.add(key(a,b));lamp(px(a),py(b))
- }
- for(let [a,b] of [[12,19],[13,19],[10,26],[15,14],[16,19],[19,16],[19,21],[20,22],[27,21],[30,20],[34,16],[35,17],[28,25],[31,28],[38,23],[37,26],[29,27],[17,8],[18,6],[28,6],[29,8],[19,9],[27,9],[26,10],[20,10],[15,22],[14,22],[34,19]]){
-  blocked.add(key(a,b));coral(px(a),py(b),n(3))
- }
- // Dock boards and gold-tipped mooring bollards.
- for(let i=80;i<160;i+=7){
-  const z=368;
-  r(i,z,7,48,ink);r(i+1,z+2,6,44,n(2)?'#945a5e':'#a97066');r(i+1,z+2,1,44,'#dfa276');
-  for(let j=0;j<5;j++)r(i+2+n(3),z+n(33)+3,1,2+n(6),'#70476b')
- }
- for(let y of [368,411]){
-  bar(80,y,77,5,'#815266',sun);
-  for(let x of [83,112,146]){bar(x,y-7,7,12,'#84546a',sun);bar(x-1,y-9,9,6,sun,lemon)}
- }
- // Dial and handle. The marked floor tile below remains passable.
- const ox=px(23),oy=18*T;
- blocked.add(key(23,17));blocked.add(key(23,16));
- bar(ox-13,oy-8,27,10,blue,white);bar(ox-10,oy-17,21,10,indigo,slate);
- oval(ox,oy-23,14,14,ink);oval(ox,oy-23,12,12,sun);oval(ox,oy-23,10,10,sea);
- glow(ox,oy-23,20);
- for(let j=0;j<10;j++){let x=ox+(low?1:-1)*j;r(x-2,oy-21-j,5,5,ink);r(x-1,oy-21-j,3,4,ice)}
- diamond(ox+(low?9:-9),oy-29,6,ink);diamond(ox+(low?9:-9),oy-29,5,low?teal:sun,low?white:lemon);
- // Sanctuary stairs, dark arch and nested mouldings.
- const gy=8*T;
- for(let j=0;j<3;j++){
-  const l=38-j*4;
-  bar(ox-l,gy-5-j*5,l*2+1,6,blue,white)
- }
- function arch(a,col){
-  const cy=gy-41;
-  for(let j=-a;j<0;j++){
-   const w=Math.round(Math.sqrt(a*a-j*j));
-   r(ox-w,cy+j,w*2+1,1,col)
-  }
-  r(ox-a,cy,2*a+1,26,col)
- }
- for(let [a,col] of [[37,ink],[35,blue],[33,ice],[30,slate],[26,indigo],[22,sun],[20,lemon],[19,ink],[17,'#27295d'],[14,'#203c77'],[11,'#24689c']])arch(a,col);
- for(let i=0;i<36;i++)r(ox+n(24)-12,gy-50+n(32),n(3)+1,1,n(2)?'#65dfff':'#9eaafd');
- for(let side of [-1,1]){
-  for(let j=0;j<6;j++){
-   let a=j*.265;
-   let x=ox+side*Math.sin(a)*29,y=gy-41-Math.cos(a)*29;
-   diamond(x,y,3,shadow);diamond(x,y,2,white,teal)
-  }
-  const x=ox+side*32;
-  post(x,gy-4,47);post(ox+side*50,gy-6,30);
-  diamond(x,gy-61,9,ink);diamond(x,gy-61,7,sun,lemon);diamond(x,gy-61,4,teal,white);
-  r(x-7,gy-28,14,4,shadow);r(x-6,gy-28,12,2,sun);
-  diamond(x,gy-26,4,ink);diamond(x,gy-26,3,teal)
- }
- glow(ox,gy-73,24);oval(ox,gy-74,15,15,ink);oval(ox,gy-74,13,13,sun);oval(ox,gy-74,11,11,indigo);
- oval(ox,gy-74,8,8,white);oval(ox+3,gy-77,7,7,indigo);sparkle(ox+4,gy-78,3);
- diamond(ox,gy-55,7,ink);diamond(ox,gy-55,5,teal,white);
- glow(ox,gy-30,20);sparkle(ox,gy-34,4);
- for(let y=4;y<=7;y++)for(let x=20;x<=26;x++)blocked.add(key(x,y));
- return {W,H,cv,blocked,decor:[],surf};
-}
-;
-
 // ── shrine.js ──
 'use strict';
 // The drowned shrine. All vertical faces, water and mosaics are baked once.
@@ -689,9 +427,9 @@ const drawGuardian=(()=>{
 'use strict';
 // The Tide Awakens. All awards live in the offline journey that earned them.
 const reefPeople=[
- {x:7,y:24,kind:'skipper',skin:'sailor'},
- {x:14,y:16,kind:'rivenReef',skin:'riven'},
- {x:32,y:24,kind:'nella',skin:'merchant'}
+ {x:7,y:43,kind:'skipper',skin:'sailor'},
+ {x:31,y:21,kind:'rivenReef',skin:'riven'},
+ {x:60,y:31,kind:'nella',skin:'merchant'}
 ];
 const shrinePeople=[{x:6,y:13,kind:'keeper',skin:'marina'}];
 const chapters={story:'World journey'};
@@ -699,8 +437,8 @@ function thirdMap(){return scene==='reef'||scene==='shrine'}
 function thirdSites(){
  if(scene==='reef')return [
   ...(!chartBeta&&progress.message?[liftStop]:[]),
-  {type:'site',kind:'altar',name:'Tide sluice',x:23,y:18,action:'Check',w:48,h:43},
-  {type:'site',kind:'vault',name:'Moon Gate',x:23,y:8,action:'Enter',w:110,h:92}
+  {type:'site',kind:'altar',name:'Tide sluice',x:44,y:30,action:'Check',w:48,h:43},
+  {type:'site',kind:'vault',name:'Moon Gate',x:44,y:9,action:'Enter',w:110,h:92}
  ];
  if(scene==='shrine')return [
   {type:'guardian',kind:'sovereign',name:'Abyssal Sovereign',x:9,y:8,action:'Meet',w:94,h:65},
@@ -717,21 +455,22 @@ function nextReef(){
  }
  if(!progress.wins.includes('rivenReef'))return {title:'Challenge Riven',target:'rivenReef'};
  if(!progress.wins.includes('nella'))return {title:'Challenge Nella',target:'nella'};
- if(!progress.low)return {title:'Drain the crossing',target:'altar'};
+ if(!progress.moon?.unlocked&&moon.loose())return moon.trail();
+ if(!progress.low&&!progress.message)return {title:'Drain the crossing',target:'altar'};
  if(!progress.message)return {title:'Enter Moon Gate',target:'vault'};
  if(!chartBeta&&!progress.fire.crown)return {title:'Ride the crater lift',target:'upLift'};
  return {title:'Boat to Brinebell',target:'skipper'}
 }
 function reefLog(){
- return [[progress.wins.includes('rivenReef'),'Riven’s challenge'],[progress.wins.includes('nella'),'Nella’s challenge'],[progress.low,'Reveal the causeway'],[progress.crest,'Defeat the Abyssal Sovereign'],[progress.message,'Receive the Tidal Crest']]
+ return [[progress.wins.includes('rivenReef'),'Riven’s challenge'],[progress.wins.includes('nella'),'Nella’s challenge'],[!moon.loose(),'Stop Reefrazor'],[progress.moon.unlocked,'Reveal the causeway'],[progress.crest,'Defeat the Abyssal Sovereign'],[progress.message,'Receive the Tidal Crest']]
 }
 function tideLanding(id){
  if(id==='cove'){
   enterRegion('cove',48,38,'up');toast('Brinebell Cove  ·  Fishing pier');return
  }
  const first=!progress.visited;progress.visited=true;
- enterRegion('reef',9,24,'right');
- if(first)talk('marina',['Sol’s shell picked up a pulse below this reef. The tide is rising against the moon.','Riven and Nella each hold a key to the sluice. Beat them both to open the path north.'],'Explore Moonwake Reef');
+ enterRegion('reef',9,43,'right');
+ if(first)talk('marina',['Sol’s shell picked up a pulse below this reef. The tide is rising against the moon.','Riven and Nella each hold a key to the sluice. Win both, then check the torn nets. Something is circling the gate.'],'Explore Moonwake Reef');
  else toast('Moonwake Reef  ·  '+(progress.low?'Low tide':'High tide'))
 }
 function reefMeet(o){
@@ -750,22 +489,23 @@ function reefMeet(o){
    talk(o.kind,lines,cleared?'Rematch':'Start battle',()=>lineup(o.kind));break
   }
   case 'altar':
-   if(progress.low){toast('The sluice is open. Head north.');break}
+   if(progress.moon.unlocked){moon.tidePanel();break}
    if(progress.wins.length<2){
     const goal=nextReef();talk('marina',['The sluice needs two keys. Win one from each of the two reef Seekers.'],goal.title,()=>go(goal.target));break
    }
+   if(moon.loose()){const q=moon.trail();talk('marina',['Something sliced right through the sluice nets. Find out what’s hunting here before we let the water through.'],q.title,()=>go(q.target));break}
    openSluice();break;
   case 'vault':
    if(!progress.low){toast('The crossing is underwater. Check the sluice.');break}
    enterRegion('shrine',9,18,'up');toast('Anchor Shrine');break;
   case 'reefExit':
-   enterRegion('reef',23,8,'down');toast('Moonwake Reef  ·  Moon Gate');break;
+   enterRegion('reef',44,9,'down');toast('Moonwake Reef  ·  Moon Gate');break;
   case 'keeper':
    if(progress.crest){showCrest();break}
    talk('marina',['Abyssalord has been holding this anchor together. That’s why we call it the Abyssal Sovereign.','Earn its trust in battle. Once the tide starts to turn, keep a close eye on your health.'],'Meet the guardian',()=>{progress.advice=true;remember();go('sovereign')});break;
   case 'sovereign':
    if(!progress.advice)talk('marina',['Just a moment, Seeker. Come and see me before you approach the guardian.'],'Talk to Marina',()=>go('keeper'));
-   else talk('marina',[progress.crest?'The guardian remembers you. You can spar again whenever you like.':'The anchor is shaking. Guard to build Signal, then strike while the water is calm.'],progress.crest?'Rematch':'Start battle',()=>lineup('sovereign'));
+   else talk('marina',[progress.crest?'The guardian remembers you. You can spar again whenever you like.':'The anchor is shaking. Guard to build Signal, then strike while the water is calm.'],progress.crest?'Rematch':'Meet Abyssalord',()=>progress.crest?lineup('sovereign'):moonScenes.rise());
    break;
   default:return false
  }
@@ -814,9 +554,7 @@ function twist(i){
  if(!d||d.type!=='sluice'||!d.tiles[i])return;
  d.tiles[i]=rot(d.tiles[i]);d.turns++;d.hint=-1;
  if(!flow(d.tiles).done)return;
- progress.low=true;remember();
- const old=world;world=chart('reef');
- openPanel('ebb',{old,started:now});sayLive('The causeway rises. The Moon Gate is open.')
+ moon.changeTide(true)
 }
 function hintTurn(){
  const i=inlet.find(n=>modal.tiles[n]!==pipeAnswer[n]);if(i==null)return;
@@ -1004,6 +742,7 @@ function duelNext(d){
   if(progress.fire.crown){talk('cinder',['The guardian bows. Looks like you still have its trust.']);return}
   talk('cinder',['The lava is receding! Infernodrake has given you a piece of the anchor. Look at the way it catches the light.'],'Take the Ember Crown',rewardCrown);return
  }
+ if(d.id==='sovereign'&&scene==='shrine'&&!progress.message)return moonScenes.restore();
  if(d.id==='sovereign'){talk('marina',['Look at the water. It’s following the moon again. The guardian has entrusted you with the Tidal Crest.'],'Take the Tidal Crest',showCrest);return}
  go(nextReef().target)
 }
@@ -1907,7 +1646,7 @@ const emberDoors=[
 ];
 const fireNPC=[{x:20,y:20,kind:'cinder',skin:'cinder'}];
 const emberStops={ember:[8,24],mine:[19,28],heart:[10,17]};
-const liftStop={type:'site',kind:'upLift',name:'Crater lift',x:29,y:16,action:'Ride',w:56,h:42};
+const liftStop={type:'site',kind:'upLift',name:'Crater lift',x:72,y:22,action:'Ride',w:56,h:42};
 function flameMap(id=region()){return Object.hasOwn(emberStops,id)}
 function wanderers(){return roamingHerd().filter(o=>!progress.field?.wild.includes(o.kind))}
 function roamingHerd(){return scene==='fen'?fenHerd:scene==='iron'?ironHerd:scene==='reach'?windHerd:scene==='pass'?snowHerd:scene==='spire'?flashHerd:scene==='wood'?leafHerd:scene==='ember'?roamers:scene==='coast'?shoal:[]}
@@ -1984,7 +1723,7 @@ function rideLift(to){
 function alight(){
  if(chartBeta||modal?.type!=='lift')return;
  if(modal.to==='reef'){
-  enterRegion('reef',29,16,'down');toast('Moonwake Reef  ·  Lift station');return
+  enterRegion('reef',72,22,'down');toast('Moonwake Reef  ·  Lift station');return
  }
  progress.fire.arrived=true;
  enterRegion('ember',8,24,'right');toast('Emberfall  ·  Mountain station')

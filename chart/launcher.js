@@ -1,6 +1,6 @@
 'use strict';
 // Host controls the lifetime and account scope. The world can request a named encounter, never an outcome or a reward.
-window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,details,battle,party,plan,coveSound}){
+window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,details,battle,party,plan,coveSound,moonReward}){
   const byId=id=>document.getElementById(id);
   const button=byId('lostChartLaunch'),dialog=byId('lostChartDialog');
   const viewport=byId('lostChartViewport'),status=byId('lostChartSave'),loading=byId('lostChartLoading');
@@ -116,6 +116,10 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
           const powered=cleared||roads.pier?.power===true;
           if((id==='pier:voltrix'&&powered)||(id==='route:0:1'&&!powered))return false;
         }
+        if(id.startsWith('moon:')){
+          if(!p.visited||p.area!=='reef'||p.roads?.active>=0||!/^moon:(aya|ivo|lux|sol)$/.test(id))return false;
+          if((id==='moon:lux'||id==='moon:sol')&&!p.low)return false;
+        }
         if(id.startsWith('steps:')||id==='route:1:2'){
           const roads=p.roads;
           if(roads?.active!==1||!Array.isArray(roads.won)||!roads.won.includes(0))return false;
@@ -152,6 +156,24 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       get sessionOnly(){return sessionOnly},
       details(){return active===frame?details?.():null},
       plan(id){return active===frame?plan?.(id):null},
+      // Only the parent grants a fixed reward for a completed, saved request.
+      reefReward(id){
+        if(active!==frame||!ready||parked||sessionOnly||!moonReward||!canPlay())return false;
+        try{
+          if(!slot||read()!==slot)return false;
+          const p=JSON.parse(slot),m=p.moon;
+          if(!p.visited||p.stage!==4||p.area!=='reef'||p.roads?.active>=0||!m?.accepted?.includes(id)||m.claimed?.includes(id))return false;
+          const all=(a,...ids)=>Array.isArray(a)&&ids.every(k=>a.includes(k));
+          const eligible={
+            nets:all(m.nets,0,1,2),fisher:m.rescued===true&&m.unlocked,
+            crystals:m.unlocked&&all(m.shards,0,1,2,3,4),
+            champion:all(p.wins,'rivenReef','nella')&&all(m.rivals,'aya','ivo','lux','sol'),
+            ruins:m.unlocked&&m.chest===true&&all(m.seals,0,1,2)&&all(m.rivals,'lux','sol')
+          };
+          if(!Object.hasOwn(eligible,id)||eligible[id]!==true)return false;
+          return moonReward(id,'has')?'received':moonReward(id)
+        }catch{return false}
+      },
       party(action='view',input){
         if(active!==frame||!party)return null;
         if(action!=='view'){
@@ -198,7 +220,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261225-steps1';
+    frame.src='chart/index.html?v=20261225-moon1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();

@@ -7,7 +7,7 @@ const towns=(()=>{
   // Centre, shop (Genesis uses its existing Market), residents, escape
   [null,null,[21,22],[25,21],[56,19]],
   [null,null,[13,23],[27,22],[65,22]],
-  [[10,21],[14,24],[10,23],[15,18],[18,25]],
+  [null,null,null,null,[41,37]],
   [[10,20],[13,25],[10,29],[14,21],[17,27]],
   [[22,32],[28,32],[20,31],[29,29],[24,26]],
   [[20,31],[26,30],[16,34],[26,26],[15,27]],
@@ -106,6 +106,7 @@ const towns=(()=>{
  }
  function seek(i,kind){
   close();
+  if(i===2&&['clinic','supplies'].includes(kind))return moon.service(kind);
   if(i===0&&['clinic','supplies'].includes(kind)){
    if(area()!==0||onRoad())travelKnown(0);
    return quay.service(kind==='clinic'?'clinic':'shop')
@@ -199,6 +200,7 @@ const towns=(()=>{
   if(i===0){
    action('Explore Genesis City',cityGuide,'',body)
   }else if(i===1)action('Tidal Coast guide',()=>{close();if(region()!=='coast')tidal.returnToCoast();if(region()==='coast')openPanel('map',{tab:1})},'',body);
+  if(i===2)action('Reef map and requests',()=>{close();if(region()!=='reef')travelKnown(2);if(region()==='reef')openPanel('map',{tab:2})},'',body);
   if(inCove)action('Brinebell Cove guide',()=>{close();openPanel('map',{tab:2})},'',body);
   node('h3',inCove?'Tidal Coast requests':'Local requests','',body);
   for(const n of [0,1]){
@@ -237,7 +239,8 @@ const towns=(()=>{
     closePanel();
     if(!won)return toast(name+' is still loose. Return when you’re ready.');
     progress.field.cleared.push(i);remember(true);
-    if(i===1)openPanel('tideClear',{started:now});
+    if(i===2)moonScenes.repair();
+    else if(i===1)openPanel('tideClear',{started:now});
     else if(i===0)quay.putOut(reports[0][1]);
     else talk('lyra',[reports[i][1]],'Continue')
    })
@@ -270,7 +273,7 @@ const towns=(()=>{
   },'primary',body);
   else if(!msg)node('p','Everyone is at full health.','note',body);
   action('My team',()=>team(),'',body);
-  action('Back to town',()=>{close();if(scene==='clinic'||scene==='surfClinic'||scene==='brineMedic')walkTo(findObj('exit'),findObj('exit'))},'',body)
+  action('Back to town',()=>{close();if(scene==='moonClinic')return go('moonExit');if(scene==='clinic'||scene==='surfClinic'||scene==='brineMedic')walkTo(findObj('exit'),findObj('exit'))},'',body)
  }
  function team(msg=''){
   if(previewMode)return toast('Leave preview to change your team.');
@@ -340,6 +343,7 @@ const towns=(()=>{
  }
  function drawLocal(c,a,t){
   if(a.index===4){
+   if(scene==='reef')return moonScenes.beast(c,a,t);
    if(scene==='coast')return tidal.drawStormvex(c,a,t);
    const r=pencil(c);
    for(let j=0;j<11;j++)r(a.x-16+j*3,a.y-4+(j%3),j%2?2:1,5,'#ff503b');

@@ -1579,8 +1579,9 @@ const shoal=species.map((kind,i)=>{
 });
 function outsideMap(id=scene){return ['awakening','skyvault','wellspring','sourcehall','emberdeep','crucible','undersea','archive','oldtown','starfall','orrery','dusk','beacon','trail','city','coast','cove','reef','shrine','ember','mine','heart','wood','canopy','root','spire','grid','summit','pass','glacier','icevault','reach','aerie','eye','iron','tunnels','foundry','fen','ruins','sanctum'].includes(id)}
 const tidalRooms=['surfClinic','fishMarket','sailLoft','tideLab','lifeboat','stormTower'];
-function region(id=scene){return outsideMap(id)?id:tidalRooms.includes(id)?'coast':['lodge','smithy'].includes(id)?'ember':brineRooms.includes(id)?'cove':'city'}
-function doors(){return region()==='coast'?tidalDoors:region()==='city'?cityBuildings:region()==='cove'?coveDoors:region()==='ember'?emberDoors:[]}
+const reefRooms=['moonClinic','moonMart','moonHome','moonLab','moonCave'];
+function region(id=scene){return outsideMap(id)?id:reefRooms.includes(id)?'reef':tidalRooms.includes(id)?'coast':['lodge','smithy'].includes(id)?'ember':brineRooms.includes(id)?'cove':'city'}
+function doors(){return region()==='reef'?moon.doors:region()==='coast'?tidalDoors:region()==='city'?cityBuildings:region()==='cove'?coveDoors:region()==='ember'?emberDoors:[]}
 function chart(id=region()){
  if(id==='trail')return buildRoad(progress.roads.active);
  if(inFinale(id))return finaleChart(id);
@@ -1596,9 +1597,10 @@ function chart(id=region()){
  if(onMountain(id))return stormMap(id);
  if(inWood(id))return woodChart(id);
  if(flameMap(id))return emberChart(id);
+ if(reefRooms.includes(id))return maps[id]||(maps[id]=moonRooms.build(id));
  if(id==='reef'){
   const key=progress.low?'ebb':'flood';
-  return maps[key]||(maps[key]=buildReef(progress.low))
+  return maps[key]||(maps[key]=buildMoonReef(progress.low))
  }
  if(id==='shrine')return maps.shrine||(maps.shrine=buildShrine());
  if(!maps[id])maps[id]=id==='coast'?buildTidalCoast():tidalRooms.includes(id)?buildTidalRoom(id):id==='cove'?buildBrineCove():brineRooms.includes(id)?buildBrineRoom(id):buildRoom(id==='smithy'?'forge':id==='lodge'?'inn':id);
@@ -1641,8 +1643,22 @@ function fieldRecords(data={}){
  const stamps=['lily','light','letter','tide'].filter(k=>Array.isArray(field.stamps)&&field.stamps.includes(k));
  return {seed,cleared,wild,jobs,stamps,brine:brineRecords(data),tide:tideRecords(data.stage===4?field.tide:null)}
 }
+// Opening the sluice is permanent. Its current tide can change without
+// discarding the crest, the key battles or progress in the later regions.
+function moonRecords(input,unlocked=false){
+ const m=input||{},keep=(list,ids)=>ids.filter(k=>Array.isArray(list)&&list.includes(k));
+ const found=keep(m.found,['moonCache0','moonCache1','moonCache2',...(unlocked?['moonCaveChest']:[])]);
+ return {unlocked,trace:[1,2].includes(m.trace)?m.trace:0,found,
+  used:Number.isSafeInteger(m.used)?Math.max(0,Math.min(found.length,m.used)):0,
+  rivals:keep(m.rivals,unlocked?['aya','ivo','lux','sol']:['aya','ivo']),
+  accepted:keep(m.accepted,['fisher','crystals','nets','champion','ruins']),
+  claimed:keep(m.claimed,['fisher','crystals','nets','champion','ruins']),
+  nets:keep(m.nets,[0,1,2]),shards:unlocked?keep(m.shards,[0,1,2,3,4]):[],
+  seals:unlocked?keep(m.seals,[0,1,2]):[],rescued:unlocked&&m.rescued===true,
+  chest:unlocked&&m.chest===true&&keep(m.seals,[0,1,2]).length===3}
+}
 function fresh(){
- return {field:fieldRecords(),roads:newRoads(),finale:newFinale(),origin:newOrigin(),kiln:newKiln(),deep:newDeep(),star:newStar(),dusk:newDusk(),fen:newFen(),iron:newIron(),wind:newWind(),ice:newIce(),storm:newStorm(),wood:newWood(),fire:newExpedition(),
+ return {moon:moonRecords(),field:fieldRecords(),roads:newRoads(),finale:newFinale(),origin:newOrigin(),kiln:newKiln(),deep:newDeep(),star:newStar(),dusk:newDusk(),fen:newFen(),iron:newIron(),wind:newWind(),ice:newIce(),storm:newStorm(),wood:newWood(),fire:newExpedition(),
   stage:0,lit:[],letter:0,area:'city',sightings:[],lead:null,forged:false,rang:false,sailed:false,shell:false,
   wins:[],visited:false,low:false,advice:false,crest:false,message:false}
 }
@@ -1662,8 +1678,10 @@ function readProgress(){
   const rang=forged&&data.rang===true,shell=rang&&data.shell===true;
   const visited=shell&&data.visited===true;
   const wins=['rivenReef','nella'].filter(k=>visited&&Array.isArray(data.wins)&&data.wins.includes(k));
-  const low=wins.length===2&&data.low===true;
-  const advice=low&&data.advice===true,crest=advice&&data.crest===true,message=crest&&data.message===true;
+  const unlocked=wins.length===2&&(data.low===true||data.moon?.unlocked===true);
+  const moon=moonRecords(visited?data.moon:null,unlocked);
+  const low=unlocked&&data.low===true;
+  const advice=unlocked&&data.advice===true,crest=advice&&data.crest===true,message=crest&&data.message===true;
   if(visited&&data.area==='reef')area='reef';
   if(low&&data.area==='shrine')area='shrine';
   // Each later chapter requires the preceding award. Stop the chain at
@@ -1702,7 +1720,7 @@ function readProgress(){
   const bookmark=data.bookmark;
   const safeTile=bookmark&&typeof bookmark.scene==='string'&&Number.isInteger(bookmark.x)&&Number.isInteger(bookmark.y)&&
    ['left','right','up','down'].includes(bookmark.dir)?{scene:bookmark.scene,x:bookmark.x,y:bookmark.y,dir:bookmark.dir,road:bookmark.road}:undefined;
-  return {field:fieldRecords(data),bookmark:safeTile,roads,finale,origin,kiln,deep,star,dusk,fen,iron,wind,ice,storm,wood,fire,wins,visited,low,advice,crest,message,stage:stage===2&&lit.length===3?3:stage,lit,area,sightings,
+  return {moon,field:fieldRecords(data),bookmark:safeTile,roads,finale,origin,kiln,deep,star,dusk,fen,iron,wind,ice,storm,wood,fire,wins,visited,low,advice,crest,message,stage:stage===2&&lit.length===3?3:stage,lit,area,sightings,
    lead:stage?'Tideclaw':null,forged,rang,
    sailed:stage===4&&(area!=='city'||data.sailed===true),shell,
    letter:[0,1,2,3].includes(data.letter)?data.letter:0}
@@ -1720,7 +1738,7 @@ function loadSlot(which='story',reset=false){
  if(which!==slot)return;
  progress=reset?fresh():sessionSlots[slot]||readProgress();
  closePanel();hasMoved=progress.stage>0;
- const [x,y]=finaleStops[progress.area]||originStops[progress.area]||kilnStops[progress.area]||deepStops[progress.area]||starStops[progress.area]||duskStops[progress.area]||fenStops[progress.area]||ironStops[progress.area]||windStops[progress.area]||polarStops[progress.area]||stormStops[progress.area]||forestStops[progress.area]||emberStops[progress.area]||(progress.area==='reef'?[9,24]:progress.area==='shrine'?[9,18]:progress.area==='coast'?[8,19]:progress.area==='cove'?[6,24]:progress.stage===4?[38,18]:[22,18]);
+ const [x,y]=finaleStops[progress.area]||originStops[progress.area]||kilnStops[progress.area]||deepStops[progress.area]||starStops[progress.area]||duskStops[progress.area]||fenStops[progress.area]||ironStops[progress.area]||windStops[progress.area]||polarStops[progress.area]||stormStops[progress.area]||forestStops[progress.area]||emberStops[progress.area]||(progress.area==='reef'?[9,43]:progress.area==='shrine'?[9,18]:progress.area==='coast'?[8,19]:progress.area==='cove'?[6,24]:progress.stage===4?[38,18]:[22,18]);
  place(progress.area,x,y,progress.stage===4?'right':'down');
  if(reset)remember();
  resumeRoad();
@@ -1730,6 +1748,7 @@ function loadSlot(which='story',reset=false){
  const room=tile.scene!==scene&&!outsideMap(tile.scene)&&doors().some(d=>d.kind===tile.scene);
  if(tile.scene!==scene&&!room)return;
  const base=scene,entry=player;
+ if(room&&tile.scene==='moonCave'&&!progress.low)return;
  if(room)place(tile.scene,7,10,'up');
  if(walkable(tile.x,tile.y)&&!(onRoad()&&tile.x>=nextGate())){
   player={x:tile.x,y:tile.y,dir:tile.dir};follower={...player};hasMoved=true
@@ -1737,6 +1756,10 @@ function loadSlot(which='story',reset=false){
 }
 function place(id,x,y,dir){
  if(!chartAllowsArea(id))return;
+ if(id==='reef'||id==='shrine'||reefRooms.includes(id)){
+  progress.moon??=moonRecords(null,progress.low);
+  moon.init()
+ }
  scene=id;world=chart(id);step=null;pause();until=0;
  player={x,y,dir};follower={...player};stageFade=now;resize()
 }

@@ -341,22 +341,21 @@ function reefDetails(c,t){
    const dx=s*(68+i*3),dy=(t/36+i*9)%43;
    r(152+dx,48+dy,1,4,'#c5fff9')
   }
-  drawGuardian(c,px(9),py(8),t)
- }else{
-  if(!chartBeta&&progress.message)drawLiftStation(c,px(liftStop.x),py(liftStop.y),t);
-  if(progress.low){
-   for(let j=0;j<4;j++){
-    let v=py(14)-j*16-(t/135)%16;
-    r(px(23)-2,v,4,1,'#fff3c5');r(px(23)-1,v-1,2,1,'#ffffe2')
+  if(progress.crest)drawGuardian(c,px(9),py(8),t);
+  else{
+   // Only the eyes and the wake surface until the first introduction.
+   for(let j=0;j<3;j++){
+    const a=(t/2000+j/3)%1;
+    c.beginPath();c.ellipse(px(9),py(8)-12,8+38*a,4+9*a,0,0,Math.PI*2);
+    c.strokeStyle='rgba(119,250,245,'+(1-a)+')';c.stroke()
+   }
+   for(const u of [-10,10]){
+    r(px(9)+u-4,py(8)-16,9,4,'#632785');r(px(9)+u-3,py(8)-16,7,2,'#fff19c')
    }
   }
-  for(let j=0;j<8;j++){
-   const a=j*Math.PI/4+t/1700,v=22+Math.sin(j+t/500);
-   r(376+Math.cos(a)*v,94+Math.sin(a)*v*.83,2,2,progress.low?'#fffbd6':'#89d9ff')
-  }
-  for(const v of reefPeople.slice(1)){
-   if(progress.wins.includes(v.kind))r(px(v.x)-5,py(v.y)+1,11,2,'#ffcd63')
-  }
+ }else{
+  if(!chartBeta&&progress.message)drawLiftStation(c,px(liftStop.x),py(liftStop.y),t);
+  moon.paint(c,t)
  }
 }
 function reefLabel(o,at,active){
@@ -412,20 +411,6 @@ function sluiceScreen(d){
  const left=side?x+w*.55:x+18,width=side?w*.40:w-36;
  if(side||!compact)text(wet.length+' / 8 channels connected',left+width/2,b-(side?102:85),14,dim,'center',600,width);
  button(left,b-60,width,43,'Hint · Turn one tile',hintTurn,'sea')
-}
-function ebbScreen(d){
- let {x,y,w,h,cx,b}=centered(427,518);
- text('The water recedes',cx,y+33,21,cream,'center',800,w-34);
- const s=Math.min((h-153)/196,(w-28)/184),sw=184*s,sh=196*s;
- const left=cx-sw/2,top=y+59;
- g.save();g.imageSmoothingEnabled=false;g.beginPath();g.roundRect(left,top,sw,sh,9);g.clip();
- const k=reduced?1:clamp((now-d.started)/1600,0,1);
- g.drawImage(d.old.cv,284,72,184,196,left,top,sw,sh);
- if(k>0)g.drawImage(world.cv,284,72+196*(1-k),184,196*k,left,top+sh*(1-k),sw,sh*k);
- if(k<1){g.fillStyle='#76f3e7';g.fillRect(left,top+(1-k)*sh-1,sw,3)}
- g.restore();
- text('The path to Moon Gate is open.',cx,b-81,15,aqua,'center',700,w-26);
- button(x+14,b-62,w-28,46,'Cross the causeway',()=>go('vault'))
 }
 function crestEmblem(cx,cy,r){
  disk(cx,cy,r,'#653f40','#ffdd8b',3);disk(cx,cy,r*.91,'#f2ad52');
@@ -818,6 +803,7 @@ function fieldGuide(){
 }
 function lastScreen(){brine.complete()}
 function regionMap(){
+ if(region()==='reef')return moonScenes.map(modal);
  if(region()==='cove')return brine.map(modal);
  if(region()==='coast')return tidal.map(modal);
  if(onRoad()&&progress.roads.active===1)return steps.map(modal);
@@ -859,7 +845,7 @@ function journal(){
  const slim=H<460;
  const {x,y,w,h,cx,b}=centered(slim?540:425,530);
  text('Seeker journal',x+18,y+27,21,cream);closeButton(x+w-28,y+27);
- const forest=inWood(),mountain=flameMap(),reef=thirdMap(),later=progress.stage===4&&region()!=='city';
+ const forest=inWood(),mountain=flameMap(),reef=thirdMap()||region()==='reef',later=progress.stage===4&&region()!=='city';
  const card=inDeep()&&progress.deep.letter;
  const steps=inFinale()?finaleLog():inOrigin()?originLog():inKiln()?kilnLog():inDeep()?deepLog():inStar()?starLog():inDusk()?duskLog():inFen()?fenLog():inIron()?ironLog():inWind()?windLog():inSnow()?snowLog():onMountain()?stormLog():forest?treeSteps():mountain?craterSteps():reef?reefLog():later?[
   [progress.sailed,'Cross the bay'],[coastalBonds()===3,'Wild marks  ·  '+coastalBonds()+'/3'],
