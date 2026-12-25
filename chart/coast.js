@@ -820,6 +820,7 @@ function lastScreen(){brine.complete()}
 function regionMap(){
  if(region()==='cove')return brine.map(modal);
  if(region()==='coast')return tidal.map(modal);
+ if(onRoad()&&progress.roads.active===1)return steps.map(modal);
  if(onRoad()&&progress.roads.active===0)return pier.map();
  const id=region(),land=chart(id),thin=H<480,cols=id==='city'?(thin?4:W>=365?3:2):thin?((id==='wood'||id==='spire'||id==='pass'||id==='glacier'||id==='reach'||id==='aerie'||id==='iron'||id==='tunnels'||inFinale(id)||inOrigin(id)||inKiln(id)||inDeep(id)||inStar(id)||inDusk(id)||inFen(id))&&W>=530?4:3):2;
  const {x,y,w,h,cx,b}=centered(thin?630:475,610);

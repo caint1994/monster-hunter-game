@@ -12389,6 +12389,11 @@ function storyOpponentPlan(id){
   if(id==="pier:voltrix")return {id,title:"Barcode escape · Voltrix",names:["Voltrix"]};
   if(id==="pier:angler")return {id,title:"Route 1 · Angler Nori",trainer:"Angler Nori",
     names:["Tideclaw","Emberfang","Mossback"],maxLevel:20};
+  if(id==="steps:coralith")return {id,title:"Barcode escape · Coralith",names:["Coralith"],maxLevel:21};
+  if(id==="steps:diver")return {id,title:"Route 2 · Diver Oona",trainer:"Diver Oona",
+    names:["Gustrel","Tideclaw","Mossback"],maxLevel:21};
+  if(id==="steps:surfer")return {id,title:"Route 2 · Surfer Finnan",trainer:"Surfer Finnan",
+    names:["Blazetail","Razorfinn","Voltrix"],maxLevel:21};
   const route=/^route:([0-9]|1[0-4])(?::([1-9]))?$/.exec(id);
   if(route){
     const i=Number(route[1]),slot=Number(route[2]||0);
@@ -12450,7 +12455,8 @@ function launchArenaEncounter(plan,team,finished,preview){
   // The original route levels and guardian level serve as ceilings.
   // A trained squad can outlevel them. Riven keeps the recorded Lv 1 foe.
   const level=id==="riven"?1:Math.min(team[0].level,plan.maxLevel??50);
-  const soloDuel=id.startsWith("duel:")&&team.length===1;
+  // A lone starter gets the regular duel adjustment against Coralith.
+  const soloDuel=team.length===1&&(id.startsWith("duel:")||id==="steps:coralith");
   // A solo Tideclaw can face both early Thunder escapes before a second scan.
   const soloEscape=team.length===1&&(id==="pier:voltrix"||id==="escape:1");
   const soloNella=soloDuel&&id==="duel:nella";

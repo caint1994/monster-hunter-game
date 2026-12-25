@@ -838,3 +838,138 @@ test(engineName+' / Brinebell Cove interiors, errands, tuning posts and the Grea
   assert.deepEqual(errors,[])
  }finally{await context.close()}
 });
+
+test(engineName+' / Coral Steps paths, rivals, shrine bells and the Coralith crossing',{timeout:120000},async()=>{
+ const [,options]=profiles.find(([,p])=>p.viewport.width===390)||profiles[0];
+ const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ try{
+  await isolate(context);
+  const save={stage:4,area:'cove',sailed:true,forged:true,rang:true,shell:true,lead:'Tideclaw',
+   sightings:['Gustrel','Coralith','Razorfinn'],field:{cleared:[0,1]},roads:{won:[0],active:1}};
+  await context.addInitScript(save=>{
+   if(window!==window.top||localStorage.getItem('scanbornLostChartV1'))return;
+   const lead={barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:7,xp:10,attack:23,defence:19};
+   localStorage.setItem('monsterCollection',JSON.stringify([lead]));
+   localStorage.setItem('scanbornStoryPartyV1',JSON.stringify({order:[lead.barcode],hp:[[lead.barcode,12]]}));
+   localStorage.setItem('scanbornLostChartV1',JSON.stringify(save));
+  },save);
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  async function story(){
+   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
+   return page.frames().find(f=>f.url().includes('/chart/index.html'))
+  }
+  await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
+  let frame=await story();
+  const position=await frame.waitForFunction(()=>{
+   const b=buttons.find(o=>o.label==='Steps map');
+   return b&&{x:b.x+b.w/2,y:b.y+b.h/2}
+  });
+  const point=await position.jsonValue(),view=frame.locator('#world');
+  if(options.hasTouch)await view.tap({position:point});else await view.click({position:point});
+  assert.equal(await frame.evaluate(()=>modal?.type),'map');
+  const tour=await frame.evaluate(()=>{
+   const s=progress.roads,p=s.steps;
+   function visit(dest,type,n){
+    go(dest);
+    for(let j=0;j<400&&(step||route.length||arrive);j++)moveFrame(160);
+    if(modal?.type!==type||n!==undefined&&modal?.n!==n)throw Error(dest+' opened '+modal?.type+' at '+player.x+','+player.y);
+    draw()
+   }
+   function tap(label){
+    draw();
+    const q=buttons.find(o=>o.label===label);
+    if(!q)throw Error('Missing '+label);
+    clickAt(q.x+q.w/2,q.y+q.h/2,1)
+   }
+   function gate(x){
+    if(nextGate()!==x||Array.from({length:world.H},(_,y)=>walkable(x,y)).some(Boolean))throw Error('Gate '+x+' bypassed')
+   }
+   function beat(n){
+    openPanel('roadBattle',{i:1,n});endRouteBattle(1,true);draw();closePanel()
+   }
+   gate(18);tap('Rivals');tap('Pearls');tap('Bells');tap('Route');
+   visit('stepsDiver','rivalIntro',0);visit('roadNote','chartNote');visit('stepsChest0','stepsFind',0);
+   const hp=chartHost.party().roster[0].hp;
+   closePanel();tap('Steps map');tap('Heal · Kit ×1');
+   const healed=chartHost.party().roster[0];
+   visit('roadRival','rivalIntro',0);beat(0);gate(50);
+   visit('stepsChest1','stepsFind',1);visit('stepsDiver','stepsDuel');visit('stepsIvo','dialogue');visit('stepsChest2','stepsFind',2);
+   visit('stepsBell0','rivalIntro',1);beat(1);gate(66);
+   visit('stepsLen','dialogue');visit('roadRival2','stepsAlert');visit('stepsSurfer','stepsAlert');
+   visit('stepsChest3','stepsFind',3);
+   for(const i of [0,1]){
+    visit('stepsBell'+i,'stepsBell',i);
+    const d=modal;
+    for(let j=0;j<d.turns.length;j++)for(let n=0;n<3&&d.turns[j];n++)tap('Turn '+(j+1));
+    if(!d.tuned||p.bells.length!==i+1)throw Error('Bell '+i+' failed');
+    draw()
+   }
+   tap('View pearls');tap('Rose pearl');
+   const jumped=[scene,player.x,player.y];
+   visit('eastRoad','stepsAlert');
+   // Arena settlement and loss are tested with the real bridge in chart-arena.
+   p.clear=true;openPanel('stepsClear',{started:now});draw();steps.finish();
+   if(objectFor('stepsBeast'))throw Error('Coralith still on the path');
+   gate(82);visit('stepsChest4','stepsFind',4);visit('stepsSurfer','stepsDuel');
+   visit('eastRoad','rivalIntro',2);beat(2);
+   visit('stepsTess','dialogue');visit('stepsChest5','stepsFind',5);
+   const exit=!!pathTo(player,[objectFor('eastRoad')]);
+   return {hp,healed:healed.hp===healed.max,jumped,exit,count:roadRivals().length}
+  });
+  assert.deepEqual(tour,{hp:12,healed:true,jumped:['trail',8,43],exit:true,count:3});
+  await page.reload({waitUntil:'domcontentloaded'});frame=await story();
+  assert.deepEqual(await frame.evaluate(()=>[scene,roadGoal().target,progress.roads.steps,objects().some(o=>o.kind.startsWith('stepsChest'))]),
+   ['trail','eastRoad',{clear:true,diver:false,surfer:false,bells:[0,1],found:[0,1,2,3,4,5],used:1},false]);
+  // A completed crossing from the smaller map stays open in either direction.
+  await page.evaluate(old=>localStorage.setItem('scanbornLostChartV1',JSON.stringify(old)),{...save,area:'reef',visited:true,roads:{active:1,won:[0,1],back:true}});
+  await page.reload({waitUntil:'domcontentloaded'});frame=await story();
+  assert.deepEqual(await frame.evaluate(()=>{
+   const result=[roadGoal().target,roadWins(1),steps.surge()];
+   go('westRoad');
+   for(let j=0;j<400&&(step||route.length||arrive);j++)moveFrame(160);
+   if(modal?.type!=='ferry')throw Error('Cannot reach Sol’s boat');
+   land();return [...result,scene,player.x,player.y]
+  }),['westRoad',3,false,'cove',48,38]);
+  assert.equal((await collection(page)).length,1);
+  assert.deepEqual(errors,[])
+ }finally{await context.close()}
+});
+
+test(engineName+' / Coralith challenge tap does not leak into battle controls',{timeout:90000},async()=>{
+ const options=engineName==='firefox'?{viewport:{width:390,height:844}}:{...devices['iPhone 13'],viewport:{width:390,height:844}};
+ const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ try{
+  await isolate(context);
+  await context.addInitScript(()=>{
+   if(window!==window.top)return;
+   const team=[['Tideclaw','water'],['Emberfang','fire'],['Mossback','nature']].map(([name,familyId],i)=>({
+    barcode:i?'599999999999'+i:'FIRST-HUNT',name,familyId,rarity:'Common',level:12,xp:10,attack:23,defence:19}));
+   localStorage.setItem('monsterCollection',JSON.stringify(team));
+   localStorage.setItem('scanbornStoryPartyV1',JSON.stringify({order:team.map(m=>m.barcode),hp:[]}));
+   localStorage.setItem('scanbornLostChartV1',JSON.stringify({stage:4,area:'cove',lead:'Tideclaw',sailed:true,
+    forged:true,rang:true,shell:true,sightings:['Gustrel','Coralith','Razorfinn'],field:{cleared:[0,1]},
+    roads:{active:1,won:[0],beaten:[2,2]},bookmark:{scene:'trail',road:1,x:60,y:29,dir:'right'}}));
+  });
+  const page=await context.newPage();
+  await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
+  await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
+  const frame=page.frames().find(f=>f.url().includes('/chart/index.html'));
+  await page.evaluate(()=>{
+   window.firstBattleClicks=[];
+   document.addEventListener('click',e=>{if(e.target.closest('#battleArena'))window.firstBattleClicks.push(e.target.id)},true)
+  });
+  for(const label of ['Quest','Battle Coralith']){
+   const point=await frame.waitForFunction(name=>{
+    const b=buttons.find(o=>o.label===name);return b&&{x:b.x+b.w/2,y:b.y+b.h/2}
+   },label);
+   const position=await point.jsonValue();
+   if(options.hasTouch)await frame.locator('#world').tap({position});else await frame.locator('#world').click({position})
+  }
+  await page.locator('#battleArena').waitFor({state:'visible'});
+  await page.waitForTimeout(460);
+  assert.deepEqual(await page.evaluate(()=>window.firstBattleClicks),[]);
+  assert.equal(await page.locator('#squadSwitchPanel').isVisible(),false);
+  assert.match(await page.locator('#battleArena').innerText(),/Coralith/i)
+ }finally{await context.close()}
+});

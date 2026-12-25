@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const source=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
-const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier',
+const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps',
   'dusk-and-starfall','undersea-and-emberdeep','wellspring','awakening','world','rivals','duels'];
 const scripts=chapters.map(name=>[name,new vm.Script(source('chart/'+name+'.js'),{filename:name+'.js'})]);
 
@@ -65,6 +65,10 @@ test('all 90 rival battles use the advertised squads and open each road only on 
       if(i===0&&n===1){
         run("meetRoad(pier.people().find(o=>o.kind==='pierVolt'));pier.engage()");
         assert.equal(settle('pier:voltrix').roads.pier.power,true);
+      }
+      if(i===1&&n===2){
+        run("meetRoad(steps.people().find(o=>o.kind==='stepsBeast'));steps.engage()");
+        assert.equal(settle('steps:coralith').roads.steps.clear,true);
       }
       const id='route:'+i+(n?':'+n:'');
       const trainer=run('routeTrainer('+i+','+n+')');
@@ -237,4 +241,104 @@ test('legacy crossings stay open, pier finds are unique, and a rejected heal cos
     {found:[0],used:1,angler:false,power:false});
   assert.deepEqual(sanitize('{active:0,beaten:[1],pier:{found:[1,0,3,2],used:-1}}'),
     {found:[0,1],used:0,angler:false,power:false});
+});
+
+test('Coral Steps side battles use distinct squads and never count as crossing victories',()=>{
+  const {run,settle}=world();
+  for(const [id,trainer,team] of [
+    ['steps:diver','Diver Oona',['Gustrel','Tideclaw','Mossback']],
+    ['steps:surfer','Surfer Finnan',['Blazetail','Razorfinn','Voltrix']]
+  ]){
+    assert.equal(plan(id).trainer,trainer);
+    assert.deepEqual([...plan(id).names],team);
+    assert.equal(plan(id).maxLevel,21);
+  }
+  assert.equal(plan('steps:unknown'),null);
+  run("scene='trail';progress.roads=restoreRoads({stage:4,roads:{won:[0],active:1,beaten:[2,1]}})");
+  const fight=kind=>run("meetRoad(steps.people().find(o=>o.kind==='"+kind+"'));steps.engage()");
+  fight('stepsDiver');
+  settle('steps:diver',{won:false});
+  assert.equal(run('progress.roads.steps.diver'),false);
+  fight('stepsDiver');
+  assert.equal(settle('steps:diver').roads.steps.diver,true);
+  fight('stepsDiver');
+  settle('steps:diver',{checkpoint:false});
+  assert.equal(run('modal.again'),true);
+  assert.equal(run('roadGoal().target'),'roadRival1');
+  run('meetRoad(roadRivals()[1]);challengeRoad(1)');
+  settle('route:1:1');
+  assert.equal(run('roadGoal().target'),'stepsBeast');
+  fight('stepsBeast');
+  settle('steps:coralith');
+  fight('stepsSurfer');
+  const after=settle('steps:surfer').roads;
+  assert.equal(run('modal.type'),'stepsWin');
+  assert.equal(after.steps.diver,true);
+  assert.equal(after.steps.surfer,true);
+  assert.equal(after.beaten[1],2);
+  assert.deepEqual(after.won,[0]);
+  assert.equal(run('roadGoal().target'),'roadRival2');
+});
+
+test('Coralith locks the final rival until victory, persists on loss and stays gone after reload',()=>{
+  const {run,requests,settle}=world();
+  run("scene='trail';progress.roads=restoreRoads({stage:4,roads:{won:[0],active:1,beaten:[2,2]}})");
+  assert.equal(run('nextGate()'),66);
+  assert.equal(run('roadGoal().target'),'stepsBeast');
+  run("openPanel('stepsDuel',{key:'surfer'});steps.engage()");
+  run("openPanel('rivalIntro',{i:1,n:2});challengeRoad(1)");
+  assert.equal(requests.length,0);
+  const fight=()=>run("meetRoad(steps.people().find(o=>o.kind==='stepsBeast'));steps.engage()");
+  assert.deepEqual([...plan('steps:coralith').names],['Coralith']);
+  assert.equal(plan('steps:coralith').maxLevel,21);
+  fight();
+  settle('steps:coralith',{won:false});
+  assert.equal(run('progress.roads.steps.clear'),false);
+  assert.equal(run('nextGate()'),66);
+  fight();
+  const save=settle('steps:coralith').roads;
+  assert.equal(save.steps.clear,true);
+  assert.equal(save.beaten[1],2);
+  assert.deepEqual(save.won,[0]);
+  assert.equal(run('modal.type'),'stepsClear');
+  run('progress.roads=restoreRoads(progress)');
+  assert.equal(run("steps.people().some(o=>o.kind==='stepsBeast')"),false);
+  assert.equal(run('nextGate()'),82);
+  assert.equal(run('roadGoal().target'),'roadRival2');
+  run("openPanel('stepsAlert');steps.engage()");
+  assert.equal(requests.length,0);
+});
+
+test('legacy crossings, discovery gates and one-use field kits survive Coral Steps reloads',()=>{
+  const {run,chartHost,writes}=world();
+  run("scene='trail';progress.roads=restoreRoads({stage:4,roads:{won:[0,1],active:1}})");
+  assert.equal(run('nextGate()'),Infinity);
+  assert.equal(run('progress.roads.steps.clear'),true);
+  assert.equal(run("steps.people().some(o=>o.kind==='stepsBeast')"),false);
+  run("const chest=steps.objects().find(o=>o.kind==='stepsChest0');meetRoad(chest);meetRoad(chest)");
+  assert.equal(writes.length,1);
+  assert.deepEqual(writes[0].roads.steps.found,[0]);
+  chartHost.party=action=>action?null:{order:['A'],roster:[{code:'A',hp:0,max:70}]};
+  run('steps.useKit()');
+  assert.equal(run('progress.roads.steps.used'),0);
+  chartHost.party=()=>({order:['A'],roster:[{code:'A',hp:70,max:70}]});
+  run('steps.useKit()');
+  assert.equal(run('progress.roads.steps.used'),0);
+  let treatments=0;
+  chartHost.party=action=>action==='centre'?++treatments:{order:['A'],roster:[{code:'A',hp:0,max:70}]};
+  run('const towns={refreshAfterBattle(){}};steps.useKit();steps.useKit()');
+  assert.equal(treatments,1);
+  assert.equal(writes.at(-1).roads.steps.used,1);
+  const restore=run('restoreRoads');
+  for(const [wins,clear,count] of [[0,true,1],[1,true,3],[2,false,4],[2,true,5],[3,false,6]]){
+    const steps={found:[0,1,2,3,4,5,0,-1,6],used:9,clear,diver:true,surfer:true,bells:[0,1,1,2]};
+    const roads={won:wins===3?[0,1]:[0],active:1,beaten:[2,wins],steps};
+    const saved=restore({stage:4,roads}).steps;
+    assert.deepEqual([...saved.found],Array.from({length:count},(_,i)=>i));
+    assert.equal(saved.used,count);
+    assert.equal(saved.clear,count>=5);
+    assert.equal(saved.diver,wins>=1);
+    assert.equal(saved.surfer,count>=5);
+    assert.deepEqual([...saved.bells],wins>=2?[0,1]:[]);
+  }
 });
