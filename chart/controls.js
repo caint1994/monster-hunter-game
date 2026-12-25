@@ -588,6 +588,11 @@ screenEl.addEventListener('pointerdown',e=>{
  try{screenEl.setPointerCapture(e.pointerId)}catch{}
  const p=point(e);if(startAtlasDrag(e,p))return;if(!startGlideTouch(p,e.pointerId))clickAt(p.x,p.y,e.pointerId)
 });
+// Menu opens on pointerdown. Cancel the follow-up click from that canvas touch
+// before it can land on a newly visible menu button. Menu taps start outside the canvas.
+screenEl.addEventListener('touchend',e=>{
+ if(e.cancelable&&modal?.type==='fieldMenu')e.preventDefault()
+},{passive:false});
 screenEl.addEventListener('pointermove',e=>{
  const p=point(e);
  if(moveAtlasDrag(e,p))return;
