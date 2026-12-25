@@ -112,6 +112,19 @@ const fieldMenu=(()=>{
     });
     pointTo(first,true);
   }
+  // Report the actual scene, not the next chapter in the save's quest progress.
+  function location(){
+    const route=onRoad()?crossings[progress.roads.active]:null;
+    const district=districts[districtIndex()];
+    const area=route?.name||areaNames[scene]||district?.name||'';
+    const chapter=previewMode?'Preview':onRoad()?(route?'Route '+route.number:''):
+      district?'Chapter '+String(districtIndex()+1).padStart(2,'0'):'';
+    return {area,chapter};
+  }
+  chartHost.onLocation?.(()=>{
+    const {area,chapter}=location();
+    return area&&chapter?chapter+' · '+area:'';
+  });
   function open(){
     if(modal||chartHost.paused)return;
     openPanel('fieldMenu');
@@ -126,8 +139,9 @@ const fieldMenu=(()=>{
     }
     currentDetails=chartHost.details();
     profileButton.lastElementChild.textContent=currentDetails.name;
-    byId('fieldArea').textContent=areaNames[scene]||districts[districtIndex()].name;
-    byId('fieldChapter').textContent=previewMode?'Preview':onRoad()?'Route '+crossings[progress.roads.active].number:'Chapter '+String(districtIndex()+1).padStart(2,'0');
+    const {area,chapter}=location();
+    byId('fieldArea').textContent=area;
+    byId('fieldChapter').textContent=chapter;
     root.hidden=false;screenEl.blur();screenEl.setAttribute('aria-hidden','true');
     updateClock();clock=setInterval(updateClock,15000);
     show(main);draw();

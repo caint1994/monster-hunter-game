@@ -6,7 +6,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
   const viewport=byId('lostChartViewport'),status=byId('lostChartSave'),loading=byId('lostChartLoading');
   const max=beta?3:16;
   const back=byId('storyReturn');
-  let active=null,sessionOnly=false,slot=null,timer,parked=false,ready=false,resumeWorld;
+  let active=null,sessionOnly=false,slot=null,timer,parked=false,ready=false,resumeWorld,storyLocation;
   function hide(){
     if(dialog.open)dialog.close();
     document.documentElement.classList.remove('chart-playing');
@@ -15,11 +15,16 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
   // current quest, party position, and any preview that is separate from the real save.
   function suspend(){
     if(!active||parked)return;
+    // Ask the live world once, before parking it. This is display-only context.
+    let label;
+    try{if(ready)label=storyLocation?.()}catch{}
+    const context=typeof label==='string'&&label.length<=80&&
+      /^(?:Chapter \d{2}|Route \d{2}|Preview) · [^\r\n]+$/.test(label)?' · '+label:'';
     parked=true;
     document.documentElement.classList.add('story-away');
     hide();
     back.hidden=false;
-    back.textContent='‹  Return to story';
+    back.textContent='‹  Return to story'+context;
   }
   function showWorld(){
     parked=false;back.hidden=true;
@@ -55,7 +60,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
     active=null;
     clearTimeout(timer);
     child.remove();
-    parked=false;ready=false;resumeWorld=null;
+    parked=false;ready=false;resumeWorld=null;storyLocation=null;
     document.documentElement.classList.remove('story-away');
     back.hidden=false;
     back.textContent='Open story';
@@ -92,6 +97,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       get sessionOnly(){return sessionOnly},
       details(){return active===frame?details?.():null},
       onResume(callback){if(active===frame)resumeWorld=callback},
+      onLocation(callback){if(active===frame&&typeof callback==='function')storyLocation=callback},
       visit(key){
         if(active!==frame||!ready||parked||!visit)return false;
         suspend();
@@ -126,7 +132,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261225-story2';
+    frame.src='chart/index.html?v=20261225-story-return1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();
