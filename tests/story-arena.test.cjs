@@ -721,6 +721,49 @@ test("a lone Tideclaw can cross the final Cinder Cut gate after Blazetail",async
   }
 });
 
+test("Fernway rivals and the escaped Briarhorn give story EXP without capture or ladder progress",async()=>{
+  const teams=new Set();
+  for(const [key,name,wins,cap] of [["lyle","Forager Lyle",1,34],["hazel","Ranger Hazel",2,35],
+    ["syl","Keeper Syl",3,36],["briarhorn","Briarhorn",3,36],["arlo","Watcher Arlo",3,37]]){
+    const app=world([{...starter,level:23}]);
+    const fern={trace:wins===3?2:0,clear:key==="arlo"};
+    const slot=JSON.stringify({stage:4,roads:{active:3,won:[0,1,2],beaten:[0,0,0,wins],fern}});
+    app.bridge.write(slot);
+    const id="fern:"+key,plan=app.bridge.plan(id);
+    assert.equal(plan.maxLevel,cap);
+    if(key==="briarhorn")assert.deepEqual([...plan.names],["Briarhorn"]);
+    else{
+      assert.equal(plan.trainer,name);
+      assert.equal(new Set(plan.names).size,3);
+      teams.add(plan.names.join(" "));
+    }
+    const outcome=open(app,id);
+    assert.ok(app.el("battleLog").textContent.includes(name));
+    await fight(app);
+    assert.deepEqual(outcome,[true],name);
+    assert.ok(Number(metrics(app)["Squad EXP"])>0);
+    await returnToWorld(app);
+    assert.equal(app.bridge.read(),slot);
+    assert.deepEqual(collection(app).map(m=>m.barcode),[starter.barcode]);
+    for(const ladder of ["standardCleared","rivalCleared"])assert.equal(app.read("monsterDiscoveryExpansion")?.[ladder]||0,0);
+  }
+  assert.equal(teams.size,4);
+});
+
+test("a lone Tideclaw can defeat both Fernway rivals with Voltrix",async()=>{
+  for(const level of [18,23])for(const slot of [1,3]){
+    const app=world([{...starter,level}]);
+    const roads={active:3,won:[0,1,2],beaten:[0,0,0,slot],fern:{trace:2,clear:slot===3}};
+    app.bridge.write(JSON.stringify({stage:4,roads}));
+    const id="route:3:"+slot;
+    assert.ok(app.bridge.plan(id).names.includes("Voltrix"));
+    const outcome=open(app,id);
+    await fight(app);
+    assert.deepEqual(outcome,[true],id+" at level "+level);
+    await returnToWorld(app);
+  }
+});
+
 test("Emberfall and Lava Caves rivals validate location and score three-opponent battles without capture",async()=>{
   const teams=new Set();
   for(const [key,name] of [["nix","Courier Nix"],["orin","Prospector Orin"],["mae","Glassblower Mae"],

@@ -94,10 +94,12 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       if(active!==frame||!ready||parked||(!preview&&sessionOnly)||!battle||
          typeof id!=='string'||typeof finished!=='function'||!canPlay())return false;
       const cut=id.startsWith('cut:');
+      const fern=id.startsWith('fern:');
+      if(fern&&!/^fern:(lyle|hazel|syl|arlo|briarhorn)$/.test(id))return false;
       const fall=id.startsWith('fall:');
       if(fall&&(beta||!/^fall:(nix|orin|mae|holt|iris)$/.test(id)))return false;
       if(cut&&!/^cut:(miner|stoker|scout|blazetail)$/.test(id))return false;
-      if(beta&&(cut||id==='escape:3'||id==='duel:tyrant'||/^route:2(?::|$)/.test(id)))return false;
+      if(beta&&(cut||fern||id==='escape:3'||id==='duel:tyrant'||/^route:[23](?::|$)/.test(id)))return false;
       // Recheck the durable slot before starting a fight that can earn EXP.
       // A parked world cannot launch a second battle. Only its own result can resume it.
       if(!preview)try{
@@ -154,6 +156,17 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
           if(id==='cut:stoker'&&wins<2)return false;
           if(id==='cut:blazetail'&&(!traced||clear))return false;
           if((id==='cut:scout'||id==='route:2:2')&&!clear)return false;
+        }
+        if(fern||id==='route:3:3'){
+          const roads=p.roads;
+          if(roads?.active!==3||!Array.isArray(roads.won)||![0,1,2].every(i=>roads.won.includes(i)))return false;
+          const done=roads.won.includes(3),wins=done?4:roads.beaten?.[3];
+          if(!done&&(!Number.isInteger(wins)||wins<1||wins>3))return false;
+          const traced=wins===3&&roads.fern?.trace===2;
+          const clear=done||traced&&roads.fern.clear===true;
+          if(id==='fern:hazel'&&wins<2||id==='fern:syl'&&wins<3)return false;
+          if(id==='fern:briarhorn'&&(!traced||clear))return false;
+          if((id==='fern:arlo'||id==='route:3:3')&&!clear)return false;
         }
         if(id.startsWith('route:')){
           const [,road,slotIndex='0']=id.split(':'),i=Number(road);
@@ -246,7 +259,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261225-fall1';
+    frame.src='chart/index.html?v=20261225-fern1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();

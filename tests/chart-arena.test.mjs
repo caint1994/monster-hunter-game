@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const source=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
-const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','moonwake','moon-scenes','emberfall',
+const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','moonwake','moon-scenes','emberfall',
   'dusk-and-starfall','undersea-and-emberdeep','wellspring','awakening','world','rivals','duels'];
 const scripts=chapters.map(name=>[name,new vm.Script(source('chart/'+name+'.js'),{filename:name+'.js'})]);
 
@@ -73,6 +73,10 @@ test('all 90 rival battles use the advertised squads and open each road only on 
       if(i===2&&n===2){
         run("meetRoad(objectFor('cutMina'));meetRoad(objectFor('cutTag'));meetRoad(objectFor('cutBeast'));cut.engage()");
         assert.equal(settle('cut:blazetail').roads.cut.clear,true);
+      }
+      if(i===3&&n===3){
+        run("meetRoad(objectFor('fernGuide'));meetRoad(objectFor('fernTag'));meetRoad(objectFor('fernBeast'));fern.engage()");
+        assert.equal(settle('fern:briarhorn').roads.fern.clear,true);
       }
       const id='route:'+i+(n?':'+n:'');
       const trainer=run('routeTrainer('+i+','+n+')');
@@ -525,4 +529,71 @@ test('fireglass caches stay unique and healing spends a kit only when the party 
   assert.equal(run('progress.fire.fall.used'),1);
   const invalid=run('fallRecord({found:[9,6,-1,3,2,2,77],used:40,lens:true,rivals:["iris","nix","nix","invented"],brake:true})');
   assert.deepEqual(JSON.parse(JSON.stringify(invalid)),{found:[2,3],used:2,lens:false,rivals:['nix'],brake:false,warned:false});
+});
+
+test('Fernway gates require the four main duels and rescuing Briarhorn, never optional wins',()=>{
+ const {run,settle,requests}=world();
+ run("scene='trail';world={post:{x:11,y:23}};progress.roads=restoreRoads({stage:4,roads:{active:3,won:[0,1,2]}})");
+ const meet=kind=>run("meetRoad(objectFor('"+kind+"'))");
+ const fight=kind=>{meet(kind);run('fern.engage()')};
+ const check=(gate,goal)=>assert.deepEqual([...run('progress.roads=restoreRoads(progress);[nextGate(),roadGoal().target]')],[gate,goal]);
+ const main=(n)=>{
+  meet(n?'roadRival'+n:'roadRival');run('challengeRoad(3)');settle('route:3'+(n?':'+n:''))
+ };
+ check(18,'roadRival');
+ fight('fernLyle');assert.equal(requests.length,0);
+ main(0);check(40,'roadRival1');
+ fight('fernLyle');settle('fern:lyle',{won:false});
+ fight('fernLyle');settle('fern:lyle');
+ fight('fernLyle');settle('fern:lyle',{checkpoint:false});
+ check(40,'roadRival1');
+ main(1);fight('fernHazel');settle('fern:hazel');check(62,'roadRival2');
+ main(2);check(73,'fernGuide');
+ run("openPanel('rivalIntro',{i:3,n:3});challengeRoad(3);openPanel('fernCard',{page:'alert'});fern.engage()");
+ fight('fernArlo');assert.equal(requests.length,0);
+ assert.equal(run("!!objectFor('fernBeast')"),false);
+ meet('fernTag');check(73,'fernGuide');
+ meet('fernGuide');check(73,'fernTag');
+ meet('fernTag');check(73,'fernBeast');
+ fight('fernSyl');settle('fern:syl');check(73,'fernBeast');
+ fight('fernBeast');settle('fern:briarhorn',{won:false});check(73,'fernBeast');
+ fight('fernBeast');const save=settle('fern:briarhorn');
+ assert.equal(save.roads.fern.clear,true);assert.deepEqual(save.roads.won,[0,1,2]);
+ assert.equal(run('modal.type'),'fernClear');
+ check(84,'roadRival3');
+ assert.equal(run("!!objectFor('fernBeast')||!!objectFor('fernTag')"),false);
+ fight('fernArlo');settle('fern:arlo');check(84,'roadRival3');
+ main(3);check(Infinity,'eastRoad');
+ assert.deepEqual([...run('progress.roads.fern.rivals')],['lyle','hazel','syl','arlo'])
+});
+
+test('Fernway restores completed roads, rejects inaccessible finds and spends each field kit once',()=>{
+ const {run,writes,chartHost}=world();
+ run("scene='trail';world={post:{x:11,y:23}};progress.roads=restoreRoads({stage:4,roads:{active:3,won:[0,1,2,3],back:true}})");
+ assert.equal(run("roadGoal().target"),'westRoad');
+ assert.equal(run('progress.roads.fern.clear'),true);
+ run("let seed=objectFor('fernSeed0');meetRoad(seed);meetRoad(seed)");
+ assert.equal(writes.length,1);assert.equal(run('fern.kits()'),1);
+ chartHost.party=action=>action?false:{order:['A'],roster:[{code:'A',hp:2,max:50}]};
+ run('fern.heal()');assert.equal(run('fern.kits()'),1);
+ let healed=0;
+ chartHost.party=action=>action==='centre'?++healed:{order:['A'],roster:[{code:'A',hp:2,max:50}]};
+ run('const towns={refreshAfterBattle(){}};fern.heal();fern.heal()');
+ assert.equal(healed,1);
+ for(const n of [1,0,2,0]){
+  run("meetRoad(objectFor('fernAltar"+n+"'));for(let i=0;i<3;i++)for(let j=0;j<3&&modal.dials[i];j++)fern.turn(i);fern.turn(1)")
+ }
+ assert.deepEqual([...run('progress.roads=restoreRoads(progress);progress.roads.fern.lit')],[0,1,2]);
+ assert.equal(run('fern.kits()'),0);
+ assert.equal(writes.length,5);
+ const restore=run('restoreRoads');
+ for(const [wins,clear,count] of [[0,true,1],[1,true,3],[2,true,5],[3,false,7],[3,true,9],[4,false,10]]){
+  const fern={found:[-1,0,1,2,3,4,5,5,6,7,8,9,10],used:50,trace:2,clear,rivals:['lyle','syl','hazel','syl','arlo','bad'],lit:[1,0,1,2,5]};
+  const roads={won:wins===4?[0,1,2,3]:[0,1,2],active:3,beaten:[2,3,3,wins],fern};
+  const p=restore({stage:4,roads}).fern;
+  assert.equal(p.found.length,count);assert.equal(p.used,count);
+  assert.equal(p.trace,wins>=3?2:0);assert.equal(p.clear,count>=9);
+  assert.equal(p.rivals.length,count>=9?4:wins);assert.equal(p.lit.length,Math.min(3,wins));
+  if(wins===3){fern.trace=1;assert.equal(restore({stage:4,roads}).fern.clear,false)}
+ }
 });

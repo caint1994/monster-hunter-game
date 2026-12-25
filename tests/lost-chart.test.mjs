@@ -615,6 +615,39 @@ test('Cinder Cut rechecks the saved crossing and investigation after a reload, i
   assert.deepEqual(available(traced,true),[]);
 });
 
+test('Fernway rivals and the escaped Briarhorn reopen only at their saved checkpoints',()=>{
+  const ids=['fern:lyle','fern:hazel','fern:syl','fern:briarhorn','fern:arlo','route:3:3','fern:unknown'];
+  function available(roads,beta=false){
+    const launched=[];
+    const {game,frame,slot}=fixture(beta,{battle:id=>{launched.push(id);return true}});
+    game.start();
+    const save=JSON.stringify({stage:4,roads});
+    frame().scanbornChart.write(save);
+    for(const id of ids){
+      game.close();game.start();
+      const bridge=frame().scanbornChart;
+      bridge.ready();
+      assert.equal(bridge.battle(id,()=>{}),launched.includes(id),id);
+      assert.equal(slot.value,save);
+    }
+    return launched;
+  }
+  const base={active:3,won:[0,1,2],beaten:[0,0,0,3]};
+  const traced={...base,fern:{trace:2,clear:false}};
+  const trainers=ids.slice(0,3),after=[...trainers,'fern:arlo','route:3:3'];
+  assert.deepEqual(available({...traced,active:2}),[]);
+  for(const i of base.won)assert.deepEqual(available({...traced,won:base.won.filter(v=>v!==i)}),[]);
+  for(const wins of [0,2.5,4,'3',null])assert.deepEqual(available({...traced,beaten:[0,0,0,wins]}),[]);
+  for(const wins of [1,2])assert.deepEqual(available({...traced,beaten:[0,0,0,wins]}),trainers.slice(0,wins));
+  assert.deepEqual(available(base),trainers);
+  assert.deepEqual(available({...base,fern:{trace:1,clear:true}}),trainers);
+  assert.deepEqual(available(traced),[...trainers,'fern:briarhorn']);
+  assert.deepEqual(available({...base,fern:{trace:2,clear:true}}),after);
+  assert.deepEqual(available({active:3,won:[0,1,2,3]}),after);
+  assert.deepEqual(available(traced,true),[]);
+  assert.deepEqual(available({active:3,won:[0,1,2,3]},true),[]);
+});
+
 test('crater challengers check the durable save, floor, forge gloves and release scope',()=>{
   function canFight(id,area,overrides={},beta=false){
     let launched=false;
