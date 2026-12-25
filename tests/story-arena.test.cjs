@@ -201,6 +201,67 @@ test("a route trainer rewards the real squad without advancing the rival ladder"
   await returnToWorld(app);
 });
 
+test("the pier checks the saved road, first rival and power before a story battle",()=>{
+  const app=world(),pier={active:0,beaten:[1]};
+  const reject=(stage,roads,...ids)=>{
+    app.bridge.write(JSON.stringify({stage,roads}));
+    const snapshot=Array.from(app.storage);
+    for(const id of ids){
+      assert.equal(app.bridge.battle(id,()=>assert.fail("locked challenge")),false,id);
+      assert.equal(app.bridge.paused,false);
+    }
+    assert.deepEqual(Array.from(app.storage),snapshot);
+  };
+  const both=["pier:angler","pier:voltrix"];
+  reject(3,pier,...both);
+  reject(4,{...pier,active:1},...both);
+  reject(4,{active:0,beaten:[0]},...both);
+  reject(4,{active:0,beaten:["1"]},...both);
+  reject(4,pier,"route:0:1","pier:unknown","pier:voltrix:1");
+  reject(4,{...pier,pier:{power:1}},"route:0:1");
+  for(const roads of [{...pier,pier:{power:true}},{active:0,won:[0]}]){
+    reject(4,roads,"pier:voltrix");
+    for(const id of ["route:0:1","pier:angler"]){
+      const rematch=world();
+      rematch.bridge.write(JSON.stringify({stage:4,roads}));
+      open(rematch,id);
+    }
+  }
+});
+
+test("a solo Tideclaw can resolve the pier escape, earn EXP and keep damage without a capture",async()=>{
+  const app=world();
+  app.bridge.write(JSON.stringify({stage:4,roads:{active:0,beaten:[1]}}));
+  const outcomes=open(app,"pier:voltrix");
+  assert.match(app.el("battleLog").textContent,/Tideclaw.*Voltrix/);
+  await fight(app);
+  assert.deepEqual(outcomes,[true]);
+  await returnToWorld(app);
+  assert.equal(collection(app).length,1);
+  const [lead]=collection(app);
+  assert.ok(lead.xp>starter.xp||lead.level>starter.level);
+  const [saved]=app.bridge.party().roster;
+  assert.ok(saved.hp>0&&saved.hp<saved.max);
+});
+
+test("Angler Nori is an optional three-foe battle with rematches and no ladder progress",async()=>{
+  const app=world();
+  const slot=JSON.stringify({stage:4,roads:{active:0,beaten:[1]}});
+  app.bridge.write(slot);
+  const plan=app.bridge.plan("pier:angler");
+  assert.equal(plan.trainer,"Angler Nori");
+  assert.deepEqual([...plan.names],["Tideclaw","Emberfang","Mossback"]);
+  const outcomes=open(app,plan.id);
+  await fight(app);
+  assert.deepEqual(outcomes,[true]);
+  await returnToWorld(app);
+  assert.equal(app.bridge.read(),slot);
+  assert.equal(collection(app).length,1);
+  assert.equal(app.read("monsterDiscoveryExpansion")?.rivalCleared||0,0);
+  assert.ok(app.bridge.party("centre"));
+  open(app,plan.id);
+});
+
 test("same battle controls for a wild sighting, a chapter duel and the final guardian",async()=>{
   for(const [id,opponent] of [["wild:Gustrel","Gustrel"],["duel:nella","Voltrix"],["finale","Krakenor"]]){
     const app=world([{...starter,level:100,xp:0}]);
@@ -286,11 +347,11 @@ test("abandoning a queued story turn restores the selected team and invalidates 
 });
 
 test("preview battles use a stand-in, disable items and leave saves untouched even on a win",async()=>{
-  for(const roster of [[],[starter]]){
+  for(const [id,roster=[]] of [["riven"],["riven",[starter]],["pier:voltrix"],["pier:angler"]]){
     const app=world(roster);
     const before=Array.from(app.storage),outcomes=[];
     assert.equal(app.read("monsterInventory").potion,2);
-    assert.equal(app.bridge.practice("riven",won=>outcomes.push(won)),true);
+    assert.equal(app.bridge.practice(id,won=>outcomes.push(won)),true);
     assert.match(app.el("playerBattleMonster").children.find(c=>c.id==="p").textContent,/Tideclaw.*Level 50/);
     assert.equal(app.el("battleItemsButton").disabled,true);
     await app.el("battleItemsButton").click();

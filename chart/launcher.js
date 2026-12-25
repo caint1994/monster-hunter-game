@@ -106,6 +106,16 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
           if(!areas[i]||p.area!==areas[i]||p.roads?.active>=0||p.field?.cleared?.includes(i))return false;
         }
         if(id.startsWith('wild:')&&p.field?.wild?.includes(id.slice(5)))return false;
+        if(id==='pier:angler'||id==='pier:voltrix'||id==='route:0:1'){
+          const roads=p.roads;
+          if(roads?.active!==0)return false;
+          const cleared=Array.isArray(roads.won)&&roads.won.includes(0);
+          const wins=roads.beaten?.[0];
+          if(!cleared&&(!Number.isInteger(wins)||wins<1))return false;
+          // Saves that already cleared Route 01 keep their crossing and rematches.
+          const powered=cleared||roads.pier?.power===true;
+          if((id==='pier:voltrix'&&powered)||(id==='route:0:1'&&!powered))return false;
+        }
         if(id.startsWith('route:')){
           const [,road,slotIndex='0']=id.split(':'),i=Number(road);
           if(p.roads?.active!==i)return false;
@@ -178,7 +188,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261225-menu1';
+    frame.src='chart/index.html?v=20261225-pier1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();

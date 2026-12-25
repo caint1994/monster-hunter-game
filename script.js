@@ -12364,6 +12364,9 @@ function storyOpponentPlan(id){
     "Emberfang Voltrix Frosthorn","Prismwing Razorfinn Virofang","Solmystra Zephyris Voltrix"
   ];
   if(typeof id!=="string")return null;
+  if(id==="pier:voltrix")return {id,title:"Barcode escape · Voltrix",names:["Voltrix"]};
+  if(id==="pier:angler")return {id,title:"Route 1 · Angler Nori",trainer:"Angler Nori",
+    names:["Tideclaw","Emberfang","Mossback"],maxLevel:20};
   const route=/^route:([0-9]|1[0-4])(?::([1-9]))?$/.exec(id);
   if(route){
     const i=Number(route[1]),slot=Number(route[2]||0);
@@ -12426,10 +12429,12 @@ function launchArenaEncounter(plan,team,finished,preview){
   // A trained squad can outlevel them. Riven keeps the recorded Lv 1 foe.
   const level=id==="riven"?1:Math.min(team[0].level,plan.maxLevel??50);
   const soloDuel=id.startsWith("duel:")&&team.length===1;
-  // Nella's compulsory Thunder duel precedes many players' second scan.
+  // Both compulsory Thunder fights can precede a player's second scan.
+  // The pier comes first, when a solo Tideclaw may still be level 1.
+  const soloPier=team.length===1&&id==="pier:voltrix";
   const soloNella=soloDuel&&id==="duel:nella";
-  const pressure=plan.trainer?[0,.65,.80,1][team.length]:soloNella ? .50 : soloDuel ? .70 : 1;
-  const relief=id==="riven" ? .18 : soloNella ? .40 : soloDuel ? .20 : 0;
+  const pressure=plan.trainer?[0,.65,.80,1][team.length]:soloPier ? .40 : soloNella ? .50 : soloDuel ? .70 : 1;
+  const relief=id==="riven" ? .18 : soloPier ? .50 : soloNella ? .40 : soloDuel ? .20 : 0;
   const foes=plan.names.map((name,index)=>{
     const family=families.find(f=>f.forms.some(form=>form.name===name));
     if(!family)return null;

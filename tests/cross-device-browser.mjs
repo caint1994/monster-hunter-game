@@ -451,3 +451,79 @@ test(engineName+' / Genesis City doors, harbour stamps and the Cindercub inciden
   assert.deepEqual(errors,[]);
  }finally{await context.close()}
 });
+
+test(engineName+' / Sunwake Pier gates, side paths and manual field kits',{timeout:90000},async()=>{
+ const [,options]=profiles.find(([,p])=>p.viewport.width===390)||profiles[0];
+ const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ try{
+  await isolate(context);
+  await context.addInitScript(()=>{
+   if(window!==window.top||localStorage.getItem('scanbornLostChartV1'))return;
+   const first={barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:7,xp:10,attack:23,defence:19};
+   localStorage.setItem('monsterCollection',JSON.stringify([first]));
+   localStorage.setItem('scanbornStoryPartyV1',JSON.stringify({order:[first.barcode],hp:[[first.barcode,12]]}));
+   localStorage.setItem('scanbornLostChartV1',JSON.stringify({stage:4,area:'city',lead:'Tideclaw',field:{cleared:[0]},roads:{active:0}}));
+  });
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  const story=async()=>{
+   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
+   return page.frames().find(f=>f.url().includes('/chart/index.html'));
+  };
+  await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
+  let frame=await story();
+  const icon=await frame.waitForFunction(()=>{
+   const b=buttons.find(b=>b.label==='Pier map');
+   return b&&{x:b.x+b.w/2,y:b.y+b.h/2};
+  });
+  const world=frame.locator('#world'),position=await icon.jsonValue();
+  if(options.hasTouch)await world.tap({position});else await world.click({position});
+  assert.equal(await frame.evaluate(()=>modal?.type),'map');
+  const tour=await frame.evaluate(()=>{
+   function visit(dest,type,rival){
+    go(dest);
+    for(let n=0;n<400&&(step||route.length||arrive);n++)moveFrame(160);
+    if(modal?.type!==type||rival!=null&&modal.n!==rival)throw Error(dest+' opened '+modal?.type+' at '+player.x+','+player.y);
+    draw();closePanel()
+   }
+   function useKit(){
+    openPanel('map');draw();
+    const button=buttons.find(b=>b.label==='Heal · Kit ×1');
+    if(!button)throw Error('Missing field kit');
+    clickAt(button.x+button.w/2,button.y+button.h/2,1)
+   }
+   function checkGate(x){
+    if(nextGate()!==x||Array.from({length:world.H},(_,y)=>walkable(x,y)).some(Boolean))throw Error('Open crossing at '+x)
+   }
+   const s=progress.roads;
+   checkGate(18);
+   visit('roadNote','chartNote');
+   visit('pierChest0','pierFind');
+   const before=chartHost.party().roster[0].hp;
+   useKit();
+   const after=chartHost.party().roster[0];
+   // Asking to travel past a locked crossing must redirect to the current objective.
+   visit('eastRoad','rivalIntro',0);
+   s.beaten[0]=1;
+   checkGate(34);
+   visit('pierChest1','pierFind');
+   useKit(); // Full HP must not spend a kit.
+   visit('pierAngler','pierDuel');
+   visit('roadRival1','pierAlert');
+   s.pier.power=true;
+   checkGate(49);
+   visit('pierChest2','pierFind');
+   visit('pierChest3','pierFind');
+   visit('roadRival1','rivalIntro',1);
+   s.won.push(0);
+   remember(true);
+   return {before,healed:after.hp===after.max,blocked:!!objectFor('pierVolt'),ferry:!!pathTo(player,[objectFor('eastRoad')])}
+  });
+  assert.deepEqual(tour,{before:12,healed:true,blocked:false,ferry:true});
+  await page.reload({waitUntil:'domcontentloaded'});
+  frame=await story();
+  assert.deepEqual(await frame.evaluate(()=>[scene,progress.roads.pier.found.length,progress.roads.pier.used,
+   objects().filter(o=>o.type==='treasure').length,chartHost.party().roster.every(m=>m.hp===m.max)]),['trail',4,1,0,true]);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close()}
+});

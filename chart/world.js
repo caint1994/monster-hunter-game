@@ -65,11 +65,12 @@ function resize(){
  if(scene==='beacon')Z=Math.min(Math.max(H/440,W/398),H/235);
  if(scene==='heart')Z=Math.min(Math.max(H/336,W/336),H/195);
  if(scene==='shrine')Z=Math.min(Math.max(H/336,W/304),H/195);
+ if(onRoad()&&progress.roads.active===0)Z=Math.min(Math.max(W/222,H/435),H/188,2.6);
  surface.width=Math.ceil(W/Z);surface.height=Math.ceil(H/Z);mainLayer=surface.getContext('2d');mainLayer.imageSmoothingEnabled=false;
  if(modal?.type==='fieldMenu')draw();
 }
 function beings(){
- if(onRoad())return roadRivals();
+ if(onRoad())return progress.roads.active===0?[...roadRivals(),...pier.people()]:roadRivals();
  if(inFinale())return finaleBeings();
  if(inOrigin())return originBeings();
  if(inKiln())return kilnBeings();
@@ -181,6 +182,8 @@ function walkTo(spot,object=null,after=null){
  if(object?.kind==='vault'&&!progress.low){toast('The path is submerged. Open the sluice.');return}
  const start=step?step.to:player;
  let ends=object&&!['exit','building','gate','bell','site'].includes(object.type)?Object.values(dirs).map(([x,y])=>loc(spot.x+x,spot.y+y)):[spot];
+ // Leave room for the escaped Scanborn's larger field sprite.
+ if(object?.kind==='pierVolt')ends.push(...Object.values(dirs).map(([x,y])=>loc(spot.x+2*x,spot.y+2*y)));
  let path=pathTo(start,ends);
  if(!path&&!object){for(let i=1;i<=2&&!path;i++){
   let group=[];for(let a=-i;a<=i;a++)for(let b=-i;b<=i;b++)if(Math.abs(a)+Math.abs(b)===i)group.push(loc(spot.x+a,spot.y+b));
@@ -188,7 +191,7 @@ function walkTo(spot,object=null,after=null){
  }}
  if(!path){toast('Try a clear path nearby.');return}
  walkTarget=object?.walker?object.kind:null;route=path;routeTarget=path.at(-1)||null;
- arrive=object?()=>{if(distance(player,object)<=1)interact(object,after)}:null;
+ arrive=object?()=>{if(distance(player,object)<=(object.kind==='pierVolt'?2:1))interact(object,after)}:null;
 }
 function go(dest){
  if(modal)closePanel();
@@ -206,7 +209,8 @@ function moveFrame(dt){
   step.f+=dt/145;
   if(step.f<1)return;
   follower={x:player.x,y:player.y,dir:player.dir};player={...step.to,dir:player.dir};step=null;
-  if(onRoad()&&player.x===nextGate()-4&&player.dir==='right'){
+  if(onRoad()&&player.x===nextGate()-4&&player.dir==='right'&&
+     (progress.roads.active!==0||!pier.outage()&&Math.abs(player.y-27)<=1&&!arrive)){
    player.dir='right';meetRoad(roadRivals()[roadWins(progress.roads.active)]);return
   }
   if(!route.length&&!arrive&&!outsideMap()&&player.x===7&&player.y===11){changeRoom(region());return}
@@ -220,6 +224,9 @@ function moveFrame(dt){
   clearRoute();player.dir=dir;
   const [dx,dy]=dirs[dir];goal=loc(player.x+dx,player.y+dy);
   if(!walkable(goal.x,goal.y)){
+   if(onRoad()&&progress.roads.active===0&&dir==='right'&&goal.x===nextGate()){
+    go(roadGoal().target);return
+   }
    if(outsideMap()&&dir==='up'){
     const d=doors().find(b=>same(b,player));if(d)interact({...d,type:'building'})
    }
@@ -237,6 +244,7 @@ function useAction(){
 function interact(o,after=null){
  pause();if(o.type!=='building')player.dir=facing(player,o);
  if(o.local)return towns.meet(o);
+ if(o.pier&&onRoad())return meetRoad(o);
  if(o.type==='treasure')return quay.collect(o);
  if(o.walker)return quay.chat(o);
  if(!outsideMap()&&o.type==='person'&&quay.hostSkin(scene))return quay.counter(scene);
@@ -285,7 +293,7 @@ function interact(o,after=null){
    break;
   case 'marina':
    if(progress.stage===3&&towns.blockDeparture(0))return;
-   if(progress.stage===3)talk('marina',['All three relays are singing together. I can hear a fourth signal coming from the far side of the bay!','Scout Rowan is waiting on Sunwake Pier. Beat both rival squads to open Route 01 and catch the ferry to Tidal Coast.'],'Finish chapter',()=>{progress.stage=4;remember();openPanel('end')});
+   if(progress.stage===3)talk('marina',['All three relays are singing together. I can hear a fourth signal coming from the far side of the bay!','Scout Rowan is waiting on Sunwake Pier. The ferry lights keep flickering. Check the generator on your way to Tidal Coast.'],'Finish chapter',()=>{progress.stage=4;remember();openPanel('end')});
    else talk('marina',[progress.stage===2?'We need three relay signals to guide the ferry home. Follow the gold markers around town.':'The bay is covered in static. Lyra and Riven might know what happened.']);break;
   case 'sailor':talk('sailor',[progress.stage===4?'The beacon’s shining again. Thanks, Seeker!':'The boat’s been circling for hours. Someone needs to fix those relays!']);break;
   case 'merchant':if(!previewMode)return towns.shop();talk('merchant',['No coins needed today. Here’s a tip from the harbour market.','Look for orange crystals by the lily pond, the north lookout and the south beach. Each turns blue when you scan it.']);break;
