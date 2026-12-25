@@ -1,0 +1,39 @@
+#townPanel{
+ color:#182e49;background:#fff9e9;border:3px solid #fef3c6;border-radius:14px;
+ width:min(calc(100% - 32px),422px);margin:auto;padding:0;overflow:auto;
+ max-height:calc(100dvh - 60px);box-shadow:0 0 0 3px #15253d,0 9px 0 2px #0a1b3866;
+ font:600 15px/1.4 "DejaVu Sans",Arial,sans-serif;overscroll-behavior:contain;touch-action:pan-y;
+}
+#townPanel::backdrop{background:#061631a6}
+#townPanel header{display:flex;position:sticky;top:0;align-items:center;justify-content:space-between;
+ padding:13px 15px;background:#17334d;border-bottom:4px solid #ebad47;color:#fff6dc;z-index:1}
+#townPanel small{display:block;font-weight:800;font-size:11px;letter-spacing:.055em;text-transform:uppercase;color:#156352}
+#townPanel header small{color:#86e4cd}
+#townPanel h2{font-size:24px;letter-spacing:-.035em;margin:1px 0 0}
+#townPanel h3{font-size:14px;margin:9px 0 0;text-transform:uppercase;letter-spacing:.05em}
+#townPanel .townBody,#townPanel .bench{display:grid;gap:11px;grid-template-columns:minmax(0,1fr)}
+#townPanel .townBody{padding:16px 15px 19px}
+#townPanel p{margin:0}
+#townPanel .note,#townPanel .warning{font-size:14px;color:#445974}
+#townPanel .warning{color:#952e26}
+#townPanel button{appearance:none;cursor:pointer;touch-action:manipulation;
+ background:#fce6a7;border:2px solid #233d53;border-radius:9px;font:800 14px/1.24 "DejaVu Sans",Arial,sans-serif;
+ color:#132944;min-height:44px;padding:8px;box-shadow:0 2px 0 #233d53}
+#townPanel .cross{background:#264864;color:white;border-color:#658599;font-size:24px;min-width:44px;line-height:1}
+#townPanel .light{background:#fff9e9}
+#townPanel .primary{background:#69e1bb}
+#townPanel .alert{background:#fc9f76}
+#townPanel button:active{transform:translateY(2px);box-shadow:none}
+#townPanel button:focus-visible{outline:3px solid #148097;outline-offset:2px}
+#townPanel .request{text-align:left;padding:12px;background:#ffefc1}
+#townPanel .request span{display:block;color:#415469;margin-top:5px;font-weight:600}
+#townPanel .pair{display:grid;grid-template-columns:1.5fr 1fr;gap:9px}
+#townPanel .member{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:#f4ecd4;border:1px solid #ded2ae;padding:8px;border-radius:10px}
+#townPanel img{width:100%;height:min(22vh,185px);object-fit:contain}
+#townPanel .member img{width:60px;height:57px}
+#townPanel .stats{flex:1;min-width:112px;line-height:1.2}
+#townPanel .meter{overflow:hidden;background:#c8c8b1;border:1px solid #586571;border-radius:6px;height:9px;margin:5px 0}
+#townPanel .meter div{background:#20ae87;height:100%}
+#townPanel .tools{display:flex;gap:6px;flex-wrap:wrap;flex-basis:100%}
+#townPanel .tools:empty{display:none}
+#townPanel .tools button{flex:auto;font-size:13px;padding:5px}

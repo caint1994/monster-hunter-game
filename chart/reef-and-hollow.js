@@ -861,7 +861,7 @@ function startDuel(id){
  if(id==='tyrant'&&!progress.fire.bridge)return;
  const foe=rivals[id];
  if(useHostArena())return storyEncounter('duel:'+id,won=>{
-  if(!won){closePanel();toast('Your squad is rested. Return to '+foe.opponent+' to retry.');return}
+  if(!won){closePanel();toast('Check your team’s HP. Return to '+foe.opponent+' to retry.');return}
   const result={id,foe,result:'win'};
   recordDuelVictory(result);
   duelNext(result)
@@ -1909,7 +1909,8 @@ const fireNPC=[{x:20,y:20,kind:'cinder',skin:'cinder'}];
 const emberStops={ember:[8,24],mine:[19,28],heart:[10,17]};
 const liftStop={type:'site',kind:'upLift',name:'Crater lift',x:29,y:16,action:'Ride',w:56,h:42};
 function flameMap(id=region()){return Object.hasOwn(emberStops,id)}
-function wanderers(){return scene==='fen'?fenHerd:scene==='iron'?ironHerd:scene==='reach'?windHerd:scene==='pass'?snowHerd:scene==='spire'?flashHerd:scene==='wood'?leafHerd:scene==='ember'?roamers:scene==='coast'?shoal:[]}
+function wanderers(){return roamingHerd().filter(o=>!progress.field?.wild.includes(o.kind))}
+function roamingHerd(){return scene==='fen'?fenHerd:scene==='iron'?ironHerd:scene==='reach'?windHerd:scene==='pass'?snowHerd:scene==='spire'?flashHerd:scene==='wood'?leafHerd:scene==='ember'?roamers:scene==='coast'?shoal:[]}
 function hasPyro(){return fireSpecies.some(k=>progress.sightings.includes(k))}
 function teamNames(){return progress.stage>0?['Tideclaw']:[]}
 function newExpedition(){

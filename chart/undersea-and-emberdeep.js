@@ -739,7 +739,7 @@ function endDeepBattle(won){
  if(scene!=='archive'||modal?.type!=='trainingBattle'||!modal.deep)return;
  closePanel();stageFade=now;
  if(won===true){progress.deep.won=true;remember();playPulse()}
- else toast('Tideclaw has rested. Return to the glass to try again.');
+ else toast('Check your team’s HP. Return to the glass to try again.');
  draw()
 }
 function playPulse(){openPanel('resonance',{started:now})}
@@ -2148,7 +2148,7 @@ function endKilnBattle(won){
  if(scene!=='crucible'||modal?.type!=='trainingBattle'||!modal.kiln)return;
  closePanel();stageFade=now;
  if(won===true&&progress.kiln.rung){progress.kiln.won=true;remember();listenKiln()}
- else toast('Tideclaw has rested. Return to the casting to retry.');
+ else toast('Check your team’s HP. Return to the casting to retry.');
  draw()
 }
 function listenKiln(){

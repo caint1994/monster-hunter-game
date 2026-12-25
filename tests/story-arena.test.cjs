@@ -133,7 +133,7 @@ test("story wins level up the saved monster, keep surplus EXP and leave old ladd
   assert.equal(collection(reload)[0].xp,saved.xp);
 });
 
-test("story defeat has no rewards and can return or retry",async()=>{
+test("story defeat keeps zero HP and blocks a retry until the player chooses to heal",async()=>{
   const app=world();
   const outcomes=open(app);
   await fight(app,true);
@@ -143,6 +143,11 @@ test("story defeat has no rewards and can return or retry",async()=>{
   assert.equal(app.read("monsterHunterEconomy")||0,0);
   assert.equal(app.read("monsterHunterMissions")?.lifetimeWins||0,0);
   await returnToWorld(app);
+  assert.equal(app.bridge.party().roster[0].hp,0);
+  assert.equal(app.bridge.battle("riven",()=>assert.fail("all down")),false);
+  assert.equal(app.bridge.party("potion",starter.barcode),null);
+  const healed=app.bridge.party("centre").roster[0];
+  assert.equal(healed.hp,healed.max);
   const retry=open(app);
   await fight(app);
   assert.deepEqual(retry,[true]);
@@ -310,6 +315,7 @@ test("one saved starter carries its levels through both opening routes and the R
     const [before]=collection(app);
     let won=false;
     for(let attempt=0;attempt<3&&!won;attempt++){
+      assert.ok(app.bridge.party("centre"),"heal at the town stop before each challenge");
       const outcome=open(app,id);
       assert.equal(app.el("playerBattleMonster").children.find(c=>c.id==="p").textContent,
         "Tideclaw • Level "+before.level);
@@ -390,4 +396,59 @@ test("the world receives the earned Riven result and saves the relay quest befor
   assert.equal(run("modal.type"),"dialogue");
   assert.equal(run("readProgress().stage"),2);
   assert.equal(collection(app)[0].xp,84);
+});
+
+test("the saved travelling order picks the opening fighter, rejects invalid edits and carries damage between wins",async()=>{
+  const fire={...starter,barcode:"5901234123457",name:"Emberfang",familyId:"fire"};
+  const app=world([starter,fire,{...starter,barcode:"9900000000097",reserved:true}]);
+  const order=[fire.barcode,starter.barcode];
+  assert.equal(app.bridge.party("order",[]),null);
+  assert.equal(app.bridge.party("order",[starter.barcode,starter.barcode]),null);
+  assert.equal(app.bridge.party("order",["9900000000097"]),null);
+  assert.deepEqual([...app.bridge.party("order",order).order],order);
+  open(app);
+  assert.equal(app.bridge.party("centre"),null,"no healing inside a live match");
+  assert.match(app.el("battleLog").textContent,/Emberfang.*Emberfang/);
+  await fight(app);
+  await returnToWorld(app);
+  const after=app.bridge.party();
+  const saved=after.roster.find(m=>m.code===fire.barcode);
+  assert.ok(saved.hp<saved.max);
+  assert.deepEqual(app.read("scanbornStoryPartyV1").order,order);
+  const first=after.roster.find(m=>m.hp>0&&m.code===(saved.hp?fire.barcode:starter.barcode));
+  assert.ok(first);
+  open(app);
+  assert.match(app.el("playerHealthText").textContent,new RegExp("\\b"+first.hp+"\\b"));
+});
+
+test("field potions debit one real item, stay capped, and never revive or heal non-members",()=>{
+  const app=world();
+  app.localStorage.setItem("scanbornStoryPartyV1",JSON.stringify({order:[starter.barcode],hp:[[starter.barcode,1]]}));
+  const before=app.bridge.party().roster[0];
+  assert.equal(app.bridge.party("potion","unknown"),null);
+  const treated=app.bridge.party("potion",starter.barcode).roster[0];
+  assert.equal(treated.hp,1+Math.ceil(before.max*.3));
+  assert.equal(app.read("monsterInventory").potion,1);
+  app.bridge.party("centre");
+  assert.equal(app.bridge.party("potion",starter.barcode),null);
+  assert.equal(app.read("monsterInventory").potion,1);
+});
+
+test("all district escapes can launch, keep the collection intact and reject duplicate or wrong-area encounters",async()=>{
+  const areas=["city","coast","reef","ember","wood","spire","pass","reach","iron","fen","dusk","starfall","undersea","emberdeep","wellspring","awakening"];
+  for(const [i,area] of areas.entries()){
+    const app=world([{...starter,level:50}]);
+    const save={stage:i?4:2,area,roads:{active:-1},field:{cleared:[]}};
+    app.bridge.write(JSON.stringify(save));
+    const id="escape:"+i;
+    assert.equal(app.bridge.battle("escape:"+((i+1)%16),()=>assert.fail("wrong district")),false);
+    const outcome=open(app,id);
+    await fight(app);
+    assert.equal(outcome.length,1);
+    assert.equal(collection(app).length,1);
+    await returnToWorld(app);
+    save.field.cleared.push(i);
+    app.bridge.write(JSON.stringify(save));
+    assert.equal(app.bridge.battle(id,()=>assert.fail("already defeated")),false);
+  }
 });

@@ -969,7 +969,7 @@ function endOriginBattle(won){
  if(scene!=='sourcehall'||modal?.type!=='trainingBattle'||!modal.origin)return;
  closePanel();stageFade=now;
  if(won===true&&progress.origin.bridge){progress.origin.won=true;remember();firstKnock()}
- else toast('Tideclaw is rested. Return to the pool for another try.');
+ else toast('Check your team’s HP. Return to the pool for another try.');
  draw()
 }
 function firstKnock(){

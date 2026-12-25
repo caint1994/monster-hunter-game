@@ -23,7 +23,7 @@ function world(){
     chartHost.paused=true;
     return true;
   };
-  const chartHost={details:()=>({starterClaimed:true}),read:()=>null,write:s=>writes.push(JSON.parse(s)),
+  const chartHost={plan,details:()=>({starterClaimed:true}),read:()=>null,write:s=>writes.push(JSON.parse(s)),
     battle:request(false),practice:request(true),paused:false};
   const element=()=>({getContext:()=>({})});
   const ctx=vm.createContext({chartHost,chartBeta:false,document:{createElement:element,getElementById:element},
@@ -51,27 +51,55 @@ function world(){
   return {run,chartHost,settle,requests,writes};
 }
 
-test('all route challenges use their advertised squad and open the correct path once',()=>{
+test('all 90 rival battles use the advertised squads and open each road only on the final win',()=>{
   const {run,settle}=world();
   run("scene='trail';progress.roads.won=[]");
-  const trainers=run('routeTrainers');
-  assert.equal(trainers.length,15);
-  trainers.forEach(({name,team},i)=>{
-    const id='route:'+i;
-    assert.equal(plan(id).trainer,name);
-    assert.deepEqual([...plan(id).names],[...team]);
-    run("progress.roads.active="+i+";openPanel('rivalIntro',{i:"+i+"});challengeRoad("+i+")");
-    assert.equal(run("modal.type"),'roadBattle');
-    const save=settle(id);
-    assert.equal(save.roads.won.length,i+1);
-    assert.equal(save.roads.won.at(-1),i);
-    assert.equal(run('modal.type'),'routeClear');
-  });
+  let fights=0;
+  for(let i=0;i<15;i++){
+    const count=run('rivalCount('+i+')');
+    assert.equal(count,2+Math.round(i*8/14));
+    if(i)assert.ok(run('roadWidth('+i+')>roadWidth('+(i-1)+')'));
+    run('progress.roads.active='+i);
+    const names=new Set();
+    for(let n=0;n<count;n++){
+      const id='route:'+i+(n?':'+n:'');
+      const trainer=run('routeTrainer('+i+','+n+')');
+      assert.equal(plan(id).trainer,trainer.name);
+      assert.deepEqual([...plan(id).names],[...trainer.team]);
+      names.add(trainer.name);
+      run('meetRoad(roadRivals()['+n+']);challengeRoad('+i+')');
+      assert.equal(run('modal.type'),'roadBattle');
+      const save=settle(id);
+      assert.equal(save.roads.won.length,i+Number(n===count-1));
+      assert.equal(save.roads.beaten[i],n+1);
+      assert.equal(run('modal.type'),'routeClear');
+      assert.equal(run('restoreRoads(progress).won.length'),save.roads.won.length);
+      if(n<count-1)assert.equal(run('restoreRoads(progress).beaten['+i+']'),n+1);
+      fights++;
+    }
+    assert.equal(names.size,count);
+    assert.equal(plan('route:'+i+':'+count),null);
+  }
+  assert.equal(fights,90);
 });
 
-test('every wild battle records a field note, including rematches across regions',()=>{
+test('old roads stay cleared and losses or rematches cannot skip a rival',()=>{
   const {run,settle}=world();
-  run('progress.sightings=[]');
+  run("scene='trail';progress.roads=restoreRoads({stage:4,roads:{won:[0,1],active:2}})");
+  assert.equal(run('roadWins(1)'),3);
+  run('meetRoad(roadRivals()[0]);challengeRoad(2)');
+  settle('route:2',{won:false});
+  assert.equal(run('roadWins(2)'),0);
+  run('meetRoad(roadRivals()[0]);challengeRoad(2)');
+  settle('route:2');
+  run('meetRoad(roadRivals()[0]);challengeRoad(2)');
+  settle('route:2',{checkpoint:false});
+  assert.equal(run('roadWins(2)'),1);
+});
+
+test('winning removes each wild fighter and retains its field note',()=>{
+  const {run,settle}=world();
+  run('progress.sightings=[];progress.field=fieldRecords()');
   const seen=new Set();
   for(const area of ['coast','ember','wood','spire','pass','reach','iron','fen']){
     const herd=run("scene='"+area+"';wanderers()");
@@ -81,6 +109,7 @@ test('every wild battle records a field note, including rematches across regions
       run("openPanel('wild',{kind:'"+kind+"'});startBattle(modal.kind)");
       settle(id,{checkpoint:!seen.has(kind)});
       seen.add(kind);
+      assert.equal(run('wanderers().some(o=>o.kind===modal.kind)'),false);
       assert.equal(run('modal.type'),'bond');
       assert.deepEqual([...run('progress.sightings')],[...seen]);
     }

@@ -324,7 +324,7 @@ test("the result identity observes newly saved Rival title progress and duplicat
     });
     for (const key of ["battleArena", "playerBattleMonster", "enemyBattleMonster", "attackButton", "surgeButton", "defendButton", "elementalButton",
       "breakerButton", "specialButton", "battleItemsButton", "battleItemsPanel", "squadSwitchPanel", "squadSwitchButton",
-      "battleControls", "battleResult", "battleResultTitle", "battleResultMessage", "battleResultArtwork"]) h.c[key] = h.node(key);
+      "battleControls", "battleAgainButton", "battleResult", "battleResultTitle", "battleResultMessage", "battleResultArtwork"]) h.c[key] = h.node(key);
     vm.runInContext(section("const storyBattleGreetings =", "// Optional story trials") +
       section("function rivalVictoryCoins(", "function rivalStatus(") +
       section("function squadBattleShareRate(", "function recordSquadBattleXP(") +
@@ -352,6 +352,7 @@ test("the result identity observes newly saved Rival title progress and duplicat
     assert.equal(h.node("battleResult").style.display,"none","Final poses precede the reward panel");
     assert.equal(presentation.length,2);assert.equal(presentation[1].delay,3600);
     presentation[1].fn();assert.equal(h.node("battleResult").style.display,"block");
+    assert.equal(h.c.battleAgainButton.hidden,false,"A Rival rematch stays available");
     assert.equal(h.node("battleConditionGuide").hidden,true,"Completed results hide active conditions");
     assert.equal(h.node("battleControls").style.display,"none");
     assert.equal(h.c.hunterCoins,80,"Visual presentation cannot repay rewards");

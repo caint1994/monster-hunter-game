@@ -284,3 +284,47 @@ for (const [label,options] of profiles) {
   } finally {await context.close();}
  });
 }
+
+test(engineName+' / town requests, lead selection and manual healing survive a reload',{timeout:120000},async()=>{
+ const [,options]=profiles.find(([,profile])=>profile.viewport.width===390)||profiles[0];
+ const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ try{
+  await isolate(context);
+  await context.addInitScript(()=>{
+   if(window!==window.top||localStorage.getItem('scanbornLostChartV1'))return;
+   const first={barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:7,xp:10,attack:23,defence:19};
+   const second={...first,name:'Emberfang',familyId:'fire',barcode:'5901234123457'};
+   localStorage.setItem('monsterCollection',JSON.stringify([first,second]));
+   localStorage.setItem('scanbornLostChartV1',JSON.stringify({stage:2,area:'city',lead:'Tideclaw'}));
+   localStorage.setItem('scanbornStoryPartyV1',JSON.stringify({order:[first.barcode,second.barcode],hp:[[second.barcode,0]]}));
+  });
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
+  const world=async()=>{
+   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
+   return page.frames().find(f=>f.url().includes('/chart/index.html'));
+  };
+  let frame=await world();
+  const click=name=>frame.locator('#townPanel').getByRole('button',{name,exact:true}).click();
+  await frame.locator('#world').press('Escape');
+  await frame.locator('[data-field=team]').click();
+  await click('Lead');
+  assert.equal(await frame.evaluate(()=>towns.lead()),'Emberfang');
+  await click('Town');
+  await frame.locator('#townPanel .request').first().click();
+  await click('Accept request');
+  await page.reload({waitUntil:'domcontentloaded'});
+  frame=await world();
+  assert.equal(await frame.evaluate(()=>towns.lead()),'Emberfang');
+  assert.equal(await frame.evaluate(()=>progress.field.jobs[0].done),false);
+  assert.equal(await frame.evaluate(()=>chartHost.party().roster.find(m=>m.name==='Emberfang').hp),0);
+  await frame.locator('#world').press('Escape');
+  await frame.locator('[data-field=town]').click();
+  await click('Healing Centre');
+  await click('Heal my team');
+  assert.ok(await frame.evaluate(()=>chartHost.party().roster.every(m=>m.hp===m.max)));
+  await click('Back to town');
+  assert.deepEqual(errors,[]);
+ }finally{await context.close()}
+});

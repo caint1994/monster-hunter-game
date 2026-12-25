@@ -122,14 +122,18 @@ function drawWorld(){
  if(progress.fen.plant===scene)drawFenPlant(c,time);
  let actors=beings().map(v=>({...v,x:px(v.x),y:py(v.y),dir:'down',kind:v.kind==='guide'?'neighbour':v.kind}));
  actors.push(...wanderers().map(wildPoint));
- if(progress.stage&&!(p.x===f.x&&p.y===f.y))actors.push({...f,kind:progress.lead==='Tideclaw'?'tideclaw':progress.lead,dir:step?facing(follower,player):follower.dir,walk:step?1+walkCycle:0});
+ for(const o of localPeople())actors.push({...o,x:px(o.x),y:py(o.y)});
+ const lead=progress.stage&&towns.lead();
+ if(lead&&!(p.x===f.x&&p.y===f.y))actors.push({...f,partner:true,kind:lead,dir:step?facing(follower,player):follower.dir,walk:step?1+walkCycle:0});
  actors.push({...p,kind:'hero',dir:player.dir,walk:step?1+walkCycle:0});
  for(let d of world.decor)actors.push({...d,x:px(d.x),y:py(d.y),i:towers.findIndex(b=>same(b,d))});
  actors.sort((a,b)=>a.y-b.y);
  for(const a of actors){
   if(a.type==='fountain'){clockFountain(c,a.x,a.y-4,time);continue}
   if(a.type==='beacon'){drawBeacon(c,a.x,a.y,time,progress.lit.includes(a.i));continue}
-  actorStamp(c,a,time)
+  if(a.local)towns.drawLocal(c,a,time);
+  else if(a.partner)towns.creature(c,a,time);
+  else actorStamp(c,a,time)
  }
  if(scene==='city'&&!reduced)for(let i=0;i<15;i++){
   const x=(i*167+time/46)%738,y=(i*113+time/90+Math.sin(i+time/660)*5)%592;
@@ -145,6 +149,7 @@ function drawLabels(){
   const pos=o.type==='wild'?wildPoint(o):{x:px(o.x),y:py(o.y)};
   const at=worldPoint(pos.x,pos.y);
   if(at.x<-20||at.x>W+20||at.y<0||at.y>H+140)continue;
+  if(o.local){towns.label(o,at,active);continue}
   if(['site','guardian'].includes(o.type))reefLabel(o,at,active);else if(['wild','gate','bell'].includes(o.type)){paintExtraLabels(o,at,active)}else if(o.type==='building'){
    let y=worldPoint(px(o.x),o.y*T-o.h-7).y;
    if(y>75&&y<H-15&&at.x>34&&at.x<W-34){
@@ -210,6 +215,7 @@ function controls(){
  const desc=nearObject()?.action||(!outsideMap()&&player.y===10&&player.dir==='up'?'Talk':'Guide');
  sign(a.x,a.y+a.r+14,desc);
  let msg=now<until?notice:!hasMoved&&scene==='city'?(wide?'Tap to walk   ·   WASD   ·   E to interact':'Tap a path to walk'):route.length>0?'Walking…':'';
+ if(!msg)towns.hud();
  if(msg){
   const width=Math.min(W-22,msg.length*7+34),center=width>W-4*r-58;
   const foot=worldPoint(px(player.x),py(player.y)).y;
@@ -295,13 +301,13 @@ function scanScreen(d){
 function celebrate(found){
  const short=H<440;
  let {x,y,w,h,cx,b}=centered(430,found?476:412);
- text(found?'DR. LYRA’S STARTER':'CHAPTER COMPLETE',cx,y+28,13,aqua,'center',800);
- text(found?'Tideclaw':'The First Signal',cx,y+59,short?22:28,cream,'center',900);
+ text(found?(modal.owned?'DR. LYRA’S STARTER':'GENESIS LAB'):'CHAPTER COMPLETE',cx,y+28,13,aqua,'center',800);
+ text(found?(modal.owned?'Tideclaw':'Team ready'):'The First Signal',cx,y+59,short?22:28,cream,'center',900);
  let ay=y+78,ah=h-(short?187:211);
  if(ah>10){
   const rad=Math.min((w-25)/2,ah*.54);
   disk(cx,ay+ah*.5,rad,'#27465f');disk(cx,ay+ah*.5,rad*.85,'#326174');
-  if(found)drawImageFit('Tideclaw',x+14,ay,w-28,ah);
+  if(found)drawImageFit(modal.owned?'Tideclaw':'lyra',x+14,ay,w-28,ah);
   else drawImageFit('marina',x+18,ay,w-36,ah);
   for(let i=0;i<9;i++){
    let a=i*.698+now*(reduced?0:.00013),m=rad*(1.06+i%3*.07);
@@ -310,7 +316,7 @@ function celebrate(found){
    box(u-4,v-1,8,2,0,gold);box(u-1,v-4,2,8,0,gold)
   }
  }
- text(found?'Aqua  ·  Story partner':'3 / 3 relays restored',cx,b-99,16,aqua,'center',800);
+ text(found?(modal.owned?'Aqua  ·  Story partner':'Choose your partner in Team'):'3 / 3 relays restored',cx,b-99,16,aqua,'center',800);
  text(found?(modal.owned?'Tideclaw is now in your collection.':'Your existing collection is unchanged.'):'The route to Tidal Coast is open.',cx,b-78,14,cream,'center',600,w-22);
  if(found)button(x+13,b-60,w-26,43,'Walk to Riven’s arena',()=>go('arena'));
  else{
@@ -506,7 +512,7 @@ function draw(){
  if(modal?.type==='lift'){drawLift(modal);return}
  if(modal?.type==='ferry'){sailing(modal);return}
  drawWorld();
- if(modal?.type==='fieldMenu')return;
+ if(modal?.type==='fieldMenu'||modal?.type==='town')return;
  if(modal)overlay(modal);
  else controls();
  if(stageFade&&!reduced&&now-stageFade<245){g.fillStyle='rgba(15,32,58,'+(.84*(1-(now-stageFade)/245))+')';g.fillRect(0,0,W,H)}
@@ -578,6 +584,7 @@ screenEl.addEventListener('contextmenu',e=>e.preventDefault());
 const arrowKeys={arrowup:'up',w:'up',arrowleft:'left',a:'left',arrowright:'right',d:'right',arrowdown:'down',s:'down'};
 function keyHandle(e){
  if(e.metaKey||e.ctrlKey||e.altKey||inRivalBattle()||chartHost.paused)return;
+ if(modal?.type==='town')return;
  if(modal?.type==='fieldMenu'){fieldMenu.keys(e);return}
  const k=e.key.toLowerCase(),dir=arrowKeys[k];
  if(!dir&&!['f','m','+','escape','e','enter',' ','q','1','2','3','4','5','6','7','8','9','0','h','r','-','=','t','p',',','.','[',']', '\\'].includes(k))return;

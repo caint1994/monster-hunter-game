@@ -1000,7 +1000,7 @@ function endBeaconBattle(won){
  if(won===true){
   progress.dusk.won=true;remember();
   talk('marina',['Riptalon lifts its fins. Between them, a tiny ship is moving on the lens. Steer that spot of light and the ferry will follow it home.'],'Guide the ferry',()=>startBuoys(1))
- }else toast('Tideclaw is rested. Return to Riptalon to try again.');
+ }else toast('Check your team’s HP. Return to Riptalon to try again.');
  draw()
 }
 // This is the state of a clean, completed Ch. 10 playthrough, isolated in memory.

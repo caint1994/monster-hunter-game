@@ -2235,7 +2235,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     stat_specialAttack: {name:"ELEMENTAL CRYSTAL",emoji:"🔥",description:"Permanent +1% specialAttack upgrade within training limits",battle:false,stat:"specialAttack"},
     stat_specialDefence: {name:"SPIRIT CRYSTAL",emoji:"🔮",description:"Permanent +1% specialDefence upgrade within training limits",battle:false,stat:"specialDefence"},
     stat_speed: {name:"VELOCITY CRYSTAL",emoji:"⚡",description:"Permanent +1% speed upgrade within training limits",battle:false,stat:"speed"},
-    potion: { name: "HEALING POTION", emoji: "🧪", description: "Restore 30% HP in battle", battle: true },
+    potion: { name: "HEALING POTION", emoji: "🧪", description: "Restore 30% HP in battle or from your Story team", battle: true },
     battery: { name: "SIGNAL BATTERY", emoji: "🔋", description: "Gain 35 Signal Charge in battle", battle: true },
     shield: { name: "SHIELD CAPSULE", emoji: "🛡️", description: "Reduce the next hit by 75% in battle", battle: true },
     xp_lesser: {name:"LESSER ESSENCE",emoji:"⚪",description:"Grant 25 XP",battle:false,xp:25},
@@ -6516,7 +6516,10 @@ document.addEventListener("DOMContentLoaded", async () => {
           return true;
         },
         battle(id,finished,preview){return startStoryBattle(id,finished,preview);},
+        party:(action,input)=>storyParty(action,input),
+        plan:id=>storyOpponentPlan(id),
         details:()=>({
+          wins:missionState.lifetimeWins,discoveries:uniqueDiscoveryCount(),
           name:expansion.profile?.name||"Seeker",firstHunt:firstHuntAvailable(),
           starterClaimed:firstHuntClaimed(),
           starterTideclaw:collection.some(m=>m.barcode===firstHuntMonsterId&&m.name==="Tideclaw"),
@@ -12254,6 +12257,90 @@ startBattleButton.addEventListener("click", () => startArenaBattle());
 
 // The map passes an encounter ID only. All combatants, levels, item use,
 // knockouts and rewards belong to the existing account's Arena.
+// Story health is local to this account's journey. Store exact remaining HP by
+// owned monster, so levelling, swapping slots and leaving town never cure damage.
+function storyPartyKey(){
+  return PUBLIC_BETA_CONTENT_LIMITS?"scanbornStoryPartyBetaV1":"scanbornStoryPartyV1";
+}
+function storyState(){
+  const raw=gameStorage.getItem(storyPartyKey());
+  const saved=JSON.parse(raw||'{"order":[],"hp":[]}');
+  if(!Array.isArray(saved.order)||!Array.isArray(saved.hp))throw Error("Invalid story squad");
+  const hp=new Map(saved.hp);
+  for(const [code,n] of hp){
+    if(!Number.isSafeInteger(n)||n<0)throw Error("Invalid story health");
+  }
+  const roster=activeMonsters().filter(m=>!m.donated&&!monsterBusy(m));
+  let team=eligiblePresetTeam(saved.order);
+  if(!team.length){
+    const preset=selectedSquad.length?selectedSquad.map(m=>m.barcode):readSquadPresets()[chosenPresetSlot];
+    team=eligiblePresetTeam(preset);
+    if(!team.length)team=eligiblePresetTeam([firstBattleMonster()?.barcode,...roster.map(m=>m.barcode)]);
+  }
+  return {raw,hp,team,roster};
+}
+function writeStoryState(state){
+  if(!collectionWritable||gameStorage.getItem(storyPartyKey())!==state.raw)return false;
+  const known=new Set(collection.map(m=>m.barcode));
+  const next=JSON.stringify({order:state.team.map(m=>m.barcode),hp:[...state.hp].filter(([key])=>known.has(key))});
+  gameStorage.setItem(storyPartyKey(),next);
+  state.raw=next;
+  return true;
+}
+function storyHealth(state,monster,max){
+  return Math.min(max,state.hp.get(monster.barcode)??max);
+}
+function storyParty(action="view",input){
+  try{
+    const state=storyState();
+    const {roster,hp}=state;
+    if(action==="order"){
+      if(!Array.isArray(input)||!input.length||input.length>MAX_SQUAD_SIZE)return null;
+      const team=eligiblePresetTeam(input);
+      if(team.length!==input.length)return null;
+      state.team=team;
+      if(!writeStoryState(state))return null;
+    }else if(action==="centre"){
+      for(const m of state.team)hp.delete(m.barcode);
+      if(!writeStoryState(state))return null;
+    }else if(action==="potion"){
+      const m=state.team.find(m=>m.barcode===input);
+      if(!m||!inventoryWritable||!(inventory.potion>0))return null;
+      const max=storyMaxHP(m,state.team),before=storyHealth(state,m,max);
+      if(!before||before===max)return null;
+      const old=state.raw;
+      hp.set(input,Math.min(max,before+Math.ceil(max*.30)));
+      if(!writeStoryState(state))return null;
+      if(!useInventoryItem("potion")){
+        if(old===null)gameStorage.removeItem(storyPartyKey());
+        else gameStorage.setItem(storyPartyKey(),old);
+        return null;
+      }
+    }else if(action!=="view")return null;
+    const team=state.team;
+    return {order:team.map(m=>m.barcode),potions:inventory.potion||0,
+      roster:roster.map(m=>{
+        const max=team.includes(m)?storyMaxHP(m,team):getMaxHP(m);
+        return {code:m.barcode,name:m.name,level:m.level,rare:m.rarity==="Mythical",hp:storyHealth(state,m,max),max};
+      })};
+  }catch(error){console.warn("Story squad unavailable",error);return null}
+}
+function storyMaxHP(m,team){
+  const balanced=team.length===3&&new Set(team.map(getBattleType)).size===3;
+  const versatile=roleFormation(team)==="versatile";
+  return Math.ceil(getMaxHP(m)*(balanced&&versatile?1.07:balanced||versatile?1.05:1));
+}
+function commitStoryHealth(battle){
+  const state=battle?.arenaEncounter?.party;
+  if(!state||!battle.arenaEncounter.finished)return;
+  for(const [i,member] of battle.squad.entries()){
+    const current=i===battle.activeSquadIndex?battle.playerHP:member.hp;
+    state.hp.set(member.monster.barcode,Math.max(0,Math.min(member.maxHP,Math.floor(current))));
+  }
+  try{if(writeStoryState(state))return}catch(error){console.warn("Story health not saved",error)}
+  saveNotice("Could not save story HP. Check Save & Recovery.");
+}
+
 function storyOpponentPlan(id){
   const encounters={
     riven:"Emberfang",dusk:"Riptalon",star:"Prismwing",deep:"Abyssalord",
@@ -12277,11 +12364,21 @@ function storyOpponentPlan(id){
     "Emberfang Voltrix Frosthorn","Prismwing Razorfinn Virofang","Solmystra Zephyris Voltrix"
   ];
   if(typeof id!=="string")return null;
-  if(/^route:(?:[0-9]|1[0-4])$/.test(id)){
-    const i=Number(id.slice(6));
-    if(PUBLIC_BETA_CONTENT_LIMITS&&i>=2)return null;
-    const trainer=rivalTrainerNames[i%rivalTrainerNames.length];
-    return {id,title:"Route "+(i+1)+" · "+trainer,trainer,names:routes[i].split(" "),maxLevel:20+i};
+  const route=/^route:([0-9]|1[0-4])(?::([1-9]))?$/.exec(id);
+  if(route){
+    const i=Number(route[1]),slot=Number(route[2]||0);
+    if((PUBLIC_BETA_CONTENT_LIMITS&&i>=2)||slot>=2+Math.round(8*i/14))return null;
+    const rivals=[...rivalTrainerNames,"Courier Ash","Sailor Kit","Ranger Fern","Pilot Sol","Miner Alba","Guide Lark"];
+    const trainer=rivals[(i%4+slot)%rivals.length];
+    const names=routes[(i+slot)%routes.length].split(" ");
+    return {id,title:"Route "+(i+1)+" · "+trainer,trainer,names,maxLevel:20+i};
+  }
+  if(/^escape:(?:[0-9]|1[0-5])$/.test(id)){
+    const i=Number(id.slice(7));
+    if(PUBLIC_BETA_CONTENT_LIMITS&&i>=3)return null;
+    const name=["Cindercub","Stormvex","Reefrazor","Cragclaw","Blazetail","Gearmantis","Tremormaw","Thundermaw",
+      "Venomcoil","Mourveil","Smokewraith","Nebuloom","Riptalon","Bouldrake","Scorpionyx","Tempestalon"][i];
+    return {id,title:"Barcode escape · "+name,names:[name]};
   }
   if(id.startsWith("wild:")){
     const name=id.slice(5);
@@ -12308,22 +12405,16 @@ function startStoryBattle(id,finished,preview=false){
      scannerRevealActive||scannerStarting||scannerBusy||secureWildPending()||
      pendingWildEncounter||expansion.pendingWildBarcode||
      (currentSection==="battleSection"&&currentBattle&&!battleFinished&&battleArena.style.display==="block"))return false;
-  // Prefer the player's selected team, then their saved preset. A new player
-  // can battle immediately. Never enrol a sighting or replace an old starter.
-  let team;
+  // A fainted lead still follows the player. Only healthy members enter combat.
+  let team,party;
   if(preview){
     // A chapter preview can be played before First Hunt. No collection
     // member, item, XP or chapter checkpoint may be consumed or earned.
     team=[practicePartner()];
   }else{
-    const starter=firstBattleMonster();
-    if(!starter)return false;
-    const preferred=selectedSquad.length?selectedSquad.map(m=>m.barcode):readSquadPresets()[chosenPresetSlot];
-    team=id==="riven"?[starter]:eligiblePresetTeam(preferred);
-    if(!team.length){
-      const codes=[starter.barcode,...activeMonsters().map(m=>m.barcode)];
-      team=eligiblePresetTeam(codes);
-    }
+    try{party=storyState()}catch{return false}
+    team=party.team.filter(m=>storyHealth(party,m,getMaxHP(m))>0);
+    plan.party=party;
     if(!team.length)return false;
   }
   return launchArenaEncounter(plan,team,finished,preview);
@@ -12370,9 +12461,12 @@ function launchArenaEncounter(plan,team,finished,preview){
   }
 }
 
+window.addEventListener?.("pagehide",()=>commitStoryHealth(currentBattle));
+
 function settleArenaEncounter(battle,won){
   const encounter=battle?.arenaEncounter;
   if(!encounter?.finished)return;
+  commitStoryHealth(battle);
   const finished=encounter.finished;
   encounter.finished=null;
   try{finished(won);}catch(error){console.error("Story checkpoint failed",error);}
@@ -12587,6 +12681,9 @@ function startArenaBattle(tutorial = false, arenaEncounter = null) {
       specialUsed:false};
   });
   const lead = squad[0];
+  if(arenaEncounter?.party){
+    for(const member of squad)member.hp=storyHealth(arenaEncounter.party,member.monster,member.maxHP);
+  }
   if(arenaEncounter?.drill?.hp!=null)lead.hp=arenaEncounter.drill.hp;
   // Ease the opening stretch for players who have only their starter.
   // Practice battles after clearing the ladder have standardNumber zero.
