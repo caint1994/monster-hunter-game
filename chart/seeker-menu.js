@@ -192,7 +192,7 @@ const fieldMenu=(()=>{
   root.addEventListener('click',e=>{if(e.target===root)close()});
   chartHost.onResume(()=>{
     reduced=!!chartHost.reduceMotion||matchMedia('(prefers-reduced-motion: reduce)').matches;
-    lastTime=0;release();resumeLyraStarter();resize();draw();screenEl.focus({preventScroll:true});
+    lastTime=0;release();resumeLyraStarter();resumeArenaScene();resize();draw();screenEl.focus({preventScroll:true});
   });
   return {open,keys,active};
 })();

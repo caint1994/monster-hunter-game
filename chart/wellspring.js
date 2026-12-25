@@ -946,7 +946,7 @@ function meetOrigin(o){
    if(s.won)return firstKnock();
    return talk('lyra',[
     'Solmystra has kept this pool undisturbed since the flood. It can send the force of your last hit straight back at you.',
-    'When Solar Echo is coming, open Tactics and use Quick Jab. Break the mirror and you’ll charge Overload.'
+    (useHostArena()?'If Solmystra is faster, look under Tactics. Quick Jab gives you a chance to move first.':'When Solar Echo is coming, open Tactics and use Quick Jab. Break the mirror and you’ll charge Overload.')
    ],'Face Solmystra',()=>{openPanel('trainingBattle',{origin:true});beginTrainingBattle()})
  }
 }

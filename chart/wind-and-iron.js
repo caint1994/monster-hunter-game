@@ -1535,7 +1535,7 @@ function windMeet(o){
    else if(!s.delivered)talk('merchant',['My parcel! These seeds are from Genesis City. I promised Sora we’d grow her mother’s favourite flowers up here.','Take my brass postmark. It’s made the journey between our cities more times than I can count.'],'Take the postmark',()=>{s.delivered=true;remember();toast('Brass postmark added to your guide.')});
    else talk('merchant',['I planted the first seeds by the harbour. I wonder where the wind will take them.']);break;
   case 'windRiven':
-   talk('riven',s.spar?['Fancy a rematch above the clouds?']:['When you see Crosswind, tap Dodge. Tideclaw rides the gust and strikes back with a Gale Dive.'],s.spar?'Rematch':'Spar with Riven',()=>lineup('windSpar'));break;
+   talk('riven',s.spar?['Fancy a rematch above the clouds?']:['My Zephyris can turn on a gust. Let’s see how quickly you can change your plans.'],s.spar?'Rematch':'Spar with Riven',()=>lineup('windSpar'));break;
   case 'windLift':
    if(s.mills.length<2){help('The lift needs both windmills.');break}
    callWindLift(true);break;
@@ -1554,7 +1554,7 @@ function windMeet(o){
   case 'tempest':
    if(s.won&&!s.plume){takePlume();break}
    if(s.plume&&!s.read){openLog();break}
-   talk('sora',s.read?['The air is clear. Ready for another flight with Tempestalon?']:['There’s a brass tube tied to Tempestalon’s leg. It’s carrying the missing flight log!','Tap Dodge on a Crosswind warning. Tideclaw rides the gust into a Gale Dive and hits back.'],s.read?'Rematch':'Battle with Tideclaw',()=>lineup('tempest'));break;
+   talk('sora',s.read?['The air is clear. Ready for another flight with Tempestalon?']:['There’s a brass tube tied to Tempestalon’s leg. It’s carrying the missing flight log!','Tempestalon rides the storm. Guard to soften its hits and build up Signal.'],s.read?'Rematch':'Start battle',()=>lineup('tempest'));break;
   default:return false
  }
  return true
@@ -3248,7 +3248,7 @@ function ironMeet(o){
    else if(!s.delivered)talk('anvil',['That’s my box! With these tools I can finally fix the ticket clock.','Here’s the very first ticket the new clock stamped. Keep it safe.'],'Take the ticket',()=>{s.delivered=true;remember();toast('First ticket added to your guide.')});
    else talk('anvil',['A station without a clock is just a very draughty hall. Thanks, Seeker.']);break;
   case 'ironRiven':
-   talk('riven',['Try a counter against my Ferravex. Guard when you see Magnet Slam, then use Strike to send the force back.'],s.spar?'Rematch':'Spar with Riven',()=>lineup('ironSpar'));break;
+   talk('riven',['My Ferravex has a shell like iron. Save enough Signal to hit hard.'],s.spar?'Rematch':'Spar with Riven',()=>lineup('ironSpar'));break;
   case 'railStation':
    if(s.wheels.length<2){help('Both flywheels have to turn before we can ride.');break}
    takeCart(true);break;
@@ -3267,7 +3267,7 @@ function ironMeet(o){
   case 'steelBoss':
    if(s.won&&!s.key){takeBrassKey();break}
    if(s.key&&!s.home){unlockCoach();break}
-   talk('sora',s.home?['Steelarchon has parked the last carriage. Fancy a rematch?']:['Steelarchon is holding the carriage off the broken track. Look at its arms shaking. We need to help it set the carriage down.','Guard against Magnet Slam. Your next Strike will turn into a powerful counter. Let’s get Mum out!'],s.home?'Rematch':'Battle with Tideclaw',()=>lineup('archon'));break;
+   talk('sora',s.home?['Steelarchon has parked the last carriage. Fancy a rematch?']:['Steelarchon is holding the carriage off the broken track. Look at its arms shaking. We need to help it set the carriage down.','Steelarchon is running out of strength. Let’s get Mum out!'],s.home?'Rematch':'Start battle',()=>lineup('archon'));break;
   default:return false
  }
  return true

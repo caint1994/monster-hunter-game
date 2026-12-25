@@ -1,0 +1,393 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const vm = require("node:vm");
+const fs = require("node:fs");
+const path = require("node:path");
+const source = name => fs.readFileSync(path.join(__dirname,"..",name),"utf8");
+
+// Reuse the same fake browser, storage and clocks as the battle smoke tests.
+// Add just enough dialog support to run the production launcher as well as the game.
+const smoke = source("tests/battle-smoke.test.cjs");
+const begin = smoke.indexOf("function createGame(");
+const end = smoke.indexOf("async function startGame(",begin);
+assert.ok(begin>=0 && end>begin);
+const script = `
+  document.documentElement=document.createElement("html");
+  document.getElementById("lostChartDialog").showModal=function(){this.open=true};
+  document.getElementById("lostChartDialog").close=function(){this.open=false};
+  ${source("chart/launcher.js")}
+  ${source("script.js")}
+`;
+const createGame = vm.runInNewContext(smoke.slice(begin,end)+"\ncreateGame", {
+  vm,script,assert,URLSearchParams,queueMicrotask
+});
+const starter = {barcode:"FIRST-HUNT",name:"Tideclaw",familyId:"water",level:1,rarity:"Common",xp:50,attack:18,defence:17};
+function world(monsters=[starter],options={}){
+  const app = createGame(JSON.stringify(monsters),"",options.random||(()=>0.6),null,JSON.stringify({potion:2,battery:1}),null,null,null,null,
+    {realLadder:true,...options});
+  const bridge = app.el("lostChartViewport").children.at(-1).scanbornChart;
+  bridge.ready();
+  bridge.write(JSON.stringify({stage:1,lead:"Tideclaw"}));
+  return {...app,bridge,read:key=>JSON.parse(app.storage.get(key)??"null")};
+}
+async function fight(app,guard=false) {
+  for(let turn=0;turn<150 && app.el("battleResult").style.display!=="block";turn++){
+    const move = guard?"defendButton":app.el("elementalButton").disabled?"attackButton":"elementalButton";
+    await app.el(move).click();
+  }
+  assert.equal(app.el("battleResult").style.display,"block",app.el("battleLog").textContent);
+}
+const metrics = app => Object.fromEntries(app.el("battleResultOverview").children.filter(row=>row.className==="battle-result-metric").map(row =>
+  row.children.map(cell=>cell.textContent)));
+const collection = app => app.read("monsterCollection");
+function open(app,id="riven"){
+  const outcomes=[];
+  assert.equal(app.bridge.battle(id,won=>outcomes.push(won)),true,id);
+  assert.equal(app.bridge.paused,true);
+  assert.equal(app.el("battleSection").style.display,"block");
+  assert.equal(app.el("battleArena").style.display,"block");
+  assert.equal(app.el("battleControls").style.display,"grid");
+  assert.equal(app.el("battleResult").style.display,"none");
+  assert.deepEqual(outcomes,[]);
+  return outcomes;
+}
+async function returnToWorld(app){
+  const action = app.el("battleNextStepsActions").children.find(b=>/story|continue/i.test(b.textContent));
+  assert.ok(action,"An explicit way back to the world is required");
+  await action.click();
+  assert.equal(app.bridge.paused,false);
+  assert.equal(app.el("lostChartDialog").open,true);
+  assert.equal(app.el("lostChartViewport").children.length,1,"Resume the same frame");
+}
+
+test("Lyra to Riven uses the Standard Arena controls, rewards, collection and guarded story return",async()=>{
+  const app=world([]);
+  assert.equal(app.bridge.visit("starter"),true);
+  await app.el("scanFirstHunt").click();
+  await app.el("monsterPanel").children.find(b=>b.textContent==="Return to story").click();
+  assert.equal(app.bridge.paused,false);
+  assert.equal(collection(app)[0].xp,50);
+  const standard=world(collection(app));
+  assert.equal(standard.bridge.visit("battles"),true);
+  await standard.el("arenaModeButton").click();
+  const card=standard.el("battleMonsterSelect").children[0];
+  await card.children.find(b=>b.textContent==="SELECT SCANBORN").click();
+  await standard.el("startBattleButton").click();
+  const outcomes=open(app);
+  for(const id of ["playerHealthText","enemyHealthText","playerSignalText","enemySignalText",
+    "attackButton","surgeButton","elementalButton","breakerButton","defendButton","specialHelp"]){
+    assert.equal(app.el(id).textContent,standard.el(id).textContent,id);
+    assert.equal(app.el(id).disabled,standard.el(id).disabled,id);
+  }
+  assert.match(app.el("battleLog").textContent,/Tideclaw.*Emberfang/);
+  assert.equal(app.bridge.battle("riven",()=>assert.fail("duplicate battle")),false);
+  await app.el("storyReturn").click();
+  assert.equal(app.bridge.paused,true,"A live turn cannot be skipped");
+  await app.el("attackButton").click();
+  assert.equal(collection(app)[0].xp,50,"No partial rewards");
+  await fight(app);
+  await fight(standard);
+  assert.deepEqual(outcomes,[true],"Settle before the return button");
+  assert.deepEqual(metrics(app),metrics(standard));
+  assert.deepEqual(metrics(app),{"Squad EXP":"+34","Honour Coins":"+20 HC","Seeker EXP":"+10","Levels gained":"0"});
+  assert.equal(app.read("monsterHunterMissions").seekerXP,35);
+  assert.equal(app.read("monsterHunterEconomy"),20);
+  assert.equal(collection(app)[0].xp,84);
+  assert.equal(collection(app)[0].masteryWins,1);
+  assert.equal(collection(app).length,1);
+  assert.equal(app.read("monsterDiscoveryExpansion")?.standardCleared||0,0);
+  assert.equal(app.read("monsterDiscoveryExpansion")?.rivalCleared||0,0);
+  await returnToWorld(app);
+  assert.deepEqual(outcomes,[true]);
+  assert.equal(collection(app)[0].xp,84);
+  // A fresh win, unlike the return tap, earns a second reward and carries the remainder.
+  app.bridge.write(JSON.stringify({stage:2,lead:"Tideclaw"}));
+  const again=open(app);
+  await fight(app);
+  assert.deepEqual(again,[true]);
+  assert.equal(collection(app)[0].level,2);
+  assert.equal(collection(app)[0].xp,18);
+  assert.ok(app.el("battleRewardXP").children.some(row=>row.textContent.includes("18 / 110 EXP towards Level 3")));
+  assert.equal(metrics(app)["Levels gained"],"1");
+  assert.equal(app.read("monsterHunterMissions").seekerXP,45);
+  assert.equal(app.read("monsterHunterEconomy"),40);
+  await returnToWorld(app);
+});
+
+test("story wins level up the saved monster, keep surplus EXP and leave old ladder progress alone",async()=>{
+  const app=world([{...starter,xp:95}],{expansion:{standardCleared:66,rivalCleared:34}});
+  const outcomes=open(app);
+  await fight(app);
+  assert.deepEqual(outcomes,[true]);
+  const [saved]=collection(app);
+  assert.equal(saved.level,2);
+  assert.equal(saved.xp,95+Number(metrics(app)["Squad EXP"])-100);
+  assert.equal(metrics(app)["Levels gained"],"1");
+  assert.match(app.el("battleResultMessage").textContent,/LEVEL UP/);
+  assert.equal(app.read("monsterDiscoveryExpansion").standardCleared,66);
+  assert.equal(app.read("monsterDiscoveryExpansion").rivalCleared,34);
+  const reload=world(collection(app));
+  open(reload);
+  assert.match(reload.el("playerBattleMonster").children.find(b=>b.id==="p").textContent,/Tideclaw.*Level 2/);
+  assert.equal(collection(reload)[0].xp,saved.xp);
+});
+
+test("story defeat has no rewards and can return or retry",async()=>{
+  const app=world();
+  const outcomes=open(app);
+  await fight(app,true);
+  assert.deepEqual(outcomes,[false]);
+  assert.equal(app.el("battleResultTitle").textContent,"BATTLE LOST");
+  assert.equal(collection(app)[0].xp,starter.xp);
+  assert.equal(app.read("monsterHunterEconomy")||0,0);
+  assert.equal(app.read("monsterHunterMissions")?.lifetimeWins||0,0);
+  await returnToWorld(app);
+  const retry=open(app);
+  await fight(app);
+  assert.deepEqual(retry,[true]);
+  assert.equal(collection(app)[0].xp,84);
+});
+
+test("a blocked save does not report or retain uncommitted EXP",async()=>{
+  const app=world([{...starter,xp:99}]);
+  open(app);
+  app.localStorage.failWrites=true;
+  await fight(app);
+  assert.equal(metrics(app)["Squad EXP"],"Not saved");
+  assert.equal(collection(app)[0].xp,99);
+  assert.equal(collection(app)[0].level,1);
+  app.localStorage.failWrites=false;
+  await returnToWorld(app);
+  open(app);
+  assert.match(app.el("playerBattleMonster").children.find(b=>b.id==="p").textContent,/Level 1/);
+});
+
+test("story host rejects unknown challenges and empty rosters without touching the player's save",()=>{
+  for(const [roster,id] of [[[],"riven"],[[starter],"wild:Unknown"],[[starter],"route:-1"],
+    [[starter],"route:15"],[[starter],"toString"],[[starter],{name:"Emberfang",level:100}]]){
+    const app=world(roster);
+    app.bridge.write(JSON.stringify({stage:4,lead:"Tideclaw",roads:{active:Number(String(id).split(":")[1])}}));
+    const snapshot=Array.from(app.storage);
+    assert.equal(app.bridge.battle(id,()=>assert.fail("invalid challenge")),false);
+    assert.equal(app.bridge.paused,false);
+    assert.deepEqual(Array.from(app.storage),snapshot);
+  }
+});
+
+test("a route trainer rewards the real squad without advancing the rival ladder",async()=>{
+  const bench={...starter,barcode:"5901234123457",level:2,xp:0};
+  const app=world([{...starter,level:3,xp:0},bench,{...bench,barcode:"9900000000097",reserved:true}]);
+  app.bridge.write(JSON.stringify({stage:4,lead:"Tideclaw",roads:{active:2}}));
+  assert.equal(app.bridge.battle("route:1",()=>assert.fail("wrong road")),false);
+  const outcomes=open(app,"route:2");
+  assert.match(app.el("battleLog").textContent,/Blazetail/);
+  await fight(app);
+  assert.deepEqual(outcomes,[true]);
+  const [lead,teammate,reserve]=collection(app);
+  assert.ok(lead.level>3||lead.xp>0);
+  assert.ok(teammate.level>bench.level||teammate.xp>0);
+  assert.equal(reserve.xp,0);
+  assert.equal(reserve.level,bench.level);
+  assert.ok(app.read("monsterHunterEconomy")>20);
+  assert.ok(app.read("monsterHunterMissions").seekerXP>10);
+  assert.equal(app.read("monsterDiscoveryExpansion")?.rivalCleared||0,0);
+  assert.equal(app.read("monsterDiscoveryExpansion")?.standardCleared||0,0);
+  await returnToWorld(app);
+});
+
+test("same battle controls for a wild sighting, a chapter duel and the final guardian",async()=>{
+  for(const [id,opponent] of [["wild:Gustrel","Gustrel"],["duel:nella","Voltrix"],["finale","Krakenor"]]){
+    const app=world([{...starter,level:100,xp:0}]);
+    app.bridge.write(JSON.stringify({stage:4,lead:"Tideclaw"}));
+    const outcomes=open(app,id);
+    assert.match(app.el("enemyBattleMonster").children.find(c=>c.id==="p").textContent,new RegExp(opponent));
+    assert.equal(app.el("specialButton").hidden,false);
+    await fight(app);
+    assert.equal(outcomes.length,1);
+    assert.equal(collection(app).length,1);
+    assert.equal(collection(app)[0].level,100);
+    assert.equal(collection(app)[0].xp,0);
+    await returnToWorld(app);
+  }
+});
+
+test("a legacy First Hunt keeps its actual species and gains EXP instead of receiving a replacement",async()=>{
+  const app=world([{...starter,familyId:"fire",name:"Emberfang",level:18,xp:0}]);
+  const outcomes=open(app);
+  assert.match(app.el("playerBattleMonster").children.find(c=>c.id==="p").textContent,/Emberfang.*Level 18/);
+  await fight(app);
+  assert.deepEqual(outcomes,[true]);
+  assert.equal(collection(app).length,1);
+  assert.equal(collection(app)[0].name,"Emberfang");
+  assert.ok(collection(app)[0].xp>0);
+});
+
+test("a stale world cannot launch a reward-bearing match",()=>{
+  const app=world();
+  app.localStorage.setItem("scanbornLostChartV1",JSON.stringify({stage:2,lead:"Tideclaw"}));
+  assert.equal(app.bridge.battle("riven",()=>assert.fail("stale battle")),false);
+  assert.equal(collection(app)[0].xp,starter.xp);
+  assert.equal(app.read("scanbornLostChartV1").stage,2);
+});
+
+test("the last hit settles once while the battle stays mounted until final motion finishes",async()=>{
+  const app=world([starter],{manualBattleClock:true});
+  const outcomes=open(app);
+  for(let tick=0;tick<100&&!outcomes.length;tick++){
+    if(app.nextBattleDelay())app.advanceBattle();
+    else await app.el(app.el("elementalButton").disabled?"attackButton":"elementalButton").click();
+  }
+  assert.deepEqual(outcomes,[true]);
+  assert.equal(app.el("battleResult").style.display,"none");
+  assert.equal(app.el("battleArena").dataset.finalPresentation,"true");
+  assert.equal(collection(app)[0].xp,84);
+  await app.el("attackButton").click();
+  for(let tick=0;tick<20&&app.nextBattleDelay();tick++)app.advanceBattle();
+  assert.equal(app.el("battleResult").style.display,"block");
+  assert.equal(collection(app)[0].xp,84);
+  await returnToWorld(app);
+  assert.deepEqual(outcomes,[true]);
+});
+
+test("abandoning a queued story turn restores the selected team and invalidates the old damage",async()=>{
+  const app=world([starter,{...starter,name:"Emberfang",familyId:"fire",barcode:"5901234123457"}],
+    {manualBattleClock:true});
+  app.bridge.visit("battles");
+  await app.el("arenaModeButton").click();
+  for(let i=0;i<2;i++){
+    const card=app.el("battleMonsterSelect").children[i];
+    await card.children.find(c=>c.textContent==="SELECT SCANBORN").click();
+  }
+  const selected=app.el("squadSummary").textContent;
+  await app.el("storyReturn").click();
+  const outcomes=open(app);
+  await app.el("attackButton").click();
+  assert.ok(app.nextBattleDelay());
+  app.browserWindow.showSection("homeSection");
+  assert.deepEqual(outcomes,[false]);
+  assert.notEqual(app.el("battleArena")["aria-busy"],"true");
+  await app.el("storyReturn").click();
+  app.bridge.visit("battles");
+  await app.el("arenaModeButton").click();
+  assert.equal(app.el("squadSummary").textContent,selected);
+  await app.el("storyReturn").click();
+  const retry=open(app);
+  const hp=app.el("playerHealthText").textContent;
+  for(let i=0;i<10&&app.nextBattleDelay();i++)app.advanceBattle();
+  assert.equal(app.el("playerHealthText").textContent,hp);
+  assert.equal(collection(app)[0].xp,50);
+  assert.deepEqual(retry,[]);
+});
+
+test("preview battles use a stand-in, disable items and leave saves untouched even on a win",async()=>{
+  for(const roster of [[],[starter]]){
+    const app=world(roster);
+    const before=Array.from(app.storage),outcomes=[];
+    assert.equal(app.read("monsterInventory").potion,2);
+    assert.equal(app.bridge.practice("riven",won=>outcomes.push(won)),true);
+    assert.match(app.el("playerBattleMonster").children.find(c=>c.id==="p").textContent,/Tideclaw.*Level 50/);
+    assert.equal(app.el("battleItemsButton").disabled,true);
+    await app.el("battleItemsButton").click();
+    assert.equal(app.el("battleItemsPanel").hidden,true);
+    await fight(app);
+    assert.deepEqual(outcomes,[true]);
+    assert.match(app.el("battleResultMessage").textContent,/no rewards/i);
+    assert.equal(app.el("battleRewardSummary").hidden,true);
+    await returnToWorld(app);
+    assert.deepEqual(Array.from(app.storage),before);
+  }
+});
+
+test("one saved starter carries its levels through both opening routes and the Reef duels",async()=>{
+  let seed=18041;
+  const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  const app=world([starter],{random});
+  const encounters=["riven","route:0","wild:Gustrel","route:1","duel:rivenReef","duel:nella","duel:sovereign"];
+  for(const id of encounters){
+    const active=id.startsWith("route:")?Number(id.slice(6)):-1;
+    app.bridge.write(JSON.stringify({stage:id==="riven"?1:4,lead:"Tideclaw",roads:{active}}));
+    const [before]=collection(app);
+    let won=false;
+    for(let attempt=0;attempt<3&&!won;attempt++){
+      const outcome=open(app,id);
+      assert.equal(app.el("playerBattleMonster").children.find(c=>c.id==="p").textContent,
+        "Tideclaw • Level "+before.level);
+      await fight(app);
+      [won]=outcome;
+      await returnToWorld(app);
+      if(!won)assert.deepEqual(collection(app)[0],before);
+    }
+    assert.equal(won,true,id);
+    const [saved]=collection(app);
+    assert.equal(saved.barcode,starter.barcode);
+    assert.ok(saved.level>before.level||saved.xp>before.xp,id);
+  }
+  assert.ok(collection(app)[0].level>=5);
+});
+
+test("Series and Gauntlet use the Arena without spending inventory or applying progress",async()=>{
+  for(const mode of ["series","run"]){
+    const app=world();
+    assert.equal(app.bridge.visit("battles"),true);
+    const before=Array.from(app.storage);
+    const dialog=app.el("drills");
+    dialog.showModal=()=>{dialog.open=true;};
+    dialog.close=()=>{dialog.open=false;};
+    await app.el("openDrills").click();
+    assert.equal(dialog.open,true);
+    const picker=app.el("drillPick");
+    picker.value=picker.children.find(o=>o.textContent==="Tideclaw").value;
+    app.el("drillFormat").value=mode;
+    await app.el("drillStart").click();
+    assert.equal(dialog.open,false);
+    let rounds=0;
+    for(;rounds<3;){
+      rounds++;
+      assert.equal(app.el("battleArena").style.display,"block");
+      assert.equal(app.el("battleControls").style.display,"grid");
+      assert.match(app.el("attackButton").textContent,/FIN SNAP/);
+      assert.equal(app.el("battleItemsButton").disabled,true);
+      await fight(app);
+      assert.match(app.el("battleResultContext").textContent,new RegExp("Arena practice · "+(mode==="series"?"Series":"Gauntlet")+" · Round "+rounds));
+      assert.deepEqual(metrics(app),{"Squad EXP":"+0","Honour Coins":"+0 HC","Seeker EXP":"+0","Levels gained":"0"});
+      assert.deepEqual(Array.from(app.storage),before);
+      const next=app.el("battleNextStepsActions").children.find(b=>b.textContent==="Next round");
+      if(!next)break;
+      assert.ok(rounds<3);
+      await next.click();
+    }
+    if(mode==="series")assert.ok(rounds>=2);
+    await app.el("battleNextStepsActions").children.find(b=>b.textContent==="Return to Battle Centre").click();
+    assert.equal(app.el("battleArena").style.display,"none");
+    await app.el("storyReturn").click();
+    assert.equal(app.bridge.paused,false);
+  }
+});
+
+test("the world receives the earned Riven result and saves the relay quest before Continue",async()=>{
+  const app=world();
+  const element=()=>({getContext:()=>({})});
+  const context=vm.createContext({chartHost:app.bridge,chartBeta:false,
+    document:{createElement:element,getElementById:element},window:{},draw(){},
+    matchMedia:()=>({matches:true}),performance:{now:()=>42000}});
+  const run=s=>vm.runInContext(s,context);
+  for(const name of ["genesis","reef-and-hollow","storm-and-ice","wind-and-iron","glassfen","roads",
+    "dusk-and-starfall","undersea-and-emberdeep","wellspring","awakening","world","rivals","duels"]){
+    if(name==="world")run("buildTown=()=>({})");
+    run(source("chart/"+name+".js"));
+  }
+  app.bridge.onResume(()=>run("resumeArenaScene()"));
+  run("progress=readProgress();scene='arena';practiceWithRiven()");
+  assert.equal(app.bridge.paused,true);
+  assert.equal(app.read("scanbornLostChartV1").stage,1);
+  await fight(app);
+  assert.equal(app.bridge.paused,true);
+  assert.equal(app.read("scanbornLostChartV1").stage,2);
+  assert.equal(collection(app)[0].xp,84);
+  await returnToWorld(app);
+  assert.equal(run("modal.who"),"riven");
+  assert.equal(run("modal.type"),"dialogue");
+  assert.equal(run("readProgress().stage"),2);
+  assert.equal(collection(app)[0].xp,84);
+});

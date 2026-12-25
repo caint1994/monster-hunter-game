@@ -205,7 +205,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (!testMode) {
         const [{createWildBattleClient}, {renderWildBattlePanel}, {createWildBattleVisuals}] = await Promise.all([
           import("./wild-battle-client.mjs?v=20261222-scanner1"),
-          import("./wild-battle-panel.mjs?v=20261222-scanner1"),
+          import("./wild-battle-panel.mjs?v=20261225-arena1"),
           import("./wild-battle-visuals.mjs?v=20261222-field1")
         ]);
         if (accountEnded) return;
@@ -879,6 +879,20 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(onlineNativeActive)return; // Online screen owns its controls until the server match is left.
     // The confirmed discovery owns the screen until Next.
     if(scannerRevealActive)return;
+    // Leaving a live story fight through the normal game menu abandons it.
+    // Invalidate queued turns so a parked world cannot receive a late win.
+    if(currentSection==="battleSection"&&currentBattle?.arenaEncounter){
+      const leaving=currentBattle;
+      currentBattle=null;
+      if(pacedBattle===leaving){
+        pacedBattle=null;
+        battleArena.removeAttribute("aria-busy");
+      }
+      settleArenaEncounter(leaving,false);
+      battleArena.style.display="none";
+      battleAgainButton.hidden=false;
+      globalThis.window?.ScanbornTransitions?.reset();
+    }
     if(secureWildPending())sectionId="battleSection";
     if(sectionId==="scannerSection"&&expansion.pendingWildBarcode){restoreWildEncounter();sectionId="battleSection";}
     if (currentSection === "scannerSection" && scannerStarting && scanner) {
@@ -6501,6 +6515,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           }
           return true;
         },
+        battle(id,finished,preview){return startStoryBattle(id,finished,preview);},
         details:()=>({
           name:expansion.profile?.name||"Seeker",firstHunt:firstHuntAvailable(),
           starterClaimed:firstHuntClaimed(),
@@ -7216,99 +7231,40 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
-  // Balanced Arena practice mirrors seeker_arena.damage. No progression or RPCs.
-const drillMoves=["Quick Strike","Guard","Elemental Strike"];
-const drillGroups=[
- ["fire","light","magma","smoke","mythfire"],
- ["nature","stone","shadow","venom","mythearth"],
- ["electric","wind","metal","cosmic","mythelectric"],
- ["water","ice","reef","tide","mythwater"]
-];
-function drillDamage(move,reply,actor,target){
-  const group=id=>drillGroups.findIndex(ids=>ids.includes(id));
-  const bonus=move===2&&group(actor)>=0&&(group(actor)+1)%4===group(target);
-  return [[18,6,28],[18,5,5],[12,21,23]][move][reply]+(bonus?4:0);
-}
-function drillChoice(history,random=Math.random){
-  // Commit before input, occasionally counter a repeated move.
-  const last=history.at(-1);
-  if(history.length>=2&&last===history.at(-2)&&random()<.65)return (last+1)%3;
-  return Math.floor(random()*3);
-}
-function drillTurn(s,move){
-  if(s.finished||s.between)return;
-  const foe=s.foes[s.round-1],reply=s.reply;
-  const hit=drillDamage(move,reply,s.player.familyId,foe.familyId);
-  const taken=drillDamage(reply,move,foe.familyId,s.player.familyId);
-  s.hp=Math.max(0,s.hp-taken);
-  s.enemy=Math.max(0,s.enemy-hit);
-  s.history.push(move);
-  s.note=drillMoves[move]+" dealt "+hit+". "+foe.name+" used "+drillMoves[reply]+" for "+taken+".";
-  if(s.hp&&s.enemy&&s.history.length<12){s.reply=drillChoice(s.history);return;}
-  const result=Math.sign(s.hp-s.enemy);
-  if(result>0)s.wins++;
-  if(result<0)s.losses++;
-  s.note+=result>0?" Round won.":result<0?" Round lost.":" Round drawn.";
-  s.finished=s.round===3||(s.run?result<=0:Math.max(s.wins,s.losses)===2);
-  s.between=!s.finished;
-  if(s.finished){
-    const score=s.run?(s.wins===3?1:-1):s.wins-s.losses;
-    s.note+=score>0?" Victory!":score<0?" Defeat.":" Series drawn.";
-  }
-}
-function nextDrillRound(s){
-  s.round++;
-  s.hp=s.run?Math.min(100,s.hp+35):100;
-  s.enemy=100;s.history=[];s.reply=drillChoice([]);s.between=false;
-  s.note="Opponent’s move locked. Choose yours.";
-}
+  // Practice keeps the two formats, but uses the full battle HUD, moves
+  // and terminal animations. The borrowed fighter never enters the save.
 function setupDrills(){
   const byId=id=>document.getElementById(id);
   const modal=byId("drills"),picker=byId("drillPick"),format=byId("drillFormat");
   const roster=families.flatMap(f=>f.forms.map(m=>({name:m.name,familyId:f.id})));
-  const buttons=[...modal.querySelectorAll("[data-drill]")];
-  let s;
   roster.forEach((m,i)=>picker.add(new Option(m.name,String(i))));
-  function render(){
-    const foe=s.foes[s.round-1];
-    byId("drillScore").textContent="Round "+s.round+"/3 · "+s.wins+" wins · "+s.losses+" losses";
-    for(const [id,m,hp] of [["drillHP",s.player,s.hp],["drillFoe",foe,s.enemy]]){
-      byId(id).value=hp;
-      byId(id+"Label").textContent=m.name+" · "+hp+" HP";
-    }
-    const bonus=drillDamage(2,0,s.player.familyId,foe.familyId)>12?"You":drillDamage(2,0,foe.familyId,s.player.familyId)>12?foe.name:null;
-    byId("drillBonus").textContent=(bonus?bonus+" · +4 Elemental damage":"Neutral matchup")+" · "+s.history.length+"/12 turns";
-    byId("drillLog").textContent=s.note;
-    for(const button of buttons)button.disabled=s.finished||s.between;
-    byId("drillNext").hidden=!s.between;
-    byId("drillStart").hidden=!s.finished;
-    picker.disabled=format.disabled=!s.finished;
-  }
   byId("openDrills").onclick=()=>{
-    byId("drillFight").hidden=true;
-    picker.disabled=format.disabled=byId("drillStart").hidden=false;
-    modal.showModal();
+    if(!pendingWildEncounter&&!secureWildPending()&&!onlineNativeActive)modal.showModal();
   };
   byId("drillStart").onclick=()=>{
-    const pool=roster.filter(m=>m!==roster[picker.value]);
+    const player=roster[Number(picker.value)];
+    if(!player||!modal.open||pendingWildEncounter||secureWildPending()||onlineNativeActive)return;
+    const pool=roster.filter(m=>m!==player);
     const foes=Array.from({length:3},()=>pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
-    s={player:roster[picker.value],foes,run:format.value==="run",round:0,hp:100,wins:0,losses:0};
-    nextDrillRound(s);
-    byId("drillFight").hidden=false;
-    render();
+    const drill={run:format.value==="run",wins:0,losses:0,round:0,hp:null};
+    function nextRound(){
+      if(currentSection!=="battleSection"||onlineNativeActive||pendingWildEncounter||secureWildPending()||
+         expansion.pendingWildBarcode||drill.done||drill.round>=3)return;
+      const foe=foes[drill.round++];
+      const plan={drill,title:(drill.run?"Gauntlet":"Series")+" · Round "+drill.round+"/3",names:[foe.name]};
+      launchArenaEncounter(plan,[practicePartner(player)],won=>{
+        if(won)drill.wins++;else drill.losses++;
+        drill.done=drill.round===3||(drill.run?!won:Math.max(drill.wins,drill.losses)===2);
+        if(!drill.done&&drill.run&&currentBattle){
+          const {playerHP,playerMaxHP}=currentBattle;
+          drill.hp=Math.min(playerMaxHP,playerHP+Math.ceil(playerMaxHP*.35));
+        }
+      },true);
+    }
+    drill.next=nextRound;
+    modal.close();
+    nextRound();
   };
-  buttons.forEach(button=>button.onclick=()=>{
-    const move=Number(button.dataset.drill),reply=s.reply;
-    drillTurn(s,move);render();
-    const own=byId("drillHP"),foe=byId("drillFoe");
-    window.scanbornMoves?.play(move===1?own:foe,own,drillMoves[move],getBattleType(s.player));
-    const turn=s.history.length,round=s.round,session=s;
-    setTimeout(()=>{
-      if(s===session&&round===s.round&&turn===s.history.length&&modal.open)
-        window.scanbornMoves?.play(reply===1?foe:own,foe,drillMoves[reply],getBattleType(s.foes[s.round-1]));
-    },790);
-  });
-  byId("drillNext").onclick=()=>{nextDrillRound(s);render();};
 }
 setupDrills();
 
@@ -7811,8 +7767,9 @@ function selectBattleMode(mode) {
   function eligiblePresetTeam(codes){
     const team=[];
     for(const code of codes){
+      if(team.length>=MAX_SQUAD_SIZE)break;
       const member=collection.find(m=>m.barcode===code&&!m.reserved&&!m.donated&&!monsterBusy(m));
-      if(!member||team.includes(member)||team.length>=MAX_SQUAD_SIZE)continue;
+      if(!member||team.includes(member))continue;
       if(member.rarity==="Mythical"&&team.some(m=>m.rarity==="Mythical"))continue;
       team.push(member);
     }
@@ -11277,6 +11234,7 @@ function recordSquadBattleXP(battle,recipient,boss=false){
   }
 }
 function battleEXPReason(battle){
+  if(battle.arenaEncounter?.boss)return "Story guardian bonus";
   if(battle.towerFloor)return "Tower challenge bonus";
   if(battle.championship)return "Championship bonus";
   if(battle.regionIndex!=null)return "Regional challenge bonus";
@@ -11307,6 +11265,8 @@ function battleSeekerXP(battle){
   return battle.wildEncounter||battle.secretCode?15:10;
 }
 function battleResultContext(battle){
+  if(battle.arenaEncounter?.drill)return "Arena practice · "+battle.arenaEncounter.title;
+  if(battle.arenaEncounter)return (battle.arenaEncounter.preview?"Preview · ":"Story · ")+battle.arenaEncounter.title;
   if(battle.developerPractice)return "Developer practice";
   if(battle.tutorial)return "First hunt";
   if(battle.storyTrial!=null)return "Story trial "+(battle.storyTrial+1);
@@ -11327,6 +11287,7 @@ function renderBattleResultOverview(battle,won,coins,paid,seekerEarned){
   if(!root)return;
   root.replaceChildren();
   if(battle.developerPractice||!won){
+    if(battle.arenaEncounter?.preview)renderBattleMetrics(root,"+0","+0 HC","+0","0");
     const line=document.createElement("p");
     line.textContent=battle.developerPractice?"Practice only · No rewards or ladder progress":"No victory rewards awarded";
     root.append(line);return;
@@ -11335,11 +11296,16 @@ function renderBattleResultOverview(battle,won,coins,paid,seekerEarned){
   const entries=xp?.saved===true?xp.entries||[]:[];
   const total=entries.reduce((sum,entry)=>sum+entry.amount,0);
   const levels=entries.reduce((sum,entry)=>sum+Math.max(0,entry.levelAfter-entry.levelBefore),0);
+  renderBattleMetrics(root,
+    xp?.saved===true?"+"+total:xp?.saved===false?"Not saved":"Unavailable",
+    paid?"+"+coins+" HC":"Not saved",
+    seekerEarned===null?"Not saved":"+"+seekerEarned,
+    xp?.saved===true?String(levels):"—");
+}
+function renderBattleMetrics(root,squad,coins,seeker,levels){
+  root.replaceChildren();
   for(const [label,value] of [
-    ["Squad EXP",xp?.saved===true?"+"+total:xp?.saved===false?"Not saved":"Unavailable"],
-    ["Honour Coins",paid?"+"+coins+" HC":"Not saved"],
-    ["Seeker EXP",seekerEarned===null?"Not saved":"+"+seekerEarned],
-    ["Levels gained",xp?.saved===true?String(levels):"—"]
+    ["Squad EXP",squad],["Honour Coins",coins],["Seeker EXP",seeker],["Levels gained",levels]
   ]){
     const item=document.createElement("div");item.className="battle-result-metric";
     const heading=document.createElement("small");heading.textContent=label;
@@ -11380,6 +11346,21 @@ function renderBattleNextSteps(won){
     button.onclick=()=>{if(currentBattle!==battle)return;handler();};
     actions.append(button);
   };
+  if(battle.arenaEncounter?.drill){
+    const drill=battle.arenaEncounter.drill;
+    const winner=drill.run?drill.wins===3:drill.wins>drill.losses;
+    hint.textContent=drill.wins+" wins · "+drill.losses+" losses"+
+      (drill.done?(winner?" · Challenge won!":" · Challenge over."):drill.run?" · Recover 35% of maximum HP.":" · HP resets next round.");
+    if(!drill.done)addAction("Next round",drill.next);
+    addAction("Choose practice",()=>{window.showSection("battleSection");document.getElementById("openDrills").click();});
+    addAction("Return to Battle Centre",()=>window.showSection("battleSection"));
+    return;
+  }
+  if(battle.arenaEncounter){
+    hint.textContent=won?"Return to the adventure to continue.":"Return to your encounter to try again.";
+    addAction(won?"Continue story":"Return to story",()=>lostChart.start());
+    return;
+  }
   if(battle.developerPractice){
     hint.textContent="Practice complete. No rewards or ladder progress recorded.";
     addAction("Test again",()=>{battleAgainButton.click();selectBattleMode("developer-practice");});
@@ -11446,6 +11427,7 @@ function finishBattle(won, message) {
   const chainSpeed=won&&currentBattle?.autoEnabled&&currentBattle.standardNumber>0&&!currentBattle.replayStage?(currentBattle.easySpeed||1):0;
   const completedBattle=currentBattle, completedSpeed=currentBattle.easySpeed||1;
   battleFinished = true;
+  if(completedBattle.arenaEncounter)settleArenaEncounter(completedBattle,won);
   // The combat outcome is committed now, but the live stage must not reflow
   // while the final move, impact and both terminal creature poses are playing.
   const utility=document.getElementById("battleUtility");
@@ -11557,7 +11539,8 @@ function finishBattle(won, message) {
           detail.textContent=entry.name+": "+entry.base+" battle EXP"+
             (bonus?" +"+bonus+" training bonus":"")+
             (entry.levelAfter>entry.levelBefore?" · Level "+entry.levelBefore+" → "+entry.levelAfter:"")+
-            (entry.amount<entry.boosted?" · capped at Level 100":"");
+            (entry.amount<entry.boosted?" · capped at Level 100":"")+
+            (entry.progress?" · "+entry.progress:"");
           xpSummary.append(detail);
         }
       }
@@ -11589,6 +11572,7 @@ function finishBattle(won, message) {
     document.getElementById("easyBattleControls").hidden=true;
     renderBattleConditionGuide(completedBattle);
     if(finalTurnStatus)finalTurnStatus.textContent=completedBattle.developerPractice?"Test battle complete":won?"Victory — view your rewards below":"Defeat — view the battle result below";
+    battleAgainButton.hidden=!!completedBattle.arenaEncounter;
     battleResult.style.display = "block";
     globalThis.window?.ScanbornTransitions?.result(completedBattle,won,chainSpeed);
     renderBattleNextSteps(won);
@@ -11834,8 +11818,8 @@ function endPlayerTurn(actionMessage, skipCounterattack = false) {
 }
 
 // V123: estimate actual damage using the same cap and guard rules as combat.
-function enemyProjectedDamage(raw,maxHP,guard=false,shield=false,breaker=false){
-  const capped=Math.min(Math.ceil(maxHP*.34),Math.max(1,Math.round(raw*1.10)));
+function enemyProjectedDamage(raw,maxHP,guard=false,shield=false,breaker=false,pressure=1){
+  const capped=Math.max(1,Math.floor(Math.min(Math.ceil(maxHP*.34),Math.max(1,Math.round(raw*1.10)))*pressure));
   return guard?Math.max(1,Math.ceil(capped*(shield?(breaker?.55:.25):(breaker?.8:.5)))):capped;
 }
 function enemyPrefersElemental(normal,elemental,hp,conditionValue=0){
@@ -11845,7 +11829,7 @@ function enemyPrefersElemental(normal,elemental,hp,conditionValue=0){
 }
 // Phase 10E.1: choose a potential finishing attack before spending a turn on setup.
 function enemyFinishingMove(b,normalDamage,elementalDamage,breakerDamage,guarded=false,shield=false){
-  const projected=(raw,pierce=false)=>enemyProjectedDamage(raw,b.playerMaxHP,guarded,shield,pierce);
+  const projected=(raw,pierce=false)=>enemyProjectedDamage(raw,b.playerMaxHP,guarded,shield,pierce,b.arenaEncounter?.pressure);
   if(b.playerHP<=0)return null;
   // Prefer the free physical attack when its ordinary hit is sufficient.
   if(projected(normalDamage)>=b.playerHP)return "physical";
@@ -11923,7 +11907,7 @@ function enemyAttack(previousAction = "") {
   if(condition.skip){battleLog.textContent=previousAction;updateBattleSignals();return;}
   const enemy = currentBattle.enemy;
   const player = currentBattle.player;
-  const projected=(raw,breaker=false)=>enemyProjectedDamage(raw,currentBattle.playerMaxHP,playerIsDefending,shieldCapsuleActive,breaker);
+  const projected=(raw,breaker=false)=>enemyProjectedDamage(raw,currentBattle.playerMaxHP,playerIsDefending,shieldCapsuleActive,breaker,currentBattle.arenaEncounter?.pressure);
   const normalDamage = standardMoveDamage(enemy,player);
   const elementalDamage = standardMoveDamage(enemy,player,true);
   const advancedAI=Boolean(currentBattle.rivalSquad||currentBattle.towerFloor||currentBattle.championship||currentBattle.regionIndex!=null||currentBattle.secretCode);
@@ -12150,6 +12134,7 @@ function enemyAttack(previousAction = "") {
     Math.max(1, Math.round(damage * 1.10))
   );
   if (currentBattle.tutorial) damage = Math.max(1, Math.floor(damage * 0.85));
+  if(currentBattle.arenaEncounter)damage=Math.max(1,Math.floor(damage*currentBattle.arenaEncounter.pressure));
 
   const guarded=playerIsDefending;
   if (playerIsDefending) {
@@ -12205,7 +12190,7 @@ function enemyAttack(previousAction = "") {
 
   function renderBattleItems() {
     battleItemsPanel.replaceChildren();
-    if (!currentBattle || battleFinished) return;
+    if (!currentBattle || currentBattle.arenaEncounter?.preview || battleFinished) return;
     for (const id of ["potion", "battery", "shield"]) {
       if (inventory[id] === 0) continue;
       const item = itemCatalog[id];
@@ -12215,7 +12200,7 @@ function enemyAttack(previousAction = "") {
         (id === "potion" && currentBattle.playerHP >= currentBattle.playerMaxHP) ||
         (id === "battery" && currentBattle.playerSignal >= MAX_SIGNAL);
       button.addEventListener("click", () => {
-        if (!currentBattle || battleFinished ||
+        if (!currentBattle || currentBattle.arenaEncounter?.preview || battleFinished ||
             currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0 ||
             (id === "potion" && currentBattle.playerHP >= currentBattle.playerMaxHP) ||
             (id === "battery" && currentBattle.playerSignal >= MAX_SIGNAL) ||
@@ -12258,7 +12243,7 @@ function enemyAttack(previousAction = "") {
   }
 
   battleItemsButton.addEventListener("click", () => {
-    if (!currentBattle || battleFinished) return;
+    if (!currentBattle || currentBattle.arenaEncounter?.preview || battleFinished) return;
     squadSwitchPanel.hidden=true;
     for(const id of ["overloadPanel","fieldMenu","turnTactics"])document.getElementById(id).open=false;
     battleItemsPanel.hidden = !battleItemsPanel.hidden;
@@ -12267,7 +12252,133 @@ function enemyAttack(previousAction = "") {
 
 startBattleButton.addEventListener("click", () => startArenaBattle());
 
-function startArenaBattle(tutorial = false) {
+// The map passes an encounter ID only. All combatants, levels, item use,
+// knockouts and rewards belong to the existing account's Arena.
+function storyOpponentPlan(id){
+  const encounters={
+    riven:"Emberfang",dusk:"Riptalon",star:"Prismwing",deep:"Abyssalord",
+    kiln:"Lavabastion",origin:"Solmystra",finale:"Krakenor",
+    "duel:rivenReef":"Riptalon","duel:nella":"Voltrix","duel:sovereign":"Abyssalord",
+    "duel:tyrant":"Infernodrake","duel:ranger":"Briarhorn","duel:oak":"Oaklord",
+    "duel:sparSky":"Thundermaw","duel:raptor":"Thundoraptor",
+    "duel:snowSpar":"Glacierfang","duel:titan":"Frosttitan",
+    "duel:windSpar":"Zephyris","duel:tempest":"Tempestalon",
+    "duel:ironSpar":"Ferravex","duel:archon":"Steelarchon",
+    "duel:fenSpar":"Virofang","duel:scorpionyx":"Scorpionyx"
+  };
+  const wild=["Gustrel","Coralith","Razorfinn","Emberfang","Blazetail","Mossback","Briarhorn","Voltrix",
+    "Thundermaw","Frosthorn","Glacierfang","Zephyris","Ferravex","Gearmantis","Virofang","Venomcoil"];
+  // Match the 15 fixed, seeded squads shown in the road introductions.
+  const routes=[
+    "Gustrel Voltrix Ferravex","Razorfinn Blazetail Briarhorn","Blazetail Ferravex Frosthorn",
+    "Briarhorn Frosthorn Razorfinn","Voltrix Razorfinn Zephyris","Frosthorn Ferravex Gustrel",
+    "Zephyris Voltrix Frosthorn","Ferravex Razorfinn Gustrel","Virofang Zephyris Voltrix",
+    "Razorfinn Voltrix Gustrel","Blazetail Razorfinn Frosthorn","Ferravex Zephyris Razorfinn",
+    "Emberfang Voltrix Frosthorn","Prismwing Razorfinn Virofang","Solmystra Zephyris Voltrix"
+  ];
+  if(typeof id!=="string")return null;
+  if(/^route:(?:[0-9]|1[0-4])$/.test(id)){
+    const i=Number(id.slice(6));
+    if(PUBLIC_BETA_CONTENT_LIMITS&&i>=2)return null;
+    const trainer=rivalTrainerNames[i%rivalTrainerNames.length];
+    return {id,title:"Route "+(i+1)+" · "+trainer,trainer,names:routes[i].split(" "),maxLevel:20+i};
+  }
+  if(id.startsWith("wild:")){
+    const name=id.slice(5);
+    if(!wild.includes(name)||PUBLIC_BETA_CONTENT_LIMITS&&wild.indexOf(name)>=3)return null;
+    return {id,title:"Sighting · "+name,names:[name]};
+  }
+  if(!Object.hasOwn(encounters,id))return null;
+  if(PUBLIC_BETA_CONTENT_LIMITS&&!["riven","duel:rivenReef","duel:nella","duel:sovereign"].includes(id))return null;
+  const boss=["duel:sovereign","duel:tyrant","duel:oak","duel:raptor","duel:titan","duel:tempest",
+    "duel:archon","duel:scorpionyx","dusk","star","deep","kiln","origin","finale"].includes(id);
+  const name=encounters[id];
+  return {id,title:id==="riven"?"Riven · Emberfang":(boss?"Guardian · ":"Duel · ")+name,names:[name],boss};
+}
+
+function practicePartner({familyId="water",name="Tideclaw"}={}){
+  const partner={barcode:"ARENA-PRACTICE",familyId,name,level:50,xp:0,rarity:"Common",attack:1,defence:1};
+  updateMonsterForm(partner);
+  return partner;
+}
+
+function startStoryBattle(id,finished,preview=false){
+  const plan=storyOpponentPlan(id);
+  if(!plan||typeof finished!=="function"||(!preview&&!collectionWritable)||onlineNativeActive||
+     scannerRevealActive||scannerStarting||scannerBusy||secureWildPending()||
+     pendingWildEncounter||expansion.pendingWildBarcode||
+     (currentSection==="battleSection"&&currentBattle&&!battleFinished&&battleArena.style.display==="block"))return false;
+  // Prefer the player's selected team, then their saved preset. A new player
+  // can battle immediately. Never enrol a sighting or replace an old starter.
+  let team;
+  if(preview){
+    // A chapter preview can be played before First Hunt. No collection
+    // member, item, XP or chapter checkpoint may be consumed or earned.
+    team=[practicePartner()];
+  }else{
+    const starter=firstBattleMonster();
+    if(!starter)return false;
+    const preferred=selectedSquad.length?selectedSquad.map(m=>m.barcode):readSquadPresets()[chosenPresetSlot];
+    team=id==="riven"?[starter]:eligiblePresetTeam(preferred);
+    if(!team.length){
+      const codes=[starter.barcode,...activeMonsters().map(m=>m.barcode)];
+      team=eligiblePresetTeam(codes);
+    }
+    if(!team.length)return false;
+  }
+  return launchArenaEncounter(plan,team,finished,preview);
+}
+
+function launchArenaEncounter(plan,team,finished,preview){
+  const id=plan.id||"practice";
+  // The original route levels and guardian level serve as ceilings.
+  // A trained squad can outlevel them. Riven keeps the recorded Lv 1 foe.
+  const level=id==="riven"?1:Math.min(team[0].level,plan.maxLevel??50);
+  const soloDuel=id.startsWith("duel:")&&team.length===1;
+  // Nella's compulsory Thunder duel precedes many players' second scan.
+  const soloNella=soloDuel&&id==="duel:nella";
+  const pressure=plan.trainer?[0,.65,.80,1][team.length]:soloNella ? .50 : soloDuel ? .70 : 1;
+  const relief=id==="riven" ? .18 : soloNella ? .40 : soloDuel ? .20 : 0;
+  const foes=plan.names.map((name,index)=>{
+    const family=families.find(f=>f.forms.some(form=>form.name===name));
+    if(!family)return null;
+    const monster={familyId:family.id,name,level,rarity:family.id.startsWith("myth")?"Mythical":"Common",
+      barcode:index?"BATTLE OPPONENT "+index:"BATTLE OPPONENT",xp:0};
+    const stats=monsterStats(monster,0);
+    monster.attack=stats.attack;monster.defence=stats.defence;
+    updateMonsterForm(monster);
+    // Preserve the full trainer lineup even for a player with only a starter.
+    const maxHP=Math.ceil(getMaxHP(monster)*[0,.30,.55,.82][team.length]);
+    return {monster,maxHP,hp:maxHP,signal:20,guard:false};
+  });
+  if(foes.some(m=>!m))return false;
+  selectedStoryTrial=selectedRegion=null;
+  towerSelected=championshipSelected=rivalModeSelected=developerPracticeSelected=false;
+  window.showSection("battleSection");
+  if(currentSection!=="battleSection")return false;
+  const arenaEncounter={...plan,foes,finished,preview,pressure,relief};
+  const previous=selectedSquad;
+  try{
+    selectedSquad=team;
+    selectedBattleMonster=team[0];
+    startArenaBattle(false,arenaEncounter);
+    return currentBattle?.arenaEncounter===arenaEncounter;
+  }finally{
+    // A temporary battle must not change the player's prepared Arena squad.
+    selectedSquad=previous;
+    selectedBattleMonster=previous[0]||null;
+  }
+}
+
+function settleArenaEncounter(battle,won){
+  const encounter=battle?.arenaEncounter;
+  if(!encounter?.finished)return;
+  const finished=encounter.finished;
+  encounter.finished=null;
+  try{finished(won);}catch(error){console.error("Story checkpoint failed",error);}
+}
+
+function startArenaBattle(tutorial = false, arenaEncounter = null) {
   if(!tutorial&&secureWildPending()){void startSecureWild();return;}
   if(!tutorial&&secureWild&&pendingWildEncounter&&!pendingWildEncounter.secret&&secureWildMode!=="disabled"){
     void refreshSecureWild().then(()=>{if(secureWildPending())window.showSection("battleSection");else if(secureWildMode==="disabled")startArenaBattle(false);else battleLog.textContent="Legacy encounter needs reconciliation before battle.";}).catch(()=>{battleLog.textContent="Reconnect to verify the wild encounter.";});
@@ -12305,7 +12416,7 @@ function startArenaBattle(tutorial = false) {
   shieldCapsuleActive = false;
   battleItemsPanel.hidden = true;
   squadSwitchPanel.hidden = true;
-  battleItemsButton.disabled = !inventoryWritable ||
+  battleItemsButton.disabled = !!arenaEncounter?.preview || !inventoryWritable ||
     !["potion", "battery", "shield"].some(id => inventory[id] > 0);
 
   const specialUnlocked = selectedBattleMonster.level >= 50;
@@ -12319,7 +12430,7 @@ function startArenaBattle(tutorial = false) {
   }
 
   const practiceSquad=developerPractice?makeDeveloperPracticeSquad(selectedSquad):null;
-  const enemy = practiceSquad?practiceSquad[0].monster:generateBattleOpponent(selectedBattleMonster);
+  const enemy = arenaEncounter?.foes[0].monster || (practiceSquad?practiceSquad[0].monster:generateBattleOpponent(selectedBattleMonster));
   if (tutorial) {
     const matchingFamilies = ordinaryFamilies.filter(family =>
       family.id !== selectedBattleMonster.familyId && getBattleType(family.id) === getBattleType(selectedBattleMonster));
@@ -12343,7 +12454,7 @@ function startArenaBattle(tutorial = false) {
     enemy.familyId = match[Math.floor(Math.random() * match.length)].id;
     updateMonsterForm(enemy);
   }
-  const standardBattle = !tutorial && !wildEncounter && !trainerBattle;
+  const standardBattle = !arenaEncounter && !tutorial && !wildEncounter && !trainerBattle;
   const standardNumber = standardBattle && standardCleared()<campaignLadderLimit ? standardCleared()+1 : 0;
   const standardReplay=standardBattle&&standardCleared()>=campaignLadderLimit?selectedReplayStage():0;
   if(standardBattle){
@@ -12354,7 +12465,7 @@ function startArenaBattle(tutorial = false) {
     const stats=monsterStats(enemy,0);
     enemy.attack=stats.attack;enemy.defence=stats.defence;
   }
-  const rivalSquad = practiceSquad || (trainerBattle
+  const rivalSquad = arenaEncounter?.trainer ? arenaEncounter.foes : practiceSquad || (trainerBattle
     ? makeRivalSquad(selectedBattleMonster, enemy) : null);
   if(storyTrial!==null){
     const trial=storyTrials[storyTrial];rivalSquad.length=trial.types.length;
@@ -12476,20 +12587,22 @@ function startArenaBattle(tutorial = false) {
       specialUsed:false};
   });
   const lead = squad[0];
+  if(arenaEncounter?.drill?.hp!=null)lead.hp=arenaEncounter.drill.hp;
   // Ease the opening stretch for players who have only their starter.
   // Practice battles after clearing the ladder have standardNumber zero.
-  const starterRelief=standardNumber>0&&standardNumber<=25&&squad.length===1
+  const starterRelief=arenaEncounter ? arenaEncounter.relief : standardNumber>0&&standardNumber<=25&&squad.length===1
     ? .18*Math.min(1,(26-standardNumber)/14) : 0;
   // Round Standard HP down so even the final starter-relief stage removes at least one HP.
   // Outside Standard, preserve the original encounter-specific HP multipliers.
   const enemyMaxHP = tutorial ? Math.ceil(Math.min(getMaxHP(enemy), lead.maxHP) * 0.9) :
     rivalSquad ? rivalSquad[0].maxHP :
-    standardBattle ? Math.max(1,Math.floor(getMaxHP(enemy)*(1-starterRelief))) :
+    standardBattle || arenaEncounter ? Math.max(1,Math.floor(getMaxHP(enemy)*(1-starterRelief))) :
     Math.ceil(getMaxHP(enemy)*(secretCode?1.5:1.08));
   currentBattle = {
     tutorial,
+    arenaEncounter,
     storyTrial,
-    developerPractice,
+    developerPractice:developerPractice||!!arenaEncounter?.preview,
     wildEncounter:!!wildEncounter,
     mandatoryWildBarcode:wildEncounter&&!wildEncounter.secret?wildEncounter.barcode:null,
     standardNumber,
@@ -12503,10 +12616,10 @@ function startArenaBattle(tutorial = false) {
     enemy,
     squad,
     rivalSquad,
-    rivalName: trainerBattle
+    rivalName: arenaEncounter?.trainer || (trainerBattle
       ? storyTrial!==null ? storyTrials[storyTrial].name : developerPractice ? "Developer Test Opponent" : championship ? "Champion Astra" : regionIndex !== null ? regions[regionIndex].trainer :
         rivalTrainerNames[Math.floor(Math.random() * rivalTrainerNames.length)]
-      : null,
+      : null),
     regionIndex,
     championship,
     towerFloor,
@@ -12532,7 +12645,7 @@ function startArenaBattle(tutorial = false) {
   globalThis.window?.ScanbornTransitions?.begin(currentBattle,storyPortraits[currentBattle.rivalName]?.src);
   updateBattleSignals();
   battleLog.textContent = selectedBattleMonster.name + " enters the Signal Arena with a " +
-    squad.length + "‑member squad against " + (trainerBattle
+    squad.length + "‑member squad against " + (arenaEncounter?.id==="riven"?"Riven’s "+enemy.name:trainerBattle||arenaEncounter?.trainer
       ? currentBattle.rivalName + "'s squad led by " + enemy.name : enemy.name) + "!" +
     (balanced ? " Elemental Balance active!" :
       unified ? " Type Unity active!" : "");
@@ -12619,7 +12732,7 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
 
   if (currentBattle.enemyHP <= 0) {
     const recipient=currentBattle.player;
-    recordSquadBattleXP(currentBattle,recipient,Boolean(activeRival?.boss));
+    recordSquadBattleXP(currentBattle,recipient,Boolean(activeRival?.boss||currentBattle.arenaEncounter?.boss));
     if (currentBattle.rivalSquad) {
       saveActiveRivalState();
       const nextIndex = currentBattle.rivalSquad.findIndex((member, index) =>
@@ -12650,8 +12763,9 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
       }
     }
     if(currentBattle.developerPractice){
-      battleLog.textContent=actionMessage+" Test battle won!";
-      finishBattle(true,"All test opponents defeated!");
+      const practice=currentBattle.arenaEncounter?.preview;
+      battleLog.textContent=actionMessage+(practice?" Practice round won!":" Test battle won!");
+      finishBattle(true,practice?"Round won!":"All test opponents defeated!");
       return;
     }
     if(currentBattle.mandatoryWildBarcode&&!settleWildEncounter(currentBattle)){finishBattle(false,"Encounter resolution could not be saved. No victory rewards granted.");return;}
@@ -12663,7 +12777,13 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
       xpResults.push({monster,before,applied,base:amount,boosted,levelBefore:before.level,levelAfter:monster.level});
     }
     const xpSaved=!xpResults.length||saveCollection();
-    currentBattle.rewardXP={saved:xpSaved, entries:xpSaved?xpResults.map(({monster,applied,base,boosted,levelBefore,levelAfter})=>({name:monster.nickname||monster.name,amount:applied,base,boosted,levelBefore,levelAfter})):[] ,maxLevel:!xpResults.length};
+    currentBattle.rewardXP={
+      saved:xpSaved,maxLevel:!xpResults.length,
+      entries:xpSaved?xpResults.map(({monster,applied,base,boosted,levelBefore,levelAfter})=>({
+        name:monster.nickname||monster.name,amount:applied,base,boosted,levelBefore,levelAfter,
+        progress:levelAfter===100?"Max level":monster.xp+" / "+getXPRequired(monster)+" EXP towards Level "+(levelAfter+1)
+      })):[]
+    };
     if(xpSaved)xpResults.forEach(({monster,before})=>finishMonsterXP(before,monster));else xpResults.forEach(({monster,before})=>Object.assign(monster,before));
     const levelLabel=playerBattleMonster.querySelector("p");
     if(levelLabel)levelLabel.textContent=currentBattle.player.name+" • Level "+currentBattle.player.level;
@@ -12973,7 +13093,7 @@ function selectEnemySpecialty(b,guarded,shield,normalDamage,elementalDamage,cond
   // Campaign rivals get one situational comeback specialty per battle. Developer practice
   // retains the more demanding three-turn cadence for testing all 104 moves.
   if(!b.developerPractice&&((b.enemySpecialtyAttempts||0)>=1||b.turn<5||b.turn%3!==2||b.enemyHP/b.enemyMaxHP>=b.playerHP/b.playerMaxHP))return null;
-  const projected=(raw,pierce=false)=>enemyProjectedDamage(raw,b.playerMaxHP,guarded,shield,pierce);
+  const projected=(raw,pierce=false)=>enemyProjectedDamage(raw,b.playerMaxHP,guarded,shield,pierce,b.arenaEncounter?.pressure);
   if(projected(normalDamage)>=b.playerHP||(!guarded&&b.enemySignal>=35&&projected(elementalDamage)>=b.playerHP))return null;
   const signalValue=Math.max(.08,b.playerMaxHP*.001);
   function evaluate(key,move,raw,gain,utility=0){
@@ -14144,7 +14264,7 @@ function renderSecureWild({deferFinish=false}={}){
     }
   };
   secureWildPanelRenderer({
-    root:panel,client:secureWild,view,execute,moveLabel,ultimateLabel:m=>surgeFor(normalize(m)).name,
+    root:panel,client:secureWild,view,execute,moveLabel,renderMetrics:renderBattleMetrics,ultimateLabel:m=>surgeFor(normalize(m)).name,
     specialLabel:combat=>specialAbilities[combat.familyId]?.name||"Ability",
     rolePreview:state=>{
       const a=state.playerCombat;
@@ -14318,6 +14438,7 @@ window.ScanbornNativePvP={
     onlineNativeActive=true;onlineVisualSeat=match.seat;onlineVisualBattle=null;onlineResultShown=false;onlineVisualMembers.clear();
     battleFinished=false;resetBattleEndPresentation();playerIsDefending=false;shieldCapsuleActive=false;
     battleSetup.style.display='none';battleArena.style.display='block';battleArena.dataset.onlinePvp='true';
+    battleAgainButton.hidden=false;
     battleControls.style.display='grid';battleResult.style.display='none';battleResultArtwork.replaceChildren();
     document.getElementById('firstBattleTip').hidden=true;document.getElementById('battleTypeLegend').hidden=false;
     document.getElementById('easyBattleControls').hidden=true;document.getElementById('specialHelp').hidden=true;
@@ -14351,7 +14472,7 @@ window.ScanbornNativePvP={
       if(!onlineNativeActive||!onlineResultShown||onlineVisualBattle!==finishedBattle)return;
       document.getElementById('battleResultTitle').textContent=match.result;
       document.getElementById('battleResultContext').textContent=(match.mode==='casual'?'Casual':'Competitive')+' · '+(match.channel==='friend'?'Friend battle':'Online battle');
-      document.getElementById('battleResultOverview').replaceChildren();
+      window.ScanbornOnlineBattleView?.renderResult?.(document,match,renderBattleMetrics);
       document.getElementById('battleResultMessage').textContent=match.note||'Battle complete.';
       document.getElementById('storyBattleVictory').hidden=true;document.getElementById('continueClubInvite').hidden=true;
       battleAgainButton.textContent='RETURN TO ONLINE ARENA';

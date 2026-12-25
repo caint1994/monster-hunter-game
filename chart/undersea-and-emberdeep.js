@@ -732,7 +732,7 @@ function meetDeep(o){
   case 'abyss':
    if(s.done)return openPanel('deepEnd');
    if(s.won)return playPulse();
-   return talk('marina',['Abyssalord has kept this room dry all these years. It won’t trust the glass to a stranger.','When the vault goes dark, guard against Trench Eclipse. Time it right and you’ll fully charge Scanner Overload.'],'Face Abyssalord',()=>{openPanel('trainingBattle',{deep:true});beginTrainingBattle()})
+   return talk('marina',['Abyssalord has kept this room dry all these years. It won’t trust the glass to a stranger.',(useHostArena()?'Watch the Scanner Overload meter. When it fills, you can use a power or unleash Signature Surge.':'When the vault goes dark, guard against Trench Eclipse. Time it right and you’ll fully charge Scanner Overload.')],'Face Abyssalord',()=>{openPanel('trainingBattle',{deep:true});beginTrainingBattle()})
  }
 }
 function endDeepBattle(won){
@@ -2102,7 +2102,7 @@ function meetKiln(o){
     ])
    }
    if(s.done)return openPanel('kilnEnd');
-   return kilnLead('cinder',s.rung?'Lavabastion is waiting inside. Watch for Caldera Wall.':'Pour the water from one tank to another. Each pour stops when the first tank empties or the other fills.');
+   return kilnLead('cinder',s.rung?(useHostArena()?'Lavabastion is waiting inside the Crucible.':'Lavabastion is waiting inside. Watch for Caldera Wall.'):'Pour the water from one tank to another. Each pour stops when the first tank empties or the other fills.');
   case 'westTank':case 'eastTank':{
    if(!s.met)return kilnLead('cinder','Keep clear of those valves. Come over here so I can show you the safety marks.');
    return openTower(o.kind==='westTank'?'west':'east')
@@ -2135,7 +2135,7 @@ function meetKiln(o){
    if(s.won)return listenKiln();
    return talk('cinder',[
     'That slab under Lavabastion is the first casting of our bell. Every knock left a mark in it.',
-    'When Lavabastion prepares Caldera Wall, open Field and call Heavy Rain. It cools the shell and charges Overload.'
+    (useHostArena()?'If you have an Aqua move, check Field for Heavy Rain. It makes water hit harder and cools the flames.':'When Lavabastion prepares Caldera Wall, open Field and call Heavy Rain. It cools the shell and charges Overload.')
    ],'Face Lavabastion',()=>{openPanel('trainingBattle',{kiln:true});beginTrainingBattle()})
  }
 }

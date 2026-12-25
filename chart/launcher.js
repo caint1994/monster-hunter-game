@@ -1,6 +1,6 @@
 'use strict';
-// Host controls the lifetime and account scope. Only feature navigation and read-only details cross this boundary.
-window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,details}){
+// Host controls the lifetime and account scope. The world can request a named encounter, never an outcome or a reward.
+window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,details,battle}){
   const byId=id=>document.getElementById(id);
   const button=byId('lostChartLaunch'),dialog=byId('lostChartDialog');
   const viewport=byId('lostChartViewport'),status=byId('lostChartSave'),loading=byId('lostChartLoading');
@@ -90,6 +90,31 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       loading.hidden=false;
       loading.textContent='The adventure could not load. Return to Scanborn and try again.';
     }
+    function launchEncounter(id,finished,preview){
+      if(active!==frame||!ready||parked||(!preview&&sessionOnly)||!battle||
+         typeof id!=='string'||typeof finished!=='function'||!canPlay())return false;
+      // Recheck the durable slot before starting a fight that can earn EXP.
+      // A parked world cannot launch a second battle. Only its own result can resume it.
+      if(!preview)try{
+        if(!slot||read()!==slot)return false;
+        const p=JSON.parse(slot);
+        if(!Number.isInteger(p?.stage)||p.stage<1||p.stage>4)return false;
+        if(id!=='riven'&&p.stage!==4)return false;
+        if(id.startsWith('route:')&&p.roads?.active!==Number(id.slice(6)))return false;
+      }catch{return false}
+      suspend();
+      let pending=true;
+      try{
+        if(battle(id,won=>{
+          if(!pending||active!==frame||!parked)return;
+          pending=false;
+          finished(won===true);
+        },preview))return true;
+      }catch(error){console.error('Could not start the story battle',error)}
+      pending=false;
+      if(active===frame)showWorld();
+      return false;
+    }
     const bridge=Object.freeze({
       beta,storyFirst:true,
       get reduceMotion(){return reducedMotion()},
@@ -98,6 +123,8 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       details(){return active===frame?details?.():null},
       onResume(callback){if(active===frame)resumeWorld=callback},
       onLocation(callback){if(active===frame&&typeof callback==='function')storyLocation=callback},
+      battle:(id,finished)=>launchEncounter(id,finished,false),
+      practice:(id,finished)=>launchEncounter(id,finished,true),
       visit(key){
         if(active!==frame||!ready||parked||!visit)return false;
         suspend();
@@ -132,7 +159,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261225-story-exit2';
+    frame.src='chart/index.html?v=20261225-story-arena1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();

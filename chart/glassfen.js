@@ -1692,7 +1692,7 @@ function fenMeet(o){
    else if(!s.returned)talk('iona',['You found it! The needle has stopped spinning. It points straight at the lighthouse across the marsh.','Keep my pilot’s star. If you ever get lost on the water, hold it up to the moon.'],'Take the pilot star',()=>{s.returned=true;remember();toast('Pilot star added to your guide.')});
    else talk('iona',['The beacon across the water just blinked twice. Someone’s still on watch.']);break;
   case 'fenRiven':
-   talk('riven',['Use Strike or a special twice to gather two drops of Dew. Tap Bloom when Venom Flood is coming. You’ll block the flood and heal.'],s.spar?'Rematch':'Spar with Riven',()=>lineup('fenSpar'));break;
+   talk('riven',['Virofang can hide in a single lily. Think you can keep up with it?'],s.spar?'Rematch':'Spar with Riven',()=>lineup('fenSpar'));break;
   case 'skiff':
    if(s.bells.length<2){help('Both bells have to ring before the reeds will part.');break}
    sailFen(true);break;
@@ -1711,13 +1711,13 @@ function fenMeet(o){
   case 'scorpion':
    if(s.won&&!s.seed){takeSeed();break}
    if(s.seed&&!s.plant){gardenChoice();break}
-   talk('terra',s.plant?['Scorpionyx is guarding the spring again. Ready for a friendly rematch?']:['That pulse is coming from a seed caught in Scorpionyx’s claw. The venom is spilling into the water. Let’s calm it.','Strike and special moves each earn one Dew. Get two drops, then tap Bloom on Venom Flood to block it and heal Tideclaw.','If you’re short on Dew when the flood comes, Guard. You can build up Dew again on the next turn.'],s.plant?'Rematch':'Battle with Tideclaw',()=>lineup('scorpionyx'));break;
+   talk('terra',s.plant?['Scorpionyx is guarding the spring again. Ready for a friendly rematch?']:['That pulse is coming from a seed caught in Scorpionyx’s claw. The venom is spilling into the water. Let’s calm it.','Watch those claws. Guard if you need more Signal.'],s.plant?'Rematch':'Start battle',()=>lineup('scorpionyx'));break;
   default:return false
  }
  return true
 }
 function fenResult(d){
- if(d.id==='fenSpar'){talk('riven',['Look at that, even the lilies opened when you used Bloom. Have my reed whistle.']);return}
+ if(d.id==='fenSpar'){talk('riven',['Look at that, even the lilies opened to watch. Have my reed whistle.']);return}
  if(progress.fen.seed){talk('terra',['Scorpionyx is getting the hang of these friendly matches.']);return}
  talk('terra',['Its claws have opened! That little seed is still beating. Look, the veins in the glass are filling with green.'],'Take the glass seed',takeSeed)
 }

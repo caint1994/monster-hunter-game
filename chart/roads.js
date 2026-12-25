@@ -170,6 +170,7 @@ function meetRoad(o){
 function challengeRoad(i){
  if(!onRoad()||progress.roads.active!==i||progress.lead!=='Tideclaw'||modal?.type!=='rivalIntro')return;
  openPanel('roadBattle',{i});
+ if(useHostArena())return storyEncounter('route:'+i,won=>endRouteBattle(i,won));
  beginRouteBattle(i)
 }
 function endRouteBattle(i,won){

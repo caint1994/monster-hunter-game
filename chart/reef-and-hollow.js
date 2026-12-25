@@ -745,9 +745,9 @@ function reefMeet(o){
   case 'rivenReef':case 'nella':{
    const cleared=progress.wins.includes(o.kind);
    const lines=cleared?['Care for a rematch? Your key is safe either way.']:o.kind==='rivenReef'?
-     ['Tideclaw and Riptalon know this reef well. Think you can read the current faster than we can?','Strike builds Signal. Guard a heavy hit, then spend 50 Signal on your special.']:
-     ['Voltrix attacks fast. Watch for the warning before you choose your move.','Voltrix opens with Thunderbolt. Start with Guard to block it and build Signal.'];
-   talk(o.kind,lines,cleared?'Rematch':'Battle with Tideclaw',()=>lineup(o.kind));break
+     ['Tideclaw and Riptalon know this reef well. Think you can read the current faster than we can?','Guard a heavy hit to build Signal, then put it behind your next attack.']:
+     ['Voltrix is quick. Watch its Signal before you choose your move.','Try Guard to soften a hit. Remember, lightning and water are a dangerous mix.'];
+   talk(o.kind,lines,cleared?'Rematch':'Start battle',()=>lineup(o.kind));break
   }
   case 'altar':
    if(progress.low){toast('The sluice is open. Head north.');break}
@@ -762,10 +762,10 @@ function reefMeet(o){
    enterRegion('reef',23,8,'down');toast('Moonwake Reef  ·  Moon Gate');break;
   case 'keeper':
    if(progress.crest){showCrest();break}
-   talk('marina',['Abyssalord has been holding this anchor together. That’s why we call it the Abyssal Sovereign.','Earn its trust in battle. Once its health drops below half, watch for the stronger Abyssal Tide.'],'Meet the guardian',()=>{progress.advice=true;remember();go('sovereign')});break;
+   talk('marina',['Abyssalord has been holding this anchor together. That’s why we call it the Abyssal Sovereign.','Earn its trust in battle. Once the tide starts to turn, keep a close eye on your health.'],'Meet the guardian',()=>{progress.advice=true;remember();go('sovereign')});break;
   case 'sovereign':
    if(!progress.advice)talk('marina',['Just a moment, Seeker. Come and see me before you approach the guardian.'],'Talk to Marina',()=>go('keeper'));
-   else talk('marina',[progress.crest?'The guardian remembers you. You can spar again whenever you like.':'The anchor is shaking. Guard when you see Abyssal Tide coming, then use Tidal Rush while the water is calm.'],progress.crest?'Rematch':'Battle with Tideclaw',()=>lineup('sovereign'));
+   else talk('marina',[progress.crest?'The guardian remembers you. You can spar again whenever you like.':'The anchor is shaking. Guard to build Signal, then strike while the water is calm.'],progress.crest?'Rematch':'Start battle',()=>lineup('sovereign'));
    break;
   default:return false
  }
@@ -841,12 +841,12 @@ const rivals={
  nella:{opponent:'Voltrix',title:'Nella',hp:78,damage:15,heavy:35,move:'Thunderbolt',reward:'East key'},
  sovereign:{opponent:'Abyssalord',title:'Abyssal Sovereign',hp:175,damage:16,heavy:44,move:'Abyssal Tide',reward:'Tidal Crest'}
 };
-// This standalone story cannot issue account rewards. Only the partner
-// introduced by Dr Lyra can participate, regardless of recorded sightings.
+// Local preview stats are independent of the collection and award no EXP.
 const fighterData={Tideclaw:{hp:116,power:18,burst:44,energy:28,guard:4}};
 function lineup(id){
  if(chartBeta&&!['rivenReef','nella','sovereign'].includes(id))return;
  if(!Object.hasOwn(rivals,id)||progress.stage!==4)return;
+ if(useHostArena())return startDuel(id);
  openPanel('lineup',{id})
 }
 function startDuel(id){
@@ -860,6 +860,12 @@ function startDuel(id){
  if(id==='oak'&&!progress.wood.open||id==='ranger'&&!progress.wood.arrived)return;
  if(id==='tyrant'&&!progress.fire.bridge)return;
  const foe=rivals[id];
+ if(useHostArena())return storyEncounter('duel:'+id,won=>{
+  if(!won){closePanel();toast('Your squad is rested. Return to '+foe.opponent+' to retry.');return}
+  const result={id,foe,result:'win'};
+  recordDuelVictory(result);
+  duelNext(result)
+ });
  const units=[{name:'Tideclaw',hp:fighterData.Tideclaw.hp}];
  openPanel('duel',{id,units,foe,idx:0,hp:foe.hp,turn:1,signal:25,dew:0,pending:null,until:0,result:'',log:foe.move==='Venom Flood'?'Attack twice to charge Bloom.':foe.move==='Magnet Slam'?'Guard the slam, then Strike to counter.':foe.move==='Crosswind'?'Dodge Crosswind to use Gale Dive.':foe.move==='Whiteout'?'Guard during Whiteout to heal.':foe.move==='Overload'?'Save 50 Signal to stop Overload.':foe.move==='Root Bind'?'Dodge on a Root Bind warning.':'Strike builds Signal. Guard heavy hits.',fx:null});
  sayLive(foe.title+' challenges you.')
@@ -938,27 +944,30 @@ function duelMove(i){
  }
  d.pending={i,threat}
 }
+function recordDuelVictory(d){
+ if(d.id==='scorpionyx')progress.fen.won=true;
+ else if(d.id==='fenSpar')progress.fen.spar=true;
+ else if(d.id==='archon')progress.iron.won=true;
+ else if(d.id==='ironSpar')progress.iron.spar=true;
+ else if(d.id==='tempest')progress.wind.won=true;
+ else if(d.id==='windSpar')progress.wind.spar=true;
+ else if(d.id==='titan')progress.ice.won=true;
+ else if(d.id==='snowSpar')progress.ice.spar=true;
+ else if(d.id==='raptor')progress.storm.won=true;
+ else if(d.id==='sparSky')progress.storm.race=true;
+ else if(d.id==='oak')progress.wood.victory=true;
+ else if(d.id==='ranger')progress.wood.spar=true;
+ else if(d.id==='tyrant')progress.fire.won=true;
+ else if(d.id==='sovereign')progress.crest=true;
+ else if(!progress.wins.includes(d.id))progress.wins.push(d.id);
+ remember();sayLive('Victory. '+d.foe.reward)
+}
 function duelTick(d){
  if(!d.pending||now<d.until)return;
  const {i,threat}=d.pending;d.pending=null;
  if(!d.hp){
   d.result='win';d.fx=null;d.since=now;
-  if(d.id==='scorpionyx')progress.fen.won=true;
-  else if(d.id==='fenSpar')progress.fen.spar=true;
-  else if(d.id==='archon')progress.iron.won=true;
-  else if(d.id==='ironSpar')progress.iron.spar=true;
-  else if(d.id==='tempest')progress.wind.won=true;
-  else if(d.id==='windSpar')progress.wind.spar=true;
-  else if(d.id==='titan')progress.ice.won=true;
-  else if(d.id==='snowSpar')progress.ice.spar=true;
-  else if(d.id==='raptor')progress.storm.won=true;
-  else if(d.id==='sparSky')progress.storm.race=true;
-  else if(d.id==='oak')progress.wood.victory=true;
-  else if(d.id==='ranger')progress.wood.spar=true;
-  else if(d.id==='tyrant')progress.fire.won=true;
-  else if(d.id==='sovereign')progress.crest=true;
-  else if(!progress.wins.includes(d.id))progress.wins.push(d.id);
-  remember();sayLive('Victory. '+d.foe.reward);return
+  return recordDuelVictory(d)
  }
  const a=d.units[d.idx];
  const dodged=i===3&&(threat.roots||threat.cross);d.evaded=!!dodged;
@@ -2015,7 +2024,7 @@ function fireMeet(o){
   case 'outHeart':enterRegion('mine',19,6,'down');toast('Lava caves  ·  Upper gallery');break;
   case 'tyrant':
    if(f.won&&!f.crown){rewardCrown();break}
-   talk('cinder',f.crown?['Infernodrake wants another sparring match. Your crown is safe.']:['The Crater Tyrant has been protecting us. Show it we can share the burden.','Guard against Magma Surge. The heat you absorb adds 12 damage to your next attack.'],f.crown?'Rematch':'Battle with Tideclaw',()=>lineup('tyrant'));break;
+   talk('cinder',f.crown?['Infernodrake wants another sparring match. Your crown is safe.']:['The Crater Tyrant has been protecting us. Show it we can share the burden.','Use the water to your advantage. Even the hottest lava cools when the tide comes in.'],f.crown?'Rematch':'Start battle',()=>lineup('tyrant'));break;
   default:return false
  }
  return true
@@ -3345,7 +3354,7 @@ function woodMeet(o){
    else if(leafKinds.every(k=>progress.sightings.includes(k)))talk('seedKeeper',['Both are still here! One guards the seedlings and one clears the trail. I made you a pin from their first two leaves.'],'Take the Twinleaf pin',()=>{f.pin=true;remember();toast('Twinleaf pin added to the field guide.')});
    else talk('seedKeeper',['Find both Mossback and Briarhorn on the forest floor. I have a present for anyone who can record both signals.'],'Follow Leaf tracks',()=>fromBranch(leafKinds.find(k=>!progress.sightings.includes(k))));break;
   case 'rivenTree':
-   talk('riven',[f.spar?'Another round? My Briarhorn has been practising.':'Up here a side step can save a battle. Tap Dodge when Briarhorn uses Root Bind. Tideclaw will slip free.'],f.spar?'Rematch':'Spar with Riven',()=>lineup('ranger'));break;
+   talk('riven',[f.spar?'Another round? My Briarhorn has been practising.':'A little warning before we start. My Briarhorn loves a fight near water.'],f.spar?'Rematch':'Spar with Riven',()=>lineup('ranger'));break;
   case 'dew':case 'fern':case 'sun':
    if(!f.rubbing){guide('terra','You need the rubbing from Archivist Ivy to read this stone.');break}
    if(!f.runes.includes(o.kind)){
@@ -3362,7 +3371,7 @@ function woodMeet(o){
   case 'oak':
    if(f.victory&&!f.sigil){giveSigil();break}
    if(f.sigil&&!f.read){readRoots();break}
-   talk('terra',f.sigil?['The roots are still. Oaklord will spar with you again.']:['Oaklord is guarding the heartwood. Show it you and your partner can move as one.','When you see Root Bind, tap Dodge. The roots will miss and Tideclaw will gain 30 Signal.'],f.sigil?'Rematch':'Battle with Tideclaw',()=>lineup('oak'));break;
+   talk('terra',f.sigil?['The roots are still. Oaklord will spar with you again.']:['Oaklord is guarding the heartwood. Show it you and your partner can move as one.','Those roots drink up water. Keep your guard up until you have enough Signal to hit back.'],f.sigil?'Rematch':'Start battle',()=>lineup('oak'));break;
   default:return false
  }
  return true

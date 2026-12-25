@@ -1,7 +1,7 @@
 
 // ── game.js ──
 'use strict';
-// This world has its own device checkpoint, isolated from live battles and inventory.
+// This world owns the device checkpoint. The parent game owns combat and rewards.
 const screenEl=document.getElementById('world'),g=screenEl.getContext('2d',{alpha:false});
 const images={};
 for(let key of ['lyra','marina','riven','Tideclaw','Emberfang','Prismwing','Riptalon','Voltrix','Abyssalord','Lavabastion','Solmystra','Krakenor','cinder','Infernodrake','Blazetail','terra','Oaklord','Thundermaw','Thundoraptor','Frosttitan','Zephyris','Tempestalon','Steelarchon','Scorpionyx',...toxicKinds,...metalKinds,...frostKinds,...leafKinds,...species]){
@@ -264,7 +264,7 @@ function interact(o,after=null){
    if(progress.stage===0)talk('riven',['You need a partner first. Dr. Lyra is waiting in the glass-domed lab across the square.'],'Go to the lab',()=>go('lab'));
    else talk('riven',[
     progress.stage===1?'Lyra sent you? Beat my Emberfang and I’ll tune your scanner to the city relays.':'Another practice round? Emberfang and I are ready.',
-    'Fin Snap builds Signal. Guard softens a hit and builds more. Spend 35 Signal on Bubble Jet!'
+    useHostArena()&&!previewMode?'Guard softens a hit and builds Signal. Check the cost on each move. Win to earn EXP for your partner.':'Fin Snap builds Signal. Guard softens a hit and builds more. Spend 35 Signal on Bubble Jet!'
    ],'Start sparring',practiceWithRiven);
    break;
   case 'marina':
@@ -316,6 +316,37 @@ function settleScan(i){
   remember();toast(progress.stage===3?'All three signals found! Visit Keeper Marina.':'Relay restored · '+progress.lit.length+' of 3')
  }
 }
+// Previews only request isolated practice. Never fall through to a rewarded
+// battle if a previous version of the host does not provide practice.
+function useHostArena(){return typeof (previewMode?chartHost.practice:chartHost.battle)==='function'}
+let arenaReturnAt=null;
+function storyEncounter(id,finish){
+ const from=modal,journey=progress,preview=previewMode;
+ let done=false;
+ const settle=won=>{
+  if(done||modal!==from||progress!==journey||previewMode!==preview)return;
+  done=true;
+  // Save the story outcome now, even if the user closes the victory screen.
+  // The parent can keep the frame parked while showing its reward breakdown.
+  if(chartHost.paused)arenaReturnAt=now;
+  finish(won===true)
+ };
+ try{if((preview?chartHost.practice(id,settle):chartHost.battle(id,settle))||done)return}
+ catch(error){console.warn('Could not open the story battle',error)}
+ done=true;
+ closePanel();
+ toast(preview?'Close any open battle and retry.':chartHost.sessionOnly?'Check Save & Recovery before battling.':chartHost.details?.()?.firstHunt?'Collect your First Hunt starter first.':'Check your squad and finish any pending encounter.',4200)
+}
+function resumeArenaScene(){
+ if(arenaReturnAt===null)return;
+ // Do not spend a cutscene's running time while reading the result.
+ now=performance.now();
+ const elapsed=now-arenaReturnAt;
+ arenaReturnAt=null;
+ if(modal?.started!=null)modal.started+=elapsed;
+ if(until)until+=elapsed;
+ if(stageFade)stageFade+=elapsed
+}
 function practiceWithRiven(){
  if(modal||scene!=='arena'||!progress.stage||progress.lead!=='Tideclaw')return;
  if(progress.stage===1&&!previewMode&&!chartHost.details()?.starterClaimed){
@@ -326,7 +357,7 @@ function practiceWithRiven(){
  openPanel('trainingBattle');
  beginTrainingBattle()
 }
-// The settled, local battle result owns the checkpoint, not the button tap.
+// Only the settled battle result can advance the checkpoint.
 function checkpointRivenVictory(){
  if(modal?.type!=='trainingBattle'||scene!=='arena'||progress.stage!==1)return false;
  progress.stage=2;modal.rivenFirstWin=true;remember();return true
@@ -346,6 +377,10 @@ function endTrainingBattle(won){
 }
 function startBattle(wild){
  if(!progress.stage||progress.lead!=='Tideclaw'||!wanderers().some(o=>o.kind===wild))return;
+ if(useHostArena())return storyEncounter('wild:'+wild,won=>{
+  if(won)recordSighting(wild);
+  else {closePanel();toast('Return to '+wild+' to retry or match its signal.')}
+ });
  const maxHp=toxicKinds.includes(wild)?84:metalKinds.includes(wild)?84:wild==='Zephyris'?80:frostKinds.includes(wild)?78:sparks.includes(wild)?74:leafKinds.includes(wild)?72:fireSpecies.includes(wild)?66:[56,74,68][species.indexOf(wild)];
  openPanel('battle',{newRecord:!progress.sightings.includes(wild),wild,hero:'Tideclaw',opponent:wild,maxHp,hp:64,enemy:maxHp,signal:20,turn:1,log:wild==='Razorfinn'?'Razorfinn charges! Guard now.':'Start with Strike to build Signal.',until:0,impact:'',result:''});
 }

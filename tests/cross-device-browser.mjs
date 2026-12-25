@@ -167,40 +167,50 @@ test(engineName+' / Lyra First Hunt and Riven victory return to the same world',
   await frame.waitForFunction(()=>modal?.type==='dialogue'&&modal.who==='riven');
   for(let i=0;i<2;i++)await world.press('e');
   phase='Riven battle';
-  const battle=frame.locator('#routeBattle');
+  const battle=page.locator('#battleArena');
+  await dialog.waitFor({state:'hidden'});
   await battle.waitFor({state:'visible'});
-  await frame.waitForFunction(()=>document.getElementById('routeBattle')?.dataset.state==='ready');
-  // Play the repeatable practice encounter using its normal recommended move
-  // keyboard shortcut. Wait for the full animation before the next action.
-  for(let i=0;i<16;i++){
-   const state=await battle.getAttribute('data-state');
-   if(state==='won'||state==='lost')break;
-   assert.equal(state,'ready');
-   const turn=await battle.getAttribute('data-turn');
-   await battle.press('e');
-   await frame.waitForFunction(before=>{
-    const {state,turn}=document.getElementById('routeBattle').dataset;
-    return state==='won'||state==='lost'||(state==='ready'&&turn!==before);
-   },turn,{timeout:45000});
+  await noOverflow(page,'Riven battle');
+  for(const id of ['overloadPanel','fieldMenu','turnTactics','playerBattleMonster','enemyBattleMonster','battleControls']){
+   await battle.locator('#'+id).waitFor({state:'visible'});
   }
-  assert.equal(await battle.getAttribute('data-state'),'won');
-  // A completed victory is already checkpointed before any exit gesture.
+  assert.match(await page.locator('#battleLog').textContent(),/Riven.*Emberfang/);
+  assert.match(await page.locator('#attackButton').textContent(),/FIN SNAP/);
+  assert.match(await page.locator('#elementalButton').textContent(),/BUBBLE JET/);
+  const press=target=>options.hasTouch?target.tap():target.click();
+  // Take real turns in the same Arena used by Standard. Never bypass the
+  // final attack, the creature animations or the normal item / XP save path.
+  const result=page.locator('#battleResult');
+  for(let i=0;i<25;i++){
+   await page.waitForFunction(()=>document.getElementById('battleResult').style.display==='block'||
+     !document.getElementById('attackButton').disabled,null,{timeout:45000});
+   if(await result.isVisible())break;
+   const charged=page.locator('#elementalButton');
+   await press(await charged.isEnabled()?charged:page.locator('#attackButton'));
+  }
+  await result.waitFor({state:'visible'});
+  assert.match(await result.locator('#battleResultTitle').textContent(),/VICTORY/);
   assert.equal(await frame.evaluate(()=>JSON.parse(chartHost.read()).stage),2);
+  assert.deepEqual(await result.locator('#battleResultOverview strong').allTextContents(),['+34','+20 HC','+10','0']);
+  const trained=await collection(page);
+  assert.equal(trained.length,1);
+  assert.equal(trained[0].barcode,starter[0].barcode);
+  assert.equal(trained[0].xp,starter[0].xp+34);
+  assert.equal(trained[0].masteryWins,1);
   phase='Riven victory exit';
-  if(options.hasTouch)await frame.locator('#routeContinue').tap();
-  else await frame.locator('#routeContinue').click();
+  await press(result.getByRole('button',{name:'Continue story',exact:true}));
   await battle.waitFor({state:'hidden'});
+  await dialog.waitFor({state:'visible'});
   await frame.waitForFunction(()=>progress.stage===2&&modal?.type==='dialogue'&&modal.who==='riven');
+  assert.ok(await original.evaluate(node=>node.isConnected&&node===document.getElementById('world')));
   assert.equal(await frame.locator('#frame').evaluate(el=>el.inert),false);
-  assert.equal(await dialog.isVisible(),true);
-  assert.deepEqual(await collection(page),starter);
+  assert.deepEqual(await collection(page),trained);
   phase='reloading completed tutorial';
   await page.reload({waitUntil:'domcontentloaded'});
   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
   const restored=page.frames().find(f=>f.url().includes('/chart/index.html'));
   assert.equal(await restored.evaluate(()=>progress.stage),2);
-  const normalized=monsters=>monsters.map(m=>({...m,masteryWins:m.masteryWins??0}));
-  assert.deepEqual(normalized(await collection(page)),normalized(starter));
+  assert.deepEqual(await collection(page),trained);
   assert.deepEqual(errors,[]);
  } finally {await context.close();}
 });

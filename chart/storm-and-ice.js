@@ -1520,7 +1520,7 @@ function stormMeet(o){
    else if(!s.record)talk('finch',['My sister ran the last night shift. She left a recording by the west turbine. Could you bring it back?']);
    else talk('finch',['That’s her laugh at the end. I’d forgotten what it sounded like.','Here, take her brass ticket. She used it on the first train to the summit.'],'Take the brass ticket',()=>{s.delivered=true;remember();toast('Brass ticket added to your guide.')});break;
   case 'rivenSky':
-   talk('riven',s.race?['One more round above the clouds?']:['My Thundermaw knows Overload. Strike to build Signal. Save 50 for the warning, then use your special to stop it.'],s.race?'Rematch':'Spar with Riven',()=>lineup('sparSky'));break;
+   talk('riven',s.race?['One more round above the clouds?']:['Think you can keep up with my Thundermaw? Get your Signal ready before the sparks start flying.'],s.race?'Rematch':'Spar with Riven',()=>lineup('sparSky'));break;
   case 'westRod':case 'eastRod':{
    if(!s.brief||!hasThunder()){guide(!s.brief?'The tower needs an access pass. Come and see me in the square.':'Record Voltrix or Thundermaw and use its call at a tower.');break}
    const side=o.kind==='westRod'?'west':'east';
@@ -1550,7 +1550,7 @@ function stormMeet(o){
   case 'raptor':
    if(s.won&&!s.lens){claimLens();break}
    if(s.lens&&!s.reply){openPanel('radio');break}
-   talk('lyra',s.reply?['Thundoraptor is ready to spar again. Your transmission is safe.']:['Those pulses are stuck in its wings. Break the cycle before lightning hits the city.','Build 50 Signal with Strike. When Overload appears, use your special to interrupt it. Guard if you’re short.'],s.reply?'Rematch':'Battle with Tideclaw',()=>lineup('raptor'));break;
+   talk('lyra',s.reply?['Thundoraptor is ready to spar again. Your transmission is safe.']:['Those pulses are stuck in its wings. Break the cycle before lightning hits the city.','Thundoraptor likes to strike fast. Guard if you’re short on Signal.'],s.reply?'Rematch':'Start battle',()=>lineup('raptor'));break;
   default:return false
  }
  return true
@@ -3035,7 +3035,7 @@ function snowMeet(o){
    else if(s.gift)talk('pippa',['The snowman and I share my scarf. He has it on night duty.']);
    else talk('pippa',['You found it! See the stitches? Mum put a tiny map of our village in the wool so I could always find my way home.','I made you a snowflake from the spare thread. It won’t melt in your pocket.'],'Take the wool star',()=>{s.gift=true;remember();toast('Wool star added to the guide.')});break;
   case 'snowRiven':
-   talk('riven',s.spar?['Another round in the snow?']:['When Whiteout comes, Guard. Snow shelters Tideclaw and restores up to 12 HP. Watch the warning.'],s.spar?'Rematch':'Spar with Riven',()=>lineup('snowSpar'));break;
+   talk('riven',s.spar?['Another round in the snow?']:['That blur in the snow is Glacierfang. Keep your guard up and make your hits count.'],s.spar?'Rematch':'Spar with Riven',()=>lineup('snowSpar'));break;
   case 'cavern':
    if(s.bells.length!==3){hint('The ice is too thick. The three village chimes can open a way through.');break}
    enterRegion('glacier',18,26,'up');toast('Crystal Caves');break;
@@ -3057,7 +3057,7 @@ function snowMeet(o){
   case 'titan':
    if(s.won&&!s.prism){collectPrism();break}
    if(s.prism&&!s.decoded){openCapsule();break}
-   talk('eira',s.decoded?['Frosttitan has been clearing snow from the bridge. It looks ready for a friendly rematch.']:['Look behind Frosttitan. There’s a capsule in the wall. Those three knocks are coming from inside it.','Guard on a Whiteout warning. It turns the storm into shelter and restores up to 12 HP to Tideclaw.'],s.decoded?'Rematch':'Battle with Tideclaw',()=>lineup('titan'));break;
+   talk('eira',s.decoded?['Frosttitan has been clearing snow from the bridge. It looks ready for a friendly rematch.']:['Look behind Frosttitan. There’s a capsule in the wall. Those three knocks are coming from inside it.','Frosttitan has weathered a thousand storms. Build your Signal before you go on the attack.'],s.decoded?'Rematch':'Start battle',()=>lineup('titan'));break;
   default:return false
  }
  return true

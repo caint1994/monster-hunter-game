@@ -7,6 +7,22 @@ const coreIds=['attackButton','surgeButton','elementalButton','breakerButton'];
 const fixed={roleMoveButton:'Role',defendButton:'Guard',specialButton:'Signature'};
 const wait=ms=>new Promise(resolve=>w.setTimeout(resolve,ms));
 const modeName=m=>m==='casual'?'Casual':'Competitive';
+// The live arena reuses the offline result panel. A match has no collection
+// award, so discard any previous battle's figures and Seeker pose on reveal.
+function renderResult(doc,match,renderMetrics){
+ const get=id=>doc.getElementById(id);
+ const panel=get('battleResult'),overview=get('battleResultOverview');
+ panel.className='battle-result'+(match.result==='Victory'?' victory':match.result==='Defeat'?' defeat':'');
+ const identity=get('resultHunterIdentity');
+ if(identity)identity.hidden=true;
+ get('battleControls').style.display='none';
+ overview.replaceChildren();
+ renderMetrics?.(overview,'+0','+0 HC','+0','0');
+ const note=doc.createElement('p');
+ note.textContent=match.mode==='casual'?'Casual battles use Level 50. Your collection and rewards stay unchanged.':
+   'Competitive battles give no collection EXP, Seeker EXP or Honour Coins.';
+ overview.append(note);
+}
 function create(native,submit){
  let active=false,match=null,shownSeq=0,shownFrame=null,playing=false,busy=false,interrupted=false,failedAction=false,token=0;
  const root=byId('battleArena');
@@ -30,7 +46,11 @@ function create(native,submit){
     else if(a.accuracy!=null&&a.factor!=null)affinity=(a.factor>1?'Advantage':a.factor<1?'Resisted':'Neutral')+' ×'+a.factor;
     btn.textContent=(a.name||a.id).toUpperCase()+'\n'+(a.cost?'−'+a.cost+' Signal':a.gain?'+'+a.gain+' Signal':'')+(need?' · Need '+need:'')+
       (a.accuracy!=null?'\n'+a.accuracy+'% hit · '+a.crit+'% crit':'')+(affinity?'\n'+affinity:'');
-    btn.dataset.lastPvpLabel=btn.textContent;btn.dataset.compactLabel=btn.textContent;btn.classList.add('core-move');
+    btn.dataset.lastPvpLabel=btn.textContent;
+    const signal=a.cost?'−'+a.cost:a.gain?'+'+a.gain:'';
+    const matchup=a.pierce?'Pierce guard':a.factor!=null?'×'+Math.round(a.factor*100)/100:'';
+    btn.dataset.compactLabel=[(a.name||a.id).toUpperCase(),signal&&(signal+(need?' · Need '+need:' Sig')),matchup].filter(Boolean).join('\n');
+    btn.classList.add('core-move');
   }
  }
  function populate(select,opts){
@@ -239,5 +259,5 @@ function create(native,submit){
  }
  return {present,stop,tick,isActive:()=>active,setBusy:(b,i,f=false)=>{busy=b;interrupted=i;failedAction=f;drawControls();}};
 }
-w.ScanbornOnlineBattleView={create};
+w.ScanbornOnlineBattleView={create,renderResult};
 })(window,document);

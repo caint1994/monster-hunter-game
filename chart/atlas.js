@@ -1699,7 +1699,7 @@ function startScreen(){
  button(L+half+8,start,S-half-8,row,'World map',openAtlas,'subtle');
  const status=s.finale?.done?'Journey complete   ·   '+s.roads.notes.length+' / '+crossings.length+' scraps':playing?(road<0?areaNames[s.area]:crossings[road].name)+'   ·   '+s.roads.won.length+'/'+crossings.length+' routes cleared':districts.length+' regions   ·   '+crossings.length+' routes';
  text(status,cx,(main+row+4+start)/2+1,12,cream,'center',700,S);
- text('CHAPTER PREVIEWS',cx,(start+row+base)/2+1,11,dim,'center',800,S);
+ text('CHAPTER PREVIEWS   ·   NO SAVE OR EXP',cx,(start+row+base)/2+1,11,dim,'center',800,S);
  const labels=[['Duskport',previewDusk],['Starfall Isles',previewStar],['The Undersea',previewDeep],['Emberdeep',previewKiln],['The Wellspring',previewOrigin]];
  labels.forEach(([name,fn],i)=>{
   const count=i<3?3:2,a=(S-gap*(count-1))/count,u=L+(i<3?i:i-3)*(a+gap),v=base+(i<3?0:row+gap);
@@ -1774,8 +1774,8 @@ function roadPanel(d){
   drawImageFit(name,l+4,top+4,ww-8,art-31);
   text(name,l+ww*.5,bottom-15,13,cream,'center',800,ww-6)
  }
- const l1=clear?trainer.name+(d.again?' · Rematch won':' · Route open'):'Tideclaw faces all three, one at a time.';
- const l2=clear?roadClues[i][0]:'Use Guard before a heavy hit. Follow the gold move.';
+ const l1=clear?trainer.name+(d.again?' · Rematch won':' · Route open'):useHostArena()?'Your squad faces all three, one at a time.':'Tideclaw faces all three, one at a time.';
+ const l2=clear?roadClues[i][0]:useHostArena()?(previewMode?'Preview battle · No EXP or rewards.':'Win to earn squad EXP and Seeker EXP.'):'Use Guard before a heavy hit. Follow the gold move.';
  text(l1,cx,bottom+(small?18:23),15,aqua,'center',700,S);
  text(l2,cx,bottom+(small?40:50),14,cream,'center',600,S);
  text(clear?roadClues[i][1]:'Win to open the route to '+districts[i+1].name+'.',cx,bottom+(small?59:74),clear?14:13,clear?cream:dim,'center',600,S);
