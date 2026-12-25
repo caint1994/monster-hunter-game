@@ -1,6 +1,6 @@
 'use strict';
-// Host controls the lifetime and account scope. Only feature navigation and read-only details cross this boundary.
-window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,details}){
+// Host controls the lifetime and account scope. The world can request a named encounter, never an outcome or a reward.
+window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,details,battle,party,plan}){
   const byId=id=>document.getElementById(id);
   const button=byId('lostChartLaunch'),dialog=byId('lostChartDialog');
   const viewport=byId('lostChartViewport'),status=byId('lostChartSave'),loading=byId('lostChartLoading');
@@ -90,14 +90,60 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       loading.hidden=false;
       loading.textContent='The adventure could not load. Return to Scanborn and try again.';
     }
+    function launchEncounter(id,finished,preview){
+      if(active!==frame||!ready||parked||(!preview&&sessionOnly)||!battle||
+         typeof id!=='string'||typeof finished!=='function'||!canPlay())return false;
+      // Recheck the durable slot before starting a fight that can earn EXP.
+      // A parked world cannot launch a second battle. Only its own result can resume it.
+      if(!preview)try{
+        if(!slot||read()!==slot)return false;
+        const p=JSON.parse(slot);
+        if(!Number.isInteger(p?.stage)||p.stage<1||p.stage>4)return false;
+        if(id!=='riven'&&p.stage!==4&&!(id==='escape:0'&&p.stage>=2))return false;
+        if(id.startsWith('escape:')){
+          const i=Number(id.slice(7));
+          const areas=['city','coast','reef','ember','wood','spire','pass','reach','iron','fen','dusk','starfall','undersea','emberdeep','wellspring','awakening'];
+          if(!areas[i]||p.area!==areas[i]||p.roads?.active>=0||p.field?.cleared?.includes(i))return false;
+        }
+        if(id.startsWith('wild:')&&p.field?.wild?.includes(id.slice(5)))return false;
+        if(id.startsWith('route:')){
+          const [,road,slotIndex='0']=id.split(':'),i=Number(road);
+          if(p.roads?.active!==i)return false;
+          if(!p.roads.won?.includes(i)&&Number(slotIndex)>(p.roads.beaten?.[i]||0))return false;
+        }
+      }catch{return false}
+      suspend();
+      let pending=true;
+      try{
+        if(battle(id,won=>{
+          if(!pending||active!==frame||!parked)return;
+          pending=false;
+          finished(won===true);
+        },preview))return true;
+      }catch(error){console.error('Could not start the story battle',error)}
+      pending=false;
+      if(active===frame)showWorld();
+      return false;
+    }
     const bridge=Object.freeze({
       beta,storyFirst:true,
       get reduceMotion(){return reducedMotion()},
       get paused(){return active!==frame||parked},
       get sessionOnly(){return sessionOnly},
       details(){return active===frame?details?.():null},
+      plan(id){return active===frame?plan?.(id):null},
+      party(action='view',input){
+        if(active!==frame||!party)return null;
+        if(action!=='view'){
+          if(!ready||parked||sessionOnly||!canPlay())return null;
+          try{if(read()!==slot)return null}catch{return null}
+        }
+        return party(action,input);
+      },
       onResume(callback){if(active===frame)resumeWorld=callback},
       onLocation(callback){if(active===frame&&typeof callback==='function')storyLocation=callback},
+      battle:(id,finished)=>launchEncounter(id,finished,false),
+      practice:(id,finished)=>launchEncounter(id,finished,true),
       visit(key){
         if(active!==frame||!ready||parked||!visit)return false;
         suspend();
@@ -132,7 +178,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261225-story-exit2';
+    frame.src='chart/index.html?v=20261225-towns1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();

@@ -2138,8 +2138,20 @@ function chart(id=region()){
  return maps[id]
 }
 // Sightings are permanent field notes. They are never a party or a save import.
+function fieldRecords(data={}){
+ const field=data.field||{},jobs={};
+ const valid=n=>Number.isSafeInteger(n)&&n>=0;
+ for(let i=0;i<districts.length*2;i++){
+  const job=field.jobs?.[i];
+  if(valid(job?.start))jobs[i]={start:job.start,done:job.done===true}
+ }
+ const seed=valid(field.seed)?field.seed%65536:Math.floor(Math.random()*65536);
+ const cleared=districts.map((_,i)=>i).filter(i=>Array.isArray(field.cleared)&&field.cleared.includes(i));
+ const wild=Array.isArray(field.wild)?[...new Set(field.wild.filter(k=>Array.isArray(data.sightings)&&data.sightings.includes(k)&&typeof k==='string'&&k.length<=24))].slice(0,16):[];
+ return {seed,cleared,wild,jobs}
+}
 function fresh(){
- return {roads:newRoads(),finale:newFinale(),origin:newOrigin(),kiln:newKiln(),deep:newDeep(),star:newStar(),dusk:newDusk(),fen:newFen(),iron:newIron(),wind:newWind(),ice:newIce(),storm:newStorm(),wood:newWood(),fire:newExpedition(),
+ return {field:fieldRecords(),roads:newRoads(),finale:newFinale(),origin:newOrigin(),kiln:newKiln(),deep:newDeep(),star:newStar(),dusk:newDusk(),fen:newFen(),iron:newIron(),wind:newWind(),ice:newIce(),storm:newStorm(),wood:newWood(),fire:newExpedition(),
   stage:0,lit:[],letter:0,area:'city',sightings:[],lead:null,forged:false,rang:false,sailed:false,shell:false,
   wins:[],visited:false,low:false,advice:false,crest:false,message:false}
 }
@@ -2199,7 +2211,7 @@ function readProgress(){
   const bookmark=data.bookmark;
   const safeTile=bookmark&&typeof bookmark.scene==='string'&&Number.isInteger(bookmark.x)&&Number.isInteger(bookmark.y)&&
    ['left','right','up','down'].includes(bookmark.dir)?{scene:bookmark.scene,x:bookmark.x,y:bookmark.y,dir:bookmark.dir,road:bookmark.road}:undefined;
-  return {bookmark:safeTile,roads,finale,origin,kiln,deep,star,dusk,fen,iron,wind,ice,storm,wood,fire,wins,visited,low,advice,crest,message,stage:stage===2&&lit.length===3?3:stage,lit,area,sightings,
+  return {field:fieldRecords(data),bookmark:safeTile,roads,finale,origin,kiln,deep,star,dusk,fen,iron,wind,ice,storm,wood,fire,wins,visited,low,advice,crest,message,stage:stage===2&&lit.length===3?3:stage,lit,area,sightings,
    lead:stage?'Tideclaw':null,forged,rang,
    sailed:stage===4&&(area!=='city'||data.sailed===true),shell,
    letter:[0,1,2,3].includes(data.letter)?data.letter:0}
@@ -2228,7 +2240,7 @@ function loadSlot(which='story',reset=false){
  if(tile.scene!==scene&&!room)return;
  const base=scene,entry=player;
  if(room)place(tile.scene,7,10,'up');
- if(walkable(tile.x,tile.y)&&!(onRoad()&&!progress.roads.won.includes(tile.road)&&tile.x>=26)){
+ if(walkable(tile.x,tile.y)&&!(onRoad()&&tile.x>=nextGate())){
   player={x:tile.x,y:tile.y,dir:tile.dir};follower={...player};hasMoved=true
  }else if(room)place(base,entry.x,entry.y,entry.dir)
 }
@@ -2254,7 +2266,7 @@ function land(){
  const first=!progress.sailed;
  progress.sailed=true;
  enterRegion('coast',8,19,'right');
- if(first)talk('marina',['That fourth signal came from Brinebell Cove. Its warning bell has gone quiet, and fog is closing in.','Study three wild Scanborn to copy their bell marks. They stay here on the coast. Tap your goal to find the first one.'],'Explore the coast');
+ if(first)talk('marina',['That fourth signal came from Brinebell Cove. Its warning bell has gone quiet, and fog is closing in.','Study three wild Scanborn to copy their bell marks. Defeated Scanborn disappear, but their field notes stay. Tap your goal to find the first one.'],'Explore the coast');
  else toast('Tidal Coast  ·  West pier')
 }
 function trails(){
@@ -2364,10 +2376,12 @@ function markChoice(i){
  if(d.kind==='bell'){progress.rang=true;remember();openPanel('complete');return}
  recordSighting(d.kind)
 }
-function recordSighting(kind){
+function recordSighting(kind,defeated=false){
  if(!progress.stage||!wanderers().some(o=>o.kind===kind))return;
  const added=!progress.sightings.includes(kind);
- if(added){progress.sightings.push(kind);remember()}
+ if(added)progress.sightings.push(kind);
+ if(defeated&&progress.field)progress.field.wild.push(kind);
+ if(added||defeated)remember()
  openPanel('bond',{kind,added})
 }
 ;

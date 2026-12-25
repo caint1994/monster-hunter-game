@@ -2040,7 +2040,7 @@ const drawGrove=(()=>{
   if(mode==='pass'){
    const u=Math.round(w*(.27+travel*.48)),v=Math.floor(h*.76)+17,dir=modal.to==='wood'?'right':'left';
    drawActor(c,'hero',u,v,dir,1+Math.floor(t/160)%2,t);
-   actorStamp(c,{kind:progress.lead==='Tideclaw'?'tideclaw':progress.lead,x:u+(dir==='right'?-22:22),y:v,dir,walk:1+Math.floor(t/140)%2},t);
+   if(towns.lead())towns.creature(c,{kind:towns.lead(),x:u+(dir==='right'?-22:22),y:v,dir,walk:1+Math.floor(t/140)%2},t);
    for(let i=0;i<13;i++)leaves(c,Math.round(i*w*.18-w*travel),h+10,9,12+i,1)
   }
   c.restore()

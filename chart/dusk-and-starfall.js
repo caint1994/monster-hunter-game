@@ -987,7 +987,7 @@ function meetDusk(o){
   case 'stairs':return enterRegion('dusk',28,15,'down');
   case 'duel':
    if(s.won)return startBuoys(1);
-   return talk('marina',['Riptalon is shielding the lens with its fins. See the claw marks? Something tried to turn the beam away from the ferry.','Show Riptalon that Tideclaw can hold the light steady. Guard when it prepares Cyclone Dive.'],'Face Riptalon',()=>{openPanel('trainingBattle',{dusk:true});beginTrainingBattle()});
+   return talk('marina',['Riptalon is shielding the lens with its fins. See the claw marks? Something tried to turn the beam away from the ferry.',(useHostArena()?'Show Riptalon you can hold the light steady. A Thunder move can cut through both water and wind.':'Show Riptalon that Tideclaw can hold the light steady. Guard when it prepares Cyclone Dive.')],'Face Riptalon',()=>{openPanel('trainingBattle',{dusk:true});beginTrainingBattle()});
   case 'ferryPier':
    if(!s.lit)return portHint('An empty rope swings against the quay. The ferry is still out there.');
    if(s.done)return openPanel('duskEnd');
@@ -1000,7 +1000,7 @@ function endBeaconBattle(won){
  if(won===true){
   progress.dusk.won=true;remember();
   talk('marina',['Riptalon lifts its fins. Between them, a tiny ship is moving on the lens. Steer that spot of light and the ferry will follow it home.'],'Guide the ferry',()=>startBuoys(1))
- }else toast('Tideclaw is rested. Return to Riptalon to try again.');
+ }else toast('Check your team’s HP. Return to Riptalon to try again.');
  draw()
 }
 // This is the state of a clean, completed Ch. 10 playthrough, isolated in memory.
@@ -1801,7 +1801,7 @@ function meetStar(o){
   case 'lens':
    if(s.done)return openPanel('starEnd');
    if(s.won)return startEcho();
-   return talk('riven',['There! A pair of wings is splitting the beam. Prismwing keeps the echoes inside this dome.','Tideclaw can get close while the wings are folded. Watch for Mirage Cascade and guard before it hits.'],'Face Prismwing',()=>{
+   return talk('riven',['There! A pair of wings is splitting the beam. Prismwing keeps the echoes inside this dome.',(useHostArena()?'Prismwing bends the light. Try a Metal move if you have one.':'Tideclaw can get close while the wings are folded. Watch for Mirage Cascade and guard before it hits.')],'Face Prismwing',()=>{
     openPanel('trainingBattle',{star:true});beginTrainingBattle()
    })
  }

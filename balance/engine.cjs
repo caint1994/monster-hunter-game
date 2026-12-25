@@ -23,7 +23,7 @@ const rules=[
   part("function updateMonsterForm(","const masteryRanks="),
   part("function generateBattleOpponent(","function saveActiveRivalState("),
   `function encounter(selectedSquad,{mode,number,replay=false}){
-    const selectedBattleMonster=selectedSquad[0],tutorial=mode==="tutorial",wildEncounter=null;
+    const selectedBattleMonster=selectedSquad[0],tutorial=mode==="tutorial",wildEncounter=null,arenaEncounter=null;
     // Explicit simulation mode only; production authorization is not part of this adapter.
     const developerPractice=mode==="developer-practice";
     const selectedRegion=mode==="region"?number-1:null,championshipSelected=mode==="championship";

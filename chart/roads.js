@@ -59,13 +59,17 @@ const roadClues=[
  ['“See the moon in the pool?','It rose over Genesis a century ago.”'],
  ['“That chain is pulling the clouds down.','You’d better get up there, Seeker.”']
 ];
-const newRoads=()=>({won:[],notes:[],active:-1,back:false});
+const newRoads=()=>({won:[],beaten:[],notes:[],active:-1,back:false});
 function restoreRoads(data){
  const r=newRoads(),s=data.roads;
  if(!s||data.stage!==4)return r;
  for(let i=0;i<crossings.length;i++){
   if(Array.isArray(s.notes)&&s.notes.includes(i))r.notes.push(i);
-  if(!Array.isArray(s.won)||!s.won.includes(i))break;
+  if(!Array.isArray(s.won)||!s.won.includes(i)){
+   const n=s.beaten?.[i];
+   if(Number.isInteger(n)&&n>0&&n<rivalCount(i))r.beaten[i]=n;
+   break
+  }
   r.won.push(i)
  }
  if(Number.isInteger(s.active)&&crossings[s.active]&&s.active<=r.won.length){
@@ -101,6 +105,7 @@ function routeInterception(type,d){
 }
 function takeRoad(i,back=false){
  if(!roadOpen(i)||back&&!districtVisited(i+1))return;
+ if(!back&&!progress.roads.won.includes(i)&&typeof towns!=='undefined'&&towns.blockDeparture(i))return;
  const s=progress.roads;
  s.active=i;s.back=back;
  closePanel();placeRoad(false);remember()
@@ -115,8 +120,8 @@ function placeRoad(resume){
  const {active:i,back,won}=progress.roads,d=crossings[i];
  if(!d)return;
  areaNames.trail='R'+d.number+'  ·  '+d.name;
- names.roadRival=routeTrainers[i].name;
- const x=resume&&won.includes(i)?(back?26:31):back?50:6;
+ for(const o of roadRivals())names[o.kind]=routeTrainer(i,o.n).name;
+ const x=back?roadWidth(i)-7:won.includes(i)?(resume?roadWidth(i)-9:6):roadWins(i)?rivalX(i,roadWins(i)-1)+3:6;
  place('trail',x,roadY(i,x),back?'left':'right');
  toast(resume?'Back on '+d.name:'Route '+d.number+'  ·  '+d.name);
  hasMoved=true
@@ -125,7 +130,7 @@ function leaveRoad(east){
  if(!onRoad())return;
  const s=progress.roads,i=s.active,d=crossings[i];
  if(!d)return;
- if(east&&!s.won.includes(i)){go('roadRival');return}
+ if(east&&!s.won.includes(i)){go(roadGoal().target);return}
  if(d.type==='ascentRide')return crossAscent(east);
  if(d.type==='originRide')return crossMoonpetal(east);
  if(d.type==='kilnRide')return crossRift(east);
@@ -141,26 +146,48 @@ function travelKnown(i){
  const d=districts[i];
  enterRegion(d.areas[0],d.x,d.y,'up');toast(d.name)
 }
+// IDs without a suffix keep the original route leader and seeded lineup.
+function rivalCount(i){return 2+Math.round(8*i/14)}
+function roadWidth(i){return 57+8*i}
+function rivalX(i,n){
+ return 16+Math.round(n*(roadWidth(i)-32)/(rivalCount(i)-1))
+}
+function roadWins(i){
+ const s=progress.roads;
+ return s.won.includes(i)?rivalCount(i):s.beaten?.[i]||0
+}
+function nextGate(i=progress.roads.active){
+ return roadWins(i)===rivalCount(i)?Infinity:rivalX(i,roadWins(i))+2
+}
+function rivalId(i,n){return 'route:'+i+(n?':'+n:'')}
+function routeTrainer(i,n){
+ if(!n)return routeTrainers[i];
+ const info=chartHost.plan?.(rivalId(i,n));
+ return info?{name:info.trainer,team:info.names}:routeTrainers[i]
+}
 function roadRivals(){
  const i=progress.roads.active;
- return [{kind:'roadRival',skin:['rowan','mira','flint','nova'][i%4],x:28,y:18}]
+ return Array.from({length:rivalCount(i)},(_,n)=>{
+  const x=rivalX(i,n);
+  return {kind:n?'roadRival'+n:'roadRival',n,skin:['rowan','mira','flint','nova'][(i+n)%4],x,y:roadY(i,x)}
+ })
 }
 function roadObjects(){
- const {active:i,notes,won}=progress.roads;
+ const {active:i,notes}=progress.roads,east=roadWidth(i)-5;
  const sign=(kind,name,x,y,action,w=50,h=33)=>({type:'site',x,y,w,h,kind,name,action});
- return [{...roadRivals()[0],type:'person',name:routeTrainers[i].name,action:won.includes(i)?'Rematch':'Battle'},
+ return [...roadRivals().map(o=>({...o,type:'person',name:names[o.kind],action:o.n<roadWins(i)?'Rematch':'Battle'})),
   sign('westRoad',districts[i].name,4,roadY(i,4),'Travel'),
-  sign('eastRoad',districts[i+1].name,52,roadY(i,52),'Travel'),
+  sign('eastRoad',districts[i+1].name,east,roadY(i,east),'Travel'),
   sign('roadNote',notes.includes(i)?'Chart scrap ✓':'Chart scrap',world.post.x,world.post.y,notes.includes(i)?'Read':'Look',42,31)]
 }
 function roadGoal(){
- const {active:i,won,back}=progress.roads;
- if(!won.includes(i))return {target:'roadRival',title:'Face '+routeTrainers[i].name};
+ const {active:i,won,back}=progress.roads,n=roadWins(i);
+ if(!won.includes(i))return {target:n?'roadRival'+n:'roadRival',title:(n+1)+'/'+rivalCount(i)+' · '+routeTrainer(i,n).name};
  return {target:back?'westRoad':'eastRoad',title:'To '+districts[back?i:i+1].name}
 }
 function meetRoad(o){
  const s=progress.roads,i=s.active;
- if(o.kind==='roadRival'){openPanel('rivalIntro',{i});return}
+ if(o.kind.startsWith('roadRival')){openPanel('rivalIntro',{i,n:o.n||0});return}
  if(o.kind==='roadNote'){
   if(!s.notes.includes(i)){s.notes.push(i);remember()}
   openPanel('chartNote',{i});return
@@ -168,18 +195,25 @@ function meetRoad(o){
  if(o.kind==='eastRoad'||o.kind==='westRoad')leaveRoad(o.kind==='eastRoad')
 }
 function challengeRoad(i){
- if(!onRoad()||progress.roads.active!==i||progress.lead!=='Tideclaw'||modal?.type!=='rivalIntro')return;
- openPanel('roadBattle',{i});
+ if(!onRoad()||progress.roads.active!==i||!progress.stage||modal?.type!=='rivalIntro')return;
+ const n=modal.n||0;
+ if(n>roadWins(i)||n>=rivalCount(i))return;
+ openPanel('roadBattle',{i,n});
+ if(useHostArena())return storyEncounter(rivalId(i,n),won=>endRouteBattle(i,won));
  beginRouteBattle(i)
 }
 function endRouteBattle(i,won){
  if(modal?.type!=='roadBattle'||modal.i!==i||progress.roads.active!==i||!onRoad())return;
- const s=progress.roads,again=s.won.includes(i);
+ const s=progress.roads,n=modal.n||0,again=n<roadWins(i);
  closePanel();stageFade=now;
  if(won===true){
-  if(!again){s.won.push(i);remember()}
-  openPanel('routeClear',{i,again})
- }else toast(won===false?'Rested. Talk to the rival to retry.':'Talk to the rival when you’re ready.')
+  if(!again){
+   (s.beaten??=[])[i]=n+1;
+   if(n+1===rivalCount(i))s.won.push(i);
+   remember(true)
+  }
+  openPanel('routeClear',{i,n,again})
+ }else toast('Your progress is safe. Use Team or Town before retrying.')
  draw()
 }
 ;
@@ -207,17 +241,17 @@ const routeTones=[
 ].map(p=>p.map(s=>'#'+s));
 function roadY(i,x){
  if(i===14){
-  const d=x-28,s=Math.max(0,Math.abs(d)-5);
+  const d=(x-28)*24/(roadWidth(i)-33),s=Math.max(0,Math.abs(d)-5);
   return 18-Math.sign(d)*Math.round(s*.36+Math.sin(s*.43)*1.18)
  }
  const a=[0,1,-1,1,-1,-1,0,1,-1,1,-1,0,1,0][i];
- const v=(x-28)/24;
+ const v=(x-28)/(roadWidth(i)-33);
  return 18+Math.round(Math.sin((x-28)*(.19+i%3*.04))*[3,-4,3,-4,3,4,-5,4,3,-4,4,-5,4,-4][i]*Math.min(1,Math.max(0,(Math.abs(x-28)-5)/4))+v*a*2)
 }
 let lastTrail;
 function buildRoad(i){
  if(lastTrail?.i===i)return lastTrail;
- const W=57,H=38,cv=tileCanvas(W*16,H*16),c=cv.getContext('2d'),r=pencil(c),rand=prng(48717+i*5399);
+ const W=roadWidth(i),H=38,cv=tileCanvas(W*16,H*16),c=cv.getContext('2d'),r=pencil(c),rand=prng(48717+i*5399);
  const [deep,shallow,foam,turf,hi,edge,dust,flag,shade]=routeTones[i],mc='#24213d',light='#fff7c8';
  const path=new Set(),blocked=new Set(),surf=[],glints=[],trees=[],j=i%2?40:15;
  const post={x:j,y:roadY(i,j)-7},bridge=i===0||i===1||i===8||i===9||i===10||i===11;
@@ -226,12 +260,15 @@ function buildRoad(i){
  };
  const bar=(x,y,w,h,col,stroke)=>{r(x-1,y-1,w+2,h+2,stroke||mc);r(x,y,w,h,col)};
  const pad=(x,y,a,b)=>{for(let u=x-a;u<=x+a;u++)for(let v=y-b;v<=y+b;v++)path.add(u+','+v)};
- for(let x=3;x<=53;x++)pad(x,roadY(i,x),0,1);
+ for(let x=3;x<=W-4;x++)pad(x,roadY(i,x),0,1);
  pad(28,18,3,2);
+ for(let n=0;n<rivalCount(i);n++){
+  const x=rivalX(i,n);pad(x,roadY(i,x),2,2)
+ }
  for(let y=post.y;y<=roadY(i,j);y++)pad(j,y,1,0);
  pad(j,post.y,2,1);
  for(let x=0;x<W;x++)for(let y=0;y<H;y++)if(!path.has(x+','+y))blocked.add(x+','+y);
- const centre=x=>roadY(i,clamp(Math.floor(x/16),3,53))*16+8;
+ const centre=x=>roadY(i,clamp(Math.floor(x/16),3,W-4))*16+8;
  const vents=[],falls=[];
  if(i===14){
   dawnTerrain(c,cv,path,post,centre,glints);
@@ -418,7 +455,7 @@ function buildRoad(i){
 
  // Paint the cliffs in successive stepped strata, then the meadow above each.
  const islands=[];
- for(let x=3;x<54;x+=2){
+ for(let x=3;x<W-3;x+=2){
   const side=Math.abs(x-28),span=x===j?145:33+rand()*29+Math.cos(x*.45+i)*15;
   if(bridge&&x!==j&&side>4&&Math.abs(x-j)>3&&Math.abs(x-(56-j))>3)continue;
   if(!bridge&&(x===9+i%3*2||x===35+i%3*2))continue;
@@ -497,7 +534,7 @@ function buildRoad(i){
   for(let k=0;k<3;k++){
    const x=u+(k-1)*21+rand()*6,y=Math.round(v+side*(h*.74+rand()*7));
    const tile=Math.floor(x/16),delta=y-centre(x);
-   if(x<6||x>905||delta>-35&&delta<72||Math.abs(tile-j)<4&&delta<36||Math.abs(tile-28)<4)continue;
+   if(x<6||x>cv.width-7||delta>-35&&delta<72||Math.abs(tile-j)<4&&delta<36||Math.abs(tile-28)<4)continue;
    trees.push([x,y])
   }
  }
@@ -526,7 +563,7 @@ function buildRoad(i){
   else leaves(c,u,v,15,135+side)
  }
  // Dock rails, lamps and the rally circle around the rival.
- for(let x=3;x<=53;x++){
+ for(let x=3;x<=W-4;x++){
   const y=roadY(i,x);
   if(x===j||Math.abs(x-28)<5)continue;
   if(board(x)&&Math.abs(x-j)>2){
@@ -565,7 +602,7 @@ function buildRoad(i){
   for(let a=0;a<10;a++){r(x-11+a,cy-56+a,23-2*a,1,mc);r(x-10+a,cy-57+a,21-2*a,1,flag)}
   seal(x,cy-68,1);bar(x-6,cy-45,12,6,edge)
  }
- for(const x of [4,52]){
+ for(const x of [4,W-5]){
   const u=px(x),v=py(roadY(i,x));
   for(const k of [-1,1]){
    bar(u+16*k-3,v-38,6,37,'#8e5142');r(u+16*k-2,v-34,2,29,'#ffc571')
@@ -597,7 +634,9 @@ function roadDetails(c,t){
   const u=px(world.post.x),v=py(world.post.y)-41+Math.round(Math.sin(t/360)*2);
   r(u-4,v,9,1,gold);r(u,v-4,1,9,cream)
  }
- const x=px(31),y=py(18);
+ const gate=nextGate(i);
+ if(!Number.isFinite(gate))return;
+ const x=px(gate),y=py(roadY(i,gate));
  for(const k of [-1,1]){
   lantern(c,x,y+k*42);
   if(!s.won.includes(i))for(let j=0;j<6;j++){
@@ -711,7 +750,7 @@ function riftTerrain(c,cv,path,post,centre,glints,vents,falls){
   plate(x-11,y-39,23,7,iron);oval(x,y-39,8,2,dark);oval(x,y-40,6,1,aqua);
   vents.push([x,y-40])
  }
- for(const x of [px(4),px(52)]){
+ for(const x of [px(4),px(cv.width/16-5)]){
   const y=centre(x);
   platform(x,y,90,67);
   for(const side of [-1,1]){
@@ -950,7 +989,7 @@ function moonpetalTerrain(c,cv,path,post,centre,glints,falls,surf){
   [50,474,38],[192,548,42],[337,512,32],[491,546,34],[606,512,41],[742,541,24],[899,497,44]]){
   pool(x,y,d+26,d+1);tree(x,y,d)
  }
- for(const x of [px(4),px(52)]){
+ for(const x of [px(4),px(cv.width/16-5)]){
   const y=centre(x);pool(x,y,84,54);
   tree(x-41,y-27,24);tree(x+39,y-31,20);
   for(const s of [-1,1])lily(x+s*38,y+48,13)
@@ -1173,12 +1212,15 @@ function dawnTerrain(c,cv,path,post,centre,glints){
  }
  jewel(cx,cy,15);glow.push([cx,cy,64,'#ffd1766e']);
  // Suspended stone stairs, beacon platforms, and chain counterweights.
- for(const [a,b] of [[-3,4],[4,16],[16,24],[24,32],[32,43],[43,52],[52,62]]){
+ const anchors=[4,16,24,32,43,52];
+ while(anchors.at(-1)<cv.width/16-5)anchors.push(Math.min(anchors.at(-1)+12,cv.width/16-5));
+ for(const [j,a] of [-3,...anchors].entries()){
+  const b=anchors[j]??(cv.width/16+5);
   const x=px(a),u=px(b),y=centre(x)+27,v=centre(u)+27;
   chain(x,y,u,v,58);
   chain(x,y+8,u,v+8,124)
  }
- for(const x of [4,16,24,32,43,52]){
+ for(const x of anchors){
   const u=px(x),v=centre(u);
   block(u-14,v+30,29,75);block(u-19,v+44,39,12,brass);block(u-17,v+98,35,10,brass);
   for(let j=0;j<49;j++){

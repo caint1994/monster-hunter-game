@@ -660,9 +660,8 @@ const createTrainingMatch=(()=>{
 
 // ── training-arena.js ──
 'use strict';
-// Riven uses ScanbornOnlineBattleView with a local opponent and no network clock.
-// Only the completed lesson can change story progress. All animation stays on
-// the same two artwork hosts used by route battles.
+// An integrated journey uses the parent arena. The local practice view remains
+// available for older hosts and isolated chapter fixtures.
 const beginTrainingBattle=(()=>{
  let finale=false,vault=null,origin=false,kiln=false,dusk=false,star=false,deep=false,skyLoop=0;
  let game,view,surface,current,round=0,ready=false,presented=false,shownTurn=1,shownCharge=0;
@@ -1003,6 +1002,12 @@ const beginTrainingBattle=(()=>{
   star=!finale&&!origin&&!kiln&&!deep&&modal.star===true;
   dusk=!finale&&!origin&&!kiln&&!deep&&!star&&modal.dusk===true;
   if(scene!==(finale?'skyvault':origin?'sourcehall':kiln?'crucible':deep?'archive':star?'orrery':dusk?'beacon':'arena'))return;
+  if(useHostArena()){
+   const [id,finish]=finale?['finale',endFinaleBattle]:origin?['origin',endOriginBattle]:
+    kiln?['kiln',endKilnBattle]:deep?['deep',endDeepBattle]:star?['star',endStarBattle]:
+    dusk?['dusk',endBeaconBattle]:['riven',endTrainingBattle];
+   return storyEncounter(id,finish)
+  }
   if(!surface){surface=trainingSurface();if(!surface)return;install()}
   const cycle=++round;
   game=createTrainingMatch(dusk,star,deep,kiln,origin,finale);current=game.snapshot();

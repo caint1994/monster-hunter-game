@@ -1398,7 +1398,7 @@ function atlasInfo(d){
   info.name=way.name;
   info.top='ROUTE '+way.number+'   ·   '+(won?'CLEARED':unlocked?'OPEN':'LOCKED');
   info.line=districts[i].name+'  →  '+districts[i+1].name;
-  info.detail=unlocked?routeTrainers[i].name+'   ·   '+(s.notes.includes(i)?'Chart scrap found':'1 chart scrap'):districts[i].goal;
+  info.detail=unlocked?roadWins(i)+'/'+rivalCount(i)+' rivals   ·   '+(s.notes.includes(i)?'Chart scrap found':'1 chart scrap'):districts[i].goal;
   info.action=here?'Return to route':unlocked?'Walk Route '+way.number:'Route locked';
   if(unlocked)info.fn=here?closePanel:()=>takeRoad(i,back);
  }else{
@@ -1699,7 +1699,7 @@ function startScreen(){
  button(L+half+8,start,S-half-8,row,'World map',openAtlas,'subtle');
  const status=s.finale?.done?'Journey complete   ·   '+s.roads.notes.length+' / '+crossings.length+' scraps':playing?(road<0?areaNames[s.area]:crossings[road].name)+'   ·   '+s.roads.won.length+'/'+crossings.length+' routes cleared':districts.length+' regions   ·   '+crossings.length+' routes';
  text(status,cx,(main+row+4+start)/2+1,12,cream,'center',700,S);
- text('CHAPTER PREVIEWS',cx,(start+row+base)/2+1,11,dim,'center',800,S);
+ text('CHAPTER PREVIEWS   ·   NO SAVE OR EXP',cx,(start+row+base)/2+1,11,dim,'center',800,S);
  const labels=[['Duskport',previewDusk],['Starfall Isles',previewStar],['The Undersea',previewDeep],['Emberdeep',previewKiln],['The Wellspring',previewOrigin]];
  labels.forEach(([name,fn],i)=>{
   const count=i<3?3:2,a=(S-gap*(count-1))/count,u=L+(i<3?i:i-3)*(a+gap),v=base+(i<3?0:row+gap);
@@ -1711,9 +1711,9 @@ function startScreen(){
  text(canSave?'Previews won’t change your save':'Session only',cx,y+h-(compact?14:16),12,aqua,'center',700,S)
 }
 function roadPanel(d){
- const {i}=d,trainer=routeTrainers[i],way=crossings[i],clear=d.type==='routeClear',note=d.type==='chartNote';
+ const {i,n=0}=d,trainer=routeTrainer(i,n),way=crossings[i],clear=d.type==='routeClear',note=d.type==='chartNote';
  const {x,y,w,h,cx,b}=centered(440,note?353:444),small=h<382,S=w-32,L=x+16;
- const txt=note?'Chart scrap  '+way.number:clear?way.name+' cleared':trainer.name;
+ const txt=note?'Chart scrap  '+way.number:clear?(progress.roads.won.includes(i)?way.name+' cleared':roadWins(i)+' / '+rivalCount(i)+' rivals beaten'):trainer.name;
  text('ROUTE '+way.number+'   ·   '+way.name.toUpperCase(),L,y+24,12,aqua,'left',800,S-36);
  closeButton(x+w-29,y+25);
  text(txt,cx,y+(small?52:64),small?20:24,cream,'center',900,S);
@@ -1774,17 +1774,17 @@ function roadPanel(d){
   drawImageFit(name,l+4,top+4,ww-8,art-31);
   text(name,l+ww*.5,bottom-15,13,cream,'center',800,ww-6)
  }
- const l1=clear?trainer.name+(d.again?' · Rematch won':' · Route open'):'Tideclaw faces all three, one at a time.';
- const l2=clear?roadClues[i][0]:'Use Guard before a heavy hit. Follow the gold move.';
+ const l1=clear?trainer.name+(d.again?' · Rematch won':progress.roads.won.includes(i)?' · Route open':' · Victory'):useHostArena()?'Your squad faces all three, one at a time.':'Tideclaw faces all three, one at a time.';
+ const l2=clear?(progress.roads.won.includes(i)?roadClues[i][0]:'Your team keeps its remaining HP.'):useHostArena()?(previewMode?'Preview battle · No EXP or rewards.':'Win to earn squad EXP and Seeker EXP.'):'Use Guard before a heavy hit. Follow the gold move.';
  text(l1,cx,bottom+(small?18:23),15,aqua,'center',700,S);
  text(l2,cx,bottom+(small?40:50),14,cream,'center',600,S);
- text(clear?roadClues[i][1]:'Win to open the route to '+districts[i+1].name+'.',cx,bottom+(small?59:74),clear?14:13,clear?cream:dim,'center',600,S);
+ text(clear?(progress.roads.won.includes(i)?roadClues[i][1]:'Visit Town to heal or use a potion.'):'Rival '+(n+1)+' of '+rivalCount(i)+'  ·  '+districts[i+1].name,cx,bottom+(small?59:74),clear?14:13,clear?cream:dim,'center',600,S);
  const by=b-(small?55:66),bh=small?41:47;
  if(clear){
   const next=roadGoal();
   button(L,by,S*.31-4,bh,'Explore',closePanel,'subtle');
   button(L+S*.31+4,by,S*.69-4,bh,next.title,()=>go(next.target))
- }else button(L,by,S,bh,progress.roads.won.includes(i)?'Rematch':'Challenge '+trainer.name.replace(/^Challenger /,''),()=>challengeRoad(i))
+ }else button(L,by,S,bh,n<roadWins(i)?'Rematch':'Challenge '+trainer.name.replace(/^Challenger /,''),()=>challengeRoad(i))
 }
 function roadJournal(){
  const s=progress.roads,i=s.active,way=crossings[i],q=roadGoal();
@@ -1793,11 +1793,11 @@ function roadJournal(){
  text(districts[i].name+'   →   '+districts[i+1].name,cx,y+57,14,aqua,'center',700,S);
  const base=b-14-r*4-24;
  if(!small){
-  text((s.won.includes(i)?'✓  ':'')+routeTrainers[i].name,l,y+93,16,cream);
+  text(roadWins(i)+' / '+rivalCount(i)+' rivals beaten',l,y+93,16,cream);
   text((s.notes.includes(i)?'✓  ':'')+'Chart scrap    ·    '+s.notes.length+' of '+crossings.length+' found',l,y+120,14,dim)
  }
  button(l,base,S,r,q.title,()=>go(q.target));
- const spots=[['World map',openAtlas],['Area map',()=>openPanel('map')],['Visit rival',()=>go('roadRival')],['Chart scrap',()=>go('roadNote')],['Field guide',()=>openPanel('guide')],[previewMode?'Exit preview':'Title screen',()=>{remember(true);openPanel('title')}]];
+ const spots=[['World map',openAtlas],['Area map',()=>openPanel('map')],['Visit rival',()=>go(s.won.includes(i)?'roadRival':roadGoal().target)],['Chart scrap',()=>go('roadNote')],['Field guide',()=>openPanel('guide')],[previewMode?'Exit preview':'Title screen',()=>{remember(true);openPanel('title')}]];
  spots.forEach(([label,fn],n)=>button(l+(n%2)*(w2+8),base+(1+Math.floor(n/2))*(r+8),w2,r,label,fn,n<2?'sea':'subtle'))
 }
 ;

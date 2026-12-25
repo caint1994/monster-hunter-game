@@ -1,7 +1,7 @@
 
 // ── game.js ──
 'use strict';
-// This world has its own device checkpoint, isolated from live battles and inventory.
+// This world owns the device checkpoint. The parent game owns combat and rewards.
 const screenEl=document.getElementById('world'),g=screenEl.getContext('2d',{alpha:false});
 const images={};
 for(let key of ['lyra','marina','riven','Tideclaw','Emberfang','Prismwing','Riptalon','Voltrix','Abyssalord','Lavabastion','Solmystra','Krakenor','cinder','Infernodrake','Blazetail','terra','Oaklord','Thundermaw','Thundoraptor','Frosttitan','Zephyris','Tempestalon','Steelarchon','Scorpionyx',...toxicKinds,...metalKinds,...frostKinds,...leafKinds,...species]){
@@ -86,7 +86,11 @@ function beings(){
  if(!outsideMap())return [{kind:people[scene],x:7,y:5,skin:['inn','lodge'].includes(scene)?'neighbour':['forge','smithy'].includes(scene)?'merchant':undefined}];
  return scene==='city'?outside:scene==='coast'?beachNPC:coveNPC
 }
+function localPeople(){return typeof towns==='undefined'?[]:towns.positions()}
 function objects(){
+ return [...baseObjects().filter(o=>o.type!=='wild'||!progress.field?.wild.includes(o.kind)),...localPeople()]
+}
+function baseObjects(){
  if(onRoad())return roadObjects();
  if(!outsideMap())return [{x:7,y:11,type:'exit',action:'Leave'},{...beings()[0],type:'person',action:'Talk'}];
  const list=[
@@ -99,6 +103,10 @@ function objects(){
 function findObj(type,k){return objects().find(o=>o.type===type&&(k==null||o.kind===k||o.i===k))}
 function objective(){
  if(onRoad())return roadGoal();
+ if(!previewMode&&progress.field&&progress.stage>=2&&!progress.field.cleared.includes(districtIndex())&&
+    scene===districts[districtIndex()].areas[0]&&
+    (scene==='city'&&progress.stage===3||districtDone(districtIndex())&&!progress.roads.won.includes(districtIndex())&&districtIndex()<crossings.length||
+     scene==='awakening'&&progress.finale.seals.length===3&&!progress.finale.open))return {target:'escapee',title:'Stop the barcode escape'};
  if(inFinale())return finaleGoal();
  if(inOrigin())return originGoal();
  if(inKiln())return kilnGoal();
@@ -129,8 +137,8 @@ function objectFor(dest){
  return typeof dest==='number'?findObj('beacon',dest):objects().find(o=>o.kind===dest)
 }
 function walkable(x,y){
- if(onRoad()&&x>=31&&!progress.roads.won.includes(progress.roads.active))return false;
- return x>=0&&x<world.W&&y>=0&&y<world.H&&!world.blocked.has(x+','+y)&&!beings().some(b=>b.x===x&&b.y===y)&&!wanderers().some(b=>b.x===x&&b.y===y)
+ if(onRoad()&&x>=nextGate())return false;
+ return x>=0&&x<world.W&&y>=0&&y<world.H&&!world.blocked.has(x+','+y)&&!beings().some(b=>b.x===x&&b.y===y)&&!localPeople().some(b=>b.x===x&&b.y===y)&&!wanderers().some(b=>b.x===x&&b.y===y)
 }
 function nearObject(){
  let v=dirs[player.dir],front=loc(player.x+v[0],player.y+v[1]);
@@ -160,7 +168,7 @@ function pathTo(start,positions){
 function walkTo(spot,object=null,after=null){
  if(modal)return;
  pause();hasMoved=true;
- if(onRoad()&&spot.x>=31&&!progress.roads.won.includes(progress.roads.active)){go('roadRival');return}
+ if(onRoad()&&spot.x>=nextGate()){go(roadGoal().target);return}
  if(object?.kind==='glassGate'&&!springOpen(2)){toast('Light all three springs first.');return}
  if(object?.kind==='forgeGate'&&!lineClear(2)){toast('Open the Midnight line first.');return}
  if(object?.kind==='eyeGate'&&!courseDone(2)){toast('Finish the high course first.');return}
@@ -196,8 +204,8 @@ function moveFrame(dt){
   step.f+=dt/145;
   if(step.f<1)return;
   follower={x:player.x,y:player.y,dir:player.dir};player={...step.to,dir:player.dir};step=null;
-  if(onRoad()&&!progress.roads.won.includes(progress.roads.active)&&player.x===26&&player.dir==='right'){
-   player.dir='right';meetRoad(roadRivals()[0]);return
+  if(onRoad()&&player.x===nextGate()-4&&player.dir==='right'){
+   player.dir='right';meetRoad(roadRivals()[roadWins(progress.roads.active)]);return
   }
   if(!route.length&&!arrive&&!outsideMap()&&player.x===7&&player.y===11){changeRoom(region());return}
  }
@@ -226,6 +234,8 @@ function useAction(){
 }
 function interact(o,after=null){
  pause();if(o.type!=='building')player.dir=facing(player,o);
+ if(o.local)return towns.meet(o);
+ if(o.kind==='skyDoor'&&progress.finale.seals.length===3&&!progress.finale.open&&towns.blockDeparture(15))return;
  if(inFinale())return meetFinale(o);
  if(inOrigin())return meetOrigin(o);
  if(inKiln())return meetKiln(o);
@@ -238,7 +248,7 @@ function interact(o,after=null){
   if(o.kind==='lighthouse'){
    if(progress.letter===1){progress.letter=2;remember();talk('neighbour',['A sea-green envelope is caught beneath the lighthouse door. The name on it reads “Fern”.'],'Take it to Fern',()=>go('home'))}
    else toast('Beacon Point · The lighthouse watches over Tidal Coast.')
-  }else changeRoom(o.kind);
+  }else if(o.kind==='shop'&&!previewMode)towns.shop();else changeRoom(o.kind);
   return
  }
  if(fenMeet(o)||ironMeet(o)||windMeet(o)||snowMeet(o)||stormMeet(o)||woodMeet(o)||fireMeet(o)||reefMeet(o)||meet(o))return;
@@ -254,24 +264,25 @@ function interact(o,after=null){
    if(progress.stage===0){
     const info=chartHost.details();
     talk('lyra',['Welcome, Seeker. Tideclaw keeps tapping on the lab window. Every time it does, a relay in the bay flashes back.',
-     info?.starterClaimed?'You already have a Scanborn collection. Tideclaw will accompany you in the story; your existing collection stays as it is.':'I’m giving you Tideclaw as your first partner. Scan my First Hunt barcode to add Tideclaw to your collection.',
-     'Out here you can study wild Scanborn and record their calls. To collect more, scan real barcodes in Scanborn.'],
-     info?.starterClaimed?'Continue with Tideclaw':'Scan Lyra’s starter',acceptStarter);
+     info?.starterClaimed?'You already have a collection. Open Team to choose who travels with you. Tideclaw will help us trace the signal.':'I’m giving you Tideclaw as your first partner. Scan my First Hunt barcode to add Tideclaw to your collection.',
+     'Something is tearing barcodes open. Escaped Scanborn are damaging the city. Defeat them to make them disappear. Only real barcode scans grow your collection.'],
+     info?.starterClaimed?'Continue':'Scan Lyra’s starter',acceptStarter);
    }
-   else talk('lyra',[progress.stage===1?'Tideclaw chose you! Take your partner across the plaza to Riven’s arena.':progress.stage<4?'Riven’s scanner can hear the three old relays. Bring their signals to Keeper Marina at the pier.':'The harbour lights are back! There’s a whole coastline waiting for you.'],'Got it');
+   else talk('lyra',[progress.stage===1?'Take your partner across the plaza to Riven’s arena.':progress.stage<4?'Riven’s scanner can hear the three old relays. Bring their signals to Keeper Marina at the pier.':'The harbour lights are back! There’s a whole coastline waiting for you.'],'Got it');
    break;
   case 'riven':
    if(progress.stage===0)talk('riven',['You need a partner first. Dr. Lyra is waiting in the glass-domed lab across the square.'],'Go to the lab',()=>go('lab'));
    else talk('riven',[
     progress.stage===1?'Lyra sent you? Beat my Emberfang and I’ll tune your scanner to the city relays.':'Another practice round? Emberfang and I are ready.',
-    'Fin Snap builds Signal. Guard softens a hit and builds more. Spend 35 Signal on Bubble Jet!'
+    useHostArena()&&!previewMode?'Guard softens a hit and builds Signal. Check the cost on each move. Win to earn EXP for your partner.':'Fin Snap builds Signal. Guard softens a hit and builds more. Spend 35 Signal on Bubble Jet!'
    ],'Start sparring',practiceWithRiven);
    break;
   case 'marina':
-   if(progress.stage===3)talk('marina',['All three relays are singing together. I can hear a fourth signal coming from the far side of the bay!','Scout Rowan is waiting on Sunwake Pier. Beat the rival squad to open Route 01 and catch the ferry to Tidal Coast.'],'Finish chapter',()=>{progress.stage=4;remember();openPanel('end')});
+   if(progress.stage===3&&towns.blockDeparture(0))return;
+   if(progress.stage===3)talk('marina',['All three relays are singing together. I can hear a fourth signal coming from the far side of the bay!','Scout Rowan is waiting on Sunwake Pier. Beat both rival squads to open Route 01 and catch the ferry to Tidal Coast.'],'Finish chapter',()=>{progress.stage=4;remember();openPanel('end')});
    else talk('marina',[progress.stage===2?'We need three relay signals to guide the ferry home. Follow the gold markers around town.':'The bay is covered in static. Lyra and Riven might know what happened.']);break;
   case 'sailor':talk('sailor',[progress.stage===4?'The beacon’s shining again. Thanks, Seeker!':'The boat’s been circling for hours. Someone needs to fix those relays!']);break;
-  case 'merchant':talk('merchant',['No coins needed today. Here’s a tip from the harbour market.','Look for orange crystals by the lily pond, the north lookout and the south beach. Each turns blue when you scan it.']);break;
+  case 'merchant':if(!previewMode)return towns.shop();talk('merchant',['No coins needed today. Here’s a tip from the harbour market.','Look for orange crystals by the lily pond, the north lookout and the south beach. Each turns blue when you scan it.']);break;
   case 'neighbour':
    if(progress.letter===0)talk('neighbour',['I’m Fern. A gust blew my letter out towards the lighthouse. Will you check by the door for me?'],'I’ll look',()=>{progress.letter=1;remember();go('lighthouse')});
    else if(progress.letter===1)talk('neighbour',['It’s a green envelope. Try the red and white lighthouse near the pier.'],'Go there',()=>go('lighthouse'));
@@ -288,7 +299,7 @@ function completeLyraStarter(){
  progress.stage=1;progress.lead='Tideclaw';remember();
  follower={x:player.x,y:player.y+1,dir:'up'};
  openPanel('found',{owned:info.starterTideclaw===true});
- sayLive(info.starterTideclaw?'Tideclaw joined your collection and story.':'Tideclaw joins your story. Your existing collection is unchanged.');
+ sayLive(info.starterTideclaw?'Tideclaw joined your collection and story.':'Your team is ready. Your existing collection is unchanged.');
  return true
 }
 function acceptStarter(){
@@ -313,8 +324,40 @@ function settleScan(i){
   if(progress.stage!==2||progress.lit.includes(i))return;
   progress.lit.push(i);
   if(progress.lit.length===3)progress.stage=3;
-  remember();toast(progress.stage===3?'All three signals found! Visit Keeper Marina.':'Relay restored · '+progress.lit.length+' of 3')
+  remember();toast(progress.stage===3?(progress.field?.cleared.includes(0)?'All three signals found! Visit Keeper Marina.':'Stop the escape before the ferry leaves.'):'Relay restored · '+progress.lit.length+' of 3')
  }
+}
+// Previews only request isolated practice. Never fall through to a rewarded
+// battle if a previous version of the host does not provide practice.
+function useHostArena(){return typeof (previewMode?chartHost.practice:chartHost.battle)==='function'}
+let arenaReturnAt=null;
+function storyEncounter(id,finish){
+ if(!previewMode&&typeof towns!=='undefined'&&!towns.beforeBattle())return;
+ const from=modal,journey=progress,preview=previewMode;
+ let done=false;
+ const settle=won=>{
+  if(done||modal!==from||progress!==journey||previewMode!==preview)return;
+  done=true;
+  // Save the story outcome now, even if the user closes the victory screen.
+  // The parent can keep the frame parked while showing its reward breakdown.
+  if(chartHost.paused)arenaReturnAt=now;
+  finish(won===true)
+ };
+ try{if((preview?chartHost.practice(id,settle):chartHost.battle(id,settle))||done)return}
+ catch(error){console.warn('Could not open the story battle',error)}
+ done=true;
+ closePanel();
+ toast(preview?'Close any open battle and retry.':chartHost.sessionOnly?'Check Save & Recovery before battling.':chartHost.details?.()?.firstHunt?'Collect your First Hunt starter first.':'Check your squad and finish any pending encounter.',4200)
+}
+function resumeArenaScene(){
+ if(arenaReturnAt===null)return;
+ // Do not spend a cutscene's running time while reading the result.
+ now=performance.now();
+ const elapsed=now-arenaReturnAt;
+ arenaReturnAt=null;
+ if(modal?.started!=null)modal.started+=elapsed;
+ if(until)until+=elapsed;
+ if(stageFade)stageFade+=elapsed
 }
 function practiceWithRiven(){
  if(modal||scene!=='arena'||!progress.stage||progress.lead!=='Tideclaw')return;
@@ -326,7 +369,7 @@ function practiceWithRiven(){
  openPanel('trainingBattle');
  beginTrainingBattle()
 }
-// The settled, local battle result owns the checkpoint, not the button tap.
+// Only the settled battle result can advance the checkpoint.
 function checkpointRivenVictory(){
  if(modal?.type!=='trainingBattle'||scene!=='arena'||progress.stage!==1)return false;
  progress.stage=2;modal.rivenFirstWin=true;remember();return true
@@ -339,13 +382,17 @@ function endTrainingBattle(won){
  if(won===true){
   if(progress.stage===2){
    const line=first?'You did it! Your scanner is tuned. Restore the three orange relays around Genesis City.':'Nice work! Follow the gold marker to the next relay.';
-   talk('riven',[line],'Find the next relay',()=>go(objective().target))
+   talk('riven',first?[line,'Your team keeps the damage it takes. Visit the Healing Centre in town or open Team to use a potion.']: [line],'Find the next relay',()=>go(objective().target))
   }else talk('riven',['Good round! Emberfang and I will be here whenever you want to train.'],'Finish practice')
  }else toast('Talk to Riven when you’re ready to try again.')
  draw()
 }
 function startBattle(wild){
  if(!progress.stage||progress.lead!=='Tideclaw'||!wanderers().some(o=>o.kind===wild))return;
+ if(useHostArena())return storyEncounter('wild:'+wild,won=>{
+  if(won)recordSighting(wild,true);
+  else {closePanel();toast('Return to '+wild+' to retry or match its signal.')}
+ });
  const maxHp=toxicKinds.includes(wild)?84:metalKinds.includes(wild)?84:wild==='Zephyris'?80:frostKinds.includes(wild)?78:sparks.includes(wild)?74:leafKinds.includes(wild)?72:fireSpecies.includes(wild)?66:[56,74,68][species.indexOf(wild)];
  openPanel('battle',{newRecord:!progress.sightings.includes(wild),wild,hero:'Tideclaw',opponent:wild,maxHp,hp:64,enemy:maxHp,signal:20,turn:1,log:wild==='Razorfinn'?'Razorfinn charges! Guard now.':'Start with Strike to build Signal.',until:0,impact:'',result:''});
 }

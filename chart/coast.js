@@ -769,32 +769,33 @@ function beastCard(d){
  drawImageFit(d.kind,x+16,ay,w-32,artH);
  const rh=slim?40:47;
  const yy=b-rh*2-25;
- const clue=take?fieldNotes[d.kind]:known?book[d.kind].element+'  ·  '+book[d.kind].special:'Match its signal or spar to record a sighting.';
+ const clue=take?fieldNotes[d.kind]:known?book[d.kind].element+'  ·  '+book[d.kind].special:'Match its signal or defeat it to clear the area.';
  text(clue,cx,yy-23,15,take?aqua:gold,'center',700,w-32);
  button(x+15,yy,w-30,rh,take?'Continue':known?'Read field notes':'Match signal',take?closePanel:known?()=>openPanel('bond',{kind:d.kind,added:false}):()=>puzzle(d.kind));
  if(take)button(x+15,yy+rh+8,w-30,rh,'Field guide',()=>openPanel('guide'),'subtle');
- else button(x+15,yy+rh+8,w-30,rh,known?'Friendly battle':'Battle instead',()=>startBattle(d.kind),'subtle')
+ else button(x+15,yy+rh+8,w-30,rh,known?'Battle to clear':'Battle instead',()=>startBattle(d.kind),'subtle')
 }
 function fieldGuide(){
  const fire=progress.fire,expanded=fire.arrived,cols=progress.fen.arrived?(H<400&&W>525?(H<360?4:3):2):progress.iron.arrived&&H>=400&&H<690?2:progress.ice.arrived&&H<400&&W>525?3:W>=520&&H<515?2:1;
  const roster=['Tideclaw',...shoal.map(o=>o.kind),...(expanded?fireSpecies:[]),...(progress.wood.arrived?leafKinds:[]),...(progress.storm.arrived?sparks:[]),...(progress.ice.arrived?frostKinds:[]),...(progress.wind.arrived?['Zephyris']:[]),...(progress.iron.arrived?metalKinds:[]),...(progress.fen.arrived?toxicKinds:[])];
  const {x,y,w,h,cx,b}=centered(cols>=2?655:414,progress.ice.arrived?838:progress.storm.arrived?780:progress.wood.arrived?710:expanded?580:485);
  text('Field guide',x+18,y+28,21,cream);closeButton(x+w-30,y+27);
- text('Tideclaw travels with you. The others live in the wild.',cx,y+57,14,aqua,'center',700,w-25);
+ text('Use Team to choose who travels with you.',cx,y+57,14,aqua,'center',700,w-25);
  const rh=(h-108)/Math.ceil(roster.length/cols),rw=(w-28-(cols-1)*8)/cols;
  const compact=rh<68;
  roster.forEach((name,i)=>{
-  const picked=name===progress.lead,known=i===0||progress.sightings.includes(name),pyro=fireSpecies.includes(name),leaf=leafKinds.includes(name),sky=sparks.includes(name),cold=frostKinds.includes(name),wind=name==='Zephyris',metal=metalKinds.includes(name),toxic=toxicKinds.includes(name);
+  const picked=name===towns.lead(),known=picked||i===0||progress.sightings.includes(name),pyro=fireSpecies.includes(name),leaf=leafKinds.includes(name),sky=sparks.includes(name),cold=frostKinds.includes(name),wind=name==='Zephyris',metal=metalKinds.includes(name),toxic=toxicKinds.includes(name);
   const xx=x+14+(rw+8)*(i%cols),yy=y+74+rh*Math.floor(i/cols),sz=Math.min(rw<196?36:62,rh-9);
   box(xx,yy,rw,rh-5,11,picked?'#235561':ink,picked?aqua:border,1.4);
   if(known)drawImageFit(name,xx+4,yy+(rh-5-sz)*.5,sz,sz);
   else text('?',xx+4+sz/2,yy+rh*.46,22,dim,'center');
   text(name,xx+11+sz,yy+(rh<33?rh*.42:rh*.29),rw<196?12:compact?14:16,known?cream:dim,'left',700,rw-sz-(picked?35:18));
-  const detail=known?(picked?'Starter':'Seen')+'  ·  '+book[name].element:toxic?'Find in Glassfen':metal?'Find in Ironveil':wind?'Find in Skyreach':cold?'Find in Frostlock':sky?'Find in Stormspire':leaf?'Find in Verdant Hollow':pyro?'Find in Emberfall':'Find on the coast';
+  const detail=known?(picked?'Lead':'Seen')+'  ·  '+book[name].element:toxic?'Find in Glassfen':metal?'Find in Ironveil':wind?'Find in Skyreach':cold?'Find in Frostlock':sky?'Find in Stormspire':leaf?'Find in Verdant Hollow':pyro?'Find in Emberfall':'Find on the coast';
   if(rh>=33)text(detail,xx+11+sz,yy+rh*.64,compact?12:14,dim,'left',600,rw-sz-24);
   if(picked)text('✓',xx+rw-19,yy+rh*.43,19,aqua,'center');
   hit(xx,yy,rw,rh-5,name,()=>{
-   if(picked)talk('lyra',['Tideclaw is your starter. To add more Scanborn, scan real barcodes in Scanborn. Wild sightings stay in this guide.'],'Back to guide',()=>openPanel('guide'));
+   if(picked)talk('lyra',['Your first team member follows you. Scan real barcodes to add more Scanborn.'],'Back to guide',()=>openPanel('guide'));
+   else if(i===0)talk('lyra',['Tideclaw helps us follow the signals. Your travelling partner is the first Scanborn in Team.'],'Back to guide',()=>openPanel('guide'));
    else if(known)openPanel('bond',{kind:name,added:false});
    else if(region()===(toxic?'fen':metal?'iron':wind?'reach':cold?'pass':sky?'spire':leaf?'wood':pyro?'ember':'coast'))go(name);
    else if(toxic)talk('terra',[book[name].hint]);
@@ -837,10 +838,14 @@ function regionMap(){
  const id=region(),land=chart(id),thin=H<480,cols=thin?((id==='wood'||id==='spire'||id==='pass'||id==='glacier'||id==='reach'||id==='aerie'||id==='iron'||id==='tunnels'||inFinale(id)||inOrigin(id)||inKiln(id)||inDeep(id)||inStar(id)||inDusk(id)||inFen(id))&&W>=530?4:3):2;
  const {x,y,w,h,cx,b}=centered(thin?630:475,610);
  text(areaNames[id],x+18,y+28,18,cream,'left',800,w-177);button(x+w-150,y+10,95,35,'World map',()=>openAtlas(),'sea');closeButton(x+w-29,y+27);
- const places=onRoad()?roadObjects().map(o=>[o.name,o.kind,o]):(inFinale()||inOrigin()||inKiln()||inDeep()||inStar()||inDusk()||inFen())?fenPins():inIron()?ironPins():inWind()?windPins():inSnow()?snowPins():onMountain()?stormPins():inWood()?woodPins():flameMap()?emberPins():thirdMap()?reefPins():id==='coast'?[...shoal.map(o=>[o.kind,o.kind,o]),['Village gate','east',trails()[3]],['Ferry','captain',beachNPC[0]]]:
+ let places=onRoad()?roadObjects().map(o=>[o.name,o.kind,o]):(inFinale()||inOrigin()||inKiln()||inDeep()||inStar()||inDusk()||inFen())?fenPins():inIron()?ironPins():inWind()?windPins():inSnow()?snowPins():onMountain()?stormPins():inWood()?woodPins():flameMap()?emberPins():thirdMap()?reefPins():id==='coast'?[...shoal.map(o=>[o.kind,o.kind,o]),['Village gate','east',trails()[3]],['Ferry','captain',beachNPC[0]]]:
  id==='cove'?[['Workshop','forge',coveDoors[1]],['Cove bell','bell',{x:18,y:14}],['Tide Inn','inn',coveDoors[0]],['Warden','warden',coveNPC[0]],[progress.shell?'Reef boat':'Angler','fisher',coveNPC[1]],['West gate','west',{x:4,y:16}]]:
  [['Genesis Lab','lab'],['Arena','arena'],['Market','shop'],['Cottage','home'],['Lighthouse','lighthouse'],['Harbour','marina']].map(([n,k])=>[n,k,cityBuildings.find(a=>a.kind===k)||outside[0]]);
- const rowH=thin?(places.length>9&&W<530?33:40):44,rows=Math.ceil(places.length/cols),rowY=b-rows*(rowH+7)-8;
+ places=places.filter(([,kind])=>!progress.field?.wild.includes(kind));
+ if(onRoad())places=places.filter(([,kind,o])=>o.type!=='person'||o.n<=roadWins(progress.roads.active)).map(([name,key,o])=>[o.action==='Rematch'?'✓ '+name:name,key,o]);
+ else if(!previewMode&&outsideMap())places.push(...localPeople().map(o=>[o.index===4?'Escape':o.name,o.kind,o]));
+ const rows=Math.ceil(places.length/cols);
+ const rowH=Math.min(thin?40:44,Math.floor((h-68)/rows)-7),rowY=b-rows*(rowH+7)-8;
  const mw=Math.min(w-28,(rowY-y-(thin?64:100))*land.W/land.H),mh=mw*land.H/land.W;
  const mx=cx-mw/2,my=y+55;
  if(mw>90){

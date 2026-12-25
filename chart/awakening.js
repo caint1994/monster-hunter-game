@@ -807,8 +807,8 @@ function meetFinale(o){
    if(s.won)return afterKrakenor();
    return talk(guide,[
     'See those chains in its arms? Krakenor has been holding the sea up for us. It can’t let go until we take the weight.',
-    'When the chains tighten, use Crossed Guard against Abyssal Undertow. Each block breaks a chain and fills Overload.',
-    'Once you’ve braced, use Tidal Vice. Tideclaw only needs a moment to cut through.'
+    (useHostArena()?'Hold your ground. Guard to soften a hit and build Signal.':'When the chains tighten, use Crossed Guard against Abyssal Undertow. Each block breaks a chain and fills Overload.'),
+    (useHostArena()?'When Scanner Overload is ready, unleash Signature Surge. Tideclaw only needs a moment to cut through.':'Once you’ve braced, use Tidal Vice. Tideclaw only needs a moment to cut through.')
    ],'Face Krakenor',()=>{openPanel('trainingBattle',{finale:true});beginTrainingBattle()})
  }
 }

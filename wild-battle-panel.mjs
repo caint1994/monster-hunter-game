@@ -1,5 +1,5 @@
 // Render exclusively from server snapshots. Never call the offline combat engine.
-export function renderWildBattlePanel({root, client, view=client.view(), execute, ultimateLabel, moveLabel, movePreview, specialLabel, rolePreview, artwork, speciesType, onReload, presentation}) {
+export function renderWildBattlePanel({root, client, view=client.view(), execute, ultimateLabel, moveLabel, movePreview, specialLabel, rolePreview, artwork, speciesType, onReload, presentation, renderMetrics}) {
   if(view.battle?.state&&presentation?.prepare)presentation.prepare(root,view);else root.replaceChildren();
   const {encounter,battle,receipt,busy,uncertain}=view;
   const doc=root.ownerDocument;
@@ -13,10 +13,30 @@ export function renderWildBattlePanel({root, client, view=client.view(), execute
   const state=battle?.state;
   if(receipt){
     if(state)presentation?.render(root,view);else presentation?.restore();
-    const result=add("div","");result.className="secure-wild-result";
-    add("h3",receipt.outcome==="won"?"Victory!":"Defeated",result);
-    add("p",receipt.coins+" Honour Coins • "+receipt.seekerXP+" Seeker XP",result);
-    for(const award of receipt.monsterXP||[])add("p","Monster XP: +"+award.xp+" • Levels gained: "+award.levels,result);
+    // A reload can restore a settled receipt without the original battle.
+    // Never simulate awards or run the local progression code on this path.
+    const won=receipt.outcome==="won";
+    const result=add("div","");result.className="secure-wild-result battle-result "+(won?"victory":"defeat");
+    add("h2",won?"Victory!":"BATTLE LOST",result);
+    add("p","Wild encounter",result);
+    const awards=Array.isArray(receipt.monsterXP)?receipt.monsterXP:null;
+    const total=key=>awards?.every(row=>Number.isSafeInteger(row?.[key]))?awards.reduce((sum,row)=>sum+row[key],0):null;
+    const amount=(n,suffix="")=>Number.isSafeInteger(n)?"+"+n+suffix:"—";
+    const overview=add("div","",result);overview.className="battle-result-overview";
+    const xp=total("xp"),levels=total("levels");
+    renderMetrics?.(overview,amount(xp),amount(receipt.coins," HC"),amount(receipt.seekerXP),String(levels??"—"));
+    add("p",(receipt.coins??"—")+" Honour Coins • "+(receipt.seekerXP??"—")+" Seeker XP",result);
+    if(xp!==null)add("p","Monster XP: "+amount(xp)+" • Levels gained: "+(levels??"—"),result);
+    if(awards?.length||receipt.masteryCount){
+      const details=add("details","",result);details.className="inventory-card battle-info-guide";
+      add("summary","Detailed EXP and reward breakdown",details);
+      for(const award of awards||[]){
+        const member=award?.barcode&&(state?.squad||state?.playerSquad)?.find(m=>m.barcode===award.barcode);
+        const name=award?.species||award?.name||member?.species||"Scanborn";
+        add("p",name+" · "+amount(award?.xp)+" EXP · Levels gained "+(award?.levels??"—"),details);
+      }
+      if(receipt.masteryCount)add("p","Mastery victory for "+receipt.masteryCount+" participating Scanborn.",details);
+    }
     button("Load settled account progress",()=>onReload(receipt),false,result);
     return;
   }
@@ -43,7 +63,7 @@ export function renderWildBattlePanel({root, client, view=client.view(), execute
     const stage=root.querySelector?.(".secure-wild-stage");if(stage)root.insertBefore(utility,stage);
     const overload=disclosure(utility,"⚡ Scanner Overload","secure-overload");
     const charge=state.overload?.charge||0;
-    add("span",charge+" / 100",overload.summary);
+    add("span",charge===100?"Ready":charge+" / 100",overload.summary);
     const meter=add("progress","",overload.summary);meter.max=100;meter.value=charge;meter.setAttribute("aria-label","Scanner Overload");
     const unavailable=locked||charge!==100;
     const hint=add("p","At 100, use a Seeker power before your move or spend your turn on your monster’s ultimate. After Surge, the next refill earns 30% per hit (rounded down, max +5).",overload.options);

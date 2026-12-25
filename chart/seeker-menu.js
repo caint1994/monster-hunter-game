@@ -6,6 +6,8 @@ const fieldMenu=(()=>{
   const byId=id=>document.getElementById(id);
   const root=byId('seekerMenu'),list=byId('fieldList'),hint=byId('fieldHint');
   const main=[
+    ['team','Team','Choose up to three Scanborn. Your first partner follows you.'],
+    ['town','Town','Find the Healing Centre, shop, escaped Scanborn and local requests.'],
     ['dex','BornDex','Look up the creatures you’ve discovered and the ones still missing.'],
     ['monsters','Monsters','Check your Scanborn, manage your collection and review moves.'],
     ['bag','Bag','Use items, equip gear and check your supplies.'],
@@ -55,7 +57,7 @@ const fieldMenu=(()=>{
     breeding:['#f0e9bf','M6 1H10V3H12V6H14V12H12V14H10V15H6V14H4V12H2V6H4V3H6Z','M6 4H9V7H6Z M9 9H13V12H9Z M4 10H6V12H4Z','#33b99c',''],
     dashboard:['#f4835e','M1 7L8 1L15 7V9H13V14H3V9H1Z','M4 8L8 5L12 8V13H4Z','#ffd48c','M7 10H9V14H7Z']
   };
-  const aliases={seeker:'star',missions:'star',training:'battles',reserve:'monsters',market:'bag',adventure:'journal',social:'monsters',clubs:'star',hunt:'battles',help:'journal',back:'close',previous:'close',more:'extra'};
+  const aliases={team:'monsters',town:'dashboard',seeker:'star',missions:'star',training:'battles',reserve:'monsters',market:'bag',adventure:'journal',social:'monsters',clubs:'star',hunt:'battles',help:'journal',back:'close',previous:'close',more:'extra'};
   function glyph(key){
     const [outer,shape,inside,inner,mark]=art[aliases[key]||key];
     return '<svg aria-hidden="true" viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="'+outer+'" stroke="#24334a" stroke-width="1.6" d="'+shape+'"/><path fill="'+inner+'" d="'+inside+'"/><path fill="#263654" d="'+mark+'"/></svg>';
@@ -155,7 +157,7 @@ const fieldMenu=(()=>{
     if(key==='extra')return show(extra);
     if(key==='social')return show(social);
     if(key==='previous')return show(extra,7);
-    if(key==='back')return show(main,8);
+    if(key==='back')return show(main,main.findIndex(row=>row[0]==='extra'));
     if(key==='save'){
       if(previewMode)return;
       remember(true);
@@ -166,6 +168,8 @@ const fieldMenu=(()=>{
     }
     close();
     if(key==='close')return;
+    if(key==='team')return towns.team();
+    if(key==='town')return towns.directory();
     if(key==='journal'){openPanel('menu');draw();return}
     if(key==='scanner'&&currentDetails.firstHunt&&progress.stage===0&&!previewMode){go('lab');toast('Visit Dr. Lyra to scan your starter.');return}
     if(!chartHost.visit(key))toast('Could not open this screen.');
@@ -192,7 +196,7 @@ const fieldMenu=(()=>{
   root.addEventListener('click',e=>{if(e.target===root)close()});
   chartHost.onResume(()=>{
     reduced=!!chartHost.reduceMotion||matchMedia('(prefers-reduced-motion: reduce)').matches;
-    lastTime=0;release();resumeLyraStarter();resize();draw();screenEl.focus({preventScroll:true});
+    lastTime=0;release();resumeLyraStarter();resumeArenaScene();towns.refreshAfterBattle();resize();draw();if(modal?.type!=='town')screenEl.focus({preventScroll:true});
   });
   return {open,keys,active};
 })();

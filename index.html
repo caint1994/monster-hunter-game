@@ -1286,22 +1286,10 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <dialog id="drills" aria-labelledby="drillTitle">
   <form method="dialog"><button style="float:right;margin:0">Exit</button></form>
   <h2 id="drillTitle">Arena practice</h2>
-  <p>Balanced rules · No XP or rating changes</p>
+  <p>Level 50 practice · No items, EXP or rating changes</p>
   <label>Format<select id="drillFormat"><option value="series">Series · Best of three</option><option value="run">Gauntlet · Three wins in a row</option></select></label>
   <label>Practice as<select id="drillPick"></select></label>
-  <p>Series resets HP each round. In Gauntlet, recover 35 HP between wins. Most HP after 12 turns wins the round.</p>
-  <p>Guard counters Quick. Quick beats Elemental. Elemental breaks Guard.</p>
-  <section id="drillFight" hidden>
-    <strong id="drillScore"></strong>
-    <label for="drillHP" id="drillHPLabel"></label><progress id="drillHP" max="100"></progress>
-    <label for="drillFoe" id="drillFoeLabel"></label><progress id="drillFoe" max="100"></progress>
-    <small id="drillBonus"></small>
-    <p id="drillLog" role="status"></p>
-    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">
-      <button data-drill="0">Quick Strike</button><button data-drill="1">Guard</button><button data-drill="2">Elemental Strike</button>
-    </div>
-    <button id="drillNext">Next round</button>
-  </section>
+  <p>Battle to knockout using the full Arena moves. Series resets HP each round. In Gauntlet, recover 35% of maximum HP between wins.</p>
   <button id="drillStart">Start practice</button>
 </dialog>
 <script src="battle-moves.js?v=20261221-poses2"></script>
@@ -1321,9 +1309,9 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="interface-effects.js?v=2"></script>
 <script src="polish-effects.js?v=20261218-battle-no-aura1"></script>
 <script src="game-music.js?v=20261218-audio-mixer1"></script>
-<script src="chart/launcher.js?v=20261225-story-exit2"></script>
-<script src="script.js?v=20261225-story-tutorial1"></script>
-<script src="online-battle-view.js?v=20261222-reveal1"></script>
+<script src="chart/launcher.js?v=20261225-towns1"></script>
+<script src="script.js?v=20261225-towns1"></script>
+<script src="online-battle-view.js?v=20261225-arena1"></script>
 <script src="battle-hub.js?v=20261218-hub1"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>
 <script src="collection-ui.js?v=20261220-release2"></script>
