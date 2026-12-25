@@ -1775,11 +1775,12 @@ function roadPanel(d){
   text(name,l+ww*.5,bottom-15,13,cream,'center',800,ww-6)
  }
  const l1=clear?trainer.name+(d.again?' · Rematch won':progress.roads.won.includes(i)?' · Route open':' · Victory'):useHostArena()?'Your squad faces all three, one at a time.':'Tideclaw faces all three, one at a time.';
+ const fire=clear&&i===2&&cut.fire();
  const blackout=clear&&i===0&&pier.outage(),surge=clear&&i===1&&steps.surge();
- const l2=surge?'A whirlpool is tearing up the causeway!':blackout?'The ferry lights just went out!':clear?(progress.roads.won.includes(i)?roadClues[i][0]:'Your team keeps its remaining HP.'):useHostArena()?(previewMode?'Preview battle · No EXP or rewards.':'Win to earn squad EXP and Seeker EXP.'):'Use Guard before a heavy hit. Follow the gold move.';
+ const l2=fire?'Fire has cut off the east bridge!':surge?'A whirlpool is tearing up the causeway!':blackout?'The ferry lights just went out!':clear?(progress.roads.won.includes(i)?roadClues[i][0]:'Your team keeps its remaining HP.'):useHostArena()?(previewMode?'Preview battle · No EXP or rewards.':'Win to earn squad EXP and Seeker EXP.'):'Use Guard before a heavy hit. Follow the gold move.';
  text(l1,cx,bottom+(small?18:23),15,aqua,'center',700,S);
  text(l2,cx,bottom+(small?40:50),14,cream,'center',600,S);
- text(surge?'Coralith broke free of a salvage barcode.':blackout?'Voltrix has escaped at the generator.':clear?(progress.roads.won.includes(i)?roadClues[i][1]:'Visit Town to heal or use a potion.'):'Rival '+(n+1)+' of '+rivalCount(i)+'  ·  '+districts[i+1].name,cx,bottom+(small?59:74),clear?14:13,clear?cream:dim,'center',600,S);
+ text(fire?'A torn barcode was found by the furnace.':surge?'Coralith broke free of a salvage barcode.':blackout?'Voltrix has escaped at the generator.':clear?(progress.roads.won.includes(i)?roadClues[i][1]:'Visit Town to heal or use a potion.'):'Rival '+(n+1)+' of '+rivalCount(i)+'  ·  '+districts[i+1].name,cx,bottom+(small?59:74),clear?14:13,clear?cream:dim,'center',600,S);
  const by=b-(small?55:66),bh=small?41:47;
  if(clear){
   const next=roadGoal();
@@ -1799,7 +1800,7 @@ function roadJournal(){
  }
  button(l,base,S,r,q.title,()=>go(q.target));
  const sideBattle=i===0&&roadWins(i)>0?['Angler Nori',()=>go('pierAngler')]:['Visit rival',()=>go(s.won.includes(i)?'roadRival':roadGoal().target)];
- const spots=[['World map',openAtlas],[i===0?'Pier map':i===1?'Steps map':'Area map',()=>openPanel('map')],sideBattle,['Chart scrap',()=>go('roadNote')],['Field guide',()=>openPanel('guide')],[previewMode?'Exit preview':'Title screen',()=>{remember(true);openPanel('title')}]];
+ const spots=[['World map',openAtlas],[i===0?'Pier map':i===1?'Steps map':i===2?'Cut map':'Area map',()=>openPanel('map')],sideBattle,['Chart scrap',()=>go('roadNote')],['Field guide',()=>openPanel('guide')],[previewMode?'Exit preview':'Title screen',()=>{remember(true);openPanel('title')}]];
  spots.forEach(([label,fn],n)=>button(l+(n%2)*(w2+8),base+(1+Math.floor(n/2))*(r+8),w2,r,label,fn,n<2?'sea':'subtle'))
 }
 ;

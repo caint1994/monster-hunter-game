@@ -60,7 +60,8 @@ const roadClues=[
  ['“That chain is pulling the clouds down.','You’d better get up there, Seeker.”']
 ];
 const newSteps=()=>({clear:false,diver:false,surfer:false,bells:[],found:[],used:0});
-const newRoads=()=>({steps:newSteps(),won:[],beaten:[],notes:[],active:-1,back:false,pier:{power:false,angler:false,found:[],used:0}});
+const newCut=()=>({clear:false,trace:0,miner:false,stoker:false,scout:false,levers:[],vault:false,found:[],used:0});
+const newRoads=()=>({cut:newCut(),steps:newSteps(),won:[],beaten:[],notes:[],active:-1,back:false,pier:{power:false,angler:false,found:[],used:0}});
 function restoreRoads(data){
  const r=newRoads();
  // Before routes existed, reaching the coast by ferry was the first crossing.
@@ -93,6 +94,21 @@ function restoreRoads(data){
   k.found=unlocked.flatMap((open,j)=>open&&v.found.includes(j)?[j]:[])
  }
  if(Number.isInteger(v?.used))k.used=Math.max(0,Math.min(k.found.length,v.used));
+ // Preserve the original crossing even if the player predates the foundry.
+ // A partial save retains earned rivals, never access beyond that gate.
+ if(crossings[2]&&r.won.includes(1)){
+  const saved=s.cut,c=r.cut,through=r.won.includes(2),wins=through?3:r.beaten[2]||0;
+  c.clear=through||wins===2&&saved?.clear===true&&saved.trace===2;
+  c.trace=c.clear?2:wins===2&&[1,2].includes(saved?.trace)?saved.trace:0;
+  c.miner=wins>=1&&saved?.miner===true;
+  c.stoker=wins>=2&&saved?.stoker===true;
+  c.scout=c.clear&&saved?.scout===true;
+  if(Array.isArray(saved?.levers))c.levers=[0,1].filter(j=>wins>j&&saved.levers.includes(j));
+  c.vault=c.levers.length===2&&saved.vault===true;
+  const open=[true,wins>=1,wins>=1,wins>=1,wins>=2,c.clear,through];
+  if(Array.isArray(saved?.found))c.found=open.flatMap((ok,j)=>ok&&saved.found.includes(j)?[j]:[]);
+  if(Number.isInteger(saved?.used))c.used=Math.max(0,Math.min(c.found.length,saved.used))
+ }
  if(Number.isInteger(s.active)&&crossings[s.active]&&s.active<=r.won.length){
   r.active=s.active;r.back=!!s.back&&r.won.includes(s.active)
  }
@@ -149,6 +165,10 @@ function placeRoad(resume){
   progress.roads.steps??=restoreRoads(progress).steps;
   steps.setNames()
  }
+ if(i===2){
+  progress.roads.cut??=restoreRoads(progress).cut;
+  cut.setNames()
+ }
  areaNames.trail='R'+d.number+'  ·  '+d.name;
  for(const o of roadRivals())names[o.kind]=routeTrainer(i,o.n).name;
  const x=back?roadWidth(i)-7:won.includes(i)?(resume?roadWidth(i)-9:6):i===0&&progress.roads.pier.power?31:i===1&&progress.roads.steps.clear?67:roadWins(i)?rivalX(i,roadWins(i)-1)+3:6;
@@ -190,6 +210,7 @@ function roadWins(i){
 function nextGate(i=progress.roads.active){
  if(i===0&&pier.outage())return 34;
  if(i===1&&steps.surge())return 66;
+ if(i===2&&cut.fire())return 68;
  return roadWins(i)===rivalCount(i)?Infinity:rivalX(i,roadWins(i))+2
 }
 function rivalId(i,n){return 'route:'+i+(n?':'+n:'')}
@@ -212,10 +233,11 @@ function roadObjects(){
   sign('westRoad',i===1?'Brinebell Cove':districts[i].name,4,roadY(i,4),'Travel'),
   sign('eastRoad',districts[i+1].name,east,roadY(i,east),'Travel'),
   sign('roadNote',notes.includes(i)?'Chart scrap ✓':'Chart scrap',world.post.x,world.post.y,notes.includes(i)?'Read':'Look',42,31),
-  ...(i===0?pier.objects():i===1?steps.objects():[])]
+  ...(i===0?pier.objects():i===1?steps.objects():i===2?cut.objects():[])]
 }
 function roadGoal(){
  const {active:i,won,back}=progress.roads,n=roadWins(i);
+ if(i===2&&cut.fire())return cut.goal();
  if(i===1&&steps.surge())return {target:'stepsBeast',title:'Stop Coralith'};
  if(i===1&&won.includes(i)&&back)return {target:'westRoad',title:'To Brinebell Cove'};
  if(i===0&&pier.outage())return {target:'pierVolt',title:'Stop Voltrix'};
@@ -224,6 +246,8 @@ function roadGoal(){
 }
 function meetRoad(o){
  const s=progress.roads,i=s.active;
+ if(i===2&&o.cut)return cut.meet(o);
+ if(i===2&&o.kind==='roadRival2'&&cut.fire())return go(cut.goal().target);
  if(i===1&&o.steps)return steps.meet(o);
  if(i===1&&o.kind==='roadRival2'&&steps.surge())return go('stepsBeast');
  if(i===0&&o.pier)return pier.meet(o);
@@ -238,7 +262,7 @@ function meetRoad(o){
 function challengeRoad(i){
  if(!onRoad()||progress.roads.active!==i||!progress.stage||modal?.type!=='rivalIntro')return;
  const n=modal.n||0;
- if(n>roadWins(i)||n>=rivalCount(i)||i===0&&n===1&&pier.outage()||i===1&&n===2&&steps.surge())return;
+ if(n>roadWins(i)||n>=rivalCount(i)||i===0&&n===1&&pier.outage()||i===1&&n===2&&steps.surge()||i===2&&n===2&&cut.fire())return;
  openPanel('roadBattle',{i,n});
  if(useHostArena())return storyEncounter(rivalId(i,n),won=>endRouteBattle(i,won));
  beginRouteBattle(i)
@@ -286,6 +310,7 @@ function stepsY(x){
  return x<=53?24:24+Math.round((x-53)/2)
 }
 function roadY(i,x){
+ if(i===2)return 36-Math.round(clamp(x-21,0,14)/2)+Math.round(clamp(x-51,0,20)/2);
  if(i===1)return stepsY(x);
  if(i===0)return 27;
  if(i===14){
@@ -301,6 +326,7 @@ function buildRoad(i){
  if(lastTrail?.i===i)return lastTrail;
  if(i===0)return lastTrail=buildPier();
  if(i===1)return lastTrail=buildCoralSteps();
+ if(i===2)return lastTrail=buildCinderCut();
  const W=roadWidth(i),H=38,cv=tileCanvas(W*16,H*16),c=cv.getContext('2d'),r=pencil(c),rand=prng(48717+i*5399);
  const [deep,shallow,foam,turf,hi,edge,dust,flag,shade]=routeTones[i],mc='#24213d',light='#fff7c8';
  const path=new Set(),blocked=new Set(),surf=[],glints=[],trees=[],j=i%2?40:15;
@@ -670,6 +696,7 @@ function roadDetails(c,t){
  const r=pencil(c),s=progress.roads,i=s.active;
  if(i===0)pier.paint(c,t);
  if(i===1)steps.paint(c,t);
+ if(i===2)cut.paint(c,t);
  if(i===9)drawStrait(c,t);
  if(i===10)drawShoals(c,t);
  if(i===11)trenchGlow(c,t);
@@ -687,7 +714,7 @@ function roadDetails(c,t){
   r(u-4,v,9,1,gold);r(u,v-4,1,9,cream)
  }
  const gate=nextGate(i);
- if(!Number.isFinite(gate)||i===0&&pier.outage()||i===1&&steps.surge())return;
+ if(!Number.isFinite(gate)||i===0&&pier.outage()||i===1&&steps.surge()||i===2&&cut.fire())return;
  const x=px(gate),y=py(roadY(i,gate));
  for(const k of [-1,1]){
   lantern(c,x,y+k*42);
