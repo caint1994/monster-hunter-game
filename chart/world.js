@@ -251,7 +251,13 @@ function interact(o,after=null){
  switch(o.kind){
   case 'lyra':
    if(progress.finale?.done)return talk('lyra',[progress.finale.choice==='sea'?'I saved your place on the ferry. Every morning the captain leaves a little space by the rail for Tideclaw.':'I saw two shadows on the roof this morning. The big one had eight arms. The little one was showing it where to land.', 'Come and look at the window. I’ve left those four little marks exactly where they were.'],'See the ending',()=>openPanel('finaleEnd'));
-   if(progress.stage===0)talk('lyra',['Welcome, Seeker. Tideclaw keeps tapping on the lab window. Every time it does, a relay in the bay flashes back.','I’m giving you Tideclaw as your first partner. To add any others, scan real barcodes in Scanborn.','Out here you can study wild Scanborn and record their calls. They stay in their habitats. Let’s see what Tideclaw heard.'],'Accept Tideclaw',acceptStarter);
+   if(progress.stage===0){
+    const info=chartHost.details();
+    talk('lyra',['Welcome, Seeker. Tideclaw keeps tapping on the lab window. Every time it does, a relay in the bay flashes back.',
+     info?.starterClaimed?'You already have a Scanborn collection. Tideclaw will accompany you in the story; your existing collection stays as it is.':'I’m giving you Tideclaw as your first partner. Scan my First Hunt barcode to add Tideclaw to your collection.',
+     'Out here you can study wild Scanborn and record their calls. To collect more, scan real barcodes in Scanborn.'],
+     info?.starterClaimed?'Continue with Tideclaw':'Scan Lyra’s starter',acceptStarter);
+   }
    else talk('lyra',[progress.stage===1?'Tideclaw chose you! Take your partner across the plaza to Riven’s arena.':progress.stage<4?'Riven’s scanner can hear the three old relays. Bring their signals to Keeper Marina at the pier.':'The harbour lights are back! There’s a whole coastline waiting for you.'],'Got it');
    break;
   case 'riven':
@@ -274,11 +280,28 @@ function interact(o,after=null){
   default:talk('guide',['Tap any path to walk. Tap a door or person to walk over and interact.','Tap your goal at the top to follow it. Open the folded map to see the whole world. Choose Area map to walk to a local landmark.']);
  }
 }
-function acceptStarter(){
- if(scene!=='lab'||progress.stage!==0||progress.lead!==null)return;
+let waitingForLyraStarter=false;
+function completeLyraStarter(){
+ if(previewMode||scene!=='lab'||progress.stage!==0||progress.lead!==null)return false;
+ const info=chartHost.details();
+ if(!info?.starterClaimed)return false;
  progress.stage=1;progress.lead='Tideclaw';remember();
  follower={x:player.x,y:player.y+1,dir:'up'};
- openPanel('found');sayLive('Dr. Lyra gave you Tideclaw.')
+ openPanel('found',{owned:info.starterTideclaw===true});
+ sayLive(info.starterTideclaw?'Tideclaw joined your collection and story.':'Tideclaw joins your story. Your existing collection is unchanged.');
+ return true
+}
+function acceptStarter(){
+ if(previewMode||scene!=='lab'||progress.stage!==0||progress.lead!==null)return;
+ if(completeLyraStarter())return;
+ if(!chartHost.details()?.firstHunt){toast('Your starter cannot be saved yet. Check Save & Recovery.');return}
+ waitingForLyraStarter=true;
+ if(!chartHost.visit('starter')){waitingForLyraStarter=false;toast('Could not open First Hunt. Speak to Dr. Lyra to try again.')}
+}
+function resumeLyraStarter(){
+ if(!waitingForLyraStarter)return;
+ waitingForLyraStarter=false;
+ if(!completeLyraStarter())toast('Speak to Dr. Lyra when you’re ready to scan your starter.')
 }
 function scanPanel(index){if(Number.isInteger(index)&&towers[index])openPanel('scan',{index,started:null})}
 function scanNow(){
@@ -295,6 +318,11 @@ function settleScan(i){
 }
 function practiceWithRiven(){
  if(modal||scene!=='arena'||!progress.stage||progress.lead!=='Tideclaw')return;
+ if(progress.stage===1&&!previewMode&&!chartHost.details()?.starterClaimed){
+  if(!chartHost.details()?.firstHunt){toast('Your starter cannot be saved yet. Check Save & Recovery.');return}
+  if(!chartHost.visit('starter'))toast('Could not open First Hunt. Speak to Riven to try again.');
+  return
+ }
  openPanel('trainingBattle');
  beginTrainingBattle()
 }

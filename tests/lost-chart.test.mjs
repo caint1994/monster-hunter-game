@@ -172,8 +172,8 @@ test('all feature destinations are explicit and the narrative is never a source 
   const end=sourceText.indexOf('lostChart?.show(',start);
   let section,first=true;
   const ctx={lostChart:null,PUBLIC_BETA_CONTENT_LIMITS:false,gameStorage:{},reducedMotionRequested:()=>false,
-    currentSection:'',firstHuntAvailable:()=>first,
-    window:{ScanbornLostChart:o=>o,showSection:k=>{section=k},openMonsterReserve:()=>{section='reserve'}}};
+    currentSection:'',returnTrail:[],firstHuntAvailable:()=>first,document:{getElementById:()=>({})},
+    window:{ScanbornLostChart:o=>o,showSection:k=>{section=k;ctx.currentSection=k},openMonsterReserve:()=>{section='reserve'}}};
   vm.runInNewContext(sourceText.slice(start,end),ctx);
   const visit=ctx.lostChart.visit;
   for(const [key,page] of Object.entries({dex:'bestiary',monsters:'collection',bag:'inventory',scanner:'firstHunt',
@@ -183,7 +183,8 @@ test('all feature destinations are explicit and the narrative is never a source 
     assert.ok(visit(key));
     assert.equal(section,page+'Section');
   }
-  first=false;
+  assert.equal(visit('starter'),true);assert.equal(section,'firstHuntSection');
+  first=false;assert.equal(visit('starter'),false);
   visit('scanner');assert.equal(section,'scannerSection');
   visit('reserve');assert.equal(section,'reserve');
   assert.equal(visit('constructor'),false);
@@ -318,4 +319,156 @@ test('world reports actual current district, named route, and preview rather tha
   assert.equal(report(),'Preview · Sky Vault');
   vm.runInContext('scene="trail";previewMode=false;progress.roads.active=-1',context);
   assert.equal(report(),'');
+});
+
+test('First Hunt selects Lyra’s Tideclaw through the existing collection path, once only',()=>{
+  const src=source('script.js');
+  const nodes=new Map();
+  function get(id){if(!nodes.has(id))nodes.set(id,{style:{},replaceChildren(){},hidden:false});return nodes.get(id)}
+  const ctx=vm.createContext({testMode:false,collectionWritable:true,expansionWritable:true,
+    missionState:{lifetimeWins:0},collection:[],donatedMonsters:[],expansion:{firstHuntFamily:'fire'},
+    ordinaryFamilies:[{id:'fire',forms:[{name:'Emberfang'}]},{id:'water',forms:[{name:'Tideclaw'},{name:'Riptalon'}]}],
+    barcodeNumber:get('barcodeNumber'),monsterPanel:get('monsterPanel'),statusText:get('statusText'),
+    document:{getElementById:get},window:{showSection(){}},writable:false,calls:0,grant:true,
+    saveExpansion(next){if(!ctx.writable)return false;ctx.expansion=next;return true},
+    updateMonsterForm(monster){
+      // Exercise the explicit species selection, not just the family selection.
+      if(!ctx.ordinaryFamilies.find(f=>f.id===monster.familyId)?.forms.some(f=>f.name===monster.name))monster.name='Riptalon';
+    },
+    showDiscovery(monster,shared,firstHunt){
+      ctx.calls++;assert.equal(firstHunt,true);assert.equal(shared,null);
+      if(!ctx.grant)return false;
+      ctx.collection.push(monster);return true;
+    }
+  });
+  vm.runInContext(src.slice(src.indexOf('const firstHuntBarcode ='),src.indexOf('function firstBattleMonster()')),ctx);
+  vm.runInContext(src.slice(src.indexOf('function showFirstHuntDiscovery()'),src.indexOf('function showDiscovery(monster,')),ctx);
+  vm.runInContext('showFirstHuntDiscovery()',ctx);
+  assert.equal(ctx.calls,0);assert.equal(ctx.collection.length,0);
+  assert.match(get('firstHuntStatus').textContent,/Could not save/);
+  ctx.writable=true;ctx.grant=false;
+  vm.runInContext('showFirstHuntDiscovery()',ctx);
+  assert.equal(ctx.collection.length,0);assert.equal(get('firstHuntSignal').hidden,false);
+  ctx.grant=true;
+  vm.runInContext('showFirstHuntDiscovery()',ctx);
+  assert.equal(ctx.expansion.firstHuntFamily,'water');
+  assert.equal(get('barcodeNumber').textContent,'0200000000035');
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.collection)),[{barcode:'FIRST-HUNT',familyId:'water',name:'Tideclaw',rarity:'Common',level:1,xp:0,attack:18,defence:17}]);
+  assert.equal(get('firstHuntSignal').hidden,true);
+  vm.runInContext('showFirstHuntDiscovery()',ctx);
+  assert.equal(ctx.collection.length,1);assert.equal(ctx.calls,2);
+  ctx.collection=[{barcode:'FIRST-HUNT',name:'Emberfang',level:23}];
+  vm.runInContext('showFirstHuntDiscovery()',ctx);
+  assert.equal(ctx.collection[0].name,'Emberfang');assert.equal(ctx.collection[0].level,23);
+  assert.equal(ctx.calls,2);
+  ctx.collection=[];ctx.donatedMonsters=[{barcode:'FIRST-HUNT'}];
+  assert.equal(vm.runInContext('firstHuntAvailable()',ctx),false);
+  ctx.donatedMonsters=[];ctx.missionState.lifetimeWins=2;
+  assert.equal(vm.runInContext('firstHuntAvailable()',ctx),false);
+});
+
+function tutorialFixture(){
+  const src=source('chart/world.js');
+  const state={info:{firstHunt:true,starterClaimed:false},visits:[],toasts:[],writes:0,allowed:true,battles:0};
+  const ctx=vm.createContext({
+    scene:'lab',progress:{stage:0,lead:null},previewMode:false,follower:null,player:{x:7,y:5},
+    chartHost:{details:()=>state.info,visit:key=>{state.visits.push(key);return state.allowed}},
+    remember:()=>state.writes++,modal:null,now:100,stageFade:0,draw(){},
+    openPanel:(type,info)=>ctx.modal={type,...info},closePanel:()=>ctx.modal=null,
+    talk:(who,lines,action)=>ctx.modal={type:'dialogue',who,lines,action},
+    sayLive(){},toast:t=>state.toasts.push(t),beginTrainingBattle:()=>state.battles++
+  });
+  vm.runInContext(src.slice(src.indexOf('let waitingForLyraStarter='),src.indexOf('function scanPanel(')),ctx);
+  vm.runInContext(src.slice(src.indexOf('function practiceWithRiven()'),src.indexOf('function startBattle(wild)')),ctx);
+  return {ctx,state,run:code=>vm.runInContext(code,ctx)};
+}
+test('Lyra advances only after the host confirms the actual saved starter; cancellation and previews do not grant it',()=>{
+  const {ctx,state,run}=tutorialFixture();
+  run('acceptStarter()');assert.deepEqual(state.visits,['starter']);assert.equal(ctx.progress.stage,0);
+  run('resumeLyraStarter()');assert.equal(ctx.progress.stage,0);assert.equal(state.writes,0);
+  state.allowed=false;run('acceptStarter()');run('resumeLyraStarter()');
+  assert.equal(ctx.progress.stage,0);assert.equal(state.writes,0);
+  state.allowed=true;run('acceptStarter()');
+  state.info={starterClaimed:true,starterTideclaw:true,firstHunt:false};
+  run('resumeLyraStarter()');
+  assert.equal(ctx.progress.stage,1);assert.equal(ctx.progress.lead,'Tideclaw');
+  assert.equal(ctx.modal.type,'found');assert.equal(ctx.modal.owned,true);assert.equal(state.writes,1);
+  run('resumeLyraStarter();acceptStarter()');assert.equal(state.writes,1);
+  const legacy=tutorialFixture();
+  legacy.state.info={starterClaimed:true,starterTideclaw:false,firstHunt:false};
+  legacy.run('previewMode=true;acceptStarter()');assert.equal(legacy.ctx.progress.stage,0);
+  legacy.run('previewMode=false;acceptStarter()');assert.equal(legacy.ctx.progress.stage,1);
+  assert.equal(legacy.ctx.modal.owned,false);assert.deepEqual(legacy.state.visits,[]);
+});
+
+test('an old stage-one story can finish First Hunt before Riven; a loss remains retryable and a win saves stage two once',()=>{
+  const {ctx,state,run}=tutorialFixture();
+  run('scene="arena";progress.stage=1;progress.lead="Tideclaw";practiceWithRiven()');
+  assert.deepEqual(state.visits,['starter']);assert.equal(state.battles,0);
+  state.info={firstHunt:false,starterClaimed:true,starterTideclaw:true};
+  run('practiceWithRiven()');assert.equal(state.battles,1);
+  run('endTrainingBattle(false)');assert.equal(ctx.progress.stage,1);assert.equal(ctx.modal,null);
+  run('practiceWithRiven();endTrainingBattle(true)');
+  assert.equal(ctx.progress.stage,2);assert.equal(state.writes,1);assert.equal(ctx.modal.action,'Find the next relay');
+  run('endTrainingBattle(true)');assert.equal(state.writes,1);
+});
+
+test('the actual practice controller unmounts after the outcome removes the item button',()=>{
+  const nodes=new Map();
+  const get=id=>nodes.get(id)||null;
+  for(const id of ['battleArena','pvpBattleHeader','pvpArtStatus','battleUtility','battleItemsPanel','squadSwitchPanel',
+    'battleTurnStatus','pvpActionStatus','pvpExitBattle','battleLog','weatherChoice','hazardChoice','battleItemsButton']){
+    nodes.set(id,{style:{removeProperty(){}},dataset:{},addEventListener(){},querySelectorAll:()=>[],
+      setAttribute(){},getBoundingClientRect:()=>({height:50}),replaceChildren(){}});
+  }
+  const window={},document={getElementById:get};let unmounted=0;
+  const src=source('chart/duels.js');
+  vm.runInNewContext(src.slice(0,src.indexOf('// ── training-match.js')), {window,document});
+  const native={mount:()=>true,frame(){},controls(){},result:()=>{nodes.delete('battleItemsButton')},unmount:()=>unmounted++};
+  const view=window.ScanbornOnlineBattleView.create(native,()=>{});
+  assert.equal(view.present({phase:'done',channel:'practice',seat:'a',active:0,enemyActive:0,
+    team:[{familyId:'water',name:'Tideclaw'}],enemyTeam:[{familyId:'fire',name:'Emberfang'}],
+    eventSeq:0,result:'Victory'}),true);
+  assert.equal(get('battleItemsButton'),null);
+  assert.doesNotThrow(()=>view.stop());assert.equal(unmounted,1);assert.equal(view.isActive(),false);
+  view.stop();assert.equal(unmounted,1);
+});
+
+test('real First Hunt reward path saves once and returns through the story guard, without repeating XP on acknowledgement',()=>{
+  const src=source('script.js');
+  function fixture(away){
+    const make=()=>({children:[],style:{},append(...nodes){this.children.push(...nodes)},replaceChildren(){this.children=[]}});
+    const panel=make(),status=make(),grants={monster:0,seeker:0,discoveries:0,returns:0,reveals:0};
+    const ctx=vm.createContext({
+      collection:[],firstHuntAvailable:()=>ctx.collection.length===0,
+      lostChart:{away:()=>away,start:()=>grants.returns++},pendingClubCode:null,
+      monsterPanel:panel,statusText:status,document:{createElement:make,getElementById:()=>status},
+      createArtwork:make,createTypeIdentity:make,openGameStart(){},startFirstBattle(){},
+      writable:false,addXP(_m,xp){if(!ctx.writable)return false;grants.monster+=xp;return true},
+      awardSeekerXP(xp){grants.seeker+=xp;return true},recordDiscovery(){grants.discoveries++},
+      openScannerReveal(){grants.reveals++},discoveryReveal(){},window:{},
+      scannerRevealActive:true,revealDestination:'firstHuntSection',revealAnchor:null,
+      revealHome:{insertBefore(){}},scannerRevealDialog:{open:true,close(){this.open=false}},
+    });
+    vm.runInContext(src.slice(src.indexOf('function showDiscovery(monster,'),src.indexOf('// Phase 10F.4:')),ctx);
+    vm.runInContext(src.slice(src.indexOf('function finishScannerReveal()'),src.indexOf('scannerRevealNext?.addEventListener("click",finishScannerReveal)')),ctx);
+    return {ctx,panel,grants,run:code=>vm.runInContext(code,ctx)};
+  }
+  const f=fixture(true);
+  const claim='showDiscovery({name:"Tideclaw",barcode:"FIRST-HUNT",rarity:"Common"},null,true)';
+  assert.equal(f.run(claim),false);
+  assert.equal(f.ctx.collection.length,0);assert.equal(f.grants.monster,0);assert.equal(f.grants.seeker,0);
+  f.ctx.writable=true;assert.equal(f.run(claim),true);
+  assert.equal(f.ctx.collection.length,1);assert.equal(f.grants.monster,50);assert.equal(f.grants.seeker,25);
+  assert.equal(f.grants.discoveries,1);assert.equal(f.grants.reveals,1);
+  assert.equal(f.panel.children.at(-1).textContent,'Return to story');
+  assert.equal(f.panel.children.some(el=>el.textContent==='Start your first battle'),false);
+  f.run('finishScannerReveal();finishScannerReveal()');assert.equal(f.grants.returns,1);
+  assert.equal(f.grants.monster,50);assert.equal(f.grants.seeker,25);
+  assert.equal(f.run(claim),false);
+  assert.equal(f.ctx.collection.length,1);assert.equal(f.grants.discoveries,1);
+  const legacy=fixture(false);legacy.ctx.writable=true;
+  assert.equal(legacy.run(claim),true);
+  assert.equal(legacy.panel.children.some(el=>el.textContent==='Start your first battle'),true);
+  legacy.run('finishScannerReveal()');assert.equal(legacy.grants.returns,0);
 });

@@ -1,5 +1,5 @@
 'use strict';
-// Host controls the lifetime and account scope. No scanner, rewards or cloud payloads cross this boundary.
+// Host controls the lifetime and account scope. Only feature navigation and read-only details cross this boundary.
 window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,details}){
   const byId=id=>document.getElementById(id);
   const button=byId('lostChartLaunch'),dialog=byId('lostChartDialog');
@@ -132,7 +132,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261225-story-return1';
+    frame.src='chart/index.html?v=20261225-story-tutorial1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();
@@ -161,7 +161,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
     }
   }
   return {
-    close,start,suspend,playing:()=>!!active&&!parked,
+    close,start,suspend,playing:()=>!!active&&!parked,away:()=>!!active&&parked,
     show(visible){
       button.hidden=!visible;
       if(visible&&!active)refresh();

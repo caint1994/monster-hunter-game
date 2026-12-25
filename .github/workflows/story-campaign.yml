@@ -10,5 +10,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/story-campaign.test.mjs tests/beta-content-limits.test.mjs
+      - run: node --test tests/story-campaign.test.mjs tests/beta-content-limits.test.mjs tests/lost-chart.test.mjs
       - run: node --test tests/story-balance.test.cjs

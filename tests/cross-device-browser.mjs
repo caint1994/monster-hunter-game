@@ -107,6 +107,77 @@ test(engineName+' / new guest enters the story, opens the real Bag and returns t
  } finally {await context.close();}
 });
 
+test(engineName+' / Lyra First Hunt and Riven victory return to the same world',{timeout:150000},async()=>{
+ const [,options]=profiles.find(([,profile])=>profile.viewport.width===390)||profiles[0];
+ const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ try {
+  await isolate(context);
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  page.setDefaultTimeout(20000);
+  await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
+  const dialog=page.locator('#lostChartDialog');
+  await dialog.locator('iframe').waitFor({state:'visible'});
+  await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
+  const frame=page.frames().find(f=>f.url().includes('/chart/index.html'));
+  assert.ok(frame);
+  const world=frame.locator('#world');
+  const original=await world.elementHandle();
+  // Start beside the tutorial NPCs to avoid timing a long walk. Neither
+  // progress nor collection records nor battle outcomes are injected.
+  await frame.evaluate(()=>{place('lab',7,10,'up');go('lab')});
+  await frame.waitForFunction(()=>modal?.type==='dialogue'&&modal.who==='lyra');
+  for(let i=0;i<3;i++)await world.press('e');
+  await dialog.waitFor({state:'hidden'});
+  await page.locator('#firstHuntSection').waitFor({state:'visible'});
+  assert.deepEqual(await collection(page),[]);
+  // Cancel before collecting: the player must still be at the tutorial.
+  await page.locator('#storyReturn').click();
+  await dialog.waitFor({state:'visible'});
+  assert.equal(await frame.evaluate(()=>progress.stage),0);
+  await frame.evaluate(()=>go('lab'));
+  await frame.waitForFunction(()=>modal?.type==='dialogue'&&modal.who==='lyra');
+  for(let i=0;i<3;i++)await world.press('e');
+  await page.locator('#firstHuntSection').waitFor({state:'visible'});
+  await page.locator('#scanFirstHunt').click();
+  await page.locator('#scannerRevealDialog').waitFor({state:'visible'});
+  const starter=await collection(page);
+  assert.equal(starter.length,1);assert.equal(starter[0].barcode,'FIRST-HUNT');
+  assert.equal(starter[0].name,'Tideclaw');assert.equal(starter[0].rarity,'Common');
+  await page.locator('#scannerRevealNext').click();
+  await dialog.waitFor({state:'visible'});
+  await frame.waitForFunction(()=>progress.stage===1&&modal?.type==='found'&&modal.owned===true);
+  assert.ok(await original.evaluate(node=>node.isConnected&&node===document.getElementById('world')));
+  await frame.evaluate(()=>{closePanel();place('arena',7,10,'up');go('arena')});
+  await frame.waitForFunction(()=>modal?.type==='dialogue'&&modal.who==='riven');
+  for(let i=0;i<2;i++)await world.press('e');
+  const battle=frame.locator('#routeBattle');
+  await battle.waitFor({state:'visible'});
+  await frame.waitForFunction(()=>document.getElementById('routeBattle')?.dataset.state==='ready');
+  // Play the repeatable practice encounter using its normal recommended move
+  // keyboard shortcut. Wait for the full animation before the next action.
+  for(let i=0;i<16;i++){
+   const state=await battle.getAttribute('data-state');
+   if(state==='won'||state==='lost')break;
+   assert.equal(state,'ready');
+   const turn=await battle.getAttribute('data-turn');
+   await battle.press('e');
+   await frame.waitForFunction(before=>{
+    const {state,turn}=document.getElementById('routeBattle').dataset;
+    return state==='won'||state==='lost'||(state==='ready'&&turn!==before);
+   },turn,{timeout:20000});
+  }
+  assert.equal(await battle.getAttribute('data-state'),'won');
+  await frame.locator('#routeContinue').click();
+  await battle.waitFor({state:'hidden'});
+  await frame.waitForFunction(()=>progress.stage===2&&modal?.type==='dialogue'&&modal.who==='riven');
+  assert.equal(await frame.locator('#frame').evaluate(el=>el.inert),false);
+  assert.equal(await dialog.isVisible(),true);
+  assert.deepEqual(await collection(page),starter);
+  assert.deepEqual(errors,[]);
+ } finally {await context.close();}
+});
+
 for (const [label,options] of profiles) {
  test(engineName+' / '+label+': guest, responsive navigation, camera failure, reload and account pages',{timeout:120000},async()=>{
   const context=await browser.newContext({...options,acceptDownloads:true});
@@ -126,7 +197,7 @@ for (const [label,options] of profiles) {
    await page.locator('#scannerRevealDialog').waitFor({state:'visible'});
    const starter=await collection(page);
    assert.equal(starter.length,1);assert.equal(starter[0].barcode,'FIRST-HUNT');
-   assert.equal(starter[0].rarity,'Common');
+   assert.equal(starter[0].rarity,'Common');assert.equal(starter[0].name,'Tideclaw');
    await page.reload({waitUntil:'domcontentloaded'});
    await page.locator('#homeSection').waitFor({state:'visible'});
    assert.equal((await collection(page)).length,1);

@@ -75,9 +75,9 @@ const fieldMenu=(()=>{
     byId('fieldLabel').textContent=label;
     let help=tip;
     if(key==='journal')help=objective().title+'. Follow this quest or check your map.';
-    if(key==='scanner'&&info.firstHunt)help='Collect your free starter, then scan real barcodes to find more.';
-    if(key==='monsters'&&!info.owned)help='Use Scanner to start your collection. Tideclaw travels with you in the story.';
-    if(key==='battles'&&info.firstHunt)help='Open the Battle Centre. Use Scanner for your first squad member.';
+    if(key==='scanner'&&info.firstHunt)help=progress.stage===0&&!previewMode?'Visit Dr. Lyra to scan your first partner, Tideclaw.':'Collect your First Hunt starter, then scan real barcodes to find more.';
+    if(key==='monsters'&&!info.owned)help='Meet Dr. Lyra and scan her starter barcode to begin your collection.';
+    if(key==='battles'&&info.firstHunt)help='Meet Dr. Lyra to get Tideclaw, then train with Riven in the story.';
     if(key==='dex')byId('fieldLabel').textContent='BornDex  ·  '+info.seen+' / '+info.total;
     if(key==='save'&&previewMode)help='Your story save is protected while you preview a chapter.';
     if(key==='save'&&chartHost.sessionOnly)help='Session only. Keep this tab open to retain your progress.';
@@ -167,6 +167,7 @@ const fieldMenu=(()=>{
     close();
     if(key==='close')return;
     if(key==='journal'){openPanel('menu');draw();return}
+    if(key==='scanner'&&currentDetails.firstHunt&&progress.stage===0&&!previewMode){go('lab');toast('Visit Dr. Lyra to scan your starter.');return}
     if(!chartHost.visit(key))toast('Could not open this screen.');
   }
   function keys(e){
@@ -191,7 +192,7 @@ const fieldMenu=(()=>{
   root.addEventListener('click',e=>{if(e.target===root)close()});
   chartHost.onResume(()=>{
     reduced=!!chartHost.reduceMotion||matchMedia('(prefers-reduced-motion: reduce)').matches;
-    lastTime=0;release();resize();draw();screenEl.focus({preventScroll:true});
+    lastTime=0;release();resumeLyraStarter();resize();draw();screenEl.focus({preventScroll:true});
   });
   return {open,keys,active};
 })();

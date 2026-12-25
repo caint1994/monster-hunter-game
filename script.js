@@ -6503,9 +6503,18 @@ document.addEventListener("DOMContentLoaded", async () => {
         },
         details:()=>({
           name:expansion.profile?.name||"Seeker",firstHunt:firstHuntAvailable(),
+          starterClaimed:firstHuntClaimed(),
+          starterTideclaw:collection.some(m=>m.barcode===firstHuntMonsterId&&m.name==="Tideclaw"),
           owned:collection.length,seen:visibleBestiaryForms().size,total:dexRoster.length
         }),
         visit(key){
+          // The world may request only the existing First Hunt screen. It
+          // cannot grant a monster or bypass the normal scan/save guards.
+          if(key==="starter"){
+            if(!firstHuntAvailable())return false;
+            window.showSection("firstHuntSection");
+            return currentSection==="firstHuntSection";
+          }
           const destinations={
             dex:"bestiarySection",monsters:"collectionSection",bag:"inventorySection",
             scanner:firstHuntAvailable()?"firstHuntSection":"scannerSection",
@@ -9149,9 +9158,13 @@ function selectBattleMode(mode) {
   const firstHuntBarcode = "0200000000035";
   const firstHuntMonsterId = "FIRST-HUNT";
 
+  // Existing collection history is authoritative, even if the original starter
+  // was released. Never grant a second starter when reopening the story.
+  function firstHuntClaimed() {
+    return Boolean(missionState.lifetimeWins || collection.length || donatedMonsters.length);
+  }
   function firstHuntAvailable() {
-    return !testMode && collectionWritable && expansionWritable && !missionState.lifetimeWins &&
-      collection.length === 0 && donatedMonsters.length === 0;
+    return !testMode && collectionWritable && expansionWritable && !firstHuntClaimed();
   }
 
   function firstBattleMonster() {
@@ -9181,16 +9194,16 @@ function selectBattleMode(mode) {
     }
     window.showSection("firstHuntSection");
     const status = document.getElementById("firstHuntStatus");
-    let family = ordinaryFamilies.find(entry => entry.id === expansion.firstHuntFamily);
-    if (!family) {
-      family = ordinaryFamilies[Math.floor(Math.random() * ordinaryFamilies.length)];
-      if (!saveExpansion({...expansion, firstHuntFamily: family.id})) {
-        status.textContent = "Could not save your starter. Try scanning this barcode again.";
-        return;
-      }
+    // Lyra's story partner and the existing First Hunt receipt are one monster.
+    // Pin the species explicitly; family-only selection could choose Riptalon instead.
+    const family = ordinaryFamilies.find(entry => entry.forms.some(form => form.name === "Tideclaw"));
+    if (!family || (expansion.firstHuntFamily !== family.id &&
+        !saveExpansion({...expansion, firstHuntFamily: family.id}))) {
+      status.textContent = "Could not save your starter. Try scanning this barcode again.";
+      return;
     }
     const monster = {
-      barcode: firstHuntMonsterId, familyId: family.id, rarity: "Common",
+      barcode: firstHuntMonsterId, familyId: family.id, name: "Tideclaw", rarity: "Common",
       level: 1, xp: 0, attack: 18, defence: 17
     };
     updateMonsterForm(monster);
@@ -9250,9 +9263,12 @@ function selectBattleMode(mode) {
         battle.onclick = startFirstBattle;
         const next = document.createElement("button");
         next.className = "secondary";
-        next.textContent = pendingClubCode ? "Continue to club invite" : "Continue";
-        next.onclick = openGameStart;
-        monsterPanel.append(battle, next);
+        const storyReturn = lostChart?.away?.();
+        next.textContent = storyReturn ? "Return to story" : pendingClubCode ? "Continue to club invite" : "Continue";
+        next.onclick = storyReturn ? () => lostChart.start() : openGameStart;
+        // The story's first duel is Riven. The legacy dashboard retains its tutorial battle.
+        if (!storyReturn) monsterPanel.append(battle);
+        monsterPanel.append(next);
         return true;
       }
 
@@ -9476,6 +9492,9 @@ function selectBattleMode(mode) {
     if(scannerRevealDialog.open)scannerRevealDialog.close();
     if(destination==="firstHuntSection"){
       monsterPanel.style.display="block";
+      // The host guard still owns resumption. If an action is busy the existing
+      // Return to Story button remains available for another attempt.
+      if(lostChart?.away?.())lostChart.start();
       return;
     }
     scannerRevealAcknowledged=true;

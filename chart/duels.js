@@ -243,8 +243,10 @@ function create(native,submit){
   byId('pvpBattleHeader').style.removeProperty('box-sizing');
   if(byId('pvpArtStatus'))byId('pvpArtStatus').hidden=true;
   for(const btn of root.querySelectorAll('[data-pvp-action]')){delete btn.dataset.pvpAction;delete btn.dataset.lastPvpLabel;}
-  byId('weatherChoice').replaceChildren();byId('hazardChoice').replaceChildren();
-  byId('battleItemsButton').hidden=false;
+  // A local duel replaces the move grid with its outcome before Continue.
+  // The item button no longer exists at that point; still unmount the arena.
+  byId('weatherChoice')?.replaceChildren();byId('hazardChoice')?.replaceChildren();
+  const items=byId('battleItemsButton');if(items)items.hidden=false;
   native.unmount();
  }
  return {present,stop,tick,isActive:()=>active,setBusy:(b,i,f=false)=>{busy=b;interrupted=i;failedAction=f;drawControls();}};
