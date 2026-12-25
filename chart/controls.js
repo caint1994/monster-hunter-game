@@ -73,10 +73,11 @@ function drawWorld(){
  const p=pos(player,step?.to||player),f=pos(follower,player);
  // Keep the Seeker in view to the left of the open menu.
  const menuOffset=modal?.type==='fieldMenu'?Math.min(surface.width*((H<=570&&W>=470) ? .305 : .215),214/Z):0;
- cameraFollow(p.x+menuOffset,p.y-9);
+ cameraFollow(modal?.type==='tideClear'?tidal.rescuePan(p.x):p.x+menuOffset,p.y-9);
  const c=mainLayer,time=reduced?0:now;
  c.fillStyle='#10253c';c.fillRect(0,0,surface.width,surface.height);
  if(!outsideMap()&&region()==='city')quay.backdrop(c);
+ if(tidalRooms.includes(scene))quay.backdrop(c,tidalDoors,maps.coast);
  c.save();c.translate(-cameraX,-cameraY);c.drawImage(world.cv,0,0);
  const r=pencil(c);
  if(outsideMap()){
@@ -119,6 +120,7 @@ function drawWorld(){
   }
  }
  if(scene==='city')quay.paintLive(c,time);
+ if(tidalRooms.includes(scene))paintTidalRoom(c,time,scene,!tidal.storm());
  if(scene==='iron'&&progress.iron.home)drawFenStop(c,time);
  if(scene==='fen'&&progress.fen.plant)straitSign(c,time);
  if(progress.fen.plant===scene)drawFenPlant(c,time);
@@ -138,6 +140,7 @@ function drawWorld(){
   else if(a.partner)towns.creature(c,a,time);
   else actorStamp(c,a,time)
  }
+ if(scene==='coast')tidal.weather(c,time);
  if(scene==='city'&&!reduced)for(let i=0;i<15;i++){
   const x=(i*167+time/46)%world.cv.width,y=(i*113+time/90+Math.sin(i+time/660)*5)%world.cv.height;
   r(x,y,3,2,'#f9e888');r(x+2,y-1,2,1,'#fff7c6')
@@ -145,7 +148,8 @@ function drawWorld(){
  c.restore();g.imageSmoothingEnabled=false;g.drawImage(surface,0,0,W,H);
  if(!modal){
   drawLabels();
-  if(!outsideMap()&&region()==='city')quay.roomButtons()
+  if(!outsideMap()&&region()==='city')quay.roomButtons();
+  if(tidalRooms.includes(scene))quay.roomButtons(true)
  }
 }
 function drawLabels(){
@@ -155,6 +159,7 @@ function drawLabels(){
   const pos=o.walker?quay.pose(o):o.type==='wild'?wildPoint(o):{x:px(o.x),y:py(o.y)};
   const at=worldPoint(pos.x,pos.y);
   if(at.x<-20||at.x>W+20||at.y<0||at.y>H+140)continue;
+  if(scene==='coast'&&tidal.label(o,at))continue;
   if(o.pier&&pier.label(o,at,active))continue;
   if(o.type==='treasure'){hit(at.x-22,at.y-28,44,44,'Inspect',()=>walkTo(o,o));continue}
   if(o.local){towns.label(o,at,active);continue}
@@ -211,8 +216,8 @@ function controls(){
  hit(sx,sy,ww,57,'Quest',()=>go(obj.target));
  icon(W-sx-75,sy+22,'map');icon(W-sx-22,sy+22,'menu');
  const atPier=onRoad()&&progress.roads.active===0;
- if(atPier||scene==='city'&&H>=585&&!previewMode){
-  const x=W-sx-105,label=atPier?'Pier map':'City map';
+ if(scene==='coast'||atPier||scene==='city'&&H>=585&&!previewMode){
+  const x=W-sx-105,label=scene==='coast'?'Coast map':atPier?'Pier map':'City map';
   box(x,sy+55,105,34,9,ink,'#72b4bb',1.5);
   text(label,x+43,sy+72,13,cream,'center',800);
   text('›',x+90,sy+71,19,gold,'center');
@@ -281,11 +286,12 @@ function dialogue(d){
  if(portrait)drawImageFit(portraitKey(d.who),x+6,Math.max(2,y-202),Math.min(width*.5,179),Math.min(208,y+4));
  panel(x,y,width,h);
  const head=names[d.who]||'Seeker';
- const badge=['iona','anvil','sora','merchant','eira','pippa','juno','finch'].includes(d.who);
+ const coastalSkin=typeof tidal!=='undefined'&&tidal.portraits[d.who];
+ const badge=coastalSkin||['iona','anvil','sora','merchant','eira','pippa','juno','finch'].includes(d.who);
  if(badge){
   disk(x+36,y+28,20,'#14273f',gold,1.7);
   g.save();g.beginPath();g.arc(x+36,y+28,19,0,2*Math.PI);g.clip();
-  g.translate(x+36,y+28);g.scale(2,2);drawActor(g,d.who==='finch'?'sailor':d.who,0,17,'down',0,reduced?0:now);g.restore()
+  g.translate(x+36,y+28);g.scale(2,2);drawActor(g,coastalSkin||(d.who==='finch'?'sailor':d.who),0,17,'down',0,reduced?0:now);g.restore()
  }
  text(head,x+(badge?65:19),y+28,19,gold,'left',800,width-(badge?165:118));text((d.i+1)+' / '+d.lines.length,x+width-64,y+28,13,dim,'right');
  closeButton(x+width-30,y+27);
@@ -436,6 +442,7 @@ function overlay(d){
  g.fillStyle=d.type==='dialogue'?'#07152f5c':'#07152fa8';g.fillRect(0,0,W,H);
  buttons=[];
  switch(d.type){
+  case 'tideFind':tidal.card(d);break;
   case 'stamp':quay.stampCard(d);break;
   case 'mirrors':mirrorScreen(d);break;
   case 'postcard':postcardPanel();break;
@@ -531,6 +538,7 @@ function draw(){
  if(modal?.type==='lift'){drawLift(modal);return}
  if(modal?.type==='ferry'){sailing(modal);return}
  drawWorld();
+ if(modal?.type==='tideClear')return tidal.clearScene(modal);
  if(modal?.type==='pierClear')return pier.clearScene(modal);
  if(modal?.type==='fieldMenu'||modal?.type==='town'||modal?.type==='quayClear')return;
  if(modal)overlay(modal);
@@ -560,7 +568,10 @@ function frame(ms){
   if(modal?.type==='lift'&&now-modal.started>(reduced?170:2700))alight();
   if(modal?.type==='ferry'&&now-modal.started>(reduced?160:2500))land();
   if(modal?.type==='duel')duelTick(modal);
-  moveWildlife();if(scene==='city')quay.tick(dt);moveFrame(dt);draw()
+  moveWildlife();
+  if(scene==='city')quay.tick(dt);
+  if(scene==='coast')quay.tick(dt,tidal.walkers);
+  moveFrame(dt);draw()
  }
  requestAnimationFrame(frame)
 }
@@ -609,7 +620,7 @@ screenEl.addEventListener('contextmenu',e=>e.preventDefault());
 const arrowKeys={arrowup:'up',w:'up',arrowleft:'left',a:'left',arrowright:'right',d:'right',arrowdown:'down',s:'down'};
 function keyHandle(e){
  if(e.metaKey||e.ctrlKey||e.altKey||inRivalBattle()||chartHost.paused)return;
- if(modal?.type==='town'||modal?.type==='quayClear'||modal?.type==='pierClear')return;
+ if(modal?.type==='town'||modal?.type==='quayClear'||modal?.type==='pierClear'||modal?.type==='tideClear')return;
  if(modal?.type==='fieldMenu'){fieldMenu.keys(e);return}
  const k=e.key.toLowerCase(),dir=arrowKeys[k];
  if(!dir&&!['f','m','+','escape','e','enter',' ','q','1','2','3','4','5','6','7','8','9','0','h','r','-','=','t','p',',','.','[',']', '\\'].includes(k))return;

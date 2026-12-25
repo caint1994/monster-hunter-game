@@ -288,13 +288,13 @@ const quay=(()=>{
    dir:'down',delta:1,delay:i*91,duration:330+i%3*47,walk:0}));
  const burning=()=>!previewMode&&progress.stage>=2&&!progress.field.cleared.includes(0);
  const safe=()=>progress.field.cleared.includes(0);
- function tick(dt){
+ function tick(dt,residents=walkers){
   if(modal?.type==='quayClear'){
    if(now-modal.started>=1850)talk('marina',[modal.message],'Visit the museum',()=>go('museum'));
    return
   }
   if(reduced||modal)return;
-  for(const a of walkers){
+  for(const a of residents){
    if(walkTarget===a.kind){a.to=null;continue}
    if(a.to){
     if(same(a.to,player)||step&&same(a.to,step.to)||route.some(o=>same(o,a.to))){a.to=null;a.delta*=-1;continue}
@@ -479,23 +479,23 @@ const quay=(()=>{
   }
  }
  // Frame rooms with their actual exterior and leave the walkable floor unobstructed.
- function backdrop(c){
-  const d=cityBuildings.find(b=>b.kind===scene);
+ function backdrop(c,buildings=cityBuildings,exterior=town){
+  const d=buildings.find(b=>b.kind===scene);
   if(!d)return;
   const w=surface.width,h=surface.height;
-  c.save();c.globalAlpha=.21;c.drawImage(town.cv,Math.round(w/2-px(d.x)),Math.round(h/2-py(d.y)));
+  c.save();c.globalAlpha=.21;c.drawImage(exterior.cv,Math.round(w/2-px(d.x)),Math.round(h/2-py(d.y)));
   c.globalAlpha=1;c.fillStyle='#10233c66';c.fillRect(0,0,w,h);
   const r=pencil(c),x=-cameraX,y=-cameraY;
   r(x-3,y-3,246,218,'#07192e');r(x-2,y-2,244,212,'#e9c587');
   c.restore()
  }
- function roomButtons(){
+ function roomButtons(coast=false){
   const top=worldPoint(0,0).y,bottom=worldPoint(0,208).y;
   const cx=W/2,w=Math.min(365,W-30);
   if(top>163){
    const y=top-85;
    box(cx-w/2,y,w,68,12,'#102439f5','#496980',1.5);
-   text(['cafe','museum','postoffice'].includes(scene)?'SUNWAKE QUAY':'GENESIS CITY',cx,y+17,11,aqua,'center',900);
+   text(coast?'TIDAL COAST':['cafe','museum','postoffice'].includes(scene)?'SUNWAKE QUAY':'GENESIS CITY',cx,y+17,11,aqua,'center',900);
    text(areaNames[scene],cx,y+43,23,cream,'center',850,w-20);
    for(const s of [-1,1])disk(cx+s*(w/2-18),y+34,3,gold)
   }
