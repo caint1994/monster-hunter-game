@@ -6,7 +6,7 @@ const chartBeta=chartHost?.beta!==false;
 if(!chartHost){
   document.getElementById('frame').hidden=true;
   const home=document.createElement('a');
-  home.href='../';home.textContent='Open Scanborn and choose Adventure';home.style.color='#a8f6fc';
+  home.href='../';home.textContent='Open Scanborn';home.style.color='#a8f6fc';
   document.body.append(home);
 }else{
   // Fetch in parallel but evaluate classic scripts in dependency order.
@@ -14,10 +14,10 @@ if(!chartHost){
   function fail(){failed=true;chartHost.failed()}
   function check(event){if(event.error||event.message)fail()}
   window.addEventListener('error',check);
-  for(const file of ['compat', 'genesis', 'reef-and-hollow', 'storm-and-ice', 'wind-and-iron', 'glassfen', 'roads', 'dusk-and-starfall', 'undersea-and-emberdeep', 'wellspring', 'awakening', 'world', 'guardian-poses', 'rivals', 'duels', 'glass-and-rail', 'wind-and-roots', 'coast', 'atlas', 'controls']){
+  for(const file of ['compat', 'genesis', 'reef-and-hollow', 'storm-and-ice', 'wind-and-iron', 'glassfen', 'roads', 'dusk-and-starfall', 'undersea-and-emberdeep', 'wellspring', 'awakening', 'world', 'guardian-poses', 'rivals', 'duels', 'glass-and-rail', 'wind-and-roots', 'coast', 'atlas', 'seeker-menu', 'controls']){
     const tag=document.createElement('script');
     tag.async=false;
-    tag.src=file+'.js?v=20261225-chart1';
+    tag.src=file+'.js?v=20261225-story2';
     tag.onerror=fail;
     if(file==='controls')tag.onload=()=>{
       window.removeEventListener('error',check);

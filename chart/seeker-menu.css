@@ -1,0 +1,135 @@
+/* The pause screen lives over the actual world. A warm paper frame and hard-edged
+   shadow stay readable on snow, sea and night maps. */
+#seekerMenu[hidden]{display:none}
+#seekerMenu{
+ --gutter:clamp(12px,3.8vw,36px);--paper:#fff9e7;--ink:#21304b;
+ --edge:#17243c;--rim:#556384;--pad:clamp(6px,1vh,12px);
+ --foot:clamp(88px,13vh,108px);--gap:16px;
+ position:fixed;inset:0;left:0;right:0;top:0;bottom:0;z-index:70;
+ background:linear-gradient(90deg,#06152922,#0a173532 50%,#07163359),#0e19412e;
+ color:var(--ink);font:700 16px/1.22 -apple-system,"Segoe UI","DejaVu Sans",Arial,sans-serif;
+ user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;touch-action:pan-y;
+}
+#seekerMenu button{
+ margin:0;padding:0;color:inherit;background:none;box-shadow:none;font:inherit;
+ border:0;border-radius:0;cursor:pointer;outline:none;text-align:left;
+ touch-action:manipulation;-webkit-appearance:none;appearance:none;
+}
+#seekerMenu .field-info,#seekerMenu .field-list,#seekerMenu .field-hint{
+ position:absolute;background:var(--paper);border:2px solid #fff;
+ box-shadow:inset 0 0 0 2px #e3d8b8,0 0 0 2px var(--rim),0 0 0 4px var(--edge),0 4px 0 4px #101a3099;
+ border-radius:7px;
+}
+#seekerMenu .field-info,#seekerMenu .field-list{
+ top:calc(env(safe-area-inset-top,0px) + var(--gutter));
+}
+#seekerMenu .field-info{
+ left:calc(env(safe-area-inset-left,0px) + var(--gutter));
+ width:min(39%,205px);padding:5px 9px 7px;
+}
+.field-time,.field-place,#fieldSeeker{display:flex;align-items:center;gap:0}
+.field-time{padding:6px 4px 8px;border-bottom:2px solid #dfd7be;font:900 clamp(20px,5.8vw,25px)/1 ui-monospace,monospace;letter-spacing:-.04em}
+#fieldSun{
+ width:14px;height:14px;display:block;flex:none;
+ background:#ffcb3f;border:2px solid #d18122;box-shadow:inset 2px 2px #fff398,0 -8px 0 -5px #b97321,0 8px 0 -5px #b97321,-8px 0 0 -5px #b97321,8px 0 0 -5px #b97321;
+ margin:0 2px;
+}
+#fieldSun.night{
+ background:#6f80be;border-color:#3b4978;box-shadow:inset 4px -3px #fff1a5; border-radius:50%;
+}
+.field-place{flex-direction:column;align-items:flex-start;gap:3px;padding:9px 2px;overflow-wrap:anywhere}
+#fieldChapter,.field-hint strong{
+ display:block;font-size:11px;letter-spacing:1.1px;font-weight:850;text-transform:uppercase;color:#17685f;
+}
+#fieldArea{font-size:clamp(14px,3.7vw,17px);line-height:1.12}
+#seekerMenu #fieldSeeker{
+ display:flex;width:100%;min-height:44px;padding:5px 2px 0;border-top:2px dashed #d4cbb2;
+ gap:0;font-weight:800;font-size:14px;
+}
+#fieldSeeker canvas{width:26px;height:34px;image-rendering:pixelated;flex:none}
+#fieldSeeker span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#fieldSeeker::after{content:"";margin-left:auto;flex:none;border:5px solid transparent;border-left-color:#188d82;border-right:none}
+#seekerMenu #fieldSeeker.picked{background:#ffdf82;outline:2px solid #bc7c19}
+#seekerMenu .field-list{
+ right:calc(env(safe-area-inset-right,0px) + var(--gutter));width:clamp(158px,49%,262px);
+ max-height:calc(100% - var(--foot) - var(--gutter) * 2 - var(--gap) - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+ display:grid;grid-template-columns:minmax(0,1fr);gap:1px;padding:var(--pad) 6px;overflow-y:auto;
+ scrollbar-width:thin;scrollbar-color:#a69d85 transparent;overscroll-behavior-y:contain;
+}
+#seekerMenu .field-list button{
+ position:relative;display:flex;align-items:center;gap:0;padding:0 4px 0 5px;
+ font-size:clamp(15px,4.38vw,20px);font-weight:750;line-height:1;letter-spacing:-.025em;
+ min-height:clamp(44px,6.32vh,57px);border-radius:4px;
+}
+#fieldTime{margin-left:8px}
+#fieldSeeker span{margin-left:5px}
+.field-list svg{margin:0 clamp(7px,2vw,12px) 0 clamp(5px,1.7vw,9px);flex:none;width:clamp(20px,5.9vw,26px);height:auto}
+.field-list i{display:block;flex:none;width:8px;height:14px}
+#seekerMenu .field-list .picked{background:#ffdf7f;box-shadow:inset 0 -3px #ebaf3d,inset 0 2px #fff1ab;color:#17223d}
+#seekerMenu .field-list .picked i{background:#17223d;clip-path:polygon(0 0,30% 0,30% 16%,65% 16%,65% 32%,100% 32%,100% 68%,65% 68%,65% 84%,30% 84%,30% 100%,0 100%)}
+#seekerMenu .field-list button:active{background:#f1b542}
+#seekerMenu .field-list button[data-field=close]:not(.picked),#seekerMenu .field-list button[data-field=back]:not(.picked){border-top:2px dashed #dbd1b4;color:#126958}
+#seekerMenu .field-hint{
+ bottom:calc(env(safe-area-inset-bottom,0px) + var(--gutter));
+ left:calc(env(safe-area-inset-left,0px) + var(--gutter));right:calc(env(safe-area-inset-right,0px) + var(--gutter));
+ min-height:var(--foot);max-width:950px;margin:auto;
+ padding:12px clamp(12px,3vw,25px);display:flex;align-items:center;gap:0;
+ background:#ffcf67;border-color:#ffefa6;
+ box-shadow:inset 0 -4px #f4aa45,0 0 0 2px #bd702d,0 0 0 4px #162037,0 4px 0 4px #11193190;
+}
+#fieldIcon{margin-right:clamp(9px,3vw,16px);display:flex;flex:none;width:clamp(30px,8.2vw,48px)}
+#fieldIcon svg{width:100%;height:auto}
+#fieldLabel{color:#764026;margin-bottom:4px;font-size:clamp(11px,2.65vw,13px)}
+#fieldHint{font-size:clamp(14px,3.88vw,18px);font-weight:700;line-height:1.25;letter-spacing:-.015em}
+@media(max-width:360px){
+ #seekerMenu{--gutter:10px;--foot:89px;--gap:15px}
+ #seekerMenu .field-info{width:38%;padding:4px 6px}
+ #seekerMenu .field-list{padding:4px}
+ #seekerMenu .field-list button{padding-left:4px;gap:0}
+ #seekerMenu .field-hint{padding:9px;gap:0}
+ #fieldHint{font-size:13px}
+}
+@media(max-height:630px){
+ #seekerMenu{--gutter:10px;--foot:82px;--gap:14px;--pad:4px}
+ #seekerMenu .field-list{gap:0}
+ #seekerMenu .field-hint{padding:8px 12px}
+ #fieldHint{font-size:13px}
+}
+@media(max-height:570px) and (min-width:470px){
+ #seekerMenu{--foot:65px;--gap:15px;--gutter:12px}
+ #seekerMenu .field-info{width:26%;max-width:175px}
+ #seekerMenu .field-list{width:min(63%,426px);grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:4px}
+ #seekerMenu .field-list button{font-size:16px;min-height:clamp(44px,12.65vh,52px);gap:0;padding-left:4px}
+ .field-list svg{width:20px}
+ #seekerMenu .field-hint{padding:7px 13px}
+ #fieldLabel{margin-bottom:1px}
+ #fieldHint{font-size:14px}
+ #fieldIcon{width:30px}
+}
+@media(max-height:344px) and (min-width:470px){
+ #seekerMenu{--gutter:9px;--foot:58px;--gap:11px;--pad:2px}
+ #seekerMenu .field-hint{padding:4px 10px}
+ #fieldHint{font-size:13px}
+ #seekerMenu .field-list button{min-height:44px}
+}
+@media(max-width:360px),(max-height:570px){
+ .field-list svg{margin:0 6px 0 4px}
+ #seekerMenu .field-list button{font-size:15px}
+ #seekerMenu .field-list button[data-field=adventure]{font-size:14px}
+}
+@media(max-height:430px) and (min-width:470px){
+ #seekerMenu .field-info{padding:4px 8px}
+ .field-place{padding:5px 2px}
+ #fieldArea{font-size:14px}
+ #seekerMenu #fieldSeeker{padding-top:0}
+ .field-time{font-size:19px;padding:4px}
+}
+@media(max-height:354px){
+ #fieldChapter{display:none}
+ #seekerMenu .field-info{padding:3px 6px}
+ .field-place{padding:4px 2px}
+}
+@media(prefers-reduced-motion:no-preference){
+ #seekerMenu:not([hidden]) .field-list{animation:field-enter .13s ease-out}
+ @keyframes field-enter{from{transform:translateX(10px);opacity:.7}}
+}

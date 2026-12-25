@@ -71,7 +71,9 @@ function drawWorld(){
  let k=step?Math.min(1,step.f):0;
  const pos=(a,b)=>({x:px(a.x+(b.x-a.x)*k),y:py(a.y+(b.y-a.y)*k)});
  const p=pos(player,step?.to||player),f=pos(follower,player);
- cameraFollow(p.x,p.y-9);
+ // Keep the Seeker in view to the left of the open menu.
+ const menuOffset=modal?.type==='fieldMenu'?Math.min(surface.width*((H<=570&&W>=470) ? .305 : .215),214/Z):0;
+ cameraFollow(p.x+menuOffset,p.y-9);
  const c=mainLayer,time=reduced?0:now;
  c.fillStyle='#10253c';c.fillRect(0,0,surface.width,surface.height);
  c.save();c.translate(-cameraX,-cameraY);c.drawImage(world.cv,0,0);
@@ -174,8 +176,14 @@ function icon(x,y,kind){
    shape([[u,y-9-2*s],[u+8,y-9+2*s],[u+8,y+9+2*s],[u,y+9-2*s]],i===1?'#7abeb1':'#b0f2ce')
   }
   disk(x+4,y-4,5,'#db6040');disk(x+4,y-4,2,cream)
- }else for(let i=-1;i<=1;i++)box(x-10,y+6*i-1,20,2.6,1,cream);
- hit(x-23,y-23,46,46,kind,()=>kind==='map'?openAtlas():openPanel(kind))
+ } else{
+  for(let i=-1;i<=1;i++)box(x-10,y+5*i-7,20,2.6,1,cream);
+  text('MENU',x,y+10,9.5,aqua,'center',900,34)
+ }
+ hit(x-23,y-23,46,46,kind,()=>kind==='map'?openAtlas():openSeekerMenu())
+}
+function openSeekerMenu(){
+ if(chartHost.storyFirst)fieldMenu.open();else openPanel('menu')
 }
 function controls(){
  const sx=W<355?9:14,sy=H<480?8:14,wide=W>=650;
@@ -495,13 +503,14 @@ function draw(){
  if(modal?.type==='lift'){drawLift(modal);return}
  if(modal?.type==='ferry'){sailing(modal);return}
  drawWorld();
+ if(modal?.type==='fieldMenu')return;
  if(modal)overlay(modal);
  else controls();
  if(stageFade&&!reduced&&now-stageFade<245){g.fillStyle='rgba(15,32,58,'+(.84*(1-(now-stageFade)/245))+')';g.fillRect(0,0,W,H)}
 }
 function frame(ms){
  let dt=lastTime?Math.min(ms-lastTime,56):16;lastTime=ms;now=ms;
- if(!document.hidden&&!inRivalBattle()){
+ if(!document.hidden&&!chartHost.paused&&!inRivalBattle()&&modal?.type!=='fieldMenu'){
   if(modal?.type==='battle')battleTick(modal);
   if(modal?.type==='scan'&&modal.started!==null&&now-modal.started>(reduced?180:850))settleScan(modal.index);
   if(modal?.type==='points'&&modal.run&&now-modal.run.started>=modal.run.route.length*223)finishLine(modal);
@@ -565,7 +574,8 @@ for(let name of ['pointerup','pointercancel','lostpointercapture'])screenEl.addE
 screenEl.addEventListener('contextmenu',e=>e.preventDefault());
 const arrowKeys={arrowup:'up',w:'up',arrowleft:'left',a:'left',arrowright:'right',d:'right',arrowdown:'down',s:'down'};
 function keyHandle(e){
- if(e.metaKey||e.ctrlKey||e.altKey||inRivalBattle())return;
+ if(e.metaKey||e.ctrlKey||e.altKey||inRivalBattle()||chartHost.paused)return;
+ if(modal?.type==='fieldMenu'){fieldMenu.keys(e);return}
  const k=e.key.toLowerCase(),dir=arrowKeys[k];
  if(!dir&&!['f','m','+','escape','e','enter',' ','q','1','2','3','4','5','6','7','8','9','0','h','r','-','=','t','p',',','.','[',']', '\\'].includes(k))return;
  e.preventDefault();if(e.repeat)return;
@@ -651,10 +661,10 @@ function keyHandle(e){
  }
  if(modal?.type==='ferry'){if(['escape','enter',' ','e'].includes(k)){land();draw()}return}
  if(k==='f'&&progress.stage&&(!modal||modal.type==='guide')){if(modal)closePanel();else openPanel('guide');draw();return}
- if(k==='t'&&modal?.type==='menu'){remember();openPanel('title');draw();return}
+ if(k==='t'&&modal?.type==='menu'){remember(true);openPanel('title');draw();return}
  if(reefKeys(k)){draw();return}
  if(k==='escape'&&modal?.type==='skate'&&modal.solved){modal.until=now;landSlide(modal);draw();return}
- if(k==='escape'){if(modal)closePanel();else openPanel('menu');draw();return}
+ if(k==='escape'){if(modal)closePanel();else openSeekerMenu();draw();return}
  if(k==='m'&&(!modal||modal.type==='map')){if(modal)closePanel();else openAtlas();draw();return}
  if(modal){
   if(modal.type==='pattern'){if(['1','2','3'].includes(k)){markChoice(Number(k)-1);draw()}return}
@@ -685,5 +695,6 @@ window.addEventListener('blur',release);
 window.addEventListener('resize',resize);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)release();lastTime=0});
 if(typeof ResizeObserver!=='undefined')new ResizeObserver(resize).observe(screenEl);
-openPanel('title');resize();draw();requestAnimationFrame(frame);
+if(chartHost.storyFirst)loadSlot();else openPanel('title');
+resize();draw();requestAnimationFrame(frame);
 ;

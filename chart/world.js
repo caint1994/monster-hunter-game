@@ -51,7 +51,10 @@ function advance(){
  if(d.i+1<d.lines.length){d.i++;sayLive(d.lines[d.i])}else{closePanel();d.fn()}
 }
 function resize(){
- const box=screenEl.getBoundingClientRect();W=Math.round(box.width)||innerWidth;H=Math.round(box.height)||innerHeight;
+ if(chartHost.paused)return;
+ const box=screenEl.getBoundingClientRect();
+ if(chartHost.storyFirst&&(!box.width||!box.height))return;
+ W=Math.round(box.width)||innerWidth;H=Math.round(box.height)||innerHeight;
  dpr=Math.min(devicePixelRatio||1,2);
  screenEl.width=Math.round(W*dpr);screenEl.height=Math.round(H*dpr);g.setTransform(dpr,0,0,dpr,0,0);
  Z=outsideMap()?Math.min(Math.max(W/264,H/(world.H*16-2)),H/196,Math.max(W/490,H/426,Math.min(W/257,H/270))):Math.max(.65,Math.min((W-12)/240,(H-(H<480?76:148))/208));
@@ -62,6 +65,7 @@ function resize(){
  if(scene==='heart')Z=Math.min(Math.max(H/336,W/336),H/195);
  if(scene==='shrine')Z=Math.min(Math.max(H/336,W/304),H/195);
  surface.width=Math.ceil(W/Z);surface.height=Math.ceil(H/Z);mainLayer=surface.getContext('2d');mainLayer.imageSmoothingEnabled=false;
+ if(modal?.type==='fieldMenu')draw();
 }
 function beings(){
  if(onRoad())return roadRivals();

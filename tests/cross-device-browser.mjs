@@ -63,6 +63,50 @@ async function section(page,id) {
  await page.locator('#'+id).waitFor({state:'visible'});
  await noOverflow(page,id);
 }
+test(engineName+' / new guest enters the story, opens the real Bag and returns to the same world',{timeout:90000},async()=>{
+ const [,options]=profiles.find(([,profile])=>profile.viewport.width===390)||profiles[0];
+ const context=await browser.newContext(options);
+ try {
+  await isolate(context);
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
+  const dialog=page.locator('#lostChartDialog');
+  const iframe=dialog.locator('iframe');
+  const story=page.frameLocator('#lostChartDialog iframe');
+  const world=story.locator('canvas#world');
+  const menu=story.locator('#seekerMenu');
+  const bag=menu.locator('[data-field="bag"]');
+  await dialog.waitFor({state:'visible'});
+  await iframe.waitFor({state:'visible'});
+  await world.waitFor({state:'visible'});
+  assert.match(await world.getAttribute('aria-label'),/map/i);
+  const original=await world.elementHandle();
+  assert.equal(await menu.isVisible(),false);
+  await world.press('Escape');
+  await menu.waitFor({state:'visible'});
+  await bag.click();
+  await dialog.waitFor({state:'hidden'});
+  await page.locator('#inventorySection').waitFor({state:'visible'});
+  await noOverflow(page,'story Bag');
+  await page.locator('#storyReturn').click();
+  await dialog.waitFor({state:'visible'});
+  await iframe.waitFor({state:'visible'});
+  await world.waitFor({state:'visible'});
+  // A replacement frame would lose the current tile and fail this identity check.
+  assert.ok(await original.evaluate(node=>node.isConnected&&node===document.getElementById('world')));
+  await menu.waitFor({state:'hidden'});
+  await world.press('Escape');
+  await menu.waitFor({state:'visible'});
+  await bag.press('Escape');
+  await menu.waitFor({state:'hidden'});
+  assert.equal(await dialog.isVisible(),true);
+  assert.equal(await world.isVisible(),true);
+  assert.deepEqual(await collection(page),[]);
+  assert.deepEqual(errors,[]);
+ } finally {await context.close();}
+});
+
 for (const [label,options] of profiles) {
  test(engineName+' / '+label+': guest, responsive navigation, camera failure, reload and account pages',{timeout:120000},async()=>{
   const context=await browser.newContext({...options,acceptDownloads:true});
@@ -72,7 +116,7 @@ for (const [label,options] of profiles) {
    page.on('pageerror',e=>errors.push(e.message));
    page.setDefaultTimeout(12000);
    await page.addInitScript(()=>{let seed=123456;Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);});
-   await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
+   await page.goto(origin+'/index.html?guest=1&dashboard=1',{waitUntil:'domcontentloaded'});
    await page.locator('#firstHuntSection').waitFor({state:'visible'});
    await noOverflow(page,'starter');
    await page.locator('#firstHuntCamera').click();

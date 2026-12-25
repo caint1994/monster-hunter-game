@@ -49,7 +49,7 @@ try{
   page.on('pageerror',e=>errors.push(e.message));
   const cdp=await context.newCDPSession(page);await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
   if(slowNetwork){await cdp.send('Network.enable');await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:100,downloadThroughput:200000,uploadThroughput:93750,connectionType:'cellular3g'});}
-  await page.goto(origin+'/?guest=1',{waitUntil:'domcontentloaded'});
+  await page.goto(origin+'/?guest=1&dashboard=1',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>typeof window.showSection==='function'&&document.querySelector('#homeSection').style.display==='block'&&document.querySelector('#homeHunterIdentity canvas'),null,{timeout:90000});
   const boot=await page.evaluate(()=>Math.round(performance.now()));
   const initialSDK=requests.filter(x=>x.includes('html5-qrcode@')).length;

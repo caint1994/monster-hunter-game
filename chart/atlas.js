@@ -1797,7 +1797,7 @@ function roadJournal(){
   text((s.notes.includes(i)?'✓  ':'')+'Chart scrap    ·    '+s.notes.length+' of '+crossings.length+' found',l,y+120,14,dim)
  }
  button(l,base,S,r,q.title,()=>go(q.target));
- const spots=[['World map',openAtlas],['Area map',()=>openPanel('map')],['Visit rival',()=>go('roadRival')],['Chart scrap',()=>go('roadNote')],['Field guide',()=>openPanel('guide')],[previewMode?'Exit preview':'Title screen',()=>{remember();openPanel('title')}]];
+ const spots=[['World map',openAtlas],['Area map',()=>openPanel('map')],['Visit rival',()=>go('roadRival')],['Chart scrap',()=>go('roadNote')],['Field guide',()=>openPanel('guide')],[previewMode?'Exit preview':'Title screen',()=>{remember(true);openPanel('title')}]];
  spots.forEach(([label,fn],n)=>button(l+(n%2)*(w2+8),base+(1+Math.floor(n/2))*(r+8),w2,r,label,fn,n<2?'sea':'subtle'))
 }
 ;
