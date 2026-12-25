@@ -727,7 +727,7 @@ function reefLog(){
 }
 function tideLanding(id){
  if(id==='cove'){
-  enterRegion('cove',27,21,'up');toast('Brinebell Cove  ·  Fishing pier');return
+  enterRegion('cove',48,38,'up');toast('Brinebell Cove  ·  Fishing pier');return
  }
  const first=!progress.visited;progress.visited=true;
  enterRegion('reef',9,24,'right');

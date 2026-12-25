@@ -5,7 +5,7 @@
 // A road is a walkable scene between its endpoints. Finishing a duel never sets a chapter flag.
 const districts=[
  ['Genesis City','city lab arena shop home lighthouse clinic postoffice cafe museum','Genesis Lab · Harbour · Training Arena','Meet Dr. Lyra and restore the harbour relays.',22,18],
- ['Tidal Coast','coast cove inn forge surfClinic fishMarket sailLoft tideLab lifeboat stormTower','Tide Lab · Storm Tower · Brinebell Cove','Ring the bell and visit Angler Sol.',8,19],
+ ['Tidal Coast','coast cove inn forge brineMedic brineMart lanternHouse brineArchive boatYard surfClinic fishMarket sailLoft tideLab lifeboat stormTower','Tide Lab · Storm Tower · Brinebell Cove','Ring the bell and visit Angler Sol.',8,19],
  ['Moonwake Reef','reef shrine','Tide sluice · Moon Gate · Anchor Shrine','Bring the Tidal Crest to Marina.',9,24],
  ['Ember Crater','ember mine heart lodge smithy','Emberfall · Lava Caves · Crater Heart','Recover the Ember Crown.',8,24],
  ['Verdant Hollow','wood canopy root','Highbough · Rootheart · Terra’s camp','Read the message hidden in the roots.',25,32],
@@ -61,7 +61,10 @@ const roadClues=[
 ];
 const newRoads=()=>({won:[],beaten:[],notes:[],active:-1,back:false,pier:{power:false,angler:false,found:[],used:0}});
 function restoreRoads(data){
- const r=newRoads(),s=data.roads;
+ const r=newRoads();
+ // Before routes existed, reaching the coast by ferry was the first crossing.
+ // Keep any explicit route record, including a partially completed pier.
+ const s=data.roads??(data.sailed===true||data.area==='coast'||data.area==='cove'?{won:[0]}:null);
  if(!s||data.stage!==4)return r;
  for(let i=0;i<crossings.length;i++){
   if(Array.isArray(s.notes)&&s.notes.includes(i))r.notes.push(i);

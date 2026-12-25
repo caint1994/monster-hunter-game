@@ -1438,249 +1438,6 @@ function buildRoom(kind) {
 
 // ── brinebell.js ──
 'use strict';
-// Brinebell Cove. Tide marks, the quay shadow and the collision mask share a shoreline.
-function buildCove(){
- const W=36,H=30,cv=tileCanvas(W*T,H*T),c=cv.getContext('2d'),r=pencil(c),rnd=prng(4042);
- const blocked=new Set(),surf=[],key=(x,y)=>x+','+y;
- const block=(a,b,w=1,h=1)=>{for(let i=a;i<a+w;i++)for(let j=b;j<b+h;j++)blocked.add(key(i,j))};
- const ink='#283853',wood='#915040',tan='#d48755',cream='#ffedb7',white='#fffbe0',gold='#ffbe41',coral='#ed5946',deep='#186778';
- function oval(x,y,w,h,col){
-  for(let i=-h;i<=h;i++){let l=Math.round(Math.sqrt(1-i*i/(h+.24)**2)*w);r(x-l,y+i,l*2+1,1,col)}
- }
- function tri(x,y,w,h,col){
-  for(let j=0;j<h;j++){let a=Math.floor(j*w/h);r(x-a,y+j,a*2+1,1,col)}
- }
- function flag(x,y){
-  r(x,y-18,2,19,ink);r(x-1,y-19,4,3,gold);
-  for(let j=0;j<13;j++){
-   const yy=y-15+Math.round(Math.sin(j*.57)),v=j>9?2:0;
-   r(x+2+j,yy+v,1,9-v*2,'#963350');r(x+2+j,yy+v,1,7-v*2,coral);
-   if(j>2&&j<7)r(x+2+j,yy+2,1,3,white);
-  }
- }
- function pennants(x,y,n){
-  for(let i=0;i<n;i++){
-   const yy=y+Math.round(Math.sin(i*Math.PI/n)*9),p=i%10;
-   r(x+i,yy,1,2,ink);
-   if(p<9&&i>1&&i<n-2){
-    let d=8-Math.floor(Math.abs(p-4)*1.7),j=Math.floor(i/10)%4;
-    r(x+i,yy+1,1,d+2,ink);r(x+i,yy+1,1,d+1,[coral,gold,'#24c4b5',white][j]);
-   }
-  }
- }
- const coast=x=>x<3?24:x<6?23:x<9?22:x<12?21:x<15?20:x<22?19:x<25?20:x<29?21:x<32?22:23;
- const road=(x,y)=>(x<29&&y>=15&&y<=17)||(x>9&&x<13&&y>=12&&y<16)||(x>=24&&x<=26&&y>=12&&y<16)||(y>=17&&y<21&&x>=26&&x<=28)||(x>=15&&x<=21&&y>=12&&y<=18);
- // Surf, sea grass and stone lanes.
- for(let y=0;y<H;y++)for(let x=0;x<W;x++){
-  let u=T*x,v=T*y;
-  if(y>=coast(x)){
-   block(x,y);
-   for(let k=0;k<T;k++){
-    let d=v+k-coast(x)*T+Math.round(6*Math.sin(x*.76+k*.03)+2*Math.sin(k*1.2));
-    r(u,v+k,16,1,d<8?'#4abaa9':d<17?'#56dcc7':d<28?'#40cecb':d<43?'#2fbccd':d<70?'#27accc':d<99?'#249cca':'#238dc1')
-   }
-   for(let i=0;i<6;i++)r(u+rnd()*12,v+rnd()*15,1+Math.floor(rnd()*5),1,rnd()>.4?'#b3fded89':'#116aa98a');
-   if(rnd()>.42)surf.push([u+2,v+rnd()*15,rnd()*6]);continue
-  }
-  const path=road(x,y),square=x>14&&x<22;
-  r(u,v,T,T,path?square?'#f3d593':'#e8c085':'#89cc69');
-  if(path)for(let t=0;t<2;t++){
-   let yy=v+t*8,xx=u+t*8;r(u,yy,16,1,'#ca936988');r(xx,yy,1,8,'#ca936988');
-   r(xx+1,yy+1,7,1,'#fff0b4');r(u+2+rnd()*9,yy+2+rnd()*4,3,1,'#ffe6ac')
-  }else{
-   for(let j=0;j<11;j++)r(u+rnd()*14,v+rnd()*15,2,1,rnd()>.5?'#b3e16c':'#68b65a');
-   if(rnd()<.18)flower(c,u+6,v+8,Math.floor(rnd()*3))
-  }
- }
- // Quayside stone blocks.
- for(let x=0;x<W;x++){
-  const u=x*T,v=coast(x)*T;
-  r(u,v,16,18,'#2b687b66');r(u,v,16,13,ink);r(u,v,15,11,'#546180');
-  for(let j=0;j<2;j++){
-   r(u+1+j*8,v+1,7,8,'#9b8690');r(u+1+j*8,v+4,5,3,'#bdaa9e');
-   r(u+2+j*8,v+10,3,2,'#488785');r(u+1+j*8,v+14+j,4,1,'#97f1d9');
-  }
-  r(u,v-4,16,5,'#715361');r(u,v-4,15,4,'#e4b281');r(u,v-4,15,2,cream);
-  if(x%2===0&&(x<25||x>29))r(u+4,v-7,9,3,'#77a559')
- }
- // Boats on the tide, warm striped cotton sails.
- function sail(x,y,accent){
-  oval(x,y+4,24,5,'#11638e9a');r(x-5,y-40,2,37,ink);flag(x-5,y-33);
-  for(let j=0;j<31;j++){
-   const w=Math.floor(.67*j);
-   r(x-2,y-43+j,w+1,1,ink);if(j>1)r(x-2,y-43+j,w,1,j%14<5?accent:white);
-   if(j>6)r(x-3-w*.83,y-41+j,Math.ceil(w*.75)-3,1,j>28?cream:white)
-  }
-  for(let j=0;j<9;j++){
-   let w=22-Math.floor(j*j/9);r(x-w,y-8+j,w*2+1,1,ink);
-   r(x-w+2,y-8+j,w*2-4,1,j<=1?cream:j===4?gold:j<7?wood:ink)
-  }
-  r(x-22,y+1,10,1,white);r(x+9,y+3,12,1,'#a1e9e9')
- }
- sail(83,453,coral);sail(314,402,'#3992ce');sail(365,436,gold);sail(525,447,coral);
- // Main jetty.
- for(let y=21;y<=26;y++)for(let x=26;x<=28;x++){
-  blocked.delete(key(x,y));let a=x*T,b=y*T;
-  r(a+4,b+6,16,16,'#105f8999');r(a,b,16,16,wood);
-  for(let i=0;i<16;i+=4){
-   r(a,b+i,16,3,rnd()<.4?'#c78256':'#d99861');r(a,b+i,16,1,'#fbd98d');
-   r(a+rnd()*9,b+i+2,5,1,'#ad5c40')
-  }
-  if(x!==27){const sx=a+(x===28?13:0);r(sx,b,3,16,wood);if(y%2===0){
-   r(sx-2,b,7,11,ink);r(sx-1,b+1,5,9,tan);r(sx-2,b,7,3,cream);r(sx,b,3,2,gold)
-  }}
- }
- function planter(x,y){
-  oval(x,y,7,2,'#62423f55');r(x-5,y-8,11,9,ink);r(x-4,y-7,9,7,wood);r(x-4,y-7,6,7,tan);
-  r(x-6,y-9,13,4,'#a64439');r(x-6,y-9,13,2,cream);
-  for(let i=-1;i<2;i++)flower(c,x+i*4,y-11-Math.round(rnd()*3),i+1)
- }
- // Twin harbour houses, with distinctive roof tiles, glazing and trade signs.
- function house(x,y,inn){
-  const p=inn?['#753953','#b13b51','#ec5f44','#ff9462','#ffd38c']:['#3c3a63','#36507b','#25749a','#36b6bd','#8ae7d7'];
-  const q=(a,b,w,h,color)=>r(x+a,y+b,w,h,color);
-  oval(x,y-3,34,8,'#35564166');
-  q(-29,-35,58,35,ink);q(-27,-33,54,30,'#d29a69');q(-26,-30,52,23,cream);
-  for(let j=-27;j<=27;j+=18){q(j-1,-27,3,24,wood);q(j,-26,1,21,tan)}
-  for(const a of [-23,13]){
-   q(a-1,-20,13,15,'#aa614f');q(a,-19,11,11,ink);
-   for(const b of [1,6]){
-    q(a+b,-18,4,9,deep);q(a+b,-18,4,6,'#54cfcf');q(a+b,-18,4,2,'#d3fff1');q(a+b+1,-14,2,1,white);
-   }
-   q(a-2,-8,15,2,cream)
-  }
-  q(-8,-21,16,21,ink);q(-6,-19,12,19,wood);q(-5,-18,9,18,tan);q(-4,-17,8,8,ink);q(-3,-16,6,6,'#66dcd7');q(2,-6,2,2,cream);
-  q(-10,-2,20,4,ink);q(-9,-1,18,2,'#c4c7b5');q(-8,-1,16,1,cream);
-  q(14,-55,9,14,ink);q(15,-54,7,13,'#af6958');q(12,-56,13,4,ink);q(13,-55,11,2,'#ddaf79');
-  for(let j=0;j<6;j++){
-   let w=21+j*2;let v=-52+5*j;
-   q(-w,v,w*2,7,ink);q(1-w,v+1,w*2-2,5,p[1]);q(2-w,v+1,w*2-5,4,p[2]);
-   for(let a=3-w;a<w-6;a+=7){q(a,v+1,5,1,p[3]);q(a+4,v+3,2,2,p[1])}
-   q(1-w,v+1,2,5,p[4])
-  }
-  q(-32,-24,64,4,ink);q(-31,-23,62,2,p[3]);
-  tri(x,y-47,16,23,ink);tri(x,y-44,13,19,p[4]);tri(x,y-42,11,17,p[1]);
-  oval(x,y-29,9,9,ink);oval(x,y-29,7,7,gold);oval(x,y-29,6,6,p[0]);
-  if(inn){q(-5,-31,2,6,white);q(-3,-29,8,3,white);q(-2,-31,3,2,white);q(4,-26,1,1,white)}
-  else {q(-1,-34,2,8,white);q(-4,-34,8,3,white);q(-3,-27,6,1,white);q(-4,-29,2,3,white);q(2,-29,2,3,white)}
-  planter(x-26,y);planter(x+26,y)
- }
- // The great bell and patinated copper spire.
- function belfry(x,y){
-  const q=(a,b,w,h,color)=>r(x+a,y+b,w,h,color);
-  oval(x,y-2,36,9,'#805c4055');
-  for(let k=0;k<3;k++){
-   q(-31+3*k,-3-4*k,63-k*6,5,ink);q(-30+3*k,-3-4*k,61-k*6,4,'#8b8291');q(-30+3*k,-3-4*k,61-k*6,2,white)
-  }
-  q(-22,-57,45,47,'#36546a');q(-19,-50,39,35,'#19677e');
-  for(let a of [-22,22]){
-   q(a-5,-60,11,50,ink);q(a-4,-59,9,48,'#b26d54');q(a-3,-59,6,48,cream);q(a-2,-58,2,44,white);
-   for(let i of [-52,-47,-18,-13]){
-    q(a-7,i,15,5,ink);q(a-6,i+1,13,3,tan);q(a-5,i+1,11,1,gold)
-   }
-  }
-  q(-2,-58,5,15,ink);q(-1,-57,2,14,gold);
-  oval(x,y-17,5,5,ink);oval(x,y-17,3,4,'#d6783a');q(-2,-17,3,2,gold);
-  for(let j=0;j<26;j++){
-   let w=j<7?Math.round(Math.sqrt(100-(j-8)**2)):j<16?10:j<22?10+Math.floor((j-16)**2/6):16;
-   q(-w,-45+j,2*w+1,1,ink);
-   q(2-w,-45+j,2*w-3,1,'#9d482c');
-   q(2-w,-45+j,2*w-6,1,'#e58a29');
-   q(2-w,-45+j,w+1,1,'#ffc736');
-   q(4-w,-45+j,2+(j%9===1?2:0),1,'#fff3a3')
-  }
-  for(let v of [-40,-28,-23]){let w=v===-23?15:10;q(-w,v,w*2+1,2,wood);q(1-w,v,2*w-1,1,cream)}
-  q(-7,-46,15,2,ink);q(-5,-45,11,2,gold);
-  flag(x,y-82);
-  for(let j=0;j<30;j++){
-   const w=2+Math.floor(29*(j/29)**1.4);
-   q(-w,-86+j,2*w+1,1,ink);q(2-w,-86+j,2*w-3,1,'#2e5681');q(2-w,-86+j,w*1.38,1,'#2598a5');
-   q(2-w,-86+j,w,1,'#3cc2b9');q(2-w,-86+j,1,1,white);q(-w*.38,-86+j,2,1,'#84ecd3');
-   if(j%5===0)q(1-w,-86+j,w*2-1,1,deep)
-  }
-  q(-32,-57,65,6,ink);q(-31,-56,63,3,gold);q(-31,-56,63,1,white);
-  for(let a of [-30,30]){oval(x+a,y-58,3,5,ink);oval(x+a,y-59,2,3,gold)}
-  oval(x,y-56,7,7,ink);oval(x,y-56,5,5,gold);q(-2,-59,5,6,deep);q(-1,-58,2,3,white)
- }
- for(let y=0;y<=23;y++)for(let x=0;x<W;x++){
-  if(y>=coast(x))continue;
-  if(y<=6||(y===7&&x>=15&&x<=21)||((x<6||x>31)&&y>=22&&y<coast(x))||x<3||x>31||((x<6||x>=29)&&y<12)||(y>=19&&x<6)||(y>=18&&x>=30)){
-   block(x,y);leaves(c,px(x)+rnd()*4-2,py(y)+rnd()*4-2,13,Math.floor(rnd()*20000),rnd()<.65?1:0)
-  }
- }
- for(let x=6;x<=30;x++){
-  if(x>=15&&x<=21)continue;
-  fence(c,x*T,py(7));block(x,7);
- }
- for(let [x,y] of [[5,14],[5,18],[8,14],[14,14],[22,14],[28,14],[10,19],[25,20],[29,20],[21,10],[15,10]]){
-  block(x,y);lantern(c,px(x),py(y))
- }
- for(let x of [5,11,25,31]){
-  for(let y of [14,18])if(x===5||y===18){
-   for(let i=-2;i<=2;i++){block(x+i,y);fence(c,(x+i)*16,py(y));flower(c,px(x+i),py(y)-2,i%2?0:1)}
-  }
- }
- for(let i of [4,7,9,13,15,21,23,27,29,31]){
-  if(i!==15&&i!==21){block(i,13);leaves(c,px(i),py(13),7,i,1)}
-  if(i>10&&i<26){block(i,18);planter(px(i),py(18))}
- }
- for(let [x,y] of [[6,11],[30,12],[8,20],[12,19],[15,8],[21,8],[31,20]]){
-  block(x,y);leaves(c,px(x),py(y),13,x*y,0)
- }
- // The flowerbeds edge the open town square.
- for(let [l,s,n] of [[9,14,1],[13,14,1],[23,14,1],[27,14,1],[3,18,4],[9,18,5],[23,18,3],[29,18,3],[31,12,1],[6,10,2],[29,13,1]]){
-  for(let j=0;j<n;j++){
-   const a=l+j,b=s;block(a,b);
-   for(let k=0;k<3;k++)flower(c,px(a)-5+5*k,py(b)-6+Math.round(rnd()*5),Math.floor(3*rnd()));
-  }
- }
- // A wooden fingerpost points back through the trees.
- const post=px(4);r(post,py(15)-15,3,16,ink);r(post+1,py(15)-13,1,13,tan);
- for(let k=0;k<9;k++){
-  const d=Math.abs(k-4);
-  r(post-11+d,py(15)-17+k,22-d,1,ink);
-  if(d<4)r(post-10+d,py(15)-17+k,20-d,1,d===3?cream:tan);
-  if(d<3)r(post-7+d,py(15)-17+k,d===0?12:3,1,white)
- }
- block(4,15);
- // Raised signal lookout among the trees.
- function lookout(x,y){
-  const q=(a,b,w,h,col)=>r(x+a,y+b,w,h,col);
-  for(let k of [-12,9]){
-   q(k,-29,5,28,ink);q(k+1,-28,3,26,wood);q(k+1,-28,1,24,tan)
-  }
-  for(let j=0;j<15;j++){
-   q(10-j,-7-j,3,3,wood);q(-9+j,-8-j,3,3,ink);q(-9+j,-8-j,3,1,tan);
-  }
-  q(-18,-27,37,6,ink);q(-17,-26,35,3,wood);q(-17,-26,35,1,cream);
-  q(-13,-45,27,19,ink);q(-11,-43,23,15,deep);
-  for(let j=-10;j<12;j+=8){
-   q(j,-42,6,9,'#4cb6c1');q(j,-42,5,5,'#9cecdc');q(j,-41,2,3,white)
-  }
-  q(-17,-34,35,2,ink);q(-16,-34,33,1,cream);
-  for(let j=-16;j<=16;j+=8){q(j,-34,2,8,ink);q(j,-34,1,7,tan)}
-  flag(x,y-56);
-  tri(x,y-62,20,18,ink);tri(x,y-60,18,15,'#ad4354');tri(x-2,y-60,15,14,coral);
-  q(-19,-46,39,3,ink);q(-18,-46,37,1,cream);
-  for(let j=0;j<6;j++)q(-3-2*j,-57+2*j,4,1,'#ffaf66');
-  for(let i=0;i<3;i++)leaves(c,x-14+i*14,y+4,8,300+i,1)
- }
- lookout(67,138);
- // Spar buoys floating beyond the pier.
- for(let [x,y] of [[440,450],[207,400],[48,408]]){
-  oval(x,y,8,3,'#15588e88');oval(x,y-3,5,4,ink);oval(x,y-3,4,3,coral);r(x-4,y-3,9,1,white);
-  r(x-1,y-12,3,6,ink);r(x,y-11,1,4,cream);r(x-2,y-13,5,2,gold);
-  r(x-7,y+1,5,1,white);r(x+1,y+2,8,1,'#8cfee9')
- }
- // Twin entrances and copper bell tower.
- for(let i of [11,25]){house(px(i),12*T,i===11);block(i-2,8,5,4)}
- pennants(px(11)+22,149,68);pennants(px(18)+22,149,68);
- belfry(px(18),14*T);block(16,8,5,6);
- for(let i of [5,29]){block(i,14);flag(px(i),py(14)-27)}
- return {W,H,cv,blocked,decor:[],surf}
-}
-;
-
 // ── wildlife.js ──
 // Small field poses drawn for the Tidal Coast. Each stamp is anchored at the
 // creature's feet. The cached rows only contain integer-aligned pixel runs.
@@ -1813,19 +1570,16 @@ const book={
  Coralith:{element:'Aqua',special:'Reef Break',hint:'It shelters in the pools west of Rescue Station.'},
  Razorfinn:{element:'Aqua',special:'Fin Slash',hint:'It patrols the beach south of Storm Tower.'}
 };
-const coveDoors=[
- {kind:'inn',name:'Tide Inn',x:11,y:12,w:64,h:56},
- {kind:'forge',name:'Workshop',x:25,y:12,w:64,h:56}
-];
+const brineRooms=['inn','forge','brineMedic','brineMart','lanternHouse','brineArchive','boatYard'];
 const beachNPC=[{kind:'captain',x:6,y:19,skin:'sailor'}];
-const coveNPC=[{kind:'warden',x:17,y:17,skin:'guide'},{kind:'fisher',x:27,y:22,skin:'sailor'}];
+const coveNPC=[{kind:'warden',x:32,y:26,skin:'guide'},{kind:'fisher',x:48,y:39,skin:'sailor'}];
 const shoal=species.map((kind,i)=>{
  const [x,y]=[[20,9],[33,31],[66,38]][i];
  return {x,y,kind,i,type:'wild',action:'Meet',home:{x,y},dir:'left',t:0,phase:0,next:i*350}
 });
 function outsideMap(id=scene){return ['awakening','skyvault','wellspring','sourcehall','emberdeep','crucible','undersea','archive','oldtown','starfall','orrery','dusk','beacon','trail','city','coast','cove','reef','shrine','ember','mine','heart','wood','canopy','root','spire','grid','summit','pass','glacier','icevault','reach','aerie','eye','iron','tunnels','foundry','fen','ruins','sanctum'].includes(id)}
 const tidalRooms=['surfClinic','fishMarket','sailLoft','tideLab','lifeboat','stormTower'];
-function region(id=scene){return outsideMap(id)?id:tidalRooms.includes(id)?'coast':['lodge','smithy'].includes(id)?'ember':['inn','forge'].includes(id)?'cove':'city'}
+function region(id=scene){return outsideMap(id)?id:tidalRooms.includes(id)?'coast':['lodge','smithy'].includes(id)?'ember':brineRooms.includes(id)?'cove':'city'}
 function doors(){return region()==='coast'?tidalDoors:region()==='city'?cityBuildings:region()==='cove'?coveDoors:region()==='ember'?emberDoors:[]}
 function chart(id=region()){
  if(id==='trail')return buildRoad(progress.roads.active);
@@ -1847,7 +1601,7 @@ function chart(id=region()){
   return maps[key]||(maps[key]=buildReef(progress.low))
  }
  if(id==='shrine')return maps.shrine||(maps.shrine=buildShrine());
- if(!maps[id])maps[id]=id==='coast'?buildTidalCoast():tidalRooms.includes(id)?buildTidalRoom(id):id==='cove'?buildCove():buildRoom(id==='smithy'?'forge':id==='lodge'?'inn':id);
+ if(!maps[id])maps[id]=id==='coast'?buildTidalCoast():tidalRooms.includes(id)?buildTidalRoom(id):id==='cove'?buildBrineCove():brineRooms.includes(id)?buildBrineRoom(id):buildRoom(id==='smithy'?'forge':id==='lodge'?'inn':id);
  return maps[id]
 }
 // Sightings are permanent field notes. They are never a party or a save import.
@@ -1861,6 +1615,19 @@ function tideRecords(raw={}){
  const used=Number.isSafeInteger(t.used)?Math.min(Math.max(0,t.used),earned):0;
  return {found,kite,lit,watch,used}
 }
+// Existing forged strikers and completed bell quests stay valid on the new map.
+function brineRecords(data){
+ const t=data.stage===4&&data.field?.brine||{};
+ const ids=(list,size)=>Array.from({length:size},(_,i)=>i).filter(i=>Array.isArray(list)&&list.includes(i));
+ const forged=data.stage===4&&data.forged===true&&Array.isArray(data.sightings)&&species.every(k=>data.sightings.includes(k));
+ const lit=forged?(data.rang===true?[0,1,2]:ids(t.lit,3)):[];
+ const found=ids(t.found,5),lights=[1,2].includes(t.lantern)?ids(t.lights,3):[];
+ const lantern=t.lantern===2&&lights.length===3?2:t.lantern===1||lights.length?1:0;
+ const keel=[1,2,3].includes(t.keel)?t.keel:0;
+ const earned=Number(lantern===2)+Number(keel===3)+Number(found.length===5);
+ const used=Number.isSafeInteger(t.used)?Math.max(0,Math.min(t.used,earned)):0;
+ return {welcomed:forged||t.welcomed===true,lit,found,lights,lantern,keel,used}
+}
 function fieldRecords(data={}){
  const field=data.field||{},jobs={};
  const valid=n=>Number.isSafeInteger(n)&&n>=0;
@@ -1872,7 +1639,7 @@ function fieldRecords(data={}){
  const cleared=districts.map((_,i)=>i).filter(i=>Array.isArray(field.cleared)&&field.cleared.includes(i));
  const wild=Array.isArray(field.wild)?[...new Set(field.wild.filter(k=>Array.isArray(data.sightings)&&data.sightings.includes(k)&&typeof k==='string'&&k.length<=24))].slice(0,16):[];
  const stamps=['lily','light','letter','tide'].filter(k=>Array.isArray(field.stamps)&&field.stamps.includes(k));
- return {seed,cleared,wild,jobs,stamps,tide:tideRecords(data.stage===4?field.tide:null)}
+ return {seed,cleared,wild,jobs,stamps,brine:brineRecords(data),tide:tideRecords(data.stage===4?field.tide:null)}
 }
 function fresh(){
  return {field:fieldRecords(),roads:newRoads(),finale:newFinale(),origin:newOrigin(),kiln:newKiln(),deep:newDeep(),star:newStar(),dusk:newDusk(),fen:newFen(),iron:newIron(),wind:newWind(),ice:newIce(),storm:newStorm(),wood:newWood(),fire:newExpedition(),
@@ -1953,7 +1720,7 @@ function loadSlot(which='story',reset=false){
  if(which!==slot)return;
  progress=reset?fresh():sessionSlots[slot]||readProgress();
  closePanel();hasMoved=progress.stage>0;
- const [x,y]=finaleStops[progress.area]||originStops[progress.area]||kilnStops[progress.area]||deepStops[progress.area]||starStops[progress.area]||duskStops[progress.area]||fenStops[progress.area]||ironStops[progress.area]||windStops[progress.area]||polarStops[progress.area]||stormStops[progress.area]||forestStops[progress.area]||emberStops[progress.area]||(progress.area==='reef'?[9,24]:progress.area==='shrine'?[9,18]:progress.area==='coast'?[8,19]:progress.area==='cove'?[14,16]:progress.stage===4?[38,18]:[22,18]);
+ const [x,y]=finaleStops[progress.area]||originStops[progress.area]||kilnStops[progress.area]||deepStops[progress.area]||starStops[progress.area]||duskStops[progress.area]||fenStops[progress.area]||ironStops[progress.area]||windStops[progress.area]||polarStops[progress.area]||stormStops[progress.area]||forestStops[progress.area]||emberStops[progress.area]||(progress.area==='reef'?[9,24]:progress.area==='shrine'?[9,18]:progress.area==='coast'?[8,19]:progress.area==='cove'?[6,24]:progress.stage===4?[38,18]:[22,18]);
  place(progress.area,x,y,progress.stage===4?'right':'down');
  if(reset)remember();
  resumeRoad();
@@ -2013,8 +1780,8 @@ function trails(){
   {x:78,y:25,type:'gate',kind:'east',name:'Brinebell Cove',action:'Cross'}
  ];
  if(scene==='cove')return [
-  {x:4,y:16,type:'gate',kind:'west',name:'Tidal Coast',action:'Cross'},
-  {x:18,y:14,type:'bell',kind:'bell',name:'Cove bell',action:'Check'}
+  {x:4,y:24,type:'gate',kind:'west',name:'Tidal Coast',action:'Cross'},
+  {x:37,y:24,type:'bell',kind:'bell',name:'Great Bell',action:progress.rang?'Replay':'Ring'},...brine.items()
  ];
  return []
 }
@@ -2032,6 +1799,7 @@ function coastGoal(){
   if(unresolved)return {target:unresolved,title:'Find '+unresolved+'  '+coastalBonds()+'/3'};
   return progress.fire.crown||chartBeta&&progress.message?{target:'captain',title:'Ferry to Genesis'}:{target:'east',title:'Reach Brinebell Cove'}
  }
+ if(region()==='cove')return brine.goal();
  if(unresolved)return {target:'west',title:'Back to the wilds'};
  if(!progress.forged)return {target:'forge',title:'Visit the workshop'};
  if(!progress.rang)return {target:'bell',title:'Ring the cove bell'};
@@ -2057,7 +1825,7 @@ function wildPoint(o){
 }
 function meet(o){
  if(o.type==='gate'){
-  if(o.kind==='east'){enterRegion('cove',6,16,'right');toast('Brinebell Cove  ·  West gate')}
+  if(o.kind==='east'){enterRegion('cove',6,24,'right');toast(progress.rang?'Brinebell Cove  ·  West gate':'Brinebell Cove  ·  The silent harbour')}
   else{enterRegion('coast',76,25,'left');toast('Tidal Coast  ·  East trail')}
   return true
  }
@@ -2066,25 +1834,6 @@ function meet(o){
   talk('marina',[progress.rang?'The bell carries all the way to Genesis. Fancy another trip?':'The fourth signal is across the bay. Your Tideclaw can help us track it.'],'Sail to Tidal Coast',()=>sail('coast'));return true
  }
  if(o.kind==='captain'){talk('captain',['Next boat to Genesis City. You can come back whenever you like.'],'Return to Genesis City',()=>sail('city'));return true}
- if(o.kind==='warden'){talk('warden',[progress.rang?'The bell cuts through the fog again. Welcome back, Seeker!':'The old bell guides boats through the fog. Our bellmaker needs all three wild marks to fix it.'],progress.rang?'Done':'Visit the workshop',progress.rang?closePanel:()=>go('forge'));return true}
- if(o.kind==='fisher'){
-  if(progress.rang&&!progress.shell)talk('fisher',['That bell brought my little boat safely home. I found this shell caught in my nets. It’s yours.'],'Take the pearl shell',()=>{progress.shell=true;remember();toast('Shell found! Talk to Sol to set sail.')});
-  else talk('fisher',[progress.rang?'Hold that pearl shell to your ear. The whole bay is in there.':'With fog this thick, I can’t see the door of the inn from here. We need that bell.']);
-  return true
- }
- if(o.kind==='host'){talk('host',['A warm bowl of kelp soup for you and '+progress.lead+'. Your field guide lists every sighting.'],'Open field guide',()=>openPanel('guide'));return true}
- if(o.kind==='smith'){
-  if(coastalBonds()<3)talk('smith',['I need the three marks carried by the wild Scanborn. You have '+coastalBonds()+' of 3. Try the trail west of the inn.'],'To the trail',()=>go('west'));
-  else if(!progress.forged)talk('smith',['Look! All three marks fit these grooves. I can cast a new striker for the bell.','Set the seals in the order carved on the bell. The fishing boats are counting on you.'],'Take the striker',()=>{progress.forged=true;remember();go('bell')});
-  else talk('smith',[progress.rang?'I can hear it even over my hammer. Fine work!':'The striker is ready. Take it to the bell outside.'],progress.rang?'Done':'Visit the bell',progress.rang?closePanel:()=>go('bell'));
-  return true
- }
- if(o.kind==='bell'){
-  if(progress.rang)openPanel('complete');
-  else if(!progress.forged)talk('warden',['The striker is missing. Ask the bellmaker in the workshop for help.'],'To the workshop',()=>go('forge'));
-  else puzzle('bell');
-  return true
- }
  return false
 }
 const marks=['Sun','Wave','Star'];
@@ -2098,7 +1847,7 @@ function markChoice(i){
  if(i!==d.seq[d.index]){d.issue=true;return}
  d.issue=false;d.index++;
  if(d.index<d.seq.length)return;
- if(d.kind==='bell'){progress.rang=true;remember();openPanel('complete');return}
+ if(d.kind==='bell'){brine.ring();return}
  recordSighting(d.kind)
 }
 function recordSighting(kind,defeated=false){

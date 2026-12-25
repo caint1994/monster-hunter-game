@@ -489,13 +489,13 @@ const quay=(()=>{
   r(x-3,y-3,246,218,'#07192e');r(x-2,y-2,244,212,'#e9c587');
   c.restore()
  }
- function roomButtons(coast=false){
+ function roomButtons(regionTitle=''){
   const top=worldPoint(0,0).y,bottom=worldPoint(0,208).y;
   const cx=W/2,w=Math.min(365,W-30);
   if(top>163){
    const y=top-85;
    box(cx-w/2,y,w,68,12,'#102439f5','#496980',1.5);
-   text(coast?'TIDAL COAST':['cafe','museum','postoffice'].includes(scene)?'SUNWAKE QUAY':'GENESIS CITY',cx,y+17,11,aqua,'center',900);
+   text(regionTitle||(['cafe','museum','postoffice'].includes(scene)?'SUNWAKE QUAY':'GENESIS CITY'),cx,y+17,11,aqua,'center',900);
    text(areaNames[scene],cx,y+43,23,cream,'center',850,w-20);
    for(const s of [-1,1])disk(cx+s*(w/2-18),y+34,3,gold)
   }

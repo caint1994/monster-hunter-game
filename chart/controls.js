@@ -73,10 +73,12 @@ function drawWorld(){
  const p=pos(player,step?.to||player),f=pos(follower,player);
  // Keep the Seeker in view to the left of the open menu.
  const menuOffset=modal?.type==='fieldMenu'?Math.min(surface.width*((H<=570&&W>=470) ? .305 : .215),214/Z):0;
- cameraFollow(modal?.type==='tideClear'?tidal.rescuePan(p.x):p.x+menuOffset,p.y-9);
+ if(modal?.type==='brineFilm')brine.camera(p);
+ else cameraFollow(modal?.type==='tideClear'?tidal.rescuePan(p.x):p.x+menuOffset,p.y-9);
  const c=mainLayer,time=reduced?0:now;
  c.fillStyle='#10253c';c.fillRect(0,0,surface.width,surface.height);
  if(!outsideMap()&&region()==='city')quay.backdrop(c);
+ if(brineRooms.includes(scene))quay.backdrop(c,coveDoors,maps.cove);
  if(tidalRooms.includes(scene))quay.backdrop(c,tidalDoors,maps.coast);
  c.save();c.translate(-cameraX,-cameraY);c.drawImage(world.cv,0,0);
  const r=pencil(c);
@@ -120,6 +122,7 @@ function drawWorld(){
   }
  }
  if(scene==='city')quay.paintLive(c,time);
+ if(brineRooms.includes(scene))paintBrineRoom(c,time,scene,progress.rang);
  if(tidalRooms.includes(scene))paintTidalRoom(c,time,scene,!tidal.storm());
  if(scene==='iron'&&progress.iron.home)drawFenStop(c,time);
  if(scene==='fen'&&progress.fen.plant)straitSign(c,time);
@@ -135,11 +138,13 @@ function drawWorld(){
  for(const a of actors){
   if(a.type==='fountain'){clockFountain(c,a.x,a.y-4,time);continue}
   if(a.type==='beacon'){drawBeacon(c,a.x,a.y,time,progress.lit.includes(a.i));continue}
-  if(a.kind==='pierVolt')pier.voltrix(c,a,time);
+  if(scene==='cove'&&a.kind==='fisher'&&!progress.rang)brine.mooring(c,a);
+  else if(a.kind==='pierVolt')pier.voltrix(c,a,time);
   else if(a.local)towns.drawLocal(c,a,time);
   else if(a.partner)towns.creature(c,a,time);
   else actorStamp(c,a,time)
  }
+ if(scene==='cove')brine.weather(c,time);
  if(scene==='coast')tidal.weather(c,time);
  if(scene==='city'&&!reduced)for(let i=0;i<15;i++){
   const x=(i*167+time/46)%world.cv.width,y=(i*113+time/90+Math.sin(i+time/660)*5)%world.cv.height;
@@ -149,7 +154,8 @@ function drawWorld(){
  if(!modal){
   drawLabels();
   if(!outsideMap()&&region()==='city')quay.roomButtons();
-  if(tidalRooms.includes(scene))quay.roomButtons(true)
+  if(brineRooms.includes(scene))quay.roomButtons('BRINEBELL COVE');
+  if(tidalRooms.includes(scene))quay.roomButtons('TIDAL COAST')
  }
 }
 function drawLabels(){
@@ -159,6 +165,7 @@ function drawLabels(){
   const pos=o.walker?quay.pose(o):o.type==='wild'?wildPoint(o):{x:px(o.x),y:py(o.y)};
   const at=worldPoint(pos.x,pos.y);
   if(at.x<-20||at.x>W+20||at.y<0||at.y>H+140)continue;
+  if(scene==='cove'&&brine.label(o,at,active))continue;
   if(scene==='coast'&&tidal.label(o,at))continue;
   if(o.pier&&pier.label(o,at,active))continue;
   if(o.type==='treasure'){hit(at.x-22,at.y-28,44,44,'Inspect',()=>walkTo(o,o));continue}
@@ -216,8 +223,8 @@ function controls(){
  hit(sx,sy,ww,57,'Quest',()=>go(obj.target));
  icon(W-sx-75,sy+22,'map');icon(W-sx-22,sy+22,'menu');
  const atPier=onRoad()&&progress.roads.active===0;
- if(scene==='coast'||atPier||scene==='city'&&H>=585&&!previewMode){
-  const x=W-sx-105,label=scene==='coast'?'Coast map':atPier?'Pier map':'City map';
+ if(scene==='coast'||scene==='cove'||atPier||scene==='city'&&H>=585&&!previewMode){
+  const x=W-sx-105,label=scene==='cove'?'Cove map':scene==='coast'?'Coast map':atPier?'Pier map':'City map';
   box(x,sy+55,105,34,9,ink,'#72b4bb',1.5);
   text(label,x+43,sy+72,13,cream,'center',800);
   text('›',x+90,sy+71,19,gold,'center');
@@ -286,7 +293,7 @@ function dialogue(d){
  if(portrait)drawImageFit(portraitKey(d.who),x+6,Math.max(2,y-202),Math.min(width*.5,179),Math.min(208,y+4));
  panel(x,y,width,h);
  const head=names[d.who]||'Seeker';
- const coastalSkin=typeof tidal!=='undefined'&&tidal.portraits[d.who];
+ const coastalSkin=typeof brine!=='undefined'&&brine.portraits[d.who]||typeof tidal!=='undefined'&&tidal.portraits[d.who];
  const badge=coastalSkin||['iona','anvil','sora','merchant','eira','pippa','juno','finch'].includes(d.who);
  if(badge){
   disk(x+36,y+28,20,'#14273f',gold,1.7);
@@ -442,6 +449,7 @@ function overlay(d){
  g.fillStyle=d.type==='dialogue'?'#07152f5c':'#07152fa8';g.fillRect(0,0,W,H);
  buttons=[];
  switch(d.type){
+  case 'brineFind':case 'brineTune':case 'brineHull':brine.panel(d);break;
   case 'tideFind':tidal.card(d);break;
   case 'stamp':quay.stampCard(d);break;
   case 'mirrors':mirrorScreen(d);break;
@@ -538,6 +546,7 @@ function draw(){
  if(modal?.type==='lift'){drawLift(modal);return}
  if(modal?.type==='ferry'){sailing(modal);return}
  drawWorld();
+ if(modal?.type==='brineFilm')return brine.film(modal);
  if(modal?.type==='tideClear')return tidal.clearScene(modal);
  if(modal?.type==='pierClear')return pier.clearScene(modal);
  if(modal?.type==='fieldMenu'||modal?.type==='town'||modal?.type==='quayClear')return;
@@ -570,6 +579,7 @@ function frame(ms){
   if(modal?.type==='duel')duelTick(modal);
   moveWildlife();
   if(scene==='city')quay.tick(dt);
+  if(scene==='cove')quay.tick(dt,brine.walkers);
   if(scene==='coast')quay.tick(dt,tidal.walkers);
   moveFrame(dt);draw()
  }
@@ -621,6 +631,7 @@ const arrowKeys={arrowup:'up',w:'up',arrowleft:'left',a:'left',arrowright:'right
 function keyHandle(e){
  if(e.metaKey||e.ctrlKey||e.altKey||inRivalBattle()||chartHost.paused)return;
  if(modal?.type==='town'||modal?.type==='quayClear'||modal?.type==='pierClear'||modal?.type==='tideClear')return;
+ if(modal?.type==='brineFilm'){if(['Enter','Escape',' '].includes(e.key))brine.finishFilm();return}
  if(modal?.type==='fieldMenu'){fieldMenu.keys(e);return}
  const k=e.key.toLowerCase(),dir=arrowKeys[k];
  if(!dir&&!['f','m','+','escape','e','enter',' ','q','1','2','3','4','5','6','7','8','9','0','h','r','-','=','t','p',',','.','[',']', '\\'].includes(k))return;
@@ -678,6 +689,7 @@ function keyHandle(e){
   draw();return
  }
  if(modal?.type==='rail'){if(['escape','enter',' ','e'].includes(k)){stepOff();draw()}return}
+ if(['brineTune','brineHull'].includes(modal?.type)&&k!=='escape'){brine.key(k);draw();return}
  if(modal?.type==='circuits'&&k!=='escape'){
   if(k==='h')switchLamp('hint');else if(k==='0')switchLamp('undo');
   else if(/^[1-9]$/.test(k))switchLamp(Number(k)-1);
