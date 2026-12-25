@@ -71,6 +71,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     return "account.html" + (params.size ? "?" + params.toString() : "") + (location.hash || "");
   };
   const sandbox=new Map();
+  let lostChart;
   let selectedStorage=window.localStorage;
   let accountAutosave = null;
   let secureWild = null, secureWildRead = null, secureWildReload = null, secureWildSync = null;
@@ -111,6 +112,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       client.auth.onAuthStateChange((event, session) => {
         if (event === "SIGNED_OUT" || event === "PASSWORD_RECOVERY" || (userId && session && session.user.id !== userId)) {
           accountEnded = true;
+          lostChart?.close();
           if (event === "SIGNED_OUT") forgetAccount(localStorage);
           accountHuntRequest = null;
           accountClubRequest = null;
@@ -985,6 +987,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if(secureWildPending())renderSecureWild();
     }
     const changedSection=currentSection!==sectionId;
+    if(changedSection && currentSection==="adventureSection")lostChart?.close();
     if(changedSection&&currentSection==="inventorySection"){document.getElementById("trainingTarget").hidden=true;closeInventoryDisclosures();}
     if (changedSection) window.scrollTo?.(0, 0);
     const previousSection=currentSection;
@@ -6471,6 +6474,25 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   function renderAdventure(view = "menu", focus = false) {
     if(view!=="menu"&&!Object.hasOwn(adventureViews,view))view="menu";
+    // Pass only this adventure’s local slot. Legacy chapter, economy and cloud keys stay untouched.
+    if(!lostChart && window.ScanbornLostChart){
+      const key=PUBLIC_BETA_CONTENT_LIMITS?"scanbornLostChartBetaV1":"scanbornLostChartV1";
+      lostChart=window.ScanbornLostChart({
+        beta:PUBLIC_BETA_CONTENT_LIMITS,
+        reducedMotion:reducedMotionRequested,
+        read:()=>gameStorage.getItem(key),
+        write:value=>gameStorage.setItem(key,value),
+        canPlay(){
+          if(currentSection!=="adventureSection"||onlineNativeActive||scannerRevealActive)return false;
+          if(secureWildPending()||pendingWildEncounter||expansion.pendingWildBarcode){
+            window.showSection("battleSection");return false;
+          }
+          if(scanner||scannerBusy)suspendScannerCamera();
+          return true;
+        }
+      });
+    }
+    lostChart?.show(view==="menu"||view==="story");
     const resume=document.getElementById("adventureResume");
     const quickNav=document.getElementById("adventureQuickNav");
     if(view!=="menu"){

@@ -1,0 +1,28 @@
+'use strict';
+// Only the game can provide an active, scoped save slot and release switch.
+// A stand-alone URL, query string or saved URL never launches another edition.
+const chartHost=window.frameElement?.scanbornChart;
+const chartBeta=chartHost?.beta!==false;
+if(!chartHost){
+  document.getElementById('frame').hidden=true;
+  const home=document.createElement('a');
+  home.href='../';home.textContent='Open Scanborn and choose Adventure';home.style.color='#a8f6fc';
+  document.body.append(home);
+}else{
+  // Fetch in parallel but evaluate classic scripts in dependency order.
+  let failed=false;
+  function fail(){failed=true;chartHost.failed()}
+  function check(event){if(event.error||event.message)fail()}
+  window.addEventListener('error',check);
+  for(const file of ['compat', 'genesis', 'reef-and-hollow', 'storm-and-ice', 'wind-and-iron', 'glassfen', 'roads', 'dusk-and-starfall', 'undersea-and-emberdeep', 'wellspring', 'awakening', 'world', 'guardian-poses', 'rivals', 'duels', 'glass-and-rail', 'wind-and-roots', 'coast', 'atlas', 'controls']){
+    const tag=document.createElement('script');
+    tag.async=false;
+    tag.src=file+'.js?v=20261225-chart1';
+    tag.onerror=fail;
+    if(file==='controls')tag.onload=()=>{
+      window.removeEventListener('error',check);
+      if(!failed)chartHost.ready();
+    };
+    document.head.append(tag);
+  }
+}

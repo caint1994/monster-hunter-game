@@ -1,0 +1,198 @@
+/* Route battles share the compact arena layout, equipped-move grid and live
+   pose canvases. Keep messages and actions clear of the monster artwork. */
+#routeBattle[hidden],#routeBattle [hidden]{display:none!important}
+#routeBattle{
+ position:fixed;z-index:99;top:0;right:0;bottom:0;left:0;inset:0;display:grid;place-items:center;
+ padding:6px 7px;
+ padding:max(6px,env(safe-area-inset-top)) max(7px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(7px,env(safe-area-inset-left));
+ color:#f8fcff;background:#08132bef;outline:none;
+ font:700 clamp(12px,3.4vw,16px)/1.22 system-ui,sans-serif;letter-spacing:-.1px;
+ -webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;user-select:none;touch-action:manipulation;
+}
+#routeBattle *{box-sizing:border-box;min-width:0;min-height:0}
+#routeBattle #battleArena{
+ display:grid;width:min(100%,590px);height:min(100%,890px);padding:clamp(6px,2vw,12px);
+ grid-template-areas:'header' 'tools' 'buttons' 'stats' 'stage' 'status' 'end';
+ grid-template-columns:minmax(0,1fr);grid-template-rows:52px 42px auto 76px minmax(70px,1fr) 58px auto;
+ gap:7px;background:#102340;border:1px solid #39597a;border-radius:18px;box-shadow:0 8px 24px #020916a6
+}
+#routeBattle header{grid-area:header;display:flex;align-items:center;gap:6px}
+#routeBattle #routeHead{width:36px;height:38px;image-rendering:pixelated;flex-shrink:0}
+#routeBattle header small{display:block;color:#95ebdc;font-size:clamp(9px,2.6vw,12px);letter-spacing:.6px}
+#routeBattle header strong{display:block;margin-top:3px;white-space:nowrap;font-size:clamp(13px,3.8vw,18px);font-weight:850}
+#routeBattle #rivalRoster{display:flex;align-items:center;gap:4px;margin-left:auto}
+#routeBattle #rivalRoster img{display:block;width:clamp(23px,7.9vw,42px);height:clamp(23px,7.9vw,42px);aspect-ratio:1;object-fit:contain;border:1px solid #476388;border-radius:50%;padding:2px;background:#203858}
+#routeBattle #rivalRoster img[data-status=active]{background:#344663;border:2px solid #ffcf64}
+#routeBattle #rivalRoster img[data-status=down]{opacity:.35;filter:grayscale(1)}
+#routeBattle button{appearance:none;font:inherit;cursor:pointer;color:inherit;background:#294763;border-radius:10px;border:1px solid #4a6888;padding:0 4px;line-height:1.18}
+#routeBattle button:disabled{cursor:default;color:#a3b8cd;background:#192f49;border-color:#314969}
+#routeBattle button:focus-visible{outline:3px solid #fff2aa;outline-offset:1px}
+#routeBattle button:active:not(:disabled){filter:brightness(1.18)}
+#routeBattle #routeFlee{font-size:12px;min-height:40px;padding:2px 8px}
+#routeBattle .rv-tools{grid-area:tools;display:grid;grid-template-columns:1.55fr 1fr 1fr;gap:5px}
+#routeBattle .rv-tools button{position:relative;overflow:hidden;background:#193856;color:#b2ecff;font-size:clamp(12px,3vw,15px)}
+#routeBattle .rv-tools [aria-pressed=true]{background:#235872;border-color:#86e5da;color:white}
+#routeBattle #overloadBar{position:absolute;left:0;bottom:0;height:4px;background:#ffa950;border-radius:4px}
+#routeBattle #overloadValue{color:#ffda87;font-size:.94em}
+#routeBattle #battleControls{grid-area:buttons;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:clamp(45px,7.1vh,60px);grid-auto-rows:clamp(45px,7.1dvh,60px);gap:5px}
+#routeBattle #battleControls button{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;background:linear-gradient(170deg,#377dd0,#2e58b6);border-color:#5083c6}
+#routeBattle #battleControls button:disabled{background:#213953;border-color:#355273}
+#routeBattle #battleControls button strong{font-size:clamp(12px,3.26vw,16px);font-weight:800}
+#routeBattle #battleControls button span{font-size:clamp(10px,2.75vw,13px);font-weight:600;color:#e0ffff}
+#routeBattle #battleControls button:disabled span{color:#a9c0d2}
+#routeBattle #battleControls button.rv-choice,#routeBattle #routeFinish button:first-child{background:linear-gradient(#ffe08a,#ffc45b);color:#162d47;border-color:#fff1a3}
+#routeBattle #battleControls button.rv-choice span{color:#254059}
+#routeBattle #battleControls button#routeSurge:not(:disabled):not(.rv-choice){background:linear-gradient(#2ea299,#207578);border-color:#7adace}
+#routeBattle #battleControls .rv-back{background:#314b65}
+#routeBattle #routeVitals{grid-area:stats;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#routeBattle .rv-card{padding:7px 9px;display:flex;flex-direction:column;justify-content:space-between;border:1px solid #3e6187;border-radius:12px;background:#0b1b32}
+#routeBattle .rv-card>div{display:flex;justify-content:space-between;align-items:center}
+#routeBattle .rv-card strong{font-weight:850;font-size:clamp(12px,3.7vw,17px)}
+#routeBattle .rv-card small{color:#a7d8f0;font-size:clamp(9px,2.7vw,13px)}
+#routeBattle .rv-card span{color:#bde6ff;font-size:clamp(10px,2.8vw,13px);font-variant-numeric:tabular-nums}
+#routeBattle .rv-card span+span{color:#9ccfff}
+#routeBattle .rv-track{height:8px;overflow:hidden;background:#223751;border-radius:6px}
+#routeBattle .rv-track>div{height:100%;background:#5ce5ab;border-radius:6px}
+#routeBattle .rv-track.charge{height:5px}
+#routeBattle .rv-track.charge>div{background:#6ea8ff}
+#routeBattle #routeStage{grid-area:stage;position:relative;isolation:isolate;overflow:hidden;border-radius:14px;background:#17395b}
+#routeBattle #routeView{position:absolute;top:0;right:0;bottom:0;left:0;inset:0;width:100%;height:100%;image-rendering:pixelated}
+#routeBattle .rv-fighter{position:absolute;top:59.5%;width:43%;height:60%;transform:translate(-50%,-50%)}
+#routeBattle #playerBattleMonster{left:25.1%}
+#routeBattle #enemyBattleMonster{left:74.9%}
+#routeBattle .battle-artwork{position:relative;width:100%;height:100%}
+#routeBattle .battle-artwork img{display:block;width:100%;height:100%;object-fit:contain}
+#routeBattle #playerBattleMonster img{transform:scaleX(-1)}
+#routeBattle #battleMessageStrip{grid-area:status;display:flex;flex-direction:column;gap:3px;align-items:center;justify-content:center;text-align:center;padding:0 3px}
+#routeBattle #battleAnnouncement{font-size:clamp(13px,3.65vw,17px);color:#fff0bf}
+#routeBattle #battleMatchup{font-size:clamp(11px,3.1vw,14px);color:#9de9df}
+#routeBattle #routeOutcome{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center}
+#routeBattle #routeOutcome strong{font-weight:900;font-size:clamp(17px,4.6vw,25px);color:#ffdb82}
+#routeBattle #routeOutcome span{font-size:13px}
+#routeBattle #routeFinish{grid-area:end;display:flex;gap:8px}
+#routeBattle #routeFinish button{height:46px;flex:1}
+#routeBattle[data-mode=leave] #battleControls{grid-template-columns:1fr 1fr}
+@media(min-width:800px) and (min-height:550px){
+ #routeBattle #battleArena{width:min(95vw,815px)}
+}
+@media(max-height:675px){
+ #routeBattle #battleArena{padding:6px;gap:5px;grid-template-rows:41px 36px auto 59px minmax(60px,1fr) 47px auto}
+ #routeBattle .rv-card{padding:4px 7px}
+ #routeBattle .rv-track{height:6px}
+ #routeBattle #routeFlee{min-height:34px}
+ #routeBattle #routeFinish button{height:38px}
+}
+@media(max-width:359px){
+ #routeBattle #routeHead{display:none}
+ #routeBattle .rv-card{padding:4px 6px}
+ #routeBattle #battleControls button{padding:0 2px}
+ #routeBattle #rivalRoster img{width:23px;height:23px}
+ #routeBattle #rivalRoster{gap:3px}
+}
+@media(min-width:500px) and (max-height:550px){
+ #routeBattle #battleArena{width:min(100%,960px);height:100%;padding:5px;gap:5px;
+ grid-template-areas:'header stats' 'tools stage' 'buttons stage' 'status stage' 'end stage';
+ grid-template-columns:46% 1fr;grid-template-rows:55px 34px 1fr 42px auto}
+ #routeBattle #battleControls{grid-auto-rows:1fr;gap:4px}
+ #routeBattle #routeHead{display:none}
+ #routeBattle header{gap:3px}
+ #routeBattle header strong{font-size:13px}
+ #routeBattle header small{font-size:10px}
+ #routeBattle #rivalRoster{gap:2px}
+ #routeBattle #rivalRoster img{width:clamp(21px,4.4vw,35px);height:clamp(21px,4.4vw,35px)}
+ #routeBattle #routeFlee{padding:0 5px;font-size:11px}
+ #routeBattle .rv-tools button{font-size:11px}
+ #routeBattle .rv-card strong{font-size:13px}
+ #routeBattle .rv-card small,#routeBattle .rv-card span{font-size:10px}
+ #routeBattle #battleAnnouncement{font-size:12px}
+ #routeBattle #battleMatchup{font-size:10px}
+ #routeBattle #battleControls button strong{font-size:clamp(11px,1.6vw,15px)}
+ #routeBattle #battleControls button span{font-size:clamp(9px,1.4vw,12px)}
+ #routeBattle #battleControls button{padding:1px 2px}
+ #routeBattle #routeFinish button{font-size:13px}
+ #routeBattle #routeOutcome span{font-size:12px}
+}
+@media(prefers-reduced-motion:no-preference){
+ #routeBattle .rv-track>div,#routeBattle #overloadBar{transition:width .3s ease-out}
+}
+/* Practice shares the moving artwork and health HUD with the road arena.
+   The online controls remain above the fighters, with a fixed feedback row. */
+#routeBattle #practiceUI{display:contents}
+#routeBattle[data-training=true] #battleArena{position:relative}
+#routeBattle #practiceHead{width:36px;height:38px;image-rendering:pixelated}
+#routeBattle #pvpActionStatus{margin-left:auto;font-size:clamp(11px,2.8vw,14px);color:#a7dbf8}
+#routeBattle #pvpTimer{letter-spacing:.3px;line-height:1.15}
+#routeBattle #pvpExitBattle{padding:1px 12px;min-height:38px;font-size:13px}
+#routeBattle #battleUtility{position:relative;display:grid;grid-area:tools;grid-template-columns:1.55fr 1fr 1fr;gap:5px;z-index:10}
+#routeBattle #battleUtility details{border:1px solid #476389;border-radius:9px;background:#193856;color:#b2ecff}
+#routeBattle #battleUtility summary{position:relative;list-style:none;display:flex;gap:5px;align-items:center;justify-content:center;height:100%;overflow:hidden;border-radius:9px;cursor:pointer;font-size:clamp(11px,3vw,15px)}
+#routeBattle #battleUtility summary::-webkit-details-marker{display:none}
+#routeBattle #battleUtility summary:focus-visible{outline:2px solid #ffcf64}
+#routeBattle #battleUtility details[open] summary{color:white;background:#235872}
+#routeBattle #battleUtility #overloadPanel{background:#2c2652;border-color:#7360a1;color:#eee5ff}
+#routeBattle #practiceCharge{font-size:.9em;color:#ffde7e}
+#routeBattle #practiceBar{display:block;position:absolute;bottom:0;left:0;width:100%;height:4px;accent-color:#e2b256;border:none;background:#1a243e}
+#practiceBar::-webkit-progress-bar{background:#1a243e}
+#practiceBar::-webkit-progress-value{background:#ffc64e}
+#routeBattle #battleUtility details:not([open])>.battle-tool-body{display:none}
+#routeBattle .battle-tool-body{
+ display:grid;gap:8px;position:absolute;top:calc(100% + 4px);left:0;right:0;
+ max-height:58vh;max-height:58dvh;overflow-y:auto;overscroll-behavior:contain;
+ padding:12px;background:#11243b;color:#f2fbff;border:1px solid #5b85ae;border-radius:14px;
+ box-shadow:0 12px 25px #020916bb;font-size:14px;touch-action:pan-y
+}
+#routeBattle .battle-tool-body strong{font-size:16px;color:#ffd681}
+#routeBattle .battle-tool-body p{margin:0;font-size:13px;font-weight:600;line-height:1.36;white-space:pre-line;color:#c7dbef}
+#routeBattle .battle-tool-body .powerGrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#routeBattle .battle-tool-body button{min-height:46px;padding:5px;background:#2c5996}
+#routeBattle .battle-tool-body button:disabled{background:#192f49}
+#routeBattle .battle-tool-body button span{display:block;font-size:12px;padding-top:3px;font-weight:500}
+#routeBattle .battle-tool-body label{display:flex;gap:8px;align-items:center;justify-content:space-between}
+#routeBattle .battle-tool-body select{font:inherit;font-size:16px;border:1px solid #496689;border-radius:7px;background:#203c59;color:white;padding:6px;min-height:38px}
+#routeBattle #battleUtility details.coach summary,#routeBattle .battle-tool-body button.coach:not(:disabled){background:#ffce69;color:#14283f;border-color:#ffeb9c}
+#routeBattle #battleUtility details.coach summary span{color:#14283f}
+#routeBattle[data-training=true] #battleControls{
+ grid-template-columns:repeat(12,minmax(0,1fr));grid-template-rows:clamp(68px,9vh,85px) clamp(44px,5.8vh,54px);
+ gap:4px
+}
+#routeBattle[data-training=true] #battleControls button{
+ grid-column:span 4;display:block;font-size:clamp(10px,2.7vw,13px);line-height:1.22;letter-spacing:-.2px;
+ padding:0 2px;white-space:pre-line;border-radius:8px;background:#285779
+}
+#routeBattle[data-training=true] #battleControls button.core-move{grid-column:span 3;background:linear-gradient(165deg,#3270c9,#214ca3);font-weight:600}
+#routeBattle[data-training=true] #battleControls button::first-line{font-weight:850;line-height:1.45}
+#routeBattle[data-training=true] #battleControls button:disabled{background:#203653;color:#adc6dd}
+#routeBattle[data-training=true] #battleControls button.rv-choice{background:linear-gradient(#ffe392,#ffc359);color:#132641}
+#routeBattle[data-training=true] #battleControls #routeOutcome{grid-row:1/-1;grid-column:1/-1}
+#routeBattle[data-training=true] #battleMessageStrip{border:1px solid #304d6c;background:#0a1b31;border-radius:10px}
+#routeBattle[data-training=true] #battleMatchup{font-size:clamp(11px,2.9vw,14px)}
+#routeBattle[data-training=true] #battleAnnouncement{font-size:clamp(12px,3.35vw,17px)}
+#routeBattle[data-training=true] #routeStage{border:1px solid #3c617a}
+@media(max-height:675px){
+ #routeBattle[data-training=true] #battleControls{grid-template-rows:62px 44px}
+ #routeBattle[data-training=true] #battleControls button{font-size:10px}
+ #routeBattle[data-training=true] #battleMessageStrip{gap:1px}
+ #routeBattle #pvpExitBattle{min-height:34px}
+}
+@media(max-width:359px){
+ #routeBattle #practiceHead{display:none}
+ #routeBattle[data-training=true] #battleControls button{font-size:9px;letter-spacing:-.32px}
+ #routeBattle #battleUtility summary{font-size:10px;gap:3px}
+}
+@media(min-width:500px) and (max-height:550px){
+ #routeBattle[data-training=true] #battleControls{grid-template-rows:minmax(0,1.5fr) minmax(0,1fr);height:100%;align-content:stretch}
+ #routeBattle[data-training=true] #battleControls button{font-size:clamp(9px,1.25vw,12px)}
+ #routeBattle #practiceHead{display:none}
+ #routeBattle #pvpActionStatus{font-size:11px}
+ #routeBattle #pvpTimer{font-size:9px}
+ #routeBattle #pvpExitBattle{padding:1px 5px;font-size:11px}
+ #routeBattle #battleUtility summary{font-size:11px;gap:3px}
+ #routeBattle .battle-tool-body{max-height:59vh;max-height:59dvh}
+ #routeBattle[data-training=true] #battleMessageStrip :is(#battleMatchup,#battleAnnouncement){font-size:11px;line-height:1.06}
+}
+@media(min-width:500px) and (max-width:740px) and (max-height:550px){
+ #routeBattle[data-training=true] #battleControls{grid-template-rows:1fr 1fr 1fr;gap:3px}
+ #routeBattle[data-training=true] #battleControls button.core-move{grid-column:span 6;font-size:0}
+ #routeBattle[data-training=true] #battleControls button.core-move::before{content:attr(data-short);white-space:pre-line;font-size:10px;line-height:1.15}
+ #routeBattle #battleUtility summary{font-size:10px}
+}
