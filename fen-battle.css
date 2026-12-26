@@ -1,0 +1,129 @@
+/* The glass seed sits between the fighters, above the spring. */
+#battleArena[data-fen-phase] {
+  --fen-rim:#a4fff1;--fen-depth:#163e56;--fen-light:#137f86;
+  --fen-height:clamp(132px,28vw + 50px,190px)
+}
+#battleArena[data-fen-phase="2"] {--fen-depth:#352253;--fen-light:#8d408c;--fen-rim:#ffc8f3}
+#battleArena[data-fen-phase="3"] {--fen-depth:#273067;--fen-light:#6258b4;--fen-rim:#d5d7ff}
+#battleArena[data-fen-state="sting"] {--fen-depth:#58214e;--fen-light:#ae376f;--fen-rim:#ffe4af}
+#battleArena[data-fen-state="bloom"] {--fen-depth:#0b4845;--fen-light:#15ac83;--fen-rim:#cdff95}
+#battleArena[data-fen-phase] #fenBattlePulse:not([hidden]) {
+  display:flex;align-items:center;justify-content:center;gap:5px;
+  min-height:27px;margin:0 0 4px;padding:4px 0;text-align:center;
+  font-size:clamp(11px,3.2vw,14px);font-weight:800;line-height:1.25;
+  color:var(--fen-rim);border-block:1px solid currentColor;
+  background:linear-gradient(110deg,var(--fen-depth),#0e132e 50%,var(--fen-depth))
+}
+#battleArena[data-fen-phase] #fenBattlePulse::before {
+  content:"";width:13px;height:15px;background:currentColor;flex:none;
+  clip-path:polygon(51% 0,96% 39%,73% 87%,49% 100%,21% 83%,6% 36%)
+}
+#battleArena[data-fen-state="sting"] #fenBattlePulse::before {
+  clip-path:polygon(50% 0,99% 17%,92% 65%,50% 100%,8% 65%,1% 17%)
+}
+#battleArena[data-fen-state="bloom"] #fenBattlePulse::before {
+  clip-path:polygon(50% 2%,69% 45%,100% 20%,91% 79%,50% 99%,9% 79%,0 20%,31% 45%)
+}
+#battleArena[data-fen-state="sting"] #battleControls #defendButton:enabled {
+  background:#652041;color:#fffbe7;border-color:var(--fen-rim);
+  box-shadow:inset 0 0 0 2px #ffca75,0 0 8px #ff64a24f
+}
+#battleArena[data-fen-state="bloom"] #battleControls button.core-move:enabled {
+  border-color:var(--fen-rim);box-shadow:inset 0 0 0 1px #8edad1
+}
+#battleArena[data-fen-phase] .battle-stage-3d {
+  background:linear-gradient(var(--fen-depth),#0d1939 65%);border-color:var(--fen-rim)
+}
+#battleSection #battleArena[data-fen-phase] .battle-stage-3d .battle-versus {
+  margin-top:-4px;font-size:10px
+}
+#battleArena[data-fen-phase] .battle-stage-3d .battle-monster {
+  background:linear-gradient(#071333df,transparent 23%,transparent 46%,#10192de8 68%,#111833);
+  border:1px solid #b2feff30;text-shadow:0 1px 3px #000
+}
+#battleArena[data-fen-phase] :is(#playerBattleMonster,#enemyBattleMonster)>:is(h3,p) {
+  position:relative;color:white;text-shadow:0 1px 3px #000
+}
+#battleArena[data-fen-phase] .battle-stage-3d::before,
+#battleArena[data-fen-phase] .battle-stage-3d::after {
+  content:"";position:absolute;inset:0 0 auto;width:100%;height:var(--fen-height);
+  z-index:-1;pointer-events:none;opacity:1;transform:none
+}
+#battleArena[data-fen-phase] .battle-stage-3d::before {
+  background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 148' preserveAspectRatio='none'>\
+  <defs><g id='arch'>\
+    <path fill='%23203b54' d='M0 0H175Q119 14 116 67V108H97V73H76V50H52V91H29V64H0Z'/>\
+    <path fill='%23121d3d' d='M0 0H151L109 29 90 30 82 103H52L48 29 29 21 17 79H0Z'/>\
+    <path fill='none' stroke='%2365bfbc' stroke-width='2' d='M119 104V66Q123 20 179 2M44 30H93M52 34H85M51 89H82'/>\
+    <path fill='%23192a47' d='M0 75L50 86 110 96 144 107 130 121 0 136Z'/>\
+    <path fill='%231d5763' d='M94 96L115 45 119 79 124 53 139 91 135 109Z'/>\
+    <path fill='%2355c2b4' d='M107 83L115 45 119 79 124 53 134 87 125 72 116 99Z'/>\
+    <path fill='%23aceec5' d='M116 73L124 53 121 74ZM134 45L138 41 143 45 138 50ZM152 28L155 23 157 28 155 33Z'/>\
+    <path fill='none' stroke='%23338174' stroke-width='3' d='M22 0Q22 26 62 23T124 0M83 0Q121 33 148 1M126 11V34'/>\
+    <path fill='%23ffd877' d='M125 30l4 6-4 6-4-6ZM86 14l3 5-3 5-3-5ZM146 75h3v3h-3zM153 88h2v2h-2z'/>\
+  </g></defs><use href='%23arch'/><use href='%23arch' transform='translate(360 0) scale(-1 1)'/>\
+  <path fill='%23102448' d='M0 119H360V148H0Z'/><path stroke='%2359e7e4' stroke-width='2' d='M52 120H308M143 126H175M179 132H212M124 139H159M170 141H193'/>\
+  <ellipse cx='180' cy='116' rx='47' ry='6' fill='%23123f50' stroke='%235ee4ad'/><path fill='%233d947f' d='M142 114Q145 108 197 111L172 116 214 112Q212 121 142 114Z'/></svg>") center / 100% 100% no-repeat,
+    radial-gradient(ellipse at 50% 69%,#ffefb9,var(--fen-light) 25%,var(--fen-depth) 52%,#101633)
+}
+#battleArena[data-fen-phase] .battle-stage-3d::after {
+  background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 148' preserveAspectRatio='none'>\
+    <g stroke='%23ffeedb' stroke-width='1.6' stroke-linejoin='round'>\
+      <path fill='%236e3488' d='M180 112Q157 112 149 87Q167 87 180 105Q193 87 211 87Q203 112 180 112Z'/>\
+      <path fill='%23ef6f95' d='M180 112Q159 109 162 75Q174 79 180 96Q186 79 198 75Q201 109 180 112Z'/>\
+      <path fill='%23ffb960' d='M180 111Q159 94 180 65Q201 94 180 111Z'/></g>\
+      <path fill='%23fffccb' d='M180 104Q171 93 180 79Q189 93 180 104ZM161 72l2-5 2 5-2 5ZM193 65l2-5 2 5-2 5Z'/></svg>") center/100% 100% no-repeat;
+  transform-origin:50% 77%;transform:scale(.83,.94)
+}
+#battleArena[data-fen-state="sting"] .battle-stage-3d::after {transform:scale(.5,1.12)}
+#battleArena[data-fen-state="bloom"] .battle-stage-3d::after {transform:scale(1.15,1.06)}
+#battleArena[data-fen-state="settled"] .battle-stage-3d::after {transform:none}
+@media (prefers-reduced-motion:no-preference) {
+  :root:not(.scanborn-reduced-motion) #battleArena[data-fen-phase] .battle-stage-3d::after {
+    transition:transform .5s ease-out
+  }
+}
+
+/* Keep the telegraph, HP, Guard and all nine actions visible on small phones. */
+@media (max-width:360px) and (max-height:600px) {
+  :root:not(.scanborn-large-text) #battleArena[data-fen-phase] #compactBattleControls #battleControls {
+    grid-template-rows:55px 55px 44px
+  }
+}
+@media (orientation:landscape) and (min-width:540px) and (max-height:480px) {
+  body:has(#battleSection[style*="block"] #battleArena[data-fen-phase][style*="block"]) {padding:4px}
+  .game:has(#battleArena[data-fen-phase]) {display:flex;flex-direction:column}
+  .game #battleSection:has(#battleArena[data-fen-phase]) {order:-2;margin:0;padding:4px!important}
+  #battleArena[data-fen-phase] {--fen-height:clamp(108px,34vh,148px)}
+  #battleArena[data-fen-phase] #battleUtility {grid-template-columns:1.23fr 1fr 1fr;margin-bottom:3px}
+  #battleArena[data-fen-phase] #battleUtility #overloadPanel {grid-column:1}
+  #battleArena[data-fen-phase] #battleUtility summary {font-size:11px;padding:4px}
+  #battleArena[data-fen-phase] .battle-stage-3d {grid-template-columns:1fr 1fr 49%;gap:4px;padding:4px}
+  #battleArena[data-fen-phase] .battle-stage-3d::before,
+  #battleArena[data-fen-phase] .battle-stage-3d::after {width:51%}
+  #battleArena[data-fen-phase] .battle-stage-3d .battle-versus {grid-column:1/3}
+  #battleArena[data-fen-phase] .battle-stage-3d .battle-monster {padding:3px}
+  #battleArena[data-fen-phase] .battle-stage-3d .creature-artwork {min-height:0!important}
+  #battleArena[data-fen-phase] .battle-stage-3d .creature-artwork>img {height:clamp(76px,25vh,110px)!important}
+  #battleArena[data-fen-phase] .battle-stage-3d p {margin:2px 0;font-size:11px;line-height:1.2}
+  #battleArena[data-fen-phase] .battle-stage-3d .signal-label {font-size:9px;gap:2px;letter-spacing:0;margin:2px 0}
+  #battleArena[data-fen-phase] .battle-stage-3d .health-bar {height:8px;margin:3px 0 0}
+  #battleArena[data-fen-phase] .battle-stage-3d .type-identity-row {gap:2px}
+  :root:not(.scanborn-large-text) #battleArena[data-fen-phase] :is(.battle-monster>h3,.monster-family-label,.type-identity-row>small) {display:none}
+  #battleArena[data-fen-phase] #compactBattleControls {grid-row:1;grid-column:3}
+  #battleArena[data-fen-phase] #compactBattleControls #battleControls {height:100%;gap:4px;margin-top:0}
+  :root:not(.scanborn-large-text) #battleArena[data-fen-phase] #compactBattleControls #battleControls button {
+    padding:3px 2px;font-size:11px;line-height:1.14
+  }
+  :root:not(.scanborn-large-text) #battleArena[data-fen-phase] #compactBattleControls #battleControls button.core-move[data-compact-label] {font-size:0;line-height:0}
+  :root:not(.scanborn-large-text) #battleArena[data-fen-phase] #compactBattleControls #battleControls button.core-move[data-compact-label]::before {
+    content:attr(data-compact-label);font-size:11px;line-height:1.11;white-space:pre-line;display:block
+  }
+}
+@media (orientation:landscape) and (min-width:540px) and (max-height:350px) {
+  :root:not(.scanborn-large-text) #battleArena[data-fen-phase] .type-identity-row {margin:3px 0}
+  :root:not(.scanborn-large-text) #battleArena[data-fen-phase] .type-identity-row .battle-type-badge {
+    font-size:9px;letter-spacing:0;padding:3px 5px
+  }
+  :root:not(.scanborn-large-text) #battleArena[data-fen-phase] .type-identity-row .battle-type-badge ~ .battle-type-badge {display:none}
+}

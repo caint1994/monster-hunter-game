@@ -2789,3 +2789,99 @@ test(engineName+' / Lantern Marsh, The Borrowed Lights, moon drops and both beac
   assert.deepEqual(errors,[])
  }finally{await context.close()}
 });
+
+test(engineName+' / Glassfen, The Heart Beneath, three springs and the guardian',{timeout:220000},async()=>{
+ const [,options]=profiles.find(([name])=>/portrait/.test(name))||profiles[0];
+ const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ try{
+  await isolate(context);
+  const save={stage:4,area:'fen',fen:{arrived:true},sailed:true,lead:'Tideclaw',forged:true,rang:true,shell:true,visited:true,
+   wins:['rivenReef','nella'],low:true,advice:true,crest:true,message:true,sightings:['Gustrel','Coralith','Razorfinn','Emberfang','Mossback','Voltrix','Frosthorn','Zephyris','Ferravex','Gearmantis'],
+   fire:{arrived:true,briefed:true,gloves:true,vents:['eastVent','westVent'],bridge:true,won:true,crown:true},
+   wood:{arrived:true,met:true,rubbing:true,runes:['dew','fern','sun'],open:true,victory:true,sigil:true,read:true},
+   storm:{arrived:true,brief:true,rods:['west','east'],cells:['west','east'],power:true,won:true,lens:true,reply:'terra'},
+   ice:{arrived:true,met:true,bells:['westBell','midBell','eastBell'],mirrors:['west','east'],
+    bridge:true,won:true,prism:true,decoded:true,echo:{step:4}},
+   wind:{arrived:true,met:true,flock:true,mills:['westMill','eastMill'],best:[6,7,9],won:true,plume:true,read:true,flight:{step:4}},
+   iron:{arrived:true,met:true,wheels:['westWheel','eastWheel'],best:[2,3,5],won:true,key:true,home:true,rescue:{step:4}},
+   field:{cleared:[0,1,2,3,4,5,6,7,8],wild:['Gustrel']},
+   roads:{active:-1,won:[0,1,2,3,4,5,6,7,8],marsh:{step:8,glow:'gold'},foundry:{step:8},aurora:{step:9},cloud:{step:8,best:[5,6]}}};
+  await context.addInitScript(save=>{
+   if(window!==window.top||localStorage.getItem('scanbornLostChartV1'))return;
+   const lead={barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:65,xp:10,attack:23,defence:19};
+   localStorage.setItem('monsterCollection',JSON.stringify([lead]));
+   localStorage.setItem('scanbornStoryPartyV1',JSON.stringify({order:[lead.barcode],hp:[[lead.barcode,12]]}));
+   localStorage.setItem('scanbornLostChartV1',JSON.stringify(save));
+  },save);
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  async function story(){
+   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
+   return page.frames().find(f=>f.url().includes('/chart/index.html'))
+  }
+  await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
+  let frame=await story();
+  const press=(target,opts)=>options.hasTouch?target.tap(opts):target.click(opts);
+  async function tap(label){
+   const position=await frame.evaluate(label=>{
+    draw();
+    const b=buttons.find(o=>o.label===label);
+    if(!b)throw Error('Missing '+label+' in '+buttons.map(o=>o.label).join(', '));
+    return {x:b.x+b.w/2,y:b.y+b.h/2}
+   },label);
+   await press(frame.locator('#world'),{position})
+  }
+  async function visit(dest,expected){
+   const result=await frame.evaluate(dest=>{
+    go(dest);
+    for(let i=0;i<500&&(step||route.length||arrive);i++)moveFrame(160);
+    draw();
+    return modal?.type==='heartCard'?modal.page:modal?.type
+   },dest);
+   assert.equal(result,expected,dest)
+  }
+  const reload=async()=>{await page.reload({waitUntil:'domcontentloaded'});frame=await story()};
+  const close=()=>frame.evaluate(()=>closePanel());
+  const target=async dest=>assert.equal(await frame.evaluate(()=>objective().target),dest);
+  const sequence=async(...labels)=>{for(const label of labels)await tap(label)};
+
+  const dialogue=()=>frame.evaluate(()=>{while(modal?.type==='dialogue')advance()});
+  async function spring(dest){
+   await target(dest);await visit(dest,'mirrors');
+   assert.equal(await frame.evaluate(()=>{
+    mirrorAdvice(pools[modal.id],modal.mask).forEach(k=>mirrorTurn(k));releaseSpring();return modal.type
+   }),'springWon')
+  }
+  async function clue(dest,key,labels){
+   await target(dest);await visit(dest,key);await sequence(...labels);
+   assert.equal(await frame.evaluate(()=>modal.page),'entry')
+  }
+  await visit('fenTerra','dialogue');await dialogue();
+  await clue('fenWindow','window',['Left','Right','Left']);
+  for(const [wild,bell] of [['Virofang','westCap'],['Venomcoil','eastCap']]){
+   await target(wild);await visit(wild,'wild');await tap('Match signal');await frame.evaluate(()=>modal.seq.forEach(markChoice));
+   await target(bell);await visit(bell,'capSong');
+   if(wild==='Virofang')await clue('fenBud','bud',['Right'])
+  }
+  await clue('fenReeds','reed',['Surface','Middle','Bed']);
+  await visit('heart_paz','duel');await visit('fenPetal0','find');await close();
+  await sequence('Fen map','Rivals','Finds','Heart','▷  Glow garden','Back to Heart','Places','Heal · Kit ×1');
+  await reload();await target('skiff');
+  await visit('skiff','skiffRide');await frame.waitForFunction(()=>scene==='ruins');
+  await clue('fenFlood','flood',['Drain −2','Drain −2','Fill +1','Latch']);
+  await spring('dewPool');await visit('heart_teo','duel');await visit('fenPetal10','find');
+  await clue('fenMural','mural',['Guardian','Left claw','Right claw','Guardian']);await spring('twinPool');
+  await clue('fenCurrent','current',['Step +1','Leap +2','Step +1']);await spring('moonPool');
+  await visit('glassGate',undefined);await target('fenPrism');
+  await visit('heart_iris','duel');await visit('fenPetal23','find');
+  await clue('fenPrism','prism',['Turn right','Shine']);
+  await clue('fenHeart','heart',['Low','High','High','Low']);
+  await reload();await target('scorpion');await visit('scorpion','guardian');
+  assert.deepEqual(await frame.evaluate(()=>[scene,progress.fen.best,progress.fen.heart,buttons.at(-1).label]),
+   ['sanctum',[2,3,6],{step:8,glow:'gold',legacy:false,found:[0,10,23],rivals:[],used:1},'Battle Scorpionyx']);
+  await visit('toRuins',undefined);await visit('skiffBack','skiffRide');
+  await frame.waitForFunction(()=>scene==='fen');
+  assert.deepEqual((await collection(page)).map(m=>m.barcode),['FIRST-HUNT']);
+  assert.deepEqual(errors,[])
+ }finally{await context.close()}
+});

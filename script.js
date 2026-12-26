@@ -916,6 +916,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if(leaving.frost)clearFrostArena();
       if(leaving.tempest)clearTempestArena();
       if(leaving.archon)clearArchonArena();
+      if(leaving.fen)clearFenArena();
       settleArenaEncounter(leaving,false);
       battleArena.style.display="none";
       battleAgainButton.hidden=false;
@@ -11113,6 +11114,66 @@ function clearArchonArena(){
   if(strip){strip.hidden=true;strip.textContent="";}
 }
 
+// Glass Sanctum. Resolve the seed's pulse only once per turn, even when a
+// free command refreshes the panel. Guard the second phase to silence its echo.
+function forecastFen(b){
+  const f=b.fen;
+  if(f.turn===b.turn)return;
+  f.turn=b.turn;
+  const repeat=f.state==="sting"&&f.phase===2&&!f.petal&&!f.echo;
+  const phase=b.enemyHP*3<=b.enemyMaxHP?3:b.enemyHP*3<=b.enemyMaxHP*2?2:1;
+  if(phase>f.phase){
+    f.phase=phase;
+    bossVisual(phase===2?"A second heartbeat":"The glass cracks",true);
+  }
+  if(f.state==="sting"){
+    if(repeat)f.echo=true;
+    else f.state="bloom";
+  }else{
+    f.petal=false;
+    f.echo=false;
+    if(f.state==="claw"||f.phase===3)f.state="sting";
+    else f.state="claw";
+  }
+  f.split=false;
+  battleArena.dataset.fenPhase=String(f.phase);
+  battleArena.dataset.fenState=f.state;
+  const strip=document.getElementById("fenBattlePulse");
+  if(strip){
+    const canPierce=f.state==="claw"&&equippedMoves(b.player).some(key=>{
+      const move=moveDefinition(b.player,key);
+      return move.pierce&&b.playerSignal>=(move.cost||0);
+    });
+    const cue=f.state==="claw"?(canPierce?"Glass claw · Pierce to stop it":"Glass claw · Build Signal"):
+      f.state==="sting"?(f.echo?"Echo sting":f.phase===2?"Double sting":"Blackthorn Sting")+" · Guard now":
+      f.petal?"Bloom · Strike to recover HP":"Bloom · Free strike";
+    strip.textContent="Phase "+f.phase+"/3 · "+cue;
+    strip.hidden=false;
+  }
+}
+
+// An absorbed or skipped attack still consumes Guard. One petal belongs to
+// this bloom only and is spent on a landed hit, never on a redraw.
+function finishFenGuard(b){
+  if(!playerIsDefending)return "";
+  playerIsDefending=false;
+  shieldCapsuleActive=false;
+  return freeFenPetal(b);
+}
+
+function freeFenPetal(b){
+  if(b.fen.state!=="sting"||b.playerHP<=0)return "";
+  b.fen.petal=true;
+  return " Timed Guard freed a petal!";
+}
+
+function clearFenArena(){
+  delete battleArena.dataset.fenPhase;
+  delete battleArena.dataset.fenState;
+  const strip=document.getElementById("fenBattlePulse");
+  if(strip){strip.hidden=true;strip.textContent="";}
+}
+
 function updateBattleSignals() {
   if (!currentBattle) return;
   playerSignalText.textContent = currentBattle.playerSignal + " / " + MAX_SIGNAL;
@@ -11127,6 +11188,7 @@ function updateBattleSignals() {
   if(!battleFinished&&currentBattle.frost)updateWhiteout(currentBattle);
   if(!battleFinished&&currentBattle.tempest)forecastTempest(currentBattle);
   if(!battleFinished&&currentBattle.archon)forecastArchon(currentBattle);
+  if(!battleFinished&&currentBattle.fen)forecastFen(currentBattle);
   if(battleFinished){
     updateBattleHealth();storeActiveSquadState();saveActiveRivalState();
     renderSquadRoster();renderRivalRoster();return;
@@ -11719,6 +11781,7 @@ function resetBattleEndPresentation(){
   if(battleArena.dataset.frostPhase)clearFrostArena();
   if(battleArena.dataset.tempestPhase)clearTempestArena();
   if(battleArena.dataset.archonPhase)clearArchonArena();
+  if(battleArena.dataset.fenPhase)clearFenArena();
   document.getElementById("battleUtility").inert=false;
   document.getElementById("easyBattleControls").inert=false;
   battleControls.inert=false;
@@ -11758,6 +11821,11 @@ function finishBattle(won, message) {
     battleArena.dataset.tempestState="settled";
     const strip=document.getElementById("tempestBattlePulse");
     if(strip)strip.textContent=won?"Tempestalon lands · The sky clears":"The storm closes in";
+  }
+  if(completedBattle.fen){
+    battleArena.dataset.fenState="settled";
+    const strip=document.getElementById("fenBattlePulse");
+    if(strip)strip.textContent=won?"Scorpionyx opens its claws":"The glass closes · Try again";
   }
   if(completedBattle.archon){
     battleArena.dataset.archonState="settled";
@@ -12242,6 +12310,17 @@ function enemyAttack(previousAction = "") {
   const condition=conditionTurn("enemy");
   previousAction+=" "+condition.note;
   const archon=currentBattle.archon;
+  const fen=currentBattle.fen;
+  const sting=fen?.state==="sting";
+  if(fen&&(condition.skip||fen.state==="bloom"||fen.split)){
+    previousAction+=finishFenGuard(currentBattle);
+    if(fen.state==="bloom"||fen.split){
+      battleLog.textContent="TURN "+currentBattle.turn+": "+previousAction+
+        (fen.split?" Scorpionyx loses its claw strike.":" Scorpionyx rests as the seed blooms.");
+      updateBattleSignals();
+      return;
+    }
+  }
   const dominion=archon?.state==="dominion";
   if(archon&&(condition.skip||archon.state==="lift"))previousAction+=finishArchonGuard(currentBattle);
   if(archon?.state==="lift"){
@@ -12324,7 +12403,7 @@ function enemyAttack(previousAction = "") {
     currentBattle.turn-(currentBattle.lastEnemyRoleTurn||-3)>=3;
   const lethal=advancedAI?finishingHit:normalDamage>=currentBattle.playerHP&&!playerIsDefending;
   // Oaklord draws life only through unblocked roots, never a second Team Heal.
-  if(!wave&&!roots&&!dive&&!ice&&!tempest&&!archon&&!heat?.surge&&!clearFirewall&&roleReady&&!lethal&&!bossAwakened&&!canBreakGuard){
+  if(!wave&&!roots&&!dive&&!ice&&!tempest&&!archon&&!fen&&!heat?.surge&&!clearFirewall&&roleReady&&!lethal&&!bossAwakened&&!canBreakGuard){
     let roleMessage="",roleCost=40;
     if(role==="tank"&&aboutToBeHit&&!currentBattle.enemyGuard&&currentBattle.enemyHP<currentBattle.enemyMaxHP*0.7){
       currentBattle.enemyGuard=true;
@@ -12369,7 +12448,7 @@ function enemyAttack(previousAction = "") {
       return;
     }
   }
-  const shouldGuard = !wave && !roots && !currentBattle.spire && !ice && !tempest && !archon && !heat && !clearFirewall && currentBattle.turn > 1 &&
+  const shouldGuard = !wave && !roots && !currentBattle.spire && !ice && !tempest && !archon && !fen && !heat && !clearFirewall && currentBattle.turn > 1 &&
     currentBattle.enemyHP < currentBattle.enemyMaxHP * 0.47 &&
     aboutToBeHit && !currentBattle.enemyGuard &&
     (advancedAI?!finishingHit:currentBattle.playerHP>normalDamage) &&
@@ -12411,6 +12490,15 @@ function enemyAttack(previousAction = "") {
     damage=Math.max(Math.ceil(minimum),getMoveDamage(enemy,player,strength,true));
     specialMotion=true;
     action=enemy.name+" calls "+wave+" for ";
+  } else if(sting){
+    const force=fen.phase===1 ? .22 : fen.phase===2 ? .27 : .34;
+    damage=Math.max(Math.ceil(currentBattle.playerMaxHP*force),getMoveDamage(enemy,player,1.3+fen.phase*.25,true));
+    specialMotion=true;
+    action=enemy.name+" uses Blackthorn Sting for ";
+  } else if(fen){
+    damage=normalDamage;
+    enemyCore="physical";
+    action=enemy.name+" slashes with its glass claw for ";
   } else if(dominion){
     const force=archon.phase===1 ? .22 : archon.phase===2 ? .28 : .34;
     damage=Math.max(Math.ceil(currentBattle.playerMaxHP*force),getMoveDamage(enemy,player,1.25+archon.phase*.25,true));
@@ -12525,6 +12613,7 @@ function enemyAttack(previousAction = "") {
     const hit=rollCoreHit(enemyCore,damage,Math.random,enemy);
     if(!hit.damage){
       if(archon)previousAction+=finishArchonGuard(currentBattle);
+      if(fen)previousAction+=finishFenGuard(currentBattle);
       globalThis.window?.ScanbornBattleFX?.event("player","miss");
       if(currentBattle.easySpeed<=1||!currentBattle.easySpeed)globalThis.window?.scanbornReactions?.notice?.(playerBattleMonster,"MISS");
       battleLog.textContent="TURN "+currentBattle.turn+": "+previousAction+" "+enemy.name+
@@ -12546,6 +12635,7 @@ function enemyAttack(previousAction = "") {
     globalThis.window?.ScanbornBattleFX?.event("player","firewall-block");
     currentBattle.overload.firewall=false;
     if(archon)previousAction+=finishArchonGuard(currentBattle);
+    if(fen)previousAction+=finishFenGuard(currentBattle);
     if(caughtGust){
       previousAction+=" Timed Guard catches a gust!";
       playerIsDefending=false;
@@ -12574,7 +12664,7 @@ function enemyAttack(previousAction = "") {
     const factor = shieldCapsuleActive
       ? (breakingGuard ? 0.55 : 0.25)
       : (breakingGuard ? 0.8 : 0.5);
-    const guardedDamage=wave||dive||dominion||tempest?.state==="dive"||ice?.whiteout||heat?.surge||roots?.bind ? (shieldCapsuleActive ? .10 : .20) : factor;
+    const guardedDamage=wave||dive||dominion||sting||tempest?.state==="dive"||ice?.whiteout||heat?.surge||roots?.bind ? (shieldCapsuleActive ? .10 : .20) : factor;
     damage = Math.max(1, Math.ceil(damage * guardedDamage));
     const shieldText = shieldCapsuleActive
       ? "Shield Capsule absorbed the impact"
@@ -12603,6 +12693,7 @@ function enemyAttack(previousAction = "") {
   action+=actual+" damage!"+survival.note;
   currentBattle.playerHP = Math.max(0, currentBattle.playerHP - actual);
   if(dominion&&guarded)action+=secureArchonCable(currentBattle);
+  if(sting&&guarded)action+=freeFenPetal(currentBattle);
   if(ice?.whiteout&&guarded&&currentBattle.playerHP>0){
     // The shard belongs to the squad, persists through misses and cannot stack.
     ice.shard=Math.ceil(currentBattle.enemyMaxHP*(ice.phase===2 ? .18 : .12));
@@ -12618,7 +12709,7 @@ function enemyAttack(previousAction = "") {
   }
   // Story guardians use their species' own battle animations.
   const enemyMove=wave?(tide.phase===3?surgeFor(enemy).name:speciesMove(enemy,true)):
-    ice?.whiteout||dive||dominion||tempest?.state==="dive"||heat?.surge||roots?.bind?surgeFor(enemy).name:
+    ice?.whiteout||dive||dominion||sting||tempest?.state==="dive"||heat?.surge||roots?.bind?surgeFor(enemy).name:
     usedSpecialty?coreMoves[enemyCore].name:enemyCore==="breaker"?"Rift Breaker":enemyCore?speciesMove(enemy,secondaryMove):
     jamHit?"Signal Jam":specialMotion?bossMember?.bossMove:"Power Strike";
   const feedbackAffinity=!breakingGuard&&(enemyCore||specialMotion)&&globalThis.window?.scanbornReactions
@@ -12940,6 +13031,26 @@ function storyOpponentPlan(id){
     const [trainer,squad,maxLevel,area]=rival;
     return {id,title:area+" · "+trainer,trainer,names:squad.split(" "),maxLevel};
   }
+  if(id.startsWith("fen:")){
+    if(PUBLIC_BETA_CONTENT_LIMITS)return null;
+    const rival={
+      "fen:paz":["Boatwright Paz","Mossback Tideclaw Ferravex",78,"Glassfen"],
+      "fen:lio":["Gardener Lio","Briarhorn Luminala Elderbloom",78,"Glassfen"],
+      "fen:yara":["Diver Yara","Razorfinn Terravex Coralith",79,"Glassfen"],
+      "fen:renn":["Reed Piper Renn","Zephyris Mourveil Gustrel",79,"Glassfen"],
+      "fen:kiri":["Keeper Kiri","Virofang Blazetail Prismwing",80,"Glassfen"],
+      "fen:teo":["Surveyor Teo","Voltrix Bouldrake Gearmantis",80,"Sunken Ruins"],
+      "fen:marn":["Diver Marn","Riptalon Frosthorn Cindergeist",81,"Sunken Ruins"],
+      "fen:jess":["Lensmaker Jess","Psionyx Prismwing Stormvex",81,"Sunken Ruins"],
+      "fen:orin":["Archivist Orin","Nebuloom Smokewraith Gravolith",82,"Sunken Ruins"],
+      "fen:vael":["Sentry Vael","Venomcoil Cragclaw Ferravex",82,"Glass Sanctum"],
+      "fen:nell":["Miner Nell","Glacierfang Lavabastion Tremormaw",83,"Glass Sanctum"],
+      "fen:iris":["Keeper Iris","Elderbloom Virofang Solmystra",83,"Glass Sanctum"]
+    }[id];
+    if(!rival)return null;
+    const [trainer,squad,maxLevel,area]=rival;
+    return {id,title:area+" · "+trainer,trainer,names:squad.split(" "),maxLevel};
+  }
   if(id.startsWith("rail:")){
     if(PUBLIC_BETA_CONTENT_LIMITS)return null;
     const rival={
@@ -13107,6 +13218,7 @@ function storyOpponentPlan(id){
   const name=encounters[id];
   if(id==="duel:titan")return {id,title:"Guardian · "+name,names:[name],maxLevel:56,boss};
   if(id==="duel:tempest")return {id,title:"Guardian · "+name,names:[name],maxLevel:63,boss};
+  if(id==="duel:scorpionyx")return {id,title:"Guardian · "+name,names:[name],maxLevel:84,boss};
   if(id==="duel:archon")return {id,title:"Guardian · "+name,names:[name],maxLevel:72,boss};
   return {id,title:id==="riven"?"Riven · Emberfang":(boss?"Guardian · ":"Duel · ")+name,names:[name],boss};
 }
@@ -13428,6 +13540,7 @@ function startArenaBattle(tutorial = false, arenaEncounter = null) {
     arenaEncounter?.id==="duel:tyrant" ? Math.ceil(getMaxHP(enemy)*1.5*(1-starterRelief)) :
     arenaEncounter?.id==="duel:titan" ? Math.ceil(getMaxHP(enemy)*2.20*(1-starterRelief)) :
     arenaEncounter?.id==="duel:tempest" ? Math.ceil(getMaxHP(enemy)*2*(1-starterRelief)) :
+    arenaEncounter?.id==="duel:scorpionyx" ? Math.ceil(getMaxHP(enemy)*2.5*(1-starterRelief)) :
     arenaEncounter?.id==="duel:archon" ? Math.ceil(getMaxHP(enemy)*2.3*(1-starterRelief)) :
     arenaEncounter?.id==="duel:raptor" ? Math.ceil(getMaxHP(enemy)*1.3*(1-starterRelief)) :
     arenaEncounter?.id==="duel:oak" ? Math.ceil(getMaxHP(enemy)*1.22*(1-starterRelief)) :
@@ -13476,6 +13589,7 @@ function startArenaBattle(tutorial = false, arenaEncounter = null) {
   if(arenaEncounter?.id==="duel:tyrant")currentBattle.crater={phase:1,turn:0,next:2,last:0,surge:false,exposed:false};
   if(arenaEncounter?.id==="duel:titan")currentBattle.frost={phase:1,turn:0,next:2,last:0,shard:0};
   if(arenaEncounter?.id==="duel:tempest")currentBattle.tempest={phase:1,turn:0,state:null,dives:0,gusts:0,bonus:0};
+  if(arenaEncounter?.id==="duel:scorpionyx")currentBattle.fen={phase:1,turn:0,state:null,petal:false,echo:false,split:false};
   if(arenaEncounter?.id==="duel:archon")currentBattle.archon={phase:1,turn:0,state:null,cables:0,bonus:0};
   if(arenaEncounter?.id==="duel:raptor")currentBattle.spire={phase:1,turn:0,next:2,last:0,opening:0};
   if(arenaEncounter?.id==="duel:oak")currentBattle.roots={phase:1,turn:0,next:2,last:0,bind:false,cut:false};
@@ -13532,6 +13646,18 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
   }
 
   const archon=currentBattle.archon;
+  const fen=currentBattle.fen;
+  if(fen?.state==="claw"&&breaker){
+    fen.split=true;
+    blockedMessage+=" Pierced the glass claw!";
+  }else if(fen?.state==="bloom"&&fen.petal){
+    fen.petal=false;
+    const heal=Math.min(currentBattle.playerMaxHP-currentBattle.playerHP,Math.ceil(currentBattle.playerMaxHP*.07));
+    const burst=Math.ceil(currentBattle.enemyMaxHP*.10);
+    currentBattle.playerHP+=heal;
+    effective+=burst;
+    blockedMessage+=" Petal burst! +"+burst+" damage."+(heal?" +"+heal+" HP.":"");
+  }
   if(archon?.state==="brace"&&breaker){
     effective=Math.ceil(effective*1.5);
     blockedMessage+=" Pierced the brace! +50% damage.";
@@ -13766,7 +13892,8 @@ function resolveOffensiveTurn(action,key){
     }
   }
   // A piercing move can interrupt a charging bind even for slower partners.
-  if(battle.spire?.grounded||battle.tempest?.state==="eye"||battle.archon?.state==="lift"||(battle.roots?.bind&&moveDefinition(player,key).pierce)||!enemyHasInitiative(player,battle.enemy,key)){act();return;}
+  const fenOpening=battle.fen?.state==="bloom"||(battle.fen?.state==="claw"&&moveDefinition(player,key).pierce);
+  if(fenOpening||battle.spire?.grounded||battle.tempest?.state==="eye"||battle.archon?.state==="lift"||(battle.roots?.bind&&moveDefinition(player,key).pierce)||!enemyHasInitiative(player,battle.enemy,key)){act();return;}
   lockBattleTurn(battle);
   enemyAttack(battle.enemy.name+(coreMoves[key]?.priority<0?" acts first (heavy move charges).":" acts first (Speed)."));
   const firstAction=battleLog.textContent;

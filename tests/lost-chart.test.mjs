@@ -1021,3 +1021,40 @@ test('Lantern Marsh allows side rivals on arrival and requires the local clue on
   assert.deepEqual(available(legacy),[...side,...main]);
   assert.deepEqual(available({...legacy,marsh:{step:0}}),[...side,...main]);
 });
+
+test('Glassfen keeps rivals on their own island and reopens Scorpionyx after all three springs, including legacy saves',()=>{
+  const ids=['fen:paz','fen:lio','fen:yara','fen:renn','fen:kiri','duel:fenSpar',
+    'fen:teo','fen:marn','fen:jess','fen:orin','fen:vael','fen:nell','fen:iris','duel:scorpionyx',
+    'fen:','fen:Paz','fen:unknown','fen:iris:2','fen:scorpionyx'];
+  function available(area,changes={},options={}){
+    const launched=[];
+    const {game,frame,slot}=fixture(!!options.beta,{battle:id=>{launched.push(id);return true}});
+    const fen={arrived:true,bells:['westCap','eastCap'],best:[2,3,6],...changes};
+    const save=JSON.stringify({stage:4,area,fen,roads:{active:options.active??-1}});
+    game.start();frame().scanbornChart.write(save);
+    for(const id of ids){
+      game.close();game.start();
+      const host=frame().scanbornChart;host.ready();
+      const ok=options.preview?host.practice(id,()=>{}):host.battle(id,()=>{});
+      assert.equal(ok,launched.includes(id),id);
+      assert.equal(slot.value,save)
+    }
+    return launched
+  }
+  assert.deepEqual(available('fen',{bells:[],best:[]}),ids.slice(0,6));
+  assert.deepEqual(available('ruins',{best:[]}),ids.slice(6,10));
+  assert.deepEqual(available('sanctum'),ids.slice(10,14));
+  assert.deepEqual(available('sanctum',{best:[4,8,10],won:true,seed:true,plant:'wood'}),ids.slice(10,14));
+  for(const bells of [[],['eastCap','eastCap'],['westCap'],'westCap eastCap']){
+    for(const area of ['ruins','sanctum'])assert.deepEqual(available(area,{bells}),[])
+  }
+  for(const best of [null,[],[1,3,6],[2,2,6],[2,3,5],[2,3,'6'],[2,3,6.5]])assert.deepEqual(available('sanctum',{best}),[]);
+  for(const area of ['fen','ruins','sanctum']){
+    assert.deepEqual(available(area,{arrived:false}),[]);
+    assert.deepEqual(available(area,{},{active:8}),[]);
+    assert.deepEqual(available(area,{},{beta:true}),[]);
+    assert.deepEqual(available(area,{},{beta:true,preview:true}),[])
+  }
+  assert.deepEqual(available('iron'),[]);
+  assert.deepEqual(available('fen',{},{preview:true}),ids.slice(0,14))
+});
