@@ -379,7 +379,7 @@ test("abandoning a queued story turn restores the selected team and invalidates 
 
 test("preview battles use a stand-in, disable items and leave saves untouched even on a win",async()=>{
   for(const [id,roster=[]] of [["riven"],["riven",[starter]],["pier:voltrix"],["pier:angler"],["cut:blazetail"],["cut:miner"],
-                           ["copper:ferravex"],["copper:pax"]]){
+                           ["copper:ferravex"],["copper:pax"],["aurora:fen"],["aurora:mask"]]){
     const app=world(roster);
     const before=Array.from(app.storage),outcomes=[];
     assert.equal(app.read("monsterInventory").potion,2);
@@ -1116,4 +1116,67 @@ test("Ignoring Sky Dive gives no opening, losing leaves the checkpoint and retry
   open(app,"duel:raptor");
   assert.equal(arena.spirePhase,"1");
   assert.match(app.el("spireBattlePulse").textContent,/Sky Dive next turn/);
+});
+
+function spineSlot(wins,step){
+  return JSON.stringify({stage:4,roads:{active:5,won:[0,1,2,3,4],beaten:[0,0,0,0,0,wins],aurora:{step}}});
+}
+
+async function crossSpine(app,outcome){
+  // A lone Tideclaw can use Rift Breaker against opponents that resist Aqua.
+  for(let t=0;t<32&&!outcome.length;t++){
+    await app.el(app.el("breakerButton").disabled?"attackButton":"breakerButton").click();
+  }
+}
+
+test("Aurora Spine's five side teams and Masked Seeker give EXP without granting captures, ladder wins or road progress",async()=>{
+  const teams=new Set();
+  for(const [key,trainer,wins,step,cap] of [
+    ["fen","Scout Fen",0,0,49],["mari","Medic Mari",1,2,50],["kit","Sledder Kito",2,4,51],
+    ["orin","Climber Orin",3,5,52],["vale","Archivist Vale",4,6,53],["mask","Masked Seeker",4,7,54]
+  ]){
+    const app=world([{...starter,level:25}]),slot=spineSlot(wins,step);
+    app.bridge.write(slot);
+    const id="aurora:"+key,plan=app.bridge.plan(id);
+    assert.equal(plan.trainer,trainer);
+    assert.equal(plan.maxLevel,cap);
+    assert.equal(new Set(plan.names).size,3);
+    if(key==="mask")assert.deepEqual([...plan.names],["Prismwing","Gearmantis","Stormvex"]);
+    teams.add(plan.names.join(" "));
+    const outcome=open(app,id);
+    assert.ok(app.el("battleLog").textContent.includes(trainer));
+    await crossSpine(app,outcome);
+    assert.deepEqual(outcome,[true],trainer);
+    assert.ok(Number(metrics(app)["Squad EXP"])>0);
+    await returnToWorld(app);
+    assert.equal(app.bridge.read(),slot);
+    assert.deepEqual(collection(app).map(m=>m.barcode),[starter.barcode]);
+    for(const ladder of ["standardCleared","rivalCleared"])assert.equal(app.read("monsterDiscoveryExpansion")?.[ladder]||0,0);
+  }
+  assert.equal(teams.size,6);
+});
+
+test("a lone Tideclaw can pass all five Aurora Spine gates and retry a lost transmission battle",async()=>{
+  for(const [wins,step] of [1,4,5,6,9].entries()){
+    const app=world([{...starter,level:25}]);
+    app.bridge.write(spineSlot(wins,step));
+    const id=wins?"route:5:"+wins:"route:5",outcome=open(app,id);
+    await crossSpine(app,outcome);
+    assert.deepEqual(outcome,[true],id);
+  }
+  const app=world([{...starter,level:18}]);
+  app.bridge.write(spineSlot(4,7));
+  const first=open(app,"aurora:mask");
+  await fight(app,true);
+  assert.deepEqual(first,[false]);
+  await returnToWorld(app);
+  assert.equal(collection(app)[0].xp,starter.xp);
+  assert.equal(app.bridge.read(),spineSlot(4,7));
+  app.bridge.party("centre");
+  const retry=open(app,"aurora:mask");
+  await crossSpine(app,retry);
+  assert.deepEqual(retry,[true]);
+  await returnToWorld(app);
+  app.bridge.write(spineSlot(4,8));
+  assert.equal(app.bridge.battle("aurora:mask",()=>assert.fail("already defeated")),false);
 });

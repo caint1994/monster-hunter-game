@@ -107,6 +107,11 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       const cut=id.startsWith('cut:');
       const fern=id.startsWith('fern:');
       if(fern&&!/^fern:(lyle|hazel|syl|arlo|briarhorn)$/.test(id))return false;
+      const aurora=id.startsWith('aurora:');
+      const spine=id==='route:5'||id.startsWith('route:5:');
+      if(aurora&&!/^aurora:(fen|mari|kit|orin|vale|mask)$/.test(id))return false;
+      if(spine&&!/^route:5(?::[1-4])?$/.test(id))return false;
+      if(beta&&(aurora||spine))return false;
       const copper=id.startsWith('copper:');
       if(copper&&!/^copper:(pax|kite|brix|pip|sola|ferravex)$/.test(id))return false;
       const fall=id.startsWith('fall:');
@@ -208,6 +213,23 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
           if(id==='copper:ferravex'&&(!traced||clear))return false;
           if((id==='copper:sola'||id==='route:4:3')&&!clear)return false;
         }
+        if(aurora||spine){
+          const roads=p.roads;
+          if(roads?.active!==5||!Array.isArray(roads.won)||![0,1,2,3,4].every(i=>roads.won.includes(i)))return false;
+          const done=roads.won.includes(5),wins=done?5:(roads.beaten?.[5]??0);
+          if(!done&&(!Number.isInteger(wins)||wins<0||wins>4))return false;
+          const step=roads.aurora?.step;
+          if(aurora){
+            const key=id.slice(7);
+            if(key==='mask'){
+              if(wins<4||step!==7)return false;
+            }else if(wins<['fen','mari','kit','orin','vale'].indexOf(key))return false;
+          }else{
+            // Require the investigation for the next fight. Legacy wins still allow rematches.
+            const n=Number(id.split(':')[2]||0);
+            if(n>wins||n===wins&&(!Number.isInteger(step)||step<[1,4,5,6,9][n]||step>9))return false;
+          }
+        }
         if(id.startsWith('route:')){
           const [,road,slotIndex='0']=id.split(':'),i=Number(road);
           if(p.roads?.active!==i)return false;
@@ -299,7 +321,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261226-spire1';
+    frame.src='chart/index.html?v=20261226-aurora1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();

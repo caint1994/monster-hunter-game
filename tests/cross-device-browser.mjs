@@ -1981,3 +1981,128 @@ test(engineName+' / Stormspire blackout, Gearmantis rescue, fifteen shards, aeri
   assert.deepEqual(errors,[])
  }finally{await context.close()}
 });
+
+test(engineName+' / Aurora Spine, both rescues, the masked Seeker, future call and legacy cable pass',{timeout:180000},async()=>{
+ const [,options]=profiles.find(([name])=>/portrait/.test(name))||profiles[0];
+ const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ try{
+  await isolate(context);
+  const save={stage:4,area:'summit',sailed:true,lead:'Tideclaw',forged:true,rang:true,shell:true,visited:true,
+   wins:['rivenReef','nella'],low:true,advice:true,crest:true,message:true,sightings:['Gustrel','Coralith','Razorfinn','Emberfang','Mossback','Voltrix'],
+   fire:{arrived:true,briefed:true,gloves:true,vents:['eastVent','westVent'],bridge:true,won:true,crown:true},
+   wood:{arrived:true,met:true,rubbing:true,runes:['dew','fern','sun'],open:true,victory:true,sigil:true,read:true},
+   storm:{arrived:true,brief:true,rods:['west','east'],cells:['west','east'],power:true,won:true,lens:true,reply:'terra'},
+   field:{cleared:[0,1,2,3,4,5]},roads:{active:-1,won:[0,1,2,3,4]}};
+  await context.addInitScript(save=>{
+   if(window!==window.top||localStorage.getItem('scanbornLostChartV1'))return;
+   const lead={barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:74,xp:10,attack:23,defence:19};
+   localStorage.setItem('monsterCollection',JSON.stringify([lead]));
+   localStorage.setItem('scanbornStoryPartyV1',JSON.stringify({order:[lead.barcode],hp:[[lead.barcode,12]]}));
+   localStorage.setItem('scanbornLostChartV1',JSON.stringify(save));
+  },save);
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  async function story(){
+   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
+   return page.frames().find(f=>f.url().includes('/chart/index.html'))
+  }
+  await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
+  let frame=await story();
+  const press=(target,opts)=>options.hasTouch?target.tap(opts):target.click(opts);
+  async function tap(label){
+   const position=await frame.evaluate(label=>{
+    draw();
+    const b=buttons.find(o=>o.label===label);
+    if(!b)throw Error('Missing '+label+' in '+buttons.map(o=>o.label).join(', '));
+    return {x:b.x+b.w/2,y:b.y+b.h/2}
+   },label);
+   await press(frame.locator('#world'),{position})
+  }
+  async function visit(dest,expected){
+   const result=await frame.evaluate(dest=>{
+    go(dest);
+    for(let i=0;i<500&&(step||route.length||arrive);i++)moveFrame(160);
+    draw();
+    return modal?.type==='ghostCard'?modal.page:modal?.type
+   },dest);
+   assert.equal(result,expected,dest)
+  }
+  const reload=async()=>{await page.reload({waitUntil:'domcontentloaded'});frame=await story()};
+  const close=()=>frame.evaluate(()=>closePanel());
+  const map=async tab=>{await close();await tap('Spine map');await tap(tab)};
+  async function collect(a,b){
+   for(let i=a;i<b;i++)await visit('iceStar'+i,'cache');
+   assert.equal(await frame.evaluate(()=>progress.roads.aurora.found.length),b)
+  }
+  const advance=async n=>{
+   assert.equal(await frame.evaluate(n=>{
+    openPanel('roadBattle',{i:5,n});endRouteBattle(5,true);closePanel();
+    return roadWins(5)
+   },n),n+1)
+  };
+  async function buttonsInOrder(...labels){for(const k of labels)await tap(k)}
+  const target=async kind=>assert.equal(await frame.evaluate(()=>roadGoal().target),kind);
+  await visit('tram','call');
+  assert.deepEqual(await frame.evaluate(()=>[scene,progress.roads.active,world.W,world.H]),['trail',5,120,94]);
+  await tap('Find Riven');
+  assert.equal(await frame.evaluate(()=>{
+   for(let i=0;i<500&&(step||route.length||arrive);i++)moveFrame(160);
+   return modal.page
+  }),'answer');
+  await target('roadRival');
+  await map('Case');await buttonsInOrder('Rivals','Stars','13–15','Trail');
+  await visit('roadNote','chartNote');await visit('ghostFen','duel');await collect(0,2);
+  await map('Trail');await tap('Heal · Kit ×2');
+  assert.equal(await frame.evaluate(()=>progress.roads.aurora.used),1);
+  await advance(0);await target('ghostStation');
+  await visit('ghostMari','duel');await collect(2,5);
+  await visit('roadRival1','tune');await buttonsInOrder('Channel C','Channel B');
+  await visit('ghostPrints','prints');await buttonsInOrder('Ski lines','Boots');
+  await visit('ghostTali','rescue');await buttonsInOrder('Bottom','Top','Middle','Middle','Bottom');
+  await reload();await target('roadRival1');
+  await advance(1);await visit('ghostKit','duel');await collect(5,8);
+  await visit('ghostWes','rescue');await buttonsInOrder('Bottom','Bottom','Middle','Top','Middle');
+  await map('Stars');await tap('✓  Fir Hollow');
+  assert.deepEqual(await frame.evaluate(()=>[player.x,player.y]),[7,77]);
+  await advance(2);await visit('ghostOrin','duel');await collect(8,11);
+  await visit('ghostSpring','spring');await tap('Rest for free');
+  await visit('ghostWreck','wreck');await buttonsInOrder('Recorder','Anchor','Manifest');
+  await advance(3);await target('ghostDoor');await visit('ghostVale','duel');await collect(11,14);
+  assert.equal(await frame.evaluate(()=>pathTo(player,[loc(97,68)])),null);
+  await visit('ghostDoor','lock');await buttonsInOrder('7','4','1','7');await reload();
+  await target('ghostMask');
+  await visit('ghostMask','mask');await tap('Battle Masked Seeker');
+  await page.locator('#battleArena').waitFor({state:'visible'});
+  await noOverflow(page,engineName+' Masked Seeker');
+  const result=page.locator('#battleResult');
+  for(let i=0;i<40;i++){
+   await page.waitForFunction(()=>document.getElementById('battleResult').style.display==='block'||
+    !document.getElementById('attackButton').disabled);
+   if(await result.isVisible())break;
+   const breaker=page.locator('#breakerButton');
+   await press(await breaker.isEnabled()?breaker:page.locator('#attackButton'))
+  }
+  await result.waitFor({state:'visible'});
+  assert.match(await result.locator('#battleResultTitle').textContent(),/VICTORY/);
+  assert.equal(await frame.evaluate(()=>JSON.parse(chartHost.read()).roads.aurora.step),8);
+  await press(result.getByRole('button',{name:'Continue story',exact:true}));
+  frame=await story();await target('ghostTape');
+  await visit('ghostTape','tape');await tap('Compare timestamps');
+  assert.equal(await frame.evaluate(()=>modal.page),'future');
+  await reload();await target('roadRival4');
+  await advance(4);await collect(14,15);await reload();
+  assert.deepEqual(await frame.evaluate(()=>[progress.roads.aurora,!!objectFor('ghostMask'),roadGoal().target]),
+   [{step:9,rivals:[],found:Array.from({length:15},(_,i)=>i),used:1},false,'eastRoad']);
+  await visit('eastRoad','cable');
+  assert.deepEqual(await frame.evaluate(()=>{disembark();return [scene,objective().target,progress.storm.reply]}),['pass','eira','terra']);
+  const roster=await collection(page);
+  assert.deepEqual(roster.map(m=>m.barcode),['FIRST-HUNT']);assert.ok(roster[0].xp>10||roster[0].level>74);
+  const old={...save,area:'pass',ice:{arrived:true},roads:{active:5,back:true,won:[0,1,2,3,4,5]}};
+  await page.evaluate(p=>localStorage.setItem('scanbornLostChartV1',JSON.stringify(p)),old);
+  await reload();await target('westRoad');
+  assert.equal(await frame.evaluate(()=>roadWins(5)),5);
+  await visit('westRoad','cable');
+  assert.deepEqual(await frame.evaluate(()=>{disembark();return [scene,player.x,player.y]}),['summit',16,14]);
+  assert.deepEqual(errors,[])
+ }finally{await context.close()}
+});

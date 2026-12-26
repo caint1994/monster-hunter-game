@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const source=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
-const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','copper','moonwake','moon-scenes','emberfall','hollow','spire',
+const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','copper','aurora','moonwake','moon-scenes','emberfall','hollow','spire',
   'dusk-and-starfall','undersea-and-emberdeep','wellspring','awakening','world','rivals','duels'];
 const scripts=chapters.map(name=>[name,new vm.Script(source('chart/'+name+'.js'),{filename:name+'.js'})]);
 
@@ -58,7 +58,8 @@ test('all 90 rival battles use the advertised squads and open each road only on 
   for(let i=0;i<15;i++){
     const count=run('rivalCount('+i+')');
     assert.equal(count,2+Math.round(i*8/14));
-    if(i)assert.ok(run('roadWidth('+i+')>roadWidth('+(i-1)+')'));
+    // Aurora Spine now spans six ridges. Preserve every other route’s original width.
+    assert.equal(run('roadWidth('+i+')'),[63,96,97,98,99,120,105,113,121,129,137,145,153,161,169][i]);
     run('progress.roads.active='+i);
     const names=new Set();
     for(let n=0;n<count;n++){
@@ -82,6 +83,7 @@ test('all 90 rival battles use the advertised squads and open each road only on 
         run("meetRoad(objectFor('copperEngineer'));meetRoad(objectFor('copperTag'));meetRoad(objectFor('copperBeast'));copper.engage()");
         assert.equal(settle('copper:ferravex').roads.copper.clear,true);
       }
+      if(i===5)run('progress.roads.aurora.step='+[1,4,5,6,9][n]);
       const id='route:'+i+(n?':'+n:'');
       const trainer=run('routeTrainer('+i+','+n+')');
       assert.equal(plan(id).trainer,trainer.name);
@@ -836,4 +838,85 @@ test('Stormspire aerials, sky pads and healing kits are unique and only availabl
  assert.equal(run('arrayRecord(progress.storm.array,true,true).used'),1);
  const invalid=run("arrayRecord({posts:['grid','summit','spire','spire'],lit:['spire','grid'],trace:1,breakers:[1,0],isolated:true,rivals:['nia','nia','ren','din'],found:[-1,1,1,3,7,11,42],used:90})");
  assert.deepEqual(JSON.parse(JSON.stringify(invalid)),{trace:1,breakers:[],isolated:false,lit:['spire'],posts:['spire'],rivals:['nia'],found:[1,3],used:2})
+});
+
+function spine(wins=0,step=0){
+ const w=world();
+ w.run(`scene='trail';world={post:{x:10,y:26}};
+  progress.roads=restoreRoads({stage:4,roads:{active:5,won:[0,1,2,3,4],beaten:[2,3,3,4,4,${wins}],aurora:{step:${step}}}});
+  aurora.setNames()`);
+ return w
+}
+
+test('Aurora Spine alternates the investigation and the five gates, preserving a failed masked duel',()=>{
+ const {run,requests,settle,writes}=spine();
+ const meet=k=>run("meetRoad(objectFor('"+k+"'))");
+ const target=k=>assert.equal(run('roadGoal().target'),k);
+ const select=(...steps)=>steps.forEach(n=>run('aurora.choose('+n+')'));
+ const main=n=>{
+  const key=n?'roadRival'+n:'roadRival';target(key);
+  meet(key);run('challengeRoad(5)');settle('route:5'+(n?':'+n:''));
+  assert.equal(run('roadWins(5)'),n+1)
+ };
+ target('ghostRiven');meet('roadRival');run('challengeRoad(5)');
+ assert.equal(requests.length,0);
+ meet('ghostRiven');main(0);target('ghostStation');
+ meet('ghostStation');select(0,2);target('ghostStation');
+ select(1);target('ghostPrints');meet('ghostPrints');select(0,1,2);target('ghostTali');
+ meet('ghostTali');select(2,0,1,1);target('ghostTali');select(2);
+ main(1);target('ghostWes');
+ meet('ghostWes');select(2,2,1,0,1);main(2);target('ghostWreck');
+ meet('ghostWreck');select(0,0,1);target('ghostWreck');select(2);main(3);
+ target('ghostDoor');assert.equal(run('aurora.open()'),false);
+ meet('ghostDoor');select(1,0);assert.equal(run('modal.code.length'),0);
+ select(1,2,0);assert.equal(writes.at(-1).roads.aurora.step,7);
+ run('progress.roads=restoreRoads(progress)');target('ghostMask');
+ assert.equal(run('!!objectFor("ghostTape")'),false);
+ meet('ghostMask');run('aurora.engage()');settle('aurora:mask',{won:false});target('ghostMask');
+ meet('ghostMask');run('aurora.engage()');settle('aurora:mask');target('ghostTape');
+ assert.equal(run('!!objectFor("ghostMask")'),false);
+ meet('roadRival4');run("challengeRoad(5);openPanel('roadBattle',{i:5,n:4});endRouteBattle(5,true)");
+ assert.equal(requests.length,0);target('ghostTape');
+ meet('ghostTape');run('aurora.decode()');
+ assert.equal(writes.at(-1).roads.aurora.step,9);
+ main(4);target('eastRoad');
+ assert.equal(run('progress.roads.aurora.rivals.length'),0)
+});
+
+test('Aurora optional rivals, fifteen stars, healing, and old passes persist without duplicate progress',()=>{
+ const {run,settle,chartHost}=spine();
+ const old=run("progress.roads=restoreRoads({stage:4,roads:{active:5,back:true,won:[0,1,2,3,4,5]}})");
+ assert.equal(old.aurora.step,0);assert.equal(run('roadGoal().target'),'westRoad');
+ assert.equal(run('nextGate()'),Infinity);
+ for(const [id,key] of [['Fen','fen'],['Mari','mari'],['Kit','kit'],['Orin','orin'],['Vale','vale']]){
+  const start=()=>run("meetRoad(objectFor('ghost"+id+"'));aurora.engage()");
+  start();settle('aurora:'+key,{won:false});
+  start();settle('aurora:'+key);
+  start();settle('aurora:'+key,{checkpoint:false})
+ }
+ run("for(const o of aurora.objects().filter(o=>o.kind.startsWith('iceStar'))){aurora.meet(o);aurora.meet(o)}");
+ assert.equal(run('progress.roads.aurora.found.length'),15);
+ const team={order:['A'],roster:[{code:'A',hp:5,max:5}]};
+ chartHost.party=op=>op?false:team;
+ run('const towns={refreshAfterBattle(){}};aurora.heal()');
+ team.roster[0].hp=1;run('aurora.heal()');
+ assert.equal(run('progress.roads.aurora.used'),0);
+ chartHost.party=op=>op==='centre'?true:team;
+ run('aurora.heal();aurora.meet(objectFor("ghostRiven"))');
+ const saved=run('restoreRoads(progress)');
+ assert.equal(saved.aurora.used,1);assert.equal(saved.aurora.rivals.length,5);
+ assert.equal(saved.aurora.step,1);assert.ok(saved.won.includes(5));
+ assert.equal(run('roadGoal().target'),'ghostStation');
+ assert.equal(run('nextGate()'),Infinity)
+});
+
+test('Aurora restores only reachable clues, rivals and one-time rewards on partial passes',()=>{
+ for(const [n,max,cap] of [[0,1,2],[1,4,5],[2,5,8],[3,6,11],[4,9,14]]){
+  const {run}=spine(n,max);
+  assert.equal(run('progress.roads.aurora.step'),max);
+  const p=run("Object.assign(progress.roads.aurora,{step:10,rivals:['fen','fen','mari','kit','orin','vale','mask'],found:[-2,0,0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15],used:500});restoreRoads(progress)");
+  assert.equal(p.aurora.step,0);assert.equal(p.aurora.rivals.length,n+1);
+  assert.equal(p.aurora.found.length,cap);assert.equal(p.aurora.used,cap);
+  assert.equal(p.beaten[5]||0,n)
+ }
 });
