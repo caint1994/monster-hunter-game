@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const source=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
-const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','copper','aurora','cloudwalk','foundry-run','moonwake','moon-scenes','emberfall','hollow','spire','frostlock','skyreach',
+const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','copper','aurora','cloudwalk','foundry-run','iron-rail','moonwake','moon-scenes','emberfall','hollow','spire','frostlock','skyreach',
   'dusk-and-starfall','undersea-and-emberdeep','wellspring','awakening','world','rivals','duels'];
 const scripts=chapters.map(name=>[name,new vm.Script(source('chart/'+name+'.js'),{filename:name+'.js'})]);
 
@@ -1185,4 +1185,84 @@ test('Older Foundry Run crossings keep both exits, optional duels, twenty one-ti
  assert.deepEqual([...saved.found],Array.from({length:20},(_,i)=>i));
  assert.equal(saved.step,1);assert.equal(run('roadGoal().target'),'runTicket');
  assert.equal(run('nextGate()'),Infinity)
+});
+
+function ironLines(){
+ const w=world();
+ w.run(`scene='iron';progress.area=scene;progress.iron=newIron();progress.iron.arrived=true;
+  progress.field={wild:[],cleared:[]};progress.sightings=[];
+  const station=k=>ironRail.meet(ironRail.items().find(o=>o.kind===k));
+  const district=id=>{scene=progress.area=id;closePanel()};
+  const wheels=()=>{progress.iron.wheels=['westWheel','eastWheel'];progress.sightings.push(...metalKinds)};
+  const completed=n=>{progress.iron.best=railLines.map((p,i)=>i<n?p.par:0)};
+  const savedIron=()=>restoreIron(progress,true,[])`);
+ return w
+}
+
+test('Ironveil tracks Flight 07 through both sidings and locks the rescue cradle before the boss',()=>{
+ const {run,settle}=ironLines();
+ const goal=k=>assert.equal(run('ironGoal().target'),k);
+ const meet=k=>run("station('"+k+"')");
+ const press=(...keys)=>keys.forEach(i=>run('ironRail.choose('+i+')'));
+ const step=n=>assert.equal(run('savedIron().rescue.step'),n);
+ goal('railSora');meet('ironClock');press(2,2,1);step(0);
+ run('progress.iron.met=true');goal('ironClock');meet('ironClock');
+ press(0,0,0,0,0);assert.equal(run('modal.hour'),12);press(2);assert.equal(run('modal.hour'),1);
+ press(1);step(0);press(2,2,2,2,2,2,1);step(1);goal('Ferravex');
+ run("wheels();district('tunnels')");goal('railWest');meet('ironRelay');press(0,0,1);step(1);
+ run('completed(1)');goal('ironRelay');meet('ironRelay');press(1,0,1);step(1);
+ press(1,2,0,0,1);step(2);goal('railEast');meet('ironWinch');press(2);step(2);
+ run('completed(2)');goal('ironWinch');meet('ironWinch');press(2,2,2,0,0,0,1);step(3);
+ goal('railMid');run('completed(3)');goal('forgeGate');
+ run("district('foundry');ironRail.guardian()");goal('ironCradle');assert.equal(run('modal'),null);
+ meet('ironCradle');press(1,2,1);step(3);press(0,1);step(4);goal('steelBoss');
+ run('ironRail.guardian()');assert.equal(run('modal.page'),'guardian');
+ run("lineup('archon')");settle('duel:archon',{won:false});assert.equal(run('savedIron().won'),false);
+ run("ironRail.guardian();lineup('archon')");settle('duel:archon');goal('steelBoss');
+ run('ironRail.family();ironRail.finish()');assert.equal(run('savedIron().home'),false);
+ run('takeBrassKey();unlockCoach();reunion();advance();advance();advance()');
+ assert.equal(run('modal.page'),'family');run('ironRail.finish()');
+ assert.equal(run('savedIron().home'),true);assert.equal(run('modal.type'),'forgeEnd')
+});
+
+test('Ironveil restores only accessible tags and rivals, and keeps legacy passes and reunions intact',()=>{
+ const {run}=ironLines();
+ run("progress.iron.met=true;wheels();completed(3);delete progress.iron.rescue;progress.iron=savedIron();district('foundry')");
+ assert.equal(run('savedIron().rescue.legacy'),true);
+ run('ironRail.guardian()');assert.equal(run('modal.page'),'guardian');
+ run('Object.assign(progress.iron,{won:true,key:true,home:true});delete progress.iron.rescue;progress.iron=savedIron()');
+ assert.equal(run('ironGoal().target'),'toTunnel');
+ run("district('iron');station('ironClock');ironRail.choose(2);ironRail.choose(2);ironRail.choose(1)");
+ assert.equal(run('savedIron().home'),true);assert.equal(run('savedIron().rescue.step'),1);
+ const s=run(`completed(0);progress.iron.rescue={step:4,legacy:true,found:[0,0,8,14,15,19,-2],rivals:['jin','jin','uma','wren','extra'],used:5};savedIron()`);
+ assert.equal(s.home,false);assert.equal(s.rescue.legacy,false);assert.equal(s.rescue.step,0);
+ assert.deepEqual([...s.rescue.found],[0,8,14]);assert.equal(s.rescue.used,3);
+ assert.deepEqual([...s.rescue.rivals],['wren','jin']);
+ run("progress.iron.wheels=[]");assert.deepEqual([...run('savedIron().rescue.found')],[0])
+});
+
+test('All eight railway rivals support retries, and the twenty kits only charge for successful heals',()=>{
+ const {run,settle,chartHost}=ironLines();
+ run('progress.iron.met=true;wheels();completed(3)');
+ for(const [area,keys] of Object.entries({iron:['wren','ivo','pia'],tunnels:['orin','jin','rosa'],foundry:['zed','uma']})){
+  run("district('"+area+"')");
+  for(const key of keys){
+   const fight=()=>run("ironRail.meet(ironRail.people().find(o=>o.key==='"+key+"'));ironRail.engage()");
+   const id='rail:'+key;
+   fight();settle(id,{won:false});
+   assert.equal(run("progress.iron.rescue.rivals.includes('"+key+"')"),false);
+   fight();settle(id);fight();settle(id,{checkpoint:false})
+  }
+  run('for(const o of ironRail.items().filter(o=>o.n!==undefined)){ironRail.meet(o);ironRail.meet(o)}');
+  assert.equal(run('ironRail.items().some(o=>o.n!==undefined)'),false)
+ }
+ const team={order:['A'],roster:[{code:'A',hp:5,max:5}]};
+ chartHost.party=op=>op?false:team;
+ run('const towns={refreshAfterBattle(){}};ironRail.heal()');
+ team.roster[0].hp=1;run('ironRail.heal()');assert.equal(run('progress.iron.rescue.used'),0);
+ chartHost.party=op=>op==='centre'?true:team;
+ run('ironRail.heal(true);ironRail.heal()');
+ const saved=run('savedIron().rescue');
+ assert.equal(saved.used,1);assert.equal(saved.rivals.length,8);
+ assert.deepEqual([...saved.found],Array.from({length:20},(_,i)=>i))
 });

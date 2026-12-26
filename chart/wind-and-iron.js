@@ -3123,7 +3123,7 @@ const ironHerd=metalKinds.map((kind,i)=>{
  return {kind,i,x,y,type:'wild',action:'Meet',home:{x,y},dir:i?'left':'right',t:0,phase:0,next:i*450}
 });
 function newIron(){
- return {arrived:false,met:false,wheels:[],best:[0,0,0],won:false,key:false,home:false,tool:false,delivered:false,spar:false,pin:false}
+ return {rescue:{step:0,legacy:false,found:[],rivals:[],used:0},arrived:false,met:false,wheels:[],best:[0,0,0],won:false,key:false,home:false,tool:false,delivered:false,spar:false,pin:false}
 }
 function restoreIron(data,eligible,sightings){
  const s=newIron(),v=data.iron;
@@ -3145,16 +3145,17 @@ function restoreIron(data,eligible,sightings){
  s.won=lineClear(2,s)&&v.won===true;s.key=s.won&&v.key===true;s.home=s.key&&v.home===true;
  s.tool=s.wheels.length===2&&v.tool===true;s.delivered=s.tool&&v.delivered===true;
  s.spar=v.spar===true;s.pin=allOnPar(s)&&v.pin===true;
+ ironRail.restore(s,v.rescue);
  return s
 }
 function ironChart(id){
- if(id==='foundry')return maps.foundry=maps.foundry??buildForgeHall();
+ if(id==='foundry')return maps.foundry=maps.foundry??expandIronveil(buildForgeHall(),id);
  if(id==='iron'){
   const live=progress.iron.wheels.length===2;
-  return maps[live?'ironOpen':'ironIdle']=maps[live?'ironOpen':'ironIdle']??buildIronveil(live)
+  return maps[live?'ironOpen':'ironIdle']=maps[live?'ironOpen':'ironIdle']??expandIronveil(buildIronveil(live),id)
  }
  const linked=lineClear(2);
- return maps[linked?'tunnelOpen':'tunnelIdle']=maps[linked?'tunnelOpen':'tunnelIdle']??buildTunnels(linked)
+ return maps[linked?'tunnelOpen':'tunnelIdle']=maps[linked?'tunnelOpen':'tunnelIdle']??expandIronveil(buildTunnels(linked),id)
 }
 function ironSites(){
  const site=(kind,name,x,y,w,h,action='Ride')=>({kind,name,x,y,w,h,action,type:'site'});
@@ -3173,6 +3174,8 @@ function ironSites(){
 }
 function ironPins(){return objects().map(o=>[o.name||names[o.kind]||o.kind,o.kind,o])}
 function ironGoal(){
+ const clue=ironRail.goal();
+ if(clue)return clue;
  const s=progress.iron,goal=(target,title)=>({target,title});
  if(scene==='foundry'){
   if(!s.won)return goal('steelBoss','Face Steelarchon');
@@ -3197,11 +3200,11 @@ function ironGoal(){
  if(allOnPar()&&!s.pin)return goal('railSora','Collect the rail badge');
  if(!s.spar)return goal('ironRiven','Challenge Riven');
  if(!s.tool)return goal('railStation','Find Flint’s tools');
- return goal('upShaft','Return to Skyreach')
+ return goal('fenPlatform','Train to Glassfen')
 }
 function ironLog(){
  const s=progress.iron;
- return [[s.met,'Join Sora at the station'],[metalKinds.every(k=>progress.sightings.includes(k)),'Record both Metal signals'],[s.wheels.length===2,'Flywheels   '+s.wheels.length+' / 2'],[lineClear(2),'Rail lines   '+s.best.filter(n=>n).length+' / 3'],[s.won,'Calm Steelarchon'],[s.home,'Unlock the carriage']]
+ return [[s.met,'Join Sora at the station'],[metalKinds.every(k=>progress.sightings.includes(k)),'Record both Metal signals'],[s.wheels.length===2,'Flywheels   '+s.wheels.length+' / 2'],[lineClear(2),'Rail lines   '+s.best.filter(n=>n).length+' / 3'],[ironRail.record().step===4,'Rescue stations   '+ironRail.record().step+' / 4'],[s.won,'Help Steelarchon'],[s.home,'Unlock the carriage']]
 }
 function shaftRide(down){
  if(!progress.wind.read)return;
@@ -3231,11 +3234,12 @@ function ironMeet(o){
   case 'railSora':
    if(!s.met)talk('sora',[
     progress.roads.foundry?.step===8?'Hear that? The same knock we heard on Foundry Run! Mum’s still in that carriage. We can reach her from here.':'Shh. Two short knocks, then one long one. Mum used to knock like that on my cabin door. It’s coming from the old railway!',
-    'The last carriage is trapped behind the foundry gates. We need a minecart, but the station’s flywheels have seized.',
+    'Mum used to hide messages behind the ticket clock. Wind it to her flight number. Look for the clock tower east of the station.',
     'Ferravex can prise the west wheel loose. Gearmantis can cut the vines on the east wheel. Match their signals or win their trust in battle.'
    ],'Follow the signal',()=>{s.met=true;remember();go(ironGoal().target)});
    else if(allOnPar()&&!s.pin)talk('sora',['Two turns, three turns and five. You matched Mum’s records on all three lines! This badge makes you an honorary driver.'],'Take the rail badge',()=>{s.pin=true;remember();toast('Rail badge added to your guide.')});
    else if(s.home)talk('sora',[s.pin?'Mum says you can drive the next train. I’ll watch the signals.':'Beat each line in the fewest switch turns for a rail badge. Hints count, too!']);
+   else if(!ironRail.record().step&&!ironRail.ready())help('Set the ticket clock to seven. We need the message hidden inside.');
    else help(s.wheels.length===2?'The minecart is ready at the north station.':'Find Ferravex west of here and Gearmantis to the east. Each one can free a flywheel.');break;
   case 'westWheel':case 'eastWheel':{
    const east=o.kind==='eastWheel',k=metalKinds[+east];
@@ -3270,7 +3274,7 @@ function ironMeet(o){
   case 'steelBoss':
    if(s.won&&!s.key){takeBrassKey();break}
    if(s.key&&!s.home){unlockCoach();break}
-   talk('sora',s.home?['Steelarchon has parked the last carriage. Fancy a rematch?']:['Steelarchon is holding the carriage off the broken track. Look at its arms shaking. We need to help it set the carriage down.','Steelarchon is running out of strength. Let’s get Mum out!'],s.home?'Rematch':'Start battle',()=>lineup('archon'));break;
+   ironRail.guardian();break;
   default:return false
  }
  return true
@@ -3290,9 +3294,9 @@ function unlockCoach(){
 }
 function reunion(){
  talk('iona',[
-  'Sora! You remembered our knock. I kept tapping it against the door until my hands went numb.',
+  'Sora! You remembered our knock. I kept tapping it until my hands went numb. Then I heard you answer.',
   progress.storm.reply==='terra'?'I followed Terra’s roots beneath the track. Something in the marsh is turning them into glass.':'Lyra’s scanner picked up a second heartbeat. I traced its wire through the tunnel to a marsh full of glass reeds.',
   'Steelarchon caught the carriage when the rails gave way. I owe you all a ride home. Then we need to tell the people of Glassfen what’s coming.'
- ],'See the city lights',()=>{progress.iron.home=true;remember();openPanel('forgeEnd',{started:now})})
+ ],'Give Sora her wings',ironRail.family)
 }
 ;

@@ -64,7 +64,7 @@ function resize(){
  if(scene==='sourcehall'||scene==='skyvault')Z=Math.min(Math.max(H/460,W/430),H/270);
  if(scene==='beacon')Z=Math.min(Math.max(H/440,W/398),H/235);
  if(scene==='shrine')Z=Math.min(Math.max(H/336,W/304),H/195);
- if(inWind()||['pass','icefall','glacier'].includes(scene)||onMountain()||inWood()||flameMap(scene)||scene==='coast'||scene==='cove'||scene==='reef'||scene==='moonCave'||onRoad()&&[0,1,2,3,4,5,6,7].includes(progress.roads.active))Z=Math.min(Math.max(W/222,H/435),H/188,2.6);
+ if(inIron()||inWind()||['pass','icefall','glacier'].includes(scene)||onMountain()||inWood()||flameMap(scene)||scene==='coast'||scene==='cove'||scene==='reef'||scene==='moonCave'||onRoad()&&[0,1,2,3,4,5,6,7].includes(progress.roads.active))Z=Math.min(Math.max(W/222,H/435),H/188,2.6);
  surface.width=Math.ceil(W/Z);surface.height=Math.ceil(H/Z);mainLayer=surface.getContext('2d');mainLayer.imageSmoothingEnabled=false;
  if(modal?.type==='fieldMenu')draw();
 }
@@ -77,7 +77,7 @@ function beings(){
  if(inStar())return scene==='starfall'?starPeople:[];
  if(inDusk())return scene==='dusk'?portFolk:[];
  if(inFen())return scene==='fen'?fenFolk:[];
- if(inIron())return scene==='iron'?ironFolk:[];
+ if(inIron())return ironRail.people();
  if(inWind())return skyreach.people();
  if(inSnow())return frostlock.people();
  if(onMountain())return spire.people();
@@ -100,6 +100,7 @@ function baseObjects(){
   ...doors().map(b=>({...b,type:'building',action:'Enter'})),
   ...beings().map(p=>({...p,type:'person',action:'Talk'}))
  ];
+ if(inIron())return [...list,...ironSites(),...ironRail.items()];
  if(inWind())return [...list,...windSites(),...skyreach.items()];
  if(inSnow())return [...list,...snowSites(),...frostlock.items()];
  if(onMountain())return [...list,...stormSites(),...spire.items()];
@@ -279,6 +280,7 @@ function interact(o,after=null){
  pause();if(o.type!=='building')player.dir=facing(player,o);
  if(reefRooms.includes(scene))return moon.inside(o,after);
  if(scene==='reef'&&moon.meet(o))return;
+ if(o.ironRail)return ironRail.meet(o);
  if(o.skyreach)return skyreach.meet(o);
  if(o.frost)return frostlock.meet(o);
  if(o.spire)return spire.meet(o);

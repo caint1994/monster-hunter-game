@@ -2549,3 +2549,128 @@ test(engineName+' / Foundry Run, eight flight clues, mail crane, trolley and the
   assert.deepEqual(errors,[])
  }finally{await context.close()}
 });
+
+test(engineName+' / Ironveil, Flight 07 rescue, Steelarchon and the last carriage',{timeout:220000},async()=>{
+ const [,options]=profiles.find(([name])=>/portrait/.test(name))||profiles[0];
+ const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ try{
+  await isolate(context);
+  const save={stage:4,area:'iron',sailed:true,lead:'Tideclaw',forged:true,rang:true,shell:true,visited:true,
+   wins:['rivenReef','nella'],low:true,advice:true,crest:true,message:true,sightings:['Gustrel','Coralith','Razorfinn','Emberfang','Mossback','Voltrix','Frosthorn','Zephyris'],
+   fire:{arrived:true,briefed:true,gloves:true,vents:['eastVent','westVent'],bridge:true,won:true,crown:true},
+   wood:{arrived:true,met:true,rubbing:true,runes:['dew','fern','sun'],open:true,victory:true,sigil:true,read:true},
+   storm:{arrived:true,brief:true,rods:['west','east'],cells:['west','east'],power:true,won:true,lens:true,reply:'terra'},
+   ice:{arrived:true,met:true,bells:['westBell','midBell','eastBell'],mirrors:['west','east'],
+    bridge:true,won:true,prism:true,decoded:true,echo:{step:4}},
+   wind:{arrived:true,met:true,flock:true,mills:['westMill','eastMill'],best:[6,7,9],won:true,plume:true,read:true,flight:{step:4}},
+   iron:{arrived:true},field:{cleared:[0,1,2,3,4,5,6,7],wild:['Gustrel']},
+   roads:{active:-1,won:[0,1,2,3,4,5,6,7],foundry:{step:8},aurora:{step:9},cloud:{step:8,best:[5,6]}}};
+  await context.addInitScript(save=>{
+   if(window!==window.top||localStorage.getItem('scanbornLostChartV1'))return;
+   const lead={barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:65,xp:10,attack:23,defence:19};
+   localStorage.setItem('monsterCollection',JSON.stringify([lead]));
+   localStorage.setItem('scanbornStoryPartyV1',JSON.stringify({order:[lead.barcode],hp:[[lead.barcode,12]]}));
+   localStorage.setItem('scanbornLostChartV1',JSON.stringify(save));
+  },save);
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  async function story(){
+   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
+   return page.frames().find(f=>f.url().includes('/chart/index.html'))
+  }
+  await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
+  let frame=await story();
+  const press=(target,opts)=>options.hasTouch?target.tap(opts):target.click(opts);
+  async function tap(label){
+   const position=await frame.evaluate(label=>{
+    draw();
+    const b=buttons.find(o=>o.label===label);
+    if(!b)throw Error('Missing '+label+' in '+buttons.map(o=>o.label).join(', '));
+    return {x:b.x+b.w/2,y:b.y+b.h/2}
+   },label);
+   await press(frame.locator('#world'),{position})
+  }
+  async function visit(dest,expected){
+   const result=await frame.evaluate(dest=>{
+    go(dest);
+    for(let i=0;i<500&&(step||route.length||arrive);i++)moveFrame(160);
+    draw();
+    return modal?.type==='ironCard'?modal.page:modal?.type
+   },dest);
+   assert.equal(result,expected,dest)
+  }
+  const reload=async()=>{await page.reload({waitUntil:'domcontentloaded'});frame=await story()};
+  const close=()=>frame.evaluate(()=>closePanel());
+  const target=async dest=>assert.equal(await frame.evaluate(()=>objective().target),dest);
+  const sequence=async(...labels)=>{for(const label of labels)await tap(label)};
+  const collect=async(a,b)=>{for(let i=a;i<b;i++)await visit('ironKit'+i,'find')};
+  const dialogue=()=>frame.evaluate(()=>{while(modal?.type==='dialogue')advance()});
+  async function siding(stop){
+   await target(stop);await visit(stop,'points');
+   assert.equal(await frame.evaluate(()=>{
+    const d=modal;
+    railAdvice(railLines[d.id],d.mask).forEach(k=>pointMove(k));sendCart();return modal.type
+   }),'lineWon')
+  }
+  await target('railSora');await visit('railSora','dialogue');await dialogue();
+  await target('ironClock');await visit('ironClock','clock');
+  await sequence('Ring bell','+ 1 hour','+ 1 hour','Ring bell');
+  await reload();await target('Ferravex');
+  for(const [wild,wheel] of [['Ferravex','westWheel'],['Gearmantis','eastWheel']]){
+   await visit(wild,'wild');await tap('Match signal');await frame.evaluate(()=>modal.seq.forEach(markChoice));
+   await target(wheel);await visit(wheel,'wheel')
+  }
+  await visit('rail_wren','duel');await collect(0,8);
+  await close();await sequence('Rail map','Rivals','Finds','Flight 07','▷  Ticket clock','Back to Flight 07','Heal · Kit ×8');
+  await visit('ironTea','spring');await tap('Rest for free');
+  await visit('railStation','cartRide');await frame.waitForFunction(()=>scene==='tunnels');
+  await siding('railWest');await target('ironRelay');await visit('ironRelay','relay');
+  await sequence('Long','Long','Short','Short','Short','Long');
+  await reload();await siding('railEast');await target('ironWinch');await visit('ironWinch','winch');
+  await sequence('Lower both','Lower both','Left +1','Left +1','Left +1');
+  await siding('railMid');await visit('toolbox','dialogue');await dialogue();
+  await visit('rail_jin','duel');await collect(8,15);await close();
+  await sequence('Rail map','Finds','✓  Split Crystal');
+  assert.deepEqual(await frame.evaluate(()=>[player.x,player.y]),[46,11]);
+  await visit('forgeGate',undefined);await target('ironCradle');
+  await visit('ironCradle','cradle');await sequence('Centre','Right','Left','Centre');
+  await visit('rail_uma','duel');await collect(15,20);await tap('Open the album');
+  assert.equal(await frame.evaluate(()=>modal.page),'keepsake');await reload();
+  assert.deepEqual(await frame.evaluate(()=>progress.iron.rescue),{step:4,legacy:false,rivals:[],found:Array.from({length:20},(_,i)=>i),used:1});
+  await target('steelBoss');await visit('steelBoss','guardian');await tap('Battle Steelarchon');
+  const arena=page.locator('#battleArena'),pulse=page.locator('#archonBattlePulse'),result=page.locator('#battleResult');
+  await pulse.waitFor({state:'visible'});assert.match(await pulse.textContent(),/Phase 1.*Brace/);
+  await noOverflow(page,'Steelarchon');
+  let guarded=false,lift=false;
+  for(let i=0;i<40;i++){
+   await page.waitForFunction(()=>document.getElementById('battleResult').style.display==='block'||
+     !document.getElementById('attackButton').disabled);
+   if(await result.isVisible())break;
+   const state=await arena.getAttribute('data-archon-state');
+   if(state==='dominion'){
+    assert.match(await pulse.textContent(),/Guard/);await press(page.locator('#defendButton'));guarded=true
+   }else{
+    if(state==='lift'){assert.match(await pulse.textContent(),/Free strike/);lift=true}
+    const breaker=page.locator('#breakerButton');
+    await press(state==='brace'&&await breaker.isEnabled()?breaker:page.locator('#attackButton'))
+   }
+  }
+  await result.waitFor({state:'visible'});assert.ok(guarded&&lift);
+  assert.match(await result.locator('#battleResultTitle').textContent(),/VICTORY/);
+  assert.equal(await frame.evaluate(()=>JSON.parse(chartHost.read()).iron.won),true);
+  await press(result.getByRole('button',{name:'Continue story',exact:true}));
+  frame=await story();await tap('Take the brass key');await reload();
+  await visit('steelBoss','coach');await frame.waitForFunction(()=>modal?.type==='dialogue');await dialogue();
+  await tap('See the city lights');await tap('Keep exploring');await reload();await target('toTunnel');
+  const roster=await collection(page);
+  assert.deepEqual(roster.map(m=>m.barcode),['FIRST-HUNT']);assert.ok(roster[0].xp>10||roster[0].level>65);
+  const legacy=await frame.evaluate(()=>JSON.parse(chartHost.read()));assert.equal(legacy.iron.home,true);
+  delete legacy.iron.rescue;
+  await page.evaluate(p=>localStorage.setItem('scanbornLostChartV1',JSON.stringify(p)),legacy);
+  await reload();await visit('steelBoss','guardian');
+  assert.ok(await frame.evaluate(()=>buttons.some(b=>b.label==='Rematch Steelarchon')));
+  await visit('toTunnel',undefined);await visit('cartBack','cartRide');await frame.waitForFunction(()=>scene==='iron');
+  await target('escapee');assert.ok(await frame.evaluate(()=>objectFor('fenPlatform')&&progress.iron.home));
+  assert.deepEqual(errors,[])
+ }finally{await context.close()}
+});

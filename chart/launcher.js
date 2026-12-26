@@ -93,6 +93,11 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
     function launchEncounter(id,finished,preview){
       if(active!==frame||!ready||parked||(!preview&&sessionOnly)||!battle||
          typeof id!=='string'||typeof finished!=='function'||!canPlay())return false;
+      const inRail=id.startsWith('rail:')||id==='duel:archon'||id==='duel:ironSpar';
+      const railArea={'rail:wren':'iron','rail:ivo':'iron','rail:pia':'iron','duel:ironSpar':'iron',
+        'rail:orin':'tunnels','rail:jin':'tunnels','rail:rosa':'tunnels',
+        'rail:zed':'foundry','rail:uma':'foundry','duel:archon':'foundry'}[id];
+      if(inRail&&(beta||!railArea))return false;
       const inSky=id.startsWith('sky:')||id==='duel:tempest'||id==='duel:windSpar';
       const skyArea={'sky:nia':'reach','sky:sol':'reach','sky:reed':'reach','duel:windSpar':'reach',
         'sky:ora':'aerie','sky:finn':'aerie','sky:bea':'aerie','sky:lark':'eye','sky:vale':'eye','duel:tempest':'eye'}[id];
@@ -148,6 +153,16 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
         }
         // Rescue and guardian fights reopen from their saved checkpoints.
         // Legacy saves with an open crossing can still rematch the guardian.
+        if(inRail){
+          const iron=p.iron;
+          if(p.area!==railArea||p.roads?.active>=0||iron?.arrived!==true)return false;
+          if(railArea!=='iron'&&(!Array.isArray(iron.wheels)||!['westWheel','eastWheel'].every(k=>iron.wheels.includes(k))))return false;
+          if(railArea==='foundry'){
+            if(!Array.isArray(iron.best)||![2,3,5].every((par,i)=>Number.isSafeInteger(iron.best[i])&&iron.best[i]>=par))return false;
+            // Old saves could already reach Steelarchon by clearing the Midnight line.
+            if(id==='duel:archon'&&iron.rescue!=null&&iron.rescue.step!==4&&iron.rescue.legacy!==true&&iron.won!==true)return false;
+          }
+        }
         if(inSky){
           const wind=p.wind;
           if(p.area!==skyArea||p.roads?.active>=0||wind?.arrived!==true)return false;
@@ -380,7 +395,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261226-run8';
+    frame.src='chart/index.html?v=20261226-iron1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();

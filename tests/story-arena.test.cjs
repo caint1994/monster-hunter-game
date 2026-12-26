@@ -1505,3 +1505,132 @@ test("Foundry Run practice, loss and rematches preserve an older Ironveil crossi
     assert.equal(app.bridge.read(),save);
   }
 });
+
+const railSlot=(area="foundry",overrides={})=>JSON.stringify({
+  stage:4,area,roads:{active:-1,won:[0,1,2,3,4,5,6,7]},
+  iron:{arrived:true,met:true,wheels:["westWheel","eastWheel"],best:[2,3,5],rescue:{step:4},...overrides}
+});
+test("eight Ironveil and railway rivals use distinct three-member squads, award EXP and leave the carriage and collection intact",async()=>{
+  const teams=new Set(),rivals=[
+    ["wren","Timekeeper Wren","iron",68],["ivo","Driver Ivo","iron",68],["pia","Fitter Pia","iron",69],
+    ["orin","Miner Orin","tunnels",69],["jin","Signalman Jin","tunnels",70],["rosa","Guard Rosa","tunnels",70],
+    ["zed","Caster Zed","foundry",71],["uma","Foreman Uma","foundry",71]
+  ];
+  for(const [key,name,area,level] of rivals){
+    const app=world([{...starter,level}]);
+    const slot=railSlot(area,{rescue:{step:0}}),id="rail:"+key;
+    app.bridge.write(slot);
+    const plan=app.bridge.plan(id);
+    assert.equal(plan.trainer,name);
+    assert.equal(plan.maxLevel,level);
+    assert.equal(plan.names.length,3);
+    assert.equal(new Set(plan.names).size,3);
+    teams.add(plan.names.join(" "));
+    const result=open(app,id);
+    assert.equal(app.el("battleArena").dataset.archonState,undefined);
+    assert.ok(app.el("battleLog").textContent.includes(name));
+    await fightWithBreaker(app,result);
+    assert.deepEqual(result,[true],id);
+    assert.ok(Number(metrics(app)["Squad EXP"])>0);
+    await returnToWorld(app);
+    assert.equal(app.bridge.read(),slot);
+    const saved=collection(app);
+    assert.deepEqual(saved.map(m=>m.barcode),[starter.barcode]);
+    assert.ok(saved[0].level>level||saved[0].xp>starter.xp);
+    for(const key of ["standardCleared","rivalCleared"])assert.equal(app.read("monsterDiscoveryExpansion")?.[key]||0,0);
+  }
+  assert.equal(teams.size,8);
+});
+
+test("Steelarchon advertises each phase, rewards piercing and three timed Guards and resets after a loss or rematch",async()=>{
+  const app=world([{...starter,level:68}]),slot=railSlot();
+  const state=app.el("battleArena").dataset,pulse=app.el("archonBattlePulse"),log=app.el("battleLog");
+  const hp=()=>parseInt(app.el("playerHealthText").textContent,10);
+  app.bridge.write(slot);
+  const loss=open(app,"duel:archon");
+  for(let i=0;i<35&&!loss.length;i++)await app.el("attackButton").click();
+  assert.deepEqual(loss,[false]);
+  assert.equal(state.archonState,"settled");
+  await returnToWorld(app);
+  assert.equal(pulse.hidden,true);
+  assert.equal(state.archonPhase,undefined);
+  assert.equal(state.archonState,undefined);
+  assert.equal(collection(app)[0].xp,starter.xp);
+  for(let round=0;round<2;round++){
+    assert.ok(app.bridge.party("centre"));
+    const result=open(app,"duel:archon");
+    assert.equal(app.bridge.plan("duel:archon").maxLevel,72);
+    assert.equal(state.archonState,"brace");
+    assert.equal(state.archonPhase,"1");
+    let cables=0,pierced=false;
+    const phases=new Set();
+    for(let i=0;i<30&&!result.length;i++){
+      phases.add(state.archonPhase);
+      const cue=pulse.textContent,health=hp();
+      if(state.archonState==="brace"){
+        assert.match(cue,/Piercing hits/);
+        const ready=!app.el("breakerButton").disabled;
+        await app.el(ready?"breakerButton":"attackButton").click();
+        if(ready){assert.match(log.textContent,/Pierced the brace/);pierced=true}
+        if(!result.length)assert.equal(state.archonState,"dominion");
+      }else if(state.archonState==="dominion"){
+        assert.ok(cue.includes("Guard now · "+cables+"/3"));
+        await app.el("defendButton").click();
+        if(cables<3){
+          cables++;
+          assert.ok(log.textContent.includes("secured cable "+cables+"/3"));
+          assert.ok(hp()>health);
+        }else assert.doesNotMatch(log.textContent,/secured cable/);
+        assert.equal(state.archonState,"lift");
+      }else{
+        assert.equal(state.archonState,"lift");
+        const bonus=cue.match(/Free strike (\+\d+ damage)/);
+        assert.ok(bonus);
+        await app.el("attackButton").click();
+        assert.ok(log.textContent.includes("Lift assist! "+bonus[1]));
+        if(!result.length){
+          assert.equal(hp(),health);
+          assert.equal(state.archonState,state.archonPhase==="3"?"dominion":"brace");
+        }
+      }
+    }
+    assert.deepEqual([...phases],["1","2","3"]);
+    assert.ok(pierced);assert.equal(cables,3);
+    assert.deepEqual(result,[true]);
+    assert.equal(state.archonState,"settled");
+    assert.ok(Number(metrics(app)["Squad EXP"])>0);
+    await returnToWorld(app);
+    assert.equal(app.bridge.read(),slot);
+    assert.deepEqual(collection(app).map(m=>m.barcode),[starter.barcode]);
+  }
+});
+
+test("a Phase Shield preserves Steelarchon’s telegraph and still secures the guarded cable",async()=>{
+  const app=world([{...starter,level:68}]);
+  app.bridge.write(railSlot("foundry",{rescue:undefined}));
+  open(app,"duel:archon");
+  const state=app.el("battleArena").dataset,pulse=app.el("archonBattlePulse"),panel=app.el("overloadPanel");
+  for(let i=0;i<12;i++){
+    if(state.archonState==="dominion"&&app.el("overloadValue").textContent==="Ready")break;
+    await app.el(state.archonState==="dominion"?"defendButton":"attackButton").click();
+  }
+  const cue=pulse.textContent;
+  assert.match(cue,/Guard now · 2\/3/);
+  await panel.listeners.click[0]({target:{closest:()=>({dataset:{overload:"firewall"}})},currentTarget:panel});
+  assert.equal(pulse.textContent,cue);
+  await app.el("defendButton").click();
+  assert.match(app.el("battleLog").textContent,/secured cable 3\/3.*Phase Shield blocked/);
+  assert.equal(state.archonState,"lift");
+});
+
+test("a solo Tideclaw can lower the carriage using only the indicated Guards and a basic attack",async()=>{
+  for(const level of [15,40,72,90])for(const seed of [1,2]){
+    const app=world([{...starter,level}],{random:frostRandom(seed)});
+    app.bridge.write(railSlot());
+    const result=open(app,"duel:archon");
+    for(let i=0;i<30&&!result.length;i++){
+      await app.el(app.el("battleArena").dataset.archonState==="dominion"?"defendButton":"attackButton").click();
+    }
+    assert.deepEqual(result,[true]);
+  }
+});

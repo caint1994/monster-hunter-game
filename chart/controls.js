@@ -105,7 +105,7 @@ function drawWorld(){
   else if(scene==='dusk')drawDuskport(c,time,progress.dusk);
   else if(scene==='beacon')drawBeaconRoom(c,time);
   else if(inFen())fenDetails(c,time);
-  else if(inIron())ironDetails(c,time);
+  else if(inIron()){ironDetails(c,time);ironRail.paint(c,time)}
   else if(inWind()){windDetails(c,time);skyreach.paint(c,time)}
   else if(inSnow())frostlock.paint(c,time);
   else if(onMountain()){stormDetails(c,time);spire.paint(c,time)}
@@ -181,6 +181,7 @@ function drawLabels(){
   if(scene==='cove'&&brine.label(o,at,active))continue;
   if(scene==='coast'&&tidal.label(o,at))continue;
   if((scene==='reef'||reefRooms.includes(scene))&&moonScenes.label(o,at,active))continue;
+  if(o.ironRail&&ironRail.label(o,at,active))continue;
   if(o.skyreach&&skyreach.label(o,at,active))continue;
   if(o.frost&&frostlock.label(o,at,active))continue;
   if(o.spire&&spire.label(o,at,active))continue;
@@ -249,8 +250,8 @@ function controls(){
  hit(sx,sy,ww,57,'Quest',()=>go(obj.target));
  icon(W-sx-75,sy+22,'map');icon(W-sx-22,sy+22,'menu');
  const atPier=onRoad()&&progress.roads.active===0,atSteps=onRoad()&&progress.roads.active===1,atCut=onRoad()&&progress.roads.active===2,atFern=onRoad()&&progress.roads.active===3,atCopper=onRoad()&&progress.roads.active===4,atAurora=onRoad()&&progress.roads.active===5,atCloud=onRoad()&&progress.roads.active===6,atRun=onRoad()&&progress.roads.active===7;
- if(inWind()||inSnow()||onMountain()||inWood()||flameMap(scene)||region()==='reef'||scene==='coast'||scene==='cove'||atPier||atSteps||atCut||atFern||atCopper||atAurora||atCloud||atRun||scene==='city'&&H>=585&&!previewMode){
-  const x=W-sx-105,label=inWind()?'Flight map':inSnow()?'Frost map':onMountain()?'Storm map':inWood()?'Forest map':flameMap(scene)?'Crater map':region()==='reef'?'Reef map':scene==='cove'?'Cove map':scene==='coast'?'Coast map':atPier?'Pier map':atSteps?'Steps map':atCut?'Cut map':atFern?'Fern map':atCopper?'Rail map':atAurora?'Spine map':atCloud?'Sky map':atRun?'Run map':'City map';
+ if(inIron()||inWind()||inSnow()||onMountain()||inWood()||flameMap(scene)||region()==='reef'||scene==='coast'||scene==='cove'||atPier||atSteps||atCut||atFern||atCopper||atAurora||atCloud||atRun||scene==='city'&&H>=585&&!previewMode){
+  const x=W-sx-105,label=inIron()?'Rail map':inWind()?'Flight map':inSnow()?'Frost map':onMountain()?'Storm map':inWood()?'Forest map':flameMap(scene)?'Crater map':region()==='reef'?'Reef map':scene==='cove'?'Cove map':scene==='coast'?'Coast map':atPier?'Pier map':atSteps?'Steps map':atCut?'Cut map':atFern?'Fern map':atCopper?'Rail map':atAurora?'Spine map':atCloud?'Sky map':atRun?'Run map':'City map';
   box(x,sy+55,105,34,9,ink,'#72b4bb',1.5);
   text(label,x+43,sy+72,13,cream,'center',800);
   text('›',x+90,sy+71,19,gold,'center');
@@ -532,6 +533,7 @@ function overlay(d){
   case 'ghostCard':aurora.card(d);break;
   case 'runCard':foundryRun.card(d);break;
   case 'flightCard':cloudwalk.card(d);break;
+  case 'ironCard':ironRail.card(d);break;
   case 'skyCard':skyreach.card(d);break;
   case 'frostCard':frostlock.card(d);break;
   case 'stepsAlert':case 'stepsDuel':case 'stepsWin':case 'stepsFind':case 'stepsBell':steps.card(d);break;
@@ -744,6 +746,7 @@ function keyHandle(e){
   draw();return
  }
  if(modal?.type==='rail'){if(['escape','enter',' ','e'].includes(k)){stepOff();draw()}return}
+ if(modal?.type==='ironCard'&&/^[1-3]$/.test(k)){ironRail.choose(Number(k)-1);draw();return}
  if(modal?.type==='skyCard'&&/^[1-3]$/.test(k)){skyreach.choose(Number(k)-1);draw();return}
  if(modal?.type==='frostCard'&&/^[1-3]$/.test(k)){frostlock.choose(Number(k)-1);draw();return}
  if(modal?.type==='runCard'&&foundryRun.key(k)){draw();return}
