@@ -1,4 +1,4 @@
-import test, { before, after } from 'node:test';
+import test, { before, after, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -1074,6 +1074,9 @@ test(engineName+' / Cinder Cut gates, side trails, rail pass, Blazetail and both
  }finally{await context.close()}
 });
 
+// Each journey creates its own browser context and save. Run two at once
+// to keep the longer phone playthroughs within the job's time limit.
+describe('Island journeys',{concurrency:2},()=>{
 for(const [device,options] of profiles.filter(([name])=>/portrait|landscape|Desktop Firefox/.test(name))){
 test(device+' / Fernway side trails, root travel, Briarhorn rescue and both crossings',{timeout:150000},async()=>{
  const context=await browser.newContext({...options,reducedMotion:'reduce'});
@@ -2445,4 +2448,5 @@ test(engineName+' / Skyreach, Flight 07, the Windway and Tempestalon in the Eye 
   assert.deepEqual(await frame.evaluate(()=>[scene,progress.roads.active,progress.wind.read]),['trail',7,true]);
   assert.deepEqual(errors,[])
  }finally{await context.close()}
+});
 });
