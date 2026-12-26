@@ -1,4 +1,4 @@
-import test, { before, after, describe } from 'node:test';
+import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -1074,21 +1074,8 @@ test(engineName+' / Cinder Cut gates, side trails, rail pass, Blazetail and both
  }finally{await context.close()}
 });
 
-// The full set of iPhone journeys exceeds the WebKit job time limit when
-// run serially. Give simultaneous touch tests separate browser processes so
-// a second page cannot steal focus. Keep the other browsers sequential.
-const paired=engineName==='webkit';
-describe('Island journeys',{concurrency:paired?2:1},()=>{
-function journey(name,options,play){
- test(name,options,async t=>{
-  if(!paired)return play(browser);
-  const instance=await engine.launch({headless:true,executablePath:process.env.SCANBORN_BROWSER_BINARY});
-  t.after(()=>instance.close());
-  await play(instance)
- })
-}
 for(const [device,options] of profiles.filter(([name])=>/portrait|landscape|Desktop Firefox/.test(name))){
-journey(device+' / Fernway side trails, root travel, Briarhorn rescue and both crossings',{timeout:150000},async browser=>{
+test(device+' / Fernway side trails, root travel, Briarhorn rescue and both crossings',{timeout:150000},async()=>{
  const context=await browser.newContext({...options,reducedMotion:'reduce'});
  try{
   await isolate(context);
@@ -1211,7 +1198,7 @@ journey(device+' / Fernway side trails, root travel, Briarhorn rescue and both c
 })
 }
 
-journey(engineName+' / Moonwake interiors, reversible tides and one-time quest rewards',{timeout:120000},async browser=>{
+test(engineName+' / Moonwake interiors, reversible tides and one-time quest rewards',{timeout:120000},async()=>{
  const [,options]=profiles.find(([,p])=>p.viewport.width===390)||profiles[0];
  const context=await browser.newContext({...options,reducedMotion:'reduce'});
  try{
@@ -1333,7 +1320,7 @@ journey(engineName+' / Moonwake interiors, reversible tides and one-time quest r
  }finally{await context.close()}
 });
 
-journey(engineName+' / Emberfall rail incident, hidden caches, cooling puzzle, crown and legacy route',{timeout:120000},async browser=>{
+test(engineName+' / Emberfall rail incident, hidden caches, cooling puzzle, crown and legacy route',{timeout:120000},async()=>{
  const [,options]=profiles.find(([,p])=>p.viewport.width===390)||profiles[0];
  const context=await browser.newContext({...options,reducedMotion:'reduce'});
  try{
@@ -1435,7 +1422,7 @@ journey(engineName+' / Emberfall rail incident, hidden caches, cooling puzzle, c
 });
 
 for(const [device,options] of profiles.filter(([name])=>/portrait|landscape|Desktop Firefox/.test(name))){
-journey(device+' / Oaklord warns, rewards a win, saves the Verdant Sigil and resets on rematch',{timeout:150000},async browser=>{
+test(device+' / Oaklord warns, rewards a win, saves the Verdant Sigil and resets on rematch',{timeout:150000},async()=>{
  const context=await browser.newContext({...options,reducedMotion:'reduce'});
  try{
   await isolate(context);
@@ -1519,7 +1506,7 @@ journey(device+' / Oaklord warns, rewards a win, saves the Verdant Sigil and res
 });
 }
 
-journey(engineName+' / Verdant Hollow nursery rescue, twelve finds, travel and legacy bridge',{timeout:150000},async browser=>{
+test(engineName+' / Verdant Hollow nursery rescue, twelve finds, travel and legacy bridge',{timeout:150000},async()=>{
  const [,options]=profiles.find(([name])=>/portrait/.test(name))||profiles[0];
  const context=await browser.newContext({...options,reducedMotion:'reduce'});
  try{
@@ -1648,7 +1635,7 @@ journey(engineName+' / Verdant Hollow nursery rescue, twelve finds, travel and l
  }finally{await context.close()}
 });
 
-journey(engineName+' / Copper Heights signal repairs, rail tickets, Ferravex rescue and return journey',{timeout:150000},async browser=>{
+test(engineName+' / Copper Heights signal repairs, rail tickets, Ferravex rescue and return journey',{timeout:150000},async()=>{
  const [,options]=profiles.find(([name])=>/portrait/.test(name))||profiles[0];
  const context=await browser.newContext({...options,reducedMotion:'reduce'});
  try{
@@ -1782,7 +1769,7 @@ journey(engineName+' / Copper Heights signal repairs, rail tickets, Ferravex res
 });
 
 for(const [device,options] of profiles.filter(([name])=>/portrait|landscape|Desktop Firefox/.test(name))){
-journey(device+' / Thundoraptor warns, staggers, awards the Storm Lens, saves the reply and rematches',{timeout:150000},async browser=>{
+test(device+' / Thundoraptor warns, staggers, awards the Storm Lens, saves the reply and rematches',{timeout:150000},async()=>{
  const context=await browser.newContext({...options,reducedMotion:'reduce'});
  try{
   await isolate(context);
@@ -1873,7 +1860,7 @@ journey(device+' / Thundoraptor warns, staggers, awards the Storm Lens, saves th
 });
 }
 
-journey(engineName+' / Stormspire blackout, Gearmantis rescue, fifteen shards, aerials and sky pads',{timeout:150000},async browser=>{
+test(engineName+' / Stormspire blackout, Gearmantis rescue, fifteen shards, aerials and sky pads',{timeout:150000},async()=>{
  const [,options]=profiles.find(([name])=>/portrait/.test(name))||profiles[0];
  const context=await browser.newContext({...options,reducedMotion:'reduce'});
  try{
@@ -1995,7 +1982,7 @@ journey(engineName+' / Stormspire blackout, Gearmantis rescue, fifteen shards, a
  }finally{await context.close()}
 });
 
-journey(engineName+' / Aurora Spine, both rescues, the masked Seeker, future call and legacy cable pass',{timeout:180000},async browser=>{
+test(engineName+' / Aurora Spine, both rescues, the masked Seeker, future call and legacy cable pass',{timeout:180000},async()=>{
  const [,options]=profiles.find(([name])=>/portrait/.test(name))||profiles[0];
  const context=await browser.newContext({...options,reducedMotion:'reduce'});
  try{
@@ -2120,7 +2107,7 @@ journey(engineName+' / Aurora Spine, both rescues, the masked Seeker, future cal
  }finally{await context.close()}
 });
 
-journey(engineName+' / Frostlock, Icefall transmissions, sunstones, Whiteout and the Skyreach flight',{timeout:180000},async browser=>{
+test(engineName+' / Frostlock, Icefall transmissions, sunstones, Whiteout and the Skyreach flight',{timeout:180000},async()=>{
  const [,options]=profiles.find(([name])=>/portrait/.test(name))||profiles[0];
  const context=await browser.newContext({...options,reducedMotion:'reduce'});
  try{
@@ -2241,7 +2228,7 @@ journey(engineName+' / Frostlock, Icefall transmissions, sunstones, Whiteout and
  }finally{await context.close()}
 });
 
-journey(engineName+' / Cloudwalk, The Missing Flight, two glider courses and eighteen caches',{timeout:180000},async browser=>{
+test(engineName+' / Cloudwalk, The Missing Flight, two glider courses and eighteen caches',{timeout:180000},async()=>{
  const [,options]=profiles.find(([name])=>/portrait/.test(name))||profiles[0];
  const context=await browser.newContext({...options,reducedMotion:'reduce'});
  try{
@@ -2343,7 +2330,7 @@ journey(engineName+' / Cloudwalk, The Missing Flight, two glider courses and eig
  }finally{await context.close()}
 });
 
-journey(engineName+' / Skyreach, Flight 07, the Windway and Tempestalon in the Eye of the Storm',{timeout:180000},async browser=>{
+test(engineName+' / Skyreach, Flight 07, the Windway and Tempestalon in the Eye of the Storm',{timeout:180000},async()=>{
  const [,options]=profiles.find(([name])=>/portrait/.test(name))||profiles[0];
  const context=await browser.newContext({...options,reducedMotion:'reduce'});
  try{
@@ -2458,5 +2445,4 @@ journey(engineName+' / Skyreach, Flight 07, the Windway and Tempestalon in the E
   assert.deepEqual(await frame.evaluate(()=>[scene,progress.roads.active,progress.wind.read]),['trail',7,true]);
   assert.deepEqual(errors,[])
  }finally{await context.close()}
-});
 });
