@@ -75,6 +75,7 @@ function drawWorld(){
  const menuOffset=modal?.type==='fieldMenu'?Math.min(surface.width*((H<=570&&W>=470) ? .305 : .215),214/Z):0;
  if(modal?.type==='cutClear')cut.camera(p);
  else if(modal?.type==='fernClear')fern.camera(p);
+ else if(modal?.type==='copperClear')copper.camera(p);
  else if(modal?.type==='stepsClear')steps.camera(p);
  else if(modal?.type==='brineFilm')brine.camera(p);
  else cameraFollow(modal?.type==='tideClear'?tidal.rescuePan(p.x):p.x+menuOffset,p.y-9);
@@ -146,6 +147,7 @@ function drawWorld(){
   if(scene==='cove'&&a.kind==='fisher'&&!progress.rang)brine.mooring(c,a);
   else if(a.kind==='cutBeast')paintCutBeast(c,a.x,a.y,time);
   else if(a.kind==='fernBeast')paintFernBeast(c,a.x,a.y,time);
+  else if(a.kind==='copperBeast')paintCopperBeast(c,a.x,a.y,time);
   else if(a.kind==='stepsBeast')paintStepsBeast(c,a.x,a.y,time);
   else if(a.kind==='pierVolt')pier.voltrix(c,a,time);
   else if(a.local)towns.drawLocal(c,a,time);
@@ -181,6 +183,7 @@ function drawLabels(){
   if(o.fall&&fall.label(o,at,active))continue;
   if(o.cut&&cut.label(o,at,active))continue;
   if(o.fern&&fern.label(o,at,active))continue;
+  if(o.copper&&copper.label(o,at,active))continue;
   if(o.steps&&steps.label(o,at,active))continue;
   if(o.pier&&pier.label(o,at,active))continue;
   if(o.type==='treasure'){hit(at.x-22,at.y-28,44,44,'Inspect',()=>walkTo(o,o));continue}
@@ -237,9 +240,9 @@ function controls(){
  text('›',sx+ww-13,ay-1,19,gold,'center');
  hit(sx,sy,ww,57,'Quest',()=>go(obj.target));
  icon(W-sx-75,sy+22,'map');icon(W-sx-22,sy+22,'menu');
- const atPier=onRoad()&&progress.roads.active===0,atSteps=onRoad()&&progress.roads.active===1,atCut=onRoad()&&progress.roads.active===2,atFern=onRoad()&&progress.roads.active===3;
- if(inWood()||flameMap(scene)||region()==='reef'||scene==='coast'||scene==='cove'||atPier||atSteps||atCut||atFern||scene==='city'&&H>=585&&!previewMode){
-  const x=W-sx-105,label=inWood()?'Forest map':flameMap(scene)?'Crater map':region()==='reef'?'Reef map':scene==='cove'?'Cove map':scene==='coast'?'Coast map':atPier?'Pier map':atSteps?'Steps map':atCut?'Cut map':atFern?'Fern map':'City map';
+ const atPier=onRoad()&&progress.roads.active===0,atSteps=onRoad()&&progress.roads.active===1,atCut=onRoad()&&progress.roads.active===2,atFern=onRoad()&&progress.roads.active===3,atCopper=onRoad()&&progress.roads.active===4;
+ if(inWood()||flameMap(scene)||region()==='reef'||scene==='coast'||scene==='cove'||atPier||atSteps||atCut||atFern||atCopper||scene==='city'&&H>=585&&!previewMode){
+  const x=W-sx-105,label=inWood()?'Forest map':flameMap(scene)?'Crater map':region()==='reef'?'Reef map':scene==='cove'?'Cove map':scene==='coast'?'Coast map':atPier?'Pier map':atSteps?'Steps map':atCut?'Cut map':atFern?'Fern map':atCopper?'Rail map':'City map';
   box(x,sy+55,105,34,9,ink,'#72b4bb',1.5);
   text(label,x+43,sy+72,13,cream,'center',800);
   text('›',x+90,sy+71,19,gold,'center');
@@ -308,7 +311,7 @@ function dialogue(d){
  if(portrait)drawImageFit(portraitKey(d.who),x+6,Math.max(2,y-202),Math.min(width*.5,179),Math.min(208,y+4));
  panel(x,y,width,h);
  const head=names[d.who]||'Seeker';
- const coastalSkin=typeof hollow!=='undefined'&&hollow.portraits[d.who]||typeof fern!=='undefined'&&fern.portraits[d.who]||typeof fall!=='undefined'&&fall.portraits[d.who]||typeof cut!=='undefined'&&cut.portraits[d.who]||typeof moon!=='undefined'&&moon.portraits[d.who]||typeof steps!=='undefined'&&steps.portraits[d.who]||typeof brine!=='undefined'&&brine.portraits[d.who]||typeof tidal!=='undefined'&&tidal.portraits[d.who];
+ const coastalSkin=typeof copper!=='undefined'&&copper.portraits[d.who]||typeof hollow!=='undefined'&&hollow.portraits[d.who]||typeof fern!=='undefined'&&fern.portraits[d.who]||typeof fall!=='undefined'&&fall.portraits[d.who]||typeof cut!=='undefined'&&cut.portraits[d.who]||typeof moon!=='undefined'&&moon.portraits[d.who]||typeof steps!=='undefined'&&steps.portraits[d.who]||typeof brine!=='undefined'&&brine.portraits[d.who]||typeof tidal!=='undefined'&&tidal.portraits[d.who];
  const badge=coastalSkin||['iona','anvil','sora','merchant','eira','pippa','juno','finch'].includes(d.who);
  if(badge){
   disk(x+36,y+28,20,'#14273f',gold,1.7);
@@ -516,6 +519,7 @@ function overlay(d){
   case 'hollowCard':hollow.card(d);break;
   case 'cutCard':case 'cutSignal':cut.card(d);break;
   case 'fernCard':case 'fernAltar':fern.card(d);break;
+  case 'copperCard':case 'copperRelay':copper.card(d);break;
   case 'stepsAlert':case 'stepsDuel':case 'stepsWin':case 'stepsFind':case 'stepsBell':steps.card(d);break;
   case 'pierAlert':case 'pierFind':case 'pierDuel':case 'pierWin':pier.card(d);break;
   case 'rivalIntro':case 'routeClear':case 'chartNote':roadPanel(d);break;
@@ -572,6 +576,7 @@ function draw(){
  if(modal?.type==='hollowClear')return hollow.clearScene(modal);
  if(modal?.type==='cutClear')return cut.clearScene(modal);
  if(modal?.type==='fernClear')return fern.clearScene(modal);
+ if(modal?.type==='copperClear')return copper.clearScene(modal);
  if(modal?.type==='stepsClear')return steps.clearScene(modal);
  if(modal?.type==='moonFilm')return moonScenes.film(modal);
  if(modal?.type==='pierClear')return pier.clearScene(modal);
@@ -662,6 +667,7 @@ function keyHandle(e){
  if(modal?.type==='hollowClear'){if(['Enter','Escape',' '].includes(e.key))hollow.finish();return}
  if(modal?.type==='cutClear'){if(['Enter','Escape',' '].includes(e.key))cut.finish();return}
  if(modal?.type==='fernClear'){if(['Enter','Escape',' '].includes(e.key))fern.finish();return}
+ if(modal?.type==='copperClear'){if(['Enter','Escape',' '].includes(e.key))copper.finish();return}
  if(modal?.type==='stepsClear'){if(['Enter','Escape',' '].includes(e.key))steps.finish();return}
  if(modal?.type==='brineFilm'){if(['Enter','Escape',' '].includes(e.key))brine.finishFilm();return}
  if(modal?.type==='fieldMenu'){fieldMenu.keys(e);return}
@@ -725,6 +731,7 @@ function keyHandle(e){
  if(modal?.type==='fallCard'&&modal.page==='brake'&&/^[1-3]$/.test(k)){fall.pull(Number(k)-1);draw();return}
  if(modal?.type==='cutSignal'&&/^[1-3]$/.test(k)){cut.flip(Number(k)-1);draw();return}
  if(modal?.type==='fernAltar'&&/^[1-3]$/.test(k)){fern.turn(Number(k)-1);draw();return}
+ if(modal?.type==='copperRelay'&&/^[0-9]$/.test(k)){copper.turn((Number(k)+9)%10);draw();return}
  if(modal?.type==='stepsBell'&&/^[1-4]$/.test(k)){steps.turn(Number(k)-1);draw();return}
  if(['brineTune','brineHull'].includes(modal?.type)&&k!=='escape'){brine.key(k);draw();return}
  if(modal?.type==='circuits'&&k!=='escape'){

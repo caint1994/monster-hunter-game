@@ -1634,3 +1634,136 @@ test(engineName+' / Verdant Hollow nursery rescue, twelve finds, travel and lega
   assert.deepEqual(errors,[])
  }finally{await context.close()}
 });
+
+test(engineName+' / Copper Heights signal repairs, rail tickets, Ferravex rescue and return journey',{timeout:150000},async()=>{
+ const [,options]=profiles.find(([name])=>/portrait/.test(name))||profiles[0];
+ const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ try{
+  await isolate(context);
+  const save={stage:4,area:'wood',sailed:true,lead:'Tideclaw',forged:true,rang:true,shell:true,visited:true,
+   wins:['rivenReef','nella'],low:true,advice:true,crest:true,message:true,sightings:['Gustrel','Coralith','Razorfinn','Emberfang','Mossback'],
+   fire:{arrived:true,briefed:true,gloves:true,vents:['eastVent','westVent'],bridge:true,won:true,crown:true},
+   wood:{arrived:true,met:true,rubbing:true,runes:['dew','fern','sun'],open:true,victory:true,sigil:true,read:true},
+   field:{cleared:[0,1,2,3,4]},roads:{active:-1,won:[0,1,2,3]}};
+  await context.addInitScript(save=>{
+   if(window!==window.top||localStorage.getItem('scanbornLostChartV1'))return;
+   const lead={barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:50,xp:10,attack:23,defence:19};
+   localStorage.setItem('monsterCollection',JSON.stringify([lead]));
+   localStorage.setItem('scanbornStoryPartyV1',JSON.stringify({order:[lead.barcode],hp:[[lead.barcode,12]]}));
+   localStorage.setItem('scanbornLostChartV1',JSON.stringify(save));
+  },save);
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  async function story(){
+   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
+   return page.frames().find(f=>f.url().includes('/chart/index.html'))
+  }
+  await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
+  let frame=await story();
+  const press=(target,opts)=>options.hasTouch?target.tap(opts):target.click(opts);
+  async function tap(label){
+   const position=await frame.evaluate(label=>{
+    draw();
+    const b=buttons.find(o=>o.label===label);
+    if(!b)throw Error('Missing '+label+' in '+buttons.map(o=>o.label).join(', '));
+    return {x:b.x+b.w/2,y:b.y+b.h/2}
+   },label);
+   await press(frame.locator('#world'),{position})
+  }
+  async function visit(dest,expected){
+   const result=await frame.evaluate(dest=>{
+    go(dest);
+    for(let i=0;i<500&&(step||route.length||arrive);i++)moveFrame(160);
+    draw();
+    return modal?.type==='copperCard'?modal.page:modal?.type
+   },dest);
+   assert.equal(result,expected,dest)
+  }
+  async function gate(x){
+   assert.deepEqual(await frame.evaluate(x=>[nextGate(),Array.from({length:world.H},(_,y)=>walkable(x,y)).some(Boolean)],x),[x,false])
+  }
+  async function beat(n){
+   await visit('eastRoad','rivalIntro');
+   assert.equal(await frame.evaluate(()=>modal.n),n);
+   await frame.evaluate(n=>{openPanel('roadBattle',{i:4,n});endRouteBattle(4,true);closePanel()},n)
+  }
+  const reload=async()=>{await page.reload({waitUntil:'domcontentloaded'});frame=await story()};
+  async function tickets(a,b){
+   for(let i=a;i<b;i++)await visit('copperTicket'+i,'ticket');
+   assert.equal(await frame.evaluate(()=>progress.roads.copper.found.length),b)
+  }
+  async function relay(n){
+   await visit('copperRelay'+n,'copperRelay');
+   await tap('Show hint');
+   const hint=await frame.evaluate(()=>modal.hint);
+   assert.ok(hint>=0);
+   await tap('Turn '+(hint+1));
+   assert.equal(await frame.evaluate(()=>{
+    for(let k=0;k<40&&!progress.roads.copper.lit.includes(modal.n);k++){
+     copper.hint();copper.turn(modal.hint)
+    }
+    return progress.roads.copper.lit.length
+   }),n+1)
+  }
+  await visit('terra','platform');await tap('Board skyrail');
+  assert.deepEqual(await frame.evaluate(()=>[scene,progress.roads.active,world.W,world.H]),['trail',4,99,86]);
+  await gate(18);
+  await tap('Rail map');
+  for(const label of ['Tickets','East   7–12','Signals','Rivals','Line'])await tap(label);
+  await visit('copperPax','rivalIntro');await visit('roadNote','chartNote');
+  await tickets(0,2);await frame.evaluate(()=>closePanel());
+  await tap('Rail map');await tap('Heal · Kit ×2');
+  assert.equal(await frame.evaluate(()=>{const m=chartHost.party().roster[0];return m.hp===m.max}),true);
+  await beat(0);await gate(40);
+  await visit('copperPax','duel');await visit('copperKite','duel');
+  await tickets(2,4);await relay(0);
+  await beat(1);await gate(63);
+  await visit('copperBrix','duel');await visit('copperSpring','spring');await tap('Rest for free');
+  await tickets(4,7);await relay(1);
+  await beat(2);await gate(75);
+  await visit('copperPip','duel');await tickets(7,9);await relay(2);
+  await frame.evaluate(()=>closePanel());
+  await tap('Rail map');await tap('Tickets');await tap('Pine Bluffs');
+  assert.deepEqual(await frame.evaluate(()=>[player.x,player.y,copper.fault()]),[7,68,true]);
+  await visit('eastRoad','dialogue');
+  assert.equal(await frame.evaluate(()=>progress.roads.copper.trace),1);
+  await visit('roadRival3','tag');
+  await reload();
+  assert.deepEqual(await frame.evaluate(()=>[roadGoal().target,progress.roads.copper.lit,copper.kits()]),['copperBeast',[0,1,2],8]);
+  await visit('copperSola','alert');
+  assert.deepEqual(await frame.evaluate(()=>[player.x,player.y]),[68,43]);
+  await tap('Battle Ferravex');
+  await page.locator('#battleArena').waitFor({state:'visible'});
+  await noOverflow(page,engineName+' Ferravex');
+  const result=page.locator('#battleResult');
+  for(let i=0;i<32;i++){
+   await page.waitForFunction(()=>document.getElementById('battleResult').style.display==='block'||
+     !document.getElementById('attackButton').disabled);
+   if(await result.isVisible())break;
+   const charged=page.locator('#elementalButton');
+   await press(await charged.isEnabled()?charged:page.locator('#attackButton'))
+  }
+  await result.waitFor({state:'visible'});
+  assert.match(await result.locator('#battleResultTitle').textContent(),/VICTORY/);
+  assert.equal(await frame.evaluate(()=>JSON.parse(chartHost.read()).roads.copper.clear),true);
+  await press(result.getByRole('button',{name:'Continue story',exact:true}));
+  await page.locator('#lostChartDialog').waitFor({state:'visible'});
+  await frame.evaluate(()=>{if(modal?.type==='copperClear')copper.finish()});
+  assert.equal(await frame.evaluate(()=>!!(objectFor('copperBeast')||objectFor('copperTag'))),false);
+  await gate(85);await visit('copperSola','duel');
+  await tickets(9,11);await beat(3);await tickets(11,12);
+  await reload();
+  assert.deepEqual(await frame.evaluate(()=>[roadGoal().target,progress.roads.copper,objects().some(o=>o.kind.startsWith('copperTicket'))]),
+   ['eastRoad',{clear:true,trace:2,rivals:[],lit:[0,1,2],found:Array.from({length:12},(_,i)=>i),used:1},false]);
+  await visit('eastRoad','rail');
+  assert.deepEqual(await frame.evaluate(()=>{stepOff();return [scene,player.x,player.y]}),['spire',23,31]);
+  const legacy={...save,area:'spire',storm:{arrived:true},roads:{active:4,won:[0,1,2,3,4],back:true}};
+  await page.evaluate(old=>localStorage.setItem('scanbornLostChartV1',JSON.stringify(old)),legacy);
+  await reload();
+  assert.deepEqual(await frame.evaluate(()=>[roadGoal().target,roadWins(4),copper.fault()]),['westRoad',4,false]);
+  await visit('westRoad','rail');
+  assert.deepEqual(await frame.evaluate(()=>{stepOff();return [scene,player.x,player.y]}),['wood',25,32]);
+  assert.deepEqual((await collection(page)).map(m=>m.barcode),['FIRST-HUNT']);
+  assert.deepEqual(errors,[])
+ }finally{await context.close()}
+});

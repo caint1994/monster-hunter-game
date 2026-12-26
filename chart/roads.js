@@ -62,7 +62,8 @@ const roadClues=[
 const newSteps=()=>({clear:false,diver:false,surfer:false,bells:[],found:[],used:0});
 const newCut=()=>({clear:false,trace:0,miner:false,stoker:false,scout:false,levers:[],vault:false,found:[],used:0});
 const newFern=()=>({clear:false,trace:0,rivals:[],lit:[],found:[],used:0});
-const newRoads=()=>({fern:newFern(),cut:newCut(),steps:newSteps(),won:[],beaten:[],notes:[],active:-1,back:false,pier:{power:false,angler:false,found:[],used:0}});
+const newCopper=()=>({clear:false,trace:0,rivals:[],lit:[],found:[],used:0});
+const newRoads=()=>({copper:newCopper(),fern:newFern(),cut:newCut(),steps:newSteps(),won:[],beaten:[],notes:[],active:-1,back:false,pier:{power:false,angler:false,found:[],used:0}});
 function restoreRoads(data){
  const r=newRoads();
  // Before routes existed, reaching the coast by ferry was the first crossing.
@@ -121,6 +122,18 @@ function restoreRoads(data){
   if(Array.isArray(saved?.lit))f.lit=[0,1,2].filter(j=>wins>j&&saved.lit.includes(j));
   if(Array.isArray(saved?.found))f.found=Array.from({length:available},(_,j)=>j).filter(j=>saved.found.includes(j));
   if(Number.isInteger(saved?.used))f.used=clamp(saved.used,0,f.found.length)
+ }
+ // Old rail passes stay valid. Keep only rewards from unlocked platforms.
+ if(crossings[4]&&r.won.includes(3)){
+  const saved=s.copper,c=r.copper,through=r.won.includes(4),wins=through?4:r.beaten[4]||0;
+  c.clear=through||wins===3&&saved?.clear===true&&saved.trace===2;
+  c.trace=c.clear?2:wins===3&&[1,2].includes(saved?.trace)?saved.trace:0;
+  const available=through?12:c.clear?11:[2,4,7,9][wins];
+  if(Array.isArray(saved?.rivals))c.rivals=['pax','kite','brix','pip','sola'].filter((id,j)=>
+   (j===4?c.clear:wins>=Math.max(1,j))&&saved.rivals.includes(id));
+  if(Array.isArray(saved?.lit))c.lit=[0,1,2].filter(j=>wins>j&&saved.lit.includes(j));
+  if(Array.isArray(saved?.found))c.found=Array.from({length:available},(_,j)=>j).filter(j=>saved.found.includes(j));
+  if(Number.isInteger(saved?.used))c.used=clamp(saved.used,0,c.found.length)
  }
  if(Number.isInteger(s.active)&&crossings[s.active]&&s.active<=r.won.length){
   r.active=s.active;r.back=!!s.back&&r.won.includes(s.active)
@@ -186,6 +199,10 @@ function placeRoad(resume){
   progress.roads.fern??=restoreRoads(progress).fern;
   fern.setNames()
  }
+ if(i===4){
+  progress.roads.copper??=restoreRoads(progress).copper;
+  copper.setNames()
+ }
  areaNames.trail='R'+d.number+'  ·  '+d.name;
  for(const o of roadRivals())names[o.kind]=routeTrainer(i,o.n).name;
  const x=back?roadWidth(i)-7:won.includes(i)?(resume?roadWidth(i)-9:6):i===0&&progress.roads.pier.power?31:i===1&&progress.roads.steps.clear?67:roadWins(i)?rivalX(i,roadWins(i)-1)+3:6;
@@ -229,6 +246,7 @@ function nextGate(i=progress.roads.active){
  if(i===1&&steps.surge())return 66;
  if(i===2&&cut.fire())return 68;
  if(i===3&&fern.tangled())return 73;
+ if(i===4&&copper.fault())return 75;
  return roadWins(i)===rivalCount(i)?Infinity:rivalX(i,roadWins(i))+2
 }
 function rivalId(i,n){return 'route:'+i+(n?':'+n:'')}
@@ -251,10 +269,11 @@ function roadObjects(){
   sign('westRoad',i===1?'Brinebell Cove':i===3?'Emberfall':districts[i].name,4,roadY(i,4),'Travel'),
   sign('eastRoad',districts[i+1].name,east,roadY(i,east),'Travel'),
   sign('roadNote',notes.includes(i)?'Chart scrap ✓':'Chart scrap',world.post.x,world.post.y,notes.includes(i)?'Read':'Look',42,31),
-  ...(i===0?pier.objects():i===1?steps.objects():i===2?cut.objects():i===3?fern.objects():[])]
+  ...(i===0?pier.objects():i===1?steps.objects():i===2?cut.objects():i===3?fern.objects():i===4?copper.objects():[])]
 }
 function roadGoal(){
  const {active:i,won,back}=progress.roads,n=roadWins(i);
+ if(i===4&&copper.fault())return copper.goal();
  if(i===3&&fern.tangled())return fern.goal();
  if(i===3&&won.includes(i)&&back)return {target:'westRoad',title:'To Emberfall'};
  if(i===2&&cut.fire())return cut.goal();
@@ -266,6 +285,8 @@ function roadGoal(){
 }
 function meetRoad(o){
  const s=progress.roads,i=s.active;
+ if(i===4&&o.copper)return copper.meet(o);
+ if(i===4&&o.kind==='roadRival3'&&copper.fault())return go(copper.goal().target);
  if(i===3&&o.fern)return fern.meet(o);
  if(i===3&&o.kind==='roadRival3'&&fern.tangled())return go(fern.goal().target);
  if(i===2&&o.cut)return cut.meet(o);
@@ -284,7 +305,7 @@ function meetRoad(o){
 function challengeRoad(i){
  if(!onRoad()||progress.roads.active!==i||!progress.stage||modal?.type!=='rivalIntro')return;
  const n=modal.n||0;
- if(n>roadWins(i)||n>=rivalCount(i)||i===0&&n===1&&pier.outage()||i===1&&n===2&&steps.surge()||i===2&&n===2&&cut.fire()||i===3&&n===3&&fern.tangled())return;
+ if(n>roadWins(i)||n>=rivalCount(i)||i===0&&n===1&&pier.outage()||i===1&&n===2&&steps.surge()||i===2&&n===2&&cut.fire()||i===3&&n===3&&fern.tangled()||i===4&&n===3&&copper.fault())return;
  openPanel('roadBattle',{i,n});
  if(useHostArena())return storyEncounter(rivalId(i,n),won=>endRouteBattle(i,won));
  beginRouteBattle(i)
@@ -294,6 +315,7 @@ function endRouteBattle(i,won){
  const s=progress.roads,n=modal.n||0,again=n<roadWins(i);
  closePanel();stageFade=now;
  if(won===true){
+  if(i===4&&n===3&&copper.fault())return;
   if(!again){
    (s.beaten??=[])[i]=n+1;
    if(n+1===rivalCount(i))s.won.push(i);
@@ -332,6 +354,7 @@ function stepsY(x){
  return x<=53?24:24+Math.round((x-53)/2)
 }
 function roadY(i,x){
+ if(i===4)return 49-Math.round(clamp(x-20,0,16)/2)+Math.round(clamp(x-43,0,12)/2)-Math.round(clamp(x-64,0,20)/2);
  if(i===3)return 40-Math.round(clamp(x-20,0,14)/2)+Math.round(clamp(x-42,0,14)/2)-Math.round(clamp(x-64,0,14)/2);
  if(i===2)return 36-Math.round(clamp(x-21,0,14)/2)+Math.round(clamp(x-51,0,20)/2);
  if(i===1)return stepsY(x);
@@ -351,6 +374,7 @@ function buildRoad(i){
  if(i===1)return lastTrail=buildCoralSteps();
  if(i===2)return lastTrail=buildCinderCut();
  if(i===3)return lastTrail=buildFernway();
+ if(i===4)return lastTrail=buildCopperHeights();
  const W=roadWidth(i),H=38,cv=tileCanvas(W*16,H*16),c=cv.getContext('2d'),r=pencil(c),rand=prng(48717+i*5399);
  const [deep,shallow,foam,turf,hi,edge,dust,flag,shade]=routeTones[i],mc='#24213d',light='#fff7c8';
  const path=new Set(),blocked=new Set(),surf=[],glints=[],trees=[],j=i%2?40:15;
@@ -722,6 +746,7 @@ function roadDetails(c,t){
  if(i===1)steps.paint(c,t);
  if(i===2)cut.paint(c,t);
  if(i===3)fern.paint(c,t);
+ if(i===4)copper.paint(c,t);
  if(i===9)drawStrait(c,t);
  if(i===10)drawShoals(c,t);
  if(i===11)trenchGlow(c,t);
@@ -739,7 +764,7 @@ function roadDetails(c,t){
   r(u-4,v,9,1,gold);r(u,v-4,1,9,cream)
  }
  const gate=nextGate(i);
- if(!Number.isFinite(gate)||i===0&&pier.outage()||i===1&&steps.surge()||i===2&&cut.fire()||i===3&&fern.tangled())return;
+ if(!Number.isFinite(gate)||i===0&&pier.outage()||i===1&&steps.surge()||i===2&&cut.fire()||i===3&&fern.tangled()||i===4&&copper.fault())return;
  const x=px(gate),y=py(roadY(i,gate));
  for(const k of [-1,1]){
   lantern(c,x,y+k*42);

@@ -378,7 +378,8 @@ test("abandoning a queued story turn restores the selected team and invalidates 
 });
 
 test("preview battles use a stand-in, disable items and leave saves untouched even on a win",async()=>{
-  for(const [id,roster=[]] of [["riven"],["riven",[starter]],["pier:voltrix"],["pier:angler"],["cut:blazetail"],["cut:miner"]]){
+  for(const [id,roster=[]] of [["riven"],["riven",[starter]],["pier:voltrix"],["pier:angler"],["cut:blazetail"],["cut:miner"],
+                           ["copper:ferravex"],["copper:pax"]]){
     const app=world(roster);
     const before=Array.from(app.storage),outcomes=[];
     assert.equal(app.read("monsterInventory").potion,2);
@@ -960,4 +961,53 @@ test("Oaklord drains unanswered binds and a landed piercing move cancels one str
   }
   assert.ok(cut>0);
   assert.deepEqual(retry,[true]);
+});
+
+test("Copper Heights opponents give story EXP without captures, road progress or ladder wins",async()=>{
+  const teams=new Set();
+  for(const [key,name,wins,cap] of [
+    ["pax","Lineman Pax",1,44],["kite","Pilot Kite",1,45],["brix","Smith Brix",2,46],
+    ["pip","Courier Pip",3,47],["ferravex","Ferravex",3,47],["sola","Conductor Sola",3,48]
+  ]){
+    const app=world([{...starter,level:24}]);
+    const copper={trace:wins===3?2:0,clear:key==="sola"};
+    const slot=JSON.stringify({stage:4,roads:{active:4,won:[0,1,2,3],beaten:[0,0,0,0,wins],copper}});
+    app.bridge.write(slot);
+    const id="copper:"+key,plan=app.bridge.plan(id);
+    assert.equal(plan.maxLevel,cap);
+    if(key==="ferravex")assert.deepEqual([...plan.names],["Ferravex"]);
+    else{
+      assert.equal(plan.trainer,name);
+      assert.equal(new Set(plan.names).size,3);
+      teams.add(plan.names.join(" "));
+    }
+    const outcome=open(app,id);
+    assert.ok(app.el("battleLog").textContent.includes(name));
+    await fight(app);
+    assert.deepEqual(outcome,[true],name);
+    assert.ok(Number(metrics(app)["Squad EXP"])>0);
+    await returnToWorld(app);
+    assert.equal(app.bridge.read(),slot);
+    assert.deepEqual(collection(app).map(m=>m.barcode),[starter.barcode]);
+    for(const ladder of ["standardCleared","rivalCleared"])assert.equal(app.read("monsterDiscoveryExpansion")?.[ladder]||0,0);
+  }
+  assert.equal(teams.size,5);
+});
+
+test("a lone Tideclaw can pass both Voltrix teams on Copper Heights",async()=>{
+  for(const level of [18,24])for(const slot of [0,2]){
+    const app=world([{...starter,level}]);
+    const roads={active:4,won:[0,1,2,3],beaten:[0,0,0,0,slot]};
+    app.bridge.write(JSON.stringify({stage:4,roads}));
+    const id=slot?"route:4:2":"route:4";
+    assert.ok(app.bridge.plan(id).names.includes("Voltrix"));
+    const outcome=open(app,id);
+    // Save Signal for Rift Breaker instead of using a resisted Aqua move.
+    for(let t=0;t<25&&!outcome.length;t++){
+      const move=app.el("breakerButton").disabled?"attackButton":"breakerButton";
+      await app.el(move).click();
+    }
+    assert.deepEqual(outcome,[true],id+" at level "+level);
+    await returnToWorld(app);
+  }
 });
