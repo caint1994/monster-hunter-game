@@ -16,14 +16,26 @@ permissions:
   contents: read
 jobs:
   compatibility:
-    name: Compatibility (${{ matrix.engine }})
+    name: Compatibility (${{ matrix.engine }}${{ matrix.label }})
     runs-on: ubuntu-latest
     timeout-minutes: ${{ matrix.engine == 'webkit' && 25 || 15 }}
     strategy:
       fail-fast: false
       matrix:
-        engine: [chromium, webkit, firefox]
+        include:
+          - engine: chromium
+          - engine: firefox
+          - engine: webkit
+            label: ' 1/3'
+            shard: 1
+          - engine: webkit
+            label: ' 2/3'
+            shard: 2
+          - engine: webkit
+            label: ' 3/3'
+            shard: 3
     env:
+      SCANBORN_WEBKIT_SHARD: ${{ matrix.shard }}
       SCANBORN_TEST_ENGINE: ${{ matrix.engine }}
     steps:
       - uses: actions/checkout@v4

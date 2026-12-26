@@ -1,4 +1,4 @@
-import test, { before, after } from 'node:test';
+import registerTest, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -10,6 +10,15 @@ const { chromium, webkit, firefox, devices } = require('playwright');
 const engineName = process.env.SCANBORN_TEST_ENGINE || 'chromium';
 const engine = { chromium, webkit, firefox }[engineName];
 assert.ok(engine, 'Supported engine');
+// WebKit ran out of job time in the final chapters. Distribute the tests
+// after expanding device profiles, retaining every per-test timeout.
+// Without a shard number the local command still runs the entire suite.
+const shard=process.env.SCANBORN_WEBKIT_SHARD;
+if(shard)assert.ok(engineName==='webkit'&&/^[123]$/.test(shard),'Invalid WebKit shard');
+let testIndex=0;
+function test(...args){
+ if(!shard||testIndex++ % 3===Number(shard)-1)return registerTest(...args);
+}
 const root = new URL('../', import.meta.url);
 const types = { '.html':'text/html', '.css':'text/css', '.js':'text/javascript', '.mjs':'text/javascript', '.webp':'image/webp', '.png':'image/png', '.jpg':'image/jpeg', '.svg':'image/svg', '.mp3':'audio/mpeg', '.ogg':'audio/ogg', '.mp4':'video/mp4' };
 let server, browser, origin;
