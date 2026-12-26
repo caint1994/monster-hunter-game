@@ -917,6 +917,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if(leaving.tempest)clearTempestArena();
       if(leaving.archon)clearArchonArena();
       if(leaving.fen)clearFenArena();
+      if(leaving.port)clearPortArena();
       settleArenaEncounter(leaving,false);
       battleArena.style.display="none";
       battleAgainButton.hidden=false;
@@ -11174,6 +11175,38 @@ function clearFenArena(){
   if(strip){strip.hidden=true;strip.textContent="";}
 }
 
+// Only an on-time Guard opens the lens for a counter. Wait for the next
+// actual turn before changing the forecast, including after Seeker commands.
+function forecastPort(b){
+  const p=b.port;
+  if(p.turn===b.turn)return;
+  p.turn=b.turn;
+  if(p.phase===1&&b.enemyHP*2<=b.enemyMaxHP){
+    p.phase=2;
+    bossVisual("High tide",true);
+  }
+  if(p.state==="dive")p.state=p.caught?"stagger":p.phase===2?"dive":"swell";
+  else p.state=p.state==="swell"?"dive":"swell";
+  p.caught=false;
+  p.bonus=p.state==="stagger"?Math.ceil(b.enemyMaxHP*.14):0;
+  battleArena.dataset.portPhase=String(p.phase);
+  battleArena.dataset.portState=p.state;
+  const strip=document.getElementById("portBattlePulse");
+  if(strip){
+    const tide=p.phase===2?"High tide":"Low tide";
+    strip.textContent=p.state==="stagger"?"Staggered · Strike for bonus damage":
+      tide+(p.state==="dive"?" · Cyclone Dive · Guard now":" · Build Signal");
+    strip.hidden=false;
+  }
+}
+
+function clearPortArena(){
+  delete battleArena.dataset.portPhase;
+  delete battleArena.dataset.portState;
+  const strip=document.getElementById("portBattlePulse");
+  if(strip){strip.hidden=true;strip.textContent="";}
+}
+
 function updateBattleSignals() {
   if (!currentBattle) return;
   playerSignalText.textContent = currentBattle.playerSignal + " / " + MAX_SIGNAL;
@@ -11189,6 +11222,7 @@ function updateBattleSignals() {
   if(!battleFinished&&currentBattle.tempest)forecastTempest(currentBattle);
   if(!battleFinished&&currentBattle.archon)forecastArchon(currentBattle);
   if(!battleFinished&&currentBattle.fen)forecastFen(currentBattle);
+  if(!battleFinished&&currentBattle.port)forecastPort(currentBattle);
   if(battleFinished){
     updateBattleHealth();storeActiveSquadState();saveActiveRivalState();
     renderSquadRoster();renderRivalRoster();return;
@@ -11782,6 +11816,7 @@ function resetBattleEndPresentation(){
   if(battleArena.dataset.tempestPhase)clearTempestArena();
   if(battleArena.dataset.archonPhase)clearArchonArena();
   if(battleArena.dataset.fenPhase)clearFenArena();
+  if(battleArena.dataset.portPhase)clearPortArena();
   document.getElementById("battleUtility").inert=false;
   document.getElementById("easyBattleControls").inert=false;
   battleControls.inert=false;
@@ -11826,6 +11861,11 @@ function finishBattle(won, message) {
     battleArena.dataset.fenState="settled";
     const strip=document.getElementById("fenBattlePulse");
     if(strip)strip.textContent=won?"Scorpionyx opens its claws":"The glass closes · Try again";
+  }
+  if(completedBattle.port){
+    battleArena.dataset.portState="settled";
+    const strip=document.getElementById("portBattlePulse");
+    if(strip)strip.textContent=won?"Riptalon releases the lens":"The tide turns · Try again";
   }
   if(completedBattle.archon){
     battleArena.dataset.archonState="settled";
@@ -12309,6 +12349,22 @@ function enemyAttack(previousAction = "") {
 
   const condition=conditionTurn("enemy");
   previousAction+=" "+condition.note;
+  const port=currentBattle.port;
+  const cyclone=port?.state==="dive";
+  // A parried dive cannot break Guard. A skipped or absorbed strike must
+  // still consume it, so guarding a turn too early never wins a free stagger.
+  if(port&&(port.state==="stagger"||condition.skip||cyclone&&playerIsDefending)){
+    port.caught=cyclone&&playerIsDefending;
+    playerIsDefending=false;
+    shieldCapsuleActive=false;
+    if(port.caught){
+      if(!condition.skip)moveVisual("player",surgeFor(currentBattle.enemy).name,"enemy");
+      previousAction+=" Timed Guard stops Cyclone Dive! Riptalon staggers.";
+    }else if(port.state==="stagger")previousAction+=" Riptalon cannot strike while staggered.";
+    battleLog.textContent="TURN "+currentBattle.turn+": "+previousAction;
+    updateBattleSignals();
+    return;
+  }
   const archon=currentBattle.archon;
   const fen=currentBattle.fen;
   const sting=fen?.state==="sting";
@@ -12403,7 +12459,7 @@ function enemyAttack(previousAction = "") {
     currentBattle.turn-(currentBattle.lastEnemyRoleTurn||-3)>=3;
   const lethal=advancedAI?finishingHit:normalDamage>=currentBattle.playerHP&&!playerIsDefending;
   // Oaklord draws life only through unblocked roots, never a second Team Heal.
-  if(!wave&&!roots&&!dive&&!ice&&!tempest&&!archon&&!fen&&!heat?.surge&&!clearFirewall&&roleReady&&!lethal&&!bossAwakened&&!canBreakGuard){
+  if(!wave&&!roots&&!dive&&!ice&&!tempest&&!archon&&!fen&&!port&&!heat?.surge&&!clearFirewall&&roleReady&&!lethal&&!bossAwakened&&!canBreakGuard){
     let roleMessage="",roleCost=40;
     if(role==="tank"&&aboutToBeHit&&!currentBattle.enemyGuard&&currentBattle.enemyHP<currentBattle.enemyMaxHP*0.7){
       currentBattle.enemyGuard=true;
@@ -12448,7 +12504,7 @@ function enemyAttack(previousAction = "") {
       return;
     }
   }
-  const shouldGuard = !wave && !roots && !currentBattle.spire && !ice && !tempest && !archon && !fen && !heat && !clearFirewall && currentBattle.turn > 1 &&
+  const shouldGuard = !wave && !roots && !currentBattle.spire && !ice && !tempest && !archon && !fen && !port && !heat && !clearFirewall && currentBattle.turn > 1 &&
     currentBattle.enemyHP < currentBattle.enemyMaxHP * 0.47 &&
     aboutToBeHit && !currentBattle.enemyGuard &&
     (advancedAI?!finishingHit:currentBattle.playerHP>normalDamage) &&
@@ -12490,6 +12546,15 @@ function enemyAttack(previousAction = "") {
     damage=Math.max(Math.ceil(minimum),getMoveDamage(enemy,player,strength,true));
     specialMotion=true;
     action=enemy.name+" calls "+wave+" for ";
+  } else if(cyclone){
+    const high=port.phase===2;
+    damage=Math.max(Math.ceil(currentBattle.playerMaxHP*(high ? .34 : .26)),getMoveDamage(enemy,player,high?2.1:1.7,true));
+    specialMotion=true;
+    action=enemy.name+" uses Cyclone Dive for ";
+  } else if(port){
+    damage=normalDamage;
+    enemyCore="physical";
+    action=enemy.name+" rides the swell for ";
   } else if(sting){
     const force=fen.phase===1 ? .22 : fen.phase===2 ? .27 : .34;
     damage=Math.max(Math.ceil(currentBattle.playerMaxHP*force),getMoveDamage(enemy,player,1.3+fen.phase*.25,true));
@@ -12614,6 +12679,7 @@ function enemyAttack(previousAction = "") {
     if(!hit.damage){
       if(archon)previousAction+=finishArchonGuard(currentBattle);
       if(fen)previousAction+=finishFenGuard(currentBattle);
+      if(port){playerIsDefending=false;shieldCapsuleActive=false;}
       globalThis.window?.ScanbornBattleFX?.event("player","miss");
       if(currentBattle.easySpeed<=1||!currentBattle.easySpeed)globalThis.window?.scanbornReactions?.notice?.(playerBattleMonster,"MISS");
       battleLog.textContent="TURN "+currentBattle.turn+": "+previousAction+" "+enemy.name+
@@ -12636,6 +12702,7 @@ function enemyAttack(previousAction = "") {
     currentBattle.overload.firewall=false;
     if(archon)previousAction+=finishArchonGuard(currentBattle);
     if(fen)previousAction+=finishFenGuard(currentBattle);
+    if(port){playerIsDefending=false;shieldCapsuleActive=false;}
     if(caughtGust){
       previousAction+=" Timed Guard catches a gust!";
       playerIsDefending=false;
@@ -12709,7 +12776,7 @@ function enemyAttack(previousAction = "") {
   }
   // Story guardians use their species' own battle animations.
   const enemyMove=wave?(tide.phase===3?surgeFor(enemy).name:speciesMove(enemy,true)):
-    ice?.whiteout||dive||dominion||sting||tempest?.state==="dive"||heat?.surge||roots?.bind?surgeFor(enemy).name:
+    ice?.whiteout||dive||dominion||sting||cyclone||tempest?.state==="dive"||heat?.surge||roots?.bind?surgeFor(enemy).name:
     usedSpecialty?coreMoves[enemyCore].name:enemyCore==="breaker"?"Rift Breaker":enemyCore?speciesMove(enemy,secondaryMove):
     jamHit?"Signal Jam":specialMotion?bossMember?.bossMove:"Power Strike";
   const feedbackAffinity=!breakingGuard&&(enemyCore||specialMotion)&&globalThis.window?.scanbornReactions
@@ -13031,6 +13098,24 @@ function storyOpponentPlan(id){
     const [trainer,squad,maxLevel,area]=rival;
     return {id,title:area+" · "+trainer,trainer,names:squad.split(" "),maxLevel};
   }
+  if(id.startsWith("port:")){
+    if(PUBLIC_BETA_CONTENT_LIMITS)return null;
+    const rival={
+      "port:bea":["Shipwright Bea","Ferravex Briarhorn Coralith",85,"Duskport"],
+      "port:cato":["Diver Cato","Razorfinn Glacierfang Luminala",86,"Duskport"],
+      "port:dell":["Sailor Dell","Gustrel Riptalon Terravex",87,"Duskport"],
+      "port:mae":["Baker Mae","Cindercub Elderbloom Tremormaw",88,"Duskport"],
+      "port:nico":["Lookout Nico","Zephyris Psionyx Stormvex",89,"Duskport"],
+      "port:orin":["Pilot Orin","Voltrix Gearmantis Reefrazor",90,"Duskport"],
+      "port:reva":["Keeper Reva","Prismwing Cindergeist Gravolith",91,"Clockworks"],
+      "port:gus":["Fitter Gus","Bouldrake Steelarchon Blazetail",92,"Clockworks"],
+      "port:lark":["Purser Lark","Mourveil Frosthorn Virofang",93,"Midnight Ferry"],
+      "port:ves":["Captain Ves","Tideclaw Nebuloom Tempestalon",94,"Midnight Ferry"]
+    }[id];
+    if(!rival)return null;
+    const [trainer,squad,maxLevel,area]=rival;
+    return {id,title:area+" · "+trainer,trainer,names:squad.split(" "),maxLevel};
+  }
   if(id.startsWith("fen:")){
     if(PUBLIC_BETA_CONTENT_LIMITS)return null;
     const rival={
@@ -13235,6 +13320,7 @@ function storyOpponentPlan(id){
   if(id==="duel:titan")return {id,title:"Guardian · "+name,names:[name],maxLevel:56,boss};
   if(id==="duel:tempest")return {id,title:"Guardian · "+name,names:[name],maxLevel:63,boss};
   if(id==="duel:scorpionyx")return {id,title:"Guardian · "+name,names:[name],maxLevel:84,boss};
+  if(id==="dusk")return {id,title:"Guardian · "+name,names:[name],maxLevel:92,boss};
   if(id==="duel:archon")return {id,title:"Guardian · "+name,names:[name],maxLevel:72,boss};
   return {id,title:id==="riven"?"Riven · Emberfang":(boss?"Guardian · ":"Duel · ")+name,names:[name],boss};
 }
@@ -13272,7 +13358,7 @@ function launchArenaEncounter(plan,team,finished,preview){
   // A trained squad can outlevel them. Riven keeps the recorded Lv 1 foe.
   const level=id==="riven"?1:Math.min(team[0].level,plan.maxLevel??50);
   // Apply the regular duel adjustment to later route escapes.
-  const soloDuel=team.length===1&&(id.startsWith("duel:")||id==="steps:coralith"||id==="cut:blazetail"||
+  const soloDuel=team.length===1&&(id.startsWith("duel:")||id==="dusk"||id==="steps:coralith"||id==="cut:blazetail"||
     id==="fern:briarhorn"||id==="copper:ferravex"||id==="escape:5");
   // A solo Tideclaw can face both early Thunder escapes before a second scan.
   const soloEscape=team.length===1&&(id==="pier:voltrix"||id==="escape:1");
@@ -13557,6 +13643,7 @@ function startArenaBattle(tutorial = false, arenaEncounter = null) {
     arenaEncounter?.id==="duel:titan" ? Math.ceil(getMaxHP(enemy)*2.20*(1-starterRelief)) :
     arenaEncounter?.id==="duel:tempest" ? Math.ceil(getMaxHP(enemy)*2*(1-starterRelief)) :
     arenaEncounter?.id==="duel:scorpionyx" ? Math.ceil(getMaxHP(enemy)*2.5*(1-starterRelief)) :
+    arenaEncounter?.id==="dusk" ? Math.ceil(getMaxHP(enemy)*2.5*(1-starterRelief)) :
     arenaEncounter?.id==="duel:archon" ? Math.ceil(getMaxHP(enemy)*2.3*(1-starterRelief)) :
     arenaEncounter?.id==="duel:raptor" ? Math.ceil(getMaxHP(enemy)*1.3*(1-starterRelief)) :
     arenaEncounter?.id==="duel:oak" ? Math.ceil(getMaxHP(enemy)*1.22*(1-starterRelief)) :
@@ -13606,6 +13693,7 @@ function startArenaBattle(tutorial = false, arenaEncounter = null) {
   if(arenaEncounter?.id==="duel:titan")currentBattle.frost={phase:1,turn:0,next:2,last:0,shard:0};
   if(arenaEncounter?.id==="duel:tempest")currentBattle.tempest={phase:1,turn:0,state:null,dives:0,gusts:0,bonus:0};
   if(arenaEncounter?.id==="duel:scorpionyx")currentBattle.fen={phase:1,turn:0,state:null,petal:false,echo:false,split:false};
+  if(arenaEncounter?.id==="dusk")currentBattle.port={phase:1,turn:0,state:null,caught:false,bonus:0};
   if(arenaEncounter?.id==="duel:archon")currentBattle.archon={phase:1,turn:0,state:null,cables:0,bonus:0};
   if(arenaEncounter?.id==="duel:raptor")currentBattle.spire={phase:1,turn:0,next:2,last:0,opening:0};
   if(arenaEncounter?.id==="duel:oak")currentBattle.roots={phase:1,turn:0,next:2,last:0,bind:false,cut:false};
@@ -13663,6 +13751,11 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
 
   const archon=currentBattle.archon;
   const fen=currentBattle.fen;
+  if(currentBattle.port?.bonus){
+    effective+=currentBattle.port.bonus;
+    blockedMessage+=" Stagger counter! +"+currentBattle.port.bonus+" damage.";
+    currentBattle.port.bonus=0;
+  }
   if(fen?.state==="claw"&&breaker){
     fen.split=true;
     blockedMessage+=" Pierced the glass claw!";
@@ -13909,7 +14002,7 @@ function resolveOffensiveTurn(action,key){
   }
   // A piercing move can interrupt a charging bind even for slower partners.
   const fenOpening=battle.fen?.state==="bloom"||(battle.fen?.state==="claw"&&moveDefinition(player,key).pierce);
-  if(fenOpening||battle.spire?.grounded||battle.tempest?.state==="eye"||battle.archon?.state==="lift"||(battle.roots?.bind&&moveDefinition(player,key).pierce)||!enemyHasInitiative(player,battle.enemy,key)){act();return;}
+  if(fenOpening||battle.port?.state==="stagger"||battle.spire?.grounded||battle.tempest?.state==="eye"||battle.archon?.state==="lift"||(battle.roots?.bind&&moveDefinition(player,key).pierce)||!enemyHasInitiative(player,battle.enemy,key)){act();return;}
   lockBattleTurn(battle);
   enemyAttack(battle.enemy.name+(coreMoves[key]?.priority<0?" acts first (heavy move charges).":" acts first (Speed)."));
   const firstAction=battleLog.textContent;

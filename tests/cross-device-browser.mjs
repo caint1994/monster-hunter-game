@@ -2886,12 +2886,8 @@ test(engineName+' / Glassfen, The Heart Beneath, three springs and the guardian'
  }finally{await context.close()}
 });
 
-test(engineName+' / Beacon Strait, The Missing Minute, both rescue lights and legacy crossings',{timeout:220000},async()=>{
- const [,options]=profiles.find(([name])=>/portrait/.test(name))||profiles[0];
- const context=await browser.newContext({...options,reducedMotion:'reduce'});
- try{
-  await isolate(context);
-  const save={stage:4,area:'fen',sailed:true,lead:'Tideclaw',forged:true,rang:true,shell:true,visited:true,
+function straitCheckpoint(){
+ return {stage:4,area:'fen',sailed:true,lead:'Tideclaw',forged:true,rang:true,shell:true,visited:true,
    wins:['rivenReef','nella'],low:true,advice:true,crest:true,message:true,sightings:['Gustrel','Coralith','Razorfinn','Emberfang','Mossback','Voltrix','Frosthorn','Zephyris','Ferravex','Gearmantis','Virofang','Venomcoil'],
    fire:{arrived:true,briefed:true,gloves:true,vents:['eastVent','westVent'],bridge:true,won:true,crown:true},
    wood:{arrived:true,met:true,rubbing:true,runes:['dew','fern','sun'],open:true,victory:true,sigil:true,read:true},
@@ -2903,6 +2899,13 @@ test(engineName+' / Beacon Strait, The Missing Minute, both rescue lights and le
    fen:{arrived:true,met:true,bells:['westCap','eastCap'],best:[2,3,6],won:true,seed:true,plant:'wood'},
    field:{cleared:[0,1,2,3,4,5,6,7,8,9],wild:['Gustrel']},
    roads:{active:-1,won:[0,1,2,3,4,5,6,7,8],marsh:{step:8,glow:'gold'},foundry:{step:8},aurora:{step:9},cloud:{step:8,best:[5,6]}}};
+}
+test(engineName+' / Beacon Strait, The Missing Minute, both rescue lights and legacy crossings',{timeout:220000},async()=>{
+ const [,options]=profiles.find(([name])=>/portrait/.test(name))||profiles[0];
+ const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ try{
+  await isolate(context);
+  const save=straitCheckpoint();
   await context.addInitScript(save=>{
    if(window!==window.top||localStorage.getItem('scanbornLostChartV1'))return;
    const lead={barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:65,xp:10,attack:23,defence:19};
@@ -2998,6 +3001,88 @@ test(engineName+' / Beacon Strait, The Missing Minute, both rescue lights and le
   await restore(old);await visit('straitBack',undefined);await target('westRoad');
   await visit('westRoad',undefined);await visit('strait',undefined);await target('eastRoad');
   await visit('eastRoad',undefined);await target('clock');
+  assert.deepEqual((await collection(page)).map(m=>m.barcode),['FIRST-HUNT']);
+  assert.deepEqual(errors,[])
+ }finally{await context.close()}
+});
+
+test(engineName+' / Duskport, the two wakes, Riptalon, cabin seven and Route 11',{timeout:150000},async()=>{
+ const [,options]=profiles.find(([name])=>/portrait/.test(name))||profiles[0];
+ const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ try{
+  await isolate(context);
+  const save=straitCheckpoint();
+  save.area='dusk';save.dusk={arrived:true};save.field.cleared.push(10);
+  save.roads.won.push(9);save.roads.strait={step:9,beam:'blue'};
+  await context.addInitScript(save=>{
+   if(window!==window.top||localStorage.getItem('scanbornLostChartV1'))return;
+   const lead={barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:67,xp:10,attack:23,defence:19};
+   localStorage.setItem('monsterCollection',JSON.stringify([lead]));
+   localStorage.setItem('scanbornStoryPartyV1',JSON.stringify({order:[lead.barcode],hp:[[lead.barcode,5]]}));
+   localStorage.setItem('scanbornLostChartV1',JSON.stringify(save));
+  },save);
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
+  async function story(){
+   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
+   return page.frames().find(f=>f.url().includes('/chart/index.html'))
+  }
+  let frame=await story();
+  async function tap(label){
+   const position=await frame.evaluate(label=>{
+    draw();
+    const b=buttons.find(o=>o.label===label);
+    if(!b)throw Error('Missing '+label+' in '+buttons.map(o=>o.label).join(', '));
+    return {x:b.x+b.w/2,y:b.y+b.h/2}
+   },label);
+   const canvas=frame.locator('#world');
+   if(options.hasTouch)await canvas.tap({position});else await canvas.click({position})
+  }
+  // Use the real routes, modal buttons and transitions. Advance the animation
+  // clock between destinations so a long walk does not tie up the CI runner.
+  const traverse=steps=>frame.evaluate(steps=>{
+   for(const [dest,page,...actions] of steps){
+    go(dest);
+    for(let i=0;i<800&&(step||route.length||arrive);i++)moveFrame(160);
+    const result=modal?.page||modal?.type||scene;
+    if(page!==result)throw Error(dest+' expected '+page+' but got '+result);
+    for(const label of actions){
+     draw();
+     const b=buttons.find(b=>b.label===label);
+     if(!b)throw Error('Missing '+label+' in '+buttons.map(o=>o.label).join(', '));
+     b.fn()
+    }
+   }
+   draw();return [scene,objective().target,progress.dusk.found.length]
+  },steps);
+  const course=()=>frame.evaluate(()=>{
+   for(let i=0;i<24&&modal?.type==='buoys';i++)sailInput(buoyHint(modal));
+   draw();return modal?.type
+  });
+  const find=(first,end)=>Array.from({length:end-first},(_,i)=>['portFloat'+(first+i),'find']);
+  assert.deepEqual(await traverse([['portMarina','dialogue'],['clock','dialogue'],['portFlags','dialogue'],
+   ['port_bea','duel'],...find(0,12),['portBell','bell','Lift','Lift','Brake','Lift','Brake','Explore']]),['dusk','portFlags',12]);
+  await tap('Port map');await tap('Finds');await tap('Heal · Kit ×12');
+  await page.reload({waitUntil:'domcontentloaded'});frame=await story();
+  assert.equal(await frame.evaluate(()=>progress.dusk.used),1);
+  assert.deepEqual(await traverse([['portFlags','flags','Star','Moon','Sun'],['west','buoys']]),['dusk','west',12]);
+  assert.equal(await course(),'mooring');
+  assert.deepEqual(await traverse([['tower','clockworks'],['portUp','dialogue'],...find(12,16),
+   ['portWeight','weight','Add 3','Add 3','Remove 2','Lock'],['portPrism','prism','Turn left','Focus'],
+   ['portUp','beacon'],['duel','guardian']]),['beacon','duel',16]);
+  // Isolate the arena result, which has its own battle and EXP tests.
+  await frame.evaluate(()=>{openPanel('trainingBattle',{dusk:true});endBeaconBattle(true)});
+  await traverse([['duel','buoys']]);assert.equal(await course(),'homecoming');
+  await tap('Go ashore');
+  assert.deepEqual(await traverse([['ferryPier','nightferry'],['portTicket','dialogue'],...find(16,20)]),['nightferry','portLantern',20]);
+  await tap('Hold them to the light');await tap('Back to Finds');await tap('Log');await tap('▷  Split prism');await tap('Back to log');
+  await traverse([['portLantern','lamp','Knock','Ring','Ring','Ring'],['portTicket','ticket','Warm','Peel','Mirror']]);
+  await tap('Turn it over');await tap('Sail Route 11');
+  assert.deepEqual(await frame.evaluate(()=>[scene,progress.roads.active,progress.dusk.done]),['trail',10,true]);
+  await traverse([['westRoad','dusk'],['ferryPier','board','Explore deck']]);
+  await page.reload({waitUntil:'domcontentloaded'});frame=await story();
+  assert.deepEqual(await frame.evaluate(()=>[scene,progress.dusk.done,progress.dusk.found.length]),['nightferry',true,20]);
   assert.deepEqual((await collection(page)).map(m=>m.barcode),['FIRST-HUNT']);
   assert.deepEqual(errors,[])
  }finally{await context.close()}

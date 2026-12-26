@@ -1101,3 +1101,42 @@ test('Beacon Strait keeps each checkpoint behind its signal clues and the eighth
   assert.deepEqual(available(legacy),[...side,...main]);
   assert.deepEqual(available({...legacy,strait:{step:0}}),[...side,...main]);
 });
+
+test('Duskport checks local rivals, both braziers, lens repairs and the ferry rescue before battle',()=>{
+  const crews=['bea','cato','dell','mae','nico','orin','reva','gus','lark','ves'].map(k=>'port:'+k);
+  const ids=[...crews,'dusk','port:','port:Cato','port:ves:2','port:dusk','port:unknown'];
+  function available(area,changes={},options={}){
+    const launched=[];
+    const {game,frame,slot}=fixture(!!options.beta,{battle:(id,finish,practice)=>{
+      assert.equal(practice,!!options.preview);launched.push(id);return true;
+    }});
+    const dusk={arrived:true,clock:true,west:true,east:true,gears:2,...changes};
+    const save=JSON.stringify({stage:options.stage??4,area,dusk,roads:{active:options.active??-1}});
+    game.start();frame().scanbornChart.write(save);
+    for(const id of ids){
+      game.close();game.start();
+      const host=frame().scanbornChart;host.ready();
+      const ok=options.preview?host.practice(id,()=>{}):host.battle(id,()=>{});
+      assert.equal(ok,launched.includes(id),id);
+      assert.equal(slot.value,save);
+    }
+    return launched;
+  }
+  assert.deepEqual(available('dusk',{clock:false,west:false,east:false,gears:0}),crews.slice(0,6));
+  assert.deepEqual(available('clockworks',{gears:0}),crews.slice(6,8));
+  assert.deepEqual(available('beacon'),['dusk']);
+  assert.deepEqual(available('beacon',{gears:undefined,won:true}),['dusk']);
+  assert.deepEqual(available('nightferry',{won:true,lit:true}),crews.slice(8));
+  for(const gears of [undefined,0,1,3,'2'])assert.deepEqual(available('beacon',{gears}),[]);
+  for(const flags of [{won:true},{lit:true},{won:true,lit:1}])assert.deepEqual(available('nightferry',flags),[]);
+  for(const area of ['clockworks','beacon','nightferry']){
+    for(const extra of [{east:false},{west:false},{east:'true'}])assert.deepEqual(available(area,{won:true,lit:true,...extra}),[]);
+  }
+  for(const area of ['dusk','clockworks','beacon','nightferry']){
+    const complete={won:true,lit:true};
+    assert.deepEqual(available(area,{...complete,arrived:false}),[]);
+    for(const bad of [{stage:3},{active:9},{beta:true},{beta:true,preview:true}])assert.deepEqual(available(area,complete,bad),[]);
+  }
+  assert.deepEqual(available('fen',{won:true,lit:true}),[]);
+  assert.deepEqual(available('dusk',{},{preview:true}),[...crews,'dusk']);
+});

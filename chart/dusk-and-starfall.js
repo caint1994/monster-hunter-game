@@ -728,7 +728,7 @@ const tideRuns=[
 ];
 const buoyNames={left:'Left',right:'Right',up:'Up',down:'Down'};
 function startBuoys(id){
- if(!inDusk()||(id?!progress.dusk.won:!progress.dusk.clock))return;
+ if(!inDusk()||(id?scene!=='beacon'||!progress.dusk.won:scene!=='dusk'||progress.dusk.rescue!==2))return;
  const track=id?2:Number(progress.fen.plant==='fen'),cfg=tideRuns[track];
  openPanel('buoys',{id,track,pos:cfg.start,mask:0,steps:0,history:[],hint:'',slide:null})
 }
@@ -882,19 +882,27 @@ function buoyScreen(d){
 // ── dusk.js ──
 'use strict';
 // Chapter eleven. Store milestones only. No account, team or battle inventory writes.
-const duskStops={dusk:[28,37],beacon:[12,18]};
-const portFolk=[{kind:'portMarina',skin:'marina',x:28,y:29},{kind:'portIona',skin:'iona',x:41,y:24}];
-const inDusk=(id=scene)=>id==='dusk'||id==='beacon';
+const duskStops={dusk:[68,37],clockworks:[23,32],beacon:[12,18],nightferry:[27,32]};
+const portFolk=[{kind:'portMarina',skin:'marina',x:68,y:29},{kind:'portIona',skin:'iona',x:81,y:24}];
+const inDusk=(id=scene)=>Object.hasOwn(duskStops,id);
 function newDusk(){
- return {arrived:false,met:false,clock:false,west:false,east:false,won:false,lit:false,done:false,bottle:false,pin:false,best:[0,0]}
+ return {arrived:false,met:false,clock:false,west:false,east:false,won:false,lit:false,done:false,bottle:false,pin:false,best:[0,0],
+  rescue:0,gears:0,lantern:false,rivals:[],found:[],used:0}
 }
 function restoreDusk(data,open){
  const s=newDusk(),d=data.dusk;
  if(!open||d?.arrived!==true)return s;
  s.arrived=true;s.met=d.met===true;s.clock=s.met&&d.clock===true;
  for(const side of ['west','east'])s[side]=s.clock&&(d[side]===true||(data.fen.plant==='fen')===(side==='west'));
- s.won=s.east&&s.west&&d.won===true;
+ // Retain completed milestones and old lantern-room saves without making
+ // anyone repeat the buoy courses. New saves progress through both floors.
+ const both=s.east&&s.west;
+ s.rescue=both?2:s.clock&&[1,2].includes(d.rescue)?d.rescue:0;
+ s.gears=!both?0:d.won===true||d.gears==null&&data.area==='beacon'?2:[1,2].includes(d.gears)?d.gears:0;
+ s.won=both&&d.won===true;
  s.lit=s.won&&d.lit===true;s.done=s.lit&&d.done===true;
+ s.lantern=s.lit&&(s.done||d.lantern===true);
+ lastFerry.restore(s,d);
  s.bottle=d.bottle===true;s.pin=s.bottle&&d.pin===true;
  s.best=s.best.map((_,i)=>Number.isSafeInteger(d.best?.[i])&&d.best[i]>0&&(i?s.lit:s.east&&s.west)?d.best[i]:0);
  return s
@@ -902,25 +910,38 @@ function restoreDusk(data,open){
 function duskChart(id){
  const lit=progress.dusk.lit;
  if(id==='beacon')return maps.beacon=maps.beacon??buildBeacon();
- return maps[lit?'quay':'port']=maps[lit?'quay':'port']??buildDuskport(lit)
+ if(id==='clockworks'||id==='nightferry')return maps[id]??=buildPortRoom(id);
+ // Replace the large harbour layer when the ship comes home.
+ if(maps.port?.moored!==lit){
+  maps.port=buildPortLand(lit);maps.port.moored=lit
+ }
+ return maps.port
 }
 function duskSites(){
  const s=progress.dusk;
  const site=(kind,name,x,y,w,h,action='Check')=>({kind,name,x,y,w,h,action,type:'site'});
  if(scene==='beacon')return [
-  site('stairs','Duskport',12,20,80,19,'Leave'),
+  site('stairs','Clockworks',12,20,80,19,'Leave'),
   {...site('duel',s.won?'Fresnel lens':'Riptalon',12,10,127,110,s.won?'Steer':'Meet'),type:'guardian'}
  ];
- return [site('straitBack','Route 10',28,40,76,15,'Cross'),site('clock','Tide clock',12,17,98,129),
-  site('west','West brazier',8,30,65,59,s.west?'Look':'Light'),site('east','East brazier',48,30,65,59,s.east?'Look':'Light'),
-  site('tower','Lighthouse',28,14,112,185,'Enter'),site('ferryPier','Midnight ferry',44,18,214,106,'Look'),
-  ...(s.bottle?[]:[site('bottle','Sea glass',4,21,20,18,'Pick up')])]
+ const list=lastFerry.items();
+ if(scene==='clockworks')return [...list,site('portDown','Duskport',23,34,64,25,'Exit'),site('portUp','Lantern room',23,9,78,40,'Climb')];
+ if(scene==='nightferry')return [...list,site('gangway','Duskport',27,35,72,25,'Leave')];
+ return [...list,site('straitBack','Route 10',68,40,76,15,'Cross'),site('clock','Tide clock',52,17,98,129),
+  site('west','West brazier',48,30,65,59,s.west?'Look':'Light'),site('east','East brazier',88,30,65,59,s.east?'Look':'Light'),
+  site('tower','Lighthouse',68,14,112,185,'Enter'),site('ferryPier','Midnight ferry',84,18,214,106,s.lit?'Board':'Look'),
+  ...(s.bottle?[]:[site('bottle','Sea glass',44,21,20,18,'Pick up')])]
 }
 function duskGoal(){
  const s=progress.dusk,goal=(target,title)=>({target,title});
- if(scene==='beacon')return !s.won?goal('duel','Meet Riptalon'):!s.lit?goal('duel','Guide the ferry'):goal('stairs','Back to the quay');
+ if(scene==='beacon')return !s.won?goal('duel','Meet Riptalon'):!s.lit?goal('duel','Guide the ferry'):goal('stairs','Down the stairs');
+ if(scene==='nightferry')return !s.lantern?goal('portLantern','Find the waving child'):goal('portTicket',s.done?'Sail to Starfall':'Search first class');
+ if(scene==='clockworks')return s.lit?goal('portDown','Return to the port'):s.gears===0?goal('portWeight','Balance the weights'):
+  s.gears===1?goal('portPrism','Align the prism'):goal('portUp','Climb to the lens');
  if(!s.met)return goal('portMarina','Meet Keeper Marina');
  if(!s.clock)return goal('clock','Wind the tide clock');
+ if(s.rescue===0)return goal('portBell','Raise the diving bell');
+ if(s.rescue===1)return goal('portFlags','Signal the lifeboats');
  if(!s.west)return goal('west','Light the west brazier');
  if(!s.east)return goal('east','Light the east brazier');
  if(!s.lit)return goal('tower','Climb the lighthouse');
@@ -931,12 +952,12 @@ function duskGoal(){
 }
 function duskLog(){
  const s=progress.dusk;
- return [[s.met,'Meet Marina in Duskport'],[s.clock,'Wind the tide clock'],[s.west&&s.east,'Harbour lights   '+(+s.west + +s.east)+' / 2'],[s.won,'Win Riptalon’s trust'],[s.lit,'Guide the midnight ferry home'],[s.done,'Search the ferry'],[s.pin,'Extra  ·  A note for Iona']]
+ return [[s.met,'Meet Marina in Duskport'],[s.clock,'Wind the tide clock'],[s.rescue===2,'Signal the lifeboats'],[s.gears===2,'Repair the lighthouse'],[s.west&&s.east,'Harbour lights   '+(+s.west + +s.east)+' / 2'],[s.won,'Win Riptalon’s trust'],[s.lit,'Guide the midnight ferry home'],[s.done,'Search the ferry'],[s.pin,'Extra  ·  A note for Iona']]
 }
 function arrivePort(east){
  if(!east)return enterRegion('fen',42,28,'left');
  const s=progress.dusk,first=!s.arrived;
- s.arrived=true;enterRegion('dusk',28,37,'up');
+ s.arrived=true;enterRegion('dusk',68,37,'up');
  toast(first?'Chapter 11   ·   The Last Ferry':'Duskport   ·   South bridge')
 }
 function portHint(msg,who='marina'){
@@ -967,27 +988,35 @@ function meetDusk(o){
    if(!s.met)return portHint('Marina is waving from the south bridge. She has the winding key.');
    if(s.clock)return portHint(s.lit?'Midnight, at last.':'The minute hand trembles. A bell rings somewhere beyond the mist.');
    s.clock=true;s[fen?'west':'east']=true;remember();
-   return portHint(fen?'As you turn the key, the Glassfen lily shines in the clock face. Its reflection leaps across the water and lights the west brazier. Sail the east channel to light its twin.':'A root from Verdant Hollow threads through the gears. A golden pulse runs along it and lights the east brazier. Sail the west channel to light its twin.');
+   return portHint(fen?'As you turn the key, the Glassfen lily shines in the clock face. Its reflection leaps across the water and lights the west brazier. There’s a bell ringing under the boatyard. Bring it up.':'A root from Verdant Hollow threads through the gears. A golden pulse runs along it and lights the east brazier. Haul up the diving bell at the boatyard.');
   case 'east':case 'west':
    if(!s.clock)return portHint('The clockwork below this bowl is still. The brass dial reads 11:59.');
    if(s[o.kind]&&o.kind===(fen?'west':'east'))return portHint(fen?'Glass petals shimmer inside the flame.':'Tiny green leaves turn in the flame.');
+   if(s.rescue<2)return portHint('The lifeboat crew must mark a safe channel before you sail.');
    return startBuoys(0);
   case 'tower':
    if(!s.east||!s.west)return portHint('Two flames are engraved on the door. Both must burn before the lock will turn.');
+   return enterRegion('clockworks',23,32,'up');
+  case 'portDown':return enterRegion('dusk',68,15,'down');
+  case 'portUp':
+   if(s.gears!==2)return portHint('The staircase turns with the lens. Fix the mechanism to lower it.');
    return enterRegion('beacon',12,18,'up');
-  case 'stairs':return enterRegion('dusk',28,15,'down');
+  case 'stairs':return enterRegion('clockworks',23,11,'down');
+  case 'gangway':return enterRegion('dusk',84,18,'down');
   case 'duel':
-   if(s.won)return startBuoys(1);
-   return talk('marina',['Riptalon is shielding the lens with its fins. See the claw marks? Something tried to turn the beam away from the ferry.',(useHostArena()?'Show Riptalon you can hold the light steady. A Thunder move can cut through both water and wind.':'Show Riptalon that Tideclaw can hold the light steady. Guard when it prepares Cyclone Dive.')],'Face Riptalon',()=>{openPanel('trainingBattle',{dusk:true});beginTrainingBattle()});
+   if(s.won&&!s.lit)return startBuoys(1);
+   return lastFerry.guardian();
   case 'ferryPier':
    if(!s.lit)return portHint('An empty rope swings against the quay. The ferry is still out there.');
-   if(s.done)return openPanel('duskEnd');
-   return talk('iona',['Everyone’s safe. The skipper swears she was only gone for a minute. Look what she found in the empty first-class cabin.','A ticket for Dr. Lyra. And that’s her signature on the back. “If I’m still in Genesis, who got off at Starfall?”'],'Turn it over',()=>{s.done=true;remember();openPanel('duskEnd')})
+   return s.done?lastFerry.board():enterRegion('nightferry',27,32,'up');
  }
 }
 function endBeaconBattle(won){
  if(scene!=='beacon'||!modal?.dusk||modal.type!=='trainingBattle')return;
  closePanel();stageFade=now;
+ if(progress.dusk.lit){
+  toast(won?'Riptalon salutes you.':'Riptalon waits beside the lens.');draw();return
+ }
  if(won===true){
   progress.dusk.won=true;remember();
   talk('marina',['Riptalon lifts its fins. Between them, a tiny ship is moving on the lens. Steer that spot of light and the ferry will follow it home.'],'Guide the ferry',()=>startBuoys(1))
@@ -1018,7 +1047,7 @@ function previewCheckpoint(){
 
 function dockFerry(){
  if(modal?.type!=='homecoming'||!progress.dusk.lit)return;
- enterRegion('dusk',28,15,'down');toast('Midnight  ·  The ferry is home')
+ enterRegion('dusk',68,15,'down');toast('Midnight  ·  The ferry is home')
 }
 function homecomingScreen(d){
  const elapsed=reduced?5600:now-d.started;
@@ -1740,7 +1769,7 @@ function starLog(){
 }
 function starDeparture(east){
  if(!onRoad()||progress.roads.active!==10)return;
- if(!east){enterRegion('dusk',44,18,'down');toast('Duskport  ·  Midnight quay');return}
+ if(!east){enterRegion('dusk',84,18,'down');toast('Duskport  ·  Midnight quay');return}
  if(!progress.roads.won.includes(10)||!progress.dusk.done)return;
  openPanel('starSail',{started:now})
 }
@@ -1757,9 +1786,9 @@ function previewStar(){
  progress=previewCheckpoint();progress.deep=newDeep();
  // A clean Duskport checkpoint in memory. Nothing here calls an account or a scanner.
  progress.roads.won.push(9);progress.roads.notes.push(9);
- progress.dusk={...newDusk(),arrived:true,met:true,clock:true,west:true,east:true,won:true,lit:true,done:true,best:[6,9]};
+ progress.dusk={...newDusk(),arrived:true,met:true,clock:true,west:true,east:true,won:true,lit:true,done:true,rescue:2,gears:2,lantern:true,best:[6,9]};
  progress.area='dusk';progress.star=newStar();
- place('dusk',44,18,'up');openPanel('starIntro')
+ place('dusk',84,18,'up');openPanel('starIntro')
 }
 function starLead(who,lines){
  const q=starGoal();talk(who,lines,q.title,()=>go(q.target))

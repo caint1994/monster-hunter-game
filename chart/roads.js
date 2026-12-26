@@ -14,7 +14,7 @@ const districts=[
  ['Skyreach','reach aerie eye','Windway · Eye of the Storm','Read the flight log.',23,31],
  ['Ironveil','iron tunnels foundry','Abandoned railway · Old Foundry','Bring Iona home to Ironveil.',23,31],
  ['Glassfen','fen ruins sanctum','Sunken Ruins · Glass Sanctum','Plant the glass seed.',24,32],
- ['Duskport','dusk beacon','Tide clock · Lighthouse · Midnight quay','Bring the midnight ferry home.',28,37],
+ ['Duskport','dusk clockworks beacon nightferry','Boatyard · Night market · Lighthouse · Ferry','Bring the midnight ferry home.',68,37],
  ['Starfall Isles','starfall orrery','Dawn Quay · Three dials · Observatory','Discover who used Lyra’s ticket.',33,46],
  ['The Undersea','undersea oldtown archive','Tide pumps · Old Genesis · Signal Archive','Solve the mystery of the frozen minute.',31,44],
  ['Emberdeep','emberdeep crucible','Cooling towers · Bell court · Crucible','Wake the First Bell and answer the call.',32,45],

@@ -1,0 +1,70 @@
+/* The lantern's beam follows the incoming tide. Keep the warning above
+   both fighters and leave their attack animations in the shared arena. */
+#battleArena[data-port-phase] {
+  --port-sky:#34275f;--port-sea:#184e71;--port-foam:#89f9ec;
+  --port-height:clamp(132px,28vw + 50px,190px)
+}
+#battleArena[data-port-phase="2"] {--port-sky:#10224c;--port-sea:#145d81}
+#battleArena[data-port-state="dive"] {--port-sky:#572544;--port-foam:#ffe39b}
+#battleArena[data-port-state="stagger"] {--port-sky:#124f53;--port-foam:#b2ffb3}
+#battleArena[data-port-phase] #portBattlePulse:not([hidden]) {
+  display:flex;align-items:center;justify-content:center;gap:6px;padding:4px 2px;
+  margin:0 0 4px;min-height:27px;box-sizing:border-box;
+  font-size:clamp(11px,3.2vw,14px);font-weight:800;line-height:1.25;
+  text-align:center;color:var(--port-foam);border-block:1px solid currentColor;
+  background:linear-gradient(105deg,var(--port-sky),#081935 52%,var(--port-sky))
+}
+#battleArena[data-port-phase] #portBattlePulse::before {
+  content:"";width:16px;height:16px;flex:none;background:currentColor;
+  clip-path:polygon(0 65%,30% 47%,54% 13%,91% 19%,68% 29%,64% 49%,79% 68%,100% 67%,88% 85%,53% 93%,23% 80%,0 90%)
+}
+#battleArena[data-port-state="dive"] #portBattlePulse::before {
+  clip-path:polygon(50% 0,96% 20%,90% 60%,74% 86%,50% 100%,26% 86%,10% 60%,4% 20%)
+}
+#battleArena[data-port-state="dive"] #battleControls #defendButton:enabled {
+  border-color:#ffe69a;background:#7b342f;color:white;box-shadow:inset 0 0 0 2px #fda958,0 0 9px #ff9c434f
+}
+#battleArena[data-port-state="stagger"] #battleControls button.core-move:enabled {
+  border-color:#c4ffc7;box-shadow:inset 0 0 0 1px #88efbb
+}
+#battleArena[data-port-phase] .battle-stage-3d {
+  background:linear-gradient(var(--port-sky),#0c2042 61%);border-color:var(--port-foam)
+}
+#battleArena[data-port-phase] .battle-stage-3d .battle-monster {
+  background:linear-gradient(#081435e0,transparent 26%,transparent 42%,#08132ff2 65%,#0b1430);
+  border:1px solid #b2feff30;text-shadow:0 1px 3px #000
+}
+#battleArena[data-port-phase] :is(#playerBattleMonster,#enemyBattleMonster)>:is(h3,p) {
+  position:relative;color:white;text-shadow:0 1px 3px #000
+}
+#battleArena[data-port-phase] .battle-stage-3d::before,
+#battleArena[data-port-phase] .battle-stage-3d::after {
+  content:"";position:absolute;inset:0 0 auto;width:100%;height:var(--port-height);
+  z-index:-1;pointer-events:none;opacity:1;transform:none
+}
+#battleArena[data-port-phase] .battle-stage-3d::before {
+  background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 148' preserveAspectRatio='none'>\
+   <path fill='%23162550' d='M0 103V66H36V49L49 37 60 49V87H82V61L96 48 105 61V92H124V75H155V98H277V81H306V60H330V79H360V104Z'/>\
+   <path stroke='%23ffcb85' stroke-width='4' stroke-dasharray='4 6' d='M0 94H139M43 64H55M88 76H99M211 97H356M309 71H322'/>\
+   <path fill='%23fff490' opacity='.38' d='M180 41L4 78V33ZM180 41L356 60V17Z'/>\
+   <path fill='%23fff5c4' stroke='%2312133b' stroke-width='3' d='M163 108L171 48H189L197 108Z'/>\
+   <path fill='%23c9313f' d='M170 60L189 56 191 68 168 74ZM167 88L192 82 194 96 165 102Z'/>\
+   <path fill='%23ffc460' stroke='%23171338' stroke-width='3' d='M170 33H190V51H170Z'/>\
+   <path stroke='%23ffe3a6' stroke-width='2' d='M180 11V29'/>\
+   <path fill='%23c33650' stroke='%231b153b' stroke-width='2' d='M165 33L180 20 195 33ZM163 51H197V56H163Z'/>\
+   <circle fill='%23fffbe2' cx='180' cy='42' r='6'/></svg>") center/100% 100% no-repeat,
+   radial-gradient(ellipse at 50% 43%,#e08386,transparent 54%),linear-gradient(var(--port-sky),var(--port-sea))
+}
+#battleArena[data-port-phase] .battle-stage-3d::after {
+  background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 148' preserveAspectRatio='none'>\
+   <path fill='%230c3858' stroke='%236cdddd' stroke-width='2' d='M-5 107Q60 94 110 110T215 107T365 102V155H-5Z'/>\
+   <path stroke='%23369faa' stroke-width='2' stroke-dasharray='5 9 32 18' d='M0 120H322M55 136H360M22 142H242'/>\
+   <path stroke='%23ffd988' stroke-width='2' d='M169 115H190M178 122H195M165 127H188M173 133H181M168 139H192'/></svg>") center/100% 100% no-repeat
+}
+#battleArena[data-port-phase="2"] .battle-stage-3d::after {transform:translateY(-6%)}
+@media (prefers-reduced-motion:no-preference) {
+  #battleArena[data-port-state="dive"] .battle-stage-3d::after {
+    animation:port-surge 1.6s ease-in-out infinite alternate
+  }
+  @keyframes port-surge {from{transform:translateY(-3%)}to{transform:translateY(-14%)}}
+}

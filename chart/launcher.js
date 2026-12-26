@@ -93,6 +93,12 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
     function launchEncounter(id,finished,preview){
       if(active!==frame||!ready||parked||(!preview&&sessionOnly)||!battle||
          typeof id!=='string'||typeof finished!=='function'||!canPlay())return false;
+      const inPort=id.startsWith('port:')||id==='dusk';
+      const portArea={
+        'port:bea':'dusk','port:cato':'dusk','port:dell':'dusk','port:mae':'dusk','port:nico':'dusk','port:orin':'dusk',
+        'port:reva':'clockworks','port:gus':'clockworks','dusk':'beacon','port:lark':'nightferry','port:ves':'nightferry'
+      }[id];
+      if(inPort&&(beta||!portArea))return false;
       const inGlass=id.startsWith('fen:')||id==='duel:fenSpar'||id==='duel:scorpionyx';
       const glassArea={
         'fen:paz':'fen','fen:lio':'fen','fen:yara':'fen','fen:renn':'fen','fen:kiri':'fen','duel:fenSpar':'fen',
@@ -168,6 +174,13 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
         }
         // Rescue and guardian fights reopen from their saved checkpoints.
         // Legacy saves with an open crossing can still rematch the guardian.
+        if(inPort){
+          const dusk=p.dusk;
+          if(p.area!==portArea||p.roads?.active>=0||dusk?.arrived!==true)return false;
+          if(portArea!=='dusk'&&(dusk.west!==true||dusk.east!==true))return false;
+          if(portArea==='beacon'&&dusk.gears!==2&&dusk.won!==true)return false;
+          if(portArea==='nightferry'&&(dusk.won!==true||dusk.lit!==true))return false;
+        }
         if(inGlass){
           const fen=p.fen;
           if(p.area!==glassArea||p.roads?.active>=0||fen?.arrived!==true)return false;
@@ -445,7 +458,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261226-strait1';
+    frame.src='chart/index.html?v=20261226-port1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();
