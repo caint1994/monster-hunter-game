@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const source=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
-const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','copper','aurora','cloudwalk','moonwake','moon-scenes','emberfall','hollow','spire','frostlock','skyreach',
+const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','copper','aurora','cloudwalk','foundry-run','moonwake','moon-scenes','emberfall','hollow','spire','frostlock','skyreach',
   'dusk-and-starfall','undersea-and-emberdeep','wellspring','awakening','world','rivals','duels'];
 const scripts=chapters.map(name=>[name,new vm.Script(source('chart/'+name+'.js'),{filename:name+'.js'})]);
 
@@ -59,7 +59,7 @@ test('all 90 rival battles use the advertised squads and open each road only on 
     const count=run('rivalCount('+i+')');
     assert.equal(count,2+Math.round(i*8/14));
     // Keep each road width explicit so expansion work cannot resize neighbouring routes.
-    assert.equal(run('roadWidth('+i+')'),[63,96,97,98,99,120,128,113,121,129,137,145,153,161,169][i]);
+    assert.equal(run('roadWidth('+i+')'),[63,96,97,98,99,120,128,144,121,129,137,145,153,161,169][i]);
     run('progress.roads.active='+i);
     const names=new Set();
     for(let n=0;n<count;n++){
@@ -84,6 +84,7 @@ test('all 90 rival battles use the advertised squads and open each road only on 
         assert.equal(settle('copper:ferravex').roads.copper.clear,true);
       }
       if(i===5)run('progress.roads.aurora.step='+[1,4,5,6,9][n]);
+      if(i===7)run('progress.roads.foundry.step='+[1,2,4,5,7,8][n]);
       if(i===6)run('progress.roads.cloud.step='+[1,3,4,6,8][n]);
       const id='route:'+i+(n?':'+n:'');
       const trainer=run('routeTrainer('+i+','+n+')');
@@ -1101,4 +1102,87 @@ test('All eight Skyreach rivals support retries, and the twenty kits only charge
  const saved=run('restoreWind(progress,true,[]).flight');
  assert.equal(saved.used,1);assert.equal(saved.rivals.length,8);
  assert.deepEqual([...saved.found],Array.from({length:20},(_,i)=>i))
+});
+
+function railway(wins=0,step=0){
+ const w=world();
+ w.run(`scene='trail';world={post:{x:8,y:29}};
+  progress.roads=restoreRoads({stage:4,roads:{active:7,won:[0,1,2,3,4,5,6],beaten:[2,3,3,4,4,5,5,${wins}],foundry:{step:${step}}}});
+  foundryRun.setNames()`);
+ return w
+}
+
+test('Foundry Run follows the glider to the stranded carriage through six original checkpoints',()=>{
+ const {run,settle,requests,writes}=railway();
+ const meet=k=>run("meetRoad(objectFor('"+k+"'))");
+ const goal=k=>assert.equal(run('roadGoal().target'),k);
+ const choose=(...taps)=>taps.forEach(i=>run('foundryRun.choose('+i+')'));
+ const check=n=>{
+  const k='roadRival'+(n||''),id='route:7'+(n?':'+n:'');
+  goal(k);meet(k);run('challengeRoad(7)');settle(id,{won:false});goal(k);
+  meet(k);run('challengeRoad(7)');settle(id);
+  assert.equal(run('roadWins(7)'),n+1);
+  assert.equal(run('restoreRoads(progress).foundry.step'),[1,2,4,5,7,8][n])
+ };
+ goal('runGlider');meet('roadRival');run('challengeRoad(7)');
+ run("openPanel('roadBattle',{i:7,n:0});endRouteBattle(7,true)");
+ assert.equal(requests.length,0);assert.equal(run('roadWins(7)'),0);
+ meet('runGlider');choose(0,2,0,4);goal('runGlider');choose(1);goal('roadRival');
+ meet('runGlider');choose(1);assert.equal(run('modal.page'),'entry');
+ check(0);goal('runTicket');meet('runTicket');choose(1);goal('runTicket');choose(2);check(1);
+ goal('runBoiler');meet('runBoiler');choose(1,2,2,2,1);goal('runBoiler');choose(0,1);
+ goal('runMail');meet('runMail');choose(0,2);goal('runMail');choose(1);check(2);
+ goal('runSwitch');meet('runSwitch');choose(0,2);goal('runSwitch');choose(1);check(3);
+ goal('runRadio');meet('runRadio');choose(1,0,0,1,2,0,0);goal('runRadio');choose(1);
+ goal('runCrane');meet('runCrane');choose(1,2,2,1,1);assert.ok(run('modal.loaded'));
+ choose(0,0,0,1);goal('runCrane');choose(0,1);check(4);
+ goal('runTrain');meet('runTrain');choose(1,0);goal('runTrain');choose(2);
+ assert.equal(writes.at(-1).roads.foundry.step,8);check(5);goal('eastRoad');
+ assert.deepEqual(writes.at(-1).roads.foundry.rivals,[]);
+ assert.equal(run('restoreRoads(progress).won.includes(7)'),true)
+});
+
+test('Foundry Run protects previous wins, rejects out-of-bounds saves and never opens an unreached siding',()=>{
+ for(const [n,max,cap] of [[0,1,3],[1,2,6],[2,4,10],[3,5,14],[4,7,17],[5,8,20]]){
+  const {run,settle}=railway(n,max);
+  assert.equal(run('progress.roads.foundry.step'),max);
+  const p=run(`Object.assign(progress.roads.foundry,{step:${max+1},rivals:['ada','ada','hugo','mei','kit','otto','tess','fake'],found:[0,-1,...Array.from({length:21},(_,i)=>i)],used:51});restoreRoads(progress)`);
+  assert.equal(p.foundry.step,0);assert.equal(p.foundry.rivals.length,n+1);
+  assert.equal(p.foundry.found.length,cap);assert.equal(p.foundry.used,cap);
+  assert.equal(p.beaten[7]||0,n);
+  run('delete progress.roads.foundry;progress.roads=restoreRoads(progress)');
+  assert.equal(run('roadGoal().target'),'runGlider');
+  if(n>0){
+   run("meetRoad(objectFor('roadRival'));challengeRoad(7)");settle('route:7',{checkpoint:false});
+   assert.equal(run('roadWins(7)'),n)
+  }
+  run('foundryRun.meet(foundryRun.objects().find(o=>o.n==='+cap+'))');
+  assert.equal(run('progress.roads.foundry.found.length'),0)
+ }
+});
+
+test('Older Foundry Run crossings keep both exits, optional duels, twenty one-time tokens and safe healing',()=>{
+ const {run,settle,chartHost}=railway();
+ run('progress.roads=restoreRoads({stage:4,roads:{active:7,won:[0,1,2,3,4,5,6,7],back:true}})');
+ assert.equal(run('roadGoal().target'),'westRoad');assert.equal(run('nextGate()'),Infinity);
+ for(const key of ['ada','hugo','mei','kit','otto','tess']){
+  const start=()=>run("meetRoad(objectFor('run_"+key+"'));foundryRun.engage()");
+  start();settle('foundry:'+key,{won:false});
+  assert.equal(run("progress.roads.foundry.rivals.includes('"+key+"')"),false);
+  start();settle('foundry:'+key);start();settle('foundry:'+key,{checkpoint:false})
+ }
+ run("for(const o of foundryRun.objects().filter(o=>o.kind.startsWith('runKit'))){foundryRun.meet(o);foundryRun.meet(o)}");
+ const team={order:['A'],roster:[{code:'A',hp:5,max:5}]};
+ chartHost.party=op=>op?false:team;
+ run('const towns={refreshAfterBattle(){}};foundryRun.heal()');
+ team.roster[0].hp=1;run('foundryRun.heal()');assert.equal(run('progress.roads.foundry.used'),0);
+ chartHost.party=op=>op==='centre'?true:team;
+ run("foundryRun.heal();progress.roads.back=false");
+ assert.equal(run('roadGoal().target'),'eastRoad');
+ run("meetRoad(objectFor('runGlider'));foundryRun.choose(0);foundryRun.choose(1);foundryRun.choose(2)");
+ const saved=run('restoreRoads(progress).foundry');
+ assert.equal(saved.used,1);assert.equal(saved.rivals.length,6);
+ assert.deepEqual([...saved.found],Array.from({length:20},(_,i)=>i));
+ assert.equal(saved.step,1);assert.equal(run('roadGoal().target'),'runTicket');
+ assert.equal(run('nextGate()'),Infinity)
 });

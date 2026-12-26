@@ -3230,7 +3230,7 @@ function ironMeet(o){
   case 'upShaft':shaftRide(false);break;
   case 'railSora':
    if(!s.met)talk('sora',[
-    'Shh. Two short knocks, then one long one. Mum used to knock like that on my cabin door. It’s coming from the old railway!',
+    progress.roads.foundry?.step===8?'Hear that? The same knock we heard on Foundry Run! Mum’s still in that carriage. We can reach her from here.':'Shh. Two short knocks, then one long one. Mum used to knock like that on my cabin door. It’s coming from the old railway!',
     'The last carriage is trapped behind the foundry gates. We need a minecart, but the station’s flywheels have seized.',
     'Ferravex can prise the west wheel loose. Gearmantis can cut the vines on the east wheel. Match their signals or win their trust in battle.'
    ],'Follow the signal',()=>{s.met=true;remember();go(ironGoal().target)});

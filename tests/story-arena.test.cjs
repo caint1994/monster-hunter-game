@@ -1445,3 +1445,63 @@ test("Phase Shield absorbs a Tempestalon dive without cancelling a timed Guard o
   assert.match(app.el("battleLog").textContent,/Timed Guard catches a gust! Phase Shield blocked/);
   assert.equal(app.el("playerHealthText").textContent,hp);
 });
+
+test("Foundry Run keeps its six seeded rivals and adds six independent crews with solo EXP",async()=>{
+  const crews=[
+    ["ada","Spotter Ada"],["hugo","Stoker Hugo"],["mei","Welder Mei"],
+    ["kit","Courier Kita"],["otto","Driver Otto"],["tess","Inspector Tess"]
+  ];
+  const teams=new Set(),trainers=new Set();
+  const app=world([{...starter,level:63}]);
+  for(const [wins,step] of [1,2,4,5,7,8].entries()){
+    const [key,name]=crews[wins];
+    const save=JSON.stringify({stage:4,roads:{active:7,won:[0,1,2,3,4,5,6],beaten:[0,0,0,0,0,0,0,wins],foundry:{step}}});
+    app.bridge.write(save);
+    for(const id of ["foundry:"+key,wins?"route:7:"+wins:"route:7"]){
+      const before=collection(app)[0],plan=app.bridge.plan(id);
+      assert.equal(plan.maxLevel,id.startsWith("foundry:")?63+wins:27);
+      if(id.startsWith("foundry:"))assert.equal(plan.trainer,name);
+      assert.equal(plan.names.length,3);
+      assert.equal(new Set(plan.names).size,3);
+      teams.add(plan.names.join(" "));trainers.add(plan.trainer);
+      assert.ok(app.bridge.party("centre"));
+      const outcome=open(app,id);
+      assert.ok(app.el("battleLog").textContent.includes(plan.trainer));
+      await fightWithBreaker(app,outcome);
+      assert.deepEqual(outcome,[true],id);
+      assert.ok(Number(metrics(app)["Squad EXP"])>0);
+      await returnToWorld(app);
+      assert.equal(app.bridge.read(),save);
+      const saved=collection(app);
+      assert.deepEqual(saved.map(m=>m.barcode),[starter.barcode]);
+      assert.ok(saved[0].level>before.level||saved[0].xp>before.xp,id);
+    }
+  }
+  assert.equal(teams.size,12);assert.equal(trainers.size,12);
+  for(const field of ["standardCleared","rivalCleared"])assert.equal(app.read("monsterDiscoveryExpansion")?.[field]||0,0);
+});
+
+test("Foundry Run practice, loss and rematches preserve an older Ironveil crossing",async()=>{
+  const app=world([{...starter,level:25}]);
+  const save=JSON.stringify({stage:4,roads:{active:7,won:[0,1,2,3,4,5,6,7]}});
+  app.bridge.write(save);
+  for(const id of ["foundry:","foundry:Ada","foundry:otto:1","foundry:unknown","route:7:6"])assert.equal(app.bridge.plan(id),null);
+  const before=Array.from(app.storage),practice=[];
+  assert.equal(app.bridge.practice("foundry:ada",won=>practice.push(won)),true);
+  await fightWithBreaker(app,practice);
+  assert.deepEqual(practice,[true]);
+  await returnToWorld(app);assert.deepEqual(Array.from(app.storage),before);
+  const loss=open(app,"foundry:tess");
+  await fight(app,true);
+  assert.deepEqual(loss,[false]);
+  await returnToWorld(app);
+  assert.equal(collection(app)[0].xp,starter.xp);
+  for(const id of ["foundry:tess","foundry:tess","route:7:5"]){
+    assert.ok(app.bridge.party("centre"));
+    const result=open(app,id);
+    await fightWithBreaker(app,result);
+    assert.deepEqual(result,[true],id);
+    await returnToWorld(app);
+    assert.equal(app.bridge.read(),save);
+  }
+});

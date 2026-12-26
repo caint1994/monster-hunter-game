@@ -119,6 +119,10 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       const cloudIndex=cloud?['tavi','zee','orris','veda','bryn'].indexOf(id.slice(6)):-1;
       if(cloud&&cloudIndex<0||cloudwalk&&!/^route:6(?::[1-4])?$/.test(id))return false;
       if(beta&&(cloud||cloudwalk))return false;
+      const foundry=id.startsWith('foundry:'),foundryRun=id==='route:7'||id.startsWith('route:7:');
+      const foundryIndex=foundry?['ada','hugo','mei','kit','otto','tess'].indexOf(id.slice(8)):-1;
+      if(foundry&&foundryIndex<0||foundryRun&&!/^route:7(?::[1-5])?$/.test(id))return false;
+      if(beta&&(foundry||foundryRun))return false;
       const aurora=id.startsWith('aurora:');
       const spine=id==='route:5'||id.startsWith('route:5:');
       if(aurora&&!/^aurora:(fen|mari|kit|orin|vale|mask)$/.test(id))return false;
@@ -255,6 +259,19 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
             if(!Number.isInteger(step)||step<[1,3,4,6,8][n]||step>8)return false;
           }
         }
+        if(foundry||foundryRun){
+          const roads=p.roads;
+          if(roads?.active!==7||!Array.isArray(roads.won)||![0,1,2,3,4,5,6].every(i=>roads.won.includes(i)))return false;
+          const done=roads.won.includes(7),wins=done?6:(roads.beaten?.[7]??0);
+          if(!done&&(!Number.isInteger(wins)||wins<0||wins>5))return false;
+          const n=foundry?foundryIndex:Number(id.split(':')[2]||0);
+          if(n>wins)return false;
+          // Side duels and earned rematches don't require the new Flight 07 clues.
+          if(foundryRun&&n===wins){
+            const step=roads.foundry?.step;
+            if(!Number.isInteger(step)||step<[1,2,4,5,7,8][n]||step>8)return false;
+          }
+        }
         if(aurora||spine){
           const roads=p.roads;
           if(roads?.active!==5||!Array.isArray(roads.won)||![0,1,2,3,4].every(i=>roads.won.includes(i)))return false;
@@ -363,7 +380,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261226-sky1';
+    frame.src='chart/index.html?v=20261226-run8';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();
