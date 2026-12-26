@@ -5,7 +5,7 @@ import vm from 'node:vm';
 
 const source=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
 const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','copper','aurora','cloudwalk','foundry-run','lantern-marsh','beacon-strait','fen-heart','iron-rail','moonwake','moon-scenes','emberfall','hollow','spire','frostlock','skyreach',
-  'dusk-and-starfall','undersea-and-emberdeep','wellspring','awakening','world','rivals','duels'];
+  'last-ferry','dusk-and-starfall','undersea-and-emberdeep','wellspring','awakening','world','rivals','duels'];
 const scripts=chapters.map(name=>[name,new vm.Script(source('chart/'+name+'.js'),{filename:name+'.js'})]);
 
 // Check the parent allowlist against the real route previews and story data.
@@ -1547,4 +1547,195 @@ test('Optional crews mark three tokens each, losses and rematches preserve owner
  assert.equal(p.used,1);assert.equal(p.rivals.length,8);
  assert.deepEqual([...p.found],Array.from({length:24},(_,i)=>i));
  assert.equal(run('roadGoal().target'),'eastRoad')
+});
+
+// Run the production chapter logic and its actual card actions, omitting only
+// tile rendering, the drawing surface and the path walked to each destination.
+function portJourney(beam='gold',plant='wood'){
+ const app=world(),{run}=app;
+ run(`chart=()=>({});resize=()=>{};
+  const cream='',aqua='',gold='',ink='',border='';
+  const centered=(w,h)=>({x:0,y:0,w,h,cx:w/2,b:h});
+  const text=()=>{},closeButton=()=>{},drawPortCard=()=>{},box=()=>{},drawImageFit=()=>{};
+  Object.assign(g,{save(){},beginPath(){},roundRect(){},clip(){},restore(){}});
+  const button=(x,y,w,h,label,fn)=>buttons.push({label,fn});
+  const tapPort=label=>{
+   buttons=[];lastFerry.card(modal);
+   const action=buttons.find(b=>b.label===label);
+   if(!action)throw Error('Missing '+label+' on '+modal.page);
+   action.fn()
+  };
+  progress.roads.won.push(9);progress.roads.strait={step:9,beam:'${beam}'};
+  progress.fen.plant='${plant}';arrivePort(true)`);
+ const visit=kind=>run("closePanel();interact(objectFor('"+kind+"'))");
+ const tap=label=>run("tapPort('"+label+"')");
+ const target=kind=>assert.equal(run('objective().target'),kind);
+ return {...app,visit,tap,target}
+}
+
+test('Duskport links all six clues to both Strait signals, both gardens, Riptalon and the Starfall crossing',()=>{
+ for(const beam of ['blue','gold'])for(const plant of ['wood','fen']){
+  const {run,visit,tap,target,settle,requests,writes}=portJourney(beam,plant);
+  const blue=beam==='blue',fen=plant==='fen',channel=fen?'east':'west';
+  const choose=seq=>run('['+seq+'].forEach(i=>lastFerry.choose(i))');
+  function puzzle(kind,wrong,correct,n){
+   target(kind);visit(kind);
+   const count=writes.length;
+   choose(wrong);
+   assert.equal(run('modal.wrong'),true,kind);
+   assert.equal(writes.length,count);target(kind);
+   choose(correct);
+   assert.equal(run('modal.page'),'entry',kind);
+   assert.equal(run('modal.n'),n);
+   assert.equal(writes.length,count+1);
+   const snapshot=writes.at(-1);
+   assert.deepEqual(JSON.parse(run('JSON.stringify(restoreDusk(progress,true))')),snapshot.dusk,kind+' reload');
+   choose(correct);
+   assert.equal(writes.length,count+1,'only one checkpoint per clue');
+  }
+  function sail(track){
+   assert.equal(run('modal.track'),track);
+   run("sailInput('hint');sailInput(modal.hint);sailInput('undo')");
+   assert.equal(run('modal.steps'),0);
+   for(let i=0;i<20&&run('modal.type')==='buoys';i++)run("sailInput('hint');sailInput(modal.hint)");
+   assert.ok(run('progress.dusk.best['+Number(track===2)+']')>0);
+  }
+  target('portMarina');visit('clock');visit('portBell');assert.equal(run('modal.type'),'dialogue');
+  assert.equal(run('progress.dusk.clock'),false);
+  visit('portMarina');assert.match(run('modal.lines[0]'),blue?/blue beam/:/amber light/);
+  target('clock');visit('clock');
+  assert.equal(run('progress.dusk.west'),fen);assert.equal(run('progress.dusk.east'),!fen);
+  for(const locked of ['portFlags',channel,'tower','ferryPier']){
+   visit(locked);assert.equal(run('modal.type'),'dialogue',locked);
+  }
+  puzzle('portBell',[0,1],[0,0,1,0,1],0);
+  puzzle('portFlags',blue?[1,0,2]:[2,0,1],blue?[2,0,1]:[1,0,2],1);
+  target(channel);visit(channel);sail(Number(fen));
+  assert.equal(run('modal.type'),'mooring');target('tower');visit('tower');
+  assert.equal(run('scene'),'clockworks');
+  visit('portUp');assert.equal(run('scene'),'clockworks');
+  visit('portPrism');assert.equal(run('modal.type'),'dialogue');
+  puzzle('portWeight',[1],[0,0,2,1],2);
+  puzzle('portPrism',[1],blue?[0,1]:[2,1],3);
+  target('portUp');visit('portUp');assert.equal(run('scene'),'beacon');
+  target('duel');visit('duel');tap('Face Riptalon');settle('dusk',{won:false});
+  assert.equal(run('progress.dusk.won'),false);assert.equal(run('modal'),null);
+  visit('duel');tap('Face Riptalon');settle('dusk');
+  assert.equal(run('progress.dusk.won'),true);assert.equal(run('progress.dusk.lit'),false);
+  visit('duel');assert.equal(requests.length,0);sail(2);
+  assert.equal(run('modal.type'),'homecoming');run('dockFerry()');
+  target('ferryPier');visit('ferryPier');assert.equal(run('scene'),'nightferry');
+  visit('portTicket');assert.equal(run('modal.type'),'dialogue');
+  puzzle('portLantern',[1,1,1,1],[0,1,1,1],4);
+  assert.equal(run('roadOpen(10)'),false);
+  puzzle('portTicket',[0],[1,2,0],5);tap('Turn it over');
+  assert.equal(run('modal.type'),'duskEnd');assert.equal(run('roadOpen(10)'),true);
+  visit('gangway');target('bottle');visit('bottle');target('portIona');visit('portIona');
+  assert.equal(run('progress.dusk.pin'),true);
+  visit('tower');visit('portUp');
+  const saved=run('JSON.stringify(progress.dusk)');
+  for(const won of [false,true]){
+   visit('duel');tap('Rematch');settle('dusk',{won,checkpoint:false});
+   assert.equal(run('JSON.stringify(progress.dusk)'),saved);
+  }
+  visit('stairs');target('portDown');visit('portDown');visit('ferryPier');tap('Sail Route 11');
+  assert.equal(run('progress.roads.active'),10);
+  run('leaveRoad(false)');assert.equal(run('scene'),'dusk');assert.equal(run('progress.dusk.done'),true);
+ }
+});
+
+test('Duskport migrates old bookmarks, unlocked lighthouse duels and ferry records without replaying the rescue',()=>{
+ const {run,chartHost,visit,tap,settle,writes}=portJourney();
+ const base=JSON.parse(run('JSON.stringify(progress)'));
+ const old={arrived:true,met:true,clock:true,west:true,east:true,best:[8,0]};
+ function load(area,extra,changes={}){
+  const data={...base,area,dusk:{...old,...extra},...changes};
+  chartHost.read=()=>JSON.stringify(data);
+  run('progress=readProgress();scene=progress.area');
+  return run('progress')
+ }
+ const bookmark={scene:'dusk',x:28,y:37,road:-1,dir:'up'};
+ const town=load('dusk',{},{bookmark});
+ assert.equal(town.area,'dusk');assert.equal(town.bookmark.x,68);
+ assert.equal(load('dusk',{gears:0},{bookmark:{...bookmark,x:68}}).bookmark.x,68);
+ const inside=load('beacon');
+ assert.equal(inside.area,'beacon');assert.equal(inside.dusk.gears,2);
+ visit('duel');tap('Face Riptalon');
+ assert.equal(writes.at(-1).dusk.gears,2,'host receives the migrated checkpoint');
+ settle('dusk');
+ load('beacon',{won:true});visit('duel');assert.equal(run('modal.track'),2);
+ const complete=load('dusk',{won:true,lit:true,done:true,best:[8,12],bottle:true,pin:true});
+ assert.equal(complete.dusk.rescue,2);assert.equal(complete.dusk.lantern,true);
+ assert.deepEqual([...complete.dusk.best],[8,12]);assert.equal(complete.dusk.pin,true);
+ assert.equal(run('roadOpen(10)'),true);
+ visit('ferryPier');tap('Explore deck');assert.equal(run('scene'),'nightferry');
+ visit('portTicket');assert.equal(run('modal.type'),'duskEnd');
+ assert.notEqual(load('beacon',{gears:1}).area,'beacon');
+ assert.notEqual(load('nightferry',{won:true}).area,'nightferry');
+ const blocked=load('dusk',{won:true,lit:true,done:true},{roads:{...base.roads,won:base.roads.won.slice(0,9)}});
+ assert.equal(blocked.dusk.arrived,false);assert.notEqual(blocked.area,'dusk');
+});
+
+test('Duskport ignores malformed milestones, duplicate finds and rewards from locked decks',()=>{
+ const {run}=portJourney();
+ const extras={rivals:['bea','bea','orin','reva','lark','other'],found:[0,0,-1,11,12,16,18,'5',1.5,20],used:70,
+   rescue:99,gears:3,won:true,lantern:true,lit:true,done:true,best:[1.5,-4],pin:true};
+ const restore=flags=>run('restoreDusk({dusk:'+JSON.stringify({arrived:true,...extras,...flags})+',fen:progress.fen},true)');
+ const town=restore({met:true,clock:true,west:false});
+ assert.equal(town.rescue,0);assert.equal(town.gears,0);
+ for(const flag of ['won','lit','lantern','done','pin'])assert.equal(town[flag],false);
+ assert.deepEqual([...town.best],[0,0]);assert.deepEqual([...town.found],[0,11]);
+ assert.deepEqual([...town.rivals],['bea','orin']);assert.equal(town.used,2);
+ const tower=restore({met:true,clock:true,west:true,east:true,won:false,used:-2});
+ assert.deepEqual([...tower.found],[0,11,12]);assert.deepEqual([...tower.rivals],['bea','orin','reva']);
+ assert.equal(tower.gears,0);assert.equal(tower.used,0);assert.equal(tower.lit,false);
+ const ferry=restore({met:true,clock:true,west:true,east:true,used:'2'});
+ assert.deepEqual([...ferry.found],[0,11,12,16,18]);assert.deepEqual([...ferry.rivals],['bea','orin','reva','lark']);
+ assert.equal(ferry.used,0);
+ const fresh=restore({arrived:1});assert.equal(fresh.arrived,false);
+ assert.deepEqual([...fresh.rivals],[]);assert.deepEqual([...fresh.found],[]);
+});
+
+test('Duskport saves ten first wins and twenty unique glass floats, with one kit per successful heal',()=>{
+ const {run,settle,visit,tap,chartHost,writes}=portJourney();
+ run('Object.assign(progress.dusk,{met:true,clock:true,west:true,east:true,rescue:2,gears:2,won:true,lit:true})');
+ for(const [area,keys] of [['dusk',['bea','cato','dell','mae','nico','orin']],['clockworks',['reva','gus']],['nightferry',['lark','ves']]]){
+  run("scene=progress.area='"+area+"'");
+  for(const key of keys){
+   const id='port:'+key,trainer=plan(id).trainer;
+   const start=()=>{visit('port_'+key);assert.equal(run('modal.rival.name'),trainer);run('lastFerry.engage()')};
+   start();settle(id,{won:false});assert.equal(run("progress.dusk.rivals.includes('"+key+"')"),false);
+   start();assert.ok(settle(id).dusk.rivals.includes(key));
+   start();settle(id,{checkpoint:false});
+   const pair=run("lastFerry.items().filter(o=>o.guide?.key==='"+key+"').map(o=>o.kind)");
+   assert.equal(pair.length,2);
+   for(const kind of pair){
+    const before=writes.length;
+    run("{const o=objectFor('"+kind+"');interact(o);interact(o)}");
+    assert.equal(run("objectFor('"+kind+"')"),undefined);
+    assert.equal(writes.length,before+1);
+   }
+  }
+ }
+ tap('Hold them to the light');assert.equal(run('modal.page'),'photo');
+ const team={order:['a'],roster:[{code:'a',hp:8,max:8}]};
+ let restores=0;
+ chartHost.party=op=>op?false:team;
+ run("const towns={positions(){return []},refreshAfterBattle(){}};lastFerry.heal()");
+ team.roster[0].hp=0;run("lastFerry.heal()");assert.equal(run('progress.dusk.used'),0);
+ chartHost.party=op=>{
+  if(!op)return team;
+  assert.equal(op,'centre');team.roster[0].hp=8;restores++;return team
+ };
+ run("lastFerry.heal();lastFerry.heal()");assert.equal(restores,1);
+ const saved=run('restoreDusk(progress,true)');
+ assert.equal(saved.rivals.length,10);assert.equal(saved.used,1);
+ assert.deepEqual([...saved.found],Array.from({length:20},(_,i)=>i));
+ team.roster[0].hp=1;
+ run("previewMode=true;lastFerry.heal();previewMode=false;scene='dusk'");
+ visit('portSoup');run("lastFerry.heal(true)");assert.equal(restores,1);
+ run("player={...objectFor('portSoup'),dir:'up'};lastFerry.heal(true)");
+ assert.equal(restores,2);assert.equal(run('progress.dusk.used'),1);
+ team.roster[0].hp=1;run('progress.dusk.used=20;lastFerry.heal()');
+ assert.equal(restores,2);assert.equal(run('progress.dusk.used'),20);
 });

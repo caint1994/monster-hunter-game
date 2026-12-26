@@ -1577,7 +1577,7 @@ const shoal=species.map((kind,i)=>{
  const [x,y]=[[20,9],[33,31],[66,38]][i];
  return {x,y,kind,i,type:'wild',action:'Meet',home:{x,y},dir:'left',t:0,phase:0,next:i*350}
 });
-function outsideMap(id=scene){return ['awakening','skyvault','wellspring','sourcehall','emberdeep','crucible','undersea','archive','oldtown','starfall','orrery','dusk','beacon','trail','city','coast','cove','reef','shrine','ember','mine','heart','wood','canopy','root','spire','grid','summit','pass','icefall','glacier','icevault','reach','aerie','eye','iron','tunnels','foundry','fen','ruins','sanctum'].includes(id)}
+function outsideMap(id=scene){return ['awakening','skyvault','wellspring','sourcehall','emberdeep','crucible','undersea','archive','oldtown','starfall','orrery','dusk','clockworks','beacon','nightferry','trail','city','coast','cove','reef','shrine','ember','mine','heart','wood','canopy','root','spire','grid','summit','pass','icefall','glacier','icevault','reach','aerie','eye','iron','tunnels','foundry','fen','ruins','sanctum'].includes(id)}
 const tidalRooms=['surfClinic','fishMarket','sailLoft','tideLab','lifeboat','stormTower'];
 const reefRooms=['moonClinic','moonMart','moonHome','moonLab','moonCave'];
 function region(id=scene){return outsideMap(id)?id:reefRooms.includes(id)?'reef':tidalRooms.includes(id)?'coast':['lodge','smithy'].includes(id)?'ember':brineRooms.includes(id)?'cove':'city'}
@@ -1704,7 +1704,8 @@ function readProgress(){
   const fen=restoreFen(data,iron.home,sightings);
   if(fen.arrived&&(data.area==='fen'||data.area==='ruins'&&fen.bells.length===2||data.area==='sanctum'&&springOpen(2,fen)))area=data.area;
   const roads=restoreRoads(data),dusk=restoreDusk(data,!!fen.plant&&roads.won.includes(9));
-  if(dusk.arrived&&(data.area==='dusk'||data.area==='beacon'&&dusk.west&&dusk.east))area=data.area;
+  if(dusk.arrived&&(data.area==='dusk'||data.area==='clockworks'&&dusk.west&&dusk.east||
+    data.area==='beacon'&&dusk.gears===2||data.area==='nightferry'&&dusk.lit))area=data.area;
   const star=restoreStar(data,dusk.done&&roads.won.includes(10));
   if(star.arrived&&(data.area==='starfall'||data.area==='orrery'&&star.tuned.length===3))area=data.area;
   const deep=restoreDeep(data,star.done&&roads.won.includes(11),star.reply);
@@ -1720,6 +1721,8 @@ function readProgress(){
   const bookmark=data.bookmark;
   const safeTile=bookmark&&typeof bookmark.scene==='string'&&Number.isInteger(bookmark.x)&&Number.isInteger(bookmark.y)&&
    ['left','right','up','down'].includes(bookmark.dir)?{scene:bookmark.scene,x:bookmark.x,y:bookmark.y,dir:bookmark.dir,road:bookmark.road}:undefined;
+  // The old town was moved forty tiles east to make room for the boatyard.
+  if(safeTile?.scene==='dusk'&&data.dusk?.gears==null)safeTile.x+=40;
   return {moon,field:fieldRecords(data),bookmark:safeTile,roads,finale,origin,kiln,deep,star,dusk,fen,iron,wind,ice,storm,wood,fire,wins,visited,low,advice,crest,message,stage:stage===2&&lit.length===3?3:stage,lit,area,sightings,
    lead:stage?'Tideclaw':null,forged,rang,
    sailed:stage===4&&(area!=='city'||data.sailed===true),shell,
@@ -1885,3 +1888,4 @@ function recordSighting(kind,defeated=false){
  openPanel('bond',{kind,added})
 }
 ;
+

@@ -472,7 +472,7 @@ test("the world receives the earned Riven result and saves the relay quest befor
     matchMedia:()=>({matches:true}),performance:{now:()=>42000}});
   const run=s=>vm.runInContext(s,context);
   for(const name of ["genesis","reef-and-hollow","storm-and-ice","wind-and-iron","glassfen","roads","hollow","spire",
-    "dusk-and-starfall","undersea-and-emberdeep","wellspring","awakening","world","rivals","duels"]){
+    "last-ferry","dusk-and-starfall","undersea-and-emberdeep","wellspring","awakening","world","rivals","duels"]){
     if(name==="world")run("buildTown=()=>({})");
     run(source("chart/"+name+".js"));
   }
@@ -1894,5 +1894,164 @@ test("Beacon Strait keeps legacy crossings through practice, loss, retry and rem
     assert.deepEqual(result,[true],id);
     await returnToWorld(app);
     assert.equal(app.bridge.read(),save);
+  }
+});
+
+const portSlot=(area="beacon",extras={})=>JSON.stringify({
+  stage:4,area,roads:{active:-1,won:[0,1,2,3,4,5,6,7,8,9]},
+  dusk:{arrived:true,met:true,clock:true,west:true,east:true,gears:2,...extras}
+});
+
+test("Duskport's ten rival squads earn EXP without advancing the ferry, ladder or collection",async()=>{
+  const trainers=["Shipwright Bea","Diver Cato","Sailor Dell","Baker Mae","Lookout Nico","Pilot Orin",
+    "Keeper Reva","Fitter Gus","Purser Lark","Captain Ves"];
+  const teams=new Set();
+  for(const [i,trainer] of trainers.entries()){
+    const level=85+i,app=world([{...starter,level}]);
+    const id="port:"+trainer.split(" ")[1].toLowerCase(),plan=app.bridge.plan(id);
+    const save=portSlot(i<6?"dusk":i<8?"clockworks":"nightferry",{won:i>=8,lit:i>=8});
+    app.bridge.write(save);
+    assert.equal(plan.trainer,trainer);
+    assert.equal(plan.maxLevel,level);
+    assert.equal(plan.names.length,3);
+    assert.equal(new Set(plan.names).size,3);
+    teams.add(plan.names.join(" "));
+    const inventory=app.read("monsterInventory");
+    const result=open(app,id);
+    assert.ok(app.el("battleLog").textContent.includes(trainer));
+    await fightWithBreaker(app,result);
+    assert.deepEqual(result,[true],id);
+    assert.equal(app.el("battleArena").dataset.portPhase,undefined);
+    assert.ok(Number(metrics(app)["Squad EXP"])>0);
+    await returnToWorld(app);
+    assert.equal(app.bridge.read(),save);
+    const saved=collection(app);
+    assert.deepEqual(saved.map(m=>m.barcode),[starter.barcode]);
+    assert.ok(saved[0].level>level||saved[0].xp>starter.xp);
+    assert.deepEqual(app.read("monsterInventory"),inventory);
+    for(const field of ["standardCleared","rivalCleared"])assert.equal(app.read("monsterDiscoveryExpansion")?.[field]||0,0);
+  }
+  assert.equal(teams.size,10);
+});
+
+test("Duskport Riptalon repeats unblocked dives at high tide and rewards a timed Guard with one free counter",async()=>{
+  const app=world([{...starter,level:80}]),save=portSlot(),state=app.el("battleArena").dataset;
+  const pulse=app.el("portBattlePulse"),log=app.el("battleLog");
+  const hp=()=>parseInt(app.el("playerHealthText").textContent,10);
+  app.bridge.write(save);
+  assert.equal(app.bridge.plan("dusk").maxLevel,92);
+  const loss=open(app,"dusk");
+  let repeated=false;
+  for(let i=0;i<30&&!loss.length;i++){
+    const highDive=state.portPhase==="2"&&state.portState==="dive";
+    await app.el(!highDive&&state.portState==="dive"?"defendButton":"attackButton").click();
+    if(highDive&&!loss.length){
+      assert.match(log.textContent,/Cyclone Dive/);
+      assert.equal(state.portState,"dive");
+      repeated=true;
+    }
+  }
+  assert.ok(repeated);assert.deepEqual(loss,[false]);
+  assert.equal(state.portState,"settled");
+  await returnToWorld(app);
+  assert.equal(pulse.hidden,true);assert.equal(state.portPhase,undefined);assert.equal(state.portState,undefined);
+  assert.equal(collection(app)[0].xp,starter.xp);
+  for(let round=0;round<2;round++){
+    assert.ok(app.bridge.party("centre"));
+    const result=open(app,"dusk");
+    assert.equal(state.portState,"swell");assert.equal(pulse.hidden,false);
+    const phases=new Set();
+    let openings=0;
+    for(let i=0;i<30&&!result.length;i++){
+      const before=hp(),step=state.portState;
+      phases.add(state.portPhase);
+      if(step==="dive"){
+        assert.match(pulse.textContent,/Cyclone Dive · Guard now/);
+        await app.el("defendButton").click();
+        assert.equal(hp(),before);
+        assert.match(log.textContent,/Timed Guard stops Cyclone Dive/);
+        assert.equal(state.portState,"stagger");
+        openings++;
+      }else if(step==="stagger"){
+        assert.match(pulse.textContent,/Strike for bonus damage/);
+        assert.equal(openings,1);
+        await app.el("attackButton").click();
+        if(!result.length){
+          assert.equal(hp(),before);
+          assert.equal(log.textContent.match(/Stagger counter/g)?.length,1);
+          assert.equal(state.portState,"swell");
+        }
+        openings--;
+      }else{
+        assert.equal(step,"swell");
+        await app.el("attackButton").click();
+        if(!result.length)assert.equal(state.portState,"dive");
+        assert.doesNotMatch(log.textContent,/Stagger counter/);
+      }
+    }
+    assert.deepEqual([...phases],["1","2"]);
+    assert.deepEqual(result,[true]);
+    assert.ok(Number(metrics(app)["Squad EXP"])>0);
+    assert.equal(state.portState,"settled");
+    await returnToWorld(app);
+    assert.equal(app.bridge.read(),save);
+    assert.deepEqual(collection(app).map(m=>m.barcode),[starter.barcode]);
+  }
+});
+
+test("Duskport solo Tideclaw can guard Cyclone Dive and win with the first attack at different levels",async()=>{
+  for(const level of [15,42,92,100])for(const seed of [1,2]){
+    const app=world([{...starter,level}],{random:frostRandom(seed)});
+    app.bridge.write(portSlot());
+    const result=open(app,"dusk");
+    for(let i=0;i<32&&!result.length;i++){
+      await app.el(app.el("battleArena").dataset.portState==="dive"?"defendButton":"attackButton").click();
+    }
+    assert.deepEqual(result,[true],"Level "+level+" seed "+seed);
+  }
+});
+
+test("Duskport keeps the dive cue through a Seeker command and expires unused stagger damage",async()=>{
+  const app=world([{...starter,level:80}]);
+  app.bridge.write(portSlot());open(app,"dusk");
+  const state=app.el("battleArena").dataset,pulse=app.el("portBattlePulse"),panel=app.el("overloadPanel");
+  for(let i=0;i<15;i++){
+    if(state.portState==="dive"&&app.el("overloadValue").textContent==="Ready")break;
+    await app.el(state.portState==="dive"?"defendButton":"attackButton").click();
+  }
+  const cue=pulse.textContent;
+  assert.match(cue,/Cyclone Dive · Guard now/);
+  await panel.listeners.click[0]({target:{closest:()=>({dataset:{overload:"firewall"}})},currentTarget:panel});
+  assert.equal(pulse.textContent,cue);
+  await app.el("defendButton").click();
+  assert.equal(state.portState,"stagger");
+  // The intercepted dive never hits the shield. The next swell does.
+  await app.el("defendButton").click();
+  assert.equal(state.portState,"swell");
+  await app.el("attackButton").click();
+  assert.match(app.el("battleLog").textContent,/Phase Shield blocked Riptalon/);
+  assert.doesNotMatch(app.el("battleLog").textContent,/Stagger counter/);
+  assert.equal(state.portState,"dive");
+  await app.el("attackButton").click();
+  assert.match(app.el("battleLog").textContent,/uses Cyclone Dive for/);
+  assert.equal(state.portState,"dive");
+});
+
+test("Duskport practice leaves the player's party, money and checkpoint intact",async()=>{
+  const app=world([{...starter,level:75}]);
+  app.bridge.write(portSlot("dusk"));
+  const before=Array.from(app.storage);
+  for(const id of ["port:","port:Ves","port:gus:1","port:Riptalon","port:other"])assert.equal(app.bridge.plan(id),null);
+  for(const id of ["port:ves","dusk"]){
+    assert.equal(app.bridge.battle(id,()=>assert.fail("wrong area")),false);
+    const result=[];
+    assert.equal(app.bridge.practice(id,won=>result.push(won)),true);
+    for(let i=0;i<32&&!result.length;i++){
+      const move=app.el("battleArena").dataset.portState==="dive"?"defendButton":app.el("breakerButton").disabled?"attackButton":"breakerButton";
+      await app.el(move).click();
+    }
+    assert.deepEqual(result,[true]);
+    await returnToWorld(app);
+    assert.deepEqual(Array.from(app.storage),before);
   }
 });
