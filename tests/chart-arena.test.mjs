@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const source=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
-const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','copper','aurora','cloudwalk','foundry-run','lantern-marsh','iron-rail','moonwake','moon-scenes','emberfall','hollow','spire','frostlock','skyreach',
+const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','copper','aurora','cloudwalk','foundry-run','lantern-marsh','fen-heart','iron-rail','moonwake','moon-scenes','emberfall','hollow','spire','frostlock','skyreach',
   'dusk-and-starfall','undersea-and-emberdeep','wellspring','awakening','world','rivals','duels'];
 const scripts=chapters.map(name=>[name,new vm.Script(source('chart/'+name+'.js'),{filename:name+'.js'})]);
 
@@ -1360,4 +1360,102 @@ test('Older Lantern Marsh crossings keep both exits, optional duels, 21 unique m
  assert.deepEqual([...saved.found],Array.from({length:21},(_,i)=>i));
  assert.equal(saved.step,1);assert.equal(run('roadGoal().target'),'marshReed');
  assert.equal(run('nextGate()'),Infinity)
+});
+
+function glassChapter(glow='blue'){
+ const w=world();
+ w.run(`scene='fen';progress.fen={...newFen(),arrived:true,met:true};
+  progress.roads.marsh={glow:'${glow}'};progress.sightings=['Virofang','Venomcoil'];
+  const heart=progress.fen.heart;
+  const atFen=kind=>fenHeart.meet(objectFor(kind));
+  const playFen=(kind,input)=>{atFen(kind);input.forEach(i=>fenHeart.choose(i))}`);
+ return w
+}
+test('The Heart Beneath uses the saved beacon for two different clues and preserves both planting choices',()=>{
+ for(const blue of [true,false]){
+  const {run,settle,requests}=glassChapter(blue?'blue':'gold');
+  const target=key=>assert.equal(run('fenGoal().target'),key);
+  function play(kind,seq,step){
+   target(kind);
+   run("playFen('"+kind+"',["+seq+"])");
+   assert.equal(run('heart.step'),step,kind);
+   assert.equal(run('restoreFen(progress,true,[]).heart.step'),step,'resume '+kind)
+  }
+  run("playFen('fenBud',[2]);playFen('fenWindow',["+(blue?'0,1,0':'1,0,1')+"])");
+  assert.equal(run('heart.step'),0);assert.equal(run('modal.wrong'),true);
+  play('fenWindow',blue?[1,0,1]:[0,1,0],1);
+  target('westCap');
+  run("progress.fen.bells.push('westCap');progress.roads.marsh.glow=null");
+  play('fenBud',[2],2);
+  target('eastCap');
+  run("progress.fen.bells.push('eastCap');fenMeet(objectFor('skiff'))");
+  assert.equal(run('modal.type'),'dialogue');
+  play('fenReeds',[0,0,2,1],3);
+  target('skiff');
+  run("scene='ruins'");
+  play('fenFlood',[1,0,0,2,1],4);
+  target('dewPool');run('progress.fen.best[0]=2');
+  play('fenMural',[1,0,2,1],5);
+  target('twinPool');run('progress.fen.best[1]=3');
+  play('fenCurrent',[1,0,1,0],6);
+  target('moonPool');run("progress.fen.best[2]=6");
+  target('glassGate');run("scene='sanctum';fenHeart.guardian()");
+  assert.equal(requests.length,0);assert.equal(run('fenHeart.ready()'),false);
+  play('fenPrism',blue?[2,1,0,0,1]:[0,1,2,2,1],7);
+  play('fenHeart',[1,1,1,1,0,1,1,0],8);
+  assert.equal(run('restoreFen(progress,true,[]).heart.glow'),blue?'blue':'gold');
+  target('scorpion');
+  run("fenMeet(objectFor('scorpion'))");assert.equal(run('modal.page'),'guardian');
+  run("lineup('scorpionyx')");settle('duel:scorpionyx',{won:false});assert.equal(run('progress.fen.won'),false);
+  run("fenHeart.guardian();lineup('scorpionyx')");settle('duel:scorpionyx');
+  const garden=blue?'wood':'fen';
+  run("while(modal?.type==='dialogue')advance();gardenChoice();pickGarden('"+garden+"');plantSeed()");
+  assert.equal(run('restoreFen(progress,true,[]).plant'),garden);
+  run("gardenChoice();pickGarden('"+(blue?'fen':'wood')+"');plantSeed()");
+  assert.equal(run('progress.fen.plant'),garden)
+ }
+});
+
+test('All twelve Glassfen squads settle once, allow retries and reveal 24 one-time petal kits',()=>{
+ const {run,settle,chartHost}=glassChapter();
+ run("progress.fen.bells=['westCap','eastCap'];progress.fen.best=[2,3,6]");
+ for(const [area,keys] of [['fen',['paz','lio','yara','renn','kiri']],['ruins',['teo','marn','jess','orin']],['sanctum',['vael','nell','iris']]]){
+  run("scene='"+area+"'");
+  for(const key of keys){
+   const battle=()=>run("atFen('heart_"+key+"');fenHeart.engage()");
+   const id='fen:'+key;
+   battle();settle(id,{won:false});assert.equal(run("heart.rivals.includes('"+key+"')"),false);
+   battle();assert.equal(run('modal.rival.name'),plan(id).trainer);
+   const save=settle(id);assert.ok(save.fen.heart.rivals.includes(key));
+   battle();settle(id,{checkpoint:false});
+   const pair=run("fenHeart.items().filter(o=>o.guide?.key==='"+key+"').map(o=>o.kind)");
+   assert.equal(pair.length,2);
+   for(const kind of pair)run("{const o=objectFor('"+kind+"');fenHeart.meet(o);fenHeart.meet(o)}")
+  }
+ }
+ assert.equal(run('heart.rivals.length'),12);
+ assert.deepEqual([...run('heart.found')],Array.from({length:24},(_,i)=>i));
+ const team={order:['a'],roster:[{code:'a',hp:6,max:6}]};
+ chartHost.party=op=>op?false:team;
+ run("const towns={refreshAfterBattle(){}};fenHeart.heal()");
+ team.roster[0].hp=1;run('fenHeart.heal()');assert.equal(run('heart.used'),0);
+ chartHost.party=op=>op==='centre'?true:team;
+ run('fenHeart.heal()');
+ const restored=run('restoreFen(progress,true,[]).heart');
+ assert.equal(restored.used,1);assert.equal(restored.rivals.length,12);assert.equal(restored.found.length,24)
+});
+
+test('Legacy Glassfen keeps its springs, planting, compass and direct guardian rematch without requiring new clues',()=>{
+ const {run}=glassChapter();
+ run(`Object.assign(progress.fen,{bells:['westCap','eastCap'],best:[2,3,6],won:true,seed:true,plant:'wood',compass:true,returned:true});
+  delete progress.fen.heart;progress.fen=restoreFen(progress,true,[]);scene='sanctum';fenMeet(objectFor('scorpion'))`);
+ assert.equal(run('modal.page'),'guardian');assert.equal(run('progress.fen.heart.legacy'),true);
+ run("scene='fen';playFen('fenWindow',[1,0,1]);progress.fen=restoreFen(progress,true,[])");
+ assert.equal(run('progress.fen.heart.step'),1);
+ assert.equal(run('progress.fen.plant'),'wood');assert.equal(run('progress.fen.returned&&perfectPools()'),true);
+ assert.equal(run("objectFor('strait').name"),'Beacon Strait');
+ run("progress.fen.bells=[];Object.assign(progress.fen.heart,{step:8,found:[-1,0,0,9,10,19,24],used:7,rivals:['paz','paz','marn','iris','bad']})");
+ const p=run('restoreFen(progress,true,[]).heart');
+ assert.equal(p.step,0);assert.equal(p.legacy,false);assert.deepEqual([...p.found],[0,9]);assert.equal(p.used,2);
+ assert.deepEqual([...p.rivals],['paz'])
 });

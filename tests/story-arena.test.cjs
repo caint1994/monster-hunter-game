@@ -1690,3 +1690,148 @@ test("Lantern Marsh preserves old crossings through practice, loss, retry and re
     assert.equal(app.bridge.read(),save);
   }
 });
+
+const fenSlot=(area="sanctum",extras={})=>JSON.stringify({
+  stage:4,area,roads:{active:-1,won:[0,1,2,3,4,5,6,7,8],marsh:{step:8,glow:"gold"}},
+  fen:{arrived:true,met:true,bells:["westCap","eastCap"],best:[2,3,6],...extras}
+});
+
+test("Glassfen's twelve three-member rivals pay EXP without changing the sanctuary, collection or ladder",async()=>{
+  const trainers=["Boatwright Paz","Gardener Lio","Diver Yara","Reed Piper Renn","Keeper Kiri",
+    "Surveyor Teo","Diver Marn","Lensmaker Jess","Archivist Orin","Sentry Vael","Miner Nell","Keeper Iris"];
+  const teams=new Set();
+  for(const [n,trainer] of trainers.entries()){
+    const level=78+Math.floor(n/2),app=world([{...starter,level}]);
+    const id="fen:"+trainer.split(" ").at(-1).toLowerCase(),plan=app.bridge.plan(id);
+    const save=fenSlot(n<5?"fen":n<9?"ruins":"sanctum",{heart:{rivals:["paz"],found:[0],used:1}});
+    app.bridge.write(save);
+    assert.equal(plan.trainer,trainer);
+    assert.equal(plan.maxLevel,level);
+    assert.equal(plan.names.length,3);
+    assert.equal(new Set(plan.names).size,3);
+    teams.add(plan.names.join(" "));
+    const result=open(app,id);
+    assert.equal(app.el("battleArena").dataset.fenPhase,undefined);
+    assert.ok(app.el("battleLog").textContent.includes(trainer));
+    await fightWithBreaker(app,result);
+    assert.deepEqual(result,[true],id);
+    assert.ok(Number(metrics(app)["Squad EXP"])>0);
+    await returnToWorld(app);assert.equal(app.bridge.read(),save);
+    const saved=collection(app);
+    assert.deepEqual(saved.map(m=>m.barcode),[starter.barcode]);
+    assert.ok(saved[0].level>level||saved[0].xp>starter.xp);
+    for(const field of ["standardCleared","rivalCleared"])assert.equal(app.read("monsterDiscoveryExpansion")?.[field]||0,0);
+  }
+  assert.equal(teams.size,12);
+});
+
+test("Scorpionyx echoes unguarded stings, allows piercing interrupts and spends each petal once",async()=>{
+  const app=world([{...starter,level:80}]),save=fenSlot();
+  const state=app.el("battleArena").dataset,pulse=app.el("fenBattlePulse"),log=app.el("battleLog");
+  const hp=()=>parseInt(app.el("playerHealthText").textContent,10);
+  app.bridge.write(save);
+  const loss=open(app,"duel:scorpionyx");
+  let echoed=false;
+  for(let i=0;i<30&&!loss.length;i++){
+    if(pulse.textContent.includes("Double sting")){
+      await app.el("attackButton").click();
+      assert.match(pulse.textContent,/Echo sting · Guard now/);echoed=true;
+    }else{
+      if(state.fenState==="bloom")assert.match(pulse.textContent,/Free strike/);
+      await app.el("attackButton").click();
+    }
+  }
+  assert.ok(echoed);assert.deepEqual(loss,[false]);
+  assert.equal(state.fenState,"settled");
+  await returnToWorld(app);
+  assert.equal(pulse.hidden,true);assert.equal(state.fenPhase,undefined);
+  assert.equal(state.fenState,undefined);assert.equal(collection(app)[0].xp,starter.xp);
+  for(let round=0;round<2;round++){
+    assert.ok(app.bridge.party("centre"));
+    const result=open(app,"duel:scorpionyx");
+    assert.equal(app.bridge.plan("duel:scorpionyx").maxLevel,84);
+    assert.equal(state.fenState,"claw");
+    const phases=new Set();let petals=0,pierced=0;
+    for(let i=0;i<30&&!result.length;i++){
+      const hpBefore=hp();
+      phases.add(state.fenPhase);
+      if(state.fenState==="claw"){
+        const ready=!app.el("breakerButton").disabled;
+        assert.match(pulse.textContent,ready?/Pierce/:/Build Signal/);
+        await app.el(ready?"breakerButton":"attackButton").click();
+        if(ready){assert.equal(hp(),hpBefore);assert.match(log.textContent,/Pierced the glass claw/);pierced++}
+        assert.equal(state.fenState,"sting");
+      }else if(state.fenState==="sting"){
+        assert.match(pulse.textContent,/Guard now/);
+        await app.el("defendButton").click();
+        assert.match(log.textContent,/freed a petal/);petals++;
+        assert.equal(state.fenState,"bloom");
+      }else{
+        assert.equal(state.fenState,"bloom");assert.equal(petals,1);
+        assert.match(pulse.textContent,/Strike to recover HP/);
+        await app.el("attackButton").click();
+        assert.equal(log.textContent.match(/Petal burst/g)?.length,1);
+        assert.ok(hp()>hpBefore);petals--;
+        if(!result.length)assert.equal(state.fenState,state.fenPhase==="3"?"sting":"claw");
+      }
+    }
+    assert.deepEqual([...phases],["1","2","3"]);assert.ok(pierced>0);
+    assert.deepEqual(result,[true]);assert.ok(Number(metrics(app)["Squad EXP"])>0);
+    assert.equal(state.fenState,"settled");
+    await returnToWorld(app);assert.equal(app.bridge.read(),save);
+    assert.deepEqual(collection(app).map(m=>m.barcode),[starter.barcode]);
+  }
+});
+
+test("Scorpionyx keeps its cue through a Seeker command and a shielded Guard still frees exactly one petal",async()=>{
+  const app=world([{...starter,level:80}]);
+  app.bridge.write(fenSlot());open(app,"duel:scorpionyx");
+  const state=app.el("battleArena").dataset,pulse=app.el("fenBattlePulse"),panel=app.el("overloadPanel");
+  for(let i=0;i<14;i++){
+    if(state.fenState==="sting"&&app.el("overloadValue").textContent==="Ready")break;
+    await app.el(state.fenState==="sting"?"defendButton":"attackButton").click();
+  }
+  const cue=pulse.textContent;
+  assert.match(cue,/Guard now/);
+  await panel.listeners.click[0]({target:{closest:()=>({dataset:{overload:"firewall"}})},currentTarget:panel});
+  assert.equal(pulse.textContent,cue);
+  await app.el("defendButton").click();
+  assert.match(app.el("battleLog").textContent,/freed a petal.*Phase Shield blocked/);
+  assert.equal(state.fenState,"bloom");
+  await app.el("defendButton").click();
+  assert.doesNotMatch(app.el("battleLog").textContent,/freed a petal/);
+  await app.el("attackButton").click();
+  assert.doesNotMatch(app.el("battleLog").textContent,/Petal burst/);
+});
+
+test("solo Tideclaw can calm Scorpionyx with its first attack and timed Guard at different levels",async()=>{
+  for(const level of [15,42,84,100])for(const seed of [1,2]){
+    const app=world([{...starter,level}],{random:frostRandom(seed)});
+    app.bridge.write(fenSlot());
+    const result=open(app,"duel:scorpionyx");
+    for(let i=0;i<32&&!result.length;i++){
+      await app.el(app.el("battleArena").dataset.fenState==="sting"?"defendButton":"attackButton").click();
+    }
+    assert.deepEqual(result,[true]);
+  }
+});
+
+test("a Glassfen preview never spends HP, writes the seed choice or pays arena rewards",async()=>{
+  const app=world([{...starter,level:80}]),save=fenSlot("fen",{won:true,seed:true,plant:"wood"});
+  app.bridge.write(save);
+  const before=Array.from(app.storage);
+  for(const id of ["fen:","fen:iris:extra","fen:scorpionyx","fen:Iris"])assert.equal(app.bridge.plan(id),null);
+  for(const id of ["fen:iris","duel:scorpionyx"]){
+    assert.equal(app.bridge.battle(id,()=>assert.fail("wrong area")),false);
+    const result=[];
+    assert.ok(app.bridge.practice(id,won=>result.push(won)));
+    for(let turn=0;turn<35&&!result.length;turn++){
+      const state=app.el("battleArena").dataset.fenState;
+      const move=state==="sting"?"defendButton":app.el("breakerButton").disabled?"attackButton":"breakerButton";
+      await app.el(move).click();
+    }
+    assert.deepEqual(result,[true]);
+    await returnToWorld(app);
+    assert.deepEqual(Array.from(app.storage),before);
+  }
+});

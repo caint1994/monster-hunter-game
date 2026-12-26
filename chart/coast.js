@@ -804,6 +804,7 @@ function fieldGuide(){
 }
 function lastScreen(){brine.complete()}
 function regionMap(){
+ if(inFen())return fenHeart.map(modal);
  if(inIron())return ironRail.map(modal);
  if(inWind())return skyreach.map(modal);
  if(inSnow())return frostlock.map(modal);

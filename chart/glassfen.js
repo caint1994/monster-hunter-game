@@ -1562,7 +1562,7 @@ const fenHerd=toxicKinds.map((kind,i)=>{
  return {kind,i,x,y,type:'wild',action:'Meet',home:{x,y},dir:i?'left':'right',t:0,phase:0,next:i*430}
 });
 function newFen(){
- return {arrived:false,met:false,bells:[],best:[0,0,0],won:false,seed:false,plant:'',compass:false,returned:false,spar:false,pin:false}
+ return {heart:{step:0,glow:null,legacy:false,found:[],rivals:[],used:0},arrived:false,met:false,bells:[],best:[0,0,0],won:false,seed:false,plant:'',compass:false,returned:false,spar:false,pin:false}
 }
 function restoreFen(data,eligible,sightings){
  const s=newFen(),v=data.fen;
@@ -1585,16 +1585,17 @@ function restoreFen(data,eligible,sightings){
  s.plant=s.seed&&['fen','wood'].includes(v.plant)?v.plant:'';
  s.compass=s.bells.length===2&&v.compass===true;s.returned=s.compass&&v.returned===true;
  s.spar=v.spar===true;s.pin=perfectPools(s)&&v.pin===true;
+ fenHeart.restore(s,v.heart);
  return s
 }
 function fenChart(id){
- if(id==='sanctum')return maps.sanctum=maps.sanctum??buildSanctum();
+ if(id==='sanctum')return maps.sanctum=maps.sanctum??expandGlassfen(buildSanctum(),id);
  if(id==='fen'){
   const live=progress.fen.bells.length===2;
-  return maps[live?'fenGlow':'fenDim']=maps[live?'fenGlow':'fenDim']??buildGlassfen(live)
+  return maps[live?'fenGlow':'fenDim']=maps[live?'fenGlow':'fenDim']??expandGlassfen(buildGlassfen(live),id)
  }
  const clear=springOpen(2);
- return maps[clear?'ruinsOpen':'ruinsFlooded']=maps[clear?'ruinsOpen':'ruinsFlooded']??buildRuins(clear)
+ return maps[clear?'ruinsOpen':'ruinsFlooded']=maps[clear?'ruinsOpen':'ruinsFlooded']??expandGlassfen(buildRuins(clear),id)
 }
 function fenSites(){
  const site=(kind,name,x,y,w,h,action='Ride')=>({kind,name,x,y,w,h,action,type:'site'});
@@ -1613,6 +1614,8 @@ function fenSites(){
 }
 function fenPins(){return objects().map(o=>[o.name||names[o.kind]||o.kind,o.kind,o])}
 function fenGoal(){
+ const clue=fenHeart.goal();
+ if(clue)return clue;
  const s=progress.fen,goal=(target,title)=>({target,title});
  if(scene==='sanctum'){
   if(!s.won)return goal('scorpion','Face Scorpionyx');
@@ -1642,7 +1645,7 @@ function fenGoal(){
 }
 function fenLog(){
  const s=progress.fen;
- return [[s.met,'Join Terra in Glassfen'],[toxicKinds.every(k=>progress.sightings.includes(k)),'Record both Toxic signals'],[s.bells.length===2,'Mushroom bells   '+s.bells.length+' / 2'],[springOpen(2),'Springs   '+s.best.filter(n=>n).length+' / 3'],[s.won,'Calm Scorpionyx'],[!!s.plant,'Find a home for the seed']]
+ return [[s.met,'Join Terra in Glassfen'],[toxicKinds.every(k=>progress.sightings.includes(k)),'Record both Toxic signals'],[s.bells.length===2,'Mushroom bells   '+s.bells.length+' / 2'],[springOpen(2),'Springs   '+s.best.filter(n=>n).length+' / 3'],[fenHeart.record().step===8,'The Heart Beneath   '+fenHeart.record().step+' / 8'],[s.won,'Calm Scorpionyx'],[!!s.plant,'Find a home for the seed']]
 }
 function fenTrain(toFen){
  if(progress.iron.home)openPanel('fenTrain',{toFen,started:now})
@@ -1674,11 +1677,12 @@ function fenMeet(o){
     ...(progress.roads.marsh?.glow==='gold'?['Your amber lantern brought a whole cloud of fireflies to my door. They’re tapping on the glass, all in time.']:
      progress.roads.marsh?.glow==='blue'?['I saw your blue signal on the marsh. When the temple pulsed back, every glass reed here lit up from the roots.']:[]),
     progress.storm.reply==='terra'?'I followed the roots from Verdant Hollow. Feel this reed. Even its little hairs have turned to glass.':'Iona was right. The reeds are turning to glass. That second heartbeat on your scanner is coming from the sunken temple.',
-    'See the two giant mushrooms? They’re bells. Ring them together and the reeds will part so our boat can pass.',
-    'Find Virofang on the west walk and Venomcoil on the east. Match their signals or win a battle. Each knows how to ring one bell.'
+    'The tapping started at my floating house. Answer it first. Then ring the two mushroom bells to part the reeds for our boat.',
+    'Virofang knows the west bell. Venomcoil knows the east. Match their calls or win a battle. I’ll stay here and listen.'
    ],'Follow the trail',()=>{s.met=true;remember();go(fenGoal().target)});
    else if(perfectPools()&&!s.pin)talk('terra',['Two turns, three turns, six turns. You lit all three springs without wasting a single ray. This lily pin is yours.'],'Take the lily pin',()=>{s.pin=true;remember();toast('Lily pin added to your guide.')});
    else if(s.plant)talk('terra',[s.pin?'See the lights along the bank? Every firefly has come home.':'Light the springs in two, three and six turns for a lily pin. You can still use hints.']);
+   else if(fenHeart.goal())help('The second heartbeat is getting louder. Let’s follow it.');
    else help(s.bells.length===2?'The boat is at the north landing.':'Look for Virofang to the west and Venomcoil to the east. Use each call at the mushroom above its trail.');break;
   case 'westCap':case 'eastCap':{
    const east=o.kind==='eastCap',k=toxicKinds[+east];
@@ -1697,6 +1701,7 @@ function fenMeet(o){
    talk('riven',['Virofang can hide in a single lily. Think you can keep up with it?'],s.spar?'Rematch':'Spar with Riven',()=>lineup('fenSpar'));break;
   case 'skiff':
    if(s.bells.length<2){help('Both bells have to ring before the reeds will part.');break}
+   if(!fenHeart.ready()&&fenHeart.record().step<3){help('We need a sample of the water before we sail.');break}
    sailFen(true);break;
   case 'skiffBack':sailFen(false);break;
   case 'compass':
@@ -1708,12 +1713,13 @@ function fenMeet(o){
   }
   case 'glassGate':
    if(!springOpen(2)){help('Restore the Moon spring first.');break}
+   if(!fenHeart.ready()&&fenHeart.record().step<6){help('Follow the pulse through the ruins before we go inside.');break}
    enterRegion('sanctum',11,17,'up');toast('Glass Sanctum');break;
   case 'toRuins':enterRegion('ruins',19,6,'down');toast('Sunken Ruins');break;
   case 'scorpion':
    if(s.won&&!s.seed){takeSeed();break}
    if(s.seed&&!s.plant){gardenChoice();break}
-   talk('terra',s.plant?['Scorpionyx is guarding the spring again. Ready for a friendly rematch?']:['That pulse is coming from a seed caught in Scorpionyx’s claw. The venom is spilling into the water. Let’s calm it.','Watch those claws. Guard if you need more Signal.'],s.plant?'Rematch':'Start battle',()=>lineup('scorpionyx'));break;
+   fenHeart.guardian();break;
   default:return false
  }
  return true
@@ -1721,7 +1727,7 @@ function fenMeet(o){
 function fenResult(d){
  if(d.id==='fenSpar'){talk('riven',['Look at that, even the lilies opened to watch. Have my reed whistle.']);return}
  if(progress.fen.seed){talk('terra',['Scorpionyx is getting the hang of these friendly matches.']);return}
- talk('terra',['Its claws have opened! That little seed is still beating. Look, the veins in the glass are filling with green.'],'Take the glass seed',takeSeed)
+ talk('terra',['Look! It’s opening its claw. Easy, little seed. I can feel your heart beating through my glove.',fenHeart.glow()==='blue'?'The blue light is fading. That second pulse on your scanner is gone.':'The fireflies have stopped tapping. They’re settling on its back, one by one.'],'Take the glass seed',takeSeed)
 }
 function takeSeed(){
  if(!progress.fen.won)return;

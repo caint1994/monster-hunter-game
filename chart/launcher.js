@@ -93,6 +93,13 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
     function launchEncounter(id,finished,preview){
       if(active!==frame||!ready||parked||(!preview&&sessionOnly)||!battle||
          typeof id!=='string'||typeof finished!=='function'||!canPlay())return false;
+      const inGlass=id.startsWith('fen:')||id==='duel:fenSpar'||id==='duel:scorpionyx';
+      const glassArea={
+        'fen:paz':'fen','fen:lio':'fen','fen:yara':'fen','fen:renn':'fen','fen:kiri':'fen','duel:fenSpar':'fen',
+        'fen:teo':'ruins','fen:marn':'ruins','fen:jess':'ruins','fen:orin':'ruins',
+        'fen:vael':'sanctum','fen:nell':'sanctum','fen:iris':'sanctum','duel:scorpionyx':'sanctum'
+      }[id];
+      if(inGlass&&(beta||!glassArea))return false;
       const inRail=id.startsWith('rail:')||id==='duel:archon'||id==='duel:ironSpar';
       const railArea={'rail:wren':'iron','rail:ivo':'iron','rail:pia':'iron','duel:ironSpar':'iron',
         'rail:orin':'tunnels','rail:jin':'tunnels','rail:rosa':'tunnels',
@@ -157,6 +164,14 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
         }
         // Rescue and guardian fights reopen from their saved checkpoints.
         // Legacy saves with an open crossing can still rematch the guardian.
+        if(inGlass){
+          const fen=p.fen;
+          if(p.area!==glassArea||p.roads?.active>=0||fen?.arrived!==true)return false;
+          if(glassArea!=='fen'&&(!Array.isArray(fen.bells)||!['westCap','eastCap'].every(k=>fen.bells.includes(k))))return false;
+          // Dew, Twin and Moon all need a valid solved board. Original saves can still rematch here.
+          if(glassArea==='sanctum'&&(!Array.isArray(fen.best)||
+             ![2,3,6].every((par,i)=>Number.isSafeInteger(fen.best[i])&&fen.best[i]>=par)))return false;
+        }
         if(inRail){
           const iron=p.iron;
           if(p.area!==railArea||p.roads?.active>=0||iron?.arrived!==true)return false;
@@ -412,7 +427,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261226-marsh1';
+    frame.src='chart/index.html?v=20261226-fen1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();
