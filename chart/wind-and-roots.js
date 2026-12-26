@@ -1864,7 +1864,7 @@ function powerScene(d){
  text(end?'CHAPTER 6 COMPLETE':'STATION ONLINE',cx,y+25,13,aqua,'center',800);
  text(end?'Stormspire shines again':'Power restored',cx,y+55,22,cream,'center',900,w-28);
  const boxW=w-30,boxH=h-182;
- const prev=end?(maps.spireOff=maps.spireOff??buildStormspire(false)):d.old;
+ const prev=end?(maps.spireOff=maps.spireOff??expandStormspire(buildStormspire(false),false)):d.old;
  const next=end?stormMap('spire'):world;
  const [sx,sy,sw,sh]=end?[45,13,672,542]:[46,11,500,357];
  const scale=Math.min(boxW/sw,boxH/sh);

@@ -64,7 +64,7 @@ function resize(){
  if(scene==='sourcehall'||scene==='skyvault')Z=Math.min(Math.max(H/460,W/430),H/270);
  if(scene==='beacon')Z=Math.min(Math.max(H/440,W/398),H/235);
  if(scene==='shrine')Z=Math.min(Math.max(H/336,W/304),H/195);
- if(inWood()||flameMap(scene)||scene==='coast'||scene==='cove'||scene==='reef'||scene==='moonCave'||onRoad()&&[0,1,2,3,4].includes(progress.roads.active))Z=Math.min(Math.max(W/222,H/435),H/188,2.6);
+ if(onMountain()||inWood()||flameMap(scene)||scene==='coast'||scene==='cove'||scene==='reef'||scene==='moonCave'||onRoad()&&[0,1,2,3,4].includes(progress.roads.active))Z=Math.min(Math.max(W/222,H/435),H/188,2.6);
  surface.width=Math.ceil(W/Z);surface.height=Math.ceil(H/Z);mainLayer=surface.getContext('2d');mainLayer.imageSmoothingEnabled=false;
  if(modal?.type==='fieldMenu')draw();
 }
@@ -80,7 +80,7 @@ function beings(){
  if(inIron())return scene==='iron'?ironFolk:[];
  if(inWind())return scene==='reach'?windFolk:[];
  if(inSnow())return scene==='pass'?snowFolk:[];
- if(onMountain())return scene==='spire'?skyFolk:[];
+ if(onMountain())return spire.people();
  if(inWood())return hollow.people();
  if(flameMap(scene))return fall.people();
  if(reefRooms.includes(scene))return moonRooms.people(scene);
@@ -100,6 +100,7 @@ function baseObjects(){
   ...doors().map(b=>({...b,type:'building',action:'Enter'})),
   ...beings().map(p=>({...p,type:'person',action:'Talk'}))
  ];
+ if(onMountain())return [...list,...stormSites(),...spire.items()];
  if(inWood())return [...list,...woodSites(),...hollow.items()];
  if(flameMap(scene))return [...list,...fireSites(),...fall.items()];
  if(scene==='reef')return [...list,...thirdSites(),...moon.items()];
@@ -111,6 +112,7 @@ function findObj(type,k){return objects().find(o=>o.type===type&&(k==null||o.kin
 function objective(){
  if(onRoad())return roadGoal();
  if(reefRooms.includes(scene))return moon.roomGoal();
+ if(scene==='spire'&&spire.emergency())return spire.goal();
  if(scene==='wood'&&hollow.emergency())return hollow.goal();
  if(scene==='ember'&&fall.emergency())return fall.rescueGoal();
  if(scene==='reef'&&moon.loose()&&progress.message&&!progress.roads.won.includes(2))return moon.trail();
@@ -182,6 +184,7 @@ function walkTo(spot,object=null,after=null){
  if(modal)return;
  pause();hasMoved=true;
  if(onRoad()&&spot.x>=nextGate()){go(roadGoal().target);return}
+ if(scene==='spire'&&object?.kind==='escapee'&&!spire.isolated())return go(spire.goal().target);
  if(scene==='wood'&&object?.kind==='escapee'&&!hollow.water())return go(hollow.goal().target);
  if(scene==='ember'&&object?.kind==='escapee'&&fall.loose()&&!progress.fire.fall.brake)return go(fall.rescueGoal().target);
  if(object?.kind==='glassGate'&&!springOpen(2)){toast('Light all three springs first.');return}
@@ -195,7 +198,7 @@ function walkTo(spot,object=null,after=null){
  const start=step?step.to:player;
  let ends=object&&!['exit','building','gate','bell','site'].includes(object.type)?Object.values(dirs).map(([x,y])=>loc(spot.x+x,spot.y+y)):[spot];
  // Leave room for the escaped Scanborn's larger field sprite.
- const beside=scene==='wood'&&object?.kind==='escapee'||object?.kind==='cutBeast'||object?.kind==='fernBeast'||object?.kind==='copperBeast';
+ const beside=(scene==='spire'||scene==='wood')&&object?.kind==='escapee'||object?.kind==='cutBeast'||object?.kind==='fernBeast'||object?.kind==='copperBeast';
  const large=beside||object?.kind==='pierVolt'||object?.kind==='stepsBeast'||(scene==='coast'||scene==='reef'||scene==='ember')&&object?.kind==='escapee';
  if(large)ends.push(...Object.values(dirs).map(([x,y])=>loc(spot.x+2*x,spot.y+2*y)));
  if(beside)ends=[loc(spot.x-3,spot.y)];
@@ -265,6 +268,7 @@ function interact(o,after=null){
  pause();if(o.type!=='building')player.dir=facing(player,o);
  if(reefRooms.includes(scene))return moon.inside(o,after);
  if(scene==='reef'&&moon.meet(o))return;
+ if(o.spire)return spire.meet(o);
  if(o.hollow)return hollow.meet(o);
  if(o.fall)return fall.meet(o);
  if(o.local)return towns.meet(o);

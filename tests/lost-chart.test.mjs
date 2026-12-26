@@ -750,3 +750,33 @@ test('Copper Heights enforces all rival and Ferravex checkpoints, including lega
   assert.deepEqual(available(traced,true),[]);
   assert.deepEqual(available({active:4,won:[0,1,2,3,4]},true),[]);
 });
+
+test('Stormspire fights require the correct district, arrival, isolation or legacy rods, and a powered summit',()=>{
+  function allowed(id,area,storm,active=-1,cleared=[],beta=false){
+    const {game,frame}=fixture(beta,{battle:()=>true});
+    game.start();
+    const bridge=frame().scanbornChart;
+    bridge.ready();
+    bridge.write(JSON.stringify({stage:4,area,storm,roads:{active,won:[0,1,2,3,4]},field:{cleared}}));
+    return bridge.battle(id,()=>{});
+  }
+  const first={arrived:true},rods={...first,rods:['west','east']},legacy={...rods,power:true,won:true,lens:true};
+  for(const [id,area] of [['spire:nia','spire'],['spire:otto','spire'],['spire:lux','spire'],
+      ['spire:din','grid'],['spire:tesla','grid'],['spire:ren','summit'],['spire:asha','summit'],['duel:raptor','summit']]){
+    for(const layer of ['spire','grid','summit'])assert.equal(allowed(id,layer,legacy),layer===area,id);
+    assert.equal(allowed(id,area,first),area==='spire',id);
+    assert.equal(allowed(id,area,rods),area!=='summit',id);
+    assert.equal(allowed(id,area,legacy,4),false);
+    assert.equal(allowed(id,area,{...legacy,arrived:false}),false);
+    assert.equal(allowed(id,area,legacy,-1,[],true),false);
+  }
+  const isolated={...first,array:{isolated:true}};
+  assert.equal(allowed('spire:unknown','spire',legacy),false);
+  assert.equal(allowed('escape:5','spire',first),false);
+  assert.equal(allowed('escape:5','spire',{...first,rods:['west']}),false);
+  assert.equal(allowed('escape:5','spire',isolated),true);
+  assert.equal(allowed('escape:5','spire',legacy),true);
+  assert.equal(allowed('escape:5','spire',isolated,-1,[5]),false);
+  assert.equal(allowed('escape:5','grid',isolated),false);
+  assert.equal(allowed('escape:5','spire',isolated,-1,[],true),false);
+});

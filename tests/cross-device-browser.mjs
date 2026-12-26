@@ -1767,3 +1767,217 @@ test(engineName+' / Copper Heights signal repairs, rail tickets, Ferravex rescue
   assert.deepEqual(errors,[])
  }finally{await context.close()}
 });
+
+for(const [device,options] of profiles.filter(([name])=>/portrait|landscape|Desktop Firefox/.test(name))){
+test(device+' / Thundoraptor warns, staggers, awards the Storm Lens, saves the reply and rematches',{timeout:150000},async()=>{
+ const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ try{
+  await isolate(context);
+  await context.addInitScript(()=>{
+   if(window!==window.top||localStorage.getItem('scanbornLostChartV1'))return;
+   const lead={barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:88,xp:10,attack:23,defence:19};
+   localStorage.setItem('monsterCollection',JSON.stringify([lead]));
+   localStorage.setItem('scanbornStoryPartyV1',JSON.stringify({order:[lead.barcode],hp:[]}));
+   localStorage.setItem('scanbornLostChartV1',JSON.stringify({
+    stage:4,area:'summit',sailed:true,lead:'Tideclaw',forged:true,rang:true,shell:true,visited:true,
+    wins:['rivenReef','nella'],low:true,advice:true,crest:true,message:true,
+    sightings:['Gustrel','Coralith','Razorfinn','Emberfang','Mossback','Voltrix'],
+    fire:{arrived:true,briefed:true,gloves:true,vents:['eastVent','westVent'],bridge:true,won:true,crown:true},
+    field:{cleared:[0,1,2,3,4,5]},roads:{active:-1,won:[0,1,2,3,4]},
+    wood:{arrived:true,met:true,rubbing:true,runes:['dew','fern','sun'],open:true,victory:true,sigil:true,read:true},
+    storm:{arrived:true,brief:true,rods:['west','east'],cells:['west','east'],power:true}
+   }))
+  });
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  const press=(target,opts)=>options.hasTouch?target.tap(opts):target.click(opts);
+  async function story(){
+   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
+   return page.frames().find(f=>f.url().includes('/chart/index.html'))
+  }
+  await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
+  let frame=await story();
+  async function tap(label){
+   const position=await frame.evaluate(label=>{
+    draw();
+    const b=buttons.find(o=>o.label===label);
+    if(!b)throw Error('Missing '+label+' in '+buttons.map(o=>o.label).join(', '));
+    return {x:b.x+b.w/2,y:b.y+b.h/2}
+   },label);
+   await press(frame.locator('#world'),{position})
+  }
+  const arena=page.locator('#battleArena'),pulse=page.locator('#spireBattlePulse'),result=page.locator('#battleResult');
+  async function approach(label){
+   assert.deepEqual(await frame.evaluate(()=>{
+    go('raptor');
+    for(let i=0;i<200&&(step||route.length||arrive);i++)moveFrame(160);
+    draw();return [scene,!!modal]
+   }),['summit',true]);
+   await tap(label);
+   await arena.waitFor({state:'visible'});
+   await pulse.waitFor({state:'visible'});
+   assert.match(await pulse.textContent(),/Phase 1.*Sky Dive next turn/);
+   await noOverflow(page,device+' Thundoraptor')
+  }
+  await approach('Battle Thundoraptor');
+  let guarded=false,grounded=false;
+  for(let i=0;i<18;i++){
+   await page.waitForFunction(()=>document.getElementById('battleResult').style.display==='block'||
+     !document.getElementById('attackButton').disabled);
+   if(await result.isVisible())break;
+   const state=await arena.getAttribute('data-spire-state');
+   if(state==='dive'){
+    assert.match(await pulse.textContent(),/Guard to ground/);
+    await press(page.locator('#defendButton'));guarded=true
+   }else{
+    if(state==='grounded'){
+     assert.match(await pulse.textContent(),/Free strike \+50%/);
+     grounded=true
+    }
+    const charged=page.locator('#elementalButton');
+    await press(await charged.isEnabled()?charged:page.locator('#attackButton'))
+   }
+  }
+  assert.equal(guarded,true);
+  assert.equal(grounded,true);
+  await result.waitFor({state:'visible'});
+  assert.match(await result.locator('#battleResultTitle').textContent(),/VICTORY/);
+  assert.equal(await frame.evaluate(()=>JSON.parse(chartHost.read()).storm.won),true);
+  const roster=await collection(page);
+  assert.deepEqual(roster.map(m=>m.barcode),['FIRST-HUNT']);
+  assert.ok(roster[0].xp>10||roster[0].level>88);
+  await press(result.getByRole('button',{name:'Continue story',exact:true}));
+  frame=await story();
+  await tap('Take the Storm Lens');
+  assert.equal(await frame.evaluate(()=>JSON.parse(chartHost.read()).storm.lens),true);
+  for(const label of ['Open the radio','1  ·  Lyra   /   Check the lab records','Next  ›','See Stormspire','Keep exploring'])await tap(label);
+  await page.reload({waitUntil:'domcontentloaded'});frame=await story();
+  assert.deepEqual(await frame.evaluate(()=>[progress.storm.lens,progress.storm.reply,objective().target]),[true,'lyra','tram']);
+  await approach('Rematch');
+  assert.equal(await frame.evaluate(()=>JSON.parse(chartHost.read()).storm.reply),'lyra');
+  assert.deepEqual(errors,[])
+ }finally{await context.close()}
+});
+}
+
+test(engineName+' / Stormspire blackout, Gearmantis rescue, fifteen shards, aerials and sky pads',{timeout:150000},async()=>{
+ const [,options]=profiles.find(([name])=>/portrait/.test(name))||profiles[0];
+ const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ try{
+  await isolate(context);
+  const save={stage:4,area:'spire',sailed:true,lead:'Tideclaw',forged:true,rang:true,shell:true,visited:true,
+   wins:['rivenReef','nella'],low:true,advice:true,crest:true,message:true,sightings:['Gustrel','Coralith','Razorfinn','Emberfang','Mossback','Voltrix'],
+   fire:{arrived:true,briefed:true,gloves:true,vents:['eastVent','westVent'],bridge:true,won:true,crown:true},
+   wood:{arrived:true,met:true,rubbing:true,runes:['dew','fern','sun'],open:true,victory:true,sigil:true,read:true},
+   storm:{arrived:true,brief:true},field:{cleared:[0,1,2,3,4]},roads:{active:-1,won:[0,1,2,3,4]}};
+  await context.addInitScript(save=>{
+   if(window!==window.top||localStorage.getItem('scanbornLostChartV1'))return;
+   const lead={barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:50,xp:10,attack:23,defence:19};
+   localStorage.setItem('monsterCollection',JSON.stringify([lead]));
+   localStorage.setItem('scanbornStoryPartyV1',JSON.stringify({order:[lead.barcode],hp:[[lead.barcode,12]]}));
+   localStorage.setItem('scanbornLostChartV1',JSON.stringify(save));
+  },save);
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  async function story(){
+   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
+   return page.frames().find(f=>f.url().includes('/chart/index.html'))
+  }
+  await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
+  let frame=await story();
+  const press=(target,opts)=>options.hasTouch?target.tap(opts):target.click(opts);
+  async function tap(label){
+   const position=await frame.evaluate(label=>{
+    draw();
+    const b=buttons.find(o=>o.label===label);
+    if(!b)throw Error('Missing '+label+' in '+buttons.map(o=>o.label).join(', '));
+    return {x:b.x+b.w/2,y:b.y+b.h/2}
+   },label);
+   await press(frame.locator('#world'),{position})
+  }
+  async function visit(dest,expected){
+   const result=await frame.evaluate(dest=>{
+    go(dest);
+    for(let i=0;i<500&&(step||route.length||arrive);i++)moveFrame(160);
+    draw();
+    return modal?.type==='spireCard'?modal.page:modal?.type
+   },dest);
+   assert.equal(result,expected,dest)
+  }
+  const reload=async()=>{await page.reload({waitUntil:'domcontentloaded'});frame=await story()};
+  const close=()=>frame.evaluate(()=>closePanel());
+  const map=async tab=>{await close();await tap('Storm map');await tap(tab)};
+  async function collect(a,b){
+   for(let i=a;i<b;i++)await visit('shard'+i,'shard');
+   assert.equal(await frame.evaluate(()=>progress.storm.array.found.length),b)
+  }
+  async function floor(area,w,h,rivals,steps,a,b){
+   assert.deepEqual(await frame.evaluate(()=>[scene,world.W,world.H]),[area,w,h]);
+   for(const key of rivals)await visit('spire_'+key,'rival');
+   await visit('skyPad','post');
+   await map('Shards');await tap('Tune aerial');
+   assert.equal(await frame.evaluate(()=>{
+    for(let i=0;i<500&&(step||route.length||arrive);i++)moveFrame(160);
+    return modal?.page
+   }),'aerial');
+   for(const label of steps)await tap(label);
+   await tap('See shards');
+   assert.equal(await frame.evaluate(()=>progress.storm.array.lit.includes(scene)),true);
+   await collect(a,b)
+  }
+  await floor('spire',86,67,['nia','otto','lux'],['Cycles','Gain','Gain'],0,6);
+  await map('Travel');await tap('Heal · Kit ×6');
+  assert.equal(await frame.evaluate(()=>progress.storm.array.used),1);
+  await visit('westRod','rod');
+  await visit('eastRod','dialogue');
+  await visit('escapee','dialogue');await visit('escapee','tag');
+  await visit('southCut','breaker');await reload();
+  assert.deepEqual(await frame.evaluate(()=>[objective().target,spire.isolated(),progress.storm.rods]),['northCut',false,['west']]);
+  await visit('northCut','breaker');await reload();
+  assert.deepEqual(await frame.evaluate(()=>[objective().target,spire.isolated(),spire.safe()]),['escapee',true,false]);
+  await visit('escapee','town');
+  await press(frame.locator('#townPanel').getByRole('button',{name:'Battle Gearmantis',exact:true}));
+  await page.locator('#battleArena').waitFor({state:'visible'});
+  await noOverflow(page,engineName+' Gearmantis');
+  const result=page.locator('#battleResult');
+  for(let i=0;i<20;i++){
+   await page.waitForFunction(()=>document.getElementById('battleResult').style.display==='block'||
+     !document.getElementById('attackButton').disabled);
+   if(await result.isVisible())break;
+   const charged=page.locator('#elementalButton');
+   await press(await charged.isEnabled()?charged:page.locator('#attackButton'))
+  }
+  await result.waitFor({state:'visible'});
+  assert.match(await result.locator('#battleResultTitle').textContent(),/VICTORY/);
+  assert.equal(await frame.evaluate(()=>JSON.parse(chartHost.read()).field.cleared.includes(5)),true);
+  await press(result.getByRole('button',{name:'Continue story',exact:true}));
+  await page.locator('#lostChartDialog').waitFor({state:'visible'});
+  await frame.evaluate(()=>spire.finish());
+  assert.equal(await frame.evaluate(()=>!!objectFor('escapee')),false);
+  await visit('eastRod','rod');await visit('station');
+  await floor('grid',70,54,['din','tesla'],['Cycles','Cycles','Phase'],6,11);
+  await visit('healCoil','coil');await tap('Rest for free');
+  await visit('elevator');assert.equal(await frame.evaluate(()=>scene),'grid');
+  await visit('westCell');await visit('eastCell');await visit('panel','circuits');
+  assert.equal(await frame.evaluate(()=>{
+   for(let j=0;j<15&&modal?.type==='circuits';j++)switchLamp(lampTips[modal.board]);
+   return modal?.type
+  }),'reboot');
+  await visit('elevator');
+  await floor('summit',52,43,['ren','asha'],['Cycles','Cycles','Gain','Phase','Phase'],11,15);
+  await visit('raptor','boss');await reload();
+  assert.deepEqual(await frame.evaluate(()=>[scene,progress.storm.array]),['summit',{
+   trace:2,breakers:[0,1],isolated:true,lit:['spire','grid','summit'],posts:['spire','grid','summit'],
+   rivals:[],found:Array.from({length:15},(_,i)=>i),used:1}]);
+  for(const [label,area] of [['Power Station','grid'],['Stormspire','spire'],['High Array','summit']]){
+   await map('Travel');await tap(label);
+   assert.deepEqual(await frame.evaluate(()=>[scene,spire.items().some(o=>o.kind.startsWith('shard'))]),[area,false])
+  }
+  await map('Shards');await tap('Sky Bell');
+  assert.deepEqual(await frame.evaluate(()=>[player.x,player.y]),[24,37]);
+  await visit('descend');await visit('leaveGrid');await visit('station');await visit('elevator');
+  await visit('raptor','boss');
+  assert.deepEqual((await collection(page)).map(m=>m.barcode),['FIRST-HUNT']);
+  assert.deepEqual(errors,[])
+ }finally{await context.close()}
+});
