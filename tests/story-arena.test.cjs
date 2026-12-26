@@ -1634,3 +1634,59 @@ test("a solo Tideclaw can lower the carriage using only the indicated Guards and
     assert.deepEqual(result,[true]);
   }
 });
+
+test("Lantern Marsh keeps all seven checkpoints and grants solo EXP for seven optional rival squads without captures",async()=>{
+  const trainers=["Lamplighter Lumi","Weaver Nell","Frogwatcher Finn","Keeper Bea","Glazier Luz","Bellringer Taro","Warden Maia"];
+  const app=world([{...starter,level:72}]),squads=new Set(),names=new Set();
+  for(const [wins,step] of [1,2,4,5,6,7,8].entries()){
+    const key=trainers[wins].split(" ")[1].toLowerCase();
+    const save=JSON.stringify({stage:4,roads:{active:8,won:[0,1,2,3,4,5,6,7],beaten:[0,0,0,0,0,0,0,0,wins],marsh:{step,glow:step===8?'blue':null}}});
+    app.bridge.write(save);
+    for(const id of ["marsh:"+key,wins?"route:8:"+wins:"route:8"]){
+      const before=collection(app)[0],plan=app.bridge.plan(id),optional=id.startsWith("marsh:");
+      assert.equal(plan.maxLevel,optional?72+wins:28);
+      if(optional)assert.equal(plan.trainer,trainers[wins]);
+      assert.equal(plan.names.length,3);
+      assert.equal(new Set(plan.names).size,3);
+      squads.add(plan.names.join(" "));names.add(plan.trainer);
+      assert.ok(app.bridge.party("centre"));
+      const result=open(app,id);
+      assert.ok(app.el("battleLog").textContent.includes(plan.trainer));
+      await fightWithBreaker(app,result);
+      assert.deepEqual(result,[true],id);
+      assert.ok(Number(metrics(app)["Squad EXP"])>0);
+      await returnToWorld(app);
+      assert.equal(app.bridge.read(),save);
+      const after=collection(app);
+      assert.deepEqual(after.map(m=>m.barcode),[starter.barcode]);
+      assert.ok(after[0].level>before.level||after[0].xp>before.xp,id);
+    }
+  }
+  assert.equal(squads.size,14);assert.equal(names.size,14);
+  for(const field of ["standardCleared","rivalCleared"])assert.equal(app.read("monsterDiscoveryExpansion")?.[field]||0,0);
+});
+
+test("Lantern Marsh preserves old crossings through practice, loss, retry and rematch",async()=>{
+  const app=world([{...starter,level:25}]);
+  const save=JSON.stringify({stage:4,roads:{active:8,won:[0,1,2,3,4,5,6,7,8]}});
+  app.bridge.write(save);
+  for(const id of ["marsh:","marsh:Lumi","marsh:taro:1","marsh:unknown","route:8:7"])assert.equal(app.bridge.plan(id),null);
+  const before=Array.from(app.storage),practice=[];
+  assert.equal(app.bridge.practice("marsh:lumi",won=>practice.push(won)),true);
+  await fightWithBreaker(app,practice);
+  assert.deepEqual(practice,[true]);
+  await returnToWorld(app);assert.deepEqual(Array.from(app.storage),before);
+  const loss=open(app,"marsh:maia");
+  await fight(app,true);
+  assert.deepEqual(loss,[false]);
+  await returnToWorld(app);
+  assert.equal(collection(app)[0].xp,starter.xp);
+  for(const id of ["marsh:maia","marsh:maia","route:8:6"]){
+    assert.ok(app.bridge.party("centre"));
+    const result=open(app,id);
+    await fightWithBreaker(app,result);
+    assert.deepEqual(result,[true],id);
+    await returnToWorld(app);
+    assert.equal(app.bridge.read(),save);
+  }
+});

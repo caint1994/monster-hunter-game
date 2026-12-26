@@ -978,3 +978,46 @@ test('Ironveil checks the saved platform, both wheels, all three lines and the r
  assert.deepEqual(available('iron',{},{beta:true,preview:true}),[]);
  assert.deepEqual(available('iron',{},{preview:true}),ids.slice(0,10))
 });
+
+test('Lantern Marsh allows side rivals on arrival and requires the local clue only for the next checkpoint',()=>{
+  const side=['lumi','nell','finn','bea','luz','taro','maia'].map(key=>'marsh:'+key);
+  const main=side.map((_,i)=>i?'route:8:'+i:'route:8');
+  const ids=[...side,...main,'marsh:','marsh:Lumi','marsh:maia:1','marsh:other','route:8:0','route:8:7','route:8:1:2'];
+  const base={active:8,won:[0,1,2,3,4,5,6,7]};
+  const at=(wins,step,glow=step===8?'gold':null)=>({...base,beaten:[0,0,0,0,0,0,0,0,wins],marsh:{step,glow}});
+  function available(roads,{beta=false,preview=false}={}){
+    const launched=[];
+    const {game,frame,slot}=fixture(beta,{battle:(id,finish,practice)=>{
+      assert.equal(practice,preview);
+      launched.push(id);return true
+    }});
+    const save=JSON.stringify({stage:4,roads});
+    game.start();frame().scanbornChart.write(save);
+    for(const id of ids){
+      game.close();game.start();
+      const host=frame().scanbornChart;host.ready();
+      const result=preview?host.practice(id,()=>{}):host.battle(id,()=>{});
+      assert.equal(result,launched.includes(id),id);
+      assert.equal(slot.value,save)
+    }
+    return launched
+  }
+  for(const [wins,step] of [1,2,4,5,6,7,8].entries()){
+    const open=[...side.slice(0,wins+1),...main.slice(0,wins)];
+    assert.deepEqual(available(at(wins,step)),[...open,main[wins]]);
+    assert.deepEqual(available({...base,beaten:at(wins,step).beaten}),open);
+    for(const invalid of [step-1,String(step),step-.5,step+1])assert.deepEqual(available(at(wins,invalid)),open);
+  }
+  const last=at(6,8);
+  assert.deepEqual(available(at(6,8,'blue')),[...side,...main]);
+  for(const glow of [null,'red',1])assert.deepEqual(available(at(6,8,glow)),[...side,...main.slice(0,6)]);
+  for(const i of base.won)assert.deepEqual(available({...last,won:base.won.filter(j=>j!==i)}),[]);
+  for(const wins of [-1,1.5,'6',7])assert.deepEqual(available(at(wins,8)),[]);
+  assert.deepEqual(available({...last,active:7}),[]);
+  assert.deepEqual(available(last,{beta:true}),[]);
+  assert.deepEqual(available(last,{beta:true,preview:true}),[]);
+  assert.deepEqual(available(null,{preview:true}),[...side,...main]);
+  const legacy={active:8,won:[...base.won,8]};
+  assert.deepEqual(available(legacy),[...side,...main]);
+  assert.deepEqual(available({...legacy,marsh:{step:0}}),[...side,...main]);
+});

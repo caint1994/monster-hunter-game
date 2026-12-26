@@ -12956,6 +12956,21 @@ function storyOpponentPlan(id){
     const [trainer,squad,maxLevel,area]=rival;
     return {id,title:area+" · "+trainer,trainer,names:squad.split(" "),maxLevel};
   }
+  if(id.startsWith("marsh:")){
+    if(PUBLIC_BETA_CONTENT_LIMITS)return null;
+    const rival={
+      "marsh:lumi":["Lamplighter Lumi","Luminala Emberfang Voltrix",72],
+      "marsh:nell":["Weaver Nell","Mossback Gearmantis Gustrel",73],
+      "marsh:finn":["Frogwatcher Finn","Tideclaw Terravex Razorfinn",74],
+      "marsh:bea":["Keeper Bea","Cindercub Virofang Prismwing",75],
+      "marsh:luz":["Glazier Luz","Frosthorn Coralith Ferravex",76],
+      "marsh:taro":["Bellringer Taro","Briarhorn Bouldrake Zephyris",77],
+      "marsh:maia":["Warden Maia","Mourveil Venomcoil Stormvex",78]
+    }[id];
+    if(!rival)return null;
+    const [trainer,squad,maxLevel]=rival;
+    return {id,title:"Route 09 · "+trainer,trainer,names:squad.split(" "),maxLevel};
+  }
   if(id.startsWith("foundry:")){
     if(PUBLIC_BETA_CONTENT_LIMITS)return null;
     const rival={

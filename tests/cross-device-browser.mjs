@@ -2674,3 +2674,118 @@ test(engineName+' / Ironveil, Flight 07 rescue, Steelarchon and the last carriag
   assert.deepEqual(errors,[])
  }finally{await context.close()}
 });
+
+test(engineName+' / Lantern Marsh, The Borrowed Lights, moon drops and both beacon signals',{timeout:220000},async()=>{
+ const [,options]=profiles.find(([name])=>/portrait/.test(name))||profiles[0];
+ const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ try{
+  await isolate(context);
+  const save={stage:4,area:'iron',sailed:true,lead:'Tideclaw',forged:true,rang:true,shell:true,visited:true,
+   wins:['rivenReef','nella'],low:true,advice:true,crest:true,message:true,sightings:['Gustrel','Coralith','Razorfinn','Emberfang','Mossback','Voltrix','Frosthorn','Zephyris','Ferravex','Gearmantis'],
+   fire:{arrived:true,briefed:true,gloves:true,vents:['eastVent','westVent'],bridge:true,won:true,crown:true},
+   wood:{arrived:true,met:true,rubbing:true,runes:['dew','fern','sun'],open:true,victory:true,sigil:true,read:true},
+   storm:{arrived:true,brief:true,rods:['west','east'],cells:['west','east'],power:true,won:true,lens:true,reply:'terra'},
+   ice:{arrived:true,met:true,bells:['westBell','midBell','eastBell'],mirrors:['west','east'],
+    bridge:true,won:true,prism:true,decoded:true,echo:{step:4}},
+   wind:{arrived:true,met:true,flock:true,mills:['westMill','eastMill'],best:[6,7,9],won:true,plume:true,read:true,flight:{step:4}},
+   iron:{arrived:true,met:true,wheels:['westWheel','eastWheel'],best:[2,3,5],won:true,key:true,home:true,rescue:{step:4}},
+   field:{cleared:[0,1,2,3,4,5,6,7,8],wild:['Gustrel']},
+   roads:{active:-1,won:[0,1,2,3,4,5,6,7],foundry:{step:8},aurora:{step:9},cloud:{step:8,best:[5,6]}}};
+  await context.addInitScript(save=>{
+   if(window!==window.top||localStorage.getItem('scanbornLostChartV1'))return;
+   const lead={barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:65,xp:10,attack:23,defence:19};
+   localStorage.setItem('monsterCollection',JSON.stringify([lead]));
+   localStorage.setItem('scanbornStoryPartyV1',JSON.stringify({order:[lead.barcode],hp:[[lead.barcode,12]]}));
+   localStorage.setItem('scanbornLostChartV1',JSON.stringify(save));
+  },save);
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  async function story(){
+   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
+   return page.frames().find(f=>f.url().includes('/chart/index.html'))
+  }
+  await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
+  let frame=await story();
+  const press=(target,opts)=>options.hasTouch?target.tap(opts):target.click(opts);
+  async function tap(label){
+   const position=await frame.evaluate(label=>{
+    draw();
+    const b=buttons.find(o=>o.label===label);
+    if(!b)throw Error('Missing '+label+' in '+buttons.map(o=>o.label).join(', '));
+    return {x:b.x+b.w/2,y:b.y+b.h/2}
+   },label);
+   await press(frame.locator('#world'),{position})
+  }
+  async function visit(dest,expected){
+   const result=await frame.evaluate(dest=>{
+    go(dest);
+    for(let i=0;i<500&&(step||route.length||arrive);i++)moveFrame(160);
+    draw();
+    return modal?.type==='marshCard'?modal.page:modal?.type
+   },dest);
+   assert.equal(result,expected,dest)
+  }
+  const reload=async()=>{await page.reload({waitUntil:'domcontentloaded'});frame=await story()};
+  const close=()=>frame.evaluate(()=>closePanel());
+  const target=async dest=>assert.equal(await frame.evaluate(()=>objective().target),dest);
+  const sequence=async(...labels)=>{for(const label of labels)await tap(label)};
+  const collect=async(a,b)=>{for(let i=a;i<b;i++)await visit('marshKit'+i,'cache')};
+  async function checkpoint(n){
+   const id='roadRival'+(n||'');
+   await target(id);await visit(id,'rivalIntro');
+   // Arena combat is covered separately. Keep all map transitions and saves real.
+   assert.equal(await frame.evaluate(n=>{
+    openPanel('roadBattle',{i:8,n});endRouteBattle(8,true);closePanel();draw();return roadWins(8)
+   },n),n+1)
+  }
+  async function beacon(color){
+   await visit('marshBeacon','beacon');await sequence('West','Centre','Reset','West','Centre',color);
+   await reload();await checkpoint(6);await visit('marshVista','vista');
+   await visit('eastRoad','fenTrain');await frame.waitForFunction(()=>scene==='fen');
+   await target('fenTerra');await visit('fenTerra','dialogue');
+   assert.match(await frame.evaluate(()=>modal.lines[0]),color==='Amber'?/amber lantern/:/blue signal/)
+  }
+  await visit('fenPlatform','arrival');await target('marshLamp');
+  await tap('Inspect the lamp');
+  assert.equal(await frame.evaluate(()=>{
+   for(let i=0;i<550&&(step||route.length||arrive);i++)moveFrame(160);
+   draw();return modal?.page
+  }),'lamp');
+  await sequence('Wick','Base','Hood');await visit('roadNote','chartNote');
+  await visit('marsh_lumi','duel');await collect(0,3);await close();
+  await sequence('Marsh map','Rivals','Finds','Lights','Route','Heal · Kit ×3');await reload();await checkpoint(0);
+  await visit('marshReed','reed');await sequence('Left reed','Middle reed');
+  await visit('marshTea','spring');await tap('Rest for free');
+  await visit('marsh_nell','duel');await collect(3,6);await checkpoint(1);
+  await visit('marshLilies','lilies');await sequence('Leap  +2','Hop  +1','Leap  +2','Hop  +1');await reload();
+  await target('marshSluice');await visit('marshSluice','sluice');await sequence('Latch','Drain  −2','Drain  −2','Fill  +1','Latch');
+  await visit('marsh_finn','duel');await collect(6,9);await checkpoint(2);
+  await sequence('Marsh map','Finds','‹  Previous','✓  Frog Leap');
+  assert.deepEqual(await frame.evaluate(()=>[player.x,player.y]),[44,13]);
+  await visit('marshNursery','nursery');await sequence('Right jar','Middle jar','Left jar','Right jar');
+  await visit('marsh_bea','duel');await collect(9,12);await checkpoint(3);
+  await visit('marshMirror','mirror');await sequence('Flash','Turn right','Turn right','Flash');
+  await visit('marsh_luz','duel');await collect(12,15);await checkpoint(4);
+  await visit('marshChimes','chimes');await sequence('Low','High','Clear','Low','High','High','Low');
+  await visit('marsh_taro','duel');await collect(15,18);await checkpoint(5);
+  await visit('marsh_maia','duel');await collect(18,21);await tap('Watch the bloom');
+  assert.equal(await frame.evaluate(()=>modal.page),'keepsake');
+  await sequence('Back to Finds','Lights','▷  Dusk post','Back to Lights');await reload();
+  const fork=await frame.evaluate(()=>JSON.parse(chartHost.read()));
+  assert.deepEqual(fork.roads.marsh,{step:7,glow:null,rivals:[],found:Array.from({length:21},(_,i)=>i),used:1});
+  await beacon('Amber');
+  await page.evaluate(p=>localStorage.setItem('scanbornLostChartV1',JSON.stringify(p)),fork);await reload();
+  await beacon('Blue');
+  const legacy=await frame.evaluate(()=>JSON.parse(chartHost.read()));delete legacy.roads.marsh;
+  await page.evaluate(p=>localStorage.setItem('scanbornLostChartV1',JSON.stringify(p)),legacy);await reload();
+  await visit('fenRail',undefined);await target('westRoad');
+  await sequence('Marsh map','Lights','Dusk post');
+  assert.equal(await frame.evaluate(()=>{
+   for(let i=0;i<550&&(step||route.length||arrive);i++)moveFrame(160);
+   return modal?.page
+  }),'lamp');
+  await visit('westRoad','fenTrain');await frame.waitForFunction(()=>scene==='iron');
+  assert.deepEqual((await collection(page)).map(m=>m.barcode),['FIRST-HUNT']);
+  assert.deepEqual(errors,[])
+ }finally{await context.close()}
+});
