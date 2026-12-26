@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const source=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
-const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','copper','aurora','moonwake','moon-scenes','emberfall','hollow','spire','frostlock',
+const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','copper','aurora','cloudwalk','moonwake','moon-scenes','emberfall','hollow','spire','frostlock',
   'dusk-and-starfall','undersea-and-emberdeep','wellspring','awakening','world','rivals','duels'];
 const scripts=chapters.map(name=>[name,new vm.Script(source('chart/'+name+'.js'),{filename:name+'.js'})]);
 
@@ -58,8 +58,8 @@ test('all 90 rival battles use the advertised squads and open each road only on 
   for(let i=0;i<15;i++){
     const count=run('rivalCount('+i+')');
     assert.equal(count,2+Math.round(i*8/14));
-    // Aurora Spine now spans six ridges. Preserve every other route’s original width.
-    assert.equal(run('roadWidth('+i+')'),[63,96,97,98,99,120,105,113,121,129,137,145,153,161,169][i]);
+    // Keep each road width explicit so expansion work cannot resize neighbouring routes.
+    assert.equal(run('roadWidth('+i+')'),[63,96,97,98,99,120,128,113,121,129,137,145,153,161,169][i]);
     run('progress.roads.active='+i);
     const names=new Set();
     for(let n=0;n<count;n++){
@@ -84,6 +84,7 @@ test('all 90 rival battles use the advertised squads and open each road only on 
         assert.equal(settle('copper:ferravex').roads.copper.clear,true);
       }
       if(i===5)run('progress.roads.aurora.step='+[1,4,5,6,9][n]);
+      if(i===6)run('progress.roads.cloud.step='+[1,3,4,6,8][n]);
       const id='route:'+i+(n?':'+n:'');
       const trainer=run('routeTrainer('+i+','+n+')');
       assert.equal(plan(id).trainer,trainer.name);
@@ -949,4 +950,81 @@ test('Frostlock rivals only mark their three caches on a win and preserve rematc
   assert.equal(run('progress.ice.echo.found.length'),0)
  }
  assert.equal(run('progress.ice.echo.rivals.length'),6)
+});
+
+function floatingIslands(wins=0,step=0){
+ const w=world();
+ w.run(`scene='trail';world={post:{x:9,y:28}};
+  progress.roads=restoreRoads({stage:4,roads:{active:6,won:[0,1,2,3,4,5],beaten:[2,3,3,4,4,5,${wins}],cloud:{step:${step}}}});
+  cloudwalk.setNames()`);
+ return w
+}
+
+test('Cloudwalk alternates five checkpoints with eight clues and supports retries and perfect flights',()=>{
+ const {run,requests,settle,writes}=floatingIslands();
+ const meet=k=>run("meetRoad(objectFor('"+k+"'))");
+ const target=k=>assert.equal(run('roadGoal().target'),k);
+ const select=(...taps)=>taps.forEach(i=>run('cloudwalk.choose('+i+')'));
+ const main=n=>{
+  const key=n?'roadRival'+n:'roadRival';target(key);
+  meet(key);run('challengeRoad(6)');settle('route:6'+(n?':'+n:''));
+  assert.equal(run('roadWins(6)'),n+1)
+ };
+ target('flightBoard');meet('roadRival');run('challengeRoad(6)');
+ run("openPanel('roadBattle',{i:6,n:0});endRouteBattle(6,true)");
+ assert.equal(requests.length,0);assert.equal(run('roadWins(6)'),0);
+ meet('flightBoard');run('now+=4001;cloudwalk.tick(modal);cloudwalk.follow()');
+ main(0);target('flightMill');meet('flightMill');select(0,0,1,2,2,2);
+ target('flightLoop');meet('flightLoop');run('cloudwalk.launch()');select(2,2,2,2,2);
+ assert.equal(run('modal.pass'),false);target('flightLoop');
+ run('cloudwalk.launch()');select(1,2,0,0,1);
+ assert.equal(run('modal.score'),5);main(1);
+ target('flightLens');meet('flightLens');select(2,2,1);target('flightLens');select(0);
+ main(2);target('flightDive');meet('flightDive');run('cloudwalk.launch()');select(0,1,2,1,2,0);
+ assert.deepEqual(writes.at(-1).roads.cloud.best,[5,6]);
+ meet('flightDive');run('cloudwalk.launch()');select(2,2,2,2,2,2);
+ assert.deepEqual(writes.at(-1).roads.cloud.best,[5,6]);
+ target('flightEcho');meet('flightEcho');select(1);target('flightEcho');select(2,2,2,1);
+ main(3);target('flightPort');meet('flightPort');select(0);target('flightPort');select(1);
+ target('flightCase');meet('flightCase');run('cloudwalk.listen()');
+ assert.equal(writes.at(-1).roads.cloud.step,8);
+ main(4);target('eastRoad');assert.equal(run('progress.roads.cloud.rivals.length'),0);
+ assert.deepEqual([...run('restoreRoads(progress).cloud.best')],[5,6])
+});
+
+test('Cloudwalk keeps older crossings, all five optional wins and exactly eighteen one-time rewards',()=>{
+ const {run,settle,chartHost}=floatingIslands();
+ run("progress.roads=restoreRoads({stage:4,roads:{active:6,back:true,won:[0,1,2,3,4,5,6]}})");
+ assert.equal(run('roadGoal().target'),'westRoad');assert.equal(run('nextGate()'),Infinity);
+ for(const key of ['Tavi','Zee','Orris','Veda','Bryn']){
+  const start=()=>run("meetRoad(objectFor('cloud"+key+"'));cloudwalk.engage()");
+  const id='cloud:'+key.toLowerCase();
+  start();settle(id,{won:false});
+  assert.equal(run("progress.roads.cloud.rivals.includes('"+key.toLowerCase()+"')"),false);
+  start();settle(id);
+  start();settle(id,{checkpoint:false})
+ }
+ run("for(const o of cloudwalk.objects().filter(o=>o.kind.startsWith('skyKit'))){cloudwalk.meet(o);cloudwalk.meet(o)}");
+ const team={order:['A'],roster:[{code:'A',hp:5,max:5}]};
+ chartHost.party=op=>op?false:team;
+ run('const towns={refreshAfterBattle(){}};cloudwalk.heal()');
+ team.roster[0].hp=1;run('cloudwalk.heal()');assert.equal(run('progress.roads.cloud.used'),0);
+ chartHost.party=op=>op==='centre'?true:team;
+ run("cloudwalk.heal();meetRoad(objectFor('flightBoard'));now+=4001;cloudwalk.tick(modal);cloudwalk.follow()");
+ const saved=run('restoreRoads(progress)');
+ assert.equal(saved.cloud.used,1);assert.equal(saved.cloud.rivals.length,5);
+ assert.deepEqual([...saved.cloud.found],Array.from({length:18},(_,i)=>i));
+ assert.equal(saved.cloud.step,1);assert.ok(saved.won.includes(6));
+ assert.equal(run('roadGoal().target'),'flightMill');assert.equal(run('nextGate()'),Infinity)
+});
+
+test('Cloudwalk discards unreachable progress and invalid scores at every checkpoint',()=>{
+ for(const [n,max,cap] of [[0,1,3],[1,3,7],[2,4,11],[3,6,15],[4,8,18]]){
+  const {run}=floatingIslands(n,max);
+  assert.equal(run('progress.roads.cloud.step'),max);
+  const p=run("Object.assign(progress.roads.cloud,{step:9,rivals:['tavi','tavi','zee','orris','veda','bryn','x'],found:[-1,0,...Array.from({length:19},(_,i)=>i)],used:23,best:[12,-1]});restoreRoads(progress)");
+  assert.equal(p.cloud.step,0);assert.equal(p.cloud.rivals.length,n+1);
+  assert.equal(p.cloud.found.length,cap);assert.equal(p.cloud.used,cap);
+  assert.deepEqual([...p.cloud.best],[0,0]);assert.equal(p.beaten[6]||0,n)
+ }
 });

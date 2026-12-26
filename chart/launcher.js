@@ -111,6 +111,10 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       const cut=id.startsWith('cut:');
       const fern=id.startsWith('fern:');
       if(fern&&!/^fern:(lyle|hazel|syl|arlo|briarhorn)$/.test(id))return false;
+      const cloud=id.startsWith('cloud:'),cloudwalk=id==='route:6'||id.startsWith('route:6:');
+      const cloudIndex=cloud?['tavi','zee','orris','veda','bryn'].indexOf(id.slice(6)):-1;
+      if(cloud&&cloudIndex<0||cloudwalk&&!/^route:6(?::[1-4])?$/.test(id))return false;
+      if(beta&&(cloud||cloudwalk))return false;
       const aurora=id.startsWith('aurora:');
       const spine=id==='route:5'||id.startsWith('route:5:');
       if(aurora&&!/^aurora:(fen|mari|kit|orin|vale|mask)$/.test(id))return false;
@@ -224,6 +228,19 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
           if(id==='copper:ferravex'&&(!traced||clear))return false;
           if((id==='copper:sola'||id==='route:4:3')&&!clear)return false;
         }
+        if(cloud||cloudwalk){
+          const roads=p.roads;
+          if(roads?.active!==6||!Array.isArray(roads.won)||![0,1,2,3,4,5].every(i=>roads.won.includes(i)))return false;
+          const done=roads.won.includes(6),wins=done?5:(roads.beaten?.[6]??0);
+          if(!done&&(!Number.isInteger(wins)||wins<0||wins>4))return false;
+          const n=cloud?cloudIndex:Number(id.split(':')[2]||0);
+          if(n>wins)return false;
+          // Only a new crossing needs the flight clues. Older checkpoints keep earned rematches.
+          if(cloudwalk&&n===wins){
+            const step=roads.cloud?.step;
+            if(!Number.isInteger(step)||step<[1,3,4,6,8][n]||step>8)return false;
+          }
+        }
         if(aurora||spine){
           const roads=p.roads;
           if(roads?.active!==5||!Array.isArray(roads.won)||![0,1,2,3,4].every(i=>roads.won.includes(i)))return false;
@@ -332,7 +349,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261226-frost1';
+    frame.src='chart/index.html?v=20261226-cloud1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();

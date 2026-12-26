@@ -64,12 +64,12 @@ function resize(){
  if(scene==='sourcehall'||scene==='skyvault')Z=Math.min(Math.max(H/460,W/430),H/270);
  if(scene==='beacon')Z=Math.min(Math.max(H/440,W/398),H/235);
  if(scene==='shrine')Z=Math.min(Math.max(H/336,W/304),H/195);
- if(['pass','icefall','glacier'].includes(scene)||onMountain()||inWood()||flameMap(scene)||scene==='coast'||scene==='cove'||scene==='reef'||scene==='moonCave'||onRoad()&&[0,1,2,3,4,5].includes(progress.roads.active))Z=Math.min(Math.max(W/222,H/435),H/188,2.6);
+ if(['pass','icefall','glacier'].includes(scene)||onMountain()||inWood()||flameMap(scene)||scene==='coast'||scene==='cove'||scene==='reef'||scene==='moonCave'||onRoad()&&[0,1,2,3,4,5,6].includes(progress.roads.active))Z=Math.min(Math.max(W/222,H/435),H/188,2.6);
  surface.width=Math.ceil(W/Z);surface.height=Math.ceil(H/Z);mainLayer=surface.getContext('2d');mainLayer.imageSmoothingEnabled=false;
  if(modal?.type==='fieldMenu')draw();
 }
 function beings(){
- if(onRoad())return [...roadRivals(),...(progress.roads.active===0?pier.people():progress.roads.active===1?steps.people():progress.roads.active===2?cut.people():progress.roads.active===3?fern.people():progress.roads.active===4?copper.people():progress.roads.active===5?aurora.people():[])];
+ if(onRoad())return [...roadRivals(),...(progress.roads.active===0?pier.people():progress.roads.active===1?steps.people():progress.roads.active===2?cut.people():progress.roads.active===3?fern.people():progress.roads.active===4?copper.people():progress.roads.active===5?aurora.people():progress.roads.active===6?cloudwalk.people():[])];
  if(inFinale())return finaleBeings();
  if(inOrigin())return originBeings();
  if(inKiln())return kilnBeings();
@@ -186,6 +186,7 @@ function walkTo(spot,object=null,after=null){
  if(modal)return;
  pause();hasMoved=true;
  if(onRoad()&&progress.roads.active===5&&object&&aurora.redirect(object))return go(roadGoal().target);
+ if(onRoad()&&progress.roads.active===6&&object&&cloudwalk.redirect(object))return go(roadGoal().target);
  if(onRoad()&&spot.x>=nextGate()){go(roadGoal().target);return}
  if(scene==='spire'&&object?.kind==='escapee'&&!spire.isolated())return go(spire.goal().target);
  if(scene==='wood'&&object?.kind==='escapee'&&!hollow.water())return go(hollow.goal().target);
@@ -234,6 +235,7 @@ function moveFrame(dt){
   follower={x:player.x,y:player.y,dir:player.dir};player={...step.to,dir:player.dir};step=null;
   if(onRoad()&&player.x===nextGate()-4&&player.dir==='right'&&
      (progress.roads.active!==0||!pier.outage()&&Math.abs(player.y-27)<=1&&!arrive)&&
+     (progress.roads.active!==6||!cloudwalk.tracing()&&Math.abs(player.y-roadY(6,player.x))<=1&&!arrive)&&
      (progress.roads.active!==5||!aurora.investigating()&&Math.abs(player.y-roadY(5,player.x))<=1&&!arrive)&&
      (progress.roads.active!==4||!copper.fault()&&Math.abs(player.y-roadY(4,player.x))<=1&&!arrive)&&
      (progress.roads.active!==3||!fern.tangled()&&Math.abs(player.y-roadY(3,player.x))<=1&&!arrive)&&
@@ -253,7 +255,7 @@ function moveFrame(dt){
   clearRoute();player.dir=dir;
   const [dx,dy]=dirs[dir];goal=loc(player.x+dx,player.y+dy);
   if(!walkable(goal.x,goal.y)){
-   if(onRoad()&&[0,2,3,4,5].includes(progress.roads.active)&&dir==='right'&&goal.x===nextGate()){
+   if(onRoad()&&[0,2,3,4,5,6].includes(progress.roads.active)&&dir==='right'&&goal.x===nextGate()){
     go(roadGoal().target);return
    }
    if(outsideMap()&&dir==='up'){
@@ -284,7 +286,7 @@ function interact(o,after=null){
  if(scene==='coast'&&o.type==='treasure')return tidal.collect(o);
  if(scene==='coast'&&o.walker)return tidal.chat(o);
  if(tidalRooms.includes(scene)&&o.type==='person')return tidal.counter(scene);
- if((o.pier||o.steps||o.cut||o.fern||o.copper||o.aurora)&&onRoad())return meetRoad(o);
+ if((o.pier||o.steps||o.cut||o.fern||o.copper||o.aurora||o.cloud)&&onRoad())return meetRoad(o);
  if(o.type==='treasure')return quay.collect(o);
  if(o.walker)return quay.chat(o);
  if(!outsideMap()&&o.type==='person'&&quay.hostSkin(scene))return quay.counter(scene);
