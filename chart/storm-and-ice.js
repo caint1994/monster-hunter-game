@@ -2906,7 +2906,7 @@ function landSlide(d){
 // The expedition lives in the current journey. Stormspire's reply is kept
 // throughout the trip, including when a visitor comes back on the cable car.
 const frostKinds=['Frosthorn','Glacierfang'];
-const polarStops={pass:[22,30],glacier:[18,26],icevault:[11,17]};
+const polarStops={pass:[22,30],icefall:[41,53],glacier:[18,26],icevault:[11,17]};
 const snowFolk=[
  {kind:'eira',x:22,y:25},{kind:'pippa',x:33,y:18},{kind:'snowRiven',skin:'riven',x:11,y:18}
 ];
@@ -2919,7 +2919,7 @@ const chimeLabels=['West chime','Clock chapel','East chime'];
 const inSnow=(id=scene)=>Object.hasOwn(polarStops,id);
 const frostSignal=()=>frostKinds.find(k=>progress.sightings.includes(k));
 function newIce(){
- return {arrived:false,met:false,bells:[],mirrors:[],bridge:false,won:false,prism:false,decoded:false,scarf:false,gift:false,spar:false,pin:false}
+ return {echo:{step:0,rivals:[],found:[],used:0},arrived:false,met:false,bells:[],mirrors:[],bridge:false,won:false,prism:false,decoded:false,scarf:false,gift:false,spar:false,pin:false}
 }
 function restoreIce(data,reply,sightings){
  const s=newIce(),v=data.ice;
@@ -2934,10 +2934,12 @@ function restoreIce(data,reply,sightings){
  s.decoded=s.prism&&v.decoded===true;
  s.scarf=s.bells.length===3&&v.scarf===true;s.gift=s.scarf&&v.gift===true;
  s.spar=v.spar===true;s.pin=caught.length===2&&v.pin===true;
+ frostlock.restore(s,v.echo);
  return s
 }
 function polarMap(id){
  const s=progress.ice;
+ if(id==='icefall')return maps.icefall??=buildIcefall();
  if(id==='icevault')return maps.icevault=maps.icevault??buildVault();
  if(id==='pass'){
   const lit=s.bells.length===3;
@@ -2947,6 +2949,7 @@ function polarMap(id){
 }
 function snowSites(){
  const site=(kind,name,x,y,w,h,action='Read')=>({kind,name,x,y,w,h,action,type:'site'});
+ if(scene==='icefall')return [];
  if(scene==='pass')return [...snowHerd,
   ...(progress.ice.decoded?[site('skyDock','Skyreach',30,19,68,46,'Fly')]:[]),
   site('cableHome','Stormspire',22,33,115,25,'Ride'),
@@ -2967,6 +2970,8 @@ function snowSites(){
 function snowPins(){return objects().map(o=>[o.name||names[o.kind]||o.kind,o.kind,o])}
 function snowGoal(){
  const s=progress.ice,goal=(target,title)=>({target,title});
+ if(scene==='icefall')return frostlock.goal();
+ if(scene==='pass'&&frostlock.pending())return goal('basinLift','Ride to Icefall Basin');
  if(scene==='icevault'){
   if(!s.won)return goal('titan','Meet Frosttitan');
   if(!s.prism)return goal('titan','Claim the Ice Prism');
@@ -2991,11 +2996,11 @@ function snowGoal(){
  if(!s.pin)return goal('eira','Collect Eira’s pin');
  if(!s.spar)return goal('snowRiven','Challenge Riven');
  if(!s.scarf)return goal('cavern','Find Pippa’s scarf');
- return goal('cableHome','Return to Stormspire')
+ return goal('skyDock','Fly to Skyreach')
 }
 function snowLog(){
  const s=progress.ice;
- return [[s.met,'Speak with Guide Eira'],[!!frostSignal(),'Study a Frost signal'],[s.bells.length===3,'Wake the chimes  ·  '+s.bells.length+'/3'],[s.mirrors.length===2,'Clear the mirrors  ·  '+s.mirrors.length+'/2'],[s.bridge,'Raise the ice bridge'],[s.decoded,'Read the frozen capsule']]
+ return [[s.met,'Speak with Guide Eira'],[s.echo?.step===4,'The Ghost Transmission  ·  '+(s.echo?.step||0)+'/4'],[!!frostSignal(),'Study a Frost signal'],[s.bells.length===3,'Wake the chimes  ·  '+s.bells.length+'/3'],[s.mirrors.length===2,'Clear the mirrors  ·  '+s.mirrors.length+'/2'],[s.bridge,'Raise the ice bridge'],[s.won,'Defeat Frosttitan'],[s.decoded,'Read the frozen capsule']]
 }
 function rideCable(to){
  if(!progress.storm.reply||!['summit','pass'].includes(to))return;
@@ -3013,6 +3018,7 @@ function snowMeet(o){
  const s=progress.ice;
  const hint=message=>{const q=snowGoal();talk('eira',[message],q.title,()=>go(q.target))};
  if(chimeNames.includes(o.kind)){
+  if(frostlock.pending()){hint('The chimes are carrying two voices. Take the east lift to Icefall Basin to separate them.');return true}
   if(!s.met||!frostSignal()){hint(!s.met?'Come and see me by the lower square. I know how to clear that ice.':'Frosthorn and Glacierfang know how to clear the frost from the bells. Find either one in the village.');return true}
   if(s.bells.includes(o.kind)){toast(o.name+' is awake.');return true}
   const old=world;s.bells.push(o.kind);remember();
@@ -3027,8 +3033,11 @@ function snowMeet(o){
     talk('eira',[
      lyra?'Dr. Lyra called. Something beneath our village keeps sending Tideclaw’s signal. Can you feel those three knocks?':'Terra sent me the number on your scanner. I found it on a door sealed under the glacier. Then the knocking began.',
      'Frosttitan buried the old crossing to stop the village from sinking. Now even our chimes have frozen solid.',
-     'Find Frosthorn to the west or Glacierfang to the east. Either one can wake all three chimes and open the caves.'
-    ],frostSignal()?'Follow the chimes':'Study a Frost signal',()=>{s.met=true;remember();go(snowGoal().target)})
+     progress.roads.aurora?.step===9?'Riven played me your recording. Listen closely. There’s a second voice under his.':'Riven heard his own voice on the rescue radio. The call was dated three days from now.',
+     'Ride the east lift to Icefall Basin. The listening post can separate the two voices. I’ll keep the line open.'
+    ],'Find the basin lift',()=>{s.met=true;remember();go(snowGoal().target)})
+   }else if(frostlock.pending()){
+    hint('Riven’s signal is coming from the listening post in Icefall Basin. Take the east lift.');
    }else if(!s.pin&&frostKinds.every(k=>progress.sightings.includes(k)))talk('eira',['Frosthorn leaves deep hoofprints. Glacierfang steps right in them to hide its trail. You spotted them both!'],'Take the Snowtrack Pin',()=>{s.pin=true;remember();toast('Snowtrack Pin added to the guide.')});
    else if(s.decoded)talk('eira',['Even the little ones can cross to the vault now. Look up when you ride the cable car. You might spot a city above the clouds.']);
    else hint(!frostSignal()?'Follow the hoofprints or the pawprints. Match a signal or win a battle.':s.bells.length<3?'Visit the two towers and the clock chapel. Play the call you recorded to get help breaking the ice.':'Follow the chimes north. The two mirrors inside the caves hold the bridge together.');
@@ -3060,7 +3069,7 @@ function snowMeet(o){
   case 'titan':
    if(s.won&&!s.prism){collectPrism();break}
    if(s.prism&&!s.decoded){openCapsule();break}
-   talk('eira',s.decoded?['Frosttitan has been clearing snow from the bridge. It looks ready for a friendly rematch.']:['Look behind Frosttitan. There’s a capsule in the wall. Those three knocks are coming from inside it.','Frosttitan has weathered a thousand storms. Build your Signal before you go on the attack.'],s.decoded?'Rematch':'Start battle',()=>lineup('titan'));break;
+   frostlock.titan();break;
   default:return false
  }
  return true
@@ -3089,6 +3098,9 @@ function readCapsule(){
   'That’s the other half of my first scanner! We lost it in the glacier years ago. It recognised Tideclaw when you first met in my lab.',
   'It’s been knocking once for you, once for Tideclaw and once for me. That was our old lab signal.',
   'There’s a flight chart inside. The last expedition flew to Skyreach, a city above the clouds.'
- ],'See the northern lights',()=>{progress.ice.decoded=true;remember();openPanel('aurora',{started:now})})
+ ],progress.ice.echo?.step===4?'Listen for Riven':'See the northern lights',()=>{
+  progress.ice.decoded=true;remember();
+  if(progress.ice.echo?.step===4)frostlock.epilogue();else openPanel('aurora',{started:now})
+ })
 }
 ;

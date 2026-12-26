@@ -1585,7 +1585,8 @@ function snowRewardScreen(d){
  const sub=end?'Next signal  ·  Skyreach':all?'The northern gate is clear.':bell?name+' broke through the frost.':bridge?'Frosttitan is waiting in the vault.':s.mirrors.length===2?'The two beams meet at the seal.':'A beam of light travels across the ice.';
  text(sub,cx,b-84,15,cream,'center',600,w-33);
  if(end){
-  button(cx+3,b-61,w/2-19,45,'Fly to Skyreach',()=>boardShip('reach'));
+  const alert=!previewMode&&!progress.field.cleared.includes(6)&&!progress.roads.won.includes(6);
+  button(cx+3,b-61,w/2-19,45,alert?'Help the village':'Fly to Skyreach',()=>boardShip('reach'));
   button(x+16,b-61,w/2-19,45,'Keep exploring',closePanel,'subtle')
  }
  else button(x+16,b-61,w-32,45,goal.title,()=>go(goal.target))

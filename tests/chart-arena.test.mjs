@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const source=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
-const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','copper','aurora','moonwake','moon-scenes','emberfall','hollow','spire',
+const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','copper','aurora','moonwake','moon-scenes','emberfall','hollow','spire','frostlock',
   'dusk-and-starfall','undersea-and-emberdeep','wellspring','awakening','world','rivals','duels'];
 const scripts=chapters.map(name=>[name,new vm.Script(source('chart/'+name+'.js'),{filename:name+'.js'})]);
 
@@ -919,4 +919,34 @@ test('Aurora restores only reachable clues, rivals and one-time rewards on parti
   assert.equal(p.aurora.found.length,cap);assert.equal(p.aurora.used,cap);
   assert.equal(p.beaten[5]||0,n)
  }
+});
+
+test('Frostlock keeps a pre-expansion bridge and accepts only reachable finds, wins and recordings',()=>{
+ const {run}=world();
+ const restored=(overrides,echo)=>JSON.parse(run(`JSON.stringify(restoreIce({
+   sightings:['Frosthorn'],ice:{arrived:true,met:true,...${JSON.stringify(overrides)},echo:${JSON.stringify(echo)}}},'lyra',[]))`));
+ const completed={bells:['westBell','midBell','eastBell'],mirrors:['west','east'],bridge:true,won:true,prism:true,decoded:true};
+ const legacy=restored(completed);
+ assert.ok(legacy.decoded&&legacy.bridge&&legacy.prism);
+ assert.equal(run(`scene='pass';progress.ice=${JSON.stringify(legacy)};frostlock.pending()`),false);
+ const bad={step:5,found:[0,0,-1,3,8,9,20,'2'],rivals:['liv','liv','jem','bad','sion'],used:80};
+ assert.deepEqual(restored({},bad).echo,{step:0,found:[0,3],rivals:['liv'],used:2});
+ assert.deepEqual(restored({met:false},{...bad,step:3}).echo,{step:0,found:[0,3],rivals:['liv'],used:2});
+ assert.deepEqual(restored(completed,{...bad,step:4}).echo,{step:4,found:[0,3,8,9],rivals:['liv','jem','sion'],used:4});
+});
+
+test('Frostlock rivals only mark their three caches on a win and preserve rematches',()=>{
+ const {run,settle,writes}=world();
+ run("progress.ice.echo={step:4,rivals:[],found:[],used:0};progress.field={wild:[]}");
+ for(const [i,key] of ['liv','bo','jem','nellie','sion','inga'].entries()){
+  const area=['pass','pass','glacier','icefall','icefall','icefall'][i];
+  const meet=()=>run(`scene='${area}';frostlock.meet(frostlock.people().find(a=>a.key==='${key}'));frostlock.engage()`);
+  meet();settle('frost:'+key,{won:false});
+  assert.equal(run('progress.ice.echo.rivals.length'),i);
+  meet();settle('frost:'+key);
+  assert.equal(writes.at(-1).ice.echo.rivals.length,i+1);
+  meet();settle('frost:'+key,{checkpoint:false});
+  assert.equal(run('progress.ice.echo.found.length'),0)
+ }
+ assert.equal(run('progress.ice.echo.rivals.length'),6)
 });

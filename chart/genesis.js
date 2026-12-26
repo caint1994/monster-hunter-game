@@ -1577,7 +1577,7 @@ const shoal=species.map((kind,i)=>{
  const [x,y]=[[20,9],[33,31],[66,38]][i];
  return {x,y,kind,i,type:'wild',action:'Meet',home:{x,y},dir:'left',t:0,phase:0,next:i*350}
 });
-function outsideMap(id=scene){return ['awakening','skyvault','wellspring','sourcehall','emberdeep','crucible','undersea','archive','oldtown','starfall','orrery','dusk','beacon','trail','city','coast','cove','reef','shrine','ember','mine','heart','wood','canopy','root','spire','grid','summit','pass','glacier','icevault','reach','aerie','eye','iron','tunnels','foundry','fen','ruins','sanctum'].includes(id)}
+function outsideMap(id=scene){return ['awakening','skyvault','wellspring','sourcehall','emberdeep','crucible','undersea','archive','oldtown','starfall','orrery','dusk','beacon','trail','city','coast','cove','reef','shrine','ember','mine','heart','wood','canopy','root','spire','grid','summit','pass','icefall','glacier','icevault','reach','aerie','eye','iron','tunnels','foundry','fen','ruins','sanctum'].includes(id)}
 const tidalRooms=['surfClinic','fishMarket','sailLoft','tideLab','lifeboat','stormTower'];
 const reefRooms=['moonClinic','moonMart','moonHome','moonLab','moonCave'];
 function region(id=scene){return outsideMap(id)?id:reefRooms.includes(id)?'reef':tidalRooms.includes(id)?'coast':['lodge','smithy'].includes(id)?'ember':brineRooms.includes(id)?'cove':'city'}
@@ -1696,7 +1696,7 @@ function readProgress(){
   const storm=restoreStorm(data,wood.read,sightings);
   if(storm.arrived&&(data.area==='spire'||data.area==='grid'&&storm.rods.length===2||data.area==='summit'&&storm.power))area=data.area;
   const ice=restoreIce(data,storm.reply,sightings);
-  if(ice.arrived&&(data.area==='pass'||data.area==='glacier'&&ice.bells.length===3||data.area==='icevault'&&ice.bridge))area=data.area;
+  if(ice.arrived&&(data.area==='pass'||data.area==='icefall'&&ice.met&&ice.echo.step>0||data.area==='glacier'&&ice.bells.length===3||data.area==='icevault'&&ice.bridge))area=data.area;
   const wind=restoreWind(data,ice.decoded,sightings);
   if(wind.arrived&&(data.area==='reach'||data.area==='aerie'&&wind.mills.length===2||data.area==='eye'&&courseDone(2,wind)))area=data.area;
   const iron=restoreIron(data,wind.read,sightings);

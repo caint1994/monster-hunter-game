@@ -93,6 +93,10 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
     function launchEncounter(id,finished,preview){
       if(active!==frame||!ready||parked||(!preview&&sessionOnly)||!battle||
          typeof id!=='string'||typeof finished!=='function'||!canPlay())return false;
+      const frost=id.startsWith('frost:')||id==='duel:titan';
+      const frostArea={'frost:liv':'pass','frost:bo':'pass','frost:jem':'glacier',
+        'frost:nellie':'icefall','frost:sion':'icefall','frost:inga':'icefall','duel:titan':'icevault'}[id];
+      if(frost&&(beta||!frostArea))return false;
       const spire=id.startsWith('spire:');
       const spireArea={'spire:nia':'spire','spire:otto':'spire','spire:lux':'spire',
         'spire:din':'grid','spire:tesla':'grid','spire:ren':'summit','spire:asha':'summit',
@@ -132,6 +136,13 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
         }
         // Rescue and guardian fights reopen from their saved checkpoints.
         // Legacy saves with an open crossing can still rematch the guardian.
+        if(frost){
+          const ice=p.ice;
+          if(p.area!==frostArea||ice?.arrived!==true||p.roads?.active>=0)return false;
+          if(frostArea==='icefall'&&ice.met!==true)return false;
+          if(frostArea==='glacier'&&(!Array.isArray(ice.bells)||!['westBell','midBell','eastBell'].every(k=>ice.bells.includes(k))))return false;
+          if(frostArea==='icevault'&&ice.bridge!==true)return false;
+        }
         if(spireArea){
           const storm=p.storm;
           if(p.area!==spireArea||storm?.arrived!==true||p.roads?.active>=0)return false;
@@ -321,7 +332,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261226-aurora1';
+    frame.src='chart/index.html?v=20261226-frost1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();

@@ -824,3 +824,22 @@ test('Aurora Spine checks both the saved investigation and the current hiking se
   assert.deepEqual(available({...legacy,aurora:{step:7}}),[...side,...route,'aurora:mask']);
   assert.deepEqual(available({...legacy,aurora:{step:9}}),[...side,...route]);
 });
+
+test('Frostlock respects the active area, previous chapter scope and route boundaries',()=>{
+ function canFight(id,area,active,beta){
+  let launched=false;
+  const {game,frame}=fixture(beta,{battle:()=>{launched=true;return true}});
+  game.start();
+  const host=frame().scanbornChart;
+  host.ready();
+  host.write(JSON.stringify({stage:4,area,ice:{arrived:true,met:true,bridge:true,bells:['westBell','midBell','eastBell']},roads:{active}}));
+  assert.equal(host.battle(id,()=>{}),launched);
+  return launched
+ }
+ for(const [id,area] of [['frost:liv','pass'],['frost:jem','glacier'],['frost:inga','icefall'],['duel:titan','icevault']]){
+  assert.equal(canFight(id,area,-1,false),true);
+  assert.equal(canFight(id,area,5,false),false);
+  assert.equal(canFight(id,area,-1,true),false);
+  assert.equal(canFight(id,'summit',-1,false),false)
+ }
+});

@@ -16,7 +16,7 @@ for(let key of ['Terravex','Luminala','lyra','marina','riven','Tideclaw','Emberf
   return cached
  },set(image){cached=image}});
 }
-const areaNames={moonClinic:'Healing Centre',moonMart:'Reef Shop',moonHome:'Netmaker’s Cottage',moonLab:'Reef Research Lab',moonCave:'Crystal Caverns',awakening:'The Awakening',skyvault:'Sky Vault',wellspring:'The Wellspring',sourcehall:'Source Hall',emberdeep:'Emberdeep',crucible:'The Crucible',undersea:'The Undersea',oldtown:'Genesis  ·  11:59',archive:'Signal Archive',starfall:'Starfall Isles',orrery:'Observatory',dusk:'Duskport',beacon:'Lantern room',fen:'Glassfen',ruins:'Sunken Ruins',sanctum:'Glass Sanctum',iron:'Ironveil',tunnels:'Abandoned railway',foundry:'Old Foundry',reach:'Skyreach',aerie:'Windway',eye:'Eye of the Storm',pass:'Frostlock Pass',glacier:'Crystal Caves',icevault:'Aurora Vault',spire:'Stormspire',grid:'Power Station',summit:'High Array',wood:'Verdant Hollow',canopy:'Highbough',root:'Rootheart',ember:'Emberfall',mine:'Lava Caves',heart:'Crater Heart',lodge:'Ash Inn',smithy:'Ember Forge',reef:'Moonwake Reef',shrine:'Anchor Shrine',coast:'Tidal Coast',cove:'Brinebell Cove',inn:'Tide Inn',forge:'Bell Workshop',city:'Genesis City',lighthouse:'Beacon Point',clinic:'Healing Centre',cafe:'Sunrise Café',postoffice:'Post Office',museum:'Tide Museum',lab:'Genesis Lab',arena:'Training Arena',shop:'Harbour Market',home:'Garden Cottage'};
+const areaNames={icefall:'Icefall Basin',moonClinic:'Healing Centre',moonMart:'Reef Shop',moonHome:'Netmaker’s Cottage',moonLab:'Reef Research Lab',moonCave:'Crystal Caverns',awakening:'The Awakening',skyvault:'Sky Vault',wellspring:'The Wellspring',sourcehall:'Source Hall',emberdeep:'Emberdeep',crucible:'The Crucible',undersea:'The Undersea',oldtown:'Genesis  ·  11:59',archive:'Signal Archive',starfall:'Starfall Isles',orrery:'Observatory',dusk:'Duskport',beacon:'Lantern room',fen:'Glassfen',ruins:'Sunken Ruins',sanctum:'Glass Sanctum',iron:'Ironveil',tunnels:'Abandoned railway',foundry:'Old Foundry',reach:'Skyreach',aerie:'Windway',eye:'Eye of the Storm',pass:'Frostlock Pass',glacier:'Crystal Caves',icevault:'Aurora Vault',spire:'Stormspire',grid:'Power Station',summit:'High Array',wood:'Verdant Hollow',canopy:'Highbough',root:'Rootheart',ember:'Emberfall',mine:'Lava Caves',heart:'Crater Heart',lodge:'Ash Inn',smithy:'Ember Forge',reef:'Moonwake Reef',shrine:'Anchor Shrine',coast:'Tidal Coast',cove:'Brinebell Cove',inn:'Tide Inn',forge:'Bell Workshop',city:'Genesis City',lighthouse:'Beacon Point',clinic:'Healing Centre',cafe:'Sunrise Café',postoffice:'Post Office',museum:'Tide Museum',lab:'Genesis Lab',arena:'Training Arena',shop:'Harbour Market',home:'Garden Cottage'};
 const people={clinic:'nurse',lighthouse:'lightkeeper',cafe:'baker',postoffice:'postmaster',museum:'curator',lodge:'lodgeHost',smithy:'anvil',inn:'host',forge:'smith',lab:'lyra',arena:'riven',shop:'merchant',home:'neighbour'};
 const names={nurse:'Medic Iris',lightkeeper:'Keeper Sol',postmaster:'Postmaster Nell',baker:'Chef Poppy',curator:'Curator Ash',quayKit:'Dockhand Rue',quayAda:'Courier Ada',quayTom:'Fisher Tom',quayBo:'Gardener Bo',quayMia:'Apprentice Mia',quayLin:'Scout Lin',quayFin:'Trader Fin',quayEve:'Sailor Eve',skyLyra:'Dr. Lyra',skyRiven:'Riven',springLyra:'Dr. Lyra',springRiven:'Riven',kilnRiven:'Riven',kilnCinder:'Warden Cinder',deepRiven:'Riven',deepMarina:'Keeper Marina',memoryLyra:'Dr. Lyra',starRiven:'Riven',starIona:'Pilot Iona',portMarina:'Keeper Marina',portIona:'Pilot Iona',fenTerra:'Guardian Terra',fenRiven:'Riven',fenIona:'Pilot Iona',iona:'Pilot Iona',railSora:'Captain Sora',railFlint:'Smith Flint',ironRiven:'Riven',sora:'Captain Sora',airPip:'Pip',windRiven:'Riven',eira:'Guide Eira',pippa:'Pippa',snowRiven:'Riven',juno:'Engineer Juno',finch:'Courier Finch',rivenSky:'Riven',rivenTree:'Riven',ivy:'Archivist Ivy',seedKeeper:'Seed keeper Wren',lodgeHost:'Innkeeper Rue',anvil:'Smith Flint',terra:'Guardian Terra',rivenReef:'Riven',nella:'Nella',skipper:'Angler Sol',keeper:'Keeper Marina',cinder:'Warden Cinder',host:'Innkeeper Dawn',smith:'Bellmaker Bram',warden:'Warden Nell',fisher:'Angler Sol',captain:'Captain Finn',lyra:'Dr. Lyra',riven:'Riven',marina:'Keeper Marina',merchant:'Pip',neighbour:'Fern',sailor:'Dockhand Kit',guide:'Seeker guide'};
 const outside=[
@@ -64,7 +64,7 @@ function resize(){
  if(scene==='sourcehall'||scene==='skyvault')Z=Math.min(Math.max(H/460,W/430),H/270);
  if(scene==='beacon')Z=Math.min(Math.max(H/440,W/398),H/235);
  if(scene==='shrine')Z=Math.min(Math.max(H/336,W/304),H/195);
- if(onMountain()||inWood()||flameMap(scene)||scene==='coast'||scene==='cove'||scene==='reef'||scene==='moonCave'||onRoad()&&[0,1,2,3,4,5].includes(progress.roads.active))Z=Math.min(Math.max(W/222,H/435),H/188,2.6);
+ if(['pass','icefall','glacier'].includes(scene)||onMountain()||inWood()||flameMap(scene)||scene==='coast'||scene==='cove'||scene==='reef'||scene==='moonCave'||onRoad()&&[0,1,2,3,4,5].includes(progress.roads.active))Z=Math.min(Math.max(W/222,H/435),H/188,2.6);
  surface.width=Math.ceil(W/Z);surface.height=Math.ceil(H/Z);mainLayer=surface.getContext('2d');mainLayer.imageSmoothingEnabled=false;
  if(modal?.type==='fieldMenu')draw();
 }
@@ -79,7 +79,7 @@ function beings(){
  if(inFen())return scene==='fen'?fenFolk:[];
  if(inIron())return scene==='iron'?ironFolk:[];
  if(inWind())return scene==='reach'?windFolk:[];
- if(inSnow())return scene==='pass'?snowFolk:[];
+ if(inSnow())return frostlock.people();
  if(onMountain())return spire.people();
  if(inWood())return hollow.people();
  if(flameMap(scene))return fall.people();
@@ -100,6 +100,7 @@ function baseObjects(){
   ...doors().map(b=>({...b,type:'building',action:'Enter'})),
   ...beings().map(p=>({...p,type:'person',action:'Talk'}))
  ];
+ if(inSnow())return [...list,...snowSites(),...frostlock.items()];
  if(onMountain())return [...list,...stormSites(),...spire.items()];
  if(inWood())return [...list,...woodSites(),...hollow.items()];
  if(flameMap(scene))return [...list,...fireSites(),...fall.items()];
@@ -273,6 +274,7 @@ function interact(o,after=null){
  pause();if(o.type!=='building')player.dir=facing(player,o);
  if(reefRooms.includes(scene))return moon.inside(o,after);
  if(scene==='reef'&&moon.meet(o))return;
+ if(o.frost)return frostlock.meet(o);
  if(o.spire)return spire.meet(o);
  if(o.hollow)return hollow.meet(o);
  if(o.fall)return fall.meet(o);
