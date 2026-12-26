@@ -93,6 +93,11 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
     function launchEncounter(id,finished,preview){
       if(active!==frame||!ready||parked||(!preview&&sessionOnly)||!battle||
          typeof id!=='string'||typeof finished!=='function'||!canPlay())return false;
+      const spire=id.startsWith('spire:');
+      const spireArea={'spire:nia':'spire','spire:otto':'spire','spire:lux':'spire',
+        'spire:din':'grid','spire:tesla':'grid','spire:ren':'summit','spire:asha':'summit',
+        'duel:raptor':'summit','escape:5':'spire'}[id];
+      if((spire&&!spireArea)||(beta&&spireArea))return false;
       const hollow=id.startsWith('hollow:');
       const forestArea={'hollow:tess':'wood','hollow:lev':'wood','hollow:uma':'wood',
         'hollow:elio':'canopy','hollow:nora':'canopy','hollow:aldan':'root'}[id];
@@ -122,6 +127,15 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
         }
         // Rescue and guardian fights reopen from their saved checkpoints.
         // Legacy saves with an open crossing can still rematch the guardian.
+        if(spireArea){
+          const storm=p.storm;
+          if(p.area!==spireArea||storm?.arrived!==true||p.roads?.active>=0)return false;
+          const both=Array.isArray(storm.rods)&&storm.rods.length===2;
+          if(spireArea==='grid'&&!both)return false;
+          if(spireArea==='summit'&&storm.power!==true)return false;
+          // Legacy saves may already have both rods and no isolation switch.
+          if(id==='escape:5'&&!both&&storm.array?.isolated!==true)return false;
+        }
         if(inHollow){
           if(p.wood?.arrived!==true||p.roads?.active>=0)return false;
           if(hollow&&p.area!==forestArea)return false;
@@ -285,7 +299,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261226-copper1';
+    frame.src='chart/index.html?v=20261226-spire1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();

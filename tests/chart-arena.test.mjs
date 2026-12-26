@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const source=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
-const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','copper','moonwake','moon-scenes','emberfall','hollow',
+const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','copper','moonwake','moon-scenes','emberfall','hollow','spire',
   'dusk-and-starfall','undersea-and-emberdeep','wellspring','awakening','world','rivals','duels'];
 const scripts=chapters.map(name=>[name,new vm.Script(source('chart/'+name+'.js'),{filename:name+'.js'})]);
 
@@ -762,4 +762,78 @@ test('Copper Heights restores old passes and filters inaccessible or duplicate t
  }
  run('progress.roads=restoreRoads({stage:4,roads:{active:4,won:[0,1,2,3,4],back:true}})');
  assert.deepEqual([...run('[roadGoal().target,roadWins(4),copper.fault()]')],['westRoad',4,false])
+});
+
+function mountain(){
+ const w=world();
+ w.run(`scene='spire';progress.storm={...newStorm(),arrived:true,brief:true,rods:['west']};
+  progress.sightings.push('Voltrix');progress.field=fieldRecords({field:{cleared:[0,1,2,3,4]}});
+  progress.roads=restoreRoads({stage:4,roads:{won:[0,1,2,3,4]}});spire.init()`);
+ return w
+}
+
+test('Stormspire isolates both coils in either order and preserves old power and radio choices',()=>{
+ for(const [first,last] of [['southCut','northCut'],['northCut','southCut']]){
+  const {run,writes}=mountain();
+  const meet=k=>run("interact(objectFor('"+k+"'))");
+  const next=()=>run('objective().target');
+  assert.equal(next(),'lineChief');
+  meet('coilBox');meet(first);meet('eastRod');
+  assert.equal(run('progress.storm.rods.length'),1);
+  assert.equal(writes.length,0);
+  meet('lineChief');assert.equal(next(),'coilBox');
+  meet('coilBox');meet(first);
+  run('progress.storm.array=arrayRecord(progress.storm.array)');
+  assert.equal(next(),last);
+  assert.equal(run('spire.isolated()'),false);
+  meet(last);assert.equal(writes.at(-1).storm.array.isolated,true);
+  assert.equal(next(),'escapee');
+  meet('eastRod');assert.equal(run('progress.storm.rods.length'),1);
+  run('progress.field.cleared.push(5)');meet('eastRod');
+  assert.equal(next(),'station');
+  assert.equal(run("!!(objectFor('northCut')||objectFor('southCut')||objectFor('coilBox'))"),false);
+  const old=run("restoreStorm({sightings:['Voltrix'],storm:{arrived:true,brief:true,rods:['west','east'],cells:['west','east'],power:true,won:true,lens:true,reply:'terra'}},true,[])");
+  assert.ok(old.power&&old.lens&&old.reply==='terra');assert.equal(old.array.found.length,0)
+ }
+});
+
+test('Seven Stormspire rivals support defeat, victory and rematch without clearing story objectives',()=>{
+ const {run,settle}=mountain();
+ for(const [area,ids] of [['spire',['nia','otto','lux']],['grid',['din','tesla']],['summit',['ren','asha']]]){
+  run("scene='"+area+"'");
+  for(const id of ids){
+   const fight=()=>run("interact(objectFor('spire_"+id+"'));spire.challenge()");
+   fight();settle('spire:'+id,{won:false});
+   fight();settle('spire:'+id);
+   fight();settle('spire:'+id,{checkpoint:false})
+  }
+ }
+ assert.deepEqual([...run('progress.storm.array.rivals')],['nia','otto','lux','din','tesla','ren','asha']);
+ assert.equal(run('spire.safe()||progress.storm.won||progress.storm.lens'),false)
+});
+
+test('Stormspire aerials, sky pads and healing kits are unique and only available on unlocked floors',()=>{
+ const {run,chartHost}=mountain();
+ run(`for(const [area,taps] of [['spire',[0,1,1]],['grid',[0,0,2]],['summit',[0,0,1,2,2]]]){
+   scene=area;
+   for(const o of spire.items().filter(o=>o.kind==='skyPad'||o.kind.startsWith('shard'))){
+    spire.meet(o);spire.meet(o)
+   }
+   spire.meet(objectFor('aerial'));
+   for(const n of taps)spire.tap(n);
+   spire.tap(0)
+  }`);
+ const s=run('arrayRecord(progress.storm.array,true,true)');
+ assert.deepEqual([...s.lit],['spire','grid','summit']);
+ assert.deepEqual([...s.posts],[...s.lit]);assert.equal(s.found.length,15);
+ const team={order:['A'],roster:[{code:'A',hp:5,max:5}]};
+ chartHost.party=op=>op?false:team;
+ run('const towns={refreshAfterBattle(){}};spire.heal()');
+ team.roster[0].hp=1;run('spire.heal()');
+ assert.equal(run('progress.storm.array.used'),0);
+ chartHost.party=op=>op==='centre'?true:team;
+ run('spire.heal()');
+ assert.equal(run('arrayRecord(progress.storm.array,true,true).used'),1);
+ const invalid=run("arrayRecord({posts:['grid','summit','spire','spire'],lit:['spire','grid'],trace:1,breakers:[1,0],isolated:true,rivals:['nia','nia','ren','din'],found:[-1,1,1,3,7,11,42],used:90})");
+ assert.deepEqual(JSON.parse(JSON.stringify(invalid)),{trace:1,breakers:[],isolated:false,lit:['spire'],posts:['spire'],rivals:['nia'],found:[1,3],used:2})
 });

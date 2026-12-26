@@ -1415,7 +1415,7 @@ const flashHerd=sparks.map((kind,i)=>{
 });
 function onMountain(id=scene){return Object.hasOwn(stormStops,id)}
 function hasThunder(){return sparks.some(k=>progress.sightings.includes(k))}
-function newStorm(){return {arrived:false,brief:false,rods:[],cells:[],power:false,won:false,lens:false,reply:'',record:false,delivered:false,race:false,medal:false}}
+function newStorm(){return {array:arrayRecord(),arrived:false,brief:false,rods:[],cells:[],power:false,won:false,lens:false,reply:'',record:false,delivered:false,race:false,medal:false}}
 function restoreStorm(data,access,sightings){
  const f=newStorm(),s=data.storm;
  if(!access||s?.arrived!==true)return f;
@@ -1431,12 +1431,13 @@ function restoreStorm(data,access,sightings){
  f.record=f.rods.length===2&&s.record===true;
  f.delivered=f.record&&s.delivered===true;
  f.race=s.race===true;f.medal=found.length===2&&s.medal===true;
+ f.array=arrayRecord(s.array,f.rods.length===2,f.power);
  return f
 }
 function stormMap(id){
- if(id==='summit')return maps.summit=maps.summit??buildSummit();
+ if(id==='summit')return maps.summit=maps.summit??expandSkyworks(buildSummit(),true,true);
  const key=id+(progress.storm.power?'On':'Off');
- return maps[key]=maps[key]??(id==='spire'?buildStormspire:buildGrid)(progress.storm.power)
+ return maps[key]=maps[key]??(id==='spire'?expandStormspire(buildStormspire(progress.storm.power),progress.storm.power):expandSkyworks(buildGrid(progress.storm.power),false,progress.storm.power))
 }
 function stormSites(){
  const obj=(kind,name,x,y,w,h,action='Check')=>({type:'site',kind,name,x,y,w,h,action});
@@ -1474,6 +1475,7 @@ function skyGoal(){
   if(!s.cells.includes('east'))return goal('eastCell','Fit the east cell');
   return goal('panel','Restore power')
  }
+ if(spire.emergency())return spire.goal();
  if(!s.brief)return goal('juno','Meet Engineer Juno');
  if(!hasThunder())return goal('Voltrix','Study a Thunder signal');
  if(!s.rods.length&&progress.sightings.includes('Thundermaw')&&!progress.sightings.includes('Voltrix'))return goal('eastRod','Charge the east rod');
@@ -1525,6 +1527,7 @@ function stormMeet(o){
    if(!s.brief||!hasThunder()){guide(!s.brief?'The tower needs an access pass. Come and see me in the square.':'Record Voltrix or Thundermaw and use its call at a tower.');break}
    const side=o.kind==='westRod'?'west':'east';
    if(s.rods.includes(side)){toast(o.name+'  ·  Cell collected');break}
+   if(spire.emergency()){spire.warn();break}
    s.rods.push(side);remember();openPanel('rod',{side,started:now});break
   }
   case 'station':
@@ -1550,7 +1553,7 @@ function stormMeet(o){
   case 'raptor':
    if(s.won&&!s.lens){claimLens();break}
    if(s.lens&&!s.reply){openPanel('radio');break}
-   talk('lyra',s.reply?['Thundoraptor is ready to spar again. Your transmission is safe.']:['Those pulses are stuck in its wings. Break the cycle before lightning hits the city.','Thundoraptor likes to strike fast. Guard if you’re short on Signal.'],s.reply?'Rematch':'Start battle',()=>lineup('raptor'));break;
+   spire.guardian();break;
   default:return false
  }
  return true

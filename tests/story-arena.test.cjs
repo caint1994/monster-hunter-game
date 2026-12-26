@@ -471,7 +471,7 @@ test("the world receives the earned Riven result and saves the relay quest befor
     document:{createElement:element,getElementById:element},window:{},draw(){},
     matchMedia:()=>({matches:true}),performance:{now:()=>42000}});
   const run=s=>vm.runInContext(s,context);
-  for(const name of ["genesis","reef-and-hollow","storm-and-ice","wind-and-iron","glassfen","roads","hollow",
+  for(const name of ["genesis","reef-and-hollow","storm-and-ice","wind-and-iron","glassfen","roads","hollow","spire",
     "dusk-and-starfall","undersea-and-emberdeep","wellspring","awakening","world","rivals","duels"]){
     if(name==="world")run("buildTown=()=>({})");
     run(source("chart/"+name+".js"));
@@ -534,6 +534,7 @@ test("all district escapes can launch, keep the collection intact and reject dup
     const save={stage:i?4:2,area,roads:{active:-1},field:{cleared:[]}};
     if(i===3)save.fire={arrived:true,fall:{warned:true,brake:true}};
     if(i===4)save.wood={arrived:true,hollow:{water:true}};
+    if(i===5)save.storm={arrived:true,array:{isolated:true}};
     app.bridge.write(JSON.stringify(save));
     const id="escape:"+i;
     assert.equal(app.bridge.battle("escape:"+((i+1)%16),()=>assert.fail("wrong district")),false);
@@ -1010,4 +1011,109 @@ test("a lone Tideclaw can pass both Voltrix teams on Copper Heights",async()=>{
     assert.deepEqual(outcome,[true],id+" at level "+level);
     await returnToWorld(app);
   }
+});
+
+function stormSlot(area){
+  return JSON.stringify({stage:4,area,storm:{arrived:true,rods:["west","east"],power:true},
+    roads:{active:-1,won:[0,1,2,3,4]},field:{cleared:[0,1,2,3,4]}});
+}
+
+test("Stormspire rivals field seven unique teams and leave the story slot, ladder and collection intact",async()=>{
+  const teams=new Set();
+  for(const [key,trainer,area,cap] of [
+    ["nia","Gardener Nia","spire",46],["otto","Tram Guard Otto","spire",47],["lux","Beacon Keeper Lux","spire",48],
+    ["din","Mechanic Din","grid",48],["tesla","Welder Tesla","grid",49],
+    ["ren","Stargazer Ren","summit",49],["asha","Pilot Asha","summit",50]
+  ]){
+    const app=world([{...starter,level:25}]);
+    app.bridge.write(stormSlot(area));
+    const id="spire:"+key,plan=app.bridge.plan(id);
+    assert.equal(plan.trainer,trainer);
+    assert.equal(plan.maxLevel,cap);
+    assert.equal(new Set(plan.names).size,3);
+    teams.add(plan.names.join(" "));
+    const results=open(app,id);
+    assert.ok(app.el("battleLog").textContent.includes(trainer));
+    await fight(app);
+    assert.deepEqual(results,[true],trainer);
+    assert.ok(Number(metrics(app)["Squad EXP"])>0);
+    await returnToWorld(app);
+    assert.deepEqual(collection(app).map(m=>m.barcode),[starter.barcode]);
+    assert.equal(app.bridge.read(),stormSlot(area));
+    for(const ladder of ["standardCleared","rivalCleared"])assert.equal(app.read("monsterDiscoveryExpansion")?.[ladder]||0,0);
+  }
+  assert.equal(teams.size,7);
+});
+
+test("Thundoraptor forecasts every dive, timed Guard grants Signal and a free hit, and the second phase accelerates",async()=>{
+  for(const level of [18,25,45,50]){
+    const app=world([{...starter,level}]);
+    app.bridge.write(stormSlot("summit"));
+    const outcomes=open(app,"duel:raptor"),arena=app.el("battleArena").dataset,strip=app.el("spireBattlePulse");
+    const dives=[],value=id=>parseInt(app.el(id).textContent,10);
+    let warned=false,openings=0;
+    for(let turn=1;turn<=40&&!outcomes.length;turn++){
+      const state=arena.spireState,phase=arena.spirePhase,hp=value("playerHealthText"),signal=value("playerSignalText");
+      assert.equal(strip.hidden,false);
+      assert.ok(strip.textContent.startsWith("Phase "+phase+"/2"));
+      assert.equal(state==="dive",warned);
+      warned=strip.textContent.includes("Sky Dive next turn");
+      if(state==="dive"){
+        dives.push([turn,phase]);
+        assert.match(strip.textContent,/Guard to ground/);
+        await app.el("defendButton").click();
+        assert.match(app.el("battleLog").textContent,/Timed Guard grounds Sky Dive/);
+        assert.equal(value("playerSignalText"),Math.min(100,signal+55));
+        assert.equal(arena.spireState,"grounded");
+        assert.match(strip.textContent,/Free strike \+50%/);
+      }else{
+        await app.el(app.el("elementalButton").disabled?"attackButton":"elementalButton").click();
+        if(state==="grounded"){
+          openings++;
+          assert.equal(hp,value("playerHealthText"));
+          if(!outcomes.length)assert.match(app.el("battleLog").textContent,/Grounded! \+50% damage.*misses its strike/);
+          assert.notEqual(arena.spireState,"grounded");
+        }
+      }
+    }
+    assert.deepEqual(dives.slice(0,2),[[2,"1"],[6,"1"]]);
+    const late=dives.filter(([,phase])=>phase==="2");
+    assert.ok(late.length>=1);
+    assert.equal(dives.at(-1)[0]-dives.at(-2)[0],3);
+    assert.equal(openings,dives.length);
+    assert.deepEqual(outcomes,[true]);
+    assert.equal(arena.spireState,"settled");
+    assert.ok(Number(metrics(app)["Squad EXP"])>0);
+    await returnToWorld(app);
+    assert.ok(app.bridge.party("centre"));
+    app.bridge.write(stormSlot("spire"));
+    const escape=open(app,"escape:5");
+    assert.equal(arena.spirePhase,undefined);
+    assert.equal(arena.spireState,undefined);
+    assert.equal(strip.hidden,true);
+    assert.match(app.el("battleLog").textContent,/Gearmantis/);
+    await fight(app);
+    assert.deepEqual(escape,[true]);
+    await returnToWorld(app);
+    assert.deepEqual(collection(app).map(m=>m.barcode),[starter.barcode]);
+  }
+});
+
+test("Ignoring Sky Dive gives no opening, losing leaves the checkpoint and retry resets the warning",async()=>{
+  const app=world([{...starter,level:25}]);
+  app.bridge.write(stormSlot("summit"));
+  const outcome=open(app,"duel:raptor"),arena=app.el("battleArena").dataset;
+  await app.el("attackButton").click();
+  await app.el("elementalButton").click();
+  assert.match(app.el("battleLog").textContent,/strikes with Sky Dive/);
+  assert.equal(arena.spireState,"charging");
+  await fight(app);
+  assert.deepEqual(outcome,[false]);
+  await returnToWorld(app);
+  assert.equal(app.bridge.read(),stormSlot("summit"));
+  assert.equal(collection(app)[0].xp,starter.xp);
+  assert.ok(app.bridge.party("centre"));
+  open(app,"duel:raptor");
+  assert.equal(arena.spirePhase,"1");
+  assert.match(app.el("spireBattlePulse").textContent,/Sky Dive next turn/);
 });
