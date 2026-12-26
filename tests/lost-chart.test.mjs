@@ -1140,3 +1140,43 @@ test('Duskport checks local rivals, both braziers, lens repairs and the ferry re
   assert.deepEqual(available('fen',{won:true,lit:true}),[]);
   assert.deepEqual(available('dusk',{},{preview:true}),[...crews,'dusk']);
 });
+
+test('Mirror Shoals checks the Duskport departure, island access and clues before each new checkpoint',()=>{
+  const side=['nia','bram','liv','orin','suki','pax','vera','sol','fin'].map(key=>'shoals:'+key);
+  const main=Array.from({length:8},(_,i)=>i?'route:10:'+i:'route:10');
+  const ids=[...side,...main,'shoals:','shoals:Nia','shoals:fin:1','shoals:other','route:10:0','route:10:8','route:10:1:2'];
+  const base={active:10,won:[0,1,2,3,4,5,6,7,8,9]};
+  const at=(wins,step)=>({...base,beaten:[0,0,0,0,0,0,0,0,0,0,wins],shoals:{step}});
+  function available(roads,{beta=false,preview=false,stage=4,dusk={done:true}}={}){
+    const launched=[];
+    const {game,frame,slot}=fixture(beta,{battle:(id,finish,practice)=>{
+      assert.equal(practice,preview);launched.push(id);return true
+    }});
+    const save=JSON.stringify({stage,dusk,roads});
+    game.start();frame().scanbornChart.write(save);
+    for(const id of ids){
+      game.close();game.start();
+      const host=frame().scanbornChart;host.ready();
+      const result=preview?host.practice(id,()=>{}):host.battle(id,()=>{});
+      assert.equal(result,launched.includes(id),id);
+      assert.equal(slot.value,save)
+    }
+    return launched
+  }
+  for(let wins=0;wins<8;wins++){
+    const step=wins+1,open=[...side.slice(0,wins+1),...main.slice(0,wins)];
+    assert.deepEqual(available(at(wins,step)),[...open,main[wins]]);
+    assert.deepEqual(available({...base,beaten:at(wins,step).beaten}),open);
+    for(const invalid of [step-1,String(step),step-.5,step+1])assert.deepEqual(available(at(wins,invalid)),open);
+  }
+  const last=at(7,8);
+  for(const i of base.won)assert.deepEqual(available({...last,won:base.won.filter(j=>j!==i)}),[]);
+  for(const wins of [-1,1.5,'7',8])assert.deepEqual(available(at(wins,8)),[]);
+  assert.deepEqual(available({...last,active:9}),[]);
+  for(const opt of [{stage:3},{dusk:null},{dusk:{done:1}},{dusk:{done:false}},{beta:true},{beta:true,preview:true}])
+    assert.deepEqual(available(last,opt),[]);
+  assert.deepEqual(available(null,{preview:true}),[...side,...main]);
+  const legacy={active:10,won:[...base.won,10]};
+  assert.deepEqual(available(legacy),[...side,...main]);
+  assert.deepEqual(available({...legacy,shoals:{step:0}}),[...side,...main]);
+});
