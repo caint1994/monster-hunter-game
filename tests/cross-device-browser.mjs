@@ -2885,3 +2885,120 @@ test(engineName+' / Glassfen, The Heart Beneath, three springs and the guardian'
   assert.deepEqual(errors,[])
  }finally{await context.close()}
 });
+
+test(engineName+' / Beacon Strait, The Missing Minute, both rescue lights and legacy crossings',{timeout:220000},async()=>{
+ const [,options]=profiles.find(([name])=>/portrait/.test(name))||profiles[0];
+ const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ try{
+  await isolate(context);
+  const save={stage:4,area:'fen',sailed:true,lead:'Tideclaw',forged:true,rang:true,shell:true,visited:true,
+   wins:['rivenReef','nella'],low:true,advice:true,crest:true,message:true,sightings:['Gustrel','Coralith','Razorfinn','Emberfang','Mossback','Voltrix','Frosthorn','Zephyris','Ferravex','Gearmantis','Virofang','Venomcoil'],
+   fire:{arrived:true,briefed:true,gloves:true,vents:['eastVent','westVent'],bridge:true,won:true,crown:true},
+   wood:{arrived:true,met:true,rubbing:true,runes:['dew','fern','sun'],open:true,victory:true,sigil:true,read:true},
+   storm:{arrived:true,brief:true,rods:['west','east'],cells:['west','east'],power:true,won:true,lens:true,reply:'terra'},
+   ice:{arrived:true,met:true,bells:['westBell','midBell','eastBell'],mirrors:['west','east'],
+    bridge:true,won:true,prism:true,decoded:true,echo:{step:4}},
+   wind:{arrived:true,met:true,flock:true,mills:['westMill','eastMill'],best:[6,7,9],won:true,plume:true,read:true,flight:{step:4}},
+   iron:{arrived:true,met:true,wheels:['westWheel','eastWheel'],best:[2,3,5],won:true,key:true,home:true,rescue:{step:4}},
+   fen:{arrived:true,met:true,bells:['westCap','eastCap'],best:[2,3,6],won:true,seed:true,plant:'wood'},
+   field:{cleared:[0,1,2,3,4,5,6,7,8,9],wild:['Gustrel']},
+   roads:{active:-1,won:[0,1,2,3,4,5,6,7,8],marsh:{step:8,glow:'gold'},foundry:{step:8},aurora:{step:9},cloud:{step:8,best:[5,6]}}};
+  await context.addInitScript(save=>{
+   if(window!==window.top||localStorage.getItem('scanbornLostChartV1'))return;
+   const lead={barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:65,xp:10,attack:23,defence:19};
+   localStorage.setItem('monsterCollection',JSON.stringify([lead]));
+   localStorage.setItem('scanbornStoryPartyV1',JSON.stringify({order:[lead.barcode],hp:[[lead.barcode,12]]}));
+   localStorage.setItem('scanbornLostChartV1',JSON.stringify(save));
+  },save);
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  async function story(){
+   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
+   return page.frames().find(f=>f.url().includes('/chart/index.html'))
+  }
+  await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
+  let frame=await story();
+  const press=(target,opts)=>options.hasTouch?target.tap(opts):target.click(opts);
+  async function tap(label){
+   const position=await frame.evaluate(label=>{
+    draw();
+    const b=buttons.find(o=>o.label===label);
+    if(!b)throw Error('Missing '+label+' in '+buttons.map(o=>o.label).join(', '));
+    return {x:b.x+b.w/2,y:b.y+b.h/2}
+   },label);
+   await press(frame.locator('#world'),{position})
+  }
+  async function visit(dest,expected){
+   const result=await frame.evaluate(dest=>{
+    go(dest);
+    for(let i=0;i<950&&(step||route.length||arrive);i++)moveFrame(160);
+    draw();
+    return modal?.type==='straitCard'?modal.page:modal?.type
+   },dest);
+   assert.equal(result,expected,dest)
+  }
+  const reload=async()=>{await page.reload({waitUntil:'domcontentloaded'});frame=await story()};
+  const close=()=>frame.evaluate(()=>closePanel());
+  const target=async dest=>assert.equal(await frame.evaluate(()=>objective().target),dest);
+  const sequence=async(...labels)=>{for(const label of labels)await tap(label)};
+  const collect=async(a,b)=>{for(let i=a;i<b;i++)await visit('straitToken'+i,'find')};
+  async function checkpoint(n){
+   const id='roadRival'+(n||'');
+   await target(id);await visit(id,'rivalIntro');
+   // Arena combat is covered separately. Keep all map transitions and saves real.
+   assert.equal(await frame.evaluate(n=>{
+    openPanel('roadBattle',{i:9,n});endRouteBattle(9,true);closePanel();draw();return roadWins(9)
+   },n),n+1)
+  }
+  async function puzzle(n,kind,...keys){
+   await target('straitStop'+n);await visit('straitStop'+n,kind);await sequence(...keys);
+   assert.equal(await frame.evaluate(()=>modal.page),'entry')
+  }
+  async function restore(data){
+   await page.evaluate(p=>localStorage.setItem('scanbornLostChartV1',JSON.stringify(p)),data);
+   await reload()
+  }
+  async function finish(colour){
+   await puzzle(8,'signal','One flash','Three flashes',colour);
+   await reload();await checkpoint(6);
+   await visit('strait_otto','duel');await collect(21,24);await tap('Line up the stars');
+   await sequence('Back to Finds','Star chart','Back to Finds','Route','Harbour view');
+   await visit('eastRoad',undefined);await target('portMarina');await visit('portMarina','dialogue');
+   const end=await frame.evaluate(()=>[modal.lines[0],progress.roads.strait,progress.dusk.lit,progress.fen.plant]);
+   assert.match(end[0],colour==='Amber'?/amber light/:/blue beam/);
+   assert.equal(end[1].beam,colour==='Amber'?'gold':'blue');
+   assert.equal(end[1].found.length,24);assert.equal(end[1].used,1);
+   assert.equal(end[2],false);assert.equal(end[3],'wood')
+  }
+  await target('strait');await visit('strait','arrival');await close();
+  await visit('roadRival','ticket');await sequence('Midnight','11:59 pm');
+  await visit('strait_ada','duel');await collect(0,3);await close();
+  await sequence('Strait map','Rivals','Finds','Clues','▷  Ticket office','Back to clues','Route','Heal · Kit ×3');
+  await reload();await checkpoint(0);
+  await puzzle(1,'horn','High','Clear','Low','High','High','High');
+  await visit('strait_keel','duel');await collect(3,6);await checkpoint(1);
+  await puzzle(2,'tide','Lock','Drain −2','Drain −2','Fill +1','Lock');
+  await reload();await puzzle(3,'winch','Brake','Pull','Brake','Pull','Brake');
+  await visit('strait_faye','duel');await collect(6,9);await checkpoint(2);
+  await puzzle(4,'flags','Left','Right');await visit('straitGalley','rest');await tap('Rest for free');
+  await visit('strait_will','duel');await collect(9,12);await checkpoint(3);
+  await puzzle(5,'boat','Compass','Seat','Bow');
+  await visit('strait_pia','duel');await collect(12,15);await close();
+  await sequence('Strait map','Finds','✓  Bowline');
+  assert.deepEqual(await frame.evaluate(()=>[player.x,player.y]),[95,32]);
+  await reload();await checkpoint(4);
+  await puzzle(6,'lens','Focus','Turn right','Focus');
+  await visit('strait_hugo','duel');await collect(15,18);await checkpoint(5);
+  await puzzle(7,'buoys','Sail +2','Sail +1','Sail +2','Sail +2');
+  await visit('strait_sera','duel');await collect(18,21);
+  const fork=await frame.evaluate(()=>JSON.parse(chartHost.read()));
+  assert.equal(fork.roads.strait.found.length,21);assert.equal(fork.roads.strait.step,8);
+  await finish('Amber');await restore(fork);await finish('Blue');
+  const old=await frame.evaluate(()=>JSON.parse(chartHost.read()));delete old.roads.strait;
+  await restore(old);await visit('straitBack',undefined);await target('westRoad');
+  await visit('westRoad',undefined);await visit('strait',undefined);await target('eastRoad');
+  await visit('eastRoad',undefined);await target('clock');
+  assert.deepEqual((await collection(page)).map(m=>m.barcode),['FIRST-HUNT']);
+  assert.deepEqual(errors,[])
+ }finally{await context.close()}
+});

@@ -139,6 +139,10 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       const marshIndex=marsh?['lumi','nell','finn','bea','luz','taro','maia'].indexOf(id.slice(6)):-1;
       if(marsh&&marshIndex<0||lantern&&!/^route:8(?::[1-6])?$/.test(id))return false;
       if(beta&&(marsh||lantern))return false;
+      const strait=id.startsWith('strait:'),beacon=id==='route:9'||id.startsWith('route:9:');
+      const straitIndex=strait?['ada','keel','faye','will','pia','hugo','sera','otto'].indexOf(id.slice(7)):-1;
+      if(strait&&straitIndex<0||beacon&&!/^route:9(?::[1-6])?$/.test(id))return false;
+      if(beta&&(strait||beacon))return false;
       const aurora=id.startsWith('aurora:');
       const spine=id==='route:5'||id.startsWith('route:5:');
       if(aurora&&!/^aurora:(fen|mari|kit|orin|vale|mask)$/.test(id))return false;
@@ -319,6 +323,20 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
             if(n===6&&!['blue','gold'].includes(roads.marsh.glow))return false;
           }
         }
+        if(strait||beacon){
+          const roads=p.roads;
+          if(roads?.active!==9||!Array.isArray(roads.won)||![0,1,2,3,4,5,6,7,8].every(i=>roads.won.includes(i)))return false;
+          const done=roads.won.includes(9),wins=done?7:(roads.beaten?.[9]??0);
+          if(!Number.isInteger(wins)||wins<0||(!done&&wins>6))return false;
+          const n=strait?straitIndex:Number(id.split(':')[2]||0);
+          if(n>wins)return false;
+          // The last optional rival is on the far shore. Only the next new
+          // checkpoint needs its clue, so existing crossings retain rematches.
+          if(beacon&&n===wins){
+            if(roads.strait?.step!==[1,2,4,5,6,7,9][n])return false;
+            if(n===6&&!['gold','blue'].includes(roads.strait.beam))return false;
+          }
+        }
         if(aurora||spine){
           const roads=p.roads;
           if(roads?.active!==5||!Array.isArray(roads.won)||![0,1,2,3,4].every(i=>roads.won.includes(i)))return false;
@@ -427,7 +445,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261226-fen1';
+    frame.src='chart/index.html?v=20261226-strait1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();

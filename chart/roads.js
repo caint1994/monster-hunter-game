@@ -72,7 +72,9 @@ const runStops={required:[1,2,4,5,7,8],ends:[3,6,10,14,17,20],crews:['ada','hugo
 const newRun=()=>({step:0,rivals:[],found:[],used:0});
 const marshStops={required:[1,2,4,5,6,7,8],crews:['lumi','nell','finn','bea','luz','taro','maia']};
 const newMarsh=()=>({step:0,glow:null,rivals:[],found:[],used:0});
-const newRoads=()=>({marsh:newMarsh(),foundry:newRun(),cloud:newCloud(),aurora:newAurora(),copper:newCopper(),fern:newFern(),cut:newCut(),steps:newSteps(),won:[],beaten:[],notes:[],active:-1,back:false,pier:{power:false,angler:false,found:[],used:0}});
+const straitStops={required:[1,2,4,5,6,7,9,9],crews:['ada','keel','faye','will','pia','hugo','sera','otto']};
+const newStrait=()=>({step:0,beam:null,rivals:[],found:[],used:0});
+const newRoads=()=>({strait:newStrait(),marsh:newMarsh(),foundry:newRun(),cloud:newCloud(),aurora:newAurora(),copper:newCopper(),fern:newFern(),cut:newCut(),steps:newSteps(),won:[],beaten:[],notes:[],active:-1,back:false,pier:{power:false,angler:false,found:[],used:0}});
 function restoreRoads(data){
  const r=newRoads();
  // Before routes existed, reaching the coast by ferry was the first crossing.
@@ -185,6 +187,19 @@ function restoreRoads(data){
   if(Array.isArray(v?.found))p.found=Array.from({length:3*(n+1)},(_,k)=>k).filter(k=>v.found.includes(k));
   if(Number.isInteger(v?.used))p.used=clamp(v.used,0,p.found.length)
  }
+ // Checkpoint wins are independent of the new ferry journal. Existing
+ // crossings retain both exits even when there is no journal to restore.
+ if(crossings[9]&&r.won.includes(8)){
+  const p=r.strait,v=s.strait,n=r.won.includes(9)?7:r.beaten[9]||0;
+  if(Number.isInteger(v?.step)&&v.step>=0&&v.step<=straitStops.required[n])p.step=v.step;
+  if(p.step===9){
+   if(v.beam==='gold'||v.beam==='blue')p.beam=v.beam;
+   else p.step=8
+  }
+  if(Array.isArray(v?.rivals))p.rivals=straitStops.crews.filter((id,k)=>k<=n&&v.rivals.includes(id));
+  if(Array.isArray(v?.found))p.found=Array.from({length:3*(n+1)},(_,k)=>k).filter(k=>v.found.includes(k));
+  if(Number.isInteger(v?.used))p.used=clamp(v.used,0,p.found.length)
+ }
  if(Number.isInteger(s.active)&&crossings[s.active]&&s.active<=r.won.length){
   r.active=s.active;r.back=!!s.back&&r.won.includes(s.active)
  }
@@ -269,6 +284,10 @@ function placeRoad(resume){
   progress.roads.marsh??=restoreRoads(progress).marsh;
   lanternMarsh.setNames()
  }
+ if(i===9){
+  progress.roads.strait??=restoreRoads(progress).strait;
+  beaconStrait.setNames()
+ }
  areaNames.trail='R'+d.number+'  ·  '+d.name;
  for(const o of roadRivals())names[o.kind]=routeTrainer(i,o.n).name;
  const x=back?roadWidth(i)-7:won.includes(i)?(resume?roadWidth(i)-9:6):i===0&&progress.roads.pier.power?31:i===1&&progress.roads.steps.clear?67:roadWins(i)?rivalX(i,roadWins(i)-1)+3:6;
@@ -278,6 +297,7 @@ function placeRoad(resume){
  if(i===6&&!resume&&!back&&!roadWins(i)&&!progress.roads.cloud.step)cloudwalk.arrive();
  if(i===7&&!resume&&!back&&!roadWins(i)&&!progress.roads.foundry.step)foundryRun.arrive();
  if(i===8&&!resume&&!back&&!roadWins(i)&&!progress.roads.marsh.step)lanternMarsh.arrive();
+ if(i===9&&!resume&&!back&&!roadWins(i)&&!progress.roads.strait.step)beaconStrait.arrive();
  hasMoved=true
 }
 function leaveRoad(east){
@@ -303,7 +323,7 @@ function travelKnown(i){
 // IDs without a suffix keep the original route leader and seeded lineup.
 function rivalCount(i){return 2+Math.round(8*i/14)}
 // Subsequent crossings keep their original growth curve once it overtakes the Steps.
-function roadWidth(i){return i===0?63:i===5?120:i===6?128:i===7?144:i===8?160:Math.max(95+i,57+8*i)}
+function roadWidth(i){return i===0?63:i===5?120:i===6?128:i===7?144:i===8?160:i===9?176:Math.max(95+i,57+8*i)}
 function rivalX(i,n){
  return 16+Math.round(n*(roadWidth(i)-32)/(rivalCount(i)-1))
 }
@@ -339,10 +359,11 @@ function roadObjects(){
   sign('westRoad',i===1?'Brinebell Cove':i===3?'Emberfall':districts[i].name,4,roadY(i,4),'Travel'),
   sign('eastRoad',districts[i+1].name,east,roadY(i,east),'Travel'),
   sign('roadNote',notes.includes(i)?'Chart scrap ✓':'Chart scrap',world.post.x,world.post.y,notes.includes(i)?'Read':'Look',42,31),
-  ...(i===0?pier.objects():i===1?steps.objects():i===2?cut.objects():i===3?fern.objects():i===4?copper.objects():i===5?aurora.objects():i===6?cloudwalk.objects():i===7?foundryRun.objects():i===8?lanternMarsh.objects():[])]
+  ...(i===0?pier.objects():i===1?steps.objects():i===2?cut.objects():i===3?fern.objects():i===4?copper.objects():i===5?aurora.objects():i===6?cloudwalk.objects():i===7?foundryRun.objects():i===8?lanternMarsh.objects():i===9?beaconStrait.objects():[])]
 }
 function roadGoal(){
  const {active:i,won,back}=progress.roads,n=roadWins(i);
+ if(i===9&&beaconStrait.tracing())return beaconStrait.goal();
  if(i===8&&lanternMarsh.tracing())return lanternMarsh.goal();
  if(i===7&&foundryRun.tracing())return foundryRun.goal();
  if(i===6&&cloudwalk.tracing())return cloudwalk.goal();
@@ -359,6 +380,8 @@ function roadGoal(){
 }
 function meetRoad(o){
  const s=progress.roads,i=s.active;
+ if(i===9&&o.strait)return beaconStrait.meet(o);
+ if(i===9&&o.kind.startsWith('roadRival')&&beaconStrait.locked(o.n))return go(roadGoal().target);
  if(i===8&&o.marsh)return lanternMarsh.meet(o);
  if(i===8&&o.kind.startsWith('roadRival')&&lanternMarsh.locked(o.n))return go(roadGoal().target);
  if(i===7&&o.foundry)return foundryRun.meet(o);
@@ -387,6 +410,7 @@ function meetRoad(o){
 function challengeRoad(i){
  if(!onRoad()||progress.roads.active!==i||!progress.stage||modal?.type!=='rivalIntro')return;
  const n=modal.n||0;
+ if(i===9&&beaconStrait.locked(n))return;
  if(i===8&&lanternMarsh.locked(n))return;
  if(i===7&&foundryRun.locked(n))return;
  if(i===6&&cloudwalk.locked(n))return;
@@ -401,6 +425,7 @@ function endRouteBattle(i,won){
  const s=progress.roads,n=modal.n||0,again=n<roadWins(i);
  closePanel();stageFade=now;
  if(won===true){
+  if(i===9&&(n>roadWins(i)||beaconStrait.locked(n)))return;
   if(i===8&&(n>roadWins(i)||lanternMarsh.locked(n)))return;
   if(i===7&&(n>roadWins(i)||foundryRun.locked(n)))return;
   if(i===6&&(n>roadWins(6)||cloudwalk.locked(n)))return;
@@ -444,6 +469,7 @@ function stepsY(x){
  return x<=53?24:24+Math.round((x-53)/2)
 }
 function roadY(i,x){
+ if(i===9)return 56+Math.round(5*Math.sin((x-6)*Math.PI/36));
  if(i===8){
   const rise=a=>Math.round(clamp(x-a,0,16)/2);
   return 52-rise(19)+rise(40)+rise(62)-rise(83)-rise(104)+rise(126)
@@ -479,6 +505,7 @@ function buildRoad(i){
  if(i===6)return lastTrail=buildCloudwalk();
  if(i===7)return lastTrail=buildFoundryRun();
  if(i===8)return lastTrail=buildLanternMarsh();
+ if(i===9)return lastTrail=buildBeaconStrait();
  const W=roadWidth(i),H=38,cv=tileCanvas(W*16,H*16),c=cv.getContext('2d'),r=pencil(c),rand=prng(48717+i*5399);
  const [deep,shallow,foam,turf,hi,edge,dust,flag,shade]=routeTones[i],mc='#24213d',light='#fff7c8';
  const path=new Set(),blocked=new Set(),surf=[],glints=[],trees=[],j=i%2?40:15;
@@ -855,7 +882,7 @@ function roadDetails(c,t){
  if(i===6)cloudwalk.paint(c,t);
  if(i===7)foundryRun.paint(c,t);
  if(i===8)lanternMarsh.paint(c,t);
- if(i===9)drawStrait(c,t);
+ if(i===9)beaconStrait.paint(c,t);
  if(i===10)drawShoals(c,t);
  if(i===11)trenchGlow(c,t);
  if(i===12)riftDetails(c,t);

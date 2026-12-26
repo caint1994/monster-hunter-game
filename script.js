@@ -13067,6 +13067,22 @@ function storyOpponentPlan(id){
     const [trainer,squad,maxLevel,area]=rival;
     return {id,title:area+" · "+trainer,trainer,names:squad.split(" "),maxLevel};
   }
+  if(id.startsWith("strait:")){
+    if(PUBLIC_BETA_CONTENT_LIMITS)return null;
+    const rival={
+      "strait:ada":["Purser Ada","Luminala Mossback Razorfinn",84],
+      "strait:keel":["Diver Keel","Coralith Cragclaw Riptalon",85],
+      "strait:faye":["Rigger Faye","Gearmantis Gustrel Ferravex",86],
+      "strait:will":["Lookout Will","Prismwing Frosthorn Zephyris",87],
+      "strait:pia":["Skipper Pia","Tideclaw Blazetail Stormvex",88],
+      "strait:hugo":["Keeper Hugo","Emberfang Psionyx Solmystra",89],
+      "strait:sera":["Pilot Sera","Voltrix Glacierfang Nebuloom",90],
+      "strait:otto":["Ferryman Otto","Mourveil Cindergeist Reefrazor",91]
+    }[id];
+    if(!rival)return null;
+    const [trainer,squad,maxLevel]=rival;
+    return {id,title:"Route 10 · "+trainer,trainer,names:squad.split(" "),maxLevel};
+  }
   if(id.startsWith("marsh:")){
     if(PUBLIC_BETA_CONTENT_LIMITS)return null;
     const rival={
