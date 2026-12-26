@@ -813,6 +813,7 @@ function regionMap(){
  if(onRoad()&&progress.roads.active===2)return cut.map(modal);
  if(onRoad()&&progress.roads.active===3)return fern.map(modal);
  if(onRoad()&&progress.roads.active===4)return copper.map(modal);
+ if(onRoad()&&progress.roads.active===5)return aurora.map(modal);
  if(onRoad()&&progress.roads.active===1)return steps.map(modal);
  if(onRoad()&&progress.roads.active===0)return pier.map();
  const id=region(),land=chart(id),thin=H<480,cols=id==='city'?(thin?4:W>=365?3:2):thin?((id==='wood'||id==='spire'||id==='pass'||id==='glacier'||id==='reach'||id==='aerie'||id==='iron'||id==='tunnels'||inFinale(id)||inOrigin(id)||inKiln(id)||inDeep(id)||inStar(id)||inDusk(id)||inFen(id))&&W>=530?4:3):2;

@@ -780,3 +780,47 @@ test('Stormspire fights require the correct district, arrival, isolation or lega
   assert.equal(allowed('escape:5','grid',isolated),false);
   assert.equal(allowed('escape:5','spire',isolated,-1,[],true),false);
 });
+
+test('Aurora Spine checks both the saved investigation and the current hiking segment before a battle',()=>{
+  const side=['fen','mari','kit','orin','vale'].map(key=>'aurora:'+key);
+  const route=['route:5','route:5:1','route:5:2','route:5:3','route:5:4'];
+  const ids=[...side,...route,'aurora:mask','aurora:unknown','aurora:mask:1','route:5:0','route:5:5'];
+  function available(roads,beta=false){
+    const launched=[];
+    const {game,frame,slot}=fixture(beta,{battle:id=>{launched.push(id);return true}});
+    game.start();
+    const save=JSON.stringify({stage:4,roads});
+    frame().scanbornChart.write(save);
+    for(const id of ids){
+      game.close();game.start();
+      const bridge=frame().scanbornChart;
+      bridge.ready();
+      assert.equal(bridge.battle(id,()=>{}),launched.includes(id),id);
+      assert.equal(slot.value,save);
+    }
+    return launched;
+  }
+  const base={active:5,won:[0,1,2,3,4]};
+  const at=(wins,step)=>({...base,beaten:[0,0,0,0,0,wins],aurora:{step}});
+  for(const [wins,step] of [1,4,5,6,9].entries()){
+    const previous=[...side.slice(0,wins+1),...route.slice(0,wins)];
+    assert.deepEqual(available(at(wins,step-1)),previous);
+    assert.deepEqual(available(at(wins,step)),[...previous,route[wins]]);
+    // Partially completed older saves retain every earned rematch.
+    assert.deepEqual(available({...base,beaten:at(wins,0).beaten}),previous);
+  }
+  const mask=at(4,7),rematches=[...side,...route.slice(0,4)];
+  assert.deepEqual(available(mask),[...rematches,'aurora:mask']);
+  assert.deepEqual(available(at(4,8)),rematches);
+  assert.deepEqual(available(at(4,'7')),rematches);
+  assert.deepEqual(available(at(4,10)),rematches);
+  assert.equal(available(at(3,7)).includes('aurora:mask'),false);
+  assert.deepEqual(available({...mask,active:4}),[]);
+  for(const n of base.won)assert.deepEqual(available({...mask,won:base.won.filter(j=>j!==n)}),[]);
+  for(const wins of [-1,3.5,5,'4'])assert.deepEqual(available(at(wins,7)),[]);
+  assert.deepEqual(available(mask,true),[]);
+  const legacy={active:5,won:[0,1,2,3,4,5]};
+  assert.deepEqual(available(legacy),[...side,...route]);
+  assert.deepEqual(available({...legacy,aurora:{step:7}}),[...side,...route,'aurora:mask']);
+  assert.deepEqual(available({...legacy,aurora:{step:9}}),[...side,...route]);
+});
