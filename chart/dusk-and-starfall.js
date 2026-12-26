@@ -952,7 +952,7 @@ function duskGoal(){
 }
 function duskLog(){
  const s=progress.dusk;
- return [[s.met,'Meet Marina in Duskport'],[s.clock,'Wind the tide clock'],[s.rescue===2,'Signal the lifeboats'],[s.gears===2,'Repair the lighthouse'],[s.west&&s.east,'Harbour lights   '+(+s.west + +s.east)+' / 2'],[s.won,'Win Riptalon’s trust'],[s.lit,'Guide the midnight ferry home'],[s.done,'Search the ferry'],[s.pin,'Extra  ·  A note for Iona']]
+ return [[s.met,'Meet Marina in Duskport'],[s.clock,'Wind the tide clock'],[s.rescue===2,'Signal the lifeboats'],[s.west&&s.east,'Harbour lights   '+(+s.west + +s.east)+' / 2'],[s.gears===2,'Repair the lighthouse'],[s.won,'Win Riptalon’s trust'],[s.lit,'Guide the midnight ferry home'],[s.done,'Search the ferry'],[s.pin,'Extra  ·  A note for Iona']]
 }
 function arrivePort(east){
  if(!east)return enterRegion('fen',42,28,'left');
@@ -1093,7 +1093,7 @@ function duskScreen(d){
   text('Dr. Lyra   ·   Departs tomorrow',l+14,v+76,14,'#724034','left',800,a-27);
   for(let side of [0,1])disk(l+side*a,v+59,7,navy);
   button(l,by,a*.46-4,bh,'Sail Route 11',()=>takeRoad(10),'subtle');
-  button(l+a*.46+4,by,a*.54-4,bh,'Explore port',closePanel)
+  button(l+a*.46+4,by,a*.54-4,bh,'Explore port',()=>meetDusk({kind:'gangway'}))
  }else{
   text(d.count+' moves    ·    Best '+progress.dusk.best[d.id],mid,footer+8,16,gold,'center',800,a);
   text(d.id?'The captain salutes from the bridge.':'The lighthouse door swings open.',mid,footer+32,14,dim,'center',600,a);

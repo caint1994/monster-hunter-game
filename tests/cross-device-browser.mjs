@@ -3078,7 +3078,10 @@ test(engineName+' / Duskport, the two wakes, Riptalon, cabin seven and Route 11'
   assert.deepEqual(await traverse([['ferryPier','nightferry'],['portTicket','dialogue'],...find(16,20)]),['nightferry','portLantern',20]);
   await tap('Hold them to the light');await tap('Back to Finds');await tap('Log');await tap('▷  Split prism');await tap('Back to log');
   await traverse([['portLantern','lamp','Knock','Ring','Ring','Ring'],['portTicket','ticket','Warm','Peel','Mirror']]);
-  await tap('Turn it over');await tap('Sail Route 11');
+  await tap('Turn it over');await tap('Explore port');
+  assert.deepEqual(await frame.evaluate(()=>[scene,player.x,player.y,progress.dusk.done]),['dusk',84,18,true]);
+  await traverse([['ferryPier','board','Explore deck'],['portTicket','duskEnd']]);
+  await tap('Sail Route 11');
   assert.deepEqual(await frame.evaluate(()=>[scene,progress.roads.active,progress.dusk.done]),['trail',10,true]);
   await traverse([['westRoad','dusk'],['ferryPier','board','Explore deck']]);
   await page.reload({waitUntil:'domcontentloaded'});frame=await story();
