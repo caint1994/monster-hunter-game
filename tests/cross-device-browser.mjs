@@ -2441,8 +2441,111 @@ test(engineName+' / Skyreach, Flight 07, the Windway and Tempestalon in the Eye 
   await reload();await visit('tempest','guardian');
   assert.ok(await frame.evaluate(()=>buttons.some(b=>b.label==='Rematch Tempestalon')));
   await visit('toAerie',undefined);await visit('downWind','windRide');await frame.waitForFunction(()=>scene==='reach');
-  await target('ironDock');await visit('ironDock',undefined);
+  await target('ironDock');await visit('ironDock','runCard');
+  assert.equal(await frame.evaluate(()=>modal.page),'arrival');
   assert.deepEqual(await frame.evaluate(()=>[scene,progress.roads.active,progress.wind.read]),['trail',7,true]);
+  assert.deepEqual(errors,[])
+ }finally{await context.close()}
+});
+
+test(engineName+' / Foundry Run, eight flight clues, mail crane, trolley and the Ironveil crossing',{timeout:180000},async()=>{
+ const [,options]=profiles.find(([name])=>/portrait/.test(name))||profiles[0];
+ const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ try{
+  await isolate(context);
+  const save={stage:4,area:'reach',sailed:true,lead:'Tideclaw',forged:true,rang:true,shell:true,visited:true,
+   wins:['rivenReef','nella'],low:true,advice:true,crest:true,message:true,sightings:['Gustrel','Coralith','Razorfinn','Emberfang','Mossback','Voltrix','Frosthorn','Zephyris'],
+   fire:{arrived:true,briefed:true,gloves:true,vents:['eastVent','westVent'],bridge:true,won:true,crown:true},
+   wood:{arrived:true,met:true,rubbing:true,runes:['dew','fern','sun'],open:true,victory:true,sigil:true,read:true},
+   storm:{arrived:true,brief:true,rods:['west','east'],cells:['west','east'],power:true,won:true,lens:true,reply:'terra'},
+   ice:{arrived:true,met:true,bells:['westBell','midBell','eastBell'],mirrors:['west','east'],
+    bridge:true,won:true,prism:true,decoded:true,echo:{step:4}},
+   wind:{arrived:true,met:true,flock:true,mills:['westMill','eastMill'],best:[6,7,9],won:true,plume:true,read:true,flight:{step:4}},
+   field:{cleared:[0,1,2,3,4,5,6,7],wild:['Gustrel']},
+   roads:{active:-1,won:[0,1,2,3,4,5,6],aurora:{step:9},cloud:{step:8,best:[5,6]}}};
+  await context.addInitScript(save=>{
+   if(window!==window.top||localStorage.getItem('scanbornLostChartV1'))return;
+   const lead={barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:65,xp:10,attack:23,defence:19};
+   localStorage.setItem('monsterCollection',JSON.stringify([lead]));
+   localStorage.setItem('scanbornStoryPartyV1',JSON.stringify({order:[lead.barcode],hp:[[lead.barcode,12]]}));
+   localStorage.setItem('scanbornLostChartV1',JSON.stringify(save));
+  },save);
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  async function story(){
+   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
+   return page.frames().find(f=>f.url().includes('/chart/index.html'))
+  }
+  await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
+  let frame=await story();
+  const press=(target,opts)=>options.hasTouch?target.tap(opts):target.click(opts);
+  async function tap(label){
+   const position=await frame.evaluate(label=>{
+    draw();
+    const b=buttons.find(o=>o.label===label);
+    if(!b)throw Error('Missing '+label+' in '+buttons.map(o=>o.label).join(', '));
+    return {x:b.x+b.w/2,y:b.y+b.h/2}
+   },label);
+   await press(frame.locator('#world'),{position})
+  }
+  async function visit(dest,expected){
+   const result=await frame.evaluate(dest=>{
+    go(dest);
+    for(let i=0;i<500&&(step||route.length||arrive);i++)moveFrame(160);
+    draw();
+    return modal?.type==='runCard'?modal.page:modal?.type
+   },dest);
+   assert.equal(result,expected,dest)
+  }
+  const reload=async()=>{await page.reload({waitUntil:'domcontentloaded'});frame=await story()};
+  const close=()=>frame.evaluate(()=>closePanel());
+  const target=async dest=>assert.equal(await frame.evaluate(()=>objective().target),dest);
+  const sequence=async(...labels)=>{for(const label of labels)await tap(label)};
+  const collect=async(a,b)=>{for(let i=a;i<b;i++)await visit('runKit'+i,'cache')};
+  async function glider(){
+   assert.equal(await frame.evaluate(()=>{
+    for(let i=0;i<500&&(step||route.length||arrive);i++)moveFrame(160);
+    draw();return modal?.page
+   }),'glider')
+  }
+  async function checkpoint(n){
+   const id='roadRival'+(n||'');
+   await target(id);await visit(id,'rivalIntro');
+   // Exercise the return from the arena. Squad combat is covered by story-arena.
+   assert.equal(await frame.evaluate(n=>{
+    openPanel('roadBattle',{i:7,n});endRouteBattle(7,true);closePanel();draw();return roadWins(7)
+   },n),n+1)
+  }
+  await visit('ironDock','arrival');await target('runGlider');
+  await tap('Search the glider');await glider();await sequence('Harness','Seat','Sail');
+  await visit('roadNote','chartNote');await visit('run_ada','duel');await collect(0,3);
+  await close();await sequence('Run map','Rivals','Finds','Flight 07','Route','Heal · Kit ×3');
+  await reload();await checkpoint(0);
+  await visit('runTicket','ticket');await sequence('—  •  •','•  •  —');
+  await visit('run_hugo','duel');await visit('runSpring','spring');await tap('Rest for free');
+  await collect(3,6);await checkpoint(1);
+  await visit('runBoiler','boiler');await sequence('Release','Coal  +2','Coal  +2','Coal  +2','Vent  −1','Release');
+  await visit('runMail','mail');await sequence('Bell','Wings');await visit('run_mei','duel');
+  await collect(6,10);await reload();await checkpoint(2);
+  await visit('runSwitch','switch');await sequence('Left','Centre','Right');await visit('run_kit','duel');
+  await collect(10,14);await checkpoint(3);
+  await sequence('Run map','Finds','‹  Previous','✓  Hill Spur');
+  assert.deepEqual(await frame.evaluate(()=>[player.x,player.y]),[69,13]);
+  await visit('runRadio','radio');await sequence('Short','Short','Long');
+  await visit('runCrane','crane');await sequence('Lift','Right  →','Right  →','Lift','←  Left','←  Left','←  Left','←  Left','Lower');
+  await visit('run_otto','duel');await collect(14,17);await checkpoint(4);
+  await visit('runTrain','train');await sequence('Engine','Last coach');await visit('run_tess','duel');await collect(17,20);
+  await tap('Open the letter');assert.equal(await frame.evaluate(()=>modal.page),'keepsake');
+  await sequence('Back to Finds','Flight 07','▷  Pine Hollow','Back to Flight 07');await reload();
+  assert.deepEqual(await frame.evaluate(()=>progress.roads.foundry),{step:8,found:Array.from({length:20},(_,i)=>i),used:1,rivals:[]});
+  await checkpoint(5);await visit('runVista','vista');await visit('eastRoad','shaftRide');
+  assert.equal(await frame.evaluate(()=>{leaveShaft();return scene}),'iron');await target('railSora');
+  const legacy=await frame.evaluate(()=>JSON.parse(chartHost.read()));delete legacy.roads.foundry;
+  await page.evaluate(p=>localStorage.setItem('scanbornLostChartV1',JSON.stringify(p)),legacy);
+  await reload();await frame.evaluate(()=>shaftRide(false));await target('westRoad');
+  await sequence('Run map','Flight 07','Pine Hollow');await glider();
+  await visit('westRoad','shaftRide');assert.equal(await frame.evaluate(()=>{leaveShaft();return scene}),'reach');
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('monsterCollection')).map(m=>m.barcode)),['FIRST-HUNT']);
   assert.deepEqual(errors,[])
  }finally{await context.close()}
 });

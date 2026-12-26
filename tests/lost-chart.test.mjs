@@ -906,3 +906,44 @@ test('Skyreach arena bridge requires local rivals, real course scores and a lit 
  assert.deepEqual(available('reach',{},false,6),[]);
  assert.deepEqual(available('pass'),[])
 });
+
+test('Foundry Run checks every reachable rivalry and gates only the next crossing duel on Flight 07',()=>{
+  const side=['ada','hugo','mei','kit','otto','tess'].map(key=>'foundry:'+key);
+  const main=['route:7','route:7:1','route:7:2','route:7:3','route:7:4','route:7:5'];
+  const ids=[...side,...main,'foundry:','foundry:Ada','foundry:otto:1','foundry:other','route:7:0','route:7:6','route:7:1:2'];
+  const base={active:7,won:[0,1,2,3,4,5,6]};
+  const at=(wins,step)=>({...base,beaten:[0,0,0,0,0,0,0,wins],foundry:{step}});
+  function available(roads,{beta=false,preview=false}={}){
+    const launched=[];
+    const {game,frame,slot}=fixture(beta,{battle:(id,finish,practice)=>{
+      assert.equal(practice,preview);
+      launched.push(id);return true
+    }});
+    const save=JSON.stringify({stage:4,roads});
+    game.start();frame().scanbornChart.write(save);
+    for(const id of ids){
+      game.close();game.start();
+      const host=frame().scanbornChart;host.ready();
+      const result=preview?host.practice(id,()=>{}):host.battle(id,()=>{});
+      assert.equal(result,launched.includes(id),id);
+      assert.equal(slot.value,save)
+    }
+    return launched
+  }
+  for(const [wins,step] of [1,2,4,5,7,8].entries()){
+    const open=[...side.slice(0,wins+1),...main.slice(0,wins)];
+    assert.deepEqual(available(at(wins,step)),[...open,main[wins]]);
+    assert.deepEqual(available({...base,beaten:at(wins,step).beaten}),open);
+    for(const invalid of [step-1,String(step),step-.5,9])assert.deepEqual(available(at(wins,invalid)),open);
+  }
+  const last=at(5,8);
+  for(const i of base.won)assert.deepEqual(available({...last,won:base.won.filter(j=>j!==i)}),[]);
+  for(const wins of [-1,1.5,'5',6])assert.deepEqual(available(at(wins,8)),[]);
+  assert.deepEqual(available({...last,active:6}),[]);
+  assert.deepEqual(available(last,{beta:true}),[]);
+  assert.deepEqual(available(last,{beta:true,preview:true}),[]);
+  assert.deepEqual(available(null,{preview:true}),[...side,...main]);
+  const legacy={active:7,won:[...base.won,7]};
+  assert.deepEqual(available(legacy),[...side,...main]);
+  assert.deepEqual(available({...legacy,foundry:{step:0}}),[...side,...main]);
+});

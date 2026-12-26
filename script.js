@@ -12861,6 +12861,20 @@ function storyOpponentPlan(id){
     const [trainer,squad,maxLevel,area]=rival;
     return {id,title:area+" · "+trainer,trainer,names:squad.split(" "),maxLevel};
   }
+  if(id.startsWith("foundry:")){
+    if(PUBLIC_BETA_CONTENT_LIMITS)return null;
+    const rival={
+      "foundry:ada":["Spotter Ada","Zephyris Luminala Ferravex",63],
+      "foundry:hugo":["Stoker Hugo","Cindercub Cindergeist Blazetail",64],
+      "foundry:mei":["Welder Mei","Voltrix Gravolith Gearmantis",65],
+      "foundry:kit":["Courier Kita","Gustrel Riptalon Prismwing",66],
+      "foundry:otto":["Driver Otto","Bouldrake Cragclaw Lavabastion",67],
+      "foundry:tess":["Inspector Tess","Stormvex Mourveil Ferravex",68]
+    }[id];
+    if(!rival)return null;
+    const [trainer,squad,maxLevel]=rival;
+    return {id,title:"Route 08 · "+trainer,trainer,names:squad.split(" "),maxLevel};
+  }
   if(id.startsWith("cloud:")){
     if(PUBLIC_BETA_CONTENT_LIMITS)return null;
     const rival={
