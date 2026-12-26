@@ -804,6 +804,7 @@ function fieldGuide(){
 }
 function lastScreen(){brine.complete()}
 function regionMap(){
+ if(inWood())return hollow.map(modal);
  if(flameMap(scene))return fall.map(modal);
  if(region()==='reef')return moonScenes.map(modal);
  if(region()==='cove')return brine.map(modal);

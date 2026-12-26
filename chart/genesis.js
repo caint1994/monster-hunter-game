@@ -1757,6 +1757,7 @@ function loadSlot(which='story',reset=false){
 function place(id,x,y,dir){
  if(!chartAllowsArea(id))return;
  if(flameMap(id))fall.init();
+ if(inWood(id))hollow.init();
  if(id==='reef'||id==='shrine'||reefRooms.includes(id)){
   progress.moon??=moonRecords(null,progress.low);
   moon.init()

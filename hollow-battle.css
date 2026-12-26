@@ -1,0 +1,137 @@
+/* Rootheart. The forecast keeps its own line above the two fighters. */
+#battleArena[data-root-phase] {
+  --root-sky:#123e50;
+  --root-light:#b1ffbc;
+  --root-rim:#3fb591;
+  --root-window:clamp(132px,28vw + 50px,190px)
+}
+#battleArena[data-root-phase="2"] {
+  --root-sky:#2e3655;
+  --root-light:#f7da7d;
+  --root-rim:#dda863
+}
+#battleArena[data-root-phase] #hollowBattlePulse:not([hidden]) {
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  padding:4px 0;margin:0 0 4px;min-height:27px;
+  font-size:clamp(11px,3.2vw,14px);font-weight:800;line-height:1.25;
+  background:linear-gradient(100deg,#18454a,#0b2331 50%,#18454a);
+  border-block:1px solid var(--root-rim);
+  text-align:center;color:var(--root-light)
+}
+#battleArena[data-root-phase] #hollowBattlePulse::before {
+  content:"";flex:none;width:9px;height:9px;background:var(--root-light);
+  border-radius:90% 0;box-shadow:0 0 8px var(--root-light)
+}
+#battleArena[data-root-state="bind"] #hollowBattlePulse:not([hidden]) {
+  background:#6b311f;color:#fff7ba;border-color:#ffc05c
+}
+#battleArena[data-root-state="bind"] #battleControls :is(#defendButton,[data-compact-label*="Pierce guard"]):enabled {
+  background:#74381d;color:#fff6ce;border-color:#ffc668;
+  box-shadow:inset 0 0 0 2px #ffba51,0 0 9px #ff7c4877
+}
+#battleArena[data-root-phase] .battle-stage-3d {
+  background:linear-gradient(180deg,var(--root-sky),#0a1b29 60%,#081929);
+  border-color:var(--root-rim)
+}
+#battleArena[data-root-phase] .battle-stage-3d .battle-monster {
+  background:linear-gradient(180deg,#0e192c88,transparent 18%,transparent 36%,#0b2130e8 65%,#0d1f33);
+  border:1px solid #89ecd23b;text-shadow:0 1px 3px #000
+}
+#battleArena[data-root-phase] .battle-monster h3 {color:#e3ffdc}
+#battleArena[data-root-phase] .battle-stage-3d::before {
+  content:"";position:absolute;inset:0 0 auto;pointer-events:none;z-index:-1;
+  width:100%;height:var(--root-window);transform:none;opacity:1;
+  background:
+   linear-gradient(transparent 77%,#0b2130),
+   url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 148' preserveAspectRatio='none'>\
+   <defs>\
+    <g id='bole'>\
+     <path d='M0 0H130L105 18 64 29 30 56 25 94 50 102 87 109 113 127 31 114 0 125Z' fill='%23092631'/>\
+     <path d='M55 29L99 13 126 8 82 7 65 16 28 25 13 51 6 94 14 91 21 58 43 41Z' fill='%2317544d'/>\
+     <path d='M0 110Q33 103 66 124T142 128Q106 141 71 131T0 129Z' fill='%23103d44'/>\
+     <path d='M14 101Q40 93 56 107T97 116L73 118 48 107Z' fill='%23447650'/>\
+     <path d='M0 0H157L143 10 121 13 112 22 97 19 67 33 75 18 55 22 54 14 35 20 38 10 0 31Z' fill='%23145a47'/>\
+     <path d='M63 31Q47 62 60 70T68 102M34 49Q50 64 38 92M96 16Q102 54 85 61' stroke='%234aa561' stroke-width='2' fill='none'/>\
+     <path d='M50 51Q39 48 43 39Q56 40 50 51M62 72Q75 74 77 64Q63 61 62 72M85 61Q82 49 92 49Q99 59 85 61M39 89Q27 83 30 74Q42 75 39 89' fill='%23a7dd75'/>\
+     <path d='M101 39L107 50 101 59 95 50Z' fill='%237dffbf'/>\
+     <path d='M67 101L71 109 67 116 62 109Z' fill='%23ffe797'/>\
+    </g>\
+   </defs>\
+   <path d='M100 111Q136 96 152 80L162 40 131 19 122 0H138L170 21 179 0H208L187 26 229 0H253L199 42 193 59Q196 99 266 112L240 112 192 94 208 119 180 101 157 126 158 99 134 108Z' fill='%2312363c'/>\
+   <path d='M123 104Q171 92 169 57T150 9M223 103Q178 82 189 40L208 22' fill='none' stroke='%233f8260' stroke-width='3'/>\
+   <path d='M176 35L186 55 176 76 166 55Z' stroke='%23a8ee93' stroke-width='2' fill='%23439770'/>\
+   <path d='M176 44L181 55 176 66 171 55Z' fill='%23f5ffff'/>\
+   <path d='M0 113Q63 119 136 112T277 111L360 107V148H0Z' fill='%2315505b'/>\
+   <path d='M76 116L142 119 106 120ZM155 122L195 120 183 124ZM117 129L151 126 160 129ZM241 116L320 115 271 120Z' fill='%2375d999'/>\
+   <use href='%23bole'/><use href='%23bole' transform='translate(360 0) scale(-1 1)'/>\
+   </svg>") center / 100% 100% no-repeat,
+   radial-gradient(ellipse at 50% 42%,var(--root-light),transparent 60%);
+}
+#battleArena[data-root-phase] .battle-stage-3d::after {
+  content:"";position:absolute;pointer-events:none;z-index:-1;top:5px;left:0;width:100%;
+  height:calc(var(--root-window) - 10px);opacity:.85;
+  background:
+   radial-gradient(circle at 8% 36%,#f9ff94 1px,transparent 2px),
+   radial-gradient(circle at 27% 42%,var(--root-light) 1px,transparent 2px),
+   radial-gradient(circle at 48% 70%,#fcffe0 1px,transparent 1.5px),
+   radial-gradient(circle at 56% 35%,var(--root-light) 1px,transparent 2px),
+   radial-gradient(circle at 75% 50%,#7bfca3 1px,transparent 2px),
+   radial-gradient(circle at 84% 12%,#fffab4 1px,transparent 2px);
+  background-size:47% 61%
+}
+@media (prefers-reduced-motion:no-preference) {
+  :root:not(.scanborn-reduced-motion) #battleArena[data-root-phase] .battle-stage-3d::after {
+    animation:rootheart-pollen 6s linear infinite alternate
+  }
+  :root:not(.scanborn-reduced-motion) #battleArena[data-root-state="bind"] .battle-stage-3d::after {
+    animation-duration:1.8s
+  }
+}
+@keyframes rootheart-pollen {to{background-position:26px -60%;opacity:.4}}
+@media (max-width:650px) and (max-height:740px) {
+  #battleArena[data-root-phase] {--root-window:clamp(108px,25vw + 30px,146px)}
+  #battleArena[data-root-phase] #hollowBattlePulse:not([hidden]) {min-height:20px;font-size:11px;padding-block:2px}
+}
+.scanborn-large-text #battleArena[data-root-phase] #hollowBattlePulse:not([hidden]) {font-size:16px}
+@media (max-width:360px) and (max-height:600px) {
+  #battleArena[data-root-phase] #battleUtility,#battleArena[data-root-phase] #hollowBattlePulse:not([hidden]){margin-bottom:2px}
+  :root:not(.scanborn-large-text) #battleArena[data-root-phase] #compactBattleControls #battleControls{grid-template-rows:56px 56px 44px}
+}
+
+/* A short, wide phone has room for moves beside the two combatants. */
+@media (orientation:landscape) and (min-width:540px) and (max-height:500px) {
+  body:has(#battleArena[data-root-phase][style*="block"]) {
+    padding:3px max(4px,env(safe-area-inset-right)) 3px max(4px,env(safe-area-inset-left))
+  }
+  .game:has(#battleArena[data-root-phase][style*="block"]) {display:flex;flex-direction:column}
+  #battleSection:has(#battleArena[data-root-phase][style*="block"]) {order:-3;padding:4px!important;margin:0;min-height:0}
+  #battleArena[data-root-phase] {--root-window:clamp(94px,32dvh,150px)}
+  #battleArena[data-root-phase] #battleUtility {grid-template-columns:1.2fr 1fr 1fr;margin:0 0 3px}
+  #battleArena[data-root-phase] #battleUtility #overloadPanel {grid-column:auto}
+  :root:not(.scanborn-large-text) #battleArena[data-root-phase] #battleUtility summary {font-size:clamp(11px,1.65vw,14px);padding:3px 5px}
+  :root:not(.scanborn-large-text) #battleArena[data-root-phase] #hollowBattlePulse:not([hidden]) {min-height:23px;font-size:13px;padding-block:2px}
+  #battleArena[data-root-phase] .battle-stage-3d {grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,2fr);gap:4px;padding:4px}
+  #battleArena[data-root-phase] .battle-stage-3d:has(#compactBattleControls>#battleControls)::before,
+  #battleArena[data-root-phase] .battle-stage-3d:has(#compactBattleControls>#battleControls)::after {width:48%}
+  .scanborn-comfortable-controls #battleArena[data-root-phase] .battle-stage-3d {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #battleArena[data-root-phase] .battle-stage-3d .battle-versus {grid-column:1/3;margin-top:13dvh}
+  #battleArena[data-root-phase] #battleMessageStrip {grid-column:1/3}
+  #battleArena[data-root-phase] #compactBattleControls {grid-column:3;grid-row:1/3;align-self:stretch}
+  #battleArena[data-root-phase] #compactBattleControls #battleControls {height:100%;margin:0;gap:4px;grid-template-rows:1fr 1fr .75fr}
+  :root:not(.scanborn-large-text) #battleArena[data-root-phase] #compactBattleControls #battleControls button {font-size:clamp(11px,1.45vw,14px);line-height:1.15;padding:3px}
+  #battleArena[data-root-phase] .battle-stage-3d .battle-monster {padding:3px;margin:0}
+  #battleArena[data-root-phase] .battle-stage-3d .creature-artwork {min-height:0!important}
+  #battleArena[data-root-phase] .battle-stage-3d .creature-artwork>img {height:clamp(72px,24dvh,140px)!important}
+  #battleArena[data-root-phase] .battle-stage-3d .type-identity-row :is(small,.monster-family-label) {display:none}
+  #battleArena[data-root-phase] .battle-stage-3d :is(h3,p,.signal-label){margin:2px 0;font-size:11px}
+  #battleArena[data-root-phase] .battle-stage-3d .health-bar {height:8px;margin:4px 0 0}
+  #battleArena[data-root-phase] .battle-stage-3d .type-identity-row {gap:2px;margin:0;flex-wrap:nowrap}
+  #battleArena[data-root-phase] .battle-stage-3d .battle-type-badge {padding:2px 4px;font-size:9px;line-height:1.3;letter-spacing:0}
+  #battleArena[data-root-phase] .battle-stage-3d .signal-label {gap:1px;font-size:9px;letter-spacing:0}
+  #battleArena[data-root-phase] .battle-stage-3d .signal-label span {white-space:nowrap}
+  #battleArena[data-root-phase] #battleLog {font-size:11px;margin:4px 0!important;padding:4px!important}
+}
+@media (orientation:landscape) and (min-width:540px) and (max-height:500px) and (max-width:735px) {
+  #battleArena[data-root-phase] .battle-stage-3d .type-identity-row .battle-type-badge:not(:first-child) {display:none}
+  #battleArena[data-root-phase] .battle-stage-3d p {font-size:10px}
+}
