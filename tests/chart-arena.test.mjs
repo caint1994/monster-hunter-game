@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const source=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
-const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','copper','aurora','cloudwalk','moonwake','moon-scenes','emberfall','hollow','spire','frostlock',
+const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','copper','aurora','cloudwalk','moonwake','moon-scenes','emberfall','hollow','spire','frostlock','skyreach',
   'dusk-and-starfall','undersea-and-emberdeep','wellspring','awakening','world','rivals','duels'];
 const scripts=chapters.map(name=>[name,new vm.Script(source('chart/'+name+'.js'),{filename:name+'.js'})]);
 
@@ -1027,4 +1027,78 @@ test('Cloudwalk discards unreachable progress and invalid scores at every checkp
   assert.equal(p.cloud.found.length,cap);assert.equal(p.cloud.used,cap);
   assert.deepEqual([...p.cloud.best],[0,0]);assert.equal(p.beaten[6]||0,n)
  }
+});
+
+function skyIslands(){
+ const w=world();
+ w.run(`scene='reach';progress.area=scene;progress.wind=newWind();progress.wind.arrived=true;
+  progress.field={wild:['Gustrel'],cleared:[7]};progress.sightings=['Gustrel'];
+  const station=k=>skyreach.meet(skyreach.items().find(o=>o.kind===k));
+  const enterSky=id=>{scene=progress.area=id;closePanel()};
+  const mills=()=>{progress.wind.flock=true;progress.sightings.push('Zephyris');progress.wind.mills=['westMill','eastMill']}`);
+ return w
+}
+
+test('Skyreach follows the missing mail through four clues, course gates and the Flight 07 beacon',()=>{
+ const {run,writes}=skyIslands();
+ const goal=k=>assert.equal(run('windGoal().target'),k);
+ const meet=k=>run("station('"+k+"')");
+ const input=(...keys)=>keys.forEach(i=>run('skyreach.choose('+i+')'));
+ const stage=n=>assert.equal(run('restoreWind(progress,true,[]).flight.step'),n);
+ goal('sora');meet('wingPost');input(1);stage(0);
+ run('progress.wind.met=true');goal('wingPost');meet('wingPost');input(0,3);stage(0);
+ input(1,1);stage(1);goal('Zephyris');
+ meet('wingPost');assert.equal(run('modal.page'),'letter');
+ run("mills();enterSky('aerie')");goal('wingVanes');meet('wingVanes');input(0,1);stage(1);
+ input(2);stage(2);goal('runWest');meet('wingTower');input(2,0,1);stage(2);
+ run('progress.wind.best=[4,5,0]');goal('wingTower');meet('wingTower');input(2,2,0,1);stage(2);
+ assert.equal(run('skyreach.canEnter()'),false);
+ input(2,0,1);stage(3);goal('runHigh');
+ run('progress.wind.best[2]=7');goal('eyeGate');assert.equal(run('skyreach.canEnter()'),true);
+ run("enterSky('eye');skyreach.tempest()");goal('wingBeacon');assert.equal(run('modal'),null);
+ meet('wingBeacon');input(1);stage(3);input(0);stage(4);goal('tempest');
+ assert.equal(writes.at(-1).wind.flight.step,4);
+ run('skyreach.tempest()');assert.equal(run('modal.page'),'guardian');
+ assert.equal(run('progress.wind.won||progress.wind.read'),false)
+});
+
+test('Skyreach preserves old passes, caps imported finds and keeps the log behind the Sky Plume',()=>{
+ const {run}=skyIslands();
+ run(`progress.wind.met=true;mills();progress.wind.best=[6,7,9];delete progress.wind.flight;
+  progress.wind=restoreWind(progress,true,[]);enterSky('eye');skyreach.tempest()`);
+ assert.equal(run('modal.page'),'guardian');assert.equal(run('restoreWind(progress,true,[]).flight.legacy'),true);
+ run('skyreach.log();skyreach.finish()');assert.equal(run('progress.wind.read'),false);
+ run("progress.wind.won=true;progress.wind.plume=true;skyreach.log()");
+ assert.equal(run('modal.page'),'log');run("modal.page='reply';skyreach.finish()");
+ assert.equal(run('restoreWind(progress,true,[]).read'),true);
+ const flight=run(`progress.wind.best=[4,0,9];progress.wind.flight={step:4,legacy:true,found:[-1,0,0,9,15,19,20],used:12,rivals:['nia','nia','ora','vale','other']};
+  restoreWind(progress,true,[]).flight`);
+ assert.equal(flight.step,0);assert.equal(flight.legacy,false);
+ assert.deepEqual([...flight.rivals],['nia','ora']);assert.deepEqual([...flight.found],[0,9]);assert.equal(flight.used,2)
+});
+
+test('All eight Skyreach rivals support retries, and the twenty kits only charge for successful heals',()=>{
+ const {run,settle,chartHost}=skyIslands();
+ run('progress.wind.met=true;mills();progress.wind.best=[6,7,9]');
+ for(const [area,keys] of Object.entries({reach:['nia','sol','reed'],aerie:['ora','finn','bea'],eye:['lark','vale']})){
+  run("enterSky('"+area+"')");
+  for(const key of keys){
+   const fight=()=>run("skyreach.meet(skyreach.people().find(o=>o.key==='"+key+"'));skyreach.engage()");
+   const id='sky:'+key;
+   fight();settle(id,{won:false});
+   assert.equal(run("progress.wind.flight.rivals.includes('"+key+"')"),false);
+   fight();settle(id);fight();settle(id,{checkpoint:false})
+  }
+  run('for(const o of skyreach.items().filter(o=>o.n!==undefined)){skyreach.meet(o);skyreach.meet(o)}');
+  assert.equal(run('skyreach.items().some(o=>o.n!==undefined)'),false)
+ }
+ const team={order:['A'],roster:[{code:'A',hp:5,max:5}]};
+ chartHost.party=op=>op?false:team;
+ run('const towns={refreshAfterBattle(){}};skyreach.heal()');
+ team.roster[0].hp=1;run('skyreach.heal()');assert.equal(run('progress.wind.flight.used'),0);
+ chartHost.party=op=>op==='centre'?true:team;
+ run('skyreach.heal(true);skyreach.heal()');
+ const saved=run('restoreWind(progress,true,[]).flight');
+ assert.equal(saved.used,1);assert.equal(saved.rivals.length,8);
+ assert.deepEqual([...saved.found],Array.from({length:20},(_,i)=>i))
 });

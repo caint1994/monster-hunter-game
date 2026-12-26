@@ -1648,7 +1648,9 @@ const fireNPC=[{x:20,y:20,kind:'cinder',skin:'cinder'}];
 const emberStops={ember:[8,24],mine:[19,28],heart:[10,17]};
 const liftStop={type:'site',kind:'upLift',name:'Crater lift',x:72,y:22,action:'Ride',w:56,h:42};
 function flameMap(id=region()){return Object.hasOwn(emberStops,id)}
-function wanderers(){return roamingHerd().filter(o=>!progress.field?.wild.includes(o.kind))}
+// The Skyreach flock is a story interaction even after a wild Gustrel was beaten on the coast.
+function visibleHerd(){return roamingHerd().filter(o=>o.flock||!progress.field?.wild.includes(o.kind))}
+function wanderers(){return visibleHerd().filter(o=>!o.flock)}
 function roamingHerd(){return scene==='fen'?fenHerd:scene==='iron'?ironHerd:scene==='reach'?windHerd:scene==='pass'?snowHerd:scene==='spire'?flashHerd:scene==='wood'?leafHerd:scene==='ember'?roamers:scene==='coast'?shoal:[]}
 function hasPyro(){return fireSpecies.some(k=>progress.sightings.includes(k))}
 function teamNames(){return progress.stage>0?['Tideclaw']:[]}

@@ -64,7 +64,7 @@ function resize(){
  if(scene==='sourcehall'||scene==='skyvault')Z=Math.min(Math.max(H/460,W/430),H/270);
  if(scene==='beacon')Z=Math.min(Math.max(H/440,W/398),H/235);
  if(scene==='shrine')Z=Math.min(Math.max(H/336,W/304),H/195);
- if(['pass','icefall','glacier'].includes(scene)||onMountain()||inWood()||flameMap(scene)||scene==='coast'||scene==='cove'||scene==='reef'||scene==='moonCave'||onRoad()&&[0,1,2,3,4,5,6].includes(progress.roads.active))Z=Math.min(Math.max(W/222,H/435),H/188,2.6);
+ if(inWind()||['pass','icefall','glacier'].includes(scene)||onMountain()||inWood()||flameMap(scene)||scene==='coast'||scene==='cove'||scene==='reef'||scene==='moonCave'||onRoad()&&[0,1,2,3,4,5,6].includes(progress.roads.active))Z=Math.min(Math.max(W/222,H/435),H/188,2.6);
  surface.width=Math.ceil(W/Z);surface.height=Math.ceil(H/Z);mainLayer=surface.getContext('2d');mainLayer.imageSmoothingEnabled=false;
  if(modal?.type==='fieldMenu')draw();
 }
@@ -78,7 +78,7 @@ function beings(){
  if(inDusk())return scene==='dusk'?portFolk:[];
  if(inFen())return scene==='fen'?fenFolk:[];
  if(inIron())return scene==='iron'?ironFolk:[];
- if(inWind())return scene==='reach'?windFolk:[];
+ if(inWind())return skyreach.people();
  if(inSnow())return frostlock.people();
  if(onMountain())return spire.people();
  if(inWood())return hollow.people();
@@ -90,7 +90,7 @@ function beings(){
 }
 function localPeople(){return typeof towns==='undefined'?[]:towns.positions()}
 function objects(){
- return [...baseObjects().filter(o=>o.type!=='wild'||!progress.field?.wild.includes(o.kind)),...localPeople()]
+ return [...baseObjects().filter(o=>o.type!=='wild'||o.flock||!progress.field?.wild.includes(o.kind)),...localPeople()]
 }
 function baseObjects(){
  if(onRoad())return roadObjects();
@@ -100,6 +100,7 @@ function baseObjects(){
   ...doors().map(b=>({...b,type:'building',action:'Enter'})),
   ...beings().map(p=>({...p,type:'person',action:'Talk'}))
  ];
+ if(inWind())return [...list,...windSites(),...skyreach.items()];
  if(inSnow())return [...list,...snowSites(),...frostlock.items()];
  if(onMountain())return [...list,...stormSites(),...spire.items()];
  if(inWood())return [...list,...woodSites(),...hollow.items()];
@@ -155,7 +156,7 @@ function objectFor(dest){
 function walkable(x,y){
  if(onRoad()&&x>=nextGate())return false;
  if(onRoad()&&progress.roads.active===5&&x===90&&y===62&&!aurora.open())return false;
- return x>=0&&x<world.W&&y>=0&&y<world.H&&!world.blocked.has(x+','+y)&&!beings().some(b=>b.x===x&&b.y===y)&&!localPeople().some(b=>b.x===x&&b.y===y)&&!wanderers().some(b=>b.x===x&&b.y===y)
+ return x>=0&&x<world.W&&y>=0&&y<world.H&&!world.blocked.has(x+','+y)&&!beings().some(b=>b.x===x&&b.y===y)&&!localPeople().some(b=>b.x===x&&b.y===y)&&!visibleHerd().some(b=>b.x===x&&b.y===y)
 }
 function nearObject(){
  let v=dirs[player.dir],front=loc(player.x+v[0],player.y+v[1]);
@@ -276,6 +277,7 @@ function interact(o,after=null){
  pause();if(o.type!=='building')player.dir=facing(player,o);
  if(reefRooms.includes(scene))return moon.inside(o,after);
  if(scene==='reef'&&moon.meet(o))return;
+ if(o.skyreach)return skyreach.meet(o);
  if(o.frost)return frostlock.meet(o);
  if(o.spire)return spire.meet(o);
  if(o.hollow)return hollow.meet(o);

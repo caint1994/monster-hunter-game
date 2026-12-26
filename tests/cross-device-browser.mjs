@@ -2329,3 +2329,120 @@ test(engineName+' / Cloudwalk, The Missing Flight, two glider courses and eighte
   assert.deepEqual(errors,[])
  }finally{await context.close()}
 });
+
+test(engineName+' / Skyreach, Flight 07, the Windway and Tempestalon in the Eye of the Storm',{timeout:180000},async()=>{
+ const [,options]=profiles.find(([name])=>/portrait/.test(name))||profiles[0];
+ const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ try{
+  await isolate(context);
+  const save={stage:4,area:'reach',sailed:true,lead:'Tideclaw',forged:true,rang:true,shell:true,visited:true,
+   wins:['rivenReef','nella'],low:true,advice:true,crest:true,message:true,sightings:['Gustrel','Coralith','Razorfinn','Emberfang','Mossback','Voltrix','Frosthorn'],
+   fire:{arrived:true,briefed:true,gloves:true,vents:['eastVent','westVent'],bridge:true,won:true,crown:true},
+   wood:{arrived:true,met:true,rubbing:true,runes:['dew','fern','sun'],open:true,victory:true,sigil:true,read:true},
+   storm:{arrived:true,brief:true,rods:['west','east'],cells:['west','east'],power:true,won:true,lens:true,reply:'terra'},
+   ice:{arrived:true,met:true,bells:['westBell','midBell','eastBell'],mirrors:['west','east'],
+    bridge:true,won:true,prism:true,decoded:true,echo:{step:4}},wind:{arrived:true},
+   field:{cleared:[0,1,2,3,4,5,6,7],wild:['Gustrel']},
+   roads:{active:-1,won:[0,1,2,3,4,5,6],aurora:{step:9},cloud:{step:8,best:[5,6]}}};
+  await context.addInitScript(save=>{
+   if(window!==window.top||localStorage.getItem('scanbornLostChartV1'))return;
+   const lead={barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:65,xp:10,attack:23,defence:19};
+   localStorage.setItem('monsterCollection',JSON.stringify([lead]));
+   localStorage.setItem('scanbornStoryPartyV1',JSON.stringify({order:[lead.barcode],hp:[[lead.barcode,12]]}));
+   localStorage.setItem('scanbornLostChartV1',JSON.stringify(save));
+  },save);
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  async function story(){
+   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
+   return page.frames().find(f=>f.url().includes('/chart/index.html'))
+  }
+  await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
+  let frame=await story();
+  const press=(target,opts)=>options.hasTouch?target.tap(opts):target.click(opts);
+  async function tap(label){
+   const position=await frame.evaluate(label=>{
+    draw();
+    const b=buttons.find(o=>o.label===label);
+    if(!b)throw Error('Missing '+label+' in '+buttons.map(o=>o.label).join(', '));
+    return {x:b.x+b.w/2,y:b.y+b.h/2}
+   },label);
+   await press(frame.locator('#world'),{position})
+  }
+  async function visit(dest,expected){
+   const result=await frame.evaluate(dest=>{
+    go(dest);
+    for(let i=0;i<500&&(step||route.length||arrive);i++)moveFrame(160);
+    draw();
+    return modal?.type==='skyCard'?modal.page:modal?.type
+   },dest);
+   assert.equal(result,expected,dest)
+  }
+  const reload=async()=>{await page.reload({waitUntil:'domcontentloaded'});frame=await story()};
+  const close=()=>frame.evaluate(()=>closePanel());
+  const target=async dest=>assert.equal(await frame.evaluate(()=>objective().target),dest);
+  const collect=async(a,b)=>{for(let i=a;i<b;i++)await visit('wingKit'+i,'find')};
+  const dialogue=()=>frame.evaluate(()=>{while(modal?.type==='dialogue')advance()});
+  async function fly(kind){
+   await visit(kind,'glider');await tap('Fly without timer');
+   assert.ok(await frame.evaluate(()=>{
+    while(modal.stage==='flying'){setLane(courses[modal.id].rings[modal.index]);passRing(modal)}
+    return modal.win
+   }))
+  }
+  await target('sora');await visit('sora','dialogue');await dialogue();
+  await target('wingPost');await visit('wingPost','post');await tap('11 g');await tap('15 g');
+  await reload();await target('Zephyris');
+  await visit('Zephyris','wild');await tap('Match signal');await frame.evaluate(()=>modal.seq.forEach(markChoice));
+  await visit('westMill','rotor');await target('Gustrel');
+  await visit('Gustrel','dialogue');await dialogue();await visit('eastMill','rotor');
+  await visit('wingSpring','spring');await tap('Rest for free');await visit('sky_nia','duel');await collect(0,8);
+  await visit('windLift','windRide');await frame.waitForFunction(()=>scene==='aerie');
+  await target('wingVanes');await visit('wingVanes','vanes');
+  for(const label of ['Left  ←','Centre  ←','Right  ←'])await tap(label);
+  await fly('runWest');await fly('runEast');await target('wingTower');
+  await visit('wingTower','tower');for(const note of ['Low','High','Low','Middle'])await tap(note);
+  await reload();await target('runHigh');await fly('runHigh');await visit('sky_ora','duel');await collect(8,15);
+  await visit('eyeGate',undefined);await target('wingBeacon');await visit('wingBeacon','beacon');await tap('•  •  —');
+  await visit('sky_lark','duel');await collect(15,20);await reload();await target('tempest');
+  assert.deepEqual(await frame.evaluate(()=>progress.wind.flight),{step:4,legacy:false,found:Array.from({length:20},(_,i)=>i),rivals:[],used:0});
+  await close();await tap('Flight map');await tap('Flight 07');await tap('▷  Sora’s letter');await tap('Back to Flight 07');
+  await visit('tempest','guardian');await tap('Battle Tempestalon');
+  const arena=page.locator('#battleArena'),pulse=page.locator('#tempestBattlePulse'),result=page.locator('#battleResult');
+  await pulse.waitFor({state:'visible'});assert.match(await pulse.textContent(),/Phase 1.*Tailwind/);
+  await noOverflow(page,'Tempestalon');
+  let caught=false,spent=false;
+  for(let i=0;i<32;i++){
+   await page.waitForFunction(()=>document.getElementById('battleResult').style.display==='block'||
+     !document.getElementById('attackButton').disabled);
+   if(await result.isVisible())break;
+   const state=await arena.getAttribute('data-tempest-state');
+   if(state==='dive'){
+    assert.match(await pulse.textContent(),/Guard/);
+    await press(page.locator('#defendButton'));caught=true
+   }else{
+    if(state==='eye')spent=true;
+    const breaker=page.locator('#breakerButton');
+    await press(await breaker.isEnabled()?breaker:page.locator('#attackButton'))
+   }
+  }
+  await result.waitFor({state:'visible'});
+  assert.ok(caught&&spent);assert.match(await result.locator('#battleResultTitle').textContent(),/VICTORY/);
+  assert.equal(await frame.evaluate(()=>JSON.parse(chartHost.read()).wind.won),true);
+  await press(result.getByRole('button',{name:'Continue story',exact:true}));
+  frame=await story();await tap('Take the Sky Plume');await tap('Read the log');await tap('Turn the page');
+  await tap('Look above the clouds');await tap('Keep exploring');await reload();await target('toAerie');
+  assert.equal(await frame.evaluate(()=>progress.wind.read),true);
+  const roster=await collection(page);
+  assert.deepEqual(roster.map(m=>m.barcode),['FIRST-HUNT']);assert.ok(roster[0].xp>10||roster[0].level>65);
+  const legacy={...save,area:'eye',sightings:[...save.sightings,'Zephyris'],wind:{arrived:true,met:true,flock:true,
+    mills:['westMill','eastMill'],best:[4,5,7],won:true,plume:true,read:true}};
+  await page.evaluate(p=>localStorage.setItem('scanbornLostChartV1',JSON.stringify(p)),legacy);
+  await reload();await visit('tempest','guardian');
+  assert.ok(await frame.evaluate(()=>buttons.some(b=>b.label==='Rematch Tempestalon')));
+  await visit('toAerie',undefined);await visit('downWind','windRide');await frame.waitForFunction(()=>scene==='reach');
+  await target('ironDock');await visit('ironDock',undefined);
+  assert.deepEqual(await frame.evaluate(()=>[scene,progress.roads.active,progress.wind.read]),['trail',7,true]);
+  assert.deepEqual(errors,[])
+ }finally{await context.close()}
+});

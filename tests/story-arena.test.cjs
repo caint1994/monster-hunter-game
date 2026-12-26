@@ -1298,3 +1298,150 @@ test("older Cloudwalk saves allow retries and rematches before investigating The
     assert.equal(app.bridge.read(),save);
   }
 });
+
+const skySlot=(area,overrides={})=>JSON.stringify({stage:4,area,wind:{arrived:true,met:true,mills:["westMill","eastMill"],best:[4,5,7],flight:{step:4},...overrides},roads:{active:-1,won:[0,1,2,3,4,5,6]}});
+const skyRivals=[
+  ["nia","Postie Nia","reach"],["sol","Kite Maker Sol","reach"],["reed","Pilot Reed","reach"],
+  ["ora","Glider Ora","aerie"],["finn","Navigator Finn","aerie"],["bea","Engineer Bea","aerie"],
+  ["lark","Scout Lark","eye"],["vale","Captain Vale","eye"]
+];
+test("Skyreach encounters check location, turbines and course records, with a clue gate only for Tempestalon",()=>{
+  const app=world();
+  for(const [id,area] of [...skyRivals.map(([key,,area])=>["sky:"+key,area]),["duel:windSpar","reach"],["duel:tempest","eye"]]){
+    const bad=[skySlot("pass"),skySlot(area,{arrived:false})];
+    if(area!=="reach")bad.push(skySlot(area,{mills:["westMill","westMill"]}));
+    if(area==="eye")for(const best of [[4,5,6],[4,4,7],[3,5,7],[6,8,9]])bad.push(skySlot(area,{best}));
+    if(id==="duel:tempest")bad.push(skySlot(area,{flight:{step:3}}));
+    for(const slot of bad){
+      app.bridge.write(slot);
+      assert.equal(app.bridge.battle(id,()=>{}),false,id);
+      assert.equal(app.bridge.paused,false);
+    }
+  }
+  for(const id of ["sky:","sky:nia:1","sky:Nia","sky:tempest"])assert.equal(app.bridge.plan(id),null);
+  for(const overrides of [{flight:undefined},{flight:{step:1,legacy:true}},{flight:{step:2},won:true}]){
+    const saved=world();
+    saved.bridge.write(skySlot("eye",overrides));
+    open(saved,"duel:tempest");
+  }
+});
+test("all eight Skyreach rivals have distinct teams and award solo Tideclaw EXP without captures or ladder edits",async()=>{
+  const teams=new Set();
+  for(const [key,trainer,area] of skyRivals){
+    const app=world([{...starter,level:25}]);
+    const slot=skySlot(area,{flight:{step:0}});
+    const id="sky:"+key,plan=app.bridge.plan(id);
+    assert.equal(plan.trainer,trainer);
+    assert.equal(plan.names.length,3);
+    assert.equal(new Set(plan.names).size,3);
+    teams.add(plan.names.join(" "));
+    app.bridge.write(slot);
+    const result=open(app,id);
+    assert.ok(app.el("battleLog").textContent.includes(trainer));
+    await fightWithBreaker(app,result);
+    assert.deepEqual(result,[true],id);
+    assert.ok(Number(metrics(app)["Squad EXP"])>0);
+    await returnToWorld(app);
+    assert.equal(app.bridge.read(),slot);
+    const saved=collection(app);
+    assert.deepEqual(saved.map(m=>m.barcode),[starter.barcode]);
+    assert.ok(saved[0].level>25||saved[0].xp>starter.xp,id);
+    for(const ladder of ["standardCleared","rivalCleared"])assert.equal(app.read("monsterDiscoveryExpansion")?.[ladder]||0,0);
+  }
+  assert.equal(teams.size,skyRivals.length);
+});
+test("Tempestalon retries start clear, twin dives need two Guards and the calm eye spends exactly the forecast bonus",async()=>{
+  const app=world([{...starter,level:25}]),slot=skySlot("eye");
+  app.bridge.write(slot);
+  const state=app.el("battleArena").dataset,pulse=app.el("tempestBattlePulse"),log=app.el("battleLog");
+  const loss=open(app,"duel:tempest");
+  await fight(app);
+  assert.deepEqual(loss,[false]);
+  assert.equal(state.tempestState,"settled");
+  await returnToWorld(app);
+  assert.equal(collection(app)[0].xp,starter.xp);
+  assert.equal(state.tempestPhase,undefined);
+  assert.equal(state.tempestState,undefined);
+  assert.equal(pulse.hidden,true);
+  for(let round=0;round<2;round++){
+    assert.ok(app.bridge.party("centre"));
+    const result=open(app,"duel:tempest");
+    assert.equal(state.tempestPhase,"1");
+    assert.equal(state.tempestState,"tailwind");
+    assert.match(pulse.textContent,/Hit for a gust/);
+    let gusts=0,twin=false;
+    for(let i=0;i<30&&!result.length;i++){
+      if(state.tempestState==="tailwind"){
+        await app.el("attackButton").click();
+        assert.match(log.textContent,/catch a gust/);
+        gusts=1;
+        if(!result.length)assert.equal(state.tempestState,"dive");
+      }else if(state.tempestState==="dive"){
+        const twice=pulse.textContent.includes("Guard twice");
+        if(twice){twin=true;assert.equal(state.tempestPhase,"2")}
+        assert.ok(pulse.textContent.includes("Gusts "+gusts));
+        await app.el("defendButton").click();
+        assert.match(log.textContent,/Timed Guard catches a gust/);
+        gusts++;
+        assert.equal(state.tempestState,twice?"dive":"eye");
+      }else{
+        assert.equal(state.tempestState,"eye");
+        const hp=app.el("playerHealthText").textContent;
+        const bonus=pulse.textContent.match(/Free hit (\+\d+ damage)/);
+        assert.ok(bonus);
+        await app.el("attackButton").click();
+        assert.ok(log.textContent.includes("Released "+gusts+" gusts for "+bonus[1]));
+        assert.equal(app.el("playerHealthText").textContent,hp);
+      }
+    }
+    assert.ok(twin);
+    assert.deepEqual(result,[true]);
+    assert.equal(state.tempestState,"settled");
+    assert.ok(Number(metrics(app)["Squad EXP"])>0);
+    await returnToWorld(app);
+    assert.equal(pulse.hidden,true);
+    assert.equal(app.bridge.read(),slot);
+    assert.deepEqual(collection(app).map(m=>m.barcode),[starter.barcode]);
+  }
+});
+test("unused Tempestalon gusts expire after one calm eye",async()=>{
+  const app=world([{...starter,level:25}]);
+  app.bridge.write(skySlot("eye"));
+  open(app,"duel:tempest");
+  await app.el("attackButton").click();
+  await app.el("defendButton").click();
+  assert.match(app.el("tempestBattlePulse").textContent,/Free hit \+/);
+  await app.el("defendButton").click();
+  await app.el("defendButton").click();
+  assert.match(app.el("tempestBattlePulse").textContent,/Guard now · Gusts 0/);
+});
+test("a solo Tideclaw can follow Tempestalon's forecast across levels and initiative rolls",async()=>{
+  for(const level of [18,50,63,77])for(const seed of [1,2]){
+    const app=world([{...starter,level}],{random:frostRandom(seed)});
+    app.bridge.write(skySlot("eye"));
+    const result=open(app,"duel:tempest");
+    for(let i=0;i<30&&!result.length;i++){
+      const dive=app.el("battleArena").dataset.tempestState==="dive";
+      await app.el(dive?"defendButton":app.el("elementalButton").disabled?"attackButton":"elementalButton").click();
+    }
+    assert.deepEqual(result,[true]);
+  }
+});
+test("Phase Shield absorbs a Tempestalon dive without cancelling a timed Guard or skipping the forecast",async()=>{
+  const app=world([{...starter,level:25}]);
+  app.bridge.write(skySlot("eye"));
+  open(app,"duel:tempest");
+  const state=app.el("battleArena").dataset,pulse=app.el("tempestBattlePulse"),panel=app.el("overloadPanel");
+  for(let i=0;i<15;i++){
+    if(state.tempestState==="dive"&&app.el("overloadValue").textContent==="Ready")break;
+    await app.el(state.tempestState==="dive"?"defendButton":"attackButton").click();
+  }
+  assert.equal(state.tempestState,"dive");
+  const cue=pulse.textContent,hp=app.el("playerHealthText").textContent;
+  await panel.listeners.click[0]({target:{closest:()=>({dataset:{overload:"firewall"}})},currentTarget:panel});
+  assert.match(app.el("battleLog").textContent,/Phase Shield/);
+  assert.equal(pulse.textContent,cue);
+  await app.el("defendButton").click();
+  assert.match(app.el("battleLog").textContent,/Timed Guard catches a gust! Phase Shield blocked/);
+  assert.equal(app.el("playerHealthText").textContent,hp);
+});

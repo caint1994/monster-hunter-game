@@ -1,0 +1,84 @@
+/* The storm sits behind the combatants. Its forecast stays outside the animation. */
+#battleArena[data-tempest-phase] {
+  --tempest-depth:#234776;--tempest-sky:#509cc7;--tempest-flash:#b8f8ff;--tempest-rim:#68dbec
+}
+#battleArena[data-tempest-phase="2"] {
+  --tempest-depth:#413172;--tempest-sky:#8274c5;--tempest-flash:#ffe0ff;--tempest-rim:#dfacf5
+}
+#battleArena[data-tempest-state="dive"] {
+  --tempest-rim:#ffc566;--tempest-flash:#ffecaa
+}
+#battleArena[data-tempest-state="eye"] {
+  --tempest-depth:#0d5259;--tempest-sky:#34aaa2;--tempest-flash:#defff3;--tempest-rim:#5bf0c5
+}
+#battleArena[data-tempest-phase] #tempestBattlePulse:not([hidden]) {
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  margin:0 0 4px;min-height:27px;padding:4px 0;text-align:center;
+  font-size:clamp(11px,3.2vw,14px);font-weight:800;line-height:1.25;
+  border-block:1px solid var(--tempest-rim);color:var(--tempest-flash);
+  background:linear-gradient(100deg,var(--tempest-depth),#0d1d34 50%,var(--tempest-depth))
+}
+#battleArena[data-tempest-phase] #tempestBattlePulse::before {
+  content:"";flex:none;width:14px;height:14px;background:currentColor;
+  clip-path:polygon(0 41%,45% 20%,77% 0,60% 36%,100% 20%,72% 58%,31% 92%,45% 53%)
+}
+#battleArena[data-tempest-state="dive"] #tempestBattlePulse:not([hidden]) {
+  background:linear-gradient(105deg,#522044,#63371d,#522044)
+}
+#battleArena[data-tempest-state="dive"] #tempestBattlePulse::before {
+  clip-path:polygon(10% 0,86% 0,58% 34%,92% 34%,22% 100%,38% 53%,7% 53%)
+}
+#battleArena[data-tempest-state="dive"] #battleControls #defendButton:enabled {
+  background:#743512;color:#fff9dd;border-color:#ffdb84;
+  box-shadow:inset 0 0 0 2px #ffbd53,0 0 8px #ffbd5355
+}
+#battleArena[data-tempest-state="eye"] #battleControls button.core-move:enabled {
+  border-color:#93ffe0;box-shadow:inset 0 0 0 1px #56e4bf
+}
+#battleArena[data-tempest-phase] .battle-stage-3d {
+  background:linear-gradient(180deg,var(--tempest-depth),#0d192e 58%,#081931);border-color:var(--tempest-rim)
+}
+#battleArena[data-tempest-phase] .battle-stage-3d .battle-monster {
+  background:linear-gradient(180deg,#0a172aaf,transparent 20%,transparent 40%,#0c172de8 64%,#0b1c33);
+  border:1px solid #c5e7ff3d;text-shadow:0 1px 3px #000
+}
+#battleArena[data-tempest-phase] :is(#playerBattleMonster,#enemyBattleMonster)>:is(h3,p) {
+  position:relative;color:#f1ffff;text-shadow:0 1px 3px #000
+}
+#battleArena[data-tempest-phase] .battle-stage-3d::before,
+#battleArena[data-tempest-phase] .battle-stage-3d::after {
+  content:"";position:absolute;inset:0 0 auto;pointer-events:none;z-index:-1;
+  width:100%;height:var(--guardian-window,clamp(132px,28vw + 50px,190px));transform:none;opacity:1
+}
+#battleArena[data-tempest-phase] .battle-stage-3d::before {
+  background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 148' preserveAspectRatio='none'>\
+    <path fill='%23152249' d='M0 0H360V49Q320 21 270 29Q358 36 280 71Q312 48 244 39Q74 22 102 65Q135 91 224 71Q100 114 37 61Q-3 20 163 17Q24 11 0 46Z'/>\
+    <path fill='%23385084' d='M0 65Q15 34 52 34Q76 18 119 18Q177 10 244 21Q91 10 39 45Q8 67 93 83Q38 82 0 65M266 73Q341 45 273 36Q329 31 360 52V76Q327 85 293 84Q337 75 319 57Z'/>\
+    <path fill='%239dddf6' d='M13 59Q20 79 133 86Q59 94 13 59M321 46Q366 66 229 79Q318 77 321 46M125 55Q145 33 240 48Q166 29 125 55'/>\
+    <path fill='%23deffff' d='M117 50Q115 31 204 32Q120 26 117 50M263 58Q246 74 154 68Q253 82 263 58'/>\
+    <path fill='%23acc2f5' d='M0 92Q9 76 31 95Q54 81 71 97Q95 85 110 105Q139 95 151 108Q169 101 180 123Q189 109 209 113Q233 92 255 103Q268 87 288 93Q307 77 324 92Q345 72 360 85V148H0Z'/>\
+    <path fill='%2349689e' d='M0 97Q12 85 31 98Q45 88 72 103Q98 90 105 111Q142 106 149 118Q186 105 193 127Q212 113 239 119Q247 101 265 110Q291 91 311 104Q318 85 335 99Q352 87 360 96V148H0Z'/>\
+    <path fill='%23172e56' d='M0 105L31 97 43 109 126 113 147 124 202 125 232 114 327 103 360 91V148H0Z'/>\
+    <path fill='none' stroke='%2393dfff' d='M0 112L33 102 43 113 126 117 147 128 202 129 232 118 327 107 360 95'/>\
+    <g fill='%231b2341' stroke='%23ffd380' stroke-width='1.4'><path id='b' d='M9 111L16 78 18 65 22 78 28 111ZM12 79L18 64 25 79Z'/>\
+    <use href='%23b' transform='translate(360 -9) scale(-1 1)'/></g></svg>") center / 100% 100% no-repeat,
+    radial-gradient(ellipse at 50% 36%,var(--tempest-flash) 1%,var(--tempest-sky) 22%,var(--tempest-depth) 72%)
+}
+#battleArena[data-tempest-state="tailwind"] .battle-stage-3d::after {
+  background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 156 91'><path stroke='%23c0e9fc' opacity='.8' fill='none' d='M1 30Q13 32 56 30M36 28H64M31 65H47M96 8H120M73 75Q100 77 136 75M95 78H116'/></svg>") center top/156px 91px
+}
+#battleArena[data-tempest-state="dive"] .battle-stage-3d::after {
+  background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 148' preserveAspectRatio='none'>\
+    <path fill='%23ffe474' d='M18 0L2 44 18 36 7 72 29 28 11 35 26 0M329 0L350 32 337 27 351 64 327 21 342 24 320 0M208 0L172 24 186 23 166 46 197 20 183 21 217 0'/>\
+    <path fill='%23ffffde' d='M22 0L6 39 23 33 7 72 28 29 10 36 24 0M207 0L174 23 189 22 166 46 195 21 182 22 212 0'/></svg>") center/100% 100% no-repeat
+}
+@media (prefers-reduced-motion:no-preference) {
+  :root:not(.scanborn-reduced-motion) #battleArena[data-tempest-state="tailwind"] .battle-stage-3d::after {
+    animation:skyreach-wind 2.3s linear infinite
+  }
+  :root:not(.scanborn-reduced-motion) #battleArena[data-tempest-state="dive"] .battle-stage-3d::after {
+    animation:skyreach-lightning 1.25s ease-in-out infinite alternate
+  }
+}
+@keyframes skyreach-wind {from{background-position:0 0}to{background-position:156px 0}}
+@keyframes skyreach-lightning {from{opacity:.55}to{opacity:1}}
