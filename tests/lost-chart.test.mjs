@@ -843,3 +843,41 @@ test('Frostlock respects the active area, previous chapter scope and route bound
   assert.equal(canFight(id,'summit',-1,false),false)
  }
 });
+
+test('Cloudwalk checks flight clues for new crossings while preserving old rematches and reachable side rivals',()=>{
+  const side=['tavi','zee','orris','veda','bryn'].map(key=>'cloud:'+key);
+  const main=['route:6','route:6:1','route:6:2','route:6:3','route:6:4'];
+  const ids=[...side,...main,'cloud:unknown','cloud:bryn:1','route:6:0','route:6:5','route:6:2:1'];
+  function available(roads,beta=false){
+    const launched=[];
+    const {game,frame,slot}=fixture(beta,{battle:id=>{launched.push(id);return true}});
+    game.start();
+    const save=JSON.stringify({stage:4,roads});
+    frame().scanbornChart.write(save);
+    for(const id of ids){
+      game.close();game.start();
+      const bridge=frame().scanbornChart;
+      bridge.ready();
+      assert.equal(bridge.battle(id,()=>{}),launched.includes(id),id);
+      assert.equal(slot.value,save);
+    }
+    return launched;
+  }
+  const base={active:6,won:[0,1,2,3,4,5]};
+  const at=(wins,step)=>({...base,beaten:[0,0,0,0,0,0,wins],cloud:{step}});
+  for(const [wins,step] of [1,3,4,6,8].entries()){
+    const previous=[...side.slice(0,wins+1),...main.slice(0,wins)];
+    assert.deepEqual(available(at(wins,step-1)),previous);
+    assert.deepEqual(available(at(wins,step)),[...previous,main[wins]]);
+    assert.deepEqual(available({...base,beaten:at(wins,0).beaten}),previous);
+    for(const invalid of [String(step),8.5,9])assert.deepEqual(available(at(wins,invalid)),previous);
+  }
+  const last=at(4,8);
+  assert.deepEqual(available({...last,active:5}),[]);
+  for(const n of base.won)assert.deepEqual(available({...last,won:base.won.filter(j=>j!==n)}),[]);
+  for(const wins of [-1,3.5,5,'4'])assert.deepEqual(available(at(wins,8)),[]);
+  assert.deepEqual(available(last,true),[]);
+  const legacy={active:6,won:[0,1,2,3,4,5,6]};
+  assert.deepEqual(available(legacy),[...side,...main]);
+  assert.deepEqual(available({...legacy,cloud:{step:0}}),[...side,...main]);
+});

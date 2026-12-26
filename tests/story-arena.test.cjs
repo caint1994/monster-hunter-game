@@ -1122,7 +1122,7 @@ function spineSlot(wins,step){
   return JSON.stringify({stage:4,roads:{active:5,won:[0,1,2,3,4],beaten:[0,0,0,0,0,wins],aurora:{step}}});
 }
 
-async function crossSpine(app,outcome){
+async function fightWithBreaker(app,outcome){
   // A lone Tideclaw can use Rift Breaker against opponents that resist Aqua.
   for(let t=0;t<32&&!outcome.length;t++){
     await app.el(app.el("breakerButton").disabled?"attackButton":"breakerButton").click();
@@ -1145,7 +1145,7 @@ test("Aurora Spine's five side teams and Masked Seeker give EXP without granting
     teams.add(plan.names.join(" "));
     const outcome=open(app,id);
     assert.ok(app.el("battleLog").textContent.includes(trainer));
-    await crossSpine(app,outcome);
+    await fightWithBreaker(app,outcome);
     assert.deepEqual(outcome,[true],trainer);
     assert.ok(Number(metrics(app)["Squad EXP"])>0);
     await returnToWorld(app);
@@ -1161,7 +1161,7 @@ test("a lone Tideclaw can pass all five Aurora Spine gates and retry a lost tran
     const app=world([{...starter,level:25}]);
     app.bridge.write(spineSlot(wins,step));
     const id=wins?"route:5:"+wins:"route:5",outcome=open(app,id);
-    await crossSpine(app,outcome);
+    await fightWithBreaker(app,outcome);
     assert.deepEqual(outcome,[true],id);
   }
   const app=world([{...starter,level:18}]);
@@ -1174,7 +1174,7 @@ test("a lone Tideclaw can pass all five Aurora Spine gates and retry a lost tran
   assert.equal(app.bridge.read(),spineSlot(4,7));
   app.bridge.party("centre");
   const retry=open(app,"aurora:mask");
-  await crossSpine(app,retry);
+  await fightWithBreaker(app,retry);
   assert.deepEqual(retry,[true]);
   await returnToWorld(app);
   app.bridge.write(spineSlot(4,8));
@@ -1240,4 +1240,61 @@ test('Frosttitan resets for retry and rematch, forecasts Whiteout and rewards ti
     assert.equal(app.bridge.read(),frostSlot('icevault'));assert.equal(collection(app).length,1)
    }
  }
+});
+
+test("a solo Tideclaw can beat all ten Cloudwalk trainers and gain EXP without captures or ladder changes", async()=>{
+  const teams=new Set(), trainers=new Set();
+  const side=[
+    ["tavi","Courier Tavi"],["zee","Glider Zee"],["orris","Observer Orris"],
+    ["veda","Engineer Veda"],["bryn","Captain Bryn"]
+  ];
+  for(const [wins,step] of [1,3,4,6,8].entries()){
+    const [key,trainer]=side[wins];
+    for(const id of ["cloud:"+key,wins?"route:6:"+wins:"route:6"]){
+      const app=world([{...starter,level:25}]);
+      const slot=JSON.stringify({stage:4,roads:{active:6,won:[0,1,2,3,4,5],beaten:[0,0,0,0,0,0,wins],cloud:{step}}});
+      app.bridge.write(slot);
+      const plan=app.bridge.plan(id);
+      assert.equal(plan.maxLevel,id.startsWith("cloud:")?55+wins:26);
+      if(id.startsWith("cloud:"))assert.equal(plan.trainer,trainer);
+      assert.equal(plan.names.length,3);
+      assert.equal(new Set(plan.names).size,3);
+      trainers.add(plan.trainer);
+      teams.add(plan.names.join(" "));
+      const outcome=open(app,id);
+      assert.ok(app.el("battleLog").textContent.includes(plan.trainer));
+      await fightWithBreaker(app,outcome);
+      assert.deepEqual(outcome,[true],id);
+      assert.ok(Number(metrics(app)["Squad EXP"])>0);
+      await returnToWorld(app);
+      assert.equal(app.bridge.read(),slot);
+      const saved=collection(app);
+      assert.deepEqual(saved.map(m=>m.barcode),[starter.barcode]);
+      assert.ok(saved[0].level>25||saved[0].xp>starter.xp,id);
+      for(const ladder of ["standardCleared","rivalCleared"])assert.equal(app.read("monsterDiscoveryExpansion")?.[ladder]||0,0);
+    }
+  }
+  assert.equal(teams.size,10);
+  assert.equal(trainers.size,10);
+});
+
+test("older Cloudwalk saves allow retries and rematches before investigating The Missing Flight",async()=>{
+  const app=world([{...starter,level:25}]);
+  const save=JSON.stringify({stage:4,roads:{active:6,won:[0,1,2,3,4,5,6]}});
+  app.bridge.write(save);
+  for(const id of ["cloud:","cloud:bryn:1","cloud:Bryn","route:6:5"])assert.equal(app.bridge.plan(id),null);
+  const loss=open(app,"cloud:bryn");
+  await fight(app,true);
+  assert.deepEqual(loss,[false]);
+  await returnToWorld(app);
+  assert.equal(collection(app)[0].xp,starter.xp);
+  assert.equal(app.bridge.read(),save);
+  for(const id of ["cloud:bryn","cloud:bryn","route:6:4"]){
+    assert.ok(app.bridge.party("centre"));
+    const result=open(app,id);
+    await fightWithBreaker(app,result);
+    assert.deepEqual(result,[true],id);
+    await returnToWorld(app);
+    assert.equal(app.bridge.read(),save);
+  }
 });

@@ -12773,6 +12773,19 @@ function storyOpponentPlan(id){
     const [trainer,squad,maxLevel]=rival;
     return {id,title:"Frostlock Pass · "+trainer,trainer,names:squad.split(" "),maxLevel};
   }
+  if(id.startsWith("cloud:")){
+    if(PUBLIC_BETA_CONTENT_LIMITS)return null;
+    const rival={
+      "cloud:tavi":["Courier Tavi","Gustrel Emberfang Terravex",55],
+      "cloud:zee":["Glider Zee","Zephyris Prismwing Frosthorn",56],
+      "cloud:orris":["Observer Orris","Luminala Coralith Gearmantis",57],
+      "cloud:veda":["Engineer Veda","Ferravex Cragclaw Voltrix",58],
+      "cloud:bryn":["Captain Bryn","Glacierfang Blazetail Stormvex",59]
+    }[id];
+    if(!rival)return null;
+    const [trainer,squad,maxLevel]=rival;
+    return {id,title:"Route 07 · "+trainer,trainer,names:squad.split(" "),maxLevel};
+  }
   if(id.startsWith("aurora:")){
     if(PUBLIC_BETA_CONTENT_LIMITS)return null;
     const rival={
