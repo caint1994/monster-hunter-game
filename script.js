@@ -12701,6 +12701,21 @@ function storyOpponentPlan(id){
     const [trainer,squad,maxLevel]=rival;
     return {id,title:"Route 5 · "+trainer,trainer,names:squad.split(" "),maxLevel};
   }
+  if(id.startsWith("aurora:")){
+    if(PUBLIC_BETA_CONTENT_LIMITS)return null;
+    const rival={
+      "aurora:fen":["Scout Fen","Gustrel Frosthorn Cindercub",49],
+      "aurora:mari":["Medic Mari","Luminala Mossback Coralith",50],
+      "aurora:kit":["Sledder Kito","Zephyris Cragclaw Blazetail",51],
+      "aurora:orin":["Climber Orin","Gravolith Frosthorn Ferravex",52],
+      "aurora:vale":["Archivist Vale","Terravex Emberfang Prismwing",53],
+      "aurora:mask":["Masked Seeker","Prismwing Gearmantis Stormvex",54]
+    }[id];
+    if(!rival)return null;
+    const [trainer,squad,maxLevel]=rival;
+    const title=id==="aurora:mask"?"The Ghost Transmission":"Route 06";
+    return {id,title:title+" · "+trainer,trainer,names:squad.split(" "),maxLevel};
+  }
   if(id.startsWith("spire:")){
     if(PUBLIC_BETA_CONTENT_LIMITS)return null;
     const rival={
