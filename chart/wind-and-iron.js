@@ -1394,11 +1394,11 @@ const windFolk=[
 ];
 const windHerd=['Zephyris','Gustrel'].map((kind,i)=>{
  const x=i?38:9,y=26;
- return {kind,i,x,y,type:'wild',action:i?'Call':'Meet',home:{x,y},dir:i?'left':'right',t:0,phase:0,next:380*i}
+ return {kind,i,x,y,flock:kind==='Gustrel',type:'wild',action:i?'Call':'Meet',home:{x,y},dir:i?'left':'right',t:0,phase:0,next:380*i}
 });
 const inWind=(id=scene)=>Object.hasOwn(windStops,id);
 function newWind(){
- return {arrived:false,met:false,flock:false,mills:[],best:[0,0,0],won:false,plume:false,read:false,parcel:false,delivered:false,spar:false,pin:false}
+ return {flight:{step:0,legacy:false,found:[],rivals:[],used:0},arrived:false,met:false,flock:false,mills:[],best:[0,0,0],won:false,plume:false,read:false,parcel:false,delivered:false,spar:false,pin:false}
 }
 function restoreWind(data,ok,sightings){
  const s=newWind(),v=data.wind;
@@ -1421,17 +1421,18 @@ function restoreWind(data,ok,sightings){
  s.read=s.plume&&v.read===true;s.parcel=s.mills.length===2&&v.parcel===true;
  s.delivered=s.parcel&&v.delivered===true;s.spar=v.spar===true;
  s.pin=perfectWing(s)&&v.pin===true;
+ skyreach.restore(s,v.flight);
  return s
 }
 function windChart(id){
  const s=progress.wind;
- if(id==='eye')return maps.eye=maps.eye??buildEye();
+ if(id==='eye')return maps.eye=maps.eye??expandSkyreach(buildEye(),'eye');
  if(id==='reach'){
   const on=s.mills.length===2;
-  return maps[on?'windCity':'stillCity']=maps[on?'windCity':'stillCity']??buildSkyreach(on)
+  return maps[on?'windCity':'stillCity']=maps[on?'windCity':'stillCity']??expandSkyreach(buildSkyreach(on),'reach')
  }
  const linked=courseDone(2);
- return maps[linked?'aerieOpen':'aerieClosed']=maps[linked?'aerieOpen':'aerieClosed']??buildAerie(linked)
+ return maps[linked?'aerieOpen':'aerieClosed']=maps[linked?'aerieOpen':'aerieClosed']??expandSkyreach(buildAerie(linked),'aerie')
 }
 function windSites(){
  const site=(kind,name,x,y,w,h,action='Ride')=>({kind,name,x,y,w,h,action,type:'site'});
@@ -1452,6 +1453,8 @@ function windPins(){
 }
 function windGoal(){
  const s=progress.wind,goal=(target,title)=>({target,title});
+ const clue=skyreach.goal();
+ if(clue)return clue;
  if(scene==='eye'){
   if(!s.won)return goal('tempest','Face Tempestalon');
   if(!s.plume)return goal('tempest','Take the Sky Plume');
@@ -1473,9 +1476,10 @@ function windGoal(){
  if(!s.read)return goal('windLift','Ride the wind lift');
  if(s.parcel&&!s.delivered)return goal('airPip','Deliver Pip’s parcel');
  if(perfectWing()&&!s.pin)return goal('sora','Collect Gold Wings');
+ if(!progress.roads.won.includes(7))return goal('ironDock','To Foundry Run');
  if(!s.spar)return goal('windRiven','Challenge Riven');
  if(!s.parcel)return goal('windLift','Find Pip’s parcel');
- return goal('airHome','Fly to Frostlock')
+ return goal('ironDock','To Ironveil')
 }
 function windLog(){
  const s=progress.wind;
@@ -1509,12 +1513,14 @@ function windMeet(o){
   case 'airHome':boardShip('pass');break;
   case 'sora':
    if(!s.met)talk('sora',[
-    'That chart from Frostlock belonged to my mother. Her last flight took her straight into the eye of this storm.',
+    progress.roads.cloud?.step===8?'You opened Mum’s case on Cloudwalk? Those little brass wings were for me. I waited at berth seven until the lamps went out.':'That chart from Frostlock belonged to my mum, Pilot Iona. She flew Flight 07 into the eye of the storm.',
+    'The sorting office just found a bag of her mail. Help me find the letter with my wings inside.',
     'I know that call! That Gustrel from your notes grew up here. It used to race Zephyris between the two windmills.',
     'Find Zephyris on the west island. Then call Gustrel’s flock on the east. We need both mills to lift us above the clouds.'
-   ],progress.sightings.includes('Zephyris')?'Start the west mill':'Find Zephyris',()=>{s.met=true;remember();go(windGoal().target)});
+   ],'Find the letter',()=>{s.met=true;remember();go(windGoal().target)});
    else if(perfectWing()&&!s.pin)talk('sora',['Every ring on all three courses! My mother wore these on her first flight. I think you should have them.'],'Take Gold Wings',()=>{s.pin=true;remember();toast('Gold Wings added to your guide.')});
    else if(s.read)talk('sora',[s.pin?'Keep those wings polished. You’ve earned them.':'Try the glider launches again. Fly through every ring on all three routes to earn Gold Wings. Both flight modes count.']);
+   else if(!skyreach.record().step)help('The sorting office is on the far eastern island. Look for Mum’s red envelopes.');
    else help(!progress.sightings.includes('Zephyris')?'Meet Zephyris across the west bridge. Match its signal or win a battle.':s.mills.length<2?'Zephyris can start the west mill. Call the flock below Pip and Gustrel can start the east one.':'Ride the lift at the north end of the square.');break;
   case 'Gustrel':
    if(!s.met){help('That call sounds familiar. Meet me in the harbour first.');break}
@@ -1549,12 +1555,13 @@ function windMeet(o){
   }
   case 'eyeGate':
    if(!courseDone(2)){help('Clear the high course to reach the storm gate.');break}
+   if(!skyreach.canEnter()){help('The storm is covering the landing lights. Find the wind signal at the tower.');break}
    enterRegion('eye',11,17,'up');toast('Eye of the Storm');break;
   case 'toAerie':enterRegion('aerie',19,6,'down');toast('The Windway');break;
   case 'tempest':
    if(s.won&&!s.plume){takePlume();break}
    if(s.plume&&!s.read){openLog();break}
-   talk('sora',s.read?['The air is clear. Ready for another flight with Tempestalon?']:['There’s a brass tube tied to Tempestalon’s leg. It’s carrying the missing flight log!','Tempestalon rides the storm. Guard to soften its hits and build up Signal.'],s.read?'Rematch':'Start battle',()=>lineup('tempest'));break;
+   skyreach.tempest();break;
   default:return false
  }
  return true
@@ -1570,11 +1577,7 @@ function takePlume(){
 }
 function openLog(){
  if(!progress.wind.plume)return;
- talk('sora',[
-  'It’s her handwriting. “Sora, if you find this, I followed a signal below the storm. Tempestalon stayed behind to guide you.”',
-  progress.storm.reply==='terra'?'There’s a sketch of the roots Terra showed you. They twist around a railway deep underground.':'She drew the scanner from Lyra’s lab. A wire from it runs all the way down to an underground railway.',
-  'Her last entry is dated yesterday. She’s alive! And now we know where she landed. Ironveil, the city beneath the mountains.'
- ],'Look above the clouds',()=>{progress.wind.read=true;remember();openPanel('horizon',{started:now})})
+ skyreach.log()
 }
 ;
 

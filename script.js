@@ -914,6 +914,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if(leaving.roots)clearRootheartArena();
       if(leaving.spire)clearSpireArena();
       if(leaving.frost)clearFrostArena();
+      if(leaving.tempest)clearTempestArena();
       settleArenaEncounter(leaving,false);
       battleArena.style.display="none";
       battleAgainButton.hidden=false;
@@ -11022,6 +11023,44 @@ function clearFrostArena(){
   if(strip){strip.hidden=true;strip.textContent="";}
 }
 
+// The Eye of the Storm. Commit each forecast once, before the player picks
+// a move. Passing half HP cannot add a surprise dive to a sequence in flight.
+function forecastTempest(b){
+  const storm=b.tempest;
+  if(storm.turn===b.turn)return;
+  storm.turn=b.turn;
+  if(storm.phase===1&&b.enemyHP<=b.enemyMaxHP/2){
+    storm.phase=2;
+    bossVisual("Twin dives",true);
+  }
+  if(storm.state==="tailwind"){
+    storm.state="dive";
+    storm.dives=storm.phase;
+  }else if(storm.state==="dive"){
+    if(--storm.dives===0)storm.state="eye";
+  }else{
+    storm.state="tailwind";
+    storm.gusts=0;
+  }
+  storm.bonus=storm.state==="eye"?Math.ceil(b.enemyMaxHP*.08*storm.gusts):0;
+  battleArena.dataset.tempestPhase=String(storm.phase);
+  battleArena.dataset.tempestState=storm.state;
+  const strip=document.getElementById("tempestBattlePulse");
+  if(strip){
+    strip.hidden=false;
+    const cue=storm.state==="tailwind"?"Tailwind · Hit for a gust":
+      storm.state==="dive"?(storm.dives>1?"Twin dive · Guard twice":"Dive · Guard now")+" · Gusts "+storm.gusts:
+      "Calm eye · Free hit"+(storm.bonus?" +"+storm.bonus+" damage":"");
+    strip.textContent="Phase "+storm.phase+"/2 · "+cue;
+  }
+}
+function clearTempestArena(){
+  delete battleArena.dataset.tempestPhase;
+  delete battleArena.dataset.tempestState;
+  const strip=document.getElementById("tempestBattlePulse");
+  if(strip){strip.hidden=true;strip.textContent="";}
+}
+
 function updateBattleSignals() {
   if (!currentBattle) return;
   playerSignalText.textContent = currentBattle.playerSignal + " / " + MAX_SIGNAL;
@@ -11034,6 +11073,7 @@ function updateBattleSignals() {
   if(!battleFinished&&currentBattle.roots)updateRootBind(currentBattle);
   if(!battleFinished&&currentBattle.spire)updateSkyDive(currentBattle);
   if(!battleFinished&&currentBattle.frost)updateWhiteout(currentBattle);
+  if(!battleFinished&&currentBattle.tempest)forecastTempest(currentBattle);
   if(battleFinished){
     updateBattleHealth();storeActiveSquadState();saveActiveRivalState();
     renderSquadRoster();renderRivalRoster();return;
@@ -11624,6 +11664,7 @@ function resetBattleEndPresentation(){
   if(battleArena.dataset.rootPhase)clearRootheartArena();
   if(battleArena.dataset.spirePhase)clearSpireArena();
   if(battleArena.dataset.frostPhase)clearFrostArena();
+  if(battleArena.dataset.tempestPhase)clearTempestArena();
   document.getElementById("battleUtility").inert=false;
   document.getElementById("easyBattleControls").inert=false;
   battleControls.inert=false;
@@ -11658,6 +11699,11 @@ function finishBattle(won, message) {
     battleArena.dataset.frostState="settled";
     const strip=document.getElementById("frostBattlePulse");
     if(strip)strip.textContent=won?"Aurora Vault · The ice sings":"Aurora Vault · Snow falls again";
+  }
+  if(completedBattle.tempest){
+    battleArena.dataset.tempestState="settled";
+    const strip=document.getElementById("tempestBattlePulse");
+    if(strip)strip.textContent=won?"Tempestalon lands · The sky clears":"The storm closes in";
   }
   if(completedBattle.arenaEncounter)settleArenaEncounter(completedBattle,won);
   // The combat outcome is committed now, but the live stage must not reflow
@@ -12136,6 +12182,14 @@ function enemyAttack(previousAction = "") {
 
   const condition=conditionTurn("enemy");
   previousAction+=" "+condition.note;
+  const tempest=currentBattle.tempest;
+  if(tempest?.state==="eye"){
+    playerIsDefending=false;
+    shieldCapsuleActive=false;
+    battleLog.textContent="TURN "+currentBattle.turn+": "+previousAction+" Tempestalon circles without striking.";
+    updateBattleSignals();
+    return;
+  }
   if(currentBattle.spire?.grounded){
     playerIsDefending=false;
     shieldCapsuleActive=false;
@@ -12203,7 +12257,7 @@ function enemyAttack(previousAction = "") {
     currentBattle.turn-(currentBattle.lastEnemyRoleTurn||-3)>=3;
   const lethal=advancedAI?finishingHit:normalDamage>=currentBattle.playerHP&&!playerIsDefending;
   // Oaklord draws life only through unblocked roots, never a second Team Heal.
-  if(!wave&&!roots&&!dive&&!ice&&!heat?.surge&&!clearFirewall&&roleReady&&!lethal&&!bossAwakened&&!canBreakGuard){
+  if(!wave&&!roots&&!dive&&!ice&&!tempest&&!heat?.surge&&!clearFirewall&&roleReady&&!lethal&&!bossAwakened&&!canBreakGuard){
     let roleMessage="",roleCost=40;
     if(role==="tank"&&aboutToBeHit&&!currentBattle.enemyGuard&&currentBattle.enemyHP<currentBattle.enemyMaxHP*0.7){
       currentBattle.enemyGuard=true;
@@ -12248,7 +12302,7 @@ function enemyAttack(previousAction = "") {
       return;
     }
   }
-  const shouldGuard = !wave && !roots && !currentBattle.spire && !ice && !heat && !clearFirewall && currentBattle.turn > 1 &&
+  const shouldGuard = !wave && !roots && !currentBattle.spire && !ice && !tempest && !heat && !clearFirewall && currentBattle.turn > 1 &&
     currentBattle.enemyHP < currentBattle.enemyMaxHP * 0.47 &&
     aboutToBeHit && !currentBattle.enemyGuard &&
     (advancedAI?!finishingHit:currentBattle.playerHP>normalDamage) &&
@@ -12290,6 +12344,14 @@ function enemyAttack(previousAction = "") {
     damage=Math.max(Math.ceil(minimum),getMoveDamage(enemy,player,strength,true));
     specialMotion=true;
     action=enemy.name+" calls "+wave+" for ";
+  } else if(tempest?.state==="dive"){
+    damage=Math.max(Math.ceil(currentBattle.playerMaxHP*.30),getMoveDamage(enemy,player,1.85,true));
+    specialMotion=true;
+    action=enemy.name+" uses Thunderhead Dive for ";
+  } else if(tempest){
+    damage=normalDamage;
+    enemyCore="physical";
+    action=enemy.name+" rides the tailwind for ";
   } else if(ice?.whiteout){
     const awake=ice.phase===2;
     damage=Math.max(Math.ceil(currentBattle.playerMaxHP*(awake ? .32 : .25)),
@@ -12400,9 +12462,17 @@ function enemyAttack(previousAction = "") {
     damage=hit.damage;
   }
 
+  // Catch the gust even if a charged Phase Shield absorbs the remaining hit.
+  const caughtGust=tempest?.state==="dive"&&playerIsDefending;
+  if(caughtGust)tempest.gusts++;
   if(currentBattle.overload?.firewall){
     globalThis.window?.ScanbornBattleFX?.event("player","firewall-block");
     currentBattle.overload.firewall=false;
+    if(caughtGust){
+      previousAction+=" Timed Guard catches a gust!";
+      playerIsDefending=false;
+      shieldCapsuleActive=false;
+    }
     battleLog.textContent="TURN "+currentBattle.turn+": "+previousAction+" Phase Shield blocked "+enemy.name+"’s attack!";
     battleEffect("player",null,"guard",false,"Phase Shield");
     updateBattleSignals();
@@ -12426,7 +12496,7 @@ function enemyAttack(previousAction = "") {
     const factor = shieldCapsuleActive
       ? (breakingGuard ? 0.55 : 0.25)
       : (breakingGuard ? 0.8 : 0.5);
-    const guardedDamage=wave||dive||ice?.whiteout||heat?.surge||roots?.bind ? (shieldCapsuleActive ? .10 : .20) : factor;
+    const guardedDamage=wave||dive||tempest?.state==="dive"||ice?.whiteout||heat?.surge||roots?.bind ? (shieldCapsuleActive ? .10 : .20) : factor;
     damage = Math.max(1, Math.ceil(damage * guardedDamage));
     const shieldText = shieldCapsuleActive
       ? "Shield Capsule absorbed the impact"
@@ -12438,6 +12508,8 @@ function enemyAttack(previousAction = "") {
       const gain=Math.min(25,MAX_SIGNAL-currentBattle.playerSignal);
       gainSignal("player",gain);
       action="Timed Guard grounds Sky Dive! "+(gain?"+"+gain+" Signal. ":"Signal full. ");
+    }else if(caughtGust){
+      action="Timed Guard catches a gust from Thunderhead Dive! ";
     }else if(heat?.surge){
       heat.exposed=true;
       action=enemy.name+" unleashes Magma Surge! Timed Guard cools the armour. ";
@@ -12467,7 +12539,7 @@ function enemyAttack(previousAction = "") {
   }
   // Story guardians use their species' own battle animations.
   const enemyMove=wave?(tide.phase===3?surgeFor(enemy).name:speciesMove(enemy,true)):
-    ice?.whiteout||dive||heat?.surge||roots?.bind?surgeFor(enemy).name:
+    ice?.whiteout||dive||tempest?.state==="dive"||heat?.surge||roots?.bind?surgeFor(enemy).name:
     usedSpecialty?coreMoves[enemyCore].name:enemyCore==="breaker"?"Rift Breaker":enemyCore?speciesMove(enemy,secondaryMove):
     jamHit?"Signal Jam":specialMotion?bossMember?.bossMove:"Power Strike";
   const feedbackAffinity=!breakingGuard&&(enemyCore||specialMotion)&&globalThis.window?.scanbornReactions
@@ -12773,6 +12845,22 @@ function storyOpponentPlan(id){
     const [trainer,squad,maxLevel]=rival;
     return {id,title:"Frostlock Pass · "+trainer,trainer,names:squad.split(" "),maxLevel};
   }
+  if(id.startsWith("sky:")){
+    if(PUBLIC_BETA_CONTENT_LIMITS)return null;
+    const rival={
+      "sky:nia":["Postie Nia","Gustrel Mossback Emberfang",58,"Skyreach"],
+      "sky:sol":["Kite Maker Sol","Prismwing Razorfinn Cragclaw",59,"Skyreach"],
+      "sky:reed":["Pilot Reed","Zephyris Ferravex Stormvex",60,"Skyreach"],
+      "sky:ora":["Glider Ora","Gustrel Luminala Blazetail",60,"Windway"],
+      "sky:finn":["Navigator Finn","Riptalon Frosthorn Gearmantis",61,"Windway"],
+      "sky:bea":["Engineer Bea","Voltrix Bouldrake Ferravex",61,"Windway"],
+      "sky:lark":["Scout Lark","Zephyris Glacierfang Coralith",62,"Eye of the Storm"],
+      "sky:vale":["Captain Vale","Stormvex Gearmantis Gustrel",63,"Eye of the Storm"]
+    }[id];
+    if(!rival)return null;
+    const [trainer,squad,maxLevel,area]=rival;
+    return {id,title:area+" · "+trainer,trainer,names:squad.split(" "),maxLevel};
+  }
   if(id.startsWith("cloud:")){
     if(PUBLIC_BETA_CONTENT_LIMITS)return null;
     const rival={
@@ -12894,6 +12982,7 @@ function storyOpponentPlan(id){
     "duel:archon","duel:scorpionyx","dusk","star","deep","kiln","origin","finale"].includes(id);
   const name=encounters[id];
   if(id==="duel:titan")return {id,title:"Guardian · "+name,names:[name],maxLevel:56,boss};
+  if(id==="duel:tempest")return {id,title:"Guardian · "+name,names:[name],maxLevel:63,boss};
   return {id,title:id==="riven"?"Riven · Emberfang":(boss?"Guardian · ":"Duel · ")+name,names:[name],boss};
 }
 
@@ -12938,6 +13027,7 @@ function launchArenaEncounter(plan,team,finished,preview){
   const soloRaptor=soloDuel&&id==="duel:raptor"&&team[0].name==="Tideclaw";
   // Aqua counters Frosttitan's secondary Earth type in both directions.
   const soloTitan=soloDuel&&id==="duel:titan"&&team[0].name==="Tideclaw";
+  const soloTempest=soloDuel&&id==="duel:tempest"&&team[0].name==="Tideclaw";
   const soloNella=soloDuel&&id==="duel:nella";
   // A lone Tideclaw still faces all three foes on roads with Thunder counters.
   let soloTrainer=id==="moon:lux" ? .59 : .65;
@@ -12945,7 +13035,7 @@ function launchArenaEncounter(plan,team,finished,preview){
     if(id==="route:2:2")soloTrainer=.56;
     if(id==="route:3:1"||id==="route:3:3")soloTrainer=.53;
   }
-  const pressure=plan.trainer?[0,soloTrainer,.80,1][team.length]:soloEscape ? .40 : soloNella ? .50 : soloRaptor ? .46 : soloTitan ? .86 : soloDuel ? .70 : 1;
+  const pressure=plan.trainer?[0,soloTrainer,.80,1][team.length]:soloEscape ? .40 : soloNella ? .50 : soloRaptor ? .46 : soloTitan ? .86 : soloTempest ? .58 : soloDuel ? .70 : 1;
   const relief=id==="riven" ? .18 : soloEscape ? .50 : soloNella ? .40 : soloRaptor ? .35 : soloDuel ? .20 : 0;
   const foes=plan.names.map((name,index)=>{
     const family=families.find(f=>f.forms.some(form=>form.name===name));
@@ -13212,6 +13302,7 @@ function startArenaBattle(tutorial = false, arenaEncounter = null) {
     rivalSquad ? rivalSquad[0].maxHP :
     arenaEncounter?.id==="duel:tyrant" ? Math.ceil(getMaxHP(enemy)*1.5*(1-starterRelief)) :
     arenaEncounter?.id==="duel:titan" ? Math.ceil(getMaxHP(enemy)*2.20*(1-starterRelief)) :
+    arenaEncounter?.id==="duel:tempest" ? Math.ceil(getMaxHP(enemy)*2*(1-starterRelief)) :
     arenaEncounter?.id==="duel:raptor" ? Math.ceil(getMaxHP(enemy)*1.3*(1-starterRelief)) :
     arenaEncounter?.id==="duel:oak" ? Math.ceil(getMaxHP(enemy)*1.22*(1-starterRelief)) :
     standardBattle || arenaEncounter ? Math.max(1,Math.floor(getMaxHP(enemy)*(1-starterRelief))) :
@@ -13258,6 +13349,7 @@ function startArenaBattle(tutorial = false, arenaEncounter = null) {
   if(arenaEncounter?.id==="duel:sovereign")currentBattle.moon={phase:1,turn:0};
   if(arenaEncounter?.id==="duel:tyrant")currentBattle.crater={phase:1,turn:0,next:2,last:0,surge:false,exposed:false};
   if(arenaEncounter?.id==="duel:titan")currentBattle.frost={phase:1,turn:0,next:2,last:0,shard:0};
+  if(arenaEncounter?.id==="duel:tempest")currentBattle.tempest={phase:1,turn:0,state:null,dives:0,gusts:0,bonus:0};
   if(arenaEncounter?.id==="duel:raptor")currentBattle.spire={phase:1,turn:0,next:2,last:0,opening:0};
   if(arenaEncounter?.id==="duel:oak")currentBattle.roots={phase:1,turn:0,next:2,last:0,bind:false,cut:false};
   globalThis.window?.ScanbornMusic?.scene(globalThis.window?.ScanbornMusic?.battleTrack(currentBattle)||"arena",true);
@@ -13312,6 +13404,15 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
       : " Enemy Guard absorbed part of the hit!";
   }
 
+  const storm=currentBattle.tempest;
+  if(storm?.state==="tailwind"){
+    storm.gusts++;
+    blockedMessage+=" Tailwind! You catch a gust.";
+  }else if(storm?.bonus){
+    effective+=storm.bonus;
+    blockedMessage+=" Released "+storm.gusts+(storm.gusts===1?" gust":" gusts")+" for +"+storm.bonus+" damage!";
+    storm.bonus=0;
+  }
   if(currentBattle.frost?.shard){
     effective+=currentBattle.frost.shard;
     blockedMessage+=" Ice shard! +"+currentBattle.frost.shard+" damage.";
@@ -13529,7 +13630,7 @@ function resolveOffensiveTurn(action,key){
     }
   }
   // A piercing move can interrupt a charging bind even for slower partners.
-  if(battle.spire?.grounded||(battle.roots?.bind&&moveDefinition(player,key).pierce)||!enemyHasInitiative(player,battle.enemy,key)){act();return;}
+  if(battle.spire?.grounded||battle.tempest?.state==="eye"||(battle.roots?.bind&&moveDefinition(player,key).pierce)||!enemyHasInitiative(player,battle.enemy,key)){act();return;}
   lockBattleTurn(battle);
   enemyAttack(battle.enemy.name+(coreMoves[key]?.priority<0?" acts first (heavy move charges).":" acts first (Speed)."));
   const firstAction=battleLog.textContent;

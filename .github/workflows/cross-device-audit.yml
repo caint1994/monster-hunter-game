@@ -18,7 +18,7 @@ jobs:
   compatibility:
     name: Compatibility (${{ matrix.engine }})
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: ${{ matrix.engine == 'webkit' && 25 || 15 }}
     strategy:
       fail-fast: false
       matrix:

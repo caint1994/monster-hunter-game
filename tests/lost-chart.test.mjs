@@ -881,3 +881,28 @@ test('Cloudwalk checks flight clues for new crossings while preserving old remat
   assert.deepEqual(available(legacy),[...side,...main]);
   assert.deepEqual(available({...legacy,cloud:{step:0}}),[...side,...main]);
 });
+
+test('Skyreach arena bridge requires local rivals, real course scores and a lit beacon or older pass',()=>{
+ const ids=['sky:nia','sky:sol','sky:reed','duel:windSpar','sky:ora','sky:finn','sky:bea','sky:lark','sky:vale','duel:tempest','sky:unknown'];
+ function available(area,changes={},beta=false,active=-1){
+  const launched=[];
+  const {game,frame}=fixture(beta,{battle:id=>{launched.push(id);return true}});
+  const wind={arrived:true,mills:['westMill','eastMill'],best:[4,5,7],flight:{step:4},...changes};
+  game.start();frame().scanbornChart.write(JSON.stringify({stage:4,area,wind,roads:{active}}));
+  for(const id of ids){
+   game.close();game.start();
+   const host=frame().scanbornChart;host.ready();
+   assert.equal(host.battle(id,()=>{}),launched.includes(id),id)
+  }
+  return launched
+ }
+ assert.deepEqual(available('reach'),ids.slice(0,4));
+ assert.deepEqual(available('aerie'),ids.slice(4,7));
+ assert.deepEqual(available('aerie',{mills:['westMill']}),[]);
+ assert.deepEqual(available('eye',{flight:{step:3}}),ids.slice(7,9));
+ for(const flight of [undefined,{legacy:true,step:0},{step:4}])assert.deepEqual(available('eye',{flight}),ids.slice(7,10));
+ for(const best of [[4,5,6],[4,5,10],[4,5,'7'],[4,4,9]])assert.deepEqual(available('eye',{best}),[]);
+ assert.deepEqual(available('eye',{},true),[]);
+ assert.deepEqual(available('reach',{},false,6),[]);
+ assert.deepEqual(available('pass'),[])
+});

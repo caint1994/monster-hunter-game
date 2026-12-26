@@ -93,6 +93,10 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
     function launchEncounter(id,finished,preview){
       if(active!==frame||!ready||parked||(!preview&&sessionOnly)||!battle||
          typeof id!=='string'||typeof finished!=='function'||!canPlay())return false;
+      const inSky=id.startsWith('sky:')||id==='duel:tempest'||id==='duel:windSpar';
+      const skyArea={'sky:nia':'reach','sky:sol':'reach','sky:reed':'reach','duel:windSpar':'reach',
+        'sky:ora':'aerie','sky:finn':'aerie','sky:bea':'aerie','sky:lark':'eye','sky:vale':'eye','duel:tempest':'eye'}[id];
+      if(inSky&&(beta||!skyArea))return false;
       const frost=id.startsWith('frost:')||id==='duel:titan';
       const frostArea={'frost:liv':'pass','frost:bo':'pass','frost:jem':'glacier',
         'frost:nellie':'icefall','frost:sion':'icefall','frost:inga':'icefall','duel:titan':'icevault'}[id];
@@ -140,6 +144,16 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
         }
         // Rescue and guardian fights reopen from their saved checkpoints.
         // Legacy saves with an open crossing can still rematch the guardian.
+        if(inSky){
+          const wind=p.wind;
+          if(p.area!==skyArea||p.roads?.active>=0||wind?.arrived!==true)return false;
+          if(skyArea!=='reach'&&(!Array.isArray(wind.mills)||!['westMill','eastMill'].every(k=>wind.mills.includes(k))))return false;
+          if(skyArea==='eye'){
+            if(!Array.isArray(wind.best)||![4,5,7].every((min,i)=>Number.isInteger(wind.best[i])&&wind.best[i]>=min&&wind.best[i]<=min+2))return false;
+            // The previous edition opened the Eye as soon as the high course was cleared.
+            if(id==='duel:tempest'&&wind.flight!=null&&wind.flight.step!==4&&wind.flight.legacy!==true&&wind.won!==true)return false;
+          }
+        }
         if(frost){
           const ice=p.ice;
           if(p.area!==frostArea||ice?.arrived!==true||p.roads?.active>=0)return false;
@@ -349,7 +363,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261226-cloud1';
+    frame.src='chart/index.html?v=20261226-sky1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();
