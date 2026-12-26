@@ -3090,3 +3090,91 @@ test(engineName+' / Duskport, the two wakes, Riptalon, cabin seven and Route 11'
   assert.deepEqual(errors,[])
  }finally{await context.close()}
 });
+
+test(engineName+' / Mirror Shoals, all nine islands, checkpoint recovery and delivery to Starfall',{timeout:150000},async()=>{
+ const [,options]=profiles.find(([name])=>/portrait/.test(name))||profiles[0];
+ const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ try{
+  await isolate(context);
+  const save=straitCheckpoint();
+  save.area='dusk';save.dusk={arrived:true,met:true,clock:true,west:true,east:true,rescue:2,gears:2,won:true,lit:true,lantern:true,done:true,pin:true,bottle:true};save.field.cleared.push(10);
+  save.roads.won.push(9);save.roads.strait={step:9,beam:'blue'};
+  await context.addInitScript(save=>{
+   if(window!==window.top||localStorage.getItem('scanbornLostChartV1'))return;
+   const lead={barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:67,xp:10,attack:23,defence:19};
+   localStorage.setItem('monsterCollection',JSON.stringify([lead]));
+   localStorage.setItem('scanbornStoryPartyV1',JSON.stringify({order:[lead.barcode],hp:[[lead.barcode,5]]}));
+   localStorage.setItem('scanbornLostChartV1',JSON.stringify(save));
+  },save);
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
+  async function story(){
+   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
+   return page.frames().find(f=>f.url().includes('/chart/index.html'))
+  }
+  let frame=await story();
+  async function tap(label){
+   const position=await frame.evaluate(label=>{
+    draw();
+    const b=buttons.find(o=>o.label===label);
+    if(!b)throw Error('Missing '+label+' in '+buttons.map(o=>o.label).join(', '));
+    return {x:b.x+b.w/2,y:b.y+b.h/2}
+   },label);
+   const canvas=frame.locator('#world');
+   if(options.hasTouch)await canvas.tap({position});else await canvas.click({position})
+  }
+  const visit=(id,expected)=>frame.evaluate(([id,expected])=>{
+   go(id);
+   for(let i=0;i<950&&(step||route.length||arrive);i++)moveFrame(160);
+   draw();
+   const result=modal?.page||modal?.type||scene;
+   if(result!==expected)throw Error(id+' reached '+result+' instead of '+expected)
+  },[id,expected]);
+  await visit('ferryPier','board');await tap('Sail Route 11');
+  assert.equal(await frame.evaluate(()=>modal.page),'arrival');
+  await visit('roadRival','ticket');await tap('In the pool');
+  await visit('shoalStar0','find');await tap('Keep exploring');
+  await tap('Shoals map');await tap('Heal · Kit ×1');
+  await page.reload({waitUntil:'domcontentloaded'});frame=await story();
+  assert.deepEqual(await frame.evaluate(()=>[scene,roadGoal().target,progress.roads.shoals.used]),['trail','roadRival',1]);
+  // Walk the actual paths, skipping the wait between frames. The arena tests
+  // cover combat, so settle each checkpoint in the story after its intro.
+  const end=await frame.evaluate(()=>{
+   function reach(dest,expected){
+    go(dest);
+    for(let i=0;i<950&&(step||route.length||arrive);i++)moveFrame(160);
+    const result=modal?.page||modal?.type||scene;
+    if(result!==expected)throw Error(dest+' reached '+result+' instead of '+expected)
+   }
+   const keys=[[],[1,0,2],[1,2],[2,1],[0,1],[2,0,1],[2,0,1],[2,2,1]];
+   for(let n=0;n<=8;n++){
+    if(n>0&&n<8){
+     reach('shoalStop'+n,['','bells','boats','shell','dial','lamp','whale','orrery'][n]);
+     for(const k of keys[n])mirrorShoals.key(String(k+1));
+     if(modal.page!=='entry')throw Error('Puzzle '+n);
+     draw()
+    }
+    reach('shoal_'+shoalCrews[n],'duel');
+    for(let j=Math.max(1,n*3);j<n*3+3;j++)reach('shoalStar'+j,'find');
+    if(n===4)reach('shoalTea','rest');
+    if(n===8)break;
+    reach('roadRival'+(n||''),'rivalIntro');
+    openPanel('roadBattle',{i:10,n});endRouteBattle(10,true);
+    if(roadWins(10)!==n+1)throw Error('Checkpoint '+n)
+   }
+   draw();return [roadGoal().target,progress.roads.shoals.found.length]
+  });
+  assert.deepEqual(end,['shoalStop8',27]);
+  await tap('Look through the lens');await tap('Back to Finds');await tap('Secret photo');
+  await visit('eastRoad','post');await tap('Paper boat');await tap('Send boat');
+  await visit('eastRoad','starSail');
+  await frame.evaluate(()=>stepAshore());
+  await visit('starIona','dialogue');
+  assert.match(await frame.evaluate(()=>modal.lines[0]),/paper boat/);
+  await visit('starBoat','trail');await visit('westRoad','dusk');
+  assert.equal(await frame.evaluate(()=>progress.roads.shoals.letter),'sea');
+  assert.deepEqual((await collection(page)).map(m=>m.barcode),['FIRST-HUNT']);
+  assert.deepEqual(errors,[])
+ }finally{await context.close()}
+});
