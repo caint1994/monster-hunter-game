@@ -2055,3 +2055,68 @@ test("Duskport practice leaves the player's party, money and checkpoint intact",
     assert.deepEqual(Array.from(app.storage),before);
   }
 });
+
+test("Mirror Shoals gives solo EXP across all seventeen squads and leaves the chart, ladders and collection intact",async()=>{
+  const trainers=["Diver Nia","Bellman Bram","Pilot Liv","Caller Orin","Keeper Suki","Wickmaker Pax","Singer Vera","Mapper Sol","Courier Fin"];
+  // Leave enough room below level 100 for every win to pay EXP.
+  const app=world([{...starter,level:72}]),squads=new Set(),names=new Set();
+  const inventory=app.read("monsterInventory");
+  for(const [wins,trainer] of trainers.entries()){
+    const won=[0,1,2,3,4,5,6,7,8,9];
+    if(wins===8)won.push(10);
+    const roads={active:10,won,beaten:[0,0,0,0,0,0,0,0,0,0,wins],shoals:{step:Math.min(wins+1,8)}};
+    const save=JSON.stringify({stage:4,dusk:{done:true},roads});
+    app.bridge.write(save);
+    const ids=["shoals:"+trainer.split(" ")[1].toLowerCase()];
+    if(wins<8)ids.push(wins?"route:10:"+wins:"route:10");
+    for(const id of ids){
+      const plan=app.bridge.plan(id),side=id.startsWith("shoals:"),before=collection(app)[0];
+      if(side)assert.equal(plan.trainer,trainer);
+      assert.equal(plan.maxLevel,side?92+wins:30);
+      assert.equal(plan.names.length,3);
+      assert.equal(new Set(plan.names).size,3);
+      squads.add(plan.names.join(" "));names.add(plan.trainer);
+      assert.ok(app.bridge.party("centre"));
+      const result=open(app,id);
+      assert.ok(app.el("battleLog").textContent.includes(plan.trainer));
+      await fightWithBreaker(app,result);
+      assert.deepEqual(result,[true],id);
+      assert.ok(Number(metrics(app)["Squad EXP"])>0);
+      await returnToWorld(app);
+      assert.equal(app.bridge.read(),save);
+      const after=collection(app);
+      assert.deepEqual(after.map(m=>m.barcode),[starter.barcode]);
+      assert.ok(after[0].level>before.level||after[0].xp>before.xp,id);
+    }
+  }
+  assert.equal(squads.size,17);
+  assert.equal(names.size,17);
+  assert.deepEqual(app.read("monsterInventory"),inventory);
+  for(const field of ["standardCleared","rivalCleared"])assert.equal(app.read("monsterDiscoveryExpansion")?.[field]||0,0);
+});
+
+test("Mirror Shoals supports practice, loss, retry and rematches on old saves",async()=>{
+  const app=world([{...starter,level:25}]);
+  const save=JSON.stringify({stage:4,dusk:{done:true},roads:{active:10,won:[0,1,2,3,4,5,6,7,8,9,10]}});
+  app.bridge.write(save);
+  for(const id of ["shoals:","shoals:Nia","shoals:fin:1","shoals:unknown","route:10:8"])assert.equal(app.bridge.plan(id),null);
+  const before=Array.from(app.storage),practice=[];
+  assert.equal(app.bridge.practice("shoals:nia",won=>practice.push(won)),true);
+  await fightWithBreaker(app,practice);
+  assert.deepEqual(practice,[true]);
+  await returnToWorld(app);
+  assert.deepEqual(Array.from(app.storage),before);
+  const loss=open(app,"shoals:fin");
+  await fight(app,true);
+  assert.deepEqual(loss,[false]);
+  await returnToWorld(app);
+  assert.equal(collection(app)[0].xp,starter.xp);
+  for(const id of ["shoals:fin","shoals:fin","route:10:7"]){
+    assert.ok(app.bridge.party("centre"));
+    const result=open(app,id);
+    await fightWithBreaker(app,result);
+    assert.deepEqual(result,[true],id);
+    await returnToWorld(app);
+    assert.equal(app.bridge.read(),save);
+  }
+});

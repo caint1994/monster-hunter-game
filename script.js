@@ -13152,6 +13152,23 @@ function storyOpponentPlan(id){
     const [trainer,squad,maxLevel,area]=rival;
     return {id,title:area+" · "+trainer,trainer,names:squad.split(" "),maxLevel};
   }
+  if(id.startsWith("shoals:")){
+    if(PUBLIC_BETA_CONTENT_LIMITS)return null;
+    const rival={
+      "shoals:nia":["Diver Nia","Coralith Zephyris Tideclaw",92],
+      "shoals:bram":["Bellman Bram","Gearmantis Gravolith Gustrel",93],
+      "shoals:liv":["Pilot Liv","Riptalon Frosthorn Stormvex",94],
+      "shoals:orin":["Caller Orin","Luminala Mourveil Nebuloom",95],
+      "shoals:suki":["Keeper Suki","Elderbloom Ferravex Solmystra",96],
+      "shoals:pax":["Wickmaker Pax","Blazetail Cindergeist Voltrix",97],
+      "shoals:vera":["Singer Vera","Razorfinn Glacierfang Psionyx",98],
+      "shoals:sol":["Mapper Sol","Bouldrake Prismwing Tremormaw",99],
+      "shoals:fin":["Courier Fin","Reefrazor Virofang Tempestalon",100]
+    }[id];
+    if(!rival)return null;
+    const [trainer,squad,maxLevel]=rival;
+    return {id,title:"Route 11 · "+trainer,trainer,names:squad.split(" "),maxLevel};
+  }
   if(id.startsWith("strait:")){
     if(PUBLIC_BETA_CONTENT_LIMITS)return null;
     const rival={

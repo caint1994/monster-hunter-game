@@ -822,6 +822,7 @@ function regionMap(){
  if(onRoad()&&progress.roads.active===7)return foundryRun.map(modal);
  if(onRoad()&&progress.roads.active===8)return lanternMarsh.map(modal);
  if(onRoad()&&progress.roads.active===9)return beaconStrait.map(modal);
+ if(onRoad()&&progress.roads.active===10)return mirrorShoals.map(modal);
  if(onRoad()&&progress.roads.active===6)return cloudwalk.map(modal);
  if(onRoad()&&progress.roads.active===1)return steps.map(modal);
  if(onRoad()&&progress.roads.active===0)return pier.map();

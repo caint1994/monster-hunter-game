@@ -149,6 +149,10 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       const straitIndex=strait?['ada','keel','faye','will','pia','hugo','sera','otto'].indexOf(id.slice(7)):-1;
       if(strait&&straitIndex<0||beacon&&!/^route:9(?::[1-6])?$/.test(id))return false;
       if(beta&&(strait||beacon))return false;
+      const shoals=id.startsWith('shoals:'),mirror=id==='route:10'||id.startsWith('route:10:');
+      const shoalsIndex=shoals?['nia','bram','liv','orin','suki','pax','vera','sol','fin'].indexOf(id.slice(7)):-1;
+      if(shoals&&shoalsIndex<0||mirror&&!/^route:10(?::[1-7])?$/.test(id))return false;
+      if(beta&&(shoals||mirror))return false;
       const aurora=id.startsWith('aurora:');
       const spine=id==='route:5'||id.startsWith('route:5:');
       if(aurora&&!/^aurora:(fen|mari|kit|orin|vale|mask)$/.test(id))return false;
@@ -350,6 +354,17 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
             if(n===6&&!['gold','blue'].includes(roads.strait.beam))return false;
           }
         }
+        if(shoals||mirror){
+          const roads=p.roads;
+          if(roads?.active!==10||p.dusk?.done!==true||!Array.isArray(roads.won)||
+             ![0,1,2,3,4,5,6,7,8,9].every(i=>roads.won.includes(i)))return false;
+          const done=roads.won.includes(10),wins=done?8:(roads.beaten?.[10]??0);
+          if(!Number.isInteger(wins)||wins<0||(!done&&wins>7))return false;
+          const n=shoals?shoalsIndex:Number(id.split(':')[2]||0);
+          // Each win opens the next island. Old crossings and rematches
+          // stay playable even if the save predates the mirror clues.
+          if(n>wins||mirror&&n===wins&&roads.shoals?.step!==n+1)return false;
+        }
         if(aurora||spine){
           const roads=p.roads;
           if(roads?.active!==5||!Array.isArray(roads.won)||![0,1,2,3,4].every(i=>roads.won.includes(i)))return false;
@@ -458,7 +473,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261226-port1';
+    frame.src='chart/index.html?v=20261226-shoals1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();

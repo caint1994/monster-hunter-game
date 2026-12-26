@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const source=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
-const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','copper','aurora','cloudwalk','foundry-run','lantern-marsh','beacon-strait','fen-heart','iron-rail','moonwake','moon-scenes','emberfall','hollow','spire','frostlock','skyreach',
+const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','copper','aurora','cloudwalk','foundry-run','lantern-marsh','beacon-strait','mirror-shoals','fen-heart','iron-rail','moonwake','moon-scenes','emberfall','hollow','spire','frostlock','skyreach',
   'last-ferry','dusk-and-starfall','undersea-and-emberdeep','wellspring','awakening','world','rivals','duels'];
 const scripts=chapters.map(name=>[name,new vm.Script(source('chart/'+name+'.js'),{filename:name+'.js'})]);
 
@@ -59,7 +59,7 @@ test('all 90 rival battles use the advertised squads and open each road only on 
     const count=run('rivalCount('+i+')');
     assert.equal(count,2+Math.round(i*8/14));
     // Keep each road width explicit so expansion work cannot resize neighbouring routes.
-    assert.equal(run('roadWidth('+i+')'),[63,96,97,98,99,120,128,144,160,176,137,145,153,161,169][i]);
+    assert.equal(run('roadWidth('+i+')'),[63,96,97,98,99,120,128,144,160,176,192,145,153,161,169][i]);
     run('progress.roads.active='+i);
     const names=new Set();
     for(let n=0;n<count;n++){
@@ -85,6 +85,7 @@ test('all 90 rival battles use the advertised squads and open each road only on 
       }
       if(i===5)run('progress.roads.aurora.step='+[1,4,5,6,9][n]);
       if(i===8)run('progress.roads.marsh.step='+[1,2,4,5,6,7,8][n]+(n===6?";progress.roads.marsh.glow='blue'":''));
+      if(i===10)run('progress.roads.shoals.step='+(n+1));
       if(i===9)run('progress.roads.strait.step='+[1,2,4,5,6,7,9][n]+(n===6?";progress.roads.strait.beam='blue'":''));
       if(i===7)run('progress.roads.foundry.step='+[1,2,4,5,7,8][n]);
       if(i===6)run('progress.roads.cloud.step='+[1,3,4,6,8][n]);
@@ -1738,4 +1739,90 @@ test('Duskport saves ten first wins and twenty unique glass floats, with one kit
  assert.equal(restores,2);assert.equal(run('progress.dusk.used'),1);
  team.roster[0].hp=1;run('progress.dusk.used=20;lastFerry.heal()');
  assert.equal(restores,2);assert.equal(run('progress.dusk.used'),20);
+});
+
+function shoalWalk(wins=0,step=0,beam='blue'){
+ const app=world();
+ const roads={won:Array.from({length:wins===8?11:10},(_,i)=>i),active:10,beaten:{10:wins},strait:{step:9,beam},shoals:{step}};
+ app.run("scene='trail';world={post:{x:6,y:36}};progress.dusk.done=true;progress.roads=restoreRoads({stage:4,roads:"+JSON.stringify(roads)+"});mirrorShoals.setNames()");
+ return app
+}
+
+test('The Second Passenger follows both ferry lights, gates the post and remembers the fold at Starfall',()=>{
+ for(const [beam,letter] of [['gold','sky'],['blue','sea']]){
+  const {run,requests,settle}=shoalWalk(0,0,beam);
+  const goal=id=>assert.equal(run('roadGoal().target'),id);
+  run("meetRoad(objectFor('roadRival'));challengeRoad(10);openPanel('roadBattle',{i:10,n:0});endRouteBattle(10,true)");
+  assert.equal(requests.length,0);assert.equal(run('roadWins(10)'),0);
+  const attempts=[[0,1,2],[2,1,0,2],[0,1,2],[1,2,1],[1,0,1],
+   [1,beam==='blue'?2:0,1,0,1],[0,2,0,1],[1,0,0,1]];
+  for(const [n,keys] of attempts.entries()){
+   goal('shoalStop'+n);
+   run("meetRoad(objectFor('shoalStop"+n+"'))");
+   for(const k of keys)run('mirrorShoals.choose('+k+')');
+   assert.equal(run('modal.page'),'entry','puzzle '+n);
+   assert.equal(run('restoreRoads(progress).shoals.step'),n+1);
+   const id='roadRival'+(n||''),battle='route:10'+(n?':'+n:'');
+   const engage=()=>run("meetRoad(objectFor('"+id+"'));challengeRoad(10)");
+   goal(id);engage();settle(battle,{won:false});goal(id);
+   engage();settle(battle);assert.equal(run('roadWins(10)'),n+1);
+   engage();settle(battle,{checkpoint:false});assert.equal(run('roadWins(10)'),n+1)
+  }
+  goal('shoalStop8');
+  run("starDeparture(true)");assert.notEqual(run("modal?.type"),'starSail');
+  run("meetRoad(objectFor('shoalStop8'));mirrorShoals.choose(0);mirrorShoals.choose(1)");
+  assert.equal(run('restoreRoads(progress).shoals.letter'),null);
+  run("mirrorShoals.choose("+(letter==='sky'?0:1)+");mirrorShoals.choose(0);progress.roads=restoreRoads(progress)");
+  goal('eastRoad');
+  run("meetRoad(objectFor('shoalStop8'));mirrorShoals.choose(1);mirrorShoals.choose(0)");
+  assert.equal(run('progress.roads.shoals.letter'),letter);
+  run("starDeparture(true)");assert.equal(run('modal.type'),'starSail');
+  run("scene='starfall';meetStar({kind:'starIona'})");
+  assert.match(run("modal.lines[0]"),letter==='sky'?/paper bird/:/paper boat/);
+  assert.equal(run('progress.star.done'),false)
+ }
+});
+
+test('Mirror Shoals restores only reachable shards and crews while retaining all pre-expansion passes',()=>{
+ for(let n=0;n<=8;n++){
+  const {run}=shoalWalk(n,n);
+  assert.equal(run('progress.roads.shoals.step'),n);
+  const s=run(`Object.assign(progress.roads.shoals,{found:[-1,0,...Array.from({length:29},(_,i)=>i)],used:99,
+   rivals:['fin',...shoalCrews,'nia','x'],step:${n+2},letter:'sky'});restoreRoads(progress).shoals`);
+  assert.equal(s.step,0);assert.equal(s.letter,null);assert.equal(s.rivals.length,n+1);
+  assert.equal(s.found.length,(n+1)*3);assert.equal(s.used,s.found.length);
+  run("delete progress.roads.shoals;progress.roads=restoreRoads(progress)");
+  assert.equal(run('roadWins(10)'),n);
+  assert.equal(run('roadGoal().target'),n===8?'eastRoad':'shoalStop0');
+  if(n<8){
+   run("mirrorShoals.meet(objectFor('shoalStar"+3*(n+1)+"'))");
+   assert.equal(run('progress.roads.shoals.found.length'),0)
+  }else{
+   run('progress.roads.back=true');assert.equal(run('roadGoal().target'),'westRoad');
+   run("progress.star.arrived=true;meetRoad(objectFor('shoalStop0'));mirrorShoals.choose(2)");
+   assert.equal(run('roadGoal().target'),'westRoad')
+  }
+ }
+ assert.equal(shoalWalk(8,9).run('roadGoal().target'),'shoalStop8')
+});
+
+test('Nine island rivals, rematches, unique shards and healing persist independently of the letter',()=>{
+ const {run,settle,chartHost}=shoalWalk(8,8);
+ for(const key of run('shoalCrews')){
+  const battle=()=>run("meetRoad(objectFor('shoal_"+key+"'));mirrorShoals.engage()");
+  battle();settle('shoals:'+key,{won:false});
+  assert.equal(run("progress.roads.shoals.rivals.includes('"+key+"')"),false);
+  battle();settle('shoals:'+key);battle();settle('shoals:'+key,{checkpoint:false})
+ }
+ run("for(const o of mirrorShoals.objects().filter(o=>o.kind.startsWith('shoalStar'))){mirrorShoals.meet(o);mirrorShoals.meet(o)}");
+ const team={order:['a'],roster:[{code:'a',hp:8,max:8}]};
+ chartHost.party=op=>op?false:team;
+ run('const towns={refreshAfterBattle(){}};mirrorShoals.heal()');
+ team.roster[0].hp=1;run('mirrorShoals.heal()');assert.equal(run('progress.roads.shoals.used'),0);
+ chartHost.party=op=>op==='centre'?true:team;
+ run('mirrorShoals.heal()');
+ const p=run('restoreRoads(progress).shoals');
+ assert.equal(p.used,1);assert.equal(p.rivals.length,9);
+ assert.deepEqual([...p.found],Array.from({length:27},(_,i)=>i));
+ assert.equal(run('roadGoal().target'),'shoalStop8')
 });

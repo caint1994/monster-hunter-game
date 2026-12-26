@@ -1771,6 +1771,7 @@ function starDeparture(east){
  if(!onRoad()||progress.roads.active!==10)return;
  if(!east){enterRegion('dusk',84,18,'down');toast('Duskport  ·  Midnight quay');return}
  if(!progress.roads.won.includes(10)||!progress.dusk.done)return;
+ if(mirrorShoals.tracing())return go(mirrorShoals.goal().target);
  openPanel('starSail',{started:now})
 }
 function stepAshore(){
@@ -1801,7 +1802,7 @@ function meetStar(o){
    if(s.done)return openPanel('starEnd');
    if(s.met)return starLead('iona',[s.tuned.length===3?'The brass dome is open! That light in the glass is moving.':'You can wake the three dials in any order. Follow an unlit line between two stars. If you’re stuck, try Hint.']);
    s.met=true;remember();
-   return talk('iona',[progress.dusk.pin?'You kept my anchor pin! Hold it over the water. See those stars below us? Now you know why I wrote that note.':'Did you see it too? Lyra stepped onto this very pier. Then a wave went through her boots.','The old observatory can replay light. Wake its three dials and we can see what really happened. Pick any one to start.'],'Find a dial',()=>go(starGoal().target));
+   return talk('iona',[...mirrorShoals.greeting(),progress.dusk.pin?'You kept my anchor pin! Hold it over the water. See those stars below us? Now you know why I wrote that note.':'Did you see it too? Lyra stepped onto this very pier. Then a wave went through her boots.','The old observatory can replay light. Wake its three dials and we can see what really happened. Pick any one to start.'],'Find a dial',()=>go(starGoal().target));
   case 'starRiven':
    if(s.medal)return talk('riven',[s.done?'Two cities. Two skies. One compass that points straight down. Guess we’re going to need a diving bell.':'Those brass rings at the centre of the dome are turning faster. Something’s waking up.']);
    if(!s.found)return talk('riven',['My compass jumped right out of my hand! Last I saw it, it was rolling uphill past the east dial.','Find it and I’ll show you what’s hidden in the needle.'],'Search the shore',()=>go('brass'));
@@ -2027,22 +2028,6 @@ function skyDialPanel(d){
 
 // ── star-art.js ──
 'use strict';
-function drawShoals(c,t){
- const r=pencil(c);
- for(let i=0;i<14;i++){
-  const u=72+i*59,v=py(roadY(10,Math.floor(u/16)))+(i%2?88:-98);
-  const glow=.5+.5*Math.sin(i+t/430);
-  for(let j=0;j<4;j++)r(u-16+Math.sin(j+i+t/900)*5,v+5+3*j,23-5*j,1,'#90f5edaa');
-  starBurst(c,u,v-1,7+glow*6,'#fff7a8');
-  starBurst(c,u-15,v-5,3+3*glow,'#eeffff');
-  if(i%4===0){
-   for(let a=-1;a<=1;a++)for(let y=0;y<17;y++){
-    const off=Math.round(Math.abs(8-y)/2),x=u+24+a*(y/3+4);
-    r(x-5+off,v-16+y,9-off*2,1,'#543877');r(x-3+off,v-16+y,5,1,'#c787db');r(x-3+off,v-16+y,2,1,'#f8eafc')
-   }
-  }
- }
-}
 function starDisc(c,x,y,rx,ry,col,stroke,width=1){
  c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);
  if(col){c.fillStyle=col;c.fill()}
