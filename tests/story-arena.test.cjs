@@ -1180,3 +1180,64 @@ test("a lone Tideclaw can pass all five Aurora Spine gates and retry a lost tran
   app.bridge.write(spineSlot(4,8));
   assert.equal(app.bridge.battle("aurora:mask",()=>assert.fail("already defeated")),false);
 });
+
+function frostRandom(seed){
+  return ()=>{seed = (1664525 * seed + 1013904223) >>> 0; return seed / 4294967296}
+}
+const frostSlot = (area,overrides={})=>JSON.stringify({stage:4,area,ice:{arrived:true,met:true,bells:["westBell","eastBell","midBell"],bridge:true,...overrides},roads:{active:-1,won:[0,1,2,3,4,5]}});
+test('Frostlock encounters check locations, chimes and the bridge',()=>{
+ const app=world();
+ for(const [id,area,bad] of [['frost:liv','pass',{}],['frost:bo','pass',{}],['frost:jem','glacier',{bells:['midBell','midBell','eastBell']}],['frost:nellie','icefall',{met:false}],['frost:sion','icefall',{met:false}],['frost:inga','icefall',{met:false}],['duel:titan','icevault',{bridge:false}]]){
+   for(const slot of [frostSlot('spire'),frostSlot(area,{arrived:false}),...(Object.keys(bad).length?[frostSlot(area,bad)]:[])]){
+    app.bridge.write(slot);assert.equal(app.bridge.battle(id,()=>{}),false);assert.equal(app.bridge.paused,false)
+   }
+   assert.ok(app.bridge.plan(id))
+ }
+ for(const id of ['frost:boss','frost:iona','frost:liv:1','frost:','frost:Sol'])assert.equal(app.bridge.plan(id),null)
+});
+test('all six Frostlock rivals grant solo Tideclaw EXP without captures or progress edits',async()=>{
+ for(const [id,area] of [['frost:liv','pass'],['frost:bo','pass'],['frost:jem','glacier'],['frost:nellie','icefall'],['frost:sion','icefall'],['frost:inga','icefall']]){
+   const app=world([{...starter,level:25}]);
+   assert.equal(new Set(app.bridge.plan(id).names).size,3)
+   app.bridge.write(frostSlot(area));
+   const result=open(app,id);
+   for(let i=0;i<35&&!result.length;i++)await app.el(app.el('breakerButton').disabled?'attackButton':'breakerButton').click();
+   assert.deepEqual(result,[true]);
+   assert.ok(Number(metrics(app)['Squad EXP'])>0);
+   await returnToWorld(app);
+   assert.equal(collection(app).length,1);
+   assert.equal(app.bridge.read(),frostSlot(area));
+ }
+});
+test('Frosttitan resets for retry and rematch, forecasts Whiteout and rewards timed Guard',async()=>{
+ for(const level of [18,25,50,56,70])for(const seed of [0,1,2]){
+   const app=world([{...starter,level}],{random:seed?frostRandom(seed):()=>.6});
+   app.bridge.write(frostSlot('icevault'));
+   const state=app.el('battleArena').dataset,pulse=app.el('frostBattlePulse');
+   if(level===25&&!seed){
+    const loss=open(app,'duel:titan');await fight(app);
+    assert.deepEqual(loss,[false]);assert.equal(state.frostState,'settled');await returnToWorld(app);
+    assert.equal(state.frostState,undefined);assert.equal(pulse.hidden,true);
+    assert.ok(app.bridge.party('centre'));
+   }
+   for(let round=0;round<(seed?1:2);round++){
+    const result=open(app,'duel:titan');
+    let warned=false,guards=0,phase=1;
+    assert.equal(state.frostPhase,'1');assert.match(pulse.textContent,/Whiteout next turn/);
+    for(let i=1;i<=32&&!result.length;i++){
+      assert.equal(state.frostState==='whiteout',warned);
+      assert.ok(Number(state.frostPhase)>=phase);phase=Number(state.frostPhase);
+      warned=pulse.textContent.includes('Whiteout next turn');
+      if(state.frostState==='whiteout'){
+       guards++;await app.el('defendButton').click();
+       assert.match(app.el('battleLog').textContent,/Timed Guard catches an ice shard/);
+       assert.equal(state.frostState,'thaw')
+      }else await app.el(app.el('elementalButton').disabled?'attackButton':'elementalButton').click()
+    }
+    assert.ok(guards>=1);assert.equal(phase,2); assert.deepEqual(result,[true]);
+    assert.equal(state.frostState,'settled');
+    assert.ok(Number(metrics(app)['Squad EXP'])>0);await returnToWorld(app);assert.ok(app.bridge.party('centre'));
+    assert.equal(app.bridge.read(),frostSlot('icevault'));assert.equal(collection(app).length,1)
+   }
+ }
+});

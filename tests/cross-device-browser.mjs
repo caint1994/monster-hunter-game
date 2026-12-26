@@ -2106,3 +2106,124 @@ test(engineName+' / Aurora Spine, both rescues, the masked Seeker, future call a
   assert.deepEqual(errors,[])
  }finally{await context.close()}
 });
+
+test(engineName+' / Frostlock, Icefall transmissions, sunstones, Whiteout and the Skyreach flight',{timeout:180000},async()=>{
+ const [,options]=profiles.find(([name])=>/portrait/.test(name))||profiles[0];
+ const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ try{
+  await isolate(context);
+  const save={stage:4,area:'pass',sailed:true,lead:'Tideclaw',forged:true,rang:true,shell:true,visited:true,
+   wins:['rivenReef','nella'],low:true,advice:true,crest:true,message:true,sightings:['Gustrel','Coralith','Razorfinn','Emberfang','Mossback','Voltrix'],
+   fire:{arrived:true,briefed:true,gloves:true,vents:['eastVent','westVent'],bridge:true,won:true,crown:true},
+   wood:{arrived:true,met:true,rubbing:true,runes:['dew','fern','sun'],open:true,victory:true,sigil:true,read:true},
+   storm:{arrived:true,brief:true,rods:['west','east'],cells:['west','east'],power:true,won:true,lens:true,reply:'terra'},
+   ice:{arrived:true},field:{cleared:[0,1,2,3,4,5,6]},roads:{active:-1,won:[0,1,2,3,4,5],aurora:{step:9}}};
+  await context.addInitScript(save=>{
+   if(window!==window.top||localStorage.getItem('scanbornLostChartV1'))return;
+   const lead={barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:62,xp:10,attack:23,defence:19};
+   localStorage.setItem('monsterCollection',JSON.stringify([lead]));
+   localStorage.setItem('scanbornStoryPartyV1',JSON.stringify({order:[lead.barcode],hp:[[lead.barcode,12]]}));
+   localStorage.setItem('scanbornLostChartV1',JSON.stringify(save));
+  },save);
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  async function story(){
+   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
+   return page.frames().find(f=>f.url().includes('/chart/index.html'))
+  }
+  await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
+  let frame=await story();
+  const press=(target,opts)=>options.hasTouch?target.tap(opts):target.click(opts);
+  async function tap(label){
+   const position=await frame.evaluate(label=>{
+    draw();
+    const b=buttons.find(o=>o.label===label);
+    if(!b)throw Error('Missing '+label+' in '+buttons.map(o=>o.label).join(', '));
+    return {x:b.x+b.w/2,y:b.y+b.h/2}
+   },label);
+   await press(frame.locator('#world'),{position})
+  }
+  async function visit(dest,expected){
+   const result=await frame.evaluate(dest=>{
+    go(dest);
+    for(let i=0;i<500&&(step||route.length||arrive);i++)moveFrame(160);
+    draw();
+    return modal?.type==='frostCard'?modal.page:modal?.type
+   },dest);
+   assert.equal(result,expected,dest)
+  }
+  const reload=async()=>{await page.reload({waitUntil:'domcontentloaded'});frame=await story()};
+  const close=()=>frame.evaluate(()=>closePanel());
+  const target=async dest=>assert.equal(await frame.evaluate(()=>objective().target),dest);
+  const dialogue=()=>frame.evaluate(()=>{while(modal?.type==='dialogue')advance()});
+  const collect=async(a,b)=>{for(let i=a;i<b;i++)await visit('frostCache'+i,'find')};
+  await target('eira');
+  await visit('eira','dialogue');await dialogue();await target('basinLift');
+  await visit('frost_liv','duel');await visit('frost_bo','duel');
+  await collect(0,6);await close();await tap('Frost map');await tap('Heal · Kit ×6');
+  await visit('basinLift','lift');await tap('Ride the lift');await target('echoPost');
+  await visit('frost_nellie','duel');await visit('frost_sion','duel');await visit('frost_inga','duel');
+  await collect(9,18);await visit('echoSpring','spring');await tap('Rest for free');
+  await visit('echoPost','tune');await tap('Dial I');await target('echoPost');
+  await tap('Dial II');await reload();await target('echoFalls');
+  await visit('echoFalls','knock');for(const key of ['Left','Right','Left','Middle'])await tap(key);
+  await target('echoBeacon');
+  await visit('echoBeacon','clock');await tap('+72 h');await tap('+66 h');
+  await target('echoBeacon');await tap('Send red flares');await target('snowLift');
+  await visit('snowLift',undefined);await target('Frosthorn');
+  await visit('Frosthorn','wild');await tap('Match signal');
+  await frame.evaluate(()=>modal.seq.forEach(markChoice));
+  for(const name of ['westBell','midBell','eastBell'])await visit(name,'chime');
+  await visit('cavern',undefined);
+  await visit('frost_jem','duel');await collect(6,9);
+  for(const key of ['west','east','iceDoor']){
+   await visit(key,'skate');
+   assert.equal(await frame.evaluate(()=>{
+    for(let j=0;j<60&&modal.type==='skate';j++)skateMove(iceHint(rinks[modal.id],modal.state));
+    return modal.type
+   }),'cleared')
+  }
+  await visit('northGate',undefined);await reload();await target('titan');
+  const echo=await frame.evaluate(()=>progress.ice.echo);
+  assert.deepEqual(echo,{step:4,found:Array.from({length:18},(_,i)=>i),used:1,rivals:[]});
+  await visit('titan','titan');await tap('Battle Frosttitan');
+  const arena=page.locator('#battleArena'),pulse=page.locator('#frostBattlePulse'),result=page.locator('#battleResult');
+  await pulse.waitFor({state:'visible'});assert.match(await pulse.textContent(),/Phase 1.*Whiteout next turn/);
+  await noOverflow(page,'Frosttitan');
+  let caught=false,spent=false;
+  for(let i=0;i<22;i++){
+   await page.waitForFunction(()=>document.getElementById('battleResult').style.display==='block'||
+     !document.getElementById('attackButton').disabled);
+   if(await result.isVisible())break;
+   const state=await arena.getAttribute('data-frost-state');
+   if(state==='whiteout'){
+    assert.match(await pulse.textContent(),/Guard for a shard/);
+    await press(page.locator('#defendButton'));caught=true
+   }else{
+    if(state==='thaw')spent=true;
+    const elemental=page.locator('#elementalButton');
+    await press(await elemental.isEnabled()?elemental:page.locator('#attackButton'))
+   }
+  }
+  await result.waitFor({state:'visible'});
+  assert.ok(caught&&spent);assert.match(await result.locator('#battleResultTitle').textContent(),/VICTORY/);
+  assert.equal(await frame.evaluate(()=>JSON.parse(chartHost.read()).ice.won),true);
+  await press(result.getByRole('button',{name:'Continue story',exact:true}));
+  frame=await story();await tap('Take the Ice Prism');await tap('Open the capsule');
+  await frame.evaluate(()=>readCapsule());await dialogue();
+  assert.equal(await frame.evaluate(()=>modal.page),'after');
+  await tap('See the northern lights');await tap('Fly to Skyreach');
+  assert.deepEqual(await frame.evaluate(()=>[scene,progress.roads.active,progress.ice.decoded]),['trail',6,true]);
+  const roster=await collection(page);
+  assert.deepEqual(roster.map(m=>m.barcode),['FIRST-HUNT']);assert.ok(roster[0].xp>10||roster[0].level>62);
+  const old={...save,area:'icevault',sightings:[...save.sightings,'Frosthorn'],ice:{arrived:true,met:true,
+   bells:['westBell','midBell','eastBell'],mirrors:['west','east'],bridge:true,won:true,prism:true,decoded:true}};
+  await page.evaluate(p=>localStorage.setItem('scanbornLostChartV1',JSON.stringify(p)),old);
+  await reload();await visit('titan','titan');
+  assert.ok(await frame.evaluate(()=>buttons.some(b=>b.label==='Rematch Frosttitan')));
+  await visit('toCaves',undefined);await visit('snowTown',undefined);
+  await visit('basinLift','lift');await tap('Ride the lift');await reload();await target('echoPost');
+  assert.equal(await frame.evaluate(()=>progress.ice.decoded),true);
+  assert.deepEqual(errors,[])
+ }finally{await context.close()}
+});

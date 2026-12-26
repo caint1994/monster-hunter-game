@@ -1,0 +1,64 @@
+/* Aurora Vault. Keep the forecast out of the artwork and battle log. */
+#battleArena[data-frost-phase] {
+  --frost-deep:#173661;--frost-rim:#78c8ec;--frost-glow:#d4fcff;
+  --guardian-window:clamp(132px,28vw + 50px,190px)
+}
+#battleArena[data-frost-phase="2"] {
+  --frost-deep:#422760;--frost-rim:#d597ff;--frost-glow:#fbebff
+}
+#battleArena[data-frost-phase] #frostBattlePulse:not([hidden]) {
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  padding:4px 0;margin:0 0 4px;min-height:27px;
+  font-size:clamp(11px,3.2vw,14px);font-weight:800;line-height:1.25;
+  background:linear-gradient(105deg,var(--frost-deep),#0b2338 50%,var(--frost-deep));
+  border-block:1px solid var(--frost-rim);text-align:center;color:var(--frost-glow)
+}
+#battleArena[data-frost-phase] #frostBattlePulse::before {
+  content:"";flex:none;width:11px;height:16px;background:linear-gradient(65deg,#76e8fc 50%,#fff 50%);
+  clip-path:polygon(50% 0,100% 44%,50% 100%,0 44%)
+}
+#battleArena[data-frost-state="whiteout"] #frostBattlePulse:not([hidden]) {
+  background:#692739;color:#fff6ce;border-color:#ffce82
+}
+#battleArena[data-frost-state="whiteout"] #battleControls #defendButton:enabled {
+  background:#663507;color:#fff8bf;border-color:#ffe489;
+  box-shadow:inset 0 0 0 2px #ffbb53,0 0 9px #ffb947aa
+}
+#battleArena[data-frost-state="thaw"] #frostBattlePulse:not([hidden]) {background:#084b51;color:#d7fff5}
+#battleArena[data-frost-phase] .battle-stage-3d {
+  background:linear-gradient(180deg,var(--frost-deep),#101e38 55%,#071629);border-color:var(--frost-rim)
+}
+#battleArena[data-frost-phase] .battle-stage-3d .battle-monster {
+  background:linear-gradient(180deg,#0e192cc9,transparent 20%,transparent 38%,#121933ea 64%,#0d1f33);
+  border:1px solid #accef93b;text-shadow:0 1px 3px #000
+}
+#battleArena[data-frost-phase] :is(#playerBattleMonster,#enemyBattleMonster)>:is(h3,p) {position:relative;color:#f1ffff;text-shadow:0 1px 3px #000}
+#battleArena[data-frost-phase] .battle-stage-3d::before {
+  content:"";position:absolute;inset:0 0 auto;pointer-events:none;z-index:-1;
+  width:100%;height:var(--guardian-window);transform:none;opacity:1;
+  background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 148' preserveAspectRatio='none'>\
+   <path fill='%232e46a0' d='M0 0L32 17 56 4 84 25 112 17 142 45 162 69 183 62 211 43 253 22 279 26 313 9 360 0V142H0Z'/>\
+   <path fill='%235398c4' d='M0 37L22 20 39 30 70 67 111 48 145 68 155 87 184 93 233 89 250 48 278 68 314 9 360 39V142H0Z'/>\
+   <path fill='%2318346b' d='M0 32L28 54 51 99 80 61 109 86 120 63 152 97 190 117 212 99 250 48 245 95 290 65 328 74 360 21V142H0Z'/>\
+   <g id='c'><path fill='%230f2350' stroke='%235b9fe3' stroke-width='2' d='M0 130L6 50 21 17 37 60 28 130Z'/>\
+   <path fill='%234b71bb' d='M8 51L21 19 17 121 2 128Z'/><path fill='%238df1fb' d='M8 51L21 19 34 59 18 49Z'/>\
+   <path fill='%23fefeff' d='M8 51L21 19 18 49Z'/></g>\
+   <use href='%23c' transform='translate(357 4) scale(-1 1)'/><use href='%23c' transform='translate(126 68) scale(.52)'/>\
+   <use href='%23c' transform='translate(237 58) scale(-.6 .6)'/>\
+   <path fill='%23325393' stroke='%2398d6ff' stroke-width='2' d='M0 110H86L125 124H236L283 110H360V151H0Z'/>\
+   <path stroke='%235db1dc' d='M15 117H67 M323 126H243L222 141 M117 145H68L60 136H40 M128 130H162 M332 116H304'/>\
+   <path fill='%23cffcff' d='M180 27L184 43 197 48 184 52 180 68 176 52 163 48 176 43Z'/></svg>") center/100% 100% no-repeat,
+   radial-gradient(ellipse at 43% -16%,#6acff7aa,transparent 55%),
+   linear-gradient(122deg,transparent 38%,#63e5daaa 49%,transparent 64%)
+}
+#battleArena[data-frost-state="whiteout"] .battle-stage-3d::after {
+  content:"";pointer-events:none;position:absolute;inset:0 0 auto;width:100%;height:var(--guardian-window);z-index:-1;
+  background:radial-gradient(ellipse at center,#fff 0 1px,transparent 1.6px) 0 0/26px 23px,
+    radial-gradient(ellipse at center,#c6f3ff 0 2px,transparent 2.4px) 0 0/39px 36px,#c8faff24
+}
+@media (prefers-reduced-motion:no-preference) {
+  :root:not(.scanborn-reduced-motion) #battleArena[data-frost-state="whiteout"] .battle-stage-3d::after {
+    animation:vault-snow 2s linear infinite
+  }
+}
+@keyframes vault-snow {to{background-position:-78px 46px,-156px 72px,0 0}}

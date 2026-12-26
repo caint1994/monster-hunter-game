@@ -804,6 +804,7 @@ function fieldGuide(){
 }
 function lastScreen(){brine.complete()}
 function regionMap(){
+ if(inSnow())return frostlock.map(modal);
  if(onMountain())return spire.map(modal);
  if(inWood())return hollow.map(modal);
  if(flameMap(scene))return fall.map(modal);

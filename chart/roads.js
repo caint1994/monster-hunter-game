@@ -10,7 +10,7 @@ const districts=[
  ['Ember Crater','ember mine heart lodge smithy','Emberfall · Lava Caves · Crater Heart','Recover the Ember Crown.',8,24],
  ['Verdant Hollow','wood canopy root','Highbough · Rootheart · Terra’s camp','Read the message hidden in the roots.',25,32],
  ['Stormspire','spire grid summit','Power Station · High Array','Send a reply from the High Array.',23,31],
- ['Frostlock Pass','pass glacier icevault','Crystal Caves · Aurora Vault','Decode the signal in the ice.',22,30],
+ ['Frostlock Pass','pass icefall glacier icevault','Icefall Basin · Caves · Aurora Vault','Trace the ghost call and decode the ice.',22,30],
  ['Skyreach','reach aerie eye','Windway · Eye of the Storm','Read the flight log.',23,31],
  ['Ironveil','iron tunnels foundry','Abandoned railway · Old Foundry','Bring Iona home to Ironveil.',23,31],
  ['Glassfen','fen ruins sanctum','Sunken Ruins · Glass Sanctum','Plant the glass seed.',24,32],
