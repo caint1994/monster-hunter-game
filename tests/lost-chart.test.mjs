@@ -947,3 +947,34 @@ test('Foundry Run checks every reachable rivalry and gates only the next crossin
   assert.deepEqual(available(legacy),[...side,...main]);
   assert.deepEqual(available({...legacy,foundry:{step:0}}),[...side,...main]);
 });
+
+test('Ironveil checks the saved platform, both wheels, all three lines and the rescue before a live Steelarchon fight',()=>{
+ const ids=['rail:wren','rail:ivo','rail:pia','duel:ironSpar','rail:orin','rail:jin','rail:rosa','rail:zed','rail:uma',
+  'duel:archon','rail:unknown','rail:uma:1'];
+ function available(area,changes={},options={}){
+  const launched=[];
+  const {game,frame}=fixture(!!options.beta,{battle:id=>{launched.push(id);return true}});
+  const iron={arrived:true,wheels:['westWheel','eastWheel'],best:[2,3,5],rescue:{step:4},...changes};
+  game.start();frame().scanbornChart.write(JSON.stringify({stage:4,area,iron,roads:{active:options.active??-1}}));
+  for(const id of ids){
+   game.close();game.start();
+   const host=frame().scanbornChart;host.ready();
+   const ok=options.preview?host.practice(id,()=>{}):host.battle(id,()=>{});
+   assert.equal(ok,launched.includes(id),id)
+  }
+  return launched
+ }
+ assert.deepEqual(available('iron',{wheels:[],best:[0,0,0]}),ids.slice(0,4));
+ assert.deepEqual(available('tunnels',{best:[0,0,0]}),ids.slice(4,7));
+ assert.deepEqual(available('tunnels',{wheels:['westWheel','westWheel']}),[]);
+ for(const best of [[1,3,5],[2,2,5],[2,3,4],[2,3,'5'],[2,3,5.5]])assert.deepEqual(available('foundry',{best}),[]);
+ for(const rescue of [{step:3},{step:'4'},{step:5}])assert.deepEqual(available('foundry',{rescue}),ids.slice(7,9));
+ for(const rescue of [{step:4},{step:0,legacy:true},undefined])assert.deepEqual(available('foundry',{rescue}),ids.slice(7,10));
+ assert.deepEqual(available('foundry',{best:[4,6,13],won:true,rescue:{step:0}}),ids.slice(7,10));
+ assert.deepEqual(available('foundry',{arrived:false}),[]);
+ assert.deepEqual(available('foundry',{},{active:7}),[]);
+ assert.deepEqual(available('reach'),[]);
+ assert.deepEqual(available('iron',{},{beta:true}),[]);
+ assert.deepEqual(available('iron',{},{beta:true,preview:true}),[]);
+ assert.deepEqual(available('iron',{},{preview:true}),ids.slice(0,10))
+});

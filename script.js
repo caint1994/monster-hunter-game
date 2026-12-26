@@ -915,6 +915,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if(leaving.spire)clearSpireArena();
       if(leaving.frost)clearFrostArena();
       if(leaving.tempest)clearTempestArena();
+      if(leaving.archon)clearArchonArena();
       settleArenaEncounter(leaving,false);
       battleArena.style.display="none";
       battleAgainButton.hidden=false;
@@ -11061,6 +11062,57 @@ function clearTempestArena(){
   if(strip){strip.hidden=true;strip.textContent="";}
 }
 
+// The cable crew can secure one support per guarded Dominion. Forecast once
+// per turn, so a switch, an Overload command or a redraw never moves the lift.
+function forecastArchon(b){
+  const a=b.archon;
+  if(a.turn===b.turn)return;
+  a.turn=b.turn;
+  const phase=b.enemyHP*3<=b.enemyMaxHP?3:b.enemyHP*3<=b.enemyMaxHP*2?2:1;
+  if(phase>a.phase){
+    a.phase=phase;
+    bossVisual(phase===2?"The chains tighten":"Final lift",true);
+  }
+  if(a.state==="dominion")a.state="lift";
+  else if(a.state==="brace"||a.phase===3)a.state="dominion";
+  else a.state="brace";
+  a.bonus=a.state==="lift"?Math.ceil(b.enemyMaxHP*a.cables/20):0;
+  battleArena.dataset.archonPhase=String(a.phase);
+  battleArena.dataset.archonState=a.state;
+  const strip=document.getElementById("archonBattlePulse");
+  if(strip){
+    const cue=a.state==="brace"?"Brace · Piercing hits +50%":
+      a.state==="dominion"?"Dominion · Guard now · "+a.cables+"/3 cables":
+      "Lift · Free strike"+(a.bonus?" +"+a.bonus+" damage":"");
+    strip.textContent="Phase "+a.phase+"/3 · "+cue;
+    strip.hidden=false;
+  }
+}
+
+function secureArchonCable(b){
+  if(b.playerHP<=0||b.archon.cables>=3)return "";
+  b.archon.cables++;
+  const gain=Math.min(b.playerMaxHP-b.playerHP,Math.ceil(b.playerMaxHP*.08));
+  b.playerHP+=gain;
+  return " Timed Guard secured cable "+b.archon.cables+"/3!"+(gain?" +"+gain+" HP.":"");
+}
+
+// A missed or absorbed blow still spends this turn's Guard. It must not
+// silently secure a cable on the following turn.
+function finishArchonGuard(b){
+  if(!playerIsDefending)return "";
+  playerIsDefending=false;
+  shieldCapsuleActive=false;
+  return b.archon.state==="dominion"?secureArchonCable(b):"";
+}
+
+function clearArchonArena(){
+  delete battleArena.dataset.archonPhase;
+  delete battleArena.dataset.archonState;
+  const strip=document.getElementById("archonBattlePulse");
+  if(strip){strip.hidden=true;strip.textContent="";}
+}
+
 function updateBattleSignals() {
   if (!currentBattle) return;
   playerSignalText.textContent = currentBattle.playerSignal + " / " + MAX_SIGNAL;
@@ -11074,6 +11126,7 @@ function updateBattleSignals() {
   if(!battleFinished&&currentBattle.spire)updateSkyDive(currentBattle);
   if(!battleFinished&&currentBattle.frost)updateWhiteout(currentBattle);
   if(!battleFinished&&currentBattle.tempest)forecastTempest(currentBattle);
+  if(!battleFinished&&currentBattle.archon)forecastArchon(currentBattle);
   if(battleFinished){
     updateBattleHealth();storeActiveSquadState();saveActiveRivalState();
     renderSquadRoster();renderRivalRoster();return;
@@ -11665,6 +11718,7 @@ function resetBattleEndPresentation(){
   if(battleArena.dataset.spirePhase)clearSpireArena();
   if(battleArena.dataset.frostPhase)clearFrostArena();
   if(battleArena.dataset.tempestPhase)clearTempestArena();
+  if(battleArena.dataset.archonPhase)clearArchonArena();
   document.getElementById("battleUtility").inert=false;
   document.getElementById("easyBattleControls").inert=false;
   battleControls.inert=false;
@@ -11704,6 +11758,11 @@ function finishBattle(won, message) {
     battleArena.dataset.tempestState="settled";
     const strip=document.getElementById("tempestBattlePulse");
     if(strip)strip.textContent=won?"Tempestalon lands · The sky clears":"The storm closes in";
+  }
+  if(completedBattle.archon){
+    battleArena.dataset.archonState="settled";
+    const strip=document.getElementById("archonBattlePulse");
+    if(strip)strip.textContent=won?"Steelarchon lowers the carriage":"Steelarchon holds on · Try again";
   }
   if(completedBattle.arenaEncounter)settleArenaEncounter(completedBattle,won);
   // The combat outcome is committed now, but the live stage must not reflow
@@ -12182,6 +12241,14 @@ function enemyAttack(previousAction = "") {
 
   const condition=conditionTurn("enemy");
   previousAction+=" "+condition.note;
+  const archon=currentBattle.archon;
+  const dominion=archon?.state==="dominion";
+  if(archon&&(condition.skip||archon.state==="lift"))previousAction+=finishArchonGuard(currentBattle);
+  if(archon?.state==="lift"){
+    battleLog.textContent="TURN "+currentBattle.turn+": "+previousAction+" Steelarchon lifts the carriage instead of striking.";
+    updateBattleSignals();
+    return;
+  }
   const tempest=currentBattle.tempest;
   if(tempest?.state==="eye"){
     playerIsDefending=false;
@@ -12257,7 +12324,7 @@ function enemyAttack(previousAction = "") {
     currentBattle.turn-(currentBattle.lastEnemyRoleTurn||-3)>=3;
   const lethal=advancedAI?finishingHit:normalDamage>=currentBattle.playerHP&&!playerIsDefending;
   // Oaklord draws life only through unblocked roots, never a second Team Heal.
-  if(!wave&&!roots&&!dive&&!ice&&!tempest&&!heat?.surge&&!clearFirewall&&roleReady&&!lethal&&!bossAwakened&&!canBreakGuard){
+  if(!wave&&!roots&&!dive&&!ice&&!tempest&&!archon&&!heat?.surge&&!clearFirewall&&roleReady&&!lethal&&!bossAwakened&&!canBreakGuard){
     let roleMessage="",roleCost=40;
     if(role==="tank"&&aboutToBeHit&&!currentBattle.enemyGuard&&currentBattle.enemyHP<currentBattle.enemyMaxHP*0.7){
       currentBattle.enemyGuard=true;
@@ -12302,7 +12369,7 @@ function enemyAttack(previousAction = "") {
       return;
     }
   }
-  const shouldGuard = !wave && !roots && !currentBattle.spire && !ice && !tempest && !heat && !clearFirewall && currentBattle.turn > 1 &&
+  const shouldGuard = !wave && !roots && !currentBattle.spire && !ice && !tempest && !archon && !heat && !clearFirewall && currentBattle.turn > 1 &&
     currentBattle.enemyHP < currentBattle.enemyMaxHP * 0.47 &&
     aboutToBeHit && !currentBattle.enemyGuard &&
     (advancedAI?!finishingHit:currentBattle.playerHP>normalDamage) &&
@@ -12344,6 +12411,15 @@ function enemyAttack(previousAction = "") {
     damage=Math.max(Math.ceil(minimum),getMoveDamage(enemy,player,strength,true));
     specialMotion=true;
     action=enemy.name+" calls "+wave+" for ";
+  } else if(dominion){
+    const force=archon.phase===1 ? .22 : archon.phase===2 ? .28 : .34;
+    damage=Math.max(Math.ceil(currentBattle.playerMaxHP*force),getMoveDamage(enemy,player,1.25+archon.phase*.25,true));
+    specialMotion=true;
+    action=enemy.name+" uses Iron Dominion for ";
+  } else if(archon){
+    damage=normalDamage;
+    enemyCore="physical";
+    action=enemy.name+" braces the carriage and strikes for ";
   } else if(tempest?.state==="dive"){
     damage=Math.max(Math.ceil(currentBattle.playerMaxHP*.30),getMoveDamage(enemy,player,1.85,true));
     specialMotion=true;
@@ -12448,6 +12524,7 @@ function enemyAttack(previousAction = "") {
   if(enemyCore){
     const hit=rollCoreHit(enemyCore,damage,Math.random,enemy);
     if(!hit.damage){
+      if(archon)previousAction+=finishArchonGuard(currentBattle);
       globalThis.window?.ScanbornBattleFX?.event("player","miss");
       if(currentBattle.easySpeed<=1||!currentBattle.easySpeed)globalThis.window?.scanbornReactions?.notice?.(playerBattleMonster,"MISS");
       battleLog.textContent="TURN "+currentBattle.turn+": "+previousAction+" "+enemy.name+
@@ -12468,6 +12545,7 @@ function enemyAttack(previousAction = "") {
   if(currentBattle.overload?.firewall){
     globalThis.window?.ScanbornBattleFX?.event("player","firewall-block");
     currentBattle.overload.firewall=false;
+    if(archon)previousAction+=finishArchonGuard(currentBattle);
     if(caughtGust){
       previousAction+=" Timed Guard catches a gust!";
       playerIsDefending=false;
@@ -12496,7 +12574,7 @@ function enemyAttack(previousAction = "") {
     const factor = shieldCapsuleActive
       ? (breakingGuard ? 0.55 : 0.25)
       : (breakingGuard ? 0.8 : 0.5);
-    const guardedDamage=wave||dive||tempest?.state==="dive"||ice?.whiteout||heat?.surge||roots?.bind ? (shieldCapsuleActive ? .10 : .20) : factor;
+    const guardedDamage=wave||dive||dominion||tempest?.state==="dive"||ice?.whiteout||heat?.surge||roots?.bind ? (shieldCapsuleActive ? .10 : .20) : factor;
     damage = Math.max(1, Math.ceil(damage * guardedDamage));
     const shieldText = shieldCapsuleActive
       ? "Shield Capsule absorbed the impact"
@@ -12524,6 +12602,7 @@ function enemyAttack(previousAction = "") {
   if(actual>0)chargeOverload(currentBattle,8+(guarded?12:0));
   action+=actual+" damage!"+survival.note;
   currentBattle.playerHP = Math.max(0, currentBattle.playerHP - actual);
+  if(dominion&&guarded)action+=secureArchonCable(currentBattle);
   if(ice?.whiteout&&guarded&&currentBattle.playerHP>0){
     // The shard belongs to the squad, persists through misses and cannot stack.
     ice.shard=Math.ceil(currentBattle.enemyMaxHP*(ice.phase===2 ? .18 : .12));
@@ -12539,7 +12618,7 @@ function enemyAttack(previousAction = "") {
   }
   // Story guardians use their species' own battle animations.
   const enemyMove=wave?(tide.phase===3?surgeFor(enemy).name:speciesMove(enemy,true)):
-    ice?.whiteout||dive||tempest?.state==="dive"||heat?.surge||roots?.bind?surgeFor(enemy).name:
+    ice?.whiteout||dive||dominion||tempest?.state==="dive"||heat?.surge||roots?.bind?surgeFor(enemy).name:
     usedSpecialty?coreMoves[enemyCore].name:enemyCore==="breaker"?"Rift Breaker":enemyCore?speciesMove(enemy,secondaryMove):
     jamHit?"Signal Jam":specialMotion?bossMember?.bossMove:"Power Strike";
   const feedbackAffinity=!breakingGuard&&(enemyCore||specialMotion)&&globalThis.window?.scanbornReactions
@@ -12861,6 +12940,22 @@ function storyOpponentPlan(id){
     const [trainer,squad,maxLevel,area]=rival;
     return {id,title:area+" · "+trainer,trainer,names:squad.split(" "),maxLevel};
   }
+  if(id.startsWith("rail:")){
+    if(PUBLIC_BETA_CONTENT_LIMITS)return null;
+    const rival={
+      "rail:wren":["Timekeeper Wren","Prismwing Gearmantis Luminala",68,"Ironveil"],
+      "rail:ivo":["Driver Ivo","Bouldrake Blazetail Riptalon",68,"Ironveil"],
+      "rail:pia":["Fitter Pia","Ferravex Cindercub Voltrix",69,"Ironveil"],
+      "rail:orin":["Miner Orin","Cragclaw Gravolith Mossback",69,"Abandoned Railway"],
+      "rail:jin":["Signalman Jin","Zephyris Mourveil Stormvex",70,"Abandoned Railway"],
+      "rail:rosa":["Guard Rosa","Gearmantis Frosthorn Briarhorn",70,"Abandoned Railway"],
+      "rail:zed":["Caster Zed","Cindergeist Ferravex Lavabastion",71,"Old Foundry"],
+      "rail:uma":["Foreman Uma","Stormvex Cragclaw Gearmantis",71,"Old Foundry"]
+    }[id];
+    if(!rival)return null;
+    const [trainer,squad,maxLevel,area]=rival;
+    return {id,title:area+" · "+trainer,trainer,names:squad.split(" "),maxLevel};
+  }
   if(id.startsWith("foundry:")){
     if(PUBLIC_BETA_CONTENT_LIMITS)return null;
     const rival={
@@ -12997,6 +13092,7 @@ function storyOpponentPlan(id){
   const name=encounters[id];
   if(id==="duel:titan")return {id,title:"Guardian · "+name,names:[name],maxLevel:56,boss};
   if(id==="duel:tempest")return {id,title:"Guardian · "+name,names:[name],maxLevel:63,boss};
+  if(id==="duel:archon")return {id,title:"Guardian · "+name,names:[name],maxLevel:72,boss};
   return {id,title:id==="riven"?"Riven · Emberfang":(boss?"Guardian · ":"Duel · ")+name,names:[name],boss};
 }
 
@@ -13317,6 +13413,7 @@ function startArenaBattle(tutorial = false, arenaEncounter = null) {
     arenaEncounter?.id==="duel:tyrant" ? Math.ceil(getMaxHP(enemy)*1.5*(1-starterRelief)) :
     arenaEncounter?.id==="duel:titan" ? Math.ceil(getMaxHP(enemy)*2.20*(1-starterRelief)) :
     arenaEncounter?.id==="duel:tempest" ? Math.ceil(getMaxHP(enemy)*2*(1-starterRelief)) :
+    arenaEncounter?.id==="duel:archon" ? Math.ceil(getMaxHP(enemy)*2.3*(1-starterRelief)) :
     arenaEncounter?.id==="duel:raptor" ? Math.ceil(getMaxHP(enemy)*1.3*(1-starterRelief)) :
     arenaEncounter?.id==="duel:oak" ? Math.ceil(getMaxHP(enemy)*1.22*(1-starterRelief)) :
     standardBattle || arenaEncounter ? Math.max(1,Math.floor(getMaxHP(enemy)*(1-starterRelief))) :
@@ -13364,6 +13461,7 @@ function startArenaBattle(tutorial = false, arenaEncounter = null) {
   if(arenaEncounter?.id==="duel:tyrant")currentBattle.crater={phase:1,turn:0,next:2,last:0,surge:false,exposed:false};
   if(arenaEncounter?.id==="duel:titan")currentBattle.frost={phase:1,turn:0,next:2,last:0,shard:0};
   if(arenaEncounter?.id==="duel:tempest")currentBattle.tempest={phase:1,turn:0,state:null,dives:0,gusts:0,bonus:0};
+  if(arenaEncounter?.id==="duel:archon")currentBattle.archon={phase:1,turn:0,state:null,cables:0,bonus:0};
   if(arenaEncounter?.id==="duel:raptor")currentBattle.spire={phase:1,turn:0,next:2,last:0,opening:0};
   if(arenaEncounter?.id==="duel:oak")currentBattle.roots={phase:1,turn:0,next:2,last:0,bind:false,cut:false};
   globalThis.window?.ScanbornMusic?.scene(globalThis.window?.ScanbornMusic?.battleTrack(currentBattle)||"arena",true);
@@ -13418,6 +13516,15 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
       : " Enemy Guard absorbed part of the hit!";
   }
 
+  const archon=currentBattle.archon;
+  if(archon?.state==="brace"&&breaker){
+    effective=Math.ceil(effective*1.5);
+    blockedMessage+=" Pierced the brace! +50% damage.";
+  }else if(archon?.bonus){
+    effective+=archon.bonus;
+    blockedMessage+=" Lift assist! +"+archon.bonus+" damage.";
+    archon.bonus=0;
+  }
   const storm=currentBattle.tempest;
   if(storm?.state==="tailwind"){
     storm.gusts++;
@@ -13644,7 +13751,7 @@ function resolveOffensiveTurn(action,key){
     }
   }
   // A piercing move can interrupt a charging bind even for slower partners.
-  if(battle.spire?.grounded||battle.tempest?.state==="eye"||(battle.roots?.bind&&moveDefinition(player,key).pierce)||!enemyHasInitiative(player,battle.enemy,key)){act();return;}
+  if(battle.spire?.grounded||battle.tempest?.state==="eye"||battle.archon?.state==="lift"||(battle.roots?.bind&&moveDefinition(player,key).pierce)||!enemyHasInitiative(player,battle.enemy,key)){act();return;}
   lockBattleTurn(battle);
   enemyAttack(battle.enemy.name+(coreMoves[key]?.priority<0?" acts first (heavy move charges).":" acts first (Speed)."));
   const firstAction=battleLog.textContent;

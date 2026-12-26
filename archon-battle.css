@@ -1,0 +1,85 @@
+/* The Old Foundry. The carriage and its hoist sit behind both fighters. */
+#battleArena[data-archon-phase] {
+  --iron-glow:#ffbd67;--iron-rim:#ffd29a;--iron-wall:#563624;
+  --guardian-window:clamp(132px,28vw + 50px,190px)
+}
+#battleArena[data-archon-phase="2"] {--iron-glow:#fa8750;--iron-wall:#612c2b}
+#battleArena[data-archon-phase="3"] {--iron-glow:#f66e62;--iron-wall:#691e35}
+#battleArena[data-archon-state="dominion"] {--iron-rim:#ffe882;--iron-wall:#7a2b16}
+#battleArena[data-archon-state="lift"] {--iron-rim:#8fffd9;--iron-wall:#10515b;--iron-glow:#6ccbd4}
+#battleArena[data-archon-phase] #archonBattlePulse:not([hidden]) {
+  display:flex;align-items:center;justify-content:center;gap:5px;
+  min-height:27px;margin:0 0 4px;padding:4px 0;
+  font-size:clamp(11px,3.2vw,14px);font-weight:800;line-height:1.25;text-align:center;
+  border-block:1px solid var(--iron-rim);color:var(--iron-rim);
+  background:linear-gradient(100deg,var(--iron-wall),#101a31 50%,var(--iron-wall))
+}
+#battleArena[data-archon-phase] #archonBattlePulse::before {
+  content:"";width:14px;height:14px;background:currentColor;flex:none;
+  clip-path:polygon(4% 13%,96% 13%,96% 33%,64% 33%,64% 67%,96% 67%,96% 87%,4% 87%,4% 67%,36% 67%,36% 33%,4% 33%)
+}
+#battleArena[data-archon-state="dominion"] #archonBattlePulse::before {
+  clip-path:polygon(50% 0,94% 20%,88% 68%,50% 100%,12% 68%,6% 20%)
+}
+#battleArena[data-archon-state="lift"] #archonBattlePulse::before {
+  clip-path:polygon(50% 0,100% 45%,66% 45%,66% 100%,34% 100%,34% 45%,0 45%)
+}
+#battleArena[data-archon-state="dominion"] #battleControls #defendButton:enabled {
+  background:#773216;color:#fff7cc;border-color:var(--iron-rim);
+  box-shadow:inset 0 0 0 2px #ffc652,0 0 8px #ffbd5355
+}
+#battleArena[data-archon-state="lift"] #battleControls button.core-move:enabled {
+  border-color:var(--iron-rim);box-shadow:inset 0 0 0 1px #60dac0
+}
+#battleArena[data-archon-phase] .battle-stage-3d {
+  background:linear-gradient(180deg,var(--iron-wall),#0b1a31 65%);border-color:var(--iron-rim)
+}
+/* Keep the VS badge up on the gantry, clear of the coach windows. */
+#battleSection #battleArena[data-archon-phase] .battle-stage-3d .battle-versus {
+  margin-top:-4px;font-size:10px
+}
+#battleArena[data-archon-phase] .battle-stage-3d .battle-monster {
+  background:linear-gradient(180deg,#0b152ce0,transparent 25%,transparent 45%,#0a162deb 67%,#0a182d);
+  border:1px solid #c5e7ff3d;text-shadow:0 1px 3px #000
+}
+#battleArena[data-archon-phase] :is(#playerBattleMonster,#enemyBattleMonster)>:is(h3,p) {
+  position:relative;color:#fff;text-shadow:0 1px 3px #000
+}
+#battleArena[data-archon-phase] .battle-stage-3d::before,
+#battleArena[data-archon-phase] .battle-stage-3d::after {
+  content:"";position:absolute;inset:0 0 auto;width:100%;height:var(--guardian-window);
+  z-index:-1;pointer-events:none;opacity:1;transform:none
+}
+#battleArena[data-archon-phase] .battle-stage-3d::before {
+  background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 148' preserveAspectRatio='none'>\
+  <defs><g id='wall'>\
+    <path fill='%2346363c' d='M0 20H43V72H78V37H95V55H120V83H130V61H145V105H0Z'/>\
+    <path fill='%23ffca71' d='M60 80h4v11h-4zM70 80h4v11h-4zM87 44h3v7h-3zM103 62h5v14h-5zM111 62h5v14h-5zM134 69h7v4h-7z'/>\
+    <path fill='%2324283b' d='M0 47H38V24H56V76H73V52H87V88H133V106H151V148H0Z'/>\
+    <path fill='none' stroke='%23202940' stroke-width='5' d='M0 47H29Q46 47 46 63V83M0 34H45Q61 34 61 50V80M81 93V69H135V25'/>\
+    <path fill='%23151c2c' stroke='%23bf7255' d='M9 5H26V121H9ZM114 0H125V120H114ZM0 95H141V108H0Z'/>\
+    <path fill='none' stroke='%23cd8860' stroke-width='2' d='M11 95L24 81 11 67 24 53 11 39 24 25M0 108H141M117 95L123 82 117 69 123 56 117 43 123 30'/>\
+    <path fill='%23142035' d='M0 113H139L162 135V148H0Z'/><path fill='%23ffad54' d='M0 113H139L162 135H157L138 116H0Z'/>\
+  </g></defs><use href='%23wall'/><use href='%23wall' transform='translate(360 0) scale(-1 1)'/>\
+  <path fill='%23161a2c' d='M0 0H360V15H0ZM0 22H360V27H0Z'/>\
+  <path fill='none' stroke='%23815140' stroke-width='2' d='M0 15H360M0 25L19 14 38 25 57 14 76 25 95 14 114 25 133 14 152 25 171 14 190 25 209 14 228 25 247 14 266 25 285 14 304 25 323 14 342 25 360 14'/>\
+  <path fill='%23ffec98' d='M45 24h24v3H45zM291 24h24v3h-24zM167 139h13v2h-13zM182 127h17v2h-17zM165 117h8v3h-8z'/>\
+  </svg>") center / 100% 100% no-repeat,
+    radial-gradient(ellipse at 50% 80%,#ffe8a7,var(--iron-glow) 22%,var(--iron-wall) 56%,#151c35)
+}
+#battleArena[data-archon-phase] .battle-stage-3d::after {
+  background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 148' preserveAspectRatio='none'>\
+  <g fill='none' stroke='%23132036' stroke-width='3'><path d='M164 0V58M196 0V58'/></g>\
+  <path fill='none' stroke='%23c7c4ab' stroke-width='1.6' stroke-dasharray='4 2' d='M164 0V58M196 0V58'/>\
+  <g stroke='%23162135' stroke-width='2'><path fill='%237c3e37' d='M155 60H205V86H155Z'/><path fill='%23d8b783' d='M151 62L156 56H204L209 62Z'/>\
+  <path fill='%23ffe096' d='M159 67h9v8h-9zM175 66h10v17h-10zM192 67h9v8h-9z'/>\
+  <circle fill='%238599aa' cx='162' cy='87' r='4'/><circle fill='%238599aa' cx='198' cy='87' r='4'/></g>\
+  <path fill='%23ee9451' d='M153 79H175V82H153ZM185 79H207V82H185Z'/></svg>") center/100% 100% no-repeat
+}
+#battleArena[data-archon-state="lift"] .battle-stage-3d::after {transform:translateY(-11%)}
+#battleArena[data-archon-state="settled"] .battle-stage-3d::after {transform:translateY(12%)}
+@media (prefers-reduced-motion:no-preference) {
+  :root:not(.scanborn-reduced-motion) #battleArena[data-archon-phase] .battle-stage-3d::after {
+    transition:transform .55s ease-in-out
+  }
+}
