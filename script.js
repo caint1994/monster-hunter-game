@@ -911,6 +911,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
       if(leaving.moon)clearMoonArena();
       if(leaving.crater)clearCraterArena();
+      if(leaving.roots)clearRootheartArena();
       settleArenaEncounter(leaving,false);
       battleArena.style.display="none";
       battleAgainButton.hidden=false;
@@ -10916,6 +10917,40 @@ function clearCraterArena(){
   if(strip){strip.hidden=true;strip.textContent="";}
 }
 
+// Rootheart. Lock in the warning at the start of each turn. Crossing half
+// HP during an attack never changes the player's advertised counter window.
+function updateRootBind(b){
+  const roots=b.roots;
+  if(roots.turn===b.turn)return;
+  roots.turn=b.turn;
+  roots.cut=false;
+  if(roots.phase===1&&b.enemyHP<=b.enemyMaxHP/2){
+    roots.phase=2;
+    roots.next=Math.min(roots.next,Math.max(b.turn,roots.last+2));
+    bossVisual("Heartwood awakens",true);
+  }
+  roots.bind=b.turn>=roots.next;
+  if(roots.bind){
+    roots.last=b.turn;
+    roots.next=b.turn+(roots.phase===1?4:3);
+  }
+  battleArena.dataset.rootPhase=String(roots.phase);
+  battleArena.dataset.rootState=roots.bind?"bind":"growing";
+  const strip=document.getElementById("hollowBattlePulse");
+  if(strip){
+    strip.hidden=false;
+    const cue=roots.bind?"Root Bind · Guard to heal or pierce!":
+      roots.next===b.turn+1?"Root Bind next turn":"Roots gather · Bind in "+(roots.next-b.turn);
+    strip.textContent="Phase "+roots.phase+"/2 · "+cue;
+  }
+}
+function clearRootheartArena(){
+  delete battleArena.dataset.rootPhase;
+  delete battleArena.dataset.rootState;
+  const strip=document.getElementById("hollowBattlePulse");
+  if(strip){strip.hidden=true;strip.textContent="";}
+}
+
 function updateBattleSignals() {
   if (!currentBattle) return;
   playerSignalText.textContent = currentBattle.playerSignal + " / " + MAX_SIGNAL;
@@ -10925,6 +10960,7 @@ function updateBattleSignals() {
   battleTurnText.textContent = "TURN " + currentBattle.turn;
   if(!battleFinished&&currentBattle.moon)updateMoonTide(currentBattle);
   if(!battleFinished&&currentBattle.crater)updateCraterHeat(currentBattle);
+  if(!battleFinished&&currentBattle.roots)updateRootBind(currentBattle);
   if(battleFinished){
     updateBattleHealth();storeActiveSquadState();saveActiveRivalState();
     renderSquadRoster();renderRivalRoster();return;
@@ -11512,6 +11548,7 @@ function resetBattleEndPresentation(){
   delete battleArena.dataset.finalPresentation;
   if(battleArena.dataset.moonPhase)clearMoonArena();
   if(battleArena.dataset.craterPhase)clearCraterArena();
+  if(battleArena.dataset.rootPhase)clearRootheartArena();
   document.getElementById("battleUtility").inert=false;
   document.getElementById("easyBattleControls").inert=false;
   battleControls.inert=false;
@@ -11531,6 +11568,11 @@ function finishBattle(won, message) {
     battleArena.dataset.craterState="settled";
     const strip=document.getElementById("craterBattleHeat");
     if(strip)strip.textContent=won?"Crater Heart · The lava cools":"Crater Heart · The fires rise";
+  }
+  if(completedBattle.roots){
+    battleArena.dataset.rootState="settled";
+    const strip=document.getElementById("hollowBattlePulse");
+    if(strip)strip.textContent=won?"Rootheart · The roots release":"Rootheart · The forest falls quiet";
   }
   if(completedBattle.arenaEncounter)settleArenaEncounter(completedBattle,won);
   // The combat outcome is committed now, but the live stage must not reflow
@@ -12009,6 +12051,11 @@ function enemyAttack(previousAction = "") {
 
   const condition=conditionTurn("enemy");
   previousAction+=" "+condition.note;
+  if(currentBattle.roots?.cut){
+    battleLog.textContent="TURN "+currentBattle.turn+": "+previousAction+" The roots are severed. Oaklord loses its strike!";
+    updateBattleSignals();
+    return;
+  }
   if(condition.skip){battleLog.textContent=previousAction;updateBattleSignals();return;}
   const enemy = currentBattle.enemy;
   const player = currentBattle.player;
@@ -12044,6 +12091,7 @@ function enemyAttack(previousAction = "") {
   const jammed=combatCondition(enemy)?.kind==="signal jam";
   const bossAwakened = !jammed && bossMember && bossMember.boss && bossMember.awakened;
   const tide=currentBattle.moon;
+  const roots=currentBattle.roots;
   const heat=currentBattle.crater;
   const wave=tide?.wave?(tide.phase===3?"Abyssal Tide":"Undertow"):null;
   const canUseElemental = currentBattle.enemySignal >= ELEMENTAL_COST;
@@ -12058,7 +12106,8 @@ function enemyAttack(previousAction = "") {
   const roleReady=!jammed&&currentBattle.enemySignal>=40 &&
     currentBattle.turn-(currentBattle.lastEnemyRoleTurn||-3)>=3;
   const lethal=advancedAI?finishingHit:normalDamage>=currentBattle.playerHP&&!playerIsDefending;
-  if(!wave&&!heat?.surge&&!clearFirewall&&roleReady&&!lethal&&!bossAwakened&&!canBreakGuard){
+  // Oaklord draws life only through unblocked roots, never a second Team Heal.
+  if(!wave&&!roots&&!heat?.surge&&!clearFirewall&&roleReady&&!lethal&&!bossAwakened&&!canBreakGuard){
     let roleMessage="",roleCost=40;
     if(role==="tank"&&aboutToBeHit&&!currentBattle.enemyGuard&&currentBattle.enemyHP<currentBattle.enemyMaxHP*0.7){
       currentBattle.enemyGuard=true;
@@ -12103,7 +12152,7 @@ function enemyAttack(previousAction = "") {
       return;
     }
   }
-  const shouldGuard = !wave && !heat && !clearFirewall && currentBattle.turn > 1 &&
+  const shouldGuard = !wave && !roots && !heat && !clearFirewall && currentBattle.turn > 1 &&
     currentBattle.enemyHP < currentBattle.enemyMaxHP * 0.47 &&
     aboutToBeHit && !currentBattle.enemyGuard &&
     (advancedAI?!finishingHit:currentBattle.playerHP>normalDamage) &&
@@ -12145,6 +12194,12 @@ function enemyAttack(previousAction = "") {
     damage=Math.max(Math.ceil(minimum),getMoveDamage(enemy,player,strength,true));
     specialMotion=true;
     action=enemy.name+" calls "+wave+" for ";
+  } else if(roots?.bind){
+    const awake=roots.phase===2;
+    damage=Math.max(Math.ceil(currentBattle.playerMaxHP*(awake ? .31 : .22)),
+      getMoveDamage(enemy,player,awake?1.95:1.45,true));
+    specialMotion=true;
+    action=enemy.name+" casts Root Bind for ";
   } else if(heat?.surge){
     const molten=heat.phase===2;
     const minimum=currentBattle.playerMaxHP*(molten ? .30 : .22);
@@ -12263,7 +12318,7 @@ function enemyAttack(previousAction = "") {
     const factor = shieldCapsuleActive
       ? (breakingGuard ? 0.55 : 0.25)
       : (breakingGuard ? 0.8 : 0.5);
-    const guardedDamage=wave||heat?.surge ? (shieldCapsuleActive ? .10 : .20) : factor;
+    const guardedDamage=wave||heat?.surge||roots?.bind ? (shieldCapsuleActive ? .10 : .20) : factor;
     damage = Math.max(1, Math.ceil(damage * guardedDamage));
     const shieldText = shieldCapsuleActive
       ? "Shield Capsule absorbed the impact"
@@ -12284,9 +12339,15 @@ function enemyAttack(previousAction = "") {
   if(actual>0)chargeOverload(currentBattle,8+(guarded?12:0));
   action+=actual+" damage!"+survival.note;
   currentBattle.playerHP = Math.max(0, currentBattle.playerHP - actual);
+  if(roots?.bind&&currentBattle.playerHP>0){
+    const side=guarded?"player":"enemy",hp=side+"HP",max=currentBattle[side+"MaxHP"];
+    const gain=Math.min(max-currentBattle[hp],Math.ceil(max*(guarded ? .09 : .04)));
+    currentBattle[hp]+=gain;
+    action+=guarded?" Timed Guard draws "+gain+" HP from the roots.":" Oaklord draws "+gain+" HP from the roots.";
+  }
   // Story guardians use their species' own battle animations.
   const enemyMove=wave?(tide.phase===3?surgeFor(enemy).name:speciesMove(enemy,true)):
-    heat?.surge?surgeFor(enemy).name:
+    heat?.surge||roots?.bind?surgeFor(enemy).name:
     usedSpecialty?coreMoves[enemyCore].name:enemyCore==="breaker"?"Rift Breaker":enemyCore?speciesMove(enemy,secondaryMove):
     jamHit?"Signal Jam":specialMotion?bossMember?.bossMove:"Power Strike";
   const feedbackAffinity=!breakingGuard&&(enemyCore||specialMotion)&&globalThis.window?.scanbornReactions
@@ -12563,6 +12624,20 @@ function storyOpponentPlan(id){
     if(!rival)return null;
     const [trainer,squad]=rival;
     return {id,title:"Route 3 · "+trainer,trainer,names:squad.split(" "),maxLevel:22};
+  }
+  if(id.startsWith("hollow:")){
+    if(PUBLIC_BETA_CONTENT_LIMITS)return null;
+    const rival={
+      "hollow:tess":["Nursery Hand Tess","Mossback Cindercub Coralith",40],
+      "hollow:lev":["Tracker Lev","Terravex Gustrel Blazetail",41],
+      "hollow:uma":["Herbalist Uma","Luminala Frosthorn Briarhorn",42],
+      "hollow:elio":["Glider Elio","Zephyris Prismwing Emberfang",43],
+      "hollow:nora":["Bellmaker Nora","Ferravex Gustrel Gearmantis",44],
+      "hollow:aldan":["Warden Aldan","Gravolith Mossback Bouldrake",45]
+    }[id];
+    if(!rival)return null;
+    const [trainer,squad,maxLevel]=rival;
+    return {id,title:"Verdant Hollow · "+trainer,trainer,names:squad.split(" "),maxLevel};
   }
   if(id.startsWith("fern:")){
     if(PUBLIC_BETA_CONTENT_LIMITS)return null;
@@ -12939,6 +13014,7 @@ function startArenaBattle(tutorial = false, arenaEncounter = null) {
   const enemyMaxHP = tutorial ? Math.ceil(Math.min(getMaxHP(enemy), lead.maxHP) * 0.9) :
     rivalSquad ? rivalSquad[0].maxHP :
     arenaEncounter?.id==="duel:tyrant" ? Math.ceil(getMaxHP(enemy)*1.5*(1-starterRelief)) :
+    arenaEncounter?.id==="duel:oak" ? Math.ceil(getMaxHP(enemy)*1.22*(1-starterRelief)) :
     standardBattle || arenaEncounter ? Math.max(1,Math.floor(getMaxHP(enemy)*(1-starterRelief))) :
     Math.ceil(getMaxHP(enemy)*(secretCode?1.5:1.08));
   currentBattle = {
@@ -12982,6 +13058,7 @@ function startArenaBattle(tutorial = false, arenaEncounter = null) {
 
   if(arenaEncounter?.id==="duel:sovereign")currentBattle.moon={phase:1,turn:0};
   if(arenaEncounter?.id==="duel:tyrant")currentBattle.crater={phase:1,turn:0,next:2,last:0,surge:false,exposed:false};
+  if(arenaEncounter?.id==="duel:oak")currentBattle.roots={phase:1,turn:0,next:2,last:0,bind:false,cut:false};
   globalThis.window?.ScanbornMusic?.scene(globalThis.window?.ScanbornMusic?.battleTrack(currentBattle)||"arena",true);
   entryPassive(currentBattle,"player");
   entryPassive(currentBattle,"enemy");
@@ -13012,6 +13089,7 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
   }
   let effective = Math.max(1, Math.floor(damage));
   const heat=currentBattle.crater;
+  if(breaker&&currentBattle.roots?.bind)currentBattle.roots.cut=true;
   if(heat?.exposed){
     // Only the next landed attack spends the opening, even after a switch.
     heat.exposed=false;
@@ -13240,7 +13318,8 @@ function resolveOffensiveTurn(action,key){
       if(p)passiveVisual(battle,m,p.id);
     }
   }
-  if(!enemyHasInitiative(player,battle.enemy,key)){act();return;}
+  // A piercing move can interrupt a charging bind even for slower partners.
+  if((battle.roots?.bind&&moveDefinition(player,key).pierce)||!enemyHasInitiative(player,battle.enemy,key)){act();return;}
   lockBattleTurn(battle);
   enemyAttack(battle.enemy.name+(coreMoves[key]?.priority<0?" acts first (heavy move charges).":" acts first (Speed)."));
   const firstAction=battleLog.textContent;
