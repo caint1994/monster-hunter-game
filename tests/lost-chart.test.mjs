@@ -689,3 +689,30 @@ test('the saved rail brake unlocks Cragclaw and a cooled crossing preserves lega
   assert.equal(allowed('duel:tyrant','heart',{}),false);
   assert.equal(allowed('duel:tyrant','heart',{bridge:true,won:true,crown:true}),true);
 });
+
+test('Verdant Hollow battles check the saved layer, sluice, bridge and departure state',()=>{
+  function allowed(id,area,wood,active=-1,cleared=[],beta=false){
+    const {game,frame}=fixture(beta,{battle:()=>true});
+    game.start();
+    const bridge=frame().scanbornChart;
+    bridge.ready();
+    bridge.write(JSON.stringify({stage:4,area,wood,roads:{active,won:[0,1,2,3]},field:{cleared}}));
+    return bridge.battle(id,()=>{});
+  }
+  const first={arrived:true},legacy={...first,open:true,read:true},water={...first,hollow:{water:true}};
+  for(const [id,area] of [['hollow:tess','wood'],['hollow:lev','wood'],['hollow:uma','wood'],
+                       ['hollow:elio','canopy'],['hollow:nora','canopy'],['hollow:aldan','root'],['duel:oak','root']]){
+    for(const layer of ['wood','canopy','root'])assert.equal(allowed(id,layer,legacy),layer===area,id);
+    assert.equal(allowed(id,area,first),area!=='root',id);
+    assert.equal(allowed(id,area,legacy,3),false);
+    assert.equal(allowed(id,area,{open:true}),false);
+    assert.equal(allowed(id,area,legacy,-1,[],true),false);
+  }
+  assert.equal(allowed('hollow:unknown','wood',first),false);
+  assert.equal(allowed('escape:4','wood',first),false);
+  assert.equal(allowed('escape:4','wood',legacy),false);
+  assert.equal(allowed('escape:4','wood',water),true);
+  assert.equal(allowed('escape:4','wood',water,-1,[4]),false);
+  assert.equal(allowed('escape:4','canopy',water),false);
+  assert.equal(allowed('escape:4','wood',water,-1,[],true),false);
+});

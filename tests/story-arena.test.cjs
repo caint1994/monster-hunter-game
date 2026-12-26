@@ -470,7 +470,7 @@ test("the world receives the earned Riven result and saves the relay quest befor
     document:{createElement:element,getElementById:element},window:{},draw(){},
     matchMedia:()=>({matches:true}),performance:{now:()=>42000}});
   const run=s=>vm.runInContext(s,context);
-  for(const name of ["genesis","reef-and-hollow","storm-and-ice","wind-and-iron","glassfen","roads",
+  for(const name of ["genesis","reef-and-hollow","storm-and-ice","wind-and-iron","glassfen","roads","hollow",
     "dusk-and-starfall","undersea-and-emberdeep","wellspring","awakening","world","rivals","duels"]){
     if(name==="world")run("buildTown=()=>({})");
     run(source("chart/"+name+".js"));
@@ -532,6 +532,7 @@ test("all district escapes can launch, keep the collection intact and reject dup
     const app=world([{...starter,level:50}]);
     const save={stage:i?4:2,area,roads:{active:-1},field:{cleared:[]}};
     if(i===3)save.fire={arrived:true,fall:{warned:true,brake:true}};
+    if(i===4)save.wood={arrived:true,hollow:{water:true}};
     app.bridge.write(JSON.stringify(save));
     const id="escape:"+i;
     assert.equal(app.bridge.battle("escape:"+((i+1)%16),()=>assert.fail("wrong district")),false);
@@ -861,5 +862,102 @@ test("Infernodrake defeat and retry start a fresh cycle without phantom rewards"
   assert.equal(app.el("battleArena").dataset.craterPhase,"1");
   assert.equal(app.el("battleArena").dataset.craterState,"heating");
   await fight(app);
+  assert.deepEqual(retry,[true]);
+});
+
+test("six Verdant Hollow rivals award Story EXP without granting captures or ladder progress",async()=>{
+  const teams=new Set();
+  for(const [index,[key,trainer,area]] of [
+    ["tess","Nursery Hand Tess","wood"],["lev","Tracker Lev","wood"],["uma","Herbalist Uma","wood"],
+    ["elio","Glider Elio","canopy"],["nora","Bellmaker Nora","canopy"],["aldan","Warden Aldan","root"]
+  ].entries()){
+    const app=world([{...starter,level:25}]);
+    const saved=JSON.stringify({stage:4,area,wood:{arrived:true,open:area==="root"},roads:{active:-1,won:[0,1,2,3]}});
+    app.bridge.write(saved);
+    const id="hollow:"+key,plan=app.bridge.plan(id);
+    assert.equal(plan.trainer,trainer);
+    assert.equal(plan.maxLevel,40+index);
+    assert.equal(new Set(plan.names).size,3);
+    teams.add(plan.names.join(" "));
+    const outcomes=open(app,id);
+    assert.ok(app.el("battleLog").textContent.includes(trainer));
+    await fight(app);
+    assert.deepEqual(outcomes,[true],trainer);
+    assert.ok(Number(metrics(app)["Squad EXP"])>0);
+    await returnToWorld(app);
+    assert.deepEqual(collection(app).map(m=>m.barcode),[starter.barcode]);
+    assert.equal(app.bridge.read(),saved);
+    for(const ladder of ["standardCleared","rivalCleared"])assert.equal(app.read("monsterDiscoveryExpansion")?.[ladder]||0,0);
+  }
+  assert.equal(teams.size,6);
+});
+
+const rootSave=JSON.stringify({stage:4,area:"root",wood:{arrived:true,open:true},roads:{active:-1,won:[0,1,2,3]}});
+
+test("Oaklord signals Root Bind, restores HP to a guarding partner and accelerates at half HP",async()=>{
+  for(const level of [16,25,40,50]){
+    const app=world([{...starter,level}]);
+    app.bridge.write(rootSave);
+    const outcomes=open(app,"duel:oak"),arena=app.el("battleArena").dataset,strip=app.el("hollowBattlePulse");
+    assert.match(strip.textContent,/Root Bind next turn/);
+    const strikes=[],hp=()=>parseInt(app.el("playerHealthText").textContent,10);
+    for(let turn=1;turn<45&&!outcomes.length;turn++){
+      const bind=arena.rootState==="bind",phase=arena.rootPhase,before=hp();
+      assert.equal(strip.hidden,false);
+      assert.ok(strip.textContent.startsWith("Phase "+phase+"/2"));
+      assert.equal(strip.textContent.includes("Guard to heal"),bind);
+      await app.el(bind?"defendButton":app.el("elementalButton").disabled?"attackButton":"elementalButton").click();
+      if(bind){
+        assert.match(app.el("battleLog").textContent,/Root Bind.*Timed Guard draws/);
+        assert.ok(hp()>=before);
+        strikes.push([turn,phase]);
+      }
+    }
+    assert.deepEqual(strikes.slice(0,2),[[2,"1"],[6,"1"]]);
+    const awakened=strikes.filter(([turn,phase])=>phase==="2");
+    assert.ok(awakened.length>=2);
+    assert.equal(awakened[1][0]-awakened[0][0],3);
+    assert.deepEqual(outcomes,[true]);
+    assert.equal(arena.rootState,"settled");
+    assert.ok(Number(metrics(app)["Squad EXP"])>0);
+    await returnToWorld(app);
+    assert.deepEqual(collection(app).map(m=>m.barcode),[starter.barcode]);
+    app.bridge.write(JSON.stringify({stage:4,area:"wood",wood:{arrived:true,hollow:{water:true}},field:{cleared:[0,1,2,3]}}));
+    open(app,"escape:4");
+    assert.equal(arena.rootState,undefined);
+    assert.equal(arena.rootPhase,undefined);
+    assert.equal(strip.hidden,true);
+  }
+});
+
+test("Oaklord drains unanswered binds and a landed piercing move cancels one strike on retry",async()=>{
+  const app=world([{...starter,level:25}]);
+  app.bridge.write(rootSave);
+  const failure=open(app,"duel:oak");
+  await app.el("attackButton").click();
+  await app.el("elementalButton").click();
+  assert.match(app.el("battleLog").textContent,/Root Bind.*Oaklord draws/);
+  await fight(app);
+  assert.deepEqual(failure,[false]);
+  await returnToWorld(app);
+  assert.equal(collection(app)[0].xp,starter.xp);
+  assert.equal(app.bridge.read(),rootSave);
+  assert.ok(app.bridge.party("centre"));
+  const retry=open(app,"duel:oak"),arena=app.el("battleArena").dataset;
+  assert.equal(arena.rootState,"growing");
+  assert.equal(arena.rootPhase,"1");
+  let cut=0;
+  for(let t=0;t<45&&!retry.length;t++){
+    const bind=arena.rootState==="bind",before=app.el("playerHealthText").textContent;
+    const move=bind?app.el("breakerButton").disabled?"defendButton":"breakerButton":"attackButton";
+    await app.el(move).click();
+    if(move==="breakerButton"&&!retry.length){
+      cut++;
+      assert.match(app.el("battleLog").textContent,/roots are severed/);
+      assert.equal(before,app.el("playerHealthText").textContent);
+      assert.equal(arena.rootState,"growing");
+    }
+  }
+  assert.ok(cut>0);
   assert.deepEqual(retry,[true]);
 });

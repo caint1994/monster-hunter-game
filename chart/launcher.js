@@ -93,6 +93,12 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
     function launchEncounter(id,finished,preview){
       if(active!==frame||!ready||parked||(!preview&&sessionOnly)||!battle||
          typeof id!=='string'||typeof finished!=='function'||!canPlay())return false;
+      const hollow=id.startsWith('hollow:');
+      const forestArea={'hollow:tess':'wood','hollow:lev':'wood','hollow:uma':'wood',
+        'hollow:elio':'canopy','hollow:nora':'canopy','hollow:aldan':'root'}[id];
+      if(hollow&&!forestArea)return false;
+      const inHollow=hollow||id==='duel:oak'||id==='escape:4';
+      if(beta&&inHollow)return false;
       const cut=id.startsWith('cut:');
       const fern=id.startsWith('fern:');
       if(fern&&!/^fern:(lyle|hazel|syl|arlo|briarhorn)$/.test(id))return false;
@@ -114,6 +120,12 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
         }
         // Rescue and guardian fights reopen from their saved checkpoints.
         // Legacy saves with an open crossing can still rematch the guardian.
+        if(inHollow){
+          if(p.wood?.arrived!==true||p.roads?.active>=0)return false;
+          if(hollow&&p.area!==forestArea)return false;
+          if(id==='escape:4'&&p.wood.hollow?.water!==true)return false;
+          if((id==='duel:oak'||forestArea==='root')&&(p.area!=='root'||p.wood.open!==true))return false;
+        }
         if(id==='escape:3'&&(!p.fire?.arrived||p.fire.fall?.warned!==true||p.fire.fall?.brake!==true))return false;
         if(id==='duel:tyrant'&&(p.area!=='heart'||p.roads?.active>=0||!p.fire?.arrived||p.fire.bridge!==true))return false;
         if(id.startsWith('wild:')&&p.field?.wild?.includes(id.slice(5)))return false;
@@ -259,7 +271,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261225-fern1';
+    frame.src='chart/index.html?v=20261226-hollow1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();

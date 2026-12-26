@@ -3002,7 +3002,7 @@ const runes=['dew','fern','sun'];
 const glyphs={dew:'Dew',fern:'Fern',sun:'Sun'};
 function inWood(id=scene){return Object.hasOwn(forestStops,id)}
 function hasLeaf(){return leafKinds.some(k=>progress.sightings.includes(k))}
-function newWood(){return {arrived:false,met:false,rubbing:false,runes:[],open:false,victory:false,sigil:false,read:false,pin:false,spar:false}}
+function newWood(){return {hollow:hollowRecord(),arrived:false,met:false,rubbing:false,runes:[],open:false,victory:false,sigil:false,read:false,pin:false,spar:false}}
 function restoreWood(data,crown,sightings){
  const f=newWood(),v=data.wood;
  if(!crown||v?.arrived!==true)return f;
@@ -3014,13 +3014,14 @@ function restoreWood(data,crown,sightings){
  f.open=f.runes.length===3&&v.open===true;
  f.victory=f.open&&v.victory===true;f.sigil=f.victory&&v.sigil===true;f.read=f.sigil&&v.read===true;
  f.pin=found.length===2&&v.pin===true;f.spar=v.spar===true;
+ f.hollow=hollowRecord(v.hollow,f.open);
  return f
 }
 function woodChart(id){
- if(id==='root')return maps.root=maps.root??buildRootheart();
- if(id==='canopy')return maps.canopy=maps.canopy??buildCanopy();
+ if(id==='root')return maps.root=maps.root??expandBough(buildRootheart(),true);
+ if(id==='canopy')return maps.canopy=maps.canopy??expandBough(buildCanopy(),false);
  const k=progress.wood.open?'livingBridge':'sealedWood';
- return maps[k]=maps[k]??buildHollow(progress.wood.open)
+ return maps[k]=maps[k]??expandHollow(buildHollow(progress.wood.open),progress.wood.open)
 }
 function woodSites(){
  const make=(kind,name,x,y,w,h,action='Read')=>({type:'site',kind,name,x,y,w,h,action});
@@ -3045,6 +3046,7 @@ function treeGoal(){
  }
  if(scene==='canopy'){
   if(f.met&&hasLeaf()&&!f.rubbing)return goal('ivy','Find Archivist Ivy');
+  if(hollow.emergency())return goal('lower','Smoke in the nursery');
   if(f.rubbing&&f.runes.length===0)return goal('lookout','Visit the lookout');
   if(f.sigil&&leafKinds.every(k=>progress.sightings.includes(k))&&!f.pin)return goal('seedKeeper','Meet the seed keeper');
   if(f.sigil&&!f.spar)return goal('rivenTree','Spar with Riven');
@@ -3053,6 +3055,7 @@ function treeGoal(){
  if(!f.met)return goal('terra','Meet Guardian Terra');
  if(!hasLeaf())return goal('Mossback','Study a Leaf signal');
  if(!f.rubbing)return goal('climb','Climb to Highbough');
+ if(hollow.emergency())return hollow.goal();
  const next=runes.filter(k=>!f.runes.includes(k)).map(k=>objectFor(k)).sort((a,b)=>distance(player,a)-distance(player,b))[0];
  if(next)return goal(next.kind,next.name+'  ·  '+f.runes.length+'/3');
  if(!f.open)return goal('seal','Unseal the roots');
@@ -3092,13 +3095,14 @@ function woodMeet(o){
   case 'trail':crossPass('ember');break;
   case 'terra':
    if(!f.met)talk('terra',['Put your hand on the ground. Feel that? Three beats, then a pause. The whole forest is answering something.','Mossback and Briarhorn can hear it. Record either signal, then climb to Highbough.','Look for Ivy in the eastern treehouse. She keeps copies of the carvings beneath these roots.'],'Follow the tracks',()=>{f.met=true;remember();toast('Tap the goal to follow the trail.')});
+   else if(hollow.emergency())hollow.warn();
    else if(f.sigil)talk('terra',['Want to see what lies beneath the forest again?'],'Read the roots',readRoots);
    else guide('terra',!hasLeaf()?'Look for Mossback to the west. Briarhorn likes the eastern trail.':!f.rubbing?'Climb the western tree to Highbough. Ivy is waiting above.':!f.open?'The three stones are linked. Take their marks to the seal at the river.':'Oaklord is waiting through the arch.');break;
   case 'climb':enterRegion('canopy',18,23,'up');toast('Highbough  ·  Treetop village');break;
   case 'lower':fromBranch();break;
   case 'ivy':
    if(!f.met||!hasLeaf())guide('ivy',f.met?'I need a Leaf signal to make the ink shine. Try the forest floor.':'Find Terra on the forest floor. She knows how to wake the ink.');
-   else if(!f.rubbing)talk('ivy',['There! See how the ink follows the signal in your notes? This rubbing came from the tree at the heart of the forest.','Take it to all three stones. Trace their marks in any order, then bring them to the seal by the river.'],'Take the rubbing',()=>{f.rubbing=true;remember();toast('Visit the lookout or climb down.')});
+   else if(!f.rubbing)talk('ivy',['There! See how the ink follows the signal in your notes? This rubbing came from the tree at the heart of the forest.','Take it to all three stones. Trace their marks in any order, then bring them to the seal by the river.'],'Take the rubbing',()=>{f.rubbing=true;remember();toast(hollow.emergency()?'Smoke below! Return to the forest.':'Visit the lookout or climb down.')});
    else talk('ivy',[f.open?'The oldest bridge in the valley has grown again.':'I can make out three words. Dew. Fern. Sun. Keep them in that order at the seal.'],'Visit the lookout',()=>go('lookout'));break;
   case 'lookout':openPanel('panorama');break;
   case 'seedKeeper':
@@ -3114,6 +3118,7 @@ function woodMeet(o){
    }else toast(o.name+' traced  ·  '+f.runes.length+'/3');break;
   case 'seal':
    if(f.open){toast('The root bridge is open.');break}
+   if(hollow.emergency()){hollow.warn();break}
    if(f.runes.length<3){guide('terra','The seal needs all three marks. Use Ivy’s rubbing at each stone.');break}
    startVine();break;
   case 'grove':
@@ -3123,7 +3128,7 @@ function woodMeet(o){
   case 'oak':
    if(f.victory&&!f.sigil){giveSigil();break}
    if(f.sigil&&!f.read){readRoots();break}
-   talk('terra',f.sigil?['The roots are still. Oaklord will spar with you again.']:['Oaklord is guarding the heartwood. Show it you and your partner can move as one.','Those roots drink up water. Keep your guard up until you have enough Signal to hit back.'],f.sigil?'Rematch':'Start battle',()=>lineup('oak'));break;
+   hollow.guardian();break;
   default:return false
  }
  return true

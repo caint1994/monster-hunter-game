@@ -9,7 +9,7 @@ const towns=(()=>{
   [null,null,[13,23],[27,22],[65,22]],
   [null,null,null,null,[41,37]],
   [[10,20],[13,25],[10,29],[14,21],[68,27]],
-  [[22,32],[28,32],[20,31],[29,29],[24,26]],
+  [[22,32],[28,32],[20,31],[29,29],[72,31]],
   [[20,31],[26,30],[16,34],[26,26],[15,27]],
   [[19,30],[25,30],[19,33],[25,27],[16,28]],
   [[21,30],[25,31],[21,33],[26,26],[22,24]],
@@ -47,7 +47,7 @@ const towns=(()=>{
   ['Stormvex burst out of a crate of bell parts. Every flash sends another boat towards the rocks.','The false lights go out. The boats turn back towards the bell.'],
   ['A torn bait label let Reefrazor loose. It’s cutting the nets that protect the tide sluice.','The keeper pulls the last net tight. The sluice is safe.'],
   ['Cragclaw tore out of a barcode on a load of ore. The safety brake is holding, but its claws are caught in the coupling. Battle to free it before the pins give way!','The cart is safe.'],
-  ['The seed packets have claw marks where their barcodes were. Blazetail is burning a path to the nursery.','The gardeners stamp out the last sparks and save the seedlings.'],
+  ['Blazetail burst out of the seed delivery. The sluice is open. Draw it away from the seedlings while the water rises!','The gardeners stamp out the last sparks and save the seedlings.'],
   ['Gearmantis broke free of a spare parts label and is dismantling the lightning rods.','The rods hum again. A pulse travels north through the wires.'],
   ['Tremormaw escaped a freight label. One more stomp will bring the snow down on the cable cars.','The slope settles. The stranded passengers wave from the cable car.'],
   ['Airmail is falling out of the sky. Thundermaw tore through a postage barcode and scattered the flock.','The first bird returns with a letter addressed to Pilot Iona.'],
@@ -229,6 +229,7 @@ const towns=(()=>{
   action('Back to town directory',directory,'',body)
  }
  function escape(i){
+  if(i===4&&!hollow.water())return hollow.warn();
   if(i===3&&!progress.fire.fall.brake)return fall.warn();
   const name=opponent(i),body=panel(name,i===1?'False lights  ·  Storm Tower':'Barcode escape  ·  '+districts[i].name);
   imageOf(name,body);node('p',reports[i][0],'',body);
@@ -240,6 +241,7 @@ const towns=(()=>{
     closePanel();
     if(!won)return toast(name+' is still loose. Return when you’re ready.');
     progress.field.cleared.push(i);remember(true);
+    if(i===4)return hollow.rescued();
     if(i===3)fall.rescued();
     else if(i===2)moonScenes.repair();
     else if(i===1)openPanel('tideClear',{started:now});
@@ -345,6 +347,7 @@ const towns=(()=>{
  }
  function drawLocal(c,a,t){
   if(a.index===4){
+   if(scene==='wood')return paintCutBeast(c,a.x,a.y,t);
    if(scene==='ember')return fall.beast(c,a,t);
    if(scene==='reef')return moonScenes.beast(c,a,t);
    if(scene==='coast')return tidal.drawStormvex(c,a,t);
@@ -368,6 +371,7 @@ const towns=(()=>{
   else{block(-2,-30,4,10,shade);block(-5,-27,10,4,shade)}
  }
  function label(o,p,active){
+  if(scene==='wood'&&o.index===4)return hollow.label(o,p,active);
   const isJob=o.index===2||o.index===3,job=isJob?progress.field.jobs[area()*2+o.index-2]:null;
   const txt=isJob?(job?.done?'✓':job?'…':'!'):o.index===4?'Escape':o.index===0?'Heal':'Shop';
   const y=p.y-(isJob?26:38)*Z-7;

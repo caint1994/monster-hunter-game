@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const source=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
-const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','moonwake','moon-scenes','emberfall',
+const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','moonwake','moon-scenes','emberfall','hollow',
   'dusk-and-starfall','undersea-and-emberdeep','wellspring','awakening','world','rivals','duels'];
 const scripts=chapters.map(name=>[name,new vm.Script(source('chart/'+name+'.js'),{filename:name+'.js'})]);
 
@@ -596,4 +596,83 @@ test('Fernway restores completed roads, rejects inaccessible finds and spends ea
   assert.equal(p.rivals.length,count>=9?4:wins);assert.equal(p.lit.length,Math.min(3,wins));
   if(wins===3){fern.trace=1;assert.equal(restore({stage:4,roads}).fern.clear,false)}
  }
+});
+
+function forest(){
+ const w=world();
+ w.run(`scene='wood';progress.wood={...newWood(),arrived:true,met:true,rubbing:true};
+  progress.field=fieldRecords({field:{cleared:[0,1,2,3]}});
+  progress.roads=restoreRoads({stage:4,roads:{won:[0,1,2,3]}});hollow.init()`);
+ return w
+}
+
+test('Verdant Hollow requires the nursery sluice and Blazetail before growing a new bridge',()=>{
+ const {run,writes}=forest();
+ const meet=k=>run("interact(objectFor('"+k+"'))");
+ const next=()=>run('objective().target');
+ run("progress.wood.runes=['dew','fern','sun']");
+ meet('seal');
+ assert.equal(run('modal.type'),'dialogue');
+ assert.equal(next(),'nursery');
+ meet('gardenGate');meet('seedBag');
+ assert.equal(writes.length,0);
+ meet('nursery');assert.equal(next(),'seedBag');
+ meet('seedBag');assert.equal(next(),'gardenGate');
+ meet('gardenGate');
+ run('for(const n of [0,0,1,2,2])hollow.tap(n)');
+ assert.equal(run('hollow.water()'),false);
+ run('hollow.tap(2)');
+ assert.equal(writes.at(-1).wood.hollow.water,true);
+ assert.equal(next(),'escapee');
+ meet('seal');assert.equal(run('progress.wood.open'),false);
+ run('progress.field.cleared.push(4)');
+ assert.equal(next(),'seal');
+ assert.equal(run("!!(objectFor('seedBag')||objectFor('gardenGate'))"),false);
+ meet('seal');assert.equal(run('modal.type'),'vine');
+ const legacy=run("restoreWood({sightings:['Mossback'],wood:{arrived:true,met:true,rubbing:true,runes:['dew','fern','sun'],open:true,victory:true,sigil:true}},true,[])");
+ assert.ok(legacy.open&&legacy.sigil);
+ assert.equal(legacy.hollow.found.length,0)
+});
+
+test('Verdant Hollow side duels grant one checkpoint per first victory and no story flags',()=>{
+ const {run,settle}=forest();
+ for(const [area,ids] of [['wood',['tess','lev','uma']],['canopy',['elio','nora']],['root',['aldan']]]){
+  run("scene='"+area+"';progress.wood.open=scene==='root'");
+  for(const id of ids){
+   const fight=()=>run("hollow.meet(objectFor('hollow_"+id+"'));hollow.challenge()");
+   fight();settle('hollow:'+id,{won:false});
+   fight();settle('hollow:'+id);
+   fight();settle('hollow:'+id,{checkpoint:false});
+  }
+ }
+ assert.deepEqual([...run('progress.wood.hollow.rivals')],['tess','lev','uma','elio','nora','aldan']);
+ assert.equal(run('hollow.safe()||progress.wood.victory||progress.wood.sigil'),false)
+});
+
+test('Forest chimes, amber, travel posts and healing survive a reload without duplicate rewards',()=>{
+ const {run,chartHost}=forest();
+ run(`scene='canopy';hollow.meet(objectFor('windChimes'));hollow.tap(0);hollow.tap(1)`);
+ assert.equal(run('modal.steps'),0);
+ run('for(const i of [0,2,1,2,0])hollow.tap(i)');
+ assert.equal(run('progress.wood.hollow.chimes'),true);
+ run(`for(const a of ['wood','canopy','root']){
+   scene=a;progress.wood.open=a==='root';
+   for(const o of hollow.items().filter(o=>o.kind.startsWith('post')||o.kind.startsWith('amber'))){
+    hollow.meet(o);hollow.meet(o)
+   }
+  }`);
+ assert.equal(run('progress.wood.hollow.found.length'),12);
+ assert.equal(run('progress.wood.hollow.posts.length'),3);
+ const team={order:['A'],roster:[{code:'A',hp:5,max:5}]};
+ let n=0;
+ chartHost.party=op=>op?false:team;
+ run('const towns={refreshAfterBattle(){}};hollow.heal()');
+ team.roster[0].hp=1;run('hollow.heal()');
+ assert.equal(run('progress.wood.hollow.used'),0);
+ chartHost.party=op=>op==='centre'?++n:team;
+ run('hollow.heal()');
+ assert.equal(n,1);
+ assert.equal(run('hollowRecord(progress.wood.hollow,true).used'),1);
+ const invalid=run("hollowRecord({posts:['root','canopy','canopy'],trace:0,water:true,rivals:['aldan','uma','invalid'],found:[-1,1,1,3,7,10,11,42],used:90})");
+ assert.deepEqual(JSON.parse(JSON.stringify(invalid)),{trace:0,water:false,chimes:false,posts:['canopy'],rivals:['uma'],found:[1,3,7],used:3})
 });

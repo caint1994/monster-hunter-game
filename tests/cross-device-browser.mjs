@@ -1420,3 +1420,217 @@ test(engineName+' / Emberfall rail incident, hidden caches, cooling puzzle, crow
   assert.deepEqual(errors,[])
  }finally{await context.close()}
 });
+
+for(const [device,options] of profiles.filter(([name])=>/portrait|landscape|Desktop Firefox/.test(name))){
+test(device+' / Oaklord warns, rewards a win, saves the Verdant Sigil and resets on rematch',{timeout:150000},async()=>{
+ const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ try{
+  await isolate(context);
+  await context.addInitScript(()=>{
+   if(window!==window.top||localStorage.getItem('scanbornLostChartV1'))return;
+   const lead={barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:88,xp:10,attack:23,defence:19};
+   localStorage.setItem('monsterCollection',JSON.stringify([lead]));
+   localStorage.setItem('scanbornStoryPartyV1',JSON.stringify({order:[lead.barcode],hp:[]}));
+   localStorage.setItem('scanbornLostChartV1',JSON.stringify({
+    stage:4,area:'root',sailed:true,lead:'Tideclaw',forged:true,rang:true,shell:true,visited:true,
+    wins:['rivenReef','nella'],low:true,advice:true,crest:true,message:true,
+    sightings:['Gustrel','Coralith','Razorfinn','Emberfang','Mossback'],
+    fire:{arrived:true,briefed:true,gloves:true,vents:['eastVent','westVent'],bridge:true,won:true,crown:true},
+    field:{cleared:[0,1,2,3,4]},roads:{active:-1,won:[0,1,2,3]},
+    wood:{arrived:true,met:true,rubbing:true,runes:['dew','fern','sun'],open:true}
+   }))
+  });
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  const press=(target,opts)=>options.hasTouch?target.tap(opts):target.click(opts);
+  async function story(){
+   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
+   return page.frames().find(f=>f.url().includes('/chart/index.html'))
+  }
+  await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
+  let frame=await story();
+  async function tap(label){
+   const position=await frame.evaluate(label=>{
+    draw();
+    const b=buttons.find(o=>o.label===label);
+    if(!b)throw Error('Missing '+label+' in '+buttons.map(o=>o.label).join(', '));
+    return {x:b.x+b.w/2,y:b.y+b.h/2}
+   },label);
+   await press(frame.locator('#world'),{position})
+  }
+  const arena=page.locator('#battleArena'),pulse=page.locator('#hollowBattlePulse'),result=page.locator('#battleResult');
+  async function approach(label){
+   assert.deepEqual(await frame.evaluate(()=>{
+    go('oak');
+    for(let i=0;i<200&&(step||route.length||arrive);i++)moveFrame(160);
+    draw();return [scene,modal?.page]
+   }),['root','boss']);
+   await tap(label);
+   await arena.waitFor({state:'visible'});
+   await pulse.waitFor({state:'visible'});
+   assert.match(await pulse.textContent(),/Phase 1.*Root Bind next turn/);
+   await noOverflow(page,device+' Oaklord')
+  }
+  await approach('Battle Oaklord');
+  let guarded=false;
+  for(let i=0;i<18;i++){
+   await page.waitForFunction(()=>document.getElementById('battleResult').style.display==='block'||
+     !document.getElementById('attackButton').disabled);
+   if(await result.isVisible())break;
+   if(await arena.getAttribute('data-root-state')==='bind'){
+    assert.match(await pulse.textContent(),/Guard to heal/);
+    await press(page.locator('#defendButton'));guarded=true
+   }else{
+    const charged=page.locator('#elementalButton');
+    await press(await charged.isEnabled()?charged:page.locator('#attackButton'))
+   }
+  }
+  assert.equal(guarded,true);
+  await result.waitFor({state:'visible'});
+  assert.match(await result.locator('#battleResultTitle').textContent(),/VICTORY/);
+  assert.equal(await frame.evaluate(()=>JSON.parse(chartHost.read()).wood.victory),true);
+  const roster=await collection(page);
+  assert.deepEqual(roster.map(m=>m.barcode),['FIRST-HUNT']);
+  assert.ok(roster[0].xp>10||roster[0].level>88);
+  await press(result.getByRole('button',{name:'Continue story',exact:true}));
+  frame=await story();
+  await tap('Take the Verdant Sigil');
+  assert.equal(await frame.evaluate(()=>JSON.parse(chartHost.read()).wood.sigil),true);
+  for(const label of ['Read the carving','Trace the cables','Follow the signal','Keep exploring'])await tap(label);
+  await page.reload({waitUntil:'domcontentloaded'});frame=await story();
+  assert.deepEqual(await frame.evaluate(()=>[progress.wood.sigil,progress.wood.read,objective().target]),[true,true,'rootExit']);
+  await approach('Rematch');
+  assert.equal(await frame.evaluate(()=>JSON.parse(chartHost.read()).wood.sigil),true);
+  assert.deepEqual(errors,[])
+ }finally{await context.close()}
+});
+}
+
+test(engineName+' / Verdant Hollow nursery rescue, twelve finds, travel and legacy bridge',{timeout:150000},async()=>{
+ const [,options]=profiles.find(([name])=>/portrait/.test(name))||profiles[0];
+ const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ try{
+  await isolate(context);
+  const save={stage:4,area:'wood',sailed:true,lead:'Tideclaw',forged:true,rang:true,shell:true,visited:true,
+   wins:['rivenReef','nella'],low:true,advice:true,crest:true,message:true,sightings:['Gustrel','Coralith','Razorfinn','Emberfang','Mossback'],
+   fire:{arrived:true,briefed:true,gloves:true,vents:['eastVent','westVent'],bridge:true,won:true,crown:true},
+   wood:{arrived:true,met:true},field:{cleared:[0,1,2,3]},roads:{active:-1,won:[0,1,2,3]}};
+  await context.addInitScript(save=>{
+   if(window!==window.top||localStorage.getItem('scanbornLostChartV1'))return;
+   const lead={barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:50,xp:10,attack:23,defence:19};
+   localStorage.setItem('monsterCollection',JSON.stringify([lead]));
+   localStorage.setItem('scanbornStoryPartyV1',JSON.stringify({order:[lead.barcode],hp:[[lead.barcode,12]]}));
+   localStorage.setItem('scanbornLostChartV1',JSON.stringify(save));
+  },save);
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  async function story(){
+   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
+   return page.frames().find(f=>f.url().includes('/chart/index.html'))
+  }
+  await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
+  let frame=await story();
+  const press=(target,opts)=>options.hasTouch?target.tap(opts):target.click(opts);
+  async function tap(label){
+   const position=await frame.evaluate(label=>{
+    draw();
+    const b=buttons.find(o=>o.label===label);
+    if(!b)throw Error('Missing '+label+' in '+buttons.map(o=>o.label).join(', '));
+    return {x:b.x+b.w/2,y:b.y+b.h/2}
+   },label);
+   await press(frame.locator('#world'),{position})
+  }
+  async function visit(dest,expected){
+   const result=await frame.evaluate(dest=>{
+    go(dest);
+    for(let i=0;i<500&&(step||route.length||arrive);i++)moveFrame(160);
+    draw();
+    return modal?.type==='hollowCard'?modal.page:modal?.type
+   },dest);
+   assert.equal(result,expected,dest)
+  }
+  const reload=async()=>{await page.reload({waitUntil:'domcontentloaded'});frame=await story()};
+  const close=()=>frame.evaluate(()=>closePanel());
+  const map=async tab=>{await close();await tap('Forest map');await tap(tab)};
+  async function collect(a,b){
+   for(let i=a;i<b;i++)await visit('amber'+i,'amber');
+   assert.equal(await frame.evaluate(()=>progress.wood.hollow.found.length),b)
+  }
+  await visit('climb');
+  await visit('ivy','dialogue');
+  assert.equal(await frame.evaluate(()=>{
+   for(let j=0;j<8&&modal?.type==='dialogue';j++)advance();
+   return progress.wood.rubbing
+  }),true);
+  await visit('lower');
+  await visit('grove');
+  assert.equal(await frame.evaluate(()=>scene),'wood');
+  for(const key of ['tess','lev','uma'])await visit('hollow_'+key,'rival');
+  await collect(0,6);
+  await visit('postWood','post');
+  await map('Posts');await tap('Heal · Kit ×6');
+  assert.equal(await frame.evaluate(()=>progress.wood.hollow.used),1);
+  await visit('escapee','dialogue');
+  await visit('escapee','sack');
+  await visit('escapee','sluice');
+  for(const k of ['Dew','Dew','Fern','Sun','Sun','Sun'])await tap(k);
+  assert.equal(await frame.evaluate(()=>modal.page),'flood');
+  await reload();
+  assert.deepEqual(await frame.evaluate(()=>[objective().target,hollow.water(),hollow.safe()]),['escapee',true,false]);
+  await visit('escapee','town');
+  await press(frame.locator('#townPanel').getByRole('button',{name:'Battle Blazetail',exact:true}));
+  await page.locator('#battleArena').waitFor({state:'visible'});
+  await noOverflow(page,engineName+' Blazetail');
+  const result=page.locator('#battleResult');
+  for(let i=0;i<20;i++){
+   await page.waitForFunction(()=>document.getElementById('battleResult').style.display==='block'||
+     !document.getElementById('attackButton').disabled);
+   if(await result.isVisible())break;
+   const charged=page.locator('#elementalButton');
+   await press(await charged.isEnabled()?charged:page.locator('#attackButton'))
+  }
+  await result.waitFor({state:'visible'});
+  assert.match(await result.locator('#battleResultTitle').textContent(),/VICTORY/);
+  assert.equal(await frame.evaluate(()=>JSON.parse(chartHost.read()).field.cleared.includes(4)),true);
+  await press(result.getByRole('button',{name:'Continue story',exact:true}));
+  await page.locator('#lostChartDialog').waitFor({state:'visible'});
+  await frame.evaluate(()=>hollow.finish());
+  assert.equal(await frame.evaluate(()=>!!objectFor('escapee')),false);
+  await visit('dewPool','spring');await tap('Rest for free');
+  await visit('climb');
+  for(const k of ['elio','nora'])await visit('hollow_'+k,'rival');
+  await visit('postCanopy','post');
+  await visit('windChimes','chimes');
+  for(const k of ['Dew','Sun','Fern','Sun','Dew'])await tap(k);
+  assert.equal(await frame.evaluate(()=>progress.wood.hollow.chimes),true);
+  await collect(6,10);
+  await map('Posts');await tap('Hollow');
+  assert.equal(await frame.evaluate(()=>scene),'wood');
+  for(const k of ['dew','fern','sun'])await visit(k,'imprint');
+  await visit('seal','vine');
+  assert.equal(await frame.evaluate(()=>{
+   for(let i=0;i<30&&modal?.type==='vine';i++)vineStep(vineHint(modal.path));
+   return modal?.type
+  }),'sprout');
+  await visit('grove');
+  await visit('hollow_aldan','rival');
+  await collect(10,12);
+  await visit('oak','boss');
+  await visit('postRoot','post');
+  await reload();
+  assert.deepEqual(await frame.evaluate(()=>[scene,progress.wood.hollow]),
+   ['root',{trace:2,water:true,chimes:true,posts:['wood','canopy','root'],rivals:[],found:Array.from({length:12},(_,i)=>i),used:1}]);
+  for(const [label,area] of [['Highbough','canopy'],['Hollow','wood'],['Rootheart','root']]){
+   await map('Posts');await tap(label);
+   assert.deepEqual(await frame.evaluate(()=>[scene,hollow.items().some(o=>o.kind.startsWith('amber'))]),[area,false])
+  }
+  await visit('rootExit');
+  const old={...save,wood:{...save.wood,rubbing:true,runes:['dew','fern','sun'],open:true},field:{cleared:[0,1,2,3,4]}};
+  await page.evaluate(old=>localStorage.setItem('scanbornLostChartV1',JSON.stringify(old)),old);
+  await reload();
+  assert.deepEqual(await frame.evaluate(()=>[objective().target,hollow.safe(),progress.wood.hollow.found.length]),['grove',true,0]);
+  await visit('grove');await visit('oak','boss');
+  assert.deepEqual((await collection(page)).map(m=>m.barcode),['FIRST-HUNT']);
+  assert.deepEqual(errors,[])
+ }finally{await context.close()}
+});
