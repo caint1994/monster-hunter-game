@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const source=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
-const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','copper','aurora','cloudwalk','foundry-run','iron-rail','moonwake','moon-scenes','emberfall','hollow','spire','frostlock','skyreach',
+const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','copper','aurora','cloudwalk','foundry-run','lantern-marsh','iron-rail','moonwake','moon-scenes','emberfall','hollow','spire','frostlock','skyreach',
   'dusk-and-starfall','undersea-and-emberdeep','wellspring','awakening','world','rivals','duels'];
 const scripts=chapters.map(name=>[name,new vm.Script(source('chart/'+name+'.js'),{filename:name+'.js'})]);
 
@@ -59,7 +59,7 @@ test('all 90 rival battles use the advertised squads and open each road only on 
     const count=run('rivalCount('+i+')');
     assert.equal(count,2+Math.round(i*8/14));
     // Keep each road width explicit so expansion work cannot resize neighbouring routes.
-    assert.equal(run('roadWidth('+i+')'),[63,96,97,98,99,120,128,144,121,129,137,145,153,161,169][i]);
+    assert.equal(run('roadWidth('+i+')'),[63,96,97,98,99,120,128,144,160,129,137,145,153,161,169][i]);
     run('progress.roads.active='+i);
     const names=new Set();
     for(let n=0;n<count;n++){
@@ -84,6 +84,7 @@ test('all 90 rival battles use the advertised squads and open each road only on 
         assert.equal(settle('copper:ferravex').roads.copper.clear,true);
       }
       if(i===5)run('progress.roads.aurora.step='+[1,4,5,6,9][n]);
+      if(i===8)run('progress.roads.marsh.step='+[1,2,4,5,6,7,8][n]+(n===6?";progress.roads.marsh.glow='blue'":''));
       if(i===7)run('progress.roads.foundry.step='+[1,2,4,5,7,8][n]);
       if(i===6)run('progress.roads.cloud.step='+[1,3,4,6,8][n]);
       const id='route:'+i+(n?':'+n:'');
@@ -1265,4 +1266,98 @@ test('All eight railway rivals support retries, and the twenty kits only charge 
  const saved=run('savedIron().rescue');
  assert.equal(saved.used,1);assert.equal(saved.rivals.length,8);
  assert.deepEqual([...saved.found],Array.from({length:20},(_,i)=>i))
+});
+
+function marshWalk(wins=0,step=0){
+ const w=world();
+ w.run(`scene='trail';world={post:{x:7,y:34}};
+  progress.roads=restoreRoads({stage:4,roads:{active:8,won:[0,1,2,3,4,5,6,7],
+   beaten:[2,3,3,4,4,5,5,6,${wins}],marsh:{step:${step},glow:'blue'}}});
+  lanternMarsh.setNames()`);
+ return w
+}
+
+test('Lantern Marsh requires all eight clues and a beacon choice before the last crossing',()=>{
+ const {run,settle,requests,writes}=marshWalk();
+ const goal=k=>assert.equal(run('roadGoal().target'),k);
+ const meet=k=>run("meetRoad(objectFor('"+k+"'))");
+ const choose=(...keys)=>keys.forEach(i=>run('lanternMarsh.choose('+i+')'));
+ const check=n=>{
+  const k='roadRival'+(n||''),id='route:8'+(n?':'+n:'');
+  goal(k);meet(k);run('challengeRoad(8)');settle(id,{won:false});goal(k);
+  meet(k);run('challengeRoad(8)');settle(id);
+  assert.equal(run('roadWins(8)'),n+1);
+  assert.equal(run('restoreRoads(progress).marsh.step'),[1,2,4,5,6,7,8][n])
+ };
+ goal('marshLamp');meet('roadRival');run('challengeRoad(8)');
+ run("openPanel('roadBattle',{i:8,n:0});endRouteBattle(8,true)");
+ assert.equal(requests.length,0);assert.equal(run('roadWins(8)'),0);
+ meet('marshLamp');choose(1,2,3,1);goal('marshLamp');choose(0);check(0);
+ goal('marshReed');meet('marshReed');choose(2);goal('marshReed');choose(1);check(1);
+ meet('marshLilies');choose(1);assert.equal(run('modal.pad'),0);choose(0,0,2,0,1,0);
+ goal('marshSluice');meet('marshSluice');choose(1,0,0,1);goal('marshSluice');choose(2,1);check(2);
+ meet('marshNursery');choose(2,1,1,2);goal('marshNursery');choose(0,2);check(3);
+ meet('marshMirror');choose(2,1);goal('marshMirror');choose(2,1);check(4);
+ meet('marshChimes');choose(0,0,0,0,1,2);goal('marshChimes');choose(0,1,1,0);check(5);
+ meet('marshBeacon');choose(0,1,2);goal('marshBeacon');choose(0,1);
+ assert.equal(run('progress.roads.marsh.glow'),null);goal('marshBeacon');choose(0,1);
+ assert.equal(writes.at(-1).roads.marsh.glow,'gold');check(6);goal('eastRoad');
+ meet('marshBeacon');choose(1);assert.equal(run('restoreRoads(progress).marsh.glow'),'gold');
+ assert.equal(run('restoreRoads(progress).won.includes(8)'),true)
+});
+
+test('Lantern Marsh checks reachable banks, duplicates, damaged saves, rematches and both endings',()=>{
+ for(const [n,limit] of [1,2,4,5,6,7,8].entries()){
+  const {run,settle}=marshWalk(n,limit);
+  assert.equal(run('progress.roads.marsh.step'),limit);
+  assert.equal(run('progress.roads.marsh.glow'),n===6?'blue':null);
+  const p=run(`Object.assign(progress.roads.marsh,{step:${limit+1},glow:'gold',rivals:[...marshStops.crews,'lumi','x'],
+   found:[0,-1,...Array.from({length:24},(_,i)=>i)],used:40});restoreRoads(progress)`);
+  const cap=3*(n+1);
+  assert.equal(p.marsh.step,0);assert.equal(p.marsh.glow,null);assert.equal(p.marsh.rivals.length,n+1);
+  assert.equal(p.marsh.found.length,cap);assert.equal(p.marsh.used,cap);
+  run('delete progress.roads.marsh;progress.roads=restoreRoads(progress)');
+  assert.equal(run('roadGoal().target'),'marshLamp');
+  if(n){
+   run("meetRoad(objectFor('roadRival'));challengeRoad(8)");settle('route:8',{checkpoint:false});
+   assert.equal(run('roadWins(8)'),n)
+  }
+  run('lanternMarsh.meet(lanternMarsh.objects().find(o=>o.n==='+cap+'))');
+  assert.equal(run('progress.roads.marsh.found.length'),0)
+ }
+ const {run}=marshWalk(6,8);
+ run("progress.roads.marsh.glow='invalid';progress.roads=restoreRoads(progress)");
+ assert.equal(run('roadGoal().target'),'marshBeacon');
+ run("meetRoad(objectFor('marshBeacon'));lanternMarsh.choose(0);lanternMarsh.choose(1);lanternMarsh.choose(1)");
+ assert.equal(run('restoreRoads(progress).marsh.glow'),'blue');
+ for(const [color,hint] of [['blue',/blue signal/],['gold',/amber lantern/]]){
+  run("scene='fen';progress.fen=newFen();progress.roads.marsh.glow='"+color+"';fenMeet({kind:'fenTerra'})");
+  assert.match(run('modal.lines[0]'),hint)
+ }
+});
+
+test('Older Lantern Marsh crossings keep both exits, optional duels, 21 unique moon drops and safe healing',()=>{
+ const {run,settle,chartHost}=marshWalk();
+ run('progress.roads=restoreRoads({stage:4,roads:{active:8,won:[0,1,2,3,4,5,6,7,8],back:true}})');
+ assert.equal(run('roadGoal().target'),'westRoad');assert.equal(run('nextGate()'),Infinity);
+ for(const key of ['lumi','nell','finn','bea','luz','taro','maia']){
+  const start=()=>run("meetRoad(objectFor('marsh_"+key+"'));lanternMarsh.engage()");
+  start();settle('marsh:'+key,{won:false});
+  assert.equal(run("progress.roads.marsh.rivals.includes('"+key+"')"),false);
+  start();settle('marsh:'+key);start();settle('marsh:'+key,{checkpoint:false})
+ }
+ run("for(const o of lanternMarsh.objects().filter(o=>o.kind.startsWith('marshKit'))){lanternMarsh.meet(o);lanternMarsh.meet(o)}");
+ const team={order:['A'],roster:[{code:'A',hp:5,max:5}]};
+ chartHost.party=op=>op?false:team;
+ run('const towns={refreshAfterBattle(){}};lanternMarsh.heal()');
+ team.roster[0].hp=1;run('lanternMarsh.heal()');assert.equal(run('progress.roads.marsh.used'),0);
+ chartHost.party=op=>op==='centre'?true:team;
+ run("lanternMarsh.heal();progress.roads.back=false");
+ assert.equal(run('roadGoal().target'),'eastRoad');
+ run("meetRoad(objectFor('marshLamp'));lanternMarsh.choose(0);lanternMarsh.choose(1);lanternMarsh.choose(2)");
+ const saved=run('restoreRoads(progress).marsh');
+ assert.equal(saved.used,1);assert.equal(saved.rivals.length,7);
+ assert.deepEqual([...saved.found],Array.from({length:21},(_,i)=>i));
+ assert.equal(saved.step,1);assert.equal(run('roadGoal().target'),'marshReed');
+ assert.equal(run('nextGate()'),Infinity)
 });

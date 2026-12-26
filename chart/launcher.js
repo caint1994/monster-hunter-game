@@ -128,6 +128,10 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       const foundryIndex=foundry?['ada','hugo','mei','kit','otto','tess'].indexOf(id.slice(8)):-1;
       if(foundry&&foundryIndex<0||foundryRun&&!/^route:7(?::[1-5])?$/.test(id))return false;
       if(beta&&(foundry||foundryRun))return false;
+      const marsh=id.startsWith('marsh:'),lantern=id==='route:8'||id.startsWith('route:8:');
+      const marshIndex=marsh?['lumi','nell','finn','bea','luz','taro','maia'].indexOf(id.slice(6)):-1;
+      if(marsh&&marshIndex<0||lantern&&!/^route:8(?::[1-6])?$/.test(id))return false;
+      if(beta&&(marsh||lantern))return false;
       const aurora=id.startsWith('aurora:');
       const spine=id==='route:5'||id.startsWith('route:5:');
       if(aurora&&!/^aurora:(fen|mari|kit|orin|vale|mask)$/.test(id))return false;
@@ -287,6 +291,19 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
             if(!Number.isInteger(step)||step<[1,2,4,5,7,8][n]||step>8)return false;
           }
         }
+        if(marsh||lantern){
+          const roads=p.roads;
+          if(roads?.active!==8||!Array.isArray(roads.won)||![0,1,2,3,4,5,6,7].every(i=>roads.won.includes(i)))return false;
+          const done=roads.won.includes(8),wins=done?7:(roads.beaten?.[8]??0);
+          if(!done&&(!Number.isInteger(wins)||wins<0||wins>6))return false;
+          const n=marsh?marshIndex:Number(id.split(':')[2]||0);
+          if(n>wins)return false;
+          // A sector opens at the previous win. Only its new checkpoint needs the lantern clues.
+          if(lantern&&n===wins){
+            if(roads.marsh?.step!==[1,2,4,5,6,7,8][n])return false;
+            if(n===6&&!['blue','gold'].includes(roads.marsh.glow))return false;
+          }
+        }
         if(aurora||spine){
           const roads=p.roads;
           if(roads?.active!==5||!Array.isArray(roads.won)||![0,1,2,3,4].every(i=>roads.won.includes(i)))return false;
@@ -395,7 +412,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261226-iron1';
+    frame.src='chart/index.html?v=20261226-marsh1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();

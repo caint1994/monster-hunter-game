@@ -1671,6 +1671,8 @@ function fenMeet(o){
   case 'fenRail':fenTrain(false);break;
   case 'fenTerra':
    if(!s.met)talk('terra',[
+    ...(progress.roads.marsh?.glow==='gold'?['Your amber lantern brought a whole cloud of fireflies to my door. They’re tapping on the glass, all in time.']:
+     progress.roads.marsh?.glow==='blue'?['I saw your blue signal on the marsh. When the temple pulsed back, every glass reed here lit up from the roots.']:[]),
     progress.storm.reply==='terra'?'I followed the roots from Verdant Hollow. Feel this reed. Even its little hairs have turned to glass.':'Iona was right. The reeds are turning to glass. That second heartbeat on your scanner is coming from the sunken temple.',
     'See the two giant mushrooms? They’re bells. Ring them together and the reeds will part so our boat can pass.',
     'Find Virofang on the west walk and Venomcoil on the east. Match their signals or win a battle. Each knows how to ring one bell.'
