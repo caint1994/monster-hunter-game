@@ -1835,3 +1835,64 @@ test("a Glassfen preview never spends HP, writes the seed choice or pays arena r
     assert.deepEqual(Array.from(app.storage),before);
   }
 });
+
+test("Beacon Strait pays solo EXP for all fifteen squads without granting items, captures or ladder wins",async()=>{
+  const trainers=["Purser Ada","Diver Keel","Rigger Faye","Lookout Will","Skipper Pia","Keeper Hugo","Pilot Sera","Ferryman Otto"];
+  const app=world([{...starter,level:84}]),squads=new Set(),names=new Set();
+  const inventory=app.read("monsterInventory");
+  for(const [wins,step] of [1,2,4,5,6,7,9,9].entries()){
+    const won=[0,1,2,3,4,5,6,7,8];
+    if(wins===7)won.push(9);
+    const save=JSON.stringify({stage:4,roads:{active:9,won,beaten:[0,0,0,0,0,0,0,0,0,wins],strait:{step,beam:step===9?"blue":null}}});
+    app.bridge.write(save);
+    const ids=["strait:"+trainers[wins].split(" ")[1].toLowerCase()];
+    if(wins<7)ids.push(wins?"route:9:"+wins:"route:9");
+    for(const id of ids){
+      const before=collection(app)[0],plan=app.bridge.plan(id),optional=id.startsWith("strait:");
+      assert.equal(plan.maxLevel,optional?84+wins:29);
+      if(optional)assert.equal(plan.trainer,trainers[wins]);
+      assert.equal(plan.names.length,3);
+      assert.equal(new Set(plan.names).size,3);
+      squads.add(plan.names.join(" "));names.add(plan.trainer);
+      assert.ok(app.bridge.party("centre"));
+      const result=open(app,id);
+      assert.ok(app.el("battleLog").textContent.includes(plan.trainer));
+      await fightWithBreaker(app,result);
+      assert.deepEqual(result,[true],id);
+      assert.ok(Number(metrics(app)["Squad EXP"])>0);
+      await returnToWorld(app);
+      assert.equal(app.bridge.read(),save);
+      const after=collection(app);
+      assert.deepEqual(after.map(m=>m.barcode),[starter.barcode]);
+      assert.ok(after[0].level>before.level||after[0].xp>before.xp,id);
+    }
+  }
+  assert.equal(squads.size,15);assert.equal(names.size,15);
+  assert.deepEqual(app.read("monsterInventory"),inventory);
+  for(const field of ["standardCleared","rivalCleared"])assert.equal(app.read("monsterDiscoveryExpansion")?.[field]||0,0);
+});
+
+test("Beacon Strait keeps legacy crossings through practice, loss, retry and rematch",async()=>{
+  const app=world([{...starter,level:25}]);
+  const save=JSON.stringify({stage:4,roads:{active:9,won:[0,1,2,3,4,5,6,7,8,9]}});
+  app.bridge.write(save);
+  for(const id of ["strait:","strait:Ada","strait:otto:1","strait:unknown","route:9:7"])assert.equal(app.bridge.plan(id),null);
+  const before=Array.from(app.storage),practice=[];
+  assert.equal(app.bridge.practice("strait:ada",won=>practice.push(won)),true);
+  await fightWithBreaker(app,practice);
+  assert.deepEqual(practice,[true]);
+  await returnToWorld(app);assert.deepEqual(Array.from(app.storage),before);
+  const loss=open(app,"strait:otto");
+  await fight(app,true);
+  assert.deepEqual(loss,[false]);
+  await returnToWorld(app);
+  assert.equal(collection(app)[0].xp,starter.xp);
+  for(const id of ["strait:otto","strait:otto","route:9:6"]){
+    assert.ok(app.bridge.party("centre"));
+    const result=open(app,id);
+    await fightWithBreaker(app,result);
+    assert.deepEqual(result,[true],id);
+    await returnToWorld(app);
+    assert.equal(app.bridge.read(),save);
+  }
+});

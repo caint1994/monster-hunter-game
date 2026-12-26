@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const source=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
-const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','copper','aurora','cloudwalk','foundry-run','lantern-marsh','fen-heart','iron-rail','moonwake','moon-scenes','emberfall','hollow','spire','frostlock','skyreach',
+const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','copper','aurora','cloudwalk','foundry-run','lantern-marsh','beacon-strait','fen-heart','iron-rail','moonwake','moon-scenes','emberfall','hollow','spire','frostlock','skyreach',
   'dusk-and-starfall','undersea-and-emberdeep','wellspring','awakening','world','rivals','duels'];
 const scripts=chapters.map(name=>[name,new vm.Script(source('chart/'+name+'.js'),{filename:name+'.js'})]);
 
@@ -59,7 +59,7 @@ test('all 90 rival battles use the advertised squads and open each road only on 
     const count=run('rivalCount('+i+')');
     assert.equal(count,2+Math.round(i*8/14));
     // Keep each road width explicit so expansion work cannot resize neighbouring routes.
-    assert.equal(run('roadWidth('+i+')'),[63,96,97,98,99,120,128,144,160,129,137,145,153,161,169][i]);
+    assert.equal(run('roadWidth('+i+')'),[63,96,97,98,99,120,128,144,160,176,137,145,153,161,169][i]);
     run('progress.roads.active='+i);
     const names=new Set();
     for(let n=0;n<count;n++){
@@ -85,6 +85,7 @@ test('all 90 rival battles use the advertised squads and open each road only on 
       }
       if(i===5)run('progress.roads.aurora.step='+[1,4,5,6,9][n]);
       if(i===8)run('progress.roads.marsh.step='+[1,2,4,5,6,7,8][n]+(n===6?";progress.roads.marsh.glow='blue'":''));
+      if(i===9)run('progress.roads.strait.step='+[1,2,4,5,6,7,9][n]+(n===6?";progress.roads.strait.beam='blue'":''));
       if(i===7)run('progress.roads.foundry.step='+[1,2,4,5,7,8][n]);
       if(i===6)run('progress.roads.cloud.step='+[1,3,4,6,8][n]);
       const id='route:'+i+(n?':'+n:'');
@@ -199,7 +200,7 @@ test('failed launch, loss and stale callbacks cannot strand or advance the playe
 
 test('chapter previews request practice only, even when the host lacks practice support',()=>{
   const {run,settle,requests,writes,chartHost}=world();
-  run("previewMode=true;scene='trail';progress.roads.active=9;openPanel('rivalIntro',{i:9});challengeRoad(9)");
+  run("previewMode=true;scene='trail';progress.roads.active=9;progress.roads.strait={...newStrait(),step:1};openPanel('rivalIntro',{i:9});challengeRoad(9)");
   settle('route:9',{practice:true});
   assert.equal(run('modal.type'),'routeClear');
   assert.equal(writes.length,0);
@@ -1458,4 +1459,92 @@ test('Legacy Glassfen keeps its springs, planting, compass and direct guardian r
  const p=run('restoreFen(progress,true,[]).heart');
  assert.equal(p.step,0);assert.equal(p.legacy,false);assert.deepEqual([...p.found],[0,9]);assert.equal(p.used,2);
  assert.deepEqual([...p.rivals],['paz'])
+});
+
+function straitWalk(wins=0,step=0,beam='blue'){
+ const app=world();
+ const roads={won:Array.from({length:wins===7?10:9},(_,i)=>i),active:9,beaten:{9:wins},strait:{step,beam}};
+ app.run("scene='trail';world={post:{x:8,y:36}};progress.roads=restoreRoads({stage:4,roads:"+JSON.stringify(roads)+"});beaconStrait.setNames()");
+ return app
+}
+
+test('The Missing Minute gates the seven crossings, preserves both signals and follows the glass seed',()=>{
+ for(const colour of ['gold','blue']){
+  const {run,requests,settle}=straitWalk();
+  const west=colour==='gold';
+  run("progress.fen.plant='"+(west?'fen':'wood')+"'");
+  const goal=id=>assert.equal(run('roadGoal().target'),id);
+  function solve(n,...buttons){
+   goal('straitStop'+n);
+   run("meetRoad(objectFor('straitStop"+n+"'))");
+   for(const b of buttons)run('beaconStrait.choose('+b+')');
+   assert.equal(run('modal.page'),'entry','puzzle '+n);
+   assert.equal(run('restoreRoads(progress).strait.step'),n+1);
+  }
+  function gate(n){
+   const id='roadRival'+(n||''),battle='route:9'+(n?':'+n:'');
+   const engage=()=>run("meetRoad(objectFor('"+id+"'));challengeRoad(9)");
+   goal(id);engage();settle(battle,{won:false});goal(id);
+   engage();settle(battle);assert.equal(run('roadWins(9)'),n+1)
+  }
+  run("meetRoad(objectFor('roadRival'));challengeRoad(9);openPanel('roadBattle',{i:9,n:0});endRouteBattle(9,true)");
+  assert.equal(requests.length,0);assert.equal(run('roadWins(9)'),0);
+  solve(0,2,0,1);gate(0);
+  solve(1,0,0,0,0,1,2,0,1,1,1);gate(1);
+  solve(2,1,0,0,2,1);solve(3,1,0,2,0,1,0,1);gate(2);
+  solve(4,1,2,1,0);gate(3);solve(5,2,2,0,1);gate(4);
+  solve(6,1,west?0:2,1);gate(5);
+  solve(7,1,0,0,1,1);
+  run("meetRoad(objectFor('straitStop8'));beaconStrait.choose(0);beaconStrait.choose(1)");
+  assert.equal(run('progress.roads.strait.beam'),null);goal('straitStop8');
+  solve(8,1,0,1,2,0,1,west?0:1);gate(6);goal('eastRoad');
+  run("meetRoad(objectFor('straitStop8'));beaconStrait.choose(0)");
+  assert.equal(run('restoreRoads(progress).strait.beam'),colour);
+  run("scene='dusk';meetDusk({kind:'portMarina'})");
+  assert.match(run("modal.lines[0]"),west?/amber light/:/blue beam/);
+  assert.equal(run('progress.dusk.clock'),false);
+  assert.equal(run('progress.dusk.lit'),false);
+ }
+});
+
+test('Beacon Strait accepts only reachable supplies and retains old checkpoint wins and both exits',()=>{
+ for(const [n,limit] of [1,2,4,5,6,7,9,9].entries()){
+  const {run}=straitWalk(n,limit);
+  assert.equal(run('progress.roads.strait.step'),limit);
+  const s=run(`Object.assign(progress.roads.strait,{found:[-1,0,...Array.from({length:25},(_,i)=>i)],used:44,
+   rivals:['otto',...straitStops.crews,'ada','x'],step:${limit+1}});restoreRoads(progress).strait`);
+  assert.equal(s.step,0);assert.equal(s.beam,null);assert.equal(s.rivals.length,n+1);
+  assert.equal(s.found.length,(n+1)*3);assert.equal(s.used,s.found.length);
+  run("delete progress.roads.strait;progress.roads=restoreRoads(progress)");
+  assert.equal(run('roadWins(9)'),n);
+  assert.equal(run('roadGoal().target'),n===7?'eastRoad':'straitStop0');
+  if(n<7){
+   run('beaconStrait.meet(beaconStrait.objects().find(o=>o.kind==="straitToken'+3*(n+1)+'"))');
+   assert.equal(run('progress.roads.strait.found.length'),0);
+  }else{
+   run('progress.roads.back=true');assert.equal(run('roadGoal().target'),'westRoad')
+  }
+ }
+ assert.equal(straitWalk(6,9,'other').run('roadGoal().target'),'straitStop8');
+});
+
+test('Optional crews mark three tokens each, losses and rematches preserve ownership, kits require a successful heal',()=>{
+ const {run,settle,chartHost}=straitWalk(7);
+ for(const key of run('straitStops.crews')){
+  const battle=()=>run("meetRoad(objectFor('strait_"+key+"'));beaconStrait.engage()");
+  battle();settle('strait:'+key,{won:false});
+  assert.equal(run("progress.roads.strait.rivals.includes('"+key+"')"),false);
+  battle();settle('strait:'+key);battle();settle('strait:'+key,{checkpoint:false})
+ }
+ run("for(const o of beaconStrait.objects().filter(o=>o.kind.startsWith('straitToken'))){beaconStrait.meet(o);beaconStrait.meet(o)}");
+ const team={order:['a'],roster:[{code:'a',hp:8,max:8}]};
+ chartHost.party=op=>op?false:team;
+ run('const towns={refreshAfterBattle(){}};beaconStrait.heal()');
+ team.roster[0].hp=1;run('beaconStrait.heal()');assert.equal(run('progress.roads.strait.used'),0);
+ chartHost.party=op=>op==='centre'?true:team;
+ run('beaconStrait.heal()');
+ const p=run('restoreRoads(progress).strait');
+ assert.equal(p.used,1);assert.equal(p.rivals.length,8);
+ assert.deepEqual([...p.found],Array.from({length:24},(_,i)=>i));
+ assert.equal(run('roadGoal().target'),'eastRoad')
 });

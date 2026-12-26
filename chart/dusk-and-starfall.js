@@ -624,18 +624,6 @@ function straitSign(c,t){
  for(let k=0;k<3;k++)for(let i=-3;i<=3;i++)r(u-11+k*8+3-Math.abs(i),v-22+i,3,1,'#fff3aa');
  lantern(c,u+21,v);r(u+20,v-31+Math.sin(t/400)*2,2,2,'#ffeeaa')
 }
-function drawStrait(c,t){
- const r=pencil(c);
- for(let j=0;j<10;j++){
-  const x=px(j*5+4),v=py(roadY(9,j*5+4))+(j%2===0?77:-85),y=v+Math.round(2*Math.sin(x+t/663));
-  const col=j%2===0?'#ff945b':'#62ffef';
-  for(let n=0;n<6;n++)r(x-7+Math.sin(t/360+n)*5,y+3+n*3,11-n,1,col+'77');
-  r(x-7,y-5,14,6,'#152044');r(x-6,y-5,12,2,col);r(x-4,y-3,8,2,'#fff0cb');
-  r(x-3,y-16,6,11,'#171e44');r(x-2,y-14,4,5,col);r(x-1,y-14,2,3,'#fff');
-  if(Math.cos(j+t/656)>.4){r(x-5,y-12,10,1,col);r(x,y-18,1,10,'#fff')}
- }
-}
-
 // The lantern gallery. Metal arcs, deep blue glass, copper lens and a lit compass rose.
 function buildBeacon(){
  const W=25,H=24,cv=tileCanvas(W*16,H*16),c=cv.getContext('2d'),r=pencil(c),blocked=new Set();
@@ -961,7 +949,10 @@ function meetDusk(o){
   case 'portMarina':
    if(s.met)return portHint(s.done?'Keep Lyra’s ticket dry. I’ve marked those islands on your chart.':s.lit?'The ferry’s moored at the east pier. The cabin light is still on.':s.clock?'Both braziers feed the great lens above the harbour. Follow their glow.':'Follow the western quay. Listen for the tick under your feet.');
    s.met=true;remember();
-   return talk('marina',['You made it. The midnight ferry is out there in the fog. I can hear her bell, but I can’t get a light to her.','The clock stopped at 11:59. Wind it and watch the braziers. Your glass lily might still have a little sunshine to spare.'],'Find the clock',()=>go('clock'));
+   const call=progress.roads?.strait?.beam;
+   return talk('marina',[...(call==='gold'?['I saw your amber light. A little girl on the ferry held her lamp up to the glass. She was waving.']:
+    call==='blue'?['Your blue beam found the ferry’s wake. It keeps crossing itself, like someone sewing a button.']:[]),
+    'You made it. The midnight ferry is out there in the fog. I can hear her bell, but I can’t get a light to her.','The clock stopped at 11:59. Wind it and watch the braziers. Your glass lily might still have a little sunshine to spare.'],'Find the clock',()=>go('clock'));
   case 'portIona':
    if(s.bottle&&!s.pin){
     s.pin=true;remember();

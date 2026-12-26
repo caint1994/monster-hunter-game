@@ -1779,13 +1779,14 @@ function roadPanel(d){
  const thorns=clear&&i===3&&fern.tangled();
  const stalled=clear&&i===4&&copper.fault();
  const distress=clear&&i===5&&aurora.investigating();
+ const ferry=clear&&i===9&&beaconStrait.tracing();
  const lanterns=clear&&i===8&&lanternMarsh.tracing();
  const missing=clear&&(i===6&&cloudwalk.tracing()||i===7&&foundryRun.tracing());
  const blackout=clear&&i===0&&pier.outage(),surge=clear&&i===1&&steps.surge();
- const l2=lanterns?'The Borrowed Lights':missing?'The Missing Flight':distress?'The Ghost Transmission':stalled?'Emergency stop! Sparks on the east line.':thorns?'Thorns cover the east bridge!':fire?'Fire has cut off the east bridge!':surge?'A whirlpool is tearing up the causeway!':blackout?'The ferry lights just went out!':clear?(progress.roads.won.includes(i)?roadClues[i][0]:'Your team keeps its remaining HP.'):useHostArena()?(previewMode?'Preview battle · No EXP or rewards.':'Win to earn squad EXP and Seeker EXP.'):'Use Guard before a heavy hit. Follow the gold move.';
+ const l2=ferry?'The Missing Minute':lanterns?'The Borrowed Lights':missing?'The Missing Flight':distress?'The Ghost Transmission':stalled?'Emergency stop! Sparks on the east line.':thorns?'Thorns cover the east bridge!':fire?'Fire has cut off the east bridge!':surge?'A whirlpool is tearing up the causeway!':blackout?'The ferry lights just went out!':clear?(progress.roads.won.includes(i)?roadClues[i][0]:'Your team keeps its remaining HP.'):useHostArena()?(previewMode?'Preview battle · No EXP or rewards.':'Win to earn squad EXP and Seeker EXP.'):'Use Guard before a heavy hit. Follow the gold move.';
  text(l1,cx,bottom+(small?18:23),15,aqua,'center',700,S);
  text(l2,cx,bottom+(small?40:50),14,cream,'center',600,S);
- text(lanterns||missing?roadGoal().title:distress?aurora.goal().title:stalled?'Check in with the engineer by the rails.':thorns?'Find the forester by the bridge.':fire?'A torn barcode was found by the furnace.':surge?'Coralith broke free of a salvage barcode.':blackout?'Voltrix has escaped at the generator.':clear?(progress.roads.won.includes(i)?roadClues[i][1]:'Visit Town to heal or use a potion.'):'Rival '+(n+1)+' of '+rivalCount(i)+'  ·  '+districts[i+1].name,cx,bottom+(small?59:74),clear?14:13,clear?cream:dim,'center',600,S);
+ text(ferry||lanterns||missing?roadGoal().title:distress?aurora.goal().title:stalled?'Check in with the engineer by the rails.':thorns?'Find the forester by the bridge.':fire?'A torn barcode was found by the furnace.':surge?'Coralith broke free of a salvage barcode.':blackout?'Voltrix has escaped at the generator.':clear?(progress.roads.won.includes(i)?roadClues[i][1]:'Visit Town to heal or use a potion.'):'Rival '+(n+1)+' of '+rivalCount(i)+'  ·  '+districts[i+1].name,cx,bottom+(small?59:74),clear?14:13,clear?cream:dim,'center',600,S);
  const by=b-(small?55:66),bh=small?41:47;
  if(clear){
   const next=roadGoal();
@@ -1800,12 +1801,12 @@ function roadJournal(){
  text(districts[i].name+'   →   '+districts[i+1].name,cx,y+57,14,aqua,'center',700,S);
  const base=b-14-r*4-24;
  if(!small){
-  text(i===8?(roadWins(i)+s.marsh.rivals.length)+' / 14 rivals beaten':i===7?(roadWins(i)+s.foundry.rivals.length)+' / 12 rivals beaten':i===6?(roadWins(i)+s.cloud.rivals.length)+' / 10 rivals beaten':roadWins(i)+' / '+rivalCount(i)+' rivals beaten',l,y+93,16,cream);
+  text(i===9?(roadWins(i)+s.strait.rivals.length)+' / 15 rivals beaten':i===8?(roadWins(i)+s.marsh.rivals.length)+' / 14 rivals beaten':i===7?(roadWins(i)+s.foundry.rivals.length)+' / 12 rivals beaten':i===6?(roadWins(i)+s.cloud.rivals.length)+' / 10 rivals beaten':roadWins(i)+' / '+rivalCount(i)+' rivals beaten',l,y+93,16,cream);
   text((s.notes.includes(i)?'✓  ':'')+'Chart scrap    ·    '+s.notes.length+' of '+crossings.length+' found',l,y+120,14,dim)
  }
  button(l,base,S,r,q.title,()=>go(q.target));
  const sideBattle=i===0&&roadWins(i)>0?['Angler Nori',()=>go('pierAngler')]:['Visit rival',()=>go(s.won.includes(i)?'roadRival':roadGoal().target)];
- const spots=[['World map',openAtlas],[i===0?'Pier map':i===1?'Steps map':i===2?'Cut map':i===3?'Fern map':i===4?'Rail map':i===5?'Spine map':i===6?'Sky map':i===7?'Run map':i===8?'Marsh map':'Area map',()=>openPanel('map')],sideBattle,['Chart scrap',()=>go('roadNote')],['Field guide',()=>openPanel('guide')],[previewMode?'Exit preview':'Title screen',()=>{remember(true);openPanel('title')}]];
+ const spots=[['World map',openAtlas],[i===0?'Pier map':i===1?'Steps map':i===2?'Cut map':i===3?'Fern map':i===4?'Rail map':i===5?'Spine map':i===6?'Sky map':i===7?'Run map':i===8?'Marsh map':i===9?'Strait map':'Area map',()=>openPanel('map')],sideBattle,['Chart scrap',()=>go('roadNote')],['Field guide',()=>openPanel('guide')],[previewMode?'Exit preview':'Title screen',()=>{remember(true);openPanel('title')}]];
  spots.forEach(([label,fn],n)=>button(l+(n%2)*(w2+8),base+(1+Math.floor(n/2))*(r+8),w2,r,label,fn,n<2?'sea':'subtle'))
 }
 ;
