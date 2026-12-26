@@ -5,7 +5,7 @@ import vm from 'node:vm';
 
 const source=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
 const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','copper','aurora','cloudwalk','foundry-run','lantern-marsh','beacon-strait','mirror-shoals','fen-heart','iron-rail','moonwake','moon-scenes','emberfall','hollow','spire','frostlock','skyreach',
-  'last-ferry','dusk-and-starfall','undersea-and-emberdeep','wellspring','awakening','world','rivals','duels'];
+  'last-ferry','sky-below','dusk-and-starfall','undersea-and-emberdeep','wellspring','awakening','world','rivals','duels'];
 const scripts=chapters.map(name=>[name,new vm.Script(source('chart/'+name+'.js'),{filename:name+'.js'})]);
 
 // Check the parent allowlist against the real route previews and story data.
@@ -169,7 +169,7 @@ test('Riven and the last six guardians checkpoint before return and keep their d
   assert.equal(plan('riven').names[0],'Emberfang');
   assert.equal(settle('riven').stage,2);
   assert.equal(run('modal.who'),'riven');
-  run('progress.stage=4;progress.kiln.rung=true;progress.origin.bridge=true;progress.finale.open=true');
+  run('progress.stage=4;progress.star.projected=true;progress.kiln.rung=true;progress.origin.bridge=true;progress.finale.open=true');
   for(const [id,scene,species,next] of [
     ['dusk','beacon','Riptalon','dialogue'],['star','orrery','Prismwing','echo'],
     ['deep','archive','Abyssalord','resonance'],['kiln','crucible','Lavabastion','dialogue'],
@@ -1825,4 +1825,104 @@ test('Nine island rivals, rematches, unique shards and healing persist independe
  assert.equal(p.used,1);assert.equal(p.rivals.length,9);
  assert.deepEqual([...p.found],Array.from({length:27},(_,i)=>i));
  assert.equal(run('roadGoal().target'),'shoalStop8')
+});
+
+function islandStory(letter='sky'){
+ const app=world(),{run}=app;
+ run(`chart=()=>({});resize=()=>{};starChart=()=>({});
+  progress.roads.won.push(9,10);
+  progress.roads.shoals=Object.assign(newShoals(),{step:9,letter:'${letter}'});
+  Object.assign(progress.dusk,{arrived:true,done:true});
+  progress.star.arrived=true;enterRegion('starfall',67,46,'up')`);
+ const visit=id=>run("closePanel();interact(objectFor('"+id+"'))");
+ const target=id=>assert.equal(run('objective().target'),id);
+ const press=(...keys)=>run('['+keys+'].forEach(i=>skyBelow.choose(i))');
+ const dial=k=>{
+  visit(k);assert.equal(run('modal.type'),'starDial');
+  run("traceLine('hint');starGraphs[modal.k].path.slice(1).forEach(traceLine)");
+  assert.equal(run('modal.type'),'starLit');
+ };
+ return {...app,visit,target,press,dial}
+}
+
+test('The Sky Below keeps the postmark, individual dial patterns, two gallery locks and both replies',()=>{
+ for(const [letter,reply] of [['sky','map'],['sea','warn']]){
+  const {run,visit,target,press,dial,settle,writes,requests}=islandStory(letter);
+  target('starIona');visit('skyKite');press(0,0,2,1);
+  assert.equal(run('progress.star.keys.length'),0);
+  visit('starIona');assert.match(run('modal.lines[0]'),letter==='sky'?/paper bird/:/paper boat/);
+  target('postBench');
+  for(const [site,key,moves] of [['tideLens','moon',[0,0,1]],['postBench','star',letter==='sky'?[0,2,1]:[1,2,0]],['skyKite','sun',[0,0,2,1]]]){
+   visit(key);run("startDial('"+key+"')");assert.notEqual(run('modal?.type'),'starDial');
+   visit(site);const before=writes.length;
+   press(1+Number(key==='star'));assert.equal(run('modal.wrong'),true);
+   assert.equal(writes.length,before);press(...moves);press(...moves);
+   assert.equal(run('modal.page'),'entry');assert.equal(writes.length,before+1);
+   run('progress.star=restoreStar(progress,true)');
+   dial(key);dial(key);
+   assert.equal(run('progress.star.tuned.length'),run('progress.star.keys.length'))
+  }
+  target('dome');visit('dome');target('skyPlate');
+  visit('skyStairs');assert.equal(run('scene'),'starGallery');
+  visit('skyProjector');press(0,1,2);assert.equal(run('progress.star.projected'),false);
+  visit('skyPlate');press(0,0,0,1);assert.equal(run('modal.wrong'),true);
+  press(2,0,0,1,1);target('skyProjector');assert.equal(run('restoreStar(progress,true).plate'),true);
+  visit('skyProjector');press(0,0,0,2);assert.equal(run('progress.star.projected'),false);
+  press(1);target('skyStairs');assert.equal(run('restoreStar(progress,true).projected'),true);
+  visit('skyStairs');target('lens');assert.equal(run('scene'),'orrery');
+  const challenge=()=>{visit('lens');assert.equal(run('modal.page'),'guardian');run('skyBelow.battle()')};
+  challenge();settle('star',{won:false});assert.equal(run('progress.star.won'),false);
+  challenge();const win=settle('star');assert.equal(win.star.won,true);assert.equal(run('modal.type'),'echo');
+  run('progress.star=restoreStar(progress,true)');visit('lens');assert.equal(run('modal.type'),'echo');
+  run("hearLyra();while(modal.type==='dialogue')advance();sendEcho('other')");
+  assert.equal(run('modal.type'),'starChoice');assert.equal(run('progress.star.done'),false);
+  run("sendEcho('"+reply+"');while(modal.type==='dialogue')advance()");
+  assert.equal(run('modal.type'),'starEnd');assert.equal(run('restoreStar(progress,true).reply'),reply);
+  challenge();settle('star',{checkpoint:false});assert.equal(run('progress.star.reply'),reply);
+  assert.equal(requests.length,0);target('exitDome');visit('exitDome');target('skyExit');visit('skyExit');
+  target('brass');visit('brass');target('starRiven');visit('starRiven');target('starIona');
+  visit('starIona');assert.equal(run('modal.type'),'starEnd');assert.equal(run('roadOpen(11)'),true);
+  run("takeRoad(11);leaveRoad(false)");assert.equal(run('scene'),'starfall');
+  assert.equal(run('progress.star.medal'),true)
+ }
+});
+
+test('Starfall retains old dial, guardian and message saves and rejects inaccessible gallery items',()=>{
+ const {run}=islandStory();
+ for(const n of [0,1,2,3]){
+  const old=run(`restoreStar({star:{arrived:true,met:true,tuned:skyDials.slice(0,${n}),found:true,medal:true}},true)`);
+  assert.equal(old.tuned.length,n);assert.equal(old.keys.length,n);assert.equal(old.projected,n===3);
+  assert.equal(old.medal,true);assert.equal(old.won,false)
+ }
+ const saved=run("restoreStar({star:{arrived:true,met:true,tuned:skyDials,won:true,reply:'warn'}},true)");
+ assert.equal(saved.done,true);assert.equal(saved.reply,'warn');assert.equal(saved.projected,true);
+ const bad=run(`restoreStar({star:{...newStar(),arrived:true,met:true,keys:['moon','moon','sun','rain'],tuned:skyDials,
+  plate:true,projected:true,won:true,reply:'map',rivals:['tavi','tavi','esme','bad'],stones:[-1,0,0,15,16,23,26],used:44}},true)`);
+ assert.deepEqual([...bad.keys],['sun','moon']);assert.equal(bad.tuned.length,2);
+ assert.deepEqual([...bad.rivals],['tavi']);assert.deepEqual([...bad.stones],[0,15]);assert.equal(bad.used,2);
+ for(const field of ['plate','projected','won','done'])assert.equal(bad[field],false);
+ assert.equal(run("restoreStar(progress,false).arrived"),false)
+});
+
+test('Twelve Starfall rivals and 24 meteor fragments settle once and only successful healing consumes a kit',()=>{
+ const {run,visit,chartHost,settle}=islandStory();
+ for(const area of ['starfall','starGallery']){
+  if(area==='starGallery')run("Object.assign(progress.star,{met:true,keys:[...skyDials],tuned:[...skyDials]});interact(objectFor('dome'))");
+  for(const a of run('skyBelow.people().filter(a=>a.key)')){
+   const id='isles:'+a.key;
+   for(const name of plan(id).names)assert.ok(run('Object.hasOwn(images,'+JSON.stringify(name)+')'),id+' preview artwork for '+name);
+   assert.equal(plan(id).trainer,a.name);
+   const fight=()=>{visit(a.kind);run('skyBelow.engage()')};
+   fight();settle(id,{won:false});fight();settle(id);fight();settle(id,{checkpoint:false});
+  }
+  run('for(const o of skyBelow.items().filter(o=>o.guide)){skyBelow.meet(o);skyBelow.meet(o)}')
+ }
+ const team={order:['t'],roster:[{code:'t',hp:20,max:20}]};
+ chartHost.party=op=>op?false:team;
+ run("const towns={refreshAfterBattle(){}};skyBelow.heal()");
+ team.roster[0].hp=4;run("skyBelow.heal()");assert.equal(run("progress.star.used"),0);
+ chartHost.party=op=>op==='centre'?true:team;
+ run("skyBelow.heal()");const saved=run('restoreStar(progress,true)');
+ assert.equal(saved.rivals.length,12);assert.equal(saved.used,1);
+ assert.deepEqual([...saved.stones],Array.from({length:24},(_,i)=>i));assert.equal(saved.won,false)
 });

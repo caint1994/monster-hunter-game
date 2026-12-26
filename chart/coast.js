@@ -804,6 +804,7 @@ function fieldGuide(){
 }
 function lastScreen(){brine.complete()}
 function regionMap(){
+ if(inStar())return skyBelow.map(modal);
  if(inDusk())return lastFerry.map(modal);
  if(inFen())return fenHeart.map(modal);
  if(inIron())return ironRail.map(modal);

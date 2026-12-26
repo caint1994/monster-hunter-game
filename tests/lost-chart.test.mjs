@@ -1180,3 +1180,43 @@ test('Mirror Shoals checks the Duskport departure, island access and clues befor
   assert.deepEqual(available(legacy),[...side,...main]);
   assert.deepEqual(available({...legacy,shoals:{step:0}}),[...side,...main]);
 });
+
+test('Starfall uses the active island, all three dials and the projected image for native encounters',()=>{
+  const crews=['tavi','elle','koa','niah','obi','ami','rue','lynn','nox','iris','otto','esme'].map(key=>'isles:'+key);
+  const ids=[...crews,'star','isles:','isles:Otto','isles:iris:1','isles:star','isles:unknown'];
+  const won=Array.from({length:11},(_,i)=>i);
+  function available(area,changes={},options={}){
+    const launched=[];
+    const {game,frame,slot}=fixture(!!options.beta,{battle:(id,finish,practice)=>{
+      assert.equal(practice,!!options.preview);launched.push(id);return true;
+    }});
+    const star={arrived:true,met:true,tuned:['moon','sun','star'],projected:true,...changes};
+    const roads={active:-1,won,...options.roads};
+    const save=JSON.stringify({stage:options.stage??4,area,star,roads});
+    game.start();frame().scanbornChart.write(save);
+    for(const id of ids){
+      game.close();game.start();
+      const host=frame().scanbornChart;host.ready();
+      const ok=options.preview?host.practice(id,()=>{}):host.battle(id,()=>{});
+      assert.equal(ok,launched.includes(id),id);
+      assert.equal(slot.value,save);
+    }
+    return launched;
+  }
+  assert.deepEqual(available('starfall',{met:false,tuned:[],projected:false}),crews.slice(0,8));
+  assert.deepEqual(available('starGallery',{projected:false}),crews.slice(8));
+  assert.deepEqual(available('orrery'),['star']);
+  assert.deepEqual(available('orrery',{projected:undefined,won:true}),['star']);
+  for(const projected of [false,undefined,1,'true'])assert.deepEqual(available('orrery',{projected}),[]);
+  for(const area of ['starGallery','orrery']){
+    for(const tuned of [null,[],['star','moon'],['star','star','sun'],'moon sun star'])assert.deepEqual(available(area,{tuned}),[]);
+  }
+  for(const area of ['starfall','starGallery','orrery']){
+    assert.deepEqual(available(area,{arrived:1}),[]);
+    for(const opts of [{stage:2},{roads:{active:10}},{roads:{won:null}},{beta:true},{beta:true,preview:true}])
+      assert.deepEqual(available(area,{},opts),[]);
+    for(const i of won)assert.deepEqual(available(area,{},{roads:{won:won.filter(j=>j!==i)}}),[]);
+  }
+  assert.deepEqual(available('dusk'),[]);
+  assert.deepEqual(available('dusk',{},{preview:true}),[...crews,'star']);
+});

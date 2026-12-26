@@ -318,7 +318,8 @@ for (const [label,options] of profiles) {
    await noOverflow(page,'reset code');
    assert.equal(await page.locator('#confirmationHelp').isVisible(),false);
    assert.equal((await collection(page)).length,1,'account flow did not alter guest save');
-   await page.goto(origin+'/beta.html',{waitUntil:'domcontentloaded'});
+   // Measure the responsive guide after its stylesheet has sized the trailer.
+   await page.goto(origin+'/beta.html',{waitUntil:'load'});
    await noOverflow(page,'beta guide');
    assert.equal(await page.getByRole('link',{name:'Play Scanborn'}).isVisible(),true);
    await page.goto(origin+'/beta-feedback.html',{waitUntil:'domcontentloaded'});
@@ -3174,6 +3175,114 @@ test(engineName+' / Mirror Shoals, all nine islands, checkpoint recovery and del
   assert.match(await frame.evaluate(()=>modal.lines[0]),/paper boat/);
   await visit('starBoat','trail');await visit('westRoad','dusk');
   assert.equal(await frame.evaluate(()=>progress.roads.shoals.letter),'sea');
+  assert.deepEqual((await collection(page)).map(m=>m.barcode),['FIRST-HUNT']);
+  assert.deepEqual(errors,[])
+ }finally{await context.close()}
+});
+
+test(engineName+' / Starfall Isles, The Sky Below, gallery, Prismwing and Pearl Trench',{timeout:150000},async()=>{
+ const [,options]=profiles.find(([name])=>/portrait/.test(name))||profiles[0];
+ const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ try{
+  await isolate(context);
+  const save=straitCheckpoint();
+  save.area='dusk';save.dusk={arrived:true,met:true,clock:true,west:true,east:true,rescue:2,gears:2,won:true,lit:true,lantern:true,done:true,pin:true,bottle:true};save.field.cleared.push(10);
+  save.roads.won.push(9,10);save.roads.shoals={step:9,letter:'sky'};
+  // A pre-expansion save on the old quay with a manually saved tile.
+  save.area='starfall';save.star={arrived:true};save.field.cleared.push(11);
+  save.bookmark={scene:'starfall',road:-1,x:33,y:46,dir:'up'};
+  await context.addInitScript(save=>{
+   if(window!==window.top||localStorage.getItem('scanbornLostChartV1'))return;
+   const lead={barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:67,xp:10,attack:23,defence:19};
+   localStorage.setItem('monsterCollection',JSON.stringify([lead]));
+   localStorage.setItem('scanbornStoryPartyV1',JSON.stringify({order:[lead.barcode],hp:[[lead.barcode,5]]}));
+   localStorage.setItem('scanbornLostChartV1',JSON.stringify(save));
+  },save);
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
+  async function story(){
+   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
+   return page.frames().find(f=>f.url().includes('/chart/index.html'))
+  }
+  let frame=await story();
+  async function tap(label){
+   const position=await frame.evaluate(label=>{
+    draw();
+    const b=buttons.find(o=>o.label===label);
+    if(!b)throw Error('Missing '+label+' in '+buttons.map(o=>o.label).join(', '));
+    return {x:b.x+b.w/2,y:b.y+b.h/2}
+   },label);
+   const canvas=frame.locator('#world');
+   if(options.hasTouch)await canvas.tap({position});else await canvas.click({position})
+  }
+  const visit=(id,expected)=>frame.evaluate(([id,expected])=>{
+   go(id);
+   for(let i=0;i<950&&(step||route.length||arrive);i++)moveFrame(160);
+   draw();
+   const result=modal?.page||modal?.type||scene;
+   if(result!==expected)throw Error(id+' reached '+result+' instead of '+expected)
+  },[id,expected]);
+  assert.deepEqual(await frame.evaluate(()=>[scene,player.x,player.y]),['starfall',67,46]);
+  await visit('starIona','dialogue');
+  assert.match(await frame.evaluate(()=>modal.lines[0]),/paper bird/);
+  await visit('postBench','letter');await tap('Left');await tap('Right');await tap('Centre');
+  assert.equal(await frame.evaluate(()=>modal.page),'entry');
+  // Keep the real terrain, people and pathfinder, skipping only time between steps.
+  const walk=steps=>frame.evaluate(steps=>{
+   for(const [dest,expected,...actions] of steps){
+    go(dest);
+    for(let i=0;i<950&&(step||route.length||arrive);i++)moveFrame(160);
+    const got=modal?.page||modal?.type||scene;
+    if(got!==expected)throw Error(dest+' reached '+got+' instead of '+expected);
+    if(expected==='starDial'){
+     for(const dot of starGraphs[dest].path.slice(1))traceLine(dot);
+     if(modal.type!=='starLit')throw Error(dest+' dial failed');
+    }else if(actions.length){
+     for(const i of actions)skyBelow.choose(i);
+     if(modal.page!=='entry')throw Error(dest+' puzzle failed')
+    }
+   }
+   draw();return [scene,starGoal().target,progress.star.stones.length]
+  },steps);
+  const explore=keys=>keys.flatMap((k,n)=>{
+   const j=(n+(keys.length===4?8:0))*2;
+   return [['isles_'+k,'duel'],['skyStone'+j,'find'],['skyStone'+(j+1),'find']]
+  });
+  assert.deepEqual(await walk([['star','starDial'],['tideLens','tide',2,2,1],['moon','starDial'],
+   ['skyKite','kite',0,0,2,1],['sun','starDial'],['dawnLook','view'],['moonCafe','rest'],
+   ...explore(['tavi','elle','koa','niah','obi','ami','rue','lynn']),['brass','dialogue'],['starRiven','dialogue'],
+   ['dome','starGallery'],['skyPlate','plate',0,0,1,1]]),['starGallery','skyProjector',16]);
+  await page.reload({waitUntil:'domcontentloaded'});frame=await story();
+  assert.deepEqual(await frame.evaluate(()=>[scene,starGoal().target,progress.star.medal]),['starGallery','skyProjector',true]);
+  assert.deepEqual(await walk([['skyLounge','rest'],['skyProjector','projector',0,2,1],
+   ...explore(['nox','iris','otto','esme'])]),['starGallery','skyStairs',24]);
+  await tap('Hold it to the light');await tap('Back to Finds');await tap('Secret photo');
+  await visit('skyStairs','orrery');await visit('lens','guardian');
+  // Native combat and ray timing are exercised by the story arena suite.
+  await frame.evaluate(()=>{openPanel('trainingBattle',{star:true});endStarBattle(true);hearLyra();while(modal?.type==='dialogue')advance()});
+  await tap('2   ·   Send coordinates');
+  await frame.evaluate(()=>{while(modal?.type==='dialogue')advance()});
+  await tap('Dive Route 12');
+  assert.deepEqual(await frame.evaluate(()=>[scene,progress.roads.active,progress.star.reply]),['trail',11,'map']);
+  await visit('westRoad','starfall');
+  assert.deepEqual(await frame.evaluate(()=>[progress.star.stones.length,progress.star.done,walkable(player.x,player.y)]),[24,true,true]);
+  await tap('Isles map');await tap('Log');await tap('▷  Projector');await tap('Replay puzzle');
+  await frame.evaluate(()=>[0,1,2].forEach(skyBelow.choose));
+  assert.deepEqual(await frame.evaluate(()=>[modal.page,progress.star.reply,progress.star.stones.length]),['entry','map',24]);
+  // A player who still needs to clear the escape must reach the same
+  // objective from the Log as from the main quest button.
+  await frame.evaluate(()=>{
+   closePanel();
+   progress.roads.won=progress.roads.won.filter(i=>i!==11);
+   progress.field.cleared=progress.field.cleared.filter(i=>i!==11);
+   draw()
+  });
+  await tap('Isles map');await tap('Log');await tap('Stop the barcode escape');
+  assert.ok(await frame.evaluate(()=>{
+   for(let i=0;i<500&&(step||route.length||arrive);i++)moveFrame(160);
+   return distance(player,objectFor('escapee'))<=1
+  }));
   assert.deepEqual((await collection(page)).map(m=>m.barcode),['FIRST-HUNT']);
   assert.deepEqual(errors,[])
  }finally{await context.close()}

@@ -472,7 +472,7 @@ test("the world receives the earned Riven result and saves the relay quest befor
     matchMedia:()=>({matches:true}),performance:{now:()=>42000}});
   const run=s=>vm.runInContext(s,context);
   for(const name of ["genesis","reef-and-hollow","storm-and-ice","wind-and-iron","glassfen","roads","hollow","spire",
-    "last-ferry","dusk-and-starfall","undersea-and-emberdeep","wellspring","awakening","world","rivals","duels"]){
+    "last-ferry","sky-below","dusk-and-starfall","undersea-and-emberdeep","wellspring","awakening","world","rivals","duels"]){
     if(name==="world")run("buildTown=()=>({})");
     run(source("chart/"+name+".js"));
   }
@@ -2118,5 +2118,144 @@ test("Mirror Shoals supports practice, loss, retry and rematches on old saves",a
     assert.deepEqual(result,[true],id);
     await returnToWorld(app);
     assert.equal(app.bridge.read(),save);
+  }
+});
+
+const isleSlot=(area="orrery",extras={})=>JSON.stringify({
+  stage:4,area,roads:{active:-1,won:[0,1,2,3,4,5,6,7,8,9,10]},
+  star:{arrived:true,met:true,tuned:["moon","star","sun"],projected:true,...extras}
+});
+
+test("Starfall Isles and the Observatory each keep their rival teams, shared EXP and return point",async()=>{
+  const trainers=["Pilot Tavi","Sailor Elle","Climber Koa","Baker Niah","Glider Obi","Fisher Ami",
+    "Painter Rue","Ranger Lynn","Curator Nox","Optician Iris","Keeper Otto","Scholar Esme"];
+  const app=world([{...starter,level:72}]);
+  const inventory=app.read("monsterInventory"),squads=new Set();
+  for(const [i,trainer] of trainers.entries()){
+    const id="isles:"+trainer.split(" ")[1].toLowerCase(),plan=app.bridge.plan(id);
+    const save=isleSlot(i<8?"starfall":"starGallery",{projected:false});
+    app.bridge.write(save);
+    assert.equal(plan.trainer,trainer);
+    assert.equal(plan.maxLevel,95+Math.floor(i/2));
+    assert.equal(plan.names.length,3);
+    assert.equal(new Set(plan.names).size,3);
+    squads.add(plan.names.join(" "));
+    assert.ok(app.bridge.party("centre"));
+    const result=open(app,id);
+    assert.ok(app.el("battleLog").textContent.includes(trainer));
+    await fightWithBreaker(app,result);
+    assert.deepEqual(result,[true],id);
+    assert.ok(Number(metrics(app)["Squad EXP"])>0);
+    assert.equal(app.el("battleArena").dataset.prismState,undefined);
+    await returnToWorld(app);
+    assert.equal(app.bridge.read(),save);
+    assert.deepEqual(collection(app).map(m=>m.barcode),[starter.barcode]);
+  }
+  assert.equal(squads.size,12);
+  assert.deepEqual(app.read("monsterInventory"),inventory);
+  for(const k of ["standardCleared","rivalCleared"])assert.equal(app.read("monsterDiscoveryExpansion")?.[k]||0,0);
+});
+
+async function reflectPrism(app,result){
+  const state=app.el("battleArena").dataset;
+  for(let i=0;i<40&&!result.length;i++){
+    await app.el(state.prismState==="ray"?"defendButton":"attackButton").click();
+  }
+}
+
+test("Prismwing repeats missed rays and grants exactly two exposed turns per three reflected dials",async()=>{
+  const app=world([{...starter,level:90}]),save=isleSlot(),state=app.el("battleArena").dataset;
+  const pulse=app.el("prismBattlePulse"),log=app.el("battleLog");
+  const hp=()=>parseInt(app.el("playerHealthText").textContent,10);
+  app.bridge.write(save);
+  assert.equal(app.bridge.plan("star").maxLevel,100);
+  assert.equal(app.bridge.plan("star").boss,true);
+  const loss=open(app,"star");
+  await app.el("defendButton").click();
+  assert.equal(state.prismState,"ray");
+  await app.el("attackButton").click();
+  assert.match(log.textContent,/uses Sun Ray/);
+  assert.equal(state.prismLit,"0");
+  assert.equal(state.prismState,"ray");
+  for(let i=0;i<40&&!loss.length;i++)await app.el("attackButton").click();
+  assert.deepEqual(loss,[false]);assert.equal(state.prismState,"settled");
+  await returnToWorld(app);
+  assert.equal(state.prismState,undefined);assert.equal(state.prismLit,undefined);assert.equal(pulse.hidden,true);
+  assert.equal(collection(app)[0].xp,starter.xp);
+  for(let round=0;round<2;round++){
+    assert.ok(app.bridge.party("centre"));
+    const result=open(app,"star");
+    assert.equal(state.prismState,"orbit");assert.equal(state.prismLit,"0");assert.equal(pulse.hidden,false);
+    for(const [i,ray] of ["Sun Ray","Moon Ray","Mirage Cascade"].entries()){
+      if(state.prismState==="orbit")await app.el("attackButton").click();
+      const before=hp();
+      assert.equal(pulse.textContent,ray+" · Guard now");
+      assert.equal(state.prismState,"ray");
+      await app.el("defendButton").click();
+      assert.equal(hp(),before);
+      assert.ok(log.textContent.includes("Guard reflects "+ray));
+      assert.equal(state.prismLit,String(i+1));
+    }
+    for(let left=2;left>0;left--){
+      assert.equal(state.prismState,"open");
+      assert.ok(pulse.textContent.includes(left+" left"));
+      const before=hp();
+      await app.el("attackButton").click();
+      assert.equal(hp(),before);
+      assert.equal(log.textContent.match(/Open wings!/g)?.length,1);
+    }
+    assert.equal(state.prismState,"orbit");
+    assert.equal(state.prismLit,"0");
+    await app.el("attackButton").click();
+    assert.doesNotMatch(log.textContent,/Open wings!/);
+    await reflectPrism(app,result);
+    assert.deepEqual(result,[true]);assert.equal(state.prismState,"settled");
+    assert.ok(Number(metrics(app)["Squad EXP"])>0);
+    await returnToWorld(app);
+    assert.equal(app.bridge.read(),save);
+    assert.deepEqual(collection(app).map(m=>m.barcode),[starter.barcode]);
+  }
+});
+
+test("Prismwing keeps the outcome off its cue strip until the final poses finish",async()=>{
+  const app=world([{...starter,level:80}],{manualBattleClock:true});
+  app.browserWindow.matchMedia=()=>({matches:false});
+  app.bridge.write(isleSlot());
+  const outcome=open(app,"star"),pulse=app.el("prismBattlePulse");
+  for(let i=0;i<40&&!outcome.length;i++){
+    const ray=app.el("battleArena").dataset.prismState==="ray";
+    await app.el(ray?"defendButton":"attackButton").click();
+    while(app.nextBattleDelay() && app.nextBattleDelay()!==3600)app.advanceBattle();
+  }
+  assert.deepEqual(outcome,[true]);
+  assert.equal(app.nextBattleDelay(),3600);
+  assert.equal(app.el("battleResult").style.display,"none");
+  assert.doesNotMatch(pulse.textContent,/reveals the echo|Try again/);
+  app.advanceBattle();
+  assert.equal(app.el("battleResult").style.display,"block");
+  assert.match(pulse.textContent,/reveals the echo/);
+});
+
+test("Solo Tideclaw can solve Prismwing at all stages using only Guard and the first attack",async()=>{
+  for(const level of [1,35,65,92,100])for(const seed of [1,2]){
+    const app=world([{...starter,level}],{random:frostRandom(seed)});
+    app.bridge.write(isleSlot());
+    const result=open(app,"star");
+    await reflectPrism(app,result);
+    assert.deepEqual(result,[true],"Level "+level+" seed "+seed);
+  }
+});
+
+test("Starfall practice leaves real health, EXP and save untouched",async()=>{
+  const app=world([{...starter,level:93}]);
+  for(const id of ["isles:","isles:Tavi","isles:lynn:1","isles:star","isles:unknown"])assert.equal(app.bridge.plan(id),null);
+  const before=Array.from(app.storage);
+  for(const id of ["isles:tavi","isles:esme","star"]){
+    const result=[];
+    assert.equal(app.bridge.practice(id,won=>result.push(won)),true);
+    if(id==="star")await reflectPrism(app,result);else await fightWithBreaker(app,result);
+    assert.deepEqual(result,[true],id);
+    await returnToWorld(app);
+    assert.deepEqual(Array.from(app.storage),before);
   }
 });

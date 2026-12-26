@@ -650,8 +650,8 @@ function previewDeep(){
  // Reuse a separate offline journey without copying any data into the saved slot.
  previewStar();starPreview=false;deepPreview=true;
  progress.roads.won.push(10);progress.roads.notes.push(10);progress.area='starfall';
- progress.star={...newStar(),arrived:true,met:true,tuned:['star','sun','moon'],won:true,reply:'map',done:true};
- place('starfall',33,46,'up');openPanel('deepIntro')
+ progress.star={...newStar(),arrived:true,met:true,keys:[...skyDials],plate:true,projected:true,tuned:['star','sun','moon'],won:true,reply:'map',done:true};
+ place('starfall',67,46,'up');openPanel('deepIntro')
 }
 function startDeep(reply){
  if(!deepPreview||!previewMode||modal?.type!=='deepIntro'||!['map','warn'].includes(reply))return;
@@ -659,7 +659,7 @@ function startDeep(reply){
 }
 function divePearl(east){
  if(!onRoad()||progress.roads.active!==11)return;
- if(!east){enterRegion('starfall',33,46,'up');toast('Starfall Isles  ·  Dawn Quay');return}
+ if(!east){enterRegion('starfall',67,46,'up');toast('Starfall Isles  ·  Dawn Quay');return}
  if(progress.roads.won.includes(11)&&progress.star.done)openPanel('dive',{started:now})
 }
 function landDeep(){

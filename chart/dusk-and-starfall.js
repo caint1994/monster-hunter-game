@@ -1714,49 +1714,65 @@ function drawStarfall(c,t,{tuned=[],done=false,found=false}={},map=world){
 // ── stars.js ──
 'use strict';
 // Chapter 12. The crossings before the isles keep their original keys and route numbers.
-const starStops={starfall:[33,46],orrery:[13,19]};
-const starPeople=[{kind:'starIona',skin:'iona',x:33,y:42},{kind:'starRiven',skin:'riven',x:17,y:29}];
-const inStar=(id=scene)=>id==='starfall'||id==='orrery';
+const starStops={starfall:[67,46],starGallery:[34,46],orrery:[13,19]};
+const starPeople=[{kind:'starIona',skin:'iona',x:67,y:42},{kind:'starRiven',skin:'riven',x:51,y:29}];
+const inStar=(id=scene)=>id==='starfall'||id==='starGallery'||id==='orrery';
 const skyDials=['star','sun','moon'];
 const dialNames={star:'Star dial',sun:'Sun dial',moon:'Moon dial'};
 let starPreview=false;
-function newStar(){return {arrived:false,met:false,tuned:[],won:false,reply:'',done:false,found:false,medal:false}}
+function newStar(){return {skyVersion:1,keys:[],plate:false,projected:false,rivals:[],stones:[],used:0,arrived:false,met:false,tuned:[],won:false,reply:'',done:false,found:false,medal:false}}
 function restoreStar(data,open){
  const s=newStar(),v=data.star;
  if(!open||v?.arrived!==true)return s;
  s.arrived=true;s.met=v.met===true;
- if(s.met&&Array.isArray(v.tuned))s.tuned=[...new Set(v.tuned.filter(k=>skyDials.includes(k)))];
- s.won=s.tuned.length===3&&v.won===true;
+ // Honour old constellations, including an already-open Observatory.
+ const old=v.skyVersion==null;
+ if(s.met){
+  const keys=old?v.tuned:v.keys;
+  if(Array.isArray(keys))s.keys=skyDials.filter(k=>keys.includes(k));
+  if(Array.isArray(v.tuned))s.tuned=[...new Set(v.tuned.filter(k=>s.keys.includes(k)))]
+ }
+ s.plate=s.tuned.length===3&&(v.plate===true||old);
+ s.projected=s.plate&&(v.projected===true||old);
+ skyBelow.restore(s,v);
+ s.won=s.projected&&v.won===true;
  if(s.won&&['warn','map'].includes(v.reply))s.reply=v.reply;
  s.done=!!s.reply;s.found=v.found===true;s.medal=s.found&&v.medal===true;
  return s
 }
 function starChart(id){
+ if(id==='starGallery')return maps.starGallery??=buildSkyGallery();
  if(id==='orrery')return maps.orrery=maps.orrery??buildOrrery();
  const open=progress.star.tuned.length===3;
- return maps[open?'islesOpen':'isles']=maps[open?'islesOpen':'isles']??buildStarfall(open)
+ if(maps.isles?.gate!==open){
+  maps.isles=buildStarIsles(open);maps.isles.gate=open
+ }
+ return maps.isles
 }
 function starSites(){
  const s=progress.star;
  const site=(kind,name,x,y,w,h,action='Look')=>({kind,name,x,y,w,h,action,type:'site'});
+ if(scene==='starGallery')return skyBelow.items();
  if(scene==='orrery')return [
-  site('exitDome','Starfall Isles',13,22,96,17,'Leave'),
-  {...site('lens',s.won?'Echo glass':'Prismwing',13,12,147,116,s.won?'Listen':'Meet'),type:'guardian'}
+  site('exitDome','Star Gallery',13,22,96,17,'Leave'),
+  {...site('lens',s.done?'Prismwing':s.won?'Echo glass':'Prismwing',13,12,147,116,s.done?'Rematch':s.won?'Listen':'Meet'),type:'guardian'}
  ];
- return [site('starBoat','Route 11',48,47,206,96,'Return'),
-  site('sun','Sun dial',11,24,89,102,'Trace'),site('moon','Moon dial',55,24,89,102,'Trace'),
-  site('star','Star dial',33,33,89,102,'Trace'),site('dome','Observatory',33,17,199,210,'Enter'),
-  ...(s.found?[]:[site('brass','A glint',61,28,20,20,'Pick up')])]
+ return [...skyBelow.items(),site('starBoat','Route 11',82,47,206,96,'Return'),
+  site('sun','Sun dial',45,24,89,102,'Trace'),site('moon','Moon dial',89,24,89,102,'Trace'),
+  site('star','Star dial',67,33,89,102,'Trace'),site('dome','Observatory',67,17,199,210,'Enter'),
+  ...(s.found?[]:[site('brass','A glint',95,28,20,20,'Pick up')])]
 }
 function starGoal(){
  const s=progress.star,goal=(target,title)=>({target,title});
+ if(scene==='starGallery')return skyBelow.galleryGoal();
  if(scene==='orrery'){
   if(!s.won)return goal('lens','Face Prismwing');
   if(!s.done)return goal('lens','Hear the echo');
-  return goal('exitDome','Back to the isles')
+  return goal('exitDome','Back to the gallery')
  }
  if(!s.met)return goal('starIona','Speak to Iona');
  const k=skyDials.find(v=>!s.tuned.includes(v));
+ if(k&&!s.keys.includes(k))return skyBelow.keyGoal(k);
  if(k)return goal(k,dialNames[k]+'  ·  '+s.tuned.length+' / 3');
  if(!s.done)return goal('dome','Enter the dome');
  if(!s.found)return goal('brass','Search the east shore');
@@ -1765,7 +1781,7 @@ function starGoal(){
 }
 function starLog(){
  const s=progress.star;
- return [[s.met,'Meet Iona at Dawn Quay'],...skyDials.map(k=>[s.tuned.includes(k),dialNames[k]+({star:'  ·  Central bridge',sun:'  ·  West island',moon:'  ·  East island'})[k]]),[s.won,'Pass Prismwing’s test'],[s.done,'Send a reply to Genesis'],[s.medal,'Extra  ·  Riven’s compass']]
+ return [[s.met,'Meet Iona at Dawn Quay'],...skyDials.map(k=>[s.tuned.includes(k),dialNames[k]+({star:'  ·  Letter desk',sun:'  ·  West kite',moon:'  ·  East tide lens'})[k]]),[s.won,'Pass Prismwing’s test'],[s.done,'Send a reply to Genesis'],[s.medal,'Extra  ·  Riven’s compass']]
 }
 function starDeparture(east){
  if(!onRoad()||progress.roads.active!==10)return;
@@ -1777,7 +1793,7 @@ function starDeparture(east){
 function stepAshore(){
  if(modal?.type!=='starSail'||!onRoad()||progress.roads.active!==10)return;
  const first=!progress.star.arrived;
- progress.star.arrived=true;enterRegion('starfall',33,46,'up');
+ progress.star.arrived=true;enterRegion('starfall',67,46,'up');
  toast(first?'Chapter 12  ·  The Sky Below':'Starfall Isles  ·  Dawn Quay')
 }
 function previewStar(){
@@ -1800,9 +1816,9 @@ function meetStar(o){
   case 'starBoat':return takeRoad(10,true);
   case 'starIona':
    if(s.done)return openPanel('starEnd');
-   if(s.met)return starLead('iona',[s.tuned.length===3?'The brass dome is open! That light in the glass is moving.':'You can wake the three dials in any order. Follow an unlit line between two stars. If you’re stuck, try Hint.']);
+   if(s.met)return starLead('iona',[s.tuned.length===3?'The brass dome is open! That light in the glass is moving.':'You can wake the three dials in any order. Take your letter to the desk south of here. Look for the kite in the west and the tide lens in the east.']);
    s.met=true;remember();
-   return talk('iona',[...mirrorShoals.greeting(),progress.dusk.pin?'You kept my anchor pin! Hold it over the water. See those stars below us? Now you know why I wrote that note.':'Did you see it too? Lyra stepped onto this very pier. Then a wave went through her boots.','The old observatory can replay light. Wake its three dials and we can see what really happened. Pick any one to start.'],'Find a dial',()=>go(starGoal().target));
+   return talk('iona',[...mirrorShoals.greeting(),progress.dusk.pin?'You kept my anchor pin! Hold it over the water. See those stars below us? Now you know why I wrote that note.':'Did you see it too? Lyra stepped onto this very pier. Then a wave went through her boots.','The Observatory keeps a copy of every sunrise. Find the patterns for its three dials. Start at the letter desk, the kite or the tide lens.'],starGoal().title,()=>go(starGoal().target));
   case 'starRiven':
    if(s.medal)return talk('riven',[s.done?'Two cities. Two skies. One compass that points straight down. Guess we’re going to need a diving bell.':'Those brass rings at the centre of the dome are turning faster. Something’s waking up.']);
    if(!s.found)return talk('riven',['My compass jumped right out of my hand! Last I saw it, it was rolling uphill past the east dial.','Find it and I’ll show you what’s hidden in the needle.'],'Search the shore',()=>go('brass'));
@@ -1814,26 +1830,26 @@ function meetStar(o){
    return talk('riven',['A brass compass lies under a shell. Someone has scratched “RIVEN” into the lid. Its needle casts two shadows.'],'Return to Riven',()=>go('starRiven'));
   case 'sun':case 'moon':case 'star':
    if(!s.met)return starLead('iona',['Bring Lyra’s ticket to me first. The punched holes line up with the dials.']);
+   if(!s.keys.includes(o.kind))return go(skyBelow.keyGoal(o.kind).target);
    return startDial(o.kind);
   case 'dome':
    if(s.tuned.length!==3)return starLead('iona',['Three tiny mirrors sit in the door. '+s.tuned.length+' of them are shining. Light the rest to open it.']);
-   enterRegion('orrery',13,19,'up');return;
-  case 'exitDome':return enterRegion('starfall',33,17,'down');
+   return enterRegion('starGallery',34,46,'up');
+  case 'exitDome':return enterRegion('starGallery',34,16,'down');
   case 'lens':
-   if(s.done)return openPanel('starEnd');
-   if(s.won)return startEcho();
-   return talk('riven',['There! A pair of wings is splitting the beam. Prismwing keeps the echoes inside this dome.',(useHostArena()?'Prismwing bends the light. Try a Metal move if you have one.':'Tideclaw can get close while the wings are folded. Watch for Mirage Cascade and guard before it hits.')],'Face Prismwing',()=>{
-    openPanel('trainingBattle',{star:true});beginTrainingBattle()
-   })
+   if(!s.projected)return;
+   if(s.won&&!s.done)return startEcho();
+   return skyBelow.guardian()
  }
 }
 function endStarBattle(won){
- if(scene!=='orrery'||modal?.type!=='trainingBattle'||!modal.star)return;
+ if(scene!=='orrery'||modal?.type!=='trainingBattle'||!modal.star||!progress.star.projected)return;
  closePanel();stageFade=now;
  if(won===true){
-  progress.star.won=true;remember();
+  if(progress.star.won)return toast('Prismwing bows. Your message is safe.');
+  progress.star.won=true;remember(true);
   startEcho()
- }else toast('Tideclaw is ready. Try the prism again when you like.');
+ }else toast('Rest in the gallery or heal on the Isles map.');
  draw()
 }
 function startEcho(){
@@ -1866,7 +1882,7 @@ const starGraphs={
 };
 for(const p of Object.values(starGraphs))p.edges=p.path.slice(1).map((v,i)=>[p.path[i],v]);
 function startDial(k){
- if(!skyDials.includes(k)||scene!=='starfall'||!progress.star.met)return;
+ if(!skyDials.includes(k)||scene!=='starfall'||!progress.star.met||!progress.star.keys.includes(k))return;
  openPanel('starDial',{k,trail:[0],hint:null,started:now,warning:''});
  sayLive(starGraphs[k].title+'. Start at 1 and trace every line once.')
 }
@@ -1892,7 +1908,7 @@ function lightHint(d){
  return next(d.trail.at(-1),leftLines(cfg,d.trail))??'undo'
 }
 function traceLine(cmd){
- const d=modal;if(d?.type!=='starDial')return;
+ const d=modal;if(d?.type!=='starDial'||scene!=='starfall'||!progress.star.keys.includes(d.k))return;
  const p=d.trail,cfg=starGraphs[d.k];
  d.warning='';d.hint=null;
  if(cmd==='undo'){if(p.length>1)p.pop();return}
@@ -2011,7 +2027,7 @@ function skyDialPanel(d){
   text(p.lines[0],mid,infoY,15,cream,'center',700,a);
   text(p.lines[1],mid,infoY+25,14,dim,'center',600,a);
   button(l,by,a*.37-4,bh,'Explore',closePanel,'subtle');
-  button(l+a*.37+4,by,a*.63-4,bh,all?'Observatory':starGoal().title,()=>go(starGoal().target))
+  button(l+a*.37+4,by,a*.63-4,bh,all&&!progress.star.done?'Observatory':starGoal().title,()=>go(starGoal().target))
  }else{
   const count=d.trail.length-1;
   text(count+' / '+p.edges.length+' lines',l+a-3,wide?y+85:y+74,13,p.colour,'right',800,a*.41);
@@ -2286,8 +2302,8 @@ function starScape(x,y,w,h,t){
  const scale=Math.max(w/m.cv.width,h/m.cv.height,Math.min(h/385,w/395));
  const offset=Math.min(0,h*.46-174*scale);
  g.save();g.translate(x+w*.5,y+offset);g.scale(scale,scale);
- g.translate(-536,0);g.imageSmoothingEnabled=false;g.drawImage(m.cv,0,0);
- drawStarfall(g,t,progress.star,m);g.restore()
+ g.translate(-1080,0);g.imageSmoothingEnabled=false;g.drawImage(m.cv,0,0);
+ drawStarIsles(g,t,progress.star,m);g.restore()
 }
 function starScreen(d){
  if(d.type==='starDial'||d.type==='starLit')return skyDialPanel(d);

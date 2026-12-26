@@ -93,6 +93,14 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
     function launchEncounter(id,finished,preview){
       if(active!==frame||!ready||parked||(!preview&&sessionOnly)||!battle||
          typeof id!=='string'||typeof finished!=='function'||!canPlay())return false;
+      const inIsles=id.startsWith('isles:')||id==='star';
+      const isleArea={
+        'isles:tavi':'starfall','isles:elle':'starfall','isles:koa':'starfall','isles:niah':'starfall',
+        'isles:obi':'starfall','isles:ami':'starfall','isles:rue':'starfall','isles:lynn':'starfall',
+        'isles:nox':'starGallery','isles:iris':'starGallery','isles:otto':'starGallery','isles:esme':'starGallery',
+        'star':'orrery'
+      }[id];
+      if(inIsles&&(beta||!isleArea))return false;
       const inPort=id.startsWith('port:')||id==='dusk';
       const portArea={
         'port:bea':'dusk','port:cato':'dusk','port:dell':'dusk','port:mae':'dusk','port:nico':'dusk','port:orin':'dusk',
@@ -178,6 +186,13 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
         }
         // Rescue and guardian fights reopen from their saved checkpoints.
         // Legacy saves with an open crossing can still rematch the guardian.
+        if(inIsles){
+          const star=p.star,roads=p.roads;
+          if(p.area!==isleArea||roads?.active!==-1||star?.arrived!==true||!Array.isArray(roads.won)||
+             ![0,1,2,3,4,5,6,7,8,9,10].every(i=>roads.won.includes(i)))return false;
+          if(isleArea!=='starfall'&&(!Array.isArray(star.tuned)||!['star','sun','moon'].every(k=>star.tuned.includes(k))))return false;
+          if(id==='star'&&star.projected!==true&&star.won!==true)return false;
+        }
         if(inPort){
           const dusk=p.dusk;
           if(p.area!==portArea||p.roads?.active>=0||dusk?.arrived!==true)return false;
@@ -473,7 +488,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261226-shoals1';
+    frame.src='chart/index.html?v=20261226-isles1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();
