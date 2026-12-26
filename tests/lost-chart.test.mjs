@@ -716,3 +716,37 @@ test('Verdant Hollow battles check the saved layer, sluice, bridge and departure
   assert.equal(allowed('escape:4','canopy',water),false);
   assert.equal(allowed('escape:4','wood',water,-1,[],true),false);
 });
+
+test('Copper Heights enforces all rival and Ferravex checkpoints, including legacy crossings',()=>{
+  const trainers=['copper:pax','copper:kite','copper:brix','copper:pip'];
+  const after=[...trainers,'copper:sola','route:4:3'];
+  const ids=[...after,'copper:ferravex','copper:unknown','copper:pax:1'];
+  function available(roads,beta=false){
+    const launched=[];
+    const {game,frame,slot}=fixture(beta,{battle:id=>{launched.push(id);return true}});
+    game.start();
+    const save=JSON.stringify({stage:4,roads});
+    frame().scanbornChart.write(save);
+    for(const id of ids){
+      game.close();game.start();
+      const bridge=frame().scanbornChart;
+      bridge.ready();
+      assert.equal(bridge.battle(id,()=>{}),launched.includes(id),id);
+      assert.equal(slot.value,save);
+    }
+    return launched;
+  }
+  const base={active:4,won:[0,1,2,3],beaten:[0,0,0,0,3]};
+  const traced={...base,copper:{trace:2,clear:false}};
+  assert.deepEqual(available({...traced,active:3}),[]);
+  for(const i of base.won)assert.deepEqual(available({...traced,won:base.won.filter(v=>v!==i)}),[]);
+  for(const wins of [0,2.5,4,'3',null])assert.deepEqual(available({...traced,beaten:[0,0,0,0,wins]}),[]);
+  for(const wins of [1,2])assert.deepEqual(available({...traced,beaten:[0,0,0,0,wins]}),trainers.slice(0,wins+1));
+  assert.deepEqual(available(base),trainers);
+  assert.deepEqual(available({...base,copper:{trace:1,clear:true}}),trainers);
+  assert.deepEqual(available(traced),[...trainers,'copper:ferravex']);
+  assert.deepEqual(available({...base,copper:{trace:2,clear:true}}),after);
+  assert.deepEqual(available({active:4,won:[0,1,2,3,4]}),after);
+  assert.deepEqual(available(traced,true),[]);
+  assert.deepEqual(available({active:4,won:[0,1,2,3,4]},true),[]);
+});

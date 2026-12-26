@@ -12625,6 +12625,20 @@ function storyOpponentPlan(id){
     const [trainer,squad]=rival;
     return {id,title:"Route 3 · "+trainer,trainer,names:squad.split(" "),maxLevel:22};
   }
+  if(id.startsWith("copper:")){
+    if(PUBLIC_BETA_CONTENT_LIMITS)return null;
+    if(id==="copper:ferravex")return {id,title:"Barcode escape · Ferravex",names:["Ferravex"],maxLevel:47};
+    const rival={
+      "copper:pax":["Lineman Pax","Voltrix Gravolith Cindercub",44],
+      "copper:kite":["Pilot Kite","Gustrel Zephyris Prismwing",45],
+      "copper:brix":["Smith Brix","Blazetail Bouldrake Ferravex",46],
+      "copper:pip":["Courier Pip","Luminala Terravex Gearmantis",47],
+      "copper:sola":["Conductor Sola","Frosthorn Coralith Cragclaw",48]
+    }[id];
+    if(!rival)return null;
+    const [trainer,squad,maxLevel]=rival;
+    return {id,title:"Route 5 · "+trainer,trainer,names:squad.split(" "),maxLevel};
+  }
   if(id.startsWith("hollow:")){
     if(PUBLIC_BETA_CONTENT_LIMITS)return null;
     const rival={
@@ -12738,7 +12752,8 @@ function launchArenaEncounter(plan,team,finished,preview){
   // A trained squad can outlevel them. Riven keeps the recorded Lv 1 foe.
   const level=id==="riven"?1:Math.min(team[0].level,plan.maxLevel??50);
   // Apply the regular duel adjustment to later route escapes.
-  const soloDuel=team.length===1&&(id.startsWith("duel:")||id==="steps:coralith"||id==="cut:blazetail"||id==="fern:briarhorn");
+  const soloDuel=team.length===1&&(id.startsWith("duel:")||id==="steps:coralith"||id==="cut:blazetail"||
+    id==="fern:briarhorn"||id==="copper:ferravex");
   // A solo Tideclaw can face both early Thunder escapes before a second scan.
   const soloEscape=team.length===1&&(id==="pier:voltrix"||id==="escape:1");
   const soloNella=soloDuel&&id==="duel:nella";

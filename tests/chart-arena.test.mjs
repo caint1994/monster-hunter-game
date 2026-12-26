@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const source=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
-const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','moonwake','moon-scenes','emberfall','hollow',
+const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','copper','moonwake','moon-scenes','emberfall','hollow',
   'dusk-and-starfall','undersea-and-emberdeep','wellspring','awakening','world','rivals','duels'];
 const scripts=chapters.map(name=>[name,new vm.Script(source('chart/'+name+'.js'),{filename:name+'.js'})]);
 
@@ -77,6 +77,10 @@ test('all 90 rival battles use the advertised squads and open each road only on 
       if(i===3&&n===3){
         run("meetRoad(objectFor('fernGuide'));meetRoad(objectFor('fernTag'));meetRoad(objectFor('fernBeast'));fern.engage()");
         assert.equal(settle('fern:briarhorn').roads.fern.clear,true);
+      }
+      if(i===4&&n===3){
+        run("meetRoad(objectFor('copperEngineer'));meetRoad(objectFor('copperTag'));meetRoad(objectFor('copperBeast'));copper.engage()");
+        assert.equal(settle('copper:ferravex').roads.copper.clear,true);
       }
       const id='route:'+i+(n?':'+n:'');
       const trainer=run('routeTrainer('+i+','+n+')');
@@ -675,4 +679,87 @@ test('Forest chimes, amber, travel posts and healing survive a reload without du
  assert.equal(run('hollowRecord(progress.wood.hollow,true).used'),1);
  const invalid=run("hollowRecord({posts:['root','canopy','canopy'],trace:0,water:true,rivals:['aldan','uma','invalid'],found:[-1,1,1,3,7,10,11,42],used:90})");
  assert.deepEqual(JSON.parse(JSON.stringify(invalid)),{trace:0,water:false,chimes:false,posts:['canopy'],rivals:['uma'],found:[1,3,7],used:3})
+});
+
+function heights(beaten=0){
+ const w=world();
+ w.run(`scene='trail';world={post:{x:11,y:25}};
+  progress.roads=restoreRoads({stage:4,roads:{active:4,won:[0,1,2,3],beaten:[2,3,3,4,${beaten}]}})`);
+ return w
+}
+
+test('Copper Heights blocks the last rival until Ferravex is safe, leaving every side match optional',()=>{
+ const {run,settle,requests}=heights();
+ const meet=k=>run("meetRoad(objectFor('"+k+"'))");
+ const duel=k=>{meet('copper'+k);run('copper.engage()')};
+ const gate=(x,q)=>assert.deepEqual([...run('progress.roads=restoreRoads(progress);[nextGate(),roadGoal().target]')],[x,q]);
+ const main=n=>{
+  meet(n?'roadRival'+n:'roadRival');run('challengeRoad(4)');settle('route:4'+(n?':'+n:''))
+ };
+ gate(18,'roadRival');duel('Pax');assert.equal(requests.length,0);
+ main(0);gate(40,'roadRival1');
+ duel('Pax');settle('copper:pax',{won:false});
+ duel('Pax');settle('copper:pax');
+ duel('Pax');settle('copper:pax',{checkpoint:false});
+ duel('Kite');settle('copper:kite');
+ main(1);gate(63,'roadRival2');duel('Brix');settle('copper:brix');
+ main(2);gate(75,'copperEngineer');
+ duel('Sola');assert.equal(requests.length,0);
+ run("openPanel('rivalIntro',{i:4,n:3});challengeRoad(4);openPanel('copperCard',{page:'alert'});copper.engage()");
+ assert.equal(requests.length,0);
+ assert.equal(run("!!objectFor('copperBeast')"),false);
+ meet('copperTag');gate(75,'copperEngineer');
+ meet('copperEngineer');gate(75,'copperTag');
+ meet('copperTag');gate(75,'copperBeast');
+ duel('Pip');settle('copper:pip');gate(75,'copperBeast');
+ duel('Beast');settle('copper:ferravex',{won:false});gate(75,'copperBeast');
+ duel('Beast');const save=settle('copper:ferravex');
+ assert.equal(save.roads.copper.clear,true);assert.deepEqual(save.roads.won,[0,1,2,3]);
+ assert.equal(run('modal.type'),'copperClear');
+ assert.equal(run("!!(objectFor('copperTag')||objectFor('copperBeast'))"),false);
+ gate(85,'roadRival3');duel('Sola');settle('copper:sola');
+ main(3);gate(Infinity,'eastRoad');
+ assert.deepEqual([...run('progress.roads.copper.rivals')],['pax','kite','brix','pip','sola'])
+});
+
+test('Copper Heights powers three independent signals and spends tickets only on successful healing',()=>{
+ const {run,chartHost,writes}=heights(3);
+ run("const o=objectFor('copperTicket0');meetRoad(o);meetRoad(o)");
+ assert.equal(writes.length,1);assert.equal(run('copper.kits()'),1);
+ const monster={code:'A',hp:9,max:9};
+ let available=true,heals=0;
+ chartHost.party=op=>op==='centre'?(available&&++heals):{order:['A'],roster:[monster]};
+ run('const towns={refreshAfterBattle(){}};copper.heal()');
+ monster.hp=1;available=false;run('copper.heal()');
+ assert.equal(run('copper.kits()'),1);
+ available=true;run('copper.heal();copper.heal()');
+ assert.equal(heals,1);assert.equal(run('copper.kits()'),0);
+ for(const n of [2,0,1,0]){
+  run(`meetRoad(objectFor('copperRelay${n}'));
+   for(let k=0;k<40&&!progress.roads.copper.lit.includes(${n});k++){
+    copper.hint();copper.turn(modal.hint)
+   }
+   copper.turn(0)`);
+  assert.equal(run("progress.roads.copper.lit.includes("+n+")"),true)
+ }
+ assert.equal(writes.length,5);
+ assert.deepEqual([...run('restoreRoads(progress).copper.lit')],[0,1,2]);
+ assert.equal(run('copper.fault()'),true);
+ assert.equal(run('restoreRoads(progress).copper.used'),1)
+});
+
+test('Copper Heights restores old passes and filters inaccessible or duplicate ticket and rival records',()=>{
+ const {run}=heights(),restore=run('restoreRoads');
+ for(const [wins,clear,count,rivals] of [[0,false,2,0],[1,false,4,2],[2,false,7,3],[3,false,9,4],[3,true,11,5],[4,false,12,5]]){
+  const copper={found:[-1,0,0,1,2,3,4,5,6,7,8,9,10,11,12],used:20,trace:2,clear,
+   rivals:['pax','pax','kite','brix','pip','sola','bad'],lit:[1,0,0,2,4]};
+  const roads={active:4,won:wins===4?[0,1,2,3,4]:[0,1,2,3],beaten:[2,3,3,4,wins],copper};
+  const c=restore({stage:4,roads}).copper;
+  assert.equal(c.found.length,count);assert.equal(c.used,count);
+  assert.equal(c.rivals.length,rivals);assert.equal(c.lit.length,Math.min(wins,3));
+  assert.equal(c.clear,clear||wins===4);assert.equal(c.trace,wins>=3?2:0);
+  if(wins===3){copper.trace=1;assert.equal(restore({stage:4,roads}).copper.clear,false)}
+ }
+ run('progress.roads=restoreRoads({stage:4,roads:{active:4,won:[0,1,2,3,4],back:true}})');
+ assert.deepEqual([...run('[roadGoal().target,roadWins(4),copper.fault()]')],['westRoad',4,false])
 });

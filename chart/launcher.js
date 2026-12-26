@@ -102,10 +102,12 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       const cut=id.startsWith('cut:');
       const fern=id.startsWith('fern:');
       if(fern&&!/^fern:(lyle|hazel|syl|arlo|briarhorn)$/.test(id))return false;
+      const copper=id.startsWith('copper:');
+      if(copper&&!/^copper:(pax|kite|brix|pip|sola|ferravex)$/.test(id))return false;
       const fall=id.startsWith('fall:');
       if(fall&&(beta||!/^fall:(nix|orin|mae|holt|iris)$/.test(id)))return false;
       if(cut&&!/^cut:(miner|stoker|scout|blazetail)$/.test(id))return false;
-      if(beta&&(cut||fern||id==='escape:3'||id==='duel:tyrant'||/^route:[23](?::|$)/.test(id)))return false;
+      if(beta&&(cut||fern||copper||id==='escape:3'||id==='duel:tyrant'||/^route:[234](?::|$)/.test(id)))return false;
       // Recheck the durable slot before starting a fight that can earn EXP.
       // A parked world cannot launch a second battle. Only its own result can resume it.
       if(!preview)try{
@@ -179,6 +181,18 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
           if(id==='fern:hazel'&&wins<2||id==='fern:syl'&&wins<3)return false;
           if(id==='fern:briarhorn'&&(!traced||clear))return false;
           if((id==='fern:arlo'||id==='route:3:3')&&!clear)return false;
+        }
+        if(copper||id==='route:4:3'){
+          const roads=p.roads;
+          if(roads?.active!==4||!Array.isArray(roads.won)||![0,1,2,3].every(i=>roads.won.includes(i)))return false;
+          // Returning passengers keep their rematches even on pre-rescue saves.
+          const done=roads.won.includes(4),wins=done?4:roads.beaten?.[4];
+          if(!done&&(!Number.isInteger(wins)||wins<1||wins>3))return false;
+          const traced=wins===3&&roads.copper?.trace===2;
+          const clear=done||traced&&roads.copper.clear===true;
+          if(id==='copper:brix'&&wins<2||id==='copper:pip'&&wins<3)return false;
+          if(id==='copper:ferravex'&&(!traced||clear))return false;
+          if((id==='copper:sola'||id==='route:4:3')&&!clear)return false;
         }
         if(id.startsWith('route:')){
           const [,road,slotIndex='0']=id.split(':'),i=Number(road);
@@ -271,7 +285,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261226-hollow1';
+    frame.src='chart/index.html?v=20261226-copper1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();
