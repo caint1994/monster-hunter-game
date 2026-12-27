@@ -1355,3 +1355,50 @@ test('Cinderfall Rift checks the Heartstone, every crossing and the next station
   assert.deepEqual(available(legacy),all);
   assert.deepEqual(available({...legacy,back:true,rift:{step:0}}),all);
 });
+
+test('First Bell battle access follows Cinderfall Rift, the two towers, tuning and the echoes',()=>{
+  const crews=['esme','toby','rafe','gwen','milo','vera','jade','otto','rae','zed',
+    'dell','otis','ines','fil','quin','lux'].map(k=>'bell:'+k);
+  const won=Array.from({length:13},(_,i)=>i);
+  const invalid=['bell:','bell:Esme','bell:lux:1','bell:kiln','bell:other'];
+  function available(area,changes={},options={}){
+    const launched=[];
+    const {game,frame,slot}=fixture(!!options.beta,{battle:(id,finish,practice)=>{
+      assert.equal(practice,!!options.preview);launched.push(id);return true
+    }});
+    const kiln={bellVersion:1,arrived:true,met:true,cooled:['west','east'],supply:['west','east'],
+      tuning:['east','west'],rung:true,echoes:['west','east'],...changes};
+    const roads={active:-1,won,...options.roads},deep={done:true,...options.deep};
+    const save=JSON.stringify({stage:options.stage??4,area,deep,roads,kiln});
+    slot.value=save;
+    for(const id of [...crews,'kiln',...invalid]){
+      game.start();
+      const host=frame().scanbornChart;host.ready();
+      const result=options.preview?host.practice(id,()=>{}):host.battle(id,()=>{});
+      assert.equal(result,launched.includes(id),id);
+      assert.equal(slot.value,save);
+      game.close()
+    }
+    return launched
+  }
+  const rivals=crews.slice(10),all=[...rivals,'kiln'];
+  assert.deepEqual(available('emberdeep',{met:false,cooled:[],supply:[],tuning:[],rung:false,echoes:[]}),crews.slice(0,10));
+  assert.deepEqual(available('crucible'),all);
+  for(const area of ['emberdeep','crucible']){
+    assert.deepEqual(available(area,{arrived:1}),[]);
+    for(const opts of [{stage:3},{roads:{active:12}},{roads:{won:null}},{deep:{done:1}},{beta:true},{beta:true,preview:true}])
+      assert.deepEqual(available(area,{},opts),[]);
+    for(const i of won)assert.deepEqual(available(area,{},{roads:{won:won.filter(j=>j!==i)}}),[]);
+  }
+  for(const key of ['met','rung'])assert.deepEqual(available('crucible',{[key]:false}),[]);
+  for(const parts of [null,undefined,[],['west'],['east'],['east','east'],'west east']){
+    for(const key of ['supply','cooled','tuning'])assert.deepEqual(available('crucible',{[key]:parts}),[]);
+    assert.deepEqual(available('crucible',{echoes:parts}),rivals);
+    assert.deepEqual(available('crucible',{echoes:parts,won:true}),rivals);
+  }
+  const legacy={bellVersion:undefined,supply:undefined,tuning:undefined,echoes:undefined};
+  assert.deepEqual(available('crucible',legacy),rivals);
+  assert.deepEqual(available('crucible',{...legacy,won:true}),all);
+  assert.deepEqual(available('undersea'),[]);
+  assert.deepEqual(available('undersea',{},{preview:true}),[...crews,'kiln']);
+});

@@ -869,8 +869,8 @@ function previewOrigin(){
  if(chartBeta)return;
  previewKiln();kilnPreview=false;originPreview=true;
  progress.roads.won.push(12);progress.roads.notes.push(12);
- progress.kiln={...newKiln(),arrived:true,met:true,cooled:['west','east'],rung:true,won:true,done:true,call:'home'};
- progress.area='emberdeep';place('emberdeep',32,17,'down');
+ progress.kiln={...newKiln(),arrived:true,met:true,supply:['west','east'],tuning:['west','east'],echoes:['west','east'],cooled:['west','east'],rung:true,won:true,done:true,call:'home'};
+ progress.area='emberdeep';place('emberdeep',80,17,'down');
  openPanel('originIntro',{call:'home'})
 }
 function startOrigin(call,direct=false){
@@ -882,7 +882,7 @@ function startOrigin(call,direct=false){
 }
 function crossMoonpetal(east){
  if(!onRoad()||progress.roads.active!==13||!progress.kiln.done)return;
- if(!east){enterRegion('emberdeep',32,31,'up');toast('Emberdeep  ·  First Bell');return}
+ if(!east){enterRegion('emberdeep',80,31,'up');toast('Emberdeep  ·  First Bell');return}
  if(progress.roads.won.includes(13))openPanel('moonWay',{started:now})
 }
 function arriveAtSpring(){

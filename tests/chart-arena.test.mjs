@@ -5,7 +5,7 @@ import vm from 'node:vm';
 
 const source=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
 const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','copper','aurora','cloudwalk','foundry-run','lantern-marsh','beacon-strait','mirror-shoals','pearl-trench','cinderfall-rift','fen-heart','iron-rail','moonwake','moon-scenes','emberfall','hollow','spire','frostlock','skyreach',
-  'last-ferry','sky-below','dusk-and-starfall','quiet-minute','undersea-and-emberdeep','wellspring','awakening','world','rivals','duels'];
+  'last-ferry','sky-below','dusk-and-starfall','quiet-minute','first-bell','undersea-and-emberdeep','wellspring','awakening','world','rivals','duels'];
 const scripts=chapters.map(name=>[name,new vm.Script(source('chart/'+name+'.js'),{filename:name+'.js'})]);
 
 // Check the parent allowlist against the real route previews and story data.
@@ -171,7 +171,7 @@ test('Riven and the last six guardians checkpoint before return and keep their d
   assert.equal(plan('riven').names[0],'Emberfang');
   assert.equal(settle('riven').stage,2);
   assert.equal(run('modal.who'),'riven');
-  run('progress.stage=4;progress.star.projected=true;progress.deep.seals=["west","east"];progress.kiln.rung=true;progress.origin.bridge=true;progress.finale.open=true');
+  run('progress.stage=4;progress.star.projected=true;progress.deep.seals=["west","east"];progress.kiln.rung=true;progress.kiln.echoes=["west","east"];progress.origin.bridge=true;progress.finale.open=true');
   for(const [id,scene,species,next] of [
     ['dusk','beacon','Riptalon','dialogue'],['star','orrery','Prismwing','echo'],
     ['deep','archive','Abyssalord','resonance'],['kiln','crucible','Lavabastion','dialogue'],
@@ -2183,4 +2183,86 @@ test('Eleven optional crew members and 30 ember stamps have independent one-time
  assert.equal(p.used,1);assert.equal(p.rivals.length,11);
  assert.deepEqual([...p.found],Array.from({length:30},(_,i)=>i));
  assert.equal(run('roadGoal().target'),'riftStop9')
+});
+
+function bellStory(reply='map'){
+ const app=quietStory(reply);
+ app.run(`progress.roads.won.push(12);progress.deep.done=true;progress.field.cleared.push(13);
+  progress.kiln=newKiln();progress.kiln.arrived=true;kilnChart=()=>({});enterRegion('emberdeep',80,45,'up')`);
+ const play=(...keys)=>app.run('['+keys+'].forEach(i=>firstBell.choose(i))');
+ const restore=()=>app.run('progress.kiln=restoreKiln(progress,true)');
+ return {...app,play,restore}
+}
+
+test('The First Bell follows the lighthouse choice, saves repairs, allows a retry and commits one answer',()=>{
+ for(const reply of ['map','warn']){
+  const {run,visit,play,target,restore,requests,settle}=bellStory(reply);
+  target('kilnCinder');visit('kilnCinder');
+  visit('westTank');assert.notEqual(run('modal.type'),'tower');
+  visit('kilnDoor');assert.equal(run('scene'),'emberdeep');
+  for(const side of reply==='map'?['west','east']:['east','west']){
+   const west=side==='west',shop=west?'glassBench':'cableBench',tune=west?'tuningFork':'testHammer';
+   target(shop);visit(shop);play(...(west?[0,1,1,2,2,2]:[0,2]));
+   assert.ok(restore().supply.includes(side));
+   target(side+'Tank');visit(side+'Tank');
+   run('for(let j=0;j<24&&!modal.solved;j++){const [a,b]=nextTowerPour(modal);towerTap(a);towerTap(b)}');
+   assert.ok(restore().cooled.includes(side));
+   target(tune);visit(tune);play(west?1:2);assert.equal(run('modal.wrong'),true);
+   play(...(west?[2,2,2,1]:[0,0,1,2]));
+   assert.ok(restore().tuning.includes(side));assert.equal(restore().rung,false)
+  }
+  target('firstBell');visit('firstBell');run("while(modal?.type==='dialogue')advance();wakeKiln()");
+  assert.equal(restore().rung,true);
+  target('kilnDoor');visit('kilnDoor');target('hullPrint');
+  run('firstBell.battle()');assert.equal(requests.length,0);
+  visit('hullPrint');play(0,1,2);assert.deepEqual([...restore().echoes],['west']);
+  target('echoForge');visit('echoForge');play(0,0,0,1,2);
+  assert.deepEqual([...restore().echoes],['west','east']);target('bastion');
+  run('firstBell.battle()');settle('kiln',{won:false});assert.equal(restore().won,false);
+  run('firstBell.battle()');settle('kiln');assert.equal(restore().won,true);
+  run("while(modal?.type==='dialogue')advance();sendKiln('invalid')");
+  assert.equal(restore().done,false);
+  const call=reply==='map'?'home':'below';
+  run("sendKiln('"+call+"');openPanel('kilnCall');sendKiln('"+(call==='home'?'below':'home')+"')");
+  assert.equal(restore().call,call);assert.equal(restore().done,true);
+  assert.equal(run('roadOpen(13)'),true)
+ }
+});
+
+test('The First Bell upgrades only earned milestones and filters invalid save records',()=>{
+ const {run,restore}=bellStory();
+ run("progress.kiln={arrived:true,met:true,cooled:['west'],found:true,token:true}");
+ let s=restore();
+ assert.deepEqual([...s.supply],['west']);assert.equal(s.tuning.length,0);assert.equal(s.token,true);
+ run("progress.kiln={arrived:true,met:true,cooled:['west','east'],rung:true}");
+ s=restore();assert.equal(s.tuning.length,2);assert.equal(s.rung,true);assert.equal(s.echoes.length,0);
+ run("delete progress.kiln.bellVersion;Object.assign(progress.kiln,{won:true,done:true,call:'below'})");
+ s=restore();assert.equal(s.echoes.length,2);assert.equal(s.done,true);assert.equal(restore().call,'below');
+ assert.equal(s.rivals.length+s.chips.length,0);
+ run("Object.assign(progress.kiln,{supply:[],chips:[0,0,-1,31,32,'1'],rivals:['fake','lux'],used:100})");
+ s=restore();assert.equal(s.rung||s.won||s.done,false);assert.equal(s.rivals.length,0);
+ assert.deepEqual([...s.chips],[0]);assert.equal(s.used,1)
+});
+
+test('The First Bell keeps 16 distinct rivals and 32 chips through losses, rematches and kit use',()=>{
+ const {run,visit,restore,settle,chartHost}=bellStory();
+ run(`Object.assign(progress.kiln,{met:true,supply:['west','east'],cooled:['west','east'],tuning:['west','east'],rung:true})`);
+ for(const area of ['emberdeep','crucible']){
+  if(area==='crucible')visit('kilnDoor');
+  for(const a of run('firstBell.people()')){
+   const id='bell:'+a.key;
+   assert.equal(plan(id).trainer,a.name);
+   const challenge=()=>{visit(a.kind);run('firstBell.engage()')};
+   challenge();settle(id,{won:false});assert.equal(restore().rivals.includes(a.key),false);
+   challenge();settle(id);challenge();settle(id,{checkpoint:false})
+  }
+  run('for(const o of firstBell.items().filter(o=>o.guide)){firstBell.meet(o);firstBell.meet(o)}')
+ }
+ const team={order:['t'],roster:[{code:'t',hp:4,max:8}]};
+ chartHost.party=op=>op?false:team;
+ run('const towns={refreshAfterBattle(){}};firstBell.heal()');assert.equal(restore().used,0);
+ chartHost.party=op=>op?true:team;run('firstBell.heal()');
+ const s=restore();
+ assert.equal(s.used,1);assert.equal(s.rivals.length,16);
+ assert.deepEqual([...s.chips],Array.from({length:32},(_,i)=>i));assert.equal(s.won,false)
 });
