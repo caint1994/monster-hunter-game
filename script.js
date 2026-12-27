@@ -920,6 +920,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if(leaving.prism)clearPrismArena();
       if(leaving.quiet)clearQuietArena();
       if(leaving.caldera)clearBellArena();
+      if(leaving.solar)clearSolarArena();
       if(leaving.port)clearPortArena();
       settleArenaEncounter(leaving,false);
       battleArena.style.display="none";
@@ -11309,6 +11310,50 @@ function clearBellArena(){
   if(strip){strip.hidden=true;strip.textContent="";}
 }
 
+// Source Hall. Freeze the reflected hit when the cue appears so a faster
+// attacker, a switch or a free scanner command can't change the wager.
+function forecastSolar(b){
+  const s=b.solar;
+  if(s.turn===b.turn)return;
+  s.turn=b.turn;
+  s.bonus=0;
+  if(s.state==="echo"&&s.phase===2){
+    s.state="wake";
+  }else if((s.state==="echo"&&s.broken)||(s.state==="wake"&&s.guarded)){
+    s.state="open";
+    s.bonus=Math.ceil(b.enemyMaxHP*(s.phase===1 ? .13 : s.broken ? .20 : .10));
+    bossVisual("Mirror open");
+  }else{
+    // Finish an announced sequence before switching to the shorter
+    // moon cycle. The player never loses an opening for crossing 50%.
+    if(s.phase===1&&b.enemyHP<=b.enemyMaxHP/2){
+      s.phase=2;
+      bossVisual("Moonwake",true);
+    }
+    if(s.state==="sun")s.state="echo";
+    else s.state=s.state==="dawn"||s.phase===2?"sun":"dawn";
+    s.broken=false;
+    s.guarded=false;
+    if(s.state==="echo")s.reflected=s.lastHit;
+  }
+  battleArena.dataset.solarState=s.state;
+  battleArena.dataset.solarPhase=String(s.phase);
+  const strip=document.getElementById("solarBattlePulse");
+  if(strip){
+    strip.hidden=false;
+    strip.textContent="Phase "+s.phase+" · "+(s.state==="dawn"?"Sunrise · Build Signal":
+      s.state==="sun"?"Strike now · Solar Echo next":
+      s.state==="echo"?"Solar Echo · Tactics → Quick Jab":
+      s.state==="wake"?"Moonwake · Guard now!":"Mirror open · Strike for +"+s.bonus);
+  }
+}
+function clearSolarArena(){
+  delete battleArena.dataset.solarState;
+  delete battleArena.dataset.solarPhase;
+  const strip=document.getElementById("solarBattlePulse");
+  if(strip){strip.hidden=true;strip.textContent="";}
+}
+
 function updateBattleSignals() {
   if (!currentBattle) return;
   playerSignalText.textContent = currentBattle.playerSignal + " / " + MAX_SIGNAL;
@@ -11328,6 +11373,7 @@ function updateBattleSignals() {
   if(!battleFinished&&currentBattle.prism)forecastPrism(currentBattle);
   if(!battleFinished&&currentBattle.quiet)forecastKnock(currentBattle);
   if(!battleFinished&&currentBattle.caldera)forecastCaldera(currentBattle);
+  if(!battleFinished&&currentBattle.solar)forecastSolar(currentBattle);
   if(battleFinished){
     updateBattleHealth();storeActiveSquadState();saveActiveRivalState();
     renderSquadRoster();renderRivalRoster();return;
@@ -11975,6 +12021,12 @@ function finishBattle(won, message) {
     const strip=document.getElementById("prismBattlePulse");
     if(strip)strip.textContent="The three dials fall still";
   }
+  if(completedBattle.solar){
+    battleArena.dataset.solarState="settled";
+    delete battleArena.dataset.solarPhase;
+    const strip=document.getElementById("solarBattlePulse");
+    if(strip)strip.textContent="The water falls still";
+  }
   if(completedBattle.caldera){
     battleArena.dataset.bellState="settled";
     delete battleArena.dataset.bellBeat;
@@ -12145,6 +12197,10 @@ function finishBattle(won, message) {
     if(completedBattle.quiet){
       const strip=document.getElementById("quietBattlePulse");
       if(strip)strip.textContent=won?"Abyssalord answers the signal":"The knock fades · Try again";
+    }
+    if(completedBattle.solar){
+      const strip=document.getElementById("solarBattlePulse");
+      if(strip)strip.textContent=won?"Solmystra yields · Listen to the pool":"The reflection fades · Try again";
     }
     if(completedBattle.caldera){
       const strip=document.getElementById("bellBattlePulse");
@@ -12487,6 +12543,24 @@ function enemyAttack(previousAction = "") {
 
   const condition=conditionTurn("enemy");
   previousAction+=" "+condition.note;
+  const solar=currentBattle.solar;
+  const echo=solar?.state==="echo",wake=solar?.state==="wake";
+  if(solar&&(solar.state==="open"||condition.skip||echo&&solar.broken||wake&&playerIsDefending)){
+    if(echo&&solar.broken){
+      if(!condition.skip)moveVisual("player","Solar Echo","enemy");
+      currentBattle.overload.charge=100;
+      previousAction+=" Quick Jab breaks Solar Echo! Overload full.";
+    }else if(wake&&playerIsDefending){
+      if(!condition.skip)moveVisual("player",surgeFor(currentBattle.enemy).name,"enemy");
+      solar.guarded=true;
+      previousAction+=" Timed Guard turns Moonwake back on the mirror!";
+    }else if(solar.state==="open")previousAction+=" Solmystra waits by the pool.";
+    playerIsDefending=false;
+    shieldCapsuleActive=false;
+    battleLog.textContent="TURN "+currentBattle.turn+": "+previousAction;
+    updateBattleSignals();
+    return;
+  }
   const caldera=currentBattle.caldera;
   const wall=caldera?.beat===3;
   const quenched=wall&&activeWeather(currentBattle)===weatherRules.rain;
@@ -12642,7 +12716,7 @@ function enemyAttack(previousAction = "") {
     currentBattle.turn-(currentBattle.lastEnemyRoleTurn||-3)>=3;
   const lethal=advancedAI?finishingHit:normalDamage>=currentBattle.playerHP&&!playerIsDefending;
   // Oaklord draws life only through unblocked roots, never a second Team Heal.
-  if(!wave&&!roots&&!dive&&!ice&&!tempest&&!archon&&!fen&&!port&&!prism&&!quiet&&!caldera&&!heat?.surge&&!clearFirewall&&roleReady&&!lethal&&!bossAwakened&&!canBreakGuard){
+  if(!wave&&!roots&&!dive&&!ice&&!tempest&&!archon&&!fen&&!port&&!prism&&!quiet&&!caldera&&!solar&&!heat?.surge&&!clearFirewall&&roleReady&&!lethal&&!bossAwakened&&!canBreakGuard){
     let roleMessage="",roleCost=40;
     if(role==="tank"&&aboutToBeHit&&!currentBattle.enemyGuard&&currentBattle.enemyHP<currentBattle.enemyMaxHP*0.7){
       currentBattle.enemyGuard=true;
@@ -12687,7 +12761,7 @@ function enemyAttack(previousAction = "") {
       return;
     }
   }
-  const shouldGuard = !wave && !roots && !currentBattle.spire && !ice && !tempest && !archon && !fen && !port && !prism && !quiet && !caldera && !heat && !clearFirewall && currentBattle.turn > 1 &&
+  const shouldGuard = !wave && !roots && !currentBattle.spire && !ice && !tempest && !archon && !fen && !port && !prism && !quiet && !caldera && !solar && !heat && !clearFirewall && currentBattle.turn > 1 &&
     currentBattle.enemyHP < currentBattle.enemyMaxHP * 0.47 &&
     aboutToBeHit && !currentBattle.enemyGuard &&
     (advancedAI?!finishingHit:currentBattle.playerHP>normalDamage) &&
@@ -12729,6 +12803,18 @@ function enemyAttack(previousAction = "") {
     damage=Math.max(Math.ceil(minimum),getMoveDamage(enemy,player,strength,true));
     specialMotion=true;
     action=enemy.name+" calls "+wave+" for ";
+  } else if(echo){
+    damage=solar.reflected+Math.ceil(currentBattle.playerMaxHP*.09);
+    specialMotion=true;
+    action=enemy.name+" reflects Solar Echo for ";
+  } else if(wake){
+    damage=Math.ceil(currentBattle.playerMaxHP*.31);
+    specialMotion=true;
+    action=enemy.name+" calls Moonwake for ";
+  } else if(solar){
+    damage=normalDamage;
+    enemyCore="physical";
+    action=enemy.name+" uses "+speciesMove(enemy)+" for ";
   } else if(wall){
     damage=Math.max(Math.ceil(currentBattle.playerMaxHP*.30),getMoveDamage(enemy,player,2.15,true));
     specialMotion=true;
@@ -12886,7 +12972,7 @@ function enemyAttack(previousAction = "") {
     if(!hit.damage){
       if(archon)previousAction+=finishArchonGuard(currentBattle);
       if(fen)previousAction+=finishFenGuard(currentBattle);
-      if(port||prism||quiet||caldera){playerIsDefending=false;shieldCapsuleActive=false;}
+      if(port||prism||quiet||caldera||solar){playerIsDefending=false;shieldCapsuleActive=false;}
       globalThis.window?.ScanbornBattleFX?.event("player","miss");
       if(currentBattle.easySpeed<=1||!currentBattle.easySpeed)globalThis.window?.scanbornReactions?.notice?.(playerBattleMonster,"MISS");
       battleLog.textContent="TURN "+currentBattle.turn+": "+previousAction+" "+enemy.name+
@@ -12909,7 +12995,7 @@ function enemyAttack(previousAction = "") {
     currentBattle.overload.firewall=false;
     if(archon)previousAction+=finishArchonGuard(currentBattle);
     if(fen)previousAction+=finishFenGuard(currentBattle);
-    if(port||prism||quiet||caldera){playerIsDefending=false;shieldCapsuleActive=false;}
+    if(port||prism||quiet||caldera||solar){playerIsDefending=false;shieldCapsuleActive=false;}
     if(caughtGust){
       previousAction+=" Timed Guard catches a gust!";
       playerIsDefending=false;
@@ -12927,6 +13013,7 @@ function enemyAttack(previousAction = "") {
   // Leave room for a lone Fire-weak partner to answer the third beat
   // four or five times. The Wall itself keeps its full damage cap.
   if(caldera&&!wall)damage=Math.min(damage,Math.floor(currentBattle.playerMaxHP*.12));
+  if(solar&&!echo&&!wake)damage=Math.min(damage,Math.floor(currentBattle.playerMaxHP*.12));
   // Modest rival pressure makes battles threatening, but a single action
   // still cannot take more than about a third of max player HP.
   damage = Math.min(
@@ -12986,6 +13073,7 @@ function enemyAttack(previousAction = "") {
   }
   // Story guardians use their species' own battle animations.
   const enemyMove=wave?(tide.phase===3?surgeFor(enemy).name:speciesMove(enemy,true)):
+    echo?"Solar Echo":wake?surgeFor(enemy).name:
     ray?(prism.lit===2?surgeFor(enemy).name:speciesMove(enemy,true)):
     ice?.whiteout||dive||dominion||sting||cyclone||fourth||wall||tempest?.state==="dive"||heat?.surge||roots?.bind?surgeFor(enemy).name:
     usedSpecialty?coreMoves[enemyCore].name:enemyCore==="breaker"?"Rift Breaker":enemyCore?speciesMove(enemy,secondaryMove):
@@ -13429,6 +13517,30 @@ function storyOpponentPlan(id){
     const [trainer,squad,maxLevel,area]=rival;
     return {id,title:area+" · "+trainer,trainer,names:squad.split(" "),maxLevel};
   }
+  if(id.startsWith("spring:")){
+    if(PUBLIC_BETA_CONTENT_LIMITS)return null;
+    const rival={
+      "spring:suki":["Keeper Suki","Briarhorn Gustrel Reefrazor"],
+      "spring:jem":["Diver Jem","Bouldrake Voltrix Mossback"],
+      "spring:enid":["Poet Enid","Nebuloom Luminala Cindercub"],
+      "spring:teo":["Scout Teo","Terravex Emberfang Virofang"],
+      "spring:remi":["Paddler Remi","Riptalon Zephyris Glacierfang"],
+      "spring:bea":["Postie Bea","Gustrel Ferravex Stormvex"],
+      "spring:kip":["Sorter Kip","Cragclaw Scorpionyx Blazetail"],
+      "spring:faye":["Glazier Faye","Frosthorn Prismwing Cindergeist"],
+      "spring:otso":["Polisher Otso","Monolithorn Razorfinn Psionyx"],
+      "spring:lark":["Piper Lark","Virofang Gravolith Tempestalon"],
+      "spring:dara":["Singer Dara","Smokewraith Coralith Elderbloom"],
+      "spring:bo":["Locksmith Bo","Venomcoil Frosthorn Steelarchon"],
+      "spring:oona":["Keeper Oona","Bouldrake Emberfang Mourveil"],
+      "spring:seth":["Rigger Seth","Gearmantis Briarhorn Tremormaw"],
+      "spring:june":["Pilot June","Glacierfang Stormvex Riptalon"],
+      "spring:ash":["Mate Ash","Tideclaw Prismwing Monolithorn"]
+    }[id];
+    if(!rival)return null;
+    const [trainer,squad]=rival;
+    return {id,title:"The Wellspring · "+trainer,trainer,names:squad.split(" "),maxLevel:100};
+  }
   if(id.startsWith("petal:")){
     if(PUBLIC_BETA_CONTENT_LIMITS)return null;
     const rival={
@@ -13671,7 +13783,7 @@ function storyOpponentPlan(id){
   if(id==="duel:titan")return {id,title:"Guardian · "+name,names:[name],maxLevel:56,boss};
   if(id==="duel:tempest")return {id,title:"Guardian · "+name,names:[name],maxLevel:63,boss};
   if(id==="duel:scorpionyx")return {id,title:"Guardian · "+name,names:[name],maxLevel:84,boss};
-  if(id==="star"||id==="deep"||id==="kiln")return {id,title:"Guardian · "+name,names:[name],maxLevel:100,boss};
+  if(id==="star"||id==="deep"||id==="kiln"||id==="origin")return {id,title:"Guardian · "+name,names:[name],maxLevel:100,boss};
   if(id==="dusk")return {id,title:"Guardian · "+name,names:[name],maxLevel:92,boss};
   if(id==="duel:archon")return {id,title:"Guardian · "+name,names:[name],maxLevel:72,boss};
   return {id,title:id==="riven"?"Riven · Emberfang":(boss?"Guardian · ":"Duel · ")+name,names:[name],boss};
@@ -13710,7 +13822,7 @@ function launchArenaEncounter(plan,team,finished,preview){
   // A trained squad can outlevel them. Riven keeps the recorded Lv 1 foe.
   const level=id==="riven"?1:Math.min(team[0].level,plan.maxLevel??50);
   // Apply the regular duel adjustment to later route escapes.
-  const soloDuel=team.length===1&&(id.startsWith("duel:")||id==="dusk"||id==="star"||id==="deep"||id==="kiln"||id==="steps:coralith"||id==="cut:blazetail"||
+  const soloDuel=team.length===1&&(id.startsWith("duel:")||id==="dusk"||id==="star"||id==="deep"||id==="kiln"||id==="origin"||id==="steps:coralith"||id==="cut:blazetail"||
     id==="fern:briarhorn"||id==="copper:ferravex"||id==="escape:5");
   // A solo Tideclaw can face both early Thunder escapes before a second scan.
   const soloEscape=team.length===1&&(id==="pier:voltrix"||id==="escape:1");
@@ -13996,6 +14108,7 @@ function startArenaBattle(tutorial = false, arenaEncounter = null) {
     arenaEncounter?.id==="duel:tempest" ? Math.ceil(getMaxHP(enemy)*2*(1-starterRelief)) :
     arenaEncounter?.id==="duel:scorpionyx" ? Math.ceil(getMaxHP(enemy)*2.5*(1-starterRelief)) :
     arenaEncounter?.id==="kiln" ? Math.ceil(getMaxHP(enemy)*3*(1-starterRelief)) :
+    arenaEncounter?.id==="origin" ? Math.ceil(getMaxHP(enemy)*3.3*(1-starterRelief)) :
     arenaEncounter?.id==="deep" ? Math.ceil(getMaxHP(enemy)*2.8*(1-starterRelief)) :
     arenaEncounter?.id==="star" ? Math.ceil(getMaxHP(enemy)*2.6*(1-starterRelief)) :
     arenaEncounter?.id==="dusk" ? Math.ceil(getMaxHP(enemy)*2.5*(1-starterRelief)) :
@@ -14049,6 +14162,7 @@ function startArenaBattle(tutorial = false, arenaEncounter = null) {
   if(arenaEncounter?.id==="duel:tempest")currentBattle.tempest={phase:1,turn:0,state:null,dives:0,gusts:0,bonus:0};
   if(arenaEncounter?.id==="duel:scorpionyx")currentBattle.fen={phase:1,turn:0,state:null,petal:false,echo:false,split:false};
   if(arenaEncounter?.id==="kiln")currentBattle.caldera={turn:0,beat:0,opening:0,counter:0,bonus:0};
+  if(arenaEncounter?.id==="origin")currentBattle.solar={turn:0,phase:1,state:null,lastHit:0,reflected:0,broken:false,guarded:false,bonus:0};
   if(arenaEncounter?.id==="deep")currentBattle.quiet={turn:0,count:0,opening:0,bonus:0};
   if(arenaEncounter?.id==="star")currentBattle.prism={state:null,turn:0,lit:0,opening:0,bonus:0};
   if(arenaEncounter?.id==="dusk")currentBattle.port={phase:1,turn:0,state:null,caught:false,bonus:0};
@@ -14109,6 +14223,11 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
 
   const archon=currentBattle.archon;
   const fen=currentBattle.fen;
+  if(currentBattle.solar?.bonus){
+    effective+=currentBattle.solar.bonus;
+    blockedMessage+=" Open mirror! +"+currentBattle.solar.bonus+" damage.";
+    currentBattle.solar.bonus=0;
+  }
   if(currentBattle.caldera?.bonus){
     effective+=currentBattle.caldera.bonus;
     blockedMessage+=" Exposed core! +"+currentBattle.caldera.bonus+" damage.";
@@ -14165,6 +14284,7 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
   if(passiveApplied)damagePassiveVisuals(currentBattle,currentBattle.player,currentBattle.enemy,passiveTyped,passiveElemental);
   const survival=surviveHit(currentBattle,"enemy",effective);
   const actualDamage = Math.min(currentBattle.enemyHP, survival.damage);
+  if(currentBattle.solar)currentBattle.solar.lastHit=actualDamage;
   currentBattle.enemyHP = Math.max(0, currentBattle.enemyHP - actualDamage);
   if(actualDamage>0&&!surgeEffect)chargeOverload(currentBattle,10+(advantage?5:0)+(currentBattle.enemyHP===0?15:0));
   if(surgeEffect)bonus=applySurgeEffect(currentBattle,surgeEffect,actualDamage);
@@ -14375,7 +14495,7 @@ function resolveOffensiveTurn(action,key){
   }
   // A piercing move can interrupt a charging bind even for slower partners.
   const fenOpening=battle.fen?.state==="bloom"||(battle.fen?.state==="claw"&&moveDefinition(player,key).pierce);
-  if(fenOpening||battle.caldera?.opening||battle.quiet?.opening||battle.prism?.state==="open"||battle.port?.state==="stagger"||battle.spire?.grounded||battle.tempest?.state==="eye"||battle.archon?.state==="lift"||(battle.roots?.bind&&moveDefinition(player,key).pierce)||!enemyHasInitiative(player,battle.enemy,key)){act();return;}
+  if(fenOpening||battle.solar?.state==="open"||battle.caldera?.opening||battle.quiet?.opening||battle.prism?.state==="open"||battle.port?.state==="stagger"||battle.spire?.grounded||battle.tempest?.state==="eye"||battle.archon?.state==="lift"||(battle.roots?.bind&&moveDefinition(player,key).pierce)||!enemyHasInitiative(player,battle.enemy,key)){act();return;}
   lockBattleTurn(battle);
   enemyAttack(battle.enemy.name+(coreMoves[key]?.priority<0?" acts first (heavy move charges).":" acts first (Speed)."));
   const firstAction=battleLog.textContent;
@@ -14681,6 +14801,7 @@ function useCoreMove(key){
     const hit=rollCoreHit(key,Math.round(base));
     if(!hit.damage){globalThis.window?.ScanbornBattleFX?.event("enemy","miss");if(!battle.easySpeed||battle.easySpeed<=1)globalThis.window?.scanbornReactions?.notice?.(enemyBattleMonster,"MISS");endPlayerTurn(player.name+" missed with "+name+"!");return;}
     const multiplier=elementMultiplier(player,enemy,!!move.energy);
+    if(key==="jab"&&battle.solar?.state==="echo")battle.solar.broken=true;
     const note=move.pierce?"Piercing attack!":multiplier>1?"Elemental advantage!":multiplier<1?"Element resisted!":"";
     applyPlayerAttack(hit.damage,"uses "+name,false,(hit.critical?"Critical hit! ":"")+note,
       move.gain||0,!!move.pierce,!!move.effect,move.pierce||move.energy?"special":"attack",!move.pierce&&multiplier>1,null,hit.critical,false,

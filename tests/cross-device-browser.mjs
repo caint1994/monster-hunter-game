@@ -3866,3 +3866,73 @@ for(const call of ['home','below'])test(engineName+' / Moonpetal Way, The Waitin
   assert.deepEqual((await collection(page)).map(m=>m.barcode),['FIRST-HUNT']);assert.deepEqual(errors,[])
  }finally{await context.close()}
 });
+
+for(const call of ['home','below'])test(engineName+' / The Wellspring, The Unsent Letter from '+call,{timeout:160000},async()=>{
+ const [,options]=profiles.find(([name])=>/portrait/.test(name))||profiles[0];
+ const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ try{
+  await isolate(context);
+  const home=call==='home',save=emberdeepCheckpoint(home?'map':'warn');
+  save.kiln={arrived:true,met:true,cooled:['west','east'],rung:true,won:true,done:true,call};
+  save.roads.won.push(13);save.roads.petal={step:10};save.area='wellspring';save.origin={arrived:true};
+  delete save.bookmark;
+  const {page,errors,tap,visit,reload,run}=await startBellStory(context,options,save);
+  const goal=()=>run(()=>objective().target);
+  assert.equal(await goal(),home?'springLyra':'springRiven');
+  await visit(await goal(),'dialogue');
+  await visit('stamp0','stamp');await tap('Keep exploring');await tap('Spring map');await tap('Heal · Kit ×1');
+  await visit('letterStop4','dialogue');
+  const keys=[home?['Bow','Seal','Stern']:['Stern','Seal','Bow'],['Centre','Right'],
+   home?['Low','High','Mid','Low']:['High','Low','Mid','High'],['Drain −2','Drain −2','Fill +1','Moor'],['Centre','Port','Starboard']];
+  for(const n of home?[0,1,2,3,4]:[0,2,1,3,4]){
+   assert.equal(await goal(),'letterStop'+n);
+   await visit('letterStop'+n,'puzzle');
+   if(n===3){await tap('Moor');assert.equal(await run(()=>modal.miss),true)}
+   for(const key of keys[n])await tap(key);
+   assert.equal(await run(()=>modal.page),'entry');
+   if(n===0){await reload();assert.equal(await run(()=>progress.origin.letters),1)}
+  }
+  await tap('Sail to the shrines');
+  assert.deepEqual(await run(()=>{
+   for(let i=0;i<900&&(step||route.length||arrive);i++)moveFrame(160);
+   return [modal.type,modal.bank,progress.origin.landings.length,progress.origin.used]
+  }),['mirrorWalk',home?'west':'east',6,1]);
+  const result=await run(async()=>{
+   function check(o,page){
+    go(o.kind);
+    for(let i=0;i<900&&(step||route.length||arrive);i++)moveFrame(160);
+    if(modal?.page!==page)throw Error('Could not reach '+o.kind+' at '+o.x+','+o.y);
+    draw()
+   }
+   const team=springLetters.people();
+   const names=[...new Set(team.flatMap(a=>chartHost.plan('spring:'+a.key).names))];
+   await Promise.all(names.map(n=>images[n]?.decode()));
+   for(const a of team)check(a,'duel');
+   const items=springLetters.items();
+   for(const o of items.filter(o=>o.kind.startsWith('landing')))check(o,'rest');
+   for(const o of items.filter(o=>o.guide))check(o,'stamp');
+   return [team.length,progress.origin.stamps.length,names.filter(n=>!images[n]?.naturalWidth)]
+  });
+  assert.deepEqual(result,[16,32,[]]);
+  await tap('See the photograph');await tap('Back to stamps');await tap('Travel');await tap('Ride · Moonbridge');
+  await tap('Travel');await tap('Log');await tap('▷  Post Office');await tap('Replay puzzle');
+  for(const key of keys[0])await tap(key);
+  await tap('Log');await tap('Rivals');await tap('Places');await reload();
+  assert.deepEqual(await run(()=>[progress.origin.letters,progress.origin.stamps.length,progress.origin.used]),[5,32,1]);
+  for(const bank of home?['west','east','north']:['east','west','north']){
+   assert.equal(await goal(),bank+'Mirror');
+   await visit(bank+'Mirror','mirrorWalk');
+   assert.equal(await run(()=>{
+    for(let i=0;i<32&&!modal.solved;i++)reflectMove(gardenHint(modal.cfg,modal.pos));
+    draw();return modal.solved
+   }),true)
+  }
+  await tap('Wake the bridge');await run(()=>bridgeArrived());
+  await visit('sourceGate','sourcehall');await tap('Spring map');await tap('Rest for free');
+  await visit('keeperLight','dialogue');
+  assert.match(await run(()=>modal.lines.join(' ')),/Quick Jab.*Moonwake/);
+  await reload();assert.equal(await goal(),'keeperLight');
+  await visit('sourceExit','wellspring');await visit('moonstone','trail');
+  assert.deepEqual((await collection(page)).map(m=>m.barcode),['FIRST-HUNT']);assert.deepEqual(errors,[])
+ }finally{await context.close()}
+});

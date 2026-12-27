@@ -5,7 +5,7 @@ import vm from 'node:vm';
 
 const source=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
 const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','copper','aurora','cloudwalk','foundry-run','lantern-marsh','beacon-strait','mirror-shoals','pearl-trench','cinderfall-rift','moonpetal-way','fen-heart','iron-rail','moonwake','moon-scenes','emberfall','hollow','spire','frostlock','skyreach',
-  'last-ferry','sky-below','dusk-and-starfall','quiet-minute','first-bell','undersea-and-emberdeep','wellspring','awakening','world','rivals','duels'];
+  'last-ferry','sky-below','dusk-and-starfall','quiet-minute','first-bell','undersea-and-emberdeep','spring-letters','wellspring','awakening','world','rivals','duels'];
 const scripts=chapters.map(name=>[name,new vm.Script(source('chart/'+name+'.js'),{filename:name+'.js'})]);
 
 // Check the parent allowlist against the real route previews and story data.
@@ -2354,4 +2354,78 @@ test('All 12 shore challengers and 32 Dew Pearls settle once and do not replace 
  const p=run('restoreRoads(progress).petal');
  assert.equal(p.used,1);assert.equal(p.rivals.length,12);
  assert.deepEqual([...p.found],Array.from({length:32},(_,i)=>i));assert.equal(run('roadGoal().target'),'petalStop9')
+});
+
+function springWalk(call='home'){
+ const ctx=world();
+ ctx.run(`scene=progress.area='wellspring';progress.stage=4;progress.kiln.call='${call}';
+  progress.origin={...newOrigin(),arrived:true};meetOrigin(objectFor(sentHome()?'springLyra':'springRiven'))`);
+ return ctx
+}
+test('The Unsent Letter follows the call, restores each page, gates the shrines and supports replay',()=>{
+ for(const call of ['home','below']){
+  const {run}=springWalk(call),home=call==='home';
+  const choices=[home?[0,1,2]:[2,1,0],[1,2],home?[0,2,1,0]:[2,0,1,2],[0,0,2,1],[0,1,2]];
+  const visit=n=>run("interact(objectFor('letterStop"+n+"'))");
+  visit(4);assert.equal(run('modal.type'),'dialogue');
+  run("openReflection('west');springLetters.choose(-1)");assert.equal(run('modal.type'),'dialogue');
+  visit(0);run('springLetters.choose(1)');assert.equal(run('modal.miss'),true);
+  let count=0;
+  for(const n of home?[0,1,2,3,4]:[0,2,1,3,4]){
+   assert.equal(run('originGoal().target'),'letterStop'+n);
+   visit(n);run('['+choices[n]+'].forEach(springLetters.choose)');
+   assert.equal(run('modal.page'),'entry');assert.equal(run('modal.n'),n);
+   run('progress.origin=restoreOrigin(progress,true,progress.kiln.call)');
+   assert.equal(run('progress.origin.letters'),++count);
+   visit(n);assert.equal(run('modal.replay'),true);
+  }
+  assert.equal(run('progress.origin.landings.length'),6);
+  assert.equal(run('originGoal().target'),home?'westMirror':'eastMirror');
+  run("meetOrigin(objectFor(originGoal().target))");assert.equal(run('modal.type'),'mirrorWalk')
+ }
+});
+
+test('Wellspring keeps old shrine, victory and sky key checkpoints and rejects impossible new combinations',()=>{
+ const {run}=springWalk();
+ const read=patch=>run(`restoreOrigin({origin:{arrived:true,met:true,lit:['west','east','north'],bridge:true,won:true,
+  knocks:3,answer:true,done:true,...${JSON.stringify(patch)}}},true,'home')`);
+ for(const patch of [{},{letterVersion:1,letters:5}]){
+  const complete=read(patch);assert.equal(complete.done,true);assert.equal(complete.letters,5)
+ }
+ assert.equal(read({lit:['west']}).lit.length,1);
+ assert.equal(read({lit:[]}).letters,0);
+ for(const letters of [-1,2,4,6,'5',null]){
+  const s=read({letterVersion:1,letters});
+  assert.equal(s.lit.length,0);assert.equal(s.bridge||s.won||s.answer||s.done,false)
+ }
+ const s=read({rivals:['teo','teo','fake'],stamps:[31,0,31,-1,32],used:9,landings:[-1,3,3,6]});
+ assert.deepEqual([...s.rivals],['teo']);assert.deepEqual([...s.stamps],[0,31]);
+ assert.equal(s.used,2);assert.deepEqual([...s.landings],[0,3]);
+ assert.equal(run("restoreOrigin(progress,false,'home').arrived"),false);
+ assert.equal(read({lit:['east','west','north']}).bridge,false)
+});
+
+test('Wellspring rivals, losses, retries, rematches and one-time stamp kits cannot change the letter',()=>{
+ const {run,settle,chartHost}=springWalk(),squads=new Set();
+ for(const rival of run('springLetters.people()')){
+  const id='spring:'+rival.key,team=plan(id);
+  assert.equal(team.trainer,rival.name);assert.equal(new Set(team.names).size,3);squads.add(team.names.join());
+  const battle=()=>run("interact(objectFor('"+rival.kind+"'));springLetters.engage()");
+  battle();settle(id,{won:false});
+  assert.equal(run('modal.page'),'regroup');assert.equal(run('modal.zone'),rival.zone);
+  battle();settle(id);battle();settle(id,{checkpoint:false})
+ }
+ assert.equal(squads.size,16);
+ run("for(const o of springLetters.items().filter(o=>o.guide)){springLetters.meet(o);springLetters.meet(o)}");
+ const team={order:['a'],roster:[{code:'a',hp:8,max:8}]};
+ chartHost.party=op=>op?false:team;
+ run('const towns={refreshAfterBattle(){}};springLetters.heal()');
+ team.roster[0].hp=1;run('springLetters.heal()');assert.equal(run('progress.origin.used'),0);
+ chartHost.party=op=>op?op==='centre':team;run('springLetters.heal()');
+ const s=run("restoreOrigin(progress,true,'home')");
+ assert.equal(s.used,1);assert.equal(s.rivals.length,16);assert.equal(s.letters,0);
+ assert.deepEqual([...s.stamps],Array.from({length:32},(_,i)=>i));
+ assert.equal(run('originGoal().target'),'letterStop0');
+ run("previewMode=true;springLetters.heal();interact(objectFor('spring_suki'));springLetters.engage()");
+ settle('spring:suki',{practice:true});assert.equal(run('progress.origin.used'),1)
 });

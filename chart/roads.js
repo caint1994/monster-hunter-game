@@ -18,7 +18,7 @@ const districts=[
  ['Starfall Isles','starfall starGallery orrery','Dawn Quay · Three dials · Observatory','Discover who used Lyra’s ticket.',67,46],
  ['The Undersea','undersea oldtown archive','Tide pumps · Old Genesis · Signal Archive','Solve the mystery of the frozen minute.',67,44],
  ['Emberdeep','emberdeep crucible','Cooling towers · Bell court · Crucible','Wake the First Bell and answer the call.',80,45],
- ['The Wellspring','wellspring sourcehall','Mirror shrines · Moonbridge · Source Hall','Reach the hatchling across the water.',34,49],
+ ['The Wellspring','wellspring sourcehall','Letter Basin · Waiting Ferry · Source Hall','Reach the hatchling across the water.',34,49],
  ['The Awakening','awakening skyvault','Three anchors · Sky Vault · East lookout','Free Krakenor and bring Tideclaw home.',36,52]
 ].slice(0,chartBeta?3:undefined).map(([name,areas,sites,goal,x,y])=>({name,areas:areas.split(' '),sites,goal,x,y}));
 const crossingData=[

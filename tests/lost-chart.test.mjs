@@ -1444,3 +1444,29 @@ test('Moonpetal Way requires a First Bell answer and gates both banks by the las
   assert.deepEqual(available(legacy),all);
   assert.deepEqual(available({...legacy,back:true,petal:{step:0}}),all);
 });
+
+test('Wellspring rivals require a valid chapter checkpoint and cannot run in Source Hall or earlier chapters',()=>{
+ const ids='suki jem enid teo remi bea kip faye otso lark dara bo oona seth june ash'.split(' ').map(k=>'spring:'+k);
+ const won=Array.from({length:14},(_,i)=>i);
+ function available(changes={},beta=false,preview=false){
+  const launched=[];
+  const {game,frame,slot}=fixture(beta,{battle:(id,finish,practice)=>{
+   assert.equal(practice,preview);launched.push(id);return true
+  }});
+  const save=JSON.stringify({stage:4,area:'wellspring',kiln:{done:true,call:'below'},roads:{active:-1,won},origin:{arrived:true},...changes});
+  slot.value=save;
+  for(const id of [...ids,'spring:','spring:suki:2','spring:Suki','spring:other']){
+   game.start();const host=frame().scanbornChart;host.ready();
+   const result=preview?host.practice(id,()=>{}):host.battle(id,()=>{});
+   assert.equal(result,launched.includes(id),id);assert.equal(slot.value,save);game.close()
+  }
+  return launched
+ }
+ assert.deepEqual(available(),ids);
+ assert.deepEqual(available({stage:1},false,true),ids);
+ assert.deepEqual(available({},true,true),[]);
+ for(const patch of [{stage:3},{area:'sourcehall'},{origin:{arrived:false}},{roads:{active:13,won}},
+  {kiln:{done:true,call:null}},{kiln:{done:false,call:'below'}},{roads:{active:-1,won:won.slice(0,-1)}}]){
+  assert.deepEqual(available(patch),[])
+ }
+});

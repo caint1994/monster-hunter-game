@@ -448,11 +448,388 @@ const wellArtwork=(()=>{
    gem(x,y-91,5,10,butter);glow(x,y-53,51,'#61ffeb88');
    stairs(x,y-10,19,16)
   }
+  // From the letter basin to the flood line. Keep these grounds on the same
+  // canvas as the shrines so reflections, pathfinding and foot travel agree.
+  function lagoon(){
+   const tx=i=>16*i+8,ty=i=>16*i;
+   function landing(i,j){
+    const x=tx(i),y=ty(j);
+    wall(x-32,y-35,64,35);
+    disk(x,y-4,36,7,indigo);trim(x-33,y-11,66);
+    rect(x-27,y-42,54,31,oak);rect(x-18,y-39,36,27,amber);
+    for(let k of [-1,1]){
+     column(x+22*k-5,y-43,10,34);
+     rect(x+10*k-5,y-35,10,21,pool);r(x+10*k-3,y-34,4,19,mint);
+     ribbon(x+37*k,y-54,x+24*k,y-39);
+     gem(x+34*k,y-27,4,8,blush)
+    }
+    roof(x,y-54,39,22);gem(x,y-76,3,7,gold);
+    bowl(x,y-49,16,16,'#b54065');
+    r(x-3,y-59,7,21,white);r(x-10,y-52,21,7,white);
+    r(x-9,y-52,5,1,butter);r(x-3,y-58,1,5,butter);
+    glow(x,y-49,27,'#ff91ab68');stairs(x,y-9,11,12)
+   }
+   function envelope(x,y,a){
+    rect(x-a,y-round(a*.6),2*a,round(a*1.2),peach,oak);
+    for(let k of [-1,1]){
+     line(x,y,x+a*k,y+a*.55,rose,2);line(x,y+3,x+a*k,y-a*.6,brass,2);
+     line(x,y+1,x+a*k,y-a*.6,white)
+    }
+    for(let j=-a+3;j<=a-3;j++)r(x+j,y-round(a*.6)+1,1,round(.6*(a-abs(j))),ivory);
+    disk(x,y+1,4,4,berry);disk(x,y,3,3,rose);glint(x-1,y-1,1,butter)
+   }
+   function postOffice(x,y){
+    wall(x-57,y-51,114,51);
+    disk(x,y-4,62,7,shade);
+    rect(x-55,y-61,110,50,oak);trim(x-60,y-9,120);
+    for(let k of [-1,1]){
+     const u=x+35*k;
+     rect(u-12,y-40,24,25,amber);
+     for(let i=-1;i<2;i++)for(let j=0;j<2;j++){
+      const a=u+8*i,b=y-38+j*11;
+      rect(a-3,b,6,9,brass);r(a-3,b,5,4,peach);r(a-2,b+2,4,1,oak);r(a-1,b+6,2,2,gold)
+     }
+     column(u-5+17*k,y-55,10,44);
+     column(u-4-17*k,y-50,8,39);
+     roof(u,y-61,34,21);gem(u,y-83,4,6,gold);
+     ribbon(x,y-95,u,y-81)
+    }
+    rect(x-15,y-43,30,34,berry);rect(x-11,y-37,22,27,rose);
+    rect(x-8,y-30,16,4,ink,butter);r(x-1,y-20,3,3,gold);
+    roof(x,y-79,46,28);gem(x,y-111,5,10,blush);
+    for(let k of [-1,1])for(let i=0;i<4;i++){
+     const a=x+k*(47-4*i),b=y-65+6*i;
+     for(let j=0;j<5;j++)line(x,y-62+4*i+j,a,b-5+j,([ink,silver,ivory,white,gold])[j]);
+    }
+    bowl(x,y-57,23,23,berry);envelope(x,y-57,16);
+    glow(x,y-57,35,'#ffc87c67');stairs(x,y-10,19,13)
+   }
+   // Prismatic daylight through an onion dome. Four meridians and the lead
+   // seams catch the colour of the furnace, including inside the two wings.
+   function glassworks(x,y){
+    wall(x-89,y-80,178,80);
+    function dome(u,v,a,h){
+     for(let j=0;j<h;j++){
+      const z=(j/h),d=round(a*sin(PI*(.54*z+.29*z*z))**.87);
+      for(let i=-d;i<=d;i++){
+       const f=i/max(d,1),t=abs(f);
+       let q=t>.88?dusk:t>.53?bay:t>.29?pool:aqua;
+       if(abs(f+.47)<.13||f<-.75)q=mint;
+       if((i+2*j)%37<3)q=ice;
+       r(u+i,v+j,1,1,mix(q,j<h*.43?white:blush,.19+.33*z))
+      }
+      for(let k of [-1,-.61,-.21,.21,.61,1]){
+       r(u+k*d-1,v+j,3,1,indigo);r(u+k*d,v+j,1,1,k<0?butter:gold)
+      }
+      if(j===round(h*.59))trim(u-d-2,v+j,2*d+4,4)
+     }
+     trim(u-a*.68,v+h-3,round(1.36*a),5);gem(u,v-1,4,8,peach)
+    }
+    function furnace(u,v,a){
+     rect(u-a,v-44,a*2,39,amber);trim(u-a-3,v-46,2*a+6,7);trim(u-a-4,v-10,2*a+8);
+     for(let j=-a+6;j<a-5;j+=8){
+      const l=round(10*sqrt(1-(j/a)**2));
+      rect(u+j-3,v-24-l,6,l+11,rose);r(u+j-3,v-18-l,6,l+5,peach);r(u+j-2,v-15-l*.43,4,l*.43+2,butter)
+     }
+     glow(u,v-21,a*1.45,'#ff9268be')
+    }
+    for(let k of [-1,1]){
+     const u=x+60*k;
+     dome(u,y-101,29,56);furnace(u,y,26);column(u+25*k-4,y-46,9,39);
+     ribbon(x,y-123,u,y-98)
+    }
+    dome(x,y-129,48,81);furnace(x,y,39);
+    for(let k of [-1,1])column(x+k*33-6,y-53,13,46);
+    arch(x,y-9,19,46,8);
+    bowl(x,y-43,16,16,berry);gem(x,y-43,9,13,mint);
+    glow(x,y-43,27,'#bafff3b3');stairs(x,y-10,17,13)
+   }
+   function choir(x,y){
+    wall(x-81,y-80,162,80);
+    for(let k of [-1,1])ribbon(x,y-128,x+k*79,y-93);
+    for(let k=-5;k<=5;k++){
+     const u=x+k*15,b=[113,96,80,64,70,85][abs(k)],v=y-b-9;
+     column(u-6,v,12,b);trim(u-7,v+4,14,5);
+     rect(u-5,v+13,10,11,bay);r(u-4,v+14,8,5,indigo);r(u-5,v+22,10,2,mint);
+     bowl(u,v,6,3,pine);
+     for(let i=0;i<4;i++)disk(u,v+30+i*8,2,2,blue);
+     gem(u,v-11,3,6,k%2?gold:aqua);glow(u,v+15,19,'#86ffe789')
+    }
+    rect(x-79,y-30,158,26,pine);trim(x-82,y-33,164,6);
+    for(let j=0;j<31;j++){
+     const u=x-77+j*5;
+     r(u,y-26,4,16,ice);r(u,y-26,4,12,white);
+     if([1,2,4,5,6].includes(j%7))r(u-2,y-26,3,9,indigo)
+    }
+    trim(x-82,y-10,164);bowl(x,y-39,22,22,blue);
+    rect(x-6,y-49,3,20,gold);rect(x+8,y-53,3,20,gold);
+    for(let i=0;i<5;i++)line(x-6,y-49+i,x+10,y-53+i,butter);
+    disk(x-10,y-30,6,4,gold);disk(x+4,y-34,6,4,gold);
+    glow(x,y-39,30,'#54eff297');stairs(x,y-10,16,13)
+   }
+   // A clock face is the only intact part of the submerged terminal.
+   function quay(x,y){
+    wall(x-73,y-36,146,36);
+    for(let k of [-1,1]){
+     const u=x+66*k;
+     column(u-8,y-60,17,55);roof(u,y-71,23,16);
+     ribbon(x,y-86,u,y-73);
+     for(let i=0;i<4;i++){
+      const a=u-8+n(14),b=y-62+n(28);
+      r(a,b,2,14+n(14),pine);r(a,b,2,12,jade)
+     }
+    }
+    trim(x-81,y-19,162);trim(x-79,y-8,158);
+    bowl(x,y-48,41,41,shade);bowl(x,y-48,35,35,blue);
+    arc(x,y-48,30,30,pool,2);
+    for(let j=0;j<60;j++){
+     const t=j*PI/30;
+     if(j%5===0)line(x+cos(t)*25,y-48+sin(t)*25,x+cos(t)*30,y-48+sin(t)*30,butter,2);
+     else r(x+cos(t)*29,y-48+sin(t)*29,1,1,ice)
+    }
+    for(let u of [-19,19])line(x,y-48,x+u,y-(u>0?58:61),ivory,3);
+    gem(x,y-48,4,6,blush);gem(x,y-93,6,10,mint);glow(x,y-48,47,'#7bf7ed86');
+    for(let j=0;j<15;j++){
+     const u=x+n(135)-67,v=y-n(9)-3;
+     if(abs(u-x)>20)lily(u,v,6+n(6),!(j%4))
+    }
+    stairs(x,y-11,15,15)
+   }
+   function ferry(x,y){
+    // Red-lacquered tile roof, long lantern rail and a spare place at the bow.
+    disk(x,y-14,121,13,blue);arc(x,y-14,124,16,aqua,2);
+    for(let k of [-1,1]){
+     const a=x+k*94;
+     column(a-3,y-101,7,69);gem(a,y-106,4,9,gold);
+     ribbon(x,y-139,a,y-99);
+     for(let i=0;i<3;i++){
+      const u=a-k*(i*17+5),v=y-86+(i%2)*8;
+      r(u,v-18,1,23,gold);disk(u,v,6,9,berry);disk(u,v-1,5,7,rose);
+      r(u-2,v-6,5,11,gold);r(u,v-6,1,10,white);glow(u,v,16,'#ff8364aa');
+      for(let q of [-8,6])r(u-3,v+q,7,3,brass)
+     }
+    }
+    rect(x-50,y-86,100,45,oak);
+    for(let i=-2;i<=2;i++){
+     const u=x+i*20;
+     rect(u-8,y-77,16,27,peach);
+     r(u-7,y-76,14,20,butter);r(u-1,y-77,2,27,brass);r(u-8,y-63,16,2,brass);
+     glow(u,y-60,28,'#ffb8767c')
+    }
+    trim(x-58,y-48,116,6);roof(x,y-91,67,28);gem(x,y-121,4,9,gold);
+    rect(x-1,y-148,3,28,gold);
+    for(let i=1;i<30;i++){
+     const a=y-149+sin(i*.19)*2;
+     r(x+i,a,1,17-i*.29,berry);r(x+i,a+1,1,14-i*.29,rose);r(x+i,a+2,1,1,blush)
+    }
+    glint(x+12,y-142,4,butter);
+    for(let i=-123;i<=123;i++){
+     const s=abs(i)/123,a=y-45-round(21*s**6),b=y-6-round(51*s**6);
+     r(x+i,a,1,b-a,ink);r(x+i,a+3,1,b-a-6,oak);r(x+i,a+4,1,b-a-15,berry);
+     r(x+i,a+2,1,3,gold);r(x+i,a+2,1,1,butter);r(x+i,b-6,1,2,brass)
+    }
+    for(let j=-5;j<=5;j++){
+     const u=x+j*19,v=y-26-11*(j/5)**4;
+     bowl(u,v,5,5,blue);glint(u,v,2,foam)
+    }
+    for(let k of [-1,1])gem(x+121*k,y-66,4,9,mint);
+    stairs(x,y-28,14,32);
+    for(let i of [-16,16])line(x+i,y-27,x+i*2,y-3,gold,2)
+   }
+   function mooring(x,y,k){
+    const p=k?peach:ice;
+    disk(x,y,34,7,blue);arc(x,y,36,9,aqua);
+    for(let i=-30;i<31;i++){
+     const t=(i/30)**2;
+     r(x+i,y-13-t*7,1,15-9*t,ink);r(x+i,y-12-t*7,1,11-7*t,amber);
+     r(x+i,y-11-t*7,1,3,gold)
+    }
+    rect(x-2,y-61,4,47,oak);
+    for(let j=0;j<37;j++){
+     const a=round(j*.58),v=y-60+j;
+     r(x+3,v,a+1,1,j%9?p:brass);r(x+3,v,a*.4+1,1,j%9?ivory:gold);
+     r(x-3-a,v,a,1,j%9?p:brass)
+    }
+    gem(x,y-62,2,4,blush);glow(x,y-28,23,'#ffcd7856')
+   }
+   function reedBed(x,y,a,b){
+    disk(x,y,a,b,pine);disk(x,y-3,a-2,b-2,leaf);arc(x,y-1,a,b,jade);
+    for(let j=0;j<a;j++){
+     const u=x-a+n(2*a),v=y-4+n(b)-b*.5,z=n(12)+8;
+     line(u,v,u+2,v-z,n(2)?lime:grass);
+     if(j%4)continue;
+     r(u+1,v-z-3,3,8,amber);r(u+1,v-z-3,2,5,brass);r(u+1,v-z-4,1,2,butter)
+    }
+   }
+   function flowerBed(i,j,a){
+    const x=tx(i),y=ty(j)+10;
+    wall(x-a,y-7,a*2,13);
+    rect(x-a,y-6,a*2,12,slate);trim(x-a-2,y-1,2*a+4,4);r(x-a,y-9,2*a,9,pine);
+    for(let k=0;k<2*a-4;k+=4){
+     const u=x-a+k+2,v=y-6-n(5);
+     disk(u,v,5,4,jade);disk(u,v-3,4,4,k%3?rose:blush);glint(u-1,v-4,2,k%3?peach:ivory)
+    }
+   }
+   function gardenPool(i,j,a,b,reeds){
+    const x=tx(i),y=ty(j)+8;
+    for(let v=-b;v<=b;v++){
+     const m=round(a*sqrt(1-(v/(b+.1))**2));
+     for(let u=-m;u<=m;u++){
+      const p=x+u*16,q=y+v*16;
+      tiles(i+u,j+v,i+u,j+v,false);
+      r(p-8,q-8,16,16,pool);
+      for(let z=0;z<9;z++){
+       const l=p+n(12)-7,f=q+n(12)-7;
+       r(l,f,4,1,n(2)?aqua:bay)
+      }
+      if(abs(u)===m||abs(v)===b){
+       if(reeds)reedBed(p,q,9,4);
+       else lily(p,q,10,n(4)===0)
+      }
+     }
+    }
+    if(!reeds)lily(x,y,16,true);
+    else lily(x+3,y,11,true)
+   }
+   function glassSpire(i,j,h){
+    const x=tx(i),y=ty(j)+10;
+    wall(x-10,y-5,20,5);
+    bowl(x,y-3,14,5,pool);
+    for(let k=-1;k<=1;k++){
+     const u=x+k*9,v=y-(k?14:h);
+     for(let z=0;z<y-4-v;z++){
+      const d=min(6,round(z*.55));
+      r(u-d,v+z,2*d+1,1,shade);r(u-d+1,v+z,2*d-1,1,k?rose:pool);
+      r(u-d+2,v+z,d-1,1,k?blush:mint);r(u-d+2,v+z,1,1,white)
+     }
+    }
+    trim(x-14,y-7,28,5);glint(x-2,y-h+10,4,ivory);glow(x,y-14,26,'#6dffff8a')
+   }
+   function fruitStand(i,j,p){
+    const x=tx(i),y=ty(j)+7;
+    wall(x-27,y-19,54,24);rect(x-27,y-13,54,17,amber);
+    for(let k of [-1,1])column(x+k*24-2,y-36,5,34);
+    for(let k=0;k<3;k++){
+     const u=x+k*16-24;
+     rect(u,y-16,15,11,oak);
+     for(let n=0;n<7;n++){
+      const v=u+3+(n%4)*3+(n>3?2:0),w=y-9-(n>3?5:1);
+      disk(v,w,2,2,[grass,gold,blush][k]);r(v-1,w-1,1,1,white)
+     }
+    }
+    trim(x-28,y-3,56,5);rect(x-30,y-49,60,19,oak);
+    for(let k=0;k<10;k++){
+     const u=x-30+k*6,b=k%2?p:ivory;
+     r(u,y-48,6,19,b);
+     r(u,y-47,6,7,k%2?mix(p,white,.38):white);
+     disk(u+2,y-29,3,4,ink);disk(u+2,y-30,3,4,b)
+    }
+    trim(x-31,y-53,62,4)
+   }
+   // The flood has left the colonnades visible through the water. Bake a
+   // translucent copy below the ripples. The dry quays are drawn over it.
+   const band=w*16*99,under=pix.slice(band,w*16*138);
+   for(let k of [-1,1]){
+    const u=X+k*103;arch(u,ty(109),57,109,16);
+    for(let z=0;z<5;z++){
+     const a=X+k*(47+z*49),v=ty(134)+round(z*7);
+     column(a-13,v-85,27,89);trim(a-18,v-87,36,11);disk(a,v,21,5,slate)
+    }
+   }
+   for(let i=0;i<under.length;i++){
+    const j=i+band;
+    if(under[i]!==pix[j])pix[j]=tint(under[i],pix[j],.28+.1*sin(floor(j/w)*.31))
+   }
+   for(let [x,y,a,b] of [[44,75,22,4],[42,77,19,6],[25,77,23,6],[9,100,21,5],[46,102,18,4],[1,145,21,5],[65,147,16,5]]){
+    reedBed(tx(x),ty(y),a,b)
+   }
+   for(let [i,j] of [[1,65],[66,65],[17,74],[52,74],[21,98],[47,98],[2,118],[67,118],[7,122],[61,122],[29,158],[39,158]]){
+    const x=tx(i),y=ty(j);
+    driftRock(x,y,23);waterfall(x-9,y,18,45+n(20))
+   }
+   for(let [i,j] of [[21,58],[48,59],[4,75],[26,80],[61,74],[25,92],[45,96],[2,102],[21,102],[47,104],
+    [18,112],[50,110],[8,123],[61,124],[28,132],[41,132],[22,142],[48,146],[2,155],[65,155]]){
+    for(let z=0;z<14;z++)lily(tx(i)+n(95)-47,ty(j)+n(44)-22,6+n(9),z%6===0)
+   }
+   for(let [i,j,k] of [[20,63,0],[48,72,1],[25,97,1],[44,105,0],[21,132,1],[45,137,1],[16,147,0],[51,147,0]])mooring(tx(i),ty(j),k);
+
+   // Three independent approaches from the northern shrine islands.
+   island(3,56,17,70,3);island(22,59,46,74,4);island(50,56,65,71,3);
+   island(3,78,22,97,4);island(46,78,65,97,4);island(27,82,41,99,5);
+   island(3,104,16,117,3);island(21,109,47,126,4);island(52,104,65,117,3);
+   island(5,126,20,141,3);island(48,125,64,141,3);
+   island(6,149,17,155,2);island(52,149,62,155,2);island(23,144,45,155,3);
+   for(let args of [
+    [9,56,11,70],[57,56,59,71],[33,59,35,74],[11,65,58,67],[28,64,30,68],
+    [6,66,8,88],[60,66,62,88],[12,85,14,97],[54,85,56,97],[33,82,35,98],[6,87,62,89],[7,88,9,93],[59,88,61,93],
+    [12,104,14,117],[54,104,56,117],[9,113,59,115],[33,113,35,124],[24,115,26,120],
+    [9,126,11,141],[57,125,59,141],[10,132,16,134],[52,132,58,134],
+    [11,151,57,153],[33,144,35,152]
+   ])track(...args);
+   for(let args of [
+    [9,48,9,true],[33,52,9,true],[57,48,9,true],[17,65,6],[46,65,5],
+    [6,70,10,true],[33,74,9,true],[60,71,9,true],[22,87,6],[41,87,6],
+    [12,97,8,true],[54,97,8,true],[28,97,13,true,true],[38,97,13,true,true],
+    [16,113,6],[47,113,6],[9,117,10,true,true],[57,117,9,true,true],
+    [9,141,9,true],[57,141,9,true],[17,151,7],[45,151,8]
+   ])bridge(...args);
+   // Dog-leg boardwalks between the quay and the outlying lighthouse gardens.
+   for(let i of [17,48]){
+    bridge(i,121,14,true,true);
+    bridge(i===17?17:43,121,8,false,true);
+    bridge(i===17?12:48,132,i===17?8:9,false,true)
+   }
+   dial(552,1064,40,24);dial(552,1416,38,22);
+   dial(552,1942,57,35);dial(552,2422,47,27);
+   for(let [i,j,s,k] of [[5,57,.79,1],[15,59,.78,-1],[24,61,.66,1],[43,60,.82,-1],
+    [61,57,.84,-1],[8,68,.53,1],[44,72,.57,-1],[52,69,.63,1],
+    [3,81,.61,1],[21,79,.56,-1],[32,84,.59,1],[47,79,.58,1],[65,80,.58,-1],
+    [5,104,.55,1],[63,105,.61,-1],
+    [22,112,.73,1],[46,112,.69,-1],[13,127,.85,1],[56,126,.74,-1],
+    [9,149,.73,1],[60,149,.72,-1],[25,147,.67,1],[44,147,.74,-1]]){
+    sakura(tx(i),ty(j)+9,s,k)
+   }
+   for(let args of [[11,61,33],[40,63,28],[27,72,24],[56,69,25],[13,58,24],[34,92,44],[12,108,31],[57,108,24],[29,119,21],[39,119,21],[14,139,22],[54,139,22],[30,154,28],[38,154,28]])flowerBed(...args);
+   for(let [i,j] of [[4,68],[14,61],[23,67],[37,64],[43,71],[61,65],[30,74],[38,74],
+    [5,90],[20,90],[48,90],[63,90],[31,86],[37,86],[32,98],[36,98],
+    [6,114],[62,114],[26,112],[42,112],[31,123],[37,123],[10,135],[59,133],
+    [8,152],[60,152],[29,148],[39,148]]){
+    stoneLamp(tx(i),ty(j)+10,j%2===0)
+   }
+   for(let [i,j] of [[18,63],[48,63],[24,84],[44,84],[18,110],[50,110],[14,145],[54,145]]){
+    const x=tx(i),y=ty(j);
+    bowl(x,y,17,6,leaf);column(x-7,y-46,14,45);gem(x,y-49,6,10,j%2?blush:mint);
+    glow(x,y-51,27,'#81edff97')
+   }
+   for(let [i,j] of [[1,111],[67,111],[2,138],[66,138]]){
+    const x=tx(i),y=ty(j);
+    driftRock(x,y-5,21);
+    column(x-16,y-69,32,65);trim(x-23,y-72,46);rect(x-14,y-101,28,29,oak);
+    for(let k=-1;k<=1;k++){
+     const u=x+k*9;
+     rect(u-3,y-98,6,22,gold);r(u-2,y-97,4,19,butter)
+    }
+    roof(x,y-111,26,15);gem(x,y-127,4,8,blush);
+    glow(x,y-86,47,'#ffd587b3')
+   }
+   for(let args of [[7,60,2,1,true],[39,71,2,1,false],[16,93,2,1,false],[51,93,2,1,true],[7,114,2,1,false],[60,114,2,1,true],[13,129,2,1,false],[56,129,2,1,true]])gardenPool(...args);
+   for(let args of [[4,84,33],[6,95,38],[18,85,32],[18,96,28],[21,88,42],[11,92,30]])glassSpire(...args);
+   for(let [i,j] of [[64,86],[49,84],[48,94],[58,96],[58,85],[64,91],[51,86],[53,96]]){
+    wall(tx(i)-7,ty(j)+1,14,14);reedBed(tx(i),ty(j)+9,15,7)
+   }
+   fruitStand(15,64,rose);fruitStand(39,62,bay);fruitStand(54,64,rose);
+   fruitStand(30,93,bay);fruitStand(38,96,rose);fruitStand(14,151,rose);fruitStand(55,151,bay);
+   postOffice(tx(29),ty(64));glassworks(tx(13),ty(84));choir(tx(55),ty(84));
+   quay(tx(34),ty(113));ferry(tx(34),ty(144));
+   for(let args of [[41,46],[55,60],[8,93],[60,93],[25,120],[40,151]])landing(...args)
+  }
   function snapshot(){return pix.slice()}
   function finish(base,from){
    // Ripples are applied only to open water below the last stone on each bank.
    for(let i=from*w;i<pix.length;i++)waterMask[i]=pix[i]===base[i]?1:0;
-   const dry=pix.slice(),wave=Array.from({length:1850},(_,i)=>round(sin(i*.11)*2));
+   // The water mask has consumed the snapshot. Reuse it for reflections.
+   base.set(pix);
+   const dry=base,wave=Array.from({length:1850},(_,i)=>round(sin(i*.11)*2));
    for(let x=0;x<w;x++){
     let start=0;
     for(let y=from;y<h;y++){
@@ -474,10 +851,10 @@ const wellArtwork=(()=>{
    }
    return {cv,W,H,blocked,decor:[],surf:[],stars,falls,flowers,blossoms,rays}
   }
-  return {r,rect,disk,arc,line,glow,glint,gem,bowl,ribbon,sky,horizon,poolFloor,waterfall,lily,grassTuft,driftRock,tiles,wall,flag,track,island,bridge,trim,column,stairs,stoneLamp,sakura,arch,roof,dial,shrine,gate,waystone,snapshot,finish,n}
+  return {r,rect,disk,arc,line,glow,glint,gem,bowl,ribbon,sky,horizon,poolFloor,waterfall,lily,grassTuft,driftRock,tiles,wall,flag,track,island,bridge,trim,column,stairs,stoneLamp,sakura,arch,roof,dial,shrine,gate,waystone,lagoon,snapshot,finish,n}
  }
  function landscape(){
-  const {r,rect,disk,arc,line,glow,glint,gem,bowl,ribbon,horizon,poolFloor,waterfall,lily,grassTuft,driftRock,tiles,wall,track,island,bridge,trim,column,stairs,stoneLamp,sakura,arch,roof,dial,shrine,gate,waystone,snapshot,finish,n}=canvas(69,57,915331);
+  const {r,rect,disk,arc,line,glow,glint,gem,bowl,ribbon,horizon,poolFloor,waterfall,lily,grassTuft,driftRock,tiles,wall,track,island,bridge,trim,column,stairs,stoneLamp,sakura,arch,roof,dial,shrine,gate,waystone,lagoon,snapshot,finish,n}=canvas(69,160,915331);
   horizon();poolFloor(236);
   for(let x of [24,135,248,770,836,1031]){
    const y=211+n(7),a=40+n(27),b=62+n(74);
@@ -512,7 +889,7 @@ const wellArtwork=(()=>{
   // Flowering trees shelter the foot of each causeway.
   for(let [x,y,s,k] of [[401,282,1.04,1],[701,273,1.16,-1],[98,441,1.01,1],[233,428,.71,-1],
     [993,447,1.06,-1],[881,435,.79,1],[396,485,.63,-1],[708,483,.63,1],
-    [84,696,.83,1],[1021,705,1.08,-1],[691,823,.79,-1],[341,647,.69,1],
+    [84,696,.83,1],[1021,705,1.08,-1],[715,830,.57,-1],[341,647,.69,1],
     [34,890,1.32,1],[1080,896,1.34,-1],[1046,371,.7,-1],[53,370,.8,1]])sakura(x,y,s,k);
   for(let [x,y] of [[29,802],[1001,845],[852,864],[340,457]]){
    driftRock(x,y,24);column(x-7,y-44,15,43);gem(x,y-53,4,7,gold)
@@ -521,6 +898,7 @@ const wellArtwork=(()=>{
   for(let [x,y,l] of [[417,331,1],[687,331,1],[487,331],[617,331],[225,493],[878,494],[409,540],[697,540],[510,595],[594,595],
     [68,532],[1018,522],[95,748],[234,700],[867,737],[978,747],[492,803,1],[612,803,1],[483,725],[617,726],[379,785],[638,829]])stoneLamp(x,y,!!l);
   wall(990,409,11,30);
+  lagoon();
   return finish(base,236)
  }
  function sanctuary(){
@@ -686,9 +1064,68 @@ const wellArtwork=(()=>{
    for(let j=0;j<9;j++)r(x-2+j,y+35-j,3,3,white)
   }
  }
+ // Instruments wake up as the letter crosses each bank. At the flood line
+ // the water itself drops, leaving the clock face and the steps accessible.
+ function southernLights(c,t,s,visible){
+  const r=pencil(c);
+  if(visible(472,968,107)){
+   const q=t/1030;
+   for(const k of [-1,1]){
+    const v=965+sin(q)*3;
+    for(let i=0;i<4;i++){
+     const x=472+k*(22+i*5);
+     r(x-1,v-i*4,3,2,ivory)
+    }
+   }
+   if(s.letters)starBurst(c,472,967,5+sin(q)*2,butter)
+  }
+  if(visible(216,1270,117)){
+   for(let j=0;j<19;j++){
+    const p=(j*.23+t/(2404+j*68))%1,x=216+sin(j*7.3+p)*80,y=1330-(p*93);
+    const z=round(3*sin(p*PI));
+    if(z)starBurst(c,x,y,z,j%2?butter:white)
+   }
+  }
+  if(visible(888,1270,128)){
+   for(let j=0;j<5;j++){
+    const k=j-2,p=(t/2600+.38*j)%1,v=1248+abs(k)*24-p*46;
+    const u=888+k*30+6*sin(j+p*6);
+    const col=p<.22||p>.91?'#acfff47c':foam;
+    r(u,v-5,2,7,col);r(u+2,v-5,2,3,col);r(u-3,v,3,3,col)
+   }
+  }
+  if(visible(552,1760,100)){
+   const open=s.letters>=4,level=open?1797:1773;
+   for(let k of [-1,1]){
+    const edge=k>0?552:474;
+    r(edge+(open&&k>0?19:0),level,open?59:78,1808-level,'#096a8899');
+    for(let j=0;j<9;j++){
+     const x=552+k*((open?34:17)+(j*23)%(open?39:54))+sin(t/780+j)*3,u=level+j*5%(open?9:26);
+     r(x-4,u,5+j%7,1,j%3?aqua:mint)
+    }
+   }
+   if(s.letters>=4)starBurst(c,552,1760,6+sin(t/650)*2,white)
+  }
+  if(visible(552,2200,155)){
+   for(const k of [-1,1]){
+    for(let i=0;i<3;i++){
+     const x=552+k*(89-i*17),y=2218+(i%2)*8;
+     if(s.letters>=5?i!==1:i===1)starHalo(c,x,y,23+sin(i+t/443)*4,'#ffdf7696');
+     else starDisc(c,x,y,5,8,'#321b4ebd')
+    }
+    for(let j=0;j<4;j++){
+     const f=(j/4+t/5400)%1,u=552+k*(101+f*42),v=2165+j*20-f*15+sin(t/511+j)*2;
+     r(u-5,v-6,11,12,oak);r(u-4,v-5,9,10,rose);r(u-2,v-5,5,9,butter);r(u,v-3,1,6,white);
+     r(u-2,v+6,5,3,brass);r(u,v+9,1,4,gold);
+     starHalo(c,u,v,16,'#ffc75988')
+    }
+   }
+  }
+ }
  function landscapeArt(c,t,s={},map=world){
   const visible=view(c),r=pencil(c);
   livingWater(c,t,map,visible);
+  southernLights(c,t,s,visible);
   for(const [x,y,key] of [[168,403,'west'],[936,403,'east'],[552,467,'north']]){
    if(visible(x,y))lens(c,t,x,y,key,s.lit?.includes(key))
   }
@@ -796,7 +1233,7 @@ const sentHome=()=>progress.kiln.call==='home';
 const shrineOrder=call=>call==='home'?['west','east','north']:['east','west','north'];
 const mirrorNames={west:'West shrine',east:'East shrine',north:'Moon shrine'};
 function newOrigin(){
- return {arrived:false,met:false,lit:[],bridge:false,won:false,knocks:0,answer:false,done:false,found:false,flower:false}
+ return {letterVersion:1,letters:0,stamps:[],rivals:[],landings:[0],used:0,arrived:false,met:false,lit:[],bridge:false,won:false,knocks:0,answer:false,done:false,found:false,flower:false}
 }
 function restoreOrigin(data,ready,call){
  const s=newOrigin(),v=data.origin;
@@ -809,6 +1246,10 @@ function restoreOrigin(data,ready,call){
    s.lit.push(key)
   }
  }
+ // Returning Seekers who have linked a shrine keep their old checkpoint.
+ // The five recovered scenes are available from the Spring map for replay.
+ springLetters.restore(s,v);
+ if(s.letters<5)s.lit=[];
  s.bridge=s.lit.length===3&&v.bridge===true;s.won=s.bridge&&v.won===true;
  if(s.won&&Number.isInteger(v.knocks)&&v.knocks>=0&&v.knocks<=3)s.knocks=v.knocks;
  s.answer=s.knocks===3&&v.answer===true;
@@ -821,7 +1262,7 @@ function originChart(id){
  return maps.wellspring||(maps.wellspring=buildWellspring())
 }
 function originBeings(){
- return scene==='wellspring'?[{kind:'springLyra',skin:'lyra',x:36,y:44},{kind:'springRiven',skin:'riven',x:54,y:43}]:[]
+ return scene==='wellspring'?[...springLetters.people(),{kind:'springLyra',skin:'lyra',x:36,y:44},{kind:'springRiven',skin:'riven',x:54,y:43}]:[]
 }
 function originSites(){
  const s=progress.origin,site=(kind,name,x,y,w,h,action)=>({kind,name,x,y,w,h,action,type:'site'});
@@ -829,6 +1270,7 @@ function originSites(){
   site('sourceExit','Wellspring',13,22,92,20,'Leave'),
   {...site('keeperLight',s.won?'Mirror pool':'Solmystra',13,12,165,160,s.won?'Listen':'Meet'),type:'guardian'}];
  return [
+  ...springLetters.items(),
   site('moonstone','Route 14',26,48,79,109,'Return'),
   site('westMirror','West shrine',10,29,113,131,'Link'),
   site('eastMirror','East shrine',58,29,113,131,'Link'),
@@ -844,6 +1286,7 @@ function originGoal(){
   return goal('keeperLight',!s.won?'Face Solmystra':s.answer?'See the sky gate':s.knocks?'Finish the call':'Reach the hatchling')
  }
  if(!s.met)return sentHome()?goal('springLyra','Meet Dr. Lyra'):goal('springRiven','Find Riven');
+ if(s.letters<5)return springLetters.next();
  if(s.lit.length<3){
   const next=shrineOrder(progress.kiln.call)[s.lit.length];
   return goal(next+'Mirror','Link the '+mirrorNames[next].toLowerCase())
@@ -857,6 +1300,7 @@ function originGoal(){
 function originLog(){
  const s=progress.origin;
  return [[s.met,sentHome()?'Meet Lyra at the spring':'Meet Riven by the terrace'],
+  [s.letters===5,'The Unsent Letter  ·  '+s.letters+'/5'],
   ...shrineOrder(progress.kiln.call).map(k=>[s.lit.includes(k),mirrorNames[k]+(k==='north'?' and moonbridge':'')]),
   [s.won,'Pass Solmystra’s trial'],[s.done,s.answer?'Follow the fourth knock':'Send the first signal  ·  '+s.knocks+'/3'],
   [s.flower,'Extra  ·  A flower for the ferryman']]
@@ -906,12 +1350,12 @@ function meetOrigin(o){
     s.met=true;remember();
     return springGuide(who,home?[
      progress.roads.petal?.step===10?'Your paper boat bumped against my lab window. Look down. Through the water I can see the same window, long before I was born.':'That knock on the lab window came from here. Look down. In the water I can see my lab, long before I was born.',
-     'Tideclaw can walk on the other side of the glass. Stand on the sun together with your partner on the moon.',
-     'Start on the west bank. Walk left and Tideclaw goes right. Use the stones to let one of you wait.'
+     'A smaller paw pushed a red envelope through the glass. There’s a picture of a boat where the address should be.',
+     'The old post office is south of us. Take the envelope there. I’ll keep my light on.'
     ]:[
      progress.roads.petal?.step===10?'There’s your paper boat. Read the name on the hull from this side. Backwards, just like the one under the bell.':'That name you found under the bell? I followed it all the way here. It’s written backwards, like someone wrote it from inside the lake.',
-     'There’s a second path in the water. Move left and Tideclaw goes right. A stone can block one of you while the other keeps going.',
-     'Try the east bank. Get yourself to the sun and Tideclaw to the moon at the same time.'
+     'That’s Grandad’s writing. He put a red envelope inside the boat. Look at the corner. The stamp is still wet.',
+     'He used to sort letters at the post office south of here. Let’s see if we can get this one open.'
     ])
    }
    if(lyra&&s.done)return openPanel('originEnd');
@@ -923,6 +1367,7 @@ function meetOrigin(o){
     ],'Open the flower',()=>{s.flower=true;remember();openPanel('originFlower')})
    }
    if(!lyra&&s.done)return springGuide('riven','Look on the lily terrace to the west. One flower over there never opens.');
+   if(s.letters<5)return springGuide(who,'The red envelope has a picture of the last ferry. Follow the letter south. You can ride back from any landing.');
    return springGuide(who,s.bridge?'The moonbridge reaches Source Hall. There’s a whole sky under the floor.':'Moving against a stone lets your partner keep walking. If you get separated, try that.')
   }
   case 'petal':
@@ -933,6 +1378,7 @@ function meetOrigin(o){
   case 'westMirror':case 'eastMirror':case 'northMirror':{
    const bank=o.kind.replace('Mirror','');
    if(!s.met)return springGuide(guide,'Two sets of footprints end at the water. Come and see what I’ve found.');
+   if(s.letters<5)return springGuide(guide,'The glass is misted over. The last ferry has a lamp bright enough to read these steps.');
    if(bank==='north'&&s.lit.length===3&&!s.bridge)return raiseMoonBridge();
    if(!s.lit.includes(bank)&&bank!==shrineOrder(progress.kiln.call)[s.lit.length])return springGuide(guide,'The light hasn’t reached this shore. Follow the reflection to the first dark shrine.');
    return openReflection(bank)
@@ -946,9 +1392,13 @@ function meetOrigin(o){
    if(s.answer)return showAwakening();
    if(s.won)return firstKnock();
    return talk('lyra',[
-    'Solmystra has kept this pool undisturbed since the flood. It can send the force of your last hit straight back at you.',
-    (useHostArena()?'If Solmystra is faster, look under Tactics. Quick Jab gives you a chance to move first.':'When Solar Echo is coming, open Tactics and use Quick Jab. Break the mirror and you’ll charge Overload.')
-   ],'Face Solmystra',()=>{openPanel('trainingBattle',{origin:true});beginTrainingBattle()})
+    'Solmystra is guarding the last minute before the ferry leaves. Solar Echo will throw your last hit back at you.',
+    'When Solar Echo appears, open Tactics and use Quick Jab. Breaking the mirror charges Overload.',
+    useHostArena()?'At half health, watch for Moonwake. Guard the wave, then strike while the mirror is open.':'Watch for the next echo after seven turns.'
+   ],'Face Solmystra',()=>{
+    if(scene!=='sourcehall'||!s.bridge||s.won)return;
+    remember(true);openPanel('trainingBattle',{origin:true});beginTrainingBattle()
+   })
  }
 }
 function raiseMoonBridge(){
@@ -958,6 +1408,8 @@ function raiseMoonBridge(){
 function bridgeArrived(){
  if(modal?.type!=='moonBridge'||scene!=='wellspring'||progress.origin.lit.length!==3)return;
  progress.origin.bridge=true;remember();
+ // Start loading the guardian during the crossing dialogue on slower phones.
+ images.Solmystra?.decode?.().catch(()=>{});
  springGuide(sentHome()?'lyra':'riven',sentHome()?[
   'I recognise those windows. That’s my lab in the water. The other side is the night the ferry turned back.',
   'There’s a hatchling below the hull. It can see us through the glass.'
@@ -970,7 +1422,7 @@ function endOriginBattle(won){
  if(scene!=='sourcehall'||modal?.type!=='trainingBattle'||!modal.origin)return;
  closePanel();stageFade=now;
  if(won===true&&progress.origin.bridge){progress.origin.won=true;remember();firstKnock()}
- else toast('Check your team’s HP. Return to the pool for another try.');
+ else springLetters.regroup();
  draw()
 }
 function firstKnock(){
@@ -979,7 +1431,8 @@ function firstKnock(){
  const play=()=>openPanel('threeKnocks',{started:now,last:-5000});
  if(s.knocks)return play();
  talk('lyra',[
-  'Look at the notch on that claw. It’s Tideclaw, on the night of the flood. The ferry is leaving and the little one hasn’t learnt the call.',
+  'There’s the red thread from the letter, caught on that tiny claw. Look at the notch. It’s Tideclaw on the night of the flood.',
+  'The ferry is leaving. Your partner knows how to call it back, but the hatchling hasn’t learnt yet.',
   'Your partner presses a claw against the glass. Put your hand beside it. We can still reach the boat.'
  ],'Touch the water',play)
 }
@@ -995,6 +1448,7 @@ function hearAnswer(){
  s.answer=true;remember();
  talk('lyra',[
   'The hatchling copied you. Three knocks on the hull. And there’s Abyssalord’s answer. The boat is turning!',
+  'Look at the middle seat. The ferryman’s wrapping a red scarf around the little one. He kept his promise.',
   'That’s why Tideclaw kept tapping on my window in Genesis. It remembered the hand beside its claw.',
   'One more light just came on. It’s behind the door Veyr sealed under Verdant Hollow.'
  ],'Follow the light',showAwakening)
@@ -1054,7 +1508,7 @@ function gardenHint(cfg,pos){
 }
 function openReflection(bank){
  const s=progress.origin,cfg=gardenConfig(bank,progress.kiln.call);
- if(scene!=='wellspring'||!s.met||!cfg||cfg.number>s.lit.length)return;
+ if(scene!=='wellspring'||!s.met||s.letters!==5||!cfg||cfg.number>s.lit.length)return;
  openPanel('mirrorWalk',{bank,cfg,pos:cfg.start,history:[],hint:'',msg:'',motion:null,solved:false,repeat:s.lit.includes(bank)})
 }
 function reflectMove(act){

@@ -472,7 +472,7 @@ test("the world receives the earned Riven result and saves the relay quest befor
     matchMedia:()=>({matches:true}),performance:{now:()=>42000}});
   const run=s=>vm.runInContext(s,context);
   for(const name of ["genesis","reef-and-hollow","storm-and-ice","wind-and-iron","glassfen","roads","hollow","spire",
-    "last-ferry","sky-below","dusk-and-starfall","quiet-minute","first-bell","undersea-and-emberdeep","wellspring","awakening","world","rivals","duels"]){
+    "last-ferry","sky-below","dusk-and-starfall","quiet-minute","first-bell","undersea-and-emberdeep","spring-letters","wellspring","awakening","world","rivals","duels"]){
     if(name==="world")run("buildTown=()=>({})");
     run(source("chart/"+name+".js"));
   }
@@ -2810,5 +2810,132 @@ test("Moonpetal practice, loss and rematches keep a legacy Wellspring crossing i
     assert.deepEqual(result,[true],id);
     await returnToWorld(app);
     assert.equal(app.bridge.read(),save);
+  }
+});
+
+function solarSlot(changes={}){
+  return JSON.stringify({stage:4,area:"sourcehall",kiln:{done:true,call:"home"},
+    roads:{active:-1,won:Array.from({length:14},(_,i)=>i),petal:{step:10}},
+    origin:{arrived:true,met:true,lit:["west","east","north"],bridge:true,letterVersion:1,letters:5,...changes}});
+}
+async function quickJab(app){
+  const menu=app.el("turnTactics");
+  await menu.listeners.click[0]({currentTarget:menu,target:{closest:()=>({dataset:{plan:"jab"}})}});
+}
+async function answerMirror(app,result){
+  const state=app.el("battleArena").dataset;
+  for(let i=0;i<40&&!result.length;i++){
+    if(state.solarState==="echo")await quickJab(app);
+    else await app.el(state.solarState==="wake"?"defendButton":"attackButton").click();
+    while(app.nextBattleDelay()&&app.nextBattleDelay()!==3600)app.advanceBattle();
+  }
+}
+
+test("Source Hall checks all five letters and the mirrored route order before granting the Solmystra fight",async()=>{
+  const app=world([{...starter,level:75}]);
+  for(const bad of [{letters:4},{lit:["east","west","north"]},{bridge:false},{met:false}]){
+    app.bridge.write(solarSlot(bad));
+    const before=Array.from(app.storage);
+    assert.equal(app.bridge.battle("origin",()=>assert.fail("locked")),false);
+    assert.deepEqual(Array.from(app.storage),before);
+  }
+  const saved=solarSlot({letterVersion:undefined,letters:undefined});
+  app.bridge.write(saved);
+  assert.equal(app.bridge.plan("origin").boss,true);
+  assert.equal(app.bridge.plan("origin").maxLevel,100);
+  const result=open(app,"origin"),state=app.el("battleArena").dataset;
+  assert.equal(state.solarState,"dawn");
+  await app.el("attackButton").click();
+  await app.el("attackButton").click();
+  assert.equal(state.solarState,"echo");
+  await app.el("attackButton").click();
+  assert.match(app.el("battleLog").textContent,/reflects Solar Echo/);
+  assert.equal(state.solarState,"dawn");
+  for(let n=0;n<40&&!result.length;n++)await app.el("attackButton").click();
+  assert.deepEqual(result,[false]);
+  assert.equal(collection(app)[0].xp,starter.xp);
+  await returnToWorld(app);
+  assert.equal(app.bridge.read(),saved);
+  assert.equal(state.solarState,undefined);
+  assert.equal(state.solarPhase,undefined);
+  assert.equal(app.el("solarBattlePulse").hidden,true);
+  app.bridge.party("centre");
+  const retry=open(app,"origin");
+  await answerMirror(app,retry);
+  assert.deepEqual(retry,[true]);
+  assert.ok(Number(metrics(app)["Squad EXP"])>0);
+  await returnToWorld(app);
+  assert.equal(app.bridge.read(),saved);
+  assert.equal(collection(app).length,1);
+});
+
+test("A timed Quick Jab fills Overload, then Moonwake asks for Guard before the stronger opening",async()=>{
+  const app=world([{...starter,level:90}]);
+  app.bridge.write(solarSlot());
+  const result=open(app,"origin"),state=app.el("battleArena").dataset,pulse=app.el("solarBattlePulse");
+  const hp=()=>app.el("playerHealthText").textContent,log=app.el("battleLog");
+  let first=0,second=0;
+  for(let i=0;i<40&&!result.length;i++){
+    const health=hp(),phase=state.solarPhase;
+    if(state.solarState==="echo"){
+      assert.match(pulse.textContent,/Tactics → Quick Jab/);
+      await quickJab(app);
+      while(app.nextBattleDelay())app.advanceBattle();
+      assert.equal(hp(),health);
+      assert.match(log.textContent,/Quick Jab breaks Solar Echo/);
+      assert.equal(app.el("overloadValue").textContent,"Ready");
+      assert.equal(state.solarState,phase==="1"?"open":"wake");
+    }else if(state.solarState==="wake"){
+      assert.equal(phase,"2");
+      assert.match(pulse.textContent,/Moonwake · Guard now/);
+      await app.el("defendButton").click();
+      assert.equal(hp(),health);
+      assert.match(log.textContent,/Timed Guard turns Moonwake/);
+      assert.equal(state.solarState,"open");
+    }else if(state.solarState==="open"){
+      const bonus=Number(pulse.textContent.split("+").pop());
+      if(phase==="1")first=bonus;else second=bonus;
+      await app.el("attackButton").click();
+      assert.equal(hp(),health);
+      assert.equal(log.textContent.match(/Open mirror!/g)?.length,1);
+    }else{
+      await app.el("attackButton").click();
+      assert.doesNotMatch(log.textContent,/Open mirror!/);
+    }
+  }
+  assert.deepEqual(result,[true]);
+  assert.ok(second>first&&first>0);
+  assert.equal(state.solarState,"settled");
+  assert.match(pulse.textContent,/Solmystra yields/);
+});
+
+test("Source Hall preview keeps real HP, inventory and XP untouched and waits for the last animation",async()=>{
+  const app=world([{...starter,level:97}],{manualBattleClock:true});
+  app.browserWindow.matchMedia=()=>({matches:false});
+  const before=Array.from(app.storage),result=[];
+  assert.equal(app.bridge.practice("origin",won=>result.push(won)),true);
+  await answerMirror(app,result);
+  assert.deepEqual(result,[true]);
+  assert.equal(app.nextBattleDelay(),3600);
+  assert.equal(app.el("battleResult").style.display,"none");
+  assert.doesNotMatch(app.el("solarBattlePulse").textContent,/yields/);
+  app.advanceBattle();
+  assert.equal(app.el("battleResult").style.display,"block");
+  await returnToWorld(app);
+  assert.deepEqual(Array.from(app.storage),before);
+});
+
+test("A solo Tideclaw can clear both mirror phases at any level, and a mixed team shares the EXP",async()=>{
+  const fire={...starter,barcode:"5901234123457",name:"Emberfang",familyId:"fire"};
+  const ice={...starter,barcode:"9900000000097",name:"Frosthorn",familyId:"ice"};
+  for(const level of [1,35,50,75,90,100])for(const team of [[starter],[starter,fire,ice]]){
+    const app=world(team.map(m=>({...m,level})),{random:frostRandom(level)});
+    app.bridge.write(solarSlot());
+    const result=open(app,"origin");
+    await answerMirror(app,result);
+    assert.deepEqual(result,[true],"Lv "+level+" team "+team.length);
+    assert.equal(collection(app).length,team.length);
+    for(const m of collection(app))assert.ok(m.level>level||m.xp>starter.xp||level===100,m.name);
+    assert.equal(app.read("monsterDiscoveryExpansion")?.rivalCleared||0,0);
   }
 });

@@ -65,7 +65,7 @@ function resize(){
  if(scene==='sourcehall'||scene==='skyvault')Z=Math.min(Math.max(H/460,W/430),H/270);
  if(scene==='beacon')Z=Math.min(Math.max(H/440,W/398),H/235);
  if(scene==='shrine')Z=Math.min(Math.max(H/336,W/304),H/195);
- if(inKiln()||inDeep()||scene==='starfall'||scene==='starGallery'||inDusk()&&scene!=='beacon'||inFen()||inIron()||inWind()||['pass','icefall','glacier'].includes(scene)||onMountain()||inWood()||flameMap(scene)||scene==='coast'||scene==='cove'||scene==='reef'||scene==='moonCave'||onRoad()&&[0,1,2,3,4,5,6,7,8,9,10,11,12,13].includes(progress.roads.active))Z=Math.min(Math.max(W/222,H/435),H/188,2.6);
+ if(scene==='wellspring'||inKiln()||inDeep()||scene==='starfall'||scene==='starGallery'||inDusk()&&scene!=='beacon'||inFen()||inIron()||inWind()||['pass','icefall','glacier'].includes(scene)||onMountain()||inWood()||flameMap(scene)||scene==='coast'||scene==='cove'||scene==='reef'||scene==='moonCave'||onRoad()&&[0,1,2,3,4,5,6,7,8,9,10,11,12,13].includes(progress.roads.active))Z=Math.min(Math.max(W/222,H/435),H/188,2.6);
  surface.width=Math.ceil(W/Z);surface.height=Math.ceil(H/Z);mainLayer=surface.getContext('2d');mainLayer.imageSmoothingEnabled=false;
  if(modal?.type==='fieldMenu')draw();
 }
@@ -99,7 +99,7 @@ function baseObjects(){
  if(!outsideMap())return [{x:7,y:11,type:'exit',action:'Leave'},{...beings()[0],type:'person',action:'Talk'}];
  const list=[
   ...doors().map(b=>({...b,type:'building',action:'Enter'})),
-  ...beings().map(p=>({...p,type:'person',action:p.bellSite||p.quietSite?'Battle':'Talk'}))
+  ...beings().map(p=>({...p,type:'person',action:p.letterSite||p.bellSite||p.quietSite?'Battle':'Talk'}))
  ];
  if(inKiln())return [...list,...kilnSites(),...firstBell.items()];
  if(inDeep())return [...list,...deepSites(),...quietMinute.items()];
@@ -296,6 +296,7 @@ function interact(o,after=null){
  pause();if(o.type!=='building')player.dir=facing(player,o);
  if(reefRooms.includes(scene))return moon.inside(o,after);
  if(scene==='reef'&&moon.meet(o))return;
+ if(o.letterSite)return springLetters.meet(o);
  if(o.bellSite)return firstBell.meet(o);
  if(o.quietSite)return quietMinute.meet(o);
  if(o.skySite)return skyBelow.meet(o);
