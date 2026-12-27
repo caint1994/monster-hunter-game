@@ -73,10 +73,10 @@ function link(text,url){
   const a=el("a","",text);a.href=url;return a;
 }
 
-export function createHub({find,request,requestHQ,requestRaid,validName,onJoined,hideShared,syncing}){
+export function createHub({find,request,requestHQ,requestRaid,requestCup,validName,onJoined,hideShared,syncing}){
   const shell=find("hunterClubsSection"),hub=find("clubHub"),tabs=find("clubTabs");
   const body=find("clubContent"),dialog=find("clubDialog"),feedback=find("clubFeedback");
-  let visit=null,raid=null,opening=false;
+  let visit=null,raid=null,cup=null,opening=false;
   let progressView="Missions",previewIndex=0;
   function showProgress(page="Missions"){
     if(!data?.club||!validProgress(data.progress))return;
@@ -130,7 +130,7 @@ export function createHub({find,request,requestHQ,requestRaid,validName,onJoined
     if(message&&dialog.open)slot.scrollIntoView({block:"nearest"});
   }
   function clear(){
-    version++;raid?.close();raid=null;visit?.close();visit=null;opening=false;dismiss();data=null;browsing=null;busy=false;tab="";filters={};expanded=false;
+    version++;cup?.close();cup=null;raid?.close();raid=null;visit?.close();visit=null;opening=false;dismiss();data=null;browsing=null;busy=false;tab="";filters={};expanded=false;
     hub.hidden=true;hub.removeAttribute("aria-busy");delete shell.dataset.clubTab;
     tabs.replaceChildren();body.replaceChildren();feedback.textContent="";
     hero(null);
@@ -250,7 +250,7 @@ export function createHub({find,request,requestHQ,requestRaid,validName,onJoined
       controls.push(button(m.muted?"Unmute member":"Mute member",()=>act(m.muted?"unmute":"mute",{id:m.id},m.muted?"Member unmuted.":"Messages and reactions muted.")),
         link("Private safety report","player-safety.html"),link("Manage club blocks","club-blocking.html"));
     }
-    modal(m.name,identity,grid(stack(tag("This week"),el("strong","",m.count+" scans")),
+    modal(m.name,identity,m.id===data.championId&&!m.muted?tag("Club Champion"):"",grid(stack(tag("This week"),el("strong","",m.count+" scans")),
       stack(tag("Joined"),el("strong","",new Date(m.joinedAt).toLocaleDateString()))),...controls);
   }
   function roster(){
@@ -260,7 +260,7 @@ export function createHub({find,request,requestHQ,requestRaid,validName,onJoined
     const items=members.map(m=>{
       const b=button(portrait(m),()=>profile(m),"ch-person");
       b.append(stack(el("strong","",m.name+(m.you?" · You":"")),el("small","",
-        [m.leader?"Leader":styles[m.style],m.favourite,m.muted?"Muted":""].filter(Boolean).join(" · "))),
+        [m.id===data.championId&&!m.muted?"Club Champion":"",m.leader?"Leader":styles[m.style],m.favourite,m.muted?"Muted":""].filter(Boolean).join(" · "))),
         stack(el("strong","ch-count",m.count),el("small","","scans")),el("span","ch-arrow","›"));
       return el("li","",b);
     });
@@ -336,7 +336,8 @@ export function createHub({find,request,requestHQ,requestRaid,validName,onJoined
   function fromHQ(action,arg){
     if(!data?.club)return;
     const show=key=>{select(key);tabs.scrollIntoView({block:"start"})};
-    if(action==="raid")void enterRaid();
+    if(action==="cup")void enterCup(arg);
+    else if(action==="raid")void enterRaid();
     else if(action==="progress")showProgress(arg);
     else if(action==="profile"){
       const m=member(arg);
@@ -365,6 +366,25 @@ export function createHub({find,request,requestHQ,requestRaid,validName,onJoined
     }
     else if(action==="settings"&&me().leader){show("manage");settings()}
     else if(["board","manage","members"].includes(action))show(action);
+  }
+  async function enterCup(page){
+    if(visit||raid||cup||opening||!requestCup||!data?.club||busy)return;
+    const before=version,club=data.club.id;
+    opening=true;
+    try{
+      notify("Opening the Club Cup…");
+      const {openCup}=await import("./club-cup.mjs?v=20261227-cup1");
+      if(before!==version||data?.club?.id!==club||document.hidden||!shell.getClientRects().length)return;
+      notify("");
+      cup=openCup({shell,page,request:(event,signal)=>requestCup(club,event,signal),onClose(reason){
+        cup=null;
+        if(before!==version||data?.club?.id!==club)return;
+        if(reason==="restricted")hideShared();
+        else if(reason)notify(reason);
+      }});
+    }catch{
+      if(before===version)notify("The Club Cup couldn’t open. Check your connection and try again.");
+    }finally{if(before===version)opening=false}
   }
   function raidGate(){
     const art=el("img","");art.alt="";art.src="assets/radiant/portraits/lavathan.webp?v=1";
@@ -398,7 +418,7 @@ export function createHub({find,request,requestHQ,requestRaid,validName,onJoined
     opening=true;
     try{
       notify("Opening headquarters…");
-      const {openHeadquarters}=await import("./club-hq.mjs?v=20261227-raids1");
+      const {openHeadquarters}=await import("./club-hq.mjs?v=20261227-cup1");
       if(version!==before||data?.club?.id!==club||document.hidden||!shell.getClientRects().length)return;
       notify("");
       visit=openHeadquarters({
@@ -423,6 +443,12 @@ export function createHub({find,request,requestHQ,requestRaid,validName,onJoined
       body.append(gate);
     }
     if(validProgress(data.progress))body.append(levelCard(data.progress,()=>showProgress()));
+    if(requestCup){
+      const gate=button(row(el("span","cc-medal"),stack(tag("Weekly tournament"),title("Club Cup"),
+        note("Offline challenges · Standings · Trophies")),el("span","ch-arrow","›")),()=>enterCup(),"cc-gate");
+      gate.setAttribute("aria-label","Open Club Cup");
+      body.append(gate);
+    }
     if(requestRaid)body.append(raidGate());
     const key=data.announcement;
     if(key&&Object.hasOwn(words(),key)){
@@ -538,7 +564,7 @@ export function createHub({find,request,requestHQ,requestRaid,validName,onJoined
   function show(fresh,next){
     const member=!!fresh.club;
     const changed=data?.club?.id!==fresh.club?.id || !data;
-    if(changed){raid?.close();raid=null;visit?.close();visit=null;dismiss();expanded=false;tab="";browsing=null}
+    if(changed){cup?.close();cup=null;raid?.close();raid=null;visit?.close();visit=null;dismiss();expanded=false;tab="";browsing=null}
     const same=!changed&&JSON.stringify(data)===JSON.stringify(fresh);
     const levelUp=!changed&&validProgress(data?.progress)&&validProgress(fresh.progress)&&
       fresh.progress.level>data.progress.level;

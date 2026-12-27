@@ -266,6 +266,10 @@ export function createClient(url,key,options){
     if(name==='scanborn_pending_gifts')return{data:[],error:null};
     if(name==='seeker_arena')return{data:{match:null},error:null};
     if(config.clubVisit){
+      if(name==='scanborn_club_cup'){
+        if(args.p_expected!==config.accountId||args.p_club!==config.clubVisit.state.club.id)return{data:null,error:{code:'42501'}};
+        return window.cupFixture(args);
+      }
       if(name==='scanborn_club_raid'){
         if(args.p_expected!==config.accountId||args.p_club!==config.clubVisit.state.club.id)return{data:null,error:{code:'42501'}};
         return window.raidFixture(args);
@@ -297,6 +301,7 @@ before(async () => {
   const allowed = new Set(['index.html','account.html','account-session.mjs','script.js','game-music.js','style.css','battle-hub.css','battle-hub.js','battle-squad.css','battle-squad.js','collection-ui.css','collection-ui.js','battle-focus.css','weather-effects.css','progression-effects.css','battle-transitions.css','world-effects.css','interface-effects.css','polish-effects.css','discovery-effects.css','seeker-avatar.js','artwork-portraits.js','artwork-loading.js',
     'creature-motion.js','creature-motion.css','creature-motion-profiles.js','seeker-tokens.css','seeker-tokens.js','seeker-styles.css','ascension.css','ascension.js','ascension-session.js',
     'cloud-save.mjs','cloud-autosave.mjs','account-storage.mjs','cloud-migration.mjs','club-invite.mjs',
+    'club-cup.css','club-cup.mjs','club-cup.svg','online-battle-view.js',
     'club-raid.css','club-raid-stage.css','club-raid.mjs','club-raid-stage.mjs',
     'assets/radiant/lavathan.webp','assets/radiant/portraits/lavathan.webp',
     'assets/stills/riptalon.webp','assets/stills/tremormaw.webp','assets/stills/frosthorn.webp',
@@ -2312,4 +2317,81 @@ test('Weekend raid shares turns, recovers a lost response and keeps practice sep
     assert.deepEqual(errors,[]);
     await assertNoGuestWrites(page);
   }finally{await context.close()}
+});
+
+test('Club Cup uses saved squads, resumes a lost turn and returns from the Arena to trophies', {timeout:90000},async()=>{
+  const {withCup}=await import('./cup-fixture.mjs');
+  await withCup(async({a,b,cup,at,hub,club})=>{
+    const {context,newPage}=await fixtureContext({clubVisit:{state:await hub(a),legacy:await club(a,'read')}});
+    const page=await newPage();
+    const errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    const week='2026-12-28';
+    const gate='Open Club Cup';
+    await cup(b,'enter',{week,ids:['moss']});
+    const btn=name=>page.getByRole('button',{name,exact:true});
+    const panel=page.locator('#clubCup');
+    let lost=true,denied=false,steps=0;
+    await page.exposeFunction('cupFixture',async p=>{
+      if(denied)return {error:{code:'42501'}};
+      assert.equal(p.p_expected,accountId);
+      const data=await cup(a,p.p_action,p.p_arg,p.p_club);
+      if(p.p_action==='move'){
+        steps++;
+        if(lost){lost=false;return {error:{code:'network'}}}
+      }
+      return {data};
+    });
+    try{
+      await page.goto(origin+'/?account=1&clubs=1',{waitUntil:'domcontentloaded'});
+      await waitForAccountGame(page);
+      await btn(gate).click();
+      await btn('Choose your squad').click();
+      await panel.getByRole('button',{name:/Emberfang/}).click();
+      await panel.getByRole('button',{name:/Tideclaw/}).click();
+      await btn('Review squad').click();
+      await btn('Register squad').click();
+      await btn('Challenge Sora').waitFor();
+      for(const width of [320,390,430]){
+        await page.setViewportSize({width,height:width===320?568:844});
+        for(const tab of ['Draw','Ranks','Trophies','Cup']){
+          await panel.getByRole('button',{name:tab,exact:true}).click();
+          assert.ok(await panel.locator('.cc-body').evaluate(el=>el.scrollWidth<=el.clientWidth));
+        }
+      }
+      await btn('Challenge Sora').click();
+      await btn('Pause').click();
+      await btn('Resume battle').click();
+      await page.locator('#attackButton').click();
+      await btn('Reconnect').click();
+      await btn('Challenge Sora').waitFor();
+      assert.equal(steps,1);
+      assert.equal((await cup(a)).history.length,1);
+      at('2026-12-30T11:00:00Z');
+      await btn('Refresh tournament').click();
+      await panel.getByRole('button',{name:'Draw',exact:true}).click();
+      await btn('Play tournament match').click();
+      await btn('Pause').click();
+      await btn('Resume battle').waitFor();
+      await panel.getByRole('button',{name:'Draw',exact:true}).click();
+      await btn('Resume battle').click();
+      await page.locator('#attackButton').click();
+      await btn('Return to Cup').click({timeout:24000});
+      await panel.getByText('Victory',{exact:true}).waitFor();
+      assert.equal(steps,2);
+      at('2026-12-31T11:00:00Z');
+      await btn('Refresh tournament').click();
+      await panel.getByText('Winner',{exact:true}).waitFor();
+      await btn('Trophies').click();
+      assert.match(await panel.innerText(),/Vale/);
+      await btn('Ranks').click();
+      await btn('All time').click();
+      assert.match(await panel.innerText(),/1 trophy/);
+      denied=true;
+      await btn('Refresh tournament').click();
+      await panel.waitFor({state:'detached'});
+      await assertNoGuestWrites(page);
+      assert.deepEqual(errors,[]);
+    }finally{await context.close()}
+  });
 });
