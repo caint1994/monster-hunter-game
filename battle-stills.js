@@ -132,7 +132,11 @@ function sample(p,ms){
   if(i>=19){p.settled=true;t=end-.01}
   else{p.index=0;p.at=now();p.from=0;p.cinema=false;t=0}
  }
- return r.frame(r.moves[p.index],t,p.g,p.draw,p.index);
+ const pose=r.frame(r.moves[p.index],t,p.g,p.draw,p.index);
+ // Both forms can share this registration. Swap the two paint passes only
+ // after selecting a normal pose, outside the Radiant adapter.
+ if(r.radiant||!w.ScanbornNormalFX)return pose;
+ return w.ScanbornNormalFX.frame(r,p.index,t,p.g,p.draw,pose);
 }
 function paint(p,clock){
  if(p.pending&&clock>=p.pending.at){Object.assign(p,p.pending);p.pending=null}
@@ -257,7 +261,12 @@ if(originalSurge)w.scanbornSurges.play=function(name,title,source,target,audio,d
  if(!registry.has(name)&&!variants.has(name))return originalSurge.apply(this,arguments);
  return surge(name,source,done);
 };
-w.ScanbornStills=Object.freeze({register,move,hit,finish,surge});
+function overlay(g,source,target,title){
+ const img=source?.querySelector?.('.creature-artwork')?.querySelector?.('img');
+ if(img?.alt!=='Emberfang'||img.dataset?.radiant==='true')return;
+ return w.ScanbornNormalFX?.overlay(g,drawing(g),img.alt,title,source===target,source===hosts[0]?1:-1);
+}
+w.ScanbornStills=Object.freeze({register,move,hit,finish,surge,overlay});
 for(const host of hosts)new MutationObserver(refresh).observe(host,{childList:true,subtree:true,attributes:true,attributeFilter:['data-radiant','alt']});
 new MutationObserver(preference).observe(d.documentElement,{attributes:true,attributeFilter:['class']});
 media.addEventListener?.('change',preference);

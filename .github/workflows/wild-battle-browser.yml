@@ -7,6 +7,10 @@ on:
       - 'tests/approved-stills-browser.cjs'
       - 'assets/stills/**'
       - 'battle-stills.js'
+      - 'normal-move-effects.js'
+      - 'normal-arcana.js'
+      - 'normal-surges.js'
+      - 'tests/normal-move-effects.test.cjs'
       - 'zephyris.js'
       - 'frosttitan.js'
       - 'tremormaw.js'
@@ -75,6 +79,6 @@ jobs:
       - run: node --test tests/wild-battle-client.test.mjs
       - run: npm ci --prefix tests/gifting
       - run: node tests/wild-battle-layout-browser.mjs
-      - run: node --test tests/emberfang-stills.test.cjs tests/mourveil-frame-timing.test.cjs tests/final-roster-stills.test.cjs
+      - run: node --test tests/normal-move-effects.test.cjs tests/emberfang-stills.test.cjs tests/mourveil-frame-timing.test.cjs tests/final-roster-stills.test.cjs
       - run: node tests/emberfang-stills-browser.cjs
       - run: node tests/approved-stills-browser.cjs

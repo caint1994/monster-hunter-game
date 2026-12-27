@@ -439,6 +439,7 @@ function thunderChannel(g,x,y,X,Y,seed,w,color='#ffdc45',alpha=1){
       const w=Math.abs(ox-x)+2*pad,h=Math.abs(oy-y)+2*pad;
       const canvas=document.createElement('canvas'),g=canvas.getContext('2d');
       if(!g)return;
+      const enhanced=window.ScanbornStills?.overlay?.(g,source,target,title);
       const actor=source!==target && origin.querySelector?.('img')?.alt;
       const custom=actor==="Emberfang" ? window.EmberfangRig?.effect :
                    actor==="Thundoraptor" ? window.scanbornMoves?.thundoraptor :
@@ -503,7 +504,8 @@ function thunderChannel(g,x,y,X,Y,seed,w,color='#ffdc45',alpha=1){
         try{
           g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,canvas.width,canvas.height);
           g.setTransform(scale*density,0,0,scale*density,(x-left)*density,(y-top)*density);
-          if(!custom?.(g,title,t,(ox-x)/scale,(oy-y)/scale,source,scale))paint(g,fx,t,(ox-x)/scale,(oy-y)/scale);
+          const dx=(ox-x)/scale,dy=(oy-y)/scale;
+          if(!enhanced?.(t,dx,dy)&&!custom?.(g,title,t,dx,dy,source,scale))paint(g,fx,t,dx,dy);
           frame=requestAnimationFrame(draw);
         }catch{stop()}
       }
