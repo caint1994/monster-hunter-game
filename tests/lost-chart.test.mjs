@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import avatar from '../seeker-avatar.js';
 
 const source=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
 const run=(path,context)=>vm.runInNewContext(source('chart/'+path+'.js'),context);
@@ -29,6 +30,99 @@ function fixture(beta=false,options={}){
   const frame=()=>get('lostChartViewport').frame;
   return {get,slot,game,start,frame};
 }
+
+function renderer(chartHost){
+  const context=chartHost?{chartHost}:{};
+  run('genesis',context);
+  return context.drawActor;
+}
+
+function spriteFrame(draw,kind='hero',dir='down',step=0,t=0){
+  const pixels=[];
+  draw({fillRect(x,y,w,h){
+    assert.ok(this.fillStyle,'every sprite ink needs a colour');
+    pixels.push([x,y,w,h,this.fillStyle]);
+  }},kind,0,0,dir,step,t);
+  return pixels;
+}
+
+test('saving golden blonde hair updates every cached walk pose on return to the same world',()=>{
+  let profile=avatar.updateProfile({name:'Seeker'},{hairColor:1});
+  const {game,frame,slot}=fixture(false,{appearance:()=>avatar.fromProfile(profile),visit:key=>key==='seeker'});
+  game.start();
+  const host=frame().scanbornChart;
+  const draw=renderer(host);
+  run('seeker-menu',{
+    chartHost:host,drawActor:draw,document:{getElementById:()=>({addEventListener(){}})},
+    onRoad:()=>false,districtIndex:()=>0,districts:[{name:'Genesis City'}],areaNames:{},scene:'city',previewMode:false,
+    reduced:false,lastTime:0,release(){},resumeLyraStarter(){},resumeArenaScene(){},towns:{refreshAfterBattle(){}},
+    resize(){},draw(){},modal:null,screenEl:{focus(){}}
+  });
+  host.ready();
+  const poses=[];
+  for(const dir of ['down','left','up','right'])for(const step of [0,1,2]){
+    for(const t of [0,3092])poses.push(['hero',dir,step,t]); // eyes open and shut
+  }
+  const dark=poses.map(args=>spriteFrame(draw,...args));
+  const riven=spriteFrame(draw,'riven');
+  assert.ok(host.visit('seeker'));
+  profile=avatar.updateProfile(profile,{hairColor:2});
+  game.start();
+  assert.equal(frame().scanbornChart,host);
+  const legacy=renderer({appearance:()=>avatar.fromProfile({appearance:{hair:'#d6a64c',style:'spiky'}})});
+  for(const [i,args] of poses.entries()){
+    const blonde=spriteFrame(draw,...args);
+    assert.notDeepEqual(blonde,dark[i],args.join(' '));
+    assert.deepEqual(blonde,spriteFrame(legacy,...args),'legacy and current profiles match after a fresh launch');
+    const gold=blonde.some(([,y,,,ink])=>y<=-20&&ink==='#ffce49');
+    assert.ok(gold,'golden highlights on the crown in '+args.join(' '));
+  }
+  assert.deepEqual(spriteFrame(draw,'riven'),riven);
+  assert.equal(slot.writes,0);
+  game.close();
+  game.start();
+  assert.equal(host.appearance(),null,'retired frames cannot read the new Seeker');
+});
+
+test('each haircut, colour, outfit piece and accessory has a distinct sprite',()=>{
+  let look=avatar.normalize();
+  const draw=renderer({appearance:()=>look});
+  function sprite(choices){
+    look=avatar.normalize(choices);
+    draw.refreshHero();
+    return JSON.stringify(['down','left','up'].map(dir=>spriteFrame(draw,'hero',dir)));
+  }
+  const six=[0,1,2,3,4,5];
+  const cuts=[0,1].flatMap(sex=>six.map(hair=>sprite({sex,hair})));
+  assert.equal(new Set(cuts).size,12,'hairstyles');
+  const fields={hairColor:six,skinColor:six,eyeColor:six,jacket:six,trousers:six,boots:six,
+    headgear:['none','headband','goggles','cap','headset'],neck:['none','scarf'],
+    wrist:['none','scanner'],waist:['none','pouch'],gloves:['none','fingerless']};
+  for(const [field,values] of Object.entries(fields)){
+    assert.equal(new Set(values.map(value=>sprite({[field]:value}))).size,values.length,field);
+  }
+});
+
+test('turning around keeps the scanner and pouch on the correct sides',()=>{
+  const look=avatar.normalize({wrist:'scanner',waist:'pouch'});
+  const first=renderer({appearance:()=>look}),second=renderer({appearance:()=>look});
+  for(const step of [0,1,2]){
+    const left=spriteFrame(first,'hero','left',step);
+    const right=spriteFrame(second,'hero','right',step);
+    assert.deepEqual(spriteFrame(first,'hero','right',step),right);
+    assert.deepEqual(spriteFrame(second,'hero','left',step),left);
+  }
+});
+
+test('the default sprite works without a host and invalid choices fall back safely',()=>{
+  const fallback=spriteFrame(renderer());
+  assert.ok(fallback.length>3);
+  assert.deepEqual(spriteFrame(renderer({})),fallback);
+  assert.deepEqual(spriteFrame(renderer({appearance:()=>null})),fallback);
+  const profile={avatarV4:{version:1,choices:{hairColor:999,hair:-1,headgear:'bad'}}};
+  const sprite=p=>spriteFrame(renderer({appearance:()=>avatar.fromProfile(p)}));
+  assert.deepEqual(sprite(profile),sprite({}));
+});
 
 test('only open the adventure on demand and retire the old frame on exit',()=>{
   const {get,game,start,frame,slot}=fixture();
