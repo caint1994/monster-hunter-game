@@ -283,3 +283,18 @@
 .battle-stage-3d .arena-enemy .battle-artwork:has(~ .field-seeker[data-stance]){
   margin-inline:0 auto;
 }
+
+/* Keep the practice label in the battle HUD through switches and final poses. */
+#pvpBattleHeader[data-ai]{position:sticky;top:0;z-index:13}
+#pvpBattleHeader[data-ai] > div{min-width:0;overflow-wrap:anywhere}
+#pvpBattleHeader[data-ai] #pvpLiveInfo{font-size:12px;line-height:1.4}
+#pvpBattleHeader[data-ai] #pvpExitBattle{flex:0 0 76px;white-space:normal;line-height:1.2}
+.pvp-ai-badge{
+  display:inline-block;padding:1px 5px;border-radius:4px;background:#92e7ff;
+  color:#081c30;font:bold 10px/1.4 system-ui;text-transform:uppercase;letter-spacing:.5px;
+}
+.battle-result-overview .pvp-ai-record{
+  padding:10px 5px;border:1px solid #345c74;border-radius:8px;background:#0d2035;color:#edf5ff;
+  font-variant-numeric:tabular-nums;
+}
+.pvp-ai-record strong{display:block;margin-bottom:4px;color:#92e7ff}

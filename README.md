@@ -28,7 +28,18 @@ Reward contents and their claim identifiers persist in one collection or expansi
 
 ## Online Arena
 
-Open **Battles → Live Seeker Arena** with a verified Seeker account, load the cloud collection and choose a mode and monster. Both modes offer ranked matchmaking and private invitation codes, with one online battle at a time.
+Open **Battles → Live Seeker Arena** with a verified Seeker account. Choose a squad and **Casual Online** to search for a human opponent with the same squad size. Everyone battles at level 50 with no equipment or battle items.
+
+- The search starts within one skill tier and widens after 10 seconds.
+- After 20 seconds you can preview an **AI Seeker** and choose **Battle AI Seeker** or **Keep searching**. The prompt at 30 seconds never starts practice automatically. A human pairing takes priority until you accept.
+- Each of the 100 AI Seekers has a stable look, style and squad. Practice uses the online battle screen, scanner powers, switching and turn timer. You can see your own record against that Seeker.
+- Your last eight Casual Online results, including practice, guide future matching and AI decisions across five skill tiers. This private history leaves battle stats, ratings, rewards and collection saves unchanged. Competitive and Friend battles stay human-only.
+
+The squad client calls `seeker_squad_arena`. Install `20261227220501_ai_seekers.sql` followed by `20261227220502_ai_matchmaking.sql` before serving the new client. The disposable PostgreSQL suite in `tests/pvp/squad-pvp-db.mjs` checks both migrations and the existing human battle paths.
+
+### Legacy single-monster Arena
+
+Older clients use the following modes through the original Arena protocol.
 
 | Mode | Combat | Ranking |
 | --- | --- | --- |

@@ -12,7 +12,8 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="style.css?v=20261220-release-rows1">
   <link rel="stylesheet" href="chart/launcher.css?v=20261225-story-return1">
-  <link rel="stylesheet" href="battle-focus.css?v=20261222-field1">
+  <link rel="stylesheet" href="battle-focus.css?v=20261227-ai1">
+  <link rel="stylesheet" href="ai-seekers.css?v=20261227-ai1">
   <link rel="stylesheet" href="battle-hub.css?v=20261218-hub1">
   <link rel="stylesheet" href="battle-squad.css?v=20261219-squad1">
   <link rel="stylesheet" href="collection-ui.css?v=20261219-collection1">
@@ -1495,14 +1496,14 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="ascension.js?v=20261227-asc1"></script>
 <script src="seeker-tokens.js?v=20261227-items1"></script>
 <script src="script.js?v=20261227-raids1"></script>
-<script src="online-battle-view.js?v=20261227-radiant1"></script>
+<script src="online-battle-view.js?v=20261227-ai1"></script>
 <script src="battle-hub.js?v=20261218-hub1"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>
 <script src="collection-ui.js?v=20261227-radiant1"></script>
 <style>#liveSeekerLobby .arena-art-pair{display:flex;justify-content:space-around;align-items:center;gap:8px;min-height:100px} #liveSeekerLobby .arena-art-pair img{width:42%;max-height:160px;object-fit:contain} #liveSeekerLobby #arenaDynamicActions{display:grid;gap:8px} #liveSeekerLobby .arena-action-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px} #liveSeekerLobby .arena-action-grid button{font-size:.88rem;min-height:44px;padding:6px;white-space:normal} #liveSeekerLobby [hidden]{display:none!important} #liveSeekerLobby select,#liveSeekerLobby input{width:100%;min-width:0;box-sizing:border-box} #liveSeekerLobby button{margin:4px 0} #liveSeekerLobby #arenaInvitePanel{display:grid;gap:8px}</style>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
-<p>Choose your format and squad, then battle a friend or find an online opponent.</p>
+<p id="arenaLobbyIntro">Choose your format and squad, then battle a friend or find an online opponent.</p>
 <p>Keep private details to yourself. <a href="privacy.html#playerSafety" target="_blank" rel="noopener noreferrer" style="color:#7dd3fc;text-decoration:underline">Safety &amp; private reporting</a></p>
 <div style="display:grid;gap:10px">
 <div id="arenaLobbySetup">
@@ -1533,6 +1534,43 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <button type="button" id="arenaLeaderboard" hidden>Competitive leaderboard</button>
 </div>
 <section id="arenaMatch" hidden aria-label="Online battle">
+<section id="arenaCasualSearch" aria-labelledby="arenaSearchStage" hidden>
+ <div class="arena-search-header">
+  <span class="arena-search-type">Casual online · Lv. 50</span>
+  <span id="arenaElapsed" role="timer" aria-label="Time searching">0:00</span>
+ </div>
+ <h3 id="arenaSearchStage" aria-live="polite"></h3>
+ <div id="arenaSearchTrack" aria-hidden="true"><span></span></div>
+ <p id="arenaSearchDetail"></p>
+ <p id="arenaSearchTeam"></p>
+ <article id="arenaPracticeOffer" aria-labelledby="arenaPracticeName" hidden>
+  <div class="arena-practice-profile">
+   <div id="arenaPracticePortrait" aria-hidden="true"></div>
+   <div>
+    <span class="arena-practice-type">AI Seeker · Practice</span>
+    <h4 id="arenaPracticeName" tabindex="-1"></h4>
+    <p id="arenaPracticeStyle"></p>
+    <div class="arena-practice-skill"><span id="arenaPracticeSkill"></span><span id="arenaPracticeBars" aria-hidden="true"></span></div>
+   </div>
+  </div>
+  <div class="arena-practice-favourite">
+   <img id="arenaPracticeArt" alt="" width="40" height="40" hidden>
+   <span>Favourite Scanborn</span><strong id="arenaPracticeFavourite"></strong>
+  </div>
+  <div class="arena-practice-record">
+   <span>Your record against this Seeker</span>
+   <dl>
+    <div><dt>Wins</dt><dd id="arenaPracticeWins"></dd></div>
+    <div><dt>Losses</dt><dd id="arenaPracticeLosses"></dd></div>
+    <div><dt>Draws</dt><dd id="arenaPracticeDraws"></dd></div>
+   </dl>
+  </div>
+  <button id="arenaPractice" type="button" disabled>Battle AI Seeker</button>
+  <button id="arenaKeepSearching" type="button">Keep searching</button>
+ </article>
+ <button id="arenaPracticeReturn" type="button" aria-controls="arenaPracticeOffer" hidden>Show AI Seeker</button>
+</section>
+<div id="arenaMatchDetails">
 <h3 id="arenaMatchTitle">Battle</h3>
 <p id="arenaTurn"></p>
 <div id="arenaInvitePanel" hidden>
@@ -1554,6 +1592,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <button type="button" data-arena-move="Elemental Strike" disabled>Elemental Strike</button></div>
 </div>
 <div id="arenaDynamicActions" hidden></div><div id="arenaSwitches" style="display:grid;gap:6px"></div>
+</div>
 <button type="button" id="arenaExit" disabled>Leave battle</button>
 </section>
 <p id="arenaOnlineStatus" role="status" aria-live="polite"></p>
@@ -1564,7 +1603,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script type="module">
 const el=id=>document.getElementById(id);
 const arenaModes={
- casual:{name:'Casual',description:'All squad members battle at Lv. 50. No equipment or battle items. Online matchmaking pairs squads of the same size.'},
+ casual:{name:'Casual',description:'All squad members battle at Lv. 50. No equipment or battle items. Online matchmaking pairs squads of the same size. After 20 seconds, you can choose an AI Seeker for practice.'},
  competitive:{name:'Competitive',description:'Bring your owned monsters at their real levels, with training, equipment and battle-item stock.'}
 };
 const picks=['arenaMonster','arenaMonster2','arenaMonster3'];
@@ -1592,6 +1631,74 @@ const arenaSpeciesName=name=>rename[name]||name;
 let pendingOpen=false,busy=false,busyRead=false,queuedAction=null,currentArenaMatch=null,arenaConnection=null,arenaUser=null,arenaInterrupted=false,arenaMode='casual',collection=[],rankingEnabled=false,failedAction=null;
 const teamIds=()=>picks.map(id=>el(id).value).filter(Boolean);
 const validTeam=()=>Boolean(el(picks[0]).value)&&new Set(teamIds()).size===teamIds().length;
+// Only the server can make a practice offer. The local clock interpolates
+// between reads for display and never initiates a battle.
+let arenaSearch=null;
+function casualQueue(m){
+ return m?.phase==='waiting'&&m.mode==='casual'&&m.channel==='online'&&!m.ranked&&!m.ai&&
+  !!m.id&&Number.isFinite(m.searchSeconds)&&m.searchSeconds>=0;
+}
+function practiceOffer(m){
+ const offer=m?.aiOffer;
+ return casualQueue(m)&&m.searchSeconds>=20&&offer?.id!=null&&typeof offer.name==='string'&&offer.name&&
+  Number.isInteger(offer.skill)&&offer.skill>=1&&offer.skill<=5?offer:null;
+}
+function canPractice(){
+ return el('liveSeekerLobby').open&&!document.hidden&&!arenaInterrupted&&arenaSearch&&!arenaSearch.declined&&
+  arenaSearch.id===currentArenaMatch?.id&&!!practiceOffer(currentArenaMatch);
+}
+function renderPracticeProfile(offer){
+ const portrait=el('arenaPracticePortrait'),api=globalThis.window?.ScanbornSeekerAvatar;
+ portrait.textContent=offer.name.slice(0,1);
+ try{
+  if(api?.createAvatar)portrait.replaceChildren(api.createAvatar(api.fromProfile(offer.look)));
+ }catch{/* Keep the initial when character art is unavailable. */}
+ el('arenaPracticeName').textContent=offer.name;
+ el('arenaPracticeStyle').textContent=offer.style;
+ el('arenaPracticeSkill').textContent='Skill '+offer.skill+'/5';
+ el('arenaPracticeBars').style.setProperty('--skill',offer.skill*20+'%');
+ el('arenaPracticeFavourite').textContent=arenaSpeciesName(offer.favourite);
+ arenaArt('arenaPracticeArt',offer.favourite,true);
+ el('arenaPracticeArt').onerror=()=>{el('arenaPracticeArt').hidden=true;};
+ el('arenaPracticeWins').textContent=offer.wins;
+ el('arenaPracticeLosses').textContent=offer.losses;
+ el('arenaPracticeDraws').textContent=offer.draws;
+}
+function updateSearchClock(){
+ if(!arenaSearch)return;
+ const seconds=Math.floor(arenaSearch.seconds+(performance.now()-arenaSearch.sampledAt)/1000);
+ const offered=arenaSearch.offerId!=null&&!arenaSearch.declined;
+ el('arenaElapsed').textContent=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+ el('arenaSearchTrack').style.setProperty('--elapsed',Math.min(100,seconds*5)+'%');
+ const stage=arenaInterrupted?'Reconnecting…':offered?(seconds>=30?'Battle now or keep searching?':'An AI Seeker is ready'):
+  seconds<10?'Finding a player near your level':seconds<20?'Widening the search':'Still searching for a player';
+ if(el('arenaSearchStage').textContent!==stage)el('arenaSearchStage').textContent=stage;
+ el('arenaSearchDetail').textContent=arenaInterrupted?'Checking your match with the server.':
+  offered?'We’re still looking for a player. AI practice is unranked.':
+  arenaSearch.declined?'Searching for players only. You can reopen the AI offer anytime.':
+  seconds<20?'Optional AI practice in '+(20-seconds)+'s. Your search will continue.':'Looking for another squad of the same size.';
+}
+function renderArenaSearch(m){
+ const searching=casualQueue(m);
+ el('liveSeekerLobby').classList?.toggle('arena-searching',searching);
+ el('arenaCasualSearch').hidden=!searching;
+ el('arenaMatchDetails').hidden=searching;
+ const offer=practiceOffer(m);
+ if(!searching||arenaSearch?.id!==m.id){
+  arenaSearch=searching?{id:m.id,declined:false}:null;
+  el('arenaPracticePortrait').replaceChildren();
+ }
+ if(searching){
+  arenaSearch.seconds=m.searchSeconds;
+  arenaSearch.sampledAt=performance.now();
+  if(offer&&arenaSearch.offerId!==offer.id)renderPracticeProfile(offer);
+  arenaSearch.offerId=offer?.id;
+  el('arenaSearchTeam').textContent='Your squad · '+(m.team||[]).map(t=>arenaSpeciesName(t.name)).join(' · ');
+ }
+ el('arenaPracticeOffer').hidden=!offer||arenaSearch.declined;
+ el('arenaPracticeReturn').hidden=!offer||!arenaSearch.declined;
+ updateSearchClock();
+}
 function renderArenaMode(){
  const mode=arenaModes[arenaMode];
  el('arenaMode').value=arenaMode;
@@ -1618,7 +1725,10 @@ function arenaControls(){
  for(const b of Array.from(el('arenaSwitches').children))b.disabled=busy||arenaInterrupted||m?.phase!=='active'||!!m.locked;
  for(const b of el('arenaDynamicActions').querySelectorAll?.('button')||[])b.disabled=busy||arenaInterrupted||m?.phase!=='active'||!!m.locked||!b.arenaAvailable;
  el('arenaLeaderboard').disabled=busy;
- el('arenaExit').disabled=busy||arenaInterrupted||!m;
+ const waitingBusy=arenaInterrupted||!!queuedAction||busy&&!busyRead;
+ el('arenaExit').disabled=(arenaSearch?waitingBusy:busy||arenaInterrupted)||!m;
+ el('arenaPractice').disabled=waitingBusy||!canPractice();
+ el('arenaKeepSearching').disabled=el('arenaPracticeReturn').disabled=waitingBusy;
  nativeOnlineView?.setBusy((busy&&!busyRead)||!!queuedAction,arenaInterrupted,Boolean(failedAction));
  el('arenaExit').textContent=['done','closed'].includes(m?.phase)?'Dismiss result':m?.phase==='waiting'?'Cancel '+(m.channel==='friend'?'invitation':'search'):'Concede battle';
 }
@@ -1672,6 +1782,7 @@ function renderArenaActions(match){
 function renderArenaMatch(match){
  const previous=currentArenaMatch;currentArenaMatch=match||null;
  if(arenaModes[match?.mode])arenaMode=match.mode;
+ if(arenaSearch||casualQueue(match))renderArenaSearch(match);
  // Once mounted, keep the hidden legacy lobby out of the polling render path.
  if(match&&['active','done'].includes(match.phase)&&nativeOnlineView?.isActive()&&presentNativeOnline(match)){
   updateArenaClock();arenaControls();return;
@@ -1686,7 +1797,8 @@ function renderArenaMatch(match){
  el('arenaInvitePanel').hidden=!match?.code;
  el('arenaInviteCode').value=match?.code||'';
  if(!match){presentNativeOnline(null);renderCollection();arenaControls();return;}
- el('arenaMatchTitle').textContent=arenaModes[arenaMode].name+' · '+(match.channel==='friend'?'Friend battle':'Online battle')+' · '+(match.result||match.phase);
+ if(arenaSearch){presentNativeOnline(match);arenaControls();return;}
+ el('arenaMatchTitle').textContent=arenaModes[arenaMode].name+' · '+(match.ai?'AI Seeker practice':match.channel==='friend'?'Friend battle':'Online battle')+' · '+(match.result||match.phase);
  el('arenaOwnName').textContent=arenaSpeciesName(match.name||'')+(match.level?' · Lv. '+match.level:'');
  el('arenaEnemyName').textContent=match.phase==='waiting'?'Waiting for opponent':arenaSpeciesName(match.enemyName||'Opponent')+(match.enemyLevel?' · Lv. '+match.enemyLevel:'')+(match.opponent?' · '+match.opponent:'');
  renderArenaHP('arenaOwnHP',match.hp,match.maxHp);
@@ -1725,6 +1837,16 @@ function renderArenaResponse(data){
 }
 function updateArenaClock(){
  const m=currentArenaMatch;if(!m)return;
+ if(arenaSearch){
+  updateSearchClock();
+  // Ask once at the offer boundary between regular three-second polls.
+  if(!arenaSearch.checkedOffer&&!busy&&!arenaInterrupted&&m.searchSeconds<20&&
+     m.searchSeconds+(performance.now()-arenaSearch.sampledAt)/1000>=20){
+   arenaSearch.checkedOffer=true;
+   void pollArenaStatus();
+  }
+  return;
+ }
  const seconds=Math.max(0,Math.ceil((Date.parse(m.deadline)-Date.now())/1000)||0);
  nativeOnlineView?.tick();
  el('arenaTurn').textContent=m.phase==='active'?'Turn '+m.turn+' · '+seconds+'s'+(m.locked?' · Action locked':''):m.phase==='waiting'?'Waiting · '+seconds+'s':m.phase;
@@ -1753,12 +1875,13 @@ async function loadArenaCollection(transport,userId){
 }
 async function run(action,move,resume=false){
  const reading=['read','leaderboard','open','load'].includes(action);
+ if(action==='practice'&&!canPractice())return;
  if(busy){
   if(action==='open'||action==='load')pendingOpen=true;
-  else if(busyRead&&!queuedAction&&!arenaInterrupted&&currentArenaMatch&&['move','boost','replace','exit','dismiss'].includes(action)){
+  else if(busyRead&&!queuedAction&&!arenaInterrupted&&currentArenaMatch&&['move','boost','replace','exit','dismiss','practice'].includes(action)){
    // A tap during a poll must not disappear. Queue one action against the
    // displayed authoritative match and turn; revalidate after the read.
-   queuedAction={action,move,id:currentArenaMatch.id,phase:currentArenaMatch.phase,turn:currentArenaMatch.turn};
+   queuedAction={action,move,id:currentArenaMatch.id,phase:currentArenaMatch.phase,turn:currentArenaMatch.turn,offerId:currentArenaMatch.aiOffer?.id};
    arenaControls();
   }
   return;
@@ -1785,7 +1908,9 @@ async function run(action,move,resume=false){
   const team=teamIds(),code=el('arenaCode').value.trim().toUpperCase();
   if(['friend','join','online'].includes(action)&&!validTeam())throw Error('Choose distinct squad members first.');
   if(action==='join'&&!/^[0-9A-F]{12}$/.test(code))throw Error('Enter the 12-character invitation code.');
-  const result=await client.rpc('seeker_squad_arena',{p_action:['read','leaderboard','open','load'].includes(action)?'read':action,p_arg:{mode:arenaMode,team,code,id:currentArenaMatch?.id,phase:currentArenaMatch?.phase,turn:currentArenaMatch?.turn,move}});
+  if(action==='practice'&&!canPractice())return;
+  const room={mode:arenaMode,id:currentArenaMatch?.id,phase:currentArenaMatch?.phase,turn:currentArenaMatch?.turn};
+  const result=await client.rpc('seeker_squad_arena',{p_action:['read','leaderboard','open','load'].includes(action)?'read':action,p_arg:action==='practice'?room:{...room,team,code,move}});
   if(result.error)throw result.error;if(!result.data)throw Error('PvP unavailable. Please retry.');
   arenaInterrupted=false;
   if(action==='leaderboard'&&result.data.rankingEnabled===true)el('arenaLeaderboardPanel').hidden=false;
@@ -1794,11 +1919,11 @@ async function run(action,move,resume=false){
   if(action==='dismiss'&&!currentArenaMatch&&!collection.length)await loadArenaCollection(transport,arenaUser);
   const m=currentArenaMatch;
   if(resume&&m&&!el('liveSeekerLobby').open&&!nativeOnlineView?.isActive()){el('liveSeekerLobby').showModal();syncArenaMusic(m);presentNativeOnline(m);}
-  status.textContent=m?.code?'Invitation ready · Share the code and format with your friend.':m?.phase==='waiting'?'Searching for an online '+arenaModes[arenaMode].name.toLowerCase()+' opponent…':
+  status.textContent=arenaSearch?'':m?.code?'Invitation ready · Share the code and format with your friend.':m?.phase==='waiting'?'Searching for an online '+arenaModes[arenaMode].name.toLowerCase()+' opponent…':
    m?.phase==='active'?(m.locked?'Action locked. Waiting for opponent.':'Choose your action.'):
    m?'Dismiss the result to play again.':collection.length?'Ready to battle.':'Load your cloud collection to begin.';
  }catch(e){
-  if(currentArenaMatch){if(['move','boost','replace'].includes(action))failedAction={id:currentArenaMatch.id,turn:currentArenaMatch.turn,eventSeq:currentArenaMatch.eventSeq||0,action,move};arenaInterrupted=true;status.textContent='Connection interrupted. Reconnecting; the server timer continues.';}
+  if(currentArenaMatch){if(['move','boost','replace'].includes(action))failedAction={id:currentArenaMatch.id,turn:currentArenaMatch.turn,eventSeq:currentArenaMatch.eventSeq||0,action,move};arenaInterrupted=true;updateSearchClock();status.textContent=arenaSearch?'':'Connection interrupted. Reconnecting. The server timer continues.';}
   else if(e.code==='AUTH_REQUIRED'){collection=[];renderCollection();el('arenaCollectionStatus').textContent=e.message;status.textContent=e.message;arenaInterrupted=false;}
   else{status.textContent=e.message||'PvP unavailable.';arenaInterrupted=false;}
  }finally{
@@ -1807,7 +1932,8 @@ async function run(action,move,resume=false){
   const m=currentArenaMatch;
   // Never replay a queued action into a different turn, room or phase.
   const valid=queued&&!arenaInterrupted&&m?.id===queued.id&&m.phase===queued.phase&&m.turn===queued.turn&&
-   (['exit','dismiss'].includes(queued.action)||(!m.locked&&m.phase==='active'&&m.actions?.some(a=>a.id===queued.move&&a.available)));
+   (queued.action==='practice'?canPractice()&&m.aiOffer?.id===queued.offerId:
+    ['exit','dismiss'].includes(queued.action)||(!m.locked&&m.phase==='active'&&m.actions?.some(a=>a.id===queued.move&&a.available)));
   arenaControls();
   if(valid)void run(queued.action,queued.move);
   else if(pendingOpen){pendingOpen=false;void run('open');}
@@ -1822,6 +1948,17 @@ el('arenaLoad').addEventListener('click',()=>run('load'));
 for(const id of picks)el(id).addEventListener('change',arenaControls);
 el('arenaCode').addEventListener('input',arenaControls);
 el('arenaRanked').addEventListener('click',()=>run('online'));
+el('arenaPractice').addEventListener('click',()=>run('practice'));
+function showPracticeOffer(visible){
+ if(!arenaSearch||!practiceOffer(currentArenaMatch))return;
+ arenaSearch.declined=!visible;
+ el('arenaPracticeOffer').hidden=!visible;
+ el('arenaPracticeReturn').hidden=visible;
+ updateSearchClock();arenaControls();
+ el(visible?'arenaPracticeName':'arenaPracticeReturn').focus();
+}
+el('arenaKeepSearching').addEventListener('click',()=>showPracticeOffer(false));
+el('arenaPracticeReturn').addEventListener('click',()=>showPracticeOffer(true));
 el('arenaFriend').addEventListener('click',()=>run('friend'));
 el('arenaJoin').addEventListener('click',()=>run('join'));
 el('arenaLeaderboard').addEventListener('click',()=>run('leaderboard'));
@@ -1836,7 +1973,10 @@ el('arenaExit').addEventListener('click',()=>{
 });
 for(const b of document.querySelectorAll('[data-arena-move]'))b.addEventListener('click',()=>run('move',b.dataset.arenaMove));
 el('liveSeekerArenaButton').addEventListener('click',()=>{syncArenaMusic(currentArenaMatch);run('open');});
-el('liveSeekerLobby').addEventListener('close',()=>{if(!nativeOnlineView?.isActive())globalThis.window?.ScanbornMusic?.scene('home',true);});
+el('liveSeekerLobby').addEventListener('close',()=>{
+ if(queuedAction?.action==='practice')queuedAction=null;
+ if(!nativeOnlineView?.isActive())globalThis.window?.ScanbornMusic?.scene('home',true);
+});
 if(typeof location!=='undefined'){
  const entry=new URLSearchParams(location.search);
  if(entry.get('account')==='1'&&entry.get('guest')!=='1'&&entry.get('test')!=='1')run('read',undefined,true);

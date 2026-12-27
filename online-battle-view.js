@@ -7,6 +7,13 @@ const coreIds=['attackButton','surgeButton','elementalButton','breakerButton'];
 const fixed={roleMoveButton:'Role',defendButton:'Guard',specialButton:'Signature'};
 const wait=ms=>new Promise(resolve=>w.setTimeout(resolve,ms));
 const modeName=m=>m==='casual'?'Casual':'Competitive';
+function showAIHeader(match){
+ const info=byId('pvpLiveInfo'),badge=d.createElement('span');
+ badge.className='pvp-ai-badge';
+ badge.textContent='AI Seeker';
+ info.replaceChildren(badge,' '+match.ai.name+' · Skill '+match.ai.skill+'/5');
+ byId('pvpBattleHeader').dataset.ai='true';
+}
 // The live arena reuses the offline result panel. A match has no collection
 // award, so discard any previous battle's figures and Seeker pose on reveal.
 function renderResult(doc,match,renderMetrics){
@@ -17,10 +24,21 @@ function renderResult(doc,match,renderMetrics){
  if(identity)identity.hidden=true;
  get('battleControls').style.display='none';
  overview.replaceChildren();
- renderMetrics?.(overview,'+0','+0 HC','+0','0');
  const note=doc.createElement('p');
- note.textContent=match.mode==='casual'?'Casual battles use Level 50. Your collection and rewards stay unchanged.':
-   'Competitive battles give no collection EXP, Seeker EXP or Honour Coins.';
+ if(match.ai){
+   // The server has already counted this result. A reload must never add it again.
+   const {name,wins,losses,draws}=match.ai;
+   const record=doc.createElement('p'),title=doc.createElement('strong');
+   title.textContent='Your record vs '+name;
+   record.className='pvp-ai-record';
+   record.append(title,' '+wins+(wins===1?' win':' wins')+' · '+losses+(losses===1?' loss':' losses')+' · '+draws+(draws===1?' draw':' draws'));
+   overview.append(record);
+   note.textContent='AI practice gives no rewards and does not affect your rating.';
+ }else{
+   renderMetrics?.(overview,'+0','+0 HC','+0','0');
+   note.textContent=match.mode==='casual'?'Casual battles use Level 50. Your collection and rewards stay unchanged.':
+     'Competitive battles give no collection EXP, Seeker EXP or Honour Coins.';
+ }
  overview.append(note);
 }
 function create(native,submit){
@@ -123,7 +141,7 @@ function create(native,submit){
   byId('battleTurnStatus').textContent=playing?'Resolving turn — watch the battle':interrupted?'Reconnecting — turn timer continues':match.phase==='done'?match.result:match.locked?'Action locked — waiting for opponent':match.replacement?'Choose your replacement':match.enemyReplacement?'Opponent is choosing a replacement':busy?'Connecting…':'Your turn — choose a move';
   const visibleStatus=byId('pvpActionStatus');
   if(visibleStatus)visibleStatus.textContent=interrupted?'Reconnecting — please wait':playing?'Resolving turn':match.phase==='done'?match.result:match.locked?'Move locked — waiting for opponent':match.replacement?'Choose a replacement':match.enemyReplacement?'Opponent choosing replacement':busy?'Connecting…':failedAction?'Action not received — choose again':'Your turn — choose a move';
-  byId('pvpLiveInfo').textContent=modeName(match.mode)+(match.mode==='competitive'&&!match.ranked?' · Unranked':'')+' · '+(match.channel==='friend'?'Friend':'Online')+' · '+(match.opponent||'Opponent');
+  if(!match.ai)byId('pvpLiveInfo').textContent=modeName(match.mode)+(match.mode==='competitive'&&!match.ranked?' · Unranked':'')+' · '+(match.channel==='friend'?'Friend':'Online')+' · '+(match.opponent||'Opponent');
   byId('pvpExitBattle').disabled=busy||playing||interrupted;
   byId('pvpExitBattle').textContent=match.phase==='done'?'Return to Arena':'Concede';
   if(match.replacement&&!blocked()&&byId('squadSwitchPanel').hidden)panel('switch');
@@ -232,6 +250,7 @@ function create(native,submit){
     }
     if(!native.mount(m))return false;
     active=true;token++;match=m;shownSeq=m.eventSeq||0;shownFrame=frameFrom(m);
+    if(m.ai)showAIHeader(m);
     byId('pvpBattleHeader').hidden=false;native.frame(shownFrame,m);
     byId('battleLog').textContent=m.phase==='done'?'Battle complete.':m.note||'Choose your move.';
     if(m.phase==='done')finishMatch();
@@ -249,6 +268,8 @@ function create(native,submit){
   if(!active)return;
   active=false;token++;playing=false;match=null;shownSeq=0;shownFrame=null;
   byId('pvpBattleHeader').hidden=true;
+  delete byId('pvpBattleHeader').dataset.ai;
+  byId('pvpLiveInfo').replaceChildren();
   byId('pvpBattleHeader').style.removeProperty('height');
   byId('pvpBattleHeader').style.removeProperty('box-sizing');
   if(byId('pvpArtStatus'))byId('pvpArtStatus').hidden=true;
