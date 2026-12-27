@@ -97,9 +97,7 @@ function drawWorld(){
   else if(scene==='sourcehall')drawSourceHall(c,time);
   else if(scene==='emberdeep')drawEmberdeep(c,time,progress.kiln);
   else if(scene==='crucible')drawCrucible(c,time);
-  else if(scene==='undersea')drawUndersea(c,time,progress.deep);
-  else if(scene==='oldtown')drawMemory(c,time);
-  else if(scene==='archive')drawArchive(c,time);
+  else if(inDeep())quietMinute.paint(c,time);
   else if(scene==='starfall'){drawStarIsles(c,time,progress.star);skyBelow.paint(c,time)}
   else if(scene==='starGallery'){drawSkyGallery(c,time);skyBelow.paint(c,time)}
   else if(scene==='orrery')drawOrrery(c,time);
@@ -183,6 +181,7 @@ function drawLabels(){
   if(scene==='cove'&&brine.label(o,at,active))continue;
   if(scene==='coast'&&tidal.label(o,at))continue;
   if((scene==='reef'||reefRooms.includes(scene))&&moonScenes.label(o,at,active))continue;
+  if(o.quietSite&&quietMinute.label(o,at,active))continue;
   if(o.skySite&&skyBelow.label(o,at,active))continue;
   if(o.port&&lastFerry.label(o,at,active))continue;
   if(o.fenHeart&&fenHeart.label(o,at,active))continue;
@@ -259,8 +258,8 @@ function controls(){
  hit(sx,sy,ww,57,'Quest',()=>go(obj.target));
  icon(W-sx-75,sy+22,'map');icon(W-sx-22,sy+22,'menu');
  const atPier=onRoad()&&progress.roads.active===0,atSteps=onRoad()&&progress.roads.active===1,atCut=onRoad()&&progress.roads.active===2,atFern=onRoad()&&progress.roads.active===3,atCopper=onRoad()&&progress.roads.active===4,atAurora=onRoad()&&progress.roads.active===5,atCloud=onRoad()&&progress.roads.active===6,atRun=onRoad()&&progress.roads.active===7,atMarsh=onRoad()&&progress.roads.active===8,atStrait=onRoad()&&progress.roads.active===9,atShoals=onRoad()&&progress.roads.active===10,atTrench=onRoad()&&progress.roads.active===11;
- if(inStar()||inDusk()||inFen()||inIron()||inWind()||inSnow()||onMountain()||inWood()||flameMap(scene)||region()==='reef'||scene==='coast'||scene==='cove'||atPier||atSteps||atCut||atFern||atCopper||atAurora||atCloud||atRun||atMarsh||atStrait||atShoals||atTrench||scene==='city'&&H>=585&&!previewMode){
-  const x=W-sx-105,label=inStar()?'Isles map':inDusk()?'Port map':inFen()?'Fen map':inIron()?'Rail map':inWind()?'Flight map':inSnow()?'Frost map':onMountain()?'Storm map':inWood()?'Forest map':flameMap(scene)?'Crater map':region()==='reef'?'Reef map':scene==='cove'?'Cove map':scene==='coast'?'Coast map':atPier?'Pier map':atSteps?'Steps map':atCut?'Cut map':atFern?'Fern map':atCopper?'Rail map':atAurora?'Spine map':atCloud?'Sky map':atRun?'Run map':atMarsh?'Marsh map':atStrait?'Strait map':atShoals?'Shoals map':atTrench?'Trench map':'City map';
+ if(inDeep()||inStar()||inDusk()||inFen()||inIron()||inWind()||inSnow()||onMountain()||inWood()||flameMap(scene)||region()==='reef'||scene==='coast'||scene==='cove'||atPier||atSteps||atCut||atFern||atCopper||atAurora||atCloud||atRun||atMarsh||atStrait||atShoals||atTrench||scene==='city'&&H>=585&&!previewMode){
+  const x=W-sx-105,label=inDeep()?'Dive map':inStar()?'Isles map':inDusk()?'Port map':inFen()?'Fen map':inIron()?'Rail map':inWind()?'Flight map':inSnow()?'Frost map':onMountain()?'Storm map':inWood()?'Forest map':flameMap(scene)?'Crater map':region()==='reef'?'Reef map':scene==='cove'?'Cove map':scene==='coast'?'Coast map':atPier?'Pier map':atSteps?'Steps map':atCut?'Cut map':atFern?'Fern map':atCopper?'Rail map':atAurora?'Spine map':atCloud?'Sky map':atRun?'Run map':atMarsh?'Marsh map':atStrait?'Strait map':atShoals?'Shoals map':atTrench?'Trench map':'City map';
   box(x,sy+55,105,34,9,ink,'#72b4bb',1.5);
   text(label,x+43,sy+72,13,cream,'center',800);
   text('›',x+90,sy+71,19,gold,'center');
@@ -546,6 +545,7 @@ function overlay(d){
   case 'marshCard':lanternMarsh.card(d);break;
   case 'runCard':foundryRun.card(d);break;
   case 'flightCard':cloudwalk.card(d);break;
+  case 'quietCard':quietMinute.card(d);break;
   case 'islesCard':skyBelow.card(d);break;
   case 'portCard':lastFerry.card(d);break;
   case 'heartCard':fenHeart.card(d);break;
@@ -762,6 +762,7 @@ function keyHandle(e){
   draw();return
  }
  if(modal?.type==='rail'){if(['escape','enter',' ','e'].includes(k)){stepOff();draw()}return}
+ if(modal?.type==='quietCard'&&/^[1-3]$/.test(k)){quietMinute.choose(Number(k)-1);draw();return}
  if(modal?.type==='islesCard'&&/^[1-3]$/.test(k)){skyBelow.choose(Number(k)-1);draw();return}
  if(modal?.type==='portCard'&&/^[1-3]$/.test(k)){lastFerry.choose(Number(k)-1);draw();return}
  if(modal?.type==='heartCard'&&/^[1-3]$/.test(k)){fenHeart.choose(Number(k)-1);draw();return}

@@ -5,7 +5,7 @@ import vm from 'node:vm';
 
 const source=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
 const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','copper','aurora','cloudwalk','foundry-run','lantern-marsh','beacon-strait','mirror-shoals','pearl-trench','fen-heart','iron-rail','moonwake','moon-scenes','emberfall','hollow','spire','frostlock','skyreach',
-  'last-ferry','sky-below','dusk-and-starfall','undersea-and-emberdeep','wellspring','awakening','world','rivals','duels'];
+  'last-ferry','sky-below','dusk-and-starfall','quiet-minute','undersea-and-emberdeep','wellspring','awakening','world','rivals','duels'];
 const scripts=chapters.map(name=>[name,new vm.Script(source('chart/'+name+'.js'),{filename:name+'.js'})]);
 
 // Check the parent allowlist against the real route previews and story data.
@@ -170,7 +170,7 @@ test('Riven and the last six guardians checkpoint before return and keep their d
   assert.equal(plan('riven').names[0],'Emberfang');
   assert.equal(settle('riven').stage,2);
   assert.equal(run('modal.who'),'riven');
-  run('progress.stage=4;progress.star.projected=true;progress.kiln.rung=true;progress.origin.bridge=true;progress.finale.open=true');
+  run('progress.stage=4;progress.star.projected=true;progress.deep.seals=["west","east"];progress.kiln.rung=true;progress.origin.bridge=true;progress.finale.open=true');
   for(const [id,scene,species,next] of [
     ['dusk','beacon','Riptalon','dialogue'],['star','orrery','Prismwing','echo'],
     ['deep','archive','Abyssalord','resonance'],['kiln','crucible','Lavabastion','dialogue'],
@@ -2004,4 +2004,102 @@ test('Ten optional divers can lose or rematch without spending a kit, adding a c
  assert.equal(p.used,1);assert.equal(p.rivals.length,10);
  assert.deepEqual([...p.found],Array.from({length:28},(_,i)=>i));
  assert.equal(run('roadGoal().target'),'trenchStop8')
+});
+
+function quietStory(reply='map'){
+ const app=islandStory();
+ app.run(`progress.roads.won.push(11);progress.field=fieldRecords();progress.field.cleared.push(11,12);
+  Object.assign(progress.star,{done:true,reply:'${reply}'});
+  progress.deep.arrived=true;enterRegion('undersea',67,44,'up');
+  deepChart=()=>({});`);
+ const play=(...keys)=>app.run('['+keys+'].forEach(i=>quietMinute.choose(i))');
+ const restore=()=>app.run('progress.deep=restoreDeep(progress,true,progress.star.reply)');
+ const pipe=side=>{
+  app.visit(side+'Pump');
+  assert.equal(app.run('modal.type'),'pump');
+  app.run(`for(const i of pumpRoutes[modal.side].path){
+   for(let j=0;j<4&&modal.tiles[i]!==pumpRoutes[modal.side].target[i];j++)pumpInput(i)
+  }`);
+  assert.equal(app.run('pipeFlow(modal).lit'),true);
+  return restore().pumps.length
+ };
+ return {...app,play,restore,pipe}
+}
+
+test('The Quiet Minute links each Starfall reply to its pump, rescue, archive recordings and guardian',()=>{
+ for(const reply of ['map','warn']){
+  const {run,visit,target,play,pipe,restore,settle,requests}=quietStory(reply);
+  const m=reply==='map',first=m?'west':'east',other=m?'east':'west';
+  const contact=m?'deepMarina':'deepRiven',job=m?'launchSlip':'gridCabin';
+  target(contact);visit('signalLab');assert.equal(run('scene'),'undersea');
+  visit(contact);target(job);visit(first+'Pump');assert.equal(run('modal.type'),'dialogue');
+  visit(job);play(...(m?[2,0,1,2]:[0,1,2]));
+  assert.equal(restore().primed,true);target(first+'Pump');
+  visit('oldKey');assert.equal(pipe(first),1);target('timeBell');
+  visit('timeBell');run('finishJump()');target('memoryLyra');visit('memoryLyra');
+  target(m?'aidDesk':'lastFerry');visit(m?'oldBeacon':'oldArena');
+  assert.equal(restore().record,false);
+  visit('aidDesk');play(1,0,2,1);assert.equal(restore().aid,true);
+  visit('lastFerry');play(0,1,0,2);assert.equal(restore().ferry,true);
+  visit(m?'oldArena':'oldBeacon');assert.equal(restore().record,false);
+  target(m?'oldBeacon':'oldArena');visit(m?'oldBeacon':'oldArena');play(1,0,0,0,1);
+  assert.equal(restore().record,true);target('oldHome');visit('oldHome');
+  assert.equal(restore().letter,true);visit('goBack');run('finishJump()');
+  target(other+'Pump');assert.equal(pipe(other),2);target('signalLab');
+  visit('signalLab');target('tapeWest');
+  visit('abyss');run('quietMinute.battle()');assert.equal(requests.length,0);
+  visit('tapeWest');play(1,0,1,2);assert.deepEqual([...restore().seals],['west']);
+  target('tapeEast');visit('tapeEast');play(2,1,0,1);
+  assert.deepEqual([...restore().seals],['west','east']);target('abyss');
+  visit('abyss');run('while(modal?.type==="dialogue")advance()');
+  settle('deep',{won:false});assert.equal(restore().won,false);
+  visit('abyss');run('while(modal?.type==="dialogue")advance()');
+  settle('deep');assert.equal(run('modal.type'),'resonance');
+  assert.equal(restore().won,true);assert.equal(restore().done,false);
+  run("hearPulse();while(modal?.type==='dialogue')advance()");
+  assert.equal(run('modal.type'),'deepEnd');assert.equal(restore().done,true);
+  assert.equal(run('roadOpen(12)'),true);assert.equal(run('progress.star.reply'),reply)
+ }
+});
+
+test('Old Undersea passes and rescues migrate once, while reordered and inaccessible progress is discarded',()=>{
+ const {run}=quietStory();
+ const read=(v,ready=true)=>run('restoreDeep({deep:'+JSON.stringify(v)+'},'+ready+',"map")');
+ const old={arrived:true,met:true,pumps:['west','east'],lyra:true,record:true,won:true,done:true,found:true,letter:true};
+ const complete=read(old);assert.equal(complete.done,true);assert.equal(complete.letter,true);
+ assert.equal(complete.primed&&complete.aid&&complete.ferry,true);
+ assert.deepEqual([...complete.seals],['west','east']);
+ assert.deepEqual(JSON.parse(JSON.stringify(read(complete))),JSON.parse(JSON.stringify(complete)));
+ const earlier=read({...old,won:false});assert.deepEqual([...earlier.seals],[]);assert.equal(earlier.done,false);
+ const edited=read({...old,quietVersion:1,primed:false,rivals:['faye','faye','ben','other','cam'],
+  drops:[0,0,10,13,20,28,-1],seals:['east','west'],used:30});
+ assert.deepEqual([...edited.rivals],['faye']);assert.deepEqual([...edited.drops],[0,10]);
+ assert.equal(edited.used,2);assert.equal(edited.done||edited.letter||edited.record,false);
+ assert.equal(read(old,false).arrived,false);
+ const partial=read({...old,pumps:['west'],rivals:['faye','may','lark'],drops:[21,19],used:-2});
+ assert.deepEqual([...partial.rivals],['faye','may']);assert.deepEqual([...partial.drops],[19]);
+ assert.equal(partial.won,false);assert.equal(partial.used,0)
+});
+
+test('All 14 Undersea rivals, rematches and 28 glass drops keep independent one-time records',()=>{
+ const {run,visit,settle,restore,chartHost}=quietStory();
+ run(`Object.assign(progress.deep,{met:true,primed:true,pumps:['west','east'],lyra:true,aid:true,ferry:true,record:true})`);
+ for(const area of ['undersea','oldtown','archive']){
+  run("enterRegion('"+area+"',...deepStops['"+area+"'],'up')");
+  for(const a of run('quietMinute.people()')){
+   const id='quiet:'+a.key;
+   assert.equal(plan(id).trainer,a.name);
+   const challenge=()=>{visit(a.kind);run('quietMinute.engage()')};
+   challenge();settle(id,{won:false});assert.equal(restore().rivals.includes(a.key),false);
+   challenge();settle(id);challenge();settle(id,{checkpoint:false})
+  }
+  run('for(const o of quietMinute.items().filter(o=>o.guide)){quietMinute.meet(o);quietMinute.meet(o)}')
+ }
+ const team={order:['t'],roster:[{code:'t',hp:4,max:8}]};
+ chartHost.party=op=>op?false:team;
+ run('const towns={refreshAfterBattle(){}};quietMinute.heal()');assert.equal(restore().used,0);
+ chartHost.party=op=>op?true:team;run('quietMinute.heal()');
+ const s=restore();
+ assert.equal(s.used,1);assert.equal(s.rivals.length,14);
+ assert.deepEqual([...s.drops],Array.from({length:28},(_,i)=>i));assert.equal(s.won,false)
 });

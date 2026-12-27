@@ -1,0 +1,83 @@
+/* The Signal Archive. Turn state drives the four lamps. The background
+   motion is decorative and never controls the timing of a Guard. */
+#battleArena[data-quiet-state] {
+  --vault-lamp:#94fff2;
+  --vault-sky:#0c5972;
+  --vault-beam:#16bac7;
+  --vault-height:clamp(132px,28vw + 50px,190px);
+  --knock-1:#182d4d;
+  --knock-2:#182d4d;
+  --knock-3:#182d4d;
+  --knock-4:#182d4d
+}
+#battleArena[data-quiet-count]:not([data-quiet-count="0"]){--knock-1:var(--vault-lamp)}
+#battleArena:is([data-quiet-count="2"],[data-quiet-count="3"],[data-quiet-count="4"]){--knock-2:var(--vault-lamp)}
+#battleArena:is([data-quiet-count="3"],[data-quiet-count="4"]){--knock-3:var(--vault-lamp)}
+#battleArena[data-quiet-state="fourth"]{
+  --knock-4:var(--vault-lamp);--vault-lamp:#ffe386;--vault-sky:#622749;--vault-beam:#e85d64
+}
+#battleArena[data-quiet-state="open"]{--vault-lamp:#afffa2;--vault-sky:#124940;--vault-beam:#24c985}
+#battleArena[data-quiet-state] #quietBattlePulse:not([hidden]) {
+  display:flex;align-items:center;justify-content:center;gap:7px;padding:4px 2px;
+  margin:0 0 4px;min-height:27px;box-sizing:border-box;
+  font-size:clamp(11px,3.2vw,14px);line-height:1.25;font-weight:800;text-align:center;
+  color:var(--vault-lamp);border-block:1px solid currentColor;
+  background:linear-gradient(103deg,var(--vault-sky),#051630 45%,#051630 55%,var(--vault-sky))
+}
+#battleArena[data-quiet-count] #quietBattlePulse::before {
+  content:"";width:52px;height:15px;flex:none;
+  background:radial-gradient(circle at 6px 7.5px,var(--knock-1) 0 3px,currentColor 3.5px 4.5px,transparent 5px),
+    radial-gradient(circle at 18px 7.5px,var(--knock-2) 0 3px,currentColor 3.5px 4.5px,transparent 5px),
+    radial-gradient(circle at 30px 7.5px,var(--knock-3) 0 3px,currentColor 3.5px 4.5px,transparent 5px),
+    radial-gradient(circle at 45px 7.5px,var(--knock-4) 0 4px,#ffcb62 4.5px 6px,transparent 6.5px)
+}
+#battleArena[data-quiet-state="open"] #quietBattlePulse::before {display:none}
+#battleArena[data-quiet-state="fourth"] #battleControls #defendButton:enabled {
+  border-color:#fff69d;background:#833341;color:white;
+  box-shadow:inset 0 0 0 2px #ffb655,0 0 10px #ffb65555
+}
+#battleArena[data-quiet-state="open"] #battleControls button.core-move:enabled {
+  border-color:var(--vault-lamp);box-shadow:inset 0 0 0 1px #7affb7
+}
+@media (orientation:landscape) and (max-height:540px) {
+  #battleArena[data-quiet-state]:not([data-quiet-state="settled"]) #quietBattlePulse:not([hidden]) {
+    position:sticky;top:env(safe-area-inset-top,0px);z-index:10
+  }
+  #battleArena[data-quiet-state] #battleControls button {
+    scroll-margin-top:calc(36px + env(safe-area-inset-top,0px))
+  }
+}
+/* Brass gallery, evacuation clock and the city beyond the glass. */
+#battleArena[data-quiet-state] .battle-stage-3d {
+  background:linear-gradient(var(--vault-sky),#08122d 60%);border-color:var(--vault-lamp)
+}
+#battleArena[data-quiet-state] .battle-stage-3d .battle-monster {
+  background:linear-gradient(#0c1835db,transparent 27%,transparent 42%,#091632ef 65%,#081329);
+  border:1px solid #cbfff638;text-shadow:0 1px 3px #000
+}
+#battleArena[data-quiet-state] :is(#playerBattleMonster,#enemyBattleMonster)>:is(h3,p) {
+  position:relative;color:white;text-shadow:0 1px 3px #000;background:#07152dda;border-radius:3px;opacity:1
+}
+#battleArena[data-quiet-state] .battle-stage-3d::before,
+#battleArena[data-quiet-state] .battle-stage-3d::after {
+  content:"";position:absolute;inset:0 0 auto;width:100%;height:var(--vault-height);
+  z-index:-1;pointer-events:none;opacity:1;transform:none
+}
+#battleArena[data-quiet-state] .battle-stage-3d::before {
+  background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 148' preserveAspectRatio='none'><path fill='%23baf7ff' opacity='.16' d='M20 0H65L2 81H0ZM83 0H98L15 108H0ZM216 0H263L137 114H128ZM330 0H340L241 106H225Z'/><g fill='%230d3058'><path d='M0 130V94h17V69h17v28h15V60l8-16 8 16v18h17v16h9V68h9V49h7V36h4V49h7V68h9v29h22V82h62v13h10V72h11V51l7-8 7 8v21h12v14h11V75h19v18h10V51h14V33h5v18h13v37h20V66h10v64Z'/></g><path stroke='%23f2cf75' stroke-width='3' stroke-dasharray='3 6' d='M5 99h354M100 72h18M224 78h20M298 63h28M47 69h18M92 85h31M266 90h15'/><path fill='%2306213c' d='M0 115L60 92 110 103 130 97 202 111 253 89 270 103 360 91V148H0Z'/><g fill='none' stroke='%230c2640' stroke-width='8'><path d='M0 111H360M34 0L80 111M326 0L280 111M94 0L132 111M266 0L228 111'/></g><g fill='none' stroke='%23dba258' stroke-width='2'><path d='M0 108H360M34 0L80 111M326 0L280 111M94 0L132 111M266 0L228 111M176 0V22M184 0V22'/><ellipse cx='180' cy='141' rx='134' ry='21'/><ellipse cx='180' cy='141' rx='95' ry='15'/></g><circle cx='180' cy='59' r='42' fill='%23052442' stroke='%23d4a456' stroke-width='4'/><circle cx='180' cy='59' r='37' fill='none' stroke='%2394fff7'/><circle cx='180' cy='59' r='30.5' fill='none' stroke='%23efdc97' stroke-width='6' stroke-dasharray='2 6'/><path stroke='%23ffba5c' stroke-width='3' d='M180 59L177 32'/><path stroke='%23fff2a4' stroke-width='5' d='M180 59V41'/><circle cx='180' cy='59' r='4' fill='%23ffffd3'/></svg>") center/100% 100% no-repeat,
+    radial-gradient(ellipse at 50% 48%,var(--vault-beam),transparent 72%),linear-gradient(var(--vault-sky),#12345b)
+}
+#battleArena[data-quiet-state] .battle-stage-3d::after {
+  background:radial-gradient(ellipse at 50% 40%,transparent 36%,var(--vault-lamp) 37%,transparent 38%);
+  opacity:.28
+}
+@media (prefers-reduced-motion:no-preference) {
+  #battleArena[data-quiet-state="fourth"] .battle-stage-3d::after {
+    animation:quiet-echo 2.1s ease-out infinite
+  }
+  @keyframes quiet-echo {
+    from{transform:scale(.75);opacity:.6}
+    to{transform:scale(1.35);opacity:0}
+  }
+}
+.scanborn-reduced-motion #battleArena[data-quiet-state] .battle-stage-3d::after {animation:none}

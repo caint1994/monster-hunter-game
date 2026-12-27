@@ -1262,3 +1262,55 @@ test('Pearl Trench requires a finished Starfall crossing, the current clue and t
   assert.deepEqual(available(legacy),all);
   assert.deepEqual(available({...legacy,trench:{step:0}}),all);
 });
+
+test('Quiet Minute checks the Starfall reply, matching pump, archive tapes and saved area before earned battles',()=>{
+  const crews=['faye','brock','ada','luke','fern','basil','ness','rory','cam','may','elio','nia','lark','ben'].map(k=>'quiet:'+k);
+  const won=Array.from({length:12},(_,i)=>i);
+  const invalid=['quiet:','quiet:Faye','quiet:may:1','quiet:deep','quiet:other'];
+  function available(area,changes={},options={}){
+    const launched=[];
+    const {game,frame,slot}=fixture(!!options.beta,{battle:(id,finish,practice)=>{
+      assert.equal(practice,!!options.preview);launched.push(id);return true
+    }});
+    const deep={quietVersion:1,arrived:true,met:true,primed:true,pumps:['west','east'],lyra:true,
+      aid:true,ferry:true,record:true,seals:['east','west'],...changes};
+    const roads={active:-1,won,...options.roads},star={done:true,reply:'map',...options.star};
+    const save=JSON.stringify({stage:options.stage??4,area,star,roads,deep});
+    slot.value=save;
+    for(const id of [...crews,'deep',...invalid]){
+      game.start();
+      const host=frame().scanbornChart;host.ready();
+      const result=options.preview?host.practice(id,()=>{}):host.battle(id,()=>{});
+      assert.equal(result,launched.includes(id),id);
+      assert.equal(slot.value,save);
+      game.close()
+    }
+    return launched
+  }
+  assert.deepEqual(available('undersea',{met:false,pumps:[],lyra:false,record:false,seals:[]}),crews.slice(0,6));
+  for(const reply of ['map','warn']){
+    const first=reply==='map'?'west':'east',second=reply==='map'?'east':'west';
+    const options={star:{reply}};
+    assert.deepEqual(available('oldtown',{pumps:[first],lyra:false,record:false,seals:[]},options),crews.slice(6,10));
+    assert.deepEqual(available('oldtown',{pumps:[second]},options),[]);
+    assert.deepEqual(available('archive',{pumps:[first,second]},options),[...crews.slice(10),'deep']);
+    for(const pumps of [null,[],[first],[second],[first,first],'west east'])assert.deepEqual(available('archive',{pumps},options),[]);
+  }
+  for(const seals of [null,undefined,[],['west'],['east'],['east','east'],'west east']){
+    assert.deepEqual(available('archive',{seals}),crews.slice(10));
+    assert.deepEqual(available('archive',{seals,won:true}),crews.slice(10));
+    assert.deepEqual(available('archive',{quietVersion:undefined,seals,won:true}),[...crews.slice(10),'deep']);
+  }
+  for(const area of ['undersea','oldtown','archive']){
+    assert.deepEqual(available(area,{arrived:1}),[]);
+    for(const opts of [{stage:3},{roads:{active:11}},{roads:{won:null}},{star:{done:false}},{beta:true},{beta:true,preview:true}])
+      assert.deepEqual(available(area,{},opts),[]);
+    for(const i of won)assert.deepEqual(available(area,{},{roads:{won:won.filter(j=>j!==i)}}),[]);
+  }
+  for(const key of ['met','primed','lyra','aid','ferry','record'])assert.deepEqual(available('archive',{[key]:false}),[]);
+  const old={quietVersion:undefined,primed:undefined,aid:undefined,ferry:undefined,seals:undefined};
+  assert.deepEqual(available('archive',old),crews.slice(10));
+  assert.deepEqual(available('archive',{...old,won:true}),[...crews.slice(10),'deep']);
+  assert.deepEqual(available('starfall'),[]);
+  assert.deepEqual(available('starfall',{},{preview:true}),[...crews,'deep']);
+});

@@ -17,13 +17,13 @@ const towns=(()=>{
   [[22,31],[26,31],[21,28],[28,28],[22,24]],
   [[65,37],[71,37],[63,33],[69,32],[72,34]],
   [[64,46],[72,45],[63,48],[74,47],[67,39]],
-  [[28,44],[34,43],[28,41],[36,45],[33,40]],
+  [[64,44],[70,43],[64,41],[72,45],[69,40]],
   [[29,45],[35,44],[27,42],[36,41],[33,40]],
   [[31,49],[37,49],[28,49],[32,45],[39,48]],
   [[33,52],[39,52],[30,52],[34,48],[41,49]]
  ];
  // Secondary town squares share the district's team and quest history.
- const satellites={oldtown:[[17,19],[27,19]]};
+ const satellites={oldtown:[[39,19],[49,19]]};
  const patrols=[
   ['First watch','My little brother wants to be a Seeker. Show him how to win a battle.'],
   ['Fog patrol','The crews are too nervous to sail in this fog. Lead a practice bout on the pier.'],
