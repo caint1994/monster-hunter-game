@@ -60,6 +60,17 @@ export function connectCloud(createClient, {anonymous = false} = {}) {
   };
 }
 
+const shopPrices = new Map([
+  ["energy",50], ["stone",1000], ["boost",100],
+  ["scanner_aurora",200], ["scanner_solar",200], ["border_tide",250], ["border_ember",250],
+  ["arena_sky",400], ["arena_reef",400], ["banner_dawn",300], ["banner_night",300]
+]);
+const shopRewards = new Map([["streak",10],["weekly",25],["monthly",50],["club",50],["community",25]]);
+const shopUUID = value => typeof value === "string" && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(value);
+const isStyle = item => shopPrices.has(item) && item.includes("_");
+const banner = item => item === "default_banner" || (isStyle(item) && item.startsWith("banner_"));
+const personal = item => isStyle(item) && !banner(item);
+
 // ST lives outside the cloud save. Only receipts from the account RPCs may
 // update the displayed balance. Never interpret a missing response as zero.
 function tokenWallet(data) {
@@ -69,11 +80,31 @@ function tokenWallet(data) {
   const history = data.history.map(entry => {
     const {kind, amount, at} = entry ?? {};
     if (!Number.isSafeInteger(amount) || typeof at !== "string" || !Number.isFinite(Date.parse(at)) ||
-        !(kind === "credit" && amount > 0 || kind === "stone" && amount === -1000 ||
-          kind === "energy" && amount === -50)) throw Error("Invalid token receipt");
+        !(kind === "credit" && amount > 0 || kind === "reward" && [10,25,50].includes(amount) ||
+          shopPrices.get(kind) === -amount)) throw Error("Invalid token receipt");
     return {kind, amount, at};
   });
   return {balance:data.balance, version:data.version, history};
+}
+
+function shopSnapshot(data) {
+  const wallet = tokenWallet(data);
+  const {owned, equipped, club, serverTime, boostUntil, rewards} = data;
+  const validTime = date => typeof date === "string" && Number.isFinite(Date.parse(date));
+  if (!validTime(serverTime) || (boostUntil !== null &&
+      (!validTime(boostUntil) || Date.parse(boostUntil) - Date.parse(serverTime) > 3600000)) ||
+      !Array.isArray(owned) || !owned.every(personal) ||
+      !equipped || typeof equipped !== "object" || Array.isArray(equipped) ||
+      !Object.entries(equipped).every(([slot,item]) => owned.includes(item) && item.split("_")[0] === slot) ||
+      (club !== null && (!shopUUID(club?.id) || typeof club.leader !== "boolean" ||
+        !Array.isArray(club.owned) || !club.owned.every(item => isStyle(item) && banner(item)) ||
+        (club.banner !== null && !club.owned.includes(club.banner)))) ||
+      !Array.isArray(rewards) || !rewards.every(r =>
+        shopRewards.has(r?.id) && shopRewards.get(r.id) === r.amount &&
+        typeof r.title === "string" && typeof r.description === "string" && typeof r.claimed === "boolean" &&
+        Number.isSafeInteger(r.progress) && Number.isSafeInteger(r.goal) && r.goal > 0 &&
+        r.progress >= 0 && r.progress <= r.goal)) throw Error("Invalid shop data");
+  return {...wallet, owned, equipped, club, serverTime, boostUntil, rewards};
 }
 
 export function cloudTransport(client, bindToken) {
@@ -183,6 +214,31 @@ export function cloudTransport(client, bindToken) {
       }
       validateSnapshot(data.payload);
       return data;
+    },
+    async shopWallet(userId) {
+      const request = await verify(userId);
+      const {data,error} = await request.rpc("scanborn_shop_wallet",{p_expected_user:userId});
+      if (error) throw error;
+      return shopSnapshot(data);
+    },
+    async shopAction(userId, action, item, requestId, version, clubId = null) {
+      if (!(action === "spend" && shopPrices.has(item) ||
+            action === "claim" && shopRewards.has(item) ||
+            action === "equip" && (isStyle(item) || ["default_scanner","default_border","default_arena","default_banner"].includes(item))) ||
+          !shopUUID(requestId) || !Number.isSafeInteger(version) || version < 0 ||
+          (banner(item) ? !shopUUID(clubId) : clubId !== null)) throw Error("Invalid shop request");
+      const request = await verify(userId);
+      const {data,error} = await request.rpc("scanborn_shop_action",{
+        p_expected_user:userId, p_action:action, p_item:item, p_request_id:requestId,
+        p_expected_version:version, p_club:clubId
+      });
+      if (error) throw error;
+      const valid = action === "spend" ? ["spent","replayed","insufficient","owned","full","active"] :
+                    action === "claim" ? ["claimed","replayed"] : ["equipped"];
+      if (![...valid,"changed","unavailable"].includes(data?.status) ||
+          (["spent","claimed","replayed"].includes(data.status) && data.version <= version))
+        throw Error("Unconfirmed shop action");
+      return {...shopSnapshot(data), status:data.status};
     },
     async seekerWallet(userId) {
       const request = await verify(userId);

@@ -138,3 +138,27 @@ test("unavailable wallets and invalid token receipts never become spendable bala
   const {transport} = fixture({data:base,error:Error("Wallet offline")});
   await assert.rejects(transport.seekerWallet(userId), /Wallet offline/);
 });
+
+test("shop verifies the active account and binds club contributions to the reviewed club", async () => {
+  const data = {balance:250, version:2, history:[], serverTime:"2026-12-27T12:00:00Z",
+    boostUntil:null, equipped:{}, owned:[], club:{id:giftId,leader:false,owned:["banner_night"],banner:null},
+    rewards:[{id:"weekly",title:"Weekly scans",description:"Scan 10",goal:10,progress:3,amount:25,claimed:false}]};
+  const other = fixture({data}, {id:giftId,email_confirmed_at:"yes"});
+  await assert.rejects(other.transport.shopWallet(userId), /Verified account/);
+  await assert.rejects(other.transport.shopAction(userId,"claim","weekly",giftId,1), /Verified account/);
+  assert.deepEqual(other.calls,[]);
+  const {transport,calls} = fixture({data:{...data,status:"spent"}});
+  assert.deepEqual(await transport.shopWallet(userId),data);
+  for (const args of [["claim","credit",giftId,1],["equip","boost",giftId,1],["spend","banner_night",giftId,1],
+    ["spend","boost",giftId,1,giftId],["claim","weekly","bad-id",1],["spend","__proto__",giftId,1]]) {
+    await assert.rejects(transport.shopAction(userId,...args),/Invalid shop request/);
+  }
+  assert.equal((await transport.shopAction(userId,"spend","banner_night",giftId,1,giftId)).balance,250);
+  assert.deepEqual(calls,[{name:"scanborn_shop_wallet",args:{p_expected_user:userId}},
+    {name:"scanborn_shop_action",args:{p_expected_user:userId,p_item:"banner_night",p_action:"spend",
+      p_request_id:giftId,p_expected_version:1,p_club:giftId}}]);
+  for (const invalid of [{equipped:{scanner:"scanner_aurora"}},{boostUntil:"2026-12-27T14:00:00Z"},
+    {club:{...data.club,banner:"banner_dawn"}},{rewards:[{...data.rewards[0],amount:999}]}]) {
+    await assert.rejects(fixture({data:{...data,...invalid}}).transport.shopWallet(userId),/Invalid shop data/);
+  }
+});

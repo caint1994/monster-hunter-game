@@ -22,7 +22,9 @@ test("battle modes receive correct EXP explanations",()=>{
   for(const [mode,label] of samples)assert.equal(context.battleEXPReason(mode),label);
 });
 test("victory breakdown uses actual awarded EXP and base EXP values",()=>{
-  assert.match(source,/xpResults\.push\(\{monster,before,applied,base:amount,boosted,levelBefore:before\.level,levelAfter:monster\.level\}\)/);
+  assert.match(source,/xpResults\.push\(\{monster,before,applied,base:amount,boosted,booster:boosted-trained,levelBefore:before\.level,levelAfter:monster\.level\}\)/);
+  assert.match(source,/entry\.boosted-entry\.base-\(entry\.booster\|\|0\)/);
+  assert.match(source,/entry\.booster\+" EXP Booster"/);
   assert.match(source,/Total EXP awarded: \+"/);
   assert.match(source,/entry\.base\+" battle EXP"/);
   assert.match(source,/entry\.amount<entry\.boosted\?" · capped at Level 100"/);

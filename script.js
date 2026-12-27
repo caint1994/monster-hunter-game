@@ -76,6 +76,24 @@ document.addEventListener("DOMContentLoaded", async () => {
   let accountAutosave = null;
   let radiantStones = null, verifyRadiantBackup = null;
   const tokenMarket = window.ScanbornTokens?.mount();
+  // Entitlements live only in this verified session. Never import them from a save.
+  let tokenBoost = null;
+  function applyShopWallet(wallet) {
+    const root = document.documentElement;
+    for (const slot of ["scanner","border","arena","banner"]) {
+      const item = slot === "banner" ? wallet?.club?.banner : wallet?.equipped?.[slot];
+      if (item) root.setAttribute("data-st-" + slot,item);
+      else root.removeAttribute("data-st-" + slot);
+    }
+    const remaining = Date.parse(wallet?.boostUntil) - Date.parse(wallet?.serverTime);
+    tokenBoost = remaining > 0 ? {until:performance.now()+remaining,wall:Date.now()+remaining} : null;
+  }
+  function shopBattleMultiplier(battle) {
+    // Apply once on victory. The wild and online reward paths stay separate.
+    if (!tokenBoost || battle.wildEncounter || battle.mandatoryWildBarcode || battle.developerPractice ||
+        battle.arenaEncounter?.preview || battle.online) return 1;
+    return performance.now() < tokenBoost.until && Date.now() < tokenBoost.wall ? 2 : 1;
+  }
   let secureWild = null, secureWildRead = null, secureWildReload = null, secureWildSync = null;
   let secureWildPanelRenderer = null, secureWildVisualFactory = null, secureWildVisuals = null, secureWildPresentation = null, secureWildMode = "unknown", secureWildError = "";
   const secureWildPending = () => !!secureWild?.view().encounter;
@@ -115,6 +133,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (event === "SIGNED_OUT" || event === "PASSWORD_RECOVERY" || (userId && session && session.user.id !== userId)) {
           accountEnded = true;
           tokenMarket?.disconnect();
+          applyShopWallet(null);
           lostChart?.close();
           if (event === "SIGNED_OUT") forgetAccount(localStorage);
           accountHuntRequest = null;
@@ -242,8 +261,11 @@ document.addEventListener("DOMContentLoaded", async () => {
             throw Error("This backup contains a Radiant that could not be verified for this account. Reconnect or use the original account.");
         };
         tokenMarket?.connect({
-          read: () => transport.seekerWallet(userId),
-          spend: (item, id, version) => transport.spendTokens(userId, item, id, version),
+          read: () => transport.shopWallet(userId),
+          spend: (...args) => transport.shopAction(userId, "spend", ...args),
+          equip: (...args) => transport.shopAction(userId, "equip", ...args),
+          claim: (...args) => transport.shopAction(userId, "claim", ...args),
+          apply: wallet => { if (!accountEnded) applyShopWallet(wallet); },
           energy: () => transport.scannerEnergy(userId),
           refreshEnergy: () => refreshScannerEnergy()
         });
@@ -262,11 +284,22 @@ document.addEventListener("DOMContentLoaded", async () => {
       const giftLink = document.getElementById("accountGiftLink");
       if (giftLink) giftLink.hidden = false;
       requestInviteReward = (action, value) => transport.inviteReward(userId, action, value);
-      accountClubRequest = (action, value, name) => transport.hunterClub(userId, action, value, name);
+      accountClubRequest = async (action, value, name) => {
+        const result = await transport.hunterClub(userId, action, value, name);
+        if (!accountEnded && ["create","leave","join"].includes(action)) {
+          document.documentElement.removeAttribute("data-st-banner");
+          void tokenMarket?.refresh();
+        }
+        return result;
+      };
       accountClubHub = async (action, payload) => {
         if (accountEnded) throw Error("Account changed");
         const state = await transport.clubHub(userId, action, payload);
         if (accountEnded) throw Error("Account changed");
+        if (action === "join" && state?.club) {
+          document.documentElement.removeAttribute("data-st-banner");
+          void tokenMarket?.refresh();
+        }
         return state;
       };
       accountBossRequest = (action, move, attempt) => transport.clubBossHunt(userId, action, move, attempt);
@@ -1053,7 +1086,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       sectionId === "scannerSection" && scannerHasResult && !scannerRevealAcknowledged && !firstHuntCamera ? "block" : "none";
     if (sectionId === "missionsSection") renderMissions();
     if (sectionId === "communityHuntSection") void refreshCommunityHunt();
-    if (sectionId === "hunterClubsSection") void openHunterClubs(initialTab || "open");
+    if (sectionId === "hunterClubsSection") {
+      void tokenMarket?.refresh();
+      void openHunterClubs(initialTab || "open");
+    }
     if (sectionId === "profileSection") renderHunterProfile();
 
     if (sectionId === "researchSection") renderResearch();
@@ -12298,9 +12334,10 @@ function finishBattle(won, message) {
         for(const entry of rewardXP.entries){
           if(!Number.isFinite(entry.base)||!Number.isFinite(entry.boosted))continue;
           const detail=document.createElement("p");
-          const bonus=Math.max(0,entry.boosted-entry.base);
+          const bonus=Math.max(0,entry.boosted-entry.base-(entry.booster||0));
           detail.textContent=entry.name+": "+entry.base+" battle EXP"+
             (bonus?" +"+bonus+" training bonus":"")+
+            (entry.booster?" +"+entry.booster+" EXP Booster":"")+
             (entry.levelAfter>entry.levelBefore?" · Level "+entry.levelBefore+" → "+entry.levelAfter:"")+
             (entry.amount<entry.boosted?" · capped at Level 100":"")+
             (entry.progress?" · "+entry.progress:"");
@@ -14623,17 +14660,20 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
     }
     if(currentBattle.mandatoryWildBarcode&&!settleWildEncounter(currentBattle)){finishBattle(false,"Encounter resolution could not be saved. No victory rewards granted.");return;}
     const xpResults=[];
+    const multiplier=shopBattleMultiplier(currentBattle);
     for(const [monster,amount] of currentBattle.xpLedger){
       if(monster.level>=100)continue;
-      const before={...monster};const boosted=Math.ceil(amount*(1+gearFor(monster,"relic")+geneBonus(monster,"Adaptive")));
+      const before={...monster};
+      const trained=Math.ceil(amount*(1+gearFor(monster,"relic")+geneBonus(monster,"Adaptive")));
+      const boosted=trained*multiplier;
       const applied=applyMonsterXP(monster,boosted);
-      xpResults.push({monster,before,applied,base:amount,boosted,levelBefore:before.level,levelAfter:monster.level});
+      xpResults.push({monster,before,applied,base:amount,boosted,booster:boosted-trained,levelBefore:before.level,levelAfter:monster.level});
     }
     const xpSaved=!xpResults.length||saveCollection();
     currentBattle.rewardXP={
       saved:xpSaved,maxLevel:!xpResults.length,
-      entries:xpSaved?xpResults.map(({monster,applied,base,boosted,levelBefore,levelAfter})=>({
-        name:monster.nickname||monster.name,amount:applied,base,boosted,levelBefore,levelAfter,
+      entries:xpSaved?xpResults.map(({monster,applied,base,boosted,booster,levelBefore,levelAfter})=>({
+        name:monster.nickname||monster.name,amount:applied,base,boosted,...(booster?{booster}:{}),levelBefore,levelAfter,
         progress:levelAfter===100?"Max level":monster.xp+" / "+getXPRequired(monster)+" EXP towards Level "+(levelAfter+1)
       })):[]
     };
@@ -15711,7 +15751,7 @@ function accountCheckpoint(){
 // Keep explicit saves, visibility-hide, pagehide and reconnect checkpoints.
 window.setInterval?.(()=>{if(!document.hidden)accountCheckpoint();},30000);
 window.setInterval?.(() => void refreshGiftNotice(),60000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) void refreshGiftNotice(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { void refreshGiftNotice(); void tokenMarket?.refresh(); } });
 window.setInterval?.(() => {
   if (!document.hidden && document.getElementById("communityHuntSection")?.style.display === "block") {
     void refreshCommunityHunt();

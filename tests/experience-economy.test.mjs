@@ -166,6 +166,9 @@ test("shared EXP is applied only on victory and rolls back the entire squad on s
   const ctx=vm.createContext({currentBattle:battle,rarityXP:{},gearFor:()=>0,geneBonus:()=>0,
     applyMonsterXP:(m,amount)=>{m.xp+=amount;return amount;},saveCollection:()=>{saves++;return canSave;},finishMonsterXP:()=>finished++});
   vm.runInContext(extract("getXPRequired","// V112: species base stats"),ctx);
+  ctx.tokenBoost=null;
+  ctx.performance={now:()=>100};
+  vm.runInContext(extract("shopBattleMultiplier","let secureWild ="),ctx);
   const start=source.indexOf("const xpResults=[];"),end=source.indexOf("const levelLabel=playerBattleMonster.querySelector",start);
   assert.ok(start>=0&&end>start);
   const commit=()=>vm.runInContext("{"+source.slice(start,end)+"}",ctx);
@@ -174,6 +177,16 @@ test("shared EXP is applied only on victory and rolls back the entire squad on s
   canSave=true;commit();assert.equal(saves,2);assert.equal(finished,3);assert.equal(battle.rewardXP.saved,true);
   assert.deepEqual([a.xp,b.xp,c.xp],[100,50,50]);assert.equal(battle.rewardXP.entries.length,3);
   assert.equal(battle.rewardXP.entries[1].progress,"50 / 100 EXP towards Level 2");
+  // A separate, boosted win must also be atomic, including benched teammates.
+  ctx.tokenBoost={until:3600100,wall:Date.now()+3600000};
+  canSave=false;commit();
+  assert.deepEqual([a.xp,b.xp,c.xp],[100,50,50]);
+  assert.equal(battle.rewardXP.saved,false);assert.equal(battle.rewardXP.entries.length,0);
+  assert.equal(finished,3);
+  canSave=true;commit();
+  assert.deepEqual([a.xp,b.xp,c.xp],[300,150,150]);
+  assert.equal(finished,6);assert.equal(saves,4);
+  assert.deepEqual(Array.from(battle.rewardXP.entries,e=>[e.base,e.booster,e.amount]),[[100,100,200],[50,50,100],[50,50,100]]);
   // The ledger is created per encounter and the KO branch reaches its save
   // loop only after the final enemy is defeated; no defeat reward path exists.
   assert.match(source,/if \(currentBattle\.enemyHP <= 0\) \{\s*const recipient=currentBattle\.player;\s*recordSquadBattleXP/);

@@ -33,7 +33,10 @@ const sdk = `
 const authKey='mh-account-auth-v1';
 const listeners=new Set();
 const config=window.__sessionFixture;
-let wallet={balance:1200,version:1,history:[{kind:'credit',amount:1200,at:'2026-12-01T10:00:00Z'}]};
+let wallet={balance:config.testBalance||1200,version:1,history:[{kind:'credit',amount:config.testBalance||1200,at:'2026-12-01T10:00:00Z'}],
+  owned:[],equipped:{},serverTime:new Date().toISOString(),boostUntil:null,
+  club:{id:config.secondId,leader:true,owned:[],banner:null},
+  rewards:[{id:'weekly',title:'Weekly scan mission',description:'Complete 10 scans.',progress:10,goal:10,amount:25,claimed:false}]};
 let missingTokenReceipt=null;
 let energyLeft=8;
 const readSession=()=>JSON.parse(localStorage.getItem(authKey)||'null');
@@ -176,21 +179,35 @@ export function createClient(url,key,options){
    const promise=(async()=>{
     if(config.seekerTokens){
      if(name==='get_scanner_energy')return{data:{energy:energyLeft,capacity:50,developer:false,next_at:null},error:null};
-     if(name==='scanborn_seeker_wallet')return{data:structuredClone(wallet),error:null};
-     if(name==='scanborn_spend_tokens'){
+     if(name==='scanborn_shop_wallet')return{data:structuredClone(wallet),error:null};
+     if(name==='scanborn_shop_action'){
       if(missingTokenReceipt&&args.p_request_id===missingTokenReceipt)
         return{data:{...structuredClone(wallet),status:'replayed'},error:null};
-      const kind=args.p_item,cost=kind==='energy'?50:kind==='stone'?1000:null;
-      if(!cost||args.p_expected_user!==config.accountId||args.p_expected_version!==wallet.version||wallet.balance<cost)
-       return{data:null,error:Error('Invalid token order')};
+      const kind=args.p_item, slot=kind.split('_')[0];
+      const cost={energy:50,stone:1000,boost:100,scanner:200,border:250,arena:400,banner:300,weekly:-25}[slot];
+      const shared=slot==='banner'||kind==='default_banner';
+      if(args.p_expected_user!==config.accountId||args.p_expected_version!==wallet.version||
+          args.p_club!==(shared?config.secondId:null))return{data:null,error:Error('Invalid wallet')};
+      wallet.serverTime=new Date().toISOString();
+      if(args.p_action==='equip'){
+        const unset=slot==='default';
+        if(shared)wallet.club.banner=unset?null:kind;
+        else if(unset)delete wallet.equipped[kind.split('_')[1]];
+        else wallet.equipped[slot]=kind;
+        return{data:{...structuredClone(wallet),status:'equipped'},error:null};
+      }
+      if(!cost||wallet.balance<cost)return{data:null,error:Error('Invalid token order')};
       if(kind==='energy')energyLeft=50;
-      wallet={balance:wallet.balance-cost,version:wallet.version+1,
-        history:[{kind,amount:-cost,at:new Date().toISOString()},...wallet.history]};
+      if(kind==='boost')wallet.boostUntil=new Date(Date.now()+3599000).toISOString();
+      if(kind.includes('_'))(shared?wallet.club:wallet).owned.push(kind);
+      if(kind==='weekly')wallet.rewards.find(r=>r.id===kind).claimed=true;
+      wallet={...wallet,balance:wallet.balance-cost,version:wallet.version+1,
+        history:[{kind:cost<0?'reward':kind,amount:-cost,at:wallet.serverTime},...wallet.history].slice(0,10)};
       if(config.loseTokenReply&&!missingTokenReceipt){
         missingTokenReceipt=args.p_request_id;
         return{data:null,error:unavailable()};
       }
-      return{data:{...structuredClone(wallet),status:'spent'},error:null};
+      return{data:{...structuredClone(wallet),status:cost<0?'claimed':'spent'},error:null};
      }
     }
     if(name==='get_scanner_energy'&&(config.wildScan||config.scannerPanels)){
@@ -250,7 +267,7 @@ export function createClient(url,key,options){
 
 before(async () => {
   const allowed = new Set(['index.html','account.html','account-session.mjs','script.js','game-music.js','style.css','battle-hub.css','battle-hub.js','battle-squad.css','battle-squad.js','collection-ui.css','collection-ui.js','battle-focus.css','weather-effects.css','progression-effects.css','battle-transitions.css','world-effects.css','interface-effects.css','polish-effects.css','discovery-effects.css','seeker-avatar.js','artwork-portraits.js','artwork-loading.js',
-    'creature-motion.js','creature-motion.css','creature-motion-profiles.js','seeker-tokens.css','seeker-tokens.js',
+    'creature-motion.js','creature-motion.css','creature-motion-profiles.js','seeker-tokens.css','seeker-tokens.js','seeker-styles.css',
     'cloud-save.mjs','cloud-autosave.mjs','account-storage.mjs','cloud-migration.mjs','club-invite.mjs',
     'community-hunt.mjs','hunter-clubs.mjs','club-hub.css','club-hub.mjs','club-talk.mjs','club-art.mjs','club-boss-hunt.mjs','invite-barcode.mjs','wild-battle-client.mjs','wild-battle-panel.mjs','wild-battle-visuals.mjs',
     'battle-moves.js','reactions.js','battle-stills.js','roster-still-frames.js','assets/stills/tideclaw.webp','battle-transitions.js','emberfang.js','tideclaw.js','battle-effects.js','polish-effects.js','discovery-effects.js','assets/emberfang/poses.webp','assets/emberfang/bite.webp']);
@@ -1346,14 +1363,14 @@ test("Seeker Tokens on a verified account require confirmation, refill energy an
     const page=await newPage();
     await page.goto(origin+'/?account=1',{waitUntil:'domcontentloaded'});
     await waitForAccountGame(page);
-    const spends=async()=>(await calls(page)).filter(c=>c.rpc==='scanborn_spend_tokens');
+    const spends=async()=>(await calls(page)).filter(c=>c.rpc==='scanborn_shop_action');
     const expectBalance=text=>page.locator('#stBalance').filter({hasText:text}).waitFor();
     await page.evaluate(()=>document.getElementById('homeEnergyRefresh').click());
     await page.waitForFunction(()=>document.getElementById('homeEnergyStatus').textContent.includes('8/50'));
     await page.evaluate(()=>showSection('marketplaceSection'));
     await page.locator('#stShowTokens').click();
     await expectBalance('1,200 ST');
-    const reads=(await calls(page)).filter(c=>c.rpc==='scanborn_seeker_wallet');
+    const reads=(await calls(page)).filter(c=>c.rpc==='scanborn_shop_wallet');
     assert.ok(reads.length);
     for(const read of reads)assert.deepEqual(read.args,{p_expected_user:accountId});
 
@@ -1373,7 +1390,7 @@ test("Seeker Tokens on a verified account require confirmation, refill energy an
     assert.equal(orders.length,1);
     const {p_request_id,...order}=orders[0].args;
     assert.match(p_request_id,/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i);
-    assert.deepEqual(order,{p_expected_user:accountId,p_item:'energy',p_expected_version:1});
+    assert.deepEqual(order,{p_expected_user:accountId,p_action:'spend',p_item:'energy',p_expected_version:1,p_club:null});
     assert.match(await page.locator('#marketplaceSection .hunter-balance').textContent(),/73 HC/);
     assert.equal((await saved(page,[prefix+'monsterHunterEconomy']))[prefix+'monsterHunterEconomy'],'73');
 
@@ -1389,6 +1406,43 @@ test("Seeker Tokens on a verified account require confirmation, refill energy an
     });
     await page.waitForURL(url=>url.pathname==='/account.html');
     assert.equal((await spends()).length,1,'A pending order must expire on sign-out');
+    await assertNoGuestWrites(page);
+  }finally{await context.close();}
+});
+
+test("Seeker Tokens earn, boost, apply and reset each style without touching account or guest currency",async()=>{
+  const {context,newPage}=await fixtureContext({seekerTokens:true,testBalance:2600});
+  try{
+    const page=await newPage();
+    await page.goto(origin+'/?account=1',{waitUntil:'domcontentloaded'});
+    await waitForAccountGame(page);
+    await page.evaluate(()=>showSection('marketplaceSection','tokens'));
+    await page.click('#stShowEarn');
+    const claim=page.locator('[data-st-reward="weekly"]');
+    await claim.click();
+    await claim.filter({hasText:'Claimed'}).waitFor();
+    assert.equal(await claim.isDisabled(),true);
+    assert.equal(await page.textContent('#stBalance'),'2,625 ST');
+    await page.click('#stShowItems');
+    await page.click('#stBuyBooster');
+    await page.click('#stAccept');
+    await page.locator('#stBoostLeft').filter({hasText:'59:'}).waitFor();
+    assert.equal(await page.isDisabled('#stBuyBooster'),true);
+    await page.click('#stShowStyles');
+    for(const item of ['scanner_aurora','border_tide','arena_sky','banner_dawn']){
+      const button=page.locator('[data-st-item="'+item+'"]');
+      await button.click();
+      if(item==='banner_dawn')assert.match(await page.textContent('#stExplanation'),/club/i);
+      await page.click('#stAccept');
+      await button.filter({hasText:'Equip'}).click();
+      const slot=item.split('_')[0];
+      await page.waitForFunction(({slot,item})=>document.documentElement.getAttribute('data-st-'+slot)===item,{slot,item});
+      await button.filter({hasText:'Reset'}).click();
+      await page.waitForFunction(slot=>!document.documentElement.hasAttribute('data-st-'+slot),slot);
+    }
+    assert.equal(await page.textContent('#stBalance'),'1,375 ST');
+    assert.equal((await calls(page)).filter(c=>c.rpc==='scanborn_shop_action'&&c.args.p_action==='spend').length,5);
+    assert.equal((await saved(page,[prefix+'monsterHunterEconomy']))[prefix+'monsterHunterEconomy'],'73');
     await assertNoGuestWrites(page);
   }finally{await context.close();}
 });
@@ -1414,7 +1468,7 @@ test("Seeker Tokens retry a lost stone reply with the original confirmation and 
     assert.equal(await page.locator('#stRetry').isVisible(),false);
     assert.equal(await page.locator('#stBuyStone').isDisabled(),true);
     assert.equal(await page.locator('#stBuyEnergy').isEnabled(),true);
-    const requests=(await calls(page)).filter(c=>c.rpc==='scanborn_spend_tokens');
+    const requests=(await calls(page)).filter(c=>c.rpc==='scanborn_shop_action');
     assert.equal(requests.length,2);
     assert.deepEqual(requests[0].args,requests[1].args);
     await page.locator('#stHistory summary').click();
