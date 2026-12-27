@@ -2939,3 +2939,117 @@ test("A solo Tideclaw can clear both mirror phases at any level, and a mixed tea
     assert.equal(app.read("monsterDiscoveryExpansion")?.rivalCleared||0,0);
   }
 });
+
+function dawnSlot(wins,step=Math.min(10,wins+1)){
+  return {stage:4,origin:{done:true},roads:{active:14,won:Array.from({length:wins===10?15:14},(_,i)=>i),
+    beaten:{14:wins},dawn:{step}}};
+}
+
+test("Dawn Ascent checks the Sky Key, station, side island and final bridge before an EXP battle",()=>{
+  const app=world();
+  const reject=(slot,...ids)=>{
+    app.bridge.write(JSON.stringify(slot));
+    const before=Array.from(app.storage);
+    for(const id of ids){
+      assert.equal(app.bridge.battle(id,()=>assert.fail("locked battle")),false,id);
+      assert.equal(app.bridge.paused,false);
+    }
+    assert.deepEqual(Array.from(app.storage),before);
+  };
+  reject({...dawnSlot(0),origin:{done:false}},"dawn:lux","route:14");
+  const missing=dawnSlot(3);
+  missing.roads.won.splice(6,1);
+  reject(missing,"route:14:3","dawn:raine");
+  const away=dawnSlot(10);
+  away.roads.active=-1;
+  reject(away,"route:14:9","dawn:riven");
+  reject(dawnSlot(2,2),"route:14:2","route:14:3","dawn:raine","dawn:riven");
+  reject(dawnSlot(9),"dawn:riven");
+  const unfinished=dawnSlot(9);
+  unfinished.roads.beaten[14]=10;
+  reject(unfinished,"dawn:riven");
+  for(const id of ["dawn:","dawn:unknown","dawn:Riven","dawn:riven:1","route:14:0","route:14:10"]){
+    assert.equal(app.bridge.plan(id),null);
+    assert.equal(app.bridge.practice(id,()=>assert.fail("invalid practice")),false);
+  }
+});
+
+test("Dawn Ascent's ten gate rivals and six side teams field 48 distinct species in the Story Arena",async()=>{
+  const app=world([{...starter,level:50}]),names=new Set(),species=new Set();
+  const side={0:"lux",2:"kip",3:"raine",5:"sol",7:"orin",9:"ness"};
+  const inventory=app.read("monsterInventory");
+  for(let n=0;n<10;n++){
+    const slot=JSON.stringify(dawnSlot(n)),ids=[n?"route:14:"+n:"route:14"];
+    if(side[n])ids.push("dawn:"+side[n]);
+    app.bridge.write(slot);
+    for(const id of ids){
+      const plan=app.bridge.plan(id),before=collection(app)[0];
+      names.add(plan.trainer);
+      assert.equal(plan.names.length,3);
+      assert.equal(plan.maxLevel,100);
+      assert.equal(plan.title,"Route 15 · "+plan.trainer);
+      for(const name of plan.names)species.add(name);
+      assert.ok(app.bridge.party("centre"));
+      const result=open(app,id);
+      assert.ok(app.el("battleLog").textContent.includes(plan.trainer));
+      await fightWithBreaker(app,result);
+      assert.deepEqual(result,[true],id);
+      assert.ok(Number(metrics(app)["Squad EXP"])>0);
+      await returnToWorld(app);
+      assert.equal(app.bridge.read(),slot);
+      const [after]=collection(app);
+      assert.ok(after.level>before.level||after.xp>before.xp,id);
+    }
+  }
+  assert.equal(names.size,16);
+  assert.equal(species.size,48);
+  assert.equal(collection(app).length,1);
+  assert.deepEqual(app.read("monsterInventory"),inventory);
+  for(const field of ["standardCleared","rivalCleared"])assert.equal(app.read("monsterDiscoveryExpansion")?.[field]||0,0);
+});
+
+test("Summit Riven brings both former partners, shares squad EXP and preserves the earlier duels",async()=>{
+  const team=[starter,{...starter,barcode:"5901234123457",name:"Emberfang",familyId:"fire"},
+    {...starter,barcode:"9900000000097",name:"Frosthorn",familyId:"ice"}].map(m=>({...m,level:70}));
+  const app=world(team),slot=JSON.stringify(dawnSlot(10));
+  app.bridge.write(slot);
+  assert.deepEqual([...app.bridge.plan("riven").names],["Emberfang"]);
+  assert.deepEqual([...app.bridge.plan("duel:rivenReef").names],["Riptalon"]);
+  const plan=app.bridge.plan("dawn:riven");
+  assert.equal(plan.trainer,"Riven");
+  assert.deepEqual([...plan.names],["Emberfang","Riptalon","Tempestalon"]);
+  const win=open(app,"dawn:riven");
+  await fightWithBreaker(app,win);
+  assert.deepEqual(win,[true]);
+  await returnToWorld(app);
+  assert.equal(app.bridge.read(),slot);
+  assert.equal(collection(app).length,3);
+  for(const m of collection(app))assert.ok(m.level>70||m.xp>starter.xp,m.name);
+  assert.equal(app.read("monsterDiscoveryExpansion")?.rivalCleared||0,0);
+});
+
+test("A legacy Dawn crossing can preview, lose to and retry Riven without losing progress",async()=>{
+  const app=world([{...starter,level:50}]),legacy=dawnSlot(10);
+  delete legacy.roads.dawn;
+  const save=JSON.stringify(legacy);
+  app.bridge.write(save);
+  const before=Array.from(app.storage),practice=[];
+  assert.equal(app.bridge.practice("dawn:riven",won=>practice.push(won)),true);
+  await fightWithBreaker(app,practice);
+  assert.deepEqual(practice,[true]);
+  await returnToWorld(app);
+  assert.deepEqual(Array.from(app.storage),before);
+  const loss=open(app,"dawn:riven");
+  await fight(app,true);
+  assert.deepEqual(loss,[false]);
+  await returnToWorld(app);
+  assert.equal(collection(app)[0].xp,starter.xp);
+  for(const id of ["dawn:riven","dawn:riven","route:14:9"]){
+    assert.ok(app.bridge.party("centre"));
+    const win=open(app,id);
+    await fightWithBreaker(app,win);
+    assert.deepEqual(win,[true],id);
+    await returnToWorld(app);
+    assert.equal(app.bridge.read(),save);
+  }
+});

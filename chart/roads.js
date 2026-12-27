@@ -84,7 +84,11 @@ const petalCrew=['nellie','kit','amari','sylvie','jiro','maeve','jonas','isla','
 const petalZone=k=>k===10?4:k===11?9:k;
 const pearlZone=k=>k===30?2:k===31?6:Math.floor(k/3);
 const newPetal=()=>({step:0,rivals:[],found:[],used:0,halts:[],legacy:false});
-const newRoads=()=>({petal:newPetal(),rift:newRift(),trench:newTrench(),shoals:newShoals(),strait:newStrait(),marsh:newMarsh(),foundry:newRun(),cloud:newCloud(),aurora:newAurora(),copper:newCopper(),fern:newFern(),cut:newCut(),steps:newSteps(),won:[],beaten:[],notes:[],active:-1,back:false,pier:{power:false,angler:false,found:[],used:0}});
+const dawnCrew=['lux','kip','raine','sol','orin','ness'];
+const dawnZones=[0,2,3,5,7,9];
+const featherZone=k=>k===30?3:k===31?7:Math.floor(k/3);
+const newDawn=()=>({step:0,found:[],halts:[],rivals:[],used:0,riven:false});
+const newRoads=()=>({dawn:newDawn(),petal:newPetal(),rift:newRift(),trench:newTrench(),shoals:newShoals(),strait:newStrait(),marsh:newMarsh(),foundry:newRun(),cloud:newCloud(),aurora:newAurora(),copper:newCopper(),fern:newFern(),cut:newCut(),steps:newSteps(),won:[],beaten:[],notes:[],active:-1,back:false,pier:{power:false,angler:false,found:[],used:0}});
 function restoreRoads(data){
  const r=newRoads();
  // Before routes existed, reaching the coast by ferry was the first crossing.
@@ -259,6 +263,18 @@ function restoreRoads(data){
   p.found=ids(v?.found,32).filter(k=>pearlZone(k)<=n);
   if(Number.isInteger(v?.used))p.used=clamp(v.used,0,p.found.length)
  }
+ // Each old checkpoint already cleared grants its memory for replay.
+ // A pending puzzle can be at most one step ahead of the last win.
+ if(crossings[14]&&r.won.includes(13)){
+  const p=r.dawn,v=s.dawn,wins=r.won.includes(14)?10:r.beaten[14]||0;
+  p.step=wins+Number(wins<10&&v?.step===wins+1);
+  const ids=(list,count)=>Array.isArray(list)?Array.from({length:count},(_,k)=>k).filter(k=>list.includes(k)):[];
+  p.halts=ids(v?.halts,Math.min(wins+1,10));
+  p.found=ids(v?.found,32).filter(k=>featherZone(k)<=wins);
+  if(Number.isInteger(v?.used))p.used=clamp(v.used,0,p.found.length);
+  if(Array.isArray(v?.rivals))p.rivals=dawnCrew.filter((key,k)=>dawnZones[k]<=wins&&v.rivals.includes(key));
+  p.riven=wins===10&&v?.riven===true
+ }
  if(Number.isInteger(s.active)&&crossings[s.active]&&s.active<=r.won.length){
   r.active=s.active;r.back=!!s.back&&r.won.includes(s.active)
  }
@@ -363,6 +379,11 @@ function placeRoad(resume){
   progress.roads.petal??=restoreRoads(progress).petal;
   moonpetalWay.setNames()
  }
+ if(i===14){
+  // Reconcile older checkpoint records and direct previews on route entry.
+  if(!progress.roads.dawn||progress.roads.dawn.step<roadWins(i))progress.roads.dawn=restoreRoads(progress).dawn;
+  dawnAscent.setNames()
+ }
  areaNames.trail='R'+d.number+'  ·  '+d.name;
  for(const o of roadRivals())names[o.kind]=routeTrainer(i,o.n).name;
  const x=back?roadWidth(i)-7:won.includes(i)?(resume?roadWidth(i)-9:6):i===0&&progress.roads.pier.power?31:i===1&&progress.roads.steps.clear?67:roadWins(i)?rivalX(i,roadWins(i)-1)+3:6;
@@ -377,6 +398,7 @@ function placeRoad(resume){
  if(i===11&&!resume&&!back&&!roadWins(i)&&!progress.roads.trench.step)pearlTrench.arrive();
  if(i===12&&!resume&&!back&&!roadWins(i)&&!progress.roads.rift.step)cinderfallRift.arrive();
  if(i===13&&!resume&&!back&&!roadWins(i)&&!progress.roads.petal.step)moonpetalWay.arrive();
+ if(i===14&&!resume&&!back&&!roadWins(i)&&!progress.roads.dawn.step)dawnAscent.arrive();
  hasMoved=true
 }
 function leaveRoad(east){
@@ -402,8 +424,9 @@ function travelKnown(i){
 // IDs without a suffix keep the original route leader and seeded lineup.
 function rivalCount(i){return 2+Math.round(8*i/14)}
 // Subsequent crossings keep their original growth curve once it overtakes the Steps.
-function roadWidth(i){return i===0?63:i===5?120:i===6?128:i===7?144:i===8?160:i===9?176:i===10?192:i===11?216:i===12?240:i===13?256:Math.max(95+i,57+8*i)}
+function roadWidth(i){return i===0?63:i===5?120:i===6?128:i===7?144:i===8?160:i===9?176:i===10?192:i===11?216:i===12?240:i===13?256:i===14?304:Math.max(95+i,57+8*i)}
 function rivalX(i,n){
+ if(i===14)return 24+28*n;
  if(i===13)return 20+26*n;
  if(i===11||i===12)return 18+24*n;
  if(i===10)return 16+22*n;
@@ -441,7 +464,7 @@ function roadObjects(){
   sign('westRoad',i===1?'Brinebell Cove':i===3?'Emberfall':districts[i].name,4,roadY(i,4),'Travel'),
   sign('eastRoad',districts[i+1].name,east,roadY(i,east),'Travel'),
   sign('roadNote',notes.includes(i)?'Chart scrap ✓':'Chart scrap',world.post.x,world.post.y,notes.includes(i)?'Read':'Look',42,31),
-  ...(i===0?pier.objects():i===1?steps.objects():i===2?cut.objects():i===3?fern.objects():i===4?copper.objects():i===5?aurora.objects():i===6?cloudwalk.objects():i===7?foundryRun.objects():i===8?lanternMarsh.objects():i===9?beaconStrait.objects():i===10?mirrorShoals.objects():i===11?pearlTrench.objects():i===12?cinderfallRift.objects():i===13?moonpetalWay.objects():[])]
+  ...(i===0?pier.objects():i===1?steps.objects():i===2?cut.objects():i===3?fern.objects():i===4?copper.objects():i===5?aurora.objects():i===6?cloudwalk.objects():i===7?foundryRun.objects():i===8?lanternMarsh.objects():i===9?beaconStrait.objects():i===10?mirrorShoals.objects():i===11?pearlTrench.objects():i===12?cinderfallRift.objects():i===13?moonpetalWay.objects():i===14?dawnAscent.objects():[])]
 }
 function roadGoal(){
  const {active:i,won,back}=progress.roads,n=roadWins(i);
@@ -449,6 +472,7 @@ function roadGoal(){
  if(i===11&&pearlTrench.tracing())return pearlTrench.goal();
  if(i===12&&cinderfallRift.tracing())return cinderfallRift.goal();
  if(i===13&&moonpetalWay.tracing())return moonpetalWay.goal();
+ if(i===14&&dawnAscent.tracing())return dawnAscent.goal();
  if(i===9&&beaconStrait.tracing())return beaconStrait.goal();
  if(i===8&&lanternMarsh.tracing())return lanternMarsh.goal();
  if(i===7&&foundryRun.tracing())return foundryRun.goal();
@@ -470,10 +494,12 @@ function meetRoad(o){
  if(i===11&&o.trench)return pearlTrench.meet(o);
  if(i===12&&o.rift)return cinderfallRift.meet(o);
  if(i===13&&o.petalWay)return moonpetalWay.meet(o);
+ if(i===14&&o.dawnWay)return dawnAscent.meet(o);
  if(i===10&&o.kind.startsWith('roadRival')&&mirrorShoals.locked(o.n))return go(roadGoal().target);
  if(i===11&&o.kind.startsWith('roadRival')&&pearlTrench.locked(o.n))return go(roadGoal().target);
  if(i===12&&o.kind.startsWith('roadRival')&&cinderfallRift.locked(o.n))return go(roadGoal().target);
  if(i===13&&o.kind.startsWith('roadRival')&&moonpetalWay.locked(o.n))return go(roadGoal().target);
+ if(i===14&&o.kind.startsWith('roadRival')&&dawnAscent.locked(o.n))return go(roadGoal().target);
  if(i===9&&o.strait)return beaconStrait.meet(o);
  if(i===9&&o.kind.startsWith('roadRival')&&beaconStrait.locked(o.n))return go(roadGoal().target);
  if(i===8&&o.marsh)return lanternMarsh.meet(o);
@@ -508,6 +534,7 @@ function challengeRoad(i){
  if(i===11&&pearlTrench.locked(n))return;
  if(i===12&&cinderfallRift.locked(n))return;
  if(i===13&&moonpetalWay.locked(n))return;
+ if(i===14&&dawnAscent.locked(n))return;
  if(i===9&&beaconStrait.locked(n))return;
  if(i===8&&lanternMarsh.locked(n))return;
  if(i===7&&foundryRun.locked(n))return;
@@ -527,6 +554,7 @@ function endRouteBattle(i,won){
   if(i===11&&(n>roadWins(i)||pearlTrench.locked(n)))return;
   if(i===12&&(n>roadWins(i)||cinderfallRift.locked(n)))return;
   if(i===13&&(n>roadWins(i)||moonpetalWay.locked(n)))return;
+  if(i===14&&(n>roadWins(i)||dawnAscent.locked(n)))return;
   if(i===9&&(n>roadWins(i)||beaconStrait.locked(n)))return;
   if(i===8&&(n>roadWins(i)||lanternMarsh.locked(n)))return;
   if(i===7&&(n>roadWins(i)||foundryRun.locked(n)))return;
@@ -539,7 +567,8 @@ function endRouteBattle(i,won){
    remember(true)
   }
   openPanel('routeClear',{i,n,again})
- }else if(i===13)moonpetalWay.regroup(n);
+ }else if(i===14)dawnAscent.regroup(n);
+ else if(i===13)moonpetalWay.regroup(n);
  else toast('Your progress is safe. Use Team or Town before retrying.')
  draw()
 }
@@ -591,10 +620,7 @@ function roadY(i,x){
  if(i===2)return 36-Math.round(clamp(x-21,0,14)/2)+Math.round(clamp(x-51,0,20)/2);
  if(i===1)return stepsY(x);
  if(i===0)return 27;
- if(i===14){
-  const d=(x-28)*24/(roadWidth(i)-33),s=Math.max(0,Math.abs(d)-5);
-  return 18-Math.sign(d)*Math.round(s*.36+Math.sin(s*.43)*1.18)
- }
+ if(i===14)return 76-Math.round((x-4)*.08)+Math.round(4*Math.sin((x-4)*Math.PI/56));
  const a=[0,1,-1,1,-1,-1,0,1,-1,1,-1,0,1,0][i];
  const v=(x-28)/(roadWidth(i)-33);
  return 18+Math.round(Math.sin((x-28)*(.19+i%3*.04))*[3,-4,3,-4,3,4,-5,4,3,-4,4,-5,4,-4][i]*Math.min(1,Math.max(0,(Math.abs(x-28)-5)/4))+v*a*2)
@@ -615,6 +641,7 @@ function buildRoad(i){
  if(i===11)return lastTrail=buildPearlTrench();
  if(i===12)return lastTrail=buildCinderfallRift();
  if(i===13)return lastTrail=buildMoonpetalWay();
+ if(i===14)return lastTrail=buildDawnAscent();
  if(i===9)return lastTrail=buildBeaconStrait();
  const W=roadWidth(i),H=38,cv=tileCanvas(W*16,H*16),c=cv.getContext('2d'),r=pencil(c),rand=prng(48717+i*5399);
  const [deep,shallow,foam,turf,hi,edge,dust,flag,shade]=routeTones[i],mc='#24213d',light='#fff7c8';
@@ -635,9 +662,7 @@ function buildRoad(i){
  for(let x=0;x<W;x++)for(let y=0;y<H;y++)if(!path.has(x+','+y))blocked.add(x+','+y);
  const centre=x=>roadY(i,clamp(Math.floor(x/16),3,W-4))*16+8;
  const falls=[];
- if(i===14){
-  dawnTerrain(c,cv,path,post,centre,glints);
- }else{
+ {
  r(0,0,W*16,H*16,deep);
  // Ripple bands with irregular shallow banks. Ash, sea, mist or clouds depending on region.
  for(let k=0;k<1550;k++){
@@ -993,7 +1018,7 @@ function roadDetails(c,t){
  if(i===11)pearlTrench.paint(c,t);
  if(i===12)cinderfallRift.paint(c,t);
  if(i===13)moonpetalWay.paint(c,t);
- if(i===14)dawnDetails(c,t);
+ if(i===14)dawnAscent.paint(c,t);
  for(const [x,y,k] of world.surf){
   if(world.blocked.has(Math.floor(x/16)+','+Math.floor(y/16))&&Math.sin(k+t/431)>.62)r(x+Math.sin(k+t/508)*5,y,4+k%5,1,'#fffcd7ae')
  }
@@ -1014,213 +1039,3 @@ function roadDetails(c,t){
   }
  }
 }
-
-// Dawn Ascent. The west end hangs below the last storm. The bridge climbs
-// into direct sunlight, where the gate is visible beyond the final arch.
-function dawnTerrain(c,cv,path,post,centre,glints){
- const {sin,cos,hypot,PI,abs,round,min,max,floor,sqrt}=Math;
- const W=cv.width,H=cv.height,image=c.createImageData(W,H),pix=new Uint32Array(image.data.buffer);
- const seed=prng(160015),n=k=>floor(seed()*k),glow=[];
- const dark='#121533',ink='#222144',slate='#42416f',blue='#685e96',lilac='#9886ce',pearl='#fffae1';
- const bronze='#743750',rust='#b25035',amber='#ed8a38',gold='#ffc851',sun='#fff695',aqua='#74faff';
- const brass=[dark,bronze,rust,amber,gold,sun,pearl],basalt=[dark,ink,slate,blue,lilac,'#eed9f4',pearl];
- const pal=Object.create(null);
- function color(k){
-  if(pal[k])return pal[k];
-  const a=parseInt(k.slice(1),16);
-  return pal[k]=new Uint32Array(new Uint8Array([a>>16,a>>8,a,255]).buffer)[0]
- }
- function r(x,y,w,h,k){
-  const l=max(0,round(x)),u=max(0,round(y)),a=min(W,round(x+w)),b=min(H,round(y+h));
-  if(a<=l||b<=u)return;
-  const col=color(k);
-  for(let j=u;j<b;j++)pix.fill(col,j*W+l,j*W+a)
- }
- function oval(x,y,a,b,k){
-  b=round(b);
-  for(let j=-b;j<=b;j++){
-   const d=round(a*sqrt(1-(j/(b+.32))**2));
-   r(x-d,y+j,2*d+1,1,k)
-  }
- }
- const dot=(x,y,d,k)=>oval(x,y,d,d,k);
- const star=(x,y,d,k)=>{r(x-d,y,d*2+1,1,k);r(x,y-d,1,d*2+1,k);r(x-1,y-1,3,3,k)};
- function block(x,y,w,h,p=basalt){
-  r(x-1,y-1,w+2,h+2,p[0]);r(x,y,w,h,p[1]);r(x+1,y,w-2,h-2,p[3]);
-  r(x+1,y,w-3,2,p[5]);r(x+2,y+2,2,h-4,p[4]);r(x+6,y+3,w-9,h-6,p[2])
- }
- function jewel(x,y,d){
-  for(const [j,k] of [dark,amber,sun,ink,'#3989bd',aqua,pearl].entries())dot(x,y,d-j,k);
-  star(x,y,4,pearl);glow.push([x,y,d*2,'#6cfcff6b']);glints.push([x,y+1])
- }
- const bands=['#101438','#171f4d','#27306b','#413c80','#584890','#7b5296','#a95e97','#e57485','#f98e71','#ffb969','#ffdc7d','#ffefa7','#fff8ce'];
- for(let y=0;y<H;y+=2)for(let x=0;x<W;x+=2){
-  const distance=hypot((x-751)*.58,y-118),k=max(0,min(12,round(17-distance*.041+sin(x*.04+y*.064)*.35+sin(x*.11+y*.12)*.16)));
-  r(x,y,2,2,bands[k])
- }
- for(let j=0;j<1500;j++){
-  const x=n(W),y=n(375);
-  if(j%22===0)star(x,y,n(4)+1,sun);else r(x,y,1+n(2),1,j%3?pearl:lilac)
- }
- for(let x=0;x<W;x+=2){
-  const y=76+sin(x*.026)*14+cos(x*.045)*8,span=18+sin(x*.027)*12+n(8);
-  for(let j=0;j<span;j++)r(x,y-j,2,1,['#ffed8f','#fcab84','#ea899d','#bc75aa','#8668a3'][floor(j/span*5)])
- }
- // Celestial rays and distant fragments of volcanic rock.
- for(let j=0;j<44;j++){
-  const a=j*.143,u=cos(a),v=sin(a);
-  for(let d=66;d<258;d+=3)r(747+u*d,106+v*d,3,3,j%2?sun:'#fff7d7')
- }
- function island(x,y,d,h){
-  for(let j=-d;j<=d;j++){
-   const l=round(h*(1-.85*abs(j/d)))+n(5);
-   r(x+j,y,1,l,[dark,ink,slate,blue][max(0,round(1.2+sin(j*.65)+j/d))]);
-   if(j%4===1)r(x+j,y+l-1+n(8),2,2,amber)
-  }
-  oval(x,y,d,6,dark);oval(x,y-2,d-2,5,rust);oval(x,y-4,d-4,3,sun);
-  for(let i=-1;i<=1;i++){
-   const u=x+round(d*i*.56),a=n(16)+13;
-   block(u-4,y-a-4,9,a);block(u-6,y-a-6,13,5,brass);
-   star(u,y-a-9,4,pearl)
-  }
- }
- island(66,146,46,62);island(352,105,35,49);island(508,147,55,67);island(141,196,20,26);
- // Layered thunderheads. Several slopes pass behind and below the bridge.
- for(let row=0;row<7;row++){
-  for(let x=-60;x<W+68;x+=15+n(37)){
-   const y=207+row*84+45*sin(x*.025+row)+n(18),d=34+n(36);
-   const f=max(0,min(8,round(x/78)-row));
-   const p=f<3?['#a9b6f4','#737ec9','#5655a2','#3e4082','#282f67','#141d48']:
-    f<6?['#ffdbcc','#dcabd8','#9a83d5','#6a63b8','#514a91','#3b3372']:
-    ['#ffffcf','#ffe5ad','#ffbf9c','#e094af','#ad7abb','#7968b1'];
-   for(let j=0;j<6;j++)oval(x+4*j,y+j*6,d,d*.62,p[j]);
-   for(let j=0;j<6;j++){
-    const px=x+n(d*2)-d,py=y+32+n(34);
-    r(px,py,14+n(d),2,p[2+n(3)])
-   }
-  }
- }
- // A double chain passes through each pair of pylons. Bright links alternate
- // with foreshortened links so the twist remains legible while scrolling.
- function chain(x,y,u,v,sag){
-  const steps=round((hypot(u-x,v-y)+sag*.63)/10);
-  for(let j=0;j<=steps*12;j++){
-   const t=j/(steps*12),a=x+(u-x)*t,b=y+(v-y)*t+sag*4*t*(1-t);
-   r(a-2,b-2,5,5,dark);r(a-1,b-1,3,3,amber)
-  }
-  for(let j=0;j<=steps;j++){
-   const t=j/steps,a=x+(u-x)*t,b=y+(v-y)*t+sag*4*t*(1-t),d=j%2?3:6;
-   oval(a,b,9,d+1,dark);oval(a,b,8,d,bronze);oval(a,b-1,7,d-1,gold);
-   if(d>3){oval(a,b,5,d-2,rust);oval(a,b,4,d-3,dark)}
-   r(a-4,b-d,7,1,pearl)
-  }
- }
- chain(-33,-55,196,113,37);chain(196,113,371,-43,53);
- chain(414,-48,527,62,29);chain(527,62,662,-47,38);
- for(const [x,y] of [[196,113],[527,62]]){
-  jewel(x,y,13);
-  for(let j=0;j<6;j++)block(x-3,y+12+j*8,7,9,brass);
-  jewel(x,y+61,9)
- }
- // The two wings are made from individually inlaid feathers.
- const cx=753,cy=99;
- for(const s of [-1,1])for(let j=0;j<6;j++){
-  const len=124-j*17;
-  for(let k=0;k<len;k++){
-   const f=k/len,u=cx+s*(50+k),v=cy-8+j*9-(65-6*j)*f*f,d=round(11*(1-f*f))+1;
-   r(u,v-d,2,d*2+2,dark);r(u,v-d+2,2,d*2-2,rust);
-   r(u,v-d+2,2,d*1.64,gold);r(u,v-d+2,2,d,pearl);
-   if(j%2===0)r(u,v,2,d*.5,sun)
-  }
- }
- for(const [d,k] of [[75,dark],[73,gold],[71,sun],[68,ink],[65,slate],[58,dark],[55,amber],[52,sun],[50,ink],[47,'#f27971'],[44,'#ffa947'],[40,'#ffd45f'],[34,sun],[28,pearl]])dot(cx,cy,d,k);
- for(let j=0;j<32;j++){
-  const a=PI*j/16,x=cos(a),y=sin(a);
-  if(j%4===0){
-   for(let k=0;k<27;k++){
-    const d=round(10*(1-k/27)),u=cx+(k+65)*x,v=cy+(k+65)*y;
-    for(let i=-d;i<=d;i++)r(u-y*i,v+x*i,3,3,abs(i)===d?dark:i<0?gold:rust)
-   }
-   jewel(cx+62*x,cy+62*y,9)
-  }else{dot(cx+62*x,cy+62*y,4,dark);dot(cx+62*x,cy+62*y,2,gold)}
-  for(let k=0;k<36;k++)r(cx+k*x,cy+k*y,3,3,pearl)
- }
- for(let j=-43;j<=43;j++){
-  const d=round(2+23*(1-abs(j/43))**4);
-  r(cx-d,cy+j,2*d+1,1,ink);r(cx+j,cy-d,1,2*d+1,ink)
- }
- jewel(cx,cy,15);glow.push([cx,cy,64,'#ffd1766e']);
- // Suspended stone stairs, beacon platforms, and chain counterweights.
- const anchors=[4,16,24,32,43,52];
- while(anchors.at(-1)<cv.width/16-5)anchors.push(Math.min(anchors.at(-1)+12,cv.width/16-5));
- for(const [j,a] of [-3,...anchors].entries()){
-  const b=anchors[j]??(cv.width/16+5);
-  const x=px(a),u=px(b),y=centre(x)+27,v=centre(u)+27;
-  chain(x,y,u,v,58);
-  chain(x,y+8,u,v+8,124)
- }
- for(const x of anchors){
-  const u=px(x),v=centre(u);
-  block(u-14,v+30,29,75);block(u-19,v+44,39,12,brass);block(u-17,v+98,35,10,brass);
-  for(let j=0;j<49;j++){
-   const d=round(15*(1-j/49));
-   r(u-d,v+108+j,2*d+1,1,dark);r(u-d+1,v+108+j,d,1,slate);r(u,v+108+j,2,1,gold)
-  }
-  jewel(u,v+73,11)
- }
- for(const [x,y,a,b] of [[px(post.x),py(post.y),55,40],[px(28),py(18),105,62]]){
-  for(let j=0;j<9;j++)oval(x,y+22-j*3,a,b,[dark,slate,ink,amber,gold,dark,lilac,ink,slate][j]);
-  for(const k of [-1,1]){
-   const u=x+(a-14)*k;
-   block(u-6,y-55,13,61);block(u-10,y-57,21,9,brass);jewel(u,y-62,11)
-  }
- }
- for(const cell of path){
-  const [x,y]=cell.split(',').map(Number);
-  if(!path.has(x+','+(y+1))){
-   block(x*16,y*16+14,16,19);block(x*16,y*16+18,16,5,brass)
-  }
- }
- for(const cell of path){
-  const [x,y]=cell.split(',').map(Number),u=x*16,v=y*16;
-  const edge=(dx,dy)=>!path.has((x+dx)+','+(y+dy));
-  r(u,v,16,16,ink);r(u+1,v,15,15,blue);r(u+1,v+1,14,13,(x+y)%2?'#a7a0d5':'#c7b8da');
-  r(u+1,v,14,1,pearl);r(u+1,v+1,1,13,'#eee1e3');
-  for(let t=0;t<4;t++)r(u+2+n(10),v+2+n(10),2,1,'#b797c9');
-  if(y===roadY(14,x)){
-   r(u,v+6,16,4,amber);r(u,v+7,16,2,sun);
-   if(x%3===0)for(let j=-6;j<=6;j++){
-    const d=6-abs(j);r(u+8-d,v+7+j,d*2+1,1,ink);r(u+9-d,v+7+j,d*2-1,1,d<4?gold:sun)
-   }
-  }
-  for(const s of [-1,1]){
-   if(edge(0,s))block(u+1,v+(s<0?0:11),14,4,brass);
-   if(edge(s,0))r(u+(s<0?0:13),v,3,16,gold)
-  }
- }
- for(const x of [7,12,20,36,40,48]){
-  const u=px(x),v=centre(u);
-  block(u-4,v-56,9,32);block(u-7,v-59,15,5,brass);
-  jewel(u,v-63,9);jewel(u,v+42,9)
- }
- c.putImageData(image,0,0);
- for(const [x,y,d,col] of glow){
-  const fade=c.createRadialGradient(x,y,0,x,y,d);
-  fade.addColorStop(0,col);fade.addColorStop(1,col.slice(0,7)+'00');
-  c.fillStyle=fade;c.fillRect(x-d,y-d,d*2,d*2)
- }
-}
-function dawnDetails(c,t){
- const r=pencil(c),{sin,cos,round,PI}=Math;
- for(let j=0;j<36;j++){
-  const a=j*PI/18+t*.00043,d=44+3*cos(j*5+t/650);
-  r(753+cos(a)*d,99+sin(a)*d,2,2,j%2?'#fffedc':'#ffe6a1')
- }
- for(let j=0;j<100;j++){
-  const f=(j*.681+t/6170)%1,x=(j*67)%920+32*sin(f*3+j),y=(j*47)%602+83-174*f;
-  const d=1+round(2*f);
-  r(x,y,d,d,j%3?'#fffcc5':'#ffb441');
-  if(j%7===0){r(x-2,y+1,d+4,1,'#fff6b5');r(x+1,y-2,1,d+4,'#fffdfa')}
- }
-}
-;

@@ -830,6 +830,7 @@ function regionMap(){
  if(onRoad()&&progress.roads.active===11)return pearlTrench.map(modal);
  if(onRoad()&&progress.roads.active===12)return cinderfallRift.map(modal);
  if(onRoad()&&progress.roads.active===13)return moonpetalWay.map(modal);
+ if(onRoad()&&progress.roads.active===14)return dawnAscent.map(modal);
  if(onRoad()&&progress.roads.active===6)return cloudwalk.map(modal);
  if(onRoad()&&progress.roads.active===1)return steps.map(modal);
  if(onRoad()&&progress.roads.active===0)return pier.map();

@@ -135,7 +135,7 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
   // Pin only the scanner's random reward seed so each scenario remains reproducible.
   // Production uses crypto.getRandomValues without this fixture.
   const fixtureSeeds={"9900000000011":[62,176,257],"9900000000097":[1,21,45],"9900000000141":[37,43,47],"9900000000219":[51,72,81],"5901234123457":[80,142,330],"9900000000851":[88,104,119],"9900000000028":[48,69,109],"9900000000059":[182,313,445],"9900000000004":[33,105,106],"9900000010157":[66,145,149],"9900000010829":[9,29,100],"9900000010393":[103,191,349],"9900000010331":[6,113,117],"9900000010140":[4,25,95],"9900000010249":[64,111,143]};
-  let fixturePhysical="";
+  let fixturePhysical="",fixtureRequest=0;
   const fixtureSeedCounts=new Map();
   class Scanner {
     constructor() { scanners.push(this); }
@@ -155,7 +155,7 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
   }
   const mock = {
     guestScanRoll: options.guestScanRoll || (async()=>({radiant:false})),
-    crypto:{randomUUID:require("node:crypto").randomUUID,getRandomValues(values){
+    crypto:{randomUUID:()=>"01234567-0123-4123-8123-"+String(++fixtureRequest).padStart(12,"0"),getRandomValues(values){
       const index=fixtureSeedCounts.get(fixturePhysical)||0;
       fixtureSeedCounts.set(fixturePhysical,index+1);
       values[0]=(fixtureSeeds[fixturePhysical]||[37,43,47])[index]??(1000+index);

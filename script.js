@@ -13582,6 +13582,22 @@ function storyOpponentPlan(id){
     const [trainer,squad,maxLevel,area]=rival;
     return {id,title:area+" · "+trainer,trainer,names:squad.split(" "),maxLevel};
   }
+  if(id.startsWith("dawn:")){
+    if(PUBLIC_BETA_CONTENT_LIMITS)return null;
+    const rival={
+      "dawn:lux":["Glider Lux","Gustrel Cindercub Virofang"],
+      "dawn:kip":["Rigger Kip","Ferravex Cragclaw Razorfinn"],
+      "dawn:raine":["Forecaster Raine","Frosttitan Aquavelle Thundermaw"],
+      "dawn:sol":["Keeper Vale","Emberfang Psionyx Mossback"],
+      "dawn:orin":["Diver Orin","Reefrazor Scorpionyx Volcanox"],
+      "dawn:ness":["Navigator Ness","Pearlora Steelarchon Tempestalon"],
+      // Riven reunites his partners from Genesis and the reef for the ascent.
+      "dawn:riven":["Riven","Emberfang Riptalon Tempestalon"]
+    }[id];
+    if(!rival)return null;
+    const [trainer,squad]=rival;
+    return {id,title:"Route 15 · "+trainer,trainer,names:squad.split(" "),maxLevel:100};
+  }
   if(id.startsWith("spring:")){
     if(PUBLIC_BETA_CONTENT_LIMITS)return null;
     const rival={
@@ -13823,6 +13839,23 @@ function storyOpponentPlan(id){
   if(route){
     const i=Number(route[1]),slot=Number(route[2]||0);
     if((PUBLIC_BETA_CONTENT_LIMITS&&i>=2)||slot>=2+Math.round(8*i/14))return null;
+    // Keep Flint's original team. With the six side trails, the sixteen
+    // Dawn Ascent teams now feature every non-mythical species exactly once.
+    if(i===14){
+      const [trainer,squad]=[
+        [rivalTrainerNames[2],routes[14]],
+        ["Tactician Nova","Bouldrake Mourveil Stormvex"],
+        ["Courier Ash","Luminala Terravex Tideclaw"],
+        ["Sailor Kit","Gearmantis Blazetail Venomcoil"],
+        ["Ranger Fern","Cindergeist Frosthorn Coralith"],
+        ["Pilot Sol","Briarhorn Infernodrake Riptalon"],
+        ["Miner Alba","Nebuloom Smokewraith Gravolith"],
+        ["Guide Lark","Tidalume Glacierfang Tremormaw"],
+        ["Scout Rowan","Prismwing Monolithorn Elderbloom"],
+        ["Captain Mira","Abyssalord Lavabastion Astralume"]
+      ][slot];
+      return {id,title:"Route 15 · "+trainer,trainer,names:squad.split(" "),maxLevel:100};
+    }
     const rivals=[...rivalTrainerNames,"Courier Ash","Sailor Kit","Ranger Fern","Pilot Sol","Miner Alba","Guide Lark"];
     const trainer=rivals[(i%4+slot)%rivals.length];
     const names=routes[(i+slot)%routes.length].split(" ");
@@ -13905,6 +13938,9 @@ function launchArenaEncounter(plan,team,finished,preview){
   }
   const pressure=plan.trainer?[0,soloTrainer,.80,1][team.length]:soloEscape ? .40 : soloNella ? .50 : soloRaptor ? .46 : soloTitan ? .86 : soloTempest ? .58 : soloDuel ? .70 : 1;
   const relief=id==="riven" ? .18 : soloEscape ? .50 : soloNella ? .40 : soloRaptor ? .35 : soloDuel ? .20 : 0;
+  // The optional summit rematch asks a little more of a full squad.
+  // A lone starter still gets the normal solo trainer adjustment.
+  const hpScale=(id==="dawn:riven"?[0,.30,.60,.95]:[0,.30,.55,.82])[team.length];
   const foes=plan.names.map((name,index)=>{
     const family=families.find(f=>f.forms.some(form=>form.name===name));
     if(!family)return null;
@@ -13914,7 +13950,7 @@ function launchArenaEncounter(plan,team,finished,preview){
     monster.attack=stats.attack;monster.defence=stats.defence;
     updateMonsterForm(monster);
     // Preserve the full trainer lineup even for a player with only a starter.
-    const maxHP=Math.ceil(getMaxHP(monster)*[0,.30,.55,.82][team.length]);
+    const maxHP=Math.ceil(getMaxHP(monster)*hpScale);
     return {monster,maxHP,hp:maxHP,signal:20,guard:false};
   });
   if(foes.some(m=>!m))return false;
