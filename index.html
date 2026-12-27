@@ -124,6 +124,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <link rel="stylesheet" href="quiet-battle.css?v=20261227-quiet1">
 <link rel="stylesheet" href="bell-battle.css?v=20261227-bell1">
 <link rel="stylesheet" href="solar-battle.css?v=20261227-spring1">
+<link rel="stylesheet" href="vault-battle.css?v=20261227-vault1">
 <link rel="stylesheet" href="port-battle.css?v=20261226-port1">
 <link rel="stylesheet" href="fen-battle.css?v=20261226-fen1">
 <link rel="stylesheet" href="archon-battle.css?v=20261226-iron1">
@@ -1172,6 +1173,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <div id="tempestBattlePulse" role="status" aria-live="polite" hidden></div>
     <div id="quietBattlePulse" role="status" aria-live="polite" hidden></div>
     <div id="solarBattlePulse" role="status" aria-live="polite" hidden></div>
+    <div id="vaultBattlePulse" role="status" aria-live="polite" hidden></div>
     <div id="bellBattlePulse" role="status" aria-live="polite" hidden></div>
     <div id="prismBattlePulse" role="status" aria-live="polite" hidden></div>
     <div id="portBattlePulse" role="status" aria-live="polite" hidden></div>
@@ -1337,9 +1339,9 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="interface-effects.js?v=2"></script>
 <script src="polish-effects.js?v=20261218-battle-no-aura1"></script>
 <script src="game-music.js?v=20261218-audio-mixer1"></script>
-<script src="chart/launcher.js?v=20261227-radiant1"></script>
-<script src="radiant-stones.js?v=20261227-radiant1"></script>
-<script src="script.js?v=20261227-radiant1"></script>
+<script src="chart/launcher.js?v=20261227-vault1"></script>
+<script src="radiant-stones.js?v=20261227-vault1"></script>
+<script src="script.js?v=20261227-vault1"></script>
 <script src="online-battle-view.js?v=20261227-radiant1"></script>
 <script src="battle-hub.js?v=20261218-hub1"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>
@@ -1577,7 +1579,7 @@ function updateArenaClock(){
 async function connectArena(){
  if(arenaConnection)return arenaConnection;
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
- const {connectCloud}=await import('./cloud-save.mjs?v=20261227-radiant1');
+ const {connectCloud}=await import('./cloud-save.mjs?v=20261227-vault1');
  arenaConnection=connectCloud(createClient);return arenaConnection;
 }
 async function loadArenaCollection(transport,userId){

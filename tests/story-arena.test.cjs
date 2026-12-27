@@ -296,7 +296,7 @@ test("Angler Nori is an optional three-foe battle with rematches and no ladder p
 test("same battle controls for a wild sighting, a chapter duel and the final guardian",async()=>{
   for(const [id,opponent] of [["wild:Gustrel","Gustrel"],["duel:nella","Voltrix"],["finale","Krakenor"]]){
     const app=world([{...starter,level:100,xp:0}]);
-    app.bridge.write(JSON.stringify({stage:4,lead:"Tideclaw"}));
+    app.bridge.write(id==="finale"?vaultSlot():JSON.stringify({stage:4,lead:"Tideclaw"}));
     const outcomes=open(app,id);
     assert.match(app.el("enemyBattleMonster").children.find(c=>c.id==="p").textContent,new RegExp(opponent));
     assert.equal(app.el("specialButton").hidden,false);
@@ -3052,4 +3052,167 @@ test("A legacy Dawn crossing can preview, lose to and retry Riven without losing
     await returnToWorld(app);
     assert.equal(app.bridge.read(),save);
   }
+});
+
+function vaultSlot(changes={}){
+  return JSON.stringify({stage:4,area:"skyvault",roads:{active:-1,won:Array.from({length:15},(_,i)=>i)},
+    origin:{done:true},finale:{knockVersion:1,echoes:5,arrived:true,met:true,open:true,seals:["reef","crater","hollow"],...changes}});
+}
+async function answerVault(app,result){
+  const state=app.el("battleArena").dataset;
+  for(let i=0;i<32&&!result.length;i++){
+    await app.el(state.vaultState==="undertow"?"defendButton":"attackButton").click();
+    while(app.nextBattleDelay()&&app.nextBattleDelay()!==3600)app.advanceBattle();
+  }
+}
+
+test("Krakenor requires the Sky Vault, all three seals and the completed ascent",()=>{
+  const app=world();
+  const good=JSON.parse(vaultSlot());
+  for(const bad of [{area:"awakening"},{origin:{done:false}},{roads:{...good.roads,active:14}},
+    {roads:{active:-1,won:good.roads.won.slice(0,14)}},...[{met:false},{arrived:false},{open:false},
+    {echoes:4},{seals:["reef","reef","hollow"]}].map(change=>JSON.parse(vaultSlot(change)))]){
+    app.bridge.write(JSON.stringify({...good,...bad}));
+    const before=Array.from(app.storage);
+    assert.equal(app.bridge.battle("finale",()=>assert.fail("locked")),false);
+    assert.deepEqual(Array.from(app.storage),before);
+  }
+  assert.equal(app.bridge.plan("finale").maxLevel,100);
+  assert.equal(app.bridge.plan("finale").boss,true);
+});
+
+test("Krakenor's chains hold against repeated attacks and reset on a healed retry",async()=>{
+  const app=world([{...starter,level:100}]);
+  app.bridge.write(vaultSlot());
+  const result=open(app,"finale"),state=app.el("battleArena").dataset;
+  await fight(app);
+  assert.deepEqual(result,[false]);
+  assert.equal(state.vaultChains,"2");
+  await returnToWorld(app);
+  assert.equal(state.vaultState,undefined);
+  assert.equal(state.vaultChains,undefined);
+  assert.equal(app.el("vaultBattlePulse").hidden,true);
+  assert.ok(app.bridge.party("centre"));
+  const retry=open(app,"finale");
+  await answerVault(app,retry);
+  assert.deepEqual(retry,[true]);
+  assert.equal(collection(app).length,1);
+});
+
+test("Guard on the fourth knock releases one chain per cycle and gives a free strike",async()=>{
+  const app=world([{...starter,level:95}]);
+  app.bridge.write(vaultSlot());
+  const result=open(app,"finale"),state=app.el("battleArena").dataset;
+  const prompt=app.el("vaultBattlePulse"),hp=()=>app.el("playerHealthText").textContent;
+  const strike=()=>app.el("attackButton").click();
+  for(const chains of [2,1]){
+    assert.equal(state.vaultChains,String(chains));
+    if(chains===2)assert.match(prompt.textContent,/Knock 1\/4/);
+    const initial=hp();
+    await strike();
+    if(chains===1)assert.equal(hp(),initial);
+    assert.match(prompt.textContent,/Knock 2\/4/);
+    await strike();
+    assert.match(prompt.textContent,/Guard NEXT turn/);
+    await strike();
+    assert.equal(state.vaultState,"undertow");
+    assert.match(prompt.textContent,/Guard now/);
+    const before=hp();
+    await app.el("defendButton").click();
+    assert.equal(hp(),before);
+    assert.match(app.el("battleLog").textContent,/Timed Guard breaks/);
+    assert.equal(app.el("overloadValue").textContent,"Ready");
+    assert.equal(state.vaultChains,String(chains-1));
+    assert.equal(state.vaultState,"open");
+    assert.match(prompt.textContent,/Free hit/);
+    assert.deepEqual(result,[]);
+  }
+  await answerVault(app,result);
+  assert.deepEqual(result,[true]);
+  assert.match(prompt.textContent,/answers the fourth knock/);
+});
+
+test("Krakenor repeats a missed fourth beat and keeps the cue through a free Phase Shield",async()=>{
+  const app=world([{...starter,level:55}]);
+  app.bridge.write(vaultSlot({knockVersion:undefined,echoes:undefined,won:true}));
+  const result=open(app,"finale"),state=app.el("battleArena").dataset;
+  const panel=app.el("overloadPanel"),pulse=app.el("vaultBattlePulse");
+  const action=key=>app.el(key).click();
+  for(let i=0;i<3;i++)await action("defendButton");
+  assert.equal(state.vaultState,"undertow");
+  await action("attackButton");
+  assert.match(app.el("battleLog").textContent,/Abyssal Undertow/);
+  assert.equal(state.vaultChains,"2");
+  for(let i=0;i<3;i++)await action("attackButton");
+  assert.equal(state.vaultState,"undertow");
+  assert.equal(app.el("overloadValue").textContent,"Ready");
+  const cue=pulse.textContent;
+  await panel.listeners.click[0]({target:{closest:()=>({dataset:{overload:"firewall"}})},currentTarget:panel});
+  assert.equal(pulse.textContent,cue);
+  await action("defendButton");
+  assert.equal(state.vaultChains,"1");
+  assert.equal(app.el("overloadValue").textContent,"Ready");
+  await action("attackButton");
+  assert.match(app.el("battleLog").textContent,/Open tide!/);
+  await action("attackButton");
+  assert.match(app.el("battleLog").textContent,/Phase Shield blocked Krakenor/);
+  assert.doesNotMatch(app.el("battleLog").textContent,/Open tide!/);
+  await answerVault(app,result);
+  assert.deepEqual(result,[true]);
+});
+
+test("Krakenor preview leaves all rewards and story HP untouched, including the final animation",async()=>{
+  const app=world([{...starter,level:80}],{manualBattleClock:true});
+  app.browserWindow.matchMedia=()=>({matches:false});
+  const before=Array.from(app.storage),result=[];
+  assert.equal(app.bridge.practice("finale",won=>result.push(won)),true);
+  await answerVault(app,result);
+  assert.deepEqual(result,[true]);
+  assert.equal(app.nextBattleDelay(),3600);
+  assert.equal(app.el("battleResult").style.display,"none");
+  assert.doesNotMatch(app.el("vaultBattlePulse").textContent,/answers the fourth knock/);
+  app.advanceBattle();
+  assert.equal(app.el("battleResult").style.display,"block");
+  await returnToWorld(app);
+  assert.deepEqual(Array.from(app.storage),before);
+});
+
+test("A solo Tideclaw or a three-member team can free Krakenor with basic attacks and Guard",async()=>{
+  const fire={...starter,barcode:"5901234123457",name:"Emberfang",familyId:"fire"};
+  const ice={...starter,barcode:"9900000000097",name:"Frosthorn",familyId:"ice"};
+  for(const level of [1,35,50,75,90,100])for(const team of [[starter],[starter,fire,ice]]){
+    const app=world(team.map(m=>({...m,level})),{random:frostRandom(level)});
+    app.bridge.write(vaultSlot());
+    const result=open(app,"finale");
+    await answerVault(app,result);
+    assert.deepEqual(result,[true],"Lv "+level+" team "+team.length);
+    assert.equal(collection(app).length,team.length);
+    for(const m of collection(app))assert.ok(m.level>level||m.xp>starter.xp||level===100,m.name);
+    assert.equal(app.read("monsterDiscoveryExpansion")?.rivalCleared||0,0);
+  }
+});
+
+test("Citadel and Vault trainers award real EXP without changing the story or inventory",async()=>{
+  const app=world([{...starter,level:50}]),teams=new Set();
+  const inventory=app.read("monsterInventory");
+  for(let n=0;n<12;n++){
+    const id="vault:"+n,save=JSON.parse(vaultSlot());
+    if(n<8){save.area="awakening";save.finale={arrived:true}}
+    const slot=JSON.stringify(save);
+    app.bridge.write(slot);
+    const plan=app.bridge.plan(id);
+    assert.equal(plan.names.length,3);
+    assert.ok(app.bridge.party("centre"));
+    const result=open(app,id);
+    teams.add(plan.trainer);
+    assert.ok(app.el("battleLog").textContent.includes(plan.trainer));
+    await fightWithBreaker(app,result);
+    assert.deepEqual(result,[true],id);
+    assert.ok(Number(metrics(app)["Squad EXP"])>0);
+    await returnToWorld(app);
+    assert.equal(app.bridge.read(),slot);
+  }
+  assert.equal(teams.size,12);
+  assert.equal(collection(app).length,1);
+  assert.deepEqual(app.read("monsterInventory"),inventory);
 });

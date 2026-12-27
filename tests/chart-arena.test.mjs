@@ -5,7 +5,7 @@ import vm from 'node:vm';
 
 const source=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
 const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','copper','aurora','cloudwalk','foundry-run','lantern-marsh','beacon-strait','mirror-shoals','pearl-trench','cinderfall-rift','moonpetal-way','dawn-ascent','fen-heart','iron-rail','moonwake','moon-scenes','emberfall','hollow','spire','frostlock','skyreach',
-  'last-ferry','sky-below','dusk-and-starfall','quiet-minute','first-bell','undersea-and-emberdeep','spring-letters','wellspring','awakening','world','rivals','duels'];
+  'last-ferry','sky-below','dusk-and-starfall','quiet-minute','first-bell','undersea-and-emberdeep','spring-letters','wellspring','last-knock','awakening','world','rivals','duels'];
 const scripts=chapters.map(name=>[name,new vm.Script(source('chart/'+name+'.js'),{filename:name+'.js'})]);
 
 // Check the parent allowlist against the real route previews and story data.
@@ -2505,4 +2505,155 @@ test('Six sky crews and Riven settle once each, independently of 32 Wind Feather
  const p=run('restoreRoads(progress).dawn');
  assert.equal(p.used,1);assert.equal(p.rivals.length,6);assert.equal(p.riven,true);
  assert.deepEqual([...p.found],Array.from({length:32},(_,i)=>i));assert.equal(run('roadGoal().target'),'eastRoad')
+});
+
+// Start from the production Dawn Ascent checkpoint. Keep the real story and
+// card actions, omitting canvas artwork and the walk to each interaction.
+function citadelWalk(call='home'){
+ const game=world(),{run,writes,chartHost}=game;
+ run(`chart=()=>({});resize=()=>{};previewFinale();previewMode=finalePreview=false;
+  progress.kiln.call='${call}';progress.origin.lit=shrineOrder(progress.kiln.call);
+  progress.roads.won.push(14);progress.finale.arrived=true;enterRegion('awakening',36,52,'up');
+  const towns={positions:()=>[],blockDeparture:()=>false,beforeBattle:()=>true,refreshAfterBattle(){}};
+  const cream='',aqua='',gold='',ink='',border='',openAtlas=()=>{},closeButton=()=>{};
+  const centered=()=>({x:0,y:0,w:390,h:190,cx:195,b:190}),copy=[];
+  const text=t=>copy.push(t),button=(x,y,w,h,label,fn,style)=>buttons.push({label,fn,style});
+  const renderCard=()=>{buttons=[];copy.length=0;
+   if(modal.type==='map')lastKnock.map(modal);else lastKnock.card(modal);
+   return copy.join(' ')};
+  const selectCard=label=>{
+   renderCard();const a=buttons.find(b=>b.label===label&&b.style!=='off');
+   if(!a)throw Error('Missing '+label+' on '+(modal.page||modal.type));
+   a.fn()
+  };`);
+ chartHost.read=()=>JSON.stringify(writes.at(-1));
+ const visit=kind=>run("closePanel();interact(objectFor('"+kind+"'))");
+ const select=label=>run('selectCard('+JSON.stringify(label)+')');
+ const target=id=>assert.equal(run('finaleGoal().target'),id);
+ const reload=()=>run('progress=readProgress();progress.finale');
+ return {...game,visit,target,select,reload}
+}
+
+test('The Fourth Knock follows both signals through five clues, three anchors and both homecomings',()=>{
+ for(const call of ['home','below']){
+  const {run,visit,target,select,reload,settle,writes,requests,chartHost}=citadelWalk(call);
+  const home=call==='home',guide=home?'skyLyra':'skyRiven';
+  const anchors=home?['reef','crater','hollow']:['hollow','crater','reef'];
+  const choices=[['Ring','Ring','Ring',home?'Home':'Below'],['+1 min','+1 min','Set'],
+   home?['Reef','Crater','Hollow']:['Hollow','Crater','Reef'],home?['Right','Right','Focus']:['Left','Left','Focus'],
+   ['Listen','Listen','Listen','Guard']];
+  target(guide);visit(home?'skyRiven':'skyLyra');target(guide);
+  visit('knockSite0');assert.equal(run('modal.type'),'dialogue');
+  visit(guide);visit('knockSite2');assert.equal(run('modal.type'),'dialogue');
+  for(const [n,keys] of choices.entries()){
+   const id='knockSite'+n;
+   target(id);visit(n<3?'skyDoor':'skyKeeper');
+   assert.equal(run('modal.type'),'dialogue');assert.equal(requests.length,0);
+   visit(id);const before=writes.length;
+   run('[-1,3,1.5,"1"].forEach(lastKnock.tap)');
+   select(['Home','Set','Crater','Focus','Strike'][n]);
+   assert.equal(run('modal.miss'),true);assert.equal(writes.length,before);target(id);
+   keys.forEach(select);assert.equal(run('modal.page'),'memory');
+   assert.equal(writes.length,before+1);assert.equal(reload().echoes,n+1);
+   visit(id);assert.equal(run('modal.replay'),true);
+   select('Play again');keys.forEach(select);
+   assert.equal(writes.length,before+1,'replay cannot duplicate an echo');
+   if(n<3){
+    const anchor=anchors[n]+'Anchor';
+    target(anchor);visit(anchor);
+    run("for(let j=0;j<9&&!modal.solved;j++){lockMove('hint');lockMove(modal.hint)}");
+    assert.deepEqual([...reload().seals],['reef','crater','hollow'].filter(a=>anchors.slice(0,n+1).includes(a)));
+    if(n===2){
+     target('skyDoor');visit('skyDoor');assert.equal(run('modal.type'),'openingFilm');
+     run('enterSkyVault()');assert.equal(reload().open,true);assert.equal(run('scene'),'skyvault')
+    }
+   }
+  }
+  const battle=()=>{target('skyKeeper');visit('skyKeeper');run('modal.fn()')};
+  battle();settle('finale',{won:false});assert.equal(run('modal.page'),'regroup');
+  assert.equal(reload().won,false);run('lastKnock.reward()');assert.equal(run('modal.page'),'regroup');
+  battle();settle('finale');assert.equal(reload().won,true);
+  assert.match(run("modal.lines.join(' ')"),/Room for one more/);
+  run("modal.fn()");assert.equal(run('modal.page'),'stone');
+  for(const [status,line] of [['issued',/1 Radiant Stone/],['spent',/already used/],['guest',/guest/i],
+    ['retry',/retry/i],['unsaved',/Unable to save/]]){
+   chartHost.stoneStatus=()=>status;assert.match(run('renderCard()'),line)
+  }
+  const ending=home?'sky':'sea';
+  select('Choose a way home');run("chooseHomeward('"+ending+"');finalWindow();knockBack();finishCredits()");
+  const s=reload();assert.equal(s.done,true);assert.equal(s.choice,ending);
+  assert.equal(run('modal.type'),'finaleEnd');
+  const before=writes.length;
+  run('beginReturn();finalWindow();knockBack();finishCredits()');
+  assert.equal(writes.length,before,'the credits cannot reissue the first clear')
+ }
+});
+
+test('All 12 Citadel and Vault squads can be retried and 24 keepsakes give one kit each',()=>{
+ const {run,visit,select,settle,chartHost,writes,reload}=citadelWalk(),species=new Set();
+ for(const inner of [false,true]){
+  if(inner)run("Object.assign(progress.finale,{met:true,open:true,seals:[...anchorIds],echoes:3});enterRegion('skyvault',13,19,'up')");
+  const rivals=run('lastKnock.people()'),finds=run("lastKnock.items().filter(o=>o.guide)");
+  assert.equal(rivals.length,inner?4:8);assert.equal(finds.length,2*rivals.length);
+  for(const rival of rivals){
+   const id='vault:'+rival.n,team=plan(id);
+   assert.equal(team.trainer,rival.name);assert.equal(team.names.length,3);
+   team.names.forEach(name=>species.add(name));
+   const battle=()=>{visit(rival.kind);run('lastKnock.engage()')};
+   battle();settle(id,{won:false});assert.equal(run('modal.page'),'regroup');
+   assert.equal(run('progress.finale.rivals.includes('+rival.n+')'),false);
+   battle();settle(id);battle();settle(id,{checkpoint:false});
+   assert.equal(run('modal.page'),'win')
+  }
+  for(const o of finds){
+   const before=writes.length;
+   visit(o.kind);run('lastKnock.meet(modal.o)');
+   assert.equal(writes.length,before+1);assert.equal(run("objectFor('"+o.kind+"')"),undefined)
+  }
+ }
+ assert.equal(species.size,36);
+ select('Read the last name');assert.equal(run('modal.page'),'secret');assert.match(run('renderCard()'),/Krakenor/);
+ const s=reload();assert.deepEqual([...s.rivals],Array.from({length:12},(_,i)=>i));
+ assert.deepEqual([...s.tokens],Array.from({length:24},(_,i)=>i));assert.equal(s.won,false);
+ const team={order:['a'],roster:[{code:'a',hp:8,max:8}]};
+ chartHost.party=op=>op?false:team;
+ const heal=()=>{run("openPanel('map',{tab:4})");select('Heal · Kit ×24')};
+ heal();team.roster[0].hp=1;heal();assert.equal(run('progress.finale.used'),0);
+ chartHost.party=op=>op?op==='centre':team;
+ run("openPanel('map',{tab:4})");select('Rest in vault');assert.equal(run('progress.finale.used'),0);
+ heal();assert.equal(reload().used,1);assert.equal(run('progress.finale.echoes'),3)
+});
+
+test('Old and untrusted Sky Vault checkpoints cannot invent a clear or import locked finds',()=>{
+ const {run}=citadelWalk();
+ const restored=(changes={},ready=true)=>run(`restoreFinale({finale:{
+  arrived:true,met:true,seals:['reef','crater','hollow'],open:true,won:true,choice:'sea',done:true,
+  ...${JSON.stringify(changes)}}},${ready})`);
+ const old=restored();assert.equal(old.echoes,5);assert.equal(old.done,true);assert.equal(old.choice,'sea');
+ const unfinished=restored({won:false});assert.equal(unfinished.echoes,3);assert.equal(unfinished.open,true);
+ assert.equal(unfinished.choice,'');assert.equal(unfinished.done,false);
+ assert.equal(restored({},false).arrived,false);
+ for(const changes of [{echoes:5},{knockVersion:null,echoes:null},{knockVersion:0,echoes:5},
+   {met:false},{open:false},{seals:['reef','reef','crater']},{won:'true'},
+   ...[-1,0,2,3,4,4.5,6,'5',null,undefined].map(echoes=>({knockVersion:1,echoes}))]){
+  const s=restored(changes);assert.equal(s.won||s.done,false,JSON.stringify(changes));assert.equal(s.choice,'')
+ }
+ const bad={tokens:[-1,0,2,2,'4',16,23,24],rivals:[0,3,3,'6',8,11,12],used:400};
+ const locked=restored({...bad,open:false});
+ assert.deepEqual([...locked.tokens],[0,2]);assert.deepEqual([...locked.rivals],[0,3]);assert.equal(locked.used,2);
+ const unlocked=restored({...bad,used:-2});
+ assert.deepEqual([...unlocked.tokens],[0,2,16,23]);assert.deepEqual([...unlocked.rivals],[0,3,8,11]);assert.equal(unlocked.used,0)
+});
+
+test('Vault previews and stale encounters cannot change a saved journey',()=>{
+ const {run,visit,settle,requests,writes,chartHost}=citadelWalk();
+ const before=writes.length;
+ visit('vaultRival0');run('lastKnock.engage();closePanel()');
+ settle('vault:0',{checkpoint:false});assert.equal(run('progress.finale.rivals.length'),0);
+ run("previewMode=true;Object.assign(progress.finale,{met:true,seals:[...anchorIds],open:true,echoes:5});enterRegion('skyvault',13,19,'up')");
+ visit('vaultRival11');run('lastKnock.engage()');settle('vault:11',{practice:true});
+ visit('keepsake23');visit('skyKeeper');run('modal.fn()');settle('finale',{practice:true});
+ chartHost.stoneStatus=()=>{throw Error('preview read a real reward')};
+ run('modal.fn()');assert.match(run('renderCard()'),/Practice only/);
+ assert.equal(writes.length,before);assert.equal(requests.length,0)
 });

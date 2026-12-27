@@ -1,6 +1,6 @@
 'use strict';
 // Host controls the lifetime and account scope. The world can request a named encounter, never an outcome or a reward.
-window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,details,battle,party,plan,coveSound,moonReward}){
+window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,details,battle,party,plan,coveSound,moonReward,stoneStatus}){
   const byId=id=>document.getElementById(id);
   const button=byId('lostChartLaunch'),dialog=byId('lostChartDialog');
   const viewport=byId('lostChartViewport'),status=byId('lostChartSave'),loading=byId('lostChartLoading');
@@ -93,9 +93,11 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
     function launchEncounter(id,finished,preview){
       if(active!==frame||!ready||parked||(!preview&&sessionOnly)||!battle||
          typeof id!=='string'||typeof finished!=='function'||!canPlay())return false;
+      const vault=id.startsWith('vault:');
+      if(vault&&(beta||!/^vault:(?:[0-9]|1[01])$/.test(id)))return false;
       const spring=id.startsWith('spring:');
       if(spring&&!/^spring:(suki|jem|enid|teo|remi|bea|kip|faye|otso|lark|dara|bo|oona|seth|june|ash)$/.test(id))return false;
-      if(beta&&(spring||id==='origin'))return false;
+      if(beta&&(spring||id==='origin'||id==='finale'))return false;
       const inBell=id.startsWith('bell:')||id==='kiln';
       const bellArea={
         'bell:esme':'emberdeep','bell:toby':'emberdeep','bell:rafe':'emberdeep','bell:gwen':'emberdeep',
@@ -226,6 +228,20 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
         }
         // Rescue and guardian fights reopen from their saved checkpoints.
         // Legacy saves with an open crossing can still rematch the guardian.
+        if(vault||id==='finale'){
+          const {finale,origin,roads}=p;
+          const inner=id==='finale'||Number(id.slice(6))>=8;
+          if(p.area!==(inner?'skyvault':'awakening')||roads?.active!==-1||origin?.done!==true||
+             !Array.isArray(roads.won)||!Array.from({length:15},(_,i)=>i).every(i=>roads.won.includes(i))||
+             finale?.arrived!==true)return false;
+          if(inner){
+            const legacy=!Object.hasOwn(finale,'knockVersion')&&!Object.hasOwn(finale,'echoes');
+            if(finale.met!==true||finale.open!==true||!Array.isArray(finale.seals)||finale.seals.length!==3||
+               !['reef','crater','hollow'].every(k=>finale.seals.includes(k)))return false;
+            if(!legacy&&(finale.knockVersion!==1||!Number.isInteger(finale.echoes)||finale.echoes>5||
+               finale.echoes<(id==='finale'?5:3)))return false;
+          }
+        }
         if(spring||id==='origin'){
           const {origin,kiln,roads}=p;
           if(p.area!==(spring?'wellspring':'sourcehall')||roads?.active!==-1||kiln?.done!==true||
@@ -544,6 +560,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       get reduceMotion(){return reducedMotion()},
       get paused(){return active!==frame||parked},
       get sessionOnly(){return sessionOnly},
+      stoneStatus(){return active===frame&&!sessionOnly&&!beta?stoneStatus?.():'unsaved'},
       details(){return active===frame?details?.():null},
       plan(id){return active===frame?plan?.(id):null},
       // Only the parent grants a fixed reward for a completed, saved request.
@@ -610,7 +627,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261227-radiant1';
+    frame.src='chart/index.html?v=20261227-vault1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();

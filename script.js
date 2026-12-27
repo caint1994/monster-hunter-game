@@ -43,7 +43,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         const [{createClient}, {connectCloud}] = await Promise.all([
           import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
-          import("./cloud-save.mjs?v=20261227-radiant1")
+          import("./cloud-save.mjs?v=20261227-vault1")
         ]);
         const {client} = connectCloud(createClient);
         const session = await readAccountSession(client);
@@ -102,7 +102,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         {accountStorage, seedAccount, replaceAccountSave}, {autosave, openAccountSave}
       ] = await Promise.all([
         import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
-        import("./cloud-save.mjs?v=20261227-radiant1"),
+        import("./cloud-save.mjs?v=20261227-vault1"),
         import("./account-session.mjs?v=137.8.37"),
         import("./account-storage.mjs?v=20261227-radiant1"),
         import("./cloud-autosave.mjs?v=20261227-radiant1")
@@ -238,7 +238,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             throw Error("This backup contains a Radiant that could not be verified for this account. Reconnect or use the original account.");
         };
         radiantStones = window.ScanbornStones?.connect({
-          transport,userId,storage:selectedStorage,isCurrent:()=>!accountEnded,
+          transport,userId,storage:selectedStorage,guestStorage:localStorage,isCurrent:()=>!accountEnded,
           prepare:()=>secureWildSync(),read:()=>secureWildRead(),
           install:remote=>{
             replaceAccountSave(selectedStorage,remote.payload,remote.revision,true);
@@ -377,7 +377,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         : async () => {
           if (!publicClient) {
             const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-            const {connectCloud} = await import("./cloud-save.mjs?v=20261227-radiant1");
+            const {connectCloud} = await import("./cloud-save.mjs?v=20261227-vault1");
             publicClient = connectCloud(createClient, {anonymous: true}).client;
           }
           const {data, error} = await publicClient.rpc("get_community_hunt");
@@ -935,6 +935,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if(leaving.quiet)clearQuietArena();
       if(leaving.caldera)clearBellArena();
       if(leaving.solar)clearSolarArena();
+      if(leaving.vault)clearVaultArena();
       if(leaving.port)clearPortArena();
       settleArenaEncounter(leaving,false);
       battleArena.style.display="none";
@@ -6553,7 +6554,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         beta:PUBLIC_BETA_CONTENT_LIMITS,
         reducedMotion:reducedMotionRequested,
         read:()=>gameStorage.getItem(key),
-        write:value=>gameStorage.setItem(key,value),
+        write(value){
+          gameStorage.setItem(key,value);
+          if(!PUBLIC_BETA_CONTENT_LIMITS)radiantStones?.checkStory();
+        },
+        stoneStatus:()=>radiantStones?.status()||"guest",
         canPlay(){
           if(onlineNativeActive||scannerRevealActive||scannerStarting||scannerBusy)return false;
           if(currentSection==="battleSection"&&currentBattle&&!battleFinished&&battleArena.style.display==="block")return false;
@@ -9768,7 +9773,7 @@ function selectBattleMode(mode) {
   });
   window.addEventListener("online",renderHomeEnergy);
   window.addEventListener("offline",renderHomeEnergy);
-  const guestRoll = async id => (await import("./cloud-save.mjs?v=20261227-radiant1")).requestGuestRoll(id);
+  const guestRoll = async id => (await import("./cloud-save.mjs?v=20261227-vault1")).requestGuestRoll(id);
   const dailyScanKey = "monsterHunterDailyScans";
   const pendingAccountScans = new Map();
   // Device-local journal, scoped by gameStorage (guest or verified account).
@@ -11419,6 +11424,37 @@ function clearSolarArena(){
   if(strip){strip.hidden=true;strip.textContent="";}
 }
 
+// The Sky Vault repeats the ferry's three knocks. Only the fourth beat
+// can release a chain. Freeze the cue until the whole turn has resolved,
+// including any free scanner commands or a forced replacement.
+function forecastVault(b){
+  const v=b.vault;
+  if(v.turn===b.turn)return;
+  v.turn=b.turn;
+  v.beat=v.chains?(b.turn-1)%4+1:0;
+  v.state=v.released?"open":!v.chains?"free":v.beat===4?"undertow":v.beat===3?"warning":"knock";
+  v.released=false;
+  v.bonus=v.state==="open"?Math.ceil(b.enemyMaxHP*(v.chains ? .22 : .30)):
+    v.state==="free"?Math.ceil(b.enemyMaxHP*.12):0;
+  battleArena.dataset.vaultState=v.state;
+  battleArena.dataset.vaultChains=String(v.chains);
+  const strip=document.getElementById("vaultBattlePulse");
+  if(strip){
+    strip.hidden=false;
+    strip.textContent=v.state==="undertow"?"4/4 · Abyssal Undertow · Guard now!":
+      v.state==="open"?(v.chains?"One chain left":"Both chains free")+" · Free hit +"+v.bonus:
+      v.state==="free"?"Open tide · Strike for +"+v.bonus:
+      v.state==="warning"?"Knock 3/4 · Guard NEXT turn":
+      "Knock "+v.beat+"/4 · "+(v.chains===2?"Two chains":"Last chain")+" · Guard on 4";
+  }
+}
+function clearVaultArena(){
+  delete battleArena.dataset.vaultState;
+  delete battleArena.dataset.vaultChains;
+  const strip=document.getElementById("vaultBattlePulse");
+  if(strip){strip.hidden=true;strip.textContent="";}
+}
+
 function updateBattleSignals() {
   if (!currentBattle) return;
   playerSignalText.textContent = currentBattle.playerSignal + " / " + MAX_SIGNAL;
@@ -11439,6 +11475,7 @@ function updateBattleSignals() {
   if(!battleFinished&&currentBattle.quiet)forecastKnock(currentBattle);
   if(!battleFinished&&currentBattle.caldera)forecastCaldera(currentBattle);
   if(!battleFinished&&currentBattle.solar)forecastSolar(currentBattle);
+  if(!battleFinished&&currentBattle.vault)forecastVault(currentBattle);
   if(battleFinished){
     updateBattleHealth();storeActiveSquadState();saveActiveRivalState();
     renderSquadRoster();renderRivalRoster();return;
@@ -12086,6 +12123,11 @@ function finishBattle(won, message) {
     const strip=document.getElementById("prismBattlePulse");
     if(strip)strip.textContent="The three dials fall still";
   }
+  if(completedBattle.vault){
+    battleArena.dataset.vaultState="settled";
+    const strip=document.getElementById("vaultBattlePulse");
+    if(strip)strip.textContent="The tide falls silent";
+  }
   if(completedBattle.solar){
     battleArena.dataset.solarState="settled";
     delete battleArena.dataset.solarPhase;
@@ -12262,6 +12304,10 @@ function finishBattle(won, message) {
     if(completedBattle.quiet){
       const strip=document.getElementById("quietBattlePulse");
       if(strip)strip.textContent=won?"Abyssalord answers the signal":"The knock fades · Try again";
+    }
+    if(completedBattle.vault){
+      const strip=document.getElementById("vaultBattlePulse");
+      if(strip)strip.textContent=won?"Krakenor answers the fourth knock":"The tide rises · Try again";
     }
     if(completedBattle.solar){
       const strip=document.getElementById("solarBattlePulse");
@@ -12608,6 +12654,23 @@ function enemyAttack(previousAction = "") {
 
   const condition=conditionTurn("enemy");
   previousAction+=" "+condition.note;
+  const vault=currentBattle.vault;
+  const undertow=vault?.state==="undertow";
+  if(vault&&(vault.state==="open"||condition.skip||undertow&&playerIsDefending)){
+    if(undertow&&playerIsDefending){
+      if(!condition.skip)moveVisual("player",surgeFor(currentBattle.enemy).name,"enemy");
+      vault.chains--;
+      vault.released=true;
+      currentBattle.overload.charge=100;
+      bossVisual(vault.chains?"First chain breaks":"Last chain breaks",true);
+      previousAction+=" Timed Guard breaks "+(vault.chains?"the first":"the last")+" chain! Overload full.";
+    }else if(vault.state==="open")previousAction+=" The tide carries the broken chain away.";
+    playerIsDefending=false;
+    shieldCapsuleActive=false;
+    battleLog.textContent="TURN "+currentBattle.turn+": "+previousAction;
+    updateBattleSignals();
+    return;
+  }
   const solar=currentBattle.solar;
   const echo=solar?.state==="echo",wake=solar?.state==="wake";
   if(solar&&(solar.state==="open"||condition.skip||echo&&solar.broken||wake&&playerIsDefending)){
@@ -12781,7 +12844,7 @@ function enemyAttack(previousAction = "") {
     currentBattle.turn-(currentBattle.lastEnemyRoleTurn||-3)>=3;
   const lethal=advancedAI?finishingHit:normalDamage>=currentBattle.playerHP&&!playerIsDefending;
   // Oaklord draws life only through unblocked roots, never a second Team Heal.
-  if(!wave&&!roots&&!dive&&!ice&&!tempest&&!archon&&!fen&&!port&&!prism&&!quiet&&!caldera&&!solar&&!heat?.surge&&!clearFirewall&&roleReady&&!lethal&&!bossAwakened&&!canBreakGuard){
+  if(!wave&&!roots&&!dive&&!ice&&!tempest&&!archon&&!fen&&!port&&!prism&&!quiet&&!caldera&&!solar&&!vault&&!heat?.surge&&!clearFirewall&&roleReady&&!lethal&&!bossAwakened&&!canBreakGuard){
     let roleMessage="",roleCost=40;
     if(role==="tank"&&aboutToBeHit&&!currentBattle.enemyGuard&&currentBattle.enemyHP<currentBattle.enemyMaxHP*0.7){
       currentBattle.enemyGuard=true;
@@ -12826,7 +12889,7 @@ function enemyAttack(previousAction = "") {
       return;
     }
   }
-  const shouldGuard = !wave && !roots && !currentBattle.spire && !ice && !tempest && !archon && !fen && !port && !prism && !quiet && !caldera && !solar && !heat && !clearFirewall && currentBattle.turn > 1 &&
+  const shouldGuard = !wave && !roots && !currentBattle.spire && !ice && !tempest && !archon && !fen && !port && !prism && !quiet && !caldera && !solar && !vault && !heat && !clearFirewall && currentBattle.turn > 1 &&
     currentBattle.enemyHP < currentBattle.enemyMaxHP * 0.47 &&
     aboutToBeHit && !currentBattle.enemyGuard &&
     (advancedAI?!finishingHit:currentBattle.playerHP>normalDamage) &&
@@ -12868,6 +12931,14 @@ function enemyAttack(previousAction = "") {
     damage=Math.max(Math.ceil(minimum),getMoveDamage(enemy,player,strength,true));
     specialMotion=true;
     action=enemy.name+" calls "+wave+" for ";
+  } else if(undertow){
+    damage=Math.ceil(currentBattle.playerMaxHP*.34);
+    specialMotion=true;
+    action=enemy.name+" pulls both of you into Abyssal Undertow for ";
+  } else if(vault){
+    damage=normalDamage;
+    enemyCore="physical";
+    action=enemy.name+" uses "+speciesMove(enemy)+" for ";
   } else if(echo){
     damage=solar.reflected+Math.ceil(currentBattle.playerMaxHP*.09);
     specialMotion=true;
@@ -13037,7 +13108,7 @@ function enemyAttack(previousAction = "") {
     if(!hit.damage){
       if(archon)previousAction+=finishArchonGuard(currentBattle);
       if(fen)previousAction+=finishFenGuard(currentBattle);
-      if(port||prism||quiet||caldera||solar){playerIsDefending=false;shieldCapsuleActive=false;}
+      if(port||prism||quiet||caldera||solar||vault){playerIsDefending=false;shieldCapsuleActive=false;}
       globalThis.window?.ScanbornBattleFX?.event("player","miss");
       if(currentBattle.easySpeed<=1||!currentBattle.easySpeed)globalThis.window?.scanbornReactions?.notice?.(playerBattleMonster,"MISS");
       battleLog.textContent="TURN "+currentBattle.turn+": "+previousAction+" "+enemy.name+
@@ -13060,7 +13131,7 @@ function enemyAttack(previousAction = "") {
     currentBattle.overload.firewall=false;
     if(archon)previousAction+=finishArchonGuard(currentBattle);
     if(fen)previousAction+=finishFenGuard(currentBattle);
-    if(port||prism||quiet||caldera||solar){playerIsDefending=false;shieldCapsuleActive=false;}
+    if(port||prism||quiet||caldera||solar||vault){playerIsDefending=false;shieldCapsuleActive=false;}
     if(caughtGust){
       previousAction+=" Timed Guard catches a gust!";
       playerIsDefending=false;
@@ -13078,6 +13149,7 @@ function enemyAttack(previousAction = "") {
   // Leave room for a lone Fire-weak partner to answer the third beat
   // four or five times. The Wall itself keeps its full damage cap.
   if(caldera&&!wall)damage=Math.min(damage,Math.floor(currentBattle.playerMaxHP*.12));
+  if(vault&&!undertow)damage=Math.min(damage,Math.floor(currentBattle.playerMaxHP*(vault.chains===2 ? .11 : .15)));
   if(solar&&!echo&&!wake)damage=Math.min(damage,Math.floor(currentBattle.playerMaxHP*.12));
   // Modest rival pressure makes battles threatening, but a single action
   // still cannot take more than about a third of max player HP.
@@ -13138,7 +13210,7 @@ function enemyAttack(previousAction = "") {
   }
   // Story guardians use their species' own battle animations.
   const enemyMove=wave?(tide.phase===3?surgeFor(enemy).name:speciesMove(enemy,true)):
-    echo?"Solar Echo":wake?surgeFor(enemy).name:
+    undertow?surgeFor(enemy).name:echo?"Solar Echo":wake?surgeFor(enemy).name:
     ray?(prism.lit===2?surgeFor(enemy).name:speciesMove(enemy,true)):
     ice?.whiteout||dive||dominion||sting||cyclone||fourth||wall||tempest?.state==="dive"||heat?.surge||roots?.bind?surgeFor(enemy).name:
     usedSpecialty?coreMoves[enemyCore].name:enemyCore==="breaker"?"Rift Breaker":enemyCore?speciesMove(enemy,secondaryMove):
@@ -13582,6 +13654,25 @@ function storyOpponentPlan(id){
     const [trainer,squad,maxLevel,area]=rival;
     return {id,title:area+" · "+trainer,trainer,names:squad.split(" "),maxLevel};
   }
+  if(id.startsWith("vault:")){
+    if(PUBLIC_BETA_CONTENT_LIMITS||!/^vault:(?:[0-9]|1[01])$/.test(id))return null;
+    const n=Number(id.slice(6));
+    const [trainer,squad]=[
+      ["Roper Nell","Briarhorn Gearmantis Riptalon"],
+      ["Bellmaker Pip","Frosthorn Voltrix Cragclaw"],
+      ["Courier Ari","Gustrel Razorfinn Blazetail"],
+      ["Diver Nia","Terravex Scorpionyx Aquavelle"],
+      ["Keeper Bram","Mossback Steelarchon Glacierfang"],
+      ["Pilot Sera","Virofang Stormvex Prismwing"],
+      ["Watcher Hugo","Bouldrake Cindergeist Elderbloom"],
+      ["Scribe Iris","Zephyris Pearlora Psionyx"],
+      ["Warden Kai","Emberfang Venomcoil Frosttitan"],
+      ["Lensmaker May","Monolithorn Thundermaw Mourveil"],
+      ["Guard Len","Reefrazor Tempestalon Tremormaw"],
+      ["Captain Etta","Tideclaw Luminala Infernodrake"]
+    ][n];
+    return {id,trainer,title:(n<8?"The Citadel":"Sky Vault")+" · "+trainer,names:squad.split(" "),maxLevel:100};
+  }
   if(id.startsWith("dawn:")){
     if(PUBLIC_BETA_CONTENT_LIMITS)return null;
     const rival={
@@ -13881,7 +13972,7 @@ function storyOpponentPlan(id){
   if(id==="duel:titan")return {id,title:"Guardian · "+name,names:[name],maxLevel:56,boss};
   if(id==="duel:tempest")return {id,title:"Guardian · "+name,names:[name],maxLevel:63,boss};
   if(id==="duel:scorpionyx")return {id,title:"Guardian · "+name,names:[name],maxLevel:84,boss};
-  if(id==="star"||id==="deep"||id==="kiln"||id==="origin")return {id,title:"Guardian · "+name,names:[name],maxLevel:100,boss};
+  if(id==="star"||id==="deep"||id==="kiln"||id==="origin"||id==="finale")return {id,title:"Guardian · "+name,names:[name],maxLevel:100,boss};
   if(id==="dusk")return {id,title:"Guardian · "+name,names:[name],maxLevel:92,boss};
   if(id==="duel:archon")return {id,title:"Guardian · "+name,names:[name],maxLevel:72,boss};
   return {id,title:id==="riven"?"Riven · Emberfang":(boss?"Guardian · ":"Duel · ")+name,names:[name],boss};
@@ -13920,7 +14011,7 @@ function launchArenaEncounter(plan,team,finished,preview){
   // A trained squad can outlevel them. Riven keeps the recorded Lv 1 foe.
   const level=id==="riven"?1:Math.min(team[0].level,plan.maxLevel??50);
   // Apply the regular duel adjustment to later route escapes.
-  const soloDuel=team.length===1&&(id.startsWith("duel:")||id==="dusk"||id==="star"||id==="deep"||id==="kiln"||id==="origin"||id==="steps:coralith"||id==="cut:blazetail"||
+  const soloDuel=team.length===1&&(id.startsWith("duel:")||id==="dusk"||id==="star"||id==="deep"||id==="kiln"||id==="origin"||id==="finale"||id==="steps:coralith"||id==="cut:blazetail"||
     id==="fern:briarhorn"||id==="copper:ferravex"||id==="escape:5");
   // A solo Tideclaw can face both early Thunder escapes before a second scan.
   const soloEscape=team.length===1&&(id==="pier:voltrix"||id==="escape:1");
@@ -14209,6 +14300,7 @@ function startArenaBattle(tutorial = false, arenaEncounter = null) {
     arenaEncounter?.id==="duel:tempest" ? Math.ceil(getMaxHP(enemy)*2*(1-starterRelief)) :
     arenaEncounter?.id==="duel:scorpionyx" ? Math.ceil(getMaxHP(enemy)*2.5*(1-starterRelief)) :
     arenaEncounter?.id==="kiln" ? Math.ceil(getMaxHP(enemy)*3*(1-starterRelief)) :
+    arenaEncounter?.id==="finale" ? Math.ceil(getMaxHP(enemy)*3.5*(1-starterRelief)) :
     arenaEncounter?.id==="origin" ? Math.ceil(getMaxHP(enemy)*3.3*(1-starterRelief)) :
     arenaEncounter?.id==="deep" ? Math.ceil(getMaxHP(enemy)*2.8*(1-starterRelief)) :
     arenaEncounter?.id==="star" ? Math.ceil(getMaxHP(enemy)*2.6*(1-starterRelief)) :
@@ -14263,6 +14355,7 @@ function startArenaBattle(tutorial = false, arenaEncounter = null) {
   if(arenaEncounter?.id==="duel:tempest")currentBattle.tempest={phase:1,turn:0,state:null,dives:0,gusts:0,bonus:0};
   if(arenaEncounter?.id==="duel:scorpionyx")currentBattle.fen={phase:1,turn:0,state:null,petal:false,echo:false,split:false};
   if(arenaEncounter?.id==="kiln")currentBattle.caldera={turn:0,beat:0,opening:0,counter:0,bonus:0};
+  if(arenaEncounter?.id==="finale")currentBattle.vault={turn:0,chains:2,beat:0,state:null,released:false,bonus:0};
   if(arenaEncounter?.id==="origin")currentBattle.solar={turn:0,phase:1,state:null,lastHit:0,reflected:0,broken:false,guarded:false,bonus:0};
   if(arenaEncounter?.id==="deep")currentBattle.quiet={turn:0,count:0,opening:0,bonus:0};
   if(arenaEncounter?.id==="star")currentBattle.prism={state:null,turn:0,lit:0,opening:0,bonus:0};
@@ -14381,6 +14474,24 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
     effective+=currentBattle.frost.shard;
     blockedMessage+=" Ice shard! +"+currentBattle.frost.shard+" damage.";
     currentBattle.frost.shard=0;
+  }
+  const vault=currentBattle.vault;
+  if(vault){
+    if(vault.bonus){
+      effective+=vault.bonus;
+      blockedMessage+=" Open tide! +"+vault.bonus+" damage.";
+      vault.bonus=0;
+    }
+    // All attacks (including Signature Surge) share the chain limit.
+    // Residual conditions can chip past a limit but never knock out a foe.
+    if(vault.chains){
+      const floor=Math.ceil(currentBattle.enemyMaxHP*(vault.chains===2 ? .50 : .15));
+      const cap=Math.max(0,currentBattle.enemyHP-floor);
+      if(effective>cap){
+        effective=cap;
+        blockedMessage+=" The chain holds. Guard on knock four!";
+      }
+    }
   }
   if(passiveApplied)damagePassiveVisuals(currentBattle,currentBattle.player,currentBattle.enemy,passiveTyped,passiveElemental);
   const survival=surviveHit(currentBattle,"enemy",effective);
@@ -14596,7 +14707,7 @@ function resolveOffensiveTurn(action,key){
   }
   // A piercing move can interrupt a charging bind even for slower partners.
   const fenOpening=battle.fen?.state==="bloom"||(battle.fen?.state==="claw"&&moveDefinition(player,key).pierce);
-  if(fenOpening||battle.solar?.state==="open"||battle.caldera?.opening||battle.quiet?.opening||battle.prism?.state==="open"||battle.port?.state==="stagger"||battle.spire?.grounded||battle.tempest?.state==="eye"||battle.archon?.state==="lift"||(battle.roots?.bind&&moveDefinition(player,key).pierce)||!enemyHasInitiative(player,battle.enemy,key)){act();return;}
+  if(fenOpening||battle.vault?.state==="open"||battle.solar?.state==="open"||battle.caldera?.opening||battle.quiet?.opening||battle.prism?.state==="open"||battle.port?.state==="stagger"||battle.spire?.grounded||battle.tempest?.state==="eye"||battle.archon?.state==="lift"||(battle.roots?.bind&&moveDefinition(player,key).pierce)||!enemyHasInitiative(player,battle.enemy,key)){act();return;}
   lockBattleTurn(battle);
   enemyAttack(battle.enemy.name+(coreMoves[key]?.priority<0?" acts first (heavy move charges).":" acts first (Speed)."));
   const firstAction=battleLog.textContent;
