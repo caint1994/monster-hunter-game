@@ -60,7 +60,12 @@ export function connectCloud(createClient, {anonymous = false} = {}) {
   };
 }
 
+const shardGoals = new Map([
+  ["shard_daily",2],["shard_weekly",10],["shard_monthly",20],["shard_elite",2],
+  ["shard_tower",5],["shard_club",10],["shard_community",15]
+]);
 const shopPrices = new Map([
+  ["shard10",100], ["shard30",250], ["shard60",450],
   ["energy",50], ["stone",1000], ["boost",100],
   ["scanner_aurora",200], ["scanner_solar",200], ["border_tide",250], ["border_ember",250],
   ["arena_sky",400], ["arena_reef",400], ["banner_dawn",300], ["banner_night",300]
@@ -89,7 +94,12 @@ function tokenWallet(data) {
 
 function shopSnapshot(data) {
   const wallet = tokenWallet(data);
-  const {owned, equipped, club, serverTime, boostUntil, rewards} = data;
+  const {owned, equipped, club, serverTime, boostUntil, rewards, shards, shardRewards} = data;
+  const validGoals = (rows, catalog) => Array.isArray(rows) && rows.every(r =>
+    catalog.has(r?.id) && catalog.get(r.id) === r.amount &&
+    typeof r.title === "string" && typeof r.description === "string" && typeof r.claimed === "boolean" &&
+    Number.isSafeInteger(r.progress) && Number.isSafeInteger(r.goal) && r.goal > 0 &&
+    r.progress >= 0 && r.progress <= r.goal);
   const validTime = date => typeof date === "string" && Number.isFinite(Date.parse(date));
   if (!validTime(serverTime) || (boostUntil !== null &&
       (!validTime(boostUntil) || Date.parse(boostUntil) - Date.parse(serverTime) > 3600000)) ||
@@ -99,12 +109,9 @@ function shopSnapshot(data) {
       (club !== null && (!shopUUID(club?.id) || typeof club.leader !== "boolean" ||
         !Array.isArray(club.owned) || !club.owned.every(item => isStyle(item) && banner(item)) ||
         (club.banner !== null && !club.owned.includes(club.banner)))) ||
-      !Array.isArray(rewards) || !rewards.every(r =>
-        shopRewards.has(r?.id) && shopRewards.get(r.id) === r.amount &&
-        typeof r.title === "string" && typeof r.description === "string" && typeof r.claimed === "boolean" &&
-        Number.isSafeInteger(r.progress) && Number.isSafeInteger(r.goal) && r.goal > 0 &&
-        r.progress >= 0 && r.progress <= r.goal)) throw Error("Invalid shop data");
-  return {...wallet, owned, equipped, club, serverTime, boostUntil, rewards};
+      !Number.isSafeInteger(shards) || shards < 0 ||
+      !validGoals(shardRewards,shardGoals) || !validGoals(rewards,shopRewards)) throw Error("Invalid shop data");
+  return {...wallet, owned, equipped, club, serverTime, boostUntil, rewards, shards, shardRewards};
 }
 
 export function cloudTransport(client, bindToken) {
@@ -217,18 +224,18 @@ export function cloudTransport(client, bindToken) {
     },
     async shopWallet(userId) {
       const request = await verify(userId);
-      const {data,error} = await request.rpc("scanborn_shop_wallet",{p_expected_user:userId});
+      const {data,error} = await request.rpc("scanborn_ascension_wallet",{p_expected_user:userId});
       if (error) throw error;
       return shopSnapshot(data);
     },
     async shopAction(userId, action, item, requestId, version, clubId = null) {
       if (!(action === "spend" && shopPrices.has(item) ||
-            action === "claim" && shopRewards.has(item) ||
+            action === "claim" && (shopRewards.has(item) || shardGoals.has(item)) ||
             action === "equip" && (isStyle(item) || ["default_scanner","default_border","default_arena","default_banner"].includes(item))) ||
           !shopUUID(requestId) || !Number.isSafeInteger(version) || version < 0 ||
           (banner(item) ? !shopUUID(clubId) : clubId !== null)) throw Error("Invalid shop request");
       const request = await verify(userId);
-      const {data,error} = await request.rpc("scanborn_shop_action",{
+      const {data,error} = await request.rpc("scanborn_ascension_shop",{
         p_expected_user:userId, p_action:action, p_item:item, p_request_id:requestId,
         p_expected_version:version, p_club:clubId
       });
@@ -236,9 +243,32 @@ export function cloudTransport(client, bindToken) {
       const valid = action === "spend" ? ["spent","replayed","insufficient","owned","full","active"] :
                     action === "claim" ? ["claimed","replayed"] : ["equipped"];
       if (![...valid,"changed","unavailable"].includes(data?.status) ||
-          (["spent","claimed","replayed"].includes(data.status) && data.version <= version))
+          (["spent","claimed","replayed"].includes(data.status) &&
+           (shardGoals.has(item) ? data.version < version : data.version <= version)))
         throw Error("Unconfirmed shop action");
       return {...shopSnapshot(data), status:data.status};
+    },
+    async ascend(userId, {barcode,from,revision,id,action,ticket=null,proof=null}) {
+      const tiers = ["Common","Uncommon","Rare","Epic","Legendary"];
+      const rank = tiers.indexOf(from);
+      if (typeof barcode !== "string" || !barcode.trim() || barcode.length > 256 ||
+          !Number.isSafeInteger(revision) || revision < 1 || !shopUUID(id) || rank < 0 || rank > 3 ||
+          !(action === "promote" && rank < 3 && !ticket && !proof ||
+            action === "begin" && rank === 3 && !ticket && !proof ||
+            action === "finish" && rank === 3 && shopUUID(ticket) && proof && Array.isArray(proof.moves)))
+        throw Error("Invalid Ascension request");
+      const request = await verify(userId);
+      const {data,error} = await request.rpc("scanborn_ascend", {
+        p_expected_user:userId,p_barcode:barcode,p_from:from,p_expected_revision:revision,
+        p_request_id:id,p_action:action,p_ticket:ticket,p_proof:proof
+      });
+      if (error) throw error;
+      if (["requirements","insufficient","trial_required"].includes(data?.status)) return data;
+      if (action === "begin" ? data?.status !== "trial" || !shopUUID(data.ticket) :
+          !["promoted","replayed"].includes(data?.status) || data.rarity !== tiers[rank+1] ||
+            !Number.isSafeInteger(data.revision) || data.revision !== revision+1)
+        throw Error("Unconfirmed Ascension");
+      return data;
     },
     async seekerWallet(userId) {
       const request = await verify(userId);

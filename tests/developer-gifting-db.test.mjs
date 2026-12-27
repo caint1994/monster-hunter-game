@@ -10,6 +10,8 @@ import {pathToFileURL} from 'node:url';
 import {checkRadiantForms} from './radiant-forms-db.mjs';
 import {checkRadiantStones} from './radiant-stones-db.mjs';
 import {checkEarning} from './earning-db.mjs';
+import {checkShards} from './shards-db.mjs';
+import {checkAscension} from './ascension-db.mjs';
 import {checkSeekerShop} from './seeker-shop-db.mjs';
 import {checkSeekerTokens} from './seeker-tokens-db.mjs';
 
@@ -122,7 +124,7 @@ test('developer gifting on isolated PostgreSQL 17.6', {timeout: 120000}, async t
   const row = async (user = 'alice') => (await owner.query('select * from public.player_saves where user_id=$1', [ids[user]])).rows[0];
   const giftRow = async gift => (await owner.query('select * from scanborn_gifting.gifts where id=$1', [gift])).rows[0];
   async function reset() {
-    await owner.query('truncate scanborn_gifting.gifts, private.radiant_guest_receipts, private.radiant_entitlements, private.radiant_stones, private.seeker_token_ledger, private.seeker_loadout, private.seeker_banners, private.seeker_checkins, private.seeker_claims');
+    await owner.query('truncate private.ascension_trials,private.ascension_history,private.ascension_shards,scanborn_gifting.gifts, private.radiant_guest_receipts, private.radiant_entitlements, private.radiant_stones, private.seeker_token_ledger, private.seeker_loadout, private.seeker_banners, private.seeker_checkins, private.seeker_claims');
     await owner.query('delete from public.player_saves');
     await owner.query('delete from scanborn_gifting.developers');
     await owner.query('insert into scanborn_gifting.developers(user_id) values ($1)', [ids.developer]);
@@ -566,6 +568,8 @@ test('developer gifting on isolated PostgreSQL 17.6', {timeout: 120000}, async t
     await checkRadiantStones({check, owner, ids, asUser, rpc, row, snapshot, send});
     await checkSeekerTokens({check, owner, ids, asUser, rpc, row, snapshot, send, newClient});
     await checkEarning({check,owner,ids,asUser,rpc,snapshot});
+    await checkShards({check,owner,ids,asUser,rpc,snapshot});
+    await checkAscension({check,owner,ids,asUser,rpc,snapshot,row});
     await checkSeekerShop({check,owner,ids,asUser,rpc,snapshot});
 
     await t.test('migration upgrades the existing gifting schema without replacing saves, developers, or history', async () => {

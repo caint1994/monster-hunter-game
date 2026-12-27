@@ -3,6 +3,9 @@
 (() => {
   "use strict";
   const offers = {
+    shard10: {name:"10 Ascension Shards", price:100, shards:10},
+    shard30: {name:"30 Ascension Shards", price:250, shards:30},
+    shard60: {name:"60 Ascension Shards", price:450, shards:60},
     energy: {name:"Scanner refill", price:50},
     stone: {name:"Radiant Stone", price:1000},
     boost: {name:"EXP Booster", price:100},
@@ -39,7 +42,7 @@
     let active = false, busy = false, generation = 0, reviewId = 0;
     let boostEnd = 0, boostWall = 0, boostTimer;
     const boostRemaining = () => Math.min(boostEnd - performance.now(), boostWall - Date.now());
-    const tabs = ["Items","Styles","Earn"];
+    const tabs = ["Items","Shards","Styles","Earn"];
     const styleButtons = new Map(), rewardButtons = new Map();
     const showing = () => active && !el("Panel").hidden;
     const locked = () => !account || busy || !wallet || !!order || navigator.onLine === false;
@@ -51,6 +54,22 @@
       }
     }
     for (const tab of tabs) el("Show" + tab).onclick = () => selectTab(tab);
+
+    const shardButtons = new Map();
+    for (const [item,{shards,price,name}] of Object.entries(offers)) {
+      if (!shards) continue;
+      const pack = node("div","","st-offer"), description = node("div");
+      description.append(node("h4",shards+" shards"));
+      if (shards > 10) description.append(node("p","Save "+tokens(shards*10-price)+" vs 10-packs"));
+      const buy = node("button",tokens(price));
+      buy.type = "button";
+      buy.dataset.stPack = item;
+      buy.setAttribute("aria-label",name+" for "+tokens(price));
+      buy.onclick = () => review(item);
+      shardButtons.set(item,buy);
+      pack.append(description,buy);
+      el("ShardOffers").append(pack);
+    }
 
     // The catalogue is fixed. Ownership and selections always come from the wallet.
     for (const [slot,title] of Object.entries(categories)) {
@@ -105,10 +124,16 @@
         : "Refresh your wallet to check your goals.";
       el("Rewards").replaceChildren();
       rewardButtons.clear();
-      for (const reward of rewards) {
+      el("ShardGoals").replaceChildren();
+      el("ShardBalance").textContent = wallet ? wallet.shards.toLocaleString("en-GB")+" owned" : "— owned";
+      el("ShardHint").textContent = !account ? "Sign in to see your objectives." :
+        wallet ? "Claim rewards before they reset. Refresh to check your progress." : "Refresh to check your goals.";
+      for (const reward of [...rewards,...(wallet?.shardRewards || [])]) {
         const {title,description,progress,goal,amount,id,claimed} = reward;
         const row = node("div", "", "st-reward");
-        const points = node("strong","+" + tokens(amount));
+        const shards = id.startsWith("shard_");
+        const value = shards ? amount+" shards" : tokens(amount);
+        const points = node("strong","+" + value);
         const bar = node("progress");
         bar.max = goal;
         bar.value = Math.min(progress,goal);
@@ -118,14 +143,14 @@
         const button = node("button",claimed ? "Claimed" : ready(reward) ? "Claim" : "In progress");
         button.type = "button";
         button.dataset.stReward = id;
-        button.setAttribute("aria-label",button.textContent + " · " + title + " · " + tokens(amount));
+        button.setAttribute("aria-label",button.textContent + " · " + title + " · " + value);
         button.onclick = () => {
-          if (ready(reward) && wallet?.rewards?.includes(reward))
+          if (ready(reward) && (shards ? wallet?.shardRewards : wallet?.rewards)?.includes(reward))
             submit({action:"claim",item:id,version:wallet.version,amount});
         };
         rewardButtons.set(button,ready(reward));
         row.append(node("h4",title),points,node("p",description),meter,button);
-        el("Rewards").append(row);
+        el(shards ? "ShardGoals" : "Rewards").append(row);
       }
     }
     function controls() {
@@ -134,6 +159,7 @@
       el("Refresh").disabled = busy || navigator.onLine === false;
       el("Retry").hidden = !order || busy;
       el("Retry").disabled = navigator.onLine === false;
+      for (const [id,button] of shardButtons) button.disabled = unavailable || wallet.balance < offers[id].price;
       el("BuyEnergy").disabled = unavailable || wallet.balance < offers.energy.price;
       el("BuyStone").disabled = unavailable || wallet.balance < offers.stone.price;
       const boosted = boostRemaining() > 0;
@@ -280,6 +306,10 @@
       let detail = "Permanently unlock this style. Equip it here, or restore the original at any time.";
       if (slot === "banner") detail = "Give this banner to your current Seeker Club. It stays with the club if you leave. The leader can equip it for everyone.";
       if (item === "boost") detail = "Double monster EXP from story and arena battles for one hour, starting now. The timer continues offline. Scans, items and online battles are excluded.";
+      if (offers[item].shards) {
+        detail = "You’ll have " + (wallet.shards + offers[item].shards).toLocaleString("en-GB") +
+          " shards. Shop shards can cover the full cost of any upgrade. Training and battle requirements still apply.";
+      }
       if (item === "stone") detail = "Add one stone to your account. Choose which monster to transform later in your collection.";
       if (item === "energy") {
         const current = ++generation;
@@ -331,7 +361,8 @@
         active:"An EXP Booster is already active. No tokens spent."
       }[status];
       if (message) return message;
-      if (action === "claim") return "Reward collected · +" + tokens(amount);
+      if (action === "claim") return "Reward collected · +" + (item.startsWith("shard_") ? amount + " shards" : tokens(amount));
+      if (offers[item]?.shards) return offers[item].name + " added to your balance.";
       if (action === "equip") return item.startsWith("default_") ? "Original style restored." : offers[item].name + " equipped.";
       if (item === "energy") return "Scanner refilled.";
       if (item === "stone") return "Radiant Stone added. Choose a monster in your collection to use it.";
@@ -397,7 +428,7 @@
       connect(api) { disconnect(); account = api; void refresh(); },
       disconnect,
       refresh,
-      open(tab) { active = true; selectTab("Items"); showTokens(tab === "tokens"); },
+      open(tab) { active = true; selectTab(tab === "shards" ? "Shards" : "Items"); showTokens(tab === "tokens" || tab === "shards"); },
       leave() { if (active) { active = false; dismiss(); clearTimeout(boostTimer); } }
     };
   }
