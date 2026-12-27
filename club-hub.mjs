@@ -72,9 +72,10 @@ function link(text,url){
   const a=el("a","",text);a.href=url;return a;
 }
 
-export function createHub({find,request,validName,onJoined,hideShared,syncing}){
+export function createHub({find,request,requestHQ,validName,onJoined,hideShared,syncing}){
   const shell=find("hunterClubsSection"),hub=find("clubHub"),tabs=find("clubTabs");
   const body=find("clubContent"),dialog=find("clubDialog"),feedback=find("clubFeedback");
+  let visit=null,opening=false;
   let data,browsing,tab="",busy=false,version=0,filters={},expanded=false;
   let lang=navigator.language?.split("-")[0];
   if(!Object.hasOwn(languages,lang))lang="en";
@@ -111,7 +112,7 @@ export function createHub({find,request,validName,onJoined,hideShared,syncing}){
     if(message&&dialog.open)slot.scrollIntoView({block:"nearest"});
   }
   function clear(){
-    version++;dismiss();data=null;browsing=null;busy=false;tab="";filters={};expanded=false;
+    version++;visit?.close();visit=null;opening=false;dismiss();data=null;browsing=null;busy=false;tab="";filters={};expanded=false;
     hub.hidden=true;hub.removeAttribute("aria-busy");delete shell.dataset.clubTab;
     tabs.replaceChildren();body.replaceChildren();feedback.textContent="";
     hero(null);
@@ -262,8 +263,8 @@ export function createHub({find,request,validName,onJoined,hideShared,syncing}){
       note("Tap a phrase to share it with your whole club for seven days. Members can translate it."),
       grid(...buttons),button("Change message language",translate));
   }
-  function schedule(){
-    const activity=pick("Activity",play,"hunt");
+  function schedule(kind="hunt"){
+    const activity=pick("Activity",play,typeof kind==="string"?kind:"hunt");
     const time=el("input");time.type="datetime-local";time.required=true;
     const local=ms=>{const t=new Date(ms);return new Date(+t-t.getTimezoneOffset()*60000).toISOString().slice(0,16)};
     time.min=local(Date.now()+60000);time.max=local(Date.now()+604800000);
@@ -314,7 +315,67 @@ export function createHub({find,request,validName,onJoined,hideShared,syncing}){
     panel.append(lines);
     return panel;
   }
+  function fromHQ(action,arg){
+    if(!data?.club)return;
+    const show=key=>{select(key);tabs.scrollIntoView({block:"start"})};
+    if(action==="profile"){
+      const m=member(arg);
+      if(m&&!m.muted)profile(m);
+      else show("members");
+    }else if(action==="schedule"){show("board");schedule(arg)}
+    else if(action==="post"){show("board");compose()}
+    else if(action==="boss"||action==="weekly"){
+      select("hunts");
+      const arena=find("clubBossArena");
+      (action==="boss"&&!arena.hidden?arena:find("clubTabs")).scrollIntoView({block:"start"});
+    }else if(action==="arena"||action==="practice"){
+      window.showSection("battleSection");
+      if(find("battleSection").style.display!=="block")return;
+      if(action==="practice"&&arg){
+        const s=find("drillPick"),o=Array.from(s.options).find(o=>o.textContent===arg);
+        if(o)s.value=o.value;
+      }
+      find(action==="arena"?"liveSeekerArenaButton":"openDrills").click();
+    }else if(action==="shop"){
+      window.showSection("marketplaceSection","tokens");
+      if(find("marketplaceSection").style.display==="block"){
+        find("stShowStyles")?.click();
+        find("stClubNote")?.scrollIntoView({block:"center"});
+      }
+    }
+    else if(action==="settings"&&me().leader){show("manage");settings()}
+    else if(["board","manage","members"].includes(action))show(action);
+  }
+  async function enterHQ(){
+    if(visit||opening||!requestHQ||!data?.club||busy)return;
+    const before=version,club=data.club.id;
+    opening=true;
+    try{
+      notify("Opening headquarters…");
+      const {openHeadquarters}=await import("./club-hq.mjs?v=20261227-hq1");
+      if(version!==before||data?.club?.id!==club||document.hidden||!shell.getClientRects().length)return;
+      notify("");
+      visit=openHeadquarters({
+        shell, club:data.club, self:me(), request:event=>requestHQ(club,event),
+        snapshot:()=>data, find, onClose(action,arg){
+          visit=null;
+          if(version!==before||data?.club?.id!==club)return;
+          if(action==="restricted"){hideShared();return}
+          if(action==="error"){notify(arg);return}
+          if(action)fromHQ(action,arg);
+        }
+      });
+    }catch{
+      if(version===before)notify("Headquarters couldn’t open. Check your connection and try again.");
+    }finally{if(version===before)opening=false}
+  }
   function board(){
+    if(requestHQ){
+      const gate=button(row(symbol(data.club.emblem),stack(title("Enter Club HQ"),note("Visit the island · Visible to your club while inside")),
+        el("span","ch-arrow","›")),enterHQ,"ch-gate");
+      gate.setAttribute("aria-label","Enter Club HQ");
+      body.append(gate);
+    }
     const key=data.announcement;
     if(key&&Object.hasOwn(words(),key)){
       const text=el("strong","",words()[key]);text.lang=lang;
@@ -420,7 +481,7 @@ export function createHub({find,request,validName,onJoined,hideShared,syncing}){
   function show(fresh,next){
     const member=!!fresh.club;
     const changed=data?.club?.id!==fresh.club?.id || !data;
-    if(changed){dismiss();expanded=false;tab="";browsing=null}
+    if(changed){visit?.close();visit=null;dismiss();expanded=false;tab="";browsing=null}
     const same=!changed&&JSON.stringify(data)===JSON.stringify(fresh);
     data=fresh;
     if(next==="open"){tab="";feedback.textContent=""}
