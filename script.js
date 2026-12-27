@@ -15703,9 +15703,9 @@ restoreInput.addEventListener("change", async () => {
     if (!valid || new Set(restoredCollection.map(m=>m.barcode)).size!==restoredCollection.length) {
       throw new Error("Invalid Scanborn data");
     }
-    if(verifyRadiantBackup){
+    if(accountAutosave && restoredCollection.some(m=>m.radiant===true)){
       const forms=restoredCollection.filter(m=>m.radiant===true).map(({barcode,familyId,name,rarity})=>({barcode,familyId,name,rarity}));
-      if(forms.length)await verifyRadiantBackup(forms);
+      await verifyRadiantBackup(forms);
     }
 
   if(full){
