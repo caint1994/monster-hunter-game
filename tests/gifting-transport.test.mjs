@@ -140,7 +140,7 @@ test("unavailable wallets and invalid token receipts never become spendable bala
 });
 
 test("shop verifies the active account and binds club contributions to the reviewed club", async () => {
-  const data = {balance:250, version:2, history:[], serverTime:"2026-12-27T12:00:00Z",
+  const data = {balance:250, version:2, history:[], shards:0, shardRewards:[], serverTime:"2026-12-27T12:00:00Z",
     boostUntil:null, equipped:{}, owned:[], club:{id:giftId,leader:false,owned:["banner_night"],banner:null},
     rewards:[{id:"weekly",title:"Weekly scans",description:"Scan 10",goal:10,progress:3,amount:25,claimed:false}]};
   const other = fixture({data}, {id:giftId,email_confirmed_at:"yes"});
@@ -154,8 +154,8 @@ test("shop verifies the active account and binds club contributions to the revie
     await assert.rejects(transport.shopAction(userId,...args),/Invalid shop request/);
   }
   assert.equal((await transport.shopAction(userId,"spend","banner_night",giftId,1,giftId)).balance,250);
-  assert.deepEqual(calls,[{name:"scanborn_shop_wallet",args:{p_expected_user:userId}},
-    {name:"scanborn_shop_action",args:{p_expected_user:userId,p_item:"banner_night",p_action:"spend",
+  assert.deepEqual(calls,[{name:"scanborn_ascension_wallet",args:{p_expected_user:userId}},
+    {name:"scanborn_ascension_shop",args:{p_expected_user:userId,p_item:"banner_night",p_action:"spend",
       p_request_id:giftId,p_expected_version:1,p_club:giftId}}]);
   for (const invalid of [{equipped:{scanner:"scanner_aurora"}},{boostUntil:"2026-12-27T14:00:00Z"},
     {club:{...data.club,banner:"banner_dawn"}},{rewards:[{...data.rewards[0],amount:999}]}]) {

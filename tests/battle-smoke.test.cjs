@@ -3754,3 +3754,6 @@ test("Radiants preserve high potential, raise low rolls to five and boost all si
     assert.equal(ctx.individualPotential({...form,statTraining:{[key]:10}},key),8);
   }
 });
+
+// Run the same-species solo challenge in the battle regression job.
+require("./legendary-trial.cjs");

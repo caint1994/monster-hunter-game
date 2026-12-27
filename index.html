@@ -17,7 +17,8 @@
   <link rel="stylesheet" href="battle-squad.css?v=20261219-squad1">
   <link rel="stylesheet" href="collection-ui.css?v=20261219-collection1">
   <link rel="stylesheet" href="inventory-ui.css?v=20261219-inventory1">
-  <link rel="stylesheet" href="seeker-tokens.css?v=20261227-shop1">
+  <link rel="stylesheet" href="ascension.css?v=20261227-asc1">
+  <link rel="stylesheet" href="seeker-tokens.css?v=20261227-asc1">
   <link rel="stylesheet" href="weather-effects.css?v=1">
   <link rel="stylesheet" href="seeker-styles.css?v=20261227-shop1">
   <style>
@@ -928,6 +929,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     </div>
     <div id="stTabs" role="group" aria-label="Seeker Token shop">
       <button type="button" id="stShowItems" aria-controls="stItems" aria-pressed="true">Items</button>
+      <button type="button" id="stShowShards" aria-controls="stShards" aria-pressed="false">Shards</button>
       <button type="button" id="stShowStyles" aria-controls="stStyles" aria-pressed="false">Styles</button>
       <button type="button" id="stShowEarn" aria-controls="stEarn" aria-pressed="false">Earn ST <span id="stReady" hidden></span></button>
     </div>
@@ -963,6 +965,22 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
         </div>
       </div>
       <p class="st-free">Energy recharges for free. Beat Krakenor in the Sky Vault to earn one Radiant Stone per account.</p>
+    </div>
+    <div id="stShards" hidden>
+      <div class="st-shard-heading">
+        <svg viewBox="0 0 60 72" aria-hidden="true">
+          <path d="M31 2 52 22 43 53 23 70 7 39 12 21Z" fill="#704ed4" stroke="#e2dfff" stroke-width="2"/>
+          <path d="M31 3 12 22 22 28 40 18Z" fill="#f3edff"/><path d="M31 3 40 18 52 22 43 53Z" fill="#9d86ff"/>
+          <path d="M12 22 22 28 23 69 7 39Z" fill="#54b7ff"/><path d="M40 18 22 28 23 69Z" fill="#c7feff"/>
+          <path d="M40 18 43 53 23 69Z" fill="#9076ff"/><path d="M51 38 53 46 60 48 53 50 51 58 49 50 42 48 49 46Z" fill="#fff5b1"/>
+        </svg>
+        <div><h3>Ascension Shards</h3><strong id="stShardBalance" aria-live="polite">— owned</strong></div>
+      </div>
+      <p>Raise a monster’s rarity in Monsters → Ascension. Earn shards below or exchange tokens for any number of packs.</p>
+      <div id="stShardOffers"></div>
+      <h3>Earn free shards</h3>
+      <p id="stShardHint">Sign in to see your objectives.</p>
+      <div id="stShardGoals"></div>
     </div>
     <div id="stStyles" hidden></div>
     <div id="stEarn" hidden>
@@ -1470,8 +1488,10 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="game-music.js?v=20261218-audio-mixer1"></script>
 <script src="chart/launcher.js?v=20261227-club2"></script>
 <script src="radiant-stones.js?v=20261227-vault1"></script>
-<script src="seeker-tokens.js?v=20261227-shop1"></script>
-<script src="script.js?v=20261227-hq1"></script>
+<script src="ascension-session.js?v=20261227-asc1"></script>
+<script src="ascension.js?v=20261227-asc1"></script>
+<script src="seeker-tokens.js?v=20261227-asc1"></script>
+<script src="script.js?v=20261227-hqa1"></script>
 <script src="online-battle-view.js?v=20261227-radiant1"></script>
 <script src="battle-hub.js?v=20261218-hub1"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>
@@ -1709,7 +1729,7 @@ function updateArenaClock(){
 async function connectArena(){
  if(arenaConnection)return arenaConnection;
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
- const {connectCloud}=await import('./cloud-save.mjs?v=20261227-hq1');
+ const {connectCloud}=await import('./cloud-save.mjs?v=20261227-hqa1');
  arenaConnection=connectCloud(createClient);return arenaConnection;
 }
 async function loadArenaCollection(transport,userId){
