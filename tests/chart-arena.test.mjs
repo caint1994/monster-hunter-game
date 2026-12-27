@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const source=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
-const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','copper','aurora','cloudwalk','foundry-run','lantern-marsh','beacon-strait','mirror-shoals','pearl-trench','cinderfall-rift','moonpetal-way','fen-heart','iron-rail','moonwake','moon-scenes','emberfall','hollow','spire','frostlock','skyreach',
+const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','copper','aurora','cloudwalk','foundry-run','lantern-marsh','beacon-strait','mirror-shoals','pearl-trench','cinderfall-rift','moonpetal-way','dawn-ascent','fen-heart','iron-rail','moonwake','moon-scenes','emberfall','hollow','spire','frostlock','skyreach',
   'last-ferry','sky-below','dusk-and-starfall','quiet-minute','first-bell','undersea-and-emberdeep','spring-letters','wellspring','awakening','world','rivals','duels'];
 const scripts=chapters.map(name=>[name,new vm.Script(source('chart/'+name+'.js'),{filename:name+'.js'})]);
 
@@ -59,7 +59,7 @@ test('all 90 rival battles use the advertised squads and open each road only on 
     const count=run('rivalCount('+i+')');
     assert.equal(count,2+Math.round(i*8/14));
     // Keep each road width explicit so expansion work cannot resize neighbouring routes.
-    assert.equal(run('roadWidth('+i+')'),[63,96,97,98,99,120,128,144,160,176,192,216,240,256,169][i]);
+    assert.equal(run('roadWidth('+i+')'),[63,96,97,98,99,120,128,144,160,176,192,216,240,256,304][i]);
     run('progress.roads.active='+i);
     const names=new Set();
     for(let n=0;n<count;n++){
@@ -89,6 +89,7 @@ test('all 90 rival battles use the advertised squads and open each road only on 
       if(i===11)run('progress.roads.trench.step='+(n+1));
       if(i===12)run('progress.roads.rift.step='+(n+1));
       if(i===13)run('progress.roads.petal.step='+(n+1));
+      if(i===14)run('progress.roads.dawn.step='+(n+1));
       if(i===9)run('progress.roads.strait.step='+[1,2,4,5,6,7,9][n]+(n===6?";progress.roads.strait.beam='blue'":''));
       if(i===7)run('progress.roads.foundry.step='+[1,2,4,5,7,8][n]);
       if(i===6)run('progress.roads.cloud.step='+[1,3,4,6,8][n]);
@@ -2428,4 +2429,80 @@ test('Wellspring rivals, losses, retries, rematches and one-time stamp kits cann
  assert.equal(run('originGoal().target'),'letterStop0');
  run("previewMode=true;springLetters.heal();interact(objectFor('spring_suki'));springLetters.engage()");
  settle('spring:suki',{practice:true});assert.equal(run('progress.origin.used'),1)
+});
+
+function dawnWalk(wins=0,call='home'){
+ const app=world();
+ const roads={won:Array.from({length:wins===10?15:14},(_,i)=>i),active:14,beaten:{14:wins}};
+ app.run(`scene='trail';world={post:{x:292,y:73}};
+  Object.assign(progress.kiln,{arrived:true,won:true,done:true,call:'${call}'});
+  Object.assign(progress.origin,{arrived:true,won:true,done:true});
+  progress.roads=restoreRoads({stage:4,roads:${JSON.stringify(roads)}});dawnAscent.setNames()`);
+ return app
+}
+
+test('Dawn Ascent needs ten restored memories and ten wins on either signal path, with Riven optional',()=>{
+ for(const call of ['home','below']){
+  const {run,requests,settle}=dawnWalk(0,call),home=call==='home';
+  const target=id=>assert.equal(run('roadGoal().target'),id);
+  const a=home?0:2,b=2-a;
+  const attempts=[[1,a,a,a,b],[a,1],home?[1,2,2,1]:[1,2,2,2,1],[2,1,2,0,1],[0,0,2,1],
+   [a,b,a,1,b,1],[1,2,2,2,1],[0,1,a,1,b],[0,1,2],[2,0,1,2]];
+  for(const [n,keys] of attempts.entries()){
+   target('dawnStop'+n);
+   run(`meetRoad(roadRivals()[${n}]);challengeRoad(14);openPanel('roadBattle',{i:14,n:${n}});endRouteBattle(14,true)`);
+   run("meetRoad(objectFor('dawn_riven'));dawnAscent.engage();leaveRoad(true)");
+   assert.equal(requests.length,0);assert.equal(run('roadWins(14)'),n);
+   assert.notEqual(run('modal?.type'),'ascentFilm');
+   run("meetRoad(objectFor('dawnStop"+n+"'))");
+   assert.equal(run('modal.home'),home);
+   run('['+keys+'].forEach(dawnAscent.choose)');
+   assert.equal(run('modal.page'),'entry','stop '+n);
+   assert.equal(run('restoreRoads(progress).dawn.step'),n+1);
+   const id='roadRival'+(n||''),battle='route:14'+(n?':'+n:'');
+   const engage=()=>run("meetRoad(objectFor('"+id+"'));challengeRoad(14)");
+   target(id);engage();settle(battle,{won:false});target(id);
+   assert.equal(run('modal.page'),'regroup');assert.equal(run('modal.zone'),n);
+   engage();settle(battle);engage();settle(battle,{checkpoint:false});
+   assert.equal(run('roadWins(14)'),n+1)
+  }
+  target('eastRoad');run('progress.roads=restoreRoads(progress);leaveRoad(true)');
+  assert.equal(run('modal.type'),'ascentFilm');assert.equal(run('progress.roads.dawn.riven'),false)
+ }
+});
+
+test('Dawn legacy saves, locked islands and duplicate rewards respect existing checkpoints',()=>{
+ for(let n=0;n<=10;n++){
+  const {run}=dawnWalk(n);
+  assert.equal(run('progress.roads.dawn.step'),n);
+  assert.equal(run('roadGoal().target'),n===10?'eastRoad':'dawnStop'+n);
+  const p=run(`Object.assign(progress.roads.dawn,{step:${n+2},riven:true,found:[...Array(32).keys(),0,33,-1],
+   rivals:[...dawnCrew,'lux','riven'],used:100,halts:[...Array(13).keys(),2]});restoreRoads(progress).dawn`);
+  assert.equal(p.riven,n===10);assert.equal(p.step,n);
+  assert.equal(p.rivals.length,[0,2,3,5,7,9].filter(x=>x<=n).length);
+  assert.equal(p.halts.length,Math.min(n+1,10));assert.equal(p.used,p.found.length);
+  assert.equal(p.found.length,Math.min(n+1,10)*3+Number(n>=3)+Number(n>=7))
+ }
+});
+
+test('Six sky crews and Riven settle once each, independently of 32 Wind Feathers and field kits',()=>{
+ const {run,settle,chartHost}=dawnWalk(10);
+ for(const rival of run('dawnAscent.people()')){
+  const id='dawn:'+rival.key;
+  assert.equal(plan(id).trainer,rival.name);
+  const battle=()=>run("meetRoad(objectFor('"+rival.kind+"'));dawnAscent.engage()");
+  battle();settle(id,{won:false});
+  assert.equal(run('modal.page'),'regroup');assert.equal(run('modal.zone'),rival.zone);
+  battle();settle(id);battle();settle(id,{checkpoint:false})
+ }
+ run("for(const o of dawnAscent.objects().filter(o=>o.kind.startsWith('dawnFeather'))){dawnAscent.meet(o);dawnAscent.meet(o)}");
+ const team={order:['a'],roster:[{code:'a',hp:8,max:8}]};
+ chartHost.party=op=>op?false:team;
+ run('const towns={refreshAfterBattle(){}};dawnAscent.heal()');
+ team.roster[0].hp=1;run('dawnAscent.heal()');assert.equal(run('progress.roads.dawn.used'),0);
+ chartHost.party=op=>op?op==='centre':team;
+ run('dawnAscent.heal()');
+ const p=run('restoreRoads(progress).dawn');
+ assert.equal(p.used,1);assert.equal(p.rivals.length,6);assert.equal(p.riven,true);
+ assert.deepEqual([...p.found],Array.from({length:32},(_,i)=>i));assert.equal(run('roadGoal().target'),'eastRoad')
 });

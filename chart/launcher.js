@@ -195,6 +195,12 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }[id]:null;
       if(petal&&petalZone===undefined||moonpetal&&!/^route:13(?::[1-8])?$/.test(id))return false;
       if(beta&&(petal||moonpetal))return false;
+      const dawn=id.startsWith('dawn:'),ascent=id==='route:14'||id.startsWith('route:14:');
+      const dawnZone=dawn?{
+        'dawn:lux':0,'dawn:kip':2,'dawn:raine':3,'dawn:sol':5,'dawn:orin':7,'dawn:ness':9,'dawn:riven':10
+      }[id]:undefined;
+      if(dawn&&dawnZone===undefined||ascent&&!/^route:14(?::[1-9])?$/.test(id))return false;
+      if(beta&&(dawn||ascent))return false;
       const aurora=id.startsWith('aurora:');
       const spine=id==='route:5'||id.startsWith('route:5:');
       if(aurora&&!/^aurora:(fen|mari|kit|orin|vale|mask)$/.test(id))return false;
@@ -485,6 +491,17 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
           const n=petal?petalZone:Number(id.split(':')[2]||0);
           if(n>wins||moonpetal&&n===wins&&roads.petal?.step!==n+1)return false;
         }
+        if(dawn||ascent){
+          const {roads,origin}=p;
+          if(roads?.active!==14||origin?.done!==true||!Array.isArray(roads.won)||
+             !Array.from({length:14},(_,i)=>i).every(i=>roads.won.includes(i)))return false;
+          const done=roads.won.includes(14),wins=done?10:(roads.beaten?.[14]??0);
+          if(!Number.isInteger(wins)||wins<0||(!done&&wins>9))return false;
+          // Each station gates the next bridge keeper. Riven waits across the
+          // last bridge, even for a returning player on an older clear.
+          const n=dawn?dawnZone:Number(id.split(':')[2]||0);
+          if(n>wins||ascent&&n===wins&&roads.dawn?.step!==n+1)return false;
+        }
         if(aurora||spine){
           const roads=p.roads;
           if(roads?.active!==5||!Array.isArray(roads.won)||![0,1,2,3,4].every(i=>roads.won.includes(i)))return false;
@@ -593,7 +610,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261227-spring1';
+    frame.src='chart/index.html?v=20261227-dawn1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();
