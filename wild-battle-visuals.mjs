@@ -125,10 +125,10 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,comm
     for(const side of sides){
       const host=hosts[side],combat=state[side+"Combat"],species=state[side+"Species"]||combat.species;
       const monster={...combat,species,name:species==="Luminox"?"Luminala":species};
-      const key=String(encounterId)+":"+combatKey(state,side);
+      const key=String(encounterId)+":"+combatKey(state,side)+(monster.radiant===true?":radiant":"");
       if(current[side]?.key!==key||!host.querySelector(".battle-artwork")){
         const art=artwork(monster,side);
-        const label=doc.createElement("p");label.textContent=monster.name+" • Level "+monster.level;
+        const label=doc.createElement("p");label.textContent=(monster.radiant===true?"Radiant ":"")+monster.name+" • Level "+monster.level;
         const condition=doc.createElement("p");condition.className="secure-wild-condition";
         condition.hidden=true;
         const nodes=[art,label];const type=identity?.(monster);if(type)nodes.push(type);nodes.push(condition);
@@ -139,7 +139,7 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,comm
         if(!historicalResult){
           cosmetic(()=>win.ScanbornPolishFX?.creature(art,monster,types(monster)));
           if(side==="enemy")cosmetic(()=>win.ScanbornPolishFX?.arena(stage,host.dataset.element));
-          cosmetic(()=>{void Promise.resolve(loadMotion?.(monster.name)).catch(()=>{});});
+          cosmetic(()=>{void Promise.resolve(loadMotion?.(monster.name,monster.radiant===true)).catch(()=>{});});
           cosmetic(()=>mountMotion?.(host,monster,art));
         }
       }

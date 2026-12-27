@@ -1,5 +1,5 @@
-import {SAVE_KEYS, snapshot, sameSnapshot, validateSnapshot} from "./cloud-save.mjs?v=20261218-random-scans";
-import {readCloudBase, replaceAccountSave, saveCloudBase} from "./account-storage.mjs?v=20261218-auto-reconcile1";
+import {SAVE_KEYS, snapshot, sameSnapshot, validateSnapshot} from "./cloud-save.mjs?v=20261227-radiant1";
+import {readCloudBase, replaceAccountSave, saveCloudBase} from "./account-storage.mjs?v=20261227-radiant1";
 
 // Treat JSON formatting and object key ordering as irrelevant, but preserve
 // array order, value types, missing fields and absent storage keys.

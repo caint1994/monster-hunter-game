@@ -18,7 +18,7 @@ style.textContent=`
 .scanborn-reduced-motion [data-battle-stills] > .battle-still-layer{display:none!important}
 .scanborn-reduced-motion [data-battle-stills] > img{visibility:visible!important}`;
 d.head.append(style);
-const registry=new Map(), slots=new Map(), sheets=new Map();
+const registry=new Map(), variants=new Map(), slots=new Map(), sheets=new Map();
 const norm=s=>String(s||'').trim().toLowerCase().replaceAll('’',"'");
 const now=()=>performance.now();
 let raf=0, bite;
@@ -32,28 +32,40 @@ function drawing(g,dims){
   if(fill){g.fillStyle=fill;g.fill(p)}
   if(stroke){g.strokeStyle=stroke;g.lineWidth=width;g.stroke(p)}
  }
- function ellipse(x,y,rx,ry,col){g.fillStyle=col;g.beginPath();g.ellipse(x,y,rx,ry,0,0,2*Math.PI);g.fill()}
- function ring(x,y,rx,ry,col,width=2){g.strokeStyle=col;g.lineWidth=width;g.beginPath();g.ellipse(x,y,rx,ry,0,0,2*Math.PI);g.stroke()}
- function glow(x,y,r,col){const grad=g.createRadialGradient(x,y,0,x,y,r);grad.addColorStop(0,col);grad.addColorStop(1,'transparent');g.fillStyle=grad;g.fillRect(x-r,y-r,r*2,r*2)}
- function line(x,y,X,Y,col,width){g.strokeStyle=col;g.lineWidth=width;g.beginPath();g.moveTo(x,y);g.lineTo(X,Y);g.stroke()}
+ function ellipse(x,y,rx,ry,col){if(rx<=0||ry<=0)return;g.fillStyle=col;g.beginPath();g.ellipse(x,y,rx,ry,0,0,2*Math.PI);g.fill()}
+ function ring(x,y,rx,ry,col,width=2){if(rx<=0||ry<=0||width<=0)return;g.strokeStyle=col;g.lineWidth=width;g.beginPath();g.ellipse(x,y,rx,ry,0,0,2*Math.PI);g.stroke()}
+ function glow(x,y,r,col){if(r<=0)return;const grad=g.createRadialGradient(x,y,0,x,y,r);grad.addColorStop(0,col);grad.addColorStop(1,'transparent');g.fillStyle=grad;g.fillRect(x-r,y-r,r*2,r*2)}
+ function line(x,y,X,Y,col,width){if(width<.01)return;g.strokeStyle=col;g.lineWidth=width;g.beginPath();g.moveTo(x,y);g.lineTo(X,Y);g.stroke()}
  function fangs(t,x,y,start=1.17,size=1){
   const i=Math.floor((t-start)*20+1e-6);
   if(bite?.naturalWidth&&i>=0&&i<32)g.drawImage(bite,i%8*250,(i>>3)*210,250,210,x-250*size,y-210*size,500*size,420*size);
  }
  return {C,E,lerp,R,P,rand,TAU:2*Math.PI,path,ellipse,ring,glow,line,fangs,dims};
 }
-function load(name){
- if(sheets.has(name))return sheets.get(name);
+function load(rig){
+ const {name,radiant}=rig;
+ if(sheets.has(rig))return sheets.get(rig);
  const img=new Image();
  img.decoding='async';
  img.onload=wake;
- img.onerror=()=>{sheets.delete(name);wake()};
- sheets.set(name,img);
- img.src='assets/stills/'+name.toLowerCase()+'.webp?v='+(name==='Nebuloom'?'2':'1');
+ img.onerror=()=>{if(sheets.get(rig)===img)sheets.delete(rig);wake()};
+ sheets.set(rig,img);
+ img.src=(radiant?'assets/radiant/':'assets/stills/')+name.toLowerCase()+'.webp?v='+(!radiant&&name==='Nebuloom'?'2':'1');
  if(!bite&&['Blazetail','Infernodrake','Thundermaw','Frosttitan','Tremormaw','Frosthorn','Glacierfang'].includes(name)){
   bite=new Image();bite.src='assets/emberfang/bite.webp?v=20261221-stills1';
  }
  return img;
+}
+function rigFor(img){
+ if(!img)return;
+ const name=String(img.alt||'').replace(/^Radiant /,''),base=registry.get(name);
+ if(img.dataset?.radiant!=='true'&&name===img.alt)return base;
+ if(!variants.has(name)){
+  const variant=w.ScanbornRadiantStills?.make(name,base);
+  if(!variant)return;
+  variants.set(name,{...variant,radiant:true,lookup:indexMoves(variant.moves)});
+ }
+ return variants.get(name);
 }
 function restore(p){
  p.img.style.visibility='';p.layer.style.visibility='hidden';
@@ -61,7 +73,7 @@ function restore(p){
 }
 function mount(host){
  if(!hosts.includes(host))return;
- const art=host.querySelector('.battle-artwork'),img=art?.querySelector('img'),rig=registry.get(img?.alt),old=slots.get(host);
+ const art=host.querySelector('.battle-artwork'),img=art?.querySelector('img'),rig=rigFor(img),old=slots.get(host);
  if(old&&old.img===img&&old.rig===rig&&old.layer.isConnected)return old;
  if(old){restore(old);old.layer.remove();delete old.art.dataset.battleStills;slots.delete(host)}
  if(!rig)return;
@@ -74,19 +86,23 @@ function mount(host){
  art.append(layer);
  const p={host,art,img,layer,g,side,rig,baseZ:host.style.zIndex,draw:drawing(g,rig.dims),at:now(),index:0,guardUntil:0,signatureUntil:0};
  slots.set(host,p);
- if(!reduced())p.sheet=load(rig.name);
+ if(!reduced())p.sheet=load(rig);
  return p;
 }
 function refresh(){
  for(const host of hosts)mount(host);
  // Release references to decoded atlases after team changes.
- for(const name of sheets.keys())if(!Array.from(slots.values()).some(p=>p.rig.name===name))sheets.delete(name);
+ for(const rig of sheets.keys())if(!Array.from(slots.values()).some(p=>p.rig===rig))sheets.delete(rig);
  wake();
 }
-function register(name,moves,names,dims,frame){
+function indexMoves(moves){
  const lookup=new Map(moves.map((m,i)=>[norm(m.name),i]));
  for(const [i,m] of moves.entries())for(const alias of m.aliases||[])if(!lookup.has(norm(alias)))lookup.set(norm(alias),i);
- registry.set(name,{name,moves,names,dims,frame,lookup});
+ return lookup;
+}
+function register(name,moves,names,dims,frame){
+ registry.set(name,{name,moves,names,dims,frame,lookup:indexMoves(moves)});
+ variants.delete(name);
  refresh();
 }
 function start(p,index,delay=0,from=0,cinema=false){
@@ -116,7 +132,7 @@ function sample(p,ms){
   if(i>=19){p.settled=true;t=end-.01}
   else{p.index=0;p.at=now();p.from=0;p.cinema=false;t=0}
  }
- return r.frame(r.moves[p.index],t,p.g,p.draw);
+ return r.frame(r.moves[p.index],t,p.g,p.draw,p.index);
 }
 function paint(p,clock){
  if(p.pending&&clock>=p.pending.at){Object.assign(p,p.pending);p.pending=null}
@@ -127,7 +143,10 @@ function paint(p,clock){
  const other=hosts[side===1?1:0].querySelector('.battle-artwork')?.getBoundingClientRect();
  const scale=Math.min(box.width/339,box.height/321,.83);
  const distance=other?.width?Math.abs(other.left+other.width/2-box.left-box.width/2):box.width;
- const gap=Math.min(distance,scale*700),pad=Math.min(box.width*.53,scale*216);
+ const gap=Math.min(distance,scale*700);
+ // Oaklord's flowering arch surrounds the caster, reaching past both sides
+ // of the body. Leave room for the outside branches on a narrow screen.
+ const pad=rig.radiant&&rig.name==='Oaklord'?Math.max(gap*.53,scale*216):Math.min(box.width*.53,scale*216);
  const width=gap+2*pad,height=scale*494;
  const density=Math.min(3,w.devicePixelRatio||1);
  const cw=Math.ceil(width*density),ch=Math.ceil(height*density);
@@ -136,23 +155,32 @@ function paint(p,clock){
  layer.style.setProperty('height',height+'px','important');
  layer.style.left='calc(50% + '+(side*gap/2)+'px)';
  const frame=sample(p,Math.max(0,clock-p.at)),{k,x,y,ghost,fx,under}=frame;
- const [sw,sh]=rig.dims[k],dw=frame.width,dh=dw*sh/sw;
+ const dw=frame.width;
  g.resetTransform();g.clearRect(0,0,cw,ch);
  // Source poses face left. Mirror the entire player canvas, including attack trails.
  const sx=Math.max(1,gap)/517;
- g.setTransform(-density*sx,0,0,density*scale,(width-pad+300*sx)*density,(height/2-362*scale)*density);
+ const zoom=frame.zoom??1;
+ g.setTransform(-density*sx*zoom,0,0,density*scale*zoom,(width-pad+300*sx*zoom)*density,(height/2-362*scale*zoom)*density);
  for(const f of under)f();
  g.save();g.beginPath();g.rect(-300,-200,1800,726);g.clip();
  const xx=p.index===19?300:x;
  function stamp(offset,alpha){
-  g.save();g.translate(xx+offset,y+146);g.scale(-scale/sx,1);g.globalAlpha=alpha;
-  // Keep the base of Tremormaw’s coils planted as its jaw extends.
-  g.drawImage(p.sheet,k%5*448+3,Math.floor(k/5)*448+3,sw,sh,(frame.rightInset??dw/2)-dw,-dh,dw,dh);g.restore();
+  g.save();g.translate(xx+offset,y);g.scale(-scale/sx,1);g.globalAlpha=alpha;
+  if(rig.radiant){
+   // The two-pixel gutter prevents colour bleed between neighbouring held poses.
+   const c=rig.columns;
+   g.drawImage(p.sheet,k%c*300+2,Math.floor(k/c)*300+2,296,296,-dw/2,-dw/2,dw,dw);
+  }else{
+   const [sw,sh]=rig.dims[k],dh=dw*sh/sw;
+   // Keep the base of Tremormaw’s coils planted as its jaw extends.
+   g.drawImage(p.sheet,k%5*448+3,Math.floor(k/5)*448+3,sw,sh,(frame.rightInset??dw/2)-dw,146-dh,dw,dh);
+  }
+  g.restore();
  }
  if(ghost>0){stamp(-54,ghost*.16);stamp(-27,ghost*.24)}
  stamp(0,1);g.restore();
  // Hit and defeat previews include a demonstration attacker. Live battles already have one.
- if(p.index!==17&&p.index!==20)for(const f of fx)f();
+ if(rig.reactionFX||(p.index!==17&&p.index!==20))for(const f of fx)f();
  p.host.style.zIndex=p.index>0&&p.index<16?'4':p.baseZ;
  layer.dataset.pose=rig.names[k];layer.dataset.move=rig.moves[p.index].name;
  layer.style.visibility='visible';p.img.style.visibility='hidden';art.dataset.battleStills='true';
@@ -173,7 +201,7 @@ function wake(){if(!raf&&!d.hidden&&!reduced()&&slots.size)raf=requestAnimationF
 function preference(){
  for(const p of slots.values()){
   if(d.hidden||reduced())restore(p);
-  else{p.sheet=load(p.rig.name);p.next=0;p.settled=false}
+  else{p.sheet=load(p.rig);p.next=0;p.settled=false}
  }
  wake();
 }
@@ -226,11 +254,11 @@ function surge(name,source,done){
 }
 const originalSurge=w.scanbornSurges?.play;
 if(originalSurge)w.scanbornSurges.play=function(name,title,source,target,audio,done){
- if(!registry.has(name))return originalSurge.apply(this,arguments);
+ if(!registry.has(name)&&!variants.has(name))return originalSurge.apply(this,arguments);
  return surge(name,source,done);
 };
 w.ScanbornStills=Object.freeze({register,move,hit,finish,surge});
-for(const host of hosts)new MutationObserver(refresh).observe(host,{childList:true});
+for(const host of hosts)new MutationObserver(refresh).observe(host,{childList:true,subtree:true,attributes:true,attributeFilter:['data-radiant','alt']});
 new MutationObserver(preference).observe(d.documentElement,{attributes:true,attributeFilter:['class']});
 media.addEventListener?.('change',preference);
 d.addEventListener('visibilitychange',preference);

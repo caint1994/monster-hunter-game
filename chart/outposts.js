@@ -149,8 +149,8 @@ const towns=(()=>{
  function action(label,fn,cls='',parent=root){
   const b=node('button',label,cls,parent);b.type='button';b.onclick=fn;return b
  }
- function imageOf(name,parent){
-  const el=node('img',null,'',parent);el.src='../artwork/roster-v2/'+encodeURIComponent(name)+'.webp';el.alt=name
+ function imageOf(name,parent,radiant=false){
+  const el=node('img',null,'',parent);el.src=(radiant?'../assets/radiant/portraits/'+encodeURIComponent(name.toLowerCase()):'../artwork/roster-v2/'+encodeURIComponent(name))+'.webp';el.alt=(radiant?'Radiant ':'')+name
  }
  function close(){
   if(root.open)root.close();
@@ -260,9 +260,9 @@ const towns=(()=>{
  }
  function member(m,index,body){
   const row=node('article',null,'member',body);
-  imageOf(m.name,row);
+  imageOf(m.name,row,m.radiant===true);
   const right=node('div',null,'stats',row);
-  node('strong',m.name+'  ·  Lv '+m.level,'',right);
+  node('strong',(m.radiant===true?'Radiant ':'')+m.name+'  ·  Lv '+m.level,'',right);
   meter(m.hp,m.max,right);
   node('small',(index===0?'Lead   ·   ':'')+(m.hp?m.hp+' / '+m.max+' HP':'Fainted'),'',right);
   return row

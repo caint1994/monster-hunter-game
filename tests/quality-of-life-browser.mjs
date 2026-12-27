@@ -33,6 +33,7 @@ async function fixture({count=3,highLevel=false,width=390,height=844,regions=0,m
   const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,reducedMotion,timezoneId});
   await context.route("**/*",async route=>{
     const url=route.request().url();
+    if(url.endsWith("/rest/v1/rpc/scanborn_guest_roll"))return route.fulfill({json:{radiant:false}});
     if(!url.startsWith(origin+"/"))return route.abort();
     if(betaScope&&new URL(url).pathname==="/script.js"){
       const source=await readFile(new URL("script.js",root),"utf8");
@@ -1524,6 +1525,7 @@ test("blank guest completes First Hunt, tutorial battle, barcode discovery, dail
  const errors=[];
  try{
   await context.route("**/*",route=>route.request().url().startsWith(origin+"/")?route.continue():route.abort());
+  await context.route("**/rest/v1/rpc/scanborn_guest_roll",route=>route.fulfill({json:{radiant:false}}));
   await context.addInitScript(()=>{
    const realGetRandomValues=crypto.getRandomValues.bind(crypto);
    crypto.getRandomValues=values=>{if(values instanceof Uint32Array&&values.length===1){values[0]=37;return values;}return realGetRandomValues(values);};
@@ -2510,4 +2512,43 @@ test("release chooser keeps all 61 Sanctuary rows readable with long gift IDs an
   assert.deepEqual(await saved(page),before,"layout, filtering, selecting and cancelling must never change saves");
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
+});
+
+test("Radiant scan reveals the approved portrait and remains filterable after a reload",async()=>{
+  const {context,page,errors}=await fixture({width:390});
+  try{
+    const requests=[];
+    await page.route("**/rest/v1/rpc/scanborn_guest_roll",route=>{
+      const id=route.request().postDataJSON();
+      requests.push(id);
+      return route.fulfill({json:{radiant:true,rewardCode:"0299770000628",token:"11234567-0123-4123-8123-0123456789ab"}});
+    });
+    const before=JSON.parse((await saved(page)).collection);
+    await page.evaluate(()=>showSection("scannerSection"));
+    await page.locator("#startButton").click();
+    await page.waitForFunction(()=>typeof window.__qolScan==="function");
+    await page.evaluate(()=>window.__qolScan("9900000000141",{result:{format:{formatName:"EAN_13"}}}));
+    const reveal=page.locator("#scannerRevealDialog");
+    await reveal.waitFor({state:"visible",timeout:5000});
+    assert.equal(requests.length,1);
+    assert.deepEqual(Object.keys(requests[0]),["p_request"]);
+    assert.match(await reveal.locator("#monsterPanel h2").innerText(),/Radiant Infernodrake/i);
+    const portrait=reveal.locator('#monsterPanel img[data-radiant="true"]');
+    await portrait.evaluate(img=>img.decode());
+    assert.match(await portrait.getAttribute("src"),/radiant\/portraits\/infernodrake\.webp/);
+    await acknowledgeDiscovery(page);
+    const monsters=JSON.parse((await saved(page)).collection);
+    assert.equal(monsters.length,before.length+1);
+    assert.equal(monsters.at(-1).radiant,true);
+    assert.equal(monsters.at(-1).barcode,"0299770000628");
+    await page.reload();
+    await page.waitForFunction(()=>typeof window.showSection==="function");
+    await openCollection(page);
+    await page.locator(".collection-foldout").first().locator("summary").click();
+    await page.locator("#collectionRarityFilter").selectOption("Radiant");
+    const cards=page.locator("#collectionList .monster-card");
+    assert.equal(await cards.count(),1);
+    assert.match(await cards.first().textContent(),/Radiant/);
+    assert.deepEqual(errors,[]);
+  }finally{await context.close();}
 });

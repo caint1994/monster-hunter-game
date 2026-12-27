@@ -9,7 +9,7 @@ const barcode='4006381333931',other='0036000291452',id='01234567-0123-4123-8123-
 const receiptCode='029977123456'+((10-[...'029977123456'].reduce((sum,d,i)=>sum+Number(d)*(i%2?3:1),0)%10)%10);
 function fixture({storage=new Map(),rpc=null,clock={day:'2026-12-19'},save=null,locking=true,current=true}={}){
  const notices=[],claims=[],random={count:0};
- const ctx={Date:class extends Date{constructor(){super(clock.day+'T12:00:00Z');}},crypto:{randomUUID:()=>id,getRandomValues:arr=>{arr[0]=123456+random.count++;return arr;}},navigator:{locks:locking?{}:undefined},gameStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v))},
+ const ctx={guestRoll:async()=>({radiant:false}),Date:class extends Date{constructor(){super(clock.day+'T12:00:00Z');}},crypto:{randomUUID:()=>id,getRandomValues:arr=>{arr[0]=123456+random.count++;return arr;}},navigator:{locks:locking?{}:undefined},gameStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v))},
   expansion:{},barcodeClaimed:()=>false,scannerRevealActive:false,secureWildPending:()=>false,secureWild:null,document:{getElementById:()=>null},statusText:{},firstHuntBarcode:'0200000000035',firstHuntCamera:false,developerScannerSandbox:()=>false,testMode:false,registerAccountScan:rpc,inventoryWritable:true,expansionWritable:true,collectionWritable:true,scanProgressCurrent:()=>current,
   showScanRejection:(...a)=>notices.push(a),refreshScannerEnergy:()=>{},refreshScannerPanelBatch:()=>{},scannerFeedback:()=>{},saveExpansion:next=>{ctx.expansion=next;return true;},rewardForBarcode:()=>({kind:'monster'}),showInventoryRewardBlocked:()=>{},
   discoverMonster:(reward)=>{claims.push(reward);if(save)return save(reward,storage);storage.set('monsterCollection',JSON.stringify([{barcode:reward}]));return true;}};
@@ -90,4 +90,47 @@ test('coin-only device progress is adopted only after exact cloud confirmation; 
  assert.equal(ctx.api.scanCoinChange(),null);
  storage.set('monsterInventory','{}');ctx.missionState.seekerPendingRank={rank:2};
  assert.equal(ctx.api.scanCoinChange(),null);
+});
+
+test('a guest Radiant survives a dropped response, avoids collisions and uses one receipt',async()=>{
+ const first=fixture({locking:false});
+ first.ctx.guestRoll=async request=>{assert.equal(request,id);throw Error('connection lost');};
+ await first.api.processDailyScanLocked(barcode);
+ assert.equal(first.api.readScanReceipt(barcode).guestRequest,id);
+ assert.equal(first.api.readScanJournal().codes.length,0);
+ const second=fixture({storage:first.storage,locking:false});
+ second.storage.set('monsterRewardBarcodes',JSON.stringify([receiptCode]));
+ const alternate='0299770000623'.slice(0,-1)+((10-[...'029977000062'].reduce((n,d,i)=>n+Number(d)*(i%2?3:1),0)%10)%10);
+ let rolls=0;
+ second.ctx.guestRoll=async request=>{
+   assert.equal(request,id);rolls++;
+   return {radiant:true,token:id,rewardCode:receiptCode,alternates:[alternate]};
+ };
+ second.ctx.discoverMonster=(code,day,origin,radiant,token)=>{
+   assert.deepEqual([code,origin,radiant,token],[alternate,barcode,true,id]);return false;
+ };
+ await second.api.processDailyScanLocked(barcode);
+ assert.equal(rolls,1);
+ assert.equal(second.api.readScanReceipt(barcode).radiantToken,id);
+ const recovered=fixture({storage:first.storage});
+ recovered.ctx.guestRoll=async()=>{throw Error('unexpected reroll');};
+ let count=0;
+ recovered.ctx.discoverMonster=(code,day,origin,radiant,token)=>{
+   assert.deepEqual([code,origin,radiant,token],[alternate,barcode,true,id]);count++;return true;
+ };
+ await recovered.api.processDailyScanLocked(barcode);
+ assert.equal(count,1);
+});
+
+test('verified Radiant receipt bypasses ordinary loot and cannot change form on retry',async()=>{
+ let radiant=true;
+ const rpc=async()=>({status:'accepted',day:'2026-12-19',replayed:false,rewardCode:receiptCode,radiant});
+ const app=fixture({rpc});
+ app.ctx.rewardForBarcode=()=>{throw Error('wrong reward path');};
+ app.ctx.discoverMonster=(code,day,origin,form)=>{assert.equal(form,true);return false;};
+ await app.api.processDailyScanLocked(barcode);
+ assert.equal(app.api.readScanReceipt(barcode).radiant,true);
+ radiant=false;
+ await assert.rejects(app.api.processDailyScanLocked(barcode),/receipt changed/);
+ assert.equal(app.api.readScanReceipt(barcode).radiant,true);
 });

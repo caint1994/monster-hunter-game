@@ -7,6 +7,8 @@ import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {createServer} from 'node:net';
 import {pathToFileURL} from 'node:url';
+import {checkRadiantForms} from './radiant-forms-db.mjs';
+import {checkRadiantStones} from './radiant-stones-db.mjs';
 
 // This suite launches its own PostgreSQL process. It never reads project keys,
 // environment database URLs, user sessions, or a linked Supabase project.
@@ -117,7 +119,7 @@ test('developer gifting on isolated PostgreSQL 17.6', {timeout: 120000}, async t
   const row = async (user = 'alice') => (await owner.query('select * from public.player_saves where user_id=$1', [ids[user]])).rows[0];
   const giftRow = async gift => (await owner.query('select * from scanborn_gifting.gifts where id=$1', [gift])).rows[0];
   async function reset() {
-    await owner.query('truncate scanborn_gifting.gifts');
+    await owner.query('truncate scanborn_gifting.gifts, private.radiant_guest_receipts, private.radiant_entitlements, private.radiant_stones');
     await owner.query('delete from public.player_saves');
     await owner.query('delete from scanborn_gifting.developers');
     await owner.query('insert into scanborn_gifting.developers(user_id) values ($1)', [ids.developer]);
@@ -134,6 +136,10 @@ test('developer gifting on isolated PostgreSQL 17.6', {timeout: 120000}, async t
     await t.test(name, async () => {await reset(); await fn();});
   }
   async function applyMigration(client, filename) {
+    if (filename === '20261227122055_radiant_forms.sql') {
+      // The deployed scanner v3 patch predates the Radiant registry.
+      await client.query(await readFile(new URL('supabase/patches/scanner_randomisation.sql', root), 'utf8'));
+    }
     if (filename === '20261221225000_rechargeable_scanner.sql') {
       await client.query(await readFile(new URL('./pvp/wild-overload-fixture.sql', import.meta.url), 'utf8'));
     }
@@ -552,6 +558,9 @@ test('developer gifting on isolated PostgreSQL 17.6', {timeout: 120000}, async t
       assert.ok(tables.rows.length >= 2);
       assert.ok(tables.rows.every(table => table.relrowsecurity && !table.writable));
     });
+
+    await checkRadiantForms({check, owner, asUser, ids, snapshot});
+    await checkRadiantStones({check, owner, ids, asUser, rpc, row, snapshot, send});
 
     await t.test('migration upgrades the existing gifting schema without replacing saves, developers, or history', async () => {
       const database = 'scanborn_upgrade_' + randomUUID().replaceAll('-', '');

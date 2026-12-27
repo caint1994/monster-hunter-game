@@ -135,7 +135,7 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
   // Pin only the scanner's random reward seed so each scenario remains reproducible.
   // Production uses crypto.getRandomValues without this fixture.
   const fixtureSeeds={"9900000000011":[62,176,257],"9900000000097":[1,21,45],"9900000000141":[37,43,47],"9900000000219":[51,72,81],"5901234123457":[80,142,330],"9900000000851":[88,104,119],"9900000000028":[48,69,109],"9900000000059":[182,313,445],"9900000000004":[33,105,106],"9900000010157":[66,145,149],"9900000010829":[9,29,100],"9900000010393":[103,191,349],"9900000010331":[6,113,117],"9900000010140":[4,25,95],"9900000010249":[64,111,143]};
-  let fixturePhysical="";
+  let fixturePhysical="",fixtureRequest=0;
   const fixtureSeedCounts=new Map();
   class Scanner {
     constructor() { scanners.push(this); }
@@ -154,7 +154,8 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
     async clear() { this.cleared = true; }
   }
   const mock = {
-    crypto:{getRandomValues(values){
+    guestScanRoll: options.guestScanRoll || (async()=>({radiant:false})),
+    crypto:{randomUUID:()=>"01234567-0123-4123-8123-"+String(++fixtureRequest).padStart(12,"0"),getRandomValues(values){
       const index=fixtureSeedCounts.get(fixturePhysical)||0;
       fixtureSeedCounts.set(fixturePhysical,index+1);
       values[0]=(fixtureSeeds[fixturePhysical]||[37,43,47])[index]??(1000+index);
@@ -205,6 +206,8 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
     fixtureScript=fixtureScript.replace(marker,"const PUBLIC_BETA_CONTENT_LIMITS = "+Boolean(options.betaScope)+";");
     fixtureScript=fixtureScript.replace("recoveryReady=true;",`window.__betaScopeTest={storyProgress,storyAction,storyTrialUnlocked,selectStoryTrial,selectRegion,selectBattleMode,renderAdventure,renderStory,standardCleared,rivalCleared,selectedReplayStage,allowedReplayStages,saveRegionVictory,saveBossMedal,championshipUnlocked,towerLockReason,state:()=>({selectedRegion,selectedStoryTrial,championshipSelected,towerSelected,currentBattle,battleFinished})};recoveryReady=true;`);
   }
+  // Replace only the network boundary of guest scans in this isolated VM.
+  fixtureScript=fixtureScript.replace(/const guestRoll = async id => [^;]+;/,"const guestRoll = guestScanRoll;");
   vm.runInNewContext(fixtureScript, mock, { filename: "script.js" });
   for (const callback of doc.listeners.DOMContentLoaded || []) callback();
   const restore = async data => {
@@ -3698,4 +3701,20 @@ test("intentional mobile action tap returns to battle view only before the actio
   assert.equal(blocked,1,"In-flight taps cannot bypass the action lock");
   assert.equal(scrolls,1,"In-flight animation must not move the viewport");
   assert.equal(win.scrollY,80);
+});
+
+test("Radiants preserve high potential, raise low rolls to five and boost all six final stats once",()=>{
+  const keys=["hp","attack","defence","specialAttack","specialDefence","speed"];
+  const values=Object.fromEntries(keys.map(k=>[k,130]));
+  const ctx=vm.createContext({discoveryHash:code=>code.endsWith("|hp")?8:0,getSpeciesBaseStats:()=>values});
+  vm.runInContext(script.slice(script.indexOf("function individualPotential("),script.indexOf("function updateMonsterForm(")),ctx);
+  const normal={barcode,level:50,rarity:"Common"},form={...normal,radiant:true};
+  const base=ctx.monsterStats(normal,2),strong=ctx.monsterStats(form,2);
+  for(const key of keys){
+    const raw=130*1.25+(key==="hp"?70:5);
+    assert.equal(base[key],Math.floor(raw*(key==="hp"?1.08:1.03)*1.02));
+    assert.equal(strong[key],Math.floor(raw*(key==="hp"?1.08:1.05)*1.02*1.03));
+    assert.equal(ctx.individualPotential({...form,rarity:"Mythical"},key),5);
+    assert.equal(ctx.individualPotential({...form,statTraining:{[key]:10}},key),8);
+  }
 });
