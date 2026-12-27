@@ -83,7 +83,7 @@ const newRift=()=>({step:0,rivals:[],found:[],used:0,halts:[],legacy:false});
 const petalCrew=['nellie','kit','amari','sylvie','jiro','maeve','jonas','isla','dev','orla','hen','finn'];
 const petalZone=k=>k===10?4:k===11?9:k;
 const pearlZone=k=>k===30?2:k===31?6:Math.floor(k/3);
-const newPetal=()=>({step:0,rivals:[],found:[],used:0,halts:[],legacy:false});
+const newPetal=()=>({step:0,rivals:[],found:[],used:0,halts:[],legacy:false,choices:[]});
 const dawnCrew=['lux','kip','raine','sol','orin','ness'];
 const dawnZones=[0,2,3,5,7,9];
 const featherZone=k=>k===30?3:k===31?7:Math.floor(k/3);
@@ -261,7 +261,14 @@ function restoreRoads(data){
   const ids=(list,count)=>Array.isArray(list)?Array.from({length:count},(_,k)=>k).filter(k=>list.includes(k)):[];
   p.halts=ids(v?.halts,n+1);
   p.found=ids(v?.found,32).filter(k=>pearlZone(k)<=n);
-  if(Number.isInteger(v?.used))p.used=clamp(v.used,0,p.found.length)
+  // Every pearl from the previous release gave a kit, including spent ones.
+  // Only a new milestone can create a pending choice.
+  p.choices=Array.from({length:Math.floor(p.found.length/8)},(_,i)=>{
+   const choice=Array.isArray(v?.choices)?v.choices[i]:null;
+   return ['pending','crystal','xp_refined'].includes(choice)?choice:'kit'
+  });
+  const kits=p.found.length-p.choices.filter(choice=>choice!=='kit').length;
+  if(Number.isInteger(v?.used))p.used=clamp(v.used,0,kits)
  }
  // Each old checkpoint already cleared grants its memory for replay.
  // A pending puzzle can be at most one step ahead of the last win.

@@ -169,16 +169,37 @@ export async function checkSeekerTokens({check,owner,ids,asUser,rpc,row,snapshot
     await owner.query('update private.scanner_energy set energy=8,updated_at=now()');
     const id=randomUUID(),receipt=await spend('energy',1,id);
     assert.equal(receipt.status,'spent');
-    assert.equal(receipt.balance,50);
-    assert.equal(receipt.history[0].amount,-50);
+    assert.equal(receipt.balance,58);
+    assert.equal(receipt.history[0].amount,-42);
     assert.equal(await charge(),50);
     await owner.query('update private.scanner_energy set energy=49');
     assert.equal((await spend('energy',1,id)).status,'replayed');
     assert.equal(await charge(),49);
-    assert.equal((await spend('energy',2)).balance,0);
+    assert.equal((await spend('energy',2)).balance,57);
     assert.equal(await charge(),50);
+    await owner.query('update private.scanner_energy set energy=0');
+    assert.equal((await spend('energy',3)).balance,7);
     await owner.query('update private.scanner_energy set energy=3');
-    assert.equal((await spend('energy',3)).status,'insufficient');
+    assert.equal((await spend('energy',4)).status,'insufficient');
     assert.equal(await charge(),3);
+  });
+
+  await check('quoted refills charge only missing energy, respect the quote and retry once',async()=>{
+    const refill=(price,id=randomUUID(),version=1,user='alice')=>
+      rpc(user,'scanborn_refill_scanner',[ids.alice,id,version,price]);
+    await credit('st_100');
+    await owner.query('update private.scanner_energy set energy=47,updated_at=now()');
+    await assert.rejects(refill(3,randomUUID(),1,'bob'),denied);
+    for(const value of [null,0,51])await assert.rejects(refill(value),invalid);
+    assert.equal((await refill(2)).status,'changed');
+    assert.equal((await wallet()).balance,100);
+    await owner.query("update private.scanner_energy set updated_at=now()-interval '21 min'");
+    const id=randomUUID(),responses=await Promise.all([refill(3,id),refill(3,id)]);
+    assert.deepEqual(responses.map(r=>r.status).sort(),['replayed','spent']);
+    assert.ok(responses.every(r=>r.balance===98 && r.history[0].amount===-2 && r.shards===0));
+    assert.equal((await refill(3,randomUUID(),2)).status,'full');
+    await owner.query('update private.scanner_energy set energy=49');
+    assert.equal((await refill(1,randomUUID(),2)).balance,97);
+    assert.equal((await spend('energy',3)).status,'full');
   });
 }

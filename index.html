@@ -16,9 +16,9 @@
   <link rel="stylesheet" href="battle-hub.css?v=20261218-hub1">
   <link rel="stylesheet" href="battle-squad.css?v=20261219-squad1">
   <link rel="stylesheet" href="collection-ui.css?v=20261219-collection1">
-  <link rel="stylesheet" href="inventory-ui.css?v=20261219-inventory1">
+  <link rel="stylesheet" href="inventory-ui.css?v=20261227-items1">
   <link rel="stylesheet" href="ascension.css?v=20261227-asc1">
-  <link rel="stylesheet" href="seeker-tokens.css?v=20261227-asc1">
+  <link rel="stylesheet" href="seeker-tokens.css?v=20261227-items1">
   <link rel="stylesheet" href="weather-effects.css?v=1">
   <link rel="stylesheet" href="seeker-styles.css?v=20261227-shop1">
   <style>
@@ -940,7 +940,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
             <path fill="#ffc56a" d="M11 24 24 10l13 14-13-7zM11 35 24 21l13 14-13-7z"/>
             <path fill="#fff6bc" d="m36 2 2 6 6 2-6 2-2 6-2-6-6-2 6-2Z"/>
           </svg>
-          <div><h4>EXP Booster</h4><p>Double monster EXP in story and arena battles for 1 hour.</p></div>
+          <div><h4>EXP Booster</h4><p>2× monster EXP for 1 hour. Win in Story or Arena before time runs out. Wild and online battles are excluded.</p></div>
           <button type="button" id="stBuyBooster" aria-label="Activate EXP Booster for 100 ST" disabled>100 ST</button>
         </div>
         <div class="st-offer">
@@ -949,8 +949,8 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
             <path fill="#7fffdc" d="M28 4 10 26h11l-3 17 19-23H25Z"/>
             <path fill="#fffbcd" d="M28 4 10 26l13-4Z"/>
           </svg>
-          <div><h4>Scanner refill</h4><p>Restore scanner energy to full.</p></div>
-          <button type="button" id="stBuyEnergy" aria-label="Refill scanner for 50 ST" disabled>50 ST</button>
+          <div><h4>Scanner refill</h4><p>1 ST per missing charge, up to 50 ST. Get one free charge every 20 minutes.</p></div>
+          <button type="button" id="stBuyEnergy" aria-label="Check scanner refill price" disabled>Check cost</button>
         </div>
         <div class="st-offer">
           <svg aria-hidden="true" viewBox="0 0 48 48">
@@ -1326,6 +1326,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <canvas id="battleWeatherFX" aria-hidden="true" width="1" height="1" hidden></canvas>
     <canvas id="battleConditionFX" aria-hidden="true" width="1" height="1" hidden style="position:absolute;left:0;width:100%;z-index:4;pointer-events:none"></canvas>
     <div class="battle-monster arena-player">
+      <small id="stBattleBoost" role="timer" aria-live="off" title="Win before time runs out to earn double monster EXP" hidden></small>
       <h3>YOUR SCANBORN</h3>
       <div id="playerBattleMonster"></div>
       <div class="health-bar">
@@ -1485,12 +1486,12 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="interface-effects.js?v=2"></script>
 <script src="polish-effects.js?v=20261218-battle-no-aura1"></script>
 <script src="game-music.js?v=20261218-audio-mixer1"></script>
-<script src="chart/launcher.js?v=20261227-club2"></script>
+<script src="chart/launcher.js?v=20261227-items1"></script>
 <script src="radiant-stones.js?v=20261227-vault1"></script>
 <script src="ascension-session.js?v=20261227-asc1"></script>
 <script src="ascension.js?v=20261227-asc1"></script>
-<script src="seeker-tokens.js?v=20261227-asc1"></script>
-<script src="script.js?v=20261227-asc1"></script>
+<script src="seeker-tokens.js?v=20261227-items1"></script>
+<script src="script.js?v=20261227-items1"></script>
 <script src="online-battle-view.js?v=20261227-radiant1"></script>
 <script src="battle-hub.js?v=20261218-hub1"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>
@@ -1728,7 +1729,7 @@ function updateArenaClock(){
 async function connectArena(){
  if(arenaConnection)return arenaConnection;
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
- const {connectCloud}=await import('./cloud-save.mjs?v=20261227-asc1');
+ const {connectCloud}=await import('./cloud-save.mjs?v=20261227-items1');
  arenaConnection=connectCloud(createClient);return arenaConnection;
 }
 async function loadArenaCollection(transport,userId){

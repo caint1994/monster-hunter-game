@@ -180,10 +180,10 @@ export async function checkSeekerShop({check,owner,ids,asUser,rpc,snapshot}) {
     const refill=randomUUID(),stone=randomUUID();
     const old=(item,request,version)=>rpc('alice','scanborn_spend_tokens',[ids.alice,item,request,version]);
     assert.equal((await spend('boost',1)).status,'spent');
-    assert.equal((await spend('energy',2,{request:refill})).balance,1050);
+    assert.equal((await spend('energy',2,{request:refill})).balance,1055);
     assert.equal((await old('energy',refill,2)).status,'replayed');
     assert.equal((await spend('energy',3)).status,'full');
-    assert.equal((await spend('stone',3,{request:stone})).balance,50);
+    assert.equal((await spend('stone',3,{request:stone})).balance,55);
     assert.equal((await old('stone',stone,3)).status,'replayed');
     assert.equal(Number(await rpc('alice','scanborn_radiant_stones',[ids.alice])),1);
     const legacy=await rpc('alice','scanborn_seeker_wallet',[ids.alice]),current=await wallet();

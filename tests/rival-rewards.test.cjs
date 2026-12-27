@@ -314,7 +314,7 @@ test("the result identity observes newly saved Rival title progress and duplicat
     const h = rewardsHarness({cleared: n - 1}), seen = [], presentation = [];
     let seekerXP=0;
     Object.assign(h.c, {
-      window: {}, regions: [], battleFinished: false, pendingClubCode: null,
+      window: {}, regions: [], battleFinished: false, pendingClubCode: null, battleBoostTimer:null,
       currentSection: "battleSection", reducedMotionRequested:()=>false,
       battleActionWait:()=>1800,setTimeout:(fn,delay)=>presentation.push({fn,delay}),
       currentBattle: {rivalNumber: n, rivalLadder: true, rivalSquad: [{}, {}, {}], regionIndex: null, player: {name: "Winner"}, enemy: {name: "Opponent"}},
@@ -325,7 +325,8 @@ test("the result identity observes newly saved Rival title progress and duplicat
     for (const key of ["battleArena", "playerBattleMonster", "enemyBattleMonster", "attackButton", "surgeButton", "defendButton", "elementalButton",
       "breakerButton", "specialButton", "battleItemsButton", "battleItemsPanel", "squadSwitchPanel", "squadSwitchButton",
       "battleControls", "battleAgainButton", "battleResult", "battleResultTitle", "battleResultMessage", "battleResultArtwork"]) h.c[key] = h.node(key);
-    vm.runInContext(section("const storyBattleGreetings =", "// Optional story trials") +
+    vm.runInContext(section("function updateBattleBoost(", "let secureWild =") +
+      section("const storyBattleGreetings =", "// Optional story trials") +
       section("function rivalVictoryCoins(", "function rivalStatus(") +
       section("function squadBattleShareRate(", "function recordSquadBattleXP(") +
       section("function battleEXPReason(", "function battleCoinReward(") +
@@ -337,6 +338,7 @@ test("the result identity observes newly saved Rival title progress and duplicat
     const utility=h.node("battleUtility");
     const details=h.node("openDetails"); details.tagName="DETAILS"; details.open=true; utility.append(details);
     h.c.finishBattle(true, "Won.");
+    assert.equal(h.node("stBattleBoost").hidden,true);
     assert.deepEqual(seen, [n]);
     assert.equal(utility.inert,true,"Finished utility cannot receive combat input");
     assert.equal(details.open,false,"The utility overlay closes while retaining the panel");
@@ -345,6 +347,7 @@ test("the result identity observes newly saved Rival title progress and duplicat
     assert.match(h.c.battleResultMessage.textContent, /Milestone reward unlocked/);
     assert.equal(h.c.squadBattleShareRate(h.c.currentBattle), .5);
     h.c.finishBattle(true, "Repeated finish.");
+    assert.equal(h.node("stBattleBoost").hidden,true);
     assert.deepEqual(seen, [n]); assert.equal(h.c.hunterCoins, 80);
     assert.equal(h.node("battleResult").style.display,"none","rewards are saved before the visual result");
     assert.equal(presentation.length,1);assert.equal(presentation[0].delay,1800);

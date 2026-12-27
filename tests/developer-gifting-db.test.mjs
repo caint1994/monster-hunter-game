@@ -141,6 +141,10 @@ test('developer gifting on isolated PostgreSQL 17.6', {timeout: 120000}, async t
     await t.test(name, async () => {await reset(); await fn();});
   }
   async function applyMigration(client, filename) {
+    if (filename === '20261227210001_item_combat.sql') {
+      const {installWildItemFixture}=await import('./pvp/item-combat.mjs');
+      await installWildItemFixture(client);
+    }
     if (filename === '20261227122055_radiant_forms.sql') {
       // The deployed scanner v3 patch predates the Radiant registry.
       await client.query(await readFile(new URL('supabase/patches/scanner_randomisation.sql', root), 'utf8'));

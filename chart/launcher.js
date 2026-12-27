@@ -1,6 +1,6 @@
 'use strict';
 // Host controls the lifetime and account scope. The world can request a named encounter, never an outcome or a reward.
-window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,details,battle,party,plan,coveSound,moonReward,stoneStatus}){
+window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,details,battle,party,plan,coveSound,moonReward,pearlReward,stoneStatus}){
   const byId=id=>document.getElementById(id);
   const button=byId('lostChartLaunch'),dialog=byId('lostChartDialog');
   const viewport=byId('lostChartViewport'),status=byId('lostChartSave'),loading=byId('lostChartLoading');
@@ -563,6 +563,22 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       stoneStatus(){return active===frame&&!sessionOnly&&!beta?stoneStatus?.():'unsaved'},
       details(){return active===frame?details?.():null},
       plan(id){return active===frame?plan?.(id):null},
+      pearlReward(count,choice){
+        if(active!==frame||!ready||parked||beta||sessionOnly||!pearlReward||!canPlay()||
+           ![8,16,24,32].includes(count)||!['kit','crystal','xp_refined'].includes(choice))return false;
+        try{
+          if(!slot||read()!==slot)return false;
+          const p=JSON.parse(slot),roads=p.roads,petal=roads?.petal;
+          if(p.stage!==4||p.kiln?.done!==true||!['home','below'].includes(p.kiln.call)||roads?.active!==13||
+             !Array.isArray(roads.won)||!Array.from({length:13},(_,i)=>i).every(i=>roads.won.includes(i))||
+             !Array.isArray(petal?.choices)||petal.choices[count/8-1]!=='pending'||!Array.isArray(petal.found))return false;
+          const cleared=roads.won.includes(13),wins=cleared?9:(roads.beaten?.[13]??0);
+          if(!Number.isInteger(wins)||wins<0||(!cleared&&wins>8))return false;
+          const reachable=new Set(petal.found.filter(n=>Number.isInteger(n)&&n>=0&&n<32&&
+            (n===30?2:n===31?6:Math.floor(n/3))<=wins));
+          return reachable.size>=count?pearlReward(count,choice):false;
+        }catch{return false}
+      },
       // Only the parent grants a fixed reward for a completed, saved request.
       reefReward(id){
         if(active!==frame||!ready||parked||sessionOnly||!moonReward||!canPlay())return false;
@@ -627,7 +643,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261227-club2';
+    frame.src='chart/index.html?v=20261227-items1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();

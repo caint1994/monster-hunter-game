@@ -6,7 +6,7 @@
     shard10: {name:"10 Ascension Shards", price:100, shards:10},
     shard30: {name:"30 Ascension Shards", price:250, shards:30},
     shard60: {name:"60 Ascension Shards", price:450, shards:60},
-    energy: {name:"Scanner refill", price:50},
+    energy: {name:"Scanner refill", price:1},
     stone: {name:"Radiant Stone", price:1000},
     boost: {name:"EXP Booster", price:100},
     scanner_aurora: {name:"Aurora Lens", slot:"scanner", price:200},
@@ -168,7 +168,7 @@
       el("BuyBooster").setAttribute("aria-label", boosted ? "EXP Booster active" : "Activate EXP Booster for 100 ST");
       el("SignIn").hidden = !!account;
       el("ClubNote").textContent = wallet?.club
-        ? "Banners stay with the club. Any member can contribute one. The leader chooses which to display."
+        ? "The club owns each banner, even if you leave. Any member can buy one. Only the leader can equip it."
         : "Join a Seeker Club to unlock banners for the whole club.";
       for (const [item,{button,label,card}] of styleButtons) {
         const {name,price,slot} = offers[item];
@@ -298,14 +298,15 @@
                             version:wallet.version,clubId});
     }
     async function review(item) {
-      const {name,price,slot} = offers[item];
+      const {name,slot} = offers[item];
+      let price = offers[item].price;
       if (!showing() || locked() || wallet.balance < price || dialog.open) return;
       if (item === "boost" && boostRemaining() > 0) return;
       const {owned,clubId} = styleState(item);
       if (owned || (slot === "banner" && !clubId)) return;
       let detail = "Permanently unlock this style. Equip it here, or restore the original at any time.";
       if (slot === "banner") detail = "Give this banner to your current Seeker Club. It stays with the club if you leave. The leader can equip it for everyone.";
-      if (item === "boost") detail = "Double monster EXP from story and arena battles for one hour, starting now. The timer continues offline. Scans, items and online battles are excluded.";
+      if (item === "boost") detail = "Double monster EXP for one hour, starting now. Win a Story or Arena battle before the timer ends. The clock runs offline. Wild and online battles, scans and items are excluded.";
       if (offers[item].shards) {
         detail = "You’ll have " + (wallet.shards + offers[item].shards).toLocaleString("en-GB") +
           " shards. Shop shards can cover the full cost of any upgrade. Training and battle requirements still apply.";
@@ -322,11 +323,14 @@
           busy = false;
           if (navigator.onLine === false) return report("Reconnect to check your balance.");
           if (review !== reviewId || el("Panel").hidden || !active) return report(summary());
-          if (state.developer || state.energy >= state.capacity)
-            return report("Your scanner is already full. No tokens spent.", true);
-          if (!Number.isInteger(state.capacity) || !Number.isInteger(state.energy) || state.energy < 0)
+          if (state.capacity !== 50 || !Number.isInteger(state.energy) || state.energy < 0 || state.energy > 50)
             throw Error("Invalid energy");
-          detail = "Refill from " + state.energy + " to " + state.capacity + " energy. Energy also recharges for free.";
+          if (state.developer || state.energy === state.capacity)
+            return report("Your scanner is already full. No tokens spent.", true);
+          price = state.capacity - state.energy;
+          if (wallet.balance < price)
+            return report("Refilling from " + state.energy + "/50 costs " + tokens(price) + ". You need " + tokens(price-wallet.balance) + " more. A free charge returns every 20 minutes.", true);
+          detail = "Refill from " + state.energy + " to 50 at 1 ST per charge. Free charges return every 20 minutes. We’ll deduct any that return before you confirm.";
         } catch {
           if (current === generation) {
             busy = false;
@@ -336,7 +340,7 @@
         }
         report(summary());
       }
-      draft = {action:"spend",item,version:wallet.version,clubId};
+      draft = {action:"spend",item,version:wallet.version,clubId,maxPrice:item === "energy" ? price : null};
       el("Prompt").textContent = name;
       el("Preview").hidden = !slot;
       if (slot) el("Preview").dataset.stSample = item;
@@ -354,7 +358,7 @@
     function receipt({action,item,amount}, status) {
       const message = {
         insufficient:"You need more Seeker Tokens. No tokens spent.",
-        changed:"Your balance or club changed. Review it before trying again.",
+        changed:item === "energy" ? "Your energy or balance changed. Check the price again. No tokens spent." : "Your balance or club changed. Review it before trying again.",
         full:"Your scanner is already full. No tokens spent.",
         unavailable:"This option is no longer available. Refresh to check your progress.",
         owned:"Already unlocked. No tokens spent.",
@@ -364,7 +368,8 @@
       if (action === "claim") return "Reward collected · +" + (item.startsWith("shard_") ? amount + " shards" : tokens(amount));
       if (offers[item]?.shards) return offers[item].name + " added to your balance.";
       if (action === "equip") return item.startsWith("default_") ? "Original style restored." : offers[item].name + " equipped.";
-      if (item === "energy") return "Scanner refilled.";
+      if (item === "energy") return status === "spent" && wallet.history[0]?.kind === "energy"
+        ? "Scanner refilled for " + tokens(-wallet.history[0].amount) + "." : "Scanner refilled.";
       if (item === "stone") return "Radiant Stone added. Choose a monster in your collection to use it.";
       if (item === "boost") return "EXP Booster activated for one hour.";
       if (offers[item].slot === "banner") return offers[item].name + " unlocked for your club.";
@@ -379,7 +384,7 @@
       report(action === "claim" ? "Collecting reward…" : action === "equip" ? "Updating style…" : "Confirming exchange…");
       try {
         const result = action === "claim" ? await account.claim(item,id,version)
-          : await account[action](item,id,version,clubId);
+          : await account[action](item,id,version,clubId,request.maxPrice);
         if (current !== generation) return;
         order = null;
         display(result);
