@@ -15802,7 +15802,7 @@ function finishFieldSeekers(won){
     else [0,240,480,740,1120].forEach((ms,i)=>setTimeout(()=>paintFieldSeeker(entry,i),ms));
   }
 }
-function seekerCommand(key,actor,source,rival=false,title="",opponentLook=null){
+function seekerCommand(key,actor,source,rival=false,title="",opponentLook=null,aiOpponent=false){
   let banner;
   try{
     const stage=source?.closest?.(".battle-stage-3d");
@@ -15816,7 +15816,7 @@ function seekerCommand(key,actor,source,rival=false,title="",opponentLook=null){
     banner.className="seeker-command"+(rival?" rival-command":"");
     banner.style.setProperty("--pulse",color);
     const speech=document.createElement("div"),tag=document.createElement("small");
-    tag.textContent=rival?"RIVAL SEEKER":key==="surge"?"SIGNATURE SURGE":"SCANNER OVERLOAD";
+    tag.textContent=rival?(aiOpponent?"AI SEEKER":"RIVAL SEEKER"):key==="surge"?"SIGNATURE SURGE":"SCANNER OVERLOAD";
     speech.append(tag,line);
     const surge=key==="surge",duration=surge?1800:1350;
     banner.style.setProperty("--command-time",duration+"ms");
@@ -16817,7 +16817,7 @@ async function onlineNativeAnimate(event,next,match){
   });
   if(event.performed!==false&&(event.move==="Surge"||event.move?.startsWith("Overload:"))){
     const key=event.move==="Surge"?"surge":event.move.slice(9);
-    const duration=seekerCommand(key,b[side],source,!own,event.name,match.opponentLook);
+    const duration=seekerCommand(key,b[side],source,!own,event.name,match.opponentLook,Boolean(match.ai));
     if(duration)await delay(duration);
     if(!onlineNativeActive||onlineVisualBattle!==b)return;
   }
@@ -16884,12 +16884,17 @@ window.ScanbornNativePvP={
     const reveal=()=>{
       if(!onlineNativeActive||!onlineResultShown||onlineVisualBattle!==finishedBattle)return;
       document.getElementById('battleResultTitle').textContent=match.result;
-      document.getElementById('battleResultContext').textContent=(match.mode==='casual'?'Casual':'Competitive')+' · '+(match.channel==='friend'?'Friend battle':'Online battle');
+      document.getElementById('battleResultContext').textContent=match.ai
+        ? 'AI Seeker · '+match.ai.name+' · Skill '+match.ai.skill+'/5'
+        : (match.mode==='casual'?'Casual':'Competitive')+' · '+(match.channel==='friend'?'Friend battle':'Online battle');
       window.ScanbornOnlineBattleView?.renderResult?.(document,match,renderBattleMetrics);
       document.getElementById('battleResultMessage').textContent=match.note||'Battle complete.';
       document.getElementById('storyBattleVictory').hidden=true;document.getElementById('continueClubInvite').hidden=true;
       battleAgainButton.textContent='RETURN TO ONLINE ARENA';
       battleResult.style.display='block';
+      // On small screens the record sits below the arena. Only move the
+      // view when the final poses have finished and the result is visible.
+      if(match.ai)battleResult.scrollIntoView?.({block:'center',behavior:reducedMotionRequested()?'instant':'smooth'});
       if(!draw&&finishedBattle){
         playGameSound(won?'victory':'defeat');
         window.ScanbornMusic?.cue(won?'victory':'defeat','pvp-'+match.id,'home');

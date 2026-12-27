@@ -1,0 +1,118 @@
+/* The queue replaces the combat controls while a Casual search is open. */
+#liveSeekerLobby.arena-searching {
+  width:min(94vw,430px)!important;
+  max-height:94dvh!important;
+  padding:clamp(12px,4vw,20px)!important;
+  background:radial-gradient(ellipse at top right,#163857,transparent 58%),#0d1b30!important;
+  border-color:#42617c!important;
+  overscroll-behavior:contain;
+  color:#eaf3ff;
+  overflow-wrap:anywhere;
+}
+#liveSeekerLobby.arena-searching::backdrop {background:#030a17bf}
+#liveSeekerLobby.arena-searching h2 {font-size:1.15rem;margin:0;letter-spacing:.02em}
+#liveSeekerLobby.arena-searching #arenaLobbyIntro,
+#liveSeekerLobby.arena-searching #arenaOnlineStatus:empty {display:none}
+#liveSeekerLobby.arena-searching>p {font-size:.78rem;margin:5px 0 12px;color:#c7d8e9}
+#liveSeekerLobby.arena-searching>div {grid-template-columns:minmax(0,1fr)}
+#liveSeekerLobby.arena-searching>div>a {font-size:.82rem;text-align:center}
+#liveSeekerLobby.arena-searching #arenaMatch {margin:0;min-width:0}
+#arenaCasualSearch {font-size:.9rem;line-height:1.35}
+#arenaCasualSearch p {margin:0}
+.arena-search-header {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.arena-search-type,.arena-practice-type {
+  color:#71ebdf;
+  letter-spacing:.09em;
+  font-size:.72rem;
+  font-weight:800;
+  text-transform:uppercase;
+}
+#arenaElapsed {
+  font-size:1rem;
+  font-weight:750;
+  color:#a9f8f0;
+  font-variant-numeric:tabular-nums;
+}
+#arenaSearchStage {font-size:1.1rem;line-height:1.2;margin:3px 0 10px;color:#fff}
+#arenaSearchTrack {height:5px;background:#30435d;border-radius:6px;overflow:hidden}
+#arenaSearchTrack span {
+  display:block;
+  width:var(--elapsed,0%);
+  height:100%;
+  border-radius:inherit;
+  background:linear-gradient(90deg,#53bfef,#59eaca);
+}
+@media (prefers-reduced-motion:no-preference) {
+  #arenaSearchTrack span {transition:width .55s ease-out}
+}
+#arenaCasualSearch #arenaSearchDetail {color:#d3e2f6;margin-top:8px;font-size:.84rem}
+#arenaCasualSearch #arenaSearchTeam {color:#a6bdd8;margin:6px 0 10px;font-size:.8rem}
+#arenaPracticeOffer {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:8px;
+  border-radius:15px;
+  padding:12px;
+  background:linear-gradient(135deg,#222e55,#151e36 65%);
+  border:1px solid #526292;
+}
+.arena-practice-profile {display:grid;grid-template-columns:26% 1fr;gap:12px;align-items:center}
+#arenaPracticePortrait {
+  height:104px;
+  display:grid;
+  place-items:center;
+  overflow:hidden;
+  border-radius:12px;
+  color:#b6cbff;
+  font-weight:800;
+  font-size:2.2rem;
+  background:radial-gradient(ellipse at 50% 55%,#577ac6,#232e56 86%);
+  box-shadow:inset 0 0 0 1px #b1d2ff42;
+}
+#arenaPracticePortrait .seeker-raster-avatar {width:78px;max-width:none;margin-top:4px}
+#arenaPracticePortrait .seeker-avatar-placeholder {font-size:.68rem;color:#e4e9ff;font-weight:500}
+.arena-practice-type {color:#cfbcff}
+#arenaPracticeName {margin:2px 0;font-size:1.36rem;color:white;line-height:1.12;letter-spacing:0}
+#arenaPracticeStyle {font-size:.86rem;color:#e1e8fc}
+.arena-practice-skill {display:flex;align-items:center;gap:8px;margin-top:6px;font-weight:700;font-size:.78rem;color:#f6d388}
+#arenaPracticeBars {
+  width:76px;
+  height:7px;
+  border-radius:2px;
+  background:linear-gradient(to right,#ffc96d var(--skill),#40506a var(--skill));
+  -webkit-mask:repeating-linear-gradient(to right,#000 0 calc(20% - 3px),transparent calc(20% - 3px) 20%);
+  mask:repeating-linear-gradient(to right,#000 0 calc(20% - 3px),transparent calc(20% - 3px) 20%);
+}
+.arena-practice-favourite,.arena-practice-record {font-size:.8rem;color:#b9cce7}
+.arena-practice-favourite {display:flex;gap:6px;align-items:center}
+#arenaPracticeArt {object-fit:contain}
+#arenaPracticeFavourite {text-align:right;color:#fff;margin-left:auto}
+.arena-practice-record {padding:8px 0 2px;border-top:1px solid #405275;text-align:center}
+.arena-practice-record dl {margin:5px 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.arena-practice-record dl>div {display:flex;flex-direction:column-reverse}
+.arena-practice-record dl>div+div {border-left:1px solid #405275}
+.arena-practice-record dd {font-size:1.06rem;font-weight:800;margin:0;color:#fff;font-variant-numeric:tabular-nums}
+#liveSeekerLobby.arena-searching button {
+  width:100%;
+  min-height:44px;
+  font-size:.91rem;
+  line-height:1.2;
+  margin:0;
+  padding:9px;
+  border-radius:11px;
+  letter-spacing:0;
+  color:#dceafe;
+  border:1px solid #4b6181;
+  background:#1b2d48;
+}
+#liveSeekerLobby.arena-searching #arenaPractice {color:#092237;background:#71ebdf;border-color:transparent}
+#liveSeekerLobby.arena-searching #arenaExit {background:transparent;border-color:transparent;margin-top:4px;color:#ffd2c8}
+#liveSeekerLobby.arena-searching #arenaOnlineStatus {margin:0;text-align:center;font-size:.85rem}
+@media (max-width:360px), (max-height:740px) {
+  #liveSeekerLobby.arena-searching {padding:11px!important}
+  #arenaPracticeOffer {gap:6px;padding:9px}
+  #arenaPracticePortrait {height:90px}
+  #arenaPracticePortrait .seeker-raster-avatar {width:69px}
+  #arenaPracticeName {font-size:1.15rem}
+  .arena-practice-type {font-size:.67rem;letter-spacing:.05em}
+}

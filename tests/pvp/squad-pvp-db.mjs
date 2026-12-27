@@ -22,6 +22,10 @@ try {
  await installWildItemFixture(c);
  await c.query(read('../../supabase/migrations/20261227210001_item_combat.sql'));
  await verifyCombatItems(c);
+ await c.query(read('../../supabase/migrations/20261227220501_ai_seekers.sql'));
+ await c.query(read('../../supabase/migrations/20261227220502_ai_matchmaking.sql'));
+ const {verifyPolicy}=await import('./ai-policy.mjs');
+ await verifyPolicy(c);
  const nameSafety=process.env.SCANBORN_TEST_NAME_SAFETY==='1';
  if(nameSafety){
   // Test the real squad implementation with the complete name-safety patch.
@@ -41,6 +45,8 @@ try {
  const ids=['m1','m2','m3']; const monsters=[{barcode:'m1',familyId:'electric',name:'Stormvex',level:15,rarity:'Rare'},{barcode:'m2',familyId:'fire',name:'Emberfang',level:90,rarity:'Epic'},{barcode:'m3',familyId:'water',name:'Tideclaw',level:59,rarity:'Common'}];
  for(const u of users){await c.query('insert into auth.users(id,email_confirmed_at) values($1,now())',[u]);await c.query('insert into public.player_saves values($1,$2)',[u,{data:{monsterCollection:JSON.stringify(monsters),monsterInventory:JSON.stringify({potion:3,battery:2,shield:1}),monsterDiscoveryExpansion:JSON.stringify({profile:profiles[users.indexOf(u)],equipped:{m1:'e1'},claims:{e1:{kind:'equipment',gear:'core',tier:4}}})}}]);}
  const rpc=async(u,action,arg={})=>{await c.query('set role authenticated');await c.query("select set_config('request.jwt.claim.sub',$1,false)",[u]);try{return (await c.query('select public.seeker_squad_arena($1,$2) res',[action,arg])).rows[0].res}finally{await c.query('reset role')}};
+ const {verifyQueue}=await import('./ai-queue.mjs');
+ await verifyQueue(c,rpc,users,ids);
  // The deployed beta defaults to unranked. A real public Competitive match
  // cannot award rating even if the client includes a forged ranked flag.
  let betaHost=await rpc(users[0],'online',{mode:'competitive',team:ids,ranked:true});
