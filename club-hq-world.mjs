@@ -1,5 +1,5 @@
 // Club HQ uses its own grid and never mutates the story map or the player's save.
-import {drawGround,drawAmbient,walkable} from "./club-hq-land.mjs?v=20261227-hq1";
+import {drawGround,drawAmbient,walkable} from "./club-hq-land.mjs?v=20261227-growth1";
 import {drawSeeker} from "./club-hq-walkers.mjs?v=20261227-hq1";
 
 export const sites=[
@@ -73,10 +73,16 @@ function plate(g,x,y,label,kind="name"){
   g.textAlign="center";g.textBaseline="middle";g.fillText(label,x,y+.5,w-9);
   return w;
 }
-export function createWorld({canvas,club,spawn,onPlace,onPerson,onLocation,onMove}){
+export function createWorld({canvas,club,spawn,onPlace,onPerson,onLocation,onMove,level=1}){
   const ground=document.createElement("canvas");
   ground.width=ground.height=worldSize;
-  drawGround(ground.getContext("2d"),{emblem:club.emblem,banner:document.documentElement.dataset.stBanner});
+  let shown=0;
+  function updateLevel(value){
+    if(shown===value)return;
+    drawGround(ground.getContext("2d"),{emblem:club.emblem,banner:document.documentElement.dataset.stBanner,level:value});
+    shown=value;
+  }
+  updateLevel(level);
   const g=canvas.getContext("2d",{alpha:false});
   const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
   const people=new Map(),art=new Map();
@@ -256,7 +262,7 @@ export function createWorld({canvas,club,spawn,onPlace,onPerson,onLocation,onMov
   canvas.onpointercancel=()=>{pressed=null;held=null};
   frame=requestAnimationFrame(loop);
   return {
-    sync,move,ground,walk:site=>go(site,site),release:()=>{held=null;pressed=null},
+    sync,move,ground,updateLevel,walk:site=>go(site,site),release:()=>{held=null;pressed=null},
     cancelRoute(){target=null;if(me?.path.length>1)me.path.length=1},
     position:()=>({...cell(me||spawn),facing:me?.facing||"down"}),
     activate(){const {place,near}=at();if(near)onPlace(place);else go(place,place)},

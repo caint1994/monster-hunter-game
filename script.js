@@ -515,6 +515,12 @@ document.addEventListener("DOMContentLoaded", async () => {
           request: async (action,move,attempt)=>{
             const result=await accountBossRequest(action,move,attempt);
             if(action==="move" && result?.attempt?.turns>attempt?.turns && bossClubMember){
+              // Refresh the shared mission totals after an attempt, without
+              // making extra club reads between consecutive battle turns.
+              if(result.bossHealth===0||result.attempt.health===0||result.attempt.turns>=6){
+                if(document.getElementById("hunterClubsSection")?.style.display==="block")
+                  void hunterClubs?.then(clubs=>clubs.refresh()).catch(()=>{});
+              }
               const own=document.getElementById("clubBossHunterArtwork"),foe=document.getElementById("clubBossArtwork");
               window.scanbornMoves?.play(move==="guard"?own:foe,own,move,"fire");
               if(result.attempt.health<attempt.health)
@@ -538,7 +544,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function getHunterClubs() {
-    return hunterClubs ??= import("./hunter-clubs.mjs?v=20261227-hq1").then(({createHunterClubs}) =>
+    return hunterClubs ??= import("./hunter-clubs.mjs?v=20261227-growth1").then(({createHunterClubs}) =>
       createHunterClubs({
         request: accountClubRequest,
         requestHub: accountClubHub,

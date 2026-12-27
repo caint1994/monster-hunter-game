@@ -153,3 +153,74 @@
   #hunterClubsSection .ch-face {width:34px;height:34px}
   #hunterClubsSection time {max-width:82px}
 }
+
+/* Shared club levels, missions, island upgrades and records. */
+#hunterClubsSection[data-club-tab=progress] #hunterClubDetails {display:none!important}
+#clubContent .cp-open,#clubContent .cp-page>.cp-summary {
+  text-align:left;padding:0;overflow:hidden;border:1px solid #517890;border-radius:15px;
+  background:radial-gradient(ellipse at 0 0,#23657344,transparent 76%),linear-gradient(112deg,#183c56,#17304c);
+}
+#clubContent .cp-summary,#clubContent .cp-page>.cp-summary {
+  display:flex;align-items:center;gap:10px;padding:12px;
+  background:repeating-linear-gradient(130deg,transparent 0 24px,#9bddff07 24px 26px);
+}
+#clubContent .cp-summary .ch-stack {flex:1;gap:5px}
+#clubContent .cp-summary .ch-row {flex-wrap:wrap;gap:2px 6px}
+#clubContent .cp-summary strong {font-size:1rem}
+#clubContent .cp-summary small,.cp-page small {font-weight:500}
+#clubContent .cp-label {font-size:.75rem;letter-spacing:.02em;font-weight:800;color:#8df4df}
+#clubContent .cp-badge {
+  display:grid;place-items:center;flex:none;isolation:isolate;position:relative;width:46px;height:55px;
+  background:linear-gradient(#fff9cb,#ffbf49 52%,#c0782e 84%,#ffdc71);color:#fff6bc;
+  clip-path:polygon(50% 0,100% 16%,92% 68%,78% 84%,50% 100%,22% 84%,8% 68%,0 16%);
+}
+.cp-badge::before,.cp-badge::after {content:"";position:absolute;inset:3px;clip-path:inherit;z-index:-1}
+.cp-badge::before {background:linear-gradient(108deg,#0d3348 50%,#0d253c 50%)}
+.cp-badge::after {inset:5px;background:linear-gradient(120deg,#1e8a93 0%,#195a72 52%,#17415e 53%)}
+#clubContent .cp-badge strong {font-size:1.45rem;letter-spacing:-.05em;text-shadow:0 2px #10334a}
+#clubContent .cp-teaser {
+  display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;
+  background:#081c326e;color:#deeefb;border-top:1px solid #3d6279;font-size:.76rem;padding:9px 12px;
+}
+.cp-teaser strong,.cp-step strong {color:#ffda88}
+#clubContent .cp-meter {display:block;width:100%;height:7px;overflow:hidden;background:#091d34;accent-color:#70ecd1;border:0;border-radius:8px;margin:0;appearance:none}
+.cp-meter::-webkit-progress-bar {background:#091d34}
+.cp-meter::-webkit-progress-value {background:linear-gradient(95deg,#2cbdc5,#8efadd);border-radius:8px}
+.cp-meter::-moz-progress-bar {background:#7cf0dd;border-radius:8px}
+#clubContent .cp-page {display:grid;gap:12px;text-align:left}
+#clubContent .cp-tabs {display:flex;align-items:stretch;gap:5px;scroll-margin-block:12px}
+#clubContent .cp-tabs button {flex:1;padding:7px 1px;font-size:.85rem}
+#clubContent .cp-tabs button[aria-pressed=true] {background:#86efdb;color:#0a2d3b;border-color:#96ffe7}
+.cp-heading {display:flex;gap:11px;align-items:center}
+.cp-symbol {flex:none;width:47px;height:47px;border-radius:13px;display:grid;place-items:center;background:radial-gradient(#2b5867,#0a273e);border:1px solid #3d677e}
+.cp-symbol img {width:42px;height:42px;object-fit:contain}
+.cp-scan::after {content:"";display:block;width:26px;height:20px;background:repeating-linear-gradient(90deg,#a1ffec 0 2px,transparent 2px 4px,#a1ffec 4px 5px,transparent 5px 8px);outline:2px solid #62d8cc;outline-offset:3px;border-radius:2px}
+.cp-steps,.cp-trail,.cp-rules[open] {display:grid;gap:6px}
+.cp-step {display:grid;grid-template-columns:18px auto max-content;align-items:center;gap:7px;font-size:.83rem;padding:5px 0}
+.cp-check {border-radius:50%;width:18px;height:18px;border:1.5px solid #7398b3;display:grid;place-items:center;font-weight:900}
+.cp-done .cp-check {background:#7cf0dd;border-color:transparent;color:#0e3444}
+.cp-done,.cp-step.cp-done strong {color:#94e8d9}
+#clubContent .cp-action {background:#1a495c;color:#a1ffed;border-color:#418283}
+.cp-rules summary {font-size:.9rem;font-weight:700;cursor:pointer;color:var(--club-aqua);padding:14px 0}
+.cp-window {position:relative}
+.cp-art {width:100%;height:auto;display:block;border-radius:10px;image-rendering:pixelated}
+.cp-art[hidden] {display:none}
+.cp-stamp {position:absolute;bottom:7px;left:7px;background:#081d36e8;border-radius:7px;padding:5px 9px;font-size:.73rem;font-weight:800;color:#fdf5c6}
+#clubContent .cp-feature>.ch-row:first-child {text-align:center}
+#clubContent .cp-feature .cp-label {font-size:.68rem}
+#clubContent .cp-direction {font-size:1.5rem;width:44px;padding:0;flex:none}
+#clubContent .cp-trail button {text-align:left;font-size:.85rem;background:#122b44;border-color:#2f516b;padding:7px 10px}
+#clubContent .cp-trail button[aria-pressed=true] {background:#1b4355;border-color:#70e8cf}
+.cp-trail strong {flex:1}
+.cp-rank {border-radius:7px;font-size:.84rem;font-weight:800;color:#ffe091;display:grid;place-items:center;background:#0a1e34;width:30px;height:30px;flex:none}
+.cp-stats {display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cp-stats .ch-stack {padding:12px;border:1px solid #31566d;border-radius:12px;background:#15334c}
+.cp-stats strong {font-size:1.4rem;color:#ffe098}
+#clubContent .cp-history .ch-stack {gap:7px;padding-top:10px;border-top:1px solid #33516b;font-size:.88rem}
+@media (max-width:370px) {
+  #clubContent .cp-badge {width:37px;height:46px}
+  #clubContent .cp-summary {gap:7px;padding:9px}
+  #clubContent .cp-teaser {font-size:.7rem;gap:3px;padding:8px}
+  #clubContent .cp-group .ch-row {flex-wrap:wrap;gap:3px 5px}
+  .cp-step {gap:4px;font-size:.77rem}
+}

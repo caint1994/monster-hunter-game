@@ -1,5 +1,6 @@
 // Membership, club goals, scanning and invitations still belong to hunter-clubs.
 // Render only verified club responses. No club data is stored in a game save.
+import {improvements,levelCard,progressPage,validProgress} from "./club-progress.mjs?v=20261227-growth1";
 import {banner,crest} from "./club-art.mjs?v=20261227-club2";
 import {languages,phrases} from "./club-talk.mjs?v=20261227-club2";
 
@@ -76,6 +77,23 @@ export function createHub({find,request,requestHQ,validName,onJoined,hideShared,
   const shell=find("hunterClubsSection"),hub=find("clubHub"),tabs=find("clubTabs");
   const body=find("clubContent"),dialog=find("clubDialog"),feedback=find("clubFeedback");
   let visit=null,opening=false;
+  let progressView="Missions",previewIndex=0;
+  function showProgress(page="Missions"){
+    if(!data?.club||!validProgress(data.progress))return;
+    progressView=page;
+    previewIndex=Math.min(improvements.length-1,data.progress.level-1);
+    select("progress");
+    const menu=body.querySelector(".cp-tabs [aria-pressed=true]");
+    menu.focus({preventScroll:true});
+    tabs.scrollIntoView({block:"start"});
+  }
+  function showUpgrade(index){
+    const prev=body.querySelector(".cp-direction:focus")?.getAttribute("aria-label");
+    previewIndex=index;paint();
+    const focus=Array.from(body.querySelectorAll(".cp-direction")).find(b=>b.getAttribute("aria-label")===prev&&!b.disabled);
+    (focus||body.querySelector(".cp-direction:not(:disabled)")).focus({preventScroll:true});
+    body.querySelector(".cp-tabs").scrollIntoView({block:"nearest"});
+  }
   let data,browsing,tab="",busy=false,version=0,filters={},expanded=false;
   let lang=navigator.language?.split("-")[0];
   if(!Object.hasOwn(languages,lang))lang="en";
@@ -318,7 +336,8 @@ export function createHub({find,request,requestHQ,validName,onJoined,hideShared,
   function fromHQ(action,arg){
     if(!data?.club)return;
     const show=key=>{select(key);tabs.scrollIntoView({block:"start"})};
-    if(action==="profile"){
+    if(action==="progress")showProgress(arg);
+    else if(action==="profile"){
       const m=member(arg);
       if(m&&!m.muted)profile(m);
       else show("members");
@@ -346,17 +365,17 @@ export function createHub({find,request,requestHQ,validName,onJoined,hideShared,
     else if(action==="settings"&&me().leader){show("manage");settings()}
     else if(["board","manage","members"].includes(action))show(action);
   }
-  async function enterHQ(){
+  async function enterHQ(destination){
     if(visit||opening||!requestHQ||!data?.club||busy)return;
     const before=version,club=data.club.id;
     opening=true;
     try{
       notify("Opening headquarters…");
-      const {openHeadquarters}=await import("./club-hq.mjs?v=20261227-hq1");
+      const {openHeadquarters}=await import("./club-hq.mjs?v=20261227-growth1");
       if(version!==before||data?.club?.id!==club||document.hidden||!shell.getClientRects().length)return;
       notify("");
       visit=openHeadquarters({
-        shell, club:data.club, self:me(), request:event=>requestHQ(club,event),
+        shell, club:data.club, self:me(), destination, request:event=>requestHQ(club,event),
         snapshot:()=>data, find, onClose(action,arg){
           visit=null;
           if(version!==before||data?.club?.id!==club)return;
@@ -372,10 +391,11 @@ export function createHub({find,request,requestHQ,validName,onJoined,hideShared,
   function board(){
     if(requestHQ){
       const gate=button(row(symbol(data.club.emblem),stack(title("Enter Club HQ"),note("Visit the island · Visible to your club while inside")),
-        el("span","ch-arrow","›")),enterHQ,"ch-gate");
+        el("span","ch-arrow","›")),()=>enterHQ(),"ch-gate");
       gate.setAttribute("aria-label","Enter Club HQ");
       body.append(gate);
     }
+    if(validProgress(data.progress))body.append(levelCard(data.progress,()=>showProgress()));
     const key=data.announcement;
     if(key&&Object.hasOwn(words(),key)){
       const text=el("strong","",words()[key]);text.lang=lang;
@@ -460,12 +480,13 @@ export function createHub({find,request,requestHQ,validName,onJoined,hideShared,
     }
   }
   function paint(){
+    if(tab==="progress"&&!validProgress(data.progress))tab="board";
     body.replaceChildren();shell.dataset.clubTab=tab;
     const choices=data.club?{board:"Board",members:"Members",hunts:"Hunts",manage:"Club"+(data.requests.length?" · "+data.requests.length:"")}:
       {discover:"Discover",invite:"Invite code",create:"Create"};
     tabs.replaceChildren(...Object.entries(choices).map(([key,text])=>{
       const b=button(text,()=>select(key));
-      b.setAttribute("aria-pressed",String(tab===key));return b;
+      b.setAttribute("aria-pressed",String(tab===key||key==="board"&&tab==="progress"));return b;
     }));
     if(tab==="discover")directory();
     if(tab==="invite")body.append(title("Join by invite code"));
@@ -473,7 +494,14 @@ export function createHub({find,request,requestHQ,validName,onJoined,hideShared,
     if(tab==="members")body.append(primary("Edit my club profile",()=>profile(me())));
     if(tab==="manage")manage();
     if(tab==="board")board();
-    if(tab==="hunts")body.append(title("Team up this week"));
+    if(tab==="hunts"){
+      body.append(title("Team up this week"));
+      if(validProgress(data.progress))body.append(levelCard(data.progress,()=>showProgress()));
+    }
+    if(tab==="progress")body.append(progressPage(data,progressView,previewIndex,{
+      view:page=>showProgress(page),choose:showUpgrade,visit:requestHQ&&enterHQ,
+      scanner:()=>window.showSection("scannerSection"),boss:()=>fromHQ("boss")
+    }));
   }
   function select(key){
     tab=key;feedback.textContent="";find("hunterClubStatus").textContent="";paint();
@@ -483,12 +511,19 @@ export function createHub({find,request,requestHQ,validName,onJoined,hideShared,
     const changed=data?.club?.id!==fresh.club?.id || !data;
     if(changed){visit?.close();visit=null;dismiss();expanded=false;tab="";browsing=null}
     const same=!changed&&JSON.stringify(data)===JSON.stringify(fresh);
+    const levelUp=!changed&&validProgress(data?.progress)&&validProgress(fresh.progress)&&
+      fresh.progress.level>data.progress.level;
     data=fresh;
     if(next==="open"){tab="";feedback.textContent=""}
+    if(visit)visit.updateLevel(validProgress(data.progress)?data.progress.level:1);
     if(!tab)tab=member?"board":find("hunterClubInvite").value?"invite":"discover";
     if(member&&["board","hunts","members","manage"].includes(next))tab=next;
     hero(data.club);
     hub.hidden=false;
+    if(levelUp){
+      const upgrade=improvements[data.progress.level-2];
+      feedback.textContent="Club level "+upgrade.level+" reached! "+upgrade.name+" is now at "+upgrade.place+".";
+    }
     if(!same||next||shell.dataset.clubTab!==tab||tab==="board"&&data.messages.some(m=>m.startsAt))paint();
     roster();
   }
