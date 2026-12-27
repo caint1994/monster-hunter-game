@@ -252,7 +252,7 @@ for (const [label,options] of profiles) {
    const world=frame.locator('#world'),menu=frame.locator('#seekerMenu'),panel=frame.locator('#townPanel');
    const press=(target,position)=>options.hasTouch?target.tap({position}):target.click({position});
    // Use real input at the drawn icon, including the compatibility click after touchend.
-   for(const [key,heading] of [['town','Genesis City'],['team','My team']]){
+   async function openMenu(){
     const icon=await frame.waitForFunction(()=>{
      const b=buttons.find(b=>b.label==='menu');
      return b&&{x:b.x+b.w/2,y:b.y+b.h/2};
@@ -260,12 +260,32 @@ for (const [label,options] of profiles) {
     await press(world,await icon.jsonValue());
     await menu.waitFor({state:'visible',timeout:4000});
     assert.equal(await panel.isVisible(),false,'Opening Menu must not select an option');
+   }
+   for(const [key,heading] of [['town','Genesis City'],['team','My team']]){
+    await openMenu();
     await press(menu.locator('[data-field="'+key+'"]'));
     await panel.waitFor({state:'visible'});
     assert.equal(await panel.locator('h2').textContent(),heading);
     await press(panel.getByRole('button',{name:'Close',exact:true}));
     await panel.waitFor({state:'hidden'});
    }
+   await openMenu();
+   const tokens=menu.locator('[data-field="scanner"] + [data-field="tokens"]');
+   assert.equal(await tokens.innerText(),'Seeker Tokens');
+   assert.ok(await tokens.evaluate(b=>b.scrollWidth<=b.clientWidth+1&&b.offsetHeight>=44),'Token shortcut fits and is tappable');
+   const location=()=>frame.evaluate(()=>[scene,player.x,player.y]);
+   const before=await location();
+   await press(tokens);
+   await page.locator('#marketplaceSection #stPanel').waitFor({state:'visible'});
+   assert.equal(await page.locator('#marketSupplies').isVisible(),false);
+   assert.equal(await page.locator('#stSignIn').isVisible(),true);
+   assert.equal(await page.locator('#stBuyEnergy').isDisabled(),true);
+   assert.equal(await page.locator('#stBuyStone').isDisabled(),true);
+   await noOverflow(page,'story token shop');
+   await press(page.locator('#storyReturn'));
+   await world.waitFor({state:'visible'});
+   assert.equal(await menu.isVisible(),false);
+   assert.deepEqual(await location(),before);
    assert.deepEqual(errors,[]);
   }finally{await context.close()}
  });

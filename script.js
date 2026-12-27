@@ -918,7 +918,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   };
 
     let onlineNativeActive=false;
-  window.showSection = function(sectionId) {
+  window.showSection = function(sectionId, initialTab) {
     if(onlineNativeActive)return; // Online screen owns its controls until the server match is left.
     // The confirmed discovery owns the screen until Next.
     if(scannerRevealActive)return;
@@ -1041,7 +1041,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (sectionId === "trainingSection") renderTrainingCentre();
     if (sectionId === "marketplaceSection") {
       renderMarketplace();
-      tokenMarket?.open();
+      tokenMarket?.open(initialTab);
     } else tokenMarket?.leave();
     if (sectionId === "settingsSection") renderRecoveryPanel();
     if (sectionId === "helpSection") {document.getElementById("helpReopenGuide").hidden=testMode;filterGameHelp();}
@@ -6607,13 +6607,15 @@ document.addEventListener("DOMContentLoaded", async () => {
             scanner:firstHuntAvailable()?"firstHuntSection":"scannerSection",
             battles:"battleSection",seeker:"profileSection",missions:"missionsSection",
             lab:"researchSection",training:"trainingSection",market:"marketplaceSection",
+            tokens:"marketplaceSection",
             breeding:"breedingSection",clubs:"hunterClubsSection",hunt:"communityHuntSection",
             adventure:"adventureSection",options:"settingsSection",help:"helpSection",
             dashboard:"homeSection",more:"moreSection"
           };
           if(key==="reserve"){window.openMonsterReserve();return true;}
           if(!Object.hasOwn(destinations,key))return false;
-          window.showSection(destinations[key]);
+          if(key==="tokens"&&!tokenMarket)return false;
+          window.showSection(destinations[key],key==="tokens"?"tokens":undefined);
           // The entry screen's parent is the story, even after several different menu visits.
           if(currentSection===destinations[key]){
             returnTrail=[];

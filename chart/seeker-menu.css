@@ -59,7 +59,7 @@
 #seekerMenu .field-list button{
  position:relative;display:flex;align-items:center;gap:0;padding:0 4px 0 5px;
  font-size:clamp(15px,4.38vw,20px);font-weight:750;line-height:1;letter-spacing:-.025em;
- min-height:clamp(44px,6.32vh,57px);border-radius:4px;
+ min-height:clamp(44px,5.83vh,57px);border-radius:4px;
 }
 #fieldTime{margin-left:8px}
 #fieldSeeker span{margin-left:5px}
@@ -99,7 +99,7 @@
  #seekerMenu{--foot:65px;--gap:15px;--gutter:12px}
  #seekerMenu .field-info{width:26%;max-width:175px}
  #seekerMenu .field-list{width:min(63%,426px);grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:4px}
- #seekerMenu .field-list button{font-size:16px;min-height:clamp(44px,12.65vh,52px);gap:0;padding-left:4px}
+ #seekerMenu .field-list button{font-size:16px;min-height:clamp(44px,10.84vh,52px);gap:0;padding-left:4px}
  .field-list svg{width:20px}
  #seekerMenu .field-hint{padding:7px 13px}
  #fieldLabel{margin-bottom:1px}
@@ -116,6 +116,9 @@
  .field-list svg{margin:0 6px 0 4px}
  #seekerMenu .field-list button{font-size:15px}
  #seekerMenu .field-list button[data-field=adventure]{font-size:14px}
+}
+@media(max-width:470px){
+ #seekerMenu .field-list button[data-field=tokens]{font-size:clamp(13px,3.82vw,17px);letter-spacing:-.04em}
 }
 @media(max-height:430px) and (min-width:470px){
  #seekerMenu .field-info{padding:4px 8px}
