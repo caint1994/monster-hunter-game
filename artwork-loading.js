@@ -5,7 +5,7 @@
   // These are exactly the individual renderers previously loaded by index.html.
   // Use a fixed allowlist, not a player-supplied filename.
   const rigs = Object.freeze({
-    Emberfang:"emberfang.js?v=20261221-stills1", Blazetail:"blazetail.js?v=20261221-poses2",
+    Emberfang:"emberfang.js?v=20261227-radiant1", Blazetail:"blazetail.js?v=20261221-poses2",
     Infernodrake:"infernodrake.js?v=20261221-poses2", Cindercub:"cindercub.js?v=20261223-roster52",
     Lavabastion:"lavabastion.js?v=20261223-roster52", Volcanox:"volcanox.js?v=20261223-roster52",
     Tideclaw:"tideclaw.js?v=20261221-poses2", Riptalon:"riptalon.js?v=20261221-poses2", Abyssalord:"abyssalord.js?v=20261221-poses2",
@@ -21,8 +21,12 @@
     Venomcoil:"venomcoil.js?v=20261222-poses12", Psionyx:"psionyx.js?v=20261222-poses14", Nebuloom:"nebuloom.js?v=20261222-poses15q2",
     Astralume:"astralume.js?v=20261222-poses16", Cindergeist:"cindergeist.js?v=20261222-poses17", Mourveil:"mourveil.js?v=20261222-poses18", Smokewraith:"smokewraith.js?v=20261222-poses19", Razorfinn:"razorfinn.js?v=20261223-poses20", Coralith:"coralith.js?v=20261223-poses21a", Reefrazor:"reefrazor.js?v=20261223-roster52", Aquavelle:"aquavelle.js?v=20261223-roster52", Pearlora:"pearlora.js?v=20261223-roster52", Tidalume:"tidalume.js?v=20261223-roster52", Lavathan:"lavathan.js?v=20261223-roster52", Krakenor:"krakenor.js?v=20261223-roster52", Oaklord:"oaklord.js?v=20261223-roster52", Thundoraptor:"thundoraptor.js?v=20261223-roster52"
   });
-  function portrait(name, full, battle = false) {
+  function portrait(name, full, battle = false, radiant = false) {
     if (!Object.hasOwn(roster, name)) return null;
+    if (radiant === true) {
+      const src = "assets/radiant/portraits/"+name.toLowerCase()+".webp?v=1";
+      return {src, original:src, width:448, height:448, originalWidth:448, originalHeight:448};
+    }
     const [width,height,thumbWidth,thumbHeight,sourceHash,thumbHash] = roster[name];
     // Nebuloom uses four-legged battle-only fallback art, including reduced motion.
     // The original portrait and collection thumbnail remain unchanged.
@@ -43,7 +47,8 @@
     };
   }
   const requests = new Map();
-  function loadMotion(name) {
+  function loadMotion(name, radiant = false) {
+    if (radiant === true && name === "Emberfang") return Promise.resolve();
     if (!Object.hasOwn(rigs,name) || !document.head) return Promise.resolve(false);
     if (requests.has(name)) return requests.get(name);
     const script = document.createElement("script");
@@ -67,8 +72,8 @@
   // Warm only the current online lead(s), using the identical full-quality URL.
   // Retain at most four image references; no waiting on network or decoding.
   const warmImages = new Map();
-  function warmBattle(name) {
-    const asset = portrait(name, true, true);
+  function warmBattle(name, radiant = false) {
+    const asset = portrait(name, true, true, radiant);
     if (!asset || typeof Image !== "function") return;
     if (!warmImages.has(asset.src)) {
       const image = new Image();
@@ -80,7 +85,7 @@
       if (warmImages.size > 4) warmImages.delete(warmImages.keys().next().value);
       image.src = asset.src;
     }
-    void loadMotion(name);
+    void loadMotion(name, radiant);
   }
   window.ScanbornArtwork = Object.freeze({portrait, loadMotion, warmBattle});
 })();

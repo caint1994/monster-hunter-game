@@ -593,7 +593,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261227-spring1';
+    frame.src='chart/index.html?v=20261227-radiant1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();

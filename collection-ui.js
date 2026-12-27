@@ -93,7 +93,7 @@
     hero.append(art,title);
     if(monster.nickname&&monster.nickname!==monster.name)hero.append(create("p","collection-detail-species",monster.name));
     const meta=create("div","collection-detail-meta");
-    details.textContent=monster.rarity;
+    details.textContent=(monster.radiant===true?"Radiant · ":"")+monster.rarity;
     meta.append(stats,details);
     if(monster.reserved)meta.append(create("span","collection-detail-reserve","Sanctuary"));
     progress.classList.add("collection-detail-xp-bar");

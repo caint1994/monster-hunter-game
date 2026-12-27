@@ -227,8 +227,8 @@ function create(native,submit){
   if(!active){
     // The opponent is first known from the server snapshot. Warm both leads
     // immediately, but always mount and enable controls independently of art.
-    for(const name of [m.team?.[m.active]?.name,m.enemyTeam?.[m.enemyActive]?.name]){
-      try{w.ScanbornArtwork?.warmBattle(name);}catch{}
+    for(const lead of [m.team?.[m.active],m.enemyTeam?.[m.enemyActive]]){
+      try{w.ScanbornArtwork?.warmBattle(lead?.name,lead?.radiant===true);}catch{}
     }
     if(!native.mount(m))return false;
     active=true;token++;match=m;shownSeq=m.eventSeq||0;shownFrame=frameFrom(m);

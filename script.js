@@ -43,7 +43,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         const [{createClient}, {connectCloud}] = await Promise.all([
           import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
-          import("./cloud-save.mjs?v=20261218-random-scans")
+          import("./cloud-save.mjs?v=20261227-radiant1")
         ]);
         const {client} = connectCloud(createClient);
         const session = await readAccountSession(client);
@@ -74,6 +74,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   let lostChart;
   let selectedStorage=window.localStorage;
   let accountAutosave = null;
+  let radiantStones = null, verifyRadiantBackup = null;
   let secureWild = null, secureWildRead = null, secureWildReload = null, secureWildSync = null;
   let secureWildPanelRenderer = null, secureWildVisualFactory = null, secureWildVisuals = null, secureWildPresentation = null, secureWildMode = "unknown", secureWildError = "";
   const secureWildPending = () => !!secureWild?.view().encounter;
@@ -101,7 +102,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         {accountStorage, seedAccount, replaceAccountSave}, {autosave, openAccountSave}
       ] = await Promise.all([
         import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
-        import("./cloud-save.mjs?v=20261218-random-scans"),
+        import("./cloud-save.mjs?v=20261227-radiant1"),
         import("./account-session.mjs?v=137.8.37"),
         import("./account-storage.mjs?v=20261218-auto-reconcile1"),
         import("./cloud-autosave.mjs?v=20261218-wild-save-origin1")
@@ -206,7 +207,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const [{createWildBattleClient}, {renderWildBattlePanel}, {createWildBattleVisuals}] = await Promise.all([
           import("./wild-battle-client.mjs?v=20261222-scanner1"),
           import("./wild-battle-panel.mjs?v=20261225-arena1"),
-          import("./wild-battle-visuals.mjs?v=20261222-field1")
+          import("./wild-battle-visuals.mjs?v=20261227-radiant1")
         ]);
         if (accountEnded) return;
         secureWildPanelRenderer = renderWildBattlePanel;
@@ -232,6 +233,19 @@ document.addEventListener("DOMContentLoaded", async () => {
           replaceAccountSave(selectedStorage,remote.payload,remote.revision,true);
           location.reload();
         };
+        verifyRadiantBackup = async monsters => {
+          if(accountEnded||!await transport.checkRadiantBackup(userId,monsters)||accountEnded)
+            throw Error("This backup contains a Radiant that could not be verified for this account. Reconnect or use the original account.");
+        };
+        radiantStones = window.ScanbornStones?.connect({
+          transport,userId,storage:selectedStorage,isCurrent:()=>!accountEnded,
+          prepare:()=>secureWildSync(),read:()=>secureWildRead(),
+          install:remote=>{
+            replaceAccountSave(selectedStorage,remote.payload,remote.revision,true);
+            accountAutosave.stop();
+            location.reload();
+          }
+        });
       }
       accountHuntRequest = barcode => transport.communityHunt(userId, barcode);
       accountGiftRequest = () => transport.pendingGifts(userId);
@@ -363,7 +377,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         : async () => {
           if (!publicClient) {
             const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-            const {connectCloud} = await import("./cloud-save.mjs?v=20261218-random-scans");
+            const {connectCloud} = await import("./cloud-save.mjs?v=20261227-radiant1");
             publicClient = connectCloud(createClient, {anonymous: true}).client;
           }
           const {data, error} = await publicClient.rpc("get_community_hunt");
@@ -1672,7 +1686,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       add("small","One passive per monster. Standard slots 45% each, hidden slot 10%.",other);
       box.append(other);
     }
-    if(m.rarity!=="Mythical")add("p","Genetic potential · "+potentialSummary(m)+" across six stats. Potential ranges from +3% to +8%. Every two training points raise that stat’s minimum by one. Practise for free or use crystals.");
+    if(m.radiant===true)add("p","Radiant · "+potentialSummary(m)+" genetic potential. Each stat has at least +5% potential and a separate +3% bonus.");
+    else if(m.rarity!=="Mythical")add("p","Genetic potential · "+potentialSummary(m)+" across six stats. Potential ranges from +3% to +8%. Every two training points raise that stat’s minimum by one. Practise for free or use crystals.");
     add("strong","Signature Surge · "+surgeFor(m).name);
     add("p",surgeDescription(m));
     return box;
@@ -2127,11 +2142,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   // Individual potential: 3–8% per eligible stat, derived from collection identity.
   function individualPotential(monster,key,allocation){
     const code=String(monster.barcode||"");
-    if(!code||/^(BATTLE OPPONENT|WILD ENCOUNTER|HIDDEN BOSS|MYTHICAL-)/.test(code)||monster.rarity==="Mythical")return 0;
+    if(!code||/^(BATTLE OPPONENT|WILD ENCOUNTER|HIDDEN BOSS|MYTHICAL-)/.test(code)||monster.rarity==="Mythical")return monster.radiant===true?5:0;
     // Preserve every existing high roll. Training raises the minimum by one
     // for each pair of allocated points, up to 8 at ten points.
     const inherited=discoveryHash(code+"|potential|"+key)%9;
-    return Math.max(inherited,3+Math.floor((allocation||trainingAllocation(monster))[key]/2));
+    return Math.max(inherited,monster.radiant===true?5:3,3+Math.floor((allocation||trainingAllocation(monster))[key]/2));
   }
   function isMasterTrained(monster){
     return Object.values(trainingAllocation(monster)).reduce((a,b)=>a+b,0)===30;
@@ -2152,7 +2167,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const result={},training=trainingAllocation(monster);
     const prestigeMultiplier=1+Math.max(0,Math.min(6,prestige))/100;
     for(const [key,value] of Object.entries(base)){
-      result[key]=Math.max(1,Math.floor((value*(0.25+level/50)+(key==="hp"?6+level+Math.min(14,level):5))*rarity*(1+(individualPotential(monster,key,training)+training[key])/100)*prestigeMultiplier));
+      result[key]=Math.max(1,Math.floor((value*(0.25+level/50)+(key==="hp"?6+level+Math.min(14,level):5))*rarity*(1+(individualPotential(monster,key,training)+training[key])/100)*prestigeMultiplier*(monster.radiant===true?1.03:1)));
     }
     return result;
   }
@@ -4966,7 +4981,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function createArtwork(monster, large = false, battle = false, pool = null) {
     const full=large||battle;
-    const key=monster.name+"|"+getBattleType(monster)+"|"+(full?"full":"thumb");
+    const key=monster.name+"|"+getBattleType(monster)+"|"+(full?"full":"thumb")+(monster.radiant===true?"|radiant":"");
     const cached=!battle&&pool?.get(key)?.shift();
     if(cached)return cached;
     const art = document.createElement("div");
@@ -4978,11 +4993,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     art.style.width = "100%";
     if (Object.prototype.hasOwnProperty.call(speciesProfiles, monster.name)) {
       const image = document.createElement("img");
-      image.alt = monster.name;
+      image.alt = (monster.radiant===true?"Radiant ":"")+monster.name;
+      if(monster.radiant===true)image.dataset.radiant=art.dataset.radiant="true";
       image.loading = full ? "eager" : "lazy";
       image.decoding = "async";
       if(battle)image.fetchPriority="high";
-      const portrait=window.ScanbornArtwork?.portrait(monster.name,full,battle);
+      const portrait=window.ScanbornArtwork?.portrait(monster.name,full,battle,monster.radiant===true);
       if(portrait){image.width=portrait.width;image.height=portrait.height;}
       if(!battle)art.dataset.rosterArtwork=key;
       Object.assign(image.style, {
@@ -5459,7 +5475,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         ["Training points",candidate=>Object.values(trainingAllocation(candidate)).reduce((sum,x)=>sum+x,0)+" / "+Math.min(30,Math.floor(candidate.level/3))],
         ["EXP to next level",candidate=>candidate.level>=100?"Max level":String(Math.max(0,getXPRequired(candidate)-candidate.xp))],
         ["Passive", candidate => passiveLabel(candidate)||"—"],
-        ["Potential", candidate => candidate.rarity==="Mythical"?"—":potentialSummary(candidate)],
+        ["Potential", candidate => candidate.rarity==="Mythical"&&candidate.radiant!==true?"—":potentialSummary(candidate)],
         ["Gene Signature", candidate => geneticTraitLabel(candidate) || "None"],
         ["Status", candidate => (candidate.reserved ? "Sanctuary" : "Active") +
           (candidate.barcode === expansion.profile?.favourite ? " • Favourite" : "")]
@@ -5690,7 +5706,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     eyebrow.textContent = "SCANBORN PROFILE";
 
     const title = document.createElement("h2");
-    title.textContent = monster.name;
+    title.textContent = (monster.radiant===true?"Radiant ":"")+monster.name;
 
     const art = createArtwork(monster, true);
     globalThis.window?.ScanbornPolishFX?.creature(art,monster,battleElements(monster),true);
@@ -5709,7 +5725,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     for(const [label,key] of [["HP","hp"],["ATK","attack"],["DEF","defence"],["SP.ATK","specialAttack"],["SP.DEF","specialDefence"],["SPD","speed"]]){
       const line=document.createElement("p");line.textContent=label+" "+statValues[key]+" (Potential +"+individualPotential(monster,key)+"%)";statPanel.append(line);
     }
-    const statNote=document.createElement("small");statNote.textContent="Potential is included in these stats. Speed determines standard attack initiative. Personality, passives, roles and equipment apply during solo battles.";statPanel.append(statNote);
+    const statNote=document.createElement("small");statNote.textContent=(monster.radiant===true?"Radiant · +3% to all stats and a +5% minimum potential per stat. ":"")+"Potential is included in these stats. Speed determines standard attack initiative. Personality, passives, roles and equipment apply during solo battles.";statPanel.append(statNote);
     const base=getSpeciesBaseStats(monster);const baseNote=document.createElement("p");baseNote.textContent="Species base stats (HP / ATK / DEF / SP.ATK / SP.DEF / SPD): "+Object.values(base).join(" / ");statPanel.append(baseNote);
 
     const trainingLink=document.createElement("button");
@@ -5790,6 +5806,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const gearLink=document.createElement("button");gearLink.type="button";gearLink.textContent="🛡️ Equipment & items";
     gearLink.onclick=()=>{inventoryView.category=inventoryCategory="equipment";saveInventoryView();window.showSection("inventorySection");};
     quickActions.append(gearLink);
+    radiantStones?.mount(quickActions,monster,()=>collectionWritable && collection.includes(monster) && !monsterBusy(monster) && !secureWildPending());
     const barcode = document.createElement("p");
     barcode.textContent = `Barcode: ${monster.barcode}`;
 
@@ -7231,7 +7248,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   function updateSquadSummary(preloadMotion = true) {
     selectedBattleMonster = selectedSquad[0] || null;
     if(preloadMotion&&selectedBattleMonster&&currentSection==="battleSection")
-      void window.ScanbornArtwork?.loadMotion(selectedBattleMonster.name);
+      void window.ScanbornArtwork?.loadMotion(selectedBattleMonster.name,selectedBattleMonster.radiant===true);
     startBattleButton.disabled = selectedSquad.length === 0 || ((championshipSelected||towerSelected) && !pendingWildEncounter && selectedSquad.length !== 3);
     const startHint=document.getElementById("startBattleRequirement");
     if(startHint){
@@ -8068,7 +8085,7 @@ function selectBattleMode(mode) {
   }
   function squadCardKey(monster){
     // These are the values used by the card portrait, identity and level text.
-    return JSON.stringify([monster.barcode,monster.familyId,monster.name,monster.nickname,monster.level,monster.rarity,monster.geneticTrait]);
+    return JSON.stringify([monster.barcode,monster.familyId,monster.name,monster.nickname,monster.level,monster.rarity,monster.geneticTrait,monster.radiant===true]);
   }
   function renderBattleSelection(includeRoster = true, reuseRoster = false) {
     renderHunterIdentity(document.getElementById("battleSetupIdentity"),"battleHunterIdentity");
@@ -8149,7 +8166,7 @@ function selectBattleMode(mode) {
       const level = document.createElement("p");
       level.textContent = "Level " + monster.level;
       const rarity = document.createElement("p");
-      rarity.textContent = monster.rarity;
+      rarity.textContent = (monster.radiant===true?"Radiant · ":"")+monster.rarity;
       rarity.className="rarity-label";
       const identity = createTypeIdentity(monster);
       const selectButton = document.createElement("button");
@@ -8298,7 +8315,21 @@ function selectBattleMode(mode) {
     const close=dexNode("button","Close","secondary");close.type="button";
     close.onclick=()=>dialog.close();
     top.append(dexNode("h2",monster.name),close);
-    dialog.append(top,createArtwork(monster,true),dexBadges(monster),dexNode("p",role+" · Discovered","dex-role"));
+    let portrait=createArtwork(monster,true);
+    dialog.append(top,portrait,dexBadges(monster),dexNode("p",role+" · Discovered","dex-role"));
+    if(collection.some(m=>m.name===monster.name&&m.radiant===true)){
+      const toggle=dexNode("button","Show Radiant form","secondary");
+      toggle.type="button";
+      let radiant=false;
+      toggle.onclick=()=>{
+        radiant=!radiant;
+        const replacement=createArtwork({...monster,radiant},true);
+        portrait.replaceWith(replacement);
+        portrait=replacement;
+        toggle.textContent=radiant?"Show normal form":"Show Radiant form";
+      };
+      dialog.append(toggle);
+    }
     const add=(label,body)=>{dialog.append(dexNode("h3",label),dexNode("p",body));};
     const entry=journalEntry(family,stage);
     if(entry){add("Habitat",entry.habitat);add("Journal",entry.story);}
@@ -8432,7 +8463,7 @@ function selectBattleMode(mode) {
     const card=document.createElement("div");card.className="monster-card prestige-card rarity-"+monster.rarity.toLowerCase()+" type-"+getBattleType(monster);
     if(prestigeAchievements(monster).every(a=>a[1]))card.classList.add("prestige-perfect");
     const name=document.createElement("strong");name.textContent=monster.nickname?monster.nickname+" ("+monster.name+")":monster.name;
-    const info=document.createElement("p");info.textContent=monster.rarity+" • LV. "+monster.level+" • "+getStageName(monster.level);
+    const info=document.createElement("p");info.textContent=(monster.radiant===true?"Radiant · ":"")+monster.rarity+" • LV. "+monster.level+" • "+getStageName(monster.level);
     const stats=document.createElement("div");stats.className="prestige-stat-grid";const values=monsterStats(monster);
     for(const [label,key] of [["HP","hp"],["ATK","attack"],["DEF","defence"],["SP.ATK","specialAttack"],["SP.DEF","specialDefence"],["SPD","speed"]]){const cell=document.createElement("span");cell.textContent=label+" "+values[key];stats.append(cell);}
     const moves=document.createElement("p");moves.textContent=equippedMoves(monster).map(key=>moveTitle(monster,key)).join(" • ")+" · "+gearText(expansion.equipped[monster.barcode]);
@@ -8573,10 +8604,10 @@ function selectBattleMode(mode) {
       (!pinnedOnly||pinned.has(monster.barcode)) &&
       (role==="all"||getRole(monster)===role) &&
       (type==="all"||battleElements(monster).includes(type)) &&
-      (rarity==="all"||monster.rarity===rarity) &&
+      (rarity==="all"||monster.rarity===rarity||rarity==="Radiant"&&monster.radiant===true) &&
       (stage==="all"||getStageName(monster.level)===stage) &&
       (!range||monster.level>=range[0]&&monster.level<=range[1]) &&
-      (!query||[monster.name,monster.nickname,monster.barcode].some(value=>String(value||"").toLocaleLowerCase().includes(query)))
+      (!query||[monster.radiant===true?"Radiant "+monster.name:monster.name,monster.nickname,monster.barcode].some(value=>String(value||"").toLocaleLowerCase().includes(query)))
     );
   }
   function renderCollection(forceVisible = false, viewOnly = false) {
@@ -8705,10 +8736,10 @@ function selectBattleMode(mode) {
       name.textContent = monster.nickname ? monster.nickname + " (" + monster.name + ")" : monster.name;
       if(globalThis.window?.ScanbornCollectionUI)name.textContent=monster.nickname||monster.name;
       card.setAttribute("role", "group");
-      card.setAttribute("aria-label", monster.nickname?monster.nickname+" ("+monster.name+")":monster.name);
+      card.setAttribute("aria-label", (monster.radiant===true?"Radiant ":"")+(monster.nickname?monster.nickname+" ("+monster.name+")":monster.name));
 
       const rarity = document.createElement("p");
-      rarity.textContent = monster.rarity;
+      rarity.textContent = (monster.radiant===true?"Radiant · ":"")+monster.rarity;
       rarity.className="rarity-label";
       const identity = createTypeIdentity(monster);
 
@@ -8940,6 +8971,7 @@ function selectBattleMode(mode) {
     if(pins.has(monster.barcode))return "Pinned Scanborn are protected from release on this device. Unpin it first if you really intend to release it.";
     if(onlineNativeActive||secureWildPending()||monsterBusy(monster))return "Finish this Scanborn’s battle or expedition before releasing it.";
     if(!collectionWritable||!expansionWritable)return "Storage is unavailable for release.";
+    if(bulk&&monster.radiant===true)return "Radiant — protected from bulk release.";
     if(bulk&&["Legendary","Mythical"].includes(monster.rarity))return monster.rarity+" — protected from bulk release.";
     return "";
   }
@@ -8966,7 +8998,7 @@ function selectBattleMode(mode) {
   }
 
   function releaseIdentity(monster) {
-    return (monster.nickname?monster.nickname+" ("+monster.name+")":monster.name)+" · Lv. "+monster.level+" · "+monster.rarity+" · "+monster.barcode;
+    return (monster.radiant===true?"Radiant ":"")+(monster.nickname?monster.nickname+" ("+monster.name+")":monster.name)+" · Lv. "+monster.level+" · "+monster.rarity+" · "+monster.barcode;
   }
 
   function commitScanbornRelease(monsters, bulk=false) {
@@ -9216,16 +9248,17 @@ function selectBattleMode(mode) {
 
     const eyebrow = document.createElement("p");
     eyebrow.className = "eyebrow";
-    eyebrow.textContent = "SCANBORN DISCOVERED";
+    eyebrow.textContent = monster.radiant===true?"RADIANT SCANBORN DISCOVERED":"SCANBORN DISCOVERED";
 
     const art = createArtwork(monster, true);
 
     const heading = document.createElement("h2");
-    heading.textContent = monster.name;
+    const displayName=(monster.radiant===true?"Radiant ":"")+monster.name;
+    heading.textContent = displayName;
 
     const details = document.createElement("p");
     details.textContent =
-      `${monster.rarity} | Level 1`;
+      `${monster.rarity} | Level 1`+(monster.radiant===true?" · +3% to all stats · 5% minimum potential":"");
     const identity = createTypeIdentity(monster);
 
     const reward = document.createElement("p");
@@ -9249,7 +9282,7 @@ function selectBattleMode(mode) {
       if(globalThis.window?.ScanbornProgressionFX)progressionMonster(null,monster);
       collectButton.textContent = "SCANBORN COLLECTED!";
       collectButton.disabled = true;
-      recordDiscovery("monster",monster.name,monster.rarity+(firstHunt?" · Starter collected":" · Added to BornDex"));
+      recordDiscovery("monster",displayName,monster.rarity+(firstHunt?" · Starter collected":" · Added to BornDex"));
 
       if (firstHunt) {
         const seekerAwarded=awardSeekerXP(25);
@@ -9270,7 +9303,7 @@ function selectBattleMode(mode) {
 
       missionEvent("scans",25);
       const coinReward = earnCoins(15);
-      statusText.textContent = `${monster.name} joined your BornDex!` + (coinReward ? " +15 HC" : "");
+      statusText.textContent = `${displayName} joined your BornDex!` + (coinReward ? " +15 HC" : "");
       countSharedDiscovery(physicalBarcode, sharedScan);
       return true;
     };
@@ -9302,7 +9335,7 @@ function selectBattleMode(mode) {
     donatedMonsters=next;
     return true;
   }
-  function discoverMonster(barcode,acceptedDay=null,physicalBarcode=barcode) {
+  function discoverMonster(barcode,acceptedDay=null,physicalBarcode=barcode,radiant=false,radiantToken=null) {
     showScannerResult(true);
     const sharedScan = startSharedScan();
     playGameSound("scan");
@@ -9348,7 +9381,7 @@ function selectBattleMode(mode) {
       return true;
     }
 
-    const reward = rewardForBarcode(barcode);
+    const reward = radiant?{kind:"monster"}:rewardForBarcode(barcode);
     if(researchPoints()>=1200){const labels={encounter:"Wild encounter",monster:"Scanborn",item:"Supply",material:"Material",equipment:"Equipment",fragment:"Relic fragment",key:"Relic key",essence:"Mythical essence",egg:"Mystery egg",secret:"Secret encounter",skin:"Cosmetic",mystery:"Mystery cache"};barcodeNumber.textContent=physicalBarcode+" • Intelligence: "+(labels[reward.kind]||"Unknown signal");}
     if (reward.kind === "encounter") {
       if(!collection.length){return showLootDiscovery(barcode,{kind:"item",items:{potion:1}},physicalBarcode);}
@@ -9386,6 +9419,7 @@ function selectBattleMode(mode) {
 
     const monster = {
       barcode,
+      ...(radiant?{radiant:true,...(radiantToken?{radiantToken}:{})}:{}),
       familyId: family.id,
       level: 1,
       xp: 0,
@@ -9397,7 +9431,7 @@ function selectBattleMode(mode) {
     updateMonsterForm(monster);
     // Matching the same physical barcode's earlier species and rarity trains it.
     // Different species or rarity rolls still allow unique individuals.
-    const duplicate=physicalBarcode!==barcode&&collection.find(m=>(expansion.scanOrigins?.[m.barcode]||m.barcode)===physicalBarcode&&m.name===monster.name&&m.rarity===monster.rarity);
+    const duplicate=physicalBarcode!==barcode&&!radiant&&collection.find(m=>m.radiant!==true&&(expansion.scanOrigins?.[m.barcode]||m.barcode)===physicalBarcode&&m.name===monster.name&&m.rarity===monster.rarity);
     if(duplicate){
       const maxed=duplicate.level===100,receipt={applied:0};
       if(maxed){
@@ -9425,7 +9459,7 @@ function selectBattleMode(mode) {
       return true;
     }
     const saved=showDiscovery(monster, sharedScan,false,physicalBarcode);
-    if(saved) scannerFeedback("success","New Scanborn collected",monster.name+" • "+monster.rarity+" • Level 1","Added to your BornDex.",[scanBornDexAction()]);
+    if(saved) scannerFeedback("success",radiant?"Radiant Scanborn collected":"New Scanborn collected",monster.name+" • "+monster.rarity+" • Level 1","Added to your BornDex.",[scanBornDexAction()]);
     return saved;
   }
 
@@ -9734,6 +9768,7 @@ function selectBattleMode(mode) {
   });
   window.addEventListener("online",renderHomeEnergy);
   window.addEventListener("offline",renderHomeEnergy);
+  const guestRoll = async id => (await import("./cloud-save.mjs?v=20261227-radiant1")).requestGuestRoll(id);
   const dailyScanKey = "monsterHunterDailyScans";
   const pendingAccountScans = new Map();
   // Device-local journal, scoped by gameStorage (guest or verified account).
@@ -9748,10 +9783,17 @@ function selectBattleMode(mode) {
     if(!receipts||typeof receipts!=="object"||Array.isArray(receipts))throw Error("Invalid scan receipts");
     return {day,codes:record.codes,receipts};
   }
+  const scanUUID=value=>typeof value==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+  function radiantReceipt(source){
+    if(source.radiant!==true)return {};
+    return {radiant:true,...(source.radiantToken?{radiantToken:source.radiantToken}:{})};
+  }
   function validScanReceipt(receipt){
     return !!receipt&&["request","accepted","settling"].includes(receipt.phase)&&
-      (receipt.requestId==null||/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(receipt.requestId))&&
-      (receipt.phase==="request"?!!receipt.requestId&&receipt.rewardCode==null:
+      (receipt.requestId==null||scanUUID(receipt.requestId))&&
+      (receipt.guestRequest==null||!receipt.requestId&&scanUUID(receipt.guestRequest))&&
+      (receipt.radiant==null||receipt.radiant===true&&!!(receipt.requestId||scanUUID(receipt.radiantToken)))&&
+      (receipt.phase==="request"?!!(receipt.requestId||receipt.guestRequest)&&receipt.rewardCode==null:
        /^029977\d{7}$/.test(receipt.rewardCode)&&normalizeBarcode(receipt.rewardCode)===receipt.rewardCode);
   }
   function readScanReceipt(barcode,day=scanDay()){
@@ -9814,20 +9856,28 @@ function selectBattleMode(mode) {
     }
     throw Error("Unable to allocate a reward code");
   }
-  function registerGuestScan(barcode) {
+  function registerGuestScan(barcode,roll={radiant:false}) {
     const today=scanDay(),journal=readScanJournal(today);
     if(journal.codes.includes(barcode)){
       const prior=readScanReceipt(barcode,today);
       if(prior?.phase==="accepted"&&!prior.requestId&&!storedScanClaimed(prior.rewardCode)&&!barcodeClaimed(prior.rewardCode))
-        return {status:"accepted",day:today,replayed:true,rewardCode:prior.rewardCode};
+        return {status:"accepted",day:today,replayed:true,rewardCode:prior.rewardCode,...radiantReceipt(prior)};
       return {status:"already_scanned_today",day:today};
     }
-    const rewardCode=randomGuestRewardCode();
+    if(typeof roll?.radiant!=="boolean"||roll.radiant&&(!scanUUID(roll.token)||!/^029977\d{7}$/.test(roll.rewardCode)||normalizeBarcode(roll.rewardCode)!==roll.rewardCode))
+      throw Error("Invalid guest roll");
+    // Only the first unused candidate is claimable. All share one server receipt.
+    const rewardCode=roll.radiant?[roll.rewardCode,...(roll.alternates||[])].find(code=>
+      /^029977\d{7}$/.test(code)&&normalizeBarcode(code)===code&&!storedScanClaimed(code)&&
+      !barcodeClaimed(code)&&!expansion.scanOrigins?.[code]&&!Object.values(journal.receipts).some(r=>r?.rewardCode===code)
+    ):randomGuestRewardCode();
+    if(!rewardCode)throw Error("No unused reward code");
+    const form=roll.radiant?{radiant:true,radiantToken:roll.token}:{};
     journal.codes.push(barcode);
-    journal.receipts[barcode]={phase:"accepted",rewardCode};
+    journal.receipts[barcode]={phase:"accepted",rewardCode,...form};
     // Acceptance and its random code are persisted together in one write.
     gameStorage.setItem(dailyScanKey,JSON.stringify(journal));
-    return {status:"accepted",day:today,replayed:false,rewardCode};
+    return {status:"accepted",day:today,replayed:false,rewardCode,...form};
   }
 
   function showScanRejection(barcode, status, day) {
@@ -9965,6 +10015,9 @@ function selectBattleMode(mode) {
     let pending=pendingLootScans.get(barcode);
     const receipt=readScanReceipt(barcode,today);
     if(receipt){
+      if(receipt.guestRequest&&registerAccountScan){
+        statusText.textContent="Return to guest play to recover this scan.";return;
+      }
       if(receipt.requestId&&(!registerAccountScan||testScan)){
         statusText.textContent="Sign in to the original account before recovering this scan.";return;
       }
@@ -9977,10 +10030,10 @@ function selectBattleMode(mode) {
         scannerFeedback("warning","Reward recovery paused","A previous save may have been partially written.","Check Save & Recovery before continuing.",[{label:"Save & Recovery",go:()=>window.showSection("settingsSection")}]);
         return;
       }
-      if(!navigator.locks&&!testMode&&!pending&&!pendingAccountScans.has(barcode)){
+      if(!navigator.locks&&!testMode&&!pending&&!pendingAccountScans.has(barcode)&&!receipt.guestRequest){
         statusText.textContent="Use a browser with safe multi-tab locking to resume this scan.";return;
       }
-      if(receipt.phase==="accepted")pending={day:today,rewardCode:receipt.rewardCode};
+      if(receipt.phase==="accepted")pending={day:today,rewardCode:receipt.rewardCode,...radiantReceipt(receipt)};
       if(receipt.requestId)pendingAccountScans.set(barcode,receipt.requestId);
     }
     if(pending&&pending.day!==today){
@@ -10003,16 +10056,26 @@ function selectBattleMode(mode) {
         statusText.textContent = "Checking today’s scans…";
         const requestId = pendingAccountScans.get(barcode) ?? crypto.randomUUID();
         // Persist before the network call; a lost response reuses this ID.
-        writeScanReceipt(barcode,{phase:receipt?.phase==="accepted"?"accepted":"request",requestId,...(receipt?.rewardCode?{rewardCode:receipt.rewardCode}:{})},today);
+        writeScanReceipt(barcode,{phase:receipt?.phase==="accepted"?"accepted":"request",requestId,...(receipt?.rewardCode?{rewardCode:receipt.rewardCode,...radiantReceipt(receipt)}:{})},today);
         pendingAccountScans.set(barcode, requestId);
         result = await registerAccountScan(barcode, requestId, false);
+      } else if(pending){
+        result={status:"accepted",replayed:true,...pending};
+      } else if(testScan||testMode||readScanJournal(today).codes.includes(barcode)){
+        result=registerGuestScan(barcode);
       } else {
-        result=pending?{status:"accepted",day:pending.day,replayed:true,rewardCode:pending.rewardCode}:registerGuestScan(barcode);
+        const guestRequest=receipt?.guestRequest??crypto.randomUUID();
+        writeScanReceipt(barcode,{phase:"request",guestRequest},today);
+        statusText.textContent="Checking today’s scans…";
+        const roll=await guestRoll(guestRequest);
+        if(today!==scanDay()||readScanReceipt(barcode,today)?.guestRequest!==guestRequest||!scanProgressCurrent())
+          throw Error("Guest scan changed");
+        result=registerGuestScan(barcode,roll);
       }
     } catch {
       statusText.textContent = registerAccountScan&&!testScan
         ? "Could not check today’s scans. Reconnect and scan this barcode again."
-        : "Could not save today’s scans on this device. Check browser storage and try again.";
+        : "Could not confirm this scan. Check your connection and browser storage, then retry the same barcode.";
       return;
     }
     if (result.status!=="accepted") {
@@ -10026,10 +10089,10 @@ function selectBattleMode(mode) {
     // recover the exact same code instead of rolling again or spending twice.
     const rewardCode=result.rewardCode;
     // Do not settle until the accepted code has been durably recorded.
-    if(result.day!==today||receipt?.rewardCode&&receipt.rewardCode!==rewardCode)throw Error("Scan receipt changed");
-    const acceptedReceipt={phase:"accepted",rewardCode,...(pendingAccountScans.has(barcode)?{requestId:pendingAccountScans.get(barcode)}:{})};
+    if(result.day!==today||receipt?.rewardCode&&(receipt.rewardCode!==rewardCode||!!receipt.radiant!==!!result.radiant))throw Error("Scan receipt changed");
+    const acceptedReceipt={phase:"accepted",rewardCode,...radiantReceipt(result),...(pendingAccountScans.has(barcode)?{requestId:pendingAccountScans.get(barcode)}:{})};
     writeScanReceipt(barcode,acceptedReceipt,today);
-    pendingLootScans.set(barcode,{day:result.day,rewardCode});
+    pendingLootScans.set(barcode,{day:result.day,rewardCode,...radiantReceipt(result)});
     if(barcodeClaimed(rewardCode)||storedScanClaimed(rewardCode)){
       pendingLootScans.delete(barcode);pendingAccountScans.delete(barcode);
       showScanRejection(barcode,"already_scanned_today",result.day);return;
@@ -10062,7 +10125,7 @@ function selectBattleMode(mode) {
     if(!saveExpansion({...expansion,scanOrigins:{...expansion.scanOrigins,[rewardCode]:barcode}})){
       showInventoryRewardBlocked(barcode,{reason:"storage"},true);return;
     }
-    const scanReward=rewardForBarcode(rewardCode);
+    const scanReward=result.radiant===true?{kind:"monster"}:rewardForBarcode(rewardCode);
     if(scanReward.items){
       const plan=inventoryRewardPlan(scanReward.items,testScan);
       if(!plan.ok){showInventoryRewardBlocked(barcode,plan,true);return;}
@@ -10070,7 +10133,9 @@ function selectBattleMode(mode) {
     // An interrupted inventory write can be ambiguous because contents and
     // ledger are separate storage keys. Never replay an uncertain settlement.
     writeScanReceipt(barcode,{...acceptedReceipt,phase:"settling"},today);
-    const saved=discoverMonster(rewardCode,result.day,barcode);
+    const saved=result.radiant===true
+      ?discoverMonster(rewardCode,result.day,barcode,true,result.radiantToken)
+      :discoverMonster(rewardCode,result.day,barcode);
     if(saved===true){
       pendingLootScans.delete(barcode);pendingAccountScans.delete(barcode);
     }else if(saved===false){
@@ -11726,14 +11791,14 @@ function renderArenaMonster(container, monster) {
   resetNativeCreatureState(container.querySelector(".creature-artwork"));
   container.dataset.element=getBattleType(monster);
   const info = document.createElement("p");
-  info.textContent = monster.name + " • Level " + monster.level;
+  info.textContent = (monster.radiant===true?"Radiant ":"")+monster.name + " • Level " + monster.level;
   const art = createBattleArtwork(monster, container === playerBattleMonster ? "player" : "enemy");
   container.replaceChildren(art, info, createTypeIdentity(monster));
   if(container===playerBattleMonster)mountFieldSeeker(container);
   else if(currentBattle?.online||currentBattle?.rivalSquad)mountFieldSeeker(container,true,currentBattle.opponentLook);
   globalThis.window?.ScanbornPolishFX?.creature(art,monster,battleElements(monster));
   if(container===enemyBattleMonster)globalThis.window?.ScanbornPolishFX?.arena(container.closest?.(".battle-stage-3d"),getBattleType(monster));
-  void window.ScanbornArtwork?.loadMotion(monster.name);
+  void window.ScanbornArtwork?.loadMotion(monster.name,monster.radiant===true);
   mountCreatureAnimation(container,monster,art);
   container.classList.remove("arena-boss","arena-boss-awakened");
   if(container===enemyBattleMonster&&currentBattle){
@@ -13237,7 +13302,7 @@ function storyParty(action="view",input){
     return {order:team.map(m=>m.barcode),potions:inventory.potion||0,
       roster:roster.map(m=>{
         const max=team.includes(m)?storyMaxHP(m,team):getMaxHP(m);
-        return {code:m.barcode,name:m.name,level:m.level,rare:m.rarity==="Mythical",hp:storyHealth(state,m,max),max};
+        return {code:m.barcode,name:m.name,...(m.radiant===true?{radiant:true}:{}),level:m.level,rare:m.rarity==="Mythical",hp:storyHealth(state,m,max),max};
       })};
   }catch(error){console.warn("Story squad unavailable",error);return null}
 }
@@ -15613,6 +15678,7 @@ restoreInput.addEventListener("change", async () => {
       monster &&
       families.some(f => f.id === monster.familyId) &&
       typeof monster.barcode === "string" &&
+      (monster.radiant===undefined || typeof monster.radiant==="boolean") &&
       (monster.reserved === undefined || typeof monster.reserved === "boolean") &&
       (monster.donated === undefined || typeof monster.donated === "boolean") &&
       (monster.capsuleXP === undefined || (monster.donated === true && Number.isInteger(monster.capsuleXP)
@@ -15636,6 +15702,10 @@ restoreInput.addEventListener("change", async () => {
 
     if (!valid || new Set(restoredCollection.map(m=>m.barcode)).size!==restoredCollection.length) {
       throw new Error("Invalid Scanborn data");
+    }
+    if(verifyRadiantBackup){
+      const forms=restoredCollection.filter(m=>m.radiant===true).map(({barcode,familyId,name,rarity})=>({barcode,familyId,name,rarity}));
+      if(forms.length)await verifyRadiantBackup(forms);
     }
 
   if(full){
@@ -15833,7 +15903,7 @@ function renderSecureWild({deferFinish=false}={}){
     identity:combat=>createTypeIdentity(normalize(combat)),
     moveLabel,signatureLabel:combat=>surgeFor(normalize(combat)).name,
     types:combat=>battleElements(normalize(combat)),
-    loadMotion:name=>window.ScanbornArtwork?.loadMotion(name),
+    loadMotion:(name,radiant)=>window.ScanbornArtwork?.loadMotion(name,radiant),
     finishMotion:(winner,loser)=>finishNativeBattleMotion(winner,loser),
     mountMotion:(host,monster,art)=>mountCreatureAnimation(host,normalize(monster),art),
     sound:kind=>playGameSound(kind),
@@ -15941,8 +16011,8 @@ function onlineWithVisual(fn){
 function onlineVisualMonster(row,side,index){
   const key=side+':'+index;
   let m=onlineVisualMembers.get(key);
-  if(!m||m.name!==row.name||m.familyId!==row.familyId){
-    m={name:row.name,familyId:row.familyId,level:row.level,rarity:row.rarity||'Common',barcode:'BATTLE OPPONENT ONLINE '+key,onlineIdentity:row};
+  if(!m||m.name!==row.name||m.familyId!==row.familyId||m.radiant!==(row.radiant===true)){
+    m={name:row.name,radiant:row.radiant===true,familyId:row.familyId,level:row.level,rarity:row.rarity||'Common',barcode:'BATTLE OPPONENT ONLINE '+key,onlineIdentity:row};
     onlineVisualMembers.set(key,m);
   }
   m.level=row.level;m.onlineIdentity=row;return m;

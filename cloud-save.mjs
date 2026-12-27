@@ -27,9 +27,25 @@ export function sameSnapshot(left, right) {
   return !!left && !!right && SAVE_KEYS.every(key => left.data[key] === right.data[key]);
 }
 
+const url = "https://wvzymlcvfnvntwvjknra.supabase.co";
+const key = "sb_publishable_ENHLuTWWLnFA0Y3eLYNMvg_2K1SzSFr";
+
+// Guest odds are verified without sending the barcode, camera data or account session.
+export async function requestGuestRoll(requestId) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+  try {
+    const response = await fetch(url + "/rest/v1/rpc/scanborn_guest_roll", {
+      method:"POST", credentials:"omit", referrerPolicy:"no-referrer", signal:controller.signal,
+      headers:{apikey:key,"Content-Type":"application/json"},
+      body:JSON.stringify({p_request:requestId})
+    });
+    if (!response.ok) throw Error("Guest roll unavailable");
+    return await response.json();
+  } finally { clearTimeout(timer); }
+}
+
 export function connectCloud(createClient, {anonymous = false} = {}) {
-  const url = "https://wvzymlcvfnvntwvjknra.supabase.co";
-  const key = "sb_publishable_ENHLuTWWLnFA0Y3eLYNMvg_2K1SzSFr";
   const client = createClient(url, key, anonymous ? {accessToken: async () => null} : {
     auth: {
       storageKey: "mh-account-auth-v1",
@@ -150,6 +166,29 @@ export function cloudTransport(client, bindToken) {
         throw Error("Gift claim could not be confirmed. Refresh your inbox before retrying.");
       }
       validateSnapshot(data.payload);
+      return data;
+    },
+    async radiantStones(userId) {
+      const request = await verify(userId);
+      const {data, error} = await request.rpc("scanborn_radiant_stones", {p_expected_user: userId});
+      if (error) throw error;
+      if (!Number.isSafeInteger(data) || data < 0) throw Error("Radiant Stone balance unavailable");
+      return data;
+    },
+    async useRadiantStone(userId, barcode, revision) {
+      if (typeof barcode !== "string" || !barcode.trim() || barcode.length > 256 ||
+          !Number.isSafeInteger(revision) || revision < 1) throw Error("Invalid Radiant Stone selection");
+      const request = await verify(userId);
+      const {data, error} = await request.rpc("scanborn_use_radiant_stone", {
+        p_expected_user: userId, p_barcode: barcode, p_expected_revision: revision
+      });
+      if (error) throw error;
+      if (data?.status === "no_stones") return data;
+      if (!Number.isSafeInteger(data?.revision) ||
+          !(data.status === "converted" && data.revision === revision + 1 ||
+            data.status === "already_radiant" && data.revision >= revision)) {
+        throw Error("Radiant Stone use could not be confirmed");
+      }
       return data;
     },
     async communityHunt(userId, barcode) {
@@ -289,6 +328,11 @@ export function cloudTransport(client, bindToken) {
           !/^\d{4}-\d{2}-\d{2}$/.test(data.day) || typeof data.replayed !== "boolean" ||
           (data.replayed && data.status !== "accepted")) throw Error("Daily scan could not be checked");
       return data;
+    },
+    async checkRadiantBackup(userId, monsters) {
+      const request = await verify(userId);
+      const {data, error} = await request.rpc("scanborn_check_radiant_backup", {p_monsters:monsters});
+      return !error && data === true;
     },
     async registerRandomScanResult(userId, barcode, requestId, locallyClaimed = false) {
       const request=await verify(userId);

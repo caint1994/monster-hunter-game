@@ -154,7 +154,8 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
     async clear() { this.cleared = true; }
   }
   const mock = {
-    crypto:{getRandomValues(values){
+    guestScanRoll: options.guestScanRoll || (async()=>({radiant:false})),
+    crypto:{randomUUID:require("node:crypto").randomUUID,getRandomValues(values){
       const index=fixtureSeedCounts.get(fixturePhysical)||0;
       fixtureSeedCounts.set(fixturePhysical,index+1);
       values[0]=(fixtureSeeds[fixturePhysical]||[37,43,47])[index]??(1000+index);
@@ -205,6 +206,8 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
     fixtureScript=fixtureScript.replace(marker,"const PUBLIC_BETA_CONTENT_LIMITS = "+Boolean(options.betaScope)+";");
     fixtureScript=fixtureScript.replace("recoveryReady=true;",`window.__betaScopeTest={storyProgress,storyAction,storyTrialUnlocked,selectStoryTrial,selectRegion,selectBattleMode,renderAdventure,renderStory,standardCleared,rivalCleared,selectedReplayStage,allowedReplayStages,saveRegionVictory,saveBossMedal,championshipUnlocked,towerLockReason,state:()=>({selectedRegion,selectedStoryTrial,championshipSelected,towerSelected,currentBattle,battleFinished})};recoveryReady=true;`);
   }
+  // Replace only the network boundary of guest scans in this isolated VM.
+  fixtureScript=fixtureScript.replace(/const guestRoll = async id => [^;]+;/,"const guestRoll = guestScanRoll;");
   vm.runInNewContext(fixtureScript, mock, { filename: "script.js" });
   for (const callback of doc.listeners.DOMContentLoaded || []) callback();
   const restore = async data => {
@@ -3698,4 +3701,20 @@ test("intentional mobile action tap returns to battle view only before the actio
   assert.equal(blocked,1,"In-flight taps cannot bypass the action lock");
   assert.equal(scrolls,1,"In-flight animation must not move the viewport");
   assert.equal(win.scrollY,80);
+});
+
+test("Radiants preserve high potential, raise low rolls to five and boost all six final stats once",()=>{
+  const keys=["hp","attack","defence","specialAttack","specialDefence","speed"];
+  const values=Object.fromEntries(keys.map(k=>[k,130]));
+  const ctx=vm.createContext({discoveryHash:code=>code.endsWith("|hp")?8:0,getSpeciesBaseStats:()=>values});
+  vm.runInContext(script.slice(script.indexOf("function individualPotential("),script.indexOf("function updateMonsterForm(")),ctx);
+  const normal={barcode,level:50,rarity:"Common"},form={...normal,radiant:true};
+  const base=ctx.monsterStats(normal,2),strong=ctx.monsterStats(form,2);
+  for(const key of keys){
+    const raw=130*1.25+(key==="hp"?70:5);
+    assert.equal(base[key],Math.floor(raw*(key==="hp"?1.08:1.03)*1.02));
+    assert.equal(strong[key],Math.floor(raw*(key==="hp"?1.08:1.05)*1.02*1.03));
+    assert.equal(ctx.individualPotential({...form,rarity:"Mythical"},key),5);
+    assert.equal(ctx.individualPotential({...form,statTraining:{[key]:10}},key),8);
+  }
 });

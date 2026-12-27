@@ -53,9 +53,9 @@ function detach(p){if(!p)return;p.img.style.visibility='';p.layer.remove();delet
 function mount(host){
  if(!hosts.includes(host))return null;
  const art=host.querySelector('.battle-artwork'),img=art?.querySelector('img[alt="Emberfang"]'),old=players.get(host);
- if(old&&old.art===art&&old.img===img)return old;
+ if(old&&old.art===art&&old.img===img&&img?.dataset?.radiant!=='true')return old;
  if(old)detach(old);
- if(!img)return null;
+ if(!img||img.dataset?.radiant==='true')return null;
  const layer=d.createElement('span');layer.className='emberfang-still-layer';layer.setAttribute('aria-hidden','true');
  layer.style.cssText='position:absolute;pointer-events:none;visibility:hidden;left:50%;top:50%;display:block;z-index:2;background-repeat:no-repeat;background-size:500% 500%;background-image:url("'+urls.poses+'");will-change:transform';
  art.append(layer);art.dataset.emberfangStills='true';art.style.setProperty('animation','none','important');
@@ -63,7 +63,7 @@ function mount(host){
  players.set(host,p);return p;
 }
 function refresh(){for(const host of hosts)mount(host);wake();}
-function active(art){return !!art?.querySelector?.('img[alt="Emberfang"]')&&hosts.includes(art.parentElement);}
+function active(art){const img=art?.querySelector?.('img[alt="Emberfang"]');return !!img&&img.dataset?.radiant!=='true'&&hosts.includes(art.parentElement);}
 function start(p,key,delay=0,aim=0){
  if(!p||p.terminal||!clips[key])return false;
  const at=now()+Math.max(0,delay);
@@ -135,8 +135,8 @@ hook(w.scanbornReactions,'finish',(original,self,args)=>{
 // Full signature in the same battle arena, preserving the existing one-shot completion callback.
 hook(w.scanbornSurges,'play',(original,self,args)=>{
  const [id,title,source,target,,resolve]=args,p=mount(source);
- if(id!=='Emberfang')return original.apply(self,args);
- if(!p||!ready||reduced()||d.hidden||!visible(p))return false;
+ if(id!=='Emberfang'||!p)return original.apply(self,args);
+ if(!ready||reduced()||d.hidden||!visible(p))return false;
  start(p,'cinematic',0,aim(p,target));p.signatureAt=now();
  let done=false,timers=[];
  function end(){if(done)return;done=true;for(const tm of timers)clearTimeout(tm);d.removeEventListener('visibilitychange',end);resolve?.();}
@@ -173,7 +173,7 @@ function effect(g,title,t,dx,dy){
  }finally{g.restore();}
 }
 w.EmberfangRig=Object.freeze({active,effect,clips:Object.freeze(Object.keys(attacks)),poseAt:(name,t)=>poseAt(clips[attacks[norm(name)]||name]||clips.jab,t)});
-for(const host of hosts)new MutationObserver(refresh).observe(host,{childList:true});
+for(const host of hosts)new MutationObserver(refresh).observe(host,{childList:true,subtree:true,attributes:true,attributeFilter:['data-radiant','alt']});
 new MutationObserver(preference).observe(d.documentElement,{attributes:true,attributeFilter:['class']});
 if(media.addEventListener)media.addEventListener('change',preference);else media.addListener?.(preference);
 d.addEventListener('visibilitychange',preference);

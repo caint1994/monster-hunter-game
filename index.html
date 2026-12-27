@@ -622,6 +622,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <div id="scannerRewardActions" hidden></div>
   </section>
   <p id="scannerResetCountdown" hidden></p>
+  <small class="scanner-radiant-odds">Each new barcode scan has a 1 in 250 chance of finding a Radiant Scanborn.</small>
   <p id="communityScanStatus" role="status" hidden></p>
   <p id="clubScanStatus" role="status" hidden></p>
   <details id="discoveryHistory" class="inventory-card discovery-history">
@@ -705,7 +706,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
         <select id="collectionTypeFilter"><option value="all">All elements</option><option value="fire">Pyro</option><option value="water">Aqua</option><option value="earth">Earth</option><option value="electric">Thunder</option><option value="frost">Frost</option><option value="leaf">Leaf</option><option value="shadow">Shadow</option><option value="light">Light</option><option value="wind">Wind</option><option value="toxic">Toxic</option><option value="metal">Metal</option><option value="psychic">Psychic</option><option value="undead">Undead</option></select>
       </label>
       <label>Rarity
-        <select id="collectionRarityFilter"><option value="all">All rarities</option><option value="Common">Common</option><option value="Uncommon">Uncommon</option><option value="Rare">Rare</option><option value="Epic">Epic</option><option value="Legendary">Legendary</option><option value="Mythical">Mythical</option></select>
+        <select id="collectionRarityFilter"><option value="all">All rarities</option><option value="Radiant">Radiant</option><option value="Common">Common</option><option value="Uncommon">Uncommon</option><option value="Rare">Rare</option><option value="Epic">Epic</option><option value="Legendary">Legendary</option><option value="Mythical">Mythical</option></select>
       </label>
       <label>Level<select id="collectionLevelFilter"><option value="all">All levels</option><option value="1-25">1–25</option><option value="26-50">26–50</option><option value="51-75">51–75</option><option value="76-100">76–100</option></select></label>
       <button id="collectionClearFilters" type="button">Clear filters</button>
@@ -1321,10 +1322,11 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="battle-moves.js?v=20261221-poses2"></script>
 <script src="signatures.js?v=20261218-audio-mixer1"></script>
 <script src="reactions.js?v=20261221-poses2"></script>
-<script src="battle-stills.js?v=20261223-roster52"></script>
+<script src="radiant-stills.js?v=20261227-radiant1"></script>
+<script src="battle-stills.js?v=20261227-radiant1"></script>
 <script src="roster-still-frames.js?v=20261223-roster52"></script>
 <script src="artwork-portraits.js?v=20261217-retina1-astralume2"></script>
-<script src="artwork-loading.js?v=20261223-field13-roster52"></script>
+<script src="artwork-loading.js?v=20261227-radiant1"></script>
 <script src="seeker-avatar.js?v=20261222-field1"></script>
 <script src="weather-effects.js?v=1"></script>
 <script src="battle-effects.js?v=20261219-pvp-beta2"></script>
@@ -1335,12 +1337,13 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="interface-effects.js?v=2"></script>
 <script src="polish-effects.js?v=20261218-battle-no-aura1"></script>
 <script src="game-music.js?v=20261218-audio-mixer1"></script>
-<script src="chart/launcher.js?v=20261227-spring1"></script>
-<script src="script.js?v=20261227-spring1"></script>
-<script src="online-battle-view.js?v=20261225-arena1"></script>
+<script src="chart/launcher.js?v=20261227-radiant1"></script>
+<script src="radiant-stones.js?v=20261227-radiant1"></script>
+<script src="script.js?v=20261227-radiant1"></script>
+<script src="online-battle-view.js?v=20261227-radiant1"></script>
 <script src="battle-hub.js?v=20261218-hub1"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>
-<script src="collection-ui.js?v=20261220-release2"></script>
+<script src="collection-ui.js?v=20261227-radiant1"></script>
 <style>#liveSeekerLobby .arena-art-pair{display:flex;justify-content:space-around;align-items:center;gap:8px;min-height:100px} #liveSeekerLobby .arena-art-pair img{width:42%;max-height:160px;object-fit:contain} #liveSeekerLobby #arenaDynamicActions{display:grid;gap:8px} #liveSeekerLobby .arena-action-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px} #liveSeekerLobby .arena-action-grid button{font-size:.88rem;min-height:44px;padding:6px;white-space:normal} #liveSeekerLobby [hidden]{display:none!important} #liveSeekerLobby select,#liveSeekerLobby input{width:100%;min-width:0;box-sizing:border-box} #liveSeekerLobby button{margin:4px 0} #liveSeekerLobby #arenaInvitePanel{display:grid;gap:8px}</style>
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
@@ -1446,7 +1449,7 @@ function renderCollection(chooseDefault=false){
  const selected=picks.map(id=>el(id).value);
  for(let i=0;i<picks.length;i++){
   const select=el(picks[i]);select.replaceChildren(new Option(i===0?'Choose your lead':'None',''));
-  for(const m of collection)select.add(new Option(arenaSpeciesName(m.name||m.familyId)+' · Lv. '+(arenaMode==='casual'?50:m.level)+(m.rarity?' · '+m.rarity:''),String(m.barcode)));
+  for(const m of collection)select.add(new Option((m.radiant===true?'Radiant ':'')+arenaSpeciesName(m.name||m.familyId)+' · Lv. '+(arenaMode==='casual'?50:m.level)+(m.rarity?' · '+m.rarity:''),String(m.barcode)));
   select.value=collection.some(m=>String(m.barcode)===selected[i])?selected[i]:i===0&&chooseDefault&&collection.length?String(collection[0].barcode):'';
  }
 }
@@ -1480,12 +1483,12 @@ function syncArenaMusic(match){
 function squadSummary(team,active){
  return (team||[]).map((m,i)=>(i===active?'▶ ':'')+m.name+' '+(m.hp>0?m.hp+'/'+m.maxHp:'KO')).join(' · ');
 }
-function arenaArt(id,name,visible,mirrored=false){
+function arenaArt(id,name,visible,mirrored=false,radiant=false){
  const img=el(id);const species=arenaSpeciesName(name||'');
  img.hidden=!visible||!/^[-A-Za-z0-9]+$/.test(species);
  if(img.hidden)return;
- const src=globalThis.window?.ScanbornArtwork?.portrait(species,true,true)?.src||'artwork/roster-v2/'+species+'.webp';
- if(img.arenaSrc!==src){img.arenaSrc=src;img.src=src;img.alt=species;}
+ const src=globalThis.window?.ScanbornArtwork?.portrait(species,true,true,radiant)?.src||'artwork/roster-v2/'+species+'.webp';
+ if(img.arenaSrc!==src){img.arenaSrc=src;img.src=src;img.alt=(radiant?'Radiant ':'')+species;}
  img.style.transform=mirrored?'scaleX(-1)':'none';
 }
 function renderArenaActions(match){
@@ -1553,7 +1556,7 @@ function renderArenaMatch(match){
  const presented=presentNativeOnline(match);
  // Only the legacy lobby needs separate artwork nodes. The native arena
  // uses the original versioned full-resolution images directly.
- if(!presented){arenaArt('arenaOwnArt',match.name,true,true);arenaArt('arenaEnemyArt',match.enemyName,match.phase!=='waiting');}
+ if(!presented){arenaArt('arenaOwnArt',match.name,true,true,match.radiant===true);arenaArt('arenaEnemyArt',match.enemyName,match.phase!=='waiting',false,match.enemyRadiant===true);}
  updateArenaClock();arenaControls();
 }
 function renderArenaResponse(data){
@@ -1574,7 +1577,7 @@ function updateArenaClock(){
 async function connectArena(){
  if(arenaConnection)return arenaConnection;
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
- const {connectCloud}=await import('./cloud-save.mjs?v=20261218-random-scans');
+ const {connectCloud}=await import('./cloud-save.mjs?v=20261227-radiant1');
  arenaConnection=connectCloud(createClient);return arenaConnection;
 }
 async function loadArenaCollection(transport,userId){
@@ -1613,7 +1616,7 @@ async function run(action,move,resume=false){
   // runs. Never delay or change matchmaking, authentication or the timer.
   if(['friend','join','online'].includes(action)&&validTeam()){
    const lead=collection.find(m=>String(m.barcode)===el(picks[0]).value);
-   if(lead)try{globalThis.window?.ScanbornArtwork?.warmBattle(arenaSpeciesName(lead.name));}catch{}
+   if(lead)try{globalThis.window?.ScanbornArtwork?.warmBattle(arenaSpeciesName(lead.name),lead.radiant===true);}catch{}
   }
   const {client,transport}=await connectArena();
   const {data,error}=await client.auth.getUser();
