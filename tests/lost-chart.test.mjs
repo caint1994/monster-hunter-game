@@ -170,10 +170,10 @@ test('all feature destinations are explicit and the narrative is never a source 
   const sourceText=source('script.js');
   const start=sourceText.indexOf('if(!lostChart && window.ScanbornLostChart)');
   const end=sourceText.indexOf('lostChart?.show(',start);
-  let section,first=true;
+  let section,initialTab,first=true;
   const ctx={lostChart:null,PUBLIC_BETA_CONTENT_LIMITS:false,gameStorage:{},reducedMotionRequested:()=>false,
     currentSection:'',returnTrail:[],firstHuntAvailable:()=>first,document:{getElementById:()=>({})},
-    window:{ScanbornLostChart:o=>o,showSection:k=>{section=k;ctx.currentSection=k},openMonsterReserve:()=>{section='reserve'}}};
+    tokenMarket:{},window:{ScanbornLostChart:o=>o,showSection:(k,tab)=>{section=k;initialTab=tab;ctx.currentSection=k},openMonsterReserve:()=>{section='reserve'}}};
   vm.runInNewContext(sourceText.slice(start,end),ctx);
   const visit=ctx.lostChart.visit;
   for(const [key,page] of Object.entries({dex:'bestiary',monsters:'collection',bag:'inventory',scanner:'firstHunt',
@@ -183,6 +183,12 @@ test('all feature destinations are explicit and the narrative is never a source 
     assert.ok(visit(key));
     assert.equal(section,page+'Section');
   }
+  assert.ok(visit('tokens'));
+  assert.equal(section,'marketplaceSection');assert.equal(initialTab,'tokens');
+  assert.ok(visit('market'));
+  assert.equal(section,'marketplaceSection');assert.equal(initialTab,undefined);
+  ctx.tokenMarket=null;
+  assert.equal(visit('tokens'),false);
   assert.equal(visit('starter'),true);assert.equal(section,'firstHuntSection');
   first=false;assert.equal(visit('starter'),false);
   visit('scanner');assert.equal(section,'scannerSection');
@@ -204,7 +210,7 @@ test('every feature visit shows contextual return without writing or replacing t
   bridge.onLocation(()=>{reads++;return current});
   bridge.onResume(()=>resumes++);
   const keys=['scanner','monsters','dex','bag','battles','seeker','reserve','missions','lab',
-    'training','market','breeding','clubs','hunt','adventure','options','help','dashboard','more'];
+    'training','market','tokens','breeding','clubs','hunt','adventure','options','help','dashboard','more'];
   for(const key of keys){
     assert.ok(bridge.visit(key));
     assert.equal(get('storyReturn').textContent,'‹  Return to story · '+current);

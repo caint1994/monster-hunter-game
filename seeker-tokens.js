@@ -65,6 +65,7 @@
       el("Panel").hidden = !on;
       el("ShowTokens").setAttribute("aria-pressed", String(on));
       el("ShowSupplies").setAttribute("aria-pressed", String(!on));
+      if (on && account && !order) void refresh();
     }
     function disconnect() {
       generation++;
@@ -175,10 +176,7 @@
       }
     }
     el("ShowSupplies").onclick = () => showTokens(false);
-    el("ShowTokens").onclick = () => {
-      showTokens(true);
-      if (account && !order) void refresh();
-    };
+    el("ShowTokens").onclick = () => showTokens(true);
     el("Refresh").onclick = refresh;
     el("BuyStone").onclick = () => review("stone");
     el("BuyEnergy").onclick = () => review("energy");
@@ -210,7 +208,7 @@
     return {
       connect(api) { disconnect(); account = api; report("Open Seeker Tokens to check your balance."); },
       disconnect,
-      open() { active = true; showTokens(false); },
+      open(tab) { active = true; showTokens(tab === "tokens"); },
       leave() { if (active) { active = false; dismiss(); } }
     };
   }
