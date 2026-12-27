@@ -1721,6 +1721,8 @@ function readProgress(){
   const bookmark=data.bookmark;
   const safeTile=bookmark&&typeof bookmark.scene==='string'&&Number.isInteger(bookmark.x)&&Number.isInteger(bookmark.y)&&
    ['left','right','up','down'].includes(bookmark.dir)?{scene:bookmark.scene,x:bookmark.x,y:bookmark.y,dir:bookmark.dir,road:bookmark.road}:undefined;
+  // A bookmark from the old trench resumes at its last safe checkpoint.
+  if(safeTile?.scene==='trail'&&safeTile.road===11&&!data.roads?.trench)safeTile.road=-1;
   // The original Starfall quays are 34 tiles east of their old origin.
   if(safeTile?.scene==='starfall'&&data.star?.skyVersion==null)safeTile.x+=34;
   // The old town was moved forty tiles east to make room for the boatyard.

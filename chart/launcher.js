@@ -161,6 +161,10 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       const shoalsIndex=shoals?['nia','bram','liv','orin','suki','pax','vera','sol','fin'].indexOf(id.slice(7)):-1;
       if(shoals&&shoalsIndex<0||mirror&&!/^route:10(?::[1-7])?$/.test(id))return false;
       if(beta&&(shoals||mirror))return false;
+      const trench=id.startsWith('trench:'),pearl=id==='route:11'||id.startsWith('route:11:');
+      const trenchIndex=trench?['ada','beck','mira','joss','ren','vera','sol','tama','orin','lu'].indexOf(id.slice(7)):-1;
+      if(trench&&trenchIndex<0||pearl&&!/^route:11(?::[1-7])?$/.test(id))return false;
+      if(beta&&(trench||pearl))return false;
       const aurora=id.startsWith('aurora:');
       const spine=id==='route:5'||id.startsWith('route:5:');
       if(aurora&&!/^aurora:(fen|mari|kit|orin|vale|mask)$/.test(id))return false;
@@ -380,6 +384,17 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
           // stay playable even if the save predates the mirror clues.
           if(n>wins||mirror&&n===wins&&roads.shoals?.step!==n+1)return false;
         }
+        if(trench||pearl){
+          const roads=p.roads;
+          if(roads?.active!==11||p.star?.done!==true||!Array.isArray(roads.won)||
+             ![0,1,2,3,4,5,6,7,8,9,10].every(i=>roads.won.includes(i)))return false;
+          const done=roads.won.includes(11),wins=done?8:(roads.beaten?.[11]??0);
+          if(!Number.isInteger(wins)||wins<0||(!done&&wins>7))return false;
+          // Orin and Lu share the far end of the trench. Only the next
+          // unbeaten checkpoint needs its clue, including on older crossings.
+          const n=trench?Math.min(trenchIndex,8):Number(id.split(':')[2]||0);
+          if(n>wins||pearl&&n===wins&&roads.trench?.step!==n+1)return false;
+        }
         if(aurora||spine){
           const roads=p.roads;
           if(roads?.active!==5||!Array.isArray(roads.won)||![0,1,2,3,4].every(i=>roads.won.includes(i)))return false;
@@ -488,7 +503,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261226-isles1';
+    frame.src='chart/index.html?v=20261227-pearl1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();

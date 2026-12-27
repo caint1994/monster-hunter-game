@@ -13243,6 +13243,24 @@ function storyOpponentPlan(id){
     const [trainer,squad,maxLevel,area]=rival;
     return {id,title:area+" · "+trainer,trainer,names:squad.split(" "),maxLevel};
   }
+  if(id.startsWith("trench:")){
+    if(PUBLIC_BETA_CONTENT_LIMITS)return null;
+    const rival={
+      "trench:ada":["Diver Ada","Tideclaw Coralith Zephyris",96],
+      "trench:beck":["Salvager Beck","Cragclaw Gearmantis Cindergeist",96],
+      "trench:mira":["Medic Mira","Mossback Luminala Glacierfang",97],
+      "trench:joss":["Pilot Joss","Gustrel Riptalon Stormvex",97],
+      "trench:ren":["Engineer Ren","Voltrix Ferravex Blazetail",98],
+      "trench:vera":["Biologist Vera","Virofang Elderbloom Razorfinn",98],
+      "trench:sol":["Surveyor Sol","Gravolith Prismwing Terravex",99],
+      "trench:tama":["Captain Tama","Reefrazor Emberfang Tempestalon",99],
+      "trench:orin":["Keeper Orin","Frosthorn Bouldrake Steelarchon",100],
+      "trench:lu":["Listener Lu","Mourveil Psionyx Nebuloom",100]
+    }[id];
+    if(!rival)return null;
+    const [trainer,squad,maxLevel]=rival;
+    return {id,title:"Route 12 · "+trainer,trainer,names:squad.split(" "),maxLevel};
+  }
   if(id.startsWith("shoals:")){
     if(PUBLIC_BETA_CONTENT_LIMITS)return null;
     const rival={

@@ -2259,3 +2259,77 @@ test("Starfall practice leaves real health, EXP and save untouched",async()=>{
     assert.deepEqual(Array.from(app.storage),before);
   }
 });
+
+test("Pearl Trench adds ten optional rivals while retaining the eight checkpoint teams and solo EXP",async()=>{
+  const trainers=["Diver Ada","Salvager Beck","Medic Mira","Pilot Joss","Engineer Ren","Biologist Vera","Surveyor Sol","Captain Tama","Keeper Orin","Listener Lu"];
+  const checkpoints=["Ferravex Zephyris Razorfinn","Emberfang Voltrix Frosthorn","Prismwing Razorfinn Virofang","Solmystra Zephyris Voltrix",
+    "Gustrel Voltrix Ferravex","Razorfinn Blazetail Briarhorn","Blazetail Ferravex Frosthorn","Briarhorn Frosthorn Razorfinn"];
+  const app=world([{...starter,level:72}]),teams=new Set(),names=new Set();
+  const inventory=app.read("monsterInventory");
+  for(const [i,trainer] of trainers.entries()){
+    const wins=Math.min(i,8),won=Array.from({length:wins===8?12:11},(_,n)=>n);
+    const roads={active:11,won,beaten:[...Array(11).fill(0),wins],trench:{step:Math.min(wins+1,8)}};
+    const save=JSON.stringify({stage:4,star:{done:true,reply:i%2?"warn":"map"},roads});
+    app.bridge.write(save);
+    const ids=["trench:"+trainer.split(" ")[1].toLowerCase()];
+    if(i<8)ids.push(i?"route:11:"+i:"route:11");
+    for(const id of ids){
+      const plan=app.bridge.plan(id),before=collection(app)[0];
+      if(id.startsWith("trench:")){
+        assert.equal(plan.trainer,trainer);
+        assert.equal(plan.maxLevel,96+Math.floor(i/2));
+      }else{
+        assert.equal(plan.names.join(" "),checkpoints[i]);
+        assert.equal(plan.maxLevel,31);
+      }
+      assert.equal(plan.title,"Route 12 · "+plan.trainer);
+      assert.equal(plan.names.length,3);
+      assert.equal(new Set(plan.names).size,3);
+      teams.add(plan.names.join(" "));names.add(plan.trainer);
+      assert.ok(app.bridge.party("centre"));
+      const result=open(app,id);
+      assert.ok(app.el("battleLog").textContent.includes(plan.trainer));
+      await fightWithBreaker(app,result);
+      assert.deepEqual(result,[true],id);
+      assert.ok(Number(metrics(app)["Squad EXP"])>0);
+      await returnToWorld(app);
+      assert.equal(app.bridge.read(),save);
+      const after=collection(app);
+      assert.deepEqual(after.map(m=>m.barcode),[starter.barcode]);
+      assert.ok(after[0].level>before.level||after[0].xp>before.xp,id);
+    }
+  }
+  assert.equal(teams.size,18);
+  assert.equal(names.size,18);
+  assert.deepEqual(app.read("monsterInventory"),inventory);
+  for(const field of ["standardCleared","rivalCleared"])assert.equal(app.read("monsterDiscoveryExpansion")?.[field]||0,0);
+});
+
+test("Pearl Trench practice, loss, retries and both far-end rematches preserve legacy crossings",async()=>{
+  const app=world([{...starter,level:25}]);
+  const save=JSON.stringify({stage:4,star:{done:true},roads:{active:11,won:[0,1,2,3,4,5,6,7,8,9,10,11]}});
+  app.bridge.write(save);
+  for(const id of ["trench:","trench:Ada","trench:lu:1","trench:unknown","route:11:8"])assert.equal(app.bridge.plan(id),null);
+  const before=Array.from(app.storage);
+  for(const id of ["trench:ada","trench:lu","route:11:7"]){
+    const result=[];
+    assert.equal(app.bridge.practice(id,win=>result.push(win)),true);
+    await fightWithBreaker(app,result);
+    assert.deepEqual(result,[true],id);
+    await returnToWorld(app);
+    assert.deepEqual(Array.from(app.storage),before);
+  }
+  const loss=open(app,"trench:lu");
+  await fight(app,true);
+  assert.deepEqual(loss,[false]);
+  await returnToWorld(app);
+  assert.equal(collection(app)[0].xp,starter.xp);
+  for(const id of ["trench:lu","trench:lu","trench:orin","route:11:7"]){
+    assert.ok(app.bridge.party("centre"));
+    const result=open(app,id);
+    await fightWithBreaker(app,result);
+    assert.deepEqual(result,[true],id);
+    await returnToWorld(app);
+    assert.equal(app.bridge.read(),save);
+  }
+});

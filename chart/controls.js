@@ -195,6 +195,7 @@ function drawLabels(){
   if(o.cut&&cut.label(o,at,active))continue;
   if(o.fern&&fern.label(o,at,active))continue;
   if(o.shoal&&mirrorShoals.label(o,at,active))continue;
+  if(o.trench&&pearlTrench.label(o,at,active))continue;
   if(o.strait&&beaconStrait.label(o,at,active))continue;
   if(o.marsh&&lanternMarsh.label(o,at,active))continue;
   if(o.foundry&&foundryRun.label(o,at,active))continue;
@@ -257,9 +258,9 @@ function controls(){
  text('›',sx+ww-13,ay-1,19,gold,'center');
  hit(sx,sy,ww,57,'Quest',()=>go(obj.target));
  icon(W-sx-75,sy+22,'map');icon(W-sx-22,sy+22,'menu');
- const atPier=onRoad()&&progress.roads.active===0,atSteps=onRoad()&&progress.roads.active===1,atCut=onRoad()&&progress.roads.active===2,atFern=onRoad()&&progress.roads.active===3,atCopper=onRoad()&&progress.roads.active===4,atAurora=onRoad()&&progress.roads.active===5,atCloud=onRoad()&&progress.roads.active===6,atRun=onRoad()&&progress.roads.active===7,atMarsh=onRoad()&&progress.roads.active===8,atStrait=onRoad()&&progress.roads.active===9,atShoals=onRoad()&&progress.roads.active===10;
- if(inStar()||inDusk()||inFen()||inIron()||inWind()||inSnow()||onMountain()||inWood()||flameMap(scene)||region()==='reef'||scene==='coast'||scene==='cove'||atPier||atSteps||atCut||atFern||atCopper||atAurora||atCloud||atRun||atMarsh||atStrait||atShoals||scene==='city'&&H>=585&&!previewMode){
-  const x=W-sx-105,label=inStar()?'Isles map':inDusk()?'Port map':inFen()?'Fen map':inIron()?'Rail map':inWind()?'Flight map':inSnow()?'Frost map':onMountain()?'Storm map':inWood()?'Forest map':flameMap(scene)?'Crater map':region()==='reef'?'Reef map':scene==='cove'?'Cove map':scene==='coast'?'Coast map':atPier?'Pier map':atSteps?'Steps map':atCut?'Cut map':atFern?'Fern map':atCopper?'Rail map':atAurora?'Spine map':atCloud?'Sky map':atRun?'Run map':atMarsh?'Marsh map':atStrait?'Strait map':atShoals?'Shoals map':'City map';
+ const atPier=onRoad()&&progress.roads.active===0,atSteps=onRoad()&&progress.roads.active===1,atCut=onRoad()&&progress.roads.active===2,atFern=onRoad()&&progress.roads.active===3,atCopper=onRoad()&&progress.roads.active===4,atAurora=onRoad()&&progress.roads.active===5,atCloud=onRoad()&&progress.roads.active===6,atRun=onRoad()&&progress.roads.active===7,atMarsh=onRoad()&&progress.roads.active===8,atStrait=onRoad()&&progress.roads.active===9,atShoals=onRoad()&&progress.roads.active===10,atTrench=onRoad()&&progress.roads.active===11;
+ if(inStar()||inDusk()||inFen()||inIron()||inWind()||inSnow()||onMountain()||inWood()||flameMap(scene)||region()==='reef'||scene==='coast'||scene==='cove'||atPier||atSteps||atCut||atFern||atCopper||atAurora||atCloud||atRun||atMarsh||atStrait||atShoals||atTrench||scene==='city'&&H>=585&&!previewMode){
+  const x=W-sx-105,label=inStar()?'Isles map':inDusk()?'Port map':inFen()?'Fen map':inIron()?'Rail map':inWind()?'Flight map':inSnow()?'Frost map':onMountain()?'Storm map':inWood()?'Forest map':flameMap(scene)?'Crater map':region()==='reef'?'Reef map':scene==='cove'?'Cove map':scene==='coast'?'Coast map':atPier?'Pier map':atSteps?'Steps map':atCut?'Cut map':atFern?'Fern map':atCopper?'Rail map':atAurora?'Spine map':atCloud?'Sky map':atRun?'Run map':atMarsh?'Marsh map':atStrait?'Strait map':atShoals?'Shoals map':atTrench?'Trench map':'City map';
   box(x,sy+55,105,34,9,ink,'#72b4bb',1.5);
   text(label,x+43,sy+72,13,cream,'center',800);
   text('›',x+90,sy+71,19,gold,'center');
@@ -540,6 +541,7 @@ function overlay(d){
   case 'copperCard':case 'copperRelay':copper.card(d);break;
   case 'ghostCard':aurora.card(d);break;
   case 'shoalCard':mirrorShoals.card(d);break;
+  case 'trenchCard':pearlTrench.card(d);break;
   case 'straitCard':beaconStrait.card(d);break;
   case 'marshCard':lanternMarsh.card(d);break;
   case 'runCard':foundryRun.card(d);break;
@@ -767,6 +769,7 @@ function keyHandle(e){
  if(modal?.type==='skyCard'&&/^[1-3]$/.test(k)){skyreach.choose(Number(k)-1);draw();return}
  if(modal?.type==='frostCard'&&/^[1-3]$/.test(k)){frostlock.choose(Number(k)-1);draw();return}
  if(modal?.type==='shoalCard'&&mirrorShoals.key(k)){draw();return}
+ if(modal?.type==='trenchCard'&&pearlTrench.key(k)){draw();return}
  if(modal?.type==='straitCard'&&beaconStrait.key(k)){draw();return}
  if(modal?.type==='marshCard'&&lanternMarsh.key(k)){draw();return}
  if(modal?.type==='runCard'&&foundryRun.key(k)){draw();return}
