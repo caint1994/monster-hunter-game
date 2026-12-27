@@ -30,7 +30,7 @@ fakePvP.connection={client:{auth:{getUser:async()=>({data:{user:{id:'test-user',
  if(args.p_action==='dismiss')fakePvP.m=null;
  else if(['move','replace','boost'].includes(args.p_action))fakePvP.m.locked=true;
  fakePvP.respond?.(args);
- return {data:{mode:fakePvP.m?.mode||'competitive',rankingEnabled:false,match:structuredClone(fakePvP.m),rating:1000,leaders:[]}};
+ return {data:{mode:fakePvP.m?.mode||'competitive',rankingEnabled:false,match:structuredClone(fakePvP.m),rating:1000,leaders:[],...fakePvP.season}};
 }},transport:{read:async()=>({payload:{data:{monsterCollection:JSON.stringify([{barcode:'fixture1',familyId:'smoke',name:'Cindergeist',level:100,rarity:'Epic'}])}}})}};
 `;
 const scripts=['seeker-avatar.js','battle-moves.js','signatures.js','reactions.js','battle-stills.js','roster-still-frames.js','artwork-portraits.js','artwork-loading.js','weather-effects.js','battle-effects.js','battle-transitions.js','interface-effects.js','polish-effects.js','script.js','online-battle-view.js'];
@@ -364,6 +364,59 @@ test('AI Seeker offer enters the native arena, replays boosts and replacement, t
  await page.locator('#pvpBattleHeader').waitFor();
  assert.equal(await page.locator('#pvpLiveInfo').textContent(),'Competitive · Unranked · Friend · Test rival');
  assert.equal(await page.locator('#battleItemsButton').isVisible(),true);
+}));
+
+test('Founders matches display server ratings for AI, human and recovered results without granting rewards', {timeout:60000},()=>withNativeArena(async page=>{
+ const saved=()=>page.evaluate(()=>['monsterCollection','monsterInventory','monsterDiscoveryExpansion'].map(k=>localStorage.getItem(k)));
+ const before=await saved();
+ await page.evaluate(()=>{
+  const f=fakePvP;
+  f.season={rankingEnabled:true,season:'Founders',standing:{rating:1189,tier:'Gold',rank:166}};
+  Object.assign(f.m,{channel:'online',season:'Founders',ranked:true,rating:1189,rank:166,tier:'Gold',opponentRating:1214,deadline:new Date(Date.now()+90000).toISOString(),
+   ai:{id:44,name:'Ines',skill:3,rating:1214,tier:'Platinum'},opponent:'Ines'});
+  window.showSection('battleSection');document.getElementById('liveSeekerArenaButton').click();
+ });
+ await page.locator('#pvpBattleHeader[data-founders]').waitFor();
+ assert.match(await page.locator('#pvpLiveInfo').textContent(),/Ranked AI Seeker Ines · 1,214/);
+ assert.match(await page.locator('#moveHint').textContent(),/Founders Season · Gold · Your rating 1,189/);
+ assert.equal(await page.locator('#battleItemsButton').isEnabled(),true);
+ for(const width of [320,390]){
+  await page.setViewportSize({width,height:844});
+  assert.ok(await page.locator('#pvpBattleHeader').evaluate(el=>el.scrollWidth<=el.clientWidth));
+ }
+ await page.evaluate(()=>{
+  Object.assign(fakePvP.m,{phase:'done',result:'Victory',ratingDelta:12,rating:1201,tier:'Platinum',rank:128,
+   ratingNote:'Reduced points for a repeat opponent.',actions:[],note:'Battle complete.'});
+  void fakePvP.poll();
+ });
+ await page.waitForFunction(()=>document.querySelector('#pvpActionStatus').textContent==='Resolving turn');
+ assert.equal(await page.locator('.pvp-founders-result').count(),0);
+ await page.waitForFunction(()=>{
+  const card=document.querySelector('.pvp-founders-result')?.getBoundingClientRect();
+  return card&&card.top>=0&&card.bottom<=innerHeight;
+ });
+ const scores=()=>page.locator('.pvp-founders-result strong').allTextContents();
+ assert.deepEqual(await scores(),['1,201','+12','#128','Platinum']);
+ assert.equal(await page.locator('#pvpTimer').textContent(),'Founders Season');
+ assert.match(await page.locator('#battleResultContext').textContent(),/Founders Season · AI Seeker Ines/);
+ assert.match(await page.locator('.pvp-rating-note').textContent(),/repeat opponent/);
+ assert.match(await page.locator('#battleResultOverview').textContent(),/no EXP, coins or items/);
+ assert.equal(await page.locator('.pvp-ai-record,.battle-result-metric').count(),0);
+ await page.emulateMedia({reducedMotion:'reduce'});
+ for(const [outcome,delta] of [['Defeat',-15],['Draw',0]]){
+  await page.locator('#battleAgainButton').click();
+  await page.locator('#liveSeekerLobby').waitFor();
+  await page.evaluate(([result,ratingDelta])=>{
+   fakePvP.m={...structuredClone(fakePvP.original),id:result,channel:'online',phase:'done',season:'Founders',
+    result,ratingDelta,ranked:true,rating:0,tier:'Bronze',rank:null,opponent:'<img src=x>',opponentRating:1001,actions:[]};
+  },[outcome,delta]);
+  await page.locator('#arenaLoad').click();
+  await page.locator('#battleResult').waitFor();
+  assert.deepEqual(await scores(),['0',String(delta),'Unplaced','Bronze']);
+  assert.equal(await page.locator('#pvpLiveInfo').textContent(),'Ranked <img src=x> · 1,001');
+  assert.equal(await page.locator('#pvpLiveInfo img,#battleResultContext img,.pvp-ai-badge,.pvp-rating-note').count(),0);
+ }
+ assert.deepEqual(await saved(),before);
 }));
 
 // Mount the original 52 creature renderers in the actual online arena, using
