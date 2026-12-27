@@ -33,9 +33,22 @@ Open **Battles → Live Seeker Arena** with a verified Seeker account. Choose a 
 - The search starts within one skill tier and widens after 10 seconds.
 - After 20 seconds you can preview an **AI Seeker** and choose **Battle AI Seeker** or **Keep searching**. The prompt at 30 seconds never starts practice automatically. A human pairing takes priority until you accept.
 - Each of the 100 AI Seekers has a stable look, style and squad. Practice uses the online battle screen, scanner powers, switching and turn timer. You can see your own record against that Seeker.
-- Your last eight Casual Online results, including practice, guide future matching and AI decisions across five skill tiers. This private history leaves battle stats, ratings, rewards and collection saves unchanged. Competitive and Friend battles stay human-only.
+- Your last eight Casual Online results, including practice, guide future matching and AI decisions across five skill tiers. This private history leaves battle stats, ratings, rewards and collection saves unchanged. Friend invitations are always unranked and human-only.
 
 The squad client calls `seeker_squad_arena`. Install `20261227220501_ai_seekers.sql` followed by `20261227220502_ai_matchmaking.sql` before serving the new client. The disposable PostgreSQL suite in `tests/pvp/squad-pvp-db.mjs` checks both migrations and the existing human battle paths.
+
+### Competitive Founders Season
+
+Choose **Competitive → Find ranked battle** in the Live Seeker Arena to play for rating. Use your own levels, training, gear and a battle-local copy of your items. No online match gives collection XP, Seeker XP, coins, tokens, items or mission credit. Friend invitations and Casual practice stay outside the standings.
+
+Everyone starts at 1,000. The global board lists the 50 highest-rated eligible human players with a counted result. Ties share a position. Your own rank remains visible outside the top 50. Rating floors are Bronze 0, Silver 800, Gold 1,000, Platinum 1,200, Diamond 1,400, Master 1,600, Grandmaster 1,800 and Scanborn Champion 2,000.
+
+- Human searches match the same squad size within 100 rating points, expanding to 350 after 10 seconds. The closest rating and then closest lead level take priority. An eligible human match takes precedence until you accept an AI offer.
+- The default AI wait is 20 seconds. After at least 50 searches by at least 10 different queue hosts in the last 24 hours, the share paired with a human within 20 seconds sets the wait for new searches. It rises to 35 seconds at 50%, 60 seconds at 75%, and human-only above 90%. The window excludes closed searches and young pending searches. If traffic drops the shorter wait returns automatically.
+- A win or loss normally changes rating by 15–35 against a person and 10–20 against an AI, adjusted by rating difference. Draws leave it unchanged. Within 24 hours the second win against one rival gives half credit, rounded down. Further wins give no rating or win credit. A player who concedes before the first turn loses points and their opponent earns no win. Mutual inactivity gives no points.
+- The server verifies the account, rebuilds the chosen team and stock, validates available receipts, freezes both builds, checks actions and records one result per participant under a room lock. A server-only results table records starting score, opponent strength, change and any restriction. Legacy cloud data lacks a complete earning history for levels, items and gear. The checks cannot prove the origin of every otherwise legal build.
+
+Apply `20261227223501_founders_squads.sql` then `20261227223502_founders_season.sql` after the Casual migrations. The second migration activates the existing server-only ranked switch. Turning it off pauses rating writes. A queue spanning a switch change closes so an old client cannot enter ranked play inadvertently. Active unranked matches stay unranked.
 
 ### Legacy single-monster Arena
 

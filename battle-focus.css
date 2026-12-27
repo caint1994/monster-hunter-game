@@ -284,15 +284,32 @@
   margin-inline:0 auto;
 }
 
-/* Keep the practice label in the battle HUD through switches and final poses. */
-#pvpBattleHeader[data-ai]{position:sticky;top:0;z-index:13}
-#pvpBattleHeader[data-ai] > div{min-width:0;overflow-wrap:anywhere}
-#pvpBattleHeader[data-ai] #pvpLiveInfo{font-size:12px;line-height:1.4}
-#pvpBattleHeader[data-ai] #pvpExitBattle{flex:0 0 76px;white-space:normal;line-height:1.2}
-.pvp-ai-badge{
+/* Keep the match type visible through switches and final poses. */
+#pvpBattleHeader:is([data-ai],[data-founders]){position:sticky;top:0;z-index:13}
+#pvpBattleHeader:is([data-ai],[data-founders]) > div{min-width:0;overflow-wrap:anywhere}
+#pvpBattleHeader:is([data-ai],[data-founders]) #pvpLiveInfo{font-size:12px;line-height:1.4}
+#pvpBattleHeader:is([data-ai],[data-founders]) #pvpExitBattle{flex:0 0 76px;white-space:normal;line-height:1.2}
+.pvp-ai-badge,.pvp-founders-badge{
   display:inline-block;padding:1px 5px;border-radius:4px;background:#92e7ff;
   color:#081c30;font:bold 10px/1.4 system-ui;text-transform:uppercase;letter-spacing:.5px;
 }
+.pvp-founders-badge{background:#ffde91;color:#352006}
+.pvp-founders-result{
+  display:grid;grid-column:1/-1;grid-template-columns:repeat(3,minmax(0,1fr));
+  border:1px solid #977e4e;border-radius:10px;text-align:center;overflow-wrap:anywhere;
+  padding:12px 2px 0;background:linear-gradient(140deg,#1e3448,#102037);font-variant-numeric:tabular-nums
+}
+.pvp-founders-result div{padding:0 2px}
+.pvp-founders-result div+div{border-left:1px solid #42546a}
+.pvp-founders-result span{display:block;color:#c6d8ee;font-size:.75rem}
+.pvp-founders-result div strong{display:block;margin-top:3px;font-size:1.1rem;color:#fff}
+.pvp-founders-result .gain strong{color:#7ef4c6}
+.pvp-founders-result .loss strong{color:#ffa5af}
+.pvp-founders-result .pvp-tier{
+  grid-column:1/-1;border-top:1px solid #8d794b88;color:#ffde91;letter-spacing:.04em;
+  font-size:.9rem;padding:8px 4px;margin-top:11px
+}
+.battle-result-overview .pvp-rating-note{color:#ffde91;font-size:.875rem}
 .battle-result-overview .pvp-ai-record{
   padding:10px 5px;border:1px solid #345c74;border-radius:8px;background:#0d2035;color:#edf5ff;
   font-variant-numeric:tabular-nums;

@@ -32,6 +32,14 @@ const arenaFixture={
  }
 };
 const fixtureParams=new URLSearchParams(location.search);
+const founders=fixtureParams.has('founders');
+if(founders){
+ arenaFixture.standing={name:'Eden',look:arenaFixture.ai.look,club:'North Shore',rating:1216,tier:'Platinum',rank:4,wins:12,losses:3,draws:1,played:16,winRate:75,streak:4,bestRating:1415,bestTier:'Diamond'};
+ arenaFixture.leaders.competitive=Array.from({length:13},(_,i)=>({...arenaFixture.standing,
+  name:'Player '+(i+1),rank:i+1,rating:1987-i,club:i===1?null:'Cloudwalk Patrol',tier:'Grandmaster',bestRating:2020,bestTier:'Scanborn Champion'}));
+ arenaFixture.ai={...arenaFixture.ai,rating:1212,tier:'Platinum'};
+ arenaFixture.aiAfterSeconds=20;
+}
 if(fixtureParams.has('resume'))arenaFixture.match=arenaFixture.createMatch('competitive');
 window.arenaTest=arenaFixture;
 const interval=window.setInterval;
@@ -44,6 +52,7 @@ arenaFixture.connection={
   rpc:async(name,args)=>{
    arenaFixture.calls.push({name,args:structuredClone(args),user:arenaFixture.user?.id});
    if(arenaFixture.offline)throw Error('Fixture connection lost');
+   if(arenaFixture.rankedError)return {error:arenaFixture.rankedError};
    const action=args.p_action;
    if(action==='read'&&arenaFixture.holdRead){
     arenaFixture.holdRead=false;
@@ -53,6 +62,9 @@ arenaFixture.connection={
    if(['online','friend','join'].includes(action)&&!arenaFixture.match){
     arenaFixture.match=arenaFixture.createMatch(mode,'waiting');
     if(action==='online'&&mode==='casual')arenaFixture.match.searchSeconds=0;
+    if(action==='online'&&mode==='competitive'&&founders){
+     Object.assign(arenaFixture.match,{season:'Founders',searchSeconds:0,aiAfterSeconds:arenaFixture.aiAfterSeconds});
+    }
     if(action==='friend'){arenaFixture.match.ranked=false;arenaFixture.match.channel='friend';arenaFixture.match.code='ABCDEF123456';}
    }
    if(action==='practice'&&arenaFixture.match){
@@ -70,8 +82,10 @@ arenaFixture.connection={
    }
    if(action==='dismiss')arenaFixture.match=null;
    if(action==='move'&&arenaFixture.match){arenaFixture.match.locked=true;}
+   const ladder=mode==='competitive'&&founders;
    return{data:{mode,rankingEnabled:!fixtureParams.has('unranked'),rating:arenaFixture.ratings[mode],rank:mode==='casual'?3:2,
-    leaders:arenaFixture.leaders[mode],match:structuredClone(arenaFixture.match)},error:null};
+    ...(ladder?{season:'Founders',standing:structuredClone(arenaFixture.standing)}:{}),
+    leaders:ladder&&!args.p_arg.board?[]:arenaFixture.leaders[mode],match:structuredClone(arenaFixture.match)},error:null};
   }},
  transport:{read:async()=>({payload:{data:{monsterCollection:JSON.stringify(arenaFixture.monsters)}}})}
 };
@@ -451,7 +465,7 @@ test('closing a pending search, a changed offer and a switched account cannot st
  }finally{await context.close();}
 });
 
-test('Competitive and friend waiting rooms ignore even an unexpected AI offer',async()=>{
+test('Legacy Competitive and friend waiting rooms ignore even an unexpected AI offer',async()=>{
  for(const friend of [true,false]){
   const {page,context,errors}=await visit();
   try{
@@ -465,4 +479,186 @@ test('Competitive and friend waiting rooms ignore even an unexpected AI offer',a
    assert.deepEqual(errors,[]);
   }finally{await context.close();}
  }
+});
+
+async function chooseFounders(page){
+ await page.selectOption('#arenaMode','competitive');
+ await page.waitForFunction(()=>!document.querySelector('#foundersSummary').hidden&&!document.querySelector('#arenaRanked').disabled);
+}
+
+async function enterFounders(page){
+ await chooseFounders(page);
+ await page.click('#arenaRanked');
+ await page.waitForFunction(()=>!document.querySelector('#arenaCasualSearch').hidden&&!document.querySelector('#arenaExit').disabled);
+}
+
+async function checkLobbyWidth(page){
+ const layout=await page.locator('#liveSeekerLobby').evaluate(dialog=>{
+  const {left,right}=dialog.getBoundingClientRect();
+  return {fits:left>=0&&right<=innerWidth&&dialog.scrollWidth<=dialog.clientWidth,width:innerWidth,scroll:dialog.scrollWidth,client:dialog.clientWidth};
+ });
+ assert.ok(layout.fits,JSON.stringify(layout));
+}
+
+test('Founders shows the private standing and public profile notice, opens paged real-player standings on demand and keeps the selected squad',async()=>{
+ const {page,context,errors}=await visit('?founders');
+ try{
+  await chooseFounders(page);
+  assert.equal(await page.locator('#foundersTier').innerText(),'Platinum');
+  assert.equal(await page.locator('#foundersRating').innerText(),'1,216');
+  assert.equal(await page.locator('#foundersPosition').innerText(),'Global #4');
+  assert.match(await page.locator('#foundersStats').innerText(),/12W · 3L · 1D · 75% wins · Streak 4/);
+  assert.match(await page.locator('#foundersProgress').innerText(),/184 to Diamond/);
+  assert.match(await page.locator('#foundersNotice').innerText(),/AI Seekers affect your rating.*nickname, avatar, club and results/);
+  assert.equal(await page.locator('#foundersTiers dt').count(),8);
+  assert.equal(await page.evaluate(()=>arenaTest.calls.some(c=>c.args.p_arg.board)),false);
+  await checkLobbyWidth(page);
+  if(process.env.ARENA_FOUNDERS_SCREENSHOTS)await page.screenshot({path:process.env.ARENA_FOUNDERS_SCREENSHOTS+'-lobby.png'});
+  await page.selectOption('#arenaMonster2','fixture-water');
+  await page.evaluate(()=>{arenaTest.leaders.competitive[10].name='<b>Text only</b>';arenaTest.leaders.competitive[10].club='S'.repeat(34);arenaTest.leaders.competitive[11].tier='Scanborn Champion';});
+  await page.click('#arenaLeaderboard');
+  await page.waitForSelector('#arenaLeaders canvas');
+  assert.equal(await page.locator('#arenaLobbySetup').isVisible(),false);
+  assert.equal(await page.locator('#arenaLeaders li').count(),10);
+  assert.match(await page.locator('#foundersBoardInfo').innerText(),/Top 50 players.+#4.+Diamond 1,415/);
+  const topRow=await page.locator('#arenaLeaders li').first().innerText();
+  for(const text of ['Player 1','Cloudwalk Patrol','1,987','Grandmaster','75% wins','Streak 4','Best Scanborn Champion 2,020'])assert.ok(topRow.includes(text),topRow);
+  assert.match(await page.locator('#arenaLeaders li').nth(1).innerText(),/No club/);
+  if(process.env.ARENA_FOUNDERS_SCREENSHOTS)await page.screenshot({path:process.env.ARENA_FOUNDERS_SCREENSHOTS+'-board.png'});
+  await page.click('#foundersNext');
+  assert.equal(await page.locator('#arenaLeaders li').count(),3);
+  assert.equal(await page.locator('#arenaLeaders b').count(),0);
+  assert.match(await page.locator('#arenaLeaders').textContent(),/<b>Text only<\/b>/);
+  assert.ok(await page.locator('#foundersNext').isDisabled());
+  for(const width of [320,390,430]){
+   await page.setViewportSize({width,height:844});
+   await checkLobbyWidth(page);
+   const rows=await page.locator('#arenaLeaders .founders-score span').evaluateAll(nodes=>nodes.map(n=>{
+    const pos=new Range();pos.selectNodeContents(n);
+    return {lines:pos.getClientRects().length,fits:n.parentNode.scrollWidth<=n.parentNode.clientWidth};
+   }));
+   assert.deepEqual(rows,[{lines:1,fits:true},{lines:2,fits:true},{lines:1,fits:true}]);
+  }
+  await page.click('#foundersPrev');
+  assert.ok(await page.locator('#foundersPrev').isDisabled());
+  const reads=await page.evaluate(()=>arenaTest.calls.filter(c=>c.args.p_arg.board));
+  assert.equal(reads.length,1);assert.equal(reads[0].args.p_action,'read');
+  await page.click('#foundersReturn');
+  assert.equal(await page.locator('#arenaMonster2').inputValue(),'fixture-water');
+  assert.equal(await page.locator('#arenaLeaders').textContent(),'');
+  await page.selectOption('#arenaMode','casual');
+  assert.equal(await page.locator('#foundersSummary').isVisible(),false);
+  assert.equal(await page.locator('#arenaLeaderboard').isVisible(),false);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test('Founders handles an empty leaderboard, first placement, zero rating and account changes',async()=>{
+ const {page,context,errors}=await visit('?founders');
+ try{
+  await page.evaluate(()=>{
+   arenaTest.leaders.competitive=[];
+   Object.assign(arenaTest.standing,{rank:null,rating:1000,tier:'Gold',bestTier:'Gold',bestRating:1000});
+  });
+  await chooseFounders(page);
+  assert.match(await page.locator('#foundersPosition').innerText(),/Awaiting/);
+  await page.click('#arenaLeaderboard');
+  await page.waitForSelector('#arenaLeaders .founders-empty');
+  assert.ok(await page.locator('#foundersPages').isHidden());
+  await page.click('#foundersReturn');
+  await page.evaluate(()=>Object.assign(arenaTest.standing,{tier:'Bronze',rating:0}));
+  await page.click('#arenaLoad');
+  await page.waitForFunction(()=>document.querySelector('#foundersRating').textContent==='0');
+  await page.evaluate(()=>{arenaTest.user=null;});
+  await page.click('#arenaLoad');
+  await page.waitForFunction(()=>document.querySelector('#foundersSummary').hidden);
+  assert.equal(await page.locator('#foundersStats').textContent(),'');
+  assert.ok(await page.locator('#arenaLeaderboardPanel').isHidden());
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test('Founders waits for the ranked AI threshold, explains the rating risk and sends only the room reference on acceptance',async()=>{
+ const {page,context,errors}=await visit('?founders');
+ try{
+  await enterFounders(page);
+  const join=await page.evaluate(()=>arenaTest.calls.find(c=>c.args.p_action==='online').args.p_arg);
+  assert.equal(join.season,'Founders');
+  assert.equal(join.rating,undefined);
+  assert.equal(join.board,undefined);
+  assert.match(await page.locator('#arenaSearchStage').innerText(),/near your rating/);
+  await updateSearch(page,10);
+  assert.match(await page.locator('#arenaSearchStage').innerText(),/Widening/);
+  await updateSearch(page,19,true);
+  assert.ok(await page.locator('#arenaPracticeOffer').isHidden());
+  await updateSearch(page,20);
+  await page.waitForSelector('#arenaPracticePortrait canvas');
+  assert.match(await page.locator('#arenaOpponentType').innerText(),/AI Seeker · Ranked/i);
+  assert.match(await page.locator('#arenaPracticeStyle').innerText(),/Platinum.*1,212/);
+  assert.match(await page.locator('#arenaSearchDetail').innerText(),/rating is at stake/);
+  assert.doesNotMatch(await page.locator('#arenaCasualSearch').innerText(),/practice|unranked/i);
+  await checkLobbyWidth(page);
+  if(process.env.ARENA_FOUNDERS_SCREENSHOTS)await page.screenshot({path:process.env.ARENA_FOUNDERS_SCREENSHOTS+'-search.png'});
+  await page.click('#arenaKeepSearching');
+  assert.ok(await page.locator('#arenaPracticeOffer').isHidden());
+  await page.click('#arenaPracticeReturn');
+  await pauseSearchRead(page);await page.click('#arenaPractice');await page.evaluate(()=>arenaTest.resumeRead());
+  await page.waitForFunction(()=>arenaTest.match?.phase==='active');
+  assert.deepEqual(await page.evaluate(()=>arenaTest.calls.filter(c=>c.args.p_action==='practice').map(c=>c.args.p_arg)),
+   [{mode:'competitive',id:'22222222-2222-4222-8222-222222222222',phase:'waiting',turn:1}]);
+  assert.match(await page.locator('#arenaMatchTitle').innerText(),/Founders · Ranked AI Seeker/);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test('Founders follows the server’s delayed or human-only queue and ignores a pending offer if a player joins',async()=>{
+ for(const delay of [35,60,null]){
+  const {page,context,errors}=await visit('?founders');
+  try{
+   await page.evaluate(n=>{arenaTest.aiAfterSeconds=n;},delay);
+   await enterFounders(page);
+   await updateSearch(page,delay===null?120:delay-1,true);
+   assert.ok(await page.locator('#arenaPracticeOffer').isHidden());
+   if(delay===null){
+    assert.match(await page.locator('#arenaSearchDetail').innerText(),/Only human/);
+    assert.ok(await page.locator('#arenaSearchTrack').isHidden());
+   }else{
+    await updateSearch(page,delay);
+    assert.ok(await page.locator('#arenaPracticeOffer').isVisible());
+    await pauseSearchRead(page);await page.click('#arenaPractice');
+    await page.evaluate(()=>{arenaTest.match.phase='active';arenaTest.resumeRead();});
+    await page.waitForFunction(()=>document.querySelector('#arenaExit').textContent==='Concede battle');
+    assert.match(await page.locator('#arenaEnemyName').innerText(),/Fixture rival/);
+   }
+   assert.equal(await page.evaluate(()=>arenaTest.calls.some(c=>c.args.p_action==='practice')),false);
+   assert.deepEqual(errors,[]);
+  }finally{await context.close();}
+ }
+});
+
+test('Competitive friend invitations stay unranked and never submit the season or request the board',async()=>{
+ const {page,context,errors}=await visit('?founders');
+ try{
+  await chooseFounders(page);await page.click('#arenaFriend');
+  await page.waitForFunction(()=>arenaTest.match?.phase==='waiting');
+  await updateSearch(page,90,true);
+  assert.ok(await page.locator('#arenaCasualSearch').isHidden());
+  assert.ok(await page.locator('#arenaPractice').isDisabled());
+  assert.equal(await page.evaluate(()=>arenaTest.calls.some(c=>c.args.p_arg.season||c.args.p_arg.board)),false);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test('Ranked eligibility errors use safe instructions and never echo database or profile values',async()=>{
+ const {page,context,errors}=await visit('?founders');
+ try{
+  await chooseFounders(page);
+  await page.evaluate(()=>{arenaTest.rankedError={code:'22023',message:'Private profile data test@example.invalid'};});
+  await page.click('#arenaRanked');
+  await page.waitForFunction(()=>document.querySelector('#arenaOnlineStatus').textContent.includes('Refresh your collection'));
+  assert.doesNotMatch(await page.locator('#liveSeekerLobby').innerText(),/private profile|example.invalid/i);
+  assert.ok(await page.locator('#arenaRanked').isEnabled());
+  assert.ok(await page.locator('#arenaMatch').isHidden());
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
 });

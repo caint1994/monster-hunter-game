@@ -1,4 +1,4 @@
-/* The queue replaces the combat controls while a Casual search is open. */
+/* The queue replaces the combat controls while an online search is open. */
 #liveSeekerLobby.arena-searching {
   width:min(94vw,430px)!important;
   max-height:94dvh!important;
@@ -115,4 +115,134 @@
   #arenaPracticePortrait .seeker-raster-avatar {width:69px}
   #arenaPracticeName {font-size:1.15rem}
   .arena-practice-type {font-size:.67rem;letter-spacing:.05em}
+}
+
+/* Competitive Founders Season */
+#liveSeekerLobby.founders-lobby {
+  width:min(94vw,430px)!important;
+  max-height:94dvh!important;
+  padding:clamp(11px,3.5vw,16px)!important;
+  background:radial-gradient(ellipse at top right,#173555,transparent 58%),#0c1a2e!important;
+  overscroll-behavior:contain;
+  overflow-wrap:anywhere;
+  color:#eaf3ff;
+  font-size:.88rem;
+  line-height:1.35;
+  font-variant-numeric:tabular-nums;
+}
+#liveSeekerLobby.founders-lobby::backdrop {background:#030a17bf}
+#liveSeekerLobby.founders-lobby h2 {font-size:1.12rem;letter-spacing:.02em;margin:0}
+#liveSeekerLobby.founders-lobby>p {font-size:.76rem;color:#c4d6ec;margin:3px 0 10px}
+#liveSeekerLobby.founders-lobby label[for="arenaMode"] {position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+#liveSeekerLobby.founders-lobby #arenaLobbyIntro,
+#liveSeekerLobby.founders-board>p,
+#liveSeekerLobby.founders-board>h2,
+#liveSeekerLobby.founders-board #arenaOnlineStatus {display:none}
+#liveSeekerLobby.founders-lobby>div,
+#liveSeekerLobby.founders-lobby #arenaLobbySetup {grid-template-columns:minmax(0,1fr);gap:7px}
+#liveSeekerLobby.founders-lobby :is(button,select,input) {
+  min-height:44px;
+  margin:0;
+  width:100%;
+  font-size:.9rem;
+  line-height:1.22;
+  border-radius:10px;
+  padding:9px;
+  letter-spacing:0;
+  color:#dceafe;
+  background:#1d3050;
+  border:1px solid #445e83;
+}
+#liveSeekerLobby.founders-lobby :is(input,select) {font-size:1rem}
+#liveSeekerLobby.founders-lobby #arenaLeaderboard {background:#153956;border-color:#2e6786;color:#bceffd}
+#liveSeekerLobby.founders-lobby #arenaRanked,
+#liveSeekerLobby.founders-search #arenaPractice {background:#ffda83;color:#241e13;border-color:transparent;font-weight:800}
+#liveSeekerLobby.founders-lobby :is(#arenaModeDescription,#arenaCollectionStatus,#arenaOnlineStatus,#foundersNotice) {
+  font-size:.8rem;color:#c4d6ec;margin:0;
+}
+#liveSeekerLobby.founders-lobby #foundersNotice {color:#f7e7c3}
+#liveSeekerLobby.founders-lobby #arenaOnlineStatus {scroll-margin:12px}
+#liveSeekerLobby.founders-lobby #arenaSquad {margin:0;gap:5px!important;grid-template-columns:auto minmax(0,1fr);align-items:center}
+#liveSeekerLobby.founders-lobby #arenaSquad label span,
+#liveSeekerLobby.founders-lobby #arenaCollectionStatus.collection-loaded {display:none}
+#liveSeekerLobby.founders-lobby :is(#arenaCollectionStatus,#arenaLoad) {grid-column:1/-1}
+#liveSeekerLobby.founders-lobby #arenaLoad {background:transparent;color:#b6dcff;border-color:transparent}
+#liveSeekerLobby.founders-lobby #arenaSquad label {font-size:.77rem}
+#foundersSummary {
+  background:linear-gradient(120deg,#223250,#101e36);
+  border:1px solid #456183;
+  border-radius:14px;
+  padding:11px 12px;
+}
+.founders-standing {display:grid;grid-template-columns:15% 1fr auto;gap:9px;align-items:center}
+.founders-standing svg {color:var(--tier);width:100%;max-width:54px}
+#foundersTitle,#foundersBoardHeader>span {
+  margin:0;
+  font-size:.66rem;
+  color:#b8dbfb;
+  font-weight:800;
+  letter-spacing:.09em;
+  text-transform:uppercase;
+}
+#foundersTier {color:var(--tier);font-size:1.2rem;display:block;line-height:1.15}
+#foundersPosition {font-size:.78rem;color:#dee9ff}
+.founders-score {text-align:right;font-size:.75rem;color:var(--tier);font-weight:700}
+.founders-score strong {display:block;font-size:1.35rem;color:#fff;line-height:1.1}
+#foundersTrack {margin:10px 0 5px;height:5px;background:#3a4964;border-radius:5px}
+#foundersTrack span {display:block;width:var(--progress);background:var(--tier);height:100%;border-radius:inherit}
+#foundersSummary p {font-size:.77rem;margin:0;text-align:center}
+#foundersProgress {color:var(--tier)}
+#foundersSummary #foundersStats {margin-top:4px;color:#e1eafe}
+#foundersRules {font-size:.81rem;color:#c4d6ec}
+#foundersRules summary {padding:6px 2px;color:#a3d7fb;cursor:pointer}
+#foundersTiers {display:grid;grid-template-columns:1fr auto;gap:5px;margin:10px;padding:10px;background:#14243e;border-radius:10px}
+#foundersTiers dd {margin:0;text-align:right}
+.founders-search .arena-search-type,.founders-search #arenaElapsed,.founders-search .arena-practice-type {color:#ffdc90}
+.founders-search #arenaSearchTrack span {background:linear-gradient(90deg,#e79d43,#ffdb8c)}
+.founders-search #arenaPracticeOffer {border-color:#977645}
+#foundersBoardHeader,#foundersPages {display:flex;gap:8px;justify-content:space-between;align-items:center}
+#foundersBoardHeader {position:sticky;top:-1px;z-index:2;background:#12233b;padding:4px 0}
+#liveSeekerLobby.founders-lobby :is(#foundersBoardHeader,#foundersPages) button {width:auto;font-size:.82rem}
+#foundersPages {margin-top:10px}
+#foundersPage {font-size:.76rem}
+.founders-board #arenaLeadersTitle {margin:12px 0 3px;line-height:1.15;font-size:1.25rem;color:#fff}
+#foundersBoardInfo {margin:0 0 12px;color:#bfdbf9;font-size:.8rem}
+.founders-board #arenaLeaders {margin:0;padding:0;list-style:none;display:grid;gap:7px}
+.founders-board #arenaLeaders li {
+  display:grid;
+  grid-template-columns:26px 40px minmax(0,1fr) 85px;
+  align-items:center;
+  gap:6px;
+  padding:9px;
+  border-radius:12px;
+  background:#162741;
+  border:1px solid #324a6c;
+}
+.founders-board #arenaLeaders li.founders-empty {display:block}
+.founders-place {text-align:center;color:#a6c1df;font-size:.8rem;font-weight:bold}
+.founders-portrait {
+  width:40px;
+  height:54px;
+  overflow:hidden;
+  border-radius:8px;
+  display:grid;
+  place-items:center;
+  font-size:1.15rem;
+  background:radial-gradient(ellipse at center,#5f7db0,#2c4166 85%);
+}
+.founders-portrait .seeker-raster-avatar {width:43px;max-width:none}
+.founders-portrait .seeker-avatar-placeholder {font-size:0}
+.founders-portrait+div strong {display:block;color:#fff;font-size:.93rem;line-height:1.15}
+.founders-portrait+div span {font-size:.77rem;color:#b4d0ea}
+.founders-board .founders-score {font-size:.72rem;line-height:1.12;overflow-wrap:normal}
+.founders-board .founders-score strong {font-size:1.04rem;margin-bottom:3px}
+.founders-stats {grid-column:1/-1;border-top:1px solid #314969;padding-top:5px;color:#e2efff;font-size:.77rem;text-align:center}
+.founders-stats span {display:block;color:#b3cce4}
+@media (max-width:360px) {
+  .founders-board #arenaLeaders li {padding:7px;gap:5px;grid-template-columns:22px 32px minmax(0,1fr) 78px}
+  .founders-board .founders-score {font-size:.69rem}
+  .founders-portrait {width:32px;height:48px}
+  .founders-portrait .seeker-raster-avatar {width:35px}
+  .founders-portrait+div strong {font-size:.86rem}
+  #foundersSummary p,.founders-stats {font-size:.71rem}
 }

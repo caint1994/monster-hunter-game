@@ -7,12 +7,58 @@ const coreIds=['attackButton','surgeButton','elementalButton','breakerButton'];
 const fixed={roleMoveButton:'Role',defendButton:'Guard',specialButton:'Signature'};
 const wait=ms=>new Promise(resolve=>w.setTimeout(resolve,ms));
 const modeName=m=>m==='casual'?'Casual':'Competitive';
-function showAIHeader(match){
- const info=byId('pvpLiveInfo'),badge=d.createElement('span');
- badge.className='pvp-ai-badge';
- badge.textContent='AI Seeker';
- info.replaceChildren(badge,' '+match.ai.name+' · Skill '+match.ai.skill+'/5');
- byId('pvpBattleHeader').dataset.ai='true';
+const isFounders=m=>m.mode==='competitive'&&m.channel==='online'&&m.ranked===true&&m.season==='Founders';
+const points=n=>Number.isInteger(n)?n.toLocaleString('en-GB'):'—';
+function showOpponent(match){
+ const info=byId('pvpLiveInfo'),header=byId('pvpBattleHeader');
+ const founders=isFounders(match);
+ info.replaceChildren();
+ function badge(style,label){
+   const tag=d.createElement('span');tag.className=style;tag.textContent=label;
+   info.append(tag,' ');
+ }
+ if(founders){
+   header.dataset.founders='true';
+   badge('pvp-founders-badge','Ranked');
+ }
+ if(match.ai){
+   header.dataset.ai='true';
+   badge('pvp-ai-badge','AI Seeker');
+ }
+ if(!match.ai&&!founders){
+   info.textContent=modeName(match.mode)+(match.mode==='competitive'&&!match.ranked?' · Unranked':'')+' · '+(match.channel==='friend'?'Friend':'Online')+' · '+(match.opponent||'Opponent');
+   return;
+ }
+ const name=d.createElement('bdi');
+ name.textContent=match.ai?.name||match.opponent||'Opponent';
+ info.append(name);
+ if(founders&&Number.isInteger(match.opponentRating))info.append(' · '+points(match.opponentRating));
+ else if(match.ai)info.append(' · Skill '+match.ai.skill+'/5');
+}
+// Use the settled snapshot even when a completed match is reopened. The
+// server may reduce or withhold a change independently of the battle outcome.
+function foundersResult(doc,match,overview){
+ const {rating,tier,rank,ratingDelta:delta,ratingNote}=match;
+ const card=doc.createElement('div');
+ card.className='pvp-founders-result';
+ function metric(name,value,style){
+   const cell=doc.createElement('div'),label=doc.createElement('span'),score=doc.createElement('strong');
+   cell.className=style;label.textContent=name;score.textContent=value;
+   cell.append(label,score);card.append(cell);
+ }
+ metric('Your rating',points(rating),'pvp-rating-total');
+ metric('Change',Number.isInteger(delta)?(delta>0?'+':'')+points(delta):'—',
+   'pvp-rating-change'+(delta>0?' gain':delta<0?' loss':''));
+ metric('World rank',rank>0?'#'+points(rank):'Unplaced','pvp-world-rank');
+ if(tier){
+   const level=doc.createElement('strong');
+   level.className='pvp-tier';level.textContent=tier;card.append(level);
+ }
+ overview.append(card);
+ if(ratingNote){
+   const reason=doc.createElement('p');reason.textContent=ratingNote;
+   reason.className='pvp-rating-note';overview.append(reason);
+ }
 }
 // The live arena reuses the offline result panel. A match has no collection
 // award, so discard any previous battle's figures and Seeker pose on reveal.
@@ -25,7 +71,12 @@ function renderResult(doc,match,renderMetrics){
  get('battleControls').style.display='none';
  overview.replaceChildren();
  const note=doc.createElement('p');
- if(match.ai){
+ if(isFounders(match)){
+   get('battleResultContext').textContent='Founders Season · '+(match.ai?'AI Seeker ':'vs ')+(match.ai?.name||match.opponent||'Opponent');
+   get('moveHint').textContent='';
+   foundersResult(doc,match,overview);
+   note.textContent='Ranked battles give no EXP, coins or items.';
+ }else if(match.ai){
    // The server has already counted this result. A reload must never add it again.
    const {name,wins,losses,draws}=match.ai;
    const record=doc.createElement('p'),title=doc.createElement('strong');
@@ -136,12 +187,12 @@ function create(native,submit){
   byId('fieldStatus').hidden=!statuses.length;byId('fieldStatus').textContent=statuses.join(' · ');
   byId('moveStatsInfo').textContent=moves.map(a=>a.name+' · '+a.accuracy+'% hit · '+a.crit+'% crit').join('\n');
   byId('passiveInfo').textContent='Actions, stats and conditions are enforced by the battle server.';
-  byId('moveHint').textContent=match.mode==='casual'?'Level 50 · no equipment or battle items.':'Competitive · your saved build and match-local items.';
+  byId('moveHint').textContent=isFounders(match)?'Founders Season · '+match.tier+' · Your rating '+points(match.rating):
+    match.mode==='casual'?'Level 50 · no equipment or battle items.':'Competitive · your saved build and match-local items.';
   root.setAttribute('aria-busy',String(playing||busy||interrupted||match.locked));
   byId('battleTurnStatus').textContent=playing?'Resolving turn — watch the battle':interrupted?'Reconnecting — turn timer continues':match.phase==='done'?match.result:match.locked?'Action locked — waiting for opponent':match.replacement?'Choose your replacement':match.enemyReplacement?'Opponent is choosing a replacement':busy?'Connecting…':'Your turn — choose a move';
   const visibleStatus=byId('pvpActionStatus');
   if(visibleStatus)visibleStatus.textContent=interrupted?'Reconnecting — please wait':playing?'Resolving turn':match.phase==='done'?match.result:match.locked?'Move locked — waiting for opponent':match.replacement?'Choose a replacement':match.enemyReplacement?'Opponent choosing replacement':busy?'Connecting…':failedAction?'Action not received — choose again':'Your turn — choose a move';
-  if(!match.ai)byId('pvpLiveInfo').textContent=modeName(match.mode)+(match.mode==='competitive'&&!match.ranked?' · Unranked':'')+' · '+(match.channel==='friend'?'Friend':'Online')+' · '+(match.opponent||'Opponent');
   byId('pvpExitBattle').disabled=busy||playing||interrupted;
   byId('pvpExitBattle').textContent=match.phase==='done'?'Return to Arena':'Concede';
   if(match.replacement&&!blocked()&&byId('squadSwitchPanel').hidden)panel('switch');
@@ -156,7 +207,7 @@ function create(native,submit){
     if(match.phase==='active')status.hidden=!Array.from(images).some(img=>!img.complete);
   }
   byId('pvpTimer').textContent=match.phase==='active'?'Turn '+match.turn+' · '+remaining+'s':
-    playing?'Turn '+match.turn:match.result||'Complete';
+    playing?'Turn '+match.turn:isFounders(match)?'Founders Season':match.result||'Complete';
  }
  function panel(group){
   const id=group==='items'?'battleItemsPanel':'squadSwitchPanel',box=byId(id),other=byId(group==='items'?'squadSwitchPanel':'battleItemsPanel');
@@ -250,7 +301,7 @@ function create(native,submit){
     }
     if(!native.mount(m))return false;
     active=true;token++;match=m;shownSeq=m.eventSeq||0;shownFrame=frameFrom(m);
-    if(m.ai)showAIHeader(m);
+    showOpponent(m);
     byId('pvpBattleHeader').hidden=false;native.frame(shownFrame,m);
     byId('battleLog').textContent=m.phase==='done'?'Battle complete.':m.note||'Choose your move.';
     if(m.phase==='done')finishMatch();
@@ -269,6 +320,7 @@ function create(native,submit){
   active=false;token++;playing=false;match=null;shownSeq=0;shownFrame=null;
   byId('pvpBattleHeader').hidden=true;
   delete byId('pvpBattleHeader').dataset.ai;
+  delete byId('pvpBattleHeader').dataset.founders;
   byId('pvpLiveInfo').replaceChildren();
   byId('pvpBattleHeader').style.removeProperty('height');
   byId('pvpBattleHeader').style.removeProperty('box-sizing');

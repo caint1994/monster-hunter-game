@@ -12,8 +12,8 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="style.css?v=20261220-release-rows1">
   <link rel="stylesheet" href="chart/launcher.css?v=20261225-story-return1">
-  <link rel="stylesheet" href="battle-focus.css?v=20261227-ai1">
-  <link rel="stylesheet" href="ai-seekers.css?v=20261227-ai1">
+  <link rel="stylesheet" href="battle-focus.css?v=20261227-founders1">
+  <link rel="stylesheet" href="ai-seekers.css?v=20261227-founders1">
   <link rel="stylesheet" href="battle-hub.css?v=20261218-hub1">
   <link rel="stylesheet" href="battle-squad.css?v=20261219-squad1">
   <link rel="stylesheet" href="collection-ui.css?v=20261219-collection1">
@@ -1091,7 +1091,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
         <div class="battle-mode-grid">
           <button id="liveSeekerArenaButton" class="battle-mode-card battle-hub-featured" type="button" aria-describedby="liveSeekerArenaStatus" onclick="document.getElementById('liveSeekerLobby').showModal()">
             <strong>Live Seeker Arena</strong><span id="liveSeekerArenaStatus">Friend &amp; Online Battles</span>
-            <small>Casual Lv. 50 · Competitive squads</small>
+            <small>Casual Lv. 50 · Competitive Founders Season</small>
           </button>
         </div>
       </section>
@@ -1408,7 +1408,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
       <h2 id="battleResultTitle"></h2>
       <div id="battleResultArtwork"></div>
       <p id="battleResultContext"></p>
-      <div id="battleResultOverview" class="battle-result-overview" aria-label="Battle rewards at a glance"></div>
+      <div id="battleResultOverview" class="battle-result-overview" aria-label="Battle summary"></div>
       <p id="battleResultMessage"></p>
       <details id="battleRewardSummary" aria-label="Battle reward breakdown" hidden style="margin:12px 0;text-align:left;border:1px solid #64748b;border-radius:12px;padding:12px">
         <summary>Detailed EXP and reward breakdown</summary>
@@ -1495,8 +1495,8 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="ascension-session.js?v=20261227-asc1"></script>
 <script src="ascension.js?v=20261227-asc1"></script>
 <script src="seeker-tokens.js?v=20261227-items1"></script>
-<script src="script.js?v=20261227-raids1"></script>
-<script src="online-battle-view.js?v=20261227-ai1"></script>
+<script src="script.js?v=20261227-founders1"></script>
+<script src="online-battle-view.js?v=20261227-founders1"></script>
 <script src="battle-hub.js?v=20261218-hub1"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>
 <script src="collection-ui.js?v=20261227-radiant1"></script>
@@ -1504,23 +1504,51 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <dialog id="liveSeekerLobby" aria-labelledby="liveSeekerLobbyTitle" style="width:min(90vw,420px);max-height:85vh;overflow:auto;border-radius:16px;padding:20px;background:#18243a;color:white;border:1px solid #52647e">
 <h2 id="liveSeekerLobbyTitle">Live Seeker Arena</h2>
 <p id="arenaLobbyIntro">Choose your format and squad, then battle a friend or find an online opponent.</p>
-<p>Keep private details to yourself. <a href="privacy.html#playerSafety" target="_blank" rel="noopener noreferrer" style="color:#7dd3fc;text-decoration:underline">Safety &amp; private reporting</a></p>
+<p>Keep details private. <a href="privacy.html#playerSafety" target="_blank" rel="noopener noreferrer" style="color:#7dd3fc;text-decoration:underline">Safety &amp; private reporting</a></p>
 <div style="display:grid;gap:10px">
 <div id="arenaLobbySetup">
 <label for="arenaMode">Battle format</label>
 <select id="arenaMode" aria-describedby="arenaModeDescription"><option value="casual">Casual · Level 50</option><option value="competitive">Competitive · Your build</option></select>
+<section id="foundersSummary" aria-labelledby="foundersTitle" hidden>
+ <div class="founders-standing">
+  <svg viewBox="0 0 60 66" aria-hidden="true">
+   <path fill="currentColor" d="M30 1 56 11v25Q52 51 30 65 8 51 4 36V11Z"/>
+   <path fill="#111f38" d="M30 6 51 14v21Q48 47 30 59 12 47 9 35V14Z"/>
+   <path fill="currentColor" d="m30 13 5 10 12 2-9 8 2 12-10-6-10 6 2-12-9-8 12-2Z"/>
+  </svg>
+  <div>
+   <h3 id="foundersTitle">Founders Season</h3>
+   <strong id="foundersTier"></strong>
+   <span id="foundersPosition"></span>
+  </div>
+  <div class="founders-score"><strong id="foundersRating"></strong>Rating</div>
+ </div>
+ <div id="foundersTrack" aria-hidden="true"><span></span></div>
+ <p id="foundersProgress"></p>
+ <p id="foundersStats"></p>
+</section>
+<p id="arenaRating" aria-live="polite" hidden>Competitive rating</p>
+<button type="button" id="arenaLeaderboard" aria-controls="arenaLeaderboardPanel" hidden>Competitive leaderboard</button>
+<details id="foundersRules" hidden>
+ <summary>How ranking works</summary>
+ <p>You start at 1,000. Only Competitive Online battles count, including AI battles you accept. Rating changes depend on your opponent. Draws leave your rating unchanged.</p>
+ <p>Expect a change of 15–35 points against a player or 10–20 against an AI Seeker. Conceding counts as a loss. A walkover before the first turn gives the opponent no win or points.</p>
+ <p>Against the same rival within 24 hours, your first win earns full points and the second earns half. Further wins give no extra points or win credit.</p>
+ <dl id="foundersTiers"></dl>
+</details>
 <p id="arenaModeDescription">Every Scanborn battles at Level 50. No equipment or battle items.</p>
 <fieldset id="arenaSquad" style="display:grid;gap:8px;border:1px solid #52647e;border-radius:12px;padding:10px;min-width:0">
 <legend>Choose your squad (1–3)</legend>
 <label for="arenaMonster">Lead</label>
 <select id="arenaMonster"><option value="">Loading cloud collection…</option></select>
-<label for="arenaMonster2">Reserve 1 (optional)</label>
+<label for="arenaMonster2">Reserve 1 <span>(optional)</span></label>
 <select id="arenaMonster2"><option value="">None</option></select>
-<label for="arenaMonster3">Reserve 2 (optional)</label>
+<label for="arenaMonster3">Reserve 2 <span>(optional)</span></label>
 <select id="arenaMonster3"><option value="">None</option></select>
 <button type="button" id="arenaLoad">Refresh collection</button>
 <p id="arenaCollectionStatus" role="status">Loading your cloud collection…</p>
 </fieldset>
+<p id="foundersNotice" hidden>Ranked battles against players and AI Seekers affect your rating. The leaderboard shows your nickname, avatar, club and results.</p>
 <button type="button" id="arenaRanked" disabled>Find Casual Online Battle</button>
 <details id="arenaFriendOptions" open><summary>Friend battle</summary>
 <div style="display:grid;gap:8px;margin-top:8px">
@@ -1530,13 +1558,11 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <small id="arenaCodeHelp">Choose the same format as your friend.</small>
 <button type="button" id="arenaJoin" disabled>Join friend battle</button>
 </div></details>
-<p id="arenaRating" aria-live="polite" hidden>Competitive rating</p>
-<button type="button" id="arenaLeaderboard" hidden>Competitive leaderboard</button>
 </div>
 <section id="arenaMatch" hidden aria-label="Online battle">
 <section id="arenaCasualSearch" aria-labelledby="arenaSearchStage" hidden>
  <div class="arena-search-header">
-  <span class="arena-search-type">Casual online · Lv. 50</span>
+  <span id="arenaSearchType" class="arena-search-type">Casual online · Lv. 50</span>
   <span id="arenaElapsed" role="timer" aria-label="Time searching">0:00</span>
  </div>
  <h3 id="arenaSearchStage" aria-live="polite"></h3>
@@ -1547,7 +1573,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
   <div class="arena-practice-profile">
    <div id="arenaPracticePortrait" aria-hidden="true"></div>
    <div>
-    <span class="arena-practice-type">AI Seeker · Practice</span>
+    <span id="arenaOpponentType" class="arena-practice-type">AI Seeker · Practice</span>
     <h4 id="arenaPracticeName" tabindex="-1"></h4>
     <p id="arenaPracticeStyle"></p>
     <div class="arena-practice-skill"><span id="arenaPracticeSkill"></span><span id="arenaPracticeBars" aria-hidden="true"></span></div>
@@ -1596,7 +1622,20 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <button type="button" id="arenaExit" disabled>Leave battle</button>
 </section>
 <p id="arenaOnlineStatus" role="status" aria-live="polite"></p>
-<section id="arenaLeaderboardPanel" hidden aria-labelledby="arenaLeadersTitle"><h3 id="arenaLeadersTitle">Competitive leaderboard</h3><ol id="arenaLeaders"></ol></section>
+<section id="arenaLeaderboardPanel" hidden aria-labelledby="arenaLeadersTitle">
+ <div id="foundersBoardHeader" hidden>
+  <button id="foundersReturn" type="button">‹ Back to squad</button>
+  <span>Founders Season</span>
+ </div>
+ <h3 id="arenaLeadersTitle" tabindex="-1">Competitive leaderboard</h3>
+ <p id="foundersBoardInfo" hidden></p>
+ <ol id="arenaLeaders"></ol>
+ <nav id="foundersPages" aria-label="Leaderboard pages" hidden>
+  <button id="foundersPrev" type="button">Previous</button>
+  <span id="foundersPage" aria-live="polite"></span>
+  <button id="foundersNext" type="button">Next</button>
+ </nav>
+</section>
 <a href="account.html" style="color:inherit">Manage Seeker account</a>
 <form method="dialog"><button type="submit">Back to Battles</button></form>
 </div></dialog>
@@ -1634,13 +1673,24 @@ const validTeam=()=>Boolean(el(picks[0]).value)&&new Set(teamIds()).size===teamI
 // Only the server can make a practice offer. The local clock interpolates
 // between reads for display and never initiates a battle.
 let arenaSearch=null;
-function casualQueue(m){
- return m?.phase==='waiting'&&m.mode==='casual'&&m.channel==='online'&&!m.ranked&&!m.ai&&
-  !!m.id&&Number.isFinite(m.searchSeconds)&&m.searchSeconds>=0;
+function foundersMatch(m){
+ return m?.season==='Founders'&&m.ranked===true&&m.mode==='competitive'&&m.channel==='online';
+}
+function onlineQueue(m){
+ return m?.phase==='waiting'&&m.channel==='online'&&!m.ai&&!!m.id&&
+  Number.isFinite(m.searchSeconds)&&m.searchSeconds>=0&&
+  ((m.mode==='casual'&&!m.ranked)||(foundersEnabled&&foundersMatch(m)));
+}
+function offerDelay(m){
+ if(!foundersMatch(m))return 20;
+ // A human-only queue has no AI timer, even if an old offer is cached.
+ return Number.isInteger(m.aiAfterSeconds)&&m.aiAfterSeconds>=20?m.aiAfterSeconds:null;
 }
 function practiceOffer(m){
  const offer=m?.aiOffer;
- return casualQueue(m)&&m.searchSeconds>=20&&offer?.id!=null&&typeof offer.name==='string'&&offer.name&&
+ const delay=offerDelay(m);
+ return onlineQueue(m)&&delay!==null&&m.searchSeconds>=delay&&
+  (!foundersMatch(m)||(Number.isInteger(offer?.rating)&&offer.rating>=0&&typeof offer.tier==='string'))&&offer?.id!=null&&typeof offer.name==='string'&&offer.name&&
   Number.isInteger(offer.skill)&&offer.skill>=1&&offer.skill<=5?offer:null;
 }
 function canPractice(){
@@ -1654,7 +1704,7 @@ function renderPracticeProfile(offer){
   if(api?.createAvatar)portrait.replaceChildren(api.createAvatar(api.fromProfile(offer.look)));
  }catch{/* Keep the initial when character art is unavailable. */}
  el('arenaPracticeName').textContent=offer.name;
- el('arenaPracticeStyle').textContent=offer.style;
+ el('arenaPracticeStyle').textContent=arenaSearch.ranked?[offer.style,offer.tier,standingNumber(offer.rating)].join(' · '):offer.style;
  el('arenaPracticeSkill').textContent='Skill '+offer.skill+'/5';
  el('arenaPracticeBars').style.setProperty('--skill',offer.skill*20+'%');
  el('arenaPracticeFavourite').textContent=arenaSpeciesName(offer.favourite);
@@ -1669,26 +1719,37 @@ function updateSearchClock(){
  const seconds=Math.floor(arenaSearch.seconds+(performance.now()-arenaSearch.sampledAt)/1000);
  const offered=arenaSearch.offerId!=null&&!arenaSearch.declined;
  el('arenaElapsed').textContent=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
- el('arenaSearchTrack').style.setProperty('--elapsed',Math.min(100,seconds*5)+'%');
- const stage=arenaInterrupted?'Reconnecting…':offered?(seconds>=30?'Battle now or keep searching?':'An AI Seeker is ready'):
-  seconds<10?'Finding a player near your level':seconds<20?'Widening the search':'Still searching for a player';
+ const {delay,ranked}=arenaSearch;
+ el('arenaSearchTrack').hidden=delay===null;
+ if(delay!==null)el('arenaSearchTrack').style.setProperty('--elapsed',Math.min(100,seconds*100/delay)+'%');
+ const stage=arenaInterrupted?'Reconnecting…':offered?(seconds>=delay+10?'Battle now or keep searching?':'An AI Seeker is ready'):
+  seconds<10?(ranked?'Finding a player near your rating':'Finding a player near your level'):
+  delay===null||seconds<delay?'Widening the search':'Still searching for a player';
  if(el('arenaSearchStage').textContent!==stage)el('arenaSearchStage').textContent=stage;
  el('arenaSearchDetail').textContent=arenaInterrupted?'Checking your match with the server.':
-  offered?'We’re still looking for a player. AI practice is unranked.':
+  offered?(ranked?'Your rating is at stake against this AI Seeker. You can keep searching for a player.':'We’re still looking for a player. AI practice is unranked.'):
   arenaSearch.declined?'Searching for players only. You can reopen the AI offer anytime.':
-  seconds<20?'Optional AI practice in '+(20-seconds)+'s. Your search will continue.':'Looking for another squad of the same size.';
+  delay===null?'Only human opponents are available in this ranked search.':
+  seconds<delay?(ranked?'Optional ranked AI battle in ':'Optional AI practice in ')+(delay-seconds)+'s. Your search will continue.':
+  ranked?'Searching for a ranked opponent.':'Looking for another squad of the same size.';
 }
 function renderArenaSearch(m){
- const searching=casualQueue(m);
+ const searching=onlineQueue(m);
  el('liveSeekerLobby').classList?.toggle('arena-searching',searching);
  el('arenaCasualSearch').hidden=!searching;
  el('arenaMatchDetails').hidden=searching;
  const offer=practiceOffer(m);
  if(!searching||arenaSearch?.id!==m.id){
-  arenaSearch=searching?{id:m.id,declined:false}:null;
+  arenaSearch=searching?{id:m.id,declined:false,ranked:foundersMatch(m)}:null;
+  el('liveSeekerLobby').classList?.toggle('founders-search',!!arenaSearch?.ranked);
   el('arenaPracticePortrait').replaceChildren();
  }
  if(searching){
+  const ranked=arenaSearch.ranked;
+  el('arenaSearchType').textContent=ranked?'Founders · Ranked':'Casual online · Lv. 50';
+  el('arenaOpponentType').textContent=ranked?'AI Seeker · Ranked':'AI Seeker · Practice';
+  el('arenaPractice').textContent=ranked?'Battle AI Seeker for rating':'Battle AI Seeker';
+  arenaSearch.delay=offerDelay(m);
   arenaSearch.seconds=m.searchSeconds;
   arenaSearch.sampledAt=performance.now();
   if(offer&&arenaSearch.offerId!==offer.id)renderPracticeProfile(offer);
@@ -1699,13 +1760,122 @@ function renderArenaSearch(m){
  el('arenaPracticeReturn').hidden=!offer||!arenaSearch.declined;
  updateSearchClock();
 }
+// Rank, rating and match results come from the server. These thresholds
+// only explain the tier boundaries and draw the progress indicator.
+const founderTiers=[
+ ['Bronze',0,'#ecaa7b'],['Silver',800,'#d2e3f1'],['Gold',1000,'#ffd478'],
+ ['Platinum',1200,'#8af4db'],['Diamond',1400,'#83d1ff'],['Master',1600,'#c8a3ff'],
+ ['Grandmaster',1800,'#ff9ca9'],['Scanborn Champion',2000,'#ffe392']
+];
+let foundersEnabled=false,boardPage=0,boardEntries=[];
+const boardSize=10;
+function standingNumber(n){return Math.max(0,Math.trunc(Number(n)||0)).toLocaleString('en-GB');}
+function standingText(tag,text,cls){
+ const node=document.createElement(tag);
+ node.textContent=text;if(cls)node.className=cls;
+ return node;
+}
+function tierColour(tier){return founderTiers.find(t=>t[0]===tier)?.[2]||'#d2e3f1';}
+function seasonStats(s){
+ return standingNumber(s.wins)+'W · '+standingNumber(s.losses)+'L · '+standingNumber(s.draws)+'D · '+standingNumber(s.winRate)+'% wins';
+}
+function renderStanding(s){
+ const tier=founderTiers.findIndex(t=>t[0]===s.tier),next=tier<0?null:founderTiers[tier+1];
+ el('foundersTier').textContent=s.tier;
+ el('foundersSummary').style.setProperty('--tier',tierColour(s.tier));
+ el('foundersRating').textContent=standingNumber(s.rating);
+ el('foundersPosition').textContent=s.rank?'Global #'+standingNumber(s.rank):'Awaiting first result';
+ el('foundersStats').textContent=seasonStats(s)+' · Streak '+standingNumber(s.streak);
+ el('foundersProgress').textContent=next?standingNumber(next[1]-s.rating)+' to '+next[0]:'Highest tier reached';
+ const percent=next&&tier>=0?(s.rating-founderTiers[tier][1])*100/(next[1]-founderTiers[tier][1]):100;
+ el('foundersTrack').style.setProperty('--progress',Math.max(0,Math.min(percent,100))+'%');
+ const ranks=el('foundersTiers');
+ if(!ranks.children.length)for(const [name,minimum,colour] of founderTiers){
+  const label=standingText('dt',name);
+  label.style.color=colour;
+  ranks.append(label,standingText('dd',standingNumber(minimum)+'+'));
+ }
+}
+function renderBoardPage(page){
+ boardPage=page;
+ const start=boardPage*boardSize,list=el('arenaLeaders'),total=boardEntries.length;
+ // Keep at most one page of full-resolution character canvases in memory.
+ list.replaceChildren();
+ for(const leader of boardEntries.slice(start,start+boardSize)){
+  const li=document.createElement('li');
+  li.style.setProperty('--tier',tierColour(leader.tier));
+  const portrait=standingText('div',leader.name.slice(0,1),'founders-portrait');
+  portrait.setAttribute('aria-hidden','true');
+  const api=globalThis.window?.ScanbornSeekerAvatar;
+  try{
+   if(api?.createAvatar&&leader.look)portrait.replaceChildren(api.createAvatar(api.fromProfile(leader.look)));
+  }catch{/* Keep the initial if artwork is unavailable. */}
+  const identity=document.createElement('div');
+  identity.append(standingText('strong',leader.name),standingText('span',leader.club||'No club'));
+  const score=document.createElement('div');
+  score.className='founders-score';
+  score.append(standingText('strong',standingNumber(leader.rating)),standingText('span',leader.tier));
+  const stats=standingText('div',seasonStats(leader),'founders-stats');
+  stats.append(standingText('span','Streak '+standingNumber(leader.streak)+' · Best '+leader.bestTier+' '+standingNumber(leader.bestRating)));
+  li.append(standingText('span','#'+standingNumber(leader.rank),'founders-place'),portrait,identity,score,stats);
+  list.append(li);
+ }
+ if(!total)list.append(standingText('li','No ranked results yet. Complete a ranked battle to join the board.','founders-empty'));
+ el('foundersPages').hidden=total<=boardSize;
+ el('foundersPrev').disabled=page===0;
+ el('foundersNext').disabled=start+boardSize>=total;
+ el('foundersPage').textContent=(start+1)+'–'+Math.min(total,start+boardSize)+' of '+total;
+ el('liveSeekerLobby').scrollTop=0;
+ el('arenaLeadersTitle').focus({preventScroll:true});
+}
+function setBoard(open){
+ el('arenaLeaderboardPanel').hidden=!open;
+ el('liveSeekerLobby').classList?.toggle('founders-board',open&&foundersEnabled);
+ el('arenaLobbySetup').hidden=!!currentArenaMatch||(open&&foundersEnabled);
+ el('foundersBoardHeader').hidden=el('foundersBoardInfo').hidden=!open||!foundersEnabled;
+ if(!open){
+  boardEntries=[];
+  el('arenaLeaders').replaceChildren();
+  el('foundersPages').hidden=true;
+ }
+}
+function renderBoard(data){
+ setBoard(true);
+ const entries=Array.isArray(data.leaders)?data.leaders:[];
+ el('arenaLeadersTitle').textContent=foundersEnabled?'Global leaderboard':'Competitive leaderboard';
+ if(foundersEnabled){
+  boardEntries=entries.slice(0,50);
+  const s=data.standing;
+  el('foundersBoardInfo').textContent='Top 50 players · '+(s.rank?'You’re #'+standingNumber(s.rank):'Awaiting your first result')
+   +' · Best '+s.bestTier+' '+standingNumber(s.bestRating);
+  renderBoardPage(0);
+ }else{
+  const list=el('arenaLeaders');list.replaceChildren();
+  for(const leader of entries)list.append(standingText('li',leader.name+' — '+leader.rating));
+  if(!list.children.length)list.append(standingText('li','No ranked results yet.'));
+ }
+}
+function resetStandings(){
+ foundersEnabled=rankingEnabled=false;
+ setBoard(false);
+ el('arenaRating').textContent='';
+ for(const id of ['foundersTier','foundersPosition','foundersRating','foundersProgress','foundersStats','foundersBoardInfo'])el(id).textContent='';
+ renderArenaMode();
+}
 function renderArenaMode(){
- const mode=arenaModes[arenaMode];
+ const mode=arenaModes[arenaMode],competitive=arenaMode==='competitive',season=competitive&&foundersEnabled;
  el('arenaMode').value=arenaMode;
- el('arenaModeDescription').textContent=mode.description+(arenaMode==='competitive'?(rankingEnabled?' Online wins affect rating; friend battles do not.':' Beta: Competitive battles are unranked — no rating or rewards.'):'');
- el('arenaRanked').textContent='Find '+mode.name+' Online Battle';
- el('arenaLeaderboard').hidden=el('arenaRating').hidden=arenaMode!=='competitive'||!rankingEnabled;
- if(arenaMode!=='competitive'||!rankingEnabled)el('arenaLeaderboardPanel').hidden=true;
+ el('arenaModeDescription').textContent=season?'Real levels, training, gear and items. Friend battles are unranked. No rewards.':
+  mode.description+(competitive?(rankingEnabled?' Online wins affect rating. Friend battles stay unranked.':' Competitive battles are unranked with no rating or rewards.'):'');
+ el('arenaRanked').textContent=season?'Find ranked battle':'Find '+mode.name+' Online Battle';
+ el('arenaLeaderboard').hidden=!competitive||!rankingEnabled;
+ el('arenaRating').hidden=!competitive||!rankingEnabled||season;
+ el('arenaLeaderboard').textContent=season?'Global leaderboard':'Competitive leaderboard';
+ el('foundersNotice').hidden=el('foundersSummary').hidden=el('foundersRules').hidden=!season;
+ if(season)el('arenaRanked').setAttribute?.('aria-describedby','foundersNotice');
+ else el('arenaRanked').removeAttribute?.('aria-describedby');
+ el('liveSeekerLobby').classList?.toggle('founders-lobby',season&&!currentArenaMatch);
+ if(!competitive||!rankingEnabled||currentArenaMatch||!season)setBoard(false);
 }
 function renderCollection(chooseDefault=false){
  const selected=picks.map(id=>el(id).value);
@@ -1782,7 +1952,7 @@ function renderArenaActions(match){
 function renderArenaMatch(match){
  const previous=currentArenaMatch;currentArenaMatch=match||null;
  if(arenaModes[match?.mode])arenaMode=match.mode;
- if(arenaSearch||casualQueue(match))renderArenaSearch(match);
+ if(arenaSearch||onlineQueue(match))renderArenaSearch(match);
  // Once mounted, keep the hidden legacy lobby out of the polling render path.
  if(match&&['active','done'].includes(match.phase)&&nativeOnlineView?.isActive()&&presentNativeOnline(match)){
   updateArenaClock();arenaControls();return;
@@ -1798,7 +1968,9 @@ function renderArenaMatch(match){
  el('arenaInviteCode').value=match?.code||'';
  if(!match){presentNativeOnline(null);renderCollection();arenaControls();return;}
  if(arenaSearch){presentNativeOnline(match);arenaControls();return;}
- el('arenaMatchTitle').textContent=arenaModes[arenaMode].name+' · '+(match.ai?'AI Seeker practice':match.channel==='friend'?'Friend battle':'Online battle')+' · '+(match.result||match.phase);
+ const title=foundersMatch(match)?'Founders · Ranked '+(match.ai?'AI Seeker':'battle'):
+  arenaModes[arenaMode].name+' · '+(match.ai?'AI Seeker practice':match.channel==='friend'?'Friend battle':'Online battle');
+ el('arenaMatchTitle').textContent=title+' · '+(match.result||match.phase);
  el('arenaOwnName').textContent=arenaSpeciesName(match.name||'')+(match.level?' · Lv. '+match.level:'');
  el('arenaEnemyName').textContent=match.phase==='waiting'?'Waiting for opponent':arenaSpeciesName(match.enemyName||'Opponent')+(match.enemyLevel?' · Lv. '+match.enemyLevel:'')+(match.opponent?' · '+match.opponent:'');
  renderArenaHP('arenaOwnHP',match.hp,match.maxHp);
@@ -1826,23 +1998,25 @@ function renderArenaMatch(match){
  if(!presented){arenaArt('arenaOwnArt',match.name,true,true,match.radiant===true);arenaArt('arenaEnemyArt',match.enemyName,match.phase!=='waiting',false,match.enemyRadiant===true);}
  updateArenaClock();arenaControls();
 }
-function renderArenaResponse(data){
+function renderArenaResponse(data,showBoard){
  rankingEnabled=data.rankingEnabled===true;
+ foundersEnabled=rankingEnabled&&data.season==='Founders'&&!!data.standing;
  if(arenaModes[data.match?.mode||data.mode])arenaMode=data.match?.mode||data.mode;
  renderArenaMatch(data.match);
- el('arenaRating').textContent='Competitive · Rating '+(Number(data.rating)||1000)+(data.rank?' · Rank '+data.rank:' · Unranked');
- const list=el('arenaLeaders');list.replaceChildren();
- for(const leader of (Array.isArray(data.leaders)?data.leaders:[])){const li=document.createElement('li');li.textContent=leader.name+' — '+leader.rating;list.append(li);}
- if(!list.children.length){const li=document.createElement('li');li.textContent='No ranked results yet.';list.append(li);}
+ if(currentArenaMatch)return;
+ if(foundersEnabled&&arenaMode==='competitive')renderStanding(data.standing);
+ else el('arenaRating').textContent='Competitive · Rating '+(data.rating??1000)+(data.rank?' · Rank '+data.rank:' · Unranked');
+ if(showBoard&&rankingEnabled&&arenaMode==='competitive')renderBoard(data);
 }
 function updateArenaClock(){
  const m=currentArenaMatch;if(!m)return;
  if(arenaSearch){
   updateSearchClock();
   // Ask once at the offer boundary between regular three-second polls.
-  if(!arenaSearch.checkedOffer&&!busy&&!arenaInterrupted&&m.searchSeconds<20&&
-     m.searchSeconds+(performance.now()-arenaSearch.sampledAt)/1000>=20){
-   arenaSearch.checkedOffer=true;
+  const delay=arenaSearch.delay;
+  if(delay!==null&&arenaSearch.checkedOffer!==delay&&!busy&&!arenaInterrupted&&m.searchSeconds<delay&&
+     m.searchSeconds+(performance.now()-arenaSearch.sampledAt)/1000>=delay){
+   arenaSearch.checkedOffer=delay;
    void pollArenaStatus();
   }
   return;
@@ -1859,6 +2033,7 @@ async function connectArena(){
 }
 async function loadArenaCollection(transport,userId){
  const status=el('arenaCollectionStatus');
+ status.classList?.remove('collection-loaded');
  status.textContent='Loading cloud collection…';
  try{
   const row=await transport.read(userId);
@@ -1870,8 +2045,21 @@ async function loadArenaCollection(transport,userId){
   collection=monsters.filter(m=>m?.barcode&&m.familyId&&!m.reserved&&!m.donated&&expansion.expedition?.barcode!==m.barcode)
     .map(m=>({...m,level:Math.max(1,Math.min(100,Math.floor(Number(m.level)||1)))}));
   renderCollection(true);
+  status.classList?.toggle('collection-loaded',!!collection.length);
   status.textContent=collection.length?'Choose your lead and optional reserves.':'No eligible cloud-saved monsters. Save your collection first, then refresh.';
  }catch(e){collection=[];renderCollection();status.textContent='Collection could not load. Refresh or check your Seeker account.';throw e;}
+}
+// Never display raw database or profile data when ranked validation fails.
+function rankedError(error){
+ if(error.code==='42501')return 'Ranked access is unavailable. Check your verified Seeker account and family settings.';
+ if(error.code==='22023'){
+  const known=['Refresh Scanborn to join the Competitive Founders Season.',
+   'Select four legal moves for ranked play.','Check for missing, reused or duplicate equipment.',
+   'Invalid stat training for ranked play.','Ranked squad or battle items changed. Reload and try again.'];
+  if(known.includes(error.message))return error.message;
+  return 'We couldn’t verify this squad. Refresh your collection and check your build.';
+ }
+ return 'Couldn’t reach the Competitive Arena. Please try again.';
 }
 async function run(action,move,resume=false){
  const reading=['read','leaderboard','open','load'].includes(action);
@@ -1901,7 +2089,7 @@ async function run(action,move,resume=false){
   if(error||!data?.user?.email_confirmed_at){const err=Error('Sign in with a verified Seeker account first.');err.code='AUTH_REQUIRED';throw err;}
   if(arenaUser&&arenaUser!==data.user.id){
    collection=[];for(const id of picks)el(id).value='';renderCollection();renderArenaMatch(null);
-   arenaInterrupted=false;if(!reading)action='open';
+   resetStandings();arenaInterrupted=false;action='open';
   }
   arenaUser=data.user.id;
   if(['open','load'].includes(action)&&!currentArenaMatch)await loadArenaCollection(transport,arenaUser);
@@ -1910,12 +2098,16 @@ async function run(action,move,resume=false){
   if(action==='join'&&!/^[0-9A-F]{12}$/.test(code))throw Error('Enter the 12-character invitation code.');
   if(action==='practice'&&!canPractice())return;
   const room={mode:arenaMode,id:currentArenaMatch?.id,phase:currentArenaMatch?.phase,turn:currentArenaMatch?.turn};
-  const result=await client.rpc('seeker_squad_arena',{p_action:['read','leaderboard','open','load'].includes(action)?'read':action,p_arg:action==='practice'?room:{...room,team,code,move}});
+  const request=action==='practice'?room:{...room,team,code,move};
+  // Season acknowledgement is sent only when the ranked notice is visible.
+  if(action==='online'&&arenaMode==='competitive'&&foundersEnabled)request.season='Founders';
+  const board=action==='leaderboard'||(action==='read'&&!el('arenaLeaderboardPanel').hidden);
+  if(board&&foundersEnabled&&arenaMode==='competitive')request.board=true;
+  const result=await client.rpc('seeker_squad_arena',{p_action:['read','leaderboard','open','load'].includes(action)?'read':action,p_arg:request});
   if(result.error)throw result.error;if(!result.data)throw Error('PvP unavailable. Please retry.');
   arenaInterrupted=false;
-  if(action==='leaderboard'&&result.data.rankingEnabled===true)el('arenaLeaderboardPanel').hidden=false;
   if(failedAction&&(!result.data.match||failedAction.id!==result.data.match.id||failedAction.turn!==result.data.match.turn||result.data.match.locked||!reading||result.data.match.events?.some(e=>e.seq>failedAction.eventSeq&&e.side===result.data.match.seat&&e.move===(failedAction.action==='replace'?'Replacement':failedAction.move))))failedAction=null;
-  renderArenaResponse(result.data);
+  renderArenaResponse(result.data,board&&el('liveSeekerLobby').open);
   if(action==='dismiss'&&!currentArenaMatch&&!collection.length)await loadArenaCollection(transport,arenaUser);
   const m=currentArenaMatch;
   if(resume&&m&&!el('liveSeekerLobby').open&&!nativeOnlineView?.isActive()){el('liveSeekerLobby').showModal();syncArenaMusic(m);presentNativeOnline(m);}
@@ -1924,8 +2116,13 @@ async function run(action,move,resume=false){
    m?'Dismiss the result to play again.':collection.length?'Ready to battle.':'Load your cloud collection to begin.';
  }catch(e){
   if(currentArenaMatch){if(['move','boost','replace'].includes(action))failedAction={id:currentArenaMatch.id,turn:currentArenaMatch.turn,eventSeq:currentArenaMatch.eventSeq||0,action,move};arenaInterrupted=true;updateSearchClock();status.textContent=arenaSearch?'':'Connection interrupted. Reconnecting. The server timer continues.';}
-  else if(e.code==='AUTH_REQUIRED'){collection=[];renderCollection();el('arenaCollectionStatus').textContent=e.message;status.textContent=e.message;arenaInterrupted=false;}
-  else{status.textContent=e.message||'PvP unavailable.';arenaInterrupted=false;}
+  else if(e.code==='AUTH_REQUIRED'){resetStandings();collection=[];renderCollection();el('arenaCollectionStatus').textContent=e.message;status.textContent=e.message;arenaInterrupted=false;}
+  else{
+   const competitive=arenaMode==='competitive'&&!['friend','join'].includes(action);
+   status.textContent=competitive?rankedError(e):e.message||'PvP unavailable. Please retry.';
+   arenaInterrupted=false;
+   if(competitive)status.scrollIntoView?.({block:'nearest'});
+  }
  }finally{
   busy=false;busyRead=false;
   const queued=queuedAction;queuedAction=null;
@@ -1962,6 +2159,13 @@ el('arenaPracticeReturn').addEventListener('click',()=>showPracticeOffer(true));
 el('arenaFriend').addEventListener('click',()=>run('friend'));
 el('arenaJoin').addEventListener('click',()=>run('join'));
 el('arenaLeaderboard').addEventListener('click',()=>run('leaderboard'));
+el('foundersReturn').addEventListener('click',()=>{
+ setBoard(false);
+ el('liveSeekerLobby').scrollTop=0;
+ el('arenaLeaderboard').focus({preventScroll:true});
+});
+el('foundersPrev').addEventListener('click',()=>{if(boardPage>0)renderBoardPage(boardPage-1);});
+el('foundersNext').addEventListener('click',()=>{if((boardPage+1)*boardSize<boardEntries.length)renderBoardPage(boardPage+1);});
 el('arenaCopyInvite').addEventListener('click',async()=>{
  const field=el('arenaInviteCode');
  try{await navigator.clipboard.writeText(field.value);el('arenaOnlineStatus').textContent='Invitation code copied.';}
@@ -1975,6 +2179,7 @@ for(const b of document.querySelectorAll('[data-arena-move]'))b.addEventListener
 el('liveSeekerArenaButton').addEventListener('click',()=>{syncArenaMusic(currentArenaMatch);run('open');});
 el('liveSeekerLobby').addEventListener('close',()=>{
  if(queuedAction?.action==='practice')queuedAction=null;
+ if(!currentArenaMatch)resetStandings();
  if(!nativeOnlineView?.isActive())globalThis.window?.ScanbornMusic?.scene('home',true);
 });
 if(typeof location!=='undefined'){

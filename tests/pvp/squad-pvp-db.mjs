@@ -241,4 +241,11 @@ try {
  await runLongMatches(c,rpc);
  const {runTwoPlayerBrowser}=await import('./two-player-browser.mjs');
  await runTwoPlayerBrowser(c,url.href);
+ // Upgrade the populated pre-season fixture, preserving unranked and legacy history.
+ await c.query(read('../../supabase/migrations/20261227223501_founders_squads.sql'));
+ await c.query(read('../../supabase/migrations/20261227223502_founders_season.sql'));
+ const {verifyFoundersSquads}=await import('./founders-squads.mjs');
+ await verifyFoundersSquads(c);
+ const {verifyFounders}=await import('./founders.mjs');
+ await verifyFounders(c,rpc,users,ids);
 } finally{await c.end()}
