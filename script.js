@@ -43,7 +43,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         const [{createClient}, {connectCloud}] = await Promise.all([
           import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
-          import("./cloud-save.mjs?v=20261227-club2")
+          import("./cloud-save.mjs?v=20261227-asc1")
         ]);
         const {client} = connectCloud(createClient);
         const session = await readAccountSession(client);
@@ -76,6 +76,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   let accountAutosave = null;
   let radiantStones = null, verifyRadiantBackup = null;
   const tokenMarket = window.ScanbornTokens?.mount();
+  let ascensionAccount = null;
   // Entitlements live only in this verified session. Never import them from a save.
   let tokenBoost = null;
   function applyShopWallet(wallet) {
@@ -121,10 +122,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         {accountStorage, seedAccount, replaceAccountSave}, {autosave, openAccountSave}
       ] = await Promise.all([
         import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
-        import("./cloud-save.mjs?v=20261227-club2"),
+        import("./cloud-save.mjs?v=20261227-asc1"),
         import("./account-session.mjs?v=137.8.37"),
-        import("./account-storage.mjs?v=20261227-club2"),
-        import("./cloud-autosave.mjs?v=20261227-club2")
+        import("./account-storage.mjs?v=20261227-asc1"),
+        import("./cloud-autosave.mjs?v=20261227-asc1")
       ]);
       const {client, transport} = connectCloud(createClient);
       let userId = null;
@@ -132,6 +133,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       client.auth.onAuthStateChange((event, session) => {
         if (event === "SIGNED_OUT" || event === "PASSWORD_RECOVERY" || (userId && session && session.user.id !== userId)) {
           accountEnded = true;
+          ascensionAccount = null;
+          window.ScanbornAscension?.close();
           tokenMarket?.disconnect();
           applyShopWallet(null);
           lostChart?.close();
@@ -260,6 +263,14 @@ document.addEventListener("DOMContentLoaded", async () => {
           if(accountEnded||!await transport.checkRadiantBackup(userId,monsters)||accountEnded)
             throw Error("This backup contains a Radiant that could not be verified for this account. Reconnect or use the original account.");
         };
+        ascensionAccount = window.ScanbornAscensionSession?.connect({
+          transport,userId,storage:selectedStorage,isCurrent:()=>!accountEnded,
+          prepare:()=>secureWildSync(),readCloud:()=>secureWildRead(),
+          install:remote=>{
+            replaceAccountSave(selectedStorage,remote.payload,remote.revision,true);
+            scanProgressBaseline.set("monsterCollection",remote.payload.data.monsterCollection);
+          }
+        });
         tokenMarket?.connect({
           read: () => transport.shopWallet(userId),
           spend: (...args) => transport.shopAction(userId, "spend", ...args),
@@ -426,7 +437,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         : async () => {
           if (!publicClient) {
             const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-            const {connectCloud} = await import("./cloud-save.mjs?v=20261227-club2");
+            const {connectCloud} = await import("./cloud-save.mjs?v=20261227-asc1");
             publicClient = connectCloud(createClient, {anonymous: true}).client;
           }
           const {data, error} = await publicClient.rpc("get_community_hunt");
@@ -5757,6 +5768,76 @@ document.addEventListener("DOMContentLoaded", async () => {
     chooser.scrollIntoView({block:"start",behavior:"auto"});
   }
 
+  function ascensionOptions(monster) {
+    const session=ascensionAccount;
+    const panel=window.ScanbornAscension;
+    const canUse=()=>collectionWritable && collection.includes(monster) && !monsterBusy(monster) &&
+      !secureWildPending() && !onlineNativeActive && !(monster.rarity==="Epic" && monster.reserved);
+    const options={
+      training:Object.values(trainingAllocation(monster)).reduce((sum,n)=>sum+n,0),
+      bond:bondRank(monster),canUse,art:()=>createArtwork(monster,true),
+      shop:()=>window.showSection("marketplaceSection","shards"),
+      signIn:()=>location.assign(accountPage())
+    };
+    if (!session) return options;
+    function celebrate(from) {
+      if (!session.isCurrent()) return;
+      playGameSound("level");
+      panel.celebrate(monster,from,()=>{
+        if (!session.isCurrent()) return;
+        renderCollection(true);
+        showMonsterDetails(monster);
+      });
+    }
+    async function settleTrial(ticket,proof) {
+      if (!session.isCurrent()) return;
+      if (!proof) { panel.open(monster,ascensionOptions(monster)); return; }
+      const message=document.createElement("dialog");
+      message.className="asc-save";
+      message.setAttribute("aria-label","Legendary victory");
+      const status=document.createElement("p");
+      status.setAttribute("role","status");
+      const retry=document.createElement("button"),close=document.createElement("button");
+      retry.textContent="Retry save"; close.textContent="Close";
+      close.onclick=()=>message.close();
+      const attempt={id:crypto.randomUUID(),ticket,proof};
+      async function complete(){
+        retry.disabled=close.disabled=true;
+        status.textContent="Saving your Legendary victory…";
+        try {
+          await session.request(monster,"Epic",canUse,"finish",attempt);
+          message.close();
+          celebrate("Epic");
+        } catch(error) {
+          if (!session.isCurrent()) return message.close();
+          status.textContent=error.message;
+          retry.disabled=close.disabled=false;
+        }
+      }
+      message.addEventListener("cancel",e=>{if(retry.disabled)e.preventDefault();});
+      message.addEventListener("close",()=>message.remove(),{once:true});
+      retry.onclick=complete;
+      message.append(status,retry,close);
+      document.body.append(message);
+      message.showModal();
+      await complete();
+    }
+    return {...options,read:session.read,claim:session.claim,
+      async promote(from) {
+        await session.request(monster,from,canUse,"promote");
+        celebrate(from);
+        return true;
+      },
+      async trial() {
+        if (!canStartLegendaryTrial(monster)) throw Error("Finish the current activity before starting a trial.");
+        const ticket=await session.request(monster,"Epic",canUse,"begin");
+        if (!startLegendaryTrial(monster,(won,proof)=>void settleTrial(ticket,won?proof:null)))
+          throw Error("The trial could not start. Your shards are safe.");
+        return true;
+      }
+    };
+  }
+
   function showMonsterDetails(monster, focusClaimableQuest = false) {
     updateMonsterForm(monster);
     const profile = document.getElementById("collectionProfile");
@@ -5915,6 +5996,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (comparison) profile.insertBefore(comparison, statPanel);
     const reserveControls=monsterReserveControls(monster);profile.insertBefore(reserveControls, statPanel);
     globalThis.window?.ScanbornCollectionUI?.profile(profile,{monster,freshProfile,focusClaimableQuest,questReady:monsterQuestRewardNotificationCount(monster),eyebrow,title,art,identity,details,stats,progress,xp,prestige,gene,emblem,kit,traits,statPanel,trainingLink,quickActions,battleLink,pinProfile,gearLink,ability,mastery,quests,journal,bond,barcode,nickname,saveName,comparison,reserveControls,closeButton});
+    window.ScanbornAscension?.mount(profile.querySelector?.(".collection-detail-hero") || quickActions,monster,ascensionOptions(monster));
     const claimTarget=focusClaimableQuest && typeof profile.querySelector==="function"
       ?profile.querySelector(".monster-quest-claim:not(:disabled)"):null;
     if(claimTarget && typeof claimTarget.scrollIntoView==="function"){
@@ -9842,7 +9924,7 @@ function selectBattleMode(mode) {
   });
   window.addEventListener("online",renderHomeEnergy);
   window.addEventListener("offline",renderHomeEnergy);
-  const guestRoll = async id => (await import("./cloud-save.mjs?v=20261227-club2")).requestGuestRoll(id);
+  const guestRoll = async id => (await import("./cloud-save.mjs?v=20261227-asc1")).requestGuestRoll(id);
   const dailyScanKey = "monsterHunterDailyScans";
   const pendingAccountScans = new Map();
   // Device-local journal, scoped by gameStorage (guest or verified account).
@@ -11530,7 +11612,10 @@ function updateBattleSignals() {
   enemySignalText.textContent = currentBattle.enemySignal + " / " + MAX_SIGNAL;
   playerSignalBar.style.width = currentBattle.playerSignal + "%";
   enemySignalBar.style.width = currentBattle.enemySignal + "%";
-  battleTurnText.textContent = "TURN " + currentBattle.turn;
+  const trial=currentBattle.arenaEncounter?.legendaryTrial;
+  // Keep the start of each turn, before initiative, conditions or healing.
+  if(trial&&trial.turns.length<currentBattle.turn)trial.turns.push({hp:currentBattle.enemyHP,move:"skip"});
+  battleTurnText.textContent = (trial?"LEGENDARY TRIAL · ":"")+"TURN " + currentBattle.turn;
   if(!battleFinished&&currentBattle.moon)updateMoonTide(currentBattle);
   if(!battleFinished&&currentBattle.crater)updateCraterHeat(currentBattle);
   if(!battleFinished&&currentBattle.roots)updateRootBind(currentBattle);
@@ -11897,7 +11982,9 @@ function renderArenaMonster(container, monster) {
   resetNativeCreatureState(container.querySelector(".creature-artwork"));
   container.dataset.element=getBattleType(monster);
   const info = document.createElement("p");
-  info.textContent = (monster.radiant===true?"Radiant ":"")+monster.name + " • Level " + monster.level;
+  info.textContent = container===enemyBattleMonster&&currentBattle?.arenaEncounter?.legendaryTrial
+    ? "Legendary "+monster.name+" · Lv "+monster.level
+    : (monster.radiant===true?"Radiant ":"")+monster.name + " • Level " + monster.level;
   const art = createBattleArtwork(monster, container === playerBattleMonster ? "player" : "enemy");
   container.replaceChildren(art, info, createTypeIdentity(monster));
   if(container===playerBattleMonster)mountFieldSeeker(container);
@@ -11978,6 +12065,7 @@ function battleSeekerXP(battle){
   return battle.wildEncounter||battle.secretCode?15:10;
 }
 function battleResultContext(battle){
+  if(battle.arenaEncounter?.legendaryTrial)return battle.arenaEncounter.title;
   if(battle.arenaEncounter?.drill)return "Arena practice · "+battle.arenaEncounter.title;
   if(battle.arenaEncounter)return (battle.arenaEncounter.preview?"Preview · ":"Story · ")+battle.arenaEncounter.title;
   if(battle.developerPractice)return "Developer practice";
@@ -11999,6 +12087,12 @@ function renderBattleResultOverview(battle,won,coins,paid,seekerEarned){
   const root=document.getElementById("battleResultOverview");
   if(!root)return;
   root.replaceChildren();
+  if(battle.arenaEncounter?.legendaryTrial){
+    const line=document.createElement("p");
+    line.textContent="Solo duel · "+battle.turn+" turns · "+battle.playerHP+" / "+battle.playerMaxHP+" HP";
+    root.append(line);
+    return;
+  }
   if(battle.developerPractice||!won){
     if(battle.arenaEncounter?.preview)renderBattleMetrics(root,"+0","+0 HC","+0","0");
     const line=document.createElement("p");
@@ -12059,6 +12153,19 @@ function renderBattleNextSteps(won){
     button.onclick=()=>{if(currentBattle!==battle)return;handler();};
     actions.append(button);
   };
+  const trial=battle.arenaEncounter?.legendaryTrial;
+  if(trial){
+    hint.textContent=won?"Return to your monster to complete Ascension.":"Try again at full HP or return to your monster.";
+    if(!won)addAction("Retry for free",()=>{
+      if(!startLegendaryTrial(battle.player,trial.finished))hint.textContent="Return to Ascension to start another trial.";
+    });
+    addAction(won?"Ascend to Legendary":"Return to Ascension",()=>{
+      const proof=won?legendaryTrialResult(battle):null;
+      window.showSection("collectionSection");
+      if(currentSection==="collectionSection")trial.finished(won,proof);
+    });
+    return;
+  }
   if(battle.arenaEncounter?.drill){
     const drill=battle.arenaEncounter.drill;
     const winner=drill.run?drill.wins===3:drill.wins>drill.losses;
@@ -12129,6 +12236,7 @@ function renderBattleNextSteps(won){
 }
 
 function resetBattleEndPresentation(){
+  delete battleArena.dataset.legendaryTrial;
   delete battleArena.dataset.finalPresentation;
   if(battleArena.dataset.moonPhase)clearMoonArena();
   if(battleArena.dataset.craterPhase)clearCraterArena();
@@ -12358,7 +12466,13 @@ function finishBattle(won, message) {
         :"Milestones: No new milestone reward this battle.";
     }
   }
-  battleResultMessage.textContent = currentBattle.developerPractice ? message+" Practice only — no rewards." : message + (paid ? " +" + coins + " HC earned!" : won ? " Coin reward could not be saved." : "");
+  const legendaryTrial=currentBattle.arenaEncounter?.legendaryTrial;
+  if(legendaryTrial){
+    battleResultTitle.textContent=won?"TRIAL VICTORY!":"TRY AGAIN";
+    battleResultMessage.textContent=won
+      ? currentBattle.player.name+" defeated its Legendary counterpart!"
+      : "You keep all your shards. You can retry this duel for free.";
+  }else battleResultMessage.textContent = currentBattle.developerPractice ? message+" Practice only — no rewards." : message + (paid ? " +" + coins + " HC earned!" : won ? " Coin reward could not be saved." : "");
   battleResultArtwork.replaceChildren(
     createArtwork(won ? currentBattle.player : currentBattle.enemy, true, (won ? currentBattle.player : currentBattle.enemy).name === "Nebuloom")
   );
@@ -12391,7 +12505,7 @@ function finishBattle(won, message) {
     battleControls.style.display="none";
     document.getElementById("easyBattleControls").hidden=true;
     renderBattleConditionGuide(completedBattle);
-    if(finalTurnStatus)finalTurnStatus.textContent=completedBattle.developerPractice?"Test battle complete":won?"Victory — view your rewards below":"Defeat — view the battle result below";
+    if(finalTurnStatus)finalTurnStatus.textContent=legendaryTrial?"Legendary Trial complete":completedBattle.developerPractice?"Test battle complete":won?"Victory — view your rewards below":"Defeat — view the battle result below";
     battleAgainButton.hidden=!!completedBattle.arenaEncounter;
     battleResult.style.display = "block";
     globalThis.window?.ScanbornTransitions?.result(completedBattle,won,chainSpeed);
@@ -14075,6 +14189,38 @@ function startStoryBattle(id,finished,preview=false){
   return launchArenaEncounter(plan,team,finished,preview);
 }
 
+function canStartLegendaryTrial(monster){
+  return collectionWritable&&collection.includes(monster)&&!monster.reserved&&!monsterBusy(monster)&&
+    monster.rarity==="Epic"&&monster.level===100&&isMasterTrained(monster)&&
+    masteryRank(monster).name==="Master"&&bondRank(monster)==="Inseparable"&&
+    ordinaryFamilies.some(f=>f.id===monster.familyId&&f.forms.some(form=>form.name===monster.name))&&
+    !onlineNativeActive&&!scannerRevealActive&&!scannerStarting&&!scannerBusy&&!secureWildPending()&&
+    !pendingWildEncounter&&!expansion.pendingWildBarcode&&
+    !(currentBattle&&!battleFinished&&battleArena.style.display==="block");
+}
+function startLegendaryTrial(monster,finished){
+  if(typeof finished!=="function"||!canStartLegendaryTrial(monster))return false;
+  // A fresh duel uses the actual partner and a separate mirror. Reuse the
+  // sandboxed arena path so retries never spend items or grant side rewards.
+  const legendaryTrial={
+    finished,turns:[],radiant:monster.radiant===true,
+    record(key){this.turns.at(-1).move=key;}
+  };
+  return launchArenaEncounter({
+    id:"legendary",title:"Legendary Trial · "+monster.name,names:[monster.name],maxLevel:100,legendaryTrial
+  },[monster],null,true);
+}
+function legendaryTrialResult(battle){
+  const rounds=battle.arenaEncounter.legendaryTrial.turns;
+  return {
+    species:battle.player.name,turns:battle.turn,playerHP:battle.playerHP,enemyHP:battle.enemyHP,
+    playerMaxHP:battle.playerMaxHP,enemyMaxHP:battle.enemyMaxHP,
+    moves:rounds.map(r=>r.move),
+    // Net change includes counterattacks, healing and residual condition damage.
+    damage:rounds.map((round,i)=>round.hp-(rounds[i+1]?.hp??battle.enemyHP))
+  };
+}
+
 function launchArenaEncounter(plan,team,finished,preview){
   const id=plan.id||"practice";
   // The original route levels and guardian level serve as ceilings.
@@ -14107,6 +14253,10 @@ function launchArenaEncounter(plan,team,finished,preview){
     if(!family)return null;
     const monster={familyId:family.id,name,level,rarity:family.id.startsWith("myth")?"Mythical":"Common",
       barcode:index?"BATTLE OPPONENT "+index:"BATTLE OPPONENT",xp:0};
+    if(plan.legendaryTrial){
+      monster.rarity="Legendary";
+      monster.radiant=plan.legendaryTrial.radiant;
+    }
     const stats=monsterStats(monster,0);
     monster.attack=stats.attack;monster.defence=stats.defence;
     updateMonsterForm(monster);
@@ -14137,6 +14287,7 @@ window.addEventListener?.("pagehide",()=>commitStoryHealth(currentBattle));
 
 function settleArenaEncounter(battle,won){
   const encounter=battle?.arenaEncounter;
+  if(encounter?.legendaryTrial&&battle!==currentBattle)delete battleArena.dataset.legendaryTrial;
   if(!encounter?.finished)return;
   commitStoryHealth(battle);
   const finished=encounter.finished;
@@ -14364,6 +14515,7 @@ function startArenaBattle(tutorial = false, arenaEncounter = null) {
   // Round Standard HP down so even the final starter-relief stage removes at least one HP.
   // Outside Standard, preserve the original encounter-specific HP multipliers.
   const enemyMaxHP = tutorial ? Math.ceil(Math.min(getMaxHP(enemy), lead.maxHP) * 0.9) :
+    arenaEncounter?.legendaryTrial ? Math.ceil(getMaxHP(enemy)*1.15) :
     rivalSquad ? rivalSquad[0].maxHP :
     arenaEncounter?.id==="duel:tyrant" ? Math.ceil(getMaxHP(enemy)*1.5*(1-starterRelief)) :
     arenaEncounter?.id==="duel:titan" ? Math.ceil(getMaxHP(enemy)*2.20*(1-starterRelief)) :
@@ -14440,6 +14592,12 @@ function startArenaBattle(tutorial = false, arenaEncounter = null) {
   syncActiveSquadUi();
   globalThis.window?.ScanbornTransitions?.begin(currentBattle,storyPortraits[currentBattle.rivalName]?.src);
   updateBattleSignals();
+  if(arenaEncounter?.legendaryTrial){
+    battleArena.dataset.legendaryTrial="true";
+    bossVisual("LEGENDARY TRIAL");
+    battleLog.textContent="Legendary Trial · Each hit can take up to 40% of your rival’s HP.";
+    return;
+  }
   battleLog.textContent = selectedBattleMonster.name + " enters the Signal Arena with a " +
     squad.length + "‑member squad against " + (arenaEncounter?.id==="riven"?"Riven’s "+enemy.name:trainerBattle||arenaEncounter?.trainer
       ? currentBattle.rivalName + "'s squad led by " + enemy.name : enemy.name) + "!" +
@@ -14563,6 +14721,13 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
       }
     }
   }
+  if(currentBattle.arenaEncounter?.legendaryTrial){
+    const limit=Math.ceil(currentBattle.enemyMaxHP*.4);
+    if(effective>limit){
+      effective=limit;
+      blockedMessage+=" The Legendary ward absorbs the excess damage.";
+    }
+  }
   if(passiveApplied)damagePassiveVisuals(currentBattle,currentBattle.player,currentBattle.enemy,passiveTyped,passiveElemental);
   const survival=surviveHit(currentBattle,"enemy",effective);
   const actualDamage = Math.min(currentBattle.enemyHP, survival.damage);
@@ -14652,6 +14817,11 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
         return;
       }
     }
+    if(currentBattle.arenaEncounter?.legendaryTrial){
+      battleLog.textContent=actionMessage;
+      finishBattle(true,"Legendary Trial complete!");
+      return;
+    }
     if(currentBattle.developerPractice){
       const practice=currentBattle.arenaEncounter?.preview;
       battleLog.textContent=actionMessage+(practice?" Practice round won!":" Test battle won!");
@@ -14729,6 +14899,7 @@ if(roleMoveButton) roleMoveButton.addEventListener("click",()=>{
   storeActiveSquadState();
   if(role==="support"&&!currentBattle.squad.some(m=>m.hp>0&&m.hp<m.maxHP)){battleLog.textContent="All surviving allies are already at full HP.";return;}
   if(!playerConditionAllowsAction(role==="attacker"||role==="disruptor"))return;
+  currentBattle.arenaEncounter?.legendaryTrial?.record("role");
   currentBattle.playerSignal-=40;
   if(role==="attacker"){applyPlayerAttack(powerStrikeDamage(currentBattle.player,currentBattle.enemy),"uses Power Strike");return;}
   if(role==="tank"){playerIsDefending=true;gainSignal("player",15);battleEffect("player",null,"guard",false,"Fortify");endPlayerTurn("Fortify: guard and recover 15 Signal.");return;}
@@ -15079,6 +15250,7 @@ function useCoreMove(key){
   resolveOffensiveTurn(()=>{
     const {player,enemy}=battle;
     if(battle.playerSignal<cost){endPlayerTurn("Not enough Signal after enemy action.");return;}
+    battle.arenaEncounter?.legendaryTrial?.record("attack");
     battle.playerSignal-=cost;
     const name=moveTitle(player,key);
     const base=move.pierce?getMoveDamage(player,enemy,move.power,false,true):
@@ -15221,6 +15393,7 @@ function spendOverload(b,key){
   meter.activations=(meter.activations||0)+1;
   meter.charge=0;
   if(key==="surge"){
+    b.arenaEncounter?.legendaryTrial?.record("surge");
     const move=surgeFor(b.player);
     const damage=getMoveDamage(b.player,b.enemy,move.power,move.energy,false,true);
     applyPlayerAttack(damage,"unleashes "+move.name,false,"",0,move.effect==="pierce",false,"special",false,move.effect,false,
@@ -15438,6 +15611,7 @@ document.getElementById("fieldMenu")?.addEventListener("click",event=>{
   if(!canPlayField(b,"player",action,key))return;
   event.currentTarget.open=false;
   if(!playerConditionAllowsAction())return;
+  b.arenaEncounter?.legendaryTrial?.record("field");
   endPlayerTurn(playField(b,"player",action,key));
 });
 document.getElementById("turnTactics")?.addEventListener("click",event=>{
@@ -15447,6 +15621,7 @@ document.getElementById("turnTactics")?.addEventListener("click",event=>{
   if(key==="jab"){useCoreMove(key);return;}
   const plan=plans[key];
   if(!plan||b.playerSignal<15||atStageLimit(plan)||!playerConditionAllowsAction())return;
+  b.arenaEncounter?.legendaryTrial?.record("tactics");
   const [side,stat,delta]=plan;
   b.playerSignal-=15;
   moveVisual(side,({haste:"Accelerate",focus:"Focus",brace:"Brace",expose:"Expose",slow:"Slow"})[key],"player");
@@ -15463,6 +15638,7 @@ function performBattleGuard(){
   if (!currentBattle || battleFinished || pacedBattle===currentBattle ||
       currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
   if(!playerConditionAllowsAction())return;
+  currentBattle.arenaEncounter?.legendaryTrial?.record("defend");
   playerIsDefending = true;
   battleEffect("player", null, "guard");
   gainSignal("player", 30);
@@ -15495,6 +15671,7 @@ specialButton.addEventListener("click", () => {
   }
 
   if(!playerConditionAllowsAction())return;
+  currentBattle.arenaEncounter?.legendaryTrial?.record("special");
   currentBattle.specialUsed = true;
   specialButton.disabled = true;
 
@@ -15922,6 +16099,21 @@ restoreInput.addEventListener("change", async () => {
 
     if (!valid || new Set(restoredCollection.map(m=>m.barcode)).size!==restoredCollection.length) {
       throw new Error("Invalid Scanborn data");
+    }
+    if(accountAutosave){
+      // Restore the latest account-bound rarity before validating Radiants.
+      const known=new Map([...collection,...donatedMonsters].filter(m=>m.originalRarity).map(m=>[m.barcode,m]));
+      let refreshed=false;
+      for(const m of restoredCollection){
+        const live=known.get(m.barcode);
+        if(!live && (m.originalRarity || m.ascendedAt)) throw Error("This backup contains an unverified Ascension.");
+        if(!live)continue;
+        if(live.familyId!==m.familyId || canonicalForm(live.name)!==canonicalForm(m.name))throw Error("Ascension identity mismatch.");
+        Object.assign(m,{rarity:live.rarity,originalRarity:live.originalRarity,ascendedAt:live.ascendedAt});
+        if(live.radiant)m.radiant=true;
+        refreshed=true;
+      }
+      if(refreshed&&full)parsed.data.monsterCollection=JSON.stringify(restoredCollection);
     }
     if(accountAutosave && restoredCollection.some(m=>m.radiant===true)){
       const forms=restoredCollection.filter(m=>m.radiant===true).map(({barcode,familyId,name,rarity})=>({barcode,familyId,name,rarity}));
