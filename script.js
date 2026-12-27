@@ -918,6 +918,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if(leaving.archon)clearArchonArena();
       if(leaving.fen)clearFenArena();
       if(leaving.prism)clearPrismArena();
+      if(leaving.quiet)clearQuietArena();
       if(leaving.port)clearPortArena();
       settleArenaEncounter(leaving,false);
       battleArena.style.display="none";
@@ -11243,6 +11244,36 @@ function clearPrismArena(){
   if(strip){strip.hidden=true;strip.textContent="";}
 }
 
+// Signal Archive. Count full turns, never paint cycles or move animations.
+// A guarded fourth knock opens two counterattacks for the whole squad.
+function forecastKnock(b){
+  const q=b.quiet;
+  if(q.turn===b.turn)return;
+  q.turn=b.turn;
+  if(q.opening>0)q.opening--;
+  if(q.caught){
+    q.opening=2;
+    q.caught=false;
+    bossVisual("Trench Armour opens");
+  }
+  q.count=q.opening?0:q.count%4+1;
+  q.bonus=q.opening?Math.ceil(b.enemyMaxHP*.19):0;
+  battleArena.dataset.quietState=q.opening?"open":q.count===4?"fourth":"count";
+  battleArena.dataset.quietCount=String(q.count);
+  const strip=document.getElementById("quietBattlePulse");
+  if(strip){
+    strip.hidden=false;
+    strip.textContent=q.opening?"Armour open · Strike now ("+q.opening+" left)":
+      q.count===4?"Fourth knock · Guard now!":"Knock "+q.count+"/4 · "+(q.count===3?"Guard next turn":"Build Signal");
+  }
+}
+function clearQuietArena(){
+  delete battleArena.dataset.quietState;
+  delete battleArena.dataset.quietCount;
+  const strip=document.getElementById("quietBattlePulse");
+  if(strip){strip.hidden=true;strip.textContent="";}
+}
+
 function updateBattleSignals() {
   if (!currentBattle) return;
   playerSignalText.textContent = currentBattle.playerSignal + " / " + MAX_SIGNAL;
@@ -11260,6 +11291,7 @@ function updateBattleSignals() {
   if(!battleFinished&&currentBattle.fen)forecastFen(currentBattle);
   if(!battleFinished&&currentBattle.port)forecastPort(currentBattle);
   if(!battleFinished&&currentBattle.prism)forecastPrism(currentBattle);
+  if(!battleFinished&&currentBattle.quiet)forecastKnock(currentBattle);
   if(battleFinished){
     updateBattleHealth();storeActiveSquadState();saveActiveRivalState();
     renderSquadRoster();renderRivalRoster();return;
@@ -11854,6 +11886,7 @@ function resetBattleEndPresentation(){
   if(battleArena.dataset.archonPhase)clearArchonArena();
   if(battleArena.dataset.fenPhase)clearFenArena();
   if(battleArena.dataset.prismState)clearPrismArena();
+  if(battleArena.dataset.quietState)clearQuietArena();
   if(battleArena.dataset.portPhase)clearPortArena();
   document.getElementById("battleUtility").inert=false;
   document.getElementById("easyBattleControls").inert=false;
@@ -11904,6 +11937,12 @@ function finishBattle(won, message) {
     battleArena.dataset.prismState="settled";
     const strip=document.getElementById("prismBattlePulse");
     if(strip)strip.textContent="The three dials fall still";
+  }
+  if(completedBattle.quiet){
+    battleArena.dataset.quietState="settled";
+    delete battleArena.dataset.quietCount;
+    const strip=document.getElementById("quietBattlePulse");
+    if(strip)strip.textContent="The archive falls silent";
   }
   if(completedBattle.port){
     battleArena.dataset.portState="settled";
@@ -12058,6 +12097,10 @@ function finishBattle(won, message) {
     if(completedBattle.prism){
       const strip=document.getElementById("prismBattlePulse");
       if(strip)strip.textContent=won?"Prismwing reveals the echo":"The dials fade · Try again";
+    }
+    if(completedBattle.quiet){
+      const strip=document.getElementById("quietBattlePulse");
+      if(strip)strip.textContent=won?"Abyssalord answers the signal":"The knock fades · Try again";
     }
     delete battleArena.dataset.finalPresentation;
     battleControls.style.display="none";
@@ -12396,6 +12439,20 @@ function enemyAttack(previousAction = "") {
 
   const condition=conditionTurn("enemy");
   previousAction+=" "+condition.note;
+  const quiet=currentBattle.quiet;
+  const fourth=quiet?.count===4;
+  if(quiet&&(quiet.opening||condition.skip||fourth&&playerIsDefending)){
+    if(fourth&&playerIsDefending){
+      if(!condition.skip)moveVisual("player",surgeFor(currentBattle.enemy).name,"enemy");
+      quiet.caught=true;
+      previousAction+=" Timed Guard echoes the fourth knock! Trench Armour opens.";
+    }else if(quiet.opening)previousAction+=" Abyssalord listens to the echo.";
+    playerIsDefending=false;
+    shieldCapsuleActive=false;
+    battleLog.textContent="TURN "+currentBattle.turn+": "+previousAction;
+    updateBattleSignals();
+    return;
+  }
   const prism=currentBattle.prism;
   const ray=prism?.state==="ray";
   if(prism&&(prism.state==="open"||condition.skip||ray&&playerIsDefending)){
@@ -12521,7 +12578,7 @@ function enemyAttack(previousAction = "") {
     currentBattle.turn-(currentBattle.lastEnemyRoleTurn||-3)>=3;
   const lethal=advancedAI?finishingHit:normalDamage>=currentBattle.playerHP&&!playerIsDefending;
   // Oaklord draws life only through unblocked roots, never a second Team Heal.
-  if(!wave&&!roots&&!dive&&!ice&&!tempest&&!archon&&!fen&&!port&&!prism&&!heat?.surge&&!clearFirewall&&roleReady&&!lethal&&!bossAwakened&&!canBreakGuard){
+  if(!wave&&!roots&&!dive&&!ice&&!tempest&&!archon&&!fen&&!port&&!prism&&!quiet&&!heat?.surge&&!clearFirewall&&roleReady&&!lethal&&!bossAwakened&&!canBreakGuard){
     let roleMessage="",roleCost=40;
     if(role==="tank"&&aboutToBeHit&&!currentBattle.enemyGuard&&currentBattle.enemyHP<currentBattle.enemyMaxHP*0.7){
       currentBattle.enemyGuard=true;
@@ -12566,7 +12623,7 @@ function enemyAttack(previousAction = "") {
       return;
     }
   }
-  const shouldGuard = !wave && !roots && !currentBattle.spire && !ice && !tempest && !archon && !fen && !port && !prism && !heat && !clearFirewall && currentBattle.turn > 1 &&
+  const shouldGuard = !wave && !roots && !currentBattle.spire && !ice && !tempest && !archon && !fen && !port && !prism && !quiet && !heat && !clearFirewall && currentBattle.turn > 1 &&
     currentBattle.enemyHP < currentBattle.enemyMaxHP * 0.47 &&
     aboutToBeHit && !currentBattle.enemyGuard &&
     (advancedAI?!finishingHit:currentBattle.playerHP>normalDamage) &&
@@ -12608,6 +12665,14 @@ function enemyAttack(previousAction = "") {
     damage=Math.max(Math.ceil(minimum),getMoveDamage(enemy,player,strength,true));
     specialMotion=true;
     action=enemy.name+" calls "+wave+" for ";
+  } else if(fourth){
+    damage=Math.max(Math.ceil(currentBattle.playerMaxHP*.31),getMoveDamage(enemy,player,2.2,true));
+    specialMotion=true;
+    action=enemy.name+" uses Trench Eclipse for ";
+  } else if(quiet){
+    damage=normalDamage;
+    enemyCore="physical";
+    action=enemy.name+" knocks on the glass for ";
   } else if(ray){
     damage=Math.max(Math.ceil(currentBattle.playerMaxHP*(.22+.06*prism.lit)),getMoveDamage(enemy,player,1.4+.25*prism.lit,true));
     specialMotion=true;
@@ -12749,7 +12814,7 @@ function enemyAttack(previousAction = "") {
     if(!hit.damage){
       if(archon)previousAction+=finishArchonGuard(currentBattle);
       if(fen)previousAction+=finishFenGuard(currentBattle);
-      if(port||prism){playerIsDefending=false;shieldCapsuleActive=false;}
+      if(port||prism||quiet){playerIsDefending=false;shieldCapsuleActive=false;}
       globalThis.window?.ScanbornBattleFX?.event("player","miss");
       if(currentBattle.easySpeed<=1||!currentBattle.easySpeed)globalThis.window?.scanbornReactions?.notice?.(playerBattleMonster,"MISS");
       battleLog.textContent="TURN "+currentBattle.turn+": "+previousAction+" "+enemy.name+
@@ -12772,7 +12837,7 @@ function enemyAttack(previousAction = "") {
     currentBattle.overload.firewall=false;
     if(archon)previousAction+=finishArchonGuard(currentBattle);
     if(fen)previousAction+=finishFenGuard(currentBattle);
-    if(port||prism){playerIsDefending=false;shieldCapsuleActive=false;}
+    if(port||prism||quiet){playerIsDefending=false;shieldCapsuleActive=false;}
     if(caughtGust){
       previousAction+=" Timed Guard catches a gust!";
       playerIsDefending=false;
@@ -12847,7 +12912,7 @@ function enemyAttack(previousAction = "") {
   // Story guardians use their species' own battle animations.
   const enemyMove=wave?(tide.phase===3?surgeFor(enemy).name:speciesMove(enemy,true)):
     ray?(prism.lit===2?surgeFor(enemy).name:speciesMove(enemy,true)):
-    ice?.whiteout||dive||dominion||sting||cyclone||tempest?.state==="dive"||heat?.surge||roots?.bind?surgeFor(enemy).name:
+    ice?.whiteout||dive||dominion||sting||cyclone||fourth||tempest?.state==="dive"||heat?.surge||roots?.bind?surgeFor(enemy).name:
     usedSpecialty?coreMoves[enemyCore].name:enemyCore==="breaker"?"Rift Breaker":enemyCore?speciesMove(enemy,secondaryMove):
     jamHit?"Signal Jam":specialMotion?bossMember?.bossMove:"Power Strike";
   const feedbackAffinity=!breakingGuard&&(enemyCore||specialMotion)&&globalThis.window?.scanbornReactions
@@ -13169,6 +13234,28 @@ function storyOpponentPlan(id){
     const [trainer,squad,maxLevel,area]=rival;
     return {id,title:area+" · "+trainer,trainer,names:squad.split(" "),maxLevel};
   }
+  if(id.startsWith("quiet:")){
+    if(PUBLIC_BETA_CONTENT_LIMITS)return null;
+    const rival={
+      "quiet:faye":["Pilot Faye","Zephyris Riptalon Coralith",97,"The Undersea"],
+      "quiet:brock":["Diver Brock","Cragclaw Razorfinn Glacierfang",97,"The Undersea"],
+      "quiet:ada":["Rescuer Ada","Tideclaw Gustrel Mossback",97,"The Undersea"],
+      "quiet:luke":["Engineer Luke","Gearmantis Cragclaw Steelarchon",98,"The Undersea"],
+      "quiet:fern":["Medic Fern","Emberfang Luminala Elderbloom",98,"The Undersea"],
+      "quiet:basil":["Collector Basil","Frosthorn Virofang Reefrazor",98,"The Undersea"],
+      "quiet:ness":["Baker Ness","Cindercub Emberfang Infernodrake",99,"Old Genesis"],
+      "quiet:rory":["Courier Rory","Riptalon Blazetail Tempestalon",99,"Old Genesis"],
+      "quiet:cam":["Cadet Cam","Gravolith Ferravex Bouldrake",99,"Old Genesis"],
+      "quiet:may":["Sailor May","Gustrel Coralith Riptalon",99,"Old Genesis"],
+      "quiet:elio":["Archivist Elio","Cindergeist Psionyx Solmystra",100,"Signal Archive"],
+      "quiet:nia":["Scribe Nia","Mourveil Mossback Nebuloom",100,"Signal Archive"],
+      "quiet:lark":["Listener Lark","Terravex Zephyris Prismwing",100,"Signal Archive"],
+      "quiet:ben":["Keeper Ben","Frosttitan Tideclaw Steelarchon",100,"Signal Archive"]
+    }[id];
+    if(!rival)return null;
+    const [trainer,squad,maxLevel,area]=rival;
+    return {id,title:area+" · "+trainer,trainer,names:squad.split(" "),maxLevel};
+  }
   if(id.startsWith("isles:")){
     if(PUBLIC_BETA_CONTENT_LIMITS)return null;
     const rival={
@@ -13446,7 +13533,7 @@ function storyOpponentPlan(id){
   if(id==="duel:titan")return {id,title:"Guardian · "+name,names:[name],maxLevel:56,boss};
   if(id==="duel:tempest")return {id,title:"Guardian · "+name,names:[name],maxLevel:63,boss};
   if(id==="duel:scorpionyx")return {id,title:"Guardian · "+name,names:[name],maxLevel:84,boss};
-  if(id==="star")return {id,title:"Guardian · "+name,names:[name],maxLevel:100,boss};
+  if(id==="star"||id==="deep")return {id,title:"Guardian · "+name,names:[name],maxLevel:100,boss};
   if(id==="dusk")return {id,title:"Guardian · "+name,names:[name],maxLevel:92,boss};
   if(id==="duel:archon")return {id,title:"Guardian · "+name,names:[name],maxLevel:72,boss};
   return {id,title:id==="riven"?"Riven · Emberfang":(boss?"Guardian · ":"Duel · ")+name,names:[name],boss};
@@ -13485,7 +13572,7 @@ function launchArenaEncounter(plan,team,finished,preview){
   // A trained squad can outlevel them. Riven keeps the recorded Lv 1 foe.
   const level=id==="riven"?1:Math.min(team[0].level,plan.maxLevel??50);
   // Apply the regular duel adjustment to later route escapes.
-  const soloDuel=team.length===1&&(id.startsWith("duel:")||id==="dusk"||id==="star"||id==="steps:coralith"||id==="cut:blazetail"||
+  const soloDuel=team.length===1&&(id.startsWith("duel:")||id==="dusk"||id==="star"||id==="deep"||id==="steps:coralith"||id==="cut:blazetail"||
     id==="fern:briarhorn"||id==="copper:ferravex"||id==="escape:5");
   // A solo Tideclaw can face both early Thunder escapes before a second scan.
   const soloEscape=team.length===1&&(id==="pier:voltrix"||id==="escape:1");
@@ -13770,6 +13857,7 @@ function startArenaBattle(tutorial = false, arenaEncounter = null) {
     arenaEncounter?.id==="duel:titan" ? Math.ceil(getMaxHP(enemy)*2.20*(1-starterRelief)) :
     arenaEncounter?.id==="duel:tempest" ? Math.ceil(getMaxHP(enemy)*2*(1-starterRelief)) :
     arenaEncounter?.id==="duel:scorpionyx" ? Math.ceil(getMaxHP(enemy)*2.5*(1-starterRelief)) :
+    arenaEncounter?.id==="deep" ? Math.ceil(getMaxHP(enemy)*2.8*(1-starterRelief)) :
     arenaEncounter?.id==="star" ? Math.ceil(getMaxHP(enemy)*2.6*(1-starterRelief)) :
     arenaEncounter?.id==="dusk" ? Math.ceil(getMaxHP(enemy)*2.5*(1-starterRelief)) :
     arenaEncounter?.id==="duel:archon" ? Math.ceil(getMaxHP(enemy)*2.3*(1-starterRelief)) :
@@ -13821,6 +13909,7 @@ function startArenaBattle(tutorial = false, arenaEncounter = null) {
   if(arenaEncounter?.id==="duel:titan")currentBattle.frost={phase:1,turn:0,next:2,last:0,shard:0};
   if(arenaEncounter?.id==="duel:tempest")currentBattle.tempest={phase:1,turn:0,state:null,dives:0,gusts:0,bonus:0};
   if(arenaEncounter?.id==="duel:scorpionyx")currentBattle.fen={phase:1,turn:0,state:null,petal:false,echo:false,split:false};
+  if(arenaEncounter?.id==="deep")currentBattle.quiet={turn:0,count:0,opening:0,bonus:0};
   if(arenaEncounter?.id==="star")currentBattle.prism={state:null,turn:0,lit:0,opening:0,bonus:0};
   if(arenaEncounter?.id==="dusk")currentBattle.port={phase:1,turn:0,state:null,caught:false,bonus:0};
   if(arenaEncounter?.id==="duel:archon")currentBattle.archon={phase:1,turn:0,state:null,cables:0,bonus:0};
@@ -13880,6 +13969,11 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
 
   const archon=currentBattle.archon;
   const fen=currentBattle.fen;
+  if(currentBattle.quiet?.bonus){
+    effective+=currentBattle.quiet.bonus;
+    blockedMessage+=" Open armour! +"+currentBattle.quiet.bonus+" damage.";
+    currentBattle.quiet.bonus=0;
+  }
   if(currentBattle.prism?.bonus){
     effective+=currentBattle.prism.bonus;
     blockedMessage+=" Open wings! +"+currentBattle.prism.bonus+" damage.";
@@ -14136,7 +14230,7 @@ function resolveOffensiveTurn(action,key){
   }
   // A piercing move can interrupt a charging bind even for slower partners.
   const fenOpening=battle.fen?.state==="bloom"||(battle.fen?.state==="claw"&&moveDefinition(player,key).pierce);
-  if(fenOpening||battle.prism?.state==="open"||battle.port?.state==="stagger"||battle.spire?.grounded||battle.tempest?.state==="eye"||battle.archon?.state==="lift"||(battle.roots?.bind&&moveDefinition(player,key).pierce)||!enemyHasInitiative(player,battle.enemy,key)){act();return;}
+  if(fenOpening||battle.quiet?.opening||battle.prism?.state==="open"||battle.port?.state==="stagger"||battle.spire?.grounded||battle.tempest?.state==="eye"||battle.archon?.state==="lift"||(battle.roots?.bind&&moveDefinition(player,key).pierce)||!enemyHasInitiative(player,battle.enemy,key)){act();return;}
   lockBattleTurn(battle);
   enemyAttack(battle.enemy.name+(coreMoves[key]?.priority<0?" acts first (heavy move charges).":" acts first (Speed)."));
   const firstAction=battleLog.textContent;

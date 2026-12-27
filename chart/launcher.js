@@ -93,6 +93,14 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
     function launchEncounter(id,finished,preview){
       if(active!==frame||!ready||parked||(!preview&&sessionOnly)||!battle||
          typeof id!=='string'||typeof finished!=='function'||!canPlay())return false;
+      const inQuiet=id.startsWith('quiet:')||id==='deep';
+      const quietArea={
+        'quiet:faye':'undersea','quiet:brock':'undersea','quiet:ada':'undersea',
+        'quiet:luke':'undersea','quiet:fern':'undersea','quiet:basil':'undersea',
+        'quiet:ness':'oldtown','quiet:rory':'oldtown','quiet:cam':'oldtown','quiet:may':'oldtown',
+        'quiet:elio':'archive','quiet:nia':'archive','quiet:lark':'archive','quiet:ben':'archive','deep':'archive'
+      }[id];
+      if(inQuiet&&(beta||!quietArea))return false;
       const inIsles=id.startsWith('isles:')||id==='star';
       const isleArea={
         'isles:tavi':'starfall','isles:elle':'starfall','isles:koa':'starfall','isles:niah':'starfall',
@@ -190,6 +198,21 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
         }
         // Rescue and guardian fights reopen from their saved checkpoints.
         // Legacy saves with an open crossing can still rematch the guardian.
+        if(inQuiet){
+          const {deep,roads,star}=p;
+          if(p.area!==quietArea||roads?.active!==-1||star?.done!==true||deep?.arrived!==true||
+             !Array.isArray(roads.won)||![0,1,2,3,4,5,6,7,8,9,10,11].every(i=>roads.won.includes(i)))return false;
+          const first=star.reply==='map'?'west':'east',legacy=deep.quietVersion==null;
+          if(quietArea!=='undersea'&&(deep.met!==true||!legacy&&deep.primed!==true||
+             !Array.isArray(deep.pumps)||!deep.pumps.includes(first)))return false;
+          if(quietArea==='archive'){
+            const both=parts=>Array.isArray(parts)&&parts.includes('west')&&parts.includes('east');
+            if(deep.lyra!==true||deep.record!==true||!both(deep.pumps)||
+               !legacy&&(deep.aid!==true||deep.ferry!==true))return false;
+            // Earlier victories remain valid even on a save without tape seals.
+            if(id==='deep'&&!both(deep.seals)&&!(legacy&&deep.won===true))return false;
+          }
+        }
         if(inIsles){
           const star=p.star,roads=p.roads;
           if(p.area!==isleArea||roads?.active!==-1||star?.arrived!==true||!Array.isArray(roads.won)||
@@ -503,7 +526,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261227-pearl1';
+    frame.src='chart/index.html?v=20261227-quiet1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();

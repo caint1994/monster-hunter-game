@@ -472,7 +472,7 @@ test("the world receives the earned Riven result and saves the relay quest befor
     matchMedia:()=>({matches:true}),performance:{now:()=>42000}});
   const run=s=>vm.runInContext(s,context);
   for(const name of ["genesis","reef-and-hollow","storm-and-ice","wind-and-iron","glassfen","roads","hollow","spire",
-    "last-ferry","sky-below","dusk-and-starfall","undersea-and-emberdeep","wellspring","awakening","world","rivals","duels"]){
+    "last-ferry","sky-below","dusk-and-starfall","quiet-minute","undersea-and-emberdeep","wellspring","awakening","world","rivals","duels"]){
     if(name==="world")run("buildTown=()=>({})");
     run(source("chart/"+name+".js"));
   }
@@ -671,7 +671,7 @@ test("Abyssalord telegraphs each tide before the player acts, rewards a timely G
     await returnToWorld(app);
     const [member]=app.bridge.party().roster;
     assert.ok(member.hp>0&&member.hp<member.max);
-    app.bridge.write(JSON.stringify({stage:4,area:"archive"}));
+    app.bridge.write(quietSlot());
     open(app,"deep");
     assert.equal(arena.moonPhase,undefined);
     assert.equal(arena.moonWave,undefined);
@@ -2331,5 +2331,145 @@ test("Pearl Trench practice, loss, retries and both far-end rematches preserve l
     assert.deepEqual(result,[true],id);
     await returnToWorld(app);
     assert.equal(app.bridge.read(),save);
+  }
+});
+
+function quietSlot(area="archive",extra={}){
+  return JSON.stringify({
+    stage:4,area,roads:{active:-1,won:[0,1,2,3,4,5,6,7,8,9,10,11]},
+    star:{arrived:true,reply:"map",done:true},deep:{quietVersion:1,arrived:true,met:true,primed:true,pumps:["west","east"],
+      lyra:true,aid:true,ferry:true,record:true,seals:["west","east"],...extra}
+  });
+}
+
+test("Undersea, Old Genesis and Signal Archive rivals use fourteen distinct teams, award EXP and preserve the city",async()=>{
+  const trainers=["Pilot Faye","Diver Brock","Rescuer Ada","Engineer Luke","Medic Fern","Collector Basil",
+    "Baker Ness","Courier Rory","Cadet Cam","Sailor May","Archivist Elio","Scribe Nia","Listener Lark","Keeper Ben"];
+  const app=world([{...starter,level:70}]),teams=new Set(),inventory=app.read("monsterInventory");
+  for(const [n,trainer] of trainers.entries()){
+    const save=quietSlot(n<6?"undersea":n<10?"oldtown":"archive",{seals:[]});
+    app.bridge.write(save);
+    const id="quiet:"+trainer.split(" ")[1].toLowerCase(),plan=app.bridge.plan(id);
+    assert.equal(plan.trainer,trainer);
+    assert.equal(plan.title,(n<6?"The Undersea":n<10?"Old Genesis":"Signal Archive")+" · "+trainer);
+    assert.equal(plan.maxLevel,n<3?97:n<6?98:n<10?99:100);
+    assert.equal(plan.names.length,3);assert.equal(new Set(plan.names).size,3);
+    teams.add(plan.names.join(" "));
+    assert.ok(app.bridge.party("centre"));
+    const result=open(app,id);
+    assert.equal(app.el("battleArena").dataset.quietState,undefined);
+    assert.ok(app.el("battleLog").textContent.includes(trainer));
+    await fightWithBreaker(app,result);
+    assert.deepEqual(result,[true],id);
+    assert.ok(Number(metrics(app)["Squad EXP"])>0);
+    await returnToWorld(app);
+    assert.equal(app.bridge.read(),save);
+    assert.deepEqual(collection(app).map(m=>m.barcode),[starter.barcode]);
+  }
+  assert.equal(teams.size,14);assert.deepEqual(app.read("monsterInventory"),inventory);
+  for(const field of ["standardCleared","rivalCleared"])assert.equal(app.read("monsterDiscoveryExpansion")?.[field]||0,0);
+});
+
+async function answerKnock(app,result){
+  for(let i=0;i<45&&!result.length;i++){
+    await app.el(app.el("battleArena").dataset.quietState==="fourth"?"defendButton":"attackButton").click();
+  }
+}
+
+test("The fourth knock only opens the armour on a timed Guard and gives exactly two safe attacks",async()=>{
+  const app=world([{...starter,level:90}]),save=quietSlot(),state=app.el("battleArena").dataset;
+  const pulse=app.el("quietBattlePulse"),log=app.el("battleLog");
+  const hp=()=>parseInt(app.el("playerHealthText").textContent,10);
+  app.bridge.write(save);
+  assert.equal(app.bridge.plan("deep").boss,true);
+  assert.equal(app.bridge.plan("deep").maxLevel,100);
+  const loss=open(app,"deep");
+  assert.equal(state.moonPhase,undefined);
+  for(let i=1;i<=3;i++){
+    assert.equal(state.quietCount,String(i));
+    assert.equal(state.quietState,"count");
+    await app.el(i===3?"defendButton":"attackButton").click();
+  }
+  assert.equal(state.quietState,"fourth");
+  assert.match(pulse.textContent,/Guard now/);
+  await app.el("attackButton").click();
+  assert.match(log.textContent,/Trench Eclipse/);
+  assert.equal(state.quietCount,"1");
+  for(let i=0;i<45&&!loss.length;i++)await app.el("attackButton").click();
+  assert.deepEqual(loss,[false]);
+  await returnToWorld(app);
+  assert.equal(state.quietState,undefined);assert.equal(state.quietCount,undefined);assert.equal(pulse.hidden,true);
+  assert.equal(collection(app)[0].xp,starter.xp);
+  for(const archived of [save,quietSlot("archive",{won:true,seals:undefined,quietVersion:undefined})]){
+    app.bridge.write(archived);
+    assert.ok(app.bridge.party("centre"));
+    const result=open(app,"deep");
+    assert.equal(pulse.hidden,false);
+    for(let i=1;i<=3;i++){
+      assert.equal(state.quietCount,String(i));
+      await app.el("attackButton").click();
+    }
+    const health=hp();
+    await app.el("defendButton").click();
+    assert.match(log.textContent,/Timed Guard/);
+    assert.equal(hp(),health);
+    for(let left=2;left>0;left--){
+      assert.equal(state.quietState,"open");
+      assert.ok(pulse.textContent.includes(left+" left"));
+      await app.el("attackButton").click();
+      assert.equal(hp(),health);
+      assert.equal(log.textContent.match(/Open armour!/g)?.length,1);
+    }
+    assert.equal(state.quietCount,"1");
+    await app.el("attackButton").click();
+    assert.doesNotMatch(log.textContent,/Open armour!/);
+    await answerKnock(app,result);
+    assert.deepEqual(result,[true]);
+    assert.equal(state.quietState,"settled");
+    assert.ok(Number(metrics(app)["Squad EXP"])>0);
+    await returnToWorld(app);
+    assert.equal(app.bridge.read(),archived);
+    assert.deepEqual(collection(app).map(m=>m.barcode),[starter.barcode]);
+  }
+});
+
+test("Abyssalord keeps the outcome hidden until the final animation finishes",async()=>{
+  const app=world([{...starter,level:92}],{manualBattleClock:true});
+  app.browserWindow.matchMedia=()=>({matches:false});
+  app.bridge.write(quietSlot());
+  const result=open(app,"deep"),pulse=app.el("quietBattlePulse");
+  for(let i=0;i<45&&!result.length;i++){
+    await app.el(app.el("battleArena").dataset.quietState==="fourth"?"defendButton":"attackButton").click();
+    while(app.nextBattleDelay() && app.nextBattleDelay()!==3600)app.advanceBattle();
+  }
+  assert.deepEqual(result,[true]);
+  assert.equal(app.nextBattleDelay(),3600);
+  assert.equal(app.el("battleResult").style.display,"none");
+  assert.doesNotMatch(pulse.textContent,/answers the signal|Try again/);
+  app.advanceBattle();
+  assert.equal(app.el("battleResult").style.display,"block");
+  assert.match(pulse.textContent,/answers the signal/);
+});
+
+test("A single Tideclaw can defeat the archive guardian at any level using only Guard and its first move",async()=>{
+  for(const level of [1,35,50,75,90,100])for(const seed of [1,2]){
+    const app=world([{...starter,level}],{random:frostRandom(seed)});
+    app.bridge.write(quietSlot());
+    const result=open(app,"deep");
+    await answerKnock(app,result);
+    assert.deepEqual(result,[true],"Level "+level+" seed "+seed);
+  }
+});
+
+test("Undersea practice never changes real health, EXP, inventory or save",async()=>{
+  const app=world([{...starter,level:93}]),before=Array.from(app.storage);
+  for(const id of ["quiet:","quiet:Ada","quiet:ben:1","quiet:unknown"])assert.equal(app.bridge.plan(id),null);
+  for(const id of ["quiet:faye","quiet:may","quiet:ben","deep"]){
+    const result=[];
+    assert.equal(app.bridge.practice(id,win=>result.push(win)),true);
+    if(id==="deep")await answerKnock(app,result);else await fightWithBreaker(app,result);
+    assert.deepEqual(result,[true],id);
+    await returnToWorld(app);
+    assert.deepEqual(Array.from(app.storage),before);
   }
 });

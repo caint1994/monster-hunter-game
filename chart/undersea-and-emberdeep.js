@@ -578,37 +578,54 @@ function drawUndersea(c,t,{pumps=[],found=false,done=false}={},map=world){
 'use strict';
 // Chapter 13 keeps the city memory separate from chapter-one state.
 let deepPreview=false;
-const deepStops={undersea:[31,44],oldtown:[22,18],archive:[13,19]};
+// Preserve the old centre of each map inside the wider neighbourhoods.
+const deepOffsets={undersea:36,oldtown:22,archive:24};
+const deepStops={undersea:[67,44],oldtown:[44,18],archive:[37,19]};
 const inDeep=(id=scene)=>['undersea','oldtown','archive'].includes(id);
 const deepMapPath=()=>progress.star.reply==='map';
 const pumpOrder=(reply=progress.star.reply)=>reply==='map'?['west','east']:['east','west'];
 const pumpNames={west:'West pump',east:'East pump'};
-function newDeep(){return {arrived:false,met:false,pumps:[],lyra:false,record:false,won:false,done:false,found:false,letter:false}}
+function newDeep(){
+ return {arrived:false,met:false,pumps:[],lyra:false,record:false,won:false,done:false,found:false,letter:false,
+  quietVersion:1,primed:false,reserve:false,aid:false,ferry:false,seals:[],rivals:[],drops:[],used:0}
+}
 function restoreDeep(data,ready,reply){
  const s=newDeep(),v=data.deep;
  if(!ready||v?.arrived!==true)return s;
  s.arrived=true;s.met=v.met===true;
- const [first,second]=pumpOrder(reply);
- if(s.met&&Array.isArray(v.pumps)&&v.pumps.includes(first)){
-  s.pumps=[first];s.lyra=v.lyra===true;s.record=s.lyra&&v.record===true;
-  if(s.record&&v.pumps.includes(second))s.pumps.push(second)
+ const [first,second]=pumpOrder(reply),legacy=v.quietVersion==null;
+ // Honour old pumps, the original rescue and a won battle independently.
+ // No new reward or trainer victory is granted during migration.
+ const pumps=Array.isArray(v.pumps)?v.pumps:[];
+ s.primed=s.met&&(v.primed===true||legacy&&pumps.includes(first));
+ s.reserve=s.met&&v.reserve===true;
+ if(s.primed&&pumps.includes(first)){
+  s.pumps=[first];s.lyra=v.lyra===true;
+  s.aid=s.lyra&&(v.aid===true||legacy&&v.record===true);
+  s.ferry=s.lyra&&(v.ferry===true||legacy&&v.record===true);
+  s.record=s.aid&&s.ferry&&v.record===true;
+  if(s.record&&pumps.includes(second))s.pumps.push(second)
  }
- s.won=s.pumps.length===2&&v.won===true;s.done=s.won&&v.done===true;
+ if(s.pumps.length===2)s.seals=['west','east'].filter(k=>legacy&&v.won===true||Array.isArray(v.seals)&&v.seals.includes(k));
+ s.won=s.seals.length===2&&v.won===true;s.done=s.won&&v.done===true;
  s.found=v.found===true;s.letter=s.found&&s.pumps.length>0&&v.letter===true;
+ quietMinute.restore(s,v);
  return s
 }
 function deepChart(id){
- if(id==='archive')return maps.archive=maps.archive??buildArchive();
- if(id==='oldtown')return maps.oldtown=maps.oldtown??makeMemory();
+ if(id==='archive')return maps.archive??=widenQuietCity(id,buildArchive());
+ if(id==='oldtown')return maps.oldtown??=widenQuietCity(id,makeMemory());
  const open=progress.deep.pumps.length===2;
- return maps[open?'deepOn':'deepOff']=maps[open?'deepOn':'deepOff']??buildUndersea(open)
+ return maps[open?'deepOn':'deepOff']??=widenQuietCity(id,buildUndersea(open))
 }
 function deepBeings(){
- return scene==='oldtown'?[{kind:'memoryLyra',skin:'lyra',x:17,y:16}]:scene==='undersea'?[{kind:'deepMarina',skin:'marina',x:33,y:37},{kind:'deepRiven',skin:'riven',x:45,y:29}]:[]
+ const hosts=scene==='oldtown'?[{kind:'memoryLyra',skin:'lyra',x:39,y:16}]:scene==='undersea'?
+  [{kind:'deepMarina',skin:'marina',x:69,y:37},{kind:'deepRiven',skin:'riven',x:81,y:29}]:[];
+ return [...hosts,...quietMinute.people()]
 }
 function deepSites(){
  const s=progress.deep;
- const site=(kind,name,x,y,w,h,action='Check')=>({kind,name,x,y,w,h,action,type:'site'});
+ const site=(kind,name,x,y,w,h,action='Check')=>({kind,name,x:x+deepOffsets[scene],y,w,h,action,type:'site'});
  if(scene==='archive')return [site('sealExit','The Undersea',13,22,90,18,'Leave'),
   {...site('abyss',s.won?'Heartstone':'Abyssalord',13,12,152,124,s.won?'Listen':'Meet'),type:'guardian'}];
  if(scene==='oldtown')return [
@@ -625,14 +642,18 @@ function deepSites(){
 }
 function deepGoal(){
  const s=progress.deep,m=deepMapPath(),goal=(target,title)=>({target,title});
+ if(scene==='archive'&&s.seals.length<2)return !s.seals.includes('west')?goal('tapeWest','Play the west reel'):goal('tapeEast','Find the fourth pulse');
  if(scene==='archive')return s.done?goal('abyss','Depart for Emberdeep'):goal('abyss',s.won?'Hear the heartbeat':'Face Abyssalord');
  if(scene==='oldtown'){
   if(!s.lyra)return goal('memoryLyra','Find Dr. Lyra');
+  if(!s.aid&&(m||s.ferry))return goal('aidDesk','Pack the relief kits');
+  if(!s.ferry)return goal('lastFerry','Board the last ferry');
   if(!s.record)return m?goal('oldBeacon','Light the beacon'):goal('oldArena','Power the arena');
   if(s.found&&!s.letter)return goal('oldHome','Open the cottage');
   return goal('goBack','Return to today')
  }
  if(!s.met)return m?goal('deepMarina','Find Marina'):goal('deepRiven','Check in with Riven');
+ if(!s.primed)return m?goal('launchSlip','Free the lifeboat'):goal('gridCabin','Restart the grid');
  if(!s.pumps.length)return goal(pumpOrder()[0]+'Pump','Fix the '+pumpOrder()[0]+' pump');
  if(!s.record)return goal('timeBell','Rewind the clock');
  if(s.pumps.length===1)return goal(pumpOrder()[1]+'Pump','Fix the '+pumpOrder()[1]+' pump');
@@ -643,7 +664,12 @@ function deepGoal(){
 }
 function deepLog(){
  const s=progress.deep,m=deepMapPath();
- return [[s.met,m?'Meet Marina by the clock':'Find Riven at the east gate'],[s.pumps.length>0,'Restore the '+pumpOrder()[0]+' pump'],[s.lyra,'Visit Genesis at 11:59'],[s.record,m?'Light the evacuation beacon':'Restore the arena shelter'],[s.pumps.length===2,'Restore the '+pumpOrder()[1]+' pump'],[s.done,'Hear the archive’s last signal'],[s.letter,'Extra  ·  The locked cottage']]
+ return [[s.met,m?'Meet Marina by the clock':'Find Riven at the east gate'],
+  [s.primed,m?'Release the lifeboat':'Restore backup power'],[s.pumps.length>0,'Restore the '+pumpOrder()[0]+' pump'],
+  [s.lyra,'Visit Genesis at 11:59'],[s.aid&&s.ferry,'Help the clinic and the last ferry'],
+  [s.record,m?'Light the evacuation beacon':'Restore the arena shelter'],
+  [s.pumps.length===2,'Restore the '+pumpOrder()[1]+' pump'],[s.seals.length===2,'Archive recordings  ·  '+s.seals.length+'/2'],
+  [s.done,'Hear the fourth knock'],[s.letter,'Extra  ·  The locked cottage']]
 }
 function previewDeep(){
  if(chartBeta)return;
@@ -655,7 +681,11 @@ function previewDeep(){
 }
 function startDeep(reply){
  if(!deepPreview||!previewMode||modal?.type!=='deepIntro'||!['map','warn'].includes(reply))return;
- progress.star.reply=reply;takeRoad(11)
+ progress.star.reply=reply;
+ // Chapter preview starts at the descent. The saved crossing is untouched.
+ progress.roads.won.push(11);progress.roads.trench={...newTrench(),step:9};
+ progress.roads.active=11;progress.roads.back=false;
+ placeRoad(true);divePearl(true)
 }
 function divePearl(east){
  if(!onRoad()||progress.roads.active!==11)return;
@@ -666,7 +696,7 @@ function divePearl(east){
 function landDeep(){
  if(modal?.type!=='dive'||!onRoad()||progress.roads.active!==11)return;
  const s=progress.deep,first=!s.arrived;s.arrived=true;
- enterRegion('undersea',31,44,'up');
+ enterRegion('undersea',67,44,'up');
  toast(first?'Chapter 13  ·  The Quiet Minute':'The Undersea')
 }
 function deepGuide(who,lines){
@@ -678,8 +708,8 @@ function jumpDeep(back=false){
 }
 function finishJump(){
  if(modal?.type!=='timeJump')return;
- if(modal.back){enterRegion('undersea',31,30,'down');toast('The Undersea  ·  Today')}
- else{enterRegion('oldtown',22,18,'up');toast('A memory  ·  One minute to midnight')}
+ if(modal.back){enterRegion('undersea',67,30,'down');toast('The Undersea  ·  Today')}
+ else{enterRegion('oldtown',44,18,'up');toast('A memory  ·  One minute to midnight')}
 }
 function meetDeep(o){
  const m=deepMapPath(),s=progress.deep;
@@ -691,7 +721,7 @@ function meetDeep(o){
    if(!s.met&&m!==marina)return deepGuide(who,m?'The diving bell landed right on target. Marina is waiting by the clock.':'The lab is sealed. Riven found a way round the lock at the east gate.');
    if(!s.met){
     s.met=true;remember();
-    return deepGuide(who,m?['Lyra got your coordinates. She sent me down in the first bell. Look at the fountain. That’s our city, right down to the crack in the stone.','The west pump runs the clock. Join the pipes to get it turning. Then we can look back at the minute Genesis sank.']:['Your warning sealed the lab gates. We came down in the old service pod. Did you hear the knocking inside the hull?','The east pump is still running on reserve power. Join the pipes. If the clock starts, we can see who was here at 11:59.'])
+    return deepGuide(who,m?['Lyra got your coordinates. She sent me down in the first bell. Look at the fountain. That’s our city, right down to the crack in the stone.','An empty lifeboat is caught in the west pump. Free it at the slipway and we can see the minute Genesis sank.']:['Your warning sealed the lab gates. We came down in the old service pod. Did you hear the knocking inside the hull?','The service cable ends at the grid cabin. Restore the backup line and we can use the east pump to reach 11:59.'])
    }
    if(!marina&&!s.found)return talk('riven',['There’s something glinting below the west pump. Could be the key to one of the old houses.'],'Search the shore',()=>go('oldKey'));
    return deepGuide(who,s.record?'You can still visit that minute at the clock. Whatever you saw there was saved in the stone.':'The clock can show us a minute from the past. Your own city and your partner stay as they are.')
@@ -699,6 +729,7 @@ function meetDeep(o){
   case 'westPump':case 'eastPump':{
    const side=o.kind==='westPump'?'west':'east';
    if(!s.met)return deepGuide(m?'marina':'riven','The control lever is missing. Check in with the dive team first.');
+   if(!s.primed)return deepGuide(m?'marina':'riven',m?'Free the boat at the slipway before opening the intake.':'The backup circuit needs two live fuses. Check the grid cabin.');
    if(side!==pumpOrder()[0]&&!s.record)return deepGuide('marina','This control panel has gone dark. We need the signal from the old city.');
    return openPump(side)
   }
@@ -712,14 +743,13 @@ function meetDeep(o){
   case 'goBack':return jumpDeep(true);
   case 'memoryLyra':
    if(!s.lyra){s.lyra=true;remember()}
-   return deepGuide('lyra',s.record?'Thank you. The last boat is away. The fountain will take you home.':m?['You can see me? Then the glass kept a minute of our city. The evacuation boats are out there, but the lighthouse has gone dark.','Take Tideclaw to the lighthouse. Send our three-pulse signal. The same signal you learnt in the new Genesis.']:['I heard your warning through the lab door. The water is rising. If we shut that door we’ll cut power to the shelter.','Take Tideclaw to the arena. Use the relay there to keep its doors open for the last families.']);
+   return deepGuide('lyra',s.record?'Thank you. The last boat is away. The fountain will take you home.':m?['You can see me? Then the glass kept a minute of our city. The evacuation boats are out there, but the lighthouse has gone dark.','Pack the clinic supplies. The last boat is still at the jetty. Once everyone is aboard, send the lighthouse signal.']:['I heard your warning through the lab door. The water is rising. If we shut that door we’ll cut power to the shelter.','Check the ferry manifest and take food from the clinic. Then we can use the arena relay to hold the shelter open.']);
   case 'oldBeacon':case 'oldArena':{
    const light=o.kind==='oldBeacon';
    if(!s.lyra)return deepGuide('lyra','Come to the lab. We have less than a minute.');
    if(light!==m)return deepGuide('lyra',light?'The lighthouse still has power. It’s the shelter we need.':'The shelter has a full battery. The boats at sea need our signal.');
-   if(s.record)return deepGuide('lyra','The last boat is clear. The signal is safe.');
-   s.record=true;remember();
-   return deepGuide('lyra',[m?'Tideclaw strikes the bell three times. A long line of little lights turns towards home.':'Tideclaw touches the cable. Every seat in the arena lights up as the last family hurries in.','There. A fourth knock. Something below the foundations answered us. The clock has kept its signal for your other pump.'])
+   if(!s.aid||!s.ferry)return deepGuide('lyra','The last boat still needs supplies and a head count. There’s time to do both.');
+   return quietMinute.signal(light)
   }
   case 'oldMarket':return talk('marina',['A chalkboard still hangs by the till. “Market closed. Take the fruit with you. There are blankets in the arena.”']);
   case 'oldHome':
@@ -728,24 +758,25 @@ function meetDeep(o){
    return talk('marina',['Inside is a postcard addressed to the next keeper. “We took the names of our streets with us. When the children asked where we were going, I said home.”','There’s a picture of the new Genesis on the back. My grandmother drew it on the boat.'],'Keep postcard',()=>go('goBack'));
   case 'signalLab':
    if(s.pumps.length<2)return deepGuide('marina','Both gauges need to be glowing before the archive can unseal.');
-   return enterRegion('archive',13,19,'up');
-  case 'sealExit':return enterRegion('undersea',24,18,'down');
+   return enterRegion('archive',37,19,'up');
+  case 'sealExit':return enterRegion('undersea',60,18,'down');
   case 'abyss':
    if(s.done)return openPanel('deepEnd');
    if(s.won)return playPulse();
-   return talk('marina',['Abyssalord has kept this room dry all these years. It won’t trust the glass to a stranger.',(useHostArena()?'Watch the Scanner Overload meter. When it fills, you can use a power or unleash Signature Surge.':'When the vault goes dark, guard against Trench Eclipse. Time it right and you’ll fully charge Scanner Overload.')],'Face Abyssalord',()=>{openPanel('trainingBattle',{deep:true});beginTrainingBattle()})
+   if(s.seals.length<2)return deepGuide('marina','The two recorders are still running. Listen to the signals on both sides of the glass.');
+   return talk('marina',['Abyssalord has kept this room dry all these years. It won’t trust the glass to a stranger.',(useHostArena()?'Count three knocks, then Guard on the fourth. That opens its armour for two turns. Save a strong move for the opening.':'When the vault goes dark, guard against Trench Eclipse. Time it right and you’ll fully charge Scanner Overload.')],'Face Abyssalord',()=>quietMinute.battle())
  }
 }
 function endDeepBattle(won){
  if(scene!=='archive'||modal?.type!=='trainingBattle'||!modal.deep)return;
  closePanel();stageFade=now;
- if(won===true){progress.deep.won=true;remember();playPulse()}
+ if(won===true&&progress.deep.seals.length===2){progress.deep.won=true;remember();playPulse()}
  else toast('Check your team’s HP. Return to the glass to try again.');
  draw()
 }
 function playPulse(){openPanel('resonance',{started:now})}
 function hearPulse(){
- if(modal?.type!=='resonance')return;
+ if(modal?.type!=='resonance'||!progress.deep.won||scene!=='archive')return;
  talk('marina',['The fourth knock was Abyssalord. It was guiding the boats from below. Everyone made it out.','They built Genesis again on higher ground. And there’s something else. That sound underneath the knocking… it’s coming from a crack in the seabed.','The stone is warm. On its back is one word, written in Lyra’s hand. Emberdeep.'],'Keep the Heartstone',()=>{progress.deep.done=true;remember();openPanel('deepEnd')})
 }
 ;
@@ -782,7 +813,7 @@ function pipeFlow(d){
 }
 function openPump(side){
  const s=progress.deep;
- if(scene!=='undersea'||!s.met||!pumpRoutes[side]||side!==pumpOrder()[0]&&!s.record)return;
+ if(scene!=='undersea'||!s.primed||!pumpRoutes[side]||side!==pumpOrder()[0]&&!s.record)return;
  const board=pumpRoutes[side];
  openPanel('pump',{side,tiles:[...board.tiles],focus:board.path[0],hint:-1,turns:0,keys:false,started:now})
 }
@@ -1066,7 +1097,7 @@ function drawArchive(c,t){
 // ── deep-film.js ──
 'use strict';
 function cityLens(x,y,w,h,t,echo=false){
- const map=echo?deepChart('oldtown'):deepChart('undersea');
+ const map=deepChart(echo?'oldtown':'undersea').core;
  const scale=Math.max(w/map.cv.width,h/map.cv.height,Math.min(w/468,h/385));
  const ax=clamp(w/2-(echo?360:504)*scale,w-map.cv.width*scale,0);
  const ay=clamp(h*.5-(echo?232:258)*scale,h-map.cv.height*scale,0);
@@ -1091,7 +1122,7 @@ function descent(w,h,t){
   glassFish(g,dx-56,((j*97+z*51+1930-drift/11)%(h*1.2))-30,q,1+(j%3)*.58,j%3?'#16447088':'#42ded9a9',t+46*j)
  }
  // The top of the glass dome comes into view as the bell reaches the landing.
- const depth=starEase((t-1820)/2960),map=deepChart('undersea');
+ const depth=starEase((t-1820)/2960),map=deepChart('undersea').core;
  const y=h*(1-depth*.32);
  g.save();g.globalAlpha=depth;g.imageSmoothingEnabled=false;
  const zoom=Math.max(w/794,h/836);g.translate(cx-504*zoom,y);g.scale(zoom,zoom);
@@ -1207,7 +1238,7 @@ function deepPanel(d){
   text(progress.deep.letter?'Marina’s postcard is in your journal.':progress.deep.found?'The brass key fits the old cottage.':'A brass key lies on the west shore.',mid,sy+30,14,cream,'center',600,a);
   text('The Heartstone unlocks Route 13.',mid,sy+53,13,aqua,'center',700,a);
   button(l,by-bh-9,a*.55-4,bh,'Take Route 13',()=>takeRoad(12));
-  button(l+a*.55+4,by-bh-9,a*.45-4,bh,'Explore city',()=>enterRegion('undersea',24,18,'down'),'subtle');
+  button(l+a*.55+4,by-bh-9,a*.45-4,bh,'Explore city',()=>enterRegion('undersea',60,18,'down'),'subtle');
   button(l,by,a*.48-4,bh,'World map',openAtlas,'sea');
   button(l+a*.48+4,by,a*.52-4,bh,previewMode?'Exit preview':'Title screen',()=>openPanel('title'),'subtle')
  }
@@ -2066,8 +2097,8 @@ function previewKiln(){
  if(chartBeta)return;
  previewDeep();deepPreview=false;kilnPreview=true;
  progress.roads.won.push(11);progress.roads.notes.push(11);
- progress.deep={...newDeep(),arrived:true,met:true,pumps:pumpOrder(),lyra:true,record:true,won:true,done:true};
- progress.area='undersea';place('undersea',24,18,'down');openPanel('kilnIntro')
+ progress.deep={...newDeep(),arrived:true,met:true,primed:true,pumps:pumpOrder(),lyra:true,aid:true,ferry:true,record:true,seals:['west','east'],won:true,done:true};
+ progress.area='undersea';place('undersea',60,18,'down');openPanel('kilnIntro')
 }
 function startKiln(town=false){
  if(!previewMode||!kilnPreview||modal?.type!=='kilnIntro')return;
@@ -2078,7 +2109,7 @@ function startKiln(town=false){
 }
 function crossRift(east){
  if(!onRoad()||progress.roads.active!==12||!progress.deep.done)return;
- if(!east){enterRegion('undersea',24,18,'down');toast('The Undersea  ·  Signal Archive');return}
+ if(!east){enterRegion('undersea',60,18,'down');toast('The Undersea  ·  Signal Archive');return}
  if(progress.roads.won.includes(12))openPanel('riftLift',{started:now})
 }
 function stepIntoKiln(){

@@ -3411,3 +3411,118 @@ for(const reply of ['map','warn'])test(engineName+' / Pearl Trench, The Fourth K
   assert.deepEqual(errors,[])
  }finally{await context.close()}
 });
+
+for(const reply of ['map','warn'])test(engineName+' / The Quiet Minute, three expanded districts and '+reply+' rescue',{timeout:165000},async()=>{
+ const [,options]=profiles.find(([name])=>/portrait/.test(name))||profiles[0];
+ const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ try{
+  await isolate(context);
+  const save=straitCheckpoint();
+  save.area='dusk';save.dusk={arrived:true,met:true,clock:true,west:true,east:true,rescue:2,gears:2,won:true,lit:true,lantern:true,done:true,pin:true,bottle:true};save.field.cleared.push(10);
+  save.roads.won.push(9);save.roads.strait={step:9,beam:'blue'};
+  save.area='starfall';save.roads.active=11;save.roads.won.push(10);
+  save.roads.shoals={step:9,letter:'sky'};save.field.cleared.push(11);
+  save.star={arrived:true,met:true,tuned:['star','sun','moon'],won:true,reply,done:true};
+  save.roads.won.push(11);save.roads.active=-1;save.roads.trench={step:9};
+  save.field.cleared.push(12);save.area='undersea';save.deep={arrived:true};
+  // The old central landing has moved 36 tiles to the east.
+  save.bookmark={scene:'undersea',road:-1,x:31,y:44,dir:'up'};
+  await context.addInitScript(save=>{
+   if(window!==window.top||localStorage.getItem('scanbornLostChartV1'))return;
+   const lead={barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:67,xp:10,attack:23,defence:19};
+   localStorage.setItem('monsterCollection',JSON.stringify([lead]));
+   localStorage.setItem('scanbornStoryPartyV1',JSON.stringify({order:[lead.barcode],hp:[[lead.barcode,5]]}));
+   localStorage.setItem('scanbornLostChartV1',JSON.stringify(save));
+  },save);
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
+  async function story(){
+   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
+   return page.frames().find(f=>f.url().includes('/chart/index.html'))
+  }
+  let frame=await story();
+  async function tap(label){
+   const position=await frame.evaluate(label=>{
+    draw();
+    const b=buttons.find(o=>o.label===label);
+    if(!b)throw Error('Missing '+label+' in '+buttons.map(o=>o.label).join(', '));
+    return {x:b.x+b.w/2,y:b.y+b.h/2}
+   },label);
+   const canvas=frame.locator('#world');
+   if(options.hasTouch)await canvas.tap({position});else await canvas.click({position})
+  }
+  const visit=(id,expected)=>frame.evaluate(([id,expected])=>{
+   go(id);
+   for(let i=0;i<950&&(step||route.length||arrive);i++)moveFrame(160);
+   draw();
+   const result=modal?.page||modal?.type||scene;
+   if(result!==expected)throw Error(id+' reached '+result+' instead of '+expected)
+  },[id,expected]);
+  const m=reply==='map',first=m?'west':'east',second=m?'east':'west';
+  const reload=async()=>{await page.reload({waitUntil:'domcontentloaded'});frame=await story()};
+  const status=()=>frame.evaluate(()=>[scene,objective().target,progress.deep.drops.length,progress.deep.used,walkable(player.x,player.y)]);
+  const pipe=async side=>{
+   await visit(side+'Pump','pump');
+   await frame.evaluate(()=>{
+    const cfg=pumpRoutes[modal.side];
+    for(const i of cfg.path)for(let j=0;j<4&&modal.tiles[i]!==cfg.target[i];j++)pumpInput(i);
+    if(!pipeFlow(modal).lit)throw Error('Pump did not connect');
+    draw()
+   })
+  };
+  const explore=async (size,count,finds)=>frame.evaluate(([size,count,finds])=>{
+   if(world.W!==size)throw Error(scene+' width '+world.W);
+   const reach=(o,page)=>{
+    go(o.kind);
+    for(let i=0;i<950&&(step||route.length||arrive);i++)moveFrame(160);
+    if(modal?.page!==page)throw Error('Unreachable '+o.kind+' at '+o.x+','+o.y);
+    draw()
+   };
+   const divers=quietMinute.people(),drops=quietMinute.items().filter(o=>o.guide);
+   if(divers.length!==count||drops.length!==finds)throw Error('Missing divers or drops in '+scene);
+   for(const a of divers)reach(a,'duel');
+   for(const o of drops)reach(o,'find')
+  },[size,count,finds]);
+  assert.deepEqual(await frame.evaluate(()=>[scene,player.x,player.y,progress.star.reply]),['undersea',67,44,reply]);
+  await visit(m?'deepMarina':'deepRiven','dialogue');
+  await visit(m?'launchSlip':'gridCabin',m?'launch':'grid');
+  for(const label of m?['Pin','Crank','Brake']:['Left','Middle','Right'])await tap(label);
+  await tap('Explore');await tap('Dive map');await tap('Rivals');await tap('Finds');await tap('Log');
+  await tap(m?'▷  Lifeboat slip':'▷  Grid cabin');await tap('Replay puzzle');
+  await frame.evaluate(()=>[0,1,2].forEach(quietMinute.choose));
+  await tap('Back to log');
+  await explore(135,6,12);
+  await tap('Keep exploring');await tap('Dive map');await tap('Heal · Kit ×12');
+  await visit('diveInn','rest');await tap('Rest for free');
+  await visit('oldKey','dialogue');await pipe(first);
+  await visit('timeBell','timeJump');await tap('Step through');await visit('memoryLyra','dialogue');
+  await visit('aidDesk','aid');await tap('Blanket');await tap('Soup');await tap('Bread');
+  await reload();
+  assert.deepEqual(await status(),['oldtown','lastFerry',12,1,true]);
+  await visit('lastFerry','ferry');await tap('Group 2');await tap('Group 1');await tap('Group 3');
+  await visit(m?'oldBeacon':'oldArena',m?'light':'shelter');
+  for(let i=0;i<3;i++)await tap(m?'Flash':'Pulse');
+  await tap('Listen');
+  await visit('soupHouse','rest');await explore(120,4,8);
+  await visit('oldHome','dialogue');await visit('goBack','timeJump');await tap('Step through');
+  await pipe(second);await visit('signalLab','archive');
+  await visit('tapeWest','west');await tap('Mint');await tap('Gold');await tap('Rose');
+  await reload();
+  assert.deepEqual(await status(),['archive','tapeEast',20,1,true]);
+  await visit('tapeEast','east');await tap('Rose');await tap('Gold');await tap('Mint');await tap('Gold');
+  await visit('recordNook','rest');await explore(75,4,8);
+  await tap('See the window');await tap('Back to Finds');await tap('Stained glass');
+  await visit('abyss','dialogue');
+  // The arena suite plays the actual fight. Check the saved result and return path here.
+  await frame.evaluate(()=>{openPanel('trainingBattle',{deep:true});endDeepBattle(true)});
+  await tap('Listen');await frame.evaluate(()=>{while(modal?.type==='dialogue')advance()});
+  await reload();
+  assert.deepEqual(await frame.evaluate(()=>[scene,progress.deep.done,progress.deep.letter,progress.deep.drops.length,progress.star.reply]),
+   ['archive',true,true,28,reply]);
+  await visit('abyss','deepEnd');await tap('Take Route 13');
+  assert.deepEqual(await frame.evaluate(()=>[scene,progress.roads.active]),['trail',12]);
+  assert.deepEqual((await collection(page)).map(m=>m.barcode),['FIRST-HUNT']);
+  assert.deepEqual(errors,[])
+ }finally{await context.close()}
+});
