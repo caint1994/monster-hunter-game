@@ -60,6 +60,22 @@ export function connectCloud(createClient, {anonymous = false} = {}) {
   };
 }
 
+// ST lives outside the cloud save. Only receipts from the account RPCs may
+// update the displayed balance. Never interpret a missing response as zero.
+function tokenWallet(data) {
+  if (!Number.isSafeInteger(data?.balance) || data.balance < 0 ||
+      !Number.isSafeInteger(data.version) || data.version < 0 ||
+      !Array.isArray(data.history) || data.history.length > 10) throw Error("Wallet unavailable");
+  const history = data.history.map(entry => {
+    const {kind, amount, at} = entry ?? {};
+    if (!Number.isSafeInteger(amount) || typeof at !== "string" || !Number.isFinite(Date.parse(at)) ||
+        !(kind === "credit" && amount > 0 || kind === "stone" && amount === -1000 ||
+          kind === "energy" && amount === -50)) throw Error("Invalid token receipt");
+    return {kind, amount, at};
+  });
+  return {balance:data.balance, version:data.version, history};
+}
+
 export function cloudTransport(client, bindToken) {
   async function verify(expectedUser) {
     const session = await client.auth.getSession();
@@ -167,6 +183,26 @@ export function cloudTransport(client, bindToken) {
       }
       validateSnapshot(data.payload);
       return data;
+    },
+    async seekerWallet(userId) {
+      const request = await verify(userId);
+      const {data, error} = await request.rpc("scanborn_seeker_wallet", {p_expected_user:userId});
+      if (error) throw error;
+      return tokenWallet(data);
+    },
+    async spendTokens(userId, item, requestId, version) {
+      if (!["energy","stone"].includes(item) || typeof requestId !== "string" ||
+          !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(requestId) ||
+          !Number.isSafeInteger(version) || version < 0) throw Error("Invalid token request");
+      const request = await verify(userId);
+      const {data, error} = await request.rpc("scanborn_spend_tokens", {
+        p_expected_user:userId, p_item:item, p_request_id:requestId, p_expected_version:version
+      });
+      if (error) throw error;
+      if (!["spent","replayed","insufficient","changed","full"].includes(data?.status) ||
+          (["spent","replayed"].includes(data.status) && data.version <= version))
+        throw Error("Unconfirmed token spend");
+      return {...tokenWallet(data), status:data.status};
     },
     async krakenorStone(userId, story) {
       const request = await verify(userId);

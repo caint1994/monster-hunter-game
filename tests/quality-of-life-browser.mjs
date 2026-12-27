@@ -2371,6 +2371,16 @@ test("Secondary pages mobile regression: grouped navigation and ten polished scr
   await page.locator("#marketCategoryFilter").selectOption("battle");
   assert.equal(await page.locator("#marketplaceList article:visible").count(),3);
   await fit("marketplaceSection");
+  await page.locator("#stShowTokens").click();
+  assert.equal(await page.locator("#stSignIn").isVisible(),true);
+  assert.equal(await page.locator("#stRefresh").isVisible(),false);
+  assert.equal(await page.locator("#stBuyEnergy").isDisabled(),true);
+  assert.equal(await page.locator("#stBuyStone").isDisabled(),true);
+  await page.locator("#stPacks summary").click();
+  assert.equal(await page.locator("#stPacks button,#stPacks a,#stPacks form").count(),0);
+  await fit("marketplaceSection");
+  await page.locator("#stShowSupplies").click();
+  assert.equal(await page.locator("#marketplaceList article:visible").count(),3);
   await openMenu();await menu.locator("[data-menu-destination=reserve]").click();
   assert.equal(await page.locator("#sanctuaryOverview").isVisible(),true);
   assert.match(await page.locator("#sanctuaryCounts").textContent(),/1 stored · 2 active/);
