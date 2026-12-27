@@ -2369,7 +2369,12 @@ test('Club Cup uses saved squads, resumes a lost turn and returns from the Arena
       assert.equal((await cup(a)).history.length,1);
       at('2026-12-30T11:00:00Z');
       await btn('Refresh tournament').click();
+      await panel.getByRole('button',{name:'Draw',exact:true}).click();
       await btn('Play tournament match').click();
+      await btn('Pause').click();
+      await btn('Resume battle').waitFor();
+      await panel.getByRole('button',{name:'Draw',exact:true}).click();
+      await btn('Resume battle').click();
       await page.locator('#attackButton').click();
       await btn('Return to Cup').click({timeout:24000});
       await panel.getByText('Victory',{exact:true}).waitFor();

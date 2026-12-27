@@ -212,7 +212,9 @@ export function openCup({shell,page,request,onClose}){
     const winner=s.trophies.find(t=>t.week===s.week);
     const banner=winner?node("section","cc-hero cc-winner",stack(tag("Club Champion"),title(who(winner)),
       hint(formats[s.format][0])),medal()):drawSummary();
-    return [banner,bar,...(f?.playable&&round===s.round&&!active()?[main("Play tournament match",()=>challenge(f.opponent,true))]:[]),
+    const action=active()?main("Resume battle",startBattle):
+      f?.playable&&round===s.round&&main("Play tournament match",()=>challenge(f.opponent,true));
+    return [banner,bar,action,
       ...rows,!rows.length&&card(note("Pairings appear when this round opens.")),rules()];
   }
   function ranks(){
@@ -277,7 +279,7 @@ export function openCup({shell,page,request,onClose}){
   function stopBattle(){
     if(!playing)return;
     send=null;
-    arena.stop();playing=false;
+    arena.stop();playing=false;lastInput=Date.now();
     if(!closed){
       window.showSection("hunterClubsSection","board");
       root.showModal();
@@ -305,6 +307,7 @@ export function openCup({shell,page,request,onClose}){
       const ranked=s.match.ranked;
       stopBattle();
       if(action==="dismiss"){s.match=null;tab=ranked?"Draw":"Cup";shownRound=0}
+      else tab="Cup"; // Return to Resume and Concede even when launched from Draw.
       paint(true);void load();return;
     }
     if(active())void load({action:"move",week:s.week,id:s.match.id,seq:s.match.eventSeq,move:action==="exit"?"concede":move});
@@ -331,6 +334,7 @@ export function openCup({shell,page,request,onClose}){
         if(s.match&&s.match.id===event.id&&arena.present(s.match))return;
         stopBattle();status.textContent="Your battle has ended. Check the draw for results.";
       }
+      if(event.move==="concede"&&s.applied)status.textContent="Battle conceded. See Trophies for your results.";
       paint(!silent);
       if(event.action==="challenge"&&active()&&s.applied)startBattle();
     }catch(e){
