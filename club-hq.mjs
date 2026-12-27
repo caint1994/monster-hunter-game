@@ -71,7 +71,7 @@ export function openHeadquarters({shell,club,self,request,snapshot,find,onClose}
   veil.hidden=true;
   document.body.append(root);
   let stopped=false,joined=false,seq=0,channel=[],focus=null,panel="",person=null;
-  let timer,expire,hideHint,lastActivity=Date.now(),lastSent=0,queued=null,busy=false,dirty=false,arrival=false;
+  let timer,nextSync=Infinity,expire,hideHint,lastActivity=Date.now(),lastSent=0,queued=null,busy=false,dirty=false,arrival=false;
   let world;
   const abort=new AbortController();
   const listen=(obj,name,f)=>obj.addEventListener(name,f,{signal:abort.signal});
@@ -220,8 +220,13 @@ export function openHeadquarters({shell,club,self,request,snapshot,find,onClose}
   }
   function queue(ms){
     if(!joined||stopped||busy)return;
+    // Steering produces an arrival on every tile. It may bring a visit
+    // update forward but must never postpone an earlier one.
+    const now=performance.now(),due=Math.max(now+ms,lastSent+550);
+    if(due>=nextSync)return;
     clearTimeout(timer);
-    timer=setTimeout(()=>void sync("sync"),Math.max(ms,550-(performance.now()-lastSent)));
+    nextSync=due;
+    timer=setTimeout(()=>{nextSync=Infinity;void sync("sync")},due-now);
   }
   function sendGesture(kind){
     if(!joined||!Object.hasOwn(gestures,kind))return;

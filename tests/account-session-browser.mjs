@@ -2021,6 +2021,13 @@ test('Club HQ is opt-in, shows verified visitors and exits cleanly on revoked ac
     await button('Wave').click();
     await hq.getByText(/Wave sent/).waitFor();
     assert.equal(visits.at(-1).p_emote,'wave');
+    // Continuous steering along the long east path must share a position
+    // before the visitor stops walking, even on low frame-rate phones.
+    await page.keyboard.down('ArrowRight');
+    try{
+      await page.waitForFunction(()=>JSON.parse(localStorage.getItem('__fixture_calls')).some(
+        x=>x.rpc==='scanborn_club_hq'&&x.args.p_action==='sync'&&x.args.p_x>14&&x.args.p_x<30));
+    }finally{await page.keyboard.up('ArrowRight')}
     await button('Seekers here').click();
     await button('View Sora').click();
     await hq.getByText('Tideclaw').waitFor();
