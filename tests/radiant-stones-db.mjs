@@ -16,6 +16,92 @@ export async function checkRadiantStones({check, owner, ids, asUser, rpc, row, s
   };
   const denied = {code:'42501'};
 
+  // Filtered fields sent by the game. Older completions have no echoes or
+  // knockVersion. A new win can be redeemed before choosing a way home.
+  const legacy = {
+    stage:4, forged:true, rang:true, shell:true, visited:true, wins:['rivenReef','nella'],
+    advice:true, crest:true, message:true,
+    fire:{won:true,crown:true}, wood:{victory:true,read:true}, storm:{won:true,reply:'lyra'},
+    ice:{won:true,decoded:true}, wind:{won:true,read:true}, iron:{won:true,home:true},
+    fen:{won:true,plant:'wood'}, dusk:{won:true,done:true}, star:{won:true,reply:'map'},
+    deep:{won:true,done:true}, kiln:{won:true,call:'home',done:true},
+    origin:{won:true,lit:['west','east','north'],bridge:true,knocks:3,answer:true,done:true},
+    roads:{won:Array.from({length:15},(_,i)=>i)},
+    finale:{arrived:true,met:true,seals:['reef','crater','hollow'],open:true,won:true}
+  };
+  const victory = {
+    ...legacy, storm:{won:true,reply:'terra'}, fen:{won:true,plant:'fen'}, star:{won:true,reply:'warn'},
+    kiln:{...legacy.kiln,call:'below'}, origin:{...legacy.origin,lit:['east','west','north']},
+    finale:{...legacy.finale,seals:['hollow','reef','crater'],knockVersion:1,echoes:5}
+  };
+  const name = 'scanborn_claim_krakenor_stone';
+  const award = (story=victory,user='alice') => rpc(user,name,[ids[user],story]);
+  const ineligible = {status:'ineligible',available:false};
+  const issued = {status:'issued',available:true};
+  const spent = {status:'already_claimed',available:false};
+
+  await check('only an active verified owner with a collection and full Sky Vault victory can claim', async () => {
+    for (const user of ['anonymous','unverified','banned','deleted'])
+      await assert.rejects(award(victory,user),denied);
+    await assert.rejects(rpc(null,name,[ids.alice,victory],'anon'),denied);
+    await assert.rejects(rpc('bob',name,[ids.alice,victory]),denied);
+    await assert.rejects(rpc('alice',name,[null,victory]),denied);
+    assert.deepEqual(await award(victory,'developer'),ineligible);
+    for (const monsters of [[],[{...specimen,donated:true}], [{...specimen,name:'Unknown'}]]) {
+      await seed(monsters);
+      assert.deepEqual(await award(),ineligible);
+    }
+    await seed([specimen]);
+    const before = await row();
+    for (const story of [
+      null, {}, {finale:{won:true}}, {...victory,previewMode:true}, {...victory,guest_ticket:'bad'},
+      {...victory,storm:{}}, {...victory,roads:{won:[14]}}, {...victory,origin:legacy.origin},
+      {...victory,roads:{won:[...victory.roads.won,14]}}, {...victory,star:{won:false,reply:'map'}},
+      ...[{won:false},{won:'true'},{open:false},{seals:['reef','reef','hollow']},
+        {echoes:4},{echoes:undefined},{knockVersion:0},{knockVersion:undefined}].map(fields =>
+          ({...victory,finale:{...victory.finale,...fields}}))
+    ]) assert.deepEqual(await award(story),ineligible);
+    assert.deepEqual(await row(),before);
+    assert.equal(await balance(),0);
+  });
+
+  await check('concurrent wins, legacy saves and replay after Mythical conversion share one Krakenor stone', async () => {
+    const guardian = {...specimen,name:'Krakenor',familyId:'mythwater',rarity:'Mythical'};
+    await seed([guardian]);
+    const before = await row();
+    const receipts = await Promise.all([award(),award(legacy),award(),award()]);
+    assert.deepEqual(receipts.map(r=>r.status).sort(),['already_claimed','already_claimed','already_claimed','issued']);
+    assert.ok(receipts.every(r=>r.available));
+    assert.equal(await balance(),1);
+    assert.equal(await balance('bob'),0);
+    assert.deepEqual(await row(),before);
+    assert.deepEqual(await convert(),{status:'converted',revision:8});
+    assert.deepEqual(JSON.parse((await row()).payload.data.monsterCollection),[{...guardian,radiant:true}]);
+    assert.deepEqual(await award(),spent);
+    assert.deepEqual(await award(legacy),spent);
+    assert.equal(await balance(),0);
+    assert.equal((await owner.query('select * from private.radiant_stones')).rowCount,1);
+  });
+
+  await check('one guest ticket cannot reward two accounts, even when imported simultaneously', async () => {
+    const guest = {...legacy,guest_ticket:'327a9f64-849c-4312-9036-c23f09c87e12'};
+    await owner.query('update public.player_saves set payload=$1',[snapshot({monsterCollection:JSON.stringify([specimen])})]);
+    const accounts = ['alice','bob'];
+    const results = await Promise.all(accounts.map(user=>award(guest,user)));
+    const winner = results.findIndex(r=>r.status==='issued');
+    assert.notEqual(winner,-1);
+    const loser = 1-winner;
+    assert.deepEqual(results[winner],issued);
+    assert.deepEqual(results[loser],ineligible);
+    assert.deepEqual(await award(guest,accounts[winner]),{status:'already_claimed',available:true});
+    assert.deepEqual(await award(guest,accounts[loser]),ineligible);
+    assert.equal(await balance(accounts[loser]),0);
+    assert.deepEqual(await award(victory,accounts[loser]),issued);
+    assert.deepEqual(await award(guest,accounts[loser]),ineligible);
+    assert.equal(await balance('alice'),1);
+    assert.equal(await balance('bob'),1);
+  });
+
   await check('Radiant Stones cannot be created by guests, save edits or developer gifts', async () => {
     for (const user of ['anonymous','unverified','banned','deleted']) {
       await assert.rejects(balance(user),denied);

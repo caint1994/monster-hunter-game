@@ -1,0 +1,103 @@
+/* Sky Vault. Two gold chains disappear separately as the sky lightens.
+   The live strip names the fourth beat as well as highlighting Guard. */
+#battleArena[data-vault-state] {
+  --vault-height:clamp(128px,29vw + 52px,205px);
+  --vault-rim:#ffdd93;
+  --vault-sky:#32295e;
+  --vault-dawn:#d6809d;
+  --vault-deep:#0a2344;
+  --vault-west:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 150' preserveAspectRatio='none'><path d='M44 -4Q92 49 168 56' fill='none' stroke='%23221032' stroke-width='8'/><path d='M44 -4Q92 49 168 56' fill='none' stroke='%23ffcf72' stroke-width='5' stroke-dasharray='7 2'/><path d='M44 -4Q92 49 168 56' fill='none' stroke='%23683437' stroke-width='2' stroke-dasharray='4 5'/><path d='M165 48l6 8-6 8-6-8Z' fill='%23ffb555' stroke='%23fff9bb' stroke-width='2'/></svg>");
+  --vault-east:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 150' preserveAspectRatio='none'><path d='M316 -4Q268 49 192 56' fill='none' stroke='%23221032' stroke-width='8'/><path d='M316 -4Q268 49 192 56' fill='none' stroke='%23ffcf72' stroke-width='5' stroke-dasharray='7 2'/><path d='M316 -4Q268 49 192 56' fill='none' stroke='%23683437' stroke-width='2' stroke-dasharray='4 5'/><path d='M195 48l6 8-6 8-6-8Z' fill='%23ffb555' stroke='%23fff9bb' stroke-width='2'/></svg>")
+}
+#battleArena[data-vault-chains="1"] {
+  --vault-west:none;--vault-sky:#364078;--vault-dawn:#ffbd8c
+}
+#battleArena[data-vault-chains="0"] {
+  --vault-west:none;--vault-east:none;--vault-sky:#3773a0;--vault-dawn:#fff4b6
+}
+#battleArena[data-vault-state="undertow"] {
+  --vault-sky:#45215a;--vault-rim:#fff3b6;--vault-dawn:#e35164;--vault-deep:#461533
+}
+#battleArena[data-vault-state="warning"] {--vault-rim:#ffbc91}
+#battleArena:is([data-vault-state="open"],[data-vault-state="free"]) {--vault-rim:#a2ffed;--vault-deep:#063f53}
+#battleArena[data-vault-state] #vaultBattlePulse:not([hidden]) {
+  box-sizing:border-box;display:flex;align-items:center;justify-content:center;
+  min-height:27px;margin:0 0 4px;padding:3px 2px;color:var(--vault-rim);border-block:1px solid;
+  background:linear-gradient(110deg,var(--vault-sky),var(--vault-deep) 24% 76%,var(--vault-sky));
+  text-align:center;font-weight:800;font-size:clamp(11px,3.2vw,14px);line-height:1.25
+}
+#battleArena[data-vault-state="undertow"] #battleControls #defendButton:enabled {
+  background:#69233f;color:#fff7b0;border-color:var(--vault-rim);
+  box-shadow:inset 0 0 0 2px var(--vault-rim)
+}
+#battleArena[data-vault-state="open"] #battleControls button.core-move:enabled,
+#battleArena[data-vault-state="open"] #overloadPanel > summary {
+  color:white;background:#0b495a;box-shadow:inset 0 0 0 1px var(--vault-rim)
+}
+#battleArena[data-vault-state] .battle-stage-3d {
+  background:linear-gradient(var(--vault-sky),#0a1531 54%);border-color:var(--vault-rim)
+}
+#battleArena[data-vault-state] .battle-stage-3d .battle-monster {
+  background:linear-gradient(#0b112673,transparent 22% 42%,#0b1331e6 68%,#081631);
+  border:1px solid #ceeaff3b;text-shadow:0 1px 3px #000
+}
+#battleArena[data-vault-state] :is(#playerBattleMonster,#enemyBattleMonster)>:is(h3,p) {
+  position:relative;color:white;background:#07152ddb;border-radius:3px;opacity:1
+}
+#battleArena[data-vault-state] .battle-stage-3d::before,
+#battleArena[data-vault-state] .battle-stage-3d::after {
+  content:"";position:absolute;inset:0 0 auto;width:100%;height:var(--vault-height);
+  z-index:-1;pointer-events:none;transform:none;opacity:1
+}
+/* A wheel of stars above the sea, behind two stairways and the paired towers. */
+#battleArena[data-vault-state] .battle-stage-3d::before {
+  background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 150' preserveAspectRatio='none'><defs><g id='tower'><path fill='%231b1d43' d='M0 0H19V10H25V22H19V81L36 69V43H41V21L47 7L53 21V43H58V75L70 80V63H76V54H81V68H86V80H111V86H126V92H138V98H148V104H160V111H0Z'/><path d='M5 16H23M7 21H21M17 31V79M37 47H57M42 44V25L47 14L52 25V44M54 50V73M86 82H108V88H123V94H135V100H145V106H157' stroke='%23e8a962' stroke-width='2' fill='none'/><path d='M11 30V68M44 52V74M61 84V93M77 72V88M101 89V99' stroke='%23505999' stroke-width='5'/><path d='M14 117H81M42 120H68M25 131H37M115 116H130M80 129H141M112 133H127M157 129H181M136 114H157M5 144H59' stroke='%2358b9ca' stroke-width='2'/><path fill='%23fff6b2' d='M28 20l1 4 4 1-4 1-1 4-1-4-4-1 4-1ZM119 19l1 6 6 1-6 1-1 6-1-6-6-1 6-1ZM63 8h2v2h-2ZM87 26h2v2h-2ZM136 5h2v2h-2ZM95 42h2v2h-2Z'/></g></defs><g fill='none' stroke='%23ffdf90'><circle cx='180' cy='56' r='51'/><circle cx='180' cy='56' r='45' stroke-width='5' stroke-dasharray='1 6'/><circle cx='180' cy='56' r='37'/><path d='M180 1V112M126 56H234M143 19L217 93M143 93L217 19'/></g><path fill='%23fff6b4' d='M180 16L186 48L213 56L186 64L180 96L174 64L147 56L174 48Z'/><use href='%23tower'/><use href='%23tower' transform='translate(360 0) scale(-1 1)'/></svg>") center/100% 100% no-repeat,
+    radial-gradient(ellipse 12% 4% at 50% 77%,var(--vault-dawn),transparent),
+    radial-gradient(ellipse 22% 48% at 50% 37%,var(--vault-dawn),transparent),
+    linear-gradient(var(--vault-sky) 13%,var(--vault-dawn) 67%,#215589 68%,var(--vault-deep))
+}
+#battleArena[data-vault-state] .battle-stage-3d::after {
+  background-image:var(--vault-west),var(--vault-east);
+  background-repeat:no-repeat;background-size:100% 100%
+}
+@media (prefers-reduced-motion:no-preference) {
+  #battleArena[data-vault-state="undertow"] .battle-stage-3d::after {
+    animation:vault-strain 1.6s ease-in-out infinite alternate
+  }
+  @keyframes vault-strain {to{transform:translateY(-4%);filter:brightness(1.4)}}
+  .scanborn-reduced-motion #battleArena[data-vault-state] .battle-stage-3d::after {animation:none}
+}
+/* Keep all nine actions in reach on a 320 x 568 phone. */
+@media (max-width:360px) and (max-height:600px){
+  :root:not(.scanborn-large-text) #battleArena[data-vault-state] #compactBattleControls #battleControls {
+    grid-template-rows:54px 54px 44px
+  }
+  #battleArena[data-vault-state] #battleUtility {margin-bottom:3px;gap:3px}
+}
+/* The wider phone layout puts the buttons beside the duel. */
+@media (orientation:landscape) and (min-width:651px) and (max-height:540px){
+  body:has(#battleSection[style*="block"] #battleArena[data-vault-state]) {padding:4px max(4px,env(safe-area-inset-right)) 4px max(4px,env(safe-area-inset-left))}
+  .game:has(#battleArena[data-vault-state]) {display:flex;flex-direction:column}
+  .game #battleSection:has(#battleArena[data-vault-state]) {order:-2;padding:4px!important;margin:0}
+  #battleArena[data-vault-state] {--vault-height:130px}
+  #battleArena[data-vault-state] #battleUtility {grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:3px}
+  #battleArena[data-vault-state] #battleUtility #overloadPanel {grid-column:auto}
+  #battleArena[data-vault-state] #battleUtility summary {font-size:12px}
+  #battleArena[data-vault-state] .battle-stage-3d {
+    grid-template-columns:repeat(2,minmax(0,1fr)) 43%;gap:4px;padding:4px
+  }
+  #battleArena[data-vault-state] .battle-stage-3d::before,
+  #battleArena[data-vault-state] .battle-stage-3d::after {width:57%}
+  #battleArena[data-vault-state] :is(.battle-versus,#battleMessageStrip) {grid-column:1/3}
+  #battleArena[data-vault-state] .battle-stage-3d .battle-versus {margin-top:32px}
+  #battleArena[data-vault-state] .battle-stage-3d .battle-monster {padding:3px}
+  #battleArena[data-vault-state] .battle-monster>h3,
+  #battleArena[data-vault-state] .type-identity-row :is(.monster-family-label,small) {display:none}
+  #battleArena[data-vault-state] .battle-monster .creature-artwork {min-height:0!important}
+  #battleArena[data-vault-state] .battle-monster .creature-artwork>img {height:86px!important}
+  #battleArena[data-vault-state] .battle-monster p {margin:2px 0;font-size:11px;line-height:1.2}
+  #battleArena[data-vault-state] .signal-label {margin:3px 0;font-size:9px}
+  #battleArena[data-vault-state] .battle-monster .health-bar {height:9px;margin:4px 0 0}
+  #battleArena[data-vault-state] #compactBattleControls {grid-row:1/3;grid-column:3;align-self:center}
+  :root:not(.scanborn-large-text) #battleArena[data-vault-state] #compactBattleControls #battleControls button {font-size:11px;padding:4px 2px}
+}

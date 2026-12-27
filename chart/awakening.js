@@ -11,10 +11,10 @@ const vaultArtwork=(()=>{
   blue='#152958',bay='#205080',pool='#197da1',aqua='#34d5e2',mint='#87ffeb',foam='#dcffed',
   berry='#923965',rose='#e25365',blush='#ffa2ba',peach='#ffbea2',petal='#ffe2dc';
  const seals={reef:['#38c8ff','#9df9ff','#1c659f'],crater:['#ff6457','#ffcf78','#a82a45'],hollow:['#54f5a5','#daff95','#158679']};
- function canvas(W,H,seed){
-  const w=W*16,h=H*16,X=w/2,cv=tileCanvas(w,h),c=cv.getContext('2d'),rng=prng(seed),n=m=>floor(m*rng());
+ function canvas(W,H,seed,X){
+  const w=W*16,h=H*16,cv=tileCanvas(w,h),c=cv.getContext('2d'),rng=prng(seed),n=m=>floor(m*rng());
   const im=c.createImageData(w,h),pix=new Uint32Array(im.data.buffer),rgba=new Uint8Array(4),value=new Uint32Array(rgba.buffer),palette=Object.create(null);
-  const solid=new Set(),blocked=new Set(),lights=[],stars=[],falls=[],torches=[],rays=[];
+  const solid=new Set(),blocked=new Set(),lights=[],stars=[],falls=[],torches=[],relics=[];
   function paint(hex){
    if(typeof hex==='number')return hex;
    if(!palette[hex]){
@@ -184,12 +184,15 @@ const vaultArtwork=(()=>{
   function backdrop(){
    sky(139,57);
    for(let [x,y,a] of [[23,168,31],[233,202,48],[402,206,23],[773,179,31],[916,206,38],[1111,181,52]])farFort(x,y,a,0);
-   for(let k=0;k<4;k++){
-    const base=[265,423,651,895][k];
+   for(let k=0;k<7;k++){
+    const base=[265,423,651,895,1110,1350,1560][k];
     for(let j=0;j<2;j++)for(let x=-32;x<w+67;x+=55+n(103)){
      const y=base+j*77+n(39)+38*sin(.017*x+k);
-     cloud(x,y,82+n(86),35+n(45),k)
+     cloud(x,y,82+n(86),35+n(45),min(k,3))
     }
+   }
+   for(let [x,y,a] of [[1270,185,33],[1450,216,41],[1816,188,68],[2060,215,50],[1630,760,58],[2030,929,54],[1310,1255,50],[441,1130,62],[58,1145,49],[1470,1520,42]]){
+    farFort(x,y,a,y<240?0:1);cascade(x-9,y+2,17,140+n(55))
    }
    for(let x=0;x<w;x+=20+n(63)){
     const y=331+n(394),a=7+n(34);
@@ -236,8 +239,9 @@ const vaultArtwork=(()=>{
     r(a+B*dy-2,b-B*dx-1,4,1,gold)
    }
   }
+  let paving;
   function flag(x,y,path=false){
-   const p=path?['#3c456b','#3c4164','#404a72','#585b87']:['#24263f','#292b47','#2e2d4d','#434363'];
+   const p=path?['#3c456b','#3c4164','#404a72','#585b87']:(paving||['#24263f','#292b47','#2e2d4d','#434363']);
    r(x,y,16,16,onyx);r(x+1,y+1,15,15,p[n(3)]);
    r(x+1,y+1,14,1,p[3]);r(x+1,y+2,1,11,p[3]);r(x+2+n(8),y+3+n(10),1+n(5),1,p[1]);
    if(!n(11))for(let j=0;j<4;j++)r(x+11-j*2,y+15-j*2,3,1,shade)
@@ -329,17 +333,245 @@ const vaultArtwork=(()=>{
    }
    if(pair)wing(x,y,-s,a,b,false)
   }
+  // Bridge corners need open rails where one run meets another.
+  function joint(a,b){
+   const x=a*16+24,y=b*16+24;
+   disk(x,y,30,30,ink);disk(x,y,29,29,brass);disk(x,y,27,27,shade);
+   for(let i=0;i<8;i++){
+    const q=i*PI/4;
+    line(x,y,x+23*cos(q),y+23*sin(q),slate,2);disk(x+23*cos(q),y+23*sin(q),1,1,gold)
+   }
+   arc(x,y,19,19,indigo);arc(x,y,16,16,brass);gem(x,y,4,8,mint)
+  }
+  // A moored post boat below the archipelago. Its sail carries four stars.
+  function skiff(x,y){
+   chain(x-78,y-9,x-135,y-117,21);
+   chain(x+82,y-12,x+182,y-125,32);
+   rect(x-3,y-131,7,134,bronze);r(x-1,y-130,2,132,gold);
+   for(let j=0;j<24;j++){
+    r(x+4,y-132+j,39-abs(12-j),1,j<4||j>20?gold:berry);
+    if(j<18)r(x+11+j,y-132+j,2,1,gold)
+   }
+   for(let d of [-1,1]){
+    for(let j=0;j<83;j++){
+     const f=j/82,L=round(53*(.13+.87*f)+10*sin(PI*f));
+     const a=d===1?x+5:x-5-L,b=y-109+j;
+     r(a-1,b,L+2,1,ink);r(a,b,L,1,d===1?gold:petal);
+     r(a+3,b,L-6,1,d===1?rose:ivory);
+     r(a+4,b,round(L*.33),1,d===1?berry:peach)
+    }
+    for(let j=0;j<2;j++)glint(x+d*(17+j*16),y-49-j*7,6,d===1?butter:rose);
+    wing(x+d*51,y-8,d,39,26,false)
+   }
+   for(let i=0;i<28;i++){
+    const a=round(74-38*(i/27)**1.6);
+    r(x-a-1,y-15+i,2*a+3,1,ink);r(x-a,y-15+i,2*a+1,1,i%8?bronze:amber);
+    if(i<5)r(x-a,y-15+i,2*a+1,1,gold)
+   }
+   for(let i=-4;i<=4;i++){bowl(x+i*13,y-3,3,3,mint);r(x+i*13-1,y+4,2,5,brass)}
+   trim(x-26,y+11,52,4);gem(x,y+16,4,10,aqua);
+   for(let i=0;i<7;i++)r(x-48+n(16),y+22+n(18),50+n(32),1,ice)
+  }
+  function orrery(tx,ty){
+   const x=tx*16+8,y=ty*16+14;
+   tiles(tx-3,ty-2,tx+3,ty,false);
+   for(let d of [-1,1]){
+    obelisk(x+d*45,y-4,16,47);
+    chain(x+d*45,y-48,x+d*18,y-23,11)
+   }
+   bowl(x,y-4,44,10,indigo);bowl(x,y-12,32,8,bay);
+   for(let i=-1;i<=1;i++)gem(x+15*i,y-22,6,11,gold);
+   const v=y-72;
+   for(let a=43;a>1;a--)disk(x,v,a,a,mix(indigo,bay,1-a/43));
+   for(let j=0;j<36;j++)glint(x-24+n(48),v-25+n(49),n(3),ice);
+   for(let d of [-1,1])for(let j=0;j<380;j++){
+    const t=TAU*j/380;
+    const a=x+50*cos(t),b=v+26*sin(t)+d*32*cos(t);
+    r(a-2,b-2,4,4,bronze);r(a-1,b-1,3,3,d<0?gold:butter)
+   }
+   disk(x,v,11,11,brass);disk(x,v,10,10,gold);disk(x-2,v-2,8,8,ivory);
+   arc(x,v,48,48,gold,2);
+   for(let [a,b,hue] of [[36,32,blush],[-42,-24,aqua],[0,-48,gold]]){
+    bowl(x+a,v+b,6,6,hue);glint(x+a-2,v+b-3,2,white)
+   }
+   glow(x,v,83,'#ffe09877')
+  }
+  function whirlpool(x,y,a){
+   for(let i=a;i>0;i--)disk(x,y,i,round(i*.57),mix(bay,ink,1-i/a));
+   for(let j=0;j<6;j++)for(let i=0;i<480;i++){
+    const s=i/480,t=j*TAU/6+s*6,radius=8+s*a*.9;
+    const u=x+radius*cos(t),v=y+radius*.57*sin(t);
+    r(u,v,2,2,j%2?pool:bay);
+    if(!n(3))r(u,v,1+n(4),1,n(5)?aqua:white)
+   }
+   for(let j=0;j<110;j++){
+    const t=rng()*TAU,ra=a*(1.08+.25*rng());
+    r(x+ra*cos(t),y+ra*.57*sin(t),n(7)+1,1,n(3)?pool:aqua)
+   }
+  }
+  // Each district has its own glazed paving. A strip of brass picks out the
+  // continuous path, leaving the inner courts and side balconies to explore.
+  function district(theme){
+   paving={
+    jade:['#163948','#1b4552','#204854','#2a6771'],
+    wine:['#3c2848','#4a3051','#523352','#805171'],
+    dusk:['#2b2457','#32285e','#3a336a','#67588c'],
+    sea:['#152e55','#193769','#19395e','#305d91']
+   }[theme]
+  }
+  function garden(tx,ty,coral=false){
+   const x=tx*16+8,y=ty*16+11;
+   const pal=coral?['#542558','#9c3767','#d94c6d','#ff986e','#ffe29e']:['#183556','#19615e','#1c9981','#57d897','#deffbc'];
+   tiles(tx-1,ty-2,tx+1,ty,false);
+   bowl(x,y-3,20,6,indigo);bowl(x,y-8,17,5,pal[0]);
+   for(let i=-1;i<2;i++){
+    line(x,y-9,x+i*14,y-31,bronze,5);
+    line(x,y-10,x+i*14,y-32,brass,2)
+   }
+   for(let [dx,dy,d] of [[0,36,19],[11,26,15],[-11,25,15],[-5,44,14],[4,31,14]]){
+    const a=x+dx+n(5)-2,b=y-dy-n(4);
+    disk(a,b,d,d-3,ink);
+    for(let i=0;i<4;i++)disk(a-i,b-i*2,d-1-i,d-4-i*2,pal[i]);
+    for(let i=0;i<43;i++){
+     const u=n(d*2-4)-d+2,v=n(d*2-4)-d+2;
+     if(u*u+v*v<d*d*.68)r(a+u,b+v,1+n(3),2,pal[min(4,max(0,2-round(v/5)+n(2)))])
+    }
+   }
+   for(let i=0;i<12;i++)r(x-21+n(40),y-6+n(8),2,1,pal[3])
+  }
+  function poolCourt(a,b,u,v){
+   const x=(a+u+1)*8,y=(b+v+1)*8,w=(u-a+1)*8-4,h=(v-b+1)*8-4;
+   tiles(a,b,u,v,false);
+   for(let [d,p] of [[3,ink],[2,gold],[1,amber],[-1,indigo],[-3,bay],[-5,pool],[-7,blue]]){
+    disk(x,y,w+d,h+d,p)
+   }
+   for(let j=0;j<230;j++){
+    const t=n(1024)*TAU/1024,q=sqrt(rng())*.82;
+    r(x+w*q*cos(t),y+h*q*sin(t),2+n(6),1,n(5)?bay:aqua)
+   }
+   for(let j=-1;j<=1;j++){
+    const u=x+j*w*.5,v=y+j*h*.17;
+    disk(u,v,8,4,'#208a7d');disk(u-2,v-1,6,2,'#5cd399');
+    if(j!==0)for(let i=-2;i<=2;i++){
+     line(u,v,u+i*3,v-7+abs(i)*2,i%2?blush:petal,2);r(u,v-4,2,3,butter)
+    }
+   }
+   arc(x,y,w-9,h-9,aqua,1,PI,PI*1.54);glow(x,y,w,'#51cbff44')
+  }
+  function geode(tx,ty,k=mint){
+   const x=tx*16+8,y=ty*16+9;
+   tiles(tx-1,ty-1,tx+1,ty,false);
+   bowl(x,y-1,18,6,ink);
+   for(let j of [-1,1,0]){
+    const d=j?10+n(6):24;
+    gem(x+j*11,y-d,6,d,k);
+    glint(x+j*11-2,y-d-4,3,white)
+   }
+   glow(x,y-23,44,k+'66')
+  }
+  function belfry(tx,ty,k=gold){
+   const x=tx*16+8,y=ty*16+11;
+   tiles(tx-1,ty-4,tx+1,ty,false);
+   if(k===mint){
+    // A glass hourglass in place of the citadel's stone houses.
+    for(let d of [-1,1])obelisk(x+d*15,y,12,55);
+    for(let j=0;j<51;j++){
+     const a=round(abs(25-j)*.5),v=y-61+j;
+     r(x-a-1,v,a*2+3,1,indigo);r(x-a,v,a*2+1,1,ice);
+     if(a>1)r(x-a+1,v,a*2-1,1,j>9&&j<24||j>40?gold:pool)
+    }
+    trim(x-20,y-66,41,5);trim(x-20,y-11,41,6);
+    for(let j=0;j<4;j++)r(x,y-34+4*j,1,2,butter);
+    gem(x,y-72,6,10,aqua);glow(x,y-38,37,'#6cdcf74d');
+    return
+   }
+   for(let d of [-1,1])obelisk(x+d*15,y,13,45);
+   rect(x-13,y-53,26,53,ink);
+   for(let j=-1;j<=1;j++)r(x+j*8-2,y-45,5,32,j===0?k:brass);
+   for(let j=0;j<4;j++)trim(x-15,y-48+j*12,31,4);
+   trim(x-23,y-57,47,6);
+   const dome=tx%3===1;
+   for(let j=0;j<=36;j++){
+    const a=dome?round(20*sqrt(1-(j/36)**2)):round(22*(1-j/36)**1.4);
+    r(x-a-1,y-58-j,a*2+3,1,ink);
+    r(x-a,y-58-j,a*2+1,1,dome?bay:shade);r(x-a,y-58-j,a,1,dome?pool:slate);
+    if(j%10===0)r(x-a,y-58-j,a*2+1,1,brass);
+    r(x-a,y-58-j,2,1,gold)
+   }
+   gem(x,y-92,4,8,k);glow(x,y-92,24,k+'77')
+  }
+  // The interactable tile is the step below the plinth. All five silhouettes
+  // share the same footprint.
+  function relic(tx,ty,id){
+   const x=tx*16+8,y=ty*16-3,k=[gold,mint,blush,aqua,peach][id];
+   tiles(tx-2,ty-5,tx+2,ty-1,false);
+   bowl(x,y-6,45,11,indigo);bowl(x,y-11,39,8,bay);
+   for(let d of [-1,1])obelisk(x+35*d,y-7,13,42);
+   const v=y-50;
+   relics.push([x,v,id]);
+   if(id===0){
+    // Ferry bell with a red cord.
+    for(let d of [-1,1]){
+     trim(x+d*29-4,y-81,9,74);
+     chain(x+d*28,y-74,x+17*d,y-30,10)
+    }
+    trim(x-39,y-86,79,8);
+    for(let i=0;i<42;i++){
+     const a=round(12+11*(i/41)**4);
+     r(x-a-1,y-75+i,2*a+3,1,ink);r(x-a,y-75+i,2*a+1,1,amber);
+     r(x-a,y-75+i,a*1.48,1,brass);r(x-a,y-75+i,a*.62,1,gold);r(x-a+3,y-75+i,2,1,butter)
+    }
+    trim(x-16,y-67,33,4);trim(x-26,y-37,53,6);
+    disk(x,y-31,25,5,ink);disk(x,y-30,5,5,gold);
+    line(x,y-28,x-5,y-17,rose,3);gem(x,y-48,6,9,berry)
+   }else if(id===4){
+    for(let d of [-1,1]){
+     chain(x+d*39,y-55,x+d*30,y-36,3,true);
+     for(const [radius,col] of [[6,ink],[5,amber],[4,brass],[2,butter]]){
+      for(let j=0;j<100;j++){
+       const t=(j/99-.5)*PI*1.58;
+       const u=x+d*(18+14*cos(t)),b=y-35+11*sin(t);
+       disk(round(u),round(b),radius,radius,col)
+      }
+     }
+    }
+    for(let j=-1;j<=1;j++)glint(x+j*3,y-35+j*12,3,gold);
+    wing(x,v-9,1,29,23);glint(x,y-35,6,white);glow(x,y-35,20,'#ffe28a93')
+   }else{
+    bowl(x,v,33,33,indigo);bowl(x,v,28,28,blue);
+    arc(x,v,24,24,k);
+    if(id===1){
+     for(let j=0;j<12;j++)disk(x+21*cos(j*PI/6),v+21*sin(j*PI/6),2,2,gold);
+     line(x,v,x+14,v-13,mint,3);line(x,v,x-10,v-7,white,3);gem(x,v,4,5,aqua);
+     for(let d of [-1,1])chain(x+29*d,v-6,x+33*d,y-11,8)
+    }else if(id===2){
+     for(let j=0;j<40;j++){
+      const t=j*.67,q=n(21);r(x+q*cos(t),v+q*sin(t),1,1,ice)
+     }
+     const stars=[[-17,-5],[-9,-13],[3,5],[11,-11],[17,12],[-1,16],[-17,-5]];
+     for(let j=1;j<stars.length;j++){
+      const [a,b]=stars[j-1],[u,d]=stars[j];
+      line(x+a,v+b,x+u,v+d,aqua);glint(x+a,v+b,3,butter)
+     }
+    }else{
+     for(let a=21;a>0;a--)disk(x,v,a,a,mix(pool,mint,(21-a)/21));
+     for(let j=-1;j<=1;j++)arc(x,v+3*j,26,8,j?ivory:brass,1);
+     gem(x,v,8,14,bay);glint(x-8,v-12,5,white)
+    }
+   }
+   steps(x,y-8,17,12);glow(x,v,61,k+'51')
+  }
   function finish(){
    c.putImageData(im,0,0);
    for(const q of lights)starHalo(c,...q);
    for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(!solid.has(x+','+y))blocked.add(x+','+y);
-   return {cv,W,H,decor:[],surf:[],blocked,stars,falls,torches,rays}
+   return {cv,W,H,decor:[],surf:[],blocked,stars,falls,torches,relics}
   }
   return {w,h,X,r,n,rect,disk,line,arc,gradient,glow,gem,glint,bowl,wall,tiles,sky,cloud,cascade,backdrop,
-   trim,obelisk,chain,flag,island,walk,span,steps,torch,starSeal,wing,finish}
+   trim,obelisk,chain,flag,island,walk,span,steps,torch,starSeal,wing,finish,district,garden,poolCourt,geode,belfry,relic,skiff,joint,orrery,whirlpool}
  }
  function citadel(){
-  const {w,h,X,r,n,rect,disk,line,arc,glow,gem,glint,bowl,wall,tiles,cloud,cascade,backdrop,trim,obelisk,chain,island,walk,span,steps,torch,starSeal,wing,finish}=canvas(73,59,38273);
+  const {w,h,X,r,n,rect,disk,line,arc,glow,gem,glint,bowl,wall,tiles,cloud,cascade,backdrop,trim,obelisk,chain,island,walk,span,steps,torch,starSeal,wing,finish,district,garden,poolCourt,belfry,relic,skiff,joint,orrery}=canvas(133,101,38273,584);
   backdrop();
   for(let s of [-1,1]){
    // Suspend the older quarters of the citadel beneath the two outer wings.
@@ -363,6 +595,9 @@ const vaultArtwork=(()=>{
    chain(X+s*275,804,X+s*540,967,17,true)
   }
   for(let [x,y,a,b] of [[252,683,24,159],[794,422,20,153],[94,654,23,130],[1041,656,33,151],[488,837,18,130],[712,836,22,148]])cascade(x,y,a,b);
+  for(let [x,y,u,v] of [[87,434,760,1450],[366,698,-5,1210],[1360,517,2120,112],[792,786,1269,1258],[730,1314,1667,1231],[1361,-20,1351,523],[1737,282,1943,765],[1966,744,1512,1159],[183,1258,742,1353],[201,1310,1299,1317],[732,241,1509,393]])chain(x,y,u,v,148,true);
+  for(let [x,y] of [[92,1017],[270,1050],[331,1417],[727,1358],[831,981],[935,1142],[1173,1135],[1437,714],[1607,367],[1792,1149],[2010,791]])cascade(x,y,22,233);
+  skiff(1600,844);
   island(23,18,49,24,2);
   island(15,22,20,27,2,false);island(52,22,57,27,2,false);
   island(24,30,48,39,3);
@@ -462,17 +697,74 @@ const vaultArtwork=(()=>{
   for(let [x,y,k] of [[405,575,0],[765,575,0],[490,366,1],[678,366,1],[395,372,1],[773,372,1],[271,418,1],[848,415,1],
     [80,631,0],[1088,631,0],[217,664,1],[950,664,1],[465,614,1],[703,614,1],[537,649,0],[633,649,0],
     [462,774,1],[706,776,1],[510,853,0],[658,853,0],[788,839,1],[377,835,1]])torch(x,y,k?18:30,k?gold:aqua);
+  // The three bridges out of the keep make a circuit. Even after collecting
+  // the record on the eastern lookout, the upper observatory is accessible.
+  district('jade');
+  island(2,52,19,66,4);island(7,75,26,89,4);
+  district('wine');
+  island(29,58,43,65,2,false);island(31,69,49,86,4);
+  district('sea');
+  island(56,56,77,74,5);island(64,83,87,94,4,false);
+  district('dusk');
+  island(93,66,112,84,5);island(110,39,129,54,4);
+  district('wine');
+  island(78,27,96,44,4);island(93,12,111,22,4,false);
+  // Balconies for the four outer lookouts, held above the clouds by chains.
+  district('jade');island(37,91,45,97,2,false);
+  district('sea');island(80,55,87,63,2,false);
+  district('dusk');island(117,67,126,76,3,false);island(114,22,123,29,2,false);
+  for(const lane of [
+   [9,52,11,66],[5,58,17,60],[11,60,19,62],[13,61,15,66],
+   [13,75,15,84],[10,82,26,84],[18,79,20,87],[24,77,26,84],
+   [29,60,43,62],[35,58,37,65],[34,69,36,80],[31,76,49,78],[39,76,41,86],
+   [56,68,77,70],[61,56,63,70],[68,66,70,73],[73,61,75,74],[67,60,77,62],
+   [73,83,75,92],[67,87,84,89],[84,83,86,90],
+   [93,77,111,79],[101,74,103,84],[107,66,109,79],[93,70,98,72],
+   [110,45,129,47],[114,39,116,51],[120,46,122,54],
+   [84,27,86,44],[78,36,96,38],[93,31,95,38],[93,16,111,18],[98,16,100,22]
+  ])walk(...lane);
+  for(const link of [
+   [9,43,10,true],[13,66,10,true],[26,77,6],[35,54,5,true],[35,65,5,true],
+   [43,60,14],[39,86,6,true],[49,76,16],[62,73,6,true],[61,43,14,true],
+   [73,73,11,true],[77,60,4],[77,68,19],[84,78,9,true],[84,78,10],
+   [107,56,12,true],[107,56,16],[120,53,14,true],[112,71,6],
+   [96,36,21],[114,36,4,true],[68,36,11],[84,44,13,true],
+   [93,24,5,true],[93,24,8],[98,22,5,true],[111,16,9],[117,16,7,true]
+  ])span(...link);
+  for(let [x,y] of [[62,76],[84,78],[107,56],[120,56],[120,71],[114,36],[93,24],[98,24],[117,16]])joint(x,y);
+  orrery(102,14);
+  // Orchard, lily ponds and the little landing south of the launch.
+  for(let [x,y] of [[5,58],[8,56],[14,56],[17,59],[11,65],[17,65],[10,84],[18,79],[21,78],[22,86],[13,87]])garden(x,y);
+  poolCourt(5,61,9,63);poolCourt(14,79,16,81);
+  for(let [x,y] of [[32,60],[41,60],[33,74],[40,94],[70,87],[79,87],[81,92],[99,69],[105,82],[125,48],[88,31],[81,36]])garden(x,y,true);
+  garden(96,16);garden(108,16);
+  // Brass-roofed houses line the quieter streets. Towers and trees have
+  // the same collision footprint as the bodies of their sprites.
+  for(let [x,y] of [[24,84],[32,83],[37,84],[47,84],[47,75],[58,61],[74,67],[82,59],[66,89],[85,92],[95,76],[121,73],[113,51],[124,44],[82,33],[92,34],[122,26]])belfry(x,y);
+  poolCourt(38,79,42,81);poolCourt(65,57,70,59);poolCourt(66,70,71,72);
+  poolCourt(75,84,77,86);poolCourt(96,81,99,83);poolCourt(118,40,120,43);
+  starSeal(584,984,30,18,rose);starSeal(1384,600,53,33,blush);
+  starSeal(1624,280,46,21,gold);starSeal(1000,1096,34,23,aqua);
+  starSeal(1232,1466,53,25,gold);starSeal(1912,760,36,26,violet);
+  for(let [x,y] of [[7,53],[8,66],[16,75],[30,63],[42,63],[38,70],[42,70],[37,77],[43,77],[60,72],[65,73],[67,67],[71,67],[75,59],[72,84],[81,85],[99,75],[105,75],[116,46],[127,46],[81,40],[89,39],[99,20],[106,20]])torch(x*16+8,y*16+11,21,x%3?gold:mint);
+  relic(40,76,0);relic(69,66,1);relic(102,74,2);
   return finish()
  }
  function vault(){
-  const {r,n,rect,disk,line,arc,gradient,glow,gem,glint,bowl,wall,tiles,sky,cloud,cascade,trim,obelisk,chain,flag,island,steps,torch,starSeal,wing,finish}=canvas(27,26,84189);
+  const {r,n,rect,disk,line,arc,gradient,glow,gem,glint,bowl,wall,tiles,sky,cloud,cascade,trim,obelisk,chain,flag,island,steps,torch,starSeal,wing,finish,district,poolCourt,belfry,geode,relic,walk,span,w,h,joint,whirlpool}=canvas(87,63,84189,216);
   sky(97,62,true);
-  gradient(170,416,['#7e8fbe','#385b95','#163068','#10153d','#121035']);
-  for(let j=0;j<1100;j++){
-   const u=n(432),v=172+n(244);
+  gradient(170,h,['#7e8fbe','#385b95','#163068','#10153d','#121035']);
+  for(let j=0;j<6900;j++){
+   const u=n(w),v=172+n(h-172);
    if(u>163&&u<268)r(u,v,n(18)+2,1,n(4)?gold:butter);
    else r(u,v,1+n(12),1,n(4)?bay:aqua)
   }
+  whirlpool(132,410,94);whirlpool(929,803,71);whirlpool(1243,478,87);
+  for(let [x,y] of [[0,289],[458,233],[896,194],[1210,225],[1386,298],[916,592],[102,596],[390,877],[1209,997],[695,995]]){
+   for(let j=-1;j<=1;j++)obelisk(x+j*23,y,17,150-abs(j)*47);
+   cascade(x-9,y-144,19,260);glow(x,y-155,54,'#93fcff88')
+  }
+  for(let [x,y,u,v] of [[500,18,686,160],[838,216,1112,-38],[1210,77,1449,52],[110,508,591,348],[298,691,795,788],[764,323,1106,400],[992,478,1450,648],[1317,765,826,772],[1094,945,606,832]])chain(x,y,u,v,126,true);
   for(let s of [-1,1]){
    const x=216+s*156;
    cascade(x-10,85,24,207);
@@ -495,11 +787,38 @@ const vaultArtwork=(()=>{
   tiles(11,20,15,22);steps(216,331,42,40);starSeal(216,262,113,64,mint);
   for(let s of [-1,1]){
    const x=216+s*121;
-   torch(x,267,45,mint);torch(216+s*67,321,13,gold);
+   torch(s===1?344:x,s===1?237:267,45,mint);torch(216+s*67,321,13,gold);
    chain(x,221,216+s*98,162,27)
   }
   for(let j=0;j<4;j++)bowl(216,203-6*j,78-j*4,9,j%2?shade:indigo);
   bowl(216,183,71,13,blue);arc(216,183,61,9,aqua);
+  // Twin transepts give the Seeker a choice of two paths round the lens.
+  // Both start beyond the sacred circle, leaving the exit steps untouched.
+  district('sea');island(32,9,50,24,4);island(59,11,78,25,5);
+  district('dusk');island(64,37,81,53,4);island(36,39,52,55,4);
+  district('sea');island(5,35,22,51,4);
+  district('jade');island(27,29,34,37,2,false);island(54,27,60,32,2,false);
+  for(const lane of [
+   [32,16,50,18],[37,12,39,24],[45,13,47,24],[59,18,78,20],[66,18,68,25],
+   [64,45,81,47],[69,37,71,50],[75,41,77,49],
+   [36,46,52,48],[42,46,44,55],[37,39,39,51],[46,39,48,48],
+   [5,43,22,45],[6,35,8,46],[11,44,13,49],[17,35,19,46]
+  ])walk(...lane);
+  for(const link of [
+   [20,16,14],[17,20,17,true],[21,43,17],[50,17,10],[51,45,14],
+   [69,25,13,true],[46,24,16,true],[56,19,9,true],
+   [30,21,6],[30,21,9,true],[17,33,11],
+   [38,24,17,true]
+  ])span(...link);
+  for(let [x,y] of [[30,21],[17,33],[56,17]])joint(x,y);
+  for(const [a,b] of [[34,14],[49,16],[63,15],[76,20],[71,50],[78,51],[50,51],[41,54],[18,43],[10,39],[8,49],[32,35],[58,31]])geode(a,b,a%3?mint:blush);
+  for(const [a,b] of [[42,14],[63,22],[74,16],[66,42],[79,48],[50,45],[39,51],[7,43],[11,50]])belfry(a,b,mint);
+  poolCourt(40,20,44,22);poolCourt(65,21,69,23);poolCourt(73,40,76,43);
+  poolCourt(42,50,46,53);poolCourt(13,39,16,41);
+  starSeal(242,734,39,21,mint);starSeal(1176,744,61,29,blush);
+  starSeal(648,284,43,22,mint);starSeal(488,516,22,16,aqua);
+  for(let [x,y] of [[11,42],[19,49],[34,18],[44,19],[61,19],[69,20],[70,41],[76,47],[40,47],[46,47]])torch(x*16+8,y*16+11,19,x%2?mint:blush);
+  relic(67,18,3);relic(43,46,4);
   return finish()
  }
  function mark(c,x,y,k,size,lit){
@@ -535,7 +854,7 @@ const vaultArtwork=(()=>{
   }
   c.restore()
  }
- function ambient(c,t,m){
+ function ambient(c,t,m,s){
   const r=pencil(c),q=c.getTransform(),x0=-q.e/q.a-50,y0=-q.f/q.d-48;
   const x1=x0+c.canvas.width/q.a+100,y1=y0+c.canvas.height/q.d+96;
   const visible=(x,y,d=0)=>x>x0-d&&x<x1+d&&y>y0-d&&y<y1+d;
@@ -563,6 +882,25 @@ const vaultArtwork=(()=>{
    }
    for(let j=0;j<4;j++)r(x+5*sin(x+j+t/613),y-(j*8+t/60)%34,2,2,k)
   }
+  // Three taps from the ferry, then a brighter fourth beat in reply.
+  // The four lamps stay lit at rest and in reduced motion.
+  for(const [x,y,id] of m.relics){
+   if(!(s.echoes>id)||!visible(x,y,68))continue;
+   const beat=t%3300;
+   starHalo(c,x,y,66,'#65fff955');
+   for(let j=0;j<4;j++){
+    const age=beat-[0,430,860,1660][j],k=j===3?gold:mint;
+    const u=x+(j-1.5)*12,v=y-42;
+    starBurst(c,u,v,j===3?5:3,k);
+    if(age>=0&&age<660){
+     const f=age/660;
+     c.save();c.globalAlpha=1-f;
+     starBurst(c,u,v,5+f*9,white);
+     starDisc(c,x,y,22+f*38,22+f*38,null,k,j===3?2:1);
+     c.restore()
+    }
+   }
+  }
   return visible
  }
  function firework(c,t,x,y,d,hue){
@@ -576,7 +914,7 @@ const vaultArtwork=(()=>{
   c.restore()
  }
  function cityLight(c,t,s=progress.finale,m=world){
-  const visible=ambient(c,t,m),r=pencil(c);
+  const visible=ambient(c,t,m,s),r=pencil(c);
   for(const [x,y,k,side] of [[168,514,'reef',-1],[584,466,'crater',0],[1000,514,'hollow',1]]){
    const lit=s.seals?.includes(k);
    if(visible(x,y,60)){
@@ -612,23 +950,24 @@ const vaultArtwork=(()=>{
    starBurst(c,x+6,y-6,5+2*sin(t/250),white)
   }
   if(s.done){
-   for(let i=0;i<12;i++){
-    const x=79+i*93,y=97+(i*327)%704;
+   for(let i=0;i<32;i++){
+    const x=(79+i*93)%m.cv.width,y=97+(i*327)%(m.cv.height-128);
     if(visible(x,y,85))firework(c,t,x,y,i*.39,[peach,mint,gold][i%3])
    }
   }
-  for(let j=0;j<180;j++){
-   const u=(j*547+t/94)%1168,v=944-(j*203+t/(38+j%17))%944;
+  for(let j=0;j<280;j++){
+   const u=(j*547+t/94)%m.cv.width,v=m.cv.height-(j*203+t/(38+j%17))%m.cv.height;
    if(visible(u,v))r(u,v,1+j%2,2,j%3?butter:mint)
   }
  }
  function vaultLight(c,t){
   const state=progress.finale,free=state.won,r=pencil(c);
-  ambient(c,t,world);
-  for(let j=0;j<54;j++){
-   const x=(j*79+t*.008)%432,y=180+(j*113)%228;
-   if(abs(x-216)>137||y>382)r(x,y,1+round(5+4*sin(t/777+j)),1,j%2?ice:mint)
+  const visible=ambient(c,t,world,state);
+  for(let j=0;j<168;j++){
+   const x=(j*79+t*.008)%world.cv.width,y=180+(j*113)%(world.cv.height-188);
+   if(visible(x,y)&&(abs(x-216)>137||y>382))r(x,y,1+round(5+4*sin(t/777+j)),1,j%2?ice:mint)
   }
+  if(!visible(216,107,136))return;
   // The ring releases its two golden tethers after the duel.
   for(let d of [-1,1]){
    for(let i=0;i<9;i++){
@@ -664,7 +1003,7 @@ const vaultArtwork=(()=>{
    starBurst(c,216+sin(j*31+t/1500)*81,180-137*f,2+sin(j+t/300),white)
   }
  }
- return {citadel,vault,cityLight,vaultLight}
+ return {citadel,vault,cityLight,vaultLight,mark}
 })();
 function buildAwakening(){return vaultArtwork.citadel()}
 function buildSkyVault(){return vaultArtwork.vault()}
@@ -685,19 +1024,26 @@ const anchorData={
  hollow:{name:'Hollow',hue:'#85f7ba',lit:'#dcffa2',shade:'#077465',memory:'A root winds round a chain.',echo:'Terra holds it still for you.'}
 };
 function newFinale(){
- return {arrived:false,met:false,seals:[],boards:{},open:false,won:false,choice:'',done:false,found:false}
+ return {knockVersion:1,echoes:0,rivals:[],tokens:[],used:0,arrived:false,met:false,seals:[],boards:{},open:false,won:false,choice:'',done:false,found:false}
 }
 function restoreFinale(data,ready){
  const v=data.finale,s=newFinale();
  if(!ready||v?.arrived!==true)return s;
  s.arrived=true;s.met=v.met===true;s.found=v.found===true;
- if(!s.met)return s;
+ if(!s.met){lastKnock.restore(s,v);return s}
  for(const k of anchorIds){
   if(Array.isArray(v.seals)&&v.seals.includes(k))s.seals.push(k);
   else if(Number.isInteger(v.boards?.[k])&&v.boards[k]>=0&&v.boards[k]<511)s.boards[k]=v.boards[k]
  }
- s.open=s.seals.length===3&&v.open===true;
- s.won=s.open&&v.won===true;
+ // Old saves keep access to every previously unlocked area. Missed scenes
+ // can be replayed from the local map without changing the ending.
+ const legacy=!Object.hasOwn(v,'knockVersion')&&!Object.hasOwn(v,'echoes');
+ const prior=s.seals.length===3&&v.open===true;
+ if(legacy&&prior)s.echoes=v.won===true?5:3;
+ else if(v.knockVersion===1&&Number.isInteger(v.echoes)&&v.echoes>=0&&v.echoes<=5)s.echoes=Math.min(v.echoes,prior?5:3);
+ s.open=prior&&s.echoes>=3;
+ s.won=s.open&&s.echoes===5&&v.won===true;
+ lastKnock.restore(s,v);
  if(s.won&&['sky','sea'].includes(v.choice))s.choice=v.choice;
  s.done=!!s.choice&&v.done===true;
  return s
@@ -707,15 +1053,17 @@ function finaleChart(id){
  return maps.awakening||(maps.awakening=buildAwakening())
 }
 function finaleBeings(){
- return scene==='awakening'?[{kind:'skyLyra',skin:'lyra',x:33,y:43},{kind:'skyRiven',skin:'riven',x:39,y:48}]:[]
+ return [...lastKnock.people(),...(scene==='awakening'?[{kind:'skyLyra',skin:'lyra',x:33,y:43},{kind:'skyRiven',skin:'riven',x:39,y:48}]:[])]
 }
 function finaleSites(){
  const s=progress.finale,site=(kind,name,x,y,w,h,action)=>({kind,name,x,y,w,h,action,type:'site'});
  if(scene==='skyvault')return [
-  site('vaultExit','The Awakening',13,22,92,20,'Leave'),
+  ...lastKnock.items(),
+  site('vaultExit','The Citadel',13,22,92,20,'Leave'),
   {...site('skyKeeper',s.won?'The open sky':'Krakenor',13,12,168,158,s.done?'Replay':s.won?'Home':'Meet'),type:'guardian'}
  ];
  return [
+  ...lastKnock.items(),
   site('skyWay','Route 15',26,50,87,115,'Return'),
   ...anchorIds.map((id,i)=>site(id+'Anchor',anchorData[id].name+' anchor',[10,36,62][i],i===1?34:37,130,148,s.seals.includes(id)?'Replay':'Light')),
   site('skyDoor','Sky Vault',36,21,222,165,s.open?'Enter':'Unlock'),
@@ -724,8 +1072,10 @@ function finaleSites(){
 }
 function finaleGoal(){
  const s=progress.finale,goal=(target,title)=>({target,title});
+ if(scene==='skyvault'&&s.echoes<5)return lastKnock.goal();
  if(scene==='skyvault')return s.done?goal('vaultExit','Explore the citadel'):goal('skyKeeper',!s.won?'Face Krakenor':s.choice?'Go home':'Choose a way home');
  if(!s.met)return sentHome()?goal('skyLyra','Meet Dr. Lyra'):goal('skyRiven','Meet Riven');
+ if(s.echoes<3&&s.echoes<=s.seals.length)return lastKnock.goal();
  if(s.seals.length<3){
   const id=(sentHome()?anchorIds:['hollow','crater','reef']).find(k=>!s.seals.includes(k));
   return goal(id+'Anchor','Light the '+anchorData[id].name+' anchor')
@@ -736,12 +1086,12 @@ function finaleGoal(){
 }
 function finaleLog(){
  const s=progress.finale;
- return [[s.met,'Trace the source of the flood'],...anchorIds.map(k=>[s.seals.includes(k),anchorData[k].name+' anchor']),
+ return [[s.met,'Follow the fourth knock  ·  '+s.echoes+'/5'],...anchorIds.map(k=>[s.seals.includes(k),anchorData[k].name+' anchor']),
   [s.open,'Unlock the Sky Vault'],[s.won,'Break the two chains'],[s.done,'Answer Tideclaw'],[s.found,'Extra  ·  Veyr’s last recording']]
 }
 function finaleRewards(){
  const s=progress.finale;
- return ['Anchors '+s.seals.length+'/3',s.found?'Veyr’s log':'',s.done?'Story complete':''].filter(Boolean)
+ return [s.rivals.length+'/12 rivals',s.tokens.length+'/24 keepsakes',s.done?'Story complete':''].filter(Boolean)
 }
 function previewFinale(){
  if(chartBeta)return;
@@ -767,7 +1117,7 @@ function crossAscent(east){
 function landAscent(){
  if(modal?.type!=='ascentFilm'||!onRoad()||progress.roads.active!==14||!progress.origin.done||!progress.roads.won.includes(14))return;
  const s=progress.finale,first=!s.arrived;s.arrived=true;
- enterRegion('awakening',36,52,'up');toast(first?'Chapter 16  ·  The Final Awakening':'The Awakening')
+ enterRegion('awakening',36,52,'up');toast(first?'Chapter 16  ·  The Final Awakening':'The Citadel')
 }
 function finaleGuide(who,lines){
  const q=finaleGoal();talk(who,Array.isArray(lines)?lines:[lines],q.title,()=>go(q.target))
@@ -784,7 +1134,8 @@ function meetFinale(o){
     return finaleGuide(guide,[
      home?'That signal you sent home switched on an old recorder in my lab. Listen. You can hear the sea, then Director Veyr.':'I followed your signal through the door under the tree. This was still turning in the lock. Listen to Veyr.',
      '“The water rose when I chained Krakenor. I thought it was pulling the tide in. All this time it was holding it back.”',
-     'He tried to open the locks again. The tide took the key. You’ve brought it back.',
+     'The three towers you lit on Dawn Ascent are ringing down here. The first echo came from the Ferry Bell.',
+     'There’s a handprint on the bell and a smaller mark beside it. Tideclaw, will you help?',
      'Light all nine stars on each anchor. Touch a star and the ones beside it change too. Diagonals stay put.'
     ])
    }
@@ -798,30 +1149,32 @@ function meetFinale(o){
    if(!s.met)return finaleGuide(guide,'The current is running backwards. Listen to this recording before you touch it.');
    return openLock(o.kind.replace('Anchor',''));
   case 'skyDoor':
+   if(!s.met||s.echoes<3)return finaleGuide(guide,'The key needs three replies. Listen for the bell, the clock and the chart.');
    if(s.seals.length!==3)return finaleGuide(guide,'There’s too much strain on the lock. Light the three anchors first.');
    if(s.open)return enterRegion('skyvault',13,19,'up');
    return openPanel('openingFilm',{started:now});
   case 'vaultExit':return enterRegion('awakening',36,22,'down');
   case 'skyKeeper':
+   if(s.echoes<5)return finaleGuide(guide,'Tideclaw is listening. There’s a reply coming from the other side of the vault.');
    if(s.done)return openPanel('finaleEnd');
    if(s.won)return afterKrakenor();
    return talk(guide,[
     'See those chains in its arms? Krakenor has been holding the sea up for us. It can’t let go until we take the weight.',
-    (useHostArena()?'Hold your ground. Guard to soften a hit and build Signal.':'When the chains tighten, use Crossed Guard against Abyssal Undertow. Each block breaks a chain and fills Overload.'),
-    (useHostArena()?'When Scanner Overload is ready, unleash Signature Surge. Tideclaw only needs a moment to cut through.':'Once you’ve braced, use Tidal Vice. Tideclaw only needs a moment to cut through.')
+    (useHostArena()?'Three knocks, then Abyssal Undertow. Guard on the fourth to break a chain. Do it twice.':'When the chains tighten, use Crossed Guard against Abyssal Undertow. Each block breaks a chain and fills Overload.'),
+    (useHostArena()?'Each broken chain fills Overload and gives you an opening. Try Signature Surge.':'Once you’ve braced, use Tidal Vice. Tideclaw only needs a moment to cut through.')
    ],'Face Krakenor',()=>{openPanel('trainingBattle',{finale:true});beginTrainingBattle()})
  }
 }
 function enterSkyVault(){
  const s=progress.finale;
- if(scene!=='awakening'||modal?.type!=='openingFilm'||s.seals.length!==3)return;
+ if(scene!=='awakening'||modal?.type!=='openingFilm'||s.seals.length!==3||s.echoes<3)return;
  s.open=true;remember();enterRegion('skyvault',13,19,'up')
 }
 function endFinaleBattle(won){
  if(scene!=='skyvault'||modal?.type!=='trainingBattle'||!modal.finale)return;
  closePanel();stageFade=now;
  if(won===true&&progress.finale.open){progress.finale.won=true;remember();afterKrakenor()}
- else toast('Tideclaw is ready. Return to Krakenor to try again.');
+ else lastKnock.regroup();
  draw()
 }
 function afterKrakenor(){
@@ -829,10 +1182,14 @@ function afterKrakenor(){
  if(!s.won)return;
  if(s.choice)return beginReturn();
  talk(sentHome()?'lyra':'riven',[
-  'It’s letting go. Look at the windows in Genesis. Every light in the harbour is still there.',
+  'The last chain falls away. Three knocks travel up through the floor. This time you feel them in your feet.',
+  'Tideclaw puts a paw on your hand. Together you tap once. The fourth knock.',
+  'Krakenor uncurls one arm. A little brass bell drops into your palm. Veyr’s sister scratched four words inside.',
+  '“Room for one more.”',
+  sentHome()?'Lyra holds the scanner to the window. Every light in Genesis is still burning.':'Riven holds up his scarf. “Grandad, we got the last passenger aboard.”',
   progress.origin.flower?'Tideclaw unfolds the paper lily. Your name is beside its own, in the last crease.':'Tideclaw climbs onto your shoulder. For the first time since we left, the scanner is quiet.',
   'The ferry is just below us. And Krakenor’s offering you a lift. How are you two getting home?'
- ],'Choose a way home',()=>openPanel('finaleChoice'))
+ ],'Open the bell',lastKnock.reward)
 }
 function chooseHomeward(choice){
  const s=progress.finale;
@@ -1011,7 +1368,7 @@ function lockPanel(d){
  drawStarLock(d,ax,ay,aw,ah);
  if(d.solved){
   text(p.memory,c,ty,16,gold,'center',800,a);text(p.echo,c,ty+24,14,cream,'center',600,a);
-  text(n===3?'The sky key is ready.':'The tide is easing.',c,ty+51,14,aqua,'center',700,a);
+  text(n===3&&progress.finale.echoes===3?'The sky key is ready.':'The tide is easing.',c,ty+51,14,aqua,'center',700,a);
   button(l,by,a*.34-4,bh,'Explore',closePanel,'subtle');button(l+a*.34+4,by,a*.66-4,bh,finaleGoal().title,followLock)
  }else{
   text(d.hint>=0?'Tap star '+(d.hint+1):'Light all nine stars   ·   '+lockCount(d.board)+'/9',c,ty,16,gold,'center',800,a);
@@ -1069,7 +1426,7 @@ function finalePanel(d){
  }else{
   const count=progress.roads.notes.length;
   text(sea?'Home on the midnight ferry':'Home on Krakenor’s back',c,yy+6,16,gold,'center',800,a);
-  text('16 regions   ·   15 rivals   ·   '+count+'/15 scraps',c,yy+29,14,cream,'center',600,a);
+  text('16 regions   ·   15 routes   ·   '+count+'/15 scraps',c,yy+29,14,cream,'center',600,a);
   text(s.found?'Veyr’s recording   ·   Recovered':'Look for a glint on the east lookout.',c,yy+52,13,aqua,'center',600,a);
   const half=(a-8)/2;
   button(l,top,half,bh,'Return to Genesis',goHome);
@@ -1092,7 +1449,7 @@ function finaleFilm(d){
  const credits=d.type==='finalCredits',windowScene=d.type==='lastWindow';
  const line={
   ascentFilm:t<2100?'The last road leaves the earth.':'The Awakening',
-  openingFilm:t<2370?'Three anchors take the strain.':'The door under the roots opens.',
+  openingFilm:t<2370?'Three anchors take the strain.':'The Sky Vault opens.',
   dawnFilm:sea?(t<3180?'The captain waves you aboard.':'This time, the ferry is on time.'):(t<3180?'Krakenor catches the rising tide.':'Every window in Genesis lights up.'),
   lastWindow:t<2100?'Three taps on the glass.':'Tideclaw waits for your answer.',
   finalCredits:t<2200?'A fourth knock.':t<5150?'The whole harbour answers.':'Thank you for playing Scanborn.'

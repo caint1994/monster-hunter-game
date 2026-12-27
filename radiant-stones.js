@@ -1,7 +1,72 @@
-// Paid stones are account-only entitlements. This release has no storefront.
+// The Sky Vault awards one account stone. Only the server ledger can issue or spend it.
 (() => {
   "use strict";
-  function connect({transport,userId,storage,isCurrent,prepare,read,install}) {
+  const slot = "scanbornLostChartV1";
+  // Only send progress flags. Never include local names, collection data or barcodes.
+  function proof(storage) {
+    try {
+      const p = JSON.parse(storage?.getItem(slot) || "null");
+      if (p?.finale?.won !== true || p.stage !== 4 || !p.origin?.done ||
+          "preview" in p || "previewMode" in p || "finalePreview" in p) return null;
+      const select = (obj,keys) => Object.fromEntries(keys.split(" ").map(key=>[key,obj?.[key]]));
+      const story = select(p,"stage forged rang shell visited wins advice crest message");
+      const fields = {
+        fire:"won crown",wood:"victory read",storm:"won reply",ice:"won decoded",wind:"won read",
+        iron:"won home",fen:"won plant",dusk:"won done",star:"won reply",deep:"won done",
+        kiln:"won done call",origin:"won lit bridge knocks answer done",roads:"won",
+        finale:"arrived met seals open won knockVersion echoes"
+      };
+      for (const [key,keys] of Object.entries(fields)) story[key] = select(p[key],keys);
+      return story;
+    } catch { return null; }
+  }
+
+  function connect({transport,userId,storage,guestStorage,isCurrent,prepare,read,install}) {
+    let pending = null, state = "waiting", lastRead, guestTaken = false;
+    const settled = ()=>["issued","available","spent"].includes(state);
+    function checkStory(guest=false, retry=false) {
+      if (!isCurrent() || settled() || pending) return pending;
+      const source = guest ? guestStorage : storage;
+      if (!guest && !retry) {
+        try {
+          const raw = source.getItem(slot);
+          if (raw === lastRead) return;
+          lastRead = raw;
+        } catch { return; }
+      }
+      const story = proof(source);
+      if (!story) return;
+      state = "checking";
+      pending = (async()=>{
+        try {
+          if (guest) {
+            // Reuse the same device ticket on every retry and account switch.
+            const key = "scanbornKrakenorGuestTicketV1";
+            if (!guestStorage.getItem(key)) guestStorage.setItem(key,window.crypto.randomUUID());
+            story.guest_ticket = guestStorage.getItem(key);
+            if (!story.guest_ticket) throw Error("Ticket unavailable");
+          }
+          const receipt = await transport.krakenorStone(userId,story);
+          if (!isCurrent()) return;
+          if (receipt.status === "ineligible") { state = "retry"; return; }
+          if (guest && receipt.status === "issued") {
+            guestTaken = true;
+            try { guestStorage.setItem("scanbornKrakenorRedeemedV1","1"); } catch {}
+          }
+          state = receipt.status === "issued" ? "issued" : receipt.available ? "available" : "spent";
+        } catch { state = "retry"; }
+      })().finally(()=>{pending=null;});
+      return pending;
+    }
+    // Recover on login, including earlier clears and interrupted victory screens.
+    checkStory();
+    window.addEventListener?.("online",()=>checkStory(false,true));
+    function canImport() {
+      try {
+        return !guestTaken && !settled() && guestStorage && guestStorage!==storage &&
+          !guestStorage.getItem("scanbornKrakenorRedeemedV1") && !!proof(guestStorage) && !proof(storage);
+      } catch { return false; }
+    }
     let usingStone = false;
     function mount(actions,monster,canUse) {
       if (monster.radiant || monster.donated) return;
@@ -10,7 +75,7 @@
       const heading = document.createElement("summary");
       heading.textContent = "Radiant Stones";
       const info = document.createElement("p");
-      info.textContent = "One stone turns this Scanborn Radiant and keeps all its progress. Stones aren’t for sale yet. Each eligible scan has a 1 in 250 chance of finding a Radiant form.";
+      info.textContent = "Beat Krakenor in the Sky Vault to earn one stone per account. It turns one owned Scanborn Radiant, including a Mythical, and keeps its progress. Sales are off. Each eligible scan has a 1 in 250 chance of finding a Radiant form.";
       const status = document.createElement("p");
       status.setAttribute("role","status");
       const use = document.createElement("button");
@@ -20,17 +85,27 @@
       use.disabled = true;
       fold.append(heading,info,status,use);
       actions.append(fold);
+      const claim = document.createElement("button");
+      claim.type = "button";
+      claim.hidden = true;
+      claim.textContent = "Claim guest Krakenor reward";
+      fold.append(claim);
 
       let request = 0;
-      fold.addEventListener("toggle",async () => {
+      async function refresh() {
         if (!fold.open || usingStone || !isCurrent()) return;
         const id = ++request;
         use.hidden = use.disabled = true;
         status.textContent = "Checking your stones…";
         try {
+          await checkStory(false,true);
+          if (id !== request || !isCurrent()) return;
           const balance = await transport.radiantStones(userId);
           if (id !== request || !isCurrent()) return;
           status.textContent = balance === 1 ? "1 stone available" : balance + " stones available";
+          claim.hidden = !canImport();
+          if (state === "retry") status.textContent += " Sync your collection and reopen to retry. A guest victory can only be claimed once.";
+          if (state === "spent") status.textContent += " Krakenor’s stone has been used.";
           if (balance > 0) {
             if (canUse()) use.hidden = use.disabled = false;
             else status.textContent += ". This Scanborn is currently unavailable.";
@@ -38,6 +113,17 @@
         } catch {
           if (id === request) status.textContent = "Reconnect and reopen this panel to check your balance.";
         }
+      }
+      fold.addEventListener("toggle",refresh);
+      claim.addEventListener("click",async()=>{
+        if (claim.hidden || claim.disabled || pending || usingStone || !canImport() || !isCurrent()) return;
+        if (!window.confirm("Claim this device’s guest victory for the signed-in account? The guest reward can only be claimed once. This will not replace either story save.")) return;
+        claim.disabled = true;
+        status.textContent = "Checking the guest victory…";
+        await checkStory(true);
+        if (!isCurrent()) return;
+        claim.disabled = false;
+        await refresh();
       });
       use.addEventListener("click",async () => {
         if (use.disabled || usingStone || !isCurrent() || !canUse() || monster.radiant) return;
@@ -76,7 +162,7 @@
         }
       });
     }
-    return {mount};
+    return {mount,checkStory:()=>checkStory(),status:()=>state};
   }
   window.ScanbornStones = Object.freeze({connect});
 })();

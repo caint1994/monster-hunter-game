@@ -4009,3 +4009,74 @@ for(const call of ['home','below'])test(engineName+' / Dawn Ascent, The Fourth K
   assert.deepEqual((await collection(page)).map(m=>m.barcode),['FIRST-HUNT']);assert.deepEqual(errors,[])
  }finally{await context.close()}
 });
+
+for(const call of ['home','below'])test(engineName+' / The Citadel and Sky Vault, final reply '+call,{timeout:155000},async()=>{
+ const home=call==='home';
+ const [,options]=profiles.find(([name])=>(home?/portrait/:/landscape/).test(name))||profiles[0];
+ const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ try{
+  await isolate(context);
+  const save=emberdeepCheckpoint(home?'map':'warn');
+  save.kiln={arrived:true,met:true,cooled:['west','east'],rung:true,won:true,done:true,call};
+  save.roads.won.push(13,14);save.roads.petal={step:10};save.roads.dawn={step:10};save.area='awakening';
+  save.origin={arrived:true,met:true,letters:5,letterVersion:1,lit:home?['west','east','north']:['east','west','north'],
+   bridge:true,won:true,knocks:3,answer:true,done:true};
+  save.field.cleared.push(14,15);save.roads.active=-1;
+  save.finale={arrived:true};delete save.bookmark;
+  const {page,errors,tap,visit,reload,run}=await startBellStory(context,options,save);
+  const explore=()=>run(()=>{
+   const all=[...lastKnock.people(),...lastKnock.items().filter(o=>o.guide)];
+   for(const o of all){
+    go(o.kind);
+    for(let i=0;i<1100&&(step||route.length||arrive);i++)moveFrame(160);
+    if(modal?.page!==(o.guide?'find':'duel'))throw Error('Cannot reach '+o.kind+' at '+o.x+','+o.y);
+    if(!o.guide&&chartHost.plan('vault:'+o.n).names.length!==3)throw Error('No team for '+o.name);
+    draw()
+   }
+   return [world.W,world.H,all.length,progress.finale.tokens.length]
+  });
+  const goal=()=>run(()=>objective().target);
+  assert.equal(await goal(),home?'skyLyra':'skyRiven');
+  await visit(await goal(),'dialogue');
+  await run(()=>{while(modal?.type==='dialogue')advance()});
+  await visit('knockSite0','puzzle');
+  for(const label of ['Ring','Ring','Ring',home?'Home':'Below'])await tap(label);
+  await tap('Explore');await tap('Citadel map');await tap('Rivals');await tap('Finds');await tap('Signals');
+  await tap('✓  Ferry Bell');await tap('Map');await tap('Rest');await tap('Ferry Bell');
+  await reload();assert.equal(await run(()=>progress.finale.echoes),1);
+  assert.deepEqual(await explore(),[133,101,24,16]);
+  await tap('Keep exploring');
+  const solve=async()=>{
+   await visit(await goal(),'starLock');
+   assert.equal(await run(()=>{
+    for(let n=0;n<10&&!modal.solved;n++){lockMove('hint');lockMove(modal.hint)}
+    draw();return modal.solved
+   }),true)
+  };
+  await solve();
+  await visit('knockSite1','puzzle');
+  for(const k of ['+1 min','+1 min','Set'])await tap(k);
+  await solve();
+  await visit('knockSite2','puzzle');
+  for(const k of home?['Reef','Crater','Hollow']:['Hollow','Crater','Reef'])await tap(k);
+  await solve();await visit('skyDoor','openingFilm');await tap('Enter the Sky Vault');
+  await reload();assert.equal(await goal(),'knockSite3');
+  assert.deepEqual(await explore(),[87,63,12,24]);
+  await tap('Read the last name');await tap('Back to Finds');await tap('Places');
+  await visit('knockSite3','puzzle');
+  for(const k of home?['Right','Right','Focus']:['Left','Left','Focus'])await tap(k);
+  await visit('knockSite4','puzzle');
+  for(const k of ['Listen','Listen','Listen','Guard'])await tap(k);
+  await tap('Explore');await tap('Vault map');await tap('Rest');await tap('Heal · Kit ×24');
+  await reload();assert.equal(await goal(),'skyKeeper');
+  assert.deepEqual(await run(()=>[progress.finale.echoes,progress.finale.tokens.length,progress.finale.won]),[5,24,false]);
+  // Battle mechanics and verification have separate host and database tests.
+  await visit('skyKeeper','dialogue');
+  await run(()=>{openPanel('trainingBattle',{finale:true});endFinaleBattle(true);while(modal?.type==='dialogue')advance();draw()});
+  await tap('Choose a way home');await tap(home?'Fly with Krakenor':'Take the midnight ferry');
+  await tap('Visit the lab');await tap('Knock back');await tap('Finish the story');
+  await tap('Return to Genesis');await reload();
+  assert.deepEqual(await run(()=>[scene,progress.finale.done,progress.finale.choice,progress.finale.tokens.length]),['city',true,home?'sky':'sea',24]);
+  assert.deepEqual((await collection(page)).map(m=>m.barcode),['FIRST-HUNT']);assert.deepEqual(errors,[])
+ }finally{await context.close()}
+});

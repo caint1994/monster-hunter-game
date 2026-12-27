@@ -804,6 +804,7 @@ function fieldGuide(){
 }
 function lastScreen(){brine.complete()}
 function regionMap(){
+ if(inFinale())return lastKnock.map(modal);
  if(inOrigin())return springLetters.map(modal);
  if(inKiln())return firstBell.map(modal);
  if(inDeep())return quietMinute.map(modal);

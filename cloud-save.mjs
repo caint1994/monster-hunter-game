@@ -168,6 +168,17 @@ export function cloudTransport(client, bindToken) {
       validateSnapshot(data.payload);
       return data;
     },
+    async krakenorStone(userId, story) {
+      const request = await verify(userId);
+      const {data, error} = await request.rpc("scanborn_claim_krakenor_stone", {
+        p_expected_user: userId, p_story: story
+      });
+      if (error) throw error;
+      if (!["issued","already_claimed","ineligible"].includes(data?.status) ||
+          typeof data.available !== "boolean" || (data.status === "issued" && !data.available) ||
+          (data.status === "ineligible" && data.available)) throw Error("Cannot confirm the Sky Vault reward");
+      return data;
+    },
     async radiantStones(userId) {
       const request = await verify(userId);
       const {data, error} = await request.rpc("scanborn_radiant_stones", {p_expected_user: userId});

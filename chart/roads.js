@@ -19,7 +19,7 @@ const districts=[
  ['The Undersea','undersea oldtown archive','Tide pumps · Old Genesis · Signal Archive','Solve the mystery of the frozen minute.',67,44],
  ['Emberdeep','emberdeep crucible','Cooling towers · Bell court · Crucible','Wake the First Bell and answer the call.',80,45],
  ['The Wellspring','wellspring sourcehall','Letter Basin · Waiting Ferry · Source Hall','Reach the hatchling across the water.',34,49],
- ['The Awakening','awakening skyvault','Three anchors · Sky Vault · East lookout','Free Krakenor and bring Tideclaw home.',36,52]
+ ['The Citadel','awakening skyvault','The Fourth Knock · Sky Vault · East lookout','Free Krakenor and bring Tideclaw home.',36,52]
 ].slice(0,chartBeta?3:undefined).map(([name,areas,sites,goal,x,y])=>({name,areas:areas.split(' '),sites,goal,x,y}));
 const crossingData=[
  ['Sunwake Pier','ferry','city','coast','The relays draw a line out to sea. Someone marked the far end with a black star.'],

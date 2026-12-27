@@ -120,7 +120,7 @@ test('the same device keeps guest, account and beta journeys out of cloud saves'
   const end=game.indexOf('lostChart?.show(',begin);
   assert.ok(begin>0&&end>begin);
   function open(gameStorage,PUBLIC_BETA_CONTENT_LIMITS){
-    const context={gameStorage,PUBLIC_BETA_CONTENT_LIMITS,window:{ScanbornLostChart:options=>options},
+    const context={gameStorage,PUBLIC_BETA_CONTENT_LIMITS,radiantStones:null,window:{ScanbornLostChart:options=>options},
       lostChart:null,reducedMotionRequested:()=>false};
     vm.runInNewContext(game.slice(begin,end),context);
     return context.lostChart;
@@ -1502,4 +1502,64 @@ test('Dawn Ascent unlocks Riven only after the tenth checkpoint and keeps practi
   assert.deepEqual(available(legacy,opt),[]);
  for(const wins of [10,-1,1.5,'9'])assert.deepEqual(available(checkpoint(wins,10)),[]);
  assert.deepEqual(available({...legacy,active:13}),[])
+});
+
+test('The Citadel and Sky Vault only launch the rivals and boss available at the saved checkpoint',()=>{
+ const ids=Array.from({length:12},(_,i)=>'vault:'+i),outside=ids.slice(0,8),inside=ids.slice(8);
+ const won=Array.from({length:15},(_,n)=>n);
+ const clear={arrived:true,met:true,seals:['reef','crater','hollow'],open:true};
+ const finale={...clear,knockVersion:1,echoes:5};
+ const save={stage:4,area:'skyvault',roads:{active:-1,won},origin:{done:true},finale};
+ function available(changes={},beta=false,preview=false){
+  const launched=[];
+  const {game,frame,slot}=fixture(beta,{battle:(id,finish,practice)=>{
+   assert.equal(practice,preview);launched.push(id);return true
+  }});
+  const raw=JSON.stringify({...save,...changes});slot.value=raw;
+  for(const id of [...ids,'finale','vault:','vault:00','vault:12','vault:0:2','vault:-1','vault:constructor']){
+   game.start();const host=frame().scanbornChart;host.ready();
+   const result=preview?host.practice(id,()=>{}):host.battle(id,()=>{});
+   assert.equal(result,launched.includes(id),id);assert.equal(slot.value,raw);game.close()
+  }
+  return launched
+ }
+ assert.deepEqual(available({area:'awakening',finale:{arrived:true}}),outside);
+ assert.deepEqual(available({area:'awakening'}),outside);
+ assert.deepEqual(available({finale:clear}),[...inside,'finale'],'pre-expansion open vault');
+ for(const echoes of [3,4])assert.deepEqual(available({finale:{...finale,echoes}}),inside);
+ assert.deepEqual(available(),[...inside,'finale']);
+ for(const delta of [{met:false},{open:false},{seals:['reef','crater','reef']},{seals:null},
+  {knockVersion:0},{knockVersion:null},{knockVersion:undefined},{knockVersion:null,echoes:null},
+  ...[undefined,'5',-1,0,2,4.5,6].map(echoes=>({echoes}))]){
+  assert.deepEqual(available({finale:{...finale,...delta}}),[],JSON.stringify(delta))
+ }
+ for(const area of ['awakening','skyvault']){
+  for(const i of won)assert.deepEqual(available({area,roads:{active:-1,won:won.filter(n=>n!==i)}}),[]);
+  for(const bad of [{roads:{active:14,won}},{origin:null},{origin:{done:false}},{stage:3},
+   {finale:{...finale,arrived:false}},{finale:null}])assert.deepEqual(available({area,...bad}),[])
+ }
+ assert.deepEqual(available({area:'wellspring'}),[]);
+ assert.deepEqual(available({stage:0,roads:null,finale:null},false,true),[...ids,'finale']);
+ assert.deepEqual(available({},true),[]);assert.deepEqual(available({},true,true),[])
+});
+
+test('parked and stale vault frames cannot double-settle a victory or read another journey’s stone status',()=>{
+ const pending=[],outcomes=[];
+ const {slot,frame,game}=fixture(false,{battle:(id,finish)=>{pending.push(finish);return true},stoneStatus:()=>'spent'});
+ const saved=JSON.stringify({stage:4,area:'skyvault',origin:{done:true},roads:{active:-1,won:Array.from({length:15},(_,n)=>n)},
+  finale:{arrived:true,met:true,seals:['hollow','crater','reef'],open:true,knockVersion:1,echoes:5}});
+ slot.value=saved;
+ const start=()=>{game.start();const host=frame().scanbornChart;host.ready();return host};
+ const fight=host=>host.battle('finale',won=>outcomes.push(won));
+ const first=start();assert.equal(first.stoneStatus(),'spent');
+ assert.equal(fight(first),true);assert.equal(fight(first),false);
+ pending[0](false);pending[0](true);assert.deepEqual(outcomes,[false]);
+ game.start();assert.equal(fight(first),true);
+ game.close();const next=start();pending[1](true);
+ assert.deepEqual(outcomes,[false]);assert.equal(first.stoneStatus(),'unsaved');
+ slot.value='{"stage":1}';
+ assert.equal(fight(next),false);
+ assert.throws(()=>next.write(saved),/Session only/);
+ assert.equal(next.stoneStatus(),'unsaved');assert.equal(fight(next),false);
+ assert.equal(slot.writes,0);assert.equal(slot.value,'{"stage":1}')
 });
