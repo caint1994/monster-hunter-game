@@ -73,10 +73,10 @@ function link(text,url){
   const a=el("a","",text);a.href=url;return a;
 }
 
-export function createHub({find,request,requestHQ,validName,onJoined,hideShared,syncing}){
+export function createHub({find,request,requestHQ,requestRaid,validName,onJoined,hideShared,syncing}){
   const shell=find("hunterClubsSection"),hub=find("clubHub"),tabs=find("clubTabs");
   const body=find("clubContent"),dialog=find("clubDialog"),feedback=find("clubFeedback");
-  let visit=null,opening=false;
+  let visit=null,raid=null,opening=false;
   let progressView="Missions",previewIndex=0;
   function showProgress(page="Missions"){
     if(!data?.club||!validProgress(data.progress))return;
@@ -130,7 +130,7 @@ export function createHub({find,request,requestHQ,validName,onJoined,hideShared,
     if(message&&dialog.open)slot.scrollIntoView({block:"nearest"});
   }
   function clear(){
-    version++;visit?.close();visit=null;opening=false;dismiss();data=null;browsing=null;busy=false;tab="";filters={};expanded=false;
+    version++;raid?.close();raid=null;visit?.close();visit=null;opening=false;dismiss();data=null;browsing=null;busy=false;tab="";filters={};expanded=false;
     hub.hidden=true;hub.removeAttribute("aria-busy");delete shell.dataset.clubTab;
     tabs.replaceChildren();body.replaceChildren();feedback.textContent="";
     hero(null);
@@ -336,7 +336,8 @@ export function createHub({find,request,requestHQ,validName,onJoined,hideShared,
   function fromHQ(action,arg){
     if(!data?.club)return;
     const show=key=>{select(key);tabs.scrollIntoView({block:"start"})};
-    if(action==="progress")showProgress(arg);
+    if(action==="raid")void enterRaid();
+    else if(action==="progress")showProgress(arg);
     else if(action==="profile"){
       const m=member(arg);
       if(m&&!m.muted)profile(m);
@@ -365,13 +366,39 @@ export function createHub({find,request,requestHQ,validName,onJoined,hideShared,
     else if(action==="settings"&&me().leader){show("manage");settings()}
     else if(["board","manage","members"].includes(action))show(action);
   }
+  function raidGate(){
+    const art=el("img","");art.alt="";art.src="assets/radiant/portraits/lavathan.webp?v=1";
+    const gate=button(row(art,stack(tag("WEEKEND RAID"),title("Radiant Lavathan"),
+      note("Shared battle · Up to 30 Seekers")),el("span","ch-arrow","›")),enterRaid,"cr-gate");
+    gate.setAttribute("aria-label","Open weekend raid");
+    return gate;
+  }
+  async function enterRaid(){
+    if(visit||raid||opening||!requestRaid||!data?.club||busy)return;
+    const before=version,club=data.club.id;
+    opening=true;
+    try{
+      notify("Opening the Raid Portal…");
+      const {openRaid}=await import("./club-raid.mjs?v=20261227-raids1");
+      if(before!==version||data?.club?.id!==club||document.hidden||!shell.getClientRects().length)return;
+      notify("");
+      raid=openRaid({shell,request:(event,signal)=>requestRaid(club,event,signal),onClose(reason){
+        raid=null;
+        if(before!==version||data?.club?.id!==club)return;
+        if(reason==="restricted")hideShared();
+        else if(reason)notify(reason);
+      }});
+    }catch{
+      if(before===version)notify("Raid Portal unavailable. Check your connection and try again.");
+    }finally{if(before===version)opening=false}
+  }
   async function enterHQ(destination){
     if(visit||opening||!requestHQ||!data?.club||busy)return;
     const before=version,club=data.club.id;
     opening=true;
     try{
       notify("Opening headquarters…");
-      const {openHeadquarters}=await import("./club-hq.mjs?v=20261227-growth1");
+      const {openHeadquarters}=await import("./club-hq.mjs?v=20261227-raids1");
       if(version!==before||data?.club?.id!==club||document.hidden||!shell.getClientRects().length)return;
       notify("");
       visit=openHeadquarters({
@@ -396,6 +423,7 @@ export function createHub({find,request,requestHQ,validName,onJoined,hideShared,
       body.append(gate);
     }
     if(validProgress(data.progress))body.append(levelCard(data.progress,()=>showProgress()));
+    if(requestRaid)body.append(raidGate());
     const key=data.announcement;
     if(key&&Object.hasOwn(words(),key)){
       const text=el("strong","",words()[key]);text.lang=lang;
@@ -496,6 +524,7 @@ export function createHub({find,request,requestHQ,validName,onJoined,hideShared,
     if(tab==="board")board();
     if(tab==="hunts"){
       body.append(title("Team up this week"));
+      if(requestRaid)body.append(raidGate());
       if(validProgress(data.progress))body.append(levelCard(data.progress,()=>showProgress()));
     }
     if(tab==="progress")body.append(progressPage(data,progressView,previewIndex,{
@@ -509,7 +538,7 @@ export function createHub({find,request,requestHQ,validName,onJoined,hideShared,
   function show(fresh,next){
     const member=!!fresh.club;
     const changed=data?.club?.id!==fresh.club?.id || !data;
-    if(changed){visit?.close();visit=null;dismiss();expanded=false;tab="";browsing=null}
+    if(changed){raid?.close();raid=null;visit?.close();visit=null;dismiss();expanded=false;tab="";browsing=null}
     const same=!changed&&JSON.stringify(data)===JSON.stringify(fresh);
     const levelUp=!changed&&validProgress(data?.progress)&&validProgress(fresh.progress)&&
       fresh.progress.level>data.progress.level;

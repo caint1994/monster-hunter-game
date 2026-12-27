@@ -1,0 +1,11 @@
+/* A fixed scene ratio keeps the action controls in place as artwork decodes. */
+canvas.club-raid-stage {
+  display:block;
+  width:100%;
+  max-width:100%;
+  height:auto;
+  aspect-ratio:360 / 162;
+  border-radius:inherit;
+  background:linear-gradient(#141a3d,#9c3150 48%,#ff8138 74%,#17132c);
+  pointer-events:none;
+}

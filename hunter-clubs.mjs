@@ -49,7 +49,7 @@ function renderActivity(events, list, empty, filter, count) {
   count.textContent=rows.length+" of "+total+" recent events shown";
 }
 
-export function createHunterClubs({request, requestHub, requestHQ, find, copy, share, pageUrl, confirmLeave, defaultName, onMembership, onJoin, onVisual}) {
+export function createHunterClubs({request, requestHub, requestHQ, requestRaid, find, copy, share, pageUrl, confirmLeave, defaultName, onMembership, onJoin, onVisual}) {
   const panel = find("hunterClubPanel");
   const status = find("hunterClubStatus");
   const setup = find("hunterClubSetup");
@@ -148,9 +148,9 @@ export function createHunterClubs({request, requestHub, requestHQ, find, copy, s
       const club = await request(action, value, name.value);
       if (disconnected) return;
       if (requestHub && !club?.restricted) {
-        const {createHub} = await import("./club-hub.mjs?v=20261227-growth1");
+        const {createHub} = await import("./club-hub.mjs?v=20261227-raids1");
         if (disconnected) return;
-        hub ??= createHub({find, request:requestHub, requestHQ, validName:clubNameShape,
+        hub ??= createHub({find, request:requestHub, requestHQ, requestRaid, validName:clubNameShape,
           onJoined:()=>{onJoin();return update("read",null,"board")}, hideShared,
           syncing:()=>pending || disconnected});
         const fresh = await requestHub("read",club ? {} : hub.filters());
