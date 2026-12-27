@@ -2562,3 +2562,100 @@ test("Radiant scan reveals the approved portrait and remains filterable after a 
     assert.deepEqual(errors,[]);
   }finally{await context.close();}
 });
+
+test("club activity filtering · discover, request, join and coordinate across two time zones on small phones",async()=>{
+ const leader=await fixture({width:320,timezoneId:"Asia/Tokyo"});
+ const scout=await fixture({width:320,timezoneId:"America/New_York"});
+ const a=leader.page,b=scout.page;
+ try{
+  const initial=await Promise.all([saved(a),saved(b)]);
+  const now=new Date().toISOString();
+  const club={id:"hall",name:"Skyward",publicName:"Moon Raiders 72AA",style:"social",mode:"private",emblem:"sun",language:"any",hours:"any",capacity:30,canList:true};
+  const members=[{id:"captain",name:"Captain",leader:true,count:7,style:"social",favourite:"",joinedAt:now}];
+  const messages=[],calls=[];
+  let application="none",alias=null,announcement=null,poll=null,muted=false,restricted=false;
+  // Share the simulated service, never browser storage, between two independent Seekers.
+  async function mount(page,id){
+    page.setDefaultTimeout(5000);
+    await page.exposeFunction("clubService",(action,p)=>{
+      const owns=m=>m.id===id;
+      if(action==="membership")return members.some(owns)?{name:club.name,members:members.map(m=>({...m,you:owns(m)})),
+        inviteCode:"CODE123",activity:[],count:7,goal:20,endsAt:new Date(Date.now()+86400000).toISOString()}:null;
+      calls.push({id,action,p});
+      if(restricted&&id==="scout")throw Error("Cannot verify access");
+      if(action==="settings")Object.assign(club,p);
+      if(action==="apply"){application="pending";alias=p.name}
+      if(action==="approve")application="approved";
+      if(action==="join")members.push({id,name:p.name,joinedAt:now,count:0,style:"social",favourite:"",leader:false});
+      const me=members.find(owns);
+      if(!me)return {club:null,directory:[{...club,count:members.length,name:club.publicName,request:application,requestName:alias}],more:false};
+      if(action==="profile")Object.assign(me,p);
+      if(action==="post")messages.unshift({id:"msg"+messages.length,author:id,...p,createdAt:now,reactions:{},mine:null});
+      if(action==="react"){const m=messages.find(m=>m.id===p.id);m.reactions[p.reaction]=1;m.mine=p.reaction}
+      if(action==="mute")muted=true;
+      if(action==="announce")announcement=p.phrase;
+      if(action==="poll")poll={id:"vote",topic:p.topic,counts:[0,0,0],mine:null};
+      if(action==="vote"){poll.counts[p.choice]++;poll.mine=p.choice}
+      return {club:{...club,count:members.length},members:members.map(m=>({...m,you:owns(m),muted:muted&&!owns(m)})),messages,announcement,poll,
+        requests:me.leader&&application==="pending"?[{id:"ticket",name:alias,createdAt:now}]:[]};
+    });
+    await page.evaluate(async()=>{
+      const {createHunterClubs}=await import("/hunter-clubs.mjs");
+      const find=id=>document.getElementById(id);
+      window.showSection("hunterClubsSection");find("hunterClubPanel").hidden=false;find("hunterClubSignIn").hidden=true;
+      const api=window.clubAPI=createHunterClubs({find,request:()=>window.clubService("membership"),requestHub:window.clubService,
+        defaultName:()=>"Scout",onMembership:()=>{},onJoin:()=>{},pageUrl:location.href});
+      await api.refresh();
+    });
+  }
+  const refresh=page=>page.evaluate(()=>window.clubAPI.refresh());
+  const tap=async(page,name)=>{
+    await page.locator("#hunterClubsSection").getByRole("button",{name,exact:typeof name==="string"}).click();
+    await page.locator("#clubHub[aria-busy=true],#hunterClubPanel[aria-busy=true]").waitFor({state:"detached"});
+  };
+  const pick=(page,name,value)=>page.locator("#clubDialog").getByRole("combobox",{name,exact:true}).selectOption(value);
+  const fit=async page=>assert.ok(await page.evaluate(()=>[document.documentElement,document.querySelector("#hunterClubsSection"),document.querySelector("#clubDialog")]
+    .every(el=>el.scrollWidth<=el.clientWidth+1)),"The club and dialog fit at 320px");
+  await mount(a,"captain");await tap(a,"Club");await tap(a,"Club settings");
+  await tap(a,"Moon");await pick(a,"Who can join","request");await pick(a,"Club style","raids");
+  await pick(a,"Club language","es");await pick(a,"Active hours","18");await fit(a);await tap(a,"Save settings");
+  assert.deepEqual(calls.at(-1).p,{club:"hall",emblem:"moon",style:"raids",language:"es",mode:"request",hours:"18"});
+  await mount(b,"scout");await fit(b);await tap(b,"Search & filter");
+  await b.getByPlaceholder("Club listing name").fill("Moon");await pick(b,"Play style","raids");
+  await pick(b,"Club language","es");await pick(b,"Membership","request");await pick(b,"Active hours","18");await tap(b,"Show clubs");
+  assert.deepEqual(calls.at(-1).p,{query:"Moon",style:"raids",language:"es",hours:"18",mode:"request",page:0});
+  await tap(b,/Apply · Moon/);await tap(b,"Send request");
+  assert.equal(alias,"Scout");assert.match(await b.locator("#clubContent").textContent(),/Pending/);
+  await refresh(a);await tap(a,"Approve");assert.equal(calls.at(-1).p.id,"ticket");
+  await refresh(b);await tap(b,/Accept · Moon/);await tap(b,"Join club");
+  assert.deepEqual(calls.find(c=>c.action==="join").p,{id:"hall",name:"Scout"});
+  await tap(b,"Members");await tap(b,"Edit my club profile");
+  await pick(b,"Favourite Scanborn","Tideclaw");await pick(b,"Your play style","collectors");await fit(b);await tap(b,"Save profile");
+  await refresh(a);await tap(a,"Members");await tap(a,/Scout/);
+  assert.match(await a.locator("#clubDialog").textContent(),/TideclawCollectors/);
+  await tap(a,"Mention on board");await tap(a,"Welcome to the club!");
+  assert.deepEqual(calls.at(-1).p,{club:"hall",phrase:"welcome",target:"scout"});
+  await tap(a,"Plan meetup");
+  const scheduled=await a.locator('input[type="datetime-local"]').inputValue();
+  await tap(a,"Post meetup");assert.equal(messages[0].startsAt,new Date(scheduled+"+09:00").toISOString());
+  await tap(a,"Club");await tap(a,"Pin message");await pick(a,"Announcement","goal");await tap(a,"Save announcement");
+  await tap(a,"Start poll");await pick(a,"Question","focus");await tap(a,"Open voting");
+  await refresh(b);await tap(b,"Board");await fit(b);
+  assert.match(await b.locator(".ch-pin").textContent(),/weekly goal/);
+  const local=await b.evaluate(date=>new Intl.DateTimeFormat(undefined,{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}).format(new Date(date)),messages[0].startsAt);
+  assert.equal(await b.locator(".ch-time").textContent(),local+" · your time");
+  await tap(b,/Boss hunt/);assert.deepEqual(calls.at(-1).p,{club:"hall",id:"vote",choice:1});
+  await tap(b,/Message language ·/);await pick(b,"Message language","es");
+  assert.match(await b.locator("#clubContent").textContent(),/@Scout ¡Te damos la bienvenida al club!/);
+  await b.locator(".ch-reactions").first().getByRole("button",{name:/Clap/}).click();
+  await b.getByRole("button",{name:"Clap · 1"}).waitFor();
+  await tap(b,"Members");await tap(b,/Captain/);await tap(b,"Mute member");await tap(b,"Board");
+  assert.equal(await b.locator(".ch-text,.ch-meet").count(),0);
+  await tap(b,"Plan meetup");restricted=true;await refresh(b);
+  assert.equal(await b.locator("#clubContent,#clubDialog").evaluateAll(nodes=>nodes.every(n=>!n.textContent&&!n.open)),true);
+  assert.equal(await b.locator("#hunterClubRestrictedLeave").isVisible(),true);
+  assert.equal(await b.locator("#hunterClubCode").inputValue(),"");
+  assert.deepEqual(await Promise.all([saved(a),saved(b)]),initial);
+  assert.deepEqual([...leader.errors,...scout.errors],[]);
+ }finally{await leader.context.close();await scout.context.close()}
+});

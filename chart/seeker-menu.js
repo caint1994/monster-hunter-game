@@ -13,6 +13,7 @@ const fieldMenu=(()=>{
     ['bag','Bag','Use items, equip gear and check your supplies.'],
     ['scanner','Scanner','Scan a barcode or use a photo to discover more Scanborn.'],
     ['tokens','Seeker Tokens','Check your balance, refill your scanner or get a Radiant Stone.'],
+    ['clubs','Seeker Clubs','Find a club, visit the board and hunt together.'],
     ['battles','Battles','Build your squad and take on rivals, friends or online challengers.'],
     ['journal','Journal','Check your current quest, map and story progress.'],
     ['save','Save','Save your story checkpoint in this browser on this device.'],

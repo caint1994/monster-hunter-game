@@ -43,7 +43,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         const [{createClient}, {connectCloud}] = await Promise.all([
           import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
-          import("./cloud-save.mjs?v=20261227-st1")
+          import("./cloud-save.mjs?v=20261227-club2")
         ]);
         const {client} = connectCloud(createClient);
         const session = await readAccountSession(client);
@@ -81,7 +81,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const secureWildPending = () => !!secureWild?.view().encounter;
 
   let accountHuntRequest = null;
-  let accountClubRequest = null;
+  let accountClubRequest = null, accountClubHub = null, closeClubHub = null;
   let accountGiftRequest = null;
   let giftRefreshBusy = false;
   let requestInviteReward = null;
@@ -103,10 +103,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         {accountStorage, seedAccount, replaceAccountSave}, {autosave, openAccountSave}
       ] = await Promise.all([
         import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
-        import("./cloud-save.mjs?v=20261227-st1"),
+        import("./cloud-save.mjs?v=20261227-club2"),
         import("./account-session.mjs?v=137.8.37"),
-        import("./account-storage.mjs?v=20261227-st1"),
-        import("./cloud-autosave.mjs?v=20261227-st1")
+        import("./account-storage.mjs?v=20261227-club2"),
+        import("./cloud-autosave.mjs?v=20261227-club2")
       ]);
       const {client, transport} = connectCloud(createClient);
       let userId = null;
@@ -119,6 +119,8 @@ document.addEventListener("DOMContentLoaded", async () => {
           if (event === "SIGNED_OUT") forgetAccount(localStorage);
           accountHuntRequest = null;
           accountClubRequest = null;
+          accountClubHub = null;
+          closeClubHub?.();
           accountGiftRequest = null;
           requestInviteReward = null;
           accountBossRequest = null;
@@ -261,6 +263,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (giftLink) giftLink.hidden = false;
       requestInviteReward = (action, value) => transport.inviteReward(userId, action, value);
       accountClubRequest = (action, value, name) => transport.hunterClub(userId, action, value, name);
+      accountClubHub = async (action, payload) => {
+        if (accountEnded) throw Error("Account changed");
+        const state = await transport.clubHub(userId, action, payload);
+        if (accountEnded) throw Error("Account changed");
+        return state;
+      };
       accountBossRequest = (action, move, attempt) => transport.clubBossHunt(userId, action, move, attempt);
       readBossBadge = () => transport.readClubBossBadge(userId);
       registerAccountScan = (barcode, requestId, locallyClaimed) => transport.registerRandomScanResult(userId, barcode, requestId, locallyClaimed);
@@ -385,7 +393,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         : async () => {
           if (!publicClient) {
             const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-            const {connectCloud} = await import("./cloud-save.mjs?v=20261227-st1");
+            const {connectCloud} = await import("./cloud-save.mjs?v=20261227-club2");
             publicClient = connectCloud(createClient, {anonymous: true}).client;
           }
           const {data, error} = await publicClient.rpc("get_community_hunt");
@@ -464,9 +472,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function getHunterClubs() {
-    return hunterClubs ??= import("./hunter-clubs.mjs?v=20261224-social-safety1").then(({createHunterClubs}) =>
+    return hunterClubs ??= import("./hunter-clubs.mjs?v=20261227-club2").then(({createHunterClubs}) =>
       createHunterClubs({
         request: accountClubRequest,
+        requestHub: accountClubHub,
         find: id => document.getElementById(id),
         copy: code => navigator.clipboard.writeText(code),
         share: navigator.share?.bind(navigator),
@@ -497,11 +506,20 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.getElementById("seekerAccountLink").href = "account.html";
   }
 
-  async function openHunterClubs() {
+  async function openHunterClubs(initialTab) {
     const panel = document.getElementById("hunterClubPanel");
     if (!accountClubRequest) {
       document.getElementById("hunterClubSignIn").hidden = testMode;
-      if (!testMode) return;
+      if (!testMode) {
+        const scene = document.getElementById("clubScene");
+        if (scene && !scene.firstChild) {
+          try {
+            const {banner} = await import("./club-art.mjs?v=20261227-club2");
+            if (!scene.firstChild) scene.innerHTML = banner();
+          } catch {} // Keep sign-in available even without decorative artwork.
+        }
+        return;
+      }
       panel.hidden = false;
       document.getElementById("hunterClubStatus").textContent = "Seeker Clubs are unavailable in test mode.";
       document.getElementById("hunterClubRefresh").hidden = true;
@@ -511,7 +529,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     try {
       await refreshInviteReward();
       const clubs = await getHunterClubs();
-      await clubs.refresh();
+      if (!accountClubRequest) return;
+      closeClubHub = clubs.disconnect;
+      await clubs.refresh(initialTab);
     } catch {
       document.getElementById("hunterClubStatus").textContent = "Seeker Clubs are unavailable. Use Refresh club to retry.";
       document.getElementById("hunterClubRefresh").onclick=()=>void openHunterClubs();
@@ -1033,7 +1053,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       sectionId === "scannerSection" && scannerHasResult && !scannerRevealAcknowledged && !firstHuntCamera ? "block" : "none";
     if (sectionId === "missionsSection") renderMissions();
     if (sectionId === "communityHuntSection") void refreshCommunityHunt();
-    if (sectionId === "hunterClubsSection") void openHunterClubs();
+    if (sectionId === "hunterClubsSection") void openHunterClubs(initialTab || "open");
     if (sectionId === "profileSection") renderHunterProfile();
 
     if (sectionId === "researchSection") renderResearch();
@@ -6524,7 +6544,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       ["Missions and achievements","Earn existing mission rewards while exploring.","missionsSection"],
       ["Seeker ranks","Claim your personal rank rewards.","profileSection"],
       ["Market and supplies","Use earned Honour Coins to prepare for the next trial.","marketplaceSection"],
-      ["Hunter Clubs","Join other Seekers to investigate the club boss and weekly goals.","hunterClubsSection"],
+      ["Seeker Clubs","Find a club, visit the board and hunt together.","hunterClubsSection"],
       ["Community Hunt","Contribute discoveries to the wider Seeker network.","communityHuntSection"],
       ["Live Seeker Arena","Test your squad against other Seekers; online play is never required for the main story.","live"]
     ];
@@ -9786,7 +9806,7 @@ function selectBattleMode(mode) {
   });
   window.addEventListener("online",renderHomeEnergy);
   window.addEventListener("offline",renderHomeEnergy);
-  const guestRoll = async id => (await import("./cloud-save.mjs?v=20261227-st1")).requestGuestRoll(id);
+  const guestRoll = async id => (await import("./cloud-save.mjs?v=20261227-club2")).requestGuestRoll(id);
   const dailyScanKey = "monsterHunterDailyScans";
   const pendingAccountScans = new Map();
   // Device-local journal, scoped by gameStorage (guest or verified account).

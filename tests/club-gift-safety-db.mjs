@@ -3,6 +3,7 @@ import {readFileSync,existsSync} from 'node:fs';
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import assert from 'node:assert/strict';
+import {checkClubHub} from './club-hub-db.mjs';
 const require=createRequire(new URL('./gifting/package.json',import.meta.url));
 const {Client}=require('pg');
 const raw=process.env.SCANBORN_DISPOSABLE_PG_URL;
@@ -19,10 +20,10 @@ const dependency=async f=>{
 const [A,B,C,D,E]=Array.from({length:5},randomUUID);
 const email=u=>u+'@scanborn.invalid';
 const save={format:'monster-hunter',version:45,data:{monsterCollection:JSON.stringify([{barcode:'m1',familyId:'fire',name:'Emberfang',level:20,rarity:'Common'}]),monsterBestiary:'[]',monsterInventory:'{"potion":7}',monsterRewardBarcodes:'[]',monsterRegionProgress:'{"unlocked":3}',monsterRegionBossMedals:'[]',monsterChampionshipWins:'0',monsterHunterEconomy:'{"coins":123}',monsterHunterMissions:'{}',monsterDiscoveryExpansion:'{"profile":{"name":"Moon Raven"}}'}};
-async function as(u,sql,p=[],role='authenticated'){
- await c.query('set role '+role);
- await c.query("select set_config('request.jwt.claim.sub',$1,false)",[u??'']);
- try{return (await c.query(sql,p)).rows[0]?.value}finally{await c.query('reset role')}
+async function as(u,sql,p=[],role='authenticated',client=c){
+ await client.query('set role '+role);
+ await client.query("select set_config('request.jwt.claim.sub',$1,false)",[u??'']);
+ try{return (await client.query(sql,p)).rows[0]?.value}finally{await client.query('reset role')}
 }
 const club=(u,a,v=null,n=null)=>as(u,'select public.hunter_club($1,$2,$3) value',[a,v,n]);
 const blocks=(u,a='list',id=null,expected=u)=>as(u,'select public.scanborn_club_blocks($1,$2,$3) value',[a,id,expected]);
@@ -42,6 +43,8 @@ try{
  await c.query(read('./pvp/combat-rules-fixture.sql'));
  for(const f of ['20261219160000_squad_pvp','20261219163000_squad_pvp_combat','20261219174500_squad_pvp_event_history','20261222082300_opponent_seeker_appearance'])await migrate(f);
  await c.query(read('../supabase/patches/player_safety.sql'));
+ // Exercise the hub on the deployed baseline, before the optional review patches.
+ const hub=await checkClubHub({c,as,club,migrate,save,client:()=>new Client({connectionString:url.href})});
  for(const f of ['shared_name_safety.sql','player_blocking.sql','family_arena_access.sql'])await dependency(f);
  for(const u of [A,B,C,D,E]){
   await c.query('insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())',[u,email(u)]);
@@ -76,8 +79,14 @@ try{
  await assert.rejects(as(null,'select public.scanborn_club_blocks($1,$2,$3) value',['list',null,A],'anon'));
  await assert.rejects(send(B,A),/developer/i);
  const list=await blocks(B);assert.equal(list.choices.length,1);
+ const moonId=(await hub(A)).club.id;
+ const browse=()=>hub(A,'browse',{club:moonId,mode:'open'});
+ assert.ok((await browse()).directory.length);
  const ref=list.choices[0].id;assert.notEqual(ref,A);assert.ok(!JSON.stringify(list).includes(A));
  const b=await blocks(B,'block',ref);assert.equal(b.blocked.length,1);assert.deepEqual(b.choices,[]);
+ await assert.rejects(hub(A),{code:'42501'});
+ await assert.rejects(hub(B),{code:'42501'});
+ await assert.rejects(browse(),{code:'42501'});
  assert.deepEqual(await blocks(B,'block',ref),b);
  assert.deepEqual(await club(A,'read'),{restricted:true,member:true});assert.deepEqual(await club(B,'read'),{restricted:true,member:true});
  assert.equal(await club(B,'discover','5901234123457'),'no_club');
@@ -119,16 +128,36 @@ try{
  assert.deepEqual((await blocks(A)).blocked,[]);
  await blocks(A,'unblock',arenaBlock.id);assert.equal((await arenaBlocks(A)).blocked.length,1);
  await arenaBlocks(A,'unblock',arenaBlock.id);assert.equal((await arenaBlocks(A)).blocked.length,0);
+ // A listing must recheck blocks on both discovery and admission, including
+ // blocks created after the prospective member has already viewed the card.
+ await club(E,'create','Moss Club','Leaf Raven');
+ const listing=(await hub(E)).club.id;
+ await hub(E,'settings',{club:listing,mode:'open',style:'competitive',language:'fr',hours:'06',emblem:'leaf'});
+ const visible=async u=>(await hub(u,'read',{style:'competitive'})).directory.some(row=>row.id===listing);
+ assert.equal(await visible(D),true);
+ const friendly=await squad(E,'friend');
+ await squad(D,'join',{code:friendly.match.code});
+ await arenaBlocks(E,'block',friendly.match.id);
+ await squad(E,'exit',{id:friendly.match.id,phase:'active'});
+ await squad(E,'dismiss',{id:friendly.match.id});await squad(D,'dismiss',{id:friendly.match.id});
+ assert.equal(await visible(D),false);
+ await assert.rejects(hub(D,'join',{id:listing,name:'Sun Raven'}),{code:'42501'});
+ assert.equal(await visible(C),true);
  // Family access is disabled until explicit operator rollout. After activation,
  // only reviewed known pairs can join; old rewards can still be redeemed.
  await club(C,'join',code,'Green Raven');
  for(const u of [A,B,C])await c.query("insert into scanborn_family.arena_reviews(user_id,allow_online,expires_at) values($1,false,now()+interval '7 days')",[u]);
  await c.query("insert into scanborn_family.known_pairs(a,b,expires_at) values(least($1::uuid,$2::uuid),greatest($1::uuid,$2::uuid),now()+interval '7 days')",[A,B]);
  await c.query('update scanborn_family.rollout set enforced=true');
+ await assert.rejects(hub(A),{code:'42501'});
+ await assert.rejects(hub(D),{code:'42501'});
  assert.deepEqual(await club(A,'read'),{restricted:true,member:true});
  assert.deepEqual(await club(D,'read'),{restricted:true,member:false});
  await assert.rejects(club(D,'create','New Club','Silver Raven'),/needs review/);
  await club(C,'leave');assert.equal((await club(A,'read')).members.length,2);
+ assert.equal((await hub(A)).members.length,2);
+ await assert.rejects(browse(),{code:'42501'});
+ await assert.rejects(hub(C,'join',{id:listing,name:'Green Raven'}),{code:'42501'});
  await assert.rejects(club(C,'join',code,'Green Raven'),/invite code was not found/);
  assert.equal(await invite(C,'issue',code),null);
  await assert.rejects(send(A,C),/paused/);
