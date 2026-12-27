@@ -1,5 +1,5 @@
-import {SAVE_KEYS, snapshot, sameSnapshot, validateSnapshot} from "./cloud-save.mjs?v=20261227-hqa1";
-import {readCloudBase, replaceAccountSave, saveCloudBase} from "./account-storage.mjs?v=20261227-hqa1";
+import {SAVE_KEYS, snapshot, sameSnapshot, validateSnapshot} from "./cloud-save.mjs?v=20261227-items1";
+import {readCloudBase, replaceAccountSave, saveCloudBase} from "./account-storage.mjs?v=20261227-items1";
 
 // Treat JSON formatting and object key ordering as irrelevant, but preserve
 // array order, value types, missing fields and absent storage keys.
