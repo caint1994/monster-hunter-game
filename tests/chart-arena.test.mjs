@@ -2334,6 +2334,26 @@ test('Moonpetal keeps legacy crossings and rejects out-of-reach pearls, pavilion
  }
 });
 
+test('Dew Pearl choices preserve earlier kits, count all finds and resume unclaimed milestones',()=>{
+ const {run,chartHost}=petalWalk(9,9);
+ run('Object.assign(progress.roads.petal,{found:Array.from({length:15},(_,i)=>i),used:14});delete progress.roads.petal.choices;progress.roads=restoreRoads(progress)');
+ assert.deepEqual([...run('progress.roads.petal.choices')],['kit']);
+ assert.equal(run('progress.roads.petal.used'),14);
+ run("meetRoad(objectFor('petalPearl15'));moonpetalWay.key('2')");
+ assert.equal(run('modal.problem'),true);
+ assert.deepEqual([...run('restoreRoads(progress).petal.choices')],['kit','pending']);
+ const receipts=[];
+ chartHost.pearlReward=(count,choice)=>{receipts.push([count,choice]);return choice};
+ run("progress.roads=restoreRoads(progress);openPanel('petalCard',{page:'find',count:16,n:12});moonpetalWay.key('2');moonpetalWay.key('3')");
+ assert.deepEqual(receipts,[[16,'crystal']]);
+ run("for(let n=16;n<32;n++){meetRoad(objectFor('petalPearl'+n));if(modal.count)moonpetalWay.key(n===23?'3':'1')}");
+ const restored=run('progress.roads.petal.used=99;restoreRoads(progress).petal');
+ assert.equal(restored.found.length,32);
+ assert.equal(restored.used,30);
+ assert.deepEqual([...restored.choices],['kit','crystal','xp_refined','kit']);
+ assert.deepEqual(receipts,[[16,'crystal'],[24,'xp_refined'],[32,'kit']]);
+});
+
 test('All 12 shore challengers and 32 Dew Pearls settle once and do not replace the ferry',()=>{
  const {run,settle,chartHost}=petalWalk(9,9);
  for(const rival of run('moonpetalWay.people()')){

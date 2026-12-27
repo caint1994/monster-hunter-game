@@ -53,12 +53,14 @@ vm.runInContext(fn("geneticTrait","function expansionReward"),ctx);
 const gearRules=source.slice(source.indexOf("const gearBonuses="),source.indexOf("let expansion=",source.indexOf("const gearBonuses=")));
 vm.runInContext(gearRules,ctx);
 test("equipment bonuses match equipped type and tier only",()=>{
- const expected={fang:[4,6,9,12,15],armour:[4,6,9,11,13],core:[5,8,10,12,15],amulet:[2,4,6,8,10],amplifier:[4,6,9,12,15],orb:[3,5,7,10,12],relic:[5,8,12,16,20],charm:[5,8,12,16,20],lens:[3,5,7,10,12],scope:[2,4,6,8,10]};
+ const expected={fang:[4,6,9,12,15],armour:[4,6,9,11,13],core:[5,8,10,12,15],amulet:[2,4,6,8,10],amplifier:[4,6,9,12,20],orb:[3,5,7,10,18],relic:[5,8,12,16,20],charm:[5,8,12,16,20],lens:[3,5,7,10,12],scope:[2,4,6,8,15]};
  const m={barcode:barcode(900)};
  ctx.expansion.equipped={[m.barcode]:"gear"};
  for(const [kind,values] of Object.entries(expected))for(let tier=0;tier<5;tier++){
   ctx.expansion.claims.gear={kind:"equipment",gear:kind,tier};
   for(const other of Object.keys(expected))assert.equal(ctx.gearFor(m,other),other===kind?values[tier]/100:0);
+  ctx.expansion.claims.gear.used=true;
+  assert.equal(ctx.gearFor(m,kind),0,"A stale equipment link cannot activate a recycled piece");
  }
  delete ctx.expansion.equipped[m.barcode];assert.equal(ctx.gearFor(m,"fang"),0);
 });
@@ -72,15 +74,15 @@ test("tactical equipment previews reflect draft moves, role and opening Signal w
  assert.match(note("amulet"),/25%.*40 Signal/);
  m.role="attacker";assert.match(note("amulet"),/no combat effect/);
  assert.match(note("core"),/Maximum HP: 110/);
- assert.match(note("amplifier"),/20 → 35.*energy/);
+ assert.match(note("amplifier"),/20 → 40.*energy/);
  assert.match(note("charm",["physical","slam","breaker","cleave"]),/No selected energy moves/);
  assert.match(note("lens",["physical"]),/100% base accuracy/);
- assert.match(note("scope"),/10 percentage points/);
+ assert.match(note("scope"),/15 percentage points/);
  assert.match(note("relic"),/20% earned EXP/);
- m.role="disruptor";assert.match(note("orb"),/47 enemy Signal/);
+ m.role="disruptor";assert.match(note("orb"),/53 enemy Signal/);
  assert.deepEqual(expansion.equipped,{});
  assert.match(c.roleActionLabel(m),/35/);
- expansion.equipped[m.barcode]="item";assert.match(c.roleActionLabel(m),/47/);
+ expansion.equipped[m.barcode]="item";assert.match(c.roleActionLabel(m),/53/);
  m.role="support";assert.match(c.roleActionLabel(m),/15%/);
  expansion.claims.item.gear="amulet";assert.match(c.roleActionLabel(m),/25%/);
 });
@@ -97,7 +99,7 @@ test("actual role ability previews use live HP, living allies and available enem
  assert.equal(c.roleActionPreview(b).available,false);
  assert.match(c.roleActionPreview(b).label,/FULL HP/);
  m.role="disruptor";expansion.claims.item.gear="orb";
- for(const [signal,drain] of [[0,0],[12,12],[47,47],[100,47]]){
+ for(const [signal,drain] of [[0,0],[12,12],[47,47],[53,53],[100,53]]){
   b.enemySignal=signal;
   assert.equal(c.roleActionPreview(b).label,"SIGNAL JAM −"+drain+" • 40 SIGNAL");
   assert.equal(c.roleActionPreview(b).available,true);
@@ -113,7 +115,7 @@ test("tactical equipment uses correct accuracy and critical-hit thresholds at ev
  const start=source.indexOf("const coreMoves="),end=source.indexOf("function useCoreMove(",start);
  assert.ok(start>=0&&end>start);
  vm.runInContext([gearRules,fn("gearFor","const gearEffects"),source.slice(start,end),"this.moves=coreMoves;"].join("\n"),c);
- for(const [kind,values] of [["lens",[3,5,7,10,12]],["scope",[2,4,6,8,10]]]){
+ for(const [kind,values] of [["lens",[3,5,7,10,12]],["scope",[2,4,6,8,15]]]){
   expansion.claims.item.gear=kind;
   for(let tier=0;tier<5;tier++){
    expansion.claims.item.tier=tier;
@@ -132,8 +134,8 @@ test("tactical equipment uses correct accuracy and critical-hit thresholds at ev
  assert.equal(c.rollCoreHit("slam",100,()=>.91,m).damage,100);
  assert.equal(c.rollCoreHit("slam",100,()=>.92,m).damage,0);
  expansion.claims.item={kind:"equipment",gear:"scope",tier:4};
- assert.equal(c.rollCoreHit("physical",100,()=>.149,m).damage,150);
- assert.equal(c.rollCoreHit("physical",100,()=>.151,m).damage,100);
+ assert.equal(c.rollCoreHit("physical",100,()=>.199,m).damage,150);
+ assert.equal(c.rollCoreHit("physical",100,()=>.20,m).damage,100);
 });
 test("tactical squad equipment respects role, living allies, Signal caps and action cost",()=>{
  const m={barcode:"role-gear"},expansion={claims:{item:{kind:"equipment",gear:"amulet",tier:0}},equipped:{[m.barcode]:"item"}};
@@ -142,7 +144,7 @@ test("tactical squad equipment respects role, living allies, Signal caps and act
  let click,role,damage,ended;
  const c=vm.createContext({expansion,document:{getElementById:()=>({addEventListener:(e,fn)=>click=fn})},battleFinished:false,getRole:()=>role,jamSpecial:()=>"",storeActiveSquadState:()=>{},playerConditionAllowsAction:()=>true,powerStrikeDamage:()=>29,getMoveDamage:()=>17,applyPlayerAttack:d=>damage=d,playerIsDefending:false,gainSignal:()=>{},battleEffect:()=>{},endPlayerTurn:()=>ended++,updateBattleHealth:()=>{},renderSquadRoster:()=>{},battleLog:{}});
  vm.runInContext([gearRules,fn("gearFor","const gearEffects"),source.slice(p,q)].join("\n"),c);
- for(const [kind,expectedRole,values] of [["amulet","support",[2,4,6,8,10]],["orb","disruptor",[3,5,7,10,12]]]){
+ for(const [kind,expectedRole,values] of [["amulet","support",[2,4,6,8,10]],["orb","disruptor",[3,5,7,10,18]]]){
   expansion.claims.item.gear=kind;role=expectedRole;
   for(let tier=0;tier<5;tier++){
    expansion.claims.item.tier=tier;
@@ -231,7 +233,7 @@ function hatchContext(){
   try { c.gameStorage.setItem("monsterCollection", JSON.stringify(next)); return true; }
   catch { return false; }
  };
- vm.runInContext(fn("rewardHash","function discoveryHash"),c);
+ vm.runInContext(fn("rewardHash","function barcodeClaimed")+fn("mysteryEggMonster","function guardianName"),c);
  return c;
 }
 test("mythical awakening requires 50 essence and cannot duplicate or celebrate failed saves",()=>{
@@ -812,7 +814,7 @@ test("recommended move sets cover the roster, all unlock levels and equipment wi
    assert.ok(moves.some(x=>!x.cost&&x.gain>0));
    assert.ok(moves.some(x=>x.energy));
    assert.ok(moves.some(x=>x.pierce));
-   assert.equal(r.opening,code==="amplifier"?35:20);
+   assert.equal(r.opening,code==="amplifier"?40:20);
    if(!code&&style==="role")assert.equal(JSON.stringify(r),JSON.stringify(base));
    if(level===100&&style==="role"&&!code&&r.specialties.length)specialized++;
    if(level===100&&style!=="role"&&!code&&JSON.stringify(r.keys)!==JSON.stringify(base.keys))styleChanges++;
@@ -825,7 +827,7 @@ test("recommended move sets cover the roster, all unlock levels and equipment wi
  assert.equal(JSON.stringify(expansion),before);
  const m=engine.build(0,100,0);
  assert.equal(JSON.stringify(c.recommendMoveLoadout(m,"__proto__","unknown")),JSON.stringify(c.recommendMoveLoadout(m,"","role")));
- c.geneBonus=()=>.1;assert.equal(c.recommendMoveLoadout(m,"amplifier","signal").opening,45);
+ c.geneBonus=()=>.1;assert.equal(c.recommendMoveLoadout(m,"amplifier","signal").opening,50);
 });
 
 test("loadout comparison uses the same recommendations and calculates neutral metrics without mutating saves",()=>{
@@ -858,7 +860,7 @@ test("loadout comparison uses the same recommendations and calculates neutral me
  const base=c.summarizeMoveLoadout(m,keys,""),lens=c.summarizeMoveLoadout(m,keys,"lens"),scope=c.summarizeMoveLoadout(m,keys,"scope"),amp=c.summarizeMoveLoadout(m,keys,"amplifier"),empty=c.summarizeMoveLoadout(m,paid,"");
  assert.ok(lens.accuracy>base.accuracy&&lens.bestDamage>=base.bestDamage);
  assert.ok(scope.critical>base.critical&&scope.bestDamage>=base.bestDamage);
- assert.equal(amp.opening,35);assert.ok(amp.ready>base.ready);
+ assert.equal(amp.opening,40);assert.ok(amp.ready>base.ready);
  assert.equal(empty.free,0);assert.equal(empty.freeDamage,null);assert.equal(empty.generator,0);
  assert.equal(c.summarizeMoveLoadout(m,["physical","physical","energy","breaker"],""),null);
  assert.equal(c.loadoutComparisonRows(m,keys,[],"","").length,0);
@@ -1277,4 +1279,48 @@ test("voluntary enemy switches use matchup-sensitive chances and count only succ
  vm.runInContext(fn("activateRivalMember","// Phase 10E.3"),f);
  assert.equal(f.activateRivalMember(1),true);assert.equal(forced.activeRivalIndex,1);assert.equal(forced.enemyHP,20);
  assert.equal(forced.voluntaryRivalSwitches,3);assert.equal(forced.lastRivalSwitch,1);assert.equal(forced.previousRivalIndex,2);
+});
+
+test("Training purchases, recycling and key exchange refuse stale requests and roll back failed writes",()=>{
+  const keys=["hp","attack","defence","specialAttack","specialDefence","speed"];
+  const trained={level:95,statTraining:{hp:10,attack:10,defence:10}};
+  const inventory={stat_hp:1,crystal:0},claims={
+    a:{kind:"equipment",gear:"fang",tier:1},b:{kind:"equipment",gear:"fang",tier:0},c:{kind:"equipment",gear:"fang",tier:0},
+    d:{kind:"equipment",gear:"fang",tier:2},e:{kind:"equipment",gear:"fang",tier:0,locked:true},f:{kind:"equipment",gear:"fang",tier:1},
+    k1:{kind:"key",element:1},k2:{kind:"key",element:1}
+  };
+  let stale=false,busy=false,blocked="inv";
+  const c=vm.createContext({
+    statCrystalKeys:keys,collection:[trained],collectionWritable:true,inventoryWritable:true,economyWritable:true,expansionWritable:true,
+    inventory,inventoryKey:"inv",testMode:false,scanProgressCurrent:()=>!stale,monsterBusy:()=>busy,
+    expansion:{claims,equipped:{held:"f"}},gearNames:{fang:"Power Fang"},gearLocked:()=>false,hunterCoins:2000,
+    gameStorage:{setItem(key){if(key===blocked)throw Error("simulated write failure");}},
+    saveExpansion:next=>{if(blocked==="expansion")return false;c.expansion=next;return true;},
+    saveCollection:()=>blocked!=="collection",saveCoins:value=>{c.hunterCoins=value;return true;}
+  });
+  vm.runInContext(fn("isMasterTrained","function monsterStats")+
+    source.slice(source.indexOf("const trainingOffers="),source.indexOf("function itemSheet("))+
+    fn("recyclableGear","function openRecycler")+fn("exchangeSpareKey","function upgradeGear"),c);
+  const before=c.trainingAllocation(trained),draft={...before,hp:5,speed:5},selected=c.recyclableGear();
+  assert.deepEqual(Array.from(selected,r=>r[0]),["a","b","c"]);
+  assert.equal(c.recycleGear([selected[0],selected[0],selected[1]]),false);
+  assert.equal(c.recycleGear(selected),false);assert.equal(c.expansion.claims,claims);assert.equal(inventory.crystal,0);
+  assert.match(c.buyTrainingPrism("hp"),/refunded/);assert.equal(c.hunterCoins,2000);assert.equal(inventory.stat_hp,1);
+  blocked="collection";
+  assert.match(c.spendRecalibrationChip(trained,before,draft),/refunded/);assert.equal(trained.statTraining.hp,10);assert.equal(c.hunterCoins,2000);
+  blocked="";busy=true;assert.equal(c.chipPlan(trained,before,draft),null);busy=false;
+  for(const bad of [{hp:4,speed:6},{hp:9,speed:2},{hp:5.5,speed:4.5},{hp:9,attack:11}]){
+    assert.equal(c.chipPlan(trained,before,{...before,...bad}),null);
+  }
+  stale=true;
+  assert.ok(c.buyTrainingPrism("hp"));assert.ok(c.spendRecalibrationChip(trained,before,draft));
+  assert.equal(c.recycleGear(selected),false);assert.equal(c.exchangeSpareKey(1,"k2"),false);assert.equal(c.hunterCoins,2000);
+  stale=false;
+  assert.equal(c.spendRecalibrationChip(trained,before,draft),"");assert.ok(c.spendRecalibrationChip(trained,before,draft));
+  assert.equal(c.hunterCoins,1250);assert.equal(c.exchangeSpareKey(0,"k2"),false);
+  assert.ok(c.exchangeSpareKey(1,"k2"));assert.equal(c.exchangeSpareKey(1,"k1"),false);
+  assert.equal(c.exchangeSpareKey(1,"k2"),false);assert.equal(Object.values(c.expansion.claims).filter(r=>r.kind==="fragment"&&r.element===1).length,4);
+  inventory.crystal=9999;assert.equal(c.recycleGear(selected),false);inventory.crystal=0;
+  assert.ok(c.recycleGear(selected));assert.equal(c.recycleGear(selected),false);
+  assert.equal(inventory.crystal,1);assert.equal(c.recyclableGear().length,0);
 });

@@ -7,6 +7,60 @@ function part(a,b){const start=source.indexOf(a),end=source.indexOf(b,start);ass
 const rules=part('  const guardianExpeditionFamilies=','  // V73: research')+part('  function rewardHash(','  function discoveryHash(')+part('function beginnerHelpState(','function renderBattleNextSteps(');
 const families=['mythfire','mythwater','mythearth','mythelectric'].map(id=>({id,forms:[{name:id}]}));
 function fixture(){const c={mythicalFamilies:families};vm.runInNewContext(rules+';globalThis.api={guardianExpeditionFamilies,guardianBossFamily,guardianEssenceCount,addGuardianEssence,beginnerHelpState}',c);return c.api;}
+function rewardsFixture(){
+ const c={statCrystalKeys:Array(6),uniqueDiscoveryCount:()=>0,won:true,message:''};
+ vm.runInNewContext(
+   part('  const families = [','  if (testMode) {')+
+   part('  function getFamily(','  function speciesIndex(')+part('  function updateMonsterForm(','  const masteryRanks=')+
+   part('  function rewardHash(','  function barcodeClaimed(')+part('  const gearNames=','  const gearRarities=')+
+   part('  const guardianExpeditionFamilies=','  // V73: research')+
+   part('  function expansionReward(','  function uniqueDiscoveryCount(')+part('  function rareDiscoveryReward(','  function restoreWildEncounter(')+
+   'function winBoss(){'+part('if(won&&currentBattle.secretCode&&!currentBattle.developerPractice)','if(won&&currentBattle.towerFloor)')+'}',c);
+ c.saveExpansion=next=>{c.expansion=next;return true};
+ return c;
+}
+test('new scanner receipts can award every Guardian, Epic gear type and all 48 ordinary egg species',()=>{
+ const c=rewardsFixture(),guardians=new Set(),gear=new Set(),species=new Set(),pairs=new Set();
+ let anomalies=0;
+ // Use the actual reward prefix and EAN check digit. Arbitrary strings hide the parity bias.
+ for(let i=0;i<50000;i++){
+   const body='029977'+String(i).padStart(6,'0');
+   const code=body+(10-[...body].reduce((s,d,j)=>s+Number(d)*(j%2?3:1),0)%10)%10;
+   const reward=c.rewardForBarcode(code);
+   if(reward.kind==='secret'){
+     assert.equal(reward.rewardVersion,2);
+     if(reward.rareEvent)anomalies++;
+     const guardian=c.guardianBossFamily(code,reward),item=c.hiddenBossGear(code,reward);
+     guardians.add(guardian);gear.add(item);pairs.add(guardian+'-'+item);
+   }else if(reward.kind==='egg'){
+     assert.equal(reward.rewardVersion,2);
+     const hatch=c.mysteryEggMonster(code,reward);
+     assert.ok(['Rare','Epic','Legendary'].includes(hatch.rarity));
+     assert.ok(!hatch.familyId.startsWith('myth'));
+     species.add(hatch.name);
+   }
+ }
+ assert.ok(anomalies>0);
+ assert.equal(guardians.size,4);assert.equal(gear.size,10);assert.equal(pairs.size,40);assert.equal(species.size,48);
+});
+test('saved eggs and hidden signals retain their outcomes and repeat wins never duplicate gear or essence',()=>{
+ const c=rewardsFixture(),egg='0299770000512';
+ const legacy=c.mysteryEggMonster(egg,{kind:'egg',baseline:16});
+ assert.equal(legacy.name,'Riptalon');assert.equal(legacy.rarity,'Epic');assert.equal(legacy.barcode,'EGG-'+egg);
+ const fresh=c.mysteryEggMonster(egg,c.rewardForBarcode(egg));
+ assert.equal(fresh.name,'Psionyx');assert.equal(fresh.rarity,legacy.rarity);
+ const code='0299770001601';
+ for(const [signal,family,gear] of [[{kind:'secret',family:'tide'},'mythelectric','armour'],[c.rewardForBarcode(code),'mythearth','relic']]){
+   c.currentBattle={secretCode:code};c.expansion={claims:{[code]:signal}};
+   assert.equal(c.guardianBossFamily(code,signal),family);
+   c.winBoss();
+   const claims=c.expansion.claims;
+   assert.equal(claims[code].defeated,true);
+   assert.deepEqual({...claims['BOSS-'+code]},{kind:'equipment',gear,tier:3});
+   assert.equal(c.guardianEssenceCount(claims,family),10);
+   c.winBoss();assert.equal(c.expansion.claims,claims);
+ }
+});
 test('all four guardians have a deterministic repeatable expedition source',()=>{
  const a=fixture(),routes=[...a.guardianExpeditionFamilies];assert.equal(routes.length,7);assert.deepEqual([...new Set(routes)].sort(),families.map(f=>f.id).sort());
  let claims={};for(const family of families){const route=routes.indexOf(family.id);for(let i=1;i<=10;i++){const r=a.addGuardianEssence(claims,family.id,'EXP-'+route+'-'+i,5);claims=r.claims;assert.equal(r.added,5);}assert.equal(a.guardianEssenceCount(claims,family.id),50);}

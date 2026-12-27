@@ -49,7 +49,22 @@ const moonpetalWay=(()=>{
   return {...site('petalPearl'+n,name,u,v,'Collect',26),n,zone,guide:n===14?10:n===29?11:zone}
  });
  const found=o=>state().found.includes(o.n),won=o=>state().rivals.includes(o.key);
- const marked=o=>found(o)||won(rivals[o.guide]),kits=()=>state().found.length-state().used;
+ const marked=o=>found(o)||won(rivals[o.guide]);
+ const kits=()=>state().found.length-state().used-state().choices.filter(c=>c!=='kit').length;
+ const rewardOptions=['kit','crystal','xp_refined'];
+ const rewardNames=['Field kit','Rare Crystal','Refined Essence'];
+ function pick(i){
+  const p=state(),d=modal;
+  if(!here()||previewMode||d?.type!=='petalCard'||d.page!=='find'||!Number.isInteger(i)||!rewardOptions[i]||
+     p.choices[d.count/8-1]!=='pending')return;
+  const receipt=chartHost.pearlReward?.(d.count,rewardOptions[i]);
+  if(!rewardOptions.includes(receipt)){
+   d.problem=true;
+   return sayLive('Check your bag space and save. You can try again.')
+  }
+  p.choices[d.count/8-1]=receipt;
+  remember(true);sound('glass');sayLive(rewardNames[rewardOptions.indexOf(receipt)]+' collected.')
+ }
  const people=()=>rivals;
  const objects=()=>[...rivals,...stops.slice(0,state().step+1),...halts,...pearls.filter(o=>!found(o))];
  function setNames(){for(const a of rivals)names[a.kind]=a.name}
@@ -80,8 +95,10 @@ const moonpetalWay=(()=>{
    return puzzle(o)
   }
   if(pearls[o.n]!==o||found(o))return;
-  state().found.push(o.n);remember(true);sound('glass');show('find',{cache:o,n:12});
-  sayLive(o.name+'. Dew Pearl and field kit collected.')
+  const p=state(),count=p.found.push(o.n),milestone=count%8===0&&!previewMode;
+  if(count%8===0)p.choices.push(milestone?'pending':'kit');
+  remember(true);sound('glass');show('find',{cache:o,n:12,count:milestone?count:null});
+  sayLive(o.name+(milestone?'. Dew Pearl collected. Choose a reward.':'. Dew Pearl and field kit collected.'))
  }
  const score=d=>({
   chime:d.home?[0,0,0,2]:[2,2,2,0],fold:[1,0,2],plate:[2,0,1],weave:[0,1,0,1,2],
@@ -137,6 +154,9 @@ const moonpetalWay=(()=>{
   sound('glass');entry(d.n,d.replay)
  }
  function key(k){
+  if(/^[1-3]$/.test(k)&&modal?.page==='find'&&state().choices[modal.count/8-1]==='pending'){
+   pick(Number(k)-1);return true
+  }
   if(!/^[1-3]$/.test(k)||!stops[modal?.n]||modal.page!==stops[modal.n].page)return false;
   choose(Number(k)-1);return true
  }
@@ -248,7 +268,7 @@ const moonpetalWay=(()=>{
     text(name,u+width/2,top+height-15,13,cream,'center',800,width-9)
    });
    if(win){
-    lines('Dew Pearls marked on your map',a.line,'Each pearl holds a field kit.','Open Finds to follow the marks.');
+    lines('Dew Pearls marked on your map',a.line,'Choose a reward every eight pearls.','Open Finds to follow the marks.');
     action('Show finds',()=>openPanel('map',{tab:2,group:a.zone}))
    }else{
     const count=pearls.filter(o=>rivals[o.guide]===a).length;
@@ -325,13 +345,26 @@ const moonpetalWay=(()=>{
     art(d.halt.name+'  ·  '+stops[d.halt.n].name,'PAVILIONS   /   '+p.halts.length+' OF 10');
     lines('Fast travel unlocked','Choose Rest on the Petal map to return.','Restore your squad here for free.','Field kits left  ·  '+kits());
     action(previewMode?'Explore':'Rest for free',previewMode?closePanel:()=>heal(true),'Travel',()=>openPanel('map',{tab:4}));break;
-   case 'find':
-    art(d.cache.name,'DEW PEARL   /   '+p.found.length+' OF 32');
-    lines('+1 field kit for your team','Use a kit from the Petal map.','Shore rivals can mark hidden pearls.',
+   case 'find':{
+    const choice=d.count?p.choices[d.count/8-1]:'kit';
+    if(choice==='pending'){
+     head('Choose your reward','MOONPETAL WAY   /   '+d.count+' PEARLS');
+     const gap=small?6:10,room=b-top-3*bh-2*gap;
+     text('You keep all your Dew Pearls.',cx,top+room*.18,15,aqua,'center',800,S);
+     ['Field kit  ·  Heal your team on this route','Rare Crystal  ·  Gear and habitats','Refined Essence  ·  300 EXP'].forEach((label,i)=>{
+      button(l,top+room*.37+i*(bh+gap),S,bh,label,()=>pick(i),i===0?'sea':i===1?'subtle':'gold')
+     });
+     text(d.problem?'Check bag space and save, then retry.':'You can close this and choose later.',cx,b-room*.39,14,d.problem?gold:cream,'center',750,S);
+     text('Petal map  ›  Route  ›  Choose reward',cx,b-room*.18,13,aqua,'center',750,S);
+     break
+    }
+    art(d.cache?.name||'Pearl reward','DEW PEARL   /   '+(d.count||p.found.length)+' OF 32');
+    lines('+1 '+rewardNames[rewardOptions.indexOf(choice)],choice==='kit'?'Use a kit from the Petal map.':'Saved in your inventory.','Shore rivals can mark hidden pearls.',
      p.found.length===32?'A tiny red flag rises from the water.':'Find all 32 to see the secret ferry.');
     if(p.found.length===32)action('See the ferry',()=>show('secret',{n:13}));
     else action('Keep exploring',closePanel,'');
-    break;
+    break
+   }
    case 'secret':
     art('One place left','SECRET   /   ALL 32 DEW PEARLS');
     lines('A little flag unfolds in the breeze.','On one side, a child has drawn a paw.',
@@ -399,7 +432,9 @@ const moonpetalWay=(()=>{
    pair(5,'Rest  ·  Pavilion '+(wins+1),()=>travel(wins),'sea');
    pair(6,'Shore log',()=>{d.tab=3});
    pair(7,'Fast travel '+p.halts.length+'/10',()=>{d.tab=4},'sea');
-   pair(8,'Dew Pearls '+p.found.length+'/32',()=>{d.tab=2});
+   const pending=p.choices.indexOf('pending');
+   if(pending>=0)pair(8,'Choose reward',()=>show('find',{count:(pending+1)*8,n:12}),'gold');
+   else pair(8,'Dew Pearls '+p.found.length+'/32',()=>{d.tab=2});
    pair(9,'Heal · Kit ×'+kits(),()=>heal(),!previewMode&&kits()?'sea':'off')
   }else if(tab===1){
    const section=d.section??Math.floor(wins/2),offset=section*2;

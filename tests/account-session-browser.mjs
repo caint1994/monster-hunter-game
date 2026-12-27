@@ -38,7 +38,7 @@ let wallet={balance:config.testBalance||1200,version:1,history:[{kind:'credit',a
   club:{id:config.secondId,leader:true,owned:[],banner:null},
   rewards:[{id:'weekly',title:'Weekly scan mission',description:'Complete 10 scans.',progress:10,goal:10,amount:25,claimed:false}]};
 let missingTokenReceipt=null;
-let energyLeft=8;
+let energyLeft=config.initialEnergy??8;
 const readSession=()=>JSON.parse(localStorage.getItem(authKey)||'null');
 const mode=()=>localStorage.getItem('__fixture_mode')||'online';
 const record=(name,detail={})=>config.record(name,detail);
@@ -195,11 +195,15 @@ export function createClient(url,key,options){
         {data:{status:'promoted',rarity:m.rarity,revision:remote.revision},error:null};
      }
      if(name==='scanborn_ascension_wallet')return{data:structuredClone(wallet),error:null};
-     if(name==='scanborn_ascension_shop'){
+     if(name==='scanborn_refill_scanner'){
+      if(args.p_max_price!==50-energyLeft)return{data:null,error:Error('Invalid refill quote')};
+      args={...args,p_item:'energy',p_action:'spend',p_club:null};
+     }
+     if(name==='scanborn_ascension_shop'||name==='scanborn_refill_scanner'){
       if(missingTokenReceipt&&args.p_request_id===missingTokenReceipt)
         return{data:{...structuredClone(wallet),status:'replayed'},error:null};
       const kind=args.p_item, slot=kind.split('_')[0];
-      const cost={shard10:100,shard30:250,shard60:450,energy:50,stone:1000,boost:100,scanner:200,border:250,arena:400,banner:300,weekly:-25}[slot];
+      const cost={shard10:100,shard30:250,shard60:450,energy:50-energyLeft,stone:1000,boost:100,scanner:200,border:250,arena:400,banner:300,weekly:-25}[slot];
       const shared=slot==='banner'||kind==='default_banner';
       if(args.p_expected_user!==config.accountId||args.p_expected_version!==wallet.version||
           args.p_club!==(shared?config.secondId:null))return{data:null,error:Error('Invalid wallet')};
@@ -1384,7 +1388,7 @@ test("Seeker Tokens on a verified account require confirmation, refill energy an
     const page=await newPage();
     await page.goto(origin+'/?account=1',{waitUntil:'domcontentloaded'});
     await waitForAccountGame(page);
-    const spends=async()=>(await calls(page)).filter(c=>c.rpc==='scanborn_ascension_shop');
+    const spends=async()=>(await calls(page)).filter(c=>c.rpc==='scanborn_ascension_shop'||c.rpc==='scanborn_refill_scanner');
     const expectBalance=text=>page.locator('#stBalance').filter({hasText:text}).waitFor();
     await page.evaluate(()=>document.getElementById('homeEnergyRefresh').click());
     await page.waitForFunction(()=>document.getElementById('homeEnergyStatus').textContent.includes('8/50'));
@@ -1403,15 +1407,16 @@ test("Seeker Tokens on a verified account require confirmation, refill energy an
     await expectBalance('1,200 ST');
     await page.locator('#stBuyEnergy').click();
     await dialog.waitFor();
+    assert.equal(await page.textContent('#stAccept'),'Spend 42 ST');
     assert.equal((await spends()).length,0);
     await page.locator('#stAccept').click();
-    await expectBalance('1,150 ST');
+    await expectBalance('1,158 ST');
     await page.waitForFunction(()=>document.getElementById('homeEnergyStatus').textContent.includes('50/50'));
     const orders=await spends();
     assert.equal(orders.length,1);
     const {p_request_id,...order}=orders[0].args;
     assert.match(p_request_id,/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i);
-    assert.deepEqual(order,{p_expected_user:accountId,p_action:'spend',p_item:'energy',p_expected_version:1,p_club:null});
+    assert.deepEqual(order,{p_expected_user:accountId,p_expected_version:1,p_max_price:42});
     assert.match(await page.locator('#marketplaceSection .hunter-balance').textContent(),/73 HC/);
     assert.equal((await saved(page,[prefix+'monsterHunterEconomy']))[prefix+'monsterHunterEconomy'],'73');
 
@@ -1428,6 +1433,21 @@ test("Seeker Tokens on a verified account require confirmation, refill energy an
     await page.waitForURL(url=>url.pathname==='/account.html');
     assert.equal((await spends()).length,1,'A pending order must expire on sign-out');
     await assertNoGuestWrites(page);
+  }finally{await context.close();}
+});
+
+test("Seeker Tokens can refill one missing energy with just one ST",async()=>{
+  const {context,newPage}=await fixtureContext({seekerTokens:true,testBalance:1,initialEnergy:49});
+  try{
+    const page=await newPage();
+    await page.goto(origin+'/?account=1',{waitUntil:'domcontentloaded'});
+    await waitForAccountGame(page);
+    await page.evaluate(()=>showSection('marketplaceSection','tokens'));
+    await page.locator('#stBuyEnergy').click();
+    await page.locator('#stAccept').filter({hasText:'Spend 1 ST'}).click();
+    await page.locator('#stBalance').filter({hasText:'0 ST'}).waitFor();
+    assert.equal(await page.textContent('#stMessage'),'Scanner refilled for 1 ST.');
+    assert.equal(await page.locator('#stBuyEnergy').isDisabled(),true);
   }finally{await context.close();}
 });
 

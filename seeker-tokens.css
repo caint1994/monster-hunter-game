@@ -164,3 +164,10 @@
   #stPanel .st-shard-heading svg {width:35px}
 }
 .scanborn-large-text #stPanel #stTabs {grid-template-columns:1fr 1fr}
+
+#battleArena #stBattleBoost:not([hidden]) {
+  display:block; margin:2px 0; color:#ffe394; font:800 11px/1.18 system-ui;
+  font-variant-numeric:tabular-nums; text-align:center;
+}
+#battleArena #stBattleBoost:not([hidden]) + h3 {display:none}
+.scanborn-large-text #battleArena #stBattleBoost:not([hidden]) {font-size:15px}

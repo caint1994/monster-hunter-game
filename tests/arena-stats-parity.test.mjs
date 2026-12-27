@@ -74,6 +74,10 @@ test('Unlimited combat helpers match current Scanborn rules on isolated PostgreS
     await client.query(await readFile(new URL('supabase/migrations/20261213021000_scanborn_roster_names.sql',root),'utf8'));
     await client.query(await readFile(new URL('supabase/migrations/20261214010511_phase10_equipment_snapshot_parity.sql',root),'utf8'));
     await client.query(await readFile(new URL('supabase/migrations/20261214011410_phase10_defensive_equipment_tuning.sql',root),'utf8'));
+    // This isolated legacy schema predates wild sessions and squad combat.
+    // The squad integration suite applies the entire migration in one call.
+    const itemRules=await readFile(new URL('supabase/migrations/20261227210001_item_combat.sql',root),'utf8');
+    await client.query(itemRules.split('do $combat$')[0]);
     if(process.env.UNLIMITED_CSV)await (await import("../balance/unlimited.mjs")).benchmark(client,game.families.flatMap(f=>f.forms.map(m=>({name:m.name,familyId:f.id}))),process.env.UNLIMITED_CSV);
     await t.test('all standalone species, former evolution boundaries and six rarities match all six stats and HP',async()=>{
       let count=0;
@@ -129,7 +133,7 @@ test('Unlimited combat helpers match current Scanborn rules on isolated PostgreS
         assert.deepEqual(actual.gear,{kind,tier,bonus:game.gearFor(monster,kind)});
         assert.equal(actual.maxHp,game.getMaxHP(monster),kind+'/'+tier);
       }
-      for(const equipment of [{kind:'equipment',gear:'hack',tier:4},{kind:'equipment',gear:'fang',tier:9007199254740991},
+      for(const equipment of [{kind:'equipment',gear:'core',tier:4,used:true},{kind:'equipment',gear:'hack',tier:4},{kind:'equipment',gear:'fang',tier:9007199254740991},
         {kind:'equipment',gear:'core',tier:5},{kind:'equipment',gear:'core',tier:-1},{kind:'equipment',gear:'core',tier:'4'},
         {kind:'skin',gear:'core',tier:4}]) {
         const actual=await snapshot(monster,{claims:{item:equipment},equipped:{[monster.barcode]:'item'}});

@@ -3828,7 +3828,13 @@ for(const call of ['home','below'])test(engineName+' / Moonpetal Way, The Waitin
     for(let i=0;i<950&&(step||route.length||arrive);i++)moveFrame(160);
     const result=modal?.page||modal?.type||scene;
     if(result!==expected)throw Error(dest+' reached '+result+' instead of '+expected);
-    draw()
+    draw();
+    if(expected==='find'&&modal.count&&modal.count<32){
+     const label={8:'Rare Crystal',16:'Refined Essence',24:'Field kit'}[modal.count];
+     const opt=buttons.find(o=>o.label.startsWith(label));
+     if(!opt)throw Error('Missing reward '+label);
+     clickAt(opt.x+opt.w/2,opt.y+opt.h/2,1);draw()
+    }
    }
    const keys=[[],[home?0:2,1,1,1],[0,2],[1,0,2],[home?2:0,1],[2,0,1],[0,1,0,1,2],[0,2],[1,1]];
    for(let n=0;n<10;n++){
@@ -3855,6 +3861,12 @@ for(const call of ['home','below'])test(engineName+' / Moonpetal Way, The Waitin
    return [roadGoal().target,progress.roads.petal.found.length,progress.roads.petal.halts.length]
   },home);
   assert.deepEqual(end,['petalStop9',32,10]);
+  assert.deepEqual(await run(()=>progress.roads.petal.choices),['crystal','xp_refined','kit','pending']);
+  await reload();await tap('Petal map');await tap('Choose reward');
+  await tap('Rare Crystal  ·  Gear and habitats');
+  assert.deepEqual(await run(()=>progress.roads.petal.choices),['crystal','xp_refined','kit','crystal']);
+  const inventory=await page.evaluate(()=>JSON.parse(localStorage.getItem('monsterInventory')));
+  assert.equal(inventory.crystal,2);assert.equal(inventory.xp_refined,1);
   if(home)assert.deepEqual(await run(async()=>{
    const squads=[...petalCrew.map(k=>'petal:'+k),...roadRivals().map(o=>rivalId(13,o.n))];
    const names=[...new Set(squads.flatMap(id=>chartHost.plan(id).names))];

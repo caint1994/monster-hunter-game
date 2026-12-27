@@ -24,6 +24,13 @@ try {
    const client={action(...args){calls.push(args);},refresh(){calls.push(['refresh']);}};
    const draw=()=>renderWildBattlePanel({root,client,view,execute:fn=>fn(),moveLabel:(m,k)=>k,specialLabel:()=> 'Healing Wave',presentation});
    draw();
+   const shield=()=>Array.from(root.querySelectorAll('button')).find(b=>b.textContent.startsWith('Shield Capsule'));
+   state.battleItemStock={shield:2};
+   draw();
+   if(shield().disabled)throw Error('Ready shield must be selectable');
+   state.playerShield=true;
+   draw();
+   if(!shield().disabled)throw Error('Active shield must not stack');
    const art=stage.querySelector(".battle-artwork"), mutationRecords=[];
    const observer=new MutationObserver(records=>mutationRecords.push(...records));observer.observe(root,{childList:true});
    draw();await Promise.resolve();observer.disconnect();
