@@ -2,7 +2,7 @@
 const {createRequire}=require('node:module'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const pinned=createRequire(path.join(__dirname,'gifting/package.json'));
 const root=path.join(__dirname,'..'),read=name=>fs.readFileSync(path.join(root,name),'utf8');
-const files=['battle-moves','signatures','reactions','radiant-stills','battle-stills','roster-still-frames','artwork-portraits','artwork-loading'];
+const files=['normal-surges','normal-arcana','normal-move-effects','battle-moves','signatures','reactions','radiant-stills','battle-stills','roster-still-frames','artwork-portraits','artwork-loading'];
 const fighter=side=>'<div class="arena-'+side+' battle-monster" id="'+side+'BattleMonster"></div>';
 const html='<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="battle-focus.css">'+
  read('index.html').match(/<style>\s*\/\* Neutral, nonanimated[\s\S]*?<\/style>/)[0]+
@@ -15,7 +15,7 @@ const html='<!doctype html><meta name="viewport" content="width=device-width, in
   const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:3});
   const errors=[],requested=[];
   page.on('pageerror',e=>errors.push(e.message));
-  page.on('console',m=>{if(m.text().includes('Battle pose fallback'))errors.push(m.text());});
+  page.on('console',m=>{if(/Battle pose fallback|Move effect fallback/.test(m.text()))errors.push(m.text());});
   await page.route('**/*',route=>{
    const url=new URL(route.request().url()),file=url.pathname.slice(1);
    if(!file)return route.fulfill({contentType:'text/html',body:html});

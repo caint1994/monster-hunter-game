@@ -6,7 +6,7 @@ const {chromium}=local?require('playwright'):pinned('playwright');
 const root=path.join(__dirname,'..');
 const roster='Blazetail Infernodrake Tideclaw Riptalon Abyssalord Voltrix Stormvex Thundermaw Mossback Briarhorn Elderbloom Terravex Cragclaw Frosttitan Zephyris Tremormaw Frosthorn Glacierfang Gustrel Tempestalon Luminala Prismwing Solmystra Ferravex Gearmantis Steelarchon Virofang Venomcoil Scorpionyx Psionyx Nebuloom Astralume Cindergeist Mourveil Smokewraith Razorfinn Coralith Cindercub Lavabastion Volcanox Gravolith Bouldrake Monolithorn Reefrazor Aquavelle Pearlora Tidalume Lavathan Krakenor Oaklord Thundoraptor'.split(' ');
 const fighter=side=>'<div class="arena-'+side+' battle-monster" id="'+side+'BattleMonster"></div>';
-const files=['battle-moves','signatures','reactions','battle-stills','roster-still-frames','artwork-portraits','artwork-loading'];
+const files=['normal-surges','normal-arcana','normal-move-effects','battle-moves','signatures','reactions','battle-stills','roster-still-frames','artwork-portraits','artwork-loading'];
 const html='<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="battle-focus.css">'+
  fs.readFileSync(path.join(root,'index.html'),'utf8').match(/<style>\s*\/\* Neutral, nonanimated[\s\S]*?<\/style>/)[0]+
  '<body><div id="battleArena" style="display:block"><div class="battle-stage-3d">'+fighter('player')+fighter('enemy')+'</div></div>'+
@@ -23,7 +23,7 @@ const server=http.createServer((req,res)=>{
  const chrome=local?null:pinned('@sparticuz/chromium').default;
  browser=await chromium.launch({headless:true,executablePath:local||await chrome.executablePath(),args:local?['--no-sandbox']:chrome.args});
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2});
- const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.text().includes('Battle pose fallback'))errors.push(m.text())});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(/Battle pose fallback|Move effect fallback/.test(m.text()))errors.push(m.text())});
  await page.clock.install({time:new Date('2026-12-22T00:00:00Z')});
  await page.goto('http://127.0.0.1:'+server.address().port+'/');
  await page.evaluate(()=>{
