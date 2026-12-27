@@ -16892,6 +16892,9 @@ window.ScanbornNativePvP={
       document.getElementById('storyBattleVictory').hidden=true;document.getElementById('continueClubInvite').hidden=true;
       battleAgainButton.textContent='RETURN TO ONLINE ARENA';
       battleResult.style.display='block';
+      // On small screens the record sits below the arena. Only move the
+      // view when the final poses have finished and the result is visible.
+      if(match.ai)battleResult.scrollIntoView?.({block:'center',behavior:reducedMotionRequested()?'instant':'smooth'});
       if(!draw&&finishedBattle){
         playGameSound(won?'victory':'defeat');
         window.ScanbornMusic?.cue(won?'victory':'defeat','pvp-'+match.id,'home');

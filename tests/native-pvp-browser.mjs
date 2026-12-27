@@ -347,6 +347,10 @@ test('AI Seeker offer enters the native arena, replays boosts and replacement, t
   await page.locator('#battleResult').waitFor();
   assert.equal(await page.locator('#battleResultTitle').textContent(),win?'Victory':'Defeat');
   assert.equal(await page.locator('#battleResultContext').textContent(),'AI Seeker · Wren · Skill 4/5');
+  await page.waitForFunction(()=>{
+   const record=document.querySelector('.pvp-ai-record')?.getBoundingClientRect();
+   return record&&record.top>=0&&record.bottom<=innerHeight;
+  });
   assert.equal(await page.locator('.pvp-ai-record').textContent(),'Your record vs Wren 3 wins · '+(win?'1 loss':'2 losses')+' · 1 draw');
   assert.match(await page.locator('#battleResultOverview').textContent(),/no rewards.*rating/);
   assert.deepEqual(await storage(),initial);
