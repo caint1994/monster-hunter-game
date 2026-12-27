@@ -1470,3 +1470,36 @@ test('Wellspring rivals require a valid chapter checkpoint and cannot run in Sou
   assert.deepEqual(available(patch),[])
  }
 });
+
+test('Dawn Ascent unlocks Riven only after the tenth checkpoint and keeps practice separate',()=>{
+ const crew=['lux','kip','raine','sol','orin','ness','riven'].map(k=>'dawn:'+k);
+ const main=Array.from({length:10},(_,n)=>n?'route:14:'+n:'route:14'),won=Array.from({length:14},(_,n)=>n);
+ const invalid=['dawn:','dawn:Riven','dawn:riven:1','dawn:vale','route:14:0','route:14:10','route:14:1:2'];
+ const checkpoint=(wins,step)=>({active:14,won,beaten:{14:wins},dawn:{step}});
+ function available(roads,{beta=false,preview=false,stage=4,origin={done:true}}={}){
+  const launched=[];
+  const {game,frame,slot}=fixture(beta,{battle:(id,finish,practice)=>{
+   assert.equal(practice,preview);launched.push(id);return true
+  }});
+  const save=JSON.stringify({stage,origin,roads});slot.value=save;
+  for(const id of [...crew,...main,...invalid]){
+   game.start();
+   const host=frame().scanbornChart;host.ready();
+   const result=preview?host.practice(id,()=>{}):host.battle(id,()=>{});
+   assert.equal(result,launched.includes(id),id);assert.equal(slot.value,save);game.close()
+  }
+  return launched
+ }
+ for(let i=0;i<10;i++){
+  const accessible=[...crew.filter((_,j)=>[0,2,3,5,7,9,10][j]<=i),...main.slice(0,i)];
+  assert.deepEqual(available(checkpoint(i,i+1)),[...accessible,main[i]]);
+  for(const step of [undefined,i,i+2,String(i+1)])assert.deepEqual(available(checkpoint(i,step)),accessible)
+ }
+ const legacy={active:14,won:[...won,14]},all=[...crew,...main];
+ assert.deepEqual(available(legacy),all);assert.deepEqual(available(null,{preview:true}),all);
+ for(const n of won)assert.deepEqual(available({...legacy,won:legacy.won.filter(k=>k!==n)}),[]);
+ for(const opt of [{stage:3},{origin:null},{origin:{done:false}},{beta:true},{beta:true,preview:true}])
+  assert.deepEqual(available(legacy,opt),[]);
+ for(const wins of [10,-1,1.5,'9'])assert.deepEqual(available(checkpoint(wins,10)),[]);
+ assert.deepEqual(available({...legacy,active:13}),[])
+});

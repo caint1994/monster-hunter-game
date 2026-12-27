@@ -1727,6 +1727,7 @@ function readProgress(){
   if(safeTile?.scene==='trail'&&safeTile.road===11&&!data.roads?.trench)safeTile.road=-1;
   if(safeTile?.scene==='trail'&&safeTile.road===12&&!data.roads?.rift)safeTile.road=-1;
   if(safeTile?.scene==='trail'&&safeTile.road===13&&!data.roads?.petal)safeTile.road=-1;
+  if(safeTile?.scene==='trail'&&safeTile.road===14&&!data.roads?.dawn)safeTile.road=-1;
   // The original Starfall quays are 34 tiles east of their old origin.
   if(safeTile?.scene==='starfall'&&data.star?.skyVersion==null)safeTile.x+=34;
   // The old town was moved forty tiles east to make room for the boatyard.

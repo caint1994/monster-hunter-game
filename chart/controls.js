@@ -198,6 +198,7 @@ function drawLabels(){
   if(o.trench&&pearlTrench.label(o,at,active))continue;
   if(o.rift&&cinderfallRift.label(o,at,active))continue;
   if(o.petalWay&&moonpetalWay.label(o,at,active))continue;
+  if(o.dawnWay&&dawnAscent.label(o,at,active))continue;
   if(o.strait&&beaconStrait.label(o,at,active))continue;
   if(o.marsh&&lanternMarsh.label(o,at,active))continue;
   if(o.foundry&&foundryRun.label(o,at,active))continue;
@@ -260,9 +261,9 @@ function controls(){
  text('›',sx+ww-13,ay-1,19,gold,'center');
  hit(sx,sy,ww,57,'Quest',()=>go(obj.target));
  icon(W-sx-75,sy+22,'map');icon(W-sx-22,sy+22,'menu');
- const atPier=onRoad()&&progress.roads.active===0,atSteps=onRoad()&&progress.roads.active===1,atCut=onRoad()&&progress.roads.active===2,atFern=onRoad()&&progress.roads.active===3,atCopper=onRoad()&&progress.roads.active===4,atAurora=onRoad()&&progress.roads.active===5,atCloud=onRoad()&&progress.roads.active===6,atRun=onRoad()&&progress.roads.active===7,atMarsh=onRoad()&&progress.roads.active===8,atStrait=onRoad()&&progress.roads.active===9,atShoals=onRoad()&&progress.roads.active===10,atTrench=onRoad()&&progress.roads.active===11,atRift=onRoad()&&progress.roads.active===12,atPetal=onRoad()&&progress.roads.active===13;
- if(inOrigin()||inKiln()||inDeep()||inStar()||inDusk()||inFen()||inIron()||inWind()||inSnow()||onMountain()||inWood()||flameMap(scene)||region()==='reef'||scene==='coast'||scene==='cove'||atPier||atSteps||atCut||atFern||atCopper||atAurora||atCloud||atRun||atMarsh||atStrait||atShoals||atTrench||atRift||atPetal||scene==='city'&&H>=585&&!previewMode){
-  const x=W-sx-105,label=inOrigin()?'Spring map':inKiln()?'Bell map':inDeep()?'Dive map':inStar()?'Isles map':inDusk()?'Port map':inFen()?'Fen map':inIron()?'Rail map':inWind()?'Flight map':inSnow()?'Frost map':onMountain()?'Storm map':inWood()?'Forest map':flameMap(scene)?'Crater map':region()==='reef'?'Reef map':scene==='cove'?'Cove map':scene==='coast'?'Coast map':atPier?'Pier map':atSteps?'Steps map':atCut?'Cut map':atFern?'Fern map':atCopper?'Rail map':atAurora?'Spine map':atCloud?'Sky map':atRun?'Run map':atMarsh?'Marsh map':atStrait?'Strait map':atShoals?'Shoals map':atTrench?'Trench map':atRift?'Rift map':atPetal?'Petal map':'City map';
+ const atPier=onRoad()&&progress.roads.active===0,atSteps=onRoad()&&progress.roads.active===1,atCut=onRoad()&&progress.roads.active===2,atFern=onRoad()&&progress.roads.active===3,atCopper=onRoad()&&progress.roads.active===4,atAurora=onRoad()&&progress.roads.active===5,atCloud=onRoad()&&progress.roads.active===6,atRun=onRoad()&&progress.roads.active===7,atMarsh=onRoad()&&progress.roads.active===8,atStrait=onRoad()&&progress.roads.active===9,atShoals=onRoad()&&progress.roads.active===10,atTrench=onRoad()&&progress.roads.active===11,atRift=onRoad()&&progress.roads.active===12,atPetal=onRoad()&&progress.roads.active===13,atDawn=onRoad()&&progress.roads.active===14;
+ if(inOrigin()||inKiln()||inDeep()||inStar()||inDusk()||inFen()||inIron()||inWind()||inSnow()||onMountain()||inWood()||flameMap(scene)||region()==='reef'||scene==='coast'||scene==='cove'||atPier||atSteps||atCut||atFern||atCopper||atAurora||atCloud||atRun||atMarsh||atStrait||atShoals||atTrench||atRift||atPetal||atDawn||scene==='city'&&H>=585&&!previewMode){
+  const x=W-sx-105,label=inOrigin()?'Spring map':inKiln()?'Bell map':inDeep()?'Dive map':inStar()?'Isles map':inDusk()?'Port map':inFen()?'Fen map':inIron()?'Rail map':inWind()?'Flight map':inSnow()?'Frost map':onMountain()?'Storm map':inWood()?'Forest map':flameMap(scene)?'Crater map':region()==='reef'?'Reef map':scene==='cove'?'Cove map':scene==='coast'?'Coast map':atPier?'Pier map':atSteps?'Steps map':atCut?'Cut map':atFern?'Fern map':atCopper?'Rail map':atAurora?'Spine map':atCloud?'Sky map':atRun?'Run map':atMarsh?'Marsh map':atStrait?'Strait map':atShoals?'Shoals map':atTrench?'Trench map':atRift?'Rift map':atPetal?'Petal map':atDawn?'Dawn map':'City map';
   box(x,sy+55,105,34,9,ink,'#72b4bb',1.5);
   text(label,x+43,sy+72,13,cream,'center',800);
   text('›',x+90,sy+71,19,gold,'center');
@@ -546,6 +547,7 @@ function overlay(d){
   case 'trenchCard':pearlTrench.card(d);break;
   case 'riftCard':cinderfallRift.card(d);break;
   case 'petalCard':moonpetalWay.card(d);break;
+  case 'dawnCard':dawnAscent.card(d);break;
   case 'straitCard':beaconStrait.card(d);break;
   case 'marshCard':lanternMarsh.card(d);break;
   case 'runCard':foundryRun.card(d);break;
@@ -782,6 +784,7 @@ function keyHandle(e){
  if(modal?.type==='trenchCard'&&pearlTrench.key(k)){draw();return}
  if(modal?.type==='riftCard'&&cinderfallRift.key(k)){draw();return}
  if(modal?.type==='petalCard'&&moonpetalWay.key(k)){draw();return}
+ if(modal?.type==='dawnCard'&&dawnAscent.key(k)){draw();return}
  if(modal?.type==='straitCard'&&beaconStrait.key(k)){draw();return}
  if(modal?.type==='marshCard'&&lanternMarsh.key(k)){draw();return}
  if(modal?.type==='runCard'&&foundryRun.key(k)){draw();return}

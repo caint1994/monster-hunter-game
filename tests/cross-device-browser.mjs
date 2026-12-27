@@ -3936,3 +3936,76 @@ for(const call of ['home','below'])test(engineName+' / The Wellspring, The Unsen
   assert.deepEqual((await collection(page)).map(m=>m.barcode),['FIRST-HUNT']);assert.deepEqual(errors,[])
  }finally{await context.close()}
 });
+
+for(const call of ['home','below'])test(engineName+' / Dawn Ascent, The Fourth Knock from '+call,{timeout:170000},async()=>{
+ const home=call==='home';
+ const [,options]=profiles.find(([name])=>(home?/portrait/:/landscape/).test(name))||profiles[0];
+ const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ try{
+  await isolate(context);
+  const save=emberdeepCheckpoint(home?'map':'warn');
+  save.kiln={arrived:true,met:true,cooled:['west','east'],rung:true,won:true,done:true,call};
+  save.roads.won.push(13);save.roads.petal={step:10};save.area='wellspring';
+  save.origin={arrived:true,met:true,letters:5,letterVersion:1,lit:home?['west','east','north']:['east','west','north'],
+   bridge:true,won:true,knocks:3,answer:true,done:true};
+  save.field.cleared.push(14);save.roads.active=14;
+  save.bookmark={scene:'trail',road:14,x:6,y:18,dir:'right'};
+  const {page,errors,tap,visit,reload,run}=await startBellStory(context,options,save);
+  assert.deepEqual(await run(()=>[scene,world.W,world.H,walkable(player.x,player.y),objective().target]),
+   ['trail',304,128,true,'dawnStop0']);
+  await visit('dawn_riven','knock');
+  const knock=async()=>{for(const k of home?['Sea','Sea','Sea','Sky']:['Sky','Sky','Sky','Sea'])await tap(k)};
+  await knock();await tap('Explore');await visit('dawnFeather0','find');await tap('Keep exploring');
+  await tap('Dawn map');await tap('Heal · Kit ×1');
+  await visit('dawnHalt0','halt');await tap('Travel');await tap('Log');await tap('▷  Key cradle');
+  await tap('Replay puzzle');await knock();await tap('Log');await tap('Rivals');await tap('Finds');await tap('Route');
+  await reload();assert.deepEqual(await run(()=>[progress.roads.dawn.step,progress.roads.dawn.used,progress.roads.dawn.halts]),[1,1,[0]]);
+  // Traverse real collision paths. The arena suite separately checks the
+  // turn-by-turn battles, while here we settle victories at the UI boundary.
+  const result=await run(home=>{
+   const a=home?0:2,b=2-a;
+   const answers=[[],[a,1],home?[2,2,1]:[2,2,2,1],[2,2,0,1],[0,0,2,1],[a,1,b,1],
+    [2,2,2,1],[1,a,1,b],[0,1,2],[0,1,2]];
+   function reach(id,type){
+    go(id);
+    for(let i=0;i<1100&&(step||route.length||arrive);i++)moveFrame(160);
+    const actual=modal?.page||modal?.type||scene;
+    if(type!==actual)throw Error(id+' reached '+actual+' instead of '+type);
+    draw()
+   }
+   for(let n=0;n<10;n++){
+    if(n){
+     reach('dawnStop'+n,['','storm','focus','cable','water','fold','voice','glass','sun','bridge'][n]);
+     for(const k of answers[n])dawnAscent.key(String(k+1));
+     if(modal?.page!=='entry')throw Error('Missed memory '+n);
+     draw()
+    }
+    for(const o of dawnAscent.people())if(o.zone===n&&o.key!=='riven')reach(o.kind,'duel');
+    reach('dawnHalt'+n,'halt');
+    for(const o of dawnAscent.objects())if(o.kind.startsWith('dawnFeather')&&o.zone===n)reach(o.kind,'find');
+    reach('roadRival'+(n||''),'rivalIntro');
+    openPanel('roadBattle',{i:14,n});endRouteBattle(14,true);
+    if(roadWins(14)!==n+1)throw Error('Missed checkpoint '+n)
+   }
+   return [roadGoal().target,progress.roads.dawn.step,progress.roads.dawn.found.length,progress.roads.dawn.halts.length]
+  },home);
+  assert.deepEqual(result,['eastRoad',10,32,10]);
+  if(home)assert.deepEqual(await run(async()=>{
+   const ids=[...dawnAscent.people().map(o=>'dawn:'+o.key),...roadRivals().map(o=>rivalId(14,o.n))];
+   const names=[...new Set(ids.flatMap(id=>chartHost.plan(id).names))];
+   await Promise.all(names.map(n=>images[n].decode()));
+   return names.filter(n=>!images[n].naturalWidth)
+  }),[]);
+  await tap('Meet Riven');
+  assert.equal(await run(()=>{for(let i=0;i<1100&&(step||route.length||arrive);i++)moveFrame(160);return modal?.rival?.key}),'riven');
+  await tap('Later');await tap('Dawn map');await tap('Finds');await tap('Last track');await tap('Back to Finds');
+  await tap('Rest');await tap('Ride 1 · Key cradle');await tap('Travel');await tap('Ride 10 · Sky span');
+  await visit('roadNote','chartNote');await reload();
+  assert.deepEqual(await run(()=>[progress.roads.dawn.found.length,progress.roads.dawn.riven,progress.roads.notes.includes(14)]),[32,false,true]);
+  await visit('eastRoad','ascentFilm');await tap('Enter the citadel');
+  assert.deepEqual(await run(()=>[scene,objective().target,progress.kiln.call]),['awakening',home?'skyLyra':'skyRiven',call]);
+  await visit('skyWay','trail');assert.equal(await run(()=>roadGoal().target),'westRoad');
+  await visit('westRoad','wellspring');
+  assert.deepEqual((await collection(page)).map(m=>m.barcode),['FIRST-HUNT']);assert.deepEqual(errors,[])
+ }finally{await context.close()}
+});
