@@ -17,8 +17,9 @@
   <link rel="stylesheet" href="battle-squad.css?v=20261219-squad1">
   <link rel="stylesheet" href="collection-ui.css?v=20261219-collection1">
   <link rel="stylesheet" href="inventory-ui.css?v=20261219-inventory1">
-  <link rel="stylesheet" href="seeker-tokens.css?v=20261227-st1">
+  <link rel="stylesheet" href="seeker-tokens.css?v=20261227-shop1">
   <link rel="stylesheet" href="weather-effects.css?v=1">
+  <link rel="stylesheet" href="seeker-styles.css?v=20261227-shop1">
   <style>
 #musicToggle{font-size:12px;min-height:44px;padding:8px 14px;border-radius:12px;margin:4px auto;background:#15263d;color:#e2e8f0;border:1px solid #64748b}#musicToggle[aria-pressed="true"]{border-color:#4ade80;color:#86efac}
 #inventorySupplyFilters[hidden]{display:none!important}#inventorySupplyFilters button{min-height:44px;flex:1 1 auto}#inventorySupplyFilters button[aria-pressed="true"]{outline:2px solid #22c55e;outline-offset:1px}
@@ -898,29 +899,54 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
       <a id="stSignIn" href="account.html" hidden>Sign in</a>
       <button type="button" id="stRetry" hidden>Retry same exchange</button>
     </div>
-    <h3>Spend tokens</h3>
-    <div class="st-offers">
-      <div class="st-offer">
-        <svg aria-hidden="true" viewBox="0 0 48 48">
-          <path fill="#073e48" stroke="#45fac7" d="M34 7H14L4 24l10 17h20l10-17z"/>
-          <path fill="#7fffdc" d="M28 4 10 26h11l-3 17 19-23H25Z"/>
-          <path fill="#fffbcd" d="M28 4 10 26l13-4Z"/>
-        </svg>
-        <div><h4>Scanner refill</h4><p>Restore scanner energy to full.</p></div>
-        <button type="button" id="stBuyEnergy" aria-label="Refill scanner for 50 ST" disabled>50 ST</button>
-      </div>
-      <div class="st-offer">
-        <svg aria-hidden="true" viewBox="0 0 48 48">
-          <path fill="#c884fb" stroke="#efe0ff" d="m15 5 18 1 11 14-20 23L4 20Z"/>
-          <path fill="#8eb2ff" d="M15 5 4 20l13-2 7-10 8 10 12 2L33 6Z"/>
-          <path fill="#7951d1" d="M4 20l13-2 7 25 8-25 12 2-20 23Z"/>
-          <path fill="#fff7d1" d="m24 6 3 10 9 3-9 2-3 12-3-12-10-2 10-3Z"/>
-        </svg>
-        <div><h4>Radiant Stone</h4><p>Turn one owned monster Radiant. Keep its progress.</p></div>
-        <button type="button" id="stBuyStone" aria-label="Get one Radiant Stone for 1,000 ST" disabled>1,000 ST</button>
-      </div>
+    <div id="stBoost" hidden>
+      <span>2× monster EXP</span>
+      <strong id="stBoostLeft" role="timer" aria-label="EXP Booster time left"></strong>
     </div>
-    <p class="st-free">Energy recharges for free. Beat Krakenor in the Sky Vault to earn one Radiant Stone per account.</p>
+    <div id="stTabs" role="group" aria-label="Seeker Token shop">
+      <button type="button" id="stShowItems" aria-controls="stItems" aria-pressed="true">Items</button>
+      <button type="button" id="stShowStyles" aria-controls="stStyles" aria-pressed="false">Styles</button>
+      <button type="button" id="stShowEarn" aria-controls="stEarn" aria-pressed="false">Earn ST <span id="stReady" hidden></span></button>
+    </div>
+    <div id="stItems">
+      <div class="st-offers">
+        <div class="st-offer">
+          <svg aria-hidden="true" viewBox="0 0 48 48">
+            <path fill="#503844" stroke="#ffc46c" d="M34 7H14L4 24l10 17h20l10-17z"/>
+            <path fill="#ffc56a" d="M11 24 24 10l13 14-13-7zM11 35 24 21l13 14-13-7z"/>
+            <path fill="#fff6bc" d="m36 2 2 6 6 2-6 2-2 6-2-6-6-2 6-2Z"/>
+          </svg>
+          <div><h4>EXP Booster</h4><p>Double monster EXP in story and arena battles for 1 hour.</p></div>
+          <button type="button" id="stBuyBooster" aria-label="Activate EXP Booster for 100 ST" disabled>100 ST</button>
+        </div>
+        <div class="st-offer">
+          <svg aria-hidden="true" viewBox="0 0 48 48">
+            <path fill="#073e48" stroke="#45fac7" d="M34 7H14L4 24l10 17h20l10-17z"/>
+            <path fill="#7fffdc" d="M28 4 10 26h11l-3 17 19-23H25Z"/>
+            <path fill="#fffbcd" d="M28 4 10 26l13-4Z"/>
+          </svg>
+          <div><h4>Scanner refill</h4><p>Restore scanner energy to full.</p></div>
+          <button type="button" id="stBuyEnergy" aria-label="Refill scanner for 50 ST" disabled>50 ST</button>
+        </div>
+        <div class="st-offer">
+          <svg aria-hidden="true" viewBox="0 0 48 48">
+            <path fill="#c884fb" stroke="#efe0ff" d="m15 5 18 1 11 14-20 23L4 20Z"/>
+            <path fill="#8eb2ff" d="M15 5 4 20l13-2 7-10 8 10 12 2L33 6Z"/>
+            <path fill="#7951d1" d="M4 20l13-2 7 25 8-25 12 2-20 23Z"/>
+            <path fill="#fff7d1" d="m24 6 3 10 9 3-9 2-3 12-3-12-10-2 10-3Z"/>
+          </svg>
+          <div><h4>Radiant Stone</h4><p>Turn one owned monster Radiant. Keep its progress.</p></div>
+          <button type="button" id="stBuyStone" aria-label="Get one Radiant Stone for 1,000 ST" disabled>1,000 ST</button>
+        </div>
+      </div>
+      <p class="st-free">Energy recharges for free. Beat Krakenor in the Sky Vault to earn one Radiant Stone per account.</p>
+    </div>
+    <div id="stStyles" hidden></div>
+    <div id="stEarn" hidden>
+      <h3>Earn free tokens</h3>
+      <p id="stEarnInfo"></p>
+      <div id="stRewards"></div>
+    </div>
     <details id="stPacks">
       <summary>Token packs <span>Sales off</span></summary>
       <p>Preview prices only. Real-money purchases are disabled.</p>
@@ -934,6 +960,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <dialog id="stConfirm" aria-labelledby="stPrompt" aria-describedby="stExplanation stRemaining">
       <span class="st-label">Seeker Tokens</span>
       <h3 id="stPrompt"></h3>
+      <div id="stPreview" aria-hidden="true" hidden></div>
       <p id="stExplanation"></p><p id="stRemaining"></p>
       <div class="st-actions">
         <button id="stCancel" type="button" autofocus>Cancel</button>
@@ -1420,8 +1447,8 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="game-music.js?v=20261218-audio-mixer1"></script>
 <script src="chart/launcher.js?v=20261227-stmenu1"></script>
 <script src="radiant-stones.js?v=20261227-vault1"></script>
-<script src="seeker-tokens.js?v=20261227-stmenu1"></script>
-<script src="script.js?v=20261227-stmenu1"></script>
+<script src="seeker-tokens.js?v=20261227-shop1"></script>
+<script src="script.js?v=20261227-shop1"></script>
 <script src="online-battle-view.js?v=20261227-radiant1"></script>
 <script src="battle-hub.js?v=20261218-hub1"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>
@@ -1659,7 +1686,7 @@ function updateArenaClock(){
 async function connectArena(){
  if(arenaConnection)return arenaConnection;
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
- const {connectCloud}=await import('./cloud-save.mjs?v=20261227-st1');
+ const {connectCloud}=await import('./cloud-save.mjs?v=20261227-shop1');
  arenaConnection=connectCloud(createClient);return arenaConnection;
 }
 async function loadArenaCollection(transport,userId){

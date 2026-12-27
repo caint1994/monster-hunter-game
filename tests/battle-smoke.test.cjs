@@ -206,6 +206,12 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
     fixtureScript=fixtureScript.replace(marker,"const PUBLIC_BETA_CONTENT_LIMITS = "+Boolean(options.betaScope)+";");
     fixtureScript=fixtureScript.replace("recoveryReady=true;",`window.__betaScopeTest={storyProgress,storyAction,storyTrialUnlocked,selectStoryTrial,selectRegion,selectBattleMode,renderAdventure,renderStory,standardCleared,rivalCleared,selectedReplayStage,allowedReplayStages,saveRegionVictory,saveBossMedal,championshipUnlocked,towerLockReason,state:()=>({selectedRegion,selectedStoryTrial,championshipSelected,towerSelected,currentBattle,battleFinished})};recoveryReady=true;`);
   }
+  if (options.shopTest) {
+    doc.documentElement=new Element("html");
+    mock.performance={now:()=>options.shopTest.now};
+    fixtureScript=fixtureScript.replace("recoveryReady=true;",
+      "window.shopTest={applyShopWallet,shopBattleMultiplier,reward:()=>currentBattle?.rewardXP};recoveryReady=true;");
+  }
   // Replace only the network boundary of guest scans in this isolated VM.
   fixtureScript=fixtureScript.replace(/const guestRoll = async id => [^;]+;/,"const guestRoll = guestScanRoll;");
   vm.runInNewContext(fixtureScript, mock, { filename: "script.js" });
@@ -366,6 +372,36 @@ test("a tactical elemental strategy wins while preserving XP and replay", async 
   assert.equal(app.el("playerSignalText").textContent, "20 / 100");
   assert.equal(app.el("enemySignalText").textContent, "20 / 100");
   assert.equal(app.el("battleTurnText").textContent, "TURN 1");
+});
+
+test("a verified EXP Booster doubles a saved arena victory once, excludes wild battles and expires",async()=>{
+  const fighter={...monster,level:50,attack:200,defence:70,rarity:"Legendary"};
+  async function victory(active){
+    const clock={now:100};
+    const app=createGame(JSON.stringify([fighter]),"",()=>0.25,null,null,null,null,null,null,{shopTest:clock});
+    const shop=app.browserWindow.shopTest;
+    if(active)shop.applyShopWallet({serverTime:"2026-12-27T00:00:00Z",boostUntil:"2026-12-27T01:00:00Z"});
+    assert.equal(shop.shopBattleMultiplier({arenaEncounter:{boss:true}}),active?2:1);
+    for(const battle of [{wildEncounter:true},{developerPractice:true},{online:true},{arenaEncounter:{preview:true}}])
+      assert.equal(shop.shopBattleMultiplier(battle),1);
+    await startGame(app);
+    for(let i=0;i<40&&app.el("battleResult").style.display!=="block";i++){
+      await app.el(app.el("elementalButton").disabled?"attackButton":"elementalButton").click();
+    }
+    assert.match(app.el("battleResultTitle").textContent,/VICTORY/);
+    const reward=shop.reward();
+    assert.equal(reward.saved,true);
+    clock.now+=3600000;
+    assert.equal(shop.shopBattleMultiplier({}),1);
+    shop.applyShopWallet(null);
+    clock.now=100;
+    assert.equal(shop.shopBattleMultiplier({}),1);
+    return reward.entries[0];
+  }
+  const normal=await victory(false),double=await victory(true);
+  assert.equal(double.amount,normal.amount*2);
+  assert.equal(double.booster,normal.amount);
+  assert.equal(double.base,normal.base);
 });
 
 test("defeat awards no XP and disables battle controls", async () => {

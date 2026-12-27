@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 640 300">
+  <defs>
+    <linearGradient id="dusk" x2="0" y2="1">
+      <stop stop-color="#391738"/><stop offset=".44" stop-color="#cf3d36"/>
+      <stop offset=".62" stop-color="#ff9850"/><stop offset=".78" stop-color="#ffdd82"/><stop offset="1" stop-color="#691835"/>
+    </linearGradient>
+    <radialGradient id="flare">
+      <stop offset=".22" stop-color="#fffbc1"/><stop offset=".33" stop-color="#ffae30"/><stop offset="1" stop-color="#ffad37" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="lens" x2="0" y2="1">
+      <stop stop-color="#371027"/><stop offset=".5" stop-color="#831d21"/><stop offset="1" stop-color="#fb612c"/>
+    </linearGradient>
+    <g id="ray">
+      <path fill="#ffa636" d="m0-105 9 34H-9Z"/>
+      <path fill="#fffacf" d="m0-96 4 23H-4Z"/>
+      <path fill="#ffdf76" d="m19-93 3 9-6-1Z"/>
+    </g>
+    <g id="quadrant">
+      <use xlink:href="#ray"/><use xlink:href="#ray" transform="rotate(22.5)"/>
+      <use xlink:href="#ray" transform="rotate(45)"/><use xlink:href="#ray" transform="rotate(67.5)"/>
+    </g>
+    <path id="spark" d="M0-8 2-1 6 0 2 2 0 8-2 2-6 0-2-1Z"/>
+  </defs>
+  <path fill="url(#dusk)" d="M0 0h640v300H0z"/>
+  <circle cx="320" cy="150" r="300" fill="url(#flare)"/>
+  <path fill="#f97455" opacity=".56" d="M0 58h63l38 13h73l56 12H0Zm640 38H388l48-12h79l62-24h63ZM99 98l83-4 66 4Z"/>
+  <path fill="#ffe385" opacity=".62" d="M0 144h211l-44 5H0Zm640-32-155 5h155Zm0 52-259 6h259ZM48 175l244-5-10 5Z"/>
+  <path fill="#be392a" d="m0 130 49 36 66 14 16-5 39 3 40 22 80 8 84-9 45-17h44l13-8 56-2 45-23 63-12v163H0Z"/>
+  <path fill="#f26934" d="m76 191 23-10 61 6 18 12 62 6 72 14 38-8 64-2 53-19 97-6 12 4-54 15-62 8-79 35H238Z"/>
+  <path fill="#802034" d="m0 166 58 20v20l47 6 4-52 10-7 2-15h24l3 59 72 19 76 26 111-15 95-25 7-45h16l1-28h22l4 23 16 3 5 28 67-15v132H0Z"/>
+  <path fill="#ff8c39" d="m135 145 10-7 3 59 72 19-78-15Zm374 12h9l-7 47-65 13 56-15Zm17-28h5l-4 52Z"/>
+  <path fill="#3e1732" d="m0 178 30 5 9 33 76 10 29 16 47-6 84 27 91-3 73-12 20-7 28 3 93-27 16-16 44-6v105H0Z"/>
+  <g fill="#fff0aa"><use xlink:href="#spark" x="102" y="101"/><use xlink:href="#spark" x="481" y="67"/><use xlink:href="#spark" x="216" y="42"/><use xlink:href="#spark" x="574" y="145"/></g>
+  <g transform="translate(320 150)">
+    <g stroke="#ffe589" fill="none">
+      <circle r="120" opacity=".55"/><circle r="112" stroke-dasharray="49 9.64" stroke-width="2"/>
+      <path d="M-175 0h350" stroke-width="2"/><path d="M-146-6h16l7 6-7 6h-16l7-6Zm292 0h-16l-7 6 7 6h16l-7-6Z" fill="#fff6a8"/>
+    </g>
+    <use xlink:href="#quadrant"/><use xlink:href="#quadrant" transform="rotate(90)"/>
+    <use xlink:href="#quadrant" transform="rotate(180)"/><use xlink:href="#quadrant" transform="rotate(270)"/>
+    <circle r="73" fill="#fc7c12" stroke="#fff3ae" stroke-width="3"/>
+    <circle r="65" fill="url(#lens)" stroke="#fffac5" stroke-width="5"/>
+    <path d="M-47-26a54 54 0 0 1 94 0M-47 26a54 54 0 0 0 94 0" fill="none" stroke="#ffb041" stroke-width="2"/>
+    <path d="M-50 0h100M-7-37h14M-7 37H7" stroke="#ffd265" stroke-width="3"/>
+    <circle r="26" fill="#ff9d14" stroke="#ffde6c" stroke-width="3"/>
+    <circle r="17" fill="#fff8ab"/><circle r="10" fill="#fff"/>
+  </g>
+</svg>

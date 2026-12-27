@@ -1,0 +1,161 @@
+/* Seeker Token cosmetics. Each sample uses its own colours and artwork,
+   even when another style from that slot is equipped. */
+:where([data-st-sample]) {
+  position:relative;
+  box-sizing:border-box;
+  width:100%;
+  height:70px;
+  border-radius:10px;
+  overflow:hidden;
+}
+
+/* Scanner. Decorate the standby display and reuse the native reticle.
+   A live feed, scan feedback and camera controls stay on their own layers. */
+:root[data-st-scanner="scanner_aurora"], [data-st-sample="scanner_aurora"] {
+  --st-lens:url("artwork/seeker-styles/scanner-aurora.svg");
+  --st-rim:#7dffe9;
+  --st-grip:#224980;
+  --st-case:#1d204b;
+}
+:root[data-st-scanner="scanner_solar"], [data-st-sample="scanner_solar"] {
+  --st-lens:url("artwork/seeker-styles/scanner-solar.svg");
+  --st-rim:#ffe787;
+  --st-grip:#96391a;
+  --st-case:#421832;
+}
+:root[data-st-scanner] #scannerSection:not(.scanner-fullscreen) {
+  background:linear-gradient(155deg,var(--st-case),#0c1729 80%);
+  border-color:var(--st-grip);
+}
+:root[data-st-scanner] #scannerSection :is(h2,#scannerActivity[data-state="idle"]) {color:var(--st-rim)}
+:root[data-st-scanner] #scannerSection #startButton:enabled {
+  background:linear-gradient(155deg,var(--st-grip),var(--st-case));
+  border-color:var(--st-rim);
+}
+:root[data-st-scanner] #scannerSection:not(.scanner-fullscreen) #scannerActivity[data-state="idle"] + #scannerViewport,
+[data-st-sample^="scanner_"] {
+  background:var(--st-case) var(--st-lens) center / cover no-repeat;
+  border:1px solid var(--st-rim);
+}
+:root[data-st-scanner] #scannerViewport .scanner-standby-label {display:none}
+:root[data-st-scanner] #scannerActivity:not([data-state="busy"]) + #scannerViewport:not(.read-ok) .scanner-reticle i {
+  border-color:var(--st-rim);
+  filter:drop-shadow(0 1px 1px #08142a);
+}
+:root[data-st-scanner] #scannerViewport .scanner-reticle b {
+  background:var(--st-rim);
+  box-shadow:0 0 9px var(--st-rim);
+}
+[data-st-sample^="scanner_"]::after {
+  content:"";
+  position:absolute;
+  inset:15% 8%;
+  --tick:linear-gradient(var(--st-rim) 0 0);
+  background:
+    var(--tick) left top, var(--tick) right top, var(--tick) left bottom, var(--tick) right bottom,
+    var(--tick) left top, var(--tick) right top, var(--tick) left bottom, var(--tick) right bottom;
+  background-size:10px 2px,10px 2px,10px 2px,10px 2px,2px 10px,2px 10px,2px 10px,2px 10px;
+  background-repeat:no-repeat;
+}
+
+/* Collection. The rarity stripe, status badges, art and button focus remain
+   independent. Only the thin inner frame pulses, never the card itself. */
+:root[data-st-border="border_tide"], [data-st-sample="border_tide"] {
+  --st-edge:#55e1f7;
+  --st-bevel:#3672dc;
+  --st-gem:#acffea;
+  --st-bed:#165787;
+  --st-pulse:st-tide 3.8s ease-in-out infinite;
+}
+:root[data-st-border="border_ember"], [data-st-sample="border_ember"] {
+  --st-edge:#ffa041;
+  --st-bevel:#dc3448;
+  --st-gem:#fff79b;
+  --st-bed:#942943;
+  --st-pulse:st-ember 2.7s ease-in-out infinite;
+}
+:root[data-st-border] :is(#collectionList .monster-card,#collectionProfile .collection-detail-hero),
+[data-st-sample^="border_"] {
+  position:relative;
+  border-inline-color:var(--st-edge);
+  border-bottom-color:var(--st-edge);
+}
+:root[data-st-border] :is(#collectionList .monster-card,#collectionProfile .collection-detail-hero)::before,
+[data-st-sample^="border_"]::before {
+  content:"";
+  position:absolute;
+  pointer-events:none;
+  inset:2px;
+  border:1px solid var(--st-bevel);
+  border-radius:8px;
+  box-shadow:inset 0 0 5px var(--st-edge);
+  --jewel:var(--st-gem) 0 4px,var(--st-edge) 5px 6px,transparent 7px 8px,var(--st-edge) 9px 10px,transparent 11px;
+  --glint:linear-gradient(90deg,transparent,var(--st-edge) 32%,white,var(--st-edge) 68%,transparent);
+  background:
+    linear-gradient(135deg,var(--jewel)) left top / 16px 16px,
+    linear-gradient(225deg,var(--jewel)) right top / 16px 16px,
+    linear-gradient(45deg,var(--jewel)) left bottom / 16px 16px,
+    linear-gradient(315deg,var(--jewel)) right bottom / 16px 16px,
+    var(--glint) center top / 74% 2px, var(--glint) center bottom / 74% 2px;
+  background-repeat:no-repeat;
+}
+[data-st-sample^="border_"] {
+  background:radial-gradient(ellipse,var(--st-bed),#0a1730 80%);
+  border:1px solid var(--st-edge);
+}
+[data-st-sample^="border_"]::after {
+  content:"";
+  position:absolute;
+  inset:14% 5%;
+  background:center / contain no-repeat;
+}
+[data-st-sample="border_tide"]::after {
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 60'%3E%3Cpath fill='%239bffef' d='M1 43Q12 43 18 25C25 1 55 3 60 24Q36 11 38 31Q39 42 62 35Q53 58 30 51Q14 43 1 43Z'/%3E%3Cpath fill='%2316bbf3' d='M12 42Q21 41 27 25Q32 15 42 16Q32 18 32 30Q33 46 56 40Q45 52 30 46Z'/%3E%3Ccircle cx='15' cy='15' r='4' fill='%23eaffff'/%3E%3Ccircle cx='49' cy='29' r='3' fill='%23eaffff'/%3E%3C/svg%3E");
+}
+[data-st-sample="border_ember"]::after {
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 60'%3E%3Cpath fill='%23ff8d20' d='M25 56Q4 49 17 19Q16 28 24 30Q36 19 27 3Q44 10 43 27L50 19Q62 48 38 56Z'/%3E%3Cpath fill='%23fff48a' d='M24 41Q31 40 35 25Q54 50 33 56Q21 56 21 36Z'/%3E%3Cpath fill='white' d='M28 53Q35 43 34 39Q43 54 32 56Z'/%3E%3C/svg%3E");
+}
+@keyframes st-tide {0%,100% {opacity:.44} 55% {opacity:1}}
+@keyframes st-ember {0%,100% {opacity:.6} 25%,74% {opacity:1} 42% {opacity:.7} 60% {opacity:.86}}
+@media (prefers-reduced-motion:no-preference) {
+  :root[data-st-border]:not(.scanborn-reduced-motion) :is(#collectionList .monster-card,#collectionProfile .collection-detail-hero)::before,
+  :root:not(.scanborn-reduced-motion) [data-st-sample^="border_"]::before {animation:var(--st-pulse)}
+}
+
+/* Arenas. Match the specificity of the default stage. Stronger story and
+   weather selectors keep their special scenery, canvas effects and warnings. */
+:root[data-st-arena="arena_sky"], [data-st-sample="arena_sky"] {
+  --st-field:url("artwork/seeker-styles/arena-sky.svg");
+}
+:root[data-st-arena="arena_reef"], [data-st-sample="arena_reef"] {
+  --st-field:url("artwork/seeker-styles/arena-reef.svg");
+}
+:where(:root[data-st-arena]) :is(#battleArena .battle-stage-3d,#secureWildBattlePanel .secure-wild-stage) {
+  background:linear-gradient(#09132d88,transparent 31%,#0a10283b 66%,#0911279c),#11223f var(--st-field) center / cover;
+}
+[data-st-sample^="arena_"] {background:#11223f var(--st-field) center / cover no-repeat}
+
+/* Club heading in the classic panel and the newer hub. The local banner
+   replaces only the landscape. Club name and emblem stay in the foreground. */
+:root[data-st-banner="banner_dawn"], [data-st-sample="banner_dawn"] {
+  --st-banner:url("artwork/seeker-styles/banner-dawn.svg");
+}
+:root[data-st-banner="banner_night"], [data-st-sample="banner_night"] {
+  --st-banner:url("artwork/seeker-styles/banner-night.svg");
+}
+:root[data-st-banner] #hunterClubsSection > #hunterClubsHeading,
+:root[data-st-banner] #hunterClubsSection #clubScene {
+  background:linear-gradient(90deg,#090f2bea,#0a1439b5 45%,transparent 66%),var(--st-banner) 74% center / cover no-repeat;
+}
+:root[data-st-banner] #hunterClubsSection > #hunterClubsHeading {
+  display:flex;
+  align-items:center;
+  text-align:left;
+  min-height:clamp(110px,33vw,210px);
+  border-radius:14px;
+  padding:12px 42% 12px 5%;
+  color:white;
+  text-shadow:0 2px 5px #071529;
+}
+:root[data-st-banner] #hunterClubsSection #clubScene > svg {display:none}
+[data-st-sample^="banner_"] {background:#11223f var(--st-banner) 100% center / cover no-repeat}
