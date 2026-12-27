@@ -185,6 +185,13 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       const riftIndex=rift?['inez','moss','wren','ruy','lina','bram','ida','nell','hal','roza','cal'].indexOf(id.slice(5)):-1;
       if(rift&&riftIndex<0||cinderfall&&!/^route:12(?::[1-8])?$/.test(id))return false;
       if(beta&&(rift||cinderfall))return false;
+      const petal=id.startsWith('petal:'),moonpetal=id==='route:13'||id.startsWith('route:13:');
+      const petalZone=petal?{
+        'petal:nellie':0,'petal:kit':1,'petal:amari':2,'petal:sylvie':3,'petal:jiro':4,'petal:hen':4,
+        'petal:maeve':5,'petal:jonas':6,'petal:isla':7,'petal:dev':8,'petal:orla':9,'petal:finn':9
+      }[id]:null;
+      if(petal&&petalZone===undefined||moonpetal&&!/^route:13(?::[1-8])?$/.test(id))return false;
+      if(beta&&(petal||moonpetal))return false;
       const aurora=id.startsWith('aurora:');
       const spine=id==='route:5'||id.startsWith('route:5:');
       if(aurora&&!/^aurora:(fen|mari|kit|orin|vale|mask)$/.test(id))return false;
@@ -453,6 +460,17 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
           const n=rift?Math.min(riftIndex,9):Number(id.split(':')[2]||0);
           if(n>wins||cinderfall&&n===wins&&roads.rift?.step!==n+1)return false;
         }
+        if(petal||moonpetal){
+          const {roads,kiln}=p;
+          if(roads?.active!==13||kiln?.done!==true||!['home','below'].includes(kiln.call)||
+             !Array.isArray(roads.won)||![0,1,2,3,4,5,6,7,8,9,10,11,12].every(i=>roads.won.includes(i)))return false;
+          const done=roads.won.includes(13),wins=done?9:(roads.beaten?.[13]??0);
+          if(!Number.isInteger(wins)||wins<0||(!done&&wins>8))return false;
+          // A station is required only for a new gate. Keep every cleared
+          // section open to rematches, including on pre-expansion saves.
+          const n=petal?petalZone:Number(id.split(':')[2]||0);
+          if(n>wins||moonpetal&&n===wins&&roads.petal?.step!==n+1)return false;
+        }
         if(aurora||spine){
           const roads=p.roads;
           if(roads?.active!==5||!Array.isArray(roads.won)||![0,1,2,3,4].every(i=>roads.won.includes(i)))return false;
@@ -561,7 +579,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261227-bell1';
+    frame.src='chart/index.html?v=20261227-petal1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();

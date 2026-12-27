@@ -1402,3 +1402,45 @@ test('First Bell battle access follows Cinderfall Rift, the two towers, tuning a
   assert.deepEqual(available('undersea'),[]);
   assert.deepEqual(available('undersea',{},{preview:true}),[...crews,'kiln']);
 });
+
+test('Moonpetal Way requires a First Bell answer and gates both banks by the last cleared crossing',()=>{
+  const side=['nellie','kit','amari','sylvie','jiro','maeve','jonas','isla','dev','orla','hen','finn'].map(k=>'petal:'+k);
+  const main=Array.from({length:9},(_,n)=>n?'route:13:'+n:'route:13');
+  const invalid=['petal:','petal:Nellie','petal:finn:1','petal:unknown','route:13:0','route:13:9','route:13:1:2'];
+  const won=Array.from({length:13},(_,i)=>i);
+  const checkpoint=(wins,step)=>({active:13,won,beaten:{13:wins},petal:{step}});
+  function available(roads,{beta=false,preview=false,stage=4,kiln={done:true,call:'home'}}={}){
+    const launched=[];
+    const {game,frame,slot}=fixture(beta,{battle:(id,finish,practice)=>{
+      assert.equal(practice,preview);launched.push(id);return true
+    }});
+    const save=JSON.stringify({stage,kiln,roads});
+    slot.value=save;
+    for(const id of [...side,...main,...invalid]){
+      game.start();
+      const host=frame().scanbornChart;host.ready();
+      const result=preview?host.practice(id,()=>{}):host.battle(id,()=>{});
+      assert.equal(result,launched.includes(id),id);
+      assert.equal(slot.value,save);
+      game.close()
+    }
+    return launched
+  }
+  for(let i=0;i<9;i++){
+    const accessible=[...side.slice(0,i+1),...(i>=4?['petal:hen']:[]),...main.slice(0,i)];
+    for(const call of ['home','below'])
+      assert.deepEqual(available(checkpoint(i,i+1),{kiln:{done:true,call}}),[...accessible,main[i]]);
+    assert.deepEqual(available({...checkpoint(i),petal:undefined}),accessible);
+    for(const step of [i,i+2,String(i+1),i+.5])assert.deepEqual(available(checkpoint(i,step)),accessible);
+  }
+  const last=checkpoint(8,9);
+  for(const n of won)assert.deepEqual(available({...last,won:won.filter(k=>k!==n)}),[]);
+  for(const wins of [-1,2.5,'8',9])assert.deepEqual(available(checkpoint(wins,9)),[]);
+  for(const active of [-1,12,14])assert.deepEqual(available({...last,active}),[]);
+  for(const opt of [{stage:3},{kiln:null},{kiln:{done:true,call:'fake'}},{kiln:{done:false,call:'home'}},
+    {beta:true},{beta:true,preview:true}])assert.deepEqual(available(last,opt),[]);
+  const all=[...side,...main],legacy={active:13,won:[...won,13]};
+  assert.deepEqual(available(null,{preview:true}),all);
+  assert.deepEqual(available(legacy),all);
+  assert.deepEqual(available({...legacy,back:true,petal:{step:0}}),all);
+});

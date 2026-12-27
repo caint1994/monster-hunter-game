@@ -746,7 +746,7 @@ function finaleRewards(){
 function previewFinale(){
  if(chartBeta)return;
  previewOrigin();originPreview=false;finalePreview=true;
- progress.roads.won.push(13);progress.roads.notes.push(13);
+ progress.roads.won.push(13);progress.roads.notes.push(13);progress.roads.petal={...newPetal(),step:10};
  progress.origin={...newOrigin(),arrived:true,met:true,lit:['west','east','north'],bridge:true,won:true,knocks:3,answer:true,done:true};
  progress.area='wellspring';place('wellspring',34,20,'down');
  openPanel('finaleIntro',{call:'home'})

@@ -5,7 +5,7 @@
 const screenEl=document.getElementById('world'),g=screenEl.getContext('2d',{alpha:false});
 const images={};
 for(let key of ['Terravex','Luminala','lyra','marina','riven','Tideclaw','Emberfang','Prismwing','Riptalon','Voltrix','Stormvex','Abyssalord','Lavabastion','Solmystra','Krakenor','cinder','Infernodrake','Blazetail','Gravolith','Cragclaw','Cindercub','Bouldrake','terra','Oaklord','Thundermaw','Thundoraptor','Frosttitan','Zephyris','Tempestalon','Steelarchon','Scorpionyx',
- 'Cindergeist','Reefrazor','Mourveil','Elderbloom','Psionyx','Nebuloom','Tremormaw',...toxicKinds,...metalKinds,...frostKinds,...leafKinds,...species]){
+ 'Smokewraith','Monolithorn','Cindergeist','Reefrazor','Mourveil','Elderbloom','Psionyx','Nebuloom','Tremormaw',...toxicKinds,...metalKinds,...frostKinds,...leafKinds,...species]){
  // Most regions are not visited in a single sitting. Decode artwork on first use.
  let cached;
  Object.defineProperty(images,key,{enumerable:true,get(){
@@ -65,12 +65,12 @@ function resize(){
  if(scene==='sourcehall'||scene==='skyvault')Z=Math.min(Math.max(H/460,W/430),H/270);
  if(scene==='beacon')Z=Math.min(Math.max(H/440,W/398),H/235);
  if(scene==='shrine')Z=Math.min(Math.max(H/336,W/304),H/195);
- if(inKiln()||inDeep()||scene==='starfall'||scene==='starGallery'||inDusk()&&scene!=='beacon'||inFen()||inIron()||inWind()||['pass','icefall','glacier'].includes(scene)||onMountain()||inWood()||flameMap(scene)||scene==='coast'||scene==='cove'||scene==='reef'||scene==='moonCave'||onRoad()&&[0,1,2,3,4,5,6,7,8,9,10,11,12].includes(progress.roads.active))Z=Math.min(Math.max(W/222,H/435),H/188,2.6);
+ if(inKiln()||inDeep()||scene==='starfall'||scene==='starGallery'||inDusk()&&scene!=='beacon'||inFen()||inIron()||inWind()||['pass','icefall','glacier'].includes(scene)||onMountain()||inWood()||flameMap(scene)||scene==='coast'||scene==='cove'||scene==='reef'||scene==='moonCave'||onRoad()&&[0,1,2,3,4,5,6,7,8,9,10,11,12,13].includes(progress.roads.active))Z=Math.min(Math.max(W/222,H/435),H/188,2.6);
  surface.width=Math.ceil(W/Z);surface.height=Math.ceil(H/Z);mainLayer=surface.getContext('2d');mainLayer.imageSmoothingEnabled=false;
  if(modal?.type==='fieldMenu')draw();
 }
 function beings(){
- if(onRoad())return [...roadRivals(),...(progress.roads.active===0?pier.people():progress.roads.active===1?steps.people():progress.roads.active===2?cut.people():progress.roads.active===3?fern.people():progress.roads.active===4?copper.people():progress.roads.active===5?aurora.people():progress.roads.active===6?cloudwalk.people():progress.roads.active===7?foundryRun.people():progress.roads.active===8?lanternMarsh.people():progress.roads.active===9?beaconStrait.people():progress.roads.active===10?mirrorShoals.people():progress.roads.active===11?pearlTrench.people():progress.roads.active===12?cinderfallRift.people():[])];
+ if(onRoad())return [...roadRivals(),...(progress.roads.active===0?pier.people():progress.roads.active===1?steps.people():progress.roads.active===2?cut.people():progress.roads.active===3?fern.people():progress.roads.active===4?copper.people():progress.roads.active===5?aurora.people():progress.roads.active===6?cloudwalk.people():progress.roads.active===7?foundryRun.people():progress.roads.active===8?lanternMarsh.people():progress.roads.active===9?beaconStrait.people():progress.roads.active===10?mirrorShoals.people():progress.roads.active===11?pearlTrench.people():progress.roads.active===12?cinderfallRift.people():progress.roads.active===13?moonpetalWay.people():[])];
  if(inFinale())return finaleBeings();
  if(inOrigin())return originBeings();
  if(inKiln())return kilnBeings();
@@ -195,6 +195,7 @@ function walkTo(spot,object=null,after=null){
  if(onRoad()&&progress.roads.active===10&&object?.kind?.startsWith('roadRival')&&mirrorShoals.locked(object.n))return go(roadGoal().target);
  if(onRoad()&&progress.roads.active===11&&object?.kind?.startsWith('roadRival')&&pearlTrench.locked(object.n))return go(roadGoal().target);
  if(onRoad()&&progress.roads.active===12&&object?.kind?.startsWith('roadRival')&&cinderfallRift.locked(object.n))return go(roadGoal().target);
+ if(onRoad()&&progress.roads.active===13&&object?.kind?.startsWith('roadRival')&&moonpetalWay.locked(object.n))return go(roadGoal().target);
  if(onRoad()&&progress.roads.active===9&&object?.kind?.startsWith('roadRival')&&beaconStrait.locked(object.n))return go(roadGoal().target);
  if(onRoad()&&progress.roads.active===8&&object&&object.kind?.startsWith('roadRival')&&lanternMarsh.locked(object.n))return go(roadGoal().target);
  if(onRoad()&&progress.roads.active===7&&object&&foundryRun.redirect(object))return go(roadGoal().target);
@@ -250,6 +251,7 @@ function moveFrame(dt){
      (progress.roads.active!==10||!mirrorShoals.tracing()&&Math.abs(player.y-roadY(10,player.x))<=1&&!arrive)&&
      (progress.roads.active!==11||!pearlTrench.tracing()&&Math.abs(player.y-roadY(11,player.x))<=1&&!arrive)&&
      (progress.roads.active!==12||!cinderfallRift.tracing()&&Math.abs(player.y-roadY(12,player.x))<=1&&!arrive)&&
+     (progress.roads.active!==13||!moonpetalWay.tracing()&&Math.abs(player.y-roadY(13,player.x))<=1&&!arrive)&&
      (progress.roads.active!==9||!beaconStrait.tracing()&&Math.abs(player.y-roadY(9,player.x))<=1&&!arrive)&&
      (progress.roads.active!==8||!lanternMarsh.tracing()&&Math.abs(player.y-roadY(8,player.x))<=1&&!arrive)&&
      (progress.roads.active!==7||!foundryRun.tracing()&&Math.abs(player.y-roadY(7,player.x))<=1&&!arrive)&&
@@ -311,7 +313,7 @@ function interact(o,after=null){
  if(scene==='coast'&&o.type==='treasure')return tidal.collect(o);
  if(scene==='coast'&&o.walker)return tidal.chat(o);
  if(tidalRooms.includes(scene)&&o.type==='person')return tidal.counter(scene);
- if((o.pier||o.steps||o.cut||o.fern||o.copper||o.aurora||o.cloud||o.foundry||o.marsh||o.strait||o.shoal||o.trench||o.rift)&&onRoad())return meetRoad(o);
+ if((o.pier||o.steps||o.cut||o.fern||o.copper||o.aurora||o.cloud||o.foundry||o.marsh||o.strait||o.shoal||o.trench||o.rift||o.petalWay)&&onRoad())return meetRoad(o);
  if(o.type==='treasure')return quay.collect(o);
  if(o.walker)return quay.chat(o);
  if(!outsideMap()&&o.type==='person'&&quay.hostSkin(scene))return quay.counter(scene);

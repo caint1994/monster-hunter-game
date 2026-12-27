@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const source=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
-const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','copper','aurora','cloudwalk','foundry-run','lantern-marsh','beacon-strait','mirror-shoals','pearl-trench','cinderfall-rift','fen-heart','iron-rail','moonwake','moon-scenes','emberfall','hollow','spire','frostlock','skyreach',
+const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','copper','aurora','cloudwalk','foundry-run','lantern-marsh','beacon-strait','mirror-shoals','pearl-trench','cinderfall-rift','moonpetal-way','fen-heart','iron-rail','moonwake','moon-scenes','emberfall','hollow','spire','frostlock','skyreach',
   'last-ferry','sky-below','dusk-and-starfall','quiet-minute','first-bell','undersea-and-emberdeep','wellspring','awakening','world','rivals','duels'];
 const scripts=chapters.map(name=>[name,new vm.Script(source('chart/'+name+'.js'),{filename:name+'.js'})]);
 
@@ -59,7 +59,7 @@ test('all 90 rival battles use the advertised squads and open each road only on 
     const count=run('rivalCount('+i+')');
     assert.equal(count,2+Math.round(i*8/14));
     // Keep each road width explicit so expansion work cannot resize neighbouring routes.
-    assert.equal(run('roadWidth('+i+')'),[63,96,97,98,99,120,128,144,160,176,192,216,240,161,169][i]);
+    assert.equal(run('roadWidth('+i+')'),[63,96,97,98,99,120,128,144,160,176,192,216,240,256,169][i]);
     run('progress.roads.active='+i);
     const names=new Set();
     for(let n=0;n<count;n++){
@@ -88,6 +88,7 @@ test('all 90 rival battles use the advertised squads and open each road only on 
       if(i===10)run('progress.roads.shoals.step='+(n+1));
       if(i===11)run('progress.roads.trench.step='+(n+1));
       if(i===12)run('progress.roads.rift.step='+(n+1));
+      if(i===13)run('progress.roads.petal.step='+(n+1));
       if(i===9)run('progress.roads.strait.step='+[1,2,4,5,6,7,9][n]+(n===6?";progress.roads.strait.beam='blue'":''));
       if(i===7)run('progress.roads.foundry.step='+[1,2,4,5,7,8][n]);
       if(i===6)run('progress.roads.cloud.step='+[1,3,4,6,8][n]);
@@ -2265,4 +2266,92 @@ test('The First Bell keeps 16 distinct rivals and 32 chips through losses, remat
  const s=restore();
  assert.equal(s.used,1);assert.equal(s.rivals.length,16);
  assert.deepEqual([...s.chips],Array.from({length:32},(_,i)=>i));assert.equal(s.won,false)
+});
+
+function petalWalk(wins=0,step=0,call='home'){
+ const app=world();
+ const roads={won:Array.from({length:wins===9?14:13},(_,i)=>i),active:13,beaten:{13:wins},petal:{step}};
+ app.run(`scene='trail';world={post:{x:238,y:40}};
+  Object.assign(progress.kiln,{arrived:true,won:true,done:true,call:'${call}'});
+  progress.roads=restoreRoads({stage:4,roads:${JSON.stringify(roads)}});moonpetalWay.setNames()`);
+ return app
+}
+
+test('The Waiting Shore follows either First Bell answer and requires nine wins and a ferry launch',()=>{
+ for(const call of ['home','below']){
+  const {run,requests,settle}=petalWalk(0,0,call),home=call==='home';
+  const target=id=>assert.equal(run('roadGoal().target'),id);
+  // Several wrong attempts, including a crossed bridge and the wrong last note.
+  const a=home?0:2,b=2-a;
+  const attempts=[[1,a,a,a,b],[b,a,1,1,1],[0,2],[0,1,0,2],[1,b,1],[2,0,1],
+   [0,1,0,1,2],[0,2],[0,1,1,1,1],[a,1,b,b,a,1,b,a]];
+  for(const [n,keys] of attempts.entries()){
+   target('petalStop'+n);
+   if(n<9){
+    run(`meetRoad(roadRivals()[${n}]);challengeRoad(13);openPanel('roadBattle',{i:13,n:${n}});endRouteBattle(13,true)`);
+    assert.equal(requests.length,0);assert.equal(run('roadWins(13)'),n)
+   }else{
+    run("leaveRoad(true)");assert.notEqual(run('modal?.type'),'moonWay');
+    run("openPanel('moonWay');arriveAtSpring()");assert.equal(run('progress.origin.arrived'),false)
+   }
+   run("meetRoad(objectFor('petalStop"+n+"'))");
+   assert.equal(run('modal.home'),home);
+   run('['+keys+'].forEach(moonpetalWay.choose)');
+   assert.equal(run('modal.page'),'entry','stop '+n);
+   assert.equal(run('restoreRoads(progress).petal.step'),n+1);
+   if(n===9)break;
+   const id='roadRival'+(n||''),battle='route:13'+(n?':'+n:'');
+   const engage=()=>run("meetRoad(objectFor('"+id+"'));challengeRoad(13)");
+   target(id);engage();settle(battle,{won:false});target(id);
+   assert.equal(run('modal.page'),'regroup');assert.equal(run('modal.zone'),n);
+   engage();settle(battle);engage();settle(battle,{checkpoint:false});
+   assert.equal(run('roadWins(13)'),n+1)
+  }
+  target('eastRoad');run('progress.roads=restoreRoads(progress);leaveRoad(true)');
+  assert.equal(run('modal.type'),'moonWay');assert.equal(run('progress.kiln.call'),call)
+ }
+});
+
+test('Moonpetal keeps legacy crossings and rejects out-of-reach pearls, pavilions and rivals',()=>{
+ for(let n=0;n<=9;n++){
+  const {run}=petalWalk(n,n);
+  const p=run(`Object.assign(progress.roads.petal,{step:${n+2},rivals:['x',...petalCrew,'nellie'],
+   found:[-1,0,...Array.from({length:35},(_,i)=>i)],used:90,halts:[-1,0,0,1,2,3,4,5,6,7,8,9,10]});restoreRoads(progress).petal`);
+  assert.equal(p.step,0);assert.equal(p.rivals.length,n+1+Number(n>=4)+Number(n===9));
+  assert.equal(p.found.length,3*(n+1)+Number(n>=2)+Number(n>=6));
+  assert.equal(p.used,p.found.length);assert.equal(p.halts.length,n+1);
+  run('delete progress.roads.petal;progress.roads=restoreRoads(progress)');
+  assert.equal(run('roadWins(13)'),n);assert.equal(run('progress.roads.petal.step'),0);
+  if(n<9){
+   run("meetRoad(objectFor('petalPearl"+3*(n+1)+"'));meetRoad(objectFor('petalHalt"+(n+1)+"'))");
+   assert.equal(run('progress.roads.petal.found.length+progress.roads.petal.halts.length'),0);
+   assert.equal(run('roadGoal().target'),'petalStop0')
+  }else{
+   run("meetRoad(objectFor('petalStop0'));[0,0,0,2].forEach(moonpetalWay.choose);progress.roads=restoreRoads(progress);leaveRoad(true)");
+   assert.equal(run('modal.type'),'moonWay');assert.equal(run('progress.roads.petal.step'),1)
+  }
+ }
+});
+
+test('All 12 shore challengers and 32 Dew Pearls settle once and do not replace the ferry',()=>{
+ const {run,settle,chartHost}=petalWalk(9,9);
+ for(const rival of run('moonpetalWay.people()')){
+  const id='petal:'+rival.key;
+  assert.equal(plan(id).trainer,rival.name);
+  const battle=()=>run("meetRoad(objectFor('"+rival.kind+"'));moonpetalWay.engage()");
+  battle();settle(id,{won:false});
+  assert.equal(run('modal.page'),'regroup');assert.equal(run('modal.zone'),rival.zone);
+  assert.equal(run("progress.roads.petal.rivals.includes('"+rival.key+"')"),false);
+  battle();settle(id);battle();settle(id,{checkpoint:false})
+ }
+ run("for(const o of moonpetalWay.objects().filter(o=>o.kind.startsWith('petalPearl'))){moonpetalWay.meet(o);moonpetalWay.meet(o)}");
+ const team={order:['a'],roster:[{code:'a',hp:8,max:8}]};
+ chartHost.party=op=>op?false:team;
+ run('const towns={refreshAfterBattle(){}};moonpetalWay.heal()');
+ team.roster[0].hp=1;run('moonpetalWay.heal()');assert.equal(run('progress.roads.petal.used'),0);
+ chartHost.party=op=>op?op==='centre':team;
+ run('moonpetalWay.heal()');
+ const p=run('restoreRoads(progress).petal');
+ assert.equal(p.used,1);assert.equal(p.rivals.length,12);
+ assert.deepEqual([...p.found],Array.from({length:32},(_,i)=>i));assert.equal(run('roadGoal().target'),'petalStop9')
 });
