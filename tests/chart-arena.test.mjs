@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const source=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
-const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','copper','aurora','cloudwalk','foundry-run','lantern-marsh','beacon-strait','mirror-shoals','pearl-trench','fen-heart','iron-rail','moonwake','moon-scenes','emberfall','hollow','spire','frostlock','skyreach',
+const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','copper','aurora','cloudwalk','foundry-run','lantern-marsh','beacon-strait','mirror-shoals','pearl-trench','cinderfall-rift','fen-heart','iron-rail','moonwake','moon-scenes','emberfall','hollow','spire','frostlock','skyreach',
   'last-ferry','sky-below','dusk-and-starfall','quiet-minute','undersea-and-emberdeep','wellspring','awakening','world','rivals','duels'];
 const scripts=chapters.map(name=>[name,new vm.Script(source('chart/'+name+'.js'),{filename:name+'.js'})]);
 
@@ -59,7 +59,7 @@ test('all 90 rival battles use the advertised squads and open each road only on 
     const count=run('rivalCount('+i+')');
     assert.equal(count,2+Math.round(i*8/14));
     // Keep each road width explicit so expansion work cannot resize neighbouring routes.
-    assert.equal(run('roadWidth('+i+')'),[63,96,97,98,99,120,128,144,160,176,192,216,153,161,169][i]);
+    assert.equal(run('roadWidth('+i+')'),[63,96,97,98,99,120,128,144,160,176,192,216,240,161,169][i]);
     run('progress.roads.active='+i);
     const names=new Set();
     for(let n=0;n<count;n++){
@@ -87,6 +87,7 @@ test('all 90 rival battles use the advertised squads and open each road only on 
       if(i===8)run('progress.roads.marsh.step='+[1,2,4,5,6,7,8][n]+(n===6?";progress.roads.marsh.glow='blue'":''));
       if(i===10)run('progress.roads.shoals.step='+(n+1));
       if(i===11)run('progress.roads.trench.step='+(n+1));
+      if(i===12)run('progress.roads.rift.step='+(n+1));
       if(i===9)run('progress.roads.strait.step='+[1,2,4,5,6,7,9][n]+(n===6?";progress.roads.strait.beam='blue'":''));
       if(i===7)run('progress.roads.foundry.step='+[1,2,4,5,7,8][n]);
       if(i===6)run('progress.roads.cloud.step='+[1,3,4,6,8][n]);
@@ -2102,4 +2103,84 @@ test('All 14 Undersea rivals, rematches and 28 glass drops keep independent one-
  const s=restore();
  assert.equal(s.used,1);assert.equal(s.rivals.length,14);
  assert.deepEqual([...s.drops],Array.from({length:28},(_,i)=>i));assert.equal(s.won,false)
+});
+
+function riftWalk(wins=0,step=0,reply='map'){
+ const app=world();
+ const roads={won:Array.from({length:wins===9?13:12},(_,i)=>i),active:12,beaten:{12:wins},rift:{step}};
+ app.run(`scene='trail';world={post:{x:226,y:39}};progress.star.reply='${reply}';
+  Object.assign(progress.deep,{arrived:true,won:true,done:true});
+  progress.roads=restoreRoads({stage:4,roads:${JSON.stringify(roads)}});cinderfallRift.setNames()`);
+ return app
+}
+
+test('Someone Came Back follows both rescue signals, nine checkpoints and the passenger roll',()=>{
+ for(const reply of ['map','warn']){
+  const {run,requests,settle}=riftWalk(0,0,reply);
+  const target=id=>assert.equal(run('roadGoal().target'),id);
+  run("meetRoad(objectFor('roadRival'));challengeRoad(12);openPanel('roadBattle',{i:12,n:0});endRouteBattle(12,true)");
+  assert.equal(requests.length,0);assert.equal(run('roadWins(12)'),0);
+  // Include incorrect attempts, including a wrong final mark.
+  const attempts=[[1,0,0,0,1],reply==='map'?[1,0,2,1]:[1,2,0,1],[2,0,1,2],[0,1,2,2,1],
+   [0,1,2],[1,0,2,2,1,0,2,1],[0,1,2,0],[1,0,1,2],reply==='map'?[2,0,0,1,2]:[2,1,0,0,2],[2,0,2,2,0,1]];
+  for(const [n,keys] of attempts.entries()){
+   target('riftStop'+n);
+   if(n===9){run('leaveRoad(true)');assert.notEqual(run('modal?.type'),'riftLift')}
+   run("meetRoad(objectFor('riftStop"+n+"'))");
+   assert.equal(run('modal.bell'),reply==='map');
+   for(const i of keys)run('cinderfallRift.choose('+i+')');
+   assert.equal(run('modal.page'),'entry','station '+n);
+   assert.equal(run('restoreRoads(progress).rift.step'),n+1);
+   if(n===9)break;
+   const id='roadRival'+(n||''),battle='route:12'+(n?':'+n:'');
+   const engage=()=>run("meetRoad(objectFor('"+id+"'));challengeRoad(12)");
+   target(id);engage();settle(battle,{won:false});target(id);
+   engage();settle(battle);assert.equal(run('roadWins(12)'),n+1);
+   engage();settle(battle,{checkpoint:false});assert.equal(run('roadWins(12)'),n+1)
+  }
+  target('eastRoad');run('progress.roads=restoreRoads(progress);leaveRoad(true)');
+  assert.equal(run('modal.type'),'riftLift');assert.equal(run('progress.star.reply'),reply)
+ }
+});
+
+test('Rift restores earned passes without inventing crew wins, stamps, stations or kit uses',()=>{
+ for(let n=0;n<=9;n++){
+  const {run}=riftWalk(n,n);
+  const p=run(`Object.assign(progress.roads.rift,{step:${n+2},rivals:['x',...riftCrews,'inez'],
+   found:[-1,0,...Array.from({length:35},(_,i)=>i)],used:90,halts:[-1,0,0,1,2,3,4,5,6,7,8,9,10]});restoreRoads(progress).rift`);
+  assert.equal(p.step,0);assert.equal(p.rivals.length,n===9?11:n+1);
+  assert.equal(p.found.length,3*(n+1));assert.equal(p.used,p.found.length);assert.equal(p.halts.length,n+1);
+  run('delete progress.roads.rift;progress.roads=restoreRoads(progress)');
+  assert.equal(run('roadWins(12)'),n);assert.equal(run('progress.roads.rift.step'),0);
+  if(n<9){
+   run("meetRoad(objectFor('riftStamp"+3*(n+1)+"'));meetRoad(objectFor('riftHalt"+(n+1)+"'))");
+   assert.equal(run('progress.roads.rift.found.length+progress.roads.rift.halts.length'),0);
+   assert.equal(run('roadGoal().target'),'riftStop0')
+  }else{
+   run("meetRoad(objectFor('riftStop0'));[0,0,0,1].forEach(cinderfallRift.choose);progress.roads=restoreRoads(progress);leaveRoad(true)");
+   assert.equal(run('modal.type'),'riftLift');
+   assert.equal(run('progress.roads.rift.step'),1)
+  }
+ }
+});
+
+test('Eleven optional crew members and 30 ember stamps have independent one-time records',()=>{
+ const {run,settle,chartHost}=riftWalk(9,9);
+ for(const key of run('riftCrews')){
+  const battle=()=>run("meetRoad(objectFor('rift_"+key+"'));cinderfallRift.engage()");
+  battle();settle('rift:'+key,{won:false});
+  assert.equal(run("progress.roads.rift.rivals.includes('"+key+"')"),false);
+  battle();settle('rift:'+key);battle();settle('rift:'+key,{checkpoint:false})
+ }
+ run("for(const o of cinderfallRift.objects().filter(o=>o.kind.startsWith('riftStamp'))){cinderfallRift.meet(o);cinderfallRift.meet(o)}");
+ const team={order:['a'],roster:[{code:'a',hp:8,max:8}]};
+ chartHost.party=op=>op?false:team;
+ run('const towns={refreshAfterBattle(){}};cinderfallRift.heal()');
+ team.roster[0].hp=1;run('cinderfallRift.heal()');assert.equal(run('progress.roads.rift.used'),0);
+ chartHost.party=op=>op==='centre'?true:team;
+ run('cinderfallRift.heal()');
+ const p=run('restoreRoads(progress).rift');
+ assert.equal(p.used,1);assert.equal(p.rivals.length,11);
+ assert.deepEqual([...p.found],Array.from({length:30},(_,i)=>i));
+ assert.equal(run('roadGoal().target'),'riftStop9')
 });

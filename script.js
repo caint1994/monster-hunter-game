@@ -13330,6 +13330,25 @@ function storyOpponentPlan(id){
     const [trainer,squad,maxLevel,area]=rival;
     return {id,title:area+" · "+trainer,trainer,names:squad.split(" "),maxLevel};
   }
+  if(id.startsWith("rift:")){
+    if(PUBLIC_BETA_CONTENT_LIMITS)return null;
+    const rival={
+      "rift:inez":["Diver Inez","Tideclaw Frosthorn Cindercub",98],
+      "rift:moss":["Glazier Moss","Prismwing Cragclaw Luminala",98],
+      "rift:wren":["Courier Wren","Gustrel Emberfang Briarhorn",98],
+      "rift:ruy":["Driver Ruy","Gearmantis Bouldrake Cindergeist",99],
+      "rift:lina":["Fitter Lina","Glacierfang Coralith Ferravex",99],
+      "rift:bram":["Caster Bram","Blazetail Gravolith Steelarchon",99],
+      "rift:ida":["Inspector Ida","Terravex Mourveil Psionyx",99],
+      "rift:nell":["Rescuer Nell","Zephyris Mossback Riptalon",100],
+      "rift:hal":["Keeper Hal","Virofang Stormvex Solmystra",100],
+      "rift:roza":["Porter Roza","Razorfinn Tremormaw Nebuloom",100],
+      "rift:cal":["Conductor Cal","Reefrazor Tempestalon Infernodrake",100]
+    }[id];
+    if(!rival)return null;
+    const [trainer,squad,maxLevel]=rival;
+    return {id,title:"Route 13 · "+trainer,trainer,names:squad.split(" "),maxLevel};
+  }
   if(id.startsWith("trench:")){
     if(PUBLIC_BETA_CONTENT_LIMITS)return null;
     const rival={
