@@ -71,6 +71,13 @@ function renderResult(doc,match,renderMetrics){
  get('battleControls').style.display='none';
  overview.replaceChildren();
  const note=doc.createElement('p');
+ if(match.clubCup){
+   get('battleResultContext').textContent=(match.ranked?'Club Cup':'Club friendly')+' · '+match.opponent;
+   get('moveHint').textContent='';
+   note.textContent=match.ranked?'Your battle is recorded. Open the draw to see who advances.':'Practice complete. Your standings stay unchanged.';
+   overview.append(note);
+   return;
+ }
  if(isFounders(match)){
    get('battleResultContext').textContent='Founders Season · '+(match.ai?'AI Seeker ':'vs ')+(match.ai?.name||match.opponent||'Opponent');
    get('moveHint').textContent='';
@@ -200,6 +207,13 @@ function create(native,submit){
  }
  function tick(){
   if(!active||!match)return;
+  if(match.clubCup){
+    byId('pvpLiveInfo').textContent=(match.ranked?'Club Cup':'Friendly')+' · '+match.opponent;
+    byId('pvpTimer').textContent='Turn '+match.turn+' · Offline squad';
+    byId('moveHint').textContent='Club Cup · No items or equipment';
+    byId('pvpExitBattle').textContent=match.phase==='done'?'Return to Cup':'Pause';
+    return;
+  }
   const remaining=match.phase==='active'?Math.max(0,Math.ceil((Date.parse(match.deadline)-Date.now())/1000)||0):0;
   const status=byId('pvpArtStatus');
   if(status){
@@ -225,6 +239,7 @@ function create(native,submit){
  function exit(){
   if(!active||busy||playing||interrupted)return;
   if(match.phase==='done')submit('dismiss');
+  else if(match.clubCup)submit('pause');
   else if(w.confirm(match.ranked?'Concede this ranked battle? This counts as a defeat.':'Concede this battle?'))submit('exit');
  }
  function capture(e){

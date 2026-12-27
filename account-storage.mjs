@@ -1,4 +1,4 @@
-import {SAVE_KEYS, snapshot, validateSnapshot} from "./cloud-save.mjs?v=20261227-raids1";
+import {SAVE_KEYS, snapshot, validateSnapshot} from "./cloud-save.mjs?v=20261227-cup1";
 
 export function accountStorage(storage, userId) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)) {

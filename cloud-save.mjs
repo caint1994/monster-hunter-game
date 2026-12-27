@@ -374,6 +374,21 @@ export function cloudTransport(client, bindToken) {
       }
       return data;
     },
+    async clubCup(userId, club, event, signal) {
+      const request = await clubSession(userId);
+      const {action, week, ids, opponent, ranked, round, id, seq, move} = event;
+      // Only send the selection or current command. Nothing in the browser
+      // can report a winner, submit a team snapshot or award a trophy.
+      const args = action === "enter" ? {week, ids} :
+        action === "challenge" ? {week, opponent, ranked, round} :
+        action === "move" ? {week, id, seq, move} : {};
+      const query = request.rpc("scanborn_club_cup", {
+        p_expected:userId, p_club:club, p_action:action, p_arg:args
+      });
+      const {data, error} = await (signal ? query.abortSignal(signal) : query);
+      if (error) throw error;
+      return data;
+    },
     async clubRaid(userId, club, event, signal) {
       const request = await clubSession(userId);
       const query = request.rpc("scanborn_club_raid", {
