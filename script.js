@@ -43,7 +43,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         const [{createClient}, {connectCloud}] = await Promise.all([
           import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
-          import("./cloud-save.mjs?v=20261227-asc1")
+          import("./cloud-save.mjs?v=20261227-hqa1")
         ]);
         const {client} = connectCloud(createClient);
         const session = await readAccountSession(client);
@@ -100,7 +100,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const secureWildPending = () => !!secureWild?.view().encounter;
 
   let accountHuntRequest = null;
-  let accountClubRequest = null, accountClubHub = null, closeClubHub = null;
+  let accountClubRequest = null, accountClubHub = null, accountClubHQ = null, closeClubHub = null;
   let accountGiftRequest = null;
   let giftRefreshBusy = false;
   let requestInviteReward = null;
@@ -122,10 +122,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         {accountStorage, seedAccount, replaceAccountSave}, {autosave, openAccountSave}
       ] = await Promise.all([
         import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
-        import("./cloud-save.mjs?v=20261227-asc1"),
+        import("./cloud-save.mjs?v=20261227-hqa1"),
         import("./account-session.mjs?v=137.8.37"),
-        import("./account-storage.mjs?v=20261227-asc1"),
-        import("./cloud-autosave.mjs?v=20261227-asc1")
+        import("./account-storage.mjs?v=20261227-hqa1"),
+        import("./cloud-autosave.mjs?v=20261227-hqa1")
       ]);
       const {client, transport} = connectCloud(createClient);
       let userId = null;
@@ -142,6 +142,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           accountHuntRequest = null;
           accountClubRequest = null;
           accountClubHub = null;
+          accountClubHQ = null;
           closeClubHub?.();
           accountGiftRequest = null;
           requestInviteReward = null;
@@ -303,6 +304,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         return result;
       };
+      accountClubHQ = async (club, event) => {
+        if (accountEnded) throw Error("Account changed");
+        const state = await transport.clubHQ(userId, club, event);
+        if (accountEnded) throw Error("Account changed");
+        return state;
+      };
       accountClubHub = async (action, payload) => {
         if (accountEnded) throw Error("Account changed");
         const state = await transport.clubHub(userId, action, payload);
@@ -437,7 +444,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         : async () => {
           if (!publicClient) {
             const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-            const {connectCloud} = await import("./cloud-save.mjs?v=20261227-asc1");
+            const {connectCloud} = await import("./cloud-save.mjs?v=20261227-hqa1");
             publicClient = connectCloud(createClient, {anonymous: true}).client;
           }
           const {data, error} = await publicClient.rpc("get_community_hunt");
@@ -516,10 +523,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function getHunterClubs() {
-    return hunterClubs ??= import("./hunter-clubs.mjs?v=20261227-club2").then(({createHunterClubs}) =>
+    return hunterClubs ??= import("./hunter-clubs.mjs?v=20261227-hq1").then(({createHunterClubs}) =>
       createHunterClubs({
         request: accountClubRequest,
         requestHub: accountClubHub,
+        requestHQ: accountClubHQ,
         find: id => document.getElementById(id),
         copy: code => navigator.clipboard.writeText(code),
         share: navigator.share?.bind(navigator),
@@ -9924,7 +9932,7 @@ function selectBattleMode(mode) {
   });
   window.addEventListener("online",renderHomeEnergy);
   window.addEventListener("offline",renderHomeEnergy);
-  const guestRoll = async id => (await import("./cloud-save.mjs?v=20261227-asc1")).requestGuestRoll(id);
+  const guestRoll = async id => (await import("./cloud-save.mjs?v=20261227-hqa1")).requestGuestRoll(id);
   const dailyScanKey = "monsterHunterDailyScans";
   const pendingAccountScans = new Map();
   // Device-local journal, scoped by gameStorage (guest or verified account).

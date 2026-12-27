@@ -359,6 +359,31 @@ export function cloudTransport(client, bindToken) {
       }
       return data;
     },
+    async clubHQ(userId, club, event) {
+      // Recheck the account on entry. For short-lived movement requests
+      // bind the current access token, which the RPC checks against both
+      // the expected user and current membership on every call.
+      let request;
+      if (event.action === "enter") request = await verify(userId);
+      else {
+        const {data, error} = await client.auth.getSession();
+        const session = data?.session;
+        if (error || !session?.access_token || session.user?.id !== userId) {
+          throw Object.assign(Error("Account changed"), {code:"42501"});
+        }
+        request = bindToken(session.access_token);
+      }
+      const {data, error} = await request.rpc("scanborn_club_hq", {
+        p_expected:userId, p_club:club, p_session:event.session, p_action:event.action,
+        p_seq:event.seq, p_x:event.x, p_y:event.y, p_facing:event.facing, p_emote:event.emote ?? null
+      });
+      if (error) throw error;
+      if (!Array.isArray(data?.players) || data.players.length > 30 ||
+          (event.action !== "leave" && data.players.filter(m=>m?.you === true).length !== 1)) {
+        throw Error("Invalid club visit");
+      }
+      return data;
+    },
     async clubBossHunt(userId, action, move, attempt) {
       const request = await verify(userId);
       const {data, error} = await request.rpc("club_boss_hunt", {

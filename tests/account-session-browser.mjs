@@ -262,6 +262,10 @@ export function createClient(url,key,options){
     if(name==='scanborn_pending_gifts')return{data:[],error:null};
     if(name==='seeker_arena')return{data:{match:null},error:null};
     if(config.clubVisit){
+      if(name==='scanborn_club_hq'){
+        if(args.p_expected!==config.accountId||args.p_club!==config.clubVisit.state.club.id)return{data:null,error:{code:'42501'}};
+        return window.visitFixture(args);
+      }
       if(name==='hunter_club')return{data:config.clubVisit.legacy,error:null};
       if(name==='scanborn_club_hub'){
         if(args.p_expected!==config.accountId)return{data:null,error:{code:'42501'}};
@@ -285,7 +289,7 @@ before(async () => {
   const allowed = new Set(['index.html','account.html','account-session.mjs','script.js','game-music.js','style.css','battle-hub.css','battle-hub.js','battle-squad.css','battle-squad.js','collection-ui.css','collection-ui.js','battle-focus.css','weather-effects.css','progression-effects.css','battle-transitions.css','world-effects.css','interface-effects.css','polish-effects.css','discovery-effects.css','seeker-avatar.js','artwork-portraits.js','artwork-loading.js',
     'creature-motion.js','creature-motion.css','creature-motion-profiles.js','seeker-tokens.css','seeker-tokens.js','seeker-styles.css','ascension.css','ascension.js','ascension-session.js',
     'cloud-save.mjs','cloud-autosave.mjs','account-storage.mjs','cloud-migration.mjs','club-invite.mjs',
-    'community-hunt.mjs','hunter-clubs.mjs','club-hub.css','club-hub.mjs','club-talk.mjs','club-art.mjs','club-boss-hunt.mjs','invite-barcode.mjs','wild-battle-client.mjs','wild-battle-panel.mjs','wild-battle-visuals.mjs',
+    'community-hunt.mjs','hunter-clubs.mjs','club-hub.css','club-hub.mjs','club-talk.mjs','club-art.mjs','club-hq-land.mjs','club-hq-walkers.mjs','club-hq.mjs','club-hq-world.mjs','club-hq.css','club-boss-hunt.mjs','invite-barcode.mjs','wild-battle-client.mjs','wild-battle-panel.mjs','wild-battle-visuals.mjs',
     'battle-moves.js','reactions.js','battle-stills.js','roster-still-frames.js','assets/stills/tideclaw.webp','battle-transitions.js','emberfang.js','tideclaw.js','battle-effects.js','polish-effects.js','discovery-effects.js','assets/emberfang/poses.webp','assets/emberfang/bite.webp']);
   server = createServer(async (request, response) => {
     const pathname = new URL(request.url, 'http://localhost').pathname;
@@ -2027,6 +2031,80 @@ test('Signed-in club visits share the account, keep invite codes private and sup
     const hub=(await calls(page)).filter(c=>c.rpc==='scanborn_club_hub');
     assert.ok(hub.every(c=>c.args.p_expected===accountId));
     assert.deepEqual(hub.find(c=>c.args.p_action==='browse').args.p_payload,{club:'hall'});
+    assert.deepEqual(errors,[]);
+    await assertNoGuestWrites(page);
+  }finally{await context.close()}
+});
+
+test('Club HQ is opt-in, shows verified visitors and exits cleanly on revoked access', {timeout:45000},async()=>{
+  const joinedAt='2026-12-01T10:00:00Z';
+  const members=[
+    {id:'m1',name:'Sora',leader:true,you:false,count:7,style:'collectors',favourite:'Tideclaw',joinedAt},
+    {id:'m2',name:'Vale',leader:false,you:true,count:3,style:'social',favourite:'Stormvex',joinedAt},
+    {id:'m3',name:'Ivy',leader:false,you:false,count:2,style:'casual',favourite:'Emberfang',joinedAt}
+  ];
+  const club={id:'hall',name:'Starfall Seekers',count:3,capacity:30,emblem:'wave',style:'raids',language:'en',hours:'18',mode:'open'};
+  const legacy={name:club.name,inviteCode:'TESTCODE',members,count:12,goal:20,endsAt:new Date(Date.now()+86400000).toISOString(),activity:[]};
+  const state={club,members,requests:[],messages:[],announcement:'goal',poll:null};
+  const {context,newPage}=await fixtureContext({clubVisit:{state,legacy}});
+  const visits=[],errors=[];
+  let denied=false;
+  try{
+    const page=await newPage();
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.exposeFunction('visitFixture',p=>{
+      visits.push(p);
+      if(denied)return {error:{code:'42501'}};
+      if(p.p_action==='leave')return {data:{players:[]}};
+      return {data:{players:members.map((m,i)=>({...m,x:m.you?p.p_x:i===0?14:21,y:m.you?p.p_y:i===0?18:17,facing:m.you?p.p_facing:'down',emote:m.you?p.p_emote:null}))}};
+    });
+    await page.goto(origin+'/?account=1&clubs=1',{waitUntil:'domcontentloaded'});
+    await waitForAccountGame(page);
+    const hq=page.locator('#clubHQ'),button=name=>page.getByRole('button',{name,exact:true});
+    const enter=async()=>{
+      await button('Enter Club HQ').click();
+      await hq.getByText('3 here',{exact:true}).waitFor();
+    };
+    await button('Enter Club HQ').waitFor();
+    const before=await saved(page);
+    assert.equal(visits.length,0);
+    await enter();
+    assert.equal(visits[0].p_action,'enter');
+    assert.equal(visits[0].p_expected,accountId);
+    assert.ok(!((await hq.innerText()).includes('TESTCODE')));
+    await button('Wave').click();
+    await hq.getByText(/Wave sent/).waitFor();
+    assert.equal(visits.at(-1).p_emote,'wave');
+    // Continuous steering along the long east path must share a position
+    // before the visitor stops walking, even on low frame-rate phones.
+    await page.keyboard.down('ArrowRight');
+    try{
+      await page.waitForFunction(()=>JSON.parse(localStorage.getItem('__fixture_calls')).some(
+        x=>x.rpc==='scanborn_club_hq'&&x.args.p_action==='sync'&&x.args.p_x>14&&x.args.p_x<30));
+    }finally{await page.keyboard.up('ArrowRight')}
+    await button('Seekers here').click();
+    await button('View Sora').click();
+    await hq.getByText('Tideclaw').waitFor();
+    await button('Close panel').click();
+    await page.setViewportSize({width:320,height:568});
+    await button('HQ map').click();
+    assert.equal(await hq.locator('.hq-locations button').count(),8);
+    assert.ok(await hq.evaluate(d=>d.clientWidth>=d.scrollWidth&&d.clientHeight>=d.scrollHeight));
+    await button('Walk to Raid Portal').click();
+    await hq.getByRole('heading',{name:'Raid Portal'}).waitFor({timeout:14000});
+    await button('View boss hunt').click();
+    await page.getByText('Shared boss health: 410 / 600').waitFor();
+    assert.equal(await hq.count(),0);
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('__fixture_calls')).some(x=>x.rpc==='scanborn_club_hq'&&x.args.p_action==='leave'));
+    assert.ok(visits.some(v=>v.p_x===27&&v.p_y===10));
+    assert.ok(visits.every((p,i)=>p.p_seq===i&&p.p_session===visits[0].p_session));
+    await button('Board').click();await enter();
+    assert.notEqual(visits.at(-1).p_session,visits[0].p_session);
+    denied=true;await button('Ready').click();
+    await page.getByText(/Club access could not be verified/).waitFor();
+    assert.equal(await hq.count(),0);
+    assert.equal(await page.locator('#hunterClubCode').inputValue(),'');
+    assert.deepEqual(await saved(page),before);
     assert.deepEqual(errors,[]);
     await assertNoGuestWrites(page);
   }finally{await context.close()}
