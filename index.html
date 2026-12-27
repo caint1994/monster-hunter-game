@@ -141,6 +141,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 #pvpBattleHeader[hidden]{display:none!important}
 #battleArena[data-online-pvp="true"] #battleTurnStatus{font-size:11px}
 </style>
+<link rel="stylesheet" href="club-hub.css?v=20261227-club2">
 </head>
 <body>
   <main class="game">
@@ -283,7 +284,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     <section class="secondary-menu-group" aria-labelledby="menuCommunity">
       <h3 id="menuCommunity">Community</h3>
       <div class="main-navigation secondary-navigation secondary-menu-grid">
-        <button type="button" data-section="hunterClubsSection" onclick="showSection('hunterClubsSection')" aria-label="Seeker Clubs"><strong>Seeker Clubs</strong><small>Members and club goals</small></button>
+        <button type="button" data-section="hunterClubsSection" onclick="showSection('hunterClubsSection')" aria-label="Seeker Clubs"><strong>Seeker Clubs</strong><small>Find a club, post and team up</small></button>
         <button type="button" data-section="communityHuntSection" onclick="showSection('communityHuntSection')" aria-label="Community Hunt"><strong>Community Hunt</strong><small>Weekly shared discoveries</small></button>
       </div>
     </section>
@@ -316,10 +317,21 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 </section>
 
 <section id="hunterClubsSection" class="scanner-panel secondary-page" style="display:none" aria-labelledby="hunterClubsHeading">
-  <h2 id="hunterClubsHeading">Seeker Clubs</h2>
-  <p>Use fantasy names and keep invitations private. <a href="privacy.html#playerSafety" target="_blank" rel="noopener noreferrer" style="color:#7dd3fc;text-decoration:underline">Safety &amp; private reporting</a></p>
-  <button type="button" class="secondary community-link" onclick="showSection('communityHuntSection')">Open Weekly Community Hunt</button>
-  <p id="hunterClubSignIn" hidden><a href="account.html?clubs=1">Sign in to create or join a club</a></p>
+  <div id="clubHero">
+    <div id="clubScene" aria-hidden="true"></div>
+    <div id="clubBrand">
+      <span id="clubEmblem" aria-hidden="true"></span>
+      <div><span id="clubKicker">SCANBORN</span>
+      <h2 id="hunterClubsHeading">Seeker Clubs</h2>
+      <span id="clubCaption">One club. A world of Seekers.</span></div>
+    </div>
+  </div>
+  <div id="hunterClubSignIn" class="ch-card" hidden>
+    <h3>Find your people</h3>
+    <p>Meet collectors, battle rivals and raid together. Leave a message for the next Seeker to log in.</p>
+    <a class="ch-primary" href="account.html?clubs=1">Sign in to create or join a club</a>
+    <p>Already have an invite? You can enter your code after signing in.</p>
+  </div>
   <div id="hunterClubPanel" class="inventory-card" hidden>
     <p id="hunterClubStatus" role="status"></p>
     <section id="inviteGift" hidden>
@@ -331,6 +343,11 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
         <button id="scanInviteGift" type="button">Scan my reward barcode</button>
       </div>
     </section>
+    <div id="clubHub" hidden>
+      <nav id="clubTabs" aria-label="Club pages"></nav>
+      <div id="clubFeedback" role="status"></div>
+      <div id="clubContent"></div>
+    </div>
     <div id="hunterClubSetup" hidden>
       <label for="hunterClubAlias">Name shown to club members</label>
       <input id="hunterClubAlias" type="text" minlength="2" maxlength="24" required aria-describedby="clubNameSafety">
@@ -366,15 +383,6 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
       </label>
       <ul id="hunterClubRoster"></ul>
       </section>
-      <section class="inventory-card" aria-labelledby="clubActivityHeading">
-        <h3 id="clubActivityHeading">Club Activity</h3>
-        <label for="clubActivityFilter">Recent activity
-          <select id="clubActivityFilter"><option value="all">All events</option><option value="member_joined">Member joins</option><option value="scan_goal_completed">Weekly goals</option><option value="boss_defeated">Boss victories</option></select>
-        </label>
-        <p id="clubActivityCount" role="status"></p>
-        <p id="clubActivityEmpty">No club activity yet.</p>
-        <ul id="clubActivityList" hidden></ul>
-      </section>
       <section id="clubBossArena" class="inventory-card" aria-labelledby="clubBossHeading" hidden>
         <h3 id="clubBossHeading">Co-op Boss Hunt</h3>
         <strong>Abyssalord</strong>
@@ -404,6 +412,15 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
         </div>
         <button id="clubBossRefresh" class="secondary" type="button">Refresh boss hunt</button>
       </section>
+      <section class="inventory-card club-activity-card" aria-labelledby="clubActivityHeading">
+        <h3 id="clubActivityHeading">Club Activity</h3>
+        <label for="clubActivityFilter">Recent activity
+          <select id="clubActivityFilter"><option value="all">All events</option><option value="member_joined">Member joins</option><option value="scan_goal_completed">Weekly goals</option><option value="boss_defeated">Boss victories</option></select>
+        </label>
+        <p id="clubActivityCount" role="status"></p>
+        <p id="clubActivityEmpty">No club activity yet.</p>
+        <ul id="clubActivityList" hidden></ul>
+      </section>
       <section class="secondary-feature-card club-invite-card" aria-labelledby="clubInviteHeading">
         <h3 id="clubInviteHeading">Invite members</h3>
         <label for="hunterClubCode">Invite code</label>
@@ -421,6 +438,11 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     </section>
     <button id="hunterClubRefresh" type="button">Refresh club</button>
   </div>
+  <div id="clubFoot">
+    <button type="button" class="secondary community-link" onclick="showSection('communityHuntSection')">Open Weekly Community Hunt</button>
+    <p>Use fantasy names and keep invitations private. <a href="privacy.html#playerSafety" target="_blank" rel="noopener noreferrer">Safety &amp; private reporting</a></p>
+  </div>
+  <dialog id="clubDialog" aria-labelledby="clubDialogHeading"></dialog>
 </section>
 <section id="communityHuntSection" class="scanner-panel secondary-page" style="display:none" aria-labelledby="communityHuntHeading">
   <h2 id="communityHuntHeading">Weekly Community Hunt</h2>
@@ -1063,7 +1085,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
           <button id="battleTowerButton" class="battle-mode-card" type="button" aria-describedby="battleTowerNote" disabled>
             <strong>Endless Battle Tower</strong><span id="battleTowerNote">Win the Championship to unlock</span>
           </button>
-          <button id="battleClubBossButton" class="battle-mode-card" type="button" onclick="showSection('hunterClubsSection')">
+          <button id="battleClubBossButton" class="battle-mode-card" type="button" onclick="showSection('hunterClubsSection','hunts')">
             <strong>Club Boss Hunt</strong><span>Team up against Abyssalord</span>
           </button>
           <button id="battleExpeditionButton" class="battle-mode-card" type="button" onclick="document.getElementById('homeExpeditionRewardsButton').click()">
@@ -1445,10 +1467,10 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="interface-effects.js?v=2"></script>
 <script src="polish-effects.js?v=20261218-battle-no-aura1"></script>
 <script src="game-music.js?v=20261218-audio-mixer1"></script>
-<script src="chart/launcher.js?v=20261227-stmenu1"></script>
+<script src="chart/launcher.js?v=20261227-club2"></script>
 <script src="radiant-stones.js?v=20261227-vault1"></script>
 <script src="seeker-tokens.js?v=20261227-shop1"></script>
-<script src="script.js?v=20261227-shop1"></script>
+<script src="script.js?v=20261227-club2"></script>
 <script src="online-battle-view.js?v=20261227-radiant1"></script>
 <script src="battle-hub.js?v=20261218-hub1"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>
@@ -1686,7 +1708,7 @@ function updateArenaClock(){
 async function connectArena(){
  if(arenaConnection)return arenaConnection;
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
- const {connectCloud}=await import('./cloud-save.mjs?v=20261227-shop1');
+ const {connectCloud}=await import('./cloud-save.mjs?v=20261227-club2');
  arenaConnection=connectCloud(createClient);return arenaConnection;
 }
 async function loadArenaCollection(transport,userId){

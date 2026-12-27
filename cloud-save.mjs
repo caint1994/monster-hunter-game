@@ -316,6 +316,19 @@ export function cloudTransport(client, bindToken) {
       if (error) throw error;
       return data;
     },
+    async clubHub(userId, action, payload = {}) {
+      const request = await verify(userId);
+      const {data, error} = await request.rpc("scanborn_club_hub", {
+        p_expected: userId, p_action: action, p_payload: payload
+      });
+      if (error) throw error;
+      if (!data || (data.club === null ? !Array.isArray(data.directory) :
+          !data.club?.id || !Array.isArray(data.members) || !Array.isArray(data.messages) ||
+          !Array.isArray(data.requests) || data.members.filter(member => member.you).length !== 1)) {
+        throw Error("Club data unavailable");
+      }
+      return data;
+    },
     async clubBossHunt(userId, action, move, attempt) {
       const request = await verify(userId);
       const {data, error} = await request.rpc("club_boss_hunt", {

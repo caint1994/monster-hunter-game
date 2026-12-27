@@ -49,7 +49,7 @@ function renderActivity(events, list, empty, filter, count) {
   count.textContent=rows.length+" of "+total+" recent events shown";
 }
 
-export function createHunterClubs({request, find, copy, share, pageUrl, confirmLeave, defaultName, onMembership, onJoin, onVisual}) {
+export function createHunterClubs({request, requestHub, find, copy, share, pageUrl, confirmLeave, defaultName, onMembership, onJoin, onVisual}) {
   const panel = find("hunterClubPanel");
   const status = find("hunterClubStatus");
   const setup = find("hunterClubSetup");
@@ -60,7 +60,13 @@ export function createHunterClubs({request, find, copy, share, pageUrl, confirmL
   const restrictedLeave = find("hunterClubRestrictedLeave");
   let current = null;
   let knownMember = false;
-  let pending = false;
+  let pending = false, disconnected = false;
+  let hub;
+  function hideShared() {
+    const member = current?.restricted ? current.member : !!current;
+    render({restricted:true,member});
+    status.textContent = "Club access could not be verified. Shared details are hidden until you refresh.";
+  }
   let scanNumber = 0;
   let lastVerifiedAt=null;
 
@@ -68,6 +74,7 @@ export function createHunterClubs({request, find, copy, share, pageUrl, confirmL
     renderActivity(current?.activity??[],find("clubActivityList"),find("clubActivityEmpty"),find("clubActivityFilter").value,find("clubActivityCount"));
   }
   function renderRoster(){
+    if(hub?.roster())return;
     const roster=find("hunterClubRoster");roster.replaceChildren();
     const members=[...(current?.members??[])];
     if(find("hunterClubMemberSort").value==="discoveries")members.sort((a,b)=>b.count-a.count);
@@ -81,6 +88,7 @@ export function createHunterClubs({request, find, copy, share, pageUrl, confirmL
   find("hunterClubMemberSort").addEventListener("change",renderRoster);
 
   function render(club) {
+    if(club?.restricted || current?.restricted || current?.inviteCode !== club?.inviteCode) hub?.clear();
     current = club;
     const restricted = club?.restricted === true;
     const shareLink = find("hunterClubShareLink");
@@ -130,15 +138,36 @@ export function createHunterClubs({request, find, copy, share, pageUrl, confirmL
     try{onVisual?.(club);}catch{}
   }
 
-  async function update(action, value) {
-    if (pending) return;
+  async function update(action, value, tab) {
+    if (pending || disconnected || hub?.busy()) return;
     pending = true;
     const refresh=find("hunterClubRefresh");refresh.disabled=true;leave.disabled=true;restrictedLeave.disabled=true;
-    status.textContent=action==="read"?"Refreshing club progress…":"Updating club membership…";
+    if(action!=="read"||tab||!hub)status.textContent=action==="read"?"Refreshing club progress…":"Updating club membership…";
     panel.setAttribute("aria-busy", "true");
     try {
       const club = await request(action, value, name.value);
-      render(club);
+      if (disconnected) return;
+      if (requestHub && !club?.restricted) {
+        const {createHub} = await import("./club-hub.mjs?v=20261227-club2");
+        if (disconnected) return;
+        hub ??= createHub({find, request:requestHub, validName:clubNameShape,
+          onJoined:()=>{onJoin();return update("read",null,"board")}, hideShared,
+          syncing:()=>pending || disconnected});
+        const fresh = await requestHub("read",club ? {} : hub.filters());
+        if (disconnected) return;
+        // Never pair social data from one membership with a different invitation or roster.
+        if (!!fresh.club !== !!club || club && (
+          fresh.club.name!==club.name && fresh.club.name!=="Seeker Club" ||
+          fresh.members.length!==club.members.length ||
+          fresh.members.some((m,i)=>!!m.you!==!!club.members[i].you || m.name!=="Seeker" && m.name!==club.members[i].name))) {
+          hideShared();return;
+        }
+        // A former member may have left before the club became discoverable.
+        const activity=club?.activity?.map(event=>event.kind==="member_joined" &&
+          !fresh.members.some(m=>m.name===event.actor) ? {...event,actor:"A Seeker"} : event);
+        render(club ? {...club,name:fresh.club.name,members:fresh.members,activity} : null);
+        hub.show(fresh,tab);
+      } else render(club);
       if (action === "join" && club && club.restricted !== true) onJoin();
       status.textContent = club?.restricted === true ? "Club access requires review. You can refresh or leave your existing club." : {
         create: "Club created. Share the invite link to bring in friends.",
@@ -147,10 +176,9 @@ export function createHunterClubs({request, find, copy, share, pageUrl, confirmL
         read: ""
       }[action];
     } catch (error) {
+      if (disconnected) return;
       if (action === "read") {
-        const member = current?.restricted === true ? current.member === true : !!current;
-        render({restricted:true,member});
-        status.textContent = "Club access could not be verified. Shared details are hidden until you refresh.";
+        hideShared();
       } else {
         if(current && current.restricted!==true)render({restricted:true,member:true});
         status.textContent=expectedErrors.get(error?.message)??"Unable to confirm the membership change. Refresh before retrying.";
@@ -179,6 +207,7 @@ export function createHunterClubs({request, find, copy, share, pageUrl, confirmL
   find("hunterClubRefresh").onclick = () => void update("read");
   find("hunterClubShare").onclick = async () => {
     if (!current || current.restricted === true || !current.inviteCode) return;
+    const sharedClub=current;
     const url = gameClubUrl(pageUrl, current.inviteCode).href;
     const fallback = find("hunterClubShareLink");
     fallback.hidden = true;
@@ -191,10 +220,12 @@ export function createHunterClubs({request, find, copy, share, pageUrl, confirmL
         if (error?.name === "AbortError") return;
       }
     }
+    if (sharedClub!==current) return;
     try {
       await copy(url);
       status.textContent = "Invite link copied.";
     } catch {
+      if (sharedClub!==current) return;
       fallback.value = url;
       fallback.hidden = false;
       fallback.focus();
@@ -223,7 +254,13 @@ export function createHunterClubs({request, find, copy, share, pageUrl, confirmL
   };
 
   return {
-    refresh: () => update("read"),
+    refresh: tab => update("read",null,tab),
+    disconnect() {
+      disconnected = true;
+      hub?.clear();
+      render(null);
+      panel.hidden=true;
+    },
     newScan() {
       find("clubScanStatus").hidden = true;
       return ++scanNumber;
