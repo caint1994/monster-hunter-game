@@ -1,0 +1,89 @@
+/* Three vents surround the First Bell. They show the current beat even
+   with decorative motion disabled and on narrow phone screens. */
+#battleArena[data-bell-state] {
+  --bell-edge:#ffe3a3;
+  --bell-rim:#773130;
+  --bell-light:#f98630;
+  --bell-shadow:#2b161e;
+  --bell-one:#ffc862;
+  --bell-two:#44232b;
+  --bell-three:#44232b;
+  --bell-height:clamp(132px,28vw + 50px,190px)
+}
+#battleArena:is([data-bell-beat="2"],[data-bell-beat="3"]){--bell-two:#ff8d40}
+#battleArena[data-bell-state="wall"] {
+  --bell-edge:#fff19c;
+  --bell-rim:#b13529;
+  --bell-light:#ff4928;
+  --bell-three:#ff5837
+}
+#battleArena[data-bell-state="open"] {
+  --bell-edge:#a7ffed;
+  --bell-rim:#156473;
+  --bell-light:#67dacc;
+  --bell-shadow:#063147
+}
+#battleArena[data-bell-state] #bellBattlePulse:not([hidden]) {
+  display:flex;align-items:center;justify-content:center;gap:7px;padding:4px 2px;
+  box-sizing:border-box;min-height:27px;margin:0 0 4px;
+  background:linear-gradient(106deg,var(--bell-rim),#101128 38%,#101128 62%,var(--bell-rim));
+  color:var(--bell-edge);border-block:1px solid currentColor;text-align:center;
+  font-weight:800;font-size:clamp(11px,3.2vw,14px);line-height:1.25
+}
+#battleArena[data-bell-state="heat"] #bellBattlePulse::before,
+#battleArena[data-bell-state="wall"] #bellBattlePulse::before {
+  content:"";display:block;flex:none;width:42px;height:14px;
+  background:linear-gradient(var(--bell-one),var(--bell-one)) 3px 8px/9px 5px no-repeat,
+    linear-gradient(var(--bell-two),var(--bell-two)) 16px 5px/9px 8px no-repeat,
+    linear-gradient(var(--bell-three),var(--bell-three)) 29px 1px/9px 12px no-repeat;
+  filter:drop-shadow(0 1px 0 var(--bell-edge))
+}
+#battleArena[data-bell-state="wall"] #battleControls #defendButton:enabled {
+  color:white;border-color:var(--bell-edge);background:#8d2e32;
+  box-shadow:inset 0 0 0 2px #ffae5e,0 0 12px #ff822444
+}
+#battleArena[data-bell-rain="ready"] #fieldMenu > summary,
+#battleArena[data-bell-rain="ready"] #fieldMenu [data-field="weather"]:enabled {
+  background:#044367;color:#adfff6;box-shadow:inset 0 0 0 2px #64eae7
+}
+#battleArena[data-bell-state="open"] #battleControls button.core-move:enabled {
+  border-color:var(--bell-edge);box-shadow:inset 0 0 0 1px #75eae1
+}
+@media (orientation:landscape) and (max-height:540px) {
+  #battleArena[data-bell-state]:not([data-bell-state="settled"]) #bellBattlePulse:not([hidden]) {
+    position:sticky;top:env(safe-area-inset-top,0px);z-index:10
+  }
+  #battleArena[data-bell-state] #battleControls button {scroll-margin-top:calc(36px + env(safe-area-inset-top,0px))}
+}
+/* Bell housing, counterweights and the crucible cooling pipes. */
+#battleArena[data-bell-state] .battle-stage-3d {
+  background:linear-gradient(var(--bell-rim),#120f27 60%);border-color:var(--bell-edge)
+}
+#battleArena[data-bell-state] .battle-stage-3d .battle-monster {
+  background:linear-gradient(#170f25db,transparent 27%,transparent 42%,#100e21ed 65%,#081329);
+  border:1px solid #fee2ac38;text-shadow:0 1px 3px #000
+}
+#battleArena[data-bell-state] :is(#playerBattleMonster,#enemyBattleMonster)>:is(h3,p) {
+  position:relative;color:#fff;background:#07152dda;border-radius:3px;text-shadow:0 1px 3px #000;opacity:1
+}
+#battleArena[data-bell-state] .battle-stage-3d::before,
+#battleArena[data-bell-state] .battle-stage-3d::after {
+  content:"";position:absolute;inset:0 0 auto;width:100%;height:var(--bell-height);
+  z-index:-1;pointer-events:none;opacity:1;transform:none
+}
+#battleArena[data-bell-state] .battle-stage-3d::before {
+  background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 148' preserveAspectRatio='none'><g fill='%231e132f'><path d='M0 0H360V32H332L317 19H284L252 56V124H108V56L76 19H43L28 32H0Z'/><path d='M0 91H67L111 116H249L293 91H360V148H0Z'/></g><g fill='none' stroke='%23b47551' stroke-width='3'><path d='M0 15H90L114 41V88M360 15H270L246 41V88M0 115H84L105 128H255L276 115H360M161 0V18H199V0'/><path d='M146 0V66M214 0V66M52 0V54M308 0V54' stroke-dasharray='4 3'/><ellipse cx='180' cy='146' rx='128' ry='22'/></g><g fill='%23482b39' stroke='%23dda262' stroke-width='2'><path d='M109 42V89H127V42L118 37ZM233 42V89H251V42L242 37Z'/><circle cx='180' cy='25' r='9'/><circle cx='180' cy='94' r='8'/><path d='M145 93V86C164 73 147 31 180 31S196 73 215 86V93Z'/></g><path d='M149 86H211M155 77H205M159 53H201M161 47H199' stroke='%23ffd177' stroke-width='3'/><path d='M180 57L186 64L180 71L174 64Z' fill='%23fff3bc'/><g fill='%23ffbf5c'><circle cx='118' cy='48' r='3'/><circle cx='242' cy='48' r='3'/><circle cx='180' cy='24' r='4'/></g><path d='M0 121H85M275 121H360' stroke='%23ffe885' stroke-width='5' stroke-dasharray='3 6'/></svg>") center/100% 100% no-repeat,
+    radial-gradient(ellipse at 50% 50%,var(--bell-light),transparent 64%),linear-gradient(var(--bell-rim),var(--bell-shadow))
+}
+#battleArena[data-bell-state="wall"] .battle-stage-3d::after,
+#battleArena[data-bell-state="open"] .battle-stage-3d::after {
+  background:radial-gradient(ellipse at 50% 53%,transparent 28%,var(--bell-edge) 30%,transparent 31%);opacity:.25
+}
+@media (prefers-reduced-motion:no-preference) {
+  #battleArena[data-bell-state="wall"] .battle-stage-3d::after {animation:bell-vibration 1.9s ease-out infinite}
+  @keyframes bell-vibration {
+    from{transform:scale(.8);opacity:.55}
+    to{transform:scale(1.55);opacity:0}
+  }
+}
+.scanborn-reduced-motion #battleArena[data-bell-state] .battle-stage-3d::after {animation:none}

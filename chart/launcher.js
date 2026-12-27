@@ -93,6 +93,14 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
     function launchEncounter(id,finished,preview){
       if(active!==frame||!ready||parked||(!preview&&sessionOnly)||!battle||
          typeof id!=='string'||typeof finished!=='function'||!canPlay())return false;
+      const inBell=id.startsWith('bell:')||id==='kiln';
+      const bellArea={
+        'bell:esme':'emberdeep','bell:toby':'emberdeep','bell:rafe':'emberdeep','bell:gwen':'emberdeep',
+        'bell:milo':'emberdeep','bell:vera':'emberdeep','bell:jade':'emberdeep','bell:otto':'emberdeep',
+        'bell:rae':'emberdeep','bell:zed':'emberdeep','bell:dell':'crucible','bell:otis':'crucible',
+        'bell:ines':'crucible','bell:fil':'crucible','bell:quin':'crucible','bell:lux':'crucible','kiln':'crucible'
+      }[id];
+      if(inBell&&(beta||!bellArea))return false;
       const inQuiet=id.startsWith('quiet:')||id==='deep';
       const quietArea={
         'quiet:faye':'undersea','quiet:brock':'undersea','quiet:ada':'undersea',
@@ -202,6 +210,18 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
         }
         // Rescue and guardian fights reopen from their saved checkpoints.
         // Legacy saves with an open crossing can still rematch the guardian.
+        if(inBell){
+          const {kiln,deep,roads}=p;
+          if(p.area!==bellArea||roads?.active!==-1||deep?.done!==true||kiln?.arrived!==true||
+             !Array.isArray(roads.won)||![0,1,2,3,4,5,6,7,8,9,10,11,12].every(i=>roads.won.includes(i)))return false;
+          if(bellArea==='crucible'){
+            const both=parts=>Array.isArray(parts)&&parts.includes('west')&&parts.includes('east');
+            const legacy=kiln.bellVersion==null;
+            if(kiln.met!==true||!both(kiln.cooled)||kiln.rung!==true||
+               !legacy&&(!both(kiln.supply)||!both(kiln.tuning)))return false;
+            if(id==='kiln'&&!both(kiln.echoes)&&!(legacy&&kiln.won===true))return false;
+          }
+        }
         if(inQuiet){
           const {deep,roads,star}=p;
           if(p.area!==quietArea||roads?.active!==-1||star?.done!==true||deep?.arrived!==true||
@@ -541,7 +561,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261227-rift1';
+    frame.src='chart/index.html?v=20261227-bell1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();

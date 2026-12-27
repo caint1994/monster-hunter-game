@@ -1986,7 +1986,7 @@ const kilnTerrain=(()=>{
  }
  function cast(c,t){
   const s=progress.kiln,r=pencil(c),win=s.won;
-  ambient(c,t,world);
+  ambient(c,t,world.core);
   for(let i=0;i<16;i++){
    const angle=PI*i/8+t*.00028,u=216+78*cos(angle),v=110+78*sin(angle);
    starDisc(c,u,v,2,2,win?foam:gold)
@@ -2018,7 +2018,7 @@ const kilnTerrain=(()=>{
    }
   }
  }
- return {district,chamber,streets,cast}
+ return {district,chamber,streets,cast,make,ambient}
 })();
 function buildEmberdeep(){return kilnTerrain.district()}
 function drawEmberdeep(c,t,s,map){kilnTerrain.streets(c,t,s,map)}
@@ -2030,32 +2030,45 @@ function drawCrucible(c,t){kilnTerrain.cast(c,t)}
 'use strict';
 // Chapter 14. Keep IDs independent of Ember Crater (Chapter 4).
 let kilnPreview=false;
-const kilnStops={emberdeep:[32,45],crucible:[13,19]};
+const kilnOffsets={emberdeep:48,crucible:32};
+const kilnStops={emberdeep:[80,45],crucible:[45,19]};
 const inKiln=(id=scene)=>id==='emberdeep'||id==='crucible';
-function newKiln(){return {arrived:false,met:false,cooled:[],rung:false,won:false,call:'',done:false,found:false,token:false}}
+function newKiln(){
+ return {arrived:false,met:false,cooled:[],rung:false,won:false,call:'',done:false,found:false,token:false,
+  bellVersion:1,supply:[],tuning:[],echoes:[],rivals:[],chips:[],used:0}
+}
 function restoreKiln(data,ready){
  const s=newKiln(),v=data.kiln;
  if(!ready||v?.arrived!==true)return s;
- s.arrived=true;
- s.met=v.met===true;
- if(s.met&&Array.isArray(v.cooled)){
-  for(const side of v.cooled)if((side==='west'||side==='east')&&!s.cooled.includes(side))s.cooled.push(side)
+ s.arrived=true;s.met=v.met===true;
+ const old=v.bellVersion==null,has=(list,k)=>Array.isArray(list)&&list.includes(k);
+ // A tower, a rung bell and a won fight each grandfather just the repairs
+ // that led to that milestone. Optional finds and victories start empty.
+ if(s.met)for(const k of ['west','east']){
+  if(old?has(v.cooled,k):has(v.supply,k))s.supply.push(k);
+  if(s.supply.includes(k)&&has(v.cooled,k)){
+   s.cooled.push(k);
+   if(old?v.rung===true:has(v.tuning,k))s.tuning.push(k)
+  }
  }
- s.rung=s.cooled.length===2&&v.rung===true;
- s.won=s.rung&&v.won===true;
+ s.rung=s.tuning.length===2&&v.rung===true;
+ if(s.rung)s.echoes=['west','east'].filter(k=>old?v.won===true:has(v.echoes,k));
+ s.won=s.echoes.length===2&&v.won===true;
  if(s.won&&v.done===true&&['home','below'].includes(v.call)){s.call=v.call;s.done=true}
  s.found=v.found===true;s.token=s.found&&v.token===true;
+ firstBell.restore(s,v);
  return s
 }
 function kilnChart(id){
- if(id==='crucible')return maps.crucible=maps.crucible??buildCrucible();
- return maps.emberdeep=maps.emberdeep??buildEmberdeep()
+ if(id==='crucible')return maps.crucible??=widenBellCity(id,buildCrucible());
+ return maps.emberdeep??=widenBellCity(id,buildEmberdeep())
 }
 function kilnBeings(){
- return scene==='emberdeep'?[{kind:'kilnCinder',skin:'cinder',x:30,y:39},{kind:'kilnRiven',skin:'riven',x:51,y:35}]:[]
+ const hosts=scene==='emberdeep'?[{kind:'kilnCinder',skin:'cinder',x:78,y:39},{kind:'kilnRiven',skin:'riven',x:99,y:35}]:[];
+ return [...hosts,...firstBell.people()]
 }
 function kilnSites(){
- const s=progress.kiln,site=(kind,name,x,y,w,h,action)=>({type:'site',kind,name,x,y,w,h,action});
+ const s=progress.kiln,site=(kind,name,x,y,w,h,action)=>({type:'site',kind,name,x:x+kilnOffsets[scene],y,w,h,action});
  if(scene==='crucible')return [site('outKiln','Emberdeep',13,22,92,20,'Leave'),
   {...site('bastion',s.won?'The casting':'Lavabastion',13,12,165,135,s.won?'Listen':'Meet'),type:'guardian'}];
  return [
@@ -2071,13 +2084,16 @@ function kilnGoal(){
  const s=progress.kiln,goal=(target,title)=>({target,title});
  if(scene==='crucible'){
   if(s.done)return goal('bastion','To the Wellspring');
+  if(!s.echoes.includes('west'))return goal('hullPrint','Read the ferry hull');
+  if(!s.echoes.includes('east'))return goal('echoForge','Play the echo');
   return goal('bastion',s.won?'Answer the bell':'Face Lavabastion')
  }
  if(!s.met)return goal('kilnCinder','Find Warden Cinder');
- if(s.cooled.length<2){
-  const first=progress.star.reply==='map'?'west':'east';
-  const side=s.cooled.includes(first)?first==='west'?'east':'west':first;
-  return goal(side+'Tank','Cool the '+side+' tower')
+ for(const side of progress.star.reply==='map'?['west','east']:['east','west']){
+  const west=side==='west';
+  if(!s.supply.includes(side))return west?goal('glassBench','Align the glass'):goal('cableBench','Fix the cable');
+  if(!s.cooled.includes(side))return goal(side+'Tank','Cool the '+side+' tower');
+  if(!s.tuning.includes(side))return west?goal('tuningFork','Tune the fork'):goal('testHammer','Test the striker')
  }
  if(!s.rung)return goal('firstBell','Ring the First Bell');
  if(!s.done)return goal('kilnDoor','Enter the Crucible');
@@ -2087,11 +2103,15 @@ function kilnGoal(){
 }
 function kilnLog(){
  const s=progress.kiln;
- return [[s.met,'Find Warden Cinder by the lift'],[s.cooled.includes('west'),'Cool the west tower'],[s.cooled.includes('east'),'Cool the east tower'],[s.rung,'Set the Heartstone in the First Bell'],[s.won,'Stand your ground against Lavabastion'],[s.done,s.call==='below'?'Send a signal below':s.call==='home'?'Send a signal home':'Choose where to send the signal'],[s.token,'Extra  ·  A passenger without a ticket']]
+ return [[s.met,'Find Warden Cinder by the lift'],[s.supply.length===2,'Restore glass and cable  ·  '+s.supply.length+'/2'],
+  [s.cooled.length===2,'Cool the towers  ·  '+s.cooled.length+'/2'],[s.tuning.length===2,'Tune the fork and test the striker'],
+  [s.rung,'Hang the Heartstone in the First Bell'],[s.echoes.length===2,'Recover the ferry call  ·  '+s.echoes.length+'/2'],
+  [s.won,'Stand your ground against Lavabastion'],[s.done,s.call==='below'?'Send a signal below':s.call==='home'?'Send a signal home':'Choose where to send the signal'],
+  [s.token,'Extra  ·  A passenger without a ticket']]
 }
 function kilnRewards(){
  const s=progress.kiln;
- return ['Towers '+s.cooled.length+'/2',s.token?'Ferry tag':s.found?'Tin tag':'',s.done?'First cast':''].filter(Boolean)
+ return ['Chips '+s.chips.length+'/32','Rivals '+s.rivals.length+'/16',s.token?'Ferry tag':s.found?'Tin tag':'',s.done?'First cast':''].filter(Boolean)
 }
 function previewKiln(){
  if(chartBeta)return;
@@ -2116,7 +2136,7 @@ function crossRift(east){
 function stepIntoKiln(){
  if(modal?.type!=='riftLift'||!onRoad()||progress.roads.active!==12||!cinderfallRift.canCross()||!progress.roads.won.includes(12)||!progress.deep.done)return;
  const s=progress.kiln,first=!s.arrived;s.arrived=true;
- enterRegion('emberdeep',32,45,'up');toast(first?'Chapter 14  ·  The First Bell':'Emberdeep')
+ enterRegion('emberdeep',80,45,'up');toast(first?'Chapter 14  ·  The First Bell':'Emberdeep')
 }
 function kilnLead(who,lines){
  const q=kilnGoal();talk(who,Array.isArray(lines)?lines:[lines],q.title,()=>go(q.target))
@@ -2131,18 +2151,22 @@ function meetKiln(o){
     return kilnLead('cinder',[
      'You brought the Heartstone back! See that flat spot? It struck the inside of our bell for a hundred years.',
      progress.star.reply==='map'?'The boats followed your beam. Down here, the last of the lighthouse glass is still hot.':'You kept the shelter open. The cable that powered it runs all the way down here. It’s still red hot.',
-     'Cool the two towers so we can hang the stone again. Too much water will crack the bell. Use the gold marks.'
+     progress.roads.rift?.step===10?'That little bell you found in the sling has the same dent as our First Bell. Hold them together. Hear it? One is ringing a second too late.':'Listen to the Heartstone. Two notes, a second apart. Until they match, the bell will crack if we hang it.',
+     'The glass feeds our west tower. The cable feeds the east. Cool each tower, then bring its instrument back into tune.'
     ])
    }
    if(s.done)return openPanel('kilnEnd');
-   return kilnLead('cinder',s.rung?(useHostArena()?'Lavabastion is waiting inside the Crucible.':'Lavabastion is waiting inside. Watch for Caldera Wall.'):'Pour the water from one tank to another. Each pour stops when the first tank empties or the other fills.');
+   return kilnLead('cinder',s.rung?'Look for a piece of the ferry hull in the Crucible. The metal remembers every knock.':s.tuning.length===2?'It’s time. Bring the Heartstone to the bell court.':'Each tower needs power, water and a sound check. Use the gold marks on the tanks.');
   case 'westTank':case 'eastTank':{
    if(!s.met)return kilnLead('cinder','Keep clear of those valves. Come over here so I can show you the safety marks.');
-   return openTower(o.kind==='westTank'?'west':'east')
+   const side=o.kind==='westTank'?'west':'east';
+   if(!s.supply.includes(side))return kilnLead('cinder',side==='west'?'The gauge is dark. Align the lighthouse glass at the glazier’s shop.':'The pump has no power. Reconnect the line at the cable works.');
+   return openTower(side)
   }
   case 'firstBell':
    if(s.done)return openPanel('kilnEnd');
    if(s.cooled.length!==2)return kilnLead('cinder','The frame is still hot. Cool both towers before we lower the bell.');
+   if(s.tuning.length!==2)return kilnLead('cinder','The metal is cool, but the notes still clash. Check the tuning fork and test hammer.');
    if(s.rung)return kilnLead('cinder','Tideclaw has gone quiet. Look where it’s pointing. The gate is open.');
    return talk('cinder',[
     'When the harbour flooded, the last ferry waited for three knocks. Anything in the water could call it back.',
@@ -2150,8 +2174,8 @@ function meetKiln(o){
    ],'Hang the Heartstone',()=>openPanel('bellWake',{started:now}));
   case 'kilnDoor':
    if(!s.rung)return kilnLead('cinder','No keyhole. The latch is tuned to the First Bell.');
-   return enterRegion('crucible',13,19,'up');
-  case 'outKiln':return enterRegion('emberdeep',32,17,'down');
+   return enterRegion('crucible',45,19,'up');
+  case 'outKiln':return enterRegion('emberdeep',80,17,'down');
   case 'tin':
    if(s.found)return;
    s.found=true;remember();
@@ -2166,21 +2190,22 @@ function meetKiln(o){
   case 'bastion':
    if(s.done)return openPanel('kilnEnd');
    if(s.won)return listenKiln();
+   if(s.echoes.length!==2)return kilnLead('cinder','The casting has two grooves. Take a rubbing from the hull and play the echo before approaching Lavabastion.');
    return talk('cinder',[
     'That slab under Lavabastion is the first casting of our bell. Every knock left a mark in it.',
-    (useHostArena()?'If you have an Aqua move, check Field for Heavy Rain. It makes water hit harder and cools the flames.':'When Lavabastion prepares Caldera Wall, open Field and call Heavy Rain. It cools the shell and charges Overload.')
-   ],'Face Lavabastion',()=>{openPanel('trainingBattle',{kiln:true});beginTrainingBattle()})
+    (useHostArena()?'Count the heat pulses. Guard on the third beat to get one safe attack. If you can call Heavy Rain, keep it falling on the third beat for two.':'When Lavabastion prepares Caldera Wall, open Field and call Heavy Rain. It cools the shell and charges Overload.')
+   ],'Face Lavabastion',firstBell.battle)
  }
 }
 function wakeKiln(){
- if(modal?.type!=='bellWake'||scene!=='emberdeep'||progress.kiln.cooled.length!==2)return;
+ if(modal?.type!=='bellWake'||scene!=='emberdeep'||progress.kiln.tuning.length!==2)return;
  progress.kiln.rung=true;remember();
  kilnLead('cinder',['Three knocks. The gate is opening.','Wait. There’s the fourth. Look at the dust on the floor. The sound came from inside the casting.'])
 }
 function endKilnBattle(won){
  if(scene!=='crucible'||modal?.type!=='trainingBattle'||!modal.kiln)return;
  closePanel();stageFade=now;
- if(won===true&&progress.kiln.rung){progress.kiln.won=true;remember();listenKiln()}
+ if(won===true&&progress.kiln.rung&&progress.kiln.echoes.length===2){progress.kiln.won=true;remember();listenKiln()}
  else toast('Check your team’s HP. Return to the casting to retry.');
  draw()
 }
@@ -2238,13 +2263,13 @@ function nextTowerPour(d){
 }
 function openTower(side){
  const s=progress.kiln,cfg=towerSpecs[side];
- if(!s.met||scene!=='emberdeep'||!cfg)return;
+ if(!s.met||scene!=='emberdeep'||!cfg||!s.supply.includes(side))return;
  openPanel('quench',{side,levels:[cfg.capacity[0],0,0],selected:-1,history:[],hint:null,
   error:'',focus:-1,flow:null,solved:false})
 }
 const tankLetter=i=>'ABC'[i];
 function towerTap(n){
- const d=modal;if(d?.type!=='quench'||d.solved)return;
+ const d=modal;if(d?.type!=='quench'||d.solved||scene!=='emberdeep'||!progress.kiln.supply.includes(d.side))return;
  const cfg=towerSpecs[d.side],cap=cfg.capacity;
  d.error='';
  if(n==='reset')return openTower(d.side);
@@ -2274,7 +2299,7 @@ function towerTap(n){
  d.solved=next[cfg.target]===cfg.litres;
  if(d.solved){
   const s=progress.kiln;
-  if(!s.cooled.includes(d.side)){s.cooled.push(d.side);remember()}
+  if(!s.cooled.includes(d.side)){s.cooled.push(d.side);remember(true)}
   sayLive(cfg.title+' cooled. '+kilnGoal().title)
  }else sayLive('Tank levels '+next.join(', ')+' litres.')
 }
@@ -2402,7 +2427,7 @@ function towerPanel(d){
 'use strict';
 // The lift, bell, and outgoing signal are separate, skippable scenes.
 function kilnLens(w,h,t,x=520,y=340,zoom=1,lit=false){
- const m=kilnChart('emberdeep'),cv=m.cv;
+ const m=kilnChart('emberdeep').core,cv=m.cv;
  const z=Math.max(w/cv.width,h/cv.height,Math.min(w/490,h/410)*zoom);
  const dx=clamp(w*.5-x*z,w-cv.width*z,0),dy=clamp(h*.5-y*z,h-cv.height*z,0);
  g.save();g.imageSmoothingEnabled=false;g.translate(dx,dy);g.scale(z,z);
@@ -2604,7 +2629,7 @@ function kilnPanel(d){
   else kilnSignal(aw,ah,3770+t%18000,choice?'both':progress.kiln.call);
   g.restore()
  }
- const lines=intro?['A bell waits beneath the seabed.','Challenge Rowan or go straight to town.','Preview progress stays separate.']:
+ const lines=intro?['A bell waits beneath the seabed.','Follow the rails or go straight to town.','Preview progress stays separate.']:
   choice?['Where should Tideclaw send the signal?','Home reaches Dr. Lyra in Genesis.','Below follows the source of the knock.']:
   token?['The marks line up perfectly.','The last passenger was Tideclaw.','Visit Riven to see the tag again.']:
   [progress.kiln.call==='home'?'Your signal reached Dr. Lyra.':'Your signal reached the Wellspring.','Next chapter  ·  The Origin of the Signal','The way to the Wellspring is open.'];
@@ -2620,7 +2645,7 @@ function kilnPanel(d){
   button(l,by,a*.36-4,bh,'Explore',closePanel,'subtle');button(l+a*.36+4,by,a*.64-4,bh,q.title,()=>go(q.target))
  }else{
   button(l,by-2*(bh+8),a,bh,'Start Route 14',()=>takeRoad(13));
-  button(l,by-bh-8,a*.53-4,bh,'Explore town',()=>enterRegion('emberdeep',32,17,'down'),'subtle');
+  button(l,by-bh-8,a*.53-4,bh,'Explore town',()=>enterRegion('emberdeep',80,17,'down'),'subtle');
   button(l+a*.53+4,by-bh-8,a*.47-4,bh,'Replay signal',()=>openPanel('kilnEcho',{started:now}),'sea');
   button(l,by,a*.48-4,bh,'World map',openAtlas,'subtle');
   button(l+a*.48+4,by,a*.52-4,bh,previewMode?'Exit preview':'Title screen',()=>openPanel('title'),'subtle')

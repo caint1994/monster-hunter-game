@@ -472,7 +472,7 @@ test("the world receives the earned Riven result and saves the relay quest befor
     matchMedia:()=>({matches:true}),performance:{now:()=>42000}});
   const run=s=>vm.runInContext(s,context);
   for(const name of ["genesis","reef-and-hollow","storm-and-ice","wind-and-iron","glassfen","roads","hollow","spire",
-    "last-ferry","sky-below","dusk-and-starfall","quiet-minute","undersea-and-emberdeep","wellspring","awakening","world","rivals","duels"]){
+    "last-ferry","sky-below","dusk-and-starfall","quiet-minute","first-bell","undersea-and-emberdeep","wellspring","awakening","world","rivals","duels"]){
     if(name==="world")run("buildTown=()=>({})");
     run(source("chart/"+name+".js"));
   }
@@ -2550,5 +2550,186 @@ test("Cinderfall practice, defeat and repeat challenges preserve the old lift cr
     assert.deepEqual(result,[true],id);
     await returnToWorld(app);
     assert.equal(app.bridge.read(),save);
+  }
+});
+
+function bellSlot(area="crucible",extra={}){
+  return JSON.stringify({
+    stage:4,area,deep:{done:true},roads:{active:-1,won:Array.from({length:13},(_,n)=>n)},
+    kiln:{bellVersion:1,arrived:true,met:true,supply:["west","east"],cooled:["west","east"],
+      tuning:["east","west"],rung:true,echoes:["west","east"],...extra}
+  });
+}
+
+test("The First Bell gives sixteen optional trainers distinct teams and awards only story EXP",async()=>{
+  const trainers=["Locksmith Esme","Porter Toby","Smith Rafe","Diver Gwen","Courier Milo","Weaver Vera","Pilot Jade","Potter Otto",
+    "Welder Rae","Keeper Zed","Tuner Dell","Caster Otis","Scribe Ines","Chimer Fil","Warden Quin","Ringer Lux"];
+  const app=world([{...starter,level:58}]),teams=new Set(),inventory=app.read("monsterInventory");
+  for(const [i,trainer] of trainers.entries()){
+    const save=bellSlot(i<10?"emberdeep":"crucible",{echoes:[]});
+    app.bridge.write(save);
+    const id="bell:"+trainer.split(" ")[1].toLowerCase(),plan=app.bridge.plan(id);
+    assert.equal(plan.trainer,trainer);
+    assert.equal(plan.title,(i<10?"Emberdeep":"Crucible")+" · "+trainer);
+    assert.equal(plan.maxLevel,100);
+    assert.equal(plan.names.length,3);assert.equal(new Set(plan.names).size,3);
+    teams.add(plan.names.join(" "));
+    assert.ok(app.bridge.party("centre"));
+    const result=open(app,id);
+    assert.equal(app.el("battleArena").dataset.bellState,undefined);
+    assert.ok(app.el("battleLog").textContent.includes(trainer));
+    await fightWithBreaker(app,result);
+    assert.deepEqual(result,[true],id);
+    assert.ok(Number(metrics(app)["Squad EXP"])>0);
+    await returnToWorld(app);
+    assert.equal(app.bridge.read(),save);
+    assert.deepEqual(collection(app).map(m=>m.barcode),[starter.barcode]);
+  }
+  assert.equal(teams.size,16);assert.deepEqual(app.read("monsterInventory"),inventory);
+  for(const field of ["standardCleared","rivalCleared"])assert.equal(app.read("monsterDiscoveryExpansion")?.[field]||0,0);
+});
+
+async function callHeavyRain(app){
+  const menu=app.el("fieldMenu");
+  app.el("weatherChoice").value="rain";
+  await menu.listeners.click[0]({currentTarget:menu,target:{closest:()=>({dataset:{field:"weather"}})}});
+  while(app.nextBattleDelay())app.advanceBattle();
+}
+
+async function ringFirstBell(app,result,rain=false){
+  for(let i=0;i<45&&!result.length;i++){
+    const wall=app.el("battleArena").dataset.bellState==="wall";
+    if(wall&&rain)await callHeavyRain(app);
+    else await app.el(wall?"defendButton":"attackButton").click();
+  }
+}
+
+test("Lavabastion signals Caldera Wall on beat three and rewards Guard or Heavy Rain with one or two safe attacks",async()=>{
+  const app=world([{...starter,level:90}]),save=bellSlot(),state=app.el("battleArena").dataset;
+  const pulse=app.el("bellBattlePulse"),log=app.el("battleLog"),hp=()=>parseInt(app.el("playerHealthText").textContent,10);
+  app.bridge.write(save);
+  assert.equal(app.bridge.plan("kiln").boss,true);
+  assert.equal(app.bridge.plan("kiln").maxLevel,100);
+  const loss=open(app,"kiln");
+  assert.equal(state.quietState,undefined);
+  assert.equal(state.bellBeat,"1");
+  await app.el("attackButton").click();
+  assert.match(pulse.textContent,/Caldera Wall next/);
+  await app.el("defendButton").click();
+  assert.equal(state.bellState,"wall");
+  assert.equal(state.bellBeat,"3");
+  assert.match(pulse.textContent,/Guard/);
+  await app.el("attackButton").click();
+  assert.match(log.textContent,/raises Caldera Wall/);
+  assert.equal(state.bellBeat,"1");
+  for(let i=0;i<45&&!loss.length;i++)await app.el("attackButton").click();
+  assert.deepEqual(loss,[false]);
+  await returnToWorld(app);
+  assert.equal(state.bellState,undefined);assert.equal(state.bellBeat,undefined);assert.equal(pulse.hidden,true);
+  assert.equal(collection(app)[0].xp,starter.xp);
+  for(const rain of [false,true]){
+    const slot=rain?bellSlot("crucible",{won:true,bellVersion:undefined,echoes:undefined,supply:undefined,tuning:undefined}):save;
+    app.bridge.write(slot);
+    assert.ok(app.bridge.party("centre"));
+    const result=open(app,"kiln");
+    assert.equal(pulse.hidden,false);
+    for(let i=1;i<=2;i++){
+      assert.equal(state.bellBeat,String(i));
+      assert.equal(state.bellState,"heat");
+      await app.el("attackButton").click();
+    }
+    assert.equal(state.bellState,"wall");assert.equal(state.bellRain,"ready");
+    assert.match(pulse.textContent,/Heavy Rain or Guard/);
+    const health=hp();
+    if(rain)await callHeavyRain(app);else await app.el("defendButton").click();
+    assert.match(log.textContent,rain?/Heavy Rain quenches/:/Timed Guard cracks/);
+    assert.equal(hp(),health);
+    for(let left=rain?2:1;left>0;left--){
+      assert.equal(state.bellState,"open");
+      assert.ok(pulse.textContent.includes(left+" left"));
+      await app.el("attackButton").click();
+      assert.equal(hp(),health);
+      assert.equal(log.textContent.match(/Exposed core!/g)?.length,1);
+    }
+    assert.equal(state.bellBeat,"1");
+    await app.el("attackButton").click();
+    assert.doesNotMatch(log.textContent,/Exposed core!/);
+    await ringFirstBell(app,result,rain);
+    assert.deepEqual(result,[true]);
+    assert.equal(state.bellState,"settled");
+    assert.ok(Number(metrics(app)["Squad EXP"])>0);
+    await returnToWorld(app);
+    assert.equal(app.bridge.read(),slot);
+    assert.deepEqual(collection(app).map(m=>m.barcode),[starter.barcode]);
+  }
+});
+
+test("Lavabastion keeps the result hidden during the final animation",async()=>{
+  const app=world([{...starter,level:92}],{manualBattleClock:true});
+  app.browserWindow.matchMedia=()=>({matches:false});
+  app.bridge.write(bellSlot());
+  const result=open(app,"kiln"),pulse=app.el("bellBattlePulse");
+  for(let i=0;i<45&&!result.length;i++){
+    await app.el(app.el("battleArena").dataset.bellState==="wall"?"defendButton":"attackButton").click();
+    while(app.nextBattleDelay() && app.nextBattleDelay()!==3600)app.advanceBattle();
+  }
+  assert.deepEqual(result,[true]);
+  assert.equal(app.nextBattleDelay(),3600);
+  assert.equal(app.el("battleResult").style.display,"none");
+  assert.doesNotMatch(pulse.textContent,/rings|Try again/);
+  app.advanceBattle();
+  assert.equal(app.el("battleResult").style.display,"block");
+  assert.match(pulse.textContent,/The First Bell rings/);
+});
+
+test("A solo Tideclaw can defeat Lavabastion using just Guard and a basic attack at any level",async()=>{
+  for(const level of [1,35,50,75,90,100])for(const seed of [1,2]){
+    const app=world([{...starter,level}],{random:frostRandom(seed)});
+    app.bridge.write(bellSlot());
+    const result=open(app,"kiln");
+    await ringFirstBell(app,result);
+    assert.deepEqual(result,[true],"Level "+level+" seed "+seed);
+  }
+});
+
+test("Emberdeep practice protects real HP, EXP, inventory and story progress",async()=>{
+  const app=world([{...starter,level:93}]),before=Array.from(app.storage);
+  for(const id of ["bell:","bell:Esme","bell:lux:1","bell:unknown"])assert.equal(app.bridge.plan(id),null);
+  for(const id of ["bell:esme","bell:zed","bell:lux","kiln"]){
+    const result=[];
+    assert.equal(app.bridge.practice(id,win=>result.push(win)),true);
+    if(id==="kiln")await ringFirstBell(app,result,true);else await fightWithBreaker(app,result);
+    assert.deepEqual(result,[true],id);
+    await returnToWorld(app);
+    assert.deepEqual(Array.from(app.storage),before);
+  }
+});
+
+test("Calling Heavy Rain early also quenches the Wall and leaves two attacks",async()=>{
+  const app=world([{...starter,level:90}]),pulse=app.el("bellBattlePulse");
+  app.bridge.write(bellSlot());
+  const result=open(app,"kiln"),state=app.el("battleArena").dataset;
+  await app.el("attackButton").click();
+  await callHeavyRain(app);
+  assert.equal(state.bellBeat,"3");
+  assert.match(pulse.textContent,/Heavy Rain · Strike now/);
+  assert.equal(state.bellRain,undefined);
+  await app.el("attackButton").click();
+  assert.match(pulse.textContent,/2 left/);
+  await ringFirstBell(app,result);
+  assert.deepEqual(result,[true]);
+});
+
+test("Fire-weak solo partners get the Guard cue and can win without weather",async()=>{
+  for(const [familyId,name] of [["nature","Mossback"],["ice","Frosthorn"]])for(const level of [1,50,100]){
+    const app=world([{...starter,barcode:"5901234123457",level,familyId,name}]);
+    app.bridge.write(bellSlot());
+    const result=open(app,"kiln");
+    await app.el("attackButton").click();
+    await app.el("attackButton").click();
+    assert.equal(app.el("battleArena").dataset.bellRain,undefined);
+    assert.match(app.el("bellBattlePulse").textContent,/Guard now/);
+    await ringFirstBell(app,result);
+    assert.deepEqual(result,[true],name+" Lv "+level);
   }
 });
