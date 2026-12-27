@@ -43,7 +43,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         const [{createClient}, {connectCloud}] = await Promise.all([
           import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
-          import("./cloud-save.mjs?v=20261227-hqa1")
+          import("./cloud-save.mjs?v=20261227-items1")
         ]);
         const {client} = connectCloud(createClient);
         const session = await readAccountSession(client);
@@ -79,6 +79,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   let ascensionAccount = null;
   // Entitlements live only in this verified session. Never import them from a save.
   let tokenBoost = null;
+  let battleBoostTimer = null;
   function applyShopWallet(wallet) {
     const root = document.documentElement;
     for (const slot of ["scanner","border","arena","banner"]) {
@@ -88,12 +89,26 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     const remaining = Date.parse(wallet?.boostUntil) - Date.parse(wallet?.serverTime);
     tokenBoost = remaining > 0 ? {until:performance.now()+remaining,wall:Date.now()+remaining} : null;
+    if (document.getElementById("battleArena")?.style.display === "block") updateBattleBoost();
   }
   function shopBattleMultiplier(battle) {
     // Apply once on victory. The wild and online reward paths stay separate.
     if (!tokenBoost || battle.wildEncounter || battle.mandatoryWildBarcode || battle.developerPractice ||
-        battle.arenaEncounter?.preview || battle.online) return 1;
+        battle.arenaEncounter?.preview || battle.arenaEncounter?.legendaryTrial || battle.online) return 1;
     return performance.now() < tokenBoost.until && Date.now() < tokenBoost.wall ? 2 : 1;
+  }
+  function updateBattleBoost() {
+    const timer = document.getElementById("stBattleBoost");
+    if (!timer || !currentBattle || battleFinished || shopBattleMultiplier(currentBattle) !== 2) {
+      if (timer) timer.hidden = true;
+      if (battleBoostTimer !== null) clearInterval(battleBoostTimer);
+      battleBoostTimer = null;
+      return;
+    }
+    const seconds = Math.ceil(Math.min(tokenBoost.until - performance.now(), tokenBoost.wall - Date.now()) / 1000);
+    timer.textContent = "2× EXP · " + Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2,"0");
+    timer.hidden = false;
+    if (battleBoostTimer === null) battleBoostTimer = setInterval(updateBattleBoost,1000);
   }
   let secureWild = null, secureWildRead = null, secureWildReload = null, secureWildSync = null;
   let secureWildPanelRenderer = null, secureWildVisualFactory = null, secureWildVisuals = null, secureWildPresentation = null, secureWildMode = "unknown", secureWildError = "";
@@ -122,10 +137,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         {accountStorage, seedAccount, replaceAccountSave}, {autosave, openAccountSave}
       ] = await Promise.all([
         import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
-        import("./cloud-save.mjs?v=20261227-hqa1"),
+        import("./cloud-save.mjs?v=20261227-items1"),
         import("./account-session.mjs?v=137.8.37"),
-        import("./account-storage.mjs?v=20261227-hqa1"),
-        import("./cloud-autosave.mjs?v=20261227-hqa1")
+        import("./account-storage.mjs?v=20261227-items1"),
+        import("./cloud-autosave.mjs?v=20261227-items1")
       ]);
       const {client, transport} = connectCloud(createClient);
       let userId = null;
@@ -233,7 +248,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (!testMode) {
         const [{createWildBattleClient}, {renderWildBattlePanel}, {createWildBattleVisuals}] = await Promise.all([
           import("./wild-battle-client.mjs?v=20261222-scanner1"),
-          import("./wild-battle-panel.mjs?v=20261225-arena1"),
+          import("./wild-battle-panel.mjs?v=20261227-items1"),
           import("./wild-battle-visuals.mjs?v=20261227-radiant1")
         ]);
         if (accountEnded) return;
@@ -444,7 +459,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         : async () => {
           if (!publicClient) {
             const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-            const {connectCloud} = await import("./cloud-save.mjs?v=20261227-hqa1");
+            const {connectCloud} = await import("./cloud-save.mjs?v=20261227-items1");
             publicClient = connectCloud(createClient, {anonymous: true}).client;
           }
           const {data, error} = await publicClient.rpc("get_community_hunt");
@@ -2378,8 +2393,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     stat_specialDefence: {name:"SPIRIT CRYSTAL",emoji:"🔮",description:"Permanent +1% specialDefence upgrade within training limits",battle:false,stat:"specialDefence"},
     stat_speed: {name:"VELOCITY CRYSTAL",emoji:"⚡",description:"Permanent +1% speed upgrade within training limits",battle:false,stat:"speed"},
     potion: { name: "HEALING POTION", emoji: "🧪", description: "Restore 30% HP in battle or from your Story team", battle: true },
-    battery: { name: "SIGNAL BATTERY", emoji: "🔋", description: "Gain 35 Signal Charge in battle", battle: true },
-    shield: { name: "SHIELD CAPSULE", emoji: "🛡️", description: "Reduce the next hit by 75% in battle", battle: true },
+    battery: { name: "SIGNAL BATTERY", emoji: "🔋", description: "Gain up to 55 Signal in battle", battle: true },
+    shield: { name: "SHIELD CAPSULE", emoji: "🛡️", description: "Reduce the next ordinary hit by 75% or a piercing hit by 45%. Cannot stack.", battle: true },
     xp_lesser: {name:"LESSER ESSENCE",emoji:"⚪",description:"Grant 25 XP",battle:false,xp:25},
     xp_charged: {name:"CHARGED ESSENCE",emoji:"🟢",description:"Grant 100 XP",battle:false,xp:100},
     xp_refined: {name:"REFINED ESSENCE",emoji:"🔵",description:"Grant 300 XP",battle:false,xp:300},
@@ -2421,7 +2436,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   const economyKey = "monsterHunterEconomy";
-  const shopPrices = {potion:30, battery:40, shield:50, training:60};
+  const shopPrices = {potion:30, battery:40, shield:35, training:60};
   let hunterCoins = 0;
   let economyWritable = true;
   try {
@@ -3301,6 +3316,163 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(typeof renderMonsterQuestBoard==="function")renderMonsterQuestBoard();
     if(typeof applyRewardNotificationBadges==="function")applyRewardNotificationBadges();
   }
+  // The Prism becomes an existing stat crystal at checkout. A Chip is applied
+  // only after its preview is accepted. Both work with existing inventory saves.
+  const trainingOffers={prism:500,chip:750};
+  const trainingStatNames={hp:"HP",attack:"Attack",defence:"Defence",specialAttack:"Special Attack",specialDefence:"Special Defence",speed:"Speed"};
+  function trainingPurchase(cost,commit){
+    if(!economyWritable||hunterCoins<cost||(!testMode&&!scanProgressCurrent()))return "Balance or save changed. Reopen the game and try again.";
+    const before=hunterCoins;
+    if(!saveCoins(before-cost))return "Unable to spend Honour Coins. Check Save & Recovery.";
+    if(commit())return "";
+    return saveCoins(before)?"Unable to save. Honour Coins refunded.":"Refund failed. Check Save & Recovery before continuing.";
+  }
+  function buyTrainingPrism(key){
+    const id="stat_"+key;
+    if(!statCrystalKeys.includes(key)||!inventoryWritable||inventory[id]>=9999)return "Choose a crystal with space in Inventory.";
+    return trainingPurchase(trainingOffers.prism,()=>{
+      const next={...inventory,[id]:inventory[id]+1};
+      try{gameStorage.setItem(inventoryKey,JSON.stringify(next));}
+      catch{return false;}
+      inventory[id]=next[id];return true;
+    });
+  }
+  function chipEligible(m){
+    return !!m&&collection.includes(m)&&!m.reserved&&!monsterBusy(m)&&m.level>=90&&isMasterTrained(m);
+  }
+  function chipPlan(monster,original,draft){
+    if(!chipEligible(monster)||!original||!draft)return null;
+    const current=trainingAllocation(monster),next={};
+    let total=0,moved=0;
+    for(const key of statCrystalKeys){
+      const value=draft[key];
+      if(original[key]!==current[key]||!Number.isInteger(value)||value<0||value>10)return null;
+      total+=value;moved+=Math.max(0,value-current[key]);next[key]=value;
+    }
+    return total===30&&moved>=1&&moved<=5?next:null;
+  }
+  function spendRecalibrationChip(monster,original,draft){
+    const next=chipPlan(monster,original,draft);
+    if(!collectionWritable||!next)return "Choose a fully trained, available Scanborn and move 1–5 points.";
+    return trainingPurchase(trainingOffers.chip,()=>{
+      const after={...monster,statTraining:next};
+      if(!saveCollection(collection.map(m=>m===monster?after:m)))return false;
+      monster.statTraining=next;
+      return true;
+    });
+  }
+  function itemSheet(title){
+    const dialog=document.createElement("dialog");
+    dialog.className="item-sheet";dialog.setAttribute("aria-label",title);
+    const heading=document.createElement("h2");heading.textContent=title;
+    const body=document.createElement("div"),status=document.createElement("p");
+    status.setAttribute("role","status");
+    const accept=document.createElement("button"),close=document.createElement("button");
+    accept.type=close.type="button";accept.disabled=true;
+    close.className="secondary";close.textContent="Cancel";
+    close.onclick=()=>dialog.close();
+    dialog.onclose=()=>dialog.remove();
+    dialog.append(heading,body,status,accept,close);document.body.append(dialog);
+    return {dialog,body,status,accept};
+  }
+  function openChipPreview(preferred=null){
+    const {dialog,body,status,accept}=itemSheet("Recalibration Chip");
+    const choices=collection.filter(chipEligible);
+    const selector=document.createElement("select");selector.setAttribute("aria-label","Fully trained Scanborn");
+    for(const m of choices){
+      const option=document.createElement("option");option.value=m.barcode;
+      option.textContent=(m.nickname||m.name)+" · Lv "+m.level+" · "+m.barcode.slice(-6);
+      selector.append(option);
+    }
+    if(preferred&&choices.includes(preferred))selector.value=preferred.barcode;
+    const tip=document.createElement("p");tip.textContent="Remove up to five points, then reassign them. Each stat can hold ten. Your practice progress stays saved.";
+    const grid=document.createElement("div");body.append(selector,tip,grid);
+    accept.textContent="Apply changes · "+trainingOffers.chip+" HC";
+    let monster,original,draft;
+    function select(){
+      monster=choices.find(m=>m.barcode===selector.value);
+      if(!monster){status.textContent="Finish all 30 training points on an available Scanborn first.";accept.disabled=true;return;}
+      original=trainingAllocation(monster);draft={...original};grid.replaceChildren();
+      const baseline=monsterStats(monster),rows=[];
+      function draw(){
+        const preview=monsterStats({...monster,statTraining:draft});
+        const available=30-Object.values(draft).reduce((a,b)=>a+b,0);
+        const removed=statCrystalKeys.reduce((n,k)=>n+Math.max(0,original[k]-draft[k]),0);
+        for(const [key,info,minus,plus] of rows){
+          info.textContent=trainingStatNames[key]+" · "+draft[key]+"/10";
+          const stat=document.createElement("small");stat.textContent=baseline[key]+" → "+preview[key];
+          info.append(stat);
+          minus.disabled=!draft[key]||(removed>=5&&draft[key]<=original[key]);
+          plus.disabled=draft[key]>=10||!available;
+        }
+        status.textContent=available?available+" points left to assign":removed?removed+" of 5 points moved · 30/30 total":"Choose a stat to reduce.";
+        if(hunterCoins<trainingOffers.chip)status.textContent+=" · "+(trainingOffers.chip-hunterCoins)+" more HC needed";
+        accept.disabled=!economyWritable||!collectionWritable||hunterCoins<trainingOffers.chip||!chipPlan(monster,original,draft);
+      }
+      for(const key of statCrystalKeys){
+        const row=document.createElement("div"),info=document.createElement("span");
+        row.className="stat-shift";
+        const minus=document.createElement("button"),plus=document.createElement("button");
+        minus.textContent="−";plus.textContent="+";
+        minus.setAttribute("aria-label","Reduce "+trainingStatNames[key]);
+        plus.setAttribute("aria-label","Increase "+trainingStatNames[key]);
+        minus.onclick=()=>{if(!minus.disabled){draft[key]--;draw();}};
+        plus.onclick=()=>{if(!plus.disabled){draft[key]++;draw();}};
+        row.append(info,minus,plus);grid.append(row);rows.push([key,info,minus,plus]);
+      }
+      draw();
+    }
+    selector.onchange=select;select();
+    accept.onclick=()=>{
+      if(accept.disabled||!dialog.open)return;
+      accept.disabled=true;
+      const error=spendRecalibrationChip(monster,original,draft);
+      if(error){status.textContent=error;return;}
+      dialog.close();renderCollection();
+      if(preferred)renderTrainingCentre();else renderMarketplace("Training updated for "+(monster.nickname||monster.name)+".");
+      rewardCelebration("TRAINING UPDATED",(monster.nickname||monster.name)+" · 30/30 points",2,"◆","Recalibration Chip · 750 HC");
+    };
+    dialog.showModal();
+  }
+  function addTrainingOffers(root,cards){
+    for(const [id,cost] of Object.entries(trainingOffers)){
+      const prism=id==="prism",card=document.createElement("article");
+      card.className="inventory-card";card.dataset.offer=id;
+      const title=document.createElement("strong"),description=document.createElement("p");
+      title.textContent=prism?"💠 TRAINING PRISM":"🎛️ RECALIBRATION CHIP";
+      description.textContent=prism?"Choose a crystal for +1% in the Training Centre. Normal training limits apply.":"Move up to five points on a fully trained Scanborn. Preview the result before paying.";
+      const buy=document.createElement("button"),note=document.createElement("small");
+      note.className="market-requirement";card.append(title,description);
+      const select=document.createElement("select");
+      if(prism){
+        select.setAttribute("aria-label","Choose a stat crystal");
+        for(const key of statCrystalKeys){
+          const option=document.createElement("option"),item="stat_"+key;
+          option.value=key;option.textContent=trainingStatNames[key]+" · "+itemCatalog[item].name+" ("+inventory[item]+")";
+          select.append(option);
+        }
+        select.value=statCrystalKeys.find(key=>inventory["stat_"+key]<9999)||"hp";
+        card.append(select);
+      }
+      buy.textContent=(prism?"Buy crystal":"Preview changes")+" · "+cost+" HC";
+      function refresh(){
+        const reason=!economyWritable||!(prism?inventoryWritable:collectionWritable)?"Storage unavailable":
+          prism&&inventory["stat_"+select.value]>=9999?"Crystal stack full":
+          !prism&&!collection.some(chipEligible)?"Requires an available Scanborn with 30/30 training":
+          hunterCoins<cost?(cost-hunterCoins)+" more HC needed":"";
+        buy.disabled=!!reason;note.textContent=reason||(prism?"Goes to Inventory":"Applied on confirmation");
+      }
+      select.onchange=refresh;refresh();
+      buy.onclick=()=>{
+        if(buy.disabled)return;
+        if(!prism){openChipPreview();return;}
+        const key=select.value,name=itemCatalog["stat_"+key].name;
+        if(!confirm("Exchange "+cost+" HC for one "+name+"? Use it in the Training Centre."))return;
+        buy.disabled=true;renderMarketplace(buyTrainingPrism(key)||name+" added to Inventory.");
+      };
+      card.append(buy,note);root.append(card);cards.push({card,category:"training"});
+    }
+  }
   function renderMarketplace(message = "") {
     document.querySelectorAll(".hunter-balance").forEach(el => el.textContent = economyWritable ? hunterCoins + " HC" : "Unavailable");
     const root = document.getElementById("marketplaceList");
@@ -3314,9 +3486,23 @@ document.addEventListener("DOMContentLoaded", async () => {
       const card = document.createElement("article");
       card.className = "inventory-card";
       const title = document.createElement("strong");
-      title.textContent = item.emoji + " " + item.name;
+      title.textContent = item.emoji + " " + (id==="training"?"TRAINING ESSENCE":item.name);
       const desc = document.createElement("p");
       desc.textContent = item.description;
+      if(id==="training"){
+        const recipients=activeMonsters().filter(m=>m.level<100&&!monsterBusy(m));
+        const preview=document.createElement("select");
+        preview.setAttribute("aria-label","Training Essence XP preview");
+        for(const m of recipients){
+          const option=document.createElement("option");
+          const xp=Math.ceil(trainingCrystalXP(m)*(1+gearFor(m,"relic")+geneBonus(m,"Adaptive")));
+          const plan=estimateEssenceUse(m,xp);
+          option.textContent=(m.nickname||m.name)+" · +"+plan.applied+" XP"+(plan.wasted?" ("+plan.wasted+" excess)":"");
+          preview.append(option);
+        }
+        desc.textContent=recipients.length?"XP per Essence with current bonuses":"60 base XP. Research and Gifted each add 5 XP before equipment bonuses.";
+        if(recipients.length)desc.append(preview);
+      }
       const owned=document.createElement("span");owned.className="market-owned";owned.textContent="Owned: "+inventory[id];
       const buy = document.createElement("button");
       buy.textContent = "BUY • " + price + " HC";
@@ -3339,6 +3525,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       card.append(title,desc,owned,buy,reason);
       root.appendChild(card);marketCards.push({card,category:item.battle?"battle":"training"});
     });
+    addTrainingOffers(root,marketCards);
     function filterMarket(){
       const category=filter?.value||"all";let shown=0;
       for(const entry of marketCards){entry.card.hidden=category!=="all"&&category!==entry.category;if(!entry.card.hidden)shown++;}
@@ -3428,7 +3615,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const expansionKey="monsterDiscoveryExpansion";
   const gearNames={fang:"Power Fang",armour:"Guardian Armour",core:"Vitality Core",amulet:"Healing Amulet",amplifier:"Signal Amplifier",orb:"Disruption Orb",relic:"Experience Relic",charm:"Elemental Charm",lens:"Precision Lens",scope:"Critical Module"};
   const gearRarities=["Common","Uncommon","Rare","Epic","Legendary"];
-  const gearBonuses={fang:[4,6,9,12,15],armour:[4,6,9,11,13],core:[5,8,10,12,15],amulet:[2,4,6,8,10],amplifier:[4,6,9,12,15],orb:[3,5,7,10,12],relic:[5,8,12,16,20],charm:[5,8,12,16,20],lens:[3,5,7,10,12],scope:[2,4,6,8,10]};
+  const gearBonuses={fang:[4,6,9,12,15],armour:[4,6,9,11,13],core:[5,8,10,12,15],amulet:[2,4,6,8,10],amplifier:[4,6,9,12,20],orb:[3,5,7,10,18],relic:[5,8,12,16,20],charm:[5,8,12,16,20],lens:[3,5,7,10,12],scope:[2,4,6,8,15]};
   function gearBonus(kind,tier){return gearBonuses[kind]?.[tier]??0;}
   function gearBonusUnit(kind){return ["amplifier","orb"].includes(kind)?" Signal":["amulet","scope","lens"].includes(kind)?" percentage points":"%";}
   let expansion={claims:{},equipped:{},eggs:{},skins:{}};
@@ -3460,8 +3647,24 @@ document.addEventListener("DOMContentLoaded", async () => {
   // Guardian essence uses the existing expansion claim format. Each completed
   // source is durable and deterministic; existing claims are never replaced.
   const guardianExpeditionFamilies=["mythwater","mythfire","mythearth","mythelectric","mythearth","mythfire","mythelectric"];
-  function guardianBossFamily(code){
+  // EAN check digits bias the low bits of rewardHash. New signals and eggs
+  // roll each pool separately. Saved, unversioned finds keep their results.
+  function guardianBossFamily(code,signal){
+    if(signal?.rewardVersion===2)return mythicalFamilies[discoveryHash(code+"|guardian-v2")%mythicalFamilies.length].id;
     return mythicalFamilies[rewardHash(String(code)+"|guardian-essence")%mythicalFamilies.length].id;
+  }
+  function hiddenBossGear(code,signal){
+    const gear=Object.keys(gearNames);
+    return signal.rewardVersion===2?gear[discoveryHash(code+"|boss-gear-v2")%gear.length]:gear[rewardHash(code)%8];
+  }
+  function mysteryEggMonster(code,egg){
+    const hash=rewardHash(code+"hatch");
+    const familyRoll=egg.rewardVersion===2?discoveryHash(code+"|egg-family-v2"):hash;
+    const family=ordinaryFamilies[familyRoll%ordinaryFamilies.length];
+    const roll=Math.floor(hash/100)%100,rarity=roll<60?"Rare":roll<90?"Epic":"Legendary";
+    const monster={barcode:"EGG-"+code,familyId:family.id,rarity,level:1,xp:0,attack:20,defence:20};
+    updateMonsterForm(monster);
+    return monster;
   }
   function guardianName(family){return mythicalFamilies.find(f=>f.id===family)?.forms[0].name||"Guardian";}
   function guardianEssenceCount(claims,family){
@@ -3526,13 +3729,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     const card=document.createElement("article");card.className="inventory-card breeding-workspace";root.append(card);
     const egg=expansion.breeding;
     const status=document.createElement("p");status.setAttribute("role","status");
-    if(egg&&!collection.some(m=>m.barcode===egg.id)){
+    if(egg&&!barcodeClaimed(egg.id)){
       const progress=Math.max(0,Math.min(25,uniqueDiscoveryCount()-egg.baseline));
       const label=document.createElement("h3");label.textContent="🥚 Breeding egg • "+progress+"/25 discoveries";
       const bar=document.createElement("progress");bar.max=25;bar.value=progress;bar.setAttribute("aria-label","Incubation progress");
       const hatch=document.createElement("button");hatch.textContent="HATCH EGG";hatch.disabled=progress<25;
       hatch.onclick=()=>{
-        if(expansion.breeding?.id!==egg.id||collection.some(m=>m.barcode===egg.id)||uniqueDiscoveryCount()-egg.baseline<25)return;
+        if(!testMode&&!scanProgressCurrent()){status.textContent="Progress changed. Reload before continuing.";return;}
+        if(expansion.breeding?.id!==egg.id||barcodeClaimed(egg.id)||uniqueDiscoveryCount()-egg.baseline<25)return;
         const m={barcode:egg.id,familyId:egg.family,rarity:egg.rarity,level:1,xp:0,attack:egg.attack,defence:egg.defence,masteryWins:0,geneticTrait:geneticTrait({barcode:egg.id,geneticTrait:egg.geneticTrait})};
         updateMonsterForm(m);collection.push(m);if(!saveCollection()){collection.pop();status.textContent="Could not save hatch. Try again.";return;}
         if(globalThis.window?.ScanbornProgressionFX)progressionMonster(null,m);rememberBestiaryProgress();renderCollection();renderBreeding();rewardCelebration("BREEDING EGG HATCHED!",m.name,2,"🥚");
@@ -3560,7 +3764,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const rarities=["Common","Uncommon","Rare","Epic","Legendary"];
       const cap=Math.min(3,Math.max(rarities.indexOf(a.rarity),rarities.indexOf(b.rarity)));
       line("Compatible • "+battleTypeNames[getBattleType(a)]);
-      line("Possible offspring: "+[...new Set([getFamily(a).forms[0].name,getFamily(b).forms[0].name])].join(" / "));
+      line("Possible offspring: "+[...new Set([a,b].flatMap(parent=>getFamily(parent).forms.map(form=>form.name)))].join(" / "));
       line("Parent traits: "+geneticTrait(a)+" / "+geneticTrait(b));
       line("Inheritance: 40% first parent, 40% second parent, 17% new trait, 3% direct mutation.");
       line("Maximum rarity: "+rarities[cap]);
@@ -3572,7 +3776,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     second.onchange=()=>{start.disabled=!second.value;updatePreview();};
     updatePreview();
     start.onclick=()=>{
-      if(expansion.breeding&&!collection.some(m=>m.barcode===expansion.breeding.id))return;
+      if(!testMode&&!scanProgressCurrent()){status.textContent="Progress changed. Reload before continuing.";return;}
+      if(expansion.breeding&&!barcodeClaimed(expansion.breeding.id))return;
       const a=collection.find(m=>m.barcode===first.value),b=collection.find(m=>m.barcode===second.value);
       if(!a||!b||a===b||!breedingEligible(a)||!breedingEligible(b)||getBattleType(a)!==getBattleType(b))return;
       const baseline=uniqueDiscoveryCount(),id="BREED-"+Date.now()+"-"+Math.floor(Math.random()*1000000);
@@ -3597,7 +3802,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       gear:gear.length,gearTier:gear.reduce((n,g)=>Math.max(n,g.tier||0),0),
       legendary:collection.filter(m=>m.rarity==="Legendary").length,
       mythical:collection.filter(m=>m.familyId.startsWith("myth")).length,
-      relics:claims.filter(r=>r.kind==="fragment"||r.kind==="key").length,champion:championshipWins};
+      relics:claims.filter(r=>!r.exchanged&&(r.kind==="fragment"||r.kind==="key")).length,champion:championshipWins};
   }
   function researchPoints(){return new Set(Array.isArray(expansion.research)?expansion.research.filter(id=>researchIDs.includes(id)):[]).size*100;}
   function trainingCrystalXP(monster) {
@@ -3654,10 +3859,74 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(progression?.worldReturn){const x=progression.worldReturn;const strip=document.createElement("div");dialog.insertBefore(strip,description);globalThis.window?.ScanbornWorldFX?.expedition(strip,x.monster,x.type,x.route,true,symbol,progression.art);}
     button.focus();
   }
+  function recyclableGear(){
+    const assigned=new Set(Object.values(expansion.equipped));
+    return Object.entries(expansion.claims).filter(([code,r])=>r.kind==="equipment"&&!r.used&&!r.locked&&
+      (r.tier===0||r.tier===1)&&Object.hasOwn(gearNames,r.gear)&&!assigned.has(code)&&!gearLocked(code));
+  }
+  function recycleGear(selected){
+    if(!expansionWritable||!inventoryWritable||inventory.crystal>=9999||selected.length!==3||
+      new Set(selected.map(([code])=>code)).size!==3||(!testMode&&!scanProgressCurrent()))return false;
+    const eligible=new Map(recyclableGear());
+    if(selected.some(([code,entry])=>!eligible.has(code)||eligible.get(code)!==entry))return false;
+    const claims={...expansion.claims};
+    // Retain the claim and discovery history, just as with spent relic keys.
+    for(const [code,item] of selected)claims[code]={...item,used:true};
+    const previous=expansion;
+    if(!saveExpansion({...expansion,claims}))return false;
+    try{gameStorage.setItem(inventoryKey,JSON.stringify({...inventory,crystal:inventory.crystal+1}));}
+    catch{
+      if(!saveExpansion(previous)){expansionWritable=false;inventoryWritable=false;}
+      return false;
+    }
+    inventory.crystal++;return true;
+  }
+  function openRecycler(){
+    const {dialog,body,status,accept}=itemSheet("Recycle spare gear");
+    const choices=recyclableGear().sort((a,b)=>a[1].tier-b[1].tier||a[1].gear.localeCompare(b[1].gear));
+    const selected=new Map(),inputs=[];
+    const intro=document.createElement("p");intro.textContent="Choose three unequipped Common or Uncommon pieces. Recycling permanently uses them to make one Rare Crystal.";
+    const list=document.createElement("div");list.className="recycle-options";body.append(intro,list);
+    function refresh(){
+      status.textContent=selected.size+" of 3 selected · Rare Crystals "+inventory.crystal+" → "+(inventory.crystal+1);
+      for(const box of inputs)box.disabled=selected.size===3&&!box.checked;
+      accept.disabled=selected.size!==3;
+    }
+    for(const [code,item] of choices){
+      const label=document.createElement("label"),box=document.createElement("input");
+      box.type="checkbox";inputs.push(box);
+      const description=document.createElement("span");
+      description.textContent=gearRarities[item.tier]+" "+gearNames[item.gear]+" · "+code.slice(-6);
+      box.onchange=()=>{if(box.checked)selected.set(code,item);else selected.delete(code);refresh();};
+      label.append(box,description);list.append(label);
+    }
+    accept.textContent="Recycle 3 for 1 Rare Crystal";refresh();
+    accept.onclick=()=>{
+      if(accept.disabled||!dialog.open)return;
+      const summary=[...selected.values()].map(r=>gearRarities[r.tier]+" "+gearNames[r.gear]);
+      if(!confirm("Permanently recycle these three pieces for one Rare Crystal?\n"+summary.join("\n")))return;
+      accept.disabled=true;
+      if(!recycleGear([...selected])){status.textContent="Could not recycle. Check storage and current equipment, then reopen.";return;}
+      dialog.close();renderInventory();rewardCelebration("GEAR RECYCLED","+1 Rare Crystal",2,"🔮",inventory.crystal+" in Inventory");
+    };
+    dialog.showModal();
+  }
+  function exchangeSpareKey(element,code){
+    if(!expansionWritable||!Number.isInteger(element)||element<0||element>3||(!testMode&&!scanProgressCurrent()))return false;
+    const keys=Object.entries(expansion.claims).filter(([,r])=>r.kind==="key"&&r.element===element&&!r.used);
+    if(keys.length<2||!keys.some(([key])=>key===code))return false;
+    const claims={...expansion.claims,[code]:{...expansion.claims[code],used:true}};
+    for(let i=0;i<4;i++){
+      const id="EXCHANGE-"+code+"-"+i;
+      if(Object.hasOwn(claims,id))return false;
+      claims[id]={kind:"fragment",element,exchanged:true};
+    }
+    return saveExpansion({...expansion,claims});
+  }
   function upgradeGear(code){
     if(gearLocked(code))return;
     const gear=expansion.claims[code];
-    if(!inventoryWritable||!expansionWritable||!gear||gear.kind!=="equipment"||!Number.isInteger(gear.tier)||gear.tier<0||gear.tier>=4)return;
+    if(!inventoryWritable||!expansionWritable||!gear||gear.used||gear.kind!=="equipment"||!Number.isInteger(gear.tier)||gear.tier<0||gear.tier>=4)return;
     const cost=gearUpgradeCosts[gear.tier];
     if(inventory.crystal<cost)return;
     if(!confirm("Upgrade "+gearNames[gear.gear]+" to "+gearRarities[gear.tier+1]+" for "+cost+" Rare Crystals?"))return;
@@ -3681,7 +3950,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   function gearFor(monster,kind){
     const code=expansion.equipped[monster.barcode];
     const gear=expansion.claims[code];
-    return gear&&gear.kind==="equipment"&&gear.gear===kind?gearBonus(kind,gear.tier)/100:0;
+    return gear&&!gear.used&&gear.kind==="equipment"&&gear.gear===kind?gearBonus(kind,gear.tier)/100:0;
   }
   const gearEffects={
     fang:"Physical & special attack",armour:"Physical & special defence",core:"Maximum HP",amulet:"Team Heal bonus",
@@ -3690,13 +3959,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   };
   function gearText(code){
     const item=expansion.claims[code];
-    if(!code||item?.kind!=="equipment")return "No held item";
+    if(!code||item?.kind!=="equipment"||item.used)return "No held item";
     const amount=gearBonus(item.gear,item.tier),unit=gearBonusUnit(item.gear);
     return gearNames[item.gear]+" · "+gearEffects[item.gear]+" +"+amount+unit;
   }
   function gearTacticalNote(monster,code,keys){
     const item=expansion.claims[code],kind=item?.gear;
-    if(!code||item?.kind!=="equipment"||!Object.hasOwn(gearBonuses,kind))return "No item selected. Compare your moves and role before equipping.";
+    if(!code||item?.kind!=="equipment"||item.used||!Object.hasOwn(gearBonuses,kind))return "No item selected. Compare your moves and role before equipping.";
     const bonus=gearBonus(kind,item.tier),role=getRole(monster);
     const moves=keys.filter(key=>Object.hasOwn(coreMoves,key)).map(key=>({key,...moveDefinition(monster,key)}));
     const names=list=>list.map(move=>moveTitle(monster,move.key)).join(", ");
@@ -3753,7 +4022,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   function saveBattleKit(m,keys,code){
     if(!collection.includes(m)||monsterBusy(m)||!validMoves(m,keys))return false;
-    if(code&&(!Object.hasOwn(expansion.claims,code)||expansion.claims[code]?.kind!=="equipment"||gearLocked(code)))return false;
+    if(code&&(!Object.hasOwn(expansion.claims,code)||expansion.claims[code]?.kind!=="equipment"||expansion.claims[code].used||gearLocked(code)))return false;
     const moves={...expansion.moves,[m.barcode]:keys.slice()};
     const equipped={...expansion.equipped};
     for(const id of Object.keys(equipped))if(equipped[id]===code||id===m.barcode)delete equipped[id];
@@ -3844,7 +4113,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   function moveLoadoutEvaluation(m,code){
     const stats=monsterStats(m),peak=Math.max(1,stats.attack,stats.specialAttack);
     const item=Object.hasOwn(expansion.claims,code)?expansion.claims[code]:null;
-    const bonus=kind=>item?.kind==="equipment"&&item.gear===kind?gearBonus(kind,item.tier):0;
+    const bonus=kind=>item?.kind==="equipment"&&!item.used&&item.gear===kind?gearBonus(kind,item.tier):0;
     const opening=Math.min(100,20+bonus("amplifier")+Math.round(100*geneBonus(m,"Focused")));
     function metrics(key){
       const move=moveDefinition(m,key),cost=move.cost||0,hit=Math.min(100,move.accuracy+bonus("lens"))/100;
@@ -3920,7 +4189,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     gear.disabled=!editable;
     add("option","No held item",gear).value="";
     const owners=new Map(Object.entries(expansion.equipped).map(([id,code])=>[code,id]));
-    const gearList=Object.entries(expansion.claims).filter(([,r])=>r.kind==="equipment").sort((a,b)=>b[1].tier-a[1].tier);
+    const gearList=Object.entries(expansion.claims).filter(([,r])=>r.kind==="equipment"&&!r.used).sort((a,b)=>b[1].tier-a[1].tier);
     for(const [code,item] of gearList){
       const owner=owners.get(code);
       const other=owner&&owner!==m.barcode?collection.find(x=>x.barcode===owner):null;
@@ -4240,7 +4509,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const tabs=document.getElementById("inventoryTabs");
     const primaryTabs=document.getElementById("inventoryPrimaryTabs"),moreTabs=document.getElementById("inventoryMoreTabs");
     primaryTabs.replaceChildren();moreTabs.replaceChildren();
-    const categories=[["supplies","🧪 Supplies",itemIDs.reduce((n,id)=>n+inventory[id],0)+availableXPCapsules().length],["equipment","⚔️ Equipment",claims.filter(r=>r.kind==="equipment").length],["essence","✨ Mythical Awakening",claims.filter(r=>r.kind==="essence").length],["egg","🥚 Hatchery",claims.filter(r=>r.kind==="egg").length],["relic","🏺 Relics",claims.filter(r=>["fragment","key"].includes(r.kind)&&!r.used).length],["secret","👑 Bosses",claims.filter(r=>r.kind==="secret").length],["skin","🎨 Cosmetics",claims.filter(r=>r.kind==="skin").length]];
+    const categories=[["supplies","🧪 Supplies",itemIDs.reduce((n,id)=>n+inventory[id],0)+availableXPCapsules().length],["equipment","⚔️ Equipment",claims.filter(r=>r.kind==="equipment"&&!r.used).length],["essence","✨ Mythical Awakening",claims.filter(r=>r.kind==="essence").length],["egg","🥚 Hatchery",claims.filter(r=>r.kind==="egg").length],["relic","🏺 Relics",claims.filter(r=>["fragment","key"].includes(r.kind)&&!r.used).length],["secret","👑 Bosses",claims.filter(r=>r.kind==="secret").length],["skin","🎨 Cosmetics",claims.filter(r=>r.kind==="skin").length]];
     const shortcut=categories.find(([id])=>id===inventoryCategory);
     const insideMore=inventoryCategory!=="supplies"&&inventoryCategory!=="equipment";
     if(inventoryMoreToggle){
@@ -4309,7 +4578,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       card.append(createArtwork(m),label,select);root.append(card);
     });
     const summary=document.createElement("p");summary.textContent=skins.length+" cosmetic discoveries owned. Skins apply to matching elemental groups.";root.append(summary);
-    if(!skins.length)emptyMessage("Scan new barcodes to discover cosmetic appearances.");
+    if(!skins.length)emptyMessage("Legacy appearances are kept for their original owners. New scans no longer award skins.");
     else skins.forEach(([c,r])=>{const f=ordinaryFamilies.find(f=>f.id===r.family);if(!f)return;const p=document.createElement("p");p.textContent=variants[r.variant]+" • "+f.forms[0].name+" family"+(collection.some(m=>m.familyId===r.family)?"":" • matching Scanborn not owned");root.append(p);});
     }
     if(inventoryCategory==="relic"){
@@ -4324,14 +4593,23 @@ document.addEventListener("DOMContentLoaded", async () => {
       assemble.onclick=()=>{
         const claims={...expansion.claims};
         const chosen=[...fragments.slice(0,20),keys[0]];
-        if(chosen.some(([c])=>!claims[c]||claims[c].used))return;
+        if(chosen.some(([c,r])=>claims[c]!==r||r.used)||(!testMode&&!scanProgressCurrent()))return;
         chosen.forEach(([c,r])=>claims[c]={...r,used:true});
         claims["RELIC-"+keys[0][0]]={kind:"equipment",gear:["fang","armour","amulet","orb"][index],tier:4};
         if(!saveExpansion({...expansion,claims})){alert("Unable to save relic.");return;}
         renderExpansionInventory();
         rewardCelebration("ANCIENT RELIC ASSEMBLED!","Legendary "+gearNames[["fang","armour","amulet","orb"][index]],4,"🏺","+"+gearBonus(["fang","armour","amulet","orb"][index],4)+gearBonusUnit(["fang","armour","amulet","orb"][index])+" equipment bonus");
       };
-      card.append(label,assemble);root.append(card);
+      const trade=document.createElement("button");trade.type="button";
+      trade.textContent=keys.length<2?"Keep 1 key · spare keys give 4 fragments":"Trade 1 spare key for 4 "+element+" fragments";
+      trade.disabled=keys.length<2||!expansionWritable;
+      trade.onclick=()=>{
+        if(trade.disabled||!confirm("Trade one spare "+element+" key for 4 matching fragments? You will keep "+(keys.length-1)+" keys."))return;
+        trade.disabled=true;
+        if(!exchangeSpareKey(index,keys.at(-1)[0])){alert("Key exchange unavailable. Check the current save and key count.");return;}
+        renderExpansionInventory();rewardCelebration("KEY EXCHANGED","+4 "+element+" fragments",2,"🏺",(fragments.length+4)+"/20 fragments");
+      };
+      card.append(label,assemble,trade);root.append(card);
     });
     }
     if(inventoryCategory==="secret"){
@@ -4346,7 +4624,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const enemy={familyId:f.id,rarity:"Legendary",level:25,attack:25,defence:25,barcode:"HIDDEN BOSS"};
         if(expansion.pendingWildBarcode){window.showSection("battleSection");return;}updateMonsterForm(enemy);pendingWildEncounter={barcode:code,enemy,secret:true};window.showSection("battleSection");
       };
-      const family=guardianBossFamily(code),essence=document.createElement("small");
+      const family=guardianBossFamily(code,r),essence=document.createElement("small");
       const claimed=Object.keys(expansion.claims).some(key=>key.startsWith("GUARDIAN-ESSENCE-BOSS-"+code+"-"));
       essence.textContent=claimed?"Guardian essence already claimed.":"First guardian reward: up to 10 "+guardianName(family)+" essence"+(guardianEssenceCount(expansion.claims,family)>=50?" (guardian complete)":"");
       card.append(label,essence,fight);root.append(card);
@@ -4364,9 +4642,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const hatch=document.createElement("button");hatch.textContent=hatched?"HATCHED":"HATCH EGG";hatch.disabled=hatched||progress<25;
       hatch.onclick=()=>{
         if(barcodeClaimed(id)||uniqueDiscoveryCount()-r.baseline<25)return;
-        const hash=rewardHash(code+"hatch"),family=ordinaryFamilies[hash%ordinaryFamilies.length];
-        const roll=Math.floor(hash/100)%100,rarity=roll<60?"Rare":roll<90?"Epic":"Legendary";
-        const m={barcode:id,familyId:family.id,rarity,level:1,xp:0,attack:20,defence:20};updateMonsterForm(m);
+        const m=mysteryEggMonster(code,r);
         if(!saveCollection([...collection,m])){alert("Unable to save hatch.");return;}
         collection.push(m);if(globalThis.window?.ScanbornProgressionFX)progressionMonster(null,m);rememberBestiaryProgress();renderCollection();renderExpansionInventory();evolutionQueue.push({after:{...m},kind:"egg"});showNextEvolution();
       };
@@ -4375,7 +4651,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     if(inventoryCategory==="equipment"){
     const craftingInfo=document.createElement("p");craftingInfo.className="inventory-crafting-info";craftingInfo.textContent="🔮 Rare Crystals: "+inventory.crystal+" • Upgrade scanned gear to improve its bonus.";root.append(craftingInfo);
-    const allGear=Object.entries(expansion.claims).filter(([code,r])=>r.kind==="equipment");
+    const allGear=Object.entries(expansion.claims).filter(([code,r])=>r.kind==="equipment"&&!r.used);
+    const recycle=document.createElement("button"),spares=recyclableGear().length;
+    recycle.type="button";recycle.className="open-recycler";
+    recycle.textContent=inventory.crystal>=9999?"Rare Crystal storage full":"Recycle gear · "+spares+" spare · 3 for 1 Rare Crystal";
+    recycle.disabled=!expansionWritable||!inventoryWritable||spares<3||inventory.crystal>=9999;
+    recycle.onclick=openRecycler;root.append(recycle);
     const view=inventoryView.equipment;
     const owners=new Map(Object.entries(expansion.equipped).map(([barcode,code])=>[code,barcode]));
     const monstersByCode=new Map(collection.map(m=>[m.barcode,m]));
@@ -4461,7 +4742,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   function rareDiscoveryReward(barcode){
     const roll=discoveryHash(barcode+"|rare-event-v132")%10000;
     if(roll<2)return {kind:"key",rareEvent:"Ancient signal",element:discoveryHash(barcode+"|rare-element")%4};
-    if(roll<6)return {kind:"secret",rareEvent:"Anomaly encounter",family:ordinaryFamilies[discoveryHash(barcode+"|rare-family")%ordinaryFamilies.length].id};
+    if(roll<6)return {kind:"secret",rewardVersion:2,rareEvent:"Anomaly encounter",family:ordinaryFamilies[discoveryHash(barcode+"|rare-family")%ordinaryFamilies.length].id};
     if(roll<16)return {kind:"item",items:{["stat_"+statCrystalKeys[discoveryHash(barcode+"|rare-stat")%6]]:1},rareEvent:"Rare training cache"};
     if(roll<36)return {kind:"key",rareEvent:"Ancient signal",element:discoveryHash(barcode+"|rare-element")%4};
     if(roll<86)return {kind:"item",items:{potion:3,battery:2,crystal:2},rareEvent:"Treasure cache"};
@@ -4488,8 +4769,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (roll < 92) return {kind:"fragment",element:Math.floor(hash/100)%4};
     if (roll < 93) return {kind:"key",element:Math.floor(hash/100)%4};
     if (roll < 95) return {kind:"fragment",element:Math.floor(hash/100)%4};
-    if (roll < 98) return {kind:"egg",baseline:uniqueDiscoveryCount()};
-    return {kind:"secret",family:ordinaryFamilies[Math.floor(hash/100)%ordinaryFamilies.length].id};
+    if (roll < 98) return {kind:"egg",rewardVersion:2,baseline:uniqueDiscoveryCount()};
+    return {kind:"secret",rewardVersion:2,family:ordinaryFamilies[Math.floor(hash/100)%ordinaryFamilies.length].id};
   }
 
   function restoreWildEncounter() {
@@ -4562,7 +4843,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const capsules = availableXPCapsules();
     globalThis.window?.ScanbornInterfaceFX?.inventorySnapshot(Object.fromEntries([...itemIDs.map(id=>[id,ownedSupplyCount(id)]),["legacy_capsule",legacyCapsules().length]]));
     const total = itemIDs.reduce((sum, id) => sum + inventory[id], 0) + capsules.length;
-    inventoryStatus.textContent = total + " SUPPLIES • " + Object.values(expansion.claims).filter(r=>r.kind==="equipment").length + " EQUIPMENT";
+    inventoryStatus.textContent = total + " SUPPLIES • " + Object.values(expansion.claims).filter(r=>r.kind==="equipment"&&!r.used).length + " EQUIPMENT";
     if(inventoryCategory!=="supplies")return;
     const view=inventoryView.supplies;
     const legacyCount=legacyCapsules().length;
@@ -4690,7 +4971,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!quantities.size || !recipients.length) return;
 
     const heading = document.createElement("h3");
-    heading.textContent = "Use an Essence Crystal";
+    heading.textContent = "Use an Essence Crystal · Extracted XP is fixed";
     const amountLabel = document.createElement("label");
     amountLabel.textContent = "Essence Crystal ";
     const amount = document.createElement("select");
@@ -4816,6 +5097,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const monsters=activeMonsters().filter(m=>m.level<100&&!monsterBusy(m)&&(!preferredBarcode||m.barcode===preferredBarcode));
     const heading=document.createElement("h3");
     heading.textContent="Use "+item.name+" on a Scanborn";
+    if(item.xp)heading.textContent+=" · Inventory bonuses apply";
     const targetLabel=document.createElement("label");
     targetLabel.textContent="Recipient";
     const targetSelect=document.createElement("select");
@@ -5167,16 +5449,19 @@ document.addEventListener("DOMContentLoaded", async () => {
   function bondPoints(monster){return masteryWins(monster)*5+Math.max(0,monster.level-1)*2;}
   function bondRank(monster){const points=bondPoints(monster);return [[0,"Stranger"],[20,"Familiar"],[75,"Companion"],[200,"Trusted Partner"],[500,"Inseparable"]].filter(r=>points>=r[0]).at(-1)[1];}
   let trainingMonsterCode=null;
-  function statPracticeRequired(points){return points<3?10:points<6?15:points<9?25:50;}
+  function statPracticeRequired(points){return points<3?3:points<6?5:points<9?8:12;}
   function completeStatPractice(monster,key){
     if(!statCrystalKeys.includes(key)||!collection.includes(monster)||monster.reserved||monsterBusy(monster)||!collectionWritable)return false;
     const current=trainingAllocation(monster);
     if(current[key]>=10||Object.values(current).reduce((a,b)=>a+b,0)>=Math.min(30,Math.floor(monster.level/3)))return false;
     const previous=monster.statPractice;
     const required=statPracticeRequired(current[key]);
-    const raw=previous?.[key],progress=Number.isInteger(raw)?Math.max(0,Math.min(required-1,raw)):0;
-    monster.statPractice={...previous,[key]:(progress+1)%required};
-    const ok=progress===required-1?applyStatUpgrade(monster,key):saveCollection();
+    // Old sessions may already exceed the new threshold. Carry the excess
+    // forward, awarding at most one point per win under the same level cap.
+    const raw=previous?.[key],progress=Number.isInteger(raw)?Math.max(0,Math.min(49,raw)):0;
+    const earned=progress+1>=required;
+    monster.statPractice={...previous,[key]:progress+1-(earned?required:0)};
+    const ok=earned?applyStatUpgrade(monster,key):saveCollection();
     if(!ok){if(previous===undefined)delete monster.statPractice;else monster.statPractice=previous;}
     return ok;
   }
@@ -5326,13 +5611,18 @@ document.addEventListener("DOMContentLoaded", async () => {
     const trainingHelp=document.createElement("p");trainingHelp.className="unlock-requirement";
     trainingHelp.textContent=busy?"Finish the battle or expedition before training this Scanborn.":!collectionWritable?"Collection storage unavailable.":spent>=30?"All 30 lifetime training points used.":spent>=budget?"Next training point unlocks at Level "+((spent+1)*3)+".":"You have "+(budget-spent)+" training point"+(budget-spent===1?"":"s")+" available. Each stat is capped at 10%.";
     trainingPanel.append(trainingHelp);
-    if(spent===30){const medal=document.createElement("strong");medal.textContent="🏅 MASTER TRAINED";trainingPanel.append(medal);}
+    if(spent===30){
+      const medal=document.createElement("strong");medal.textContent="🏅 MASTER TRAINED";
+      const chip=document.createElement("button");chip.type="button";
+      chip.textContent="Preview Recalibration Chip · 750 HC";chip.disabled=busy||!collectionWritable;
+      chip.onclick=()=>openChipPreview(monster);trainingPanel.append(medal,chip);
+    }
     const currentStats=monsterStats(monster);
     for(const [key,label] of Object.entries({hp:"Endurance",attack:"Strength",defence:"Resistance",specialAttack:"Elemental mastery",specialDefence:"Mental resilience",speed:"Agility"})){
       const button=document.createElement("button");
       const required=statPracticeRequired(allocation[key]);
-      const progress=Number.isInteger(monster.statPractice?.[key])?Math.max(0,Math.min(required-1,monster.statPractice[key])):0;
-      button.textContent=label+" +"+allocation[key]+"% / 10% • Potential +"+individualPotential(monster,key)+"% • SESSION "+progress+"/"+required;
+      const progress=Number.isInteger(monster.statPractice?.[key])?Math.max(0,Math.min(49,monster.statPractice[key])):0;
+      button.textContent=label+" +"+allocation[key]+"% / 10% • Potential +"+individualPotential(monster,key)+"% • SESSION "+Math.min(required,progress)+"/"+required+(progress>=required?" · Win to use saved practice ("+progress+")":"");
       button.disabled=busy||spent>=budget||allocation[key]>=10||!collectionWritable;
       button.addEventListener("click",()=>startStatChallenge(monster,key));
       const id="stat_"+key;
@@ -6038,8 +6328,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     {name:"Forest Expedition",unlock:60,scans:15,level:25,item:"training",amount:2},
     {name:"Storm Expedition",unlock:100,scans:25,level:50,item:"crystal",amount:2},
     {name:"Ancient Ruins",unlock:200,scans:35,level:65,item:"crystal",amount:3},
-    {name:"Lost Territory",unlock:350,scans:50,level:80,item:"training",amount:5},
-    {name:"Mythical Frontier",unlock:500,scans:75,level:100,item:"crystal",amount:5}
+    {name:"Lost Territory",unlock:350,scans:50,level:80,item:"xp_refined",amount:3},
+    {name:"Mythical Frontier",unlock:500,scans:75,level:100,item:"crystal",amount:9}
   ];
   function expeditionRequired(route,active){return active?.specialised===true?Math.ceil(route.scans*0.8):route.scans;}
   function expeditionActive(){return expansion.expedition||null;}
@@ -6166,16 +6456,17 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   function habitatLevel(type){const n=expansion.habitats?.[type];return Number.isInteger(n)&&n>=1&&n<=5?n:1;}
   function habitatCost(level){return [5,10,20,40][level-1]||0;}
+  function habitatResidents(type){return collection.filter(monster=>battleElements(monster).includes(type));}
   function renderHabitats(){
     const panel = document.getElementById("habitatPanel");
     panel.replaceChildren();
-    const intro=document.createElement("p");intro.textContent="Rare Crystals: "+inventory.crystal+" • Collect matching Scanborn and scan for upgrade materials.";panel.append(intro);
+    const intro=document.createElement("p");intro.textContent="Rare Crystals: "+inventory.crystal+" • Dual-type Scanborn count towards both habitats.";panel.append(intro);
     const cards = document.createElement("div");
     cards.className = "adventure-card-grid";
     panel.append(cards);
     for(const type of standardTypes){
       const label=battleTypeNames[type]+" Habitat";
-      const residents=collection.filter(m=>getBattleType(m)===type),level=habitatLevel(type),cost=habitatCost(level);
+      const residents=habitatResidents(type),level=habitatLevel(type),cost=habitatCost(level);
       const card=document.createElement("article");card.className="adventure-card type-"+type;
       const title=document.createElement("h3");title.textContent=label+" • Level "+level+"/5";
       const info=document.createElement("p");info.textContent=residents.length+" matching Scanborn • "+(level===5?"Fully upgraded":"Next level: "+cost+" Rare Crystals and "+(level*3)+" matching Scanborn");
@@ -6184,7 +6475,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       card.dataset.habitatState=level===5?"max":button.disabled?"locked":"ready";
       const progress=document.createElement("progress");progress.max=5;progress.value=level;progress.setAttribute("aria-label",label+" level");
       button.onclick=()=>{
-        if(habitatLevel(type)!==level||level>=5||!inventoryWritable||!expansionWritable||inventory.crystal<cost||collection.filter(m=>getBattleType(m)===type).length<level*3)return;
+        if(habitatLevel(type)!==level||level>=5||!inventoryWritable||!expansionWritable||inventory.crystal<cost||habitatResidents(type).length<level*3)return;
         if(!confirm("Upgrade "+label+" for "+cost+" Rare Crystals?"))return;
         const before=inventory.crystal;
         try{gameStorage.setItem(inventoryKey,JSON.stringify({...inventory,crystal:before-cost}));}catch(e){alert("Upgrade could not be saved.");return;}
@@ -6598,7 +6889,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const card=document.createElement("section");card.className="inventory-card";
     const title=document.createElement("h3");title.textContent="Post-game • The Mythical Awakening";card.append(title);
     const claims=Object.values(expansion.claims);
-    const relics=claims.filter(r=>r.kind==="fragment"||r.kind==="key").length;
+    const relics=claims.filter(r=>!r.exchanged&&(r.kind==="fragment"||r.kind==="key")).length;
     const expeditions=expansion.expeditionHistory?.total||0;
     const awakened=mythicalFamilies.filter(f=>barcodeClaimed("MYTHICAL-"+f.id)||[...collection,...donatedMonsters].some(m=>m.familyId===f.id&&m.rarity==="Mythical")).length;
     const stages=[
@@ -6714,6 +7005,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       lostChart=window.ScanbornLostChart({
         coveSound:kind=>playCoveSound(kind),
         moonReward:(id,mode)=>moonReward(id,mode),
+        pearlReward:(count,choice)=>moonReward(count,"claim",choice),
         beta:PUBLIC_BETA_CONTENT_LIMITS,
         reducedMotion:reducedMotionRequested,
         read:()=>gameStorage.getItem(key),
@@ -6835,7 +7127,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const maxHabitats=standardTypes.filter(type=>habitatLevel(type)===5).length;
       const readyHabitats=inventoryWritable&&expansionWritable?standardTypes.filter(type=>{
         const level=habitatLevel(type);
-        return level<5&&inventory.crystal>=habitatCost(level)&&collection.filter(m=>getBattleType(m)===type).length>=level*3;
+        return level<5&&inventory.crystal>=habitatCost(level)&&habitatResidents(type).length>=level*3;
       }).length:0;
       document.getElementById("adventureHabitatsNote").textContent = !expansionWritable?"Habitat progress unavailable":(inventoryWritable?inventory.crystal+" Rare Crystals · ":"Materials unavailable · ")+(readyHabitats?readyHabitats+" upgrades available":maxHabitats+"/"+standardTypes.length+" fully upgraded");
       adventureMenuProgress("adventureHabitatsMenuProgress",expansionWritable?maxHabitats:null,standardTypes.length);
@@ -9938,7 +10230,7 @@ function selectBattleMode(mode) {
   });
   window.addEventListener("online",renderHomeEnergy);
   window.addEventListener("offline",renderHomeEnergy);
-  const guestRoll = async id => (await import("./cloud-save.mjs?v=20261227-hqa1")).requestGuestRoll(id);
+  const guestRoll = async id => (await import("./cloud-save.mjs?v=20261227-items1")).requestGuestRoll(id);
   const dailyScanKey = "monsterHunterDailyScans";
   const pendingAccountScans = new Map();
   // Device-local journal, scoped by gameStorage (guest or verified account).
@@ -12274,6 +12566,7 @@ function finishBattle(won, message) {
   const chainSpeed=won&&currentBattle?.autoEnabled&&currentBattle.standardNumber>0&&!currentBattle.replayStage?(currentBattle.easySpeed||1):0;
   const completedBattle=currentBattle, completedSpeed=currentBattle.easySpeed||1;
   battleFinished = true;
+  updateBattleBoost();
   if(completedBattle.moon){
     battleArena.dataset.moonWave="calm";
     const strip=document.getElementById("moonBattleTide");
@@ -12407,9 +12700,9 @@ function finishBattle(won, message) {
   if(won&&currentBattle.secretCode&&!currentBattle.developerPractice){
     const code=currentBattle.secretCode,r=expansion.claims[code];
     if(r?.kind==="secret"){
-      const family=guardianBossFamily(code);
+      const family=guardianBossFamily(code,r);
       const essence=addGuardianEssence(expansion.claims,family,"BOSS-"+code,10);
-      const claims=r.defeated?essence.claims:{...essence.claims,[code]:{...r,defeated:true},["BOSS-"+code]:{kind:"equipment",gear:Object.keys(gearNames)[rewardHash(code)%8],tier:3}};
+      const claims=r.defeated?essence.claims:{...essence.claims,[code]:{...r,defeated:true},["BOSS-"+code]:{kind:"equipment",gear:hiddenBossGear(code,r),tier:3}};
       if(claims!==expansion.claims){
         if(saveExpansion({...expansion,claims})){
           if(!r.defeated)message+=" First hidden boss victory: Epic equipment unlocked!";
@@ -13452,12 +13745,14 @@ function enemyAttack(previousAction = "") {
       button.textContent = item.emoji + " " + item.name + " × " + inventory[id];
       button.disabled = !inventoryWritable ||
         (id === "potion" && currentBattle.playerHP >= currentBattle.playerMaxHP) ||
-        (id === "battery" && currentBattle.playerSignal >= MAX_SIGNAL);
+        (id === "battery" && currentBattle.playerSignal >= MAX_SIGNAL) ||
+        (id === "shield" && shieldCapsuleActive);
       button.addEventListener("click", () => {
         if (!currentBattle || currentBattle.arenaEncounter?.preview || battleFinished ||
             currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0 ||
             (id === "potion" && currentBattle.playerHP >= currentBattle.playerMaxHP) ||
             (id === "battery" && currentBattle.playerSignal >= MAX_SIGNAL) ||
+            (id === "shield" && shieldCapsuleActive) ||
             !(inventory[id]>0)) return;
         if(!playerConditionAllowsAction()||!useInventoryItem(id))return;
         let result = "";
@@ -13471,7 +13766,7 @@ function enemyAttack(previousAction = "") {
           result = "used Healing Potion and recovered " + healed + " HP!";
         } else if (id === "battery") {
           const before = currentBattle.playerSignal;
-          gainSignal("player", 35);
+          gainSignal("player", 55);
           moveVisual("player","Signal Battery");
           result = "used Signal Battery and gained " +
             (currentBattle.playerSignal - before) + " Signal!";
@@ -13479,7 +13774,7 @@ function enemyAttack(previousAction = "") {
           playerIsDefending = true;
           shieldCapsuleActive = true;
           battleEffect("player", null, "guard",false,"Shield Capsule");
-          result = "used Shield Capsule for 75% damage protection against the next hit!";
+          result = "used Shield Capsule! Blocks 75% of an ordinary hit or 45% of a piercing hit.";
         }
         battleItemsPanel.hidden = true;
         endPlayerTurn(currentBattle.player.name + " " + result);
@@ -13578,23 +13873,33 @@ function storyParty(action="view",input){
 }
 // The launcher checks objectives against its current story slot. Keep the
 // receipt with equipment and inventory so a replay cannot re-award a quest.
-function moonReward(id,mode="claim"){
+function moonReward(id,mode="claim",choice=null){
   const grants={
     fisher:{coins:120},crystals:{items:{xp_charged:2}},nets:{items:{potion:3}},
     champion:{gear:"armour"},ruins:{items:{xp_refined:1,crystal:2,shield:1}}
   };
-  if(typeof id!=="string"||!Object.hasOwn(grants,id)||!expansionWritable)return false;
+  const pearl=[8,16,24,32].includes(id);
+  if(pearl){
+    if(!["kit","crystal","xp_refined"].includes(choice)||mode!=="claim")return false;
+    grants[id]=choice==="kit"?{local:true}:{items:{[choice]:1}};
+  }else if(typeof id!=="string"||!Object.hasOwn(grants,id))return false;
+  if(!expansionWritable)return false;
   const gearCode="MOONWAKE-CHAMPION",grant=grants[id];
   const receipts=expansion.moonRewards??[];
   if(!Array.isArray(receipts))return false;
   const claimed=receipts.includes(id)||Boolean(grant.gear&&Object.hasOwn(expansion.claims,gearCode));
   if(mode==="has")return claimed;
   if(mode!=="claim"||claimed||!collectionWritable)return false;
-  const next={...expansion,moonRewards:[...receipts,id]};
+  const rewards=expansion.petalRewards??{};
+  const next=pearl?{...expansion,petalRewards:{...rewards,[id]:choice}}:{...expansion,moonRewards:[...receipts,id]};
   try{
     // A second tab may have collected a reward since this frame started.
     const disk=JSON.parse(gameStorage.getItem(expansionKey)||"null");
-    if(JSON.stringify(disk?.moonRewards??[])!==JSON.stringify(receipts))return false;
+    if(JSON.stringify(disk?.moonRewards??[])!==JSON.stringify(receipts)||
+       JSON.stringify(disk?.petalRewards??{})!==JSON.stringify(rewards))return false;
+    // A saved receipt wins if the app closed before the chart checkpoint.
+    if(pearl&&Object.hasOwn(rewards,id))return rewards[id];
+    if(grant.local)return saveExpansion(next)?choice:false;
     if(grant.gear){
       if(disk?.claims?.[gearCode])return false;
       return saveExpansion({...next,claims:{...expansion.claims,[gearCode]:{kind:"equipment",gear:grant.gear,tier:2}}});
@@ -13625,8 +13930,8 @@ function moonReward(id,mode="claim"){
       hunterCoins=value;
       document.querySelectorAll(".hunter-balance").forEach(el=>el.textContent=value+" HC");
     }else Object.assign(inventory,value);
-    return true;
-  }catch(error){console.warn("Moonwake reward unavailable",error);return false;}
+    return pearl?choice:true;
+  }catch(error){console.warn("Story reward unavailable",error);return false;}
 }
 
 function storyMaxHP(m,team){
@@ -14605,6 +14910,7 @@ function startArenaBattle(tutorial = false, arenaEncounter = null) {
   renderArenaMonster(enemyBattleMonster, currentBattle.enemy);
   syncActiveSquadUi();
   globalThis.window?.ScanbornTransitions?.begin(currentBattle,storyPortraits[currentBattle.rivalName]?.src);
+  updateBattleBoost();
   updateBattleSignals();
   if(arenaEncounter?.legendaryTrial){
     battleArena.dataset.legendaryTrial="true";
@@ -16167,7 +16473,7 @@ restoreInput.addEventListener("change", async () => {
     if(ex.movePresets!==undefined&&(!obj(ex.movePresets)||Object.entries(ex.movePresets).some(([code,slots])=>
       !owned.has(code)||owned.get(code).donated===true||!validMovePresets(owned.get(code),slots))))throw Error("Invalid move presets");
     const equipped=Object.values(ex.equipped);
-    if(new Set(equipped).size!==equipped.length||Object.entries(ex.equipped).some(([m,c])=>!owned.has(m)||!Object.hasOwn(ex.claims,c)||ex.claims[c].kind!=="equipment")||Object.entries(ex.skins).some(([m,c])=>!owned.has(m)||!Object.hasOwn(ex.claims,c)||ex.claims[c].kind!=="skin"||ex.claims[c].family!==owned.get(m).familyId))throw Error("Invalid equipment or cosmetic links");
+    if(new Set(equipped).size!==equipped.length||Object.entries(ex.equipped).some(([m,c])=>!owned.has(m)||!Object.hasOwn(ex.claims,c)||ex.claims[c].kind!=="equipment"||ex.claims[c].used)||Object.entries(ex.skins).some(([m,c])=>!owned.has(m)||!Object.hasOwn(ex.claims,c)||ex.claims[c].kind!=="skin"||ex.claims[c].family!==owned.get(m).familyId))throw Error("Invalid equipment or cosmetic links");
     if (!confirm("Restore this backup? It will replace the collection, inventory and progress in " +
       saveTarget + "." + syncNotice)) return;
     const previous=Object.fromEntries(fullSaveKeys.map(k=>[k,gameStorage.getItem(k)]));

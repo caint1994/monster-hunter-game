@@ -20,6 +20,7 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
   if (claimed !== null) storage.set("monsterRewardBarcodes", claimed);
   if (regionProgress !== null) storage.set("monsterRegionProgress", regionProgress);
   if (medals !== null) storage.set("monsterRegionBossMedals", medals);
+  if (options.coins !== undefined) storage.set("monsterHunterEconomy", JSON.stringify(options.coins));
   if (options.championship !== undefined) storage.set("monsterChampionshipWins", JSON.stringify(options.championship));
   if (options.expansion) storage.set("monsterDiscoveryExpansion", JSON.stringify(options.expansion));
   if (options.missions) storage.set("monsterHunterMissions", JSON.stringify(options.missions));
@@ -382,15 +383,18 @@ test("a verified EXP Booster doubles a saved arena victory once, excludes wild b
     const shop=app.browserWindow.shopTest;
     if(active)shop.applyShopWallet({serverTime:"2026-12-27T00:00:00Z",boostUntil:"2026-12-27T01:00:00Z"});
     assert.equal(shop.shopBattleMultiplier({arenaEncounter:{boss:true}}),active?2:1);
-    for(const battle of [{wildEncounter:true},{developerPractice:true},{online:true},{arenaEncounter:{preview:true}}])
+    for(const battle of [{wildEncounter:true},{developerPractice:true},{online:true},{arenaEncounter:{preview:true}},{arenaEncounter:{legendaryTrial:{}}}])
       assert.equal(shop.shopBattleMultiplier(battle),1);
     await startGame(app);
+    assert.equal(app.el("stBattleBoost").hidden,!active);
+    if(active)assert.match(app.el("stBattleBoost").textContent,/2× EXP · 60:00/);
     for(let i=0;i<40&&app.el("battleResult").style.display!=="block";i++){
       await app.el(app.el("elementalButton").disabled?"attackButton":"elementalButton").click();
     }
     assert.match(app.el("battleResultTitle").textContent,/VICTORY/);
     const reward=shop.reward();
     assert.equal(reward.saved,true);
+    assert.equal(app.el("stBattleBoost").hidden,true);
     clock.now+=3600000;
     assert.equal(shop.shopBattleMultiplier({}),1);
     shop.applyShopWallet(null);
@@ -1185,10 +1189,30 @@ test("mystery eggs are saved by unique reward receipt and reset daily", async ()
   assert.ok(findText(app.el("monsterPanel"),"DISCOVERY COLLECTED").disabled);
   const saved=JSON.parse(app.storage.get("monsterDiscoveryExpansion"));
   assert.equal(saved.claims["0299770000512"].kind,"egg");
+  assert.equal(saved.claims["0299770000512"].rewardVersion,2);
   simulatePreviousScanDay(app);
   await scanFixture(app,code);
   assert.ok(findText(app.el("monsterPanel"),"DISCOVERY COLLECTED").disabled);
   assert.equal(savedEncounter(app).claims["0299770000727"].kind,"egg");
+});
+
+test("saved mystery eggs keep their species and hatch once after 25 more discoveries", async()=>{
+  const code="0299770000512";
+  const receipts=Array.from({length:25},(_,i)=>String(9900000000000+i));
+  for(const [version,name] of [[{},"Riptalon"],[{rewardVersion:2},"Psionyx"]]){
+    const expansion={claims:{[code]:{kind:"egg",baseline:2,...version}},equipped:{},eggs:{},skins:{}};
+    const app=createGame(undefined,"",null,null,null,JSON.stringify(receipts),null,null,null,{expansion});
+    app.browserWindow.showSection("inventorySection");
+    const egg=app.el("inventoryMoreTabs").children.find(b=>b.dataset.inventoryCategory==="egg");
+    await egg.click();
+    const hatch=findText(app.el("expansionInventory"),"HATCH EGG");
+    assert.equal(hatch.disabled,false);
+    await hatch.click();await hatch.click();
+    const hatched=savedMonsters(app).filter(m=>m.barcode==="EGG-"+code);
+    assert.equal(hatched.length,1);
+    assert.equal(hatched[0].name,name);assert.equal(hatched[0].rarity,"Epic");
+    assert.equal(findText(app.el("expansionInventory"),"HATCHED").disabled,true);
+  }
 });
 
 test("restored inventory and claimed barcodes are read without loss", async () => {
@@ -1231,15 +1255,55 @@ test("healing potion consumes a turn, restores HP and charges no extra Signal", 
   assert.ok(hpBefore < Number(app.el("playerHealthText").textContent.split(" / ")[1].split(" ")[0]));
 });
 
+test("the Market sells the revised battle items at the displayed HC prices", async () => {
+  const app=createGame(undefined,"",null,null,null,null,null,null,null,{coins:75});
+  app.browserWindow.showSection("marketplaceSection");
+  for(const [name,id,price,description] of [["SHIELD CAPSULE","shield",35,/75%.*45%/],["SIGNAL BATTERY","battery",40,/55 Signal/]]){
+    const card=app.el("marketplaceList").children.find(c=>c.children.some(el=>el.textContent.includes(name)));
+    assert.ok(card.children.some(el=>description.test(el.textContent)));
+    const buy=card.children.find(el=>el.textContent==="BUY • "+price+" HC");
+    await buy.click();
+    assert.equal(JSON.parse(app.storage.get("monsterInventory"))[id],1);
+  }
+  assert.equal(JSON.parse(app.storage.get("monsterHunterEconomy")),0);
+});
+
 test("signal battery adds charge, consumes one turn and respects max charge", async () => {
   const app = createGame(undefined, "", () => 0.6, null, JSON.stringify({battery: 1}));
   await startGame(app);
   await app.el("battleItemsButton").click();
   const battery = app.el("battleItemsPanel").children.find(x => x.textContent.includes("SIGNAL BATTERY"));
   await battery.click();
-  assert.equal(app.el("playerSignalText").textContent, "55 / 100");
+  assert.equal(app.el("playerSignalText").textContent, "75 / 100");
   assert.equal(JSON.parse(app.storage.get("monsterInventory")).battery, 0);
   assert.equal(app.el("battleTurnText").textContent, "TURN 2");
+});
+
+test("battery stops at full Signal and a pending shield cannot be consumed twice", async () => {
+  const app=createGame(undefined,"",()=>.6,null,JSON.stringify({battery:3,shield:2}),null,null,null,null,{betaScope:false});
+  await startGame(app);
+  const item=name=>app.el("battleItemsPanel").children.find(x=>x.textContent.includes(name));
+  const {currentBattle}=app.browserWindow.__betaScopeTest.state();
+  for(const expected of ["75 / 100","100 / 100"]){
+    currentBattle.enemySignal=0; // Isolate battery gain from Signal Jam.
+    await app.el("battleItemsButton").click();
+    await item("SIGNAL BATTERY").click();
+    assert.equal(app.el("playerSignalText").textContent,expected);
+  }
+  await app.el("battleItemsButton").click();
+  assert.equal(item("SIGNAL BATTERY").disabled,true);
+  assert.equal(JSON.parse(app.storage.get("monsterInventory")).battery,1);
+  // A hit consumed by Phase Shield leaves the capsule in place.
+  currentBattle.enemySignal=0;
+  currentBattle.overload.firewall=true;
+  const stale=item("SHIELD CAPSULE");
+  await stale.click();
+  const turn=currentBattle.turn;
+  await app.el("battleItemsButton").click();
+  assert.equal(item("SHIELD CAPSULE").disabled,true);
+  await stale.click();
+  assert.equal(currentBattle.turn,turn);
+  assert.equal(JSON.parse(app.storage.get("monsterInventory")).shield,1);
 });
 
 test("shield capsule reduces the next rival hit and is consumed", async () => {
@@ -2818,8 +2882,8 @@ test("V120.6 shared upgrade limits, practice persistence and crystal refunds",()
  const monster={level:90},inventory={stat_attack:2};let fail=false,busy=false;
  const ctx=vm.createContext({collection:[monster],monsterBusy:()=>busy,collectionWritable:true,inventoryWritable:true,statCrystalKeys:["hp","attack","defence","specialAttack","specialDefence","speed"],inventory,inventoryKey:"items",gameStorage:{setItem(){}},saveCollection:()=>!fail,useInventoryItem:id=>{if(!inventory[id])return false;inventory[id]--;return true;},alert(){}});
  vm.runInContext(script.slice(a,b)+script.slice(p,q),ctx);
- for(let i=0;i<9;i++)assert.equal(ctx.completeStatPractice(monster,"attack"),true);
- assert.equal(monster.statPractice.attack,9);assert.equal(ctx.trainingAllocation(monster).attack,0);
+ for(let i=0;i<2;i++)assert.equal(ctx.completeStatPractice(monster,"attack"),true);
+ assert.equal(monster.statPractice.attack,2);assert.equal(ctx.trainingAllocation(monster).attack,0);
  assert.equal(ctx.completeStatPractice(monster,"attack"),true);assert.equal(monster.statTraining.attack,1);assert.equal(monster.statPractice.attack,0);
  fail=true;assert.equal(ctx.applyStatUpgrade(monster,"attack","stat_attack"),false);assert.equal(inventory.stat_attack,2);assert.equal(monster.statTraining.attack,1);
  fail=false;assert.equal(ctx.applyStatUpgrade(monster,"attack","stat_attack"),true);assert.equal(inventory.stat_attack,1);
@@ -2827,7 +2891,10 @@ test("V120.6 shared upgrade limits, practice persistence and crystal refunds",()
  monster.statTraining={};monster.level=2;assert.equal(ctx.applyStatUpgrade(monster,"attack","stat_attack"),false);assert.equal(inventory.stat_attack,1);
  monster.level=90;busy=true;assert.equal(ctx.applyStatUpgrade(monster,"attack","stat_attack"),false);assert.equal(ctx.completeStatPractice(monster,"attack"),false);assert.equal(inventory.stat_attack,1);
  busy=false;monster.reserved=true;assert.equal(ctx.applyStatUpgrade(monster,"attack","stat_attack"),false);assert.equal(ctx.completeStatPractice(monster,"attack"),false);assert.equal(inventory.stat_attack,1);
- assert.deepEqual([0,3,6,9].map(ctx.statPracticeRequired),[10,15,25,50]);
+ assert.deepEqual([0,3,6,9].map(ctx.statPracticeRequired),[3,5,8,12]);
+ monster.reserved=false;monster.statTraining={attack:9};monster.statPractice={attack:48};
+ assert.equal(ctx.completeStatPractice(monster,"attack"),true);
+ assert.equal(monster.statTraining.attack,10);assert.equal(monster.statPractice.attack,37);
 });
 
 test("Base move powers are stable across levels",()=>{const p=script.indexOf("const speciesMovePowers="),q=script.indexOf("const MAX_SIGNAL",p);const ctx=vm.createContext({getMoveDamage:(a,b,p)=>p});vm.runInContext(script.slice(p,q)+";this.powers=speciesMovePowers;",ctx);assert.equal(Object.keys(ctx.powers).length,20);for(const familyId of Object.keys(ctx.powers))for(const special of [false,true]){const a={familyId,level:1},b={familyId,level:25};assert.equal(ctx.speciesMovePower(b,special)-ctx.speciesMovePower(a,special),0);assert.equal(ctx.standardMoveDamage(b,{},special),ctx.standardMoveDamage(a,{},special));}});
@@ -3172,6 +3239,26 @@ test("V131.1 individual quests respect progress, identity and single claims",()=
  assert.equal(ctx.claimMonsterQuestRewards(batch.map(q=>q.key)).ok,false);assert.equal(coins,125);
 });
 
+test("dual-type residents qualify for either habitat, including Shadow, and spend crystals only once", async()=>{
+ const members=[
+  {...monster,barcode:"5901234123457",name:"Blazetail"},
+  {...monster,barcode:"5901234123464",name:"Abyssalord",familyId:"water"},
+  {...monster,barcode:"5901234123471",name:"Glacierfang",familyId:"ice"}
+ ];
+ const app=createGame(JSON.stringify(members),"",null,null,JSON.stringify({crystal:5}));
+ app.browserWindow.showSection("adventureSection");
+ await app.el("adventureHabitatsButton").click();
+ const card=name=>app.el("habitatPanel").children[1].children.find(n=>n.children[0].textContent.startsWith(name+" Habitat"));
+ assert.match(card("Pyro").children[2].textContent,/^1 matching/);
+ assert.match(card("Shadow").children[2].textContent,/^3 matching/);
+ assert.equal(card("Shadow").dataset.habitatState,"ready");
+ const upgrade=findText(card("Shadow"),"UPGRADE HABITAT");
+ await upgrade.click();await upgrade.click();
+ assert.equal(savedEncounter(app).habitats.shadow,2);
+ assert.equal(JSON.parse(app.storage.get("monsterInventory")).crystal,0);
+ assert.equal(card("Shadow").dataset.habitatState,"locked");
+});
+
 test("V133.1 expedition routes preserve legacy indices and enforce eligibility and single reward claims",()=>{
  const p=script.indexOf("const expeditionRoutes="),q=script.indexOf("function habitatLevel(",p);
  assert.ok(p>=0&&q>p);
@@ -3179,6 +3266,8 @@ test("V133.1 expedition routes preserve legacy indices and enforce eligibility a
  const make=()=>({children:[],classList:{add(){}},setAttribute(){},append(...x){this.children.push(...x)},prepend(...x){this.children.unshift(...x)},replaceChildren(){this.children=[]}});
  const panel=make(),m={barcode:"a",level:100,name:"Seeker"},low={barcode:"b",level:1,name:"Rookie"};
  const ctx=vm.createContext({document:{createElement:make,getElementById:()=>panel},expansion:{claims:{}},mythicalFamilies:[{id:"mythwater",forms:[{name:"Krakenor"}]},{id:"mythfire",forms:[{name:"Lavathan"}]},{id:"mythearth",forms:[{name:"Oaklord"}]},{id:"mythelectric",forms:[{name:"Thundoraptor"}]}],collection:[m,low],selectedSquad:[],uniqueDiscoveryCount:()=>count,inventory:{potion:0,battery:0,training:0,crystal:0},itemCatalog:Object.fromEntries(["potion","battery","training","crystal"].map(k=>[k,{name:k,emoji:""}])),inventoryWritable:true,expansionWritable:true,gameStorage:{setItem(){}},inventoryKey:"inventory",rewardCelebration:()=>{},alert:()=>{}});
+ ctx.inventory.xp_refined=0;
+ ctx.itemCatalog.xp_refined={name:"Refined Essence",emoji:""};
  ctx.saveExpansion=n=>{ctx.expansion=n;return true};
  ctx.activeMonsters = () => ctx.collection.filter(monster => !monster.reserved);
  ctx.getBattleType=()=> "water";
@@ -3207,8 +3296,17 @@ test("V133.1 expedition routes preserve legacy indices and enforce eligibility a
  assert.ok(ctx.expeditionActive());
  ctx.saveExpansion=save;ctx.renderExpeditions();
  const ready=activeCard().children[4];assert.equal(ready.disabled,false);
- ready.onclick();ready.onclick();assert.equal(ctx.inventory.crystal,5);assert.equal(ctx.expeditionActive(),null);
+ ready.onclick();ready.onclick();assert.equal(ctx.inventory.crystal,9);assert.equal(ctx.expeditionActive(),null);
  assert.equal(Object.values(ctx.expansion.claims).filter(x=>x.kind==="essence"&&x.family==="mythelectric").length,5);
+ const lost=panel.children.find(group=>group.className==="adventure-card-grid adventure-route-grid").children.find(card=>card.children[0].textContent==="Lost Territory");
+ assert.match(lost.children[1].textContent,/3 Refined Essence/);
+ lost.children[3].value="a";lost.children[4].onclick();assert.equal(ctx.expeditionActive().route,5);
+ count+=50;ctx.renderExpeditions();
+ const collected=activeCard().children[5];
+ collected.onclick();collected.onclick();
+ assert.equal(ctx.inventory.xp_refined,3);assert.equal(ctx.inventory.training,0);
+ assert.equal(ctx.expansion.expeditionHistory.rewards.xp_refined,3);
+ assert.equal(Object.values(ctx.expansion.claims).filter(x=>x.kind==="essence"&&x.family==="mythfire").length,5);
 });
 
  test("paced battle separates actions and unlocks after both timers", async () => {
@@ -3308,7 +3406,7 @@ test("Phase 10D team strategy integrates recommendations, formation, opening Sig
     if(amount&&name)entry[name]=Number(amount[1]);
   }
   assert.deepEqual(Object.keys(entry).sort(),["Lead","Medic","Wall"]);
-  assert.equal(entry.Wall,45,"The guide includes the held amplifier and Focused genetic bonus");
+  assert.equal(entry.Wall,50,"The guide includes the held amplifier and Focused genetic bonus");
   assert.equal(entry.Lead,20);assert.equal(entry.Medic,20);
   const coverage=flatten(app.el("squadComparisonList")).find(node=>node.id==="details"&&node.children.some(child=>child.textContent==="Equipped move coverage & switch options"));
   assert.ok(coverage);

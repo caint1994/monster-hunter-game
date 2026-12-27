@@ -86,6 +86,7 @@ function tokenWallet(data) {
     const {kind, amount, at} = entry ?? {};
     if (!Number.isSafeInteger(amount) || typeof at !== "string" || !Number.isFinite(Date.parse(at)) ||
         !(kind === "credit" && amount > 0 || kind === "reward" && [10,25,50].includes(amount) ||
+          kind === "energy" && amount >= -50 && amount <= -1 ||
           shopPrices.get(kind) === -amount)) throw Error("Invalid token receipt");
     return {kind, amount, at};
   });
@@ -228,14 +229,17 @@ export function cloudTransport(client, bindToken) {
       if (error) throw error;
       return shopSnapshot(data);
     },
-    async shopAction(userId, action, item, requestId, version, clubId = null) {
+    async shopAction(userId, action, item, requestId, version, clubId = null, maxPrice = null) {
       if (!(action === "spend" && shopPrices.has(item) ||
             action === "claim" && (shopRewards.has(item) || shardGoals.has(item)) ||
             action === "equip" && (isStyle(item) || ["default_scanner","default_border","default_arena","default_banner"].includes(item))) ||
           !shopUUID(requestId) || !Number.isSafeInteger(version) || version < 0 ||
+          (item === "energy" ? !Number.isInteger(maxPrice) || maxPrice < 1 || maxPrice > 50 : maxPrice !== null) ||
           (banner(item) ? !shopUUID(clubId) : clubId !== null)) throw Error("Invalid shop request");
       const request = await verify(userId);
-      const {data,error} = await request.rpc("scanborn_ascension_shop",{
+      const {data,error} = item === "energy" ? await request.rpc("scanborn_refill_scanner",{
+        p_expected_user:userId, p_request_id:requestId, p_expected_version:version, p_max_price:maxPrice
+      }) : await request.rpc("scanborn_ascension_shop",{
         p_expected_user:userId, p_action:action, p_item:item, p_request_id:requestId,
         p_expected_version:version, p_club:clubId
       });

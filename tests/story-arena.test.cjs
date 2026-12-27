@@ -2734,6 +2734,47 @@ test("Fire-weak solo partners get the Guard cue and can win without weather",asy
   }
 });
 
+test("Moonpetal pays one choice per saved milestone across retries, reloads and failed writes",()=>{
+  const app=world(),claim=(count,item)=>app.bridge.pearlReward(count,item);
+  const petal={found:Array.from({length:8},(_,i)=>i),choices:["pending"]};
+  const save={stage:4,kiln:{done:true,call:"home"},roads:{active:13,won:Array.from({length:13},(_,i)=>i),beaten:{13:1},petal}};
+  app.bridge.write(JSON.stringify(save));
+  assert.equal(claim(8,"crystal"),false,"pearls beyond the current gate do not count");
+  save.roads.beaten[13]=2;
+  petal.found[7]=0;
+  app.bridge.write(JSON.stringify(save));
+  assert.equal(claim(8,"crystal"),false,"duplicate pearl");
+  petal.found[7]=7;
+  app.bridge.write(JSON.stringify(save));
+  assert.equal(claim(7,"crystal"),false);
+  assert.equal(claim(8,"xp_genesis"),false);
+  assert.equal(claim(8,"crystal"),"crystal");
+  assert.equal(claim(8,"xp_refined"),"crystal","the original receipt wins");
+  assert.equal(app.read("monsterInventory").crystal,1);
+  const restored=world([starter],{expansion:app.read("monsterDiscoveryExpansion")});
+  restored.bridge.write(JSON.stringify(save));
+  assert.equal(restored.bridge.pearlReward(8,"kit"),"crystal");
+  assert.equal(restored.read("monsterInventory").crystal,undefined);
+  save.roads.won.push(13);
+  petal.choices=["crystal","pending","pending","kit"];
+  petal.found=Array.from({length:32},(_,i)=>i);
+  app.bridge.write(JSON.stringify(save));
+  assert.equal(claim(32,"crystal"),false,"earlier kit stays earned");
+  const before=Array.from(app.storage),original=app.localStorage.setItem;
+  app.localStorage.setItem=function(key,value){
+    if(key==="monsterDiscoveryExpansion")throw Error("Receipt unavailable");
+    original.call(this,key,value);
+  };
+  assert.equal(claim(16,"xp_refined"),false);
+  assert.deepEqual(Array.from(app.storage),before);
+  app.localStorage.setItem=original;
+  assert.equal(claim(16,"xp_refined"),"xp_refined");
+  assert.equal(claim(24,"kit"),"kit");
+  assert.equal(claim(24,"xp_refined"),"kit");
+  assert.equal(app.read("monsterInventory").xp_refined,1);
+  assert.deepEqual(app.read("monsterDiscoveryExpansion").petalRewards,{8:"crystal",16:"xp_refined",24:"kit"});
+});
+
 test("Moonpetal Way adds twelve three-species teams and preserves all nine seeded rival squads",async()=>{
   const trainers=["Botanist Nellie","Lamplighter Kit","Boater Amari","Florist Sylvie","Bellmaker Jiro",
     "Archivist Maeve","Keeper Jonas","Weaver Isla","Observer Dev","Pilot Orla","Scribe Hen","Ferryman Finn"];

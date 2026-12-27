@@ -143,7 +143,7 @@ export function renderWildBattlePanel({root, client, view=client.view(), execute
   const itemMenu=disclosure(extras,"Battle items");
   for(const [key,label] of [["potion","Healing Potion"],["battery","Signal Battery"],["shield","Shield Capsule"]]){
     const qty=state.battleItemStock?.[key]||0;
-    button(label+" × "+qty,()=>client.action("item",key),locked||!qty||(key==="potion"&&state.playerHP===state.playerMaxHP)||(key==="battery"&&state.playerSignal===100),itemMenu.options,{kind:"item",key});
+    button(label+" × "+qty,()=>client.action("item",key),locked||!qty||(key==="potion"&&state.playerHP===state.playerMaxHP)||(key==="battery"&&state.playerSignal===100)||(key==="shield"&&state.playerShield===true),itemMenu.options,{kind:"item",key});
   }
   extras.hidden=true;
   const menuControls=new Map();

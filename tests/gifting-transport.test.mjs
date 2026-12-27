@@ -126,7 +126,7 @@ test("unavailable wallets and invalid token receipts never become spendable bala
   const entry = {kind:"credit",amount:100,at:"2026-12-27T15:00:00Z"};
   for (const data of [null, {}, {...base,balance:-1}, {...base,version:1.5},
     {...base,balance:Number.MAX_SAFE_INTEGER+1}, {...base,history:Array(11).fill(entry)},
-    ...[{amount:0},{kind:"ascension"},{kind:"energy",amount:-1},{at:"invalid"}]
+    ...[{amount:0},{kind:"ascension"},{kind:"energy",amount:-51},{kind:"energy",amount:0},{at:"invalid"}]
       .map(change=>({...base,history:[{...entry,...change}]}))]) {
     const {transport} = fixture({data});
     await assert.rejects(transport.seekerWallet(userId));
@@ -137,6 +137,18 @@ test("unavailable wallets and invalid token receipts never become spendable bala
   }
   const {transport} = fixture({data:base,error:Error("Wallet offline")});
   await assert.rejects(transport.seekerWallet(userId), /Wallet offline/);
+});
+
+test("scanner refills bind the reviewed ceiling and accept variable token debits",async()=>{
+  const data={balance:0,version:2,status:"spent",shards:0,shardRewards:[],rewards:[],club:null,owned:[],equipped:{},
+    serverTime:"2026-12-27T12:00:00Z",boostUntil:null,
+    history:[{kind:"energy",amount:-1,at:"2026-12-27T12:00:00Z"}]};
+  const {transport,calls}=fixture({data});
+  const refill=price=>transport.shopAction(userId,"spend","energy",giftId,1,null,price);
+  for(const price of [undefined,null,0,-1,1.5,"10",51])await assert.rejects(refill(price),/Invalid shop request/);
+  assert.equal((await refill(1)).history[0].amount,-1);
+  assert.deepEqual(calls,[{name:"scanborn_refill_scanner",args:{
+    p_expected_user:userId,p_request_id:giftId,p_expected_version:1,p_max_price:1}}]);
 });
 
 test("shop verifies the active account and binds club contributions to the reviewed club", async () => {

@@ -18,6 +18,10 @@ try {
  await c.query(read('../../supabase/migrations/20261219163000_squad_pvp_combat.sql'));
  await c.query(read('../../supabase/migrations/20261219174500_squad_pvp_event_history.sql'));
  await c.query(read('../../supabase/migrations/20261222082300_opponent_seeker_appearance.sql'));
+ const {installWildItemFixture,verifyCombatItems}=await import('./item-combat.mjs');
+ await installWildItemFixture(c);
+ await c.query(read('../../supabase/migrations/20261227210001_item_combat.sql'));
+ await verifyCombatItems(c);
  const nameSafety=process.env.SCANBORN_TEST_NAME_SAFETY==='1';
  if(nameSafety){
   // Test the real squad implementation with the complete name-safety patch.
