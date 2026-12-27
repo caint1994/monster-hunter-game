@@ -148,7 +148,7 @@ export function createHunterClubs({request, requestHub, requestHQ, find, copy, s
       const club = await request(action, value, name.value);
       if (disconnected) return;
       if (requestHub && !club?.restricted) {
-        const {createHub} = await import("./club-hub.mjs?v=20261227-hq1");
+        const {createHub} = await import("./club-hub.mjs?v=20261227-growth1");
         if (disconnected) return;
         hub ??= createHub({find, request:requestHub, requestHQ, validName:clubNameShape,
           onJoined:()=>{onJoin();return update("read",null,"board")}, hideShared,
@@ -271,6 +271,7 @@ export function createHunterClubs({request, requestHub, requestHQ, find, copy, s
       try {
         const result = await request("discover", barcode);
         if (result === "counted") message = "Discovery added to your club’s weekly goal.";
+        if (result === "ineligible") message = "Only verified Scanborn discoveries count towards club missions.";
         if (result === "duplicate") message = "Your club has already counted this barcode this week.";
         if (result === "counted" || result === "duplicate") knownMember = true;
         if (result === "no_club") {

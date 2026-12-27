@@ -270,7 +270,7 @@ export function createClient(url,key,options){
       if(name==='scanborn_club_hub'){
         if(args.p_expected!==config.accountId)return{data:null,error:{code:'42501'}};
         if(args.p_action==='browse')return{data:config.clubVisit.listings,error:null};
-        if(args.p_action==='read')return{data:config.clubVisit.state,error:null};
+        if(args.p_action==='read')return{data:structuredClone(config.clubVisit.state),error:null};
         return{data:null,error:{code:'22023'}};
       }
       if(name==='club_boss_hunt')return{data:{bossHealth:410,bossMaxHealth:600,yourDamage:85,
@@ -289,7 +289,7 @@ before(async () => {
   const allowed = new Set(['index.html','account.html','account-session.mjs','script.js','game-music.js','style.css','battle-hub.css','battle-hub.js','battle-squad.css','battle-squad.js','collection-ui.css','collection-ui.js','battle-focus.css','weather-effects.css','progression-effects.css','battle-transitions.css','world-effects.css','interface-effects.css','polish-effects.css','discovery-effects.css','seeker-avatar.js','artwork-portraits.js','artwork-loading.js',
     'creature-motion.js','creature-motion.css','creature-motion-profiles.js','seeker-tokens.css','seeker-tokens.js','seeker-styles.css','ascension.css','ascension.js','ascension-session.js',
     'cloud-save.mjs','cloud-autosave.mjs','account-storage.mjs','cloud-migration.mjs','club-invite.mjs',
-    'community-hunt.mjs','hunter-clubs.mjs','club-hub.css','club-hub.mjs','club-talk.mjs','club-art.mjs','club-hq-land.mjs','club-hq-walkers.mjs','club-hq.mjs','club-hq-world.mjs','club-hq.css','club-boss-hunt.mjs','invite-barcode.mjs','wild-battle-client.mjs','wild-battle-panel.mjs','wild-battle-visuals.mjs',
+    'community-hunt.mjs','hunter-clubs.mjs','club-hub.css','club-hub.mjs','club-progress.mjs','club-talk.mjs','club-art.mjs','club-hq-land.mjs','club-hq-walkers.mjs','club-hq.mjs','club-hq-world.mjs','club-hq.css','club-boss-hunt.mjs','invite-barcode.mjs','wild-battle-client.mjs','wild-battle-panel.mjs','wild-battle-visuals.mjs',
     'battle-moves.js','reactions.js','battle-stills.js','roster-still-frames.js','assets/stills/tideclaw.webp','battle-transitions.js','emberfang.js','tideclaw.js','battle-effects.js','polish-effects.js','discovery-effects.js','assets/emberfang/poses.webp','assets/emberfang/bite.webp']);
   server = createServer(async (request, response) => {
     const pathname = new URL(request.url, 'http://localhost').pathname;
@@ -2104,6 +2104,87 @@ test('Club HQ is opt-in, shows verified visitors and exits cleanly on revoked ac
     await page.getByText(/Club access could not be verified/).waitFor();
     assert.equal(await hq.count(),0);
     assert.equal(await page.locator('#hunterClubCode').inputValue(),'');
+    assert.deepEqual(await saved(page),before);
+    assert.deepEqual(errors,[]);
+    await assertNoGuestWrites(page);
+  }finally{await context.close()}
+});
+
+test('Club progress shows collective missions, island upgrades and weekly records without entering HQ or writing saves', {timeout:45000},async()=>{
+  const joinedAt='2026-12-01T10:00:00Z',endsAt=new Date(Date.now()+86400000).toISOString();
+  const members=[
+    {id:'m1',name:'Sora',leader:true,you:false,count:9,style:'collectors',favourite:'Tideclaw',joinedAt},
+    {id:'m2',name:'Vale',leader:false,you:true,count:3,style:'social',favourite:'Stormvex',joinedAt}
+  ];
+  const club={id:'hall',name:'Starfall Seekers',count:2,capacity:30,emblem:'wave',style:'raids',language:'en',hours:'18',mode:'open'};
+  const legacy={name:club.name,inviteCode:'TESTCODE',members,count:12,goal:10,endsAt,activity:[]};
+  const progress={level:5,xp:288,weekXp:88,scans:12,damage:190,endsAt,weeks:2,goals:2,wins:1,bestScans:25,
+    history:[{endsAt:new Date(Date.parse(endsAt)-7*86400000).toISOString(),scans:25,damage:600,xp:200}],
+    missions:[['scans',3,10,true],['scans',10,20,true],['scans',25,20,false],['damage',180,15,true],['damage',600,25,false]]
+      .map(([kind,target,bonus,complete])=>({kind,target,bonus,complete}))};
+  const state={club,members,requests:[],messages:[],announcement:null,poll:null,progress};
+  const {context,newPage}=await fixtureContext({clubVisit:{state,legacy}});
+  const errors=[],visits=[];
+  try{
+    const page=await newPage();
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.exposeFunction('visitFixture',p=>{
+      visits.push(p);
+      return {data:{players:members.map((m,i)=>({...m,x:m.you?p.p_x:21,y:m.you?p.p_y:17,facing:'down'}))}};
+    });
+    await page.goto(origin+'/?account=1&clubs=1',{waitUntil:'domcontentloaded'});
+    await waitForAccountGame(page);
+    const button=name=>page.getByRole('button',{name,exact:true}),panel=page.locator('.cp-page');
+    await button('Club progress').waitFor();
+    const before=await saved(page);
+    await button('Club progress').click();
+    assert.equal(await panel.locator('.cp-done').count(),3);
+    assert.match(await panel.innerText(),/12 scanned · 3 from you/);
+    assert.match(await panel.innerText(),/Scan a barcode that rewards a Scanborn/);
+    assert.match(await panel.innerText(),/410 damage to go/);
+    for(const width of [320,390,430]){
+      await page.setViewportSize({width,height:width===320?568:844});
+      for(const tab of ['Missions','Records','Upgrades']){
+        await button(tab).click();
+        assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth&&el.getBoundingClientRect().right<=window.innerWidth));
+        if(tab==='Records')assert.match(await panel.innerText(),/Abyssalord defeated/);
+      }
+    }
+    assert.equal(await panel.locator('.cp-trail button').count(),9);
+    assert.equal(await panel.getByText('Harbour lights',{exact:true}).count(),2);
+    assert.equal(await button('Enter HQ and visit').count(),0);
+    await button('Level 10 · Crown fountain').click();
+    assert.ok(await button('Next upgrade').isDisabled());
+    await button('Level 2 · Plaza inlay').click();
+    assert.ok(await button('Previous upgrade').isDisabled());
+    await button('Next upgrade').click();
+    await button('Previous upgrade').click();
+    await page.waitForFunction(()=>document.querySelector('.cp-art')?.getContext('2d').getImageData(12,10,1,1).data[3]>0);
+    assert.equal(visits.length,0);
+    await button('Enter HQ and visit').click();
+    const hq=page.locator('#clubHQ');
+    await hq.getByRole('heading',{name:'Club Plaza'}).waitFor({timeout:12000});
+    await hq.getByText(/Plaza inlay unlocked/).waitFor();
+    assert.equal(visits[0].p_action,'enter');
+    await button('Weekly missions').click();
+    await button('View boss hunt').click();
+    await page.getByText('Shared boss health: 410 / 600').waitFor();
+    await button('Club progress').click();
+    await page.evaluate(()=>{
+      const p=window.__sessionFixture.clubVisit.state.progress;
+      p.level=10;p.xp=1200;p.scans=25;p.damage=600;p.weekXp=200;
+      p.missions.forEach(m=>m.complete=true);
+    });
+    await page.locator('#hunterClubRefresh').click();
+    await panel.getByText('All nine HQ upgrades unlocked').waitFor();
+    assert.match(await page.locator('#clubFeedback').innerText(),/Club level 10 reached! Crown fountain/);
+    assert.equal(await panel.locator('.cp-done').count(),5);
+    await button('Board').click();
+    await page.getByText('All missions complete',{exact:false}).waitFor();
+    await page.evaluate(()=>delete window.__sessionFixture.clubVisit.state.progress);
+    await page.locator('#hunterClubRefresh').click();
+    await button('Club progress').waitFor({state:'detached'});
+    await button('Enter Club HQ').waitFor();
     assert.deepEqual(await saved(page),before);
     assert.deepEqual(errors,[]);
     await assertNoGuestWrites(page);

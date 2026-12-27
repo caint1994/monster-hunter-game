@@ -5,7 +5,7 @@ permissions:
 jobs:
   gifting:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -15,8 +15,8 @@ jobs:
           cache-dependency-path: tests/gifting/package-lock.json
       - name: Install pinned isolated test dependencies
         run: npm ci --prefix tests/gifting
-      - name: Check Club HQ routes and member visibility
-        run: node --test tests/club-hq-map.test.mjs tests/club-hq-db.mjs
+      - name: Check Club HQ routes, member visibility and shared progression
+        run: node --test tests/club-hq-map.test.mjs tests/club-hq-db.mjs tests/club-progress-db.mjs tests/club-progress.test.mjs
       - name: Run verified transport and save synchronization checks
         run: node --test tests/gifting-client.test.mjs tests/gifting-transport.test.mjs tests/game-music.test.cjs
       - name: Run database permission, transaction and concurrency checks

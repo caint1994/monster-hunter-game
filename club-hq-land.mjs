@@ -155,7 +155,7 @@ function brush(r) {
   return {line,oval,box,jewel,spark};
 }
 
-export function drawGround(ctx,{emblem='sun',banner}={}) {
+export function drawGround(ctx,{emblem='sun',banner,level=1}={}) {
   const {r,origin,paint:finish}=mosaic(ctx);
   const {line,oval,box,jewel,spark}=brush(r);
   const key=Object.hasOwn(devices,emblem)?emblem:'sun';
@@ -278,6 +278,21 @@ export function drawGround(ctx,{emblem='sun',banner}={}) {
       line(X,Y,X-t*dy,Y+.8*t*dx,'#ffeeaf',2);
     }
   }
+  // Earned decorations stay in the ground buffer, behind visitors. Keep
+  // them off the terrain grid and out of the island's seeded random stream.
+  if(level>=2) {
+    for(let i=0;i<16;i++){
+      const a=i*PI/8,dx=cos(a),dy=sin(a),len=i%2?93:136;
+      for(let j=50;j<=len;j++){
+        const w=(len-j)*.14,x=cx+dx*j,y=cy+dy*j*.8;
+        line(x,y,x+dy*w,y-dx*w*.8,'#187896',2);
+        line(x,y,x-dy*w,y+dx*w*.8,'#6de4d9',2);
+        for(const s of sides)r(x+s*dy*w,y-s*dx*w*.8,2,2,s<0?white:gold);
+      }
+      const x=cx+dx*101,y=cy+dy*81;
+      jewel(x,y,5,7,brass);jewel(x,y,4,6,gold);jewel(x,y,2,4,blue);r(x-1,y-2,2,2,mint);
+    }
+  }
 
   // Every standard on the island bears the club's actual device.
   function badge(x,y) {
@@ -355,6 +370,28 @@ export function drawGround(ctx,{emblem='sun',banner}={}) {
     pennant(x+4,y-51,k);
   }
   vessel(289,808,cloth[2]);vessel(551,803,red);
+  if(level>=6) for(const x of [218,622]) {
+    // A matched pair of striped lighthouses beyond the outer moorings.
+    oval(x,801,23,6,aqua);oval(x,798,21,7,deep);oval(x,796,19,6,slate);
+    for(let i=0;i<32;i++){
+      const w=7+floor(i/6),stripe=floor(i/8)%2;
+      r(x-w,764+i,w*2+1,1,ink);
+      r(x-w+1,764+i,w*2-1,1,stripe?red:white);
+      r(x+w-4,764+i,4,1,stripe?roofs.ruby[1]:mist);
+    }
+    box(x-3,785,7,11,deep);box(x-3,768,7,6,blue);r(x-1,769,2,4,aqua);
+    box(x-9,748,19,16,gold);r(x-6,749,13,12,sun);r(x-5,751,11,8,white);
+    box(x-13,761,27,5,amber);r(x-11,762,23,2,gold);
+    for(let i=0;i<10;i++){
+      r(x-1-i,738+i,3+i*2,1,ink);r(x-i,738+i,1+i*2,1,red);
+      r(x-i,738+i,i,1,roofs.ruby[3]);r(x+1,738+i,i,1,roofs.ruby[1]);
+    }
+    jewel(x,738,3,5,brass);jewel(x,737,2,3,sun);
+    for(const s of sides){
+      for(let j=0;j<30;j++)r(x+s*(10+j),752-j*.2,1,7+j*.4,'#ffec9255');
+      spark(x+s*16,755,4);
+    }
+  }
 
   function blossom(x,y,k){
     r(x-3,y-1,7,3,k);r(x-1,y-3,3,7,k);
@@ -531,6 +568,27 @@ export function drawGround(ctx,{emblem='sun',banner}={}) {
     jewel(x+2,y-h-4,4,7,brass);jewel(x+2,y-h-4,3,6,sun);
   }
   function hall() {
+    if(level>=9) for(const s of sides) {
+      // The arches pass behind the central device and the watchtowers.
+      for(let i=0;i<47;i++){
+        const h=round(31*sqrt(1-(i/47)**2));
+        const x=s*(33+i),y=-119-h;
+        r(x,y,1,40+h,brass);r(x,y+2,1,5,gold);r(x,y+3,1,2,sun);
+        r(x,y+9,1,30+h,blue);
+      }
+      for(let i=0;i<3;i++){
+        const x=s*(59-10*i);
+        pier(x,-125,38,9);
+        jewel(x,-131,6,10,brass);jewel(x,-132,5,8,gold);jewel(x,-133,3,5,aqua);
+      }
+      for(let i=0;i<4;i++) {
+        const x=s*(13+i*10),y=-144-i*5;
+        line(x-3,y,s*10-3,-130+i*3,brass,7);
+        line(x-2,y,s*10-2,-130+i*3,sun,5);
+        jewel(x,y,5,9,amber);jewel(x,y,4,7,sun);jewel(x-1,y-1,2,5,white);
+      }
+      spark(s*43,-167,4);
+    }
     // A pair of blue watchtowers frame the sunlit trophy gallery.
     for(const x of [-77,77]) {
       wall(x-17,-96,35,84,ice);window(x,-62);window(x,-24);
@@ -592,6 +650,24 @@ export function drawGround(ctx,{emblem='sun',banner}={}) {
       jewel(-12*s,-48,3,3,sun);
     }
     spark(10,-71,3);
+    if(level>=7) for(const x of [-65,65]){
+      // Fire bowls on the two crenellated towers.
+      const side=x<0?-1:1;
+      for(const [dx,h] of [[-10,26],[9,31],[-2,41]]){
+        for(let i=0;i<h;i++){
+          const t=i/h,y=-94-i,u=x+side*(dx+4*sin(t*7)-t*3);
+          const w=round((dx===-2?10:7)*sin((1-t)*PI*.74));
+          r(u-w-1,y,2*w+3,1,roofs.ruby[0]);r(u-w,y,2*w+1,1,red);
+          if(w>2)r(u-w+2,y,2*w-3,1,'#ff8527');
+          if(w>4)r(u-w+4,y,2*w-7,1,gold);
+          if(w>6)r(u-w+6,y,2*w-11,1,sun);
+          if(w>8)r(u-1,y,3,1,white);
+        }
+      }
+      oval(x,-96,18,9,ink);oval(x,-97,17,8,amber);oval(x,-99,13,4,sun);
+      beam(x-19,-99,39);jewel(x,-94,4,6,brass);jewel(x,-94,3,5,white);
+      spark(x-13*side,-126,3,sun);spark(x+9*side,-132,2);
+    }
   }
   function portal() {
     // Obsidian standing stones, concentric runes, starfield and rift.
@@ -628,6 +704,18 @@ export function drawGround(ctx,{emblem='sun',banner}={}) {
       box(-25-j*5,-21+j*5,51+j*10,8,deep);r(-24-j*5,-20+j*5,49+j*10,2,'#ce9bff');
     }
     jewel(0,7,7,4,deep);jewel(0,7,5,3,aqua);
+    if(level>=8) {
+      const stars=[[-56,-132],[-31,-145],[-13,-136],[0,-157],[19,-135],[34,-149],[55,-134]];
+      for(let i=1;i<stars.length;i++){
+        const [x,y]=stars[i-1],[a,b]=stars[i];
+        line(x-1,y-1,a-1,b-1,roofs.violet[0],3);line(x,y,a,b,aqua);
+      }
+      for(const [x,y] of stars){
+        const n=x?7:12;
+        jewel(x,y,n,n+3,ink);jewel(x,y,n-1,n+1,x?roofs.violet[2]:gold);
+        jewel(x,y,n-3,n-1,x?roofs.violet[3]:aqua);spark(x,y,n-2);
+      }
+    }
   }
 
   function dojo() {
@@ -661,9 +749,38 @@ export function drawGround(ctx,{emblem='sun',banner}={}) {
     }
     gable(-2,-53,22,'green');door(40,'#802e2c');
     jewel(0,-62,7,8,sun);jewel(0,-62,3,4,red);
+    if(level>=3) for(const s of sides){
+      // Lanterns strung between the upturned eaves.
+      for(let i=0;i<=56;i++)r(s*i,-94-round(14*(i/56)**2),2,2,brown);
+      for(const j of [13,32,51]){
+        const x=s*j,y=-86-round(14*(j/56)**2);
+        oval(x,y,9,11,ink);oval(x,y,8,10,j===32?gold:red);
+        oval(x-1,y,5,10,j===32?sun:'#ff8663');
+        r(x-3,y-7,3,14,j===32?white:sun);
+        for(const d of sides)box(x-6,y+9*d-2,13,5,gold);
+        line(x,y+11,x,y+16,brass,3);r(x+1,y+11,1,6,gold);
+      }
+    }
   }
   function lodge() {
     // Copper-bound observatory and the club's survey telescope.
+    if(level>=4){
+      const x=-48;
+      for(const s of sides) {
+        line(x+6*s,-103,x+18*s,-126,deep,2);
+        line(x+4*s,-103,x+5*s,-126,amber);
+      }
+      box(x-8,-107,17,11,brown);box(x-9,-108,19,6,gold);
+      for(let i=-26;i<=29;i++){
+        const w=round(23*sqrt(1-(i/29)**2)*(i>0?1-i/85:1));
+        const y=-142+i;
+        r(x-w,y,2*w+1,1,ink);
+        for(const [v,k] of [[1,roofs.ruby[1]],[.87,red],[.63,cream],[.35,'#ff8050']])
+          r(x-round(w*v)+1,y,round(w*v)*2-1,1,k);
+      }
+      box(x-10,-170,21,5,gold);box(x-7,-119,15,5,gold);
+      badge(x,-141);spark(x-12,-157,3);
+    }
     wall(-67,-66,135,59);roof(0,-91,53,31,20,'green');
     for(const x of [-50,50]){window(x,-22);box(x-13,-20,27,9,oak);bush(x,-24,10,5)}
     wall(-32,-76,65,73,'#ebc498');
@@ -715,6 +832,17 @@ export function drawGround(ctx,{emblem='sun',banner}={}) {
     }
     for(let i=-10;i<=10;i+=5) r(-38+i,-36,2,21,deep);
     beam(-54,-15,34);window(39,-21);crate(44,-5);crate(55,-10);
+    if(level>=5) {
+      const x=29,y=-103;
+      box(x-4,y,9,27,brass);r(x-3,y,3,25,sun);
+      for(let i=0;i<8;i++){
+        const a=PI*i/4,u=x+18*cos(a),v=y+18*sin(a);
+        line(x-3,y-3,u-3,v-3,deep,7);line(x-2,y-2,u-2,v-2,teal,5);
+        jewel(u,v,6,9,ink);jewel(u,v,5,8,teal);jewel(u,v,3,6,aqua);
+        r(u-1,v-4,2,6,white);
+      }
+      gear(x,y,gold);jewel(x,y,6,8,blue);jewel(x,y,4,6,aqua);spark(x-1,y-2,3);
+    }
   }
   function market() {
     wall(-53,-64,107,59,tan);roof(0,-82,37,24,17,'violet');
@@ -788,6 +916,20 @@ export function drawGround(ctx,{emblem='sun',banner}={}) {
       spark(s*31,-70,2);
     }
     // Floating astrolabe around the prism.
+    if(level>=10) for(const s of sides){
+      // Faceted wings tuck behind the existing prism, leaving the jets free.
+      for(let i=0;i<4;i++){
+        const span=40+i*6;
+        for(let j=18;j<=span;j++){
+          const y=-69-4*i-round((j-18)**2*.012)-round(i*j*.07);
+          const h=round(8*sqrt(1-((j-18)/(span-18))**2));
+          r(s*j,y-h,1,h*2+1,ink);r(s*j,y-h+1,1,h*2-1,gold);
+          r(s*j,y-h+3,1,h*2-5,blue);r(s*j,y-h+3,1,h-2,aqua);
+          if(h>3)r(s*j,y-h+2,1,1,white);
+        }
+      }
+      spark(s*53,-111,4);
+    }
     for(const [w,k] of [[25,ink],[24,amber],[23,sun],[21,brass],[20,teal],[19,'#20487a']])oval(0,-80,w,w,k);
     for(let i=0;i<8;i++) {
       const a=i*PI/4;
@@ -803,6 +945,20 @@ export function drawGround(ctx,{emblem='sun',banner}={}) {
     }
     line(0,-110,-6,-80,white);line(-13,-80,0,-75,white);line(0,-75,13,-80,mint);
     spark(-7,-88,5);spark(17,-96,3,sun);
+    if(level>=10){
+      for(let j=-21;j<=21;j++){
+        const top=-120-floor((1-abs(j)/21)*4)-floor(abs(cos(j*PI/21))*13);
+        r(j,top,1,-110-top,brass);r(j,top+2,1,-114-top,gold);
+        r(j,top+2,1,2,sun);
+      }
+      jewel(0,-111,8,9,brass);jewel(0,-110,6,7,gold);jewel(0,-110,3,5,sun);
+      beam(-22,-117,45);
+      for(const x of [-21,0,21]){
+        const y=x?-134:-139;
+        jewel(x,y,5,7,brass);jewel(x,y,4,6,sun);jewel(x,y,2,4,white);
+        jewel(x*.6,-119,5,6,brass);jewel(x*.6,-119,4,5,x?aqua:red);spark(x*.6-1,-121,2);
+      }
+    }
   }
   fountain();
   origin(0,0);

@@ -1,5 +1,6 @@
+import {improvements,validProgress} from "./club-progress.mjs?v=20261227-growth1";
 import {crest} from "./club-art.mjs?v=20261227-club2";
-import {sites,gestures,createWorld,arrivalSpots} from "./club-hq-world.mjs?v=20261227-hq1";
+import {sites,gestures,createWorld,arrivalSpots} from "./club-hq-world.mjs?v=20261227-growth1";
 
 const el=(type,cls,...children)=>{
   const node=document.createElement(type);node.className=cls;
@@ -41,7 +42,7 @@ function identity(p){
 }
 const directions={ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",ArrowRight:"right",w:"up",a:"left",s:"down",d:"right"};
 const lost="The visit ended because the connection was interrupted. Tap Enter Club HQ to rejoin.";
-export function openHeadquarters({shell,club,self,request,snapshot,find,onClose}){
+export function openHeadquarters({shell,club,self,request,snapshot,find,onClose,destination}){
   const session=crypto.randomUUID();
   const [x,y]=arrivalSpots[Math.max(0,snapshot().members.findIndex(m=>m.you))%arrivalSpots.length];
   const spawn={x,y,facing:"down"};
@@ -50,7 +51,9 @@ export function openHeadquarters({shell,club,self,request,snapshot,find,onClose}
   const badge=el("span","hq-badge");badge.innerHTML=crest(club.emblem);
   const count=btn("hq-count","Joining…",visitors,"Seekers here");
   const exit=btn("hq-close",cross(),()=>close(),"Leave HQ");
-  const header=el("header","hq-header",badge,stack(el("span","hq-kicker","CLUB HQ"),title(club.name)),count,exit);
+  const level=validProgress(snapshot().progress)?snapshot().progress.level:1;
+  const kicker=el("span","hq-kicker",validProgress(snapshot().progress)?"CLUB HQ · LV "+level:"CLUB HQ");
+  const header=el("header","hq-header",badge,stack(kicker,title(club.name)),count,exit);
   const canvas=el("canvas","hq-canvas");
   canvas.setAttribute("aria-label","Club island. Tap to walk or drag to move. Use the map to visit a building.");
   const hint=el("span","hq-hint","Tap to walk  ·  Drag to steer");hint.setAttribute("role","status");
@@ -156,7 +159,12 @@ export function openHeadquarters({shell,club,self,request,snapshot,find,onClose}
     if(!mine||state?.club?.id!==club.id){close("restricted");return}
     const goal=find("hunterClubProgress"),weekly=find("hunterClubGoalText").textContent;
     const progress=()=>{const p=el("progress","");p.max=goal.max;p.value=goal.value;p.setAttribute("aria-label",weekly);return p};
-    const view=(...children)=>show("site",s.name,...children);
+    const awards=validProgress(state.progress)&&improvements.filter(u=>u.site===s.id);
+    const built=awards&&awards.filter(u=>u.level<=state.progress.level).at(-1);
+    const siteInfo=built?sub("Level "+built.level+" · "+built.name+" unlocked"):null;
+    const shortcut={trophy:"Records",expedition:"Missions",workshop:"Upgrades",plaza:"Missions"}[s.id];
+    const view=(...children)=>show("site",s.name,siteInfo,...children,
+      awards&&shortcut&&second({Records:"Club records",Upgrades:"HQ upgrades",Missions:"Weekly missions"}[shortcut],"progress",shortcut));
     switch(s.id){
       case "plaza":
         view(note("Meet your club by the fountain. Wave, catch up on the board or plan a time to play."),
@@ -253,7 +261,9 @@ export function openHeadquarters({shell,club,self,request,snapshot,find,onClose}
       world.sync(channel);
       if(!joined){
         joined=true;loader.remove();controls.inert=false;stage.inert=false;
-        alert("Tap to walk  ·  Drag to steer",5600);
+        const stop=sites.find(s=>s.id===destination);
+        if(stop)world.walk(stop);
+        else alert("Tap to walk  ·  Drag to steer",5600);
       }
       count.textContent=channel.length+" here";
       count.setAttribute("aria-description",channel.length+" visiting HQ");
@@ -276,7 +286,7 @@ export function openHeadquarters({shell,club,self,request,snapshot,find,onClose}
   try{
     root.showModal();
     stage.inert=controls.inert=true;
-    world=createWorld({canvas,club,spawn,onPlace:place,onPerson:memberCard,
+    world=createWorld({canvas,club,spawn,level,onPlace:place,onPerson:memberCard,
       onMove(done){
         if(!dirty||done){dirty=true;arrival=done;queue(done?500:1800)}
       },
@@ -311,5 +321,9 @@ export function openHeadquarters({shell,club,self,request,snapshot,find,onClose}
   }catch(e){
     abort.abort();watcher.disconnect();world?.stop();root.remove();throw e;
   }
-  return {close};
+  return {close,updateLevel(value){
+    if(stopped)return;
+    world.updateLevel(value);
+    kicker.textContent=validProgress(snapshot().progress)?"CLUB HQ · LV "+value:"CLUB HQ";
+  }};
 }
