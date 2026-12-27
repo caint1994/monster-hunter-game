@@ -93,6 +93,9 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
     function launchEncounter(id,finished,preview){
       if(active!==frame||!ready||parked||(!preview&&sessionOnly)||!battle||
          typeof id!=='string'||typeof finished!=='function'||!canPlay())return false;
+      const spring=id.startsWith('spring:');
+      if(spring&&!/^spring:(suki|jem|enid|teo|remi|bea|kip|faye|otso|lark|dara|bo|oona|seth|june|ash)$/.test(id))return false;
+      if(beta&&(spring||id==='origin'))return false;
       const inBell=id.startsWith('bell:')||id==='kiln';
       const bellArea={
         'bell:esme':'emberdeep','bell:toby':'emberdeep','bell:rafe':'emberdeep','bell:gwen':'emberdeep',
@@ -217,6 +220,17 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
         }
         // Rescue and guardian fights reopen from their saved checkpoints.
         // Legacy saves with an open crossing can still rematch the guardian.
+        if(spring||id==='origin'){
+          const {origin,kiln,roads}=p;
+          if(p.area!==(spring?'wellspring':'sourcehall')||roads?.active!==-1||kiln?.done!==true||
+             !['home','below'].includes(kiln.call)||origin?.arrived!==true||!Array.isArray(roads.won)||
+             !Array.from({length:14},(_,i)=>i).every(i=>roads.won.includes(i)))return false;
+          if(id==='origin'){
+            const order=kiln.call==='home'?['west','east','north']:['east','west','north'];
+            if(origin.met!==true||origin.bridge!==true||!Array.isArray(origin.lit)||
+               !order.every((bank,i)=>origin.lit[i]===bank)||origin.letterVersion!=null&&origin.letters!==5)return false;
+          }
+        }
         if(inBell){
           const {kiln,deep,roads}=p;
           if(p.area!==bellArea||roads?.active!==-1||deep?.done!==true||kiln?.arrived!==true||
@@ -579,7 +593,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261227-petal1';
+    frame.src='chart/index.html?v=20261227-spring1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();
