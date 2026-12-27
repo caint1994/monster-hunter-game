@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="battle-squad.css?v=20261219-squad1">
   <link rel="stylesheet" href="collection-ui.css?v=20261219-collection1">
   <link rel="stylesheet" href="inventory-ui.css?v=20261219-inventory1">
+  <link rel="stylesheet" href="seeker-tokens.css?v=20261227-st1">
   <link rel="stylesheet" href="weather-effects.css?v=1">
   <style>
 #musicToggle{font-size:12px;min-height:44px;padding:8px 14px;border-radius:12px;margin:4px auto;background:#15263d;color:#e2e8f0;border:1px solid #64748b}#musicToggle[aria-pressed="true"]{border-color:#4ade80;color:#86efac}
@@ -275,7 +276,7 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
         <button type="button" data-section="trainingSection" onclick="showSection('trainingSection')" aria-label="Training Centre"><strong>Training Centre</strong><small>EXP and specialised stats</small></button>
         <button type="button" data-menu-destination="reserve" onclick="openMonsterReserve()" aria-label="Sanctuary"><strong>Sanctuary</strong><small>Manage stored Scanborn</small></button>
         <button type="button" data-section="breedingSection" onclick="showSection('breedingSection')" aria-label="Breeding Centre"><strong>Breeding Centre</strong><small>Parents and incubation</small></button>
-        <button type="button" data-section="marketplaceSection" onclick="showSection('marketplaceSection')" aria-label="Market"><strong>Market</strong><small>Spend Honour Coins</small></button>
+        <button type="button" data-section="marketplaceSection" onclick="showSection('marketplaceSection')" aria-label="Market"><strong>Market</strong><small>Supplies and Seeker Tokens</small></button>
       </div>
     </section>
     <section class="secondary-menu-group" aria-labelledby="menuCommunity">
@@ -860,11 +861,86 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 </section>
 <section id="marketplaceSection" class="inventory-panel secondary-page" style="display:none" aria-labelledby="marketHeading">
   <header class="secondary-page-heading"><h2 id="marketHeading">Market</h2><strong class="hunter-balance">0 HC</strong></header>
+  <div id="stSwitch" role="group" aria-label="Market sections" hidden>
+    <button type="button" id="stShowSupplies" aria-controls="marketSupplies" aria-pressed="true">Supplies</button>
+    <button type="button" id="stShowTokens" aria-controls="stPanel" aria-pressed="false">Seeker Tokens</button>
+  </div>
+  <div id="marketSupplies">
   <p id="marketplaceStatus" aria-live="polite"></p>
   <label for="marketCategoryFilter">Supplies</label>
   <select id="marketCategoryFilter"><option value="all">All supplies</option><option value="battle">Battle supplies</option><option value="training">Training supplies</option></select>
   <p id="marketCategoryCount" role="status"></p><div id="marketplaceList" class="inventory-grid"></div>
   <p>Earn Honour Coins by discovering Scanborn, claiming loot and winning battles. No real-money purchases.</p>
+  </div>
+  <div id="stPanel" hidden>
+    <div class="st-wallet">
+      <svg viewBox="0 0 100 100" aria-hidden="true" class="st-coin">
+        <defs>
+          <linearGradient id="stRim" x1="0" y1="0" x2=".65" y2="1">
+            <stop stop-color="#fffbce"/><stop offset=".28" stop-color="#84fffc"/>
+            <stop offset=".58" stop-color="#0cb8ec"/><stop offset=".82" stop-color="#699eff"/><stop offset="1" stop-color="#be9dff"/>
+          </linearGradient>
+          <linearGradient id="stFace" x1="0" y1="0" x2=".5" y2="1">
+            <stop stop-color="#306ba2"/><stop offset="1" stop-color="#162057"/>
+          </linearGradient>
+        </defs>
+        <path fill="#3846a4" d="M50 4 88 25 92 69 50 98 8 69 8 29Z"/>
+        <path fill="url(#stRim)" stroke="#d0ffff" d="M50 2 92 25 92 66 50 91 8 66 8 25Z"/>
+        <path fill="url(#stFace)" stroke="#0d3273" stroke-width="3" d="M50 11 84 30 84 62 50 82 16 62 16 30Z"/>
+        <path fill="url(#stRim)" d="M28 42 40 26H74L66 37H42L39 41 70 49 58 66H25L33 55H56L59 51Z"/>
+        <path fill="#fff" d="m77 4 2 9 10 3-10 2-2 10-3-10-9-2 9-3zM13 57l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>
+      </svg>
+      <div><span class="st-label">Seeker Tokens</span><strong id="stBalance" aria-live="polite">— ST</strong></div>
+      <button type="button" id="stRefresh" hidden>Refresh</button>
+    </div>
+    <div class="st-status">
+      <p id="stMessage" role="status" aria-live="polite"></p>
+      <a id="stSignIn" href="account.html" hidden>Sign in</a>
+      <button type="button" id="stRetry" hidden>Retry same exchange</button>
+    </div>
+    <h3>Spend tokens</h3>
+    <div class="st-offers">
+      <div class="st-offer">
+        <svg aria-hidden="true" viewBox="0 0 48 48">
+          <path fill="#073e48" stroke="#45fac7" d="M34 7H14L4 24l10 17h20l10-17z"/>
+          <path fill="#7fffdc" d="M28 4 10 26h11l-3 17 19-23H25Z"/>
+          <path fill="#fffbcd" d="M28 4 10 26l13-4Z"/>
+        </svg>
+        <div><h4>Scanner refill</h4><p>Restore scanner energy to full.</p></div>
+        <button type="button" id="stBuyEnergy" aria-label="Refill scanner for 50 ST" disabled>50 ST</button>
+      </div>
+      <div class="st-offer">
+        <svg aria-hidden="true" viewBox="0 0 48 48">
+          <path fill="#c884fb" stroke="#efe0ff" d="m15 5 18 1 11 14-20 23L4 20Z"/>
+          <path fill="#8eb2ff" d="M15 5 4 20l13-2 7-10 8 10 12 2L33 6Z"/>
+          <path fill="#7951d1" d="M4 20l13-2 7 25 8-25 12 2-20 23Z"/>
+          <path fill="#fff7d1" d="m24 6 3 10 9 3-9 2-3 12-3-12-10-2 10-3Z"/>
+        </svg>
+        <div><h4>Radiant Stone</h4><p>Turn one owned monster Radiant. Keep its progress.</p></div>
+        <button type="button" id="stBuyStone" aria-label="Get one Radiant Stone for 1,000 ST" disabled>1,000 ST</button>
+      </div>
+    </div>
+    <p class="st-free">Energy recharges for free. Beat Krakenor in the Sky Vault to earn one Radiant Stone per account.</p>
+    <details id="stPacks">
+      <summary>Token packs <span>Sales off</span></summary>
+      <p>Preview prices only. Real-money purchases are disabled.</p>
+      <ul><li>100 ST <b>£0.99</b></li><li>550 ST <b>£4.99</b></li><li>1,200 ST <b>£9.99</b></li><li>2,600 ST <b>£19.99</b></li><li>7,000 ST <b>£49.99</b></li></ul>
+    </details>
+    <details id="stHistory" hidden>
+      <summary>Recent activity</summary>
+      <p id="stEmpty">No token activity yet.</p>
+      <ul id="stRows"></ul>
+    </details>
+    <dialog id="stConfirm" aria-labelledby="stPrompt" aria-describedby="stExplanation stRemaining">
+      <span class="st-label">Seeker Tokens</span>
+      <h3 id="stPrompt"></h3>
+      <p id="stExplanation"></p><p id="stRemaining"></p>
+      <div class="st-actions">
+        <button id="stCancel" type="button" autofocus>Cancel</button>
+        <button id="stAccept" type="button">Confirm</button>
+      </div>
+    </dialog>
+  </div>
 </section>
 <section id="breedingSection" class="inventory-panel secondary-page" style="display:none" aria-labelledby="breedingHeading">
   <h2 id="breedingHeading">Breeding Centre</h2><p>Pair two non-mythical Scanborn of level 25+ with the same battle type. Incubation requires 25 new barcode discoveries.</p><div id="breedingList"></div>
@@ -1344,7 +1420,8 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="game-music.js?v=20261218-audio-mixer1"></script>
 <script src="chart/launcher.js?v=20261227-vault1"></script>
 <script src="radiant-stones.js?v=20261227-vault1"></script>
-<script src="script.js?v=20261227-vault1"></script>
+<script src="seeker-tokens.js?v=20261227-st1"></script>
+<script src="script.js?v=20261227-st1"></script>
 <script src="online-battle-view.js?v=20261227-radiant1"></script>
 <script src="battle-hub.js?v=20261218-hub1"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>
@@ -1582,7 +1659,7 @@ function updateArenaClock(){
 async function connectArena(){
  if(arenaConnection)return arenaConnection;
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
- const {connectCloud}=await import('./cloud-save.mjs?v=20261227-vault1');
+ const {connectCloud}=await import('./cloud-save.mjs?v=20261227-st1');
  arenaConnection=connectCloud(createClient);return arenaConnection;
 }
 async function loadArenaCollection(transport,userId){

@@ -43,7 +43,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         const [{createClient}, {connectCloud}] = await Promise.all([
           import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
-          import("./cloud-save.mjs?v=20261227-vault1")
+          import("./cloud-save.mjs?v=20261227-st1")
         ]);
         const {client} = connectCloud(createClient);
         const session = await readAccountSession(client);
@@ -75,6 +75,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   let selectedStorage=window.localStorage;
   let accountAutosave = null;
   let radiantStones = null, verifyRadiantBackup = null;
+  const tokenMarket = window.ScanbornTokens?.mount();
   let secureWild = null, secureWildRead = null, secureWildReload = null, secureWildSync = null;
   let secureWildPanelRenderer = null, secureWildVisualFactory = null, secureWildVisuals = null, secureWildPresentation = null, secureWildMode = "unknown", secureWildError = "";
   const secureWildPending = () => !!secureWild?.view().encounter;
@@ -102,10 +103,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         {accountStorage, seedAccount, replaceAccountSave}, {autosave, openAccountSave}
       ] = await Promise.all([
         import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
-        import("./cloud-save.mjs?v=20261227-vault1"),
+        import("./cloud-save.mjs?v=20261227-st1"),
         import("./account-session.mjs?v=137.8.37"),
-        import("./account-storage.mjs?v=20261227-vault1"),
-        import("./cloud-autosave.mjs?v=20261227-vault1")
+        import("./account-storage.mjs?v=20261227-st1"),
+        import("./cloud-autosave.mjs?v=20261227-st1")
       ]);
       const {client, transport} = connectCloud(createClient);
       let userId = null;
@@ -113,6 +114,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       client.auth.onAuthStateChange((event, session) => {
         if (event === "SIGNED_OUT" || event === "PASSWORD_RECOVERY" || (userId && session && session.user.id !== userId)) {
           accountEnded = true;
+          tokenMarket?.disconnect();
           lostChart?.close();
           if (event === "SIGNED_OUT") forgetAccount(localStorage);
           accountHuntRequest = null;
@@ -237,6 +239,12 @@ document.addEventListener("DOMContentLoaded", async () => {
           if(accountEnded||!await transport.checkRadiantBackup(userId,monsters)||accountEnded)
             throw Error("This backup contains a Radiant that could not be verified for this account. Reconnect or use the original account.");
         };
+        tokenMarket?.connect({
+          read: () => transport.seekerWallet(userId),
+          spend: (item, id, version) => transport.spendTokens(userId, item, id, version),
+          energy: () => transport.scannerEnergy(userId),
+          refreshEnergy: () => refreshScannerEnergy()
+        });
         radiantStones = window.ScanbornStones?.connect({
           transport,userId,storage:selectedStorage,guestStorage:localStorage,isCurrent:()=>!accountEnded,
           prepare:()=>secureWildSync(),read:()=>secureWildRead(),
@@ -377,7 +385,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         : async () => {
           if (!publicClient) {
             const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-            const {connectCloud} = await import("./cloud-save.mjs?v=20261227-vault1");
+            const {connectCloud} = await import("./cloud-save.mjs?v=20261227-st1");
             publicClient = connectCloud(createClient, {anonymous: true}).client;
           }
           const {data, error} = await publicClient.rpc("get_community_hunt");
@@ -1031,7 +1039,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (sectionId === "researchSection") renderResearch();
     if (sectionId === "breedingSection") renderBreeding();
     if (sectionId === "trainingSection") renderTrainingCentre();
-    if (sectionId === "marketplaceSection") renderMarketplace();
+    if (sectionId === "marketplaceSection") {
+      renderMarketplace();
+      tokenMarket?.open();
+    } else tokenMarket?.leave();
     if (sectionId === "settingsSection") renderRecoveryPanel();
     if (sectionId === "helpSection") {document.getElementById("helpReopenGuide").hidden=testMode;filterGameHelp();}
     if (sectionId === "adventureSection") renderAdventure();
@@ -9773,7 +9784,7 @@ function selectBattleMode(mode) {
   });
   window.addEventListener("online",renderHomeEnergy);
   window.addEventListener("offline",renderHomeEnergy);
-  const guestRoll = async id => (await import("./cloud-save.mjs?v=20261227-vault1")).requestGuestRoll(id);
+  const guestRoll = async id => (await import("./cloud-save.mjs?v=20261227-st1")).requestGuestRoll(id);
   const dailyScanKey = "monsterHunterDailyScans";
   const pendingAccountScans = new Map();
   // Device-local journal, scoped by gameStorage (guest or verified account).
