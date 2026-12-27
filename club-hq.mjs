@@ -171,7 +171,8 @@ export function openHeadquarters({shell,club,self,request,snapshot,find,onClose,
           btn("hq-action","See who’s here",visitors),second("Open club board","board"),second("Post a message","post"));
         break;
       case "arena":
-        view(note("Choose Casual in the Live Seeker Arena for a level 50 friendly battle. Share your invitation code privately."),
+        view(title("Club Cup"),note("Register a squad, play your round or challenge a teammate’s squad offline."),
+          doIt("Open Club Cup","cup"),note("Choose Casual in the Live Seeker Arena for a level 50 friendly battle. Share your invitation code privately."),
           doIt("Open Live Seeker Arena","arena"),second("Plan a friendly battle","schedule","battle"));
         break;
       case "raid":{
@@ -188,7 +189,7 @@ export function openHeadquarters({shell,club,self,request,snapshot,find,onClose,
         break;
       case "trophy":{
         const rows=state.members.filter(m=>m.count&&!m.muted).sort((a,b)=>b.count-a.count).slice(0,3);
-        view(title(goal.value>=goal.max?"🏆  Weekly goal complete":"Weekly discoveries"),sub(weekly),progress(),
+        view(doIt("Club Cup trophies","cup","Trophies"),title(goal.value>=goal.max?"🏆  Weekly goal complete":"Weekly discoveries"),sub(weekly),progress(),
           ...rows.map(p=>line(identity(p),title(p.count+" scans"))),
           !rows.length&&note("Your club’s discoveries this week will appear here."),
           doIt("See contributions","members"));break;
