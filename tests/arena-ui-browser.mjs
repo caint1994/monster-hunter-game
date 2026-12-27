@@ -15,6 +15,8 @@ const fixture=`
 const arenaFixture={
  user:{id:'11111111-1111-4111-8111-111111111111',email_confirmed_at:'2026-12-11T00:00:00Z'},
  calls:[],match:null,cancelRace:false,offline:false,
+ ai:{id:7,name:'Zara Vale',style:'Tactician',skill:4,favourite:'Emberfang',wins:2,losses:3,draws:1,
+  look:{avatarV4:{version:1,choices:{sex:1,jacket:2,hair:4,hairColor:2,headgear:'cap'}}}},
  ratings:{casual:1000,competitive:1216},
  leaders:{casual:[],competitive:[{name:'Competitive leader',rating:1450}]},
  monsters:[{barcode:'fixture-fire',familyId:'fire',name:'Emberfang',level:70,rarity:'Epic'},
@@ -43,10 +45,22 @@ arenaFixture.connection={
    arenaFixture.calls.push({name,args:structuredClone(args),user:arenaFixture.user?.id});
    if(arenaFixture.offline)throw Error('Fixture connection lost');
    const action=args.p_action;
+   if(action==='read'&&arenaFixture.holdRead){
+    arenaFixture.holdRead=false;
+    await new Promise(resolve=>{arenaFixture.resumeRead=()=>{delete arenaFixture.resumeRead;resolve()};});
+   }
    let mode=arenaFixture.match?.mode||args.p_arg.mode||'casual';
    if(['online','friend','join'].includes(action)&&!arenaFixture.match){
     arenaFixture.match=arenaFixture.createMatch(mode,'waiting');
+    if(action==='online'&&mode==='casual')arenaFixture.match.searchSeconds=0;
     if(action==='friend'){arenaFixture.match.ranked=false;arenaFixture.match.channel='friend';arenaFixture.match.code='ABCDEF123456';}
+   }
+   if(action==='practice'&&arenaFixture.match){
+    const m=arenaFixture.match;
+    m.phase='active';
+    if(!arenaFixture.joinRace){m.ai=m.aiOffer;m.opponent=m.ai.name;}
+    delete m.aiOffer;delete m.searchSeconds;
+    if(arenaFixture.lostResponse){arenaFixture.lostResponse=false;throw Error('Response dropped');}
    }
    if(action==='exit'&&arenaFixture.match){
     if(args.p_arg.phase==='waiting'&&arenaFixture.cancelRace){
@@ -71,13 +85,16 @@ before(async()=>{
  assert.ok(source.includes(injection),'Fixture must inject only the cloud dependency');
  const controller=source.replace(injection,'arenaConnection=window.arenaTest.connection,arenaUser=null');
  const html=original.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,'')
-  .replace('</body>',`<script type="module">${fixture}\n${controller}\nwindow.arenaTest.ready=true;</script></body>`);
+  .replace('</body>',`<script src="seeker-avatar.js"></script><script type="module">${fixture}\n${controller}\nwindow.arenaTest.ready=true;</script></body>`);
  server=createServer(async(request,response)=>{
   const path=new URL(request.url,'http://localhost').pathname;
   if(path==='/'||path==='/index.html'){
    response.writeHead(200,{'Content-Type':'text/html'});response.end(html);return;
   }
-  const allowed=new Map([['/style.css','text/css'],['/creature-motion.css','text/css'],['/artwork/scanborn-wordmark.webp','image/webp']]);
+  const allowed=new Map([['/style.css','text/css'],['/battle-focus.css','text/css'],['/ai-seekers.css','text/css'],
+   ['/seeker-avatar.js','application/javascript'],['/artwork/roster-v2/Emberfang.webp','image/webp'],
+   ['/creature-motion.css','text/css'],['/artwork/scanborn-wordmark.webp','image/webp']]);
+  if(/^\/assets\/seeker\/[a-z0-9]+\.webp$/.test(path))allowed.set(path,'image/webp');
   if(!allowed.has(path)){response.writeHead(204);response.end();return;}
   response.writeHead(200,{'Content-Type':allowed.get(path)});
   response.end(await readFile(new URL(path.slice(1),root)));
@@ -280,4 +297,172 @@ test('unranked beta keeps Competitive builds available but hides ratings and lea
   assert.ok(await page.locator('#arenaRanked').isEnabled());
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
+});
+
+async function searchCasual(page){
+ await page.click('#arenaRanked');
+ await page.waitForFunction(()=>!document.querySelector('#arenaCasualSearch').hidden&&!document.querySelector('#arenaExit').disabled);
+}
+
+async function updateSearch(page,seconds,offer=seconds>=20){
+ await page.evaluate(async({seconds,offer})=>{
+  arenaTest.match.searchSeconds=seconds;
+  arenaTest.match.aiOffer=offer?arenaTest.ai:null;
+  await arenaTest.poll();
+ },{seconds,offer});
+}
+
+async function pauseSearchRead(page){
+ await page.evaluate(()=>{arenaTest.holdRead=true;void arenaTest.poll()});
+ await page.waitForFunction(()=>!!arenaTest.resumeRead);
+}
+
+test('iPhone Casual search shows timed stages and an optional AI Seeker without automatically starting practice',async()=>{
+ const {page,context,errors}=await visit();
+ try{
+  await searchCasual(page);
+  assert.match(await page.locator('#arenaSearchStage').innerText(),/near your level/);
+  assert.equal(await page.locator('#arenaPracticeOffer').isVisible(),false);
+  await updateSearch(page,10);
+  assert.match(await page.locator('#arenaSearchStage').innerText(),/Widening/);
+  await updateSearch(page,19,true);
+  assert.equal(await page.locator('#arenaPractice').isVisible(),false,'An early profile cannot offer practice.');
+  await updateSearch(page,20,false);
+  assert.equal(await page.locator('#arenaPractice').isVisible(),false,'Time alone cannot offer practice.');
+  await updateSearch(page,20);
+  await page.waitForSelector('#arenaPracticePortrait canvas');
+  const card=page.locator('#arenaPracticeOffer');
+  for(const label of ['Zara Vale','Tactician','Skill 4/5','Emberfang','Your record'])assert.ok((await card.innerText()).includes(label));
+  assert.deepEqual(await card.locator('dd').allTextContents(),['2','3','1']);
+  await updateSearch(page,30);
+  assert.match(await page.locator('#arenaSearchStage').innerText(),/Battle now or keep searching/);
+  assert.match(await page.locator('#arenaElapsed').innerText(),/^0:3/);
+  assert.equal(await page.locator('#arenaMatchDetails').isVisible(),false);
+  if(process.env.ARENA_AI_SCREENSHOT_PATH)await page.screenshot({path:process.env.ARENA_AI_SCREENSHOT_PATH});
+  for(const [width,height] of [[390,844],[320,568]]){
+   await page.setViewportSize({width,height});
+   const bounds=await page.locator('#liveSeekerLobby').evaluate(lobby=>{
+    const r=lobby.getBoundingClientRect();
+    return {left:r.left,right:r.right,scroll:lobby.scrollWidth,client:lobby.clientWidth};
+   });
+   assert.ok(bounds.left>=0&&bounds.right<=width&&bounds.scroll<=bounds.client,JSON.stringify(bounds));
+   for(const id of ['arenaPractice','arenaKeepSearching','arenaExit']){
+    const rect=await page.locator('#'+id).boundingBox();
+    assert.ok(rect.height>=44&&rect.x>=0&&rect.x+rect.width<=width,JSON.stringify(rect));
+    if(width===390)assert.ok(rect.y+rect.height<=height,JSON.stringify(rect));
+   }
+  }
+  await page.click('#arenaKeepSearching');
+  await updateSearch(page,65);
+  assert.equal(await page.locator('#arenaPracticeOffer').isVisible(),false);
+  assert.equal(await page.locator('#arenaPracticeReturn').isVisible(),true);
+  assert.equal(await page.evaluate(()=>arenaTest.calls.some(c=>c.args.p_action==='practice')),false);
+  await page.click('#arenaPracticeReturn');
+  assert.ok(await page.locator('#arenaPracticeOffer').isVisible());
+  await page.click('#arenaExit');
+  await page.waitForFunction(()=>document.querySelector('#arenaExit').textContent==='Dismiss result');
+  assert.equal(await page.locator('#arenaPracticeOffer').isVisible(),false);
+  await page.click('#arenaExit');
+  await searchCasual(page);
+  await updateSearch(page,35);
+  assert.ok(await page.locator('#arenaPracticeOffer').isVisible());
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test('accepting during a read queues one verified practice request with the waiting ID, phase and turn',async()=>{
+ const {page,context,errors}=await visit();
+ try{
+  await searchCasual(page);await updateSearch(page,25);
+  await pauseSearchRead(page);
+  await page.click('#arenaPractice');
+  assert.ok(await page.locator('#arenaPractice').isDisabled());
+  await page.evaluate(()=>arenaTest.resumeRead());
+  await page.waitForFunction(()=>arenaTest.match.phase==='active'&&!document.querySelector('#arenaExit').disabled);
+  const practice=await page.evaluate(()=>arenaTest.calls.filter(c=>c.args.p_action==='practice'));
+  assert.equal(practice.length,1);
+  assert.equal(practice[0].name,'seeker_squad_arena');
+  assert.deepEqual(practice[0].args.p_arg,{mode:'casual',id:'22222222-2222-4222-8222-222222222222',phase:'waiting',turn:1});
+  assert.equal(await page.locator('#arenaCasualSearch').isVisible(),false);
+  assert.match(await page.locator('#arenaMatchTitle').innerText(),/AI Seeker/);
+  assert.match(await page.locator('#arenaEnemyName').innerText(),/Zara Vale/);
+  await page.click('[data-arena-move="Quick Strike"]');
+  assert.equal(await page.evaluate(()=>arenaTest.calls.at(-1).args.p_action),'move');
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test('a player joining during a poll or practice request wins the race and clears the AI offer',async()=>{
+ for(const duringRead of [true,false]){
+  const {page,context,errors}=await visit();
+  try{
+   await searchCasual(page);await updateSearch(page,31);
+   if(duringRead)await pauseSearchRead(page);
+   else await page.evaluate(()=>{arenaTest.joinRace=true;});
+   await page.click('#arenaPractice');
+   if(duringRead)await page.evaluate(()=>{arenaTest.match.phase='active';arenaTest.resumeRead()});
+   await page.waitForFunction(()=>document.querySelector('#arenaExit').textContent==='Concede battle');
+   assert.equal(await page.evaluate(()=>arenaTest.calls.filter(c=>c.args.p_action==='practice').length),duringRead?0:1);
+   assert.equal(await page.locator('#arenaCasualSearch').isVisible(),false);
+   assert.doesNotMatch(await page.locator('#arenaMatch').innerText(),/AI Seeker|Zara Vale/);
+   assert.match(await page.locator('#arenaEnemyName').innerText(),/Fixture rival/);
+   assert.deepEqual(errors,[]);
+  }finally{await context.close();}
+ }
+});
+
+test('reconnect reads committed practice once and never resubmits a lost response',async()=>{
+ const {page,context,errors}=await visit();
+ try{
+  await searchCasual(page);await updateSearch(page,24);
+  await page.evaluate(async()=>{arenaTest.offline=true;await arenaTest.poll()});
+  assert.ok(await page.locator('#arenaPractice').isDisabled());
+  assert.match(await page.locator('#arenaSearchStage').innerText(),/Reconnecting/);
+  await page.evaluate(async()=>{arenaTest.offline=false;await arenaTest.poll();arenaTest.lostResponse=true;});
+  await page.click('#arenaPractice');
+  await page.waitForFunction(()=>document.querySelector('#arenaSearchStage').textContent.includes('Reconnecting'));
+  await page.evaluate(()=>arenaTest.poll());
+  assert.equal(await page.locator('#arenaPracticeOffer').isVisible(),false);
+  assert.equal(await page.evaluate(()=>arenaTest.calls.filter(c=>c.args.p_action==='practice').length),1);
+  assert.match(await page.locator('#arenaEnemyName').innerText(),/Zara Vale/);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test('closing a pending search, a changed offer and a switched account cannot start stale practice',async()=>{
+ const {page,context,errors}=await visit();
+ try{
+  await searchCasual(page);await updateSearch(page,28);
+  await pauseSearchRead(page);await page.click('#arenaPractice');
+  await page.getByRole('button',{name:'Back to Battles'}).click();
+  await page.evaluate(()=>arenaTest.resumeRead());
+  await page.waitForFunction(()=>!document.querySelector('#arenaLeaderboard').disabled);
+  await page.locator('#liveSeekerArenaButton').evaluate(button=>button.click());
+  await page.waitForFunction(()=>!document.querySelector('#arenaLeaderboard').disabled);
+  await pauseSearchRead(page);await page.click('#arenaPractice');
+  await page.evaluate(()=>{arenaTest.match.aiOffer={...arenaTest.ai,id:9,name:'New rival'};arenaTest.resumeRead()});
+  await page.waitForFunction(()=>document.querySelector('#arenaPracticeName').textContent==='New rival');
+  await page.evaluate(()=>{arenaTest.user.id='33333333-3333-4333-8333-333333333333';arenaTest.match=null;});
+  await page.click('#arenaPractice');
+  await page.waitForFunction(()=>document.querySelector('#arenaMatch').hidden);
+  assert.equal(await page.evaluate(()=>arenaTest.calls.some(c=>c.args.p_action==='practice')),false);
+  assert.equal(await page.evaluate(()=>arenaTest.calls.at(-1).args.p_arg.id),undefined);
+  assert.deepEqual(errors,[]);
+ }finally{await context.close();}
+});
+
+test('Competitive and friend waiting rooms ignore even an unexpected AI offer',async()=>{
+ for(const friend of [true,false]){
+  const {page,context,errors}=await visit();
+  try{
+   if(!friend)await selectUnlimited(page);
+   await page.click(friend?'#arenaFriend':'#arenaRanked');
+   await page.waitForFunction(()=>arenaTest.match?.phase==='waiting');
+   await updateSearch(page,35);
+   assert.equal(await page.locator('#arenaCasualSearch').isVisible(),false);
+   assert.ok(await page.locator('#arenaPractice').isDisabled());
+   assert.match(await page.locator('#arenaMatchTitle').innerText(),friend?/Friend battle/:/Competitive/);
+   assert.deepEqual(errors,[]);
+  }finally{await context.close();}
+ }
 });

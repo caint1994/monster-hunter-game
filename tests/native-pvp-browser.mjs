@@ -29,7 +29,8 @@ fakePvP.connection={client:{auth:{getUser:async()=>({data:{user:{id:'test-user',
  fakePvP.calls.push(structuredClone(args));
  if(args.p_action==='dismiss')fakePvP.m=null;
  else if(['move','replace','boost'].includes(args.p_action))fakePvP.m.locked=true;
- return {data:{mode:'competitive',rankingEnabled:false,match:structuredClone(fakePvP.m),rating:1000,leaders:[]}};
+ fakePvP.respond?.(args);
+ return {data:{mode:fakePvP.m?.mode||'competitive',rankingEnabled:false,match:structuredClone(fakePvP.m),rating:1000,leaders:[]}};
 }},transport:{read:async()=>({payload:{data:{monsterCollection:JSON.stringify([{barcode:'fixture1',familyId:'smoke',name:'Cindergeist',level:100,rarity:'Epic'}])}}})}};
 `;
 const scripts=['seeker-avatar.js','battle-moves.js','signatures.js','reactions.js','battle-stills.js','roster-still-frames.js','artwork-portraits.js','artwork-loading.js','weather-effects.js','battle-effects.js','battle-transitions.js','interface-effects.js','polish-effects.js','script.js','online-battle-view.js'];
@@ -54,7 +55,7 @@ test('online warmup reuses exact original portraits, deduplicates requests and n
  assert.equal(rigs.length,5,'existing lazy renderer request is reused');
 });
 
-test('real native game and combat screen route every online control, replay attacks, switch and Surge with no local rewards', {timeout:120000},async()=>{
+async function withNativeArena(check){
  const server=createServer(async(req,res)=>{
   const path=new URL(req.url,'http://localhost').pathname;
   if(path==='/'){res.writeHead(200,{'Content-Type':'text/html'});res.end(html);return;}
@@ -74,6 +75,13 @@ test('real native game and combat screen route every online control, replay atta
  });
  await page.goto(origin+'/?guest=1');
  await page.waitForFunction(()=>window.fakePvP?.ready&&window.ScanbornNativePvP,{timeout:15000});
+ await check(page,errors);
+ assert.deepEqual(errors,[]);
+ await context.close();
+ }finally{await browser.close();await new Promise(r=>server.close(r));}
+}
+
+test('real native game and combat screen route every online control, replay attacks, switch and Surge with no local rewards', {timeout:120000},()=>withNativeArena(async(page,errors)=>{
  await page.evaluate(()=>{window.showSection('battleSection');document.getElementById('liveSeekerArenaButton').click();});
  await page.waitForFunction(()=>document.querySelector('#battleArena').dataset.onlinePvp==='true'&&!document.querySelector('#liveSeekerLobby').open);
  await page.waitForFunction(()=>[...document.querySelectorAll('#playerBattleMonster img,#enemyBattleMonster img')].length>=2&&[...document.querySelectorAll('#playerBattleMonster img,#enemyBattleMonster img')].every(i=>i.naturalWidth>0));
@@ -244,10 +252,115 @@ test('real native game and combat screen route every online control, replay atta
  assert.ok(await resultHidden(),'Wait for the monster poses after the Seekers settle');
  await page.waitForFunction(()=>document.getElementById('battleResult').style.display==='block');
  assert.deepEqual(await page.evaluate(()=>['pvpTimer','pvpActionStatus','battleResultTitle'].map(id=>document.getElementById(id).textContent)),['Victory','Victory','Victory']);
- assert.deepEqual(errors,[]);
- await context.close();
- }finally{await browser.close();await new Promise(r=>server.close(r));}
-});
+}));
+
+test('AI Seeker offer enters the native arena, replays boosts and replacement, then reveals the server record', {timeout:90000},()=>withNativeArena(async page=>{
+ const storage=()=>page.evaluate(()=>['monsterCollection','monsterInventory','monsterDiscoveryExpansion'].map(k=>localStorage.getItem(k)));
+ const initial=await storage();
+ await page.evaluate(()=>{
+  const f=fakePvP;
+  const animate=ScanbornNativePvP.animate;
+  ScanbornNativePvP.animate=async(...args)=>{await animate(...args);f.frames.push(args[0].seq);};
+  f.offer=win=>{
+   const m=f.m=structuredClone(f.original);
+   const ai={id:48,name:'Wren',style:'Disruptor',skill:4,look:m.opponentLook,wins:win?2:3,losses:1,draws:1,favourite:'Tidalume'};
+   Object.assign(m,{id:'practice-'+win,phase:'waiting',mode:'casual',channel:'online',searchSeconds:21,aiOffer:ai,
+    opponent:ai.name,level:50,enemyLevel:50,deadline:new Date(Date.now()+90000).toISOString()});
+   if(win)m.enemyTeam.push(structuredClone(m.team[1]));
+   else m.team.length=1;
+   for(const t of [...m.team,...m.enemyTeam])t.level=50;
+   m.actions=m.actions.filter(a=>a.group!=='items'&&(win||a.group!=='switch'));
+   m.enemyOverload.charge=100;
+   f.frames=[];
+   // Return canonical events, including a four-event turn with a forced AI switch.
+   const emit=(side,move,name,damage=0)=>{
+    const frame=structuredClone({a:m.team[0],b:m.enemyTeam[m.enemyActive],ia:0,ib:m.enemyActive,turn:m.turn,field:m.field,oa:m.overload,ob:m.enemyOverload});
+    m.events.push({seq:++m.eventSeq,side,move,name,damage,performed:true,frame});
+   };
+   f.respond=({p_action:action,p_arg:args})=>{
+    if(action==='practice'){m.phase='active';m.ai=ai;delete m.aiOffer;}
+    if(action==='boost'){
+     m.locked=false;m.overload={charge:0,used:true,amplify:true};
+     emit('a',args.move,'Amplify');
+    }
+    if(action!=='move')return;
+    m.locked=false;
+    if(m.turn===1){
+     m.enemyOverload={charge:0,used:true,firewall:true};
+     emit('b','Overload:firewall','Phase Shield');
+     m.team[0].hp=m.hp=win?289:0;
+     emit('b','physical','Tidal Spin',win?94:383);
+    }
+    if(win){
+     const target=m.enemyTeam[m.enemyActive],damage=target.hp;
+     target.hp=m.enemyHp=0;
+     emit('a',args.move,'Soot Swipe',damage);
+     if(m.turn===1){
+      m.enemyActive=1;m.enemyName=m.enemyTeam[1].name;m.enemyHp=m.enemyTeam[1].hp;
+      emit('b','Replacement','Mourveil');m.turn++;return;
+     }
+    }
+    ai[win?'wins':'losses']++;
+    m.phase='done';m.result=m.note=win?'Victory':'Defeat';m.actions=[];
+   };
+  };
+  f.offer(true);window.showSection('battleSection');document.getElementById('liveSeekerArenaButton').click();
+ });
+ for(const win of [true,false]){
+  if(!win){await page.evaluate(()=>fakePvP.offer(false));await page.locator('#arenaLoad').click();}
+  await page.locator('#arenaPractice').waitFor();
+  assert.equal(await page.locator('#arenaPracticeName').innerText(),'Wren');
+  assert.equal(await page.locator('#arenaPracticeWins').innerText(),win?'2':'3');
+  await page.locator('#arenaPractice').click();
+  await page.waitForFunction(()=>document.querySelectorAll('.field-seeker[data-stance="stance"]').length===2);
+  assert.equal(await page.locator('#battleItemsButton').isVisible(),false);
+  assert.match(await page.locator('#pvpLiveInfo').textContent(),/AI Seeker Wren · Skill 4\/5/);
+  assert.equal(await page.locator('.pvp-ai-badge').isVisible(),true);
+  if(win){
+   for(const width of [320,430,390]){
+    await page.setViewportSize({width,height:844});
+    assert.ok(await page.locator('#pvpBattleHeader').evaluate(h=>h.scrollWidth<=h.clientWidth&&h.getBoundingClientRect().right<=innerWidth));
+   }
+   if(process.env.NATIVE_AI_SCREENSHOT)await page.screenshot({path:process.env.NATIVE_AI_SCREENSHOT});
+   await page.locator('#overloadPanel summary').click();
+   await page.locator('[data-overload="amplify"]').click();
+   await page.locator('.seeker-command:not(.rival-command) canvas[data-pose]').waitFor();
+   assert.equal(await page.evaluate(()=>fakePvP.calls.find(c=>c.p_action==='boost').p_arg.move),'Overload:amplify');
+  }
+  await page.locator('#attackButton').click();
+  await page.locator('.seeker-command.rival-command canvas[data-pose]').waitFor();
+  assert.match(await page.locator('.seeker-command.rival-command').textContent(),/AI SEEKERPhase Shield/);
+  assert.equal(await page.locator('.pvp-ai-badge').isVisible(),true);
+  assert.equal(await page.locator('#attackButton').isDisabled(),true);
+  if(win){
+   await page.waitForFunction(()=>document.getElementById('enemyHealthText').textContent.startsWith('0 /'));
+   await page.waitForFunction(()=>document.getElementById('enemyHealthText').textContent.startsWith('379 /')&&!document.getElementById('attackButton').disabled);
+   assert.deepEqual(await page.evaluate(()=>fakePvP.frames),[1,2,3,4,5]);
+   assert.equal(await page.locator('.field-seeker[data-stance=stance]').count(),2);
+   await page.locator('#attackButton').click();
+  }
+  await page.waitForFunction(()=>document.querySelectorAll('.field-seeker[data-frame="4"]').length===2);
+  assert.deepEqual(await page.locator('.field-seeker').evaluateAll(nodes=>nodes.map(n=>n.dataset.stance)),win?['victory','loss']:['loss','victory']);
+  assert.equal(await page.locator('#pvpActionStatus').innerText(),'Resolving turn');
+  assert.equal(await page.locator('#battleResult').isVisible(),false);
+  assert.equal(await page.locator('#pvpExitBattle').isDisabled(),true);
+  await page.locator('#battleResult').waitFor();
+  assert.equal(await page.locator('#battleResultTitle').textContent(),win?'Victory':'Defeat');
+  assert.equal(await page.locator('#battleResultContext').textContent(),'AI Seeker · Wren · Skill 4/5');
+  assert.equal(await page.locator('.pvp-ai-record').textContent(),'Your record vs Wren 3 wins · '+(win?'1 loss':'2 losses')+' · 1 draw');
+  assert.match(await page.locator('#battleResultOverview').textContent(),/no rewards.*rating/);
+  assert.deepEqual(await storage(),initial);
+  await page.locator('#battleAgainButton').click();
+  await page.locator('#liveSeekerLobby').waitFor();
+  assert.equal(await page.locator('.pvp-ai-badge').count(),0);
+ }
+ // A follow-on human battle must restore the normal header and controls.
+ await page.evaluate(()=>{fakePvP.respond=null;fakePvP.m=structuredClone(fakePvP.original);});
+ await page.locator('#arenaLoad').click();
+ await page.locator('#pvpBattleHeader').waitFor();
+ assert.equal(await page.locator('#pvpLiveInfo').textContent(),'Competitive · Unranked · Friend · Test rival');
+ assert.equal(await page.locator('#battleItemsButton').isVisible(),true);
+}));
 
 // Mount the original 52 creature renderers in the actual online arena, using
 // small independent batches to avoid accumulating canvas textures in one page.
