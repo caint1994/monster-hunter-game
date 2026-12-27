@@ -13429,6 +13429,26 @@ function storyOpponentPlan(id){
     const [trainer,squad,maxLevel,area]=rival;
     return {id,title:area+" · "+trainer,trainer,names:squad.split(" "),maxLevel};
   }
+  if(id.startsWith("petal:")){
+    if(PUBLIC_BETA_CONTENT_LIMITS)return null;
+    const rival={
+      "petal:nellie":["Botanist Nellie","Mossback Virofang Luminala"],
+      "petal:kit":["Lamplighter Kit","Cindercub Voltrix Smokewraith"],
+      "petal:amari":["Boater Amari","Gustrel Cragclaw Razorfinn"],
+      "petal:sylvie":["Florist Sylvie","Prismwing Frosthorn Elderbloom"],
+      "petal:jiro":["Bellmaker Jiro","Ferravex Gravolith Blazetail"],
+      "petal:maeve":["Archivist Maeve","Cindergeist Nebuloom Monolithorn"],
+      "petal:jonas":["Keeper Jonas","Bouldrake Venomcoil Reefrazor"],
+      "petal:isla":["Weaver Isla","Zephyris Coralith Gearmantis"],
+      "petal:dev":["Observer Dev","Stormvex Mourveil Psionyx"],
+      "petal:orla":["Pilot Orla","Terravex Riptalon Steelarchon"],
+      "petal:hen":["Scribe Hen","Briarhorn Emberfang Glacierfang"],
+      "petal:finn":["Ferryman Finn","Tideclaw Tremormaw Tempestalon"]
+    }[id];
+    if(!rival)return null;
+    const [trainer,squad]=rival;
+    return {id,title:"Route 14 · "+trainer,trainer,names:squad.split(" "),maxLevel:100};
+  }
   if(id.startsWith("rift:")){
     if(PUBLIC_BETA_CONTENT_LIMITS)return null;
     const rival={

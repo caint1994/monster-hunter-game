@@ -2733,3 +2733,82 @@ test("Fire-weak solo partners get the Guard cue and can win without weather",asy
     assert.deepEqual(result,[true],name+" Lv "+level);
   }
 });
+
+test("Moonpetal Way adds twelve three-species teams and preserves all nine seeded rival squads",async()=>{
+  const trainers=["Botanist Nellie","Lamplighter Kit","Boater Amari","Florist Sylvie","Bellmaker Jiro",
+    "Archivist Maeve","Keeper Jonas","Weaver Isla","Observer Dev","Pilot Orla","Scribe Hen","Ferryman Finn"];
+  const checkpoints=["Prismwing Razorfinn Virofang","Solmystra Zephyris Voltrix","Gustrel Voltrix Ferravex",
+    "Razorfinn Blazetail Briarhorn","Blazetail Ferravex Frosthorn","Briarhorn Frosthorn Razorfinn",
+    "Voltrix Razorfinn Zephyris","Frosthorn Ferravex Gustrel","Zephyris Voltrix Frosthorn"];
+  const app=world([{...starter,level:67}]),teams=new Set(),names=new Set(),optional=new Set();
+  const inventory=app.read("monsterInventory");
+  for(const [i,trainer] of trainers.entries()){
+    const wins=i===10?4:Math.min(i,9);
+    const roads={active:13,won:Array.from({length:wins===9?14:13},(_,n)=>n),beaten:{13:wins},petal:{step:wins+1}};
+    const save=JSON.stringify({stage:4,kiln:{done:true,call:i%2?"below":"home"},roads});
+    app.bridge.write(save);
+    const ids=["petal:"+trainer.split(" ")[1].toLowerCase()];
+    if(i<9)ids.push(i?"route:13:"+i:"route:13");
+    for(const id of ids){
+      const plan=app.bridge.plan(id),before=collection(app)[0];
+      if(id.startsWith("petal:")){
+        assert.equal(plan.trainer,trainer);
+        assert.equal(plan.maxLevel,100);
+        for(const member of plan.names)optional.add(member);
+      }else{
+        assert.equal(plan.names.join(" "),checkpoints[i]);
+        assert.equal(plan.maxLevel,33);
+      }
+      assert.equal(plan.title,"Route 14 · "+plan.trainer);
+      assert.equal(plan.names.length,3);
+      assert.equal(new Set(plan.names).size,3);
+      teams.add([...plan.names].sort().join(" "));names.add(plan.trainer);
+      assert.ok(app.bridge.party("centre"));
+      const result=open(app,id);
+      assert.ok(app.el("battleLog").textContent.includes(plan.trainer));
+      await fightWithBreaker(app,result);
+      assert.deepEqual(result,[true],id);
+      assert.ok(Number(metrics(app)["Squad EXP"])>0);
+      await returnToWorld(app);
+      assert.equal(app.bridge.read(),save);
+      const after=collection(app);
+      assert.deepEqual(after.map(m=>m.barcode),[starter.barcode]);
+      assert.ok(after[0].level>before.level||after[0].xp>before.xp,id);
+    }
+  }
+  assert.equal(teams.size,21);
+  assert.equal(names.size,21);
+  assert.equal(optional.size,36);
+  assert.deepEqual(app.read("monsterInventory"),inventory);
+  for(const field of ["standardCleared","rivalCleared"])assert.equal(app.read("monsterDiscoveryExpansion")?.[field]||0,0);
+});
+
+test("Moonpetal practice, loss and rematches keep a legacy Wellspring crossing intact",async()=>{
+  const app=world([{...starter,level:25}]);
+  const save=JSON.stringify({stage:4,kiln:{done:true,call:"below"},roads:{active:13,won:Array.from({length:14},(_,n)=>n)}});
+  app.bridge.write(save);
+  for(const id of ["petal:","petal:Hen","petal:hen:4","petal:unknown","route:13:9"])assert.equal(app.bridge.plan(id),null);
+  const before=Array.from(app.storage);
+  for(const id of ["petal:nellie","petal:hen","petal:finn","route:13:8"]){
+    const result=[];
+    assert.equal(app.bridge.practice(id,win=>result.push(win)),true);
+    await fightWithBreaker(app,result);
+    assert.deepEqual(result,[true],id);
+    await returnToWorld(app);
+    assert.deepEqual(Array.from(app.storage),before);
+  }
+  const loss=open(app,"petal:finn");
+  await fight(app,true);
+  assert.deepEqual(loss,[false]);
+  await returnToWorld(app);
+  assert.equal(collection(app)[0].xp,starter.xp);
+  assert.equal(app.bridge.read(),save);
+  for(const id of ["petal:finn","petal:finn","petal:orla","route:13:8"]){
+    assert.ok(app.bridge.party("centre"));
+    const result=open(app,id);
+    await fightWithBreaker(app,result);
+    assert.deepEqual(result,[true],id);
+    await returnToWorld(app);
+    assert.equal(app.bridge.read(),save);
+  }
+});

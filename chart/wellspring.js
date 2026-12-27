@@ -876,17 +876,18 @@ function previewOrigin(){
 function startOrigin(call,direct=false){
  if(!previewMode||!originPreview||modal?.type!=='originIntro'||!['home','below'].includes(call))return;
  progress.kiln.call=call;
- if(direct)progress.roads.won.push(13);
+ if(direct){progress.roads.won.push(13);progress.roads.petal={...newPetal(),step:10}}
  takeRoad(13);
  if(direct)crossMoonpetal(true)
 }
 function crossMoonpetal(east){
  if(!onRoad()||progress.roads.active!==13||!progress.kiln.done)return;
  if(!east){enterRegion('emberdeep',80,31,'up');toast('Emberdeep  ·  First Bell');return}
+ if(!moonpetalWay.canCross())return go(roadGoal().target);
  if(progress.roads.won.includes(13))openPanel('moonWay',{started:now})
 }
 function arriveAtSpring(){
- if(modal?.type!=='moonWay'||!onRoad()||progress.roads.active!==13||!progress.roads.won.includes(13)||!progress.kiln.done)return;
+ if(modal?.type!=='moonWay'||!onRoad()||progress.roads.active!==13||!moonpetalWay.canCross()||!progress.roads.won.includes(13)||!progress.kiln.done)return;
  const s=progress.origin,first=!s.arrived;s.arrived=true;
  enterRegion('wellspring',34,49,'up');toast(first?'Chapter 15  ·  The Origin of the Signal':'The Wellspring')
 }
@@ -904,11 +905,11 @@ function meetOrigin(o){
     if(lyra!==home)return springGuide(who,home?'Lyra saw the signal from her lab. She’s waiting just north of the waystone.':'Riven followed the light through a tunnel to the east. He has something to show you.');
     s.met=true;remember();
     return springGuide(who,home?[
-     'That knock on the lab window came from here. Look down. In the water I can see my lab, long before I was born.',
+     progress.roads.petal?.step===10?'Your paper boat bumped against my lab window. Look down. Through the water I can see the same window, long before I was born.':'That knock on the lab window came from here. Look down. In the water I can see my lab, long before I was born.',
      'Tideclaw can walk on the other side of the glass. Stand on the sun together with your partner on the moon.',
      'Start on the west bank. Walk left and Tideclaw goes right. Use the stones to let one of you wait.'
     ]:[
-     'That name you found under the bell? I followed it all the way here. It’s written backwards, like someone wrote it from inside the lake.',
+     progress.roads.petal?.step===10?'There’s your paper boat. Read the name on the hull from this side. Backwards, just like the one under the bell.':'That name you found under the bell? I followed it all the way here. It’s written backwards, like someone wrote it from inside the lake.',
      'There’s a second path in the water. Move left and Tideclaw goes right. A stone can block one of you while the other keeps going.',
      'Try the east bank. Get yourself to the sun and Tideclaw to the moon at the same time.'
     ])

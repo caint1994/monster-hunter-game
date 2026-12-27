@@ -3642,11 +3642,7 @@ for(const reply of ['map','warn'])test(engineName+' / Cinderfall Rift, Someone C
  }finally{await context.close()}
 });
 
-for(const reply of ['map','warn'])test(engineName+' / The First Bell, both districts, the Crucible and a signal '+(reply==='map'?'home':'below'),{timeout:160000},async()=>{
- const [,options]=profiles.find(([name])=>/portrait/.test(name))||profiles[0];
- const context=await browser.newContext({...options,reducedMotion:'reduce'});
- try{
-  await isolate(context);
+function emberdeepCheckpoint(reply){
   const save=straitCheckpoint();
   save.area='dusk';save.dusk={arrived:true,met:true,clock:true,west:true,east:true,rescue:2,gears:2,won:true,lit:true,lantern:true,done:true,pin:true,bottle:true};save.field.cleared.push(10);
   save.roads.won.push(9);save.roads.strait={step:9,beam:'blue'};
@@ -3660,6 +3656,9 @@ for(const reply of ['map','warn'])test(engineName+' / The First Bell, both distr
   save.field.cleared.push(13);save.area='emberdeep';save.kiln={arrived:true};
   // The lift landing on the original city map, before adding the outer workshops.
   save.bookmark={scene:'emberdeep',road:-1,x:32,y:45,dir:'up'};
+  return save
+}
+async function startBellStory(context,options,save){
   await context.addInitScript(save=>{
    if(window!==window.top||localStorage.getItem('scanbornLostChartV1'))return;
    const lead={barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:67,xp:10,attack:23,defence:19};
@@ -3693,8 +3692,17 @@ for(const reply of ['map','warn'])test(engineName+' / The First Bell, both distr
    if(result!==expected)throw Error(id+' reached '+result+' instead of '+expected)
   },[id,expected]);
   const reload=async()=>{await page.reload({waitUntil:'domcontentloaded'});frame=await story()};
-  const status=()=>frame.evaluate(()=>[scene,objective().target,progress.kiln.chips.length,progress.kiln.used,walkable(player.x,player.y)]);
-  const explore=async (size,count,finds)=>frame.evaluate(([size,count,finds])=>{
+  return {page,errors,tap,visit,reload,run:(...args)=>frame.evaluate(...args)}
+}
+
+for(const reply of ['map','warn'])test(engineName+' / The First Bell, both districts, the Crucible and a signal '+(reply==='map'?'home':'below'),{timeout:160000},async()=>{
+ const [,options]=profiles.find(([name])=>/portrait/.test(name))||profiles[0];
+ const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ try{
+  await isolate(context);
+  const {page,errors,tap,visit,reload,run}=await startBellStory(context,options,emberdeepCheckpoint(reply));
+  const status=()=>run(()=>[scene,objective().target,progress.kiln.chips.length,progress.kiln.used,walkable(player.x,player.y)]);
+  const explore=async (size,count,finds)=>run(([size,count,finds])=>{
    if(world.W!==size)throw Error(scene+' width '+world.W);
    const reach=(o,page)=>{
     go(o.kind);
@@ -3708,7 +3716,7 @@ for(const reply of ['map','warn'])test(engineName+' / The First Bell, both distr
    for(const o of firstBell.items().filter(o=>o.action==='Rest'))reach(o,'rest');
    for(const o of chips)reach(o,'find')
   },[size,count,finds]);
-  assert.deepEqual(await frame.evaluate(()=>[scene,player.x,player.y,progress.star.reply]),['emberdeep',80,45,reply]);
+  assert.deepEqual(await run(()=>[scene,player.x,player.y,progress.star.reply]),['emberdeep',80,45,reply]);
   await visit('kilnCinder','dialogue');
   const m=reply==='map',sides=m?['west','east']:['east','west'];
   const glass=async()=>{for(const key of ['Left','Centre','Centre','Right','Right','Right'])await tap(key)};
@@ -3718,7 +3726,7 @@ for(const reply of ['map','warn'])test(engineName+' / The First Bell, both distr
    await visit(w?'glassBench':'cableBench',w?'glass':'cable');
    await (w?glass:wire)();await tap('Explore');
    await visit(side+'Tank','quench');await tap('Hint');
-   await frame.evaluate(()=>{
+   await run(()=>{
     for(let n=0;n<24&&!modal.solved;n++){
      const pair=nextTowerPour(modal);
      if(!pair)throw Error('No solution for '+modal.side);
@@ -3735,10 +3743,10 @@ for(const reply of ['map','warn'])test(engineName+' / The First Bell, both distr
   await tap('Practise the wall');await tap('Strike');await tap('Strike');await tap('Guard');
   await tap('Try again');await tap('Strike');await tap('Strike');await tap('Rain');await tap('Bell map');
   await explore(161,10,20);await tap('Keep exploring');await tap('Bell map');await tap('Heal · Kit ×20');
-  await visit('tin','dialogue');await visit('kilnRiven','dialogue');await frame.evaluate(()=>{while(modal?.type==='dialogue')advance()});
+  await visit('tin','dialogue');await visit('kilnRiven','dialogue');await run(()=>{while(modal?.type==='dialogue')advance()});
   await tap('Explore');await reload();
   assert.deepEqual(await status(),['emberdeep','firstBell',20,1,true]);
-  await visit('firstBell','dialogue');await frame.evaluate(()=>{while(modal?.type==='dialogue')advance()});
+  await visit('firstBell','dialogue');await run(()=>{while(modal?.type==='dialogue')advance()});
   await tap('Follow the sound');await visit('kilnDoor','crucible');
   await visit('hullPrint','print');await tap('Paper');await tap('Chalk');await tap('Lift');
   await reload();assert.deepEqual(await status(),['crucible','echoForge',20,1,true]);
@@ -3748,17 +3756,113 @@ for(const reply of ['map','warn'])test(engineName+' / The First Bell, both distr
   await visit('bastion','dialogue');
   // The arena suite handles combat. Exercise the saved result and both
   // continuations through the existing story and journal screens here.
-  await frame.evaluate(()=>{openPanel('trainingBattle',{kiln:true});endKilnBattle(true);while(modal?.type==='dialogue')advance()});
+  await run(()=>{openPanel('trainingBattle',{kiln:true});endKilnBattle(true);while(modal?.type==='dialogue')advance()});
   await tap(m?'1   ·   Send it home':'2   ·   Send it below');
-  await tap('Listen');await frame.evaluate(()=>{while(modal?.type==='dialogue')advance()});
+  await tap('Listen');await run(()=>{while(modal?.type==='dialogue')advance()});
   await reload();
-  assert.deepEqual(await frame.evaluate(()=>[scene,progress.kiln.done,progress.kiln.call,progress.kiln.token,progress.kiln.chips.length]),
+  assert.deepEqual(await run(()=>[scene,progress.kiln.done,progress.kiln.call,progress.kiln.token,progress.kiln.chips.length]),
    ['crucible',true,m?'home':'below',true,32]);
   await visit('outKiln','emberdeep');await visit('firstBell','kilnEnd');await tap('Start Route 14');
-  assert.deepEqual(await frame.evaluate(()=>[scene,progress.roads.active]),['trail',13]);
+  assert.deepEqual(await run(()=>[scene,progress.roads.active]),['trail',13]);
   await visit('westRoad','emberdeep');
-  assert.equal(await frame.evaluate(()=>walkable(player.x,player.y)),true);
+  assert.equal(await run(()=>walkable(player.x,player.y)),true);
   assert.deepEqual((await collection(page)).map(m=>m.barcode),['FIRST-HUNT']);
   assert.deepEqual(errors,[])
+ }finally{await context.close()}
+});
+
+for(const call of ['home','below'])test(engineName+' / Moonpetal Way, The Waiting Shore and the First Bell sent '+call,{timeout:160000},async()=>{
+ const [,options]=profiles.find(([name])=>/portrait/.test(name))||profiles[0];
+ const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ try{
+  await isolate(context);
+  const home=call==='home',save=emberdeepCheckpoint(home?'map':'warn');
+  save.kiln={arrived:true,met:true,cooled:['west','east'],rung:true,won:true,found:true,token:true,done:true,call};
+  if(!home){
+   // A completed pass and a bookmark on the old 161-tile causeway.
+   save.roads.won.push(13);save.roads.active=13;
+   save.bookmark={scene:'trail',road:13,x:137,y:19,dir:'right'}
+  }
+  const {page,errors,tap,visit,reload,run}=await startBellStory(context,options,save);
+  if(home){
+   await visit('firstBell','kilnEnd');await tap('Start Route 14');await tap('Answer the bell');
+   await run(()=>{for(let i=0;i<950&&(step||route.length||arrive);i++)moveFrame(160)})
+  }else{
+   assert.equal(await run(()=>progress.roads.petal.legacy),true);
+   await visit('eastRoad','moonWay');await visit('petalStop0','chime')
+  }
+  assert.deepEqual(await run(()=>[scene,world.W,world.H,walkable(player.x,player.y),modal.page,modal.home]),
+   ['trail',256,116,true,'chime',home]);
+  const chime=async()=>{for(const key of home?['Low','Low','Low','High']:['High','High','High','Low'])await tap(key)};
+  await chime();await tap('Explore');
+  await visit('petalPearl0','find');await tap('Keep exploring');await tap('Petal map');await tap('Heal · Kit ×1');
+  await visit('petalHalt0','halt');await tap('Travel');await tap('Log');await tap('▷  Bell landing');
+  await tap('Replay puzzle');await chime();await tap('Log');await tap('Rivals');await tap('Finds');await tap('Route');
+  await reload();
+  assert.deepEqual(await run(()=>[progress.roads.petal.used,progress.roads.petal.halts,progress.roads.petal.step]),[1,[0],1]);
+  // Reach each landmark using the real terrain and challenge previews.
+  // The arena tests cover combat, rewards and rematches.
+  const end=await run(home=>{
+   function reach(dest,expected){
+    go(dest);
+    for(let i=0;i<950&&(step||route.length||arrive);i++)moveFrame(160);
+    const result=modal?.page||modal?.type||scene;
+    if(result!==expected)throw Error(dest+' reached '+result+' instead of '+expected);
+    draw()
+   }
+   const keys=[[],[home?0:2,1,1,1],[0,2],[1,0,2],[home?2:0,1],[2,0,1],[0,1,0,1,2],[0,2],[1,1]];
+   for(let n=0;n<10;n++){
+    if(n>0&&n<9){
+     reach('petalStop'+n,['','tracks','sluice','fold','tune','plate','weave','lamps','span'][n]);
+     for(const k of keys[n])moonpetalWay.key(String(k+1));
+     if(modal.page!=='entry')throw Error('Puzzle '+n);
+     draw()
+    }
+    reach('petal_'+petalCrew[n],'duel');
+    if(n===4)reach('petal_hen','duel');
+    if(n===9)reach('petal_finn','duel');
+    reach('petalHalt'+n,'halt');
+    for(let j=n*3;j<n*3+3;j++)if(j!==0)reach('petalPearl'+j,'find');
+    if(n===2)reach('petalPearl30','find');
+    if(n===6)reach('petalPearl31','find');
+    if(n===9)break;
+    reach('roadRival'+(n||''),'rivalIntro');
+    if(home){
+     openPanel('roadBattle',{i:13,n});endRouteBattle(13,true);
+     if(roadWins(13)!==n+1)throw Error('Checkpoint '+n)
+    }
+   }
+   return [roadGoal().target,progress.roads.petal.found.length,progress.roads.petal.halts.length]
+  },home);
+  assert.deepEqual(end,['petalStop9',32,10]);
+  if(home)assert.deepEqual(await run(async()=>{
+   const squads=[...petalCrew.map(k=>'petal:'+k),...roadRivals().map(o=>rivalId(13,o.n))];
+   const names=[...new Set(squads.flatMap(id=>chartHost.plan(id).names))];
+   await Promise.all(names.map(n=>images[n]?.decode()));
+   return names.filter(n=>!images[n]?.naturalWidth)
+  }),[],'All 21 rival teams have working portraits');
+  await tap('See the ferry');await tap('Back to Finds');await tap('Rest');
+  await tap('Ride 1 · Bell landing');await tap('Travel');await tap('Ride 10 · Waiting shore');
+  assert.deepEqual(await run(()=>[player.x,player.y,modal.page]),[242,40,'halt']);
+  await visit('roadNote','chartNote');
+  assert.match(await run(()=>atlasInfo({index:27}).top),home?/OPEN$/:/CLEARED$/);
+  assert.equal(await run(()=>{
+   openPanel('title');draw();closePanel();
+   return routesCleared(progress.roads)
+  }),home?13:14);
+  if(home)assert.deepEqual(await run(()=>{
+   travelKnown(14);return [scene,districtVisited(14),atlasInfo({index:28}).action==='Travel here']
+  }),['trail',false,false]);
+  await visit(home?'eastRoad':'petalStop9','send');
+  for(const key of home?['Left','Both','Right','Left']:['Right','Both','Left','Right'])await tap(key);
+  assert.equal(await run(()=>progress.roads.petal.step),10);
+  await reload();assert.match(await run(()=>atlasInfo({index:27}).top),/CLEARED$/);
+  await visit('eastRoad','moonWay');await tap('Step ashore');
+  const guide=home?'springLyra':'springRiven';
+  assert.deepEqual(await run(()=>[scene,objective().target,progress.kiln.call,progress.kiln.token,progress.roads.petal.found.length,progress.roads.notes.includes(13)]),
+   ['wellspring',guide,call,true,32,true]);
+  await visit(guide,'dialogue');assert.match(await run(()=>modal.lines[0]),/paper boat/i);
+  await visit('moonstone','trail');await visit('westRoad','emberdeep');
+  assert.deepEqual((await collection(page)).map(m=>m.barcode),['FIRST-HUNT']);assert.deepEqual(errors,[])
  }finally{await context.close()}
 });

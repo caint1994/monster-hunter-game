@@ -1388,17 +1388,25 @@ function focusAtlas(d,index){
  d.index=(index+atlasSize())%atlasSize();
  [d.x,d.y]=atlasSpot(d.index);sayLive(atlasInfo(d).name)
 }
+// The ninth checkpoint opens the last shore. The ferry completes the crossing.
+function routeCleared(i,s=progress.roads){
+ return s.won.includes(i)&&(i!==13||!s.petal||s.petal.legacy||s.petal.step===10)
+}
+function routesCleared(s){
+ return s.won.length-Number(s.won.includes(13)&&!routeCleared(13,s))
+}
 function atlasInfo(d){
  if(!Number.isInteger(d.index)||d.index<0||d.index>=atlasSize())return {name:'',action:'Unavailable',fn:null};
  const i=Math.floor(d.index/2),s=progress.roads;
  const info={fn:null};
  if(d.index%2){
-  const way=crossings[i],unlocked=roadOpen(i),won=s.won.includes(i),here=s.active===i;
+  const way=crossings[i],unlocked=roadOpen(i),won=routeCleared(i,s),here=s.active===i;
   const back=districtVisited(i+1)&&districtIndex()===i+1;
   info.name=way.name;
   info.top='ROUTE '+way.number+'   ·   '+(won?'CLEARED':unlocked?'OPEN':'LOCKED');
   info.line=districts[i].name+'  →  '+districts[i+1].name;
   info.detail=unlocked?roadWins(i)+'/'+rivalCount(i)+' rivals   ·   '+(s.notes.includes(i)?'Chart scrap found':'1 chart scrap'):districts[i].goal;
+  if(unlocked&&i===13)info.detail=(roadWins(i)+(s.petal?.rivals?.length||0))+'/21 rivals   ·   '+(s.petal?.step||0)+'/10 shore stops';
   info.action=here?'Return to route':unlocked?'Walk Route '+way.number:'Route locked';
   if(unlocked)info.fn=here?closePanel:()=>takeRoad(i,back);
  }else{
@@ -1508,7 +1516,7 @@ function atlasScreen(d){
  const info=atlasInfo(d),s=progress.roads,small=b-A<209;
  g.fillStyle='#09192c';g.fillRect(0,0,W,H);
  text('World map',17,y*.47,Math.min(22,W*.049),cream,'left',900,W*.313);
- text(s.won.length+'/'+crossings.length+' routes  ·  '+s.notes.length+'/'+crossings.length+' scraps',W-56,y*.47,W<440?12:14,aqua,'right',700,W*.45);
+ text(routesCleared(s)+'/'+crossings.length+' routes  ·  '+s.notes.length+'/'+crossings.length+' scraps',W-56,y*.47,W<440?12:14,aqua,'right',700,W*.45);
  closeButton(W-29,y*.47,dismissAtlas);
  box(x,y,w,h,14,'#103555','#46768c',1.5);
  g.save();g.beginPath();g.roundRect(x+1,y+1,w-2,h-2,13);g.clip();
@@ -1522,7 +1530,7 @@ function atlasScreen(d){
  };
  for(let k=0;k<atlasSize();k++){
   const [a,v]=atlasSpot(k),tx=l+z*a,ty=u+z*v,selected=k===d.index;
-  const node=!(k%2),isHere=k===here,ok=node?districtVisited(k/2):s.won.includes(k>>1);
+  const node=!(k%2),isHere=k===here,ok=node?districtVisited(k/2):routeCleared(k>>1,s);
   const edge=selected?gold:isHere||ok?aqua:'#b7cde0';
   if(node){
    const name=districts[k/2].name,sz=clamp(z*21,10,17),width=Math.min(196*z,name.length*sz*.65+14);
@@ -1697,7 +1705,7 @@ function startScreen(){
  const half=(S-8)*.54;
  button(L,start,half,row,'Preview the finale',previewFinale,'sea');
  button(L+half+8,start,S-half-8,row,'World map',openAtlas,'subtle');
- const status=s.finale?.done?'Journey complete   ·   '+s.roads.notes.length+' / '+crossings.length+' scraps':playing?(road<0?areaNames[s.area]:crossings[road].name)+'   ·   '+s.roads.won.length+'/'+crossings.length+' routes cleared':districts.length+' regions   ·   '+crossings.length+' routes';
+ const status=s.finale?.done?'Journey complete   ·   '+s.roads.notes.length+' / '+crossings.length+' scraps':playing?(road<0?areaNames[s.area]:crossings[road].name)+'   ·   '+routesCleared(s.roads)+'/'+crossings.length+' routes cleared':districts.length+' regions   ·   '+crossings.length+' routes';
  text(status,cx,(main+row+4+start)/2+1,12,cream,'center',700,S);
  text('CHAPTER PREVIEWS   ·   NO SAVE OR EXP',cx,(start+row+base)/2+1,11,dim,'center',800,S);
  const labels=[['Duskport',previewDusk],['Starfall Isles',previewStar],['The Undersea',previewDeep],['Emberdeep',previewKiln],['The Wellspring',previewOrigin]];
@@ -1713,7 +1721,7 @@ function startScreen(){
 function roadPanel(d){
  const {i,n=0}=d,trainer=routeTrainer(i,n),way=crossings[i],clear=d.type==='routeClear',note=d.type==='chartNote';
  const {x,y,w,h,cx,b}=centered(440,note?353:444),small=h<382,S=w-32,L=x+16;
- const txt=note?'Chart scrap  '+way.number:clear?(progress.roads.won.includes(i)?way.name+' cleared':roadWins(i)+' / '+rivalCount(i)+' rivals beaten'):trainer.name;
+ const txt=note?'Chart scrap  '+way.number:clear?(routeCleared(i)?way.name+' cleared':roadWins(i)+' / '+rivalCount(i)+' rivals beaten'):trainer.name;
  text('ROUTE '+way.number+'   ·   '+way.name.toUpperCase(),L,y+24,12,aqua,'left',800,S-36);
  closeButton(x+w-29,y+25);
  text(txt,cx,y+(small?52:64),small?20:24,cream,'center',900,S);
@@ -1776,7 +1784,8 @@ function roadPanel(d){
  }
  const trench=clear&&i===11&&pearlTrench.tracing();
  const rift=clear&&i===12&&cinderfallRift.tracing();
- const l1=clear?trainer.name+(d.again?' · Rematch won':trench||rift?' · Victory':progress.roads.won.includes(i)?' · Route open':' · Victory'):useHostArena()?'Your squad faces all three, one at a time.':'Tideclaw faces all three, one at a time.';
+ const petal=clear&&i===13&&moonpetalWay.tracing();
+ const l1=clear?trainer.name+(d.again?' · Rematch won':trench||rift||petal?' · Victory':progress.roads.won.includes(i)?' · Route open':' · Victory'):useHostArena()?'Your squad faces all three, one at a time.':'Tideclaw faces all three, one at a time.';
  const fire=clear&&i===2&&cut.fire();
  const thorns=clear&&i===3&&fern.tangled();
  const stalled=clear&&i===4&&copper.fault();
@@ -1786,10 +1795,10 @@ function roadPanel(d){
  const lanterns=clear&&i===8&&lanternMarsh.tracing();
  const missing=clear&&(i===6&&cloudwalk.tracing()||i===7&&foundryRun.tracing());
  const blackout=clear&&i===0&&pier.outage(),surge=clear&&i===1&&steps.surge();
- const l2=rift?'Someone Came Back':trench?'The Fourth Knock':shoal?'The Second Passenger':ferry?'The Missing Minute':lanterns?'The Borrowed Lights':missing?'The Missing Flight':distress?'The Ghost Transmission':stalled?'Emergency stop! Sparks on the east line.':thorns?'Thorns cover the east bridge!':fire?'Fire has cut off the east bridge!':surge?'A whirlpool is tearing up the causeway!':blackout?'The ferry lights just went out!':clear?(progress.roads.won.includes(i)?roadClues[i][0]:'Your team keeps its remaining HP.'):useHostArena()?(previewMode?'Preview battle · No EXP or rewards.':'Win to earn squad EXP and Seeker EXP.'):'Use Guard before a heavy hit. Follow the gold move.';
+ const l2=petal?'The Waiting Shore':rift?'Someone Came Back':trench?'The Fourth Knock':shoal?'The Second Passenger':ferry?'The Missing Minute':lanterns?'The Borrowed Lights':missing?'The Missing Flight':distress?'The Ghost Transmission':stalled?'Emergency stop! Sparks on the east line.':thorns?'Thorns cover the east bridge!':fire?'Fire has cut off the east bridge!':surge?'A whirlpool is tearing up the causeway!':blackout?'The ferry lights just went out!':clear?(progress.roads.won.includes(i)?roadClues[i][0]:'Your team keeps its remaining HP.'):useHostArena()?(previewMode?'Preview battle · No EXP or rewards.':'Win to earn squad EXP and Seeker EXP.'):'Use Guard before a heavy hit. Follow the gold move.';
  text(l1,cx,bottom+(small?18:23),15,aqua,'center',700,S);
  text(l2,cx,bottom+(small?40:50),14,cream,'center',600,S);
- text(rift||trench||shoal||ferry||lanterns||missing?roadGoal().title:distress?aurora.goal().title:stalled?'Check in with the engineer by the rails.':thorns?'Find the forester by the bridge.':fire?'A torn barcode was found by the furnace.':surge?'Coralith broke free of a salvage barcode.':blackout?'Voltrix has escaped at the generator.':clear?(progress.roads.won.includes(i)?roadClues[i][1]:'Visit Town to heal or use a potion.'):'Rival '+(n+1)+' of '+rivalCount(i)+'  ·  '+districts[i+1].name,cx,bottom+(small?59:74),clear?14:13,clear?cream:dim,'center',600,S);
+ text(petal||rift||trench||shoal||ferry||lanterns||missing?roadGoal().title:distress?aurora.goal().title:stalled?'Check in with the engineer by the rails.':thorns?'Find the forester by the bridge.':fire?'A torn barcode was found by the furnace.':surge?'Coralith broke free of a salvage barcode.':blackout?'Voltrix has escaped at the generator.':clear?(progress.roads.won.includes(i)?roadClues[i][1]:'Visit Town to heal or use a potion.'):'Rival '+(n+1)+' of '+rivalCount(i)+'  ·  '+districts[i+1].name,cx,bottom+(small?59:74),clear?14:13,clear?cream:dim,'center',600,S);
  const by=b-(small?55:66),bh=small?41:47;
  if(clear){
   const next=roadGoal();
@@ -1804,12 +1813,12 @@ function roadJournal(){
  text(districts[i].name+'   →   '+districts[i+1].name,cx,y+57,14,aqua,'center',700,S);
  const base=b-14-r*4-24;
  if(!small){
-  text(i===12?(roadWins(i)+s.rift.rivals.length)+' / 20 rivals beaten':i===11?(roadWins(i)+s.trench.rivals.length)+' / 18 rivals beaten':i===10?(roadWins(i)+s.shoals.rivals.length)+' / 17 rivals beaten':i===9?(roadWins(i)+s.strait.rivals.length)+' / 15 rivals beaten':i===8?(roadWins(i)+s.marsh.rivals.length)+' / 14 rivals beaten':i===7?(roadWins(i)+s.foundry.rivals.length)+' / 12 rivals beaten':i===6?(roadWins(i)+s.cloud.rivals.length)+' / 10 rivals beaten':roadWins(i)+' / '+rivalCount(i)+' rivals beaten',l,y+93,16,cream);
+  text(i===13?(roadWins(i)+s.petal.rivals.length)+' / 21 rivals beaten':i===12?(roadWins(i)+s.rift.rivals.length)+' / 20 rivals beaten':i===11?(roadWins(i)+s.trench.rivals.length)+' / 18 rivals beaten':i===10?(roadWins(i)+s.shoals.rivals.length)+' / 17 rivals beaten':i===9?(roadWins(i)+s.strait.rivals.length)+' / 15 rivals beaten':i===8?(roadWins(i)+s.marsh.rivals.length)+' / 14 rivals beaten':i===7?(roadWins(i)+s.foundry.rivals.length)+' / 12 rivals beaten':i===6?(roadWins(i)+s.cloud.rivals.length)+' / 10 rivals beaten':roadWins(i)+' / '+rivalCount(i)+' rivals beaten',l,y+93,16,cream);
   text((s.notes.includes(i)?'✓  ':'')+'Chart scrap    ·    '+s.notes.length+' of '+crossings.length+' found',l,y+120,14,dim)
  }
  button(l,base,S,r,q.title,()=>go(q.target));
- const sideBattle=i===12?['Rift rivals',()=>openPanel('map',{tab:1})]:i===11?['Trench rivals',()=>openPanel('map',{tab:1})]:i===10?['Island rivals',()=>openPanel('map',{tab:1})]:i===0&&roadWins(i)>0?['Angler Nori',()=>go('pierAngler')]:['Visit rival',()=>go(s.won.includes(i)?'roadRival':roadGoal().target)];
- const spots=[['World map',openAtlas],[i===0?'Pier map':i===1?'Steps map':i===2?'Cut map':i===3?'Fern map':i===4?'Rail map':i===5?'Spine map':i===6?'Sky map':i===7?'Run map':i===8?'Marsh map':i===9?'Strait map':i===10?'Shoals map':i===11?'Trench map':i===12?'Rift map':'Area map',()=>openPanel('map')],sideBattle,['Chart scrap',()=>go('roadNote')],['Field guide',()=>openPanel('guide')],[previewMode?'Exit preview':'Title screen',()=>{remember(true);openPanel('title')}]];
+ const sideBattle=i===13?['Shore rivals',()=>openPanel('map',{tab:1})]:i===12?['Rift rivals',()=>openPanel('map',{tab:1})]:i===11?['Trench rivals',()=>openPanel('map',{tab:1})]:i===10?['Island rivals',()=>openPanel('map',{tab:1})]:i===0&&roadWins(i)>0?['Angler Nori',()=>go('pierAngler')]:['Visit rival',()=>go(s.won.includes(i)?'roadRival':roadGoal().target)];
+ const spots=[['World map',openAtlas],[i===0?'Pier map':i===1?'Steps map':i===2?'Cut map':i===3?'Fern map':i===4?'Rail map':i===5?'Spine map':i===6?'Sky map':i===7?'Run map':i===8?'Marsh map':i===9?'Strait map':i===10?'Shoals map':i===11?'Trench map':i===12?'Rift map':i===13?'Petal map':'Area map',()=>openPanel('map')],sideBattle,['Chart scrap',()=>go('roadNote')],['Field guide',()=>openPanel('guide')],[previewMode?'Exit preview':'Title screen',()=>{remember(true);openPanel('title')}]];
  spots.forEach(([label,fn],n)=>button(l+(n%2)*(w2+8),base+(1+Math.floor(n/2))*(r+8),w2,r,label,fn,n<2?'sea':'subtle'))
 }
 ;
