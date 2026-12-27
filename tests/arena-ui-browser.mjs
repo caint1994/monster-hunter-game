@@ -530,14 +530,19 @@ test('Founders shows the private standing and public profile notice, opens paged
   assert.equal(await page.locator('#arenaLeaders b').count(),0);
   assert.match(await page.locator('#arenaLeaders').textContent(),/<b>Text only<\/b>/);
   assert.ok(await page.locator('#foundersNext').isDisabled());
-  for(const width of [320,390,430]){
-   await page.setViewportSize({width,height:844});
-   await checkLobbyWidth(page);
-   const rows=await page.locator('#arenaLeaders .founders-score span').evaluateAll(nodes=>nodes.map(n=>{
-    const pos=new Range();pos.selectNodeContents(n);
-    return {lines:pos.getClientRects().length,fits:n.parentNode.scrollWidth<=n.parentNode.clientWidth};
-   }));
-   assert.deepEqual(rows,[{lines:1,fits:true},{lines:2,fits:true},{lines:1,fits:true}]);
+  // A platform's default font can make Grandmaster wider than 85px.
+  // Repeat the checks with wider lettering even on narrow-font runners.
+  for(const spacing of ['normal','1.4px']){
+   await page.locator('#arenaLeaders').evaluate((el,value)=>{el.style.letterSpacing=value;},spacing);
+   for(const width of [320,390,430]){
+    await page.setViewportSize({width,height:844});
+    await checkLobbyWidth(page);
+    const rows=await page.locator('#arenaLeaders .founders-score span').evaluateAll(nodes=>nodes.map(n=>{
+     const pos=new Range();pos.selectNodeContents(n);
+     return {lines:pos.getClientRects().length,fits:n.parentNode.scrollWidth<=n.parentNode.clientWidth};
+    }));
+    assert.deepEqual(rows,[{lines:1,fits:true},{lines:2,fits:true},{lines:1,fits:true}]);
+   }
   }
   await page.click('#foundersPrev');
   assert.ok(await page.locator('#foundersPrev').isDisabled());

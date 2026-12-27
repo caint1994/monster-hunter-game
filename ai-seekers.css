@@ -210,7 +210,8 @@
 .founders-board #arenaLeaders {margin:0;padding:0;list-style:none;display:grid;gap:7px}
 .founders-board #arenaLeaders li {
   display:grid;
-  grid-template-columns:26px 40px minmax(0,1fr) 85px;
+  /* Let the longest word set a lower bound, including with wider system fonts. */
+  grid-template-columns:26px 40px minmax(0,1fr) minmax(min-content,85px);
   align-items:center;
   gap:6px;
   padding:9px;
@@ -234,12 +235,12 @@
 .founders-portrait .seeker-avatar-placeholder {font-size:0}
 .founders-portrait+div strong {display:block;color:#fff;font-size:.93rem;line-height:1.15}
 .founders-portrait+div span {font-size:.77rem;color:#b4d0ea}
-.founders-board .founders-score {font-size:.72rem;line-height:1.12;overflow-wrap:normal}
+.founders-board .founders-score {font-size:.72rem;line-height:1.12;overflow-wrap:normal;word-break:normal;padding-inline:1px}
 .founders-board .founders-score strong {font-size:1.04rem;margin-bottom:3px}
 .founders-stats {grid-column:1/-1;border-top:1px solid #314969;padding-top:5px;color:#e2efff;font-size:.77rem;text-align:center}
 .founders-stats span {display:block;color:#b3cce4}
 @media (max-width:360px) {
-  .founders-board #arenaLeaders li {padding:7px;gap:5px;grid-template-columns:22px 32px minmax(0,1fr) 78px}
+  .founders-board #arenaLeaders li {padding:7px;gap:5px;grid-template-columns:22px 32px minmax(0,1fr) minmax(min-content,78px)}
   .founders-board .founders-score {font-size:.69rem}
   .founders-portrait {width:32px;height:48px}
   .founders-portrait .seeker-raster-avatar {width:35px}
