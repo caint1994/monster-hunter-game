@@ -78,7 +78,9 @@ const shoalCrews=['nia','bram','liv','orin','suki','pax','vera','sol','fin'];
 const newShoals=()=>({step:0,letter:null,rivals:[],found:[],used:0});
 const trenchCrews=['ada','beck','mira','joss','ren','vera','sol','tama','orin','lu'];
 const newTrench=()=>({step:0,rivals:[],found:[],used:0,docks:[],legacy:false});
-const newRoads=()=>({trench:newTrench(),shoals:newShoals(),strait:newStrait(),marsh:newMarsh(),foundry:newRun(),cloud:newCloud(),aurora:newAurora(),copper:newCopper(),fern:newFern(),cut:newCut(),steps:newSteps(),won:[],beaten:[],notes:[],active:-1,back:false,pier:{power:false,angler:false,found:[],used:0}});
+const riftCrews=['inez','moss','wren','ruy','lina','bram','ida','nell','hal','roza','cal'];
+const newRift=()=>({step:0,rivals:[],found:[],used:0,halts:[],legacy:false});
+const newRoads=()=>({rift:newRift(),trench:newTrench(),shoals:newShoals(),strait:newStrait(),marsh:newMarsh(),foundry:newRun(),cloud:newCloud(),aurora:newAurora(),copper:newCopper(),fern:newFern(),cut:newCut(),steps:newSteps(),won:[],beaten:[],notes:[],active:-1,back:false,pier:{power:false,angler:false,found:[],used:0}});
 function restoreRoads(data){
  const r=newRoads();
  // Before routes existed, reaching the coast by ferry was the first crossing.
@@ -229,6 +231,18 @@ function restoreRoads(data){
   p.found=ids(v?.found,n===8?28:3*(n+1));
   if(Number.isInteger(v?.used))p.used=clamp(v.used,0,p.found.length)
  }
+ // Retain earned checkpoints from the previous crossing. A completed
+ // route stays open, even when revisiting to investigate the carriage.
+ if(crossings[12]&&r.won.includes(11)){
+  const p=r.rift,v=s.rift,clear=r.won.includes(12),n=clear?9:r.beaten[12]||0;
+  p.legacy=clear&&(!v||v.legacy===true);
+  if(Number.isInteger(v?.step)&&v.step>=0&&v.step<=n+1)p.step=v.step;
+  if(Array.isArray(v?.rivals))p.rivals=riftCrews.filter((id,k)=>Math.min(k,9)<=n&&v.rivals.includes(id));
+  const indices=(items,max)=>Array.isArray(items)?Array.from({length:max},(_,k)=>k).filter(k=>items.includes(k)):[];
+  p.halts=indices(v?.halts,n+1);
+  p.found=indices(v?.found,3*(n+1));
+  if(Number.isInteger(v?.used))p.used=clamp(v.used,0,p.found.length)
+ }
  if(Number.isInteger(s.active)&&crossings[s.active]&&s.active<=r.won.length){
   r.active=s.active;r.back=!!s.back&&r.won.includes(s.active)
  }
@@ -325,6 +339,10 @@ function placeRoad(resume){
   progress.roads.trench??=restoreRoads(progress).trench;
   pearlTrench.setNames()
  }
+ if(i===12){
+  progress.roads.rift??=restoreRoads(progress).rift;
+  cinderfallRift.setNames()
+ }
  areaNames.trail='R'+d.number+'  ·  '+d.name;
  for(const o of roadRivals())names[o.kind]=routeTrainer(i,o.n).name;
  const x=back?roadWidth(i)-7:won.includes(i)?(resume?roadWidth(i)-9:6):i===0&&progress.roads.pier.power?31:i===1&&progress.roads.steps.clear?67:roadWins(i)?rivalX(i,roadWins(i)-1)+3:6;
@@ -337,6 +355,7 @@ function placeRoad(resume){
  if(i===9&&!resume&&!back&&!roadWins(i)&&!progress.roads.strait.step)beaconStrait.arrive();
  if(i===10&&!resume&&!back&&!roadWins(i)&&!progress.roads.shoals.step)mirrorShoals.arrive();
  if(i===11&&!resume&&!back&&!roadWins(i)&&!progress.roads.trench.step)pearlTrench.arrive();
+ if(i===12&&!resume&&!back&&!roadWins(i)&&!progress.roads.rift.step)cinderfallRift.arrive();
  hasMoved=true
 }
 function leaveRoad(east){
@@ -362,9 +381,9 @@ function travelKnown(i){
 // IDs without a suffix keep the original route leader and seeded lineup.
 function rivalCount(i){return 2+Math.round(8*i/14)}
 // Subsequent crossings keep their original growth curve once it overtakes the Steps.
-function roadWidth(i){return i===0?63:i===5?120:i===6?128:i===7?144:i===8?160:i===9?176:i===10?192:i===11?216:Math.max(95+i,57+8*i)}
+function roadWidth(i){return i===0?63:i===5?120:i===6?128:i===7?144:i===8?160:i===9?176:i===10?192:i===11?216:i===12?240:Math.max(95+i,57+8*i)}
 function rivalX(i,n){
- if(i===11)return 18+24*n;
+ if(i===11||i===12)return 18+24*n;
  if(i===10)return 16+22*n;
  return 16+Math.round(n*(roadWidth(i)-32)/(rivalCount(i)-1))
 }
@@ -400,12 +419,13 @@ function roadObjects(){
   sign('westRoad',i===1?'Brinebell Cove':i===3?'Emberfall':districts[i].name,4,roadY(i,4),'Travel'),
   sign('eastRoad',districts[i+1].name,east,roadY(i,east),'Travel'),
   sign('roadNote',notes.includes(i)?'Chart scrap ✓':'Chart scrap',world.post.x,world.post.y,notes.includes(i)?'Read':'Look',42,31),
-  ...(i===0?pier.objects():i===1?steps.objects():i===2?cut.objects():i===3?fern.objects():i===4?copper.objects():i===5?aurora.objects():i===6?cloudwalk.objects():i===7?foundryRun.objects():i===8?lanternMarsh.objects():i===9?beaconStrait.objects():i===10?mirrorShoals.objects():i===11?pearlTrench.objects():[])]
+  ...(i===0?pier.objects():i===1?steps.objects():i===2?cut.objects():i===3?fern.objects():i===4?copper.objects():i===5?aurora.objects():i===6?cloudwalk.objects():i===7?foundryRun.objects():i===8?lanternMarsh.objects():i===9?beaconStrait.objects():i===10?mirrorShoals.objects():i===11?pearlTrench.objects():i===12?cinderfallRift.objects():[])]
 }
 function roadGoal(){
  const {active:i,won,back}=progress.roads,n=roadWins(i);
  if(i===10&&mirrorShoals.tracing())return mirrorShoals.goal();
  if(i===11&&pearlTrench.tracing())return pearlTrench.goal();
+ if(i===12&&cinderfallRift.tracing())return cinderfallRift.goal();
  if(i===9&&beaconStrait.tracing())return beaconStrait.goal();
  if(i===8&&lanternMarsh.tracing())return lanternMarsh.goal();
  if(i===7&&foundryRun.tracing())return foundryRun.goal();
@@ -425,8 +445,10 @@ function meetRoad(o){
  const s=progress.roads,i=s.active;
  if(i===10&&o.shoal)return mirrorShoals.meet(o);
  if(i===11&&o.trench)return pearlTrench.meet(o);
+ if(i===12&&o.rift)return cinderfallRift.meet(o);
  if(i===10&&o.kind.startsWith('roadRival')&&mirrorShoals.locked(o.n))return go(roadGoal().target);
  if(i===11&&o.kind.startsWith('roadRival')&&pearlTrench.locked(o.n))return go(roadGoal().target);
+ if(i===12&&o.kind.startsWith('roadRival')&&cinderfallRift.locked(o.n))return go(roadGoal().target);
  if(i===9&&o.strait)return beaconStrait.meet(o);
  if(i===9&&o.kind.startsWith('roadRival')&&beaconStrait.locked(o.n))return go(roadGoal().target);
  if(i===8&&o.marsh)return lanternMarsh.meet(o);
@@ -459,6 +481,7 @@ function challengeRoad(i){
  const n=modal.n||0;
  if(i===10&&mirrorShoals.locked(n))return;
  if(i===11&&pearlTrench.locked(n))return;
+ if(i===12&&cinderfallRift.locked(n))return;
  if(i===9&&beaconStrait.locked(n))return;
  if(i===8&&lanternMarsh.locked(n))return;
  if(i===7&&foundryRun.locked(n))return;
@@ -476,6 +499,7 @@ function endRouteBattle(i,won){
  if(won===true){
   if(i===10&&(n>roadWins(i)||mirrorShoals.locked(n)))return;
   if(i===11&&(n>roadWins(i)||pearlTrench.locked(n)))return;
+  if(i===12&&(n>roadWins(i)||cinderfallRift.locked(n)))return;
   if(i===9&&(n>roadWins(i)||beaconStrait.locked(n)))return;
   if(i===8&&(n>roadWins(i)||lanternMarsh.locked(n)))return;
   if(i===7&&(n>roadWins(i)||foundryRun.locked(n)))return;
@@ -520,7 +544,7 @@ function stepsY(x){
  return x<=53?24:24+Math.round((x-53)/2)
 }
 function roadY(i,x){
- if(i===11)return 56+Math.round(5*Math.sin((x-6)*Math.PI/48));
+ if(i===11||i===12)return 56+Math.round(5*Math.sin((x-6)*Math.PI/48));
  if(i===10)return 56+Math.round(6*Math.sin((x-6)*Math.PI/44));
  if(i===9)return 56+Math.round(5*Math.sin((x-6)*Math.PI/36));
  if(i===8){
@@ -560,6 +584,7 @@ function buildRoad(i){
  if(i===8)return lastTrail=buildLanternMarsh();
  if(i===10)return lastTrail=buildMirrorShoals();
  if(i===11)return lastTrail=buildPearlTrench();
+ if(i===12)return lastTrail=buildCinderfallRift();
  if(i===9)return lastTrail=buildBeaconStrait();
  const W=roadWidth(i),H=38,cv=tileCanvas(W*16,H*16),c=cv.getContext('2d'),r=pencil(c),rand=prng(48717+i*5399);
  const [deep,shallow,foam,turf,hi,edge,dust,flag,shade]=routeTones[i],mc='#24213d',light='#fff7c8';
@@ -579,13 +604,11 @@ function buildRoad(i){
  pad(j,post.y,2,1);
  for(let x=0;x<W;x++)for(let y=0;y<H;y++)if(!path.has(x+','+y))blocked.add(x+','+y);
  const centre=x=>roadY(i,clamp(Math.floor(x/16),3,W-4))*16+8;
- const vents=[],falls=[];
+ const falls=[];
  if(i===14){
   dawnTerrain(c,cv,path,post,centre,glints);
  }else if(i===13){
   moonpetalTerrain(c,cv,path,post,centre,glints,falls,surf);
- }else if(i===12){
-  riftTerrain(c,cv,path,post,centre,glints,vents,falls);
  }else{
  r(0,0,W*16,H*16,deep);
  // Ripple bands with irregular shallow banks. Ash, sea, mist or clouds depending on region.
@@ -924,7 +947,7 @@ function buildRoad(i){
  bar(a-4,b-23,8,23,'#794943');bar(a-16,b-32,32,19,'#a3664f');
  r(a-15,b-30,30,14,'#fbdfa2');r(a-11,b-27,12,2,'#995548');r(a-11,b-23,18,1,mc);
  r(a+6,b-21,6,4,flag);lantern(c,a-24,b);
- lastTrail={i,cv,W,H,blocked,surf,glints,vents,falls,post,decor:[]};return lastTrail
+ lastTrail={i,cv,W,H,blocked,surf,glints,falls,post,decor:[]};return lastTrail
 }
 function roadDetails(c,t){
  const r=pencil(c),s=progress.roads,i=s.active;
@@ -940,7 +963,7 @@ function roadDetails(c,t){
  if(i===9)beaconStrait.paint(c,t);
  if(i===10)mirrorShoals.paint(c,t);
  if(i===11)pearlTrench.paint(c,t);
- if(i===12)riftDetails(c,t);
+ if(i===12)cinderfallRift.paint(c,t);
  if(i===13)moonpetalDetails(c,t);
  if(i===14)dawnDetails(c,t);
  for(const [x,y,k] of world.surf){
@@ -961,185 +984,6 @@ function roadDetails(c,t){
   if(!s.won.includes(i))for(let j=0;j<6;j++){
    const v=y+k*(j*7+4);r(x-2,v,5,5,'#62283e');r(x-1,v,3,3,'#ff9663')
   }
- }
-}
-
-// Cinderfall Rift. A cutaway through basalt columns, with pipes fed by
-// the Undersea pumps, bright falls and a copper causeway above the flow.
-function riftTerrain(c,cv,path,post,centre,glints,vents,falls){
- const {width:w,height:h}=cv,r=pencil(c),seed=prng(1447761),n=k=>Math.floor(seed()*k);
- const {sin,cos,round,abs,max,min,sqrt}=Math;
- const dark='#191932',amber='#ffbe4b',white='#fff5ad',aqua='#66f3e4',blue='#2193b7';
- const bed=['#251b3a','#462043','#662540','#962c39','#c8342c','#f44b28','#ff792e','#ffb835','#ffe865','#fff9bb'];
- const rock=[dark,'#28213e','#432845','#5c3450','#86405a','#ba5349','#f87240'];
- const iron=[dark,'#393050','#594065','#91556a','#b48177','#eab685','#ffda8d'];
- const copper=[dark,'#682738','#a6473a','#d16b3a','#fd9b46','#ffd86b','#fffcbb'];
- function oval(x,y,a,b,k){
-  for(let j=-b;j<=b;j++){const d=round(a*sqrt(1-(j/(b+.35))**2));r(x-d,y+j,2*d+1,1,k)}
- }
- function plate(x,y,w,h,p){
-  r(x-1,y-1,w+2,h+2,p[0]);r(x,y,w,h,p[1]);r(x,y,w-2,h-2,p[3]);
-  r(x+1,y+1,w-4,h-4,p[4]);r(x+1,y+1,w-4,1,p[6]);r(x+1,y+2,1,h-5,p[5])
- }
- // Moving seams in the lava are drawn separately, leaving the texture cached.
- const sheet=c.createImageData(w,h),pixels=new Uint32Array(sheet.data.buffer);
- const pixelsFor=bed.map(hex=>{
-  const k=parseInt(hex.slice(1),16),rgba=new Uint8Array([k>>16,k>>8,k,255]);
-  return new Uint32Array(rgba.buffer)[0]
- });
- const axis=Array.from({length:w/2},(_,i)=>centre(i*2));
- for(let y=0;y<h;y+=2)for(let x=0;x<w;x+=2){
-  const u=x+9*sin(y*.13)+6*sin(y*.041+x*.032),v=y+8*sin(x*.035)+7*cos(x*.063+y*.052);
-  const a=sin(u*.093+v*.07)+cos(u*.037-v*.128)+cos(v*.088+u*.018);
-  const b=min(1,abs(y-axis[x/2])/235),j=y*w+x;
-  const col=pixelsFor[max(0,min(8,round(5.29+a*1.16-b*1.57+n(3)*.2)))];
-  pixels[j]=pixels[j+1]=pixels[j+w]=pixels[j+w+1]=col
- }
- c.putImageData(sheet,0,0);
- for(let k=0;k<3200;k++){
-  const x=n(w),y=n(h);
-  r(x,y,n(10)+2,1,k%6?bed[n(3)+4]+'95':white)
- }
- function column(x,y,d,e,col){
-  const offset=round(d*.46);
-  oval(x,y+3,d+3,offset+3,bed[5]);oval(x,y+3,d+1,offset+1,bed[8]);
-  for(let j=-d;j<=d;j++){
-   const shift=offset-round(max(0,abs(j)-d*.39)*.58);
-   const ix=j<=-d+1||j>=d-1?0:j<-d*.4?3:j<=d*.47?2:1;
-   r(x+j,y-e+shift,1,e,col[ix]);
-   r(x+j,y+shift-n(2),1,2,col[ix+3]);
-   if(ix&&j%5===1)r(x+j,y-e+shift+1,1,e*.7,col[ix+1]+'90')
-  }
-  for(let j=-offset;j<=offset;j++){
-   const u=d-round(max(0,abs(j)-offset*.29)*1.18);
-   r(x-u,y-e+j,2*u+1,1,col[0]);r(x-u+1,y-e+j,2*u-1,1,col[j<0?4:3]);
-   if(j===offset)r(x-u,y-e+j,2*u,1,col[5])
-  }
-  for(let k=0;k<d*.6;k++)r(x+n(d)-d*.5,y-e+n(offset)-offset*.5,2+n(4),1,col[2])
- }
- for(let j=0;j<4;j++)for(let x=0;x<w+45;){
-  const d=n(21)+10,e=n(47)+46;
-  const y=round(centre(x)-286-42*cos(x*.023+j*.7)+j*49+n(23));
-  column(x,y,d,e,rock);x+=d+n(d)+5
- }
- // Vertical chutes follow the roofline down to molten pools on the fault.
- function cascade(x,y,d){
-  for(let i=-d-2;i<=d+2;i++){
-   const edge=d-abs(i),u=x+i,v=y+n(5);
-   r(u,0,1,v,bed[edge<0?2:edge<3?5:edge<6?7:i%15<4?8:9]);
-   if(edge>1)for(let k=0;k<18;k++)r(u,n(y),n(2)+1,n(23)+2,bed[5+n(4)])
-  }
-  for(let k=0;k<7;k++)oval(x-d-10+n(d*2+20),y+n(4)-2,n(8)+5,n(5)+3,bed[6+n(4)]);
-  for(let i=0;i<14;i++)r(x-d-17+n(2*d+34),y+5+n(11),2+n(9),2,bed[n(4)+6]);
-  falls.push([x,y,d])
- }
- for(const [x,d] of [[12,22],[125,8],[146,4],[350,18],[501,7],[518,9],[678,25],[831,8],[852,15]])cascade(x,centre(x)-91-n(14),d);
- // Bedrock, side chimneys and lantern-blue crystal clusters.
- function crystal(x,y,h,lean){
-  for(let j=0;j<=h;j++){
-   const u=x+round(lean*j/h),v=y-j,d=max(0,round(min(5,(h-j)*.49,2+j*.46)));
-   r(u-d-1,v,2*d+3,1,dark);r(u-d,v,2*d+1,1,blue);r(u-d,v,d,1,aqua);
-   if(j>h*.4)r(u-d,v,2,1,'#dcfffd')
-  }
-  glints.push([x+lean,y-h+3])
- }
- for(let j=0;j<3;j++){
-  for(let x=0;x<w;){
-   const d=n(16)+12,e=n(31)+21,y=round(centre(x)+170+47*j+n(29));
-   if(y-e>centre(x)+78){
-    column(x,y,d,e,rock);
-    if(n(4)===0)for(const dir of [-1,1,0])crystal(x+5*dir,y-e,dir?15:24,dir*6)
-   }
-   x+=n(32)+34
-  }
- }
- function platform(x,y,a,b){
-  for(const [i,k] of [bed[8],dark,rock[2],rock[4],rock[1],copper[4],dark,iron[2],iron[3]].entries()){
-   oval(x,y+[17,16,12,9,7,1,0,0,-1][i],a-round(i*.7),b-round(i*.7),k)
-  }
-  for(let j=0;j<a*1.1;j++){
-   const theta=n(360)*.017453,q=.72+n(15)/100;
-   r(x+cos(theta)*a*q,y+sin(theta)*b*q,n(5)+1,1,iron[n(3)+1])
-  }
- }
- function pylon(x,y){
-  plate(x-8,y-29,17,32,iron);
-  for(let j=0;j<3;j++)plate(x-12,y-7-j*9,25,6,copper);
-  plate(x-7,y-35,15,12,iron);r(x-4,y-32,9,5,dark);r(x-3,y-31,7,3,aqua);
-  plate(x-11,y-39,23,7,iron);oval(x,y-39,8,2,dark);oval(x,y-40,6,1,aqua);
-  vents.push([x,y-40])
- }
- for(const x of [px(4),px(cv.width/16-5)]){
-  const y=centre(x);
-  platform(x,y,90,67);
-  for(const side of [-1,1]){
-   pylon(x+side*42,y-37);
-   for(const a of [-1,0,1])crystal(x+side*39+a*6,y+46,a?14:23,a*6)
-  }
- }
- const cx=px(28),cy=py(18),nx=px(post.x),ny=py(post.y);
- platform(cx,cy,101,78);
- platform(nx,ny,67,46);platform(nx,centre(nx),60,51);
- for(const side of [-1,1]){
-  pylon(cx+side*76,cy-36);pylon(nx+side*42,ny+5);
-  for(const a of [-1,0,1])crystal(cx+side*51+a*5,cy+51,a?14:22,a*6)
- }
- // The low guard rail follows the actual collision mask, including corners.
- for(const cell of path){
-  const [x,y]=cell.split(',').map(Number),u=x*16,v=y*16;
-  if(path.has(x+','+(y+1)))continue;
-  plate(u-1,v+15,18,10,iron);
-  r(u,v+19,16,2,'#bb502e');
-  if(x%3===0){r(u,v+21,4,13,dark);r(u+1,v+21,2,11,copper[4])}
- }
- for(const cell of path){
-  const [x,y]=cell.split(',').map(Number),u=x*16,v=y*16;
-  const exposed=(dx,dy)=>!path.has((x+dx)+','+(y+dy));
-  const light=(x+y)%2===0;
-  r(u,v,16,16,'#663547');r(u,v,15,15,light?'#e8ab74':'#d99364');
-  r(u,v,15,1,'#ffcd8c');r(u,v,1,15,'#efb885');
-  for(let j=0;j<3;j++)r(u+2+n(9),v+2+n(9),2+n(3),1,light?'#e29b65':'#cd815d');
-  for(const dy of [-1,1])if(exposed(0,dy)){
-   const b=v+(dy===1?13:0);
-   r(u,b,16,4,dark);r(u,b+1,16,2,copper[4]);r(u+4,b+1,5,2,iron[2]);r(u+13,b+1,2,2,amber);
-   if(dy<0&&x%4===0&&abs(x-28)>5&&abs(x-15)>3){
-    plate(u+3,b-13,10,17,copper);plate(u+1,b-17,14,7,iron);
-    r(u+5,b-15,6,3,aqua);glints.push([u+7,b-11])
-   }
-  }
-  for(const dx of [-1,1])if(exposed(dx,0)){
-   const a=u+(dx===1?13:0);
-   r(a,v,3,16,dark);r(a+1,v,1,16,copper[4]);
-   for(let j=0;j<2;j++)r(a+1,v+j*8+2,1,4,iron[2])
-  }
- }
- // A directional rhythm in the decking leads to the next bell.
- for(const x of [9,19,22,35,40,45,48]){
-  const u=px(x),v=centre(u);
-  for(let j=0;j<2;j++)for(const dir of [-1,1]){
-   const a=u-7+j*6;
-   for(let q=0;q<5;q++){
-    r(a+q,v+dir*(4-q),4,2,copper[1]);r(a+q,v+dir*(4-q),2,1,white)
-   }
-  }
- }
-}
-function riftDetails(c,t){
- const r=pencil(c),{round,sin,cos}=Math;
- for(const [x,y,d] of world.falls)for(let i=0;i<9;i++){
-  const f=(i*.617+t/1134+x)%1;
-  r(x+sin(i*3.32)*d*.83,y*f,2,i%2?13:7,i%3?'#fffec3':'#ff8d38');
-  r(x+cos(i*5.4)*(d+17)*f,y-3-sin(f*3.14)*12,2,2,'#fff5b3')
- }
- for(const [x,y] of world.vents)for(let j=0;j<7;j++){
-  const f=(j*.145+t/1911+x*.003)%1,u=x+5*sin(f*6)+f*11,v=y-38*f,d=round(3+5*f);
-  r(u-d,v-d,d*2,d+4,j%3?'#fff6da44':'#ccfcff77');r(u-d+1,v-d,d*2-2,2,'#fffbeb62')
- }
- for(let k=0;k<112;k++){
-  const x=round(k*82.41%910),y=roadY(12,Math.floor(x/16))*16+8;
-  const f=(t/2794+k*.526)%1,v=y+(k%2?76:-72)-f*83+29*sin(k*88);
-  if(Math.abs(v-y)<34)continue;
-  r(x+sin(f*5+k)*11,v,2,k%4?2:3,k%3?'#ffce4a':'#fff6b5')
  }
 }
 

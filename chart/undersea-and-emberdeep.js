@@ -2103,17 +2103,18 @@ function previewKiln(){
 function startKiln(town=false){
  if(!previewMode||!kilnPreview||modal?.type!=='kilnIntro')return;
  // An optional local preview can start at the far gate without changing the player's saved journey.
- if(town)progress.roads.won.push(12);
+ if(town){progress.roads.won.push(12);progress.roads.rift={...newRift(),step:10}}
  takeRoad(12);
  if(town)crossRift(true)
 }
 function crossRift(east){
  if(!onRoad()||progress.roads.active!==12||!progress.deep.done)return;
  if(!east){enterRegion('undersea',60,18,'down');toast('The Undersea  ·  Signal Archive');return}
+ if(!cinderfallRift.canCross())return go(roadGoal().target);
  if(progress.roads.won.includes(12))openPanel('riftLift',{started:now})
 }
 function stepIntoKiln(){
- if(modal?.type!=='riftLift'||!onRoad()||progress.roads.active!==12||!progress.roads.won.includes(12)||!progress.deep.done)return;
+ if(modal?.type!=='riftLift'||!onRoad()||progress.roads.active!==12||!cinderfallRift.canCross()||!progress.roads.won.includes(12)||!progress.deep.done)return;
  const s=progress.kiln,first=!s.arrived;s.arrived=true;
  enterRegion('emberdeep',32,45,'up');toast(first?'Chapter 14  ·  The First Bell':'Emberdeep')
 }

@@ -173,6 +173,10 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       const trenchIndex=trench?['ada','beck','mira','joss','ren','vera','sol','tama','orin','lu'].indexOf(id.slice(7)):-1;
       if(trench&&trenchIndex<0||pearl&&!/^route:11(?::[1-7])?$/.test(id))return false;
       if(beta&&(trench||pearl))return false;
+      const rift=id.startsWith('rift:'),cinderfall=id==='route:12'||id.startsWith('route:12:');
+      const riftIndex=rift?['inez','moss','wren','ruy','lina','bram','ida','nell','hal','roza','cal'].indexOf(id.slice(5)):-1;
+      if(rift&&riftIndex<0||cinderfall&&!/^route:12(?::[1-8])?$/.test(id))return false;
+      if(beta&&(rift||cinderfall))return false;
       const aurora=id.startsWith('aurora:');
       const spine=id==='route:5'||id.startsWith('route:5:');
       if(aurora&&!/^aurora:(fen|mari|kit|orin|vale|mask)$/.test(id))return false;
@@ -418,6 +422,17 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
           const n=trench?Math.min(trenchIndex,8):Number(id.split(':')[2]||0);
           if(n>wins||pearl&&n===wins&&roads.trench?.step!==n+1)return false;
         }
+        if(rift||cinderfall){
+          const roads=p.roads;
+          if(roads?.active!==12||p.deep?.done!==true||!Array.isArray(roads.won)||
+             ![0,1,2,3,4,5,6,7,8,9,10,11].every(i=>roads.won.includes(i)))return false;
+          const done=roads.won.includes(12),wins=done?9:(roads.beaten?.[12]??0);
+          if(!Number.isInteger(wins)||wins<0||(!done&&wins>8))return false;
+          // Roza and Cal both wait at the lift. Old crossings still allow
+          // rematches, but the next new gate requires its station puzzle.
+          const n=rift?Math.min(riftIndex,9):Number(id.split(':')[2]||0);
+          if(n>wins||cinderfall&&n===wins&&roads.rift?.step!==n+1)return false;
+        }
         if(aurora||spine){
           const roads=p.roads;
           if(roads?.active!==5||!Array.isArray(roads.won)||![0,1,2,3,4].every(i=>roads.won.includes(i)))return false;
@@ -526,7 +541,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261227-quiet1';
+    frame.src='chart/index.html?v=20261227-rift1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();

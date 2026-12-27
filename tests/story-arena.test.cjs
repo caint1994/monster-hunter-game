@@ -2473,3 +2473,82 @@ test("Undersea practice never changes real health, EXP, inventory or save",async
     assert.deepEqual(Array.from(app.storage),before);
   }
 });
+
+test("Cinderfall Rift fields eleven distinct optional teams alongside the nine original checkpoint rivals",async()=>{
+  const trainers=["Diver Inez","Glazier Moss","Courier Wren","Driver Ruy","Fitter Lina","Caster Bram","Inspector Ida",
+    "Rescuer Nell","Keeper Hal","Porter Roza","Conductor Cal"];
+  const checkpoints=["Emberfang Voltrix Frosthorn","Prismwing Razorfinn Virofang","Solmystra Zephyris Voltrix",
+    "Gustrel Voltrix Ferravex","Razorfinn Blazetail Briarhorn","Blazetail Ferravex Frosthorn",
+    "Briarhorn Frosthorn Razorfinn","Voltrix Razorfinn Zephyris","Frosthorn Ferravex Gustrel"];
+  const app=world([{...starter,level:59}]),teams=new Set(),names=new Set(),optional=new Set();
+  const inventory=app.read("monsterInventory");
+  for(const [i,trainer] of trainers.entries()){
+    const wins=Math.min(i,9),won=Array.from({length:wins===9?13:12},(_,n)=>n);
+    const roads={active:12,won,beaten:[...Array(12).fill(0),wins],rift:{step:wins+1}};
+    const save=JSON.stringify({stage:4,deep:{done:true},roads});
+    app.bridge.write(save);
+    const ids=["rift:"+trainer.split(" ")[1].toLowerCase()];
+    if(i<9)ids.push(i?"route:12:"+i:"route:12");
+    for(const id of ids){
+      const plan=app.bridge.plan(id),before=collection(app)[0];
+      if(id.startsWith("rift:")){
+        assert.equal(plan.trainer,trainer);
+        assert.equal(plan.maxLevel,i<3?98:i<7?99:100);
+        for(const member of plan.names)optional.add(member);
+      }else{
+        assert.equal(plan.names.join(" "),checkpoints[i]);
+        assert.equal(plan.maxLevel,32);
+      }
+      assert.equal(plan.title,"Route 13 · "+plan.trainer);
+      assert.equal(plan.names.length,3);
+      assert.equal(new Set(plan.names).size,3);
+      teams.add([...plan.names].sort().join(" "));names.add(plan.trainer);
+      assert.ok(app.bridge.party("centre"));
+      const result=open(app,id);
+      assert.ok(app.el("battleLog").textContent.includes(plan.trainer));
+      await fightWithBreaker(app,result);
+      assert.deepEqual(result,[true],id);
+      assert.ok(Number(metrics(app)["Squad EXP"])>0);
+      await returnToWorld(app);
+      assert.equal(app.bridge.read(),save);
+      const after=collection(app);
+      assert.deepEqual(after.map(m=>m.barcode),[starter.barcode]);
+      assert.ok(after[0].level>before.level||after[0].xp>before.xp,id);
+    }
+  }
+  assert.equal(teams.size,20);
+  assert.equal(names.size,20);
+  assert.equal(optional.size,33);
+  assert.deepEqual(app.read("monsterInventory"),inventory);
+  for(const field of ["standardCleared","rivalCleared"])assert.equal(app.read("monsterDiscoveryExpansion")?.[field]||0,0);
+});
+
+test("Cinderfall practice, defeat and repeat challenges preserve the old lift crossing",async()=>{
+  const app=world([{...starter,level:25}]);
+  const save=JSON.stringify({stage:4,deep:{done:true},roads:{active:12,won:[0,1,2,3,4,5,6,7,8,9,10,11,12]}});
+  app.bridge.write(save);
+  for(const id of ["rift:","rift:Inez","rift:cal:1","rift:unknown","route:12:9"])assert.equal(app.bridge.plan(id),null);
+  const before=Array.from(app.storage);
+  for(const id of ["rift:inez","rift:cal","route:12:8"]){
+    const result=[];
+    assert.equal(app.bridge.practice(id,win=>result.push(win)),true);
+    await fightWithBreaker(app,result);
+    assert.deepEqual(result,[true],id);
+    await returnToWorld(app);
+    assert.deepEqual(Array.from(app.storage),before);
+  }
+  const loss=open(app,"rift:cal");
+  await fight(app,true);
+  assert.deepEqual(loss,[false]);
+  await returnToWorld(app);
+  assert.equal(collection(app)[0].xp,starter.xp);
+  assert.equal(app.bridge.read(),save);
+  for(const id of ["rift:cal","rift:cal","rift:roza","route:12:8"]){
+    assert.ok(app.bridge.party("centre"));
+    const result=open(app,id);
+    await fightWithBreaker(app,result);
+    assert.deepEqual(result,[true],id);
+    await returnToWorld(app);
+    assert.equal(app.bridge.read(),save);
+  }
+});

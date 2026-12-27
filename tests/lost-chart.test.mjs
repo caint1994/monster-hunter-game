@@ -1314,3 +1314,44 @@ test('Quiet Minute checks the Starfall reply, matching pump, archive tapes and s
   assert.deepEqual(available('starfall'),[]);
   assert.deepEqual(available('starfall',{},{preview:true}),[...crews,'deep']);
 });
+
+test('Cinderfall Rift checks the Heartstone, every crossing and the next station before awarding battle access',()=>{
+  const side=['inez','moss','wren','ruy','lina','bram','ida','nell','hal','roza','cal'].map(key=>'rift:'+key);
+  const main=Array.from({length:9},(_,n)=>n?'route:12:'+n:'route:12');
+  const invalid=['rift:','rift:Inez','rift:cal:1','rift:unknown','route:12:0','route:12:9','route:12:1:2'];
+  const won=Array.from({length:12},(_,i)=>i);
+  const checkpoint=(wins,step)=>({active:12,won,beaten:{12:wins},rift:{step}});
+  function available(roads,{beta=false,preview=false,stage=4,deep={done:true}}={}){
+    const launched=[];
+    const {game,frame,slot}=fixture(beta,{battle:(id,finish,practice)=>{
+      assert.equal(practice,preview);launched.push(id);return true
+    }});
+    const save=JSON.stringify({stage,deep,roads});
+    slot.value=save;
+    for(const id of [...side,...main,...invalid]){
+      game.start();
+      const host=frame().scanbornChart;host.ready();
+      const result=preview?host.practice(id,()=>{}):host.battle(id,()=>{});
+      assert.equal(result,launched.includes(id),id);
+      assert.equal(slot.value,save);
+      game.close()
+    }
+    return launched
+  }
+  for(let i=0;i<9;i++){
+    const accessible=[...side.slice(0,i+1),...main.slice(0,i)];
+    assert.deepEqual(available(checkpoint(i,i+1)),[...accessible,main[i]]);
+    assert.deepEqual(available({...checkpoint(i),rift:undefined}),accessible);
+    for(const step of [i,i+2,String(i+1),i+.5])assert.deepEqual(available(checkpoint(i,step)),accessible);
+  }
+  const last=checkpoint(8,9);
+  for(const n of won)assert.deepEqual(available({...last,won:won.filter(k=>k!==n)}),[]);
+  for(const wins of [-1,2.5,'8',9])assert.deepEqual(available(checkpoint(wins,9)),[]);
+  for(const active of [-1,11,13])assert.deepEqual(available({...last,active}),[]);
+  for(const opt of [{stage:3},{deep:null},{deep:{done:1}},{deep:{done:false}},{beta:true},{beta:true,preview:true}])
+    assert.deepEqual(available(last,opt),[]);
+  const all=[...side,...main],legacy={active:12,won:[...won,12]};
+  assert.deepEqual(available(null,{preview:true}),all);
+  assert.deepEqual(available(legacy),all);
+  assert.deepEqual(available({...legacy,back:true,rift:{step:0}}),all);
+});

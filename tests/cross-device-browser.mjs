@@ -3526,3 +3526,118 @@ for(const reply of ['map','warn'])test(engineName+' / The Quiet Minute, three ex
   assert.deepEqual(errors,[])
  }finally{await context.close()}
 });
+
+for(const reply of ['map','warn'])test(engineName+' / Cinderfall Rift, Someone Came Back and the '+(reply==='map'?'glass':'cable')+' signal',{timeout:155000},async()=>{
+ const [,options]=profiles.find(([name])=>/portrait/.test(name))||profiles[0];
+ const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ try{
+  await isolate(context);
+  const save=straitCheckpoint();
+  save.area='dusk';save.dusk={arrived:true,met:true,clock:true,west:true,east:true,rescue:2,gears:2,won:true,lit:true,lantern:true,done:true,pin:true,bottle:true};save.field.cleared.push(10);
+  save.roads.won.push(9);save.roads.strait={step:9,beam:'blue'};
+  save.area='starfall';save.roads.active=11;save.roads.won.push(10);
+  save.roads.shoals={step:9,letter:'sky'};save.field.cleared.push(11);
+  save.star={arrived:true,met:true,tuned:['star','sun','moon'],won:true,reply,done:true};
+  save.roads.won.push(11);save.roads.active=12;save.roads.trench={step:9};
+  save.field.cleared.push(12);save.area='undersea';
+  save.deep={arrived:true,met:true,pumps:['west','east'],lyra:true,record:true,won:true,done:true};
+  if(reply==='warn'){
+   // A completed 153-tile crossing from before the new rail line.
+   save.roads.won.push(12);
+   save.bookmark={scene:'trail',road:12,x:133,y:17,dir:'right'}
+  }
+  await context.addInitScript(save=>{
+   if(window!==window.top||localStorage.getItem('scanbornLostChartV1'))return;
+   const lead={barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:67,xp:10,attack:23,defence:19};
+   localStorage.setItem('monsterCollection',JSON.stringify([lead]));
+   localStorage.setItem('scanbornStoryPartyV1',JSON.stringify({order:[lead.barcode],hp:[[lead.barcode,5]]}));
+   localStorage.setItem('scanbornLostChartV1',JSON.stringify(save));
+  },save);
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
+  async function story(){
+   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
+   return page.frames().find(f=>f.url().includes('/chart/index.html'))
+  }
+  let frame=await story();
+  async function tap(label){
+   const position=await frame.evaluate(label=>{
+    draw();
+    const b=buttons.find(o=>o.label===label);
+    if(!b)throw Error('Missing '+label+' in '+buttons.map(o=>o.label).join(', '));
+    return {x:b.x+b.w/2,y:b.y+b.h/2}
+   },label);
+   const canvas=frame.locator('#world');
+   if(options.hasTouch)await canvas.tap({position});else await canvas.click({position})
+  }
+  const visit=(id,expected)=>frame.evaluate(([id,expected])=>{
+   go(id);
+   for(let i=0;i<950&&(step||route.length||arrive);i++)moveFrame(160);
+   draw();
+   const result=modal?.page||modal?.type||scene;
+   if(result!==expected)throw Error(id+' reached '+result+' instead of '+expected)
+  },[id,expected]);
+  assert.deepEqual(await frame.evaluate(()=>[scene,world.W,world.H,progress.star.reply,walkable(player.x,player.y),progress.deep.done]),
+   ['trail',240,112,reply,true,true]);
+  if(reply==='warn'){
+   assert.equal(await frame.evaluate(()=>progress.roads.rift.legacy),true);
+   await visit('eastRoad','riftLift');
+   await visit('riftStop0','lock')
+  }else await visit('roadRival','lock');
+  const vent=async()=>{for(const key of ['Vent','Vent','Vent','Seal'])await tap(key)};
+  await vent();await tap('Explore');
+  await visit('riftStamp0','find');await tap('Keep exploring');
+  await tap('Rift map');await tap('Heal · Kit ×1');
+  await visit('riftHalt0','halt');await tap('Halts');await tap('Log');await tap('▷  Pressure lock');
+  await tap('Replay puzzle');await vent();await tap('Log');await tap('Rivals');await tap('Finds');await tap('Route');
+  await page.reload({waitUntil:'domcontentloaded'});frame=await story();
+  assert.deepEqual(await frame.evaluate(()=>[progress.roads.rift.used,progress.roads.rift.halts,progress.roads.rift.step]),[1,[0],1]);
+  // Walk the route and open every arena preview. The arena tests play
+  // the fights separately, including defeat and checkpoint recovery.
+  const end=await frame.evaluate(reply=>{
+   function reach(dest,expected){
+    go(dest);
+    for(let i=0;i<950&&(step||route.length||arrive);i++)moveFrame(160);
+    const result=modal?.page||modal?.type||scene;
+    if(result!==expected)throw Error(dest+' reached '+result+' instead of '+expected);
+    draw()
+   }
+   const glass=reply==='map',keys=[[],glass?[0,2,1]:[2,0,1],[0,1,2],[2,1],[0,1,2],[1,0,2,1],[1,2,0],[0,1,2],glass?[0,0,1,2]:[1,0,0,2]];
+   for(let n=0;n<10;n++){
+    if(n>0&&n<9){
+     reach('riftStop'+n,['','span','post','switch','mill','mould','coach','rescue','tower'][n]);
+     for(const k of keys[n])cinderfallRift.key(String(k+1));
+     if(modal.page!=='entry')throw Error('Puzzle '+n);
+     draw()
+    }
+    reach('rift_'+riftCrews[n],'duel');
+    if(n===9)reach('rift_cal','duel');
+    reach('riftHalt'+n,'halt');
+    for(let j=n*3;j<n*3+3;j++)if(!progress.roads.rift.found.includes(j))reach('riftStamp'+j,'find');
+    if(n===9)break;
+    reach('roadRival'+(n||''),'rivalIntro');
+    if(glass){
+     openPanel('roadBattle',{i:12,n});endRouteBattle(12,true);
+     if(roadWins(12)!==n+1)throw Error('Checkpoint '+n)
+    }
+   }
+   draw();return [roadGoal().target,progress.roads.rift.found.length,progress.roads.rift.halts.length]
+  },reply);
+  assert.deepEqual(end,['riftStop9',30,10]);
+  await tap('See flipbook');await tap('Back to Finds');await tap('Halts');
+  await tap('Ride 1 · Pressure lock');await tap('Halts');await tap('Ride 10 · Emberdeep lift');
+  assert.deepEqual(await frame.evaluate(()=>[player.x,player.y,modal.page]),[223,39,'halt']);
+  await visit('roadNote','chartNote');
+  await visit(reply==='map'?'eastRoad':'riftStop9','roll');
+  await tap('Child');await tap('Bell');await tap('Paw');
+  assert.equal(await frame.evaluate(()=>progress.roads.rift.step),10);
+  await page.reload({waitUntil:'domcontentloaded'});frame=await story();
+  await visit('eastRoad','riftLift');await tap('Step off the lift');
+  assert.deepEqual(await frame.evaluate(()=>[scene,progress.star.reply,progress.roads.rift.found.length,progress.roads.notes.includes(12)]),
+   ['emberdeep',reply,30,true]);
+  await visit('riftLift','trail');await visit('westRoad','undersea');
+  assert.deepEqual((await collection(page)).map(m=>m.barcode),['FIRST-HUNT']);
+  assert.deepEqual(errors,[])
+ }finally{await context.close()}
+});
