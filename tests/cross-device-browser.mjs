@@ -3296,3 +3296,118 @@ test(engineName+' / Starfall Isles, The Sky Below, gallery, Prismwing and Pearl 
   assert.deepEqual(errors,[])
  }finally{await context.close()}
 });
+
+for(const reply of ['map','warn'])test(engineName+' / Pearl Trench, The Fourth Knock and the '+(reply==='map'?'brass bell':'service pod')+' crossing',{timeout:150000},async()=>{
+ const [,options]=profiles.find(([name])=>/portrait/.test(name))||profiles[0];
+ const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ try{
+  await isolate(context);
+  const save=straitCheckpoint();
+  save.area='dusk';save.dusk={arrived:true,met:true,clock:true,west:true,east:true,rescue:2,gears:2,won:true,lit:true,lantern:true,done:true,pin:true,bottle:true};save.field.cleared.push(10);
+  save.roads.won.push(9);save.roads.strait={step:9,beam:'blue'};
+  save.area='starfall';save.roads.active=11;save.roads.won.push(10);
+  save.roads.shoals={step:9,letter:'sky'};save.field.cleared.push(11);
+  save.star={arrived:true,met:true,tuned:['star','sun','moon'],won:true,reply,done:true};
+  if(reply==='warn'){
+   // A late-game player with a bookmark on the old 145-tile road.
+   save.roads.won.push(11);
+   save.bookmark={scene:'trail',road:11,x:129,y:17,dir:'right'}
+  }
+  await context.addInitScript(save=>{
+   if(window!==window.top||localStorage.getItem('scanbornLostChartV1'))return;
+   const lead={barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:67,xp:10,attack:23,defence:19};
+   localStorage.setItem('monsterCollection',JSON.stringify([lead]));
+   localStorage.setItem('scanbornStoryPartyV1',JSON.stringify({order:[lead.barcode],hp:[[lead.barcode,5]]}));
+   localStorage.setItem('scanbornLostChartV1',JSON.stringify(save));
+  },save);
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
+  async function story(){
+   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
+   return page.frames().find(f=>f.url().includes('/chart/index.html'))
+  }
+  let frame=await story();
+  async function tap(label){
+   const position=await frame.evaluate(label=>{
+    draw();
+    const b=buttons.find(o=>o.label===label);
+    if(!b)throw Error('Missing '+label+' in '+buttons.map(o=>o.label).join(', '));
+    return {x:b.x+b.w/2,y:b.y+b.h/2}
+   },label);
+   const canvas=frame.locator('#world');
+   if(options.hasTouch)await canvas.tap({position});else await canvas.click({position})
+  }
+  const visit=(id,expected)=>frame.evaluate(([id,expected])=>{
+   go(id);
+   for(let i=0;i<950&&(step||route.length||arrive);i++)moveFrame(160);
+   draw();
+   const result=modal?.page||modal?.type||scene;
+   if(result!==expected)throw Error(id+' reached '+result+' instead of '+expected)
+  },[id,expected]);
+  assert.deepEqual(await frame.evaluate(()=>[scene,world.W,world.H,progress.star.reply,walkable(player.x,player.y)]),
+   ['trail',216,112,reply,true]);
+  if(reply==='warn'){
+   assert.equal(await frame.evaluate(()=>progress.roads.trench.legacy),true);
+   await visit('eastRoad','dive');
+   await visit('trenchStop0','sonar');await tap('Higher')
+  }else{
+   await visit('roadRival','sonar');await tap('Lower')
+  }
+  await tap('Connect');await tap('Explore');
+  await visit('trenchPearl0','find');await tap('Keep exploring');
+  await tap('Trench map');await tap('Heal · Kit ×1');
+  await visit('trenchDock0','dock');await tap('Docks');await tap('Log');await tap('▷  Bell landing');
+  await tap('Back to log');await tap('Rivals');await tap('Finds');await tap('Route');
+  await page.reload({waitUntil:'domcontentloaded'});frame=await story();
+  assert.deepEqual(await frame.evaluate(()=>[progress.roads.trench.used,progress.roads.trench.docks,progress.roads.trench.step]),[1,[0],1]);
+  // Traverse the actual board and inspect every battle preview. Arena
+  // tests exercise combat separately, including losses and rematches.
+  const end=await frame.evaluate(reply=>{
+   function reach(dest,expected){
+    go(dest);
+    for(let i=0;i<950&&(step||route.length||arrive);i++)moveFrame(160);
+    const result=modal?.page||modal?.type||scene;
+    if(result!==expected)throw Error(dest+' reached '+result+' instead of '+expected);
+    draw()
+   }
+   const keys=[[],[0,2,1],[reply==='map'?2:0],[2,2,1],[0,0,0,1],[1,2,0],[0,1,2],[0,1,2]];
+   for(let n=0;n<=8;n++){
+    if(n>0&&n<8){
+     reach('trenchStop'+n,['','reef','wreck','current','vents','cave','lab','buoy'][n]);
+     for(const k of keys[n])pearlTrench.key(String(k+1));
+     if(modal.page!=='entry')throw Error('Puzzle '+n);
+     draw();
+     if(n===2||n===3){
+      buttons.find(b=>b.label===(n===2?'Use the passage':'Ride the current')).fn();
+      if(modal?.page!==(n===2?'find':'dock'))throw Error('Shortcut '+n)
+     }
+    }
+    reach('trench_'+trenchCrews[n],'duel');
+    if(n===8)reach('trench_lu','duel');
+    reach('trenchDock'+n,'dock');
+    for(let j=n*3;j<(n===8?28:n*3+3);j++)if(!progress.roads.trench.found.includes(j))reach('trenchPearl'+j,'find');
+    if(n===8)break;
+    reach('roadRival'+(n||''),'rivalIntro');
+    if(reply==='map'){
+     openPanel('roadBattle',{i:11,n});endRouteBattle(11,true);
+     if(roadWins(11)!==n+1)throw Error('Checkpoint '+n)
+    }
+   }
+   draw();return [roadGoal().target,progress.roads.trench.found.length,progress.roads.trench.docks.length]
+  },reply);
+  assert.deepEqual(end,['trenchStop8',28,9]);
+  await tap('Look through');await tap('Back to Finds');await tap('Docks');
+  await tap('Ride 1 · Bell landing');await tap('Docks');await tap('Ride 9 · Last bell');
+  assert.deepEqual(await frame.evaluate(()=>[player.x,player.y,modal.page]),[199,72,'dock']);
+  await visit(reply==='map'?'eastRoad':'trenchStop8','fourth');
+  await tap('Knock');await tap('Knock');await tap('Knock');await tap('Listen');
+  assert.equal(await frame.evaluate(()=>progress.roads.trench.step),9);
+  await page.reload({waitUntil:'domcontentloaded'});frame=await story();
+  await visit('eastRoad','dive');
+  await frame.evaluate(()=>landDeep());
+  assert.deepEqual(await frame.evaluate(()=>[scene,progress.star.reply,progress.roads.trench.found.length]),['undersea',reply,28]);
+  assert.deepEqual((await collection(page)).map(m=>m.barcode),['FIRST-HUNT']);
+  assert.deepEqual(errors,[])
+ }finally{await context.close()}
+});

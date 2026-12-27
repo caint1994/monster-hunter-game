@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const source=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
-const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','copper','aurora','cloudwalk','foundry-run','lantern-marsh','beacon-strait','mirror-shoals','fen-heart','iron-rail','moonwake','moon-scenes','emberfall','hollow','spire','frostlock','skyreach',
+const chapters=['genesis','reef-and-hollow','storm-and-ice','wind-and-iron','glassfen','roads','pier','steps','cut','fernway','copper','aurora','cloudwalk','foundry-run','lantern-marsh','beacon-strait','mirror-shoals','pearl-trench','fen-heart','iron-rail','moonwake','moon-scenes','emberfall','hollow','spire','frostlock','skyreach',
   'last-ferry','sky-below','dusk-and-starfall','undersea-and-emberdeep','wellspring','awakening','world','rivals','duels'];
 const scripts=chapters.map(name=>[name,new vm.Script(source('chart/'+name+'.js'),{filename:name+'.js'})]);
 
@@ -59,7 +59,7 @@ test('all 90 rival battles use the advertised squads and open each road only on 
     const count=run('rivalCount('+i+')');
     assert.equal(count,2+Math.round(i*8/14));
     // Keep each road width explicit so expansion work cannot resize neighbouring routes.
-    assert.equal(run('roadWidth('+i+')'),[63,96,97,98,99,120,128,144,160,176,192,145,153,161,169][i]);
+    assert.equal(run('roadWidth('+i+')'),[63,96,97,98,99,120,128,144,160,176,192,216,153,161,169][i]);
     run('progress.roads.active='+i);
     const names=new Set();
     for(let n=0;n<count;n++){
@@ -86,6 +86,7 @@ test('all 90 rival battles use the advertised squads and open each road only on 
       if(i===5)run('progress.roads.aurora.step='+[1,4,5,6,9][n]);
       if(i===8)run('progress.roads.marsh.step='+[1,2,4,5,6,7,8][n]+(n===6?";progress.roads.marsh.glow='blue'":''));
       if(i===10)run('progress.roads.shoals.step='+(n+1));
+      if(i===11)run('progress.roads.trench.step='+(n+1));
       if(i===9)run('progress.roads.strait.step='+[1,2,4,5,6,7,9][n]+(n===6?";progress.roads.strait.beam='blue'":''));
       if(i===7)run('progress.roads.foundry.step='+[1,2,4,5,7,8][n]);
       if(i===6)run('progress.roads.cloud.step='+[1,3,4,6,8][n]);
@@ -1925,4 +1926,82 @@ test('Twelve Starfall rivals and 24 meteor fragments settle once and only succes
  run("skyBelow.heal()");const saved=run('restoreStar(progress,true)');
  assert.equal(saved.rivals.length,12);assert.equal(saved.used,1);
  assert.deepEqual([...saved.stones],Array.from({length:24},(_,i)=>i));assert.equal(saved.won,false)
+});
+
+function trenchWalk(wins=0,step=0,reply='map'){
+ const app=world();
+ const roads={won:Array.from({length:wins===8?12:11},(_,i)=>i),active:11,beaten:{11:wins},trench:{step}};
+ app.run(`scene='trail';world={post:{x:6,y:39}};Object.assign(progress.star,{arrived:true,done:true,reply:'${reply}'});
+  progress.roads=restoreRoads({stage:4,roads:${JSON.stringify(roads)}});pearlTrench.setNames()`);
+ return app
+}
+
+test('The Fourth Knock follows both Starfall answers and requires one relay per checkpoint and the final call',()=>{
+ for(const reply of ['map','warn']){
+  const {run,requests,settle}=trenchWalk(0,0,reply);
+  const target=id=>assert.equal(run('roadGoal().target'),id);
+  run("meetRoad(objectFor('roadRival'));challengeRoad(11);openPanel('roadBattle',{i:11,n:0});endRouteBattle(11,true)");
+  assert.equal(requests.length,0);assert.equal(run('roadWins(11)'),0);
+  const attempts=[[1,reply==='map'?0:2,1],[2,0,2,1],[1,reply==='map'?2:0],[1,2,2,1],
+   [1,0,0,0,1],[0,1,2,0],[1,0,1,2],[0,1,2],[0,0,0,0,0,0,0,1]];
+  for(const [n,keys] of attempts.entries()){
+   target('trenchStop'+n);
+   if(n===8){run('leaveRoad(true)');assert.notEqual(run('modal?.type'),'dive')}
+   run("meetRoad(objectFor('trenchStop"+n+"'))");
+   assert.equal(run('modal.bell'),reply==='map');
+   for(const i of keys)run('pearlTrench.choose('+i+')');
+   assert.equal(run('modal.page'),'entry','signal '+n);
+   assert.equal(run('restoreRoads(progress).trench.step'),n+1);
+   if(n===8)break;
+   const id='roadRival'+(n||''),battle='route:11'+(n?':'+n:'');
+   const engage=()=>run("meetRoad(objectFor('"+id+"'));challengeRoad(11)");
+   target(id);engage();settle(battle,{won:false});target(id);
+   engage();settle(battle);assert.equal(run('roadWins(11)'),n+1);
+   engage();settle(battle,{checkpoint:false});assert.equal(run('roadWins(11)'),n+1)
+  }
+  target('eastRoad');run('progress.roads=restoreRoads(progress);leaveRoad(true)');
+  assert.equal(run('modal.type'),'dive');assert.equal(run('progress.star.reply'),reply)
+ }
+});
+
+test('Pearl Trench validates old passes, unlocked docks, unique finds and rival marks at every gate',()=>{
+ for(let n=0;n<=8;n++){
+  const {run}=trenchWalk(n,n);
+  const p=run(`Object.assign(progress.roads.trench,{step:${n+2},rivals:['a',...trenchCrews,'ada'],
+   found:[-1,0,...Array.from({length:30},(_,i)=>i)],used:90,docks:[-1,0,0,1,2,3,4,5,6,7,8,9]});restoreRoads(progress).trench`);
+  assert.equal(p.rivals.length,n===8?10:n+1);assert.equal(p.step,0);
+  assert.equal(p.docks.length,n+1);assert.equal(p.used,n===8?28:(n+1)*3);
+  assert.equal(p.found.length,p.used);
+  run('delete progress.roads.trench;progress.roads=restoreRoads(progress)');
+  assert.equal(run('roadWins(11)'),n);assert.equal(run('progress.roads.trench.step'),0);
+  if(n<8){
+   run("meetRoad(objectFor('trenchPearl"+3*(n+1)+"'));meetRoad(objectFor('trenchDock"+(n+1)+"'))");
+   assert.equal(run('progress.roads.trench.found.length+progress.roads.trench.docks.length'),0)
+  }else{
+   assert.equal(run('roadGoal().target'),'eastRoad');
+   run("meetRoad(objectFor('trenchStop0'));pearlTrench.choose(0);pearlTrench.choose(1);progress.roads=restoreRoads(progress);leaveRoad(true)");
+   assert.equal(run('modal.type'),'dive')
+  }
+ }
+});
+
+test('Ten optional divers can lose or rematch without spending a kit, adding a checkpoint or duplicating pearls',()=>{
+ const {run,settle,chartHost}=trenchWalk(8,8);
+ for(const key of run('trenchCrews')){
+  const battle=()=>run("meetRoad(objectFor('trench_"+key+"'));pearlTrench.engage()");
+  battle();settle('trench:'+key,{won:false});
+  assert.equal(run("progress.roads.trench.rivals.includes('"+key+"')"),false);
+  battle();settle('trench:'+key);battle();settle('trench:'+key,{checkpoint:false})
+ }
+ run("for(const o of pearlTrench.objects().filter(o=>o.kind.startsWith('trenchPearl'))){pearlTrench.meet(o);pearlTrench.meet(o)}");
+ const team={order:['a'],roster:[{code:'a',hp:8,max:8}]};
+ chartHost.party=op=>op?false:team;
+ run('const towns={refreshAfterBattle(){}};pearlTrench.heal()');
+ team.roster[0].hp=1;run('pearlTrench.heal()');assert.equal(run('progress.roads.trench.used'),0);
+ chartHost.party=op=>op==='centre'?true:team;
+ run('pearlTrench.heal()');
+ const p=run('restoreRoads(progress).trench');
+ assert.equal(p.used,1);assert.equal(p.rivals.length,10);
+ assert.deepEqual([...p.found],Array.from({length:28},(_,i)=>i));
+ assert.equal(run('roadGoal().target'),'trenchStop8')
 });

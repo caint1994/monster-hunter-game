@@ -1220,3 +1220,45 @@ test('Starfall uses the active island, all three dials and the projected image f
   assert.deepEqual(available('dusk'),[]);
   assert.deepEqual(available('dusk',{},{preview:true}),[...crews,'star']);
 });
+
+test('Pearl Trench requires a finished Starfall crossing, the current clue and the right depth',()=>{
+  const side=['ada','beck','mira','joss','ren','vera','sol','tama','orin','lu'].map(k=>'trench:'+k);
+  const main=Array.from({length:8},(_,i)=>i?'route:11:'+i:'route:11');
+  const invalid=['trench:','trench:Ada','trench:lu:1','trench:other','route:11:0','route:11:8','route:11:1:2'];
+  const won=Array.from({length:11},(_,i)=>i);
+  const at=(wins,step)=>({active:11,won,beaten:[...Array(11).fill(0),wins],trench:{step}});
+  function available(roads,{beta=false,preview=false,stage=4,star={done:true}}={}){
+    const launched=[];
+    const {game,frame,slot}=fixture(beta,{battle:(id,finish,practice)=>{
+      assert.equal(practice,preview);launched.push(id);return true
+    }});
+    const save=JSON.stringify({stage,star,roads});
+    slot.value=save;
+    for(const id of [...side,...main,...invalid]){
+      game.start();
+      const host=frame().scanbornChart;host.ready();
+      const result=preview?host.practice(id,()=>{}):host.battle(id,()=>{});
+      assert.equal(result,launched.includes(id),id);
+      assert.equal(slot.value,save);
+      game.close()
+    }
+    return launched
+  }
+  for(let i=0;i<8;i++){
+    const earned=[...side.slice(0,i+1),...main.slice(0,i)];
+    assert.deepEqual(available(at(i,i+1)),[...earned,main[i]]);
+    // Older slots can replay earned encounters right away, without a trench record.
+    assert.deepEqual(available({...at(i),trench:undefined}),earned);
+    for(const step of [i,i+2,String(i+1),i+.5])assert.deepEqual(available(at(i,step)),earned);
+  }
+  const last=at(7,8);
+  for(const n of won)assert.deepEqual(available({...last,won:won.filter(k=>k!==n)}),[]);
+  for(const wins of [-1,1.5,'7',8])assert.deepEqual(available(at(wins,8)),[]);
+  for(const active of [-1,10,12])assert.deepEqual(available({...last,active}),[]);
+  for(const opt of [{stage:3},{star:null},{star:{done:1}},{star:{done:false}},{beta:true},{beta:true,preview:true}])
+    assert.deepEqual(available(last,opt),[]);
+  const all=[...side,...main],legacy={active:11,won:[...won,11]};
+  assert.deepEqual(available(null,{preview:true}),all);
+  assert.deepEqual(available(legacy),all);
+  assert.deepEqual(available({...legacy,trench:{step:0}}),all);
+});

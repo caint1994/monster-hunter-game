@@ -660,6 +660,7 @@ function startDeep(reply){
 function divePearl(east){
  if(!onRoad()||progress.roads.active!==11)return;
  if(!east){enterRegion('starfall',67,46,'up');toast('Starfall Isles  ·  Dawn Quay');return}
+ if(!progress.roads.trench?.legacy&&progress.roads.trench?.step<9)return go(roadGoal().target);
  if(progress.roads.won.includes(11)&&progress.star.done)openPanel('dive',{started:now})
 }
 function landDeep(){
