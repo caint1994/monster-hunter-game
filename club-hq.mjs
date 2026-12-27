@@ -176,9 +176,11 @@ export function openHeadquarters({shell,club,self,request,snapshot,find,onClose,
         break;
       case "raid":{
         const boss=find("clubBossArena"),health=find("clubBossHealthLabel").textContent;
-        view(line(face({name:"Abyssalord",favourite:"Abyssalord"}),stack(title("Abyssalord"),sub(boss.hidden?"Weekly club hunt":health))),
+        view(title("Radiant Lavathan"),note("Weekend raid · Share attacks and defences with your club."),
+          doIt("Open weekend raid","raid"),
+          line(face({name:"Abyssalord",favourite:"Abyssalord"}),stack(title("Abyssalord"),sub(boss.hidden?"Weekly club hunt":health))),
           note("Fight with Blazetail. Each member gets one attempt of up to six turns per day."),
-          doIt("View boss hunt","boss"),second("Plan a hunt","schedule","hunt"));break;
+          second("View boss hunt","boss"),second("Plan a hunt","schedule","hunt"));break;
       }
       case "training":
         view(identity(mine),note("Practise at level 50 with a borrowed Scanborn. Try a series or gauntlet without changing EXP or rating."),

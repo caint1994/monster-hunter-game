@@ -266,6 +266,10 @@ export function createClient(url,key,options){
     if(name==='scanborn_pending_gifts')return{data:[],error:null};
     if(name==='seeker_arena')return{data:{match:null},error:null};
     if(config.clubVisit){
+      if(name==='scanborn_club_raid'){
+        if(args.p_expected!==config.accountId||args.p_club!==config.clubVisit.state.club.id)return{data:null,error:{code:'42501'}};
+        return window.raidFixture(args);
+      }
       if(name==='scanborn_club_hq'){
         if(args.p_expected!==config.accountId||args.p_club!==config.clubVisit.state.club.id)return{data:null,error:{code:'42501'}};
         return window.visitFixture(args);
@@ -293,6 +297,9 @@ before(async () => {
   const allowed = new Set(['index.html','account.html','account-session.mjs','script.js','game-music.js','style.css','battle-hub.css','battle-hub.js','battle-squad.css','battle-squad.js','collection-ui.css','collection-ui.js','battle-focus.css','weather-effects.css','progression-effects.css','battle-transitions.css','world-effects.css','interface-effects.css','polish-effects.css','discovery-effects.css','seeker-avatar.js','artwork-portraits.js','artwork-loading.js',
     'creature-motion.js','creature-motion.css','creature-motion-profiles.js','seeker-tokens.css','seeker-tokens.js','seeker-styles.css','ascension.css','ascension.js','ascension-session.js',
     'cloud-save.mjs','cloud-autosave.mjs','account-storage.mjs','cloud-migration.mjs','club-invite.mjs',
+    'club-raid.css','club-raid-stage.css','club-raid.mjs','club-raid-stage.mjs',
+    'assets/radiant/lavathan.webp','assets/radiant/portraits/lavathan.webp',
+    'assets/stills/riptalon.webp','assets/stills/tremormaw.webp','assets/stills/frosthorn.webp',
     'community-hunt.mjs','hunter-clubs.mjs','club-hub.css','club-hub.mjs','club-progress.mjs','club-talk.mjs','club-art.mjs','club-hq-land.mjs','club-hq-walkers.mjs','club-hq.mjs','club-hq-world.mjs','club-hq.css','club-boss-hunt.mjs','invite-barcode.mjs','wild-battle-client.mjs','wild-battle-panel.mjs','wild-battle-visuals.mjs',
     'battle-moves.js','reactions.js','battle-stills.js','roster-still-frames.js','assets/stills/tideclaw.webp','battle-transitions.js','emberfang.js','tideclaw.js','battle-effects.js','polish-effects.js','discovery-effects.js','assets/emberfang/poses.webp','assets/emberfang/bite.webp']);
   server = createServer(async (request, response) => {
@@ -2205,6 +2212,102 @@ test('Club progress shows collective missions, island upgrades and weekly record
     await page.locator('#hunterClubRefresh').click();
     await button('Club progress').waitFor({state:'detached'});
     await button('Enter Club HQ').waitFor();
+    assert.deepEqual(await saved(page),before);
+    assert.deepEqual(errors,[]);
+    await assertNoGuestWrites(page);
+  }finally{await context.close()}
+});
+
+test('Weekend raid shares turns, recovers a lost response and keeps practice separate from the live club', {timeout:45000},async()=>{
+  const joinedAt='2026-12-01T10:00:00Z',endsAt='2026-12-28T00:00:00Z';
+  const members=[
+    {id:'m1',name:'Sora',leader:true,you:false,count:9,style:'collectors',favourite:'Tideclaw',joinedAt},
+    {id:'m2',name:'Vale',leader:false,you:true,count:3,style:'social',favourite:'Stormvex',joinedAt}
+  ];
+  const club={id:'hall',name:'Starfall Seekers',count:2,capacity:30,emblem:'wave',style:'raids',language:'en',hours:'18',mode:'open'};
+  const legacy={name:club.name,inviteCode:'TESTCODE',members,count:12,goal:10,endsAt,activity:[]};
+  const state={club,members,requests:[],messages:[],announcement:null,poll:null};
+  const {context,newPage}=await fixtureContext({clubVisit:{state,legacy}});
+  const errors=[],events=[];
+  let denied=false,disconnected=false;
+  const fight={event:'2026-12-25',startsAt:'2026-12-25T00:00:00Z',endsAt,nextAt:'2027-01-01T00:00:00Z',
+    now:'2026-12-26T08:00:00Z',open:true,locked:false,maxHp:113334,hp:109534,phase:1,weak:'aqua',
+    rally:3,ward:0,participants:1,applied:false,hit:0,taken:0,
+    me:{step:0,attempt:1,turn:1,health:100,charge:0,damage:0,support:0},
+    members:[{id:'m1',name:'Sora',you:false,damage:3800,support:1,step:2,lastMove:'rally'}],
+    history:[{event:'2026-12-18',won:true,damage:47600,support:7,step:19}]};
+  try{
+    const page=await newPage();
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.exposeFunction('raidFixture',p=>{
+      events.push(p);
+      if(denied)return {error:{code:'42501'}};
+      if(p.p_action==='read')return {data:fight};
+      if(p.p_step!==fight.me.step||p.p_event!==fight.event)return {data:fight};
+      const ward=p.p_move==='ward',hit=ward?0:5300;
+      fight.hp-=hit;
+      if(ward){fight.ward+=3;fight.me.support++}
+      else{fight.ward--;fight.rally--;fight.me.damage+=hit}
+      fight.me.step++;fight.me.turn++;fight.me.charge++;fight.participants=2;
+      fight.members=[{id:'m2',name:'Vale',you:true,...fight.me,lastMove:p.p_move},fight.members.at(-1)];
+      if(disconnected)return {error:{code:'network'}};
+      return {data:{...fight,applied:true,hit}};
+    });
+    await page.goto(origin+'/?account=1&clubs=1',{waitUntil:'domcontentloaded'});
+    await waitForAccountGame(page);
+    const btn=name=>page.getByRole('button',{name,exact:true}),raid=page.locator('#clubRaid');
+    await btn('Open weekend raid').waitFor();
+    const before=await saved(page);
+    assert.equal(events.length,0);
+    await btn('Open weekend raid').click();
+    await btn('Aqua').waitFor();
+    assert.equal(events[0].p_expected,accountId);
+    assert.equal(events[0].p_action,'read');
+    assert.equal(events[0].p_club,club.id);
+    assert.ok(await btn('Surge').isDisabled());
+    assert.equal(await raid.locator('canvas').count(),1);
+    for(const width of [320,390,430]){
+      await page.setViewportSize({width,height:width===320?568:844});
+      for(const tab of ['Team','Honours','Guide','Battle']){
+        await btn(tab).click();
+        assert.ok(await raid.locator('.cr-content').evaluate(el=>el.scrollWidth<=el.clientWidth));
+        if(tab==='Battle')assert.ok(await btn('Surge').evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight));
+        if(tab==='Team')assert.match(await raid.innerText(),/Sora/);
+        if(tab==='Honours')assert.match(await raid.innerText(),/47,600 damage/);
+      }
+    }
+    await btn('Ward').click();
+    await raid.getByText('Ward ×3',{exact:true}).waitFor();
+    assert.equal(events.find(e=>e.p_action==='move').p_step,0);
+    disconnected=true;
+    await btn('Aqua').click();
+    await btn('Reconnect').waitFor();
+    assert.equal(await raid.getByText('Sora').count(),0);
+    disconnected=false;
+    await btn('Reconnect').click();
+    await raid.getByText(/104,234 \/ 113,334/).waitFor();
+    assert.equal(events.filter(e=>e.p_action==='move').length,2);
+    assert.ok(await btn('Surge').isEnabled());
+    fight.hp=0;fight.weak='frost';fight.phase=3;
+    await btn('Refresh raid').click();
+    await raid.getByText('Lavathan defeated!',{exact:true}).waitFor();
+    await btn('View honours').click();
+    assert.match(await raid.innerText(),/2 \/ 4/);
+    await btn('Leave raid').click();
+    fight.hp=5500;fight.open=false;
+    await btn('Hunts').click();
+    await btn('Open weekend raid').click();
+    await btn('Practice fight').click();
+    await btn('Aqua').click();
+    await raid.getByText(/14,200 \/ 18,000/).waitFor();
+    assert.equal(events.filter(e=>e.p_action==='move').length,2);
+    await btn('End practice').click();
+    await raid.getByText(/5,500 \/ 113,334/).waitFor();
+    denied=true;
+    await btn('Refresh raid').click();
+    await page.getByText(/Club access could not be verified/).waitFor();
+    assert.equal(await raid.count(),0);
+    assert.equal(await page.locator('#hunterClubCode').inputValue(),'');
     assert.deepEqual(await saved(page),before);
     assert.deepEqual(errors,[]);
     await assertNoGuestWrites(page);

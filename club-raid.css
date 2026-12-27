@@ -1,0 +1,123 @@
+/* The board can advertise the portal without loading the battle renderer. */
+#hunterClubsSection #clubContent button.cr-gate{
+  width:100%;padding:8px 12px 8px 5px;border-radius:14px;text-align:left;
+  background:radial-gradient(circle at 11% 125%,#973b3a,transparent 36%),linear-gradient(110deg,#472130,#211931 75%);
+  border:1px solid #955046;overflow:hidden
+}
+#hunterClubsSection .cr-gate img{width:min(17vw,76px);height:67px;object-fit:contain}
+#hunterClubsSection .cr-gate .ch-stack{flex:1;gap:2px}
+#hunterClubsSection .cr-gate .ch-tag{color:#ffc980;letter-spacing:.12em;font-size:10px}
+#hunterClubsSection .cr-gate .ch-note{color:#edd2cd;font-size:12px;font-weight:500}
+#hunterClubsSection .cr-gate .ch-arrow{color:#ffc980;font-size:25px}
+html:has(#clubRaid[open]),body:has(#clubRaid[open]){overflow:hidden;overscroll-behavior:none}
+#clubRaid{
+  --gold:#ffda93;--muted:#b2c0d8;--edge:#3c4461;--mint:#89f4db;
+  color:#fff6ed;background:radial-gradient(102% 47% at 72% 12%,#47203280,transparent),linear-gradient(155deg,#19192f,#0e1426 68%);
+  position:fixed;inset:0;isolation:isolate;padding:0;border:0;outline:0;box-sizing:border-box;
+  width:min(100vw,540px);max-width:100%;height:min(100vh,910px);height:min(100dvh,910px);max-height:100%;
+  margin:auto;border-radius:0;text-align:left;font:500 14px/1.3 system-ui,-apple-system,sans-serif;
+  overflow:hidden;overscroll-behavior:none;touch-action:manipulation;letter-spacing:0;
+}
+#clubRaid[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr)}
+#clubRaid::backdrop{background:#080b18f7}
+#clubRaid *,#clubRaid *:before,#clubRaid *:after{box-sizing:border-box;min-width:0}
+#clubRaid [hidden]{display:none!important}
+#clubRaid :is(header,nav,h2,h3,p,strong,small,section){position:static;margin:0;color:inherit;letter-spacing:normal;line-height:1.23;text-align:inherit;text-shadow:none;text-transform:none}
+#clubRaid strong{font-size:14px;font-weight:760}
+#clubRaid h2{font-size:clamp(19px,5.4vw,25px);letter-spacing:-.04em;font-weight:830}
+#clubRaid h3{font-size:18px;letter-spacing:-.025em}
+#clubRaid small{font-size:12px;color:var(--muted);font-weight:550}
+#clubRaid p{font-size:14px;line-height:1.5;color:#dfebff}
+#clubRaid button{
+  display:grid;justify-items:center;align-content:center;gap:3px;font:740 14px/1.2 system-ui,-apple-system,sans-serif;
+  cursor:pointer;background:#232945;color:#eef4ff;border:1px solid var(--edge);border-radius:13px;
+  width:auto;height:auto;min-height:44px;padding:7px 10px;margin:0;letter-spacing:0;text-shadow:none;box-shadow:none;
+  text-transform:none;touch-action:manipulation;-webkit-user-select:none;user-select:none;
+}
+#clubRaid button:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
+#clubRaid button:disabled{opacity:.56;cursor:default}
+#clubRaid button:not(:disabled):active{transform:translateY(1px);filter:brightness(1.22)}
+#clubRaid svg{display:block;flex-shrink:0;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#clubRaid .cr-head,#clubRaid .cr-row,#clubRaid .cr-bar,#clubRaid .cr-buff,#clubRaid .cr-charge{
+  display:flex;align-items:center;justify-content:space-between;gap:7px
+}
+#clubRaid .cr-block{display:grid;gap:3px;align-content:center;overflow-wrap:anywhere}
+#clubRaid .cr-head{padding:max(7px,env(safe-area-inset-top)) 12px 7px;text-align:center;background:transparent}
+#clubRaid .cr-head .cr-label{font-size:12px;color:var(--gold);letter-spacing:.14em}
+#clubRaid .cr-square{width:44px;border-radius:50%;padding:0;background:#29263a;border-color:#564255}
+#clubRaid .cr-square svg{width:20px;height:20px}
+#clubRaid .cr-label,#clubRaid .cr-phase{font-size:12px;font-weight:770;letter-spacing:.01em;color:var(--mint)}
+#clubRaid .cr-phase{font-size:10px;letter-spacing:.075em;color:var(--gold);border-radius:6px;background:#472a34;border:1px solid #734338;padding:4px 7px}
+#clubRaid .cr-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:auto;padding:0 11px;gap:0;background:none;border:0;border-bottom:1px solid var(--edge);box-shadow:none}
+#clubRaid .cr-tab{min-height:42px;color:var(--muted);border:0;border-radius:0;background:none;padding:5px 0;font-size:13px}
+#clubRaid .cr-tab[aria-pressed=true]{color:var(--gold);box-shadow:inset 0 -3px var(--gold)}
+#clubRaid .cr-content{display:grid;align-content:start;gap:13px;padding:13px 14px max(15px,env(safe-area-inset-bottom));overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#clubRaid .cr-battle{display:grid;align-content:start;gap:10px}
+#clubRaid .cr-boss,#clubRaid .cr-controls{display:grid;gap:7px}
+#clubRaid .cr-boss strong{font-variant-numeric:tabular-nums;font-size:13px}
+#clubRaid .cr-meter{height:10px;background:#050916;border-radius:6px;overflow:hidden;position:relative;box-shadow:0 0 0 1px #414158}
+#clubRaid .cr-fill{height:100%;background:linear-gradient(90deg,#f24e67,#ff9d51);box-shadow:inset 0 2px #ffffff26}
+#clubRaid .cr-boss .cr-meter:after{content:"";position:absolute;inset:0 33.333%;border-inline:2px solid #100e20a6}
+#clubRaid .cr-stage{border-radius:15px;overflow:hidden;box-shadow:0 0 0 1px #87514e}
+#clubRaid .cr-bar{padding:0 2px;color:#dfe7ff}
+#clubRaid .cr-bar .cr-row{gap:5px}
+#clubRaid .cr-bar :is(strong,.cr-buff){font-size:12px;font-weight:750}
+#clubRaid .cr-buff{color:#ffdc94;gap:5px;margin-right:6px}
+#clubRaid .cr-buff+.cr-buff{color:var(--mint)}
+#clubRaid .cr-comment{font-size:13px;font-weight:620;line-height:1.28;color:#e1e8f9;text-align:center;min-height:2.56em;display:grid;align-content:center;text-wrap:balance;overflow-wrap:anywhere}
+#clubRaid .cr-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#clubRaid .cr-move{--tone:#8de6ff;min-height:61px;padding:7px 1px;gap:4px;box-shadow:inset 0 1px #ffffff12;background:linear-gradient(#23324e,#1b263c)}
+#clubRaid .cr-move .cr-row{gap:5px}
+#clubRaid .cr-move svg{color:var(--tone)}
+#clubRaid [data-move=earth]{--tone:#ffbc78}
+#clubRaid [data-move=frost]{--tone:#c9efff}
+#clubRaid [data-move=surge]{--tone:#dcb5ff;background:linear-gradient(#40305c,#2c2041)}
+#clubRaid [data-move=ward]{--tone:var(--mint)}
+#clubRaid [data-move=rally]{--tone:var(--gold)}
+#clubRaid .cr-best{border-color:var(--tone);background:linear-gradient(#235574,#19344c);box-shadow:inset 0 0 0 1px var(--tone)}
+#clubRaid .cr-best small{color:var(--tone)}
+#clubRaid .cr-controls{padding:12px;border:1px solid #373f59;border-radius:15px;background:#1a2036}
+#clubRaid .cr-controls .cr-meter{height:7px}
+#clubRaid .cr-controls .cr-fill{background:linear-gradient(90deg,#33bbad,#8bf9c4)}
+#clubRaid .cr-controls .cr-label{color:#ffbd96}
+#clubRaid .cr-charge{font-size:12px;color:#d9bdff}
+#clubRaid .cr-charge i{width:10px;height:10px;border-radius:2px;transform:rotate(45deg);background:#3e335a;border:1px solid #9476b5}
+#clubRaid .cr-charge .cr-lit{background:#edccff;box-shadow:0 0 6px #ba60fa}
+#clubRaid .cr-foot{text-align:center;text-wrap:balance}
+#clubRaid .cr-foot .cr-row>*{flex:1}
+#clubRaid .cr-primary{background:var(--gold);color:#27182a;border-color:#ffd47a}
+#clubRaid .cr-plain{color:#ffda93;background:transparent}
+#clubRaid .cr-card{display:grid;gap:12px;padding:15px;background:#191f35;border:1px solid var(--edge);border-radius:17px}
+#clubRaid .cr-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;gap:7px}
+#clubRaid .cr-stats .cr-block{padding:10px 2px;border-radius:10px;background:#11182c}
+#clubRaid .cr-stats strong{font-size:clamp(15px,4vw,19px);color:var(--gold)}
+#clubRaid :is(.cr-player,.cr-medal,.cr-locked){display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;border-top:1px solid #384059;padding-top:12px}
+#clubRaid .cr-player .cr-block:last-child{text-align:right}
+#clubRaid .cr-player svg{color:var(--mint)}
+#clubRaid :is(.cr-medal,.cr-locked) svg{width:35px;height:35px;padding:6px;background:#493540;border-radius:50%;color:var(--gold)}
+#clubRaid .cr-medal>small{color:var(--mint)}
+#clubRaid .cr-locked svg{color:#8993ac;background:#2b3148}
+@media(min-width:560px) and (min-height:930px){#clubRaid{border-radius:24px;border:1px solid var(--edge)}}
+@media(max-width:355px),(max-height:735px){
+  #clubRaid .cr-move strong{font-size:13px}
+  #clubRaid .cr-move small{font-size:11px}
+  #clubRaid .cr-content{padding:8px 9px max(9px,env(safe-area-inset-bottom))}
+  #clubRaid .cr-head{padding:4px 9px}
+  #clubRaid .cr-battle,#clubRaid .cr-actions,#clubRaid .cr-controls,#clubRaid .cr-boss{gap:5px}
+  #clubRaid .cr-controls{padding:8px}
+  #clubRaid .cr-move{min-height:50px;padding:4px 1px}
+  #clubRaid .cr-tab{min-height:37px}
+  #clubRaid .cr-card{padding:10px}
+}
+@media(max-height:640px){
+  #clubRaid .cr-stage{max-width:276px;width:100%;justify-self:center}
+  #clubRaid .cr-head .cr-label{font-size:11px}
+}
+#clubRaid .cr-squad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#clubRaid .cr-ally{display:flex;gap:4px;align-items:center;justify-content:center;border:1px solid #364160;border-radius:10px;padding:6px 1px;background:#1b2237}
+#clubRaid .cr-ally img{width:32%;height:35px;object-fit:contain}
+#clubRaid .cr-ally strong{font-size:clamp(10px,2.75vw,13px)}
+#clubRaid .cr-ally small{font-size:11px}
+#clubRaid .cr-lead{background:#153347;border-color:#4d939c}
+#clubRaid .cr-lead small{color:var(--mint)}
+@media(max-height:770px),(max-width:355px){#clubRaid .cr-squad{display:none}}
