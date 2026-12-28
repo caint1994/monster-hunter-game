@@ -252,7 +252,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const [{createWildBattleClient}, {renderWildBattlePanel}, {createWildBattleVisuals}] = await Promise.all([
           import("./wild-battle-client.mjs?v=20261222-scanner1"),
           import("./wild-battle-panel.mjs?v=20261227-items1"),
-          import("./wild-battle-visuals.mjs?v=20261227-radiant1")
+          import("./wild-battle-visuals.mjs?v=20261228-command1")
         ]);
         if (accountEnded) return;
         secureWildPanelRenderer = renderWildBattlePanel;
@@ -12319,8 +12319,8 @@ function renderArenaMonster(container, monster) {
     : (monster.radiant===true?"Radiant ":"")+monster.name + " • Level " + monster.level;
   const art = createBattleArtwork(monster, container === playerBattleMonster ? "player" : "enemy");
   container.replaceChildren(art, info, createTypeIdentity(monster));
-  if(container===playerBattleMonster)mountFieldSeeker(container);
-  else if(currentBattle?.online||currentBattle?.rivalSquad)mountFieldSeeker(container,true,currentBattle.opponentLook);
+  if(container===playerBattleMonster)prepareSeekerCommand();
+  else if(currentBattle?.online||currentBattle?.rivalSquad)prepareSeekerCommand(true,currentBattle.opponentLook);
   globalThis.window?.ScanbornPolishFX?.creature(art,monster,battleElements(monster));
   if(container===enemyBattleMonster)globalThis.window?.ScanbornPolishFX?.arena(container.closest?.(".battle-stage-3d"),getBattleType(monster));
   void window.ScanbornArtwork?.loadMotion(monster.name,monster.radiant===true);
@@ -12568,6 +12568,7 @@ function renderBattleNextSteps(won){
 }
 
 function resetBattleEndPresentation(){
+  battleArena.querySelector?.(".seeker-command")?.remove();
   delete battleArena.dataset.legendaryTrial;
   delete battleArena.dataset.finalPresentation;
   if(battleArena.dataset.moonPhase)clearMoonArena();
@@ -12680,7 +12681,6 @@ function finishBattle(won, message) {
   currentBattle.beginnerHelp=help.show;
   stopEasyBattle(currentBattle,"");
   const presentMotion=()=>{
-  if(typeof finishFieldSeekers==="function")finishFieldSeekers(won);
   globalThis.window?.ScanbornWeather?.sync(null);
   globalThis.window?.ScanbornBattleFX?.finish();
   const winnerArt = (won?playerBattleMonster:enemyBattleMonster).querySelector(".creature-artwork");
@@ -15789,44 +15789,37 @@ function commandAppearance(api,rival,opponentLook){
     : api.fromProfile(expansion.profile||{});
   return {...look,wrist:"scanner"};
 }
-// Keep the trainer outside the creature rig so attacks, hit effects and
-// replacements affect only the monster. No game state depends on artwork.
-const fieldSeekers=new WeakMap();
-function mountFieldSeeker(host,rival=false,profile=null){
+// Only request the current look. A turn never waits on artwork downloads.
+function prepareSeekerCommand(rival=false,profile=null){
   try{
+    if(document.documentElement?.classList?.contains("scanborn-reduced-motion")||window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)return;
     const api=window.ScanbornSeekerAvatar;
-    if(!api?.renderCommand)return;
-    const look=commandAppearance(api,rival,profile);
-    const canvas=document.createElement("canvas");
-    canvas.className="field-seeker";
-    canvas.setAttribute("aria-hidden","true");
-    const entry={canvas,look,pose:"stance",ready:false};
-    fieldSeekers.set(host,entry);
-    host.append(canvas);
-    api.loadAssets(look).then(()=>{
-      if(!canvas.isConnected)return;
-      entry.ready=true;
-      paintFieldSeeker(entry,entry.pose==="stance"?0:4);
-    }).catch(()=>canvas.remove());
-  }catch{/* A missing outfit cannot interrupt a battle. */}
+    if(api?.loadCommand)api.loadCommand(commandAppearance(api,rival,profile)).catch(()=>{});
+  }catch{/* The text instruction can still play if artwork is unavailable. */}
 }
-function paintFieldSeeker(entry,frame){
-  const {canvas,look,pose}=entry;
-  if(!entry.ready||!canvas.isConnected)return;
-  try{
-    window.ScanbornSeekerAvatar.renderCommand(canvas,look,pose,frame);
-    canvas.dataset.stance=pose;
-    canvas.dataset.frame=String(frame);
-  }catch{canvas.remove();}
-}
-function finishFieldSeekers(won){
-  for(const host of [playerBattleMonster,enemyBattleMonster]){
-    const entry=fieldSeekers.get(host);
-    if(!entry?.canvas.isConnected||entry.pose!=="stance")continue;
-    entry.pose=(host===playerBattleMonster)===won?"victory":"loss";
-    if(document.hidden||reducedMotionRequested())paintFieldSeeker(entry,4);
-    else [0,240,480,740,1120].forEach((ms,i)=>setTimeout(()=>paintFieldSeeker(entry,i),ms));
-  }
+function animateSeekerCommand(banner,api,look,key,duration){
+  const canvas=document.createElement("canvas");
+  canvas.setAttribute("aria-hidden","true");
+  banner.append(canvas);
+  const start=performance.now();
+  // Ready, raise, tap, draw back, shout and point, hold. Like the monster
+  // sprites, these are held pictures with no skeletal tween or crossfade.
+  const cues=[0,.145,.245,.39,.52,.755];
+  api.loadCommand(look).then(()=>{
+    if(!canvas.isConnected)return;
+    function stamp(index){
+      if(!canvas.isConnected||document.hidden)return;
+      try{
+        api.renderCommand(canvas,look,key,index);
+        canvas.dataset.pose=String(index);
+      }catch{canvas.remove();}
+    }
+    stamp(0);
+    if(canvas.dataset.sheet==="profile")return;
+    for(let i=1;i<cues.length;i++){
+      setTimeout(()=>stamp(i),Math.max(0,cues[i]*duration-(performance.now()-start)));
+    }
+  }).catch(()=>canvas.remove());
 }
 function seekerCommand(key,actor,source,rival=false,title="",opponentLook=null,aiOpponent=false){
   let banner;
@@ -15834,45 +15827,40 @@ function seekerCommand(key,actor,source,rival=false,title="",opponentLook=null,a
     const stage=source?.closest?.(".battle-stage-3d");
     if(!stage?.isConnected||document.hidden||document.documentElement?.classList?.contains("scanborn-reduced-motion")||window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)return 0;
     const api=window.ScanbornSeekerAvatar;
-    const powers={amplify:["Amplify","#ff615f"],heal:["Reconstruct","#51f5aa"],firewall:["Phase Shield","#56caff"],reboot:["Reboot","#edfbff"],disrupt:["Disrupt","#cf85ff"],surge:["Signature Surge","#ffd36b"]};
+    const powers={amplify:["Amplify","#ff7361"],heal:["Reconstruct","#51f5aa"],firewall:["Phase Shield","#56caff"],reboot:["Reboot","#edfbff"],disrupt:["Disrupt","#cf85ff"],surge:["Signature Surge","#ffd36b"]};
     const [label,color]=powers[key];
     const monster=actor.name||actor.species;
-    const line=key==="surge"?monster+", use "+(title||surgeFor({...actor,name:monster}).name)+"!":label+"!";
+    const surge=key==="surge",duration=surge?2950:2650;
+    const line=surge?monster+", use "+(title||surgeFor({...actor,name:monster}).name)+"!":label+"!";
+    stage.querySelector(".seeker-command")?.remove();
     banner=document.createElement("div");
     banner.className="seeker-command"+(rival?" rival-command":"");
+    banner.setAttribute("role","status");
     banner.style.setProperty("--pulse",color);
-    const speech=document.createElement("div"),tag=document.createElement("small");
-    tag.textContent=rival?(aiOpponent?"AI SEEKER":"RIVAL SEEKER"):key==="surge"?"SIGNATURE SURGE":"SCANNER OVERLOAD";
-    speech.append(tag,line);
-    const surge=key==="surge",duration=surge?1800:1350;
     banner.style.setProperty("--command-time",duration+"ms");
-    if(api?.renderCommand){
-      const look=commandAppearance(api,rival,opponentLook);
-      const canvas=document.createElement("canvas");
-      canvas.setAttribute("aria-hidden","true");
-      banner.append(canvas);
-      // Draw only on pose changes. Never hold up a turn for network artwork.
-      const start=performance.now();
-      const cues=surge?[0,520,930,1055,1290]:[0,320,645,790,990];
-      api.loadAssets(look).then(()=>{
-        function paint(frame){
-          if(!banner.isConnected||!canvas.isConnected)return;
-          try{
-            api.renderCommand(canvas,look,key,frame);
-            canvas.dataset.pose=String(frame);
-          }catch{canvas.remove();}
-        }
-        // Queue each drawing once. A busy frame must not drop the wind-up
-        // or point by jumping straight to the current wall-clock pose.
-        cues.forEach((cue,frame)=>{
-          if(frame===0)paint(0);
-          else setTimeout(()=>paint(frame),Math.max(0,cue-(performance.now()-start)));
-        });
-      }).catch(()=>canvas.remove());
+    const target=stage.querySelector((rival?".arena-player":".arena-enemy")+" .battle-artwork");
+    function positionScope(){
+      const row=source.closest(".battle-monster");
+      if(!row||!target?.isConnected)return;
+      const box=target.getBoundingClientRect();
+      banner.style.setProperty("--target-y",Math.round(box.top+box.height*.5-row.getBoundingClientRect().top)+"px");
     }
+    const scope=document.createElement("i");
+    scope.setAttribute("aria-hidden","true");
+    banner.append(scope);
+    if(api?.renderCommand)animateSeekerCommand(banner,api,commandAppearance(api,rival,opponentLook),key,duration);
+    const speech=document.createElement("div"),tag=document.createElement("small"),instruction=document.createElement("strong");
+    tag.textContent=rival?(aiOpponent?"AI SEEKER":"RIVAL SEEKER"):surge?"SIGNATURE SURGE":"SCANNER OVERLOAD";
+    instruction.textContent=line;
+    speech.append(tag,instruction);
     banner.append(speech);
     stage.append(banner);
-    setTimeout(()=>banner.remove(),duration);
+    positionScope();
+    window.addEventListener("resize",positionScope);
+    setTimeout(()=>{
+      window.removeEventListener("resize",positionScope);
+      banner.remove();
+    },duration);
     return duration;
   }catch{banner?.remove();return 0;}
 }
@@ -16656,7 +16644,7 @@ function renderSecureWild({deferFinish=false}={}){
   const normalize=combat=>({...combat,name:(combat.name||combat.species)==="Luminox"?"Luminala":combat.name||combat.species});
   const moveLabel=(combat,key)=>moveTitle(normalize(combat),key);
   secureWildVisuals ||= secureWildVisualFactory?.({
-    document,win:window,command:seekerCommand,mountFieldSeeker,finishFieldSeekers,
+    document,win:window,command:seekerCommand,prepareSeekerCommand,
     artwork:(combat,side)=>createBattleArtwork(normalize(combat),side),
     identity:combat=>createTypeIdentity(normalize(combat)),
     moveLabel,signatureLabel:combat=>surgeFor(normalize(combat)).name,
@@ -16869,11 +16857,9 @@ window.ScanbornNativePvP={
     if(currentSection==='battleSection'&&battleArena.style.display==='block'&&!battleFinished)return false;
     stopEasyBattle(currentBattle,'');window.showSection('battleSection');
     currentBattle=null; // abandoned/finished local encounters never become online state
-    // Warm the opponent's layers without delaying controls or turn resolution.
-    const avatarApi=window.ScanbornSeekerAvatar;
-    if(avatarApi&&match.opponentLook){
-      try{void avatarApi.loadAssets(commandAppearance(avatarApi,true,match.opponentLook)).catch(()=>{});}catch{}
-    }
+    // Warm only the battle artwork. The profile editor sheets are much larger.
+    prepareSeekerCommand();
+    prepareSeekerCommand(true,match.opponentLook);
     onlineNativeActive=true;onlineVisualSeat=match.seat;onlineVisualBattle=null;onlineResultShown=false;onlineVisualMembers.clear();
     battleFinished=false;resetBattleEndPresentation();playerIsDefending=false;shieldCapsuleActive=false;
     battleSetup.style.display='none';battleArena.style.display='block';battleArena.dataset.onlinePvp='true';
@@ -16898,7 +16884,6 @@ window.ScanbornNativePvP={
     battleControls.inert=true;
     window.ScanbornWeather?.sync(null);window.ScanbornBattleFX?.finish();
     if(!draw&&onlineVisualBattle){
-      if(typeof finishFieldSeekers==="function")finishFieldSeekers(won);
       const winner=(won?playerBattleMonster:enemyBattleMonster).querySelector('.creature-artwork'),loser=(won?enemyBattleMonster:playerBattleMonster).querySelector('.creature-artwork');
       let finished=false;try{if(!window.EmberfangRig?.active(winner)&&!window.EmberfangRig?.active(loser))finished=window.ScanbornMotion?.finish(winner,loser)===true;}catch{}
       if(!finished)try{finished=finishNativeBattleMotion(winner,loser);}catch{}

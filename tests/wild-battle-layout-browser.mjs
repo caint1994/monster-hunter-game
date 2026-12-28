@@ -107,51 +107,152 @@ try {
 
  // Run the production overload handler with actual Seeker layers on a narrow viewport.
  const mobile=await browser.newPage({viewport:{width:355,height:650},isMobile:true,hasTouch:true});
+ let outage=false,failedAssets=0;
  await mobile.route('https://scanborn.test/**',route=>{
    const path=new URL(route.request().url()).pathname;
-   if(/^\/assets\/seeker\/[a-z0-9]+\.webp$/.test(path))return route.fulfill({contentType:'image/webp',body:readFileSync(new URL('..'+path,import.meta.url))});
+   if(/^\/assets\/seeker\/(?:[\w-]+\/)*[\w-]+\.(webp|png)$/.test(path)){
+     if(outage){failedAssets++;return route.abort('failed');}
+     return route.fulfill({contentType:path.endsWith('.png')?'image/png':'image/webp',body:readFileSync(new URL('..'+path,import.meta.url))});
+   }
    return route.fulfill({contentType:'text/html',body:'<meta name="viewport" content="width=device-width,initial-scale=1"><div id="battleArena" style="display:block"><div id="battleUtility">'+html.match(/<details id="overloadPanel"[\s\S]*?<\/details>/)[0]+'</div><div class="battle-stage-3d" style="height:240px"><div id="playerBattleMonster"></div><div id="enemyBattleMonster"></div></div></div>'});
  });
  await mobile.goto('https://scanborn.test/');
  for(const file of ['style.css','battle-focus.css'])await mobile.addStyleTag({content:readFileSync(new URL('../'+file,import.meta.url),'utf8')});
- await mobile.addScriptTag({content:readFileSync(new URL('../seeker-avatar.js',import.meta.url),'utf8')});
+ for(const file of ['seeker-poses.js','seeker-avatar.js'])await mobile.addScriptTag({content:readFileSync(new URL('../'+file,import.meta.url),'utf8')});
  const game=readFileSync(new URL('../script.js',import.meta.url),'utf8');
  await mobile.addScriptTag({content:`
  let currentBattle={player:{name:'Riptalon'},enemy:{name:'Emberfang'},playerHP:30,playerMaxHP:100,enemyHP:100,overload:{charge:100},turn:1},battleFinished=false,pacedBattle=null,expansion={profile:{}},battleLog={},calls=[],soundEnabled=false;
  const lockBattleTurn=b=>pacedBattle=b,unlockBattleTurn=()=>pacedBattle=null,playerConditionAllowsAction=()=>true,moveElement=()=>'',getMoveDamage=()=>1,applyPlayerAttack=()=>calls.push('damage'),moveVisual=()=>{},updateBattleSignals=()=>{};
  window.scanbornSurges={play:(a,m,x,y,z,done)=>{calls.push(m);done();return true}};
  `+game.slice(game.indexOf('const surgeBook='),game.indexOf('function renderField(b,active)'))});
- await mobile.evaluate(()=>ScanbornSeekerAvatar.loadAssets({wrist:'scanner'}));
+ await mobile.evaluate(async()=>{
+   const choices={sex:0,hair:3,hairColor:2,skinColor:0,jacket:1,trousers:1,boots:1};
+   expansion.profile={avatarV4:{version:1,choices}};
+   await ScanbornSeekerAvatar.loadAssets({...choices,wrist:'scanner'});
+ });
+ // A missing battle sheet must preserve the profile, finish the turn and
+ // release input. Restoring the same URL should animate on the next turn.
+ outage=true;
+ await mobile.evaluate(()=>document.querySelector('[data-overload=surge]').click());
+ await mobile.waitForSelector('.seeker-command canvas[data-sheet=profile][data-pose="0"]',{timeout:3000});
+ assert.ok(failedAssets>0);
+ await mobile.waitForFunction(()=>calls.length===2);
+ assert.deepEqual(await mobile.evaluate(()=>[calls,!!pacedBattle,!!document.querySelector('.seeker-command')]),[['Cyclone Dive','damage'],false,false]);
+ outage=false;
+ await mobile.evaluate(async()=>{
+   calls.length=0;
+   currentBattle.overload={charge:100};
+   await ScanbornSeekerAvatar.loadCommand({...expansion.profile.avatarV4.choices,wrist:'scanner'});
+ });
  await mobile.evaluate(()=>{
    overloadPanel.open=true;
    const btn=document.querySelector('[data-overload=surge]');
    if(btn.offsetWidth<1.8*document.querySelector('[data-overload=heal]').offsetWidth)throw Error('Ultimate must occupy the full row');
    btn.click();btn.click();
  });
- await mobile.waitForSelector('.seeker-command canvas',{timeout:3000});
+ await mobile.waitForSelector('.seeker-command canvas[data-sheet]:not([data-sheet=profile])[data-pose]',{timeout:3000});
  assert.match(await mobile.locator('.seeker-command').textContent(),/Riptalon, use Cyclone Dive!/);
  assert.equal(await mobile.evaluate(()=>calls.length),0);
  await mobile.waitForFunction(()=>calls.length===2);
  assert.deepEqual(await mobile.evaluate(()=>[calls,currentBattle.overload.charge,!!pacedBattle]),[['Cyclone Dive','damage'],0,false]);
  const gestures=await mobile.evaluate(async()=>{
-   const endings=new Set();
+   const api=window.ScanbornSeekerAvatar,endings=new Set(),drawings=new Set();
    for(const key of ['amplify','heal','firewall','reboot','disrupt','surge']){
-     const poses=new Set();
+     const poses=[],draws=[];
+     // Record every paint, including any the renderer might perform between
+     // pose changes. The command should hold its still until the next cue.
+     window.ScanbornSeekerAvatar={...api,renderCommand(canvas,look,power,index){
+       draws.push(index);
+       return api.renderCommand(canvas,look,power,index);
+     }};
      const observer=new MutationObserver(records=>{
        for(const {target} of records){
-         poses.add(target.dataset.pose);
-         if(target.dataset.pose==='4')endings.add(target.toDataURL());
+         if(!target.dataset.sheet||target.dataset.sheet==='profile')continue;
+         poses.push(target.dataset.pose);
+         if(key==='amplify')drawings.add(target.toDataURL());
+         if(target.dataset.pose==='5')endings.add(target.toDataURL());
        }
      });
      observer.observe(playerBattleMonster.parentElement,{subtree:true,attributeFilter:['data-pose']});
-     const duration=seekerCommand(key,currentBattle.player,playerBattleMonster);
-     await new Promise(resolve=>setTimeout(resolve,duration+40));
-     observer.disconnect();
-     if(poses.size!==5||document.querySelector('.seeker-command'))throw Error('Incomplete poses for '+key);
+     // Exercise the same tap, point and exit with no intermediate frames.
+     const raf=window.requestAnimationFrame;
+     if(key==='reboot')window.requestAnimationFrame=()=>0;
+     try{
+       const duration=seekerCommand(key,currentBattle.player,playerBattleMonster);
+       await new Promise(resolve=>setTimeout(resolve,duration+40));
+     }finally{
+       window.requestAnimationFrame=raf;
+       window.ScanbornSeekerAvatar=api;
+       observer.disconnect();
+     }
+     if(poses.join(',')!=='0,1,2,3,4,5'||document.querySelector('.seeker-command'))throw Error('Incomplete poses for '+key);
+     if(draws.join(',')!==poses.join(','))throw Error('Extra or interpolated drawings for '+key);
    }
-   return endings.size;
+   return {drawings:drawings.size,endings:endings.size};
  });
- assert.equal(gestures,6);
+ assert.deepEqual(gestures,{drawings:6,endings:6});
+ // Exercise the actual compositor separately from the timers. Hold colours
+ // constant across the haircut/jacket grid so an ignored choice is visible.
+ const variants=await mobile.evaluate(async()=>{
+   const api=window.ScanbornSeekerAvatar,canvas=document.createElement('canvas');
+   const ctx=canvas.getContext('2d',{willReadFrequently:true});
+   const six=[0,1,2,3,4,5],byPose=six.map(()=>new Set());
+   async function draw(choices,poses){
+     const look=api.fromProfile({avatarV4:{version:1,choices}});
+     await api.loadCommand(look);
+     return poses.map(pose=>{
+       api.renderCommand(canvas,look,'amplify',pose);
+       const id=JSON.stringify(choices)+' pose '+pose;
+       if(!canvas.dataset.sheet||canvas.dataset.sheet==='profile'||canvas.width!==512||canvas.height!==512)throw Error('Missing command for '+id);
+       // Retain a small pixel signature instead of hundreds of full images.
+       const data=ctx.getImageData(0,0,512,512).data;
+       let r=0,g=0,b=0,opaque=0,reach=0;
+       for(let i=0;i<data.length;i+=4){
+         if(data[i+3]<128)continue;
+         opaque++;
+         r+=data[i];g+=data[i+1];b+=data[i+2];
+         if((i/4)%512>=384)reach++;
+       }
+       if(opaque<10000)throw Error('Empty frame for '+id);
+       return {pixels:[r,g,b,opaque].join(','),reach,r:r/opaque,g:g/opaque,b:b/opaque};
+     });
+   }
+   const options={hairColor:six,skinColor:six,eyeColor:six,headgear:['none','headband','goggles','cap','headset'],neck:['none','scarf'],gloves:['none','fingerless'],waist:['none','pouch']};
+   for(const sex of [0,1]){
+     const base={sex,hair:0,jacket:0,wrist:'scanner'};
+     const first=await draw(base,six);
+     for(const jacket of six)for(const hair of six){
+       const choices={...base,jacket,hair};
+       const frames=await draw(choices,six);
+       if(new Set(frames.map(f=>f.pixels)).size!==6||frames[4].reach<=frames[0].reach)throw Error('Missing distinct poses or pointing arm for '+JSON.stringify(choices));
+       frames.forEach((frame,i)=>byPose[i].add(frame.pixels));
+     }
+     for(const [feature,values] of Object.entries(options)){
+       const samples=[];
+       for(const value of values){
+         const frames=await draw({...base,[feature]:value},[0,4]);
+         samples.push(frames);
+       }
+       if(new Set(samples.map(pair=>pair.map(f=>f.pixels).join('/'))).size!==values.length)throw Error('Indistinguishable '+feature+' choices for body '+sex);
+       // Check the profile palette mapping as well as distinctness. Only
+       // the selected feature changes between these otherwise equal images.
+       const total=(value,channel)=>samples[value][0][channel]+samples[value][1][channel];
+       const warmth=value=>total(value,'r')-total(value,'b');
+       const light=value=>total(value,'r')+total(value,'g')+total(value,'b');
+       const green=value=>total(value,'g')-total(value,'b');
+       if(feature==='hairColor'&&warmth(2)<=warmth(5))throw Error('Expected blonde hair to be warmer than blue');
+       if(feature==='skinColor'&&light(0)<=light(5))throw Error('Expected the lightest skin to be brighter than the darkest');
+       if(feature==='eyeColor'&&green(2)<=green(3))throw Error('Expected green eyes to be greener than blue');
+     }
+     for(const trousers of six){
+       const frames=await draw({...base,trousers,boots:5-trousers,headgear:'cap',neck:'scarf',gloves:'fingerless',waist:'pouch'},six);
+       if(new Set(frames.map(f=>f.pixels)).size!==6)throw Error('Combined accessories lost animation for body '+sex);
+     }
+     if(JSON.stringify(await draw(base,six))!==JSON.stringify(first))throw Error('Prior outfit leaked into command for body '+sex);
+   }
+   return byPose.map(looks=>looks.size);
+ });
+ assert.deepEqual(variants,[72,72,72,72,72,72]);
  await mobile.emulateMedia({reducedMotion:'reduce'});
  assert.ok(await mobile.evaluate(()=>{
    for(let i=0;i<33;i++)chargeOverload(currentBattle,10);

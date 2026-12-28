@@ -68,7 +68,7 @@ export function wildVisualEvents(before,after,result,requested) {
   return events;
 }
 
-export function createWildBattleVisuals({document:doc,win=globalThis.window,command,mountFieldSeeker,finishFieldSeekers,artwork,identity,moveLabel,signatureLabel,types,loadMotion,mountMotion,finishMotion,sound,surge}) {
+export function createWildBattleVisuals({document:doc,win=globalThis.window,command,prepareSeekerCommand,artwork,identity,moveLabel,signatureLabel,types,loadMotion,mountMotion,finishMotion,sound,surge}) {
   const stage=doc.getElementById("playerBattleMonster")?.closest(".battle-stage-3d");
   if(!stage)return null;
   const home=stage.parentNode,anchor=stage.nextSibling;
@@ -89,7 +89,7 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,comm
   const actionWindow=1800;
   let timers=[],completeSequence=null;
   const cosmetic=(fn)=>{try{return fn();}catch{return undefined;}};
-  const clear=()=>{for(const timer of timers)win.clearTimeout(timer);timers=[];const done=completeSequence;completeSequence=null;done?.();};
+  const clear=()=>{if(attached)stage.querySelector?.(".seeker-command")?.remove();for(const timer of timers)win.clearTimeout(timer);timers=[];const done=completeSequence;completeSequence=null;done?.();};
   const reduced=()=>doc.hidden||doc.documentElement?.classList?.contains("scanborn-reduced-motion")||win.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
   function restore(){
     clear();
@@ -134,7 +134,7 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,comm
         const nodes=[art,label];const type=identity?.(monster);if(type)nodes.push(type);nodes.push(condition);
         host.dataset.element=types(monster)[0];
         host.replaceChildren(...nodes);
-        if(side==="player"&&!historicalResult)cosmetic(()=>mountFieldSeeker?.(host));
+        if(side==="player"&&!historicalResult)cosmetic(()=>prepareSeekerCommand?.());
         current[side]={key,monster,art,condition};
         if(!historicalResult){
           cosmetic(()=>win.ScanbornPolishFX?.creature(art,monster,types(monster)));
@@ -169,7 +169,6 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,comm
     const outcome=view.receipt?.outcome||view.battle?.status;
     if(!["won","lost"].includes(outcome)||finished===outcome)return;
     finished=outcome;
-    cosmetic(()=>finishFieldSeekers?.(outcome==="won"));
     cosmetic(()=>win.ScanbornBattleFX?.finish());
     const winner=outcome==="won"?"player":"enemy";
     if(!reduced()){
