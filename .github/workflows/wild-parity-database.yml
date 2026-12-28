@@ -1,6 +1,6 @@
 name: Wild battle parity database checks
 on:
-  pull_request:
+  workflow_call:
   push:
     branches: [main]
     paths:
@@ -28,4 +28,12 @@ jobs:
       PGPASSWORD: test
     steps:
       - uses: actions/checkout@v4
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true
+        with: {persist-credentials: false}
+      - uses: actions/checkout@v4
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 3
+        with: {persist-credentials: false}
       - run: psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/wild-parity-database-fixture.sql -f supabase/migrations/20261220230000_wild_battle_interface_parity.sql -f tests/wild-parity-database.test.sql

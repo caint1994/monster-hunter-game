@@ -1,6 +1,6 @@
 name: Private save protection database checks
 on:
-  pull_request:
+  workflow_call:
   push:
     branches: [main]
 jobs:
@@ -18,6 +18,14 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v4
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true
+        with: {persist-credentials: false}
+      - uses: actions/checkout@v4
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 3
+        with: {persist-credentials: false}
       - name: Test transaction against disposable PostgreSQL fixtures
         run: |
           cat tests/save-protection-before.sql supabase/save-protection.sql tests/save-protection-after.sql | docker exec -i -e PGPASSWORD=postgres ${{ job.services.postgres.id }} psql -U postgres -d postgres -v ON_ERROR_STOP=1 -1

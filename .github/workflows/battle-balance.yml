@@ -18,34 +18,27 @@ on:
       - 'tests/field.test.cjs'
       - 'tests/dashboard.test.mjs'
       - .github/workflows/battle-balance.yml
-  pull_request:
-    paths:
-      - script.js
-      - online-battle-view.js
-      - 'supabase/migrations/*squad_pvp*.sql'
-      - 'tests/pvp/**'
-      - 'balance/**'
-      - 'tests/balance-check.test.mjs'
-      - 'tests/battle-smoke.test.cjs'
-      - 'tests/experience-economy.test.mjs'
-      - 'tests/campaign.test.cjs'
-      - 'tests/squads.test.cjs'
-      - 'tests/elements.test.cjs'
-      - 'tests/field.test.cjs'
-      - 'tests/dashboard.test.mjs'
-      - .github/workflows/battle-balance.yml
+  workflow_call:
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
   group: battle-balance-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name != 'pull_request' }}
 jobs:
   balance:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true
+        with: {persist-credentials: false}
+      - uses: actions/checkout@v4
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 3
+        with: {persist-credentials: false}
       - uses: actions/setup-node@v4
         with:
           node-version: '24'

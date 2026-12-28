@@ -2,7 +2,7 @@ name: Live Seeker Arena regression checks
 on:
   push:
     branches: [main]
-  pull_request:
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -11,13 +11,21 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        id: checkout
+        timeout-minutes: 3
+        continue-on-error: true
+        with: {persist-credentials: false}
+      - uses: actions/checkout@v4
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 3
+        with: {persist-credentials: false}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
           cache-dependency-path: tests/gifting/package-lock.json
       - name: Install pinned isolated PostgreSQL and browser test dependencies
-        run: npm ci --prefix tests/gifting
+        run: npm ci --prefix tests/gifting --prefer-offline --no-audit --no-fund
       - name: Check Arena controls and mode selection
         run: node --test live-arena.test.mjs
       - name: Check final animation polish and mobile performance safeguards

@@ -1,0 +1,68 @@
+name: Publish approved Scanborn update
+run-name: Publish PR ${{ inputs.pr }} at ${{ inputs.head }}
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Approved pull request number
+        required: true
+        type: string
+      head:
+        description: Approved 40-character pull request commit SHA
+        required: true
+        type: string
+      server_ready:
+        description: For server changes only, all checks passed and backend was deployed and verified
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  pull-requests: read
+  checks: read
+  actions: read
+  statuses: read
+
+# A release is deliberately requested by the owner on main. Neither job
+# checks out a pull request, installs dependencies or executes PR artifacts.
+jobs:
+  approval:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/ci
+      - name: Wait for the approved revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/ci/publish.mjs wait
+
+  release:
+    needs: approval
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: scanborn-production
+      queue: max
+    permissions:
+      contents: write
+      pull-requests: read
+      checks: read
+      actions: read
+      statuses: read
+      pages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/ci
+      - name: Recheck, squash merge and verify the Pages build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/ci/publish.mjs publish
