@@ -10,6 +10,8 @@ import './ember-route.test.cjs';
 import './ember-lens.test.cjs';
 import './ember-targets.test.cjs';
 import './ember-progress.test.cjs';
+import './forest-targets.test.cjs';
+import './forest-progress.test.cjs';
 
 const source=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
 const run=(path,context)=>vm.runInNewContext(source('chart/'+path+'.js'),context);

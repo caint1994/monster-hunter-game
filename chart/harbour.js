@@ -4,6 +4,14 @@
 // the story board may write a checkpoint or continue its own quest.
 function puzzleCollection(section,name,version,firstSeed=0){
  const hasTargets=firstSeed>0;
+ const modes=section==='forest'?['standard','expert']:null;
+ function earn(record,n,mode,perfect){
+  const result=record[mode];
+  let changed=false;
+  if(!result.won.includes(n)){result.won.push(n);changed=true}
+  if(perfect===true&&!result.perfect.includes(n)){result.perfect.push(n);changed=true}
+  return changed
+ }
  function done(i){return progress[section].won.includes(i)}
  function open(i,onSolved){
   const practice=i===null;
@@ -31,7 +39,9 @@ function puzzleCollection(section,name,version,firstSeed=0){
    lastTime=0;
    if(win&&!practice){
     record.won.push(i);
-    if(hasTargets&&perfect===true)record.perfect.push(i);
+    if(modes){
+     for(const mode of modes)if(typeof perfect[mode]==='boolean')earn(record,i,mode,perfect[mode])
+    }else if(hasTargets&&perfect===true)record.perfect.push(i);
     delete record.boards[i];
     onSolved();
     remember(true)
@@ -63,7 +73,7 @@ function puzzleCollection(section,name,version,firstSeed=0){
    // and reloads keep the same combination without sharing a random stream.
    if(!practice)session.seed=Math.imul(journey.field.seed^Math.imul(i+firstSeed,0x9e3779b1),0x85ebca6b)>>>0;
    session.won=record?.won.slice()||[];
-   session.perfect=record?.perfect.slice()||[];
+   if(!modes)session.perfect=record?.perfect.slice()||[];
    session.targets=record?.targets!==false;
    session.setTargets=value=>{
     if(!active()||previewMode||typeof value!=='boolean'||record.targets===value)return;
@@ -71,9 +81,25 @@ function puzzleCollection(section,name,version,firstSeed=0){
    };
    // A replay can improve an existing clear. It cannot open a gate,
    // call a story callback or award a quest reward.
-   session.flag=n=>{
-    if(!practice||!active()||previewMode||!done(n)||record.perfect.includes(n))return;
-    record.perfect.push(n);remember(true)
+   if(modes){
+    for(const mode of modes){
+     const {won,perfect}=record[mode];
+     session[mode]={won:won.slice(),perfect:perfect.slice()}
+    }
+    // Both boards can be completed before returning to the map. The
+    // quest still runs just once, even if the player retries either one.
+    session.finish=results=>{
+     if(modes.some(mode=>typeof results?.[mode]==='boolean'))leave(true,results)
+    };
+    session.credit=(n,mode,perfect)=>{
+     if(!practice||!active()||previewMode||!done(n)||!modes.includes(mode))return;
+     if(earn(record,n,mode,perfect))remember(true)
+    }
+   }else{
+    session.flag=n=>{
+     if(!practice||!active()||previewMode||!done(n)||record.perfect.includes(n))return;
+     record.perfect.push(n);remember(true)
+    }
    }
   }
   Object.defineProperty(frame,section+'Session',{value:Object.freeze(session)});
@@ -86,3 +112,4 @@ function puzzleCollection(section,name,version,firstSeed=0){
 const harbourPuzzles=puzzleCollection('harbour','Harbour','20261228-puzzles1');
 const reefPuzzles=puzzleCollection('reef','Moonwake','20261228-reef1',1);
 const emberPuzzles=puzzleCollection('ember','Ember Line','20261228-ember1',8);
+const forestPuzzles=puzzleCollection('forest','Fernway & Verdant Hollow','20261228-forest1',15);

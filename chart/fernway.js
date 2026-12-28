@@ -61,8 +61,11 @@ const fern=(()=>{
   if(o===tag){
    if(!tangled())return;
    if(!p.trace)return go('fernGuide');
-   if(p.trace===1){p.trace=2;remember(true);sound('small')}
-   return openPanel('fernCard',{page:'tag'})
+   if(p.trace===2)return openPanel('fernCard',{page:'tag'});
+   return forestChallenge(3,()=>{
+    p.trace=2;sound('small');
+    openPanel('fernCard',{page:'tag'})
+   })
   }
   if(o===beast){
    if(!tangled()||p.trace!==2)return;
@@ -71,7 +74,13 @@ const fern=(()=>{
   if(rivals.includes(o))return openPanel('fernCard',{page:'duel',rival:o});
   if(o===spring)return openPanel('fernCard',{page:'spring'});
   const n=altars.indexOf(o);
-  if(n>=0)return openPanel('fernAltar',{n,dials:[[1,2,1],[2,1,2],[1,1,2]][n]});
+  if(n>=0){
+   if(p.lit.includes(n))return openPanel('fernAltar',{n});
+   return forestChallenge(n,()=>{
+    p.lit.push(n);sound('glass');
+    openPanel('fernAltar',{n});sayLive(o.name+' is awake.')
+   })
+  }
   if(seeds[o.n]!==o||p.found.includes(o.n))return;
   p.found.push(o.n);remember(true);sound('glass');
   openPanel('fernCard',{page:'seed',seed:o});sayLive('Seed found at '+o.name+'. One field kit earned.')
@@ -108,17 +117,6 @@ const fern=(()=>{
   closePanel();
   if(!connected())return walkTo(loc(o.x,o.y));
   place('trail',o.x,o.y,'up');remember(true);sound('small');toast('Root ride  ·  '+o.name)
- }
- // Slide the carved channels into a continuous stream. Older trees have
- // longer linked sections. Starting at the spring always gives a solution.
- function turn(i){
-  const d=modal;
-  if(!here()||d?.type!=='fernAltar'||!Number.isInteger(i)||i<0||i>2||state().lit.includes(d.n))return;
-  if(!altars[d.n]||altars[d.n].x>=nextGate())return;
-  d.dials=d.dials.map((v,j)=>j>=i&&j<=i+d.n?(v+1)%3:v);
-  if(d.dials.every(v=>!v)){
-   state().lit.push(d.n);remember(true);sound('glass');sayLive(altars[d.n].name+' is awake.')
-  }
  }
  function paint(c,t){
   paintFernway(c,t);
@@ -171,38 +169,17 @@ const fern=(()=>{
  }
  function altar(d){
   const {x,y,w,b,cx}=centered(414,395),left=x+16,S=w-32;
-  const on=state().lit.includes(d.n);
   text('ROOTS   /   '+state().lit.length+' OF 3',left,y+24,12,gold);
   text(altars[d.n].name,cx,y+56,22,cream,'center',900,S);
   closeButton(x+w-28,y+25);
   const top=y+78,base=b-131,v=(top+base)/2;
   const line=(i,s)=>text(s,cx,base+18+i*24,i?14:15,i?cream:aqua,'center',750,S);
-  if(on){
-   const scale=Math.min(3.5,(base-top)/48);
-   g.save();g.translate(cx,v+19*scale);g.scale(scale,scale);
-   paintFernAltar(g,0,0,reduced?0:now,d.n,true);g.restore();
-   line(0,connected()?'The roots are connected!':'Water reaches the roots.');
-   line(1,connected()?'Ride to any flower in the Seeds tab.':'Wake all three trees to ride the roots.');
-   button(left,b-61,S,44,connected()?'View flowers':'View altars',()=>openPanel('map',{tab:connected()?2:3}));
-   return
-  }
-  const col=(S+8)/3,h=Math.min((base-top)*.88,col*1.22),gap=h*.28;
-  box(left,v-5,S,10,4,'#0c857a',aqua,1.5);
-  let flowing=true;
-  for(let i=0;i<3;i++){
-   const u=left+col*i+6,width=col-20,z=v+[0,1,-1][d.dials[i]]*gap;
-   flowing=flowing&&z===v;
-   box(u,v-h/2,width,h,9,'#663844','#ecad66',2);
-   for(let j=-1;j<=1;j++){
-    const row=v+gap*j,open=row===z;
-    box(u,row-6,width,12,3,open?(flowing?'#20bba8':'#38263b'):'#995438',open?(flowing?aqua:gold):'#bc774c',1.5);
-    if(open)text('›',u+width/2,row-1,20,cream,'center',900)
-   }
-   hit(u,v-h/2,width,h,'Channel '+(i+1),()=>turn(i));
-   button(left+i*col,b-61,col-8,44,'Slide '+(i+1),()=>turn(i),'sea')
-  }
-  line(0,'Align all three channels with the stream.');
-  line(1,['Each tap moves one channel down.','The next channel moves with it.','All channels to the right move too.'][d.n])
+  const scale=Math.min(3.5,(base-top)/48);
+  g.save();g.translate(cx,v+19*scale);g.scale(scale,scale);
+  paintFernAltar(g,0,0,reduced?0:now,d.n,true);g.restore();
+  line(0,connected()?'The roots are connected!':'The altar awakens.');
+  line(1,connected()?'Ride to any flower in the Seeds tab.':'Wake all three trees to ride the roots.');
+  button(left,b-61,S,44,connected()?'View flowers':'View altars',()=>openPanel('map',{tab:connected()?2:3}));
  }
  function card(d){
   if(d.type==='fernAltar')return altar(d);
@@ -370,12 +347,12 @@ const fern=(()=>{
    }
   }else{
    line(.22,'Root travel   ·   '+p.lit.length+' / 3 altars');
-   line(.62,connected()?'Pick a flower to ride the roots.':'Align the streams to wake the trees.',cream);
+   line(.62,connected()?'Pick a flower to ride the roots.':'Solve each altar to wake its tree.',cream);
    altars.forEach((o,i)=>entry(2+i,o,o.name,p.lit.includes(i)));
    pair(5,'View seeds',()=>{d.tab=2},'sea');
    line(3.42,'Each hidden seed grows into a travel stop.',dim)
   }
   button(left,b-8-dy,width,dy-8,q.title,()=>go(q.target))
  }
- return {here,people,objects,setNames,portraits,tangled,goal,meet,engage,heal,kits,turn,paint,label,card,map,camera,finish,clearScene}
+ return {here,people,objects,setNames,portraits,tangled,goal,meet,engage,heal,kits,paint,label,card,map,camera,finish,clearScene}
 })();

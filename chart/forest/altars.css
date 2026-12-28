@@ -1,0 +1,40 @@
+/* Fernway altars */
+.fa-grid,.fa-birch{box-sizing:border-box;width:var(--size);height:var(--size);flex:none;display:grid;position:relative;isolation:isolate}
+.fa-grid{grid-template:repeat(3,minmax(0,1fr))/repeat(3,minmax(0,1fr));padding:2%;background:#08202a;border-radius:6%;box-shadow:0 3px #041421,inset 0 0 0 2px #597a67}
+.fa-grid svg,.fa-birch svg{pointer-events:none;display:block}
+.fa-grid .fa-soil,.fa-grid .fa-bark,.fa-birch .fa-swap{box-sizing:border-box;display:grid;place-items:center;margin:0;min-width:0;min-height:0;padding:0;position:relative}
+.fa-willow{gap:2%}
+.fa-grid .fa-soil{background:radial-gradient(ellipse at 50% 67%,#213f52 15%,#122c3a 78%);border:2px solid #345565;border-bottom-width:4px;border-radius:18%;box-shadow:inset 0 3px 0 #6499a321,0 2px 1px #031923}
+.fa-grid .fa-soil.fa-bloom{background:radial-gradient(ellipse at 50% 40%,#63834c 0%,#196551 59%,#133e37 100%);border-color:#5daf7d;box-shadow:inset 0 3px #b6ffa629,0 2px 1px #031923}
+.fa-soil svg{position:absolute;inset:0;margin:auto;width:84%;height:84%;filter:drop-shadow(0 2px #082331aa)}
+.fa-soil.fa-bloom svg{filter:drop-shadow(0 2px #072d32a6) drop-shadow(0 0 6px #ffbf5e45)}
+.fa-grid .fa-soil:focus-visible,.fa-grid .fa-bark:focus-visible,.fa-grid .fa-bark.highlight{outline-offset:-3px}
+.fa-birch{grid-template-columns:100%;grid-template-rows:43% 27% 22%;align-content:space-between}
+.fa-clues{display:grid;grid-template:repeat(2,1fr)/repeat(2,minmax(0,1fr));column-gap:3%;row-gap:7%}
+.fa-clue{position:relative;display:flex;align-items:center;justify-content:space-evenly;gap:1px;border:1px solid #496466;border-radius:10px;background:#0c2631;box-shadow:inset 0 2px 5px #031926;font-size:clamp(.875rem,calc(var(--size) * .048),1rem);font-weight:700;color:#fff6dc}
+.fa-clue.fa-yes{color:#bdf7bb;border-color:#63c999;background:#18443f;box-shadow:inset 0 -3px #51ab7b}
+.fa-clue.fa-yes::after{content:"";position:absolute;right:3px;bottom:4px;width:8px;height:4px;border-left:2px solid #b0ffb9;border-bottom:2px solid #b0ffb9;transform:rotate(-45deg)}
+.fa-clue>svg{width:25%;max-height:83%;flex:none;filter:drop-shadow(0 2px #051f29)}
+.fa-line{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;padding:0;background:linear-gradient(#173f42,#12363a);border-radius:12px;box-shadow:inset 0 2px #56867d,inset 0 -4px #0b222c}
+.fa-line>span{height:75%;display:grid;place-items:center;position:relative}
+.fa-line>span+span{box-shadow:-1px 0 #406760}
+.fa-line>span+span::after{content:"";position:absolute;left:-3px;top:100%;background:#aa9250;width:5px;height:52%;z-index:-1}
+.fa-line>span>svg{position:absolute;inset:0;margin:auto;width:90%;height:95%;filter:drop-shadow(0 2px #082331)}
+.fa-switches{width:80%;margin:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));justify-items:center}
+.fa-birch .fa-swap{width:88%;aspect-ratio:1;border:2px solid #b99450;border-radius:27%;background:linear-gradient(#886540,#693f33);box-shadow:inset 0 3px #fad36b47,0 3px #0b2025}
+.fa-swap svg{position:absolute;inset:0;margin:auto;width:69%;height:69%;filter:drop-shadow(0 2px #522f26)}
+.fa-cedar{gap:0}
+.fa-grid .fa-bark{display:block;position:relative;border:none;border-radius:11%;background:radial-gradient(ellipse at 33% 21%,#374653,#1a2d39);box-shadow:inset 0 0 0 1px #142633,inset 0 0 0 3px #46515d,inset 0 4px 0 2px #70838936}
+.fa-grid .fa-bark.fa-live{background:radial-gradient(ellipse at 50% 45%,#227d60,#0d3a37);box-shadow:inset 0 0 0 1px #163433,inset 0 0 0 3px #51866d,inset 0 4px 0 2px #96e67736}
+.fa-bark svg{position:absolute;inset:0;width:100%;height:100%}
+@media (hover:hover){.fa-grid button:not(:disabled):hover,.fa-birch .fa-swap:hover{outline:2px solid #ffd580;outline-offset:-2px}}
+/* Expert layouts use the existing board footprint, including in landscape. */
+.fa-grid.fa-four{grid-template:repeat(4,minmax(0,1fr))/repeat(4,minmax(0,1fr))}
+.fa-willow.fa-four{gap:1.4%}
+.fa-birch.fa-six{grid-template-rows:51% 22% 19%}
+.fa-six .fa-clues{grid-template-rows:repeat(3,minmax(0,1fr));row-gap:4%}
+.fa-six .fa-clue:last-child{grid-column:1/3;width:48.5%;justify-self:center}
+.fa-six .fa-clue>svg{width:24%}
+.fa-six .fa-line{grid-template-columns:repeat(6,minmax(0,1fr))}
+.fa-six .fa-switches{grid-template-columns:repeat(5,minmax(0,1fr));width:83.3333%}
+.fa-six .fa-swap{width:96%;min-height:42px}

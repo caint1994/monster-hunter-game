@@ -92,9 +92,18 @@ const hollow=(()=>{
   if(o===sluice){
    if(water())return;
    if(s.trace!==2)return go(goal().target);
-   return openPanel('hollowCard',{page:'sluice',beds:[0,0,0]})
+   return forestChallenge(4,()=>{
+    s.water=true;sound('glass');
+    openPanel('hollowCard',{page:'flood'});sayLive('The water is running. Lead Blazetail out of the nursery.')
+   })
   }
-  if(o===bells)return openPanel('hollowCard',{page:'chimes',steps:0,started:now});
+  if(o===bells){
+   if(s.chimes)return openPanel('hollowCard',{page:'chimes'});
+   return forestChallenge(5,()=>{
+    s.chimes=true;sound('glass');
+    openPanel('hollowCard',{page:'chimes'});sayLive('The chimes reveal buried amber on the Forest map.')
+   })
+  }
   if(o===spring)return openPanel('hollowCard',{page:'spring'});
   if(o===post()){
    if(!s.posts.includes(scene)){s.posts.push(scene);remember(true);sound('small')}
@@ -105,26 +114,6 @@ const hollow=(()=>{
   if(!caches.includes(o)||has(o))return;
   s.found.push(o.n);remember(true);sound('glass');
   openPanel('hollowCard',{page:'amber',o});sayLive('Amber at '+o.name+'. A field kit added to the Forest map.')
- }
- const flow=[2,1,3],echo=[0,2,1,2,0];
- function tap(i){
-  const d=modal;
-  if(d?.type!=='hollowCard'||!Number.isInteger(i)||i<0||i>2)return;
-  const s=state();
-  if(d.page==='sluice'&&scene==='wood'&&s.trace===2&&!water()){
-   d.beds[i]=(d.beds[i]+1)%4;sound('small');
-   if(d.beds.every((v,n)=>v===flow[n])){
-    s.water=true;remember(true);sound('glass');
-    openPanel('hollowCard',{page:'flood'});sayLive('The water is running. Lead Blazetail out of the nursery.')
-   }
-  }
-  if(d.page==='chimes'&&scene==='canopy'&&!s.chimes){
-   if(echo[d.steps]!==i){d.steps=0;d.retry=true;d.started=now;return}
-   d.steps++;sound('small');
-   if(d.steps===echo.length){
-    s.chimes=true;remember(true);sound('glass');sayLive('The chimes reveal buried amber on the Forest map.')
-   }
-  }
  }
  function challenge(){
   const a=modal?.rival;
@@ -306,8 +295,8 @@ const hollow=(()=>{
    else foot('“'+a.line+'”','Optional match  ·  Three opponents',(s.rivals.includes(a.id)?'Rematch ':'Challenge ')+a.name.split(' ').at(-1),challenge,true);
    return
   }
-  const boss=d.page==='boss',puzzle=d.page==='sluice',wind=d.page==='chimes',sack=d.page==='sack';
-  const blue=puzzle||sack||d.page==='flood'||d.page==='spring';
+  const boss=d.page==='boss',wind=d.page==='chimes',sack=d.page==='sack';
+  const blue=sack||d.page==='flood'||d.page==='spring';
   box(l,top,S,height,13,'#152336',blue?'#67caca':'#95be74',2);
   g.save();g.beginPath();g.roundRect(l,top,S,height,13);g.clip();
   const glow=g.createRadialGradient(cx,mid+height*.35,2,cx,mid+height*.35,Math.max(S*.63,height));
@@ -322,34 +311,18 @@ const hollow=(()=>{
    const k=Math.min(max,(height-16)/h,S/55);
    g.save();g.translate(cx,mid+k*offset);g.scale(k,k);g.imageSmoothingEnabled=false;fn(g,0,0,t);g.restore()
   };
-  const glyphs=['dew','fern','sun'],col=(S+7)/3;
   if(boss)drawImageFit('Oaklord',l+9,top+5,S-18,height-9);
-  else if(puzzle||sack){
-   for(let j=0;j<3;j++){
-    const x=l+col*(j+.5)-3.5,w=Math.min(76,col-18),level=sack?flow[j]:d.beds[j],matched=level===flow[j];
-    const cap=height*.52,h=cap/3,low=base-height*.16;
-    woodMark(glyphs[j],x,top+height*.16,Math.min(23,height*.106));
-    box(x-w/2,low-cap,w,cap,6,'#0f283d',matched?aqua:cream,2);
-    for(let m=0;m<level;m++)box(x-w/2+4,low-(m+1)*h+3,w-8,h-5,3,matched?'#32dac5':'#47a9eb');
-    const target=low-h*flow[j];
-    g.fillStyle=gold;g.fillRect(x-w/2-5,target-1,w+10,3);
-    text(level+' / '+flow[j],x,base-height*.075,Math.min(height*.1,16),cream,'center',850)
-   }
-  }else if(wind&&!s.chimes){
-   const size=Math.min(S/13,height*.115,25),hint=reduced||d.retry;
-   text('E C H O',cx,top+height*.14,12,gold,'center',800);
-   for(let j=0;j<echo.length;j++){
-    const x=cx+(j-2)*size*2.42,v=top+height*.4,focus=j===d.steps;
-    disk(x,v,size*1.07,j<d.steps?'#148570':'#12293f',focus?gold:border,focus?3:1);
-    woodMark(glyphs[echo[j]],x,v,size*.78)
-   }
-   for(let i=0;i<3;i++){
-    const x=l+col*(i+.5)-3.5,v=top+height*.78;
-    const bright=hint&&echo[d.steps]===i;
-    disk(x,v,size*1.36,'#132d43',bright?gold:aqua,bright?3:1);
-    woodMark(glyphs[i],x,v,size);
-    hit(x-col*.41,v-height*.16,col*.82,height*.32,'Chime '+(i+1),()=>tap(i))
-   }
+  else if(sack){
+   // The sack shows the order of the gate symbols. The amounts depend on
+   // the combination at the sluice and the chosen difficulty.
+   const col=S/3,size=Math.min(col*.29,height*.23);
+   runes.forEach((k,i)=>{
+    const u=l+col*(i+.5);
+    disk(u,mid-size*.5,size*1.3,'#132d43',aqua,2);
+    woodMark(k,u,mid-size*.5,size);
+    text(glyphs[k],u,mid+size*1.45,15,cream,'center',850,col-8);
+    if(i<2)text('›',u+col*.5,mid-size*.5,25,gold,'center',900)
+   })
   }else if(d.o)sprite(amber,21,8,8);
   else if(d.page==='post')sprite((...a)=>lantern(...a,true),40,17);
   else if(wind)sprite(chimes,44,18);
@@ -368,12 +341,7 @@ const hollow=(()=>{
    foot('Guard Root Bind to draw strength from the roots.','Piercing attacks cut the bind. Expect faster strikes below half HP.',again?'Rematch':'Battle Oaklord',()=>lineup('oak'),true)
   }else if(sack){
    head('NURSERY   /   TORN BARCODE','A watering chart');
-   foot('A tuft of red fur. Blazetail came from this sack!','Two units for Dew, one for Fern, three for Sun.','Go to the sluice',()=>go(sluice.kind))
-  }else if(puzzle||wind&&!s.chimes){
-   head(puzzle?'SILENT FALLS   /   SLUICE':'HIGHBOUGH   /   WIND CHIMES',puzzle?'Water the seed beds':'Answer the forest');
-   text(puzzle?'Fill each channel to the gold line.':d.retry?'Try again from the first symbol.':'Play the symbols from left to right.',cx,base+(small?15:24),15,aqua,'center',800,S);
-   text(puzzle?'Tap to add one unit. A full channel resets.':'The chimes will reveal hidden amber.',cx,base+(small?38:50),14,cream,'center',650,S);
-   for(let j=0;j<3;j++)button(l+col*j,b-(small?55:63),col-7,small?40:46,['Dew','Fern','Sun'][j],()=>tap(j),puzzle&&d.beds[j]===flow[j]?'sea':'gold')
+   foot('A tuft of red fur. Blazetail came from this sack!','The gates cycle from Dew to Fern to Sun.','Go to the sluice',()=>go(sluice.kind))
   }else if(d.page==='flood'){
    head('NURSERY   /   SLUICE OPEN','The stream turns east');
    foot('The water will keep the flames from spreading.','Lure Blazetail away while Linn saves the seedlings.','Find Blazetail',()=>go('escapee'))
@@ -462,5 +430,5 @@ const hollow=(()=>{
   }
   button(left,b-8-dy,width,dy-8,q.title,()=>go(q.target))
  }
- return {init,portraits,people,items,safe,water,emergency,goal,warn,meet,tap,rescued,challenge,guardian,heal,paint,label,card,map,finish,clearScene}
+ return {init,portraits,people,items,safe,water,emergency,goal,warn,meet,rescued,challenge,guardian,heal,paint,label,card,map,finish,clearScene}
 })();

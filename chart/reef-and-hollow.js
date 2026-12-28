@@ -3106,6 +3106,12 @@ function fromBranch(dest){
  enterRegion('wood',10,19,'down');
  if(dest)go(dest);else toast('Verdant Hollow  ·  Forest floor')
 }
+// Quest milestones are shared by both difficulties. Replaying a solved
+// board in the puzzle menu never calls a story continuation.
+function forestChallenge(index,complete){
+ if(!previewMode&&!forestPuzzles.done(index))return forestPuzzles.open(index,complete);
+ complete();remember(true)
+}
 function woodMeet(o){
  const f=progress.wood;
  if(o.kind==='cinder'&&progress.fire.crown){
@@ -3142,7 +3148,10 @@ function woodMeet(o){
    if(f.open){toast('The root bridge is open.');break}
    if(hollow.emergency()){hollow.warn();break}
    if(f.runes.length<3){guide('terra','The seal needs all three marks. Use Ivy’s rubbing at each stone.');break}
-   startVine();break;
+   forestChallenge(6,()=>{
+    const old=world;f.open=true;world=chart('wood');
+    openPanel('sprout',{started:now,old});sayLive('The bridge has grown. Rootheart is open.')
+   });break;
   case 'grove':
    if(!f.open){toast('Grow the root bridge first.');break}
    enterRegion('root',11,17,'up');toast('Rootheart  ·  The first tree');break;
@@ -3172,45 +3181,5 @@ function treeResult(d){
  if(d.id==='ranger'){talk('riven',['You read the branches perfectly. The Ranger Knot is yours. Oaklord uses the same trick, only faster.']);return}
  if(progress.wood.sigil){talk('terra',['Look at that canopy. Thousands of leaves, moving in time.']);return}
  talk('terra',['Oaklord is lifting its roots. That green light is the Verdant Sigil. Press it into the carving and see what wakes up.'],'Take the Verdant Sigil',giveSigil)
-}
-
-// The vine can turn but cannot cross itself. Search the remaining legal routes
-// before suggesting a square. If trapped, backtrack to a branch with a way out.
-const vineGoal=[18,10,8,2],vineRocks=[0,4,11,13,20,24];
-function vineChoices(path){
- const last=path.at(-1),goal=vineGoal.find(n=>!path.includes(n));
- if(goal===undefined)return [];
- return [last-5,last+1,last+5,last-1].filter(n=>n>=0&&n<25&&
-  Math.abs(last%5-n%5)+Math.abs(Math.floor(last/5)-Math.floor(n/5))===1&&
-  !path.includes(n)&&!vineRocks.includes(n)&&(!vineGoal.includes(n)||n===goal))
-}
-function vineHint(path){
- const q=[path];
- for(const p of q){
-  if(p.at(-1)===2)return p[path.length];
-  for(const n of vineChoices(p))q.push([...p,n])
- }
- return -1
-}
-function startVine(){
- openPanel('vine',{path:[22],hint:null,note:'Tap a neighbouring square to grow.'})
-}
-function vineStep(n){
- const d=modal;
- if(d?.type!=='vine')return;
- if(n==='hint'){
-  d.hint=vineHint(d.path);d.note=d.hint===-1?'Dead end. Undo one step.':'Follow the gold square.';return
- }
- if(n===-1||d.path.length>1&&n===d.path.at(-2)){
-  if(d.path.length>1)d.path.pop();
-  d.hint=null;d.note='Choose a new direction.';return
- }
- if(!vineChoices(d.path).includes(n)){d.note='Move one square. Follow the symbols.';return}
- d.path.push(n);d.hint=null;
- d.note=vineChoices(d.path).length?'Dew, then Fern, then Sun, then Bloom.':'Dead end. Use Undo or Hint.';
- if(n===2){
-  const old=world;progress.wood.open=true;remember();world=chart('wood');
-  openPanel('sprout',{started:now,old});sayLive('The bridge has grown. Rootheart is open.')
- }
 }
 ;

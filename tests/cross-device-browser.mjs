@@ -1316,6 +1316,34 @@ test(engineName+' / Cinder Cut gates, side trails, rail pass, Blazetail and both
  }finally{await context.close()}
 });
 
+// Complete the story board through the visible controls, then verify that
+// the quest advances once and only the selected difficulty earns its flag.
+async function solveForest(frame,index,mode){
+ const puzzle=frame.locator('#harbourGame:not([hidden])');
+ await puzzle.waitFor({state:'visible',timeout:12000});
+ return puzzle.evaluate((panel,{index,mode})=>{
+  const doc=panel.contentDocument,board=panel.contentWindow,session=panel.forestSession;
+  if(session?.page!==index||session.practice||doc.body.dataset.board!==String(index))throw Error('Wrong forest puzzle '+index);
+  doc.getElementById(mode).click();
+  if(doc.body.dataset.mode!==mode)throw Error('Wrong difficulty '+index);
+  if(!board.innerWidth||doc.documentElement.scrollWidth>board.innerWidth+1)throw Error('Forest puzzle does not fit '+index);
+  const {c,s,target}=board.here(),keys=board.game().solve(c,s);
+  if(!keys?.length||keys.length!==target)throw Error('Unreachable forest target '+index);
+  for(const key of keys){
+   const button=doc.querySelector('#board [data-k="'+key+'"]:enabled');
+   if(!button)throw Error('Missing forest move '+index+' '+key);
+   button.click()
+  }
+  if(!doc.querySelector('.result.perfect')||forestPuzzles.done(index))throw Error('Bad forest solve '+index);
+  doc.querySelector('dialog[open] [data-k="return"]').click();
+  const record=progress.forest,other=mode==='standard'?'expert':'standard';
+  if(!forestPuzzles.done(index)||record.boards[index]||modal?.type==='harbour')throw Error('Forest result lost '+index);
+  if(!record[mode].won.includes(index)||!record[mode].perfect.includes(index)||
+     record[other].won.includes(index)||record[other].perfect.includes(index))throw Error('Wrong forest credit '+index);
+  return modal?.page||modal?.type
+ },{index,mode})
+}
+
 for(const [device,options] of profiles.filter(([name])=>/portrait|landscape|Desktop Firefox/.test(name))){
 test(device+' / Fernway side trails, root travel, Briarhorn rescue and both crossings',{timeout:150000},async()=>{
  const context=await browser.newContext({...options,reducedMotion:'reduce'});
@@ -1368,11 +1396,9 @@ test(device+' / Fernway side trails, root travel, Briarhorn rescue and both cros
    await frame.evaluate(n=>{openPanel('roadBattle',{i:3,n});endRouteBattle(3,true);closePanel()},n)
   }
   async function altar(n){
-   await visit('fernAltar'+n,'fernAltar');
-   assert.equal(await frame.evaluate(()=>{
-    for(let i=0;i<3;i++)for(let j=0;j<3&&modal.dials[i];j++)fern.turn(i);
-    return progress.roads.fern.lit.length
-   }),n+1)
+   await visit('fernAltar'+n,'harbour');
+   assert.equal(await solveForest(frame,n,n===1?'standard':'expert'),'fernAltar');
+   assert.deepEqual(await frame.evaluate(()=>[modal.n,progress.roads.fern.lit.length]),[n,n+1])
   }
   async function seeds(start,end){
    for(let i=start;i<end;i++)await visit('fernSeed'+i,'seed');
@@ -1398,9 +1424,12 @@ test(device+' / Fernway side trails, root travel, Briarhorn rescue and both cros
   assert.deepEqual(await frame.evaluate(()=>[scene,player.x,player.y,fern.tangled()]),['trail',...ridge,true]);
   await visit('eastRoad','dialogue');
   assert.equal(await frame.evaluate(()=>progress.roads.fern.trace),1);
-  await visit('roadRival3','tag');
+  await visit('roadRival3','harbour');
+  assert.equal(await frame.evaluate(()=>progress.roads.fern.trace),1);
+  assert.equal(await solveForest(frame,3,'standard'),'tag');
   await page.reload({waitUntil:'domcontentloaded'});frame=await story();
   assert.deepEqual(await frame.evaluate(()=>[progress.roads.fern.trace,roadGoal().target]),[2,'fernBeast']);
+  assert.deepEqual(await frame.evaluate(()=>[progress.forest.standard.perfect,progress.forest.expert.perfect]),[[1,3],[0,2]]);
   await visit('fernArlo','alert');
   assert.deepEqual(await frame.evaluate(()=>[player.x,player.y]),[66,37]);
   // Challenge the escapee through the real arena and check the save before returning.
@@ -1904,9 +1933,9 @@ test(engineName+' / Verdant Hollow nursery rescue, twelve finds, travel and lega
   assert.equal(await frame.evaluate(()=>progress.wood.hollow.used),1);
   await visit('escapee','dialogue');
   await visit('escapee','sack');
-  await visit('escapee','sluice');
-  for(const k of ['Dew','Dew','Fern','Sun','Sun','Sun'])await tap(k);
-  assert.equal(await frame.evaluate(()=>modal.page),'flood');
+  await visit('escapee','harbour');
+  assert.equal(await frame.evaluate(()=>hollow.water()),false);
+  assert.equal(await solveForest(frame,4,'expert'),'flood');
   await reload();
   assert.deepEqual(await frame.evaluate(()=>[objective().target,hollow.water(),hollow.safe()]),['escapee',true,false]);
   await visit('escapee','town');
@@ -1932,24 +1961,23 @@ test(engineName+' / Verdant Hollow nursery rescue, twelve finds, travel and lega
   await visit('climb');
   for(const k of ['elio','nora'])await visit('hollow_'+k,'rival');
   await visit('postCanopy','post');
-  await visit('windChimes','chimes');
-  for(const k of ['Dew','Sun','Fern','Sun','Dew'])await tap(k);
+  await visit('windChimes','harbour');
+  assert.equal(await solveForest(frame,5,'standard'),'chimes');
   assert.equal(await frame.evaluate(()=>progress.wood.hollow.chimes),true);
   await collect(6,10);
   await map('Posts');await tap('Hollow');
   assert.equal(await frame.evaluate(()=>scene),'wood');
   for(const k of ['dew','fern','sun'])await visit(k,'imprint');
-  await visit('seal','vine');
-  assert.equal(await frame.evaluate(()=>{
-   for(let i=0;i<30&&modal?.type==='vine';i++)vineStep(vineHint(modal.path));
-   return modal?.type
-  }),'sprout');
+  await visit('seal','harbour');
+  assert.equal(await frame.evaluate(()=>progress.wood.open),false);
+  assert.equal(await solveForest(frame,6,'expert'),'sprout');
   await visit('grove');
   await visit('hollow_aldan','rival');
   await collect(10,12);
   await visit('oak','boss');
   await visit('postRoot','post');
   await reload();
+  assert.deepEqual(await frame.evaluate(()=>[progress.forest.standard.perfect,progress.forest.expert.perfect]),[[5],[4,6]]);
   assert.deepEqual(await frame.evaluate(()=>[scene,progress.wood.hollow]),
    ['root',{trace:2,water:true,chimes:true,posts:['wood','canopy','root'],rivals:[],found:Array.from({length:12},(_,i)=>i),used:1}]);
   for(const [label,area] of [['Highbough','canopy'],['Hollow','wood'],['Rootheart','root']]){
