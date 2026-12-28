@@ -85,7 +85,7 @@
   g.fillText('Hostile Scanborn detected',0,38);
   g.restore();
  }
- function begin(dialog,panel,next){
+ function begin(dialog,panel,next,onReveal){
   const art=panel.querySelector('.creature-artwork'),img=art?.querySelector('img');
   if(!img||!window.ScanbornStills?.scanner)return false;
   stop();
@@ -134,6 +134,10 @@
    }
    next.disabled=false;
    if(wild&&dialog.open)next.focus({preventScroll:true});
+   // The warning and loading phases hide the monster. A later animation
+   // fallback may re-enter this function, so consume the reveal only once.
+   const reveal=onReveal;onReveal=null;
+   reveal?.();
   }
   function wake(){if(!dead&&!raf&&!doc.hidden)raf=requestAnimationFrame(tick);}
   function tick(now){

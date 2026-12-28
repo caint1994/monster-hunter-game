@@ -24,7 +24,15 @@ try{
  p.on('pageerror',e=>errors.push(e.message));
  await p.goto(origin+'/index.html?guest=1&dashboard=1');
  await p.waitForFunction(()=>typeof window.showSection==='function');
- await p.evaluate(()=>window.showSection('bestiarySection'));
+ await p.evaluate(()=>{
+  window.__dexCries=[];
+  window.ScanbornCries={...window.ScanbornCries,
+   dex:monster=>window.__dexCries.push([monster.name,monster.radiant===true]),
+   stop:source=>{if(source==='dex')window.__dexCries.push('closed');}
+  };
+  window.showSection('bestiarySection');
+ });
+ const cries=()=>p.evaluate(()=>window.__dexCries);
  await p.locator('#bestiaryList .dex-card').first().waitFor();
  assert.equal(await p.locator('#bestiaryCount').innerText(),'5 / 57 discovered');
  assert.equal(await p.locator('.dex-type-section').count(),13);
@@ -37,12 +45,18 @@ try{
  assert.equal(await p.locator('.dex-card').count(),3);
  await p.locator('#bestiarySearch').fill('Riptalon');
  assert.equal(await p.locator('.dex-card').count(),1);
+ assert.deepEqual(await cries(),[],'filtering and rendering do not play cries');
  await p.locator('.dex-card').click();
  const journal=p.locator('.dex-journal');
  await journal.waitFor();
  assert.match(await journal.innerText(),/Base stats/);
  assert.match(await journal.innerText(),/Possible passives/);
  assert.match(await journal.innerText(),/Signature Surge/);
+ assert.deepEqual(await cries(),[['Riptalon',false]]);
+ const replay=journal.getByRole('button',{name:'Play Riptalon cry'});
+ await replay.tap();
+ await replay.press('Enter');
+ assert.deepEqual(await cries(),Array(3).fill(['Riptalon',false]),'journal portrait replays the displayed cry once per tap or key press');
  await journal.locator('button').click();
  await journal.waitFor({state:'detached'});
  assert.equal(await journal.count(),0);
@@ -56,6 +70,8 @@ try{
  await p.locator('#bestiaryFilter').selectOption('missing');
  assert.equal(await p.locator('.dex-card.discovered').count(),0);
  await p.locator('#bestiaryType').selectOption('all');
+ await p.locator('.dex-card.locked').first().tap();
+ assert.deepEqual(await cries(),[...Array(3).fill(['Riptalon',false]),'closed'],'locked cards keep their species silent');
  await p.locator('#bestiaryFilter').selectOption('all');
  await p.locator('#bestiarySort').selectOption('name');
  for(const width of [320,390,430]){

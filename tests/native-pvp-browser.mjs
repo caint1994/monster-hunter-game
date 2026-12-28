@@ -361,6 +361,11 @@ test('AI Seeker offer enters the native arena, replays boosts and replacement, t
  await page.evaluate(()=>{
   const f=fakePvP;
   const animate=ScanbornNativePvP.animate;
+  f.cries=[];
+  window.ScanbornCries={
+   entrance(player,enemy){f.cries.push([player.name,enemy.name]);},
+   switchIn(member,side){f.cries.push([side,member.name]);}
+  };
   ScanbornNativePvP.animate=async(...args)=>{await animate(...args);f.frames.push(args[0].seq);};
   f.offer=win=>{
    const m=f.m=structuredClone(f.original);
@@ -442,6 +447,7 @@ test('AI Seeker offer enters the native arena, replays boosts and replacement, t
    await page.waitForFunction(()=>document.getElementById('enemyHealthText').textContent.startsWith('0 /'));
    await page.waitForFunction(()=>document.getElementById('enemyHealthText').textContent.startsWith('379 /')&&!document.getElementById('attackButton').disabled);
    assert.deepEqual(await page.evaluate(()=>fakePvP.frames),[1,2,3,4,5]);
+   assert.deepEqual(await page.evaluate(()=>fakePvP.cries),[['Cindergeist','Tidalume'],['enemy','Mourveil']]);
    await assertMonsterField(page);
    await page.locator('#attackButton').click();
   }
