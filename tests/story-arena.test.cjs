@@ -347,6 +347,24 @@ test("the last hit settles once while the battle stays mounted until final motio
   assert.deepEqual(outcomes,[true]);
 });
 
+test("leaving during the final Scanborn poses cancels the queued Seeker entrance",async()=>{
+  const app=world([starter],{manualBattleClock:true});
+  app.browserWindow.matchMedia=()=>({matches:false});
+  const outcomes=open(app);
+  for(let tick=0;tick<100&&app.nextBattleDelay()!==3600;tick++){
+    if(app.nextBattleDelay())app.advanceBattle();
+    else await app.el(app.el("elementalButton").disabled?"attackButton":"elementalButton").click();
+  }
+  assert.deepEqual(outcomes,[true]);
+  assert.equal(app.doc.body.classList.contains("end-focus"),true);
+  app.browserWindow.showSection("homeSection");
+  assert.equal(app.doc.body.classList.contains("end-focus"),false);
+  assert.equal(app.el("battleArena").dataset.finalPresentation,undefined);
+  app.advanceBattle();
+  assert.equal(app.el("battleResult").style.display,"none");
+  assert.deepEqual(outcomes,[true]);
+});
+
 test("abandoning a queued story turn restores the selected team and invalidates the old damage",async()=>{
   const app=world([starter,{...starter,name:"Emberfang",familyId:"fire",barcode:"5901234123457"}],
     {manualBattleClock:true});

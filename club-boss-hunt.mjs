@@ -1,4 +1,4 @@
-export function createClubBossHunt({request, find, onVisual}) {
+export function createClubBossHunt({request, find, onVisual, onTurn}) {
   const arena = find("clubBossArena");
   const status = find("clubBossStatus");
   const start = find("clubBossStart");
@@ -84,6 +84,14 @@ export function createClubBossHunt({request, find, onVisual}) {
     controls();
     try {
       const state = await request(action, move, action === "move" ? current.attempt : undefined);
+      const isCurrent = () => member && version === membershipVersion;
+      // A read, a stale move or a new daily attempt must not replay the
+      // previous battle's result. Only animate a newly confirmed turn.
+      if (action === "move" && isCurrent() && state?.attempt?.id === current.attempt?.id &&
+          state?.attempt?.turns === current.attempt.turns + 1) {
+        try { await onTurn?.(move, current.attempt, state, isCurrent); }
+        catch { /* The server's committed turn is still authoritative. */ }
+      }
       if (member && version === membershipVersion) render(state);
     } catch {
       if (member && version === membershipVersion) status.textContent = "Connection interrupted. Refresh the hunt to check your last turn.";

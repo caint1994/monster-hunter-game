@@ -410,7 +410,7 @@ function mountEditor(container,choices,onChange,{grouped=false}={}){
   const reset=document.createElement("button");reset.type="button";reset.textContent="Reset look";reset.onclick=()=>{state={...stateDefault};sync();changed();};
   actions.append(random,reset);container.append(actions);sync();
 }
-const api=Object.freeze({normalize,fromProfile,updateProfile,loadAssets,loadCommand,renderAvatar,renderCommand,createAvatar,updateAvatar,blinkAvatar,mountEditor});
+const api=Object.freeze({normalize,fromProfile,updateProfile,loadAssets,commandSheet,loadCommand,renderAvatar,renderCommand,createAvatar,updateAvatar,blinkAvatar,mountEditor});
 if(typeof module==="object"&&module.exports)module.exports=api;
 else root.ScanbornSeekerAvatar=api;
 })(typeof window==="object"?window:globalThis);

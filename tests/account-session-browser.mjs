@@ -289,6 +289,7 @@ export function createClient(url,key,options){
         if(args.p_action==='read')return{data:structuredClone(config.clubVisit.state),error:null};
         return{data:null,error:{code:'22023'}};
       }
+      if(name==='club_boss_hunt'&&window.clubBossFixture)return window.clubBossFixture(args);
       if(name==='club_boss_hunt')return{data:{bossHealth:410,bossMaxHealth:600,yourDamage:85,
         endsAt:config.clubVisit.legacy.endsAt,attempt:null},error:null};
     }
@@ -307,6 +308,7 @@ before(async () => {
     'cloud-save.mjs','cloud-autosave.mjs','account-storage.mjs','cloud-migration.mjs','club-invite.mjs',
     'club-war.css','club-war.mjs','club-competition.mjs','club-war.svg','club-cup.css','club-cup.mjs','club-cup.svg','online-battle-view.js',
     'club-raid.css','club-raid-stage.css','club-raid.mjs','club-raid-stage.mjs',
+    'seeker-endings.js','seeker-endings.css','seeker-poses.js','assets/seeker/equipment.webp',
     'assets/radiant/lavathan.webp','assets/radiant/portraits/lavathan.webp',
     'assets/stills/riptalon.webp','assets/stills/tremormaw.webp','assets/stills/frosthorn.webp',
     'community-hunt.mjs','hunter-clubs.mjs','club-hub.css','club-hub.mjs','club-progress.mjs','club-talk.mjs','club-art.mjs','club-hq-land.mjs','club-hq-walkers.mjs','club-hq.mjs','club-hq-world.mjs','club-hq.css','club-boss-hunt.mjs','invite-barcode.mjs','wild-battle-client.mjs','wild-battle-panel.mjs','wild-battle-visuals.mjs',
@@ -314,13 +316,13 @@ before(async () => {
   server = createServer(async (request, response) => {
     const pathname = new URL(request.url, 'http://localhost').pathname;
     const file = pathname === '/' ? 'index.html' : pathname.slice(1);
-    if (!allowed.has(file) && !/^artwork\/[a-zA-Z0-9_./-]+\.(?:png|webp|avif|svg)$/.test(file) && !/^assets\/seeker\/(?:pieces1|pieces2|faces|wigs|access|gloves)\.webp$/.test(file) && !/^assets\/music\/V2-[a-zA-Z0-9-]+\.mp3$/.test(file)) {
+    if (!allowed.has(file) && !/^assets\/seeker\/end\/[\w-]+\.(?:webp|ttf)$/.test(file) && !/^artwork\/[a-zA-Z0-9_./-]+\.(?:png|webp|avif|svg)$/.test(file) && !/^assets\/seeker\/(?:pieces1|pieces2|faces|wigs|access|gloves)\.webp$/.test(file) && !/^assets\/music\/V2-[a-zA-Z0-9-]+\.mp3$/.test(file)) {
       response.writeHead(404);response.end();return;
     }
     try {
       const bytes = await readFile(new URL(file, root));
       const extension = file.split('.').at(-1);
-      response.writeHead(200, {'Content-Type':({html:'text/html',js:'text/javascript',mjs:'text/javascript',css:'text/css',png:'image/png',webp:'image/webp',avif:'image/avif',svg:'image/svg+xml',mp3:'audio/mpeg'})[extension]});
+      response.writeHead(200, {'Content-Type':({html:'text/html',js:'text/javascript',mjs:'text/javascript',css:'text/css',png:'image/png',webp:'image/webp',avif:'image/avif',svg:'image/svg+xml',mp3:'audio/mpeg',ttf:'font/ttf'})[extension]});
       response.end(bytes);
     } catch { response.writeHead(404);response.end(); }
   });
@@ -2227,6 +2229,48 @@ test('Club progress shows collective missions, island upgrades and weekly record
   }finally{await context.close()}
 });
 
+test('Boss hunt plays a solo Seeker defeat once after a confirmed knockout', {timeout:30000},async()=>{
+  const joinedAt='2026-12-01T10:00:00Z',endsAt='2026-12-28T00:00:00Z';
+  const members=[{id:'m1',name:'Vale',leader:true,you:true,count:3,style:'social',favourite:'Stormvex',joinedAt}];
+  const club={id:'hall',name:'Starfall Seekers',count:1,capacity:30,emblem:'wave',style:'raids',language:'en',hours:'18',mode:'open'};
+  const legacy={name:club.name,inviteCode:'TESTCODE',members,count:3,goal:10,endsAt,activity:[]};
+  const state={club,members,requests:[],messages:[],announcement:null,poll:null};
+  const seekerProfile={name:'Vale',avatarV4:{version:1,choices:{sex:0,hair:3,hairColor:2,jacket:1}}};
+  const {context,newPage}=await fixtureContext({clubVisit:{state,legacy},seekerProfile});
+  const fight={bossHealth:410,bossMaxHealth:600,yourDamage:85,endsAt,nextAttemptAt:endsAt,
+    attempt:{id:'daily',health:6,turns:4,charge:1,damage:85,lastDamage:18}};
+  const turns=[],errors=[];
+  try{
+    const page=await newPage();
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.exposeFunction('clubBossFixture',p=>{
+      if(p.p_action==='move'){
+        turns.push(p);
+        fight.bossHealth-=18;fight.yourDamage+=18;
+        Object.assign(fight.attempt,{health:0,turns:5,damage:103});
+      }
+      return {data:fight,error:null};
+    });
+    await page.goto(origin+'/?account=1&clubs=1',{waitUntil:'domcontentloaded'});
+    await waitForAccountGame(page);
+    await page.getByRole('button',{name:'Hunts',exact:true}).click();
+    const attack=page.locator('#clubBossAttack');
+    await attack.click();
+    assert.equal(await page.locator('#pair-end').count(),0);
+    await page.locator('canvas#pair-end[data-outcome="lost"][data-rival="false"]').waitFor({timeout:9000});
+    assert.ok(await attack.isDisabled());
+    await page.locator('#clubBossStatus').getByText(/Today’s battle is complete/).waitFor({timeout:9000});
+    assert.equal(await page.locator('#pair-end').count(),0);
+    await page.locator('#clubBossRefresh').click();
+    await page.getByText('Shared boss health: 392 / 600').waitFor();
+    assert.equal(await page.locator('#pair-end').count(),0);
+    assert.equal(turns.length,1);
+    assert.equal(turns[0].p_expected_turn,4);
+    assert.deepEqual(errors,[]);
+    await assertNoGuestWrites(page);
+  }finally{await context.close()}
+});
+
 test('Weekend raid shares turns, recovers a lost response and keeps practice separate from the live club', {timeout:45000},async()=>{
   const joinedAt='2026-12-01T10:00:00Z',endsAt='2026-12-28T00:00:00Z';
   const members=[
@@ -2299,7 +2343,12 @@ test('Weekend raid shares turns, recovers a lost response and keeps practice sep
     assert.ok(await btn('Surge').isEnabled());
     fight.hp=0;fight.weak='frost';fight.phase=3;
     await btn('Refresh raid').click();
-    await raid.getByText('Lavathan defeated!',{exact:true}).waitFor();
+    const reaction=raid.locator('canvas#pair-end[data-outcome="won"][data-rival="false"]');
+    await reaction.waitFor({timeout:9000});
+    assert.ok(await reaction.evaluate(el=>document.elementFromPoint(innerWidth/2,innerHeight/2)===el));
+    assert.equal(await raid.getByText('Lavathan defeated!',{exact:true}).isVisible(),false);
+    await raid.getByText('Lavathan defeated!',{exact:true}).waitFor({timeout:9000});
+    assert.equal(await page.locator('#pair-end').count(),0);
     await btn('View honours').click();
     assert.match(await raid.innerText(),/2 \/ 4/);
     await btn('Leave raid').click();

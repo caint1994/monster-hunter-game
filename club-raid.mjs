@@ -1,6 +1,6 @@
 // Raid progress lives on the server. Only the explicitly labelled practice
 // arena below runs locally. It cannot submit moves, honours or contributions.
-import {createRaidStage} from "./club-raid-stage.mjs?v=20261227-raids1";
+import {createRaidStage} from "./club-raid-stage.mjs?v=20261228-ending1";
 
 const moves={
   aqua:["Aqua","Riptalon","M12 2C10 6 5 11 5 15a7 7 0 0 0 14 0c0-4-5-9-7-13ZM8 15q0 3 3 3"],
@@ -143,7 +143,7 @@ function guide(s,startPractice){
       hint("The raid awards honours. Your collection and weekly Abyssalord hunt stay separate."))];
 }
 
-export function openRaid({shell,request,onClose}){
+export function openRaid({shell,request,onClose,seekerEnding}){
   const root=el("dialog","portal");root.id="clubRaid";root.setAttribute("aria-label","Weekend raid");
   const closeButton=button("Leave raid",()=>close(),"square",icon("back"));
   const timer=hint("Connecting…"),kicker=label("WEEKEND RAID");
@@ -160,7 +160,7 @@ export function openRaid({shell,request,onClose}){
   }));
   const battle=el("div","battle",boss,stageBox,bar,comment,actions,controls,squad,foot);
   let view="Battle",element="aqua",live=null,practice=null,lastAction="",closed=false;
-  let serial=0;
+  let serial=0,showingSeeker=false;
   let sending=false,reading=false,offline=false,interval,pending,lastActive=Date.now();
   const entries=new Map(),abort=new AbortController();
   const signal=abort.signal;
@@ -179,6 +179,7 @@ export function openRaid({shell,request,onClose}){
   function close(reason){
     if(closed)return;
     closed=true;
+    if(showingSeeker)seekerEnding.cancel();
     clearTimeout(interval);pending?.abort();abort.abort();observer.disconnect();stage?.destroy();
     if(root.open)root.close();
     root.remove();onClose(reason);
@@ -199,6 +200,7 @@ export function openRaid({shell,request,onClose}){
   }
   function enable(){
     root.setAttribute("aria-busy",String(sending||reading));
+    foot.inert=sending;
     sync.disabled=sending||reading;
     for(const b of tabs.values())b.disabled=sending||!live||offline;
     for(const [key,b] of entries)b.disabled=sending||offline||!live||!allowed(practice||live,key);
@@ -287,6 +289,23 @@ export function openRaid({shell,request,onClose}){
     if(e?.code==="42501"||e?.code==="PGRST301"){close("restricted");return}
     live=null;offline=true;practice=null;lastAction="";timer.textContent="Offline";render();
   }
+  async function present(prior,s,key){
+    // The server resets health for the next attempt on a knockout. A turn
+    // limit or a completed contribution alone is not a loss for the club.
+    const won=s.hp===0,lost=!won&&s.taken>=prior.me.health&&s.taken>0;
+    const current=()=>!closed&&root.open&&view==="Battle"&&!document.hidden;
+    if((won||lost)&&current()){
+      try{seekerEnding?.prepare(won)}catch{/* Optional art. */}
+    }
+    try{
+      await stage.play({move:key,element,phase:prior.phase,hit:s.hit,taken:s.taken,won,lost});
+      if((won||lost)&&seekerEnding&&current()){
+        showingSeeker=true;
+        await seekerEnding.play(won,current);
+      }
+    }catch{/* The confirmed turn still stands if the animation is interrupted. */}
+    finally{showingSeeker=false}
+  }
   async function update(){
     if(closed||sending||reading)return;
     if(document.hidden||!shell.getClientRects().length){close();return}
@@ -301,7 +320,17 @@ export function openRaid({shell,request,onClose}){
       if(!prev||prev.event!==fresh.event){
         practice=null;lastAction="";element=fresh.weak;
       }else if(!practice){
-        if(!fresh.hp&&prev.hp)lastAction="Your club landed the finishing blow!";
+        if(!fresh.hp&&prev.hp){
+          lastAction="Your club landed the finishing blow!";
+          // A teammate can win while we are in battle. Never replay a
+          // historical victory or credit a specific move to this player.
+          if(view==="Battle"&&prev.me.step>0&&prev.me.step===fresh.me.step){
+            sending=true;enable();
+            try{await present(prev,fresh)}
+            finally{sending=false}
+            if(closed)return;
+          }
+        }
         else if(!fresh.open&&prev.open||prev.me.step!==fresh.me.step)lastAction="";
         else if(fresh.phase!==prev.phase)lastAction="Phase "+fresh.phase+" · Use "+moves[fresh.weak][0]+" attacks.";
         else if(fresh.members[0]&&!fresh.members[0].you&&
@@ -331,8 +360,7 @@ export function openRaid({shell,request,onClose}){
         if(s.event!==prior.event)element=s.weak;
       }else{
         if(types.includes(key))element=key;
-        try{await stage.play({move:key,element,phase:prior.phase,hit:s.hit,taken:s.taken,won:!s.hp})}
-        catch{/* The confirmed turn still stands if the animation is interrupted. */}
+        await present(prior,s,key);
         if(closed)return;
         const move=moves[key][0];
         lastAction=support(key)?move+" available for "+s[key]+" shared hits. You blocked this turn.":

@@ -73,7 +73,7 @@ function link(text,url){
   const a=el("a","",text);a.href=url;return a;
 }
 
-export function createHub({find,request,requestHQ,requestRaid,requestCup,requestWar,typeFactor,validName,onJoined,hideShared,syncing}){
+export function createHub({find,request,requestHQ,requestRaid,seekerEnding,requestCup,requestWar,typeFactor,validName,onJoined,hideShared,syncing}){
   const shell=find("hunterClubsSection"),hub=find("clubHub"),tabs=find("clubTabs");
   const body=find("clubContent"),dialog=find("clubDialog"),feedback=find("clubFeedback");
   let visit=null,raid=null,competition=null,opening=false;
@@ -402,10 +402,10 @@ export function createHub({find,request,requestHQ,requestRaid,requestCup,request
     opening=true;
     try{
       notify("Opening the Raid Portal…");
-      const {openRaid}=await import("./club-raid.mjs?v=20261227-raids1");
+      const {openRaid}=await import("./club-raid.mjs?v=20261228-ending1");
       if(before!==version||data?.club?.id!==club||document.hidden||!shell.getClientRects().length)return;
       notify("");
-      raid=openRaid({shell,request:(event,signal)=>requestRaid(club,event,signal),onClose(reason){
+      raid=openRaid({shell,seekerEnding,request:(event,signal)=>requestRaid(club,event,signal),onClose(reason){
         raid=null;
         if(before!==version||data?.club?.id!==club)return;
         if(reason==="restricted")hideShared();

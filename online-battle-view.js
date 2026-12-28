@@ -262,7 +262,7 @@ function create(native,submit){
  root.addEventListener('change',e=>{if(active&&(e.target.id==='weatherChoice'||e.target.id==='hazardChoice')){e.stopImmediatePropagation();refreshField();}},true);
  // Keep the HUD in playback mode through the native result poses. Repeated
  // snapshots and clock ticks must not disclose the outcome during this wait.
- function finishMatch(){
+ function finishMatch(recovered=false){
   const generation=token;
   playing=true;
   const complete=()=>{
@@ -271,7 +271,7 @@ function create(native,submit){
     drawControls();
   };
   try{
-    const presentation=native.result(match);
+    const presentation=native.result(match,{recovered});
     if(presentation?.then)presentation.then(complete,complete);
     else playing=false;
   }catch{playing=false;}
@@ -289,6 +289,12 @@ function create(native,submit){
       shownSeq=next.seq;shownFrame=next.frame;
       try{native.frame(shownFrame,match);}catch{}
       const defeated=['a','b'].filter(s=>previous?.[s]?.hp>0&&shownFrame?.[s]?.hp===0);
+      // The final KO belongs to the paired result. Keep the solo defeat
+      // animation for a reserve switch, where there is no result yet.
+      if(defeated.length&&match.phase==='done'&&next.seq===match.eventSeq){
+        await wait(180);
+        continue;
+      }
       if(defeated.length){
         await wait(150);
         if(!active||generation!==token)return;
@@ -320,7 +326,8 @@ function create(native,submit){
     showOpponent(m);
     byId('pvpBattleHeader').hidden=false;native.frame(shownFrame,m);
     byId('battleLog').textContent=m.phase==='done'?'Battle complete.':m.note||'Choose your move.';
-    if(m.phase==='done')finishMatch();
+    // A result first seen on mount is a saved record, not a live finish.
+    if(m.phase==='done')finishMatch(true);
     drawControls();return true;
   }
   if(match.id!==m.id){stop();return present(m);}
