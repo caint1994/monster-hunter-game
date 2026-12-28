@@ -472,6 +472,34 @@ test(engineName+' / Genesis City doors, harbour stamps and the Cindercub inciden
   };
   await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
   let frame=await story();
+  // A real cable turn must survive leaving the board and reloading the game.
+  // Neither a partial attempt nor undoing it counts as activating a relay.
+  async function startRelay(){
+   await frame.evaluate(()=>{
+    go(1);
+    for(let n=0;n<400&&(step||route.length||arrive);n++)moveFrame(160);
+    if(modal?.type!=='scan'||modal.index!==1)throw Error('Missing first relay');
+    settleScan(1)
+   });
+   const game=frame.frameLocator('#harbourGame');
+   await game.locator('.relay .rotate').first().waitFor({state:'visible'});
+   return game
+  }
+  const layout=game=>game.locator('.relay [aria-label]').evaluateAll(nodes=>nodes.map(el=>el.getAttribute('aria-label')));
+  const first=await startRelay(),before=await layout(first);
+  await first.locator('.relay .rotate').first().click();
+  const changed=await layout(first);
+  assert.notDeepEqual(changed,before);
+  await first.locator('#log').click();
+  assert.deepEqual(await frame.evaluate(()=>progress.lit),[]);
+  await page.reload({waitUntil:'domcontentloaded'});
+  frame=await story();
+  const resumed=await startRelay();
+  assert.deepEqual(await layout(resumed),changed);
+  await resumed.locator('#undo').click();
+  assert.deepEqual(await layout(resumed),before);
+  await resumed.locator('#log').click();
+  assert.deepEqual(await frame.evaluate(()=>progress.lit),[]);
   await frame.evaluate(installHarbourSolver);
   const tour=await frame.evaluate(async()=>{
    // Advance the real movement loop without waiting for animations on every tile.
