@@ -77,7 +77,7 @@ export function renderWildBattlePanel({root, client, view=client.view(), execute
     button("Monster ultimate · Signature Surge"+(title?" — "+title:""),()=>client.action("surge"),unavailable,overload.options,{kind:"surge"}).dataset.overload="surge";
     if(view.capabilities?.includes("field")){
       const field=disclosure(utility,"FIELD · Weather & traps","secure-field");
-      const weather={heat:["Intense Heat",["fire"]],rain:["Heavy Rain",["water"]],snow:["Blizzard",["frost","wind"]],sand:["Sandstorm",["earth","metal"]],storm:["Thunderstorm",["electric"]],growth:["Overgrowth",["leaf","toxic"]],eclipse:["Eclipse",["shadow","undead"]],dawn:["Radiant Dawn",["light","psychic"]]};
+      const weather={heat:["Intense Heat",["fire","warrior"]],rain:["Heavy Rain",["water"]],snow:["Blizzard",["frost","wind"]],sand:["Sandstorm",["earth","metal"]],storm:["Thunderstorm",["electric"]],growth:["Overgrowth",["leaf","toxic","insect"]],eclipse:["Eclipse",["shadow","undead"]],dawn:["Radiant Dawn",["light","psychic"]]};
       const active=state.weather?.until>=battle.turn_number;
       if(active)add("p",weather[state.weather.key]?.[0]+" · "+(state.weather.until-battle.turn_number+1)+" turns",field.options);
       for(const [key,[label,types]] of Object.entries(weather))if(types.some(t=>state.playerCombat.elements?.includes(t)))button(label+" · 20 Signal",()=>client.action("field",key),locked||state.playerSignal<20||active&&state.weather.key===key,field.options,{kind:"field",key});

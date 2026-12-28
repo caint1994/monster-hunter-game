@@ -68,8 +68,8 @@ function land(k,t){
  }
 }
 const regions=[{name:"Tidal Coast",col:"#65deee",kind:"water",x:83,y:88},{name:"Ember Crater",col:"#ff9d60",kind:"fire",x:186,y:82},{name:"Verdant Hollow",col:"#9beb98",kind:"forest",x:120,y:220},{name:"Storm Spire",col:"#f2dc75",kind:"storm",x:246,y:252}];
-const types={water:"water",fire:"fire",earth:"forest",stone:"forest",electric:"storm",wind:"storm",leaf:"forest",frost:"water",shadow:"forest",light:"water",metal:"storm",toxic:"forest",psychic:"storm",undead:"forest"};
-const colors={water:"#65deee",fire:"#ff9d60",earth:"#9beb98",stone:"#d2b78c",electric:"#f2dc75",wind:"#8fe6dc",leaf:"#9beb98",frost:"#c8efff",shadow:"#b79bff",light:"#ffe8aa",metal:"#c3d4e8",toxic:"#b8e96b",psychic:"#e8aaff",undead:"#bca7db"};
+const types={water:"water",fire:"fire",earth:"forest",stone:"forest",electric:"storm",wind:"storm",leaf:"forest",frost:"water",shadow:"forest",light:"water",metal:"storm",toxic:"forest",psychic:"storm",undead:"forest",insect:"forest",warrior:"fire"};
+const colors={water:"#65deee",fire:"#ff9d60",earth:"#9beb98",stone:"#d2b78c",electric:"#f2dc75",wind:"#8fe6dc",leaf:"#9beb98",frost:"#c8efff",shadow:"#b79bff",light:"#ffe8aa",metal:"#c3d4e8",toxic:"#b8e96b",psychic:"#e8aaff",undead:"#bca7db",insect:'#c1ef62',warrior:'#ff866c'};
 const get=id=>d.getElementById(id), media=w.matchMedia?.("(prefers-reduced-motion: reduce)"), reduced=()=>d.hidden||!!media?.matches||!!d.documentElement?.classList.contains("scanborn-reduced-motion");
 const records=new Map(), visibleAvatars=new Set(), activeAnimations=new Map(), encounterKeys=new WeakMap(), victorySeen=new WeakSet();let tick=0,last=0,lastBlink=0,clubKey="",bossKey="",wildKey="",sectionId="",pendingClub=null,pendingBoss=null;
 const visible=n=>{if(!n?.isConnected||n.closest?.("[hidden]"))return false;const r=n.getBoundingClientRect();return r.width>0&&r.height>0&&r.bottom>0&&r.top<w.innerHeight&&r.right>0&&r.left<w.innerWidth};

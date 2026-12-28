@@ -45,6 +45,18 @@ test('normal move art is loaded and the original 51 atlas rigs are present',()=>
  }
 });
 const samples=[.04,.18,.33,.44,.50,.56,.69,.82,.97];
+test('energy accents follow both forms and leave physical, special, and recovery frames alone',()=>{
+ const g=recorder(),d=drawing(g);
+ for(const name of ['Prismwing','Gearmantis','Knockturn','Ferravex'])for(const radiant of [false,true]){
+  for(let i=0;i<22;i++)for(const ms of [0,250,340,445,580]){
+   const before=g.paints;
+   fx.energyAccent({name,radiant},i,ms,g,d);
+   const visible=name!=='Ferravex'&&[2,7,11,13].includes(i)&&ms>0&&ms<580;
+   assert.equal(g.paints>before,visible,name+' '+i+' at '+ms);
+   g.balanced();
+  }
+ }
+});
 for(const [name,rig] of rigs)test(name+' keeps every pose and paints each normal move',()=>{
  const g=recorder(),d=drawing(g,rig.dims),variant={...rig,radiant:true};
  assert.equal(rig.moves.length,21);

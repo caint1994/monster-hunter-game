@@ -18,6 +18,12 @@
     wing:[40.55,0.51]
   };
   const elements=new Set(["fire","water","earth","electric","frost","leaf","shadow","light","wind","toxic","metal","psychic","undead"]);
+  // Build two more timbres from the decoded bank. Offsets are relative to
+  // impact. No extra network request, audio context or per-frame synthesis.
+  const layeredElements={
+    insect:[["wing",-.205,.33,1.73],["wing",-.117,.23,1.49],["snap",-.019,.32,1.27]],
+    warrior:[["swipe",-.15,.32,.88],["strike",-.026,.34,.78],["crack",.033,.26,1.19]]
+  };
   function physical(move){
     if(/bite|nip|fang|chomp|snap/i.test(move))return "bite";
     if(/slash|claw|slice|razor|cut|cleave|talon/i.test(move))return "slice";
@@ -286,7 +292,13 @@
       for(const [name,offset,gain,rate] of pattern)add(name,hit+offset,gain,rate);
     };
     const score=Object.hasOwn(surges,monster)?surges[monster]:null;
-    const elemental=elements.has(type);
+    const pattern=Object.hasOwn(layeredElements,type)?layeredElements[type]:null;
+    const elemental=elements.has(type)||!!pattern;
+    function accent(contact,gain,rate){
+      if(!pattern)return add(type,contact,gain,rate);
+      for(const [name,offset,level,speed] of pattern)
+        add(name,contact+offset,level*gain/.58,speed*rate);
+    }
     if((kind==="special"||key==="special")&&Object.hasOwn(specials,move)){
       const [a,b]=specials[move];
       if(hit>=.2)add("dash",hit-.27,.29,1.17,-pan);
@@ -356,12 +368,12 @@
           });
         }else if(compact){
           add("dash",0,.36);add("burst",contact,.63,1.27);
-          if(elemental)add(type,contact,.38,1.24);
+          if(elemental)accent(contact,.38,1.24);
         }else{
           add("lock",.19,.34,.85,-pan);add("swipe",.66,.41,.96,-pan);
           add("strike",.96,.39);add("charge",contact-1.13,.42,1.06,0);
           add("burst",contact,.78,1.05);
-          if(elemental)add(type,contact,.48,1.12);
+          if(elemental)accent(contact,.48,1.12);
         }
         break;
       }
@@ -375,7 +387,7 @@
         if(/^snow puff$/i.test(move)){
           add("wing",hit-.13,.27*strength,1.54);
           add("glitter",hit+.014,.34*strength,1.35);
-        }else if(elemental)add(type,hit-(type==="fire"?.13:.045),.58*strength,pitch);
+        }else if(elemental)accent(pattern?hit:hit-(type==="fire"?.13:.045),.58*strength,pitch);
         add(critical?"critical":strong?"slam":body,hit,(elemental?.47:.69)*strength,pitch*(resisted?1.12:strong?.95:1));
         if(key==="crash")add("crack",hit+.04,.37*strength,.82);
         if(key==="breaker")add("chain",hit+.03,.29*strength,1.31);

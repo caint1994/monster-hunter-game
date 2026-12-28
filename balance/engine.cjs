@@ -20,6 +20,28 @@ function opponentRules(){
   if(draw===live||result===draw)throw Error("Check historical opponent selection against generateBattleOpponent");
   return result;
 }
+// The Phase 9H ladder and matchup CSVs predate the two new types. Keep that
+// exact comparison, and permit paired 57-species trials with the same build,
+// passives and random streams on either side of the chart change.
+function typeRules(){
+  const live=part("const familyBattleTypes","function setupTypeGuide");
+  const names=live.replace("const battleTypeNames =", "const liveTypeNames =")
+    .replace("const battleTypeBeats =", "const liveTypeBeats =")
+    .replace("const secondaryTypes=", "const liveSecondaryTypes=");
+  return names.replace("const standardTypes=", `
+    const withoutNewTypes=table=>Object.fromEntries(Object.entries(table)
+      .filter(([type])=>type!=="warrior" && type!=="insect"));
+    const battleTypeNames=priorChart?withoutNewTypes(liveTypeNames):liveTypeNames;
+    const battleTypeBeats=priorChart?{
+      ...withoutNewTypes(liveTypeBeats),
+      frost:["wind","leaf"], toxic:["light","psychic"],
+      psychic:["electric","metal"], undead:["fire","shadow"]
+    }:liveTypeBeats;
+    const standardTypes=`).replace("function battleElements(m){", `
+    const secondaryTypes=priorChart?Object.fromEntries(Object.entries(liveSecondaryTypes)
+      .filter(([name])=>!["Gearmantis","Prismwing","Knockturn"].includes(name))):liveSecondaryTypes;
+    function battleElements(m){`);
+}
 const rules=[
   part("const families = [","if (testMode)"),
   // Keep the Phase 9 baseline matrix, campaign opponent pools and random
@@ -54,10 +76,11 @@ const rules=[
   `,
   part("const practiceSquad=developerPractice?makeDeveloperPracticeSquad(selectedSquad):null;",'entryPassive(currentBattle,"player");'),
   "return currentBattle;}",
-  part("const familyBattleTypes","function setupTypeGuide"),
+  typeRules(),
   part("const familyRoles","function createRoleBadge"),
   part("function roleFormation(","function individualityPanel("),
-  part("const elementalMoves =","let scanner ="),
+  part("const elementalMoves =","let scanner =")
+    .replace("const typeBalancePower=", "const typeBalancePower=priorChart?{}:"),
   part("function getFamily(","function getStageName("),
   part("const speciesBaseStats=","function updateMonsterForm("),
   part("function rewardHash(","\n  }")+"}",
@@ -85,7 +108,7 @@ const rules=[
   part("const surgeBook=","function renderOverload(")
 ].join("\n");
 
-function simulate(mode,{fullRoster=false}={}){
+function simulate(mode,{fullRoster=false,priorChart=!fullRoster}={}){
   // INSERT_GAME_RULES
   const roster=families.flatMap(f=>f.forms.map(({name})=>({name,familyId:f.id,type:battleTypeNames[getBattleType(f.id)],types:battleElements({name,familyId:f.id}).map(t=>battleTypeNames[t])})));
   if(roster.length!==(fullRoster?57:52)||new Set(roster.map(m=>m.name)).size!==roster.length)throw Error("Check roster");

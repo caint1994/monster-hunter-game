@@ -4,7 +4,7 @@ const fs=require("node:fs");
 const engine=require("../balance/engine.cjs");
 const run=require("../balance/run.cjs");
 
-test("all permanent species load at every benchmark level",()=>{
+test("all Phase 9H species load at every historical benchmark level",()=>{
   const e=engine();
   assert.equal(e.roster.length,52);
   assert.equal(new Set(e.roster.map(m=>m.type)).size,12);
@@ -15,6 +15,59 @@ test("all permanent species load at every benchmark level",()=>{
     const a=e.build(i,level,0);
     assert.equal(a.name,m.name);
     assert.ok(a.max>0&&a.passive.id&&Object.isFrozen(a));
+  }
+});
+
+// Run the longer, paired pre/post-release benchmark locally with
+// SCANBORN_FULL_CHART=1 node --test --test-name-pattern="15-type" tests/simulation.test.cjs
+// The routine check still plays every ordered pairing, on both forms and at all six levels.
+test("15-type solo balance across the full roster and both forms",t=>{
+  const extended=process.env.SCANBORN_FULL_CHART==="1";
+  const trials=extended?12:2,levels=[1,10,25,50,75,100];
+  const game=engine(null,{fullRoster:true}),names=game.roster.map(m=>m.name),size=names.length;
+  assert.equal(size,57);
+  assert.equal(new Set(game.roster.flatMap(m=>m.types)).size,15);
+  assert.equal(game.roster.filter(m=>m.types.length===2).length,31);
+  const types=name=>game.roster.find(m=>m.name===name).types;
+  assert.deepEqual(types("Gearmantis"),["Metal","Insect"]);
+  assert.deepEqual(types("Prismwing"),["Light","Insect"]);
+  assert.deepEqual(types("Knockturn"),["Shadow","Warrior"]);
+  function screen(sim){
+    assert.deepEqual(sim.roster.map(m=>m.name),names);
+    let battles=0;
+    const points=names.map(()=>[0,0]);
+    for(const level of levels)for(const form of [0,1]){
+      const pool=Array.from({length:12},(_,trial)=>
+        names.map((_,i)=>sim.build(i,level,trial,"Common",null,{radiant:!!form})));
+      for(let i=0;i<size;i++)for(let j=i+1;j<size;j++)for(let round=0;round<trials;round++){
+        // Spread the quick screen over the same twelve builds instead of fixing one passive.
+        const trial=extended?round:(i+j+level+round*6)%pool.length;
+        const builds=pool[trial];
+        // Swap player and enemy with identical initial rolls to cancel AI side bias.
+        const seed=(9001^Math.imul(((level*size+i)*size+j)*10000+trial,0x9e3779b1))>>>0;
+        for(const [p,e] of [[i,j],[j,i]]){
+          const {winner}=sim.fight(builds[p],builds[e],seed);
+          assert.ok(["player","enemy","draw"].includes(winner));
+          const won=winner==="player"?1:winner==="draw"?0.5:0;
+          points[p][form]+=won;
+          points[e][form]+=1-won;
+          battles++;
+        }
+      }
+    }
+    assert.equal(battles,size*(size-1)*levels.length*2*trials);
+    const matchesPerForm=2*(size-1)*levels.length*trials;
+    return points.map(([a,b])=>[a,b,(a+b)/2].map(n=>100*n/matchesPerForm));
+  }
+  const live=screen(game);
+  const before=extended?screen(engine(null,{fullRoster:true,priorChart:true})):null;
+  for(const [i,[standard,radiant,average]] of live.entries()){
+    if(extended||types(names[i]).some(type=>type==="Insect"||type==="Warrior")){
+      const old=before?before[i][2].toFixed(2)+"% → ":"";
+      t.diagnostic(names[i]+" "+old+average.toFixed(2)+"% (Standard "+standard.toFixed(2)+"%, Radiant "+radiant.toFixed(2)+"%)");
+    }
+    for(const rate of [standard,radiant])
+      assert.ok(Math.abs(rate-50)<=5,names[i]+" outside 45–55% at "+rate+"%");
   }
 });
 test("seeds replay without changing global randomness or combatants",()=>{

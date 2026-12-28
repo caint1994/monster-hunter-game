@@ -15,7 +15,9 @@ const palettes = {
  toxic:   ['#fdffbf','#d0fc55','#5bc730','#27483e','#db72ff'],
  psychic: ['#fff4ff','#fdb5ff','#af60fa','#44258e','#62f4ff'],
  shadow:  ['#fff6ff','#d69bff','#8241dc','#1d143f','#ff4c89'],
- undead:  ['#efffff','#75ffee','#6169c7','#24153e','#d3aaff']
+ undead:  ['#efffff','#75ffee','#6169c7','#24153e','#d3aaff'],
+ insect:  ['#f9ffe6','#dcff79','#42d997','#104855','#ffd768'],
+ warrior: ['#fff9de','#ffdc83','#ff674e','#801f42','#ffad55']
 };
 const types=new Map();
 for(const [primary,entries] of Object.entries({
@@ -26,8 +28,8 @@ for(const [primary,entries] of Object.entries({
  earth:'Terravex Cragclaw Tremormaw Gravolith Bouldrake Monolithorn:metal Oaklord:leaf',
  frost:'Frosthorn Glacierfang:shadow Frosttitan:earth',
  wind:'Zephyris Gustrel Tempestalon:electric',
- light:'Luminala Prismwing Solmystra:psychic',
- metal:'Ferravex Gearmantis Steelarchon:electric',
+ light:'Luminala Prismwing:insect Solmystra:psychic',
+ metal:'Ferravex Gearmantis:insect Steelarchon:electric',
  toxic:'Virofang Venomcoil Scorpionyx:earth',
  psychic:'Psionyx Nebuloom Astralume:light',
  undead:'Cindergeist Mourveil Smokewraith:shadow'
@@ -647,9 +649,52 @@ function paint(s){
   if(!s.under&&i<15&&Number.isFinite(spec.contact)&&!/^earth siphon$/i.test(spec.name))recovery(s);
  }finally{g.restore()}
 }
+const energySlots=new Set([2,7,11,13]);
+// Both forms share a 340 ms contact clock. Keep the authored beams and
+// mouth shots intact and draw these accents on their existing canvas.
+function energyAccent(rig,i,ms,g,draw){
+ if(!energySlots.has(i)||ms<100||ms>=580)return;
+ const type=rig.name==='Knockturn'?'warrior':types.get(rig.name)?.[1];
+ if(type!=='warrior'&&type!=='insect')return;
+ const {R,P,path,ring}=draw;
+ const [white,light,mid,dark,accent]=palettes[type];
+ const color=rig.radiant?accent:light;
+ const hit=R(ms,340,580);
+ if(type==='insect'){
+  // Three pairs of beating winglets converge, then peel away on contact.
+  for(let j=0;j<3;j++){
+   const q=R(ms,100+j*38,340),angle=j*TAU/3+q*2;
+   const radius=sin(PI*q)*74+hit*113;
+   const x=mix(406,targetX,q)+cos(angle)*radius;
+   const y=361+sin(angle)*radius;
+   const flap=.58+.35*cos(ms*.073+j);
+   local(g,x,y,angle*.23+hit*angle,.85+hit*.22,P(ms,100+j*38,204+j*25,406,580),()=>{
+    for(const side of [-1,1]){
+     g.save();g.scale(1,side*flap);
+     path('M2 0 Q-15 -34 -40 -25 Q-34 -6 2 0Z',mid,color,3);
+     path('M-36 -23 L2 0 -24 -12Z',white);
+     g.restore();
+    }
+    path('M-14 0 L1 -6 11 0 1 6Z',color,dark,1.8);
+   });
+  }
+ }else{
+  // The pressure front closes like a pair of boxing gloves at impact.
+  const q=R(ms,178,340);
+  local(g,mix(435,745,q),351,0,.65+.35*q,P(ms,178,245,375,570),()=>{
+   for(const side of [-1,1]){
+    g.save();g.scale(1,side);g.translate(0,52*(1-q)+hit*78);
+    path('M-84 -67 L20 -40 48 -5 -15 -31 -1 -18Z',mid,color,3);
+    path('M-56 -54 L14 -37 31 -22Z',white);
+    g.restore();
+   }
+   ring(10,0,16+hit*65,40+hit*100,color,6*(1-hit));
+  });
+ }
+}
 function state(g,draw,name,i,spec,x,y,t){
  const [primary,secondary]=types.get(name);
- const energy=secondary&&[2,7,11,13].includes(i);
+ const energy=secondary&&energySlots.has(i);
  // Keep the named attack's distinctive element, tint its edges with the partner type.
  const element=energy&&i!==2?secondary:primary;
  let colors=palettes[element];
@@ -705,5 +750,5 @@ function overlay(g,draw,actor,title,self,side){
   }finally{g.restore()}
  };
 }
-window.ScanbornNormalFX=Object.freeze({frame,overlay});
+window.ScanbornNormalFX=Object.freeze({frame,overlay,energyAccent});
 })();

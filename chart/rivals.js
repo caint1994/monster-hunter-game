@@ -36,16 +36,19 @@ function makeRivalSquad(leadMonster, leadEnemy) {
 const battleTypeNames = Object.freeze({
     fire:"Pyro", water:"Aqua", earth:"Earth", electric:"Thunder", frost:"Frost",
     leaf:"Leaf", shadow:"Shadow", light:"Light", wind:"Wind", toxic:"Toxic",
-    metal:"Metal", psychic:"Psychic", undead:"Undead"
+    metal:"Metal", psychic:"Psychic", undead:"Undead",
+    insect:"Insect", warrior:"Warrior"
   });
   const battleTypeBeats = Object.freeze({
     fire:["leaf","frost"], water:["fire","earth"], earth:["electric","toxic"],
-    electric:["water","wind"], frost:["wind","leaf"], leaf:["water","earth"],
+    electric:["water","wind"], frost:["wind","insect"], leaf:["water","earth"],
     shadow:["psychic","metal"], light:["shadow","undead"], wind:["toxic","undead"],
-    toxic:["light","psychic"], metal:["frost","light"], psychic:["electric","metal"],
-    undead:["fire","shadow"]
+    toxic:["light","insect"], metal:["frost","light"], psychic:["electric","warrior"],
+    undead:["fire","warrior"], insect:["leaf","psychic"], warrior:["metal","shadow"]
   });
   const secondaryTypes=Object.freeze({
+    Gearmantis:"insect",Prismwing:"insect",Knockturn:"warrior",
+    Rimebell:"psychic",Frillure:"toxic",Wreckhelm:"metal",Hypnook:"psychic",
     Blazetail:"shadow",Infernodrake:"earth",Riptalon:"wind",Abyssalord:"shadow",
     Stormvex:"wind",Thundermaw:"light",Briarhorn:"earth",Elderbloom:"light",
     Glacierfang:"shadow",Frosttitan:"earth",Monolithorn:"metal",
@@ -68,13 +71,13 @@ const battleTypeNames = Object.freeze({
     return score>0?2:score<0?.5:1;
   }
   const weatherRules={
-    heat:["Intense Heat",["fire"],["water"]],
+    heat:["Intense Heat",["fire","warrior"],["water"]],
     rain:["Heavy Rain",["water"],["fire"]],
-    snow:["Blizzard",["frost","wind"],["leaf"]],
+    snow:["Blizzard",["frost","wind"],["leaf","insect"]],
     sand:["Sandstorm",["earth","metal"],["wind"]],
     storm:["Thunderstorm",["electric"],["metal"]],
-    growth:["Overgrowth",["leaf","toxic"],["earth"]],
-    eclipse:["Eclipse",["shadow","undead"],["light"]],
+    growth:["Overgrowth",["leaf","toxic","insect"],["earth"]],
+    eclipse:["Eclipse",["shadow","undead"],["light","warrior"]],
     dawn:["Radiant Dawn",["light","psychic"],["shadow"]]
   };
 function activeWeather(b){

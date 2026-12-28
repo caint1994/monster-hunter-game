@@ -25,8 +25,8 @@ const species=t=>{
   throw Error("No available species for "+t);
 };
 const mult=(a,b)=>api.typeFactor(a,[b]);
-test("57 species mapped, 13 reachable types and matching collection filters",()=>{
-  assert.equal(types.length,13);
+test("57 species mapped, 15 reachable types and matching collection filters",()=>{
+  assert.equal(types.length,15);
   assert.equal(api.families.flatMap(f=>f.forms).length,57);
   for(const f of api.families)assert.ok(types.includes(api.familyBattleTypes[f.id]));
   const picker=read("index.html").split('id="collectionTypeFilter">')[1].split("</select>")[0];
@@ -35,10 +35,10 @@ test("57 species mapped, 13 reachable types and matching collection filters",()=
     assert.ok(picker.includes('value="'+t+'">'+api.battleTypeNames[t]+'</option>'));
   }
 });
-test("169 matchups have reciprocal strengths, resistances and neutral mirrors",()=>{
+test("225 matchups have reciprocal strengths, resistances and neutral mirrors",()=>{
   for(const a of types){
     const row=types.map(b=>mult(a,b)).sort();
-    assert.equal(row.join(),[.5,.5,...Array(9).fill(1),2,2].join());
+    assert.equal(row.join(),[.5,.5,...Array(11).fill(1),2,2].join());
     assert.equal(mult(a,a),1);
     for(const b of types)assert.equal(mult(a,b)*mult(b,a),1);
   }
@@ -50,7 +50,7 @@ test("400 stages per ladder, 150 lead counters and 3 different rival types",()=>
   const leads=new Set();
   for(let i=1;i<=400;i++){
     const s=api.standardStage(i),r=api.rivalStage(i);
-    assert.equal(s.type,types[(i-1)%13]);
+    assert.equal(s.type,types[(i-1)%types.length]);
     assert.equal(s.level,Math.ceil(i/4));
     assert.equal(r.level,s.level);
     assert.equal(new Set(r.types).size,3);
@@ -59,7 +59,7 @@ test("400 stages per ladder, 150 lead counters and 3 different rival types",()=>
     previous=r.types[0];leads.add(previous);
   }
   assert.equal(counters,150);
-  assert.equal(leads.size,13);
+  assert.equal(leads.size,15);
 });
 
 test("offline adjustments taper independently of arena base powers",()=>{
@@ -90,4 +90,26 @@ test("renamed permanent species retain the Phase 9H opening and mature move adju
     };
     assert.deepEqual([1,10,25,100].map(offset),[opening,0,0,mature],name);
   }
+});
+
+test("Insect and Warrior have the agreed counters and all retired pairs are neutral",()=>{
+  for(const [type,beats,weak] of [
+    ["insect",["leaf","psychic"],["frost","toxic"]],
+    ["warrior",["metal","shadow"],["psychic","undead"]]
+  ]){
+    for(const t of beats)assert.equal(mult(type,t),2);
+    for(const t of weak)assert.equal(mult(type,t),.5);
+  }
+  for(const [a,b] of [["frost","leaf"],["toxic","psychic"],["psychic","metal"],["undead","shadow"]])
+    assert.equal(mult(a,b),1);
+});
+
+test("Story road battles resolve the same types, weather and all 225 matchups",()=>{
+  const values=";JSON.stringify({battleTypeNames,battleTypeBeats,secondaryTypes,weatherRules})";
+  const road=read("chart/rivals.js");
+  const start=road.indexOf("const battleTypeNames =");
+  const end=road.indexOf("function weatherFactor(",start);
+  assert.ok(start>=0&&end>start);
+  const data=s=>JSON.parse(vm.runInNewContext(s+values));
+  assert.deepEqual(data(road.slice(start,end)),data(section("const battleTypeNames =","function setupTypeGuide")));
 });

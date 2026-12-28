@@ -8,6 +8,7 @@ import {randomUUID} from 'node:crypto';
 import {createServer} from 'node:net';
 import {pathToFileURL} from 'node:url';
 import {checkRadiantForms} from './radiant-forms-db.mjs';
+import {checkBattleTypes} from './insect-warrior-db.mjs';
 import {checkRadiantStones} from './radiant-stones-db.mjs';
 import {checkEarning} from './earning-db.mjs';
 import {checkShards} from './shards-db.mjs';
@@ -25,7 +26,8 @@ const fixture = new URL('./gifting/auth-fixture.sql', import.meta.url);
 const knockturnMigration = '20261228181000_knockturn.sql';
 // The roster migration extends the exact-species gift catalogue as well as
 // the battle tables. Install it after both in the legacy upgrade exercise.
-const requiresGiftSchema = name => /gift/.test(name) || name === knockturnMigration || name.endsWith('_four_scanborn.sql');
+const requiresGiftSchema = name => /gift/.test(name) || name === knockturnMigration
+  || name.endsWith('_four_scanborn.sql') || name.endsWith('_insect_warrior.sql');
 const ids = Object.freeze({
   developer: '10000000-0000-4000-8000-000000000001',
   alice: '10000000-0000-4000-8000-000000000002',
@@ -575,6 +577,7 @@ test('developer gifting on isolated PostgreSQL 17.6', {timeout: 120000}, async t
       assert.ok(tables.rows.every(table => table.relrowsecurity && !table.writable));
     });
 
+    await checkBattleTypes({check,owner,ids});
     await checkRadiantForms({check, owner, asUser, ids, snapshot});
     await checkRadiantStones({check, owner, ids, asUser, rpc, row, snapshot, send});
     await checkSeekerTokens({check, owner, ids, asUser, rpc, row, snapshot, send, newClient});

@@ -6,12 +6,12 @@ const index = game.roster.findIndex(m=>m.name==='Knockturn');
 const others = game.roster.map((_,i)=>i).filter(i=>i!==index);
 const build = (i,level,radiant)=>game.build(i,level,0,'Common',null,{radiant});
 
-test('Knockturn has one Shadow identity and both forms use the approved moves',()=>{
+test('Knockturn has Shadow / Warrior typing and both forms use the approved moves',()=>{
   assert.equal(index,52);
   assert.equal(others.length,56);
   const standard=build(index,50,false), radiant=build(index,50,true);
   assert.deepEqual(game.profile(standard),{
-    types:['Shadow'], role:'attacker',
+    types:['Shadow','Warrior'], role:'attacker',
     stats:{hp:98,attack:120,defence:95,specialAttack:77,specialDefence:86,speed:111},
     surge:'Midnight Counter'
   });

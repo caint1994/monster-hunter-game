@@ -309,7 +309,7 @@ function blazeFx(x,y,t){
 function bursts(x,y,t,c,mode='up'){let sign=mode==='down'?-1:1;for(let i=0;i<19;i++){let q=(t*.65+rand(i))%1,a=i*TAU/19,px=x+Math.cos(a)*(29+rand(i+20)*33),py=y+sign*(40-q*103);spark(px,py,1.7+rand(i)*2,c,Math.sin(q*Math.PI));}for(let i=0;i<3;i++){let q=(t*.7+i*.33)%1,py=y+sign*(44-q*100);path([[x-12,py+sign*6],[x,py-sign*5],[x+12,py+sign*6]],c,2.2,Math.sin(q*Math.PI));}}
 
 const fieldColors={shards:'#c4d9f3',mist:'#a5db64',gravity:'#c5a2ff',mine:'#69e5ff'};
-const surgeColors={fire:'#ff8a44',water:'#75defd',earth:'#e1bd80',electric:'#f6d76e',frost:'#b1f5ff',leaf:'#9cdb72',shadow:'#b996f9',light:'#ffe8a3',wind:'#a5e8d9',toxic:'#b5e869',metal:'#bbd6f0',psychic:'#edb7ff',undead:'#baa2e5'};
+const surgeColors={fire:'#ff8a44',water:'#75defd',earth:'#e1bd80',electric:'#f6d76e',frost:'#b1f5ff',leaf:'#9cdb72',shadow:'#b996f9',light:'#ffe8a3',wind:'#a5e8d9',toxic:'#b5e869',metal:'#bbd6f0',psychic:'#edb7ff',undead:'#baa2e5',insect:'#c1ef62',warrior:'#ff866c'};
 let fieldState={hazards:[null,null],amplify:[false,false],firewall:[false,false],disrupt:[false,false]};
 function hasField(){return fieldState.hazards.some(Boolean)||fieldState.amplify.some(Boolean)||fieldState.firewall.some(Boolean)||fieldState.disrupt.some(Boolean);}
 function hasPersistent(){return hasField()||active.some(a=>a?.kind);}
