@@ -1,6 +1,7 @@
 name: Wild battle browser checks
 on:
   push:
+    branches: [main]
     paths:
       - 'wild-battle-*.mjs'
       - 'tests/wild-battle-*.mjs'

@@ -2,6 +2,7 @@ name: Wild battle parity database checks
 on:
   pull_request:
   push:
+    branches: [main]
     paths:
       - 'supabase/migrations/20261220230000_wild_battle_interface_parity.sql'
       - 'tests/wild-parity-database*.sql'
