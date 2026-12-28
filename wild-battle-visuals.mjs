@@ -68,7 +68,7 @@ export function wildVisualEvents(before,after,result,requested) {
   return events;
 }
 
-export function createWildBattleVisuals({document:doc,win=globalThis.window,command,prepareSeekerCommand,seekerEnding,artwork,identity,moveLabel,signatureLabel,types,loadMotion,mountMotion,finishMotion,sound,surge}) {
+export function createWildBattleVisuals({document:doc,win=globalThis.window,command,prepareSeekerCommand,seekerEnding,artwork,identity,moveLabel,signatureLabel,types,loadMotion,mountMotion,finishMotion,sound,surge,resolvedEffects}) {
   const stage=doc.getElementById("playerBattleMonster")?.closest(".battle-stage-3d");
   if(!stage)return null;
   const home=stage.parentNode,anchor=stage.nextSibling;
@@ -182,6 +182,7 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,comm
     finished=outcome;
     cosmetic(()=>win.ScanbornBattleFX?.finish());
     const winner=outcome==="won"?"player":"enemy";
+    cosmetic(()=>sound?.({kind:"ko",side:other(winner),delay:reduced()?0:620}));
     if(!reduced()){
       stage.dataset.wildFinalMotion="true";
       // Settlement can redraw this encounter while its last poses play.
@@ -209,7 +210,7 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,comm
         cosmetic(()=>win.scanbornReactions?.finish(winnerArt,loserArt));
     }else removeActions();
   }
-  function draw(event){
+  function draw(event,requested){
     if(!attached||!stage.isConnected||doc.hidden)return;
     const side=event.side,targetSide=event.self?side:other(side),source=hosts[side],target=hosts[targetSide];
     const actor=current[side]?.monster;
@@ -217,10 +218,28 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,comm
     const move=event.signature?signatureLabel?.(actor)||"Signature Surge":namedMoves[event.key]||(coreMoves.has(event.key)?moveLabel(actor,event.key):event.key==="attack"?"Attack":event.key.replaceAll("_"," "));
     cosmetic(()=>win.ScanbornTransitions?.message(actor.name+" · "+move));
     const log=doc.getElementById("battleLog");if(log)log.textContent=actor.name+" · "+move+(event.damage?" · "+event.damage+" damage":event.healed?" · "+event.healed+" HP restored":"");
-    cosmetic(()=>sound?.(event.damage>0?source.dataset.element||"hit":event.healed>0?"heal":event.self?"guard":"hit"));
     const signature=event.signature&&!reduced()&&cosmetic(()=>surge?.(actor.name,move,source,target,()=>{}));
     const active=!signature&&!reduced()&&cosmetic(()=>win.scanbornMoves?.play(target,source,move,source.dataset.element));
     const delay=signature?2700:active?340:0;
+    // The server returns display titles for field actions and tactics. Recover
+    // their stable keys only for the confirmed player action, never its counter.
+    const category=side==="player"?requested.kind:null;
+    const key=category==="special"?"special":
+      ["field","tactic","item","support"].includes(category)?requested.key:event.key;
+    const tactic=category==="tactic"&&key!=="jab";
+    // Miss, reboot, disruption and the surge cinematic own their own audio.
+    if(!event.miss&&!signature&&key!=="reboot"&&key!=="disrupt"){
+      const kind=event.signature?"surge":event.blocked?"guard":event.damage?"hit":
+        category==="field"?"field":tactic?"tactic":key==="battery"?"item":
+        event.healed||["heal","potion","team_heal"].includes(key)?"heal":
+        ["guard","shield","fortify","firewall"].includes(key)?"guard":
+        key==="amplify"?"amplify":key==="special"?"special":"move";
+      const destination=tactic&&["slow","expose"].includes(key)?other(side):targetSide;
+      const cueKey=kind==="special"?actor.familyId:category==="role"||["signal_jam","power_strike"].includes(key)?"role":key;
+      cosmetic(()=>sound?.({kind,key:cueKey,side:destination,monster:actor.name,
+        move,type:source.dataset.element,critical:event.critical,delay:event.signature?340:delay,
+        compact:!!event.signature},actor,key));
+    }
     if(event.damage>0||event.healed>0||event.self||event.miss||event.blocked){
       const number=doc.createElement("span");
       const kind=event.damage>0?"damage":event.healed>0?"heal":"guard";
@@ -234,8 +253,25 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,comm
         cosmetic(()=>win.ScanbornPolishFX?.impact(target,{type:source.dataset.element,move,critical:event.critical,strong:false,delay}));
       }else if(event.miss)cosmetic(()=>win.ScanbornBattleFX?.event(targetSide,"miss"));
     }
-    const special={heal:"reconstruct",reboot:"reboot",disrupt:"disrupt-pulse",firewall:"firewall-block"}[event.key];
+    const special={heal:"reconstruct",reboot:"reboot",disrupt:"disrupt-pulse",firewall:"firewall-block"}[key];
     if(special)cosmetic(()=>win.ScanbornBattleFX?.event(targetSide,special));
+  }
+  // A wild turn can contain two actions. Use intermediate snapshots when
+  // available so that stat changes and one-turn conditions aren't lost.
+  function resolveFrame(before,after,result,event){
+    if(!before||!after||!attached||!stage.isConnected||doc.hidden)return;
+    for(const side of sides){
+      const changed=combatKey(before,side)!==combatKey(after,side);
+      const hazard=before.hazards?.[side];
+      if(hazard&&!after.hazards?.[side])
+        win.ScanbornBattleFX?.event(side,changed?"hazard-trigger":"hazard-clear",hazard);
+      if(changed)continue;
+      const action=side==="player"?result.action?.playerAction||result.action:result.action?.enemyAction||result.surgeCounterattack;
+      const record=s=>({hp:s[side+"HP"],condition:s[side+"Condition"],stages:s[side+"Stages"]});
+      resolvedEffects?.(side,current[side]?.monster,record(before),record(after),event?.side===side?event.key:null,action?.skipped===true);
+    }
+    if(sides.every(side=>combatKey(before,side)===combatKey(after,side)))
+      win.ScanbornBattleFX?.sync(encounterId,sides.map(side=>({identity:current[side]?.key,kind:after[side+"Condition"]?.kind,alive:after[side+"HP"]>0})));
   }
   function play(before,after,result,requested){
     clear();
@@ -244,18 +280,29 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,comm
     const oldMember=(after?.squad||after?.playerSquad||[])[oldIndex];
     const forced=Boolean(before&&after&&requested?.kind!=="switch"&&
       combatKey(before,"player")!==combatKey(after,"player")&&oldMember?.hp===0);
-    if((!events.length&&!forced)||!attached||!stage.isConnected)return Promise.resolve(false);
+    if(!result?.allowed||!attached||!stage.isConnected)return Promise.resolve(false);
+    if(!events.length)cosmetic(()=>resolveFrame(before,after,result));
+    if(!events.length&&!forced)return Promise.resolve(false);
     // Only confirmed actions are animated while the previous server snapshot
     // is on screen. A forced replacement preserves the original defeated rig.
     return new Promise(resolve=>{
       completeSequence=()=>resolve(forced);
       // Give each action its full window even when a busy frame delays a timer.
-      let index=0;
+      let index=0,prior=before;
       function advance(){
         if(index<events.length){
           const event=events[index++];
           const perform=()=>{
-            if(attached&&stage.isConnected&&!doc.hidden)cosmetic(()=>draw(event));
+            if(attached&&stage.isConnected&&!doc.hidden){
+              cosmetic(()=>draw(event,requested));
+              const action=result.action;
+              const intermediate=event.side==="player"?action?.playerAction||action:action?.enemyAction;
+              const frame=index===events.length?after:intermediate?.state;
+              if(frame?.playerCombat&&frame.enemyCombat){
+                cosmetic(()=>resolveFrame(prior,frame,result,event));
+                prior=frame;
+              }
+            }
             timers.push(win.setTimeout(advance,event.signature&&!reduced()?3800:actionWindow));
           };
           const announce=event.side==="player"&&(event.signature||requested.kind==="support");
@@ -268,6 +315,7 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,comm
         if(attached&&stage.isConnected&&!doc.hidden)cosmetic(()=>{
           const art=current.player?.art, name=current.player?.monster?.name;
           cosmetic(()=>win.ScanbornTransitions?.message(name+" was defeated!"));
+          cosmetic(()=>sound?.({kind:"ko",side:"player",delay:620}));
           const bar=health.player,pct=0;
           cosmetic(()=>win.scanbornReactions?.health(bar,current.player?.key,pct));
           bar.style.width="0%";bar.style.background="#ef4444";

@@ -31,6 +31,7 @@
   }
   function defeat(side,name){
     message(name+" was defeated!");
+    w.ScanbornBattleAudio?.play({kind:"ko",side,delay:reduced()?0:620});
     const host=sideHost(side),art=host?.querySelector(".creature-artwork");
     if(!art||reduced())return;
     // Rig scripts hook finish and recognise a null winner as a loser-only result.

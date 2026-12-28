@@ -112,3 +112,137 @@ test("discovery cue returns to the same decoded loop at its previous playback po
  assert.equal(sources.at(-1).offset,13);
  player.destroy();
 });
+
+const {createPlayer,layers,clips}=require("../battle-audio.js");
+test("battle sounds have separate elemental samples, distinguish contact and never hit on a miss",()=>{
+ const files=fs.statSync(path.join(__dirname,"../assets/sfx/battle-v2.mp3"));
+ assert.ok(files.size>0&&files.size<700000);
+ let previousEnd=0;
+ for(const [start,length] of Object.values(clips)){
+  assert.ok(length>0&&start>previousEnd);
+  previousEnd=start+length;
+ }
+ const offsets=new Set();
+ for(const type of "fire water earth electric frost leaf shadow light wind toxic metal psychic undead".split(" ")){
+  const event={kind:"hit",side:"enemy",type,delay:340,critical:true};
+  const [windup,element,impact]=layers(event);
+  assert.equal(element.name,type);offsets.add(clips[type][0]);
+  assert.ok(windup.time<element.time&&element.time<impact.time);
+  assert.ok(windup.pan<0&&impact.pan>0);
+  assert.equal(impact.time,.34);assert.equal(impact.name,"critical");
+ }
+ assert.equal(offsets.size,13);
+ assert.deepEqual(layers({kind:"miss"}).map(p=>p.name),["miss"]);
+ assert.equal(layers({kind:"hit",move:"Ember Bite"})[0].name,"bite");
+ assert.equal(layers({kind:"hit",move:"Rift Breaker"})[0].name,"slam");
+ assert.ok(layers({kind:"hit",resisted:true})[0].gain<layers({kind:"hit"})[0].gain);
+ for(const delay of [1918,2050,2100]){
+  const surge=layers({kind:"surge",type:"fire",delay});
+  assert.equal(surge.find(p=>p.name==="burst").time,delay/1000);
+ }
+});
+test("battle sounds share one download and the effects mixer, release skipped cues and stay silent when muted",async()=>{
+ const rig=fixture(),ctx=new rig.win.AudioContext(),master=ctx.createGain();
+ let enabled=false,volume=80,requests=0;
+ rig.win.ScanbornSound={context:()=>enabled?ctx:null,output:()=>master,status:()=>({volume})};
+ rig.win.document=rig.doc;
+ rig.win.fetch=async()=>{requests++;return {ok:true,arrayBuffer:async()=>new ArrayBuffer(8)}};
+ const player=createPlayer(rig.win),event={kind:"surge",side:"enemy",type:"fire",delay:2100};
+ await player.prepare();assert.equal(requests,0);
+ enabled=true;await Promise.all([player.prepare(),player.prepare()]);
+ assert.equal(requests,1);
+ assert.equal(player.play(event),null);
+ await ctx.resume();
+ const oldCreate=ctx.createBufferSource.bind(ctx);
+ ctx.createBufferSource=()=>Object.assign(oldCreate(),{playbackRate:{value:1}});
+ const gain=ctx.createGain.bind(ctx),outputs=[];
+ ctx.createGain=()=>Object.assign(gain(),{connect:dest=>outputs.push(dest)});
+ const clip=player.play(event);
+ assert.equal(rig.sources.length,6);assert.ok(outputs.every(dest=>dest===master));
+ assert.equal(rig.sources.at(-1).startAt,2.1);
+ player.play(event);assert.equal(rig.sources.length,6);
+ clip.stop();assert.ok(rig.sources.every(s=>s.stopped));
+ ctx.currentTime=1;
+ volume=0;assert.equal(player.play(event),null);
+ volume=50;rig.doc.hidden=true;assert.equal(player.play(event),null);
+ rig.doc.hidden=false;enabled=false;assert.equal(player.play(event),null);
+ assert.equal(rig.sources.length,6);
+ enabled=true;player.play(event);player.stop();
+ assert.equal(rig.sources.length,12);assert.ok(rig.sources.every(s=>s.stopped));
+ assert.equal(requests,1);
+});
+test("an unavailable battle sound bank cannot hold up a turn or queue a late hit",async()=>{
+ const ctx={state:"running"},win={document:{},ScanbornSound:{context:()=>ctx,output:()=>({}),status:()=>({volume:60})}};
+ let calls=0;
+ win.fetch=async()=>{calls++;return {ok:false}};
+ const player=createPlayer(win);
+ assert.equal(player.play({kind:"hit"}),null);
+ await player.prepare();
+ assert.equal(player.play({kind:"hit"}),null);
+ assert.equal(calls,1);
+});
+
+const battleAudio=require("../battle-audio.js");
+const gameplay=fs.readFileSync(path.join(__dirname,"../script.js"),"utf8");
+function gameTable(id){
+ const literal=gameplay.match(new RegExp("const "+id+"\\s*=\\s*(.*?);","s"));
+ assert.ok(literal,"Missing game table "+id);
+ return require("node:vm").runInNewContext("("+literal[1]+")",{},{timeout:1000});
+}
+function verifiedLayers(event){
+ const parts=layers(event);
+ assert.ok(parts.length>0&&parts.length<=16,JSON.stringify(event));
+ for(const part of parts){
+  assert.ok(Object.hasOwn(clips,part.name),"Unknown sample "+part.name);
+  assert.ok(part.gain>0&&part.gain<=1&&part.rate>0&&part.rate<3&&part.time>=0&&Math.abs(part.pan)<=1,part.name);
+ }
+ return parts;
+}
+test("every registered Signature Surge has its own entrance, contact and reduced motion sequence",()=>{
+ const {surges}=battleAudio,book=gameTable("surgeBook");
+ for(const [monster,[move]]of Object.entries(book))assert.equal(surges[monster]?.[0],move,monster);
+ const openings=new Set(),endings=new Set(),compactScores=new Set();
+ for(const [monster,[move,type,...score]]of Object.entries(surges)){
+  assert.ok(score.length>=4,move);
+  openings.add(score.slice(0,2).map(c=>c[0]).join("/"));
+  endings.add(score.slice(-2).map(c=>c[0]).join("/"));
+  for(const delay of [340,1918,2050,2100]){
+   const compact=delay===340;
+   const event={kind:"surge",monster,move,type,delay,compact,side:"enemy"};
+   const parts=verifiedLayers(event);
+   assert.ok(parts.some(c=>c.time===delay/1000),move);
+   assert.ok(parts.every(c=>c.time<=delay/1000),move);
+   assert.deepEqual(parts,layers({...event,monster:undefined}),"name lookup "+move);
+   assert.ok(parts[0].time<.3&&parts[0].pan<=0,move);
+   if(compact){assert.equal(parts.length,3);compactScores.add(JSON.stringify(parts));}
+  }
+ }
+ for(const set of [openings,endings,compactScores])assert.equal(set.size,Object.keys(surges).length);
+ assert.equal(layers({kind:"hit",key:"surge"}).length,0);
+});
+test("move slots, all variants, family specials, tactics, field and conditions resolve to valid samples",()=>{
+ const {field,passive,tactics,conditions,specials}=battleAudio;
+ for(const [name,move] of Object.entries(gameTable("coreMoves"))){
+  verifiedLayers({kind:"hit",key:name,move:move.name,type:move.energy?"electric":"neutral",delay:340});
+ }
+ for(const table of ["speciesMoveSpecializations","speciesTacticalMoves"]){
+  for(const [monster,{key,name}]of Object.entries(gameTable(table)))
+   verifiedLayers({kind:"hit",monster,key,move:name,delay:340});
+ }
+ for(const {name}of Object.values(gameTable("specialAbilities"))){
+  assert.ok(specials[name],name);
+  for(const kind of ["hit","heal","special"])verifiedLayers({kind,key:"special",move:name,delay:340});
+ }
+ const patterns=(kind,keys)=>{
+  const seqs=keys.map(key=>JSON.stringify(verifiedLayers({kind,key})));
+  assert.equal(new Set(seqs).size,keys.length,"Duplicate "+kind);
+ };
+ assert.deepEqual(Object.keys(tactics).sort(),Object.keys(gameTable("plans")).sort());
+ assert.deepEqual(Object.keys(field).sort(),[...Object.keys(gameTable("weatherRules")),...Object.keys(gameTable("hazardRules")),"clear"].sort());
+ patterns("field",Object.keys(field));patterns("tactic",Object.keys(tactics));
+ patterns("hazard-trigger",Object.keys(gameTable("hazardRules")));
+ patterns("status",Object.keys(gameTable("conditionRules")));
+ patterns("passive",Object.keys(passive));
+ assert.equal(Object.keys(conditions).length,Object.keys(gameTable("conditionRules")).length);
+ for(const key of ["burn","bleeding","poison"])verifiedLayers({kind:"hurt",key});
+});

@@ -148,7 +148,7 @@ export function createHunterClubs({request, requestHub, requestHQ, requestRaid, 
       const club = await request(action, value, name.value);
       if (disconnected) return;
       if (requestHub && !club?.restricted) {
-        const {createHub} = await import("./club-hub.mjs?v=20261228-knockturn1");
+        const {createHub} = await import("./club-hub.mjs?v=20261228-sfx2");
         if (disconnected) return;
         hub ??= createHub({find, request:requestHub, requestHQ, requestRaid, seekerEnding, requestCup, requestWar, typeFactor, validName:clubNameShape,
           onJoined:()=>{onJoin();return update("read",null,"board")}, hideShared,

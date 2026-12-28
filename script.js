@@ -261,7 +261,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const [{createWildBattleClient}, {renderWildBattlePanel}, {createWildBattleVisuals}] = await Promise.all([
           import("./wild-battle-client.mjs?v=20261228-wild2"),
           import("./wild-battle-panel.mjs?v=20261227-items1"),
-          import("./wild-battle-visuals.mjs?v=20261228-ending1")
+          import("./wild-battle-visuals.mjs?v=20261228-sfx2")
         ]);
         if (accountEnded) return;
         secureWildPanelRenderer = renderWildBattlePanel;
@@ -598,7 +598,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function getHunterClubs() {
-    return hunterClubs ??= import("./hunter-clubs.mjs?v=20261228-knockturn1").then(({createHunterClubs}) =>
+    return hunterClubs ??= import("./hunter-clubs.mjs?v=20261228-sfx2").then(({createHunterClubs}) =>
       createHunterClubs({
         request: accountClubRequest,
         requestHub: accountClubHub,
@@ -867,15 +867,18 @@ document.addEventListener("DOMContentLoaded", async () => {
         audioContext=next;soundMaster=master;
       }
       if(audioContext.state!=="running")audioContext.resume().catch(()=>{});
+      if(soundVolume>0)globalThis.window?.ScanbornBattleAudio?.prepare();
     }catch(e){}
   }
   function closeSound(){
+    globalThis.window?.ScanbornBattleAudio?.stop();
     const old=audioContext;audioContext=null;soundMaster=null;
     try{old?.close()?.catch(()=>{});}catch(e){}
   }
   function setSoundVolume(value){
     if(!Number.isFinite(Number(value)))return;
     soundVolume=Math.max(0,Math.min(100,Math.round(Number(value))));
+    if(!soundVolume)globalThis.window?.ScanbornBattleAudio?.stop();
     try{gameStorage.setItem(soundVolumeKey,String(soundVolume));}catch(e){}
     if(soundMaster&&audioContext)try{
       const now=audioContext.currentTime;soundMaster.gain.cancelScheduledValues(now);soundMaster.gain.setTargetAtTime(soundVolume/100,now,.025);
@@ -1595,9 +1598,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   function playField(b,side,action,key){
     if(!canPlayField(b,side,action,key))return "";
-    if(globalThis.window?.scanbornMoves && b===currentBattle){
+    if((globalThis.window?.scanbornMoves||globalThis.window?.ScanbornBattleAudio)&&b===currentBattle){
       const target=action==="trap"?(side==="player"?"enemy":"player"):side;
-      moveVisual(target,action==="weather"?weatherRules[key][0]:action==="trap"?hazardRules[key][0]:"Clear",side);
+      const move=action==="weather"?weatherRules[key][0]:action==="trap"?hazardRules[key][0]:"Clear";
+      const animated=moveVisual(target,move,side);
+      window.ScanbornBattleAudio?.play({kind:"field",key:action==="clear"?"clear":key,side:target,move,delay:animated?340:0});
     }
     b[side+"Signal"]-=fieldCost(action);
     const name=b[side].name;
@@ -2006,7 +2011,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       // Nonlethal residual damage preserves the existing knockout/reward path.
       const damage=Math.min(Math.max(0,b[side+"HP"]-1),Math.ceil(b[side+"MaxHP"]*rule[2]));
       b[side+"HP"]-=damage;
-      if (damage > 0 && typeof battleEffect === "function") battleEffect(side,damage,"hurt");
+      if (damage > 0 && typeof battleEffect === "function") battleEffect(side,damage,"hurt",false,"",false,false,false,false,{key:c.kind});
       note=b[side].name+" suffers "+damage+" "+c.kind+" damage. ";
     }else if(c.kind==="confusion"&&Math.random()<rule[2]){
       const loss=Math.min(b[side+"HP"]-1,Math.ceil(b[side+"MaxHP"]*.06));
@@ -2017,6 +2022,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       skip=true;
       if(skip)note=b[side].name+" misses an action ("+c.kind+"). ";
     }
+    if(skip&&!(b.easySpeed>1))globalThis.window?.ScanbornBattleAudio?.play({kind:"status",key:c.kind,side});
     c.remaining--;
     if(c.remaining===0){
       // Keep the effect through this action, including its accuracy and damage roll.
@@ -12139,13 +12145,12 @@ function moveVisual(side,title,from=side){
   const origin=from==="player"?playerBattleMonster:enemyBattleMonster;
   return window.scanbornMoves.play(target,origin,title,origin?.dataset.element);
 }
-function battleEffect(side, amount, kind = "hit", typed=false, move="", critical=false, strong=false, resisted=false) {
+function battleEffect(side, amount, kind = "hit", typed=false, move="", critical=false, strong=false, resisted=false, energy=typed, cue={}) {
   if(typeof currentBattle!=="undefined"&&currentBattle?.easySpeed>1)return;
   const container=side==="player"?playerBattleMonster:enemyBattleMonster;
   // Retain audible combat feedback; combat math and text logs run elsewhere.
   const attacker=side==="player"?enemyBattleMonster:playerBattleMonster;
   const type=typed?attacker?.dataset.element:"neutral";
-  playGameSound(kind==="hit"?(typed&&type?type:"hit"):kind);
   // Damage and GUARD/HEAL labels are gameplay feedback, not creature artwork.
   // Preserve these while retiring sprite animations.
   if(!container)return;
@@ -12156,6 +12161,14 @@ function battleEffect(side, amount, kind = "hit", typed=false, move="", critical
   const title=move||(kind==="guard"?"Guard":kind==="heal"?"Heal":"");
   const from=kind==="hit"?(side==="enemy"?"player":"enemy"):side;
   const animated=title&&moveVisual(side,title,from);
+  const actor=typeof currentBattle!=="undefined"&&currentBattle?.[from];
+  // Variant attacks can share a base animation while retaining their own sounds.
+  if(cue&&cue.key!=="surge"){
+    const soundType=actor&&(energy||cue.key==="special")&&typeof moveElement==="function"
+      ?moveElement(actor,cue.key!=="special"):"neutral";
+    if(!globalThis.window?.ScanbornBattleAudio?.play({kind,side,monster:actor?.name,move:title,type:soundType,delay:animated?340:0,critical,strong,resisted,...cue}))
+      playGameSound(kind==="hit"?(typed&&type?type:"hit"):kind);
+  }
   if(animated&&number.style){
     number.style.animationDelay="340ms";
     number.style.animationFillMode="both";
@@ -12247,7 +12260,7 @@ function updateBattleHealth() {
 
 function bossVisual(title,phase=false){
   if(phase) globalThis.window?.ScanbornBattleFX?.event("enemy","boss");
-  playGameSound("boss");
+  if(!globalThis.window?.ScanbornBattleAudio?.play({kind:"boss",move:title,side:"enemy"}))playGameSound("boss");
   const arena=enemyBattleMonster;
   if(!arena)return;
   const message=phase?"⚡ "+title+" • AWAKENED":"👑 "+title;
@@ -12828,7 +12841,8 @@ function finishBattle(won, message) {
     playCreatureState(won?enemyBattleMonster:playerBattleMonster,"defeat");
   }
   if(!finishedMotion)globalThis.window?.scanbornReactions?.finish(winnerArt,loserArt);
-  playGameSound(won?"victory":"defeat");
+  if(!globalThis.window?.ScanbornBattleAudio?.play({kind:"ko",side:won?"enemy":"player",delay:620}))
+    playGameSound(won?"victory":"defeat");
   if(typeof currentSection!=="undefined"&&currentSection==="battleSection")globalThis.window?.ScanbornMusic?.cue(won?"victory":"defeat",null,"home");
   if(won)gameVibrate([30,60,30]);
   };
@@ -13317,11 +13331,20 @@ function enemyAttack(previousAction = "") {
 
   const condition=conditionTurn("enemy");
   previousAction+=" "+condition.note;
+  // A timed parry has no damage number, but the boss still performs its move.
+  function parried(animation,move=animation){
+    if(condition.skip)return;
+    const animated=moveVisual("player",animation,"enemy");
+    const actor=currentBattle.enemy;
+    const signature=move===surgeFor(actor).name;
+    globalThis.window?.ScanbornBattleAudio?.play({kind:signature?"surge":"guard",compact:signature,
+      side:"player",key:"boss",move,monster:actor.name,type:moveElement(actor,true),delay:animated||signature?340:0});
+  }
   const vault=currentBattle.vault;
   const undertow=vault?.state==="undertow";
   if(vault&&(vault.state==="open"||condition.skip||undertow&&playerIsDefending)){
     if(undertow&&playerIsDefending){
-      if(!condition.skip)moveVisual("player",surgeFor(currentBattle.enemy).name,"enemy");
+      parried(surgeFor(currentBattle.enemy).name);
       vault.chains--;
       vault.released=true;
       currentBattle.overload.charge=100;
@@ -13338,11 +13361,11 @@ function enemyAttack(previousAction = "") {
   const echo=solar?.state==="echo",wake=solar?.state==="wake";
   if(solar&&(solar.state==="open"||condition.skip||echo&&solar.broken||wake&&playerIsDefending)){
     if(echo&&solar.broken){
-      if(!condition.skip)moveVisual("player","Solar Echo","enemy");
+      parried("Solar Echo");
       currentBattle.overload.charge=100;
       previousAction+=" Quick Jab breaks Solar Echo! Overload full.";
     }else if(wake&&playerIsDefending){
-      if(!condition.skip)moveVisual("player",surgeFor(currentBattle.enemy).name,"enemy");
+      parried(surgeFor(currentBattle.enemy).name,"Moonwake");
       solar.guarded=true;
       previousAction+=" Timed Guard turns Moonwake back on the mirror!";
     }else if(solar.state==="open")previousAction+=" Solmystra waits by the pool.";
@@ -13357,7 +13380,7 @@ function enemyAttack(previousAction = "") {
   const quenched=wall&&activeWeather(currentBattle)===weatherRules.rain;
   if(caldera&&(caldera.opening||condition.skip||quenched||wall&&playerIsDefending)){
     if(quenched||wall&&playerIsDefending){
-      if(!condition.skip)moveVisual("player",surgeFor(currentBattle.enemy).name,"enemy");
+      parried(surgeFor(currentBattle.enemy).name);
       caldera.counter=quenched?2:1;
       previousAction+=quenched?" Heavy Rain quenches Caldera Wall! Two free strikes.":
         " Timed Guard cracks Caldera Wall! One free strike.";
@@ -13372,7 +13395,7 @@ function enemyAttack(previousAction = "") {
   const fourth=quiet?.count===4;
   if(quiet&&(quiet.opening||condition.skip||fourth&&playerIsDefending)){
     if(fourth&&playerIsDefending){
-      if(!condition.skip)moveVisual("player",surgeFor(currentBattle.enemy).name,"enemy");
+      parried(surgeFor(currentBattle.enemy).name);
       quiet.caught=true;
       previousAction+=" Timed Guard echoes the fourth knock! Trench Armour opens.";
     }else if(quiet.opening)previousAction+=" Abyssalord listens to the echo.";
@@ -13386,7 +13409,7 @@ function enemyAttack(previousAction = "") {
   const ray=prism?.state==="ray";
   if(prism&&(prism.state==="open"||condition.skip||ray&&playerIsDefending)){
     if(ray&&playerIsDefending){
-      if(!condition.skip)moveVisual("player",prism.lit===2?surgeFor(currentBattle.enemy).name:speciesMove(currentBattle.enemy,true),"enemy");
+      parried(prism.lit===2?surgeFor(currentBattle.enemy).name:speciesMove(currentBattle.enemy,true),prismRays[prism.lit]);
       previousAction+=" Guard reflects "+prismRays[prism.lit]+"!";
       prism.lit++;
       prism.reflected=true;
@@ -13406,7 +13429,7 @@ function enemyAttack(previousAction = "") {
     playerIsDefending=false;
     shieldCapsuleActive=false;
     if(port.caught){
-      if(!condition.skip)moveVisual("player",surgeFor(currentBattle.enemy).name,"enemy");
+      parried(surgeFor(currentBattle.enemy).name);
       previousAction+=" Timed Guard stops Cyclone Dive! Riptalon staggers.";
     }else if(port.state==="stagger")previousAction+=" Riptalon cannot strike while staggered.";
     battleLog.textContent="TURN "+currentBattle.turn+": "+previousAction;
@@ -13762,6 +13785,7 @@ function enemyAttack(previousAction = "") {
   if(!secondaryMove && (!specialMotion||breakingGuard) && combatCondition(enemy)?.kind==="bleeding"){
     const loss=Math.min(currentBattle.enemyHP-1,Math.ceil(currentBattle.enemyMaxHP*conditionRules.bleeding[2]));
     currentBattle.enemyHP-=loss;
+    if(loss>0&&!(currentBattle.easySpeed>1))globalThis.window?.ScanbornBattleAudio?.play({kind:"hurt",key:"bleeding",side:"enemy"});
     previousAction+=" "+enemy.name+" loses "+loss+" HP to bleeding.";
     updateBattleHealth();
   }
@@ -13863,12 +13887,14 @@ function enemyAttack(previousAction = "") {
     ice.shard=Math.ceil(currentBattle.enemyMaxHP*(ice.phase===2 ? .18 : .12));
     const gain=Math.min(currentBattle.playerMaxHP-currentBattle.playerHP,Math.ceil(currentBattle.playerMaxHP*.08));
     currentBattle.playerHP+=gain;
+    if(gain>0)globalThis.window?.ScanbornBattleAudio?.play({kind:"heal",side:"player",move:"Ice Shard",delay:470});
     action+=" Timed Guard catches an ice shard! +"+gain+" HP.";
   }
   if(roots?.bind&&currentBattle.playerHP>0){
     const side=guarded?"player":"enemy",hp=side+"HP",max=currentBattle[side+"MaxHP"];
     const gain=Math.min(max-currentBattle[hp],Math.ceil(max*(guarded ? .09 : .04)));
     currentBattle[hp]+=gain;
+    if(gain>0)globalThis.window?.ScanbornBattleAudio?.play({kind:"heal",side,move:"Root Bind",delay:470});
     action+=guarded?" Timed Guard draws "+gain+" HP from the roots.":" Oaklord draws "+gain+" HP from the roots.";
   }
   // Story guardians use their species' own battle animations.
@@ -13880,8 +13906,12 @@ function enemyAttack(previousAction = "") {
     jamHit?"Signal Jam":specialMotion?bossMember?.bossMove:"Power Strike";
   const feedbackAffinity=!breakingGuard&&(enemyCore||specialMotion)&&globalThis.window?.scanbornReactions
     ?elementMultiplier(enemy,player,secondaryMove||specialMotion,currentBattle):1;
+  const audioMove=usedSpecialty?.name||wave||(wake?"Moonwake":ray?prismRays[prism.lit]:
+    ice?.whiteout?"Whiteout":dive?"Sky Dive":heat?.surge?"Magma Surge":roots?.bind?"Root Bind":enemyMove);
+  const signature=!enemyCore&&specialMotion&&audioMove===surgeFor(enemy).name;
   battleEffect("player", actual, "hit", secondaryMove || specialMotion,enemyMove,criticalHit,
-    feedbackAffinity>1,feedbackAffinity<1);
+    feedbackAffinity>1,feedbackAffinity<1,!breakingGuard&&(secondaryMove||specialMotion),
+    {key:enemyCore||(specialMotion?"boss":"role"),move:audioMove,...(signature?{kind:"surge",compact:true,delay:340}:{})});
   if(secondaryMove)action+=inflictMoveCondition("enemy",actual);
   if(usedSpecialty?.tactical){const note=applyTacticalMoveEffect(currentBattle,usedSpecialty.tactical,actual,"enemy");if(note)action+=" "+note;}
   updateBattleHealth();
@@ -13939,7 +13969,8 @@ function enemyAttack(previousAction = "") {
         } else if (id === "battery") {
           const before = currentBattle.playerSignal;
           gainSignal("player", 55);
-          moveVisual("player","Signal Battery");
+          const animated=moveVisual("player","Signal Battery");
+          globalThis.window?.ScanbornBattleAudio?.play({kind:"item",key:id,side:"player",move:"Signal Battery",delay:animated?340:0});
           result = "used Signal Battery and gained " +
             (currentBattle.playerSignal - before) + " Signal!";
         } else if (id === "shield") {
@@ -15169,7 +15200,7 @@ function startArenaBattle(tutorial = false, arenaEncounter = null) {
 function applyPlayerAttack(damage, action, skipCounterattack = false,
                            bonus = "", charge = 0, breaker = false, secondaryMove = false,
                            motionStyle = secondaryMove || breaker ? "special" : "attack",
-                           advantage=false,surgeEffect=null,critical=false,extraStrong=false,visualTitle=null,tacticalEffect=null,passiveTyped=false,passiveElemental=false,passiveApplied=true) {
+                           advantage=false,surgeEffect=null,critical=false,extraStrong=false,visualTitle=null,tacticalEffect=null,passiveTyped=false,passiveElemental=false,passiveApplied=true,soundKey="role") {
   if (!currentBattle || battleFinished ||
       currentBattle.playerHP <= 0 || currentBattle.enemyHP <= 0) return;
 
@@ -15335,7 +15366,9 @@ function applyPlayerAttack(damage, action, skipCounterattack = false,
     }
   }
   battleEffect("enemy", actualDamage, "hit", motionStyle === "special",
-    visualTitle||action.replace(/^(uses|unleashes) /i,""),critical,advantage||extraStrong,typeof bonus==="string"&&bonus.includes("Element resisted!"));
+    visualTitle||action.replace(/^(uses|unleashes) /i,""),critical,advantage||extraStrong,typeof bonus==="string"&&bonus.includes("Element resisted!"),
+    !breaker&&(passiveTyped||secondaryMove||(!passiveElemental&&motionStyle==="special")),
+    {key:surgeEffect?"surge":soundKey,move:soundKey==="special"?specialAbilities[currentBattle.player.familyId]?.name:action.replace(/^(uses|unleashes) /i,"")});
   gainSignal("player", charge);
   updateBattleHealth();
   updateBattleSignals();
@@ -15708,7 +15741,10 @@ function applyTacticalMoveEffect(b,effect,dealt,side="player"){
     if(!target)return "All living allies have full HP.";
     const restored=Math.min(target.maxHP-target.hp,Math.ceil(target.maxHP*.08));
     if(target.active){b[side+"HP"]+=restored;battleEffect(side,restored,"heal");}
-    else target.hp+=restored;
+    else {
+      target.hp+=restored;
+      if(!(b.easySpeed>1))globalThis.window?.ScanbornBattleAudio?.play({kind:"heal",side,move:"Mend",delay:470});
+    }
     return target.monster.name+" restored "+restored+" HP.";
   }
   return "";
@@ -15827,7 +15863,7 @@ function useCoreMove(key){
     const note=move.pierce?"Piercing attack!":multiplier>1?"Elemental advantage!":multiplier<1?"Element resisted!":"";
     applyPlayerAttack(hit.damage,"uses "+name,false,(hit.critical?"Critical hit! ":"")+note,
       move.gain||0,!!move.pierce,!!move.effect,move.pierce||move.energy?"special":"attack",!move.pierce&&multiplier>1,null,hit.critical,false,
-      move!==coreMoves[key]?coreMoves[key].name:null,move.tactical||null,!!move.energy,!move.pierce);
+      move!==coreMoves[key]?coreMoves[key].name:null,move.tactical||null,!!move.energy,!move.pierce,true,key);
   },key);
 }
 const plans={
@@ -15953,7 +15989,7 @@ function applySurgeEffect(b,effect,dealt){
   if(!shiftStage(debuff?b.enemy:b.player,stat,debuff?-1:1))return "Stage limit reached.";
   return (debuff?b.enemy.name:b.player.name)+"’s "+stat+(debuff?" fell!":" rose!");
 }
-function spendOverload(b,key){
+function spendOverload(b,key,cinematic=false){
   if(!overloadAvailable(b,key))return;
   const meter=b.overload;
   meter.used=key; // Only an ultimate slows the following refill.
@@ -15962,6 +15998,8 @@ function spendOverload(b,key){
   if(key==="surge"){
     b.arenaEncounter?.legendaryTrial?.record("surge");
     const move=surgeFor(b.player);
+    if(!cinematic)globalThis.window?.ScanbornBattleAudio?.play({kind:"surge",monster:b.player.name,move:move.name,
+      type:moveElement(b.player,move.energy),side:"enemy",delay:340,compact:true});
     const damage=getMoveDamage(b.player,b.enemy,move.power,move.energy,false,true);
     applyPlayerAttack(damage,"unleashes "+move.name,false,"",0,move.effect==="pierce",false,"special",false,move.effect,false,
       Boolean(globalThis.window?.scanbornReactions && elementMultiplier(b.player,b.enemy,move.energy,b)>1),null,null,!!move.energy,true);
@@ -15984,6 +16022,7 @@ function spendOverload(b,key){
     globalThis.window?.ScanbornBattleFX?.event("enemy","disrupt-pulse");
     message="Disrupt · "+b.enemy.name+" loses its passive for three turns.";
   }
+  if(key==="amplify"||key==="firewall")globalThis.window?.ScanbornBattleAudio?.play({kind:key==="amplify"?"amplify":"guard",side:"player"});
   moveVisual(key==="disrupt"?"enemy":"player",key==="heal"?"Reconstruct":key,"player");
   battleLog.textContent=message+" Choose your action.";
   updateBattleSignals();
@@ -16086,6 +16125,7 @@ function seekerCommand(key,actor,source,rival=false,title="",opponentLook=null,a
     speech.append(tag,instruction);
     banner.append(speech);
     stage.append(banner);
+    globalThis.window?.ScanbornBattleAudio?.play({kind:"command",side:rival?"enemy":"player"});
     positionScope();
     window.addEventListener("resize",positionScope);
     setTimeout(()=>{
@@ -16116,7 +16156,7 @@ document.getElementById("overloadPanel")?.addEventListener("click",async event=>
     const finish=()=>{
       if(pacedBattle!==b)return;
       unlockBattleTurn(b);
-      if(currentBattle===b && !battleFinished && b.player===player && b.enemy===enemy)spendOverload(b,key);
+      if(currentBattle===b && !battleFinished && b.player===player && b.enemy===enemy)spendOverload(b,key,true);
     };
     lockBattleTurn(b);
     try{
@@ -16189,7 +16229,9 @@ document.getElementById("turnTactics")?.addEventListener("click",event=>{
   b.arenaEncounter?.legendaryTrial?.record("tactics");
   const [side,stat,delta]=plan;
   b.playerSignal-=15;
-  moveVisual(side,({haste:"Accelerate",focus:"Focus",brace:"Brace",expose:"Expose",slow:"Slow"})[key],"player");
+  const move=({haste:"Accelerate",focus:"Focus",brace:"Brace",expose:"Expose",slow:"Slow"})[key];
+  const animated=moveVisual(side,move,"player");
+  globalThis.window?.ScanbornBattleAudio?.play({kind:"tactic",key,side,move,delay:animated?340:0});
   shiftStage(b[side],stat,delta);
   endPlayerTurn(b[side].name+"’s "+stat+(delta>0?" rose!":" fell!"));
 });
@@ -16214,6 +16256,7 @@ defendButton.addEventListener("click", performBattleGuard);
 function applySignatureAttack(...args) {
   // Presentation metadata is independent of move text and damage calculations.
   args[7] = "special";
+  args[17] = "special";
   // Lightning Surge uses its own fixed formula, not the shared passive damage multiplier.
   if(currentBattle.player.familyId==="electric")args[16]=false;
   if(globalThis.window?.scanbornReactions && currentBattle.player.familyId==="mythfire")
@@ -16240,21 +16283,24 @@ specialButton.addEventListener("click", () => {
   currentBattle.specialUsed = true;
   specialButton.disabled = true;
 
+  // Multi-effect signatures have one move cue, even when two numbers appear.
+  const specialFeedback=(amount,kind="heal",sound=true,title=specialAbilities[player.familyId]?.name)=>
+    battleEffect("player",amount,kind,false,title,false,false,false,false,sound?{key:"special"}:null);
   switch (player.familyId) {
     case "mythfire": applySignatureAttack(Math.ceil(normalDamage*1.75*elementMultiplier(player,currentBattle.enemy,false,currentBattle)),"uses Solar Cataclysm");break;
     case "mythwater": {
       const before = currentBattle.playerHP;
       currentBattle.playerHP=Math.min(currentBattle.playerMaxHP,currentBattle.playerHP+Math.ceil(currentBattle.playerMaxHP*0.25));
       playerIsDefending=true;
-      battleEffect("player", currentBattle.playerHP-before, "heal",false,specialAbilities[player.familyId]?.name);
-      battleEffect("player", null, "guard",false,specialAbilities[player.familyId]?.name);
+      specialFeedback(currentBattle.playerHP-before);
+      specialFeedback(null,"guard",false);
       updateBattleHealth();endPlayerTurn("Ocean Aegis restores HP and guards.");break;
     }
     case "mythearth": {
       const before = currentBattle.playerHP;
       storeActiveSquadState();currentBattle.squad.forEach(m=>{if(m.hp>0)m.hp=Math.min(m.maxHP,m.hp+Math.ceil(m.maxHP*0.35));});
       currentBattle.playerHP=currentBattle.squad[currentBattle.activeSquadIndex].hp;
-      battleEffect("player", currentBattle.playerHP-before, "heal",false,specialAbilities[player.familyId]?.name);
+      specialFeedback(currentBattle.playerHP-before);
       updateBattleHealth();endPlayerTurn("Ancient Renewal heals allies.");break;
     }
     case "mythelectric": currentBattle.enemySignal=Math.max(0,currentBattle.enemySignal-50);applySignatureAttack(normalDamage,"uses Storm Silence");break;
@@ -16274,7 +16320,7 @@ specialButton.addEventListener("click", () => {
       storeActiveSquadState();
       currentBattle.squad.forEach(m=>{if(m.hp>0)m.hp=Math.min(m.maxHP,m.hp+Math.ceil(m.maxHP*0.30));});
       currentBattle.playerHP=currentBattle.squad[currentBattle.activeSquadIndex].hp;
-      battleEffect("player", currentBattle.playerHP-before, "heal",false,specialAbilities[player.familyId]?.name);
+      specialFeedback(currentBattle.playerHP-before);
       updateBattleHealth();renderSquadRoster();
       endPlayerTurn("Pearl Renewal restores squad health.");
       break;
@@ -16289,7 +16335,7 @@ specialButton.addEventListener("click", () => {
         currentBattle.playerMaxHP,
         before + Math.ceil(currentBattle.playerMaxHP * 0.35)
       );
-      battleEffect("player", currentBattle.playerHP - before, "heal",false,specialAbilities[player.familyId]?.name);
+      specialFeedback(currentBattle.playerHP-before);
       updateBattleHealth();
       const message = player.name + " uses Healing Wave and restores " +
         (currentBattle.playerHP - before) + " HP!";
@@ -16317,7 +16363,7 @@ specialButton.addEventListener("click", () => {
         currentBattle.playerMaxHP,
         before + Math.ceil(currentBattle.playerMaxHP * 0.2)
       );
-      battleEffect("player", currentBattle.playerHP - before, "heal",false,specialAbilities[player.familyId]?.name);
+      specialFeedback(currentBattle.playerHP-before);
       updateBattleHealth();
       playerIsDefending = true;
       const message = player.name + " uses "+specialAbilities[player.familyId].name+", restores " +
@@ -16335,7 +16381,7 @@ specialButton.addEventListener("click", () => {
       );
       updateBattleHealth();
       const healed = currentBattle.playerHP - before;
-      battleEffect("player", healed, "heal");
+      specialFeedback(healed,"heal",false,"");
       applySignatureAttack(normalDamage, "uses Soul Drain", false,
         "Restored " + healed + " HP.");
       break;
@@ -16351,7 +16397,7 @@ specialButton.addEventListener("click", () => {
 
     case "stone":
       playerIsDefending = true;
-      battleEffect("player", null, "guard");
+      specialFeedback(null,"guard",false,"");
       applySignatureAttack(
         Math.ceil(normalDamage * 1.15), "uses Fortress Slam"
       );
@@ -16372,7 +16418,7 @@ specialButton.addEventListener("click", () => {
         currentBattle.playerMaxHP,
         before + Math.ceil(currentBattle.playerMaxHP * 0.15)
       );
-      battleEffect("player", currentBattle.playerHP - before, "heal",false,specialAbilities[player.familyId]?.name);
+      specialFeedback(currentBattle.playerHP-before,"heal",false);
       updateBattleHealth();
       applySignatureAttack(
         Math.ceil(normalDamage * 1.12), "uses Solar Flare",
@@ -16404,7 +16450,7 @@ specialButton.addEventListener("click", () => {
         before + Math.ceil(currentBattle.playerMaxHP * 0.15)
       );
       gainSignal("player", 40);
-      battleEffect("player", currentBattle.playerHP - before, "heal",false,specialAbilities[player.familyId]?.name);
+      specialFeedback(currentBattle.playerHP-before);
       updateBattleHealth();
       const message = player.name + " uses Starfall Shift, restoring " +
         (currentBattle.playerHP - before) + " HP and 40 Signal!";
@@ -16889,7 +16935,16 @@ function renderSecureWild({deferFinish=false}={}){
     loadMotion:(name,radiant)=>window.ScanbornArtwork?.loadMotion(name,radiant),
     finishMotion:(winner,loser)=>finishNativeBattleMotion(winner,loser),
     mountMotion:(host,monster,art)=>mountCreatureAnimation(host,normalize(monster),art),
-    sound:kind=>playGameSound(kind),
+    resolvedEffects:serverBattleEffects,
+    sound:(cue,actor,key)=>{
+      const m=actor&&normalize(actor);
+      if(m&&cue.kind==="hit"&&key!=="special")
+        cue.type=Object.hasOwn(coreMoves,key)&&moveDefinition(m,key).energy?moveElement(m,true):"neutral";
+      if(m&&key==="special")cue.move=specialAbilities[m.familyId]?.name||cue.move;
+      if(m&&cue.kind==="surge")cue.type=moveElement(m,surgeFor(m).energy);
+      if(!window.ScanbornBattleAudio?.play(cue)&&["hit","heal","guard"].includes(cue.kind))
+        playGameSound(cue.kind==="hit"&&cue.type!=="neutral"?cue.type:cue.kind);
+    },
     surge:(name,title,source,target,done)=>window.scanbornSurges?.play(name,title,source,target,soundEnabled?audioContext:null,done)
   });
   const execute=async (fn,visual)=>{
@@ -17118,7 +17173,30 @@ function onlineNativeFrame(frame,match){
     transitions?.sync(b,MAX_SIGNAL,'locked');
   });
 }
-async function onlineNativeAnimate(event,next,match){
+// Compare confirmed server snapshots only during playback. Opening a recovered
+// battle or refreshing an unchanged HUD must never replay these secondary cues.
+function serverBattleEffects(side,actor,before,after,move,skipped){
+  if(!before||!after)return;
+  const fx=window.ScanbornBattleFX;
+  for(const stat of ['attack','defence','speed']){
+    const next=after.stages?.[stat],prior=before.stages?.[stat]||0;
+    if(Number.isFinite(next)&&next!==prior)fx?.event(side,next>prior?'up':'down');
+  }
+  const previous=before.condition,condition=after.condition;
+  if(previous&&condition?.kind===previous.kind&&condition.remaining<previous.remaining){
+    if(skipped&&['confusion','sleep','freeze'].includes(condition.kind))
+      window.ScanbornBattleAudio?.play({kind:'status',side,key:condition.kind});
+    else if(after.hp<before.hp&&(['burn','poison'].includes(condition.kind)||
+        condition.kind==='bleeding'&&move&&!skipped))
+      window.ScanbornBattleAudio?.play({kind:'hurt',side,key:condition.kind});
+  }
+  if(actor&&!skipped&&after.hp>before.hp&&Object.hasOwn(coreMoves,move)){
+    const definition=moveDefinition(actor,move);
+    if(definition.effect&&moveConditions[actor.familyId]==='life drain')fx?.event(side,'drain');
+    else if(definition.tactical==='mend')window.ScanbornBattleAudio?.play({kind:'heal',side,move:'Mend',delay:470});
+  }
+}
+async function onlineNativeAnimate(event,previous,match){
   if(!onlineNativeActive||!onlineVisualBattle)return Promise.resolve();
   const own=event.side===match.seat,side=own?'player':'enemy',target=own?'enemy':'player';
   const b=onlineVisualBattle;
@@ -17126,19 +17204,50 @@ async function onlineNativeAnimate(event,next,match){
   const record=event.frame?.[event.side],newHp=Number(record?.hp)||0;
   const priorHp=b[side+'HP'];
   const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  let cinematic=false;
   const visual=()=>onlineWithVisual(()=>{
     const fx=window.ScanbornBattleFX;
-    if(event.switched||event.move==='Replacement'||event.performed===false)return;
+    if(event.switched||event.move==='Replacement')return;
+    if(previous&&event.frame){
+      for(const seat of ['a','b']){
+        const who=seat===match.seat?'player':'enemy';
+        if(previous[seat]?.name===event.frame[seat]?.name)
+          serverBattleEffects(who,b[who],previous[seat],event.frame[seat],seat===event.side?event.move:null,event.performed===false);
+      }
+    }
+    if(event.performed===false)return;
+    const action=event.move||'',key=action.split(':').pop();
+    const signature=action==='Signature',surge=action==='Surge',actor=b[side];
+    const meta={key:surge?'surge':signature?'special':action==='Role'?'role':key};
+    if(signature)meta.move=specialAbilities[actor.familyId]?.name||event.name;
+    if(surge&&!cinematic)window.ScanbornBattleAudio?.play({kind:'surge',monster:actor.name,move:event.name,
+      type:moveElement(actor,surgeFor(actor).energy),side:target,delay:340,compact:true});
     if(event.amplified)fx?.event(side,'amplify-hit');
-    if(event.firewallBlocked)fx?.event(target,'firewall-block');
-    if(event.hit===false)fx?.event(target,'miss');
+    if(event.firewallBlocked){
+      fx?.event(target,'firewall-block');
+      window.ScanbornBattleAudio?.play({kind:'guard',side:target});
+    }
+    if(event.hit===false&&!event.firewallBlocked)fx?.event(target,'miss');
     if(event.move==='Overload:heal')fx?.event(side,'reconstruct');
+    if(event.move==='Overload:amplify')window.ScanbornBattleAudio?.play({kind:'amplify',side});
+    if(event.move==='Overload:firewall')window.ScanbornBattleAudio?.play({kind:'guard',side});
     if(event.move==='Overload:reboot'){fx?.event(side,'reboot');fx?.event(side,'cleanse');}
     if(event.move==='Overload:disrupt')fx?.event(target,'disrupt-pulse');
-    if(event.damage>0)battleEffect(target,event.damage,'hit',event.typed,event.name,event.critical);
-    else if(newHp>priorHp)battleEffect(side,newHp-priorHp,'heal',false,event.name);
+    if(event.damage>0)battleEffect(target,event.damage,'hit',event.typed,event.name,event.critical,false,false,event.typed,meta);
+    else if(newHp>priorHp)battleEffect(side,newHp-priorHp,'heal',false,event.name,false,false,false,false,meta);
     else if(event.move==='Guard'||event.move==='Item:shield'||event.name==='Fortify')battleEffect(side,null,'guard',false,event.name);
-    else moveVisual(event.targeted||event.hit===false||event.move==='Overload:disrupt'||event.move?.startsWith('Field:trap:')?target:side,event.name,side);
+    else {
+      const destination=event.targeted||event.hit===false||action==='Overload:disrupt'||action.startsWith('Field:trap:')?target:side;
+      const animated=moveVisual(destination,event.name,side);
+      if(event.firewallBlocked||event.hit===false||surge)return;
+      // A team heal may restore only reserves, leaving the active HP unchanged.
+      const kind=action.startsWith('Plan:')?'tactic':action.startsWith('Field:')?'field':
+        action==='Item:battery'?'item':event.name==='Team Heal'||action==='Item:potion'||action==='Overload:heal'?'heal':
+        signature?'special':null;
+      if(kind)window.ScanbornBattleAudio?.play({kind,key:signature?actor.familyId:key,monster:actor.name,
+        side:action==='Plan:slow'||action==='Plan:expose'?target:destination,move:meta.move||event.name,
+        type:source.dataset.element,delay:animated?340:0});
+    }
   });
   if(event.performed!==false&&(event.move==="Surge"||event.move?.startsWith("Overload:"))){
     const key=event.move==="Surge"?"surge":event.move.slice(9);
@@ -17154,7 +17263,8 @@ async function onlineNativeAnimate(event,next,match){
       let done=false;const finish=()=>{if(done)return;done=true;clearTimeout(timeout);resolve();};
       const timeout=setTimeout(finish,8500);
       try{globalThis.window?.ScanbornBattleFX?.event(side,'surge-charge',source.dataset.element);
-        if(!window.scanbornSurges.play(b[side].name,event.name,source,dest,soundEnabled?audioContext:null,finish))finish();
+        cinematic=window.scanbornSurges.play(b[side].name,event.name,source,dest,soundEnabled?audioContext:null,finish);
+        if(!cinematic)finish();
       }catch{finish();}
     }).then(()=>{if(onlineNativeActive)visual();return delay(480);});
   }
@@ -17202,6 +17312,7 @@ window.ScanbornNativePvP={
     document.getElementById('battleUtility').inert=true;
     battleControls.inert=true;
     window.ScanbornWeather?.sync(null);window.ScanbornBattleFX?.finish();
+    const knockout=!recovered&&!draw&&finishedBattle&&window.ScanbornBattleAudio?.play({kind:'ko',side:won?'enemy':'player',delay:animate?620:0});
     if(animate){
       document.body.classList.add('end-focus');
       try{prepareSeekerEnding(opponent,won);}catch{/* Optional artwork. */}
@@ -17231,7 +17342,7 @@ window.ScanbornNativePvP={
       // view when the final poses have finished and the result is visible.
       if(match.ai||match.ranked)battleResult.scrollIntoView?.({block:'center',behavior:reducedMotionRequested()?'instant':'smooth'});
       if(!recovered&&!draw&&finishedBattle){
-        playGameSound(won?'victory':'defeat');
+        if(!knockout)playGameSound(won?'victory':'defeat');
         window.ScanbornMusic?.cue(won?'victory':'defeat','pvp-'+match.id,'home');
         window.ScanbornTransitions?.result(finishedBattle,won,0);
       }
