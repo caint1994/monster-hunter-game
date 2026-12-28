@@ -395,7 +395,7 @@ test("locked game mode, region and expedition explain real remaining requirement
   await page.locator("#trainingCentreContent button").first().click();
   assert.match(await page.locator("#trainingCentreContent").textContent(),/Next training point unlocks at Level 3/);
   await page.evaluate(()=>window.showSection("bestiarySection"));
-  assert.match(await page.locator(".bestiary-intro").textContent(),/57 Scanborn across 13 types/);
+  assert.match(await page.locator(".bestiary-intro").textContent(),/57 Scanborn across 15 types/);
   assert.doesNotMatch(await page.locator(".bestiary-intro").textContent(),/evolv|baby|standalone species|standalone Scanborn/i);
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
@@ -2338,8 +2338,8 @@ test("Adventure dashboard mobile regression shows real progress first without ch
   assert.equal(await page.locator("#expeditionPanel details summary").filter({hasText:"Locked routes"}).count(),1);
   await checkMobile();
   await nav.getByRole("button",{name:"Habitats",exact:true}).click();
-  assert.equal(await page.locator("#habitatPanel article").count(),13);
-  assert.equal(await page.locator("#habitatPanel article progress").count(),13);
+  assert.equal(await page.locator("#habitatPanel article").count(),15);
+  assert.equal(await page.locator("#habitatPanel article progress").count(),15);
   assert.equal(await page.locator("#habitatPanel [data-habitat-state=ready]").count(),0);
   await checkMobile();
   await page.locator("#adventureBack").click();

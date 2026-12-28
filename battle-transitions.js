@@ -9,7 +9,7 @@
   const gaitFiles={Reefrazor:["reef-walk"],Thundoraptor:["thunder-run","thunder-flight"]};
   function warm(b){for(const m of [b.player,b.enemy,...(b.squad||[]).map(x=>x.monster),...(b.rivalSquad||[]).map(x=>x.monster)])for(const key of gaitFiles[m?.name]||[]){if(gaitCache.has(key))continue;const im=new Image();im.decoding="async";im.src="assets/battle-transitions/"+key+".webp";gaitCache.set(key,im);}}
   function gait(m,forced){const files=gaitFiles[m?.name];const im=gaitCache.get(files?.[forced?0:files.length-1]);return im?.complete&&im.naturalWidth?im.src:null;}
-  const color={fire:"#ff9b62",water:"#64caff",electric:"#ffe16c",earth:"#d5ad83",ice:"#a5e7ff",frost:"#a5e7ff",grass:"#87e7a0",leaf:"#87e7a0",shadow:"#b28cf4",light:"#ffe4a1",wind:"#8fe6dc",toxic:"#a3e65f",metal:"#c3d4e8",psychic:"#f5a7f0",undead:"#bca7db"};
+  const color={fire:"#ff9b62",water:"#64caff",electric:"#ffe16c",earth:"#d5ad83",ice:"#a5e7ff",frost:"#a5e7ff",grass:"#87e7a0",leaf:"#87e7a0",shadow:"#b28cf4",light:"#ffe4a1",wind:"#8fe6dc",toxic:"#a3e65f",metal:"#c3d4e8",psychic:"#f5a7f0",undead:"#bca7db",insect:'#c1ef62',warrior:'#ff866c'};
   function allowed(b){return !reduced()&&!b?.autoEnabled&&!(b?.easySpeed>1);}
   function animate(node,frames,duration,key,delay=0){
     if(!node?.animate||reduced())return;

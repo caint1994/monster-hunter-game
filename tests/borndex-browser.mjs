@@ -35,10 +35,16 @@ try{
  const cries=()=>p.evaluate(()=>window.__dexCries);
  await p.locator('#bestiaryList .dex-card').first().waitFor();
  assert.equal(await p.locator('#bestiaryCount').innerText(),'5 / 57 discovered');
- assert.equal(await p.locator('.dex-type-section').count(),13);
+ assert.equal(await p.locator('.dex-type-section').count(),15);
  assert.equal(await p.locator('button[aria-label="Open Riptalon journal"]').count(),2);
  const snapshot=()=>p.evaluate(()=>Object.fromEntries(['monsterBestiary','monsterCollection','monsterInventory','monsterRewardBarcodes','monsterDiscoveryExpansion'].map(k=>[k,localStorage.getItem(k)])));
  const before=await snapshot();
+ for(const [type,count] of [['insect',2],['warrior',1]]){
+  await p.locator('#bestiaryType').selectOption(type);
+  assert.equal(await p.locator('.dex-type-section').count(),1);
+  assert.equal(await p.locator('.dex-card.locked').count(),count);
+  assert.doesNotMatch(await p.locator('#bestiaryList').innerText(),/Gearmantis|Prismwing|Knockturn/);
+ }
  await p.locator('#bestiaryType').selectOption('water');
  assert.equal(await p.locator('.dex-type-section').count(),1);
  await p.locator('#bestiaryFilter').selectOption('discovered');
@@ -63,7 +69,7 @@ try{
  await p.locator('#bestiarySearch').fill('not-a-monster');
  assert.match(await p.locator('#bestiaryList').innerText(),/No monsters match/);
  await p.locator('#bestiaryList button').click();
- assert.equal(await p.locator('.dex-type-section').count(),13);
+ assert.equal(await p.locator('.dex-type-section').count(),15);
  await p.locator('#bestiaryType').selectOption('shadow');
  assert.equal(await p.locator('.dex-type-section').count(),1);
  assert.equal(await p.locator('button[aria-label="Open Abyssalord journal"]').count(),1);

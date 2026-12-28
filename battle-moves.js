@@ -26,7 +26,7 @@
   const colors = {
     fire:'#ff751f',water:'#29ccff',electric:'#ffda32',leaf:'#83ef51',earth:'#ec994f',
     frost:'#8ceaff',metal:'#b9d4f8',toxic:'#b9fa36',psychic:'#eb87ff',light:'#ffef93',
-    wind:'#63ffdc',shadow:'#a68aff',undead:'#b990ff'
+    wind:'#63ffdc',shadow:'#a68aff',undead:'#b990ff',insect:'#c1ef62',warrior:'#ff866c'
   };
   const palettes = [
     [/glacier|ice |frost|snow|polar|frozen|whiteout|blizzard/,'frost'],

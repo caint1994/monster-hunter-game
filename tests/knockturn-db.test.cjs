@@ -45,7 +45,7 @@ const array = values => 'array['+values.map(v=>"'"+v+"'").join(',')+']';
 const clone = o => JSON.parse(JSON.stringify(o));
 
 const singleStage = [
-  ['Knockturn',['shadow']], ['Rimebell',['frost','psychic']],
+  ['Knockturn',['shadow','warrior']], ['Rimebell',['frost','psychic']],
   ['Frillure',['leaf','toxic']], ['Wreckhelm',['undead','metal']], ['Hypnook',['shadow','psychic']]
 ];
 for(const [i, [species, expectedTypes]] of singleStage.entries()){
@@ -59,8 +59,11 @@ for(const [i, [species, expectedTypes]] of singleStage.entries()){
     assert.equal(game.families[index].id,family);
     assert.equal(game.families[index].forms[0].name,species);
     assert.ok(sql.includes("('138.10.1','"+species+"',array["+stats.join(',')+"])"));
+    // The original insert is immutable. The full migration test checks
+    // the current SQL rows against the browser after the Warrior update.
+    const atLaunch=species==='Knockturn'?['shadow']:types;
     assert.ok(sql.includes("('138.10.1','"+species+"','"+family+"',"+index+",0,"+
-      array(types)+",'"+role+"',"+array(passives)+")"));
+      array(atLaunch)+",'"+role+"',"+array(passives)+")"));
     assert.deepEqual(types,expectedTypes);
     assert.deepEqual(legacyStats[species],stats);
     if(index===20) assert.equal(game.openingPower[species],3);

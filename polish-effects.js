@@ -62,7 +62,7 @@ function crystalShape(x,y,w,h,col){poly([[x-w,y],[x-w*.65,y-h*.6],[x,y-h],[x+w*.
 function arenaLand(k,col){
  const t=0;
  if(k==='water'||k==='fire'||k==='leaf'||k==='electric'){land(k==='leaf'?'forest':k==='electric'?'storm':k,t);return}
- const palette={earth:['#534637','#857159','#312b2a'],frost:['#29455c','#779bab','#b1d9e2'],shadow:['#20162c','#463554','#151826'],light:['#334661','#c9b78c','#9c8d71'],wind:['#34576a','#9bb7bd','#334d62'],toxic:['#25372e','#526b42','#263629'],metal:['#222d40','#4a5d6e','#1c2b37'],psychic:['#292243','#6a4d88','#231b36'],undead:['#202b30','#4f6c64','#172324']}[k];fillRect(0,0,334,365,gradient(0,0,0,365,[[0,palette[0]],[.52,palette[1]],[1,palette[2]]]));glow(218,83,130,col,.24);mountain(t,0,palette[0],177,88,7);mountain(t,1,palette[2],222,62,15);
+ const palette={earth:['#534637','#857159','#312b2a'],frost:['#29455c','#779bab','#b1d9e2'],shadow:['#20162c','#463554','#151826'],light:['#334661','#c9b78c','#9c8d71'],wind:['#34576a','#9bb7bd','#334d62'],toxic:['#25372e','#526b42','#263629'],metal:['#222d40','#4a5d6e','#1c2b37'],psychic:['#292243','#6a4d88','#231b36'],insect:['#24381c','#667f42','#1e3824'],warrior:['#452228','#97543b','#381d25'],undead:['#202b30','#4f6c64','#172324']}[k];fillRect(0,0,334,365,gradient(0,0,0,365,[[0,palette[0]],[.52,palette[1]],[1,palette[2]]]));glow(218,83,130,col,.24);mountain(t,0,palette[0],177,88,7);mountain(t,1,palette[2],222,62,15);
  if(k==='earth'){for(let i=0;i<7;i++){let X=15+i*51;poly([[X-25,266],[X-18,111+rand(i)*68],[X+6,86+rand(i)*54],[X+21,151],[X+29,265]],i%2?'#6c5844':'#514637','#98816a',.8)}}
  if(k==='frost'){for(let i=0;i<9;i++)crystalShape(18+i*39,270+rand(i)*15,16+rand(i+2)*16,52+rand(i+7)*66,col);}
  if(k==='shadow'||k==='undead'){for(let i=0;i<6;i++){let x=i*62+10;poly([[x-15,271],[x-11,143],[x-5,119],[x+11,145],[x+14,271]],palette[0],rgba(col,.15));if(k==='undead'){rr(x-11,160,22,7,2,'#69837c');glow(x,144,20,col,.26);fillEllipse(x,143+Math.sin(t*2+i)*5,4,11,col,.54)}}}
@@ -76,7 +76,7 @@ function hit(x,y,t,col,at=.95,kind='slash'){let q=(t-at)/.55;if(q<0||q>1)return;
 const palette={
  fire:'#ff9660',water:'#6be4ff',earth:'#deb17c',electric:'#b5d8ff',frost:'#c1eeff',
  leaf:'#a7ed91',shadow:'#b18bde',light:'#ffe0a2',wind:'#9de8dc',toxic:'#b8e86d',
- metal:'#d5e1ef',psychic:'#eab0ff',undead:'#9ce5c1'
+ metal:'#d5e1ef',psychic:'#eab0ff',undead:'#9ce5c1',insect:'#c1ef62',warrior:'#ff866c'
 };
 const valid=k=>Object.hasOwn(palette,k)?k:'light';
 const color=k=>palette[valid(k)];

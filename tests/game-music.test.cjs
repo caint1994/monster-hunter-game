@@ -198,6 +198,25 @@ function verifiedLayers(event){
  }
  return parts;
 }
+test("Insect and Warrior use different accents from the same bank without moving contact",()=>{
+ const secondary=gameTable("secondaryTypes");
+ for(const [monster,type,parts] of [
+  ["Prismwing","insect",["wing","wing","snap"]],
+  ["Gearmantis","insect",["wing","wing","snap"]],
+  ["Knockturn","warrior",["swipe","strike","crack"]]
+ ]){
+  assert.equal(secondary[monster],type);
+  for(const key of ["energy","wave","rush","burst"])for(const delay of [0,340]){
+   const cue={kind:"hit",key,monster,type,delay,side:"enemy",critical:true};
+   const voiced=verifiedLayers(cue),quiet=verifiedLayers({...cue,resisted:true});
+   const offset=delay?1:0;
+   assert.deepEqual(voiced.slice(offset,offset+3).map(p=>p.name),parts);
+   assert.equal(voiced.find(p=>p.name==="critical").time,delay/1000);
+   assert.ok(quiet.every((p,i)=>p.gain<voiced[i].gain));
+   assert.deepEqual(verifiedLayers({...cue,kind:"miss"}).map(p=>p.name),["miss"]);
+  }
+ }
+});
 test("every registered Signature Surge has its own entrance, contact and reduced motion sequence",()=>{
  const {surges}=battleAudio,book=gameTable("surgeBook");
  for(const [monster,[move]]of Object.entries(book))assert.equal(surges[monster]?.[0],move,monster);
