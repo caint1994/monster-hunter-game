@@ -1663,3 +1663,59 @@ test('parked and stale vault frames cannot double-settle a victory or read anoth
  assert.equal(next.stoneStatus(),'unsaved');assert.equal(fight(next),false);
  assert.equal(slot.writes,0);assert.equal(slot.value,'{"stage":1}')
 });
+
+test('wild training follows every district and route, can repeat and never finishes a guardian or sighting',()=>{
+ const nodes=[],calls=[],player={code:'a',name:'Tideclaw',hp:25,max:31,level:12};
+ const element=()=>({
+  style:{},isConnected:true,append(){},focus(){},setAttribute(){},addEventListener(){},
+  showModal(){this.open=true},close(){this.open=false},querySelector:()=>({focus(){}}),
+  replaceChildren(){nodes.length=0}
+ });
+ const root=element(),find=label=>nodes.find(n=>n.textContent===label);
+ let prepare,settle;
+ const ctx=vm.createContext({
+  chartBeta:false,previewMode:false,scene:'city',modal:null,now:0,lastTime:0,
+  progress:{stage:1,field:{wild:['Gustrel']},roads:{active:-1,back:false}},
+  species:[],fireSpecies:[],leafKinds:[],sparks:[],frostKinds:[],metalKinds:[],toxicKinds:[],
+  document:{getElementById:()=>root,createElement(){const n=element();nodes.push(n);return n}},
+  chartHost:{
+   onPrepare(fn){prepare=fn},party:()=>({order:['a'],roster:[player]}),
+   plan:id=>({level:Number(id.split(':')[1])+1,rareChance:.1,rareLevel:4,pool:['Gustrel','Cindercub','Mossback','Voltrix']}),
+   battle(id,finish){calls.push(id);settle=finish;return true}
+  },
+  openPanel(type){ctx.modal={type}},closePanel(){ctx.modal=null},toast(){},draw(){},screenEl:{focus(){}}
+ });
+ const world=source('chart/world.js');
+ vm.runInContext(source('chart/roads.js'),ctx);
+ vm.runInContext(world.slice(world.indexOf('function useHostArena()'),world.indexOf('function resumeArenaScene()')),ctx);
+ vm.runInContext(source('chart/outposts.js'),ctx);
+ const towns=vm.runInContext('towns',ctx),areas=vm.runInContext('districts.map(d=>d.areas[0])',ctx);
+ towns.train();assert.equal(root.open,undefined,'Riven comes first');
+ ctx.progress.stage=4;ctx.previewMode=true;towns.train();assert.equal(root.open,undefined,'no preview farming');
+ ctx.previewMode=false;
+ for(const [i,scene] of areas.entries()){
+  ctx.scene=scene;ctx.progress.roads.active=-1;
+  const saved=JSON.stringify(ctx.progress);
+  ctx.modal={type:'trainingBattle'};prepare('train');
+  assert.ok(find('Wild Scanborn  ·  Lv '+(i+1)));
+  assert.ok(find('Rare  ·  10% chance'));assert.ok(find('Voltrix  ·  Lv 4'));
+  find('Find a wild Scanborn').onclick();
+  assert.equal(calls.at(-1),'train:'+i);
+  settle(true);towns.refreshAfterBattle();
+  find('Train again').onclick();assert.equal(calls.at(-1),'train:'+i);
+  settle(true);towns.refreshAfterBattle();find('Leave').onclick();
+  assert.equal(JSON.stringify(ctx.progress),saved);
+  if(!i)continue;
+  for(const back of [true,false]){
+   ctx.scene='trail';ctx.progress.roads={active:i-1,back};
+   towns.train();find('Find a wild Scanborn').onclick();
+   assert.equal(calls.at(-1),'train:'+i);
+   settle(true);towns.refreshAfterBattle();find('Leave').onclick()
+  }
+ }
+ ctx.modal={type:'trainingBattle'};prepare('back');assert.equal(ctx.modal,null);
+ prepare('team');assert.ok(find('My team'));
+ towns.train();find('Find a wild Scanborn').onclick();player.hp=0;
+ settle(false);towns.refreshAfterBattle();
+ assert.ok(find('My team'));assert.ok(!find('Train again'),'heal or switch first')
+});

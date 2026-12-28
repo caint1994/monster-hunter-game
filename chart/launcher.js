@@ -7,6 +7,61 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
   const max=beta?3:16;
   const back=byId('storyReturn');
   let active=null,sessionOnly=false,slot=null,timer,parked=false,ready=false,resumeWorld,storyLocation;
+  const warning=byId('guardianPrompt');
+  let prepare,decision=null;
+  function choose(action){
+    if(!decision)return;
+    const resolve=decision;
+    decision=null;
+    warning.close();
+    resolve(action);
+  }
+  for(const [name,action] of [['Fight','fight'],['Train','train'],['Team','team'],['Back','back']]){
+    byId('guardian'+name)?.addEventListener('click',()=>choose(action));
+  }
+  warning?.addEventListener('cancel',event=>{event.preventDefault();choose('back')});
+  function warn(foe,resolve){
+    const squad=party?.('view');
+    const healthy=squad?.roster.filter(m=>squad.order.includes(m.code)&&m.hp>0);
+    if(!healthy?.length)return false;
+    const average=Math.round(healthy.reduce((total,m)=>total+m.level,0)/healthy.length);
+    const gap=foe.level-average;
+    byId('guardianName').textContent=foe.names[0];
+    byId('guardianArt').src='artwork/roster-v2/'+foe.names[0]+'.webp';
+    byId('guardianLevel').textContent='Lv. '+foe.level;
+    byId('guardianAverage').textContent='Lv. '+average;
+    const risk=byId('guardianRisk');
+    risk.textContent=gap>=6?'Very challenging':gap>=3?'Challenging battle':gap>0?'Close match':gap<=-5?'Level advantage':'Well matched';
+    risk.dataset.caution=String(gap>=3);
+    const hurt=healthy.length<squad.order.length||healthy.some(m=>m.hp<m.max/2);
+    byId('guardianAdvice').textContent=(hurt?'Some partners are down or low on HP. ':'')+
+      (gap>=3?'Train nearby or use a type advantage to close the gap. You can still battle now.':
+        'Watch the guardian’s cues and time your Guard. Only healthy partners count towards your average.');
+    decision=resolve;
+    warning.showModal();
+    return true;
+  }
+  // Validate the requested area against the same durable save as road rivals.
+  // Interior rooms retain their entrance area when no separate checkpoint exists.
+  function trainingPosition(id,p){
+    if(!/^train:(?:[0-9]|1[0-5])$/.test(id)||p.stage<2)return false;
+    const index=Number(id.slice(6)),road=p.roads?.active;
+    if(index>=max||index>0&&p.stage!==4)return false;
+    if(road>=0){
+      if(!Number.isInteger(road)||index!==road+1||!Array.isArray(p.roads.won)||
+        !Array.from({length:road},(_,i)=>i).every(i=>p.roads.won.includes(i)))return false;
+      const count=2+Math.round(8*road/14);
+      const wins=p.roads.won.includes(road)?count:p.roads.beaten?.[road]??0;
+      return Number.isInteger(wins)&&wins>=0&&wins<=count?wins:false;
+    }
+    const areas=['city lab arena shop home lighthouse clinic postoffice cafe museum',
+      'coast cove inn forge brineMedic brineMart lanternHouse brineArchive boatYard surfClinic fishMarket sailLoft tideLab lifeboat stormTower',
+      'reef shrine moonClinic moonMart moonHome moonLab moonCave','ember mine heart lodge smithy','wood canopy root',
+      'spire grid summit','pass icefall glacier icevault','reach aerie eye','iron tunnels foundry','fen ruins sanctum',
+      'dusk clockworks beacon nightferry','starfall starGallery orrery','undersea oldtown archive','emberdeep crucible',
+      'wellspring sourcehall','awakening skyvault'];
+    return areas[index].split(' ').includes(p.area)?null:false;
+  }
   function hide(){
     if(dialog.open)dialog.close();
     document.documentElement.classList.remove('chart-playing');
@@ -58,6 +113,8 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
     if(!active)return;
     const child=active;
     active=null;
+    prepare=null;decision=null;
+    if(warning?.open)warning.close();
     clearTimeout(timer);
     child.remove();
     parked=false;ready=false;resumeWorld=null;storyLocation=null;
@@ -90,7 +147,9 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       loading.hidden=false;
       loading.textContent='The adventure could not load. Return to Scanborn and try again.';
     }
-    function launchEncounter(id,finished,preview){
+    function launchEncounter(id,finished,preview,confirmed=false){
+      if(decision)return false;
+      let roadWins=null;
       if(active!==frame||!ready||parked||(!preview&&sessionOnly)||!battle||
          typeof id!=='string'||typeof finished!=='function'||!canPlay())return false;
       const vault=id.startsWith('vault:');
@@ -220,7 +279,10 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
         if(!slot||read()!==slot)return false;
         const p=JSON.parse(slot);
         if(!Number.isInteger(p?.stage)||p.stage<1||p.stage>4)return false;
-        if(id!=='riven'&&p.stage!==4&&!(id==='escape:0'&&p.stage>=2))return false;
+        if(id.startsWith('train:')){
+          roadWins=trainingPosition(id,p);
+          if(roadWins===false)return false;
+        }else if(id!=='riven'&&p.stage!==4&&!(id==='escape:0'&&p.stage>=2))return false;
         if(id.startsWith('escape:')){
           const i=Number(id.slice(7));
           const areas=['city','coast','reef','ember','wood','spire','pass','reach','iron','fen','dusk','starfall','undersea','emberdeep','wellspring','awakening'];
@@ -541,6 +603,15 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
           if(!p.roads.won?.includes(i)&&Number(slotIndex)>(p.roads.beaten?.[i]||0))return false;
         }
       }catch{return false}
+      if(!preview&&!confirmed&&prepare){
+        const foe=plan?.(id,roadWins);
+        if(foe?.boss)return warn(foe,action=>{
+          if(active!==frame||parked)return;
+          // Recheck the slot, party and quest requirements after the dialog.
+          if(action==='fight'&&launchEncounter(id,finished,false,true))return;
+          prepare?.(action==='fight'?'back':action);
+        });
+      }
       suspend();
       let pending=true;
       try{
@@ -548,7 +619,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
           if(!pending||active!==frame||!parked)return;
           pending=false;
           finished(won===true);
-        },preview))return true;
+        },preview,roadWins))return true;
       }catch(error){console.error('Could not start the story battle',error)}
       pending=false;
       if(active===frame)showWorld();
@@ -558,12 +629,20 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       beta,storyFirst:true,
       coveSound(kind){if(active===frame&&ready&&!parked)coveSound?.(kind)},
       get reduceMotion(){return reducedMotion()},
-      get paused(){return active!==frame||parked},
+      get paused(){return active!==frame||parked||!!decision},
       get sessionOnly(){return sessionOnly},
       stoneStatus(){return active===frame&&!sessionOnly&&!beta?stoneStatus?.():'unsaved'},
       details(){return active===frame?details?.():null},
       appearance(){return active===frame?appearance?.():null},
-      plan(id){return active===frame?plan?.(id):null},
+      plan(id){
+        if(active!==frame||typeof id!=='string')return null;
+        if(!id.startsWith('train:'))return plan?.(id);
+        try{
+          const position=trainingPosition(id,JSON.parse(slot));
+          return position===false?null:plan?.(id,position);
+        }catch{return null}
+      },
+      onPrepare(callback){if(active===frame&&typeof callback==='function')prepare=callback},
       pearlReward(count,choice){
         if(active!==frame||!ready||parked||beta||sessionOnly||!pearlReward||!canPlay()||
            ![8,16,24,32].includes(count)||!['kit','crystal','xp_refined'].includes(choice))return false;
@@ -644,7 +723,7 @@ window.ScanbornLostChart=function({beta,read,write,reducedMotion,canPlay,visit,d
       }
     });
     Object.defineProperty(frame,'scanbornChart',{value:bridge});
-    frame.src='chart/index.html?v=20261227-sprite1';
+    frame.src='chart/index.html?v=20261228-curve1';
     frame.style.visibility='hidden';
     active=frame;
     showWorld();

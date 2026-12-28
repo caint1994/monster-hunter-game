@@ -64,3 +64,35 @@
 #mainGameNav button .chart-nav-home,#mainGameNav button .chart-nav-story{
   font:inherit;line-height:inherit;color:inherit;text-shadow:inherit;
 }
+
+#guardianPrompt {
+  box-sizing:border-box;width:min(360px,92vw);max-height:90dvh;overflow:auto;
+  padding:10px 20px 20px;margin:auto;border:1px solid #539795;border-radius:22px;
+  background:radial-gradient(ellipse at 50% 24%,#244569,transparent 60%),#0b1c32;
+  color:#eff7ff;box-shadow:0 16px 48px #0008;text-align:center;font:500 15px/1.4 system-ui,sans-serif
+}
+#guardianPrompt:not([open]){display:none}
+#guardianPrompt::backdrop{background:#021326b8;backdrop-filter:blur(4px)}
+#guardianPrompt .guardian-top{display:flex;align-items:center;justify-content:space-between;
+  color:#81efdd;text-transform:uppercase;letter-spacing:.14em;font-size:12px;font-weight:800}
+#guardianPrompt #guardianArt{display:block;margin:0 auto;width:100%;height:clamp(72px,19dvh,160px);object-fit:contain;filter:drop-shadow(0 6px 6px #03162880)}
+#guardianPrompt #guardianName{margin:4px auto 12px;font-size:clamp(21px,6vw,27px);letter-spacing:-.02em;color:#fff}
+#guardianPrompt .guardian-comparison,#guardianPrompt .guardian-choices{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#guardianPrompt .guardian-comparison{border:1px solid #32516c;background:#08172880;border-radius:12px;padding:9px 0;margin-bottom:14px;font-size:13px;color:#b6cce1}
+#guardianPrompt .guardian-comparison div+div{border-left:1px solid #32516c}
+#guardianPrompt .guardian-comparison strong{display:block;font-size:20px;color:white}
+#guardianPrompt #guardianRisk{color:#81efdd;font-size:16px}
+#guardianPrompt #guardianRisk[data-caution=true]{color:#ffca74}
+#guardianPrompt #guardianAdvice{margin:4px auto 15px;color:#d0dfef;font:500 14px/1.45 system-ui,sans-serif}
+#guardianPrompt button{width:100%;margin:0;padding:8px 5px;min-height:46px;border-radius:12px;box-shadow:none;
+  font:750 14px/1.15 system-ui,sans-serif;letter-spacing:0;text-transform:none;color:#fff;background:#203c59;border:1px solid #416184}
+#guardianPrompt #guardianFight{color:#0c2434;background:#ffce70;border-color:#fbe6a8;font-size:17px;margin-bottom:8px}
+#guardianPrompt #guardianBack{width:44px;min-height:44px;background:none;border:none;font-size:23px;margin-right:-10px}
+#guardianPrompt button:focus-visible{outline:3px solid #77fff2;outline-offset:2px}
+@media(max-height:480px){
+  #guardianPrompt{width:min(96vw,550px);max-height:96dvh;padding:4px 14px 10px}
+  #guardianPrompt #guardianArt{float:left;width:30%;height:105px}
+  #guardianPrompt .guardian-comparison{margin-bottom:4px;padding:3px}
+  #guardianPrompt #guardianAdvice{margin-bottom:7px}
+  #guardianPrompt #guardianName{margin:0 0 4px}
+}

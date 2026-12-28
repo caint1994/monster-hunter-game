@@ -1488,10 +1488,19 @@ test("Seeker Tokens earn, boost, apply and reset each style without touching acc
     assert.equal(await claim.isDisabled(),true);
     assert.equal(await page.textContent('#stBalance'),'2,625 ST');
     await page.click('#stShowItems');
+    for (const [sku,label,price] of [['boost30m','30 minutes',60],['boost','1 hour',100],
+                                    ['boost3h','3 hours',250],['boost24h','24 hours',500]]) {
+      await page.locator('[data-st-boost="'+sku+'"]').click();
+      assert.equal(await page.textContent('#stPrompt'),'EXP Booster · '+label);
+      assert.equal(await page.textContent('#stAccept'),'Spend '+price+' ST');
+      assert.match(await page.textContent('#stExplanation'),/wild training/);
+      await page.click('#stCancel');
+    }
     await page.click('#stBuyBooster');
     await page.click('#stAccept');
     await page.locator('#stBoostLeft').filter({hasText:'59:'}).waitFor();
     assert.equal(await page.isDisabled('#stBuyBooster'),true);
+    assert.equal(await page.locator('[data-st-boost]:disabled').count(),4);
     await page.click('#stShowStyles');
     for(const item of ['scanner_aurora','border_tide','arena_sky','banner_dawn']){
       const button=page.locator('[data-st-item="'+item+'"]');

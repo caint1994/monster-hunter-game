@@ -67,6 +67,22 @@ async function noOverflow(page,label) {
  const actual=await page.evaluate(()=>({width:document.documentElement.scrollWidth,viewport:innerWidth}));
  assert.ok(actual.width<=actual.viewport+1,label+' horizontal overflow: '+JSON.stringify(actual));
 }
+// Each guardian fixture has one healthy partner. Re-read its saved level so a
+// rematch checks both the newly earned EXP and the unchanged guardian level.
+async function confirmGuardian(page,press,level) {
+ const prompt=page.locator('#guardianPrompt');
+ await prompt.waitFor({state:'visible'});
+ const [partner]=await collection(page);
+ assert.equal(await prompt.locator('#guardianLevel').textContent(),'Lv. '+level);
+ assert.equal(await prompt.locator('#guardianAverage').textContent(),'Lv. '+partner.level);
+ for(const id of ['guardianTrain','guardianTeam','guardianBack','guardianFight']){
+  const action=prompt.locator('#'+id);
+  assert.ok(await action.isVisible()&&await action.isEnabled(),id);
+ }
+ await noOverflow(page,'Guardian warning');
+ await press(prompt.locator('#guardianFight'));
+ await prompt.waitFor({state:'hidden'});
+}
 async function section(page,id) {
  await page.evaluate(id=>window.showSection(id),id);
  await page.locator('#'+id).waitFor({state:'visible'});
@@ -1458,7 +1474,7 @@ test(device+' / Oaklord warns, rewards a win, saves the Verdant Sigil and resets
   await isolate(context);
   await context.addInitScript(()=>{
    if(window!==window.top||localStorage.getItem('scanbornLostChartV1'))return;
-   const lead={barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:88,xp:10,attack:23,defence:19};
+   const lead={barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:30,xp:10,attack:23,defence:19};
    localStorage.setItem('monsterCollection',JSON.stringify([lead]));
    localStorage.setItem('scanbornStoryPartyV1',JSON.stringify({order:[lead.barcode],hp:[]}));
    localStorage.setItem('scanbornLostChartV1',JSON.stringify({
@@ -1496,6 +1512,7 @@ test(device+' / Oaklord warns, rewards a win, saves the Verdant Sigil and resets
     draw();return [scene,modal?.page]
    }),['root','boss']);
    await tap(label);
+   await confirmGuardian(page,press,20);
    await arena.waitFor({state:'visible'});
    await pulse.waitFor({state:'visible'});
    assert.match(await pulse.textContent(),/Phase 1.*Root Bind next turn/);
@@ -1521,7 +1538,7 @@ test(device+' / Oaklord warns, rewards a win, saves the Verdant Sigil and resets
   assert.equal(await frame.evaluate(()=>JSON.parse(chartHost.read()).wood.victory),true);
   const roster=await collection(page);
   assert.deepEqual(roster.map(m=>m.barcode),['FIRST-HUNT']);
-  assert.ok(roster[0].xp>10||roster[0].level>88);
+  assert.ok(roster[0].xp>10||roster[0].level>30);
   await press(result.getByRole('button',{name:'Continue story',exact:true}));
   frame=await story();
   await tap('Take the Verdant Sigil');
@@ -1805,7 +1822,7 @@ test(device+' / Thundoraptor warns, staggers, awards the Storm Lens, saves the r
   await isolate(context);
   await context.addInitScript(()=>{
    if(window!==window.top||localStorage.getItem('scanbornLostChartV1'))return;
-   const lead={barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:88,xp:10,attack:23,defence:19};
+   const lead={barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:35,xp:10,attack:23,defence:19};
    localStorage.setItem('monsterCollection',JSON.stringify([lead]));
    localStorage.setItem('scanbornStoryPartyV1',JSON.stringify({order:[lead.barcode],hp:[]}));
    localStorage.setItem('scanbornLostChartV1',JSON.stringify({
@@ -1844,6 +1861,7 @@ test(device+' / Thundoraptor warns, staggers, awards the Storm Lens, saves the r
     draw();return [scene,!!modal]
    }),['summit',true]);
    await tap(label);
+   await confirmGuardian(page,press,25);
    await arena.waitFor({state:'visible'});
    await pulse.waitFor({state:'visible'});
    assert.match(await pulse.textContent(),/Phase 1.*Sky Dive next turn/);
@@ -1875,7 +1893,7 @@ test(device+' / Thundoraptor warns, staggers, awards the Storm Lens, saves the r
   assert.equal(await frame.evaluate(()=>JSON.parse(chartHost.read()).storm.won),true);
   const roster=await collection(page);
   assert.deepEqual(roster.map(m=>m.barcode),['FIRST-HUNT']);
-  assert.ok(roster[0].xp>10||roster[0].level>88);
+  assert.ok(roster[0].xp>10||roster[0].level>35);
   await press(result.getByRole('button',{name:'Continue story',exact:true}));
   frame=await story();
   await tap('Take the Storm Lens');
@@ -2150,7 +2168,7 @@ test(engineName+' / Frostlock, Icefall transmissions, sunstones, Whiteout and th
    ice:{arrived:true},field:{cleared:[0,1,2,3,4,5,6]},roads:{active:-1,won:[0,1,2,3,4,5],aurora:{step:9}}};
   await context.addInitScript(save=>{
    if(window!==window.top||localStorage.getItem('scanbornLostChartV1'))return;
-   const lead={barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:62,xp:10,attack:23,defence:19};
+   const lead={barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:28,xp:10,attack:23,defence:19};
    localStorage.setItem('monsterCollection',JSON.stringify([lead]));
    localStorage.setItem('scanbornStoryPartyV1',JSON.stringify({order:[lead.barcode],hp:[[lead.barcode,12]]}));
    localStorage.setItem('scanbornLostChartV1',JSON.stringify(save));
@@ -2217,6 +2235,7 @@ test(engineName+' / Frostlock, Icefall transmissions, sunstones, Whiteout and th
   const echo=await frame.evaluate(()=>progress.ice.echo);
   assert.deepEqual(echo,{step:4,found:Array.from({length:18},(_,i)=>i),used:1,rivals:[]});
   await visit('titan','titan');await tap('Battle Frosttitan');
+  await confirmGuardian(page,press,30);
   const arena=page.locator('#battleArena'),pulse=page.locator('#frostBattlePulse'),result=page.locator('#battleResult');
   await pulse.waitFor({state:'visible'});assert.match(await pulse.textContent(),/Phase 1.*Whiteout next turn/);
   await noOverflow(page,'Frosttitan');
@@ -2245,7 +2264,7 @@ test(engineName+' / Frostlock, Icefall transmissions, sunstones, Whiteout and th
   await tap('See the northern lights');await tap('Fly to Skyreach');
   assert.deepEqual(await frame.evaluate(()=>[scene,progress.roads.active,progress.ice.decoded]),['trail',6,true]);
   const roster=await collection(page);
-  assert.deepEqual(roster.map(m=>m.barcode),['FIRST-HUNT']);assert.ok(roster[0].xp>10||roster[0].level>62);
+  assert.deepEqual(roster.map(m=>m.barcode),['FIRST-HUNT']);assert.ok(roster[0].xp>10||roster[0].level>28);
   const old={...save,area:'icevault',sightings:[...save.sightings,'Frosthorn'],ice:{arrived:true,met:true,
    bells:['westBell','midBell','eastBell'],mirrors:['west','east'],bridge:true,won:true,prism:true,decoded:true}};
   await page.evaluate(p=>localStorage.setItem('scanbornLostChartV1',JSON.stringify(p)),old);
@@ -2376,7 +2395,7 @@ test(engineName+' / Skyreach, Flight 07, the Windway and Tempestalon in the Eye 
    roads:{active:-1,won:[0,1,2,3,4,5,6],aurora:{step:9},cloud:{step:8,best:[5,6]}}};
   await context.addInitScript(save=>{
    if(window!==window.top||localStorage.getItem('scanbornLostChartV1'))return;
-   const lead={barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:65,xp:10,attack:23,defence:19};
+   const lead={barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:36,xp:10,attack:23,defence:19};
    localStorage.setItem('monsterCollection',JSON.stringify([lead]));
    localStorage.setItem('scanbornStoryPartyV1',JSON.stringify({order:[lead.barcode],hp:[[lead.barcode,12]]}));
    localStorage.setItem('scanbornLostChartV1',JSON.stringify(save));
@@ -2438,6 +2457,7 @@ test(engineName+' / Skyreach, Flight 07, the Windway and Tempestalon in the Eye 
   assert.deepEqual(await frame.evaluate(()=>progress.wind.flight),{step:4,legacy:false,found:Array.from({length:20},(_,i)=>i),rivals:[],used:0});
   await close();await tap('Flight map');await tap('Flight 07');await tap('▷  Sora’s letter');await tap('Back to Flight 07');
   await visit('tempest','guardian');await tap('Battle Tempestalon');
+  await confirmGuardian(page,press,36);
   const arena=page.locator('#battleArena'),pulse=page.locator('#tempestBattlePulse'),result=page.locator('#battleResult');
   await pulse.waitFor({state:'visible'});assert.match(await pulse.textContent(),/Phase 1.*Tailwind/);
   await noOverflow(page,'Tempestalon');
@@ -2464,7 +2484,7 @@ test(engineName+' / Skyreach, Flight 07, the Windway and Tempestalon in the Eye 
   await tap('Look above the clouds');await tap('Keep exploring');await reload();await target('toAerie');
   assert.equal(await frame.evaluate(()=>progress.wind.read),true);
   const roster=await collection(page);
-  assert.deepEqual(roster.map(m=>m.barcode),['FIRST-HUNT']);assert.ok(roster[0].xp>10||roster[0].level>65);
+  assert.deepEqual(roster.map(m=>m.barcode),['FIRST-HUNT']);assert.ok(roster[0].xp>10||roster[0].level>36);
   const legacy={...save,area:'eye',sightings:[...save.sightings,'Zephyris'],wind:{arrived:true,met:true,flock:true,
     mills:['westMill','eastMill'],best:[4,5,7],won:true,plume:true,read:true}};
   await page.evaluate(p=>localStorage.setItem('scanbornLostChartV1',JSON.stringify(p)),legacy);
@@ -2597,7 +2617,7 @@ test(engineName+' / Ironveil, Flight 07 rescue, Steelarchon and the last carriag
    roads:{active:-1,won:[0,1,2,3,4,5,6,7],foundry:{step:8},aurora:{step:9},cloud:{step:8,best:[5,6]}}};
   await context.addInitScript(save=>{
    if(window!==window.top||localStorage.getItem('scanbornLostChartV1'))return;
-   const lead={barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:65,xp:10,attack:23,defence:19};
+   const lead={barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:43,xp:10,attack:23,defence:19};
    localStorage.setItem('monsterCollection',JSON.stringify([lead]));
    localStorage.setItem('scanbornStoryPartyV1',JSON.stringify({order:[lead.barcode],hp:[[lead.barcode,12]]}));
    localStorage.setItem('scanbornLostChartV1',JSON.stringify(save));
@@ -2668,6 +2688,7 @@ test(engineName+' / Ironveil, Flight 07 rescue, Steelarchon and the last carriag
   assert.equal(await frame.evaluate(()=>modal.page),'keepsake');await reload();
   assert.deepEqual(await frame.evaluate(()=>progress.iron.rescue),{step:4,legacy:false,rivals:[],found:Array.from({length:20},(_,i)=>i),used:1});
   await target('steelBoss');await visit('steelBoss','guardian');await tap('Battle Steelarchon');
+  await confirmGuardian(page,press,43);
   const arena=page.locator('#battleArena'),pulse=page.locator('#archonBattlePulse'),result=page.locator('#battleResult');
   await pulse.waitFor({state:'visible'});assert.match(await pulse.textContent(),/Phase 1.*Brace/);
   await noOverflow(page,'Steelarchon');
@@ -2693,7 +2714,7 @@ test(engineName+' / Ironveil, Flight 07 rescue, Steelarchon and the last carriag
   await visit('steelBoss','coach');await frame.waitForFunction(()=>modal?.type==='dialogue');await dialogue();
   await tap('See the city lights');await tap('Keep exploring');await reload();await target('toTunnel');
   const roster=await collection(page);
-  assert.deepEqual(roster.map(m=>m.barcode),['FIRST-HUNT']);assert.ok(roster[0].xp>10||roster[0].level>65);
+  assert.deepEqual(roster.map(m=>m.barcode),['FIRST-HUNT']);assert.ok(roster[0].xp>10||roster[0].level>43);
   const legacy=await frame.evaluate(()=>JSON.parse(chartHost.read()));assert.equal(legacy.iron.home,true);
   delete legacy.iron.rescue;
   await page.evaluate(p=>localStorage.setItem('scanbornLostChartV1',JSON.stringify(p)),legacy);

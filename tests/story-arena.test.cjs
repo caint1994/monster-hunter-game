@@ -181,8 +181,8 @@ test("story host rejects unknown challenges and empty rosters without touching t
 });
 
 test("a route trainer rewards the real squad without advancing the rival ladder",async()=>{
-  const bench={...starter,barcode:"5901234123457",level:2,xp:0};
-  const app=world([{...starter,level:3,xp:0},bench,{...bench,barcode:"9900000000097",reserved:true}]);
+  const bench={...starter,barcode:"5901234123457",level:11,xp:0};
+  const app=world([{...starter,level:12,xp:0},bench,{...bench,barcode:"9900000000097",reserved:true}]);
   app.bridge.write(JSON.stringify({stage:4,lead:"Tideclaw",roads:{active:2}}));
   assert.equal(app.bridge.battle("route:1",()=>assert.fail("wrong road")),false);
   const outcomes=open(app,"route:2");
@@ -190,7 +190,7 @@ test("a route trainer rewards the real squad without advancing the rival ladder"
   await fight(app);
   assert.deepEqual(outcomes,[true]);
   const [lead,teammate,reserve]=collection(app);
-  assert.ok(lead.level>3||lead.xp>0);
+  assert.ok(lead.level>12||lead.xp>0);
   assert.ok(teammate.level>bench.level||teammate.xp>0);
   assert.equal(reserve.xp,0);
   assert.equal(reserve.level,bench.level);
@@ -257,7 +257,7 @@ test("Stormvex can only be fought on the coast and stays gone after the saved re
 });
 
 test("a full-health solo Tideclaw can beat Stormvex using Fin Snap, keeping damage and EXP without a capture",async()=>{
-  for(const level of [1,2,3,4,5,6,7,8,9,10]){
+  for(const level of [4,5,6,7,8,9,10]){
     const app=world([{...starter,level}]);
     app.bridge.write(JSON.stringify(coastSave));
     const outcome=open(app,"escape:1");
@@ -276,7 +276,7 @@ test("a full-health solo Tideclaw can beat Stormvex using Fin Snap, keeping dama
 });
 
 test("Angler Nori is an optional three-foe battle with rematches and no ladder progress",async()=>{
-  const app=world();
+  const app=world([{...starter,level:3}]);
   const slot=JSON.stringify({stage:4,roads:{active:0,beaten:[1]}});
   app.bridge.write(slot);
   const plan=app.bridge.plan("pier:angler");
@@ -419,10 +419,10 @@ test("one saved starter carries its levels through both opening routes and the R
   let seed=18041;
   const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
   const app=world([starter],{random});
-  const encounters=["riven","route:0","wild:Gustrel","route:1","duel:rivenReef","duel:nella","duel:sovereign"];
+  const encounters=["riven","escape:0","route:0","pier:voltrix","route:0:1","wild:Gustrel","escape:1","train:1","route:1","route:1:1","steps:coralith","route:1:2","train:2","train:2","train:2","duel:rivenReef","duel:nella","duel:sovereign"];
   for(const id of encounters){
-    const active=id.startsWith("route:")?Number(id.slice(6)):-1;
-    app.bridge.write(JSON.stringify({stage:id==="riven"?1:4,lead:"Tideclaw",roads:{active}}));
+    const active=id.startsWith("route:")?Number(id[6]):id==="pier:voltrix"?0:id==="steps:coralith"?1:-1;
+    app.bridge.write(JSON.stringify({stage:id==="riven"?1:4,lead:"Tideclaw",area:id==="escape:0"?"city":id==="train:2"?"reef":"coast",roads:{active,won:active===0?[]:[0],beaten:[1,2],pier:{power:id!=="pier:voltrix"},steps:{clear:id!=="steps:coralith"}}}));
     const [before]=collection(app);
     let won=false;
     for(let attempt=0;attempt<3&&!won;attempt++){
@@ -430,7 +430,8 @@ test("one saved starter carries its levels through both opening routes and the R
       const outcome=open(app,id);
       assert.equal(app.el("playerBattleMonster").children.find(c=>c.id==="p").textContent,
         "Tideclaw • Level "+before.level);
-      await fight(app);
+      if(id==="duel:nella")await fightWithBreaker(app,outcome);
+      else await fight(app);
       [won]=outcome;
       await returnToWorld(app);
       if(!won)assert.deepEqual(collection(app)[0],before);
@@ -730,7 +731,7 @@ test("Cinder Cut rivals and Blazetail use the story squad, award EXP and leave t
 });
 
 test("a lone Tideclaw can cross the final Cinder Cut gate after Blazetail",async()=>{
-  for(const level of [8,12,16]){
+  for(const level of [14,15,16]){
     const app=world([{...starter,level}]);
     const roads={active:2,won:[0,1],beaten:[0,0,2],cut:{trace:2,clear:true}};
     app.bridge.write(JSON.stringify({stage:4,roads}));
@@ -915,7 +916,7 @@ test("six Verdant Hollow rivals award Story EXP without granting captures or lad
 const rootSave=JSON.stringify({stage:4,area:"root",wood:{arrived:true,open:true},roads:{active:-1,won:[0,1,2,3]}});
 
 test("Oaklord signals Root Bind, restores HP to a guarding partner and accelerates at half HP",async()=>{
-  for(const level of [16,25,40,50]){
+  for(const level of [18,19,20,21]){
     const app=world([{...starter,level}]);
     app.bridge.write(rootSave);
     const outcomes=open(app,"duel:oak"),arena=app.el("battleArena").dataset,strip=app.el("hollowBattlePulse");
@@ -1014,7 +1015,7 @@ test("Copper Heights opponents give story EXP without captures, road progress or
 });
 
 test("a lone Tideclaw can pass both Voltrix teams on Copper Heights",async()=>{
-  for(const level of [18,24])for(const slot of [0,2]){
+  for(const level of [23,24])for(const slot of [0,2]){
     const app=world([{...starter,level}]);
     const roads={active:4,won:[0,1,2,3],beaten:[0,0,0,0,slot]};
     app.bridge.write(JSON.stringify({stage:4,roads}));
@@ -1064,7 +1065,7 @@ test("Stormspire rivals field seven unique teams and leave the story slot, ladde
 });
 
 test("Thundoraptor forecasts every dive, timed Guard grants Signal and a free hit, and the second phase accelerates",async()=>{
-  for(const level of [18,25,45,50]){
+  for(const level of [23,24,25,26]){
     const app=world([{...starter,level}]);
     app.bridge.write(stormSlot("summit"));
     const outcomes=open(app,"duel:raptor"),arena=app.el("battleArena").dataset,strip=app.el("spireBattlePulse");
@@ -1153,7 +1154,7 @@ test("Aurora Spine's five side teams and Masked Seeker give EXP without granting
     ["fen","Scout Fen",0,0,49],["mari","Medic Mari",1,2,50],["kit","Sledder Kito",2,4,51],
     ["orin","Climber Orin",3,5,52],["vale","Archivist Vale",4,6,53],["mask","Masked Seeker",4,7,54]
   ]){
-    const app=world([{...starter,level:25}]),slot=spineSlot(wins,step);
+    const app=world([{...starter,level:30}]),slot=spineSlot(wins,step);
     app.bridge.write(slot);
     const id="aurora:"+key,plan=app.bridge.plan(id);
     assert.equal(plan.trainer,trainer);
@@ -1176,13 +1177,13 @@ test("Aurora Spine's five side teams and Masked Seeker give EXP without granting
 
 test("a lone Tideclaw can pass all five Aurora Spine gates and retry a lost transmission battle",async()=>{
   for(const [wins,step] of [1,4,5,6,9].entries()){
-    const app=world([{...starter,level:25}]);
+    const app=world([{...starter,level:30}]);
     app.bridge.write(spineSlot(wins,step));
     const id=wins?"route:5:"+wins:"route:5",outcome=open(app,id);
     await fightWithBreaker(app,outcome);
     assert.deepEqual(outcome,[true],id);
   }
-  const app=world([{...starter,level:18}]);
+  const app=world([{...starter,level:29}]);
   app.bridge.write(spineSlot(4,7));
   const first=open(app,"aurora:mask");
   await fight(app,true);
@@ -1215,7 +1216,7 @@ test('Frostlock encounters check locations, chimes and the bridge',()=>{
 });
 test('all six Frostlock rivals grant solo Tideclaw EXP without captures or progress edits',async()=>{
  for(const [id,area] of [['frost:liv','pass'],['frost:bo','pass'],['frost:jem','glacier'],['frost:nellie','icefall'],['frost:sion','icefall'],['frost:inga','icefall']]){
-   const app=world([{...starter,level:25}]);
+   const app=world([{...starter,level:30}]);
    assert.equal(new Set(app.bridge.plan(id).names).size,3)
    app.bridge.write(frostSlot(area));
    const result=open(app,id);
@@ -1228,11 +1229,11 @@ test('all six Frostlock rivals grant solo Tideclaw EXP without captures or progr
  }
 });
 test('Frosttitan resets for retry and rematch, forecasts Whiteout and rewards timed Guard',async()=>{
- for(const level of [18,25,50,56,70])for(const seed of [0,1,2]){
+ for(const level of [27,28,29,30,31])for(const seed of [0,1,2]){
    const app=world([{...starter,level}],{random:seed?frostRandom(seed):()=>.6});
    app.bridge.write(frostSlot('icevault'));
    const state=app.el('battleArena').dataset,pulse=app.el('frostBattlePulse');
-   if(level===25&&!seed){
+   if(level===28&&!seed){
     const loss=open(app,'duel:titan');await fight(app);
     assert.deepEqual(loss,[false]);assert.equal(state.frostState,'settled');await returnToWorld(app);
     assert.equal(state.frostState,undefined);assert.equal(pulse.hidden,true);
@@ -1269,7 +1270,7 @@ test("a solo Tideclaw can beat all ten Cloudwalk trainers and gain EXP without c
   for(const [wins,step] of [1,3,4,6,8].entries()){
     const [key,trainer]=side[wins];
     for(const id of ["cloud:"+key,wins?"route:6:"+wins:"route:6"]){
-      const app=world([{...starter,level:25}]);
+      const app=world([{...starter,level:35}]);
       const slot=JSON.stringify({stage:4,roads:{active:6,won:[0,1,2,3,4,5],beaten:[0,0,0,0,0,0,wins],cloud:{step}}});
       app.bridge.write(slot);
       const plan=app.bridge.plan(id);
@@ -1288,7 +1289,7 @@ test("a solo Tideclaw can beat all ten Cloudwalk trainers and gain EXP without c
       assert.equal(app.bridge.read(),slot);
       const saved=collection(app);
       assert.deepEqual(saved.map(m=>m.barcode),[starter.barcode]);
-      assert.ok(saved[0].level>25||saved[0].xp>starter.xp,id);
+      assert.ok(saved[0].level>35||saved[0].xp>starter.xp,id);
       for(const ladder of ["standardCleared","rivalCleared"])assert.equal(app.read("monsterDiscoveryExpansion")?.[ladder]||0,0);
     }
   }
@@ -1297,7 +1298,7 @@ test("a solo Tideclaw can beat all ten Cloudwalk trainers and gain EXP without c
 });
 
 test("older Cloudwalk saves allow retries and rematches before investigating The Missing Flight",async()=>{
-  const app=world([{...starter,level:25}]);
+  const app=world([{...starter,level:35}]);
   const save=JSON.stringify({stage:4,roads:{active:6,won:[0,1,2,3,4,5,6]}});
   app.bridge.write(save);
   for(const id of ["cloud:","cloud:bryn:1","cloud:Bryn","route:6:5"])assert.equal(app.bridge.plan(id),null);
@@ -1346,7 +1347,7 @@ test("Skyreach encounters check location, turbines and course records, with a cl
 test("all eight Skyreach rivals have distinct teams and award solo Tideclaw EXP without captures or ladder edits",async()=>{
   const teams=new Set();
   for(const [key,trainer,area] of skyRivals){
-    const app=world([{...starter,level:25}]);
+    const app=world([{...starter,level:36}]);
     const slot=skySlot(area,{flight:{step:0}});
     const id="sky:"+key,plan=app.bridge.plan(id);
     assert.equal(plan.trainer,trainer);
@@ -1363,7 +1364,7 @@ test("all eight Skyreach rivals have distinct teams and award solo Tideclaw EXP 
     assert.equal(app.bridge.read(),slot);
     const saved=collection(app);
     assert.deepEqual(saved.map(m=>m.barcode),[starter.barcode]);
-    assert.ok(saved[0].level>25||saved[0].xp>starter.xp,id);
+    assert.ok(saved[0].level>36||saved[0].xp>starter.xp,id);
     for(const ladder of ["standardCleared","rivalCleared"])assert.equal(app.read("monsterDiscoveryExpansion")?.[ladder]||0,0);
   }
   assert.equal(teams.size,skyRivals.length);
@@ -1500,7 +1501,7 @@ test("Foundry Run keeps its six seeded rivals and adds six independent crews wit
 });
 
 test("Foundry Run practice, loss and rematches preserve an older Ironveil crossing",async()=>{
-  const app=world([{...starter,level:25}]);
+  const app=world([{...starter,level:42}]);
   const save=JSON.stringify({stage:4,roads:{active:7,won:[0,1,2,3,4,5,6,7]}});
   app.bridge.write(save);
   for(const id of ["foundry:","foundry:Ada","foundry:otto:1","foundry:unknown","route:7:6"])assert.equal(app.bridge.plan(id),null);
@@ -1642,7 +1643,7 @@ test("a Phase Shield preserves Steelarchon’s telegraph and still secures the g
 });
 
 test("a solo Tideclaw can lower the carriage using only the indicated Guards and a basic attack",async()=>{
-  for(const level of [15,40,72,90])for(const seed of [1,2]){
+  for(const level of [40,43,72,90])for(const seed of [1,2]){
     const app=world([{...starter,level}],{random:frostRandom(seed)});
     app.bridge.write(railSlot());
     const result=open(app,"duel:archon");
@@ -1685,7 +1686,7 @@ test("Lantern Marsh keeps all seven checkpoints and grants solo EXP for seven op
 });
 
 test("Lantern Marsh preserves old crossings through practice, loss, retry and rematch",async()=>{
-  const app=world([{...starter,level:25}]);
+  const app=world([{...starter,level:50}]);
   const save=JSON.stringify({stage:4,roads:{active:8,won:[0,1,2,3,4,5,6,7,8]}});
   app.bridge.write(save);
   for(const id of ["marsh:","marsh:Lumi","marsh:taro:1","marsh:unknown","route:8:7"])assert.equal(app.bridge.plan(id),null);
@@ -1719,12 +1720,13 @@ test("Glassfen's twelve three-member rivals pay EXP without changing the sanctua
     "Surveyor Teo","Diver Marn","Lensmaker Jess","Archivist Orin","Sentry Vael","Miner Nell","Keeper Iris"];
   const teams=new Set();
   for(const [n,trainer] of trainers.entries()){
-    const level=78+Math.floor(n/2),app=world([{...starter,level}]);
+    const level=49,app=world([{...starter,level}]);
     const id="fen:"+trainer.split(" ").at(-1).toLowerCase(),plan=app.bridge.plan(id);
     const save=fenSlot(n<5?"fen":n<9?"ruins":"sanctum",{heart:{rivals:["paz"],found:[0],used:1}});
     app.bridge.write(save);
     assert.equal(plan.trainer,trainer);
-    assert.equal(plan.maxLevel,level);
+    assert.equal(plan.maxLevel,78+Math.floor(n/2));
+    assert.equal(plan.level,level);
     assert.equal(plan.names.length,3);
     assert.equal(new Set(plan.names).size,3);
     teams.add(plan.names.join(" "));
@@ -1744,7 +1746,7 @@ test("Glassfen's twelve three-member rivals pay EXP without changing the sanctua
 });
 
 test("Scorpionyx echoes unguarded stings, allows piercing interrupts and spends each petal once",async()=>{
-  const app=world([{...starter,level:80}]),save=fenSlot();
+  const app=world([{...starter,level:50}]),save=fenSlot();
   const state=app.el("battleArena").dataset,pulse=app.el("fenBattlePulse"),log=app.el("battleLog");
   const hp=()=>parseInt(app.el("playerHealthText").textContent,10);
   app.bridge.write(save);
@@ -1767,7 +1769,7 @@ test("Scorpionyx echoes unguarded stings, allows piercing interrupts and spends 
   for(let round=0;round<2;round++){
     assert.ok(app.bridge.party("centre"));
     const result=open(app,"duel:scorpionyx");
-    assert.equal(app.bridge.plan("duel:scorpionyx").maxLevel,84);
+    assert.equal(app.bridge.plan("duel:scorpionyx").level,50);
     assert.equal(state.fenState,"claw");
     const phases=new Set();let petals=0,pierced=0;
     for(let i=0;i<30&&!result.length;i++){
@@ -1802,7 +1804,7 @@ test("Scorpionyx echoes unguarded stings, allows piercing interrupts and spends 
 });
 
 test("Scorpionyx keeps its cue through a Seeker command and a shielded Guard still frees exactly one petal",async()=>{
-  const app=world([{...starter,level:80}]);
+  const app=world([{...starter,level:50}]);
   app.bridge.write(fenSlot());open(app,"duel:scorpionyx");
   const state=app.el("battleArena").dataset,pulse=app.el("fenBattlePulse"),panel=app.el("overloadPanel");
   for(let i=0;i<14;i++){
@@ -1822,15 +1824,17 @@ test("Scorpionyx keeps its cue through a Seeker command and a shielded Guard sti
   assert.doesNotMatch(app.el("battleLog").textContent,/Petal burst/);
 });
 
-test("solo Tideclaw can calm Scorpionyx with its first attack and timed Guard at different levels",async()=>{
-  for(const level of [15,42,84,100])for(const seed of [1,2]){
+test("Scorpionyx stays at level 50 for every lead and timed Guard can bridge a small level gap",async()=>{
+  for(const level of [15,47,50,84,100])for(const seed of [1,2]){
     const app=world([{...starter,level}],{random:frostRandom(seed)});
     app.bridge.write(fenSlot());
     const result=open(app,"duel:scorpionyx");
+    assert.match(app.el("enemyBattleMonster").children.find(c=>c.id==="p").textContent,/Scorpionyx.*Level 50$/);
     for(let i=0;i<32&&!result.length;i++){
       await app.el(app.el("battleArena").dataset.fenState==="sting"?"defendButton":"attackButton").click();
     }
-    assert.deepEqual(result,[true]);
+    assert.deepEqual(result,[level!==15],"Level "+level+" seed "+seed);
+    if(level===15)assert.equal(collection(app)[0].xp,starter.xp);
   }
 });
 
@@ -1856,7 +1860,7 @@ test("a Glassfen preview never spends HP, writes the seed choice or pays arena r
 
 test("Beacon Strait pays solo EXP for all fifteen squads without granting items, captures or ladder wins",async()=>{
   const trainers=["Purser Ada","Diver Keel","Rigger Faye","Lookout Will","Skipper Pia","Keeper Hugo","Pilot Sera","Ferryman Otto"];
-  const app=world([{...starter,level:84}]),squads=new Set(),names=new Set();
+  const app=world([{...starter,level:55}]),squads=new Set(),names=new Set();
   const inventory=app.read("monsterInventory");
   for(const [wins,step] of [1,2,4,5,6,7,9,9].entries()){
     const won=[0,1,2,3,4,5,6,7,8];
@@ -1891,7 +1895,7 @@ test("Beacon Strait pays solo EXP for all fifteen squads without granting items,
 });
 
 test("Beacon Strait keeps legacy crossings through practice, loss, retry and rematch",async()=>{
-  const app=world([{...starter,level:25}]);
+  const app=world([{...starter,level:56}]);
   const save=JSON.stringify({stage:4,roads:{active:9,won:[0,1,2,3,4,5,6,7,8,9]}});
   app.bridge.write(save);
   for(const id of ["strait:","strait:Ada","strait:otto:1","strait:unknown","route:9:7"])assert.equal(app.bridge.plan(id),null);
@@ -1925,12 +1929,13 @@ test("Duskport's ten rival squads earn EXP without advancing the ferry, ladder o
     "Keeper Reva","Fitter Gus","Purser Lark","Captain Ves"];
   const teams=new Set();
   for(const [i,trainer] of trainers.entries()){
-    const level=85+i,app=world([{...starter,level}]);
+    const level=55,app=world([{...starter,level}]);
     const id="port:"+trainer.split(" ")[1].toLowerCase(),plan=app.bridge.plan(id);
     const save=portSlot(i<6?"dusk":i<8?"clockworks":"nightferry",{won:i>=8,lit:i>=8});
     app.bridge.write(save);
     assert.equal(plan.trainer,trainer);
-    assert.equal(plan.maxLevel,level);
+    assert.equal(plan.maxLevel,85+i);
+    assert.equal(plan.level,level);
     assert.equal(plan.names.length,3);
     assert.equal(new Set(plan.names).size,3);
     teams.add(plan.names.join(" "));
@@ -1953,11 +1958,11 @@ test("Duskport's ten rival squads earn EXP without advancing the ferry, ladder o
 });
 
 test("Duskport Riptalon repeats unblocked dives at high tide and rewards a timed Guard with one free counter",async()=>{
-  const app=world([{...starter,level:80}]),save=portSlot(),state=app.el("battleArena").dataset;
+  const app=world([{...starter,level:56}]),save=portSlot(),state=app.el("battleArena").dataset;
   const pulse=app.el("portBattlePulse"),log=app.el("battleLog");
   const hp=()=>parseInt(app.el("playerHealthText").textContent,10);
   app.bridge.write(save);
-  assert.equal(app.bridge.plan("dusk").maxLevel,92);
+  assert.equal(app.bridge.plan("dusk").level,56);
   const loss=open(app,"dusk");
   let repeated=false;
   for(let i=0;i<30&&!loss.length;i++){
@@ -2018,7 +2023,7 @@ test("Duskport Riptalon repeats unblocked dives at high tide and rewards a timed
 });
 
 test("Duskport solo Tideclaw can guard Cyclone Dive and win with the first attack at different levels",async()=>{
-  for(const level of [15,42,92,100])for(const seed of [1,2]){
+  for(const level of [53,56,92,100])for(const seed of [1,2]){
     const app=world([{...starter,level}],{random:frostRandom(seed)});
     app.bridge.write(portSlot());
     const result=open(app,"dusk");
@@ -2030,7 +2035,7 @@ test("Duskport solo Tideclaw can guard Cyclone Dive and win with the first attac
 });
 
 test("Duskport keeps the dive cue through a Seeker command and expires unused stagger damage",async()=>{
-  const app=world([{...starter,level:80}]);
+  const app=world([{...starter,level:56}]);
   app.bridge.write(portSlot());open(app,"dusk");
   const state=app.el("battleArena").dataset,pulse=app.el("portBattlePulse"),panel=app.el("overloadPanel");
   for(let i=0;i<15;i++){
@@ -2077,7 +2082,7 @@ test("Duskport practice leaves the player's party, money and checkpoint intact",
 test("Mirror Shoals gives solo EXP across all seventeen squads and leaves the chart, ladders and collection intact",async()=>{
   const trainers=["Diver Nia","Bellman Bram","Pilot Liv","Caller Orin","Keeper Suki","Wickmaker Pax","Singer Vera","Mapper Sol","Courier Fin"];
   // Leave enough room below level 100 for every win to pay EXP.
-  const app=world([{...starter,level:72}]),squads=new Set(),names=new Set();
+  const app=world([{...starter,level:62}]),squads=new Set(),names=new Set();
   const inventory=app.read("monsterInventory");
   for(const [wins,trainer] of trainers.entries()){
     const won=[0,1,2,3,4,5,6,7,8,9];
@@ -2114,7 +2119,7 @@ test("Mirror Shoals gives solo EXP across all seventeen squads and leaves the ch
 });
 
 test("Mirror Shoals supports practice, loss, retry and rematches on old saves",async()=>{
-  const app=world([{...starter,level:25}]);
+  const app=world([{...starter,level:62}]);
   const save=JSON.stringify({stage:4,dusk:{done:true},roads:{active:10,won:[0,1,2,3,4,5,6,7,8,9,10]}});
   app.bridge.write(save);
   for(const id of ["shoals:","shoals:Nia","shoals:fin:1","shoals:unknown","route:10:8"])assert.equal(app.bridge.plan(id),null);
@@ -2147,7 +2152,7 @@ const isleSlot=(area="orrery",extras={})=>JSON.stringify({
 test("Starfall Isles and the Observatory each keep their rival teams, shared EXP and return point",async()=>{
   const trainers=["Pilot Tavi","Sailor Elle","Climber Koa","Baker Niah","Glider Obi","Fisher Ami",
     "Painter Rue","Ranger Lynn","Curator Nox","Optician Iris","Keeper Otto","Scholar Esme"];
-  const app=world([{...starter,level:72}]);
+  const app=world([{...starter,level:62}]);
   const inventory=app.read("monsterInventory"),squads=new Set();
   for(const [i,trainer] of trainers.entries()){
     const id="isles:"+trainer.split(" ")[1].toLowerCase(),plan=app.bridge.plan(id);
@@ -2182,11 +2187,11 @@ async function reflectPrism(app,result){
 }
 
 test("Prismwing repeats missed rays and grants exactly two exposed turns per three reflected dials",async()=>{
-  const app=world([{...starter,level:90}]),save=isleSlot(),state=app.el("battleArena").dataset;
+  const app=world([{...starter,level:62}]),save=isleSlot(),state=app.el("battleArena").dataset;
   const pulse=app.el("prismBattlePulse"),log=app.el("battleLog");
   const hp=()=>parseInt(app.el("playerHealthText").textContent,10);
   app.bridge.write(save);
-  assert.equal(app.bridge.plan("star").maxLevel,100);
+  assert.equal(app.bridge.plan("star").level,62);
   assert.equal(app.bridge.plan("star").boss,true);
   const loss=open(app,"star");
   await app.el("defendButton").click();
@@ -2236,7 +2241,7 @@ test("Prismwing repeats missed rays and grants exactly two exposed turns per thr
 });
 
 test("Prismwing keeps the outcome off its cue strip until the final poses finish",async()=>{
-  const app=world([{...starter,level:80}],{manualBattleClock:true});
+  const app=world([{...starter,level:62}],{manualBattleClock:true});
   app.browserWindow.matchMedia=()=>({matches:false});
   app.bridge.write(isleSlot());
   const outcome=open(app,"star"),pulse=app.el("prismBattlePulse");
@@ -2254,8 +2259,8 @@ test("Prismwing keeps the outcome off its cue strip until the final poses finish
   assert.match(pulse.textContent,/reveals the echo/);
 });
 
-test("Solo Tideclaw can solve Prismwing at all stages using only Guard and the first attack",async()=>{
-  for(const level of [1,35,65,92,100])for(const seed of [1,2]){
+test("Solo Tideclaw can solve Prismwing around its recommended level using only Guard and the first attack",async()=>{
+  for(const level of [59,62,65,92,100])for(const seed of [1,2]){
     const app=world([{...starter,level}],{random:frostRandom(seed)});
     app.bridge.write(isleSlot());
     const result=open(app,"star");
@@ -2282,7 +2287,7 @@ test("Pearl Trench adds ten optional rivals while retaining the eight checkpoint
   const trainers=["Diver Ada","Salvager Beck","Medic Mira","Pilot Joss","Engineer Ren","Biologist Vera","Surveyor Sol","Captain Tama","Keeper Orin","Listener Lu"];
   const checkpoints=["Ferravex Zephyris Razorfinn","Emberfang Voltrix Frosthorn","Prismwing Razorfinn Virofang","Solmystra Zephyris Voltrix",
     "Gustrel Voltrix Ferravex","Razorfinn Blazetail Briarhorn","Blazetail Ferravex Frosthorn","Briarhorn Frosthorn Razorfinn"];
-  const app=world([{...starter,level:72}]),teams=new Set(),names=new Set();
+  const app=world([{...starter,level:69}]),teams=new Set(),names=new Set();
   const inventory=app.read("monsterInventory");
   for(const [i,trainer] of trainers.entries()){
     const wins=Math.min(i,8),won=Array.from({length:wins===8?12:11},(_,n)=>n);
@@ -2324,7 +2329,7 @@ test("Pearl Trench adds ten optional rivals while retaining the eight checkpoint
 });
 
 test("Pearl Trench practice, loss, retries and both far-end rematches preserve legacy crossings",async()=>{
-  const app=world([{...starter,level:25}]);
+  const app=world([{...starter,level:69}]);
   const save=JSON.stringify({stage:4,star:{done:true},roads:{active:11,won:[0,1,2,3,4,5,6,7,8,9,10,11]}});
   app.bridge.write(save);
   for(const id of ["trench:","trench:Ada","trench:lu:1","trench:unknown","route:11:8"])assert.equal(app.bridge.plan(id),null);
@@ -2363,7 +2368,7 @@ function quietSlot(area="archive",extra={}){
 test("Undersea, Old Genesis and Signal Archive rivals use fourteen distinct teams, award EXP and preserve the city",async()=>{
   const trainers=["Pilot Faye","Diver Brock","Rescuer Ada","Engineer Luke","Medic Fern","Collector Basil",
     "Baker Ness","Courier Rory","Cadet Cam","Sailor May","Archivist Elio","Scribe Nia","Listener Lark","Keeper Ben"];
-  const app=world([{...starter,level:70}]),teams=new Set(),inventory=app.read("monsterInventory");
+  const app=world([{...starter,level:69}]),teams=new Set(),inventory=app.read("monsterInventory");
   for(const [n,trainer] of trainers.entries()){
     const save=quietSlot(n<6?"undersea":n<10?"oldtown":"archive",{seals:[]});
     app.bridge.write(save);
@@ -2395,12 +2400,12 @@ async function answerKnock(app,result){
 }
 
 test("The fourth knock only opens the armour on a timed Guard and gives exactly two safe attacks",async()=>{
-  const app=world([{...starter,level:90}]),save=quietSlot(),state=app.el("battleArena").dataset;
+  const app=world([{...starter,level:69}]),save=quietSlot(),state=app.el("battleArena").dataset;
   const pulse=app.el("quietBattlePulse"),log=app.el("battleLog");
   const hp=()=>parseInt(app.el("playerHealthText").textContent,10);
   app.bridge.write(save);
   assert.equal(app.bridge.plan("deep").boss,true);
-  assert.equal(app.bridge.plan("deep").maxLevel,100);
+  assert.equal(app.bridge.plan("deep").level,69);
   const loss=open(app,"deep");
   assert.equal(state.moonPhase,undefined);
   for(let i=1;i<=3;i++){
@@ -2452,7 +2457,7 @@ test("The fourth knock only opens the armour on a timed Guard and gives exactly 
 });
 
 test("Abyssalord keeps the outcome hidden until the final animation finishes",async()=>{
-  const app=world([{...starter,level:92}],{manualBattleClock:true});
+  const app=world([{...starter,level:69}],{manualBattleClock:true});
   app.browserWindow.matchMedia=()=>({matches:false});
   app.bridge.write(quietSlot());
   const result=open(app,"deep"),pulse=app.el("quietBattlePulse");
@@ -2469,8 +2474,8 @@ test("Abyssalord keeps the outcome hidden until the final animation finishes",as
   assert.match(pulse.textContent,/answers the signal/);
 });
 
-test("A single Tideclaw can defeat the archive guardian at any level using only Guard and its first move",async()=>{
-  for(const level of [1,35,50,75,90,100])for(const seed of [1,2]){
+test("A single Tideclaw can defeat the archive guardian near its recommended level using only Guard and its first move",async()=>{
+  for(const level of [65,67,69,75,90,100])for(const seed of [1,2]){
     const app=world([{...starter,level}],{random:frostRandom(seed)});
     app.bridge.write(quietSlot());
     const result=open(app,"deep");
@@ -2498,7 +2503,7 @@ test("Cinderfall Rift fields eleven distinct optional teams alongside the nine o
   const checkpoints=["Emberfang Voltrix Frosthorn","Prismwing Razorfinn Virofang","Solmystra Zephyris Voltrix",
     "Gustrel Voltrix Ferravex","Razorfinn Blazetail Briarhorn","Blazetail Ferravex Frosthorn",
     "Briarhorn Frosthorn Razorfinn","Voltrix Razorfinn Zephyris","Frosthorn Ferravex Gustrel"];
-  const app=world([{...starter,level:59}]),teams=new Set(),names=new Set(),optional=new Set();
+  const app=world([{...starter,level:76}]),teams=new Set(),names=new Set(),optional=new Set();
   const inventory=app.read("monsterInventory");
   for(const [i,trainer] of trainers.entries()){
     const wins=Math.min(i,9),won=Array.from({length:wins===9?13:12},(_,n)=>n);
@@ -2542,7 +2547,7 @@ test("Cinderfall Rift fields eleven distinct optional teams alongside the nine o
 });
 
 test("Cinderfall practice, defeat and repeat challenges preserve the old lift crossing",async()=>{
-  const app=world([{...starter,level:25}]);
+  const app=world([{...starter,level:76}]);
   const save=JSON.stringify({stage:4,deep:{done:true},roads:{active:12,won:[0,1,2,3,4,5,6,7,8,9,10,11,12]}});
   app.bridge.write(save);
   for(const id of ["rift:","rift:Inez","rift:cal:1","rift:unknown","route:12:9"])assert.equal(app.bridge.plan(id),null);
@@ -2582,7 +2587,7 @@ function bellSlot(area="crucible",extra={}){
 test("The First Bell gives sixteen optional trainers distinct teams and awards only story EXP",async()=>{
   const trainers=["Locksmith Esme","Porter Toby","Smith Rafe","Diver Gwen","Courier Milo","Weaver Vera","Pilot Jade","Potter Otto",
     "Welder Rae","Keeper Zed","Tuner Dell","Caster Otis","Scribe Ines","Chimer Fil","Warden Quin","Ringer Lux"];
-  const app=world([{...starter,level:58}]),teams=new Set(),inventory=app.read("monsterInventory");
+  const app=world([{...starter,level:76}]),teams=new Set(),inventory=app.read("monsterInventory");
   for(const [i,trainer] of trainers.entries()){
     const save=bellSlot(i<10?"emberdeep":"crucible",{echoes:[]});
     app.bridge.write(save);
@@ -2623,11 +2628,11 @@ async function ringFirstBell(app,result,rain=false){
 }
 
 test("Lavabastion signals Caldera Wall on beat three and rewards Guard or Heavy Rain with one or two safe attacks",async()=>{
-  const app=world([{...starter,level:90}]),save=bellSlot(),state=app.el("battleArena").dataset;
+  const app=world([{...starter,level:76}]),save=bellSlot(),state=app.el("battleArena").dataset;
   const pulse=app.el("bellBattlePulse"),log=app.el("battleLog"),hp=()=>parseInt(app.el("playerHealthText").textContent,10);
   app.bridge.write(save);
   assert.equal(app.bridge.plan("kiln").boss,true);
-  assert.equal(app.bridge.plan("kiln").maxLevel,100);
+  assert.equal(app.bridge.plan("kiln").level,76);
   const loss=open(app,"kiln");
   assert.equal(state.quietState,undefined);
   assert.equal(state.bellBeat,"1");
@@ -2683,7 +2688,7 @@ test("Lavabastion signals Caldera Wall on beat three and rewards Guard or Heavy 
 });
 
 test("Lavabastion keeps the result hidden during the final animation",async()=>{
-  const app=world([{...starter,level:92}],{manualBattleClock:true});
+  const app=world([{...starter,level:76}],{manualBattleClock:true});
   app.browserWindow.matchMedia=()=>({matches:false});
   app.bridge.write(bellSlot());
   const result=open(app,"kiln"),pulse=app.el("bellBattlePulse");
@@ -2700,8 +2705,8 @@ test("Lavabastion keeps the result hidden during the final animation",async()=>{
   assert.match(pulse.textContent,/The First Bell rings/);
 });
 
-test("A solo Tideclaw can defeat Lavabastion using just Guard and a basic attack at any level",async()=>{
-  for(const level of [1,35,50,75,90,100])for(const seed of [1,2]){
+test("A solo Tideclaw can defeat Lavabastion using just Guard and a basic attack near its recommended level",async()=>{
+  for(const level of [72,74,76,80,90,100])for(const seed of [1,2]){
     const app=world([{...starter,level}],{random:frostRandom(seed)});
     app.bridge.write(bellSlot());
     const result=open(app,"kiln");
@@ -2724,7 +2729,7 @@ test("Emberdeep practice protects real HP, EXP, inventory and story progress",as
 });
 
 test("Calling Heavy Rain early also quenches the Wall and leaves two attacks",async()=>{
-  const app=world([{...starter,level:90}]),pulse=app.el("bellBattlePulse");
+  const app=world([{...starter,level:76}]),pulse=app.el("bellBattlePulse");
   app.bridge.write(bellSlot());
   const result=open(app,"kiln"),state=app.el("battleArena").dataset;
   await app.el("attackButton").click();
@@ -2739,7 +2744,7 @@ test("Calling Heavy Rain early also quenches the Wall and leaves two attacks",as
 });
 
 test("Fire-weak solo partners get the Guard cue and can win without weather",async()=>{
-  for(const [familyId,name] of [["nature","Mossback"],["ice","Frosthorn"]])for(const level of [1,50,100]){
+  for(const [familyId,name] of [["nature","Mossback"],["ice","Frosthorn"]])for(const level of [74,76,100]){
     const app=world([{...starter,barcode:"5901234123457",level,familyId,name}]);
     app.bridge.write(bellSlot());
     const result=open(app,"kiln");
@@ -2799,7 +2804,7 @@ test("Moonpetal Way adds twelve three-species teams and preserves all nine seede
   const checkpoints=["Prismwing Razorfinn Virofang","Solmystra Zephyris Voltrix","Gustrel Voltrix Ferravex",
     "Razorfinn Blazetail Briarhorn","Blazetail Ferravex Frosthorn","Briarhorn Frosthorn Razorfinn",
     "Voltrix Razorfinn Zephyris","Frosthorn Ferravex Gustrel","Zephyris Voltrix Frosthorn"];
-  const app=world([{...starter,level:67}]),teams=new Set(),names=new Set(),optional=new Set();
+  const app=world([{...starter,level:83}]),teams=new Set(),names=new Set(),optional=new Set();
   const inventory=app.read("monsterInventory");
   for(const [i,trainer] of trainers.entries()){
     const wins=i===10?4:Math.min(i,9);
@@ -2843,7 +2848,7 @@ test("Moonpetal Way adds twelve three-species teams and preserves all nine seede
 });
 
 test("Moonpetal practice, loss and rematches keep a legacy Wellspring crossing intact",async()=>{
-  const app=world([{...starter,level:25}]);
+  const app=world([{...starter,level:83}]);
   const save=JSON.stringify({stage:4,kiln:{done:true,call:"below"},roads:{active:13,won:Array.from({length:14},(_,n)=>n)}});
   app.bridge.write(save);
   for(const id of ["petal:","petal:Hen","petal:hen:4","petal:unknown","route:13:9"])assert.equal(app.bridge.plan(id),null);
@@ -2891,7 +2896,7 @@ async function answerMirror(app,result){
 }
 
 test("Source Hall checks all five letters and the mirrored route order before granting the Solmystra fight",async()=>{
-  const app=world([{...starter,level:75}]);
+  const app=world([{...starter,level:83}]);
   for(const bad of [{letters:4},{lit:["east","west","north"]},{bridge:false},{met:false}]){
     app.bridge.write(solarSlot(bad));
     const before=Array.from(app.storage);
@@ -2901,7 +2906,7 @@ test("Source Hall checks all five letters and the mirrored route order before gr
   const saved=solarSlot({letterVersion:undefined,letters:undefined});
   app.bridge.write(saved);
   assert.equal(app.bridge.plan("origin").boss,true);
-  assert.equal(app.bridge.plan("origin").maxLevel,100);
+  assert.equal(app.bridge.plan("origin").level,83);
   const result=open(app,"origin"),state=app.el("battleArena").dataset;
   assert.equal(state.solarState,"dawn");
   await app.el("attackButton").click();
@@ -2929,7 +2934,7 @@ test("Source Hall checks all five letters and the mirrored route order before gr
 });
 
 test("A timed Quick Jab fills Overload, then Moonwake asks for Guard before the stronger opening",async()=>{
-  const app=world([{...starter,level:90}]);
+  const app=world([{...starter,level:83}]);
   app.bridge.write(solarSlot());
   const result=open(app,"origin"),state=app.el("battleArena").dataset,pulse=app.el("solarBattlePulse");
   const hp=()=>app.el("playerHealthText").textContent,log=app.el("battleLog");
@@ -2984,10 +2989,10 @@ test("Source Hall preview keeps real HP, inventory and XP untouched and waits fo
   assert.deepEqual(Array.from(app.storage),before);
 });
 
-test("A solo Tideclaw can clear both mirror phases at any level, and a mixed team shares the EXP",async()=>{
+test("A solo Tideclaw can clear both mirror phases near its recommended level, and a mixed team shares the EXP",async()=>{
   const fire={...starter,barcode:"5901234123457",name:"Emberfang",familyId:"fire"};
   const ice={...starter,barcode:"9900000000097",name:"Frosthorn",familyId:"ice"};
-  for(const level of [1,35,50,75,90,100])for(const team of [[starter],[starter,fire,ice]]){
+  for(const level of [79,81,83,85,90,100])for(const team of [[starter],[starter,fire,ice]]){
     const app=world(team.map(m=>({...m,level})),{random:frostRandom(level)});
     app.bridge.write(solarSlot());
     const result=open(app,"origin");
@@ -3034,7 +3039,7 @@ test("Dawn Ascent checks the Sky Key, station, side island and final bridge befo
 });
 
 test("Dawn Ascent's ten gate rivals and six side teams field 48 distinct species in the Story Arena",async()=>{
-  const app=world([{...starter,level:50}]),names=new Set(),species=new Set();
+  const app=world([{...starter,level:88}]),names=new Set(),species=new Set();
   const side={0:"lux",2:"kip",3:"raine",5:"sol",7:"orin",9:"ness"};
   const inventory=app.read("monsterInventory");
   for(let n=0;n<10;n++){
@@ -3069,7 +3074,7 @@ test("Dawn Ascent's ten gate rivals and six side teams field 48 distinct species
 
 test("Summit Riven brings both former partners, shares squad EXP and preserves the earlier duels",async()=>{
   const team=[starter,{...starter,barcode:"5901234123457",name:"Emberfang",familyId:"fire"},
-    {...starter,barcode:"9900000000097",name:"Frosthorn",familyId:"ice"}].map(m=>({...m,level:70}));
+    {...starter,barcode:"9900000000097",name:"Frosthorn",familyId:"ice"}].map(m=>({...m,level:90}));
   const app=world(team),slot=JSON.stringify(dawnSlot(10));
   app.bridge.write(slot);
   assert.deepEqual([...app.bridge.plan("riven").names],["Emberfang"]);
@@ -3083,12 +3088,12 @@ test("Summit Riven brings both former partners, shares squad EXP and preserves t
   await returnToWorld(app);
   assert.equal(app.bridge.read(),slot);
   assert.equal(collection(app).length,3);
-  for(const m of collection(app))assert.ok(m.level>70||m.xp>starter.xp,m.name);
+  for(const m of collection(app))assert.ok(m.level>90||m.xp>starter.xp,m.name);
   assert.equal(app.read("monsterDiscoveryExpansion")?.rivalCleared||0,0);
 });
 
 test("A legacy Dawn crossing can preview, lose to and retry Riven without losing progress",async()=>{
-  const app=world([{...starter,level:50}]),legacy=dawnSlot(10);
+  const app=world([{...starter,level:90}]),legacy=dawnSlot(10);
   delete legacy.roads.dawn;
   const save=JSON.stringify(legacy);
   app.bridge.write(save);
@@ -3136,7 +3141,7 @@ test("Krakenor requires the Sky Vault, all three seals and the completed ascent"
     assert.equal(app.bridge.battle("finale",()=>assert.fail("locked")),false);
     assert.deepEqual(Array.from(app.storage),before);
   }
-  assert.equal(app.bridge.plan("finale").maxLevel,100);
+  assert.equal(app.bridge.plan("finale").level,90);
   assert.equal(app.bridge.plan("finale").boss,true);
 });
 
@@ -3192,7 +3197,7 @@ test("Guard on the fourth knock releases one chain per cycle and gives a free st
 });
 
 test("Krakenor repeats a missed fourth beat and keeps the cue through a free Phase Shield",async()=>{
-  const app=world([{...starter,level:55}]);
+  const app=world([{...starter,level:90}]);
   app.bridge.write(vaultSlot({knockVersion:undefined,echoes:undefined,won:true}));
   const result=open(app,"finale"),state=app.el("battleArena").dataset;
   const panel=app.el("overloadPanel"),pulse=app.el("vaultBattlePulse");
@@ -3239,7 +3244,7 @@ test("Krakenor preview leaves all rewards and story HP untouched, including the 
 test("A solo Tideclaw or a three-member team can free Krakenor with basic attacks and Guard",async()=>{
   const fire={...starter,barcode:"5901234123457",name:"Emberfang",familyId:"fire"};
   const ice={...starter,barcode:"9900000000097",name:"Frosthorn",familyId:"ice"};
-  for(const level of [1,35,50,75,90,100])for(const team of [[starter],[starter,fire,ice]]){
+  for(const level of [86,88,90,92,95,100])for(const team of [[starter],[starter,fire,ice]]){
     const app=world(team.map(m=>({...m,level})),{random:frostRandom(level)});
     app.bridge.write(vaultSlot());
     const result=open(app,"finale");
@@ -3252,7 +3257,7 @@ test("A solo Tideclaw or a three-member team can free Krakenor with basic attack
 });
 
 test("Citadel and Vault trainers award real EXP without changing the story or inventory",async()=>{
-  const app=world([{...starter,level:50}]),teams=new Set();
+  const app=world([{...starter,level:90}]),teams=new Set();
   const inventory=app.read("monsterInventory");
   for(let n=0;n<12;n++){
     const id="vault:"+n,save=JSON.parse(vaultSlot());
@@ -3274,4 +3279,44 @@ test("Citadel and Vault trainers award real EXP without changing the story or in
   assert.equal(teams.size,12);
   assert.equal(collection(app).length,1);
   assert.deepEqual(app.read("monsterInventory"),inventory);
+});
+
+test("wild training is local, repeatable and only rewards EXP, with timed and rare bonuses",async()=>{
+  async function train({rare=false,boost=false}={}){
+    const app=world([{...starter,level:5}],{random:()=>rare?.04:.55,shopTest:{now:100}});
+    const checkpoint=JSON.stringify(coastSave);
+    assert.equal(app.bridge.battle("train:0",()=>assert.fail()),false,"Riven first");
+    app.bridge.write(checkpoint);
+    for(const id of ["train:0","train:2","train:15","train:01","train:1:rare","train:-1","train:16"]){
+      assert.equal(app.bridge.plan(id),null);
+      assert.equal(app.bridge.battle(id,()=>assert.fail()),false);
+    }
+    const training=app.bridge.plan("train:1");
+    assert.equal(training.rareChance,.1);
+    assert.equal(training.level,3);
+    assert.equal(training.rareLevel,4);
+    if(boost)app.browserWindow.shopTest.applyShopWallet({serverTime:"2026-12-28T00:00:00Z",boostUntil:"2026-12-29T00:00:00Z"});
+    let first;
+    for(let round=0;round<2;round++){
+      const result=open(app,"train:1");
+      assert.match(app.el("battleLog").textContent,rare?/Rare wild training.*Lv. 4/:/Wild training.*Lv. 3/);
+      if(boost)assert.match(app.el("stBattleBoost").textContent,/24:00:00/);
+      await fight(app);
+      assert.deepEqual(result,[true]);
+      const totals=metrics(app);
+      assert.equal(totals["Honour Coins"],"+0 HC");
+      assert.equal(totals["Seeker EXP"],"+0");
+      assert.ok(+totals["Squad EXP"]>0);
+      if(!round)first=+totals["Squad EXP"];
+      await returnToWorld(app);
+      assert.equal(app.bridge.read(),checkpoint);
+      assert.equal(collection(app).length,1);
+      assert.equal(collection(app)[0].masteryWins||0,0);
+      assert.ok(app.bridge.party("centre"));
+    }
+    return first;
+  }
+  const base=await train();
+  assert.equal(await train({boost:true}),base*2);
+  assert.ok(await train({rare:true})>base);
 });

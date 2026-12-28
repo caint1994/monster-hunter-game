@@ -8,7 +8,10 @@
     shard60: {name:"60 Ascension Shards", price:450, shards:60},
     energy: {name:"Scanner refill", price:1},
     stone: {name:"Radiant Stone", price:1000},
-    boost: {name:"EXP Booster", price:100},
+    boost30m: {name:"EXP Booster · 30 minutes", duration:"30 minutes", price:60},
+    boost: {name:"EXP Booster · 1 hour", duration:"1 hour", price:100},
+    boost3h: {name:"EXP Booster · 3 hours", duration:"3 hours", price:250},
+    boost24h: {name:"EXP Booster · 24 hours", duration:"24 hours", price:500},
     scanner_aurora: {name:"Aurora Lens", slot:"scanner", price:200},
     scanner_solar: {name:"Solar Lens", slot:"scanner", price:200},
     border_tide: {name:"Tidal Crest", slot:"border", price:250},
@@ -55,6 +58,19 @@
     }
     for (const tab of tabs) el("Show" + tab).onclick = () => selectTab(tab);
 
+    const boostButtons = new Map();
+    for (const [item,{duration,price,name}] of Object.entries(offers)) {
+      if (!duration) continue;
+      const buy = node("button",duration);
+      buy.type = "button";
+      if (item === "boost") buy.id = "stBuyBooster";
+      buy.dataset.stBoost = item;
+      buy.setAttribute("aria-label",name+" for "+tokens(price));
+      buy.append(node("span",tokens(price)));
+      buy.onclick = () => review(item);
+      boostButtons.set(item,buy);
+      el("BoostOffers").append(buy);
+    }
     const shardButtons = new Map();
     for (const [item,{shards,price,name}] of Object.entries(offers)) {
       if (!shards) continue;
@@ -163,9 +179,7 @@
       el("BuyEnergy").disabled = unavailable || wallet.balance < offers.energy.price;
       el("BuyStone").disabled = unavailable || wallet.balance < offers.stone.price;
       const boosted = boostRemaining() > 0;
-      el("BuyBooster").disabled = unavailable || boosted || wallet.balance < offers.boost.price;
-      el("BuyBooster").textContent = boosted ? "Active" : tokens(offers.boost.price);
-      el("BuyBooster").setAttribute("aria-label", boosted ? "EXP Booster active" : "Activate EXP Booster for 100 ST");
+      for (const [id,button] of boostButtons) button.disabled = unavailable || boosted || wallet.balance < offers[id].price;
       el("SignIn").hidden = !!account;
       el("ClubNote").textContent = wallet?.club
         ? "The club owns each banner, even if you leave. Any member can buy one. Only the leader can equip it."
@@ -301,12 +315,12 @@
       const {name,slot} = offers[item];
       let price = offers[item].price;
       if (!showing() || locked() || wallet.balance < price || dialog.open) return;
-      if (item === "boost" && boostRemaining() > 0) return;
+      if (offers[item].duration && boostRemaining() > 0) return;
       const {owned,clubId} = styleState(item);
       if (owned || (slot === "banner" && !clubId)) return;
       let detail = "Permanently unlock this style. Equip it here, or restore the original at any time.";
       if (slot === "banner") detail = "Give this banner to your current Seeker Club. It stays with the club if you leave. The leader can equip it for everyone.";
-      if (item === "boost") detail = "Double monster EXP for one hour, starting now. Win a Story or Arena battle before the timer ends. The clock runs offline. Wild and online battles, scans and items are excluded.";
+      if (offers[item].duration) detail = "Double monster EXP for " + offers[item].duration + " starting now. Win in Story Mode, wild training or the Arena before the timer ends. The timer runs offline. Scanner encounters, online battles and items are excluded.";
       if (offers[item].shards) {
         detail = "You’ll have " + (wallet.shards + offers[item].shards).toLocaleString("en-GB") +
           " shards. Shop shards can cover the full cost of any upgrade. Training and battle requirements still apply.";
@@ -371,7 +385,7 @@
       if (item === "energy") return status === "spent" && wallet.history[0]?.kind === "energy"
         ? "Scanner refilled for " + tokens(-wallet.history[0].amount) + "." : "Scanner refilled.";
       if (item === "stone") return "Radiant Stone added. Choose a monster in your collection to use it.";
-      if (item === "boost") return "EXP Booster activated for one hour.";
+      if (offers[item].duration) return status === "replayed" ? "EXP Booster purchase confirmed." : "EXP Booster activated for " + offers[item].duration + ".";
       if (offers[item].slot === "banner") return offers[item].name + " unlocked for your club.";
       return offers[item].name + " unlocked. Select Equip to use it.";
     }
@@ -405,7 +419,6 @@
     el("ShowSupplies").onclick = () => showTokens(false);
     el("ShowTokens").onclick = () => showTokens(true);
     el("Refresh").onclick = refresh;
-    el("BuyBooster").onclick = () => review("boost");
     el("BuyStone").onclick = () => review("stone");
     el("BuyEnergy").onclick = () => review("energy");
     el("Cancel").onclick = dismiss;

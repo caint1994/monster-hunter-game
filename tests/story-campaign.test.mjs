@@ -173,3 +173,91 @@ test('beta story ends after chapter three while veteran progress and claims are 
  for(const i of [3,4,5])assert.equal(s.storyTrialUnlocked(i),false);
  assert.equal(s.regionClears,4);assert.equal(s.championshipWins,1);assert.equal(s.bossMedals.size,4);assert.equal(s.claims.size,6);
 });
+
+// Exercise the same authored lineup, species stats and EXP ledger as the
+// playable map. This is an XP projection assuming victories, not a win rate.
+function mapProgression(){
+  const part=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)));
+  const context=vm.createContext({PUBLIC_BETA_CONTENT_LIMITS:false,
+    getFamily:m=>({forms:[{name:m.name}]}),speciesIndex:()=>0,updateMonsterForm(){}});
+  vm.runInContext([
+    source.match(/const rivalTrainerNames\s*=\s*\[[^\]]*\];/)[0],
+    source.match(/const rarityXP = \{[^}]*\};/)[0],
+    part('function getXPRequired(','function updateMonsterForm('),
+    part('function applyMonsterXP(','function progressionMonster('),
+    part('function storyOpponentPlan(','function practicePartner('),
+    part('function battleExperience(','function battleCoinReward('),
+    'globalThis.species=speciesBaseStats'
+  ].join('\n'),context);
+  return context;
+}
+const targets=[1,5,10,15,20,25,30,36,43,50,56,62,69,76,83,90];
+const bosses=[null,null,'duel:sovereign','duel:tyrant','duel:oak','duel:raptor','duel:titan','duel:tempest',
+  'duel:archon','duel:scorpionyx','dusk','star','deep','kiln','origin','finale'];
+test('every road climbs towards the next guardian and all wild pools are valid',()=>{
+  const {storyOpponentPlan:plan,species}=mapProgression();
+  assert.equal(plan('riven').level,1);
+  let rivals=0;
+  for(const [i,target] of targets.entries()){
+    if(i>=2)assert.equal(plan(bosses[i]).level,target);
+    const wild=plan('train:'+i);
+    assert.equal(wild.rareChance,.1);
+    assert.ok(wild.rareLevel>wild.level&&wild.level<=target);
+    for(const name of wild.pool)assert.ok(Object.hasOwn(species,name),name);
+    if(i===0)continue;
+    let previous=targets[i-1];
+    const n=2+Math.round(8*(i-1)/14);
+    for(let j=0;j<n;j++){
+      const id='route:'+(i-1)+(j?':'+j:'');
+      const rival=plan(id);
+      assert.equal(rival.district,i);
+      assert.ok(rival.level>=previous&&rival.level<=target,id);
+      assert.equal(plan('train:'+i,j).level,Math.max(1,rival.level-1));
+      previous=rival.level;rivals++;
+    }
+  }
+  assert.equal(rivals,90);
+  assert.equal(plan('train:16'),null);
+});
+test('training raises a Common starter from below the final boss to parity and beyond',()=>{
+  const {storyOpponentPlan:plan,applyMonsterXP,recordSquadBattleXP}=mapProgression();
+  function project(extra){
+    const m={level:1,xp:50,rarity:'Common',attack:18,defence:17};
+    let battles=0,wilds=0;
+    function win(id){
+      const a=plan(id);
+      if(a.training){
+        a.rare=++wilds%10===0;
+        if(a.rare)a.level=a.rareLevel;
+        a.names=[a.pool[a.rare?3:wilds%3]];
+      }else battles++;
+      const b={regionIndex:null,arenaEncounter:a,rivalSquad:!!a.trainer,xpLedger:new Map()};
+      for(const name of a.names){
+        const mythical=['Oaklord','Krakenor','Thundoraptor','Lavathan'].includes(name);
+        b.enemy={name,level:a.level,barcode:'BATTLE OPPONENT',rarity:mythical?'Mythical':a.rare?'Rare':'Common'};
+        recordSquadBattleXP(b,m,!!a.boss);
+      }
+      applyMonsterXP(m,b.xpLedger.get(m));
+    }
+    win('riven');win('escape:0');
+    const incidents=[null,'pier:voltrix','steps:coralith','cut:blazetail','fern:briarhorn','copper:ferravex','aurora:mask'];
+    for(let d=1;d<16;d++){
+      for(let n=0;n<2+Math.round(8*(d-1)/14);n++){
+        if(n===[null,1,2,2,3,3,4][d])win(incidents[d]);
+        win('route:'+(d-1)+(n?':'+n:''));
+      }
+      for(let n=0;n<extra;n++)win('train:'+d);
+      if(d===2){win('duel:rivenReef');win('duel:nella')}
+      if(d>1&&d<15)win(bosses[d]);
+      win('escape:'+d);
+    }
+    assert.equal(battles,128);
+    return m.level;
+  }
+  const levels=[0,2,3,5].map(project);
+  console.log('Common before Krakenor at 0/2/3/5 extra wins per route:',levels);
+  assert.ok(levels[0]>=78&&levels[0]<=83);
+  assert.ok(levels[1]>levels[0]&&levels[1]<90);
+  assert.ok(levels[2]>=88&&levels[2]<=92);
+  assert.ok(levels[3]>=93&&levels[3]<=97);
+});

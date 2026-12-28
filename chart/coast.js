@@ -757,7 +757,11 @@ function beastCard(d){
  const yy=b-rh*2-25;
  const clue=take?fieldNotes[d.kind]:known?book[d.kind].element+'  ·  '+book[d.kind].special:'Match its signal or defeat it to clear the area.';
  text(clue,cx,yy-23,15,take?aqua:gold,'center',700,w-32);
- button(x+15,yy,w-30,rh,take?'Continue':known?'Read field notes':'Match signal',take?closePanel:known?()=>openPanel('bond',{kind:d.kind,added:false}):()=>puzzle(d.kind));
+ // A cleared sighting stays off the map. Its field notes still offer local
+ // fights without replaying the sighting or the first-clear interaction.
+ const trainHere=take&&!previewMode&&progress.field?.wild.includes(d.kind)&&roamingHerd().some(o=>!o.flock&&o.kind===d.kind);
+ if(trainHere)button(x+15,yy,(w-38)/2,rh,'Train nearby',()=>{closePanel();towns.train()},'sea');
+ button(trainHere?cx+4:x+15,yy,trainHere?(w-38)/2:w-30,rh,take?'Continue':known?'Read field notes':'Match signal',take?closePanel:known?()=>openPanel('bond',{kind:d.kind,added:false}):()=>puzzle(d.kind));
  if(take)button(x+15,yy+rh+8,w-30,rh,'Field guide',()=>openPanel('guide'),'subtle');
  else button(x+15,yy+rh+8,w-30,rh,known?'Battle to clear':'Battle instead',()=>startBattle(d.kind),'subtle')
 }

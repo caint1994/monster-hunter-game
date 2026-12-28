@@ -169,7 +169,18 @@ test("shop verifies the active account and binds club contributions to the revie
   assert.deepEqual(calls,[{name:"scanborn_ascension_wallet",args:{p_expected_user:userId}},
     {name:"scanborn_ascension_shop",args:{p_expected_user:userId,p_item:"banner_night",p_action:"spend",
       p_request_id:giftId,p_expected_version:1,p_club:giftId}}]);
-  for (const invalid of [{equipped:{scanner:"scanner_aurora"}},{boostUntil:"2026-12-27T14:00:00Z"},
+  for (const [item,price,minutes] of [["boost30m",60,30],["boost",100,60],["boost3h",250,180],["boost24h",500,1440]]) {
+    const boostExpiresAt = new Date(Date.parse(data.serverTime)+minutes*60000).toISOString();
+    const fullHistory = [{kind:item,amount:-price,at:data.serverTime}];
+    const api = fixture({data:{...data,boostExpiresAt,fullHistory,status:"spent"}}).transport;
+    const receipt = await api.shopAction(userId,"spend",item,giftId,1);
+    assert.equal(receipt.boostUntil,boostExpiresAt);
+    assert.deepEqual(receipt.history,fullHistory);
+    await assert.rejects(api.shopAction(userId,"equip",item,giftId,1),/Invalid shop request/);
+    const bad = fixture({data:{...data,boostExpiresAt,fullHistory:[{...fullHistory[0],amount:-1}]}}).transport;
+    await assert.rejects(bad.shopWallet(userId),/Invalid token receipt/);
+  }
+  for (const invalid of [{boostExpiresAt:"2026-12-28T12:00:01Z"},{equipped:{scanner:"scanner_aurora"}},{boostUntil:"2026-12-27T14:00:00Z"},
     {club:{...data.club,banner:"banner_dawn"}},{rewards:[{...data.rewards[0],amount:999}]}]) {
     await assert.rejects(fixture({data:{...data,...invalid}}).transport.shopWallet(userId),/Invalid shop data/);
   }
