@@ -31,9 +31,14 @@ const fieldMenu=(()=>{
     ['market','Market','Browse the market for supplies.'],
     ['adventure','Adventures','Open The United Signal, elemental regions, expeditions and habitats.'],
     ['social','Community','Visit your Seeker Club or take part in the Community Hunt.'],
-    ['puzzles','Puzzles','Try all seven harbour puzzles with new combinations. Practice leaves your journey unchanged.'],
+    ['puzzles','Puzzles','Practise the harbour and reef puzzles with new combinations.'],
     ['dashboard','Dashboard','Open the original home screen for rewards, news and quick actions.'],
     ['back','Back','Return to the main menu.']
+  ];
+  const puzzleSets=[
+    ['harbour','Harbour','Seven puzzles from Genesis City, Sunwake Pier and Brinebell Cove.'],
+    ['moonwake','Moonwake','Seven puzzles from Coral Steps and Moonwake Reef. Earn Perfect Move flags on cleared puzzles.'],
+    ['previous','Back','Return to more options.']
   ];
   const social=[
     ['clubs','Seeker Clubs','Join a club or visit your club members.'],
@@ -63,7 +68,7 @@ const fieldMenu=(()=>{
     breeding:['#f0e9bf','M6 1H10V3H12V6H14V12H12V14H10V15H6V14H4V12H2V6H4V3H6Z','M6 4H9V7H6Z M9 9H13V12H9Z M4 10H6V12H4Z','#33b99c',''],
     dashboard:['#f4835e','M1 7L8 1L15 7V9H13V14H3V9H1Z','M4 8L8 5L12 8V13H4Z','#ffd48c','M7 10H9V14H7Z']
   };
-  const aliases={puzzles:'journal',team:'monsters',town:'dashboard',seeker:'star',missions:'star',training:'battles',reserve:'monsters',market:'bag',adventure:'journal',social:'monsters',clubs:'star',hunt:'battles',help:'journal',back:'close',previous:'close',more:'extra'};
+  const aliases={puzzles:'journal',harbour:'journal',moonwake:'star',team:'monsters',town:'dashboard',seeker:'star',missions:'star',training:'battles',reserve:'monsters',market:'bag',adventure:'journal',social:'monsters',clubs:'star',hunt:'battles',help:'journal',back:'close',previous:'close',more:'extra'};
   function glyph(key){
     const [outer,shape,inside,inner,mark]=art[aliases[key]||key];
     return '<svg aria-hidden="true" viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="'+outer+'" stroke="#24334a" stroke-width="1.6" d="'+shape+'"/><path fill="'+inner+'" d="'+inside+'"/><path fill="#263654" d="'+mark+'"/></svg>';
@@ -167,7 +172,8 @@ const fieldMenu=(()=>{
   function choose(key){
     if(key==='extra')return show(extra);
     if(key==='social')return show(social);
-    if(key==='previous')return show(extra,7);
+    if(key==='puzzles')return show(puzzleSets);
+    if(key==='previous')return show(extra,extra.findIndex(row=>row[0]===(current===puzzleSets?'puzzles':'social')));
     if(key==='back')return show(main,main.findIndex(row=>row[0]==='extra'));
     if(key==='save'){
       if(previewMode)return;
@@ -179,7 +185,8 @@ const fieldMenu=(()=>{
     }
     close();
     if(key==='close')return;
-    if(key==='puzzles')return harbourPuzzles.practice();
+    if(key==='harbour')return harbourPuzzles.practice();
+    if(key==='moonwake')return reefPuzzles.practice();
     if(key==='team')return towns.team();
     if(key==='train')return towns.train();
     if(key==='town')return towns.directory();

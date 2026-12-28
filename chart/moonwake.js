@@ -38,7 +38,7 @@ const moon=(()=>{
   ['Cache','Lab supply case',25,14],['Cache','Arena case',34,27],['Cache','Diver’s case',76,46],
   ['Seal','West tablet',35,54],['Seal','Heart of the ruins',45,55],['Seal','East tablet',55,54]
  ].map(([group,name,x,y],i)=>({group,kind:'moon'+group+i%3,n:i%3,x,y,name,type:'treasure',action:group==='Seal'?'Read':'Collect'}));
- const chest={kind:'moonVault',type:'treasure',name:'Sealed chest',group:'Vault',action:'Open',x:45,y:55};
+ const chest={kind:'moonVault',type:'treasure',name:'Sunken vault',group:'Vault',action:'Search',x:45,y:55};
  function items(){
   const s=state();
   return loot.filter(o=>o.group==='Seal'?progress.low&&!s.seals.includes(o.n):
@@ -78,14 +78,19 @@ const moon=(()=>{
   talk('marina',[low?'Both keys are in place. Raising the tide will cover the ruins, caverns and Moon Gate. You can lower it again whenever you like.':'The sluice is working. Let the water out to uncover the caverns, ruins and northern causeway.'],low?'Raise tide':'Lower tide',()=>changeTide(!low))
  }
  function changeTide(low){
-  if(scene!=='reef'||progress.wins.length!==2||(!state().unlocked&&(loose()||modal?.type!=='sluice'||!flow(modal.tiles).done)))return;
+  if(scene!=='reef'||progress.wins.length!==2)return;
+  // Once restored, the sluice stays usable at either tide, including on older journeys.
+  if(!state().unlocked){
+   if(!low||loose())return;
+   if(previewMode?modal?.type!=='sluice'||!flow(modal.tiles).done:!reefPuzzles.done(4))return
+  }
   const old=world;
   state().unlocked=true;progress.low=low;
   place('reef',44,30,'up');remember(true);sound('tower');
   openPanel('ebb',{old,started:now});sayLive(low?'Low tide. The Moon Gate and ruins are open.':'High tide. The ferries are sailing.')
  }
  function trail(){
-  return state().trace===0?goal('moonMara','Check the torn nets'):state().trace===1?goal('moonLab','Analyse the barcode'):goal('escapee','Stop Reefrazor')
+  return state().trace===0?goal('moonMara','Check the torn nets'):state().trace===1?goal('moonLab','Repair the barcode'):goal('escapee','Stop Reefrazor')
  }
  function trace(){
   if(!loose())return request('nets');
@@ -95,8 +100,9 @@ const moon=(()=>{
  }
  function research(){
   if(loose()&&state().trace===1){
+   if(!reefPuzzles.done(3))return reefPuzzles.open(3,research);
    state().trace=2;remember(true);sound('glass');
-   return talk('moonDoctor',['The reader found two signals. One belongs to Reefrazor. The other repeats the note from Sol’s shell.','Only the labels stamped with that black star are splitting open. Follow the ripples south of the sluice. I’ll warn Marina.'],'Track Reefrazor',()=>go('escapee'))
+   return talk('moonDoctor',['The star cuts across the ink, right where you joined the strips. Someone stamped it after the label was printed.','Only the labels marked with that black star are splitting open. Follow the ripples south of the sluice. I’ll warn Marina.'],'Track Reefrazor',()=>go('escapee'))
   }
   request('crystals')
  }
@@ -123,9 +129,10 @@ const moon=(()=>{
     '“A fourth knock from below.” The carving shows a huge fin propping up a city as the water rises.',
     '“A bell to lead them home.” Someone has carved a route out to sea, following a trail of lights.'][o.n];
    const open=s.seals.length===3;
-   talk('marina',[line,open?'The three stones answer each other. A chest has risen beside the centre tablet.':'Tablet '+s.seals.length+' of 3. Search the other terraces while the water is out.'],open?'Find the chest':'Keep exploring',open?()=>go('moonVault'):closePanel);return
+   talk('marina',[line,open?'Three numbers appear on the centre tablet. They tell us how far the buried chest lies from each stone.':'Tablet '+s.seals.length+' of 3. Search the other terraces while the water is out.'],open?'Search the vault':'Keep exploring',open?()=>go('moonVault'):closePanel);return
   }
   if(o.kind==='moonVault'&&progress.low&&s.seals.length===3&&!s.chest){
+   if(!previewMode&&!reefPuzzles.done(6))return reefPuzzles.open(6,()=>collect(o));
    s.chest=true;remember(true);sound('tower');request('ruins')
   }
  }
@@ -184,7 +191,7 @@ const moon=(()=>{
   crystals:['Glowing Fragments','Dr. Oriel','Five crystals in the caverns echo Sol’s shell. Bring me a shard from each vein so I can compare the signals.','2 Charged Essences · 200 XP','Four short pulses, then a long one. The anchor is calling for help.'],
   nets:['Broken Nets','Sailmaker Mara','Bring back rope from the western jetty, floats from the harbour and mesh from the east falls.','3 Healing Potions','There. The mended nets will keep stray boats away from the sluice.'],
   champion:['Reef Champion','Referee Finn','Win against both key holders, two local challengers and the two wardens who guard the ruins.','Rare Guardian Armour','Six wins! I’ll hang your pennant at the Moonlight Arena.'],
-  ruins:['Secrets of the Deep','Keeper Marina','Visit the three stone tablets below the sluice at low tide. Earn both wardens’ seals to reveal the chest.','Refined Essence · 2 Rare Crystals · Shield Capsule','A city under the reef, and something down there is still ringing a bell.']
+  ruins:['Secrets of the Deep','Keeper Marina','At low tide, earn both wardens’ seals. Read the three tablets below the sluice and use their clues to find the chest.','Refined Essence · 2 Rare Crystals · Shield Capsule','A city under the reef, and something down there is still ringing a bell.']
  };
  function entry(id){
   const s=state(),[title,owner,line,prize,thanks]=jobs[id];
