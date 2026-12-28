@@ -326,7 +326,8 @@ test('real native game and combat screen route every online control, replay atta
  assert.deepEqual(await page.evaluate(()=>['pvpTimer','pvpActionStatus','battleResultTitle'].map(id=>document.getElementById(id).textContent)),['Victory','Victory','Victory']);
 }));
 
-test('AI Seeker offer enters the native arena, replays boosts and replacement, then reveals the server record', {timeout:90000},()=>withNativeArena(async page=>{
+// Two full animated matches and a return to human PvP share this timeout.
+test('AI Seeker offer enters the native arena, replays boosts and replacement, then reveals the server record', {timeout:120000},()=>withNativeArena(async page=>{
  const storage=()=>page.evaluate(()=>['monsterCollection','monsterInventory','monsterDiscoveryExpansion'].map(k=>localStorage.getItem(k)));
  const initial=await storage();
  await page.evaluate(()=>{
