@@ -14,6 +14,11 @@ let origin;
 
 const migration = await readFile(new URL("supabase/migrations/20261217144500_gift_exact_species.sql", root), "utf8");
 const catalog = JSON.parse(migration.match(/select '(\{[\s\S]*?\})'::jsonb/)[1]);
+// Apply the same append-only catalogue change used by the database.
+const expansion = await readFile(new URL("supabase/migrations/20261228181000_knockturn.sql",root),"utf8");
+const knockturn = JSON.parse(expansion.match(/entry jsonb := '(\{[^'\n]+\})';/)[1]);
+assert.equal(knockturn.id, "knockturn");
+catalog.families.push(knockturn);
 const game = await readFile(new URL("script.js",root), "utf8");
 const expectedSpecies = Object.keys(JSON.parse(game.match(/const speciesProfiles=Object.freeze\((\{[^\n]+\})\);/)[1])).sort();
 const fixture = `
@@ -249,13 +254,13 @@ test("mobile inbox and developer preview fit without horizontal scrolling", asyn
 });
 
 
-test("all 52 canonical species appear by name on mobile and choice survives review", async () => {
+test("all 53 canonical species appear by name on mobile and choice survives review", async () => {
   const {page,context} = await visit("", true);
   try {
     await page.click("#giftDeveloperTab");
     assert.equal(await page.locator("#giftSpecies").isVisible(), true);
     const names = await page.locator("#giftSpecies option").evaluateAll(options => options.map(o=>o.value).filter(Boolean));
-    assert.equal(names.length, 52);
+    assert.equal(names.length, 53);
     assert.deepEqual([...names].sort(), expectedSpecies);
     await page.fill("#giftRecipient","player@example.test");
     await page.selectOption("#giftSpecies","Thundoraptor");
@@ -266,7 +271,12 @@ test("all 52 canonical species appear by name on mobile and choice survives revi
     await page.selectOption("#giftRarity","Legendary");
     await page.fill("#giftLevel","100");
     await page.click("#giftAddReward");
+    await page.selectOption("#giftSpecies","Knockturn");
+    await page.selectOption("#giftRarity","Common");
+    await page.fill("#giftLevel","50");
+    await page.click("#giftAddReward");
     await page.click("#giftReview");
+    assert.match(await page.locator("#giftPreviewRewards").innerText(),/Knockturn.*Common.*level 50/);
     assert.match(await page.locator("#giftPreviewRewards").innerText(),/Thundoraptor.*Mythical.*level 1/);
     assert.match(await page.locator("#giftPreviewRewards").innerText(),/Voltrix.*Legendary.*level 100/);
     assert.equal(await page.evaluate(()=>giftTest.sends.length),0);
@@ -275,7 +285,8 @@ test("all 52 canonical species appear by name on mobile and choice survives revi
     await page.waitForFunction(()=>!document.querySelector("#giftSentReceipt").hidden);
     assert.deepEqual(await page.evaluate(()=>giftTest.sends[0].rewards),[
       {type:"monster", familyId:"mythelectric",species:"Thundoraptor",rarity:"Mythical",level:1},
-      {type:"monster", familyId:"electric",species:"Voltrix",rarity:"Legendary",level:100}
+      {type:"monster", familyId:"electric",species:"Voltrix",rarity:"Legendary",level:100},
+      {type:"monster", familyId:"knockturn",species:"Knockturn",rarity:"Common",level:50}
     ]);
   } finally {await context.close();}
 });

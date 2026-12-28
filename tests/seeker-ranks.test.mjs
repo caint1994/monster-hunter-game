@@ -100,7 +100,10 @@ test("scan EXP follows the accepted random reward gate, with reduced EXP for mat
   const scan=section("async function processDailyScan(","function makeScanner(");
   const discover=section("function discoverMonster(","let scannerBusy");
   const denied=scan.indexOf('if (result.status!=="accepted")');
-  assert.ok(denied>=0&&denied<scan.indexOf("discoverMonster(rewardCode,result.day,barcode)"));
+  assert.ok(denied>=0);
+  for (const args of ["true,result.radiantToken","false,null"]) {
+    assert.ok(denied<scan.indexOf(`discoverMonster(rewardCode,result.day,barcode,${args},result.rosterVersion)`));
+  }
   assert.match(discover,/const duplicate=physicalBarcode!==barcode/);
   assert.ok(discover.indexOf("if(!addXP(duplicate,duplicateScanXP(duplicate.level),receipt))")<discover.indexOf("awardSeekerXP(5)"));
   assert.equal([...source.matchAll(/missionEvent\("scans",25\)/g)].length,4);
@@ -116,7 +119,7 @@ test("random scan claims credit 5 Seeker EXP for matching duplicates and 25 for 
   const register=async(barcode,request,locallyClaimed)=>{
     assert.equal(locallyClaimed,false);
     if(seen.has(barcode)){const prior=seen.get(barcode);return prior.request===request?{...prior.result,replayed:true}:outcome("already_scanned_today");}
-    const result={...outcome("accepted"),rewardCode:rewardCode(++id)};
+    const result={...outcome("accepted"),rewardCode:rewardCode(++id),rosterVersion:2};
     seen.set(barcode,{request,result});return result;
   };
   const noop=()=>{};
@@ -139,6 +142,7 @@ test("random scan claims credit 5 Seeker EXP for matching duplicates and 25 for 
     refreshScannerEnergy:noop,refreshScannerPanelBatch:noop,showFirstHuntDiscovery:noop
   });
   c.showSeekerScanXP=amount=>notices.push(amount);
+  vm.runInContext(section("function scanFamily(","if (testMode)"),c);
   vm.runInContext(section("function duplicateScanXP(","let scannerBusy")+section("function normalizeBarcode","  const energyDisplay")+section('const dailyScanKey',"  function showScanRejection")+section("async function processDailyScan(","function makeScanner("),c);
   saveFails=true;await c.processDailyScan(physical);
   assert.equal(c.hunterPoints(),0);assert.equal(c.collection[0].scannerReceipts,undefined);

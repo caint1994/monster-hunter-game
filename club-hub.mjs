@@ -238,7 +238,7 @@ export function createHub({find,request,requestHQ,requestRaid,seekerEnding,reque
       title(m.favourite||"No favourite yet"),note(styles[m.style])));
     const controls=[];
     if(mine){
-      const names=Object.keys(window.ScanbornMonsterPortraits||{}).sort();
+      const names=[...(window.ScanbornArtwork?.names||Object.keys(window.ScanbornMonsterPortraits||{}))].sort();
       const fav=pick("Favourite Scanborn",{"":"No favourite",...Object.fromEntries(names.map(n=>[n,n]))},m.favourite);
       fav.onchange=()=>identity.firstChild.replaceWith(portrait({...m,favourite:fav.value},"ch-face ch-large"));
       const style=pick("Your play style",styles,m.style);
@@ -421,7 +421,7 @@ export function createHub({find,request,requestHQ,requestRaid,seekerEnding,reque
     opening=true;
     try{
       notify("Opening headquarters…");
-      const {openHeadquarters}=await import("./club-hq.mjs?v=20261228-war1");
+      const {openHeadquarters}=await import("./club-hq.mjs?v=20261228-knockturn1");
       if(version!==before||data?.club?.id!==club||document.hidden||!shell.getClientRects().length)return;
       notify("");
       visit=openHeadquarters({

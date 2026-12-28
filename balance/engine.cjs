@@ -11,8 +11,25 @@ function part(from,to){
 function handler(prefix,name){
   return "const "+name+"=()=>{"+part(prefix,"\n});").slice(prefix.length)+"};";
 }
+function opponentRules(){
+  // Historical opponents drew one family and used the barcode for the species.
+  // Preserve the single random draw and let updateMonsterForm choose that name.
+  const live=part("function generateBattleOpponent(","function saveActiveRivalState(");
+  const draw=live.replace(/Math\.random\(\)\s*\*\s*49\b/,"Math.random()*(fullRoster?49:ordinaryFamilies.length)");
+  const result=draw.replace(/name:\s*(family\.forms\[slot.*?\.name),/,"name: fullRoster ? $1 : undefined,");
+  if(draw===live||result===draw)throw Error("Check historical opponent selection against generateBattleOpponent");
+  return result;
+}
 const rules=[
   part("const families = [","if (testMode)"),
+  // Keep the Phase 9 baseline matrix, campaign opponent pools and random
+  // streams fixed at the 52 species that generated the historical CSVs.
+  // These lists exist only inside this isolated simulation instance.
+  `if(!fullRoster){
+    for(const list of [families,ordinaryFamilies]){
+      for(let i=list.length-1;i>=0;i--)if(secondSignalFamilies.includes(list[i]))list.splice(i,1);
+    }
+  }`,
   part("const regions = Object.freeze([","let towerSelected=false;"),
   // Full-release balance coverage is independent of the public beta switch.
   "const PUBLIC_BETA_CONTENT_LIMITS=false;",
@@ -21,7 +38,7 @@ const rules=[
   part("function rivalStage(","function rivalVictoryCoins("),
   part("function standardStage(","function standardStatus("),
   part("function updateMonsterForm(","const masteryRanks="),
-  part("function generateBattleOpponent(","function saveActiveRivalState("),
+  opponentRules(),
   `function encounter(selectedSquad,{mode,number,replay=false}){
     const selectedBattleMonster=selectedSquad[0],tutorial=mode==="tutorial",wildEncounter=null,arenaEncounter=null;
     // Explicit simulation mode only; production authorization is not part of this adapter.
@@ -68,10 +85,10 @@ const rules=[
   part("const surgeBook=","function renderOverload(")
 ].join("\n");
 
-function simulate(mode){
+function simulate(mode,{fullRoster=false}={}){
   // INSERT_GAME_RULES
   const roster=families.flatMap(f=>f.forms.map(({name})=>({name,familyId:f.id,type:battleTypeNames[getBattleType(f.id)],types:battleElements({name,familyId:f.id}).map(t=>battleTypeNames[t])})));
-  if(roster.length!==52||new Set(roster.map(m=>m.name)).size!==52)throw Error("Check roster");
+  if(roster.length!==(fullRoster?53:52)||new Set(roster.map(m=>m.name)).size!==roster.length)throw Error("Check roster");
   const noop=()=>{},gearFor=(monster,kind)=>monster.simGear?.kind===kind?gearBonus(kind,monster.simGear.tier)/100:0,prestigeAchievements=()=>[];
   const updateBattleHealth=noop,updateBattleSignals=noop,renderArenaMonster=noop,renderSquadRoster=noop,syncActiveSquadUi=noop;
   const battleMatchup={},bossVisual=noop,enemyBattleMonster={classList:{add:noop}},squadSwitchPanel={},battleItemsPanel={};
@@ -106,8 +123,8 @@ function simulate(mode){
     const speed=battleSpeed;
     battleSpeed=m=>m===currentBattle.player?Math.round(speed(m)*1.2):speed(m);
   }
-  function build(index,level,trial,rarity="Common",gear=null){
-    const m={...roster[index],level,rarity,barcode:"BATTLE OPPONENT "+trial};
+  function build(index,level,trial,rarity="Common",gear=null,{radiant=false,barcode="BATTLE OPPONENT "+trial}={}){
+    const m={...roster[index],level,rarity,barcode,...(radiant?{radiant:true}:{})};
     if(gear!==null){
       if(!Object.hasOwn(gearBonuses,gear.kind)||!Number.isInteger(gear.tier)||gear.tier<0||gear.tier>4)throw Error("Invalid simulation gear");
       m.simGear=Object.freeze({...gear});
@@ -183,6 +200,10 @@ function simulate(mode){
     b.playerHeal=b.enemyHeal=0;
     return b;
   }
-  return {roster,build,fight,specialtyFight,specialties,profile,squadFight,campaignSetup,regions,standardStage,rivalStage,legacySpeciesNames};
+  const moveProfile=m=>({
+    physical:speciesMove(m),energy:speciesMove(m,true),powers:[speciesMovePower(m),speciesMovePower(m,true)],
+    surge:surgeFor(m),passives:passiveOptions(m).map(p=>p.id)
+  });
+  return {roster,build,fight,specialtyFight,specialties,profile,moveProfile,squadFight,campaignSetup,regions,standardStage,rivalStage,legacySpeciesNames};
 }
-module.exports=mode=>vm.compileFunction('"use strict"; return ('+simulate.toString().replace("// INSERT_GAME_RULES",()=>rules).replace("// INSERT_SQUAD_POLICY",()=>require("./squad-policy.cjs").toString())+")(mode);",["mode"],{filename:"scanborn-combat.js"})(mode);
+module.exports=(mode,options)=>vm.compileFunction('"use strict"; return ('+simulate.toString().replace("// INSERT_GAME_RULES",()=>rules).replace("// INSERT_SQUAD_POLICY",()=>require("./squad-policy.cjs").toString())+")(mode,options);",["mode","options"],{filename:"scanborn-combat.js"})(mode,options);

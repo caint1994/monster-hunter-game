@@ -22,6 +22,10 @@ const {default: EmbeddedPostgres} = await import(pathToFileURL(require.resolve('
 const {Client} = require('pg');
 const root = new URL('../', import.meta.url);
 const fixture = new URL('./gifting/auth-fixture.sql', import.meta.url);
+const knockturnMigration = '20261228181000_knockturn.sql';
+// The roster migration extends the exact-species gift catalogue as well as
+// the battle tables. Install it after both in the legacy upgrade exercise.
+const requiresGiftSchema = name => /gift/.test(name) || name === knockturnMigration;
 const ids = Object.freeze({
   developer: '10000000-0000-4000-8000-000000000001',
   alice: '10000000-0000-4000-8000-000000000002',
@@ -141,6 +145,9 @@ test('developer gifting on isolated PostgreSQL 17.6', {timeout: 120000}, async t
     await t.test(name, async () => {await reset(); await fn();});
   }
   async function applyMigration(client, filename) {
+    if (filename === knockturnMigration) {
+      await client.query(await readFile(new URL('./knockturn-db.fixture.sql', import.meta.url), 'utf8'));
+    }
     if (filename === '20261227210001_item_combat.sql') {
       const {installWildItemFixture}=await import('./pvp/item-combat.mjs');
       await installWildItemFixture(client);
@@ -247,8 +254,8 @@ test('developer gifting on isolated PostgreSQL 17.6', {timeout: 120000}, async t
     await check('catalog exposes exactly the supported game families and item identifiers', async () => {
       const catalog = await rpc('developer', 'scanborn_gift_catalog');
       assert.equal(catalog.bundleId, 'epic_legendary_trio');
-      assert.equal(new Set(catalog.families.map(f => f.id)).size, 20);
-      assert.equal(catalog.families.filter(f => !f.mythical).length, 16);
+      assert.equal(new Set(catalog.families.map(f => f.id)).size, 21);
+      assert.equal(catalog.families.filter(f => !f.mythical).length, 17);
       assert.equal(new Set(catalog.items.map(i => i.id)).size, 11);
       assert.ok(catalog.items.some(i => i.id === 'stat_specialAttack'));
       assert.deepEqual(catalog.rarities, ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary']);
@@ -327,12 +334,12 @@ test('developer gifting on isolated PostgreSQL 17.6', {timeout: 120000}, async t
       assert.equal((await rpc('alice', 'scanborn_pending_gifts')).length, 1);
     });
 
-    await check('all 52 exact species can be granted at both level boundaries without evolution', async () => {
+    await check('all 53 exact species can be granted at both level boundaries without evolution', async () => {
       const catalogue = await rpc('developer', 'scanborn_gift_catalog');
       const choices = catalogue.families.flatMap(f => f.species.map(species => ({type:'monster',familyId:f.id,species,rarity:f.mythical?'Mythical':'Epic'})));
       const source = await readFile(new URL('script.js',root), 'utf8');
       const gameNames = Object.keys(JSON.parse(source.match(/const speciesProfiles=Object.freeze\((\{[^\n]+\})\);/)[1])).sort();
-      assert.equal(choices.length,52);
+      assert.equal(choices.length,53);
       assert.deepEqual(choices.map(r=>r.species).sort(),gameNames);
       let revision=7;
       for (const level of [1,100]) {
@@ -351,7 +358,7 @@ test('developer gifting on isolated PostgreSQL 17.6', {timeout: 120000}, async t
         }
       }
       const result=await row();
-      assert.equal(JSON.parse(result.payload.data.monsterCollection).length,105);
+      assert.equal(JSON.parse(result.payload.data.monsterCollection).length,1+2*choices.length);
     });
 
     await check('exact species validation rejects spoofed names, wrong families and retired forms', async () => {
@@ -583,7 +590,7 @@ test('developer gifting on isolated PostgreSQL 17.6', {timeout: 120000}, async t
       try {
         const authSql = (await readFile(fixture, 'utf8')).replace(/^create role .*;\n/gm, '');
         await upgrade.query(authSql);
-        for (const filename of migrations.filter(name => !/gift/.test(name))) {
+        for (const filename of migrations.filter(name => !requiresGiftSchema(name))) {
           await applyMigration(upgrade, filename);
         }
         await upgrade.query(await readFile(new URL('./gifting/legacy-schema.sql', import.meta.url), 'utf8'));
@@ -597,7 +604,7 @@ test('developer gifting on isolated PostgreSQL 17.6', {timeout: 120000}, async t
         [oldGift, ids.developer, ids.alice, randomUUID(), JSON.stringify([{type: 'item', itemId: 'potion', quantity: 2}])]);
         const originalSave = (await upgrade.query('select * from public.player_saves')).rows;
         const originalGift = (await upgrade.query('select * from scanborn_gifting.gifts')).rows[0];
-        for (const filename of migrations.filter(name => /gift/.test(name))) {
+        for (const filename of migrations.filter(requiresGiftSchema)) {
           await applyMigration(upgrade, filename);
         }
         assert.deepEqual((await upgrade.query('select * from public.player_saves')).rows, originalSave);

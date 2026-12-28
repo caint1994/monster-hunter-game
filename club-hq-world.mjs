@@ -119,7 +119,7 @@ export function createWorld({canvas,club,spawn,onPlace,onPerson,onLocation,onMov
         if(p.you)me=a;
       }
       const name=p.favourite;
-      if(name&&!art.has(name)&&Object.hasOwn(window.ScanbornMonsterPortraits||{},name)){
+      if(name&&!art.has(name)){
         const src=window.ScanbornArtwork?.portrait(name,false)?.src;
         if(src){const image=new Image();image.decoding="async";image.src=src;art.set(name,image)}
       }

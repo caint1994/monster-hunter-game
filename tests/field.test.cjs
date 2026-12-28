@@ -25,7 +25,7 @@ function game(){
 }
 test("all species pairs have bounded factors and 24 duals are searchable by both types",()=>{
   const {c}=game();
-  assert.equal(c.roster.length,52);
+  assert.equal(c.roster.length,53);
   let count=0;
   for(const m of c.roster){
     const types=c.battleElements(m);

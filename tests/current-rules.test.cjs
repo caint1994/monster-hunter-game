@@ -10,9 +10,10 @@ function fn(name,next){
  if(name==="normalizeBarcode"){let depth=0,open=source.indexOf("{",start);for(let i=open;i<source.length;i++){if(source[i]==="{")depth++;else if(source[i]==="}"&&--depth===0)return source.slice(start,i+1);}}
  return source.slice(start,end);
 }
+const rosterRules=source.slice(source.indexOf("const families = ["),source.indexOf("  if (testMode) {",source.indexOf("const families = [")));
 const ctx=vm.createContext({statCrystalKeys:["hp","attack","defence","specialAttack","specialDefence","speed"],ordinaryFamilies:Array.from({length:16},(_,i)=>({id:"ordinary"+i})),mythicalFamilies:Array.from({length:4},(_,i)=>({id:"myth"+i})),gearNames:Object.fromEntries(["fang","armour","core","amulet","amplifier","orb","relic","charm"].map(x=>[x,x])),rarityXP:{Common:100,Uncommon:125,Rare:150,Epic:175,Legendary:200,Mythical:250},rewardLedger:new Set(),expansion:{claims:{}},collection:[],donatedMonsters:[]});
 vm.runInContext([
- fn("rewardHash","function discoveryHash"),fn("discoveryHash","function barcodeClaimed"),
+ rosterRules,fn("rewardHash","function discoveryHash"),fn("discoveryHash","function barcodeClaimed"),
  fn("barcodeClaimed","// Discovery expansion"),fn("expansionReward","function uniqueDiscoveryCount"),
  fn("uniqueDiscoveryCount","function showExpansionReward"),fn("rareDiscoveryReward","function rewardForBarcode"),fn("rewardForBarcode","function restoreWildEncounter"),
  fn("normalizeBarcode","function makeScanner"),fn("getStageName","function getXPRequired"),
@@ -233,7 +234,7 @@ function hatchContext(){
   try { c.gameStorage.setItem("monsterCollection", JSON.stringify(next)); return true; }
   catch { return false; }
  };
- vm.runInContext(fn("rewardHash","function barcodeClaimed")+fn("mysteryEggMonster","function guardianName"),c);
+ vm.runInContext(rosterRules+fn("rewardHash","function barcodeClaimed")+fn("mysteryEggMonster","function guardianName"),c);
  return c;
 }
 test("mythical awakening requires 50 essence and cannot duplicate or celebrate failed saves",()=>{
@@ -530,14 +531,14 @@ test("arena milestone rewards are gated, saved once and retryable after failed s
  assert.equal(c.arenaMilestoneClaimed(250),true);assert.equal(c.arenaMilestoneClaimed(350),true);
 });
 
-test("all 52 species specialties have stable unlocks, bounded tradeoffs and compatible saved slots",()=>{
+test("all 53 species specialties have stable unlocks, bounded tradeoffs and compatible saved slots",()=>{
  const roster=Object.keys(JSON.parse(source.match(/const speciesProfiles=Object\.freeze\((\{.*\})\);/)[1]));
  const c=vm.createContext({expansion:{moves:{}},combatCondition:()=>null,gearFor:()=>0,speciesMove:()=>"Basic"});
  const start=source.indexOf("const coreMoves="),end=source.indexOf("function useCoreMove(",start);
  vm.runInContext(source.slice(start,end)+"\nthis.base=coreMoves;this.specialties=speciesMoveSpecializations;",c);
- assert.equal(roster.length,52);
+ assert.equal(roster.length,53);
  assert.deepEqual(Object.keys(c.specialties).sort(),roster.sort());
- assert.equal(new Set(Object.values(c.specialties).map(x=>x.name)).size,52);
+ assert.equal(new Set(Object.values(c.specialties).map(x=>x.name)).size,53);
  for(const name of roster){
   const m={name,level:100,barcode:name},key=c.specialties[name].key,base=c.base[key],move=c.moveDefinition(m,key);
   for(const field of ["level","energy","pierce","priority","effect"])assert.equal(move[field],base[field],name+" "+field);
@@ -585,14 +586,14 @@ test("species specialties use actual Signal cost, power, gain and stable animati
  assert.equal(missed,"");
 });
 
-test("all 52 second tactical specialties preserve saved slots and trade power for effects",()=>{
+test("all 53 second tactical specialties preserve saved slots and trade power for effects",()=>{
  const roster=Object.keys(JSON.parse(source.match(/const speciesProfiles=Object\.freeze\((\{.*\})\);/)[1]));
  const c=vm.createContext({expansion:{moves:{}},combatCondition:()=>null,gearFor:()=>0,speciesMove:()=>"Basic"});
  const start=source.indexOf("const coreMoves="),end=source.indexOf("function useCoreMove(",start);
  vm.runInContext(source.slice(start,end)+"\nthis.base=coreMoves;this.first=speciesMoveSpecializations;this.second=speciesTacticalMoves;",c);
- assert.equal(roster.length,52);
+ assert.equal(roster.length,53);
  assert.deepEqual(Object.keys(c.second).sort(),roster.slice().sort());
- assert.equal(new Set([...Object.values(c.first),...Object.values(c.second)].map(move=>move.name)).size,104);
+ assert.equal(new Set([...Object.values(c.first),...Object.values(c.second)].map(move=>move.name)).size,106);
  for(const name of roster){
   const m={name,level:100,barcode:name},key=c.second[name].key,base=c.base[key],move=c.moveDefinition(m,key);
   assert.equal(c.speciesSpecialties(m).length,2);
@@ -794,7 +795,7 @@ test("donated monsters lose their saved presets without affecting other monsters
 });
 
 test("recommended move sets cover the roster, all unlock levels and equipment without changing saved kits",()=>{
- const engine=require("../balance/engine.cjs")();
+ const engine=require("../balance/engine.cjs")(undefined,{fullRoster:true});
  const kinds=["fang","armour","core","amulet","amplifier","orb","relic","charm","lens","scope"];
  const expansion={claims:Object.fromEntries(kinds.map(kind=>[kind,{kind:"equipment",gear:kind,tier:4}])),
   equipped:{},moves:{"example":["physical","slam","energy","breaker"]},movePresets:{}};
@@ -805,7 +806,7 @@ test("recommended move sets cover the roster, all unlock levels and equipment wi
   source.slice(source.indexOf("const coreMoves="),source.indexOf("function useCoreMove("))+
   fn("recommendMoveLoadout","function battleKitPanel"),c);
  let specialized=0,styleChanges=0,gearChanges=0;
- for(let i=0;i<52;i++)for(const level of [1,5,10,15,20,30,40,60,80,100]){
+ for(let i=0;i<engine.roster.length;i++)for(const level of [1,5,10,15,20,30,40,60,80,100]){
   const m=engine.build(i,level,0),base=c.recommendMoveLoadout(m,"","role");
   for(const style of ["role","offence","signal"])for(const code of ["",...kinds]){
    const r=c.recommendMoveLoadout(m,code,style);
@@ -831,7 +832,7 @@ test("recommended move sets cover the roster, all unlock levels and equipment wi
 });
 
 test("loadout comparison uses the same recommendations and calculates neutral metrics without mutating saves",()=>{
- const engine=require("../balance/engine.cjs")();
+ const engine=require("../balance/engine.cjs")(undefined,{fullRoster:true});
  const kinds=["fang","armour","core","amulet","amplifier","orb","relic","charm","lens","scope"];
  const expansion={claims:Object.fromEntries(kinds.map(gear=>[gear,{kind:"equipment",gear,tier:4}])),moves:{},equipped:{}};
  const before=JSON.stringify(expansion);
@@ -843,7 +844,7 @@ test("loadout comparison uses the same recommendations and calculates neutral me
  vm.runInContext(source.slice(source.indexOf("const gearBonuses="),source.indexOf("let expansion=",source.indexOf("const gearBonuses=")))+
   source.slice(source.indexOf("const coreMoves="),source.indexOf("function useCoreMove("))+
   fn("recommendMoveLoadout","function battleKitPanel"),c);
- for(let i=0;i<52;i++)for(const level of [1,5,10,15,20,30,40,60,80,100]){
+ for(let i=0;i<engine.roster.length;i++)for(const level of [1,5,10,15,20,30,40,60,80,100]){
   const m=engine.build(i,level,0);
   for(const code of ["",...kinds]){
    const r=c.recommendMoveLoadout(m,code,"role"),v=c.summarizeMoveLoadout(m,r.keys,code);

@@ -11,14 +11,13 @@ function extract(name,next){
   return source.slice(start,end);
 }
 const context=vm.createContext({
-  ordinaryFamilies:Array.from({length:16},(_,i)=>({id:"ordinary"+i})),
-  mythicalFamilies:Array.from({length:4},(_,i)=>({id:"myth"+i})),
   statCrystalKeys:["hp","attack","defence","specialAttack","specialDefence","speed"],
   gearNames:{fang:"fang",armour:"armour",core:"core",amulet:"amulet",amplifier:"amplifier",orb:"orb",relic:"relic",charm:"charm"},
   uniqueDiscoveryCount:()=>0,
   monsterStats:()=>({hp:75,attack:45,defence:35,specialAttack:35,specialDefence:30,speed:30})
 });
 const snippets=[
+  source.slice(source.indexOf("const families = ["),source.indexOf("if (testMode)",source.indexOf("const families = ["))),
   extract("rewardHash","function discoveryHash"),
   extract("discoveryHash","function barcodeClaimed"),
   extract("rareDiscoveryReward","function rewardForBarcode"),

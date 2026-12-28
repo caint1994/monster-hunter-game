@@ -135,7 +135,24 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
   }
   // Pin only the scanner's random reward seed so each scenario remains reproducible.
   // Production uses crypto.getRandomValues without this fixture.
-  const fixtureSeeds={"9900000000011":[62,176,257],"9900000000097":[1,21,45],"9900000000141":[37,43,47],"9900000000219":[51,72,81],"5901234123457":[80,142,330],"9900000000851":[88,104,119],"9900000000028":[48,69,109],"9900000000059":[182,313,445],"9900000000004":[33,105,106],"9900000010157":[66,145,149],"9900000010829":[9,29,100],"9900000010393":[103,191,349],"9900000010331":[6,113,117],"9900000010140":[4,25,95],"9900000010249":[64,111,143]};
+  const fixtureSeeds={
+    "9900000000011":[608,1023,1029],
+    "9900000000097":[1,21,45],
+    "9900000000141":[37,43,47],
+    "9900000000219":[51,72,81],
+    "5901234123457":[347,449,572],
+    "9900000000851":[88,104,119],
+    "9900000000028":[48,69,109],
+    "9900000000059":[182,313,445],
+    "9900000000004":[33,105,106],
+    "9900000010157":[2174,1016,438],
+    "9900000010829":[10,196,1184],
+    "9900000010393":[410,694,662],
+    "9900000010331":[346,675,49],
+    "9900000010140":[518,615,938],
+    "9900000010249":[92,1196,212],
+    "9900000011000":[54,70,300]
+  };
   let fixturePhysical="",fixtureRequest=0;
   const fixtureSeedCounts=new Map();
   class Scanner {
@@ -233,6 +250,13 @@ function createGame(saved = JSON.stringify([monster]), search = "", random = nul
 }
 
 
+// Pin only the first draw to a particular opponent. Later rolls continue to
+// drive the original rarity, effective level, accuracy and enemy decisions.
+function againstSlot(slot,roll){
+  let first=true;
+  return ()=>{if(!first)return roll;first=false;return (slot+.5)/49;};
+}
+
 async function startGame(app) {
   app.browserWindow.showSection("battleSection");
   await app.el("arenaModeButton").click();
@@ -312,7 +336,7 @@ test("guard adds energy and halves the next enemy attack", async () => {
 });
 
 test("Rift Breaker costs 55 Signal; cannot fire without enough energy", async () => {
-  const app = createGame(undefined, "", () => 0.25);
+  const app = createGame(undefined, "", againstSlot(20, 0.25)); // Cragclaw
   await startGame(app);
   const hpBefore = app.el("enemyHealthText").textContent;
   await app.el("breakerButton").click();
@@ -351,10 +375,10 @@ test("level-50 special remains once-per-battle and cannot instantly end a match"
 });
 
 test("a tactical elemental strategy wins while preserving XP and replay", async () => {
-  // Fire's elemental attacks counter an Earth opponent.
+  // Cragclaw is a fixed opponent for the elemental attack and reward checks.
   const fighter = { ...monster, level: 50, attack: 200,
     defence: 70, rarity: "Legendary" };
-  const app = createGame(JSON.stringify([fighter]), "", () => 0.25);
+  const app = createGame(JSON.stringify([fighter]), "", againstSlot(20,0.25));
   await startGame(app);
   assert.equal(app.el("battleResult").style.display, "none");
   for (let i=0; i<40 && app.el("battleResult").style.display !== "block"; i++) {
@@ -379,7 +403,7 @@ test("a verified EXP Booster doubles a saved arena victory once, excludes wild b
   const fighter={...monster,level:50,attack:200,defence:70,rarity:"Legendary"};
   async function victory(active){
     const clock={now:100};
-    const app=createGame(JSON.stringify([fighter]),"",()=>0.25,null,null,null,null,null,null,{shopTest:clock});
+    const app=createGame(JSON.stringify([fighter]),"",againstSlot(20,0.25),null,null,null,null,null,null,{shopTest:clock});
     const shop=app.browserWindow.shopTest;
     if(active)shop.applyShopWallet({serverTime:"2026-12-27T00:00:00Z",boostUntil:"2026-12-27T01:00:00Z"});
     assert.equal(shop.shopBattleMultiplier({arenaEncounter:{boss:true}}),active?2:1);
@@ -421,7 +445,7 @@ test("defeat awards no XP and disables battle controls", async () => {
 
 test("max-level monsters can win using elemental strategy without extra XP", async () => {
   const fighter = { ...monster, level: 100, xp: 0, attack: 210, defence: 80, rarity: "Legendary" };
-  const app = createGame(JSON.stringify([fighter]), "", () => 0.25);
+  const app = createGame(JSON.stringify([fighter]), "", againstSlot(20,0.25));
   await startGame(app);
   for (let i=0; i<14 && app.el("battleResult").style.display !== "block"; i++) {
     if (!app.el("elementalButton").disabled) {
@@ -483,7 +507,7 @@ test("extremely strong high-level monsters cannot finish a balanced fight in two
 test("spamming Quick Strike against a strong rival now risks defeat", async () => {
   const fighter = { ...monster, level: 100, xp: 0,
     attack: 500, defence: 110, rarity: "Legendary" };
-  const app = createGame(JSON.stringify([fighter]), "", () => 0.88);
+  const app = createGame(JSON.stringify([fighter]), "", againstSlot(14, 0.88)); // Razorfinn
   await startGame(app);
   let clicks = 0;
   while (clicks < 12 && app.el("battleResult").style.display !== "block") {
@@ -511,9 +535,9 @@ test("Lightning Surge is capped so a huge attack stat cannot one-shot", async ()
 });
 
 test("elemental advantages still matter with high attack stats and damage pacing", async () => {
-  const fighter = { ...monster, level: 70, attack: 240, defence: 100 };
+  const fighter = { ...monster, name: "Emberfang", level: 70, attack: 240, defence: 100 };
   async function elementDamage(random) {
-    const app = createGame(JSON.stringify([fighter]), "", () => random);
+    const app = createGame(JSON.stringify([fighter]), "", random);
     await startGame(app);
     const enemyMaximum = Number(app.el("enemyHealthText").textContent.split(" / ")[1].split(" ")[0]);
     await app.el("attackButton").click();
@@ -522,8 +546,8 @@ test("elemental advantages still matter with high attack stats and damage pacing
     const after = Number(app.el("enemyHealthText").textContent.split(" / ")[0]);
     return (before - after) / enemyMaximum;
   }
-  const advantage = await elementDamage(0.25); // Nature is Earth, weak to Fire
-  const resisted = await elementDamage(0.10);  // Water resists Fire
+  const advantage = await elementDamage(againstSlot(3,0.4)); // Mossback, weak to Pyro
+  const resisted = await elementDamage(againstSlot(1,0.4)); // Tideclaw resists Pyro
   assert.ok(advantage > resisted + 0.05,
     "Elemental advantage should deal meaningfully more damage: " +
       advantage + " vs " + resisted);
@@ -532,7 +556,7 @@ test("elemental advantages still matter with high attack stats and damage pacing
 test("Rift Breaker deals more damage than Quick Strike under stat-based rules", async () => {
   const fighter = { ...monster, level: 90, attack: 500,
     defence: 95, rarity: "Legendary" };
-  const app = createGame(JSON.stringify([fighter]), "", () => 0.46);
+  const app = createGame(JSON.stringify([fighter]), "", againstSlot(23, 0.46)); // Gustrel
   await startGame(app);
   const initial = Number(app.el("enemyHealthText").textContent.split(" / ")[0]);
   await app.el("attackButton").click();
@@ -549,7 +573,7 @@ test("Rift Breaker deals more damage than Quick Strike under stat-based rules", 
 });
 
 test("enemy disruptor uses Signal Jam after charging Signal", async () => {
-  const app = createGame(JSON.stringify([{...monster, familyId:"electric"}]), "", () => 0.6);
+  const app = createGame(JSON.stringify([{...monster, familyId:"electric"}]), "", againstSlot(9, 0.6)); // Ferravex
   await startGame(app);
   assert.equal(app.el("enemySignalText").textContent, "20 / 100");
   await app.el("attackButton").click();
@@ -644,7 +668,7 @@ test("Guard has a distinct visible feedback state", async () => {
 test("Victory displays a purely decorative burst alongside preserved XP rewards", async () => {
   const fighter = { ...monster, level: 50, attack: 200,
     defence: 70, rarity: "Legendary" };
-  const app = createGame(JSON.stringify([fighter]), "", () => 0.25);
+  const app = createGame(JSON.stringify([fighter]), "", againstSlot(20,0.25));
   await startGame(app);
   for (let i=0; i<12 && app.el("battleResult").style.display !== "block"; i++) {
     if (!app.el("elementalButton").disabled) {
@@ -678,14 +702,14 @@ function bestiaryCards(app, familyIndex = 0) {
 test("BornDex counts unique discoveries and groups cards by battle type", () => {
   const app=createGame();
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryCount").textContent,"1 / 52 discovered");
+  assert.equal(app.el("bestiaryCount").textContent,"1 / 53 discovered");
   assert.equal(app.el("bestiaryPercent").textContent,"2% complete");
   assert.equal(app.el("bestiaryList").children.length,13);
   const cards=app.el("bestiaryList").children.flatMap(group=>group.children[1].children);
-  assert.equal(cards.length,76);
+  assert.equal(cards.length,77);
   const revealed=cards.filter(card=>card.className==="dex-card discovered");
   assert.equal(new Set(revealed.map(card=>card.children[1].textContent)).size,1);
-  assert.equal(cards.filter(card=>card.className==="dex-card locked").length,76-revealed.length);
+  assert.equal(cards.filter(card=>card.className==="dex-card locked").length,77-revealed.length);
   assert.equal(app.storage.get("monsterBestiary"),undefined);
 });
 
@@ -695,10 +719,10 @@ test("level changes never unlock independent species or edit collection XP", () 
   const before = JSON.parse(app.storage.get("monsterCollection"))[0].xp;
   app.browserWindow.showSection("bestiarySection");
   const fire = bestiaryCards(app);
-  assert.equal(app.el("bestiaryCount").textContent, "1 / 52 discovered");
+  assert.equal(app.el("bestiaryCount").textContent, "1 / 53 discovered");
   assert.equal(fire.filter(card => card.className === "dex-card discovered").length, 1);
   assert.equal(fire.filter(card => card.className === "dex-card locked").length, fire.length - 1);
-  assert.equal(app.el("bestiaryCount").textContent, "1 / 52 discovered");
+  assert.equal(app.el("bestiaryCount").textContent, "1 / 53 discovered");
   assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp, before);
 });
 
@@ -711,7 +735,7 @@ test("training does not unlock other standalone species", async () => {
   const savedName=JSON.parse(app.storage.get("monsterCollection"))[0].name;
   assert.deepEqual(JSON.parse(app.storage.get("monsterBestiary")),[savedName]);
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryCount").textContent, "1 / 52 discovered");
+  assert.equal(app.el("bestiaryCount").textContent, "1 / 53 discovered");
   assert.equal(bestiaryCards(app).filter(card=>card.className==="dex-card discovered").length,1);
 });
 
@@ -719,7 +743,7 @@ test("previously discovered independent species remain recorded after a collecti
   const app = createGame(JSON.stringify([monster]), "", null,
     JSON.stringify(["Smokewraith", "Mourveil"]));
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryCount").textContent, "3 / 52 discovered");
+  assert.equal(app.el("bestiaryCount").textContent, "3 / 53 discovered");
   await app.restore([{ ...monster, name: "Tideclaw", familyId: "water", barcode: "5012340000133", level: 26 }]);
   app.browserWindow.showSection("bestiarySection");
   const seen = JSON.parse(app.storage.get("monsterBestiary"));
@@ -727,7 +751,7 @@ test("previously discovered independent species remain recorded after a collecti
   assert.ok(seen.includes("Mourveil"));
   assert.ok(seen.includes(JSON.parse(createGame(JSON.stringify([monster])).storage.get("monsterCollection"))[0].name));
   assert.ok(seen.some(name => ["Tideclaw","Riptalon","Abyssalord","Razorfinn","Coralith","Reefrazor","Aquavelle","Pearlora","Tidalume"].includes(name)));
-  assert.equal(app.el("bestiaryCount").textContent, "4 / 52 discovered");
+  assert.equal(app.el("bestiaryCount").textContent, "4 / 53 discovered");
 });
 
 test("undiscovered filter shows only locked species and an empty state at 100%", () => {
@@ -783,11 +807,12 @@ test("undiscovered filter shows only locked species and an empty state at 100%",
     "Lavathan",
     "Krakenor",
     "Oaklord",
-    "Thundoraptor"
+    "Thundoraptor",
+    "Knockturn"
   ];
   const app = createGame(undefined, "", null, JSON.stringify(allForms));
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryCount").textContent, "52 / 52 discovered");
+  assert.equal(app.el("bestiaryCount").textContent, "53 / 53 discovered");
   assert.equal(app.el("bestiaryProgress").style.width, "100%");
   app.el("bestiaryFilter").value = "missing";
   for (const event of app.el("bestiaryFilter").listeners.change || []) event();
@@ -803,7 +828,7 @@ test("undiscovered filter shows only locked species and an empty state at 100%",
 test("a corrupt Bestiary history does not overwrite the saved collection or history", () => {
   const app = createGame(JSON.stringify([monster]), "", null, "{broken");
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryCount").textContent, "1 / 52 discovered");
+  assert.equal(app.el("bestiaryCount").textContent, "1 / 53 discovered");
   assert.equal(app.storage.get("monsterBestiary"), "{broken");
   assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].barcode, barcode);
 });
@@ -820,10 +845,10 @@ test("Bestiary tab and accessible form filter are present in HTML", () => {
 });
 
 
-test("a completely new player sees 52 hidden identities across 13 types without creating a collection", () => {
+test("a completely new player sees 53 hidden identities across 13 types without creating a collection", () => {
   const app = createGame("[]");
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryCount").textContent, "0 / 52 discovered");
+  assert.equal(app.el("bestiaryCount").textContent, "0 / 53 discovered");
   assert.equal(app.el("bestiaryProgress").style.width, "0%");
   assert.equal(app.el("bestiaryList").children.length, 13);
   assert.ok(bestiaryCards(app).every(card =>
@@ -842,7 +867,7 @@ test("new barcode collection records the discovered form without exposing evolut
   assert.equal(learned.length, 1);
   assert.equal(learned[0], "Infernodrake");
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryCount").textContent, "1 / 52 discovered");
+  assert.equal(app.el("bestiaryCount").textContent, "1 / 53 discovered");
   const cards=app.el("bestiaryList").children.flatMap(group=>group.children[1].children);
   assert.equal(cards.filter(card=>card.className==="dex-card discovered").length,2);
   assert.ok(cards.some(card=>card.children[1]?.textContent==="Infernodrake"));
@@ -1693,7 +1718,7 @@ test("existing saved fire monster retains its original level, stats and barcode"
   assert.equal(saved.defence, 18);
   assert.equal(saved.barcode, barcode);
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryCount").textContent, "1 / 52 discovered");
+  assert.equal(app.el("bestiaryCount").textContent, "1 / 53 discovered");
 });
 
 test("all six additional families can be randomly discovered and added to collection", async () => {
@@ -1708,7 +1733,52 @@ test("all six additional families can be randomly discovered and added to collec
     assert.equal(saved.level, 1);
     assert.equal(savedEncounter(app).scanOrigins[saved.barcode], family.code);
     app.browserWindow.showSection("bestiarySection");
-    assert.equal(app.el("bestiaryCount").textContent, "1 / 52 discovered");
+    assert.equal(app.el("bestiaryCount").textContent, "1 / 53 discovered");
+  }
+});
+
+const knockturnReward="0299770000543";
+test("the scanner collects and restores both forms of Knockturn",async()=>{
+  const physical="9900000011000";
+  for(const radiant of [false,true]){
+    const app=createGame("[]","",null,null,null,null,null,null,null,radiant?{
+      guestScanRoll:async()=>({
+        radiant:true,rosterVersion:2,rewardCode:knockturnReward,
+        token:"01234567-0123-4123-8123-"+knockturnReward.slice(-12)
+      })
+    }:{});
+    await scanFixture(app,physical);
+    const roster=savedMonsters(app);
+    assert.equal(roster.length,1,app.el("status").textContent);
+    const [m]=roster;
+    assert.equal(m.name,"Knockturn");
+    assert.equal(m.familyId,"knockturn");
+    assert.equal(m.barcode,knockturnReward);
+    assert.equal(!!m.radiant,radiant);
+    assert.equal(m.level,1);
+    assert.equal(savedEncounter(app).scanOrigins[knockturnReward],physical);
+    assert.ok(findText(app.el("monsterPanel"),"SCANBORN COLLECTED!").disabled);
+    const reopened=createGame(app.storage.get("monsterCollection"));
+    assert.deepEqual(savedMonsters(reopened).map(m=>[m.name,!!m.radiant]),[["Knockturn",radiant]]);
+    reopened.browserWindow.showSection("bestiarySection");
+    assert.equal(reopened.el("bestiaryCount").textContent,"1 / 53 discovered");
+  }
+});
+
+test("both forms of Knockturn can activate Bell Ringer once at level 50",async()=>{
+  const name="Knockturn";
+  for(const radiant of [false,true]){
+    const fighter={...monster,barcode:knockturnReward,familyId:"knockturn",name,radiant,level:50,attack:100,defence:65};
+    const app=createGame(JSON.stringify([fighter]),"",againstSlot(23,0.46));
+    await startGame(app);
+    const button=app.el("specialButton");
+    assert.equal(button.disabled,false,name);
+    assert.ok(button.textContent.includes("BELL RINGER"),name);
+    await button.click();
+    assert.equal(button.disabled,true,name);
+    assert.equal(app.el("battleTurnText").textContent,"TURN 2",name);
+    const saved=savedMonsters(app)[0];
+    assert.deepEqual([saved.name,!!saved.radiant,saved.xp],[name,radiant,fighter.xp]);
   }
 });
 
@@ -1721,7 +1791,7 @@ test("levelling independent species never triggers an evolution", () => {
       assert.equal(saved.name,JSON.parse(createGame(JSON.stringify([{...fighter,level:1}])).storage.get("monsterCollection"))[0].name);
       assert.equal(saved.familyId,family.id);
       app.browserWindow.showSection("bestiarySection");
-      assert.equal(app.el("bestiaryCount").textContent,"1 / 52 discovered");
+      assert.equal(app.el("bestiaryCount").textContent,"1 / 53 discovered");
     }
   }
 });
@@ -1755,11 +1825,11 @@ test("Psychic BornDex lists independent monsters without evolution stages", () =
   const app=createGame(JSON.stringify([fighter]),"",null,JSON.stringify(["Nebuloom"]));
   app.browserWindow.showSection("bestiarySection");
   const cards=app.el("bestiaryList").children.flatMap(group=>group.children[1].children);
-  assert.equal(cards.length,76);
-  assert.equal(app.el("bestiaryCount").textContent,"1 / 52 discovered");
+  assert.equal(cards.length,77);
+  assert.equal(app.el("bestiaryCount").textContent,"1 / 53 discovered");
 });
 
-test("all 52 standalone species can fill the complete Bestiary", () => {
+test("all 53 standalone species can fill the complete Bestiary", () => {
   const allForms = [
     "Emberfang",
     "Blazetail",
@@ -1812,12 +1882,13 @@ test("all 52 standalone species can fill the complete Bestiary", () => {
     "Lavathan",
     "Krakenor",
     "Oaklord",
-    "Thundoraptor"
+    "Thundoraptor",
+    "Knockturn"
   ];
-  assert.equal(new Set(allForms).size,52);
+  assert.equal(new Set(allForms).size,53);
   const app=createGame("[]","",null,JSON.stringify(allForms));
   app.browserWindow.showSection("bestiarySection");
-  assert.equal(app.el("bestiaryCount").textContent,"52 / 52 discovered");
+  assert.equal(app.el("bestiaryCount").textContent,"53 / 53 discovered");
   assert.equal(app.el("bestiaryPercent").textContent,"100% complete");
   assert.equal(app.el("bestiaryList").children.length,13);
 });
@@ -1956,7 +2027,7 @@ test("BornDex labels use battle types without revealing undiscovered monster nam
   assert.equal(light.children[0].children[1].textContent, "0 / 7 discovered");
   assert.equal(light.children[1].children.length, 7);
   assert.ok(light.children[1].children.every(card=>card.children[1].textContent==="Undiscovered"));
-  assert.equal(app.el("bestiaryCount").textContent, "0 / 52 discovered");
+  assert.equal(app.el("bestiaryCount").textContent, "0 / 53 discovered");
 });
 
 test("battle arena shows both combat type and original family", async () => {
@@ -2143,11 +2214,12 @@ test("wild enemy scans persist before reveal with no skip button", async () => {
   assert.equal(JSON.parse(app.storage.get("monsterCollection"))[0].xp,4);
 });
 test("starting a wild battle preserves the pending barcode and opponent", async () => {
-  const app=createGame();
+  // The generated enemy is Coralith, which shares a family with the revealed Reefrazor.
+  const app=createGame(undefined,"",againstSlot(30,0.5));
   await beginWildFixture(app);
   assert.equal(savedEncounter(app).pendingWildBarcode,"0299770000338");
   assert.equal(app.el("battleSection").style.display,"block");
-  assert.match(app.el("enemyBattleMonster").children[1].textContent,/Razorfinn|Coralith|Reefrazor|Aquavelle|Pearlora|Tidalume/);
+  assert.match(app.el("enemyBattleMonster").children[1].textContent,/^Reefrazor • Level /);
 });
 test("navigation and photo scans cannot bypass a pending encounter", async () => {
   const app=createGame();
@@ -2501,7 +2573,7 @@ test("wild barcode fights remain one-enemy encounters even if rival mode was cho
   await app.el("startBattleButton").click();
   assert.equal(app.el("rivalRoster").hidden,true);
   assert.equal(app.el("rivalRoster").children.length,0);
-  assert.match(app.el("enemyBattleMonster").children[1].textContent,/Razorfinn|Coralith|Reefrazor|Aquavelle|Pearlora|Tidalume/);
+  assert.match(app.el("enemyBattleMonster").children[1].textContent,/^Reefrazor • Level /);
   assert.equal(savedEncounter(app).pendingWildBarcode,"0299770000338");
 });
 
@@ -2834,10 +2906,10 @@ test("V100 sprite frame offsets and strip positions are deterministic",()=>{cons
    }
  });
 
- test("All 52 permanent species have distinct six-stat profiles",()=>{
-   const e=require("../balance/engine.cjs")();
+ test("All 53 permanent species have distinct six-stat profiles",()=>{
+   const e=require("../balance/engine.cjs")(undefined,{fullRoster:true});
    const profiles=e.roster.map((_,i)=>Object.values(e.profile(e.build(i,50,0)).stats));
-   assert.equal(new Set(profiles.map(String)).size,52);
+   assert.equal(new Set(profiles.map(String)).size,53);
    assert.ok(profiles.every(row=>row.length===6&&row.every(n=>Number.isInteger(n)&&n>0)));
  });
 
@@ -2860,7 +2932,7 @@ test("V100 sprite frame offsets and strip positions are deterministic",()=>{cons
 
  test("V117.2 training allocation is bounded and legacy saves default to zero",()=>{const start=script.indexOf("function trainingAllocation("),end=script.indexOf("function monsterStats(",start);const ctx=vm.createContext({});vm.runInContext(script.slice(start,end),ctx);assert.equal(Object.values(ctx.trainingAllocation({})).reduce((a,b)=>a+b,0),0);const a=ctx.trainingAllocation({statTraining:{hp:100,attack:10,defence:10,speed:10,specialAttack:-5}});assert.equal(a.hp,10);assert.equal(a.speed,0);assert.equal(Object.values(a).reduce((x,y)=>x+y,0),30);});
 
- test("52 standalone species retain their own physical and energy moves",()=>{
+ test("53 standalone species retain their own physical and energy moves",()=>{
    const ctx=vm.createContext({testMode:false});
    const block=(a,b)=>script.slice(script.indexOf(a),script.indexOf(b,script.indexOf(a)));
    vm.runInContext(block("const families = [","if (testMode)")+block("function getFamily(","function getStageName(")+block("const speciesMoves=","const MAX_SIGNAL")+";this.roster=families;",ctx);
@@ -2871,7 +2943,7 @@ test("V100 sprite frame offsets and strip positions are deterministic",()=>{cons
      names.add(move);
      assert.equal(ctx.speciesMove({...monster,level:100},special),move);
    }
-   assert.equal(names.size,104);
+   assert.equal(names.size,106);
  });
 
  test("V118 physical elemental damage uses physical stats and type advantage",()=>{const p=script.indexOf("function getMoveDamage("),q=script.indexOf("function powerStrikeDamage(",p);const ctx=vm.createContext({monsterStats:m=>m.stats,getRole:()=>"neutral",gearFor:()=>0,geneBonus:()=>0,elementMultiplier:()=>2});vm.runInContext(script.slice(p,q),ctx);const a={level:50,stats:{attack:100,specialAttack:10}},b={stats:{defence:50,specialDefence:50}};assert.equal(ctx.getMoveDamage(a,b,1,false,false,true),2*ctx.getMoveDamage(a,b));assert.ok(ctx.getMoveDamage(a,b,1,false,false,true)>ctx.getMoveDamage(a,b,1,true));});
@@ -2897,7 +2969,7 @@ test("V120.6 shared upgrade limits, practice persistence and crystal refunds",()
  assert.equal(monster.statTraining.attack,10);assert.equal(monster.statPractice.attack,37);
 });
 
-test("Base move powers are stable across levels",()=>{const p=script.indexOf("const speciesMovePowers="),q=script.indexOf("const MAX_SIGNAL",p);const ctx=vm.createContext({getMoveDamage:(a,b,p)=>p});vm.runInContext(script.slice(p,q)+";this.powers=speciesMovePowers;",ctx);assert.equal(Object.keys(ctx.powers).length,20);for(const familyId of Object.keys(ctx.powers))for(const special of [false,true]){const a={familyId,level:1},b={familyId,level:25};assert.equal(ctx.speciesMovePower(b,special)-ctx.speciesMovePower(a,special),0);assert.equal(ctx.standardMoveDamage(b,{},special),ctx.standardMoveDamage(a,{},special));}});
+test("Base move powers are stable across levels",()=>{const p=script.indexOf("const speciesMovePowers="),q=script.indexOf("const MAX_SIGNAL",p);const ctx=vm.createContext({getMoveDamage:(a,b,p)=>p});vm.runInContext(script.slice(p,q)+";this.powers=speciesMovePowers;",ctx);assert.equal(Object.keys(ctx.powers).length,21);for(const familyId of Object.keys(ctx.powers))for(const special of [false,true]){const a={familyId,level:1},b={familyId,level:25};assert.equal(ctx.speciesMovePower(b,special)-ctx.speciesMovePower(a,special),0);assert.equal(ctx.standardMoveDamage(b,{},special),ctx.standardMoveDamage(a,{},special));}});
 
  test("V122 damage conditions are battle-local and modify only the relevant stat",()=>{const p=script.indexOf("function getMoveDamage("),q=script.indexOf("function powerStrikeDamage(",p);const ctx=vm.createContext({monsterStats:m=>m.stats,getRole:()=>"neutral",gearFor:()=>0,geneBonus:()=>0,elementMultiplier:()=>1});vm.runInContext(script.slice(p,q),ctx);const a={level:50,stats:{attack:100,specialAttack:100}},b={stats:{defence:50,specialDefence:50}};const normal=ctx.getMoveDamage(a,b),special=ctx.getMoveDamage(a,b,1,true);const conditions=new Map([[a,{kind:"disruption"}],[b,{kind:"armour break"}]]);assert.ok(ctx.getMoveDamage(a,b,1,false,false,false,conditions)>normal);assert.ok(ctx.getMoveDamage(a,b,1,true,false,true,conditions)<special);assert.equal(ctx.getMoveDamage(a,b),normal);});
 
@@ -3129,7 +3201,7 @@ test("V128.4 role formation and passive combat bonuses",()=>{
  const ctx=vm.createContext({monsterStats:m=>m.stats,gearFor:()=>0,geneBonus:()=>0,elementMultiplier:()=>1});
  vm.runInContext(script.slice(p,q)+script.slice(a,b)+";this.roles=familyRoles;",ctx);
  const counts={};for(const role of Object.values(ctx.roles))counts[role]=(counts[role]||0)+1;
- assert.equal(Object.keys(counts).length,4);assert.equal(Object.values(counts).reduce((x,y)=>x+y,0),20);
+ assert.equal(Object.keys(counts).length,4);assert.equal(Object.values(counts).reduce((x,y)=>x+y,0),21);
  assert.equal(ctx.roleFormation(["fire","water","nature"]),"versatile");
  assert.equal(ctx.roleFormation(["fire","electric","shadow"]),"mastery");
  assert.equal(ctx.roleFormation(["fire","electric","water"]),"");
@@ -3855,3 +3927,7 @@ test("Radiants preserve high potential, raise low rolls to five and boost all si
 
 // Run the same-species solo challenge in the battle regression job.
 require("./legendary-trial.cjs");
+// Exercise the new species in the same CI job as the live battle loop.
+require("./knockturn-db.test.cjs");
+require("./knockturn-motion.test.cjs");
+require("./knockturn-balance.test.cjs");
