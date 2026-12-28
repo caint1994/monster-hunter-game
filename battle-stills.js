@@ -106,7 +106,7 @@ function register(name,moves,names,dims,frame,makeRadiant){
  variants.delete(name);
  refresh();
 }
-// Slot 21 is a dedicated role attack. Only victory and defeat end playback.
+// Slot 21 is a dedicated role action. Only victory and defeat end playback.
 const terminal=i=>i===19||i===20;
 const attacking=i=>(i>0&&i<16)||i===21;
 function start(p,index,delay=0,from=0,cinema=false){
@@ -136,7 +136,8 @@ function sample(p,ms){
   if(terminal(i)){p.settled=true;t=end-.01}
   else{p.index=0;p.at=now();p.from=0;p.cinema=false;t=0}
  }
- const pose=r.frame(r.moves[p.index],t,p.g,p.draw,p.index);
+ // Rigs with separate moving parts and shadow doubles reuse their decoded sheet.
+ const pose=r.frame(r.moves[p.index],t,p.g,p.draw,p.index,p.sheet);
  // Both forms can share this registration. Swap the two paint passes only
  // after selecting a normal pose, outside the Radiant adapter.
  if(pose.ownEffects||r.radiant||!w.ScanbornNormalFX)return pose;
@@ -220,7 +221,7 @@ function move(target,source,title){
  let i=p.rig.lookup.get(key);
  if(key==='soul drain')i=12;
  if(own){
-  if(i===12&&p.rig.moves[i].self===true){if(p.rig.moves[i].guard)p.guardUntil=now()+3100}
+  if((i===12||i===21)&&p.rig.moves[i].self===true){if(p.rig.moves[i].guard)p.guardUntil=now()+3100}
   else if(i===12&&/guard|healing|^starfall shift$/.test(key)){if(key.includes('guard'))p.guardUntil=now()+3100}
   else if(/guard|block|brace|shield|fortify|firewall/.test(key)){i=16;p.guardUntil=now()+3100}
   else if(/heal|reconstruct|renewal|reboot|focus|amplify|battery|accelerate/.test(key)){
@@ -292,11 +293,11 @@ async function scanner(img,canvas){
   const move=rig.moves[i];
   const t=i===0?(ms/1000)%move.duration:
     ms<600?move.contact*ms/600:move.contact+(move.duration-move.contact)*C((ms-600)/720);
-  const f=rig.frame(move,t,g,draw,i),{k,width}=f;
-  if(radiant)return {k,x:f.x,y:f.y,width,height:width,sw:296,sh:296,
+  const f=rig.frame(move,t,g,draw,i,atlas),{k,width,detail}=f;
+  if(radiant)return {k,detail,x:f.x,y:f.y,width,height:width,sw:296,sh:296,
     sx:k%rig.columns*300+2,sy:Math.floor(k/rig.columns)*300+2};
   const [sw,sh]=rig.dims[k],height=width*sh/sw;
-  return {k,x:f.x+(width/2-(f.rightInset??width/2)),y:f.y+146-height/2,width,height,sw,sh,
+  return {k,detail,x:f.x+(width/2-(f.rightInset??width/2)),y:f.y+146-height/2,width,height,sw,sh,
     sx:k%5*448+3,sy:Math.floor(k/5)*448+3};
  }
  const ref=pose(0,0),air=ember||['Emberfang','Prismwing','Zephyris','Gustrel','Luminala','Tempestalon','Nebuloom','Astralume','Solmystra','Mourveil','Cindergeist','Smokewraith','Psionyx'].includes(name);
@@ -365,18 +366,26 @@ async function scanner(img,canvas){
   const s=pose(attack?1:0,elapsed),wave=still||attack?0:Math.sin(elapsed*(air?.0039:.0032));
   const prep=attack?P(ms,55,290,325,485):0,hit=attack?P(ms,313,605,660,1075):0;
   const zoom=attack?1-.27*(1-R(ms,0,240))-.08*prep+.17*hit:1;
-  const z=ember?1.32*zoom:Math.min(scale*zoom,(attack?496:457)/Math.max(s.width,s.height));
+  const reach=s.detail?.reach||0;
+  const z=ember?1.32*zoom:Math.min(scale*zoom,(attack?496:457)/Math.max(s.width+reach,s.height),
+    reach?432/s.height:Infinity);
   const width=s.width*z,height=s.height*z;
   // Keep the original foot registration and compress the arena's horizontal travel.
   const cx=256+20*prep-23*hit-(s.x-ref.x)*(attack?.091:.55);
   const cy=252+(s.y-ref.y)*scale*(attack?.52:.84)+wave*(air?8:2.8)+10*prep-10*hit;
-  const x=ember?cx-width/2:Math.max(6,Math.min(size-width-6,cx-width/2));
+  const x=ember?cx-width/2:Math.max(6+reach*z,Math.min(size-width-6,cx-width/2));
   const y=ember?cy-height/2:Math.max(6,Math.min(size-height-6,cy-height/2));
   g.setTransform(canvas.width/size,0,0,canvas.height/size,0,0);
   g.clearRect(0,0,size,size);
   g.save();g.imageSmoothingQuality='high';
   if(attack)streaks(ms);
   g.drawImage(atlas,s.sx,s.sy,s.sw,s.sh,x,y,width,height);
+  // Reproject only the actor's details into the scanner camera. Keep
+  // attack trails, opponents and all other battle effects off this canvas.
+  if(!still&&s.detail){
+   g.save();g.translate(x+width/2,y+height/2);g.scale(-z,z);g.translate(-s.x,-s.y);
+   s.detail.draw(g,atlas);g.restore();
+  }
   if(attack)contact(ms);
   g.restore();
   canvas.dataset.pose=String(s.k);

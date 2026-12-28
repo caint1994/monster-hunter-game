@@ -15,7 +15,7 @@ function opponentRules(){
   // Historical opponents drew one family and used the barcode for the species.
   // Preserve the single random draw and let updateMonsterForm choose that name.
   const live=part("function generateBattleOpponent(","function saveActiveRivalState(");
-  const draw=live.replace(/Math\.random\(\)\s*\*\s*49\b/,"Math.random()*(fullRoster?49:ordinaryFamilies.length)");
+  const draw=live.replace(/Math\.random\(\)\s*\*\s*53\b/,"Math.random()*(fullRoster?53:ordinaryFamilies.length)");
   const result=draw.replace(/name:\s*(family\.forms\[slot.*?\.name),/,"name: fullRoster ? $1 : undefined,");
   if(draw===live||result===draw)throw Error("Check historical opponent selection against generateBattleOpponent");
   return result;
@@ -88,7 +88,7 @@ const rules=[
 function simulate(mode,{fullRoster=false}={}){
   // INSERT_GAME_RULES
   const roster=families.flatMap(f=>f.forms.map(({name})=>({name,familyId:f.id,type:battleTypeNames[getBattleType(f.id)],types:battleElements({name,familyId:f.id}).map(t=>battleTypeNames[t])})));
-  if(roster.length!==(fullRoster?53:52)||new Set(roster.map(m=>m.name)).size!==roster.length)throw Error("Check roster");
+  if(roster.length!==(fullRoster?57:52)||new Set(roster.map(m=>m.name)).size!==roster.length)throw Error("Check roster");
   const noop=()=>{},gearFor=(monster,kind)=>monster.simGear?.kind===kind?gearBonus(kind,monster.simGear.tier)/100:0,prestigeAchievements=()=>[];
   const updateBattleHealth=noop,updateBattleSignals=noop,renderArenaMonster=noop,renderSquadRoster=noop,syncActiveSquadUi=noop;
   const battleMatchup={},bossVisual=noop,enemyBattleMonster={classList:{add:noop}},squadSwitchPanel={},battleItemsPanel={};

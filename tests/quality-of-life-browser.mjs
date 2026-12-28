@@ -394,7 +394,7 @@ test("locked game mode, region and expedition explain real remaining requirement
   await page.locator("#trainingCentreContent button").first().click();
   assert.match(await page.locator("#trainingCentreContent").textContent(),/Next training point unlocks at Level 3/);
   await page.evaluate(()=>window.showSection("bestiarySection"));
-  assert.match(await page.locator(".bestiary-intro").textContent(),/53 Scanborn across 13 types/);
+  assert.match(await page.locator(".bestiary-intro").textContent(),/57 Scanborn across 13 types/);
   assert.doesNotMatch(await page.locator(".bestiary-intro").textContent(),/evolv|baby|standalone species|standalone Scanborn/i);
   assert.deepEqual(errors,[]);
  }finally{await context.close();}
@@ -488,7 +488,7 @@ test("home long-term objectives show actual discovery, species, ladders, rank an
   const rows=dashboard.locator(".home-objective-row");
   assert.equal(await rows.count(),6);
   assert.match(await rows.filter({hasText:"Lifetime discoveries"}).textContent(),/3 \/ 25/);
-  assert.match(await rows.filter({hasText:"BornDex completion"}).textContent(),/\d+ \/ 53/);
+  assert.match(await rows.filter({hasText:"BornDex completion"}).textContent(),/\d+ \/ 57/);
   assert.match(await rows.filter({hasText:"Mythical guardians"}).textContent(),/0 \/ 4/);
   for(const bar of await rows.locator("progress").all())assert.ok(await bar.evaluate(el=>el.max>0&&el.value<=el.max));
   await rows.filter({hasText:"Mythical guardians"}).getByRole("button").click();

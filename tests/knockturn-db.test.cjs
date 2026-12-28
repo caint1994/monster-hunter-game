@@ -6,10 +6,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
-const sql = read('supabase/migrations/20261228181000_knockturn.sql');
+const sql = read('supabase/migrations/20261228181000_knockturn.sql')+'\n'+
+  read('supabase/migrations/20261228211500_four_scanborn.sql');
 const js = read('script.js');
 const declarations = ['speciesBaseStats','specialAbilities','familyBattleTypes',
-  'openingPower','secondaryTypes','familyRoles','passivePool','speciesMovePowers','speciesMoves',
+  'openingPower','maturePower','secondaryTypes','familyRoles','passivePool','speciesMovePowers','speciesMoves',
   'moveConditions','speciesMoveSpecializations','speciesTacticalMoves','surgeBook'];
 function gameFunction(name) {
   const start = js.indexOf('  function '+ name + '(');
@@ -29,9 +30,9 @@ const game = vm.runInNewContext([
 ].join('\n'));
 const added = [...sql.matchAll(/\$new\$([\s\S]*?)\$new\$/g)].map(r=>r[1]);
 function mapFor(prefix) {
-  const line = added.find(value => value.startsWith(prefix));
-  assert.ok(line, prefix);
-  return JSON.parse(line.slice(line.indexOf('{'),-1)+'}');
+  const lines = added.filter(value => value.startsWith(prefix));
+  assert.ok(lines.length, prefix);
+  return Object.assign({}, ...lines.map(line => JSON.parse(line.slice(line.indexOf('{'),-1)+'}')));
 }
 const moves = mapFor('moves constant');
 const powers = mapFor('powers constant');
@@ -43,53 +44,64 @@ const legacyStats = mapFor('bases constant');
 const array = values => 'array['+values.map(v=>"'"+v+"'").join(',')+']';
 const clone = o => JSON.parse(JSON.stringify(o));
 
-test('Knockturn matches the private server catalogue',()=>{
-  const species='Knockturn';
-  const family=species.toLowerCase();
-  const stats=clone(game.speciesBaseStats[species]);
-  const types=[game.familyBattleTypes[family],game.secondaryTypes[species]].filter(Boolean);
-  const role=game.familyRoles[family];
-  const passives=game.passivePool[family][0].split(' ');
-  assert.equal(game.families[20].id,family);
-  assert.equal(game.families[20].forms[0].name,species);
-  assert.ok(sql.includes("('138.10.1','"+species+"',array["+stats.join(',')+"])"));
-  assert.ok(sql.includes("('138.10.1','"+species+"','"+family+"',20,0,"+
-    array(types)+",'"+role+"',"+array(passives)+")"));
-  assert.deepEqual(types,['shadow']);
-  assert.deepEqual(legacyStats[species],stats);
-  assert.equal(game.openingPower[species],3);
-  assert.equal(mapFor('opening constant')[species],game.openingPower[species]);
-  assert.deepEqual(powers[family],clone(game.speciesMovePowers[family]));
-  for(const index of [0,3]) assert.equal(moves[family][index],game.speciesMoves[family][index]);
-  assert.equal(specials[family],game.specialAbilities[family].name);
-  assert.deepEqual(personal[species],clone(game.speciesMoveSpecializations[species]));
-  assert.deepEqual(tactical[species],clone(game.speciesTacticalMoves[species]));
-  const [name,effect,power]=game.surgeBook[species];
-  const energy=['heal','slow','drain','siphon','defence'].includes(effect);
-  assert.deepEqual(surges[species],{name,effect,power,energy});
-  const condition='"'+family+'":"'+game.moveConditions[family]+'"';
-  assert.equal(added.filter(x=>x.includes(condition)).length,3,
-    'energy condition in PvP, wild player turns and wild counterattacks');
-});
+const singleStage = [
+  ['Knockturn',['shadow']], ['Rimebell',['frost','psychic']],
+  ['Frillure',['leaf','toxic']], ['Wreckhelm',['undead','metal']], ['Hypnook',['shadow','psychic']]
+];
+for(const [i, [species, expectedTypes]] of singleStage.entries()){
+  test(species+' matches the private server catalogue',()=>{
+    const index=20+i;
+    const family=species.toLowerCase();
+    const stats=clone(game.speciesBaseStats[species]);
+    const types=[game.familyBattleTypes[family],game.secondaryTypes[species]].filter(Boolean);
+    const role=game.familyRoles[family];
+    const passives=game.passivePool[family][0].split(' ');
+    assert.equal(game.families[index].id,family);
+    assert.equal(game.families[index].forms[0].name,species);
+    assert.ok(sql.includes("('138.10.1','"+species+"',array["+stats.join(',')+"])"));
+    assert.ok(sql.includes("('138.10.1','"+species+"','"+family+"',"+index+",0,"+
+      array(types)+",'"+role+"',"+array(passives)+")"));
+    assert.deepEqual(types,expectedTypes);
+    assert.deepEqual(legacyStats[species],stats);
+    if(index===20) assert.equal(game.openingPower[species],3);
+    else assert.equal(mapFor('mature constant')[species],game.maturePower[species]);
+    assert.equal(mapFor('opening constant')[species],game.openingPower[species]);
+    assert.deepEqual(powers[family],clone(game.speciesMovePowers[family]));
+    for(const index of [0,3]) assert.equal(moves[family][index],game.speciesMoves[family][index]);
+    assert.equal(specials[family],game.specialAbilities[family].name);
+    assert.deepEqual(personal[species],clone(game.speciesMoveSpecializations[species]));
+    assert.deepEqual(tactical[species],clone(game.speciesTacticalMoves[species]));
+    const [name,effect,power]=game.surgeBook[species];
+    const energy=['heal','slow','drain','siphon','defence'].includes(effect);
+    assert.deepEqual(surges[species],{name,effect,power,energy});
+    const condition='"'+family+'":"'+game.moveConditions[family]+'"';
+    const conditionMaps=added.filter(x=>x.startsWith(`'{"knockturn":"blindness"`)).slice(-3);
+    assert.equal(conditionMaps.filter(x=>x.includes(condition)).length,3,
+      'energy condition in PvP, wild player turns and wild counterattacks');
+  });
+}
 
 test('All ordinary slots are reachable without rescanning into a Mythical',()=>{
   const wild = new Set(), ordinary = new Set();
   for (let i=0;i<3000;i++){
     const code=String(1000000000000+i), hash=game.discoveryHash(code+'family');
-    const slot=hash%49, index=slot<48?slot%16:20;
+    const old=hash%49, slot=hash%53;
+    const index=slot<48?slot%16:20+(slot-48);
     assert.equal(game.scanFamily(hash,1),game.families[hash%16]);
-    const picked=game.scanFamily(hash,2);
+    assert.equal(game.scanFamily(hash,2),game.families[old<48?old%16:20]);
+    const picked=game.scanFamily(hash,3);
+    assert.equal(game.scanFamily(hash),picked);
     assert.equal(picked,game.families[index]);
     assert.ok(!picked.id.startsWith('myth'));
     const j=slot<48?game.rewardHash(code+':'+picked.id)%3:0;
     ordinary.add(picked.forms[j].name);
-    const k=(game.rewardHash(code)>>>9)%49;
-    const expected=game.families[k<48?k%16:20].forms[k<48?Math.floor(k/16):0];
+    const k=(game.rewardHash(code)>>>9)%53;
+    const expected=game.families[k<48?k%16:20+(k-48)].forms[k<48?Math.floor(k/16):0];
     const enemy=game.generateWildEncounter(code);
     assert.equal(enemy.name,expected.name);
     assert.ok(!enemy.familyId.startsWith('myth'));
     wild.add(enemy.name);
   }
-  assert.equal(wild.size,49);
+  assert.equal(wild.size,53);
   assert.deepEqual(ordinary,wild);
 });
