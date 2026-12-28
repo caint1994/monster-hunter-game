@@ -9652,6 +9652,7 @@ function selectBattleMode(mode) {
 
   function discoveryReveal(rarity,visual=null){
     playGameSound(String(rarity).toLowerCase());
+    if(globalThis.window?.ScanbornEncounter?.active())return;
     const visuals=globalThis.window?.ScanbornDiscoveryFX;
     if(visuals){
       if(visual?.kind&&visuals.expansion(monsterPanel,visual,rarity))return;
@@ -9987,6 +9988,7 @@ function selectBattleMode(mode) {
     monsterPanel.style.display="block";
     scannerRevealBody.append(monsterPanel);
     try{
+      globalThis.window?.ScanbornEncounter?.start(scannerRevealDialog,monsterPanel,scannerRevealNext);
       scannerRevealDialog.showModal();
       scannerRevealActive=true;
       if(destination==="battleSection")globalThis.window?.ScanbornMusic?.scene("wild",true);
@@ -9994,6 +9996,7 @@ function selectBattleMode(mode) {
       scannerRevealNext.focus?.({preventScroll:true});
       return true;
     }catch{
+      globalThis.window?.ScanbornEncounter?.stop();
       revealHome.insertBefore(monsterPanel,revealAnchor?.parentNode===revealHome?revealAnchor:null);
       monsterPanel.style.display=revealDisplay;
       return false;
@@ -10001,6 +10004,7 @@ function selectBattleMode(mode) {
   }
   function finishScannerReveal(){
     if(!scannerRevealActive)return;
+    globalThis.window?.ScanbornEncounter?.stop();
     scannerRevealActive=false;
     const destination=revealDestination;
     globalThis.window?.ScanbornMusic?.scene(destination==="battleSection"?"wild":destination==="firstHuntSection"?"home":"scanner",true);

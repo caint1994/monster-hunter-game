@@ -1,0 +1,95 @@
+/* Only a real Scanborn gets a full-field reveal. Loot keeps its existing dialog. */
+#scannerRevealDialog[open][data-scan-phase]{
+ --scan-ink:#5ef1eb;--scan-atmos:#0d2840;
+ background:radial-gradient(ellipse at center 42%,var(--scan-atmos),#081424 54%,#050c17 96%);
+ font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+}
+#scannerRevealDialog[data-scan-phase][data-rarity="wild"]{--scan-ink:#ff7963;--scan-atmos:#32202f}
+#scannerRevealDialog[data-scan-phase]:has(.scan-target[data-radiant]){--scan-ink:#ffe396;--scan-atmos:#251e44}
+#scannerRevealDialog[data-scan-phase]::before{
+ content:"";position:absolute;pointer-events:none;inset:0;opacity:.15;
+ background-image:linear-gradient(#6aaed044 1px,transparent 1px),linear-gradient(90deg,#6aaed044 1px,transparent 1px);
+ background-size:32px 32px;background-position:center center;
+ mask-image:linear-gradient(transparent,#000 25%,#000 60%,transparent);
+}
+#scannerRevealDialog[open][data-scan-phase="warning"]{
+ background:radial-gradient(ellipse at center 43%,#4e1520 0%,#200e19 47%,#0c0a13 79%);
+}
+#scannerRevealDialog[data-scan-phase="warning"]::before{
+ background-image:linear-gradient(#ff9e792c 1px,transparent 1px),linear-gradient(90deg,#ff9e792c 1px,transparent 1px);opacity:.45
+}
+#scannerRevealDialog[data-scan-phase] .scan-device{
+ display:flex;position:relative;flex:none;justify-content:space-between;align-items:center;
+ width:min(100%,530px);margin:0 auto;padding:calc(26px + env(safe-area-inset-top)) 22px 18px;
+}
+#scannerRevealDialog .scan-device img{display:block;width:123px;height:auto;max-width:44%;padding:0;margin:0;filter:none}
+#scannerRevealDialog .scan-device span{display:flex;gap:8px;align-items:center;color:var(--scan-ink);font:700 10px/1.4 Arial,sans-serif;text-transform:uppercase;letter-spacing:.17em}
+#scannerRevealDialog .scan-device span::before{content:"";width:17px;height:14px;background:repeating-linear-gradient(90deg,currentColor 0 3px,transparent 3px 5px);clip-path:polygon(0 72%,25% 72%,25% 48%,51% 48%,51% 25%,81% 25%,81% 0,100% 0,100% 100%,0 100%)}
+#scannerRevealDialog .scan-warning{position:absolute;inset:0;pointer-events:none;display:grid;place-items:center;z-index:2}
+#scannerRevealDialog .scan-warning canvas{position:relative;display:block;width:min(100vw,440px,64dvh);height:auto;max-height:84dvh;aspect-ratio:390/510}
+#scannerRevealDialog[data-scan-phase="warning"] :is(#scannerRevealBody,.scanner-reveal-footer),
+#scannerRevealDialog[data-scan-phase="lock"][data-rarity="wild"] :is(#scannerRevealBody,.scanner-reveal-footer){visibility:hidden!important}
+#scannerRevealDialog[data-scan-phase="warning"] #monsterPanel,#scannerRevealDialog[data-scan-phase="lock"][data-rarity="wild"] #monsterPanel{display:none!important}
+#scannerRevealDialog[data-scan-phase] #scannerRevealBody{padding:4px max(12px,env(safe-area-inset-right)) 4px max(12px,env(safe-area-inset-left))}
+#scannerRevealDialog[data-scan-phase] #monsterPanel{gap:10px;overflow:visible;max-height:none}
+#scannerRevealDialog .scan-kicker{
+ order:-2;display:flex;align-items:center;justify-content:center;gap:12px;
+ font:800 clamp(10px,3vw,13px)/1.3 Arial,sans-serif;letter-spacing:.18em;color:var(--scan-ink);text-transform:uppercase;
+ margin-bottom:clamp(5px,1.5dvh,17px);
+}
+#scannerRevealDialog .scan-kicker::after,#scannerRevealDialog .scan-kicker::before{content:"";width:31px;height:6px;background:repeating-linear-gradient(-60deg,currentColor 0 4px,transparent 4px 7px);opacity:.78}
+#scannerRevealDialog .scan-kicker::after{transform:scaleX(-1)}
+#scannerRevealDialog[data-scan-phase] #monsterPanel>.scan-target{
+ position:relative!important;isolation:isolate;
+ height:auto!important;aspect-ratio:1;min-height:0!important;max-height:none!important;
+ width:min(calc(100vw - 24px),54dvh,460px)!important;max-width:100%!important;
+ background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;
+ animation:none!important;transform:none!important;overflow:visible!important;padding:0!important;
+}
+#scannerRevealDialog .scan-frame{position:absolute;inset:4% 2%;z-index:-1;--br:linear-gradient(currentColor,currentColor);color:var(--scan-ink);
+ background:var(--br) left top,var(--br) left top,var(--br) right top,var(--br) right top,var(--br) left bottom,var(--br) left bottom,var(--br) right bottom,var(--br) right bottom;
+ background-size:21px 2px,2px 21px;background-repeat:no-repeat;opacity:.77;pointer-events:none;
+}
+#scannerRevealDialog .scan-frame::before,#scannerRevealDialog .scan-frame::after{
+ content:"";position:absolute;left:0;right:0;height:29%;top:35%;opacity:.6;
+ background:repeating-linear-gradient(currentColor 0 1px,transparent 1px 9px) left center/5px 100% no-repeat,repeating-linear-gradient(currentColor 0 1px,transparent 1px 9px) right center/5px 100% no-repeat;
+}
+#scannerRevealDialog .scan-frame::after{top:50%;height:2px;opacity:.95;background:var(--br) left/12px 2px no-repeat,var(--br) right/12px 2px no-repeat}
+#scannerRevealDialog .scan-target::after{content:"";position:absolute;inset:auto 12% 1% 12%;height:9%;background:radial-gradient(closest-side,#010610bb,transparent);z-index:-1;pointer-events:none}
+#scannerRevealDialog[data-scan-phase] #monsterPanel>.scan-target>img{position:absolute;inset:6%!important;width:88%!important;height:88%!important;object-fit:contain;max-height:none;min-width:0}
+#scannerRevealDialog .scan-poses{display:block;position:absolute;pointer-events:none;inset:0;width:100%;height:100%;z-index:2}
+#scannerRevealDialog .scan-target:not(.scan-painted)>.scan-poses{visibility:hidden}
+#scannerRevealDialog .scan-painted>img,#scannerRevealDialog[data-scan-phase="lock"] .scan-target>img{opacity:0!important}
+#scannerRevealDialog[data-scan-phase] #monsterPanel>h2{
+ font:850 clamp(27px,8.6vw,44px)/1.07 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+ margin:clamp(4px,1.5dvh,12px) 0 0;letter-spacing:-.035em;color:#fafbff;text-shadow:0 3px 8px #0007;
+}
+#scannerRevealDialog[data-scan-phase] #monsterPanel>h2 span{display:block;font:500 clamp(15px,4.5vw,20px)/1.4 Arial,sans-serif;letter-spacing:.01em;color:#ffd1cb;margin-top:7px}
+#scannerRevealDialog[data-scan-phase] #monsterPanel>p{color:#c1d3df;font-size:15px;max-width:90%;white-space:normal}
+#scannerRevealDialog[data-scan-phase] #monsterPanel>.type-identity-row{display:flex!important;margin:2px auto;justify-content:center;gap:0;align-items:center}
+#scannerRevealDialog[data-scan-phase] #monsterPanel>.type-identity-row>:not(.battle-type-badge){display:none!important}
+#scannerRevealDialog[data-scan-phase] #monsterPanel .battle-type-badge{font-size:11px;line-height:1.3;padding:5px 12px;letter-spacing:.08em}
+#scannerRevealDialog[data-scan-phase] .scanner-reveal-footer{padding:14px 22px calc(25px + env(safe-area-inset-bottom))}
+#scannerRevealDialog[data-scan-phase] #scannerRevealNext{display:flex;align-items:center;justify-content:center;gap:11px;min-height:54px;color:#061a26;font:bold 18px/1 Arial,sans-serif;background:linear-gradient(120deg,#7ef6e0,#5dddf8);border:1px solid #b9fcf8;border-radius:14px;box-shadow:0 7px 24px #05102088}
+#scannerRevealDialog[data-scan-phase] #scannerRevealNext::after{content:"";width:8px;height:8px;transform:rotate(-45deg);border:solid currentColor;border-width:0 2.5px 2.5px 0}
+#scannerRevealDialog[data-scan-phase][data-rarity="wild"] #scannerRevealNext{background:linear-gradient(120deg,#ff9773,#ff655e);border-color:#ffb28e;color:#260c1b}
+@media(max-height:690px){
+ #scannerRevealDialog[data-scan-phase] .scan-device{padding:calc(11px + env(safe-area-inset-top)) 18px 7px}
+ #scannerRevealDialog[data-scan-phase] #monsterPanel>.scan-target{width:min(calc(100vw - 24px),45dvh,460px)!important}
+ #scannerRevealDialog[data-scan-phase] #monsterPanel{gap:5px}
+ #scannerRevealDialog[data-scan-phase] #monsterPanel>h2{font-size:25px;margin:2px 0}
+ #scannerRevealDialog[data-scan-phase] .scanner-reveal-footer{padding:8px 16px max(10px,env(safe-area-inset-bottom))}
+ #scannerRevealDialog[data-scan-phase] #scannerRevealNext{min-height:46px}
+}
+@media(max-height:490px){
+ #scannerRevealDialog[data-scan-phase] .scan-device{display:none}
+ #scannerRevealDialog[data-scan-phase] #monsterPanel{display:grid!important;grid-template-columns:42% 1fr;align-content:center}
+ #scannerRevealDialog[data-scan-phase] #monsterPanel>.scan-target{grid-row:1/7;align-self:center;width:100%!important;max-width:60dvh!important}
+ #scannerRevealDialog[data-scan-phase] #monsterPanel>:not(.scan-target){grid-column:2}
+ #scannerRevealDialog .scan-kicker{margin:0;font-size:9px}
+ #scannerRevealDialog .scan-kicker::after,#scannerRevealDialog .scan-kicker::before{width:12px}
+}
+#scannerRevealDialog[data-scan-phase]:focus{outline:0}
+#scannerRevealDialog[data-scan-phase] #monsterPanel{animation:none!important}
+#scannerRevealDialog[data-scan-phase] #scannerRevealNext:focus-visible{outline:2px solid var(--scan-ink);outline-offset:3px}
+#scannerRevealDialog[data-scan-phase="lock"][data-rarity="wild"]::after{content:"Reading signal…";position:absolute;top:49%;inset-inline:0;color:#ffe3d5;text-align:center;font-size:17px}

@@ -42,6 +42,7 @@ function drawing(g,dims){
  }
  return {C,E,lerp,R,P,rand,TAU:2*Math.PI,path,ellipse,ring,glow,line,fangs,dims};
 }
+function sheetURL({name,radiant}){return (radiant?'assets/radiant/':'assets/stills/')+name.toLowerCase()+'.webp?v='+(!radiant&&name==='Nebuloom'?'2':'1');}
 function load(rig){
  const {name,radiant}=rig;
  if(sheets.has(rig))return sheets.get(rig);
@@ -50,7 +51,7 @@ function load(rig){
  img.onload=wake;
  img.onerror=()=>{if(sheets.get(rig)===img)sheets.delete(rig);wake()};
  sheets.set(rig,img);
- img.src=(radiant?'assets/radiant/':'assets/stills/')+name.toLowerCase()+'.webp?v='+(!radiant&&name==='Nebuloom'?'2':'1');
+ img.src=sheetURL(rig);
  if(!bite&&['Blazetail','Infernodrake','Thundermaw','Frosttitan','Tremormaw','Frosthorn','Glacierfang'].includes(name)){
   bite=new Image();bite.src='assets/emberfang/bite.webp?v=20261221-stills1';
  }
@@ -266,7 +267,119 @@ function overlay(g,source,target,title){
  if(img?.alt!=='Emberfang'||img.dataset?.radiant==='true')return;
  return w.ScanbornNormalFX?.overlay(g,drawing(g),img.alt,title,source===target,source===hosts[0]?1:-1);
 }
-w.ScanbornStills=Object.freeze({register,move,hit,finish,surge,overlay});
+// Read the same held poses as combat, with a close-up camera of our own.
+// No battle slots, attack events, target simulations or battle timers are used.
+async function scanner(img,canvas){
+ const name=img.alt.replace(/^Radiant /,''),radiant=img.dataset.radiant==='true'||img.alt!==name;
+ const ember=name==='Emberfang'&&!radiant;
+ const atlas=new Image(),g=canvas.getContext('2d');
+ if(!g)return null;
+ atlas.decoding='async';
+ atlas.src=ember?'assets/emberfang/poses.webp?v=20261221-stills1':sheetURL({name,radiant});
+ await Promise.all([atlas.decode(),ember?null:w.ScanbornArtwork?.loadMotion(name,radiant)]);
+ const rig=ember?null:rigFor(img);
+ if(!ember&&!rig)return null;
+ const draw=drawing(g,rig?.dims);
+ function pose(i,ms){
+  if(ember){
+   const k=i===0?[13,12,11,12][Math.floor(ms/128)%4]
+    :ms<145?24:ms<245?2:ms<360?14:ms<470?16:ms<600?1:ms<740?0:ms<885?18:ms<1060?19:21;
+   return {k,x:300,y:360,width:410,height:410*427/560,sw:560,sh:427,sx:k%5*560,sy:Math.floor(k/5)*427};
+  }
+  const move=rig.moves[i];
+  const t=i===0?(ms/1000)%move.duration:
+    ms<600?move.contact*ms/600:move.contact+(move.duration-move.contact)*C((ms-600)/720);
+  const f=rig.frame(move,t,g,draw,i),{k,width}=f;
+  if(radiant)return {k,x:f.x,y:f.y,width,height:width,sw:296,sh:296,
+    sx:k%rig.columns*300+2,sy:Math.floor(k/rig.columns)*300+2};
+  const [sw,sh]=rig.dims[k],height=width*sh/sw;
+  return {k,x:f.x+(width/2-(f.rightInset??width/2)),y:f.y+146-height/2,width,height,sw,sh,
+    sx:k%5*448+3,sy:Math.floor(k/5)*448+3};
+ }
+ const ref=pose(0,0),air=ember||['Emberfang','Prismwing','Zephyris','Gustrel','Luminala','Tempestalon','Nebuloom','Astralume','Solmystra','Mourveil','Cindergeist','Smokewraith','Psionyx'].includes(name);
+ const size=512,scale=(name==="Zephyris"?380:411)/Math.max(ref.width,ref.height);
+ // The impact accent is drawn only at contact. It leaves no trail in idle.
+ const element=img.parentElement?.className.match(/type-([a-z]+)/)?.[1];
+ const accent=({fire:'#ff8838',water:'#42d4ff',earth:'#f7ac64',electric:'#ffd83c',frost:'#80ecff',leaf:'#87f680',shadow:'#d094ff',wind:'#7bf8e1',light:'#ffdb79',toxic:'#cda0ff',metal:'#a8cbef',psychic:'#f697ff',undead:'#9bf8ca'})[element]||'#8deaff';
+ function streaks(ms){
+  const a=P(ms,340,517,607,770);
+  if(!a)return;
+  g.save();g.lineCap='round';
+  for(let j=0;j<24;j++){
+   const theta=j*Math.PI/12.0+.05*rand(j+7),x=Math.cos(theta),y=Math.sin(theta);
+   const r=202+rand(j)*55-(ms-450)*.13;
+   g.globalAlpha=a*(.17+.46*rand(j+3));
+   draw.line(246+x*r,244+y*r,246+x*(r+32+rand(j)*80),244+y*(r+32+rand(j)*80),j%4?'#ffffff':accent,1+rand(j)*2.6);
+  }
+  g.restore();
+ }
+ function contact(ms){
+  const u=(ms-510)/425;if(u<0||u>=1)return;
+  g.save();g.globalCompositeOperation='lighter';
+  if(element==='light'){
+   // A prismatic strike centres on the space in front of the wings.
+   const q=R(u,0,.76),opacity=P(u,0,.25,.37,.91);
+   g.save();g.translate(60,355);g.rotate(.17*q);
+   g.globalAlpha=opacity;
+   for(let j=0;j<8;j++){
+    g.rotate(draw.TAU/8);const len=(j%2?66:112)*q;
+    g.fillStyle=['#fff4aa','#ff88c2','#66eaff','#b086ff'][j%4];
+    g.beginPath();g.moveTo(0,-8);g.lineTo(len,0);g.lineTo(0,8);g.closePath();g.fill();
+   }
+   draw.glow(0,0,64,'#fff3b5db');g.restore();
+  }
+  for(let j=0;j<(element==='light'?0:element==='fire'?2:3);j++){
+   const p=C(u*1.36-.105*j),alpha=P(p,0,.24,.38,.96);
+   if(!alpha)continue;
+   g.save();g.translate(22+j*24+26*p,255+j*31+59*p);g.rotate(-.31+p*.41);
+   if(element==='fire'){g.translate(18,14);g.rotate(-.30+.56*p);g.scale(.94,1.08);}
+   g.globalAlpha=.88*alpha;
+   g.beginPath();g.moveTo(-12,-150);g.quadraticCurveTo(-4,78,215,92);
+   g.quadraticCurveTo(2,53,-12,-150);g.fillStyle=accent;g.fill();
+   g.beginPath();g.moveTo(-12,-150);g.quadraticCurveTo(-1,63,215,92);
+   g.lineWidth=2.3;g.strokeStyle='#fff';g.stroke();g.restore();
+  }
+  const q=C((u-.1)/.87);
+  if(q){
+   g.globalAlpha=1-q;
+   for(let j=0;j<23;j++){
+    const ang=rand(j+114)*Math.PI*2,r=24+(20+rand(j)*99)*Math.sqrt(q),dx=Math.cos(ang),dy=Math.sin(ang);
+    const x=94+r*dx,y=291+r*dy+43*q*q;
+    if(element==='frost'&&j%2){
+     g.save();g.translate(x,y);g.rotate(ang+q);g.scale(1-q*.5,1-q*.5);
+     draw.path('M-15 0 L2 -6 L26 0 L2 6Z','#6ebeff','#c8faff',1);
+     draw.path('M-15 0 L2 -6 L26 0Z','#efffff');g.restore();
+    }else if(element==='fire'){
+     draw.glow(x+44,y-64*q,11*(1-q),'#ff7121f5');
+     draw.line(x+44,y-64*q,x+44+dx*12,y-64*q+dy*12,'#ffd376',3*(1-q));
+    }else draw.line(x,y,x+dx*18*(1-q),y+dy*18*(1-q),j%3?accent:'#fff',1+rand(j+1)*3);
+   }
+  }
+  g.restore();
+ }
+ return function play(ms,still=false){
+  const attack=!still&&ms<1320,elapsed=still?0:attack?ms:ms-1320;
+  const s=pose(attack?1:0,elapsed),wave=still||attack?0:Math.sin(elapsed*(air?.0039:.0032));
+  const prep=attack?P(ms,55,290,325,485):0,hit=attack?P(ms,313,605,660,1075):0;
+  const zoom=attack?1-.27*(1-R(ms,0,240))-.08*prep+.17*hit:1;
+  const z=ember?1.32*zoom:Math.min(scale*zoom,(attack?496:457)/Math.max(s.width,s.height));
+  const width=s.width*z,height=s.height*z;
+  // Keep the original foot registration and compress the arena's horizontal travel.
+  const cx=256+20*prep-23*hit-(s.x-ref.x)*(attack?.091:.55);
+  const cy=252+(s.y-ref.y)*scale*(attack?.52:.84)+wave*(air?8:2.8)+10*prep-10*hit;
+  const x=ember?cx-width/2:Math.max(6,Math.min(size-width-6,cx-width/2));
+  const y=ember?cy-height/2:Math.max(6,Math.min(size-height-6,cy-height/2));
+  g.setTransform(canvas.width/size,0,0,canvas.height/size,0,0);
+  g.clearRect(0,0,size,size);
+  g.save();g.imageSmoothingQuality='high';
+  if(attack)streaks(ms);
+  g.drawImage(atlas,s.sx,s.sy,s.sw,s.sh,x,y,width,height);
+  if(attack)contact(ms);
+  g.restore();
+  canvas.dataset.pose=String(s.k);
+ };
+}
+w.ScanbornStills=Object.freeze({register,move,hit,finish,surge,overlay,scanner});
 for(const host of hosts)new MutationObserver(refresh).observe(host,{childList:true,subtree:true,attributes:true,attributeFilter:['data-radiant','alt']});
 new MutationObserver(preference).observe(d.documentElement,{attributes:true,attributeFilter:['class']});
 media.addEventListener?.('change',preference);
