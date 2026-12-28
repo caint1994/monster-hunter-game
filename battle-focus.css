@@ -258,30 +258,117 @@
 :is(#overloadPanel,.secure-overload) [data-overload="disrupt"],.secure-overload .scanner-hint{grid-column:1/-1}
 #battleUtility #overloadPanel button,.secure-overload button {min-height:44px;padding:5px;font-size:12px}
 .secure-overload .scanner-hint{margin:0;font-size:12px;line-height:1.3}
+/* Confine the command to the combatants' grid row. The actual opposing
+   Scanborn remains on its platform, visible through the scope. */
 .battle-stage-3d .seeker-command{
-  position:absolute;inset:0;z-index:80;pointer-events:none;display:flex;overflow:hidden;
-  align-items:center;justify-content:center;gap:1%;padding-inline:2%;text-align:left;
-  background:radial-gradient(ellipse at center,#123e5a,#071326f7 75%);
-  animation:seeker-arrive var(--command-time) both;--start:-15%;
+  --direction:1;--side:75%;--target-y:31%;
+  position:absolute;grid-column:1/-1;grid-row:1/2;inset:0;z-index:80;
+  container-type:size;pointer-events:none;overflow:hidden;isolation:isolate;
+  border-radius:12px;text-align:left;
+  background:linear-gradient(to top,#050d1d 7%,#081428 46%,transparent 56%),
+    linear-gradient(105deg,#061225 39%,#09162c 44%,transparent 57%);
+  animation:command-scene var(--command-time) both;
 }
-.seeker-command.rival-command{flex-direction:row-reverse;--start:15%}
-.seeker-command canvas{display:block;flex:none;width:54%;height:100%;object-fit:contain}
-.seeker-command.rival-command canvas{transform:scaleX(-1)}
-.seeker-command>div:last-child{width:44%;padding:10px 0;border-block:1px solid var(--pulse);color:white;font:bold clamp(16px,4.8vw,23px)/1.15 system-ui;overflow-wrap:anywhere}
-.seeker-command small{display:block;color:var(--pulse);font:bold 10px/1.3 system-ui;letter-spacing:1px;margin-bottom:5px}
-@keyframes seeker-arrive{from{opacity:0;transform:translateX(var(--start))}12%,94%{opacity:1;transform:none}to{opacity:0}}
-
-/* Leave room on the outside of each platform without moving HUD or hit targets. */
-.battle-stage-3d .field-seeker{
-  position:absolute;top:0;left:-6%;width:55%;max-width:140px;height:auto;
-  z-index:0;pointer-events:none;filter:drop-shadow(0 3px 2px #02081899);
+.seeker-command.rival-command{
+  --direction:-1;--side:25%;
+  background:linear-gradient(to top,#050d1d 7%,#081428 46%,transparent 56%),
+    linear-gradient(-105deg,#061225 39%,#09162c 44%,transparent 57%);
 }
-.battle-stage-3d .arena-enemy .field-seeker{left:auto;right:-6%;transform:scaleX(-1)}
-.battle-stage-3d .battle-artwork:has(~ .field-seeker[data-stance]){
-  max-width:79%;margin-inline: auto 0;
+/* Keep the cut-in above the sticky online header on short, scrolled screens. */
+#battleArena .battle-stage-3d:has(>.seeker-command){z-index:14}
+.battle-stage-3d:has(>.seeker-command) .battle-versus,
+.battle-stage-3d:has(>.seeker-command) .battle-monster :is(h3,p,.type-identity-row,.signal-label,.signal-track,.health-bar){
+  opacity:0;transition:opacity .15s;
 }
-.battle-stage-3d .arena-enemy .battle-artwork:has(~ .field-seeker[data-stance]){
-  margin-inline:0 auto;
+.seeker-command::before,.seeker-command::after{
+  content:"";position:absolute;inset:0;z-index:-1;
+  transform:scaleX(var(--direction));
+}
+.seeker-command::before{
+  background:radial-gradient(ellipse at 23% 48%,var(--pulse),transparent 52%);
+  opacity:.35;
+}
+.seeker-command::after{
+  background:linear-gradient(109deg,transparent 40%,var(--pulse) 40% 40.4%,transparent 40.6% 41.6%,var(--pulse) 41.8% 42.9%,transparent 43%),
+    repeating-linear-gradient(-14deg,transparent 0 9px,#e4ffff4a 10px,transparent 11px 16px,#edffff1c 18px,transparent 20px 27px);
+  clip-path:polygon(0 0,58% 0,34% 100%,0 100%);
+  animation:command-streaks var(--command-time) ease-out both;
+}
+.seeker-command canvas{
+  position:absolute;display:block;pointer-events:none;
+  --size:min(67cqw,88cqh);width:var(--size);height:var(--size);
+  top:clamp(2%,calc(var(--target-y) - var(--size)*.32),calc(92% - var(--size)));
+  left:max(0%,calc(29% - var(--size)*.47));
+  animation:command-entrance var(--command-time) cubic-bezier(.2,.76,.27,1) both;
+}
+.seeker-command.rival-command canvas{left:auto;right:max(0%,calc(29% - var(--size)*.47));transform:scaleX(-1)}
+.seeker-command>i{
+  position:absolute;left:var(--side);top:var(--target-y);width:min(35cqw,41cqh);
+  aspect-ratio:1;border-radius:50%;border:1px solid var(--pulse);opacity:.85;
+  color:var(--pulse);animation:command-focus var(--command-time) both;
+}
+.seeker-command>i::before,.seeker-command>i::after{
+  content:"";position:absolute;inset:-5px;border-radius:50%;
+  background:repeating-conic-gradient(currentColor 0deg 20deg,transparent 20deg 90deg);
+  mask:radial-gradient(closest-side,transparent calc(100% - 4px),black calc(100% - 3px));
+}
+.seeker-command>i::after{
+  inset:-9px;transform:rotate(-12deg);
+  background:repeating-conic-gradient(currentColor 0deg 2deg,transparent 2deg 15deg);
+}
+.seeker-command>div:last-child{
+  position:absolute;inset:auto 0 0;padding:10px 5% 14px;box-sizing:border-box;
+  background:linear-gradient(101deg,#081326 20%,#10203a 95%);
+  border-top:2px solid var(--pulse);box-shadow:0 -5px 14px #01071870;
+  color:#fff;font:italic 850 clamp(16px,5.4cqw,26px)/1.13 system-ui;
+  overflow-wrap:anywhere;text-wrap:balance;
+  min-height:22%;animation:command-plate var(--command-time) ease-out both;
+}
+.seeker-command strong{display:block;font:inherit;animation:command-voice var(--command-time) ease-out both}
+.seeker-command small{
+  display:flex;align-items:center;gap:8px;color:var(--pulse);
+  font:800 clamp(10px,2.7cqw,13px)/1.3 system-ui;letter-spacing:1.6px;margin-bottom:4px;
+}
+.seeker-command small::before{
+  content:"";width:21px;height:10px;transform:skew(-23deg);
+  background:repeating-linear-gradient(90deg,var(--pulse) 0 5px,transparent 5px 8px);
+}
+.seeker-command small::after{
+  content:"";flex:1;height:9px;
+  background:repeating-linear-gradient(90deg,currentColor 0 1px,transparent 1px 4px);
+  mask:linear-gradient(90deg,transparent,black);opacity:.58;
+  animation:command-read var(--command-time) ease-out both;
+}
+@keyframes command-read{
+  from{clip-path:inset(0 94% 0 0)}
+  30%,to{clip-path:inset(0)}
+}
+@keyframes command-scene{0%,100%{opacity:0}8%,92%{opacity:1}}
+@keyframes command-streaks{
+  0%,41%{opacity:.14;background-position:0 0,0 0}
+  54%{opacity:.85;background-position:0 0,0 -48px}
+  74%,100%{opacity:.25;background-position:0 0,0 -70px}
+}
+@keyframes command-entrance{
+  from{translate:calc(-105% * var(--direction)) 12%;opacity:0}
+  16%,88%{translate:0 0;opacity:1}
+  to{translate:calc(-50% * var(--direction)) 6%;opacity:0}
+}
+@keyframes command-focus{
+  0%,23%{transform:translate(-50%,-50%) scale(1.65) rotate(-52deg);opacity:0}
+  40%{transform:translate(-50%,-50%) scale(.88) rotate(-8deg);opacity:.75}
+  57%{transform:translate(-50%,-50%) scale(1) rotate(30deg);opacity:1}
+  90%,100%{transform:translate(-50%,-50%) scale(.98) rotate(54deg);opacity:.46}
+}
+@keyframes command-plate{
+  0%{translate:0 100%}
+  13%,92%{translate:0 0}
+  to{translate:0 70%}
+}
+@keyframes command-voice{
+  0%,32%{translate:0 12%;opacity:0}
+  44%,91%{translate:0 0;opacity:1}
+  to{translate:0 50%;opacity:0}
 }
 
 /* Keep the match type visible through switches and final poses. */
