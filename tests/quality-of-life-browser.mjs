@@ -1607,7 +1607,12 @@ test("blank guest completes First Hunt, tutorial battle, barcode discovery, dail
 test("full-screen discovery holds monster, item, equipment and encounter reveals until Next without granting twice",async()=>{
   const {context,page,errors}=await fixture({width:320,reducedMotion:"no-preference"});
   try{
-    await page.evaluate(()=>{window.__qolRewardSeeds=[35,37,2,14];showSection("scannerSection");});
+    await page.evaluate(()=>{
+      window.__qolRewardSeeds=[35,37,2,14];
+      window.cries=[];
+      window.ScanbornCries={discovery:m=>window.cries.push([m.name,document.getElementById("scannerRevealDialog").dataset.scanPhase])};
+      showSection("scannerSection");
+    });
     async function camera(code){
       await page.locator("#startButton").click();
       await page.waitForFunction(()=>typeof window.__qolScan==="function"&&!document.getElementById("stopButton").hidden);
@@ -1624,6 +1629,7 @@ test("full-screen discovery holds monster, item, equipment and encounter reveals
     assert.equal(await reveal.locator(".scanborn-discovery-art").count(),1);
     await page.locator('#scannerRevealDialog[data-scan-phase="idle"]').waitFor();
     assert.match(await reveal.locator("#monsterPanel h2").innerText(),/Infernodrake/i);
+    assert.deepEqual(await page.evaluate(()=>window.cries),[["Infernodrake","attack"]]);
     const afterMonster=await saved(page);
     assert.equal(JSON.parse(afterMonster.collection).length,before+1,"the discovery is saved before Next");
     const layout=await reveal.evaluate(el=>{
@@ -1667,6 +1673,7 @@ test("full-screen discovery holds monster, item, equipment and encounter reveals
     await page.evaluate(()=>document.getElementById("scannerRevealNext").click());
     await page.waitForTimeout(1150);
     assert.equal(await reveal.getAttribute("data-scan-phase"),"warning");
+    assert.equal(await page.evaluate(()=>window.cries.length),1,"No cry for items, equipment or the warning");
     assert.equal(await reveal.locator("#monsterPanel").isVisible(),false);
     await page.locator('#scannerRevealDialog[data-scan-phase="attack"] canvas.scan-poses[data-pose]').waitFor();
     assert.equal(await reveal.locator(".scan-warning").count(),0);
@@ -1678,6 +1685,7 @@ test("full-screen discovery holds monster, item, equipment and encounter reveals
     await page.emulateMedia({reducedMotion:"no-preference"});
     await reveal.locator("canvas.scan-poses").waitFor({state:"visible"});
     assert.equal(await reveal.locator("#scannerRevealNext").isEnabled(),true);
+    assert.deepEqual(await page.evaluate(()=>window.cries.map(c=>c[1])),["attack","attack"]);
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("monsterDiscoveryExpansion")).pendingWildBarcode),"0299770000147");
     assert.equal(await page.locator("#battleSection").isVisible(),false);
     await acknowledgeDiscovery(page);
@@ -2763,7 +2771,7 @@ test("battle effects decode on mobile, stay independent of music and follow real
   await page.locator("#soundToggle").tap();
   await page.waitForFunction(()=>window.ScanbornSound.context()?.state==="running");
   await page.evaluate(async()=>{
-   await window.ScanbornBattleAudio.prepare();
+   await Promise.all([window.ScanbornBattleAudio.prepare(),window.ScanbornCries.prepare()]);
    const ctx=window.ScanbornSound.context(),create=ctx.createBufferSource.bind(ctx);
    window.battleSamples=[];
    ctx.createBufferSource=()=>{
@@ -2780,6 +2788,9 @@ test("battle effects decode on mobile, stay independent of music and follow real
   await page.locator("#battleMonsterSelect").getByRole("button",{name:"SELECT SCANBORN",exact:true}).first().tap();
   await page.locator("#startBattleButton").tap();
   await page.locator("#battleArena").waitFor({state:"visible"});
+  await page.waitForFunction(()=>window.battleSamples.filter(s=>s.duration>90).length===2);
+  const calls=await page.evaluate(()=>window.battleSamples.filter(s=>s.duration>90));
+  assert.ok(calls[0].delay<.02&&calls[1].delay>.4,"Both fighters call in sequence");
   const turn=await page.locator("#battleTurnText").textContent();
   await page.evaluate(()=>{window.battleSamples.length=0;});
   await page.locator("#defendButton").tap();
@@ -2789,6 +2800,7 @@ test("battle effects decode on mobile, stay independent of music and follow real
   await page.evaluate(()=>window.showSection("settingsSection"));
   await page.locator("#soundVolume").fill("0");
   assert.equal(await page.evaluate(()=>window.ScanbornBattleAudio.play({kind:"guard"})),null);
+  assert.equal(await page.evaluate(()=>window.ScanbornCries.dex("Emberfang")),false);
   assert.equal(await page.evaluate(()=>window.ScanbornMusic.status().enabled),true);
   assert.deepEqual(errors,[]);
  }finally{await context.close();}

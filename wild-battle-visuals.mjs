@@ -111,12 +111,14 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,comm
     home.insertBefore(stage,anchor?.parentNode===home?anchor:null);
     for(const side of sides){hosts[side].replaceChildren();delete current[side];}
     cosmetic(()=>win.ScanbornBattleFX?.reset());
+    cosmetic(()=>win.ScanbornCries?.stop?.("battle"));
     attached=false;encounterId=finished=null;
   }
   function render(root,view){
     const state=view.battle?.state;
     if(!state||!state.playerCombat||!state.enemyCombat){restore();return false;}
     const changed=encounterId!==view.encounter?.id;
+    const entering=changed||!attached, previousPlayer=current.player?.key;
     if(changed){clear();endPresentation();encounterId=view.encounter?.id;finished=null;cosmetic(()=>win.ScanbornTransitions?.message("Wild encounter"));for(const side of sides)delete current[side];}
     const historicalOutcome=view.receipt?.outcome||view.battle.status;
     const historicalResult=(changed||!attached)&&["won","lost"].includes(historicalOutcome);
@@ -168,6 +170,12 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,comm
       line.textContent=line.hidden?"":cond.kind+" · "+cond.remaining+" action"+(cond.remaining===1?"":"s")+" remaining";
       cosmetic(()=>win.ScanbornPolishFX?.hp(host,encounterId,current[side].key,hp,false));
     }
+    // Server redraws, repeated action frames and the later slide-in animation
+    // reuse these keys. Sound the arriving fighter only on its confirmed frame.
+    if(!terminal){
+      if(entering)cosmetic(()=>win.ScanbornCries?.entrance?.(current.player.monster,current.enemy.monster));
+      else if(previousPlayer!==current.player.key)cosmetic(()=>win.ScanbornCries?.switchIn?.(current.player.monster,"player"));
+    }
     if(!["won","lost"].includes(view.battle.status)){
       cosmetic(()=>win.ScanbornBattleFX?.sync(encounterId,sides.map(side=>({identity:current[side].key,kind:state[side+"Condition"]?.kind,alive:state[side+"HP"]>0}))));
       cosmetic(()=>win.ScanbornBattleFX?.fieldSync?.(encounterId,{hazards:state.hazards,amplify:state.overload?.amplify,firewall:state.overload?.firewall,disrupt:state.overload?.disrupt}));
@@ -180,6 +188,7 @@ export function createWildBattleVisuals({document:doc,win=globalThis.window,comm
     const outcome=view.receipt?.outcome||view.battle?.status;
     if(!["won","lost"].includes(outcome)||finished===outcome)return;
     finished=outcome;
+    cosmetic(()=>win.ScanbornCries?.stop?.("battle"));
     cosmetic(()=>win.ScanbornBattleFX?.finish());
     const winner=outcome==="won"?"player":"enemy";
     cosmetic(()=>sound?.({kind:"ko",side:other(winner),delay:reduced()?0:620}));

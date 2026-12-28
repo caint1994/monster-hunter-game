@@ -2138,6 +2138,11 @@ test("switching to a second squad monster costs one turn and preserves first mem
   const saved=["fire","water"].map((familyId,i)=>
     ({...monster, familyId,barcode:"1234567890"+String(i).padStart(3,"0")}));
   const app=createGame(JSON.stringify(saved),"",()=>0.6);
+  const cries=[];
+  app.browserWindow.ScanbornCries={
+    entrance(player,enemy){cries.push(["entrance",player.name,enemy.name]);},
+    switchIn(member,side){cries.push([side,member.name]);}
+  };
   app.browserWindow.showSection("battleSection");
   await app.el("arenaModeButton").click();
   for (const card of app.el("battleMonsterSelect").children) {
@@ -2155,7 +2160,11 @@ test("switching to a second squad monster costs one turn and preserves first mem
   assert.ok(switchChoice,"A selectable teammate is shown");
   assert.match(switchChoice.textContent,/Entry HP .*Signal /);
   assert.match(switchChoice.textContent,/Available moves:/);
+  assert.equal(cries.length,1,"No extra cry on an attack or while choosing a replacement");
+  assert.equal(cries[0][0],"entrance");
+  assert.ok(cries[0].slice(1).every(Boolean));
   await switchChoice.click();
+  assert.deepEqual(cries.slice(1),[["player","Tideclaw"]]);
   assert.equal(app.el("battleTurnText").textContent,"TURN 3");
   assert.ok(app.el("squadRoster").children.every((row,i)=>row===rosterRows[i]),"Switching updates the existing roster rows");
   assert.match(rosterRows[1].className,/squad-member-active/);
@@ -2423,6 +2432,8 @@ test("forced replacement retains the defeated fighter and locks moves through de
   const app=createGame(JSON.stringify(fighters),"",()=>0.6,null,null,null,null,null,null,{manualBattleClock:true});
   await beginRivalBattle(app,3);
   const defeated=[];
+  const cries=[];
+  app.browserWindow.ScanbornCries={switchIn(member,side){cries.push([side,member.name]);}};
   app.browserWindow.ScanbornTransitions={defeat(side,name){defeated.push([side,name]);},turn(){},sync(){},capture(){return {};},switched(){},result(){},reset(){},begin(){}};
   while(app.nextBattleDelay())app.advanceBattle();
   for(let i=0;i<160&&!defeated.length;i++){
@@ -2438,8 +2449,12 @@ test("forced replacement retains the defeated fighter and locks moves through de
   while(app.nextBattleDelay()&&app.nextBattleDelay()!==3600)app.advanceBattle();
   assert.equal(app.nextBattleDelay(),3600);
   assert.equal(app.el("enemyBattleMonster").children[0],oldArt);
+  assert.deepEqual(cries,[]);
   app.advanceBattle();
   assert.match(app.el("battleLog").textContent,/sends out/);
+  assert.equal(cries.length,1);
+  assert.equal(cries[0][0],"enemy");
+  assert.ok(app.el("battleLog").textContent.includes(cries[0][1]));
   assert.notEqual(app.el("enemyBattleMonster").children[0],oldArt);
   assert.equal(app.el("attackButton").disabled,true);
   while(app.nextBattleDelay()&&app.nextBattleDelay()!==850)app.advanceBattle();
