@@ -1,6 +1,6 @@
 import {improvements,validProgress} from "./club-progress.mjs?v=20261228-war1";
 import {crest} from "./club-art.mjs?v=20261227-club2";
-import {sites,gestures,createWorld,arrivalSpots} from "./club-hq-world.mjs?v=20261228-war1";
+import {sites,gestures,createWorld,arrivalSpots} from "./club-hq-world.mjs?v=20261228-knockturn1";
 import {drawWarTable} from "./club-hq-land.mjs?v=20261228-war1";
 
 const el=(type,cls,...children)=>{
@@ -31,7 +31,7 @@ const styles={social:"Social",competitive:"Competitive",collectors:"Collector",r
 const validTile=v=>Number.isInteger(v)&&v>=0&&v<35;
 function face(p){
   const icon=el("span","hq-face");
-  if(p.favourite&&Object.hasOwn(window.ScanbornMonsterPortraits||{},p.favourite)){
+  if(p.favourite){
     const src=window.ScanbornArtwork?.portrait(p.favourite,false)?.src;
     if(src){const img=el("img","");img.alt=p.favourite;img.src=src;icon.append(img)}
   }

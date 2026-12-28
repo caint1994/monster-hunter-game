@@ -14,6 +14,7 @@ const combat=[
   part("const families = [","if (testMode)"),
   "globalThis.roster=families.flatMap(f=>f.forms.map(m=>m.name));",
   part("function gainSignal(","\n}"),"}",
+  part("function battleActionWait(","function queueForcedSwitch("),
   part("function endPlayerTurn(","function renderBattleItems("),
   part("function applyPlayerAttack(","const roleMoveButton="),
   part("function stageFactor(","function effectLabel("),
@@ -31,7 +32,7 @@ function fixture(roll=.5,fast=false,enemySignal=0,playerSignal=60){
     speciesMove:(_m,s)=>s?"Energy":"Strike",elementMultiplier:()=>1,
     getRole:()=>"tank",monsterStats:m=>m,conditionTurn:()=>({note:""}),
     inflictMoveCondition:()=>"",combatCondition:noop,setTimeout:fn=>fn(),
-    lockBattleTurn:noop,unlockBattleTurn:noop,battleEffect:noop,
+    lockBattleTurn:noop,unlockBattleTurn:noop,battleEffect:noop,moveVisual:noop,
     updateBattleSignals:noop,updateBattleHealth:noop};
   vm.runInNewContext(combat,ctx);
   return ctx;
@@ -76,7 +77,7 @@ for(const [key,hp,signal,priority] of [
     }
   });
 }
-test("Overload charges on hits, caps and cannot be reused after switching",()=>{
+test("Overload caps on hits, carries across switches and can be reused after recharging",()=>{
   assert.equal(turn("physical",.5).overload.charge,18);
   assert.equal(turn("slam",.9).overload.charge,8);
   const c=fixture(),b=c.currentBattle;
@@ -86,26 +87,62 @@ test("Overload charges on hits, caps and cannot be reused after switching",()=>{
   b.playerHP=80;
   c.spendOverload(b,"heal");
   assert.equal(b.playerHP,100);
+  assert.equal(b.overload.used,"heal");
+  assert.equal(b.overload.charge,0);
+  c.chargeOverload(b,99);
   b.player={name:"B"};
-  c.chargeOverload(b,100);
   c.spendOverload(b,"firewall");
   assert.equal(b.overload.used,"heal");
+  assert.equal(b.overload.charge,99);
+  c.chargeOverload(b,1);
+  c.spendOverload(b,"firewall");
+  assert.equal(b.overload.used,"firewall");
+  assert.equal(b.overload.activations,2);
+  assert.equal(b.overload.firewall,true);
   assert.equal(b.overload.charge,0);
   assert.equal(b.turn,1);
 });
-test("all 52 species have distinct Surges that consume one turn",()=>{
+test("all 53 species have distinct Surges that consume one turn",()=>{
   const names=new Set();
   for(const name of fixture().roster){
     const c=fixture(),b=c.currentBattle;
     b.player.name=name;
-    names.add(c.surgeFor(b.player).name);
+    const move=c.surgeFor(b.player);
+    names.add(move.name);
+    assert.ok(move.power>0,name);
+    b.playerHP=60;
+    b.enemySignal=25;
+    b.enemyGuard=move.effect==="pierce";
+    const hits=[];
+    c.getMoveDamage=(attacker,defender,power,energy)=>{
+      hits.push([attacker,defender,power,energy]);
+      return 20;
+    };
     c.chargeOverload(b,100);
     c.spendOverload(b,"surge");
     c.spendOverload(b,"surge");
     assert.equal(b.turn,2,name);
-    assert.equal(b.enemyHP,80,name);
+    assert.deepEqual(hits,[[b.player,b.enemy,move.power,move.energy]],name);
+    assert.ok(c.battleLog.textContent.includes(move.name),name);
+    assert.equal(b.enemyHP,move.effect==="pierce"?84:80,name);
+    assert.equal(b.overload.activations,1,name);
+    assert.equal(b.overload.charge,move.effect==="guard"?5:2,name);
+    c.chargeOverload(b,100);
+    assert.equal(b.overload.charge,move.effect==="guard"?10:7,name);
+    switch(move.effect){
+      case "attack":case "speed":case "defence":
+        assert.equal(b.stages.get(b.player)[move.effect],1,name);break;
+      case "break":case "slow":
+        assert.equal(b.stages.get(b.enemy)[move.effect==="break"?"defence":"speed"],-1,name);break;
+      case "siphon":assert.equal(b.playerSignal,85,name);break;
+      case "guard":assert.equal(b.playerHP,54,name);break;
+      case "drain":assert.equal(b.playerHP,56,name);break;
+      case "heal":assert.equal(b.playerHP,69,name);break;
+      case "pierce":assert.equal(b.enemyGuard,false,name);break;
+      default:assert.fail("Unhandled effect for "+name);
+    }
   }
-  assert.equal(names.size,52);
+  assert.equal(names.size,53);
   assert.ok(!names.has("Signal Burst"));
 });
 test("Reboot preserves positive stages and Disrupt expires after three turns",()=>{
@@ -151,36 +188,75 @@ test("rivals clear Firewall without spending Signal and take lethal hits before 
     assert.equal(b.enemySignal,firewall?85:25);
   }
 });
-const drill={};
-vm.runInNewContext(part("const drillMoves=","function setupDrills("),drill);
-test("Balanced counter cycle holds even against affinity",()=>{
-  const matrix=[[18,6,28],[18,5,5],[12,21,23]];
-  for(let i=0;i<3;i++)for(let j=0;j<3;j++){
-    assert.equal(drill.drillDamage(i,j,"fire","water"),matrix[i][j]);
-    assert.equal(drill.drillDamage(i,j,"fire","nature"),matrix[i][j]+(i===2?4:0));
+
+// Practice now launches the arena. Capture its boundary while exercising the
+// live picker, partner creation, result callback and next-round controls.
+function drillFixture(){
+  const options=[],rounds=[];
+  const controls={
+    drillPick:{add:option=>options.push(option)},drillFormat:{},
+    drills:{showModal(){this.open=true;},close(){this.open=false;}},
+    openDrills:{},drillStart:{}
+  };
+  const ctx={
+    document:{getElementById:id=>controls[id]},
+    Option:class{constructor(text,value){this.text=text;this.value=value;}},
+    currentSection:"battleSection",currentBattle:{playerHP:44,playerMaxHP:100},
+    pendingWildEncounter:false,secureWildPending:()=>false,onlineNativeActive:false,expansion:{},
+    launchArenaEncounter:(plan,team,finish,preview)=>rounds.push({plan,team,finish,preview}),
+    Math:Object.assign(Object.create(Math),{random:()=>0})
+  };
+  vm.runInNewContext([
+    part("const families = [","if (testMode)"),
+    part("function getFamily(","function speciesIndex("),
+    part("function updateMonsterForm(","const masteryRanks="),
+    part("function practicePartner(","function startStoryBattle("),
+    part("function setupDrills(","function selectBattleMode(")
+  ].join("\n"),ctx);
+  function start(option,format="series"){
+    controls.openDrills.onclick();
+    controls.drillPick.value=option.value;
+    controls.drillFormat.value=format;
+    controls.drillStart.onclick();
+    return rounds.at(-1);
   }
-  for(let i=0;i<3;i++)assert.equal(drill.drillChoice([i,i],()=>0),(i+1)%3);
+  return {options,rounds,start,ctx};
+}
+
+test("all 53 practice choices launch their own permanent level-50 species",()=>{
+  const {options,start}=drillFixture();
+  assert.deepEqual(options.map(o=>o.text),Array.from(fixture().roster));
+  assert.equal(new Set(options.map(o=>o.text)).size,53);
+  for(const option of options){
+    const {plan,team,preview}=start(option);
+    assert.equal(preview,true);
+    assert.equal(team.length,1);
+    assert.equal(team[0].barcode,"ARENA-PRACTICE");
+    assert.equal(team[0].name,option.text);
+    assert.equal(team[0].level,50);
+    assert.ok(team[0].abilityUnlocked);
+    assert.notEqual(plan.names[0],option.text);
+  }
 });
-test("series and gauntlet handle recovery, duplicates, round limits and draws",()=>{
-  for(const run of [true,false]){
-    const m={familyId:"fire",name:"A"};
-    const s={player:m,foes:[m,m,m],round:0,wins:0,losses:0,run,hp:100};
-    drill.nextDrillRound(s);
-    s.hp=44;s.enemy=5;s.reply=1;
-    drill.drillTurn(s,2);
-    drill.drillTurn(s,2);
-    assert.equal(s.wins,1);
-    drill.nextDrillRound(s);
-    assert.equal(s.hp,run?74:100);
-    s.hp=100;
-    for(let i=0;i<12;i++){s.reply=1;drill.drillTurn(s,1);}
-    assert.equal(s.finished,run);
-    if(!run){
-      drill.nextDrillRound(s);
-      s.hp=s.enemy=10;s.reply=0;
-      drill.drillTurn(s,0);
-      assert.ok(s.finished);
-      assert.match(s.note,/Victory/);
+
+test("series resets HP and gauntlet restores 35%, caps HP and ends on a loss",()=>{
+  for(const [format,results] of [["series",[true,false,true]],["series",[false,false]],
+    ["run",[true,true,true]],["run",[true,false]]]){
+    const {options,start,rounds,ctx}=drillFixture();
+    const {plan:{drill}}=start(options.at(-1),format);
+    for(const [index,won] of results.entries()){
+      assert.equal(rounds.length,index+1);
+      const {plan,finish}=rounds[index];
+      assert.equal(plan.drill.round,index+1);
+      assert.equal(drill.hp,format==="run"?[null,79,100][index]:null);
+      ctx.currentBattle.playerHP=index?90:44;
+      finish(won);
+      assert.equal(drill.done,index===results.length-1);
+      drill.next();
     }
+    assert.equal(rounds.length,results.length);
+    assert.equal(new Set(rounds.map(r=>r.plan.names[0])).size,results.length);
+    assert.equal(drill.wins,results.filter(Boolean).length);
+    assert.equal(drill.losses,results.length-drill.wins);
   }
 });

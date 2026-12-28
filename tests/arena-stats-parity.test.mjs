@@ -20,6 +20,28 @@ const helpersStart=migration.indexOf('create or replace function seeker_arena.el
 const helpersEnd=migration.indexOf('create or replace function seeker_arena.play(');
 assert.ok(helpersStart>=0 && helpersEnd>helpersStart,'Migration contains the deployed combat helpers');
 const deployedHelpers=migration.slice(helpersStart,helpersEnd);
+// This fixture only installs the original four-affinity Arena. Reuse the real
+// expansion edits for its two helpers, without installing scan or squad tables.
+async function extendLegacyArena(client) {
+  const expansion=await readFile(new URL('supabase/migrations/20261228181000_knockturn.sql',root),'utf8');
+  const blocks=expansion.match(/do \$extend\$[\s\S]*?\$extend\$;/g);
+  assert.equal(blocks?.length,1,'expected one bounded Knockturn extension');
+  const marker='as patches(seq,signature,needle,replacement) order by seq';
+  assert.equal(blocks[0].split(marker).length,2,'expected exactly one patch selector');
+  const allowed=['seeker_arena.element(text)','seeker_arena.snapshot(jsonb,jsonb)'];
+  const filtered=blocks[0].replace(marker,
+    "as patches(seq,signature,needle,replacement) where signature in ('"+allowed.join("','")+"') order by seq");
+  const definitions=async()=>new Map((await client.query(
+    "select oid::regprocedure::text as id,prosrc from pg_proc where pronamespace='seeker_arena'::regnamespace"
+  )).rows.map(row=>[row.id,row.prosrc]));
+  const before=await definitions();
+  for(const name of allowed) assert.ok(before.has(name),name+' exists in the historical schema');
+  await client.query(filtered);
+  const after=await definitions();
+  assert.deepEqual([...before.keys()].sort(),[...after.keys()].sort(),'no helpers added or removed');
+  assert.deepEqual([...after.keys()].filter(name=>before.get(name)!==after.get(name)).sort(),
+    allowed,'only the two historical helper definitions changed');
+}
 const require = createRequire(new URL('./gifting/package.json',import.meta.url));
 const {default:EmbeddedPostgres} = await import(pathToFileURL(require.resolve('embedded-postgres')));
 const {Client} = require('pg');
@@ -44,7 +66,7 @@ const functions=['getFamily','speciesIndex','getSpeciesBaseStats','individualPot
   'getRole','getMaxHP','gearBonus','gearFor','geneticTrait','geneBonus','speciesMovePower','getMoveDamage'];
 const context=vm.createContext({testMode:false});
 vm.runInContext(familySource+'\n'+['speciesBaseStats','speciesMovePowers','masteryRanks','familyRoles','familyBattleTypes','battleTypeBeats','gearBonuses'].map(declaration).join('\n')+
-  '\nconst currentBattle=null;   function elementMultiplier(a,b){     const group=m=>["fire light magma smoke mythfire","nature stone shadow venom mythearth","electric wind metal cosmic mythelectric","water ice reef tide mythwater"].findIndex(g=>g.split(" ").includes(m.familyId));     return (group(a)+1)%4===group(b)?2:(group(b)+1)%4===group(a)?.5:1;   }   let expansion={claims:{},equipped:{}};\n'+functions.map(fn).join('\n')+
+  '\nconst currentBattle=null;   function elementMultiplier(a,b){     const group=m=>["fire light magma smoke mythfire","nature stone shadow venom mythearth knockturn","electric wind metal cosmic mythelectric","water ice reef tide mythwater"].findIndex(g=>g.split(" ").includes(m.familyId));     return (group(a)+1)%4===group(b)?2:(group(b)+1)%4===group(a)?.5:1;   }   let expansion={claims:{},equipped:{}};\n'+functions.map(fn).join('\n')+
   '\nglobalThis.api={families,savedMonster,legacySpeciesNames,monsterStats,getMaxHP,geneticTrait,discoveryHash,trainingAllocation,prestigeAchievements,speciesMovePower,getMoveDamage,gearFor,setExpansion:(next)=>{expansion=next;}};',context);
 const game=context.api;
 const plain=value=>JSON.parse(JSON.stringify(value));
@@ -78,6 +100,7 @@ test('Unlimited combat helpers match current Scanborn rules on isolated PostgreS
     // The squad integration suite applies the entire migration in one call.
     const itemRules=await readFile(new URL('supabase/migrations/20261227210001_item_combat.sql',root),'utf8');
     await client.query(itemRules.split('do $combat$')[0]);
+    await extendLegacyArena(client);
     if(process.env.UNLIMITED_CSV)await (await import("../balance/unlimited.mjs")).benchmark(client,game.families.flatMap(f=>f.forms.map(m=>({name:m.name,familyId:f.id}))),process.env.UNLIMITED_CSV);
     await t.test('all standalone species, former evolution boundaries and six rarities match all six stats and HP',async()=>{
       let count=0;
@@ -102,7 +125,7 @@ test('Unlimited combat helpers match current Scanborn rules on isolated PostgreS
         assert.equal(actual.movePower.elemental-game.speciesMovePower(monster,true),offset);
         count++;
       }
-      assert.equal(count,2184);
+      assert.equal(count,53*7*6);
     });
     await t.test('barcode potential and genetics match JS FNV/Murmur hashing including gift and breeding identities',async()=>{
       for(const barcode of ['0000000000000','9900000000059','BREED-1797000000000-12345','GIFT-12345678-abcd-4000-abcd-123456789abc-1','GIFT-\u{1f525}Scánborn','EGG-5901234123457','MYTHICAL-mythfire']) {
@@ -142,11 +165,11 @@ test('Unlimited combat helpers match current Scanborn rules on isolated PostgreS
       assert.equal((await snapshot(monster,{claims:{},equipped:{[monster.barcode]:'unowned'}})).gear,null);
       assert.equal((await snapshot(monster,{claims:[],equipped:'bad'})).gear,null);
     });
-    await t.test('all 52 species match every equipment tier for snapshots, HP and Unlimited damage',async()=>{
+    await t.test('all 53 species match every equipment tier for snapshots, HP and Unlimited damage',async()=>{
       const kinds=['fang','armour','core','amulet','amplifier','orb','relic','charm','lens','scope'];
       const moves=['Quick Strike','Guard','Elemental Strike'];
       const roster=game.families.flatMap(f=>f.forms.map(form=>({familyId:f.id,name:form.name})));
-      assert.equal(roster.length,52);
+      assert.equal(roster.length,53);
       let count=0,damageCount=0;
       for(const [index,species] of roster.entries()){
         const monster={...species,level:50,rarity:'Common',barcode:'GIFT-gear-matrix-'+index};
@@ -172,8 +195,8 @@ test('Unlimited combat helpers match current Scanborn rules on isolated PostgreS
           count++;
         }
       }
-      assert.equal(count,2600);
-      assert.equal(damageCount,15600);
+      assert.equal(count,53*10*5);
+      assert.equal(damageCount,53*10*5*2*3);
       game.setExpansion(defaultExpansion());
     });
     await t.test('raw attack, HP, speed, prestige and opponent data cannot inject snapshot stats',async()=>{

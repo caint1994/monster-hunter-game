@@ -5,6 +5,7 @@
   // These are exactly the individual renderers previously loaded by index.html.
   // Use a fixed allowlist, not a player-supplied filename.
   const rigs = Object.freeze({
+    Knockturn:"artwork/knockturn/knockturn.js?v=1",
     Emberfang:"emberfang.js?v=20261227-radiant1", Blazetail:"blazetail.js?v=20261221-poses2",
     Infernodrake:"infernodrake.js?v=20261221-poses2", Cindercub:"cindercub.js?v=20261223-roster52",
     Lavabastion:"lavabastion.js?v=20261223-roster52", Volcanox:"volcanox.js?v=20261223-roster52",
@@ -22,6 +23,12 @@
     Astralume:"astralume.js?v=20261222-poses16", Cindergeist:"cindergeist.js?v=20261222-poses17", Mourveil:"mourveil.js?v=20261222-poses18", Smokewraith:"smokewraith.js?v=20261222-poses19", Razorfinn:"razorfinn.js?v=20261223-poses20", Coralith:"coralith.js?v=20261223-poses21a", Reefrazor:"reefrazor.js?v=20261223-roster52", Aquavelle:"aquavelle.js?v=20261223-roster52", Pearlora:"pearlora.js?v=20261223-roster52", Tidalume:"tidalume.js?v=20261223-roster52", Lavathan:"lavathan.js?v=20261223-roster52", Krakenor:"krakenor.js?v=20261223-roster52", Oaklord:"oaklord.js?v=20261223-roster52", Thundoraptor:"thundoraptor.js?v=20261223-roster52"
   });
   function portrait(name, full, battle = false, radiant = false) {
+    if(name==="Knockturn"){
+      const base="artwork/knockturn/knockturn"+(radiant===true?"-radiant":"");
+      const original=base+".webp?v=1",size=full?1254:420;
+      return {src:full?original:base+"-thumb.webp?v=1",original,
+        width:size,height:size,originalWidth:1254,originalHeight:1254};
+    }
     if (!Object.hasOwn(roster, name)) return null;
     if (radiant === true) {
       const src = "assets/radiant/portraits/"+name.toLowerCase()+".webp?v=1";
@@ -87,6 +94,8 @@
     }
     void loadMotion(name, radiant);
   }
-  window.ScanbornArtwork = Object.freeze({portrait, loadMotion, warmBattle});
+  // The original portrait manifest also contains a retired species.
+  const names=Object.freeze(Object.keys(rigs).sort());
+  window.ScanbornArtwork = Object.freeze({portrait, loadMotion, warmBattle, names});
 })();
 

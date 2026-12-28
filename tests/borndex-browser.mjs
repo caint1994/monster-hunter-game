@@ -26,7 +26,7 @@ try{
  await p.waitForFunction(()=>typeof window.showSection==='function');
  await p.evaluate(()=>window.showSection('bestiarySection'));
  await p.locator('#bestiaryList .dex-card').first().waitFor();
- assert.equal(await p.locator('#bestiaryCount').innerText(),'5 / 52 discovered');
+ assert.equal(await p.locator('#bestiaryCount').innerText(),'5 / 53 discovered');
  assert.equal(await p.locator('.dex-type-section').count(),13);
  assert.equal(await p.locator('button[aria-label="Open Riptalon journal"]').count(),2);
  const snapshot=()=>p.evaluate(()=>Object.fromEntries(['monsterBestiary','monsterCollection','monsterInventory','monsterRewardBarcodes','monsterDiscoveryExpansion'].map(k=>[k,localStorage.getItem(k)])));

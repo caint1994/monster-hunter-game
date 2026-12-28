@@ -25,9 +25,9 @@ const species=t=>{
   throw Error("No available species for "+t);
 };
 const mult=(a,b)=>api.typeFactor(a,[b]);
-test("52 species mapped, 13 reachable types and matching collection filters",()=>{
+test("53 species mapped, 13 reachable types and matching collection filters",()=>{
   assert.equal(types.length,13);
-  assert.equal(api.families.flatMap(f=>f.forms).length,52);
+  assert.equal(api.families.flatMap(f=>f.forms).length,53);
   for(const f of api.families)assert.ok(types.includes(api.familyBattleTypes[f.id]));
   const picker=read("index.html").split('id="collectionTypeFilter">')[1].split("</select>")[0];
   for(const t of types){

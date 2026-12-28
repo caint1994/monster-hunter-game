@@ -62,7 +62,7 @@ function rigFor(img){
  const name=String(img.alt||'').replace(/^Radiant /,''),base=registry.get(name);
  if(img.dataset?.radiant!=='true'&&name===img.alt)return base;
  if(!variants.has(name)){
-  const variant=w.ScanbornRadiantStills?.make(name,base);
+  const variant=base?.makeRadiant?.()||w.ScanbornRadiantStills?.make(name,base);
   if(!variant)return;
   variants.set(name,{...variant,radiant:true,lookup:indexMoves(variant.moves)});
  }
@@ -101,17 +101,20 @@ function indexMoves(moves){
  for(const [i,m] of moves.entries())for(const alias of m.aliases||[])if(!lookup.has(norm(alias)))lookup.set(norm(alias),i);
  return lookup;
 }
-function register(name,moves,names,dims,frame){
- registry.set(name,{name,moves,names,dims,frame,lookup:indexMoves(moves)});
+function register(name,moves,names,dims,frame,makeRadiant){
+ registry.set(name,{name,moves,names,dims,frame,makeRadiant,lookup:indexMoves(moves)});
  variants.delete(name);
  refresh();
 }
+// Slot 21 is a dedicated role attack. Only victory and defeat end playback.
+const terminal=i=>i===19||i===20;
+const attacking=i=>(i>0&&i<16)||i===21;
 function start(p,index,delay=0,from=0,cinema=false){
  if(!p||p.terminal||reduced()||d.hidden)return false;
  const at=now()+Math.max(0,delay),job={index,at,from,cinema};
  if(delay)p.pending=job;
  else {p.pending=null;Object.assign(p,job)}
- if(index>=19)p.terminal=true;
+ if(terminal(index))p.terminal=true;
  p.settled=false;p.next=0;wake();return true;
 }
 // Align the first contact to the game's 340ms impact, retaining anticipation and recovery.
@@ -130,13 +133,13 @@ function sample(p,ms){
   t=ms<impact?contact*ms/impact:contact+(ms-impact)/(p.cinema?740:410);
  }
  if(t>=end){
-  if(i>=19){p.settled=true;t=end-.01}
+  if(terminal(i)){p.settled=true;t=end-.01}
   else{p.index=0;p.at=now();p.from=0;p.cinema=false;t=0}
  }
  const pose=r.frame(r.moves[p.index],t,p.g,p.draw,p.index);
  // Both forms can share this registration. Swap the two paint passes only
  // after selecting a normal pose, outside the Radiant adapter.
- if(r.radiant||!w.ScanbornNormalFX)return pose;
+ if(pose.ownEffects||r.radiant||!w.ScanbornNormalFX)return pose;
  return w.ScanbornNormalFX.frame(r,p.index,t,p.g,p.draw,pose);
 }
 function paint(p,clock){
@@ -186,7 +189,7 @@ function paint(p,clock){
  stamp(0,1);g.restore();
  // Hit and defeat previews include a demonstration attacker. Live battles already have one.
  if(rig.reactionFX||(p.index!==17&&p.index!==20))for(const f of fx)f();
- p.host.style.zIndex=p.index>0&&p.index<16?'4':p.baseZ;
+ p.host.style.zIndex=attacking(p.index)?'4':p.baseZ;
  layer.dataset.pose=rig.names[k];layer.dataset.move=rig.moves[p.index].name;
  layer.style.visibility='visible';p.img.style.visibility='hidden';art.dataset.battleStills='true';
  p.next=clock+(p.index===0?90:32);
@@ -221,7 +224,7 @@ function move(target,source,title){
   else if(i===12&&/guard|healing|^starfall shift$/.test(key)){if(key.includes('guard'))p.guardUntil=now()+3100}
   else if(/guard|block|brace|shield|fortify|firewall/.test(key)){i=16;p.guardUntil=now()+3100}
   else if(/heal|reconstruct|renewal|reboot|focus|amplify|battery|accelerate/.test(key)){
-   if(p.index>0&&p.index<16&&now()-p.at<1250)return false;
+   if(attacking(p.index)&&now()-p.at<1250)return false;
    i=18;
   }else return false;
  }else{
