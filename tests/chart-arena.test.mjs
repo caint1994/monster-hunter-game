@@ -20,21 +20,26 @@ function world(){
   const requests=[],writes=[];
   // The canvas harness has no iframe. Leave the puzzle pending until the
   // test explicitly finishes it, just like returning to the chart in play.
-  const completed=new Set();
+
   let pending;
-  const harbourPuzzles={
+  const puzzles=section=>{
+   const completed=new Set();
+   return {
     done:index=>completed.has(index),
     open(index,onSolved){
       assert.equal(pending,undefined);
       run("openPanel('harbour')");
-      pending={index,onSolved};
+      pending={section,index,onSolved,completed};
     }
+   }
   };
-  function solve(index){
+  const harbourPuzzles=puzzles('harbour'),reefPuzzles=puzzles('reef');
+  function solve(index,section='harbour'){
     assert.equal(requests.length,0,'Battle started before solving puzzle '+index);
     assert.equal(pending?.index,index);
     assert.equal(run('modal?.type'),'harbour');
-    const {onSolved}=pending;
+    assert.equal(pending.section,section);
+    const {onSolved,completed}=pending;
     pending=undefined;
     completed.add(index);
     run('closePanel()');
@@ -48,7 +53,7 @@ function world(){
   const chartHost={plan,details:()=>({starterClaimed:true}),read:()=>null,write:s=>writes.push(JSON.parse(s)),
     battle:request(false),practice:request(true),paused:false};
   const element=()=>({getContext:()=>({})});
-  const ctx=vm.createContext({chartHost,harbourPuzzles,chartBeta:false,document:{createElement:element,getElementById:element},
+  const ctx=vm.createContext({chartHost,harbourPuzzles,reefPuzzles,chartBeta:false,document:{createElement:element,getElementById:element},
     window:{},matchMedia:()=>({matches:true}),performance:{now:()=>42000},draw(){}});
   const run=code=>vm.runInContext(code,ctx);
   for(const [name,script] of scripts){
@@ -92,7 +97,9 @@ test('all 90 rival battles use the advertised squads and open each road only on 
         assert.equal(settle('pier:voltrix').roads.pier.power,true);
       }
       if(i===1&&n===2){
-        run("meetRoad(steps.people().find(o=>o.kind==='stepsBeast'));steps.engage()");
+        run("meetRoad(steps.people().find(o=>o.kind==='stepsBeast'))");
+        solve(2,'reef');
+        run('steps.engage()');
         assert.equal(settle('steps:coralith').roads.steps.clear,true);
       }
       if(i===2&&n===2){
@@ -299,7 +306,7 @@ test('legacy crossings stay open, pier finds are unique, and a rejected heal cos
 });
 
 test('Coral Steps side battles use distinct squads and never count as crossing victories',()=>{
-  const {run,settle}=world();
+  const {run,settle,solve}=world();
   for(const [id,trainer,team] of [
     ['steps:diver','Diver Oona',['Gustrel','Tideclaw','Mossback']],
     ['steps:surfer','Surfer Finnan',['Blazetail','Razorfinn','Voltrix']]
@@ -324,6 +331,8 @@ test('Coral Steps side battles use distinct squads and never count as crossing v
   settle('route:1:1');
   assert.equal(run('roadGoal().target'),'stepsBeast');
   fight('stepsBeast');
+  solve(2,'reef');
+  run('steps.engage()');
   settle('steps:coralith');
   fight('stepsSurfer');
   const after=settle('steps:surfer').roads;
@@ -336,7 +345,7 @@ test('Coral Steps side battles use distinct squads and never count as crossing v
 });
 
 test('Coralith locks the final rival until victory, persists on loss and stays gone after reload',()=>{
-  const {run,requests,settle}=world();
+  const {run,requests,settle,solve}=world();
   run("scene='trail';progress.roads=restoreRoads({stage:4,roads:{won:[0],active:1,beaten:[2,2]}})");
   assert.equal(run('nextGate()'),66);
   assert.equal(run('roadGoal().target'),'stepsBeast');
@@ -347,6 +356,9 @@ test('Coralith locks the final rival until victory, persists on loss and stays g
   assert.deepEqual([...plan('steps:coralith').names],['Coralith']);
   assert.equal(plan('steps:coralith').maxLevel,21);
   fight();
+  solve(2,'reef');
+  assert.equal(run('modal.type'),'stepsAlert');
+  run('steps.engage()');
   settle('steps:coralith',{won:false});
   assert.equal(run('progress.roads.steps.clear'),false);
   assert.equal(run('nextGate()'),66);
@@ -408,6 +420,12 @@ test('Moonwake keeps legacy keys and crest across rising tides, and preserves su
     return run('progress=readProgress()');
   }
   assert.equal(load(base).moon.unlocked,true);
+  assert.deepEqual([...load(base).reef.won],[2,3,4,5]);
+  const oldShrine=load({...base,area:'shrine',advice:false,crest:false,message:false});
+  assert.equal(oldShrine.reef.won.includes(5),true);
+  assert.deepEqual([...oldShrine.reef.perfect],[]);
+  const restored=load({...base,reef:{targets:false,won:[3,3,42],perfect:[1,2,2,100],boards:{1:'saved',2:'stale',6:'x'.repeat(4097)}}});
+  assert.deepEqual(JSON.parse(JSON.stringify(restored.reef)),{won:[2,3,4,5],perfect:[2],boards:{1:'saved'},targets:false});
   const toggled=load({...base,low:false,moon:{unlocked:true,rescued:true,found:['moonCaveChest'],used:2}});
   assert.equal(toggled.message,true);
   assert.equal(toggled.fire.arrived,true);
@@ -424,22 +442,30 @@ test('Moonwake keeps legacy keys and crest across rising tides, and preserves su
 });
 
 test('Moonwake investigation and two keys are required to open the sluice on a new journey',()=>{
-  const {run}=world();
-  run("scene='reef';progress.field=fieldRecords();progress.moon=moonRecords();progress.wins=[];progress.low=false;progress.crest=false;progress.message=false");
+  const {run,solve}=world();
+  run("place=id=>{scene=id};scene='reef';progress.advice=false;progress.field=fieldRecords();progress.moon=moonRecords();progress.wins=[];progress.low=false;progress.crest=false;progress.message=false");
   assert.equal(run('nextReef().target'),'rivenReef');
   assert.equal(run("progress.wins.push('rivenReef');nextReef().target"),'nella');
   assert.equal(run("progress.wins.push('nella');nextReef().target"),'moonMara');
   assert.equal(run("reefMeet({kind:'altar'});modal.type"),'dialogue');
   assert.equal(run("moon.meet(moon.walkers[1]);nextReef().target"),'moonLab');
-  assert.equal(run("moon.inside({kind:'moonDoctor'});nextReef().target"),'escapee');
+  assert.equal(run("moon.inside({kind:'moonDoctor'});nextReef().target"),'moonLab');
+  solve(3,'reef');
+  assert.equal(run('nextReef().target'),'escapee');
   assert.equal(run("openSluice();moon.changeTide(true);progress.low"),false);
   assert.equal(run("progress.field.cleared.push(2);nextReef().target"),'altar');
-  assert.equal(run("reefMeet({kind:'altar'});modal.type"),'sluice');
+  assert.equal(run("reefMeet({kind:'altar'});modal.type"),'harbour');
   assert.equal(run("moon.changeTide(true);progress.low"),false);
+  solve(4,'reef');
+  assert.equal(run("progress.low&&progress.moon.unlocked"),true);
+  assert.equal(run("reefMeet({kind:'vault'});scene"),'reef');
+  solve(5,'reef');
+  assert.equal(run('scene'),'shrine');
+  assert.equal(run("reefMeet({kind:'reefExit'});reefMeet({kind:'vault'});scene"),'shrine');
 });
 
 test('Moonwake four extra rivals settle once and the wardens guard their tablets',()=>{
-  const {run,settle}=world();
+  const {run,settle,solve}=world();
   run("scene='reef';progress.field=fieldRecords();progress.moon=moonRecords(null,true);progress.low=true");
   assert.equal(run("moon.meet(moon.items().find(o=>o.kind==='moonSeal0'));progress.moon.seals.length"),0);
   for(const [i,id] of ['aya','ivo','lux','sol'].entries()){
@@ -452,7 +478,9 @@ test('Moonwake four extra rivals settle once and the wardens guard their tablets
   assert.equal(run("moon.entry('champion').ready"),true);
   for(const n of [1,0,2])run("moon.meet(moon.items().find(o=>o.kind==='moonSeal"+n+"'))");
   assert.equal(run("moon.entry('ruins').ready"),false);
-  assert.equal(run("moon.meet(moon.items().find(o=>o.kind==='moonVault'));moon.entry('ruins').ready"),true);
+  assert.equal(run("moon.meet(moon.items().find(o=>o.kind==='moonVault'));moon.entry('ruins').ready"),false);
+  solve(6,'reef');
+  assert.equal(run("moon.entry('ruins').ready"),true);
   assert.equal(run("moon.items().some(o=>o.kind==='moonVault')"),false);
 });
 

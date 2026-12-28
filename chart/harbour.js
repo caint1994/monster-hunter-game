@@ -1,32 +1,37 @@
 'use strict';
 
-// Only a story encounter owns a checkpoint and a quest continuation.
-// Practice gets its own random seed and never writes to the journey.
-const harbourPuzzles=(()=>{
- function done(i){return progress.harbour.won.includes(i)}
+// Both sets share the full-screen dialog and the chart's input lock. Only
+// the story board may write a checkpoint or continue its own quest.
+function puzzleCollection(section){
+ const reef=section==='reef',name=reef?'Moonwake':'Harbour';
+ function done(i){return progress[section].won.includes(i)}
  function open(i,onSolved){
   const practice=i===null;
   if(chartHost.paused||modal?.type==='harbour')return;
-  if(!practice&&(!Number.isInteger(i)||i<0||i>6||done(i)))return;
+  if(!practice&&(previewMode||!Number.isInteger(i)||i<0||i>6||done(i)))return;
   openPanel('harbour');
-  const target=modal,journey=progress,record=journey.harbour;
+  const target=modal,journey=progress,record=journey[section];
   const panel=document.getElementById('harbourPanel');
   const loading=document.getElementById('harbourLoading');
   const frame=document.createElement('iframe');
   frame.id='harbourGame';
-  frame.title=practice?'Harbour puzzle practice':'Harbour puzzle';
+  frame.title=name+(practice?' puzzle practice':' puzzle');
+  panel.setAttribute('aria-label',frame.title);
   loading.hidden=false;
   frame.hidden=true;
   const active=()=>panel.open&&target===modal&&journey===progress&&!chartHost.paused;
-  function leave(win){
+  function leave(win,perfect=false){
    if(!active())return;
    panel.close();
+   panel.oncancel=null;
+   loading.querySelector('button').onclick=null;
    frame.remove();
    closePanel();
    screenEl.focus({preventScroll:true});
    lastTime=0;
    if(win&&!practice){
     record.won.push(i);
+    if(reef&&perfect===true)record.perfect.push(i);
     delete record.boards[i];
     onSolved();
     remember(true)
@@ -35,27 +40,48 @@ const harbourPuzzles=(()=>{
   }
   panel.oncancel=e=>{e.preventDefault();leave(false)};
   loading.querySelector('button').onclick=()=>leave(false);
-  Object.defineProperty(frame,'harbourSession',{value:Object.freeze({
+  const session={
    practice,page:practice?0:i,
    seed:practice?Math.floor(Math.random()*4294967296):journey.field.seed,
    saved:practice?null:record.boards[i],
    ready(){
-    if(!panel.open||target!==modal)return;
+    if(!active())return;
     loading.hidden=true;
     frame.hidden=false;
     frame.focus()
    },
    update(state){
-    if(practice||!active()||typeof state!=='string'||state.length>512||record.boards[i]===state)return;
+    if(practice||!active()||typeof state!=='string'||state.length>(reef?4096:512)||record.boards[i]===state)return;
     record.boards[i]=state;
     remember(true)
    },
-   finish:()=>leave(true),
+   finish:perfect=>leave(true,perfect),
    back:()=>leave(false)
-  })});
-  frame.src='harbour/index.html?v=20261228-puzzles1';
+  };
+  if(reef){
+   // Mix the saved field seed separately for each board. Retries, re-entry
+   // and reloads keep the same combination without sharing a random stream.
+   if(!practice)session.seed=Math.imul(journey.field.seed^Math.imul(i+1,0x9e3779b1),0x85ebca6b)>>>0;
+   session.won=record?.won.slice()||[];
+   session.perfect=record?.perfect.slice()||[];
+   session.targets=record?.targets!==false;
+   session.setTargets=value=>{
+    if(!active()||previewMode||typeof value!=='boolean'||record.targets===value)return;
+    record.targets=value;remember(true)
+   };
+   // A replay can improve an existing clear. It cannot open a gate,
+   // call a story callback or award a quest reward.
+   session.flag=n=>{
+    if(!practice||!active()||previewMode||!done(n)||record.perfect.includes(n))return;
+    record.perfect.push(n);remember(true)
+   }
+  }
+  Object.defineProperty(frame,section+'Session',{value:Object.freeze(session)});
+  frame.src=reef?'reef/index.html?v=20261228-reef1':'harbour/index.html?v=20261228-puzzles1';
   panel.showModal();
   panel.append(frame)
  }
  return {open,done,practice:()=>open(null)}
-})();
+}
+const harbourPuzzles=puzzleCollection('harbour');
+const reefPuzzles=puzzleCollection('reef');

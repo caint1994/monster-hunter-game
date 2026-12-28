@@ -456,8 +456,8 @@ function nextReef(){
  if(!progress.wins.includes('rivenReef'))return {title:'Challenge Riven',target:'rivenReef'};
  if(!progress.wins.includes('nella'))return {title:'Challenge Nella',target:'nella'};
  if(!progress.moon?.unlocked&&moon.loose())return moon.trail();
- if(!progress.low&&!progress.message)return {title:'Drain the crossing',target:'altar'};
- if(!progress.message)return {title:'Enter Moon Gate',target:'vault'};
+ if(!progress.low&&!progress.message)return {title:progress.moon?.unlocked?'Drain the crossing':'Restore the sluice',target:'altar'};
+ if(!progress.message)return {title:progress.advice?'Enter Moon Gate':'Cross the causeway',target:'vault'};
  if(!chartBeta&&!progress.fire.crown)return {title:'Ride the crater lift',target:'upLift'};
  return {title:'Boat to Brinebell',target:'skipper'}
 }
@@ -497,6 +497,10 @@ function reefMeet(o){
    openSluice();break;
   case 'vault':
    if(!progress.low){toast('The crossing is underwater. Check the sluice.');break}
+   // A Seeker who already met Marina in the shrine has crossed on an earlier save.
+   if(!previewMode&&!progress.advice&&!reefPuzzles.done(5)){
+    reefPuzzles.open(5,()=>reefMeet(o));break
+   }
    enterRegion('shrine',9,18,'up');toast('Anchor Shrine');break;
   case 'reefExit':
    enterRegion('reef',44,9,'down');toast('Moonwake Reef  ·  Moon Gate');break;
@@ -533,6 +537,11 @@ const pipeAnswer=Array.from({length:9},(_,i)=>{
 });
 function rot(m){return (m<<1&15)|(m>>3)}
 function openSluice(){
+ if(!previewMode){
+  if(scene!=='reef'||progress.moon.unlocked||progress.wins.length!==2||moon.loose())return;
+  if(!reefPuzzles.done(4))return reefPuzzles.open(4,()=>moon.changeTide(true));
+  return moon.changeTide(true)
+ }
  const tiles=pipeAnswer.map((m,i)=>[1,2,3,6,7].includes(i)?rot(rot(rot(m))):m);
  openPanel('sluice',{tiles,turns:0,hint:-1})
 }

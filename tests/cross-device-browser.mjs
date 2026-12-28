@@ -565,6 +565,7 @@ test(engineName+' / Genesis City doors, harbour stamps and the Cindercub inciden
   await frame.locator('#world').press('Escape');
   await frame.locator('[data-field=extra]').click();
   await frame.locator('[data-field=puzzles]').click();
+  await frame.locator('[data-field=harbour]').click();
   const practice=frame.frameLocator('#harbourGame');
   await practice.locator('[data-k=go6]').waitFor({state:'visible'});
   assert.equal(await practice.locator('.list [data-k^="go"]').count(),7);
@@ -992,6 +993,34 @@ test(engineName+' / Brinebell Cove interiors, errands, tuning posts and the Grea
  }finally{await context.close()}
 });
 
+// Drive every actual tile button along a shortest solution. The parent
+// chart must hold the quest until Return to story, even after the last tap.
+function installReefSolver(){
+ window.solveReef=async index=>{
+  const start=performance.now();
+  let frame;
+  while(!(frame=document.querySelector('#harbourGame:not([hidden])'))){
+   if(performance.now()-start>12000)throw Error('Missing reef puzzle '+index);
+   await new Promise(resolve=>setTimeout(resolve,25))
+  }
+  const board=frame.contentWindow,doc=frame.contentDocument,session=frame.reefSession;
+  if(session.page!==index||session.practice||doc.body.dataset.game!==String(index))throw Error('Wrong puzzle');
+  if(!board.innerWidth||doc.documentElement.scrollWidth>board.innerWidth+1)throw Error('Puzzle does not fit');
+  const c=board.boardFor(index,session.seed);
+  let s=c.initial;
+  for(let i=0;i<40&&!board.cleared(index,c,s);i++){
+   const k=board.guidance(index,c,s).k;
+   const button=doc.querySelector('#board [data-k="'+k+'"]:enabled');
+   if(!button)throw Error('Missing move '+index+' '+k);
+   button.click();
+   s=board.act(index,c,s,k)
+  }
+  if(!doc.querySelector('.runStats.perfect')||reefPuzzles.done(index))throw Error('Bad perfect solve '+index);
+  doc.querySelector('dialog[open] [data-k="return"]').click();
+  if(!reefPuzzles.done(index)||!progress.reef.perfect.includes(index)||modal?.type==='harbour')throw Error('Reef result lost')
+ }
+}
+
 test(engineName+' / Coral Steps paths, rivals, shrine bells and the Coralith crossing',{timeout:120000},async()=>{
  const [,options]=profiles.find(([,p])=>p.viewport.width===390)||profiles[0];
  const context=await browser.newContext({...options,reducedMotion:'reduce'});
@@ -1021,7 +1050,8 @@ test(engineName+' / Coral Steps paths, rivals, shrine bells and the Coralith cro
   const point=await position.jsonValue(),view=frame.locator('#world');
   if(options.hasTouch)await view.tap({position:point});else await view.click({position:point});
   assert.equal(await frame.evaluate(()=>modal?.type),'map');
-  const tour=await frame.evaluate(()=>{
+  await frame.evaluate(installReefSolver);
+  const tour=await frame.evaluate(async()=>{
    const s=progress.roads,p=s.steps;
    function visit(dest,type,n){
     go(dest);
@@ -1049,13 +1079,15 @@ test(engineName+' / Coral Steps paths, rivals, shrine bells and the Coralith cro
    visit('roadRival','rivalIntro',0);beat(0);gate(50);
    visit('stepsChest1','stepsFind',1);visit('stepsDiver','stepsDuel');visit('stepsIvo','dialogue');visit('stepsChest2','stepsFind',2);
    visit('stepsBell0','rivalIntro',1);beat(1);gate(66);
-   visit('stepsLen','dialogue');visit('roadRival2','stepsAlert');visit('stepsSurfer','stepsAlert');
+   visit('stepsLen','dialogue');visit('roadRival2','harbour');
+   await solveReef(2);
+   if(modal?.type!=='stepsAlert'||p.clear)throw Error('Whirlpool skipped the battle');
+   visit('stepsSurfer','stepsAlert');
    visit('stepsChest3','stepsFind',3);
    for(const i of [0,1]){
-    visit('stepsBell'+i,'stepsBell',i);
-    const d=modal;
-    for(let j=0;j<d.turns.length;j++)for(let n=0;n<3&&d.turns[j];n++)tap('Turn '+(j+1));
-    if(!d.tuned||p.bells.length!==i+1)throw Error('Bell '+i+' failed');
+    visit('stepsBell'+i,'harbour');
+    await solveReef(i);
+    if(modal?.type!=='stepsBell'||!modal.tuned||modal.n!==i||p.bells.length!==i+1)throw Error('Bell '+i+' failed');
     draw()
    }
    tap('View pearls');tap('Rose pearl');
@@ -1072,6 +1104,7 @@ test(engineName+' / Coral Steps paths, rivals, shrine bells and the Coralith cro
   });
   assert.deepEqual(tour,{hp:12,healed:true,jumped:['trail',8,43],exit:true,count:3});
   await page.reload({waitUntil:'domcontentloaded'});frame=await story();
+  assert.deepEqual(await frame.evaluate(()=>progress.reef),{won:[0,1,2],perfect:[0,1,2],boards:{},targets:true});
   assert.deepEqual(await frame.evaluate(()=>[scene,roadGoal().target,progress.roads.steps,objects().some(o=>o.kind.startsWith('stepsChest'))]),
    ['trail','eastRoad',{clear:true,diver:false,surfer:false,bells:[0,1],found:[0,1,2,3,4,5],used:1},false]);
   // A completed crossing from the smaller map stays open in either direction.
@@ -1112,7 +1145,12 @@ test(engineName+' / Coralith challenge tap does not leak into battle controls',{
    window.firstBattleClicks=[];
    document.addEventListener('click',e=>{if(e.target.closest('#battleArena'))window.firstBattleClicks.push(e.target.id)},true)
   });
+  await frame.evaluate(installReefSolver);
   for(const label of ['Quest','Battle Coralith']){
+   if(label==='Battle Coralith'){
+    await frame.locator('#harbourGame:not([hidden])').waitFor({state:'visible'});
+    await frame.evaluate(()=>solveReef(2));
+   }
    const point=await frame.waitForFunction(name=>{
     const b=buttons.find(o=>o.label===name);return b&&{x:b.x+b.w/2,y:b.y+b.h/2}
    },label);
@@ -1350,6 +1388,81 @@ test(device+' / Fernway side trails, root travel, Briarhorn rescue and both cros
  }finally{await context.close()}
 })
 }
+
+test(engineName+' / Moonwake boards resume, protect rewards and open the Moon Gate',{timeout:120000},async()=>{
+ const [,options]=profiles.find(([,p])=>p.viewport.width===390)||profiles[0];
+ const context=await browser.newContext({...options,reducedMotion:'reduce'});
+ try{
+  await isolate(context);
+  await context.addInitScript(()=>{
+   if(window!==window.top||localStorage.getItem('scanbornLostChartV1'))return;
+   const lead={barcode:'FIRST-HUNT',name:'Tideclaw',familyId:'water',rarity:'Common',level:12,xp:10,attack:23,defence:19};
+   localStorage.setItem('monsterCollection',JSON.stringify([lead]));
+   localStorage.setItem('scanbornLostChartV1',JSON.stringify({
+    stage:4,area:'reef',sailed:true,forged:true,rang:true,shell:true,visited:true,
+    sightings:['Gustrel','Coralith','Razorfinn'],lead:'Tideclaw',field:{cleared:[0,1]},
+    roads:{active:-1,won:[0,1]},wins:['rivenReef','nella']
+   }))
+  });
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  const story=async()=>{
+   await page.locator('#lostChartDialog.story-ready').waitFor({state:'visible'});
+   const f=page.frames().find(f=>f.url().includes('/chart/index.html'));
+   await f.evaluate(installReefSolver);
+   return f
+  };
+  await page.goto(origin+'/index.html?guest=1',{waitUntil:'domcontentloaded'});
+  let frame=await story();
+  const visit=kind=>frame.evaluate(kind=>{
+   go(kind);
+   for(let n=0;n<500&&(step||route.length||arrive);n++)moveFrame(160);
+   return modal?.type||scene
+  },kind);
+  assert.equal(await visit('moonMara'),'dialogue');
+  assert.equal(await visit('moonLab'),'moonLab');
+  assert.equal(await visit('moonDoctor'),'harbour');
+  const game=()=>frame.frameLocator('#harbourGame');
+  await game().locator('.strip').first().click();
+  assert.equal(await game().locator('.strip.selected').count(),1);
+  const before=await frame.evaluate(()=>progress.reef.boards[3]);
+  assert.ok(before);
+  await page.reload({waitUntil:'domcontentloaded'});frame=await story();
+  if(await frame.evaluate(()=>scene!=='moonLab'))await visit('moonLab');
+  assert.equal(await visit('moonDoctor'),'harbour');
+  await game().locator('.strip.selected').waitFor({state:'visible'});
+  assert.equal(await frame.evaluate(()=>progress.reef.boards[3]),before);
+  await game().locator('#undo').click();
+  await frame.evaluate(()=>solveReef(3));
+  assert.equal(await frame.evaluate(()=>progress.moon.trace),2);
+  await visit('moonExit');
+  // Simulate the encounter victory. The arena tests cover battle settlement.
+  await frame.evaluate(()=>{progress.field.cleared.push(2);remember(true)});
+  assert.equal(await visit('altar'),'harbour');
+  await frame.evaluate(()=>solveReef(4));
+  assert.ok(await frame.evaluate(()=>progress.low&&progress.moon.unlocked));
+  await frame.evaluate(()=>{closePanel();progress.moon.rivals.push('lux','sol')});
+  for(const i of [0,1,2])assert.equal(await visit('moonSeal'+i),'dialogue');
+  assert.equal(await visit('moonVault'),'harbour');
+  assert.equal(await frame.evaluate(()=>progress.moon.chest),false);
+  await frame.evaluate(()=>solveReef(6));
+  assert.equal(await frame.evaluate(()=>moon.entry('ruins').ready&&!moon.entry('ruins').done),true);
+  assert.equal(await visit('vault'),'harbour');
+  await frame.evaluate(()=>solveReef(5));
+  assert.equal(await frame.evaluate(()=>scene),'shrine');
+  await page.reload({waitUntil:'domcontentloaded'});frame=await story();
+  assert.deepEqual(await frame.evaluate(()=>[scene,progress.reef.won,progress.reef.perfect,progress.moon.chest]),
+   ['shrine',[2,3,4,5,6],[3,4,5,6],true]);
+  await frame.locator('#world').press('Escape');
+  for(const key of ['extra','puzzles','moonwake'])await frame.locator('[data-field='+key+']').click();
+  await game().locator('[data-k=go0]').click();
+  const snapshot=await frame.evaluate(()=>JSON.stringify(progress));
+  await frame.evaluate(()=>document.querySelector('#harbourGame').contentWindow.assist());
+  await game().locator('[data-k=return]').click();
+  assert.equal(await frame.evaluate(()=>JSON.stringify(progress)),snapshot);
+  assert.deepEqual(errors,[])
+ }finally{await context.close()}
+});
 
 test(engineName+' / Moonwake interiors, reversible tides and one-time quest rewards',{timeout:120000},async()=>{
  const [,options]=profiles.find(([,p])=>p.viewport.width===390)||profiles[0];

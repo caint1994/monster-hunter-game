@@ -4,6 +4,8 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import avatar from '../seeker-avatar.js';
 import './harbour-logic.test.cjs';
+import './reef-targets.test.cjs';
+import './reef-progress.test.cjs';
 
 const source=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
 const run=(path,context)=>vm.runInNewContext(source('chart/'+path+'.js'),context);

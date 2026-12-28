@@ -12,6 +12,7 @@ const steps=(()=>{
   person('stepsTess','Pilot Tess',86,27,'sora')
  ];
  const beast=person('stepsBeast','Coralith',62,29,'Coralith','Battle');
+ const whirlpool={...beast,action:'Dive'};
  const portraits=Object.fromEntries(locals.map(o=>[o.kind,o.skin]));
  const bells=[[57,13,'Sun Shrine'],[61,42,'Moon Shrine']].map(([x,y,name],n)=>({
   x,y,name,n,type:'treasure',steps:true,kind:'stepsBell'+n,action:'Tune'
@@ -27,12 +28,13 @@ const steps=(()=>{
  const here=()=>onRoad()&&progress.roads.active===1;
  const state=()=>progress.roads.steps;
  const surge=()=>roadWins(1)===2&&!state()?.clear;
+ const diving=()=>!previewMode&&!reefPuzzles.done(2);
  const kits=()=>state().found.length-state().used;
  const sound=kind=>chartHost.coveSound?.(kind);
  const linked=()=>state().bells.length===2;
  const side={stepsDiver:'diver',stepsSurfer:'surfer'};
  function setNames(){for(const o of [...locals,beast])names[o.kind]=o.name}
- function people(){return surge()?[...locals,beast]:locals}
+ function people(){return surge()?[...locals,diving()?whirlpool:beast]:locals}
  function objects(){
   return [...people(),...bells,...pearls.filter(o=>!state().found.includes(o.n))]
  }
@@ -46,26 +48,37 @@ const steps=(()=>{
    case 'stepsIvo':
     if(linked())return talk(o.kind,['Two bells, six pearls. The current remembers every place you’ve found. Tap a pearl in the Steps map to ride it back.']);
     if(roadWins(1)<2)return direct('The bells at the Sun and Moon shrines used to carry divers up and down this coast. Flint guards the path to them.','Meet Flint','roadRival1');
-    return direct('The shrine pipes are out of line. Guide water through both bells and you can ride the current to any pearl you’ve found.','Find the next bell','stepsBell'+(p.bells.includes(0)?1:0));
+    return direct(previewMode?'Guide water through both shrines to wake the bells.':'Feed the pipes at the Sun Shrine and light the lanterns at the Moon Shrine. Once both bells ring, you can ride the current to any pearl you’ve found.','Find the next bell','stepsBell'+(p.bells.includes(0)?1:0));
    case 'stepsLen':
     if(p.clear)return talk(o.kind,['I’ve hauled up broken beacons and half a ship. That’s the last time I scan a salvage tag while it’s still dripping.']);
     return direct('I scanned the barcode on a crate from the wreck. A Coralith burst through it! Its whirlpool has driven a wall of coral right across the steps.','Find Coralith','stepsBeast');
    case 'stepsTess':return direct('Sol’s shell is humming again. I heard the same low note below Moonwake Reef. Keep it close on the way over.','Sail to Moonwake Reef','eastRoad');
-   case 'stepsBeast':if(surge())openPanel('stepsAlert');return;
+   case 'stepsBeast':
+    if(!surge())return;
+    if(diving())return reefPuzzles.open(2,()=>openPanel('stepsAlert'));
+    return openPanel('stepsAlert');
    case 'stepsDiver':case 'stepsSurfer':return openPanel('stepsDuel',{key:side[o.kind]})
   }
   if(bells[o.n]===o){
-   const tuned=p.bells.includes(o.n);
-   return openPanel('stepsBell',{n:o.n,tuned,turns:o.n?[1,3,2,1]:[1,3,1]})
+   const n=o.n;
+   // A completed shrine in an older save keeps its bell and travel link.
+   if(p.bells.includes(n))return openPanel('stepsBell',{n,tuned:true});
+   if(previewMode)return openPanel('stepsBell',{n,tuned:false,turns:n?[1,3,2,1]:[1,3,1]});
+   if(!reefPuzzles.done(n))return reefPuzzles.open(n,()=>ringBell(n));
+   ringBell(n);remember(true);return
   }
   if(pearls[o.n]!==o||p.found.includes(o.n))return;
   p.found.push(o.n);remember(true);sound('glass');
   openPanel('stepsFind',{n:o.n});sayLive(o.name+' found. One field kit earned.')
  }
+ function ringBell(n){
+  if(!state().bells.includes(n)){state().bells.push(n);sound('small')}
+  openPanel('stepsBell',{n,tuned:true})
+ }
  function engage(){
   if(!here())return;
   const incident=modal?.type==='stepsAlert',key=incident?'coralith':modal?.key;
-  if(incident?!surge():modal?.type!=='stepsDuel'||!(key==='diver'?roadWins(1)>=1:key==='surfer'&&state().clear))return;
+  if(incident?!surge()||diving():modal?.type!=='stepsDuel'||!(key==='diver'?roadWins(1)>=1:key==='surfer'&&state().clear))return;
   storyEncounter('steps:'+key,won=>{
    closePanel();
    if(!won)return toast(incident?'Coralith still blocks the crossing. Heal and retry.':'Your rival is ready for a rematch.');
@@ -120,7 +133,7 @@ const steps=(()=>{
  }
  function label(o,at,active){
   if(o.kind.startsWith('stepsChest'))return false;
-  const trainer=side[o.kind],bell=o.kind.startsWith('stepsBell'),boss=o===beast;
+  const trainer=side[o.kind],bell=o.kind.startsWith('stepsBell'),boss=o.kind==='stepsBeast';
   if(!trainer&&!bell&&!boss)return false;
   const done=trainer?state()[trainer]:bell&&state().bells.includes(o.n);
   const h=boss?61:bell?45:33,y=at.y-h*Z;
@@ -199,7 +212,7 @@ const steps=(()=>{
     text(name,x+w/2,end-14,13,cream,'center',800,w-8)
    })
   }
-  const lines=alert?['A salvage barcode split open at the wreck.','Defeat Coralith to break the coral wall.']:
+  const lines=alert?[previewMode?'A salvage barcode split open at the wreck.':'The pearls are safe. Coralith is still here!','Defeat Coralith to break the coral wall.']:
    found?['+1 field kit    ·    '+state().found.length+' / 6 pearls',state().found.length===6?'Every pearl recovered!':linked()?'Fast travel unlocked here.':'Heal your team from the Steps map.']:
    win?[d.key==='diver'?'“I owe you a secret. Follow the falls.”':'“You caught that last wave perfectly.”',d.key==='diver'?'There’s a blue pearl high above Pearl Court.':'Search Gull Point beyond the last bridge.']:
    [d.key==='diver'?'“I train where the tide turns. Join me?”':'“Three waves, three partners. Ready?”','This challenge is off the main path.'];
@@ -213,15 +226,13 @@ const steps=(()=>{
   }
  }
 
- // Follow the current through the rotating pipes. Each tile has
- // exactly two ports, so the first break can be traced from the left inlet.
+ // Only the unsaved chapter preview uses the old fixed pipes.
  function turn(i){
   const d=modal;
-  if(d?.type!=='stepsBell'||d.tuned||!here()||i<0||i>=d.turns.length)return;
+  if(!previewMode||d?.type!=='stepsBell'||d.tuned||!here()||i<0||i>=d.turns.length)return;
   d.turns[i]=(d.turns[i]+1)%4;
   if(d.turns.some(Boolean))return;
-  d.tuned=true;
-  if(!state().bells.includes(d.n)){state().bells.push(d.n);remember(true);sound('small')}
+  ringBell(d.n)
  }
  function shrine(d){
   const {x,y,w,h,b,cx}=centered(422,408),l=x+15,S=w-30,small=h<375;
@@ -339,7 +350,7 @@ const steps=(()=>{
    line(.28,'Shrine bells   '+p.bells.length+' / 2');
    line(.73,linked()?'Use the Pearls tab to fast travel.':'Tune both to travel between your pearls.',cream);
    bells.forEach(o=>pair(2+o.n,o.name+(p.bells.includes(o.n)?' ✓':''),()=>go(o.kind),wins>=2?'subtle':'off'));
-   line(2.43,wins<2?'Beat two rivals to reach the shrines.':linked()?'The tidal currents are flowing.':'Guide the water through the pipes.',gold);
+   line(2.43,wins<2?'Beat two rivals to reach the shrines.':linked()?'The tidal currents are flowing.':previewMode?'Guide the water through the pipes.':'Sun pipes and Moon lanterns',gold);
    button(left,start+3*dy,wideS,dy-7,'Find Cartographer Ivo',()=>go('stepsIvo'),wins?'subtle':'off')
   }
   button(left,base,wideS,rh,q.title,()=>go(q.target))
