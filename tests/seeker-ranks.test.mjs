@@ -119,7 +119,7 @@ test("random scan claims credit 5 Seeker EXP for matching duplicates and 25 for 
   const register=async(barcode,request,locallyClaimed)=>{
     assert.equal(locallyClaimed,false);
     if(seen.has(barcode)){const prior=seen.get(barcode);return prior.request===request?{...prior.result,replayed:true}:outcome("already_scanned_today");}
-    const result={...outcome("accepted"),rewardCode:rewardCode(++id),rosterVersion:2};
+    const result={...outcome("accepted"),rewardCode:rewardCode(++id),rosterVersion:3};
     seen.set(barcode,{request,result});return result;
   };
   const noop=()=>{};

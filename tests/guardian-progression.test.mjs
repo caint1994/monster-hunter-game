@@ -19,7 +19,7 @@ function rewardsFixture(){
  c.saveExpansion=next=>{c.expansion=next;return true};
  return c;
 }
-test('new scanner receipts can award every Guardian, Epic gear type and all 49 ordinary egg species',()=>{
+test('new scanner receipts can award every Guardian, Epic gear type and all 53 ordinary egg species',()=>{
  const c=rewardsFixture(),guardians=new Set(),gear=new Set(),species=new Set(),pairs=new Set();
  let anomalies=0;
  // Use the actual reward prefix and EAN check digit. Arbitrary strings hide the parity bias.
@@ -34,7 +34,7 @@ test('new scanner receipts can award every Guardian, Epic gear type and all 49 o
      guardians.add(guardian);gear.add(item);pairs.add(guardian+'-'+item);
    }else if(reward.kind==='egg'){
      assert.equal(reward.rewardVersion,2);
-     assert.equal(reward.rosterVersion,2);
+     assert.equal(reward.rosterVersion,3);
      const hatch=c.mysteryEggMonster(code,reward);
      assert.ok(['Rare','Epic','Legendary'].includes(hatch.rarity));
      assert.ok(!hatch.familyId.startsWith('myth'));
@@ -42,8 +42,8 @@ test('new scanner receipts can award every Guardian, Epic gear type and all 49 o
    }
  }
  assert.ok(anomalies>0);
- assert.equal(guardians.size,4);assert.equal(gear.size,10);assert.equal(pairs.size,40);assert.equal(species.size,49);
- assert.ok(species.has('Knockturn'));
+ assert.equal(guardians.size,4);assert.equal(gear.size,10);assert.equal(pairs.size,40);assert.equal(species.size,53);
+ for(const name of ['Knockturn','Rimebell','Frillure','Wreckhelm','Hypnook'])assert.ok(species.has(name),name);
 });
 test('saved eggs and hidden signals retain their outcomes and repeat wins never duplicate gear or essence',()=>{
  const c=rewardsFixture(),egg='0299770000512';
@@ -51,8 +51,10 @@ test('saved eggs and hidden signals retain their outcomes and repeat wins never 
  assert.equal(legacy.name,'Riptalon');assert.equal(legacy.rarity,'Epic');assert.equal(legacy.barcode,'EGG-'+egg);
  const previous=c.mysteryEggMonster(egg,{kind:'egg',rewardVersion:2});
  assert.equal(previous.name,'Psionyx');assert.equal(previous.rarity,legacy.rarity);
+ const v2=c.mysteryEggMonster(egg,c.rewardForBarcode(egg,2));
+ assert.equal(v2.name,'Voltrix');assert.equal(v2.rarity,legacy.rarity);
  const fresh=c.mysteryEggMonster(egg,c.rewardForBarcode(egg));
- assert.equal(fresh.name,'Voltrix');assert.equal(fresh.rarity,legacy.rarity);
+ assert.equal(fresh.name,'Coralith');assert.equal(fresh.rarity,legacy.rarity);
  const code='0299770001601';
  for(const [signal,family,gear] of [[{kind:'secret',family:'tide'},'mythelectric','armour'],[c.rewardForBarcode(code),'mythearth','relic']]){
    c.currentBattle={secretCode:code};c.expansion={claims:{[code]:signal}};

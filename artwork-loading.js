@@ -4,8 +4,13 @@
   const roster = window.ScanbornMonsterPortraits || {};
   // These are exactly the individual renderers previously loaded by index.html.
   // Use a fixed allowlist, not a player-supplied filename.
+  const additions=Object.freeze({
+    Knockturn:'knockturn', Rimebell:'rimebell', Frillure:'frillure',
+    Wreckhelm:'wreckhelm', Hypnook:'hypnook'
+  });
+  const stem=id=>"artwork/"+id+"/"+id;
   const rigs = Object.freeze({
-    Knockturn:"artwork/knockturn/knockturn.js?v=1",
+    ...Object.fromEntries(Object.entries(additions).map(([name,id])=>[name,stem(id)+".js?v=1"])),
     Emberfang:"emberfang.js?v=20261227-radiant1", Blazetail:"blazetail.js?v=20261221-poses2",
     Infernodrake:"infernodrake.js?v=20261221-poses2", Cindercub:"cindercub.js?v=20261223-roster52",
     Lavabastion:"lavabastion.js?v=20261223-roster52", Volcanox:"volcanox.js?v=20261223-roster52",
@@ -23,11 +28,14 @@
     Astralume:"astralume.js?v=20261222-poses16", Cindergeist:"cindergeist.js?v=20261222-poses17", Mourveil:"mourveil.js?v=20261222-poses18", Smokewraith:"smokewraith.js?v=20261222-poses19", Razorfinn:"razorfinn.js?v=20261223-poses20", Coralith:"coralith.js?v=20261223-poses21a", Reefrazor:"reefrazor.js?v=20261223-roster52", Aquavelle:"aquavelle.js?v=20261223-roster52", Pearlora:"pearlora.js?v=20261223-roster52", Tidalume:"tidalume.js?v=20261223-roster52", Lavathan:"lavathan.js?v=20261223-roster52", Krakenor:"krakenor.js?v=20261223-roster52", Oaklord:"oaklord.js?v=20261223-roster52", Thundoraptor:"thundoraptor.js?v=20261223-roster52"
   });
   function portrait(name, full, battle = false, radiant = false) {
-    if(name==="Knockturn"){
-      const base="artwork/knockturn/knockturn"+(radiant===true?"-radiant":"");
-      const original=base+".webp?v=1",size=full?1254:420;
+    if(Object.hasOwn(additions,name)){
+      const base=stem(additions[name])+(radiant===true?"-radiant":"");
+      const original=base+".webp?v=1";
+      // Radiant Frillure's open jaws occupy a wider silhouette.
+      const wide=name==="Frillure"&&radiant===true;
+      const originalWidth=wide?1536:1254,originalHeight=wide?1024:1254;
       return {src:full?original:base+"-thumb.webp?v=1",original,
-        width:size,height:size,originalWidth:1254,originalHeight:1254};
+        width:full?originalWidth:420,height:full?originalHeight:wide?280:420,originalWidth,originalHeight};
     }
     if (!Object.hasOwn(roster, name)) return null;
     if (radiant === true) {

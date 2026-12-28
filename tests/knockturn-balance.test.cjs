@@ -8,7 +8,7 @@ const build = (i,level,radiant)=>game.build(i,level,0,'Common',null,{radiant});
 
 test('Knockturn has one Shadow identity and both forms use the approved moves',()=>{
   assert.equal(index,52);
-  assert.equal(others.length,52);
+  assert.equal(others.length,56);
   const standard=build(index,50,false), radiant=build(index,50,true);
   assert.deepEqual(game.profile(standard),{
     types:['Shadow'], role:'attacker',
@@ -31,7 +31,7 @@ test('Knockturn has one Shadow identity and both forms use the approved moves',(
   }
 });
 
-test('Both forms can fight the whole original roster on either side at level 50',()=>{
+test('Both forms can fight the whole current roster on either side at level 50',()=>{
   for(const radiant of [false,true]){
     const m=build(index,50,radiant);
     let wins=0,losses=0;
