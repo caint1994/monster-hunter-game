@@ -122,6 +122,48 @@ export async function checkSeekerShop({check,owner,ids,asUser,rpc,snapshot}) {
     assert.deepEqual(await saved(),before);
   });
 
+  await check('all EXP durations debit once, share one timer and preserve cached shop clients',async()=>{
+    const purchase=(item,version,id=randomUUID())=>rpc('alice','scanborn_ascension_shop',
+      [ids.alice,'spend',item,id,version,null]);
+    await credit('st_1200');
+    const before=await saved();
+    let version=1,balance=1200;
+    await assert.rejects(purchase('boost2h',version),invalid);
+    await assert.rejects(equip('boost30m',version),invalid);
+    await assert.rejects(asUser('alice',c=>c.query('select private.seeker_boost_until($1,now())',[ids.bob])),denied);
+    assert.equal((await purchase('boost24h',0)).status,'changed');
+    for (const [item,price,minutes] of [['boost30m',60,30],['boost',100,60],['boost3h',250,180],['boost24h',500,1440]]) {
+      const request=randomUUID();
+      const results=await Promise.all([purchase(item,version,request),purchase(item,version,request)]);
+      assert.deepEqual(results.map(w=>w.status).sort(),['replayed','spent']);
+      const w=results[0];
+      version++;
+      balance-=price;
+      assert.equal(w.version,version);
+      assert.equal(w.balance,balance);
+      assert.equal(w.fullHistory[0].kind,item);
+      assert.equal(w.fullHistory[0].amount,-price);
+      assert.equal(Date.parse(w.boostExpiresAt)-Date.parse(w.fullHistory[0].at),minutes*60000);
+      assert.equal(results[1].boostExpiresAt,w.boostExpiresAt);
+      const legacy=await wallet();
+      assert.ok(Date.parse(legacy.boostUntil)-Date.parse(legacy.serverTime)<=3600000);
+      assert.ok(legacy.history.every(h=>['boost','credit'].includes(h.kind)));
+      assert.equal(legacy.balance,balance);
+      assert.equal((await spend('boost',version)).status,'active');
+      assert.equal((await purchase('boost30m',version)).status,'active');
+      await assert.rejects(purchase(item==='boost'?'boost3h':'boost',version,request),invalid);
+      await owner.query("update private.seeker_token_ledger set created_at=now()-interval '25 hours' where user_id=$1 and request_id=$2",
+        [ids.alice,request]);
+      const replay=await purchase(item,version-1,request);
+      assert.equal(replay.status,'replayed');
+      assert.equal(replay.boostExpiresAt,null);
+      assert.equal(replay.balance,balance);
+    }
+    assert.equal((await purchase('boost24h',version)).status,'insufficient');
+    assert.equal((await wallet()).version,version);
+    assert.deepEqual(await saved(),before);
+  });
+
   await check('club banners charge a single member, belong to the club and only its leader can equip',async()=>{
     const club=randomUUID(),other=randomUUID(),bob={club,user:'bob'};
     try {

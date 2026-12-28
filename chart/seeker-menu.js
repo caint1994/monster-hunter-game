@@ -7,6 +7,7 @@ const fieldMenu=(()=>{
   const root=byId('seekerMenu'),list=byId('fieldList'),hint=byId('fieldHint');
   const main=[
     ['team','Team','Choose up to three Scanborn. Your first partner follows you.'],
+    ['train','Train','Battle wild Scanborn nearby for EXP. You can train as often as you like.'],
     ['town','Town','Find the Healing Centre, shop, escaped Scanborn and local requests.'],
     ['dex','BornDex','Look up the creatures you’ve discovered and the ones still missing.'],
     ['monsters','Monsters','Check your Scanborn, manage your collection and review moves.'],
@@ -44,6 +45,7 @@ const fieldMenu=(()=>{
 
   // Original, 16-unit pixel symbols. Only constant paths are used in this markup.
   const art={
+    train:['#41c58f','M1 13V6L5 9V2L9 8L14 3V10L12 14H3Z','M3 12V9L7 12V7L9 11L12 8V12Z','#aff38c','M1 13H14V15H1Z'],
     dex:['#f56558','M3 1H13V3H15V13H13V15H3V14H1V2H3Z','M3 3H11V10H3Z M4 12H13V14H4Z','#ffe5a2','M5 4H9V5H10V8H9V9H5V8H4V5H5Z M6 6H8V7H6Z M12 4H14V6H12Z M12 7H14V9H12Z'],
     monsters:['#52ddc0','M2 8V4H4V2H6V5H10V2H12V4H14V11H12V13H10V15H6V13H4V11H2Z','M4 6H6V7H10V6H12V10H4Z M6 12H10V14H6Z','#f9efbc','M4 7H6V10H4Z M10 7H12V10H10Z M7 10H9V12H7Z'],
     bag:['#e9943d','M2 6H3V4H6V2H10V4H13V6H14V14H2Z','M4 5H12V8H4Z M5 10H11V13H5Z','#ffcf60','M5 9H11V10H5Z M7 7H9V10H7Z M1 9H3V13H1Z M13 9H15V13H13Z'],
@@ -83,6 +85,8 @@ const fieldMenu=(()=>{
     if(key==='scanner'&&info.firstHunt)help=progress.stage===0&&!previewMode?'Visit Dr. Lyra to scan your first partner, Tideclaw.':'Collect your First Hunt starter, then scan real barcodes to find more.';
     if(key==='monsters'&&!info.owned)help='Meet Dr. Lyra and scan her starter barcode to begin your collection.';
     if(key==='battles'&&info.firstHunt)help='Meet Dr. Lyra to get Tideclaw, then train with Riven in the story.';
+    if(key==='train'&&progress.stage<2)help='Win your first battle with Riven to unlock wild training.';
+    if(key==='train'&&previewMode)help='Return to your saved story to earn EXP from wild training.';
     if(key==='dex')byId('fieldLabel').textContent='BornDex  ·  '+info.seen+' / '+info.total;
     if(key==='save'&&previewMode)help='Your story save is protected while you preview a chapter.';
     if(key==='save'&&chartHost.sessionOnly)help='Session only. Keep this tab open to retain your progress.';
@@ -175,6 +179,7 @@ const fieldMenu=(()=>{
     close();
     if(key==='close')return;
     if(key==='team')return towns.team();
+    if(key==='train')return towns.train();
     if(key==='town')return towns.directory();
     if(key==='journal'){openPanel('menu');draw();return}
     if(key==='scanner'&&currentDetails.firstHunt&&progress.stage===0&&!previewMode){go('lab');toast('Visit Dr. Lyra to scan your starter.');return}

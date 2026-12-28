@@ -11,7 +11,7 @@
   <meta property="og:image" content="https://caint1994.github.io/monster-hunter-game/assets/beta/cover.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="style.css?v=20261228-visuals1">
-  <link rel="stylesheet" href="chart/launcher.css?v=20261225-story-return1">
+  <link rel="stylesheet" href="chart/launcher.css?v=20261228-curve1">
   <link rel="stylesheet" href="battle-focus.css?v=20261228-poses3">
   <link rel="stylesheet" href="ai-seekers.css?v=20261227-founders1">
   <link rel="stylesheet" href="battle-hub.css?v=20261218-hub1">
@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="collection-ui.css?v=20261228-visuals1">
   <link rel="stylesheet" href="inventory-ui.css?v=20261227-items1">
   <link rel="stylesheet" href="ascension.css?v=20261227-asc1">
-  <link rel="stylesheet" href="seeker-tokens.css?v=20261227-items1">
+  <link rel="stylesheet" href="seeker-tokens.css?v=20261228-curve1">
   <link rel="stylesheet" href="weather-effects.css?v=20261228-visuals1">
   <link rel="stylesheet" href="seeker-styles.css?v=20261227-shop1">
   <style>
@@ -942,14 +942,15 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
     </div>
     <div id="stItems">
       <div class="st-offers">
-        <div class="st-offer">
+        <div class="st-offer st-boost-offer">
           <svg aria-hidden="true" viewBox="0 0 48 48">
             <path fill="#503844" stroke="#ffc46c" d="M34 7H14L4 24l10 17h20l10-17z"/>
             <path fill="#ffc56a" d="M11 24 24 10l13 14-13-7zM11 35 24 21l13 14-13-7z"/>
             <path fill="#fff6bc" d="m36 2 2 6 6 2-6 2-2 6-2-6-6-2 6-2Z"/>
           </svg>
-          <div><h4>EXP Booster</h4><p>2× monster EXP for 1 hour. Win in Story or Arena before time runs out. Wild and online battles are excluded.</p></div>
-          <button type="button" id="stBuyBooster" aria-label="Activate EXP Booster for 100 ST" disabled>100 ST</button>
+          <div><h4>2× EXP Booster</h4><p>Double monster EXP from Story Mode, wild training and Arena wins. Scanner encounters and online battles are excluded.</p></div>
+          <div id="stBoostOffers" role="group" aria-label="Choose a booster duration"></div>
+          <p class="st-boost-note">The timer starts when you confirm and runs offline. Only one booster can be active.</p>
         </div>
         <div class="st-offer">
           <svg aria-hidden="true" viewBox="0 0 48 48">
@@ -1464,6 +1465,23 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
   </div>
 </dialog>
 
+<dialog id="guardianPrompt" aria-labelledby="guardianName" aria-describedby="guardianAdvice">
+  <div class="guardian-top"><span>Guardian battle</span><button id="guardianBack" type="button" aria-label="Return to the map">×</button></div>
+  <img id="guardianArt" alt="" width="160" height="132">
+  <h2 id="guardianName"></h2>
+  <div class="guardian-comparison">
+    <div>Guardian<strong id="guardianLevel"></strong></div>
+    <div>Squad average<strong id="guardianAverage"></strong></div>
+  </div>
+  <strong id="guardianRisk"></strong>
+  <p id="guardianAdvice"></p>
+  <button id="guardianFight" type="button">Battle</button>
+  <div class="guardian-choices">
+    <button type="button" id="guardianTrain">Train</button>
+    <button type="button" id="guardianTeam">Manage squad</button>
+  </div>
+</dialog>
+
 <dialog id="drills" aria-labelledby="drillTitle">
   <form method="dialog"><button style="float:right;margin:0">Exit</button></form>
   <h2 id="drillTitle">Arena practice</h2>
@@ -1496,13 +1514,13 @@ html:has(#scannerSection.scanner-fullscreen),body:has(#scannerSection.scanner-fu
 <script src="interface-effects.js?v=2"></script>
 <script src="polish-effects.js?v=20261228-visuals1"></script>
 <script src="game-music.js?v=20261218-audio-mixer1"></script>
-<script src="chart/launcher.js?v=20261227-sprite1"></script>
+<script src="chart/launcher.js?v=20261228-curve1"></script>
 <script src="radiant-stones.js?v=20261227-vault1"></script>
 <script src="ascension-session.js?v=20261227-asc1"></script>
 <script src="ascension.js?v=20261227-asc1"></script>
-<script src="seeker-tokens.js?v=20261227-items1"></script>
+<script src="seeker-tokens.js?v=20261228-curve1"></script>
 <script src="scanner-encounter.js?v=20261228-scanner1"></script>
-<script src="script.js?v=20261228-scanner1"></script>
+<script src="script.js?v=20261228-curve1"></script>
 <script src="online-battle-view.js?v=20261228-finale1"></script>
 <script src="battle-hub.js?v=20261218-hub1"></script>
 <script src="battle-squad.js?v=20261219-squad1"></script>
@@ -2035,7 +2053,7 @@ function updateArenaClock(){
 async function connectArena(){
  if(arenaConnection)return arenaConnection;
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
- const {connectCloud}=await import('./cloud-save.mjs?v=20261228-war1');
+ const {connectCloud}=await import('./cloud-save.mjs?v=20261228-curve1');
  arenaConnection=connectCloud(createClient);return arenaConnection;
 }
 async function loadArenaCollection(transport,userId){

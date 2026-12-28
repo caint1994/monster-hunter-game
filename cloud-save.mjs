@@ -66,7 +66,7 @@ const shardGoals = new Map([
 ]);
 const shopPrices = new Map([
   ["shard10",100], ["shard30",250], ["shard60",450],
-  ["energy",50], ["stone",1000], ["boost",100],
+  ["energy",50], ["stone",1000], ["boost30m",60], ["boost",100], ["boost3h",250], ["boost24h",500],
   ["scanner_aurora",200], ["scanner_solar",200], ["border_tide",250], ["border_ember",250],
   ["arena_sky",400], ["arena_reef",400], ["banner_dawn",300], ["banner_night",300]
 ]);
@@ -94,8 +94,11 @@ function tokenWallet(data) {
 }
 
 function shopSnapshot(data) {
-  const wallet = tokenWallet(data);
-  const {owned, equipped, club, serverTime, boostUntil, rewards, shards, shardRewards} = data;
+  // Older tabs accept a one-hour timer and only the original receipt kinds.
+  // Updated servers send the full expiry and history alongside those fields.
+  const wallet = tokenWallet(data?.fullHistory === undefined ? data : {...data, history:data.fullHistory});
+  const {owned, equipped, club, serverTime, rewards, shards, shardRewards} = data;
+  const boostUntil = data.boostExpiresAt === undefined ? data.boostUntil : data.boostExpiresAt;
   const validGoals = (rows, catalog) => Array.isArray(rows) && rows.every(r =>
     catalog.has(r?.id) && catalog.get(r.id) === r.amount &&
     typeof r.title === "string" && typeof r.description === "string" && typeof r.claimed === "boolean" &&
@@ -103,7 +106,7 @@ function shopSnapshot(data) {
     r.progress >= 0 && r.progress <= r.goal);
   const validTime = date => typeof date === "string" && Number.isFinite(Date.parse(date));
   if (!validTime(serverTime) || (boostUntil !== null &&
-      (!validTime(boostUntil) || Date.parse(boostUntil) - Date.parse(serverTime) > 3600000)) ||
+      (!validTime(boostUntil) || Date.parse(boostUntil) - Date.parse(serverTime) > (data.boostExpiresAt === undefined ? 3600000 : 86400000))) ||
       !Array.isArray(owned) || !owned.every(personal) ||
       !equipped || typeof equipped !== "object" || Array.isArray(equipped) ||
       !Object.entries(equipped).every(([slot,item]) => owned.includes(item) && item.split("_")[0] === slot) ||

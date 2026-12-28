@@ -43,7 +43,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         const [{createClient}, {connectCloud}] = await Promise.all([
           import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
-          import("./cloud-save.mjs?v=20261228-war1")
+          import("./cloud-save.mjs?v=20261228-curve1")
         ]);
         const {client} = connectCloud(createClient);
         const session = await readAccountSession(client);
@@ -106,7 +106,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
     const seconds = Math.ceil(Math.min(tokenBoost.until - performance.now(), tokenBoost.wall - Date.now()) / 1000);
-    timer.textContent = "2× EXP · " + Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2,"0");
+    timer.textContent = "2× EXP · " + (seconds>3600?Math.floor(seconds/3600)+":"+String(Math.floor(seconds/60)%60).padStart(2,"0"):Math.floor(seconds/60)) + ":" + String(seconds % 60).padStart(2,"0");
     timer.hidden = false;
     if (battleBoostTimer === null) battleBoostTimer = setInterval(updateBattleBoost,1000);
   }
@@ -137,7 +137,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         {accountStorage, seedAccount, replaceAccountSave}, {autosave, openAccountSave}
       ] = await Promise.all([
         import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm"),
-        import("./cloud-save.mjs?v=20261228-war1"),
+        import("./cloud-save.mjs?v=20261228-curve1"),
         import("./account-session.mjs?v=137.8.37"),
         import("./account-storage.mjs?v=20261228-war1"),
         import("./cloud-autosave.mjs?v=20261228-war1")
@@ -480,7 +480,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         : async () => {
           if (!publicClient) {
             const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm");
-            const {connectCloud} = await import("./cloud-save.mjs?v=20261228-war1");
+            const {connectCloud} = await import("./cloud-save.mjs?v=20261228-curve1");
             publicClient = connectCloud(createClient, {anonymous: true}).client;
           }
           const {data, error} = await publicClient.rpc("get_community_hunt");
@@ -7072,9 +7072,9 @@ document.addEventListener("DOMContentLoaded", async () => {
           }
           return true;
         },
-        battle(id,finished,preview){return startStoryBattle(id,finished,preview);},
+        battle(id,finished,preview,roadWins){return startStoryBattle(id,finished,preview,roadWins);},
         party:(action,input)=>storyParty(action,input),
-        plan:id=>storyOpponentPlan(id),
+        plan:(id,roadWins)=>storyOpponentPlan(id,roadWins),
         // Read the saved look, including legacy profiles, without sharing the profile or editor draft.
         appearance:()=>window.ScanbornSeekerAvatar?.fromProfile(expansion.profile),
         details:()=>({
@@ -10280,7 +10280,7 @@ function selectBattleMode(mode) {
   });
   window.addEventListener("online",renderHomeEnergy);
   window.addEventListener("offline",renderHomeEnergy);
-  const guestRoll = async id => (await import("./cloud-save.mjs?v=20261228-war1")).requestGuestRoll(id);
+  const guestRoll = async id => (await import("./cloud-save.mjs?v=20261228-curve1")).requestGuestRoll(id);
   const dailyScanKey = "monsterHunterDailyScans";
   const pendingAccountScans = new Map();
   // Device-local journal, scoped by gameStorage (guest or verified account).
@@ -12365,7 +12365,20 @@ function battleExperience(enemy, player, battle, boss=false) {
   const level=Math.max(1,enemy.level), relative=Math.max(.05,Math.min(2.5,Math.pow((2*level+10)/(level+player.level+10),2.5)));
   const stats=monsterStats(enemy,0);const species=Math.max(.85,Math.min(1.25,(stats.attack+stats.defence+stats.specialAttack+stats.specialDefence+stats.speed+stats.hp)/(65+level*9)));
   const mode=battle.towerFloor?1.45:battle.championship?1.5:battle.regionIndex!==null?1.35:battle.rivalSquad?1.2:battle.secretCode?1.5:1;
-  return Math.max(1,Math.round((22+level*5)*rarity*relative*species*mode*(boss?1.5:1)));
+  const encounter=battle.arenaEncounter;
+  let factor=1;
+  if(encounter?.district!=null){
+    // Each route has 2–10 three-foe trainers. Divide the route budget
+    // between their knockouts instead of tripling a solo lead's growth.
+    const d=encounter.district;
+    if(encounter.trainer)factor=[0,.65,.41,.34,.28,.25,.23,.23,.21,.20,.20,.20,.20,.19,.19,.19][d];
+    else if(encounter.training)factor=encounter.rare?1.25:1;
+    else if(!boss&&d>0&&!encounter.id.startsWith("wild:"))factor=.65;
+    const ahead=player.level-level;
+    if(ahead<=-6)factor*=1.05;
+    if(ahead>5)factor*=Math.max(.15,5/ahead);
+  }
+  return Math.max(1,Math.round((22+level*5)*rarity*relative*species*mode*(boss?1.5:1)*factor));
 }
 // Phase 10F.2: all selected squad members train from a successful battle.
 // The knockout recipient earns full EXP; teammates usually earn half of
@@ -12373,6 +12386,9 @@ function battleExperience(enemy, player, battle, boss=false) {
 // Phase 10F.7: high-level completed Standard replays train reserves faster.
 // Only the victory path commits this ledger; mastery remains separate.
 function squadBattleShareRate(battle){
+  // Swapping should never slow story progression. Every combat-ready
+  // teammate receives its own level-adjusted share on a story victory.
+  if(battle.arenaEncounter?.district!=null&&battle.arenaEncounter.id!=="riven")return 1;
   const advancedStandardReplay=[200,300,400].includes(battle.replayStage)&&
     !battle.standardNumber&&!battle.rivalNumber&&!battle.rivalLadder&&!battle.rivalSquad&&
     !battle.tutorial&&!battle.developerPractice&&!battle.wildEncounter&&!battle.secretCode&&
@@ -12390,6 +12406,8 @@ function recordSquadBattleXP(battle,recipient,boss=false){
   }
 }
 function battleEXPReason(battle){
+  if(battle.arenaEncounter?.training)return battle.arenaEncounter.rare?"Rare wild training bonus":"Wild training";
+  if(battle.arenaEncounter?.trainer)return "Story trainer EXP";
   if(battle.arenaEncounter?.boss)return "Story guardian bonus";
   if(battle.towerFloor)return "Tower challenge bonus";
   if(battle.championship)return "Championship bonus";
@@ -12461,7 +12479,7 @@ function renderBattleResultOverview(battle,won,coins,paid,seekerEarned){
   const levels=entries.reduce((sum,entry)=>sum+Math.max(0,entry.levelAfter-entry.levelBefore),0);
   renderBattleMetrics(root,
     xp?.saved===true?"+"+total:xp?.saved===false?"Not saved":"Unavailable",
-    paid?"+"+coins+" HC":"Not saved",
+    battle.arenaEncounter?.training?"+0 HC":paid?"+"+coins+" HC":"Not saved",
     seekerEarned===null?"Not saved":"+"+seekerEarned,
     xp?.saved===true?String(levels):"—");
 }
@@ -12776,7 +12794,8 @@ function finishBattle(won, message) {
 
   battleResult.className = won ? "battle-result victory" : "battle-result defeat";
   battleResultTitle.textContent = won ? "🏆 VICTORY!" : "BATTLE LOST";
-  const coins = battleCoinReward(currentBattle);
+  const trainingOnly=!!currentBattle.arenaEncounter?.training;
+  const coins = trainingOnly?0:battleCoinReward(currentBattle);
   if(won&&currentBattle.storyTrial!=null){const i=currentBattle.storyTrial,trial=storyTrials[i],code=storyTrialCode(i);if(storyTrialUnlocked(i)&&!barcodeClaimed(code)&&saveExpansion({...expansion,claims:{...expansion.claims,[code]:{kind:"equipment",gear:trial.gear,tier:trial.tier}}}))message+=" Story trial complete! Exclusive equipment unlocked.";else message+=" Story reward not saved; return to the story journal to check.";selectedStoryTrial=null;}
   if(won&&currentBattle.secretCode&&!currentBattle.developerPractice){
     const code=currentBattle.secretCode,r=expansion.claims[code];
@@ -12796,7 +12815,8 @@ function finishBattle(won, message) {
   if(won&&currentBattle.rivalNumber){const n=currentBattle.rivalNumber;if(n<=campaignLadderLimit&&n===rivalCleared()+1&&saveExpansion({...expansion,rivalCleared:n}))message+=" Rival trainer "+n+"/"+campaignLadderLimit+" defeated!"+(rivalMilestones.some(m=>m.number===n)?" Milestone reward unlocked — claim in Rival Trainer rewards.":"")+(n===campaignLadderLimit?(PUBLIC_BETA_CONTENT_LIMITS?" Beta Rival campaign complete!":" Rival ladder complete! Rival Champion title unlocked!"):"");else message+=" Rival progress could not be saved.";}
   if(won&&currentBattle.standardNumber){const n=currentBattle.standardNumber;if(n<=campaignLadderLimit&&n===standardCleared()+1&&saveExpansion({...expansion,standardCleared:n}))message+=" Standard battle "+n+"/"+campaignLadderLimit+" cleared!"+(arenaMilestones.some(m=>m[0]===n)?" Milestone reward unlocked — claim in Standard Arena.":"")+(n===campaignLadderLimit?(PUBLIC_BETA_CONTENT_LIMITS?" Beta Standard campaign complete!":" Ladder complete!"):"");else message+=" Standard progress could not be saved.";}
   let seekerEarned=null;
-  if (won && !currentBattle.developerPractice) {
+  if(trainingOnly)seekerEarned=0;
+  if (won && !currentBattle.developerPractice && !trainingOnly) {
     const seekerAward=battleSeekerXP(currentBattle);
     const beforeSeeker=hunterPoints();
     if(missionEvent("wins",seekerAward)){
@@ -12806,7 +12826,7 @@ function finishBattle(won, message) {
     message+=awardMastery();
   }
   renderHunterIdentity(battleResult,"resultHunterIdentity",won?"victory":"defeat");
-  const paid = won && !currentBattle.developerPractice && earnCoins(coins);
+  const paid = won && !currentBattle.developerPractice && !trainingOnly && earnCoins(coins);
   renderBattleResultOverview(currentBattle,won,coins,paid,seekerEarned);
   const summary=document.getElementById("battleRewardSummary");
   const xpSummary=document.getElementById("battleRewardXP");
@@ -12845,7 +12865,7 @@ function finishBattle(won, message) {
         ". Opponent level, rarity, combat stats and your Scanborn's level affect the award. "+
         "Each knockout grants full EXP to the active Scanborn and "+Math.round(squadBattleShareRate(currentBattle)*100)+"% of their own level-adjusted EXP to every other selected teammate.";
       xpSummary.append(reason);
-      coinSummary.textContent=paid?"Honour Coins: +"+coins+" HC":"Honour Coins: Reward could not be saved.";
+      coinSummary.textContent=trainingOnly?"Wild training awards monster EXP only.":paid?"Honour Coins: +"+coins+" HC":"Honour Coins: Reward could not be saved.";
       const milestoneUnlocked=message.match(/Milestone reward unlocked[^.]*\./g)||[];
       const unlockedEquipment=message.includes("Epic equipment unlocked!");
       milestoneSummary.textContent=milestoneUnlocked.length
@@ -12860,7 +12880,7 @@ function finishBattle(won, message) {
     battleResultMessage.textContent=won
       ? currentBattle.player.name+" defeated its Legendary counterpart!"
       : "You keep all your shards. You can retry this duel for free.";
-  }else battleResultMessage.textContent = currentBattle.developerPractice ? message+" Practice only — no rewards." : message + (paid ? " +" + coins + " HC earned!" : won ? " Coin reward could not be saved." : "");
+  }else battleResultMessage.textContent = trainingOnly?message:currentBattle.developerPractice ? message+" Practice only — no rewards." : message + (paid ? " +" + coins + " HC earned!" : won ? " Coin reward could not be saved." : "");
   battleResultArtwork.replaceChildren(
     createArtwork(won ? currentBattle.player : currentBattle.enemy, true, (won ? currentBattle.player : currentBattle.enemy).name === "Nebuloom")
   );
@@ -14048,7 +14068,59 @@ function commitStoryHealth(battle){
   saveNotice("Could not save story HP. Check Save & Recovery.");
 }
 
-function storyOpponentPlan(id){
+function storyOpponentPlan(id,roadWins=null){
+  if(typeof id!=="string")return null;
+  const curve=[1,5,10,15,20,25,30,36,43,50,56,62,69,76,83,90];
+  const [group,key,slot]=id.split(":");
+  const routeGroups="pier steps cut fern copper aurora cloud foundry marsh strait shoals trench rift petal dawn".split(" ");
+  const townGroups="moon fall hollow spire frost sky rail fen port isles quiet bell spring vault".split(" ");
+  const guardians="duel:sovereign duel:tyrant duel:oak duel:raptor duel:titan duel:tempest duel:archon duel:scorpionyx dusk star deep kiln origin finale".split(" ");
+  const spars={rivenReef:2,nella:2,ranger:4,sparSky:5,snowSpar:6,windSpar:7,ironSpar:8,fenSpar:9};
+  const sightings={Gustrel:1,Coralith:1,Razorfinn:1,Emberfang:3,Blazetail:3,Mossback:4,Briarhorn:4,
+    Voltrix:5,Thundermaw:5,Frosthorn:6,Glacierfang:6,Zephyris:7,Ferravex:8,Gearmantis:8,Virofang:9,Venomcoil:9};
+  const training=group==="train";
+  if(training&&!/^train:(?:[0-9]|1[0-5])$/.test(id))return null;
+  const plan=training?{id,training:true}:storyLineup(id);
+  if(!plan)return null;
+  const side=routeGroups.indexOf(group);
+  const district=id==="riven"?0:plan.boss?guardians.indexOf(id)+2:
+    training||group==="escape"?Number(key):group==="wild"?sightings[key]:group==="duel"?spars[key]:
+    group==="route"?Number(key)+1:side>=0?side+1:townGroups.indexOf(group)+2;
+  if(!Number.isInteger(district)||!curve[district]||PUBLIC_BETA_CONTENT_LIMITS&&district>2)return null;
+  const target=curve[district],base=curve[district-1]||1;
+  const count=2+Math.round(8*(district-1)/14);
+  const roadLevel=n=>base+Math.round((target-base)*(1+n)/(1+count));
+  let level=target;
+  if(training){
+    // First three entries are local encounters. A rare fourth species is
+    // selected only when a battle launches, never when opening the menu.
+    const pools=[
+      "Gustrel Cindercub Mossback Voltrix","Gustrel Tideclaw Razorfinn Coralith",
+      "Razorfinn Coralith Tideclaw Reefrazor","Emberfang Cindercub Blazetail Infernodrake",
+      "Mossback Briarhorn Terravex Elderbloom","Voltrix Ferravex Stormvex Thundermaw",
+      "Frosthorn Glacierfang Gustrel Frosttitan","Zephyris Gustrel Stormvex Tempestalon",
+      "Ferravex Gearmantis Gravolith Steelarchon","Virofang Venomcoil Mossback Scorpionyx",
+      "Smokewraith Cindergeist Razorfinn Mourveil","Luminala Zephyris Nebuloom Prismwing",
+      "Riptalon Aquavelle Tidalume Abyssalord","Blazetail Volcanox Bouldrake Lavabastion",
+      "Briarhorn Pearlora Psionyx Solmystra","Tempestalon Monolithorn Prismwing Astralume"
+    ];
+    level=Math.max(1,Number.isInteger(roadWins)&&roadWins>=0&&roadWins<count?roadLevel(roadWins)-1:target-2);
+    return {...plan,district,level,rareLevel:level+(district<2?1:3),rareChance:.10,pool:pools[district].split(" ")};
+  }
+  if(group==="route")level=roadLevel(Number(slot||0));
+  else if(side>=0){
+    // Use the original side trails' authored order within each road.
+    const first=[20,21,22,34,44,49,55,63,72,84,92,96,98,100,100][side];
+    const rank=Math.min(count-1,Math.max(0,(plan.maxLevel??first)-first));
+    level=id==="dawn:riven"?target:roadLevel(rank);
+  }else if(!plan.boss&&id!=="riven"){
+    const offset=group==="wild"||id==="duel:rivenReef"?2:1;
+    level=Math.max(1,target-offset);
+  }
+  return {...plan,district,level};
+}
+
+function storyLineup(id){
   const encounters={
     riven:"Emberfang",dusk:"Riptalon",star:"Prismwing",deep:"Abyssalord",
     kiln:"Lavabastion",origin:"Solmystra",finale:"Krakenor",
@@ -14585,8 +14657,8 @@ function practicePartner({familyId="water",name="Tideclaw"}={}){
   return partner;
 }
 
-function startStoryBattle(id,finished,preview=false){
-  const plan=storyOpponentPlan(id);
+function startStoryBattle(id,finished,preview=false,roadWins=null){
+  const plan=storyOpponentPlan(id,roadWins);
   if(!plan||typeof finished!=="function"||(!preview&&!collectionWritable)||onlineNativeActive||
      scannerRevealActive||scannerStarting||scannerBusy||secureWildPending()||
      pendingWildEncounter||expansion.pendingWildBarcode||
@@ -14597,11 +14669,19 @@ function startStoryBattle(id,finished,preview=false){
     // A chapter preview can be played before First Hunt. No collection
     // member, item, XP or chapter checkpoint may be consumed or earned.
     team=[practicePartner()];
+    team[0].level=Math.max(50,plan.level);
+    updateMonsterForm(team[0]);
   }else{
     try{party=storyState()}catch{return false}
     team=party.team.filter(m=>storyHealth(party,m,getMaxHP(m))>0);
     plan.party=party;
     if(!team.length)return false;
+  }
+  if(plan.training){
+    plan.rare=Math.random()<plan.rareChance;
+    if(plan.rare)plan.level=plan.rareLevel;
+    plan.names=[plan.pool[plan.rare?3:Math.floor(Math.random()*3)]];
+    plan.title=(plan.rare?"Rare wild training · ":"Wild training · ")+plan.names[0];
   }
   return launchArenaEncounter(plan,team,finished,preview);
 }
@@ -14640,9 +14720,9 @@ function legendaryTrialResult(battle){
 
 function launchArenaEncounter(plan,team,finished,preview){
   const id=plan.id||"practice";
-  // The original route levels and guardian level serve as ceilings.
-  // A trained squad can outlevel them. Riven keeps the recorded Lv 1 foe.
-  const level=id==="riven"?1:Math.min(team[0].level,plan.maxLevel??50);
+  // Campaign levels are authored, even when the lead faints or changes.
+  // The standalone drills and Legendary Trial still mirror their own partner.
+  const level=plan.level??Math.min(team[0].level,plan.maxLevel??50);
   // Apply the regular duel adjustment to later route escapes.
   const soloDuel=team.length===1&&(id.startsWith("duel:")||id==="dusk"||id==="star"||id==="deep"||id==="kiln"||id==="origin"||id==="finale"||id==="steps:coralith"||id==="cut:blazetail"||
     id==="fern:briarhorn"||id==="copper:ferravex"||id==="escape:5");
@@ -14660,15 +14740,17 @@ function launchArenaEncounter(plan,team,finished,preview){
     if(id==="route:2:2")soloTrainer=.56;
     if(id==="route:3:1"||id==="route:3:3")soloTrainer=.53;
   }
-  const pressure=plan.trainer?[0,soloTrainer,.80,1][team.length]:soloEscape ? .40 : soloNella ? .50 : soloRaptor ? .46 : soloTitan ? .86 : soloTempest ? .58 : soloDuel ? .70 : 1;
-  const relief=id==="riven" ? .18 : soloEscape ? .50 : soloNella ? .40 : soloRaptor ? .35 : soloDuel ? .20 : 0;
+  // A solo starter must be able to recover from a lost fight by training.
+  const soloTraining=plan.training&&team.length===1;
+  const pressure=soloTraining?(plan.rare?.75:.60):plan.trainer?[0,soloTrainer,.80,1][team.length]:soloEscape ? .40 : soloNella ? .50 : soloRaptor ? .46 : soloTitan ? .86 : soloTempest ? .58 : soloDuel ? .70 : 1;
+  const relief=soloTraining?(plan.rare?.10:.20):id==="riven" ? .18 : soloEscape ? .50 : soloNella ? .40 : soloRaptor ? .35 : soloDuel ? .20 : 0;
   // The optional summit rematch asks a little more of a full squad.
   // A lone starter still gets the normal solo trainer adjustment.
   const hpScale=(id==="dawn:riven"?[0,.30,.60,.95]:[0,.30,.55,.82])[team.length];
   const foes=plan.names.map((name,index)=>{
     const family=families.find(f=>f.forms.some(form=>form.name===name));
     if(!family)return null;
-    const monster={familyId:family.id,name,level,rarity:family.id.startsWith("myth")?"Mythical":"Common",
+    const monster={familyId:family.id,name,level,rarity:family.id.startsWith("myth")?"Mythical":plan.rare?"Rare":"Common",
       barcode:index?"BATTLE OPPONENT "+index:"BATTLE OPPONENT",xp:0};
     if(plan.legendaryTrial){
       monster.rarity="Legendary";
@@ -15014,6 +15096,10 @@ function startArenaBattle(tutorial = false, arenaEncounter = null) {
     battleArena.dataset.legendaryTrial="true";
     bossVisual("LEGENDARY TRIAL");
     battleLog.textContent="Legendary Trial · Each hit can take up to 40% of your rival’s HP.";
+    return;
+  }
+  if(arenaEncounter?.training){
+    battleLog.textContent=arenaEncounter.title+" · Lv. "+enemy.level+(arenaEncounter.rare?" · Bonus EXP!":" · Monster EXP only");
     return;
   }
   battleLog.textContent = selectedBattleMonster.name + " enters the Signal Arena with a " +

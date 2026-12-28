@@ -95,14 +95,63 @@ const towns=(()=>{
   last={scene,field:progress.field,visible,list};
   return list
  }
+ let trainingReturn=null;
  function refreshAfterBattle(){
   refresh();
-  if(!previewMode&&progress.stage&&!modal&&squad?.order.length&&!healthy())team('Your team is down. Visit a Healing Centre or change your team.')
+  const repeat=trainingReturn;
+  trainingReturn=null;
+  if(previewMode||!progress.stage||modal)return;
+  if(squad?.order.length&&!healthy())return team('Your team is down. Visit a Healing Centre or change your team.');
+  if(repeat===progress)train(true)
  }
  function beforeBattle(){
   refresh();
   if(previewMode||!squad?.order.length||healthy())return true;
   closePanel();team('No healthy Scanborn. Visit a Healing Centre or change your team.');return false
+ }
+ // The host dismisses a guardian warning without settling the duel. Release
+ // its waiting panel before opening a different one or resuming travel.
+ chartHost.onPrepare?.(action=>{
+  if(chartHost.paused||previewMode)return;
+  closePanel();
+  if(action==='train')return train();
+  if(action==='team')return team();
+  screenEl.focus({preventScroll:true});draw()
+ });
+ function train(again=false){
+  if(previewMode)return toast('Return to your saved story to train.');
+  if(progress.stage<2)return toast('Win your first battle with Riven to unlock wild training.');
+  if(chartHost.sessionOnly)return toast('Check Save & Recovery before training.');
+  refresh();
+  if(!healthy())return team('Choose a healthy Scanborn or visit a Healing Centre.');
+  // Route levels belong to the crossing, even while travelling backwards.
+  const road=onRoad()?crossings[progress.roads.active]:null;
+  const i=road?progress.roads.active+1:area();
+  const id='train:'+i,plan=chartHost.plan?.(id);
+  if(!plan)return toast('Wild training is unavailable here.');
+  const body=panel('Wild training',road?'Route '+road.number+'  ·  '+road.name:districts[i].name);
+  node('strong','Wild Scanborn  ·  Lv '+plan.level,'',body);
+  node('p',plan.pool.slice(0,3).join('  ·  '),'note',body);
+  const rare=node('div',null,'member',body);
+  imageOf(plan.pool[3],rare);
+  const info=node('div',null,'stats',rare);
+  node('small','Rare  ·  '+Math.round(plan.rareChance*100)+'% chance','',info);
+  node('strong',plan.pool[3]+'  ·  Lv '+plan.rareLevel,'',info);
+  node('p','Win for extra EXP.','note',info);
+  action(again?'Train again':'Find a wild Scanborn',()=>{
+   if(chartHost.paused||!body.isConnected)return;
+   close();openPanel('incident',{i});
+   storyEncounter(id,()=>{
+    // The parent handles battle EXP and HP. A training win never records a
+    // sighting, clears an incident or advances a quest.
+    closePanel();trainingReturn=progress
+   })
+  },'primary',body);
+  const tools=node('div',null,'pair',body);
+  action('Manage squad',()=>team(),'',tools);
+  action('Leave',close,'light',tools);
+  for(const [j,m] of memberList().entries())member(m,j,body);
+  node('p','Train for free as often as you like. Your squad keeps any damage it takes. Scan real barcodes to collect new partners.','note',body)
  }
  function seek(i,kind){
   close();
@@ -397,5 +446,5 @@ const towns=(()=>{
   text(m.hp?m.hp+' / '+m.max+' HP':'Fainted',x,y+18,11,m.hp?aqua:'#ff9477','center',800,w-6);
   hit(x-w/2,y-18,w,47,'My team',()=>team())
  }
- return {positions,meet,shop,clinic,cityGuide,team,directory,lead,refreshAfterBattle,beforeBattle,blockDeparture,creature,drawLocal,label,hud}
+ return {positions,meet,shop,clinic,cityGuide,team,train,directory,lead,refreshAfterBattle,beforeBattle,blockDeparture,creature,drawLocal,label,hud}
 })();
