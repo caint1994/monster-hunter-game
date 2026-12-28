@@ -46,17 +46,14 @@
 .world-victory-sparks i{position:absolute;left:calc(8% + var(--i) * 7%);top:72%;color:#ffd784;font-size:12px;animation:world-victory-spark 1.5s calc(var(--i) * 14ms) ease-out both}
 @keyframes world-victory-spark{0%{opacity:0;translate:0 15px}25%{opacity:1}100%{opacity:0;translate:0 -70px}}
 .world-home-ambient{position:relative;isolation:isolate;overflow:hidden}
-.world-home-ambient::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(circle at 18% 28%,#4ccee52e,transparent 40%),radial-gradient(circle at 82% 72%,#63a6ff23,transparent 45%);animation:world-home-glow 4.5s ease-in-out infinite}
-@keyframes world-home-glow{0%,100%{opacity:.55;transform:translateX(-4%)}50%{opacity:1;transform:translateX(4%)}}
+.world-home-ambient::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(circle at 18% 28%,#4ccee52e,transparent 40%),radial-gradient(circle at 82% 72%,#63a6ff23,transparent 45%);opacity:.7}
 #enemyBattleMonster,#clubBossArtwork,#resultHunterIdentity{position:relative}
-@media(prefers-reduced-motion:reduce){.world-map-marker,.world-expedition-runner,.world-rift-ring,.world-encounter-art,.world-boss-fx,.world-club-complete,.world-seeker-idle,.world-victory-sparks i,.world-home-ambient::before{animation:none!important}.world-boss-fx,.world-victory-sparks{display:none!important}}
+@media(prefers-reduced-motion:reduce){.world-map-marker,.world-expedition-runner,.world-rift-ring,.world-encounter-art,.world-boss-fx,.world-club-complete,.world-seeker-idle,.world-victory-sparks i{animation:none!important}.world-boss-fx,.world-victory-sparks{display:none!important}}
 .world-region-live .world-fx-canvas{object-fit:cover}
 .world-boss-fx[data-element="electric"] i{height:12px;background:#e6f5ff;clip-path:polygon(0 47%,30% 38%,23% 0,60% 45%,72% 25%,100% 53%,68% 51%,60% 88%,23% 58%,0 65%)}
 .world-boss-fx[data-element="water"] i{left:15%;top:45%;width:70%;height:34%;border:1px solid #9df1ff;border-radius:50%;background:transparent;transform:rotate(0);transform-origin:center;box-shadow:0 0 9px #67d7ef}
 .world-boss-fx[data-element="fire"] i{width:7px;height:18px;border-radius:80% 20%;background:#ffd47a;transform-origin:-35px center}
-.world-home-ambient::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(circle at 13% 20%,#b8f7ff99 0 1px,transparent 2px),radial-gradient(circle at 65% 52%,#7be6ff77 0 1px,transparent 2px),radial-gradient(circle at 85% 14%,#bdfaff66 0 1px,transparent 2px),radial-gradient(circle at 40% 85%,#c4f4ff88 0 1px,transparent 2px);animation:world-home-glow 6s ease-in-out infinite}
-@media(prefers-reduced-motion:reduce){.world-home-ambient::after{animation:none}}
 .world-expedition-runner .creature-artwork img,.world-encounter .creature-artwork img{max-height:100%;max-width:100%;object-fit:contain}
 
-.scanborn-reduced-motion :is(.world-map-marker,.world-expedition-runner,.world-rift-ring,.world-encounter-art,.world-boss-fx,.world-club-complete,.world-seeker-idle,.world-victory-sparks i),.scanborn-reduced-motion .world-home-ambient::before,.scanborn-reduced-motion .world-home-ambient::after{animation:none!important}
+.scanborn-reduced-motion :is(.world-map-marker,.world-expedition-runner,.world-rift-ring,.world-encounter-art,.world-boss-fx,.world-club-complete,.world-seeker-idle,.world-victory-sparks i){animation:none!important}
 .scanborn-reduced-motion :is(.world-boss-fx,.world-victory-sparks){display:none!important}

@@ -21,13 +21,25 @@ if(executablePath){({chromium}=require('playwright'))}else{
   await page.goto('http://127.0.0.1:'+server.address().port);
   await page.evaluate(()=>{window.fx=ScanbornPolishFX;window.target=document.querySelector('#target');window.art=target.querySelector('.creature-artwork');window.stage=document.querySelector('.battle-stage-3d');window.battle={};window.monster={name:'Reefrazor',rarity:'Legendary'}});
   assert.equal(await page.locator('.polish-startup').count(),1);
-  // Every elemental arena still renders, but fighters no longer create idle aura canvases.
+  // Static landscapes are painted once. No frame should replace their pixels on a refresh.
+  await page.evaluate(()=>{
+   const fill=CanvasRenderingContext2D.prototype.fillRect;
+   CanvasRenderingContext2D.prototype.fillRect=function(...args){
+    if(this.canvas.classList.contains('polish-arena'))this.canvas.dataset.paints=String(Number(this.canvas.dataset.paints||0)+1);
+    return fill.apply(this,args);
+   };
+  });
   for(const element of ['fire','water','earth','electric','frost','leaf','shadow','light','wind','toxic','metal','psychic','undead']){
    await page.evaluate(element=>{fx.creature(art,monster,element);fx.arena(stage,element)},element);
    await page.waitForTimeout(115);
    assert.equal(await page.locator('.polish-arena').count(),1,element);
    assert.equal(await page.locator('#target .polish-aura').count(),0,element);
    assert.ok(await page.locator('.polish-arena').evaluate(c=>c.getContext('2d').getImageData(10,10,1,1).data[3]>0),element);
+   const paints=await page.locator('.polish-arena').getAttribute('data-paints');
+   assert.ok(Number(paints)>0,element);
+   await page.evaluate(element=>{fx.section();fx.arena(stage,element)},element);
+   await page.waitForTimeout(115);
+   assert.equal(await page.locator('.polish-arena').getAttribute('data-paints'),paints,element+' backdrop must stay still');
   }
   for(const rarity of ['Epic','Legendary','Mythical']){await page.evaluate(r=>fx.creature(art,{...monster,rarity:r},['water','metal']),rarity);assert.equal(await page.locator('#target .creature-artwork').getAttribute('data-polish-rarity'),rarity);assert.equal(await page.locator('#target .polish-aura').count(),0,rarity)}
   assert.equal(await page.locator('#target .creature-artwork').getAttribute('data-polish-secondary'),'metal');
@@ -45,10 +57,28 @@ if(executablePath){({chromium}=require('playwright'))}else{
   assert.equal(await page.locator('.polish-knockout').count(),0);
   await page.evaluate(()=>{fx.creature(document.querySelector('#inspect'),monster,'water',true);fx.expedition(document.querySelector('#runner'),'water');fx.story(document.querySelector('#story'),document.querySelector('#story'))});
   await page.waitForFunction(()=>document.querySelector('#inspect').classList.contains('polish-profile-ready'));
-  assert.equal(await page.locator('#inspect .polish-aura').count(),1,'collection inspection retains rarity and elemental aura');
+  assert.equal(await page.locator('#inspect canvas').count(),0,'inspection motion is independent of any aura');
+  assert.equal(await page.locator('#inspect .polish-inspection-motion').count(),1);
   assert.equal(await page.locator('.polish-contact').count(),1);
   assert.equal(await page.locator('.polish-story').count(),1);
-  await page.evaluate(()=>{stage.dataset.polishFast='true';fx.section()});
+  await page.addScriptTag({url:'/artwork-portraits.js'});
+  const count=await page.evaluate(()=>{
+    const host=document.querySelector('#inspect');
+    const names=Object.keys(window.ScanbornMonsterPortraits);
+    for(const name of names)for(const radiant of [false,true]){
+      for(const rarity of ['Common','Uncommon','Rare','Epic','Legendary','Mythical']){
+        fx.creature(host,{name,rarity,radiant},['electric','psychic'],true);
+        if(host.querySelector('canvas')||host.dataset.polishRarity!==rarity)return 0;
+      }
+    }
+    fx.creature(host,{...monster,radiant:true},['water','metal'],true);
+    return names.length;
+  });
+  assert.ok(count>=52);
+  await page.waitForTimeout(120);
+  assert.equal(await page.locator('#inspect .polish-inspection-motion').count(),0,'Radiant art must not be replaced by a standard clip');
+  assert.ok(await page.locator('#inspect').evaluate(n=>n.classList.contains('polish-profile-idle')));
+  await page.evaluate(()=>{fx.creature(document.querySelector('#inspect'),monster,'water',true);stage.dataset.polishFast='true';fx.section()});
   await page.waitForTimeout(120);assert.ok(await page.locator('.polish-arena').evaluate(n=>n.hidden));
   await page.evaluate(()=>{stage.dataset.polishFast='false';document.querySelector('#scannerSection').classList.add('scanner-fullscreen');fx.section()});
   assert.equal(await page.locator('.polish-inspection-motion').count(),0);
@@ -61,11 +91,53 @@ if(executablePath){({chromium}=require('playwright'))}else{
   await page.emulateMedia({reducedMotion:'no-preference'});
   await page.evaluate(()=>document.documentElement.classList.add('scanborn-reduced-motion'));await page.waitForTimeout(100);
   assert.equal(await page.locator('.polish-layer:visible').count(),0);
+  // Verify the independent weather layer while the scenery stays static.
+  const weather=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true});
+  weather.on('pageerror',e=>warnings.push(e.message));
+  await weather.setContent(`<meta name="viewport" content="width=device-width,initial-scale=1">
+    <style>body{margin:0}.battle-stage-3d{position:relative;display:flex;padding-top:26px}
+      .battle-artwork{height:124px}.fighter{width:50%}.battle-versus{position:absolute}</style>
+    <div id="battleArena"><div class="battle-stage-3d">
+      <canvas id="battleWeatherFX" hidden></canvas>
+      <div class="fighter" id="playerBattleMonster"><div class="creature-artwork battle-artwork"></div><button>Attack</button></div>
+      <div class="battle-versus">VS</div>
+      <div class="fighter" id="enemyBattleMonster"><div class="creature-artwork battle-artwork"></div></div>
+    </div></div>`);
+  await weather.addStyleTag({path:path.join(root,'weather-effects.css')});
+  await weather.addScriptTag({path:path.join(root,'weather-effects.js')});
+  const weatherCanvas=weather.locator('#battleWeatherFX');
+  const paint=()=>weatherCanvas.evaluate(c=>c.toDataURL());
+  const stills=new Set();
+  for(const key of ['heat','rain','snow','sand','storm','growth','eclipse','dawn']){
+    await weather.evaluate(k=>window.ScanbornWeather.sync(k),key);
+    assert.ok(await weatherCanvas.evaluate(c=>{
+      const box=c.getBoundingClientRect();
+      const button=document.querySelector('button').getBoundingClientRect();
+      return !c.hidden&&getComputedStyle(c).pointerEvents==='none'&&box.bottom<=button.top+1&&
+        c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v>20);
+    }),key+' visible and within artwork');
+    assert.equal(await weather.locator('.battle-versus').isVisible(),!['eclipse','dawn'].includes(key));
+    const first=await paint();
+    stills.add(first);
+    await weather.waitForFunction(first=>document.querySelector('#battleWeatherFX').toDataURL()!==first,first,{timeout:3000});
+  }
+  assert.equal(stills.size,8);
+  await weather.setViewportSize({width:320,height:568});
+  await weather.waitForFunction(()=>document.querySelector('#battleWeatherFX').width===480);
+  await weather.evaluate(()=>document.documentElement.classList.add('scanborn-reduced-motion'));
+  await weather.waitForTimeout(100);
+  const reduced=await paint();
+  await weather.waitForTimeout(180);
+  assert.equal((await paint())===reduced,true,'No weather motion with reduced motion enabled');
+  await weather.evaluate(()=>window.ScanbornWeather.sync(null));
+  assert.ok(await weatherCanvas.evaluate(c=>c.hidden&&c.width===1&&c.height===1&&!c.parentElement.hasAttribute('data-weather')));
+  assert.ok(await weather.locator('.battle-versus').isVisible());
+  await weather.close();
   assert.deepEqual(warnings,[]);
   const source=fs.readFileSync(path.join(root,'script.js'),'utf8');
   for(const method of ['creature','arena','impact','hp','story','section'])assert.ok(source.includes('ScanbornPolishFX?.'+method),method);
   assert.ok(fs.readFileSync(path.join(root,'world-effects.js'),'utf8').includes('ScanbornPolishFX?.expedition'));
   assert.ok(fs.readFileSync(path.join(root,'index.html'),'utf8').includes('polish-effects.js'));
-  console.log('PASS: 13 elemental arenas, no battle auras, preserved rarity metadata, hit and knockout effects, inspection aura, scanner safety, fast forward and reduced motion.');
+  console.log('PASS: 8 bounded weather effects, 13 static elemental arenas, no battle auras, preserved rarity metadata, hit and knockout effects, normal and Radiant inspection without auras, scanner safety, fast forward and reduced motion.');
  }finally{await browser.close();server.close()}
 })().catch(e=>{console.error(e);process.exit(1)});

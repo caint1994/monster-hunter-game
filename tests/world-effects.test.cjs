@@ -7,6 +7,11 @@ const root=path.join(__dirname,'..');
  await page.addStyleTag({path:path.join(root,'world-effects.css')});await page.addScriptTag({path:path.join(root,'world-effects.js')});
  await page.evaluate(()=>{window.art=()=>{const n=document.createElement('div');n.className='creature-artwork';const im=document.createElement('img');im.src='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';n.append(im);return n};window.api=ScanbornWorldFX;let list=document.querySelector('#regionList');for(const k of ['water','fire','earth','electric']){let card=document.createElement('article');card.className='card';let terrain=document.createElement('div');terrain.className='region-terrain';card.append(terrain);let b=document.createElement('button');b.textContent='Challenge';card.append(b);api.region(terrain,k);list.append(card)}api.map(list,1,true);api.wake();});
  assert.equal(await page.locator('.world-region-live canvas').count(),4);assert.equal(await page.locator('.world-map-pin').count(),4);assert.equal(await page.locator('.world-map-pin:disabled').count(),2);assert.equal(await page.locator('.world-map-pin[data-state=cleared]').count(),1);
+ const scenery=page.locator('.world-region-live canvas').first();
+ await scenery.scrollIntoViewIfNeeded();
+ const snapshot=await scenery.evaluate(c=>c.toDataURL());
+ await page.waitForTimeout(300);
+ assert.equal(await scenery.evaluate(c=>c.toDataURL()),snapshot,'Region scenery stays still');
  const map=page.locator('.world-region-map canvas');await map.scrollIntoViewIfNeeded();let first=await map.evaluate(c=>c.toDataURL());await page.waitForTimeout(250);assert.notEqual(await map.evaluate(c=>c.toDataURL()),first,'map route motion');
  await page.evaluate(()=>{document.querySelector('#expeditionPanel').scrollIntoView();api.expedition(document.querySelector('#expeditionPanel'),{name:'Krakenor'},'water','Coastal Search',false,null,art)});assert.equal(await page.locator('.world-expedition').count(),1);assert.match(await page.locator('.world-gait').getAttribute('src'),/kraken-swim/);assert.equal(await page.locator('.world-expedition').evaluate(n=>getComputedStyle(n).pointerEvents),'none');
  await page.waitForTimeout(2100);assert.equal(await page.locator('.world-expedition').count(),0);
@@ -17,7 +22,11 @@ const root=path.join(__dirname,'..');
  await page.evaluate(()=>{document.querySelector('#hunterClubProgress').scrollIntoView();api.club({id:'a',endsAt:'week',count:99,goal:100})});assert.equal(await page.locator('.world-club-complete').count(),0);
  await page.evaluate(()=>{api.club({id:'a',endsAt:'week',count:100,goal:100});api.clubBoss({endsAt:'week',bossHealth:600})});assert.equal(await page.locator('.world-club-complete').count(),1);
  await page.evaluate(()=>{document.querySelector('#homeSection').scrollIntoView();api.section(document.querySelector('#homeSection'),'adventureSection','homeSection',false);api.avatar(document.querySelector('.seeker-raster-avatar'),'victory')});
- assert.equal(await page.locator('.world-home-ambient').count(),1);assert.equal(await page.locator('.world-victory-sparks').count(),1);
+ assert.equal(await page.locator('.world-home-ambient').count(),1);
+ for(const pseudo of ['::before','::after']){
+  assert.equal(await page.locator('.world-home-ambient').evaluate((n,p)=>getComputedStyle(n,p).animationName,pseudo),'none');
+ }
+ assert.equal(await page.locator('.world-victory-sparks').count(),1);
  await page.evaluate(()=>{let s=document.querySelector('#scannerSection');api.section(s,'homeSection','scannerSection',true)});assert.equal(await page.locator('#scannerSection').evaluate(n=>n.getAnimations().length),0);
  await page.evaluate(()=>{document.documentElement.classList.add('scanborn-reduced-motion');window.sectionAnimationCount=0;const orig=Element.prototype.animate;Element.prototype.animate=function(...args){if(this.tagName==='SECTION')window.sectionAnimationCount++;return orig.apply(this,args)};document.querySelector('#homeSection').scrollIntoView();api.section(document.querySelector('#homeSection'),'scannerSection','homeSection',false);api.expedition(document.querySelector('#expeditionPanel'),{name:'Krakenor'},'water','Coastal Search',false,null,art)});assert.equal(await page.evaluate(()=>window.sectionAnimationCount),0);assert.equal(await page.locator('.world-expedition').count(),0);assert.equal(await page.locator('.world-home-ambient').evaluate(n=>getComputedStyle(n,'::after').animationName),'none');await page.evaluate(()=>document.documentElement.classList.remove('scanborn-reduced-motion'));
  await page.emulateMedia({reducedMotion:'reduce'});await page.evaluate(()=>{let p=document.querySelector('#expeditionPanel');p.replaceChildren();api.expedition(p,{name:'Krakenor'},'water','Coastal Search',false,null,art)});assert.equal(await page.locator('.world-expedition').count(),0);

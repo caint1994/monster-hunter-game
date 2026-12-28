@@ -61,7 +61,7 @@
 #collectionProfile .collection-detail-top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:stretch;margin:0 0 7px}
 .game #collectionProfile .collection-back,.game #collectionProfile .collection-profile-pin{margin:0;min-width:0;padding:7px 6px;min-height:44px;font-size:12px;white-space:normal;letter-spacing:0;text-transform:none;background:#263e51;border-color:#5c778b}
 .game #collectionProfile .collection-profile-pin{max-width:140px;background:#20364a;color:#f6df9c}
-#collectionProfile .collection-detail-hero{display:grid;justify-items:center;gap:4px;border:1px solid #4d6980;border-radius:12px;background:radial-gradient(ellipse at 50% 27%,var(--type-bg,#23465b),transparent 68%),#15253a;padding:8px 10px;text-align:center}
+#collectionProfile .collection-detail-hero{display:grid;justify-items:center;gap:4px;border:1px solid #4d6980;border-radius:12px;background:linear-gradient(180deg,#20364a,#15253a 65%);padding:8px 10px;text-align:center}
 #collectionProfile .collection-detail-hero>.creature-artwork{width:100%;height:clamp(145px,43vw,240px);min-height:0!important;margin:0 auto;background:transparent;max-width:420px}
 #collectionProfile .collection-detail-hero>.creature-artwork>img{width:100%!important;height:100%!important;max-width:100%!important;object-fit:contain}
 #collectionProfile #collectionMonsterName{margin:0;font-size:1.45rem;line-height:1.2;overflow-wrap:anywhere;color:#edf8ff}
