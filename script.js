@@ -261,7 +261,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const [{createWildBattleClient}, {renderWildBattlePanel}, {createWildBattleVisuals}] = await Promise.all([
           import("./wild-battle-client.mjs?v=20261228-wild2"),
           import("./wild-battle-panel.mjs?v=20261228-types15"),
-          import("./wild-battle-visuals.mjs?v=20261228-sfx2")
+          import("./wild-battle-visuals.mjs?v=20261228-cries1")
         ]);
         if (accountEnded) return;
         secureWildPanelRenderer = renderWildBattlePanel;
@@ -547,7 +547,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     bossClubMember = member;
     if (!member && !bossHunt) return;
     try {
-      bossHunt ??= import("./club-boss-hunt.mjs?v=20261228-ending1").then(({createClubBossHunt}) => {
+      bossHunt ??= import("./club-boss-hunt.mjs?v=20261228-cries1").then(({createClubBossHunt}) => {
         const boss = {...getFamily({familyId: "water"}).forms[2], familyId: "water"};
         const hunter = {...getFamily({familyId: "fire"}).forms[1], familyId: "fire"};
         document.getElementById("clubBossArtwork").replaceChildren(createBattleArtwork(boss, "enemy", false));
@@ -598,7 +598,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function getHunterClubs() {
-    return hunterClubs ??= import("./hunter-clubs.mjs?v=20261228-sfx2").then(({createHunterClubs}) =>
+    return hunterClubs ??= import("./hunter-clubs.mjs?v=20261228-cries1").then(({createHunterClubs}) =>
       createHunterClubs({
         request: accountClubRequest,
         requestHub: accountClubHub,
@@ -867,10 +867,14 @@ document.addEventListener("DOMContentLoaded", async () => {
         audioContext=next;soundMaster=master;
       }
       if(audioContext.state!=="running")audioContext.resume().catch(()=>{});
-      if(soundVolume>0)globalThis.window?.ScanbornBattleAudio?.prepare();
+      if(soundVolume>0){
+        globalThis.window?.ScanbornBattleAudio?.prepare();
+        globalThis.window?.ScanbornCries?.prepare?.();
+      }
     }catch(e){}
   }
   function closeSound(){
+    globalThis.window?.ScanbornCries?.stop?.();
     globalThis.window?.ScanbornBattleAudio?.stop();
     const old=audioContext;audioContext=null;soundMaster=null;
     try{old?.close()?.catch(()=>{});}catch(e){}
@@ -878,7 +882,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   function setSoundVolume(value){
     if(!Number.isFinite(Number(value)))return;
     soundVolume=Math.max(0,Math.min(100,Math.round(Number(value))));
-    if(!soundVolume)globalThis.window?.ScanbornBattleAudio?.stop();
+    if(!soundVolume){
+      globalThis.window?.ScanbornBattleAudio?.stop();
+      globalThis.window?.ScanbornCries?.stop?.();
+    }
     try{gameStorage.setItem(soundVolumeKey,String(soundVolume));}catch(e){}
     if(soundMaster&&audioContext)try{
       const now=audioContext.currentTime;soundMaster.gain.cancelScheduledValues(now);soundMaster.gain.setTargetAtTime(soundVolume/100,now,.025);
@@ -1076,6 +1083,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if(onlineNativeActive)return; // Online screen owns its controls until the server match is left.
     // The confirmed discovery owns the screen until Next.
     if(scannerRevealActive)return;
+    if(currentSection!==sectionId)globalThis.window?.ScanbornCries?.stop?.();
     if(currentSection==="battleSection"&&battleArena.dataset.finalPresentation)clearBattleEnding();
     // Leaving a live story fight through the normal game menu abandons it.
     // Invalidate queued turns so a parked world cannot receive a late win.
@@ -4939,7 +4947,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       createTypeIdentity(enemy), intro, fight);
     // Reuse the existing approved discovery artwork/FX instead of adding a
     // second encounter strip. The result panel is the full-screen stage.
-    const immersive=openScannerReveal("wild","battleSection");
+    const immersive=openScannerReveal("wild","battleSection",enemy);
     if(!immersive&&globalThis.window?.ScanbornWorldFX){const art=monsterPanel.querySelector(".creature-artwork");globalThis.window.ScanbornWorldFX.encounter(monsterPanel,{name:enemy.name,type:getBattleType(enemy)},barcode,false,()=>art);}
     if (!collection.length) {
       const notice = document.createElement("p");
@@ -7823,8 +7831,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("squadOrderSpeed")?.addEventListener("click",()=>changeSquadOrder("speed"));
   function updateSquadSummary(preloadMotion = true) {
     selectedBattleMonster = selectedSquad[0] || null;
-    if(preloadMotion&&selectedBattleMonster&&currentSection==="battleSection")
+    if(preloadMotion&&selectedBattleMonster&&currentSection==="battleSection"){
       void window.ScanbornArtwork?.loadMotion(selectedBattleMonster.name,selectedBattleMonster.radiant===true);
+      globalThis.window?.ScanbornCries?.prepare?.(selectedBattleMonster);
+    }
     startBattleButton.disabled = selectedSquad.length === 0 || ((championshipSelected||towerSelected) && !pendingWildEncounter && selectedSquad.length !== 3);
     const startHint=document.getElementById("startBattleRequirement");
     if(startHint){
@@ -8892,7 +8902,23 @@ function selectBattleMode(mode) {
     const close=dexNode("button","Close","secondary");close.type="button";
     close.onclick=()=>dialog.close();
     top.append(dexNode("h2",monster.name),close);
-    let portrait=createArtwork(monster,true);
+    function journalPortrait(form){
+      const art=createArtwork(form,true);
+      const label="Play "+(form.radiant?"Radiant ":"")+form.name+" cry";
+      art.setAttribute("role","button");
+      art.setAttribute("aria-label",label);
+      art.title=label;
+      art.tabIndex=0;
+      art.style.cursor="pointer";
+      art.onclick=()=>globalThis.window?.ScanbornCries?.dex?.(form);
+      art.onkeydown=event=>{
+        if(event.key!=="Enter"&&event.key!==" ")return;
+        event.preventDefault();
+        if(!event.repeat)art.click();
+      };
+      return art;
+    }
+    let portrait=journalPortrait(monster);
     dialog.append(top,portrait,dexBadges(monster),dexNode("p",role+" · Discovered","dex-role"));
     if(collection.some(m=>m.name===monster.name&&m.radiant===true)){
       const toggle=dexNode("button","Show Radiant form","secondary");
@@ -8900,10 +8926,12 @@ function selectBattleMode(mode) {
       let radiant=false;
       toggle.onclick=()=>{
         radiant=!radiant;
-        const replacement=createArtwork({...monster,radiant},true);
+        const form={...monster,radiant};
+        const replacement=journalPortrait(form);
         portrait.replaceWith(replacement);
         portrait=replacement;
         toggle.textContent=radiant?"Show normal form":"Show Radiant form";
+        globalThis.window?.ScanbornCries?.dex?.(form);
       };
       dialog.append(toggle);
     }
@@ -8928,8 +8956,12 @@ function selectBattleMode(mode) {
     add("Weak against",weak.join(", ")||"None");
     add("Resists",resist.join(", ")||"None");
     document.body.append(dialog);
-    dialog.addEventListener("close",()=>{dialog.remove();trigger.focus?.({preventScroll:true});},{once:true});
+    dialog.addEventListener("close",()=>{
+      dialog.remove();trigger.focus?.({preventScroll:true});
+      globalThis.window?.ScanbornCries?.stop?.("dex");
+    },{once:true});
     dialog.showModal();
+    globalThis.window?.ScanbornCries?.dex?.(monster);
   }
   function renderBestiary() {
     const seen=visibleBestiaryForms();
@@ -9891,7 +9923,7 @@ function selectBattleMode(mode) {
     monsterPanel.append(heading, identity, details, reward, collectButton);
     if (!firstHunt) monsterPanel.append(art);
     if (!collectNow()) { monsterPanel.replaceChildren(); return false; }
-    openScannerReveal(monster.rarity,firstHunt?"firstHuntSection":"scannerSection");
+    openScannerReveal(monster.rarity,firstHunt?"firstHuntSection":"scannerSection",monster);
     discoveryReveal(monster.rarity);
     return true;
   }
@@ -9948,7 +9980,7 @@ function selectBattleMode(mode) {
       statusText.textContent=result;
       scannerFeedback("success","Duplicate Scanborn",result,"Scan a different barcode to discover something new.",[scanBornDexAction()]);
       recordDiscovery("monster",existing.name,maxed?"Duplicate · 1 Lesser Essence":"Duplicate · +"+receipt.applied+" monster EXP");
-      openScannerReveal(existing.rarity);
+      openScannerReveal(existing.rarity,"scannerSection",existing);
       discoveryReveal(existing.rarity,{theme:"duplicate"});
       countSharedDiscovery(barcode, sharedScan);
       return;
@@ -10030,7 +10062,7 @@ function selectBattleMode(mode) {
       statusText.textContent=detail;
       scannerFeedback("success","Duplicate Scanborn",detail,"Your duplicate reward has been added.",[scanBornDexAction()]);
       recordDiscovery("monster",duplicate.name,detail);
-      openScannerReveal(duplicate.rarity);
+      openScannerReveal(duplicate.rarity,"scannerSection",duplicate);
       discoveryReveal(duplicate.rarity,{theme:"duplicate"});
       if(awardSeekerXP(5))showSeekerScanXP(5);countSharedDiscovery(physicalBarcode,sharedScan);
       return true;
@@ -10063,10 +10095,15 @@ function selectBattleMode(mode) {
   const scannerRevealBody=document.getElementById("scannerRevealBody");
   const scannerRevealNext=document.getElementById("scannerRevealNext");
   let revealHome=null,revealAnchor=null,revealDestination="scannerSection",revealDisplay="";
-  function openScannerReveal(rarity,destination="scannerSection"){
+  function openScannerReveal(rarity,destination="scannerSection",monster=null){
+    if(scannerRevealActive)return false;
+    const onReveal=monster?()=>globalThis.window?.ScanbornCries?.discovery?.(monster):null;
     // Native modal top layer provides true background inertness and focus
     // containment. DOM-less clients/older browsers retain the original card.
-    if(scannerRevealActive||!scannerRevealDialog?.showModal||!scannerRevealBody||!scannerRevealNext)return false;
+    if(!scannerRevealDialog?.showModal||!scannerRevealBody||!scannerRevealNext){
+      onReveal?.();
+      return false;
+    }
     revealHome=monsterPanel.parentNode;revealAnchor=monsterPanel.nextSibling;
     revealDestination=destination;revealDisplay=monsterPanel.style.display;
     scannerRevealDialog.dataset.rarity=String(rarity).toLowerCase();
@@ -10076,9 +10113,11 @@ function selectBattleMode(mode) {
     monsterPanel.style.display="block";
     scannerRevealBody.append(monsterPanel);
     try{
-      globalThis.window?.ScanbornEncounter?.start(scannerRevealDialog,monsterPanel,scannerRevealNext);
+      const animated=globalThis.window?.ScanbornEncounter?.start(scannerRevealDialog,monsterPanel,scannerRevealNext,onReveal);
       scannerRevealDialog.showModal();
       scannerRevealActive=true;
+      if(animated&&monster)globalThis.window?.ScanbornCries?.prepare?.(monster);
+      else onReveal?.();
       if(destination==="battleSection")globalThis.window?.ScanbornMusic?.scene("wild",true);
       else globalThis.window?.ScanbornMusic?.cue("discovery",null,destination==="firstHuntSection"?"home":"scanner");
       scannerRevealNext.focus?.({preventScroll:true});
@@ -10087,12 +10126,14 @@ function selectBattleMode(mode) {
       globalThis.window?.ScanbornEncounter?.stop();
       revealHome.insertBefore(monsterPanel,revealAnchor?.parentNode===revealHome?revealAnchor:null);
       monsterPanel.style.display=revealDisplay;
+      onReveal?.();
       return false;
     }
   }
   function finishScannerReveal(){
     if(!scannerRevealActive)return;
     globalThis.window?.ScanbornEncounter?.stop();
+    globalThis.window?.ScanbornCries?.stop?.("discovery");
     scannerRevealActive=false;
     const destination=revealDestination;
     globalThis.window?.ScanbornMusic?.scene(destination==="battleSection"?"wild":destination==="firstHuntSection"?"home":"scanner",true);
@@ -10583,7 +10624,7 @@ function selectBattleMode(mode) {
         statusText.textContent = "Epic invite reward collected!";
         recordDiscovery("monster",monster.name,"Epic · Invite reward");
         scannerFeedback("success","Epic invite reward collected",monster.name+" • Epic • Level 1","Added to your BornDex.",[scanBornDexAction()]);
-        openScannerReveal("Epic");
+        openScannerReveal("Epic","scannerSection",monster);
         discoveryReveal("Epic");
       } catch {
         statusText.textContent = "Could not check your invite reward. Reconnect and scan again.";
@@ -11281,6 +11322,9 @@ function activateRivalMember(index) {
   entryPassive(currentBattle,"enemy");
   renderArenaMonster(enemyBattleMonster, currentBattle.enemy);
   globalThis.window?.ScanbornTransitions?.switched(currentBattle,"enemy",transition);
+  // A queued replacement can finish after the player has left the arena.
+  if(globalThis.window?.ScanbornCries&&currentSection==="battleSection"&&battleArena.style.display==="block")
+    window.ScanbornCries.switchIn?.(currentBattle.enemy,"enemy");
   const activeRival = currentBattle.rivalSquad[index];
   if (activeRival.boss) {
     battleMatchup.textContent = "👑 " + activeRival.bossTitle + " has entered!";
@@ -11435,6 +11479,8 @@ function activateSquadMember(index) {
   globalThis.window?.ScanbornTransitions?.switched(currentBattle,"player",null);
   syncActiveSquadUi();
   globalThis.window?.ScanbornTransitions?.switched(currentBattle,"player",transition);
+  if(globalThis.window?.ScanbornCries&&currentSection==="battleSection"&&battleArena.style.display==="block")
+    window.ScanbornCries.switchIn?.(currentBattle.player,"player");
   return true;
 }
 
@@ -12744,6 +12790,7 @@ function finishBattle(won, message) {
   const chainSpeed=won&&currentBattle?.autoEnabled&&currentBattle.standardNumber>0&&!currentBattle.replayStage?(currentBattle.easySpeed||1):0;
   const completedBattle=currentBattle, completedSpeed=currentBattle.easySpeed||1;
   battleFinished = true;
+  globalThis.window?.ScanbornCries?.stop?.("battle");
   updateBattleBoost();
   if(completedBattle.moon){
     battleArena.dataset.moonWave="calm";
@@ -15189,6 +15236,7 @@ function startArenaBattle(tutorial = false, arenaEncounter = null) {
   renderArenaMonster(enemyBattleMonster, currentBattle.enemy);
   syncActiveSquadUi();
   globalThis.window?.ScanbornTransitions?.begin(currentBattle,storyPortraits[currentBattle.rivalName]?.src);
+  globalThis.window?.ScanbornCries?.entrance?.(currentBattle.player,currentBattle.enemy);
   updateBattleBoost();
   updateBattleSignals();
   if(arenaEncounter?.legendaryTrial){
@@ -17164,9 +17212,15 @@ function onlineNativeFrame(frame,match){
     if(changedEnemy)renderArenaMonster(enemyBattleMonster,enemy);
     if(!old){
       globalThis.window?.ScanbornTransitions?.begin(b);
+      // Reopening a settled record does not send out either fighter.
+      if(match.phase==='active')window.ScanbornCries?.entrance?.(left.hp>0?player:null,right.hp>0?enemy:null);
     }else{
       if(changedPlayer)transitions?.switched(b,'player',playerToken);
       if(changedEnemy)transitions?.switched(b,'enemy',enemyToken);
+      // The cached visual members survive polling, even when each RPC returns fresh objects.
+      if(changedPlayer&&changedEnemy)window.ScanbornCries?.entrance?.(player,enemy);
+      else if(changedPlayer)window.ScanbornCries?.switchIn?.(player,'player');
+      else if(changedEnemy)window.ScanbornCries?.switchIn?.(enemy,'enemy');
     }
     updateBattleHealth();
     // PvE's aura API defaults to the player; online has two independent meters.
@@ -17324,6 +17378,7 @@ window.ScanbornNativePvP={
     document.getElementById('battleUtility').inert=true;
     battleControls.inert=true;
     window.ScanbornWeather?.sync(null);window.ScanbornBattleFX?.finish();
+    window.ScanbornCries?.stop?.('battle');
     const knockout=!recovered&&!draw&&finishedBattle&&window.ScanbornBattleAudio?.play({kind:'ko',side:won?'enemy':'player',delay:animate?620:0});
     if(animate){
       document.body.classList.add('end-focus');
@@ -17369,6 +17424,7 @@ window.ScanbornNativePvP={
   unmount(){
     if(!onlineNativeActive)return;
     onlineNativeActive=false;onlineVisualBattle=null;onlineVisualMembers.clear();
+    window.ScanbornCries?.stop?.('battle');
     window.ScanbornBattleFX?.reset();window.ScanbornWeather?.sync(null);window.ScanbornTransitions?.reset?.();
     delete battleArena.dataset.onlinePvp;currentBattle=null;battleFinished=false;resetBattleEndPresentation();
     battleAgainButton.textContent='CHOOSE ANOTHER SCANBORN';window.showSection('battleSection');

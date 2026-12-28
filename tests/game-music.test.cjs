@@ -265,3 +265,79 @@ test("move slots, all variants, family specials, tactics, field and conditions r
  assert.equal(Object.keys(conditions).length,Object.keys(gameTable("conditionRules")).length);
  for(const key of ["burn","bleeding","poison"])verifiedLayers({kind:"hurt",key});
 });
+
+const cries=require("../monster-cries.js");
+test("every species has a Standard and a Radiant call with separate, non-overlapping audio",()=>{
+ const script=fs.readFileSync(path.join(__dirname,"../script.js"),"utf8");
+ const profiles=JSON.parse(script.match(/const speciesProfiles=Object.freeze\((.*)\);/)[1]);
+ assert.deepEqual(Object.keys(cries.clips).sort(),Object.keys(profiles).sort());
+ for(const [form,file] of cries.files.entries()){
+  const bytes=fs.statSync(path.join(__dirname,"..",file)).size;
+  assert.ok(bytes<1600000);
+  let last=0;
+  for(const pair of Object.values(cries.clips)){
+   const [start,length]=pair[form];
+   assert.ok(start-last>.15&&length>.75&&length<2.1);
+   last=start+length;
+  }
+  assert.ok(last<bytes*8/112000);
+ }
+});
+function cryRig(){
+ const {win,doc,sources}=fixture();
+ const ctx=new win.AudioContext(),master=ctx.createGain(),requests=[];
+ ctx.decodeAudioData=async data=>({data,duration:106});
+ win.document=doc;
+ win.ScanbornSound={context:()=>ctx,output:()=>master,status:()=>({volume:85})};
+ win.fetch=async file=>{
+  requests.push(file);
+  return {ok:true,arrayBuffer:async()=>file};
+ };
+ return {win,ctx,doc,sources,requests,player:cries.createCries(win)};
+}
+test("cries share both downloads, play the selected form, stagger entrances and replace only the switching side",async()=>{
+ const {ctx,requests,player,sources}=cryRig();
+ await ctx.resume();
+ await Promise.all([player.prepare(),player.prepare()]);
+ assert.deepEqual(requests,[cries.files[0]]);
+ assert.equal(await player.discovery("constructor"),false);
+ assert.equal(await player.discovery({name:"Emberfang"}),true);
+ assert.deepEqual(await player.entrance("Tideclaw",{name:"Hypnook",radiant:true}),[true,true]);
+ assert.equal(sources[0].stopped,true);
+ assert.equal(sources[1].offset,cries.clips.Tideclaw[0][0]);
+ assert.equal(sources[2].buffer.data,cries.files[1]);
+ assert.equal(sources[2].offset,cries.clips.Hypnook[1][0]);
+ assert.ok(sources[2].startAt>sources[1].startAt+.4);
+ assert.equal(await player.switchIn("Blazetail","player"),true);
+ assert.ok(sources[1].stopped&&!sources[2].stopped);
+ player.stop("battle");
+ assert.ok(sources.every(x=>x.stopped));
+ assert.equal(await player.dex({name:"Rimebell",radiant:true}),true);
+ assert.deepEqual(requests,cries.files);
+ player.stop("discovery");
+ assert.ok(!sources.at(-1).stopped);
+ player.stop("dex");
+ assert.ok(sources.at(-1).stopped);
+});
+test("missing, hidden, muted and dismissed monster calls cannot leak into a later screen",async()=>{
+ const {ctx,win,doc,sources,requests,player}=cryRig();
+ await ctx.resume();
+ doc.hidden=true;
+ assert.equal(await player.dex("Tideclaw"),false);
+ doc.hidden=false;
+ win.ScanbornSound.status=()=>({volume:0});
+ await player.prepare();
+ assert.equal(await player.discovery("Emberfang"),false);
+ assert.deepEqual(requests,[]);
+ win.ScanbornSound.status=()=>({volume:60});
+ let finish;
+ win.fetch=()=>new Promise(resolve=>{finish=()=>resolve({ok:true,arrayBuffer:async()=>new ArrayBuffer(8)});});
+ const waiting=player.dex("Emberfang");
+ player.stop("dex");
+ finish();
+ assert.equal(await waiting,false);
+ win.fetch=async()=>{throw Error("offline");};
+ assert.equal(await player.switchIn({name:"Emberfang",radiant:true},"player"),false);
+ assert.equal(sources.length,0);
+ assert.equal(await player.discovery("Emberfang"),true);
+});

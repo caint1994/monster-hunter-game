@@ -17,6 +17,11 @@ try {
    const {renderWildBattlePanel}=await import(panel);
    const root=document.getElementById('secureWildBattlePanel'), stage=document.querySelector('.battle-stage-3d');
    const calls=[], motions=[];
+   const cries=[];
+   window.ScanbornCries={
+     entrance(player,enemy){cries.push([player.name,enemy.name]);},
+     switchIn(member,side){cries.push([side,member.name,member.radiant]);}
+   };
    const endings=[], prepared=[];
    let release,current;
    const seekerEnding={
@@ -85,10 +90,12 @@ try {
    draw();presentation.finish(view);
    if(current()||prepared.length!==1||motions.length!==2||stage.dataset.wildFinalMotion)
      throw Error('Restored receipt must not reload artwork or replay the ending');
+   if(cries.length!==1)throw Error('Redraws and settled receipts cannot replay cries');
    const firstMotions=motions.slice();
    // Exercise the opposite result with an interrupted presentation.
    view.encounter.id='loss';view.battle.status='active';view.receipt=null;
    state.enemyHP=100;draw();
+   state.activeSquadIndex=1;state.playerCombat={...combat,radiant:true};draw();draw();
    state.playerHP=0;view.battle.status='lost';draw();
    const schedule=window.setTimeout;
    let afterPoses;
@@ -100,11 +107,12 @@ try {
    presentation.restore();
    await ending;
    if(current()||endings[2]!=='cancel'||stage.dataset.wildFinalMotion)throw Error('Stale defeat on a restored stage');
-   return {...before,motions:firstMotions,terminalStable,repeatStable,resultVisible,restored:stage.parentNode.id==='battleArena',removedActions:!stage.querySelector('.secure-wild-actions')};
+   return {...before,cries,motions:firstMotions,terminalStable,repeatStable,resultVisible,restored:stage.parentNode.id==='battleArena',removedActions:!stage.querySelector('.secure-wild-actions')};
  },{visuals:asModule('wild-battle-visuals.mjs'),panel:asModule('wild-battle-panel.mjs')});
  assert.ok(result.menuOpen&&result.menuClosed&&result.stableStage&&result.nativeLook&&result.nativeInArena&&result.actionInStage&&result.oneActionGroup&&result.offlineHidden&&result.terminalStable&&result.repeatStable&&result.resultVisible&&result.restored&&result.removedActions,JSON.stringify(result));
  assert.deepEqual(result.calls,[['core','physical']]);
  assert.deepEqual(result.motions,['Smokewraith','Aquavelle']);
+ assert.deepEqual(result.cries,[['Smokewraith','Aquavelle'],['Smokewraith','Aquavelle'],['player','Smokewraith',true]]);
  assert.ok(result.scrollWidth<=result.viewport,JSON.stringify(result));
  assert.ok(result.movesBottom<=650,JSON.stringify(result));
  console.log('Wild battle mobile layout, server-only controls, motion loading and restoration passed:',result);

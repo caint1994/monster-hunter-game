@@ -92,7 +92,17 @@ export function createClubBossHunt({request, find, onVisual, onTurn}) {
         try { await onTurn?.(move, current.attempt, state, isCurrent); }
         catch { /* The server's committed turn is still authoritative. */ }
       }
-      if (member && version === membershipVersion) render(state);
+      if (isCurrent()) {
+        const entering = action === "start" && state?.attempt?.id !== current?.attempt?.id;
+        render(state);
+        if (entering && active()) {
+          try {
+            if (!document.hidden && arena.getClientRects().length && !document.querySelector("dialog[open]")) {
+              window.ScanbornCries?.entrance?.("Blazetail", "Abyssalord");
+            }
+          } catch { /* Audio is optional. */ }
+        }
+      }
     } catch {
       if (member && version === membershipVersion) status.textContent = "Connection interrupted. Refresh the hunt to check your last turn.";
     } finally {

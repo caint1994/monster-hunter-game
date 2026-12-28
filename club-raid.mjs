@@ -160,7 +160,7 @@ export function openRaid({shell,request,onClose,seekerEnding}){
   }));
   const battle=el("div","battle",boss,stageBox,bar,comment,actions,controls,squad,foot);
   let view="Battle",element="aqua",live=null,practice=null,lastAction="",closed=false;
-  let serial=0,showingSeeker=false;
+  let serial=0,showingSeeker=false,enteredRaid=null;
   let sending=false,reading=false,offline=false,interval,pending,lastActive=Date.now();
   const entries=new Map(),abort=new AbortController();
   const signal=abort.signal;
@@ -179,6 +179,7 @@ export function openRaid({shell,request,onClose,seekerEnding}){
   function close(reason){
     if(closed)return;
     closed=true;
+    stopCries();
     if(showingSeeker)seekerEnding.cancel();
     clearTimeout(interval);pending?.abort();abort.abort();observer.disconnect();stage?.destroy();
     if(root.open)root.close();
@@ -186,6 +187,7 @@ export function openRaid({shell,request,onClose,seekerEnding}){
   }
   function choose(key){
     if(sending||offline)return;
+    if(view==="Battle"&&key!=="Battle"&&!practice)stopCries();
     if(practice&&key!=="Battle")endPractice(false);
     view=key;render();content.scrollTop=0;
   }
@@ -193,8 +195,19 @@ export function openRaid({shell,request,onClose,seekerEnding}){
     if(sending||offline)return;
     practice=practiceFight();element="aqua";lastAction="Practice only · Six turns. No club progress.";
     view="Battle";render();content.scrollTop=0;
+    entrance();
+  }
+  function entrance(){
+    if(!root.open||document.hidden)return;
+    try{
+      window.ScanbornCries?.entrance?.(moves[element][1],{name:"Lavathan",radiant:true});
+    }catch{/* Audio is optional. */}
+  }
+  function stopCries(){
+    try{window.ScanbornCries?.stop?.("battle")}catch{/* Audio is optional. */}
   }
   function endPractice(paint=true){
+    stopCries();
     practice=null;lastAction="";element=live.weak;
     if(paint){render();content.scrollTop=0;void update()}
   }
@@ -233,6 +246,11 @@ export function openRaid({shell,request,onClose,seekerEnding}){
       meter(s.hp,s.maxHp,"Shared raid health"),
       row(strong(fmt(s.hp)+" / "+fmt(s.maxHp)+" HP"),label(won?"Victory":"Weak to "+weak)));
     stage.show({element,phase:s.phase,won});
+    // The same live raid can be redrawn by polls, tab changes or reconnects.
+    if(ready&&!practice&&enteredRaid!==s.event){
+      enteredRaid=s.event;
+      entrance();
+    }
     const buffs=row(el("span","buff",icon("rally"),"Rally ×"+s.rally),
       el("span","buff",icon("ward"),"Ward ×"+s.ward));
     bar.replaceChildren(buffs,practice?label("Practice"):row(icon("team"),strong(String(s.participants))));
@@ -359,7 +377,12 @@ export function openRaid({shell,request,onClose,seekerEnding}){
         lastAction="Raid refreshed. Your move was not repeated.";
         if(s.event!==prior.event)element=s.weak;
       }else{
-        if(types.includes(key))element=key;
+        if(types.includes(key)&&key!==element){
+          element=key;
+          if(root.open&&!document.hidden){
+            try{window.ScanbornCries?.switchIn?.(moves[element][1],"player")}catch{/* Keep the confirmed turn. */}
+          }
+        }
         await present(prior,s,key);
         if(closed)return;
         const move=moves[key][0];
